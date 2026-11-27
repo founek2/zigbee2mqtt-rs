@@ -11,10 +11,12 @@ mod light;
 mod native;
 mod script;
 
-use std::path::Path;
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
-use anyhow::Result;
+use anyhow::{Context, Result};
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value as Json, json};
 
 use crate::database::DeviceRecord;
@@ -205,7 +207,7 @@ pub struct Extend {
 }
 
 /// herdsman-converters `Fingerprint` (the fields used by the supported devices).
-#[derive(Clone, Debug, PartialEq, Default)]
+#[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
 pub struct Fingerprint {
     pub model_id: Option<String>,
     pub manufacturer_name: Option<String>,
@@ -215,7 +217,7 @@ pub struct Fingerprint {
     pub priority: i64,
 }
 
-#[derive(Clone, Debug, PartialEq, Default)]
+#[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
 pub struct FingerprintEndpoint {
     pub id: Option<u8>,
     pub profile_id: Option<u16>,
@@ -247,7 +249,7 @@ impl Fingerprint {
 
 /// `whiteLabel` entry with a fingerprint: devices matching it are published with this model,
 /// vendor and description.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct WhiteLabel {
     pub vendor: Option<String>,
     pub model: String,
@@ -278,6 +280,28 @@ impl Poll {
     }
 }
 
+/// Where a definition comes from, published as `definition.source` in `bridge/devices`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Source {
+    /// The definitions shipped with this program (`--devices`).
+    #[default]
+    Native,
+    /// User supplied definitions (`--external-devices`), like zigbee2mqtt's external converters.
+    External,
+}
+
+impl Source {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Source::Native => "native",
+            Source::External => "external",
+        }
+    }
+}
+
+/// A device definition: the matching / naming metadata plus the shared body (converters,
+/// exposes, ...). A white label shares the body of its definition.
 #[derive(Clone)]
 pub struct Definition {
     pub zigbee_model: Vec<String>,
@@ -285,6 +309,20 @@ pub struct Definition {
     pub model: String,
     pub vendor: String,
     pub description: String,
+    pub white_label: Vec<WhiteLabel>,
+    pub source: Source,
+    pub body: Arc<DefinitionBody>,
+}
+
+impl std::ops::Deref for Definition {
+    type Target = DefinitionBody;
+    fn deref(&self) -> &DefinitionBody {
+        &self.body
+    }
+}
+
+#[derive(Clone, Default)]
+pub struct DefinitionBody {
     pub exposes: Vec<Expose>,
     pub options: Vec<Expose>,
     pub from_zigbee: Vec<FromZigbee>,
@@ -296,10 +334,9 @@ pub struct Definition {
     pub dynamic_exposes: Vec<DynamicExposes>,
     /// `forceDeviceType`
     pub device_type: Option<String>,
-    pub white_label: Vec<WhiteLabel>,
 }
 
-impl Definition {
+impl DefinitionBody {
     /// Port of herdsman-converters' `processExtensions` + `prepareDefinition`.
     fn finalize(mut self, extends: Vec<Extend>) -> Self {
         for ext in extends {
@@ -356,16 +393,18 @@ impl Definition {
         }
         self
     }
+}
 
-    /// zigbee_model match (case insensitive, like herdsman's index lookup).
-    fn matches_zigbee_model(&self, model_id: &str) -> bool {
-        let m = model_id.to_lowercase();
-        self.zigbee_model.iter().any(|z| z.to_lowercase() == m)
-    }
-
-    /// Highest priority of a matching fingerprint.
-    fn fingerprint_priority(&self, dev: &DeviceRecord) -> Option<i64> {
-        self.fingerprint.iter().filter(|f| f.matches(dev)).map(|f| f.priority).max()
+impl Definition {
+    /// The definition published for a device matching white label `w`.
+    pub fn with_white_label(&self, w: &WhiteLabel) -> Definition {
+        Definition {
+            model: w.model.clone(),
+            vendor: w.vendor.clone().unwrap_or_else(|| self.vendor.clone()),
+            description: w.description.clone().unwrap_or_else(|| self.description.clone()),
+            white_label: vec![],
+            ..self.clone()
+        }
     }
 
     /// Cluster / attribute names for devices of this definition.
@@ -397,7 +436,7 @@ impl Definition {
     /// The `definition` object of `bridge/devices`.
     pub fn payload(&self, device: Option<&DeviceRecord>) -> Json {
         json!({
-            "source": "native",
+            "source": self.source.as_str(),
             "model": self.model,
             "vendor": self.vendor,
             "description": self.description,
@@ -408,80 +447,236 @@ impl Definition {
     }
 }
 
-pub struct Registry {
-    engine: Arc<rhai::Engine>,
-    pub definitions: Vec<Arc<Definition>>,
-    /// Per definition: its white labels with fingerprints as ready definitions.
-    white_labels: Vec<Vec<(Vec<Fingerprint>, Arc<Definition>)>>,
+/// What the registry keeps of every definition without compiling its script: enough to find
+/// the definition of a device (herdsman's model index + fingerprints + white labels).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct IndexEntry {
+    /// Script file path.
+    pub file: String,
+    #[serde(default)]
+    pub source: Source,
+    /// Position of the `device(...)` call in the script.
+    pub position: usize,
+    pub model: String,
+    pub vendor: String,
+    #[serde(default)]
+    pub zigbee_model: Vec<String>,
+    #[serde(default)]
+    pub fingerprint: Vec<Fingerprint>,
+    #[serde(default)]
+    pub white_label: Vec<WhiteLabel>,
 }
 
-fn white_label_definitions(def: &Definition) -> Vec<(Vec<Fingerprint>, Arc<Definition>)> {
-    def.white_label
-        .iter()
-        .filter(|w| !w.fingerprint.is_empty())
-        .map(|w| {
-            let mut d = def.clone();
-            d.model = w.model.clone();
-            d.vendor = w.vendor.clone().unwrap_or(d.vendor);
-            d.description = w.description.clone().unwrap_or(d.description);
-            (w.fingerprint.clone(), Arc::new(d))
-        })
-        .collect()
+impl IndexEntry {
+    pub fn from_definition(file: &str, source: Source, position: usize, d: &Definition) -> Self {
+        Self {
+            file: file.into(),
+            source,
+            position,
+            model: d.model.clone(),
+            vendor: d.vendor.clone(),
+            zigbee_model: d.zigbee_model.clone(),
+            fingerprint: d.fingerprint.clone(),
+            white_label: d.white_label.iter().filter(|w| !w.fingerprint.is_empty()).cloned().collect(),
+        }
+    }
+
+    fn matches_zigbee_model(&self, model_id: &str) -> bool {
+        let m = model_id.to_lowercase();
+        self.zigbee_model.iter().any(|z| z.to_lowercase() == m)
+    }
+
+    /// Highest priority of a matching fingerprint.
+    fn fingerprint_priority(&self, dev: &DeviceRecord) -> Option<i64> {
+        self.fingerprint.iter().filter(|f| f.matches(dev)).map(|f| f.priority).max()
+    }
+}
+
+/// On-disk cache of the index (`<data>/device_definitions_index.json`), valid per script file
+/// while its size and modification time are unchanged.
+#[derive(Serialize, Deserialize, Default)]
+struct IndexCache {
+    build: String,
+    files: Vec<CachedFile>,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+struct CachedFile {
+    name: String,
+    size: u64,
+    modified_ns: u128,
+    definitions: Vec<IndexEntry>,
+}
+
+/// Identifies this build, so an upgraded binary re-indexes the scripts.
+fn build_id() -> String {
+    let exe = std::env::current_exe().ok().and_then(|p| std::fs::metadata(p).ok()).and_then(|m| m.modified().ok());
+    let ns = exe.and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_nanos());
+    format!("{}-{ns}", env!("CARGO_PKG_VERSION"))
+}
+
+fn file_stamp(path: &Path) -> Result<(u64, u128)> {
+    let m = std::fs::metadata(path)?;
+    let ns = m.modified()?.duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+    Ok((m.len(), ns))
+}
+
+/// Compiled definitions of one script file (`None`: the script failed to load).
+type LoadedFile = Option<Arc<Vec<Arc<Definition>>>>;
+
+/// Device definitions, loaded lazily: at startup only an index (model IDs, fingerprints, white
+/// labels) is kept; a script is compiled when a device needs one of its definitions.
+pub struct Registry {
+    engine: Arc<rhai::Engine>,
+    collector: script::Collector,
+    pub index: Vec<IndexEntry>,
+    /// lower case modelID -> index entries listing it (zigbee model or fingerprint)
+    by_model: HashMap<String, Vec<usize>>,
+    loaded: Mutex<HashMap<String, LoadedFile>>,
+    /// `(entry, white label)` -> definition with the white label's model / vendor / description
+    white_labels: Mutex<HashMap<(usize, usize), Arc<Definition>>>,
 }
 
 impl Registry {
-    /// Loads every `*.rhai` file in `dir`.
+    /// Indexes every `*.rhai` file in `dir` without keeping the compiled scripts.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn load_dir(dir: &Path) -> Result<Self> {
-        let (engine, collector) = script::engine();
-        let engine = Arc::new(engine);
-        let mut definitions = vec![];
-        let mut files: Vec<_> = std::fs::read_dir(dir)?
-            .filter_map(|e| e.ok().map(|e| e.path()))
-            .filter(|p| p.extension().is_some_and(|e| e == "rhai"))
-            .collect();
-        files.sort();
-        for file in files {
-            let defs = script::load_file(&engine, &collector, &file)?;
-            tracing::info!("Loaded {} device definition(s) from {}", defs.len(), file.display());
-            definitions.extend(defs.into_iter().map(Arc::new));
-        }
-        let white_labels = definitions.iter().map(|d| white_label_definitions(d)).collect();
-        Ok(Self { engine, definitions, white_labels })
+        Self::load_dirs(&[(dir, Source::Native)], None)
     }
 
-    #[cfg(test)]
-    fn with_definitions(&self, definitions: Vec<Arc<Definition>>) -> Self {
-        let white_labels = definitions.iter().map(|d| white_label_definitions(d)).collect();
-        Self { engine: self.engine.clone(), definitions, white_labels }
+    /// Indexes the `*.rhai` files of several directories. Earlier directories win when
+    /// definitions match the same device (external before native, like zigbee-herdsman's
+    /// external definitions). Scripts unchanged since they were written to `cache` are not
+    /// evaluated at all.
+    pub fn load_dirs(dirs: &[(&Path, Source)], cache: Option<&Path>) -> Result<Self> {
+        let (engine, collector) = script::engine();
+        let engine = Arc::new(engine);
+        let build = build_id();
+        let old: IndexCache = cache
+            .and_then(|c| std::fs::read(c).ok())
+            .and_then(|b| serde_json::from_slice::<IndexCache>(&b).ok())
+            .filter(|c| c.build == build)
+            .unwrap_or_default();
+        let (mut index, mut cached_files, mut from_cache) = (vec![], vec![], 0);
+        for (dir, source) in dirs {
+            let mut files: Vec<PathBuf> = std::fs::read_dir(dir)
+                .with_context(|| format!("reading {}", dir.display()))?
+                .filter_map(|e| e.ok().map(|e| e.path()))
+                .filter(|p| p.extension().is_some_and(|e| e == "rhai"))
+                .collect();
+            files.sort();
+            let before = index.len();
+            for path in &files {
+                let name = path.to_string_lossy().into_owned();
+                let (size, modified_ns) = file_stamp(path)?;
+                let cached = old.files.iter().find(|f| f.name == name && f.size == size && f.modified_ns == modified_ns);
+                let entries: Vec<IndexEntry> = match cached {
+                    Some(f) => {
+                        from_cache += 1;
+                        f.definitions.iter().cloned().map(|e| IndexEntry { source: *source, ..e }).collect()
+                    }
+                    None => script::load_file(&engine, &collector, path)?
+                        .iter()
+                        .enumerate()
+                        .map(|(i, d)| IndexEntry::from_definition(&name, *source, i, d))
+                        .collect(),
+                };
+                cached_files.push(CachedFile { name, size, modified_ns, definitions: entries.clone() });
+                index.extend(entries);
+            }
+            tracing::info!(
+                "Indexed {} {} device definition(s) from {} file(s) in {}",
+                index.len() - before,
+                source.as_str(),
+                files.len(),
+                dir.display()
+            );
+        }
+        if let Some(cache) = cache
+            && (from_cache != cached_files.len() || old.files.len() != cached_files.len())
+        {
+            let new = IndexCache { build, files: cached_files };
+            let tmp = cache.with_extension("json.tmp");
+            if let Err(e) = serde_json::to_vec(&new).map_err(anyhow::Error::from).and_then(|b| Ok(std::fs::write(&tmp, b)?)).and_then(|()| Ok(std::fs::rename(&tmp, cache)?)) {
+                tracing::warn!("Could not write {}: {e:#}", cache.display());
+            }
+        }
+        let mut by_model: HashMap<String, Vec<usize>> = HashMap::new();
+        for (i, e) in index.iter().enumerate() {
+            let models = e.zigbee_model.iter().chain(e.fingerprint.iter().filter_map(|f| f.model_id.as_ref()));
+            for m in models {
+                let list = by_model.entry(m.to_lowercase()).or_default();
+                if !list.contains(&i) {
+                    list.push(i);
+                }
+            }
+        }
+        Ok(Self {
+            engine,
+            collector,
+            index,
+            by_model,
+            loaded: Mutex::default(),
+            white_labels: Mutex::default(),
+        })
+    }
+
+    /// Number of compiled script files (lazy loading).
+    pub fn loaded_files(&self) -> usize {
+        self.loaded.lock().expect("poisoned").values().filter(|f| f.is_some()).count()
+    }
+
+    /// Compiles the script of index entry `i` (once) and returns its definition.
+    fn definition(&self, i: usize) -> Option<Arc<Definition>> {
+        let entry = &self.index[i];
+        let mut loaded = self.loaded.lock().expect("poisoned");
+        let file = loaded.entry(entry.file.clone()).or_insert_with(|| {
+            let path = PathBuf::from(&entry.file);
+            match script::load_file(&self.engine, &self.collector, &path) {
+                Ok(defs) => {
+                    tracing::info!("Loaded {} {} device definition(s) from {}", defs.len(), entry.source.as_str(), path.display());
+                    Some(Arc::new(defs.into_iter().map(|d| Arc::new(Definition { source: entry.source, ..d })).collect()))
+                }
+                Err(e) => {
+                    tracing::error!("Failed to load device definitions from {}: {e:#}", path.display());
+                    None
+                }
+            }
+        });
+        let def = file.as_ref()?.get(entry.position).cloned();
+        if def.as_ref().is_some_and(|d| d.model != entry.model) {
+            tracing::warn!("{} changed since it was indexed, restart to re-index", entry.file);
+        }
+        def
     }
 
     /// herdsman `findByDevice`: candidates are the definitions listing the modelID (as zigbee
     /// model or in a fingerprint); a matching fingerprint (highest priority) wins over a zigbee
     /// model match; then a white label with a matching fingerprint replaces model / vendor /
-    /// description.
+    /// description. Only the matched definition's script is compiled.
     pub fn find_device(&self, dev: &DeviceRecord) -> Option<Arc<Definition>> {
         let model_id = dev.model_id.as_deref()?;
-        let candidates: Vec<usize> = (0..self.definitions.len())
-            .filter(|i| {
-                let d = &self.definitions[*i];
-                d.matches_zigbee_model(model_id) || d.fingerprint.iter().any(|f| f.model_id.as_deref() == Some(model_id))
-            })
-            .collect();
-        let index = if candidates.len() == 1 && !self.definitions[candidates[0]].zigbee_model.is_empty() {
+        let candidates = self.by_model.get(&model_id.to_lowercase())?;
+        let index = if candidates.len() == 1 && !self.index[candidates[0]].zigbee_model.is_empty() {
             Some(candidates[0])
         } else {
             let mut best: Option<(i64, usize)> = None;
-            for &i in &candidates {
-                if let Some(p) = self.definitions[i].fingerprint_priority(dev)
+            for &i in candidates {
+                if let Some(p) = self.index[i].fingerprint_priority(dev)
                     && best.is_none_or(|(bp, _)| p > bp)
                 {
                     best = Some((p, i));
                 }
             }
-            best.map(|(_, i)| i).or_else(|| candidates.iter().copied().find(|i| self.definitions[*i].matches_zigbee_model(model_id)))
+            best.map(|(_, i)| i).or_else(|| candidates.iter().copied().find(|i| self.index[*i].matches_zigbee_model(model_id)))
         }?;
-        let white_label = self.white_labels[index].iter().find(|(fps, _)| fps.iter().any(|f| f.matches(dev)));
-        Some(white_label.map_or_else(|| self.definitions[index].clone(), |(_, d)| d.clone()))
+        let def = self.definition(index)?;
+        let Some(w) = self.index[index].white_label.iter().position(|w| w.fingerprint.iter().any(|f| f.matches(dev))) else {
+            return Some(def);
+        };
+        let mut wl = self.white_labels.lock().expect("poisoned");
+        let label = &self.index[index].white_label[w];
+        Some(wl.entry((index, w)).or_insert_with(|| Arc::new(def.with_white_label(label))).clone())
     }
 
     /// [`Self::find_device`] for a device known only by modelID and manufacturer name.

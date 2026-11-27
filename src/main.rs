@@ -22,22 +22,27 @@ use tracing_subscriber::util::SubscriberInitExt;
 struct Args {
     data: PathBuf,
     devices: PathBuf,
+    external_devices: Option<PathBuf>,
     no_adapter: bool,
 }
 
 fn parse_args() -> Result<Args> {
-    let mut args = Args { data: "data".into(), devices: "devices".into(), no_adapter: false };
+    let mut args = Args { data: "data".into(), devices: "devices".into(), external_devices: None, no_adapter: false };
     let mut it = std::env::args().skip(1);
     while let Some(a) = it.next() {
         match a.as_str() {
             "--data" => args.data = it.next().context("--data needs a directory")?.into(),
             "--devices" => args.devices = it.next().context("--devices needs a directory")?.into(),
+            "--external-devices" => args.external_devices = Some(it.next().context("--external-devices needs a directory")?.into()),
             "--no-adapter" => args.no_adapter = true,
             "-h" | "--help" => {
                 println!(
-                    "Usage: zigbee2mqtt-rs [--data DIR] [--devices DIR] [--no-adapter]\n\n\
+                    "Usage: zigbee2mqtt-rs [--data DIR] [--devices DIR] [--external-devices DIR] [--no-adapter]\n\n\
                      --data DIR      directory with configuration.yaml, database.db, state.json (default: data)\n\
                      --devices DIR   directory with *.rhai device definitions (default: devices)\n\
+                     --external-devices DIR\n\
+                                     optional directory with your own *.rhai definitions; they take precedence\n\
+                                     over the built-in ones and show up as \"external\" in the frontend\n\
                      --no-adapter    run without a coordinator (API / frontend only)"
                 );
                 std::process::exit(0);
@@ -64,7 +69,12 @@ async fn main() -> Result<()> {
     api::spawn_log_forwarder(bus.clone(), log_rx);
 
     tracing::info!("Starting zigbee2mqtt-rs {}", env!("CARGO_PKG_VERSION"));
-    let registry = devices::Registry::load_dir(&args.devices).with_context(|| format!("loading device definitions from {}", args.devices.display()))?;
+    let mut dirs = vec![];
+    if let Some(external) = &args.external_devices {
+        dirs.push((external.as_path(), devices::Source::External));
+    }
+    dirs.push((args.devices.as_path(), devices::Source::Native));
+    let registry = devices::Registry::load_dirs(&dirs, Some(&args.data.join("device_definitions_index.json"))).context("loading device definitions")?;
     let db_path = args.data.join("database.db");
     let mut db = database::Database::load(&db_path)?;
     let backup_file = adapter::backup_path(&args.data);
@@ -127,6 +137,11 @@ async fn main() -> Result<()> {
         controller.spawn_event_loop(events);
     }
     controller.start_devices();
+    tracing::info!(
+        "Device definitions: {} indexed, scripts compiled for paired devices: {}",
+        controller.registry.index.len(),
+        controller.registry.loaded_files()
+    );
 
     let (inbound_tx, inbound_rx) = mpsc::channel(256);
     bridge::spawn_inbound(controller.clone(), inbound_rx);

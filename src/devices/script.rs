@@ -27,7 +27,7 @@ use serde_json::Value as Json;
 use super::exposes::{Expose, access, presets};
 use super::light;
 use super::native::{self, BatteryArgs, ReportingConfig};
-use super::{Action, Definition, Extend, Fingerprint, FingerprintEndpoint, FromZigbee, WhiteLabel, FzImpl, GetImpl, Meta, Payload, Poll, ScriptFn, SetImpl, SetResult, ToZigbee, ZclMessage};
+use super::{Action, Definition, DefinitionBody, Extend, Fingerprint, FingerprintEndpoint, FromZigbee, WhiteLabel, FzImpl, GetImpl, Meta, Payload, Poll, ScriptFn, SetImpl, SetResult, ToZigbee, ZclMessage};
 use crate::zcl;
 
 type RhaiResult<T> = std::result::Result<T, Box<EvalAltResult>>;
@@ -581,7 +581,9 @@ pub fn load_file(engine: &Engine, collector: &Collector, path: &Path) -> Result<
     let ast = engine.compile_file(path.to_path_buf()).map_err(|e| anyhow!("{}: {e}", path.display()))?;
     engine.run_ast(&ast).map_err(|e| anyhow!("{}: {e}", path.display()))?;
     let raw = std::mem::take(&mut *collector.lock().expect("poisoned"));
-    let ast = Arc::new(ast);
+    // script converters only need the functions (closures are anonymous functions); the top
+    // level code, e.g. the large `device(#{..})` literal, is not kept
+    let ast = Arc::new(ast.clone_functions_only());
     raw.into_iter()
         .map(|m| parse_definition(m, &ast).with_context(|| path.display().to_string()))
         .collect()
@@ -706,12 +708,7 @@ fn parse_definition(m: Map, ast: &Arc<rhai::AST>) -> Result<Definition> {
         }
     };
 
-    let def = Definition {
-        zigbee_model: m.get("zigbee_model").map(strings).unwrap_or_default(),
-        fingerprint,
-        model: get_str(&m, "model")?,
-        vendor: get_str(&m, "vendor")?,
-        description: get_str(&m, "description")?,
+    let body = DefinitionBody {
         exposes: cast_all(get_array(&m, "exposes"), "Expose")?,
         options: cast_all(get_array(&m, "options"), "Expose")?,
         from_zigbee,
@@ -722,10 +719,18 @@ fn parse_definition(m: Map, ast: &Arc<rhai::AST>) -> Result<Definition> {
         custom_clusters: vec![],
         dynamic_exposes: vec![],
         device_type: m.get("device_type").map(ToString::to_string),
-        white_label,
     };
     let extends = cast_all(get_array(&m, "extend"), "Extend")?;
-    Ok(def.finalize(extends))
+    Ok(Definition {
+        zigbee_model: m.get("zigbee_model").map(strings).unwrap_or_default(),
+        fingerprint,
+        model: get_str(&m, "model")?,
+        vendor: get_str(&m, "vendor")?,
+        description: get_str(&m, "description")?,
+        white_label,
+        source: super::Source::Native,
+        body: Arc::new(body.finalize(extends)),
+    })
 }
 
 // --- calling script converters -------------------------------------------------------------
