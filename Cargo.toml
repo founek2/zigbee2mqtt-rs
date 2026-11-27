@@ -2,6 +2,7 @@
 name = "zigbee2mqtt-rs"
 version = "0.1.0"
 edition = "2024"
+authors = ["Martin Skalický"]
 description = "Lightweight Rust replacement for zigbee2mqtt (MQTT / WebSocket compatible, Sonoff ZBDongle-E), device definitions in Rhai"
 license = "MIT"
 repository = "https://github.com/founek2/zigbee2mqtt-rs"
