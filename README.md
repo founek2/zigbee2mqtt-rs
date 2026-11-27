@@ -208,3 +208,9 @@ device(#{
   `bridge/request/options` / restart, multi-endpoint devices, MQTT over TLS.
 * `bridge/definitions` publishes only the PoC's cluster subset (z2m publishes herdsman's full table).
 * `bridge/info.version` reports `2.14.3` (the emulated zigbee2mqtt API version).
+
+## License
+
+MIT, see [LICENSE](LICENSE). The zigbee2mqtt web UI (windfront) and settings schema used at runtime are GPL-3.0
+zigbee2mqtt artifacts; they are not part of this repository or the crate and are downloaded by
+`scripts/fetch-assets.sh` (or the Docker build).

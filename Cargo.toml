@@ -2,6 +2,15 @@
 name = "zigbee2mqtt-rs"
 version = "0.1.0"
 edition = "2024"
+description = "Lightweight Rust replacement for zigbee2mqtt (MQTT / WebSocket compatible, Sonoff ZBDongle-E), device definitions in Rhai"
+license = "MIT"
+repository = "https://github.com/founek2/zigbee2mqtt-rs"
+homepage = "https://github.com/founek2/zigbee2mqtt-rs"
+readme = "README.md"
+keywords = ["zigbee", "zigbee2mqtt", "mqtt", "ezsp", "home-automation"]
+categories = ["command-line-utilities", "network-programming", "embedded"]
+# only sources and docs: never data/ (network key), assets/ (GPL web UI, fetched by scripts/fetch-assets.sh)
+include = ["/src", "/devices", "/examples", "/scripts", "/tests", "/Cargo.toml", "/Cargo.lock", "/README.md", "/LICENSE"]
 
 [dependencies]
 anyhow = "1.0.105"
