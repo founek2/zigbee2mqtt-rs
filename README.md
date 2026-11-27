@@ -58,13 +58,36 @@ cargo run --release -- --data data --devices devices
 ```
 
 * `--no-adapter` runs without a dongle (API + web UI only).
-* `--external-devices DIR` (optional): your own `*.rhai` definitions, same API as `devices/`. They take precedence over
+* `--external-devices DIR` (optional, the directory may be missing): your own `*.rhai` definitions, same API as `devices/`. They take precedence over
   the built-in definitions for the same device (like zigbee2mqtt's external converters) and are published with
   `"source": "external"` in `bridge/devices`, so the frontend shows them as external.
 * Logging: `advanced.log_level` or `RUST_LOG=zigbee2mqtt_rs=debug`.
 * Stop zigbee2mqtt first, only one process can open the serial port.
 * An existing zigbee2mqtt `data/` directory (configuration.yaml, database.db, state.json, coordinator_backup.json)
   can be used directly. **Make a backup first.**
+
+### Docker
+
+Statically linked (musl, static-pie) binary in a `scratch` image (~15 MB: binary, device scripts, web UI,
+time zones). The web UI and settings schema are fetched during the build (`scripts/fetch-assets.sh`).
+
+```sh
+docker build -t zigbee2mqtt-rs .
+# Raspberry Pi etc.: docker buildx build --platform linux/amd64,linux/arm64 -t zigbee2mqtt-rs .
+
+docker run -d --name zigbee2mqtt-rs --restart unless-stopped \
+  --device /dev/serial/by-id/usb-ITEAD_SONOFF_Zigbee_3.0_USB_Dongle_Plus_V2_xxxxxxxx-if00-port0 \
+  -v ./data:/data -p 8080:8080 -e TZ=Europe/Prague \
+  zigbee2mqtt-rs
+```
+
+* `./data` must contain `configuration.yaml` (`serial.port` = the device path passed with `--device`); database,
+  state, coordinator backup and the definition index are written there.
+* The web UI is served from `/app/assets/frontend` without setting `frontend.package_dir`.
+* Own definitions: put `*.rhai` files into `./data/external` (`--external-devices /data/external` is the default; the
+  directory is optional).
+* The process runs as root (like the zigbee2mqtt image); with `--user` add `--group-add` for the serial device's
+  group. `docker stop` (SIGTERM) shuts down cleanly (coordinator backup, state saved, `bridge/state` offline).
 
 ### Network startup (same as zigbee2mqtt / zigbee-herdsman ember adapter)
 

@@ -544,7 +544,8 @@ impl Registry {
         Self::load_dirs(&[(dir, Source::Native)], None)
     }
 
-    /// Indexes the `*.rhai` files of several directories. Earlier directories win when
+    /// Indexes the `*.rhai` files of several directories (an external directory may be missing).
+    /// Earlier directories win when
     /// definitions match the same device (external before native, like zigbee-herdsman's
     /// external definitions). Scripts unchanged since they were written to `cache` are not
     /// evaluated at all.
@@ -559,6 +560,11 @@ impl Registry {
             .unwrap_or_default();
         let (mut index, mut cached_files, mut from_cache) = (vec![], vec![], 0);
         for (dir, source) in dirs {
+            // external definitions are optional: a missing directory just means there are none
+            if *source == Source::External && !dir.exists() {
+                tracing::info!("No external device definitions ({} does not exist)", dir.display());
+                continue;
+            }
             let mut files: Vec<PathBuf> = std::fs::read_dir(dir)
                 .with_context(|| format!("reading {}", dir.display()))?
                 .filter_map(|e| e.ok().map(|e| e.path()))

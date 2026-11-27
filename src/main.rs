@@ -42,7 +42,7 @@ fn parse_args() -> Result<Args> {
                      --data DIR      directory with configuration.yaml, database.db, state.json (default: data)\n\
                      --devices DIR   directory with *.rhai device definitions (default: devices)\n\
                      --external-devices DIR\n\
-                                     optional directory with your own *.rhai definitions; they take precedence\n\
+                                     optional directory with your own *.rhai definitions (may be missing); they take precedence\n\
                                      over the built-in ones and show up as \"external\" in the frontend\n\
                      --no-adapter    run without a coordinator (API / frontend only)"
                 );
@@ -165,7 +165,7 @@ async fn main() -> Result<()> {
     }
     tracing::info!("Zigbee2MQTT-rs started!");
 
-    tokio::signal::ctrl_c().await?;
+    shutdown_signal().await?;
     tracing::info!("Stopping zigbee2mqtt-rs");
     bridge::publish_state(&controller, false);
     if controller.adapter.is_some() {
@@ -173,6 +173,16 @@ async fn main() -> Result<()> {
     }
     controller.persist();
     tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    Ok(())
+}
+
+/// Ctrl+C (SIGINT) or SIGTERM (`docker stop`, systemd).
+async fn shutdown_signal() -> Result<()> {
+    let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
+    tokio::select! {
+        r = tokio::signal::ctrl_c() => r?,
+        _ = term.recv() => {}
+    }
     Ok(())
 }
 

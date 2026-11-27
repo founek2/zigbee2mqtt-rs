@@ -37,7 +37,12 @@ pub async fn serve_frontend(settings: FrontendSettings, controller: Arc<Controll
     let base = settings.base_url.trim_end_matches('/').to_string();
     let api = Router::new().route("/api", get(ws_handler)).with_state(state);
     let mut app = Router::new();
-    if let Some(dir) = &settings.package_dir {
+    // without `package_dir`, the web UI fetched by scripts/fetch-assets.sh is used when present
+    let package_dir = settings.package_dir.clone().or_else(|| {
+        let default = std::path::PathBuf::from("assets/frontend");
+        default.join("index.html").exists().then_some(default)
+    });
+    if let Some(dir) = &package_dir {
         let index = dir.join("index.html");
         let files = tower_http::services::ServeDir::new(dir).fallback(tower_http::services::ServeFile::new(index));
         app = app.fallback_service(files);

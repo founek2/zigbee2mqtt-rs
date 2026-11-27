@@ -463,6 +463,11 @@ fn external_definitions_take_precedence_and_are_marked_external() {
     // without the external directory the native definition is used
     let reg = Registry::load_dirs(&[(&native_dir, Source::Native)], None).unwrap();
     assert_eq!(reg.find(Some("01MINIZB"), Some("SONOFF")).unwrap().model, "ZBMINI");
+    // a missing external directory is fine, a missing native one is not
+    let missing = native_dir.join("does-not-exist");
+    let reg = Registry::load_dirs(&[(&missing, Source::External), (&native_dir, Source::Native)], None).unwrap();
+    assert_eq!(reg.find(Some("01MINIZB"), Some("SONOFF")).unwrap().model, "ZBMINI");
+    assert!(Registry::load_dirs(&[(&missing, Source::Native)], None).is_err());
     let _ = std::fs::remove_dir_all(ext_dir);
     let _ = std::fs::remove_dir_all(native_dir);
 }
