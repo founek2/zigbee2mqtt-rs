@@ -1,4 +1,4 @@
-# Zigbee2mqtt-r
+# zigbee2mqtt-rs
 
 ## Supported coordinators
 - Sonoff dongle-E, fw 7.4.x or newer (EZSP v13+), flow control sw
@@ -88,7 +88,7 @@ the existing network on the dongle.
 | `src/backup.rs`                    | `coordinator_backup.json` (zigpy open coordinator backup format)                                                                                |
 | `src/zcl.rs`, `src/zdo.rs`         | ZCL/ZDO codecs, data types, Lumi struct, cluster table subset                                                                                   |
 | `src/controller.rs`                | herdsman layer: request/response correlation, join/announce/leave, interview, IAS enrollment, configure, polls, converter dispatch, state cache |
-| `src/devices/`                     | `Definition` model, native building blocks (`native.rs`: generic / Tuya / SONOFF, `light.rs`: lights + color), exposes, Rhai API (`script.rs`) |
+| `src/devices/`                     | `Definition` model, native building blocks (`native.rs`: generic / Tuya / SONOFF, `light.rs`: lights + color), exposes, Rhai API (`script.rs`)  |
 | `devices/*.rhai`                   | Device definitions                                                                                                                              |
 | `src/bridge.rs`                    | zigbee2mqtt topics: `bridge/info                                                                                                                | devices | groups | definitions | event | logging | response/*`, `<name>/set | get` |
 | `src/api.rs`                       | WebSocket (`/api`, `?token=`), static web UI, MQTT (rumqttc), log forwarding                                                                    |
