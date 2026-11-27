@@ -52,6 +52,8 @@ pub struct Expose {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub value_step: Option<Json>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub presets: Option<Vec<Json>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub values: Option<Vec<Json>>,
 }
 
@@ -99,6 +101,101 @@ impl Expose {
             .with_description(description)
             .with_value_toggle("TOGGLE".into());
         Self { kind: "switch".into(), features: Some(vec![state]), ..Default::default() }
+    }
+
+    /// `new Composite(name, property, access)`
+    pub fn composite(name: &str, property: &str, access: i64) -> Self {
+        Self { property: Some(property.into()), features: Some(vec![]), ..Self::base("composite", name, access) }
+    }
+
+    /// `new Light()`: a light with its `state` feature.
+    pub fn light() -> Self {
+        let state = Self::binary("state", access::ALL, "ON".into(), "OFF".into())
+            .with_value_toggle("TOGGLE".into())
+            .with_description("On/off state of this light");
+        Self { kind: "light".into(), features: Some(vec![state]), ..Default::default() }
+    }
+
+    /// `addFeature` / `withFeature` (the feature inherits the endpoint).
+    pub fn with_feature(mut self, feature: Expose) -> Self {
+        let feature = match self.endpoint.clone() {
+            Some(ep) => feature.with_endpoint(&ep),
+            None => feature,
+        };
+        self.features.get_or_insert_with(Vec::new).push(feature);
+        self
+    }
+
+    pub fn with_preset(mut self, name: &str, value: Json, description: &str) -> Self {
+        self.presets
+            .get_or_insert_with(Vec::new)
+            .push(serde_json::json!({"name": name, "value": value, "description": description}));
+        self
+    }
+
+    /// `Light.withBrightness()`
+    pub fn with_brightness(self) -> Self {
+        self.with_feature(
+            Self::numeric("brightness", access::ALL)
+                .with_value_min(0.into())
+                .with_value_max(254.into())
+                .with_description("Brightness of this light"),
+        )
+    }
+
+    fn color_temp_feature(name: &str, range: [i64; 2], description: &str) -> Self {
+        let mut f = Self::numeric(name, access::ALL)
+            .with_unit("mired")
+            .with_value_min(range[0].into())
+            .with_value_max(range[1].into())
+            .with_description(description);
+        for (n, v, d) in [
+            ("coolest", range[0], "Coolest temperature supported"),
+            ("cool", 250, "Cool temperature (250 mireds / 4000 Kelvin)"),
+            ("neutral", 370, "Neutral temperature (370 mireds / 2700 Kelvin)"),
+            ("warm", 454, "Warm temperature (454 mireds / 2200 Kelvin)"),
+            ("warmest", range[1], "Warmest temperature supported"),
+        ] {
+            if v >= range[0] && v <= range[1] {
+                f = f.with_preset(n, v.into(), d);
+            }
+        }
+        f
+    }
+
+    /// `Light.withColorTemp(range)`
+    pub fn with_color_temp(self, range: [i64; 2]) -> Self {
+        self.with_feature(Self::color_temp_feature("color_temp", range, "Color temperature of this light"))
+    }
+
+    /// `Light.withColorTempStartup(range)`
+    pub fn with_color_temp_startup(self, range: [i64; 2]) -> Self {
+        let f = Self::color_temp_feature("color_temp_startup", range, "Color temperature after cold power on of this light")
+            .with_preset("previous", 65535.into(), "Restore previous color_temp on cold power on");
+        self.with_feature(f)
+    }
+
+    /// `Light.withColor(["xy" | "hs"])`
+    pub fn with_color(mut self, modes: &[&str]) -> Self {
+        for m in modes {
+            self = match *m {
+                "xy" => self.with_feature(
+                    Self::composite("color_xy", "color", access::ALL)
+                        .with_label("Color (X/Y)")
+                        .with_feature(Self::numeric("x", access::ALL))
+                        .with_feature(Self::numeric("y", access::ALL))
+                        .with_description("Color of this light in the CIE 1931 color space (x/y)"),
+                ),
+                _ => self.with_feature(
+                    Self::composite("color_hs", "color", access::ALL)
+                        .with_label("Color (HS)")
+                        .with_feature(Self::numeric("hue", access::ALL))
+                        .with_feature(Self::numeric("saturation", access::ALL))
+                        .with_description("Color of this light expressed as hue/saturation"),
+                ),
+            };
+        }
+        self
     }
 
     pub fn with_label(mut self, v: &str) -> Self {
@@ -277,6 +374,54 @@ pub mod presets {
             .with_value_min(json!(0))
             .with_value_max(json!(3))
             .with_description(&format!("Number of digits after decimal point for {name}, takes into effect on next report of device. This option can only decrease the precision, not increase it."))
+    }
+    pub fn measurement_poll_interval() -> Expose {
+        Expose::numeric("measurement_poll_interval", access::SET)
+            .with_value_min(json!(-1))
+            .with_description("This device does not support reporting electric measurements so it is polled instead. The default poll interval is 60 seconds, set to -1 to disable.")
+    }
+    pub fn temperature() -> Expose {
+        Expose::numeric("temperature", access::STATE).with_unit("°C").with_description("Measured temperature value")
+    }
+    pub fn humidity() -> Expose {
+        Expose::numeric("humidity", access::STATE).with_unit("%").with_description("Measured relative humidity")
+    }
+    pub fn effect() -> Expose {
+        Expose::enumeration(
+            "effect",
+            access::SET,
+            ["blink", "breathe", "okay", "channel_change", "finish_effect", "stop_effect"].map(|v| json!(v)).to_vec(),
+        )
+        .with_description("Triggers an effect on the light (e.g. make light blink for a few seconds)")
+    }
+    pub fn power_on_behavior(values: &[&str]) -> Expose {
+        Expose::enumeration("power_on_behavior", access::ALL, values.iter().map(|v| json!(v)).collect())
+            .with_label("Power-on behavior")
+            .with_description("Controls the behavior when the device is powered on after power loss")
+            .with_category("config")
+    }
+    pub fn power_outage_count(resets_when_pairing: bool) -> Expose {
+        let suffix = if resets_when_pairing { " (since last pairing)" } else { "" };
+        Expose::numeric("power_outage_count", access::STATE)
+            .with_description(&format!("Number of power outages{suffix}"))
+            .with_category("diagnostic")
+    }
+    pub fn trigger_count(since_scheduled_report: bool) -> Expose {
+        let suffix = if since_scheduled_report { " (since last scheduled report)" } else { "" };
+        Expose::numeric("trigger_count", access::STATE)
+            .with_description(&format!("Indicates how many times the sensor was triggered{suffix}"))
+            .with_category("diagnostic")
+    }
+    /// option `transition`
+    pub fn transition() -> Expose {
+        Expose::numeric("transition", access::SET)
+            .with_value_min(json!(0))
+            .with_value_step(json!(0.1))
+            .with_description("Controls the transition time (in seconds) of on/off, brightness, color temperature (if applicable) and color (if applicable) changes. Defaults to `0` (no transition).")
+    }
+    /// option `color_sync`
+    pub fn color_sync() -> Expose {
+        Expose::binary("color_sync", access::SET, json!(true), json!(false)).with_description("When enabled colors will be synced, e.g. if the light supports both color x/y and color temperature a conversion from color x/y to color temperature will be done when setting the x/y color (default true).")
     }
     pub fn state_action() -> Expose {
         Expose::binary("state_action", access::SET, json!(true), json!(false))

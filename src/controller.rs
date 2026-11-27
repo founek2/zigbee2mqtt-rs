@@ -15,6 +15,8 @@ use crate::bridge::Bus;
 use crate::config::Config;
 use crate::database::{Database, DeviceRecord, EndpointRecord, interview};
 use crate::devices::{Action, Definition, Meta, Payload, Registry, ZclMessage};
+use std::future::Future;
+use std::pin::Pin;
 use crate::zcl::{self, Frame, cmd};
 use crate::zdo;
 
@@ -136,7 +138,7 @@ impl Controller {
         if dev.is_coordinator() || dev.interview_state() != interview::SUCCESSFUL {
             return None;
         }
-        self.registry.find(dev.model_id.as_deref(), dev.manuf_name.as_deref())
+        self.registry.find_device(dev)
     }
 
     /// Persists state and database periodically.
@@ -238,37 +240,91 @@ impl Controller {
     }
 
     /// Executes one action produced by a converter / configure / poll.
-    pub async fn execute(&self, ieee: &str, action: &Action) -> Result<()> {
+    pub fn execute<'a>(self: &'a Arc<Self>, ieee: &'a str, action: &'a Action) -> Pin<Box<dyn Future<Output = Result<()>> + Send + 'a>> {
+        Box::pin(async move {
+            match action {
+                Action::Optional(inner) => {
+                    if let Err(e) = self.execute(ieee, inner).await {
+                        tracing::debug!("{ieee}: optional step failed: {e:#}");
+                    }
+                    Ok(())
+                }
+                Action::Delayed { ms, action } => {
+                    let (this, ieee, action, ms) = (self.clone(), ieee.to_string(), (**action).clone(), *ms);
+                    tokio::spawn(async move {
+                        tokio::time::sleep(Duration::from_millis(ms)).await;
+                        if let Err(e) = this.execute(&ieee, &action).await {
+                            tracing::warn!("{ieee}: delayed step failed: {e:#}");
+                        }
+                    });
+                    Ok(())
+                }
+                Action::SetDeviceField { field, value, only_if } => {
+                    let mut inner = self.lock();
+                    let d = inner.db.by_ieee_mut(ieee).ok_or_else(|| anyhow!("device {ieee} not found"))?;
+                    if field == "powerSource" {
+                        let current = d.power_source.clone().unwrap_or_else(|| "Unknown".into());
+                        if only_if.as_ref().is_none_or(|o| o.as_str() == Some(current.as_str())) {
+                            d.power_source = value.as_str().map(String::from);
+                        }
+                    } else {
+                        let current = d.extra.get(field).cloned().unwrap_or(Json::Null);
+                        if only_if.as_ref().is_none_or(|o| *o == current) {
+                            d.extra.insert(field.clone(), value.clone());
+                        }
+                    }
+                    inner.db_dirty = true;
+                    Ok(())
+                }
+                _ => self.execute_zcl(ieee, action).await,
+            }
+        })
+    }
+
+    async fn execute_zcl(self: &Arc<Self>, ieee: &str, action: &Action) -> Result<()> {
         let dev = self.device_snapshot(ieee)?;
         let (cluster_name, endpoint) = match action {
             Action::Command { cluster, endpoint, .. }
             | Action::Read { cluster, endpoint, .. }
             | Action::Write { cluster, endpoint, .. }
             | Action::Bind { cluster, endpoint }
-            | Action::ConfigureReporting { cluster, endpoint, .. } => (cluster.clone(), *endpoint),
+            | Action::ConfigureReporting { cluster, endpoint, .. }
+            | Action::SaveAttributes { cluster, endpoint, .. } => (cluster.clone(), *endpoint),
+            Action::SetDeviceField { .. } | Action::Delayed { .. } | Action::Optional(_) => unreachable!("handled by execute"),
         };
-        let cluster = zcl::resolve_cluster(&cluster_name).ok_or_else(|| anyhow!("unknown cluster '{cluster_name}'"))?;
+        let def = self.definition_for(&dev);
+        let clusters = def.as_deref().map(Definition::clusters).unwrap_or_default();
+        let cluster = clusters.resolve_cluster(&cluster_name).ok_or_else(|| anyhow!("unknown cluster '{cluster_name}'"))?;
         let endpoint = endpoint
             .or_else(|| dev.endpoint_with_input_cluster(cluster))
             .or_else(|| dev.ep_list.first().copied())
             .unwrap_or(1);
         let nwk = dev.nwk_addr;
         match action {
-            Action::Command { command, cluster_specific, payload, manufacturer_code, .. } => {
-                self.zcl_request(nwk, endpoint, cluster, *cluster_specific, *command, *manufacturer_code, payload.clone(), true)
+            Action::Command { command, cluster_specific, payload, manufacturer_code, disable_response, .. } => {
+                self.zcl_request(nwk, endpoint, cluster, *cluster_specific, *command, *manufacturer_code, payload.clone(), !disable_response)
                     .await?;
             }
+            Action::SaveAttributes { data, .. } => {
+                let mut inner = self.lock();
+                if let Some(d) = inner.db.by_ieee_mut(ieee) {
+                    d.endpoint_mut(endpoint).cache_attributes(&cluster_name, data);
+                }
+                inner.db_dirty = true;
+            }
             Action::Read { attributes, manufacturer_code, .. } => {
-                let ids = attributes
+                let resolved = attributes
                     .iter()
-                    .map(|a| zcl::resolve_attribute(cluster, a).map(|(id, _)| id).ok_or_else(|| anyhow!("unknown attribute '{a}'")))
+                    .map(|a| clusters.resolve_attribute(cluster, a).ok_or_else(|| anyhow!("unknown attribute '{a}'")))
                     .collect::<Result<Vec<_>>>()?;
-                let rsp = self.zcl_request(nwk, endpoint, cluster, false, cmd::READ, *manufacturer_code, zcl::encode_read(&ids), true).await?;
+                let ids: Vec<u16> = resolved.iter().map(|r| r.0).collect();
+                let manufacturer_code = manufacturer_code.or_else(|| resolved.iter().find_map(|r| r.2));
+                let rsp = self.zcl_request(nwk, endpoint, cluster, false, cmd::READ, manufacturer_code, zcl::encode_read(&ids), true).await?;
                 if let Some(f) = rsp {
                     // read responses are processed as messages by the incoming path; report failures here
                     let failed: Vec<_> = zcl::parse_read_response(&f.payload)
                         .into_iter()
-                        .filter_map(|(id, r)| r.err().map(|s| format!("{}={s:#04x}", zcl::attribute_name(cluster, id))))
+                        .filter_map(|(id, r)| r.err().map(|s| format!("{}={s:#04x}", clusters.attribute_name(cluster, id, manufacturer_code))))
                         .collect();
                     if !failed.is_empty() && failed.len() == ids.len() {
                         bail!("read {cluster_name} failed: {}", failed.join(", "));
@@ -276,17 +332,20 @@ impl Controller {
                 }
             }
             Action::Write { attributes, manufacturer_code, disable_response, .. } => {
+                let mut attribute_manufacturer = None;
                 let attrs = attributes
                     .iter()
                     .map(|(name, dt, value)| {
-                        let (id, known_type) = zcl::resolve_attribute(cluster, name).ok_or_else(|| anyhow!("unknown attribute '{name}'"))?;
+                        let (id, known_type, manuf) = clusters.resolve_attribute(cluster, name).ok_or_else(|| anyhow!("unknown attribute '{name}'"))?;
+                        attribute_manufacturer = attribute_manufacturer.or(manuf);
                         let dt = dt.or(known_type).ok_or_else(|| anyhow!("data type of attribute '{name}' unknown"))?;
                         Ok((id, dt, value.clone()))
                     })
                     .collect::<Result<Vec<_>>>()?;
                 let command = if *disable_response { cmd::WRITE_NO_RSP } else { cmd::WRITE };
+                let manufacturer_code = manufacturer_code.or(attribute_manufacturer);
                 let rsp = self
-                    .zcl_request(nwk, endpoint, cluster, false, command, *manufacturer_code, zcl::encode_write(&attrs)?, !disable_response)
+                    .zcl_request(nwk, endpoint, cluster, false, command, manufacturer_code, zcl::encode_write(&attrs)?, !disable_response)
                     .await?;
                 if let Some(f) = rsp
                     && f.header.command == cmd::WRITE_RSP
@@ -312,10 +371,10 @@ impl Controller {
                 inner.db_dirty = true;
             }
             Action::ConfigureReporting { attribute, min, max, change, .. } => {
-                let (id, dt) = zcl::resolve_attribute(cluster, attribute).ok_or_else(|| anyhow!("unknown attribute '{attribute}'"))?;
+                let (id, dt, manuf) = clusters.resolve_attribute(cluster, attribute).ok_or_else(|| anyhow!("unknown attribute '{attribute}'"))?;
                 let dt = dt.ok_or_else(|| anyhow!("data type of attribute '{attribute}' unknown"))?;
                 let payload = zcl::encode_configure_reporting(id, dt, *min, *max, change)?;
-                let rsp = self.zcl_request(nwk, endpoint, cluster, false, cmd::CONFIGURE_REPORTING, None, payload, true).await?;
+                let rsp = self.zcl_request(nwk, endpoint, cluster, false, cmd::CONFIGURE_REPORTING, manuf, payload, true).await?;
                 if let Some(f) = rsp
                     && let Some(s) = zcl::parse_status_records(&f.payload).into_iter().find(|s| *s != 0)
                 {
@@ -329,6 +388,7 @@ impl Controller {
                 }
                 inner.db_dirty = true;
             }
+            Action::SetDeviceField { .. } | Action::Delayed { .. } | Action::Optional(_) => unreachable!("handled by execute"),
         }
         Ok(())
     }
@@ -388,19 +448,27 @@ impl Controller {
             let _ = tx.send(Response::Zcl(frame.clone()));
         }
 
-        let Some(ieee) = self.lock().db.by_nwk(sender).map(|d| d.ieee_addr.clone()) else {
+        let Some(dev) = self.lock().db.by_nwk(sender).cloned() else {
             return tracing::debug!("ZCL message from unknown device {sender:#06x}");
         };
-        let cluster_name = zcl::cluster_name(cluster);
+        let ieee = dev.ieee_addr.clone();
+        let def = self.definition_for(&dev);
+        let clusters = def.as_deref().map(Definition::clusters).unwrap_or_default();
+        let manuf = h.manufacturer_code;
+        let cluster_name = clusters.cluster_name(cluster);
         let (msg_type, msg_data): (String, Payload) = if h.cluster_specific {
             let (name, data) = parse_cluster_command(cluster, &h, &frame.payload);
             (format!("command{}", capitalize(&name)), data)
         } else {
             match h.command {
-                cmd::REPORT => ("attributeReport".into(), zcl::to_named_data(cluster, zcl::parse_report(&frame.payload))),
+                cmd::REPORT => ("attributeReport".into(), clusters.named_data(cluster, manuf, zcl::parse_report(&frame.payload))),
                 cmd::READ_RSP => (
                     "readResponse".into(),
-                    zcl::to_named_data(cluster, zcl::parse_read_response(&frame.payload).into_iter().filter_map(|(id, r)| r.ok().map(|v| (id, v)))),
+                    clusters.named_data(
+                        cluster,
+                        manuf,
+                        zcl::parse_read_response(&frame.payload).into_iter().filter_map(|(id, r)| r.ok().map(|v| (id, v))),
+                    ),
                 ),
                 _ => return,
             }
@@ -448,7 +516,7 @@ impl Controller {
     }
 
     /// Caches attributes, runs `fromZigbee` converters and publishes the new state.
-    fn process_message(&self, ieee: &str, msg: ZclMessage) {
+    fn process_message(self: &Arc<Self>, ieee: &str, msg: ZclMessage) {
         let mut inner = self.lock();
         let Some(dev) = inner.db.by_ieee_mut(ieee) else { return };
         dev.last_seen = Some(now_ms());
@@ -463,8 +531,20 @@ impl Controller {
         };
         let options = inner.config.device(ieee).options;
         let state = inner.state.get(ieee).cloned().unwrap_or_default();
-        let meta = Meta { model: &def.model, device: &dev, options: &options, state: &state };
+        let empty = Payload::new();
+        let meta = Meta { model: &def.model, device: &dev, options: &options, state: &state, message: &empty };
         let payload = self.registry.convert_from_zigbee(&def, &msg, &meta);
+        let responses = self.registry.respond(&def, &msg, &meta);
+        if !responses.is_empty() {
+            let (this, ieee) = (self.clone(), ieee.to_string());
+            tokio::spawn(async move {
+                for a in &responses {
+                    if let Err(e) = this.execute(&ieee, a).await {
+                        tracing::error!("Failed to respond to '{ieee}': {e:#}");
+                    }
+                }
+            });
+        }
         tracing::debug!("{ieee}: {} {} {:?} -> {:?}", msg.cluster, msg.msg_type, msg.data, payload);
         if payload.is_empty() {
             return;
@@ -589,7 +669,13 @@ impl Controller {
         self.bus.event("device_interview", json!({"friendly_name": name, "status": "started", "ieee_address": ieee}));
         crate::bridge::publish_devices(self);
 
-        let result = self.do_interview(ieee).await;
+        let result = match self.do_interview(ieee).await {
+            Err(e) if self.interview_quirks(ieee) => {
+                tracing::debug!("Interview of '{name}' completed because of quirks ('{e:#}')");
+                Ok(())
+            }
+            other => other,
+        };
         let definition = {
             let mut inner = self.lock();
             inner.interviewing.remove(ieee);
@@ -625,7 +711,7 @@ impl Controller {
                 self.bus.event(
                     "device_interview",
                     json!({"friendly_name": name, "status": "successful", "ieee_address": ieee, "supported": supported,
-                           "definition": definition.as_ref().map(|d| d.payload())}),
+                           "definition": definition.as_ref().map(|d| d.payload(self.lock().db.by_ieee(ieee)))}),
                 );
                 crate::bridge::publish_devices(self);
                 if let Some(def) = definition {
@@ -641,7 +727,43 @@ impl Controller {
         }
     }
 
-    async fn do_interview(&self, ieee: &str) -> Result<()> {
+    /// zigbee-herdsman `interviewQuirks`: Tuya and Xiaomi/Aqara end devices often fail parts of
+    /// the interview but work once their modelID (reported by the device itself) is known.
+    fn interview_quirks(&self, ieee: &str) -> bool {
+        let mut inner = self.lock();
+        let Some(d) = inner.db.by_ieee_mut(ieee) else { return false };
+        let basic = |a: &str| d.endpoints.values().find_map(|e| e.cached_attribute("genBasic", a)).and_then(Json::as_str).map(String::from);
+        if d.model_id.is_none() {
+            d.model_id = basic("modelId");
+        }
+        if d.manuf_name.is_none() {
+            d.manuf_name = basic("manufacturerName");
+        }
+        let model = d.model_id.clone().unwrap_or_default();
+        let manuf = d.manuf_name.clone().unwrap_or_default();
+        let re_ts = model.starts_with("TS") && model[2..].chars().all(|c| c.is_ascii_digit());
+        let re_tz = (manuf.starts_with("_TZ") && manuf[3..].contains('_')) || manuf.starts_with("_TYZB01_");
+        let matched = if manuf == "HOBEIAN" || (d.model_id.is_some() && re_ts && re_tz) {
+            d.power_source.get_or_insert_with(|| "Battery".into());
+            true
+        } else if model.starts_with("lumi.") && model.len() > 5 {
+            if d.device_type == "Unknown" {
+                d.device_type = "EndDevice".into();
+            }
+            d.manuf_id.get_or_insert(4151);
+            d.manuf_name.get_or_insert_with(|| "LUMI".into());
+            d.power_source.get_or_insert_with(|| "Battery".into());
+            true
+        } else {
+            ["3RWS18BZ", "MULTI-MECI--EA01", "MOT003", "C-ZB-SEDC", "C-ZB-SEMO", "CS-T9C-A0-BG", "SNZB-01"].contains(&model.as_str())
+        };
+        if matched {
+            inner.db_dirty = true;
+        }
+        matched
+    }
+
+    async fn do_interview(self: &Arc<Self>, ieee: &str) -> Result<()> {
         let nwk = self.device_snapshot(ieee)?.nwk_addr;
         let mut last_err = None;
         let mut node = None;
@@ -655,6 +777,11 @@ impl Controller {
             }
         }
         let node = node.ok_or_else(|| last_err.unwrap_or_else(|| anyhow!("node descriptor")))?;
+        if node.manufacturer_code == 4619 && node.device_type() == "EndDevice" {
+            // zigbee-herdsman: give Tuya end devices some time to pair, otherwise they leave
+            tracing::debug!("Interview - detected Tuya end device, waiting 10 seconds...");
+            tokio::time::sleep(Duration::from_secs(10)).await;
+        }
         let eps = zdo::parse_active_ep_rsp(&self.zdo_request(nwk, zdo::cluster::ACTIVE_EP_REQ, |s| zdo::active_ep_req(s, nwk)).await?)?;
         let mut endpoints = vec![];
         for ep in &eps {
@@ -728,7 +855,7 @@ impl Controller {
     }
 
     /// Runs the definition's configure steps (zigbee2mqtt `configure` extension).
-    pub async fn configure(&self, ieee: &str, def: &Definition) {
+    pub async fn configure(self: &Arc<Self>, ieee: &str, def: &Definition) {
         if def.configure.is_empty() {
             return;
         }
@@ -756,13 +883,19 @@ impl Controller {
         crate::bridge::publish_devices(self);
     }
 
+    /// herdsman `m.poll()`; the interval option is read when the polls start.
     pub fn start_polls(self: &Arc<Self>, ieee: &str, def: &Definition) {
-        for poll in def.poll.iter().filter(|p| p.interval_secs > 0) {
+        let options = self.lock().config.device(ieee).options;
+        for poll in &def.poll {
+            let Some(secs) = poll.interval(&options) else {
+                tracing::debug!("Not polling {ieee}, poll interval is <= 0");
+                continue;
+            };
             let this = self.clone();
             let ieee = ieee.to_string();
             let poll = poll.clone();
             tokio::spawn(async move {
-                let mut tick = tokio::time::interval(Duration::from_secs(poll.interval_secs));
+                let mut tick = tokio::time::interval(Duration::from_secs(secs));
                 tick.tick().await; // first tick is immediate
                 loop {
                     tick.tick().await;
@@ -794,36 +927,84 @@ impl Controller {
 
     // --- set / get -------------------------------------------------------------------------
 
-    pub async fn set(&self, ieee: &str, values: Map<String, Json>) -> Result<()> {
+    /// zigbee2mqtt `publish.ts` for `/set`: the whole message is given to the converters as
+    /// `meta.message`, state / brightness go first (last when turning off), a converter handling
+    /// several keys (e.g. `light_onoff_brightness`) runs once, failures of one key are reported
+    /// without stopping the others and the optimistic state is published once at the end.
+    pub async fn set(self: &Arc<Self>, ieee: &str, values: Map<String, Json>) -> Result<()> {
         let dev = self.device_snapshot(ieee)?;
         let def = self.definition_for(&dev).ok_or_else(|| anyhow!("device '{ieee}' is not supported"))?;
-        for (key, value) in values {
-            let (options, state) = {
-                let inner = self.lock();
-                (inner.config.device(ieee).options, inner.state.get(ieee).cloned().unwrap_or_default())
+        let (options, state) = {
+            let inner = self.lock();
+            (inner.config.device(ieee).options, inner.state.get(ieee).cloned().unwrap_or_default())
+        };
+        let off = values.get("state").and_then(Json::as_str).is_some_and(|s| s.eq_ignore_ascii_case("off"));
+        let is_state = |k: &str| ["state", "brightness", "brightness_percent"].contains(&k);
+        let mut entries: Vec<(&String, &Json)> = values.iter().collect();
+        entries.sort_by_key(|(k, _)| is_state(k) == off);
+        let mut used = vec![];
+        let mut to_publish = Payload::new();
+        let mut errors = vec![];
+        for (key, value) in entries {
+            let Some(index) = self.registry.find_converter(&def, key) else {
+                let e = format!("No converter available for '{key}' ({value})");
+                tracing::error!("{e}");
+                errors.push(e);
+                continue;
             };
-            let meta = Meta { model: &def.model, device: &dev, options: &options, state: &state };
-            let result = self.registry.convert_set(&def, &key, &value, &meta)?;
+            if used.contains(&index) {
+                continue;
+            }
+            let meta = Meta { model: &def.model, device: &dev, options: &options, state: &state, message: &values };
+            let result = match self.registry.run_set(&def, index, key, value, &meta) {
+                Ok(r) => r,
+                Err(e) => {
+                    let e = format!("Publish 'set' '{key}' failed: '{e:#}'");
+                    tracing::error!("{e}");
+                    errors.push(e);
+                    used.push(index);
+                    continue;
+                }
+            };
+            let mut failed = false;
             for action in &result.actions {
-                self.execute(ieee, action).await.with_context(|| format!("publish '{key}' failed"))?;
+                if let Err(e) = self.execute(ieee, action).await {
+                    let e = format!("Publish 'set' '{key}' failed: '{e:#}'");
+                    tracing::error!("{e}");
+                    errors.push(e);
+                    failed = true;
+                    break;
+                }
             }
-            if !result.state.is_empty() {
-                self.publish_state(ieee, result.state);
+            if !failed && options.get("optimistic").and_then(Json::as_bool).unwrap_or(true) {
+                to_publish.extend(result.state);
             }
+            used.push(index);
         }
-        Ok(())
+        if !to_publish.is_empty() {
+            self.publish_state(ieee, to_publish);
+        }
+        if errors.is_empty() { Ok(()) } else { bail!("{}", errors.join("; ")) }
     }
 
-    pub async fn get(&self, ieee: &str, keys: Vec<String>) -> Result<()> {
+    pub async fn get(self: &Arc<Self>, ieee: &str, keys: Vec<String>) -> Result<()> {
         let dev = self.device_snapshot(ieee)?;
         let def = self.definition_for(&dev).ok_or_else(|| anyhow!("device '{ieee}' is not supported"))?;
-        for key in keys {
+        let message: Payload = keys.iter().map(|k| (k.clone(), Json::String(String::new()))).collect();
+        let mut used = vec![];
+        for key in &keys {
             let (options, state) = {
                 let inner = self.lock();
                 (inner.config.device(ieee).options, inner.state.get(ieee).cloned().unwrap_or_default())
             };
-            let meta = Meta { model: &def.model, device: &dev, options: &options, state: &state };
-            for action in self.registry.convert_get(&def, &key, &meta)? {
+            if let Some(index) = self.registry.find_converter(&def, key) {
+                if used.contains(&index) {
+                    continue;
+                }
+                used.push(index);
+            }
+            let meta = Meta { model: &def.model, device: &dev, options: &options, state: &state, message: &message };
+            for action in self.registry.convert_get(&def, key, &meta)? {
                 self.execute(ieee, &action).await?;
             }
         }
@@ -890,6 +1071,8 @@ fn capitalize(s: &str) -> String {
 }
 
 /// Decodes the cluster specific commands the supported devices send.
+const TUYA: u16 = 0xef00;
+
 fn parse_cluster_command(cluster: u16, h: &zcl::Header, payload: &[u8]) -> (String, Payload) {
     let mut r = zcl::Reader::new(payload);
     let mut data = Payload::new();
@@ -906,6 +1089,19 @@ fn parse_cluster_command(cluster: u16, h: &zcl::Header, payload: &[u8]) -> (Stri
             data.insert("manucode".into(), json!(r.u16().unwrap_or_default()));
             "enrollReq".to_string()
         }
+        // manuSpecificTuya (commands sent by the device are herdsman `commandsResponse`)
+        (TUYA, true, id @ (0x01 | 0x02 | 0x06)) => {
+            data = crate::devices::tuya::parse_datapoints(payload);
+            match id {
+                0x01 => "dataResponse",
+                0x02 => "dataReport",
+                _ => "activeStatusReport",
+            }
+            .into()
+        }
+        (TUYA, true, 0x11) => "mcuVersionResponse".into(),
+        (TUYA, true, 0x24) => "mcuSyncTime".into(),
+        (TUYA, true, 0x25) => "mcuGatewayConnectionStatus".into(),
         (0x0006, false, 0x00) => "off".into(),
         (0x0006, false, 0x01) => "on".into(),
         (0x0006, false, 0x02) => "toggle".into(),

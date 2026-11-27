@@ -501,7 +501,20 @@ pub static CLUSTERS: &[Cluster] = &[
         name: "genOnOff",
         attributes: attrs![(0x0000, "onOff", dt::BOOL), (0x4003, "startUpOnOff", dt::ENUM8)],
     },
-    Cluster { id: 0x0008, name: "genLevelCtrl", attributes: &[] },
+    Cluster {
+        id: 0x0008,
+        name: "genLevelCtrl",
+        attributes: attrs![
+            (0x0000, "currentLevel", dt::UINT8),
+            (0x0001, "remainingTime", dt::UINT16),
+            (0x000f, "options", dt::BITMAP8),
+            (0x0010, "onOffTransitionTime", dt::UINT16),
+            (0x0011, "onLevel", dt::UINT8),
+            (0x0012, "onTransitionTime", dt::UINT16),
+            (0x0013, "offTransitionTime", dt::UINT16),
+            (0x4000, "startUpCurrentLevel", dt::UINT8),
+        ],
+    },
     Cluster { id: 0x000a, name: "genTime", attributes: &[] },
     Cluster {
         id: 0x000c,
@@ -535,6 +548,35 @@ pub static CLUSTERS: &[Cluster] = &[
             (0x0400, "instantaneousDemand", dt::INT24),
         ],
     },
+    Cluster {
+        id: 0x0300,
+        name: "lightingColorCtrl",
+        attributes: attrs![
+            (0x0000, "currentHue", dt::UINT8),
+            (0x0001, "currentSaturation", dt::UINT8),
+            (0x0003, "currentX", dt::UINT16),
+            (0x0004, "currentY", dt::UINT16),
+            (0x0007, "colorTemperature", dt::UINT16),
+            (0x0008, "colorMode", dt::ENUM8),
+            (0x000f, "options", dt::BITMAP8),
+            (0x4000, "enhancedCurrentHue", dt::UINT16),
+            (0x4001, "enhancedColorMode", dt::ENUM8),
+            (0x400a, "colorCapabilities", dt::BITMAP16),
+            (0x400b, "colorTempPhysicalMin", dt::UINT16),
+            (0x400c, "colorTempPhysicalMax", dt::UINT16),
+            (0x4010, "startUpColorTemperature", dt::UINT16),
+        ],
+    },
+    Cluster {
+        id: 0x0402,
+        name: "msTemperatureMeasurement",
+        attributes: attrs![(0x0000, "measuredValue", dt::INT16)],
+    },
+    Cluster {
+        id: 0x0405,
+        name: "msRelativeHumidity",
+        attributes: attrs![(0x0000, "measuredValue", dt::UINT16)],
+    },
     Cluster { id: 0x0b05, name: "haDiagnostic", attributes: &[] },
     Cluster {
         id: 0x0b04,
@@ -560,7 +602,81 @@ pub static CLUSTERS: &[Cluster] = &[
         name: "manuSpecificLumi",
         attributes: attrs![(0x0009, "mode", dt::UINT8)],
     },
+    Cluster { id: 0xef00, name: "manuSpecificTuya", attributes: &[] },
 ];
+
+/// An attribute added by herdsman-converters `deviceAddCustomCluster`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CustomAttribute {
+    pub id: u16,
+    pub name: String,
+    pub data_type: u8,
+    pub manufacturer_code: Option<u16>,
+}
+
+/// herdsman-converters `deviceAddCustomCluster`: a manufacturer cluster, or extra attributes of a
+/// standard cluster (same name), known only to the devices of one definition.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CustomCluster {
+    pub id: u16,
+    pub name: String,
+    pub attributes: Vec<CustomAttribute>,
+}
+
+/// Cluster / attribute name resolution for one device: its custom clusters first, then the
+/// standard table (like herdsman's `Zcl.Utils.getCluster(.., device.customClusters)`).
+#[derive(Clone, Copy, Default)]
+pub struct Clusters<'a> {
+    pub custom: &'a [CustomCluster],
+}
+
+impl<'a> Clusters<'a> {
+    pub fn new(custom: &'a [CustomCluster]) -> Self {
+        Self { custom }
+    }
+
+    fn custom_by_id(&self, id: u16) -> impl Iterator<Item = &'a CustomCluster> {
+        self.custom.iter().filter(move |c| c.id == id)
+    }
+
+    pub fn cluster_name(&self, id: u16) -> String {
+        self.custom_by_id(id).next().map_or_else(|| cluster_name(id), |c| c.name.clone())
+    }
+
+    pub fn resolve_cluster(&self, name: &str) -> Option<u16> {
+        self.custom.iter().find(|c| c.name == name).map(|c| c.id).or_else(|| resolve_cluster(name))
+    }
+
+    /// Attribute name for a received attribute id, preferring an attribute with a matching
+    /// manufacturer code.
+    pub fn attribute_name(&self, cluster: u16, attr: u16, manufacturer_code: Option<u16>) -> String {
+        let custom: Vec<&CustomAttribute> = self.custom_by_id(cluster).flat_map(|c| &c.attributes).filter(|a| a.id == attr).collect();
+        custom
+            .iter()
+            .find(|a| a.manufacturer_code == manufacturer_code)
+            .or_else(|| custom.iter().find(|a| a.manufacturer_code.is_none()))
+            .map_or_else(|| attribute_name(cluster, attr), |a| a.name.clone())
+    }
+
+    /// `(id, data type, manufacturer code)` of an attribute given by name or number.
+    pub fn resolve_attribute(&self, cluster: u16, name: &str) -> Option<(u16, Option<u8>, Option<u16>)> {
+        let custom = || self.custom_by_id(cluster).flat_map(|c| &c.attributes);
+        if let Some(a) = custom().find(|a| a.name == name) {
+            return Some((a.id, Some(a.data_type), a.manufacturer_code));
+        }
+        let (id, dt) = resolve_attribute(cluster, name)?;
+        if dt.is_none()
+            && let Some(a) = custom().find(|a| a.id == id && a.manufacturer_code.is_none()).or_else(|| custom().find(|a| a.id == id))
+        {
+            return Some((id, Some(a.data_type), a.manufacturer_code));
+        }
+        Some((id, dt, None))
+    }
+
+    pub fn named_data(self, cluster: u16, manufacturer_code: Option<u16>, attrs: impl IntoIterator<Item = (u16, Json)>) -> Map<String, Json> {
+        attrs.into_iter().map(|(id, v)| (self.attribute_name(cluster, id, manufacturer_code), v)).collect()
+    }
+}
 
 pub fn cluster_by_id(id: u16) -> Option<&'static Cluster> {
     CLUSTERS.iter().find(|c| c.id == id)
@@ -603,11 +719,6 @@ fn parse_number(s: &str) -> Option<u16> {
         Some(hex) => u16::from_str_radix(hex, 16).ok(),
         None => s.parse().ok(),
     }
-}
-
-/// Converts a list of `(attrId, value)` into a herdsman style `msg.data` object.
-pub fn to_named_data(cluster: u16, attrs: impl IntoIterator<Item = (u16, Json)>) -> Map<String, Json> {
-    attrs.into_iter().map(|(id, v)| (attribute_name(cluster, id), v)).collect()
 }
 
 #[cfg(test)]

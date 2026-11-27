@@ -11,7 +11,7 @@
 - database.db - supports subset of the features
 
 ## Features
-[x] Device join (implemented, not yet tested on hardware)
+[x] Device join (tested on a Dongle-E with EmberZNet 7.4.1: Nous DZ, Tuya TS0205_smoke_2)
 [x] Device control (implemented, not yet tested on hardware)
 [x] Device active data read (implemented, not yet tested on hardware)
 
@@ -23,10 +23,21 @@
 - rsezsp (ASH + EZSP v13–v19; replaced `ezsp + ashv2`, whose `importTransientKey` encoding is wrong for EZSP v13)
 
 ## Supported devices
-- Aqara (SP-EUC01)[https://www.zigbee2mqtt.io/devices/SP-EUC01.html#aqara-sp-euc01]
-- Sonoff (SNZB-04)[https://www.zigbee2mqtt.io/devices/SNZB-04.html]
+- Aqara
+  - (SP-EUC01)[https://www.zigbee2mqtt.io/devices/SP-EUC01.html#aqara-sp-euc01]
+  - (MCCGQ11LM)[https://www.zigbee2mqtt.io/devices/MCCGQ11LM.html]
+- Sonoff
+  - (SNZB-04)[https://www.zigbee2mqtt.io/devices/SNZB-04.html]
+  - (ZBMINIR2)[https://www.zigbee2mqtt.io/devices/ZBMINIR2.html]
+  - (SNZB-02LD)[https://www.zigbee2mqtt.io/devices/SNZB-02LD.html]
+  - (SNZB-02)[https://www.zigbee2mqtt.io/devices/SNZB-02.html]
+  - (ZBMINI)[https://www.zigbee2mqtt.io/devices/ZBMINI.html]
 - Nous (d3z)[https://www.zigbee2mqtt.io/devices/DZ.html]
 - Tuya (TS0205_smoke_2)[https://www.zigbee2mqtt.io/devices/TS0205_smoke_2.html]
+- GIEX
+  - (QT06_2)[https://www.zigbee2mqtt.io/devices/QT06_2.html]
+- LIDL
+  - (HG08007)[https://www.zigbee2mqtt.io/devices/HG08007.html]
 
 ### Defining devices
 Basic building block define natively in rust and exposed into Rhai script via functions. Additional tweaks and extensions can be define in Rhai. Every device will have Rhai script definition - follows similar design as zigbee-herdsman-converters.
@@ -74,7 +85,7 @@ the existing network on the dongle.
 | `src/backup.rs`                    | `coordinator_backup.json` (zigpy open coordinator backup format)                                                                                |
 | `src/zcl.rs`, `src/zdo.rs`         | ZCL/ZDO codecs, data types, Lumi struct, cluster table subset                                                                                   |
 | `src/controller.rs`                | herdsman layer: request/response correlation, join/announce/leave, interview, IAS enrollment, configure, polls, converter dispatch, state cache |
-| `src/devices/`                     | `Definition` model, native building blocks (`native.rs`), exposes (`exposes.rs`), Rhai API (`script.rs`)                                        |
+| `src/devices/`                     | `Definition` model, native building blocks (`native.rs`: generic / Tuya / SONOFF, `light.rs`: lights + color), exposes, Rhai API (`script.rs`) |
 | `devices/*.rhai`                   | Device definitions                                                                                                                              |
 | `src/bridge.rs`                    | zigbee2mqtt topics: `bridge/info                                                                                                                | devices | groups | definitions | event | logging | response/*`, `<name>/set | get` |
 | `src/api.rs`                       | WebSocket (`/api`, `?token=`), static web UI, MQTT (rumqttc), log forwarding                                                                    |
@@ -84,7 +95,8 @@ the existing network on the dongle.
 
 ```rhai
 device(#{
-    zigbee_model: ["lumi.plug.maeu01"],          // or fingerprint: [#{ model_id, manufacturer_name }]
+    zigbee_model: ["lumi.plug.maeu01"],          // and/or fingerprint: [#{ model_id, manufacturer_name, type, endpoints, priority }]
+    white_label: [ #{ vendor, model, description, fingerprint: [...] } ],   // herdsman whiteLabel with fingerprint
     model: "SP-EUC01", vendor: "Aqara", description: "Smart plug EU",
     device_type: "Router",                        // forceDeviceType
     exposes: [ e::switch_(), e::power(), e::numeric("x", access::STATE).with_unit("W") ],
@@ -93,10 +105,23 @@ device(#{
     to_zigbee:   [ tz::on_off(), #{ key: ["x"], convert_set: |key, value, meta| #{ actions: [...], state: #{...} },
                                                convert_get: |key, meta| [ zcl::read("cluster", ["attr"]) ] } ],
     configure: [ zcl::bind("genOnOff"), zcl::report("genOnOff", "onOff", 0, 3600, 0) ],
-    poll: #{ interval: 1800, actions: [ zcl::read("genDeviceTempCfg", ["currentTemperature"]) ] },
+    poll: #{ interval: 1800, option: "x_poll_interval", actions: [ zcl::read("genDeviceTempCfg", ["currentTemperature"]) ] },
 });
 ```
 
+* Modern extends (native): `on_off`, `light`, `battery`, `ias_zone_alarm`, `temperature`, `humidity`, `identify`,
+  `binary` / `numeric` / `enum_lookup` (any attribute, incl. custom clusters), `custom_cluster(name, id, #{..})`
+  (`deviceAddCustomCluster`, names are per definition), `bind_cluster`, `force_power_source`, `quirk_checkin_interval`.
+* Tuya: `tuya::base(#{ time_start, force_time_updates })`, `tuya::light(#{..})`, `tuya::electricity_measurement_poll()`,
+  datapoints `tuya::dp_value(dp)` / `tuya::send_dp(dp, tuya::DP_VALUE, v)`.
+* SONOFF: `sonoff::ewelink_cluster()`, `sonoff::external_switch_trigger_mode()`, `sonoff::inching_control_set()`,
+  `sonoff::external_switch_actions(#{ min_version, model_id })` (exposes depend on the device's firmware).
+* `zcl::save_attributes(cluster, #{..})` = herdsman `saveClusterAttributeKeyValue`, `zcl::set_power_source(..)`.
+* Device lookup follows herdsman `findByDevice`: candidates by modelID, fingerprint (priority) before zigbee model, then a
+  white label with a matching fingerprint changes model / vendor / description (e.g. an eWeLink branded SNZB-04 is
+  `SNZB-04_eWeLink`, like in zigbee2mqtt).
+* `/set` follows zigbee2mqtt: the whole message is `meta.message`, `state` / `brightness` first (last for OFF), a
+  converter handling several keys runs once, the optimistic state is published once.
 * Script converters are pure: `from_zigbee` returns a state map, `to_zigbee` returns actions
   (`zcl::read/write/command/bind/report`), Rust executes them.
 * Rhai keywords get a trailing underscore: `e::switch_()`, `e::enum_()`.
@@ -105,10 +130,18 @@ device(#{
   herdsman-converters' `prepareDefinition` / `postProcessConvertedFromZigbeeMessage`.
 
 ### Verified (`cargo test`)
-* Both definitions produce the same `exposes` and `options` JSON as zigbee2mqtt 2.14.3 / herdsman-converters 26.125.0
-  (derived from the converter sources).
+* All definitions produce the same `exposes` and `options` JSON as zigbee2mqtt (derived from the herdsman-converters
+  sources; the devices added after SP-EUC01 / SNZB-04 from current herdsman-converters master).
 * Converters: SNZB-04 contact/battery, SP-EUC01 on/off, electrical measurement with divisors, Lumi `0xFF01`/`0xF7`
-  struct decoding in Rhai, Lumi setting writes with manufacturer code.
+  struct decoding in Rhai, Lumi setting writes with manufacturer code; Nous DZ electrical measurement with stored divisors,
+  power outage memory / indicator mode, measurement polling and its option; TS0205_smoke_2 smoke/tamper/battery and
+  configure; Tuya time sync payload; fingerprint priority.
+* MCCGQ11LM Lumi struct (voltage → battery 2850..3000 mV, trigger / power outage count, contact); ZBMINIR2 eWeLink
+  cluster attributes (incl. manufacturer specific `radioPower`), inching payload with checksum, firmware dependent
+  actions; SNZB-02LD custom cluster enum / scaled numeric; SNZB-02 temperature filter, white labels, fingerprints with
+  endpoints; ZBMINI `onWithTimedOff`; QT06_2 Tuya datapoints both ways, forced hourly time sync; HG08007 TS0505B
+  transition fix, brightness restore after off with transition, RGB → xy (red fix), color temperature presets and
+  clamping, color sync, effects, Tuya do-not-disturb / color power-on behavior; color math against herdsman values.
 * ZCL/ZDO codecs, database round-trip with unknown fields.
 * End-to-end WebSocket test against the binary: auth (4401), retained dump + cached states, `bridge/devices`
   payload, request/response with `transaction`, rename with config write-back, `/set` routing.
@@ -118,12 +151,20 @@ device(#{
   EZSP v13), backup contents; custom command encodings compared with zigbee-herdsman.
 
 ### Not verified / known gaps
-* **Nothing has run against a real Dongle-E yet.** rsezsp itself is hardware-tested on a Dongle-E with
-  EmberZNet 7.4.4; the commands added here (leave network, set value, clear key table, concentrator, source route
-  discovery mode) follow zigbee-herdsman's encodings but are untested on hardware. EZSP v14+ is supported by rsezsp
-  but not tested.
+* Tested on a Dongle-E (EmberZNet 7.4.1, EZSP v13): network resume, backup, pairing (Nous DZ, TS0205_smoke_2).
+  EZSP v14+ is supported by rsezsp but not tested.
 * Per-device link keys are not part of the backup (zigbee-herdsman does not include them either by default).
 * The Green Power endpoint (242) and the default multicast groups are not registered.
+* Nous DZ / TS0205_smoke_2 are paired, control / reporting are not yet confirmed on hardware.
+* Poll intervals (`measurement_poll_interval`) are read when polling starts; zigbee2mqtt also applies a changed option
+  immediately, here it needs a restart.
+* Nous DZ `indicator_mode` is also published when the device reports it (zigbee2mqtt's converter never matches because
+  the attribute is decoded as `tuyaBacklightMode`).
+* MCCGQ11LM, ZBMINIR2, SNZB-02LD, SNZB-02, ZBMINI, QT06_2 and HG08007 are untested on hardware.
+* Lights: `level_config` and hue correction are not implemented; where herdsman awaits a read inside a converter
+  (`onLevel` on a transition to on, state after `brightness_move: stop`) the cached value is used / the read result
+  arrives as a normal report.
+* Interview: herdsman's quirks (Lumi end devices, Tuya `TS*` / `_TZ*`) mark a partly failed interview as successful.
 * Configure steps are best effort (failures logged, device still marked configured).
 * Not implemented: groups, binding/reporting requests from the UI, touchlink, `bridge/request/backup`, Home Assistant discovery,
   availability, `bridge/request/options` / restart, multi-endpoint devices, MQTT over TLS.

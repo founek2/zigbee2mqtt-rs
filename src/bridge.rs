@@ -183,7 +183,7 @@ pub fn devices_json(c: &Controller) -> Json {
                 "endpoints": endpoints,
             });
             if let Some(def) = definition {
-                entry["definition"] = def.payload();
+                entry["definition"] = def.payload(Some(d));
             }
             // zigbee2mqtt omits undefined values
             if let Some(m) = entry.as_object_mut() {
