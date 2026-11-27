@@ -11,9 +11,11 @@
 - database.db - supports subset of the features
 
 ## Features
-[x] Device join (tested on a Dongle-E with EmberZNet 7.4.1: Nous DZ, Tuya TS0205_smoke_2)
-[x] Device control (implemented, not yet tested on hardware)
-[x] Device active data read (implemented, not yet tested on hardware)
+- [x] Device join (tested on a Dongle-E with EmberZNet 7.4.1: Nous DZ, Tuya - TS0205_smoke_2)
+- [x] Device control (implemented, not yet tested on hardware)
+- [x] Device active data read (implemented, not yet tested on hardware)
+
+- [x] Availability (zigbee2mqtt `availability`: active devices pinged, passive devices timed out, `<device>/availability`)
 
 ## Not planned features
 - OTA
@@ -172,9 +174,14 @@ device(#{
 * Lights: `level_config` and hue correction are not implemented; where herdsman awaits a read inside a converter
   (`onLevel` on a transition to on, state after `brightness_move: stop`) the cached value is used / the read result
   arrives as a normal report.
+* Availability follows zigbee2mqtt's extension: settings (`availability: true` or the object, per device
+  `availability: false | {timeout, ...}`), ping (genBasic `zclVersion` read) queue with retry, jitter and backoff /
+  pause, offline timer for battery devices, state read after a reconnect / announce, rename moves the retained topic.
+  Published retained with QoS 1 like zigbee2mqtt. Not covered: group availability (groups are not implemented),
+  applying changed settings without a restart.
 * Interview: herdsman's quirks (Lumi end devices, Tuya `TS*` / `_TZ*`) mark a partly failed interview as successful.
 * Configure steps are best effort (failures logged, device still marked configured).
 * Not implemented: groups, binding/reporting requests from the UI, touchlink, `bridge/request/backup`, Home Assistant discovery,
-  availability, `bridge/request/options` / restart, multi-endpoint devices, MQTT over TLS.
+  `bridge/request/options` / restart, multi-endpoint devices, MQTT over TLS.
 * `bridge/definitions` publishes only the PoC's cluster subset (z2m publishes herdsman's full table).
 * `bridge/info.version` reports `2.14.3` (the emulated zigbee2mqtt API version).

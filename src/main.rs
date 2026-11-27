@@ -2,6 +2,7 @@
 
 mod adapter;
 mod api;
+mod availability;
 mod backup;
 mod bridge;
 mod config;
@@ -137,6 +138,7 @@ async fn main() -> Result<()> {
         controller.spawn_event_loop(events);
     }
     controller.start_devices();
+    availability::start(&controller);
     tracing::info!(
         "Device definitions: {} indexed, scripts compiled for paired devices: {}",
         controller.registry.index.len(),

@@ -16,6 +16,18 @@ frontend:
   # auth_token: change_me
   # zigbee2mqtt-rs extension: built frontend, see scripts/fetch-assets.sh
   package_dir: assets/frontend
+# Device availability (online / offline in the frontend, <device>/availability topics).
+# `availability: true` uses the zigbee2mqtt defaults shown here; per device: `availability: false`
+# or `availability: {timeout: 60}` under `devices.<ieee>`.
+availability:
+  enabled: false
+  active:
+    timeout: 10            # minutes without a message before a router / mains device is pinged
+    max_jitter: 30000      # ms
+    backoff: true          # ping less often while a device stays offline
+    pause_on_backoff_gt: 0
+  passive:
+    timeout: 1500          # minutes without a message before a battery device is offline
 advanced:
   # Reuse the values of your existing zigbee2mqtt installation to keep paired devices.
   # GENERATE creates new values on first start and writes them back to this file.

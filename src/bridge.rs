@@ -19,6 +19,8 @@ pub struct Published {
     pub topic: String,
     pub payload: String,
     pub retain: bool,
+    /// MQTT QoS (0 or 1)
+    pub qos: u8,
 }
 
 /// A message received from MQTT or the WebSocket (topic without `base_topic`).
@@ -29,7 +31,8 @@ pub struct Inbound {
 }
 
 pub struct Bus {
-    retained: Mutex<IndexMap<String, String>>,
+    /// topic -> (payload, QoS)
+    retained: Mutex<IndexMap<String, (String, u8)>>,
     tx: broadcast::Sender<Published>,
 }
 
@@ -44,19 +47,29 @@ impl Bus {
     }
 
     pub fn publish(&self, topic: &str, payload: String, retain: bool) {
+        self.publish_qos(topic, payload, retain, 0);
+    }
+
+    /// Like [`Self::publish`] with an MQTT QoS (zigbee2mqtt uses QoS 1 for availability).
+    pub fn publish_qos(&self, topic: &str, payload: String, retain: bool, qos: u8) {
         {
             let mut r = self.retained.lock().expect("poisoned");
             if retain && !payload.is_empty() {
-                r.insert(topic.to_string(), payload.clone());
+                r.insert(topic.to_string(), (payload.clone(), qos));
             } else if retain {
                 r.shift_remove(topic);
             }
         }
-        let _ = self.tx.send(Published { topic: topic.to_string(), payload, retain });
+        let _ = self.tx.send(Published { topic: topic.to_string(), payload, retain, qos });
     }
 
     pub fn retained(&self) -> Vec<(String, String)> {
-        self.retained.lock().expect("poisoned").iter().map(|(k, v)| (k.clone(), v.clone())).collect()
+        self.retained.lock().expect("poisoned").iter().map(|(k, (v, _))| (k.clone(), v.clone())).collect()
+    }
+
+    /// Retained messages with their QoS (republished to MQTT after a reconnect).
+    pub fn retained_with_qos(&self) -> Vec<(String, String, u8)> {
+        self.retained.lock().expect("poisoned").iter().map(|(k, (v, q))| (k.clone(), v.clone(), *q)).collect()
     }
 
     pub fn event(&self, kind: &str, data: Json) {
@@ -347,6 +360,7 @@ async fn handle_request(c: &Arc<Controller>, name: &str, p: &Json) -> anyhow::Re
             let old = c.lock().config.friendly_name(&ieee);
             c.lock().config.rename_device(&ieee, &to)?;
             c.bus.publish(&old, String::new(), true); // clear retained state of the old name
+            crate::availability::on_renamed(c, &old, &ieee);
             publish_devices(c);
             c.publish_state(&ieee, Map::new());
             Ok(json!({"from": old, "to": to, "homeassistant_rename": p.get("homeassistant_rename").and_then(Json::as_bool).unwrap_or(false)}))
@@ -423,6 +437,20 @@ mod tests {
         assert_eq!(parse_device_topic("door/get"), Some(("door", "get", None)));
         assert_eq!(parse_device_topic("door"), None);
         assert_eq!(parse_device_topic("bridge/state"), None);
+    }
+
+    #[test]
+    fn qos_is_kept_for_live_and_retained_messages() {
+        let bus = Bus::new();
+        let mut rx = bus.subscribe();
+        bus.publish_qos("door/availability", r#"{"state":"online"}"#.into(), true, 1);
+        bus.publish("door", "{}".into(), true);
+        assert_eq!(rx.try_recv().unwrap().qos, 1);
+        assert_eq!(rx.try_recv().unwrap().qos, 0);
+        assert_eq!(
+            bus.retained_with_qos(),
+            vec![("door/availability".to_string(), r#"{"state":"online"}"#.to_string(), 1), ("door".to_string(), "{}".to_string(), 0)]
+        );
     }
 
     #[test]

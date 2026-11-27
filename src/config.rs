@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value as Json, json};
 
 #[derive(Debug, Clone, Deserialize)]
@@ -106,7 +106,63 @@ pub struct Settings {
     #[serde(deserialize_with = "frontend_bool_or_object")]
     pub frontend: FrontendSettings,
     pub advanced: AdvancedSettings,
+    #[serde(deserialize_with = "availability_bool_or_object")]
+    pub availability: AvailabilitySettings,
     pub devices: BTreeMap<String, DeviceSettings>,
+}
+
+/// `availability` (zigbee2mqtt defaults; `availability: true` enables it with the defaults).
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Default)]
+#[serde(default)]
+pub struct AvailabilitySettings {
+    pub enabled: bool,
+    pub active: ActiveAvailability,
+    pub passive: PassiveAvailability,
+}
+
+/// Routers / mains powered devices: pinged after `timeout` minutes without a message.
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+#[serde(default)]
+pub struct ActiveAvailability {
+    /// minutes
+    pub timeout: f64,
+    /// milliseconds
+    pub max_jitter: f64,
+    pub backoff: bool,
+    pub pause_on_backoff_gt: f64,
+}
+
+impl Default for ActiveAvailability {
+    fn default() -> Self {
+        Self { timeout: 10.0, max_jitter: 30000.0, backoff: true, pause_on_backoff_gt: 0.0 }
+    }
+}
+
+/// End devices: offline after `timeout` minutes without a message.
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+#[serde(default)]
+pub struct PassiveAvailability {
+    /// minutes
+    pub timeout: f64,
+}
+
+impl Default for PassiveAvailability {
+    fn default() -> Self {
+        Self { timeout: 1500.0 }
+    }
+}
+
+fn availability_bool_or_object<'de, D: serde::Deserializer<'de>>(d: D) -> Result<AvailabilitySettings, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum A {
+        Bool(bool),
+        Obj(AvailabilitySettings),
+    }
+    Ok(match A::deserialize(d)? {
+        A::Bool(enabled) => AvailabilitySettings { enabled, ..Default::default() },
+        A::Obj(a) => a,
+    })
 }
 
 fn frontend_bool_or_object<'de, D: serde::Deserializer<'de>>(d: D) -> Result<FrontendSettings, D::Error> {
@@ -275,6 +331,8 @@ impl Config {
         if let Some(m) = config.get_mut("mqtt").and_then(Json::as_object_mut) {
             m.remove("password");
         }
+        // `availability: true` is shown with its defaults
+        config["availability"] = serde_json::to_value(&self.settings.availability).unwrap_or_default();
         match config.get_mut("frontend") {
             Some(Json::Object(m)) => {
                 m.remove("auth_token");
@@ -301,7 +359,7 @@ fn merge(base: &mut Json, over: &Json) {
 fn defaults(s: &Settings) -> Json {
     json!({
         "homeassistant": { "enabled": false },
-        "availability": { "enabled": false },
+        "availability": s.availability,
         "mqtt": { "base_topic": s.mqtt.base_topic, "include_device_information": false, "force_disable_retain": false },
         "serial": { "adapter": "ember", "disable_led": false },
         "frontend": { "enabled": s.frontend.enabled, "port": s.frontend.port, "base_url": s.frontend.base_url },

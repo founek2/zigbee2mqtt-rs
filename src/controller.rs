@@ -52,6 +52,7 @@ pub struct Controller {
     pub registry: Registry,
     pub bus: Arc<Bus>,
     pub inner: Mutex<Inner>,
+    pub availability: crate::availability::Availability,
     pending: Mutex<HashMap<PendingKey, oneshot::Sender<Response>>>,
     zcl_seq: AtomicU8,
     zdo_seq: AtomicU8,
@@ -109,6 +110,7 @@ impl Controller {
             network,
             registry,
             bus,
+            availability: Default::default(),
             inner: Mutex::new(Inner {
                 config,
                 db,
@@ -513,6 +515,7 @@ impl Controller {
 
         let msg = ZclMessage { cluster: cluster_name, msg_type, endpoint, data: msg_data, linkquality: lqi };
         self.process_message(&ieee, msg);
+        crate::availability::on_last_seen(self, &ieee);
     }
 
     /// Caches attributes, runs `fromZigbee` converters and publishes the new state.
@@ -631,6 +634,10 @@ impl Controller {
             self.bus.event("device_announce", json!({"friendly_name": name, "ieee_address": ieee}));
         }
         crate::bridge::publish_devices(self);
+        crate::availability::on_last_seen(self, ieee);
+        if announce {
+            crate::availability::on_announce(self, ieee);
+        }
         if needs_interview {
             let this = self.clone();
             let ieee = ieee.to_string();
@@ -649,6 +656,7 @@ impl Controller {
             inner.db_dirty = true;
             inner.config.friendly_name(ieee)
         };
+        crate::availability::clear_timer(self, ieee);
         tracing::info!("Device '{name}' left the network");
         self.bus.event("device_leave", json!({"ieee_address": ieee, "friendly_name": name}));
         crate::bridge::publish_devices(self);
@@ -1051,6 +1059,7 @@ impl Controller {
                 .and_then(|r| zdo::parse_status_rsp(&r))
                 .context("device did not confirm leaving the network (use force to remove anyway)")?;
         }
+        crate::availability::clear_timer(self, ieee);
         let mut inner = self.lock();
         inner.db.remove(ieee);
         inner.state.remove(ieee);

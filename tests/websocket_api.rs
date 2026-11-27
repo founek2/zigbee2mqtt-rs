@@ -26,13 +26,13 @@ fn free_port() -> u16 {
     std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port()
 }
 
-fn start(dir: &Path, port: u16) -> Server {
+fn start(dir: &Path, port: u16, extra_config: &str) -> Server {
     std::fs::create_dir_all(dir).unwrap();
     std::fs::write(
         dir.join("configuration.yaml"),
         format!(
             "mqtt:\n  enabled: false\nfrontend:\n  port: {port}\n  host: 127.0.0.1\n  auth_token: secret\nadvanced:\n  last_seen: epoch\n\
-             devices:\n  '0x54ef441000111111':\n    friendly_name: plug\n  '0x00124b0022222222':\n    friendly_name: door\n"
+             devices:\n  '0x54ef441000111111':\n    friendly_name: plug\n  '0x00124b0022222222':\n    friendly_name: door\n{extra_config}"
         ),
     )
     .unwrap();
@@ -92,7 +92,7 @@ async fn wait_all(ws: &mut Ws, topics: &[&str]) -> HashMap<String, Json> {
 async fn websocket_api_is_zigbee2mqtt_compatible() {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("ws-api");
     let port = free_port();
-    let _server = start(&dir, port);
+    let _server = start(&dir, port, "");
 
     // wrong token is rejected with 4401 like zigbee2mqtt
     let mut bad = connect(&format!("ws://127.0.0.1:{port}/api?token=wrong")).await;
@@ -177,4 +177,33 @@ async fn websocket_api_is_zigbee2mqtt_compatible() {
     assert_eq!(log["level"], "error");
     let message = log["message"].as_str().unwrap();
     assert!(message.contains("no coordinator adapter connected"), "{message}");
+}
+
+
+#[tokio::test]
+async fn availability_like_zigbee2mqtt() {
+    let dir = std::env::temp_dir().join(format!("z2m-rs-availability-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let port = free_port();
+    // the door (battery, passive) gets a huge timeout, the plug (mains, active) was last seen long ago
+    let extra = "    availability:\n      timeout: 999999999\navailability: true\n";
+    let _server = start(&dir, port, extra);
+    let mut ws = connect(&format!("ws://127.0.0.1:{port}/api?token=secret")).await;
+    let got = wait_all(&mut ws, &["door/availability", "plug/availability", "bridge/info"]).await;
+    assert_eq!(got["door/availability"], json!({"state": "online"}));
+    assert_eq!(got["plug/availability"], json!({"state": "offline"}));
+    // `availability: true` is reported with zigbee2mqtt's defaults
+    assert_eq!(
+        got["bridge/info"]["config"]["availability"],
+        json!({"enabled": true, "active": {"timeout": 10.0, "max_jitter": 30000.0, "backoff": true, "pause_on_backoff_gt": 0.0}, "passive": {"timeout": 1500.0}})
+    );
+
+    // rename: the retained availability moves to the new name
+    ws.send(Message::Text(json!({"topic": "bridge/request/device/rename", "payload": {"from": "door", "to": "front_door"}}).to_string().into()))
+        .await
+        .unwrap();
+    let got = wait_all(&mut ws, &["door/availability", "front_door/availability"]).await;
+    assert_eq!(got["door/availability"], json!(""));
+    assert_eq!(got["front_door/availability"], json!({"state": "online"}));
+    let _ = std::fs::remove_dir_all(dir);
 }

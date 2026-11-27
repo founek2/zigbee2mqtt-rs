@@ -152,7 +152,7 @@ pub async fn run_mqtt(settings: MqttSettings, bus: Arc<Bus>, inbound: mpsc::Send
             match published.recv().await {
                 Ok(p) => {
                     let topic = format!("{base_out}/{}", p.topic);
-                    if let Err(e) = publisher.publish(topic, QoS::AtMostOnce, p.retain, p.payload).await {
+                    if let Err(e) = publisher.publish(topic, qos(p.qos), p.retain, p.payload).await {
                         tracing::debug!("MQTT publish failed: {e}");
                     }
                 }
@@ -170,8 +170,8 @@ pub async fn run_mqtt(settings: MqttSettings, bus: Arc<Bus>, inbound: mpsc::Send
                 // try_* : awaiting here would block the event loop that drains the request queue
                 client.try_subscribe(format!("{base}/#"), QoS::AtMostOnce)?;
                 // make sure the broker has our retained state after (re)connects
-                for (topic, payload) in bus.retained() {
-                    if let Err(e) = client.try_publish(format!("{base}/{topic}"), QoS::AtMostOnce, true, payload) {
+                for (topic, payload, q) in bus.retained_with_qos() {
+                    if let Err(e) = client.try_publish(format!("{base}/{topic}"), qos(q), true, payload) {
                         tracing::warn!("Failed to publish retained {topic}: {e}");
                     }
                 }
@@ -195,6 +195,10 @@ pub async fn run_mqtt(settings: MqttSettings, bus: Arc<Bus>, inbound: mpsc::Send
             }
         }
     }
+}
+
+fn qos(q: u8) -> QoS {
+    if q >= 1 { QoS::AtLeastOnce } else { QoS::AtMostOnce }
 }
 
 // --- logging ------------------------------------------------------------------------------------
