@@ -1,0 +1,224 @@
+//! zigbee-herdsman compatible `database.db` (newline delimited JSON, one entity per line).
+//!
+//! Unknown fields are preserved (`extra`), so a database written by this program can be
+//! handed back to zigbee2mqtt.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use anyhow::{Context, Result};
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value as Json};
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct EndpointRecord {
+    pub prof_id: Option<u16>,
+    pub ep_id: u8,
+    pub dev_id: Option<u16>,
+    #[serde(default)]
+    pub in_cluster_list: Vec<u16>,
+    #[serde(default)]
+    pub out_cluster_list: Vec<u16>,
+    /// `{ "<clusterName>": { "attributes": { "<attr>": value } } }`
+    #[serde(default)]
+    pub clusters: Map<String, Json>,
+    #[serde(default)]
+    pub binds: Vec<Json>,
+    #[serde(default)]
+    pub configured_reportings: Vec<Json>,
+    #[serde(default)]
+    pub meta: Map<String, Json>,
+    #[serde(flatten)]
+    pub extra: Map<String, Json>,
+}
+
+impl EndpointRecord {
+    pub fn cached_attribute(&self, cluster: &str, attribute: &str) -> Option<&Json> {
+        self.clusters.get(cluster)?.get("attributes")?.get(attribute)
+    }
+
+    pub fn cache_attributes(&mut self, cluster: &str, data: &Map<String, Json>) {
+        let entry = self
+            .clusters
+            .entry(cluster.to_string())
+            .or_insert_with(|| serde_json::json!({ "attributes": {} }));
+        if let Some(attrs) = entry.get_mut("attributes").and_then(Json::as_object_mut) {
+            for (k, v) in data {
+                attrs.insert(k.clone(), v.clone());
+            }
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct DeviceRecord {
+    pub id: u64,
+    #[serde(rename = "type")]
+    pub device_type: String,
+    pub ieee_addr: String,
+    pub nwk_addr: u16,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub manuf_id: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub manuf_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub power_source: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub model_id: Option<String>,
+    #[serde(default)]
+    pub ep_list: Vec<u8>,
+    #[serde(default)]
+    pub endpoints: BTreeMap<String, EndpointRecord>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub app_version: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stack_version: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hw_version: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub date_code: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sw_build_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub zcl_version: Option<u64>,
+    #[serde(default)]
+    pub interview_completed: bool,
+    #[serde(default)]
+    pub interview_state: Option<String>,
+    #[serde(default)]
+    pub meta: Map<String, Json>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_seen: Option<i64>,
+    #[serde(flatten)]
+    pub extra: Map<String, Json>,
+}
+
+pub mod interview {
+    pub const PENDING: &str = "PENDING";
+    pub const IN_PROGRESS: &str = "IN_PROGRESS";
+    pub const SUCCESSFUL: &str = "SUCCESSFUL";
+    pub const FAILED: &str = "FAILED";
+}
+
+impl DeviceRecord {
+    pub fn endpoint(&self, id: u8) -> Option<&EndpointRecord> {
+        self.endpoints.get(&id.to_string())
+    }
+
+    pub fn endpoint_mut(&mut self, id: u8) -> &mut EndpointRecord {
+        self.endpoints
+            .entry(id.to_string())
+            .or_insert_with(|| EndpointRecord { ep_id: id, ..Default::default() })
+    }
+
+    pub fn is_coordinator(&self) -> bool {
+        self.device_type == "Coordinator"
+    }
+
+    pub fn interview_state(&self) -> &str {
+        self.interview_state
+            .as_deref()
+            .unwrap_or(if self.interview_completed { interview::SUCCESSFUL } else { interview::PENDING })
+    }
+
+    /// First endpoint that implements `cluster` as an input (server) cluster.
+    pub fn endpoint_with_input_cluster(&self, cluster: u16) -> Option<u8> {
+        self.endpoints.values().find(|e| e.in_cluster_list.contains(&cluster)).map(|e| e.ep_id)
+    }
+
+    pub fn ieee(&self) -> u64 {
+        crate::zcl::ieee_from_string(&self.ieee_addr).unwrap_or_default()
+    }
+}
+
+pub struct Database {
+    path: PathBuf,
+    pub devices: Vec<DeviceRecord>,
+    /// Lines we do not model (groups, ...) are kept verbatim.
+    other: Vec<Json>,
+}
+
+impl Database {
+    pub fn load(path: &Path) -> Result<Self> {
+        let mut devices = vec![];
+        let mut other = vec![];
+        if path.exists() {
+            let text = std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
+            for (n, line) in text.lines().enumerate().filter(|(_, l)| !l.trim().is_empty()) {
+                let json: Json = serde_json::from_str(line).with_context(|| format!("{}:{}", path.display(), n + 1))?;
+                match json.get("type").and_then(Json::as_str) {
+                    Some("Coordinator" | "Router" | "EndDevice" | "Unknown") => {
+                        devices.push(serde_json::from_value(json).with_context(|| format!("{}:{}", path.display(), n + 1))?);
+                    }
+                    _ => other.push(json),
+                }
+            }
+        }
+        Ok(Self { path: path.to_path_buf(), devices, other })
+    }
+
+    pub fn save(&self) -> Result<()> {
+        let mut lines = vec![];
+        for d in &self.devices {
+            lines.push(serde_json::to_string(d)?);
+        }
+        for o in &self.other {
+            lines.push(serde_json::to_string(o)?);
+        }
+        let tmp = self.path.with_extension("db.tmp");
+        std::fs::write(&tmp, lines.join("\n"))?;
+        std::fs::rename(&tmp, &self.path)?;
+        Ok(())
+    }
+
+    pub fn next_id(&self) -> u64 {
+        let max_dev = self.devices.iter().map(|d| d.id).max().unwrap_or(0);
+        let max_other = self.other.iter().filter_map(|o| o.get("id").and_then(Json::as_u64)).max().unwrap_or(0);
+        max_dev.max(max_other) + 1
+    }
+
+    pub fn by_ieee(&self, ieee: &str) -> Option<&DeviceRecord> {
+        self.devices.iter().find(|d| d.ieee_addr == ieee)
+    }
+
+    pub fn by_ieee_mut(&mut self, ieee: &str) -> Option<&mut DeviceRecord> {
+        self.devices.iter_mut().find(|d| d.ieee_addr == ieee)
+    }
+
+    pub fn by_nwk(&self, nwk: u16) -> Option<&DeviceRecord> {
+        self.devices.iter().find(|d| d.nwk_addr == nwk)
+    }
+
+    /// zigbee-herdsman `database.clear()` (after the network was reset).
+    pub fn clear(&mut self) {
+        self.devices.clear();
+        self.other.clear();
+    }
+
+    pub fn remove(&mut self, ieee: &str) {
+        self.devices.retain(|d| d.ieee_addr != ieee);
+    }
+
+    pub fn groups(&self) -> impl Iterator<Item = &Json> {
+        self.other.iter().filter(|o| o.get("type").and_then(Json::as_str) == Some("Group"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const LINE: &str = r#"{"id":2,"type":"EndDevice","ieeeAddr":"0x00124b0012345678","nwkAddr":12345,"manufId":4742,"manufName":"eWeLink","powerSource":"Battery","modelId":"DS01","epList":[1],"endpoints":{"1":{"profId":260,"epId":1,"devId":1026,"inClusterList":[0,3,1280,1],"outClusterList":[3],"clusters":{"genBasic":{"attributes":{"modelId":"DS01"}}},"binds":[],"configuredReportings":[],"meta":{}}},"appVersion":0,"stackVersion":0,"hwVersion":1,"dateCode":"20201026","swBuildId":"2.0","zclVersion":1,"interviewCompleted":true,"interviewState":"SUCCESSFUL","meta":{"configured":332242049},"lastSeen":1700000000000,"checkinInterval":null,"futureField":42}"#;
+
+    #[test]
+    fn roundtrip_preserves_unknown_fields() {
+        let d: DeviceRecord = serde_json::from_str(LINE).unwrap();
+        assert_eq!(d.model_id.as_deref(), Some("DS01"));
+        assert_eq!(d.endpoint(1).unwrap().cached_attribute("genBasic", "modelId").unwrap(), "DS01");
+        let back: Json = serde_json::to_value(&d).unwrap();
+        let orig: Json = serde_json::from_str(LINE).unwrap();
+        assert_eq!(back, orig);
+    }
+}

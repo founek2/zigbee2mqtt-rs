@@ -1,0 +1,28 @@
+# Example configuration for zigbee2mqtt-rs (copy to data/configuration.yaml).
+# Same format as zigbee2mqtt; settings not listed here are ignored by the PoC.
+mqtt:
+  base_topic: zigbee2mqtt
+  server: mqtt://localhost:1883
+  # user: my_user
+  # password: my_password
+serial:
+  # Sonoff ZBDongle-E (EmberZNet 7.4.x), software flow control
+  port: /dev/serial/by-id/usb-ITEAD_SONOFF_Zigbee_3.0_USB_Dongle_Plus_V2_xxxxxxxx-if00-port0
+  adapter: ember
+  baudrate: 115200
+  rtscts: false
+frontend:
+  port: 8080
+  # auth_token: change_me
+  # zigbee2mqtt-rs extension: built frontend, see scripts/fetch-assets.sh
+  package_dir: assets/frontend
+advanced:
+  # Reuse the values of your existing zigbee2mqtt installation to keep paired devices.
+  # GENERATE creates new values on first start and writes them back to this file.
+  pan_id: GENERATE
+  ext_pan_id: GENERATE
+  network_key: GENERATE
+  channel: 11
+  last_seen: ISO_8601
+  log_level: info
+devices: {}
