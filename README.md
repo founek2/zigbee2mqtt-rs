@@ -1,4 +1,11 @@
 # zigbee2mqtt-rs
+This is a Zigbee2mqtt written in Rust that uses the same WebSocket API and MQTT as the JavaScript version — the API that Home Assistant's integration uses. Replace the JavaScript Zigbee2mqtt with this version. This makes it possible to run everything on a single computer with 512 MB RAM, such as a Raspberry Pi Zero (since memory is so expensive nowadays). 
+
+The important thing is the small resource footprint: 2.6 MiB resident memory usage compared to 134.6 MiB for the reference implementation under the same workload. This is important for a small, always-on host running Home Assistant alongside everything else.
+
+The main concern when porting Z2M to Rust is losing the power of dynamic device converters. This has been addressed by using the dynamic Rhai scripting language. The converters (see [devices](./devices/)) can be easily ported 1:1 from the Zigbee Herdsman Converters JavaScript definitions ([zigbee-herdsman-converters](https://github.com/Koenkk/zigbee-herdsman-converters/tree/master)). The converter scripts are then compiled on startup (only those needed for paired devices) and mostly into native Rust, so they perform at their best. Custom functions defined in Rhai run via the Rhai engine, which has sufficient performance for this purpose.  
+
+Status: running with Sonoff Dongle-E, with 11 devices ported.
 
 ## Supported coordinators
 - EmberZNet, fw 7.4.x or newer (EZSP v13+), e.g. Sonoff ZBDongle-E: `serial.adapter: ember` (the default),
@@ -14,37 +21,36 @@
 - database.db - supports subset of the features
 
 ## Features
-- [x] Device join (tested on a Dongle-E with EmberZNet 7.4.1: Nous DZ, Tuya - TS0205_smoke_2)
-- [x] Device control (implemented, not yet tested on hardware)
-- [x] Device active data read (implemented, not yet tested on hardware)
-
-- [x] Availability (zigbee2mqtt `availability`: active devices pinged, passive devices timed out, `<device>/availability`)
-
-- [x] OTA firmware updates on request (zigbee2mqtt `ota_update` API, zigbee-OTA index + own index)
+- ✅ Device join (tested on a Dongle-E with EmberZNet 7.4.1: Nous DZ, Tuya - TS0205_smoke_2)
+- ✅ Device control (implemented, not yet tested on hardware)
+- ✅ Device active data read (implemented, not yet tested on hardware)
+- ✅ Availability (zigbee2mqtt `availability`: active devices pinged, passive devices timed out, `<device>/availability`)
+- ✅ OTA firmware updates on request (zigbee2mqtt `ota_update` API, zigbee-OTA index + own index)
 
 ## Not planned features
 - Touchlink
 - Scheduled / automatic OTA updates
 
 ## Rust Stack
-- rsezsp (ASH + EZSP v13–v19; replaced `ezsp + ashv2`, whose `importTransientKey` encoding is wrong for EZSP v13)
+- rsezsp
+- zigbee-znp
 
 ## Supported devices
 - Aqara
-  - (SP-EUC01)[https://www.zigbee2mqtt.io/devices/SP-EUC01.html#aqara-sp-euc01]
-  - (MCCGQ11LM)[https://www.zigbee2mqtt.io/devices/MCCGQ11LM.html]
+  - [SP-EUC01](https://www.zigbee2mqtt.io/devices/SP-EUC01.html#aqara-sp-euc01)
+  - [MCCGQ11LM](https://www.zigbee2mqtt.io/devices/MCCGQ11LM.html)
 - Sonoff
-  - (SNZB-04)[https://www.zigbee2mqtt.io/devices/SNZB-04.html]
-  - (ZBMINIR2)[https://www.zigbee2mqtt.io/devices/ZBMINIR2.html]
-  - (SNZB-02LD)[https://www.zigbee2mqtt.io/devices/SNZB-02LD.html]
-  - (SNZB-02)[https://www.zigbee2mqtt.io/devices/SNZB-02.html]
-  - (ZBMINI)[https://www.zigbee2mqtt.io/devices/ZBMINI.html]
-- Nous (d3z)[https://www.zigbee2mqtt.io/devices/DZ.html]
-- Tuya (TS0205_smoke_2)[https://www.zigbee2mqtt.io/devices/TS0205_smoke_2.html]
+  - [SNZB-04](https://www.zigbee2mqtt.io/devices/SNZB-04.html)
+  - [ZBMINIR2](https://www.zigbee2mqtt.io/devices/ZBMINIR2.html)
+  - [SNZB-02LD](https://www.zigbee2mqtt.io/devices/SNZB-02LD.html)
+  - [SNZB-02](https://www.zigbee2mqtt.io/devices/SNZB-02.html)
+  - [ZBMINI](https://www.zigbee2mqtt.io/devices/ZBMINI.html)
+- Nous [d3z](https://www.zigbee2mqtt.io/devices/DZ.html)
+- Tuya [TS0205_smoke_2](https://www.zigbee2mqtt.io/devices/TS0205_smoke_2.html)
 - GIEX
-  - (QT06_2)[https://www.zigbee2mqtt.io/devices/QT06_2.html]
+  - [QT06_2](https://www.zigbee2mqtt.io/devices/QT06_2.html)
 - LIDL
-  - (HG08007)[https://www.zigbee2mqtt.io/devices/HG08007.html]
+  - [HG08007](https://www.zigbee2mqtt.io/devices/HG08007.html)
 
 ### Defining devices
 Basic building block define natively in rust and exposed into Rhai script via functions. Additional tweaks and extensions can be define in Rhai. Every device will have Rhai script definition - follows similar design as zigbee-herdsman-converters.
@@ -66,6 +72,8 @@ cargo run --release -- --data data
   needed (plus the optional web UI in `assets/`, the frontend API works without it). `--devices DIR` uses the scripts
   of a directory instead, e.g. `--devices devices` while editing them without rebuilding.
 * `--no-adapter` runs without a dongle (API + web UI only).
+* `TOKIO_WORKER_THREADS` (environment, default `2`): number of async runtime worker threads. The bridge is I/O
+  bound, so the default keeps memory low on many-core machines; raise it if you have many devices and spare RAM.
 * `--external-devices DIR` (optional, the directory may be missing): your own `*.rhai` definitions, same API as `devices/`. They take precedence over
   the built-in definitions for the same device (like zigbee2mqtt's external converters) and are published with
   `"source": "external"` in `bridge/devices`, so the frontend shows them as external.
@@ -162,7 +170,7 @@ the existing network on the dongle.
 | `src/adapter/mod.rs`               | `Adapter` trait (send unicast / ZDO broadcast, permit join, backup) and `serial.adapter` dispatch                                               |
 | `src/adapter/ezsp/`                | EmberZNet: serial (SW flow control) → `rsezsp`; herdsman init sequence, network resume/leave/restore/form, actor task                           |
 | `src/adapter/znp/`                 | Z-Stack: `zigbee-znp` client; herdsman adapter manager (startup strategy, commissioning, NV restore, NIB), AF / ZDO messaging                   |
-| `src/adapter/backup.rs`            | `coordinator_backup.json` (zigpy open coordinator backup format, EmberZNet and Z-Stack metadata)                                               |
+| `src/adapter/backup.rs`            | `coordinator_backup.json` (zigpy open coordinator backup format, EmberZNet and Z-Stack metadata)                                                |
 | `src/zcl.rs`, `src/zdo.rs`         | ZCL/ZDO codecs, data types, Lumi struct, cluster table subset                                                                                   |
 | `src/controller.rs`                | herdsman layer: request/response correlation, join/announce/leave, interview, IAS enrollment, configure, polls, converter dispatch, state cache |
 | `src/devices/`                     | `Definition` model, native building blocks (`native.rs`: generic / Tuya / SONOFF, `light.rs`: lights + color), exposes, Rhai API (`script.rs`)  |
