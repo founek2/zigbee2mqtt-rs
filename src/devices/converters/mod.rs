@@ -13,15 +13,19 @@ pub use tz::{on_off_set, tz_on_off, tz_power_on_behavior};
 use anyhow::Result;
 use serde_json::{Value as Json, json};
 
+use crate::devices::MessageType;
 use crate::devices::exposes::Expose;
 use crate::devices::{Action, FromZigbee, FzImpl, Meta, NativeFz, Payload, ZclAction, ZclMessage};
 
-pub(crate) const REPORT: [&str; 2] = ["attributeReport", "readResponse"];
-
-pub(crate) fn fz(cluster: &str, types: &[&str], options: Vec<Expose>, f: NativeFz) -> FromZigbee {
+pub(crate) fn fz(
+    cluster: &str,
+    types: impl IntoIterator<Item = MessageType>,
+    options: Vec<Expose>,
+    f: NativeFz,
+) -> FromZigbee {
     FromZigbee {
         cluster: cluster.into(),
-        types: types.iter().map(|t| (*t).to_string()).collect(),
+        types: types.into_iter().collect(),
         options,
         convert: FzImpl::Native(f),
     }

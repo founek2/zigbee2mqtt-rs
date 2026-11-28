@@ -115,7 +115,7 @@ async fn device_joins_and_is_interviewed() {
 
     let record = interviewed(&c, &Ieee(PLUG).to_string()).await;
     assert_eq!(record.model_id.as_deref(), Some("SIM-PLUG1"));
-    assert_eq!(record.device_type, "Router");
+    assert_eq!(record.device_type, crate::types::DeviceType::Router);
     assert_eq!(record.ep_list, vec![1]);
     assert!(sim.snapshot().joined.iter().any(|(i, _)| i.0 == PLUG));
 }

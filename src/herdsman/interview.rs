@@ -9,9 +9,10 @@ use serde_json::{Value as Json, json};
 use super::incoming::{IAS_ZONE, IAS_ZONE_ID};
 use super::request::ZclRequest;
 use super::{Controller, ControllerEvent, InterviewStatus};
-use crate::database::{DeviceRecord, EndpointRecord, interview};
+use crate::database::{DeviceRecord, EndpointRecord, InterviewState};
 use crate::devices::{Action, Definition, ZclAction};
 use crate::protocol::zdo;
+use crate::types::DeviceType;
 
 fn power_source(v: u64) -> &'static str {
     match v & 0x7f {
@@ -33,7 +34,7 @@ impl Controller {
                 return;
             }
             if let Some(d) = inner.db.by_ieee_mut(ieee) {
-                d.interview_state = Some(interview::IN_PROGRESS.into());
+                d.interview_state = Some(InterviewState::InProgress);
             }
             inner.config.friendly_name(ieee)
         };
@@ -58,16 +59,13 @@ impl Controller {
                 return;
             };
             d.interview_completed = result.is_ok();
-            d.interview_state = Some(
-                if result.is_ok() {
-                    interview::SUCCESSFUL
-                } else {
-                    interview::FAILED
-                }
-                .into(),
-            );
+            d.interview_state = Some(if result.is_ok() {
+                InterviewState::Successful
+            } else {
+                InterviewState::Failed
+            });
             let def = self.definition_for(d);
-            if let Some(t) = def.as_ref().and_then(|def| def.device_type.clone()) {
+            if let Some(t) = def.as_ref().and_then(|def| def.device_type) {
                 d.device_type = t;
             }
             def
@@ -129,8 +127,8 @@ impl Controller {
                 d.power_source.get_or_insert_with(|| "Battery".into());
                 true
             } else if model.starts_with("lumi.") && model.len() > 5 {
-                if d.device_type == "Unknown" {
-                    d.device_type = "EndDevice".into();
+                if d.device_type == DeviceType::Unknown {
+                    d.device_type = DeviceType::EndDevice;
                 }
                 d.manuf_id.get_or_insert(4151);
                 d.manuf_name.get_or_insert_with(|| "LUMI".into());
@@ -171,7 +169,7 @@ impl Controller {
             }
         }
         let node = node.ok_or_else(|| last_err.unwrap_or_else(|| anyhow!("node descriptor")))?;
-        if node.manufacturer_code == 4619 && node.device_type() == "EndDevice" {
+        if node.manufacturer_code == 4619 && node.device_type() == DeviceType::EndDevice {
             // zigbee-herdsman: give Tuya end devices some time to pair, otherwise they leave
             tracing::debug!("Interview - detected Tuya end device, waiting 10 seconds...");
             tokio::time::sleep(Duration::from_secs(10)).await;
@@ -193,7 +191,7 @@ impl Controller {
             endpoints.push(zdo::parse_simple_descriptor_rsp(&rsp)?);
         }
         self.update_device(ieee, |d| {
-            d.device_type = node.device_type().into();
+            d.device_type = node.device_type();
             d.manuf_id = Some(node.manufacturer_code);
             d.ep_list.clone_from(&eps);
             for sd in &endpoints {

@@ -13,13 +13,87 @@ use crate::protocol::zcl::CustomCluster;
 
 pub type Payload = Map<String, Json>;
 
+/// The type of a message handed to `fromZigbee` converters (herdsman `msg.type`).
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum MessageType {
+    /// `attributeReport`
+    AttributeReport,
+    /// `readResponse`
+    ReadResponse,
+    /// `command<Name>`: a cluster specific command, by herdsman name (`on`,
+    /// `statusChangeNotification`, `mcuSyncTime`, ...) or by id when unknown (`command17`).
+    Command(String),
+}
+
+impl MessageType {
+    pub fn command(name: impl Into<String>) -> Self {
+        Self::Command(name.into())
+    }
+
+    /// The command name of a `command<Name>` message.
+    pub fn command_name(&self) -> Option<&str> {
+        match self {
+            Self::Command(name) => Some(name),
+            _ => None,
+        }
+    }
+
+    /// Attribute values (report or read response), cached in the database.
+    pub fn is_attribute_data(&self) -> bool {
+        matches!(self, Self::AttributeReport | Self::ReadResponse)
+    }
+}
+
+/// `attributeReport` and `readResponse`, the types of most attribute converters.
+pub const REPORT: [MessageType; 2] = [MessageType::AttributeReport, MessageType::ReadResponse];
+
+/// `command<Name>` types for the given command names.
+pub fn command_types<const N: usize>(names: [&str; N]) -> [MessageType; N] {
+    names.map(MessageType::command)
+}
+
+impl std::fmt::Display for MessageType {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::AttributeReport => f.write_str("attributeReport"),
+            Self::ReadResponse => f.write_str("readResponse"),
+            Self::Command(name) => write!(f, "command{}", crate::util::capitalize(name)),
+        }
+    }
+}
+
+/// Error for a string that is not a herdsman message type.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("invalid message type '{0}' (attributeReport, readResponse or command<Name>)")]
+pub struct InvalidMessageType(String);
+
+impl std::str::FromStr for MessageType {
+    type Err = InvalidMessageType;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s {
+            "attributeReport" => Ok(Self::AttributeReport),
+            "readResponse" => Ok(Self::ReadResponse),
+            _ => match s.strip_prefix("command") {
+                Some(name) if !name.is_empty() => {
+                    let mut c = name.chars();
+                    let first = c.next().expect("not empty");
+                    Ok(Self::Command(
+                        first.to_lowercase().collect::<String>() + c.as_str(),
+                    ))
+                }
+                _ => Err(InvalidMessageType(s.to_string())),
+            },
+        }
+    }
+}
+
 /// A decoded ZCL message, shaped like zigbee-herdsman's message passed to `fromZigbee`.
 #[derive(Debug, Clone)]
 pub struct ZclMessage {
     /// Cluster name, e.g. `genOnOff`.
     pub cluster: String,
-    /// `attributeReport`, `readResponse`, `command<Name>`, ...
-    pub msg_type: String,
+    pub msg_type: MessageType,
     pub endpoint: u8,
     pub data: Payload,
     pub linkquality: u8,
@@ -208,7 +282,7 @@ pub enum FzImpl {
 #[derive(Clone)]
 pub struct FromZigbee {
     pub cluster: String,
-    pub types: Vec<String>,
+    pub types: Vec<MessageType>,
     pub options: Vec<Expose>,
     pub convert: FzImpl,
 }
@@ -240,7 +314,7 @@ pub struct ToZigbee {
 #[derive(Clone)]
 pub struct Responder {
     pub cluster: String,
-    pub types: Vec<String>,
+    pub types: Vec<MessageType>,
     pub respond: NativeRespond,
 }
 
@@ -284,5 +358,28 @@ impl Poll {
             })
             .map_or(self.interval_secs, |v| v as i64);
         u64::try_from(secs).ok().filter(|s| *s > 0)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn message_types_use_herdsman_names() {
+        for (text, t) in [
+            ("attributeReport", MessageType::AttributeReport),
+            ("readResponse", MessageType::ReadResponse),
+            ("commandOn", MessageType::command("on")),
+            ("commandMcuSyncTime", MessageType::command("mcuSyncTime")),
+            ("command17", MessageType::command("17")),
+        ] {
+            assert_eq!(text.parse::<MessageType>(), Ok(t.clone()), "{text}");
+            assert_eq!(t.to_string(), text);
+        }
+        assert!("command".parse::<MessageType>().is_err());
+        assert!("attributereport".parse::<MessageType>().is_err());
+        assert_eq!(MessageType::command("on").command_name(), Some("on"));
+        assert!(MessageType::ReadResponse.is_attribute_data());
     }
 }

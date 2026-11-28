@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 use anyhow::{Result, bail};
 use serde_json::{Value as Json, json};
 
+use crate::devices::command_types;
 use crate::devices::converters::read;
 use crate::devices::exposes::{Expose, access, presets};
 use crate::devices::{
@@ -96,7 +97,7 @@ fn respond(
         }
         None => default_time_start,
     };
-    if time_start != "off" && (msg.msg_type == "commandMcuSyncTime" || force) {
+    if time_start != "off" && (msg.msg_type.command_name() == Some("mcuSyncTime") || force) {
         if let Some(m) = next_update {
             m.lock()
                 .expect("poisoned")
@@ -104,7 +105,7 @@ fn respond(
         }
         return vec![sync_time(time_start)];
     }
-    if msg.msg_type == "commandMcuGatewayConnectionStatus" {
+    if msg.msg_type.command_name() == Some("mcuGatewayConnectionStatus") {
         // 0x01: the gateway is connected to the internet
         return vec![command(
             MCU_GATEWAY_CONNECTION_STATUS,
@@ -147,20 +148,20 @@ fn gen_on_off_cluster() -> CustomCluster {
 pub fn base(time_start: &str, force_time_updates: bool) -> Extend {
     let default = time_start.to_string();
     let next_update = force_time_updates.then(|| Arc::new(Mutex::new(HashMap::new())));
-    let types = [
-        "commandMcuSyncTime",
-        "commandMcuGatewayConnectionStatus",
-        "commandDataResponse",
-        "commandDataReport",
-        "commandDataReportAlt",
-        "commandActiveStatusReport",
-        "commandActiveStatusReportAlt",
-    ];
+    let types = command_types([
+        "mcuSyncTime",
+        "mcuGatewayConnectionStatus",
+        "dataResponse",
+        "dataReport",
+        "dataReportAlt",
+        "activeStatusReport",
+        "activeStatusReportAlt",
+    ]);
     Extend {
         options: vec![time_start_option(time_start)],
         responders: vec![Responder {
             cluster: CLUSTER.into(),
-            types: types.map(String::from).to_vec(),
+            types: types.to_vec(),
             respond: Arc::new(move |msg, meta| {
                 respond(&default, next_update.as_deref(), msg, meta)
             }),

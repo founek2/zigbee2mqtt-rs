@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use super::*;
 use crate::database::DeviceRecord;
+use crate::types::DeviceType;
 
 mod aqara;
 mod extends;
@@ -25,7 +26,7 @@ pub(super) fn registry() -> Registry {
 pub(super) fn device(model_id: &str) -> DeviceRecord {
     DeviceRecord {
         id: 2,
-        device_type: "Router".into(),
+        device_type: DeviceType::Router,
         ieee_addr: "0x00158d0001234567".into(),
         nwk_addr: 0x1234,
         model_id: Some(model_id.into()),
@@ -36,7 +37,7 @@ pub(super) fn device(model_id: &str) -> DeviceRecord {
 pub(super) fn msg(cluster: &str, msg_type: &str, data: Json) -> ZclMessage {
     ZclMessage {
         cluster: cluster.into(),
-        msg_type: msg_type.into(),
+        msg_type: msg_type.parse().expect("message type"),
         endpoint: 1,
         data: data.as_object().cloned().unwrap_or_default(),
         linkquality: 100,

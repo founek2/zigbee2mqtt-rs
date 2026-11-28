@@ -4,14 +4,16 @@ use std::sync::Arc;
 
 use serde_json::{Value as Json, json};
 
-use crate::devices::converters::{REPORT, cached, fz, num};
+use crate::devices::REPORT;
+use crate::devices::command_types;
+use crate::devices::converters::{cached, fz, num};
 use crate::devices::exposes::presets;
 use crate::devices::{FromZigbee, Payload, number_json};
 
 pub fn fz_on_off() -> FromZigbee {
     fz(
         "genOnOff",
-        &REPORT,
+        REPORT,
         vec![presets::state_action()],
         Arc::new(|msg, meta| {
             let on_off = num(&msg.data, "onOff")?;
@@ -32,7 +34,7 @@ pub fn fz_on_off() -> FromZigbee {
 pub fn fz_device_temperature() -> FromZigbee {
     fz(
         "genDeviceTempCfg",
-        &REPORT,
+        REPORT,
         vec![],
         Arc::new(|msg, _| {
             let v = msg.data.get("currentTemperature")?;
@@ -59,7 +61,7 @@ pub fn fz_electrical_measurement() -> FromZigbee {
     ];
     fz(
         "haElectricalMeasurement",
-        &REPORT,
+        REPORT,
         vec![],
         Arc::new(|msg, meta| {
             let factor = |key: &str| -> f64 {
@@ -100,7 +102,7 @@ pub fn fz_electrical_measurement() -> FromZigbee {
 pub fn fz_metering() -> FromZigbee {
     fz(
         "seMetering",
-        &REPORT,
+        REPORT,
         vec![],
         Arc::new(|msg, meta| {
             let m = cached(meta, msg, "seMetering", "multiplier");
@@ -137,7 +139,7 @@ pub fn fz_metering() -> FromZigbee {
 pub fn fz_temperature() -> FromZigbee {
     fz(
         "msTemperatureMeasurement",
-        &REPORT,
+        REPORT,
         vec![],
         Arc::new(|msg, _| {
             let v = num(&msg.data, "measuredValue")?;
@@ -153,7 +155,7 @@ pub fn fz_temperature() -> FromZigbee {
 pub fn fz_humidity() -> FromZigbee {
     fz(
         "msRelativeHumidity",
-        &REPORT,
+        REPORT,
         vec![],
         Arc::new(|msg, _| {
             let h = num(&msg.data, "measuredValue").unwrap_or(f64::NAN) / 100.0;
@@ -177,7 +179,7 @@ pub fn fz_battery(
 ) -> FromZigbee {
     fz(
         "genPowerCfg",
-        &REPORT,
+        REPORT,
         vec![],
         Arc::new(move |msg, _| {
             let mut p = Payload::new();
@@ -212,7 +214,7 @@ pub fn fz_battery(
 pub fn fz_command_toggle() -> FromZigbee {
     fz(
         "genOnOff",
-        &["commandToggle"],
+        command_types(["toggle"]),
         vec![],
         Arc::new(|_, _| {
             Some(Payload::from_iter([(
@@ -227,7 +229,7 @@ pub fn fz_command_toggle() -> FromZigbee {
 pub fn fz_power_on_behavior() -> FromZigbee {
     fz(
         "genOnOff",
-        &REPORT,
+        REPORT,
         vec![],
         Arc::new(|msg, meta| {
             let v = msg.data.get("startUpOnOff")?.as_u64()?;

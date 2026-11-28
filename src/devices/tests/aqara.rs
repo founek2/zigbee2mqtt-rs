@@ -70,7 +70,7 @@ fn sp_euc01_definition_matches_zigbee2mqtt() {
             "state_action"
         ]
     );
-    assert_eq!(def.device_type.as_deref(), Some("Router"));
+    assert_eq!(def.device_type, Some(DeviceType::Router));
     assert_eq!(def.poll[0].interval_secs, 1800);
 }
 

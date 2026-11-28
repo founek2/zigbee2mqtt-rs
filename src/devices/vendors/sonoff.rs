@@ -6,7 +6,9 @@ use anyhow::anyhow;
 use serde_json::{Value as Json, json};
 
 use crate::database::DeviceRecord;
-use crate::devices::converters::{REPORT, fz, fz_command_toggle};
+use crate::devices::MessageType;
+use crate::devices::REPORT;
+use crate::devices::converters::{fz, fz_command_toggle};
 use crate::devices::exposes::{Expose, access};
 use crate::devices::{
     Action, CustomAttribute, CustomCluster, Extend, GetImpl, Payload, SetImpl, SetResult, ToZigbee,
@@ -95,7 +97,7 @@ pub fn external_switch_trigger_mode() -> Extend {
         .with_category("config");
     let from_zigbee = vec![fz(
         CLUSTER,
-        &REPORT,
+        REPORT,
         vec![],
         Arc::new(|msg, _| {
             let v = msg.data.get("externalTriggerMode")?.as_u64()?;
@@ -272,7 +274,7 @@ pub fn external_switch_actions(version: &str, model_id: Option<&str>) -> Extend 
     });
     let converter = fz(
         CLUSTER,
-        &["attributeReport"],
+        [MessageType::AttributeReport],
         vec![],
         Arc::new(move |msg, meta| {
             if !firmware_at_least(meta.device, &v2, m2.as_deref()) {

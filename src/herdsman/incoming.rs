@@ -8,11 +8,13 @@ use tokio::sync::mpsc;
 use super::request::ZclRequest;
 use super::{Controller, ControllerEvent, OtaFrame};
 use crate::adapter::{AdapterEvent, COORDINATOR_ENDPOINT, HA_PROFILE};
-use crate::database::{DeviceRecord, interview};
+use crate::database::{DeviceRecord, InterviewState};
+use crate::devices::MessageType;
 use crate::devices::{Definition, Meta, Payload, ZclMessage};
 use crate::protocol::zcl::{self, Frame, cmd};
 use crate::protocol::{ota, zdo};
-use crate::util::{capitalize, now_ms};
+use crate::types::DeviceType;
+use crate::util::now_ms;
 
 pub(super) const IAS_ZONE: u16 = 0x0500;
 pub(super) const IAS_ZONE_ID: u8 = 23;
@@ -81,17 +83,17 @@ impl Controller {
         let h = frame.header.clone();
         let manuf = h.manufacturer_code;
         let cluster_name = clusters.cluster_name(cluster);
-        let (msg_type, msg_data): (String, Payload) = if h.cluster_specific {
+        let (msg_type, msg_data): (MessageType, Payload) = if h.cluster_specific {
             let (name, data) = parse_cluster_command(cluster, &h, &frame.payload);
-            (format!("command{}", capitalize(&name)), data)
+            (MessageType::Command(name), data)
         } else {
             match h.command {
                 cmd::REPORT => (
-                    "attributeReport".into(),
+                    MessageType::AttributeReport,
                     clusters.named_data(cluster, manuf, zcl::parse_report(&frame.payload)),
                 ),
                 cmd::READ_RSP => (
-                    "readResponse".into(),
+                    MessageType::ReadResponse,
                     clusters.named_data(
                         cluster,
                         manuf,
@@ -193,7 +195,7 @@ impl Controller {
                 return;
             };
             dev.last_seen = Some(now_ms());
-            if msg.msg_type == "attributeReport" || msg.msg_type == "readResponse" {
+            if msg.msg_type.is_attribute_data() {
                 dev.endpoint_mut(msg.endpoint)
                     .cache_attributes(&msg.cluster, &msg.data);
             }
@@ -258,10 +260,10 @@ impl Controller {
                 let id = inner.db.next_id();
                 inner.db.add(DeviceRecord {
                     id,
-                    device_type: "Unknown".into(),
+                    device_type: DeviceType::Unknown,
                     ieee_addr: ieee.to_string(),
                     nwk_addr: nwk,
-                    interview_state: Some(interview::PENDING.into()),
+                    interview_state: Some(InterviewState::Pending),
                     last_seen: Some(now_ms()),
                     ..Default::default()
                 });
@@ -273,8 +275,7 @@ impl Controller {
             let dev = inner.db.by_ieee_mut(ieee).expect("exists");
             dev.nwk_addr = nwk;
             dev.last_seen = Some(now_ms());
-            let needs = dev.interview_state() != interview::SUCCESSFUL
-                && !inner.interviewing.contains(ieee);
+            let needs = !dev.is_interviewed() && !inner.interviewing.contains(ieee);
             (is_new, needs, inner.config.friendly_name(ieee))
         };
         if is_new {

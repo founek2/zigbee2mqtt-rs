@@ -382,7 +382,7 @@ fn snzb02_converters_and_white_labels() {
     // wrong modelID in firmware, recognised by the fingerprint with endpoints
     let mut wb01 = DeviceRecord {
         manuf_name: Some("eWeLink".into()),
-        device_type: "EndDevice".into(),
+        device_type: DeviceType::EndDevice,
         ep_list: vec![1],
         ..device("WB01")
     };

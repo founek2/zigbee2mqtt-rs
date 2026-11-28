@@ -5,6 +5,7 @@ use std::sync::Arc;
 use anyhow::{Result, bail};
 use serde_json::json;
 
+use crate::devices::MessageType;
 use crate::devices::converters::fz;
 use crate::devices::exposes::{Expose, access};
 use crate::devices::{Extend, Payload};
@@ -83,10 +84,10 @@ pub fn ias_zone_alarm(zone_type: &str, zone_attributes: Vec<String>) -> Result<E
     let attrs = zone_attributes.clone();
     let from_zigbee = vec![fz(
         "ssIasZone",
-        &[
-            "commandStatusChangeNotification",
-            "attributeReport",
-            "readResponse",
+        [
+            MessageType::command("statusChangeNotification"),
+            MessageType::AttributeReport,
+            MessageType::ReadResponse,
         ],
         vec![],
         Arc::new(move |msg, _| {

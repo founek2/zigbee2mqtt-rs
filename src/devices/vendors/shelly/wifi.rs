@@ -9,6 +9,7 @@ use crate::devices::exposes::{Expose, access};
 use crate::devices::{Extend, GetImpl, Payload, SetImpl, SetResult, ToZigbee};
 
 use super::write;
+use crate::devices::REPORT;
 use crate::devices::vendors::shelly::{WIFI_CLUSTER, refresh, truthy};
 
 /// `shellyModernExtend.shellyWiFiSetup()`
@@ -69,7 +70,7 @@ pub fn wifi_setup() -> Extend {
     ];
     let from_zigbee = vec![fz(
         WIFI_CLUSTER,
-        &["attributeReport", "readResponse"],
+        REPORT,
         vec![],
         Arc::new(|msg, meta| {
             let d = &msg.data;

@@ -8,7 +8,7 @@ use tokio::sync::mpsc;
 
 use crate::bus::{Bus, Inbound};
 use crate::config::DeviceSettings;
-use crate::database::{DeviceRecord, interview};
+use crate::database::{DeviceRecord, InterviewState};
 use crate::herdsman::{Controller, ControllerEvent, InterviewStatus};
 use crate::protocol::zcl;
 use crate::services::ota::Ota;
@@ -313,8 +313,8 @@ impl Bridge {
             "software_build_id": d.sw_build_id,
             "date_code": d.date_code,
             "model_id": d.model_id,
-            "interviewing": state == interview::IN_PROGRESS,
-            "interview_completed": state == interview::SUCCESSFUL,
+            "interviewing": state == InterviewState::InProgress,
+            "interview_completed": state == InterviewState::Successful,
             "interview_state": state,
             "manufacturer": d.manuf_name,
             "endpoints": endpoints,

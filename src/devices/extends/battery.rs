@@ -4,7 +4,8 @@ use std::sync::Arc;
 
 use serde_json::{Value as Json, json};
 
-use crate::devices::converters::{REPORT, fz, num, read};
+use crate::devices::REPORT;
+use crate::devices::converters::{fz, num, read};
 use crate::devices::exposes::{Expose, access};
 use crate::devices::extends::{ReportingConfig, setup_reporting};
 use crate::devices::{Action, Extend, GetImpl, Payload, ToZigbee, number_json};
@@ -73,7 +74,7 @@ pub fn battery(args: BatteryArgs) -> Extend {
     let a = args.clone();
     let from_zigbee = vec![fz(
         "genPowerCfg",
-        &REPORT,
+        REPORT,
         vec![],
         Arc::new(move |msg, _| {
             let mut p = Payload::new();

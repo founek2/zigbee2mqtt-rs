@@ -9,8 +9,9 @@ use crate::database::DeviceRecord;
 use crate::devices::Extend;
 use crate::devices::action::Action;
 use crate::devices::exposes::{self, Expose};
-use crate::devices::model::{DynamicExposes, EndpointNames, FromZigbee, Poll, Responder, ToZigbee};
+use crate::devices::{DynamicExposes, EndpointNames, FromZigbee, Poll, Responder, ToZigbee};
 use crate::protocol::zcl::CustomCluster;
+use crate::types::DeviceType;
 
 /// herdsman-converters `Fingerprint` (the fields used by the supported devices).
 #[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
@@ -18,7 +19,7 @@ pub struct Fingerprint {
     pub model_id: Option<String>,
     pub manufacturer_name: Option<String>,
     /// `type`: `EndDevice`, `Router`
-    pub device_type: Option<String>,
+    pub device_type: Option<DeviceType>,
     pub endpoints: Option<Vec<FingerprintEndpoint>>,
     pub priority: i64,
 }
@@ -40,10 +41,7 @@ impl Fingerprint {
         };
         let basic = eq(&self.model_id, &dev.model_id)
             && eq(&self.manufacturer_name, &dev.manuf_name)
-            && self
-                .device_type
-                .as_deref()
-                .is_none_or(|t| dev.device_type == t);
+            && self.device_type.is_none_or(|t| dev.device_type == t);
         let Some(endpoints) = &self.endpoints else {
             return basic;
         };
@@ -134,7 +132,7 @@ pub struct DefinitionBody {
     /// Endpoint names (`m.deviceEndpoints`)
     pub endpoints: EndpointNames,
     /// `forceDeviceType`
-    pub device_type: Option<String>,
+    pub device_type: Option<DeviceType>,
     /// OTA support (`ota: true` or extra metadata for matching images)
     pub ota: Option<OtaExtraMetas>,
 }

@@ -4,7 +4,8 @@ use std::sync::Arc;
 
 use serde_json::{Value as Json, json};
 
-use crate::devices::converters::{REPORT, fz, lookup, num};
+use crate::devices::REPORT;
+use crate::devices::converters::{fz, lookup, num};
 use crate::devices::exposes::{Expose, access};
 use crate::devices::extends::ReportingConfig;
 use crate::devices::{
@@ -117,7 +118,7 @@ pub fn numeric(a: AttributeArgs, n: NumericArgs) -> Extend {
         (a.name.clone(), a.attribute.clone(), n.scale, n.precision);
     let from_zigbee = vec![fz(
         &a.cluster,
-        &REPORT,
+        REPORT,
         vec![],
         Arc::new(move |msg, _| {
             let mut v = num(&msg.data, &attribute)?;
@@ -174,7 +175,7 @@ pub fn binary(a: AttributeArgs, value_on: (Json, Json), value_off: (Json, Json))
     let (on, off) = (value_on.clone(), value_off.clone());
     let from_zigbee = vec![fz(
         &a.cluster,
-        &REPORT,
+        REPORT,
         vec![],
         Arc::new(move |msg, _| {
             let v = msg.data.get(&attribute)?;
@@ -231,7 +232,7 @@ pub fn enum_lookup(a: AttributeArgs, lookup_table: Vec<(String, Json)>) -> Exten
     let (name, attribute, table_fz) = (a.name.clone(), a.attribute.clone(), lookup_table.clone());
     let from_zigbee = vec![fz(
         &a.cluster,
-        &REPORT,
+        REPORT,
         vec![],
         Arc::new(move |msg, _| {
             let v = msg.data.get(&attribute)?;

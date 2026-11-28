@@ -23,6 +23,7 @@ use crate::config::AvailabilitySettings;
 use crate::database::DeviceRecord;
 use crate::devices::{Action, ZclAction};
 use crate::herdsman::{Controller, ControllerEvent};
+use crate::types::DeviceType;
 use crate::util::now_ms;
 
 /// `setTimeout` upper bound used by zigbee2mqtt.
@@ -72,7 +73,7 @@ struct DeviceAvailability {
 /// `isActiveDevice`
 pub fn is_active(dev: &DeviceRecord) -> bool {
     let ps = dev.power_source.as_deref();
-    (dev.device_type == "Router" && ps != Some("Battery"))
+    (dev.device_type == DeviceType::Router && ps != Some("Battery"))
         || ps.is_some_and(|p| p != "Unknown" && p != "Battery")
 }
 
@@ -446,9 +447,9 @@ impl<C: DeviceIo> Availability<C> {
 mod tests {
     use super::*;
 
-    fn dev(device_type: &str, power_source: Option<&str>) -> DeviceRecord {
+    fn dev(device_type: DeviceType, power_source: Option<&str>) -> DeviceRecord {
         DeviceRecord {
-            device_type: device_type.into(),
+            device_type,
             power_source: power_source.map(String::from),
             ..Default::default()
         }
@@ -456,12 +457,18 @@ mod tests {
 
     #[test]
     fn active_devices_like_zigbee2mqtt() {
-        assert!(is_active(&dev("Router", None)));
-        assert!(is_active(&dev("Router", Some("Mains (single phase)"))));
-        assert!(!is_active(&dev("Router", Some("Battery"))));
-        assert!(is_active(&dev("EndDevice", Some("Mains (single phase)"))));
-        assert!(!is_active(&dev("EndDevice", Some("Battery"))));
-        assert!(!is_active(&dev("EndDevice", Some("Unknown"))));
-        assert!(!is_active(&dev("EndDevice", None)));
+        assert!(is_active(&dev(DeviceType::Router, None)));
+        assert!(is_active(&dev(
+            DeviceType::Router,
+            Some("Mains (single phase)")
+        )));
+        assert!(!is_active(&dev(DeviceType::Router, Some("Battery"))));
+        assert!(is_active(&dev(
+            DeviceType::EndDevice,
+            Some("Mains (single phase)")
+        )));
+        assert!(!is_active(&dev(DeviceType::EndDevice, Some("Battery"))));
+        assert!(!is_active(&dev(DeviceType::EndDevice, Some("Unknown"))));
+        assert!(!is_active(&dev(DeviceType::EndDevice, None)));
     }
 }

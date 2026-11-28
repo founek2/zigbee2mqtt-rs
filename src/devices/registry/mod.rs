@@ -16,20 +16,21 @@ use serde_json::Value as Json;
 
 use crate::database::DeviceRecord;
 use crate::devices::DeviceStore;
+use crate::devices::FzImpl;
+use crate::devices::GetImpl;
+use crate::devices::Meta;
+use crate::devices::Payload;
+use crate::devices::Routed;
+use crate::devices::SetImpl;
+use crate::devices::SetResult;
+use crate::devices::ZclMessage;
 use crate::devices::action::Action;
 use crate::devices::definition::Definition;
 use crate::devices::exposes::{self};
-use crate::devices::model::FzImpl;
-use crate::devices::model::GetImpl;
-use crate::devices::model::Meta;
-use crate::devices::model::Payload;
-use crate::devices::model::Routed;
-use crate::devices::model::SetImpl;
-use crate::devices::model::SetResult;
-use crate::devices::model::ZclMessage;
 use crate::devices::number::number_json;
 use crate::devices::number::precision_round;
 use crate::devices::script;
+use crate::types::DeviceType;
 
 /// Compiled definitions of one script file (`None`: the script failed to load).
 type LoadedFile = Option<Arc<Vec<Arc<Definition>>>>;
@@ -106,7 +107,7 @@ impl Registry {
         let dev = DeviceRecord {
             model_id: model_id.map(String::from),
             manuf_name: manufacturer.map(String::from),
-            device_type: "Unknown".into(),
+            device_type: DeviceType::Unknown,
             ..Default::default()
         };
         self.find_device(&dev)

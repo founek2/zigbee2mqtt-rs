@@ -30,8 +30,9 @@ use request::Requests;
 
 use crate::adapter::{Adapter, COORDINATOR_ENDPOINT, NetworkInfo};
 use crate::config::{Config, DeviceSettings};
-use crate::database::{Database, DeviceRecord, interview as interview_state};
+use crate::database::{Database, DeviceRecord, InterviewState};
 use crate::devices::{Action, Definition, Meta, Payload, Registry, Routed};
+use crate::types::DeviceType;
 use crate::util::now_ms;
 use state::StateStore;
 
@@ -75,12 +76,12 @@ impl Controller {
         if !db.devices().iter().any(DeviceRecord::is_coordinator) {
             db.add(DeviceRecord {
                 id: db.next_id(),
-                device_type: "Coordinator".into(),
+                device_type: DeviceType::Coordinator,
                 ieee_addr: network.ieee.clone(),
                 nwk_addr: 0,
                 ep_list: vec![COORDINATOR_ENDPOINT],
                 interview_completed: true,
-                interview_state: Some(interview_state::SUCCESSFUL.into()),
+                interview_state: Some(InterviewState::Successful),
                 ..Default::default()
             });
         }
@@ -187,7 +188,7 @@ impl Controller {
     }
 
     pub fn definition_for(&self, dev: &DeviceRecord) -> Option<Arc<Definition>> {
-        if dev.is_coordinator() || dev.interview_state() != interview_state::SUCCESSFUL {
+        if dev.is_coordinator() || !dev.is_interviewed() {
             return None;
         }
         self.registry.find_device(dev)

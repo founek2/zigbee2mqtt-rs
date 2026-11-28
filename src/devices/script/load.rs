@@ -75,7 +75,7 @@ fn fingerprints(items: Array) -> Result<Vec<Fingerprint>> {
             Ok(Fingerprint {
                 model_id: f.get("model_id").map(ToString::to_string),
                 manufacturer_name: f.get("manufacturer_name").map(ToString::to_string),
-                device_type: f.get("type").map(ToString::to_string),
+                device_type: f.get("type").map(|t| t.to_string().parse()).transpose()?,
                 endpoints,
                 priority: f.get("priority").and_then(|p| p.as_int().ok()).unwrap_or(0),
             })
@@ -101,7 +101,10 @@ fn parse_extend(m: &Map, ast: &Arc<rhai::AST>) -> Result<Extend> {
                 .get("types")
                 .or_else(|| map.get("type"))
                 .map(strings)
-                .unwrap_or_default(),
+                .unwrap_or_default()
+                .iter()
+                .map(|t| t.parse())
+                .collect::<Result<_, _>>()?,
             options: cast_all(get_array(&map, "options"), "Expose")?,
             convert: FzImpl::Script(
                 script_fn(map.get("convert"), ast)
@@ -255,7 +258,10 @@ fn parse_definition(m: Map, ast: &Arc<rhai::AST>) -> Result<Definition> {
             .map(|exposes| crate::devices::DynamicExposes { index, exposes })
             .collect(),
         endpoints: parts.endpoints.unwrap_or_default(),
-        device_type: m.get("device_type").map(ToString::to_string),
+        device_type: m
+            .get("device_type")
+            .map(|t| t.to_string().parse())
+            .transpose()?,
         ota: match m.get("ota") {
             Some(o) if o.as_bool() == Ok(true) => Some(crate::devices::OtaExtraMetas::default()),
             Some(o) if o.is_map() => {

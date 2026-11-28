@@ -5,7 +5,6 @@ use serde_json::{Map, Value as Json, json};
 
 use super::Bridge;
 use crate::bus::Inbound;
-use crate::database::interview;
 
 fn response(request: &Json, result: Result<Json>) -> Json {
     let mut r = match result {
@@ -181,9 +180,7 @@ impl Bridge {
                 let id = str_field(p, "id").ok_or_else(|| anyhow!("Invalid payload"))?;
                 let ieee = c.resolve_device(id)?;
                 c.interview(&ieee).await;
-                if c.device(&ieee)
-                    .is_none_or(|d| d.interview_state() != interview::SUCCESSFUL)
-                {
+                if c.device(&ieee).is_none_or(|d| !d.is_interviewed()) {
                     bail!("interview of '{id}' failed");
                 }
                 Ok(json!({"id": id}))

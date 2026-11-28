@@ -46,7 +46,7 @@ pub fn call_fz(
 ) -> Result<Option<Payload>> {
     let msg_dyn = to_dyn(&serde_json::json!({
         "cluster": msg.cluster,
-        "type": msg.msg_type,
+        "type": msg.msg_type.to_string(),
         "endpoint": msg.endpoint,
         "endpoint_name": meta.endpoint_name_of(msg),
         "data": msg.data,

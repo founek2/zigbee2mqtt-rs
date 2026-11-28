@@ -53,6 +53,65 @@ impl<'de> Deserialize<'de> for Ieee {
     }
 }
 
+/// The logical type of a device (zigbee-herdsman `DeviceType`, without Green Power devices).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub enum DeviceType {
+    Coordinator,
+    Router,
+    EndDevice,
+    /// Not interviewed yet.
+    #[default]
+    Unknown,
+}
+
+impl DeviceType {
+    /// The ZDO node descriptor logical type (0 coordinator, 1 router, 2 end device).
+    pub fn from_logical_type(logical_type: u8) -> Self {
+        match logical_type {
+            0 => Self::Coordinator,
+            1 => Self::Router,
+            2 => Self::EndDevice,
+            _ => Self::Unknown,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Coordinator => "Coordinator",
+            Self::Router => "Router",
+            Self::EndDevice => "EndDevice",
+            Self::Unknown => "Unknown",
+        }
+    }
+}
+
+impl fmt::Display for DeviceType {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+/// Error for a string that is not a [`DeviceType`].
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("invalid device type '{0}' (Coordinator, Router, EndDevice or Unknown)")]
+pub struct InvalidDeviceType(String);
+
+impl FromStr for DeviceType {
+    type Err = InvalidDeviceType;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        [
+            Self::Coordinator,
+            Self::Router,
+            Self::EndDevice,
+            Self::Unknown,
+        ]
+        .into_iter()
+        .find(|t| t.as_str() == s)
+        .ok_or_else(|| InvalidDeviceType(s.to_string()))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -69,6 +128,22 @@ mod tests {
         assert_eq!(
             serde_json::to_string(&ieee).unwrap(),
             r#""0x00124b0022222222""#
+        );
+    }
+
+    #[test]
+    fn device_types_like_herdsman() {
+        assert_eq!(DeviceType::from_logical_type(1), DeviceType::Router);
+        assert_eq!(DeviceType::from_logical_type(7), DeviceType::Unknown);
+        assert_eq!("EndDevice".parse::<DeviceType>(), Ok(DeviceType::EndDevice));
+        assert!("GreenPower".parse::<DeviceType>().is_err());
+        assert_eq!(
+            serde_json::to_string(&DeviceType::Coordinator).unwrap(),
+            r#""Coordinator""#
+        );
+        assert_eq!(
+            serde_json::from_str::<DeviceType>(r#""Router""#).unwrap(),
+            DeviceType::Router
         );
     }
 }

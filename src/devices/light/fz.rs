@@ -5,6 +5,7 @@ use std::sync::Arc;
 use serde_json::{Map, Value as Json, json};
 
 use super::color::{color_temp_range, map_number_range, sync_color_state};
+use crate::devices::REPORT;
 use crate::devices::exposes::{Expose, presets};
 use crate::devices::{FromZigbee, FzImpl, Meta, Payload, number_json};
 
@@ -15,7 +16,7 @@ pub(crate) fn fz_native(
 ) -> FromZigbee {
     FromZigbee {
         cluster: cluster.into(),
-        types: vec!["attributeReport".into(), "readResponse".into()],
+        types: REPORT.to_vec(),
         options,
         convert: FzImpl::Native(Arc::new(f)),
     }

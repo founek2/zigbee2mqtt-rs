@@ -10,7 +10,7 @@ use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value as Json};
 
-use crate::types::{Ieee, InvalidIeee};
+use crate::types::{DeviceType, Ieee, InvalidIeee};
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
@@ -61,7 +61,7 @@ impl EndpointRecord {
 pub struct DeviceRecord {
     pub id: u64,
     #[serde(rename = "type")]
-    pub device_type: String,
+    pub device_type: DeviceType,
     pub ieee_addr: String,
     pub nwk_addr: u16,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -91,7 +91,7 @@ pub struct DeviceRecord {
     #[serde(default)]
     pub interview_completed: bool,
     #[serde(default)]
-    pub interview_state: Option<String>,
+    pub interview_state: Option<InterviewState>,
     #[serde(default)]
     pub meta: Map<String, Json>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -100,11 +100,14 @@ pub struct DeviceRecord {
     pub extra: Map<String, Json>,
 }
 
-pub mod interview {
-    pub const PENDING: &str = "PENDING";
-    pub const IN_PROGRESS: &str = "IN_PROGRESS";
-    pub const SUCCESSFUL: &str = "SUCCESSFUL";
-    pub const FAILED: &str = "FAILED";
+/// zigbee-herdsman `InterviewState`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum InterviewState {
+    Pending,
+    InProgress,
+    Successful,
+    Failed,
 }
 
 impl DeviceRecord {
@@ -122,17 +125,20 @@ impl DeviceRecord {
     }
 
     pub fn is_coordinator(&self) -> bool {
-        self.device_type == "Coordinator"
+        self.device_type == DeviceType::Coordinator
     }
 
-    pub fn interview_state(&self) -> &str {
-        self.interview_state
-            .as_deref()
-            .unwrap_or(if self.interview_completed {
-                interview::SUCCESSFUL
-            } else {
-                interview::PENDING
-            })
+    /// The interview state; databases written before herdsman had it only know `interviewCompleted`.
+    pub fn interview_state(&self) -> InterviewState {
+        self.interview_state.unwrap_or(if self.interview_completed {
+            InterviewState::Successful
+        } else {
+            InterviewState::Pending
+        })
+    }
+
+    pub fn is_interviewed(&self) -> bool {
+        self.interview_state() == InterviewState::Successful
     }
 
     /// First endpoint that implements `cluster` as an input (server) cluster.
@@ -172,14 +178,18 @@ impl Database {
             {
                 let json: Json = serde_json::from_str(line)
                     .with_context(|| format!("{}:{}", path.display(), n + 1))?;
-                match json.get("type").and_then(Json::as_str) {
-                    Some("Coordinator" | "Router" | "EndDevice" | "Unknown") => {
-                        devices.push(
-                            serde_json::from_value(json)
-                                .with_context(|| format!("{}:{}", path.display(), n + 1))?,
-                        );
-                    }
-                    _ => other.push(json),
+                // devices we model; groups, Green Power devices, ... are kept verbatim
+                let is_device = json
+                    .get("type")
+                    .and_then(Json::as_str)
+                    .is_some_and(|t| t.parse::<DeviceType>().is_ok());
+                if is_device {
+                    devices.push(
+                        serde_json::from_value(json)
+                            .with_context(|| format!("{}:{}", path.display(), n + 1))?,
+                    );
+                } else {
+                    other.push(json);
                 }
             }
         }

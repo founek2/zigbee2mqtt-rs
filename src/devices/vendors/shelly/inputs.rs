@@ -6,6 +6,8 @@ use serde_json::{Value as Json, json};
 
 use anyhow::Result;
 
+use crate::devices::REPORT;
+use crate::devices::command_types;
 use crate::devices::converters::fz;
 use crate::devices::exposes::{Expose, access};
 use crate::devices::vendors::shelly::ENDPOINT;
@@ -40,7 +42,7 @@ fn action(value: String) -> Payload {
 pub fn fz_switch_inputs_events(only_first: bool) -> FromZigbee {
     fz(
         "genOnOff",
-        &["commandOn", "commandOff", "commandToggle"],
+        command_types(["on", "off", "toggle"]),
         vec![],
         Arc::new(move |msg, meta| {
             if crate::devices::converters::msg_processed(msg, meta) {
@@ -50,9 +52,9 @@ pub fn fz_switch_inputs_events(only_first: bool) -> FromZigbee {
             if only_first && input != 1 {
                 return None;
             }
-            let event = match msg.msg_type.as_str() {
-                "commandOn" => "on",
-                "commandOff" => "off",
+            let event = match msg.msg_type.command_name() {
+                Some("on") => "on",
+                Some("off") => "off",
                 _ => "toggle",
             };
             Some(action(format!("input_{input}_{event}")))
@@ -64,7 +66,7 @@ pub fn fz_switch_inputs_events(only_first: bool) -> FromZigbee {
 pub fn fz_switch_inputs_scene_events(only_first: bool) -> FromZigbee {
     fz(
         "genScenes",
-        &["commandRecall"],
+        command_types(["recall"]),
         vec![],
         Arc::new(move |msg, meta| {
             if crate::devices::converters::msg_processed(msg, meta) {
@@ -91,7 +93,7 @@ pub fn fz_switch_inputs_scene_events(only_first: bool) -> FromZigbee {
 pub fn fz_switch_input_type() -> FromZigbee {
     fz(
         "genOnOffSwitchCfg",
-        &crate::devices::converters::REPORT,
+        REPORT,
         vec![],
         Arc::new(|msg, meta| {
             let t = match msg.data.get("switchType")?.as_u64()? {
@@ -111,7 +113,7 @@ pub fn fz_switch_input_type() -> FromZigbee {
 pub fn fz_momentary_toggle_binding() -> FromZigbee {
     fz(
         "genOnOffSwitchCfg",
-        &crate::devices::converters::REPORT,
+        REPORT,
         vec![],
         Arc::new(|msg, meta| {
             let actions = msg.data.get("switchActions")?;

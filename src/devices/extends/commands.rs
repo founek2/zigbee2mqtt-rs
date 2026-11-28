@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use serde_json::{Value as Json, json};
 
+use crate::devices::command_types;
 use crate::devices::converters::{fz, msg_processed, num};
 use crate::devices::exposes::{Expose, access, presets};
 use crate::devices::{Action, Extend, Meta, Payload, ZclAction, ZclMessage};
@@ -42,20 +43,15 @@ pub fn commands_on_off(
         .with_description("Triggered action (e.g. a button click)");
     let from_zigbee = vec![fz(
         "genOnOff",
-        &[
-            "commandOn",
-            "commandOff",
-            "commandOffWithEffect",
-            "commandToggle",
-        ],
+        command_types(["on", "off", "offWithEffect", "toggle"]),
         vec![],
         Arc::new(|msg, meta| {
             if msg_processed(msg, meta) {
                 return None;
             }
-            let action = match msg.msg_type.as_str() {
-                "commandOn" => "on",
-                "commandToggle" => "toggle",
+            let action = match msg.msg_type.command_name() {
+                Some("on") => "on",
+                Some("toggle") => "toggle",
                 _ => "off",
             };
             // `action_group` needs the frame's group id, which messages do not carry yet
@@ -109,7 +105,7 @@ pub fn commands_level_ctrl(
     let from_zigbee = vec![
         fz(
             "genLevelCtrl",
-            &["commandMoveToLevel", "commandMoveToLevelWithOnOff"],
+            command_types(["moveToLevel", "moveToLevelWithOnOff"]),
             opt(),
             Arc::new(move |msg, meta| {
                 if msg_processed(msg, meta) {
@@ -133,7 +129,7 @@ pub fn commands_level_ctrl(
         ),
         fz(
             "genLevelCtrl",
-            &["commandMove", "commandMoveWithOnOff"],
+            command_types(["move", "moveWithOnOff"]),
             opt(),
             Arc::new(|msg, meta| {
                 if msg_processed(msg, meta) {
@@ -158,7 +154,7 @@ pub fn commands_level_ctrl(
         ),
         fz(
             "genLevelCtrl",
-            &["commandStep", "commandStepWithOnOff"],
+            command_types(["step", "stepWithOnOff"]),
             opt(),
             Arc::new(move |msg, meta| {
                 if msg_processed(msg, meta) {
@@ -191,7 +187,7 @@ pub fn commands_level_ctrl(
         ),
         fz(
             "genLevelCtrl",
-            &["commandStop", "commandStopWithOnOff"],
+            command_types(["stop", "stopWithOnOff"]),
             opt(),
             Arc::new(|msg, meta| {
                 if msg_processed(msg, meta) {
@@ -228,15 +224,15 @@ pub fn commands_window_covering(
         .with_category("diagnostic");
     let from_zigbee = vec![fz(
         "closuresWindowCovering",
-        &["commandUpOpen", "commandDownClose", "commandStop"],
+        command_types(["upOpen", "downClose", "stop"]),
         vec![],
         Arc::new(|msg, meta| {
             if msg_processed(msg, meta) {
                 return None;
             }
-            let action = match msg.msg_type.as_str() {
-                "commandUpOpen" => "open",
-                "commandDownClose" => "close",
+            let action = match msg.msg_type.command_name() {
+                Some("upOpen") => "open",
+                Some("downClose") => "close",
                 _ => "stop",
             };
             // `action_group` needs the frame's group id, which messages do not carry yet

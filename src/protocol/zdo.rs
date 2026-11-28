@@ -4,7 +4,7 @@
 use anyhow::{Result, bail};
 
 use super::zcl::Reader;
-use crate::types::Ieee;
+use crate::types::{DeviceType, Ieee};
 
 pub const PROFILE: u16 = 0x0000;
 
@@ -28,13 +28,8 @@ pub struct NodeDescriptor {
 }
 
 impl NodeDescriptor {
-    pub fn device_type(&self) -> &'static str {
-        match self.logical_type {
-            0 => "Coordinator",
-            1 => "Router",
-            2 => "EndDevice",
-            _ => "Unknown",
-        }
+    pub fn device_type(&self) -> DeviceType {
+        DeviceType::from_logical_type(self.logical_type)
     }
 }
 
@@ -218,7 +213,7 @@ mod tests {
             0x80, 0x00, 0x00,
         ];
         let d = parse_node_descriptor_rsp(&rsp).unwrap();
-        assert_eq!(d.device_type(), "Router");
+        assert_eq!(d.device_type(), DeviceType::Router);
         assert_eq!(d.manufacturer_code, 0x115f);
         assert!(d.mains_powered);
     }

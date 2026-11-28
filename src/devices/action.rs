@@ -2,7 +2,7 @@
 
 use serde_json::Value as Json;
 
-use crate::devices::model::Payload;
+use crate::devices::Payload;
 
 /// A request to the device, produced by `toZigbee` converters, configure steps and polls.
 #[derive(Debug, Clone, PartialEq)]
