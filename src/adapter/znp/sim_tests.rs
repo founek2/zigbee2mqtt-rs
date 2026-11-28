@@ -1,0 +1,318 @@
+//! Tests against a simulated Z-Stack 3.x.0 coordinator (`zigbee-sim`), which speaks real ZNP
+//! frames over a byte stream: commissioning, backup, restore, a device joining and being
+//! interviewed through the controller, and OTA end to end.
+
+use zigbee_primitives::Ieee as SimIeee;
+use zigbee_sim::{Outgoing, SimDevice, SimFirmware, SimNcp, Simulator};
+use zigbee_zcl::Value;
+
+use super::*;
+use crate::adapter::StackBackup;
+use crate::adapter::test_support::{
+    connect, controller, interviewed, simulator, temp_dir, wait_for,
+};
+
+const PLUG: u64 = 0x0012_4b00_0000_0001;
+const COORDINATOR: u64 = 0x0012_4b00_1122_3344;
+
+fn config() -> NetworkSettings {
+    NetworkSettings {
+        pan_id: 0x1a62,
+        ext_pan_id: [1, 2, 3, 4, 5, 6, 7, 8],
+        network_key: [7; 16],
+        channel: 15,
+    }
+}
+
+fn znp(devices: Vec<SimDevice>) -> Simulator {
+    simulator(SimNcp::Znp { product: 1 }, COORDINATOR, devices)
+}
+
+async fn start(
+    sim: &Simulator,
+    network: NetworkSettings,
+    backup: &Path,
+) -> (ZnpAdapter, mpsc::Receiver<AdapterEvent>) {
+    let client = ClientConfig {
+        response_timeout: Duration::from_secs(2),
+        skip_bootloader: false,
+        bootloader_delay: Duration::ZERO,
+        ..Default::default()
+    };
+    ZnpAdapter::start_with(connect(sim), "sim", client, network, backup)
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn commissions_a_new_network_and_backs_it_up() {
+    let dir = temp_dir("znp-commission");
+    let backup_path = dir.join("coordinator_backup.json");
+    let sim = znp(vec![]);
+    let (adapter, _events) = start(&sim, config(), &backup_path).await;
+
+    assert_eq!(adapter.start_result(), StartResult::Reset);
+    let info = adapter.info();
+    assert_eq!((info.pan_id, info.channel), (0x1a62, 15));
+    assert_eq!(info.extended_pan_id, "0x0102030405060708");
+    assert_eq!(info.ieee, "0x00124b0011223344");
+    assert!(
+        info.firmware.starts_with("Z-Stack 3.x.0"),
+        "{}",
+        info.firmware
+    );
+    assert_eq!(info.coordinator_type, "zStack3x0");
+
+    let network = sim.snapshot().network.expect("network formed");
+    assert_eq!((network.pan_id, network.channel), (0x1a62, 15));
+    assert_eq!(network.network_key.0, [7; 16]);
+
+    let backup = adapter.backup().await.unwrap();
+    assert_eq!((backup.pan_id, backup.channel), (0x1a62, 15));
+    assert_eq!(backup.extended_pan_id, [1, 2, 3, 4, 5, 6, 7, 8]);
+    assert_eq!(backup.network_key, [7; 16]);
+    assert_eq!(
+        backup.coordinator_ieee,
+        0x0012_4b00_1122_3344_u64.to_be_bytes()
+    );
+    assert!(
+        matches!(backup.stack, StackBackup::Zstack { .. }),
+        "{:?}",
+        backup.stack
+    );
+
+    // the backup written after forming round-trips through the file format
+    backup.save(&backup_path).unwrap();
+    let loaded = CoordinatorBackup::load(&backup_path).unwrap().unwrap();
+    assert_eq!(loaded.network_key, backup.network_key);
+    assert_eq!(loaded.extended_pan_id, backup.extended_pan_id);
+}
+
+#[tokio::test]
+async fn permit_join_opens_the_network() {
+    let dir = temp_dir("znp-permit");
+    let sim = znp(vec![]);
+    let (adapter, _events) = start(&sim, config(), &dir.join("coordinator_backup.json")).await;
+    adapter.permit_join(60).await.unwrap();
+    assert!(sim.snapshot().permit_join);
+    adapter.permit_join(0).await.unwrap();
+    assert!(!sim.snapshot().permit_join);
+}
+
+/// A plug in pairing mode joins after permit join and the controller interviews it over
+/// `ZDO_SEND_DATA` / `ZDO_MSG_CB_INCOMING` (descriptors) and `AF_DATA_REQUEST` (genBasic reads).
+#[tokio::test]
+async fn device_joins_and_is_interviewed() {
+    let dir = temp_dir("znp-join");
+    let sim = znp(vec![SimDevice::plug(SimIeee(PLUG))]);
+    let (adapter, events) = start(&sim, config(), &dir.join("coordinator_backup.json")).await;
+    let c = controller(Box::new(adapter), events, &dir);
+    c.permit_join(60).await.unwrap();
+
+    let record = interviewed(&c, &Ieee(PLUG).to_string()).await;
+    assert_eq!(record.model_id.as_deref(), Some("SIM-PLUG1"));
+    assert_eq!(record.device_type, "Router");
+    assert_eq!(record.ep_list, vec![1]);
+    assert!(sim.snapshot().joined.iter().any(|(i, _)| i.0 == PLUG));
+}
+
+/// A new adapter (fresh simulator) with the same configuration and a matching
+/// `coordinator_backup.json` gets the network back instead of forming a new one.
+#[tokio::test]
+async fn restores_the_network_from_the_backup() {
+    let dir = temp_dir("znp-restore");
+    let backup_path = dir.join("coordinator_backup.json");
+    let old = znp(vec![]);
+    let (adapter, _events) = start(&old, config(), &backup_path).await;
+    adapter.backup().await.unwrap().save(&backup_path).unwrap();
+    let old_network = old.snapshot().network.unwrap();
+
+    let new = simulator(SimNcp::Znp { product: 1 }, 0x0012_4b00_9999_0000, vec![]);
+    let (adapter, _events) = start(&new, config(), &backup_path).await;
+    assert_eq!(adapter.start_result(), StartResult::Restored);
+    // zigbee-sim keeps no NIB, so PAN id / channel / extended PAN id (restored through the NIB,
+    // see the nv tests) stay those of the provisioning network; the key material is restored
+    let network = new.snapshot().network.expect("network restored");
+    assert_eq!(network.network_key, old_network.network_key);
+    assert!(
+        network.frame_counter >= old_network.frame_counter + 2500,
+        "frame counter bumped"
+    );
+    // the coordinator takes over the old adapter's IEEE address
+    assert_eq!(adapter.info().ieee, "0x00124b0011223344");
+}
+
+/// A SONOFF ZBMINIR2 (manufacturer 0x1286, image type 8199) running file version 0x1000.
+fn zbminir2(ieee: u64) -> SimDevice {
+    let mut d = SimDevice::plug(SimIeee(ieee));
+    d.manufacturer_code = 0x1286;
+    let basic = d.endpoints[0].servers.get_mut(&0x0000).unwrap();
+    basic.insert(0x0004, Value::string("SONOFF"));
+    basic.insert(0x0005, Value::string("ZBMINIR2"));
+    d.firmware = Some(SimFirmware {
+        image_type: 8199,
+        file_version: 0x1000,
+        image: Vec::new(),
+    });
+    d
+}
+
+fn installed(sim: &Simulator, ieee: u64) -> SimFirmware {
+    let firmware = sim.snapshot().firmware;
+    firmware.into_iter().find(|(i, _)| i.0 == ieee).unwrap().1
+}
+
+/// OTA check and update against the simulated device, image from an own index
+/// (`ota.zigbee_ota_override_index_location`) next to configuration.yaml. The OTA service is
+/// adapter independent; it runs on Z-Stack here because zigbee-sim's EZSP front refuses
+/// herdsman's joins (see the ignored EZSP join test).
+#[tokio::test]
+async fn ota_check_and_update_end_to_end() {
+    const DEVICE: u64 = 0x0012_4b00_aaaa_0001;
+    const IEEE: &str = "0x00124b00aaaa0001";
+    let dir = temp_dir("znp-ota");
+    std::fs::create_dir_all(dir.join("ota")).unwrap();
+    // image 0x1286 / 8199, version 0x2000 with 333 bytes of firmware
+    let firmware: Vec<u8> = (0..333u32).map(|i| (i * 7 % 251) as u8).collect();
+    let total = 56 + 6 + firmware.len() as u32;
+    let mut file = vec![0x1e, 0xf1, 0xee, 0x0b, 0x00, 0x01, 56, 0, 0, 0];
+    file.extend_from_slice(&0x1286u16.to_le_bytes());
+    file.extend_from_slice(&8199u16.to_le_bytes());
+    file.extend_from_slice(&0x2000u32.to_le_bytes());
+    file.extend_from_slice(&[2, 0]);
+    file.extend_from_slice(&[0u8; 32]);
+    file.extend_from_slice(&total.to_le_bytes());
+    file.extend_from_slice(&[0, 0]);
+    file.extend_from_slice(&(firmware.len() as u32).to_le_bytes());
+    file.extend_from_slice(&firmware);
+    std::fs::write(dir.join("ota/zbminir2.ota"), &file).unwrap();
+    // own index: local image, fields come from its header; main index unreachable on purpose
+    std::fs::write(
+        dir.join("ota/index.json"),
+        r#"[{"url": "ota/zbminir2.ota", "releaseNotes": "test image"}]"#,
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("configuration.yaml"),
+        "mqtt:\n  enabled: false\nota:\n  zigbee_ota_override_index_location: ota/index.json\n",
+    )
+    .unwrap();
+
+    let device = zbminir2(DEVICE);
+    let sim = znp(vec![device.clone()]);
+    let (adapter, events) = start(&sim, config(), &dir.join("coordinator_backup.json")).await;
+    let c = controller(Box::new(adapter), events, &dir);
+    let ota_settings = crate::config::Config::load(&dir.join("configuration.yaml"))
+        .unwrap()
+        .settings
+        .ota;
+    let ota = crate::services::ota::Ota::spawn(c.clone(), ota_settings, &dir, c.subscribe());
+    c.permit_join(60).await.unwrap();
+    let record = interviewed(&c, IEEE).await;
+    assert_eq!(record.model_id.as_deref(), Some("ZBMINIR2"));
+    c.permit_join(0).await.unwrap();
+
+    // check: version 0x1000 installed (from the device's query), 0x2000 in the own index
+    let check = serde_json::json!({"id": IEEE, "url": "ota/index.json"});
+    let r = ota
+        .handle_request("device/ota_update/check", IEEE, IEEE, &check)
+        .await
+        .unwrap();
+    assert_eq!(r["update_available"], true, "{r}");
+    assert_eq!(r["release_notes"], "test image");
+    let update = c.state(IEEE)["update"].clone();
+    assert_eq!(update["state"], "available");
+    assert_eq!(
+        (
+            update["installed_version"].as_u64(),
+            update["latest_version"].as_u64()
+        ),
+        (Some(0x1000), Some(0x2000))
+    );
+    assert_eq!(
+        installed(&sim, DEVICE).file_version,
+        0x1000,
+        "check does not update"
+    );
+
+    // a query the device sends on its own gets no image (no automatic update): the simulated
+    // device would start downloading an offered one
+    let mut query = vec![0x11, 0x77, 0x01, 0x00, 0x86, 0x12];
+    query.extend_from_slice(&8199u16.to_le_bytes());
+    query.extend_from_slice(&0x1000u32.to_le_bytes());
+    sim.send_from(
+        SimIeee(DEVICE),
+        Outgoing {
+            profile: 0x0104,
+            cluster: 0x0019,
+            source_endpoint: 1,
+            destination_endpoint: 1,
+            payload: query,
+        },
+    );
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(
+        installed(&sim, DEVICE).file_version,
+        0x1000,
+        "no automatic update"
+    );
+
+    // update: the device downloads the whole image, installs it and announces itself with the
+    // new firmware (its basic cluster then reports the new build)
+    let rebooted = {
+        let sim = sim.clone();
+        tokio::spawn(async move {
+            let nwk = wait_for(30, || {
+                (installed(&sim, DEVICE).file_version == 0x2000).then(|| {
+                    sim.snapshot()
+                        .joined
+                        .iter()
+                        .find(|(i, _)| i.0 == DEVICE)
+                        .unwrap()
+                        .1
+                })
+            })
+            .await
+            .expect("image installed");
+            sim.set_attribute(SimIeee(DEVICE), 1, 0x0000, 0x4000, Value::string("2.0.0"));
+            sim.set_attribute(
+                SimIeee(DEVICE),
+                1,
+                0x0000,
+                0x0006,
+                Value::string("20250101"),
+            );
+            sim.send_from(SimIeee(DEVICE), device.announce(nwk));
+        })
+    };
+    let payload =
+        serde_json::json!({"id": IEEE, "url": "ota/index.json", "image_block_response_delay": 1});
+    let r = ota
+        .handle_request("device/ota_update/update", IEEE, IEEE, &payload)
+        .await
+        .unwrap();
+    rebooted.await.unwrap();
+    assert_eq!(
+        (
+            r["from"]["file_version"].as_u64(),
+            r["to"]["file_version"].as_u64()
+        ),
+        (Some(0x1000), Some(0x2000)),
+        "{r}"
+    );
+    assert_eq!(
+        (
+            r["from"]["software_build_id"].as_str(),
+            r["to"]["software_build_id"].as_str()
+        ),
+        (Some("1.0.0"), Some("2.0.0"))
+    );
+    assert_eq!(r["to"]["date_code"], "20250101");
+    let fw = installed(&sim, DEVICE);
+    assert_eq!(fw.image, file, "the device got the whole image");
+    let update = c.state(IEEE)["update"].clone();
+    assert_eq!(update["state"], "idle");
+    assert_eq!(update["installed_version"].as_u64(), Some(0x2000));
+    assert!(update.get("progress").is_none());
+    let _ = std::fs::remove_dir_all(dir);
+}

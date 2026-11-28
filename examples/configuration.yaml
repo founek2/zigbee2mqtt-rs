@@ -8,6 +8,8 @@ mqtt:
 serial:
   # Sonoff ZBDongle-E (EmberZNet 7.4.x), software flow control
   port: /dev/serial/by-id/usb-ITEAD_SONOFF_Zigbee_3.0_USB_Dongle_Plus_V2_xxxxxxxx-if00-port0
+  # ember (EmberZNet, default) or zstack (Texas Instruments Z-Stack 3: CC2652P / CC2652R / CC1352P,
+  # e.g. Sonoff ZBDongle-P: port /dev/serial/by-id/usb-ITead_Sonoff_Zigbee_3.0_USB_Dongle_Plus_xxxx-if00-port0)
   adapter: ember
   baudrate: 115200
   rtscts: false

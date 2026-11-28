@@ -6,6 +6,7 @@ use anyhow::{Result, anyhow, bail};
 use rsezsp::ezsp::callback::Callback;
 use rsezsp::ezsp::{EzspDecode, EzspEncode, Reader, Writer};
 use rsezsp::transport::Transport;
+use rsezsp::types::security::SecurityKeyType;
 use rsezsp::{Command, EzspError, FrameId, Ncp, SlStatus};
 
 use crate::types::Ieee;
@@ -60,6 +61,31 @@ impl EzspEncode for LeaveNetwork {
 impl Command for LeaveNetwork {
     type Response = StatusResponse;
     const ID: FrameId = FrameId(0x0020);
+}
+
+/// `exportKey` (0x0114) for one of the security manager's core keys (network key, TC link key).
+///
+/// rsezsp 0.1.1 encodes `sl_zb_sec_man_context_t.derived_type` in one byte (a 17 byte context);
+/// EmberZNet and zigbee-herdsman use two (18 bytes: core key type, key index, derived type u16,
+/// EUI64, multi-network index, flags, PSA key algorithm permission u32).
+pub(super) struct ExportKey {
+    pub(super) key_type: SecurityKeyType,
+}
+impl EzspEncode for ExportKey {
+    fn encode(&self, out: &mut Writer) -> Result<(), EzspError> {
+        out.u8(self.key_type.0);
+        out.u8(0); // key index
+        out.u16(0); // derived type: none
+        out.bytes(&[0; 8]); // EUI64
+        out.u8(0); // multi-network index
+        out.u8(0); // flags
+        out.u32(0); // PSA key algorithm permission
+        Ok(())
+    }
+}
+impl Command for ExportKey {
+    type Response = rsezsp::ezsp::command::ExportKeyResponse;
+    const ID: FrameId = FrameId(0x0114);
 }
 
 /// `setValue` (0x00AB)
@@ -250,6 +276,18 @@ mod tests {
             max_hops: 0,
         };
         assert_eq!(encode(&c, 13), vec![1, 0xf9, 0xff, 5, 0, 60, 0, 3, 1, 0]);
+        let mut export = vec![SecurityKeyType::TC_LINK.0];
+        export.extend_from_slice(&[0; 17]);
+        assert_eq!(
+            encode(
+                &ExportKey {
+                    key_type: SecurityKeyType::TC_LINK
+                },
+                13
+            ),
+            export,
+            "18 byte sl_zb_sec_man_context_t"
+        );
     }
 
     #[test]

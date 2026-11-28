@@ -1,9 +1,9 @@
 [package]
 name = "zigbee2mqtt-rs"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 authors = ["Martin Skalický"]
-description = "Lightweight Rust replacement for zigbee2mqtt (MQTT / WebSocket compatible, Sonoff ZBDongle-E), device definitions in Rhai"
+description = "Lightweight Rust replacement for zigbee2mqtt (MQTT / WebSocket compatible, EmberZNet and Z-Stack coordinators), device definitions in Rhai"
 license = "MIT"
 repository = "https://github.com/founek2/zigbee2mqtt-rs"
 homepage = "https://github.com/founek2/zigbee2mqtt-rs"
@@ -11,7 +11,18 @@ readme = "README.md"
 keywords = ["zigbee", "zigbee2mqtt", "mqtt", "ezsp", "home-automation"]
 categories = ["command-line-utilities", "network-programming", "embedded"]
 # only sources and docs: never data/ (network key), assets/ (GPL web UI, fetched by scripts/fetch-assets.sh)
-include = ["/build.rs", "/src", "/devices", "/examples", "/scripts", "/tests", "/Cargo.toml", "/Cargo.lock", "/README.md", "/LICENSE"]
+include = [
+    "/build.rs",
+    "/src",
+    "/devices",
+    "/examples",
+    "/scripts",
+    "/tests",
+    "/Cargo.toml",
+    "/Cargo.lock",
+    "/README.md",
+    "/LICENSE",
+]
 
 [dependencies]
 anyhow = "1.0.105"
@@ -35,6 +46,10 @@ tower-http = { version = "0.7.1", features = ["fs"] }
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 ureq = "3.5.2"
+zigbee-znp = "0.4.0"
 
 [dev-dependencies]
 tokio-tungstenite = "0.29"
+zigbee-sim = "0.4.0"
+zigbee-primitives = "0.4.0"
+zigbee-zcl = "0.4.0"

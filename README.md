@@ -1,7 +1,10 @@
 # zigbee2mqtt-rs
 
 ## Supported coordinators
-- Sonoff dongle-E, fw 7.4.x or newer (EZSP v13+), flow control sw
+- EmberZNet, fw 7.4.x or newer (EZSP v13+), e.g. Sonoff ZBDongle-E: `serial.adapter: ember` (the default),
+  software flow control
+- Texas Instruments Z-Stack 3.x.0 / 3.0.x, e.g. CC2652P / CC2652R / CC1352P (Sonoff ZBDongle-P, SMLIGHT,
+  Electrolama): `serial.adapter: zstack`. Not yet tested on hardware, see the known gaps below.
 
 
 ## Zigbee2mqtt compatibility
@@ -123,7 +126,9 @@ Like zigbee2mqtt (zigbee-herdsman's OTA server): the frontend's OTA page or
 * Herdsman's vendor quirks are included (block sizes for Insta / dresden elektronik / Legrand, longer timeouts for
   Bosch / Legrand / SONOFF). Tested against a simulated device only so far.
 
-### Network startup (same as zigbee2mqtt / zigbee-herdsman ember adapter)
+### Network startup (same as zigbee2mqtt / zigbee-herdsman)
+
+EmberZNet (zigbee-herdsman `ember` adapter):
 
 1. The network on the dongle is compared with `configuration.yaml`: coordinator role, `pan_id`, `ext_pan_id` and
    `network_key` (exported from the dongle). If they match, the network is **resumed**; if the configured
@@ -136,6 +141,17 @@ Like zigbee2mqtt (zigbee-herdsman's OTA server): the frontend's OTA page or
 4. `coordinator_backup.json` (open coordinator backup format, compatible with zigbee2mqtt) is written after a reset,
    when it is missing, once a day and on shutdown.
 
+Z-Stack (zigbee-herdsman `zstack` adapter manager): the adapter state (`ZCD_NV_HAS_CONFIGURED_ZSTACK3`, NIB,
+active network key) is compared with the configuration and `coordinator_backup.json`:
+
+1. Configured and matching the configuration → **resumed** (the channel is changed over the air if it differs).
+2. Not matching, but `coordinator_backup.json` matches the configuration → **restored**: a random provisioning
+   network is commissioned, then the NIB (PAN, channel, extended PAN), network key, TC link key seed, frame counters
+   (+2500) and coordinator IEEE address are written to NV and the adapter restarted.
+3. Otherwise a new network is commissioned (BDB formation) from the configuration ("reset").
+4. If the adapter matches the backup but not the configuration, startup stops with an error (like zigbee-herdsman),
+   so a typo in `configuration.yaml` cannot wipe the network.
+
 **Warning:** like zigbee2mqtt, a wrong `pan_id` / `ext_pan_id` / `network_key` in `configuration.yaml` destroys
 the existing network on the dongle.
 
@@ -143,8 +159,10 @@ the existing network on the dongle.
 
 | Module                             | Responsibility                                                                                                                                  |
 | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/adapter.rs`                   | Dongle-E: serial (SW flow control) → `rsezsp`; herdsman init sequence, network resume/leave/restore/form, permit join, backup, actor task       |
-| `src/backup.rs`                    | `coordinator_backup.json` (zigpy open coordinator backup format)                                                                                |
+| `src/adapter/mod.rs`               | `Adapter` trait (send unicast / ZDO broadcast, permit join, backup) and `serial.adapter` dispatch                                               |
+| `src/adapter/ezsp/`                | EmberZNet: serial (SW flow control) → `rsezsp`; herdsman init sequence, network resume/leave/restore/form, actor task                           |
+| `src/adapter/znp/`                 | Z-Stack: `zigbee-znp` client; herdsman adapter manager (startup strategy, commissioning, NV restore, NIB), AF / ZDO messaging                   |
+| `src/adapter/backup.rs`            | `coordinator_backup.json` (zigpy open coordinator backup format, EmberZNet and Z-Stack metadata)                                               |
 | `src/zcl.rs`, `src/zdo.rs`         | ZCL/ZDO codecs, data types, Lumi struct, cluster table subset                                                                                   |
 | `src/controller.rs`                | herdsman layer: request/response correlation, join/announce/leave, interview, IAS enrollment, configure, polls, converter dispatch, state cache |
 | `src/devices/`                     | `Definition` model, native building blocks (`native.rs`: generic / Tuya / SONOFF, `light.rs`: lights + color), exposes, Rhai API (`script.rs`)  |
@@ -213,13 +231,28 @@ device(#{
 * End-to-end WebSocket test against the binary: auth (4401), retained dump + cached states, `bridge/devices`
   payload, request/response with `transaction`, rename with config write-back, `/set` routing.
 * The original web UI (windfront 2.15.1) is served (HTML, assets, SPA routes).
-* Adapter against a simulated EmberZNet 7.4 NCP speaking real ASH/EZSP bytes: resume, reset on network key
-  mismatch, restore from backup on PAN mismatch, forming without a network, permit join (transient key layout for
-  EZSP v13), backup contents; custom command encodings compared with zigbee-herdsman.
+* Both adapters run against [`zigbee-sim`](https://crates.io/crates/zigbee-sim), which speaks real ASH/EZSP and
+  ZNP bytes over an in-memory pipe and keeps its network across reconnects like a dongle's NV memory:
+  * EmberZNet 7.4.4 (EZSP v13): resume, reset on network key mismatch, restore from backup on PAN mismatch
+    (hashed TC link key, frame counter), forming without a network, permit join, backup contents; custom command
+    encodings compared with zigbee-herdsman.
+  * Z-Stack 3.x.0: commissioning, backup, permit join, restore onto a new adapter (key, frame counter, IEEE
+    address), a plug joining and being interviewed through the controller, OTA check and update end to end
+    (download, install, announce); startup strategy decisions and both NIB layouts (110 / 116 bytes) against
+    herdsman.
+  * Not covered: joining over EZSP. zigbee-sim 0.4.0 only accepts the well-known transient key imported for EUI64
+    `0000000000000000`, zigbee-herdsman uses `ffffffffffffffff`; the test is `#[ignore]`d until the simulator
+    accepts it.
 
 ### Not verified / known gaps
 * Tested on a Dongle-E (EmberZNet 7.4.1, EZSP v13): network resume, backup, pairing (Nous DZ, TS0205_smoke_2).
   EZSP v14+ is supported by rsezsp but not tested.
+* Z-Stack is tested against a simulator only. Not verified: CC2531 / Z-Stack 1.2 (not supported), the simulator
+  keeps no NIB (the NIB rewrite on restore is covered by unit tests only), outgoing AF frames are not retried on a
+  failed `AF_DATA_CONFIRM` (logged only), and ZDO requests use the generic `ZDO_SEND_DATA` command, so the firmware
+  must implement it (current Z-Stack 3.x.0 builds do; older firmware has not been checked).
+* rsezsp 0.1.1 encodes the security manager context with a one byte `derived_type` (17 bytes instead of
+  EmberZNet's 18); `exportKey` is therefore sent with an own encoding (`src/adapter/ezsp/commands.rs`).
 * Per-device link keys are not part of the backup (zigbee-herdsman does not include them either by default).
 * The Green Power endpoint (242) and the default multicast groups are not registered.
 * Nous DZ / TS0205_smoke_2 are paired, control / reporting are not yet confirmed on hardware.

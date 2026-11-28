@@ -1,4 +1,4 @@
-//! The task owning the NCP after startup: serves [`super::Adapter`] requests and turns EZSP
+//! The task owning the NCP after startup: serves [`super::EzspAdapter`] requests and turns EZSP
 //! callbacks into [`AdapterEvent`]s.
 
 use std::sync::atomic::{AtomicU16, Ordering};
@@ -7,19 +7,20 @@ use std::time::Duration;
 use anyhow::{Result, bail};
 use rsezsp::ezsp::callback::Callback;
 use rsezsp::ezsp::command::{
-    ClearTransientLinkKeys, ExportKey, GetEui64, GetNetworkKeyInfo, GetNetworkParameters,
-    ImportTransientKey, PermitJoining, SendBroadcast, SendUnicast,
+    ClearTransientLinkKeys, GetEui64, GetNetworkKeyInfo, GetNetworkParameters, ImportTransientKey,
+    PermitJoining, SendBroadcast, SendUnicast,
 };
 use rsezsp::transport::Transport;
 use rsezsp::types::aps::UnicastType;
-use rsezsp::types::security::{SecurityKey, SecurityKeyType, SecurityManContext, SecurityManFlags};
+use rsezsp::types::security::{SecurityKey, SecurityKeyType, SecurityManFlags};
 use rsezsp::{Eui64, Ncp, NodeId};
 use tokio::sync::mpsc;
 
-use super::backup::{CoordinatorBackup, channels_from_mask};
-use super::commands::{check, cmd, id, is};
+use super::Request;
+use super::commands::{ExportKey, check, cmd, id, is};
 use super::startup::{export_network_key, set_join_policy};
-use super::{AdapterEvent, Request};
+use crate::adapter::AdapterEvent;
+use crate::adapter::backup::{CoordinatorBackup, channels_from_mask};
 use crate::types::Ieee;
 
 pub(super) async fn actor<T: Transport + 'static>(
@@ -141,15 +142,17 @@ async fn backup<T: Transport>(ncp: &mut Ncp<T>) -> Result<CoordinatorBackup> {
     if !key_info.network_key_set {
         bail!("no network key set");
     }
-    let context = SecurityManContext {
-        core_key_type: SecurityKeyType::TC_LINK,
-        ..SecurityManContext::network_key()
-    };
-    let tclk = cmd(ncp, ExportKey { context }, "export TC link key").await?;
+    let tclk = cmd(
+        ncp,
+        ExportKey {
+            key_type: SecurityKeyType::TC_LINK,
+        },
+        "export TC link key",
+    )
+    .await?;
     check(tclk.status, "export TC link key")?;
     let network_key = export_network_key(ncp).await?;
     Ok(CoordinatorBackup {
-        ezsp_version: ncp.version().raw(),
         pan_id: params.parameters.pan_id,
         extended_pan_id: params.parameters.extended_pan_id,
         channel: params.parameters.radio_channel,
@@ -158,8 +161,12 @@ async fn backup<T: Transport>(ncp: &mut Ncp<T>) -> Result<CoordinatorBackup> {
         network_key,
         network_key_sequence: key_info.network_key_sequence_number,
         network_key_frame_counter: key_info.network_key_frame_counter,
-        hashed_tclk: *tclk.key.expose(),
+        security_level: 5,
         coordinator_ieee: eui64.to_wire(),
+        stack: crate::adapter::StackBackup::Ezsp {
+            version: ncp.version().raw(),
+            hashed_tclk: *tclk.key.expose(),
+        },
     })
 }
 

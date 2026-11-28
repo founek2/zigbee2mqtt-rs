@@ -1,48 +1,41 @@
-//! Coordinator adapter for Silicon Labs EmberZNet NCPs (Sonoff ZBDongle-E), built on `rsezsp`.
+//! Coordinator adapters.
 //!
-//! Startup mirrors zigbee-herdsman's ember adapter (`initEzsp` / `initTrustCenter` /
-//! `formNetwork`), including its handling of a network that does not match the configuration:
-//! leave it, then restore from `coordinator_backup.json` if that matches the configuration,
-//! otherwise form a new network from the configuration ("reset").
+//! [`Adapter`] is what the rest of the program needs from a coordinator: send frames, open the
+//! network for joining and back the network up. Each coordinator family implements it and
+//! brings its network up the way zigbee-herdsman's adapter for that family does:
 //!
-//! `rsezsp::Ncp` is a single owner (`&mut self`) API, so after startup it lives in an actor task;
-//! the rest of the program talks to it through [`Adapter`].
+//! * [`ezsp`]: Silicon Labs EmberZNet NCPs (Sonoff ZBDongle-E), `serial.adapter: ember`.
+//! * [`znp`]: Texas Instruments Z-Stack 3 (CC2652P / CC2652R / CC1352P, e.g. Sonoff ZBDongle-P),
+//!   `serial.adapter: zstack`.
+//!
+//! Incoming traffic arrives as [`AdapterEvent`]s on the channel returned by [`start`].
 
-mod actor;
 pub mod backup;
-mod commands;
-mod serial;
-mod startup;
+pub mod ezsp;
+pub mod znp;
 
+#[cfg(test)]
+pub(crate) mod test_support;
+
+use std::future::Future;
 use std::path::Path;
-use std::sync::atomic::{AtomicU8, Ordering};
-use std::time::Duration;
+use std::pin::Pin;
 
-use anyhow::{Context, Result, anyhow};
-use rsezsp::Ncp;
-use rsezsp::ezsp::command::{GetEui64, GetNetworkParameters};
-use rsezsp::transport::Transport;
-use rsezsp::types::aps::{ApsFrame, ApsOptions};
-use tokio::sync::{mpsc, oneshot};
+use anyhow::{Result, bail};
+use tokio::sync::mpsc;
 
-pub use backup::{CoordinatorBackup, backup_path};
-use commands::{check, cmd, wire_to_hex};
-pub use serial::SerialPort;
+pub use backup::{CoordinatorBackup, StackBackup, backup_path};
 
-use crate::config::NetworkSettings;
-use crate::protocol::zdo;
+use crate::config::{NetworkSettings, SerialSettings};
 use crate::types::Ieee;
 
 pub const HA_PROFILE: u16 = 0x0104;
 pub const COORDINATOR_ENDPOINT: u8 = 1;
-const BROADCAST_ROUTERS: u16 = 0xfffc;
-const BROADCAST_RX_ON_WHEN_IDLE: u16 = 0xfffd;
-/// zigbee-herdsman `DEFAULT_APS_OPTIONS`
-const APS_OPTIONS: ApsOptions = ApsOptions(
-    ApsOptions::RETRY.0
-        | ApsOptions::ENABLE_ROUTE_DISCOVERY.0
-        | ApsOptions::ENABLE_ADDRESS_DISCOVERY.0,
-);
+pub(crate) const BROADCAST_ROUTERS: u16 = 0xfffc;
+pub(crate) const BROADCAST_RX_ON_WHEN_IDLE: u16 = 0xfffd;
+
+/// A boxed future, so [`Adapter`] can be used as a trait object.
+pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 /// How the network was brought up (zigbee-herdsman `start` result).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -55,8 +48,10 @@ pub enum StartResult {
     Reset,
 }
 
+/// Something the coordinator received or noticed.
 #[derive(Debug, Clone)]
 pub enum AdapterEvent {
+    /// An APS frame; profile 0 is ZDO (`data` starts with the ZDO sequence number).
     Message {
         sender: u16,
         profile: u16,
@@ -75,6 +70,7 @@ pub enum AdapterEvent {
     NetworkDown,
 }
 
+/// The running network, as published in `bridge/info`.
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct NetworkInfo {
     pub pan_id: u16,
@@ -82,223 +78,107 @@ pub struct NetworkInfo {
     pub channel: u8,
     pub ieee: String,
     pub firmware: String,
+    /// `bridge/info` `coordinator.type`, as zigbee-herdsman names it (`EmberZNet`, `zStack3x0`).
+    pub coordinator_type: &'static str,
 }
 
-enum Request {
-    Unicast {
-        nwk: u16,
-        frame: ApsFrame,
-        payload: Vec<u8>,
-        reply: oneshot::Sender<Result<()>>,
-    },
-    Broadcast {
-        destination: u16,
-        frame: ApsFrame,
-        payload: Vec<u8>,
-        reply: oneshot::Sender<Result<()>>,
-    },
-    PermitJoin {
-        seconds: u8,
-        reply: oneshot::Sender<Result<()>>,
-    },
-    Backup {
-        reply: oneshot::Sender<Result<CoordinatorBackup>>,
-    },
-}
+/// A started coordinator.
+pub trait Adapter: Send + Sync {
+    /// The network it runs.
+    fn info(&self) -> &NetworkInfo;
 
-pub struct Adapter {
-    requests: mpsc::Sender<Request>,
-    zdo_seq: AtomicU8,
-    pub info: NetworkInfo,
-    pub start_result: StartResult,
-}
+    /// How the network was brought up.
+    fn start_result(&self) -> StartResult;
 
-impl Adapter {
-    /// Connects to the NCP and brings the network up the way zigbee-herdsman does.
-    pub async fn start(
-        port: &str,
-        baudrate: u32,
-        rtscts: bool,
-        network: NetworkSettings,
-        backup_path: &Path,
-    ) -> Result<(Self, mpsc::Receiver<AdapterEvent>)> {
-        let transport = SerialPort::open(port, baudrate, rtscts)?;
-        Self::start_with(transport, port, network, backup_path).await
-    }
-
-    /// [`Adapter::start`] over any transport (the tests use a simulated NCP).
-    pub async fn start_with<T: Transport + 'static>(
-        transport: T,
-        port: &str,
-        network: NetworkSettings,
-        backup_path: &Path,
-    ) -> Result<(Self, mpsc::Receiver<AdapterEvent>)> {
-        let mut ncp = tokio::time::timeout(Duration::from_secs(20), Ncp::connect(transport))
-            .await
-            .map_err(|_| anyhow!("timeout connecting to the adapter on {port}"))?
-            .map_err(|e| anyhow!("connecting to the adapter on {port}: {e}"))?;
-        let sv = ncp.stack_version();
-        let firmware = format!(
-            "EmberZNet {}.{}.{} (EZSP {})",
-            sv >> 12,
-            (sv >> 8) & 0xf,
-            (sv >> 4) & 0xf,
-            ncp.version()
-        );
-        tracing::info!("Connected to adapter: {firmware}");
-
-        let mut pending = vec![];
-        startup::init_ezsp(&mut ncp).await?;
-        let start_result =
-            startup::init_trust_center(&mut ncp, &network, backup_path, &mut pending).await?;
-        startup::init_concentrator(&mut ncp).await;
-
-        let params = cmd(&mut ncp, GetNetworkParameters, "get network parameters").await?;
-        check(params.status, "get network parameters")?;
-        let eui64 = cmd(&mut ncp, GetEui64, "get EUI64").await?.eui64;
-        let mut info = NetworkInfo {
-            pan_id: params.parameters.pan_id,
-            extended_pan_id: wire_to_hex(params.parameters.extended_pan_id),
-            channel: params.parameters.radio_channel,
-            ieee: Ieee(eui64.raw()).to_string(),
-            firmware,
-        };
-        tracing::info!(
-            "Adapter started ({start_result:?}): PAN {:#06x}, channel {}, coordinator {}",
-            info.pan_id,
-            info.channel,
-            info.ieee
-        );
-
-        let (events_tx, events_rx) = mpsc::channel(256);
-        let (requests_tx, requests_rx) = mpsc::channel(64);
-        for cb in pending {
-            actor::forward(cb, &events_tx).await;
-        }
-        tokio::spawn(actor::actor(ncp, requests_rx, events_tx));
-
-        let adapter = Self {
-            requests: requests_tx,
-            zdo_seq: AtomicU8::new(1),
-            info: info.clone(),
-            start_result,
-        };
-        // zigbee-herdsman controller: change the channel when the resumed network uses another one
-        if start_result == StartResult::Resumed && info.channel != network.channel {
-            tracing::info!(
-                "Configured channel '{}' does not match adapter channel '{}', changing channel",
-                network.channel,
-                info.channel
-            );
-            adapter
-                .change_channel(network.channel, params.parameters.nwk_update_id)
-                .await?;
-            info.channel = network.channel;
-        }
-        Ok((Self { info, ..adapter }, events_rx))
-    }
-
-    pub fn next_zdo_seq(&self) -> u8 {
-        self.zdo_seq.fetch_add(1, Ordering::Relaxed)
-    }
-
-    async fn request<T>(
-        &self,
-        make: impl FnOnce(oneshot::Sender<Result<T>>) -> Request,
-    ) -> Result<T> {
-        let (tx, rx) = oneshot::channel();
-        self.requests
-            .send(make(tx))
-            .await
-            .map_err(|_| anyhow!("adapter stopped"))?;
-        rx.await.map_err(|_| anyhow!("adapter stopped"))?
-    }
-
-    fn frame(profile: u16, cluster: u16, src_ep: u8, dst_ep: u8, options: ApsOptions) -> ApsFrame {
-        ApsFrame {
-            profile_id: profile,
-            cluster_id: cluster,
-            source_endpoint: src_ep,
-            destination_endpoint: dst_ep,
-            options,
-            group_id: 0,
-            sequence: 0,
-        }
-    }
-
-    pub async fn send_unicast(
-        &self,
+    /// Sends an APS frame to one device. Profile 0 sends a ZDO frame, whose first byte is the
+    /// ZDO sequence number. Resolves when the coordinator accepted the frame.
+    fn send_unicast<'a>(
+        &'a self,
         nwk: u16,
         profile: u16,
         cluster: u16,
-        src_ep: u8,
-        dst_ep: u8,
-        payload: &[u8],
-    ) -> Result<()> {
-        let frame = Self::frame(profile, cluster, src_ep, dst_ep, APS_OPTIONS);
-        self.request(|reply| Request::Unicast {
-            nwk,
-            frame,
-            payload: payload.to_vec(),
-            reply,
-        })
-        .await
-        .with_context(|| format!("unicast to {nwk:#06x} failed"))
-    }
+        src_endpoint: u8,
+        dst_endpoint: u8,
+        payload: &'a [u8],
+    ) -> BoxFuture<'a, Result<()>>;
 
-    pub async fn send_zdo_broadcast(
-        &self,
+    /// Broadcasts a ZDO frame (first byte: sequence number) to `destination` (0xfffc, 0xfffd, ...).
+    fn send_zdo_broadcast<'a>(
+        &'a self,
         destination: u16,
         cluster: u16,
-        payload: &[u8],
-    ) -> Result<()> {
-        let frame = Self::frame(0, cluster, 0, 0, ApsOptions::NONE);
-        self.request(|reply| Request::Broadcast {
-            destination,
-            frame,
-            payload: payload.to_vec(),
-            reply,
+        payload: &'a [u8],
+    ) -> BoxFuture<'a, Result<()>>;
+
+    /// Opens (seconds > 0) or closes joining on the coordinator and all routers.
+    fn permit_join(&self, seconds: u8) -> BoxFuture<'_, Result<()>>;
+
+    /// Reads the network state for `coordinator_backup.json`.
+    fn backup(&self) -> BoxFuture<'_, Result<CoordinatorBackup>>;
+}
+
+/// Coordinator family (`serial.adapter`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AdapterKind {
+    /// EmberZNet (EZSP 13+)
+    Ember,
+    /// Z-Stack 3 (ZNP)
+    Zstack,
+}
+
+impl AdapterKind {
+    /// From `serial.adapter`; without one, EmberZNet (this program's original adapter).
+    pub fn from_setting(setting: Option<&str>) -> Result<Self> {
+        Ok(match setting {
+            None | Some("ember") => Self::Ember,
+            Some("zstack") => Self::Zstack,
+            Some(other) => bail!(
+                "serial.adapter '{other}' is not supported, use 'ember' (EmberZNet, e.g. Sonoff ZBDongle-E) or 'zstack' (Z-Stack, e.g. Sonoff ZBDongle-P / CC2652P)"
+            ),
         })
-        .await
     }
+}
 
-    /// zigbee-herdsman `permitJoin`: transient well-known key + join policy, then permit joining
-    /// on the coordinator and all routers.
-    pub async fn permit_join(&self, seconds: u8) -> Result<()> {
-        self.request(|reply| Request::PermitJoin { seconds, reply })
-            .await?;
-        let payload = zdo::mgmt_permit_join_req(self.next_zdo_seq(), seconds);
-        if let Err(e) = self
-            .send_zdo_broadcast(
-                BROADCAST_ROUTERS,
-                zdo::cluster::MGMT_PERMIT_JOIN_REQ,
-                &payload,
-            )
-            .await
-        {
-            tracing::warn!("Failed to broadcast permit join to routers: {e}");
+/// Opens the serial port and brings the network up with the adapter `serial.adapter` names.
+pub async fn start(
+    serial: &SerialSettings,
+    network: NetworkSettings,
+    backup_path: &Path,
+) -> Result<(Box<dyn Adapter>, mpsc::Receiver<AdapterEvent>)> {
+    let Some(port) = serial.port.as_deref() else {
+        bail!("serial.port is not set in configuration.yaml");
+    };
+    let baudrate = serial.baudrate.unwrap_or(115_200);
+    let rtscts = serial.rtscts.unwrap_or(false);
+    match AdapterKind::from_setting(serial.adapter.as_deref())? {
+        AdapterKind::Ember => {
+            let (adapter, events) =
+                ezsp::EzspAdapter::start(port, baudrate, rtscts, network, backup_path).await?;
+            Ok((Box::new(adapter), events))
         }
-        Ok(())
-    }
-
-    pub async fn backup(&self) -> Result<CoordinatorBackup> {
-        self.request(|reply| Request::Backup { reply }).await
-    }
-
-    /// zigbee-herdsman `changeChannel`: Mgmt_NWK_Update_req broadcast, then wait for it to apply.
-    pub async fn change_channel(&self, channel: u8, nwk_update_id: u8) -> Result<()> {
-        let payload =
-            zdo::mgmt_nwk_update_req(self.next_zdo_seq(), channel, nwk_update_id.wrapping_add(1));
-        self.send_zdo_broadcast(
-            BROADCAST_RX_ON_WHEN_IDLE,
-            zdo::cluster::MGMT_NWK_UPDATE_REQ,
-            &payload,
-        )
-        .await?;
-        tokio::time::sleep(Duration::from_secs(12)).await;
-        Ok(())
+        AdapterKind::Zstack => {
+            let (adapter, events) =
+                znp::ZnpAdapter::start(port, baudrate, rtscts, network, backup_path).await?;
+            Ok((Box::new(adapter), events))
+        }
     }
 }
 
 #[cfg(test)]
-mod sim_tests;
+mod tests {
+    use super::*;
+
+    #[test]
+    fn adapter_kind_from_setting() {
+        assert_eq!(AdapterKind::from_setting(None).unwrap(), AdapterKind::Ember);
+        assert_eq!(
+            AdapterKind::from_setting(Some("ember")).unwrap(),
+            AdapterKind::Ember
+        );
+        assert_eq!(
+            AdapterKind::from_setting(Some("zstack")).unwrap(),
+            AdapterKind::Zstack
+        );
+        assert!(AdapterKind::from_setting(Some("deconz")).is_err());
+    }
+}

@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result};
 use tokio::sync::mpsc;
 use tracing_subscriber::Layer;
 use tracing_subscriber::layer::SubscriberExt;
@@ -13,6 +13,7 @@ use tracing_subscriber::util::SubscriberInitExt;
 use crate::adapter::{self, Adapter, NetworkInfo, StartResult};
 use crate::bus::Bus;
 use crate::config::Config;
+use crate::config::SerialSettings;
 use crate::database::Database;
 use crate::devices::{self, Registry};
 use crate::herdsman::Controller;
@@ -64,11 +65,12 @@ pub async fn run(options: Options) -> Result<()> {
             channel: config.settings.advanced.channel,
             ieee: "0x0000000000000000".into(),
             firmware: "none".into(),
+            coordinator_type: "none",
         };
         (None, info, None)
     } else {
         let (adapter, events) = start_adapter(&mut config, &backup_file).await?;
-        if adapter.start_result == StartResult::Reset {
+        if adapter.start_result() == StartResult::Reset {
             // zigbee-herdsman: the old network is gone, keep a copy of the database and start empty
             if db_path.exists() {
                 std::fs::copy(&db_path, options.data.join("database.db.backup"))
@@ -79,7 +81,7 @@ pub async fn run(options: Options) -> Result<()> {
                 "Network was reset: database.db saved as database.db.backup and cleared, devices must be paired again"
             );
         }
-        let info = adapter.info.clone();
+        let info = adapter.info().clone();
         (Some(adapter), info, Some(events))
     };
 
@@ -91,7 +93,7 @@ pub async fn run(options: Options) -> Result<()> {
     );
     let need_backup = adapter
         .as_ref()
-        .is_some_and(|a| a.start_result == StartResult::Reset || !backup_file.exists());
+        .is_some_and(|a| a.start_result() == StartResult::Reset || !backup_file.exists());
     let controller = Arc::new(Controller::new(
         adapter,
         network,
@@ -210,26 +212,10 @@ fn load_registry(options: &Options) -> Result<Registry> {
 async fn start_adapter(
     config: &mut Config,
     backup_file: &Path,
-) -> Result<(Adapter, mpsc::Receiver<adapter::AdapterEvent>)> {
-    let serial = config.settings.serial.clone();
-    let port = serial
-        .port
-        .clone()
-        .context("serial.port is not set in configuration.yaml")?;
-    if let Some(a) = serial.adapter.as_deref()
-        && a != "ember"
-    {
-        bail!("serial.adapter '{a}' is not supported, only 'ember' (Sonoff ZBDongle-E)");
-    }
+) -> Result<(Box<dyn Adapter>, mpsc::Receiver<adapter::AdapterEvent>)> {
+    let serial: SerialSettings = config.settings.serial.clone();
     let network = config.network()?;
-    Adapter::start(
-        &port,
-        serial.baudrate.unwrap_or(115_200),
-        serial.rtscts.unwrap_or(false),
-        network,
-        backup_file,
-    )
-    .await
+    adapter::start(&serial, network, backup_file).await
 }
 
 /// Ctrl+C (SIGINT) or SIGTERM (`docker stop`, systemd).

@@ -54,7 +54,7 @@ pub struct View<'a> {
 }
 
 pub struct Controller {
-    adapter: Option<Adapter>,
+    adapter: Option<Box<dyn Adapter>>,
     network: NetworkInfo,
     registry: Registry,
     inner: Mutex<Inner>,
@@ -66,7 +66,7 @@ pub struct Controller {
 impl Controller {
     /// `data_dir` holds `state.json` / `state-v2.json` and OTA files.
     pub fn new(
-        adapter: Option<Adapter>,
+        adapter: Option<Box<dyn Adapter>>,
         network: NetworkInfo,
         registry: Registry,
         config: Config,
@@ -110,9 +110,9 @@ impl Controller {
         self.inner.lock().expect("controller state poisoned")
     }
 
-    fn require_adapter(&self) -> Result<&Adapter> {
+    fn require_adapter(&self) -> Result<&dyn Adapter> {
         self.adapter
-            .as_ref()
+            .as_deref()
             .ok_or_else(|| anyhow!("no coordinator adapter connected"))
     }
 
@@ -139,8 +139,8 @@ impl Controller {
         })
     }
 
-    pub fn adapter(&self) -> Option<&Adapter> {
-        self.adapter.as_ref()
+    pub fn adapter(&self) -> Option<&dyn Adapter> {
+        self.adapter.as_deref()
     }
 
     pub fn network(&self) -> &NetworkInfo {

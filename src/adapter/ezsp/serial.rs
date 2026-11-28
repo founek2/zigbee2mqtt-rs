@@ -1,17 +1,29 @@
-//! Serial transport for the NCP.
+//! Byte-stream transport for the NCP: the serial port, or an in-memory pipe to a simulator.
 
 use anyhow::{Context, Result};
 use rsezsp::transport::{Transport, TransportError};
-use tokio_serial::SerialPortBuilderExt;
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
+use tokio_serial::{SerialPortBuilderExt, SerialStream};
 
-/// Serial transport with the flow control the Dongle-E firmware uses (software XON/XOFF by default).
-pub struct SerialPort {
-    stream: tokio_serial::SerialStream,
+/// ASH bytes over any async byte stream.
+pub struct StreamTransport<S> {
+    stream: S,
     buffer: Vec<u8>,
 }
 
-impl SerialPort {
-    pub fn open(path: &str, baudrate: u32, rtscts: bool) -> Result<Self> {
+impl<S> StreamTransport<S> {
+    pub fn new(stream: S) -> Self {
+        Self {
+            stream,
+            buffer: vec![0; 1024],
+        }
+    }
+}
+
+impl StreamTransport<SerialStream> {
+    /// Opens the serial port with the flow control the Dongle-E firmware uses (software XON/XOFF
+    /// unless `rtscts`).
+    pub fn open_serial(path: &str, baudrate: u32, rtscts: bool) -> Result<Self> {
         let flow = if rtscts {
             tokio_serial::FlowControl::Hardware
         } else {
@@ -21,16 +33,12 @@ impl SerialPort {
             .flow_control(flow)
             .open_native_async()
             .with_context(|| format!("opening serial port {path}"))?;
-        Ok(Self {
-            stream,
-            buffer: vec![0; 1024],
-        })
+        Ok(Self::new(stream))
     }
 }
 
-impl Transport for SerialPort {
+impl<S: AsyncRead + AsyncWrite + Unpin + Send> Transport for StreamTransport<S> {
     async fn write(&mut self, data: &[u8]) -> Result<(), TransportError> {
-        use tokio::io::AsyncWriteExt;
         let io = |operation: &'static str| {
             move |e: std::io::Error| TransportError::Io {
                 operation,
@@ -42,7 +50,6 @@ impl Transport for SerialPort {
     }
 
     async fn read(&mut self) -> Result<Vec<u8>, TransportError> {
-        use tokio::io::AsyncReadExt;
         match self.stream.read(&mut self.buffer).await {
             Ok(0) => Err(TransportError::Closed),
             Ok(n) => Ok(self.buffer[..n].to_vec()),

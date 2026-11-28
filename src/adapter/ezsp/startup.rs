@@ -7,22 +7,23 @@ use std::time::Duration;
 use anyhow::{Context, Result, bail};
 use rsezsp::ezsp::callback::Callback;
 use rsezsp::ezsp::command::{
-    AddEndpoint, ExportKey, FormNetwork, GetNetworkParameters, NetworkInit, SetConfigurationValue,
+    AddEndpoint, FormNetwork, GetNetworkParameters, NetworkInit, SetConfigurationValue,
     SetInitialSecurityState, SetManufacturerCode, SetPolicy,
 };
 use rsezsp::transport::Transport;
 use rsezsp::types::network::{ConfigId, Decision, NetworkInitBitmask, NetworkParameters, PolicyId};
 use rsezsp::types::security::{
-    InitialSecurityBitmask, InitialSecurityState, SecurityKey, SecurityManContext,
+    InitialSecurityBitmask, InitialSecurityState, SecurityKey, SecurityKeyType,
 };
 use rsezsp::{Eui64, Ncp};
 
-use super::backup::CoordinatorBackup;
 use super::commands::{
-    ClearKeyTable, LeaveNetwork, RemainingTime, SetConcentrator, SetSourceRouteDiscoveryMode,
-    check, cmd, id, is, set_value, try_set_value, wait_stack_status, wire_to_hex,
+    ClearKeyTable, ExportKey, LeaveNetwork, RemainingTime, SetConcentrator,
+    SetSourceRouteDiscoveryMode, check, cmd, id, is, set_value, try_set_value, wait_stack_status,
+    wire_to_hex,
 };
-use super::{COORDINATOR_ENDPOINT, HA_PROFILE, StartResult};
+use crate::adapter::backup::CoordinatorBackup;
+use crate::adapter::{COORDINATOR_ENDPOINT, HA_PROFILE, StartResult};
 use crate::config::NetworkSettings;
 
 const NODE_TYPE_COORDINATOR: u8 = 0x01;
@@ -153,7 +154,7 @@ pub(super) async fn export_network_key<T: Transport>(ncp: &mut Ncp<T>) -> Result
     let r = cmd(
         ncp,
         ExportKey {
-            context: SecurityManContext::network_key(),
+            key_type: SecurityKeyType::NETWORK,
         },
         "export network key",
     )
@@ -230,7 +231,7 @@ pub(super) async fn init_trust_center<T: Transport>(
         return Ok(StartResult::Resumed);
     }
     // like herdsman, an unreadable backup is an error rather than a silent reset
-    match CoordinatorBackup::load(backup_path).context("cannot use coordinator backup")? {
+    match CoordinatorBackup::load_ezsp(backup_path).context("cannot use coordinator backup")? {
         Some(b) if b.matches(network) => {
             tracing::info!("Forming from backup.");
             let form = Form {
@@ -241,7 +242,10 @@ pub(super) async fn init_trust_center<T: Transport>(
                 pan_id: b.pan_id,
                 extended_pan_id: b.extended_pan_id,
                 channel: b.channel,
-                tc_link_key: b.hashed_tclk,
+                tc_link_key: match b.stack {
+                    crate::adapter::StackBackup::Ezsp { hashed_tclk, .. } => hashed_tclk,
+                    _ => unreachable!("load_ezsp returns EmberZNet backups only"),
+                },
                 nwk_update_id: b.nwk_update_id,
             };
             form_network(ncp, form, pending).await?;

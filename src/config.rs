@@ -449,7 +449,7 @@ fn defaults(s: &Settings) -> Json {
         "homeassistant": { "enabled": false },
         "availability": s.availability,
         "mqtt": { "base_topic": s.mqtt.base_topic, "include_device_information": false, "force_disable_retain": false },
-        "serial": { "adapter": "ember", "disable_led": false },
+        "serial": { "adapter": s.serial.adapter.as_deref().unwrap_or("ember"), "disable_led": false },
         "frontend": { "enabled": s.frontend.enabled, "port": s.frontend.port, "base_url": s.frontend.base_url },
         "advanced": {
             "log_level": s.advanced.log_level, "log_output": ["console"], "last_seen": s.advanced.last_seen,

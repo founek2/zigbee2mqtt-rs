@@ -1,10 +1,10 @@
-//! zigbee2mqtt-rs — a Rust proof of concept of zigbee2mqtt for EmberZNet adapters.
+//! zigbee2mqtt-rs — a Rust proof of concept of zigbee2mqtt for EmberZNet and Z-Stack adapters.
 //!
 //! Layers, from the wire up (each one only depends on the ones above it):
 //!
 //! * [`protocol`] — pure ZCL / ZDO / OTA codecs, [`types`] — shared domain types
 //! * [`database`] — the zigbee-herdsman `database.db` records
-//! * [`adapter`] — the EmberZNet coordinator (EZSP over serial)
+//! * [`adapter`] — the coordinator: the `Adapter` trait, EmberZNet (EZSP) and Z-Stack (ZNP)
 //! * [`devices`] — device definitions and converters (Rhai scripts + native converters)
 //! * [`herdsman`] — the controller: database, interview, requests, converter dispatch, state;
 //!   it emits [`herdsman::ControllerEvent`]s

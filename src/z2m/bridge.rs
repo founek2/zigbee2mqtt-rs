@@ -196,7 +196,7 @@ impl Bridge {
                 "zigbee_herdsman": { "version": "rust" },
                 "coordinator": {
                     "ieee_address": network.ieee,
-                    "type": "EmberZNet",
+                    "type": network.coordinator_type,
                     "meta": { "revision": network.firmware },
                 },
                 "network": {
