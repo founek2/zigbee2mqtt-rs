@@ -102,14 +102,6 @@ pub trait Adapter: Send + Sync {
         payload: &'a [u8],
     ) -> BoxFuture<'a, Result<()>>;
 
-    /// Broadcasts a ZDO frame (first byte: sequence number) to `destination` (0xfffc, 0xfffd, ...).
-    fn send_zdo_broadcast<'a>(
-        &'a self,
-        destination: u16,
-        cluster: u16,
-        payload: &'a [u8],
-    ) -> BoxFuture<'a, Result<()>>;
-
     /// Opens (seconds > 0) or closes joining on the coordinator and all routers.
     fn permit_join(&self, seconds: u8) -> BoxFuture<'_, Result<()>>;
 

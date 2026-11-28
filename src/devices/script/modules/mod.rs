@@ -1,0 +1,17 @@
+//! The Rhai modules (`e::`, `fz::`, `zcl::`, vendor modules, ...) registered in the engine.
+
+mod converters;
+mod expose;
+mod lumi;
+mod shelly;
+mod sonoff;
+mod tuya;
+mod zcl;
+
+pub(super) use converters::{fz_module, tz_module};
+pub(super) use expose::{access_module, expose_module, register_expose_builders};
+pub(super) use lumi::lumi_module;
+pub(super) use shelly::shelly_module;
+pub(super) use sonoff::sonoff_module;
+pub(super) use tuya::tuya_module;
+pub(super) use zcl::zcl_module;

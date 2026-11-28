@@ -182,14 +182,14 @@ the existing network on the dongle.
 | `src/adapter/ezsp/`                | EmberZNet: serial (SW flow control) → `rsezsp`; herdsman init sequence, network resume/leave/restore/form, actor task                           |
 | `src/adapter/znp/`                 | Z-Stack: `zigbee-znp` client; herdsman adapter manager (startup strategy, commissioning, NV restore, NIB), AF / ZDO messaging                   |
 | `src/adapter/backup.rs`            | `coordinator_backup.json` (zigpy open coordinator backup format, EmberZNet and Z-Stack metadata)                                                |
-| `src/zcl.rs`, `src/zdo.rs`         | ZCL/ZDO codecs, data types, Lumi struct, cluster table subset                                                                                   |
-| `src/controller.rs`                | herdsman layer: request/response correlation, join/announce/leave, interview, IAS enrollment, configure, polls, converter dispatch, state cache |
-| `src/devices/`                     | `Definition` model, native building blocks (`native.rs`: generic / Tuya / SONOFF, `light.rs`: lights + color), exposes, Rhai API (`script.rs`)  |
-| `src/services/homeassistant/`      | Home Assistant MQTT discovery (`discovery.rs`: exposes → configs, zigbee2mqtt lookup tables in `lookup.json`)                                   |
-| `devices/<brand>/<device>.rhai`    | Device definitions, one folder per brand, one file per device, bundled into the binary by `build.rs`                                           |
-| `src/bridge.rs`                    | zigbee2mqtt topics: `bridge/info                                                                                                                | devices | groups | definitions | event | logging | response/*`, `<name>/set | get` |
-| `src/api.rs`                       | WebSocket (`/api`, `?token=`), static web UI, MQTT (rumqttc), log forwarding                                                                    |
-| `src/database.rs`, `src/config.rs` | herdsman `database.db` (unknown fields preserved), `configuration.yaml` (write-back on rename / generated keys)                                 |
+| `src/protocol/` | Pure codecs: ZCL (frame, data types, Lumi struct, cluster table subset), ZDO, genOta ids |
+| `src/herdsman/` | Controller: request/response correlation, join/announce/leave, interview, IAS enrollment, configure, polls, converter dispatch, state cache; emits `ControllerEvent`s |
+| `src/devices/` | `Definition` model and registry; building blocks: `converters/` (fz / tz), `extends/` (modern extends), `light/` (lights + color), `vendors/` (Tuya, SONOFF, Shelly), exposes; Rhai API in `script/` |
+| `src/services/` | Availability, OTA (`ota/`: index, image, update session, requests), Home Assistant discovery (`homeassistant/discovery/`: exposes → configs, zigbee2mqtt lookup tables in `lookup.json`) |
+| `devices/<brand>/<device>.rhai` | Device definitions, one folder per brand, one file per device, bundled into the binary by `build.rs` |
+| `src/z2m/` | zigbee2mqtt topics: `bridge/info`, `bridge/devices`, `bridge/event`, `bridge/response/*`, …, device state, `<name>/set` / `get` |
+| `src/transport/` | WebSocket (`/api`, `?token=`) and static web UI, MQTT (rumqttc), log forwarding |
+| `src/database.rs`, `src/config.rs` | herdsman `database.db` (unknown fields preserved), `configuration.yaml` (write-back on rename / generated keys) |
 
 ### Device script API
 

@@ -42,6 +42,23 @@ pub struct ZnpAdapter {
     start_result: StartResult,
 }
 
+/// How to talk to the NCP while starting.
+#[derive(Debug, Clone)]
+pub struct StartOptions {
+    pub client: ClientConfig,
+    /// Poll interval while waiting for the NIB to settle after commissioning (herdsman: 3 s).
+    pub nib_settle_delay: Duration,
+}
+
+impl Default for StartOptions {
+    fn default() -> Self {
+        Self {
+            client: ClientConfig::default(),
+            nib_settle_delay: Duration::from_secs(3),
+        }
+    }
+}
+
 impl ZnpAdapter {
     /// Opens the serial port and brings the network up the way zigbee-herdsman does.
     pub async fn start(
@@ -60,14 +77,14 @@ impl ZnpAdapter {
             .flow_control(flow)
             .open_native_async()
             .with_context(|| format!("opening serial port {port}"))?;
-        Self::start_with(serial, port, ClientConfig::default(), network, backup_path).await
+        Self::start_with(serial, port, StartOptions::default(), network, backup_path).await
     }
 
     /// [`ZnpAdapter::start`] over any byte stream (the tests use a simulator).
     pub async fn start_with<T>(
         io: T,
         port: &str,
-        client: ClientConfig,
+        options: StartOptions,
         network: NetworkSettings,
         backup_path: &Path,
     ) -> Result<(Self, mpsc::Receiver<AdapterEvent>)>
@@ -75,7 +92,7 @@ impl ZnpAdapter {
         T: AsyncRead + AsyncWrite + Send + 'static,
     {
         let (znp, mut znp_events) =
-            tokio::time::timeout(Duration::from_secs(30), Znp::start(io, client))
+            tokio::time::timeout(Duration::from_secs(30), Znp::start(io, options.client))
                 .await
                 .map_err(|_| anyhow::anyhow!("timeout connecting to the adapter on {port}"))?
                 .map_err(|e| anyhow::anyhow!("connecting to the adapter on {port}: {e}"))?;
@@ -94,6 +111,7 @@ impl ZnpAdapter {
             events: &mut znp_events,
             pending: vec![],
             product: version.product,
+            nib_settle_delay: options.nib_settle_delay,
         };
         let start_result = manager.start(&network, backup_path).await?;
         let pending = std::mem::take(&mut manager.pending);
@@ -205,22 +223,6 @@ impl ZnpAdapter {
         Ok(())
     }
 
-    async fn zdo_broadcast(&self, destination: u16, cluster: u16, payload: &[u8]) -> Result<()> {
-        let Some((&tsn, data)) = payload.split_first() else {
-            bail!("empty ZDO frame")
-        };
-        self.znp
-            .request_ok(Request::ZdoSendData {
-                destination,
-                tsn,
-                cluster,
-                data: data.to_vec(),
-            })
-            .await
-            .with_context(|| format!("ZDO broadcast {cluster:#06x} failed"))?;
-        Ok(())
-    }
-
     /// zigbee-herdsman `permitJoin`: Mgmt_Permit_Joining_req broadcast to every router (the
     /// coordinator included), trust center significance 1.
     async fn permit(&self, seconds: u8) -> Result<()> {
@@ -256,15 +258,6 @@ impl Adapter for ZnpAdapter {
         payload: &'a [u8],
     ) -> BoxFuture<'a, Result<()>> {
         Box::pin(self.unicast(nwk, profile, cluster, src_endpoint, dst_endpoint, payload))
-    }
-
-    fn send_zdo_broadcast<'a>(
-        &'a self,
-        destination: u16,
-        cluster: u16,
-        payload: &'a [u8],
-    ) -> BoxFuture<'a, Result<()>> {
-        Box::pin(self.zdo_broadcast(destination, cluster, payload))
     }
 
     fn permit_join(&self, seconds: u8) -> BoxFuture<'_, Result<()>> {

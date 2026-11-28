@@ -1,0 +1,196 @@
+//! Requests produced by converters, configure steps and polls.
+
+use serde_json::Value as Json;
+
+use crate::devices::model::Payload;
+
+/// A request to the device, produced by `toZigbee` converters, configure steps and polls.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Action {
+    /// A request to a cluster of the device (or its cached attributes).
+    Zcl(ZclAction),
+    /// Sets a field of the device in `database.db` (`powerSource`, `checkinInterval`, ...), like
+    /// herdsman-converters' `device.powerSource = ...; device.save()`. With `only_if` the field
+    /// is changed only when its current value equals it (e.g. `"Unknown"`).
+    SetDeviceField {
+        field: String,
+        value: Json,
+        only_if: Option<Json>,
+    },
+    /// Executes `action` after `ms` milliseconds without waiting for it (herdsman `setTimeout`).
+    Delayed { ms: u64, action: Box<Action> },
+    /// Executes `action`, a failure is only logged (herdsman `try { .. } catch { }`).
+    Optional(Box<Action>),
+    /// `action` sent with another application profile (herdsman `{profileId}` option, e.g.
+    /// Shelly's 0xC001 clusters).
+    WithProfile {
+        profile: u16,
+        action: Box<ZclAction>,
+    },
+    /// A `ConfigureReporting` whose reportable change is scaled by the cached
+    /// `divisor / multiplier` attributes of its cluster (herdsman `genericMeter` configure).
+    ScaledReporting {
+        divisor: String,
+        multiplier: String,
+        action: Box<ZclAction>,
+    },
+    /// `actions` once per selected endpoint of the device, requests without an endpoint sent
+    /// to it (herdsman configure loops like `for (const ep of getEndpointsWithCluster(...))`).
+    ForEachEndpoint {
+        endpoints: EndpointSelector,
+        actions: Vec<Action>,
+    },
+    /// A read that fails with `error` unless the device answers `attribute` = `value` (herdsman
+    /// converters checking `(await entity.read(...)).attribute`).
+    ExpectRead {
+        action: Box<ZclAction>,
+        attribute: String,
+        value: Json,
+        error: String,
+    },
+}
+
+impl From<ZclAction> for Action {
+    fn from(a: ZclAction) -> Self {
+        Self::Zcl(a)
+    }
+}
+
+/// A request addressed to one cluster of the device. `endpoint: None` picks the first endpoint
+/// implementing the cluster.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ZclAction {
+    Command {
+        endpoint: Option<u8>,
+        cluster: String,
+        command: u8,
+        cluster_specific: bool,
+        payload: Vec<u8>,
+        manufacturer_code: Option<u16>,
+        /// Do not wait for (and ask the device not to send) a default response.
+        disable_response: bool,
+    },
+    Read {
+        endpoint: Option<u8>,
+        cluster: String,
+        attributes: Vec<String>,
+        manufacturer_code: Option<u16>,
+    },
+    Write {
+        endpoint: Option<u8>,
+        cluster: String,
+        /// `(attribute name or id, explicit data type, value)`
+        attributes: Vec<(String, Option<u8>, Json)>,
+        manufacturer_code: Option<u16>,
+        disable_response: bool,
+    },
+    Bind {
+        endpoint: Option<u8>,
+        cluster: String,
+    },
+    ConfigureReporting {
+        endpoint: Option<u8>,
+        cluster: String,
+        attribute: String,
+        min: u16,
+        max: u16,
+        change: Json,
+    },
+    /// herdsman `endpoint.saveClusterAttributeKeyValue`: stores attribute values in the
+    /// database cache without talking to the device (e.g. fixed divisors).
+    SaveAttributes {
+        endpoint: Option<u8>,
+        cluster: String,
+        data: Payload,
+    },
+}
+
+/// Which endpoints an [`Action::ForEachEndpoint`] runs on.
+#[derive(Debug, Clone, PartialEq)]
+pub enum EndpointSelector {
+    /// herdsman `getEndpointsWithCluster(device, cluster, "input")` (fails when there is none)
+    InputCluster(String),
+    /// The device's endpoints among the named ones (`endpointNames` of `setupConfigureFor*`).
+    Names(Vec<String>),
+    /// The device's endpoints among these IDs (`device.getEndpoint(id)` when it exists).
+    Ids(Vec<u8>),
+}
+
+impl Action {
+    /// The action with `endpoint` for every request that does not name one (herdsman converters
+    /// sending to `entity`, the endpoint a `/set` is addressed to).
+    pub fn with_default_endpoint(self, endpoint: u8) -> Action {
+        match self {
+            Action::Zcl(z) => Action::Zcl(z.with_default_endpoint(endpoint)),
+            Action::WithProfile { profile, action } => Action::WithProfile {
+                profile,
+                action: Box::new(action.with_default_endpoint(endpoint)),
+            },
+            Action::ScaledReporting {
+                divisor,
+                multiplier,
+                action,
+            } => Action::ScaledReporting {
+                divisor,
+                multiplier,
+                action: Box::new(action.with_default_endpoint(endpoint)),
+            },
+            Action::Delayed { ms, action } => Action::Delayed {
+                ms,
+                action: Box::new(action.with_default_endpoint(endpoint)),
+            },
+            Action::Optional(a) => Action::Optional(Box::new(a.with_default_endpoint(endpoint))),
+            Action::ExpectRead {
+                action,
+                attribute,
+                value,
+                error,
+            } => Action::ExpectRead {
+                action: Box::new(action.with_default_endpoint(endpoint)),
+                attribute,
+                value,
+                error,
+            },
+            other => other,
+        }
+    }
+}
+
+impl ZclAction {
+    pub fn with_default_endpoint(mut self, ep: u8) -> ZclAction {
+        let endpoint = match &mut self {
+            Self::Command { endpoint, .. }
+            | Self::Read { endpoint, .. }
+            | Self::Write { endpoint, .. }
+            | Self::Bind { endpoint, .. }
+            | Self::ConfigureReporting { endpoint, .. }
+            | Self::SaveAttributes { endpoint, .. } => endpoint,
+        };
+        endpoint.get_or_insert(ep);
+        self
+    }
+}
+
+impl ZclAction {
+    /// The cluster (name or number) and the explicit endpoint the action targets.
+    pub fn target(&self) -> (&str, Option<u8>) {
+        match self {
+            Self::Command {
+                cluster, endpoint, ..
+            }
+            | Self::Read {
+                cluster, endpoint, ..
+            }
+            | Self::Write {
+                cluster, endpoint, ..
+            }
+            | Self::Bind { cluster, endpoint }
+            | Self::ConfigureReporting {
+                cluster, endpoint, ..
+            }
+            | Self::SaveAttributes {
+                cluster, endpoint, ..
+            } => (cluster, *endpoint),
+        }
+    }
+}

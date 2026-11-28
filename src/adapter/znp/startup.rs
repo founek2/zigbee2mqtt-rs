@@ -28,10 +28,6 @@ const CONFIGURED: u8 = 0x55;
 const LOGICAL_TYPE_COORDINATOR: u8 = 0x00;
 /// AF_REGISTER: endpoint already registered.
 const STATUS_ALREADY_REGISTERED: u8 = 0xb8;
-#[cfg(not(test))]
-const NIB_SETTLE_DELAY: Duration = Duration::from_secs(3);
-#[cfg(test)]
-const NIB_SETTLE_DELAY: Duration = Duration::from_millis(50);
 
 /// `(endpoint, profile, device id, input clusters, output clusters)`
 type Endpoint = (u8, u16, u16, &'static [u16], &'static [u16]);
@@ -247,6 +243,8 @@ pub struct Manager<'a> {
     /// indications received during startup, forwarded once the adapter runs
     pub pending: Vec<Indication>,
     pub product: u8,
+    /// Poll interval while waiting for the NIB to settle after commissioning.
+    pub nib_settle_delay: Duration,
 }
 
 impl Manager<'_> {
@@ -400,7 +398,7 @@ impl Manager<'_> {
         tracing::debug!("waiting for NIB to settle");
         let mut settled = false;
         for _ in 0..10 {
-            tokio::time::sleep(NIB_SETTLE_DELAY).await;
+            tokio::time::sleep(self.nib_settle_delay).await;
             settled = match nv::read(self.znp, item::NIB)
                 .await?
                 .map(Nib::parse)

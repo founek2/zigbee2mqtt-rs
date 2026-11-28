@@ -16,7 +16,7 @@ mod request;
 pub mod state;
 
 use std::collections::HashSet;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
@@ -60,7 +60,6 @@ pub struct Controller {
     inner: Mutex<Inner>,
     requests: Requests,
     events: EventHub,
-    data_dir: PathBuf,
 }
 
 impl Controller {
@@ -102,7 +101,6 @@ impl Controller {
             }),
             requests: Requests::default(),
             events: EventHub::default(),
-            data_dir: data_dir.to_path_buf(),
         }
     }
 
@@ -149,11 +147,6 @@ impl Controller {
 
     pub fn registry(&self) -> &Registry {
         &self.registry
-    }
-
-    /// Directory of configuration.yaml, database, state, backups.
-    pub fn data_dir(&self) -> &Path {
-        &self.data_dir
     }
 
     pub fn device(&self, ieee: &str) -> Option<DeviceRecord> {
@@ -275,12 +268,9 @@ impl Controller {
     /// several keys (e.g. `light_onoff_brightness`) runs once per endpoint, failures of one key
     /// are reported without stopping the others and the optimistic state is published once at
     /// the end.
-    pub async fn set(self: &Arc<Self>, ieee: &str, values: Map<String, Json>) -> Result<()> {
-        self.set_on(ieee, None, values).await
-    }
-
-    /// [`Self::set`] for `<device>/<endpoint>/set`. A key with an endpoint name (`state_l1`)
-    /// is sent to that endpoint, and the optimistic state gets the endpoint name back.
+    ///
+    /// `endpoint` is the one of `<device>/<endpoint>/set`. A key with an endpoint name
+    /// (`state_l1`) is sent to that endpoint, and the optimistic state gets the endpoint name back.
     pub async fn set_on(
         self: &Arc<Self>,
         ieee: &str,
@@ -328,6 +318,7 @@ impl Controller {
             used.push((routed.target, index));
             let message = Registry::strip_endpoint(&values, routed.endpoint_name.as_deref());
             let meta = Meta {
+                store: self.registry.store(),
                 endpoint_name: routed.endpoint_name.as_deref(),
                 endpoints: &def.endpoints,
                 model: &def.model,
@@ -386,11 +377,8 @@ impl Controller {
         }
     }
 
-    pub async fn get(self: &Arc<Self>, ieee: &str, keys: Vec<String>) -> Result<()> {
-        self.get_on(ieee, None, keys).await
-    }
-
-    /// [`Self::get`] for `<device>/<endpoint>/get` (keys may carry an endpoint name too).
+    /// zigbee2mqtt `publish.ts` for `/get`; `endpoint` is the one of `<device>/<endpoint>/get`
+    /// (keys may carry an endpoint name too).
     pub async fn get_on(
         self: &Arc<Self>,
         ieee: &str,
@@ -443,6 +431,7 @@ impl Controller {
     ) -> Result<Vec<Action>> {
         let (options, state) = self.options_and_state(&dev.ieee_addr);
         let meta = Meta {
+            store: self.registry.store(),
             endpoint_name: routed.endpoint_name.as_deref(),
             endpoints: &def.endpoints,
             model: &def.model,

@@ -1,0 +1,419 @@
+//! Modern extends callable from scripts (`on_off(#{..})`, `numeric(#{..})`, `light(#{..})`, ...).
+
+use rhai::{Dynamic, Engine, Map};
+
+use super::convert::{
+    attr_name, endpoint_map, endpoint_names, err, flag, lookup_table, opt_f64, opt_u16, pair,
+    strings, to_json,
+};
+use super::{RhaiResult, ScriptExtend};
+use crate::devices::exposes::access;
+use crate::devices::extends::{self, BatteryArgs, ReportingConfig};
+use crate::devices::{Extend, converters, light};
+use crate::protocol::zcl;
+
+fn access_value(d: Option<&Dynamic>, default: i64) -> RhaiResult<i64> {
+    let Some(d) = d else { return Ok(default) };
+    if let Ok(i) = d.as_int() {
+        return Ok(i);
+    }
+    Ok(match d.to_string().as_str() {
+        "STATE" => access::STATE,
+        "SET" => access::SET,
+        "GET" => access::GET,
+        "STATE_SET" => access::STATE_SET,
+        "STATE_GET" => access::STATE_GET,
+        "ALL" => access::ALL,
+        other => return err(format!("unknown access '{other}'")),
+    })
+}
+
+fn attribute_args(m: &Map, default_access: i64) -> RhaiResult<extends::AttributeArgs> {
+    let s = |k: &str| {
+        m.get(k)
+            .map(ToString::to_string)
+            .ok_or_else(|| format!("missing '{k}'"))
+    };
+    let reporting = match m.get("reporting") {
+        Some(r) if r.is_map() => Some(reporting_config(
+            Some(r),
+            ReportingConfig {
+                min: 0,
+                max: 65000,
+                change: 0,
+            },
+        )?),
+        _ => None,
+    };
+    Ok(extends::AttributeArgs {
+        name: s("name")?,
+        cluster: s("cluster")?,
+        attribute: m
+            .get("attribute")
+            .map(attr_name)
+            .ok_or("missing 'attribute'")?,
+        description: s("description")?,
+        access: access_value(m.get("access"), default_access)?,
+        reporting,
+        entity_category: m.get("entity_category").map(ToString::to_string),
+        label: m.get("label").map(ToString::to_string),
+        manufacturer_code: opt_u16(m, "manufacturer_code"),
+    })
+}
+
+/// `m.light()` / `tuyaLight()` arguments.
+pub(crate) fn light_args(
+    m: &Map,
+    startup_default: bool,
+    red_fix_default: bool,
+) -> RhaiResult<light::LightArgs> {
+    let d = light::LightArgs::default();
+    let color_temp = match m.get("color_temp") {
+        Some(ct) if ct.is_map() => {
+            let ct = ct.clone().cast::<Map>();
+            let range = ct
+                .get("range")
+                .and_then(|r| r.clone().into_array().ok())
+                .unwrap_or_default();
+            let n = |i: usize, def: i64| range.get(i).and_then(|v| v.as_int().ok()).unwrap_or(def);
+            Some((
+                [n(0, 150), n(1, 500)],
+                flag(&ct, "startup", startup_default),
+            ))
+        }
+        Some(b) if b.as_bool() == Ok(true) => Some(([150, 500], startup_default)),
+        _ => None,
+    };
+    let color = match m.get("color") {
+        Some(c) if c.is_map() => {
+            let c = c.clone().cast::<Map>();
+            let modes = c
+                .get("modes")
+                .map(strings)
+                .unwrap_or_else(|| vec!["xy".into()]);
+            Some(light::ColorArgs {
+                modes,
+                apply_red_fix: flag(&c, "apply_red_fix", red_fix_default),
+                enhanced_hue: flag(&c, "enhanced_hue", false),
+            })
+        }
+        Some(b) if b.as_bool() == Ok(true) => Some(light::ColorArgs {
+            modes: vec!["xy".into()],
+            apply_red_fix: red_fix_default,
+            enhanced_hue: false,
+        }),
+        _ => None,
+    };
+    Ok(light::LightArgs {
+        effect: flag(m, "effect", d.effect),
+        power_on_behavior: flag(m, "power_on_behavior", d.power_on_behavior),
+        configure_reporting: flag(m, "configure_reporting", d.configure_reporting),
+        brightness: flag(m, "brightness", d.brightness),
+        color_temp,
+        color,
+        turns_off_at_brightness1: flag(m, "turns_off_at_brightness1", false),
+        move_to_level_with_on_off_disable: flag(m, "move_to_level_with_on_off_disable", false),
+    })
+}
+
+pub(crate) fn register_extends(engine: &mut Engine) {
+    register_basic(engine);
+    register_endpoints(engine);
+    register_attributes(engine);
+    register_metering_and_commands(engine);
+    register_quirks(engine);
+    register_light(engine);
+    register_custom_clusters(engine);
+    register_battery_helpers(engine);
+}
+
+/// On / off, identify and binding.
+fn register_basic(engine: &mut Engine) {
+    engine.register_fn("on_off", || extends::on_off(true, true, None, None));
+    engine.register_fn("on_off", |m: Map| {
+        let description = m.get("description").map(ToString::to_string);
+        extends::on_off(
+            flag(&m, "power_on_behavior", true),
+            flag(&m, "configure_reporting", true),
+            description.as_deref(),
+            endpoint_names(&m),
+        )
+    });
+    engine.register_fn("identify", || extends::identify(false));
+    engine.register_fn("identify", |m: Map| {
+        extends::identify(flag(&m, "is_sleepy", false))
+    });
+    engine.register_fn("bind_cluster", |c: &str| extends::bind_cluster(c));
+}
+
+/// Endpoints of the definition and local extends.
+fn register_endpoints(engine: &mut Engine) {
+    // m.deviceEndpoints({endpoints, multiEndpointSkip})
+    engine.register_fn("device_endpoints", |m: Map| -> RhaiResult<Extend> {
+        Ok(Extend {
+            endpoints: Some(crate::devices::EndpointNames {
+                map: endpoint_map(m.get("endpoints"))?,
+                existing_only: false,
+                multi_endpoint: true,
+                skip: m
+                    .get("multi_endpoint_skip")
+                    .map(strings)
+                    .unwrap_or_default(),
+            }),
+            ..Default::default()
+        })
+    });
+    // a local modern extend: #{ exposes, device_exposes, options, from_zigbee, to_zigbee, configure }
+    engine.register_fn("extend", |m: Map| ScriptExtend(m));
+}
+
+/// Generic attribute extends: binary, numeric, enum lookup and measurements.
+fn register_attributes(engine: &mut Engine) {
+    engine.register_fn("binary", |m: Map| -> RhaiResult<Extend> {
+        Ok(extends::binary(
+            attribute_args(&m, access::ALL)?,
+            pair(&m, "value_on")?,
+            pair(&m, "value_off")?,
+        ))
+    });
+    engine.register_fn("numeric", |m: Map| -> RhaiResult<Extend> {
+        let num = |k: &str| m.get(k).map(to_json);
+        let n = extends::NumericArgs {
+            unit: m.get("unit").map(ToString::to_string),
+            value_min: num("value_min"),
+            value_max: num("value_max"),
+            value_step: num("value_step"),
+            scale: opt_f64(&m, "scale"),
+            precision: m
+                .get("precision")
+                .and_then(|v| v.as_int().ok())
+                .map(|p| p.clamp(0, 10) as u32),
+        };
+        Ok(extends::numeric(attribute_args(&m, access::ALL)?, n))
+    });
+    engine.register_fn("enum_lookup", |m: Map| -> RhaiResult<Extend> {
+        Ok(extends::enum_lookup(
+            attribute_args(&m, access::ALL)?,
+            lookup_table(m.get("lookup"))?,
+        ))
+    });
+    for (name, f) in [
+        (
+            "temperature",
+            extends::temperature as fn(Option<ReportingConfig>) -> Extend,
+        ),
+        ("humidity", extends::humidity),
+    ] {
+        engine.register_fn(name, move || f(Some(extends::MEASUREMENT_REPORTING)));
+        engine.register_fn(name, move |m: Map| -> RhaiResult<Extend> {
+            let reporting = match m.get("reporting") {
+                Some(r) if r.is_map() => {
+                    Some(reporting_config(Some(r), extends::MEASUREMENT_REPORTING)?)
+                }
+                Some(r) if r.as_bool() == Ok(false) => None,
+                _ => Some(extends::MEASUREMENT_REPORTING),
+            };
+            Ok(f(reporting))
+        });
+    }
+}
+
+/// Electricity meter and the commands of remotes.
+fn register_metering_and_commands(engine: &mut Engine) {
+    engine.register_fn("electricity_meter", || {
+        extends::electricity_meter(extends::MeterArgs {
+            configure_reporting: true,
+            ..Default::default()
+        })
+    });
+    engine.register_fn("electricity_meter", |m: Map| {
+        // `ac_frequency: #{change: 125}` enables the property with a forced reportable change
+        let enabled = |k: &str| {
+            m.get(k)
+                .is_some_and(|v| v.as_bool() == Ok(true) || v.is_map())
+        };
+        let changes = [
+            "power",
+            "voltage",
+            "current",
+            "energy",
+            "ac_frequency",
+            "produced_energy",
+        ]
+        .iter()
+        .filter_map(|k| {
+            let forced = m.get(*k)?.clone().try_cast::<Map>()?;
+            Some(((*k).to_string(), opt_f64(&forced, "change")?))
+        })
+        .collect();
+        extends::electricity_meter(extends::MeterArgs {
+            produced_energy: enabled("produced_energy"),
+            ac_frequency: enabled("ac_frequency"),
+            configure_reporting: flag(&m, "configure_reporting", true),
+            endpoint_names: endpoint_names(&m),
+            changes,
+        })
+    });
+    for (name, f, defaults) in [
+        (
+            "commands_on_off",
+            extends::commands_on_off as fn(Vec<String>, bool, Option<Vec<String>>) -> Extend,
+            &["on", "off", "toggle"][..],
+        ),
+        (
+            "commands_window_covering",
+            extends::commands_window_covering,
+            &["open", "close", "stop"][..],
+        ),
+        (
+            "commands_level_ctrl",
+            extends::commands_level_ctrl,
+            &[
+                "brightness_move_to_level",
+                "brightness_move_up",
+                "brightness_move_down",
+                "brightness_step_up",
+                "brightness_step_down",
+                "brightness_stop",
+            ][..],
+        ),
+    ] {
+        let defaults: Vec<String> = defaults.iter().map(|s| (*s).to_string()).collect();
+        let d = defaults.clone();
+        engine.register_fn(name, move || f(d.clone(), true, None));
+        engine.register_fn(name, move |m: Map| {
+            let commands = m
+                .get("commands")
+                .map(strings)
+                .unwrap_or_else(|| defaults.clone());
+            f(commands, flag(&m, "bind", true), endpoint_names(&m))
+        });
+    }
+}
+
+/// Power source and check-in interval quirks.
+fn register_quirks(engine: &mut Engine) {
+    engine.register_fn("force_power_source", |p: &str| {
+        extends::force_power_source(p)
+    });
+    engine.register_fn("quirk_checkin_interval", |t: i64| {
+        extends::quirk_checkin_interval(t.max(0) as u64)
+    });
+    engine.register_fn("quirk_checkin_interval", |t: &str| -> RhaiResult<Extend> {
+        let secs = extends::reporting_time(t).ok_or_else(|| format!("unknown interval '{t}'"))?;
+        Ok(extends::quirk_checkin_interval(secs.into()))
+    });
+}
+
+/// Lights.
+fn register_light(engine: &mut Engine) {
+    engine.register_fn("light", || light::light(&light::LightArgs::default()));
+    engine.register_fn("light", |m: Map| -> RhaiResult<Extend> {
+        Ok(light::light(&light_args(&m, true, false)?))
+    });
+}
+
+/// Custom clusters (`deviceAddCustomCluster`).
+fn register_custom_clusters(engine: &mut Engine) {
+    // deviceAddCustomCluster(name, id, #{ attr: #{ id, type, manufacturer_code } })
+    engine.register_fn(
+        "custom_cluster",
+        |name: &str, id: i64, attrs: Map| -> RhaiResult<Extend> {
+            let mut attributes = vec![];
+            for (attr, def) in attrs {
+                let def = def
+                    .try_cast::<Map>()
+                    .ok_or("custom_cluster: attributes must be #{ id, type }")?;
+                let data_type = def.get("type").map(ToString::to_string).unwrap_or_default();
+                attributes.push(crate::devices::CustomAttribute {
+                    id: opt_u16(&def, "id").ok_or("custom_cluster: attribute id missing")?,
+                    name: attr.to_string(),
+                    data_type: zcl::data_type_from_name(&data_type)
+                        .ok_or_else(|| format!("unknown data type '{data_type}'"))?,
+                    manufacturer_code: opt_u16(&def, "manufacturer_code"),
+                });
+            }
+            let id = u16::try_from(id).map_err(|_| "cluster id out of range")?;
+            Ok(Extend {
+                custom_clusters: vec![crate::devices::CustomCluster {
+                    id,
+                    name: name.into(),
+                    attributes,
+                }],
+                ..Default::default()
+            })
+        },
+    );
+}
+
+/// Battery helpers for script converters.
+fn register_battery_helpers(engine: &mut Engine) {
+    engine.register_fn(
+        "battery_voltage_to_percentage",
+        |v: i64, min: i64, max: i64| {
+            converters::battery_voltage_to_percentage(v as f64, min as f64, max as f64)
+        },
+    );
+    engine.register_fn(
+        "battery_voltage_to_percentage",
+        |v: f64, min: i64, max: i64| {
+            converters::battery_voltage_to_percentage(v, min as f64, max as f64)
+        },
+    );
+}
+
+fn reporting_config(d: Option<&Dynamic>, default: ReportingConfig) -> RhaiResult<ReportingConfig> {
+    let Some(map) = d.and_then(|d| d.clone().try_cast::<Map>()) else {
+        return Ok(default);
+    };
+    let get = |k: &str, def: i64| {
+        map.get(k)
+            .and_then(|v| {
+                v.as_int()
+                    .ok()
+                    .or_else(|| extends::reporting_time(&v.to_string()).map(i64::from))
+            })
+            .unwrap_or(def)
+    };
+    Ok(ReportingConfig {
+        min: u16::try_from(get("min", default.min.into())).map_err(|_| "min out of range")?,
+        max: u16::try_from(get("max", default.max.into())).map_err(|_| "max out of range")?,
+        change: get("change", default.change),
+    })
+}
+
+/// A reporting config that may be `false` (no reporting).
+fn optional_reporting(
+    d: Option<&Dynamic>,
+    default: Option<ReportingConfig>,
+) -> RhaiResult<Option<ReportingConfig>> {
+    match d {
+        Some(v) if v.as_bool() == Ok(false) => Ok(None),
+        Some(v) if v.is_map() => Ok(Some(reporting_config(
+            Some(v),
+            default.unwrap_or(extends::MEASUREMENT_REPORTING),
+        )?)),
+        _ => Ok(default),
+    }
+}
+
+pub(crate) fn battery_args(m: &Map) -> RhaiResult<BatteryArgs> {
+    let d = BatteryArgs::default();
+    let flag = |k: &str, def: bool| m.get(k).and_then(|v| v.as_bool().ok()).unwrap_or(def);
+    Ok(BatteryArgs {
+        percentage: flag("percentage", d.percentage),
+        voltage: flag("voltage", d.voltage),
+        low_status: flag("low_status", d.low_status),
+        percentage_reporting: flag("percentage_reporting", d.percentage_reporting),
+        voltage_reporting: flag("voltage_reporting", d.voltage_reporting),
+        dont_divide_percentage: flag("dont_divide_percentage", d.dont_divide_percentage),
+        percentage_reporting_config: optional_reporting(
+            m.get("percentage_reporting_config"),
+            d.percentage_reporting_config,
+        )?,
+        voltage_reporting_config: optional_reporting(
+            m.get("voltage_reporting_config"),
+            d.voltage_reporting_config,
+        )?,
+    })
+}

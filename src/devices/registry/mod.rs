@@ -1,0 +1,360 @@
+//! The definition registry: finds the definition of a device and runs its converters.
+
+mod index;
+mod loader;
+
+pub use index::IndexEntry;
+pub use loader::Location;
+#[cfg(test)]
+pub use loader::{bundled, rhai_files};
+
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+
+use anyhow::Result;
+use serde_json::Value as Json;
+
+use crate::database::DeviceRecord;
+use crate::devices::DeviceStore;
+use crate::devices::action::Action;
+use crate::devices::definition::Definition;
+use crate::devices::exposes::{self};
+use crate::devices::model::FzImpl;
+use crate::devices::model::GetImpl;
+use crate::devices::model::Meta;
+use crate::devices::model::Payload;
+use crate::devices::model::Routed;
+use crate::devices::model::SetImpl;
+use crate::devices::model::SetResult;
+use crate::devices::model::ZclMessage;
+use crate::devices::number::number_json;
+use crate::devices::number::precision_round;
+use crate::devices::script;
+
+/// Compiled definitions of one script file (`None`: the script failed to load).
+type LoadedFile = Option<Arc<Vec<Arc<Definition>>>>;
+
+/// Device definitions, loaded lazily: at startup only an index (model IDs, fingerprints, white
+/// labels) is kept; a script is compiled when a device needs one of its definitions.
+pub struct Registry {
+    engine: Arc<rhai::Engine>,
+    store: Arc<DeviceStore>,
+    collector: script::Collector,
+    pub index: Vec<IndexEntry>,
+    /// lower case modelID -> index entries listing it (zigbee model or fingerprint)
+    by_model: HashMap<String, Vec<usize>>,
+    loaded: Mutex<HashMap<String, LoadedFile>>,
+    /// `(entry, white label)` -> definition with the white label's model / vendor / description
+    white_labels: Mutex<HashMap<(usize, usize), Arc<Definition>>>,
+}
+
+impl Registry {
+    /// Converter state per device (herdsman `globalStore`).
+    pub fn store(&self) -> &DeviceStore {
+        &self.store
+    }
+
+    /// herdsman `findByDevice`: candidates are the definitions listing the modelID (as zigbee
+    /// model or in a fingerprint); a matching fingerprint (highest priority) wins over a zigbee
+    /// model match; then a white label with a matching fingerprint replaces model / vendor /
+    /// description. Only the matched definition's script is compiled.
+    pub fn find_device(&self, dev: &DeviceRecord) -> Option<Arc<Definition>> {
+        let model_id = dev.model_id.as_deref()?;
+        let candidates = self.by_model.get(&model_id.to_lowercase())?;
+        let index = if candidates.len() == 1 && !self.index[candidates[0]].zigbee_model.is_empty() {
+            Some(candidates[0])
+        } else {
+            let mut best: Option<(i64, usize)> = None;
+            for &i in candidates {
+                if let Some(p) = self.index[i].fingerprint_priority(dev)
+                    && best.is_none_or(|(bp, _)| p > bp)
+                {
+                    best = Some((p, i));
+                }
+            }
+            best.map(|(_, i)| i).or_else(|| {
+                candidates
+                    .iter()
+                    .copied()
+                    .find(|i| self.index[*i].matches_zigbee_model(model_id))
+            })
+        }?;
+        let def = self.definition(index)?;
+        let Some(w) = self.index[index]
+            .white_label
+            .iter()
+            .position(|w| w.fingerprint.iter().any(|f| f.matches(dev)))
+        else {
+            return Some(def);
+        };
+        let mut wl = self.white_labels.lock().expect("poisoned");
+        let label = &self.index[index].white_label[w];
+        Some(
+            wl.entry((index, w))
+                .or_insert_with(|| Arc::new(def.with_white_label(label)))
+                .clone(),
+        )
+    }
+
+    /// [`Self::find_device`] for a device known only by modelID and manufacturer name.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub fn find(
+        &self,
+        model_id: Option<&str>,
+        manufacturer: Option<&str>,
+    ) -> Option<Arc<Definition>> {
+        let dev = DeviceRecord {
+            model_id: model_id.map(String::from),
+            manuf_name: manufacturer.map(String::from),
+            device_type: "Unknown".into(),
+            ..Default::default()
+        };
+        self.find_device(&dev)
+    }
+
+    /// Actions with which the matching responders answer `msg`.
+    pub fn respond(&self, def: &Definition, msg: &ZclMessage, meta: &Meta) -> Vec<Action> {
+        def.responders
+            .iter()
+            .filter(|r| r.cluster == msg.cluster && r.types.contains(&msg.msg_type))
+            .flat_map(|r| (r.respond)(msg, meta))
+            .collect()
+    }
+
+    /// Runs all matching `fromZigbee` converters and applies calibration / precision.
+    pub fn convert_from_zigbee(&self, def: &Definition, msg: &ZclMessage, meta: &Meta) -> Payload {
+        let mut payload = Payload::new();
+        for fz in def
+            .from_zigbee
+            .iter()
+            .filter(|f| f.cluster == msg.cluster && f.types.contains(&msg.msg_type))
+        {
+            let result = match &fz.convert {
+                FzImpl::Native(f) => f(msg, meta),
+                FzImpl::Script(s) => match script::call_fz(&self.engine, s, msg, meta) {
+                    Ok(p) => p,
+                    Err(e) => {
+                        tracing::error!(
+                            "{}: fromZigbee script for {} failed: {e}",
+                            def.model,
+                            msg.cluster
+                        );
+                        None
+                    }
+                },
+            };
+            if let Some(p) = result {
+                payload.extend(p);
+            }
+        }
+        post_process(def, &mut payload, meta);
+        payload
+    }
+
+    /// Index of the `toZigbee` converter for `key` (zigbee2mqtt: the first one listing it).
+    #[cfg(test)]
+    pub fn find_converter(&self, def: &Definition, key: &str) -> Option<usize> {
+        self.find_converter_on(def, key, None)
+    }
+
+    /// [`Self::find_converter`] for a key addressed to an endpoint: converters limited to some
+    /// endpoints (`endpoints`) only handle those.
+    pub fn find_converter_on(
+        &self,
+        def: &Definition,
+        key: &str,
+        endpoint_name: Option<&str>,
+    ) -> Option<usize> {
+        def.to_zigbee.iter().position(|t| {
+            t.keys.iter().any(|k| k == key)
+                && t.endpoints
+                    .as_ref()
+                    .is_none_or(|eps| endpoint_name.is_some_and(|n| eps.iter().any(|e| e == n)))
+        })
+    }
+
+    /// zigbee2mqtt `publish.ts`: the endpoint and converter of one key of a `/set` / `/get`
+    /// message. `topic_endpoint` is the endpoint of `<device>/<endpoint>/set`; a key with an
+    /// endpoint name (`state_l1`) overrides it.
+    pub fn route(
+        &self,
+        def: &Definition,
+        device: &DeviceRecord,
+        topic_endpoint: Option<&str>,
+        key: &str,
+    ) -> Result<Routed> {
+        let endpoints = &def.endpoints;
+        // `re.endpoint(key)`
+        let resolve = |name: Option<&str>| -> Option<u8> {
+            match name {
+                Some(n) if n.parse::<u8>().is_ok() => {
+                    let id = n.parse::<u8>().ok()?;
+                    device.ep_list.contains(&id).then_some(id)
+                }
+                Some(n) => endpoints
+                    .id_of(Some(device), n)
+                    .filter(|id| device.ep_list.contains(id)),
+                None => endpoints
+                    .id_of(Some(device), "default")
+                    .filter(|id| device.ep_list.contains(id))
+                    .or_else(|| device.ep_list.first().copied()),
+            }
+        };
+        let mut endpoint_name = topic_endpoint.map(String::from);
+        let mut target = resolve(topic_endpoint).ok_or_else(|| {
+            anyhow::anyhow!(
+                "Device '{}' has no endpoint '{}'",
+                device.ieee_addr,
+                topic_endpoint.unwrap_or("default")
+            )
+        })?;
+        let mut key = key.to_string();
+        // `^(.*?)_(<endpoint names>)$`
+        let names = endpoints.names(Some(device));
+        let matched = key.match_indices('_').find_map(|(i, _)| {
+            let suffix = &key[i + 1..];
+            names.iter().any(|n| n == suffix).then_some(i)
+        });
+        let mut addressed = topic_endpoint.is_some();
+        if let Some(i) = matched {
+            let name = key[i + 1..].to_string();
+            key.truncate(i);
+            target = resolve(Some(&name))
+                .ok_or_else(|| anyhow::anyhow!("Device has no endpoint '{name}'"))?;
+            endpoint_name = Some(name);
+            addressed = true;
+        }
+        // a numeric endpoint is published with its name when it has one
+        if let Some(n) = &endpoint_name
+            && n.parse::<f64>().is_ok()
+            && let Some(name) = endpoints.name_of(Some(device), target)
+            && name != "default"
+        {
+            endpoint_name = Some(name);
+        }
+        let converter = self.find_converter_on(def, &key, endpoint_name.as_deref());
+        Ok(Routed {
+            key,
+            endpoint_name,
+            endpoint: addressed.then_some(target),
+            target,
+            converter,
+        })
+    }
+
+    /// zigbee2mqtt strips the endpoint name from the keys of `meta.message`.
+    pub fn strip_endpoint(message: &Payload, endpoint_name: Option<&str>) -> Payload {
+        let Some(name) = endpoint_name else {
+            return message.clone();
+        };
+        let mut out = message.clone();
+        for (k, v) in message {
+            if k.ends_with(name) {
+                out.remove(k);
+                let base = k
+                    .get(..k.len().saturating_sub(name.len() + 1))
+                    .unwrap_or_default();
+                out.insert(base.to_string(), v.clone());
+            }
+        }
+        out
+    }
+
+    /// Runs `convertSet` of converter `index`.
+    pub fn run_set(
+        &self,
+        def: &Definition,
+        index: usize,
+        key: &str,
+        value: &Json,
+        meta: &Meta,
+    ) -> Result<SetResult> {
+        match def.to_zigbee.get(index).and_then(|t| t.set.as_ref()) {
+            Some(SetImpl::Native(f)) => f(key, value, meta),
+            Some(SetImpl::Script(s)) => script::call_set(&self.engine, s, key, value, meta),
+            None => anyhow::bail!("No converter available for 'set' '{key}' ({value})"),
+        }
+    }
+
+    /// Finds the `toZigbee` converter handling `key` and runs its `convertSet`.
+    #[cfg_attr(not(test), allow(dead_code))]
+    /// A single key `/set` (the message is `{key: value}` unless `meta.message` has the key).
+    pub fn convert_set(
+        &self,
+        def: &Definition,
+        key: &str,
+        value: &Json,
+        meta: &Meta,
+    ) -> Result<SetResult> {
+        let index = self
+            .find_converter_on(def, key, meta.endpoint_name)
+            .ok_or_else(|| anyhow::anyhow!("No converter available for '{key}' ({value})"))?;
+        if meta.message.contains_key(key) {
+            return self.run_set(def, index, key, value, meta);
+        }
+        let message = Payload::from_iter([(key.to_string(), value.clone())]);
+        self.run_set(
+            def,
+            index,
+            key,
+            value,
+            &Meta {
+                message: &message,
+                ..*meta
+            },
+        )
+    }
+
+    pub fn convert_get(&self, def: &Definition, key: &str, meta: &Meta) -> Result<Vec<Action>> {
+        let index = self
+            .find_converter_on(def, key, meta.endpoint_name)
+            .ok_or_else(|| anyhow::anyhow!("No converter available for '{key}'"))?;
+        match def.to_zigbee[index].get.as_ref() {
+            Some(GetImpl::Native(f)) => f(key, meta),
+            Some(GetImpl::Script(s)) => script::call_get(&self.engine, s, key, meta),
+            None => anyhow::bail!("No converter available for 'get' '{key}'"),
+        }
+    }
+}
+
+/// Port of `postProcessConvertedFromZigbeeMessage` (calibration and precision rounding).
+fn post_process(def: &Definition, payload: &mut Payload, meta: &Meta) {
+    let options = meta.options;
+    // `definition.exposes(device, options)`
+    let dynamic;
+    let exposes = if def.dynamic_exposes.is_empty() {
+        &def.exposes
+    } else {
+        dynamic = def.exposes_for(Some(meta.device));
+        &dynamic
+    };
+    for (key, value) in payload.iter_mut() {
+        let Some(number) = value.as_f64() else {
+            continue;
+        };
+        let Some(expose) = exposes.iter().find(|e| e.property.as_deref() == Some(key)) else {
+            continue;
+        };
+        let Some(name) = expose.name.as_deref() else {
+            continue;
+        };
+        let Some(default_precision) = exposes::default_precision(name) else {
+            continue;
+        };
+        let calibration = options
+            .get(&format!("{name}_calibration"))
+            .and_then(Json::as_f64)
+            .unwrap_or(0.0);
+        let mut v = number;
+        if exposes::is_percentual(name) {
+            v += v * calibration / 100.0;
+        } else {
+            v += calibration;
+        }
+        let precision = options
+            .get(&format!("{name}_precision"))
+            .and_then(Json::as_u64)
+            .map_or(default_precision, |p| p as u32);
+        *value = number_json(precision_round(v, precision));
+    }
+}

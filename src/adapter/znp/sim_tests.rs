@@ -39,7 +39,11 @@ async fn start(
         bootloader_delay: Duration::ZERO,
         ..Default::default()
     };
-    ZnpAdapter::start_with(connect(sim), "sim", client, network, backup)
+    let options = StartOptions {
+        client,
+        nib_settle_delay: Duration::from_millis(50),
+    };
+    ZnpAdapter::start_with(connect(sim), "sim", options, network, backup)
         .await
         .unwrap()
 }
@@ -358,6 +362,18 @@ async fn multi_endpoint_set_and_reports_end_to_end() {
     })
     .await;
     assert!(reporting.is_some(), "{:?}", sim.snapshot().reporting);
+    // configure reads onOff of every socket after setting up reporting: wait for those reads so
+    // they cannot race with the checks below
+    let before = wait_for(5, || {
+        let s = c.state(IEEE);
+        ["state_1", "state_2", "state_3"]
+            .iter()
+            .all(|k| s.contains_key(*k))
+            .then_some(s)
+    })
+    .await
+    .expect("configure read every socket");
+    assert_eq!(before.get("state_2"), Some(&serde_json::json!("OFF")));
 
     // toggle has no optimistic state without a known one: `state_2` can only come from the
     // report of endpoint 2
@@ -369,10 +385,8 @@ async fn multi_endpoint_set_and_reports_end_to_end() {
     })
     .await
     .expect("state_2 reported");
-    assert!(
-        !state.contains_key("state") && !state.contains_key("state_3"),
-        "{state:?}"
-    );
+    assert!(!state.contains_key("state"), "{state:?}");
+    assert_eq!(state.get("state_3"), before.get("state_3"), "{state:?}");
 
     // `<device>/3/set` with a plain `state`
     let toggle = serde_json::Map::from_iter([("state".to_string(), serde_json::json!("TOGGLE"))]);

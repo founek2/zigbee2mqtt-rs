@@ -13,27 +13,27 @@
 
 mod image;
 mod index;
+mod request;
+mod session;
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use anyhow::{Context, Result, anyhow, bail};
 use serde_json::{Value as Json, json};
 use tokio::sync::{mpsc, oneshot};
 
-use image::{BlockRequest, block, block_response, manufacturer};
 pub use image::{Image, parse_image, validate_firmware};
 pub use index::{Current, ImageMeta, Source, find_image};
 
 use super::DeviceIo;
 use crate::config::OtaSettings;
 use crate::database::DeviceRecord;
-use crate::devices::{Action, OtaExtraMetas, Payload, ZclAction};
+use crate::devices::{OtaExtraMetas, Payload};
 use crate::herdsman::{Controller, ControllerEvent, OtaFrame};
 use crate::protocol::ota::{CLUSTER, cmd, status};
-use crate::protocol::zcl::Reader;
 use crate::util::now_ms;
 
 /// Transfer parameters (`OtaDataSettings`).
@@ -95,7 +95,7 @@ impl<C: DeviceIo> Drop for Busy<'_, C> {
 }
 
 /// Endpoint of the device with the OTA client cluster (genOta output cluster).
-fn ota_endpoint(dev: &DeviceRecord) -> Result<u8> {
+pub(super) fn ota_endpoint(dev: &DeviceRecord) -> Result<u8> {
     dev.endpoints
         .values()
         .find(|e| e.out_cluster_list.contains(&CLUSTER))
@@ -108,7 +108,7 @@ fn ota_endpoint(dev: &DeviceRecord) -> Result<u8> {
         })
 }
 
-async fn next_frame(
+pub(super) async fn next_frame(
     rx: &mut mpsc::UnboundedReceiver<OtaFrame>,
     commands: &[u8],
     timeout: Duration,
@@ -125,12 +125,6 @@ async fn next_frame(
     tokio::time::timeout(timeout, wait)
         .await
         .map_err(|_| anyhow!("timeout"))?
-}
-
-fn merge(a: &mut Json, b: Json) {
-    if let (Json::Object(a), Json::Object(b)) = (a, b) {
-        a.extend(b);
-    }
 }
 
 impl<C: DeviceIo> Ota<C> {
@@ -457,486 +451,5 @@ impl<C: DeviceIo> Ota<C> {
     async fn load_image(&self, location: &str, sha512: Option<&str>) -> Result<Image> {
         let bytes = index::fetch(&self.data_dir, location).await?;
         parse_image(validate_firmware(&bytes, sha512)?)
-    }
-
-    /// `updateOta` + zigbee2mqtt `#update`: returns `(from, to)` file versions, `to` is `None` when
-    /// no image is available.
-    async fn update(
-        &self,
-        ieee: &str,
-        source: &Source,
-        mut settings: DataSettings,
-        rx: &mut mpsc::UnboundedReceiver<OtaFrame>,
-    ) -> Result<(u32, Option<u32>)> {
-        let dev = self.device(ieee)?;
-        let name = self.io.friendly_name(ieee);
-        let extra = self
-            .io
-            .definition_for(&dev)
-            .and_then(|d| d.ota.clone())
-            .unwrap_or_default();
-        let endpoint = ota_endpoint(&dev)?;
-        let (current, query) = self.notify(&dev, endpoint, rx).await?;
-
-        let mut image = None;
-        let mut available = false;
-        match source.url.as_deref().filter(|u| !u.ends_with(".json")) {
-            // an image file
-            Some(url) => match self.load_image(url, None).await {
-                Ok(i) => {
-                    available = if source.downgrade {
-                        current.file_version > i.file_version
-                    } else {
-                        current.file_version < i.file_version
-                    };
-                    image = Some(i);
-                }
-                Err(e) => tracing::error!(
-                    "Failed to parse OTA image from '{url}' for {ieee}, aborting ({e:#})"
-                ),
-            },
-            // an index (zigbee-OTA, or `url`)
-            None => match self.check_current(source, &current, &dev, &extra).await {
-                Ok(Check {
-                    available: true,
-                    meta: Some(meta),
-                    ..
-                }) => match self.load_image(&meta.url, meta.sha512.as_deref()).await {
-                    Ok(i) => {
-                        available = true;
-                        image = Some(i);
-                    }
-                    Err(e) => {
-                        tracing::error!("Failed to parse OTA image for {ieee}, aborting ({e:#})")
-                    }
-                },
-                Ok(_) => tracing::info!(
-                    "No OTA {} image currently available for {ieee}",
-                    if source.downgrade {
-                        "downgrade"
-                    } else {
-                        "upgrade"
-                    }
-                ),
-                Err(e) => {
-                    let _ = self
-                        .send(
-                            &dev,
-                            query.endpoint,
-                            cmd::QUERY_NEXT_IMAGE_RESPONSE,
-                            Some(query.tsn),
-                            vec![status::NO_IMAGE_AVAILABLE],
-                        )
-                        .await;
-                    return Err(e);
-                }
-            },
-        }
-
-        // reply to the query; with an image this starts the block requests
-        let reply = match (&image, available) {
-            (Some(i), true) => {
-                let mut p = vec![status::SUCCESS];
-                p.extend_from_slice(&i.manufacturer_code.to_le_bytes());
-                p.extend_from_slice(&i.image_type.to_le_bytes());
-                p.extend_from_slice(&i.file_version.to_le_bytes());
-                p.extend_from_slice(&i.total_size.to_le_bytes());
-                p
-            }
-            _ => vec![status::NO_IMAGE_AVAILABLE],
-        };
-        self.send(
-            &dev,
-            query.endpoint,
-            cmd::QUERY_NEXT_IMAGE_RESPONSE,
-            Some(query.tsn),
-            reply,
-        )
-        .await?;
-        let (Some(image), true) = (image, available) else {
-            self.publish_update(
-                ieee,
-                UpdateState::Checked(&Check {
-                    available: false,
-                    current,
-                    meta: None,
-                }),
-                None,
-                None,
-            );
-            return Ok((current.file_version, None));
-        };
-
-        // OtaSession: vendor specific timeouts
-        match image.manufacturer_code {
-            manufacturer::BOSCH => settings.request_timeout = Duration::from_secs(3600),
-            manufacturer::LEGRAND => settings.request_timeout = Duration::from_secs(30 * 60),
-            manufacturer::COOLKIT if image.image_type == 8199 => {
-                settings.request_timeout = Duration::from_secs(3600)
-            }
-            _ => {}
-        }
-        if settings.request_timeout.is_zero() {
-            settings.request_timeout = Duration::from_millis(150_000);
-        }
-        if settings.base_size == 0 {
-            settings.base_size = 50;
-        }
-        let blocks = image.total_size.div_ceil(u32::from(settings.base_size));
-        let per_sec = if settings.response_delay.is_zero() {
-            20.0
-        } else {
-            1000.0 / settings.response_delay.as_millis() as f64
-        };
-        let estimate = f64::from(blocks) / per_sec;
-        tracing::info!(
-            "OTA update of '{name}' estimated at {estimate:.0} seconds ({blocks} chunks, {per_sec:.2} per second)"
-        );
-        self.publish_update(ieee, UpdateState::Updating, Some(0.0), Some(estimate));
-
-        let started = Instant::now();
-        let mut last_block = Instant::now() - settings.response_delay;
-        let mut last_progress = Instant::now();
-        let end = loop {
-            let frame = next_frame(rx, &[cmd::IMAGE_BLOCK_REQUEST, cmd::IMAGE_PAGE_REQUEST, cmd::UPGRADE_END_REQUEST], settings.request_timeout)
-                .await
-                .map_err(|e| anyhow!("Device {ieee} did not start/finish firmware download after being notified. ({e})"))?;
-            if frame.command == cmd::UPGRADE_END_REQUEST {
-                break frame;
-            }
-            let req = BlockRequest::parse(frame.command, &frame.payload)?;
-            let page_size = u32::from(req.page_size);
-            let mut page_offset = 0;
-            loop {
-                // throttle
-                let wait = settings.response_delay.saturating_sub(last_block.elapsed());
-                if !wait.is_zero() {
-                    tokio::time::sleep(wait).await;
-                }
-                last_block = Instant::now();
-                if self.abort.lock().expect("poisoned").contains(ieee) {
-                    let _ = self
-                        .send(
-                            &dev,
-                            frame.endpoint,
-                            cmd::IMAGE_BLOCK_RESPONSE,
-                            Some(frame.tsn),
-                            vec![status::ABORT],
-                        )
-                        .await;
-                    bail!("OTA for device {ieee} was aborted");
-                }
-                let (offset, data) =
-                    block(&image, &req, page_offset, page_size, settings.base_size);
-                match self
-                    .send(
-                        &dev,
-                        frame.endpoint,
-                        cmd::IMAGE_BLOCK_RESPONSE,
-                        Some(frame.tsn),
-                        block_response(&req, offset, &data),
-                    )
-                    .await
-                {
-                    Ok(()) => page_offset += data.len() as u32,
-                    Err(e) => tracing::debug!("Image block response failed for {ieee}: {e:#}"),
-                }
-                if last_progress.elapsed() > Duration::from_secs(30) {
-                    let bytes_per_sec =
-                        f64::from(req.file_offset) / started.elapsed().as_secs_f64();
-                    if bytes_per_sec > 0.0 {
-                        let percent = (f64::from(req.file_offset) / f64::from(image.total_size)
-                            * 10_000.0)
-                            .round()
-                            / 100.0;
-                        let remaining =
-                            f64::from(image.total_size - req.file_offset.min(image.total_size))
-                                / bytes_per_sec;
-                        tracing::info!(
-                            "OTA update of '{name}' at {percent}%, {remaining:.0} seconds remaining"
-                        );
-                        self.publish_update(
-                            ieee,
-                            UpdateState::Updating,
-                            Some(percent),
-                            Some(remaining),
-                        );
-                    }
-                    last_progress = Instant::now();
-                }
-                if page_size == 0 || page_offset >= page_size || data.is_empty() {
-                    break;
-                }
-            }
-        };
-
-        let end_status = Reader::new(&end.payload).u8().unwrap_or(0xff);
-        if end_status != status::SUCCESS {
-            // the server sends a default response (success) and waits for the client to restart
-            let _ = self
-                .io
-                .send_default_response(
-                    dev.nwk_addr,
-                    end.endpoint,
-                    CLUSTER,
-                    cmd::UPGRADE_END_REQUEST,
-                    end.tsn,
-                )
-                .await;
-            bail!("OTA update of {ieee} failed with reason: {end_status:#04x}");
-        }
-        let mut p = image.manufacturer_code.to_le_bytes().to_vec();
-        p.extend_from_slice(&image.image_type.to_le_bytes());
-        p.extend_from_slice(&image.file_version.to_le_bytes());
-        // currentTime 0: the device uses upgradeTime as an offset
-        p.extend_from_slice(&0u32.to_le_bytes());
-        p.extend_from_slice(&1u32.to_le_bytes());
-        let (tx, announced) = oneshot::channel();
-        self.announce
-            .lock()
-            .expect("poisoned")
-            .insert(ieee.to_string(), tx);
-        self.send(
-            &dev,
-            end.endpoint,
-            cmd::UPGRADE_END_RESPONSE,
-            Some(end.tsn),
-            p,
-        )
-        .await
-        .context("OTA upgrade end response failed")?;
-        self.publish_update(ieee, UpdateState::Updating, Some(100.0), Some(0.0));
-        tracing::info!(
-            "Update of '{name}' successful ({} seconds). Waiting for device announce...",
-            started.elapsed().as_secs()
-        );
-        if tokio::time::timeout(Duration::from_secs(120), announced)
-            .await
-            .is_err()
-        {
-            tracing::debug!(
-                "Timed out waiting for device announce for {ieee}, OTA update considered finished."
-            );
-        }
-        self.announce.lock().expect("poisoned").remove(ieee);
-        let to = Current {
-            file_version: image.file_version,
-            image_type: image.image_type,
-            manufacturer_code: image.manufacturer_code,
-            ..current
-        };
-        self.publish_update(
-            ieee,
-            UpdateState::Checked(&Check {
-                available: false,
-                current: to,
-                meta: None,
-            }),
-            None,
-            None,
-        );
-        tracing::info!(
-            "Device '{name}' was OTA updated from '{}' to '{}'",
-            current.file_version,
-            image.file_version
-        );
-
-        // new firmware can bring new features: re-interview and re-configure like a new device
-        self.io.update_device(ieee, |d| d.meta.remove("configured"));
-        let (io, id) = (self.io.clone(), ieee.to_string());
-        tokio::spawn(async move {
-            tokio::time::sleep(Duration::from_secs(5)).await;
-            io.reinterview(&id);
-        });
-        Ok((current.file_version, Some(image.file_version)))
-    }
-
-    /// `swBuildId` / `dateCode` (read from the device, cached in the database).
-    async fn read_build_id(&self, ieee: &str) -> Json {
-        let read = Action::Zcl(ZclAction::Read {
-            endpoint: None,
-            cluster: "genBasic".into(),
-            attributes: vec!["dateCode".into(), "swBuildId".into()],
-            manufacturer_code: None,
-        });
-        if self.io.execute(ieee, &read).await.is_err() {
-            return json!({});
-        }
-        self.io
-            .update_device(ieee, |d| {
-                let get = |a: &str| {
-                    d.endpoints
-                        .values()
-                        .find_map(|e| e.cached_attribute("genBasic", a))
-                        .and_then(Json::as_str)
-                        .map(String::from)
-                };
-                let (sw, date) = (get("swBuildId"), get("dateCode"));
-                if sw.is_some() {
-                    d.sw_build_id.clone_from(&sw);
-                }
-                if date.is_some() {
-                    d.date_code.clone_from(&date);
-                }
-                json!({"software_build_id": sw, "date_code": date})
-            })
-            .unwrap_or_else(|| json!({}))
-    }
-
-    /// `bridge/request/device/ota_update/{check,update}[/downgrade|/abort]` for the device `ieee`
-    /// (`id` as given in the request).
-    pub async fn handle_request(
-        &self,
-        name: &str,
-        ieee: &str,
-        id: &str,
-        payload: &Json,
-    ) -> Result<Json> {
-        let mut parts = name.trim_start_matches("device/ota_update/").split('/');
-        let kind = parts.next().unwrap_or_default();
-        let modifier = parts.next();
-        let (downgrade, abort) = (modifier == Some("downgrade"), modifier == Some("abort"));
-        let dev = self
-            .io
-            .device(ieee)
-            .ok_or_else(|| anyhow!("Device '{id}' does not exist"))?;
-        let device_name = self.io.friendly_name(ieee);
-        let field = |k: &str| payload.get(k).filter(|v| !v.is_null());
-        let supports_ota = self
-            .io
-            .definition_for(&dev)
-            .is_some_and(|d| d.ota.is_some());
-
-        if self.in_progress(ieee) {
-            if kind == "update" && abort {
-                self.abort
-                    .lock()
-                    .expect("poisoned")
-                    .insert(ieee.to_string());
-                self.publish_update(ieee, UpdateState::Available, None, None);
-                return Ok(json!({"id": id}));
-            }
-            bail!("OTA update or check for update already in progress for '{device_name}'");
-        }
-        match kind {
-            "check" => {
-                let source = Source {
-                    url: field("url").and_then(Json::as_str).map(String::from),
-                    downgrade,
-                };
-                if source.url.is_none() && !supports_ota {
-                    bail!("Device '{device_name}' does not support OTA updates");
-                }
-                let (_busy, mut rx) = self.busy(ieee).ok_or_else(|| {
-                    anyhow!(
-                        "OTA update or check for update already in progress for '{device_name}'"
-                    )
-                })?;
-                tracing::info!("Checking if OTA update available for '{device_name}'");
-                let result = self.check(ieee, &source, &mut rx).await.map_err(|e| {
-                    anyhow!("Failed to check if OTA update available for '{device_name}' ({e:#})")
-                })?;
-                tracing::info!(
-                    "{}OTA update available for '{device_name}'",
-                    if result.available { "" } else { "No " }
-                );
-                self.publish_update(ieee, UpdateState::Checked(&result), None, None);
-                self.last_checked
-                    .lock()
-                    .expect("poisoned")
-                    .insert(ieee.to_string(), now_ms());
-                Ok(json!({
-                    "id": id,
-                    "update_available": result.available,
-                    "downgrade": downgrade,
-                    "source": result.meta.as_ref().map(|m| m.url.clone()),
-                    "release_notes": result.meta.as_ref().and_then(|m| m.release_notes.clone()),
-                }))
-            }
-            "update" => {
-                if abort {
-                    bail!("No OTA in progress to abort for device '{device_name}'");
-                }
-                let mut source = Source {
-                    url: None,
-                    downgrade,
-                };
-                let s = &self.settings;
-                let ms = |k: &str, default: u64| {
-                    Duration::from_millis(
-                        field(k)
-                            .and_then(Json::as_u64)
-                            .filter(|v| *v > 0)
-                            .unwrap_or(default),
-                    )
-                };
-                let settings = DataSettings {
-                    request_timeout: ms(
-                        "image_block_request_timeout",
-                        s.image_block_request_timeout,
-                    ),
-                    response_delay: ms("image_block_response_delay", s.image_block_response_delay),
-                    base_size: field("default_maximum_data_size")
-                        .and_then(Json::as_u64)
-                        .filter(|v| *v > 0)
-                        .map_or(s.default_maximum_data_size, |v| v.min(255) as u8),
-                };
-                if let Some(hex) = field("hex") {
-                    let data = hex
-                        .get("data")
-                        .and_then(Json::as_str)
-                        .ok_or_else(|| anyhow!("Invalid payload"))?;
-                    let file_name = hex
-                        .get("file_name")
-                        .and_then(Json::as_str)
-                        .map_or_else(|| format!("{ieee}_{}", now_ms()), String::from);
-                    let dir = self.data_dir.join("ota");
-                    std::fs::create_dir_all(&dir)?;
-                    let path = dir.join(
-                        Path::new(&file_name)
-                            .file_name()
-                            .ok_or_else(|| anyhow!("invalid file_name"))?,
-                    );
-                    std::fs::write(&path, hex::decode(data).context("invalid hex data")?)?;
-                    source.url = Some(path.to_string_lossy().into_owned());
-                } else if let Some(url) = field("url").and_then(Json::as_str) {
-                    source.url = Some(url.into());
-                } else if !supports_ota {
-                    bail!("Device '{device_name}' does not support OTA updates");
-                }
-                let (_busy, mut rx) = self.busy(ieee).ok_or_else(|| {
-                    anyhow!(
-                        "OTA update or check for update already in progress for '{device_name}'"
-                    )
-                })?;
-                tracing::info!(
-                    "OTA updating '{device_name}' to {} firmware",
-                    if downgrade { "previous" } else { "latest" }
-                );
-                let from_build = self.read_build_id(ieee).await;
-                match self.update(ieee, &source, settings, &mut rx).await {
-                    Ok((from, Some(to))) => {
-                        tracing::info!("Finished update of '{device_name}'");
-                        let mut from_json = json!({"file_version": from});
-                        let mut to_json = json!({"file_version": to});
-                        merge(&mut from_json, from_build);
-                        merge(&mut to_json, self.read_build_id(ieee).await);
-                        Ok(json!({"id": id, "from": from_json, "to": to_json}))
-                    }
-                    Ok((_, None)) => {
-                        bail!("Update of '{device_name}' failed (No image currently available)")
-                    }
-                    Err(e) => {
-                        self.publish_update(ieee, UpdateState::Available, None, None);
-                        tracing::debug!("OTA update of '{device_name}' failed ({e:#})");
-                        bail!("OTA update of '{device_name}' failed ({e:#})")
-                    }
-                }
-            }
-            "schedule" | "unschedule" => {
-                bail!("Scheduled OTA updates are not supported, use 'device/ota_update/update'")
-            }
-            other => bail!("Unknown OTA request '{other}'"),
-        }
     }
 }

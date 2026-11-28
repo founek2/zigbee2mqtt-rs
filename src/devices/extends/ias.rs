@@ -1,0 +1,129 @@
+//! `m.iasZoneAlarm()`
+
+use std::sync::Arc;
+
+use anyhow::{Result, bail};
+use serde_json::json;
+
+use crate::devices::converters::fz;
+use crate::devices::exposes::{Expose, access};
+use crate::devices::{Extend, Payload};
+
+/// `IAS_EXPOSE_LOOKUP` subset.
+fn ias_expose(name: &str) -> Result<Expose> {
+    let b = |n: &str, d: &str| {
+        Expose::binary(n, access::STATE, json!(true), json!(false)).with_description(d)
+    };
+    Ok(match name {
+        "contact" => Expose::binary("contact", access::STATE, json!(false), json!(true))
+            .with_description("Indicates whether the device is opened or closed"),
+        "occupancy" => b(
+            "occupancy",
+            "Indicates whether the device detected occupancy",
+        ),
+        "water_leak" => b(
+            "water_leak",
+            "Indicates whether the device detected a water leak",
+        ),
+        "smoke" => b("smoke", "Indicates whether the device detected smoke"),
+        "vibration" => b(
+            "vibration",
+            "Indicates whether the device detected vibration",
+        ),
+        "tamper" => {
+            b("tamper", "Indicates whether the device is tampered").with_category("diagnostic")
+        }
+        "battery_low" => b(
+            "battery_low",
+            "Indicates whether the battery of the device is almost empty",
+        )
+        .with_category("diagnostic"),
+        "trouble" => b(
+            "trouble",
+            "Indicates whether the device is currently having trouble",
+        )
+        .with_category("diagnostic"),
+        other => bail!("unsupported IAS zone attribute '{other}'"),
+    })
+}
+
+/// `m.iasZoneAlarm()` (without alarm timeouts).
+pub fn ias_zone_alarm(zone_type: &str, zone_attributes: Vec<String>) -> Result<Extend> {
+    let both = zone_attributes.iter().any(|a| a == "alarm_1")
+        && zone_attributes.iter().any(|a| a == "alarm_2");
+    let mut exposes = vec![];
+    let (alarm1, alarm2) = if both {
+        let base = ias_expose(zone_type)?;
+        let desc = base.description.clone().unwrap_or_default();
+        for n in ["alarm_1", "alarm_2"] {
+            exposes.push(
+                Expose::binary(
+                    &format!("{zone_type}_{n}"),
+                    access::STATE,
+                    json!(true),
+                    json!(false),
+                )
+                .with_description(&format!("{desc} ({n})")),
+            );
+        }
+        (
+            format!("{zone_type}_alarm_1"),
+            format!("{zone_type}_alarm_2"),
+        )
+    } else {
+        exposes.push(ias_expose(zone_type)?);
+        (zone_type.to_string(), zone_type.to_string())
+    };
+    for a in &zone_attributes {
+        if a != "alarm_1" && a != "alarm_2" {
+            exposes.push(ias_expose(a)?);
+        }
+    }
+    let invert = zone_type == "contact";
+    let attrs = zone_attributes.clone();
+    let from_zigbee = vec![fz(
+        "ssIasZone",
+        &[
+            "commandStatusChangeNotification",
+            "attributeReport",
+            "readResponse",
+        ],
+        vec![],
+        Arc::new(move |msg, _| {
+            let status = msg
+                .data
+                .get("zonestatus")
+                .or_else(|| msg.data.get("zoneStatus"))?
+                .as_u64()?;
+            let bit = |n: u32| status & (1 << n) != 0;
+            let mut p = Payload::new();
+            let has = |n: &str| attrs.iter().any(|a| a == n);
+            if has("alarm_1") {
+                p.insert(alarm1.clone(), json!(bit(0) != invert));
+            }
+            if has("alarm_2") {
+                p.insert(alarm2.clone(), json!(bit(1) != invert));
+            }
+            for (name, n) in [
+                ("tamper", 2),
+                ("battery_low", 3),
+                ("supervision_reports", 4),
+                ("restore_reports", 5),
+                ("trouble", 6),
+                ("ac_status", 7),
+                ("test", 8),
+                ("battery_defect", 9),
+            ] {
+                if has(name) {
+                    p.insert(name.into(), json!(bit(n)));
+                }
+            }
+            Some(p)
+        }),
+    )];
+    Ok(Extend {
+        exposes,
+        from_zigbee,
+        ..Default::default()
+    })
+}

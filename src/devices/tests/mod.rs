@@ -1,0 +1,192 @@
+use std::path::Path;
+
+use serde_json::Value as Json;
+
+use std::sync::Arc;
+
+use super::*;
+use crate::database::DeviceRecord;
+
+mod aqara;
+mod extends;
+mod lidl;
+mod multi_endpoint;
+mod nous;
+mod registry;
+mod shelly;
+mod sonoff;
+mod tuya;
+
+pub(super) fn registry() -> Registry {
+    Registry::load_dir(&Path::new(env!("CARGO_MANIFEST_DIR")).join("devices"))
+        .expect("device scripts load")
+}
+
+pub(super) fn device(model_id: &str) -> DeviceRecord {
+    DeviceRecord {
+        id: 2,
+        device_type: "Router".into(),
+        ieee_addr: "0x00158d0001234567".into(),
+        nwk_addr: 0x1234,
+        model_id: Some(model_id.into()),
+        ..Default::default()
+    }
+}
+
+pub(super) fn msg(cluster: &str, msg_type: &str, data: Json) -> ZclMessage {
+    ZclMessage {
+        cluster: cluster.into(),
+        msg_type: msg_type.into(),
+        endpoint: 1,
+        data: data.as_object().cloned().unwrap_or_default(),
+        linkquality: 100,
+        tsn: 1,
+    }
+}
+
+pub(super) fn convert(reg: &Registry, def: &Definition, dev: &DeviceRecord, m: ZclMessage) -> Json {
+    let meta = Meta {
+        store: reg.store(),
+        endpoint_name: None,
+        endpoints: &def.endpoints,
+        model: &def.model,
+        device: dev,
+        options: &Payload::new(),
+        state: &Payload::new(),
+        message: &Payload::new(),
+    };
+    Json::Object(reg.convert_from_zigbee(def, &m, &meta))
+}
+
+pub(super) fn tuya_device(model_id: &str, manufacturer: &str) -> DeviceRecord {
+    DeviceRecord {
+        manuf_name: Some(manufacturer.into()),
+        ..device(model_id)
+    }
+}
+
+pub(super) fn names(list: &Json) -> Vec<&str> {
+    list.as_array()
+        .unwrap()
+        .iter()
+        .map(|e| {
+            e.get("name")
+                .and_then(Json::as_str)
+                .unwrap_or_else(|| e["type"].as_str().unwrap())
+        })
+        .collect()
+}
+
+pub(super) fn native_read(cluster: &str, attrs: &[&str]) -> Action {
+    Action::Zcl(ZclAction::Read {
+        endpoint: None,
+        cluster: cluster.into(),
+        attributes: attrs.iter().map(|a| a.to_string()).collect(),
+        manufacturer_code: None,
+    })
+}
+
+pub(super) fn data(j: Json) -> Payload {
+    j.as_object().cloned().unwrap()
+}
+
+pub(super) fn set_with(
+    reg: &Registry,
+    def: &Definition,
+    dev: &DeviceRecord,
+    state: Json,
+    message: Json,
+    key: &str,
+) -> anyhow::Result<SetResult> {
+    let (state, message) = (data(state), data(message));
+    let meta = Meta {
+        store: reg.store(),
+        endpoint_name: None,
+        endpoints: &def.endpoints,
+        model: &def.model,
+        device: dev,
+        options: &Payload::new(),
+        state: &state,
+        message: &message,
+    };
+    let value = message[key].clone();
+    let index = reg.find_converter(def, key).expect("converter");
+    reg.run_set(def, index, key, &value, &meta)
+}
+
+/// Configure steps with the per endpoint loops (`ForEachEndpoint`) unrolled.
+pub(super) fn flat_configure(def: &Definition) -> Vec<Action> {
+    fn flat(a: &Action, out: &mut Vec<Action>) {
+        match a {
+            Action::ForEachEndpoint { actions, .. } => {
+                for a in actions {
+                    flat(a, out);
+                }
+            }
+            other => out.push(other.clone()),
+        }
+    }
+    let mut out = vec![];
+    for a in &def.configure {
+        flat(a, &mut out);
+    }
+    out
+}
+
+pub(super) fn command_of(a: &Action) -> (&str, u8, &[u8]) {
+    match a {
+        Action::Zcl(ZclAction::Command {
+            cluster,
+            command,
+            payload,
+            ..
+        }) => (cluster.as_str(), *command, payload.as_slice()),
+        other => panic!("not a command: {other:?}"),
+    }
+}
+
+/// A Shelly device with its own IEEE address (the duplicate-message store is process wide).
+pub(super) fn shelly_device(model_id: &str, ieee: &str) -> DeviceRecord {
+    DeviceRecord {
+        ieee_addr: ieee.into(),
+        manuf_name: Some("Shelly".into()),
+        ..device(model_id)
+    }
+}
+
+pub(super) fn cmd(cluster: &str, msg_type: &str, endpoint: u8, tsn: u8, data: Json) -> ZclMessage {
+    ZclMessage {
+        endpoint,
+        tsn,
+        ..msg(cluster, msg_type, data)
+    }
+}
+
+/// The inner ZCL action of a Shelly action (endpoint 239, profile 0xC001).
+pub(super) fn shelly_zcl(a: &Action) -> &ZclAction {
+    let a = match a {
+        Action::Optional(inner) => inner,
+        other => other,
+    };
+    match a {
+        Action::WithProfile { profile, action } => {
+            assert_eq!(*profile, 0xc001);
+            action
+        }
+        other => panic!("not a Shelly profile action: {other:?}"),
+    }
+}
+
+/// A device with these endpoints (`(id, input clusters, output clusters)`).
+pub(super) fn with_endpoints(
+    mut dev: DeviceRecord,
+    endpoints: &[(u8, &[u16], &[u16])],
+) -> DeviceRecord {
+    dev.ep_list = endpoints.iter().map(|e| e.0).collect();
+    for (id, input, output) in endpoints {
+        let ep = dev.endpoint_mut(*id);
+        ep.in_cluster_list = input.to_vec();
+        ep.out_cluster_list = output.to_vec();
+    }
+    dev
+}

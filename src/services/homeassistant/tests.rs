@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use serde_json::{Value as Json, json};
+use serde_json::{Map, Value as Json, json};
 
 use super::*;
 use crate::bus::Published;
@@ -41,6 +41,13 @@ fn record(ieee: &str, model_id: &str, manufacturer: &str) -> String {
     .to_string()
 }
 
+/// Short delays for the tests.
+const TIMINGS: Timings = Timings {
+    discover_wait: Duration::from_millis(100),
+    online_republish_delay: Duration::from_millis(50),
+    clear_wait: Duration::from_millis(10),
+};
+
 struct Setup {
     controller: Arc<Controller>,
     bus: Arc<Bus>,
@@ -68,9 +75,10 @@ fn setup(name: &str, config: &str, records: &[String]) -> Setup {
 
 impl Setup {
     fn spawn(&self) -> Arc<HomeAssistant> {
-        let options = self
-            .controller
-            .read(|v| Options::from_settings(&v.config.settings, "2.14.3"));
+        let options = self.controller.read(|v| Options {
+            timings: TIMINGS,
+            ..Options::from_settings(&v.config.settings, "2.14.3")
+        });
         HomeAssistant::spawn(
             self.controller.clone(),
             self.bus.clone(),
@@ -100,7 +108,7 @@ impl Setup {
 }
 
 async fn wait() {
-    tokio::time::sleep(DISCOVER_WAIT + Duration::from_millis(100)).await;
+    tokio::time::sleep(TIMINGS.discover_wait + Duration::from_millis(100)).await;
 }
 
 fn find(published: &[(String, String)], topic: &str) -> Option<Json> {
@@ -401,7 +409,7 @@ async fn home_assistant_coming_online_republishes_states() {
     while events.try_recv().is_ok() {}
     s.bus
         .receive_external("homeassistant/status", "online".into());
-    tokio::time::sleep(ONLINE_REPUBLISH_DELAY + Duration::from_millis(100)).await;
+    tokio::time::sleep(TIMINGS.online_republish_delay + Duration::from_millis(100)).await;
     let bridge_state = s
         .drain()
         .into_iter()
@@ -428,7 +436,7 @@ async fn rename_with_homeassistant_rename_clears_first() {
     wait().await;
     s.drain();
     s.controller.rename_device(PLUG, "kitchen", true).unwrap();
-    tokio::time::sleep(CLEAR_WAIT + Duration::from_millis(100)).await;
+    tokio::time::sleep(TIMINGS.clear_wait + Duration::from_millis(100)).await;
     let published = s.external();
     let topic = format!("homeassistant/switch/{PLUG}/switch/config");
     let cleared = published

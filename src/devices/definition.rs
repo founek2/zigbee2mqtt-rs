@@ -1,0 +1,328 @@
+//! A device definition: model, fingerprints, converters, exposes, configure.
+
+use std::sync::Arc;
+
+use serde::{Deserialize, Serialize};
+use serde_json::{Value as Json, json};
+
+use crate::database::DeviceRecord;
+use crate::devices::Extend;
+use crate::devices::action::Action;
+use crate::devices::exposes::{self, Expose};
+use crate::devices::model::{DynamicExposes, EndpointNames, FromZigbee, Poll, Responder, ToZigbee};
+use crate::protocol::zcl::CustomCluster;
+
+/// herdsman-converters `Fingerprint` (the fields used by the supported devices).
+#[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
+pub struct Fingerprint {
+    pub model_id: Option<String>,
+    pub manufacturer_name: Option<String>,
+    /// `type`: `EndDevice`, `Router`
+    pub device_type: Option<String>,
+    pub endpoints: Option<Vec<FingerprintEndpoint>>,
+    pub priority: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
+pub struct FingerprintEndpoint {
+    pub id: Option<u8>,
+    pub profile_id: Option<u16>,
+    pub device_id: Option<u16>,
+    pub input_clusters: Option<Vec<u16>>,
+    pub output_clusters: Option<Vec<u16>>,
+}
+
+impl Fingerprint {
+    /// `isFingerprintMatch`
+    pub fn matches(&self, dev: &DeviceRecord) -> bool {
+        let eq = |f: &Option<String>, d: &Option<String>| {
+            f.as_deref().is_none_or(|f| d.as_deref() == Some(f))
+        };
+        let basic = eq(&self.model_id, &dev.model_id)
+            && eq(&self.manufacturer_name, &dev.manuf_name)
+            && self
+                .device_type
+                .as_deref()
+                .is_none_or(|t| dev.device_type == t);
+        let Some(endpoints) = &self.endpoints else {
+            return basic;
+        };
+        if !basic
+            || endpoints.iter().map(|e| e.id).collect::<Vec<_>>()
+                != dev.ep_list.iter().map(|e| Some(*e)).collect::<Vec<_>>()
+        {
+            return false;
+        }
+        endpoints.iter().all(|f| {
+            let d = f.id.and_then(|id| dev.endpoint(id));
+            f.device_id
+                .is_none_or(|v| d.is_some_and(|d| d.dev_id == Some(v)))
+                && f.profile_id
+                    .is_none_or(|v| d.is_some_and(|d| d.prof_id == Some(v)))
+                && f.input_clusters
+                    .as_ref()
+                    .is_none_or(|v| d.is_some_and(|d| &d.in_cluster_list == v))
+                && f.output_clusters
+                    .as_ref()
+                    .is_none_or(|v| d.is_some_and(|d| &d.out_cluster_list == v))
+        })
+    }
+}
+
+/// `whiteLabel` entry with a fingerprint: devices matching it are published with this model,
+/// vendor and description.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct WhiteLabel {
+    pub vendor: Option<String>,
+    pub model: String,
+    pub description: Option<String>,
+    pub fingerprint: Vec<Fingerprint>,
+}
+
+/// Where a definition comes from, published as `definition.source` in `bridge/devices`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Source {
+    /// The definitions shipped with this program (`--devices`).
+    #[default]
+    Native,
+    /// User supplied definitions (`--external-devices`), like zigbee2mqtt's external converters.
+    External,
+}
+
+impl Source {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Source::Native => "native",
+            Source::External => "external",
+        }
+    }
+}
+
+/// A device definition: the matching / naming metadata plus the shared body (converters,
+/// exposes, ...). A white label shares the body of its definition.
+#[derive(Clone)]
+pub struct Definition {
+    pub zigbee_model: Vec<String>,
+    pub fingerprint: Vec<Fingerprint>,
+    pub model: String,
+    pub vendor: String,
+    pub description: String,
+    pub white_label: Vec<WhiteLabel>,
+    pub source: Source,
+    pub body: Arc<DefinitionBody>,
+}
+
+impl std::ops::Deref for Definition {
+    type Target = DefinitionBody;
+    fn deref(&self) -> &DefinitionBody {
+        &self.body
+    }
+}
+
+#[derive(Clone, Default)]
+pub struct DefinitionBody {
+    pub exposes: Vec<Expose>,
+    pub options: Vec<Expose>,
+    pub from_zigbee: Vec<FromZigbee>,
+    pub to_zigbee: Vec<ToZigbee>,
+    pub configure: Vec<Action>,
+    pub responders: Vec<Responder>,
+    pub poll: Vec<Poll>,
+    pub custom_clusters: Vec<CustomCluster>,
+    pub dynamic_exposes: Vec<DynamicExposes>,
+    /// Endpoint names (`m.deviceEndpoints`)
+    pub endpoints: EndpointNames,
+    /// `forceDeviceType`
+    pub device_type: Option<String>,
+    /// OTA support (`ota: true` or extra metadata for matching images)
+    pub ota: Option<OtaExtraMetas>,
+}
+
+/// herdsman `OtaExtraMetas`: extra matching data when a vendor does not follow the spec.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct OtaExtraMetas {
+    pub manufacturer_name: Option<String>,
+    pub model_id: Option<String>,
+    pub ota_header_string: Option<String>,
+    pub hardware_version_min: Option<u16>,
+    pub hardware_version_max: Option<u16>,
+}
+
+impl DefinitionBody {
+    /// Port of herdsman-converters' `processExtensions` + `prepareDefinition`.
+    pub(super) fn finalize(mut self, extends: Vec<Extend>) -> Self {
+        for ext in extends {
+            self.exposes.extend(ext.exposes);
+            let index = self.exposes.len();
+            self.dynamic_exposes.extend(
+                ext.dynamic_exposes
+                    .into_iter()
+                    .map(|exposes| DynamicExposes { index, exposes }),
+            );
+            for c in ext.custom_clusters {
+                // deviceAddCustomCluster: a cluster with the same name gets the attributes added
+                match self.custom_clusters.iter_mut().find(|e| e.name == c.name) {
+                    Some(e) => e.attributes.extend(c.attributes),
+                    None => self.custom_clusters.push(c),
+                }
+            }
+            self.options.extend(ext.options);
+            self.from_zigbee.extend(ext.from_zigbee);
+            self.to_zigbee.extend(ext.to_zigbee);
+            self.configure.extend(ext.configure);
+            self.responders.extend(ext.responders);
+            self.poll.extend(ext.poll);
+            if let Some(endpoints) = ext.endpoints {
+                // `meta = Object.assign({}, ext.meta, meta)`: the definition's own meta wins
+                self.endpoints = EndpointNames {
+                    multi_endpoint: self.endpoints.multi_endpoint || endpoints.multi_endpoint,
+                    skip: if self.endpoints.skip.is_empty() {
+                        endpoints.skip
+                    } else {
+                        self.endpoints.skip.clone()
+                    },
+                    ..endpoints
+                };
+            }
+        }
+        // herdsman processExtensions: the static `action` exposes become one, appended last
+        // (actions of device dependent exposes stay where they are)
+        if self
+            .exposes
+            .iter()
+            .any(|e| e.name.as_deref() == Some("action"))
+        {
+            // device dependent exposes keep their place among the remaining static ones
+            for d in &mut self.dynamic_exposes {
+                d.index -= self.exposes[..d.index]
+                    .iter()
+                    .filter(|e| e.name.as_deref() == Some("action"))
+                    .count();
+            }
+            let mut values: Vec<Json> = vec![];
+            for e in self
+                .exposes
+                .iter()
+                .filter(|e| e.name.as_deref() == Some("action"))
+            {
+                if e.kind == "enum" {
+                    for v in e.values.iter().flatten() {
+                        let v = match v {
+                            Json::String(_) => v.clone(),
+                            other => json!(other.to_string()),
+                        };
+                        if !values.contains(&v) {
+                            values.push(v);
+                        }
+                    }
+                }
+            }
+            self.exposes.retain(|e| e.name.as_deref() != Some("action"));
+            self.exposes.push(exposes::presets::action(values));
+        }
+        let mut keys: Vec<String> = self.options.iter().filter_map(|o| o.name.clone()).collect();
+        // calibration / precision options derived from the exposes
+        let mut extra = vec![];
+        // herdsman: `exposes({isDummyDevice: true}, {})`
+        let all = Definition::exposes_of(&self, None);
+        for e in &all {
+            let Some(name) = e.name.as_deref() else {
+                continue;
+            };
+            if e.kind != "numeric" || keys.iter().any(|k| k == name) {
+                continue;
+            }
+            let Some(precision) = exposes::default_precision(name) else {
+                continue;
+            };
+            if name == "voltage" && e.unit.as_deref() == Some("mV") {
+                continue;
+            }
+            let kind = if exposes::is_percentual(name) {
+                "percentual"
+            } else {
+                "absolute"
+            };
+            extra.push(exposes::presets::calibration(name, kind).with_value_step(json!(0.1)));
+            if precision != 0 {
+                extra.push(exposes::presets::precision(name));
+            }
+            keys.push(name.to_string());
+        }
+        self.options.extend(extra);
+        // options contributed by converters (toZigbee first, like herdsman)
+        let converter_options: Vec<Expose> = self
+            .to_zigbee
+            .iter()
+            .flat_map(|t| t.options.clone())
+            .chain(self.from_zigbee.iter().flat_map(|f| f.options.clone()))
+            .collect();
+        for o in converter_options {
+            let name = o.name.clone().unwrap_or_default();
+            if !keys.contains(&name) {
+                keys.push(name);
+                self.options.push(o);
+            }
+        }
+        self
+    }
+}
+
+impl Definition {
+    /// The definition published for a device matching white label `w`.
+    pub fn with_white_label(&self, w: &WhiteLabel) -> Definition {
+        Definition {
+            model: w.model.clone(),
+            vendor: w.vendor.clone().unwrap_or_else(|| self.vendor.clone()),
+            description: w
+                .description
+                .clone()
+                .unwrap_or_else(|| self.description.clone()),
+            white_label: vec![],
+            ..self.clone()
+        }
+    }
+
+    /// Cluster / attribute names for devices of this definition.
+    pub fn clusters(&self) -> crate::protocol::zcl::Clusters<'_> {
+        crate::protocol::zcl::Clusters::new(&self.custom_clusters)
+    }
+
+    /// Exposes of a device; device dependent exposes are evaluated for `device` (`None`: like
+    /// herdsman's dummy device).
+    pub fn exposes_for(&self, device: Option<&DeviceRecord>) -> Vec<Expose> {
+        Self::exposes_of(&self.body, device)
+    }
+
+    /// Static exposes with the device dependent ones inserted (`None`: herdsman's dummy device).
+    fn exposes_of(body: &DefinitionBody, device: Option<&DeviceRecord>) -> Vec<Expose> {
+        let mut out = body.exposes.clone();
+        for d in body.dynamic_exposes.iter().rev() {
+            let items = (d.exposes)(device);
+            let at = d.index.min(out.len());
+            out.splice(at..at, items);
+        }
+        out
+    }
+
+    /// Exposes as published in `bridge/devices` (zigbee2mqtt appends `linkquality`).
+    pub fn exposes_with_linkquality(&self, device: Option<&DeviceRecord>) -> Vec<Expose> {
+        let mut e = self.exposes_for(device);
+        e.push(exposes::presets::linkquality());
+        e
+    }
+
+    /// The `definition` object of `bridge/devices`.
+    pub fn payload(&self, device: Option<&DeviceRecord>) -> Json {
+        json!({
+            "source": self.source.as_str(),
+            "model": self.model,
+            "vendor": self.vendor,
+            "description": self.description,
+            "exposes": self.exposes_with_linkquality(device),
+            "supports_ota": self.ota.is_some(),
+            "options": self.options,
+        })
+    }
+}

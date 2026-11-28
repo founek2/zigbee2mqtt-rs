@@ -13,16 +13,16 @@
 //! * [`transport`] — MQTT and the frontend WebSocket
 //! * [`app`] — wiring it all together
 
-pub mod adapter;
+pub(crate) mod adapter;
 pub mod app;
-pub mod bus;
-pub mod config;
-pub mod database;
-pub mod devices;
-pub mod herdsman;
-pub mod protocol;
-pub mod services;
-pub mod transport;
-pub mod types;
-pub mod util;
-pub mod z2m;
+pub(crate) mod bus;
+pub(crate) mod config;
+pub(crate) mod database;
+pub(crate) mod devices;
+pub(crate) mod herdsman;
+pub(crate) mod protocol;
+pub(crate) mod services;
+pub(crate) mod transport;
+pub(crate) mod types;
+pub(crate) mod util;
+pub(crate) mod z2m;

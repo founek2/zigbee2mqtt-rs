@@ -65,6 +65,7 @@ impl Controller {
             let name = inner.config.friendly_name(ieee);
             inner.db.remove(ieee);
             inner.states.remove(ieee);
+            self.registry.store().clear(ieee);
             inner.config.remove_device(ieee)?;
             name
         };

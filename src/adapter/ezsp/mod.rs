@@ -287,20 +287,6 @@ impl Adapter for EzspAdapter {
         ))
     }
 
-    fn send_zdo_broadcast<'a>(
-        &'a self,
-        destination: u16,
-        cluster: u16,
-        payload: &'a [u8],
-    ) -> BoxFuture<'a, Result<()>> {
-        Box::pin(EzspAdapter::send_zdo_broadcast(
-            self,
-            destination,
-            cluster,
-            payload,
-        ))
-    }
-
     fn permit_join(&self, seconds: u8) -> BoxFuture<'_, Result<()>> {
         Box::pin(EzspAdapter::permit_join(self, seconds))
     }

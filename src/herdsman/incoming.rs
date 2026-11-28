@@ -12,7 +12,7 @@ use crate::database::{DeviceRecord, interview};
 use crate::devices::{Definition, Meta, Payload, ZclMessage};
 use crate::protocol::zcl::{self, Frame, cmd};
 use crate::protocol::{ota, zdo};
-use crate::util::now_ms;
+use crate::util::{capitalize, now_ms};
 
 pub(super) const IAS_ZONE: u16 = 0x0500;
 pub(super) const IAS_ZONE_ID: u8 = 23;
@@ -215,6 +215,7 @@ impl Controller {
         };
         let empty = Payload::new();
         let meta = Meta {
+            store: self.registry.store(),
             endpoint_name: None,
             endpoints: &def.endpoints,
             model: &def.model,
@@ -309,6 +310,7 @@ impl Controller {
             }
             inner.db.remove(ieee);
             inner.states.remove(ieee);
+            self.registry.store().clear(ieee);
             inner.config.friendly_name(ieee)
         };
         tracing::info!("Device '{friendly_name}' left the network");
@@ -318,13 +320,6 @@ impl Controller {
         });
         self.emit(ControllerEvent::DevicesChanged);
     }
-}
-
-fn capitalize(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map_or_else(String::new, |f| {
-        f.to_uppercase().collect::<String>() + c.as_str()
-    })
 }
 
 /// Decodes the cluster specific commands the supported devices send.

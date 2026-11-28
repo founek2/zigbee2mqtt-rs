@@ -1,0 +1,297 @@
+//! Evaluating a script into [`Definition`]s.
+
+use std::path::Path;
+use std::sync::Arc;
+
+use anyhow::{Context, Result, anyhow, bail};
+use rhai::{Array, Dynamic, Engine, FnPtr, Map};
+
+use super::convert::{
+    cast_all, endpoint_map, flag, get_array, get_str, opt_u16, strings, u16_list,
+};
+use super::{Collector, DeviceExpose, ScriptExtend};
+use crate::devices::exposes::Expose;
+use crate::devices::{
+    Definition, DefinitionBody, Extend, Fingerprint, FingerprintEndpoint, FromZigbee, FzImpl,
+    GetImpl, Poll, ScriptFn, SetImpl, ToZigbee, WhiteLabel,
+};
+
+pub fn load_file(engine: &Engine, collector: &Collector, path: &Path) -> Result<Vec<Definition>> {
+    let text =
+        std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
+    load_source(engine, collector, &path.display().to_string(), &text)
+}
+
+/// Evaluates a definition script given as text; `label` names it in errors.
+pub fn load_source(
+    engine: &Engine,
+    collector: &Collector,
+    label: &str,
+    text: &str,
+) -> Result<Vec<Definition>> {
+    collector.lock().expect("poisoned").clear();
+    let ast = engine.compile(text).map_err(|e| anyhow!("{label}: {e}"))?;
+    engine.run_ast(&ast).map_err(|e| anyhow!("{label}: {e}"))?;
+    let raw = std::mem::take(&mut *collector.lock().expect("poisoned"));
+    // script converters only need the functions (closures are anonymous functions); the top
+    // level code, e.g. the large `device(#{..})` literal, is not kept
+    let ast = Arc::new(ast.clone_functions_only());
+    raw.into_iter()
+        .map(|m| parse_definition(m, &ast).with_context(|| label.to_string()))
+        .collect()
+}
+
+fn script_fn(d: Option<&Dynamic>, ast: &Arc<rhai::AST>) -> Option<ScriptFn> {
+    d.and_then(|d| d.clone().try_cast::<FnPtr>())
+        .map(|ptr| ScriptFn {
+            ptr,
+            ast: ast.clone(),
+        })
+}
+
+/// `[#{ model_id, manufacturer_name, type, endpoints: [#{ id, profile_id, device_id, input_clusters, output_clusters }], priority }]`
+fn fingerprints(items: Array) -> Result<Vec<Fingerprint>> {
+    items
+        .into_iter()
+        .map(|f| {
+            let f = f
+                .try_cast::<Map>()
+                .ok_or_else(|| anyhow!("fingerprint entries must be maps"))?;
+            let endpoints = f
+                .get("endpoints")
+                .and_then(|e| e.clone().into_array().ok())
+                .map(|eps| {
+                    eps.into_iter()
+                        .filter_map(|e| e.try_cast::<Map>())
+                        .map(|e| FingerprintEndpoint {
+                            id: opt_u16(&e, "id").and_then(|v| u8::try_from(v).ok()),
+                            profile_id: opt_u16(&e, "profile_id"),
+                            device_id: opt_u16(&e, "device_id"),
+                            input_clusters: u16_list(e.get("input_clusters")),
+                            output_clusters: u16_list(e.get("output_clusters")),
+                        })
+                        .collect()
+                });
+            Ok(Fingerprint {
+                model_id: f.get("model_id").map(ToString::to_string),
+                manufacturer_name: f.get("manufacturer_name").map(ToString::to_string),
+                device_type: f.get("type").map(ToString::to_string),
+                endpoints,
+                priority: f.get("priority").and_then(|p| p.as_int().ok()).unwrap_or(0),
+            })
+        })
+        .collect()
+}
+
+/// The parts of a definition or local extend (`extend(#{..})`): exposes, device dependent
+/// exposes, options, converters, configure steps and endpoint names.
+fn parse_extend(m: &Map, ast: &Arc<rhai::AST>) -> Result<Extend> {
+    let mut from_zigbee = vec![];
+    for item in get_array(m, "from_zigbee") {
+        if let Some(native) = item.clone().try_cast::<FromZigbee>() {
+            from_zigbee.push(native);
+            continue;
+        }
+        let Some(map) = item.try_cast::<Map>() else {
+            bail!("from_zigbee entries must be fz::* or maps")
+        };
+        from_zigbee.push(FromZigbee {
+            cluster: get_str(&map, "cluster")?,
+            types: map
+                .get("types")
+                .or_else(|| map.get("type"))
+                .map(strings)
+                .unwrap_or_default(),
+            options: cast_all(get_array(&map, "options"), "Expose")?,
+            convert: FzImpl::Script(
+                script_fn(map.get("convert"), ast)
+                    .ok_or_else(|| anyhow!("from_zigbee: 'convert' must be a function"))?,
+            ),
+        });
+    }
+
+    let mut to_zigbee = vec![];
+    for item in get_array(m, "to_zigbee") {
+        if let Some(native) = item.clone().try_cast::<ToZigbee>() {
+            to_zigbee.push(native);
+            continue;
+        }
+        let Some(map) = item.try_cast::<Map>() else {
+            bail!("to_zigbee entries must be tz::* or maps")
+        };
+        to_zigbee.push(ToZigbee {
+            keys: map
+                .get("key")
+                .or_else(|| map.get("keys"))
+                .map(strings)
+                .unwrap_or_default(),
+            options: cast_all(get_array(&map, "options"), "Expose")?,
+            set: script_fn(map.get("convert_set"), ast).map(SetImpl::Script),
+            get: script_fn(map.get("convert_get"), ast).map(GetImpl::Script),
+            endpoints: map.get("endpoints").map(strings),
+        });
+    }
+
+    let dynamic_exposes = match m.get("device_exposes") {
+        Some(d) => {
+            vec![device_exposes(d.clone().into_array().map_err(|t| {
+                anyhow!("device_exposes must be an array, got {t}")
+            })?)?]
+        }
+        None => vec![],
+    };
+    // `endpoint: (device) => ({..})` + `meta: {multiEndpoint, multiEndpointSkip}`
+    let endpoints = match m.get("endpoints") {
+        Some(e) => Some(crate::devices::EndpointNames {
+            map: endpoint_map(Some(e)).map_err(|e| anyhow!("{e}"))?,
+            existing_only: false,
+            multi_endpoint: flag(m, "multi_endpoint", false),
+            skip: m
+                .get("multi_endpoint_skip")
+                .map(strings)
+                .unwrap_or_default(),
+        }),
+        None if flag(m, "multi_endpoint", false) => Some(crate::devices::EndpointNames {
+            multi_endpoint: true,
+            skip: m
+                .get("multi_endpoint_skip")
+                .map(strings)
+                .unwrap_or_default(),
+            ..Default::default()
+        }),
+        None => None,
+    };
+    Ok(Extend {
+        exposes: cast_all(get_array(m, "exposes"), "Expose")?,
+        options: cast_all(get_array(m, "options"), "Expose")?,
+        from_zigbee,
+        to_zigbee,
+        configure: cast_all(get_array(m, "configure"), "Action")?,
+        dynamic_exposes,
+        endpoints,
+        ..Default::default()
+    })
+}
+
+/// `device_exposes: [..]` (herdsman `exposes: (device, options) => [..]`): exposes and
+/// `e::if_endpoints(..)` entries, evaluated per device.
+fn device_exposes(items: Array) -> Result<crate::devices::NativeExposes> {
+    let items: Vec<DeviceExpose> = items
+        .into_iter()
+        .map(|i| {
+            if let Some(e) = i.clone().try_cast::<Expose>() {
+                return Ok(DeviceExpose {
+                    exposes: vec![e],
+                    endpoints: vec![],
+                    dummy: true,
+                });
+            }
+            let t = i.type_name();
+            i.try_cast::<DeviceExpose>()
+                .ok_or_else(|| anyhow!("device_exposes entries must be exposes, got {t}"))
+        })
+        .collect::<Result<_>>()?;
+    Ok(Arc::new(move |device| {
+        items
+            .iter()
+            .filter(|i| i.applies(device))
+            .flat_map(|i| i.exposes.clone())
+            .collect()
+    }))
+}
+
+fn parse_definition(m: Map, ast: &Arc<rhai::AST>) -> Result<Definition> {
+    let fingerprint = fingerprints(get_array(&m, "fingerprint"))?;
+    let white_label = get_array(&m, "white_label")
+        .into_iter()
+        .filter_map(|w| w.try_cast::<Map>())
+        .map(|w| -> Result<WhiteLabel> {
+            Ok(WhiteLabel {
+                vendor: w.get("vendor").map(ToString::to_string),
+                model: get_str(&w, "model")?,
+                description: w.get("description").map(ToString::to_string),
+                fingerprint: fingerprints(get_array(&w, "fingerprint"))?,
+            })
+        })
+        .collect::<Result<Vec<_>>>()?;
+
+    let parts = parse_extend(&m, ast)?;
+
+    let poll = match m.get("poll") {
+        None => vec![],
+        Some(p) => {
+            let items = if p.is_array() {
+                p.clone().into_array().unwrap_or_default()
+            } else {
+                vec![p.clone()]
+            };
+            items
+                .into_iter()
+                .filter_map(|i| i.try_cast::<Map>())
+                .map(|p| -> Result<Poll> {
+                    Ok(Poll {
+                        interval_secs: p.get("interval").and_then(|v| v.as_int().ok()).unwrap_or(0),
+                        option: p.get("option").map(ToString::to_string),
+                        actions: cast_all(get_array(&p, "actions"), "Action")?,
+                    })
+                })
+                .collect::<Result<_>>()?
+        }
+    };
+
+    let index = parts.exposes.len();
+    let body = DefinitionBody {
+        exposes: parts.exposes,
+        options: parts.options,
+        from_zigbee: parts.from_zigbee,
+        to_zigbee: parts.to_zigbee,
+        configure: parts.configure,
+        responders: vec![],
+        poll,
+        custom_clusters: vec![],
+        dynamic_exposes: parts
+            .dynamic_exposes
+            .into_iter()
+            .map(|exposes| crate::devices::DynamicExposes { index, exposes })
+            .collect(),
+        endpoints: parts.endpoints.unwrap_or_default(),
+        device_type: m.get("device_type").map(ToString::to_string),
+        ota: match m.get("ota") {
+            Some(o) if o.as_bool() == Ok(true) => Some(crate::devices::OtaExtraMetas::default()),
+            Some(o) if o.is_map() => {
+                let o = o.clone().cast::<Map>();
+                let s = |k: &str| o.get(k).map(ToString::to_string);
+                Some(crate::devices::OtaExtraMetas {
+                    manufacturer_name: s("manufacturer_name"),
+                    model_id: s("model_id"),
+                    ota_header_string: s("ota_header_string"),
+                    hardware_version_min: opt_u16(&o, "hardware_version_min"),
+                    hardware_version_max: opt_u16(&o, "hardware_version_max"),
+                })
+            }
+            _ => None,
+        },
+    };
+    let extends = get_array(&m, "extend")
+        .into_iter()
+        .map(|item| {
+            if let Some(e) = item.clone().try_cast::<Extend>() {
+                return Ok(e);
+            }
+            match item.try_cast::<ScriptExtend>() {
+                Some(ScriptExtend(map)) => parse_extend(&map, ast),
+                None => bail!("extend entries must be extends (on_off(), extend(#{{..}}), ...)"),
+            }
+        })
+        .collect::<Result<Vec<_>>>()?;
+    Ok(Definition {
+        zigbee_model: m.get("zigbee_model").map(strings).unwrap_or_default(),
+        fingerprint,
+        model: get_str(&m, "model")?,
+        vendor: get_str(&m, "vendor")?,
+        description: get_str(&m, "description")?,
+        white_label,
+        source: crate::devices::Source::Native,
+        body: Arc::new(body.finalize(extends)),
+    })
+}

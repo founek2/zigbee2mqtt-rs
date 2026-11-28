@@ -1,7 +1,8 @@
 # zigbee-herdsman-converters → Rhai mapping
 
-The source of truth for what exists is `src/devices/script.rs` (registrations) and
-`src/devices/native.rs` / `src/devices/light.rs` / `src/devices/exposes.rs` (implementations). If
+The source of truth for what exists is `src/devices/script/` (registrations: `modules/` for
+`e::` / `fz::` / `tz::` / `zcl::` / vendor modules, `extend_fns.rs` for modern extends) and
+`src/devices/converters/`, `extends/`, `light/`, `vendors/`, `exposes.rs` (implementations). If
 something below disagrees with the code, the code wins. Grep `devices/` (`devices/<brand>/<device>.rhai`) for real examples.
 
 ## Contents
@@ -243,10 +244,10 @@ Clusters added with `custom_cluster` can be named.
 * Climate / cover / lock / fan exposes and their converters, groups, scenes, `meta.overrideHaDiscoveryPayload`.
 * Modern extends not in section 3 (e.g. `m.occupancy`, `m.illuminance`, `m.windowCovering`,
   `m.actionEnumLookup`, `m.ota`-only details): look for a
-  native equivalent first (`grep -n "pub fn" src/devices/native.rs`). Otherwise compose it from
+  native equivalent first (`grep -rn "pub fn" src/devices/converters src/devices/extends src/devices/vendors`). Otherwise compose it from
   `fz::`/`tz::`/script converters and `zcl::` actions so the exposes match, or add a native extend
-  in Rust (`src/devices/native.rs`, registered in `register_extends` in `src/devices/script.rs`,
-  with a test in `src/devices/tests.rs`).
+  in Rust (`src/devices/extends/`, registered in `register_extends` in
+  `src/devices/script/extend_fns.rs`, with a test in `src/devices/tests/`).
 
 ## 8. Rhai pitfalls
 

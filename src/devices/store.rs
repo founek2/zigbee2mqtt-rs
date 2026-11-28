@@ -1,0 +1,146 @@
+//! Converter state kept between messages, per device (herdsman-converters `globalStore`).
+//!
+//! The registry owns one [`DeviceStore`]; converters reach it through [`super::Meta::store`],
+//! and the controller clears a device's entry when the device leaves or is removed.
+
+use std::any::Any;
+use std::collections::HashMap;
+use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, Instant};
+
+type Values = HashMap<&'static str, Box<dyn Any + Send>>;
+
+/// Typed values per device (IEEE address) and key.
+#[derive(Default)]
+pub struct DeviceStore {
+    devices: Mutex<HashMap<String, Values>>,
+}
+
+impl std::fmt::Debug for DeviceStore {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let devices = self.devices.lock().unwrap_or_else(PoisonError::into_inner);
+        f.debug_struct("DeviceStore")
+            .field("devices", &devices.len())
+            .finish()
+    }
+}
+
+/// Transaction ids per endpoint with their expiry, see [`DeviceStore::already_processed`].
+type Processed = HashMap<i64, Vec<(i64, Instant)>>;
+
+impl DeviceStore {
+    /// Runs `f` on the value of `key` for `ieee` (created with `T::default()`). The store is
+    /// locked while `f` runs: `f` must not use the store itself.
+    pub fn with<T: Default + Send + 'static, R>(
+        &self,
+        ieee: &str,
+        key: &'static str,
+        f: impl FnOnce(&mut T) -> R,
+    ) -> R {
+        let mut devices = self.devices.lock().unwrap_or_else(PoisonError::into_inner);
+        let value = devices
+            .entry(ieee.to_string())
+            .or_default()
+            .entry(key)
+            .or_insert_with(|| Box::new(T::default()));
+        if !value.is::<T>() {
+            // a key is always used with one type; start over rather than panic
+            *value = Box::new(T::default());
+        }
+        f(value.downcast_mut().expect("type checked above"))
+    }
+
+    /// Forgets everything about a device.
+    pub fn clear(&self, ieee: &str) {
+        self.devices
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(ieee);
+    }
+
+    /// zigbee-herdsman-converters `hasAlreadyProcessedMessage`: a transaction id seen in the last
+    /// 10 s on the same device endpoint is a duplicate; the last 5 ids are kept per endpoint.
+    pub fn already_processed(&self, ieee: &str, endpoint: i64, id: i64) -> bool {
+        let now = Instant::now();
+        self.with(ieee, "processed", |processed: &mut Processed| {
+            let entries = processed.entry(endpoint).or_default();
+            if entries.iter().any(|(i, expiry)| *i == id && *expiry > now) {
+                return true;
+            }
+            entries.retain(|(i, expiry)| *expiry > now && *i != id);
+            if entries.len() > 4
+                && let Some(pos) = entries
+                    .iter()
+                    .enumerate()
+                    .min_by_key(|(_, (_, e))| *e)
+                    .map(|(p, _)| p)
+            {
+                entries.remove(pos);
+            }
+            entries.push((id, now + Duration::from_secs(10)));
+            false
+        })
+    }
+
+    /// Simulated brightness of a device endpoint (`globalStore` `simulated_brightness_brightness`,
+    /// 255 at first): applies `update`, returns `(before, after)`.
+    pub fn simulated_brightness(
+        &self,
+        ieee: &str,
+        endpoint: u8,
+        update: impl FnOnce(f64) -> f64,
+    ) -> (f64, f64) {
+        self.with(ieee, "simulated_brightness", |m: &mut HashMap<u8, f64>| {
+            let current = *m.get(&endpoint).unwrap_or(&255.0);
+            let next = update(current);
+            m.insert(endpoint, next);
+            (current, next)
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn duplicates_are_detected_per_device_endpoint() {
+        let store = DeviceStore::default();
+        assert!(!store.already_processed("0x01", 1, 7));
+        assert!(store.already_processed("0x01", 1, 7));
+        assert!(!store.already_processed("0x01", 2, 7), "other endpoint");
+        assert!(!store.already_processed("0x02", 1, 7), "other device");
+        store.clear("0x01");
+        assert!(
+            !store.already_processed("0x01", 1, 7),
+            "forgotten after clear"
+        );
+    }
+
+    #[test]
+    fn only_the_last_five_ids_are_kept() {
+        let store = DeviceStore::default();
+        for id in 0..6 {
+            assert!(!store.already_processed("0x01", 1, id));
+        }
+        assert!(
+            !store.already_processed("0x01", 1, 0),
+            "the oldest id was dropped"
+        );
+        assert!(store.already_processed("0x01", 1, 5));
+    }
+
+    #[test]
+    fn simulated_brightness_starts_at_255_per_endpoint() {
+        let store = DeviceStore::default();
+        assert_eq!(
+            store.simulated_brightness("0x01", 1, |b| b - 55.0),
+            (255.0, 200.0)
+        );
+        assert_eq!(
+            store.simulated_brightness("0x01", 1, |b| b + 5.0),
+            (200.0, 205.0)
+        );
+        assert_eq!(store.simulated_brightness("0x01", 2, |b| b), (255.0, 255.0));
+    }
+}

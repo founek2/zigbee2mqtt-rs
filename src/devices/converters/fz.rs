@@ -1,0 +1,247 @@
+//! `fromZigbee` converters (herdsman-converters `fz.*`).
+
+use std::sync::Arc;
+
+use serde_json::{Value as Json, json};
+
+use crate::devices::converters::{REPORT, cached, fz, num};
+use crate::devices::exposes::presets;
+use crate::devices::{FromZigbee, Payload, number_json};
+
+pub fn fz_on_off() -> FromZigbee {
+    fz(
+        "genOnOff",
+        &REPORT,
+        vec![presets::state_action()],
+        Arc::new(|msg, meta| {
+            let on_off = num(&msg.data, "onOff")?;
+            let state = if on_off == 1.0 { "ON" } else { "OFF" };
+            let mut p = Payload::new();
+            p.insert(meta.postfix("state", msg), json!(state));
+            if meta.options.get("state_action").and_then(Json::as_bool) == Some(true) {
+                p.insert(
+                    "action".into(),
+                    json!(meta.postfix(&state.to_lowercase(), msg)),
+                );
+            }
+            Some(p)
+        }),
+    )
+}
+
+pub fn fz_device_temperature() -> FromZigbee {
+    fz(
+        "genDeviceTempCfg",
+        &REPORT,
+        vec![],
+        Arc::new(|msg, _| {
+            let v = msg.data.get("currentTemperature")?;
+            Some(Payload::from_iter([(
+                "device_temperature".to_string(),
+                v.clone(),
+            )]))
+        }),
+    )
+}
+
+pub fn fz_electrical_measurement() -> FromZigbee {
+    const LOOKUP: &[(&str, &str, &str)] = &[
+        ("activePower", "power", "acPower"),
+        ("apparentPower", "power_apparent", "acPower"),
+        ("reactivePower", "power_reactive", "acPower"),
+        ("rmsCurrent", "current", "acCurrent"),
+        ("neutralCurrent", "current_neutral", "acCurrent"),
+        ("rmsVoltage", "voltage", "acVoltage"),
+        ("acFrequency", "ac_frequency", "acFrequency"),
+        ("dcPower", "power", "dcPower"),
+        ("dcCurrent", "current", "dcCurrent"),
+        ("dcVoltage", "voltage", "dcVoltage"),
+    ];
+    fz(
+        "haElectricalMeasurement",
+        &REPORT,
+        vec![],
+        Arc::new(|msg, meta| {
+            let factor = |key: &str| -> f64 {
+                let m = cached(
+                    meta,
+                    msg,
+                    "haElectricalMeasurement",
+                    &format!("{key}Multiplier"),
+                );
+                let d = cached(
+                    meta,
+                    msg,
+                    "haElectricalMeasurement",
+                    &format!("{key}Divisor"),
+                );
+                match (m, d) {
+                    (Some(m), Some(d)) if m != 0.0 && d != 0.0 => m / d,
+                    _ => 1.0,
+                }
+            };
+            let mut p = Payload::new();
+            for (key, name, factor_key) in LOOKUP {
+                if let Some(v) = num(&msg.data, key) {
+                    p.insert(meta.postfix(name, msg), number_json(v * factor(factor_key)));
+                }
+            }
+            if let Some(pf) = num(&msg.data, "powerFactor") {
+                p.insert(
+                    meta.postfix("power_factor", msg),
+                    number_json(crate::devices::precision_round(pf / 100.0, 2)),
+                );
+            }
+            Some(p)
+        }),
+    )
+}
+
+pub fn fz_metering() -> FromZigbee {
+    fz(
+        "seMetering",
+        &REPORT,
+        vec![],
+        Arc::new(|msg, meta| {
+            let m = cached(meta, msg, "seMetering", "multiplier");
+            let d = cached(meta, msg, "seMetering", "divisor");
+            let factor = match (m, d) {
+                (Some(m), Some(d)) if m != 0.0 && d != 0.0 => Some(m / d),
+                _ => None,
+            };
+            let mut p = Payload::new();
+            if let Some(v) = num(&msg.data, "instantaneousDemand") {
+                p.insert(
+                    meta.postfix("power", msg),
+                    number_json(factor.map_or(v, |f| v * f * 1000.0)),
+                );
+            }
+            if let Some(v) = num(&msg.data, "currentSummDelivered") {
+                p.insert(
+                    meta.postfix("energy", msg),
+                    number_json(v * factor.unwrap_or(1.0)),
+                );
+            }
+            if let Some(v) = num(&msg.data, "currentSummReceived") {
+                p.insert(
+                    meta.postfix("produced_energy", msg),
+                    number_json(v * factor.unwrap_or(1.0)),
+                );
+            }
+            Some(p)
+        }),
+    )
+}
+
+/// `fz.temperature`
+pub fn fz_temperature() -> FromZigbee {
+    fz(
+        "msTemperatureMeasurement",
+        &REPORT,
+        vec![],
+        Arc::new(|msg, _| {
+            let v = num(&msg.data, "measuredValue")?;
+            Some(Payload::from_iter([(
+                "temperature".to_string(),
+                number_json(v / 100.0),
+            )]))
+        }),
+    )
+}
+
+/// `fz.humidity` (values outside 0..100 are dropped)
+pub fn fz_humidity() -> FromZigbee {
+    fz(
+        "msRelativeHumidity",
+        &REPORT,
+        vec![],
+        Arc::new(|msg, _| {
+            let h = num(&msg.data, "measuredValue").unwrap_or(f64::NAN) / 100.0;
+            (0.0..=100.0)
+                .contains(&h)
+                .then(|| Payload::from_iter([("humidity".to_string(), number_json(h))]))
+        }),
+    )
+}
+
+/// `utils.batteryVoltageToPercentage` for a linear `{min, max}` range (`toPercentage`).
+pub fn battery_voltage_to_percentage(voltage: f64, min: f64, max: f64) -> i64 {
+    let v = voltage.clamp(min, max);
+    (((v - min) / (max - min)) * 100.0).round() as i64
+}
+
+/// `fz.battery` (legacy converter, `meta.battery.voltageToPercentage` / `dontDividePercentage`).
+pub fn fz_battery(
+    voltage_to_percentage: Option<(f64, f64)>,
+    dont_divide_percentage: bool,
+) -> FromZigbee {
+    fz(
+        "genPowerCfg",
+        &REPORT,
+        vec![],
+        Arc::new(move |msg, _| {
+            let mut p = Payload::new();
+            if voltage_to_percentage.is_none()
+                && let Some(v) = num(&msg.data, "batteryPercentageRemaining").filter(|v| *v < 255.0)
+            {
+                let pct = if dont_divide_percentage { v } else { v / 2.0 };
+                p.insert(
+                    "battery".into(),
+                    number_json(crate::devices::precision_round(pct, 2)),
+                );
+            }
+            if let Some(v) = num(&msg.data, "batteryVoltage").filter(|v| *v < 255.0) {
+                p.insert("voltage".into(), number_json(v * 100.0));
+                if let Some((min, max)) = voltage_to_percentage {
+                    p.insert(
+                        "battery".into(),
+                        json!(battery_voltage_to_percentage(v * 100.0, min, max)),
+                    );
+                }
+            }
+            if let Some(v) = msg.data.get("batteryAlarmState").and_then(Json::as_u64) {
+                let low = v & 0x0f != 0 || v & (0x0f << 10) != 0 || v & (0x0f << 20) != 0;
+                p.insert("battery_low".into(), json!(low));
+            }
+            Some(p)
+        }),
+    )
+}
+
+/// `fz.command_toggle`
+pub fn fz_command_toggle() -> FromZigbee {
+    fz(
+        "genOnOff",
+        &["commandToggle"],
+        vec![],
+        Arc::new(|_, _| {
+            Some(Payload::from_iter([(
+                "action".to_string(),
+                json!("toggle"),
+            )]))
+        }),
+    )
+}
+
+/// `fz.power_on_behavior` (genOnOff `startUpOnOff`)
+pub fn fz_power_on_behavior() -> FromZigbee {
+    fz(
+        "genOnOff",
+        &REPORT,
+        vec![],
+        Arc::new(|msg, meta| {
+            let v = msg.data.get("startUpOnOff")?.as_u64()?;
+            let name = match v {
+                0 => json!("off"),
+                1 => json!("on"),
+                2 => json!("toggle"),
+                255 => json!("previous"),
+                _ => Json::Null,
+            };
+            Some(Payload::from_iter([(
+                meta.postfix("power_on_behavior", msg),
+                name,
+            )]))
+        }),
+    )
+}

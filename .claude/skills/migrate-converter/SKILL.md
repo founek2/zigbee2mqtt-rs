@@ -93,7 +93,8 @@ already match herdsman, and are tested.
 If the definition needs something scripts can't express (reference section 7: dynamic exposes,
 multi-endpoint, onEvent, custom commands, climate / cover, ...), stop and tell the user what is
 missing and what it would take. Don't ship a port that silently drops features. Adding a native
-building block in Rust (`src/devices/native.rs` + registration in `src/devices/script.rs` + a test)
+building block in Rust (`src/devices/converters/`, `extends/` or `vendors/<brand>.rs` + registration in
+`src/devices/script/` + a test)
 is fine when the user agrees or asked for full support, and it pays off when several devices need
 it.
 
@@ -121,7 +122,7 @@ Definitions with `exposes_are_dynamic` are compared for a device without endpoin
 so check the device-dependent parts by reasoning (and with a test on a device with endpoints). A
 definition matching only by fingerprint endpoints is looked up by its model.
 
-Matching exposes don't prove the converters right. Add a test to `src/devices/tests.rs` next to
+Matching exposes don't prove the converters right. Add a test to `src/devices/tests/<brand>.rs` next to
 the existing device tests (`snzb02ld_custom_cluster_numeric_and_enum`, `qt06_2_tuya_datapoints`,
 `zbmini_on_with_timed_off`, ...). Feed `msg(cluster, type, data)` through `convert(...)` and assert
 the state, and run `/set` values through `set_with(...)` and assert the actions. Take the expected
