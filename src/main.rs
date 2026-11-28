@@ -9,6 +9,7 @@ mod config;
 mod controller;
 mod database;
 mod devices;
+mod ota;
 mod state;
 mod zcl;
 mod zdo;
@@ -119,6 +120,7 @@ async fn main() -> Result<()> {
     let frontend = config.settings.frontend.clone();
     let need_backup = adapter.as_ref().is_some_and(|a| a.start_result == adapter::StartResult::Reset || !backup_file.exists());
     let controller = controller::Controller::new(adapter, network, registry, bus.clone(), config, db, args.data.join("state.json"));
+    ota::start(&controller);
     if need_backup {
         write_backup(&controller, &backup_file).await;
     }

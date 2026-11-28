@@ -725,6 +725,21 @@ fn parse_definition(m: Map, ast: &Arc<rhai::AST>) -> Result<Definition> {
         custom_clusters: vec![],
         dynamic_exposes: vec![],
         device_type: m.get("device_type").map(ToString::to_string),
+        ota: match m.get("ota") {
+            Some(o) if o.as_bool() == Ok(true) => Some(super::OtaExtraMetas::default()),
+            Some(o) if o.is_map() => {
+                let o = o.clone().cast::<Map>();
+                let s = |k: &str| o.get(k).map(ToString::to_string);
+                Some(super::OtaExtraMetas {
+                    manufacturer_name: s("manufacturer_name"),
+                    model_id: s("model_id"),
+                    ota_header_string: s("ota_header_string"),
+                    hardware_version_min: opt_u16(&o, "hardware_version_min"),
+                    hardware_version_max: opt_u16(&o, "hardware_version_max"),
+                })
+            }
+            _ => None,
+        },
     };
     let extends = cast_all(get_array(&m, "extend"), "Extend")?;
     Ok(Definition {

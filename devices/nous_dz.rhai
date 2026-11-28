@@ -29,6 +29,7 @@ device(#{
     model: "DZ",
     vendor: "Nous",
     description: "DIN Switch (with power monitoring via polling)",
+    ota: true,
 
     exposes: [
         e::switch_(),

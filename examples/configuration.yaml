@@ -28,6 +28,14 @@ availability:
     pause_on_backoff_gt: 0
   passive:
     timeout: 1500          # minutes without a message before a battery device is offline
+# OTA firmware updates (on request only)
+ota:
+  disable_automatic_update_check: true   # true: devices' own queries do not trigger an update check
+  update_check_interval: 1440            # minutes, when automatic checks are enabled
+  # zigbee_ota_override_index_location: ota/index.json   # own index (URL or path, relative to data dir)
+  image_block_request_timeout: 150000    # ms
+  image_block_response_delay: 250        # ms between image blocks
+  default_maximum_data_size: 50          # bytes per block
 advanced:
   # Reuse the values of your existing zigbee2mqtt installation to keep paired devices.
   # GENERATE creates new values on first start and writes them back to this file.

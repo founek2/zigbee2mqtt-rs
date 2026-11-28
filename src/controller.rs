@@ -55,6 +55,7 @@ pub struct Controller {
     pub bus: Arc<Bus>,
     pub inner: Mutex<Inner>,
     pub availability: crate::availability::Availability,
+    pub ota: crate::ota::Ota,
     pending: Mutex<HashMap<PendingKey, oneshot::Sender<Response>>>,
     zcl_seq: AtomicU8,
     zdo_seq: AtomicU8,
@@ -110,6 +111,7 @@ impl Controller {
             registry,
             bus,
             availability: Default::default(),
+            ota: Default::default(),
             inner: Mutex::new(Inner {
                 config,
                 db,
@@ -198,6 +200,38 @@ impl Controller {
             Response::Zdo(d) => Ok(d),
             Response::Zcl(_) => unreachable!("zdo key"),
         }
+    }
+
+    /// Directory of configuration.yaml, database, state, backups.
+    pub fn data_dir(&self) -> std::path::PathBuf {
+        self.state_path.parent().map(std::path::Path::to_path_buf).unwrap_or_default()
+    }
+
+    /// herdsman `endpoint.commandResponse`: a cluster specific server -> client command (with the
+    /// sequence number of the request it answers), no default response requested.
+    pub async fn send_zcl_response(&self, nwk: u16, endpoint: u8, cluster: u16, command: u8, tsn: Option<u8>, payload: Vec<u8>) -> Result<()> {
+        let seq = tsn.unwrap_or_else(|| self.zcl_seq.fetch_add(1, Ordering::Relaxed));
+        let f = Frame {
+            header: zcl::Header { cluster_specific: true, manufacturer_code: None, server_to_client: true, disable_default_response: true, seq, command },
+            payload,
+        };
+        self.adapter()?.send_unicast(nwk, HA_PROFILE, cluster, COORDINATOR_ENDPOINT, endpoint, &f.encode()).await
+    }
+
+    /// A default response (success) to a client -> server command.
+    pub async fn send_default_response(&self, nwk: u16, endpoint: u8, cluster: u16, command: u8, tsn: u8) -> Result<()> {
+        let f = Frame {
+            header: zcl::Header {
+                cluster_specific: false,
+                manufacturer_code: None,
+                server_to_client: true,
+                disable_default_response: true,
+                seq: tsn,
+                command: cmd::DEFAULT_RSP,
+            },
+            payload: vec![command, 0x00],
+        };
+        self.adapter()?.send_unicast(nwk, HA_PROFILE, cluster, COORDINATOR_ENDPOINT, endpoint, &f.encode()).await
     }
 
     /// Sends a ZCL frame and optionally waits for the matching response (same sequence number).
@@ -471,8 +505,16 @@ impl Controller {
             }
         };
 
+        // OTA requests are answered with their response commands (zigbee-herdsman sends no default
+        // response for commands that have a response)
+        let ota_request = h.cluster_specific && !h.server_to_client && cluster == crate::ota::CLUSTER;
+        if ota_request {
+            let frame = crate::ota::Frame { endpoint, tsn: h.seq, command: h.command, payload: frame.payload.clone() };
+            crate::ota::on_device_command(self, &ieee, frame);
+        }
+
         // default response, as zigbee-herdsman does
-        if !h.disable_default_response && (h.cluster_specific || h.command == cmd::REPORT) {
+        if !h.disable_default_response && (h.cluster_specific || h.command == cmd::REPORT) && !(ota_request && crate::ota::cmd::has_response(h.command)) {
             let this = self.clone();
             let mut payload = vec![h.command, 0x00];
             if h.cluster_specific && cluster == IAS_ZONE && h.command == 0x01 {
@@ -637,6 +679,7 @@ impl Controller {
         crate::availability::on_last_seen(self, ieee);
         if announce {
             crate::availability::on_announce(self, ieee);
+            crate::ota::on_announce(self, ieee);
         }
         if needs_interview {
             let this = self.clone();

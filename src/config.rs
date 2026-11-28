@@ -108,7 +108,40 @@ pub struct Settings {
     pub advanced: AdvancedSettings,
     #[serde(deserialize_with = "availability_bool_or_object")]
     pub availability: AvailabilitySettings,
+    pub ota: OtaSettings,
     pub devices: BTreeMap<String, DeviceSettings>,
+}
+
+/// `ota` (zigbee2mqtt settings). Updates only run on request; the automatic update *check* when
+/// a device asks for an image is off by default here (zigbee2mqtt: on).
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+#[serde(default)]
+pub struct OtaSettings {
+    /// minutes between automatic checks of one device
+    pub update_check_interval: f64,
+    pub disable_automatic_update_check: bool,
+    /// own index (URL, absolute path or path relative to the data directory), its entries take
+    /// precedence over the zigbee-OTA index
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub zigbee_ota_override_index_location: Option<String>,
+    /// ms
+    pub image_block_request_timeout: u64,
+    /// ms
+    pub image_block_response_delay: u64,
+    pub default_maximum_data_size: u8,
+}
+
+impl Default for OtaSettings {
+    fn default() -> Self {
+        Self {
+            update_check_interval: 1440.0,
+            disable_automatic_update_check: true,
+            zigbee_ota_override_index_location: None,
+            image_block_request_timeout: 150_000,
+            image_block_response_delay: 250,
+            default_maximum_data_size: 50,
+        }
+    }
 }
 
 /// `availability` (zigbee2mqtt defaults; `availability: true` enables it with the defaults).
@@ -331,6 +364,7 @@ impl Config {
         if let Some(m) = config.get_mut("mqtt").and_then(Json::as_object_mut) {
             m.remove("password");
         }
+        config["ota"] = serde_json::to_value(&self.settings.ota).unwrap_or_default();
         // `availability: true` is shown with its defaults
         config["availability"] = serde_json::to_value(&self.settings.availability).unwrap_or_default();
         match config.get_mut("frontend") {
@@ -369,7 +403,7 @@ fn defaults(s: &Settings) -> Json {
             "cache_state_send_on_startup": true, "output": "json", "timestamp_format": "YYYY-MM-DD HH:mm:ss",
             "log_debug_to_mqtt_frontend": false,
         },
-        "ota": { "disable_automatic_update_check": true },
+        "ota": s.ota,
         "health": { "interval": 10 },
         "device_options": {},
         "devices": {},

@@ -325,7 +325,7 @@ fn str_field<'a>(p: &'a Json, key: &str) -> Option<&'a str> {
     p.get(key).and_then(Json::as_str)
 }
 
-fn resolve_device(c: &Controller, id: &str) -> anyhow::Result<String> {
+pub(crate) fn resolve_device(c: &Controller, id: &str) -> anyhow::Result<String> {
     let inner = c.lock();
     inner
         .config
@@ -380,6 +380,7 @@ async fn handle_request(c: &Arc<Controller>, name: &str, p: &Json) -> anyhow::Re
             tracing::info!("Successfully removed device '{name}'");
             Ok(json!({"id": id, "block": block, "force": force}))
         }
+        n if n.starts_with("device/ota_update/") => crate::ota::handle_request(c, n, p).await,
         "device/options" => {
             let id = str_field(p, "id").ok_or_else(|| anyhow::anyhow!("Invalid payload"))?;
             let options = p.get("options").and_then(Json::as_object).ok_or_else(|| anyhow::anyhow!("Invalid payload"))?;

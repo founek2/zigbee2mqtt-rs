@@ -5,7 +5,10 @@ use std::fmt::Write;
 use std::path::Path;
 
 fn main() {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("devices");
+    // read at run time: a compile-time `env!` would bake in the directory the build script was
+    // first compiled in (e.g. `target/package/..` of `cargo publish`), and Cargo reuses it
+    let manifest_dir = std::env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR");
+    let dir = Path::new(&manifest_dir).join("devices");
     // re-run when a script is added / removed (directory) or changed (files)
     println!("cargo:rerun-if-changed={}", dir.display());
     let mut files: Vec<_> = std::fs::read_dir(&dir)

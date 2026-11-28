@@ -351,6 +351,18 @@ pub struct DefinitionBody {
     pub dynamic_exposes: Vec<DynamicExposes>,
     /// `forceDeviceType`
     pub device_type: Option<String>,
+    /// OTA support (`ota: true` or extra metadata for matching images)
+    pub ota: Option<OtaExtraMetas>,
+}
+
+/// herdsman `OtaExtraMetas`: extra matching data when a vendor does not follow the spec.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct OtaExtraMetas {
+    pub manufacturer_name: Option<String>,
+    pub model_id: Option<String>,
+    pub ota_header_string: Option<String>,
+    pub hardware_version_min: Option<u16>,
+    pub hardware_version_max: Option<u16>,
 }
 
 impl DefinitionBody {
@@ -458,7 +470,7 @@ impl Definition {
             "vendor": self.vendor,
             "description": self.description,
             "exposes": self.exposes_with_linkquality(device),
-            "supports_ota": false,
+            "supports_ota": self.ota.is_some(),
             "options": self.options,
         })
     }

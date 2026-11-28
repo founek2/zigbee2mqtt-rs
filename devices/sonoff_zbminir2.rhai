@@ -14,6 +14,7 @@ device(#{
     model: "ZBMINIR2",
     vendor: "SONOFF",
     description: "Zigbee smart switch",
+    ota: true,
     white_label: [#{ vendor: "SONOFF", model: "MINI-ZBD", fingerprint: [#{ model_id: "MINI-ZBD", manufacturer_name: "SONOFF" }] }],
 
     extend: [
