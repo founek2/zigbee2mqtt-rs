@@ -1,0 +1,267 @@
+//! EZSP commands rsezsp does not provide, EZSP ids it does not name, and small NCP helpers.
+
+use std::time::Duration;
+
+use anyhow::{Result, anyhow, bail};
+use rsezsp::ezsp::callback::Callback;
+use rsezsp::ezsp::{EzspDecode, EzspEncode, Reader, Writer};
+use rsezsp::transport::Transport;
+use rsezsp::{Command, EzspError, FrameId, Ncp, SlStatus};
+
+use crate::types::Ieee;
+
+const NETWORK_TIMEOUT: Duration = Duration::from_secs(10);
+
+// EZSP ids not (yet) named by rsezsp, values from zigbee-herdsman / UG100.
+pub(super) mod id {
+    pub const CONFIG_SUPPORTED_NETWORKS: u8 = 0x2d;
+    pub const CONFIG_TRANSIENT_KEY_TIMEOUT_S: u8 = 0x36;
+    pub const DECISION_CHECK_BINDING_MODIFICATIONS: u8 = 0x12;
+    pub const DECISION_MESSAGE_TAG_ONLY_IN_CALLBACK: u8 = 0x40;
+    pub const VALUE_STACK_TOKEN_WRITING: u8 = 7;
+    pub const VALUE_EXTENDED_SECURITY_BITMASK: u8 = 10;
+    pub const VALUE_CCA_THRESHOLD: u8 = 21;
+    pub const VALUE_NWK_FRAME_COUNTER: u8 = 35;
+    pub const VALUE_TRANSIENT_DEVICE_TIMEOUT: u8 = 67;
+    pub const EXT_SECURITY_JOINER_GLOBAL_LINK_KEY: u16 = 0x0010;
+    pub const EXT_SECURITY_NWK_LEAVE_REQUEST_NOT_ALLOWED: u16 = 0x0100;
+    pub const CONCENTRATOR_HIGH_RAM: u16 = 0xfff9;
+    pub const SOURCE_ROUTE_DISCOVERY_RESCHEDULE: u8 = 2;
+    /// EmberStatus (EZSP < 14) and sl_status_t (EZSP >= 14) values.
+    pub const NETWORK_UP: [u32; 2] = [0x90, 0x0b13];
+    pub const NETWORK_DOWN: [u32; 2] = [0x91, 0x0b14];
+    pub const NOT_JOINED: [u32; 2] = [0x93, 0x0b16];
+}
+
+/// Response consisting of a single status (EmberStatus below EZSP 14, sl_status_t from 14).
+#[derive(Debug)]
+pub struct StatusResponse {
+    pub status: SlStatus,
+}
+
+impl EzspDecode for StatusResponse {
+    fn decode(input: &mut Reader<'_>) -> Result<Self, EzspError> {
+        Ok(Self {
+            status: SlStatus::decode(input)?,
+        })
+    }
+}
+
+/// `leaveNetwork` (0x0020); EZSP 14 added an options byte.
+pub(super) struct LeaveNetwork;
+impl EzspEncode for LeaveNetwork {
+    fn encode(&self, out: &mut Writer) -> Result<(), EzspError> {
+        if out.version().has_wide_status() {
+            out.u8(0);
+        }
+        Ok(())
+    }
+}
+impl Command for LeaveNetwork {
+    type Response = StatusResponse;
+    const ID: FrameId = FrameId(0x0020);
+}
+
+/// `setValue` (0x00AB)
+pub(super) struct SetValue {
+    pub(super) id: u8,
+    pub(super) value: Vec<u8>,
+}
+impl EzspEncode for SetValue {
+    fn encode(&self, out: &mut Writer) -> Result<(), EzspError> {
+        out.u8(self.id);
+        out.length_prefixed(&self.value)
+    }
+}
+impl Command for SetValue {
+    type Response = StatusResponse;
+    const ID: FrameId = FrameId(0x00ab);
+}
+
+/// `clearKeyTable` (0x00B1)
+pub(super) struct ClearKeyTable;
+impl EzspEncode for ClearKeyTable {
+    fn encode(&self, _out: &mut Writer) -> Result<(), EzspError> {
+        Ok(())
+    }
+}
+impl Command for ClearKeyTable {
+    type Response = StatusResponse;
+    const ID: FrameId = FrameId(0x00b1);
+}
+
+/// `setConcentrator` (0x0010)
+pub(super) struct SetConcentrator {
+    pub(super) concentrator_type: u16,
+    pub(super) min_time: u16,
+    pub(super) max_time: u16,
+    pub(super) route_error_threshold: u8,
+    pub(super) delivery_failure_threshold: u8,
+    pub(super) max_hops: u8,
+}
+impl EzspEncode for SetConcentrator {
+    fn encode(&self, out: &mut Writer) -> Result<(), EzspError> {
+        out.u8(1); // on
+        out.u16(self.concentrator_type);
+        out.u16(self.min_time);
+        out.u16(self.max_time);
+        out.u8(self.route_error_threshold);
+        out.u8(self.delivery_failure_threshold);
+        out.u8(self.max_hops);
+        Ok(())
+    }
+}
+impl Command for SetConcentrator {
+    type Response = StatusResponse;
+    const ID: FrameId = FrameId(0x0010);
+}
+
+/// `setSourceRouteDiscoveryMode` (0x005A), returns the time until the next MTORR in ms.
+pub(super) struct SetSourceRouteDiscoveryMode(pub(super) u8);
+pub struct RemainingTime(pub u32);
+impl EzspDecode for RemainingTime {
+    fn decode(input: &mut Reader<'_>) -> Result<Self, EzspError> {
+        Ok(Self(input.u32()?))
+    }
+}
+impl EzspEncode for SetSourceRouteDiscoveryMode {
+    fn encode(&self, out: &mut Writer) -> Result<(), EzspError> {
+        out.u8(self.0);
+        Ok(())
+    }
+}
+impl Command for SetSourceRouteDiscoveryMode {
+    type Response = RemainingTime;
+    const ID: FrameId = FrameId(0x005a);
+}
+
+// --- helpers ------------------------------------------------------------------------------------
+
+pub(super) fn check(status: SlStatus, what: &str) -> Result<()> {
+    if status.is_ok() {
+        Ok(())
+    } else {
+        bail!("{what} failed with {status}")
+    }
+}
+
+pub(super) fn is(status: SlStatus, values: [u32; 2]) -> bool {
+    values.contains(&status.0)
+}
+
+pub(super) async fn cmd<T: Transport, C: Command>(
+    ncp: &mut Ncp<T>,
+    command: C,
+    what: &str,
+) -> Result<C::Response> {
+    ncp.command(command)
+        .await
+        .map_err(|e| anyhow!("{what}: {e}"))
+}
+
+pub(super) async fn set_value<T: Transport>(
+    ncp: &mut Ncp<T>,
+    id: u8,
+    value: Vec<u8>,
+    what: &str,
+) -> Result<()> {
+    check(cmd(ncp, SetValue { id, value }, what).await?.status, what)
+}
+
+/// herdsman `emberSetEzspValue`: the status is only logged (EZSP v13 firmware rejects some values,
+/// e.g. `STACK_TOKEN_WRITING` with EzspStatus 0x70 on EmberZNet 7.4.1).
+pub(super) async fn try_set_value<T: Transport>(
+    ncp: &mut Ncp<T>,
+    id: u8,
+    value: Vec<u8>,
+    what: &str,
+) -> Result<()> {
+    let status = cmd(ncp, SetValue { id, value }, what).await?.status;
+    if !status.is_ok() {
+        tracing::debug!("{what}: status {status}");
+    }
+    Ok(())
+}
+
+/// Polls callbacks until `wanted` stack status arrives; other callbacks are kept for later.
+pub(super) async fn wait_stack_status<T: Transport>(
+    ncp: &mut Ncp<T>,
+    wanted: [u32; 2],
+    pending: &mut Vec<Callback>,
+    what: &str,
+) -> Result<()> {
+    let deadline = tokio::time::Instant::now() + NETWORK_TIMEOUT;
+    while tokio::time::Instant::now() < deadline {
+        for cb in ncp
+            .poll(Duration::from_millis(250))
+            .await
+            .map_err(|e| anyhow!("{what}: {e}"))?
+        {
+            match cb {
+                Callback::StackStatus { status } if is(status, wanted) => return Ok(()),
+                Callback::StackStatus { status } => {
+                    tracing::debug!("{what}: stack status {status}")
+                }
+                other => pending.push(other),
+            }
+        }
+    }
+    bail!("{what}: timeout waiting for stack status")
+}
+
+/// An IEEE address / extended PAN id in wire (little endian) byte order as `0x...`.
+pub(super) fn wire_to_hex(wire: [u8; 8]) -> String {
+    Ieee(u64::from_le_bytes(wire)).to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use rsezsp::ProtocolVersion;
+
+    use super::*;
+
+    fn encode<C: EzspEncode>(c: &C, version: u8) -> Vec<u8> {
+        let mut w = Writer::new(ProtocolVersion::new(version));
+        c.encode(&mut w).unwrap();
+        w.into_vec()
+    }
+
+    /// Byte layouts as written by zigbee-herdsman's `ezsp.ts`.
+    #[test]
+    fn custom_command_encodings_match_herdsman() {
+        assert_eq!(encode(&LeaveNetwork, 13), Vec::<u8>::new());
+        assert_eq!(encode(&LeaveNetwork, 14), vec![0x00]);
+        assert_eq!(
+            encode(
+                &SetValue {
+                    id: id::VALUE_NWK_FRAME_COUNTER,
+                    value: 0x01020304u32.to_le_bytes().to_vec()
+                },
+                13
+            ),
+            vec![35, 4, 4, 3, 2, 1]
+        );
+        let c = SetConcentrator {
+            concentrator_type: 0xfff9,
+            min_time: 5,
+            max_time: 60,
+            route_error_threshold: 3,
+            delivery_failure_threshold: 1,
+            max_hops: 0,
+        };
+        assert_eq!(encode(&c, 13), vec![1, 0xf9, 0xff, 5, 0, 60, 0, 3, 1, 0]);
+    }
+
+    #[test]
+    fn status_width_follows_version() {
+        let r =
+            StatusResponse::decode(&mut Reader::new(&[0x93], ProtocolVersion::new(13))).unwrap();
+        assert!(is(r.status, id::NOT_JOINED));
+        let r = StatusResponse::decode(&mut Reader::new(
+            &[0x16, 0x0b, 0, 0],
+            ProtocolVersion::new(14),
+        ))
+        .unwrap();
+        assert!(is(r.status, id::NOT_JOINED));
+    }
+}

@@ -58,7 +58,14 @@ pub struct FrontendSettings {
 
 impl Default for FrontendSettings {
     fn default() -> Self {
-        Self { enabled: false, port: 8080, host: None, auth_token: None, base_url: "/".into(), package_dir: None }
+        Self {
+            enabled: false,
+            port: 8080,
+            host: None,
+            auth_token: None,
+            base_url: "/".into(),
+            package_dir: None,
+        }
     }
 }
 
@@ -167,7 +174,12 @@ pub struct ActiveAvailability {
 
 impl Default for ActiveAvailability {
     fn default() -> Self {
-        Self { timeout: 10.0, max_jitter: 30000.0, backoff: true, pause_on_backoff_gt: 0.0 }
+        Self {
+            timeout: 10.0,
+            max_jitter: 30000.0,
+            backoff: true,
+            pause_on_backoff_gt: 0.0,
+        }
     }
 }
 
@@ -185,7 +197,9 @@ impl Default for PassiveAvailability {
     }
 }
 
-fn availability_bool_or_object<'de, D: serde::Deserializer<'de>>(d: D) -> Result<AvailabilitySettings, D::Error> {
+fn availability_bool_or_object<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<AvailabilitySettings, D::Error> {
     #[derive(Deserialize)]
     #[serde(untagged)]
     enum A {
@@ -193,12 +207,17 @@ fn availability_bool_or_object<'de, D: serde::Deserializer<'de>>(d: D) -> Result
         Obj(AvailabilitySettings),
     }
     Ok(match A::deserialize(d)? {
-        A::Bool(enabled) => AvailabilitySettings { enabled, ..Default::default() },
+        A::Bool(enabled) => AvailabilitySettings {
+            enabled,
+            ..Default::default()
+        },
         A::Obj(a) => a,
     })
 }
 
-fn frontend_bool_or_object<'de, D: serde::Deserializer<'de>>(d: D) -> Result<FrontendSettings, D::Error> {
+fn frontend_bool_or_object<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<FrontendSettings, D::Error> {
     #[derive(Deserialize)]
     #[serde(untagged)]
     enum F {
@@ -206,7 +225,10 @@ fn frontend_bool_or_object<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Fro
         Obj(FrontendSettings),
     }
     Ok(match F::deserialize(d)? {
-        F::Bool(enabled) => FrontendSettings { enabled, ..Default::default() },
+        F::Bool(enabled) => FrontendSettings {
+            enabled,
+            ..Default::default()
+        },
         F::Obj(mut f) => {
             // zigbee2mqtt 2.x: an object without `enabled` means enabled
             f.enabled = true;
@@ -232,11 +254,22 @@ pub struct Config {
 
 impl Config {
     pub fn load(path: &Path) -> Result<Self> {
-        let text = std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
-        let raw: serde_yaml::Value = serde_yaml::from_str(&text).with_context(|| format!("parsing {}", path.display()))?;
-        let raw = if raw.is_null() { serde_yaml::Value::Mapping(Default::default()) } else { raw };
-        let settings = serde_yaml::from_value(raw.clone()).with_context(|| format!("invalid settings in {}", path.display()))?;
-        Ok(Self { path: path.to_path_buf(), raw, settings })
+        let text =
+            std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
+        let raw: serde_yaml::Value =
+            serde_yaml::from_str(&text).with_context(|| format!("parsing {}", path.display()))?;
+        let raw = if raw.is_null() {
+            serde_yaml::Value::Mapping(Default::default())
+        } else {
+            raw
+        };
+        let settings = serde_yaml::from_value(raw.clone())
+            .with_context(|| format!("invalid settings in {}", path.display()))?;
+        Ok(Self {
+            path: path.to_path_buf(),
+            raw,
+            settings,
+        })
     }
 
     fn save(&mut self) -> Result<()> {
@@ -247,7 +280,9 @@ impl Config {
 
     fn section(&mut self, key: &str) -> &mut serde_yaml::Mapping {
         let root = self.raw.as_mapping_mut().expect("root is a mapping");
-        let entry = root.entry(key.into()).or_insert_with(|| serde_yaml::Value::Mapping(Default::default()));
+        let entry = root
+            .entry(key.into())
+            .or_insert_with(|| serde_yaml::Value::Mapping(Default::default()));
         if !entry.is_mapping() {
             *entry = serde_yaml::Value::Mapping(Default::default());
         }
@@ -255,7 +290,11 @@ impl Config {
     }
 
     pub fn friendly_name(&self, ieee: &str) -> String {
-        self.settings.devices.get(ieee).and_then(|d| d.friendly_name.clone()).unwrap_or_else(|| ieee.to_string())
+        self.settings
+            .devices
+            .get(ieee)
+            .and_then(|d| d.friendly_name.clone())
+            .unwrap_or_else(|| ieee.to_string())
     }
 
     pub fn device(&self, ieee: &str) -> DeviceSettings {
@@ -286,11 +325,18 @@ impl Config {
     }
 
     pub fn rename_device(&mut self, ieee: &str, to: &str) -> Result<()> {
-        if self.settings.devices.iter().any(|(i, d)| i != ieee && d.friendly_name.as_deref() == Some(to)) {
+        if self
+            .settings
+            .devices
+            .iter()
+            .any(|(i, d)| i != ieee && d.friendly_name.as_deref() == Some(to))
+        {
             bail!("friendly_name '{to}' is already in use");
         }
         let devices = self.section("devices");
-        let entry = devices.entry(ieee.into()).or_insert_with(|| serde_yaml::Value::Mapping(Default::default()));
+        let entry = devices
+            .entry(ieee.into())
+            .or_insert_with(|| serde_yaml::Value::Mapping(Default::default()));
         if let Some(m) = entry.as_mapping_mut() {
             m.insert("friendly_name".into(), to.into());
         }
@@ -299,7 +345,9 @@ impl Config {
 
     pub fn set_device_options(&mut self, ieee: &str, options: &Map<String, Json>) -> Result<()> {
         let devices = self.section("devices");
-        let entry = devices.entry(ieee.into()).or_insert_with(|| serde_yaml::Value::Mapping(Default::default()));
+        let entry = devices
+            .entry(ieee.into())
+            .or_insert_with(|| serde_yaml::Value::Mapping(Default::default()));
         if let Some(m) = entry.as_mapping_mut() {
             for (k, v) in options {
                 if v.is_null() {
@@ -350,7 +398,12 @@ impl Config {
             self.save()?;
             tracing::info!("Generated new network parameters and saved them to configuration.yaml");
         }
-        Ok(NetworkSettings { pan_id, ext_pan_id, network_key, channel: a.channel })
+        Ok(NetworkSettings {
+            pan_id,
+            ext_pan_id,
+            network_key,
+            channel: a.channel,
+        })
     }
 
     /// `config` of `bridge/info`: the settings merged over zigbee2mqtt defaults, secrets removed.
@@ -366,7 +419,8 @@ impl Config {
         }
         config["ota"] = serde_json::to_value(&self.settings.ota).unwrap_or_default();
         // `availability: true` is shown with its defaults
-        config["availability"] = serde_json::to_value(&self.settings.availability).unwrap_or_default();
+        config["availability"] =
+            serde_json::to_value(&self.settings.availability).unwrap_or_default();
         match config.get_mut("frontend") {
             Some(Json::Object(m)) => {
                 m.remove("auth_token");

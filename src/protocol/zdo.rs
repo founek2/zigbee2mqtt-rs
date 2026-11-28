@@ -3,7 +3,8 @@
 
 use anyhow::{Result, bail};
 
-use crate::zcl::Reader;
+use super::zcl::Reader;
+use crate::types::Ieee;
 
 pub const PROFILE: u16 = 0x0000;
 
@@ -49,7 +50,7 @@ pub struct SimpleDescriptor {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DeviceAnnounce {
     pub nwk: u16,
-    pub ieee: u64,
+    pub ieee: Ieee,
     pub capabilities: u8,
 }
 
@@ -71,20 +72,27 @@ pub fn simple_descriptor_req(seq: u8, nwk: u16, endpoint: u8) -> Vec<u8> {
 }
 
 /// Bind `src_ieee:src_ep/cluster` to the unicast destination `dst_ieee:dst_ep`.
-pub fn bind_req(seq: u8, src_ieee: u64, src_ep: u8, cluster: u16, dst_ieee: u64, dst_ep: u8) -> Vec<u8> {
+pub fn bind_req(
+    seq: u8,
+    src_ieee: Ieee,
+    src_ep: u8,
+    cluster: u16,
+    dst_ieee: Ieee,
+    dst_ep: u8,
+) -> Vec<u8> {
     let mut v = vec![seq];
-    v.extend_from_slice(&src_ieee.to_le_bytes());
+    v.extend_from_slice(&src_ieee.0.to_le_bytes());
     v.push(src_ep);
     v.extend_from_slice(&cluster.to_le_bytes());
     v.push(0x03); // 64-bit destination address mode
-    v.extend_from_slice(&dst_ieee.to_le_bytes());
+    v.extend_from_slice(&dst_ieee.0.to_le_bytes());
     v.push(dst_ep);
     v
 }
 
-pub fn mgmt_leave_req(seq: u8, ieee: u64, rejoin: bool) -> Vec<u8> {
+pub fn mgmt_leave_req(seq: u8, ieee: Ieee, rejoin: bool) -> Vec<u8> {
     let mut v = vec![seq];
-    v.extend_from_slice(&ieee.to_le_bytes());
+    v.extend_from_slice(&ieee.0.to_le_bytes());
     v.push(if rejoin { 0x80 } else { 0x00 });
     v
 }
@@ -105,7 +113,9 @@ pub fn mgmt_nwk_update_req(seq: u8, channel: u8, nwk_update_id: u8) -> Vec<u8> {
 /// Splits a response into `(seq, status, rest)`.
 fn header(data: &[u8]) -> Result<(u8, Reader<'_>)> {
     let mut r = Reader::new(data);
-    let (Some(_seq), Some(status)) = (r.u8(), r.u8()) else { bail!("truncated ZDO response") };
+    let (Some(_seq), Some(status)) = (r.u8(), r.u8()) else {
+        bail!("truncated ZDO response")
+    };
     if status != 0 {
         bail!("ZDO status {status:#04x}");
     }
@@ -119,7 +129,9 @@ pub fn response_seq(data: &[u8]) -> Option<u8> {
 pub fn parse_node_descriptor_rsp(data: &[u8]) -> Result<NodeDescriptor> {
     let (_, mut r) = header(data)?;
     let _nwk = r.u16();
-    let b0 = r.u8().ok_or_else(|| anyhow::anyhow!("truncated node descriptor"))?;
+    let b0 = r
+        .u8()
+        .ok_or_else(|| anyhow::anyhow!("truncated node descriptor"))?;
     let _b1 = r.u8();
     let mac_capabilities = r.u8().unwrap_or_default();
     let manufacturer_code = r.u16().unwrap_or_default();
@@ -152,7 +164,13 @@ pub fn parse_simple_descriptor_rsp(data: &[u8]) -> Result<SimpleDescriptor> {
     };
     let input_clusters = list(&mut r);
     let output_clusters = list(&mut r);
-    Ok(SimpleDescriptor { endpoint, profile_id, device_id, input_clusters, output_clusters })
+    Ok(SimpleDescriptor {
+        endpoint,
+        profile_id,
+        device_id,
+        input_clusters,
+        output_clusters,
+    })
 }
 
 pub fn parse_status_rsp(data: &[u8]) -> Result<()> {
@@ -164,9 +182,13 @@ pub fn parse_device_announce(data: &[u8]) -> Result<DeviceAnnounce> {
     let _seq = r.u8();
     let err = || anyhow::anyhow!("truncated device announce");
     let nwk = r.u16().ok_or_else(err)?;
-    let ieee = r.ieee().ok_or_else(err)?;
+    let ieee = Ieee(r.ieee().ok_or_else(err)?);
     let capabilities = r.u8().unwrap_or_default();
-    Ok(DeviceAnnounce { nwk, ieee, capabilities })
+    Ok(DeviceAnnounce {
+        nwk,
+        ieee,
+        capabilities,
+    })
 }
 
 #[cfg(test)]
@@ -191,7 +213,10 @@ mod tests {
 
     #[test]
     fn node_descriptor_router() {
-        let rsp = [0x01, 0x00, 0x34, 0x12, 0x01, 0x40, 0x8e, 0x5f, 0x11, 0x52, 0x80, 0x00, 0x41, 0x2c, 0x80, 0x00, 0x00];
+        let rsp = [
+            0x01, 0x00, 0x34, 0x12, 0x01, 0x40, 0x8e, 0x5f, 0x11, 0x52, 0x80, 0x00, 0x41, 0x2c,
+            0x80, 0x00, 0x00,
+        ];
         let d = parse_node_descriptor_rsp(&rsp).unwrap();
         assert_eq!(d.device_type(), "Router");
         assert_eq!(d.manufacturer_code, 0x115f);
@@ -203,7 +228,7 @@ mod tests {
         let data = [0x81, 0x34, 0x12, 8, 7, 6, 5, 4, 3, 2, 1, 0x80];
         let a = parse_device_announce(&data).unwrap();
         assert_eq!(a.nwk, 0x1234);
-        assert_eq!(a.ieee, 0x0102030405060708);
+        assert_eq!(a.ieee, Ieee(0x0102030405060708));
     }
 
     #[test]

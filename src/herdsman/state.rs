@@ -49,9 +49,14 @@ fn parse_v2(m: Map<String, Json>) -> (Values, Timestamps) {
     let (mut values, mut timestamps) = (Values::new(), Timestamps::new());
     for (ieee, props) in m {
         let Json::Object(props) = props else { continue };
-        let (v, t) = (values.entry(ieee.clone()).or_default(), timestamps.entry(ieee).or_default());
+        let (v, t) = (
+            values.entry(ieee.clone()).or_default(),
+            timestamps.entry(ieee).or_default(),
+        );
         for (prop, entry) in props {
-            let Json::Object(mut entry) = entry else { continue };
+            let Json::Object(mut entry) = entry else {
+                continue;
+            };
             v.insert(prop.clone(), entry.remove("value").unwrap_or(Json::Null));
             if let Some(ts) = entry.get("timestamp").and_then(Json::as_i64) {
                 t.insert(prop, ts);
@@ -71,11 +76,17 @@ pub fn load(state_path: &Path) -> (Values, Timestamps) {
         (Some(_), None) => true,
         _ => false,
     };
-    let v1 = if v1_is_newer || v2_time.is_none() { read_json(state_path) } else { None };
-    let Some(v1) = v1 else { return (v2_values, timestamps) };
+    let v1 = if v1_is_newer || v2_time.is_none() {
+        read_json(state_path)
+    } else {
+        None
+    };
+    let Some(v1) = v1 else {
+        return (v2_values, timestamps);
+    };
 
     // state.json wins: keep a timestamp only where the value did not change
-    let fallback = v1_time.unwrap_or_else(crate::controller::now_ms);
+    let fallback = v1_time.unwrap_or_else(crate::util::now_ms);
     let mut values = Values::new();
     let mut merged = Timestamps::new();
     for (ieee, props) in v1 {
@@ -85,7 +96,11 @@ pub fn load(state_path: &Path) -> (Values, Timestamps) {
         let ts = merged.entry(ieee.clone()).or_default();
         for (prop, value) in &props {
             let unchanged = old_values.and_then(|o| o.get(prop)) == Some(value);
-            let t = if unchanged { old_ts.get(prop).copied() } else { None };
+            let t = if unchanged {
+                old_ts.get(prop).copied()
+            } else {
+                None
+            };
             ts.insert(prop.clone(), t.unwrap_or(fallback));
         }
         values.insert(ieee, props);
@@ -120,6 +135,63 @@ pub fn save(state_path: &Path, values: &Values, timestamps: &Timestamps) -> Resu
     write_atomic(&v2_path(state_path), serde_json::to_string_pretty(&v2)?)
 }
 
+/// The cached device state with its update times, persisted to `state.json` / `state-v2.json`.
+pub struct StateStore {
+    path: PathBuf,
+    values: Values,
+    timestamps: Timestamps,
+    dirty: bool,
+}
+
+impl StateStore {
+    /// Loads `state.json` / `state-v2.json` (missing or invalid files give an empty state).
+    pub fn load(state_path: &Path) -> Self {
+        let (values, timestamps) = load(state_path);
+        Self {
+            path: state_path.to_path_buf(),
+            values,
+            timestamps,
+            dirty: false,
+        }
+    }
+
+    pub fn get(&self, ieee: &str) -> Option<&Payload> {
+        self.values.get(ieee)
+    }
+
+    /// Merges `update` into the state of `ieee` (zigbee2mqtt `cache_state`), returns the result.
+    pub fn merge(&mut self, ieee: &str, update: Payload, now: i64) -> &Payload {
+        self.dirty = true;
+        let timestamps = self.timestamps.entry(ieee.to_string()).or_default();
+        for key in update.keys() {
+            timestamps.insert(key.clone(), now);
+        }
+        let state = self.values.entry(ieee.to_string()).or_default();
+        state.extend(update);
+        state
+    }
+
+    pub fn remove(&mut self, ieee: &str) {
+        self.dirty = true;
+        self.values.remove(ieee);
+        self.timestamps.remove(ieee);
+    }
+
+    /// Changes the state of every device in place.
+    pub fn edit_all(&mut self, mut f: impl FnMut(&mut Payload)) {
+        self.dirty = true;
+        self.values.values_mut().for_each(&mut f);
+    }
+
+    /// Writes the state when it changed since the last save.
+    pub fn save_if_dirty(&mut self) -> Result<()> {
+        if !std::mem::take(&mut self.dirty) {
+            return Ok(());
+        }
+        save(&self.path, &self.values, &self.timestamps)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -139,13 +211,24 @@ mod tests {
     fn saves_both_formats_and_roundtrips() {
         let d = dir("roundtrip");
         let path = d.join("state.json");
-        let values = Values::from([("0x01".to_string(), map(json!({"state": "ON", "power": 12.5})))]);
-        let ts = Timestamps::from([("0x01".to_string(), HashMap::from([("state".to_string(), 1000), ("power".to_string(), 2000)]))]);
+        let values = Values::from([(
+            "0x01".to_string(),
+            map(json!({"state": "ON", "power": 12.5})),
+        )]);
+        let ts = Timestamps::from([(
+            "0x01".to_string(),
+            HashMap::from([("state".to_string(), 1000), ("power".to_string(), 2000)]),
+        )]);
         save(&path, &values, &ts).unwrap();
         let v1: Json = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(v1, json!({"0x01": {"state": "ON", "power": 12.5}}));
-        let v2: Json = serde_json::from_str(&std::fs::read_to_string(d.join("state-v2.json")).unwrap()).unwrap();
-        assert_eq!(v2, json!({"0x01": {"state": {"value": "ON", "timestamp": 1000}, "power": {"value": 12.5, "timestamp": 2000}}}));
+        let v2: Json =
+            serde_json::from_str(&std::fs::read_to_string(d.join("state-v2.json")).unwrap())
+                .unwrap();
+        assert_eq!(
+            v2,
+            json!({"0x01": {"state": {"value": "ON", "timestamp": 1000}, "power": {"value": 12.5, "timestamp": 2000}}})
+        );
         assert_eq!(load(&path), (values, ts));
         let _ = std::fs::remove_dir_all(d);
     }

@@ -20,7 +20,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value as Json, json};
 
 use crate::database::DeviceRecord;
-pub use crate::zcl::{CustomAttribute, CustomCluster};
+pub use crate::protocol::zcl::{CustomAttribute, CustomCluster};
 pub use exposes::Expose;
 pub use native::tuya;
 
@@ -53,13 +53,42 @@ pub struct Meta<'a> {
 impl Meta<'_> {
     /// Cached attribute of the device (first endpoint having it), e.g. `colorTempPhysicalMin`.
     pub fn cached(&self, cluster: &str, attribute: &str) -> Option<&Json> {
-        self.device.endpoints.values().find_map(|e| e.cached_attribute(cluster, attribute))
+        self.device
+            .endpoints
+            .values()
+            .find_map(|e| e.cached_attribute(cluster, attribute))
     }
 }
 
 /// A request to the device, produced by `toZigbee` converters, configure steps and polls.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Action {
+    /// A request to a cluster of the device (or its cached attributes).
+    Zcl(ZclAction),
+    /// Sets a field of the device in `database.db` (`powerSource`, `checkinInterval`, ...), like
+    /// herdsman-converters' `device.powerSource = ...; device.save()`. With `only_if` the field
+    /// is changed only when its current value equals it (e.g. `"Unknown"`).
+    SetDeviceField {
+        field: String,
+        value: Json,
+        only_if: Option<Json>,
+    },
+    /// Executes `action` after `ms` milliseconds without waiting for it (herdsman `setTimeout`).
+    Delayed { ms: u64, action: Box<Action> },
+    /// Executes `action`, a failure is only logged (herdsman `try { .. } catch { }`).
+    Optional(Box<Action>),
+}
+
+impl From<ZclAction> for Action {
+    fn from(a: ZclAction) -> Self {
+        Self::Zcl(a)
+    }
+}
+
+/// A request addressed to one cluster of the device. `endpoint: None` picks the first endpoint
+/// implementing the cluster.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ZclAction {
     Command {
         endpoint: Option<u8>,
         cluster: String,
@@ -103,21 +132,30 @@ pub enum Action {
         cluster: String,
         data: Payload,
     },
-    /// Sets a field of the device in `database.db` (`powerSource`, `checkinInterval`, ...), like
-    /// herdsman-converters' `device.powerSource = ...; device.save()`. With `only_if` the field
-    /// is changed only when its current value equals it (e.g. `"Unknown"`).
-    SetDeviceField {
-        field: String,
-        value: Json,
-        only_if: Option<Json>,
-    },
-    /// Executes `action` after `ms` milliseconds without waiting for it (herdsman `setTimeout`).
-    Delayed {
-        ms: u64,
-        action: Box<Action>,
-    },
-    /// Executes `action`, a failure is only logged (herdsman `try { .. } catch { }`).
-    Optional(Box<Action>),
+}
+
+impl ZclAction {
+    /// The cluster (name or number) and the explicit endpoint the action targets.
+    pub fn target(&self) -> (&str, Option<u8>) {
+        match self {
+            Self::Command {
+                cluster, endpoint, ..
+            }
+            | Self::Read {
+                cluster, endpoint, ..
+            }
+            | Self::Write {
+                cluster, endpoint, ..
+            }
+            | Self::Bind { cluster, endpoint }
+            | Self::ConfigureReporting {
+                cluster, endpoint, ..
+            }
+            | Self::SaveAttributes {
+                cluster, endpoint, ..
+            } => (cluster, *endpoint),
+        }
+    }
 }
 
 /// Result of a `convertSet`.
@@ -229,20 +267,36 @@ pub struct FingerprintEndpoint {
 impl Fingerprint {
     /// `isFingerprintMatch`
     pub fn matches(&self, dev: &DeviceRecord) -> bool {
-        let eq = |f: &Option<String>, d: &Option<String>| f.as_deref().is_none_or(|f| d.as_deref() == Some(f));
+        let eq = |f: &Option<String>, d: &Option<String>| {
+            f.as_deref().is_none_or(|f| d.as_deref() == Some(f))
+        };
         let basic = eq(&self.model_id, &dev.model_id)
             && eq(&self.manufacturer_name, &dev.manuf_name)
-            && self.device_type.as_deref().is_none_or(|t| dev.device_type == t);
-        let Some(endpoints) = &self.endpoints else { return basic };
-        if !basic || endpoints.iter().map(|e| e.id).collect::<Vec<_>>() != dev.ep_list.iter().map(|e| Some(*e)).collect::<Vec<_>>() {
+            && self
+                .device_type
+                .as_deref()
+                .is_none_or(|t| dev.device_type == t);
+        let Some(endpoints) = &self.endpoints else {
+            return basic;
+        };
+        if !basic
+            || endpoints.iter().map(|e| e.id).collect::<Vec<_>>()
+                != dev.ep_list.iter().map(|e| Some(*e)).collect::<Vec<_>>()
+        {
             return false;
         }
         endpoints.iter().all(|f| {
             let d = f.id.and_then(|id| dev.endpoint(id));
-            f.device_id.is_none_or(|v| d.is_some_and(|d| d.dev_id == Some(v)))
-                && f.profile_id.is_none_or(|v| d.is_some_and(|d| d.prof_id == Some(v)))
-                && f.input_clusters.as_ref().is_none_or(|v| d.is_some_and(|d| &d.in_cluster_list == v))
-                && f.output_clusters.as_ref().is_none_or(|v| d.is_some_and(|d| &d.out_cluster_list == v))
+            f.device_id
+                .is_none_or(|v| d.is_some_and(|d| d.dev_id == Some(v)))
+                && f.profile_id
+                    .is_none_or(|v| d.is_some_and(|d| d.prof_id == Some(v)))
+                && f.input_clusters
+                    .as_ref()
+                    .is_none_or(|v| d.is_some_and(|d| &d.in_cluster_list == v))
+                && f.output_clusters
+                    .as_ref()
+                    .is_none_or(|v| d.is_some_and(|d| &d.out_cluster_list == v))
         })
     }
 }
@@ -274,7 +328,10 @@ impl Poll {
             .option
             .as_deref()
             .and_then(|o| options.get(o))
-            .and_then(|v| v.as_f64().or_else(|| v.as_str().and_then(|s| s.parse().ok())))
+            .and_then(|v| {
+                v.as_f64()
+                    .or_else(|| v.as_str().and_then(|s| s.parse().ok()))
+            })
             .map_or(self.interval_secs, |v| v as i64);
         u64::try_from(secs).ok().filter(|s| *s > 0)
     }
@@ -371,7 +428,11 @@ impl DefinitionBody {
         for ext in extends {
             self.exposes.extend(ext.exposes);
             let index = self.exposes.len();
-            self.dynamic_exposes.extend(ext.dynamic_exposes.into_iter().map(|exposes| DynamicExposes { index, exposes }));
+            self.dynamic_exposes.extend(
+                ext.dynamic_exposes
+                    .into_iter()
+                    .map(|exposes| DynamicExposes { index, exposes }),
+            );
             for c in ext.custom_clusters {
                 // deviceAddCustomCluster: a cluster with the same name gets the attributes added
                 match self.custom_clusters.iter_mut().find(|e| e.name == c.name) {
@@ -390,15 +451,23 @@ impl DefinitionBody {
         // calibration / precision options derived from the exposes
         let mut extra = vec![];
         for e in &self.exposes {
-            let Some(name) = e.name.as_deref() else { continue };
+            let Some(name) = e.name.as_deref() else {
+                continue;
+            };
             if e.kind != "numeric" || keys.iter().any(|k| k == name) {
                 continue;
             }
-            let Some(precision) = exposes::default_precision(name) else { continue };
+            let Some(precision) = exposes::default_precision(name) else {
+                continue;
+            };
             if name == "voltage" && e.unit.as_deref() == Some("mV") {
                 continue;
             }
-            let kind = if exposes::is_percentual(name) { "percentual" } else { "absolute" };
+            let kind = if exposes::is_percentual(name) {
+                "percentual"
+            } else {
+                "absolute"
+            };
             extra.push(exposes::presets::calibration(name, kind).with_value_step(json!(0.1)));
             if precision != 0 {
                 extra.push(exposes::presets::precision(name));
@@ -430,15 +499,18 @@ impl Definition {
         Definition {
             model: w.model.clone(),
             vendor: w.vendor.clone().unwrap_or_else(|| self.vendor.clone()),
-            description: w.description.clone().unwrap_or_else(|| self.description.clone()),
+            description: w
+                .description
+                .clone()
+                .unwrap_or_else(|| self.description.clone()),
             white_label: vec![],
             ..self.clone()
         }
     }
 
     /// Cluster / attribute names for devices of this definition.
-    pub fn clusters(&self) -> crate::zcl::Clusters<'_> {
-        crate::zcl::Clusters::new(&self.custom_clusters)
+    pub fn clusters(&self) -> crate::protocol::zcl::Clusters<'_> {
+        crate::protocol::zcl::Clusters::new(&self.custom_clusters)
     }
 
     /// Exposes of a device; device dependent exposes are evaluated for `device` (or, like
@@ -506,7 +578,12 @@ impl IndexEntry {
             vendor: d.vendor.clone(),
             zigbee_model: d.zigbee_model.clone(),
             fingerprint: d.fingerprint.clone(),
-            white_label: d.white_label.iter().filter(|w| !w.fingerprint.is_empty()).cloned().collect(),
+            white_label: d
+                .white_label
+                .iter()
+                .filter(|w| !w.fingerprint.is_empty())
+                .cloned()
+                .collect(),
         }
     }
 
@@ -517,7 +594,11 @@ impl IndexEntry {
 
     /// Highest priority of a matching fingerprint.
     fn fingerprint_priority(&self, dev: &DeviceRecord) -> Option<i64> {
-        self.fingerprint.iter().filter(|f| f.matches(dev)).map(|f| f.priority).max()
+        self.fingerprint
+            .iter()
+            .filter(|f| f.matches(dev))
+            .map(|f| f.priority)
+            .max()
     }
 }
 
@@ -539,14 +620,22 @@ struct CachedFile {
 
 /// Identifies this build, so an upgraded binary re-indexes the scripts.
 fn build_id() -> String {
-    let exe = std::env::current_exe().ok().and_then(|p| std::fs::metadata(p).ok()).and_then(|m| m.modified().ok());
-    let ns = exe.and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_nanos());
+    let exe = std::env::current_exe()
+        .ok()
+        .and_then(|p| std::fs::metadata(p).ok())
+        .and_then(|m| m.modified().ok());
+    let ns = exe
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map_or(0, |d| d.as_nanos());
     format!("{}-{ns}", env!("CARGO_PKG_VERSION"))
 }
 
 fn file_stamp(path: &Path) -> Result<(u64, u128)> {
     let m = std::fs::metadata(path)?;
-    let ns = m.modified()?.duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+    let ns = m
+        .modified()?
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos());
     Ok((m.len(), ns))
 }
 
@@ -594,7 +683,10 @@ impl Registry {
                 Location::Dir(dir) => {
                     // external definitions are optional: a missing directory just means there are none
                     if *source == Source::External && !dir.exists() {
-                        tracing::info!("No external device definitions ({} does not exist)", dir.display());
+                        tracing::info!(
+                            "No external device definitions ({} does not exist)",
+                            dir.display()
+                        );
                         continue;
                     }
                     let mut files: Vec<PathBuf> = std::fs::read_dir(dir)
@@ -605,14 +697,24 @@ impl Registry {
                     files.sort();
                     for path in files {
                         let (size, modified_ns) = file_stamp(&path)?;
-                        scripts.push((path.to_string_lossy().into_owned(), size, modified_ns, None));
+                        scripts.push((
+                            path.to_string_lossy().into_owned(),
+                            size,
+                            modified_ns,
+                            None,
+                        ));
                     }
                     dir.display().to_string()
                 }
                 Location::Bundled => {
                     for (name, text) in bundled::BUNDLED {
                         // the build id of the cache covers changes of bundled scripts
-                        scripts.push((format!("{BUNDLED_PREFIX}{name}"), text.len() as u64, 0, Some(*text)));
+                        scripts.push((
+                            format!("{BUNDLED_PREFIX}{name}"),
+                            text.len() as u64,
+                            0,
+                            Some(*text),
+                        ));
                     }
                     "the binary (bundled)".to_string()
                 }
@@ -620,37 +722,69 @@ impl Registry {
             let before = index.len();
             let count = scripts.len();
             for (name, size, modified_ns, text) in scripts {
-                let cached = old.files.iter().find(|f| f.name == name && f.size == size && f.modified_ns == modified_ns);
+                let cached = old
+                    .files
+                    .iter()
+                    .find(|f| f.name == name && f.size == size && f.modified_ns == modified_ns);
                 let entries: Vec<IndexEntry> = match cached {
                     Some(f) => {
                         from_cache += 1;
-                        f.definitions.iter().cloned().map(|e| IndexEntry { source: *source, ..e }).collect()
+                        f.definitions
+                            .iter()
+                            .cloned()
+                            .map(|e| IndexEntry {
+                                source: *source,
+                                ..e
+                            })
+                            .collect()
                     }
                     None => {
                         let defs = match text {
                             Some(text) => script::load_source(&engine, &collector, &name, text)?,
                             None => script::load_file(&engine, &collector, Path::new(&name))?,
                         };
-                        defs.iter().enumerate().map(|(i, d)| IndexEntry::from_definition(&name, *source, i, d)).collect()
+                        defs.iter()
+                            .enumerate()
+                            .map(|(i, d)| IndexEntry::from_definition(&name, *source, i, d))
+                            .collect()
                     }
                 };
-                cached_files.push(CachedFile { name, size, modified_ns, definitions: entries.clone() });
+                cached_files.push(CachedFile {
+                    name,
+                    size,
+                    modified_ns,
+                    definitions: entries.clone(),
+                });
                 index.extend(entries);
             }
-            tracing::info!("Indexed {} {} device definition(s) from {count} script(s) in {what}", index.len() - before, source.as_str());
+            tracing::info!(
+                "Indexed {} {} device definition(s) from {count} script(s) in {what}",
+                index.len() - before,
+                source.as_str()
+            );
         }
         if let Some(cache) = cache
             && (from_cache != cached_files.len() || old.files.len() != cached_files.len())
         {
-            let new = IndexCache { build, files: cached_files };
+            let new = IndexCache {
+                build,
+                files: cached_files,
+            };
             let tmp = cache.with_extension("json.tmp");
-            if let Err(e) = serde_json::to_vec(&new).map_err(anyhow::Error::from).and_then(|b| Ok(std::fs::write(&tmp, b)?)).and_then(|()| Ok(std::fs::rename(&tmp, cache)?)) {
+            if let Err(e) = serde_json::to_vec(&new)
+                .map_err(anyhow::Error::from)
+                .and_then(|b| Ok(std::fs::write(&tmp, b)?))
+                .and_then(|()| Ok(std::fs::rename(&tmp, cache)?))
+            {
                 tracing::warn!("Could not write {}: {e:#}", cache.display());
             }
         }
         let mut by_model: HashMap<String, Vec<usize>> = HashMap::new();
         for (i, e) in index.iter().enumerate() {
-            let models = e.zigbee_model.iter().chain(e.fingerprint.iter().filter_map(|f| f.model_id.as_ref()));
+            let models = e
+                .zigbee_model
+                .iter()
+                .chain(e.fingerprint.iter().filter_map(|f| f.model_id.as_ref()));
             for m in models {
                 let list = by_model.entry(m.to_lowercase()).or_default();
                 if !list.contains(&i) {
@@ -670,7 +804,12 @@ impl Registry {
 
     /// Number of compiled script files (lazy loading).
     pub fn loaded_files(&self) -> usize {
-        self.loaded.lock().expect("poisoned").values().filter(|f| f.is_some()).count()
+        self.loaded
+            .lock()
+            .expect("poisoned")
+            .values()
+            .filter(|f| f.is_some())
+            .count()
     }
 
     /// Compiles the script of index entry `i` (once) and returns its definition.
@@ -680,25 +819,47 @@ impl Registry {
         let file = loaded.entry(entry.file.clone()).or_insert_with(|| {
             let loaded = match entry.file.strip_prefix(BUNDLED_PREFIX) {
                 Some(name) => match bundled::BUNDLED.iter().find(|(n, _)| *n == name) {
-                    Some((_, text)) => script::load_source(&self.engine, &self.collector, &entry.file, text),
+                    Some((_, text)) => {
+                        script::load_source(&self.engine, &self.collector, &entry.file, text)
+                    }
                     None => Err(anyhow::anyhow!("bundled definition {name} not found")),
                 },
                 None => script::load_file(&self.engine, &self.collector, Path::new(&entry.file)),
             };
             match loaded {
                 Ok(defs) => {
-                    tracing::info!("Loaded {} {} device definition(s) from {}", defs.len(), entry.source.as_str(), entry.file);
-                    Some(Arc::new(defs.into_iter().map(|d| Arc::new(Definition { source: entry.source, ..d })).collect()))
+                    tracing::info!(
+                        "Loaded {} {} device definition(s) from {}",
+                        defs.len(),
+                        entry.source.as_str(),
+                        entry.file
+                    );
+                    Some(Arc::new(
+                        defs.into_iter()
+                            .map(|d| {
+                                Arc::new(Definition {
+                                    source: entry.source,
+                                    ..d
+                                })
+                            })
+                            .collect(),
+                    ))
                 }
                 Err(e) => {
-                    tracing::error!("Failed to load device definitions from {}: {e:#}", entry.file);
+                    tracing::error!(
+                        "Failed to load device definitions from {}: {e:#}",
+                        entry.file
+                    );
                     None
                 }
             }
         });
         let def = file.as_ref()?.get(entry.position).cloned();
         if def.as_ref().is_some_and(|d| d.model != entry.model) {
-            tracing::warn!("{} changed since it was indexed, restart to re-index", entry.file);
+            tracing::warn!(
+                "{} changed since it was indexed, restart to re-index",
+                entry.file
+            );
         }
         def
     }
@@ -721,20 +882,37 @@ impl Registry {
                     best = Some((p, i));
                 }
             }
-            best.map(|(_, i)| i).or_else(|| candidates.iter().copied().find(|i| self.index[*i].matches_zigbee_model(model_id)))
+            best.map(|(_, i)| i).or_else(|| {
+                candidates
+                    .iter()
+                    .copied()
+                    .find(|i| self.index[*i].matches_zigbee_model(model_id))
+            })
         }?;
         let def = self.definition(index)?;
-        let Some(w) = self.index[index].white_label.iter().position(|w| w.fingerprint.iter().any(|f| f.matches(dev))) else {
+        let Some(w) = self.index[index]
+            .white_label
+            .iter()
+            .position(|w| w.fingerprint.iter().any(|f| f.matches(dev)))
+        else {
             return Some(def);
         };
         let mut wl = self.white_labels.lock().expect("poisoned");
         let label = &self.index[index].white_label[w];
-        Some(wl.entry((index, w)).or_insert_with(|| Arc::new(def.with_white_label(label))).clone())
+        Some(
+            wl.entry((index, w))
+                .or_insert_with(|| Arc::new(def.with_white_label(label)))
+                .clone(),
+        )
     }
 
     /// [`Self::find_device`] for a device known only by modelID and manufacturer name.
     #[cfg_attr(not(test), allow(dead_code))]
-    pub fn find(&self, model_id: Option<&str>, manufacturer: Option<&str>) -> Option<Arc<Definition>> {
+    pub fn find(
+        &self,
+        model_id: Option<&str>,
+        manufacturer: Option<&str>,
+    ) -> Option<Arc<Definition>> {
         let dev = DeviceRecord {
             model_id: model_id.map(String::from),
             manuf_name: manufacturer.map(String::from),
@@ -756,13 +934,21 @@ impl Registry {
     /// Runs all matching `fromZigbee` converters and applies calibration / precision.
     pub fn convert_from_zigbee(&self, def: &Definition, msg: &ZclMessage, meta: &Meta) -> Payload {
         let mut payload = Payload::new();
-        for fz in def.from_zigbee.iter().filter(|f| f.cluster == msg.cluster && f.types.contains(&msg.msg_type)) {
+        for fz in def
+            .from_zigbee
+            .iter()
+            .filter(|f| f.cluster == msg.cluster && f.types.contains(&msg.msg_type))
+        {
             let result = match &fz.convert {
                 FzImpl::Native(f) => f(msg, meta),
                 FzImpl::Script(s) => match script::call_fz(&self.engine, s, msg, meta) {
                     Ok(p) => p,
                     Err(e) => {
-                        tracing::error!("{}: fromZigbee script for {} failed: {e}", def.model, msg.cluster);
+                        tracing::error!(
+                            "{}: fromZigbee script for {} failed: {e}",
+                            def.model,
+                            msg.cluster
+                        );
                         None
                     }
                 },
@@ -777,11 +963,20 @@ impl Registry {
 
     /// Index of the `toZigbee` converter for `key` (zigbee2mqtt: the first one listing it).
     pub fn find_converter(&self, def: &Definition, key: &str) -> Option<usize> {
-        def.to_zigbee.iter().position(|t| t.keys.iter().any(|k| k == key))
+        def.to_zigbee
+            .iter()
+            .position(|t| t.keys.iter().any(|k| k == key))
     }
 
     /// Runs `convertSet` of converter `index`.
-    pub fn run_set(&self, def: &Definition, index: usize, key: &str, value: &Json, meta: &Meta) -> Result<SetResult> {
+    pub fn run_set(
+        &self,
+        def: &Definition,
+        index: usize,
+        key: &str,
+        value: &Json,
+        meta: &Meta,
+    ) -> Result<SetResult> {
         match def.to_zigbee.get(index).and_then(|t| t.set.as_ref()) {
             Some(SetImpl::Native(f)) => f(key, value, meta),
             Some(SetImpl::Script(s)) => script::call_set(&self.engine, s, key, value, meta),
@@ -792,17 +987,36 @@ impl Registry {
     /// Finds the `toZigbee` converter handling `key` and runs its `convertSet`.
     #[cfg_attr(not(test), allow(dead_code))]
     /// A single key `/set` (the message is `{key: value}` unless `meta.message` has the key).
-    pub fn convert_set(&self, def: &Definition, key: &str, value: &Json, meta: &Meta) -> Result<SetResult> {
-        let index = self.find_converter(def, key).ok_or_else(|| anyhow::anyhow!("No converter available for '{key}' ({value})"))?;
+    pub fn convert_set(
+        &self,
+        def: &Definition,
+        key: &str,
+        value: &Json,
+        meta: &Meta,
+    ) -> Result<SetResult> {
+        let index = self
+            .find_converter(def, key)
+            .ok_or_else(|| anyhow::anyhow!("No converter available for '{key}' ({value})"))?;
         if meta.message.contains_key(key) {
             return self.run_set(def, index, key, value, meta);
         }
         let message = Payload::from_iter([(key.to_string(), value.clone())]);
-        self.run_set(def, index, key, value, &Meta { message: &message, ..*meta })
+        self.run_set(
+            def,
+            index,
+            key,
+            value,
+            &Meta {
+                message: &message,
+                ..*meta
+            },
+        )
     }
 
     pub fn convert_get(&self, def: &Definition, key: &str, meta: &Meta) -> Result<Vec<Action>> {
-        let index = self.find_converter(def, key).ok_or_else(|| anyhow::anyhow!("No converter available for '{key}'"))?;
+        let index = self
+            .find_converter(def, key)
+            .ok_or_else(|| anyhow::anyhow!("No converter available for '{key}'"))?;
         match def.to_zigbee[index].get.as_ref() {
             Some(GetImpl::Native(f)) => f(key, meta),
             Some(GetImpl::Script(s)) => script::call_get(&self.engine, s, key, meta),
@@ -814,11 +1028,26 @@ impl Registry {
 /// Port of `postProcessConvertedFromZigbeeMessage` (calibration and precision rounding).
 fn post_process(def: &Definition, payload: &mut Payload, options: &Payload) {
     for (key, value) in payload.iter_mut() {
-        let Some(number) = value.as_f64() else { continue };
-        let Some(expose) = def.exposes.iter().find(|e| e.property.as_deref() == Some(key)) else { continue };
-        let Some(name) = expose.name.as_deref() else { continue };
-        let Some(default_precision) = exposes::default_precision(name) else { continue };
-        let calibration = options.get(&format!("{name}_calibration")).and_then(Json::as_f64).unwrap_or(0.0);
+        let Some(number) = value.as_f64() else {
+            continue;
+        };
+        let Some(expose) = def
+            .exposes
+            .iter()
+            .find(|e| e.property.as_deref() == Some(key))
+        else {
+            continue;
+        };
+        let Some(name) = expose.name.as_deref() else {
+            continue;
+        };
+        let Some(default_precision) = exposes::default_precision(name) else {
+            continue;
+        };
+        let calibration = options
+            .get(&format!("{name}_calibration"))
+            .and_then(Json::as_f64)
+            .unwrap_or(0.0);
         let mut v = number;
         if exposes::is_percentual(name) {
             v += v * calibration / 100.0;
@@ -840,7 +1069,11 @@ pub fn precision_round(v: f64, precision: u32) -> f64 {
 
 /// Integers are published without a fractional part (like JavaScript numbers).
 pub fn number_json(v: f64) -> Json {
-    if v.fract() == 0.0 && v.abs() < 9.0e15 { json!(v as i64) } else { json!(v) }
+    if v.fract() == 0.0 && v.abs() < 9.0e15 {
+        json!(v as i64)
+    } else {
+        json!(v)
+    }
 }
 
 #[cfg(test)]

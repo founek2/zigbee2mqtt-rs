@@ -4,7 +4,7 @@
 //! Byte order follows herdsman: `extended_pan_id` and `coordinator_ieee` are the hex of the
 //! little endian wire bytes.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
@@ -55,7 +55,8 @@ struct Unified {
 
 fn unhex<const N: usize>(s: &str, what: &str) -> Result<[u8; N]> {
     let v = hex::decode(s).with_context(|| format!("invalid hex in {what}"))?;
-    v.try_into().map_err(|_| anyhow::anyhow!("{what} must be {N} bytes"))
+    v.try_into()
+        .map_err(|_| anyhow::anyhow!("{what} must be {N} bytes"))
 }
 
 /// All 802.15.4 channels a mask covers (herdsman `uint32MaskToChannels`).
@@ -67,26 +68,42 @@ impl CoordinatorBackup {
     /// Reads a stored backup. `Ok(None)` when there is none (or it is from an unsupported EZSP version,
     /// in which case it is renamed to `.old` like herdsman does).
     pub fn load(path: &Path) -> Result<Option<Self>> {
-        let Ok(text) = std::fs::read_to_string(path) else { return Ok(None) };
-        let json: Json = serde_json::from_str(&text).with_context(|| format!("parsing {}", path.display()))?;
+        let Ok(text) = std::fs::read_to_string(path) else {
+            return Ok(None);
+        };
+        let json: Json =
+            serde_json::from_str(&text).with_context(|| format!("parsing {}", path.display()))?;
         let meta = &json["metadata"];
         if meta["format"] != "zigpy/open-coordinator-backup" {
             bail!("{}: unknown backup format", path.display());
         }
         if meta["version"] != 1 {
-            bail!("{}: unsupported open coordinator backup version {}", path.display(), meta["version"]);
+            bail!(
+                "{}: unsupported open coordinator backup version {}",
+                path.display(),
+                meta["version"]
+            );
         }
-        let Some(ezsp_version) = meta["internal"]["ezspVersion"].as_u64().filter(|_| json["stack_specific"].get("ezsp").is_some()) else {
+        let Some(ezsp_version) = meta["internal"]["ezspVersion"]
+            .as_u64()
+            .filter(|_| json["stack_specific"].get("ezsp").is_some())
+        else {
             bail!("{}: backup is not for an EmberZNet stack", path.display());
         };
         if ezsp_version < OLDEST_SUPPORTED_EZSP_VERSION {
             let old = path.with_extension("json.old");
             std::fs::rename(path, &old)?;
-            tracing::warn!("Backup is from an unsupported EZSP version, renamed to {}", old.display());
+            tracing::warn!(
+                "Backup is from an unsupported EZSP version, renamed to {}",
+                old.display()
+            );
             return Ok(None);
         }
-        let u: Unified = serde_json::from_value(json.clone()).with_context(|| format!("invalid backup {}", path.display()))?;
-        let tclk = json["stack_specific"]["ezsp"]["hashed_tclk"].as_str().unwrap_or_default();
+        let u: Unified = serde_json::from_value(json.clone())
+            .with_context(|| format!("invalid backup {}", path.display()))?;
+        let tclk = json["stack_specific"]["ezsp"]["hashed_tclk"]
+            .as_str()
+            .unwrap_or_default();
         Ok(Some(Self {
             ezsp_version: u8::try_from(ezsp_version)?,
             pan_id: u16::from_str_radix(&u.pan_id, 16).context("invalid pan_id")?,
@@ -140,6 +157,11 @@ impl CoordinatorBackup {
     }
 }
 
+/// Path of the coordinator backup (zigbee2mqtt `coordinator_backup.json`).
+pub fn backup_path(data_dir: &Path) -> PathBuf {
+    data_dir.join("coordinator_backup.json")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -178,7 +200,10 @@ mod tests {
             channel: 11,
         };
         assert!(b.matches(&network));
-        assert!(!b.matches(&crate::config::NetworkSettings { channel: 15, ..network.clone() }));
+        assert!(!b.matches(&crate::config::NetworkSettings {
+            channel: 15,
+            ..network.clone()
+        }));
 
         b.save(&path).unwrap();
         assert_eq!(CoordinatorBackup::load(&path).unwrap().unwrap(), b);
@@ -187,7 +212,10 @@ mod tests {
 
     #[test]
     fn channel_mask() {
-        assert_eq!(channels_from_mask(0x07fff800), (11..=26).collect::<Vec<_>>());
+        assert_eq!(
+            channels_from_mask(0x07fff800),
+            (11..=26).collect::<Vec<_>>()
+        );
         assert_eq!(channels_from_mask(1 << 15), vec![15]);
     }
 }

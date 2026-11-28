@@ -1,0 +1,224 @@
+//! Requests from MQTT / WebSocket: `bridge/request/*` and the device `set` / `get` topics.
+
+use anyhow::{Result, anyhow, bail};
+use serde_json::{Map, Value as Json, json};
+
+use super::Bridge;
+use crate::bus::Inbound;
+use crate::database::interview;
+
+fn response(request: &Json, result: Result<Json>) -> Json {
+    let mut r = match result {
+        Ok(data) => json!({"data": data, "status": "ok"}),
+        Err(e) => json!({"data": {}, "status": "error", "error": format!("{e:#}")}),
+    };
+    if let Some(t) = request.get("transaction") {
+        r["transaction"] = t.clone();
+    }
+    r
+}
+
+/// Splits `<friendly_name>/set`, `<friendly_name>/set/<attr>` (and `get`); friendly names may contain `/`.
+fn parse_device_topic(topic: &str) -> Option<(&str, &'static str, Option<&str>)> {
+    for verb in ["set", "get"] {
+        if let Some(device) = topic.strip_suffix(&format!("/{verb}")) {
+            return Some((device, verb, None));
+        }
+        if let Some((device, attr)) = topic.rsplit_once(&format!("/{verb}/"))
+            && !attr.contains('/')
+        {
+            return Some((device, verb, Some(attr)));
+        }
+    }
+    None
+}
+
+fn str_field<'a>(p: &'a Json, key: &str) -> Option<&'a str> {
+    p.get(key).and_then(Json::as_str)
+}
+
+/// The device of a request: the payload itself (a string) or its `id`.
+fn id_field(p: &Json) -> Result<String> {
+    match p {
+        Json::String(s) => Ok(s.trim().to_string()),
+        _ => str_field(p, "id")
+            .map(String::from)
+            .ok_or_else(|| anyhow!("Invalid payload")),
+    }
+}
+
+impl Bridge {
+    pub(super) async fn handle_inbound(&self, msg: Inbound) {
+        if let Some(name) = msg.topic.strip_prefix("bridge/request/") {
+            let result = self.handle_request(name, &msg.payload).await;
+            if let Err(e) = &result {
+                tracing::error!("Request 'bridge/request/{name}' failed with error: '{e:#}'");
+            }
+            self.bus.publish(
+                &format!("bridge/response/{name}"),
+                response(&msg.payload, result).to_string(),
+                false,
+            );
+            return;
+        }
+        // <friendly_name>/set, <friendly_name>/set/<attr>, <friendly_name>/get, <friendly_name>/get/<attr>
+        let Some((device, verb, attr)) = parse_device_topic(&msg.topic) else {
+            return;
+        };
+        let Ok(ieee) = self.controller.resolve_device(device) else {
+            tracing::error!("Entity '{device}' is unknown");
+            return;
+        };
+        let values: Map<String, Json> = match (attr, &msg.payload) {
+            (Some(a), v) => Map::from_iter([(a.to_string(), v.clone())]),
+            (None, Json::Object(m)) => m.clone(),
+            (None, Json::String(s)) if verb == "set" => {
+                Map::from_iter([("state".to_string(), json!(s))])
+            }
+            (None, other) => {
+                tracing::error!("Invalid message '{other}' for '{device}'");
+                return;
+            }
+        };
+        let result = if verb == "set" {
+            self.controller.set(&ieee, values).await
+        } else {
+            self.controller
+                .get(&ieee, values.keys().cloned().collect())
+                .await
+        };
+        if let Err(e) = result {
+            tracing::error!("Publish '{verb}' to '{device}' failed: '{e:#}'");
+        }
+    }
+
+    async fn handle_request(&self, name: &str, p: &Json) -> Result<Json> {
+        let c = &self.controller;
+        match name.to_lowercase().as_str() {
+            "permit_join" => {
+                let time = match p {
+                    Json::Object(_) => p.get("time").and_then(|t| {
+                        t.as_u64()
+                            .or_else(|| t.as_str().and_then(|s| s.parse().ok()))
+                    }),
+                    Json::Number(n) => n.as_u64(),
+                    Json::String(s) => s.parse().ok(),
+                    _ => None,
+                }
+                .ok_or_else(|| anyhow!("Invalid payload"))?;
+                c.permit_join(time).await?;
+                Ok(json!({"time": time}))
+            }
+            "health_check" => Ok(json!({"healthy": true})),
+            "device/rename" => {
+                let to = str_field(p, "to")
+                    .ok_or_else(|| anyhow!("Invalid payload"))?
+                    .trim()
+                    .to_string();
+                let from = if p.get("last").and_then(Json::as_bool) == Some(true) {
+                    c.last_joined()
+                        .ok_or_else(|| anyhow!("No device has joined since start"))?
+                } else {
+                    str_field(p, "from")
+                        .ok_or_else(|| anyhow!("Invalid payload"))?
+                        .to_string()
+                };
+                let ieee = c.resolve_device(&from)?;
+                let old = c.rename_device(&ieee, &to)?;
+                Ok(
+                    json!({"from": old, "to": to, "homeassistant_rename": p.get("homeassistant_rename").and_then(Json::as_bool).unwrap_or(false)}),
+                )
+            }
+            "device/remove" => {
+                let id = id_field(p)?;
+                let force = p.get("force").and_then(Json::as_bool).unwrap_or(false);
+                let block = p.get("block").and_then(Json::as_bool).unwrap_or(false);
+                let ieee = c.resolve_device(&id)?;
+                let name = c.friendly_name(&ieee);
+                c.remove_device(&ieee, force).await?;
+                tracing::info!("Successfully removed device '{name}'");
+                Ok(json!({"id": id, "block": block, "force": force}))
+            }
+            n if n.starts_with("device/ota_update/") => {
+                let id = match p {
+                    Json::String(s) => s.clone(),
+                    Json::Object(o) => o
+                        .get("id")
+                        .and_then(Json::as_str)
+                        .ok_or_else(|| anyhow!("Invalid payload"))?
+                        .to_string(),
+                    _ => bail!("Invalid payload"),
+                };
+                let ieee = c.resolve_device(&id)?;
+                self.ota.handle_request(n, &ieee, &id, p).await
+            }
+            "device/options" => {
+                let id = str_field(p, "id").ok_or_else(|| anyhow!("Invalid payload"))?;
+                let options = p
+                    .get("options")
+                    .and_then(Json::as_object)
+                    .ok_or_else(|| anyhow!("Invalid payload"))?;
+                let ieee = c.resolve_device(id)?;
+                let (from, to) = c.set_device_options(&ieee, options)?;
+                Ok(json!({"from": from, "to": to, "restart_required": false, "id": id}))
+            }
+            "device/interview" => {
+                let id = str_field(p, "id").ok_or_else(|| anyhow!("Invalid payload"))?;
+                let ieee = c.resolve_device(id)?;
+                c.interview(&ieee).await;
+                if c.device(&ieee)
+                    .is_none_or(|d| d.interview_state() != interview::SUCCESSFUL)
+                {
+                    bail!("interview of '{id}' failed");
+                }
+                Ok(json!({"id": id}))
+            }
+            "device/configure" => {
+                let id = match p {
+                    Json::String(s) => s.clone(),
+                    _ => id_field(p)?,
+                };
+                let ieee = c.resolve_device(&id)?;
+                let dev = c
+                    .device(&ieee)
+                    .ok_or_else(|| anyhow!("Device '{id}' does not exist"))?;
+                let def = c
+                    .definition_for(&dev)
+                    .ok_or_else(|| anyhow!("Device '{id}' is not supported"))?;
+                c.configure(&ieee, &def).await;
+                Ok(json!({"id": id}))
+            }
+            other => bail!("Request '{other}' is not supported by zigbee2mqtt-rs yet"),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn response_envelope_matches_zigbee2mqtt() {
+        let req = json!({"time": 254, "transaction": "abc-1"});
+        assert_eq!(
+            response(&req, Ok(json!({"time": 254}))),
+            json!({"data": {"time": 254}, "status": "ok", "transaction": "abc-1"})
+        );
+        assert_eq!(
+            response(&json!(10), Err(anyhow!("boom"))),
+            json!({"data": {}, "status": "error", "error": "boom"})
+        );
+    }
+
+    #[test]
+    fn device_topics() {
+        assert_eq!(parse_device_topic("plug/set"), Some(("plug", "set", None)));
+        assert_eq!(
+            parse_device_topic("living/plug/set/state"),
+            Some(("living/plug", "set", Some("state")))
+        );
+        assert_eq!(parse_device_topic("door/get"), Some(("door", "get", None)));
+        assert_eq!(parse_device_topic("door"), None);
+        assert_eq!(parse_device_topic("bridge/state"), None);
+    }
+}

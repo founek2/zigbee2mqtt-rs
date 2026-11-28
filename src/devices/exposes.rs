@@ -84,11 +84,18 @@ impl Expose {
     }
 
     pub fn binary(name: &str, access: i64, value_on: Json, value_off: Json) -> Self {
-        Self { value_on: Some(value_on), value_off: Some(value_off), ..Self::base("binary", name, access) }
+        Self {
+            value_on: Some(value_on),
+            value_off: Some(value_off),
+            ..Self::base("binary", name, access)
+        }
     }
 
     pub fn enumeration(name: &str, access: i64, values: Vec<Json>) -> Self {
-        Self { values: Some(values), ..Self::base("enum", name, access) }
+        Self {
+            values: Some(values),
+            ..Self::base("enum", name, access)
+        }
     }
 
     pub fn text(name: &str, access: i64) -> Self {
@@ -100,12 +107,20 @@ impl Expose {
         let state = Self::binary("state", access::ALL, "ON".into(), "OFF".into())
             .with_description(description)
             .with_value_toggle("TOGGLE".into());
-        Self { kind: "switch".into(), features: Some(vec![state]), ..Default::default() }
+        Self {
+            kind: "switch".into(),
+            features: Some(vec![state]),
+            ..Default::default()
+        }
     }
 
     /// `new Composite(name, property, access)`
     pub fn composite(name: &str, property: &str, access: i64) -> Self {
-        Self { property: Some(property.into()), features: Some(vec![]), ..Self::base("composite", name, access) }
+        Self {
+            property: Some(property.into()),
+            features: Some(vec![]),
+            ..Self::base("composite", name, access)
+        }
     }
 
     /// `new Light()`: a light with its `state` feature.
@@ -113,7 +128,11 @@ impl Expose {
         let state = Self::binary("state", access::ALL, "ON".into(), "OFF".into())
             .with_value_toggle("TOGGLE".into())
             .with_description("On/off state of this light");
-        Self { kind: "light".into(), features: Some(vec![state]), ..Default::default() }
+        Self {
+            kind: "light".into(),
+            features: Some(vec![state]),
+            ..Default::default()
+        }
     }
 
     /// `addFeature` / `withFeature` (the feature inherits the endpoint).
@@ -152,7 +171,11 @@ impl Expose {
         for (n, v, d) in [
             ("coolest", range[0], "Coolest temperature supported"),
             ("cool", 250, "Cool temperature (250 mireds / 4000 Kelvin)"),
-            ("neutral", 370, "Neutral temperature (370 mireds / 2700 Kelvin)"),
+            (
+                "neutral",
+                370,
+                "Neutral temperature (370 mireds / 2700 Kelvin)",
+            ),
             ("warm", 454, "Warm temperature (454 mireds / 2200 Kelvin)"),
             ("warmest", range[1], "Warmest temperature supported"),
         ] {
@@ -165,13 +188,25 @@ impl Expose {
 
     /// `Light.withColorTemp(range)`
     pub fn with_color_temp(self, range: [i64; 2]) -> Self {
-        self.with_feature(Self::color_temp_feature("color_temp", range, "Color temperature of this light"))
+        self.with_feature(Self::color_temp_feature(
+            "color_temp",
+            range,
+            "Color temperature of this light",
+        ))
     }
 
     /// `Light.withColorTempStartup(range)`
     pub fn with_color_temp_startup(self, range: [i64; 2]) -> Self {
-        let f = Self::color_temp_feature("color_temp_startup", range, "Color temperature after cold power on of this light")
-            .with_preset("previous", 65535.into(), "Restore previous color_temp on cold power on");
+        let f = Self::color_temp_feature(
+            "color_temp_startup",
+            range,
+            "Color temperature after cold power on of this light",
+        )
+        .with_preset(
+            "previous",
+            65535.into(),
+            "Restore previous color_temp on cold power on",
+        );
         self.with_feature(f)
     }
 
@@ -268,13 +303,19 @@ pub mod presets {
         Expose::switch("On/off state of the switch")
     }
     pub fn power() -> Expose {
-        Expose::numeric("power", access::STATE).with_unit("W").with_description("Instantaneous measured power")
+        Expose::numeric("power", access::STATE)
+            .with_unit("W")
+            .with_description("Instantaneous measured power")
     }
     pub fn energy() -> Expose {
-        Expose::numeric("energy", access::STATE).with_unit("kWh").with_description("Sum of consumed energy")
+        Expose::numeric("energy", access::STATE)
+            .with_unit("kWh")
+            .with_description("Sum of consumed energy")
     }
     pub fn voltage() -> Expose {
-        Expose::numeric("voltage", access::STATE).with_unit("V").with_description("Measured electrical potential value")
+        Expose::numeric("voltage", access::STATE)
+            .with_unit("V")
+            .with_description("Measured electrical potential value")
     }
     pub fn current() -> Expose {
         Expose::numeric("current", access::STATE)
@@ -381,35 +422,64 @@ pub mod presets {
             .with_description("This device does not support reporting electric measurements so it is polled instead. The default poll interval is 60 seconds, set to -1 to disable.")
     }
     pub fn temperature() -> Expose {
-        Expose::numeric("temperature", access::STATE).with_unit("°C").with_description("Measured temperature value")
+        Expose::numeric("temperature", access::STATE)
+            .with_unit("°C")
+            .with_description("Measured temperature value")
     }
     pub fn humidity() -> Expose {
-        Expose::numeric("humidity", access::STATE).with_unit("%").with_description("Measured relative humidity")
+        Expose::numeric("humidity", access::STATE)
+            .with_unit("%")
+            .with_description("Measured relative humidity")
     }
     pub fn effect() -> Expose {
         Expose::enumeration(
             "effect",
             access::SET,
-            ["blink", "breathe", "okay", "channel_change", "finish_effect", "stop_effect"].map(|v| json!(v)).to_vec(),
+            [
+                "blink",
+                "breathe",
+                "okay",
+                "channel_change",
+                "finish_effect",
+                "stop_effect",
+            ]
+            .map(|v| json!(v))
+            .to_vec(),
         )
-        .with_description("Triggers an effect on the light (e.g. make light blink for a few seconds)")
+        .with_description(
+            "Triggers an effect on the light (e.g. make light blink for a few seconds)",
+        )
     }
     pub fn power_on_behavior(values: &[&str]) -> Expose {
-        Expose::enumeration("power_on_behavior", access::ALL, values.iter().map(|v| json!(v)).collect())
-            .with_label("Power-on behavior")
-            .with_description("Controls the behavior when the device is powered on after power loss")
-            .with_category("config")
+        Expose::enumeration(
+            "power_on_behavior",
+            access::ALL,
+            values.iter().map(|v| json!(v)).collect(),
+        )
+        .with_label("Power-on behavior")
+        .with_description("Controls the behavior when the device is powered on after power loss")
+        .with_category("config")
     }
     pub fn power_outage_count(resets_when_pairing: bool) -> Expose {
-        let suffix = if resets_when_pairing { " (since last pairing)" } else { "" };
+        let suffix = if resets_when_pairing {
+            " (since last pairing)"
+        } else {
+            ""
+        };
         Expose::numeric("power_outage_count", access::STATE)
             .with_description(&format!("Number of power outages{suffix}"))
             .with_category("diagnostic")
     }
     pub fn trigger_count(since_scheduled_report: bool) -> Expose {
-        let suffix = if since_scheduled_report { " (since last scheduled report)" } else { "" };
+        let suffix = if since_scheduled_report {
+            " (since last scheduled report)"
+        } else {
+            ""
+        };
         Expose::numeric("trigger_count", access::STATE)
-            .with_description(&format!("Indicates how many times the sensor was triggered{suffix}"))
+            .with_description(&format!(
+                "Indicates how many times the sensor was triggered{suffix}"
+            ))
             .with_category("diagnostic")
     }
     /// option `transition`
@@ -424,17 +494,18 @@ pub mod presets {
         Expose::binary("color_sync", access::SET, json!(true), json!(false)).with_description("When enabled colors will be synced, e.g. if the light supports both color x/y and color temperature a conversion from color x/y to color temperature will be done when setting the x/y color (default true).")
     }
     pub fn state_action() -> Expose {
-        Expose::binary("state_action", access::SET, json!(true), json!(false))
-            .with_description("State actions will also be published as 'action' when true (default false).")
+        Expose::binary("state_action", access::SET, json!(true), json!(false)).with_description(
+            "State actions will also be published as 'action' when true (default false).",
+        )
     }
 }
 
 /// `calibrateAndPrecisionRoundOptionsDefaultPrecision`
 pub fn default_precision(name: &str) -> Option<u32> {
     Some(match name {
-        "ac_frequency" | "temperature" | "humidity" | "power" | "current" | "current_phase_b" | "current_phase_c"
-        | "current_neutral" | "voltage" | "voltage_phase_b" | "voltage_phase_c" | "power_phase_b"
-        | "power_phase_c" | "energy" | "soil_moisture" => 2,
+        "ac_frequency" | "temperature" | "humidity" | "power" | "current" | "current_phase_b"
+        | "current_phase_c" | "current_neutral" | "voltage" | "voltage_phase_b"
+        | "voltage_phase_c" | "power_phase_b" | "power_phase_c" | "energy" | "soil_moisture" => 2,
         "pressure" => 1,
         "pm25" | "device_temperature" | "co2" | "illuminance" | "voc" | "formaldehyd" | "co" => 0,
         _ => return None,
@@ -443,7 +514,9 @@ pub fn default_precision(name: &str) -> Option<u32> {
 
 /// `calibrateAndPrecisionRoundOptionsIsPercentual`
 pub fn is_percentual(name: &str) -> bool {
-    ["current", "energy", "voltage", "power", "illuminance"].iter().any(|p| name.starts_with(p))
+    ["current", "energy", "voltage", "power", "illuminance"]
+        .iter()
+        .any(|p| name.starts_with(p))
 }
 
 #[cfg(test)]

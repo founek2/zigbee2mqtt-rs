@@ -23,7 +23,11 @@ impl Drop for Server {
 }
 
 fn free_port() -> u16 {
-    std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port()
+    std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port()
 }
 
 fn start(dir: &Path, port: u16, extra_config: &str) -> Server {
@@ -37,9 +41,19 @@ fn start(dir: &Path, port: u16, extra_config: &str) -> Server {
     )
     .unwrap();
     std::fs::write(dir.join("database.db"), DB).unwrap();
-    std::fs::write(dir.join("state.json"), r#"{"0x00124b0022222222":{"contact":true,"battery":100}}"#).unwrap();
+    std::fs::write(
+        dir.join("state.json"),
+        r#"{"0x00124b0022222222":{"contact":true,"battery":100}}"#,
+    )
+    .unwrap();
     let child = Command::new(env!("CARGO_BIN_EXE_zigbee2mqtt-rs"))
-        .args(["--data", dir.to_str().unwrap(), "--devices", concat!(env!("CARGO_MANIFEST_DIR"), "/devices"), "--no-adapter"])
+        .args([
+            "--data",
+            dir.to_str().unwrap(),
+            "--devices",
+            concat!(env!("CARGO_MANIFEST_DIR"), "/devices"),
+            "--no-adapter",
+        ])
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
@@ -47,7 +61,8 @@ fn start(dir: &Path, port: u16, extra_config: &str) -> Server {
     Server(child)
 }
 
-type Ws = tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
+type Ws =
+    tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
 
 async fn connect(url: &str) -> Ws {
     for _ in 0..100 {
@@ -64,7 +79,10 @@ async fn next(ws: &mut Ws) -> Option<(String, Json)> {
         match tokio::time::timeout(Duration::from_secs(2), ws.next()).await {
             Ok(Some(Ok(Message::Text(t)))) => {
                 let v: Json = serde_json::from_str(&t).unwrap();
-                return Some((v["topic"].as_str().unwrap().to_string(), v["payload"].clone()));
+                return Some((
+                    v["topic"].as_str().unwrap().to_string(),
+                    v["payload"].clone(),
+                ));
             }
             Ok(Some(Ok(_))) => continue,
             _ => return None,
@@ -109,7 +127,14 @@ async fn websocket_api_is_zigbee2mqtt_compatible() {
             break;
         }
     }
-    for topic in ["bridge/state", "bridge/info", "bridge/devices", "bridge/groups", "bridge/definitions", "bridge/extensions"] {
+    for topic in [
+        "bridge/state",
+        "bridge/info",
+        "bridge/devices",
+        "bridge/groups",
+        "bridge/definitions",
+        "bridge/extensions",
+    ] {
         assert!(initial.contains_key(topic), "missing {topic}");
     }
     assert_eq!(initial["bridge/state"], json!({"state": "online"}));
@@ -122,28 +147,73 @@ async fn websocket_api_is_zigbee2mqtt_compatible() {
     assert_eq!(devices.len(), 3);
     assert_eq!(devices[0]["type"], "Coordinator");
     assert_eq!(devices[0]["friendly_name"], "Coordinator");
-    let plug = devices.iter().find(|d| d["friendly_name"] == "plug").unwrap();
+    let plug = devices
+        .iter()
+        .find(|d| d["friendly_name"] == "plug")
+        .unwrap();
     assert_eq!(plug["definition"]["model"], "SP-EUC01");
     assert_eq!(plug["definition"]["vendor"], "Aqara");
     assert_eq!(plug["supported"], true);
     assert_eq!(plug["interview_state"], "SUCCESSFUL");
-    assert_eq!(plug["endpoints"]["1"]["bindings"][0], json!({"cluster": "genOnOff", "target": {"type": "endpoint", "ieee_address": "0x00124b00aaaaaaaa", "endpoint": 1}}));
-    assert_eq!(plug["endpoints"]["1"]["configured_reportings"][0]["attribute"], "onOff");
-    assert_eq!(plug["endpoints"]["21"]["clusters"]["input"], json!(["genAnalogInput"]));
-    let door = devices.iter().find(|d| d["friendly_name"] == "door").unwrap();
+    assert_eq!(
+        plug["endpoints"]["1"]["bindings"][0],
+        json!({"cluster": "genOnOff", "target": {"type": "endpoint", "ieee_address": "0x00124b00aaaaaaaa", "endpoint": 1}})
+    );
+    assert_eq!(
+        plug["endpoints"]["1"]["configured_reportings"][0]["attribute"],
+        "onOff"
+    );
+    assert_eq!(
+        plug["endpoints"]["21"]["clusters"]["input"],
+        json!(["genAnalogInput"])
+    );
+    let door = devices
+        .iter()
+        .find(|d| d["friendly_name"] == "door")
+        .unwrap();
     assert_eq!(door["definition"]["model"], "SNZB-04");
     assert_eq!(door["definition"]["exposes"].as_array().unwrap().len(), 5);
 
     // cached device state with last_seen (epoch)
-    assert_eq!(initial["door"], json!({"contact": true, "battery": 100, "last_seen": 1700000000000i64}));
+    assert_eq!(
+        initial["door"],
+        json!({"contact": true, "battery": 100, "last_seen": 1700000000000i64})
+    );
 
     // request / response with transaction id
-    let send = |topic: &str, payload: Json| Message::Text(json!({"topic": topic, "payload": payload}).to_string().into());
-    ws.send(send("bridge/request/health_check", json!({"transaction": "t1"}))).await.unwrap();
-    assert_eq!(wait_for(&mut ws, "bridge/response/health_check").await, json!({"data": {"healthy": true}, "status": "ok", "transaction": "t1"}));
+    let send = |topic: &str, payload: Json| {
+        Message::Text(
+            json!({"topic": topic, "payload": payload})
+                .to_string()
+                .into(),
+        )
+    };
+    ws.send(send(
+        "bridge/request/health_check",
+        json!({"transaction": "t1"}),
+    ))
+    .await
+    .unwrap();
+    assert_eq!(
+        wait_for(&mut ws, "bridge/response/health_check").await,
+        json!({"data": {"healthy": true}, "status": "ok", "transaction": "t1"})
+    );
 
-    ws.send(send("bridge/request/device/rename", json!({"from": "door", "to": "front_door", "transaction": "t2"}))).await.unwrap();
-    let mut got = wait_all(&mut ws, &["bridge/response/device/rename", "bridge/devices", "front_door"]).await;
+    ws.send(send(
+        "bridge/request/device/rename",
+        json!({"from": "door", "to": "front_door", "transaction": "t2"}),
+    ))
+    .await
+    .unwrap();
+    let mut got = wait_all(
+        &mut ws,
+        &[
+            "bridge/response/device/rename",
+            "bridge/devices",
+            "front_door",
+        ],
+    )
+    .await;
     assert_eq!(
         got["bridge/response/device/rename"],
         json!({"data": {"from": "door", "to": "front_door", "homeassistant_rename": false}, "status": "ok", "transaction": "t2"})
@@ -151,23 +221,45 @@ async fn websocket_api_is_zigbee2mqtt_compatible() {
     // state is republished under the new name
     assert_eq!(got["front_door"]["contact"], true);
     let devices = got.remove("bridge/devices").unwrap();
-    assert!(devices.as_array().unwrap().iter().any(|d| d["friendly_name"] == "front_door"));
-    assert!(std::fs::read_to_string(dir.join("configuration.yaml")).unwrap().contains("front_door"));
+    assert!(
+        devices
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|d| d["friendly_name"] == "front_door")
+    );
+    assert!(
+        std::fs::read_to_string(dir.join("configuration.yaml"))
+            .unwrap()
+            .contains("front_door")
+    );
 
-    ws.send(send("bridge/request/device/rename", json!({"from": "nope", "to": "x", "transaction": 3}))).await.unwrap();
+    ws.send(send(
+        "bridge/request/device/rename",
+        json!({"from": "nope", "to": "x", "transaction": 3}),
+    ))
+    .await
+    .unwrap();
     assert_eq!(
         wait_for(&mut ws, "bridge/response/device/rename").await,
         json!({"data": {}, "status": "error", "error": "Device 'nope' does not exist", "transaction": 3})
     );
 
     // permit join without an adapter fails with a proper error response
-    ws.send(send("bridge/request/permit_join", json!({"time": 60, "transaction": "t4"}))).await.unwrap();
+    ws.send(send(
+        "bridge/request/permit_join",
+        json!({"time": 60, "transaction": "t4"}),
+    ))
+    .await
+    .unwrap();
     let r = wait_for(&mut ws, "bridge/response/permit_join").await;
     assert_eq!(r["status"], "error");
     assert_eq!(r["transaction"], "t4");
 
     // device set goes through the definition's toZigbee converters to the (missing) adapter
-    ws.send(send("plug/set", json!({"power_outage_memory": true}))).await.unwrap();
+    ws.send(send("plug/set", json!({"power_outage_memory": true})))
+        .await
+        .unwrap();
     let log = loop {
         let log = wait_for(&mut ws, "bridge/logging").await;
         if log["message"].as_str().unwrap().contains("'plug'") {
@@ -176,9 +268,11 @@ async fn websocket_api_is_zigbee2mqtt_compatible() {
     };
     assert_eq!(log["level"], "error");
     let message = log["message"].as_str().unwrap();
-    assert!(message.contains("no coordinator adapter connected"), "{message}");
+    assert!(
+        message.contains("no coordinator adapter connected"),
+        "{message}"
+    );
 }
-
 
 #[tokio::test]
 async fn availability_like_zigbee2mqtt() {
@@ -189,7 +283,11 @@ async fn availability_like_zigbee2mqtt() {
     let extra = "    availability:\n      timeout: 999999999\navailability: true\n";
     let _server = start(&dir, port, extra);
     let mut ws = connect(&format!("ws://127.0.0.1:{port}/api?token=secret")).await;
-    let got = wait_all(&mut ws, &["door/availability", "plug/availability", "bridge/info"]).await;
+    let got = wait_all(
+        &mut ws,
+        &["door/availability", "plug/availability", "bridge/info"],
+    )
+    .await;
     assert_eq!(got["door/availability"], json!({"state": "online"}));
     assert_eq!(got["plug/availability"], json!({"state": "offline"}));
     // `availability: true` is reported with zigbee2mqtt's defaults

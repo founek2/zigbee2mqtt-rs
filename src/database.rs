@@ -10,6 +10,8 @@ use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value as Json};
 
+use crate::types::{Ieee, InvalidIeee};
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct EndpointRecord {
@@ -35,7 +37,10 @@ pub struct EndpointRecord {
 
 impl EndpointRecord {
     pub fn cached_attribute(&self, cluster: &str, attribute: &str) -> Option<&Json> {
-        self.clusters.get(cluster)?.get("attributes")?.get(attribute)
+        self.clusters
+            .get(cluster)?
+            .get("attributes")?
+            .get(attribute)
     }
 
     pub fn cache_attributes(&mut self, cluster: &str, data: &Map<String, Json>) {
@@ -110,7 +115,10 @@ impl DeviceRecord {
     pub fn endpoint_mut(&mut self, id: u8) -> &mut EndpointRecord {
         self.endpoints
             .entry(id.to_string())
-            .or_insert_with(|| EndpointRecord { ep_id: id, ..Default::default() })
+            .or_insert_with(|| EndpointRecord {
+                ep_id: id,
+                ..Default::default()
+            })
     }
 
     pub fn is_coordinator(&self) -> bool {
@@ -120,24 +128,34 @@ impl DeviceRecord {
     pub fn interview_state(&self) -> &str {
         self.interview_state
             .as_deref()
-            .unwrap_or(if self.interview_completed { interview::SUCCESSFUL } else { interview::PENDING })
+            .unwrap_or(if self.interview_completed {
+                interview::SUCCESSFUL
+            } else {
+                interview::PENDING
+            })
     }
 
     /// First endpoint that implements `cluster` as an input (server) cluster.
     pub fn endpoint_with_input_cluster(&self, cluster: u16) -> Option<u8> {
-        self.endpoints.values().find(|e| e.in_cluster_list.contains(&cluster)).map(|e| e.ep_id)
+        self.endpoints
+            .values()
+            .find(|e| e.in_cluster_list.contains(&cluster))
+            .map(|e| e.ep_id)
     }
 
-    pub fn ieee(&self) -> u64 {
-        crate::zcl::ieee_from_string(&self.ieee_addr).unwrap_or_default()
+    pub fn ieee(&self) -> Result<Ieee, InvalidIeee> {
+        self.ieee_addr.parse()
     }
 }
 
+/// The device database. Every mutable access marks it dirty, [`Database::save_if_dirty`]
+/// writes it back.
 pub struct Database {
     path: PathBuf,
-    pub devices: Vec<DeviceRecord>,
+    devices: Vec<DeviceRecord>,
     /// Lines we do not model (groups, ...) are kept verbatim.
     other: Vec<Json>,
+    dirty: bool,
 }
 
 impl Database {
@@ -145,18 +163,32 @@ impl Database {
         let mut devices = vec![];
         let mut other = vec![];
         if path.exists() {
-            let text = std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
-            for (n, line) in text.lines().enumerate().filter(|(_, l)| !l.trim().is_empty()) {
-                let json: Json = serde_json::from_str(line).with_context(|| format!("{}:{}", path.display(), n + 1))?;
+            let text = std::fs::read_to_string(path)
+                .with_context(|| format!("reading {}", path.display()))?;
+            for (n, line) in text
+                .lines()
+                .enumerate()
+                .filter(|(_, l)| !l.trim().is_empty())
+            {
+                let json: Json = serde_json::from_str(line)
+                    .with_context(|| format!("{}:{}", path.display(), n + 1))?;
                 match json.get("type").and_then(Json::as_str) {
                     Some("Coordinator" | "Router" | "EndDevice" | "Unknown") => {
-                        devices.push(serde_json::from_value(json).with_context(|| format!("{}:{}", path.display(), n + 1))?);
+                        devices.push(
+                            serde_json::from_value(json)
+                                .with_context(|| format!("{}:{}", path.display(), n + 1))?,
+                        );
                     }
                     _ => other.push(json),
                 }
             }
         }
-        Ok(Self { path: path.to_path_buf(), devices, other })
+        Ok(Self {
+            path: path.to_path_buf(),
+            devices,
+            other,
+            dirty: false,
+        })
     }
 
     pub fn save(&self) -> Result<()> {
@@ -173,9 +205,40 @@ impl Database {
         Ok(())
     }
 
+    /// Writes the database when it changed since the last save.
+    pub fn save_if_dirty(&mut self) -> Result<()> {
+        if !std::mem::take(&mut self.dirty) {
+            return Ok(());
+        }
+        self.save()
+    }
+
+    pub fn mark_dirty(&mut self) {
+        self.dirty = true;
+    }
+
+    pub fn devices(&self) -> &[DeviceRecord] {
+        &self.devices
+    }
+
+    /// Adds a device; the coordinator goes first, like in herdsman's database.
+    pub fn add(&mut self, device: DeviceRecord) {
+        self.dirty = true;
+        if device.is_coordinator() {
+            self.devices.insert(0, device);
+        } else {
+            self.devices.push(device);
+        }
+    }
+
     pub fn next_id(&self) -> u64 {
         let max_dev = self.devices.iter().map(|d| d.id).max().unwrap_or(0);
-        let max_other = self.other.iter().filter_map(|o| o.get("id").and_then(Json::as_u64)).max().unwrap_or(0);
+        let max_other = self
+            .other
+            .iter()
+            .filter_map(|o| o.get("id").and_then(Json::as_u64))
+            .max()
+            .unwrap_or(0);
         max_dev.max(max_other) + 1
     }
 
@@ -184,6 +247,7 @@ impl Database {
     }
 
     pub fn by_ieee_mut(&mut self, ieee: &str) -> Option<&mut DeviceRecord> {
+        self.dirty = true;
         self.devices.iter_mut().find(|d| d.ieee_addr == ieee)
     }
 
@@ -193,16 +257,20 @@ impl Database {
 
     /// zigbee-herdsman `database.clear()` (after the network was reset).
     pub fn clear(&mut self) {
+        self.dirty = true;
         self.devices.clear();
         self.other.clear();
     }
 
     pub fn remove(&mut self, ieee: &str) {
+        self.dirty = true;
         self.devices.retain(|d| d.ieee_addr != ieee);
     }
 
     pub fn groups(&self) -> impl Iterator<Item = &Json> {
-        self.other.iter().filter(|o| o.get("type").and_then(Json::as_str) == Some("Group"))
+        self.other
+            .iter()
+            .filter(|o| o.get("type").and_then(Json::as_str) == Some("Group"))
     }
 }
 
@@ -216,9 +284,41 @@ mod tests {
     fn roundtrip_preserves_unknown_fields() {
         let d: DeviceRecord = serde_json::from_str(LINE).unwrap();
         assert_eq!(d.model_id.as_deref(), Some("DS01"));
-        assert_eq!(d.endpoint(1).unwrap().cached_attribute("genBasic", "modelId").unwrap(), "DS01");
+        assert_eq!(
+            d.endpoint(1)
+                .unwrap()
+                .cached_attribute("genBasic", "modelId")
+                .unwrap(),
+            "DS01"
+        );
         let back: Json = serde_json::to_value(&d).unwrap();
         let orig: Json = serde_json::from_str(LINE).unwrap();
         assert_eq!(back, orig);
+    }
+
+    #[test]
+    fn mutable_access_marks_dirty() {
+        let dir = std::env::temp_dir().join(format!("z2m-rs-db-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("database.db");
+        std::fs::write(&path, LINE).unwrap();
+        let mut db = Database::load(&path).unwrap();
+        assert!(!db.dirty);
+        let _ = db.by_ieee("0x00124b0012345678");
+        assert!(!db.dirty, "reading does not mark dirty");
+        db.by_ieee_mut("0x00124b0012345678").unwrap().sw_build_id = Some("3.0".into());
+        assert!(db.dirty);
+        db.save_if_dirty().unwrap();
+        assert!(!db.dirty);
+        assert_eq!(
+            Database::load(&path)
+                .unwrap()
+                .by_ieee("0x00124b0012345678")
+                .unwrap()
+                .sw_build_id
+                .as_deref(),
+            Some("3.0")
+        );
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

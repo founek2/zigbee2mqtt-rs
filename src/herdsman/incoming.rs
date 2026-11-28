@@ -1,0 +1,366 @@
+//! Incoming adapter events: ZDO / ZCL messages, joins and leaves.
+
+use std::sync::Arc;
+
+use serde_json::json;
+use tokio::sync::mpsc;
+
+use super::request::ZclRequest;
+use super::{Controller, ControllerEvent, OtaFrame};
+use crate::adapter::{AdapterEvent, COORDINATOR_ENDPOINT, HA_PROFILE};
+use crate::database::{DeviceRecord, interview};
+use crate::devices::{Definition, Meta, Payload, ZclMessage};
+use crate::protocol::zcl::{self, Frame, cmd};
+use crate::protocol::{ota, zdo};
+use crate::util::now_ms;
+
+pub(super) const IAS_ZONE: u16 = 0x0500;
+pub(super) const IAS_ZONE_ID: u8 = 23;
+const TUYA: u16 = 0xef00;
+
+impl Controller {
+    pub fn spawn_event_loop(self: &Arc<Self>, mut events: mpsc::Receiver<AdapterEvent>) {
+        let this = self.clone();
+        tokio::spawn(async move {
+            while let Some(event) = events.recv().await {
+                this.handle_event(event);
+            }
+            tracing::error!("Adapter event stream ended");
+        });
+    }
+
+    fn handle_event(self: &Arc<Self>, event: AdapterEvent) {
+        match event {
+            AdapterEvent::Message {
+                sender,
+                profile,
+                cluster,
+                src_endpoint,
+                data,
+                lqi,
+                ..
+            } => {
+                if profile == zdo::PROFILE {
+                    self.handle_zdo(sender, cluster, data);
+                } else {
+                    self.handle_zcl(sender, cluster, src_endpoint, lqi, &data);
+                }
+            }
+            AdapterEvent::DeviceJoined { nwk, ieee } => {
+                self.on_device_joined(nwk, &ieee.to_string(), false)
+            }
+            AdapterEvent::DeviceLeft { ieee } => self.on_device_left(&ieee.to_string()),
+            AdapterEvent::NetworkDown => tracing::error!("Adapter reports network down"),
+        }
+    }
+
+    fn handle_zdo(self: &Arc<Self>, sender: u16, cluster: u16, data: Vec<u8>) {
+        if cluster == zdo::cluster::DEVICE_ANNOUNCE {
+            match zdo::parse_device_announce(&data) {
+                Ok(a) => self.on_device_joined(a.nwk, &a.ieee.to_string(), true),
+                Err(e) => tracing::debug!("Bad device announce: {e}"),
+            }
+            return;
+        }
+        self.requests.resolve_zdo(sender, cluster, data);
+    }
+
+    fn handle_zcl(self: &Arc<Self>, sender: u16, cluster: u16, endpoint: u8, lqi: u8, data: &[u8]) {
+        let frame = match Frame::parse(data) {
+            Ok(f) => f,
+            Err(e) => return tracing::debug!("Invalid ZCL frame from {sender:#06x}: {e}"),
+        };
+        self.requests.resolve_zcl(sender, &frame);
+
+        let Some(dev) = self.device_by_nwk(sender) else {
+            return tracing::debug!("ZCL message from unknown device {sender:#06x}");
+        };
+        let ieee = dev.ieee_addr.clone();
+        let def = self.definition_for(&dev);
+        let clusters = def.as_deref().map(Definition::clusters).unwrap_or_default();
+        let h = frame.header.clone();
+        let manuf = h.manufacturer_code;
+        let cluster_name = clusters.cluster_name(cluster);
+        let (msg_type, msg_data): (String, Payload) = if h.cluster_specific {
+            let (name, data) = parse_cluster_command(cluster, &h, &frame.payload);
+            (format!("command{}", capitalize(&name)), data)
+        } else {
+            match h.command {
+                cmd::REPORT => (
+                    "attributeReport".into(),
+                    clusters.named_data(cluster, manuf, zcl::parse_report(&frame.payload)),
+                ),
+                cmd::READ_RSP => (
+                    "readResponse".into(),
+                    clusters.named_data(
+                        cluster,
+                        manuf,
+                        zcl::parse_read_response(&frame.payload)
+                            .into_iter()
+                            .filter_map(|(id, r)| r.ok().map(|v| (id, v))),
+                    ),
+                ),
+                _ => return,
+            }
+        };
+
+        // OTA requests are answered with their response commands by the OTA service
+        // (zigbee-herdsman sends no default response for commands that have a response)
+        let ota_request = h.cluster_specific && !h.server_to_client && cluster == ota::CLUSTER;
+        if ota_request {
+            let frame = OtaFrame {
+                endpoint,
+                tsn: h.seq,
+                command: h.command,
+                payload: frame.payload.clone(),
+            };
+            self.emit(ControllerEvent::OtaCommand {
+                ieee: ieee.clone(),
+                frame,
+            });
+        }
+
+        let ias_enroll_request = h.cluster_specific && cluster == IAS_ZONE && h.command == 0x01;
+        // default response, as zigbee-herdsman does; the enroll response below acknowledges an
+        // enroll request
+        if !h.disable_default_response
+            && (h.cluster_specific || h.command == cmd::REPORT)
+            && !(ota_request && ota::cmd::has_response(h.command))
+            && !ias_enroll_request
+        {
+            let this = self.clone();
+            tokio::spawn(async move {
+                let f = Frame {
+                    header: zcl::Header {
+                        cluster_specific: false,
+                        manufacturer_code: h.manufacturer_code,
+                        server_to_client: !h.server_to_client,
+                        disable_default_response: true,
+                        seq: h.seq,
+                        command: cmd::DEFAULT_RSP,
+                    },
+                    payload: vec![h.command, 0x00],
+                };
+                if let Ok(a) = this.require_adapter() {
+                    let _ = a
+                        .send_unicast(
+                            sender,
+                            HA_PROFILE,
+                            cluster,
+                            COORDINATOR_ENDPOINT,
+                            endpoint,
+                            &f.encode(),
+                        )
+                        .await;
+                }
+            });
+        }
+
+        // IAS zone enroll request -> enroll response
+        if ias_enroll_request {
+            let this = self.clone();
+            tokio::spawn(async move {
+                let req =
+                    ZclRequest::specific(sender, endpoint, IAS_ZONE, 0x00, vec![0x00, IAS_ZONE_ID])
+                        .wait(false);
+                if let Err(e) = this.zcl_request(req).await {
+                    tracing::warn!("IAS enroll response failed: {e}");
+                }
+            });
+        }
+
+        let msg = ZclMessage {
+            cluster: cluster_name,
+            msg_type,
+            endpoint,
+            data: msg_data,
+            linkquality: lqi,
+        };
+        self.process_message(&ieee, msg);
+        self.emit(ControllerEvent::DeviceSeen { ieee });
+    }
+
+    fn device_by_nwk(&self, nwk: u16) -> Option<DeviceRecord> {
+        self.lock().db.by_nwk(nwk).cloned()
+    }
+
+    /// Caches attributes, runs `fromZigbee` converters and publishes the new state.
+    fn process_message(self: &Arc<Self>, ieee: &str, msg: ZclMessage) {
+        let (dev, options, state) = {
+            let mut inner = self.lock();
+            let Some(dev) = inner.db.by_ieee_mut(ieee) else {
+                return;
+            };
+            dev.last_seen = Some(now_ms());
+            if msg.msg_type == "attributeReport" || msg.msg_type == "readResponse" {
+                dev.endpoint_mut(msg.endpoint)
+                    .cache_attributes(&msg.cluster, &msg.data);
+            }
+            let dev = dev.clone();
+            (
+                dev,
+                inner.config.device(ieee).options,
+                inner.states.get(ieee).cloned().unwrap_or_default(),
+            )
+        };
+        let Some(def) = self.definition_for(&dev) else {
+            tracing::debug!(
+                "{ieee}: {} {} {:?} (no definition)",
+                msg.cluster,
+                msg.msg_type,
+                msg.data
+            );
+            return;
+        };
+        let empty = Payload::new();
+        let meta = Meta {
+            model: &def.model,
+            device: &dev,
+            options: &options,
+            state: &state,
+            message: &empty,
+        };
+        let mut payload = self.registry.convert_from_zigbee(&def, &msg, &meta);
+        let responses = self.registry.respond(&def, &msg, &meta);
+        if !responses.is_empty() {
+            let (this, ieee) = (self.clone(), ieee.to_string());
+            tokio::spawn(async move {
+                for a in &responses {
+                    if let Err(e) = this.execute(&ieee, a).await {
+                        tracing::error!("Failed to respond to '{ieee}': {e:#}");
+                    }
+                }
+            });
+        }
+        tracing::debug!(
+            "{ieee}: {} {} {:?} -> {:?}",
+            msg.cluster,
+            msg.msg_type,
+            msg.data,
+            payload
+        );
+        if payload.is_empty() {
+            return;
+        }
+        payload.insert("linkquality".into(), json!(msg.linkquality));
+        self.publish_state(ieee, payload);
+    }
+
+    fn on_device_joined(self: &Arc<Self>, nwk: u16, ieee: &str, announce: bool) {
+        let (is_new, needs_interview, name) = {
+            let mut inner = self.lock();
+            let is_new = inner.db.by_ieee(ieee).is_none();
+            if is_new {
+                let id = inner.db.next_id();
+                inner.db.add(DeviceRecord {
+                    id,
+                    device_type: "Unknown".into(),
+                    ieee_addr: ieee.to_string(),
+                    nwk_addr: nwk,
+                    interview_state: Some(interview::PENDING.into()),
+                    last_seen: Some(now_ms()),
+                    ..Default::default()
+                });
+                if let Err(e) = inner.config.ensure_device(ieee) {
+                    tracing::error!("Failed to add {ieee} to configuration.yaml: {e}");
+                }
+                inner.last_joined = Some(ieee.to_string());
+            }
+            let dev = inner.db.by_ieee_mut(ieee).expect("exists");
+            dev.nwk_addr = nwk;
+            dev.last_seen = Some(now_ms());
+            let needs = dev.interview_state() != interview::SUCCESSFUL
+                && !inner.interviewing.contains(ieee);
+            (is_new, needs, inner.config.friendly_name(ieee))
+        };
+        if is_new {
+            tracing::info!("Device '{name}' joined");
+            self.emit(ControllerEvent::DeviceJoined {
+                ieee: ieee.to_string(),
+            });
+        } else if announce {
+            tracing::info!("Device '{name}' announced itself");
+        }
+        if announce {
+            self.emit(ControllerEvent::DeviceAnnounced {
+                ieee: ieee.to_string(),
+                joined: is_new,
+            });
+        }
+        self.emit(ControllerEvent::DevicesChanged);
+        self.emit(ControllerEvent::DeviceSeen {
+            ieee: ieee.to_string(),
+        });
+        if needs_interview {
+            let this = self.clone();
+            let ieee = ieee.to_string();
+            tokio::spawn(async move { this.interview(&ieee).await });
+        }
+    }
+
+    fn on_device_left(&self, ieee: &str) {
+        let friendly_name = {
+            let mut inner = self.lock();
+            if inner.db.by_ieee(ieee).is_none() {
+                return;
+            }
+            inner.db.remove(ieee);
+            inner.states.remove(ieee);
+            inner.config.friendly_name(ieee)
+        };
+        tracing::info!("Device '{friendly_name}' left the network");
+        self.emit(ControllerEvent::DeviceLeft {
+            ieee: ieee.to_string(),
+            friendly_name,
+        });
+        self.emit(ControllerEvent::DevicesChanged);
+    }
+}
+
+fn capitalize(s: &str) -> String {
+    let mut c = s.chars();
+    c.next().map_or_else(String::new, |f| {
+        f.to_uppercase().collect::<String>() + c.as_str()
+    })
+}
+
+/// Decodes the cluster specific commands the supported devices send.
+fn parse_cluster_command(cluster: u16, h: &zcl::Header, payload: &[u8]) -> (String, Payload) {
+    let mut r = zcl::Reader::new(payload);
+    let mut data = Payload::new();
+    let name = match (cluster, h.server_to_client, h.command) {
+        (IAS_ZONE, true, 0x00) => {
+            data.insert("zonestatus".into(), json!(r.u16().unwrap_or_default()));
+            data.insert("extendedstatus".into(), json!(r.u8().unwrap_or_default()));
+            data.insert("zoneID".into(), json!(r.u8().unwrap_or_default()));
+            data.insert("delay".into(), json!(r.u16().unwrap_or_default()));
+            "statusChangeNotification".to_string()
+        }
+        (IAS_ZONE, true, 0x01) => {
+            data.insert("zonetype".into(), json!(r.u16().unwrap_or_default()));
+            data.insert("manucode".into(), json!(r.u16().unwrap_or_default()));
+            "enrollReq".to_string()
+        }
+        // manuSpecificTuya (commands sent by the device are herdsman `commandsResponse`)
+        (TUYA, true, id @ (0x01 | 0x02 | 0x06)) => {
+            data = crate::devices::tuya::parse_datapoints(payload);
+            match id {
+                0x01 => "dataResponse",
+                0x02 => "dataReport",
+                _ => "activeStatusReport",
+            }
+            .into()
+        }
+        (TUYA, true, 0x11) => "mcuVersionResponse".into(),
+        (TUYA, true, 0x24) => "mcuSyncTime".into(),
+        (TUYA, true, 0x25) => "mcuGatewayConnectionStatus".into(),
+        (0x0006, false, 0x00) => "off".into(),
+        (0x0006, false, 0x01) => "on".into(),
+        (0x0006, false, 0x02) => "toggle".into(),
+        (_, _, id) => {
+            data.insert("raw".into(), json!(payload));
+            id.to_string()
+        }
+    };
+    (name, data)
+}

@@ -6,7 +6,10 @@ use anyhow::{Result, bail};
 use serde_json::{Value as Json, json};
 
 use super::exposes::{Expose, access, presets};
-use super::{Action, Extend, FromZigbee, FzImpl, GetImpl, Meta, NativeFz, Payload, SetImpl, SetResult, ToZigbee, ZclMessage, number_json};
+use super::{
+    Action, Extend, FromZigbee, FzImpl, GetImpl, Meta, NativeFz, Payload, SetImpl, SetResult,
+    ToZigbee, ZclAction, ZclMessage, number_json,
+};
 
 const REPORT: [&str; 2] = ["attributeReport", "readResponse"];
 
@@ -25,7 +28,10 @@ fn num(data: &Payload, key: &str) -> Option<f64> {
 
 /// Reads a cached attribute value of the endpoint the message came from.
 fn cached(meta: &Meta, msg: &ZclMessage, cluster: &str, attr: &str) -> Option<f64> {
-    meta.device.endpoint(msg.endpoint)?.cached_attribute(cluster, attr)?.as_f64()
+    meta.device
+        .endpoint(msg.endpoint)?
+        .cached_attribute(cluster, attr)?
+        .as_f64()
 }
 
 // --- fromZigbee ---------------------------------------------------------------------------
@@ -55,7 +61,10 @@ pub fn fz_device_temperature() -> FromZigbee {
         vec![],
         Arc::new(|msg, _| {
             let v = msg.data.get("currentTemperature")?;
-            Some(Payload::from_iter([("device_temperature".to_string(), v.clone())]))
+            Some(Payload::from_iter([(
+                "device_temperature".to_string(),
+                v.clone(),
+            )]))
         }),
     )
 }
@@ -79,8 +88,18 @@ pub fn fz_electrical_measurement() -> FromZigbee {
         vec![],
         Arc::new(|msg, meta| {
             let factor = |key: &str| -> f64 {
-                let m = cached(meta, msg, "haElectricalMeasurement", &format!("{key}Multiplier"));
-                let d = cached(meta, msg, "haElectricalMeasurement", &format!("{key}Divisor"));
+                let m = cached(
+                    meta,
+                    msg,
+                    "haElectricalMeasurement",
+                    &format!("{key}Multiplier"),
+                );
+                let d = cached(
+                    meta,
+                    msg,
+                    "haElectricalMeasurement",
+                    &format!("{key}Divisor"),
+                );
                 match (m, d) {
                     (Some(m), Some(d)) if m != 0.0 && d != 0.0 => m / d,
                     _ => 1.0,
@@ -93,7 +112,10 @@ pub fn fz_electrical_measurement() -> FromZigbee {
                 }
             }
             if let Some(pf) = num(&msg.data, "powerFactor") {
-                p.insert("power_factor".into(), number_json(super::precision_round(pf / 100.0, 2)));
+                p.insert(
+                    "power_factor".into(),
+                    number_json(super::precision_round(pf / 100.0, 2)),
+                );
             }
             Some(p)
         }),
@@ -114,13 +136,19 @@ pub fn fz_metering() -> FromZigbee {
             };
             let mut p = Payload::new();
             if let Some(v) = num(&msg.data, "instantaneousDemand") {
-                p.insert("power".into(), number_json(factor.map_or(v, |f| v * f * 1000.0)));
+                p.insert(
+                    "power".into(),
+                    number_json(factor.map_or(v, |f| v * f * 1000.0)),
+                );
             }
             if let Some(v) = num(&msg.data, "currentSummDelivered") {
                 p.insert("energy".into(), number_json(v * factor.unwrap_or(1.0)));
             }
             if let Some(v) = num(&msg.data, "currentSummReceived") {
-                p.insert("produced_energy".into(), number_json(v * factor.unwrap_or(1.0)));
+                p.insert(
+                    "produced_energy".into(),
+                    number_json(v * factor.unwrap_or(1.0)),
+                );
             }
             Some(p)
         }),
@@ -134,13 +162,17 @@ pub fn tz_on_off() -> ToZigbee {
     ToZigbee {
         keys: vec!["state".into(), "on_time".into(), "off_wait_time".into()],
         options: vec![],
-        set: Some(SetImpl::Native(Arc::new(|_, _, meta| on_off_set(meta.message.get("state"), meta)))),
-        get: Some(GetImpl::Native(Arc::new(|_, _| Ok(vec![read("genOnOff", &["onOff"])])))),
+        set: Some(SetImpl::Native(Arc::new(|_, _, meta| {
+            on_off_set(meta.message.get("state"), meta)
+        }))),
+        get: Some(GetImpl::Native(Arc::new(|_, _| {
+            Ok(vec![read("genOnOff", &["onOff"])])
+        }))),
     }
 }
 
 pub fn command(cluster: &str, command: u8, payload: Vec<u8>) -> Action {
-    Action::Command {
+    Action::Zcl(ZclAction::Command {
         endpoint: None,
         cluster: cluster.into(),
         command,
@@ -148,21 +180,31 @@ pub fn command(cluster: &str, command: u8, payload: Vec<u8>) -> Action {
         payload,
         manufacturer_code: None,
         disable_response: false,
-    }
+    })
 }
 
 /// `tz.on_off.convertSet` for an explicit `state` value.
 pub fn on_off_set(state: Option<&Json>, meta: &Meta) -> Result<SetResult> {
-    let state = state.and_then(Json::as_str).map(str::to_lowercase).unwrap_or_default();
+    let state = state
+        .and_then(Json::as_str)
+        .map(str::to_lowercase)
+        .unwrap_or_default();
     if !["toggle", "off", "on"].contains(&state.as_str()) {
         bail!("'{state}' not allowed, expected one of: toggle, off, on");
     }
-    let (on_time, off_wait) = (meta.message.get("on_time"), meta.message.get("off_wait_time"));
-    if state == "on" && (on_time.is_some_and(|v| !v.is_null()) || off_wait.is_some_and(|v| !v.is_null())) {
+    let (on_time, off_wait) = (
+        meta.message.get("on_time"),
+        meta.message.get("off_wait_time"),
+    );
+    if state == "on"
+        && (on_time.is_some_and(|v| !v.is_null()) || off_wait.is_some_and(|v| !v.is_null()))
+    {
         let tenths = |v: Option<&Json>, name: &str| -> Result<u16> {
             let v = match v.filter(|v| !v.is_null()) {
                 None => 0.0,
-                Some(v) => v.as_f64().ok_or_else(|| anyhow::anyhow!("The {name} value must be a number!"))?,
+                Some(v) => v
+                    .as_f64()
+                    .ok_or_else(|| anyhow::anyhow!("The {name} value must be a number!"))?,
             };
             let t = (v * 10.0).round();
             if !(0.0..=65534.0).contains(&t) {
@@ -170,11 +212,17 @@ pub fn on_off_set(state: Option<&Json>, meta: &Meta) -> Result<SetResult> {
             }
             Ok(t as u16)
         };
-        let (ontime, offwaittime) = (tenths(on_time, "on_time")?, tenths(off_wait, "off_wait_time")?);
+        let (ontime, offwaittime) = (
+            tenths(on_time, "on_time")?,
+            tenths(off_wait, "off_wait_time")?,
+        );
         let mut payload = vec![0];
         payload.extend_from_slice(&ontime.to_le_bytes());
         payload.extend_from_slice(&offwaittime.to_le_bytes());
-        return Ok(SetResult { actions: vec![command("genOnOff", 0x42, payload)], state: Payload::new() });
+        return Ok(SetResult {
+            actions: vec![command("genOnOff", 0x42, payload)],
+            state: Payload::new(),
+        });
     }
     let id = match state.as_str() {
         "off" => 0,
@@ -183,36 +231,50 @@ pub fn on_off_set(state: Option<&Json>, meta: &Meta) -> Result<SetResult> {
     };
     let new_state = if state == "toggle" {
         match meta.state.get("state").and_then(Json::as_str) {
-            Some(current) => Payload::from_iter([("state".to_string(), json!(if current == "OFF" { "ON" } else { "OFF" }))]),
+            Some(current) => Payload::from_iter([(
+                "state".to_string(),
+                json!(if current == "OFF" { "ON" } else { "OFF" }),
+            )]),
             None => Payload::new(),
         }
     } else {
         Payload::from_iter([("state".to_string(), json!(state.to_uppercase()))])
     };
-    Ok(SetResult { actions: vec![command("genOnOff", id, vec![])], state: new_state })
+    Ok(SetResult {
+        actions: vec![command("genOnOff", id, vec![])],
+        state: new_state,
+    })
 }
 
 pub fn read(cluster: &str, attributes: &[&str]) -> Action {
-    Action::Read {
+    Action::Zcl(ZclAction::Read {
         endpoint: None,
         cluster: cluster.into(),
         attributes: attributes.iter().map(|a| (*a).to_string()).collect(),
         manufacturer_code: None,
-    }
+    })
 }
 
 /// `setupAttributes`: bind + configure reporting (+ read when the expose is gettable).
-fn setup_reporting(cluster: &str, attribute: &str, cfg: ReportingConfig, read_after: bool) -> Vec<Action> {
+fn setup_reporting(
+    cluster: &str,
+    attribute: &str,
+    cfg: ReportingConfig,
+    read_after: bool,
+) -> Vec<Action> {
     let mut v = vec![
-        Action::Bind { endpoint: None, cluster: cluster.into() },
-        Action::ConfigureReporting {
+        Action::Zcl(ZclAction::Bind {
+            endpoint: None,
+            cluster: cluster.into(),
+        }),
+        Action::Zcl(ZclAction::ConfigureReporting {
             endpoint: None,
             cluster: cluster.into(),
             attribute: attribute.into(),
             min: cfg.min,
             max: cfg.max,
             change: json!(cfg.change),
-        },
+        }),
     ];
     if read_after {
         v.push(Action::Optional(Box::new(read(cluster, &[attribute]))));
@@ -243,7 +305,11 @@ pub struct BatteryArgs {
 
 impl Default for BatteryArgs {
     fn default() -> Self {
-        let cfg = ReportingConfig { min: 3600, max: 65000, change: 10 };
+        let cfg = ReportingConfig {
+            min: 3600,
+            max: 65000,
+            change: 10,
+        };
         Self {
             percentage: true,
             voltage: false,
@@ -294,7 +360,10 @@ pub fn battery(args: BatteryArgs) -> Extend {
             let mut p = Payload::new();
             if let Some(v) = num(&msg.data, "batteryPercentageRemaining").filter(|v| *v < 255.0) {
                 let pct = if a.dont_divide_percentage { v } else { v / 2.0 };
-                p.insert("battery".into(), number_json(super::precision_round(pct, 2)));
+                p.insert(
+                    "battery".into(),
+                    number_json(super::precision_round(pct, 2)),
+                );
             }
             if let Some(v) = num(&msg.data, "batteryVoltage").filter(|v| *v < 255.0)
                 && a.voltage
@@ -315,50 +384,99 @@ pub fn battery(args: BatteryArgs) -> Extend {
         options: vec![],
         set: None,
         get: Some(GetImpl::Native(Arc::new(|_, _| {
-            Ok(vec![read("genPowerCfg", &["batteryPercentageRemaining"]), read("genPowerCfg", &["batteryVoltage"])])
+            Ok(vec![
+                read("genPowerCfg", &["batteryPercentageRemaining"]),
+                read("genPowerCfg", &["batteryVoltage"]),
+            ])
         }))),
     }];
     let mut configure = vec![];
     if args.percentage_reporting {
-        configure.extend(setup_reporting("genPowerCfg", "batteryPercentageRemaining", args.percentage_reporting_config, true));
+        configure.extend(setup_reporting(
+            "genPowerCfg",
+            "batteryPercentageRemaining",
+            args.percentage_reporting_config,
+            true,
+        ));
     }
     if args.voltage_reporting {
-        configure.extend(setup_reporting("genPowerCfg", "batteryVoltage", args.voltage_reporting_config, true));
+        configure.extend(setup_reporting(
+            "genPowerCfg",
+            "batteryVoltage",
+            args.voltage_reporting_config,
+            true,
+        ));
     }
-    Extend { exposes, from_zigbee, to_zigbee, configure, ..Default::default() }
+    Extend {
+        exposes,
+        from_zigbee,
+        to_zigbee,
+        configure,
+        ..Default::default()
+    }
 }
 
 /// `IAS_EXPOSE_LOOKUP` subset.
 fn ias_expose(name: &str) -> Result<Expose> {
-    let b = |n: &str, d: &str| Expose::binary(n, access::STATE, json!(true), json!(false)).with_description(d);
+    let b = |n: &str, d: &str| {
+        Expose::binary(n, access::STATE, json!(true), json!(false)).with_description(d)
+    };
     Ok(match name {
         "contact" => Expose::binary("contact", access::STATE, json!(false), json!(true))
             .with_description("Indicates whether the device is opened or closed"),
-        "occupancy" => b("occupancy", "Indicates whether the device detected occupancy"),
-        "water_leak" => b("water_leak", "Indicates whether the device detected a water leak"),
+        "occupancy" => b(
+            "occupancy",
+            "Indicates whether the device detected occupancy",
+        ),
+        "water_leak" => b(
+            "water_leak",
+            "Indicates whether the device detected a water leak",
+        ),
         "smoke" => b("smoke", "Indicates whether the device detected smoke"),
-        "vibration" => b("vibration", "Indicates whether the device detected vibration"),
-        "tamper" => b("tamper", "Indicates whether the device is tampered").with_category("diagnostic"),
-        "battery_low" => b("battery_low", "Indicates whether the battery of the device is almost empty").with_category("diagnostic"),
-        "trouble" => b("trouble", "Indicates whether the device is currently having trouble").with_category("diagnostic"),
+        "vibration" => b(
+            "vibration",
+            "Indicates whether the device detected vibration",
+        ),
+        "tamper" => {
+            b("tamper", "Indicates whether the device is tampered").with_category("diagnostic")
+        }
+        "battery_low" => b(
+            "battery_low",
+            "Indicates whether the battery of the device is almost empty",
+        )
+        .with_category("diagnostic"),
+        "trouble" => b(
+            "trouble",
+            "Indicates whether the device is currently having trouble",
+        )
+        .with_category("diagnostic"),
         other => bail!("unsupported IAS zone attribute '{other}'"),
     })
 }
 
 /// `m.iasZoneAlarm()` (without alarm timeouts).
 pub fn ias_zone_alarm(zone_type: &str, zone_attributes: Vec<String>) -> Result<Extend> {
-    let both = zone_attributes.iter().any(|a| a == "alarm_1") && zone_attributes.iter().any(|a| a == "alarm_2");
+    let both = zone_attributes.iter().any(|a| a == "alarm_1")
+        && zone_attributes.iter().any(|a| a == "alarm_2");
     let mut exposes = vec![];
     let (alarm1, alarm2) = if both {
         let base = ias_expose(zone_type)?;
         let desc = base.description.clone().unwrap_or_default();
         for n in ["alarm_1", "alarm_2"] {
             exposes.push(
-                Expose::binary(&format!("{zone_type}_{n}"), access::STATE, json!(true), json!(false))
-                    .with_description(&format!("{desc} ({n})")),
+                Expose::binary(
+                    &format!("{zone_type}_{n}"),
+                    access::STATE,
+                    json!(true),
+                    json!(false),
+                )
+                .with_description(&format!("{desc} ({n})")),
             );
         }
-        (format!("{zone_type}_alarm_1"), format!("{zone_type}_alarm_2"))
+        (
+            format!("{zone_type}_alarm_1"),
+            format!("{zone_type}_alarm_2"),
+        )
     } else {
         exposes.push(ias_expose(zone_type)?);
         (zone_type.to_string(), zone_type.to_string())
@@ -372,10 +490,18 @@ pub fn ias_zone_alarm(zone_type: &str, zone_attributes: Vec<String>) -> Result<E
     let attrs = zone_attributes.clone();
     let from_zigbee = vec![fz(
         "ssIasZone",
-        &["commandStatusChangeNotification", "attributeReport", "readResponse"],
+        &[
+            "commandStatusChangeNotification",
+            "attributeReport",
+            "readResponse",
+        ],
         vec![],
         Arc::new(move |msg, _| {
-            let status = msg.data.get("zonestatus").or_else(|| msg.data.get("zoneStatus"))?.as_u64()?;
+            let status = msg
+                .data
+                .get("zonestatus")
+                .or_else(|| msg.data.get("zoneStatus"))?
+                .as_u64()?;
             let bit = |n: u32| status & (1 << n) != 0;
             let mut p = Payload::new();
             let has = |n: &str| attrs.iter().any(|a| a == n);
@@ -385,7 +511,16 @@ pub fn ias_zone_alarm(zone_type: &str, zone_attributes: Vec<String>) -> Result<E
             if has("alarm_2") {
                 p.insert(alarm2.clone(), json!(bit(1) != invert));
             }
-            for (name, n) in [("tamper", 2), ("battery_low", 3), ("supervision_reports", 4), ("restore_reports", 5), ("trouble", 6), ("ac_status", 7), ("test", 8), ("battery_defect", 9)] {
+            for (name, n) in [
+                ("tamper", 2),
+                ("battery_low", 3),
+                ("supervision_reports", 4),
+                ("restore_reports", 5),
+                ("trouble", 6),
+                ("ac_status", 7),
+                ("test", 8),
+                ("battery_defect", 9),
+            ] {
                 if has(name) {
                     p.insert(name.into(), json!(bit(n)));
                 }
@@ -393,7 +528,11 @@ pub fn ias_zone_alarm(zone_type: &str, zone_attributes: Vec<String>) -> Result<E
             Some(p)
         }),
     )];
-    Ok(Extend { exposes, from_zigbee, ..Default::default() })
+    Ok(Extend {
+        exposes,
+        from_zigbee,
+        ..Default::default()
+    })
 }
 
 // --- more fromZigbee / toZigbee ---------------------------------------------------------
@@ -406,7 +545,10 @@ pub fn fz_temperature() -> FromZigbee {
         vec![],
         Arc::new(|msg, _| {
             let v = num(&msg.data, "measuredValue")?;
-            Some(Payload::from_iter([("temperature".to_string(), number_json(v / 100.0))]))
+            Some(Payload::from_iter([(
+                "temperature".to_string(),
+                number_json(v / 100.0),
+            )]))
         }),
     )
 }
@@ -433,7 +575,10 @@ pub fn battery_voltage_to_percentage(voltage: f64, min: f64, max: f64) -> i64 {
 }
 
 /// `fz.battery` (legacy converter, `meta.battery.voltageToPercentage` / `dontDividePercentage`).
-pub fn fz_battery(voltage_to_percentage: Option<(f64, f64)>, dont_divide_percentage: bool) -> FromZigbee {
+pub fn fz_battery(
+    voltage_to_percentage: Option<(f64, f64)>,
+    dont_divide_percentage: bool,
+) -> FromZigbee {
     fz(
         "genPowerCfg",
         &REPORT,
@@ -444,12 +589,18 @@ pub fn fz_battery(voltage_to_percentage: Option<(f64, f64)>, dont_divide_percent
                 && let Some(v) = num(&msg.data, "batteryPercentageRemaining").filter(|v| *v < 255.0)
             {
                 let pct = if dont_divide_percentage { v } else { v / 2.0 };
-                p.insert("battery".into(), number_json(super::precision_round(pct, 2)));
+                p.insert(
+                    "battery".into(),
+                    number_json(super::precision_round(pct, 2)),
+                );
             }
             if let Some(v) = num(&msg.data, "batteryVoltage").filter(|v| *v < 255.0) {
                 p.insert("voltage".into(), number_json(v * 100.0));
                 if let Some((min, max)) = voltage_to_percentage {
-                    p.insert("battery".into(), json!(battery_voltage_to_percentage(v * 100.0, min, max)));
+                    p.insert(
+                        "battery".into(),
+                        json!(battery_voltage_to_percentage(v * 100.0, min, max)),
+                    );
                 }
             }
             if let Some(v) = msg.data.get("batteryAlarmState").and_then(Json::as_u64) {
@@ -463,7 +614,17 @@ pub fn fz_battery(voltage_to_percentage: Option<(f64, f64)>, dont_divide_percent
 
 /// `fz.command_toggle`
 pub fn fz_command_toggle() -> FromZigbee {
-    fz("genOnOff", &["commandToggle"], vec![], Arc::new(|_, _| Some(Payload::from_iter([("action".to_string(), json!("toggle"))]))))
+    fz(
+        "genOnOff",
+        &["commandToggle"],
+        vec![],
+        Arc::new(|_, _| {
+            Some(Payload::from_iter([(
+                "action".to_string(),
+                json!("toggle"),
+            )]))
+        }),
+    )
 }
 
 /// `fz.power_on_behavior` (genOnOff `startUpOnOff`)
@@ -481,7 +642,10 @@ pub fn fz_power_on_behavior() -> FromZigbee {
                 255 => json!("previous"),
                 _ => Json::Null,
             };
-            Some(Payload::from_iter([("power_on_behavior".to_string(), name)]))
+            Some(Payload::from_iter([(
+                "power_on_behavior".to_string(),
+                name,
+            )]))
         }),
     )
 }
@@ -490,19 +654,27 @@ pub fn fz_power_on_behavior() -> FromZigbee {
 pub fn lookup<'a>(value: &Json, table: &'a [(String, Json)]) -> Result<&'a Json> {
     let find = |k: &str| table.iter().find(|(n, _)| n == k).map(|(_, v)| v);
     let found = match value {
-        Json::String(s) => find(s).or_else(|| find(&s.to_lowercase())).or_else(|| find(&s.to_uppercase())),
+        Json::String(s) => find(s)
+            .or_else(|| find(&s.to_lowercase()))
+            .or_else(|| find(&s.to_uppercase())),
         Json::Number(n) => find(&n.to_string()),
         Json::Bool(b) => find(&b.to_string()),
         _ => None,
     };
     found.ok_or_else(|| {
         let keys: Vec<&str> = table.iter().map(|(k, _)| k.as_str()).collect();
-        anyhow::anyhow!("Value '{value}' is not allowed, expected one of {}", keys.join(", "))
+        anyhow::anyhow!(
+            "Value '{value}' is not allowed, expected one of {}",
+            keys.join(", ")
+        )
     })
 }
 
 fn table(pairs: &[(&str, i64)]) -> Vec<(String, Json)> {
-    pairs.iter().map(|(k, v)| ((*k).to_string(), json!(v))).collect()
+    pairs
+        .iter()
+        .map(|(k, v)| ((*k).to_string(), json!(v)))
+        .collect()
 }
 
 /// `tz.power_on_behavior`
@@ -511,26 +683,35 @@ pub fn tz_power_on_behavior() -> ToZigbee {
         keys: vec!["power_on_behavior".into()],
         options: vec![],
         set: Some(SetImpl::Native(Arc::new(|key, value, _| {
-            let value = value.as_str().ok_or_else(|| anyhow::anyhow!("'{key}' must be a string"))?.to_lowercase();
-            let v = lookup(&json!(value), &table(&[("off", 0), ("on", 1), ("toggle", 2), ("previous", 255)]))?.clone();
+            let value = value
+                .as_str()
+                .ok_or_else(|| anyhow::anyhow!("'{key}' must be a string"))?
+                .to_lowercase();
+            let v = lookup(
+                &json!(value),
+                &table(&[("off", 0), ("on", 1), ("toggle", 2), ("previous", 255)]),
+            )?
+            .clone();
             Ok(SetResult {
                 actions: vec![write("genOnOff", "startUpOnOff", v)],
                 state: Payload::from_iter([(key.to_string(), json!(value))]),
             })
         }))),
-        get: Some(GetImpl::Native(Arc::new(|_, _| Ok(vec![read("genOnOff", &["startUpOnOff"])])))),
+        get: Some(GetImpl::Native(Arc::new(|_, _| {
+            Ok(vec![read("genOnOff", &["startUpOnOff"])])
+        }))),
     }
 }
 
 /// A write of one attribute whose data type comes from the cluster definition.
 pub fn write(cluster: &str, attribute: &str, value: Json) -> Action {
-    Action::Write {
+    Action::Zcl(ZclAction::Write {
         endpoint: None,
         cluster: cluster.into(),
         attributes: vec![(attribute.into(), None, value)],
         manufacturer_code: None,
         disable_response: false,
-    }
+    })
 }
 
 // --- generic modern extends -----------------------------------------------------------------
@@ -554,46 +735,94 @@ pub fn reporting_time(name: &str) -> Option<u16> {
 }
 
 /// `m.onOff()`
-pub fn on_off(power_on_behavior: bool, configure_reporting: bool, description: Option<&str>) -> Extend {
+pub fn on_off(
+    power_on_behavior: bool,
+    configure_reporting: bool,
+    description: Option<&str>,
+) -> Extend {
     let mut exposes = vec![description.map_or_else(presets::switch, Expose::switch)];
     let mut from_zigbee = vec![fz_on_off()];
     let mut to_zigbee = vec![tz_on_off()];
     if power_on_behavior {
-        exposes.push(presets::power_on_behavior(&["off", "on", "toggle", "previous"]));
+        exposes.push(presets::power_on_behavior(&[
+            "off", "on", "toggle", "previous",
+        ]));
         from_zigbee.push(fz_power_on_behavior());
         to_zigbee.push(tz_power_on_behavior());
     }
     let mut configure = vec![];
     if configure_reporting {
-        configure.extend(setup_reporting("genOnOff", "onOff", ReportingConfig { min: 0, max: 65000, change: 1 }, true));
+        configure.extend(setup_reporting(
+            "genOnOff",
+            "onOff",
+            ReportingConfig {
+                min: 0,
+                max: 65000,
+                change: 1,
+            },
+            true,
+        ));
         if power_on_behavior {
-            configure.push(Action::Optional(Box::new(read("genOnOff", &["startUpOnOff"]))));
+            configure.push(Action::Optional(Box::new(read(
+                "genOnOff",
+                &["startUpOnOff"],
+            ))));
         }
         configure.push(set_power_source_when_unknown("Mains (single phase)"));
     }
-    Extend { exposes, from_zigbee, to_zigbee, configure, ..Default::default() }
+    Extend {
+        exposes,
+        from_zigbee,
+        to_zigbee,
+        configure,
+        ..Default::default()
+    }
 }
 
 /// `configureSetPowerSourceWhenUnknown`
 pub fn set_power_source_when_unknown(power_source: &str) -> Action {
-    Action::SetDeviceField { field: "powerSource".into(), value: json!(power_source), only_if: Some(json!("Unknown")) }
+    Action::SetDeviceField {
+        field: "powerSource".into(),
+        value: json!(power_source),
+        only_if: Some(json!("Unknown")),
+    }
 }
 
 /// `m.forcePowerSource()`
 pub fn force_power_source(power_source: &str) -> Extend {
-    let configure = vec![Action::SetDeviceField { field: "powerSource".into(), value: json!(power_source), only_if: None }];
-    Extend { configure, ..Default::default() }
+    let configure = vec![Action::SetDeviceField {
+        field: "powerSource".into(),
+        value: json!(power_source),
+        only_if: None,
+    }];
+    Extend {
+        configure,
+        ..Default::default()
+    }
 }
 
 /// `m.quirkCheckinInterval()`
 pub fn quirk_checkin_interval(seconds: u64) -> Extend {
-    let configure = vec![Action::SetDeviceField { field: "checkinInterval".into(), value: json!(seconds), only_if: None }];
-    Extend { configure, ..Default::default() }
+    let configure = vec![Action::SetDeviceField {
+        field: "checkinInterval".into(),
+        value: json!(seconds),
+        only_if: None,
+    }];
+    Extend {
+        configure,
+        ..Default::default()
+    }
 }
 
 /// `m.bindCluster()`
 pub fn bind_cluster(cluster: &str) -> Extend {
-    Extend { configure: vec![Action::Bind { endpoint: None, cluster: cluster.into() }], ..Default::default() }
+    Extend {
+        configure: vec![Action::Zcl(ZclAction::Bind {
+            endpoint: None,
+            cluster: cluster.into(),
+        })],
+        ..Default::default()
+    }
 }
 
 /// `m.identify()`
@@ -603,7 +832,9 @@ pub fn identify(is_sleepy: bool) -> Extend {
     } else {
         "Initiate device identification"
     };
-    let expose = Expose::enumeration("identify", access::SET, vec![json!("identify")]).with_description(description).with_category("config");
+    let expose = Expose::enumeration("identify", access::SET, vec![json!("identify")])
+        .with_description(description)
+        .with_category("config");
     let timeout = Expose::numeric("identify_timeout", access::SET)
         .with_description("Sets the duration of the identification procedure in seconds (i.e., how long the device would flash).The value ranges from 1 to 30 seconds (default: 3).")
         .with_value_min(json!(1))
@@ -612,12 +843,23 @@ pub fn identify(is_sleepy: bool) -> Extend {
         keys: vec!["identify".into()],
         options: vec![timeout],
         set: Some(SetImpl::Native(Arc::new(|_, _, meta| {
-            let secs = meta.options.get("identify_timeout").and_then(Json::as_f64).unwrap_or(3.0) as u16;
-            Ok(SetResult { actions: vec![command("genIdentify", 0x00, secs.to_le_bytes().to_vec())], state: Payload::new() })
+            let secs = meta
+                .options
+                .get("identify_timeout")
+                .and_then(Json::as_f64)
+                .unwrap_or(3.0) as u16;
+            Ok(SetResult {
+                actions: vec![command("genIdentify", 0x00, secs.to_le_bytes().to_vec())],
+                state: Payload::new(),
+            })
         }))),
         get: None,
     }];
-    Extend { exposes: vec![expose], to_zigbee, ..Default::default() }
+    Extend {
+        exposes: vec![expose],
+        to_zigbee,
+        ..Default::default()
+    }
 }
 
 /// Common arguments of `m.numeric()`, `m.binary()` and `m.enumLookup()`.
@@ -647,22 +889,22 @@ impl AttributeArgs {
     }
 
     fn read(&self) -> Action {
-        Action::Read {
+        Action::Zcl(ZclAction::Read {
             endpoint: None,
             cluster: self.cluster.clone(),
             attributes: vec![self.attribute.clone()],
             manufacturer_code: self.manufacturer_code,
-        }
+        })
     }
 
     fn write(&self, value: Json) -> Action {
-        Action::Write {
+        Action::Zcl(ZclAction::Write {
             endpoint: None,
             cluster: self.cluster.clone(),
             attributes: vec![(self.attribute.clone(), None, value)],
             manufacturer_code: self.manufacturer_code,
             disable_response: false,
-        }
+        })
     }
 
     /// `setupConfigureForReporting`: bind + configure reporting when a reporting config is
@@ -670,15 +912,18 @@ impl AttributeArgs {
     fn configure(&self) -> Vec<Action> {
         let mut v = vec![];
         if let Some(cfg) = self.reporting {
-            v.push(Action::Bind { endpoint: None, cluster: self.cluster.clone() });
-            v.push(Action::ConfigureReporting {
+            v.push(Action::Zcl(ZclAction::Bind {
+                endpoint: None,
+                cluster: self.cluster.clone(),
+            }));
+            v.push(Action::Zcl(ZclAction::ConfigureReporting {
                 endpoint: None,
                 cluster: self.cluster.clone(),
                 attribute: self.attribute.clone(),
                 min: cfg.min,
                 max: cfg.max,
                 change: json!(cfg.change),
-            });
+            }));
         }
         if self.access & access::GET != 0 {
             v.push(Action::Optional(Box::new(self.read())));
@@ -688,7 +933,8 @@ impl AttributeArgs {
 
     fn get(&self) -> Option<GetImpl> {
         let read = self.read();
-        (self.access & access::GET != 0).then(|| GetImpl::Native(Arc::new(move |_, _| Ok(vec![read.clone()]))))
+        (self.access & access::GET != 0)
+            .then(|| GetImpl::Native(Arc::new(move |_, _| Ok(vec![read.clone()]))))
     }
 }
 
@@ -718,7 +964,8 @@ pub fn numeric(a: AttributeArgs, n: NumericArgs) -> Extend {
     if let Some(v) = &n.value_step {
         e = e.with_value_step(v.clone());
     }
-    let (name, attribute, scale, precision) = (a.name.clone(), a.attribute.clone(), n.scale, n.precision);
+    let (name, attribute, scale, precision) =
+        (a.name.clone(), a.attribute.clone(), n.scale, n.precision);
     let from_zigbee = vec![fz(
         &a.cluster,
         &REPORT,
@@ -737,21 +984,42 @@ pub fn numeric(a: AttributeArgs, n: NumericArgs) -> Extend {
     let set = (a.access & access::SET != 0).then(|| {
         let a = a.clone();
         SetImpl::Native(Arc::new(move |key, value, _| {
-            let v = value.as_f64().ok_or_else(|| anyhow::anyhow!("'{key}' must be a number, got {value}"))?;
+            let v = value
+                .as_f64()
+                .ok_or_else(|| anyhow::anyhow!("'{key}' must be a number, got {value}"))?;
             let mut payload = scale.map_or(v, |s| (v * s).round());
             if let Some(p) = precision {
                 payload = super::precision_round(payload, p);
             }
-            Ok(SetResult { actions: vec![a.write(number_json(payload))], state: Payload::from_iter([(key.to_string(), value.clone())]) })
+            Ok(SetResult {
+                actions: vec![a.write(number_json(payload))],
+                state: Payload::from_iter([(key.to_string(), value.clone())]),
+            })
         })) as SetImpl
     });
-    let to_zigbee = vec![ToZigbee { keys: vec![a.name.clone()], options: vec![], set, get: a.get() }];
-    Extend { exposes: vec![e], from_zigbee, to_zigbee, configure: a.configure(), ..Default::default() }
+    let to_zigbee = vec![ToZigbee {
+        keys: vec![a.name.clone()],
+        options: vec![],
+        set,
+        get: a.get(),
+    }];
+    Extend {
+        exposes: vec![e],
+        from_zigbee,
+        to_zigbee,
+        configure: a.configure(),
+        ..Default::default()
+    }
 }
 
 /// `m.binary()`: `value_on` / `value_off` are `(state value, attribute value)`.
 pub fn binary(a: AttributeArgs, value_on: (Json, Json), value_off: (Json, Json)) -> Extend {
-    let e = a.decorate(Expose::binary(&a.name, a.access, value_on.0.clone(), value_off.0.clone()));
+    let e = a.decorate(Expose::binary(
+        &a.name,
+        a.access,
+        value_on.0.clone(),
+        value_off.0.clone(),
+    ));
     let (name, attribute) = (a.name.clone(), a.attribute.clone());
     let (on, off) = (value_on.clone(), value_off.clone());
     let from_zigbee = vec![fz(
@@ -760,19 +1028,41 @@ pub fn binary(a: AttributeArgs, value_on: (Json, Json), value_off: (Json, Json))
         vec![],
         Arc::new(move |msg, _| {
             let v = msg.data.get(&attribute)?;
-            let state = if json_eq(v, &on.1) { on.0.clone() } else { off.0.clone() };
+            let state = if json_eq(v, &on.1) {
+                on.0.clone()
+            } else {
+                off.0.clone()
+            };
             Some(Payload::from_iter([(name.clone(), state)]))
         }),
     )];
     let set = (a.access & access::SET != 0).then(|| {
         let a = a.clone();
         SetImpl::Native(Arc::new(move |key, value, _| {
-            let payload = if json_eq(value, &value_on.0) { value_on.1.clone() } else { value_off.1.clone() };
-            Ok(SetResult { actions: vec![a.write(payload)], state: Payload::from_iter([(key.to_string(), value.clone())]) })
+            let payload = if json_eq(value, &value_on.0) {
+                value_on.1.clone()
+            } else {
+                value_off.1.clone()
+            };
+            Ok(SetResult {
+                actions: vec![a.write(payload)],
+                state: Payload::from_iter([(key.to_string(), value.clone())]),
+            })
         })) as SetImpl
     });
-    let to_zigbee = vec![ToZigbee { keys: vec![a.name.clone()], options: vec![], set, get: a.get() }];
-    Extend { exposes: vec![e], from_zigbee, to_zigbee, configure: a.configure(), ..Default::default() }
+    let to_zigbee = vec![ToZigbee {
+        keys: vec![a.name.clone()],
+        options: vec![],
+        set,
+        get: a.get(),
+    }];
+    Extend {
+        exposes: vec![e],
+        from_zigbee,
+        to_zigbee,
+        configure: a.configure(),
+        ..Default::default()
+    }
 }
 
 /// JavaScript `===` for JSON numbers / strings / booleans (`1 === 1.0`).
@@ -807,14 +1097,34 @@ pub fn enum_lookup(a: AttributeArgs, lookup_table: Vec<(String, Json)>) -> Exten
         let a = a.clone();
         SetImpl::Native(Arc::new(move |key, value, _| {
             let payload = lookup(value, &lookup_table)?.clone();
-            Ok(SetResult { actions: vec![a.write(payload)], state: Payload::from_iter([(key.to_string(), value.clone())]) })
+            Ok(SetResult {
+                actions: vec![a.write(payload)],
+                state: Payload::from_iter([(key.to_string(), value.clone())]),
+            })
         })) as SetImpl
     });
-    let to_zigbee = vec![ToZigbee { keys: vec![a.name.clone()], options: vec![], set, get: a.get() }];
-    Extend { exposes: vec![e], from_zigbee, to_zigbee, configure: a.configure(), ..Default::default() }
+    let to_zigbee = vec![ToZigbee {
+        keys: vec![a.name.clone()],
+        options: vec![],
+        set,
+        get: a.get(),
+    }];
+    Extend {
+        exposes: vec![e],
+        from_zigbee,
+        to_zigbee,
+        configure: a.configure(),
+        ..Default::default()
+    }
 }
 
-fn measurement(name: &str, cluster: &str, unit: &str, description: &str, reporting: Option<ReportingConfig>) -> Extend {
+fn measurement(
+    name: &str,
+    cluster: &str,
+    unit: &str,
+    description: &str,
+    reporting: Option<ReportingConfig>,
+) -> Extend {
     numeric(
         AttributeArgs {
             name: name.into(),
@@ -827,22 +1137,42 @@ fn measurement(name: &str, cluster: &str, unit: &str, description: &str, reporti
             label: None,
             manufacturer_code: None,
         },
-        NumericArgs { unit: Some(unit.into()), scale: Some(100.0), ..Default::default() },
+        NumericArgs {
+            unit: Some(unit.into()),
+            scale: Some(100.0),
+            ..Default::default()
+        },
     )
 }
 
 /// `m.temperature()`
 pub fn temperature(reporting: Option<ReportingConfig>) -> Extend {
-    measurement("temperature", "msTemperatureMeasurement", "°C", "Measured temperature value", reporting)
+    measurement(
+        "temperature",
+        "msTemperatureMeasurement",
+        "°C",
+        "Measured temperature value",
+        reporting,
+    )
 }
 
 /// `m.humidity()`
 pub fn humidity(reporting: Option<ReportingConfig>) -> Extend {
-    measurement("humidity", "msRelativeHumidity", "%", "Measured relative humidity", reporting)
+    measurement(
+        "humidity",
+        "msRelativeHumidity",
+        "%",
+        "Measured relative humidity",
+        reporting,
+    )
 }
 
 /// Default reporting of `m.temperature()` / `m.humidity()`: 10 s, 1 h, 100.
-pub const MEASUREMENT_REPORTING: ReportingConfig = ReportingConfig { min: 10, max: 3600, change: 100 };
+pub const MEASUREMENT_REPORTING: ReportingConfig = ReportingConfig {
+    min: 10,
+    max: 3600,
+    change: 100,
+};
 
 // --- Tuya (herdsman-converters lib/tuya.ts) ------------------------------------------------
 
@@ -857,8 +1187,11 @@ pub mod tuya {
 
     use super::read;
     use crate::devices::exposes::{Expose, access, presets};
-    use crate::devices::{Action, CustomAttribute, CustomCluster, Extend, Meta, Poll, Responder, ZclMessage};
-    use crate::zcl::dt;
+    use crate::devices::{
+        Action, CustomAttribute, CustomCluster, Extend, Meta, Poll, Responder, ZclAction,
+        ZclMessage,
+    };
+    use crate::protocol::zcl::dt;
 
     pub const CLUSTER: &str = "manuSpecificTuya";
     const DATA_REQUEST: u8 = 0x00;
@@ -878,7 +1211,7 @@ pub mod tuya {
     }
 
     fn command(id: u8, payload: Vec<u8>, disable_response: bool) -> Action {
-        Action::Command {
+        Action::Zcl(ZclAction::Command {
             endpoint: None,
             cluster: CLUSTER.into(),
             command: id,
@@ -886,13 +1219,17 @@ pub mod tuya {
             payload,
             manufacturer_code: None,
             disable_response,
-        }
+        })
     }
 
     /// Payload of `mcuSyncTime`: `payloadSize` (uint16) + UTC and local time (big endian u32),
     /// counted from 1970 or 2000.
     pub fn sync_time_payload(time_start: &str, utc_now: i64, local_offset_secs: i64) -> Vec<u8> {
-        let utc = if time_start == "2000" { utc_now - ONE_JANUARY_2000 } else { utc_now };
+        let utc = if time_start == "2000" {
+            utc_now - ONE_JANUARY_2000
+        } else {
+            utc_now
+        };
         let local = utc + local_offset_secs;
         let mut p = 8u16.to_le_bytes().to_vec();
         p.extend_from_slice(&(utc as u32).to_be_bytes());
@@ -902,15 +1239,33 @@ pub mod tuya {
 
     fn sync_time(time_start: &str) -> Action {
         let now = chrono::Local::now();
-        command(MCU_SYNC_TIME, sync_time_payload(time_start, now.timestamp(), now.offset().local_minus_utc().into()), false)
+        command(
+            MCU_SYNC_TIME,
+            sync_time_payload(
+                time_start,
+                now.timestamp(),
+                now.offset().local_minus_utc().into(),
+            ),
+            false,
+        )
     }
 
     /// `tuyaBase`'s converter: answers `mcuSyncTime` (unless `time_start` is `off`), with
     /// `force_time_updates` also sends the time on any Tuya message once an hour, and answers
     /// `mcuGatewayConnectionStatus`.
-    fn respond(default_time_start: &str, next_update: Option<&Mutex<HashMap<String, Instant>>>, msg: &ZclMessage, meta: &Meta) -> Vec<Action> {
+    fn respond(
+        default_time_start: &str,
+        next_update: Option<&Mutex<HashMap<String, Instant>>>,
+        msg: &ZclMessage,
+        meta: &Meta,
+    ) -> Vec<Action> {
         let ieee = &meta.device.ieee_addr;
-        let force = next_update.is_some_and(|m| m.lock().expect("poisoned").get(ieee).is_none_or(|t| *t < Instant::now()));
+        let force = next_update.is_some_and(|m| {
+            m.lock()
+                .expect("poisoned")
+                .get(ieee)
+                .is_none_or(|t| *t < Instant::now())
+        });
         let time_start = match meta.options.get("time_start").and_then(Json::as_str) {
             Some(t @ ("1970" | "2000" | "off")) => t,
             Some(other) => {
@@ -921,13 +1276,19 @@ pub mod tuya {
         };
         if time_start != "off" && (msg.msg_type == "commandMcuSyncTime" || force) {
             if let Some(m) = next_update {
-                m.lock().expect("poisoned").insert(ieee.clone(), Instant::now() + Duration::from_secs(3600));
+                m.lock()
+                    .expect("poisoned")
+                    .insert(ieee.clone(), Instant::now() + Duration::from_secs(3600));
             }
             return vec![sync_time(time_start)];
         }
         if msg.msg_type == "commandMcuGatewayConnectionStatus" {
             // 0x01: the gateway is connected to the internet
-            return vec![command(MCU_GATEWAY_CONNECTION_STATUS, vec![0x01, 0x00, 0x01], true)];
+            return vec![command(
+                MCU_GATEWAY_CONNECTION_STATUS,
+                vec![0x01, 0x00, 0x01],
+                true,
+            )];
         }
         vec![]
     }
@@ -941,7 +1302,12 @@ pub mod tuya {
 
     /// `addTuyaGenOnOffCluster`
     fn gen_on_off_cluster() -> CustomCluster {
-        let attr = |id: u16, name: &str| CustomAttribute { id, name: name.into(), data_type: dt::ENUM8, manufacturer_code: None };
+        let attr = |id: u16, name: &str| CustomAttribute {
+            id,
+            name: name.into(),
+            data_type: dt::ENUM8,
+            manufacturer_code: None,
+        };
         CustomCluster {
             id: 0x0006,
             name: "genOnOff".into(),
@@ -973,12 +1339,21 @@ pub mod tuya {
             responders: vec![Responder {
                 cluster: CLUSTER.into(),
                 types: types.map(String::from).to_vec(),
-                respond: Arc::new(move |msg, meta| respond(&default, next_update.as_deref(), msg, meta)),
+                respond: Arc::new(move |msg, meta| {
+                    respond(&default, next_update.as_deref(), msg, meta)
+                }),
             }],
             // configureMagicPacket (unsupported attributes are ignored)
             configure: vec![Action::Optional(Box::new(read(
                 "genBasic",
-                &["manufacturerName", "zclVersion", "appVersion", "modelId", "powerSource", "65534"],
+                &[
+                    "manufacturerName",
+                    "zclVersion",
+                    "appVersion",
+                    "modelId",
+                    "powerSource",
+                    "65534",
+                ],
             )))],
             custom_clusters: vec![gen_on_off_cluster()],
             ..Default::default()
@@ -989,14 +1364,21 @@ pub mod tuya {
     pub fn electricity_measurement_poll(electrical_measurement: bool, metering: bool) -> Extend {
         let mut actions = vec![];
         if electrical_measurement {
-            actions.push(read("haElectricalMeasurement", &["rmsVoltage", "rmsCurrent", "activePower"]));
+            actions.push(read(
+                "haElectricalMeasurement",
+                &["rmsVoltage", "rmsCurrent", "activePower"],
+            ));
         }
         if metering {
             actions.push(read("seMetering", &["currentSummDelivered"]));
         }
         Extend {
             options: vec![presets::measurement_poll_interval()],
-            poll: vec![Poll { interval_secs: 60, option: Some("measurement_poll_interval".into()), actions }],
+            poll: vec![Poll {
+                interval_secs: 60,
+                option: Some("measurement_poll_interval".into()),
+                actions,
+            }],
             ..Default::default()
         }
     }
@@ -1008,12 +1390,16 @@ pub mod tuya {
     /// `LIST_TUYA_DATAPOINT_VALUES`.
     pub fn parse_datapoints(payload: &[u8]) -> serde_json::Map<String, Json> {
         let mut data = serde_json::Map::new();
-        let seq = payload.get(..2).map_or(0, |b| u16::from_le_bytes([b[0], b[1]]));
+        let seq = payload
+            .get(..2)
+            .map_or(0, |b| u16::from_le_bytes([b[0], b[1]]));
         let mut values = vec![];
         let mut rest = payload.get(2..).unwrap_or_default();
         while rest.len() >= 4 {
             let len = usize::from(u16::from_be_bytes([rest[2], rest[3]]));
-            let Some(bytes) = rest.get(4..4 + len) else { break };
+            let Some(bytes) = rest.get(4..4 + len) else {
+                break;
+            };
             values.push(json!({"dp": rest[0], "datatype": rest[1], "data": bytes}));
             rest = &rest[4 + len..];
         }
@@ -1024,7 +1410,15 @@ pub mod tuya {
 
     /// `getDataValue`
     pub fn data_value(dp_value: &Json) -> Json {
-        let bytes: Vec<u8> = dp_value["data"].as_array().map(|a| a.iter().filter_map(|b| b.as_u64()).map(|b| b as u8).collect()).unwrap_or_default();
+        let bytes: Vec<u8> = dp_value["data"]
+            .as_array()
+            .map(|a| {
+                a.iter()
+                    .filter_map(|b| b.as_u64())
+                    .map(|b| b as u8)
+                    .collect()
+            })
+            .unwrap_or_default();
         let number = || bytes.iter().fold(0u64, |acc, b| (acc << 8) | u64::from(*b));
         match dp_value["datatype"].as_u64().map(|t| t as u8) {
             Some(dp_type::RAW) => json!(bytes),
@@ -1033,7 +1427,9 @@ pub mod tuya {
                 // JavaScript `value << 8` works on 32 bit signed integers
                 json!(number() as u32 as i32)
             }
-            Some(dp_type::STRING) => json!(bytes.iter().map(|b| char::from(*b)).collect::<String>()),
+            Some(dp_type::STRING) => {
+                json!(bytes.iter().map(|b| char::from(*b)).collect::<String>())
+            }
             Some(dp_type::ENUM) => json!(bytes.first().copied().unwrap_or_default()),
             _ => Json::Null,
         }
@@ -1043,7 +1439,11 @@ pub mod tuya {
 
     /// `sendDataPoints`: a `dataRequest` with one datapoint (`disableDefaultResponse`).
     pub fn data_request(dp: u8, datatype: u8, data: &[u8]) -> Action {
-        let seq = SEQ.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |s| Some((s + 1) % 0xffff)).unwrap_or_default();
+        let seq = SEQ
+            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |s| {
+                Some((s + 1) % 0xffff)
+            })
+            .unwrap_or_default();
         let mut payload = seq.to_le_bytes().to_vec();
         payload.extend_from_slice(&[dp, datatype]);
         payload.extend_from_slice(&(data.len() as u16).to_be_bytes());
@@ -1054,17 +1454,35 @@ pub mod tuya {
     /// `sendDataPointBool` / `sendDataPointValue` / `sendDataPointEnum` / string
     pub fn send_datapoint(dp: u8, datatype: u8, value: &Json) -> Result<Action> {
         let data = match datatype {
-            dp_type::BOOL => vec![u8::from(value.as_bool().unwrap_or_else(|| value.as_f64().is_some_and(|v| v != 0.0)))],
+            dp_type::BOOL => vec![u8::from(
+                value
+                    .as_bool()
+                    .unwrap_or_else(|| value.as_f64().is_some_and(|v| v != 0.0)),
+            )],
             dp_type::VALUE => {
-                let Some(v) = value.as_f64() else { bail!("datapoint {dp}: value must be a number, got {value}") };
+                let Some(v) = value.as_f64() else {
+                    bail!("datapoint {dp}: value must be a number, got {value}")
+                };
                 (v as i64 as u32).to_be_bytes().to_vec()
             }
-            dp_type::ENUM => vec![value.as_u64().ok_or_else(|| anyhow::anyhow!("datapoint {dp}: enum must be a number"))? as u8],
+            dp_type::ENUM => vec![
+                value
+                    .as_u64()
+                    .ok_or_else(|| anyhow::anyhow!("datapoint {dp}: enum must be a number"))?
+                    as u8,
+            ],
             dp_type::STRING => value.as_str().unwrap_or_default().bytes().collect(),
             dp_type::RAW | dp_type::BITMAP => value
                 .as_array()
-                .map(|a| a.iter().filter_map(|b| b.as_u64()).map(|b| b as u8).collect())
-                .ok_or_else(|| anyhow::anyhow!("datapoint {dp}: raw data must be an array of bytes"))?,
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|b| b.as_u64())
+                        .map(|b| b as u8)
+                        .collect()
+                })
+                .ok_or_else(|| {
+                    anyhow::anyhow!("datapoint {dp}: raw data must be an array of bytes")
+                })?,
             other => bail!("datapoint {dp}: unknown datatype {other}"),
         };
         Ok(data_request(dp, datatype, &data))
@@ -1084,7 +1502,15 @@ pub mod tuya {
             let dps = d["dpValues"].as_array().unwrap();
             assert_eq!(data_value(&dps[0]), json!(600));
             assert_eq!(data_value(&dps[1]), json!("12:00:00"));
-            let Action::Command { command, payload, disable_response, .. } = send_datapoint(104, dp_type::VALUE, &json!(600)).unwrap() else { panic!() };
+            let Action::Zcl(ZclAction::Command {
+                command,
+                payload,
+                disable_response,
+                ..
+            }) = send_datapoint(104, dp_type::VALUE, &json!(600)).unwrap()
+            else {
+                panic!()
+            };
             assert_eq!((command, disable_response), (0, true));
             assert_eq!(payload[2..], [104, 2, 0, 4, 0, 0, 0x02, 0x58]);
         }
@@ -1102,8 +1528,11 @@ pub mod sonoff {
     use super::{REPORT, fz, fz_command_toggle};
     use crate::database::DeviceRecord;
     use crate::devices::exposes::{Expose, access};
-    use crate::devices::{Action, CustomAttribute, CustomCluster, Extend, GetImpl, Payload, SetImpl, SetResult, ToZigbee};
-    use crate::zcl::dt;
+    use crate::devices::{
+        Action, CustomAttribute, CustomCluster, Extend, GetImpl, Payload, SetImpl, SetResult,
+        ToZigbee, ZclAction,
+    };
+    use crate::protocol::zcl::dt;
 
     pub const CLUSTER: &str = "customClusterEwelink";
     /// `Zcl.ManufacturerCode.SHENZHEN_COOLKIT_TECHNOLOGY_CO_LTD`
@@ -1111,14 +1540,22 @@ pub mod sonoff {
 
     /// `sonoffExtend.addCustomClusterEwelink()`
     pub fn ewelink_cluster() -> Extend {
-        let a = |id: u16, name: &str, data_type: u8| CustomAttribute { id, name: name.into(), data_type, manufacturer_code: None };
+        let a = |id: u16, name: &str, data_type: u8| CustomAttribute {
+            id,
+            name: name.into(),
+            data_type,
+            manufacturer_code: None,
+        };
         let mut attributes = vec![
             a(0x0001, "networkLed", dt::BOOL),
             a(0x0002, "backLight", dt::BOOL),
             a(0x0010, "faultCode", dt::INT32),
             a(0x0012, "radioPower", dt::INT16),
         ];
-        attributes.push(CustomAttribute { manufacturer_code: Some(MANUFACTURER_CODE), ..a(0x0012, "radioPowerWithManuCode", dt::INT16) });
+        attributes.push(CustomAttribute {
+            manufacturer_code: Some(MANUFACTURER_CODE),
+            ..a(0x0012, "radioPowerWithManuCode", dt::INT16)
+        });
         attributes.extend([
             a(0x0014, "delayedPowerOnState", dt::BOOL),
             a(0x0015, "delayedPowerOnTime", dt::UINT16),
@@ -1148,10 +1585,22 @@ pub mod sonoff {
             a(0x4006, "levelForCalibration", dt::UINT8),
             a(0x0028, "detachRelayActionEvent", dt::UINT8),
         ]);
-        Extend { custom_clusters: vec![CustomCluster { id: 0xfc11, name: CLUSTER.into(), attributes }], ..Default::default() }
+        Extend {
+            custom_clusters: vec![CustomCluster {
+                id: 0xfc11,
+                name: CLUSTER.into(),
+                attributes,
+            }],
+            ..Default::default()
+        }
     }
 
-    const TRIGGER_MODES: [(&str, u64); 4] = [("edge", 0), ("pulse", 1), ("following(off)", 2), ("following(on)", 130)];
+    const TRIGGER_MODES: [(&str, u64); 4] = [
+        ("edge", 0),
+        ("pulse", 1),
+        ("following(off)", 2),
+        ("following(on)", 130),
+    ];
 
     /// `sonoffExtend.externalSwitchTriggerMode()`
     pub fn external_switch_trigger_mode() -> Extend {
@@ -1161,34 +1610,64 @@ pub mod sonoff {
             "External trigger mode, which can be one of {}. The appropriate triggering mode can be selected according to the type of external switch to achieve a better use experience.",
             names.join(", ")
         );
-        let expose = Expose::enumeration("external_trigger_mode", access::ALL, values).with_description(&description).with_category("config");
+        let expose = Expose::enumeration("external_trigger_mode", access::ALL, values)
+            .with_description(&description)
+            .with_category("config");
         let from_zigbee = vec![fz(
             CLUSTER,
             &REPORT,
             vec![],
             Arc::new(|msg, _| {
                 let v = msg.data.get("externalTriggerMode")?.as_u64()?;
-                let name = TRIGGER_MODES.iter().find(|(_, id)| *id == v).map_or("edge", |(k, _)| k);
-                Some(Payload::from_iter([("external_trigger_mode".to_string(), json!(name))]))
+                let name = TRIGGER_MODES
+                    .iter()
+                    .find(|(_, id)| *id == v)
+                    .map_or("edge", |(k, _)| k);
+                Some(Payload::from_iter([(
+                    "external_trigger_mode".to_string(),
+                    json!(name),
+                )]))
             }),
         )];
-        let read = Action::Read { endpoint: None, cluster: CLUSTER.into(), attributes: vec!["externalTriggerMode".into()], manufacturer_code: None };
+        let read = Action::Zcl(ZclAction::Read {
+            endpoint: None,
+            cluster: CLUSTER.into(),
+            attributes: vec!["externalTriggerMode".into()],
+            manufacturer_code: None,
+        });
         let to_zigbee = vec![ToZigbee {
             keys: vec!["external_trigger_mode".into()],
             options: vec![],
             set: Some(SetImpl::Native(Arc::new(|key, value, _| {
-                let v = value.as_str().ok_or_else(|| anyhow!("'{key}' must be a string"))?.to_lowercase();
-                let id = TRIGGER_MODES.iter().find(|(k, _)| *k == v).map(|(_, id)| *id).ok_or_else(|| {
-                    anyhow!("Value '{v}' is not allowed, expected one of {}", TRIGGER_MODES.map(|(k, _)| k).join(", "))
-                })?;
+                let v = value
+                    .as_str()
+                    .ok_or_else(|| anyhow!("'{key}' must be a string"))?
+                    .to_lowercase();
+                let id = TRIGGER_MODES
+                    .iter()
+                    .find(|(k, _)| *k == v)
+                    .map(|(_, id)| *id)
+                    .ok_or_else(|| {
+                        anyhow!(
+                            "Value '{v}' is not allowed, expected one of {}",
+                            TRIGGER_MODES.map(|(k, _)| k).join(", ")
+                        )
+                    })?;
                 Ok(SetResult {
                     actions: vec![super::write(CLUSTER, "externalTriggerMode", json!(id))],
                     state: Payload::from_iter([(key.to_string(), json!(v))]),
                 })
             }))),
-            get: Some(GetImpl::Native(Arc::new(move |_, _| Ok(vec![read.clone()])))),
+            get: Some(GetImpl::Native(Arc::new(move |_, _| {
+                Ok(vec![read.clone()])
+            }))),
         }];
-        Extend { exposes: vec![expose], from_zigbee, to_zigbee, ..Default::default() }
+        Extend {
+            exposes: vec![expose],
+            from_zigbee,
+            to_zigbee,
+            ..Default::default()
+        }
     }
 
     /// `sonoffExtend.inchingControlSet()`
@@ -1214,7 +1693,10 @@ pub mod sonoff {
             keys: vec!["inching_control_set".into()],
             options: vec![],
             set: Some(SetImpl::Native(Arc::new(|key, value, _| {
-                let time = value.get("inching_time").and_then(Json::as_f64).unwrap_or(f64::NAN);
+                let time = value
+                    .get("inching_time")
+                    .and_then(Json::as_f64)
+                    .unwrap_or(f64::NAN);
                 let tmp_time = (time * 2.0).round() as i64 as u16;
                 let mut p = [0u8; 11];
                 p[..4].copy_from_slice(&[0x01, 0x17, 0x07, 0x80]);
@@ -1228,7 +1710,7 @@ pub mod sonoff {
                 p[6..8].copy_from_slice(&tmp_time.to_le_bytes());
                 p[10] = p[..usize::from(p[2]) + 3].iter().fold(0, |acc, b| acc ^ b);
                 Ok(SetResult {
-                    actions: vec![Action::Command {
+                    actions: vec![Action::Zcl(ZclAction::Command {
                         endpoint: None,
                         cluster: CLUSTER.into(),
                         command: 0x01, // protocolData
@@ -1236,13 +1718,17 @@ pub mod sonoff {
                         payload: p.to_vec(),
                         manufacturer_code: Some(MANUFACTURER_CODE),
                         disable_response: false,
-                    }],
+                    })],
                     state: Payload::from_iter([(key.to_string(), value.clone())]),
                 })
             }))),
             get: None,
         }];
-        Extend { exposes: vec![expose], to_zigbee, ..Default::default() }
+        Extend {
+            exposes: vec![expose],
+            to_zigbee,
+            ..Default::default()
+        }
     }
 
     /// `firmwareSupportFeaturesVersion(version, "higher", {modelID})`
@@ -1250,8 +1736,14 @@ pub mod sonoff {
         if model_id.is_some_and(|m| device.model_id.as_deref() != Some(m)) {
             return false;
         }
-        let Some(current) = device.sw_build_id.as_deref() else { return false };
-        let parse = |s: &str| s.split('.').map(|p| p.parse::<f64>().ok()).collect::<Vec<_>>();
+        let Some(current) = device.sw_build_id.as_deref() else {
+            return false;
+        };
+        let parse = |s: &str| {
+            s.split('.')
+                .map(|p| p.parse::<f64>().ok())
+                .collect::<Vec<_>>()
+        };
         let (cur, target) = (parse(current), parse(version));
         for i in 0..cur.len().max(target.len()) {
             let c = cur.get(i).copied().flatten().unwrap_or(0.0);
@@ -1266,7 +1758,12 @@ pub mod sonoff {
         true
     }
 
-    const ACTIONS: [(u64, &str); 4] = [(2, "double_click"), (3, "long_press"), (4, "switch_on"), (5, "switch_off")];
+    const ACTIONS: [(u64, &str); 4] = [
+        (2, "double_click"),
+        (3, "long_press"),
+        (4, "switch_on"),
+        (5, "switch_off"),
+    ];
 
     /// `sonoffExtend.externalSwitchActions()`; `gate` = minimum firmware (and model) for the
     /// extra actions.
@@ -1278,7 +1775,10 @@ pub mod sonoff {
             if firmware_at_least(device, &v1, m1.as_deref()) {
                 actions.extend(ACTIONS.iter().map(|(_, a)| json!(a)));
             }
-            vec![Expose::enumeration("action", access::STATE, actions).with_description("Triggered action (e.g. a button click)")]
+            vec![
+                Expose::enumeration("action", access::STATE, actions)
+                    .with_description("Triggered action (e.g. a button click)"),
+            ]
         });
         let converter = fz(
             CLUSTER,
@@ -1293,6 +1793,10 @@ pub mod sonoff {
                 Some(Payload::from_iter([("action".to_string(), json!(action))]))
             }),
         );
-        Extend { dynamic_exposes: vec![exposes], from_zigbee: vec![fz_command_toggle(), converter], ..Default::default() }
+        Extend {
+            dynamic_exposes: vec![exposes],
+            from_zigbee: vec![fz_command_toggle(), converter],
+            ..Default::default()
+        }
     }
 }

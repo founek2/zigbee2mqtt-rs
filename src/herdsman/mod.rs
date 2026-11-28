@@ -1,0 +1,395 @@
+//! The "herdsman" layer: device database, interview, configure, request/response correlation,
+//! converter dispatch and device state.
+//!
+//! [`Controller`] owns all mutable state behind a private mutex. Other layers read through
+//! [`Controller::read`] (a read-only [`View`]) and change things only through intent-level
+//! methods, which keep the dirty flags right and emit [`ControllerEvent`]s. The controller
+//! knows nothing about zigbee2mqtt topics or the availability / OTA services: they subscribe
+//! to its events ([`Controller::subscribe`]).
+
+mod events;
+mod execute;
+mod incoming;
+mod interview;
+mod management;
+mod request;
+pub mod state;
+
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::Duration;
+
+use anyhow::{Result, anyhow};
+use serde_json::{Map, Value as Json};
+use tokio::sync::mpsc;
+
+use events::EventHub;
+pub use events::{ControllerEvent, InterviewStatus, OtaFrame};
+use request::Requests;
+
+use crate::adapter::{Adapter, COORDINATOR_ENDPOINT, NetworkInfo};
+use crate::config::{Config, DeviceSettings};
+use crate::database::{Database, DeviceRecord, interview as interview_state};
+use crate::devices::{Action, Definition, Meta, Payload, Registry};
+use crate::util::now_ms;
+use state::StateStore;
+
+struct Inner {
+    config: Config,
+    db: Database,
+    states: StateStore,
+    interviewing: HashSet<String>,
+    permit_join_end: Option<i64>,
+    last_joined: Option<String>,
+}
+
+/// Read-only access to the controller's state, see [`Controller::read`].
+pub struct View<'a> {
+    pub config: &'a Config,
+    pub db: &'a Database,
+    pub states: &'a StateStore,
+    /// End of the current permit join (epoch ms).
+    pub permit_join_end: Option<i64>,
+}
+
+pub struct Controller {
+    adapter: Option<Adapter>,
+    network: NetworkInfo,
+    registry: Registry,
+    inner: Mutex<Inner>,
+    requests: Requests,
+    events: EventHub,
+    data_dir: PathBuf,
+}
+
+impl Controller {
+    /// `data_dir` holds `state.json` / `state-v2.json` and OTA files.
+    pub fn new(
+        adapter: Option<Adapter>,
+        network: NetworkInfo,
+        registry: Registry,
+        config: Config,
+        mut db: Database,
+        data_dir: &Path,
+    ) -> Self {
+        if !db.devices().iter().any(DeviceRecord::is_coordinator) {
+            db.add(DeviceRecord {
+                id: db.next_id(),
+                device_type: "Coordinator".into(),
+                ieee_addr: network.ieee.clone(),
+                nwk_addr: 0,
+                ep_list: vec![COORDINATOR_ENDPOINT],
+                interview_completed: true,
+                interview_state: Some(interview_state::SUCCESSFUL.into()),
+                ..Default::default()
+            });
+        }
+        // written once at startup, like zigbee2mqtt
+        db.mark_dirty();
+        let states = StateStore::load(&data_dir.join("state.json"));
+        Self {
+            adapter,
+            network,
+            registry,
+            inner: Mutex::new(Inner {
+                config,
+                db,
+                states,
+                interviewing: HashSet::new(),
+                permit_join_end: None,
+                last_joined: None,
+            }),
+            requests: Requests::default(),
+            events: EventHub::default(),
+            data_dir: data_dir.to_path_buf(),
+        }
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Inner> {
+        self.inner.lock().expect("controller state poisoned")
+    }
+
+    fn require_adapter(&self) -> Result<&Adapter> {
+        self.adapter
+            .as_ref()
+            .ok_or_else(|| anyhow!("no coordinator adapter connected"))
+    }
+
+    fn emit(&self, event: ControllerEvent) {
+        self.events.emit(event);
+    }
+
+    // --- read access -----------------------------------------------------------------------
+
+    /// Events from now on; every subscriber gets all of them, in order.
+    pub fn subscribe(&self) -> mpsc::UnboundedReceiver<ControllerEvent> {
+        self.events.subscribe()
+    }
+
+    /// Runs `f` with read-only access to configuration, database and state (under the lock: do
+    /// not call back into the controller from `f`).
+    pub fn read<R>(&self, f: impl FnOnce(&View) -> R) -> R {
+        let inner = self.lock();
+        f(&View {
+            config: &inner.config,
+            db: &inner.db,
+            states: &inner.states,
+            permit_join_end: inner.permit_join_end,
+        })
+    }
+
+    pub fn adapter(&self) -> Option<&Adapter> {
+        self.adapter.as_ref()
+    }
+
+    pub fn network(&self) -> &NetworkInfo {
+        &self.network
+    }
+
+    pub fn registry(&self) -> &Registry {
+        &self.registry
+    }
+
+    /// Directory of configuration.yaml, database, state, backups.
+    pub fn data_dir(&self) -> &Path {
+        &self.data_dir
+    }
+
+    pub fn device(&self, ieee: &str) -> Option<DeviceRecord> {
+        self.lock().db.by_ieee(ieee).cloned()
+    }
+
+    pub fn devices(&self) -> Vec<DeviceRecord> {
+        self.lock().db.devices().to_vec()
+    }
+
+    pub fn friendly_name(&self, ieee: &str) -> String {
+        self.lock().config.friendly_name(ieee)
+    }
+
+    /// `devices.<ieee>` of configuration.yaml.
+    pub fn device_settings(&self, ieee: &str) -> DeviceSettings {
+        self.lock().config.device(ieee)
+    }
+
+    /// Cached state of a device.
+    pub fn state(&self, ieee: &str) -> Payload {
+        self.lock().states.get(ieee).cloned().unwrap_or_default()
+    }
+
+    pub fn last_joined(&self) -> Option<String> {
+        self.lock().last_joined.clone()
+    }
+
+    /// Resolves a friendly name or IEEE address to the IEEE address of a known device.
+    pub fn resolve_device(&self, id: &str) -> Result<String> {
+        let inner = self.lock();
+        inner
+            .config
+            .resolve(id)
+            .or_else(|| inner.db.by_ieee(id).map(|d| d.ieee_addr.clone()))
+            .filter(|ieee| inner.db.by_ieee(ieee).is_some())
+            .ok_or_else(|| anyhow!("Device '{id}' does not exist"))
+    }
+
+    pub fn definition_for(&self, dev: &DeviceRecord) -> Option<Arc<Definition>> {
+        if dev.is_coordinator() || dev.interview_state() != interview_state::SUCCESSFUL {
+            return None;
+        }
+        self.registry.find_device(dev)
+    }
+
+    fn device_snapshot(&self, ieee: &str) -> Result<DeviceRecord> {
+        self.device(ieee)
+            .ok_or_else(|| anyhow!("device {ieee} not found"))
+    }
+
+    /// Device options and cached state, the context of converters.
+    fn options_and_state(&self, ieee: &str) -> (Payload, Payload) {
+        let inner = self.lock();
+        (
+            inner.config.device(ieee).options,
+            inner.states.get(ieee).cloned().unwrap_or_default(),
+        )
+    }
+
+    // --- changes ---------------------------------------------------------------------------
+
+    /// Changes a device in the database (which is then saved by the persistence task).
+    pub fn update_device<R>(
+        &self,
+        ieee: &str,
+        f: impl FnOnce(&mut DeviceRecord) -> R,
+    ) -> Option<R> {
+        self.lock().db.by_ieee_mut(ieee).map(f)
+    }
+
+    /// Changes the cached state of every device in place, without publishing it.
+    pub fn edit_states(&self, f: impl FnMut(&mut Payload)) {
+        self.lock().states.edit_all(f);
+    }
+
+    /// Merges `update` into the cached state and publishes the full state (zigbee2mqtt `cache_state`).
+    pub fn publish_state(&self, ieee: &str, update: Payload) {
+        let state = self.lock().states.merge(ieee, update, now_ms()).clone();
+        self.emit(ControllerEvent::StateChanged {
+            ieee: ieee.to_string(),
+            state,
+        });
+    }
+
+    // --- persistence -----------------------------------------------------------------------
+
+    /// Persists state and database periodically.
+    pub fn spawn_persistence(self: &Arc<Self>) {
+        let this = self.clone();
+        tokio::spawn(async move {
+            let mut tick = tokio::time::interval(Duration::from_secs(10));
+            loop {
+                tick.tick().await;
+                this.persist();
+            }
+        });
+    }
+
+    pub fn persist(&self) {
+        let mut inner = self.lock();
+        if let Err(e) = inner.states.save_if_dirty() {
+            tracing::error!("Failed to write state: {e:#}");
+        }
+        if let Err(e) = inner.db.save_if_dirty() {
+            tracing::error!("Failed to write database: {e:#}");
+        }
+    }
+
+    // --- set / get -------------------------------------------------------------------------
+
+    /// zigbee2mqtt `publish.ts` for `/set`: the whole message is given to the converters as
+    /// `meta.message`, state / brightness go first (last when turning off), a converter handling
+    /// several keys (e.g. `light_onoff_brightness`) runs once, failures of one key are reported
+    /// without stopping the others and the optimistic state is published once at the end.
+    pub async fn set(self: &Arc<Self>, ieee: &str, values: Map<String, Json>) -> Result<()> {
+        let dev = self.device_snapshot(ieee)?;
+        let def = self
+            .definition_for(&dev)
+            .ok_or_else(|| anyhow!("device '{ieee}' is not supported"))?;
+        let (options, state) = self.options_and_state(ieee);
+        let off = values
+            .get("state")
+            .and_then(Json::as_str)
+            .is_some_and(|s| s.eq_ignore_ascii_case("off"));
+        let is_state = |k: &str| ["state", "brightness", "brightness_percent"].contains(&k);
+        let mut entries: Vec<(&String, &Json)> = values.iter().collect();
+        entries.sort_by_key(|(k, _)| is_state(k) == off);
+        let mut used = vec![];
+        let mut to_publish = Payload::new();
+        let mut errors = vec![];
+        for (key, value) in entries {
+            let Some(index) = self.registry.find_converter(&def, key) else {
+                let e = format!("No converter available for '{key}' ({value})");
+                tracing::error!("{e}");
+                errors.push(e);
+                continue;
+            };
+            if used.contains(&index) {
+                continue;
+            }
+            used.push(index);
+            let meta = Meta {
+                model: &def.model,
+                device: &dev,
+                options: &options,
+                state: &state,
+                message: &values,
+            };
+            let result = match self.registry.run_set(&def, index, key, value, &meta) {
+                Ok(r) => r,
+                Err(e) => {
+                    let e = format!("Publish 'set' '{key}' failed: '{e:#}'");
+                    tracing::error!("{e}");
+                    errors.push(e);
+                    continue;
+                }
+            };
+            let mut failed = false;
+            for action in &result.actions {
+                if let Err(e) = self.execute(ieee, action).await {
+                    let e = format!("Publish 'set' '{key}' failed: '{e:#}'");
+                    tracing::error!("{e}");
+                    errors.push(e);
+                    failed = true;
+                    break;
+                }
+            }
+            if !failed
+                && options
+                    .get("optimistic")
+                    .and_then(Json::as_bool)
+                    .unwrap_or(true)
+            {
+                to_publish.extend(result.state);
+            }
+        }
+        if !to_publish.is_empty() {
+            self.publish_state(ieee, to_publish);
+        }
+        if errors.is_empty() {
+            Ok(())
+        } else {
+            anyhow::bail!("{}", errors.join("; "))
+        }
+    }
+
+    pub async fn get(self: &Arc<Self>, ieee: &str, keys: Vec<String>) -> Result<()> {
+        let dev = self.device_snapshot(ieee)?;
+        let def = self
+            .definition_for(&dev)
+            .ok_or_else(|| anyhow!("device '{ieee}' is not supported"))?;
+        let message: Payload = keys
+            .iter()
+            .map(|k| (k.clone(), Json::String(String::new())))
+            .collect();
+        let mut used = vec![];
+        for key in &keys {
+            if let Some(index) = self.registry.find_converter(&def, key) {
+                if used.contains(&index) {
+                    continue;
+                }
+                used.push(index);
+            }
+            for action in self.get_actions_with(&dev, &def, key, &message)? {
+                self.execute(ieee, &action).await?;
+            }
+        }
+        Ok(())
+    }
+
+    /// `convertGet` of the converter handling `key`: the actions that read it from the device.
+    pub fn get_actions(&self, ieee: &str, key: &str) -> Result<Vec<Action>> {
+        let dev = self.device_snapshot(ieee)?;
+        let def = self
+            .definition_for(&dev)
+            .ok_or_else(|| anyhow!("device '{ieee}' is not supported"))?;
+        let (_, state) = self.options_and_state(ieee);
+        self.get_actions_with(&dev, &def, key, &state)
+    }
+
+    fn get_actions_with(
+        &self,
+        dev: &DeviceRecord,
+        def: &Definition,
+        key: &str,
+        message: &Payload,
+    ) -> Result<Vec<Action>> {
+        let (options, state) = self.options_and_state(&dev.ieee_addr);
+        let meta = Meta {
+            model: &def.model,
+            device: dev,
+            options: &options,
+            state: &state,
+            message,
+        };
+        self.registry.convert_get(def, key, &meta)
+    }
+}

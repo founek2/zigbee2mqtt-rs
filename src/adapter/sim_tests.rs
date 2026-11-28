@@ -11,8 +11,8 @@ use rsezsp::ash::{AshFrame, Decoded, Decoder, encode};
 use rsezsp::ezsp::{HeaderFormat, frame};
 use rsezsp::transport::{Transport, TransportError};
 
+use super::backup::CoordinatorBackup;
 use super::*;
-use crate::backup::CoordinatorBackup;
 use crate::config::NetworkSettings;
 
 const NCP_EUI64: [u8; 8] = [0x08, 0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01]; // wire order
@@ -162,7 +162,10 @@ struct SimNcp {
 impl SimNcp {
     fn new(network: Option<SimNetwork>) -> Self {
         Self {
-            state: Arc::new(Mutex::new(SimState { network, ..Default::default() })),
+            state: Arc::new(Mutex::new(SimState {
+                network,
+                ..Default::default()
+            })),
             decoder: Arc::new(Mutex::new(Decoder::new())),
             out: Arc::new(Mutex::new(VecDeque::new())),
             frame_num: Arc::new(Mutex::new(0)),
@@ -188,7 +191,11 @@ impl SimNcp {
     }
 
     fn sent(&self, id: u16) -> Vec<Vec<u8>> {
-        self.log().into_iter().filter(|(f, _)| *f == id).map(|(_, p)| p).collect()
+        self.log()
+            .into_iter()
+            .filter(|(f, _)| *f == id)
+            .map(|(_, p)| p)
+            .collect()
     }
 
     fn push(&self, f: AshFrame) {
@@ -197,7 +204,12 @@ impl SimNcp {
 
     fn push_data(&self, payload: Vec<u8>, ack_num: u8) {
         let mut n = self.frame_num.lock().unwrap();
-        self.push(AshFrame::Data { frame_num: *n, ack_num, retransmit: false, payload });
+        self.push(AshFrame::Data {
+            frame_num: *n,
+            ack_num,
+            retransmit: false,
+            payload,
+        });
         *n = (*n + 1) & 7;
     }
 
@@ -250,13 +262,20 @@ impl SimNcp {
                 None => self.respond(seq, id, vec![0x93], ack),
             },
             0x0028 => {
-                let p = st.network.as_ref().map_or_else(|| vec![0x93, 0x00].into_iter().chain([0; 20]).collect(), Self::network_params);
+                let p = st.network.as_ref().map_or_else(
+                    || vec![0x93, 0x00].into_iter().chain([0; 20]).collect(),
+                    Self::network_params,
+                );
                 self.respond(seq, id, p, ack);
             }
             0x0114 => {
                 // exportKey: context[0] = key type (1 network, 2 TC link)
                 let n = st.network.clone().expect("network");
-                let mut p = if params[0] == 1 { n.network_key.to_vec() } else { n.tc_link_key.to_vec() };
+                let mut p = if params[0] == 1 {
+                    n.network_key.to_vec()
+                } else {
+                    n.tc_link_key.to_vec()
+                };
                 p.extend(ok32);
                 self.respond(seq, id, p, ack);
             }
@@ -287,7 +306,10 @@ impl SimNcp {
                 self.respond(seq, id, ok, ack);
             }
             0x001e => {
-                let (tc_link_key, network_key) = st.pending_security.take().expect("security state set before forming");
+                let (tc_link_key, network_key) = st
+                    .pending_security
+                    .take()
+                    .expect("security state set before forming");
                 st.network = Some(SimNetwork {
                     ext_pan_id: params[0..8].try_into().unwrap(),
                     pan_id: u16::from_le_bytes([params[8], params[9]]),
@@ -305,11 +327,22 @@ impl SimNcp {
             0x0034 => {
                 self.respond(seq, id, vec![0x00, 0x42], ack);
                 // type u8, destination u16, APS frame (11 bytes), tag u8 (EZSP 13), length u8, message
-                let (dest, cluster) = (u16::from_le_bytes([params[1], params[2]]), u16::from_le_bytes([params[5], params[6]]));
+                let (dest, cluster) = (
+                    u16::from_le_bytes([params[1], params[2]]),
+                    u16::from_le_bytes([params[5], params[6]]),
+                );
                 let message = params[16..16 + params[15] as usize].to_vec();
-                if let Some(dev) = st.ota_device.as_mut().filter(|d| d.nwk == dest && (cluster == 0x0019 || cluster == 0x0000)) {
+                if let Some(dev) = st
+                    .ota_device
+                    .as_mut()
+                    .filter(|d| d.nwk == dest && (cluster == 0x0019 || cluster == 0x0000))
+                {
                     let nwk = dev.nwk;
-                    let replies = if cluster == 0x0000 { dev.read_basic(&message) } else { dev.handle(&message) };
+                    let replies = if cluster == 0x0000 {
+                        dev.read_basic(&message)
+                    } else {
+                        dev.handle(&message)
+                    };
                     for (profile, cluster, frame) in replies {
                         // incomingMessageHandler: type, APS frame, lqi, rssi, sender, binding / address index, message
                         let mut cb = vec![0x00];
@@ -335,11 +368,19 @@ impl Transport for SimNcp {
         let decoded = self.decoder.lock().unwrap().feed(data);
         for d in decoded {
             match d {
-                Decoded::Frame(AshFrame::Rst) => self.push(AshFrame::RstAck { version: 2, reset_code: 0x0b }),
-                Decoded::Frame(AshFrame::Data { frame_num, payload, .. }) => {
+                Decoded::Frame(AshFrame::Rst) => self.push(AshFrame::RstAck {
+                    version: 2,
+                    reset_code: 0x0b,
+                }),
+                Decoded::Frame(AshFrame::Data {
+                    frame_num, payload, ..
+                }) => {
                     let ack = (frame_num + 1) & 7;
                     *self.last_ack.lock().unwrap() = ack;
-                    self.push(AshFrame::Ack { ack_num: ack, not_ready: false });
+                    self.push(AshFrame::Ack {
+                        ack_num: ack,
+                        not_ready: false,
+                    });
                     self.handle(&payload, ack);
                 }
                 _ => {}
@@ -359,11 +400,23 @@ impl Transport for SimNcp {
 }
 
 fn config() -> NetworkSettings {
-    NetworkSettings { pan_id: 0x1a62, ext_pan_id: [0xdd; 8], network_key: [7; 16], channel: 11 }
+    NetworkSettings {
+        pan_id: 0x1a62,
+        ext_pan_id: [0xdd; 8],
+        network_key: [7; 16],
+        channel: 11,
+    }
 }
 
 fn sim_network(c: &NetworkSettings) -> SimNetwork {
-    SimNetwork { pan_id: c.pan_id, ext_pan_id: c.ext_pan_id, channel: c.channel, network_key: c.network_key, tc_link_key: [9; 16], frame_counter: 1000 }
+    SimNetwork {
+        pan_id: c.pan_id,
+        ext_pan_id: c.ext_pan_id,
+        channel: c.channel,
+        network_key: c.network_key,
+        tc_link_key: [9; 16],
+        frame_counter: 1000,
+    }
 }
 
 fn temp_backup(name: &str) -> PathBuf {
@@ -375,7 +428,10 @@ fn temp_backup(name: &str) -> PathBuf {
 }
 
 async fn start(sim: &SimNcp, backup: &Path) -> Adapter {
-    Adapter::start_with(sim.clone(), "sim", config(), backup).await.expect("adapter starts").0
+    Adapter::start_with(sim.clone(), "sim", config(), backup)
+        .await
+        .expect("adapter starts")
+        .0
 }
 
 const LEAVE: u16 = 0x0020;
@@ -402,8 +458,19 @@ async fn different_network_key_without_backup_resets_like_herdsman() {
     assert_eq!(a.start_result, StartResult::Reset);
     assert_eq!(sim.sent(LEAVE).len(), 1);
     let formed = sim.state.lock().unwrap().network.clone().unwrap();
-    assert_eq!((formed.pan_id, formed.ext_pan_id, formed.network_key, formed.channel), (0x1a62, [0xdd; 8], [7; 16], 11));
-    assert_ne!(formed.tc_link_key, [9; 16], "a new random TC link key is used");
+    assert_eq!(
+        (
+            formed.pan_id,
+            formed.ext_pan_id,
+            formed.network_key,
+            formed.channel
+        ),
+        (0x1a62, [0xdd; 8], [7; 16], 11)
+    );
+    assert_ne!(
+        formed.tc_link_key, [9; 16],
+        "a new random TC link key is used"
+    );
     assert_eq!(formed.frame_counter, 0);
 }
 
@@ -430,7 +497,10 @@ async fn different_pan_with_matching_backup_restores() {
     let a = start(&sim, &path).await;
     assert_eq!(a.start_result, StartResult::Restored);
     let formed = sim.state.lock().unwrap().network.clone().unwrap();
-    assert_eq!(formed.tc_link_key, [5; 16], "hashed TC link key from the backup");
+    assert_eq!(
+        formed.tc_link_key, [5; 16],
+        "hashed TC link key from the backup"
+    );
     assert_eq!(formed.frame_counter, 123_456, "NWK frame counter restored");
     assert_eq!(formed.pan_id, 0x1a62);
 }
@@ -456,9 +526,17 @@ async fn permit_join_imports_well_known_transient_key() {
     expected.push(0);
     assert_eq!(import, vec![expected]);
     let policies = sim.sent(0x0055);
-    assert_eq!(policies.last().unwrap(), &vec![0x00, 0x03], "TRUST_CENTER = ALLOW_JOINS | ALLOW_UNSECURED_REJOINS");
+    assert_eq!(
+        policies.last().unwrap(),
+        &vec![0x00, 0x03],
+        "TRUST_CENTER = ALLOW_JOINS | ALLOW_UNSECURED_REJOINS"
+    );
     assert_eq!(sim.sent(0x0022), vec![vec![254]]);
-    assert_eq!(sim.sent(0x0036).len(), 1, "permit join broadcast to routers");
+    assert_eq!(
+        sim.sent(0x0036).len(),
+        1,
+        "permit join broadcast to routers"
+    );
 
     a.permit_join(0).await.unwrap();
     assert_eq!(sim.sent(0x006b).len(), 1, "transient keys cleared");
@@ -470,7 +548,10 @@ async fn backup_reads_network_state() {
     let sim = SimNcp::new(Some(sim_network(&config())));
     let a = start(&sim, &temp_backup("backup")).await;
     let b = a.backup().await.unwrap();
-    assert_eq!((b.pan_id, b.extended_pan_id, b.channel), (0x1a62, [0xdd; 8], 11));
+    assert_eq!(
+        (b.pan_id, b.extended_pan_id, b.channel),
+        (0x1a62, [0xdd; 8], 11)
+    );
     assert_eq!(b.network_key, [7; 16]);
     assert_eq!(b.hashed_tclk, [9; 16]);
     assert_eq!(b.network_key_frame_counter, 1000);
@@ -500,7 +581,11 @@ async fn ota_check_and_update_end_to_end() {
     file.extend_from_slice(&firmware);
     std::fs::write(dir.join("ota/zbminir2.ota"), &file).unwrap();
     // own index: local image, fields come from its header; main index unreachable on purpose
-    std::fs::write(dir.join("ota/index.json"), r#"[{"url": "ota/zbminir2.ota", "releaseNotes": "test image"}]"#).unwrap();
+    std::fs::write(
+        dir.join("ota/index.json"),
+        r#"[{"url": "ota/zbminir2.ota", "releaseNotes": "test image"}]"#,
+    )
+    .unwrap();
     std::fs::write(
         dir.join("configuration.yaml"),
         "mqtt:\n  enabled: false\nota:\n  zigbee_ota_override_index_location: ota/index.json\n",
@@ -525,25 +610,74 @@ async fn ota_check_and_update_end_to_end() {
         ..Default::default()
     });
     // the main zigbee-OTA index is not used offline: point the "main" index at the same file
-    let (adapter, events) = Adapter::start_with(sim.clone(), "sim", config(), &dir.join("coordinator_backup.json")).await.unwrap();
-    let registry = crate::devices::Registry::load_dirs(&[(crate::devices::Location::Bundled, crate::devices::Source::Native)], None).unwrap();
+    let (adapter, events) = Adapter::start_with(
+        sim.clone(),
+        "sim",
+        config(),
+        &dir.join("coordinator_backup.json"),
+    )
+    .await
+    .unwrap();
+    let registry = crate::devices::Registry::load_dirs(
+        &[(
+            crate::devices::Location::Bundled,
+            crate::devices::Source::Native,
+        )],
+        None,
+    )
+    .unwrap();
     let cfg = crate::config::Config::load(&dir.join("configuration.yaml")).unwrap();
     let db = crate::database::Database::load(&dir.join("database.db")).unwrap();
     let info = adapter.info.clone();
-    let c = crate::controller::Controller::new(Some(adapter), info, registry, crate::bridge::Bus::new(), cfg, db, dir.join("state.json"));
+    let ota_settings = cfg.settings.ota.clone();
+    let c = std::sync::Arc::new(crate::herdsman::Controller::new(
+        Some(adapter),
+        info,
+        registry,
+        cfg,
+        db,
+        &dir,
+    ));
+    let ota = crate::services::ota::Ota::spawn(c.clone(), ota_settings, &dir, c.subscribe());
     c.spawn_event_loop(events);
 
     // check: version 0x1000 installed, 0x2000 in the own index
-    let r = crate::ota::handle_request(&c, "device/ota_update/check", &serde_json::json!({"id": IEEE, "url": "ota/index.json"})).await.unwrap();
+    let check = serde_json::json!({"id": IEEE, "url": "ota/index.json"});
+    let r = ota
+        .handle_request("device/ota_update/check", IEEE, IEEE, &check)
+        .await
+        .unwrap();
     assert_eq!(r["update_available"], true, "{r}");
     assert_eq!(r["release_notes"], "test image");
-    assert_eq!(sim.state.lock().unwrap().ota_device.as_ref().unwrap().finished, Some(0x98), "query answered with NO_IMAGE_AVAILABLE");
-    let update = c.lock().state[IEEE]["update"].clone();
+    assert_eq!(
+        sim.state
+            .lock()
+            .unwrap()
+            .ota_device
+            .as_ref()
+            .unwrap()
+            .finished,
+        Some(0x98),
+        "query answered with NO_IMAGE_AVAILABLE"
+    );
+    let update = c.state(IEEE)["update"].clone();
     assert_eq!(update["state"], "available");
-    assert_eq!((update["installed_version"].as_u64(), update["latest_version"].as_u64()), (Some(0x1000), Some(0x2000)));
+    assert_eq!(
+        (
+            update["installed_version"].as_u64(),
+            update["latest_version"].as_u64()
+        ),
+        (Some(0x1000), Some(0x2000))
+    );
 
     // a query the device sends on its own is answered with NO_IMAGE_AVAILABLE (no automatic update)
-    sim.state.lock().unwrap().ota_device.as_mut().unwrap().finished = None;
+    sim.state
+        .lock()
+        .unwrap()
+        .ota_device
+        .as_mut()
+        .unwrap()
+        .finished = None;
     let mut query = vec![0x11, 0x77, 0x01, 0x00, 0x86, 0x12];
     query.extend_from_slice(&8199u16.to_le_bytes());
     query.extend_from_slice(&0x1000u32.to_le_bytes());
@@ -554,25 +688,49 @@ async fn ota_check_and_update_end_to_end() {
             .sent(0x0034)
             .iter()
             .rev()
-            .find(|p| u16::from_le_bytes([p[5], p[6]]) == 0x0019 && p[16..].starts_with(&[0x19, 0x77, 0x02]))
+            .find(|p| {
+                u16::from_le_bytes([p[5], p[6]]) == 0x0019
+                    && p[16..].starts_with(&[0x19, 0x77, 0x02])
+            })
             .map(|p| p[19]);
         if answered.is_some() {
             break;
         }
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
-    assert_eq!(answered, Some(0x98), "spontaneous query answered with NO_IMAGE_AVAILABLE (same sequence number)");
+    assert_eq!(
+        answered,
+        Some(0x98),
+        "spontaneous query answered with NO_IMAGE_AVAILABLE (same sequence number)"
+    );
 
     // update: the device downloads the whole image and announces itself with the new version
-    let payload = serde_json::json!({"id": IEEE, "url": "ota/index.json", "image_block_response_delay": 1});
-    let r = crate::ota::handle_request(&c, "device/ota_update/update", &payload).await.unwrap();
-    assert_eq!((r["from"]["file_version"].as_u64(), r["to"]["file_version"].as_u64()), (Some(0x1000), Some(0x2000)), "{r}");
-    assert_eq!((r["from"]["software_build_id"].as_str(), r["to"]["software_build_id"].as_str()), (Some("1.0.0"), Some("2.0.0")));
+    let payload =
+        serde_json::json!({"id": IEEE, "url": "ota/index.json", "image_block_response_delay": 1});
+    let r = ota
+        .handle_request("device/ota_update/update", IEEE, IEEE, &payload)
+        .await
+        .unwrap();
+    assert_eq!(
+        (
+            r["from"]["file_version"].as_u64(),
+            r["to"]["file_version"].as_u64()
+        ),
+        (Some(0x1000), Some(0x2000)),
+        "{r}"
+    );
+    assert_eq!(
+        (
+            r["from"]["software_build_id"].as_str(),
+            r["to"]["software_build_id"].as_str()
+        ),
+        (Some("1.0.0"), Some("2.0.0"))
+    );
     assert_eq!(r["to"]["date_code"], "20250101");
     let dev = sim.state.lock().unwrap().ota_device.take().unwrap();
     assert_eq!(dev.received, file, "the device got the whole image");
     assert_eq!(dev.file_version, 0x2000);
-    let update = c.lock().state[IEEE]["update"].clone();
+    let update = c.state(IEEE)["update"].clone();
     assert_eq!(update["state"], "idle");
     assert_eq!(update["installed_version"].as_u64(), Some(0x2000));
     assert!(update.get("progress").is_none());

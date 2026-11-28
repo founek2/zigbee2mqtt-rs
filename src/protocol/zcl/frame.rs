@@ -1,0 +1,268 @@
+//! ZCL frame header and the global (profile wide) commands.
+
+use anyhow::{Result, bail};
+use serde_json::Value as Json;
+
+use super::types::{parse_lumi_struct, read_value, write_value};
+use super::{Reader, dt};
+
+pub mod cmd {
+    pub const READ: u8 = 0x00;
+    pub const READ_RSP: u8 = 0x01;
+    pub const WRITE: u8 = 0x02;
+    pub const WRITE_RSP: u8 = 0x04;
+    pub const WRITE_NO_RSP: u8 = 0x05;
+    pub const CONFIGURE_REPORTING: u8 = 0x06;
+    pub const CONFIGURE_REPORTING_RSP: u8 = 0x07;
+    pub const REPORT: u8 = 0x0a;
+    pub const DEFAULT_RSP: u8 = 0x0b;
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Header {
+    /// `true` = cluster specific command, `false` = global (profile wide) command.
+    pub cluster_specific: bool,
+    pub manufacturer_code: Option<u16>,
+    /// `true` when the frame travels server -> client.
+    pub server_to_client: bool,
+    pub disable_default_response: bool,
+    pub seq: u8,
+    pub command: u8,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Frame {
+    pub header: Header,
+    pub payload: Vec<u8>,
+}
+
+impl Frame {
+    pub fn parse(data: &[u8]) -> Result<Self> {
+        let mut r = Reader::new(data);
+        let Some(fc) = r.u8() else {
+            bail!("empty ZCL frame")
+        };
+        let manufacturer_code = if fc & 0x04 != 0 {
+            Some(
+                r.u16()
+                    .ok_or_else(|| anyhow::anyhow!("truncated ZCL header"))?,
+            )
+        } else {
+            None
+        };
+        let (Some(seq), Some(command)) = (r.u8(), r.u8()) else {
+            bail!("truncated ZCL header")
+        };
+        Ok(Self {
+            header: Header {
+                cluster_specific: fc & 0x03 == 0x01,
+                manufacturer_code,
+                server_to_client: fc & 0x08 != 0,
+                disable_default_response: fc & 0x10 != 0,
+                seq,
+                command,
+            },
+            payload: r.rest().to_vec(),
+        })
+    }
+
+    pub fn encode(&self) -> Vec<u8> {
+        let h = &self.header;
+        let mut fc = u8::from(h.cluster_specific);
+        if h.manufacturer_code.is_some() {
+            fc |= 0x04;
+        }
+        if h.server_to_client {
+            fc |= 0x08;
+        }
+        if h.disable_default_response {
+            fc |= 0x10;
+        }
+        let mut out = vec![fc];
+        if let Some(code) = h.manufacturer_code {
+            out.extend_from_slice(&code.to_le_bytes());
+        }
+        out.push(h.seq);
+        out.push(h.command);
+        out.extend_from_slice(&self.payload);
+        out
+    }
+
+    /// A client -> server request frame.
+    pub fn request(
+        cluster_specific: bool,
+        command: u8,
+        seq: u8,
+        manufacturer_code: Option<u16>,
+        payload: Vec<u8>,
+    ) -> Self {
+        Self {
+            header: Header {
+                cluster_specific,
+                manufacturer_code,
+                server_to_client: false,
+                disable_default_response: true,
+                seq,
+                command,
+            },
+            payload,
+        }
+    }
+}
+
+/// `[attrId u16][type u8][value]...` as used by attribute reports.
+pub fn parse_report(payload: &[u8]) -> Vec<(u16, Json)> {
+    let mut r = Reader::new(payload);
+    let mut out = vec![];
+    while r.remaining() >= 3 {
+        let (Some(id), Some(data_type)) = (r.u16(), r.u8()) else {
+            break;
+        };
+        // [workaround] parse char str as Xiaomi struct for attribute 0xff01 (same as herdsman)
+        if id == 0xff01 && data_type == dt::CHAR_STR {
+            let Some(len) = r.u8() else { break };
+            let Some(bytes) = r.take(len.into()) else {
+                break;
+            };
+            out.push((id, Json::Object(parse_lumi_struct(bytes))));
+            continue;
+        }
+        match read_value(&mut r, data_type) {
+            Some(v) => out.push((id, v)),
+            None => break,
+        }
+    }
+    out
+}
+
+/// `[attrId u16][status u8]([type u8][value])?...` as used by read attributes responses.
+pub fn parse_read_response(payload: &[u8]) -> Vec<(u16, Result<Json, u8>)> {
+    let mut r = Reader::new(payload);
+    let mut out = vec![];
+    while r.remaining() >= 3 {
+        let (Some(id), Some(status)) = (r.u16(), r.u8()) else {
+            break;
+        };
+        if status != 0 {
+            out.push((id, Err(status)));
+            continue;
+        }
+        let Some(data_type) = r.u8() else { break };
+        if id == 0xff01 && data_type == dt::CHAR_STR {
+            let Some(len) = r.u8() else { break };
+            let Some(bytes) = r.take(len.into()) else {
+                break;
+            };
+            out.push((id, Ok(Json::Object(parse_lumi_struct(bytes)))));
+            continue;
+        }
+        match read_value(&mut r, data_type) {
+            Some(v) => out.push((id, Ok(v))),
+            None => break,
+        }
+    }
+    out
+}
+
+pub fn encode_read(attrs: &[u16]) -> Vec<u8> {
+    attrs.iter().flat_map(|a| a.to_le_bytes()).collect()
+}
+
+pub fn encode_write(attrs: &[(u16, u8, Json)]) -> Result<Vec<u8>> {
+    let mut out = vec![];
+    for (id, data_type, value) in attrs {
+        out.extend_from_slice(&id.to_le_bytes());
+        out.push(*data_type);
+        write_value(&mut out, *data_type, value)?;
+    }
+    Ok(out)
+}
+
+pub fn encode_configure_reporting(
+    attr: u16,
+    data_type: u8,
+    min: u16,
+    max: u16,
+    change: &Json,
+) -> Result<Vec<u8>> {
+    let mut out = vec![0x00]; // direction: reported
+    out.extend_from_slice(&attr.to_le_bytes());
+    out.push(data_type);
+    out.extend_from_slice(&min.to_le_bytes());
+    out.extend_from_slice(&max.to_le_bytes());
+    // Reportable change is only present for analog data types.
+    if is_analog(data_type) {
+        write_value(&mut out, data_type, change)?;
+    }
+    Ok(out)
+}
+
+fn is_analog(data_type: u8) -> bool {
+    matches!(data_type, 0x20..=0x2f | 0x38..=0x3a | 0xe0..=0xe2)
+}
+
+/// Status codes of write / configure reporting responses (an all-success response is just `[0x00]`).
+pub fn parse_status_records(payload: &[u8]) -> Vec<u8> {
+    if payload.len() == 1 {
+        return vec![payload[0]];
+    }
+    payload.chunks(3).map(|c| c[0]).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn frame_roundtrip_with_manufacturer_code() {
+        let f = Frame::request(false, cmd::WRITE, 7, Some(0x115f), vec![1, 2, 3]);
+        let bytes = f.encode();
+        assert_eq!(bytes, vec![0x14, 0x5f, 0x11, 7, cmd::WRITE, 1, 2, 3]);
+        assert_eq!(Frame::parse(&bytes).unwrap(), f);
+    }
+
+    #[test]
+    fn parses_attribute_report() {
+        // onOff = true, then a uint16 and a signed int16
+        let payload = [
+            0x00, 0x00, 0x10, 0x01, 0x21, 0x00, 0x21, 0x34, 0x12, 0x00, 0x00, 0x29, 0xfe, 0xff,
+        ];
+        let attrs = parse_report(&payload);
+        assert_eq!(
+            attrs,
+            vec![(0, json!(1)), (0x21, json!(0x1234)), (0, json!(-2))]
+        );
+    }
+
+    #[test]
+    fn parses_read_response_with_failure() {
+        let payload = [
+            0x05, 0x00, 0x00, 0x42, 0x03, b'a', b'b', b'c', 0x06, 0x00, 0x86,
+        ];
+        let attrs = parse_read_response(&payload);
+        assert_eq!(attrs, vec![(5, Ok(json!("abc"))), (6, Err(0x86))]);
+    }
+
+    #[test]
+    fn xiaomi_ff01_in_report_is_struct() {
+        let inner = [0x03, 0x28, 25u8];
+        let mut payload = vec![0x01, 0xff, dt::CHAR_STR, inner.len() as u8];
+        payload.extend_from_slice(&inner);
+        let attrs = parse_report(&payload);
+        assert_eq!(attrs[0].0, 0xff01);
+        assert_eq!(attrs[0].1["3"], json!(25));
+    }
+
+    #[test]
+    fn configure_reporting_encoding() {
+        let p = encode_configure_reporting(0x0000, dt::BOOL, 0, 3600, &json!(0)).unwrap();
+        assert_eq!(p, vec![0x00, 0x00, 0x00, dt::BOOL, 0x00, 0x00, 0x10, 0x0e]);
+        let p = encode_configure_reporting(0x0021, dt::UINT8, 3600, 7200, &json!(2)).unwrap();
+        assert_eq!(
+            p,
+            vec![0x00, 0x21, 0x00, dt::UINT8, 0x10, 0x0e, 0x20, 0x1c, 0x02]
+        );
+    }
+}
