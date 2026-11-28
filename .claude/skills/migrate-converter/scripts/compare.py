@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""Compares a ported Rhai definition with zigbee-herdsman-converters.
+
+    compare.py <model> [--model-id ID] [--manufacturer NAME] [--dir DEVICES_DIR]
+
+Runs hc-definition.js (herdsman-converters, needs NODE_PATH, see hc-setup.sh) and the
+`print_definition_payload` cargo test (the Rhai script), then diffs model / vendor / description,
+exposes and options the way zigbee2mqtt publishes them in `bridge/devices`. Exit code 0 = identical.
+"""
+import argparse
+import json
+import os
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def hc_definition(model, model_id, manufacturer):
+    cmd = ["node", os.path.join(HERE, "hc-definition.js"), model]
+    if model_id:
+        cmd += ["--model-id", model_id]
+    if manufacturer:
+        cmd += ["--manufacturer", manufacturer]
+    out = subprocess.run(cmd, capture_output=True, text=True)
+    if out.returncode != 0:
+        sys.exit(f"hc-definition.js failed:\n{out.stderr}")
+    return json.loads(out.stdout)
+
+
+def rhai_definition(model_id, manufacturer, devices_dir):
+    env = dict(os.environ, Z2M_DEF_MODEL_ID=model_id)
+    if manufacturer:
+        env["Z2M_DEF_MANUFACTURER"] = manufacturer
+    if devices_dir:
+        env["Z2M_DEF_DIR"] = os.path.abspath(devices_dir)
+    out = subprocess.run(
+        ["cargo", "test", "--quiet", "--lib", "print_definition_payload", "--", "--ignored", "--nocapture"],
+        capture_output=True, text=True, env=env,
+    )
+    for line in out.stdout.splitlines():
+        if line.startswith("DEFINITION-JSON "):
+            return json.loads(line[len("DEFINITION-JSON "):])
+    sys.exit(f"the Rhai definition could not be loaded:\n{out.stdout[-3000:]}\n{out.stderr[-3000:]}")
+
+
+def diff(path, a, b, out):
+    """Collects differences between herdsman (a) and Rhai (b)."""
+    if isinstance(a, dict) and isinstance(b, dict):
+        for k in sorted(set(a) | set(b)):
+            if k not in b:
+                out.append(f"{path}.{k}: missing in Rhai (herdsman: {json.dumps(a[k], ensure_ascii=False)})")
+            elif k not in a:
+                out.append(f"{path}.{k}: only in Rhai ({json.dumps(b[k], ensure_ascii=False)})")
+            else:
+                diff(f"{path}.{k}", a[k], b[k], out)
+    elif isinstance(a, list) and isinstance(b, list):
+        names = lambda l: [x.get("name") or x.get("type") if isinstance(x, dict) else x for x in l]
+        if len(a) != len(b):
+            out.append(f"{path}: {len(a)} entries in herdsman {names(a)}, {len(b)} in Rhai {names(b)}")
+        for i, (x, y) in enumerate(zip(a, b)):
+            label = x.get("name") or x.get("type") if isinstance(x, dict) else i
+            diff(f"{path}[{label}]", x, y, out)
+    elif a != b and not (isinstance(a, (int, float)) and isinstance(b, (int, float)) and float(a) == float(b)):
+        out.append(f"{path}: herdsman {json.dumps(a, ensure_ascii=False)} != Rhai {json.dumps(b, ensure_ascii=False)}")
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("model")
+    p.add_argument("--model-id")
+    p.add_argument("--manufacturer")
+    p.add_argument("--dir", help="devices directory with the script (default: devices/)")
+    a = p.parse_args()
+
+    hc = hc_definition(a.model, a.model_id, a.manufacturer)
+    fp = (hc.get("fingerprint") or [{}])[0]
+    base_fp = (hc.get("base_fingerprint") or [{}])[0]
+    model_id = (
+        a.model_id
+        or (fp.get("modelID") if hc.get("white_label_of") else None)
+        or (hc.get("zigbee_model") or [None])[0]
+        or fp.get("modelID")
+        or (hc.get("base_zigbee_model") or [None])[0]
+        or base_fp.get("modelID")
+    )
+    manufacturer = a.manufacturer or fp.get("manufacturerName") or base_fp.get("manufacturerName")
+    if not model_id:
+        sys.exit("no modelID known for this definition, pass --model-id")
+    rhai = rhai_definition(model_id, manufacturer, a.dir)
+
+    problems = []
+    for key in ["model", "vendor", "description"]:
+        if hc.get(key) != rhai.get(key):
+            problems.append(f"{key}: herdsman {hc.get(key)!r} != Rhai {rhai.get(key)!r}")
+    if bool(hc.get("ota")) != bool(rhai.get("supports_ota")):
+        problems.append(f"ota: herdsman {hc.get('ota')!r}, Rhai supports_ota {rhai.get('supports_ota')!r}")
+    diff("exposes", hc["exposes"], rhai["exposes"], problems)
+    diff("options", hc["options"], rhai["options"], problems)
+    print(f"{a.model}: compared with zigbee-herdsman-converters {hc['herdsman_converters']} (device modelID {model_id!r}, manufacturer {manufacturer!r})")
+    if hc.get("exposes_are_dynamic"):
+        print("note: herdsman exposes are a function of the device; compared for a device without endpoints / firmware")
+    if problems:
+        print(f"{len(problems)} difference(s):")
+        for x in problems:
+            print("  - " + x)
+        sys.exit(1)
+    print("identical: model, vendor, description, ota, exposes, options")
+
+
+if __name__ == "__main__":
+    main()

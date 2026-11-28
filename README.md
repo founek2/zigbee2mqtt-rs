@@ -37,24 +37,13 @@ Status: running with Sonoff Dongle-E, with 11 devices ported.
 - zigbee-znp
 
 ## Supported devices
-- Aqara
-  - [SP-EUC01](https://www.zigbee2mqtt.io/devices/SP-EUC01.html#aqara-sp-euc01)
-  - [MCCGQ11LM](https://www.zigbee2mqtt.io/devices/MCCGQ11LM.html)
-- Sonoff
-  - [SNZB-04](https://www.zigbee2mqtt.io/devices/SNZB-04.html)
-  - [ZBMINIR2](https://www.zigbee2mqtt.io/devices/ZBMINIR2.html)
-  - [SNZB-02LD](https://www.zigbee2mqtt.io/devices/SNZB-02LD.html)
-  - [SNZB-02](https://www.zigbee2mqtt.io/devices/SNZB-02.html)
-  - [ZBMINI](https://www.zigbee2mqtt.io/devices/ZBMINI.html)
-- Nous [d3z](https://www.zigbee2mqtt.io/devices/DZ.html)
-- Tuya [TS0205_smoke_2](https://www.zigbee2mqtt.io/devices/TS0205_smoke_2.html)
-- GIEX
-  - [QT06_2](https://www.zigbee2mqtt.io/devices/QT06_2.html)
-- LIDL
-  - [HG08007](https://www.zigbee2mqtt.io/devices/HG08007.html)
+11 devices (Aqara, GiEX, Lidl, Nous, SONOFF, Tuya) are ported. The list, with porting state,
+hardware verification and dates, is in [docs/devices.md](docs/devices.md).
 
 ### Defining devices
 Basic building block define natively in rust and exposed into Rhai script via functions. Additional tweaks and extensions can be define in Rhai. Every device will have Rhai script definition - follows similar design as zigbee-herdsman-converters.
+
+Layout: one folder per brand, one file per device: `devices/<brand>/<device>.rhai` (e.g. `devices/sonoff/snzb_02ld.rhai`). Porting a definition from zigbee-herdsman-converters is described by the Claude Code skill in `.claude/skills/migrate-converter/`.
 
 ---
 
@@ -69,11 +58,11 @@ mkdir -p data && cp examples/configuration.yaml data/
 cargo run --release -- --data data
 ```
 
-* The device definitions (`devices/*.rhai`) are compiled into the binary (`build.rs`), so the binary is all that is
+* The device definitions (`devices/<brand>/<device>.rhai`) are compiled into the binary (`build.rs`), so the binary is all that is
   needed (plus the optional web UI in `assets/`, the frontend API works without it). `--devices DIR` uses the scripts
   of a directory instead, e.g. `--devices devices` while editing them without rebuilding.
 * `--no-adapter` runs without a dongle (API + web UI only).
-* `--external-devices DIR` (optional, the directory may be missing): your own `*.rhai` definitions, same API as `devices/`. They take precedence over
+* `--external-devices DIR` (optional, the directory may be missing): your own `*.rhai` definitions (directly or in subfolders, e.g. one per brand), same API as `devices/`. They take precedence over
   the built-in definitions for the same device (like zigbee2mqtt's external converters) and are published with
   `"source": "external"` in `bridge/devices`, so the frontend shows them as external.
 * Logging: `advanced.log_level` or `RUST_LOG=zigbee2mqtt_rs=debug`.
@@ -197,7 +186,7 @@ the existing network on the dongle.
 | `src/controller.rs`                | herdsman layer: request/response correlation, join/announce/leave, interview, IAS enrollment, configure, polls, converter dispatch, state cache |
 | `src/devices/`                     | `Definition` model, native building blocks (`native.rs`: generic / Tuya / SONOFF, `light.rs`: lights + color), exposes, Rhai API (`script.rs`)  |
 | `src/services/homeassistant/`      | Home Assistant MQTT discovery (`discovery.rs`: exposes → configs, zigbee2mqtt lookup tables in `lookup.json`)                                   |
-| `devices/*.rhai`                   | Device definitions, bundled into the binary by `build.rs`                                                                                       |
+| `devices/<brand>/<device>.rhai`    | Device definitions, one folder per brand, one file per device, bundled into the binary by `build.rs`                                           |
 | `src/bridge.rs`                    | zigbee2mqtt topics: `bridge/info                                                                                                                | devices | groups | definitions | event | logging | response/*`, `<name>/set | get` |
 | `src/api.rs`                       | WebSocket (`/api`, `?token=`), static web UI, MQTT (rumqttc), log forwarding                                                                    |
 | `src/database.rs`, `src/config.rs` | herdsman `database.db` (unknown fields preserved), `configuration.yaml` (write-back on rename / generated keys)                                 |
@@ -281,6 +270,7 @@ device(#{
     accepts it.
 
 ### Not verified / known gaps
+* Per device hardware verification and porting gaps: [docs/devices.md](docs/devices.md).
 * Home Assistant: groups and scenes are not discovered (they are not managed here); the bridge's "Restart" button
   and "Log level" select send `bridge/request/restart` / `bridge/request/options`, which are not implemented;
   definitions cannot override discovery payloads (herdsman's `meta.overrideHaDiscoveryPayload`). Discovery output was
@@ -296,12 +286,8 @@ device(#{
   EmberZNet's 18); `exportKey` is therefore sent with an own encoding (`src/adapter/ezsp/commands.rs`).
 * Per-device link keys are not part of the backup (zigbee-herdsman does not include them either by default).
 * The Green Power endpoint (242) and the default multicast groups are not registered.
-* Nous DZ / TS0205_smoke_2 are paired, control / reporting are not yet confirmed on hardware.
 * Poll intervals (`measurement_poll_interval`) are read when polling starts; zigbee2mqtt also applies a changed option
   immediately, here it needs a restart.
-* Nous DZ `indicator_mode` is also published when the device reports it (zigbee2mqtt's converter never matches because
-  the attribute is decoded as `tuyaBacklightMode`).
-* MCCGQ11LM, ZBMINIR2, SNZB-02LD, SNZB-02, ZBMINI, QT06_2 and HG08007 are untested on hardware.
 * Lights: `level_config` and hue correction are not implemented; where herdsman awaits a read inside a converter
   (`onLevel` on a transition to on, state after `brightness_move: stop`) the cached value is used / the read result
   arrives as a normal report.
@@ -312,7 +298,7 @@ device(#{
   applying changed settings without a restart.
 * Interview: herdsman's quirks (Lumi end devices, Tuya `TS*` / `_TZ*`) mark a partly failed interview as successful.
 * Configure steps are best effort (failures logged, device still marked configured).
-* Not implemented: groups, binding/reporting requests from the UI, touchlink, `bridge/request/backup`, Home Assistant discovery,
+* Not implemented: groups, binding/reporting requests from the UI, touchlink, `bridge/request/backup`,
   `bridge/request/options` / restart, multi-endpoint devices, MQTT over TLS.
 * `bridge/definitions` publishes only the PoC's cluster subset (z2m publishes herdsman's full table).
 * `bridge/info.version` reports `2.14.3` (the emulated zigbee2mqtt API version).

@@ -1,0 +1,155 @@
+---
+name: migrate-converter
+description: Port a zigbee-herdsman-converters (zigbee2mqtt) TypeScript device definition to a zigbee2mqtt-rs Rhai script in devices/, and check that its exposes / options are identical to zigbee2mqtt's. Use this whenever the user wants to add support for a Zigbee device to zigbee2mqtt-rs, port, migrate or convert a converter / definition from herdsman-converters, names a device model or zigbee2mqtt.io device page to support, or asks why a device shows as unsupported, even if they don't say "Rhai" or "converter".
+---
+
+# Port a herdsman-converters definition to Rhai
+
+zigbee2mqtt-rs reimplements zigbee2mqtt. Every supported device is a Rhai script in `devices/`
+that mirrors its zigbee-herdsman-converters definition. The frontend, Home Assistant discovery and
+MQTT clients consume the definition's exposes and states. A port is correct when the device
+behaves exactly as under zigbee2mqtt. Concretely, three things must hold:
+
+1. `bridge/devices` publishes the same model / vendor / description / exposes / options.
+2. The same Zigbee messages produce the same state payloads.
+3. The same `/set` payloads produce the same Zigbee frames.
+
+This skill covers that end to end. The version emulated is zigbee2mqtt 2.14.3 with
+zigbee-herdsman-converters **26.125.0**, so port from that version, not from master.
+
+Read `references/rhai-api.md` before writing the script. It maps herdsman constructs to the Rhai
+API and lists what scripts can't do yet.
+
+## 1. Find the definition and the ground truth
+
+```bash
+export NODE_PATH="$(.claude/skills/migrate-converter/scripts/hc-setup.sh)"   # installs herdsman-converters 26.125.0 once (npm)
+node .claude/skills/migrate-converter/scripts/hc-definition.js <MODEL>
+```
+
+`<MODEL>` is the zigbee2mqtt model (as on zigbee2mqtt.io/devices/), or a white label model. The
+output gives:
+
+* `source_file` / `source_url`: the TypeScript source. Read the definition there (the URL is
+  pinned to 26.125.0). The compiled JS is also in `$NODE_PATH/zigbee-herdsman-converters/dist/devices/`.
+* `white_label_of`: the model is a white label of another definition (see the "White labels" note
+  below).
+* `exposes` / `options`: exactly what zigbee2mqtt publishes. This is what the port must reproduce.
+* `from_zigbee_clusters`, `to_zigbee_keys`, `meta`, `ota`, `exposes_are_dynamic`: a checklist of
+  what the definition does.
+
+If the user gives a modelID / manufacturer name rather than a model, find the model with
+`grep -rn '"<modelID>"' $NODE_PATH/zigbee-herdsman-converters/dist/devices/` first.
+
+Also read the converters the definition uses, not just the definition. That means legacy
+`fz.*` / `tz.*` in `src/converters/`, vendor helpers in `src/lib/` (`tuya.ts`, `lumi.ts`,
+`sonoff.ts`, ...), and modern extends in `src/lib/modernExtend.ts`. The behaviour lives there:
+value transforms, rounding, lookups, option handling.
+
+## 2. Check the device isn't already there
+
+`grep -rln '<modelID or model>' devices/` (look in the brand's folder first). A definition can already match through a
+fingerprint or a white label. Extending an existing script, or adding a `white_label` entry,
+beats a near-duplicate.
+
+## 3. Write `devices/<brand>/<model>.rhai`
+
+There is one folder per brand and one file per device. Both names are lower case, with
+characters other than letters and digits replaced by `_`: `devices/sonoff/snzb_02ld.rhai`,
+`devices/aqara/mccgq11lm.rhai`, `devices/tuya/ts0205_smoke_2.rhai`.
+
+* The brand folder is the definition's `vendor` (`SONOFF` → `sonoff`, `Aqara` → `aqara`). Create
+  the folder for a new brand.
+* A white label ported as its own script goes under the white label's vendor
+  (`devices/lidl/hg08007.rhai`).
+
+`build.rs` bundles every script below `devices/` into the binary, so nothing needs registering.
+
+Start with a header comment naming the herdsman source and anything notable. Look at two or three
+existing scripts first and keep the same style:
+
+```rhai
+// SONOFF SNZB-02LD — Waterproof (IP65) sensor with screen and probe temperature detection
+// Port of the zigbee-herdsman-converters definition (src/devices/sonoff.ts).
+```
+
+Translate piece by piece, preferring native building blocks. Native building blocks run as Rust,
+already match herdsman, and are tested.
+
+* Modern extends (`m.onOff`, `m.battery`, `m.binary`, `m.numeric`, `m.enumLookup`,
+  `m.deviceAddCustomCluster`, `tuya.modernExtend.tuyaBase`, ...) → the native extends in the
+  reference.
+* Legacy `fz.*` / `tz.*` with a native equivalent → `fz::*` / `tz::*`.
+* Everything else → script converters (`#{ cluster, types, convert: |msg, meta| ... }` and
+  `#{ key, convert_set, convert_get }`). Port the logic faithfully, including herdsman quirks and
+  comments explaining them, and only the branches this device can hit. Keep data in plain
+  functions (see `devices/giex/qt06_2.rhai` for Tuya datapoints, `devices/aqara/sp_euc01.rhai`
+  for Lumi attributes).
+* `configure` → `zcl::bind/report/read/write` actions in the same order, with herdsman's
+  reporting values (from `lib/reporting.ts` for `reporting.*` helpers).
+* `exposes` → `e::*` presets, or `e::numeric/binary/enum_/text` + `with_*`, in herdsman's order.
+  The order matters: the frontend and comparisons depend on it.
+
+If the definition needs something scripts can't express (reference section 7: dynamic exposes,
+multi-endpoint, onEvent, custom commands, climate / cover, ...), stop and tell the user what is
+missing and what it would take. Don't ship a port that silently drops features. Adding a native
+building block in Rust (`src/devices/native.rs` + registration in `src/devices/script.rs` + a test)
+is fine when the user agrees or asked for full support, and it pays off when several devices need
+it.
+
+**White labels:** for a white label with a fingerprint (`tuya.whitelabel(...)`, `whiteLabel:
+[{..., fingerprint}]`), either add a `white_label` entry to the base definition's script (when
+that script exists), or write a script for the white label alone: its model / vendor /
+description, plus a fingerprint built from the base modelID and the white label's manufacturer
+names. `devices/lidl/hg08007.rhai` and `devices/nous/dz.rhai` are examples.
+
+## 4. Verify against zigbee2mqtt
+
+```bash
+python3 .claude/skills/migrate-converter/scripts/compare.py <MODEL>      # needs NODE_PATH from step 1
+```
+
+This loads the Rhai script through the real registry (the `print_definition_payload` cargo test)
+and diffs model / vendor / description / ota / exposes / options against herdsman-converters.
+Iterate until it prints `identical`. Every reported difference is something the frontend or Home
+Assistant would show differently. If a difference is intended (e.g. a newer herdsman fix that was
+deliberately kept), say so in the script's header comment and in your summary.
+
+`--model-id` / `--manufacturer` pick the device to match when the defaults (first zigbee model /
+fingerprint) aren't the one you ported. `--dir <path>` compares a script outside `devices/`.
+Definitions with `exposes_are_dynamic` are compared for a device without endpoints or firmware,
+so check the device-dependent parts by reasoning.
+
+Matching exposes don't prove the converters right. Add a test to `src/devices/tests.rs` next to
+the existing device tests (`snzb02ld_custom_cluster_numeric_and_enum`, `qt06_2_tuya_datapoints`,
+`zbmini_on_with_timed_off`, ...). Feed `msg(cluster, type, data)` through `convert(...)` and assert
+the state, and run `/set` values through `set_with(...)` and assert the actions. Take the expected
+values from the herdsman source (its tests in `test/` help when they exist), not from your own
+output.
+
+Then run:
+
+```bash
+cargo test --lib devices     # all definitions load, bundling test, your new test
+cargo clippy --all-targets
+```
+
+## 5. Finish
+
+* Add a row to the table in `docs/devices.md`, keeping the rows sorted by vendor, then model.
+  Fill the columns like this:
+  * Device: vendor + model linked to its zigbee2mqtt.io page, then " — " and the description.
+  * State: ✅ when compare.py prints `identical` and every converter is ported, 🟡 when something
+    is left out. Explain any 🟡 in the "Notes" section of that file.
+  * Verified: `no` unless the user tested it on hardware.
+  * Date: today.
+
+  Update the device count / vendor list in README.md's "Supported devices" if it changes.
+* Summarize for the user:
+  * what was ported natively and what in Rhai;
+  * the compare result;
+  * the tests added;
+  * anything left out or untested on hardware.
+
+  Ported devices are untested on real hardware unless the user says otherwise, so say so.
+* Don't commit unless asked.

@@ -696,7 +696,9 @@ fn scripts_dir(name: &str, files: &[(&str, &str)]) -> std::path::PathBuf {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     for (file, content) in files {
-        std::fs::write(dir.join(file), content).unwrap();
+        let path = dir.join(file);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, content).unwrap();
     }
     dir
 }
@@ -711,6 +713,22 @@ fn devices_file(name: &str) -> String {
 }
 
 #[test]
+fn scripts_in_brand_folders_are_found() {
+    let dir = scripts_dir(
+        "nested",
+        &[
+            ("sonoff/zbmini.rhai", &devices_file("sonoff/zbmini.rhai")),
+            ("nous/dz.rhai", &devices_file("nous/dz.rhai")),
+            ("notes.txt", "not a script"),
+        ],
+    );
+    let reg = Registry::load_dir(&dir).unwrap();
+    assert_eq!(reg.index.len(), 2);
+    assert_eq!(reg.find(Some("01MINIZB"), None).unwrap().model, "ZBMINI");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
 fn fingerprint_match_wins_over_zigbee_model() {
     // a generic definition matching only by zigbee model, indexed first
     let generic = r#"device(#{ zigbee_model: ["TS0205"], model: "TS0205", vendor: "Tuya", description: "Smoke sensor" });"#;
@@ -718,7 +736,7 @@ fn fingerprint_match_wins_over_zigbee_model() {
         "fingerprint",
         &[
             ("a_generic.rhai", generic),
-            ("b_smoke.rhai", &devices_file("tuya_ts0205_smoke_2.rhai")),
+            ("b_smoke.rhai", &devices_file("tuya/ts0205_smoke_2.rhai")),
         ],
     );
     let reg = Registry::load_dir(&dir).unwrap();
@@ -740,9 +758,9 @@ fn definitions_are_compiled_lazily_and_indexed_from_cache() {
     let dir = scripts_dir(
         "lazy",
         &[
-            ("zbmini.rhai", &devices_file("sonoff_zbmini.rhai")),
-            ("snzb04.rhai", &devices_file("sonoff_snzb04.rhai")),
-            ("dz.rhai", &devices_file("nous_dz.rhai")),
+            ("zbmini.rhai", &devices_file("sonoff/zbmini.rhai")),
+            ("snzb04.rhai", &devices_file("sonoff/snzb_04.rhai")),
+            ("dz.rhai", &devices_file("nous/dz.rhai")),
         ],
     );
     let cache = dir.join("index.json");
@@ -776,7 +794,7 @@ fn definitions_are_compiled_lazily_and_indexed_from_cache() {
     assert_eq!(reg2.index, reg.index);
     std::fs::write(
         dir.join("zbmini.rhai"),
-        devices_file("sonoff_zbmini.rhai").replace("\"01MINIZB\"", "\"01MINIZB\", \"ZBMINI-X\""),
+        devices_file("sonoff/zbmini.rhai").replace("\"01MINIZB\"", "\"01MINIZB\", \"ZBMINI-X\""),
     )
     .unwrap();
     let reg3 = Registry::load_dirs(&[(Location::Dir(&dir), Source::Native)], Some(&cache)).unwrap();
@@ -792,8 +810,8 @@ fn external_definitions_take_precedence_and_are_marked_external() {
     let native_dir = scripts_dir(
         "external-native",
         &[
-            ("zbmini.rhai", &devices_file("sonoff_zbmini.rhai")),
-            ("dz.rhai", &devices_file("nous_dz.rhai")),
+            ("zbmini.rhai", &devices_file("sonoff/zbmini.rhai")),
+            ("dz.rhai", &devices_file("nous/dz.rhai")),
         ],
     );
     let reg = Registry::load_dirs(
@@ -840,14 +858,23 @@ fn external_definitions_take_precedence_and_are_marked_external() {
 #[test]
 fn bundled_definitions_match_the_devices_directory() {
     let names: Vec<&str> = bundled::BUNDLED.iter().map(|(n, _)| *n).collect();
-    let mut files: Vec<String> =
-        std::fs::read_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("devices"))
-            .unwrap()
-            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
-            .filter(|n| n.ends_with(".rhai"))
-            .collect();
-    files.sort();
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("devices");
+    let files: Vec<String> = rhai_files(&dir)
+        .unwrap()
+        .iter()
+        .map(|p| {
+            let rel = p.strip_prefix(&dir).unwrap();
+            rel.components()
+                .map(|c| c.as_os_str().to_string_lossy())
+                .collect::<Vec<_>>()
+                .join("/")
+        })
+        .collect();
     assert_eq!(names, files);
+    assert!(
+        names.iter().all(|n| n.matches('/').count() == 1),
+        "one folder per brand: {names:?}"
+    );
     let bundled = Registry::load_dirs(&[(Location::Bundled, Source::Native)], None).unwrap();
     let from_dir = registry();
     assert_eq!(bundled.index.len(), from_dir.index.len());
@@ -1673,4 +1700,28 @@ fn hg08007_light() {
         ),
         json!({"brightness": 42})
     );
+}
+
+/// Prints the `bridge/devices` definition payload of the device with `$Z2M_DEF_MODEL_ID` /
+/// `$Z2M_DEF_MANUFACTURER` (used by the migrate-converter skill to compare with
+/// herdsman-converters). Scripts come from `$Z2M_DEF_DIR` (default: devices/).
+#[test]
+#[ignore = "prints a definition, run with Z2M_DEF_MODEL_ID=<modelID>"]
+fn print_definition_payload() {
+    let Ok(model_id) = std::env::var("Z2M_DEF_MODEL_ID") else {
+        return;
+    };
+    let manufacturer = std::env::var("Z2M_DEF_MANUFACTURER").ok();
+    let dir = std::env::var("Z2M_DEF_DIR")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|_| Path::new(env!("CARGO_MANIFEST_DIR")).join("devices"));
+    let reg = Registry::load_dir(&dir).expect("device scripts load");
+    let mut dev = device(&model_id);
+    dev.manuf_name = manufacturer;
+    let def = reg
+        .find_device(&dev)
+        .expect("no definition matches the device");
+    let mut payload = def.payload(Some(&dev));
+    payload["zigbee_model"] = json!(def.zigbee_model);
+    println!("DEFINITION-JSON {payload}");
 }

@@ -342,13 +342,31 @@ pub mod bundled {
     include!(concat!(env!("OUT_DIR"), "/bundled_devices.rs"));
 }
 
-/// Index-entry prefix of bundled scripts (`bundled:<file name>`).
+/// `*.rhai` files below `dir` (one folder per brand, any depth), sorted.
+pub fn rhai_files(dir: &Path) -> Result<Vec<PathBuf>> {
+    let mut files = vec![];
+    let mut dirs = vec![dir.to_path_buf()];
+    while let Some(d) = dirs.pop() {
+        for entry in std::fs::read_dir(&d).with_context(|| format!("reading {}", d.display()))? {
+            let path = entry?.path();
+            if path.is_dir() {
+                dirs.push(path);
+            } else if path.extension().is_some_and(|e| e == "rhai") {
+                files.push(path);
+            }
+        }
+    }
+    files.sort();
+    Ok(files)
+}
+
+/// Index-entry prefix of bundled scripts (`bundled:<path below devices/>`).
 const BUNDLED_PREFIX: &str = "bundled:";
 
 /// Where the scripts of a definition set are read from.
 #[derive(Clone, Copy, Debug)]
 pub enum Location<'a> {
-    /// `*.rhai` files of a directory
+    /// `*.rhai` files below a directory
     Dir(&'a Path),
     /// the definitions bundled into the binary
     Bundled,
@@ -656,7 +674,7 @@ pub struct Registry {
 }
 
 impl Registry {
-    /// Indexes every `*.rhai` file in `dir` without keeping the compiled scripts.
+    /// Indexes every `*.rhai` file below `dir` without keeping the compiled scripts.
     #[cfg_attr(not(test), allow(dead_code))]
     pub fn load_dir(dir: &Path) -> Result<Self> {
         Self::load_dirs(&[(Location::Dir(dir), Source::Native)], None)
@@ -689,13 +707,7 @@ impl Registry {
                         );
                         continue;
                     }
-                    let mut files: Vec<PathBuf> = std::fs::read_dir(dir)
-                        .with_context(|| format!("reading {}", dir.display()))?
-                        .filter_map(|e| e.ok().map(|e| e.path()))
-                        .filter(|p| p.extension().is_some_and(|e| e == "rhai"))
-                        .collect();
-                    files.sort();
-                    for path in files {
+                    for path in rhai_files(dir)? {
                         let (size, modified_ns) = file_stamp(&path)?;
                         scripts.push((
                             path.to_string_lossy().into_owned(),

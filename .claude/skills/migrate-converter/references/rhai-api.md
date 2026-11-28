@@ -1,0 +1,204 @@
+# zigbee-herdsman-converters → Rhai mapping
+
+The source of truth for what exists is `src/devices/script.rs` (registrations) and
+`src/devices/native.rs` / `src/devices/light.rs` / `src/devices/exposes.rs` (implementations). If
+something below disagrees with the code, the code wins. Grep `devices/` (`devices/<brand>/<device>.rhai`) for real examples.
+
+## Contents
+1. Definition keys
+2. Exposes (`e::`, `access::`)
+3. Modern extends
+4. Vendor modules (`tuya::`, `sonoff::`, `lumi::`)
+5. Legacy converters (`fz::`, `tz::`) and script converters
+6. ZCL actions (`zcl::`) for configure / toZigbee / poll
+7. Not supported from scripts (needs Rust)
+8. Rhai pitfalls
+
+## 1. Definition keys
+
+```rhai
+device(#{
+    zigbee_model: ["lumi.plug.maeu01"],                 // zigbeeModel
+    fingerprint: [#{ model_id: "TS0601", manufacturer_name: "_TZE200_x", type: "EndDevice",
+                     endpoints: [#{ id: 1, profile_id: 260, device_id: 81, input_clusters: [0, 6], output_clusters: [25] }],
+                     priority: 0 }],                    // fingerprint (modelID → model_id, ...)
+    white_label: [#{ vendor: "SONOFF", model: "MINI-ZBD", description: "...", fingerprint: [...] }],
+    model: "SP-EUC01", vendor: "Aqara", description: "Smart plug EU",
+    device_type: "Router",                              // m.forceDeviceType({type})
+    ota: true,                                          // ota: true, or #{ manufacturer_name, model_id, ota_header_string, hardware_version_min, hardware_version_max }
+    exposes: [ ... ],                                   // exposes (static list)
+    options: [ ... ],                                   // options (Expose list)
+    extend: [ ... ],                                    // modern extends (native, see 3.)
+    from_zigbee: [ ... ],                               // fromZigbee
+    to_zigbee: [ ... ],                                 // toZigbee
+    configure: [ ... ],                                 // configure: a list of zcl:: actions, run in order
+    poll: #{ interval: 1800, option: "x_poll_interval", actions: [ ... ] },   // m.poll / onEvent polling
+});
+```
+
+* `tuya.fingerprint("TS0601", ["_TZE200_a", "_TZE200_b"])` → one fingerprint map per manufacturer name.
+* `tuya.whitelabel("Lidl", "HG08007", "desc", ["_TZ3210_x"])` / a `whiteLabel` entry with a fingerprint:
+  either a `white_label` entry in the base definition's script, or (when only the white label is
+  wanted) its own script whose `fingerprint` combines the base modelID with the white label's
+  manufacturer names, and model / vendor / description of the white label (see
+  `devices/lidl/hg08007.rhai`, `devices/nous/dz.rhai`).
+* A `whiteLabel` entry without fingerprint only matters for documentation; it can be listed in
+  `white_label` with the base fingerprint, or left out.
+* Unknown keys are ignored silently. Check spelling against this list.
+
+## 2. Exposes
+
+| herdsman | Rhai |
+|---|---|
+| `e.switch()` | `e::switch_()` |
+| `e.battery()`, `e.battery_low()`, `e.battery_voltage()`, `e.contact()`, `e.tamper()`, `e.temperature()`, `e.humidity()`, `e.power()`, `e.energy()`, `e.voltage()`, `e.current()`, `e.device_temperature()`, `e.power_outage_memory()`, `e.consumer_connected()`, `e.led_disabled_night()`, `e.button_lock()`, `e.effect()` | same name under `e::` |
+| `e.power_outage_count(resetsWhenPairing)`, `e.trigger_count(sinceScheduledReport)` | `e::power_outage_count(bool)`, `e::trigger_count(bool)` (no argument = `true`) |
+| `e.overload_protection(min, max)`, `e.auto_off(offTime)` | `e::overload_protection(min, max)`, `e::auto_off(t)` |
+| `e.numeric(name, ea.STATE)` | `e::numeric(name, access::STATE)` |
+| `e.binary(name, ea.ALL, "ON", "OFF")` | `e::binary(name, access::ALL, "ON", "OFF")` |
+| `e.enum(name, ea.STATE_SET, ["a", "b"])` | `e::enum_(name, access::STATE_SET, ["a", "b"])` |
+| `e.text(name, ea.STATE)` | `e::text(name, access::STATE)` |
+| `.withUnit/.withDescription/.withLabel/.withCategory/.withAccess/.withProperty/.withEndpoint/.withValueMin/.withValueMax/.withValueStep` | `.with_unit(...)` etc. (snake_case) |
+| `ea.STATE, SET, GET, STATE_SET, STATE_GET, ALL` | `access::STATE` ... |
+
+Presets missing from `e::` (check `expose_module()` in script.rs) can be built with
+`e::numeric/binary/enum_/text` + `with_*` so the JSON matches. Add a Rust preset only if it is
+needed often. Composite / light / climate / cover exposes come from native extends only (e.g.
+`light(...)`).
+
+`prepareDefinition` behaviour is reproduced natively: calibration / precision options for
+numeric exposes are added automatically, and `linkquality` is appended. Don't add them by hand.
+
+## 3. Modern extends (`extend: [...]`)
+
+| herdsman (`m.` = modernExtend) | Rhai |
+|---|---|
+| `m.onOff({powerOnBehavior: false, configureReporting, description})` | `on_off(#{ power_on_behavior: false, configure_reporting: true, description: "..." })` / `on_off()` |
+| `m.light({colorTemp: {range: [153, 500], startup}, color: {modes: ["xy", "hs"], applyRedFix, enhancedHue}, effect, powerOnBehavior, configureReporting, turnsOffAtBrightness1})` | `light(#{ color_temp: #{ range: [153, 500], startup: true }, color: #{ modes: ["xy"], apply_red_fix: false, enhanced_hue: false }, effect: true, power_on_behavior: true, configure_reporting: false, turns_off_at_brightness1: false })` |
+| `m.battery({voltage, percentage, lowStatus, voltageReporting, percentageReporting, ...})` | `battery(#{ voltage: true, percentage: true, low_status: false, voltage_reporting: false, percentage_reporting: true, percentage_reporting_config: #{min, max, change}, voltage_reporting_config: #{...}, dont_divide_percentage: false })` |
+| `meta: {battery: {voltageToPercentage: {min, max}}}` | `fz::battery(#{ voltage_to_percentage: #{ min: 2850, max: 3000 } })` in `from_zigbee`, or `battery_voltage_to_percentage(v, min, max)` inside a script converter |
+| `m.iasZoneAlarm({zoneType: "contact", zoneAttributes: ["alarm_1", "tamper", "battery_low"]})` | `ias_zone_alarm(#{ zone_type: "contact", zone_attributes: ["alarm_1", "tamper", "battery_low"] })` |
+| `m.temperature({reporting: {min, max, change}})`, `m.humidity(...)` | `temperature(#{ reporting: #{ min: 5, max: 3600, change: 20 } })` (`reporting: false` disables), `humidity(...)` |
+| `m.identify({isSleepy: true})` | `identify(#{ is_sleepy: true })` |
+| `m.binary({name, cluster, attribute, valueOn: ["ON", 1], valueOff: ["OFF", 0], description, access, entityCategory, label, reporting, zigbeeCommandOptions: {manufacturerCode}})` | `binary(#{ name, cluster, attribute, value_on: ["ON", 1], value_off: ["OFF", 0], description, access: "ALL", entity_category: "config", label, reporting: #{min, max, change}, manufacturer_code: 0x1286 })` |
+| `m.numeric({name, cluster, attribute, unit, valueMin, valueMax, valueStep, scale, precision, ...})` | `numeric(#{ name, cluster, attribute, description, unit, value_min, value_max, value_step, scale, precision, access, entity_category, reporting, manufacturer_code })` |
+| `m.enumLookup({name, cluster, attribute, lookup: {celsius: 0, fahrenheit: 1}, ...})` | `enum_lookup(#{ name, cluster, attribute, description, lookup: [["celsius", 0], ["fahrenheit", 1]], ... })`. Use the array form to keep herdsman's order (a map is sorted by name) |
+| `m.deviceAddCustomCluster("name", {ID: 0xfc11, attributes: {x: {ID: 0x0007, type: Zcl.DataType.UINT16, manufacturerCode}}})` | `custom_cluster("name", 0xfc11, #{ x: #{ id: 0x0007, type: "uint16", manufacturer_code: 0x1286 } })`. Commands aren't supported, see 7 |
+| `m.bindCluster({cluster: "genPollCtrl"})` | `bind_cluster("genPollCtrl")` |
+| `m.forcePowerSource({powerSource: "Battery"})` | `force_power_source("Battery")` |
+| `m.quirkCheckinInterval("1_HOUR")` | `quirk_checkin_interval("1_HOUR")` (or seconds) |
+| `m.forceDeviceType({type: "Router"})` | `device_type: "Router"` (definition key) |
+
+`access` in extends takes a string (`"STATE"`, `"STATE_GET"`, `"ALL"`, ...) or `access::*`.
+Data type names (herdsman's `Zcl.DataType` in lower snake case, `zcl::data_type_from_name`):
+`bool`, `data8`, `bitmap8/16/32`, `uint8/16/24/32/48`, `int8/16/24/32`, `enum8/16`, `single`,
+`double`, `octet_str`, `char_str`, `ieee_addr`. Others need Rust support.
+
+## 4. Vendor modules
+
+* **Tuya**: `tuya::base(#{ time_start: "1970" | "2000" | "off", force_time_updates: false })`
+  (`tuya.modernExtend.tuyaBase` with `dp: true` handling, time sync, gateway status),
+  `tuya::light(#{ color_temp: #{ range }, color: true, do_not_disturb: true, color_power_on_behavior: true })`
+  (`tuyaLight`), `tuya::electricity_measurement_poll(#{ electrical_measurement: true, metering: false })`.
+  Datapoints: `msg.data.dpValues` (array of `#{ dp, datatype, data }`), `tuya::dp_value(dp_value)`
+  (= `tuya.getDataValue`), `tuya::send_dp(dp, tuya::DP_BOOL | DP_VALUE | DP_ENUM | DP_STRING | DP_RAW | DP_BITMAP, value)`
+  (= `tuya.sendDataPoint*`). `tuya.modernExtend.dpBinary/dpNumeric/dpEnumLookup` have no native
+  extend: write `exposes` + a `from_zigbee` on `manuSpecificTuya` (`types: ["commandDataResponse", "commandDataReport"]`)
+  + a `to_zigbee` sending datapoints, like `devices/giex/qt06_2.rhai`.
+* **SONOFF**: `sonoff::ewelink_cluster()`, `sonoff::CLUSTER` (`customClusterEwelink`),
+  `sonoff::MANUFACTURER_CODE`, `sonoff::external_switch_trigger_mode()`,
+  `sonoff::inching_control_set()`, `sonoff::external_switch_actions(#{ min_version, model_id })`.
+* **Lumi / Aqara**: `lumi::MANUFACTURER_CODE`, `lumi::parse_struct(bytes)` (the 0xF7 / 0xFF01
+  struct). `lumi.numericAttributes2Payload` is ported per device in Rhai, covering only the keys
+  that device reports (`devices/aqara/sp_euc01.rhai`, `devices/aqara/mccgq11lm.rhai`).
+
+## 5. Converters
+
+Native legacy converters: `fz::on_off()`, `fz::electrical_measurement()`, `fz::metering()`,
+`fz::device_temperature()`, `fz::temperature()`, `fz::humidity()`, `fz::battery()` /
+`fz::battery(#{ voltage_to_percentage, dont_divide_percentage })`, `fz::command_toggle()`,
+`fz::power_on_behavior()`. `tz::on_off()`, `tz::power_on_behavior()`,
+`tz::light_onoff_brightness(#{ transition_fix, turns_off_at_brightness1, move_to_level_with_on_off_disable })`.
+
+Script fromZigbee: herdsman `convert: (model, msg, publish, options, meta) => {...}` becomes
+
+```rhai
+#{ cluster: "genBasic", types: ["attributeReport", "readResponse"], options: [/* exposes */],
+   convert: |msg, meta| #{ contact: msg.data.onOff == 0 } }
+```
+
+* `msg`: `#{ cluster, type, endpoint (number), data, linkquality }`. `data` keys are herdsman's
+  attribute names, or the numeric id as a string for unknown attributes (`"65281"`).
+* `meta`: `#{ model, options (device options incl. calibration / precision), state (cached state), device: #{ ieee_address, model_id, manufacturer_name } }`.
+* Return a map (merged into the state) or `()` for nothing. Calibration / precision is applied
+  afterwards (`postProcessConvertedFromZigbeeMessage`), so don't round in the converter unless
+  herdsman does.
+* Several converters for the same cluster/type all run, in order, like herdsman.
+
+Script toZigbee: `convertSet: async (entity, key, value, meta) => { await entity.write(...); return {state} }`
+becomes
+
+```rhai
+#{ key: ["auto_off"],
+   convert_set: |key, value, meta| #{ actions: [zcl::write(...)], state: #{ auto_off: value } },
+   convert_get: |key, meta| [zcl::read("manuSpecificLumi", [0x0202], #{ manufacturer_code: lumi::MANUFACTURER_CODE })] }
+```
+
+* `convert_set` may return a map `#{ actions, state }`, an action array, or a single action.
+  Actions run in order after the converter returns, so a converter can't await a response.
+* `meta.state` / `meta.options` as above. `meta.message` (the whole `/set` payload) isn't passed
+  to scripts.
+* A key handled by a converter with several keys runs once per message, like zigbee2mqtt.
+
+Reuse logic with plain functions, and build converter maps in functions when several keys share
+a shape (`lumi_bool_setting` in `devices/aqara/sp_euc01.rhai`). Closures may call script
+functions.
+
+## 6. ZCL actions
+
+| herdsman | Rhai |
+|---|---|
+| `reporting.bind(ep, coordinatorEndpoint, ["genOnOff", "seMetering"])` | `zcl::bind("genOnOff"), zcl::bind("seMetering")` |
+| `reporting.onOff(ep)` / `ep.configureReporting("genOnOff", [{attribute: "onOff", minimumReportInterval: 0, maximumReportInterval: 3600, reportableChange: 0}])` | `zcl::report("genOnOff", "onOff", 0, 3600, 0)`. Take the numbers from herdsman's `lib/reporting.ts` for the `reporting.*` helpers |
+| `ep.read("genBasic", ["modelId"], {manufacturerCode})` | `zcl::read("genBasic", ["modelId"], #{ manufacturer_code: 0x115f, endpoint: 1 })` |
+| `ep.write("manuSpecificLumi", {0x0201: {value: 1, type: 0x10}}, {manufacturerCode, disableResponse})` | `zcl::write("manuSpecificLumi", 0x0201, "bool", 1, #{ manufacturer_code: lumi::MANUFACTURER_CODE, disable_response: true })`. The data type is required: look it up in herdsman's cluster definition (zigbee-herdsman `src/zspec/zcl/definition/cluster.ts`) |
+| `ep.command("genOnOff", "on", {}, opts)` | `zcl::command("genOnOff", "on")` / `zcl::command(cluster, 0x42, [payload bytes], #{ manufacturer_code, disable_response })` (named commands: genOnOff off/on/toggle, genIdentify identify, ssIasZone enrollRsp; others need the numeric id and an encoded payload) |
+| `device.powerSource = "Battery"; device.save()` | `zcl::set_power_source("Battery")` |
+| `utils.saveClusterAttributeKeyValue` / `ep.saveClusterAttributeKeyValue(cluster, {...})` | `zcl::save_attributes(cluster, #{ colorCapabilities: 29 })` |
+
+Attribute names follow zigbee-herdsman. Unknown attributes can be given by numeric id.
+Clusters added with `custom_cluster` can be named.
+
+## 7. Not supported from scripts (needs native Rust)
+
+* `onEvent` handlers beyond what native extends provide (Tuya time sync, polling, SONOFF), and
+  `responders`.
+* Dynamic exposes (`exposes: (device, options) => [...]`). Only native extends contribute device
+  dependent exposes (`sonoff::external_switch_actions`). A script can only declare the static set.
+* Multi-endpoint devices (`endpoint: (device) => ({l1: 1, l2: 2})`, `meta.multiEndpoint`,
+  `m.deviceEndpoints`): no endpoint mapping, `_l1` properties or `/set` routing per endpoint yet.
+* Custom cluster commands (`commands` / `commandsResponse` in `deviceAddCustomCluster`) and
+  frames that need cluster-specific payload encoding beyond raw bytes.
+* Climate / cover / lock / fan exposes and their converters, groups, scenes, `meta.overrideHaDiscoveryPayload`.
+* Modern extends not in section 3 (e.g. `m.electricityMeter`, `m.occupancy`, `m.illuminance`,
+  `m.windowCovering`, `m.commandsOnOff`, `m.actionEnumLookup`, `m.ota`-only details): look for a
+  native equivalent first (`grep -n "pub fn" src/devices/native.rs`). Otherwise compose it from
+  `fz::`/`tz::`/script converters and `zcl::` actions so the exposes match, or add a native extend
+  in Rust (`src/devices/native.rs`, registered in `register_extends` in `src/devices/script.rs`,
+  with a test in `src/devices/tests.rs`).
+
+## 8. Rhai pitfalls
+
+* Rhai keywords get a trailing underscore: `e::switch_()`, `e::enum_()`.
+* Top-level `const`s are not visible inside functions or closures at call time (only functions
+  are kept after loading). Use literals, module constants (`lumi::MANUFACTURER_CODE`,
+  `sonoff::CLUSTER`) or a function returning the value.
+* Integer division truncates: `5 / 2 == 2`. Use `5.0 / 2` or `v * 0.1` for herdsman's float maths.
+  `precision_round(v, n)` is herdsman's `precisionRound`.
+* Maps: `#{ a: 1 }`, dynamic keys `m[key] = v`. A missing property is `()`; test it with
+  `type_of(x) == "()"`. `p += other` merges maps.
+* `switch` arms with no match yield `()`; a converter returning `()` publishes nothing.
+* Strings: `"a,b".split(",")[0]`, `x.to_string()`, `parse_int("12")`. Arrays: `for x in arr`,
+  `arr.len()`.
+* `msg.data` attribute values are already decoded: numbers, strings, booleans, arrays of bytes for
+  octet strings, maps for Lumi structs given as `65281`.

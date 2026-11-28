@@ -1,7 +1,7 @@
 //! Rhai integration: the script API exposed to device definition files and the glue that
 //! calls script converters.
 //!
-//! Script API (see `devices/*.rhai`):
+//! Script API (see `devices/<brand>/<device>.rhai`):
 //!
 //! * `device(#{ ... })` registers a definition.
 //! * `e::*` expose presets / constructors (`e::switch_()`, `e::numeric(name, access)`, ...)

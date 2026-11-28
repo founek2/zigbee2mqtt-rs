@@ -17,7 +17,7 @@ RUN mkdir src && echo 'fn main() {}' > src/main.rs \
     && cargo build --release --locked \
     && rm -rf src target/release/deps/zigbee2mqtt_rs* target/release/zigbee2mqtt-rs
 
-# device definitions (devices/*.rhai) are bundled into the binary by build.rs
+# device definitions (devices/<brand>/<device>.rhai) are bundled into the binary by build.rs
 COPY build.rs ./
 COPY devices devices
 COPY src src
