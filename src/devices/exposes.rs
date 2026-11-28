@@ -322,6 +322,17 @@ pub mod presets {
             .with_unit("A")
             .with_description("Instantaneous measured electrical current")
     }
+    pub fn ac_frequency() -> Expose {
+        Expose::numeric("ac_frequency", access::STATE)
+            .with_label("AC frequency")
+            .with_unit("Hz")
+            .with_description("Measured electrical AC frequency")
+    }
+    pub fn produced_energy() -> Expose {
+        Expose::numeric("produced_energy", access::STATE)
+            .with_unit("kWh")
+            .with_description("Sum of produced energy")
+    }
     pub fn device_temperature() -> Expose {
         Expose::numeric("device_temperature", access::STATE)
             .with_unit("°C")

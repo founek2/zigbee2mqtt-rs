@@ -170,6 +170,9 @@ impl ZnpAdapter {
                 .with_context(|| format!("ZDO {cluster:#06x} to {nwk:#06x} failed"))?;
             return Ok(());
         }
+        // AF_DATA_REQUEST has no profile: the frame carries the profile of the registered source
+        // endpoint (zigbee-herdsman `selectSourceEndpoint`)
+        let src_endpoint = startup::source_endpoint(src_endpoint, profile)?;
         let request = if payload.len() <= MAX_AF_DATA {
             Request::AfDataRequest {
                 destination: nwk,

@@ -50,6 +50,11 @@ pub struct Meta<'a> {
     pub state: &'a Payload,
     /// The whole `/set` message (herdsman `meta.message`); empty outside of `convertSet`.
     pub message: &'a Payload,
+    /// The endpoint a `/set` / `/get` is addressed to (zigbee2mqtt `meta.endpoint_name`), from the
+    /// topic (`<device>/<endpoint>/set`) or the key (`state_l1`).
+    pub endpoint_name: Option<&'a str>,
+    /// The definition's endpoint names (herdsman `definition.endpoint` / `meta.multiEndpoint`).
+    pub endpoints: &'a EndpointNames,
 }
 
 impl Meta<'_> {
@@ -59,6 +64,101 @@ impl Meta<'_> {
             .endpoints
             .values()
             .find_map(|e| e.cached_attribute(cluster, attribute))
+    }
+
+    /// herdsman `utils.postfixWithEndpointName(value, msg, model, meta)`.
+    pub fn postfix(&self, value: &str, msg: &ZclMessage) -> String {
+        self.endpoints
+            .postfix(value, Some(self.device), msg.endpoint)
+    }
+
+    /// herdsman `utils.getEndpointName(msg, model, meta)`.
+    pub fn endpoint_name_of(&self, msg: &ZclMessage) -> Option<String> {
+        self.endpoints.name_of(Some(self.device), msg.endpoint)
+    }
+}
+
+/// Names of a device's endpoints: herdsman `definition.endpoint(device)` (`m.deviceEndpoints`)
+/// plus `meta.multiEndpoint` / `meta.multiEndpointSkip`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct EndpointNames {
+    /// name -> endpoint ID, in definition order
+    pub map: Vec<(String, u8)>,
+    /// Only the endpoints the device has are named (Shelly's `shellyDeviceEndpoints`).
+    pub existing_only: bool,
+    /// `meta.multiEndpoint`: converters postfix their properties with the endpoint name.
+    pub multi_endpoint: bool,
+    /// `meta.multiEndpointSkip`: properties published without the endpoint name.
+    pub skip: Vec<String>,
+}
+
+/// A definition without endpoint names.
+pub static NO_ENDPOINTS: EndpointNames = EndpointNames {
+    map: Vec::new(),
+    existing_only: false,
+    multi_endpoint: false,
+    skip: Vec::new(),
+};
+
+impl EndpointNames {
+    /// Whether the definition names endpoints at all (`definition.endpoint` is set).
+    pub fn is_defined(&self) -> bool {
+        !self.map.is_empty() || self.existing_only
+    }
+
+    /// `definition.endpoint(device)`; without a device (herdsman's dummy device) all names.
+    pub fn resolve(&self, device: Option<&DeviceRecord>) -> Vec<(String, u8)> {
+        match device {
+            Some(d) if self.existing_only => self
+                .map
+                .iter()
+                .filter(|(_, id)| d.ep_list.contains(id))
+                .cloned()
+                .collect(),
+            _ => self.map.clone(),
+        }
+    }
+
+    /// Endpoint names for the property / topic parser (zigbee2mqtt `getEndpointNames`).
+    pub fn names(&self, device: Option<&DeviceRecord>) -> Vec<String> {
+        self.resolve(device)
+            .into_iter()
+            .map(|(n, _)| n)
+            .filter(|n| n != "default")
+            .collect()
+    }
+
+    /// The name of endpoint `id` (herdsman `getKey(definition.endpoint(device), id)`).
+    pub fn name_of(&self, device: Option<&DeviceRecord>, id: u8) -> Option<String> {
+        self.resolve(device)
+            .into_iter()
+            .find(|(_, e)| *e == id)
+            .map(|(n, _)| n)
+    }
+
+    /// The ID of the endpoint named `name`.
+    pub fn id_of(&self, device: Option<&DeviceRecord>, name: &str) -> Option<u8> {
+        self.resolve(device)
+            .into_iter()
+            .find(|(n, _)| n == name)
+            .map(|(_, e)| e)
+    }
+
+    /// herdsman `postfixWithEndpointName`: `value_<endpoint name>` for multi endpoint
+    /// definitions (unless the value is skipped or the endpoint has no name).
+    pub fn postfix(&self, value: &str, device: Option<&DeviceRecord>, id: u8) -> String {
+        if !self.multi_endpoint || self.skip.iter().any(|s| s == value) {
+            return value.to_string();
+        }
+        let name = if self.is_defined() {
+            self.name_of(device, id)
+        } else {
+            Some(id.to_string())
+        };
+        match name {
+            Some(n) => format!("{value}_{n}"),
+            None => value.to_string(),
+        }
     }
 }
 
@@ -79,6 +179,33 @@ pub enum Action {
     Delayed { ms: u64, action: Box<Action> },
     /// Executes `action`, a failure is only logged (herdsman `try { .. } catch { }`).
     Optional(Box<Action>),
+    /// `action` sent with another application profile (herdsman `{profileId}` option, e.g.
+    /// Shelly's 0xC001 clusters).
+    WithProfile {
+        profile: u16,
+        action: Box<ZclAction>,
+    },
+    /// A `ConfigureReporting` whose reportable change is scaled by the cached
+    /// `divisor / multiplier` attributes of its cluster (herdsman `genericMeter` configure).
+    ScaledReporting {
+        divisor: String,
+        multiplier: String,
+        action: Box<ZclAction>,
+    },
+    /// `actions` once per selected endpoint of the device, requests without an endpoint sent
+    /// to it (herdsman configure loops like `for (const ep of getEndpointsWithCluster(...))`).
+    ForEachEndpoint {
+        endpoints: EndpointSelector,
+        actions: Vec<Action>,
+    },
+    /// A read that fails with `error` unless the device answers `attribute` = `value` (herdsman
+    /// converters checking `(await entity.read(...)).attribute`).
+    ExpectRead {
+        action: Box<ZclAction>,
+        attribute: String,
+        value: Json,
+        error: String,
+    },
 }
 
 impl From<ZclAction> for Action {
@@ -136,6 +263,74 @@ pub enum ZclAction {
     },
 }
 
+/// Which endpoints an [`Action::ForEachEndpoint`] runs on.
+#[derive(Debug, Clone, PartialEq)]
+pub enum EndpointSelector {
+    /// herdsman `getEndpointsWithCluster(device, cluster, "input")` (fails when there is none)
+    InputCluster(String),
+    /// `getEndpointsWithCluster(device, cluster, "output")`
+    OutputCluster(String),
+    /// The device's endpoints among the named ones (`endpointNames` of `setupConfigureFor*`).
+    Names(Vec<String>),
+    /// The device's endpoints among these IDs (`device.getEndpoint(id)` when it exists).
+    Ids(Vec<u8>),
+}
+
+impl Action {
+    /// The action with `endpoint` for every request that does not name one (herdsman converters
+    /// sending to `entity`, the endpoint a `/set` is addressed to).
+    pub fn with_default_endpoint(self, endpoint: u8) -> Action {
+        match self {
+            Action::Zcl(z) => Action::Zcl(z.with_default_endpoint(endpoint)),
+            Action::WithProfile { profile, action } => Action::WithProfile {
+                profile,
+                action: Box::new(action.with_default_endpoint(endpoint)),
+            },
+            Action::ScaledReporting {
+                divisor,
+                multiplier,
+                action,
+            } => Action::ScaledReporting {
+                divisor,
+                multiplier,
+                action: Box::new(action.with_default_endpoint(endpoint)),
+            },
+            Action::Delayed { ms, action } => Action::Delayed {
+                ms,
+                action: Box::new(action.with_default_endpoint(endpoint)),
+            },
+            Action::Optional(a) => Action::Optional(Box::new(a.with_default_endpoint(endpoint))),
+            Action::ExpectRead {
+                action,
+                attribute,
+                value,
+                error,
+            } => Action::ExpectRead {
+                action: Box::new(action.with_default_endpoint(endpoint)),
+                attribute,
+                value,
+                error,
+            },
+            other => other,
+        }
+    }
+}
+
+impl ZclAction {
+    pub fn with_default_endpoint(mut self, ep: u8) -> ZclAction {
+        let endpoint = match &mut self {
+            Self::Command { endpoint, .. }
+            | Self::Read { endpoint, .. }
+            | Self::Write { endpoint, .. }
+            | Self::Bind { endpoint, .. }
+            | Self::ConfigureReporting { endpoint, .. }
+            | Self::SaveAttributes { endpoint, .. } => endpoint,
+        };
+        endpoint.get_or_insert(ep);
+        self
+    }
+}
+
 impl ZclAction {
     /// The cluster (name or number) and the explicit endpoint the action targets.
     pub fn target(&self) -> (&str, Option<u8>) {
@@ -160,6 +355,20 @@ impl ZclAction {
     }
 }
 
+/// A key of a `/set` / `/get` message routed to its endpoint and converter.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Routed {
+    /// The key without the endpoint name.
+    pub key: String,
+    /// zigbee2mqtt `meta.endpoint_name`
+    pub endpoint_name: Option<String>,
+    /// The endpoint the key is addressed to (topic or key), `None` for the default one.
+    pub endpoint: Option<u8>,
+    /// The endpoint the converter talks to (`localTarget`): the addressed or the default one.
+    pub target: u8,
+    pub converter: Option<usize>,
+}
+
 /// Result of a `convertSet`.
 #[derive(Debug, Default)]
 pub struct SetResult {
@@ -172,7 +381,8 @@ pub type NativeFz = Arc<dyn Fn(&ZclMessage, &Meta) -> Option<Payload> + Send + S
 pub type NativeSet = Arc<dyn Fn(&str, &Json, &Meta) -> Result<SetResult> + Send + Sync>;
 pub type NativeGet = Arc<dyn Fn(&str, &Meta) -> Result<Vec<Action>> + Send + Sync>;
 pub type NativeRespond = Arc<dyn Fn(&ZclMessage, &Meta) -> Vec<Action> + Send + Sync>;
-pub type NativeExposes = Arc<dyn Fn(&DeviceRecord) -> Vec<Expose> + Send + Sync>;
+/// Device dependent exposes; `None` is herdsman's dummy device (documentation, option lists).
+pub type NativeExposes = Arc<dyn Fn(Option<&DeviceRecord>) -> Vec<Expose> + Send + Sync>;
 
 /// Exposes depending on the device (herdsman `exposes: [(device, options) => [...]]`), inserted
 /// at `index` of the static exposes.
@@ -214,12 +424,14 @@ pub enum GetImpl {
     Script(ScriptFn),
 }
 
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub struct ToZigbee {
     pub keys: Vec<String>,
     pub options: Vec<Expose>,
     pub set: Option<SetImpl>,
     pub get: Option<GetImpl>,
+    /// herdsman `endpoints`: the converter only handles keys addressed to these endpoint names.
+    pub endpoints: Option<Vec<String>>,
 }
 
 /// A `fromZigbee` converter that answers the device instead of producing state
@@ -244,6 +456,8 @@ pub struct Extend {
     pub custom_clusters: Vec<CustomCluster>,
     /// Exposes computed per device, appended after this extend's static exposes.
     pub dynamic_exposes: Vec<NativeExposes>,
+    /// herdsman `endpoint` / `meta.multiEndpoint` (`m.deviceEndpoints`).
+    pub endpoints: Option<EndpointNames>,
 }
 
 /// herdsman-converters `Fingerprint` (the fields used by the supported devices).
@@ -426,6 +640,8 @@ pub struct DefinitionBody {
     pub poll: Vec<Poll>,
     pub custom_clusters: Vec<CustomCluster>,
     pub dynamic_exposes: Vec<DynamicExposes>,
+    /// Endpoint names (`m.deviceEndpoints`)
+    pub endpoints: EndpointNames,
     /// `forceDeviceType`
     pub device_type: Option<String>,
     /// OTA support (`ota: true` or extra metadata for matching images)
@@ -466,13 +682,33 @@ impl DefinitionBody {
             self.configure.extend(ext.configure);
             self.responders.extend(ext.responders);
             self.poll.extend(ext.poll);
+            if let Some(endpoints) = ext.endpoints {
+                // `meta = Object.assign({}, ext.meta, meta)`: the definition's own meta wins
+                self.endpoints = EndpointNames {
+                    multi_endpoint: self.endpoints.multi_endpoint || endpoints.multi_endpoint,
+                    skip: if self.endpoints.skip.is_empty() {
+                        endpoints.skip
+                    } else {
+                        self.endpoints.skip.clone()
+                    },
+                    ..endpoints
+                };
+            }
         }
-        // herdsman prepareDefinition: all `action` exposes become one, appended last
+        // herdsman processExtensions: the static `action` exposes become one, appended last
+        // (actions of device dependent exposes stay where they are)
         if self
             .exposes
             .iter()
             .any(|e| e.name.as_deref() == Some("action"))
         {
+            // device dependent exposes keep their place among the remaining static ones
+            for d in &mut self.dynamic_exposes {
+                d.index -= self.exposes[..d.index]
+                    .iter()
+                    .filter(|e| e.name.as_deref() == Some("action"))
+                    .count();
+            }
             let mut values: Vec<Json> = vec![];
             for e in self
                 .exposes
@@ -497,7 +733,9 @@ impl DefinitionBody {
         let mut keys: Vec<String> = self.options.iter().filter_map(|o| o.name.clone()).collect();
         // calibration / precision options derived from the exposes
         let mut extra = vec![];
-        for e in &self.exposes {
+        // herdsman: `exposes({isDummyDevice: true}, {})`
+        let all = Definition::exposes_of(&self, None);
+        for e in &all {
             let Some(name) = e.name.as_deref() else {
                 continue;
             };
@@ -560,16 +798,19 @@ impl Definition {
         crate::protocol::zcl::Clusters::new(&self.custom_clusters)
     }
 
-    /// Exposes of a device; device dependent exposes are evaluated for `device` (or, like
-    /// herdsman's dummy device, contribute nothing without one).
+    /// Exposes of a device; device dependent exposes are evaluated for `device` (`None`: like
+    /// herdsman's dummy device).
     pub fn exposes_for(&self, device: Option<&DeviceRecord>) -> Vec<Expose> {
-        let mut out = self.exposes.clone();
-        if let Some(device) = device {
-            for d in self.dynamic_exposes.iter().rev() {
-                let items = (d.exposes)(device);
-                let at = d.index.min(out.len());
-                out.splice(at..at, items);
-            }
+        Self::exposes_of(&self.body, device)
+    }
+
+    /// Static exposes with the device dependent ones inserted (`None`: herdsman's dummy device).
+    fn exposes_of(body: &DefinitionBody, device: Option<&DeviceRecord>) -> Vec<Expose> {
+        let mut out = body.exposes.clone();
+        for d in body.dynamic_exposes.iter().rev() {
+            let items = (d.exposes)(device);
+            let at = d.index.min(out.len());
+            out.splice(at..at, items);
         }
         out
     }
@@ -998,15 +1239,116 @@ impl Registry {
                 payload.extend(p);
             }
         }
-        post_process(def, &mut payload, meta.options);
+        post_process(def, &mut payload, meta);
         payload
     }
 
     /// Index of the `toZigbee` converter for `key` (zigbee2mqtt: the first one listing it).
     pub fn find_converter(&self, def: &Definition, key: &str) -> Option<usize> {
-        def.to_zigbee
-            .iter()
-            .position(|t| t.keys.iter().any(|k| k == key))
+        self.find_converter_on(def, key, None)
+    }
+
+    /// [`Self::find_converter`] for a key addressed to an endpoint: converters limited to some
+    /// endpoints (`endpoints`) only handle those.
+    pub fn find_converter_on(
+        &self,
+        def: &Definition,
+        key: &str,
+        endpoint_name: Option<&str>,
+    ) -> Option<usize> {
+        def.to_zigbee.iter().position(|t| {
+            t.keys.iter().any(|k| k == key)
+                && t.endpoints
+                    .as_ref()
+                    .is_none_or(|eps| endpoint_name.is_some_and(|n| eps.iter().any(|e| e == n)))
+        })
+    }
+
+    /// zigbee2mqtt `publish.ts`: the endpoint and converter of one key of a `/set` / `/get`
+    /// message. `topic_endpoint` is the endpoint of `<device>/<endpoint>/set`; a key with an
+    /// endpoint name (`state_l1`) overrides it.
+    pub fn route(
+        &self,
+        def: &Definition,
+        device: &DeviceRecord,
+        topic_endpoint: Option<&str>,
+        key: &str,
+    ) -> Result<Routed> {
+        let endpoints = &def.endpoints;
+        // `re.endpoint(key)`
+        let resolve = |name: Option<&str>| -> Option<u8> {
+            match name {
+                Some(n) if n.parse::<u8>().is_ok() => {
+                    let id = n.parse::<u8>().ok()?;
+                    device.ep_list.contains(&id).then_some(id)
+                }
+                Some(n) => endpoints
+                    .id_of(Some(device), n)
+                    .filter(|id| device.ep_list.contains(id)),
+                None => endpoints
+                    .id_of(Some(device), "default")
+                    .filter(|id| device.ep_list.contains(id))
+                    .or_else(|| device.ep_list.first().copied()),
+            }
+        };
+        let mut endpoint_name = topic_endpoint.map(String::from);
+        let mut target = resolve(topic_endpoint).ok_or_else(|| {
+            anyhow::anyhow!(
+                "Device '{}' has no endpoint '{}'",
+                device.ieee_addr,
+                topic_endpoint.unwrap_or("default")
+            )
+        })?;
+        let mut key = key.to_string();
+        // `^(.*?)_(<endpoint names>)$`
+        let names = endpoints.names(Some(device));
+        let matched = key.match_indices('_').find_map(|(i, _)| {
+            let suffix = &key[i + 1..];
+            names.iter().any(|n| n == suffix).then_some(i)
+        });
+        let mut addressed = topic_endpoint.is_some();
+        if let Some(i) = matched {
+            let name = key[i + 1..].to_string();
+            key.truncate(i);
+            target = resolve(Some(&name))
+                .ok_or_else(|| anyhow::anyhow!("Device has no endpoint '{name}'"))?;
+            endpoint_name = Some(name);
+            addressed = true;
+        }
+        // a numeric endpoint is published with its name when it has one
+        if let Some(n) = &endpoint_name
+            && n.parse::<f64>().is_ok()
+            && let Some(name) = endpoints.name_of(Some(device), target)
+            && name != "default"
+        {
+            endpoint_name = Some(name);
+        }
+        let converter = self.find_converter_on(def, &key, endpoint_name.as_deref());
+        Ok(Routed {
+            key,
+            endpoint_name,
+            endpoint: addressed.then_some(target),
+            target,
+            converter,
+        })
+    }
+
+    /// zigbee2mqtt strips the endpoint name from the keys of `meta.message`.
+    pub fn strip_endpoint(message: &Payload, endpoint_name: Option<&str>) -> Payload {
+        let Some(name) = endpoint_name else {
+            return message.clone();
+        };
+        let mut out = message.clone();
+        for (k, v) in message {
+            if k.ends_with(name) {
+                out.remove(k);
+                let base = k
+                    .get(..k.len().saturating_sub(name.len() + 1))
+                    .unwrap_or_default();
+                out.insert(base.to_string(), v.clone());
+            }
+        }
+        out
     }
 
     /// Runs `convertSet` of converter `index`.
@@ -1036,7 +1378,7 @@ impl Registry {
         meta: &Meta,
     ) -> Result<SetResult> {
         let index = self
-            .find_converter(def, key)
+            .find_converter_on(def, key, meta.endpoint_name)
             .ok_or_else(|| anyhow::anyhow!("No converter available for '{key}' ({value})"))?;
         if meta.message.contains_key(key) {
             return self.run_set(def, index, key, value, meta);
@@ -1056,7 +1398,7 @@ impl Registry {
 
     pub fn convert_get(&self, def: &Definition, key: &str, meta: &Meta) -> Result<Vec<Action>> {
         let index = self
-            .find_converter(def, key)
+            .find_converter_on(def, key, meta.endpoint_name)
             .ok_or_else(|| anyhow::anyhow!("No converter available for '{key}'"))?;
         match def.to_zigbee[index].get.as_ref() {
             Some(GetImpl::Native(f)) => f(key, meta),
@@ -1067,16 +1409,21 @@ impl Registry {
 }
 
 /// Port of `postProcessConvertedFromZigbeeMessage` (calibration and precision rounding).
-fn post_process(def: &Definition, payload: &mut Payload, options: &Payload) {
+fn post_process(def: &Definition, payload: &mut Payload, meta: &Meta) {
+    let options = meta.options;
+    // `definition.exposes(device, options)`
+    let dynamic;
+    let exposes = if def.dynamic_exposes.is_empty() {
+        &def.exposes
+    } else {
+        dynamic = def.exposes_for(Some(meta.device));
+        &dynamic
+    };
     for (key, value) in payload.iter_mut() {
         let Some(number) = value.as_f64() else {
             continue;
         };
-        let Some(expose) = def
-            .exposes
-            .iter()
-            .find(|e| e.property.as_deref() == Some(key))
-        else {
+        let Some(expose) = exposes.iter().find(|e| e.property.as_deref() == Some(key)) else {
             continue;
         };
         let Some(name) = expose.name.as_deref() else {

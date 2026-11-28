@@ -31,6 +31,8 @@ pub trait DeviceIo: Clone + Send + Sync + 'static {
     fn publish_state(&self, ieee: &str, update: Payload);
     /// Changes the state of every device in place, without publishing it.
     fn edit_states(&self, f: impl FnMut(&mut Payload));
+    /// Changes the state of one device in place, without publishing it.
+    fn edit_state(&self, ieee: &str, f: impl FnOnce(&mut Payload));
     fn update_device<R>(&self, ieee: &str, f: impl FnOnce(&mut DeviceRecord) -> R) -> Option<R>;
     /// `convertGet` of the converter handling `key`.
     fn get_actions(&self, ieee: &str, key: &str) -> Result<Vec<Action>>;
@@ -88,6 +90,10 @@ impl DeviceIo for Arc<Controller> {
 
     fn edit_states(&self, f: impl FnMut(&mut Payload)) {
         Controller::edit_states(self, f);
+    }
+
+    fn edit_state(&self, ieee: &str, f: impl FnOnce(&mut Payload)) {
+        Controller::edit_state(self, ieee, f);
     }
 
     fn update_device<R>(&self, ieee: &str, f: impl FnOnce(&mut DeviceRecord) -> R) -> Option<R> {

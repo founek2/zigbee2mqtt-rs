@@ -16,6 +16,11 @@
 //! * Modern extends: `on_off`, `binary`, `numeric`, `enum_lookup`, `temperature`, `humidity`,
 //!   `identify`, `light`, `bind_cluster`, `force_power_source`, `quirk_checkin_interval`,
 //!   `custom_cluster`; `sonoff::*`, `tuya::light`, Tuya datapoints (`tuya::dp_value`, `tuya::send_dp`).
+//! * Multi endpoint: `device_endpoints(#{ endpoints, multi_endpoint_skip })`, `endpoint_names` of
+//!   extends, `endpoints` of script toZigbee converters, `postfix_with_endpoint_name(..)`,
+//!   `zcl::for_endpoints(ids, actions)`.
+//! * Device dependent exposes: `device_exposes: [..]` with `e::if_endpoints(exposes, ids)`;
+//!   local extends `extend(#{ .. })`; `zcl::expect_read(..)` checks a read result.
 
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -41,6 +46,66 @@ type RhaiResult<T> = std::result::Result<T, Box<EvalAltResult>>;
 
 /// `device(#{...})` calls collected while a file is evaluated.
 pub type Collector = Arc<Mutex<Vec<Map>>>;
+
+/// `extend(#{..})`: a local modern extend, parsed with the definition (its closures need the
+/// script's functions).
+#[derive(Clone)]
+pub struct ScriptExtend(Map);
+
+/// `e::if_endpoints(exposes, [ids])`: exposes of a device having all these endpoints (herdsman
+/// `device.getEndpoint(id) !== undefined`); `dummy` decides for herdsman's dummy device.
+#[derive(Clone)]
+pub struct DeviceExpose {
+    exposes: Vec<Expose>,
+    endpoints: Vec<u8>,
+    dummy: bool,
+}
+
+impl DeviceExpose {
+    fn applies(&self, device: Option<&crate::database::DeviceRecord>) -> bool {
+        match device {
+            None => self.dummy,
+            Some(d) => self.endpoints.iter().all(|e| d.ep_list.contains(e)),
+        }
+    }
+}
+
+/// `endpoint_names: [..]` of an extend.
+fn endpoint_names(m: &Map) -> Option<Vec<String>> {
+    m.get("endpoint_names").map(strings)
+}
+
+/// `#{ l1: 1, l2: 2 }` (sorted by name) or `[["l1", 1], ["l2", 2]]` (in order).
+fn endpoint_map(d: Option<&Dynamic>) -> RhaiResult<Vec<(String, u8)>> {
+    let id = |v: &Dynamic| -> RhaiResult<u8> {
+        v.as_int()
+            .ok()
+            .and_then(|i| u8::try_from(i).ok())
+            .ok_or_else(|| "endpoint IDs must be numbers 0..255".into())
+    };
+    let Some(d) = d else {
+        return err("missing 'endpoints'");
+    };
+    if let Some(map) = d.clone().try_cast::<Map>() {
+        return map
+            .iter()
+            .map(|(k, v)| Ok((k.to_string(), id(v)?)))
+            .collect();
+    }
+    d.clone()
+        .into_array()
+        .map_err(|_| "'endpoints' must be a map or an array of [name, id]")?
+        .into_iter()
+        .map(|i| {
+            let a = i
+                .into_array()
+                .ok()
+                .filter(|a| a.len() == 2)
+                .ok_or("'endpoints' entries must be [name, id]")?;
+            Ok((a[0].to_string(), id(&a[1])?))
+        })
+        .collect()
+}
 
 fn err<T>(msg: impl Into<String>) -> RhaiResult<T> {
     Err(msg.into().into())
@@ -108,7 +173,9 @@ pub fn engine() -> (Engine, Collector) {
         .register_type_with_name::<FromZigbee>("FromZigbee")
         .register_type_with_name::<ToZigbee>("ToZigbee")
         .register_type_with_name::<Extend>("Extend")
-        .register_type_with_name::<Action>("Action");
+        .register_type_with_name::<Action>("Action")
+        .register_type_with_name::<ScriptExtend>("ScriptExtend")
+        .register_type_with_name::<DeviceExpose>("DeviceExpose");
 
     register_expose_builders(&mut engine);
     engine.register_static_module("e", expose_module().into());
@@ -119,6 +186,7 @@ pub fn engine() -> (Engine, Collector) {
     engine.register_static_module("lumi", lumi_module().into());
     engine.register_static_module("tuya", tuya_module().into());
     engine.register_static_module("sonoff", sonoff_module().into());
+    engine.register_static_module("shelly", shelly_module().into());
     register_extends(&mut engine);
 
     // impure: the optimizer must not evaluate (and drop) `device(...)` with constant arguments
@@ -154,6 +222,28 @@ pub fn engine() -> (Engine, Collector) {
             .unwrap_or(0);
         tsn.is_some_and(|tsn| native::already_processed(&format!("{ieee}-{endpoint}"), tsn))
     });
+    // utils.postfixWithEndpointName(value, msg, model, meta)
+    engine.register_fn(
+        "postfix_with_endpoint_name",
+        |value: &str, msg: Map, meta: Map| -> String {
+            let get = |k: &str| meta.get(k).cloned().unwrap_or(Dynamic::UNIT);
+            let skip = strings(&get("multi_endpoint_skip"));
+            if get("multi_endpoint").as_bool() != Ok(true) || skip.iter().any(|s| s == value) {
+                return value.to_string();
+            }
+            let name = if get("endpoints_defined").as_bool() == Ok(true) {
+                msg.get("endpoint_name")
+                    .filter(|n| !n.is_unit())
+                    .map(ToString::to_string)
+            } else {
+                msg.get("endpoint").map(ToString::to_string)
+            };
+            match name {
+                Some(n) => format!("{value}_{n}"),
+                None => value.to_string(),
+            }
+        },
+    );
     engine.register_fn("precision_round", |v: f64, n: i64| {
         super::precision_round(v, n.clamp(0, 10) as u32)
     });
@@ -165,6 +255,9 @@ pub fn engine() -> (Engine, Collector) {
 
 fn register_expose_builders(engine: &mut Engine) {
     engine
+        .register_fn("with_feature", |e: &mut Expose, f: Expose| {
+            e.clone().with_feature(f)
+        })
         .register_fn("with_unit", |e: &mut Expose, v: &str| {
             e.clone().with_unit(v)
         })
@@ -254,6 +347,44 @@ fn expose_module() -> Module {
             Expose::binary(name, a, to_json(&on), to_json(&off))
         },
     );
+    FuncRegistration::new("composite")
+        .set_into_module(&mut m, |name: &str, property: &str, a: i64| {
+            Expose::composite(name, property, a)
+        });
+    fn if_endpoints(exposes: Dynamic, ids: Array, dummy: bool) -> RhaiResult<DeviceExpose> {
+        let exposes = match exposes.clone().try_cast::<Expose>() {
+            Some(e) => vec![e],
+            None => exposes
+                .into_array()
+                .map_err(|_| "if_endpoints: expected an expose or an array of exposes")?
+                .into_iter()
+                .map(|e| {
+                    e.try_cast::<Expose>()
+                        .ok_or("if_endpoints: expected exposes")
+                })
+                .collect::<std::result::Result<_, _>>()?,
+        };
+        let endpoints = ids
+            .iter()
+            .map(|i| {
+                i.as_int()
+                    .ok()
+                    .and_then(|i| u8::try_from(i).ok())
+                    .ok_or("if_endpoints: endpoint IDs must be numbers")
+            })
+            .collect::<std::result::Result<_, _>>()?;
+        Ok(DeviceExpose {
+            exposes,
+            endpoints,
+            dummy,
+        })
+    }
+    FuncRegistration::new("if_endpoints")
+        .set_into_module(&mut m, |x: Dynamic, ids: Array| if_endpoints(x, ids, true));
+    FuncRegistration::new("if_endpoints")
+        .set_into_module(&mut m, |x: Dynamic, ids: Array, o: Map| {
+            if_endpoints(x, ids, flag(&o, "dummy", true))
+        });
     FuncRegistration::new("action").set_into_module(&mut m, |values: Array| {
         presets::action(values.iter().map(to_json).collect())
     });
@@ -359,15 +490,29 @@ fn command_id(cluster: &str, command: &Dynamic) -> RhaiResult<(u8, bool)> {
     })
 }
 
+/// `#{ profile: 0xc001 }` (herdsman `{profileId}`) sends the action with that profile.
+fn with_profile(action: ZclAction, opts: &Map) -> Action {
+    match opt_u16(opts, "profile") {
+        Some(profile) => Action::WithProfile {
+            profile,
+            action: Box::new(action),
+        },
+        None => Action::Zcl(action),
+    }
+}
+
 fn zcl_module() -> Module {
     let mut m = Module::new();
     fn read(cluster: &str, attrs: Array, opts: &Map) -> Action {
-        Action::Zcl(ZclAction::Read {
-            endpoint: opt_endpoint(opts),
-            cluster: cluster.into(),
-            attributes: attrs.iter().map(attr_name).collect(),
-            manufacturer_code: opt_u16(opts, "manufacturer_code"),
-        })
+        with_profile(
+            ZclAction::Read {
+                endpoint: opt_endpoint(opts),
+                cluster: cluster.into(),
+                attributes: attrs.iter().map(attr_name).collect(),
+                manufacturer_code: opt_u16(opts, "manufacturer_code"),
+            },
+            opts,
+        )
     }
     fn write(
         cluster: &str,
@@ -378,16 +523,19 @@ fn zcl_module() -> Module {
     ) -> RhaiResult<Action> {
         let dt = zcl::data_type_from_name(data_type)
             .ok_or_else(|| format!("unknown data type '{data_type}'"))?;
-        Ok(Action::Zcl(ZclAction::Write {
-            endpoint: opt_endpoint(opts),
-            cluster: cluster.into(),
-            attributes: vec![(attr_name(&attr), Some(dt), to_json(&value))],
-            manufacturer_code: opt_u16(opts, "manufacturer_code"),
-            disable_response: opts
-                .get("disable_response")
-                .and_then(|v| v.as_bool().ok())
-                .unwrap_or(false),
-        }))
+        Ok(with_profile(
+            ZclAction::Write {
+                endpoint: opt_endpoint(opts),
+                cluster: cluster.into(),
+                attributes: vec![(attr_name(&attr), Some(dt), to_json(&value))],
+                manufacturer_code: opt_u16(opts, "manufacturer_code"),
+                disable_response: opts
+                    .get("disable_response")
+                    .and_then(|v| v.as_bool().ok())
+                    .unwrap_or(false),
+            },
+            opts,
+        ))
     }
     fn command(cluster: &str, cmd: Dynamic, payload: Array, opts: &Map) -> RhaiResult<Action> {
         let (command, cluster_specific) = command_id(cluster, &cmd)?;
@@ -400,18 +548,21 @@ fn zcl_module() -> Module {
                     .ok_or("payload must be an array of bytes")
             })
             .collect::<std::result::Result<Vec<u8>, _>>()?;
-        Ok(Action::Zcl(ZclAction::Command {
-            endpoint: opt_endpoint(opts),
-            cluster: cluster.into(),
-            command,
-            cluster_specific,
-            payload,
-            manufacturer_code: opt_u16(opts, "manufacturer_code"),
-            disable_response: opts
-                .get("disable_response")
-                .and_then(|v| v.as_bool().ok())
-                .unwrap_or(false),
-        }))
+        Ok(with_profile(
+            ZclAction::Command {
+                endpoint: opt_endpoint(opts),
+                cluster: cluster.into(),
+                command,
+                cluster_specific,
+                payload,
+                manufacturer_code: opt_u16(opts, "manufacturer_code"),
+                disable_response: opts
+                    .get("disable_response")
+                    .and_then(|v| v.as_bool().ok())
+                    .unwrap_or(false),
+            },
+            opts,
+        ))
     }
     fn save_attributes(cluster: &str, data: &Dynamic, opts: &Map) -> RhaiResult<Action> {
         let Json::Object(data) = to_json(data) else {
@@ -445,6 +596,41 @@ fn zcl_module() -> Module {
         .set_into_module(&mut m, |c: &str, cmd: Dynamic, p: Array, o: Map| {
             command(c, cmd, p, &o)
         });
+    // `for (const id of ids) { const ep = device.getEndpoint(id); if (ep) { ...actions } }`
+    FuncRegistration::new("for_endpoints").set_into_module(
+        &mut m,
+        |ids: Array, actions: Array| -> RhaiResult<Action> {
+            let ids = ids
+                .iter()
+                .map(|i| {
+                    i.as_int()
+                        .ok()
+                        .and_then(|i| u8::try_from(i).ok())
+                        .ok_or("for_endpoints: endpoint IDs must be numbers")
+                })
+                .collect::<std::result::Result<_, _>>()?;
+            let actions = cast_all(actions, "Action").map_err(|e| e.to_string())?;
+            Ok(Action::ForEachEndpoint {
+                endpoints: super::EndpointSelector::Ids(ids),
+                actions,
+            })
+        },
+    );
+    // a read that fails with `error` unless the device answers `attribute` = `value`
+    FuncRegistration::new("expect_read").set_into_module(
+        &mut m,
+        |read: Action, attribute: &str, value: Dynamic, error: &str| -> RhaiResult<Action> {
+            let Action::Zcl(action @ ZclAction::Read { .. }) = read else {
+                return err("expect_read: the first argument must be zcl::read(..)");
+            };
+            Ok(Action::ExpectRead {
+                action: Box::new(action),
+                attribute: attribute.into(),
+                value: to_json(&value),
+                error: error.into(),
+            })
+        },
+    );
     FuncRegistration::new("set_power_source").set_into_module(&mut m, |p: &str| {
         Action::SetDeviceField {
             field: "powerSource".into(),
@@ -560,6 +746,95 @@ fn tuya_module() -> Module {
                 .map_err(|e| e.to_string().into())
         },
     );
+    m
+}
+
+fn shelly_module() -> Module {
+    let mut m = Module::new();
+    m.set_var("PROFILE", i64::from(native::shelly::PROFILE));
+    m.set_var("ENDPOINT", i64::from(native::shelly::ENDPOINT));
+    m.set_var(
+        "MANUFACTURER_CODE",
+        i64::from(native::shelly::MANUFACTURER_CODE),
+    );
+    FuncRegistration::new("custom_clusters")
+        .set_into_module(&mut m, native::shelly::custom_clusters);
+    FuncRegistration::new("wifi_setup").set_into_module(&mut m, native::shelly::wifi_setup);
+    FuncRegistration::new("fz_switch_inputs_events")
+        .set_into_module(&mut m, || native::shelly::fz_switch_inputs_events(false));
+    FuncRegistration::new("fz_switch_inputs_scene_events").set_into_module(&mut m, || {
+        native::shelly::fz_switch_inputs_scene_events(false)
+    });
+    FuncRegistration::new("fz_one_switch_input_events")
+        .set_into_module(&mut m, || native::shelly::fz_switch_inputs_events(true));
+    FuncRegistration::new("fz_one_switch_input_scene_events").set_into_module(&mut m, || {
+        native::shelly::fz_switch_inputs_scene_events(true)
+    });
+    FuncRegistration::new("fz_switch_input_type")
+        .set_into_module(&mut m, native::shelly::fz_switch_input_type);
+    FuncRegistration::new("fz_momentary_toggle_binding")
+        .set_into_module(&mut m, native::shelly::fz_momentary_toggle_binding);
+    FuncRegistration::new("tz_switch_input_type")
+        .set_into_module(&mut m, native::shelly::tz_switch_input_type);
+    FuncRegistration::new("tz_momentary_toggle_binding")
+        .set_into_module(&mut m, native::shelly::tz_momentary_toggle_binding);
+    FuncRegistration::new("rpc_setup").set_into_module(
+        &mut m,
+        |features: Array| -> RhaiResult<Extend> {
+            native::shelly::rpc_setup(&strings(&Dynamic::from(features)))
+                .map_err(|e| e.to_string().into())
+        },
+    );
+    // shellySwitchInputExposes(device, endpoints): `switch_type` of each input endpoint present
+    FuncRegistration::new("switch_input_exposes").set_into_module(
+        &mut m,
+        |e: Dynamic| -> RhaiResult<Array> {
+            Ok(endpoint_map(Some(&e))?
+                .into_iter()
+                .map(|(name, id)| {
+                    Dynamic::from(DeviceExpose {
+                        exposes: vec![
+                            Expose::enumeration(
+                                "switch_type",
+                                access::ALL,
+                                vec!["toggle".into(), "momentary".into()],
+                            )
+                            .with_description("Switch input type")
+                            .with_category("config")
+                            .with_endpoint(&name),
+                        ],
+                        endpoints: vec![id],
+                        dummy: true,
+                    })
+                })
+                .collect())
+        },
+    );
+    // shellyDeviceEndpoints: names only the endpoints the device has
+    FuncRegistration::new("device_endpoints").set_into_module(
+        &mut m,
+        |e: Dynamic| -> RhaiResult<Extend> {
+            Ok(Extend {
+                endpoints: Some(super::EndpointNames {
+                    map: endpoint_map(Some(&e))?,
+                    existing_only: true,
+                    multi_endpoint: true,
+                    skip: vec![],
+                }),
+                ..Default::default()
+            })
+        },
+    );
+    fn rpc(method: &str, params: &Json) -> Array {
+        native::shelly::rpc_send(method, params)
+            .into_iter()
+            .map(Dynamic::from)
+            .collect()
+    }
+    FuncRegistration::new("rpc").set_into_module(&mut m, |method: &str| rpc(method, &Json::Null));
+    FuncRegistration::new("rpc").set_into_module(&mut m, |method: &str, params: Dynamic| {
+        rpc(method, &to_json(&params))
+    });
     m
 }
 
@@ -749,15 +1024,33 @@ fn light_args(
 }
 
 fn register_extends(engine: &mut Engine) {
-    engine.register_fn("on_off", || native::on_off(true, true, None));
+    engine.register_fn("on_off", || native::on_off(true, true, None, None));
     engine.register_fn("on_off", |m: Map| {
         let description = m.get("description").map(ToString::to_string);
         native::on_off(
             flag(&m, "power_on_behavior", true),
             flag(&m, "configure_reporting", true),
             description.as_deref(),
+            endpoint_names(&m),
         )
     });
+    // m.deviceEndpoints({endpoints, multiEndpointSkip})
+    engine.register_fn("device_endpoints", |m: Map| -> RhaiResult<Extend> {
+        Ok(Extend {
+            endpoints: Some(super::EndpointNames {
+                map: endpoint_map(m.get("endpoints"))?,
+                existing_only: false,
+                multi_endpoint: true,
+                skip: m
+                    .get("multi_endpoint_skip")
+                    .map(strings)
+                    .unwrap_or_default(),
+            }),
+            ..Default::default()
+        })
+    });
+    // a local modern extend: #{ exposes, device_exposes, options, from_zigbee, to_zigbee, configure }
+    engine.register_fn("extend", |m: Map| ScriptExtend(m));
     engine.register_fn("binary", |m: Map| -> RhaiResult<Extend> {
         Ok(native::binary(
             attribute_args(&m, access::ALL)?,
@@ -810,11 +1103,50 @@ fn register_extends(engine: &mut Engine) {
         native::identify(flag(&m, "is_sleepy", false))
     });
     engine.register_fn("bind_cluster", |c: &str| native::bind_cluster(c));
+    engine.register_fn("electricity_meter", || {
+        native::electricity_meter(native::MeterArgs {
+            configure_reporting: true,
+            ..Default::default()
+        })
+    });
+    engine.register_fn("electricity_meter", |m: Map| {
+        // `ac_frequency: #{change: 125}` enables the property with a forced reportable change
+        let enabled = |k: &str| {
+            m.get(k)
+                .is_some_and(|v| v.as_bool() == Ok(true) || v.is_map())
+        };
+        let changes = [
+            "power",
+            "voltage",
+            "current",
+            "energy",
+            "ac_frequency",
+            "produced_energy",
+        ]
+        .iter()
+        .filter_map(|k| {
+            let forced = m.get(*k)?.clone().try_cast::<Map>()?;
+            Some(((*k).to_string(), opt_f64(&forced, "change")?))
+        })
+        .collect();
+        native::electricity_meter(native::MeterArgs {
+            produced_energy: enabled("produced_energy"),
+            ac_frequency: enabled("ac_frequency"),
+            configure_reporting: flag(&m, "configure_reporting", true),
+            endpoint_names: endpoint_names(&m),
+            changes,
+        })
+    });
     for (name, f, defaults) in [
         (
             "commands_on_off",
-            native::commands_on_off as fn(Vec<String>, bool) -> Extend,
+            native::commands_on_off as fn(Vec<String>, bool, Option<Vec<String>>) -> Extend,
             &["on", "off", "toggle"][..],
+        ),
+        (
+            "commands_window_covering",
+            native::commands_window_covering,
+            &["open", "close", "stop"][..],
         ),
         (
             "commands_level_ctrl",
@@ -831,13 +1163,13 @@ fn register_extends(engine: &mut Engine) {
     ] {
         let defaults: Vec<String> = defaults.iter().map(|s| (*s).to_string()).collect();
         let d = defaults.clone();
-        engine.register_fn(name, move || f(d.clone(), true));
+        engine.register_fn(name, move || f(d.clone(), true, None));
         engine.register_fn(name, move |m: Map| {
             let commands = m
                 .get("commands")
                 .map(strings)
                 .unwrap_or_else(|| defaults.clone());
-            f(commands, flag(&m, "bind", true))
+            f(commands, flag(&m, "bind", true), endpoint_names(&m))
         });
     }
     engine.register_fn("force_power_source", |p: &str| {
@@ -1054,23 +1386,11 @@ fn fingerprints(items: Array) -> Result<Vec<Fingerprint>> {
         .collect()
 }
 
-fn parse_definition(m: Map, ast: &Arc<rhai::AST>) -> Result<Definition> {
-    let fingerprint = fingerprints(get_array(&m, "fingerprint"))?;
-    let white_label = get_array(&m, "white_label")
-        .into_iter()
-        .filter_map(|w| w.try_cast::<Map>())
-        .map(|w| -> Result<WhiteLabel> {
-            Ok(WhiteLabel {
-                vendor: w.get("vendor").map(ToString::to_string),
-                model: get_str(&w, "model")?,
-                description: w.get("description").map(ToString::to_string),
-                fingerprint: fingerprints(get_array(&w, "fingerprint"))?,
-            })
-        })
-        .collect::<Result<Vec<_>>>()?;
-
+/// The parts of a definition or local extend (`extend(#{..})`): exposes, device dependent
+/// exposes, options, converters, configure steps and endpoint names.
+fn parse_extend(m: &Map, ast: &Arc<rhai::AST>) -> Result<Extend> {
     let mut from_zigbee = vec![];
-    for item in get_array(&m, "from_zigbee") {
+    for item in get_array(m, "from_zigbee") {
         if let Some(native) = item.clone().try_cast::<FromZigbee>() {
             from_zigbee.push(native);
             continue;
@@ -1094,7 +1414,7 @@ fn parse_definition(m: Map, ast: &Arc<rhai::AST>) -> Result<Definition> {
     }
 
     let mut to_zigbee = vec![];
-    for item in get_array(&m, "to_zigbee") {
+    for item in get_array(m, "to_zigbee") {
         if let Some(native) = item.clone().try_cast::<ToZigbee>() {
             to_zigbee.push(native);
             continue;
@@ -1111,8 +1431,94 @@ fn parse_definition(m: Map, ast: &Arc<rhai::AST>) -> Result<Definition> {
             options: cast_all(get_array(&map, "options"), "Expose")?,
             set: script_fn(map.get("convert_set"), ast).map(SetImpl::Script),
             get: script_fn(map.get("convert_get"), ast).map(GetImpl::Script),
+            endpoints: map.get("endpoints").map(strings),
         });
     }
+
+    let dynamic_exposes = match m.get("device_exposes") {
+        Some(d) => {
+            vec![device_exposes(d.clone().into_array().map_err(|t| {
+                anyhow!("device_exposes must be an array, got {t}")
+            })?)?]
+        }
+        None => vec![],
+    };
+    // `endpoint: (device) => ({..})` + `meta: {multiEndpoint, multiEndpointSkip}`
+    let endpoints = match m.get("endpoints") {
+        Some(e) => Some(super::EndpointNames {
+            map: endpoint_map(Some(e)).map_err(|e| anyhow!("{e}"))?,
+            existing_only: false,
+            multi_endpoint: flag(m, "multi_endpoint", false),
+            skip: m
+                .get("multi_endpoint_skip")
+                .map(strings)
+                .unwrap_or_default(),
+        }),
+        None if flag(m, "multi_endpoint", false) => Some(super::EndpointNames {
+            multi_endpoint: true,
+            skip: m
+                .get("multi_endpoint_skip")
+                .map(strings)
+                .unwrap_or_default(),
+            ..Default::default()
+        }),
+        None => None,
+    };
+    Ok(Extend {
+        exposes: cast_all(get_array(m, "exposes"), "Expose")?,
+        options: cast_all(get_array(m, "options"), "Expose")?,
+        from_zigbee,
+        to_zigbee,
+        configure: cast_all(get_array(m, "configure"), "Action")?,
+        dynamic_exposes,
+        endpoints,
+        ..Default::default()
+    })
+}
+
+/// `device_exposes: [..]` (herdsman `exposes: (device, options) => [..]`): exposes and
+/// `e::if_endpoints(..)` entries, evaluated per device.
+fn device_exposes(items: Array) -> Result<super::NativeExposes> {
+    let items: Vec<DeviceExpose> = items
+        .into_iter()
+        .map(|i| {
+            if let Some(e) = i.clone().try_cast::<Expose>() {
+                return Ok(DeviceExpose {
+                    exposes: vec![e],
+                    endpoints: vec![],
+                    dummy: true,
+                });
+            }
+            let t = i.type_name();
+            i.try_cast::<DeviceExpose>()
+                .ok_or_else(|| anyhow!("device_exposes entries must be exposes, got {t}"))
+        })
+        .collect::<Result<_>>()?;
+    Ok(Arc::new(move |device| {
+        items
+            .iter()
+            .filter(|i| i.applies(device))
+            .flat_map(|i| i.exposes.clone())
+            .collect()
+    }))
+}
+
+fn parse_definition(m: Map, ast: &Arc<rhai::AST>) -> Result<Definition> {
+    let fingerprint = fingerprints(get_array(&m, "fingerprint"))?;
+    let white_label = get_array(&m, "white_label")
+        .into_iter()
+        .filter_map(|w| w.try_cast::<Map>())
+        .map(|w| -> Result<WhiteLabel> {
+            Ok(WhiteLabel {
+                vendor: w.get("vendor").map(ToString::to_string),
+                model: get_str(&w, "model")?,
+                description: w.get("description").map(ToString::to_string),
+                fingerprint: fingerprints(get_array(&w, "fingerprint"))?,
+            })
+        })
+        .collect::<Result<Vec<_>>>()?;
+
+    let parts = parse_extend(&m, ast)?;
 
     let poll = match m.get("poll") {
         None => vec![],
@@ -1136,16 +1542,22 @@ fn parse_definition(m: Map, ast: &Arc<rhai::AST>) -> Result<Definition> {
         }
     };
 
+    let index = parts.exposes.len();
     let body = DefinitionBody {
-        exposes: cast_all(get_array(&m, "exposes"), "Expose")?,
-        options: cast_all(get_array(&m, "options"), "Expose")?,
-        from_zigbee,
-        to_zigbee,
-        configure: cast_all(get_array(&m, "configure"), "Action")?,
+        exposes: parts.exposes,
+        options: parts.options,
+        from_zigbee: parts.from_zigbee,
+        to_zigbee: parts.to_zigbee,
+        configure: parts.configure,
         responders: vec![],
         poll,
         custom_clusters: vec![],
-        dynamic_exposes: vec![],
+        dynamic_exposes: parts
+            .dynamic_exposes
+            .into_iter()
+            .map(|exposes| super::DynamicExposes { index, exposes })
+            .collect(),
+        endpoints: parts.endpoints.unwrap_or_default(),
         device_type: m.get("device_type").map(ToString::to_string),
         ota: match m.get("ota") {
             Some(o) if o.as_bool() == Ok(true) => Some(super::OtaExtraMetas::default()),
@@ -1163,7 +1575,18 @@ fn parse_definition(m: Map, ast: &Arc<rhai::AST>) -> Result<Definition> {
             _ => None,
         },
     };
-    let extends = cast_all(get_array(&m, "extend"), "Extend")?;
+    let extends = get_array(&m, "extend")
+        .into_iter()
+        .map(|item| {
+            if let Some(e) = item.clone().try_cast::<Extend>() {
+                return Ok(e);
+            }
+            match item.try_cast::<ScriptExtend>() {
+                Some(ScriptExtend(map)) => parse_extend(&map, ast),
+                None => bail!("extend entries must be extends (on_off(), extend(#{{..}}), ...)"),
+            }
+        })
+        .collect::<Result<Vec<_>>>()?;
     Ok(Definition {
         zigbee_model: m.get("zigbee_model").map(strings).unwrap_or_default(),
         fingerprint,
@@ -1179,10 +1602,22 @@ fn parse_definition(m: Map, ast: &Arc<rhai::AST>) -> Result<Definition> {
 // --- calling script converters -------------------------------------------------------------
 
 fn meta_dyn(meta: &Meta) -> Dynamic {
+    let endpoints: serde_json::Map<String, Json> = meta
+        .endpoints
+        .resolve(Some(meta.device))
+        .into_iter()
+        .map(|(n, id)| (n, Json::from(id)))
+        .collect();
     to_dyn(&serde_json::json!({
         "model": meta.model,
         "options": meta.options,
         "state": meta.state,
+        "message": meta.message,
+        "endpoint_name": meta.endpoint_name,
+        "endpoints": endpoints,
+        "endpoints_defined": meta.endpoints.is_defined(),
+        "multi_endpoint": meta.endpoints.multi_endpoint,
+        "multi_endpoint_skip": meta.endpoints.skip,
         "device": {
             "ieee_address": meta.device.ieee_addr,
             "model_id": meta.device.model_id,
@@ -1207,6 +1642,7 @@ pub fn call_fz(
         "cluster": msg.cluster,
         "type": msg.msg_type,
         "endpoint": msg.endpoint,
+        "endpoint_name": meta.endpoint_name_of(msg),
         "data": msg.data,
         "linkquality": msg.linkquality,
         "tsn": msg.tsn,

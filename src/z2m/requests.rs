@@ -65,9 +65,22 @@ impl Bridge {
         let Some((device, verb, attr)) = parse_device_topic(&msg.topic) else {
             return;
         };
-        let Ok(ieee) = self.controller.resolve_device(device) else {
-            tracing::error!("Entity '{device}' is unknown");
-            return;
+        // zigbee2mqtt `resolveEntityAndEndpoint`: the exact name first, then `<name>/<endpoint>`
+        let (ieee, endpoint) = match self.controller.resolve_device(device) {
+            Ok(ieee) => (ieee, None),
+            Err(_) => match device.rsplit_once('/') {
+                Some((name, ep)) if !ep.is_empty() => match self.controller.resolve_device(name) {
+                    Ok(ieee) => (ieee, Some(ep)),
+                    Err(_) => {
+                        tracing::error!("Entity '{name}' is unknown");
+                        return;
+                    }
+                },
+                _ => {
+                    tracing::error!("Entity '{device}' is unknown");
+                    return;
+                }
+            },
         };
         let values: Map<String, Json> = match (attr, &msg.payload) {
             (Some(a), v) => Map::from_iter([(a.to_string(), v.clone())]),
@@ -81,10 +94,10 @@ impl Bridge {
             }
         };
         let result = if verb == "set" {
-            self.controller.set(&ieee, values).await
+            self.controller.set_on(&ieee, endpoint, values).await
         } else {
             self.controller
-                .get(&ieee, values.keys().cloned().collect())
+                .get_on(&ieee, endpoint, values.keys().cloned().collect())
                 .await
         };
         if let Err(e) = result {

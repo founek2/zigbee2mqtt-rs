@@ -31,7 +31,7 @@ use request::Requests;
 use crate::adapter::{Adapter, COORDINATOR_ENDPOINT, NetworkInfo};
 use crate::config::{Config, DeviceSettings};
 use crate::database::{Database, DeviceRecord, interview as interview_state};
-use crate::devices::{Action, Definition, Meta, Payload, Registry};
+use crate::devices::{Action, Definition, Meta, Payload, Registry, Routed};
 use crate::util::now_ms;
 use state::StateStore;
 
@@ -230,6 +230,11 @@ impl Controller {
         self.lock().states.edit_all(f);
     }
 
+    /// Changes the cached state of one device in place, without publishing it.
+    pub fn edit_state(&self, ieee: &str, f: impl FnOnce(&mut Payload)) {
+        self.lock().states.edit(ieee, f);
+    }
+
     /// Merges `update` into the cached state and publishes the full state (zigbee2mqtt `cache_state`).
     pub fn publish_state(&self, ieee: &str, update: Payload) {
         let state = self.lock().states.merge(ieee, update, now_ms());
@@ -267,13 +272,27 @@ impl Controller {
 
     /// zigbee2mqtt `publish.ts` for `/set`: the whole message is given to the converters as
     /// `meta.message`, state / brightness go first (last when turning off), a converter handling
-    /// several keys (e.g. `light_onoff_brightness`) runs once, failures of one key are reported
-    /// without stopping the others and the optimistic state is published once at the end.
+    /// several keys (e.g. `light_onoff_brightness`) runs once per endpoint, failures of one key
+    /// are reported without stopping the others and the optimistic state is published once at
+    /// the end.
     pub async fn set(self: &Arc<Self>, ieee: &str, values: Map<String, Json>) -> Result<()> {
+        self.set_on(ieee, None, values).await
+    }
+
+    /// [`Self::set`] for `<device>/<endpoint>/set`. A key with an endpoint name (`state_l1`)
+    /// is sent to that endpoint, and the optimistic state gets the endpoint name back.
+    pub async fn set_on(
+        self: &Arc<Self>,
+        ieee: &str,
+        endpoint: Option<&str>,
+        values: Map<String, Json>,
+    ) -> Result<()> {
         let dev = self.device_snapshot(ieee)?;
         let def = self
             .definition_for(&dev)
             .ok_or_else(|| anyhow!("device '{ieee}' is not supported"))?;
+        // `Device '<name>' has no endpoint '<endpoint>'`
+        self.registry.route(&def, &dev, endpoint, "")?;
         let (options, state) = self.options_and_state(ieee);
         let off = values
             .get("state")
@@ -282,26 +301,40 @@ impl Controller {
         let is_state = |k: &str| ["state", "brightness", "brightness_percent"].contains(&k);
         let mut entries: Vec<(&String, &Json)> = values.iter().collect();
         entries.sort_by_key(|(k, _)| is_state(k) == off);
-        let mut used = vec![];
+        // (endpoint, converter) already used
+        let mut used: Vec<(u8, usize)> = vec![];
         let mut to_publish = Payload::new();
         let mut errors = vec![];
-        for (key, value) in entries {
-            let Some(index) = self.registry.find_converter(&def, key) else {
+        for (raw_key, value) in entries {
+            let routed = match self.registry.route(&def, &dev, endpoint, raw_key) {
+                Ok(r) => r,
+                Err(e) => {
+                    let e = format!("Publish 'set' '{raw_key}' failed: '{e:#}'");
+                    tracing::error!("{e}");
+                    errors.push(e);
+                    continue;
+                }
+            };
+            let key = routed.key.as_str();
+            let Some(index) = routed.converter else {
                 let e = format!("No converter available for '{key}' ({value})");
                 tracing::error!("{e}");
                 errors.push(e);
                 continue;
             };
-            if used.contains(&index) {
+            if used.contains(&(routed.target, index)) {
                 continue;
             }
-            used.push(index);
+            used.push((routed.target, index));
+            let message = Registry::strip_endpoint(&values, routed.endpoint_name.as_deref());
             let meta = Meta {
+                endpoint_name: routed.endpoint_name.as_deref(),
+                endpoints: &def.endpoints,
                 model: &def.model,
                 device: &dev,
                 options: &options,
                 state: &state,
-                message: &values,
+                message: &message,
             };
             let result = match self.registry.run_set(&def, index, key, value, &meta) {
                 Ok(r) => r,
@@ -313,8 +346,12 @@ impl Controller {
                 }
             };
             let mut failed = false;
-            for action in &result.actions {
-                if let Err(e) = self.execute(ieee, action).await {
+            for action in result.actions {
+                let action = match routed.endpoint {
+                    Some(ep) => action.with_default_endpoint(ep),
+                    None => action,
+                };
+                if let Err(e) = self.execute(ieee, &action).await {
                     let e = format!("Publish 'set' '{key}' failed: '{e:#}'");
                     tracing::error!("{e}");
                     errors.push(e);
@@ -328,7 +365,15 @@ impl Controller {
                     .and_then(Json::as_bool)
                     .unwrap_or(true)
             {
-                to_publish.extend(result.state);
+                match &routed.endpoint_name {
+                    Some(name) => to_publish.extend(
+                        result
+                            .state
+                            .into_iter()
+                            .map(|(k, v)| (format!("{k}_{name}"), v)),
+                    ),
+                    None => to_publish.extend(result.state),
+                }
             }
         }
         if !to_publish.is_empty() {
@@ -342,23 +387,36 @@ impl Controller {
     }
 
     pub async fn get(self: &Arc<Self>, ieee: &str, keys: Vec<String>) -> Result<()> {
+        self.get_on(ieee, None, keys).await
+    }
+
+    /// [`Self::get`] for `<device>/<endpoint>/get` (keys may carry an endpoint name too).
+    pub async fn get_on(
+        self: &Arc<Self>,
+        ieee: &str,
+        endpoint: Option<&str>,
+        keys: Vec<String>,
+    ) -> Result<()> {
         let dev = self.device_snapshot(ieee)?;
         let def = self
             .definition_for(&dev)
             .ok_or_else(|| anyhow!("device '{ieee}' is not supported"))?;
+        self.registry.route(&def, &dev, endpoint, "")?;
         let message: Payload = keys
             .iter()
             .map(|k| (k.clone(), Json::String(String::new())))
             .collect();
         let mut used = vec![];
         for key in &keys {
-            if let Some(index) = self.registry.find_converter(&def, key) {
-                if used.contains(&index) {
+            let routed = self.registry.route(&def, &dev, endpoint, key)?;
+            if let Some(index) = routed.converter {
+                if used.contains(&(routed.target, index)) {
                     continue;
                 }
-                used.push(index);
+                used.push((routed.target, index));
             }
-            for action in self.get_actions_with(&dev, &def, key, &message)? {
+            let message = Registry::strip_endpoint(&message, routed.endpoint_name.as_deref());
+            for action in self.get_actions_with(&dev, &def, &routed, &message)? {
                 self.execute(ieee, &action).await?;
             }
         }
@@ -372,24 +430,34 @@ impl Controller {
             .definition_for(&dev)
             .ok_or_else(|| anyhow!("device '{ieee}' is not supported"))?;
         let (_, state) = self.options_and_state(ieee);
-        self.get_actions_with(&dev, &def, key, &state)
+        let routed = self.registry.route(&def, &dev, None, key)?;
+        self.get_actions_with(&dev, &def, &routed, &state)
     }
 
     fn get_actions_with(
         &self,
         dev: &DeviceRecord,
         def: &Definition,
-        key: &str,
+        routed: &Routed,
         message: &Payload,
     ) -> Result<Vec<Action>> {
         let (options, state) = self.options_and_state(&dev.ieee_addr);
         let meta = Meta {
+            endpoint_name: routed.endpoint_name.as_deref(),
+            endpoints: &def.endpoints,
             model: &def.model,
             device: dev,
             options: &options,
             state: &state,
             message,
         };
-        self.registry.convert_get(def, key, &meta)
+        let actions = self.registry.convert_get(def, &routed.key, &meta)?;
+        Ok(match routed.endpoint {
+            Some(ep) => actions
+                .into_iter()
+                .map(|a| a.with_default_endpoint(ep))
+                .collect(),
+            None => actions,
+        })
     }
 }

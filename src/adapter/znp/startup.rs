@@ -61,6 +61,22 @@ const ENDPOINTS: &[Endpoint] = &[
     (242, 0xa1e0, 0x0005, &[], &[]),
 ];
 
+/// The registered endpoint sending frames of `profile`: `requested` when it has that profile,
+/// otherwise the first endpoint registered with it (zigbee-herdsman `selectSourceEndpoint`).
+pub(super) fn source_endpoint(requested: u8, profile: u16) -> Result<u8> {
+    let profile_of = |ep: u8| ENDPOINTS.iter().find(|e| e.0 == ep).map(|e| e.1);
+    if profile_of(requested) == Some(profile) {
+        return Ok(requested);
+    }
+    ENDPOINTS
+        .iter()
+        .find(|e| e.1 == profile)
+        .map(|e| e.0)
+        .ok_or_else(|| {
+            anyhow::anyhow!("Profile ID {profile:#06x} is not supported by this adapter")
+        })
+}
+
 /// Network options in herdsman's form (`Models.NetworkOptions`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NetworkOptions {
@@ -734,6 +750,14 @@ pub async fn create_backup(znp: &Znp, product: u8) -> Result<CoordinatorBackup> 
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn source_endpoint_follows_the_profile() {
+        assert_eq!(source_endpoint(1, 0x0104).unwrap(), 1);
+        assert_eq!(source_endpoint(1, 0xc001).unwrap(), 239, "Shelly");
+        assert_eq!(source_endpoint(1, 0xa1e0).unwrap(), 242, "Green Power");
+        assert!(source_endpoint(1, 0x1234).is_err());
+    }
+
     use super::*;
 
     fn config() -> NetworkOptions {

@@ -45,9 +45,12 @@ pub fn fz_on_off() -> FromZigbee {
             let on_off = num(&msg.data, "onOff")?;
             let state = if on_off == 1.0 { "ON" } else { "OFF" };
             let mut p = Payload::new();
-            p.insert("state".into(), json!(state));
+            p.insert(meta.postfix("state", msg), json!(state));
             if meta.options.get("state_action").and_then(Json::as_bool) == Some(true) {
-                p.insert("action".into(), json!(state.to_lowercase()));
+                p.insert(
+                    "action".into(),
+                    json!(meta.postfix(&state.to_lowercase(), msg)),
+                );
             }
             Some(p)
         }),
@@ -108,12 +111,12 @@ pub fn fz_electrical_measurement() -> FromZigbee {
             let mut p = Payload::new();
             for (key, name, factor_key) in LOOKUP {
                 if let Some(v) = num(&msg.data, key) {
-                    p.insert((*name).into(), number_json(v * factor(factor_key)));
+                    p.insert(meta.postfix(name, msg), number_json(v * factor(factor_key)));
                 }
             }
             if let Some(pf) = num(&msg.data, "powerFactor") {
                 p.insert(
-                    "power_factor".into(),
+                    meta.postfix("power_factor", msg),
                     number_json(super::precision_round(pf / 100.0, 2)),
                 );
             }
@@ -137,16 +140,19 @@ pub fn fz_metering() -> FromZigbee {
             let mut p = Payload::new();
             if let Some(v) = num(&msg.data, "instantaneousDemand") {
                 p.insert(
-                    "power".into(),
+                    meta.postfix("power", msg),
                     number_json(factor.map_or(v, |f| v * f * 1000.0)),
                 );
             }
             if let Some(v) = num(&msg.data, "currentSummDelivered") {
-                p.insert("energy".into(), number_json(v * factor.unwrap_or(1.0)));
+                p.insert(
+                    meta.postfix("energy", msg),
+                    number_json(v * factor.unwrap_or(1.0)),
+                );
             }
             if let Some(v) = num(&msg.data, "currentSummReceived") {
                 p.insert(
-                    "produced_energy".into(),
+                    meta.postfix("produced_energy", msg),
                     number_json(v * factor.unwrap_or(1.0)),
                 );
             }
@@ -160,6 +166,7 @@ pub fn fz_metering() -> FromZigbee {
 /// herdsman `tz.on_off` (state from `meta.message`, `on_time` / `off_wait_time` via onWithTimedOff).
 pub fn tz_on_off() -> ToZigbee {
     ToZigbee {
+        endpoints: None,
         keys: vec!["state".into(), "on_time".into(), "off_wait_time".into()],
         options: vec![],
         set: Some(SetImpl::Native(Arc::new(|_, _, meta| {
@@ -230,7 +237,12 @@ pub fn on_off_set(state: Option<&Json>, meta: &Meta) -> Result<SetResult> {
         _ => 2,
     };
     let new_state = if state == "toggle" {
-        match meta.state.get("state").and_then(Json::as_str) {
+        // meta.state[`state${meta.endpoint_name ? `_${meta.endpoint_name}` : ""}`]
+        let current = match meta.endpoint_name {
+            Some(n) => meta.state.get(&format!("state_{n}")),
+            None => meta.state.get("state"),
+        };
+        match current.and_then(Json::as_str) {
             Some(current) => Payload::from_iter([(
                 "state".to_string(),
                 json!(if current == "OFF" { "ON" } else { "OFF" }),
@@ -381,6 +393,7 @@ pub fn battery(args: BatteryArgs) -> Extend {
         }),
     )];
     let to_zigbee = vec![ToZigbee {
+        endpoints: None,
         keys: vec!["battery".into(), "voltage".into()],
         options: vec![],
         set: None,
@@ -643,7 +656,7 @@ pub fn fz_power_on_behavior() -> FromZigbee {
         "genOnOff",
         &REPORT,
         vec![],
-        Arc::new(|msg, _| {
+        Arc::new(|msg, meta| {
             let v = msg.data.get("startUpOnOff")?.as_u64()?;
             let name = match v {
                 0 => json!("off"),
@@ -653,7 +666,7 @@ pub fn fz_power_on_behavior() -> FromZigbee {
                 _ => Json::Null,
             };
             Some(Payload::from_iter([(
-                "power_on_behavior".to_string(),
+                meta.postfix("power_on_behavior", msg),
                 name,
             )]))
         }),
@@ -690,6 +703,7 @@ fn table(pairs: &[(&str, i64)]) -> Vec<(String, Json)> {
 /// `tz.power_on_behavior`
 pub fn tz_power_on_behavior() -> ToZigbee {
     ToZigbee {
+        endpoints: None,
         keys: vec!["power_on_behavior".into()],
         options: vec![],
         set: Some(SetImpl::Native(Arc::new(|key, value, _| {
@@ -744,39 +758,66 @@ pub fn reporting_time(name: &str) -> Option<u16> {
     })
 }
 
+/// herdsman `utils.exposeEndpoints`: one copy of `expose` per endpoint name.
+pub fn expose_endpoints(expose: Expose, endpoint_names: Option<&[String]>) -> Vec<Expose> {
+    match endpoint_names {
+        Some(names) => names
+            .iter()
+            .map(|n| expose.clone().with_endpoint(n))
+            .collect(),
+        None => vec![expose],
+    }
+}
+
 /// `m.onOff()`
 pub fn on_off(
     power_on_behavior: bool,
     configure_reporting: bool,
     description: Option<&str>,
+    endpoint_names: Option<Vec<String>>,
 ) -> Extend {
-    let mut exposes = vec![description.map_or_else(presets::switch, Expose::switch)];
+    let names = endpoint_names.as_deref();
+    let mut exposes = expose_endpoints(
+        description.map_or_else(presets::switch, Expose::switch),
+        names,
+    );
     let mut from_zigbee = vec![fz_on_off()];
-    let mut to_zigbee = vec![tz_on_off()];
+    let mut to_zigbee = vec![ToZigbee {
+        endpoints: endpoint_names.clone(),
+        ..tz_on_off()
+    }];
     if power_on_behavior {
-        exposes.push(presets::power_on_behavior(&[
-            "off", "on", "toggle", "previous",
-        ]));
+        exposes.extend(expose_endpoints(
+            presets::power_on_behavior(&["off", "on", "toggle", "previous"]),
+            names,
+        ));
         from_zigbee.push(fz_power_on_behavior());
         to_zigbee.push(tz_power_on_behavior());
     }
     let mut configure = vec![];
     if configure_reporting {
-        configure.extend(setup_reporting(
-            "genOnOff",
-            "onOff",
-            ReportingConfig {
-                min: 0,
-                max: 65000,
-                change: 1,
-            },
-            true,
-        ));
-        if power_on_behavior {
-            configure.push(Action::Optional(Box::new(read(
+        // setupAttributes(device, ...): every endpoint with genOnOff
+        configure.push(Action::ForEachEndpoint {
+            endpoints: super::EndpointSelector::InputCluster("genOnOff".into()),
+            actions: setup_reporting(
                 "genOnOff",
-                &["startUpOnOff"],
-            ))));
+                "onOff",
+                ReportingConfig {
+                    min: 0,
+                    max: 65000,
+                    change: 1,
+                },
+                true,
+            ),
+        });
+        if power_on_behavior {
+            configure.push(Action::ForEachEndpoint {
+                endpoints: super::EndpointSelector::InputCluster("genOnOff".into()),
+                actions: vec![Action::Optional(Box::new(read(
+                    "genOnOff",
+                    &["startUpOnOff"],
+                )))],
+            });
         }
         configure.push(set_power_source_when_unknown("Mains (single phase)"));
     }
@@ -885,14 +926,38 @@ fn simulated_brightness(key: &str, update: impl FnOnce(f64) -> f64) -> (f64, f64
     (current, next)
 }
 
-/// `m.commandsOnOff({commands, bind})` (without endpoint names)
-pub fn commands_on_off(commands: Vec<String>, bind: bool) -> Extend {
-    let expose = Expose::enumeration(
-        "action",
-        access::STATE,
-        commands.iter().map(|c| json!(c)).collect(),
-    )
-    .with_description("Triggered action (e.g. a button click)");
+/// herdsman `setupConfigureForBinding(cluster, "output", endpointNames)` (without endpoint
+/// names: the endpoint implementing the cluster, as before endpoints were supported).
+fn bind_output(cluster: &str, endpoint_names: Option<&[String]>) -> Action {
+    match endpoint_names {
+        Some(names) => Action::ForEachEndpoint {
+            endpoints: super::EndpointSelector::Names(names.to_vec()),
+            actions: vec![bind_action(cluster)],
+        },
+        None => bind_action(cluster),
+    }
+}
+
+/// `actions` with the endpoint names (`${command}_${endpoint}`).
+fn action_values(commands: &[String], endpoint_names: Option<&[String]>) -> Vec<Json> {
+    match endpoint_names {
+        Some(names) => commands
+            .iter()
+            .flat_map(|c| names.iter().map(move |e| json!(format!("{c}_{e}"))))
+            .collect(),
+        None => commands.iter().map(|c| json!(c)).collect(),
+    }
+}
+
+/// `m.commandsOnOff({commands, bind, endpointNames})`
+pub fn commands_on_off(
+    commands: Vec<String>,
+    bind: bool,
+    endpoint_names: Option<Vec<String>>,
+) -> Extend {
+    let names = endpoint_names.as_deref();
+    let expose = Expose::enumeration("action", access::STATE, action_values(&commands, names))
+        .with_description("Triggered action (e.g. a button click)");
     let from_zigbee = vec![fz(
         "genOnOff",
         &[
@@ -912,14 +977,17 @@ pub fn commands_on_off(commands: Vec<String>, bind: bool) -> Extend {
                 _ => "off",
             };
             // `action_group` needs the frame's group id, which messages do not carry yet
-            Some(Payload::from_iter([("action".to_string(), json!(action))]))
+            Some(Payload::from_iter([(
+                "action".to_string(),
+                json!(meta.postfix(action, msg)),
+            )]))
         }),
     )];
     Extend {
         exposes: vec![expose],
         from_zigbee,
         configure: if bind {
-            vec![bind_action("genOnOff")]
+            vec![bind_output("genOnOff", names)]
         } else {
             vec![]
         },
@@ -930,14 +998,15 @@ pub fn commands_on_off(commands: Vec<String>, bind: bool) -> Extend {
 /// `m.commandsLevelCtrl({commands, bind})` (without endpoint names): fz.command_move_to_level /
 /// command_move / command_step / command_stop. `simulated_brightness` is applied to move to
 /// level and step; brightness moves are not simulated (herdsman publishes them from a timer).
-pub fn commands_level_ctrl(commands: Vec<String>, bind: bool) -> Extend {
-    let expose = Expose::enumeration(
-        "action",
-        access::STATE,
-        commands.iter().map(|c| json!(c)).collect(),
-    )
-    .with_description("Triggered action (e.g. a button click)")
-    .with_category("diagnostic");
+pub fn commands_level_ctrl(
+    commands: Vec<String>,
+    bind: bool,
+    endpoint_names: Option<Vec<String>>,
+) -> Extend {
+    let names = endpoint_names.as_deref();
+    let expose = Expose::enumeration("action", access::STATE, action_values(&commands, names))
+        .with_description("Triggered action (e.g. a button click)")
+        .with_category("diagnostic");
     let opt = || vec![presets::simulated_brightness()];
     let simulate = |msg: &ZclMessage, meta: &Meta, p: &mut Payload, f: &dyn Fn(f64) -> f64| {
         if meta
@@ -947,9 +1016,9 @@ pub fn commands_level_ctrl(commands: Vec<String>, bind: bool) -> Extend {
         {
             let key = format!("{}-{}", meta.device.ieee_addr, msg.endpoint);
             let (current, next) = simulated_brightness(&key, f);
-            p.insert("brightness".into(), json!(next as i64));
+            p.insert(meta.postfix("brightness", msg), json!(next as i64));
             p.insert(
-                "action_brightness_delta".into(),
+                meta.postfix("action_brightness_delta", msg),
                 json!((next - current) as i64),
             );
         }
@@ -965,7 +1034,10 @@ pub fn commands_level_ctrl(commands: Vec<String>, bind: bool) -> Extend {
                 }
                 let level = num(&msg.data, "level")?;
                 let mut p = Payload::from_iter([
-                    ("action".to_string(), json!("brightness_move_to_level")),
+                    (
+                        "action".to_string(),
+                        json!(meta.postfix("brightness_move_to_level", msg)),
+                    ),
                     ("action_level".to_string(), json!(level as i64)),
                     (
                         "action_transition_time".to_string(),
@@ -992,7 +1064,7 @@ pub fn commands_level_ctrl(commands: Vec<String>, bind: bool) -> Extend {
                 Some(Payload::from_iter([
                     (
                         "action".to_string(),
-                        json!(format!("brightness_move_{direction}")),
+                        json!(meta.postfix(&format!("brightness_move_{direction}"), msg)),
                     ),
                     (
                         "action_rate".to_string(),
@@ -1014,11 +1086,14 @@ pub fn commands_level_ctrl(commands: Vec<String>, bind: bool) -> Extend {
                 let mut p = Payload::from_iter([
                     (
                         "action".to_string(),
-                        json!(if down {
-                            "brightness_step_down"
-                        } else {
-                            "brightness_step_up"
-                        }),
+                        json!(meta.postfix(
+                            if down {
+                                "brightness_step_down"
+                            } else {
+                                "brightness_step_up"
+                            },
+                            msg
+                        )),
                     ),
                     ("action_step_size".to_string(), json!(size as i64)),
                     (
@@ -1041,7 +1116,7 @@ pub fn commands_level_ctrl(commands: Vec<String>, bind: bool) -> Extend {
                 }
                 Some(Payload::from_iter([(
                     "action".to_string(),
-                    json!("brightness_stop"),
+                    json!(meta.postfix("brightness_stop", msg)),
                 )]))
             }),
         ),
@@ -1050,7 +1125,49 @@ pub fn commands_level_ctrl(commands: Vec<String>, bind: bool) -> Extend {
         exposes: vec![expose],
         from_zigbee,
         configure: if bind {
-            vec![bind_action("genLevelCtrl")]
+            vec![bind_output("genLevelCtrl", names)]
+        } else {
+            vec![]
+        },
+        ..Default::default()
+    }
+}
+
+/// `m.commandsWindowCovering({commands, bind, endpointNames})`
+pub fn commands_window_covering(
+    commands: Vec<String>,
+    bind: bool,
+    endpoint_names: Option<Vec<String>>,
+) -> Extend {
+    let names = endpoint_names.as_deref();
+    let expose = Expose::enumeration("action", access::STATE, action_values(&commands, names))
+        .with_description("Triggered action (e.g. a button click)")
+        .with_category("diagnostic");
+    let from_zigbee = vec![fz(
+        "closuresWindowCovering",
+        &["commandUpOpen", "commandDownClose", "commandStop"],
+        vec![],
+        Arc::new(|msg, meta| {
+            if msg_processed(msg, meta) {
+                return None;
+            }
+            let action = match msg.msg_type.as_str() {
+                "commandUpOpen" => "open",
+                "commandDownClose" => "close",
+                _ => "stop",
+            };
+            // `action_group` needs the frame's group id, which messages do not carry yet
+            Some(Payload::from_iter([(
+                "action".to_string(),
+                json!(meta.postfix(action, msg)),
+            )]))
+        }),
+    )];
+    Extend {
+        exposes: vec![expose],
+        from_zigbee,
+        configure: if bind {
+            vec![bind_output("closuresWindowCovering", names)]
         } else {
             vec![]
         },
@@ -1063,6 +1180,169 @@ fn bind_action(cluster: &str) -> Action {
         endpoint: None,
         cluster: cluster.into(),
     })
+}
+
+/// `m.electricityMeter(args)` arguments (cluster `both`, AC, single phase).
+#[derive(Debug, Clone, Default)]
+pub struct MeterArgs {
+    pub produced_energy: bool,
+    pub ac_frequency: bool,
+    pub configure_reporting: bool,
+    /// Exposes per endpoint (`endpointNames`); converters and configure cover every endpoint.
+    pub endpoint_names: Option<Vec<String>>,
+    /// Forced reportable changes (`{power: {change: 6}}`, ...) by property: used as they are,
+    /// not scaled by divisor / multiplier.
+    pub changes: Vec<(String, f64)>,
+}
+
+/// herdsman `m.electricityMeter()` (`genericMeter` with `cluster: "both"`): power / voltage /
+/// current (+ AC frequency) from haElectricalMeasurement, energy (+ produced energy) from
+/// seMetering. Configure reads each divisor / multiplier and scales the reportable change by it.
+pub fn electricity_meter(args: MeterArgs) -> Extend {
+    let diagnostic = json!({"entityCategory": "diagnostic"});
+    let mut exposes = vec![presets::power().with_access(access::STATE_GET)];
+    exposes.push(
+        presets::voltage()
+            .with_access(access::STATE_GET)
+            .with_homeassistant(diagnostic.clone()),
+    );
+    if args.ac_frequency {
+        exposes.push(
+            presets::ac_frequency()
+                .with_access(access::STATE_GET)
+                .with_homeassistant(diagnostic),
+        );
+    }
+    exposes.push(presets::current().with_access(access::STATE_GET));
+    exposes.push(presets::energy().with_access(access::STATE_GET));
+    if args.produced_energy {
+        exposes.push(presets::produced_energy().with_access(access::STATE_GET));
+    }
+    if let Some(names) = &args.endpoint_names {
+        exposes = exposes
+            .into_iter()
+            .flat_map(|e| names.iter().map(move |n| e.clone().with_endpoint(n)))
+            .collect();
+    }
+    let getter = |key: &str, cluster: &'static str, attribute: &'static str| ToZigbee {
+        endpoints: None,
+        keys: vec![key.into()],
+        options: vec![],
+        set: None,
+        get: Some(GetImpl::Native(Arc::new(move |_, _| {
+            Ok(vec![read(cluster, &[attribute])])
+        }))),
+    };
+    let to_zigbee = vec![
+        getter("power", "haElectricalMeasurement", "activePower"),
+        getter("voltage", "haElectricalMeasurement", "rmsVoltage"),
+        getter("current", "haElectricalMeasurement", "rmsCurrent"),
+        getter("energy", "seMetering", "currentSummDelivered"),
+        getter("produced_energy", "seMetering", "currentSummReceived"),
+        getter("ac_frequency", "haElectricalMeasurement", "acFrequency"),
+        getter("power_factor", "haElectricalMeasurement", "powerFactor"),
+    ];
+    let mut configure = vec![];
+    if args.configure_reporting {
+        // (property, attribute, divisor, multiplier, change) in herdsman's configureLookup order
+        let mut electrical = vec![
+            (
+                "power",
+                "activePower",
+                "acPowerDivisor",
+                "acPowerMultiplier",
+                5.0,
+            ),
+            (
+                "current",
+                "rmsCurrent",
+                "acCurrentDivisor",
+                "acCurrentMultiplier",
+                0.05,
+            ),
+        ];
+        if args.ac_frequency {
+            electrical.push((
+                "ac_frequency",
+                "acFrequency",
+                "acFrequencyDivisor",
+                "acFrequencyMultiplier",
+                1.0,
+            ));
+        }
+        electrical.push((
+            "voltage",
+            "rmsVoltage",
+            "acVoltageDivisor",
+            "acVoltageMultiplier",
+            5.0,
+        ));
+        let mut metering = vec![(
+            "energy",
+            "currentSummDelivered",
+            "divisor",
+            "multiplier",
+            0.1,
+        )];
+        if args.produced_energy {
+            metering.push((
+                "produced_energy",
+                "currentSummReceived",
+                "divisor",
+                "multiplier",
+                0.1,
+            ));
+        }
+        for (cluster, props) in [
+            ("haElectricalMeasurement", electrical),
+            ("seMetering", metering),
+        ] {
+            // every endpoint with the cluster (`getEndpointsWithCluster(device, cluster, "input")`)
+            let mut actions = vec![];
+            for (_, _, divisor, multiplier, _) in &props {
+                actions.push(read(cluster, &[divisor, multiplier]));
+            }
+            actions.push(bind_action(cluster));
+            for (property, attribute, divisor, multiplier, change) in &props {
+                let forced = args
+                    .changes
+                    .iter()
+                    .find(|(p, _)| p == property)
+                    .map(|(_, c)| *c);
+                let report = ZclAction::ConfigureReporting {
+                    endpoint: None,
+                    cluster: cluster.into(),
+                    attribute: (*attribute).into(),
+                    min: 10,
+                    max: 65000,
+                    change: number_json(forced.unwrap_or(*change)),
+                };
+                actions.push(match forced {
+                    Some(_) => Action::Zcl(report),
+                    None => Action::ScaledReporting {
+                        divisor: (*divisor).into(),
+                        multiplier: (*multiplier).into(),
+                        action: Box::new(report),
+                    },
+                });
+            }
+            let attributes: Vec<&str> = props.iter().map(|p| p.1).collect();
+            for chunk in attributes.chunks(4) {
+                actions.push(Action::Optional(Box::new(read(cluster, chunk))));
+            }
+            configure.push(Action::ForEachEndpoint {
+                endpoints: super::EndpointSelector::InputCluster(cluster.into()),
+                actions,
+            });
+        }
+    }
+    Extend {
+        exposes,
+        from_zigbee: vec![fz_electrical_measurement(), fz_metering()],
+        to_zigbee,
+        configure,
+        ..Default::default()
+    }
 }
 
 pub fn identify(is_sleepy: bool) -> Extend {
@@ -1079,6 +1359,7 @@ pub fn identify(is_sleepy: bool) -> Extend {
         .with_value_min(json!(1))
         .with_value_max(json!(30));
     let to_zigbee = vec![ToZigbee {
+        endpoints: None,
         keys: vec!["identify".into()],
         options: vec![timeout],
         set: Some(SetImpl::Native(Arc::new(|_, _, meta| {
@@ -1237,6 +1518,7 @@ pub fn numeric(a: AttributeArgs, n: NumericArgs) -> Extend {
         })) as SetImpl
     });
     let to_zigbee = vec![ToZigbee {
+        endpoints: None,
         keys: vec![a.name.clone()],
         options: vec![],
         set,
@@ -1290,6 +1572,7 @@ pub fn binary(a: AttributeArgs, value_on: (Json, Json), value_off: (Json, Json))
         })) as SetImpl
     });
     let to_zigbee = vec![ToZigbee {
+        endpoints: None,
         keys: vec![a.name.clone()],
         options: vec![],
         set,
@@ -1343,6 +1626,7 @@ pub fn enum_lookup(a: AttributeArgs, lookup_table: Vec<(String, Json)>) -> Exten
         })) as SetImpl
     });
     let to_zigbee = vec![ToZigbee {
+        endpoints: None,
         keys: vec![a.name.clone()],
         options: vec![],
         set,
@@ -1758,6 +2042,921 @@ pub mod tuya {
 
 // --- SONOFF (herdsman-converters devices/sonoff.ts `sonoffExtend`) ---------------------------
 
+/// Shelly Gen4: custom clusters on endpoint 239 (profile 0xC001), Wi-Fi setup and RPC
+/// (`shellyModernExtend` of zigbee-herdsman-converters' shelly.ts).
+pub mod shelly {
+    use std::sync::Arc;
+
+    use serde_json::{Map, Value as Json, json};
+
+    use anyhow::Result;
+
+    use super::fz;
+    use crate::devices::exposes::{Expose, access};
+    use crate::devices::{
+        Action, CustomAttribute, CustomCluster, Extend, FromZigbee, GetImpl, Meta, NativeExposes,
+        Payload, SetImpl, SetResult, ToZigbee, ZclAction, ZclMessage,
+    };
+    use crate::protocol::zcl::dt;
+
+    /// `ZSpec.CUSTOM_SHELLY_PROFILE_ID`
+    pub const PROFILE: u16 = 0xc001;
+    /// `SHELLY_ENDPOINT_ID`
+    pub const ENDPOINT: u8 = 239;
+    /// `Zcl.ManufacturerCode.SHELLY`
+    pub const MANUFACTURER_CODE: u16 = 0x1490;
+    pub const RPC_CLUSTER: &str = "shellyRPCCluster";
+    pub const WIFI_CLUSTER: &str = "shellyWiFiSetupCluster";
+    /// RPC messages are written in chunks of this many characters
+    const RPC_CHUNK: usize = 40;
+
+    fn cluster(id: u16, name: &str, attributes: &[(u16, &str, u8)]) -> CustomCluster {
+        CustomCluster {
+            id,
+            name: name.into(),
+            attributes: attributes
+                .iter()
+                .map(|(id, name, data_type)| CustomAttribute {
+                    id: *id,
+                    name: (*name).into(),
+                    data_type: *data_type,
+                    manufacturer_code: Some(MANUFACTURER_CODE),
+                })
+                .collect(),
+        }
+    }
+
+    /// `shellyModernExtend.shellyCustomClusters()`
+    pub fn custom_clusters() -> Extend {
+        Extend {
+            custom_clusters: vec![
+                cluster(
+                    0xfc01,
+                    RPC_CLUSTER,
+                    &[
+                        (0x0000, "data", dt::CHAR_STR),
+                        (0x0001, "txCtl", dt::UINT32),
+                        (0x0002, "rxCtl", dt::UINT32),
+                    ],
+                ),
+                cluster(
+                    0xfc02,
+                    WIFI_CLUSTER,
+                    &[
+                        (0x0000, "status", dt::CHAR_STR),
+                        (0x0001, "ip", dt::CHAR_STR),
+                        (0x0002, "actionCode", dt::UINT8),
+                        (0x0003, "dhcp", dt::BOOL),
+                        (0x0004, "enabled", dt::BOOL),
+                        (0x0005, "ssid", dt::CHAR_STR),
+                        (0x0006, "password", dt::CHAR_STR),
+                        (0x0007, "staticIp", dt::CHAR_STR),
+                        (0x0008, "netMask", dt::CHAR_STR),
+                        (0x0009, "gateway", dt::CHAR_STR),
+                        (0x000a, "nameServer", dt::CHAR_STR),
+                    ],
+                ),
+            ],
+            ..Default::default()
+        }
+    }
+
+    /// An action on Shelly's endpoint with Shelly's profile (`SHELLY_OPTIONS`).
+    fn shelly(action: ZclAction) -> Action {
+        Action::WithProfile {
+            profile: PROFILE,
+            action: Box::new(action),
+        }
+    }
+
+    fn write(cluster: &str, attributes: Vec<(&str, Json)>) -> Action {
+        shelly(ZclAction::Write {
+            endpoint: Some(ENDPOINT),
+            cluster: cluster.into(),
+            attributes: attributes
+                .into_iter()
+                .map(|(a, v)| (a.to_string(), None, v))
+                .collect(),
+            manufacturer_code: None,
+            disable_response: false,
+        })
+    }
+
+    fn read(cluster: &str, attributes: &[&str]) -> Action {
+        shelly(ZclAction::Read {
+            endpoint: Some(ENDPOINT),
+            cluster: cluster.into(),
+            attributes: attributes.iter().map(|a| (*a).to_string()).collect(),
+            manufacturer_code: None,
+        })
+    }
+
+    /// `shellyRpcSend`: a JSON-RPC call written to the RPC cluster (`txCtl` = length, then
+    /// `data` in 40 character chunks). The firmware cannot answer over Zigbee, so it is send only.
+    pub fn rpc_send(method: &str, params: &Json) -> Vec<Action> {
+        let mut command = Map::new();
+        command.insert("id".into(), json!(1));
+        command.insert("method".into(), json!(method));
+        if !params.is_null() {
+            command.insert("params".into(), params.clone());
+        }
+        let message = Json::Object(command).to_string();
+        // JavaScript string length / substring work on UTF-16 code units
+        let units: Vec<u16> = message.encode_utf16().collect();
+        let mut actions = vec![write(RPC_CLUSTER, vec![("txCtl", json!(units.len()))])];
+        for chunk in units.chunks(RPC_CHUNK) {
+            actions.push(write(
+                RPC_CLUSTER,
+                vec![("data", json!(String::from_utf16_lossy(chunk)))],
+            ));
+        }
+        actions
+    }
+
+    /// The Wi-Fi state read through the setup cluster (`refresh` without RPC reads): failures
+    /// leave the previous state unchanged.
+    fn refresh() -> Vec<Action> {
+        [
+            write(WIFI_CLUSTER, vec![("actionCode", json!(0))]),
+            read(WIFI_CLUSTER, &["status", "ip", "enabled", "dhcp", "ssid"]),
+            read(WIFI_CLUSTER, &["staticIp", "netMask"]),
+            read(WIFI_CLUSTER, &["gateway", "nameServer"]),
+        ]
+        .into_iter()
+        .map(|a| Action::Optional(Box::new(a)))
+        .collect()
+    }
+
+    fn truthy(v: &Json) -> bool {
+        v.as_bool().unwrap_or_else(|| v.as_f64() == Some(1.0))
+    }
+
+    /// `shellyModernExtend.shellyWiFiSetup()`
+    pub fn wifi_setup() -> Extend {
+        let exposes = vec![
+            Expose::text("wifi_status", access::STATE_GET)
+                .with_label("Wi-Fi status")
+                .with_description("Current connection status")
+                .with_category("diagnostic"),
+            Expose::text("ip_address", access::STATE_GET)
+                .with_label("IP address")
+                .with_description("IP address currently assigned to the device")
+                .with_category("diagnostic"),
+            Expose::binary("dhcp_enabled", access::STATE_GET, json!(true), json!(false))
+                .with_label("DHCP enabled")
+                .with_description(
+                    "Indicates whether DHCP is used to automatically assign network settings",
+                )
+                .with_category("diagnostic"),
+            Expose::composite("wifi_config", "wifi_config", access::ALL)
+                .with_feature(
+                    Expose::binary("enabled", access::STATE_SET, json!(true), json!(false))
+                        .with_label("Wi-Fi enabled")
+                        .with_description("Enable/disable Wi-Fi connectivity"),
+                )
+                .with_feature(
+                    Expose::text("ssid", access::STATE_SET)
+                        .with_label("Network")
+                        .with_description("Name (SSID) of the Wi-Fi network to connect to"),
+                )
+                .with_feature(
+                    Expose::text("password", access::SET)
+                        .with_label("Password")
+                        .with_description("Password for the selected Wi-Fi network"),
+                )
+                .with_feature(
+                    Expose::text("static_ip", access::STATE_SET)
+                        .with_label("IPv4 address")
+                        .with_description(
+                            "Manually assigned IP address (used when DHCP is disabled)",
+                        ),
+                )
+                .with_feature(
+                    Expose::text("net_mask", access::STATE_SET)
+                        .with_label("Network mask")
+                        .with_description("Subnet mask for the static IP configuration"),
+                )
+                .with_feature(
+                    Expose::text("gateway", access::STATE_SET)
+                        .with_label("Gateway")
+                        .with_description("Default gateway address for static IP configuration"),
+                )
+                .with_feature(
+                    Expose::text("name_server", access::STATE_SET)
+                        .with_label("DNS")
+                        .with_description("Name server address for static IP configuration"),
+                )
+                .with_label("Wi-Fi Configuration")
+                .with_category("config"),
+        ];
+        let from_zigbee = vec![fz(
+            WIFI_CLUSTER,
+            &["attributeReport", "readResponse"],
+            vec![],
+            Arc::new(|msg, meta| {
+                let d = &msg.data;
+                let mut state = Payload::new();
+                let mut wifi = Map::new();
+                if let Some(v) = d.get("status") {
+                    state.insert("wifi_status".into(), v.clone());
+                }
+                if let Some(v) = d.get("ip") {
+                    state.insert("ip_address".into(), v.clone());
+                }
+                if let Some(v) = d.get("dhcp") {
+                    state.insert("dhcp_enabled".into(), json!(truthy(v)));
+                }
+                if let Some(v) = d.get("enabled") {
+                    wifi.insert("enabled".into(), json!(truthy(v)));
+                }
+                if let Some(reported) = d
+                    .get("ssid")
+                    .and_then(Json::as_str)
+                    .filter(|s| !s.is_empty())
+                {
+                    // the setup cluster may report a shortened SSID: complete it from the option
+                    // or the SSID known before (herdsman caches it in the device meta)
+                    let known = meta
+                        .options
+                        .get("shelly_wifi_ssid")
+                        .and_then(Json::as_str)
+                        .filter(|s| !s.is_empty())
+                        .or_else(|| {
+                            meta.state
+                                .get("wifi_config")
+                                .and_then(|w| w.get("ssid"))
+                                .and_then(Json::as_str)
+                        });
+                    let ssid = match known {
+                        Some(k) if k.starts_with(reported) => k,
+                        _ => reported,
+                    };
+                    wifi.insert("ssid".into(), json!(ssid));
+                }
+                for (attr, key) in [
+                    ("staticIp", "static_ip"),
+                    ("netMask", "net_mask"),
+                    ("gateway", "gateway"),
+                    ("nameServer", "name_server"),
+                ] {
+                    if let Some(v) = d.get(attr) {
+                        // an empty value clears the setting (herdsman drops it as undefined)
+                        let v = if v.as_str() == Some("") {
+                            Json::Null
+                        } else {
+                            v.clone()
+                        };
+                        wifi.insert(key.into(), v);
+                    }
+                }
+                if !wifi.is_empty() {
+                    state.insert("wifi_config".into(), Json::Object(wifi));
+                }
+                Some(state)
+            }),
+        )];
+        let get = || GetImpl::Native(Arc::new(|_, _| Ok(refresh())));
+        let to_zigbee = vec![
+            ToZigbee {
+                endpoints: None,
+                keys: vec![
+                    "wifi_status".into(),
+                    "ip_address".into(),
+                    "dhcp_enabled".into(),
+                ],
+                options: vec![],
+                set: None,
+                get: Some(get()),
+            },
+            ToZigbee {
+                endpoints: None,
+                keys: vec!["wifi_config".into()],
+                options: vec![],
+                set: Some(SetImpl::Native(Arc::new(|_, value, _| Ok(set_wifi(value))))),
+                get: Some(get()),
+            },
+        ];
+        let options = vec![
+            Expose::text("shelly_wifi_ssid", access::SET).with_description(
+                "Full Wi-Fi SSID to use when the Shelly Wi-Fi setup cluster reports a shortened network name",
+            ),
+        ];
+        Extend {
+            exposes,
+            from_zigbee,
+            to_zigbee,
+            configure: refresh(),
+            options,
+            ..Default::default()
+        }
+    }
+
+    /// `wifi_config` convertSet: stage only the fields given (ssid / password never empty),
+    /// write them in herdsman's groups, then apply with `actionCode` 1.
+    fn set_wifi(value: &Json) -> SetResult {
+        let text = |k: &str| value.get(k).and_then(Json::as_str);
+        let mut staged: Vec<(&str, &str, Json)> = vec![];
+        if let Some(b) = value.get("enabled").and_then(Json::as_bool) {
+            staged.push(("enabled", "enabled", json!(b)));
+        }
+        if let Some(s) = text("ssid").filter(|s| !s.is_empty()) {
+            staged.push(("ssid", "ssid", json!(s)));
+        }
+        if let Some(s) = text("password").filter(|s| !s.is_empty()) {
+            staged.push(("password", "password", json!(s)));
+        }
+        for (key, attr) in [
+            ("static_ip", "staticIp"),
+            ("net_mask", "netMask"),
+            ("gateway", "gateway"),
+            ("name_server", "nameServer"),
+        ] {
+            if let Some(s) = text(key) {
+                staged.push((attr, key, json!(s)));
+            }
+        }
+        if staged.is_empty() {
+            return SetResult {
+                actions: vec![],
+                state: Payload::new(),
+            };
+        }
+        let groups: [&[&str]; 4] = [
+            &["enabled", "ssid"],
+            &["password"],
+            &["staticIp", "netMask"],
+            &["gateway", "nameServer"],
+        ];
+        let mut actions = vec![];
+        for group in groups {
+            let attrs: Vec<(&str, Json)> = group
+                .iter()
+                .filter_map(|a| {
+                    staged
+                        .iter()
+                        .find(|s| s.0 == *a)
+                        .map(|s| (s.0, s.2.clone()))
+                })
+                .collect();
+            if !attrs.is_empty() {
+                actions.push(write(WIFI_CLUSTER, attrs));
+            }
+        }
+        actions.push(write(WIFI_CLUSTER, vec![("actionCode", json!(1))]));
+        // optimistic state: what was written, the password stays write only
+        let written: Map<String, Json> = staged
+            .iter()
+            .filter(|s| s.0 != "password")
+            .map(|s| (s.1.to_string(), s.2.clone()))
+            .collect();
+        SetResult {
+            actions,
+            state: Payload::from_iter([("wifi_config".to_string(), Json::Object(written))]),
+        }
+    }
+
+    // --- switch inputs and RPC settings (Gen4 switches, i4, Power strip) ------------------------
+
+    const WRITE_ONLY: &str =
+        "The device cannot report this back over Zigbee, so it shows what was last set from here";
+
+    /// `shellyInputNumber`: the input (`swN` -> N) a message came from, from the endpoint names.
+    fn input_number(msg: &ZclMessage, meta: &Meta) -> Option<u32> {
+        meta.endpoints
+            .resolve(Some(meta.device))
+            .into_iter()
+            .find_map(|(name, id)| {
+                let n = name.strip_prefix("sw")?;
+                if id != msg.endpoint || n.is_empty() || !n.bytes().all(|b| b.is_ascii_digit()) {
+                    return None;
+                }
+                n.parse().ok()
+            })
+    }
+
+    fn action(value: String) -> Payload {
+        Payload::from_iter([("action".to_string(), json!(value))])
+    }
+
+    /// `fzLocal.switch_inputs_events` (`only_first`: `one_switch_input_events`)
+    pub fn fz_switch_inputs_events(only_first: bool) -> FromZigbee {
+        fz(
+            "genOnOff",
+            &["commandOn", "commandOff", "commandToggle"],
+            vec![],
+            Arc::new(move |msg, meta| {
+                if super::msg_processed(msg, meta) {
+                    return None;
+                }
+                let input = input_number(msg, meta)?;
+                if only_first && input != 1 {
+                    return None;
+                }
+                let event = match msg.msg_type.as_str() {
+                    "commandOn" => "on",
+                    "commandOff" => "off",
+                    _ => "toggle",
+                };
+                Some(action(format!("input_{input}_{event}")))
+            }),
+        )
+    }
+
+    /// `fzLocal.switch_inputs_scene_events` (`only_first`: `one_switch_input_scene_events`)
+    pub fn fz_switch_inputs_scene_events(only_first: bool) -> FromZigbee {
+        fz(
+            "genScenes",
+            &["commandRecall"],
+            vec![],
+            Arc::new(move |msg, meta| {
+                if super::msg_processed(msg, meta) {
+                    return None;
+                }
+                let input = input_number(msg, meta)?;
+                if only_first && input != 1 {
+                    return None;
+                }
+                let event = match msg.data.get("sceneid")?.as_u64()? {
+                    1 => "single",
+                    2 => "double",
+                    3 => "triple",
+                    4 | 11 => "hold",
+                    5 => "toggle",
+                    _ => return None,
+                };
+                Some(action(format!("input_{input}_{event}")))
+            }),
+        )
+    }
+
+    /// `fzLocal.switch_input_type`
+    pub fn fz_switch_input_type() -> FromZigbee {
+        fz(
+            "genOnOffSwitchCfg",
+            &super::REPORT,
+            vec![],
+            Arc::new(|msg, meta| {
+                let t = match msg.data.get("switchType")?.as_u64()? {
+                    0 => "toggle",
+                    1 => "momentary",
+                    _ => return None,
+                };
+                Some(Payload::from_iter([(
+                    meta.postfix("switch_type", msg),
+                    json!(t),
+                )]))
+            }),
+        )
+    }
+
+    /// `fzLocal.momentary_toggle_binding`
+    pub fn fz_momentary_toggle_binding() -> FromZigbee {
+        fz(
+            "genOnOffSwitchCfg",
+            &super::REPORT,
+            vec![],
+            Arc::new(|msg, meta| {
+                let actions = msg.data.get("switchActions")?;
+                let v = if actions.as_f64() == Some(2.0) {
+                    "ON"
+                } else {
+                    "OFF"
+                };
+                Some(Payload::from_iter([(
+                    meta.postfix("momentary_toggle_binding", msg),
+                    json!(v),
+                )]))
+            }),
+        )
+    }
+
+    fn require_rpc_endpoint(meta: &Meta) -> Result<()> {
+        if !meta.device.ep_list.contains(&ENDPOINT) {
+            anyhow::bail!("Shelly RPC endpoint {ENDPOINT} not found");
+        }
+        Ok(())
+    }
+
+    /// `tzLocal.switch_input_type`: the firmware has `switchType` read only, so the input type
+    /// is set with `Input.SetConfig` over RPC (input `swN` is RPC id N - 1).
+    pub fn tz_switch_input_type() -> ToZigbee {
+        ToZigbee {
+            keys: vec!["switch_type".into()],
+            set: Some(SetImpl::Native(Arc::new(|key, value, meta| {
+                let table = [
+                    ("toggle".to_string(), json!("switch")),
+                    ("momentary".to_string(), json!("button")),
+                ];
+                let shelly_type = super::lookup(value, &table)?.clone();
+                require_rpc_endpoint(meta)?;
+                // Number(meta.endpoint_name?.replace("sw", "") ?? "1") - 1
+                let id = meta
+                    .endpoint_name
+                    .map_or("1".to_string(), |n| n.replacen("sw", "", 1))
+                    .parse::<f64>()
+                    .map_or(Json::Null, |n| super::number_json(n - 1.0));
+                Ok(SetResult {
+                    actions: rpc_send(
+                        "Input.SetConfig",
+                        &json!({"id": id, "config": {"type": shelly_type}}),
+                    ),
+                    state: Payload::from_iter([(key.to_string(), value.clone())]),
+                })
+            }))),
+            get: Some(GetImpl::Native(Arc::new(|_, _| {
+                Ok(vec![super::read("genOnOffSwitchCfg", &["switchType"])])
+            }))),
+            ..Default::default()
+        }
+    }
+
+    /// `tzLocal.momentary_toggle_binding`: needs the input in momentary mode (read first).
+    pub fn tz_momentary_toggle_binding() -> ToZigbee {
+        ToZigbee {
+            keys: vec!["momentary_toggle_binding".into()],
+            set: Some(SetImpl::Native(Arc::new(|key, value, _| {
+                let on = match value.as_str() {
+                    Some("ON") => true,
+                    Some("OFF") => false,
+                    _ => anyhow::bail!("'{value}' not allowed, expected one of: ON, OFF"),
+                };
+                let read = ZclAction::Read {
+                    endpoint: None,
+                    cluster: "genOnOffSwitchCfg".into(),
+                    attributes: vec!["switchType".into()],
+                    manufacturer_code: None,
+                };
+                Ok(SetResult {
+                    actions: vec![
+                        Action::ExpectRead {
+                            action: Box::new(read),
+                            attribute: "switchType".into(),
+                            value: json!(1),
+                            error: "Momentary toggle binding requires the input to use the momentary switch type".into(),
+                        },
+                        super::write(
+                            "genOnOffSwitchCfg",
+                            "switchActions",
+                            json!(if on { 2 } else { 0 }),
+                        ),
+                    ],
+                    state: Payload::from_iter([(key.to_string(), value.clone())]),
+                })
+            }))),
+            get: Some(GetImpl::Native(Arc::new(|_, _| {
+                Ok(vec![super::read("genOnOffSwitchCfg", &["switchActions"])])
+            }))),
+            ..Default::default()
+        }
+    }
+
+    /// The `switch_mode` exposes of the input mode features: one per input endpoint the device
+    /// has, only on a real device with the RPC endpoint.
+    fn switch_mode_exposes(
+        endpoints: Vec<(&'static str, u8)>,
+        values: &'static [&'static str],
+    ) -> NativeExposes {
+        Arc::new(move |device| {
+            let Some(d) = device.filter(|d| d.ep_list.contains(&ENDPOINT)) else {
+                return vec![];
+            };
+            endpoints
+                .iter()
+                .filter(|(_, ep)| d.ep_list.contains(ep))
+                .map(|(name, _)| {
+                    Expose::enumeration(
+                        "switch_mode",
+                        access::STATE_SET,
+                        values.iter().map(|v| json!(v)).collect(),
+                    )
+                    .with_description(&format!("Switch input mode. {WRITE_ONLY}"))
+                    .with_category("config")
+                    .with_endpoint(name)
+                })
+                .collect()
+        })
+    }
+
+    /// `tz` of `switch_mode`: `Switch.SetConfig` with `in_mode` for the RPC switch `id(meta)`.
+    fn tz_switch_mode(id: fn(&Meta) -> i64) -> ToZigbee {
+        ToZigbee {
+            keys: vec!["switch_mode".into()],
+            set: Some(SetImpl::Native(Arc::new(move |key, value, meta| {
+                require_rpc_endpoint(meta)?;
+                Ok(SetResult {
+                    actions: rpc_send(
+                        "Switch.SetConfig",
+                        &json!({"id": id(meta), "config": {"in_mode": value}}),
+                    ),
+                    state: Payload::from_iter([(key.to_string(), value.clone())]),
+                })
+            }))),
+            ..Default::default()
+        }
+    }
+
+    fn percentage(name: &str, label: &str) -> Expose {
+        Expose::numeric(name, access::STATE_SET)
+            .with_value_min(json!(0))
+            .with_value_max(json!(100))
+            .with_value_step(json!(1))
+            .with_label(label)
+            .with_unit("%")
+    }
+
+    /// An RPC setting without optimistic state (`POWERSTRIP_UI.SetConfig`).
+    fn tz_rpc(key: &str, params: fn(&Json) -> Result<Json>) -> ToZigbee {
+        ToZigbee {
+            keys: vec![key.into()],
+            set: Some(SetImpl::Native(Arc::new(move |_, value, _| {
+                Ok(SetResult {
+                    actions: rpc_send("POWERSTRIP_UI.SetConfig", &params(value)?),
+                    state: Payload::new(),
+                })
+            }))),
+            ..Default::default()
+        }
+    }
+
+    fn object(value: &Json) -> Result<&Map<String, Json>> {
+        value
+            .as_object()
+            .ok_or_else(|| anyhow::anyhow!("Value '{value}' is not an object"))
+    }
+
+    /// `value.<key> ?? 0`
+    fn or_zero(v: &Map<String, Json>, key: &str) -> Json {
+        v.get(key)
+            .filter(|v| !v.is_null())
+            .cloned()
+            .unwrap_or(json!(0))
+    }
+
+    /// An object from `(key, value)` pairs; absent values are left out (`JSON.stringify` drops
+    /// `undefined`).
+    fn defined(pairs: &[(&str, Option<&Json>)]) -> Json {
+        Json::Object(
+            pairs
+                .iter()
+                .filter_map(|(k, v)| v.map(|v| ((*k).to_string(), v.clone())))
+                .collect(),
+        )
+    }
+
+    fn validate_time(value: Option<&Json>) -> Result<()> {
+        let s = value.and_then(Json::as_str).unwrap_or_default();
+        let b = s.as_bytes();
+        let ok = b.len() == 5
+            && b[2] == b':'
+            && matches!(
+                (b[0], b[1]),
+                (b'0' | b'1', b'0'..=b'9') | (b'2', b'0'..=b'3')
+            )
+            && matches!((b[3], b[4]), (b'0'..=b'5', b'0'..=b'9'));
+        if !ok {
+            let shown = value.map_or("undefined".to_string(), |v| {
+                v.as_str().map_or_else(|| v.to_string(), String::from)
+            });
+            anyhow::bail!("Invalid time \"{shown}\"");
+        }
+        Ok(())
+    }
+
+    /// The `PowerstripUI` feature: LED rings and socket buttons, written over RPC.
+    fn powerstrip_ui(exposes: &mut Vec<Expose>, to_zigbee: &mut Vec<ToZigbee>) {
+        exposes.push(
+            Expose::enumeration(
+                "led_mode",
+                access::STATE_SET,
+                vec![json!("off"), json!("switch"), json!("power")],
+            )
+            .with_label("LED Mode")
+            .with_description(&format!(
+                "Controls the behaviour of the LED rings around the sockets. {WRITE_ONLY}"
+            ))
+            .with_category("config"),
+        );
+        let mut colors = Expose::composite("led_colors", "led_colors", access::STATE_SET);
+        for (name, label) in [
+            ("on_r", "Red (on)"),
+            ("on_g", "Green (on)"),
+            ("on_b", "Blue (on)"),
+            ("on_brightness", "Brightness (on)"),
+            ("off_r", "Red (off)"),
+            ("off_g", "Green (off)"),
+            ("off_b", "Blue (off)"),
+            ("off_brightness", "Brightness (off)"),
+        ] {
+            colors = colors.with_feature(percentage(name, label));
+        }
+        exposes.push(
+            colors
+                .with_label("LED colors in 'switch' mode")
+                .with_description(&format!(
+                    "Colors of the LED rings while the LED mode is 'switch'. {WRITE_ONLY}"
+                ))
+                .with_category("config"),
+        );
+        exposes.push(
+            percentage("led_power_brightness", "LED brightness in 'power' mode")
+                .with_description(&format!(
+                    "Brightness of the LED rings while the LED mode is 'power'. {WRITE_ONLY}"
+                ))
+                .with_category("config"),
+        );
+        exposes.push(
+            Expose::composite("led_night_mode", "led_night_mode", access::STATE_SET)
+                .with_feature(Expose::binary(
+                    "enable",
+                    access::STATE_SET,
+                    json!(true),
+                    json!(false),
+                ))
+                .with_feature(percentage("brightness", "Brightness"))
+                .with_feature(
+                    Expose::text("from", access::STATE_SET)
+                        .with_label("Active from")
+                        .with_description("hh:mm"),
+                )
+                .with_feature(
+                    Expose::text("until", access::STATE_SET)
+                        .with_label("Active until")
+                        .with_description("hh:mm"),
+                )
+                .with_label("LED night mode")
+                .with_description(&format!(
+                    "Adjust LED brightness during night time. {WRITE_ONLY}"
+                ))
+                .with_category("config"),
+        );
+        let mut buttons =
+            Expose::composite("buttons_enabled", "buttons_enabled", access::STATE_SET);
+        for id in 0..4 {
+            buttons = buttons.with_feature(
+                Expose::binary(
+                    &format!("switch_{id}"),
+                    access::STATE_SET,
+                    json!("momentary"),
+                    json!("detached"),
+                )
+                .with_label(&format!("Endpoint: {}", id + 1)),
+            );
+        }
+        exposes.push(
+            buttons
+                .with_label("Buttons enabled")
+                .with_description(&format!(
+                    "Whether each socket button switches its own socket or is detached. {WRITE_ONLY}"
+                ))
+                .with_category("config"),
+        );
+        to_zigbee.push(tz_rpc("led_mode", |v| {
+            Ok(json!({"config": {"leds": {"mode": v}}}))
+        }));
+        to_zigbee.push(tz_rpc("led_colors", |v| {
+            let v = object(v)?;
+            let rgb = |p: &str| {
+                json!([
+                    or_zero(v, &format!("{p}_r")),
+                    or_zero(v, &format!("{p}_g")),
+                    or_zero(v, &format!("{p}_b"))
+                ])
+            };
+            Ok(json!({"config": {"leds": {"colors": {"switch:0": {
+                "on": {"rgb": rgb("on"), "brightness": or_zero(v, "on_brightness")},
+                "off": {"rgb": rgb("off"), "brightness": or_zero(v, "off_brightness")},
+            }}}}}))
+        }));
+        to_zigbee.push(tz_rpc("led_power_brightness", |v| {
+            let brightness = if v.is_null() { json!(0) } else { v.clone() };
+            Ok(json!({"config": {"leds": {"colors": {"power": {"brightness": brightness}}}}}))
+        }));
+        to_zigbee.push(tz_rpc("led_night_mode", |v| {
+            let v = object(v)?;
+            validate_time(v.get("from"))?;
+            validate_time(v.get("until"))?;
+            let night = defined(&[
+                ("enable", v.get("enable")),
+                ("brightness", v.get("brightness")),
+                ("active_between", Some(&json!([v["from"], v["until"]]))),
+            ]);
+            Ok(json!({"config": {"leds": {"night_mode": night}}}))
+        }));
+        to_zigbee.push(tz_rpc("buttons_enabled", |v| {
+            let v = object(v)?;
+            let mut controls = Map::new();
+            for id in 0..4 {
+                controls.insert(
+                    format!("switch:{id}"),
+                    defined(&[("in_mode", v.get(&format!("switch_{id}")))]),
+                );
+            }
+            Ok(json!({"config": {"controls": controls}}))
+        }));
+    }
+
+    /// The `PowerstripPowerOnBehavior` feature: `power_on_behavior` per socket over RPC.
+    fn powerstrip_power_on_behavior(exposes: &mut Vec<Expose>, to_zigbee: &mut Vec<ToZigbee>) {
+        for channel in 1..=4 {
+            exposes.push(
+                Expose::enumeration(
+                    "power_on_behavior",
+                    access::STATE_SET,
+                    ["off", "on", "previous", "match_input"]
+                        .iter()
+                        .map(|v| json!(v))
+                        .collect(),
+                )
+                .with_description(
+                    "Behavior of the socket after a power outage. 'previous' restores the last known state.",
+                )
+                .with_category("config")
+                .with_endpoint(&channel.to_string()),
+            );
+        }
+        to_zigbee.push(ToZigbee {
+            keys: vec!["power_on_behavior".into()],
+            set: Some(SetImpl::Native(Arc::new(|key, value, meta| {
+                let Some(v) = value.as_str() else {
+                    anyhow::bail!("'{key}' is not a string, got '{value}'");
+                };
+                let Some(name) = meta.endpoint_name else {
+                    anyhow::bail!("'endpoint_name' is not a string, got 'undefined'");
+                };
+                require_rpc_endpoint(meta)?;
+                let id = name
+                    .parse::<f64>()
+                    .map_or(Json::Null, |n| super::number_json(n - 1.0));
+                let initial = if v == "previous" { "restore_last" } else { v };
+                Ok(SetResult {
+                    actions: rpc_send(
+                        "Switch.SetConfig",
+                        &json!({"id": id, "config": {"initial_state": initial}}),
+                    ),
+                    state: Payload::from_iter([(key.to_string(), value.clone())]),
+                })
+            }))),
+            ..Default::default()
+        });
+    }
+
+    /// `shellyModernExtend.shellyRPCSetup(features)` for the features of the supported devices:
+    /// `1LInputMode`, `1PMInputMode`, `2PMSwitchInputMode`, `PowerstripUI`,
+    /// `PowerstripPowerOnBehavior`. Settings are written over RPC; the firmware cannot report
+    /// them back.
+    pub fn rpc_setup(features: &[String]) -> Result<Extend> {
+        const MODES: &[&str] = &[
+            "momentary",
+            "follow",
+            "flip",
+            "detached",
+            "cycle",
+            "activate",
+        ];
+        let has = |f: &str| features.iter().any(|x| x == f);
+        if let Some(f) = features.iter().find(|f| {
+            ![
+                "1LInputMode",
+                "1PMInputMode",
+                "2PMSwitchInputMode",
+                "PowerstripUI",
+                "PowerstripPowerOnBehavior",
+            ]
+            .contains(&f.as_str())
+        }) {
+            anyhow::bail!("shelly::rpc_setup: feature '{f}' is not supported");
+        }
+        let (mut exposes, mut to_zigbee, mut dynamic_exposes) = (vec![], vec![], vec![]);
+        if has("PowerstripUI") {
+            powerstrip_ui(&mut exposes, &mut to_zigbee);
+        }
+        if has("PowerstripPowerOnBehavior") {
+            powerstrip_power_on_behavior(&mut exposes, &mut to_zigbee);
+        }
+        if has("2PMSwitchInputMode") {
+            dynamic_exposes.push(switch_mode_exposes(vec![("sw1", 3), ("sw2", 4)], MODES));
+            to_zigbee.push(tz_switch_mode(|m| {
+                i64::from(m.endpoint_name != Some("sw1"))
+            }));
+        }
+        if has("1PMInputMode") {
+            dynamic_exposes.push(switch_mode_exposes(vec![("sw1", 2)], MODES));
+            to_zigbee.push(tz_switch_mode(|_| 0));
+        }
+        if has("1LInputMode") {
+            // SW2 is permanently detached: only SW1 drives the relay, with fewer modes
+            dynamic_exposes.push(switch_mode_exposes(vec![("sw1", 2)], &MODES[..4]));
+            to_zigbee.push(tz_switch_mode(|_| 0));
+        }
+        Ok(Extend {
+            exposes,
+            to_zigbee,
+            dynamic_exposes,
+            ..Default::default()
+        })
+    }
+}
+
 pub mod sonoff {
     use std::sync::Arc;
 
@@ -1875,6 +3074,7 @@ pub mod sonoff {
             manufacturer_code: None,
         });
         let to_zigbee = vec![ToZigbee {
+            endpoints: None,
             keys: vec!["external_trigger_mode".into()],
             options: vec![],
             set: Some(SetImpl::Native(Arc::new(|key, value, _| {
@@ -1929,6 +3129,7 @@ pub mod sonoff {
                     .with_value_toggle(json!("ON")),
             );
         let to_zigbee = vec![ToZigbee {
+            endpoints: None,
             keys: vec!["inching_control_set".into()],
             options: vec![],
             set: Some(SetImpl::Native(Arc::new(|key, value, _| {
@@ -2009,7 +3210,11 @@ pub mod sonoff {
     pub fn external_switch_actions(version: &str, model_id: Option<&str>) -> Extend {
         let (v1, m1) = (version.to_string(), model_id.map(String::from));
         let (v2, m2) = (v1.clone(), m1.clone());
-        let exposes = Arc::new(move |device: &DeviceRecord| {
+        let exposes = Arc::new(move |device: Option<&DeviceRecord>| {
+            // nothing for herdsman's dummy device (as before endpoints were supported)
+            let Some(device) = device else {
+                return vec![];
+            };
             let mut actions = vec![json!("toggle")];
             if firmware_at_least(device, &v1, m1.as_deref()) {
                 actions.extend(ACTIONS.iter().map(|(_, a)| json!(a)));

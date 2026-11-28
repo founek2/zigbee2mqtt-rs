@@ -407,6 +407,16 @@ impl<C: DeviceIo> Ota<C> {
                 "latest_release_notes": keep("latest_release_notes"),
             }),
         };
+        // `#removeProgressAndRemainingFromState`: the cached state is merged deeply, so a
+        // finished / checked / aborted update must drop the progress explicitly
+        if progress.is_none() {
+            self.io.edit_state(ieee, |s| {
+                if let Some(Json::Object(u)) = s.get_mut("update") {
+                    u.remove("progress");
+                    u.remove("remaining");
+                }
+            });
+        }
         if let Some(p) = progress {
             update["progress"] = crate::devices::number_json(p);
         }

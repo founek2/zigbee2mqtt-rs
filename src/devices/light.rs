@@ -683,6 +683,7 @@ fn onoff_brightness_set(lm: LightMeta, meta: &Meta) -> Result<SetResult> {
 /// (Tuya TS0505B: transition 0 behaves like 1 s, a transition to off overrides a later on).
 pub fn tz_light_onoff_brightness(lm: LightMeta, transition_fix: bool) -> ToZigbee {
     ToZigbee {
+        endpoints: None,
         keys: [
             "state",
             "brightness",
@@ -738,6 +739,7 @@ pub fn tz_light_onoff_brightness(lm: LightMeta, transition_fix: bool) -> ToZigbe
 
 fn ignore(key: &str) -> ToZigbee {
     ToZigbee {
+        endpoints: None,
         keys: vec![key.into()],
         options: vec![],
         set: Some(SetImpl::Native(Arc::new(
@@ -753,6 +755,7 @@ fn set_only(
     f: impl Fn(&str, &Json, &Meta) -> Result<SetResult> + Send + Sync + 'static,
 ) -> ToZigbee {
     ToZigbee {
+        endpoints: None,
         keys: keys.iter().map(|k| (*k).to_string()).collect(),
         options,
         set: Some(SetImpl::Native(Arc::new(f))),
@@ -1048,6 +1051,7 @@ fn tz_color(lm: LightMeta, color: bool, color_temp: bool) -> ToZigbee {
         keys.extend(["color_temp".to_string(), "color_temp_percent".to_string()]);
     }
     ToZigbee {
+        endpoints: None,
         keys,
         options: vec![presets::color_sync(), presets::transition()],
         set: Some(SetImpl::Native(Arc::new(
@@ -1071,6 +1075,7 @@ fn tz_color(lm: LightMeta, color: bool, color_temp: bool) -> ToZigbee {
 
 fn tz_color_mode() -> ToZigbee {
     ToZigbee {
+        endpoints: None,
         keys: vec!["color_mode".into()],
         options: vec![],
         set: None,
@@ -1082,6 +1087,7 @@ fn tz_color_mode() -> ToZigbee {
 
 fn tz_color_options() -> ToZigbee {
     ToZigbee {
+        endpoints: None,
         keys: vec!["color_options".into()],
         options: vec![],
         set: Some(SetImpl::Native(Arc::new(|key, value, _| {
@@ -1216,6 +1222,7 @@ fn tz_colortemp_step() -> ToZigbee {
 /// `tz.light_colortemp_startup`
 fn tz_colortemp_startup() -> ToZigbee {
     ToZigbee {
+        endpoints: None,
         keys: vec!["color_temp_startup".into()],
         options: vec![],
         set: Some(SetImpl::Native(Arc::new(|key, value, meta| {
@@ -1390,9 +1397,12 @@ fn fz_native(
 fn fz_brightness() -> FromZigbee {
     fz_native(
         "genLevelCtrl",
-        |msg, _| {
+        |msg, meta| {
             let v = msg.data.get("currentLevel")?;
-            Some(Payload::from_iter([("brightness".to_string(), v.clone())]))
+            Some(Payload::from_iter([(
+                meta.postfix("brightness", msg),
+                v.clone(),
+            )]))
         },
         vec![],
     )

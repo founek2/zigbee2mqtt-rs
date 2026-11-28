@@ -316,3 +316,77 @@ async fn ota_check_and_update_end_to_end() {
     assert!(update.get("progress").is_none());
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// A Shelly Power strip 4 Gen4 with sockets on endpoints 1-3 (each with genOnOff).
+fn power_strip(ieee: u64) -> SimDevice {
+    let mut d = SimDevice::plug(SimIeee(ieee));
+    let basic = d.endpoints[0].servers.get_mut(&0x0000).unwrap();
+    basic.insert(0x0004, Value::string("Shelly"));
+    basic.insert(0x0005, Value::string("Power Strip"));
+    for id in [2, 3] {
+        let mut ep = d.endpoints[0].clone();
+        ep.endpoint = id;
+        ep.servers.retain(|cluster, _| *cluster == 0x0006);
+        d.endpoints.push(ep);
+    }
+    d
+}
+
+/// Multi endpoint end to end: configure sets up genOnOff reporting on every socket, `state_2`
+/// and `<device>/3/set` reach endpoints 2 / 3, and the reports come back with the endpoint name.
+#[tokio::test]
+async fn multi_endpoint_set_and_reports_end_to_end() {
+    const DEVICE: u64 = 0x0012_4b00_bbbb_0001;
+    const IEEE: &str = "0x00124b00bbbb0001";
+    let dir = temp_dir("znp-multi-endpoint");
+    let sim = znp(vec![power_strip(DEVICE)]);
+    let (adapter, events) = start(&sim, config(), &dir.join("coordinator_backup.json")).await;
+    let c = controller(Box::new(adapter), events, &dir);
+    c.permit_join(60).await.unwrap();
+    let record = interviewed(&c, IEEE).await;
+    assert_eq!(record.ep_list, vec![1, 2, 3]);
+    let def = c.definition_for(&record).expect("S4PL-00416EU");
+    assert_eq!(def.model, "S4PL-00416EU");
+
+    // m.onOff configure: bind + reporting of onOff on each endpoint with genOnOff
+    let reporting = wait_for(5, || {
+        let r = sim.snapshot().reporting;
+        [1u8, 2, 3]
+            .iter()
+            .all(|ep| r.contains(&(SimIeee(DEVICE), *ep, 0x0006, 0x0000)))
+            .then_some(r)
+    })
+    .await;
+    assert!(reporting.is_some(), "{:?}", sim.snapshot().reporting);
+
+    // toggle has no optimistic state without a known one: `state_2` can only come from the
+    // report of endpoint 2
+    let toggle = serde_json::Map::from_iter([("state_2".to_string(), serde_json::json!("TOGGLE"))]);
+    c.set_on(IEEE, None, toggle).await.unwrap();
+    let state = wait_for(5, || {
+        let s = c.state(IEEE);
+        (s.get("state_2") == Some(&serde_json::json!("ON"))).then_some(s)
+    })
+    .await
+    .expect("state_2 reported");
+    assert!(
+        !state.contains_key("state") && !state.contains_key("state_3"),
+        "{state:?}"
+    );
+
+    // `<device>/3/set` with a plain `state`
+    let toggle = serde_json::Map::from_iter([("state".to_string(), serde_json::json!("TOGGLE"))]);
+    c.set_on(IEEE, Some("3"), toggle).await.unwrap();
+    let state = wait_for(5, || {
+        let s = c.state(IEEE);
+        (s.get("state_3") == Some(&serde_json::json!("ON"))).then_some(s)
+    })
+    .await
+    .expect("state_3 reported");
+    assert_eq!(state.get("state_2"), Some(&serde_json::json!("ON")));
+    assert!(!state.contains_key("state"), "{state:?}");
+
+    // an endpoint the device does not have
+    let on = serde_json::Map::from_iter([("state".to_string(), serde_json::json!("ON"))]);
+    assert!(c.set_on(IEEE, Some("9"), on).await.is_err());
+}

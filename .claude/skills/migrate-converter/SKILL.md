@@ -118,7 +118,8 @@ deliberately kept), say so in the script's header comment and in your summary.
 `--model-id` / `--manufacturer` pick the device to match when the defaults (first zigbee model /
 fingerprint) aren't the one you ported. `--dir <path>` compares a script outside `devices/`.
 Definitions with `exposes_are_dynamic` are compared for a device without endpoints or firmware,
-so check the device-dependent parts by reasoning.
+so check the device-dependent parts by reasoning (and with a test on a device with endpoints). A
+definition matching only by fingerprint endpoints is looked up by its model.
 
 Matching exposes don't prove the converters right. Add a test to `src/devices/tests.rs` next to
 the existing device tests (`snzb02ld_custom_cluster_numeric_and_enum`, `qt06_2_tuya_datapoints`,

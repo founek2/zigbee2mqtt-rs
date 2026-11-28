@@ -77,6 +77,14 @@ pub static CLUSTERS: &[Cluster] = &[
         ],
     },
     Cluster {
+        id: 0x0007,
+        name: "genOnOffSwitchCfg",
+        attributes: attrs![
+            (0x0000, "switchType", dt::ENUM8),
+            (0x0010, "switchActions", dt::ENUM8)
+        ],
+    },
+    Cluster {
         id: 0x0008,
         name: "genLevelCtrl",
         attributes: attrs![
@@ -146,6 +154,11 @@ pub static CLUSTERS: &[Cluster] = &[
         ],
     },
     Cluster {
+        id: 0x0102,
+        name: "closuresWindowCovering",
+        attributes: &[],
+    },
+    Cluster {
         id: 0x0300,
         name: "lightingColorCtrl",
         attributes: attrs![
@@ -184,6 +197,8 @@ pub static CLUSTERS: &[Cluster] = &[
         name: "haElectricalMeasurement",
         attributes: attrs![
             (0x0300, "acFrequency", dt::UINT16),
+            (0x0400, "acFrequencyMultiplier", dt::UINT16),
+            (0x0401, "acFrequencyDivisor", dt::UINT16),
             (0x0505, "rmsVoltage", dt::UINT16),
             (0x0508, "rmsCurrent", dt::UINT16),
             (0x050b, "activePower", dt::INT16),

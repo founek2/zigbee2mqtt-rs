@@ -215,6 +215,8 @@ impl Controller {
         };
         let empty = Payload::new();
         let meta = Meta {
+            endpoint_name: None,
+            endpoints: &def.endpoints,
             model: &def.model,
             device: &dev,
             options: &options,
@@ -358,6 +360,10 @@ fn parse_cluster_command(cluster: u16, h: &zcl::Header, payload: &[u8]) -> (Stri
         (0x0006, false, 0x00) => "off".into(),
         (0x0006, false, 0x01) => "on".into(),
         (0x0006, false, 0x02) => "toggle".into(),
+        // closuresWindowCovering
+        (0x0102, false, 0x00) => "upOpen".into(),
+        (0x0102, false, 0x01) => "downClose".into(),
+        (0x0102, false, 0x02) => "stop".into(),
         // genScenes (zigbee-herdsman field names)
         (0x0005, false, id @ 0x02..=0x05) => {
             data.insert("groupid".into(), json!(r.u16().unwrap_or_default()));

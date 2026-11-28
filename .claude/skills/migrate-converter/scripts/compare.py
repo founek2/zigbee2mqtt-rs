@@ -28,8 +28,9 @@ def hc_definition(model, model_id, manufacturer):
     return json.loads(out.stdout)
 
 
-def rhai_definition(model_id, manufacturer, devices_dir):
-    env = dict(os.environ, Z2M_DEF_MODEL_ID=model_id)
+def rhai_definition(model, model_id, manufacturer, devices_dir):
+    # Z2M_DEF_MODEL: found by model when no device matches (fingerprints with endpoints)
+    env = dict(os.environ, Z2M_DEF_MODEL_ID=model_id, Z2M_DEF_MODEL=model)
     if manufacturer:
         env["Z2M_DEF_MANUFACTURER"] = manufacturer
     if devices_dir:
@@ -87,7 +88,7 @@ def main():
     manufacturer = a.manufacturer or fp.get("manufacturerName") or base_fp.get("manufacturerName")
     if not model_id:
         sys.exit("no modelID known for this definition, pass --model-id")
-    rhai = rhai_definition(model_id, manufacturer, a.dir)
+    rhai = rhai_definition(a.model, model_id, manufacturer, a.dir)
 
     problems = []
     for key in ["model", "vendor", "description"]:

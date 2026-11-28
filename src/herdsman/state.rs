@@ -175,10 +175,10 @@ impl StateStore {
         let state = self.values.entry(ieee.to_string()).or_default();
         let mut message = state.clone();
         for (key, value) in update {
-            message.insert(key.clone(), value.clone());
+            merge_value(&mut message, &key, value.clone());
             if !is_cache_ignored(&key) {
                 timestamps.insert(key.clone(), now);
-                state.insert(key, value);
+                merge_value(state, &key, value);
             }
         }
         message
@@ -191,6 +191,14 @@ impl StateStore {
     }
 
     /// Changes the state of every device in place.
+    /// Changes the state of one device in place.
+    pub fn edit(&mut self, ieee: &str, f: impl FnOnce(&mut Payload)) {
+        if let Some(state) = self.values.get_mut(ieee) {
+            self.dirty = true;
+            f(state);
+        }
+    }
+
     pub fn edit_all(&mut self, mut f: impl FnMut(&mut Payload)) {
         self.dirty = true;
         self.values.values_mut().for_each(&mut f);
@@ -202,6 +210,20 @@ impl StateStore {
             return Ok(());
         }
         save(&self.path, &self.values, &self.timestamps)
+    }
+}
+
+/// zigbee2mqtt `objectAssignDeep`: objects are merged recursively, arrays and scalars replace.
+fn merge_value(target: &mut Payload, key: &str, value: Json) {
+    match (target.get_mut(key), value) {
+        (Some(Json::Object(existing)), Json::Object(update)) => {
+            for (k, v) in update {
+                merge_value(existing, &k, v);
+            }
+        }
+        (_, value) => {
+            target.insert(key.to_string(), value);
+        }
     }
 }
 
@@ -230,6 +252,25 @@ fn is_cache_ignored(key: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn nested_objects_are_merged_like_zigbee2mqtt() {
+        let dir = std::env::temp_dir().join(format!("z2m-rs-state-deep-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut states = super::StateStore::load(&dir.join("state.json"));
+        let p = |j: serde_json::Value| j.as_object().unwrap().clone();
+        states.merge("0x1", p(serde_json::json!({"wifi_config": {"ssid": "home", "enabled": true}, "list": [1, 2]})), 1);
+        let m = states.merge(
+            "0x1",
+            p(serde_json::json!({"wifi_config": {"static_ip": "10.0.0.2"}, "list": [3]})),
+            2,
+        );
+        assert_eq!(
+            serde_json::Value::Object(m),
+            serde_json::json!({"wifi_config": {"ssid": "home", "enabled": true, "static_ip": "10.0.0.2"}, "list": [3]})
+        );
+    }
+
     #[test]
     fn transient_properties_are_published_but_not_cached() {
         let dir =

@@ -27,14 +27,33 @@ device(#{
     device_type: "Router",                              // m.forceDeviceType({type})
     ota: true,                                          // ota: true, or #{ manufacturer_name, model_id, ota_header_string, hardware_version_min, hardware_version_max }
     exposes: [ ... ],                                   // exposes (static list)
+    device_exposes: [ ... ],                            // exposes: (device, options) => [...] (see 2.)
     options: [ ... ],                                   // options (Expose list)
     extend: [ ... ],                                    // modern extends (native, see 3.)
     from_zigbee: [ ... ],                               // fromZigbee
     to_zigbee: [ ... ],                                 // toZigbee
     configure: [ ... ],                                 // configure: a list of zcl:: actions, run in order
     poll: #{ interval: 1800, option: "x_poll_interval", actions: [ ... ] },   // m.poll / onEvent polling
+    endpoints: [["l1", 1], ["l2", 2]],                  // endpoint: (device) => ({l1: 1, l2: 2})
+    multi_endpoint: true, multi_endpoint_skip: ["power"], // meta.multiEndpoint / multiEndpointSkip
 });
 ```
+
+**Multi-endpoint devices.** `m.deviceEndpoints({endpoints: {l1: 1, l2: 2}, multiEndpointSkip})` →
+`device_endpoints(#{ endpoints: [["l1", 1], ["l2", 2]], multi_endpoint_skip: [...] })` in `extend`
+(or the `endpoints` / `multi_endpoint` keys above for a definition-level `endpoint` + `meta`). Use
+the array form: a map is sorted by name. Shelly's `shellyDeviceEndpoints` (only the endpoints the
+device has) is `shelly::device_endpoints(...)`. With endpoint names:
+
+* fromZigbee: native converters postfix like herdsman (`state_l1`, `power_l2`, `action: "on_3"`);
+  script converters call `postfix_with_endpoint_name("state", msg, meta)` (`msg.endpoint_name` is
+  herdsman's `getEndpointName`).
+* toZigbee: zigbee2mqtt's routing is native. `state_l1` / `<device>/l1/set` reach the converter
+  as key `state` with `meta.endpoint_name == "l1"`, actions without an explicit endpoint go to
+  endpoint 1, and the optimistic state gets `_l1` back. A converter limited to some endpoints
+  (herdsman `{...tz.x, endpoints: [...]}`) has `endpoints: ["l1", "l2"]` in its map.
+* Extends with `endpointNames`: `on_off`, `electricity_meter`, `commands_on_off`,
+  `commands_level_ctrl`, `commands_window_covering` take `endpoint_names: [...]`.
 
 * `tuya.fingerprint("TS0601", ["_TZE200_a", "_TZE200_b"])` → one fingerprint map per manufacturer name.
 * `tuya.whitelabel("Lidl", "HG08007", "desc", ["_TZ3210_x"])` / a `whiteLabel` entry with a fingerprint:
@@ -58,14 +77,24 @@ device(#{
 | `e.binary(name, ea.ALL, "ON", "OFF")` | `e::binary(name, access::ALL, "ON", "OFF")` |
 | `e.enum(name, ea.STATE_SET, ["a", "b"])` | `e::enum_(name, access::STATE_SET, ["a", "b"])` |
 | `e.text(name, ea.STATE)` | `e::text(name, access::STATE)` |
-| `e.action(["single", ...])` | `e::action(["single", ...])` (several `action` exposes are merged into one, appended last, like herdsman) |
+| `e.composite(name, property, ea.ALL).withFeature(f)` | `e::composite(name, property, access::ALL).with_feature(f)` |
+| `e.action(["single", ...])` | `e::action(["single", ...])` (the static `action` exposes are merged into one, appended last, like herdsman; one in `device_exposes` stays in place) |
 | `.withUnit/.withDescription/.withLabel/.withCategory/.withAccess/.withProperty/.withEndpoint/.withValueMin/.withValueMax/.withValueStep` | `.with_unit(...)` etc. (snake_case) |
 | `ea.STATE, SET, GET, STATE_SET, STATE_GET, ALL` | `access::STATE` ... |
 
 Presets missing from `e::` (check `expose_module()` in script.rs) can be built with
 `e::numeric/binary/enum_/text` + `with_*` so the JSON matches. Add a Rust preset only if it is
-needed often. Composite / light / climate / cover exposes come from native extends only (e.g.
-`light(...)`).
+needed often. Composite exposes can be built with `e::composite(...)`. Light / climate / cover exposes come from
+native extends only (e.g. `light(...)`).
+
+**Device dependent exposes** (`exposes: (device, options) => [...]`): `device_exposes: [...]`,
+evaluated per device and placed where herdsman puts the function (before the extends' exposes).
+Entries are exposes or `e::if_endpoints(expose_or_array, [ids])`: included when the device has all
+these endpoints (`device.getEndpoint(id) !== undefined`). `#{ dummy: false }` as third argument
+leaves them out for herdsman's dummy device (`if (utils.isDummyDevice(device)) return []`).
+`shelly::switch_input_exposes(#{ sw1: 2 })` is `shellySwitchInputExposes`. A local modern extend
+with its own exposes / device exposes / converters / configure is `extend(#{ ... })` (same keys
+as a definition) in the `extend` list.
 
 `prepareDefinition` behaviour is reproduced natively: calibration / precision options for
 numeric exposes are added automatically, and `linkquality` is appended. Don't add them by hand.
@@ -85,8 +114,12 @@ numeric exposes are added automatically, and `linkquality` is appended. Don't ad
 | `m.numeric({name, cluster, attribute, unit, valueMin, valueMax, valueStep, scale, precision, ...})` | `numeric(#{ name, cluster, attribute, description, unit, value_min, value_max, value_step, scale, precision, access, entity_category, reporting, manufacturer_code })` |
 | `m.enumLookup({name, cluster, attribute, lookup: {celsius: 0, fahrenheit: 1}, ...})` | `enum_lookup(#{ name, cluster, attribute, description, lookup: [["celsius", 0], ["fahrenheit", 1]], ... })`. Use the array form to keep herdsman's order (a map is sorted by name) |
 | `m.deviceAddCustomCluster("name", {ID: 0xfc11, attributes: {x: {ID: 0x0007, type: Zcl.DataType.UINT16, manufacturerCode}}})` | `custom_cluster("name", 0xfc11, #{ x: #{ id: 0x0007, type: "uint16", manufacturer_code: 0x1286 } })`. Commands aren't supported, see 7 |
-| `m.commandsOnOff({commands: ["on", "off"], bind})` | `commands_on_off(#{ commands: ["on", "off"], bind: true })` (no `endpointNames`; `action_group` isn't set) |
-| `m.commandsLevelCtrl({commands, bind})` | `commands_level_ctrl(#{ commands: ["brightness_step_up", ...], bind: true })` (adds the `simulated_brightness` option; moves aren't simulated) |
+| `m.onOff({endpointNames: ["l1", "l2"]})` | `on_off(#{ endpoint_names: ["l1", "l2"] })` (switch per endpoint, `tz.on_off` limited to them; configure covers every endpoint with genOnOff) |
+| `m.commandsOnOff({commands: ["on", "off"], bind, endpointNames})` | `commands_on_off(#{ commands: ["on", "off"], bind: true, endpoint_names: [...] })` (`action_group` isn't set) |
+| `m.commandsLevelCtrl({commands, bind, endpointNames})` | `commands_level_ctrl(#{ commands: ["brightness_step_up", ...], bind: true, endpoint_names: [...] })` (adds the `simulated_brightness` option; moves aren't simulated) |
+| `m.commandsWindowCovering({commands, bind, endpointNames})` | `commands_window_covering(#{ commands: ["open", "close", "stop"], bind: true, endpoint_names: [...] })` |
+| `m.electricityMeter({producedEnergy, acFrequency, configureReporting, endpointNames, power: {change}})` | `electricity_meter(#{ produced_energy: false, ac_frequency: false, configure_reporting: true, endpoint_names: [...], power: #{ change: 6 } })` (cluster `both`, AC, single phase; reporting change scaled by the device's divisor / multiplier unless forced with `#{ change }` for `power`, `voltage`, `current`, `energy`, `ac_frequency`, `produced_energy`; an object for `ac_frequency` / `produced_energy` enables it; configure covers every endpoint with the cluster) |
+| `m.deviceEndpoints({endpoints, multiEndpointSkip})` | `device_endpoints(#{ endpoints: [["l1", 1]], multi_endpoint_skip: [...] })` (see 1.) |
 | `m.bindCluster({cluster: "genPollCtrl"})` | `bind_cluster("genPollCtrl")` |
 | `m.forcePowerSource({powerSource: "Battery"})` | `force_power_source("Battery")` |
 | `m.quirkCheckinInterval("1_HOUR")` | `quirk_checkin_interval("1_HOUR")` (or seconds) |
@@ -111,6 +144,17 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `zcl::data_type_
 * **SONOFF**: `sonoff::ewelink_cluster()`, `sonoff::CLUSTER` (`customClusterEwelink`),
   `sonoff::MANUFACTURER_CODE`, `sonoff::external_switch_trigger_mode()`,
   `sonoff::inching_control_set()`, `sonoff::external_switch_actions(#{ min_version, model_id })`.
+* **Shelly**: `shelly::custom_clusters()` (RPC 0xFC01 + Wi-Fi setup 0xFC02), `shelly::wifi_setup()`
+  (`wifi_status` / `ip_address` / `dhcp_enabled` / `wifi_config`), `shelly::rpc(method, params)` →
+  actions sending a JSON-RPC call (send only, the firmware can't answer over Zigbee),
+  `shelly::PROFILE` (0xC001), `shelly::ENDPOINT` (239), `shelly::MANUFACTURER_CODE`.
+  `shelly::device_endpoints(#{ sw1: 2 })` (`shellyDeviceEndpoints`),
+  `shelly::switch_input_exposes(#{ sw1: 2 })`, `shelly::rpc_setup(["1LInputMode" | "1PMInputMode" |
+  "2PMSwitchInputMode" | "PowerstripUI" | "PowerstripPowerOnBehavior"])` (`shellyRPCSetup`; other
+  features fail to load), `fzLocal`: `shelly::fz_switch_inputs_events()`,
+  `fz_switch_inputs_scene_events()`, `fz_one_switch_input_events()`,
+  `fz_one_switch_input_scene_events()`, `fz_switch_input_type()`, `fz_momentary_toggle_binding()`;
+  `tzLocal`: `shelly::tz_switch_input_type()`, `tz_momentary_toggle_binding()`.
 * **Lumi / Aqara**: `lumi::MANUFACTURER_CODE`, `lumi::parse_struct(bytes)` (the 0xF7 / 0xFF01
   struct). `lumi.numericAttributes2Payload` is ported per device in Rhai, covering only the keys
   that device reports (`devices/aqara/sp_euc01.rhai`, `devices/aqara/mccgq11lm.rhai`).
@@ -130,8 +174,9 @@ Script fromZigbee: herdsman `convert: (model, msg, publish, options, meta) => {.
    convert: |msg, meta| #{ contact: msg.data.onOff == 0 } }
 ```
 
-* `msg`: `#{ cluster, type, endpoint (number), data, linkquality, tsn }`. Cluster commands arrive as
-  `type: "command<Name>"` with herdsman's field names: genOnOff `commandOn/Off/Toggle`, genScenes
+* `msg`: `#{ cluster, type, endpoint (number), endpoint_name, data, linkquality, tsn }`. Cluster commands arrive as
+  `type: "command<Name>"` with herdsman's field names: genOnOff `commandOn/Off/Toggle`,
+  closuresWindowCovering `commandUpOpen/DownClose/Stop`, genScenes
   `commandRecall/Store/Remove/RemoveAll` (`groupid`, `sceneid`, `transtime`), genLevelCtrl
   `commandMoveToLevel/Move/Step/Stop[WithOnOff]` (`level`, `movemode`, `rate`, `stepmode`,
   `stepsize`, `transtime`), ssIasZone `commandStatusChangeNotification` (`zonestatus`), Tuya
@@ -139,7 +184,8 @@ Script fromZigbee: herdsman `convert: (model, msg, publish, options, meta) => {.
   `parse_cluster_command` (src/herdsman/incoming.rs).
 * `utils.hasAlreadyProcessedMessage(msg, model)` → `if already_processed(msg, meta) { return (); }`. `data` keys are herdsman's
   attribute names, or the numeric id as a string for unknown attributes (`"65281"`).
-* `meta`: `#{ model, options (device options incl. calibration / precision), state (cached state), device: #{ ieee_address, model_id, manufacturer_name } }`.
+* `meta`: `#{ model, options (device options incl. calibration / precision), state (cached state), message, endpoint_name, endpoints (name -> id), multi_endpoint, multi_endpoint_skip, device: #{ ieee_address, model_id, manufacturer_name } }`.
+* `utils.postfixWithEndpointName(value, msg, model, meta)` → `postfix_with_endpoint_name(value, msg, meta)`.
 * Return a map (merged into the state) or `()` for nothing. Calibration / precision is applied
   afterwards (`postProcessConvertedFromZigbeeMessage`), so don't round in the converter unless
   herdsman does.
@@ -155,9 +201,11 @@ becomes
 ```
 
 * `convert_set` may return a map `#{ actions, state }`, an action array, or a single action.
-  Actions run in order after the converter returns, so a converter can't await a response.
-* `meta.state` / `meta.options` as above. `meta.message` (the whole `/set` payload) isn't passed
-  to scripts.
+  Actions run in order after the converter returns, so a converter can't await a response; a
+  check of a read result (`if ((await entity.read(...)).x !== 1) throw`) is
+  `zcl::expect_read(zcl::read(...), "x", 1, "error message")`, which fails the remaining actions.
+* `meta.state` / `meta.options` / `meta.message` (the whole `/set` payload, endpoint names
+  stripped) / `meta.endpoint_name` as above.
 * A key handled by a converter with several keys runs once per message, like zigbee2mqtt.
 
 Reuse logic with plain functions, and build converter maps in functions when several keys share
@@ -168,8 +216,10 @@ functions.
 
 | herdsman | Rhai |
 |---|---|
-| `reporting.bind(ep, coordinatorEndpoint, ["genOnOff", "seMetering"])` | `zcl::bind("genOnOff"), zcl::bind("seMetering")`. On a specific endpoint: `zcl::bind("genOnOff", #{ endpoint: 2 })` (for `for (const endpoint of device.endpoints)` loops, list the endpoints of `m.deviceEndpoints`) |
+| `reporting.bind(ep, coordinatorEndpoint, ["genOnOff", "seMetering"])` | `zcl::bind("genOnOff"), zcl::bind("seMetering")`. On a specific endpoint: `zcl::bind("genOnOff", #{ endpoint: 2 })` |
+| `for (const id of [2, 3]) { const ep = device.getEndpoint(id); if (ep) { await ep.bind(...); ... } }` | `zcl::for_endpoints([2, 3], [zcl::bind("genOnOff"), zcl::read(...)])` (actions without an endpoint run on each endpoint the device has) |
 | `reporting.onOff(ep)` / `ep.configureReporting("genOnOff", [{attribute: "onOff", minimumReportInterval: 0, maximumReportInterval: 3600, reportableChange: 0}])` | `zcl::report("genOnOff", "onOff", 0, 3600, 0)`. Take the numbers from herdsman's `lib/reporting.ts` for the `reporting.*` helpers |
+| `ep.write(cluster, {...}, {profileId: 0xC001})` | add `profile: 0xc001` to the options of `zcl::read/write/command` (Z-Stack then sends from the endpoint registered with that profile) |
 | `ep.read("genBasic", ["modelId"], {manufacturerCode})` | `zcl::read("genBasic", ["modelId"], #{ manufacturer_code: 0x115f, endpoint: 1 })` |
 | `ep.write("manuSpecificLumi", {0x0201: {value: 1, type: 0x10}}, {manufacturerCode, disableResponse})` | `zcl::write("manuSpecificLumi", 0x0201, "bool", 1, #{ manufacturer_code: lumi::MANUFACTURER_CODE, disable_response: true })`. The data type is required: look it up in herdsman's cluster definition (zigbee-herdsman `src/zspec/zcl/definition/cluster.ts`) |
 | `ep.command("genOnOff", "on", {}, opts)` | `zcl::command("genOnOff", "on")` / `zcl::command(cluster, 0x42, [payload bytes], #{ manufacturer_code, disable_response })` (named commands: genOnOff off/on/toggle, genIdentify identify, ssIasZone enrollRsp; others need the numeric id and an encoded payload) |
@@ -183,15 +233,16 @@ Clusters added with `custom_cluster` can be named.
 
 * `onEvent` handlers beyond what native extends provide (Tuya time sync, polling, SONOFF), and
   `responders`.
-* Dynamic exposes (`exposes: (device, options) => [...]`). Only native extends contribute device
-  dependent exposes (`sonoff::external_switch_actions`). A script can only declare the static set.
-* Multi-endpoint devices (`endpoint: (device) => ({l1: 1, l2: 2})`, `meta.multiEndpoint`,
-  `m.deviceEndpoints`): no endpoint mapping, `_l1` properties or `/set` routing per endpoint yet.
+* Device dependent exposes beyond endpoint checks (`device_exposes` / `e::if_endpoints`): device
+  options, firmware versions or `device.meta` need a native extend
+  (`sonoff::external_switch_actions` is an example).
+* Postfixing in the native light color converter (`fz.color_colortemp`) for multi-endpoint color
+  lights (brightness, state and power on behavior are postfixed).
 * Custom cluster commands (`commands` / `commandsResponse` in `deviceAddCustomCluster`) and
   frames that need cluster-specific payload encoding beyond raw bytes.
 * Climate / cover / lock / fan exposes and their converters, groups, scenes, `meta.overrideHaDiscoveryPayload`.
-* Modern extends not in section 3 (e.g. `m.electricityMeter`, `m.occupancy`, `m.illuminance`,
-  `m.windowCovering`, `m.commandsOnOff`, `m.actionEnumLookup`, `m.ota`-only details): look for a
+* Modern extends not in section 3 (e.g. `m.occupancy`, `m.illuminance`, `m.windowCovering`,
+  `m.actionEnumLookup`, `m.ota`-only details): look for a
   native equivalent first (`grep -n "pub fn" src/devices/native.rs`). Otherwise compose it from
   `fz::`/`tz::`/script converters and `zcl::` actions so the exposes match, or add a native extend
   in Rust (`src/devices/native.rs`, registered in `register_extends` in `src/devices/script.rs`,

@@ -125,6 +125,8 @@ pub(super) struct ZclRequest {
     pub payload: Vec<u8>,
     /// Wait for the response (default response for cluster specific commands).
     pub wait: bool,
+    /// Application profile (Home Automation unless a cluster needs another one).
+    pub profile: u16,
 }
 
 impl ZclRequest {
@@ -139,6 +141,7 @@ impl ZclRequest {
             manufacturer_code: None,
             payload,
             wait: true,
+            profile: HA_PROFILE,
         }
     }
 
@@ -159,6 +162,10 @@ impl ZclRequest {
 
     pub fn wait(self, wait: bool) -> Self {
         Self { wait, ..self }
+    }
+
+    pub fn profile(self, profile: u16) -> Self {
+        Self { profile, ..self }
     }
 }
 
@@ -200,6 +207,7 @@ impl Controller {
             manufacturer_code,
             payload,
             wait,
+            profile,
         } = req;
         let seq = self.requests.next_zcl_seq();
         let mut frame = Frame::request(cluster_specific, command, seq, manufacturer_code, payload);
@@ -210,7 +218,7 @@ impl Controller {
         self.require_adapter()?
             .send_unicast(
                 nwk,
-                HA_PROFILE,
+                profile,
                 cluster,
                 COORDINATOR_ENDPOINT,
                 endpoint,
