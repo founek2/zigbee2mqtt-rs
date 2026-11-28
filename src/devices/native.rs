@@ -299,8 +299,9 @@ pub struct BatteryArgs {
     pub percentage_reporting: bool,
     pub voltage_reporting: bool,
     pub dont_divide_percentage: bool,
-    pub percentage_reporting_config: ReportingConfig,
-    pub voltage_reporting_config: ReportingConfig,
+    /// `None` (herdsman `false`): the attribute is only read at configure, no reporting
+    pub percentage_reporting_config: Option<ReportingConfig>,
+    pub voltage_reporting_config: Option<ReportingConfig>,
 }
 
 impl Default for BatteryArgs {
@@ -317,8 +318,8 @@ impl Default for BatteryArgs {
             percentage_reporting: true,
             voltage_reporting: false,
             dont_divide_percentage: false,
-            percentage_reporting_config: cfg,
-            voltage_reporting_config: cfg,
+            percentage_reporting_config: Some(cfg),
+            voltage_reporting_config: Some(cfg),
         }
     }
 }
@@ -391,21 +392,30 @@ pub fn battery(args: BatteryArgs) -> Extend {
         }))),
     }];
     let mut configure = vec![];
-    if args.percentage_reporting {
-        configure.extend(setup_reporting(
-            "genPowerCfg",
+    // herdsman `setupConfigureForReporting`: with `config: false` the (gettable) attribute is
+    // only read
+    for (enabled, attribute, cfg) in [
+        (
+            args.percentage_reporting,
             "batteryPercentageRemaining",
             args.percentage_reporting_config,
-            true,
-        ));
-    }
-    if args.voltage_reporting {
-        configure.extend(setup_reporting(
-            "genPowerCfg",
+        ),
+        (
+            args.voltage_reporting,
             "batteryVoltage",
             args.voltage_reporting_config,
-            true,
-        ));
+        ),
+    ] {
+        if !enabled {
+            continue;
+        }
+        match cfg {
+            Some(cfg) => configure.extend(setup_reporting("genPowerCfg", attribute, cfg, true)),
+            None => configure.push(Action::Optional(Box::new(read(
+                "genPowerCfg",
+                &[attribute],
+            )))),
+        }
     }
     Extend {
         exposes,
@@ -826,6 +836,235 @@ pub fn bind_cluster(cluster: &str) -> Extend {
 }
 
 /// `m.identify()`
+/// zigbee-herdsman-converters `hasAlreadyProcessedMessage`: a transaction id seen in the last
+/// 10 s for the same key (device endpoint) is a duplicate; the last 5 ids are kept per key.
+pub fn already_processed(key: &str, id: i64) -> bool {
+    use std::collections::HashMap;
+    use std::sync::{LazyLock, Mutex};
+    use std::time::{Duration, Instant};
+    /// key -> (transaction id, expiry)
+    type Store = HashMap<String, Vec<(i64, Instant)>>;
+    static STORE: LazyLock<Mutex<Store>> = LazyLock::new(Mutex::default);
+    let now = Instant::now();
+    let mut store = STORE.lock().unwrap_or_else(|e| e.into_inner());
+    let entries = store.entry(key.to_string()).or_default();
+    if entries.iter().any(|(i, expiry)| *i == id && *expiry > now) {
+        return true;
+    }
+    entries.retain(|(i, expiry)| *expiry > now && *i != id);
+    if entries.len() > 4
+        && let Some(pos) = entries
+            .iter()
+            .enumerate()
+            .min_by_key(|(_, (_, e))| *e)
+            .map(|(p, _)| p)
+    {
+        entries.remove(pos);
+    }
+    entries.push((id, now + Duration::from_secs(10)));
+    false
+}
+
+/// `hasAlreadyProcessedMessage(msg, model)` for a native converter.
+fn msg_processed(msg: &ZclMessage, meta: &Meta) -> bool {
+    already_processed(
+        &format!("{}-{}", meta.device.ieee_addr, msg.endpoint),
+        i64::from(msg.tsn),
+    )
+}
+
+/// Simulated brightness per device endpoint (`globalStore` `simulated_brightness_brightness`).
+fn simulated_brightness(key: &str, update: impl FnOnce(f64) -> f64) -> (f64, f64) {
+    use std::collections::HashMap;
+    use std::sync::{LazyLock, Mutex};
+    static STORE: LazyLock<Mutex<HashMap<String, f64>>> = LazyLock::new(Mutex::default);
+    let mut store = STORE.lock().unwrap_or_else(|e| e.into_inner());
+    let current = *store.get(key).unwrap_or(&255.0);
+    let next = update(current);
+    store.insert(key.to_string(), next);
+    (current, next)
+}
+
+/// `m.commandsOnOff({commands, bind})` (without endpoint names)
+pub fn commands_on_off(commands: Vec<String>, bind: bool) -> Extend {
+    let expose = Expose::enumeration(
+        "action",
+        access::STATE,
+        commands.iter().map(|c| json!(c)).collect(),
+    )
+    .with_description("Triggered action (e.g. a button click)");
+    let from_zigbee = vec![fz(
+        "genOnOff",
+        &[
+            "commandOn",
+            "commandOff",
+            "commandOffWithEffect",
+            "commandToggle",
+        ],
+        vec![],
+        Arc::new(|msg, meta| {
+            if msg_processed(msg, meta) {
+                return None;
+            }
+            let action = match msg.msg_type.as_str() {
+                "commandOn" => "on",
+                "commandToggle" => "toggle",
+                _ => "off",
+            };
+            // `action_group` needs the frame's group id, which messages do not carry yet
+            Some(Payload::from_iter([("action".to_string(), json!(action))]))
+        }),
+    )];
+    Extend {
+        exposes: vec![expose],
+        from_zigbee,
+        configure: if bind {
+            vec![bind_action("genOnOff")]
+        } else {
+            vec![]
+        },
+        ..Default::default()
+    }
+}
+
+/// `m.commandsLevelCtrl({commands, bind})` (without endpoint names): fz.command_move_to_level /
+/// command_move / command_step / command_stop. `simulated_brightness` is applied to move to
+/// level and step; brightness moves are not simulated (herdsman publishes them from a timer).
+pub fn commands_level_ctrl(commands: Vec<String>, bind: bool) -> Extend {
+    let expose = Expose::enumeration(
+        "action",
+        access::STATE,
+        commands.iter().map(|c| json!(c)).collect(),
+    )
+    .with_description("Triggered action (e.g. a button click)")
+    .with_category("diagnostic");
+    let opt = || vec![presets::simulated_brightness()];
+    let simulate = |msg: &ZclMessage, meta: &Meta, p: &mut Payload, f: &dyn Fn(f64) -> f64| {
+        if meta
+            .options
+            .get("simulated_brightness")
+            .is_some_and(|v| !v.is_null() && v != &json!(false))
+        {
+            let key = format!("{}-{}", meta.device.ieee_addr, msg.endpoint);
+            let (current, next) = simulated_brightness(&key, f);
+            p.insert("brightness".into(), json!(next as i64));
+            p.insert(
+                "action_brightness_delta".into(),
+                json!((next - current) as i64),
+            );
+        }
+    };
+    let from_zigbee = vec![
+        fz(
+            "genLevelCtrl",
+            &["commandMoveToLevel", "commandMoveToLevelWithOnOff"],
+            opt(),
+            Arc::new(move |msg, meta| {
+                if msg_processed(msg, meta) {
+                    return None;
+                }
+                let level = num(&msg.data, "level")?;
+                let mut p = Payload::from_iter([
+                    ("action".to_string(), json!("brightness_move_to_level")),
+                    ("action_level".to_string(), json!(level as i64)),
+                    (
+                        "action_transition_time".to_string(),
+                        json!(num(&msg.data, "transtime").unwrap_or(0.0) / 10.0),
+                    ),
+                ]);
+                simulate(msg, meta, &mut p, &|_| level);
+                Some(p)
+            }),
+        ),
+        fz(
+            "genLevelCtrl",
+            &["commandMove", "commandMoveWithOnOff"],
+            opt(),
+            Arc::new(|msg, meta| {
+                if msg_processed(msg, meta) {
+                    return None;
+                }
+                let direction = if num(&msg.data, "movemode") == Some(1.0) {
+                    "down"
+                } else {
+                    "up"
+                };
+                Some(Payload::from_iter([
+                    (
+                        "action".to_string(),
+                        json!(format!("brightness_move_{direction}")),
+                    ),
+                    (
+                        "action_rate".to_string(),
+                        msg.data.get("rate").cloned().unwrap_or(Json::Null),
+                    ),
+                ]))
+            }),
+        ),
+        fz(
+            "genLevelCtrl",
+            &["commandStep", "commandStepWithOnOff"],
+            opt(),
+            Arc::new(move |msg, meta| {
+                if msg_processed(msg, meta) {
+                    return None;
+                }
+                let down = num(&msg.data, "stepmode") == Some(1.0);
+                let size = num(&msg.data, "stepsize").unwrap_or(0.0);
+                let mut p = Payload::from_iter([
+                    (
+                        "action".to_string(),
+                        json!(if down {
+                            "brightness_step_down"
+                        } else {
+                            "brightness_step_up"
+                        }),
+                    ),
+                    ("action_step_size".to_string(), json!(size as i64)),
+                    (
+                        "action_transition_time".to_string(),
+                        json!(num(&msg.data, "transtime").unwrap_or(0.0) / 10.0),
+                    ),
+                ]);
+                let delta = if down { -size } else { size };
+                simulate(msg, meta, &mut p, &|b| (b + delta).clamp(0.0, 255.0));
+                Some(p)
+            }),
+        ),
+        fz(
+            "genLevelCtrl",
+            &["commandStop", "commandStopWithOnOff"],
+            opt(),
+            Arc::new(|msg, meta| {
+                if msg_processed(msg, meta) {
+                    return None;
+                }
+                Some(Payload::from_iter([(
+                    "action".to_string(),
+                    json!("brightness_stop"),
+                )]))
+            }),
+        ),
+    ];
+    Extend {
+        exposes: vec![expose],
+        from_zigbee,
+        configure: if bind {
+            vec![bind_action("genLevelCtrl")]
+        } else {
+            vec![]
+        },
+        ..Default::default()
+    }
+}
+
+fn bind_action(cluster: &str) -> Action {
+    Action::Zcl(ZclAction::Bind {
+        endpoint: None,
+        cluster: cluster.into(),
+    })
+}
+
 pub fn identify(is_sleepy: bool) -> Extend {
     let description = if is_sleepy {
         "Initiate device identification. This device is asleep by default.You may need to wake it up first before sending the identify command."

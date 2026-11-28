@@ -140,6 +140,20 @@ pub fn engine() -> (Engine, Collector) {
         let attrs = args.get("zone_attributes").map(strings).unwrap_or_default();
         native::ias_zone_alarm(&zone_type, attrs).map_err(|e| e.to_string().into())
     });
+    // utils.hasAlreadyProcessedMessage(msg, model)
+    engine.register_fn("already_processed", |msg: Map, meta: Map| -> bool {
+        let tsn = msg.get("tsn").and_then(|v| v.as_int().ok());
+        let ieee = meta
+            .get("device")
+            .and_then(|d| d.clone().try_cast::<Map>())
+            .and_then(|d| d.get("ieee_address").map(ToString::to_string))
+            .unwrap_or_default();
+        let endpoint = msg
+            .get("endpoint")
+            .and_then(|v| v.as_int().ok())
+            .unwrap_or(0);
+        tsn.is_some_and(|tsn| native::already_processed(&format!("{ieee}-{endpoint}"), tsn))
+    });
     engine.register_fn("precision_round", |v: f64, n: i64| {
         super::precision_round(v, n.clamp(0, 10) as u32)
     });
@@ -240,6 +254,9 @@ fn expose_module() -> Module {
             Expose::binary(name, a, to_json(&on), to_json(&off))
         },
     );
+    FuncRegistration::new("action").set_into_module(&mut m, |values: Array| {
+        presets::action(values.iter().map(to_json).collect())
+    });
     FuncRegistration::new("enum_").set_into_module(&mut m, |name: &str, a: i64, values: Array| {
         Expose::enumeration(name, a, values.iter().map(to_json).collect())
     });
@@ -445,6 +462,12 @@ fn zcl_module() -> Module {
     FuncRegistration::new("bind").set_into_module(&mut m, |c: &str| {
         Action::Zcl(ZclAction::Bind {
             endpoint: None,
+            cluster: c.into(),
+        })
+    });
+    FuncRegistration::new("bind").set_into_module(&mut m, |c: &str, o: Map| {
+        Action::Zcl(ZclAction::Bind {
+            endpoint: opt_endpoint(&o),
             cluster: c.into(),
         })
     });
@@ -787,6 +810,36 @@ fn register_extends(engine: &mut Engine) {
         native::identify(flag(&m, "is_sleepy", false))
     });
     engine.register_fn("bind_cluster", |c: &str| native::bind_cluster(c));
+    for (name, f, defaults) in [
+        (
+            "commands_on_off",
+            native::commands_on_off as fn(Vec<String>, bool) -> Extend,
+            &["on", "off", "toggle"][..],
+        ),
+        (
+            "commands_level_ctrl",
+            native::commands_level_ctrl,
+            &[
+                "brightness_move_to_level",
+                "brightness_move_up",
+                "brightness_move_down",
+                "brightness_step_up",
+                "brightness_step_down",
+                "brightness_stop",
+            ][..],
+        ),
+    ] {
+        let defaults: Vec<String> = defaults.iter().map(|s| (*s).to_string()).collect();
+        let d = defaults.clone();
+        engine.register_fn(name, move || f(d.clone(), true));
+        engine.register_fn(name, move |m: Map| {
+            let commands = m
+                .get("commands")
+                .map(strings)
+                .unwrap_or_else(|| defaults.clone());
+            f(commands, flag(&m, "bind", true))
+        });
+    }
     engine.register_fn("force_power_source", |p: &str| {
         native::force_power_source(p)
     });
@@ -864,6 +917,21 @@ fn reporting_config(d: Option<&Dynamic>, default: ReportingConfig) -> RhaiResult
     })
 }
 
+/// A reporting config that may be `false` (no reporting).
+fn optional_reporting(
+    d: Option<&Dynamic>,
+    default: Option<ReportingConfig>,
+) -> RhaiResult<Option<ReportingConfig>> {
+    match d {
+        Some(v) if v.as_bool() == Ok(false) => Ok(None),
+        Some(v) if v.is_map() => Ok(Some(reporting_config(
+            Some(v),
+            default.unwrap_or(native::MEASUREMENT_REPORTING),
+        )?)),
+        _ => Ok(default),
+    }
+}
+
 fn battery_args(m: &Map) -> RhaiResult<BatteryArgs> {
     let d = BatteryArgs::default();
     let flag = |k: &str, def: bool| m.get(k).and_then(|v| v.as_bool().ok()).unwrap_or(def);
@@ -874,11 +942,11 @@ fn battery_args(m: &Map) -> RhaiResult<BatteryArgs> {
         percentage_reporting: flag("percentage_reporting", d.percentage_reporting),
         voltage_reporting: flag("voltage_reporting", d.voltage_reporting),
         dont_divide_percentage: flag("dont_divide_percentage", d.dont_divide_percentage),
-        percentage_reporting_config: reporting_config(
+        percentage_reporting_config: optional_reporting(
             m.get("percentage_reporting_config"),
             d.percentage_reporting_config,
         )?,
-        voltage_reporting_config: reporting_config(
+        voltage_reporting_config: optional_reporting(
             m.get("voltage_reporting_config"),
             d.voltage_reporting_config,
         )?,
@@ -1141,6 +1209,7 @@ pub fn call_fz(
         "endpoint": msg.endpoint,
         "data": msg.data,
         "linkquality": msg.linkquality,
+        "tsn": msg.tsn,
     }));
     let out = call(engine, f, vec![msg_dyn, meta_dyn(meta)])?;
     if out.is_unit() {

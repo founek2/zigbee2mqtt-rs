@@ -175,6 +175,7 @@ impl Controller {
             endpoint,
             data: msg_data,
             linkquality: lqi,
+            tsn: h.seq,
         };
         self.process_message(&ieee, msg);
         self.emit(ControllerEvent::DeviceSeen { ieee });
@@ -357,10 +358,102 @@ fn parse_cluster_command(cluster: u16, h: &zcl::Header, payload: &[u8]) -> (Stri
         (0x0006, false, 0x00) => "off".into(),
         (0x0006, false, 0x01) => "on".into(),
         (0x0006, false, 0x02) => "toggle".into(),
+        // genScenes (zigbee-herdsman field names)
+        (0x0005, false, id @ 0x02..=0x05) => {
+            data.insert("groupid".into(), json!(r.u16().unwrap_or_default()));
+            if id != 0x03 || payload.len() > 2 {
+                data.insert("sceneid".into(), json!(r.u8().unwrap_or_default()));
+            }
+            if id == 0x05
+                && let Some(t) = r.u16()
+            {
+                data.insert("transtime".into(), json!(t));
+            }
+            match id {
+                0x05 => "recall",
+                0x04 => "store",
+                0x02 => "remove",
+                _ => "removeAll",
+            }
+            .into()
+        }
+        // genLevelCtrl
+        (0x0008, false, id @ 0x00..=0x07) => {
+            match id & 0x03 {
+                0x00 => {
+                    data.insert("level".into(), json!(r.u8().unwrap_or_default()));
+                    data.insert("transtime".into(), json!(r.u16().unwrap_or_default()));
+                }
+                0x01 => {
+                    data.insert("movemode".into(), json!(r.u8().unwrap_or_default()));
+                    data.insert("rate".into(), json!(r.u8().unwrap_or_default()));
+                }
+                0x02 => {
+                    data.insert("stepmode".into(), json!(r.u8().unwrap_or_default()));
+                    data.insert("stepsize".into(), json!(r.u8().unwrap_or_default()));
+                    data.insert("transtime".into(), json!(r.u16().unwrap_or_default()));
+                }
+                _ => {}
+            }
+            if let (Some(mask), Some(over)) = (r.u8(), r.u8()) {
+                data.insert("optionsMask".into(), json!(mask));
+                data.insert("optionsOverride".into(), json!(over));
+            }
+            let base = ["moveToLevel", "move", "step", "stop"][usize::from(id & 0x03)];
+            if id >= 0x04 {
+                format!("{base}WithOnOff")
+            } else {
+                base.to_string()
+            }
+        }
         (_, _, id) => {
             data.insert("raw".into(), json!(payload));
             id.to_string()
         }
     };
     (name, data)
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::Value as Json;
+
+    use super::*;
+
+    fn header(command: u8) -> zcl::Header {
+        zcl::Header {
+            cluster_specific: true,
+            manufacturer_code: None,
+            server_to_client: false,
+            disable_default_response: false,
+            seq: 7,
+            command,
+        }
+    }
+
+    #[test]
+    fn scene_and_level_commands_use_herdsman_names() {
+        let (name, data) = parse_cluster_command(0x0005, &header(0x05), &[0x01, 0x00, 0x0b]);
+        assert_eq!(
+            (name.as_str(), Json::Object(data)),
+            ("recall", json!({"groupid": 1, "sceneid": 11}))
+        );
+        let (name, data) = parse_cluster_command(0x0008, &header(0x06), &[0x01, 0x1e, 0x05, 0x00]);
+        assert_eq!(
+            (name.as_str(), Json::Object(data)),
+            (
+                "stepWithOnOff",
+                json!({"stepmode": 1, "stepsize": 30, "transtime": 5})
+            )
+        );
+        let (name, data) = parse_cluster_command(0x0008, &header(0x01), &[0x00, 0x32, 0x00, 0x00]);
+        assert_eq!(
+            (name.as_str(), Json::Object(data)),
+            (
+                "move",
+                json!({"movemode": 0, "rate": 50, "optionsMask": 0, "optionsOverride": 0})
+            )
+        );
+        assert_eq!(parse_cluster_command(0x0008, &header(0x03), &[]).0, "stop");
+    }
 }

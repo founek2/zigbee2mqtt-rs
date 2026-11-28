@@ -36,6 +36,8 @@ pub struct ZclMessage {
     pub endpoint: u8,
     pub data: Payload,
     pub linkquality: u8,
+    /// ZCL transaction sequence number (`msg.meta.zclTransactionSequenceNumber`)
+    pub tsn: u8,
 }
 
 /// Context given to converters.
@@ -464,6 +466,33 @@ impl DefinitionBody {
             self.configure.extend(ext.configure);
             self.responders.extend(ext.responders);
             self.poll.extend(ext.poll);
+        }
+        // herdsman prepareDefinition: all `action` exposes become one, appended last
+        if self
+            .exposes
+            .iter()
+            .any(|e| e.name.as_deref() == Some("action"))
+        {
+            let mut values: Vec<Json> = vec![];
+            for e in self
+                .exposes
+                .iter()
+                .filter(|e| e.name.as_deref() == Some("action"))
+            {
+                if e.kind == "enum" {
+                    for v in e.values.iter().flatten() {
+                        let v = match v {
+                            Json::String(_) => v.clone(),
+                            other => json!(other.to_string()),
+                        };
+                        if !values.contains(&v) {
+                            values.push(v);
+                        }
+                    }
+                }
+            }
+            self.exposes.retain(|e| e.name.as_deref() != Some("action"));
+            self.exposes.push(exposes::presets::action(values));
         }
         let mut keys: Vec<String> = self.options.iter().filter_map(|o| o.name.clone()).collect();
         // calibration / precision options derived from the exposes

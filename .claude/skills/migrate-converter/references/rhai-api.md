@@ -58,6 +58,7 @@ device(#{
 | `e.binary(name, ea.ALL, "ON", "OFF")` | `e::binary(name, access::ALL, "ON", "OFF")` |
 | `e.enum(name, ea.STATE_SET, ["a", "b"])` | `e::enum_(name, access::STATE_SET, ["a", "b"])` |
 | `e.text(name, ea.STATE)` | `e::text(name, access::STATE)` |
+| `e.action(["single", ...])` | `e::action(["single", ...])` (several `action` exposes are merged into one, appended last, like herdsman) |
 | `.withUnit/.withDescription/.withLabel/.withCategory/.withAccess/.withProperty/.withEndpoint/.withValueMin/.withValueMax/.withValueStep` | `.with_unit(...)` etc. (snake_case) |
 | `ea.STATE, SET, GET, STATE_SET, STATE_GET, ALL` | `access::STATE` ... |
 
@@ -75,7 +76,7 @@ numeric exposes are added automatically, and `linkquality` is appended. Don't ad
 |---|---|
 | `m.onOff({powerOnBehavior: false, configureReporting, description})` | `on_off(#{ power_on_behavior: false, configure_reporting: true, description: "..." })` / `on_off()` |
 | `m.light({colorTemp: {range: [153, 500], startup}, color: {modes: ["xy", "hs"], applyRedFix, enhancedHue}, effect, powerOnBehavior, configureReporting, turnsOffAtBrightness1})` | `light(#{ color_temp: #{ range: [153, 500], startup: true }, color: #{ modes: ["xy"], apply_red_fix: false, enhanced_hue: false }, effect: true, power_on_behavior: true, configure_reporting: false, turns_off_at_brightness1: false })` |
-| `m.battery({voltage, percentage, lowStatus, voltageReporting, percentageReporting, ...})` | `battery(#{ voltage: true, percentage: true, low_status: false, voltage_reporting: false, percentage_reporting: true, percentage_reporting_config: #{min, max, change}, voltage_reporting_config: #{...}, dont_divide_percentage: false })` |
+| `m.battery({voltage, percentage, lowStatus, voltageReporting, percentageReporting, ...})` | `battery(#{ voltage: true, percentage: true, low_status: false, voltage_reporting: false, percentage_reporting: true, percentage_reporting_config: #{min, max, change} or false, voltage_reporting_config: #{...} or false, dont_divide_percentage: false })` |
 | `meta: {battery: {voltageToPercentage: {min, max}}}` | `fz::battery(#{ voltage_to_percentage: #{ min: 2850, max: 3000 } })` in `from_zigbee`, or `battery_voltage_to_percentage(v, min, max)` inside a script converter |
 | `m.iasZoneAlarm({zoneType: "contact", zoneAttributes: ["alarm_1", "tamper", "battery_low"]})` | `ias_zone_alarm(#{ zone_type: "contact", zone_attributes: ["alarm_1", "tamper", "battery_low"] })` |
 | `m.temperature({reporting: {min, max, change}})`, `m.humidity(...)` | `temperature(#{ reporting: #{ min: 5, max: 3600, change: 20 } })` (`reporting: false` disables), `humidity(...)` |
@@ -84,6 +85,8 @@ numeric exposes are added automatically, and `linkquality` is appended. Don't ad
 | `m.numeric({name, cluster, attribute, unit, valueMin, valueMax, valueStep, scale, precision, ...})` | `numeric(#{ name, cluster, attribute, description, unit, value_min, value_max, value_step, scale, precision, access, entity_category, reporting, manufacturer_code })` |
 | `m.enumLookup({name, cluster, attribute, lookup: {celsius: 0, fahrenheit: 1}, ...})` | `enum_lookup(#{ name, cluster, attribute, description, lookup: [["celsius", 0], ["fahrenheit", 1]], ... })`. Use the array form to keep herdsman's order (a map is sorted by name) |
 | `m.deviceAddCustomCluster("name", {ID: 0xfc11, attributes: {x: {ID: 0x0007, type: Zcl.DataType.UINT16, manufacturerCode}}})` | `custom_cluster("name", 0xfc11, #{ x: #{ id: 0x0007, type: "uint16", manufacturer_code: 0x1286 } })`. Commands aren't supported, see 7 |
+| `m.commandsOnOff({commands: ["on", "off"], bind})` | `commands_on_off(#{ commands: ["on", "off"], bind: true })` (no `endpointNames`; `action_group` isn't set) |
+| `m.commandsLevelCtrl({commands, bind})` | `commands_level_ctrl(#{ commands: ["brightness_step_up", ...], bind: true })` (adds the `simulated_brightness` option; moves aren't simulated) |
 | `m.bindCluster({cluster: "genPollCtrl"})` | `bind_cluster("genPollCtrl")` |
 | `m.forcePowerSource({powerSource: "Battery"})` | `force_power_source("Battery")` |
 | `m.quirkCheckinInterval("1_HOUR")` | `quirk_checkin_interval("1_HOUR")` (or seconds) |
@@ -127,7 +130,14 @@ Script fromZigbee: herdsman `convert: (model, msg, publish, options, meta) => {.
    convert: |msg, meta| #{ contact: msg.data.onOff == 0 } }
 ```
 
-* `msg`: `#{ cluster, type, endpoint (number), data, linkquality }`. `data` keys are herdsman's
+* `msg`: `#{ cluster, type, endpoint (number), data, linkquality, tsn }`. Cluster commands arrive as
+  `type: "command<Name>"` with herdsman's field names: genOnOff `commandOn/Off/Toggle`, genScenes
+  `commandRecall/Store/Remove/RemoveAll` (`groupid`, `sceneid`, `transtime`), genLevelCtrl
+  `commandMoveToLevel/Move/Step/Stop[WithOnOff]` (`level`, `movemode`, `rate`, `stepmode`,
+  `stepsize`, `transtime`), ssIasZone `commandStatusChangeNotification` (`zonestatus`), Tuya
+  datapoints. Other commands arrive as `command<id>` with `data.raw` bytes; decode them in
+  `parse_cluster_command` (src/herdsman/incoming.rs).
+* `utils.hasAlreadyProcessedMessage(msg, model)` → `if already_processed(msg, meta) { return (); }`. `data` keys are herdsman's
   attribute names, or the numeric id as a string for unknown attributes (`"65281"`).
 * `meta`: `#{ model, options (device options incl. calibration / precision), state (cached state), device: #{ ieee_address, model_id, manufacturer_name } }`.
 * Return a map (merged into the state) or `()` for nothing. Calibration / precision is applied
@@ -158,7 +168,7 @@ functions.
 
 | herdsman | Rhai |
 |---|---|
-| `reporting.bind(ep, coordinatorEndpoint, ["genOnOff", "seMetering"])` | `zcl::bind("genOnOff"), zcl::bind("seMetering")` |
+| `reporting.bind(ep, coordinatorEndpoint, ["genOnOff", "seMetering"])` | `zcl::bind("genOnOff"), zcl::bind("seMetering")`. On a specific endpoint: `zcl::bind("genOnOff", #{ endpoint: 2 })` (for `for (const endpoint of device.endpoints)` loops, list the endpoints of `m.deviceEndpoints`) |
 | `reporting.onOff(ep)` / `ep.configureReporting("genOnOff", [{attribute: "onOff", minimumReportInterval: 0, maximumReportInterval: 3600, reportableChange: 0}])` | `zcl::report("genOnOff", "onOff", 0, 3600, 0)`. Take the numbers from herdsman's `lib/reporting.ts` for the `reporting.*` helpers |
 | `ep.read("genBasic", ["modelId"], {manufacturerCode})` | `zcl::read("genBasic", ["modelId"], #{ manufacturer_code: 0x115f, endpoint: 1 })` |
 | `ep.write("manuSpecificLumi", {0x0201: {value: 1, type: 0x10}}, {manufacturerCode, disableResponse})` | `zcl::write("manuSpecificLumi", 0x0201, "bool", 1, #{ manufacturer_code: lumi::MANUFACTURER_CODE, disable_response: true })`. The data type is required: look it up in herdsman's cluster definition (zigbee-herdsman `src/zspec/zcl/definition/cluster.ts`) |

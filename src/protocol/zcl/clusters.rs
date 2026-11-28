@@ -129,6 +129,8 @@ pub static CLUSTERS: &[Cluster] = &[
             (0x0002, "zoneStatus", dt::BITMAP16),
             (0x0010, "iasCieAddr", dt::IEEE_ADDR),
             (0x0011, "zoneId", dt::UINT8),
+            (0x0012, "numZoneSensitivityLevelsSupported", dt::UINT8),
+            (0x0013, "currentZoneSensitivityLevel", dt::UINT8),
         ],
     },
     Cluster {

@@ -296,7 +296,7 @@ impl Expose {
 
 /// Ports of the `presets` used by the supported devices (plus a few common ones).
 pub mod presets {
-    use super::{Expose, access};
+    use super::{Expose, Json, access};
     use serde_json::json;
 
     pub fn switch() -> Expose {
@@ -493,6 +493,30 @@ pub mod presets {
     pub fn color_sync() -> Expose {
         Expose::binary("color_sync", access::SET, json!(true), json!(false)).with_description("When enabled colors will be synced, e.g. if the light supports both color x/y and color temperature a conversion from color x/y to color temperature will be done when setting the x/y color (default true).")
     }
+    /// `e.action(values)`
+    pub fn action(values: Vec<Json>) -> Expose {
+        Expose::enumeration("action", access::STATE, values)
+            .with_description("Triggered action (e.g. a button click)")
+            .with_category("diagnostic")
+    }
+
+    /// `exposes.options.simulated_brightness()`
+    pub fn simulated_brightness() -> Expose {
+        Expose::composite("simulated_brightness", "simulated_brightness", access::SET)
+            .with_description("Simulate a brightness value. If this device provides a brightness_move_up or brightness_move_down action it is possible to specify the update interval and delta. The action_brightness_delta indicates the delta for each interval.")
+            .with_feature(
+                Expose::numeric("delta", access::SET)
+                    .with_value_min(json!(0))
+                    .with_description("Delta per interval, 20 by default"),
+            )
+            .with_feature(
+                Expose::numeric("interval", access::SET)
+                    .with_value_min(json!(0))
+                    .with_unit("ms")
+                    .with_description("Interval duration"),
+            )
+    }
+
     pub fn state_action() -> Expose {
         Expose::binary("state_action", access::SET, json!(true), json!(false)).with_description(
             "State actions will also be published as 'action' when true (default false).",

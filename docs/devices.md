@@ -11,6 +11,16 @@ Devices whose zigbee-herdsman-converters definition is ported to a Rhai script i
 | GiEX [QT06_2](https://www.zigbee2mqtt.io/devices/QT06_2.html) — Water irrigation valve | ✅ | no | 2026-11-27 |
 | Lidl [HG08007](https://www.zigbee2mqtt.io/devices/HG08007.html) — Livarno Home outdoor LED band | ✅ | no | 2026-11-27 |
 | Nous [DZ](https://www.zigbee2mqtt.io/devices/DZ.html) — DIN switch with power monitoring | ✅ | paired (Dongle-E) | 2026-11-27 |
+| Shelly [S4SN-0071A](https://www.zigbee2mqtt.io/devices/S4SN-0071A.html) — Flood Gen 4 (white label: S4SN-0071Z Flood S Gen 4) | ✅ | no | 2026-11-28 |
+| Shelly [SBBT-102C](https://www.zigbee2mqtt.io/devices/SBBT-102C.html) — BLU Button Tough 1 ZB | ✅ | no | 2026-11-28 |
+| Shelly [SBBT-104CUS](https://www.zigbee2mqtt.io/devices/SBBT-104CUS.html) — BLU RC Button 4 ZB (white labels: SBBT-004CEU, SBBT-104CEU) | ✅ | no | 2026-11-28 |
+| Shelly [SBDW-103C](https://www.zigbee2mqtt.io/devices/SBDW-103C.html) — BLU DoorWindow ZB | ✅ | no | 2026-11-28 |
+| Shelly [SBDW-203C](https://www.zigbee2mqtt.io/devices/SBDW-203C.html) — BLU DoorWindow Mini ZB | ✅ | no | 2026-11-28 |
+| Shelly [SBDW-302C](https://www.zigbee2mqtt.io/devices/SBDW-302C.html) — BLU DoorWindow Outdoor ZB | ✅ | no | 2026-11-28 |
+| Shelly [SBHT-103C](https://www.zigbee2mqtt.io/devices/SBHT-103C.html) — BLU H&T display Zigbee | ✅ | no | 2026-11-28 |
+| Shelly [SBHT-203C](https://www.zigbee2mqtt.io/devices/SBHT-203C.html) — Humidity & temperature sensor | ✅ | no | 2026-11-28 |
+| Shelly [SBMO-103Z](https://www.zigbee2mqtt.io/devices/SBMO-103Z.html) — BLU Motion ZB | ✅ | no | 2026-11-28 |
+| Shelly [SBRC-005B-B](https://www.zigbee2mqtt.io/devices/SBRC-005B-B.html) — BLU Remote Control ZB | 🟡 | no | 2026-11-28 |
 | SONOFF [SNZB-02](https://www.zigbee2mqtt.io/devices/SNZB-02.html) — Temperature and humidity sensor | ✅ | no | 2026-11-27 |
 | SONOFF [SNZB-02LD](https://www.zigbee2mqtt.io/devices/SNZB-02LD.html) — Waterproof sensor with screen and probe | ✅ | no | 2026-11-27 |
 | SONOFF [SNZB-04](https://www.zigbee2mqtt.io/devices/SNZB-04.html) — Contact sensor | ✅ | no | 2026-11-27 |
@@ -30,6 +40,26 @@ tests).
 ## Notes
 
 * **SP-EUC01** 🟡: OTA is not ported (herdsman has `ota: true`), so firmware updates aren't offered.
+* **SBRC-005B-B** 🟡: `action_group` is never set (messages don't carry the group a command was sent
+  to), and `simulated_brightness` isn't applied to `brightness_move_*` (herdsman publishes those
+  from a timer). Steps and move-to-level are simulated.
 * **HG08007**: the `do_not_disturb` description is from a newer herdsman-converters than 26.125.0.
 * **Nous DZ**: `indicator_mode` is also published when the device reports it. zigbee2mqtt's
   converter never matches because the attribute is decoded as `tuyaBacklightMode`.
+
+## Not ported yet
+
+The remaining Shelly definitions of zigbee-herdsman-converters 26.125.0 need building blocks that
+scripts don't have yet:
+
+| Device | Missing |
+| --- | --- |
+| Shelly S4SW-0A1X1EUL (1L Gen4), S4SW-001X8EU (1 Mini Gen4), S4SW-001P8EU (1PM Mini Gen4), S4SN-0A24X (i4 Gen4) | Shelly WiFi setup / RPC cluster (`wifi_config` composite, RPC over 0xFC01), switch input exposes and endpoint map that depend on the device |
+| Shelly S4EM-001PXCEU16 (EM Mini Gen4), S4PL-00116US (Plug US Gen4) | Shelly WiFi setup / RPC cluster |
+| Shelly S4EM-002CXCEU (EM Gen4), S4SW-002P16EU-SWITCH (2PM Gen4 switch), S4PL-00416EU (Power strip 4 Gen4) | multi-endpoint devices, WiFi setup / RPC cluster, power strip LED settings over RPC |
+| Shelly S4SW-002P16EU-COVER (2PM Gen4 cover) | cover exposes / converters, multi-endpoint, WiFi setup / RPC cluster |
+| Shelly S4DM-0A101WWL (Dimmer Gen4), S4DM-0010WW (Dimmer 0/1-10V PM Gen4) | WiFi setup / RPC cluster; the 0/1-10V dimmer also window covering commands per endpoint |
+| Shelly SBTR-001AEU (BLU TRV) | climate exposes / converters, custom cluster commands, external temperature / occupancy requests with retries |
+| Shelly S4SN-0U61X (Presence Gen4) | device dependent exposes (up to 10 zones), RPC presence configuration, WiFi setup / RPC cluster |
+| Shelly WS90 (Weather station) | derived values that keep history between messages (rain rate, pressure trend), device dependent exposes |
+
