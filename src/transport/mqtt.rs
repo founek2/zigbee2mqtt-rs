@@ -9,7 +9,7 @@ use serde_json::json;
 use tokio::sync::{broadcast, mpsc};
 
 use super::parse_payload;
-use crate::bus::{Bus, Inbound};
+use crate::bus::{Bus, Inbound, SubscriptionChange};
 use crate::config::MqttSettings;
 
 fn mqtt_options(s: &MqttSettings) -> Result<MqttOptions> {
@@ -64,7 +64,11 @@ pub async fn run_mqtt(
         loop {
             match published.recv().await {
                 Ok(p) => {
-                    let topic = format!("{base_out}/{}", p.topic);
+                    let topic = if p.external {
+                        p.topic
+                    } else {
+                        format!("{base_out}/{}", p.topic)
+                    };
                     if let Err(e) = publisher
                         .publish(topic, qos(p.qos), p.retain, p.payload)
                         .await
@@ -80,6 +84,25 @@ pub async fn run_mqtt(
         }
     });
 
+    // external subscriptions (Home Assistant status / discovery topics)
+    let mut changes = bus.subscription_changes();
+    let subscriber = client.clone();
+    tokio::spawn(async move {
+        loop {
+            let result = match changes.recv().await {
+                Ok(SubscriptionChange::Subscribe(f)) => {
+                    subscriber.subscribe(f, QoS::AtMostOnce).await
+                }
+                Ok(SubscriptionChange::Unsubscribe(f)) => subscriber.unsubscribe(f).await,
+                Err(broadcast::error::RecvError::Lagged(_)) => continue,
+                Err(broadcast::error::RecvError::Closed) => break,
+            };
+            if let Err(e) = result {
+                tracing::debug!("MQTT (un)subscribe failed: {e}");
+            }
+        }
+    });
+
     let prefix = format!("{base}/");
     loop {
         match eventloop.poll().await {
@@ -87,6 +110,9 @@ pub async fn run_mqtt(
                 tracing::info!("Connected to MQTT server {}", settings.server);
                 // try_* : awaiting here would block the event loop that drains the request queue
                 client.try_subscribe(format!("{base}/#"), QoS::AtMostOnce)?;
+                for filter in bus.external_filters() {
+                    client.try_subscribe(filter, QoS::AtMostOnce)?;
+                }
                 // make sure the broker has our retained state after (re)connects
                 for (topic, payload, q) in bus.retained_with_qos() {
                     if let Err(e) =
@@ -98,6 +124,9 @@ pub async fn run_mqtt(
             }
             Ok(Event::Incoming(Packet::Publish(p))) => {
                 let Some(topic) = p.topic.strip_prefix(&prefix) else {
+                    if bus.is_external_subscribed(&p.topic) {
+                        bus.receive_external(&p.topic, String::from_utf8_lossy(&p.payload).into());
+                    }
                     continue;
                 };
                 let is_request = topic.starts_with("bridge/request/")

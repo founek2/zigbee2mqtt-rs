@@ -146,7 +146,14 @@ pub struct StateStore {
 impl StateStore {
     /// Loads `state.json` / `state-v2.json` (missing or invalid files give an empty state).
     pub fn load(state_path: &Path) -> Self {
-        let (values, timestamps) = load(state_path);
+        let (mut values, mut timestamps) = load(state_path);
+        // files written before transient properties were filtered may still hold them
+        for state in values.values_mut() {
+            state.retain(|key, _| !is_cache_ignored(key));
+        }
+        for state in timestamps.values_mut() {
+            state.retain(|key, _| !is_cache_ignored(key));
+        }
         Self {
             path: state_path.to_path_buf(),
             values,
@@ -159,16 +166,22 @@ impl StateStore {
         self.values.get(ieee)
     }
 
-    /// Merges `update` into the state of `ieee` (zigbee2mqtt `cache_state`), returns the result.
-    pub fn merge(&mut self, ieee: &str, update: Payload, now: i64) -> &Payload {
+    /// Merges `update` into the state of `ieee` (zigbee2mqtt `cache_state`) and returns the
+    /// message to publish: the merged state including `update`'s transient properties (`action`,
+    /// ...), which are not kept in the cache (zigbee2mqtt `CACHE_IGNORE_PROPERTIES`).
+    pub fn merge(&mut self, ieee: &str, update: Payload, now: i64) -> Payload {
         self.dirty = true;
         let timestamps = self.timestamps.entry(ieee.to_string()).or_default();
-        for key in update.keys() {
-            timestamps.insert(key.clone(), now);
-        }
         let state = self.values.entry(ieee.to_string()).or_default();
-        state.extend(update);
-        state
+        let mut message = state.clone();
+        for (key, value) in update {
+            message.insert(key.clone(), value.clone());
+            if !is_cache_ignored(&key) {
+                timestamps.insert(key.clone(), now);
+                state.insert(key, value);
+            }
+        }
+        message
     }
 
     pub fn remove(&mut self, ieee: &str) {
@@ -192,8 +205,62 @@ impl StateStore {
     }
 }
 
+/// zigbee2mqtt `CACHE_IGNORE_PROPERTIES`: published, never cached.
+fn is_cache_ignored(key: &str) -> bool {
+    matches!(
+        key,
+        "action"
+            | "button"
+            | "button_left"
+            | "button_right"
+            | "forgotten"
+            | "keyerror"
+            | "step_size"
+            | "transition_time"
+            | "group_list"
+            | "group_capacity"
+            | "no_occupancy_since"
+            | "step_mode"
+            | "elapsed"
+            | "from_side"
+            | "to_side"
+            | "illuminance_lux"
+    ) || key.starts_with("action_")
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn transient_properties_are_published_but_not_cached() {
+        let dir =
+            std::env::temp_dir().join(format!("z2m-rs-state-transient-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut states = super::StateStore::load(&dir.join("state.json"));
+        let update = |pairs: &[(&str, serde_json::Value)]| {
+            pairs
+                .iter()
+                .map(|(k, v)| (k.to_string(), v.clone()))
+                .collect::<super::Payload>()
+        };
+        let m = states.merge(
+            "0x1",
+            update(&[
+                ("action", "single".into()),
+                ("battery", 90.into()),
+                ("action_group", 1.into()),
+            ]),
+            1,
+        );
+        assert_eq!(m["action"], "single");
+        assert_eq!(m["action_group"], 1);
+        assert_eq!(
+            states.get("0x1").unwrap(),
+            &update(&[("battery", 90.into())])
+        );
+        let m = states.merge("0x1", update(&[("linkquality", 100.into())]), 2);
+        assert!(!m.contains_key("action"), "{m:?}");
+    }
     use super::*;
 
     fn dir(name: &str) -> PathBuf {

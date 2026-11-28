@@ -141,7 +141,7 @@ impl Bridge {
 
     /// `<friendly_name>`: the device state with `last_seen`, retained if configured.
     fn publish_device_state(&self, ieee: &str, mut message: Map<String, Json>) {
-        let (topic, retain) = self.controller.read(|v| {
+        let (topic, retain, homeassistant) = self.controller.read(|v| {
             let last_seen = &v.config.settings.advanced.last_seen;
             if let Some(ts) = v.db.by_ieee(ieee).and_then(|d| d.last_seen)
                 && let Some(value) = format_last_seen(ts, last_seen)
@@ -151,8 +151,17 @@ impl Bridge {
             (
                 v.config.friendly_name(ieee),
                 v.config.device(ieee).retain.unwrap_or(false),
+                v.config.settings.homeassistant.enabled,
             )
         });
+        if homeassistant {
+            let supports_ota = self
+                .controller
+                .device(ieee)
+                .and_then(|d| self.controller.definition_for(&d))
+                .is_some_and(|def| def.ota.is_some());
+            crate::services::homeassistant::adjust_message(&mut message, supports_ota);
+        }
         self.bus
             .publish(&topic, Json::Object(message).to_string(), retain);
     }

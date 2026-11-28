@@ -77,7 +77,12 @@ impl Controller {
     }
 
     /// Changes the friendly name, returns the old one.
-    pub fn rename_device(&self, ieee: &str, to: &str) -> Result<String> {
+    pub fn rename_device(
+        &self,
+        ieee: &str,
+        to: &str,
+        homeassistant_rename: bool,
+    ) -> Result<String> {
         let from = {
             let mut inner = self.lock();
             let from = inner.config.friendly_name(ieee);
@@ -87,6 +92,7 @@ impl Controller {
         self.emit(ControllerEvent::DeviceRenamed {
             ieee: ieee.to_string(),
             from: from.clone(),
+            homeassistant_rename,
         });
         self.emit(ControllerEvent::DevicesChanged);
         // republish the state under the new name

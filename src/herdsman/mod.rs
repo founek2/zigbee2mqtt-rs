@@ -232,7 +232,7 @@ impl Controller {
 
     /// Merges `update` into the cached state and publishes the full state (zigbee2mqtt `cache_state`).
     pub fn publish_state(&self, ieee: &str, update: Payload) {
-        let state = self.lock().states.merge(ieee, update, now_ms()).clone();
+        let state = self.lock().states.merge(ieee, update, now_ms());
         self.emit(ControllerEvent::StateChanged {
             ieee: ieee.to_string(),
             state,

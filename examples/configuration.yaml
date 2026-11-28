@@ -16,8 +16,16 @@ serial:
 frontend:
   port: 8080
   # auth_token: change_me
+  # url: http://zigbee.local:8080   # public URL, used for the Home Assistant device links
   # zigbee2mqtt-rs extension: built frontend, see scripts/fetch-assets.sh
   package_dir: assets/frontend
+# Home Assistant MQTT discovery (zigbee2mqtt `homeassistant`); `homeassistant: true` uses these defaults.
+homeassistant:
+  enabled: false
+  discovery_topic: homeassistant
+  status_topic: homeassistant/status
+  legacy_action_sensor: false        # also an `action` sensor, reset to "" after each action
+  experimental_event_entities: false # also an `event` entity for actions
 # Device availability (online / offline in the frontend, <device>/availability topics).
 # `availability: true` uses the zigbee2mqtt defaults shown here; per device: `availability: false`
 # or `availability: {timeout: 60}` under `devices.<ieee>`.

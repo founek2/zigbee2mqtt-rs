@@ -63,6 +63,8 @@ pub enum ControllerEvent {
     DeviceRenamed {
         ieee: String,
         from: String,
+        /// Home Assistant should rename the entity ids too (`homeassistant_rename`).
+        homeassistant_rename: bool,
     },
     Interview {
         ieee: String,

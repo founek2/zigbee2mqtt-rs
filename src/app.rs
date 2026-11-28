@@ -18,9 +18,10 @@ use crate::database::Database;
 use crate::devices::{self, Registry};
 use crate::herdsman::Controller;
 use crate::services::availability::Availability;
+use crate::services::homeassistant::{self, HomeAssistant};
 use crate::services::ota::Ota;
 use crate::transport::{log_layer, mqtt, websocket};
-use crate::z2m::Bridge;
+use crate::z2m::{Bridge, Z2M_VERSION};
 
 /// Command line options.
 #[derive(Debug, Clone)]
@@ -91,6 +92,11 @@ pub async fn run(options: Options) -> Result<()> {
         config.settings.availability.clone(),
         config.settings.ota.clone(),
     );
+    let homeassistant = config
+        .settings
+        .homeassistant
+        .enabled
+        .then(|| homeassistant::Options::from_settings(&config.settings, Z2M_VERSION));
     let need_backup = adapter
         .as_ref()
         .is_some_and(|a| a.start_result() == StartResult::Reset || !backup_file.exists());
@@ -116,6 +122,20 @@ pub async fn run(options: Options) -> Result<()> {
         availability_settings,
         controller.subscribe(),
     );
+    let _homeassistant = match homeassistant {
+        Some(_) if !mqtt_settings.enabled => {
+            tracing::warn!("Home Assistant integration needs MQTT (mqtt.enabled: false), disabled");
+            None
+        }
+        Some(options) => HomeAssistant::spawn(
+            controller.clone(),
+            bus.clone(),
+            options,
+            controller.network(),
+            controller.subscribe(),
+        ),
+        None => None,
+    };
     let bridge = Bridge::new(controller.clone(), bus.clone(), ota);
     let bridge_events = controller.subscribe();
 

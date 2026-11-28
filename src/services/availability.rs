@@ -136,7 +136,7 @@ impl<C: DeviceIo> Availability<C> {
         match event {
             ControllerEvent::DeviceSeen { ieee } => self.on_last_seen(&ieee),
             ControllerEvent::DeviceAnnounced { ieee, .. } => self.on_announce(&ieee),
-            ControllerEvent::DeviceRenamed { ieee, from } => self.on_renamed(&from, &ieee),
+            ControllerEvent::DeviceRenamed { ieee, from, .. } => self.on_renamed(&from, &ieee),
             ControllerEvent::DeviceLeft { ieee, .. }
             | ControllerEvent::DeviceRemoved { ieee, .. } => self.clear_timer(&ieee),
             _ => {}

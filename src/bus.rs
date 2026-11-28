@@ -1,6 +1,8 @@
 //! Transport independent message bus: everything the bridge publishes goes through [`Bus`],
-//! and MQTT / WebSocket subscribe to it. Topics never include `base_topic`.
+//! and MQTT / WebSocket subscribe to it. Topics never include `base_topic`, except for
+//! *external* messages (Home Assistant discovery, ...), which are MQTT only and use the topic as is.
 
+use std::collections::BTreeSet;
 use std::sync::Mutex;
 
 use indexmap::IndexMap;
@@ -15,6 +17,22 @@ pub struct Published {
     pub retain: bool,
     /// MQTT QoS (0 or 1)
     pub qos: u8,
+    /// `topic` is not under `base_topic` (MQTT only, not cached, not sent to the frontend).
+    pub external: bool,
+}
+
+/// A message received from MQTT on a topic outside `base_topic` (see [`Bus::subscribe_external`]).
+#[derive(Debug, Clone)]
+pub struct ExternalMessage {
+    pub topic: String,
+    pub payload: String,
+}
+
+/// A change of the external MQTT subscriptions, applied by the MQTT transport.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SubscriptionChange {
+    Subscribe(String),
+    Unsubscribe(String),
 }
 
 /// A message received from MQTT or the WebSocket (topic without `base_topic`).
@@ -28,6 +46,10 @@ pub struct Bus {
     /// topic -> (payload, QoS)
     retained: Mutex<IndexMap<String, (String, u8)>>,
     tx: broadcast::Sender<Published>,
+    /// active subscriptions to topics outside `base_topic`
+    external_filters: Mutex<BTreeSet<String>>,
+    subscription_tx: broadcast::Sender<SubscriptionChange>,
+    external_tx: broadcast::Sender<ExternalMessage>,
 }
 
 impl Default for Bus {
@@ -39,9 +61,14 @@ impl Default for Bus {
 impl Bus {
     pub fn new() -> Self {
         let (tx, _) = broadcast::channel(1024);
+        let (subscription_tx, _) = broadcast::channel(16);
+        let (external_tx, _) = broadcast::channel(256);
         Self {
             retained: Mutex::new(IndexMap::new()),
             tx,
+            external_filters: Mutex::default(),
+            subscription_tx,
+            external_tx,
         }
     }
 
@@ -68,7 +95,82 @@ impl Bus {
             payload,
             retain,
             qos,
+            external: false,
         });
+    }
+
+    /// Publishes to `topic` as is (not under `base_topic`): MQTT only, never cached.
+    pub fn publish_external(&self, topic: &str, payload: String, retain: bool, qos: u8) {
+        let _ = self.tx.send(Published {
+            topic: topic.to_string(),
+            payload,
+            retain,
+            qos,
+            external: true,
+        });
+    }
+
+    /// Subscribes to an MQTT topic filter outside `base_topic`; matching messages arrive on
+    /// [`Self::external_messages`].
+    pub fn subscribe_external(&self, filter: &str) {
+        if self
+            .external_filters
+            .lock()
+            .expect("poisoned")
+            .insert(filter.to_string())
+        {
+            let _ = self
+                .subscription_tx
+                .send(SubscriptionChange::Subscribe(filter.to_string()));
+        }
+    }
+
+    pub fn unsubscribe_external(&self, filter: &str) {
+        if self
+            .external_filters
+            .lock()
+            .expect("poisoned")
+            .remove(filter)
+        {
+            let _ = self
+                .subscription_tx
+                .send(SubscriptionChange::Unsubscribe(filter.to_string()));
+        }
+    }
+
+    /// The active external subscriptions (the MQTT transport subscribes them after connecting).
+    pub fn external_filters(&self) -> Vec<String> {
+        self.external_filters
+            .lock()
+            .expect("poisoned")
+            .iter()
+            .cloned()
+            .collect()
+    }
+
+    /// Whether `topic` matches one of the active external subscriptions.
+    pub fn is_external_subscribed(&self, topic: &str) -> bool {
+        self.external_filters
+            .lock()
+            .expect("poisoned")
+            .iter()
+            .any(|f| topic_matches(f, topic))
+    }
+
+    pub fn subscription_changes(&self) -> broadcast::Receiver<SubscriptionChange> {
+        self.subscription_tx.subscribe()
+    }
+
+    /// Delivers a message received on an external subscription.
+    pub fn receive_external(&self, topic: &str, payload: String) {
+        let _ = self.external_tx.send(ExternalMessage {
+            topic: topic.to_string(),
+            payload,
+        });
+    }
+
+    pub fn external_messages(&self) -> broadcast::Receiver<ExternalMessage> {
+        self.external_tx.subscribe()
     }
 
     pub fn retained(&self) -> Vec<(String, String)> {
@@ -109,9 +211,78 @@ impl Bus {
     }
 }
 
+/// MQTT topic filter matching (`+` one level, `#` the rest).
+pub fn topic_matches(filter: &str, topic: &str) -> bool {
+    let mut t = topic.split('/');
+    for f in filter.split('/') {
+        match f {
+            "#" => return true,
+            "+" => {
+                if t.next().is_none() {
+                    return false;
+                }
+            }
+            level => {
+                if t.next() != Some(level) {
+                    return false;
+                }
+            }
+        }
+    }
+    t.next().is_none()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn topic_filters() {
+        assert!(topic_matches(
+            "homeassistant/#",
+            "homeassistant/light/x/light/config"
+        ));
+        assert!(topic_matches(
+            "homeassistant/status",
+            "homeassistant/status"
+        ));
+        assert!(!topic_matches(
+            "homeassistant/status",
+            "homeassistant/status/x"
+        ));
+        assert!(topic_matches("a/+/c", "a/b/c"));
+        assert!(!topic_matches("a/+/c", "a/b/d"));
+        assert!(!topic_matches(
+            "homeassistant/#",
+            "zigbee2mqtt/bridge/state"
+        ));
+    }
+
+    #[test]
+    fn external_messages_are_not_retained() {
+        let bus = Bus::new();
+        let mut rx = bus.subscribe();
+        bus.publish_external("homeassistant/sensor/x/config", "{}".into(), true, 1);
+        let p = rx.try_recv().unwrap();
+        assert!(p.external && p.retain && p.qos == 1);
+        assert!(bus.retained().is_empty());
+    }
+
+    #[test]
+    fn external_subscriptions() {
+        let bus = Bus::new();
+        let mut changes = bus.subscription_changes();
+        bus.subscribe_external("homeassistant/status");
+        bus.subscribe_external("homeassistant/status");
+        assert_eq!(
+            changes.try_recv().unwrap(),
+            SubscriptionChange::Subscribe("homeassistant/status".into())
+        );
+        assert!(changes.try_recv().is_err(), "subscribed once");
+        assert!(bus.is_external_subscribed("homeassistant/status"));
+        bus.unsubscribe_external("homeassistant/status");
+        assert!(!bus.is_external_subscribed("homeassistant/status"));
+    }
 
     #[test]
     fn qos_is_kept_for_live_and_retained_messages() {

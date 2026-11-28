@@ -127,6 +127,7 @@ async fn ws_session(socket: WebSocket, state: WsState) {
     loop {
         tokio::select! {
             update = updates.recv() => match update {
+                Ok(p) if p.external => {}
                 Ok(p) => {
                     let text = json!({"topic": p.topic, "payload": parse_payload(&p.payload)}).to_string();
                     if sink.send(Message::Text(text.into())).await.is_err() {

@@ -52,6 +52,8 @@ pub struct FrontendSettings {
     pub host: Option<String>,
     pub auth_token: Option<String>,
     pub base_url: String,
+    /// public URL of the frontend (Home Assistant `configuration_url`)
+    pub url: Option<String>,
     /// Extension of this PoC: directory with the built frontend (e.g. zigbee2mqtt-windfront `dist`).
     pub package_dir: Option<PathBuf>,
 }
@@ -64,6 +66,7 @@ impl Default for FrontendSettings {
             host: None,
             auth_token: None,
             base_url: "/".into(),
+            url: None,
             package_dir: None,
         }
     }
@@ -116,7 +119,32 @@ pub struct Settings {
     #[serde(deserialize_with = "availability_bool_or_object")]
     pub availability: AvailabilitySettings,
     pub ota: OtaSettings,
+    #[serde(deserialize_with = "homeassistant_bool_or_object")]
+    pub homeassistant: HomeAssistantSettings,
     pub devices: BTreeMap<String, DeviceSettings>,
+}
+
+/// `homeassistant` (zigbee2mqtt settings): MQTT discovery for Home Assistant.
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+#[serde(default)]
+pub struct HomeAssistantSettings {
+    pub enabled: bool,
+    pub discovery_topic: String,
+    pub status_topic: String,
+    pub legacy_action_sensor: bool,
+    pub experimental_event_entities: bool,
+}
+
+impl Default for HomeAssistantSettings {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            discovery_topic: "homeassistant".into(),
+            status_topic: "homeassistant/status".into(),
+            legacy_action_sensor: false,
+            experimental_event_entities: false,
+        }
+    }
 }
 
 /// `ota` (zigbee2mqtt settings). Updates only run on request; the automatic update *check* when
@@ -215,6 +243,36 @@ fn availability_bool_or_object<'de, D: serde::Deserializer<'de>>(
     })
 }
 
+/// `homeassistant: true` or an object; an object without `enabled` means enabled (zigbee2mqtt
+/// settings migration `changeToObject`).
+fn homeassistant_bool_or_object<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<HomeAssistantSettings, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum H {
+        Bool(bool),
+        Obj(serde_yaml::Mapping),
+    }
+    Ok(match H::deserialize(d)? {
+        H::Bool(enabled) => HomeAssistantSettings {
+            enabled,
+            ..Default::default()
+        },
+        H::Obj(mut m) => {
+            let enabled = m
+                .remove("enabled")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(true);
+            let mut h: HomeAssistantSettings =
+                serde_yaml::from_value(serde_yaml::Value::Mapping(m))
+                    .map_err(serde::de::Error::custom)?;
+            h.enabled = enabled;
+            h
+        }
+    })
+}
+
 fn frontend_bool_or_object<'de, D: serde::Deserializer<'de>>(
     d: D,
 ) -> Result<FrontendSettings, D::Error> {
@@ -222,16 +280,22 @@ fn frontend_bool_or_object<'de, D: serde::Deserializer<'de>>(
     #[serde(untagged)]
     enum F {
         Bool(bool),
-        Obj(FrontendSettings),
+        Obj(serde_yaml::Mapping),
     }
     Ok(match F::deserialize(d)? {
         F::Bool(enabled) => FrontendSettings {
             enabled,
             ..Default::default()
         },
-        F::Obj(mut f) => {
-            // zigbee2mqtt 2.x: an object without `enabled` means enabled
-            f.enabled = true;
+        F::Obj(mut m) => {
+            // zigbee2mqtt 2.x: an object without `enabled` means enabled, `enabled: false` stays
+            let enabled = m
+                .remove("enabled")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(true);
+            let mut f: FrontendSettings = serde_yaml::from_value(serde_yaml::Value::Mapping(m))
+                .map_err(serde::de::Error::custom)?;
+            f.enabled = enabled;
             f
         }
     })
@@ -446,7 +510,7 @@ fn merge(base: &mut Json, over: &Json) {
 
 fn defaults(s: &Settings) -> Json {
     json!({
-        "homeassistant": { "enabled": false },
+        "homeassistant": s.homeassistant,
         "availability": s.availability,
         "mqtt": { "base_topic": s.mqtt.base_topic, "include_device_information": false, "force_disable_retain": false },
         "serial": { "adapter": s.serial.adapter.as_deref().unwrap_or("ember"), "disable_led": false },
@@ -467,4 +531,50 @@ fn defaults(s: &Settings) -> Json {
         "map_options": { "graphviz": { "colors": {} } },
         "version": 4,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn settings(yaml: &str) -> Settings {
+        serde_yaml::from_str(yaml).unwrap()
+    }
+
+    #[test]
+    fn homeassistant_bool_or_object() {
+        assert!(!settings("{}").homeassistant.enabled);
+        let s = settings("homeassistant: true").homeassistant;
+        assert!(s.enabled);
+        assert_eq!(s.discovery_topic, "homeassistant");
+        assert_eq!(s.status_topic, "homeassistant/status");
+        let s = settings("homeassistant:\n  discovery_topic: ha\n  legacy_action_sensor: true")
+            .homeassistant;
+        assert!(s.enabled, "an object without `enabled` is enabled");
+        assert_eq!(
+            (s.discovery_topic.as_str(), s.legacy_action_sensor),
+            ("ha", true)
+        );
+        assert!(
+            !settings("homeassistant:\n  enabled: false")
+                .homeassistant
+                .enabled
+        );
+    }
+
+    #[test]
+    fn frontend_settings_bool_or_object() {
+        assert!(!settings("{}").frontend.enabled);
+        assert!(settings("frontend: true").frontend.enabled);
+        let f = settings("frontend:\n  port: 8081").frontend;
+        assert!(
+            f.enabled && f.port == 8081,
+            "an object without `enabled` is enabled"
+        );
+        assert!(
+            !settings("frontend:\n  enabled: false\n  port: 8081")
+                .frontend
+                .enabled
+        );
+    }
 }

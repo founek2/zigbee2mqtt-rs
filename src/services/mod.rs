@@ -1,9 +1,11 @@
-//! zigbee2mqtt extensions built on top of the controller: availability and OTA updates.
+//! zigbee2mqtt extensions built on top of the controller: availability, Home Assistant
+//! discovery and OTA updates.
 //!
 //! Services react to [`crate::herdsman::ControllerEvent`]s and talk back to the devices through
 //! the narrow [`DeviceIo`] trait instead of the concrete controller.
 
 pub mod availability;
+pub mod homeassistant;
 pub mod ota;
 
 use std::future::Future;

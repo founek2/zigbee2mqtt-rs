@@ -26,6 +26,7 @@ Status: running with Sonoff Dongle-E, with 11 devices ported.
 - ✅ Device active data read (implemented, not yet tested on hardware)
 - ✅ Availability (zigbee2mqtt `availability`: active devices pinged, passive devices timed out, `<device>/availability`)
 - ✅ OTA firmware updates on request (zigbee2mqtt `ota_update` API, zigbee-OTA index + own index)
+- ✅ Home Assistant MQTT discovery (zigbee2mqtt `homeassistant`, identical discovery messages)
 
 ## Not planned features
 - Touchlink
@@ -72,8 +73,6 @@ cargo run --release -- --data data
   needed (plus the optional web UI in `assets/`, the frontend API works without it). `--devices DIR` uses the scripts
   of a directory instead, e.g. `--devices devices` while editing them without rebuilding.
 * `--no-adapter` runs without a dongle (API + web UI only).
-* `TOKIO_WORKER_THREADS` (environment, default `2`): number of async runtime worker threads. The bridge is I/O
-  bound, so the default keeps memory low on many-core machines; raise it if you have many devices and spare RAM.
 * `--external-devices DIR` (optional, the directory may be missing): your own `*.rhai` definitions, same API as `devices/`. They take precedence over
   the built-in definitions for the same device (like zigbee2mqtt's external converters) and are published with
   `"source": "external"` in `bridge/devices`, so the frontend shows them as external.
@@ -134,6 +133,29 @@ Like zigbee2mqtt (zigbee-herdsman's OTA server): the frontend's OTA page or
 * Herdsman's vendor quirks are included (block sizes for Insta / dresden elektronik / Legrand, longer timeouts for
   Bosch / Legrand / SONOFF). Tested against a simulated device only so far.
 
+### Home Assistant
+
+`homeassistant: true` (or an object with `discovery_topic`, `status_topic`, `legacy_action_sensor`,
+`experimental_event_entities`) enables MQTT discovery like zigbee2mqtt's `homeassistant` extension:
+
+* Every interviewed device with a definition gets retained configs under
+  `homeassistant/<component>/<ieee>/<object_id>/config`, built from its exposes with zigbee2mqtt's mapping and lookup
+  tables (lights, switches, sensors, binary sensors, numbers, selects, buttons, texts, climate, covers, locks, fans,
+  sirens, events), plus `last_seen` (when enabled) and a firmware `update` entity for OTA capable devices. Entity
+  ids, unique ids, availability and device info are the same as zigbee2mqtt's, so switching an existing Home
+  Assistant installation keeps its entities.
+* The bridge gets its entities (connection state, permit join, version, ...).
+* `action`s become MQTT device triggers (published when a value is first seen) and are republished on
+  `<friendly_name>/action`; `experimental_event_entities` adds an `event` entity, `legacy_action_sensor` the old
+  sensor (reset to `""` after each action).
+* At startup the retained configs are read back for 5 s: unchanged ones are not published again, those of removed
+  entities are cleared. Removing a device clears its configs; a rename with "update Home Assistant entity ID"
+  (`homeassistant_rename`) clears them first.
+* When Home Assistant publishes `online` on `homeassistant/status`, the cached states are republished after 30 s.
+* Per device in `devices.<ieee>`: `homeassistant: false` excludes the device, `homeassistant: {name: ..., <object_id>:
+  null | {type, object_id, ...}}` overrides like in zigbee2mqtt. `frontend.url` sets the `configuration_url` links.
+* Only a hash of each published config is kept in memory.
+
 ### Network startup (same as zigbee2mqtt / zigbee-herdsman)
 
 EmberZNet (zigbee-herdsman `ember` adapter):
@@ -174,6 +196,7 @@ the existing network on the dongle.
 | `src/zcl.rs`, `src/zdo.rs`         | ZCL/ZDO codecs, data types, Lumi struct, cluster table subset                                                                                   |
 | `src/controller.rs`                | herdsman layer: request/response correlation, join/announce/leave, interview, IAS enrollment, configure, polls, converter dispatch, state cache |
 | `src/devices/`                     | `Definition` model, native building blocks (`native.rs`: generic / Tuya / SONOFF, `light.rs`: lights + color), exposes, Rhai API (`script.rs`)  |
+| `src/services/homeassistant/`      | Home Assistant MQTT discovery (`discovery.rs`: exposes → configs, zigbee2mqtt lookup tables in `lookup.json`)                                   |
 | `devices/*.rhai`                   | Device definitions, bundled into the binary by `build.rs`                                                                                       |
 | `src/bridge.rs`                    | zigbee2mqtt topics: `bridge/info                                                                                                                | devices | groups | definitions | event | logging | response/*`, `<name>/set | get` |
 | `src/api.rs`                       | WebSocket (`/api`, `?token=`), static web UI, MQTT (rumqttc), log forwarding                                                                    |
@@ -236,6 +259,11 @@ device(#{
   transition fix, brightness restore after off with transition, RGB → xy (red fix), color temperature presets and
   clamping, color sync, effects, Tuya do-not-disturb / color power-on behavior; color math against herdsman values.
 * ZCL/ZDO codecs, database round-trip with unknown fields.
+* Home Assistant discovery: the messages for every bundled device and the bridge are identical to what zigbee2mqtt
+  2.14.3's extension publishes for the same exposes (both with defaults and with event entities / legacy action
+  sensor, checked with a node harness running zigbee2mqtt's code on the dump of
+  `cargo test dump_discovery_for_comparison -- --ignored`); startup read-back (unchanged skipped, stale cleared),
+  device triggers, rename, removal, Home Assistant birth message; startup against a real MQTT broker.
 * End-to-end WebSocket test against the binary: auth (4401), retained dump + cached states, `bridge/devices`
   payload, request/response with `transaction`, rename with config write-back, `/set` routing.
 * The original web UI (windfront 2.15.1) is served (HTML, assets, SPA routes).
@@ -253,6 +281,11 @@ device(#{
     accepts it.
 
 ### Not verified / known gaps
+* Home Assistant: groups and scenes are not discovered (they are not managed here); the bridge's "Restart" button
+  and "Log level" select send `bridge/request/restart` / `bridge/request/options`, which are not implemented;
+  definitions cannot override discovery payloads (herdsman's `meta.overrideHaDiscoveryPayload`). Discovery output was
+  compared with zigbee2mqtt 2.14.3's extension for all bundled devices (identical), not yet with a live Home
+  Assistant.
 * Tested on a Dongle-E (EmberZNet 7.4.1, EZSP v13): network resume, backup, pairing (Nous DZ, TS0205_smoke_2).
   EZSP v14+ is supported by rsezsp but not tested.
 * Z-Stack is tested against a simulator only. Not verified: CC2531 / Z-Stack 1.2 (not supported), the simulator

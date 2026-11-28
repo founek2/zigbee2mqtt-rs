@@ -124,10 +124,12 @@ impl Bridge {
                         .to_string()
                 };
                 let ieee = c.resolve_device(&from)?;
-                let old = c.rename_device(&ieee, &to)?;
-                Ok(
-                    json!({"from": old, "to": to, "homeassistant_rename": p.get("homeassistant_rename").and_then(Json::as_bool).unwrap_or(false)}),
-                )
+                let homeassistant_rename = p
+                    .get("homeassistant_rename")
+                    .and_then(Json::as_bool)
+                    .unwrap_or(false);
+                let old = c.rename_device(&ieee, &to, homeassistant_rename)?;
+                Ok(json!({"from": old, "to": to, "homeassistant_rename": homeassistant_rename}))
             }
             "device/remove" => {
                 let id = id_field(p)?;
