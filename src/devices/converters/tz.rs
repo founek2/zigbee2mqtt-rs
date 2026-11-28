@@ -26,6 +26,10 @@ pub fn tz_on_off() -> ToZigbee {
 }
 
 /// `tz.on_off.convertSet` for an explicit `state` value.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "float to integer conversion of converter math, saturating like JavaScript numbers"
+)]
 pub fn on_off_set(state: Option<&Json>, meta: &Meta) -> Result<SetResult> {
     let state = state
         .and_then(Json::as_str)

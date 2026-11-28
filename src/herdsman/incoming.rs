@@ -49,7 +49,7 @@ impl Controller {
                 }
             }
             AdapterEvent::DeviceJoined { nwk, ieee } => {
-                self.on_device_joined(nwk, &ieee.to_string(), false)
+                self.on_device_joined(nwk, &ieee.to_string(), false);
             }
             AdapterEvent::DeviceLeft { ieee } => self.on_device_left(&ieee.to_string()),
             AdapterEvent::NetworkDown => tracing::error!("Adapter reports network down"),

@@ -167,6 +167,10 @@ pub fn fz_humidity() -> FromZigbee {
 }
 
 /// `utils.batteryVoltageToPercentage` for a linear `{min, max}` range (`toPercentage`).
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "float to integer conversion of converter math, saturating like JavaScript numbers"
+)]
 pub fn battery_voltage_to_percentage(voltage: f64, min: f64, max: f64) -> i64 {
     let v = voltage.clamp(min, max);
     (((v - min) / (max - min)) * 100.0).round() as i64

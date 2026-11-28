@@ -322,7 +322,7 @@ mod tests {
         let b = CoordinatorBackup::load(&path).unwrap().unwrap();
         let mut seed = [0u8; 16];
         for (i, s) in seed.iter_mut().enumerate() {
-            *s = 15 - i as u8;
+            *s = 15 - u8::try_from(i).unwrap();
         }
         assert_eq!(
             b.stack,

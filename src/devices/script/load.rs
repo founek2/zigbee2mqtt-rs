@@ -62,7 +62,7 @@ fn fingerprints(items: Array) -> Result<Vec<Fingerprint>> {
                 .and_then(|e| e.clone().into_array().ok())
                 .map(|eps| {
                     eps.into_iter()
-                        .filter_map(|e| e.try_cast::<Map>())
+                        .filter_map(Dynamic::try_cast::<Map>)
                         .map(|e| FingerprintEndpoint {
                             id: opt_u16(&e, "id").and_then(|v| u8::try_from(v).ok()),
                             profile_id: opt_u16(&e, "profile_id"),
@@ -207,7 +207,7 @@ fn parse_definition(m: Map, ast: &Arc<rhai::AST>) -> Result<Definition> {
     let fingerprint = fingerprints(get_array(&m, "fingerprint"))?;
     let white_label = get_array(&m, "white_label")
         .into_iter()
-        .filter_map(|w| w.try_cast::<Map>())
+        .filter_map(Dynamic::try_cast::<Map>)
         .map(|w| -> Result<WhiteLabel> {
             Ok(WhiteLabel {
                 vendor: w.get("vendor").map(ToString::to_string),
@@ -230,7 +230,7 @@ fn parse_definition(m: Map, ast: &Arc<rhai::AST>) -> Result<Definition> {
             };
             items
                 .into_iter()
-                .filter_map(|i| i.try_cast::<Map>())
+                .filter_map(Dynamic::try_cast::<Map>)
                 .map(|p| -> Result<Poll> {
                     Ok(Poll {
                         interval_secs: p.get("interval").and_then(|v| v.as_int().ok()).unwrap_or(0),

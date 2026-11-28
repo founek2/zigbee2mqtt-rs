@@ -115,7 +115,7 @@ pub(in crate::devices::script) fn expose_module() -> Module {
                     e.try_cast::<Expose>()
                         .ok_or("if_endpoints: expected exposes")
                 })
-                .collect::<std::result::Result<_, _>>()?,
+                .collect::<Result<_, _>>()?,
         };
         let endpoints = ids
             .iter()
@@ -125,7 +125,7 @@ pub(in crate::devices::script) fn expose_module() -> Module {
                     .and_then(|i| u8::try_from(i).ok())
                     .ok_or("if_endpoints: endpoint IDs must be numbers")
             })
-            .collect::<std::result::Result<_, _>>()?;
+            .collect::<Result<_, _>>()?;
         Ok(DeviceExpose {
             exposes,
             endpoints,

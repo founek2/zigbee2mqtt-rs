@@ -20,6 +20,10 @@ pub fn js_precision_round(v: f64, precision: u32) -> f64 {
 }
 
 /// Integers are published without a fractional part (like JavaScript numbers).
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "only integral values below 2^53 are converted"
+)]
 pub fn number_json(v: f64) -> Json {
     if v.fract() == 0.0 && v.abs() < 9.0e15 {
         json!(v as i64)

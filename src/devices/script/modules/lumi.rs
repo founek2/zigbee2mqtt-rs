@@ -12,8 +12,7 @@ pub(in crate::devices::script) fn lumi_module() -> Module {
     FuncRegistration::new("parse_struct").set_into_module(&mut m, |data: Array| -> Dynamic {
         let bytes: Vec<u8> = data
             .iter()
-            .filter_map(|b| b.as_int().ok())
-            .map(|b| b as u8)
+            .filter_map(|b| b.as_int().ok().and_then(|b| u8::try_from(b).ok()))
             .collect();
         to_dyn(&Json::Object(zcl::parse_lumi_struct(&bytes)))
     });

@@ -347,6 +347,10 @@ pub struct Poll {
 
 impl Poll {
     /// Interval in seconds for a device with `options`, `None` when polling is disabled.
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "poll intervals are whole seconds"
+    )]
     pub fn interval(&self, options: &Payload) -> Option<u64> {
         let secs = self
             .option

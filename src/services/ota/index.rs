@@ -117,7 +117,7 @@ pub(super) async fn get_index(
     match fetch_index(data_dir, &main).await {
         Ok(main) => images.extend(main),
         Err(e) => {
-            tracing::info!("Failed to download main index, only override index is loaded ({e:#})")
+            tracing::info!("Failed to download main index, only override index is loaded ({e:#})");
         }
     }
     Ok(images)
@@ -139,7 +139,7 @@ impl Current {
         let field_control = r.u8().ok_or_else(|| anyhow!("short query"))?;
         let manufacturer_code = r.u16().ok_or_else(|| anyhow!("short query"))?;
         let image_type = r.u16().ok_or_else(|| anyhow!("short query"))?;
-        let file_version = r.uint_n(4).ok_or_else(|| anyhow!("short query"))? as u32;
+        let file_version = r.u32().ok_or_else(|| anyhow!("short query"))?;
         let hardware_version = if field_control & 1 != 0 {
             r.u16()
         } else {

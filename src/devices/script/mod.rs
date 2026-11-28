@@ -47,7 +47,7 @@ use modules::{
     sonoff_module, tuya_module, tz_module, zcl_module,
 };
 
-pub(crate) type RhaiResult<T> = std::result::Result<T, Box<EvalAltResult>>;
+pub(crate) type RhaiResult<T> = Result<T, Box<EvalAltResult>>;
 
 /// `device(#{...})` calls collected while a file is evaluated.
 pub type Collector = Arc<Mutex<Vec<Map>>>;

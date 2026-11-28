@@ -30,7 +30,7 @@ pub fn v2_path(state_path: &Path) -> PathBuf {
 
 fn modified_ms(path: &Path) -> Option<i64> {
     let t = std::fs::metadata(path).ok()?.modified().ok()?;
-    Some(t.duration_since(SystemTime::UNIX_EPOCH).ok()?.as_millis() as i64)
+    i64::try_from(t.duration_since(SystemTime::UNIX_EPOCH).ok()?.as_millis()).ok()
 }
 
 fn read_json(path: &Path) -> Option<Map<String, Json>> {
@@ -257,7 +257,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("z2m-rs-state-deep-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let mut states = super::StateStore::load(&dir.join("state.json"));
+        let mut states = StateStore::load(&dir.join("state.json"));
         let p = |j: serde_json::Value| j.as_object().unwrap().clone();
         states.merge("0x1", p(serde_json::json!({"wifi_config": {"ssid": "home", "enabled": true}, "list": [1, 2]})), 1);
         let m = states.merge(
@@ -277,12 +277,12 @@ mod tests {
             std::env::temp_dir().join(format!("z2m-rs-state-transient-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let mut states = super::StateStore::load(&dir.join("state.json"));
+        let mut states = StateStore::load(&dir.join("state.json"));
         let update = |pairs: &[(&str, serde_json::Value)]| {
             pairs
                 .iter()
                 .map(|(k, v)| (k.to_string(), v.clone()))
-                .collect::<super::Payload>()
+                .collect::<Payload>()
         };
         let m = states.merge(
             "0x1",

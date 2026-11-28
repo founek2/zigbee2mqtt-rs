@@ -248,7 +248,7 @@ mod tests {
     #[test]
     fn xiaomi_ff01_in_report_is_struct() {
         let inner = [0x03, 0x28, 25u8];
-        let mut payload = vec![0x01, 0xff, dt::CHAR_STR, inner.len() as u8];
+        let mut payload = vec![0x01, 0xff, dt::CHAR_STR, u8::try_from(inner.len()).unwrap()];
         payload.extend_from_slice(&inner);
         let attrs = parse_report(&payload);
         assert_eq!(attrs[0].0, 0xff01);

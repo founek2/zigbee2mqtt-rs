@@ -87,7 +87,7 @@ pub(in crate::devices::script) fn zcl_module() -> Module {
                     .and_then(|b| u8::try_from(b).ok())
                     .ok_or("payload must be an array of bytes")
             })
-            .collect::<std::result::Result<Vec<u8>, _>>()?;
+            .collect::<Result<Vec<u8>, _>>()?;
         Ok(with_profile(
             ZclAction::Command {
                 endpoint: opt_endpoint(opts),
@@ -148,7 +148,7 @@ pub(in crate::devices::script) fn zcl_module() -> Module {
                         .and_then(|i| u8::try_from(i).ok())
                         .ok_or("for_endpoints: endpoint IDs must be numbers")
                 })
-                .collect::<std::result::Result<_, _>>()?;
+                .collect::<Result<_, _>>()?;
             let actions = cast_all(actions, "Action").map_err(|e| e.to_string())?;
             Ok(Action::ForEachEndpoint {
                 endpoints: crate::devices::EndpointSelector::Ids(ids),

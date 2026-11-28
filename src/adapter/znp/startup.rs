@@ -496,7 +496,7 @@ impl Manager<'_> {
         // frame counters: the network's entry first, the generic entry last
         let frame_counter = backup.network_key_frame_counter.saturating_add(2500);
         let table = sec_material_table(self.znp, self.product).await?;
-        let capacity = table.len().max(1) as u16;
+        let capacity = u16::try_from(table.len().max(1)).unwrap_or(u16::MAX);
         for index in 0..capacity {
             let entry = if index == 0 {
                 nv::sec_material(frame_counter, backup.extended_pan_id)
@@ -529,10 +529,10 @@ impl Manager<'_> {
                 .with_context(|| format!("registering endpoint {endpoint}"))?;
             match rsp.first() {
                 Some(&status::SUCCESS) | None => {
-                    tracing::debug!("registered endpoint '{endpoint}'")
+                    tracing::debug!("registered endpoint '{endpoint}'");
                 }
                 Some(&STATUS_ALREADY_REGISTERED) => {
-                    tracing::debug!("endpoint '{endpoint}' already registered")
+                    tracing::debug!("endpoint '{endpoint}' already registered");
                 }
                 Some(s) => bail!("registering endpoint {endpoint} failed with status {s:#04x}"),
             }

@@ -53,6 +53,10 @@ fn memory<T>(meta: &Meta, f: impl FnOnce(&mut Memory) -> T) -> T {
 }
 
 /// `utils.getTransition` (`time` in 1/10 s).
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "float to integer conversion of converter math, saturating like JavaScript numbers"
+)]
 fn transition(meta: &Meta) -> Result<(u16, bool)> {
     let num = |v: &Json, what: &str| -> Result<f64> {
         v.as_f64()
@@ -330,7 +334,10 @@ pub fn tuya_light(args: &LightArgs, do_not_disturb: bool, color_power_on_behavio
                         .iter()
                         .map(|(k, v)| ((*k).to_string(), json!(v)))
                         .collect();
-                let v = lookup(value, &table)?.as_u64().unwrap_or(0) as u16;
+                let v = lookup(value, &table)?
+                    .as_u64()
+                    .and_then(|v| u16::try_from(v).ok())
+                    .unwrap_or(0);
                 let mut p = (v * 256).to_le_bytes().to_vec();
                 p.extend_from_slice(&[0; 10]);
                 Ok(SetResult {

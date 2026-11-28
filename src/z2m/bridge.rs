@@ -88,7 +88,7 @@ impl Bridge {
             ControllerEvent::DevicesChanged => self.publish_devices(),
             ControllerEvent::InfoChanged => self.publish_info(),
             ControllerEvent::StateChanged { ieee, state } => {
-                self.publish_device_state(&ieee, state)
+                self.publish_device_state(&ieee, state);
             }
             ControllerEvent::DeviceJoined { ieee } => self.bus.event(
                 "device_joined",
@@ -111,10 +111,10 @@ impl Bridge {
                 .event("device_leave", device_ref(&friendly_name, &ieee)),
             // clear the retained state of the old topic
             ControllerEvent::DeviceRemoved { friendly_name, .. } => {
-                self.bus.publish(&friendly_name, String::new(), true)
+                self.bus.publish(&friendly_name, String::new(), true);
             }
             ControllerEvent::DeviceRenamed { from, .. } => {
-                self.bus.publish(&from, String::new(), true)
+                self.bus.publish(&from, String::new(), true);
             }
             ControllerEvent::Interview { ieee, status } => self.publish_interview(&ieee, status),
             ControllerEvent::DeviceAnnounced { .. }
@@ -266,7 +266,7 @@ impl Bridge {
                     .binds
                     .iter()
                     .map(|b| {
-                        let cluster = b["cluster"].as_u64().map_or_else(|| b["cluster"].to_string(), |c| zcl::cluster_name(c as u16));
+                        let cluster = b["cluster"].as_u64().and_then(|c| u16::try_from(c).ok()).map_or_else(|| b["cluster"].to_string(), zcl::cluster_name);
                         json!({"cluster": cluster, "target": {"type": "endpoint", "ieee_address": b["deviceIeeeAddress"], "endpoint": b["endpointID"]}})
                     })
                     .collect();
@@ -274,8 +274,8 @@ impl Bridge {
                     .configured_reportings
                     .iter()
                     .map(|r| {
-                        let cluster = r["cluster"].as_u64().unwrap_or_default() as u16;
-                        let attr = r["attrId"].as_u64().unwrap_or_default() as u16;
+                        let cluster = r["cluster"].as_u64().and_then(|c| u16::try_from(c).ok()).unwrap_or_default();
+                        let attr = r["attrId"].as_u64().and_then(|a| u16::try_from(a).ok()).unwrap_or_default();
                         json!({
                             "cluster": zcl::cluster_name(cluster),
                             "attribute": zcl::attribute_name(cluster, attr),

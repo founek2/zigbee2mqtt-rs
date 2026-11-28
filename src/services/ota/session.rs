@@ -35,7 +35,7 @@ fn session_settings(mut settings: DataSettings, image: &Image) -> DataSettings {
         manufacturer::BOSCH => settings.request_timeout = Duration::from_secs(3600),
         manufacturer::LEGRAND => settings.request_timeout = Duration::from_secs(30 * 60),
         manufacturer::COOLKIT if image.image_type == 8199 => {
-            settings.request_timeout = Duration::from_secs(3600)
+            settings.request_timeout = Duration::from_secs(3600);
         }
         _ => {}
     }
@@ -270,7 +270,10 @@ impl<C: DeviceIo> Ota<C> {
                     )
                     .await
                 {
-                    Ok(()) => page_offset += data.len() as u32,
+                    Ok(()) => {
+                        page_offset +=
+                            u32::try_from(data.len()).expect("block larger than 255 bytes");
+                    }
                     Err(e) => tracing::debug!("Image block response failed for {ieee}: {e:#}"),
                 }
                 if last_progress.elapsed() > PROGRESS_INTERVAL {

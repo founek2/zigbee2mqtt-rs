@@ -47,6 +47,10 @@ fn command(id: u8, payload: Vec<u8>, disable_response: bool) -> Action {
 
 /// Payload of `mcuSyncTime`: `payloadSize` (uint16) + UTC and local time (big endian u32),
 /// counted from 1970 or 2000.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "Tuya time sync carries the seconds as a wrapping u32"
+)]
 pub fn sync_time_payload(time_start: &str, utc_now: i64, local_offset_secs: i64) -> Vec<u8> {
     let utc = if time_start == "2000" {
         utc_now - ONE_JANUARY_2000
@@ -232,18 +236,24 @@ pub fn parse_datapoints(payload: &[u8]) -> serde_json::Map<String, Json> {
 }
 
 /// `getDataValue`
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "herdsman decodes VALUE / BITMAP datapoints as 32 bit signed integers"
+)]
 pub fn data_value(dp_value: &Json) -> Json {
     let bytes: Vec<u8> = dp_value["data"]
         .as_array()
         .map(|a| {
             a.iter()
-                .filter_map(|b| b.as_u64())
-                .map(|b| b as u8)
+                .filter_map(|b| b.as_u64().and_then(|b| u8::try_from(b).ok()))
                 .collect()
         })
         .unwrap_or_default();
     let number = || bytes.iter().fold(0u64, |acc, b| (acc << 8) | u64::from(*b));
-    match dp_value["datatype"].as_u64().map(|t| t as u8) {
+    match dp_value["datatype"]
+        .as_u64()
+        .and_then(|t| u8::try_from(t).ok())
+    {
         Some(dp_type::RAW) => json!(bytes),
         Some(dp_type::BOOL) => json!(bytes.first() == Some(&1)),
         Some(dp_type::VALUE | dp_type::BITMAP) => {
@@ -261,6 +271,10 @@ pub fn data_value(dp_value: &Json) -> Json {
 static SEQ: AtomicU16 = AtomicU16::new(0);
 
 /// `sendDataPoints`: a `dataRequest` with one datapoint (`disableDefaultResponse`).
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "a datapoint fits in a Zigbee frame (far below 64 KiB)"
+)]
 pub fn data_request(dp: u8, datatype: u8, data: &[u8]) -> Action {
     let seq = SEQ
         .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |s| {
@@ -275,6 +289,10 @@ pub fn data_request(dp: u8, datatype: u8, data: &[u8]) -> Action {
 }
 
 /// `sendDataPointBool` / `sendDataPointValue` / `sendDataPointEnum` / string
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "Tuya VALUE datapoints are 32 bit two's complement"
+)]
 pub fn send_datapoint(dp: u8, datatype: u8, value: &Json) -> Result<Action> {
     let data = match datatype {
         dp_type::BOOL => vec![u8::from(
@@ -291,17 +309,16 @@ pub fn send_datapoint(dp: u8, datatype: u8, value: &Json) -> Result<Action> {
         dp_type::ENUM => vec![
             value
                 .as_u64()
-                .ok_or_else(|| anyhow::anyhow!("datapoint {dp}: enum must be a number"))?
-                as u8,
+                .and_then(|v| u8::try_from(v).ok())
+                .ok_or_else(|| anyhow::anyhow!("datapoint {dp}: enum must be a number 0..255"))?,
         ],
         dp_type::STRING => value.as_str().unwrap_or_default().bytes().collect(),
         dp_type::RAW | dp_type::BITMAP => value
             .as_array()
-            .map(|a| {
+            .and_then(|a| {
                 a.iter()
-                    .filter_map(|b| b.as_u64())
-                    .map(|b| b as u8)
-                    .collect()
+                    .map(|b| b.as_u64().and_then(|b| u8::try_from(b).ok()))
+                    .collect::<Option<Vec<u8>>>()
             })
             .ok_or_else(|| anyhow::anyhow!("datapoint {dp}: raw data must be an array of bytes"))?,
         other => bail!("datapoint {dp}: unknown datatype {other}"),

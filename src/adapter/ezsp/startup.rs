@@ -399,7 +399,7 @@ pub(super) async fn init_concentrator<T: Transport>(ncp: &mut Ncp<T>) {
         .await
     {
         Ok(RemainingTime(ms)) => {
-            tracing::debug!("Concentrator started, next many-to-one route request in {ms} ms")
+            tracing::debug!("Concentrator started, next many-to-one route request in {ms} ms");
         }
         Err(e) => tracing::warn!("Failed to set source route discovery mode: {e}"),
     }

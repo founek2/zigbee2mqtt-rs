@@ -82,6 +82,10 @@ fn is_available(dev: &DeviceRecord, s: &DeviceAvailability) -> bool {
     ((now_ms() - dev.last_seen.unwrap_or(0)) as f64) < s.timeout_ms
 }
 
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "the delay is clamped to the setTimeout maximum first"
+)]
 fn spawn_after(ms: f64, f: impl Future<Output = ()> + Send + 'static) -> AbortHandle {
     let ms = ms.clamp(0.0, MAX_TIMEOUT_MS) as u64;
     tokio::spawn(async move {
@@ -255,7 +259,7 @@ impl<C: DeviceIo> Availability<C> {
             st.timers.insert(
                 ieee.to_string(),
                 spawn_after(s.timeout_ms + 1000.0, async move {
-                    this.publish(&id, false, true)
+                    this.publish(&id, false, true);
                 }),
             );
         }

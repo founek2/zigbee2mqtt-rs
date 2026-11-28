@@ -98,8 +98,8 @@ impl BlockRequest {
         let _field_control = r.u8().ok_or_else(short)?;
         let manufacturer_code = r.u16().ok_or_else(short)?;
         let image_type = r.u16().ok_or_else(short)?;
-        let file_version = r.uint_n(4).ok_or_else(short)? as u32;
-        let file_offset = r.uint_n(4).ok_or_else(short)? as u32;
+        let file_version = r.u32().ok_or_else(short)?;
+        let file_offset = r.u32().ok_or_else(short)?;
         let maximum_data_size = r.u8().ok_or_else(short)?;
         let page_size = if command == cmd::IMAGE_PAGE_REQUEST {
             r.u16().ok_or_else(short)?
@@ -150,7 +150,7 @@ pub(super) fn block(
     if page_size > 0 {
         size = size.min(page_size - page_offset);
     }
-    let len = image.raw.len() as u32;
+    let len = u32::try_from(image.raw.len()).unwrap_or(u32::MAX);
     let start = start.min(len);
     let end = (start + size).min(len);
     (start, image.raw[start as usize..end as usize].to_vec())
@@ -162,7 +162,8 @@ pub(super) fn block_response(req: &BlockRequest, offset: u32, data: &[u8]) -> Ve
     p.extend_from_slice(&req.image_type.to_le_bytes());
     p.extend_from_slice(&req.file_version.to_le_bytes());
     p.extend_from_slice(&offset.to_le_bytes());
-    p.push(data.len() as u8);
+    // blocks are at most the device's (u8) maximum data size, see `block`
+    p.push(u8::try_from(data.len()).expect("block larger than 255 bytes"));
     p.extend_from_slice(data);
     p
 }
@@ -173,7 +174,7 @@ mod tests {
 
     /// A minimal valid OTA file: 56 byte header + one upgrade image sub-element.
     fn image_file(manufacturer: u16, image_type: u16, version: u32, data: &[u8]) -> Vec<u8> {
-        let total = 56 + 6 + data.len() as u32;
+        let total = 56 + 6 + u32::try_from(data.len()).unwrap();
         let mut f = FILE_IDENTIFIER.to_vec();
         f.extend_from_slice(&0x0100u16.to_le_bytes()); // header version
         f.extend_from_slice(&56u16.to_le_bytes()); // header length
@@ -185,7 +186,7 @@ mod tests {
         f.extend_from_slice(&[0u8; 32]); // header string
         f.extend_from_slice(&total.to_le_bytes());
         f.extend_from_slice(&0u16.to_le_bytes()); // tag: upgrade image
-        f.extend_from_slice(&(data.len() as u32).to_le_bytes());
+        f.extend_from_slice(&u32::try_from(data.len()).unwrap().to_le_bytes());
         f.extend_from_slice(data);
         f
     }

@@ -77,7 +77,7 @@ pub async fn run_mqtt(
                     }
                 }
                 Err(broadcast::error::RecvError::Lagged(n)) => {
-                    tracing::warn!("MQTT publisher lagged, {n} messages dropped")
+                    tracing::warn!("MQTT publisher lagged, {n} messages dropped");
                 }
                 Err(broadcast::error::RecvError::Closed) => break,
             }

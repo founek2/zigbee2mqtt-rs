@@ -1,5 +1,10 @@
 //! Light `toZigbee` converters (`light_onoff_brightness`, `light_color`, `light_colortemp`, moves, steps, ...).
 
+#![expect(
+    clippy::cast_possible_truncation,
+    reason = "brightness / color / transition math converts floats like JavaScript numbers (saturating)"
+)]
+
 use std::sync::Arc;
 
 use anyhow::{Result, anyhow, bail};
@@ -479,8 +484,11 @@ fn color_set(lm: LightMeta, value: &Json, meta: &Meta) -> Result<SetResult> {
                     }
                 }
                 (Some(h), None) => {
-                    let direction =
-                        value.get("direction").and_then(Json::as_u64).unwrap_or(0) as u8;
+                    let direction = value
+                        .get("direction")
+                        .and_then(Json::as_u64)
+                        .and_then(|d| u8::try_from(d).ok())
+                        .unwrap_or(0);
                     if lm.supports_enhanced_hue {
                         let mut p = (map_number_range(h, 0.0, 360.0, 0.0, 65535.0, 0) as u16)
                             .to_le_bytes()
@@ -903,7 +911,10 @@ pub(crate) fn tz_effect() -> ToZigbee {
                 .iter()
                 .map(|(k, v)| ((*k).to_string(), json!(v)))
                 .collect();
-                let id = lookup(&json!(v), &table)?.as_u64().unwrap_or(0) as u8;
+                let id = lookup(&json!(v), &table)?
+                    .as_u64()
+                    .and_then(|i| u8::try_from(i).ok())
+                    .unwrap_or(0);
                 vec![command("genIdentify", 0x40, vec![id, 0])]
             }
         };

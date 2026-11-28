@@ -160,7 +160,7 @@ impl<C: DeviceIo> Ota<C> {
             while let Some(event) = events.recv().await {
                 match event {
                     ControllerEvent::OtaCommand { ieee, frame } => {
-                        service.on_device_command(&ieee, frame)
+                        service.on_device_command(&ieee, frame);
                     }
                     ControllerEvent::DeviceAnnounced { ieee, .. } => service.on_announce(&ieee),
                     _ => {}
@@ -371,6 +371,10 @@ impl<C: DeviceIo> Ota<C> {
     }
 
     /// `#getEntityPublishPayload`: publishes `update` in the device state.
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "the remaining time is published in whole seconds"
+    )]
     fn publish_update(
         &self,
         ieee: &str,

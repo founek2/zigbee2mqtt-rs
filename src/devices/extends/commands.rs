@@ -76,6 +76,10 @@ pub fn commands_on_off(
 /// `m.commandsLevelCtrl({commands, bind})` (without endpoint names): fz.command_move_to_level /
 /// command_move / command_step / command_stop. `simulated_brightness` is applied to move to
 /// level and step; brightness moves are not simulated (herdsman publishes them from a timer).
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "float to integer conversion of converter math, saturating like JavaScript numbers"
+)]
 pub fn commands_level_ctrl(
     commands: Vec<String>,
     bind: bool,

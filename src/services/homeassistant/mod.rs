@@ -180,7 +180,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
                 match mqtt.recv().await {
                     Ok(m) => this.on_mqtt_message(&m.topic, &m.payload),
                     Err(broadcast::error::RecvError::Lagged(n)) => {
-                        tracing::warn!("Home Assistant: {n} MQTT messages dropped")
+                        tracing::warn!("Home Assistant: {n} MQTT messages dropped");
                     }
                     Err(broadcast::error::RecvError::Closed) => break,
                 }
@@ -227,7 +227,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
                 ..
             } => self.on_renamed(&ieee, homeassistant_rename),
             ControllerEvent::StateChanged { ieee, state } => {
-                self.on_publish_entity_state(&ieee, &state)
+                self.on_publish_entity_state(&ieee, &state);
             }
             ControllerEvent::DeviceJoined { ieee }
             | ControllerEvent::DeviceAnnounced { ieee, .. }

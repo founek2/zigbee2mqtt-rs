@@ -96,6 +96,10 @@ impl Xy {
     }
 
     /// `ColorXY.fromMireds` (the lookup covers 1000 K .. 20009 K).
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "float to integer conversion of converter math, saturating like JavaScript numbers"
+    )]
     pub fn from_mireds(mireds: f64) -> Option<Xy> {
         let kelvin = (1_000_000.0 / mireds + 0.5).floor();
         if !(1000.0..20010.0).contains(&kelvin) {
@@ -155,6 +159,10 @@ impl Hsv {
         }
     }
 
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "float to integer conversion of converter math, saturating like JavaScript numbers"
+    )]
     pub fn to_rgb(self) -> Rgb {
         let h = self.hue.unwrap_or(0.0) / 360.0;
         let s = self.saturation.unwrap_or(100.0) / 100.0;

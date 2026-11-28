@@ -158,6 +158,10 @@ pub fn external_switch_trigger_mode() -> Extend {
 }
 
 /// `sonoffExtend.inchingControlSet()`
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "float to integer conversion of converter math, saturating like JavaScript numbers"
+)]
 pub fn inching_control_set(max_time: f64) -> Extend {
     let expose = Expose::composite("inching_control_set", "inching_control_set", access::SET)
         .with_category("config")

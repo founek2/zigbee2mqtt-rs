@@ -178,7 +178,7 @@ async fn ota_check_and_update_end_to_end() {
     std::fs::create_dir_all(dir.join("ota")).unwrap();
     // image 0x1286 / 8199, version 0x2000 with 333 bytes of firmware
     let firmware: Vec<u8> = (0..333u32).map(|i| (i * 7 % 251) as u8).collect();
-    let total = 56 + 6 + firmware.len() as u32;
+    let total = 56 + 6 + u32::try_from(firmware.len()).unwrap();
     let mut file = vec![0x1e, 0xf1, 0xee, 0x0b, 0x00, 0x01, 56, 0, 0, 0];
     file.extend_from_slice(&0x1286u16.to_le_bytes());
     file.extend_from_slice(&8199u16.to_le_bytes());
@@ -187,7 +187,7 @@ async fn ota_check_and_update_end_to_end() {
     file.extend_from_slice(&[0u8; 32]);
     file.extend_from_slice(&total.to_le_bytes());
     file.extend_from_slice(&[0, 0]);
-    file.extend_from_slice(&(firmware.len() as u32).to_le_bytes());
+    file.extend_from_slice(&u32::try_from(firmware.len()).unwrap().to_le_bytes());
     file.extend_from_slice(&firmware);
     std::fs::write(dir.join("ota/zbminir2.ota"), &file).unwrap();
     // own index: local image, fields come from its header; main index unreachable on purpose

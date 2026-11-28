@@ -31,7 +31,7 @@ fn ncp(devices: Vec<SimDevice>) -> Simulator {
     simulator(SimNcp::Ezsp { protocol: 13 }, NCP_IEEE, devices)
 }
 
-fn backup_path(dir: &std::path::Path) -> PathBuf {
+fn backup_path(dir: &Path) -> PathBuf {
     dir.join("coordinator_backup.json")
 }
 
@@ -211,7 +211,7 @@ async fn device_joins_and_is_interviewed() {
 
     c.permit_join(60).await.unwrap();
     assert!(sim.snapshot().permit_join);
-    let record = interviewed(&c, &crate::types::Ieee(PLUG).to_string()).await;
+    let record = interviewed(&c, &Ieee(PLUG).to_string()).await;
     assert_eq!(record.model_id.as_deref(), Some("SIM-PLUG1"));
     assert_eq!(record.device_type, crate::types::DeviceType::Router);
 

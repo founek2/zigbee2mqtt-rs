@@ -289,7 +289,7 @@ fn shelly_wifi_setup_cluster() {
     let meta = Meta {
         store: reg.store(),
         endpoint_name: None,
-        endpoints: &crate::devices::NO_ENDPOINTS,
+        endpoints: &NO_ENDPOINTS,
         model: &def.model,
         device: &dev,
         options: &options,
@@ -363,7 +363,7 @@ fn shelly_wifi_setup_cluster() {
     let meta = Meta {
         store: reg.store(),
         endpoint_name: None,
-        endpoints: &crate::devices::NO_ENDPOINTS,
+        endpoints: &NO_ENDPOINTS,
         model: &def.model,
         device: &dev,
         options: &Payload::new(),

@@ -82,7 +82,7 @@ pub(super) fn native_read(cluster: &str, attrs: &[&str]) -> Action {
     Action::Zcl(ZclAction::Read {
         endpoint: None,
         cluster: cluster.into(),
-        attributes: attrs.iter().map(|a| a.to_string()).collect(),
+        attributes: attrs.iter().map(ToString::to_string).collect(),
         manufacturer_code: None,
     })
 }

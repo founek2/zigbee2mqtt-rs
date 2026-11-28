@@ -119,6 +119,10 @@ pub fn bind_cluster(cluster: &str) -> Extend {
 }
 
 /// `m.identify()`
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "float to integer conversion of converter math, saturating like JavaScript numbers"
+)]
 pub fn identify(is_sleepy: bool) -> Extend {
     let description = if is_sleepy {
         "Initiate device identification. This device is asleep by default.You may need to wake it up first before sending the identify command."

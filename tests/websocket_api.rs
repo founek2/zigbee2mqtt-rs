@@ -1,6 +1,8 @@
 //! End-to-end test of the frontend WebSocket API, run against the real binary without a
 //! coordinator (`--no-adapter`).
 
+#![allow(clippy::unwrap_used, reason = "test helpers panic on failure")]
+
 use std::collections::HashMap;
 use std::path::Path;
 use std::process::{Child, Command, Stdio};

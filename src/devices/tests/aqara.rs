@@ -165,7 +165,7 @@ fn sp_euc01_to_zigbee() {
     let meta = Meta {
         store: reg.store(),
         endpoint_name: None,
-        endpoints: &crate::devices::NO_ENDPOINTS,
+        endpoints: &NO_ENDPOINTS,
         model: &def.model,
         device: &dev,
         options: &Payload::new(),
@@ -275,7 +275,7 @@ fn mccgq11lm_definition_and_lumi_struct() {
             &Meta {
                 store: reg.store(),
                 endpoint_name: None,
-                endpoints: &crate::devices::NO_ENDPOINTS,
+                endpoints: &NO_ENDPOINTS,
                 model: "",
                 device: &dev,
                 options: &data(json!({"identify_timeout": 10})),

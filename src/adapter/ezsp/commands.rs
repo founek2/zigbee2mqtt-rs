@@ -226,7 +226,7 @@ pub(super) async fn wait_stack_status<T: Transport>(
             match cb {
                 Callback::StackStatus { status } if is(status, wanted) => return Ok(()),
                 Callback::StackStatus { status } => {
-                    tracing::debug!("{what}: stack status {status}")
+                    tracing::debug!("{what}: stack status {status}");
                 }
                 other => pending.push(other),
             }

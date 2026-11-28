@@ -146,6 +146,10 @@ pub fn parse_lumi_struct(data: &[u8]) -> Map<String, Json> {
 }
 
 /// Encode a JSON value as the given ZCL data type.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "values are encoded into the ZCL data type the attribute declares"
+)]
 pub fn write_value(out: &mut Vec<u8>, data_type: u8, value: &Json) -> Result<()> {
     let as_u64 = || -> Result<u64> {
         match value {

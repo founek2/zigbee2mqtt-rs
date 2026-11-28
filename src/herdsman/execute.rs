@@ -89,7 +89,7 @@ impl Controller {
                             .values()
                             .filter(|e| endpoint.is_none_or(|ep| e.ep_id == ep))
                             .find_map(|e| e.cached_attribute(cluster, attr))
-                            .and_then(|v| v.as_f64())
+                            .and_then(serde_json::Value::as_f64)
                             .ok_or_else(|| anyhow!("{cluster}/{attr} unknown, read it first"))
                     };
                     let change = scaled_change(change, cached(divisor)?, cached(multiplier)?);
@@ -244,7 +244,7 @@ impl Controller {
             ZclAction::SaveAttributes { data, .. } => {
                 self.update_device(ieee, |d| {
                     d.endpoint_mut(t.endpoint)
-                        .cache_attributes(t.cluster_name, data)
+                        .cache_attributes(t.cluster_name, data);
                 });
             }
             ZclAction::Read {
@@ -482,6 +482,10 @@ impl Controller {
 
 /// herdsman `genericMeter`: `change * divisor / multiplier`, truncated to an integer like the
 /// integer attribute encoders do.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "the reportable change is sent as an integer of the attribute type"
+)]
 fn scaled_change(change: &Json, divisor: f64, multiplier: f64) -> Json {
     match change.as_f64() {
         Some(c) if multiplier != 0.0 => json!((c * divisor / multiplier).trunc() as i64),

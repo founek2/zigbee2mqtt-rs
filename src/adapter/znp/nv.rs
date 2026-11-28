@@ -187,21 +187,24 @@ impl Nib {
     fn set_u(&mut self, name: &str, value: u32) {
         let (o, member) = self.field(name);
         match member {
-            Member::U8 => self.raw[o] = value as u8,
-            Member::U16 => self.raw[o..o + 2].copy_from_slice(&(value as u16).to_le_bytes()),
+            Member::U8 => self.raw[o] = u8::try_from(value).expect("8 bit member set from a u8"),
+            Member::U16 => {
+                let v = u16::try_from(value).expect("16 bit member set from a u16");
+                self.raw[o..o + 2].copy_from_slice(&v.to_le_bytes());
+            }
             Member::U32 => self.raw[o..o + 4].copy_from_slice(&value.to_le_bytes()),
             Member::Bytes(_) => unreachable!("not a number"),
         }
     }
 
     pub fn pan_id(&self) -> u16 {
-        self.get_u("nwkPanId") as u16
+        u16::try_from(self.get_u("nwkPanId")).expect("16 bit member")
     }
     pub fn set_pan_id(&mut self, v: u16) {
         self.set_u("nwkPanId", u32::from(v));
     }
     pub fn logical_channel(&self) -> u8 {
-        self.get_u("nwkLogicalChannel") as u8
+        u8::try_from(self.get_u("nwkLogicalChannel")).expect("8 bit member")
     }
     pub fn set_logical_channel(&mut self, v: u8) {
         self.set_u("nwkLogicalChannel", u32::from(v));
@@ -213,13 +216,13 @@ impl Nib {
         self.set_u("channelList", v);
     }
     pub fn security_level(&self) -> u8 {
-        self.get_u("SecurityLevel") as u8
+        u8::try_from(self.get_u("SecurityLevel")).expect("8 bit member")
     }
     pub fn set_security_level(&mut self, v: u8) {
         self.set_u("SecurityLevel", u32::from(v));
     }
     pub fn nwk_update_id(&self) -> u8 {
-        self.get_u("nwkUpdateId") as u8
+        u8::try_from(self.get_u("nwkUpdateId")).expect("8 bit member")
     }
     pub fn set_nwk_update_id(&mut self, v: u8) {
         self.set_u("nwkUpdateId", u32::from(v));
@@ -297,7 +300,7 @@ pub async fn delete(znp: &Znp, id: u16) -> Result<()> {
     let rsp = znp
         .request(zigbee_znp::Request::OsalNvDelete {
             id,
-            len: current.len() as u16,
+            len: u16::try_from(current.len()).context("NV item too long")?,
         })
         .await
         .with_context(|| format!("deleting NV item {id:#06x}"))?;

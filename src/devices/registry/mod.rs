@@ -355,7 +355,9 @@ fn post_process(def: &Definition, payload: &mut Payload, meta: &Meta) {
         let precision = options
             .get(&format!("{name}_precision"))
             .and_then(Json::as_u64)
-            .map_or(default_precision, |p| p as u32);
+            .map_or(default_precision, |p| {
+                u32::try_from(p).unwrap_or(default_precision)
+            });
         *value = number_json(precision_round(v, precision));
     }
 }

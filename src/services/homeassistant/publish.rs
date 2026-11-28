@@ -174,7 +174,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
                 let h = hash(payload);
                 match d.messages.get(topic) {
                     Some(&(known, true)) if known == h => {
-                        tracing::debug!("Skipping discovery of '{topic}', already discovered")
+                        tracing::debug!("Skipping discovery of '{topic}', already discovered");
                     }
                     _ => {
                         d.messages.insert(topic.clone(), (h, publish));

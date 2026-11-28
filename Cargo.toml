@@ -1,6 +1,6 @@
 [package]
 name = "zigbee2mqtt-rs"
-version = "0.2.1"
+version = "0.3.0"
 edition = "2024"
 authors = ["Martin Skalický"]
 description = "Lightweight Rust replacement for zigbee2mqtt (MQTT / WebSocket compatible, EmberZNet and Z-Stack coordinators), device definitions in Rhai"
@@ -53,3 +53,22 @@ tokio-tungstenite = "0.29"
 zigbee-sim = "0.4.0"
 zigbee-primitives = "0.4.0"
 zigbee-zcl = "0.4.0"
+
+[lints.rust]
+unsafe_code = "forbid"
+unused_qualifications = "warn"
+
+[lints.clippy]
+# leftovers and panics that do not belong in production code (allowed in tests, see clippy.toml)
+dbg_macro = "warn"
+todo = "warn"
+print_stdout = "warn"
+unwrap_used = "warn"
+# narrowing integer casts must be explicit (`try_from`, or a documented `#[expect]`)
+cast_possible_truncation = "warn"
+# cheap pedantic lints the code already follows
+implicit_clone = "warn"
+manual_let_else = "warn"
+redundant_closure_for_method_calls = "warn"
+semicolon_if_nothing_returned = "warn"
+uninlined_format_args = "warn"

@@ -38,6 +38,10 @@ pub(crate) fn fz_brightness() -> FromZigbee {
 }
 
 /// `fz.color_colortemp`
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "float to integer conversion of converter math, saturating like JavaScript numbers"
+)]
 pub(crate) fn fz_color_colortemp() -> FromZigbee {
     fz_native(
         "lightingColorCtrl",
