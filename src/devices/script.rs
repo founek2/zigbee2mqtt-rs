@@ -577,15 +577,21 @@ fn battery_args(m: &Map) -> RhaiResult<BatteryArgs> {
 // --- loading ------------------------------------------------------------------------------
 
 pub fn load_file(engine: &Engine, collector: &Collector, path: &Path) -> Result<Vec<Definition>> {
+    let text = std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
+    load_source(engine, collector, &path.display().to_string(), &text)
+}
+
+/// Evaluates a definition script given as text; `label` names it in errors.
+pub fn load_source(engine: &Engine, collector: &Collector, label: &str, text: &str) -> Result<Vec<Definition>> {
     collector.lock().expect("poisoned").clear();
-    let ast = engine.compile_file(path.to_path_buf()).map_err(|e| anyhow!("{}: {e}", path.display()))?;
-    engine.run_ast(&ast).map_err(|e| anyhow!("{}: {e}", path.display()))?;
+    let ast = engine.compile(text).map_err(|e| anyhow!("{label}: {e}"))?;
+    engine.run_ast(&ast).map_err(|e| anyhow!("{label}: {e}"))?;
     let raw = std::mem::take(&mut *collector.lock().expect("poisoned"));
     // script converters only need the functions (closures are anonymous functions); the top
     // level code, e.g. the large `device(#{..})` literal, is not kept
     let ast = Arc::new(ast.clone_functions_only());
     raw.into_iter()
-        .map(|m| parse_definition(m, &ast).with_context(|| path.display().to_string()))
+        .map(|m| parse_definition(m, &ast).with_context(|| label.to_string()))
         .collect()
 }
 

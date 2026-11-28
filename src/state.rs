@@ -1,0 +1,182 @@
+//! Persistent device state.
+//!
+//! * `state.json`: zigbee2mqtt's format `{ieee: {property: value}}`, kept for compatibility (the
+//!   data directory can be used by zigbee2mqtt again).
+//! * `state-v2.json`: `{ieee: {property: {"value": value, "timestamp": epoch_ms}}}`, the time each
+//!   property was last updated (reported by the device or set optimistically).
+//!
+//! On load `state-v2.json` is used; when `state.json` is newer (e.g. zigbee2mqtt ran on the data
+//! directory in between) or `state-v2.json` is missing, the values of `state.json` win and
+//! properties without a known timestamp get the modification time of `state.json`.
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::time::SystemTime;
+
+use anyhow::Result;
+use serde_json::{Map, Value as Json, json};
+
+use crate::devices::Payload;
+
+/// Property values per device (IEEE address).
+pub type Values = HashMap<String, Payload>;
+/// Update time (epoch ms) per device and property.
+pub type Timestamps = HashMap<String, HashMap<String, i64>>;
+
+/// `state-v2.json` next to `state.json`.
+pub fn v2_path(state_path: &Path) -> PathBuf {
+    state_path.with_file_name("state-v2.json")
+}
+
+fn modified_ms(path: &Path) -> Option<i64> {
+    let t = std::fs::metadata(path).ok()?.modified().ok()?;
+    Some(t.duration_since(SystemTime::UNIX_EPOCH).ok()?.as_millis() as i64)
+}
+
+fn read_json(path: &Path) -> Option<Map<String, Json>> {
+    let text = std::fs::read_to_string(path).ok()?;
+    match serde_json::from_str::<Json>(&text) {
+        Ok(Json::Object(m)) => Some(m),
+        Ok(_) | Err(_) => {
+            tracing::warn!("Ignoring invalid {}", path.display());
+            None
+        }
+    }
+}
+
+/// Splits `state-v2.json` content into values and timestamps.
+fn parse_v2(m: Map<String, Json>) -> (Values, Timestamps) {
+    let (mut values, mut timestamps) = (Values::new(), Timestamps::new());
+    for (ieee, props) in m {
+        let Json::Object(props) = props else { continue };
+        let (v, t) = (values.entry(ieee.clone()).or_default(), timestamps.entry(ieee).or_default());
+        for (prop, entry) in props {
+            let Json::Object(mut entry) = entry else { continue };
+            v.insert(prop.clone(), entry.remove("value").unwrap_or(Json::Null));
+            if let Some(ts) = entry.get("timestamp").and_then(Json::as_i64) {
+                t.insert(prop, ts);
+            }
+        }
+    }
+    (values, timestamps)
+}
+
+/// Loads the state from `state.json` / `state-v2.json` (see the module documentation).
+pub fn load(state_path: &Path) -> (Values, Timestamps) {
+    let v2 = v2_path(state_path);
+    let (v1_time, v2_time) = (modified_ms(state_path), modified_ms(&v2));
+    let (v2_values, mut timestamps) = read_json(&v2).map(parse_v2).unwrap_or_default();
+    let v1_is_newer = match (v1_time, v2_time) {
+        (Some(a), Some(b)) => a > b,
+        (Some(_), None) => true,
+        _ => false,
+    };
+    let v1 = if v1_is_newer || v2_time.is_none() { read_json(state_path) } else { None };
+    let Some(v1) = v1 else { return (v2_values, timestamps) };
+
+    // state.json wins: keep a timestamp only where the value did not change
+    let fallback = v1_time.unwrap_or_else(crate::controller::now_ms);
+    let mut values = Values::new();
+    let mut merged = Timestamps::new();
+    for (ieee, props) in v1 {
+        let Json::Object(props) = props else { continue };
+        let old_values = v2_values.get(&ieee);
+        let old_ts = timestamps.remove(&ieee).unwrap_or_default();
+        let ts = merged.entry(ieee.clone()).or_default();
+        for (prop, value) in &props {
+            let unchanged = old_values.and_then(|o| o.get(prop)) == Some(value);
+            let t = if unchanged { old_ts.get(prop).copied() } else { None };
+            ts.insert(prop.clone(), t.unwrap_or(fallback));
+        }
+        values.insert(ieee, props);
+    }
+    (values, merged)
+}
+
+fn write_atomic(path: &Path, content: String) -> Result<()> {
+    let tmp = path.with_extension("json.tmp");
+    std::fs::write(&tmp, content)?;
+    std::fs::rename(&tmp, path)?;
+    Ok(())
+}
+
+/// Writes `state.json` (zigbee2mqtt format) and `state-v2.json` (values with timestamps).
+pub fn save(state_path: &Path, values: &Values, timestamps: &Timestamps) -> Result<()> {
+    write_atomic(state_path, serde_json::to_string_pretty(values)?)?;
+    let v2: Map<String, Json> = values
+        .iter()
+        .map(|(ieee, props)| {
+            let ts = timestamps.get(ieee);
+            let entries: Map<String, Json> = props
+                .iter()
+                .map(|(prop, value)| {
+                    let t = ts.and_then(|t| t.get(prop)).copied();
+                    (prop.clone(), json!({"value": value, "timestamp": t}))
+                })
+                .collect();
+            (ieee.clone(), Json::Object(entries))
+        })
+        .collect();
+    write_atomic(&v2_path(state_path), serde_json::to_string_pretty(&v2)?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn dir(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("z2m-rs-state-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    fn map(j: Json) -> Payload {
+        j.as_object().cloned().unwrap()
+    }
+
+    #[test]
+    fn saves_both_formats_and_roundtrips() {
+        let d = dir("roundtrip");
+        let path = d.join("state.json");
+        let values = Values::from([("0x01".to_string(), map(json!({"state": "ON", "power": 12.5})))]);
+        let ts = Timestamps::from([("0x01".to_string(), HashMap::from([("state".to_string(), 1000), ("power".to_string(), 2000)]))]);
+        save(&path, &values, &ts).unwrap();
+        let v1: Json = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(v1, json!({"0x01": {"state": "ON", "power": 12.5}}));
+        let v2: Json = serde_json::from_str(&std::fs::read_to_string(d.join("state-v2.json")).unwrap()).unwrap();
+        assert_eq!(v2, json!({"0x01": {"state": {"value": "ON", "timestamp": 1000}, "power": {"value": 12.5, "timestamp": 2000}}}));
+        assert_eq!(load(&path), (values, ts));
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn migrates_from_zigbee2mqtt_state_json() {
+        let d = dir("migrate");
+        let path = d.join("state.json");
+        std::fs::write(&path, r#"{"0x01": {"state": "OFF"}}"#).unwrap();
+        let (values, ts) = load(&path);
+        assert_eq!(values["0x01"], map(json!({"state": "OFF"})));
+        assert_eq!(ts["0x01"]["state"], modified_ms(&path).unwrap());
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn newer_state_json_wins_and_keeps_timestamps_of_unchanged_values() {
+        let d = dir("newer");
+        let path = d.join("state.json");
+        std::fs::write(
+            v2_path(&path),
+            r#"{"0x01": {"state": {"value": "ON", "timestamp": 1000}, "power": {"value": 5, "timestamp": 2000}}}"#,
+        )
+        .unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        // e.g. zigbee2mqtt ran on the data directory afterwards
+        std::fs::write(&path, r#"{"0x01": {"state": "ON", "power": 7}}"#).unwrap();
+        let (values, ts) = load(&path);
+        assert_eq!(values["0x01"], map(json!({"state": "ON", "power": 7})));
+        assert_eq!(ts["0x01"]["state"], 1000);
+        assert_eq!(ts["0x01"]["power"], modified_ms(&path).unwrap());
+        let _ = std::fs::remove_dir_all(d);
+    }
+}

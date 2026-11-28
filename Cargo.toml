@@ -11,7 +11,7 @@ readme = "README.md"
 keywords = ["zigbee", "zigbee2mqtt", "mqtt", "ezsp", "home-automation"]
 categories = ["command-line-utilities", "network-programming", "embedded"]
 # only sources and docs: never data/ (network key), assets/ (GPL web UI, fetched by scripts/fetch-assets.sh)
-include = ["/src", "/devices", "/examples", "/scripts", "/tests", "/Cargo.toml", "/Cargo.lock", "/README.md", "/LICENSE"]
+include = ["/build.rs", "/src", "/devices", "/examples", "/scripts", "/tests", "/Cargo.toml", "/Cargo.lock", "/README.md", "/LICENSE"]
 
 [dependencies]
 anyhow = "1.0.105"

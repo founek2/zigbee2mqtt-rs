@@ -39,6 +39,8 @@ pub struct Inner {
     pub config: Config,
     pub db: Database,
     pub state: HashMap<String, Payload>,
+    /// update time (epoch ms) of every state property, persisted in `state-v2.json`
+    pub state_timestamps: crate::state::Timestamps,
     interviewing: HashSet<String>,
     state_dirty: bool,
     db_dirty: bool,
@@ -101,10 +103,7 @@ impl Controller {
                 },
             );
         }
-        let state = std::fs::read_to_string(&state_path)
-            .ok()
-            .and_then(|s| serde_json::from_str(&s).ok())
-            .unwrap_or_default();
+        let (state, state_timestamps) = crate::state::load(&state_path);
         Arc::new(Self {
             adapter,
             network,
@@ -115,6 +114,7 @@ impl Controller {
                 config,
                 db,
                 state,
+                state_timestamps,
                 interviewing: HashSet::new(),
                 state_dirty: false,
                 db_dirty: true,
@@ -159,13 +159,8 @@ impl Controller {
         let mut inner = self.lock();
         if inner.state_dirty {
             inner.state_dirty = false;
-            match serde_json::to_string_pretty(&inner.state) {
-                Ok(s) => {
-                    if let Err(e) = std::fs::write(&self.state_path, s) {
-                        tracing::error!("Failed to write state: {e}");
-                    }
-                }
-                Err(e) => tracing::error!("Failed to serialize state: {e}"),
+            if let Err(e) = crate::state::save(&self.state_path, &inner.state, &inner.state_timestamps) {
+                tracing::error!("Failed to write state: {e:#}");
             }
         }
         if inner.db_dirty {
@@ -562,6 +557,11 @@ impl Controller {
     pub fn publish_state(&self, ieee: &str, update: Payload) {
         let (topic, message, retain) = {
             let mut inner = self.lock();
+            let now = now_ms();
+            let timestamps = inner.state_timestamps.entry(ieee.to_string()).or_default();
+            for key in update.keys() {
+                timestamps.insert(key.clone(), now);
+            }
             let state = inner.state.entry(ieee.to_string()).or_default();
             state.extend(update);
             let mut message = state.clone();
@@ -653,6 +653,7 @@ impl Controller {
             }
             inner.db.remove(ieee);
             inner.state.remove(ieee);
+            inner.state_timestamps.remove(ieee);
             inner.db_dirty = true;
             inner.config.friendly_name(ieee)
         };
@@ -1063,6 +1064,7 @@ impl Controller {
         let mut inner = self.lock();
         inner.db.remove(ieee);
         inner.state.remove(ieee);
+        inner.state_timestamps.remove(ieee);
         inner.config.remove_device(ieee)?;
         inner.db_dirty = true;
         inner.state_dirty = true;

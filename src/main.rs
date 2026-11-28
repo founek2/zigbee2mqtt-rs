@@ -9,6 +9,7 @@ mod config;
 mod controller;
 mod database;
 mod devices;
+mod state;
 mod zcl;
 mod zdo;
 
@@ -22,25 +23,25 @@ use tracing_subscriber::util::SubscriberInitExt;
 
 struct Args {
     data: PathBuf,
-    devices: PathBuf,
+    devices: Option<PathBuf>,
     external_devices: Option<PathBuf>,
     no_adapter: bool,
 }
 
 fn parse_args() -> Result<Args> {
-    let mut args = Args { data: "data".into(), devices: "devices".into(), external_devices: None, no_adapter: false };
+    let mut args = Args { data: "data".into(), devices: None, external_devices: None, no_adapter: false };
     let mut it = std::env::args().skip(1);
     while let Some(a) = it.next() {
         match a.as_str() {
             "--data" => args.data = it.next().context("--data needs a directory")?.into(),
-            "--devices" => args.devices = it.next().context("--devices needs a directory")?.into(),
+            "--devices" => args.devices = Some(it.next().context("--devices needs a directory")?.into()),
             "--external-devices" => args.external_devices = Some(it.next().context("--external-devices needs a directory")?.into()),
             "--no-adapter" => args.no_adapter = true,
             "-h" | "--help" => {
                 println!(
                     "Usage: zigbee2mqtt-rs [--data DIR] [--devices DIR] [--external-devices DIR] [--no-adapter]\n\n\
-                     --data DIR      directory with configuration.yaml, database.db, state.json (default: data)\n\
-                     --devices DIR   directory with *.rhai device definitions (default: devices)\n\
+                     --data DIR      directory with configuration.yaml, database.db, state.json / state-v2.json (default: data)\n\
+                     --devices DIR   use the *.rhai device definitions of DIR instead of the ones built into the binary\n\
                      --external-devices DIR\n\
                                      optional directory with your own *.rhai definitions (may be missing); they take precedence\n\
                                      over the built-in ones and show up as \"external\" in the frontend\n\
@@ -72,9 +73,10 @@ async fn main() -> Result<()> {
     tracing::info!("Starting zigbee2mqtt-rs {}", env!("CARGO_PKG_VERSION"));
     let mut dirs = vec![];
     if let Some(external) = &args.external_devices {
-        dirs.push((external.as_path(), devices::Source::External));
+        dirs.push((devices::Location::Dir(external), devices::Source::External));
     }
-    dirs.push((args.devices.as_path(), devices::Source::Native));
+    let native = args.devices.as_deref().map_or(devices::Location::Bundled, devices::Location::Dir);
+    dirs.push((native, devices::Source::Native));
     let registry = devices::Registry::load_dirs(&dirs, Some(&args.data.join("device_definitions_index.json"))).context("loading device definitions")?;
     let db_path = args.data.join("database.db");
     let mut db = database::Database::load(&db_path)?;

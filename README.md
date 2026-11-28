@@ -54,9 +54,12 @@ Basic building block define natively in rust and exposed into Rhai script via fu
 ./scripts/fetch-assets.sh                 # web UI (windfront) + settings schema into ./assets
 mkdir -p data && cp examples/configuration.yaml data/
 # edit data/configuration.yaml: serial.port, mqtt.server, network keys of your existing z2m
-cargo run --release -- --data data --devices devices
+cargo run --release -- --data data
 ```
 
+* The device definitions (`devices/*.rhai`) are compiled into the binary (`build.rs`), so the binary is all that is
+  needed (plus the optional web UI in `assets/`, the frontend API works without it). `--devices DIR` uses the scripts
+  of a directory instead, e.g. `--devices devices` while editing them without rebuilding.
 * `--no-adapter` runs without a dongle (API + web UI only).
 * `--external-devices DIR` (optional, the directory may be missing): your own `*.rhai` definitions, same API as `devices/`. They take precedence over
   the built-in definitions for the same device (like zigbee2mqtt's external converters) and are published with
@@ -65,11 +68,16 @@ cargo run --release -- --data data --devices devices
 * Stop zigbee2mqtt first, only one process can open the serial port.
 * An existing zigbee2mqtt `data/` directory (configuration.yaml, database.db, state.json, coordinator_backup.json)
   can be used directly. **Make a backup first.**
+* Device state is written twice: `state.json` in zigbee2mqtt's format (so the data directory still works with
+  zigbee2mqtt) and `state-v2.json` with the time each property was last updated:
+  `{"<ieee>": {"<property>": {"value": ..., "timestamp": <epoch ms>}}}`. On start `state-v2.json` is used; if
+  `state.json` is newer (zigbee2mqtt ran in between) or the only file, its values win and properties without a known
+  timestamp get the file's modification time.
 
 ### Docker
 
-Statically linked (musl, static-pie) binary in a `scratch` image (~15 MB: binary, device scripts, web UI,
-time zones). The web UI and settings schema are fetched during the build (`scripts/fetch-assets.sh`).
+Statically linked (musl, static-pie) binary with the bundled device definitions in a `scratch` image (~15 MB:
+binary, web UI, time zones). The web UI and settings schema are fetched during the build (`scripts/fetch-assets.sh`).
 
 ```sh
 docker build -t zigbee2mqtt-rs .
@@ -114,7 +122,7 @@ the existing network on the dongle.
 | `src/zcl.rs`, `src/zdo.rs`         | ZCL/ZDO codecs, data types, Lumi struct, cluster table subset                                                                                   |
 | `src/controller.rs`                | herdsman layer: request/response correlation, join/announce/leave, interview, IAS enrollment, configure, polls, converter dispatch, state cache |
 | `src/devices/`                     | `Definition` model, native building blocks (`native.rs`: generic / Tuya / SONOFF, `light.rs`: lights + color), exposes, Rhai API (`script.rs`)  |
-| `devices/*.rhai`                   | Device definitions                                                                                                                              |
+| `devices/*.rhai`                   | Device definitions, bundled into the binary by `build.rs`                                                                                       |
 | `src/bridge.rs`                    | zigbee2mqtt topics: `bridge/info                                                                                                                | devices | groups | definitions | event | logging | response/*`, `<name>/set | get` |
 | `src/api.rs`                       | WebSocket (`/api`, `?token=`), static web UI, MQTT (rumqttc), log forwarding                                                                    |
 | `src/database.rs`, `src/config.rs` | herdsman `database.db` (unknown fields preserved), `configuration.yaml` (write-back on rename / generated keys)                                 |

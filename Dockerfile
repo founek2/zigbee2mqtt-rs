@@ -17,6 +17,9 @@ RUN mkdir src && echo 'fn main() {}' > src/main.rs \
     && cargo build --release --locked \
     && rm -rf src target/release/deps/zigbee2mqtt_rs* target/release/zigbee2mqtt-rs
 
+# device definitions (devices/*.rhai) are bundled into the binary by build.rs
+COPY build.rs ./
+COPY devices devices
 COPY src src
 # fail unless fully static (static-pie, no shared library dependencies)
 RUN cargo build --release --locked \
@@ -39,7 +42,6 @@ COPY --from=assets /usr/share/zoneinfo /usr/share/zoneinfo
 WORKDIR /app
 COPY --from=build /zigbee2mqtt-rs /app/zigbee2mqtt-rs
 COPY --from=assets /src/assets /app/assets
-COPY devices /app/devices
 
 # configuration.yaml, database.db, state.json, coordinator_backup.json; own definitions in
 # /data/external (optional, ignored when missing)
@@ -48,4 +50,4 @@ EXPOSE 8080
 ENV TZ=UTC
 ENTRYPOINT ["/app/zigbee2mqtt-rs"]
 
-CMD ["--data", "/data", "--devices", "/app/devices", "--external-devices", "/data/external"]
+CMD ["--data", "/data", "--external-devices", "/data/external"]

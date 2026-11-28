@@ -280,6 +280,23 @@ impl Poll {
     }
 }
 
+/// Device definitions compiled into the binary from `devices/` (see `build.rs`).
+pub mod bundled {
+    include!(concat!(env!("OUT_DIR"), "/bundled_devices.rs"));
+}
+
+/// Index-entry prefix of bundled scripts (`bundled:<file name>`).
+const BUNDLED_PREFIX: &str = "bundled:";
+
+/// Where the scripts of a definition set are read from.
+#[derive(Clone, Copy, Debug)]
+pub enum Location<'a> {
+    /// `*.rhai` files of a directory
+    Dir(&'a Path),
+    /// the definitions bundled into the binary
+    Bundled,
+}
+
 /// Where a definition comes from, published as `definition.source` in `bridge/devices`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -541,15 +558,14 @@ impl Registry {
     /// Indexes every `*.rhai` file in `dir` without keeping the compiled scripts.
     #[cfg_attr(not(test), allow(dead_code))]
     pub fn load_dir(dir: &Path) -> Result<Self> {
-        Self::load_dirs(&[(dir, Source::Native)], None)
+        Self::load_dirs(&[(Location::Dir(dir), Source::Native)], None)
     }
 
-    /// Indexes the `*.rhai` files of several directories (an external directory may be missing).
-    /// Earlier directories win when
-    /// definitions match the same device (external before native, like zigbee-herdsman's
-    /// external definitions). Scripts unchanged since they were written to `cache` are not
-    /// evaluated at all.
-    pub fn load_dirs(dirs: &[(&Path, Source)], cache: Option<&Path>) -> Result<Self> {
+    /// Indexes several definition sets (directories or the bundled scripts; an external
+    /// directory may be missing). Earlier sets win when definitions match the same device
+    /// (external before native, like zigbee-herdsman's external definitions). Scripts unchanged
+    /// since they were written to `cache` are not evaluated at all.
+    pub fn load_dirs(dirs: &[(Location, Source)], cache: Option<&Path>) -> Result<Self> {
         let (engine, collector) = script::engine();
         let engine = Arc::new(engine);
         let build = build_id();
@@ -559,44 +575,57 @@ impl Registry {
             .filter(|c| c.build == build)
             .unwrap_or_default();
         let (mut index, mut cached_files, mut from_cache) = (vec![], vec![], 0);
-        for (dir, source) in dirs {
-            // external definitions are optional: a missing directory just means there are none
-            if *source == Source::External && !dir.exists() {
-                tracing::info!("No external device definitions ({} does not exist)", dir.display());
-                continue;
-            }
-            let mut files: Vec<PathBuf> = std::fs::read_dir(dir)
-                .with_context(|| format!("reading {}", dir.display()))?
-                .filter_map(|e| e.ok().map(|e| e.path()))
-                .filter(|p| p.extension().is_some_and(|e| e == "rhai"))
-                .collect();
-            files.sort();
+        for (location, source) in dirs {
+            // (index key, size, modification time, script text for bundled ones)
+            let mut scripts: Vec<(String, u64, u128, Option<&'static str>)> = vec![];
+            let what = match location {
+                Location::Dir(dir) => {
+                    // external definitions are optional: a missing directory just means there are none
+                    if *source == Source::External && !dir.exists() {
+                        tracing::info!("No external device definitions ({} does not exist)", dir.display());
+                        continue;
+                    }
+                    let mut files: Vec<PathBuf> = std::fs::read_dir(dir)
+                        .with_context(|| format!("reading {}", dir.display()))?
+                        .filter_map(|e| e.ok().map(|e| e.path()))
+                        .filter(|p| p.extension().is_some_and(|e| e == "rhai"))
+                        .collect();
+                    files.sort();
+                    for path in files {
+                        let (size, modified_ns) = file_stamp(&path)?;
+                        scripts.push((path.to_string_lossy().into_owned(), size, modified_ns, None));
+                    }
+                    dir.display().to_string()
+                }
+                Location::Bundled => {
+                    for (name, text) in bundled::BUNDLED {
+                        // the build id of the cache covers changes of bundled scripts
+                        scripts.push((format!("{BUNDLED_PREFIX}{name}"), text.len() as u64, 0, Some(*text)));
+                    }
+                    "the binary (bundled)".to_string()
+                }
+            };
             let before = index.len();
-            for path in &files {
-                let name = path.to_string_lossy().into_owned();
-                let (size, modified_ns) = file_stamp(path)?;
+            let count = scripts.len();
+            for (name, size, modified_ns, text) in scripts {
                 let cached = old.files.iter().find(|f| f.name == name && f.size == size && f.modified_ns == modified_ns);
                 let entries: Vec<IndexEntry> = match cached {
                     Some(f) => {
                         from_cache += 1;
                         f.definitions.iter().cloned().map(|e| IndexEntry { source: *source, ..e }).collect()
                     }
-                    None => script::load_file(&engine, &collector, path)?
-                        .iter()
-                        .enumerate()
-                        .map(|(i, d)| IndexEntry::from_definition(&name, *source, i, d))
-                        .collect(),
+                    None => {
+                        let defs = match text {
+                            Some(text) => script::load_source(&engine, &collector, &name, text)?,
+                            None => script::load_file(&engine, &collector, Path::new(&name))?,
+                        };
+                        defs.iter().enumerate().map(|(i, d)| IndexEntry::from_definition(&name, *source, i, d)).collect()
+                    }
                 };
                 cached_files.push(CachedFile { name, size, modified_ns, definitions: entries.clone() });
                 index.extend(entries);
             }
-            tracing::info!(
-                "Indexed {} {} device definition(s) from {} file(s) in {}",
-                index.len() - before,
-                source.as_str(),
-                files.len(),
-                dir.display()
-            );
+            tracing::info!("Indexed {} {} device definition(s) from {count} script(s) in {what}", index.len() - before, source.as_str());
         }
         if let Some(cache) = cache
             && (from_cache != cached_files.len() || old.files.len() != cached_files.len())
@@ -637,14 +666,20 @@ impl Registry {
         let entry = &self.index[i];
         let mut loaded = self.loaded.lock().expect("poisoned");
         let file = loaded.entry(entry.file.clone()).or_insert_with(|| {
-            let path = PathBuf::from(&entry.file);
-            match script::load_file(&self.engine, &self.collector, &path) {
+            let loaded = match entry.file.strip_prefix(BUNDLED_PREFIX) {
+                Some(name) => match bundled::BUNDLED.iter().find(|(n, _)| *n == name) {
+                    Some((_, text)) => script::load_source(&self.engine, &self.collector, &entry.file, text),
+                    None => Err(anyhow::anyhow!("bundled definition {name} not found")),
+                },
+                None => script::load_file(&self.engine, &self.collector, Path::new(&entry.file)),
+            };
+            match loaded {
                 Ok(defs) => {
-                    tracing::info!("Loaded {} {} device definition(s) from {}", defs.len(), entry.source.as_str(), path.display());
+                    tracing::info!("Loaded {} {} device definition(s) from {}", defs.len(), entry.source.as_str(), entry.file);
                     Some(Arc::new(defs.into_iter().map(|d| Arc::new(Definition { source: entry.source, ..d })).collect()))
                 }
                 Err(e) => {
-                    tracing::error!("Failed to load device definitions from {}: {e:#}", path.display());
+                    tracing::error!("Failed to load device definitions from {}: {e:#}", entry.file);
                     None
                 }
             }

@@ -424,7 +424,7 @@ fn definitions_are_compiled_lazily_and_indexed_from_cache() {
         &[("zbmini.rhai", &devices_file("sonoff_zbmini.rhai")), ("snzb04.rhai", &devices_file("sonoff_snzb04.rhai")), ("dz.rhai", &devices_file("nous_dz.rhai"))],
     );
     let cache = dir.join("index.json");
-    let reg = Registry::load_dirs(&[(&dir, Source::Native)], Some(&cache)).unwrap();
+    let reg = Registry::load_dirs(&[(Location::Dir(&dir), Source::Native)], Some(&cache)).unwrap();
     assert_eq!(reg.index.len(), 3);
     assert_eq!(reg.loaded_files(), 0, "nothing compiled before a device needs it");
     assert!(cache.exists());
@@ -440,10 +440,10 @@ fn definitions_are_compiled_lazily_and_indexed_from_cache() {
     assert_eq!(reg.loaded_files(), 1);
 
     // second start: the index comes from the cache, a changed script is re-indexed
-    let reg2 = Registry::load_dirs(&[(&dir, Source::Native)], Some(&cache)).unwrap();
+    let reg2 = Registry::load_dirs(&[(Location::Dir(&dir), Source::Native)], Some(&cache)).unwrap();
     assert_eq!(reg2.index, reg.index);
     std::fs::write(dir.join("zbmini.rhai"), devices_file("sonoff_zbmini.rhai").replace("\"01MINIZB\"", "\"01MINIZB\", \"ZBMINI-X\"")).unwrap();
-    let reg3 = Registry::load_dirs(&[(&dir, Source::Native)], Some(&cache)).unwrap();
+    let reg3 = Registry::load_dirs(&[(Location::Dir(&dir), Source::Native)], Some(&cache)).unwrap();
     assert_eq!(reg3.find(Some("ZBMINI-X"), None).unwrap().model, "ZBMINI");
     let _ = std::fs::remove_dir_all(dir);
 }
@@ -454,22 +454,47 @@ fn external_definitions_take_precedence_and_are_marked_external() {
                                 extend: [on_off(#{ power_on_behavior: false })] });"#;
     let ext_dir = scripts_dir("external-ext", &[("zbmini.rhai", external)]);
     let native_dir = scripts_dir("external-native", &[("zbmini.rhai", &devices_file("sonoff_zbmini.rhai")), ("dz.rhai", &devices_file("nous_dz.rhai"))]);
-    let reg = Registry::load_dirs(&[(&ext_dir, Source::External), (&native_dir, Source::Native)], None).unwrap();
+    let reg = Registry::load_dirs(&[(Location::Dir(&ext_dir), Source::External), (Location::Dir(&native_dir), Source::Native)], None).unwrap();
     let def = reg.find(Some("01MINIZB"), Some("SONOFF")).unwrap();
     assert_eq!((def.model.as_str(), def.source), ("ZBMINI-custom", Source::External));
     assert_eq!(def.payload(None)["source"], "external");
     let dz = reg.find(Some("TS011F"), Some("_TZ3000_2iiimqs9")).unwrap();
     assert_eq!(dz.payload(None)["source"], "native");
     // without the external directory the native definition is used
-    let reg = Registry::load_dirs(&[(&native_dir, Source::Native)], None).unwrap();
+    let reg = Registry::load_dirs(&[(Location::Dir(&native_dir), Source::Native)], None).unwrap();
     assert_eq!(reg.find(Some("01MINIZB"), Some("SONOFF")).unwrap().model, "ZBMINI");
     // a missing external directory is fine, a missing native one is not
     let missing = native_dir.join("does-not-exist");
-    let reg = Registry::load_dirs(&[(&missing, Source::External), (&native_dir, Source::Native)], None).unwrap();
+    let reg = Registry::load_dirs(&[(Location::Dir(&missing), Source::External), (Location::Dir(&native_dir), Source::Native)], None).unwrap();
     assert_eq!(reg.find(Some("01MINIZB"), Some("SONOFF")).unwrap().model, "ZBMINI");
-    assert!(Registry::load_dirs(&[(&missing, Source::Native)], None).is_err());
+    assert!(Registry::load_dirs(&[(Location::Dir(&missing), Source::Native)], None).is_err());
     let _ = std::fs::remove_dir_all(ext_dir);
     let _ = std::fs::remove_dir_all(native_dir);
+}
+
+#[test]
+fn bundled_definitions_match_the_devices_directory() {
+    let names: Vec<&str> = bundled::BUNDLED.iter().map(|(n, _)| *n).collect();
+    let mut files: Vec<String> = std::fs::read_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("devices"))
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .filter(|n| n.ends_with(".rhai"))
+        .collect();
+    files.sort();
+    assert_eq!(names, files);
+    let bundled = Registry::load_dirs(&[(Location::Bundled, Source::Native)], None).unwrap();
+    let from_dir = registry();
+    assert_eq!(bundled.index.len(), from_dir.index.len());
+    assert_eq!(bundled.loaded_files(), 0);
+    let def = bundled.find(Some("TS011F"), Some("_TZ3000_2iiimqs9")).unwrap();
+    assert_eq!((def.model.as_str(), def.source), ("DZ", Source::Native));
+    assert_eq!(def.payload(None), from_dir.find(Some("TS011F"), Some("_TZ3000_2iiimqs9")).unwrap().payload(None));
+    // an external directory still takes precedence over the bundled definitions
+    let external = r#"device(#{ zigbee_model: ["01MINIZB"], model: "Mine", vendor: "Me", description: "x" });"#;
+    let ext_dir = scripts_dir("bundled-ext", &[("mine.rhai", external)]);
+    let reg = Registry::load_dirs(&[(Location::Dir(&ext_dir), Source::External), (Location::Bundled, Source::Native)], None).unwrap();
+    assert_eq!(reg.find(Some("01MINIZB"), None).unwrap().model, "Mine");
+    let _ = std::fs::remove_dir_all(ext_dir);
 }
 
 #[test]
