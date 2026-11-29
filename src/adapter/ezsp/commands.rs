@@ -28,10 +28,10 @@ pub(super) mod id {
     pub const EXT_SECURITY_NWK_LEAVE_REQUEST_NOT_ALLOWED: u16 = 0x0100;
     pub const CONCENTRATOR_HIGH_RAM: u16 = 0xfff9;
     pub const SOURCE_ROUTE_DISCOVERY_RESCHEDULE: u8 = 2;
-    /// EmberStatus (EZSP < 14) and sl_status_t (EZSP >= 14) values.
-    pub const NETWORK_UP: [u32; 2] = [0x90, 0x0b13];
-    pub const NETWORK_DOWN: [u32; 2] = [0x91, 0x0b14];
-    pub const NOT_JOINED: [u32; 2] = [0x93, 0x0b16];
+    /// EmberStatus (EZSP < 14) and sl_status_t (EZSP >= 14, herdsman `SLStatus`) values.
+    pub const NETWORK_UP: [u32; 2] = [0x90, 0x15];
+    pub const NETWORK_DOWN: [u32; 2] = [0x91, 0x16];
+    pub const NOT_JOINED: [u32; 2] = [0x93, 0x17];
 }
 
 /// Response consisting of a single status (EmberStatus below EZSP 14, sl_status_t from 14).
@@ -332,7 +332,7 @@ mod tests {
             StatusResponse::decode(&mut Reader::new(&[0x93], ProtocolVersion::new(13))).unwrap();
         assert!(is(r.status, id::NOT_JOINED));
         let r = StatusResponse::decode(&mut Reader::new(
-            &[0x16, 0x0b, 0, 0],
+            &[0x17, 0, 0, 0],
             ProtocolVersion::new(14),
         ))
         .unwrap();
