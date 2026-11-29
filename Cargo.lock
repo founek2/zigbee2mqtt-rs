@@ -1117,8 +1117,6 @@ dependencies = [
 [[package]]
 name = "rsezsp"
 version = "0.1.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ec2685ddcfb104e0a3b32718a10075e2158438c931ab47f91607ca8aec32834c"
 dependencies = [
  "thiserror",
  "tokio",

@@ -3,3 +3,5 @@ data
 assets
 .git
 ci
+vendor/*/target
+

@@ -7,26 +7,28 @@ use std::time::Duration;
 use anyhow::{Context, Result, bail};
 use rsezsp::ezsp::callback::Callback;
 use rsezsp::ezsp::command::{
-    AddEndpoint, FormNetwork, GetNetworkParameters, NetworkInit, SetConfigurationValue,
-    SetInitialSecurityState, SetPolicy,
+    AddEndpoint, ClearKeyTable, FormNetwork, GetNetworkParameters, LeaveNetwork, NetworkInit,
+    SetConcentrator, SetConfigurationValue, SetInitialSecurityState, SetManufacturerCode,
+    SetPolicy, SetSourceRouteDiscoveryMode,
 };
 use rsezsp::transport::Transport;
-use rsezsp::types::network::{ConfigId, Decision, NetworkInitBitmask, NetworkParameters, PolicyId};
-use rsezsp::types::security::{
-    InitialSecurityBitmask, InitialSecurityState, SecurityKey, SecurityKeyType,
+use rsezsp::types::network::{
+    ConcentratorType, ConfigId, Decision, NetworkInitBitmask, NetworkParameters, NodeType,
+    PolicyId, SourceRouteDiscoveryMode, ValueId,
 };
-use rsezsp::{Eui64, Ncp};
+use rsezsp::types::security::{
+    ExtendedSecurityBitmask, InitialSecurityBitmask, InitialSecurityState, SecurityKey,
+    SecurityKeyType,
+};
+use rsezsp::{Eui64, Ncp, SlStatus};
 
 use super::commands::{
-    ClearKeyTable, ExportKey, LeaveNetwork, RemainingTime, SetConcentrator, SetManufacturerCode,
-    SetSourceRouteDiscoveryMode, check, cmd, id, is, set_value, try_set_value, wait_stack_status,
-    wire_to_hex,
+    check, cmd, export_key, set_value, try_set_value, wait_stack_status, wire_to_hex,
 };
 use crate::adapter::backup::CoordinatorBackup;
 use crate::adapter::{COORDINATOR_ENDPOINT, HA_PROFILE, StartResult};
 use crate::config::NetworkSettings;
 
-const NODE_TYPE_COORDINATOR: u8 = 0x01;
 const SILICON_LABS_MANUFACTURER_CODE: u16 = 0x1049;
 const ALL_CHANNELS_MASK: u32 = 0x07ff_f800;
 
@@ -36,25 +38,25 @@ pub(super) async fn init_ezsp<T: Transport>(ncp: &mut Ncp<T>) -> Result<()> {
         (ConfigId::TRUST_CENTER_ADDRESS_CACHE_SIZE, 2),
         (ConfigId::INDIRECT_TRANSMISSION_TIMEOUT, 7680),
         (ConfigId::MAX_HOPS, 30),
-        (ConfigId(id::CONFIG_SUPPORTED_NETWORKS), 1),
+        (ConfigId::SUPPORTED_NETWORKS, 1),
     ] {
         set_config(ncp, config_id, value).await;
     }
     set_policy(
         ncp,
         PolicyId::BINDING_MODIFICATION,
-        Decision(id::DECISION_CHECK_BINDING_MODIFICATIONS),
+        Decision::CHECK_BINDING_MODIFICATIONS,
     )
     .await?;
     set_policy(
         ncp,
         PolicyId::MESSAGE_CONTENTS_IN_CALLBACK,
-        Decision(id::DECISION_MESSAGE_TAG_ONLY_IN_CALLBACK),
+        Decision::MESSAGE_TAG_ONLY_IN_CALLBACK,
     )
     .await?;
     try_set_value(
         ncp,
-        id::VALUE_TRANSIENT_DEVICE_TIMEOUT,
+        ValueId::TRANSIENT_DEVICE_TIMEOUT,
         10_000u16.to_le_bytes().to_vec(),
         "set transient device timeout",
     )
@@ -75,11 +77,11 @@ pub(super) async fn init_ezsp<T: Transport>(ncp: &mut Ncp<T>) -> Result<()> {
         (ConfigId::SECURITY_LEVEL, 5),
         (ConfigId::MAX_END_DEVICE_CHILDREN, 32),
         (ConfigId::END_DEVICE_POLL_TIMEOUT, 8),
-        (ConfigId(id::CONFIG_TRANSIENT_KEY_TIMEOUT_S), 300),
+        (ConfigId::TRANSIENT_KEY_TIMEOUT_S, 300),
     ] {
         set_config(ncp, config_id, value).await;
     }
-    try_set_value(ncp, id::VALUE_CCA_THRESHOLD, vec![0], "set CCA threshold").await?;
+    try_set_value(ncp, ValueId::CCA_THRESHOLD, vec![0], "set CCA threshold").await?;
 
     // herdsman FIXED_ENDPOINTS[0] (the Green Power endpoint is not registered by the PoC)
     let added = cmd(
@@ -154,15 +156,7 @@ pub(super) async fn set_join_policy<T: Transport>(
 }
 
 pub(super) async fn export_network_key<T: Transport>(ncp: &mut Ncp<T>) -> Result<[u8; 16]> {
-    let r = cmd(
-        ncp,
-        ExportKey {
-            key_type: SecurityKeyType::NETWORK,
-        },
-        "export network key",
-    )
-    .await?;
-    check(r.status, "export network key")?;
+    let r = export_key(ncp, SecurityKeyType::NETWORK, "export network key").await?;
     Ok(*r.key.expose())
 }
 
@@ -197,33 +191,35 @@ pub(super) async fn init_trust_center<T: Transport>(
     )
     .await?;
     tracing::debug!("Network init status: {}", init.status);
-    let not_joined = is(init.status, id::NOT_JOINED);
+    let not_joined = init.status.is_not_joined();
     if !init.status.is_ok() && !not_joined {
         bail!("network init failed with {}", init.status);
     }
 
     let mut left = false;
     if init.status.is_ok() {
-        wait_stack_status(ncp, id::NETWORK_UP, pending, "network init").await?;
+        wait_stack_status(ncp, SlStatus::is_network_up, pending, "network init").await?;
         let params = cmd(ncp, GetNetworkParameters, "get network parameters").await?;
         tracing::debug!(
-            "Current adapter network: node type {}, PAN {:#06x}, extended PAN {}",
+            "Current adapter network: {}, PAN {:#06x}, extended PAN {}",
             params.node_type,
             params.parameters.pan_id,
             wire_to_hex(params.parameters.extended_pan_id)
         );
         let matches = params.status.is_ok()
-            && params.node_type == NODE_TYPE_COORDINATOR
+            && params.node_type == NodeType::COORDINATOR
             && params.parameters.pan_id == network.pan_id
             && params.parameters.extended_pan_id == network.ext_pan_id
             && export_network_key(ncp).await? == network.network_key;
         if !matches {
             tracing::info!("Adapter network does not match config. Leaving network...");
             check(
-                cmd(ncp, LeaveNetwork, "leave network").await?.status,
+                cmd(ncp, LeaveNetwork { options: 0 }, "leave network")
+                    .await?
+                    .status,
                 "leave network",
             )?;
-            wait_stack_status(ncp, id::NETWORK_DOWN, pending, "leave network").await?;
+            wait_stack_status(ncp, SlStatus::is_network_down, pending, "leave network").await?;
             tokio::time::sleep(Duration::from_millis(200)).await;
             left = true;
         }
@@ -310,7 +306,7 @@ async fn form_network<T: Transport>(
         bitmask |= InitialSecurityBitmask::NO_FRAME_COUNTER_RESET.0;
         set_value(
             ncp,
-            id::VALUE_NWK_FRAME_COUNTER,
+            ValueId::NWK_FRAME_COUNTER,
             f.key_frame_counter.to_le_bytes().to_vec(),
             "set NWK frame counter",
         )
@@ -333,11 +329,12 @@ async fn form_network<T: Transport>(
         .status,
         "set initial security state",
     )?;
-    let extended =
-        id::EXT_SECURITY_JOINER_GLOBAL_LINK_KEY | id::EXT_SECURITY_NWK_LEAVE_REQUEST_NOT_ALLOWED;
+    let extended = ExtendedSecurityBitmask::JOINER_GLOBAL_LINK_KEY
+        .union(ExtendedSecurityBitmask::NWK_LEAVE_REQUEST_NOT_ALLOWED)
+        .0;
     set_value(
         ncp,
-        id::VALUE_EXTENDED_SECURITY_BITMASK,
+        ValueId::EXTENDED_SECURITY_BITMASK,
         extended.to_le_bytes().to_vec(),
         "set extended security bitmask",
     )
@@ -364,10 +361,10 @@ async fn form_network<T: Transport>(
             .status,
         "form network",
     )?;
-    wait_stack_status(ncp, id::NETWORK_UP, pending, "form network").await?;
+    wait_stack_status(ncp, SlStatus::is_network_up, pending, "form network").await?;
     try_set_value(
         ncp,
-        id::VALUE_STACK_TOKEN_WRITING,
+        ValueId::STACK_TOKEN_WRITING,
         vec![1],
         "start writing stack tokens",
     )
@@ -383,7 +380,8 @@ async fn form_network<T: Transport>(
 /// `initNCPConcentrator`
 pub(super) async fn init_concentrator<T: Transport>(ncp: &mut Ncp<T>) {
     let c = SetConcentrator {
-        concentrator_type: id::CONCENTRATOR_HIGH_RAM,
+        on: true,
+        concentrator_type: ConcentratorType::HIGH_RAM,
         min_time: 5,
         max_time: 60,
         route_error_threshold: 3,
@@ -396,12 +394,13 @@ pub(super) async fn init_concentrator<T: Transport>(ncp: &mut Ncp<T>) {
         Err(e) => tracing::error!("Failed to set concentrator: {e}"),
     }
     match ncp
-        .command(SetSourceRouteDiscoveryMode(
-            id::SOURCE_ROUTE_DISCOVERY_RESCHEDULE,
-        ))
+        .command(SetSourceRouteDiscoveryMode {
+            mode: SourceRouteDiscoveryMode::RESCHEDULE,
+        })
         .await
     {
-        Ok(RemainingTime(ms)) => {
+        Ok(r) => {
+            let ms = r.remaining_time_ms;
             tracing::debug!("Concentrator started, next many-to-one route request in {ms} ms");
         }
         Err(e) => tracing::warn!("Failed to set source route discovery mode: {e}"),

@@ -13,6 +13,8 @@ ENV CARGO_PROFILE_RELEASE_LTO=true \
 
 # dependencies first (cached as long as Cargo.toml / Cargo.lock do not change)
 COPY Cargo.toml Cargo.lock ./
+# patched dependencies ([patch.crates-io] in Cargo.toml)
+COPY vendor vendor
 RUN mkdir src && echo 'fn main() {}' > src/main.rs \
     && cargo build --release --locked \
     && rm -rf src target/release/deps/zigbee2mqtt_rs* target/release/zigbee2mqtt-rs

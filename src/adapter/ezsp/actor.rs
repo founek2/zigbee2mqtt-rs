@@ -7,17 +7,18 @@ use std::time::Duration;
 use anyhow::{Result, bail};
 use rsezsp::ezsp::callback::Callback;
 use rsezsp::ezsp::command::{
-    GetEui64, GetNetworkKeyInfo, GetNetworkParameters, ImportTransientKey, PermitJoining,
-    SendBroadcast, SendUnicast,
+    ClearTransientLinkKeys, GetEui64, GetNetworkKeyInfo, GetNetworkParameters, ImportTransientKey,
+    PermitJoining, SendBroadcast, SendUnicast,
 };
 use rsezsp::transport::Transport;
 use rsezsp::types::aps::UnicastType;
+use rsezsp::types::network::DeviceUpdate;
 use rsezsp::types::security::{SecurityKey, SecurityKeyType, SecurityManFlags};
 use rsezsp::{Eui64, Ncp, NodeId};
 use tokio::sync::mpsc;
 
 use super::Request;
-use super::commands::{ClearTransientLinkKeys, ExportKey, check, cmd, id, is};
+use super::commands::{check, cmd, export_key};
 use super::startup::{export_network_key, set_join_policy};
 use crate::adapter::AdapterEvent;
 use crate::adapter::backup::{CoordinatorBackup, channels_from_mask};
@@ -142,15 +143,7 @@ async fn backup<T: Transport>(ncp: &mut Ncp<T>) -> Result<CoordinatorBackup> {
     if !key_info.network_key_set {
         bail!("no network key set");
     }
-    let tclk = cmd(
-        ncp,
-        ExportKey {
-            key_type: SecurityKeyType::TC_LINK,
-        },
-        "export TC link key",
-    )
-    .await?;
-    check(tclk.status, "export TC link key")?;
+    let tclk = export_key(ncp, SecurityKeyType::TC_LINK, "export TC link key").await?;
     let network_key = export_network_key(ncp).await?;
     Ok(CoordinatorBackup {
         pan_id: params.parameters.pan_id,
@@ -193,8 +186,7 @@ pub(super) async fn forward(cb: Callback, events: &mpsc::Sender<AdapterEvent>) {
             ..
         } => {
             let ieee = Ieee(eui64.raw());
-            // EmberDeviceUpdate: 0x02 = device left
-            if device_update == 0x02 {
+            if device_update == DeviceUpdate::DEVICE_LEFT {
                 AdapterEvent::DeviceLeft { ieee }
             } else {
                 AdapterEvent::DeviceJoined {
@@ -203,9 +195,7 @@ pub(super) async fn forward(cb: Callback, events: &mpsc::Sender<AdapterEvent>) {
                 }
             }
         }
-        Callback::StackStatus { status } if is(status, id::NETWORK_DOWN) => {
-            AdapterEvent::NetworkDown
-        }
+        Callback::StackStatus { status } if status.is_network_down() => AdapterEvent::NetworkDown,
         Callback::StackStatus { status } => {
             tracing::debug!("Stack status: {status}");
             return;

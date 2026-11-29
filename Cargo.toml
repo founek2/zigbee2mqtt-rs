@@ -15,6 +15,7 @@ categories = ["command-line-utilities", "network-programming", "embedded"]
 include = [
     "/build.rs",
     "/src",
+    "/vendor",
     "/devices",
     "/examples",
     "/scripts",
@@ -54,6 +55,10 @@ tokio-tungstenite = "0.29"
 zigbee-sim = "0.4.0"
 zigbee-primitives = "0.4.0"
 zigbee-zcl = "0.4.0"
+
+# rsezsp 0.1.1 with EZSP 14 callback fixes (see vendor/README.md); drop once released upstream
+[patch.crates-io]
+rsezsp = { path = "vendor/rsezsp" }
 
 [lints.rust]
 unsafe_code = "forbid"
