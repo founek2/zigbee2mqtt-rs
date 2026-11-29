@@ -141,6 +141,35 @@ impl DeviceRecord {
         self.interview_state() == InterviewState::Successful
     }
 
+    /// herdsman `firmwareSupportFeaturesVersion(version, higher ? "higher" : "lower", {modelID})`:
+    /// the firmware (`softwareBuildID`) is at least / below `version`. Missing firmware or another
+    /// model is unsupported.
+    pub fn firmware_supports(&self, version: &str, higher: bool, model_id: Option<&str>) -> bool {
+        if model_id.is_some_and(|m| self.model_id.as_deref() != Some(m)) {
+            return false;
+        }
+        let Some(current) = self.sw_build_id.as_deref() else {
+            return false;
+        };
+        let parse = |s: &str| {
+            s.split('.')
+                .map(|p| p.parse::<f64>().ok())
+                .collect::<Vec<_>>()
+        };
+        let (cur, target) = (parse(current), parse(version));
+        for i in 0..cur.len().max(target.len()) {
+            let c = cur.get(i).copied().flatten().unwrap_or(0.0);
+            let t = target.get(i).copied().flatten().unwrap_or(0.0);
+            if c < t {
+                return !higher;
+            }
+            if c > t {
+                return higher;
+            }
+        }
+        higher
+    }
+
     /// First endpoint that implements `cluster` as an input (server) cluster.
     pub fn endpoint_with_input_cluster(&self, cluster: u16) -> Option<u8> {
         self.endpoints

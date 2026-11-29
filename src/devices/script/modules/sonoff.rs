@@ -68,7 +68,7 @@ pub(in crate::devices::script) fn sonoff_module() -> Module {
             let (higher, model) = firmware_gate(&o)?;
             let version = version.to_string();
             let predicate = Arc::new(move |d: &crate::database::DeviceRecord| {
-                vendors::sonoff::firmware_supports(d, &version, higher, model.as_deref())
+                d.firmware_supports(&version, higher, model.as_deref())
             });
             Ok(extends::with_conditional_expose(
                 ext,
@@ -98,7 +98,7 @@ pub(in crate::devices::script) fn sonoff_module() -> Module {
             let (higher, model) = firmware_gate(&o)?;
             let version = version.to_string();
             let predicate = Arc::new(move |d: &crate::database::DeviceRecord| {
-                vendors::sonoff::firmware_supports(d, &version, higher, model.as_deref())
+                d.firmware_supports(&version, higher, model.as_deref())
             });
             Ok(extends::with_conditional_enum_values(
                 ext,
@@ -173,7 +173,7 @@ fn firmware_gate(o: &Map) -> RhaiResult<(bool, Option<String>)> {
 
 /// The power monitoring plug extends and converters (`vendors::sonoff_energy`).
 fn register_energy(m: &mut Module) {
-    use crate::devices::vendors::sonoff_energy as energy;
+    use crate::devices::vendors::sonoff::energy;
     FuncRegistration::new("overload_protection").set_into_module(
         m,
         |power: Dynamic, current: Dynamic| {
@@ -190,7 +190,7 @@ fn register_energy(m: &mut Module) {
         energy::read_record_with_multi_consumption(flag(&o, "with_cost"))
     });
     FuncRegistration::new("local_fast_scene_configuration").set_into_module(m, |o: Map| {
-        energy::local_fast_scene_configuration(flag(&o, "has_switch"))
+        vendors::sonoff::local_fast_scene_configuration(flag(&o, "has_switch"))
     });
     FuncRegistration::new("fz_on_off_clear_electricity")
         .set_into_module(m, energy::fz_on_off_clear_electricity);

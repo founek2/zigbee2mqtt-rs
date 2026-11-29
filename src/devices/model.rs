@@ -23,8 +23,8 @@ pub enum MessageType {
     /// `command<Name>`: a cluster specific command, by herdsman name (`on`,
     /// `statusChangeNotification`, `mcuSyncTime`, ...) or by id when unknown (`command17`).
     Command(String),
-    /// `raw`: a cluster command herdsman cannot parse; `data.raw` holds the whole ZCL frame
-    /// (herdsman's `msg.data` buffer).
+    /// `raw`: a cluster command herdsman cannot parse; the frame is [`ZclMessage::frame`]
+    /// (scripts see it as `msg.data.raw`).
     Raw,
 }
 
@@ -104,8 +104,16 @@ pub struct ZclMessage {
     pub linkquality: u8,
     /// ZCL transaction sequence number (`msg.meta.zclTransactionSequenceNumber`)
     pub tsn: u8,
-    /// The whole ZCL frame (`msg.meta.rawData`)
+    /// The whole ZCL frame (herdsman `msg.meta.rawData`, and the `msg.data` buffer of
+    /// [`MessageType::Raw`] messages).
     pub raw: Vec<u8>,
+}
+
+impl ZclMessage {
+    /// The whole ZCL frame, `None` when the message was not received as a frame.
+    pub fn frame(&self) -> Option<&[u8]> {
+        (!self.raw.is_empty()).then_some(self.raw.as_slice())
+    }
 }
 
 /// Context given to converters.

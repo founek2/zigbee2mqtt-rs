@@ -1,0 +1,133 @@
+# Adding native Rust building blocks
+
+Read this before writing any Rust for a port. Native code is for what scripts can't express
+(`rhai-api.md` section 7), and only when the user agreed or asked for full support. It has to fit
+the existing structure: the code base is layered, and each kind of code has one place.
+
+## 1. Where code goes
+
+| What | Where | Example |
+|---|---|---|
+| Generic herdsman `fz.*` / `tz.*` converter | `src/devices/converters/{fz,tz}.rs`, re-exported in `converters/mod.rs` | `fz_on_off`, `tz_power_on_behavior` |
+| Generic modern extend (`m.*` of `modernExtend.ts`) | `src/devices/extends/<feature>.rs`, re-exported in `extends/mod.rs` | `extends/occupancy.rs`, `extends/measurement.rs` |
+| Light / color logic | `src/devices/light/` | |
+| Vendor logic (`lib/<vendor>.ts`, `<vendor>Extend`) | `src/devices/vendors/<brand>.rs` or `vendors/<brand>/` (section 2) | `vendors/tuya.rs`, `vendors/sonoff/`, `vendors/shelly/` |
+| Rhai binding of a vendor extend | `src/devices/script/modules/<brand>.rs` | `sonoff::` module |
+| Rhai binding of a generic extend | the matching `register_*` group in `src/devices/script/extend_fns.rs` | `register_attributes` |
+| A new kind of device request (`Action` variant) | `src/devices/action.rs` + executor in `src/herdsman/execute.rs` (section 5) | `Action::Timer` |
+| ZCL wire format (data types, frames, cluster table) | `src/protocol/zcl/` | |
+| Tests of a device | `src/devices/tests/<brand>.rs` or `tests/<brand>/<area>.rs` (section 8) | `tests/sonoff/power.rs` |
+
+Dependencies only point down: `protocol` ← `devices` ← `herdsman`. Nothing in `herdsman/`,
+`protocol/` or a generic module may call into `vendors/`. If generic code needs a vendor
+helper, the helper isn't vendor specific: move it down (e.g. the firmware version comparison is
+`DeviceRecord::firmware_supports`, not a SONOFF function).
+
+## 2. Vendor code layout
+
+* A vendor starts as one file, `vendors/<brand>.rs`. Once it passes ~500 lines, or covers
+  several feature areas, it becomes a directory like `vendors/shelly/` and `vendors/sonoff/`:
+  * `mod.rs`: cluster name, manufacturer code, the extends every device of the brand uses, and
+    `pub use` of the public API of the submodules. Callers only use this facade.
+  * `helpers.rs`: helpers shared inside the vendor (cluster command / read builders, frame
+    decoding), `pub(super)`.
+  * one file per feature area (`switch.rs`, `sensors.rs`, `scenes.rs`), and a subdirectory for a
+    large area (`energy/{overload,consumption,records}.rs`).
+* Never add `vendors/<brand>_<feature>.rs` next to `vendors/<brand>.rs`: convert to the
+  directory instead.
+* Register the new file in `vendors/mod.rs` (or the brand's `mod.rs`) and bind it to Rhai in
+  `script/modules/<brand>.rs`, grouped with small `register_*` functions per feature.
+
+## 3. Reuse before writing
+
+Search before adding a helper (`grep -rn "pub fn\|pub(crate) fn\|pub(super) fn" src/devices src/util.rs`).
+These already exist:
+
+| Need | Use |
+|---|---|
+| fromZigbee converter value | `converters::{fz, num, cached}`, `REPORT`, `command_types([...])`, `MessageType` |
+| Actions on a cluster | `converters::{read, write, command}`, `ZclAction` |
+| Lookup tables | `converters::{lookup, table}` |
+| Duplicate message check | `converters::msg_processed` / `meta.store.already_processed` |
+| JavaScript number semantics | `devices::number::{precision_round, js_precision_round, number_json}`, `util::js_truthy` |
+| Reading bytes | `protocol::zcl::Reader` (`u8`, `u16`, `u32`, `uint_n`, `int_n`) |
+| The ZCL frame of a message | `ZclMessage::frame()` (also for `MessageType::Raw`) |
+| Firmware gates | `DeviceRecord::firmware_supports`, `Action::IfFirmware` |
+| State between messages | `meta.store` (section 4) |
+
+If what you need exists privately in another module, make it shared (move it to the closest
+common parent, or to `util.rs` / `devices/number.rs`) instead of copying it. A vendor's own
+cluster helpers belong in its `helpers.rs`, not in every file that uses them.
+
+## 4. State and time
+
+* State a converter keeps between messages lives in the per device store:
+  `meta.store.with(&meta.device.ieee_addr, "<key>", |v: &mut T| ...)` (herdsman `globalStore`).
+  It is cleared when the device leaves or is removed. Never use a `static`, and never add
+  per-device fields to `Controller`.
+* Delayed or repeated work is an `Action::Timer { key, ms, action }` / `Action::CancelTimers`
+  returned by the converter. Converters never `tokio::spawn`.
+* If something per device really must live in the controller, clear it in
+  `Controller::forget_device`.
+
+## 5. Actions
+
+Compose the existing variants first: `Zcl`, `SetDeviceField`, `Delayed`, `Optional`,
+`WithProfile`, `ScaledReporting`, `ForEachEndpoint`, `ExpectRead`, `PublishState`, `Timer`,
+`CancelTimers`, `AttachOutputCluster`, `IfFirmware`, `ReadInBatches`, `Try`.
+
+A new variant is justified only when it is vendor neutral (a herdsman API, not a device quirk),
+and it needs all of:
+
+1. a doc comment naming the herdsman equivalent;
+2. a match arm in `herdsman/execute.rs`, as a separate method when it is more than a few lines;
+3. recursion in `Action::with_default_endpoint` when it contains other actions;
+4. a Rhai builder in `script/modules/zcl.rs` if scripts need it;
+5. a test.
+
+Raw frames: commands herdsman can't parse arrive as `MessageType::Raw` with an empty `data`.
+Read the frame with `msg.frame()`. Don't copy bytes into `msg.data`.
+
+## 6. Size and shape
+
+* Functions stay under ~80 lines. Split long converters into named steps: parse / validate the
+  input, compute, build actions or the state payload (see `light/tz.rs`: `requested_brightness`,
+  `on_level_brightness`, `level_actions`).
+* Files stay under ~500 lines; split by feature (section 2).
+* Use the smallest visibility that compiles: `pub` only for what `script/modules` or another
+  layer calls, `pub(super)` for helpers shared within a module, private otherwise.
+* Use enums, not strings, for closed sets (`MessageType`, `DeviceType`, `InterviewState`).
+
+## 7. Lints (`[lints]` in Cargo.toml, `clippy.toml`)
+
+`cargo clippy --all-targets` must report 0 warnings. In particular:
+
+* No `unwrap()` outside tests. `expect("...")` only for real invariants, with a message stating
+  the invariant.
+* Narrowing integer casts: `T::try_from(v)` with an error or a fallback for anything from JSON,
+  frames, scripts or the database. `#[expect(clippy::cast_possible_truncation, reason = "...")]`
+  only for deliberate conversions (float math with JavaScript semantics, wrapping wire values),
+  on the function, and **always with a `reason`**.
+* No `println!` / `dbg!`; log with `tracing`.
+
+## 8. Tests
+
+* Device tests go in `src/devices/tests/<brand>.rs`. Once that passes ~500 lines, make it a
+  directory `tests/<brand>/` with one file per area (like `tests/sonoff/{sensors,switch,power}.rs`)
+  and shared helpers in its `mod.rs`.
+* Use the shared helpers of `tests/mod.rs` (`registry`, `device`, `msg`, `convert`, `set_with`,
+  `cmd`, ...). Don't redefine them per file.
+* Pure helpers (parsers, payload builders) get unit tests next to the code.
+* Expected values come from the herdsman source or its tests, not from your own output.
+
+## 9. Before you're done
+
+```bash
+cargo fmt --check
+cargo clippy --all-targets    # 0 warnings
+cargo test
+```
+
+Then check the structure of what you added against sections 1–8: new files are in the right
+place and under the size limits, no helper was duplicated, no per-device state or timers live
+outside the store, and every `#[expect]` has a reason.

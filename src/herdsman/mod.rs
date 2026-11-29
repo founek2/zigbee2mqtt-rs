@@ -14,6 +14,7 @@ mod interview;
 mod management;
 mod request;
 pub mod state;
+mod timers;
 
 use std::collections::HashSet;
 use std::path::Path;
@@ -27,6 +28,7 @@ use tokio::sync::mpsc;
 use events::EventHub;
 pub use events::{ControllerEvent, InterviewStatus, OtaFrame};
 use request::Requests;
+use timers::Timers;
 
 use crate::adapter::{Adapter, COORDINATOR_ENDPOINT, NetworkInfo};
 use crate::config::{Config, DeviceSettings};
@@ -61,8 +63,8 @@ pub struct Controller {
     inner: Mutex<Inner>,
     requests: Requests,
     events: EventHub,
-    /// Pending [`Action::Timer`]s by (device, key).
-    timers: Mutex<std::collections::HashMap<(String, String), Vec<tokio::task::AbortHandle>>>,
+    /// Pending [`Action::Timer`]s.
+    timers: Timers,
 }
 
 impl Controller {
@@ -104,7 +106,7 @@ impl Controller {
             }),
             requests: Requests::default(),
             events: EventHub::default(),
-            timers: Mutex::default(),
+            timers: Timers::default(),
         }
     }
 
@@ -239,6 +241,15 @@ impl Controller {
             ieee: ieee.to_string(),
             state,
         });
+    }
+
+    /// Drops everything kept about a device that left or was removed: database record, cached
+    /// state, converter state and pending timers.
+    fn forget_device(&self, inner: &mut Inner, ieee: &str) {
+        inner.db.remove(ieee);
+        inner.states.remove(ieee);
+        self.registry.store().clear(ieee);
+        self.timers.clear(ieee);
     }
 
     // --- persistence -----------------------------------------------------------------------

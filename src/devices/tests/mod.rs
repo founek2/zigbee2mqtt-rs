@@ -16,7 +16,6 @@ mod nous;
 mod registry;
 mod shelly;
 mod sonoff;
-mod sonoff_power;
 mod tuya;
 
 pub(super) fn registry() -> Registry {

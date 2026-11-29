@@ -126,12 +126,7 @@ impl Controller {
                     otherwise,
                 } => {
                     let dev = self.device_snapshot(ieee)?;
-                    let supported = crate::devices::firmware_supports(
-                        &dev,
-                        version,
-                        *higher,
-                        model_id.as_deref(),
-                    );
+                    let supported = dev.firmware_supports(version, *higher, model_id.as_deref());
                     for a in if supported { actions } else { otherwise } {
                         self.execute_boxed(ieee, a).await?;
                     }
@@ -226,22 +221,11 @@ impl Controller {
                             tracing::warn!("{id}: timer failed: {e:#}");
                         }
                     });
-                    let mut timers = self.timers.lock().expect("poisoned");
-                    let list = timers.entry((ieee.to_string(), key.clone())).or_default();
-                    list.retain(|h| !h.is_finished());
-                    list.push(handle.abort_handle());
+                    self.timers.add(ieee, key, handle.abort_handle());
                     Ok(())
                 }
                 Action::CancelTimers { key } => {
-                    let handles = self
-                        .timers
-                        .lock()
-                        .expect("poisoned")
-                        .remove(&(ieee.to_string(), key.clone()))
-                        .unwrap_or_default();
-                    for h in handles {
-                        h.abort();
-                    }
+                    self.timers.cancel(ieee, key);
                     Ok(())
                 }
                 Action::Delayed { ms, action } => {

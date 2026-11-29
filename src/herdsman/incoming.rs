@@ -86,11 +86,9 @@ impl Controller {
         let (msg_type, msg_data): (MessageType, Payload) = if h.cluster_specific {
             match parse_cluster_command(cluster, &h, &frame.payload) {
                 Some((name, data)) => (MessageType::Command(name), data),
-                // zigbee-herdsman cannot parse the frame: a `raw` message with the whole frame
-                None => (
-                    MessageType::Raw,
-                    Payload::from_iter([("raw".to_string(), json!(data))]),
-                ),
+                // zigbee-herdsman cannot parse the frame: a `raw` message, converters read the
+                // frame itself (`ZclMessage::frame`)
+                None => (MessageType::Raw, Payload::new()),
             }
         } else {
             match h.command {
@@ -317,9 +315,7 @@ impl Controller {
             if inner.db.by_ieee(ieee).is_none() {
                 return;
             }
-            inner.db.remove(ieee);
-            inner.states.remove(ieee);
-            self.registry.store().clear(ieee);
+            self.forget_device(&mut inner, ieee);
             inner.config.friendly_name(ieee)
         };
         tracing::info!("Device '{friendly_name}' left the network");

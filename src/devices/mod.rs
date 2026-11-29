@@ -36,7 +36,6 @@ pub use registry::{Location, Registry};
 #[cfg(test)]
 pub use registry::{bundled, rhai_files};
 pub use store::DeviceStore;
-pub use vendors::sonoff::firmware_supports;
 pub use vendors::tuya;
 
 #[cfg(test)]

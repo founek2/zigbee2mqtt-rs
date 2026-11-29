@@ -5,7 +5,7 @@ use rhai::{Dynamic, Engine, ImmutableString, Map};
 use serde_json::Value as Json;
 
 use super::convert::{cast_all, to_dyn, to_json};
-use crate::devices::{Action, Meta, Payload, ScriptFn, SetResult, ZclMessage};
+use crate::devices::{Action, MessageType, Meta, Payload, ScriptFn, SetResult, ZclMessage};
 
 fn meta_dyn(meta: &Meta) -> Dynamic {
     let endpoints: serde_json::Map<String, Json> = meta
@@ -44,12 +44,18 @@ pub fn call_fz(
     msg: &ZclMessage,
     meta: &Meta,
 ) -> Result<Option<Payload>> {
+    // herdsman hands `raw` messages to converters with the frame as `msg.data`
+    let data = if msg.msg_type == MessageType::Raw {
+        serde_json::json!({"raw": msg.raw})
+    } else {
+        Json::Object(msg.data.clone())
+    };
     let msg_dyn = to_dyn(&serde_json::json!({
         "cluster": msg.cluster,
         "type": msg.msg_type.to_string(),
         "endpoint": msg.endpoint,
         "endpoint_name": meta.endpoint_name_of(msg),
-        "data": msg.data,
+        "data": data,
         "linkquality": msg.linkquality,
         "tsn": msg.tsn,
     }));

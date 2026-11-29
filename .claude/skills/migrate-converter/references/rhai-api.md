@@ -276,15 +276,16 @@ Clusters added with `custom_cluster` can be named.
   frames that need cluster-specific payload encoding beyond raw bytes.
 * Climate / cover / lock / fan exposes and their converters, groups, scenes, `meta.overrideHaDiscoveryPayload`.
 * `msg.meta.rawData` of attribute reports in script converters (native converters get it as
-  `ZclMessage::raw`), and answering requests the device sends (weather, irrigation records).
+  `ZclMessage::frame()`; script converters see the frame of `raw` messages as `msg.data.raw`), and answering requests the device sends (weather, irrigation records).
   Responses that arrive as `raw` frames and need follow-up requests or timeouts (SONOFF
-  `readRecordWithMultiConsumption`) need a native responder; see `src/devices/vendors/sonoff_energy.rs`.
+  `readRecordWithMultiConsumption`) need a native responder; see `src/devices/vendors/sonoff/energy/records.rs`.
 * Modern extends not in section 3 (e.g. `m.windowCovering`, `m.co2`, `m.pressure`,
   `m.actionEnumLookup`, `m.ota`-only details): look for a
   native equivalent first (`grep -rn "pub fn" src/devices/converters src/devices/extends src/devices/vendors`). Otherwise compose it from
   `fz::`/`tz::`/script converters and `zcl::` actions so the exposes match, or add a native extend
-  in Rust (`src/devices/extends/`, registered in `register_extends` in
-  `src/devices/script/extend_fns.rs`, with a test in `src/devices/tests/`).
+  in Rust following `native-code.md` (generic: `src/devices/extends/<feature>.rs` registered in
+  a `register_*` group of `src/devices/script/extend_fns.rs`; vendor: `src/devices/vendors/<brand>`
+  bound in `src/devices/script/modules/<brand>.rs`; with a test in `src/devices/tests/`).
 
 ## 8. Rhai pitfalls
 

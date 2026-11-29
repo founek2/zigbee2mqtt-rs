@@ -262,3 +262,20 @@ fn print_definition_payload() {
     payload["zigbee_model"] = json!(def.zigbee_model);
     println!("DEFINITION-JSON {payload}");
 }
+
+#[test]
+fn script_converters_get_the_frame_of_raw_messages() {
+    let script = r#"device(#{ zigbee_model: ["RAW1"], model: "RAW1", vendor: "Me", description: "Raw frames",
+        from_zigbee: [#{ cluster: "genBasic", types: ["raw"],
+                         convert: |msg, meta| #{ command: msg.data.raw[2], length: msg.data.raw.len() } }] });"#;
+    let dir = scripts_dir("raw-frame", &[("raw1.rhai", script)]);
+    let reg = Registry::load_dir(&dir).unwrap();
+    let def = reg.find(Some("RAW1"), None).unwrap();
+    let raw = ZclMessage {
+        raw: vec![0x19, 0x07, 0x42, 0x01],
+        ..msg("genBasic", "raw", json!({}))
+    };
+    let out = convert(&reg, &def, &device("RAW1"), raw);
+    assert_eq!(out, json!({"command": 0x42, "length": 4}));
+    let _ = std::fs::remove_dir_all(dir);
+}

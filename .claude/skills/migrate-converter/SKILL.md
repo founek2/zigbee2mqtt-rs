@@ -18,7 +18,8 @@ This skill covers that end to end. The version emulated is zigbee2mqtt 2.14.3 wi
 zigbee-herdsman-converters **26.125.0**, so port from that version, not from master.
 
 Read `references/rhai-api.md` before writing the script. It maps herdsman constructs to the Rhai
-API and lists what scripts can't do yet.
+API and lists what scripts can't do yet. Read `references/native-code.md` before writing any Rust:
+it says where native code goes and how it must be shaped.
 
 ## 1. Find the definition and the ground truth
 
@@ -93,10 +94,18 @@ already match herdsman, and are tested.
 If the definition needs something scripts can't express (reference section 7: dynamic exposes,
 multi-endpoint, onEvent, custom commands, climate / cover, ...), stop and tell the user what is
 missing and what it would take. Don't ship a port that silently drops features. Adding a native
-building block in Rust (`src/devices/converters/`, `extends/` or `vendors/<brand>.rs` + registration in
-`src/devices/script/` + a test)
-is fine when the user agrees or asked for full support, and it pays off when several devices need
-it.
+building block in Rust is fine when the user agrees or asked for full support, and it pays off
+when several devices need it. Follow `references/native-code.md` strictly. The rules that past
+ports broke:
+
+* Vendor code goes to `vendors/<brand>.rs`, which becomes a directory `vendors/<brand>/` with one
+  file per feature once it grows (~500 lines). Never add `vendors/<brand>_<feature>.rs`.
+* Reuse the shared helpers (`converters::{read, write, command, fz, ...}`, `devices::number`,
+  `util`, `zcl::Reader`, `ZclMessage::frame()`); don't re-implement them per vendor.
+* Per-device state goes to `meta.store`, delays to `Action::Timer`. No statics, no new
+  `Controller` fields, no `tokio::spawn` in converters.
+* Generic code (`herdsman/`, `protocol/`, `Action` variants) never depends on `vendors/`.
+* Functions under ~80 lines, files under ~500 lines; every `#[expect]` has a `reason`.
 
 **White labels:** for a white label with a fingerprint (`tuya.whitelabel(...)`, `whiteLabel:
 [{..., fingerprint}]`), either add a `white_label` entry to the base definition's script (when
@@ -122,7 +131,8 @@ Definitions with `exposes_are_dynamic` are compared for a device without endpoin
 so check the device-dependent parts by reasoning (and with a test on a device with endpoints). A
 definition matching only by fingerprint endpoints is looked up by its model.
 
-Matching exposes don't prove the converters right. Add a test to `src/devices/tests/<brand>.rs` next to
+Matching exposes don't prove the converters right. Add a test to `src/devices/tests/<brand>.rs`
+(or `tests/<brand>/<area>.rs` for brands with a test directory, like `tests/sonoff/`) next to
 the existing device tests (`snzb02ld_custom_cluster_numeric_and_enum`, `qt06_2_tuya_datapoints`,
 `zbmini_on_with_timed_off`, ...). Feed `msg(cluster, type, data)` through `convert(...)` and assert
 the state, and run `/set` values through `set_with(...)` and assert the actions. Take the expected
@@ -133,8 +143,11 @@ Then run:
 
 ```bash
 cargo test --lib devices     # all definitions load, bundling test, your new test
-cargo clippy --all-targets
+cargo fmt --check
+cargo clippy --all-targets   # must report 0 warnings
 ```
+
+If you wrote Rust, review it against section 9 of `references/native-code.md` before finishing.
 
 ## 5. Finish
 
@@ -148,7 +161,7 @@ cargo clippy --all-targets
 
   Update the device count / vendor list in README.md's "Supported devices" if it changes.
 * Summarize for the user:
-  * what was ported natively and what in Rhai;
+  * what was ported natively and what in Rhai, and where new Rust files went;
   * the compare result;
   * the tests added;
   * anything left out or untested on hardware.

@@ -45,7 +45,10 @@ fn convert_in(
 }
 
 fn raw(frame: &[u8]) -> ZclMessage {
-    msg("customClusterEwelink", "raw", json!({"raw": frame}))
+    ZclMessage {
+        raw: frame.to_vec(),
+        ..msg("customClusterEwelink", "raw", json!({}))
+    }
 }
 
 fn props(def: &Definition, dev: Option<&DeviceRecord>) -> Vec<String> {

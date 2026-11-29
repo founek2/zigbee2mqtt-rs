@@ -2,5 +2,4 @@
 
 pub mod shelly;
 pub mod sonoff;
-pub mod sonoff_energy;
 pub mod tuya;

@@ -63,9 +63,7 @@ impl Controller {
         let friendly_name = {
             let mut inner = self.lock();
             let name = inner.config.friendly_name(ieee);
-            inner.db.remove(ieee);
-            inner.states.remove(ieee);
-            self.registry.store().clear(ieee);
+            self.forget_device(&mut inner, ieee);
             inner.config.remove_device(ieee)?;
             name
         };
