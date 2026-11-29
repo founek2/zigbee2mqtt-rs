@@ -24,6 +24,9 @@ pub struct Fingerprint {
     pub device_type: Option<DeviceType>,
     /// `applicationVersion`
     pub application_version: Option<u64>,
+    /// `softwareBuildID`
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub software_build_id: Option<String>,
     pub endpoints: Option<Vec<FingerprintEndpoint>>,
     pub priority: i64,
 }
@@ -48,7 +51,8 @@ impl Fingerprint {
             && self.device_type.is_none_or(|t| dev.device_type == t)
             && self
                 .application_version
-                .is_none_or(|v| dev.app_version == Some(v));
+                .is_none_or(|v| dev.app_version == Some(v))
+            && eq(&self.software_build_id, &dev.sw_build_id);
         let Some(endpoints) = &self.endpoints else {
             return basic;
         };

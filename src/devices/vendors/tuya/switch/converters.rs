@@ -123,7 +123,7 @@ pub fn tz_power_on_behavior_1() -> ToZigbee {
 
 /// `tuya.tz.backlight_indicator_mode_1`: `backlight_mode` / `indicator_mode` (genOnOff
 /// `tuyaBacklightMode`).
-pub(super) fn tz_backlight_indicator_mode() -> ToZigbee {
+pub fn tz_backlight_indicator_mode() -> ToZigbee {
     let backlight = table(&[
         ("low", 0),
         ("medium", 1),
@@ -310,4 +310,95 @@ fn on_off_countdown_set(meta: &Meta) -> Result<SetResult> {
         actions,
         state: state_out,
     })
+}
+
+/// `tuya.fz.power_on_behavior_2` (manuSpecificTuya3 `powerOnBehavior`, postfixed)
+pub fn fz_power_on_behavior_2() -> FromZigbee {
+    fz_lookup(
+        "manuSpecificTuya3",
+        "powerOnBehavior",
+        "power_on_behavior",
+        &[(0, "off"), (1, "on"), (2, "previous")],
+        true,
+    )
+}
+
+/// `tuya.tz.power_on_behavior_2`
+pub fn tz_power_on_behavior_2() -> ToZigbee {
+    tz_lookup(
+        "power_on_behavior",
+        "manuSpecificTuya3",
+        "powerOnBehavior",
+        &[("off", 0), ("on", 1), ("previous", 2)],
+    )
+}
+
+/// `tuya.fz.power_on_behavior_1` (genOnOff `moesStartUpOnOff`, postfixed)
+pub fn fz_power_on_behavior_1() -> FromZigbee {
+    fz_lookup(
+        "genOnOff",
+        "moesStartUpOnOff",
+        "power_on_behavior",
+        &[(0, "off"), (1, "on"), (2, "previous")],
+        true,
+    )
+}
+
+/// `tuya.fz.indicator_mode` (genOnOff `tuyaBacklightMode`)
+pub fn fz_indicator_mode() -> FromZigbee {
+    fz_lookup(
+        "genOnOff",
+        "tuyaBacklightMode",
+        "indicator_mode",
+        &[(0, "off"), (1, "off/on"), (2, "on/off"), (3, "on")],
+        false,
+    )
+}
+
+/// `tuya.tz.backlight_indicator_mode_2`: `backlight_mode` off / on in `tuyaBacklightSwitch`
+pub fn tz_backlight_indicator_mode_2() -> ToZigbee {
+    tz_lookup(
+        "backlight_mode",
+        "genOnOff",
+        "tuyaBacklightSwitch",
+        &[("off", 0), ("on", 1)],
+    )
+}
+
+/// `tuya.fz.relay_din_led_indicator`: reads `msg.data[0x8001]`, which herdsman names
+/// `tuyaBacklightMode`, so it only fires for a report keyed by the number.
+pub fn fz_relay_din_led_indicator() -> FromZigbee {
+    fz_lookup(
+        "genOnOff",
+        "32769",
+        "indicator_mode",
+        &[(0, "off"), (1, "on_off"), (2, "off_on")],
+        true,
+    )
+}
+
+/// `tuya.tz.relay_din_led_indicator` (set only): genOnOff 0x8001 as enum8, lower case.
+pub fn tz_relay_din_led_indicator() -> ToZigbee {
+    let values = table(&[("off", 0), ("on_off", 1), ("off_on", 2)]);
+    ToZigbee {
+        keys: vec!["indicator_mode".into()],
+        set: Some(SetImpl::Native(Arc::new(move |key, value, _| {
+            let Some(s) = value.as_str() else {
+                bail!("'{key}' is not a string, got {value}");
+            };
+            let s = s.to_lowercase();
+            let code = lookup(&json!(s), &values)?.clone();
+            Ok(SetResult {
+                actions: vec![Action::Zcl(ZclAction::Write {
+                    endpoint: None,
+                    cluster: "genOnOff".into(),
+                    attributes: vec![("32769".into(), Some(0x30), code)],
+                    manufacturer_code: None,
+                    disable_response: false,
+                })],
+                state: Payload::from_iter([(key.to_string(), json!(s))]),
+            })
+        }))),
+        ..Default::default()
+    }
 }

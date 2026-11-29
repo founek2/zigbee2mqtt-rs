@@ -80,6 +80,7 @@ fn fingerprints(items: Array) -> Result<Vec<Fingerprint>> {
                     .get("app_version")
                     .and_then(|v| v.as_int().ok())
                     .and_then(|v| u64::try_from(v).ok()),
+                software_build_id: f.get("sw_build_id").map(ToString::to_string),
                 endpoints,
                 priority: f.get("priority").and_then(|p| p.as_int().ok()).unwrap_or(0),
             })

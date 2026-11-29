@@ -19,16 +19,20 @@ use crate::protocol::zcl::dt;
 mod datapoints;
 mod decoders;
 mod inching;
+mod local;
 mod metering;
 mod switch;
 mod thresholds;
 mod value_converters;
 
 pub use datapoints::{Datapoint, data_value, datapoints, parse_datapoints, send_datapoint};
+pub use local::{fz_ts0726_action, tz_ts0726_switch_mode};
 pub use metering::{PollWhen, electricity_measurement_poll, ts011f_electrical_measurement};
 pub use switch::{
-    ElectricalMeasurements, Feature, OnOffOptions, fz_power_outage_memory, fz_switch_type, on_off,
-    tz_power_on_behavior_1, tz_switch_type,
+    ElectricalMeasurements, Feature, OnOffOptions, fz_indicator_mode, fz_power_on_behavior_1,
+    fz_power_on_behavior_2, fz_power_outage_memory, fz_relay_din_led_indicator, fz_switch_type,
+    on_off, tz_backlight_indicator_mode_1, tz_backlight_indicator_mode_2, tz_power_on_behavior_1,
+    tz_power_on_behavior_2, tz_relay_din_led_indicator, tz_switch_type,
 };
 pub use value_converters::{LookupValue, ValueConverter};
 

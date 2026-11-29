@@ -6,13 +6,18 @@ use std::sync::Arc;
 use serde_json::json;
 
 mod converters;
+mod extra;
 
+/// `tuya.tz.backlight_indicator_mode_1`
+pub use converters::tz_backlight_indicator_mode as tz_backlight_indicator_mode_1;
 use converters::{
     fz_child_lock, fz_countdown, fz_lookup, tz_backlight_indicator_mode, tz_child_lock, tz_lookup,
     tz_on_off_countdown,
 };
 pub use converters::{
-    fz_power_outage_memory, fz_switch_type, tz_power_on_behavior_1, tz_switch_type,
+    fz_indicator_mode, fz_power_on_behavior_1, fz_power_on_behavior_2, fz_power_outage_memory,
+    fz_relay_din_led_indicator, fz_switch_type, tz_backlight_indicator_mode_2,
+    tz_power_on_behavior_1, tz_power_on_behavior_2, tz_relay_din_led_indicator, tz_switch_type,
 };
 
 use super::inching;
@@ -84,6 +89,11 @@ pub struct OnOffOptions {
     pub electrical_measurements: Option<ElectricalMeasurements>,
     pub child_lock: Feature,
     pub inching_switch: Feature,
+    pub power_on_behavior3: bool,
+    pub switch_type_curtain: bool,
+    pub backlight_mode_low_medium_high: bool,
+    pub indicator_mode_none_relay_pos: bool,
+    pub switch_mode: bool,
 }
 
 impl Default for OnOffOptions {
@@ -102,6 +112,11 @@ impl Default for OnOffOptions {
             electrical_measurements: None,
             child_lock: Feature::Off,
             inching_switch: Feature::Off,
+            power_on_behavior3: false,
+            switch_type_curtain: false,
+            backlight_mode_low_medium_high: false,
+            indicator_mode_none_relay_pos: false,
+            switch_mode: false,
         }
     }
 }
@@ -151,6 +166,9 @@ pub fn on_off(o: &OnOffOptions) -> Extend {
         vec![fz_child_lock()],
         vec![tz_child_lock()],
     );
+    if o.switch_mode {
+        extra::switch_mode(o, &mut p);
+    }
     let quantity = o.endpoints.as_ref().map_or(1, Vec::len);
     p.feature(
         &o.inching_switch,
@@ -198,6 +216,9 @@ fn settings(o: &OnOffOptions, p: &mut Parts) {
             &[("toggle", 0), ("state", 1), ("momentary", 2)],
         )],
     );
+    if o.switch_type_curtain {
+        extra::switch_type_curtain(p);
+    }
     p.feature(
         &o.switch_type_button,
         vec![enum_config(
@@ -240,6 +261,9 @@ fn settings(o: &OnOffOptions, p: &mut Parts) {
             &[("off", 0), ("on", 1)],
         )],
     );
+    if o.backlight_mode_low_medium_high {
+        extra::backlight_low_medium_high(p);
+    }
     if o.backlight_mode_off_normal_inverted {
         p.feature(
             &Feature::On,
@@ -274,6 +298,9 @@ fn settings(o: &OnOffOptions, p: &mut Parts) {
         )],
         vec![tz_backlight_indicator_mode()],
     );
+    if o.indicator_mode_none_relay_pos {
+        extra::indicator_none_relay_pos(p);
+    }
 }
 
 /// `onOffCountdown`: `onTime` / `offWaitTime` reports and `onWithTimedOff`; without it `tz.on_off`.
@@ -345,6 +372,8 @@ fn power_on_behavior(
             )],
             vec![tz_power_on_behavior_1()],
         );
+    } else if o.power_on_behavior3 {
+        extra::power_on_behavior3(o, p);
     } else if o.power_on_behavior {
         p.feature(
             &Feature::On,

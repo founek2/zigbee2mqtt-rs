@@ -9,6 +9,8 @@ use crate::devices::{FromZigbee, converters, light};
 pub(in crate::devices::script) fn fz_module() -> Module {
     let mut m = Module::new();
     FuncRegistration::new("on_off").set_into_module(&mut m, converters::fz_on_off);
+    FuncRegistration::new("on_off_skip_duplicate_transaction")
+        .set_into_module(&mut m, converters::fz_on_off_skip_duplicate_transaction);
     FuncRegistration::new("electrical_measurement")
         .set_into_module(&mut m, converters::fz_electrical_measurement);
     FuncRegistration::new("metering").set_into_module(&mut m, converters::fz_metering);

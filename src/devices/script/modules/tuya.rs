@@ -57,6 +57,48 @@ pub(in crate::devices::script) fn tuya_module() -> Module {
     FuncRegistration::new("tz_power_on_behavior_1")
         .set_into_module(&mut m, vendors::tuya::tz_power_on_behavior_1);
     FuncRegistration::new("tz_switch_type").set_into_module(&mut m, vendors::tuya::tz_switch_type);
+    for (name, f) in [
+        (
+            "fz_power_on_behavior_1",
+            vendors::tuya::fz_power_on_behavior_1 as fn() -> crate::devices::FromZigbee,
+        ),
+        (
+            "fz_power_on_behavior_2",
+            vendors::tuya::fz_power_on_behavior_2,
+        ),
+        ("fz_indicator_mode", vendors::tuya::fz_indicator_mode),
+        (
+            "fz_relay_din_led_indicator",
+            vendors::tuya::fz_relay_din_led_indicator,
+        ),
+        ("fz_ts0726_action", vendors::tuya::fz_ts0726_action),
+    ] {
+        FuncRegistration::new(name).set_into_module(&mut m, f);
+    }
+    for (name, f) in [
+        (
+            "tz_power_on_behavior_2",
+            vendors::tuya::tz_power_on_behavior_2 as fn() -> crate::devices::ToZigbee,
+        ),
+        (
+            "tz_backlight_indicator_mode_1",
+            vendors::tuya::tz_backlight_indicator_mode_1,
+        ),
+        (
+            "tz_backlight_indicator_mode_2",
+            vendors::tuya::tz_backlight_indicator_mode_2,
+        ),
+        (
+            "tz_relay_din_led_indicator",
+            vendors::tuya::tz_relay_din_led_indicator,
+        ),
+        (
+            "tz_ts0726_switch_mode",
+            vendors::tuya::tz_ts0726_switch_mode,
+        ),
+    ] {
+        FuncRegistration::new(name).set_into_module(&mut m, f);
+    }
     FuncRegistration::new("common_private_cluster")
         .set_into_module(&mut m, vendors::tuya::common_private_cluster);
     FuncRegistration::new("light").set_into_module(&mut m, |args: Map| -> RhaiResult<Extend> {
@@ -271,5 +313,10 @@ fn on_off(args: &Map) -> RhaiResult<Extend> {
         electrical_measurements,
         child_lock: feature(args, "child_lock")?,
         inching_switch: feature(args, "inching_switch")?,
+        power_on_behavior3: flag(args, "power_on_behavior3", false),
+        switch_type_curtain: flag(args, "switch_type_curtain", false),
+        backlight_mode_low_medium_high: flag(args, "backlight_mode_low_medium_high", false),
+        indicator_mode_none_relay_pos: flag(args, "indicator_mode_none_relay_pos", false),
+        switch_mode: flag(args, "switch_mode", false),
     }))
 }
