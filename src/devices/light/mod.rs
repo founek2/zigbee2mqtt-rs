@@ -7,27 +7,23 @@ mod fz;
 mod kelvin_xy;
 mod tz;
 
-pub use tz::tz_light_onoff_brightness;
+pub use color::map_number_range;
+pub use tz::{tz_light_onoff_brightness, tz_light_onoff_brightness_when};
 
 use anyhow::{Result, anyhow};
 use serde_json::{Value as Json, json};
 
 use crate::devices::converters::{
-    command, fz_on_off, fz_power_on_behavior, lookup, read, tz_power_on_behavior,
+    command, fz_on_off, fz_power_on_behavior, read, tz_power_on_behavior,
 };
-use crate::devices::exposes::{Expose, access, presets};
+use crate::devices::exposes::{Expose, presets};
 use crate::devices::extends::set_power_source_when_unknown;
-use crate::devices::{
-    Action, CustomAttribute, CustomCluster, Extend, FromZigbee, Meta, Payload, SetResult,
-    ZclAction, number_json,
-};
-use crate::protocol::zcl::dt;
-use color::map_number_range;
-use fz::{fz_brightness, fz_color_colortemp, fz_native};
+use crate::devices::{Action, DeviceCondition, Extend, Meta, ZclAction};
+use fz::{fz_brightness, fz_color_colortemp};
 use tz::{
-    ignore, set_only, tz_brightness_move, tz_brightness_step, tz_color, tz_color_mode,
-    tz_color_options, tz_colortemp_move, tz_colortemp_startup, tz_colortemp_step, tz_effect,
-    tz_hue_saturation_move, tz_hue_saturation_step,
+    ignore, tz_brightness_move, tz_brightness_step, tz_color, tz_color_mode, tz_color_options,
+    tz_colortemp_move, tz_colortemp_startup, tz_colortemp_step, tz_effect, tz_hue_saturation_move,
+    tz_hue_saturation_step,
 };
 
 /// Definition meta flags used by the light converters.
@@ -38,6 +34,8 @@ pub struct LightMeta {
     pub supports_hue_and_saturation: bool,
     pub supports_enhanced_hue: bool,
     pub apply_red_fix: bool,
+    /// An OFF with transition is sent as a plain OFF when the light is already OFF.
+    pub no_off_transition_when_off: bool,
 }
 
 /// herdsman `globalStore` values of `light_onoff_brightness` per device.
@@ -114,6 +112,10 @@ pub struct LightArgs {
     pub color: Option<ColorArgs>,
     pub turns_off_at_brightness1: bool,
     pub move_to_level_with_on_off_disable: bool,
+    /// definition meta `noOffTransitionWhenOff`
+    pub no_off_transition_when_off: bool,
+    /// `moveToLevelWithOnOffDisable` as a function of the device
+    pub move_disable_when: Option<DeviceCondition>,
 }
 
 impl Default for LightArgs {
@@ -127,6 +129,8 @@ impl Default for LightArgs {
             color: None,
             turns_off_at_brightness1: false,
             move_to_level_with_on_off_disable: false,
+            no_off_transition_when_off: false,
+            move_disable_when: None,
         }
     }
 }
@@ -142,6 +146,7 @@ impl LightArgs {
                 .is_some_and(|c| c.modes.iter().any(|m| m == "hs")),
             supports_enhanced_hue: self.color.as_ref().is_some_and(|c| c.enhanced_hue),
             apply_red_fix: self.color.as_ref().is_some_and(|c| c.apply_red_fix),
+            no_off_transition_when_off: self.no_off_transition_when_off,
         }
     }
 }
@@ -159,7 +164,7 @@ pub fn light(args: &LightArgs) -> Extend {
     }
     let mut to_zigbee = vec![
         if args.brightness {
-            tz_light_onoff_brightness(lm, false)
+            tz_light_onoff_brightness_when(lm, args.move_disable_when.clone(), false)
         } else {
             crate::devices::converters::tz_on_off()
         },
@@ -282,98 +287,4 @@ pub fn light(args: &LightArgs) -> Extend {
         configure,
         ..Default::default()
     }
-}
-
-/// `tuyaFz.brightness` (Tuya attribute 0xF000 of genLevelCtrl, 0..1000)
-fn tuya_fz_brightness() -> FromZigbee {
-    fz_native(
-        "genLevelCtrl",
-        |msg, _| {
-            let v = msg.data.get("61440")?.as_f64()?;
-            Some(Payload::from_iter([(
-                "brightness".to_string(),
-                number_json(map_number_range(v, 0.0, 1000.0, 0.0, 255.0, 0)),
-            )]))
-        },
-        vec![],
-    )
-}
-
-/// `tuya.modernExtend.tuyaLight()`; `args` must already carry the Tuya defaults
-/// (no power on behavior, color temperature without startup, color with red fix).
-pub fn tuya_light(args: &LightArgs, do_not_disturb: bool, color_power_on_behavior: bool) -> Extend {
-    let mut ext = light(&LightArgs {
-        power_on_behavior: false,
-        ..args.clone()
-    });
-    ext.from_zigbee.push(tuya_fz_brightness());
-    if do_not_disturb {
-        ext.to_zigbee
-            .push(set_only(&["do_not_disturb"], vec![], |key, value, _| {
-                let enable = u8::from(
-                    value.as_bool().unwrap_or(false) || value.as_f64().is_some_and(|v| v != 0.0),
-                );
-                Ok(SetResult {
-                    actions: vec![command("lightingColorCtrl", 0xfa, vec![enable])],
-                    state: Payload::from_iter([(key.to_string(), value.clone())]),
-                })
-            }));
-        ext.exposes.push(
-            Expose::binary(
-                "do_not_disturb",
-                access::STATE_SET,
-                json!(true),
-                json!(false),
-            )
-            .with_description(
-                "Controls state after power outage: false = on, true = restore previous state",
-            )
-            .with_category("config"),
-        );
-    }
-    if args.color.is_some() && color_power_on_behavior {
-        ext.to_zigbee.push(set_only(
-            &["color_power_on_behavior"],
-            vec![],
-            |key, value, _| {
-                let table: Vec<(String, Json)> =
-                    [("initial", 0), ("previous", 1), ("customized", 2)]
-                        .iter()
-                        .map(|(k, v)| ((*k).to_string(), json!(v)))
-                        .collect();
-                let v = lookup(value, &table)?
-                    .as_u64()
-                    .and_then(|v| u16::try_from(v).ok())
-                    .unwrap_or(0);
-                let mut p = (v * 256).to_le_bytes().to_vec();
-                p.extend_from_slice(&[0; 10]);
-                Ok(SetResult {
-                    actions: vec![command("lightingColorCtrl", 0xf9, p)],
-                    state: Payload::from_iter([(key.to_string(), value.clone())]),
-                })
-            },
-        ));
-        ext.exposes.push(
-            Expose::enumeration(
-                "color_power_on_behavior",
-                access::STATE_SET,
-                vec![json!("initial"), json!("previous"), json!("customized")],
-            )
-            .with_description("Power on behavior state")
-            .with_category("config"),
-        );
-    }
-    // addTuyaLightingColorCtrlCluster
-    let attr = |id: u16, name: &str| CustomAttribute {
-        id,
-        name: name.into(),
-        data_type: dt::UINT8,
-        manufacturer_code: None,
-    };
-    ext.custom_clusters.push(CustomCluster {
-        id: 0x0300,
-        name: "lightingColorCtrl".into(),
-        attributes: vec![attr(0xf000, "tuyaRgbMode"), attr(0xf001, "tuyaBrightness")],
-    });
-    ext
 }

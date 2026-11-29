@@ -132,6 +132,14 @@ pub(crate) fn light_args(
         color,
         turns_off_at_brightness1: flag(m, "turns_off_at_brightness1", false),
         move_to_level_with_on_off_disable: flag(m, "move_to_level_with_on_off_disable", false),
+        // a device condition map instead of a bool: decided per device
+        move_disable_when: match m.get("move_to_level_with_on_off_disable") {
+            Some(c) if c.is_map() => {
+                Some(super::modules::device_condition(&c.clone().cast::<Map>())?)
+            }
+            _ => None,
+        },
+        no_off_transition_when_off: flag(m, "no_off_transition_when_off", false),
     })
 }
 

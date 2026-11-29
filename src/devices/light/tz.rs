@@ -20,7 +20,8 @@ use super::{
 use crate::devices::converters::{command, lookup, on_off_set, read};
 use crate::devices::exposes::{Expose, presets};
 use crate::devices::{
-    Action, GetImpl, Meta, Payload, SetImpl, SetResult, ToZigbee, ZclAction, number_json,
+    Action, DeviceCondition, GetImpl, Meta, Payload, SetImpl, SetResult, ToZigbee, ZclAction,
+    number_json,
 };
 
 /// `tz.light_onoff_brightness.convertSet`
@@ -69,6 +70,9 @@ fn onoff_brightness_set(lm: LightMeta, meta: &Meta) -> Result<SetResult> {
         } else {
             None
         };
+        if brightness.is_some() && state_str(meta) == Some("OFF") && lm.no_off_transition_when_off {
+            brightness = None;
+        }
         if state_brightness.is_some() && state_str(meta) == Some("ON") {
             memory(meta, |m| {
                 m.brightness = state_brightness;
@@ -221,6 +225,16 @@ fn level_actions(
 /// `tz.light_onoff_brightness`; with `transition_fix` herdsman's `TS0505B_1_transitionFixesOnOffBrightness`
 /// (Tuya TS0505B: transition 0 behaves like 1 s, a transition to off overrides a later on).
 pub fn tz_light_onoff_brightness(lm: LightMeta, transition_fix: bool) -> ToZigbee {
+    tz_light_onoff_brightness_when(lm, None, transition_fix)
+}
+
+/// `tz.light_onoff_brightness` for a definition whose `moveToLevelWithOnOffDisable` is a function
+/// of the device: `move_disable_when` decides it per device.
+pub fn tz_light_onoff_brightness_when(
+    lm: LightMeta,
+    move_disable_when: Option<DeviceCondition>,
+    transition_fix: bool,
+) -> ToZigbee {
     ToZigbee {
         endpoints: None,
         keys: [
@@ -234,6 +248,13 @@ pub fn tz_light_onoff_brightness(lm: LightMeta, transition_fix: bool) -> ToZigbe
         .to_vec(),
         options: vec![presets::transition()],
         set: Some(SetImpl::Native(Arc::new(move |_, _, meta| {
+            let lm = LightMeta {
+                move_to_level_with_on_off_disable: lm.move_to_level_with_on_off_disable
+                    || move_disable_when
+                        .as_ref()
+                        .is_some_and(|c| c.matches(meta.device)),
+                ..lm
+            };
             if !transition_fix {
                 return onoff_brightness_set(lm, meta);
             }

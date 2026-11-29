@@ -184,8 +184,14 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
   `tuya::common_private_cluster()`. `electricityMeasurementPoll({metering: (device) => ...})` takes a
   bool or a device condition: `tuya::electricity_measurement_poll(#{ metering: #{ app_version: [100], sw_build_id: [".."] } })`.
   `tuya::base()` adds the `manuSpecificTuya2` / `manuSpecificTuya3` clusters like herdsman.
-  `tuya::light(#{ color_temp: #{ range }, color: true, do_not_disturb: true, color_power_on_behavior: true })`
-  (`tuyaLight`), `tuya::electricity_measurement_poll(#{ electrical_measurement: true, metering: false })`.
+  `tuya::light(#{ color_temp: #{ range }, color: true, do_not_disturb: true, color_power_on_behavior: true,
+  power_on_behavior: false, switch_type: false, min_brightness: "none" | "attribute" | "command" })`
+  (`tuyaLight`; `endpointNames` only names the power on behavior exposes, the light itself has no
+  endpoints yet), `tuya::tz_do_not_disturb()`. Light definition meta goes into the light's arguments:
+  `move_to_level_with_on_off_disable` (a bool, or a device condition such as
+  `#{ manufacturer_name: [..] }` when herdsman's meta is a function of the device),
+  `no_off_transition_when_off`, and `color: #{ apply_red_fix: true }`. A definition that also lists
+  `tz.light_onoff_brightness` (or the TS0505B transition fix) needs the same meta there. `tuya::electricity_measurement_poll(#{ electrical_measurement: true, metering: false })`.
   Datapoints: `msg.data.dpValues` (array of `#{ dp, datatype, data }`), `tuya::dp_value(dp_value)`
   (= `tuya.getDataValue`), `tuya::send_dp(dp, tuya::DP_BOOL | DP_VALUE | DP_ENUM | DP_STRING | DP_RAW | DP_BITMAP, value)`
   (= `tuya.sendDataPoint*`). `tuya.modernExtend.dpBinary/dpNumeric/dpEnumLookup` have no native
@@ -279,7 +285,8 @@ or `"3V_1500_2800"`), `fz::command_toggle()`, `fz::ias_occupancy_alarm_1()`, `fz
 `fz::ias_water_leak_alarm_1()` (and `..._report()` for `zoneStatus` attribute reports),
 `fz::power_on_behavior()`, `fz::linkquality_from_basic()`, `fz::ewelink_action()`,
 `fz::command_status_change_notification_action()`. `tz::on_off()`, `tz::power_on_behavior()`,
-`tz::light_onoff_brightness(#{ transition_fix, turns_off_at_brightness1, move_to_level_with_on_off_disable })`.
+`tz::light_onoff_brightness(#{ transition_fix, turns_off_at_brightness1, move_to_level_with_on_off_disable, no_off_transition_when_off })`
+(`move_to_level_with_on_off_disable` takes a bool or a device condition).
 
 Script fromZigbee: herdsman `convert: (model, msg, publish, options, meta) => {...}` becomes
 

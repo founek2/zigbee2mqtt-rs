@@ -1,0 +1,77 @@
+// Dumps herdsman's Tuya definitions with recorded extend calls, converter names and configure
+// sources, plus kind (light / switch / ... by the exposes) and dp (built on Tuya datapoints):
+//   node dump.js > tuya_defs.json        (needs NODE_PATH from hc-setup.sh)
+const path = require("path");
+const pkg = path.dirname(require.resolve("zigbee-herdsman-converters/package.json"));
+const lib = (p) => require(path.join(pkg, "dist", p));
+const tuya = lib("lib/tuya.js");
+const m = lib("lib/modernExtend.js");
+const fz = lib("converters/fromZigbee.js");
+const tz = lib("converters/toZigbee.js");
+const hc = require("zigbee-herdsman-converters");
+
+function wrapAll(obj, prefix) {
+  for (const k of Object.keys(obj)) {
+    const f = obj[k];
+    if (typeof f !== "function") continue;
+    obj[k] = function (...args) {
+      const r = f.apply(this, args);
+      if (r && typeof r === "object") Object.defineProperty(r, "__call", { value: { name: prefix + k, args }, enumerable: false, configurable: true });
+      return r;
+    };
+  }
+}
+wrapAll(tuya.modernExtend, "tuya.");
+wrapAll(m, "m.");
+
+const names = new Map();
+for (const [mod, prefix] of [[fz, "fz."], [tz, "tz."], [tuya.fz, "tuya.fz."], [tuya.tz, "tuya.tz."]]) {
+  for (const [k, v] of Object.entries(mod)) if (v && typeof v === "object" && !names.has(v)) names.set(v, prefix + k);
+}
+const conv = (c) => names.get(c) ?? (c && (c.cluster || c.key) ? "LOCAL:" + JSON.stringify({ cluster: c.cluster, type: c.type, key: c.key, src: String(c.convert || c.convertSet || "") + (c.convertGet ? "\nGET " + String(c.convertGet) : "") }) : "UNKNOWN");
+
+function ser(v) {
+  if (typeof v === "function") return { fn: v.toString() };
+  if (Array.isArray(v)) return v.map(ser);
+  if (v && typeof v === "object") {
+    if (v.constructor && /Numeric|Binary|Enum|Composite|Text|List|Switch|Light|Cover|Climate|Lock|Fan/.test(v.constructor.name)) return { expose: JSON.parse(JSON.stringify(v)) };
+    const o = {};
+    for (const [k, x] of Object.entries(v)) o[k] = ser(x);
+    return o;
+  }
+  return v;
+}
+
+const defs = require(path.join(pkg, "dist/devices/tuya.js")).definitions;
+const out = [];
+for (const d of defs) {
+  let prepared;
+  try { prepared = hc.prepareDefinition(d); } catch (e) { prepared = null; }
+  let exposes = null;
+  if (Array.isArray(d.exposes)) exposes = d.exposes.map((e) => JSON.parse(JSON.stringify(e)));
+  else if (typeof d.exposes === "function") exposes = { fn: d.exposes.toString() };
+  let ex = [];
+  try { ex = prepared ? (typeof prepared.exposes === "function" ? prepared.exposes(undefined, {}) : prepared.exposes) : []; } catch (e) { ex = []; }
+  const types = new Set((ex || []).map((x) => x && x.type));
+  const kind = ["climate", "cover", "light", "lock", "fan"].find((t) => types.has(t)) || (types.has("switch") ? "switch" : "sensor/other");
+  // datapoint converters, a dp* extend, tuyaBase({dp: true}) or a TS0601 fingerprint
+  const dp = (d.fromZigbee ?? []).some((c) => c === tuya.fz.datapoints) ||
+    (d.extend ?? []).some((e) => e.__call && (/^tuya\.dp/.test(e.__call.name) || (e.__call.name === "tuya.tuyaBase" && e.__call.args[0]?.dp))) ||
+    (d.fingerprint ?? []).some((f) => f.modelID === "TS0601");
+  out.push({
+    model: d.model, kind, dp, vendor: d.vendor, description: d.description,
+    zigbee_model: d.zigbeeModel ?? [], fingerprint: d.fingerprint ?? [],
+    white_label: (d.whiteLabel ?? []).map((w) => ({ vendor: w.vendor, model: w.model, description: w.description, fingerprint: w.fingerprint })),
+    ota: !!(prepared && prepared.ota),
+    meta: ser(d.meta ?? null),
+    endpoint: d.endpoint ? d.endpoint.toString() : null,
+    exposes,
+    from_zigbee: (d.fromZigbee ?? []).map(conv),
+    to_zigbee: (d.toZigbee ?? []).map(conv),
+    extend: (d.extend ?? []).map((e) => (e.__call ? { name: e.__call.name, args: ser(e.__call.args) } : { name: "UNKNOWN" })),
+    configure: d.configure ? (Array.isArray(d.configure) ? d.configure.map(String) : d.configure.toString()) : null,
+    on_event: d.onEvent ? String(d.onEvent) : null,
+    options: d.options ? d.options.map((o) => JSON.parse(JSON.stringify(o))) : null,
+  });
+}
+console.log(JSON.stringify(out));

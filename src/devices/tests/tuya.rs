@@ -261,3 +261,209 @@ fn qt06_2_tuya_datapoints() {
         [Action::Zcl(ZclAction::Command { command: 0x24, .. })]
     ));
 }
+
+/// The device conditions of herdsman's predicates survive the script (TS011F_plug_3's metering
+/// poll, TS0001_power's reporting at configure).
+#[test]
+fn tuya_device_conditions_from_scripts() {
+    fn conditions(actions: &[Action], out: &mut Vec<DeviceCondition>) {
+        for a in actions {
+            match a {
+                Action::IfDevice {
+                    condition,
+                    actions,
+                    otherwise,
+                } => {
+                    out.push(condition.clone());
+                    conditions(actions, out);
+                    conditions(otherwise, out);
+                }
+                Action::Optional(a) => conditions(std::slice::from_ref(a), out),
+                Action::ForEachEndpoint { actions, .. } => conditions(actions, out),
+                _ => {}
+            }
+        }
+    }
+    let reg = registry();
+    let dev = |m: &str, v: u64, sw: Option<&str>| DeviceRecord {
+        manuf_name: Some(m.into()),
+        app_version: Some(v),
+        sw_build_id: sw.map(Into::into),
+        ..device("TS011F")
+    };
+    let plug = reg.find_device(&dev("_TZ3000_x", 160, None)).unwrap();
+    assert_eq!(plug.model, "TS011F_plug_3");
+    let mut c = vec![];
+    for p in &plug.poll {
+        conditions(&p.actions, &mut c);
+    }
+    let metering = c.first().expect("metering poll condition");
+    assert!(metering.matches(&dev("_TZ3000_x", 192, None)));
+    assert!(metering.matches(&dev("_TZ3000_x", 1, Some("1.0.5\0"))));
+    assert!(!metering.matches(&dev("_TZ3000_x", 1, None)));
+
+    let switch = reg.find(Some("TS0001"), Some("_TZ3000_tgddllx4")).unwrap();
+    // a white label of TS0001_power, which shares its configure
+    assert_eq!(switch.model, "CR-MNZ1");
+    let mut c = vec![];
+    conditions(&switch.configure, &mut c);
+    let polled = c.first().expect("configure condition");
+    let sw = |m: &str, v: u64| DeviceRecord {
+        manuf_name: Some(m.into()),
+        app_version: Some(v),
+        ..device("TS0001")
+    };
+    assert!(polled.matches(&sw("_TZ3000_xkap8wtb", 100)));
+    assert!(!polled.matches(&sw("_TZ3000_xkap8wtb", 74)));
+    assert!(polled.matches(&sw("_TZ3000_tgddllx4", 1)));
+}
+
+fn tuya_meta<'a>(
+    reg: &'a Registry,
+    def: &'a Definition,
+    dev: &'a DeviceRecord,
+    message: &'a Payload,
+    endpoint: Option<&'a str>,
+) -> Meta<'a> {
+    Meta {
+        store: reg.store(),
+        endpoint_name: endpoint,
+        endpoints: &def.endpoints,
+        model: &def.model,
+        device: dev,
+        options: message,
+        state: message,
+        message,
+    }
+}
+
+#[test]
+fn ts0726_scenes_and_on_off_options() {
+    let reg = registry();
+    let tdev = |model: &str, man: &str| {
+        let d = tuya_device(model, man);
+        (reg.find_device(&d).expect("definition"), d)
+    };
+    let (def, dev) = tdev("TS0726", "_TZ3002_1s0vfmtv");
+    assert_eq!(def.model, "TS0726_2_gang");
+    let scene = cmd("genOnOff", "commandTuyaAction", 2, 1, json!({}));
+    assert_eq!(
+        convert(&reg, &def, &dev, scene),
+        json!({"action": "scene_2"})
+    );
+    let message = data(json!({"switch_mode": "scene"}));
+    let m = tuya_meta(&reg, &def, &dev, &message, Some("l1"));
+    let r = reg
+        .convert_set(&def, "switch_mode", &json!("scene"), &m)
+        .unwrap();
+    assert_eq!(
+        r.actions,
+        vec![Action::Zcl(ZclAction::Write {
+            endpoint: None,
+            cluster: "manuSpecificTuya3".into(),
+            attributes: vec![("53280".into(), Some(0x30), json!(1))],
+            manufacturer_code: None,
+            disable_response: false,
+        })]
+    );
+    // tuyaOnOff switchMode per endpoint
+    let (def, dev) = tdev("TS0726", "_TZ3002_sal078g8");
+    let report = cmd(
+        "manuSpecificTuya3",
+        "attributeReport",
+        2,
+        1,
+        json!({"switchMode": 1}),
+    );
+    assert_eq!(
+        convert(&reg, &def, &dev, report),
+        json!({"switch_mode_l2": "scene"})
+    );
+    // powerOnBehavior3: manuSpecificTuya 0x4002 per endpoint
+    let (def, dev) = tdev("TS0004", "_TZ3210_iymfxdis");
+    let message = data(json!({"power_on_behavior": "previous"}));
+    let m = tuya_meta(&reg, &def, &dev, &message, Some("l1"));
+    let r = reg
+        .convert_set(&def, "power_on_behavior", &json!("previous"), &m)
+        .unwrap();
+    assert!(
+        matches!(&r.actions[0], Action::Zcl(ZclAction::Write { cluster, attributes, .. })
+        if cluster == "manuSpecificTuya" && attributes[0] == ("16386".into(), Some(0x30), json!(2)))
+    );
+    // backlightModeLowMediumHigh
+    let (def, dev) = tdev("TS011F", "_TZ3000_mvn6jl7x");
+    let report = msg(
+        "genOnOff",
+        "attributeReport",
+        json!({"tuyaBacklightMode": 2}),
+    );
+    assert_eq!(
+        convert(&reg, &def, &dev, report),
+        json!({"backlight_mode": "high"})
+    );
+}
+
+#[test]
+fn tuya_light_min_brightness_power_on_behavior_and_move_condition() {
+    let reg = registry();
+    let tdev = |model: &str, man: &str| {
+        let d = tuya_device(model, man);
+        (reg.find_device(&d).expect("definition"), d)
+    };
+    // TS0052: minBrightness "attribute", powerOnBehavior, switchType
+    let (def, dev) = tdev("TS0052", "_TZ3000_xxxxxxxx");
+    assert_eq!(def.model, "TS0052");
+    // herdsman parses the first two hex digits: 0x20ff -> 32, but 0x0aff ("aff") -> 0xaf
+    for (raw, min) in [(0x20ff, 32), (0x0aff, 0xaf)] {
+        let report = msg("genLevelCtrl", "attributeReport", json!({"64512": raw}));
+        assert_eq!(
+            convert(&reg, &def, &dev, report),
+            json!({ "min_brightness": min })
+        );
+    }
+    let message = data(json!({"min_brightness": 10}));
+    let m = tuya_meta(&reg, &def, &dev, &message, None);
+    let r = reg
+        .convert_set(&def, "min_brightness", &json!(10), &m)
+        .unwrap();
+    assert_eq!(
+        r.actions,
+        vec![Action::Zcl(ZclAction::Write {
+            endpoint: None,
+            cluster: "genLevelCtrl".into(),
+            attributes: vec![("64512".into(), Some(0x21), json!(0x0aff))],
+            manufacturer_code: None,
+            disable_response: true,
+        })]
+    );
+    let r = reg
+        .convert_set(&def, "power_on_behavior", &json!("previous"), &m)
+        .unwrap();
+    assert!(
+        matches!(&r.actions[0], Action::Zcl(ZclAction::Write { cluster, attributes, .. })
+        if cluster == "manuSpecificTuya3" && attributes[0].0 == "powerOnBehavior" && attributes[0].2 == json!(2))
+    );
+
+    // TS0505B_1: moveToLevelWithOnOffDisable only for the listed manufacturers
+    let level_command = |man: &str| {
+        let (def, dev) = tdev("TS0505B", man);
+        let message = data(json!({"brightness": 100}));
+        let state = data(json!({"state": "ON"}));
+        let m = Meta {
+            state: &state,
+            ..tuya_meta(&reg, &def, &dev, &message, None)
+        };
+        let r = reg
+            .convert_set(&def, "brightness", &json!(100), &m)
+            .unwrap();
+        match &r.actions[0] {
+            Action::Zcl(ZclAction::Command {
+                cluster, command, ..
+            }) if cluster == "genLevelCtrl" => *command,
+            a => panic!("{a:?}"),
+        }
+    };
+    // moveToLevel without on/off, and moveToLevelWithOnOff otherwise
+    assert_eq!(level_command("_TZB210_uoiqhjqe"), 0x00);
+    assert_eq!(level_command("_TZ3210_xxxxxxxx"), 0x04);
+}

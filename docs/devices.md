@@ -6,6 +6,10 @@ Devices whose zigbee-herdsman-converters definition is ported to a Rhai script i
 
 | Device | State | Verified | Date |
 | --- | :---: | --- | --- |
+| AOYAN [AY-601ZL](https://www.zigbee2mqtt.io/devices/AY-601ZL.html) — 1 gang switch module - without neutral wire | ✅ | no | 2026-11-30 |
+| AOYAN [AY-602ZL](https://www.zigbee2mqtt.io/devices/AY-602ZL.html) — 2 gang switch module - without neutral wire | ✅ | no | 2026-11-30 |
+| AOYAN [AY-603ZL](https://www.zigbee2mqtt.io/devices/AY-603ZL.html) — 3 gang switch module - without neutral wire | ✅ | no | 2026-11-30 |
+| AOYAN [AY301Z-2CH](https://www.zigbee2mqtt.io/devices/AY301Z-2CH.html) — 2 gang wall switch module | ✅ | no | 2026-11-30 |
 | Aqara [DLKZMK11LM](https://www.zigbee2mqtt.io/devices/DLKZMK11LM.html) — Single switch module T1 (with neutral), CN | ✅ | no | 2026-11-29 |
 | Aqara [DLKZMK12LM](https://www.zigbee2mqtt.io/devices/DLKZMK12LM.html) — Single switch module T1 (no neutral), CN | ✅ | no | 2026-11-29 |
 | Aqara [GZCGQ11LM](https://www.zigbee2mqtt.io/devices/GZCGQ11LM.html) — Light sensor T1 | ✅ | no | 2026-11-29 |
@@ -113,8 +117,18 @@ Devices whose zigbee-herdsman-converters definition is ported to a Rhai script i
 | Aqara [ZNQBKG44LM](https://www.zigbee2mqtt.io/devices/ZNQBKG44LM.html) — Smart wall switch Z1 Pro (triple rocker) | ✅ | no | 2026-11-29 |
 | Aqara [ZNQBKG45LM](https://www.zigbee2mqtt.io/devices/ZNQBKG45LM.html) — Smart wall switch Z1 Pro (quadruple rocker) | ✅ | no | 2026-11-29 |
 | Aqara [ZNXNKG01LM](https://www.zigbee2mqtt.io/devices/ZNXNKG01LM.html) — Smart rotary knob H1 (with neutral) | ✅ | no | 2026-11-29 |
+| ClickSmart+ [CMA30651](https://www.zigbee2mqtt.io/devices/CMA30651.html) — 13A Smart Switched Fused Connection Unit | ✅ | no | 2026-11-30 |
+| ClickSmart+ [CSP041](https://www.zigbee2mqtt.io/devices/CSP041.html) — 1 gang switch module without neutral wire | ✅ | no | 2026-11-30 |
+| ClickSmart+ [CSP042](https://www.zigbee2mqtt.io/devices/CSP042.html) — 2 gang switch module without neutral wire | ✅ | no | 2026-11-30 |
+| ClickSmart+ [CSP043](https://www.zigbee2mqtt.io/devices/CSP043.html) — 1 gang switch module with neutral wire | ✅ | no | 2026-11-30 |
+| ClickSmart+ [CSP051](https://www.zigbee2mqtt.io/devices/CSP051.html) — 1 gang smart dimmer switch module without neutral | ✅ | no | 2026-11-30 |
+| Coswall [SM-PW801EZ](https://www.zigbee2mqtt.io/devices/SM-PW801EZ.html) — 2 gang switch with USB | ✅ | no | 2026-11-30 |
+| Ekaza [Mercurio-3](https://www.zigbee2mqtt.io/devices/Mercurio-3.html) — Smart 3-channel switch | ✅ | no | 2026-11-30 |
+| eWeLink [CK-BL702-AL-01_1](https://www.zigbee2mqtt.io/devices/CK-BL702-AL-01_1.html) — Zigbee 3.0 15W led light bulb E27 RGBCW | ✅ | no | 2026-11-30 |
+| eWeLink [CK-TLSR8258-L5PI-01(7009)](https://www.zigbee2mqtt.io/devices/CK-TLSR8258-L5PI-01_7009_.html) — Zigbee 3.0 18W led light bulb E27 RGBCW | ✅ | no | 2026-11-30 |
 | eWeLink [CK-TLSR8656-SS5-01(7037)](https://www.zigbee2mqtt.io/devices/CK-TLSR8656-SS5-01%287037%29.html) — Zigbee CO sensor (white label: CK-TLSR8656-Z123SE24DY-01(7037)) | ✅ | no | 2026-11-29 |
 | GiEX [QT06_2](https://www.zigbee2mqtt.io/devices/QT06_2.html) — Water irrigation valve | ✅ | no | 2026-11-27 |
+| iHseno [_TZ3000_pgq7ormg](https://www.zigbee2mqtt.io/devices/_TZ3000_pgq7ormg.html) — 1 gang switch module | ✅ | no | 2026-11-30 |
 | Lidl [HG08007](https://www.zigbee2mqtt.io/devices/HG08007.html) — Livarno Home outdoor LED band | ✅ | no | 2026-11-29 |
 | Nous [A10Z](https://www.zigbee2mqtt.io/devices/A10Z.html) — Smart Zigbee Socket | ✅ | no | 2026-11-29 |
 | Nous [A11Z](https://www.zigbee2mqtt.io/devices/A11Z.html) — 3-channel power strip with total energy monitoring | ✅ | no | 2026-11-29 |
@@ -153,6 +167,11 @@ Devices whose zigbee-herdsman-converters definition is ported to a Rhai script i
 | Nous [P4Z](https://www.zigbee2mqtt.io/devices/P4Z.html) — E14 RGB candle bulb | ✅ | no | 2026-11-29 |
 | Nous [P8Z](https://www.zigbee2mqtt.io/devices/P8Z.html) — GU10 RGB spot bulb | ✅ | no | 2026-11-29 |
 | Nous [SZ-T04](https://www.zigbee2mqtt.io/devices/SZ-T04.html) — Temperature and humidity sensor with clock (white label: Tuya TH01Z) | ✅ | no | 2026-11-29 |
+| Nova Digital [FZB-1](https://www.zigbee2mqtt.io/devices/FZB-1.html) — 1-Gang switch with power-on behavior and indicator mode | ✅ | no | 2026-11-30 |
+| Nova Digital [NFZB-03](https://www.zigbee2mqtt.io/devices/NFZB-03.html) — 3 gang switch with power-on behavior and indicator mode | ✅ | no | 2026-11-30 |
+| Nova Digital [SA-4W](https://www.zigbee2mqtt.io/devices/SA-4W.html) — Safira smart light switch - 4 gang | ✅ | no | 2026-11-30 |
+| Novato [ZRM01](https://www.zigbee2mqtt.io/devices/ZRM01.html) — Smart relay 1 channel | ✅ | no | 2026-11-30 |
+| Novato [ZRM02](https://www.zigbee2mqtt.io/devices/ZRM02.html) — Smart relay 2 channel | ✅ | no | 2026-11-30 |
 | Shelly [S4DM-0010WW](https://www.zigbee2mqtt.io/devices/S4DM-0010WW.html) — Dimmer 0/1-10V PM Gen4 | 🟡 | no | 2026-11-28 |
 | Shelly [S4DM-0A101WWL](https://www.zigbee2mqtt.io/devices/S4DM-0A101WWL.html) — Dimmer Gen4 (also Dimmer US) | ✅ | no | 2026-11-28 |
 | Shelly [S4EM-001PXCEU16](https://www.zigbee2mqtt.io/devices/S4EM-001PXCEU16.html) — EM Mini Gen4 | ✅ | no | 2026-11-28 |
@@ -221,14 +240,99 @@ Devices whose zigbee-herdsman-converters definition is ported to a Rhai script i
 | SONOFF [Z111PL0H-1JX](https://www.zigbee2mqtt.io/devices/Z111PL0H-1JX.html) — Smart Plug | ✅ | no | 2026-11-29 |
 | SONOFF [ZBDongle-E](https://www.zigbee2mqtt.io/devices/ZBDongle-E.html) — Sonoff Zigbee 3.0 USB Dongle Plus (EFR32MG21) with router firmware | ✅ | no | 2026-11-29 |
 | SONOFF [ZBM5-1C-120](https://www.zigbee2mqtt.io/devices/ZBM5-1C-120.html) — Zigbee Smart one-channel wall switch (type 120) (white label: ZBM5-1C-80/86) | 🟡 | no | 2026-11-29 |
+| SONOFF [ZBM5-1C-80/86](https://www.zigbee2mqtt.io/devices/ZBM5-1C-80_86.html) — Zigbee Smart one-channel wall switch (type 80/86) | ✅ | no | 2026-11-30 |
 | SONOFF [ZBM5-2C-120](https://www.zigbee2mqtt.io/devices/ZBM5-2C-120.html) — Zigbee Smart two-channel wall switch (type 120) (white label: ZBM5-2C-80/86) | 🟡 | no | 2026-11-29 |
+| SONOFF [ZBM5-2C-80/86](https://www.zigbee2mqtt.io/devices/ZBM5-2C-80_86.html) — Zigbee Smart two-channel wall switch (type 80/86) | ✅ | no | 2026-11-30 |
 | SONOFF [ZBM5-3C-120](https://www.zigbee2mqtt.io/devices/ZBM5-3C-120.html) — Zigbee Smart three-channel wall switch (type 120) (white label: ZBM5-3C-80/86) | 🟡 | no | 2026-11-29 |
+| SONOFF [ZBM5-3C-80/86](https://www.zigbee2mqtt.io/devices/ZBM5-3C-80_86.html) — Zigbee Smart three-channel wall switch (type 80/86) | ✅ | no | 2026-11-30 |
+| SONOFF [ZBMicro](https://www.zigbee2mqtt.io/devices/ZBMicro.html) — Zigbee USB repeater plug | ✅ | no | 2026-11-29 |
 | SONOFF [ZBMINI](https://www.zigbee2mqtt.io/devices/ZBMINI.html) — Zigbee two way smart switch | ✅ | no | 2026-11-27 |
 | SONOFF [ZBMINI-L](https://www.zigbee2mqtt.io/devices/ZBMINI-L.html) — Zigbee smart switch (no neutral) | ✅ | no | 2026-11-29 |
 | SONOFF [ZBMINIL2](https://www.zigbee2mqtt.io/devices/ZBMINIL2.html) — Zigbee smart switch (no neutral) | ✅ | no | 2026-11-29 |
 | SONOFF [ZBMINIR2](https://www.zigbee2mqtt.io/devices/ZBMINIR2.html) — Zigbee smart switch | ✅ | no | 2026-11-27 |
-| SONOFF [ZBMicro](https://www.zigbee2mqtt.io/devices/ZBMicro.html) — Zigbee USB repeater plug | ✅ | no | 2026-11-29 |
+| Tuya [_TZ3000_h1ipgkwn](https://www.zigbee2mqtt.io/devices/_TZ3000_h1ipgkwn.html) — 2 channel USB switch | ✅ | no | 2026-11-30 |
+| Tuya [_TZ3000_mw1pqqqt](https://www.zigbee2mqtt.io/devices/_TZ3000_mw1pqqqt.html) — 3 channel USB switch | ✅ | no | 2026-11-30 |
+| Tuya [ATMS1601Z](https://www.zigbee2mqtt.io/devices/ATMS1601Z.html) — Din smart relay (without power monitoring) | ✅ | no | 2026-11-30 |
+| Tuya [CK-BL702-AL-01](https://www.zigbee2mqtt.io/devices/CK-BL702-AL-01.html) — Zigbee LED bulb | ✅ | no | 2026-11-30 |
+| Tuya [CK-BL702-AL-01(7008_Z102LG01-1)](https://www.zigbee2mqtt.io/devices/CK-BL702-AL-01_7008_Z102LG01-1_.html) — Zigbee LED bulb | ✅ | no | 2026-11-30 |
+| Tuya [E220-KR4N0Z0-HA](https://www.zigbee2mqtt.io/devices/E220-KR4N0Z0-HA.html) — Multiprise with 4 AC outlets and 2 USB super charging ports (16A) | ✅ | no | 2026-11-30 |
+| Tuya [QS-Zigbee-SEC01-DC](https://www.zigbee2mqtt.io/devices/QS-Zigbee-SEC01-DC.html) — Mini 1 Gang Zigbee Switch Module | ✅ | no | 2026-11-30 |
+| Tuya [QS-Zigbee-SEC01-U](https://www.zigbee2mqtt.io/devices/QS-Zigbee-SEC01-U.html) — Zigbee 3.0 smart light switch module 1 gang | ✅ | no | 2026-11-30 |
+| Tuya [QS-Zigbee-SEC02-U](https://www.zigbee2mqtt.io/devices/QS-Zigbee-SEC02-U.html) — Zigbee 3.0 smart light switch module 2 gang | ✅ | no | 2026-11-30 |
+| Tuya [SM0001](https://www.zigbee2mqtt.io/devices/SM0001.html) — Switch | ✅ | no | 2026-11-30 |
+| Tuya [TS0001_1_gang_switch](https://www.zigbee2mqtt.io/devices/TS0001_1_gang_switch.html) — 1 gang switch with backlight | ✅ | no | 2026-11-30 |
+| Tuya [TS0001_power](https://www.zigbee2mqtt.io/devices/TS0001_power.html) — Switch with power monitoring | ✅ | no | 2026-11-30 |
+| Tuya [TS0001_switch_module_1](https://www.zigbee2mqtt.io/devices/TS0001_switch_module_1.html) — 1 gang switch module | ✅ | no | 2026-11-30 |
+| Tuya [TS0001_switch_module_2](https://www.zigbee2mqtt.io/devices/TS0001_switch_module_2.html) — 1 gang switch with backlight | ✅ | no | 2026-11-30 |
+| Tuya [TS0002_power](https://www.zigbee2mqtt.io/devices/TS0002_power.html) — 2 gang switch with power monitoring | ✅ | no | 2026-11-30 |
+| Tuya [TS0003](https://www.zigbee2mqtt.io/devices/TS0003.html) — 3 gang switch | ✅ | no | 2026-11-30 |
+| Tuya [TS0003_3_gang_switch](https://www.zigbee2mqtt.io/devices/TS0003_3_gang_switch.html) — 3 gang switch with backlight | ✅ | no | 2026-11-30 |
+| Tuya [TS0003_switch_3_gang](https://www.zigbee2mqtt.io/devices/TS0003_switch_3_gang.html) — 3-Gang switch with backlight | ✅ | no | 2026-11-30 |
+| Tuya [TS0003_switch_module_1](https://www.zigbee2mqtt.io/devices/TS0003_switch_module_1.html) — 3 gang switch module | ✅ | no | 2026-11-30 |
+| Tuya [TS0004_switch_module](https://www.zigbee2mqtt.io/devices/TS0004_switch_module.html) — 4 gang switch module | ✅ | no | 2026-11-30 |
+| Tuya [TS0006](https://www.zigbee2mqtt.io/devices/TS0006.html) — 6 gang switch module with neutral wire | ✅ | no | 2026-11-30 |
+| Tuya [TS000F_power](https://www.zigbee2mqtt.io/devices/TS000F_power.html) — Switch with power monitoring | ✅ | no | 2026-11-30 |
+| Tuya [TS0011](https://www.zigbee2mqtt.io/devices/TS0011.html) — Smart light switch - 1 gang | ✅ | no | 2026-11-30 |
+| Tuya [TS0011_switch_module](https://www.zigbee2mqtt.io/devices/TS0011_switch_module.html) — 1 gang switch module - (without neutral) | ✅ | no | 2026-11-30 |
+| Tuya [TS0012](https://www.zigbee2mqtt.io/devices/TS0012.html) — Smart light switch - 2 gang | ✅ | no | 2026-11-30 |
+| Tuya [TS0012_switch_module](https://www.zigbee2mqtt.io/devices/TS0012_switch_module.html) — 2 gang switch module - (without neutral) | ✅ | no | 2026-11-30 |
+| Tuya [TS0013](https://www.zigbee2mqtt.io/devices/TS0013.html) — Smart light switch - 3 gang without neutral wire | ✅ | no | 2026-11-30 |
+| Tuya [TS0013_switch_module](https://www.zigbee2mqtt.io/devices/TS0013_switch_module.html) — 3 gang switch module - (without neutral) | ✅ | no | 2026-11-30 |
+| Tuya [TS0014](https://www.zigbee2mqtt.io/devices/TS0014.html) — Smart light switch - 4 gang without neutral wire | ✅ | no | 2026-11-30 |
+| Tuya [TS0052](https://www.zigbee2mqtt.io/devices/TS0052.html) — Zigbee dimmer module 1 channel | ✅ | no | 2026-11-30 |
+| Tuya [TS0101](https://www.zigbee2mqtt.io/devices/TS0101.html) — Zigbee Socket | ✅ | no | 2026-11-30 |
+| Tuya [TS0108](https://www.zigbee2mqtt.io/devices/TS0108.html) — Socket with 2 USB | ✅ | no | 2026-11-30 |
+| Tuya [TS0111](https://www.zigbee2mqtt.io/devices/TS0111.html) — Socket | ✅ | no | 2026-11-30 |
+| Tuya [TS0111_valve](https://www.zigbee2mqtt.io/devices/TS0111_valve.html) — Smart water/gas valve | ✅ | no | 2026-11-30 |
+| Tuya [TS0115](https://www.zigbee2mqtt.io/devices/TS0115.html) — Multiprise with 4 AC outlets and 2 USB super charging ports (10A or 16A) | ✅ | no | 2026-11-30 |
+| Tuya [TS011F_1](https://www.zigbee2mqtt.io/devices/TS011F_1.html) — Switch | ✅ | no | 2026-11-30 |
+| Tuya [TS011F_2_gang_2_usb_wall](https://www.zigbee2mqtt.io/devices/TS011F_2_gang_2_usb_wall.html) — 2 gang 2 usb wall outlet | ✅ | no | 2026-11-30 |
+| Tuya [TS011F_2_gang_power](https://www.zigbee2mqtt.io/devices/TS011F_2_gang_power.html) — 2 gang socket with power monitoring and USB | ✅ | no | 2026-11-30 |
+| Tuya [TS011F_2_gang_wall](https://www.zigbee2mqtt.io/devices/TS011F_2_gang_wall.html) — 2 gang wall outlet | ✅ | no | 2026-11-30 |
+| Tuya [TS011F_3_gang](https://www.zigbee2mqtt.io/devices/TS011F_3_gang.html) — 3 gang wall ac outlet | ✅ | no | 2026-11-30 |
+| Tuya [TS011F_4](https://www.zigbee2mqtt.io/devices/TS011F_4.html) — 2 gang plug | ✅ | no | 2026-11-30 |
+| Tuya [TS011F_5](https://www.zigbee2mqtt.io/devices/TS011F_5.html) — Power strip 5 gang | ✅ | no | 2026-11-30 |
+| Tuya [TS011F_din_smart_relay](https://www.zigbee2mqtt.io/devices/TS011F_din_smart_relay.html) — Din smart relay (with power monitoring) | ✅ | no | 2026-11-30 |
+| Tuya [TS011F_din_smart_relay_polling](https://www.zigbee2mqtt.io/devices/TS011F_din_smart_relay_polling.html) — Din smart relay (with power monitoring via polling) | ✅ | no | 2026-11-30 |
+| Tuya [TS011F_plug_2](https://www.zigbee2mqtt.io/devices/TS011F_plug_2.html) — Smart plug (without power monitoring) | ✅ | no | 2026-11-30 |
+| Tuya [TS011F_plug_3](https://www.zigbee2mqtt.io/devices/TS011F_plug_3.html) — Smart plug (with power monitoring by polling) | ✅ | no | 2026-11-30 |
+| Tuya [TS011F_quad_power1](https://www.zigbee2mqtt.io/devices/TS011F_quad_power1.html) — Switch with 4 gangs | ✅ | no | 2026-11-30 |
+| Tuya [TS011F_socket_module](https://www.zigbee2mqtt.io/devices/TS011F_socket_module.html) — Socket module | ✅ | no | 2026-11-30 |
+| Tuya [TS011F_switch_5_gang](https://www.zigbee2mqtt.io/devices/TS011F_switch_5_gang.html) — 2 gang 2 usb 1 wall ac outlet | ✅ | no | 2026-11-30 |
+| Tuya [TS011F_wall_outlet](https://www.zigbee2mqtt.io/devices/TS011F_wall_outlet.html) — In-wall outlet | ✅ | no | 2026-11-30 |
+| Tuya [TS0121_plug](https://www.zigbee2mqtt.io/devices/TS0121_plug.html) — 10A UK or 16A EU smart plug | ✅ | no | 2026-11-30 |
 | Tuya [TS0205_smoke_2](https://www.zigbee2mqtt.io/devices/TS0205_smoke_2.html) — Smoke sensor | ✅ | paired (Dongle-E) | 2026-11-27 |
+| Tuya [TS0501A](https://www.zigbee2mqtt.io/devices/TS0501A.html) — Zigbee light | ✅ | no | 2026-11-30 |
+| Tuya [TS0501B](https://www.zigbee2mqtt.io/devices/TS0501B.html) — Zigbee light | ✅ | no | 2026-11-30 |
+| Tuya [TS0501B_dimmer](https://www.zigbee2mqtt.io/devices/TS0501B_dimmer.html) — Zigbee dimmer | ✅ | no | 2026-11-30 |
+| Tuya [TS0501B_dimmer_2](https://www.zigbee2mqtt.io/devices/TS0501B_dimmer_2.html) — Zigbee dimmer | ✅ | no | 2026-11-30 |
+| Tuya [TS0502A](https://www.zigbee2mqtt.io/devices/TS0502A.html) — Light controller | ✅ | no | 2026-11-30 |
+| Tuya [TS0503A](https://www.zigbee2mqtt.io/devices/TS0503A.html) — Led strip controller | ✅ | no | 2026-11-30 |
+| Tuya [TS0503B](https://www.zigbee2mqtt.io/devices/TS0503B.html) — Zigbee RGB light | ✅ | no | 2026-11-30 |
+| Tuya [TS0503B_hs](https://www.zigbee2mqtt.io/devices/TS0503B_hs.html) — RGB COB LED Strip | ✅ | no | 2026-11-30 |
+| Tuya [TS0504A](https://www.zigbee2mqtt.io/devices/TS0504A.html) — RGBW LED controller | ✅ | no | 2026-11-30 |
+| Tuya [TS0505](https://www.zigbee2mqtt.io/devices/TS0505.html) —  GU10 zbeacon Zigbee LED bulb | ✅ | no | 2026-11-30 |
+| Tuya [TS0505A](https://www.zigbee2mqtt.io/devices/TS0505A.html) — RGB+CCT light controller | ✅ | no | 2026-11-30 |
+| Tuya [TS0505B_1](https://www.zigbee2mqtt.io/devices/TS0505B_1.html) — Zigbee RGB+CCT light | ✅ | no | 2026-11-30 |
+| Tuya [TS0505B_2](https://www.zigbee2mqtt.io/devices/TS0505B_2.html) — Zigbee GU10/E14 5W smart bulb | ✅ | no | 2026-11-30 |
+| Tuya [TS0505B_3](https://www.zigbee2mqtt.io/devices/TS0505B_3.html) — Zigbee RGB+CCT light | ✅ | no | 2026-11-30 |
+| Tuya [TS0505B_hs](https://www.zigbee2mqtt.io/devices/TS0505B_hs.html) — Smart LED bulb (RGBCW) | ✅ | no | 2026-11-30 |
+| Tuya [TS0726_1_gang](https://www.zigbee2mqtt.io/devices/TS0726_1_gang.html) — 1 gang switch with neutral wire | ✅ | no | 2026-11-30 |
+| Tuya [TS0726_2_gang](https://www.zigbee2mqtt.io/devices/TS0726_2_gang.html) — 2 gang switch with neutral wire | ✅ | no | 2026-11-30 |
+| Tuya [TS0726_2_gang_scene_switch](https://www.zigbee2mqtt.io/devices/TS0726_2_gang_scene_switch.html) — 2 gang switch with scene and backlight | ✅ | no | 2026-11-30 |
+| Tuya [TS0726_3_gang](https://www.zigbee2mqtt.io/devices/TS0726_3_gang.html) — 3 gang switch with neutral wire | ✅ | no | 2026-11-30 |
+| Tuya [TS0726_4_gang](https://www.zigbee2mqtt.io/devices/TS0726_4_gang.html) — 4 gang switch with neutral wire | ✅ | no | 2026-11-30 |
+| Tuya [TS0726_4_gang_switch_and_2_scene](https://www.zigbee2mqtt.io/devices/TS0726_4_gang_switch_and_2_scene.html) — Multi 4 gang switch and 2 scene with backlight | ✅ | no | 2026-11-30 |
+| Tuya [TS0726_4_gang_switch_and_4_scene](https://www.zigbee2mqtt.io/devices/TS0726_4_gang_switch_and_4_scene.html) — Multi 4 gang switch and 4 scene with backlight | ✅ | no | 2026-11-30 |
+| Tuya [TS0726_multi_1_gang](https://www.zigbee2mqtt.io/devices/TS0726_multi_1_gang.html) — Multi 1 gang switch with backlight | ✅ | no | 2026-11-30 |
+| Tuya [TS0726_multi_3_gang](https://www.zigbee2mqtt.io/devices/TS0726_multi_3_gang.html) — multi 3 gang switch with backlight | ✅ | no | 2026-11-30 |
+| Tuya [TS0726_multi_4_gang](https://www.zigbee2mqtt.io/devices/TS0726_multi_4_gang.html) — Multi 4 gang switch with backlight | ✅ | no | 2026-11-30 |
+| Tuya [TS0726_switch_4g_2s](https://www.zigbee2mqtt.io/devices/TS0726_switch_4g_2s.html) — COSWALL smart switch (4 gang + 2 scene) | ✅ | no | 2026-11-30 |
+| Tuya [TS0901](https://www.zigbee2mqtt.io/devices/TS0901.html) — Battery powered light | ✅ | no | 2026-11-30 |
+| Tuya [TS1101_dimmer_module_1ch](https://www.zigbee2mqtt.io/devices/TS1101_dimmer_module_1ch.html) — Zigbee dimmer module 1 channel | ✅ | no | 2026-11-30 |
+| Tuya [TW-03](https://www.zigbee2mqtt.io/devices/TW-03.html) — 3-Gang switch | ✅ | no | 2026-11-30 |
+| Tuya [WHD02](https://www.zigbee2mqtt.io/devices/WHD02.html) — Wall switch module | ✅ | no | 2026-11-30 |
+| Tuya [ZN231392](https://www.zigbee2mqtt.io/devices/ZN231392.html) — Smart water/gas valve | ✅ | no | 2026-11-30 |
 
 **State:** ✅ fully ported (same exposes, options and converters as zigbee-herdsman-converters
 26.125.0) · 🟡 partially ported (see notes).

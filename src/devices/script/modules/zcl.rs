@@ -285,6 +285,16 @@ pub(in crate::devices::script) fn zcl_module() -> Module {
 pub(in crate::devices::script) fn device_condition(
     c: &Map,
 ) -> RhaiResult<crate::devices::DeviceCondition> {
+    const KEYS: [&str; 5] = [
+        "manufacturer_name",
+        "app_version",
+        "sw_build_id",
+        "all",
+        "any",
+    ];
+    if let Some(k) = c.keys().find(|k| !KEYS.contains(&k.as_str())) {
+        return Err(format!("device condition: unknown key '{k}' (expected {KEYS:?})").into());
+    }
     let list = |k: &str| -> Vec<Dynamic> {
         c.get(k)
             .and_then(|v| v.clone().into_array().ok())
@@ -299,6 +309,15 @@ pub(in crate::devices::script) fn device_condition(
                 .ok_or("if_device: app_version must be numbers")
         })
         .collect::<Result<_, _>>()?;
+    let any = list("any")
+        .into_iter()
+        .map(|v| {
+            let m = v
+                .try_cast::<Map>()
+                .ok_or("device condition: 'any' must hold condition maps")?;
+            device_condition(&m)
+        })
+        .collect::<RhaiResult<_>>()?;
     Ok(crate::devices::DeviceCondition {
         manufacturer_names: list("manufacturer_name")
             .iter()
@@ -309,6 +328,8 @@ pub(in crate::devices::script) fn device_condition(
             .iter()
             .map(ToString::to_string)
             .collect(),
+        all: c.get("all").and_then(|v| v.as_bool().ok()).unwrap_or(false),
+        any,
     })
 }
 

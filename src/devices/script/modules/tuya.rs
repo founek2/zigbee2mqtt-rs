@@ -3,10 +3,10 @@
 use rhai::{Dynamic, FuncRegistration, Map, Module};
 
 use crate::devices::script::RhaiResult;
-use crate::devices::script::convert::{err, flag, to_dyn, to_json};
+use crate::devices::script::convert::{err, flag, strings, to_dyn, to_json};
 use crate::devices::script::extend_fns::light_args;
+use crate::devices::vendors;
 use crate::devices::{Action, Extend};
-use crate::devices::{light, vendors};
 
 pub(in crate::devices::script) fn tuya_module() -> Module {
     let mut m = Module::new();
@@ -96,21 +96,15 @@ pub(in crate::devices::script) fn tuya_module() -> Module {
             "tz_ts0726_switch_mode",
             vendors::tuya::tz_ts0726_switch_mode,
         ),
+        ("tz_do_not_disturb", vendors::tuya::tz_do_not_disturb),
     ] {
         FuncRegistration::new(name).set_into_module(&mut m, f);
     }
+    FuncRegistration::new("magic_packet").set_into_module(&mut m, vendors::tuya::magic_packet);
     FuncRegistration::new("common_private_cluster")
         .set_into_module(&mut m, vendors::tuya::common_private_cluster);
-    FuncRegistration::new("light").set_into_module(&mut m, |args: Map| -> RhaiResult<Extend> {
-        // tuyaLight defaults: no power on behavior, color temperature without startup, red fix
-        let mut a = light_args(&args, false, true)?;
-        a.power_on_behavior = false;
-        Ok(light::tuya_light(
-            &a,
-            flag(&args, "do_not_disturb", true),
-            flag(&args, "color_power_on_behavior", true),
-        ))
-    });
+    FuncRegistration::new("light").set_into_module(&mut m, tuya_light);
+    FuncRegistration::new("light").set_into_module(&mut m, || tuya_light(Map::new()));
     // datapoints
     for (name, v) in [
         ("DP_RAW", vendors::tuya::dp_type::RAW),
@@ -275,7 +269,7 @@ fn feature(args: &Map, key: &str) -> RhaiResult<vendors::tuya::Feature> {
         .clone()
         .try_cast::<Map>()
         .ok_or_else(|| format!("tuya::on_off: {key} must be a bool or a map"))?;
-    let names = |k: &str| m.get(k).map(crate::devices::script::strings);
+    let names = |k: &str| m.get(k).map(strings);
     match (names("if_manufacturer"), names("unless_manufacturer")) {
         (Some(n), None) => Ok(Feature::If(n)),
         (None, Some(n)) => Ok(Feature::Unless(n)),
@@ -300,7 +294,7 @@ fn on_off(args: &Map) -> RhaiResult<Extend> {
         }
     };
     Ok(vendors::tuya::on_off(&OnOffOptions {
-        endpoints: args.get("endpoints").map(crate::devices::script::strings),
+        endpoints: args.get("endpoints").map(strings),
         on_off_countdown: feature(args, "on_off_countdown")?,
         power_outage_memory: feature(args, "power_outage_memory")?,
         power_on_behavior2: feature(args, "power_on_behavior2")?,
@@ -318,5 +312,29 @@ fn on_off(args: &Map) -> RhaiResult<Extend> {
         backlight_mode_low_medium_high: flag(args, "backlight_mode_low_medium_high", false),
         indicator_mode_none_relay_pos: flag(args, "indicator_mode_none_relay_pos", false),
         switch_mode: flag(args, "switch_mode", false),
+    }))
+}
+
+/// `tuya.modernExtend.tuyaLight()`: defaults no power on behavior, color temperature without
+/// startup, color with the red fix, do not disturb and color power on behavior.
+fn tuya_light(args: Map) -> RhaiResult<Extend> {
+    let min_brightness = match args
+        .get("min_brightness")
+        .map(ToString::to_string)
+        .as_deref()
+    {
+        None | Some("none") => vendors::tuya::MinBrightness::None,
+        Some("attribute") => vendors::tuya::MinBrightness::Attribute,
+        Some("command") => vendors::tuya::MinBrightness::Command,
+        Some(other) => return Err(format!("unknown min_brightness '{other}'").into()),
+    };
+    Ok(vendors::tuya::tuya_light(&vendors::tuya::TuyaLightArgs {
+        light: light_args(&args, false, true)?,
+        do_not_disturb: flag(&args, "do_not_disturb", true),
+        color_power_on_behavior: flag(&args, "color_power_on_behavior", true),
+        power_on_behavior: flag(&args, "power_on_behavior", false),
+        switch_type: flag(&args, "switch_type", false),
+        min_brightness,
+        endpoint_names: args.get("endpoint_names").map(strings),
     }))
 }

@@ -91,7 +91,18 @@ pub(in crate::devices::script) fn tz_module() -> Module {
     FuncRegistration::new("light_onoff_brightness").set_into_module(&mut m, || {
         light::tz_light_onoff_brightness(light::LightMeta::default(), false)
     });
-    FuncRegistration::new("light_onoff_brightness").set_into_module(&mut m, |args: Map| {
+    FuncRegistration::new("light_onoff_brightness").set_into_module(&mut m, tz_onoff_brightness);
+    m
+}
+
+/// `tz.light_onoff_brightness` with definition meta; `move_to_level_with_on_off_disable` may be a
+/// device condition map (a function of the device in herdsman).
+fn tz_onoff_brightness(args: Map) -> RhaiResult<crate::devices::ToZigbee> {
+    let move_disable_when = match args.get("move_to_level_with_on_off_disable") {
+        Some(c) if c.is_map() => Some(super::device_condition(&c.clone().cast::<Map>())?),
+        _ => None,
+    };
+    {
         let lm = light::LightMeta {
             turns_off_at_brightness1: flag(&args, "turns_off_at_brightness1", false),
             move_to_level_with_on_off_disable: flag(
@@ -99,9 +110,13 @@ pub(in crate::devices::script) fn tz_module() -> Module {
                 "move_to_level_with_on_off_disable",
                 false,
             ),
+            no_off_transition_when_off: flag(&args, "no_off_transition_when_off", false),
             ..Default::default()
         };
-        light::tz_light_onoff_brightness(lm, flag(&args, "transition_fix", false))
-    });
-    m
+        Ok(light::tz_light_onoff_brightness_when(
+            lm,
+            move_disable_when,
+            flag(&args, "transition_fix", false),
+        ))
+    }
 }

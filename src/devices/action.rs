@@ -111,15 +111,37 @@ pub struct DeviceCondition {
     pub manufacturer_names: Vec<String>,
     pub app_versions: Vec<u64>,
     pub sw_build_ids: Vec<String>,
+    /// Every listed field must match (herdsman `a && b`), instead of any of them.
+    pub all: bool,
+    /// Alternatives: the condition also holds when one of them does (herdsman `||`).
+    pub any: Vec<DeviceCondition>,
 }
 
 impl DeviceCondition {
     pub fn matches(&self, d: &crate::database::DeviceRecord) -> bool {
         let listed = |list: &[String], v: Option<&String>| v.is_some_and(|v| list.contains(v));
-        listed(&self.manufacturer_names, d.manuf_name.as_ref())
-            || d.app_version
-                .is_some_and(|v| self.app_versions.contains(&v))
-            || listed(&self.sw_build_ids, d.sw_build_id.as_ref())
+        let checks = [
+            (
+                self.manufacturer_names.is_empty(),
+                listed(&self.manufacturer_names, d.manuf_name.as_ref()),
+            ),
+            (
+                self.app_versions.is_empty(),
+                d.app_version
+                    .is_some_and(|v| self.app_versions.contains(&v)),
+            ),
+            (
+                self.sw_build_ids.is_empty(),
+                listed(&self.sw_build_ids, d.sw_build_id.as_ref()),
+            ),
+        ];
+        let own = if self.all {
+            checks.iter().any(|(empty, _)| !empty)
+                && checks.iter().all(|(empty, hit)| *empty || *hit)
+        } else {
+            checks.iter().any(|(_, hit)| *hit)
+        };
+        own || self.any.iter().any(|c| c.matches(d))
     }
 }
 
@@ -334,5 +356,34 @@ mod tests {
         };
         assert!(!other.matches(&dev));
         assert!(!DeviceCondition::default().matches(&dev));
+    }
+
+    /// TS0001_power's poll: `(m in [a, b] && v in [162, 100]) || m == c`
+    #[test]
+    fn device_condition_all_and_any() {
+        let cond = DeviceCondition {
+            any: vec![
+                DeviceCondition {
+                    manufacturer_names: vec!["a".into(), "b".into()],
+                    app_versions: vec![162, 100],
+                    all: true,
+                    ..Default::default()
+                },
+                DeviceCondition {
+                    manufacturer_names: vec!["c".into()],
+                    ..Default::default()
+                },
+            ],
+            ..Default::default()
+        };
+        let dev = |m: &str, v: u64| DeviceRecord {
+            manuf_name: Some(m.into()),
+            app_version: Some(v),
+            ..Default::default()
+        };
+        assert!(cond.matches(&dev("b", 100)));
+        assert!(!cond.matches(&dev("b", 74)), "both must match");
+        assert!(cond.matches(&dev("c", 1)));
+        assert!(!cond.matches(&dev("d", 100)));
     }
 }

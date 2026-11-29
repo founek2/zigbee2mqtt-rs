@@ -19,6 +19,7 @@ use crate::protocol::zcl::dt;
 mod datapoints;
 mod decoders;
 mod inching;
+mod light;
 mod local;
 mod metering;
 mod switch;
@@ -26,6 +27,7 @@ mod thresholds;
 mod value_converters;
 
 pub use datapoints::{Datapoint, data_value, datapoints, parse_datapoints, send_datapoint};
+pub use light::{MinBrightness, TuyaLightArgs, tuya_light, tz_do_not_disturb};
 pub use local::{fz_ts0726_action, tz_ts0726_switch_mode};
 pub use metering::{PollWhen, electricity_measurement_poll, ts011f_electrical_measurement};
 pub use switch::{
@@ -266,6 +268,17 @@ pub fn base(o: &BaseOptions) -> Extend {
             manu_specific_tuya_2(),
             manu_specific_tuya_3(),
         ],
+        ..Default::default()
+    }
+}
+
+/// `tuyaMagicPacket()`: only `configureMagicPacket`.
+pub fn magic_packet() -> Extend {
+    Extend {
+        configure: base_configure(&BaseOptions::default())
+            .into_iter()
+            .take(1)
+            .collect(),
         ..Default::default()
     }
 }

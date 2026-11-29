@@ -107,6 +107,11 @@ ports broke:
 * Generic code (`herdsman/`, `protocol/`, `Action` variants) never depends on `vendors/`.
 * Functions under ~80 lines, files under ~500 lines; every `#[expect]` has a `reason`.
 
+**Many Tuya definitions at once:** `scripts/tuya/` dumps herdsman's Tuya definitions and
+translates the ones built from known extends / converters / configure statements to Rhai,
+skipping (with the reason) what it can't translate. Read `scripts/tuya/README.md` before a batch
+of Tuya ports. Its output is verified like a hand port (step 4).
+
 **White labels:** for a white label with a fingerprint (`tuya.whitelabel(...)`, `whiteLabel:
 [{..., fingerprint}]`), either add a `white_label` entry to the base definition's script (when
 that script exists), or write a script for the white label alone: its model / vendor /
