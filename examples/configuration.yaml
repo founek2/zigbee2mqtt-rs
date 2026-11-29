@@ -48,7 +48,9 @@ ota:
   default_maximum_data_size: 50          # bytes per block
 advanced:
   # Reuse the values of your existing zigbee2mqtt installation to keep paired devices.
-  # GENERATE creates new values on first start and writes them back to this file.
+  # GENERATE creates new values on first start and writes them back to this file. As in
+  # zigbee2mqtt, missing values are its defaults and network_key may be '!secret network_key'
+  # (read from secret.yaml next to this file); any other invalid value stops the start.
   pan_id: GENERATE
   ext_pan_id: GENERATE
   network_key: GENERATE

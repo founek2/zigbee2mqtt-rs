@@ -10,6 +10,11 @@ use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value as Json, json};
 
+mod network;
+
+pub use network::NetworkSettings;
+use network::settings_of;
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default)]
 pub struct MqttSettings {
@@ -86,9 +91,10 @@ pub struct AdvancedSettings {
 impl Default for AdvancedSettings {
     fn default() -> Self {
         Self {
-            pan_id: json!("GENERATE"),
-            ext_pan_id: json!("GENERATE"),
-            network_key: json!("GENERATE"),
+            // zigbee2mqtt defaults for missing values (`GENERATE` has to be written explicitly)
+            pan_id: json!(0x1a62),
+            ext_pan_id: json!([0xdd_u8; 8].to_vec()),
+            network_key: json!([1, 3, 5, 7, 9, 11, 13, 15, 0, 2, 4, 6, 8, 10, 12, 13]),
             channel: 11,
             last_seen: "disable".into(),
             log_level: "info".into(),
@@ -301,15 +307,6 @@ fn frontend_bool_or_object<'de, D: serde::Deserializer<'de>>(
     })
 }
 
-/// Network parameters taken from `advanced`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NetworkSettings {
-    pub pan_id: u16,
-    pub ext_pan_id: [u8; 8],
-    pub network_key: [u8; 16],
-    pub channel: u8,
-}
-
 pub struct Config {
     path: PathBuf,
     raw: serde_yaml::Value,
@@ -327,7 +324,7 @@ impl Config {
         } else {
             raw
         };
-        let settings = serde_yaml::from_value(raw.clone())
+        let settings = settings_of(&raw, path)
             .with_context(|| format!("invalid settings in {}", path.display()))?;
         Ok(Self {
             path: path.to_path_buf(),
@@ -337,7 +334,7 @@ impl Config {
     }
 
     fn save(&mut self) -> Result<()> {
-        self.settings = serde_yaml::from_value(self.raw.clone())?;
+        self.settings = settings_of(&self.raw, &self.path)?;
         std::fs::write(&self.path, serde_yaml::to_string(&self.raw)?)?;
         Ok(())
     }
@@ -427,47 +424,6 @@ impl Config {
     pub fn remove_device(&mut self, ieee: &str) -> Result<()> {
         self.section("devices").remove(ieee);
         self.save()
-    }
-
-    /// Network parameters; `GENERATE` values are generated and written back (like zigbee2mqtt).
-    pub fn network(&mut self) -> Result<NetworkSettings> {
-        let a = self.settings.advanced.clone();
-        let mut changed = false;
-        let pan_id = match a.pan_id.as_u64() {
-            Some(v) => u16::try_from(v)?,
-            None => {
-                changed = true;
-                rand::random_range(0x0001..0xfff7)
-            }
-        };
-        let ext_pan_id: [u8; 8] = match serde_json::from_value(a.ext_pan_id.clone()) {
-            Ok(v) => v,
-            Err(_) => {
-                changed = true;
-                rand::random()
-            }
-        };
-        let network_key: [u8; 16] = match serde_json::from_value(a.network_key.clone()) {
-            Ok(v) => v,
-            Err(_) => {
-                changed = true;
-                rand::random()
-            }
-        };
-        if changed {
-            let adv = self.section("advanced");
-            adv.insert("pan_id".into(), serde_yaml::to_value(pan_id)?);
-            adv.insert("ext_pan_id".into(), serde_yaml::to_value(ext_pan_id)?);
-            adv.insert("network_key".into(), serde_yaml::to_value(network_key)?);
-            self.save()?;
-            tracing::info!("Generated new network parameters and saved them to configuration.yaml");
-        }
-        Ok(NetworkSettings {
-            pan_id,
-            ext_pan_id,
-            network_key,
-            channel: a.channel,
-        })
     }
 
     /// `config` of `bridge/info`: the settings merged over zigbee2mqtt defaults, secrets removed.
