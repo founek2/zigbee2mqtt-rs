@@ -115,6 +115,26 @@ names. `devices/lidl/hg08007.rhai` and `devices/nous/dz.rhai` are examples.
 
 ## 4. Verify against zigbee2mqtt
 
+First check that the script loads at all. It's quicker than compare.py, and it gives the Rhai
+error with line and position:
+
+```bash
+cargo run -q --bin validate-converters -- devices/<brand>/<model>.rhai   # or a directory, recursively
+```
+
+It loads each script the way the server does. It fails a script when:
+
+* the script doesn't compile or fails while running;
+* it registers no device;
+* a model, vendor or description is empty;
+* a definition has neither `zigbee_model` nor `fingerprint`, so nothing can match it;
+* building the exposes fails for herdsman's dummy device.
+
+It also warns when a model is defined twice: only the first definition ever matches. Exit code 0
+means every script passed, 1 means a script failed, and 2 means a bad path or argument. Run it on
+`devices` once more after a batch of ports. It only proves the script is well formed, not that
+it's right; that's what compare.py and the tests below are for.
+
 ```bash
 python3 .claude/skills/migrate-converter/scripts/compare.py <MODEL>      # needs NODE_PATH from step 1
 ```
@@ -142,6 +162,7 @@ output.
 Then run:
 
 ```bash
+cargo run -q --bin validate-converters -- devices   # every script loads, no duplicate models
 cargo test --lib devices     # all definitions load, bundling test, your new test
 cargo fmt --check
 cargo clippy --all-targets   # must report 0 warnings

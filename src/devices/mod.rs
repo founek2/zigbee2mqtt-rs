@@ -16,6 +16,7 @@ mod number;
 mod registry;
 mod script;
 mod store;
+pub mod validate;
 mod vendors;
 
 pub use crate::protocol::zcl::{CustomAttribute, CustomCluster};

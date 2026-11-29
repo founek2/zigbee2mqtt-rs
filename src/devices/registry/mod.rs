@@ -4,9 +4,9 @@ mod index;
 mod loader;
 
 pub use index::IndexEntry;
-pub use loader::Location;
 #[cfg(test)]
-pub use loader::{bundled, rhai_files};
+pub use loader::bundled;
+pub use loader::{Location, rhai_files};
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};

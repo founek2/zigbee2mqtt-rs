@@ -26,3 +26,6 @@ pub(crate) mod transport;
 pub(crate) mod types;
 pub(crate) mod util;
 pub(crate) mod z2m;
+
+/// Validating device definition scripts (the `validate-converters` binary).
+pub use devices::validate;
