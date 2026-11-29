@@ -44,6 +44,43 @@ fn ias_expose(name: &str) -> Result<Expose> {
             "Indicates whether the device is currently having trouble",
         )
         .with_category("diagnostic"),
+        "water" => b("water", "Indicates whether the device detects water"),
+        "carbon_monoxide" => b(
+            "carbon_monoxide",
+            "Indicates whether the device detected carbon monoxide",
+        ),
+        "sos" => b("sos", "Indicates whether the SOS alarm is triggered").with_label("SOS"),
+        "alarm" => b("alarm", "Indicates whether the alarm is triggered"),
+        "gas" => b("gas", "Indicates whether the device detected gas"),
+        "alarm_1" => b("alarm_1", "Indicates whether IAS Zone alarm 1 is active"),
+        "alarm_2" => b("alarm_2", "Indicates whether IAS Zone alarm 2 is active"),
+        "rain" => b("rain", "Indicates whether the device detected rainfall"),
+        "pressure" => b("pressure", "Indicates whether the device detected pressure"),
+        "supervision_reports" => b(
+            "supervision_reports",
+            "Indicates whether the device issues reports on zone operational status",
+        )
+        .with_category("diagnostic"),
+        "restore_reports" => b(
+            "restore_reports",
+            "Indicates whether the device issues reports on alarm no longer being present",
+        )
+        .with_category("diagnostic"),
+        "ac_status" => b(
+            "ac_status",
+            "Indicates whether the device mains voltage supply is at fault",
+        )
+        .with_category("diagnostic"),
+        "test" => b(
+            "test",
+            "Indicates whether the device is currently performing a test",
+        )
+        .with_category("diagnostic"),
+        "battery_defect" => b(
+            "battery_defect",
+            "Indicates whether the device battery is defective",
+        )
+        .with_category("diagnostic"),
         other => bail!("unsupported IAS zone attribute '{other}'"),
     })
 }

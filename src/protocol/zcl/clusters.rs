@@ -178,6 +178,15 @@ pub static CLUSTERS: &[Cluster] = &[
         ],
     },
     Cluster {
+        id: 0x0400,
+        name: "msIlluminanceMeasurement",
+        attributes: attrs![
+            (0x0000, "measuredValue", dt::UINT16),
+            (0x0001, "minMeasuredValue", dt::UINT16),
+            (0x0002, "maxMeasuredValue", dt::UINT16)
+        ],
+    },
+    Cluster {
         id: 0x0402,
         name: "msTemperatureMeasurement",
         attributes: attrs![(0x0000, "measuredValue", dt::INT16)],
@@ -186,6 +195,30 @@ pub static CLUSTERS: &[Cluster] = &[
         id: 0x0405,
         name: "msRelativeHumidity",
         attributes: attrs![(0x0000, "measuredValue", dt::UINT16)],
+    },
+    Cluster {
+        id: 0x0406,
+        name: "msOccupancySensing",
+        attributes: attrs![
+            (0x0000, "occupancy", dt::BITMAP8),
+            (0x0001, "occupancySensorType", dt::ENUM8),
+            (0x0010, "pirOToUDelay", dt::UINT16),
+            (0x0011, "pirUToODelay", dt::UINT16),
+            (0x0012, "pirUToOThreshold", dt::UINT8),
+            (0x0020, "ultrasonicOToUDelay", dt::UINT16),
+            (0x0021, "ultrasonicUToODelay", dt::UINT16),
+            (0x0022, "ultrasonicUToOThreshold", dt::UINT8)
+        ],
+    },
+    Cluster {
+        id: 0x040c,
+        name: "msCarbonMonoxide",
+        attributes: attrs![
+            (0x0000, "measuredValue", dt::SINGLE),
+            (0x0001, "minMeasuredValue", dt::SINGLE),
+            (0x0002, "maxMeasuredValue", dt::SINGLE),
+            (0x0003, "tolerance", dt::SINGLE)
+        ],
     },
     Cluster {
         id: 0x0b05,

@@ -16,12 +16,14 @@ fn measurement(
             name: name.into(),
             cluster: cluster.into(),
             attribute: "measuredValue".into(),
+            data_type: None,
             description: description.into(),
             access: access::STATE_GET,
             reporting,
             entity_category: None,
             label: None,
             manufacturer_code: None,
+            endpoint_names: None,
         },
         NumericArgs {
             unit: Some(unit.into()),
@@ -59,3 +61,82 @@ pub const MEASUREMENT_REPORTING: ReportingConfig = ReportingConfig {
     max: 3600,
     change: 100,
 };
+
+/// `m.illuminance({reporting})`: lux from the logarithmic `measuredValue` (herdsman `luxScale`),
+/// plus `illuminance_raw` when the device option is set.
+pub fn illuminance(reporting: Option<ReportingConfig>) -> Extend {
+    use std::sync::Arc;
+
+    use serde_json::{Value as Json, json};
+
+    use crate::devices::converters::fz;
+    use crate::devices::exposes::Expose;
+    use crate::devices::{Payload, REPORT, number_json};
+
+    let mut ext = numeric(
+        AttributeArgs {
+            name: "illuminance".into(),
+            cluster: "msIlluminanceMeasurement".into(),
+            attribute: "measuredValue".into(),
+            data_type: None,
+            description: "Measured illuminance. 0 = too low to be measured".into(),
+            access: access::STATE_GET,
+            reporting,
+            entity_category: None,
+            label: None,
+            manufacturer_code: None,
+            endpoint_names: None,
+        },
+        NumericArgs {
+            unit: Some("lx".into()),
+            ..Default::default()
+        },
+    );
+    ext.from_zigbee = vec![
+        fz(
+            "msIlluminanceMeasurement",
+            REPORT,
+            vec![],
+            Arc::new(|msg, _| {
+                let v = msg.data.get("measuredValue")?.as_f64()?;
+                let lux = if v == 0.0 {
+                    0.0
+                } else {
+                    10f64.powf((v - 1.0) / 10000.0)
+                };
+                Some(Payload::from_iter([(
+                    "illuminance".to_string(),
+                    number_json(lux),
+                )]))
+            }),
+        ),
+        fz(
+            "msIlluminanceMeasurement",
+            REPORT,
+            vec![
+                Expose::binary("illuminance_raw", access::SET, json!(true), json!(false))
+                    .with_description("Expose the raw illuminance value."),
+            ],
+            Arc::new(|msg, meta| {
+                if meta.options.get("illuminance_raw").and_then(Json::as_bool) != Some(true) {
+                    return None;
+                }
+                Some(Payload::from_iter([(
+                    "illuminance_raw".to_string(),
+                    msg.data.get("measuredValue")?.clone(),
+                )]))
+            }),
+        ),
+    ];
+    ext.dynamic_exposes.push(Arc::new(|_, options| {
+        if options.get("illuminance_raw").and_then(Json::as_bool) == Some(true) {
+            vec![
+                Expose::numeric("illuminance_raw", access::STATE)
+                    .with_description("Raw measured illuminance"),
+            ]
+        } else {
+            vec![]
+        }
+    }));
+    ext
+}

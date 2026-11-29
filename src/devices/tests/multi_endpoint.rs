@@ -46,7 +46,7 @@ fn rpc_message(actions: &[Action]) -> Json {
 
 /// zigbee2mqtt's publish.ts for one key: route, `convertSet` with `meta.endpoint_name`, actions
 /// sent to the addressed endpoint and the optimistic state with the endpoint name.
-fn set_routed(
+pub(super) fn set_routed(
     reg: &Registry,
     def: &Definition,
     dev: &DeviceRecord,

@@ -9,7 +9,9 @@ use crate::database::DeviceRecord;
 use crate::devices::Extend;
 use crate::devices::action::Action;
 use crate::devices::exposes::{self, Expose};
-use crate::devices::{DynamicExposes, EndpointNames, FromZigbee, Poll, Responder, ToZigbee};
+use crate::devices::{
+    DynamicExposes, EndpointNames, FromZigbee, Payload, Poll, Responder, ToZigbee,
+};
 use crate::protocol::zcl::CustomCluster;
 use crate::types::DeviceType;
 
@@ -223,7 +225,7 @@ impl DefinitionBody {
         // calibration / precision options derived from the exposes
         let mut extra = vec![];
         // herdsman: `exposes({isDummyDevice: true}, {})`
-        let all = Definition::exposes_of(&self, None);
+        let all = Definition::exposes_of(&self, None, &Payload::new());
         for e in &all {
             let Some(name) = e.name.as_deref() else {
                 continue;
@@ -289,15 +291,29 @@ impl Definition {
 
     /// Exposes of a device; device dependent exposes are evaluated for `device` (`None`: like
     /// herdsman's dummy device).
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn exposes_for(&self, device: Option<&DeviceRecord>) -> Vec<Expose> {
-        Self::exposes_of(&self.body, device)
+        Self::exposes_of(&self.body, device, &Payload::new())
+    }
+
+    /// [`Self::exposes_for`] with the device options (herdsman `exposes(device, options)`).
+    pub fn exposes_for_with(
+        &self,
+        device: Option<&DeviceRecord>,
+        options: &Payload,
+    ) -> Vec<Expose> {
+        Self::exposes_of(&self.body, device, options)
     }
 
     /// Static exposes with the device dependent ones inserted (`None`: herdsman's dummy device).
-    fn exposes_of(body: &DefinitionBody, device: Option<&DeviceRecord>) -> Vec<Expose> {
+    fn exposes_of(
+        body: &DefinitionBody,
+        device: Option<&DeviceRecord>,
+        options: &Payload,
+    ) -> Vec<Expose> {
         let mut out = body.exposes.clone();
         for d in body.dynamic_exposes.iter().rev() {
-            let items = (d.exposes)(device);
+            let items = (d.exposes)(device, options);
             let at = d.index.min(out.len());
             out.splice(at..at, items);
         }
@@ -305,20 +321,29 @@ impl Definition {
     }
 
     /// Exposes as published in `bridge/devices` (zigbee2mqtt appends `linkquality`).
-    pub fn exposes_with_linkquality(&self, device: Option<&DeviceRecord>) -> Vec<Expose> {
-        let mut e = self.exposes_for(device);
+    pub fn exposes_with_linkquality(
+        &self,
+        device: Option<&DeviceRecord>,
+        options: &Payload,
+    ) -> Vec<Expose> {
+        let mut e = self.exposes_for_with(device, options);
         e.push(exposes::presets::linkquality());
         e
     }
 
-    /// The `definition` object of `bridge/devices`.
+    /// The `definition` object of `bridge/devices` (without device options).
     pub fn payload(&self, device: Option<&DeviceRecord>) -> Json {
+        self.payload_with(device, &Payload::new())
+    }
+
+    /// The `definition` object of `bridge/devices` for a device with these options.
+    pub fn payload_with(&self, device: Option<&DeviceRecord>, options: &Payload) -> Json {
         json!({
             "source": self.source.as_str(),
             "model": self.model,
             "vendor": self.vendor,
             "description": self.description,
-            "exposes": self.exposes_with_linkquality(device),
+            "exposes": self.exposes_with_linkquality(device, options),
             "supports_ota": self.ota.is_some(),
             "options": self.options,
         })

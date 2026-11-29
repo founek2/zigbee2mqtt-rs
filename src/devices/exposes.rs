@@ -55,6 +55,9 @@ pub struct Expose {
     pub presets: Option<Vec<Json>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub values: Option<Vec<Json>>,
+    /// The item of a `list` (without a property)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub item_type: Option<Box<Expose>>,
 }
 
 /// `getLabelFromName`: snake_case -> "Sentence case".
@@ -100,6 +103,17 @@ impl Expose {
 
     pub fn text(name: &str, access: i64) -> Self {
         Self::base("text", name, access)
+    }
+
+    /// `new List(name, access, itemType)`: the item has no property of its own.
+    pub fn list(name: &str, access: i64, item: Expose) -> Self {
+        Self {
+            item_type: Some(Box::new(Expose {
+                property: None,
+                ..item
+            })),
+            ..Self::base("list", name, access)
+        }
     }
 
     /// `new Switch().withState("state", true, description)`
@@ -526,6 +540,21 @@ pub mod presets {
                     .with_unit("ms")
                     .with_description("Interval duration"),
             )
+    }
+
+    pub fn occupancy() -> Expose {
+        Expose::binary("occupancy", access::STATE, json!(true), json!(false))
+            .with_description("Indicates whether the device detected occupancy")
+    }
+
+    /// `options.no_occupancy_since_false()`
+    pub fn no_occupancy_since_false() -> Expose {
+        Expose::list(
+            "no_occupancy_since",
+            access::SET,
+            Expose::numeric("time", access::STATE_SET),
+        )
+        .with_description("Sends a message after the last time no occupancy (occupancy: false) was detected. When setting this for example to [10, 60] a `{\"no_occupancy_since\": 10}` will be sent after 10 seconds and a `{\"no_occupancy_since\": 60}` after 60 seconds.")
     }
 
     pub fn state_action() -> Expose {

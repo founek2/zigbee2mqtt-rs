@@ -222,7 +222,7 @@ pub(crate) fn switch_mode_exposes(
     endpoints: Vec<(&'static str, u8)>,
     values: &'static [&'static str],
 ) -> NativeExposes {
-    Arc::new(move |device| {
+    Arc::new(move |device, _| {
         let Some(d) = device.filter(|d| d.ep_list.contains(&ENDPOINT)) else {
             return vec![];
         };

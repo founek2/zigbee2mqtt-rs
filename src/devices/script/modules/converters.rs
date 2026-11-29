@@ -17,6 +17,13 @@ pub(in crate::devices::script) fn fz_module() -> Module {
     FuncRegistration::new("temperature").set_into_module(&mut m, converters::fz_temperature);
     FuncRegistration::new("humidity").set_into_module(&mut m, converters::fz_humidity);
     FuncRegistration::new("command_toggle").set_into_module(&mut m, converters::fz_command_toggle);
+    FuncRegistration::new("linkquality_from_basic")
+        .set_into_module(&mut m, converters::fz_linkquality_from_basic);
+    FuncRegistration::new("ewelink_action").set_into_module(&mut m, converters::fz_ewelink_action);
+    FuncRegistration::new("command_status_change_notification_action").set_into_module(
+        &mut m,
+        converters::fz_command_status_change_notification_action,
+    );
     FuncRegistration::new("power_on_behavior")
         .set_into_module(&mut m, converters::fz_power_on_behavior);
     FuncRegistration::new("battery")

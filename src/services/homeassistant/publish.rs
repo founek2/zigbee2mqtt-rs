@@ -72,7 +72,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
                     return vec![];
                 };
                 let exposes: Vec<Json> = def
-                    .exposes_with_linkquality(Some(&dev))
+                    .exposes_with_linkquality(Some(&dev), options)
                     .iter()
                     .filter_map(|e| serde_json::to_value(e).ok())
                     .collect();

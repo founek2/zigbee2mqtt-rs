@@ -61,6 +61,8 @@ pub struct Controller {
     inner: Mutex<Inner>,
     requests: Requests,
     events: EventHub,
+    /// Pending [`Action::Timer`]s by (device, key).
+    timers: Mutex<std::collections::HashMap<(String, String), Vec<tokio::task::AbortHandle>>>,
 }
 
 impl Controller {
@@ -102,6 +104,7 @@ impl Controller {
             }),
             requests: Requests::default(),
             events: EventHub::default(),
+            timers: Mutex::default(),
         }
     }
 

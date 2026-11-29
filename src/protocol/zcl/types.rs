@@ -28,6 +28,7 @@ pub mod dt {
     pub const DOUBLE: u8 = 0x3a;
     pub const OCTET_STR: u8 = 0x41;
     pub const CHAR_STR: u8 = 0x42;
+    pub const ARRAY: u8 = 0x48;
     pub const IEEE_ADDR: u8 = 0xf0;
 }
 
@@ -55,6 +56,7 @@ pub fn data_type_from_name(name: &str) -> Option<u8> {
         "octet_str" | "octetstr" => dt::OCTET_STR,
         "char_str" | "charstr" | "string" => dt::CHAR_STR,
         "ieee_addr" | "ieee" => dt::IEEE_ADDR,
+        "array" => dt::ARRAY,
         _ => return None,
     })
 }
@@ -105,6 +107,19 @@ pub fn read_value(r: &mut Reader, data_type: u8) -> Option<Json> {
         0x44 => {
             let len = r.u16()?;
             json!(String::from_utf8_lossy(r.take(len.into())?))
+        }
+        // array / set / bag: element type, count, elements (herdsman returns the elements)
+        dt::ARRAY | 0x50 | 0x51 => {
+            let element_type = r.u8()?;
+            let count = r.u16()?;
+            if count == 0xffff {
+                return Some(json!([]));
+            }
+            let mut items = Vec::with_capacity(count.into());
+            for _ in 0..count {
+                items.push(read_value(r, element_type)?);
+            }
+            Json::Array(items)
         }
         0xe0..=0xe2 => json!(r.uint_n(4)?), // time of day / date / UTC
         0xe8 | 0xe9 => json!(r.u16()?),     // cluster id / attribute id
@@ -190,7 +205,30 @@ pub fn write_value(out: &mut Vec<u8>, data_type: u8, value: &Json) -> Result<()>
                 .ok_or_else(|| anyhow::anyhow!("not a number: {value}"))?;
             out.extend_from_slice(&v.to_le_bytes());
         }
+        // herdsman `{elementType, elements}`
+        dt::ARRAY => {
+            let element_type = value
+                .get("elementType")
+                .and_then(Json::as_u64)
+                .and_then(|t| u8::try_from(t).ok())
+                .ok_or_else(|| anyhow::anyhow!("array without elementType: {value}"))?;
+            let elements = value
+                .get("elements")
+                .and_then(Json::as_array)
+                .ok_or_else(|| anyhow::anyhow!("array without elements: {value}"))?;
+            out.push(element_type);
+            out.extend_from_slice(&u16::try_from(elements.len())?.to_le_bytes());
+            for e in elements {
+                write_value(out, element_type, e)?;
+            }
+        }
         dt::OCTET_STR => {
+            let bytes: Vec<u8> = serde_json::from_value(value.clone())?;
+            out.push(u8::try_from(bytes.len())?);
+            out.extend_from_slice(&bytes);
+        }
+        // herdsman writes an array of bytes as the string's bytes
+        dt::CHAR_STR if value.is_array() => {
             let bytes: Vec<u8> = serde_json::from_value(value.clone())?;
             out.push(u8::try_from(bytes.len())?);
             out.extend_from_slice(&bytes);

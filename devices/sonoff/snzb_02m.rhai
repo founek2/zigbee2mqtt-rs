@@ -1,0 +1,72 @@
+// SONOFF SNZB-02M — Temperature and humidity sensor
+// Port of the zigbee-herdsman-converters definition (src/devices/sonoff.ts).
+
+device(#{
+    zigbee_model: ["SNZB-02M"],
+    model: "SNZB-02M",
+    vendor: "SONOFF",
+    description: "Temperature and humidity sensor",
+    ota: true,
+    extend: [
+        custom_cluster("customClusterEwelink", 0xfc11, #{
+            temperatureCalibration: #{ id: 0x2003, type: "int16" },
+            humidityCalibration: #{ id: 0x2004, type: "int16" },
+            pressureCalibration: #{ id: 0x2007, type: "int16" },
+        }),
+        custom_cluster("msPressureMeasurement", 0x0403, #{ pressure: #{ id: 0x0004, type: "int32" } }),
+        // official cluster
+        battery(),
+        temperature(#{ reporting: #{ min: 5, max: 3600, change: 20 } }),
+        humidity(#{ value_min: 0, value_max: 100, reporting: #{ min: 5, max: 3600, change: 100 } }),
+        bind_cluster("genPollCtrl"),
+        // attributes
+        numeric(#{
+            name: "pressure",
+            cluster: "msPressureMeasurement",
+            attribute: "pressure",
+            access: "STATE_GET",
+            description: "Atmospheric pressure in hPa reported via manufacturer attribute 0x0004 (manuCode 0x1286).",
+            unit: "hPa",
+            scale: 100,
+            precision: 2,
+            reporting: #{ min: 5, max: 3600, change: 50 },
+        }),
+        sonoff::temperature_humidity_calculated_values(),
+        numeric(#{
+            name: "temperature_calibration",
+            cluster: "customClusterEwelink",
+            attribute: "temperatureCalibration",
+            entity_category: "config",
+            description: "Calibrated temperature target value (supports 0.1°C step). Note: wake up the device by pressing the button on the back before changing this value.",
+            value_min: -50,
+            value_max: 50,
+            scale: 100,
+            value_step: 0.1,
+            unit: "°C",
+        }),
+        numeric(#{
+            name: "humidity_calibration",
+            cluster: "customClusterEwelink",
+            attribute: "humidityCalibration",
+            entity_category: "config",
+            description: "Calibrated relative humidity target value (supports 0.1% step). Note: wake up the device by pressing the button on the back before changing this value.",
+            value_min: -50,
+            value_max: 50,
+            scale: 100,
+            value_step: 0.1,
+            unit: "%",
+        }),
+        numeric(#{
+            name: "pressure_calibration",
+            cluster: "customClusterEwelink",
+            attribute: "pressureCalibration",
+            entity_category: "config",
+            description: "Pressure compensation offset applied directly to pressure reading in hPa (positive adds, negative subtracts). Range: -400 to 400 hPa. Note: wake up the device by pressing the button on the back before changing this value.",
+            value_min: -200,
+            value_max: 200,
+            value_step: 0.1,
+            scale: 100,
+            unit: "hPa",
+        }),
+    ],
+});

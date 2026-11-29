@@ -83,7 +83,7 @@ device has) is `shelly::device_endpoints(...)`. With endpoint names:
 | `.withUnit/.withDescription/.withLabel/.withCategory/.withAccess/.withProperty/.withEndpoint/.withValueMin/.withValueMax/.withValueStep` | `.with_unit(...)` etc. (snake_case) |
 | `ea.STATE, SET, GET, STATE_SET, STATE_GET, ALL` | `access::STATE` ... |
 
-Presets missing from `e::` (check `expose_module()` in script.rs) can be built with
+Presets missing from `e::` (check `expose_module()` in `src/devices/script/modules/expose.rs`) can be built with
 `e::numeric/binary/enum_/text` + `with_*` so the JSON matches. Add a Rust preset only if it is
 needed often. Composite exposes can be built with `e::composite(...)`. Light / climate / cover exposes come from
 native extends only (e.g. `light(...)`).
@@ -104,14 +104,18 @@ numeric exposes are added automatically, and `linkquality` is appended. Don't ad
 
 | herdsman (`m.` = modernExtend) | Rhai |
 |---|---|
-| `m.onOff({powerOnBehavior: false, configureReporting, description})` | `on_off(#{ power_on_behavior: false, configure_reporting: true, description: "..." })` / `on_off()` |
+| `m.onOff({powerOnBehavior: false, configureReporting, description, skipDuplicateTransaction})` | `on_off(#{ power_on_behavior: false, configure_reporting: true, description: "...", skip_duplicate_transaction: false })` / `on_off()` |
+| `m.occupancy({reporting, reportingConfig, endpointNames})` | `occupancy(#{ reporting: false, reporting_config: #{min, max, change}, endpoint_names })` / `occupancy()` (incl. the `no_occupancy_since` option and its timers; `pirConfig` / `ultrasonicConfig` / `contactConfig` are not ported) |
+| `m.illuminance({reporting})` | `illuminance(#{ reporting: false })` / `illuminance()` (lux from the logarithmic value, `illuminance_raw` with the device option) |
 | `m.light({colorTemp: {range: [153, 500], startup}, color: {modes: ["xy", "hs"], applyRedFix, enhancedHue}, effect, powerOnBehavior, configureReporting, turnsOffAtBrightness1})` | `light(#{ color_temp: #{ range: [153, 500], startup: true }, color: #{ modes: ["xy"], apply_red_fix: false, enhanced_hue: false }, effect: true, power_on_behavior: true, configure_reporting: false, turns_off_at_brightness1: false })` |
 | `m.battery({voltage, percentage, lowStatus, voltageReporting, percentageReporting, ...})` | `battery(#{ voltage: true, percentage: true, low_status: false, voltage_reporting: false, percentage_reporting: true, percentage_reporting_config: #{min, max, change} or false, voltage_reporting_config: #{...} or false, dont_divide_percentage: false })` |
 | `meta: {battery: {voltageToPercentage: {min, max}}}` | `fz::battery(#{ voltage_to_percentage: #{ min: 2850, max: 3000 } })` in `from_zigbee`, or `battery_voltage_to_percentage(v, min, max)` inside a script converter |
 | `m.iasZoneAlarm({zoneType: "contact", zoneAttributes: ["alarm_1", "tamper", "battery_low"]})` | `ias_zone_alarm(#{ zone_type: "contact", zone_attributes: ["alarm_1", "tamper", "battery_low"] })` |
-| `m.temperature({reporting: {min, max, change}})`, `m.humidity(...)` | `temperature(#{ reporting: #{ min: 5, max: 3600, change: 20 } })` (`reporting: false` disables), `humidity(...)` |
+| `m.temperature({reporting: {min, max, change}, valueMin, valueMax})`, `m.humidity(...)` | `temperature(#{ reporting: #{ min: 5, max: 3600, change: 20 }, value_min, value_max })` (`reporting: false` disables), `humidity(...)` |
 | `m.identify({isSleepy: true})` | `identify(#{ is_sleepy: true })` |
-| `m.binary({name, cluster, attribute, valueOn: ["ON", 1], valueOff: ["OFF", 0], description, access, entityCategory, label, reporting, zigbeeCommandOptions: {manufacturerCode}})` | `binary(#{ name, cluster, attribute, value_on: ["ON", 1], value_off: ["OFF", 0], description, access: "ALL", entity_category: "config", label, reporting: #{min, max, change}, manufacturer_code: 0x1286 })` |
+| `m.binary({name, cluster, attribute, valueOn: ["ON", 1], valueOff: ["OFF", 0], description, access, entityCategory, label, reporting, zigbeeCommandOptions: {manufacturerCode}})` | `binary(#{ name, cluster, attribute, value_on: ["ON", 1], value_off: ["OFF", 0], description, access: "ALL", entity_category: "config", label, reporting: #{min, max, change}, manufacturer_code: 0x1286 })`. `endpointName(s)` → `endpoint_name` (one or an array): an expose per endpoint (`<name>_<endpoint>`), reports only from those endpoints. The same `endpoint_names` exists for `numeric` / `enum_lookup` |
+| `cluster: 0xfc11, attribute: {ID: 0x2000, type: 0x20}` (an attribute by ID) | `cluster: 0xfc11, attribute: #{ id: 0x2000, type: 0x20 }` (`type` as number or name, used for writes); reports carry the ID as key (`"8192"`) |
+| `fzConvert: (model, msg, ...) => {...}` of `m.numeric` & co | keep the extend for exposes / toZigbee / configure and add the converter in a local `extend(#{ from_zigbee: [...] })` after it (both run, the later one wins); `fzConvert: () => {}` → `without_from_zigbee(numeric(...))` |
 | `m.numeric({name, cluster, attribute, unit, valueMin, valueMax, valueStep, scale, precision, ...})` | `numeric(#{ name, cluster, attribute, description, unit, value_min, value_max, value_step, scale, precision, access, entity_category, reporting, manufacturer_code })` |
 | `m.enumLookup({name, cluster, attribute, lookup: {celsius: 0, fahrenheit: 1}, ...})` | `enum_lookup(#{ name, cluster, attribute, description, lookup: [["celsius", 0], ["fahrenheit", 1]], ... })`. Use the array form to keep herdsman's order (a map is sorted by name) |
 | `m.deviceAddCustomCluster("name", {ID: 0xfc11, attributes: {x: {ID: 0x0007, type: Zcl.DataType.UINT16, manufacturerCode}}})` | `custom_cluster("name", 0xfc11, #{ x: #{ id: 0x0007, type: "uint16", manufacturer_code: 0x1286 } })`. Commands aren't supported, see 7 |
@@ -127,7 +131,7 @@ numeric exposes are added automatically, and `linkquality` is appended. Don't ad
 | `m.forceDeviceType({type: "Router"})` | `device_type: "Router"` (definition key) |
 
 `access` in extends takes a string (`"STATE"`, `"STATE_GET"`, `"ALL"`, ...) or `access::*`.
-Data type names (herdsman's `Zcl.DataType` in lower snake case, `zcl::data_type_from_name`):
+Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_name` in `src/protocol/zcl/types.rs`):
 `bool`, `data8`, `bitmap8/16/32`, `uint8/16/24/32/48`, `int8/16/24/32`, `enum8/16`, `single`,
 `double`, `octet_str`, `char_str`, `ieee_addr`. Others need Rust support.
 
@@ -142,9 +146,19 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `zcl::data_type_
   (= `tuya.sendDataPoint*`). `tuya.modernExtend.dpBinary/dpNumeric/dpEnumLookup` have no native
   extend: write `exposes` + a `from_zigbee` on `manuSpecificTuya` (`types: ["commandDataResponse", "commandDataReport"]`)
   + a `to_zigbee` sending datapoints, like `devices/giex/qt06_2.rhai`.
-* **SONOFF**: `sonoff::ewelink_cluster()`, `sonoff::CLUSTER` (`customClusterEwelink`),
-  `sonoff::MANUFACTURER_CODE`, `sonoff::external_switch_trigger_mode()`,
-  `sonoff::inching_control_set()`, `sonoff::external_switch_actions(#{ min_version, model_id })`.
+* **SONOFF / eWeLink**: `sonoff::ewelink_cluster()`, `sonoff::CLUSTER` (`customClusterEwelink`),
+  `sonoff::MANUFACTURER_CODE`, `sonoff::external_switch_trigger_mode(#{ values, endpoint_names })`,
+  `sonoff::inching_control_set(#{ endpoint_names, max_time })`,
+  `sonoff::external_switch_actions(#{ min_version, model_id })`, `sonoff::ewelink_battery()` /
+  `sonoff::ewelink_action()` (`ewelinkBattery()` / `ewelinkAction()`),
+  `sonoff::detach_relay_mode_control(n)`, `sonoff::detach_relay_action_event()`,
+  `sonoff::programmable_stepper_sequence(["1", ...])`, `sonoff::temperature_humidity_calculated_values()`,
+  `sonoff::fault_code_mini_zb1gs()`, `sonoff::fault_code_mini_zb1gsp(#{ has_switch })`,
+  `sonoff::occupancy_zone_enable(zones, step, merge_first_two)`, `sonoff::spatial_learning()`.
+  Firmware gates (`featureGates`, `firmwareSupportFeaturesVersion(version, type, {modelID})`):
+  `sonoff::when_firmware(extend, "1.0.19", #{ type: "higher" | "lower", model_id, expose_on_dummy })`
+  (`withConditionalExpose`), `sonoff::when_firmware_values(extend, [gated values], version, #{..})`
+  (`withConditionalEnumValues`), and in configure `sonoff::if_firmware(version, #{..}, [actions])`.
 * **Shelly**: `shelly::custom_clusters()` (RPC 0xFC01 + Wi-Fi setup 0xFC02), `shelly::wifi_setup()`
   (`wifi_status` / `ip_address` / `dhcp_enabled` / `wifi_config`), `shelly::rpc(method, params)` →
   actions sending a JSON-RPC call (send only, the firmware can't answer over Zigbee),
@@ -165,7 +179,8 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `zcl::data_type_
 Native legacy converters: `fz::on_off()`, `fz::electrical_measurement()`, `fz::metering()`,
 `fz::device_temperature()`, `fz::temperature()`, `fz::humidity()`, `fz::battery()` /
 `fz::battery(#{ voltage_to_percentage, dont_divide_percentage })`, `fz::command_toggle()`,
-`fz::power_on_behavior()`. `tz::on_off()`, `tz::power_on_behavior()`,
+`fz::power_on_behavior()`, `fz::linkquality_from_basic()`, `fz::ewelink_action()`,
+`fz::command_status_change_notification_action()`. `tz::on_off()`, `tz::power_on_behavior()`,
 `tz::light_onoff_brightness(#{ transition_fix, turns_off_at_brightness1, move_to_level_with_on_off_disable })`.
 
 Script fromZigbee: herdsman `convert: (model, msg, publish, options, meta) => {...}` becomes
@@ -181,8 +196,10 @@ Script fromZigbee: herdsman `convert: (model, msg, publish, options, meta) => {.
   `commandRecall/Store/Remove/RemoveAll` (`groupid`, `sceneid`, `transtime`), genLevelCtrl
   `commandMoveToLevel/Move/Step/Stop[WithOnOff]` (`level`, `movemode`, `rate`, `stepmode`,
   `stepsize`, `transtime`), ssIasZone `commandStatusChangeNotification` (`zonestatus`), Tuya
-  datapoints. Other commands arrive as `command<id>` with `data.raw` bytes; decode them in
-  `parse_cluster_command` (src/herdsman/incoming.rs).
+  datapoints, closuresWindowCovering `commandUpOpen/DownClose/Stop`. Commands zigbee-herdsman
+  can't parse arrive as `type: "raw"` with the whole ZCL frame in `data.raw` (herdsman's
+  `msg.data` buffer: `frame[2]` is the command id without manufacturer code); add a decoder to
+  `parse_cluster_command` (src/herdsman/incoming.rs) when herdsman knows the command.
 * `utils.hasAlreadyProcessedMessage(msg, model)` → `if already_processed(msg, meta) { return (); }`. `data` keys are herdsman's
   attribute names, or the numeric id as a string for unknown attributes (`"65281"`).
 * `meta`: `#{ model, options (device options incl. calibration / precision), state (cached state), message, endpoint_name, endpoints (name -> id), multi_endpoint, multi_endpoint_skip, device: #{ ieee_address, model_id, manufacturer_name } }`.
@@ -225,6 +242,10 @@ functions.
 | `ep.write("manuSpecificLumi", {0x0201: {value: 1, type: 0x10}}, {manufacturerCode, disableResponse})` | `zcl::write("manuSpecificLumi", 0x0201, "bool", 1, #{ manufacturer_code: lumi::MANUFACTURER_CODE, disable_response: true })`. The data type is required: look it up in herdsman's cluster definition (zigbee-herdsman `src/zspec/zcl/definition/cluster.ts`) |
 | `ep.command("genOnOff", "on", {}, opts)` | `zcl::command("genOnOff", "on")` / `zcl::command(cluster, 0x42, [payload bytes], #{ manufacturer_code, disable_response })` (named commands: genOnOff off/on/toggle, genIdentify identify, ssIasZone enrollRsp; others need the numeric id and an encoded payload) |
 | `device.powerSource = "Battery"; device.save()` | `zcl::set_power_source("Battery")` |
+| `try { await ep.read(...) } catch {}` / `.catch(...)` | `zcl::optional(zcl::read(...))` |
+| `utils.attachOutputCluster(device, ep, "genOnOff")` | `zcl::attach_output_cluster("genOnOff", #{ endpoint: 1 })` |
+| `ep.configureReporting(...)` on a given endpoint | `zcl::report(cluster, attribute, min, max, change, #{ endpoint: 2 })` |
+| ZCL array attributes (`{type: 0x48, value: {elementType, elements}}`) | write with data type `"array"` and value `#{ elementType: 0x20, elements: [...] }`; reports decode to the element array |
 | `utils.saveClusterAttributeKeyValue` / `ep.saveClusterAttributeKeyValue(cluster, {...})` | `zcl::save_attributes(cluster, #{ colorCapabilities: 29 })` |
 
 Attribute names follow zigbee-herdsman. Unknown attributes can be given by numeric id.
@@ -242,7 +263,9 @@ Clusters added with `custom_cluster` can be named.
 * Custom cluster commands (`commands` / `commandsResponse` in `deviceAddCustomCluster`) and
   frames that need cluster-specific payload encoding beyond raw bytes.
 * Climate / cover / lock / fan exposes and their converters, groups, scenes, `meta.overrideHaDiscoveryPayload`.
-* Modern extends not in section 3 (e.g. `m.occupancy`, `m.illuminance`, `m.windowCovering`,
+* `msg.meta.rawData` (the raw report frame, e.g. SONOFF overload protection), custom command
+  responses / requests the device sends (weather, irrigation records).
+* Modern extends not in section 3 (e.g. `m.windowCovering`, `m.co2`, `m.pressure`,
   `m.actionEnumLookup`, `m.ota`-only details): look for a
   native equivalent first (`grep -rn "pub fn" src/devices/converters src/devices/extends src/devices/vendors`). Otherwise compose it from
   `fz::`/`tz::`/script converters and `zcl::` actions so the exposes match, or add a native extend

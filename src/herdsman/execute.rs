@@ -118,6 +118,73 @@ impl Controller {
                     }
                     Ok(())
                 }
+                Action::IfFirmware {
+                    version,
+                    higher,
+                    model_id,
+                    actions,
+                } => {
+                    let dev = self.device_snapshot(ieee)?;
+                    if crate::devices::firmware_supports(
+                        &dev,
+                        version,
+                        *higher,
+                        model_id.as_deref(),
+                    ) {
+                        for a in actions {
+                            self.execute_boxed(ieee, a).await?;
+                        }
+                    }
+                    Ok(())
+                }
+                Action::AttachOutputCluster { endpoint, cluster } => {
+                    let dev = self.device_snapshot(ieee)?;
+                    let def = self.definition_for(&dev);
+                    let clusters = def.as_deref().map(Definition::clusters).unwrap_or_default();
+                    let id = clusters
+                        .resolve_cluster(cluster)
+                        .ok_or_else(|| anyhow!("unknown cluster '{cluster}'"))?;
+                    self.update_device(ieee, |d| {
+                        if d.ep_list.contains(endpoint) {
+                            let ep = d.endpoint_mut(*endpoint);
+                            if !ep.out_cluster_list.contains(&id) {
+                                ep.out_cluster_list.push(id);
+                            }
+                        }
+                    });
+                    Ok(())
+                }
+                Action::PublishState(payload) => {
+                    self.publish_state(ieee, payload.clone());
+                    Ok(())
+                }
+                Action::Timer { key, ms, action } => {
+                    let (this, id, action, ms) =
+                        (self.clone(), ieee.to_string(), (**action).clone(), *ms);
+                    let handle = tokio::spawn(async move {
+                        tokio::time::sleep(Duration::from_millis(ms)).await;
+                        if let Err(e) = this.execute_boxed(&id, &action).await {
+                            tracing::warn!("{id}: timer failed: {e:#}");
+                        }
+                    });
+                    let mut timers = self.timers.lock().expect("poisoned");
+                    let list = timers.entry((ieee.to_string(), key.clone())).or_default();
+                    list.retain(|h| !h.is_finished());
+                    list.push(handle.abort_handle());
+                    Ok(())
+                }
+                Action::CancelTimers { key } => {
+                    let handles = self
+                        .timers
+                        .lock()
+                        .expect("poisoned")
+                        .remove(&(ieee.to_string(), key.clone()))
+                        .unwrap_or_default();
+                    for h in handles {
+                        h.abort();
+                    }
+                    Ok(())
+                }
                 Action::Delayed { ms, action } => {
                     let (this, ieee, action, ms) =
                         (self.clone(), ieee.to_string(), (**action).clone(), *ms);
@@ -188,6 +255,7 @@ impl Controller {
         };
         Ok(match selector {
             EndpointSelector::InputCluster(c) => with_cluster(c, true)?,
+            EndpointSelector::OutputCluster(c) => with_cluster(c, false)?,
             EndpointSelector::Names(names) => {
                 let ids: Vec<u8> = names
                     .iter()

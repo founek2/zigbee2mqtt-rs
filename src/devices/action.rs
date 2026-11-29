@@ -48,6 +48,30 @@ pub enum Action {
         value: Json,
         error: String,
     },
+    /// Publishes `payload` as new state of the device (herdsman converters calling `publish`
+    /// from a timer).
+    PublishState(Payload),
+    /// Executes `action` after `ms` milliseconds; [`Action::CancelTimers`] with the same `key`
+    /// cancels it (herdsman timers kept in `globalStore`, e.g. `no_occupancy_since`).
+    Timer {
+        key: String,
+        ms: u64,
+        action: Box<Action>,
+    },
+    /// Cancels the pending [`Action::Timer`]s of the device with this key.
+    CancelTimers { key: String },
+    /// herdsman `utils.attachOutputCluster(device, endpoint, cluster)`: records `cluster` as an
+    /// output cluster of the endpoint in the database.
+    AttachOutputCluster { endpoint: u8, cluster: String },
+    /// `actions` only when the device firmware (`softwareBuildID`) is at least (`higher`) or
+    /// below `version` (and the model matches): herdsman configure steps behind
+    /// `firmwareSupportFeaturesVersion(..)(device)`.
+    IfFirmware {
+        version: String,
+        higher: bool,
+        model_id: Option<String>,
+        actions: Vec<Action>,
+    },
 }
 
 impl From<ZclAction> for Action {
@@ -110,6 +134,8 @@ pub enum ZclAction {
 pub enum EndpointSelector {
     /// herdsman `getEndpointsWithCluster(device, cluster, "input")` (fails when there is none)
     InputCluster(String),
+    /// `getEndpointsWithCluster(device, cluster, "output")`
+    OutputCluster(String),
     /// The device's endpoints among the named ones (`endpointNames` of `setupConfigureFor*`).
     Names(Vec<String>),
     /// The device's endpoints among these IDs (`device.getEndpoint(id)` when it exists).

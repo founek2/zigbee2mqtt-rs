@@ -194,7 +194,7 @@ fn device_exposes(items: Array) -> Result<crate::devices::NativeExposes> {
                 .ok_or_else(|| anyhow!("device_exposes entries must be exposes, got {t}"))
         })
         .collect::<Result<_>>()?;
-    Ok(Arc::new(move |device| {
+    Ok(Arc::new(move |device, _| {
         items
             .iter()
             .filter(|i| i.applies(device))

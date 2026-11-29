@@ -536,7 +536,7 @@ async fn dump_discovery_for_comparison() {
             "description": def.description,
             "ota": def.ota.is_some(),
             "sw_build_id": dev.sw_build_id,
-            "exposes": def.exposes_with_linkquality(Some(&dev)),
+            "exposes": def.exposes_with_linkquality(Some(&dev), &Default::default()),
             "messages": messages,
         }));
     }

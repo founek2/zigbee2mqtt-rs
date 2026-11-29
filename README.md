@@ -37,7 +37,7 @@ Status: running with Sonoff Dongle-E, with 11 devices ported.
 - zigbee-znp
 
 ## Supported devices
-32 definitions (Aqara, GiEX, Lidl, Nous, Shelly, SONOFF, Tuya) are ported. The list, with porting state,
+76 definitions (Aqara, eWeLink, GiEX, Lidl, Nous, Shelly, SONOFF, Tuya) are ported. The list, with porting state,
 hardware verification and dates, is in [docs/devices.md](docs/devices.md).
 
 ### Defining devices

@@ -45,19 +45,38 @@ fn attribute_args(m: &Map, default_access: i64) -> RhaiResult<extends::Attribute
         )?),
         _ => None,
     };
+    // `attribute: "name"`, an ID, or `#{ id: 0x2000, type: "uint8" }` (herdsman `{ID, type}`)
+    let (attribute, data_type) = match m.get("attribute") {
+        Some(a) if a.is_map() => {
+            let a = a.clone().cast::<Map>();
+            let id = opt_u16(&a, "id").ok_or("attribute: missing 'id'")?;
+            let data_type = match a.get("type") {
+                Some(t) if t.is_int() => u8::try_from(t.as_int().unwrap_or_default()).ok(),
+                Some(t) => zcl::data_type_from_name(&t.to_string()),
+                None => None,
+            }
+            .ok_or("attribute: missing or unknown 'type'")?;
+            (id.to_string(), Some(data_type))
+        }
+        Some(a) => (attr_name(a), None),
+        None => return Err("missing 'attribute'".into()),
+    };
     Ok(extends::AttributeArgs {
         name: s("name")?,
         cluster: s("cluster")?,
-        attribute: m
-            .get("attribute")
-            .map(attr_name)
-            .ok_or("missing 'attribute'")?,
+        attribute,
+        data_type,
         description: s("description")?,
         access: access_value(m.get("access"), default_access)?,
         reporting,
         entity_category: m.get("entity_category").map(ToString::to_string),
         label: m.get("label").map(ToString::to_string),
         manufacturer_code: opt_u16(m, "manufacturer_code"),
+        // m.numeric / m.enumLookup `endpointNames`, m.binary `endpointName` (one or several)
+        endpoint_names: m
+            .get("endpoint_names")
+            .or_else(|| m.get("endpoint_name"))
+            .map(strings),
     })
 }
 
@@ -132,18 +151,65 @@ fn register_basic(engine: &mut Engine) {
     engine.register_fn("on_off", || extends::on_off(true, true, None, None));
     engine.register_fn("on_off", |m: Map| {
         let description = m.get("description").map(ToString::to_string);
-        extends::on_off(
+        let mut ext = extends::on_off(
             flag(&m, "power_on_behavior", true),
             flag(&m, "configure_reporting", true),
             description.as_deref(),
             endpoint_names(&m),
-        )
+        );
+        // skipDuplicateTransaction: fz.on_off_skip_duplicate_transaction
+        if flag(&m, "skip_duplicate_transaction", false) {
+            ext.from_zigbee[0] = converters::fz_on_off_skip_duplicate_transaction();
+        }
+        ext
     });
     engine.register_fn("identify", || extends::identify(false));
     engine.register_fn("identify", |m: Map| {
         extends::identify(flag(&m, "is_sleepy", false))
     });
     engine.register_fn("bind_cluster", |c: &str| extends::bind_cluster(c));
+    // an extend without its fromZigbee converters (herdsman `fzConvert: () => {}`)
+    engine.register_fn("without_from_zigbee", |mut e: Extend| {
+        e.from_zigbee.clear();
+        e
+    });
+    // m.illuminance({reporting}): default reporting 10 s / 1 h / 5
+    const ILLUMINANCE_REPORTING: ReportingConfig = ReportingConfig {
+        min: 10,
+        max: 3600,
+        change: 5,
+    };
+    engine.register_fn("illuminance", || {
+        extends::illuminance(Some(ILLUMINANCE_REPORTING))
+    });
+    engine.register_fn("illuminance", |m: Map| -> RhaiResult<Extend> {
+        let reporting = match m.get("reporting") {
+            Some(r) if r.is_map() => Some(reporting_config(Some(r), ILLUMINANCE_REPORTING)?),
+            Some(r) if r.as_bool() == Ok(false) => None,
+            _ => Some(ILLUMINANCE_REPORTING),
+        };
+        Ok(extends::illuminance(reporting))
+    });
+    // m.occupancy({reporting, reportingConfig, endpointNames})
+    const OCCUPANCY_REPORTING: ReportingConfig = ReportingConfig {
+        min: 0,
+        max: 3600,
+        change: 0,
+    };
+    engine.register_fn("occupancy", || {
+        extends::occupancy(Some(OCCUPANCY_REPORTING), None)
+    });
+    engine.register_fn("occupancy", |m: Map| -> RhaiResult<Extend> {
+        let reporting = if flag(&m, "reporting", true) {
+            Some(reporting_config(
+                m.get("reporting_config"),
+                OCCUPANCY_REPORTING,
+            )?)
+        } else {
+            None
+        };
+        Ok(extends::occupancy(reporting, endpoint_names(&m)))
+    });
 }
 
 /// Endpoints of the definition and local extends.
@@ -213,7 +279,17 @@ fn register_attributes(engine: &mut Engine) {
                 Some(r) if r.as_bool() == Ok(false) => None,
                 _ => Some(extends::MEASUREMENT_REPORTING),
             };
-            Ok(f(reporting))
+            let mut ext = f(reporting);
+            // `valueMin` / `valueMax` of the numeric
+            if let Some(e) = ext.exposes.first_mut() {
+                if let Some(v) = m.get("value_min") {
+                    e.value_min = Some(to_json(v));
+                }
+                if let Some(v) = m.get("value_max") {
+                    e.value_max = Some(to_json(v));
+                }
+            }
+            Ok(ext)
         });
     }
 }

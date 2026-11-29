@@ -320,7 +320,7 @@ impl Bridge {
             "endpoints": endpoints,
         });
         if let Some(def) = definition {
-            entry["definition"] = def.payload(Some(d));
+            entry["definition"] = def.payload_with(Some(d), &settings.options);
         }
         // zigbee2mqtt omits undefined values
         if let Some(m) = entry.as_object_mut() {

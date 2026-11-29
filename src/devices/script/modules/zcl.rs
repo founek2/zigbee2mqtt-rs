@@ -171,6 +171,18 @@ pub(in crate::devices::script) fn zcl_module() -> Module {
             })
         },
     );
+    // `try { await ... } catch { }`: a failure is only logged
+    FuncRegistration::new("optional")
+        .set_into_module(&mut m, |a: Action| Action::Optional(Box::new(a)));
+    FuncRegistration::new("attach_output_cluster").set_into_module(
+        &mut m,
+        |c: &str, o: Map| -> RhaiResult<Action> {
+            Ok(Action::AttachOutputCluster {
+                endpoint: opt_endpoint(&o).ok_or("attach_output_cluster: missing endpoint")?,
+                cluster: c.into(),
+            })
+        },
+    );
     FuncRegistration::new("set_power_source").set_into_module(&mut m, |p: &str| {
         Action::SetDeviceField {
             field: "powerSource".into(),
@@ -197,17 +209,33 @@ pub(in crate::devices::script) fn zcl_module() -> Module {
             cluster: c.into(),
         })
     });
+    fn report(
+        c: &str,
+        a: &str,
+        min: i64,
+        max: i64,
+        change: &Dynamic,
+        o: &Map,
+    ) -> RhaiResult<Action> {
+        Ok(Action::Zcl(ZclAction::ConfigureReporting {
+            endpoint: opt_endpoint(o),
+            cluster: c.into(),
+            attribute: a.into(),
+            min: u16::try_from(min).map_err(|_| "min out of range")?,
+            max: u16::try_from(max).map_err(|_| "max out of range")?,
+            change: to_json(change),
+        }))
+    }
     FuncRegistration::new("report").set_into_module(
         &mut m,
-        |c: &str, a: &str, min: i64, max: i64, change: Dynamic| -> RhaiResult<Action> {
-            Ok(Action::Zcl(ZclAction::ConfigureReporting {
-                endpoint: None,
-                cluster: c.into(),
-                attribute: a.into(),
-                min: u16::try_from(min).map_err(|_| "min out of range")?,
-                max: u16::try_from(max).map_err(|_| "max out of range")?,
-                change: to_json(&change),
-            }))
+        |c: &str, a: &str, min: i64, max: i64, change: Dynamic| {
+            report(c, a, min, max, &change, &Map::new())
+        },
+    );
+    FuncRegistration::new("report").set_into_module(
+        &mut m,
+        |c: &str, a: &str, min: i64, max: i64, change: Dynamic, o: Map| {
+            report(c, a, min, max, &change, &o)
         },
     );
     m

@@ -84,8 +84,14 @@ impl Controller {
         let manuf = h.manufacturer_code;
         let cluster_name = clusters.cluster_name(cluster);
         let (msg_type, msg_data): (MessageType, Payload) = if h.cluster_specific {
-            let (name, data) = parse_cluster_command(cluster, &h, &frame.payload);
-            (MessageType::Command(name), data)
+            match parse_cluster_command(cluster, &h, &frame.payload) {
+                Some((name, data)) => (MessageType::Command(name), data),
+                // zigbee-herdsman cannot parse the frame: a `raw` message with the whole frame
+                None => (
+                    MessageType::Raw,
+                    Payload::from_iter([("raw".to_string(), json!(data))]),
+                ),
+            }
         } else {
             match h.command {
                 cmd::REPORT => (
@@ -126,6 +132,7 @@ impl Controller {
         // default response, as zigbee-herdsman does; the enroll response below acknowledges an
         // enroll request
         if !h.disable_default_response
+            && msg_type != MessageType::Raw
             && (h.cluster_specific || h.command == cmd::REPORT)
             && !(ota_request && ota::cmd::has_response(h.command))
             && !ias_enroll_request
@@ -324,7 +331,11 @@ impl Controller {
 }
 
 /// Decodes the cluster specific commands the supported devices send.
-fn parse_cluster_command(cluster: u16, h: &zcl::Header, payload: &[u8]) -> (String, Payload) {
+fn parse_cluster_command(
+    cluster: u16,
+    h: &zcl::Header,
+    payload: &[u8],
+) -> Option<(String, Payload)> {
     let mut r = zcl::Reader::new(payload);
     let mut data = Payload::new();
     let name = match (cluster, h.server_to_client, h.command) {
@@ -408,12 +419,10 @@ fn parse_cluster_command(cluster: u16, h: &zcl::Header, payload: &[u8]) -> (Stri
                 base.to_string()
             }
         }
-        (_, _, id) => {
-            data.insert("raw".into(), json!(payload));
-            id.to_string()
-        }
+        // unknown to zigbee-herdsman: delivered as a `raw` message
+        _ => return None,
     };
-    (name, data)
+    Some((name, data))
 }
 
 #[cfg(test)]
@@ -435,12 +444,14 @@ mod tests {
 
     #[test]
     fn scene_and_level_commands_use_herdsman_names() {
-        let (name, data) = parse_cluster_command(0x0005, &header(0x05), &[0x01, 0x00, 0x0b]);
+        let (name, data) =
+            parse_cluster_command(0x0005, &header(0x05), &[0x01, 0x00, 0x0b]).unwrap();
         assert_eq!(
             (name.as_str(), Json::Object(data)),
             ("recall", json!({"groupid": 1, "sceneid": 11}))
         );
-        let (name, data) = parse_cluster_command(0x0008, &header(0x06), &[0x01, 0x1e, 0x05, 0x00]);
+        let (name, data) =
+            parse_cluster_command(0x0008, &header(0x06), &[0x01, 0x1e, 0x05, 0x00]).unwrap();
         assert_eq!(
             (name.as_str(), Json::Object(data)),
             (
@@ -448,7 +459,8 @@ mod tests {
                 json!({"stepmode": 1, "stepsize": 30, "transtime": 5})
             )
         );
-        let (name, data) = parse_cluster_command(0x0008, &header(0x01), &[0x00, 0x32, 0x00, 0x00]);
+        let (name, data) =
+            parse_cluster_command(0x0008, &header(0x01), &[0x00, 0x32, 0x00, 0x00]).unwrap();
         assert_eq!(
             (name.as_str(), Json::Object(data)),
             (
@@ -456,6 +468,9 @@ mod tests {
                 json!({"movemode": 0, "rate": 50, "optionsMask": 0, "optionsOverride": 0})
             )
         );
-        assert_eq!(parse_cluster_command(0x0008, &header(0x03), &[]).0, "stop");
+        assert_eq!(
+            parse_cluster_command(0x0008, &header(0x03), &[]).unwrap().0,
+            "stop"
+        );
     }
 }

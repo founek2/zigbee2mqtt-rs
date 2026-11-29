@@ -251,3 +251,82 @@ pub fn fz_power_on_behavior() -> FromZigbee {
         }),
     )
 }
+
+/// `fz.on_off_skip_duplicate_transaction`: `fz.on_off` ignoring repeated transaction numbers
+/// (some devices send a report several times).
+pub fn fz_on_off_skip_duplicate_transaction() -> FromZigbee {
+    let FromZigbee {
+        cluster,
+        types,
+        options,
+        convert,
+    } = fz_on_off();
+    let crate::devices::FzImpl::Native(on_off) = convert else {
+        unreachable!("fz_on_off is native")
+    };
+    fz(
+        &cluster,
+        types,
+        options,
+        Arc::new(move |msg, meta| {
+            if !msg.data.contains_key("onOff")
+                || crate::devices::converters::msg_processed(msg, meta)
+            {
+                return None;
+            }
+            on_off(msg, meta)
+        }),
+    )
+}
+
+/// `fz.linkquality_from_basic`
+pub fn fz_linkquality_from_basic() -> FromZigbee {
+    fz(
+        "genBasic",
+        REPORT,
+        vec![],
+        Arc::new(|msg, _| {
+            Some(Payload::from_iter([(
+                "linkquality".to_string(),
+                json!(msg.linkquality),
+            )]))
+        }),
+    )
+}
+
+/// `fz.ewelink_action`: toggle / on / off = single / double / long press
+pub fn fz_ewelink_action() -> FromZigbee {
+    fz(
+        "genOnOff",
+        command_types(["on", "off", "toggle"]),
+        vec![],
+        Arc::new(|msg, _| {
+            let action = match msg.msg_type.command_name()? {
+                "toggle" => "single",
+                "on" => "double",
+                _ => "long",
+            };
+            Some(Payload::from_iter([("action".to_string(), json!(action))]))
+        }),
+    )
+}
+
+/// `fz.command_status_change_notification_action` (ssIasZone zone status as action)
+pub fn fz_command_status_change_notification_action() -> FromZigbee {
+    fz(
+        "ssIasZone",
+        command_types(["statusChangeNotification"]),
+        vec![],
+        Arc::new(|msg, _| {
+            // lookup[msg.data.zonestatus]: undefined for other values
+            let action = match msg.data.get("zonestatus")?.as_u64()? {
+                0 => json!("off"),
+                1 => json!("single"),
+                2 => json!("double"),
+                3 => json!("hold"),
+                _ => return Some(Payload::new()),
+            };
+            Some(Payload::from_iter([("action".to_string(), action)]))
+        }),
+    )
+}

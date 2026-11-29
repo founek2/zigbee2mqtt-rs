@@ -9,7 +9,8 @@ use crate::devices::converters::{fz, lookup, num};
 use crate::devices::exposes::{Expose, access};
 use crate::devices::extends::ReportingConfig;
 use crate::devices::{
-    Action, Extend, GetImpl, Payload, SetImpl, SetResult, ToZigbee, ZclAction, number_json,
+    Action, Extend, FromZigbee, FzImpl, GetImpl, Payload, SetImpl, SetResult, ToZigbee, ZclAction,
+    number_json,
 };
 
 /// Common arguments of `m.numeric()`, `m.binary()` and `m.enumLookup()`.
@@ -18,15 +19,72 @@ pub struct AttributeArgs {
     pub name: String,
     pub cluster: String,
     pub attribute: String,
+    /// Data type of an attribute given by ID (`attribute: {ID, type}`), for writes
+    pub data_type: Option<u8>,
     pub description: String,
     pub access: i64,
     pub reporting: Option<ReportingConfig>,
     pub entity_category: Option<String>,
     pub label: Option<String>,
     pub manufacturer_code: Option<u16>,
+    /// `endpointNames` (`endpointName` of `m.binary`): one expose per endpoint, reports only
+    /// from these endpoints (property `<name>_<endpoint>`), configure on each of them.
+    pub endpoint_names: Option<Vec<String>>,
 }
 
 impl AttributeArgs {
+    /// The extend with the endpoint names applied (or as it is without them).
+    fn finish(&self, e: Expose, from_zigbee: Vec<FromZigbee>, to_zigbee: Vec<ToZigbee>) -> Extend {
+        let Some(names) = self.endpoint_names.clone() else {
+            return Extend {
+                exposes: vec![e],
+                from_zigbee,
+                to_zigbee,
+                configure: self.configure(),
+                ..Default::default()
+            };
+        };
+        let exposes = names.iter().map(|n| e.clone().with_endpoint(n)).collect();
+        let name = self.name.clone();
+        let from_zigbee = from_zigbee
+            .into_iter()
+            .map(|f| {
+                let FzImpl::Native(inner) = f.convert else {
+                    return f;
+                };
+                let (names, name) = (names.clone(), name.clone());
+                FromZigbee {
+                    convert: FzImpl::Native(Arc::new(move |msg, meta| {
+                        let ep = meta.endpoint_name_of(msg)?;
+                        if !names.contains(&ep) {
+                            return None;
+                        }
+                        let mut p = inner(msg, meta)?;
+                        let v = p.remove(&name)?;
+                        p.insert(format!("{name}_{ep}"), v);
+                        Some(p)
+                    })),
+                    ..f
+                }
+            })
+            .collect();
+        let configure = self.configure();
+        Extend {
+            exposes,
+            from_zigbee,
+            to_zigbee,
+            configure: if configure.is_empty() {
+                vec![]
+            } else {
+                vec![Action::ForEachEndpoint {
+                    endpoints: crate::devices::EndpointSelector::Names(names),
+                    actions: configure,
+                }]
+            },
+            ..Default::default()
+        }
+    }
+
     fn decorate(&self, mut e: Expose) -> Expose {
         e = e.with_description(&self.description);
         if let Some(l) = &self.label {
@@ -51,7 +109,7 @@ impl AttributeArgs {
         Action::Zcl(ZclAction::Write {
             endpoint: None,
             cluster: self.cluster.clone(),
-            attributes: vec![(self.attribute.clone(), None, value)],
+            attributes: vec![(self.attribute.clone(), self.data_type, value)],
             manufacturer_code: self.manufacturer_code,
             disable_response: false,
         })
@@ -154,13 +212,7 @@ pub fn numeric(a: AttributeArgs, n: NumericArgs) -> Extend {
         set,
         get: a.get(),
     }];
-    Extend {
-        exposes: vec![e],
-        from_zigbee,
-        to_zigbee,
-        configure: a.configure(),
-        ..Default::default()
-    }
+    a.finish(e, from_zigbee, to_zigbee)
 }
 
 /// `m.binary()`: `value_on` / `value_off` are `(state value, attribute value)`.
@@ -208,13 +260,7 @@ pub fn binary(a: AttributeArgs, value_on: (Json, Json), value_off: (Json, Json))
         set,
         get: a.get(),
     }];
-    Extend {
-        exposes: vec![e],
-        from_zigbee,
-        to_zigbee,
-        configure: a.configure(),
-        ..Default::default()
-    }
+    a.finish(e, from_zigbee, to_zigbee)
 }
 
 /// JavaScript `===` for JSON numbers / strings / booleans (`1 === 1.0`).
@@ -262,11 +308,5 @@ pub fn enum_lookup(a: AttributeArgs, lookup_table: Vec<(String, Json)>) -> Exten
         set,
         get: a.get(),
     }];
-    Extend {
-        exposes: vec![e],
-        from_zigbee,
-        to_zigbee,
-        configure: a.configure(),
-        ..Default::default()
-    }
+    a.finish(e, from_zigbee, to_zigbee)
 }

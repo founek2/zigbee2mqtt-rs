@@ -8,6 +8,7 @@ Devices whose zigbee-herdsman-converters definition is ported to a Rhai script i
 | --- | :---: | --- | --- |
 | Aqara [MCCGQ11LM](https://www.zigbee2mqtt.io/devices/MCCGQ11LM.html) — Door and window sensor | ✅ | no | 2026-11-27 |
 | Aqara [SP-EUC01](https://www.zigbee2mqtt.io/devices/SP-EUC01.html) — Smart plug EU | 🟡 | no | 2026-11-27 |
+| eWeLink [CK-TLSR8656-SS5-01(7037)](https://www.zigbee2mqtt.io/devices/CK-TLSR8656-SS5-01%287037%29.html) — Zigbee CO sensor (white label: CK-TLSR8656-Z123SE24DY-01(7037)) | ✅ | no | 2026-11-29 |
 | GiEX [QT06_2](https://www.zigbee2mqtt.io/devices/QT06_2.html) — Water irrigation valve | ✅ | no | 2026-11-27 |
 | Lidl [HG08007](https://www.zigbee2mqtt.io/devices/HG08007.html) — Livarno Home outdoor LED band | ✅ | no | 2026-11-27 |
 | Nous [DZ](https://www.zigbee2mqtt.io/devices/DZ.html) — DIN switch with power monitoring | ✅ | paired (Dongle-E) | 2026-11-27 |
@@ -32,11 +33,54 @@ Devices whose zigbee-herdsman-converters definition is ported to a Rhai script i
 | Shelly [SBHT-203C](https://www.zigbee2mqtt.io/devices/SBHT-203C.html) — Humidity & temperature sensor | ✅ | no | 2026-11-28 |
 | Shelly [SBMO-103Z](https://www.zigbee2mqtt.io/devices/SBMO-103Z.html) — BLU Motion ZB | ✅ | no | 2026-11-28 |
 | Shelly [SBRC-005B-B](https://www.zigbee2mqtt.io/devices/SBRC-005B-B.html) — BLU Remote Control ZB | 🟡 | no | 2026-11-28 |
+| SONOFF [BASICZBR3](https://www.zigbee2mqtt.io/devices/BASICZBR3.html) — Zigbee smart switch | ✅ | no | 2026-11-29 |
+| SONOFF [Dongle-LMG21](https://www.zigbee2mqtt.io/devices/Dongle-LMG21.html) — Dongle Lite Zigbee MG21 (EFR32MG21) with router firmware | ✅ | no | 2026-11-29 |
+| SONOFF [Dongle-M](https://www.zigbee2mqtt.io/devices/Dongle-M.html) — Dongle Max MG24 (EFR32MG24) with router firmware | ✅ | no | 2026-11-29 |
+| SONOFF [Dongle-MP10](https://www.zigbee2mqtt.io/devices/Dongle-MP10.html) — Dongle Max CC2674P10 (CC2674P10) with router firmware | ✅ | no | 2026-11-29 |
+| SONOFF [Dongle-PMG24](https://www.zigbee2mqtt.io/devices/Dongle-PMG24.html) — Zigbee Dongle Plus MG24 (EFR32MG24) with router firmware | ✅ | no | 2026-11-29 |
+| SONOFF [Dongle-PP10](https://www.zigbee2mqtt.io/devices/Dongle-PP10.html) — Dongle Plus CC2674P10 (CC2674P10) with router firmware | ✅ | no | 2026-11-29 |
+| SONOFF [MG1_5RZ](https://www.zigbee2mqtt.io/devices/MG1_5RZ.html) — Zigbee human presence radar (5.8 GHz) | ✅ | no | 2026-11-29 |
+| SONOFF [MINI-ZB1GS](https://www.zigbee2mqtt.io/devices/MINI-ZB1GS.html) — Zigbee smart switch | ✅ | no | 2026-11-29 |
+| SONOFF [MINI-ZB2GS](https://www.zigbee2mqtt.io/devices/MINI-ZB2GS.html) — Zigbee dual-channel smart switch | 🟡 | no | 2026-11-29 |
+| SONOFF [MINI-ZB2GS-L](https://www.zigbee2mqtt.io/devices/MINI-ZB2GS-L.html) — Zigbee dual-channel smart switch | 🟡 | no | 2026-11-29 |
+| SONOFF [MINI-ZBDIM](https://www.zigbee2mqtt.io/devices/MINI-ZBDIM.html) — Zigbee smart mini dimmer switch | ✅ | no | 2026-11-29 |
+| SONOFF [NSPanelP-Router](https://www.zigbee2mqtt.io/devices/NSPanelP-Router.html) — Router | ✅ | no | 2026-11-29 |
+| SONOFF [S26R2ZB](https://www.zigbee2mqtt.io/devices/S26R2ZB.html) — Zigbee smart plug | ✅ | no | 2026-11-29 |
+| SONOFF [S31ZB](https://www.zigbee2mqtt.io/devices/S31ZB.html) — Zigbee smart plug (US version) | ✅ | no | 2026-11-29 |
+| SONOFF [S40ZBTPB](https://www.zigbee2mqtt.io/devices/S40ZBTPB.html) — 15A Zigbee smart plug | ✅ | no | 2026-11-29 |
+| SONOFF [SA-028/SA-029](https://www.zigbee2mqtt.io/devices/SA-028_SA-029.html) — Smart Plug | ✅ | no | 2026-11-29 |
+| SONOFF [SNZB-01](https://www.zigbee2mqtt.io/devices/SNZB-01.html) — Wireless button (white labels: SNZB-01_eWeLink, CK-TLSR8656-SS5-01(7000)) | ✅ | no | 2026-11-29 |
+| SONOFF [SNZB-01-KF](https://www.zigbee2mqtt.io/devices/SNZB-01-KF.html) — Wireless button | ✅ | no | 2026-11-29 |
+| SONOFF [SNZB-01M](https://www.zigbee2mqtt.io/devices/SNZB-01M.html) — Four-way wireless button | ✅ | no | 2026-11-29 |
+| SONOFF [SNZB-01P](https://www.zigbee2mqtt.io/devices/SNZB-01P.html) — Wireless button | ✅ | no | 2026-11-29 |
 | SONOFF [SNZB-02](https://www.zigbee2mqtt.io/devices/SNZB-02.html) — Temperature and humidity sensor | ✅ | no | 2026-11-27 |
+| SONOFF [SNZB-02B](https://www.zigbee2mqtt.io/devices/SNZB-02B.html) — Temperature and humidity sensor | ✅ | no | 2026-11-29 |
+| SONOFF [SNZB-02D](https://www.zigbee2mqtt.io/devices/SNZB-02D.html) — Temperature and humidity sensor with screen | ✅ | no | 2026-11-29 |
 | SONOFF [SNZB-02LD](https://www.zigbee2mqtt.io/devices/SNZB-02LD.html) — Waterproof sensor with screen and probe | ✅ | no | 2026-11-27 |
+| SONOFF [SNZB-02M](https://www.zigbee2mqtt.io/devices/SNZB-02M.html) — Temperature and humidity sensor | ✅ | no | 2026-11-29 |
+| SONOFF [SNZB-02P](https://www.zigbee2mqtt.io/devices/SNZB-02P.html) — Temperature and humidity sensor | ✅ | no | 2026-11-29 |
+| SONOFF [SNZB-02WD](https://www.zigbee2mqtt.io/devices/SNZB-02WD.html) — Waterproof (IP65) temperature and humidity sensor with screen | ✅ | no | 2026-11-29 |
+| SONOFF [SNZB-03](https://www.zigbee2mqtt.io/devices/SNZB-03.html) — Motion sensor (white label: CK-TLSR8656-SS5-01(7002)) | ✅ | no | 2026-11-29 |
+| SONOFF [SNZB-03P](https://www.zigbee2mqtt.io/devices/SNZB-03P.html) — Zigbee PIR sensor | ✅ | no | 2026-11-29 |
+| SONOFF [SNZB-03PR2](https://www.zigbee2mqtt.io/devices/SNZB-03PR2.html) — Zigbee PIR sensor | ✅ | no | 2026-11-29 |
 | SONOFF [SNZB-04](https://www.zigbee2mqtt.io/devices/SNZB-04.html) — Contact sensor | ✅ | no | 2026-11-27 |
+| SONOFF [SNZB-04P](https://www.zigbee2mqtt.io/devices/SNZB-04P.html) — Contact sensor | ✅ | no | 2026-11-29 |
+| SONOFF [SNZB-04PR2](https://www.zigbee2mqtt.io/devices/SNZB-04PR2.html) — Contact sensor | ✅ | no | 2026-11-29 |
+| SONOFF [SNZB-05P](https://www.zigbee2mqtt.io/devices/SNZB-05P.html) — Zigbee water sensor | ✅ | no | 2026-11-29 |
+| SONOFF [SNZB-06P](https://www.zigbee2mqtt.io/devices/SNZB-06P.html) — Zigbee occupancy sensor | ✅ | no | 2026-11-29 |
+| SONOFF [SNZB-06P24](https://www.zigbee2mqtt.io/devices/SNZB-06P24.html) — Zigbee occupancy sensor with illuminance | ✅ | no | 2026-11-29 |
+| SONOFF [SNZT-03P](https://www.zigbee2mqtt.io/devices/SNZT-03P.html) — Smart Motion Sensor | ✅ | no | 2026-11-29 |
+| SONOFF [SNZT-04P](https://www.zigbee2mqtt.io/devices/SNZT-04P.html) — Smart Door/Window Sensor | ✅ | no | 2026-11-29 |
+| SONOFF [Z111PL0H-1JX](https://www.zigbee2mqtt.io/devices/Z111PL0H-1JX.html) — Smart Plug | ✅ | no | 2026-11-29 |
+| SONOFF [ZBDongle-E](https://www.zigbee2mqtt.io/devices/ZBDongle-E.html) — Sonoff Zigbee 3.0 USB Dongle Plus (EFR32MG21) with router firmware | ✅ | no | 2026-11-29 |
+| SONOFF [ZBM5-1C-120](https://www.zigbee2mqtt.io/devices/ZBM5-1C-120.html) — Zigbee Smart one-channel wall switch (type 120) (white label: ZBM5-1C-80/86) | 🟡 | no | 2026-11-29 |
+| SONOFF [ZBM5-2C-120](https://www.zigbee2mqtt.io/devices/ZBM5-2C-120.html) — Zigbee Smart two-channel wall switch (type 120) (white label: ZBM5-2C-80/86) | 🟡 | no | 2026-11-29 |
+| SONOFF [ZBM5-3C-120](https://www.zigbee2mqtt.io/devices/ZBM5-3C-120.html) — Zigbee Smart three-channel wall switch (type 120) (white label: ZBM5-3C-80/86) | 🟡 | no | 2026-11-29 |
 | SONOFF [ZBMINI](https://www.zigbee2mqtt.io/devices/ZBMINI.html) — Zigbee two way smart switch | ✅ | no | 2026-11-27 |
+| SONOFF [ZBMINI-L](https://www.zigbee2mqtt.io/devices/ZBMINI-L.html) — Zigbee smart switch (no neutral) | ✅ | no | 2026-11-29 |
+| SONOFF [ZBMINIL2](https://www.zigbee2mqtt.io/devices/ZBMINIL2.html) — Zigbee smart switch (no neutral) | ✅ | no | 2026-11-29 |
 | SONOFF [ZBMINIR2](https://www.zigbee2mqtt.io/devices/ZBMINIR2.html) — Zigbee smart switch | ✅ | no | 2026-11-27 |
+| SONOFF [ZBMicro](https://www.zigbee2mqtt.io/devices/ZBMicro.html) — Zigbee USB repeater plug | ✅ | no | 2026-11-29 |
 | Tuya [TS0205_smoke_2](https://www.zigbee2mqtt.io/devices/TS0205_smoke_2.html) — Smoke sensor | ✅ | paired (Dongle-E) | 2026-11-27 |
 
 **State:** ✅ fully ported (same exposes, options and converters as zigbee-herdsman-converters
@@ -58,6 +102,12 @@ tests).
   simulated. As in zigbee2mqtt, the light's reports are published with the endpoint name
   (`state_1`, `brightness_1`) while `/set` of `state` / `brightness` updates `state` /
   `brightness`, because the definition names endpoint 1.
+* **ZBM5-1C-120, ZBM5-2C-120, ZBM5-3C-120, MINI-ZB2GS, MINI-ZB2GS-L** 🟡: like SBRC-005B-B,
+  `action_group` of the switch commands is never set (messages don't carry the group).
+* **ZBMINI-L, ZBMINIL2**: herdsman's configure unbinds genPollCtrl only when zigbee2mqtt bound it
+  before; nothing here binds it, so the step is left out.
+* **ZBDongle-E**: like zigbee2mqtt, `light_indicator_level` is exposed but never published
+  (herdsman's `router_config` converter doesn't return its result).
 * **HG08007**: the `do_not_disturb` description is from a newer herdsman-converters than 26.125.0.
 * **Nous DZ**: `indicator_mode` is also published when the device reports it. zigbee2mqtt's
   converter never matches because the attribute is decoded as `tuyaBacklightMode`.
@@ -73,3 +123,15 @@ scripts don't have yet:
 | Shelly SBTR-001AEU (BLU TRV) | climate exposes / converters, custom cluster commands, external temperature / occupancy requests with retries |
 | Shelly S4SN-0U61X (Presence Gen4) | presence zones from `device.meta`, occupancy per tracked person, presence configuration over RPC |
 | Shelly WS90 (Weather station) | derived values that keep history between messages (rain rate, pressure trend), device dependent exposes |
+
+The remaining SONOFF definitions:
+
+| Device | Missing |
+| --- | --- |
+| SONOFF TRVZB, TRV-ZBT, TRV-ZBL, TP-WGZBA | climate exposes / converters, weekly schedules, temporary modes, temperature control history |
+| SONOFF ZBCurtain, MINI-ZBRBS | cover exposes / converters (`fz.cover_position_tilt`, `m.windowCovering`), motor calibration |
+| SONOFF SWV, SWV-ZFE, SWV-ZF2, SWV-ZNE | irrigation plans, schedules and records over custom eWeLink commands, time responses |
+| SONOFF S60ZBTPF, S60ZBTPG, BASIC-ZB1GSP, MINI-ZB1GSP, MINI-ZB1GP, S61SZBTPB | overload protection parsed from the raw report frame (`msg.meta.rawData`), consumption records / history commands, local fast scenes |
+| SONOFF SNZB-09P | siren alarm commands (raw eWeLink frames), power supply mode |
+| SONOFF SNZB-02UL | answers to the device's weather information requests (`getCurrentWeatherInfo02UL`), remote sensor data |
+| SONOFF SNZB-02DR2 | `snzb02dr2RemoteSource` (remote temperature / humidity source for the relay), firmware dependent display controls |

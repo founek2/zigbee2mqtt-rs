@@ -326,7 +326,7 @@ fn post_process(def: &Definition, payload: &mut Payload, meta: &Meta) {
     let exposes = if def.dynamic_exposes.is_empty() {
         &def.exposes
     } else {
-        dynamic = def.exposes_for(Some(meta.device));
+        dynamic = def.exposes_for_with(Some(meta.device), meta.options);
         &dynamic
     };
     for (key, value) in payload.iter_mut() {

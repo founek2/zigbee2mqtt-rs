@@ -7,6 +7,7 @@ mod commands;
 mod ias;
 mod measurement;
 mod metering;
+mod occupancy;
 
 pub use attribute::{AttributeArgs, NumericArgs, binary, enum_lookup, numeric};
 pub use basic::{
@@ -16,8 +17,9 @@ pub use basic::{
 pub use battery::{BatteryArgs, battery};
 pub use commands::{commands_level_ctrl, commands_on_off, commands_window_covering};
 pub use ias::ias_zone_alarm;
-pub use measurement::{MEASUREMENT_REPORTING, humidity, temperature};
+pub use measurement::{MEASUREMENT_REPORTING, humidity, illuminance, temperature};
 pub use metering::{MeterArgs, electricity_meter};
+pub use occupancy::occupancy;
 
 use serde_json::json;
 
@@ -86,4 +88,62 @@ pub fn expose_endpoints(expose: Expose, endpoint_names: Option<&[String]>) -> Ve
             .collect(),
         None => vec![expose],
     }
+}
+
+/// herdsman `withConditionalExpose(extend, predicate, {exposeOnDummy})`: the extend's exposes
+/// become device dependent, shown only for devices matching `predicate` (converters stay).
+pub fn with_conditional_expose(
+    mut ext: crate::devices::Extend,
+    predicate: std::sync::Arc<dyn Fn(&crate::database::DeviceRecord) -> bool + Send + Sync>,
+    expose_on_dummy: bool,
+) -> crate::devices::Extend {
+    let statics = std::mem::take(&mut ext.exposes);
+    let dynamics = std::mem::take(&mut ext.dynamic_exposes);
+    ext.dynamic_exposes = vec![std::sync::Arc::new(move |device, options| {
+        let show = match device {
+            None => expose_on_dummy,
+            Some(d) => predicate(d),
+        };
+        if !show {
+            return vec![];
+        }
+        let mut out = statics.clone();
+        for d in &dynamics {
+            out.extend(d(device, options));
+        }
+        out
+    })];
+    ext
+}
+
+/// herdsman `withConditionalEnumValues(extend, gatedValues, isSupported)`: enum values in
+/// `gated` are only exposed for supported devices (and the dummy device).
+pub fn with_conditional_enum_values(
+    mut ext: crate::devices::Extend,
+    gated: Vec<serde_json::Value>,
+    supported: std::sync::Arc<dyn Fn(&crate::database::DeviceRecord) -> bool + Send + Sync>,
+) -> crate::devices::Extend {
+    let statics = std::mem::take(&mut ext.exposes);
+    let dynamics = std::mem::take(&mut ext.dynamic_exposes);
+    ext.dynamic_exposes = vec![std::sync::Arc::new(move |device, options| {
+        let mut items = statics.clone();
+        for d in &dynamics {
+            items.extend(d(device, options));
+        }
+        if device.is_none_or(|d| supported(d)) {
+            return items;
+        }
+        items
+            .into_iter()
+            .map(|mut e| {
+                if e.kind == "enum"
+                    && let Some(values) = &mut e.values
+                {
+                    values.retain(|v| !gated.contains(v));
+                }
+                e
+            })
+            .collect()
+    })];
+    ext
 }

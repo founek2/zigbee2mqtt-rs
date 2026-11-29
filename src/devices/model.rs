@@ -23,6 +23,9 @@ pub enum MessageType {
     /// `command<Name>`: a cluster specific command, by herdsman name (`on`,
     /// `statusChangeNotification`, `mcuSyncTime`, ...) or by id when unknown (`command17`).
     Command(String),
+    /// `raw`: a cluster command herdsman cannot parse; `data.raw` holds the whole ZCL frame
+    /// (herdsman's `msg.data` buffer).
+    Raw,
 }
 
 impl MessageType {
@@ -58,6 +61,7 @@ impl std::fmt::Display for MessageType {
             Self::AttributeReport => f.write_str("attributeReport"),
             Self::ReadResponse => f.write_str("readResponse"),
             Self::Command(name) => write!(f, "command{}", crate::util::capitalize(name)),
+            Self::Raw => f.write_str("raw"),
         }
     }
 }
@@ -74,6 +78,7 @@ impl std::str::FromStr for MessageType {
         match s {
             "attributeReport" => Ok(Self::AttributeReport),
             "readResponse" => Ok(Self::ReadResponse),
+            "raw" => Ok(Self::Raw),
             _ => match s.strip_prefix("command") {
                 Some(name) if !name.is_empty() => {
                     let mut c = name.chars();
@@ -257,7 +262,7 @@ pub type NativeGet = Arc<dyn Fn(&str, &Meta) -> Result<Vec<Action>> + Send + Syn
 pub type NativeRespond = Arc<dyn Fn(&ZclMessage, &Meta) -> Vec<Action> + Send + Sync>;
 
 /// Device dependent exposes; `None` is herdsman's dummy device (documentation, option lists).
-pub type NativeExposes = Arc<dyn Fn(Option<&DeviceRecord>) -> Vec<Expose> + Send + Sync>;
+pub type NativeExposes = Arc<dyn Fn(Option<&DeviceRecord>, &Payload) -> Vec<Expose> + Send + Sync>;
 
 /// Exposes depending on the device (herdsman `exposes: [(device, options) => [...]]`), inserted
 /// at `index` of the static exposes.
@@ -377,6 +382,7 @@ mod tests {
             ("commandOn", MessageType::command("on")),
             ("commandMcuSyncTime", MessageType::command("mcuSyncTime")),
             ("command17", MessageType::command("17")),
+            ("raw", MessageType::Raw),
         ] {
             assert_eq!(text.parse::<MessageType>(), Ok(t.clone()), "{text}");
             assert_eq!(t.to_string(), text);
