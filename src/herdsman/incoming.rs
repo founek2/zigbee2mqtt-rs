@@ -233,7 +233,17 @@ impl Controller {
             message: &empty,
         };
         let mut payload = self.registry.convert_from_zigbee(&def, &msg, &meta);
-        let responses = self.registry.respond(&def, &msg, &meta);
+        let (before, responses): (Vec<crate::devices::Action>, Vec<crate::devices::Action>) = self
+            .registry
+            .respond(&def, &msg, &meta)
+            .into_iter()
+            .partition(|a| matches!(a, crate::devices::Action::PublishBefore(_)));
+        for a in before {
+            // the same `publish` as from timers
+            if let crate::devices::Action::PublishBefore(p) = a {
+                self.publish_state(ieee, p);
+            }
+        }
         if !responses.is_empty() {
             let (this, ieee) = (self.clone(), ieee.to_string());
             tokio::spawn(async move {

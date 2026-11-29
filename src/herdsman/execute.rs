@@ -165,7 +165,7 @@ impl Controller {
                     });
                     Ok(())
                 }
-                Action::PublishState(payload) => {
+                Action::PublishState(payload) | Action::PublishBefore(payload) => {
                     self.publish_state(ieee, payload.clone());
                     Ok(())
                 }

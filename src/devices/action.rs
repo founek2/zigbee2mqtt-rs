@@ -51,6 +51,10 @@ pub enum Action {
     /// Publishes `payload` as new state of the device (herdsman converters calling `publish`
     /// from a timer).
     PublishState(Payload),
+    /// From a responder: published before the converters' payload of the same message (herdsman
+    /// converters calling `publish(..)` before returning their own payload). Elsewhere like
+    /// [`Action::PublishState`].
+    PublishBefore(Payload),
     /// Executes `action` after `ms` milliseconds; [`Action::CancelTimers`] with the same `key`
     /// cancels it (herdsman timers kept in `globalStore`, e.g. `no_occupancy_since`).
     Timer {

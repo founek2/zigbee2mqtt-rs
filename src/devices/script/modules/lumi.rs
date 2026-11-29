@@ -10,7 +10,7 @@ use super::converters::voltage_to_percentage;
 use crate::devices::script::RhaiResult;
 use crate::devices::script::convert::to_dyn;
 use crate::devices::vendors::lumi::{self, LumiOptions};
-use crate::devices::{Extend, FromZigbee};
+use crate::devices::{Extend, FromZigbee, ToZigbee};
 use crate::protocol::zcl;
 
 fn options(args: &Map) -> RhaiResult<LumiOptions> {
@@ -74,6 +74,37 @@ pub(in crate::devices::script) fn lumi_module() -> Module {
         .set_into_module(&mut m, lumi::fz_action_step_color_temp);
     FuncRegistration::new("fz_action_move_color_temp")
         .set_into_module(&mut m, lumi::fz_action_move_color_temp);
+    for (name, f) in [
+        (
+            "tz_switch_operation_mode_opple",
+            lumi::tz_switch_operation_mode_opple as fn() -> ToZigbee,
+        ),
+        (
+            "tz_switch_power_outage_memory",
+            lumi::tz_switch_power_outage_memory,
+        ),
+        ("tz_flip_indicator_light", lumi::tz_flip_indicator_light),
+        ("tz_led_disabled_night", lumi::tz_led_disabled_night),
+        ("tz_switch_mode_switch", lumi::tz_switch_mode_switch),
+        ("tz_power", lumi::tz_power),
+        ("tz_auto_off", lumi::tz_auto_off),
+        ("tz_overload_protection", lumi::tz_overload_protection),
+        ("tz_socket_button_lock", lumi::tz_socket_button_lock),
+        ("tz_button_switch_mode", lumi::tz_button_switch_mode),
+    ] {
+        FuncRegistration::new(name).set_into_module(&mut m, f);
+    }
+    FuncRegistration::new("fz_operation_mode_basic")
+        .set_into_module(&mut m, || lumi::fz_operation_mode_basic(false));
+    FuncRegistration::new("tz_switch_operation_mode_basic")
+        .set_into_module(&mut m, || lumi::tz_switch_operation_mode_basic(true));
+    FuncRegistration::new("tz_switch_operation_mode_basic").set_into_module(&mut m, |args: Map| {
+        lumi::tz_switch_operation_mode_basic(
+            args.get("get")
+                .and_then(|g| g.as_bool().ok())
+                .unwrap_or(true),
+        )
+    });
     FuncRegistration::new("zigbee_ota").set_into_module(&mut m, lumi::zigbee_ota);
     m
 }

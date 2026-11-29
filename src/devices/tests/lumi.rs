@@ -501,3 +501,147 @@ fn t1_weather_sensor_battery_and_pressure() {
     );
     assert_eq!(convert(&reg, &def, &dev, p(300)), json!({}));
 }
+
+fn lumi_write(attr: &str, data_type: u8, value: Json) -> Action {
+    Action::Zcl(ZclAction::Write {
+        endpoint: None,
+        cluster: "manuSpecificLumi".into(),
+        attributes: vec![(attr.into(), Some(data_type), value)],
+        manufacturer_code: Some(0x115f),
+        disable_response: false,
+    })
+}
+
+#[test]
+fn lumi_wall_switch_settings() {
+    let reg = registry();
+    let (def, dev) = lumi(&reg, "lumi.switch.b2naus01");
+    let set = |key: &str, value: Json| {
+        set_with(&reg, &def, &dev, json!({}), json!({key: value}), key).unwrap()
+    };
+    // operation mode: also the nested {state} syntax, no state published
+    let r = set("operation_mode", json!({"state": "decoupled"}));
+    assert_eq!(r.actions, vec![lumi_write("512", 0x20, json!(0))]);
+    assert!(r.state.is_empty());
+    let r = set("power_outage_memory", json!(true));
+    assert_eq!(r.actions, vec![lumi_write("513", 0x10, json!(1))]);
+    assert_eq!(r.state, data(json!({"power_outage_memory": true})));
+    let r = set("flip_indicator_light", json!("on"));
+    assert_eq!(r.actions, vec![lumi_write("240", 0x20, json!(1))]);
+    let (def2, dev2) = lumi(&reg, "lumi.switch.b1laus01");
+    let r = set_with(
+        &reg,
+        &def2,
+        &dev2,
+        json!({}),
+        json!({"mode_switch": "quick_mode"}),
+        "mode_switch",
+    )
+    .unwrap();
+    assert_eq!(r.actions, vec![lumi_write("4", 0x21, json!(1))]);
+    // the power read goes to the endpoint with genAnalogInput
+    let mut dev = dev;
+    dev.ep_list = vec![1, 2, 21];
+    dev.endpoint_mut(21).in_cluster_list = vec![0x000c];
+    let meta = Meta {
+        store: reg.store(),
+        endpoint_name: None,
+        endpoints: &def.endpoints,
+        model: &def.model,
+        device: &dev,
+        options: &Payload::new(),
+        state: &Payload::new(),
+        message: &Payload::new(),
+    };
+    assert_eq!(
+        reg.convert_get(&def, "power", &meta).unwrap(),
+        vec![Action::Zcl(ZclAction::Read {
+            endpoint: Some(21),
+            cluster: "genAnalogInput".into(),
+            attributes: vec!["presentValue".into()],
+            manufacturer_code: None,
+        })]
+    );
+    // operation mode report with the endpoint name
+    let report = cmd(
+        "manuSpecificLumi",
+        "attributeReport",
+        2,
+        1,
+        json!({"512": 1}),
+    );
+    assert_eq!(
+        convert(&reg, &def, &dev, report),
+        json!({"operation_mode_bottom": "control_relay"})
+    );
+}
+
+#[test]
+fn lumi_action_release_publishes_the_extra_action_first() {
+    let reg = registry();
+    let (def, dev) = lumi(&reg, "lumi.ctrl_neutral2");
+    let empty = Payload::new();
+    let m = meta(&reg, &def, &dev, &empty, &empty);
+    let press = |v: i64| cmd("genOnOff", "attributeReport", 4, 1, json!({"onOff": v}));
+    let before = |a: &str| vec![Action::PublishBefore(data(json!({"action": a})))];
+    // hold, then release: hold_release before release
+    assert_eq!(
+        convert(&reg, &def, &dev, press(0)),
+        json!({"action": "hold_left"})
+    );
+    assert!(reg.respond(&def, &press(0), &m).is_empty());
+    assert_eq!(
+        Json::Object(reg.convert_from_zigbee(&def, &press(1), &m)),
+        json!({"action": "release_left"})
+    );
+    assert_eq!(
+        reg.respond(&def, &press(1), &m),
+        before("hold_release_left")
+    );
+    // a release without a hold: single first
+    assert_eq!(
+        Json::Object(reg.convert_from_zigbee(&def, &press(1), &m)),
+        json!({"action": "release_left"})
+    );
+    assert_eq!(reg.respond(&def, &press(1), &m), before("single_left"));
+}
+
+#[test]
+fn lumi_basic_operation_mode() {
+    let reg = registry();
+    let (def, dev) = lumi(&reg, "lumi.ctrl_neutral2");
+    let report = msg(
+        "genBasic",
+        "attributeReport",
+        json!({"65314": 18, "65315": 254}),
+    );
+    assert_eq!(
+        convert(&reg, &def, &dev, report),
+        json!({"operation_mode_left": "control_left_relay", "operation_mode_right": "decoupled"})
+    );
+    // control_relay of the right button
+    let message = data(json!({"operation_mode": "control_relay"}));
+    let empty = Payload::new();
+    let m = Meta {
+        endpoint_name: Some("right"),
+        message: &message,
+        ..meta(&reg, &def, &dev, &empty, &empty)
+    };
+    let r = reg
+        .convert_set(&def, "operation_mode", &json!("control_relay"), &m)
+        .unwrap();
+    assert_eq!(
+        r.actions,
+        vec![Action::Zcl(ZclAction::Write {
+            endpoint: Some(1),
+            cluster: "genBasic".into(),
+            attributes: vec![("65315".into(), Some(0x20), json!(0x22))],
+            manufacturer_code: Some(0x115f),
+            disable_response: false,
+        })]
+    );
+    assert_eq!(
+        r.state,
+        data(json!({"operation_mode": "control_right_relay"}))
+    );
+}

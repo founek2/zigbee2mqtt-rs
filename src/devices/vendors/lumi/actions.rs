@@ -7,7 +7,7 @@ use serde_json::json;
 
 use crate::devices::converters::{fz, msg_processed, num};
 use crate::devices::{
-    Action, FromZigbee, MessageType, Payload, REPORT, RespondImpl, Responder, ZclMessage,
+    Action, Extend, FromZigbee, MessageType, Payload, REPORT, RespondImpl, Responder, ZclMessage,
     number_json,
 };
 
@@ -17,13 +17,18 @@ fn action(a: impl Into<String>) -> Payload {
     p
 }
 
-/// `lumi_action` (`genOnOff` `attributeReport`).
-///
-/// The QBKG03LM / QBKG22LM / QBKG04LM / QBKG21LM `release` path publishes a second action
-/// (`hold_release` / `single`) before the returned one; that needs ordering converters cannot
-/// give yet and comes with the wall switches.
-pub fn fz_action() -> FromZigbee {
-    fz(
+/// Per endpoint: whether the last action was a hold, and the action to publish before a release.
+#[derive(Default)]
+struct HoldState {
+    hold: std::collections::HashMap<u8, bool>,
+    pending: std::collections::HashMap<u8, String>,
+}
+
+/// `lumi_action` (`genOnOff` `attributeReport`), with the responder publishing the extra action
+/// of a release (QBKG03LM / QBKG22LM / QBKG04LM / QBKG21LM): `hold_release` after a hold, else
+/// `single`, before the returned `release`.
+pub fn fz_action() -> Extend {
+    let convert = fz(
         "genOnOff",
         [MessageType::AttributeReport],
         vec![],
@@ -50,8 +55,7 @@ pub fn fz_action() -> FromZigbee {
                 _ => &[],
             };
             let hold_release = ["QBKG03LM", "QBKG22LM", "QBKG04LM", "QBKG21LM"].contains(&model);
-            let on_off = num(data, "onOff");
-            let name = match (hold_release, on_off) {
+            let name = match (hold_release, num(data, "onOff")) {
                 (true, Some(0.0)) => "hold",
                 (true, Some(1.0)) => "release",
                 (true, Some(2.0)) => "double",
@@ -63,9 +67,39 @@ pub fn fz_action() -> FromZigbee {
                 .iter()
                 .find(|(ep, _)| *ep == msg.endpoint)
                 .map_or(String::new(), |(_, b)| format!("_{b}"));
+            meta.store.with(
+                &meta.device.ieee_addr,
+                "lumi_action",
+                |s: &mut HoldState| {
+                    let was_hold = s.hold.insert(msg.endpoint, name == "hold") == Some(true);
+                    if name == "release" {
+                        let first = if was_hold { "hold_release" } else { "single" };
+                        s.pending.insert(msg.endpoint, format!("{first}{button}"));
+                    }
+                },
+            );
             Some(action(format!("{name}{button}")))
         }),
-    )
+    );
+    let responder = Responder {
+        cluster: "genOnOff".into(),
+        types: vec![MessageType::AttributeReport],
+        respond: RespondImpl::Native(Arc::new(|msg, meta| {
+            let pending = meta.store.with(
+                &meta.device.ieee_addr,
+                "lumi_action",
+                |s: &mut HoldState| s.pending.remove(&msg.endpoint),
+            );
+            pending
+                .map(|a| vec![Action::PublishBefore(action(a))])
+                .unwrap_or_default()
+        })),
+    };
+    Extend {
+        from_zigbee: vec![convert],
+        responders: vec![responder],
+        ..Default::default()
+    }
 }
 
 fn wxkg11lm_clicks(data: &Payload) -> Option<Payload> {

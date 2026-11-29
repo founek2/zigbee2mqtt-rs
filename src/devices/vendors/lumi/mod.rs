@@ -3,10 +3,12 @@
 
 mod actions;
 mod attributes;
+mod basic_switch;
 mod buffer;
 mod occupancy;
 mod opple;
 mod settings;
+mod switch;
 
 use std::sync::Arc;
 
@@ -14,6 +16,7 @@ use serde_json::json;
 
 pub use actions::{fz_action, fz_action_analog, fz_action_command};
 use attributes::{Cx, numeric_attributes};
+pub use basic_switch::{fz_operation_mode_basic, tz_switch_operation_mode_basic};
 pub use occupancy::{illuminance, occupancy, occupancy_illuminance};
 pub use opple::{
     fz_action_move, fz_action_move_color_temp, fz_action_step, fz_action_step_color_temp,
@@ -22,6 +25,11 @@ pub use opple::{
 pub use settings::{
     tz_click_mode, tz_detection_interval, tz_detection_period, tz_motion_sensitivity,
     tz_operation_mode_opple, tz_trigger_indicator, zigbee_ota,
+};
+pub use switch::{
+    tz_auto_off, tz_button_switch_mode, tz_flip_indicator_light, tz_led_disabled_night,
+    tz_overload_protection, tz_power, tz_socket_button_lock, tz_switch_mode_switch,
+    tz_switch_operation_mode_opple, tz_switch_power_outage_memory,
 };
 
 use crate::devices::converters::{VoltageToPercentage, fz, num};
