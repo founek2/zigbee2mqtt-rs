@@ -64,6 +64,7 @@ pub(in crate::devices::script) fn shelly_module() -> Module {
                         ],
                         endpoints: vec![id],
                         dummy: true,
+                        ..Default::default()
                     })
                 })
                 .collect())

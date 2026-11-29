@@ -8,6 +8,7 @@ use anyhow::{Result, anyhow, bail};
 use chrono::DateTime;
 use serde_json::{Map, Value as Json, json};
 
+use crate::devices::RespondImpl;
 use crate::devices::exposes::{Expose, access};
 use crate::devices::{
     Action, Extend, MessageType, Meta, Payload, Responder, SetImpl, SetResult, ToZigbee,
@@ -473,7 +474,7 @@ pub fn read_record_with_multi_consumption(with_cost: bool) -> Extend {
     let responders = vec![Responder {
         cluster: CLUSTER.into(),
         types: vec![MessageType::Raw],
-        respond: Arc::new(|msg, meta| {
+        respond: RespondImpl::Native(Arc::new(|msg, meta| {
             let Some(frame) = msg.frame() else {
                 return vec![];
             };
@@ -488,7 +489,7 @@ pub fn read_record_with_multi_consumption(with_cost: bool) -> Extend {
                 }
                 _ => vec![],
             }
-        }),
+        })),
     }];
     Extend {
         exposes,

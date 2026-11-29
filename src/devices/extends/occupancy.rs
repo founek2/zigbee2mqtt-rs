@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use serde_json::{Value as Json, json};
 
+use crate::devices::RespondImpl;
 use crate::devices::converters::{fz, read};
 use crate::devices::exposes::{access, presets};
 use crate::devices::extends::{ReportingConfig, expose_endpoints, setup_reporting};
@@ -51,7 +52,7 @@ pub fn occupancy(
     let responders = vec![Responder {
         cluster: "msOccupancySensing".into(),
         types: REPORT.to_vec(),
-        respond: Arc::new(move |msg, meta| {
+        respond: RespondImpl::Native(Arc::new(move |msg, meta| {
             let Some(occupancy) = msg.data.get("occupancy").and_then(Json::as_u64) else {
                 return vec![];
             };
@@ -85,7 +86,7 @@ pub fn occupancy(
                 }
             }
             actions
-        }),
+        })),
     }];
     let to_zigbee = vec![ToZigbee {
         keys: vec!["occupancy".into()],

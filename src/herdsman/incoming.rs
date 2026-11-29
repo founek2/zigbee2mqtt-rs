@@ -364,6 +364,15 @@ fn parse_cluster_command(
         (0x0006, false, 0x00) => "off".into(),
         (0x0006, false, 0x01) => "on".into(),
         (0x0006, false, 0x02) => "toggle".into(),
+        // Tuya genOnOff extension (`tuya.clusters.addTuyaGenOnOffCluster`): button events
+        (0x0006, false, 0xfd) => {
+            data.insert(
+                "value".into(),
+                json!(payload.first().copied().unwrap_or_default()),
+            );
+            data.insert("data".into(), json!(payload.get(1..).unwrap_or_default()));
+            "tuyaAction".into()
+        }
         // closuresWindowCovering
         (0x0102, false, 0x00) => "upOpen".into(),
         (0x0102, false, 0x01) => "downClose".into(),

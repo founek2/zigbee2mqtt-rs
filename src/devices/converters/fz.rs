@@ -176,9 +176,34 @@ pub fn battery_voltage_to_percentage(voltage: f64, min: f64, max: f64) -> i64 {
     (((v - min) / (max - min)) * 100.0).round() as i64
 }
 
+/// `meta.battery.voltageToPercentage` of `fz.battery` (`utils.batteryVoltageToPercentage`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum VoltageToPercentage {
+    /// `{min, max}`: linear between the two voltages (mV)
+    Range(f64, f64),
+    /// `"3V_1500_2800"`: `235 - 370000 / (voltage + 1)`, clamped to 0..100
+    Curve3V1500To2800,
+}
+
+impl VoltageToPercentage {
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "Math.round of a percentage clamped to 0..100"
+    )]
+    fn percentage(self, voltage: f64) -> i64 {
+        match self {
+            Self::Range(min, max) => battery_voltage_to_percentage(voltage, min, max),
+            Self::Curve3V1500To2800 => {
+                let p = 235.0 - 370_000.0 / (voltage + 1.0);
+                (p.clamp(0.0, 100.0) + 0.5).floor() as i64
+            }
+        }
+    }
+}
+
 /// `fz.battery` (legacy converter, `meta.battery.voltageToPercentage` / `dontDividePercentage`).
 pub fn fz_battery(
-    voltage_to_percentage: Option<(f64, f64)>,
+    voltage_to_percentage: Option<VoltageToPercentage>,
     dont_divide_percentage: bool,
 ) -> FromZigbee {
     fz(
@@ -198,11 +223,8 @@ pub fn fz_battery(
             }
             if let Some(v) = num(&msg.data, "batteryVoltage").filter(|v| *v < 255.0) {
                 p.insert("voltage".into(), number_json(v * 100.0));
-                if let Some((min, max)) = voltage_to_percentage {
-                    p.insert(
-                        "battery".into(),
-                        json!(battery_voltage_to_percentage(v * 100.0, min, max)),
-                    );
+                if let Some(curve) = voltage_to_percentage {
+                    p.insert("battery".into(), json!(curve.percentage(v * 100.0)));
                 }
             }
             if let Some(v) = msg.data.get("batteryAlarmState").and_then(Json::as_u64) {
@@ -329,4 +351,63 @@ pub fn fz_command_status_change_notification_action() -> FromZigbee {
             Some(Payload::from_iter([("action".to_string(), action)]))
         }),
     )
+}
+
+/// The legacy `fz.ias_<type>_alarm_1` converters (`commandStatusChangeNotification`): alarm 1
+/// as `property` (inverted for contact), tamper and battery low; `postfix` adds the endpoint name
+/// like `ias_contact_alarm_1`.
+pub fn fz_ias_alarm_1(property: &'static str, invert: bool, postfix: bool) -> FromZigbee {
+    fz(
+        "ssIasZone",
+        command_types(["statusChangeNotification"]),
+        vec![],
+        Arc::new(move |msg, meta| {
+            let status = num(&msg.data, "zonestatus").unwrap_or(0.0);
+            let name = |n: &str| {
+                if postfix {
+                    meta.postfix(n, msg)
+                } else {
+                    n.to_string()
+                }
+            };
+            Some(ias_alarm_1_payload(status, property, invert, name))
+        }),
+    )
+}
+
+/// `fz.ias_<type>_alarm_1_report`: the same from `zoneStatus` attribute reports.
+pub fn fz_ias_alarm_1_report(property: &'static str, invert: bool) -> FromZigbee {
+    fz(
+        "ssIasZone",
+        REPORT,
+        vec![],
+        Arc::new(move |msg, _| {
+            let status = num(&msg.data, "zoneStatus")?;
+            Some(ias_alarm_1_payload(
+                status,
+                property,
+                invert,
+                str::to_string,
+            ))
+        }),
+    )
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "JavaScript bitwise operators on a 16 bit zone status"
+)]
+fn ias_alarm_1_payload(
+    status: f64,
+    property: &str,
+    invert: bool,
+    name: impl Fn(&str) -> String,
+) -> Payload {
+    let bits = status as i64 as u32;
+    Payload::from_iter([
+        (name(property), json!((bits & 1 != 0) != invert)),
+        (name("tamper"), json!(bits & 1 << 2 != 0)),
+        (name("battery_low"), json!(bits & 1 << 3 != 0)),
+    ])
 }

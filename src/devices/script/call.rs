@@ -32,6 +32,24 @@ fn meta_dyn(meta: &Meta) -> Dynamic {
     }))
 }
 
+fn msg_dyn(msg: &ZclMessage, meta: &Meta) -> Dynamic {
+    // herdsman hands `raw` messages to converters with the frame as `msg.data`
+    let data = if msg.msg_type == MessageType::Raw {
+        serde_json::json!({"raw": msg.raw})
+    } else {
+        Json::Object(msg.data.clone())
+    };
+    to_dyn(&serde_json::json!({
+        "cluster": msg.cluster,
+        "type": msg.msg_type.to_string(),
+        "endpoint": msg.endpoint,
+        "endpoint_name": meta.endpoint_name_of(msg),
+        "data": data,
+        "linkquality": msg.linkquality,
+        "tsn": msg.tsn,
+    }))
+}
+
 fn call(engine: &Engine, f: &ScriptFn, args: Vec<Dynamic>) -> Result<Dynamic> {
     f.ptr
         .call::<Dynamic>(engine, &f.ast, args)
@@ -44,22 +62,7 @@ pub fn call_fz(
     msg: &ZclMessage,
     meta: &Meta,
 ) -> Result<Option<Payload>> {
-    // herdsman hands `raw` messages to converters with the frame as `msg.data`
-    let data = if msg.msg_type == MessageType::Raw {
-        serde_json::json!({"raw": msg.raw})
-    } else {
-        Json::Object(msg.data.clone())
-    };
-    let msg_dyn = to_dyn(&serde_json::json!({
-        "cluster": msg.cluster,
-        "type": msg.msg_type.to_string(),
-        "endpoint": msg.endpoint,
-        "endpoint_name": meta.endpoint_name_of(msg),
-        "data": data,
-        "linkquality": msg.linkquality,
-        "tsn": msg.tsn,
-    }));
-    let out = call(engine, f, vec![msg_dyn, meta_dyn(meta)])?;
+    let out = call(engine, f, vec![msg_dyn(msg, meta), meta_dyn(meta)])?;
     if out.is_unit() {
         return Ok(None);
     }
@@ -121,4 +124,14 @@ pub fn call_get(engine: &Engine, f: &ScriptFn, key: &str, meta: &Meta) -> Result
         f,
         vec![ImmutableString::from(key).into(), meta_dyn(meta)],
     )?)
+}
+
+/// A script responder: `|msg, meta|` returning an action, actions or `()`.
+pub fn call_respond(
+    engine: &Engine,
+    f: &ScriptFn,
+    msg: &ZclMessage,
+    meta: &Meta,
+) -> Result<Vec<Action>> {
+    actions(call(engine, f, vec![msg_dyn(msg, meta), meta_dyn(meta)])?)
 }

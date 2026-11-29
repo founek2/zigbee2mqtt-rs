@@ -1,0 +1,306 @@
+//! Tuya datapoints (`dataResponse` / `dataReport` / `dataRequest`) and herdsman's datapoint
+//! table converters (`tuya.fz.datapoints` / `tuya.tz.datapoints` with `meta.tuyaDatapoints`).
+
+use std::sync::atomic::{AtomicU16, Ordering};
+
+use anyhow::{Result, bail};
+use serde_json::{Value as Json, json};
+
+use std::sync::Arc;
+
+use super::value_converters::{DpValue, ValueConverter};
+use super::{CLUSTER, DATA_REQUEST, command, dp_type};
+use crate::devices::converters::{fz, msg_processed};
+use crate::devices::{
+    Action, Extend, Meta, Payload, SetImpl, SetResult, ToZigbee, ZclMessage, command_types,
+};
+
+/// Parses the payload of `dataResponse` / `dataReport`: `seq` (uint16) + datapoints
+/// (`dp`, `datatype`, uint16 big endian length, data), like herdsman's
+/// `LIST_TUYA_DATAPOINT_VALUES`.
+pub fn parse_datapoints(payload: &[u8]) -> serde_json::Map<String, Json> {
+    let mut data = serde_json::Map::new();
+    let seq = payload
+        .get(..2)
+        .map_or(0, |b| u16::from_le_bytes([b[0], b[1]]));
+    let mut values = vec![];
+    let mut rest = payload.get(2..).unwrap_or_default();
+    while rest.len() >= 4 {
+        let len = usize::from(u16::from_be_bytes([rest[2], rest[3]]));
+        let Some(bytes) = rest.get(4..4 + len) else {
+            break;
+        };
+        values.push(json!({"dp": rest[0], "datatype": rest[1], "data": bytes}));
+        rest = &rest[4 + len..];
+    }
+    data.insert("seq".into(), json!(seq));
+    data.insert("dpValues".into(), Json::Array(values));
+    data
+}
+
+/// `getDataValue`
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "herdsman decodes VALUE / BITMAP datapoints as 32 bit signed integers"
+)]
+pub fn data_value(dp_value: &Json) -> Json {
+    let bytes: Vec<u8> = dp_value["data"]
+        .as_array()
+        .map(|a| {
+            a.iter()
+                .filter_map(|b| b.as_u64().and_then(|b| u8::try_from(b).ok()))
+                .collect()
+        })
+        .unwrap_or_default();
+    let number = || bytes.iter().fold(0u64, |acc, b| (acc << 8) | u64::from(*b));
+    match dp_value["datatype"]
+        .as_u64()
+        .and_then(|t| u8::try_from(t).ok())
+    {
+        Some(dp_type::RAW) => json!(bytes),
+        Some(dp_type::BOOL) => json!(bytes.first() == Some(&1)),
+        Some(dp_type::VALUE | dp_type::BITMAP) => {
+            // JavaScript `value << 8` works on 32 bit signed integers
+            json!(number() as u32 as i32)
+        }
+        Some(dp_type::STRING) => {
+            json!(bytes.iter().map(|b| char::from(*b)).collect::<String>())
+        }
+        Some(dp_type::ENUM) => json!(bytes.first().copied().unwrap_or_default()),
+        _ => Json::Null,
+    }
+}
+
+static SEQ: AtomicU16 = AtomicU16::new(0);
+
+/// `sendDataPoints`: a `dataRequest` with one datapoint (`disableDefaultResponse`).
+pub fn data_request(dp: u8, datatype: u8, data: &[u8]) -> Action {
+    let seq = SEQ
+        .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |s| {
+            Some((s + 1) % 0xffff)
+        })
+        .unwrap_or_default();
+    data_request_seq(dp, datatype, data, seq)
+}
+
+/// `sendDataPoints(entity, [dpValue], "dataRequest", seq)`
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "a datapoint fits in a Zigbee frame (far below 64 KiB)"
+)]
+fn data_request_seq(dp: u8, datatype: u8, data: &[u8], seq: u16) -> Action {
+    let mut payload = seq.to_le_bytes().to_vec();
+    payload.extend_from_slice(&[dp, datatype]);
+    payload.extend_from_slice(&(data.len() as u16).to_be_bytes());
+    payload.extend_from_slice(data);
+    command(DATA_REQUEST, payload, true)
+}
+
+/// `convertDecimalValueTo4ByteHexArray`: `Math.round`, negative values as two's complement.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "Tuya VALUE datapoints are 32 bit two's complement"
+)]
+fn value_bytes(v: f64) -> [u8; 4] {
+    ((v + 0.5).floor() as i64 as u32).to_be_bytes()
+}
+
+/// `sendDataPointBool` / `sendDataPointValue` / `sendDataPointEnum` / string
+pub fn send_datapoint(dp: u8, datatype: u8, value: &Json) -> Result<Action> {
+    let data = match datatype {
+        dp_type::BOOL => vec![u8::from(
+            value
+                .as_bool()
+                .unwrap_or_else(|| value.as_f64().is_some_and(|v| v != 0.0)),
+        )],
+        dp_type::VALUE => {
+            let Some(v) = value.as_f64() else {
+                bail!("datapoint {dp}: value must be a number, got {value}")
+            };
+            value_bytes(v).to_vec()
+        }
+        dp_type::ENUM => vec![
+            value
+                .as_u64()
+                .and_then(|v| u8::try_from(v).ok())
+                .ok_or_else(|| anyhow::anyhow!("datapoint {dp}: enum must be a number 0..255"))?,
+        ],
+        dp_type::STRING => value.as_str().unwrap_or_default().bytes().collect(),
+        dp_type::RAW | dp_type::BITMAP => value
+            .as_array()
+            .and_then(|a| {
+                a.iter()
+                    .map(|b| b.as_u64().and_then(|b| u8::try_from(b).ok()))
+                    .collect::<Option<Vec<u8>>>()
+            })
+            .ok_or_else(|| anyhow::anyhow!("datapoint {dp}: raw data must be an array of bytes"))?,
+        other => bail!("datapoint {dp}: unknown datatype {other}"),
+    };
+    Ok(data_request(dp, datatype, &data))
+}
+
+// --- the datapoint table (tuya.fz.datapoints / tuya.tz.datapoints) -----------------------
+
+/// An entry of herdsman's `meta.tuyaDatapoints`: `[dp, key, converter, {optimistic}]`. Entries
+/// without a key spread the converter's object into the state.
+#[derive(Clone, Debug)]
+pub struct Datapoint {
+    pub dp: u8,
+    pub key: Option<String>,
+    pub converter: Option<ValueConverter>,
+    pub optimistic: bool,
+}
+
+/// The `fromZigbee` / `toZigbee` of `tuyaBase({dp: true})` for a datapoint table.
+pub fn datapoints(table: Vec<Datapoint>) -> Extend {
+    let table = Arc::new(table);
+    let keys: Vec<String> = table
+        .iter()
+        .filter(|d| d.converter.as_ref().is_some_and(ValueConverter::can_set))
+        .filter_map(|d| d.key.clone())
+        .collect();
+    let fz_table = table.clone();
+    let from_zigbee = vec![fz(
+        CLUSTER,
+        command_types([
+            "dataResponse",
+            "dataReport",
+            "activeStatusReport",
+            "activeStatusReportAlt",
+        ]),
+        vec![],
+        Arc::new(move |msg, meta| from_datapoints(&fz_table, msg, meta)),
+    )];
+    let to_zigbee = vec![ToZigbee {
+        keys,
+        set: Some(SetImpl::Native(Arc::new(move |key, _, meta| {
+            to_datapoints(&table, key, meta)
+        }))),
+        ..Default::default()
+    }];
+    Extend {
+        from_zigbee,
+        to_zigbee,
+        ..Default::default()
+    }
+}
+
+/// `tuya.fz.datapoints`
+fn from_datapoints(table: &[Datapoint], msg: &ZclMessage, meta: &Meta) -> Option<Payload> {
+    if msg_processed(msg, meta) {
+        return None;
+    }
+    let mut result = Payload::new();
+    // what herdsman's converters `publish` before the result
+    let mut published = Payload::new();
+    for dp_value in msg.data.get("dpValues")?.as_array()? {
+        let dp = dp_value["dp"].as_u64().unwrap_or_default();
+        let value = data_value(dp_value);
+        let entry = table.iter().find(|d| u64::from(d.dp) == dp);
+        let Some((entry, converter)) = entry.and_then(|e| e.converter.as_ref().map(|c| (e, c)))
+        else {
+            tracing::debug!(
+                "Datapoint {dp} not defined for '{:?}' with value {value}",
+                meta.device.manuf_name
+            );
+            continue;
+        };
+        let converted = match converter.decode(&value, meta) {
+            Ok(c) => c,
+            Err(e) => {
+                tracing::error!("{}: datapoint {dp}: {e:#}", meta.device.ieee_addr);
+                return None;
+            }
+        };
+        published.extend(converted.extra);
+        match (&entry.key, converted.value) {
+            (Some(key), v) => {
+                result.insert(key.clone(), v);
+            }
+            // `Object.assign(result, {...from(), ...result})`
+            (None, Json::Object(values)) => {
+                for (k, v) in values {
+                    result.entry(k).or_insert(v);
+                }
+            }
+            (None, _) => {}
+        }
+    }
+    published.extend(result);
+    (!published.is_empty()).then_some(published)
+}
+
+/// `tuya.tz.datapoints`: one call handles every key of the message.
+fn to_datapoints(table: &[Datapoint], key: &str, meta: &Meta) -> Result<SetResult> {
+    let mut state = Payload::new();
+    let mut actions = vec![];
+    for (attr, value) in meta.message {
+        let converted_key = match meta.endpoint_name {
+            Some(ep) if meta.endpoints.multi_endpoint && !attr.starts_with(&format!("{key}_")) => {
+                format!("{attr}_{ep}")
+            }
+            _ => attr.clone(),
+        };
+        let entry = table
+            .iter()
+            .find(|d| d.key.as_deref() == Some(converted_key.as_str()));
+        let Some((entry, converter)) = entry
+            .and_then(|e| e.converter.as_ref().map(|c| (e, c)))
+            .filter(|(_, c)| c.can_set())
+        else {
+            bail!("No datapoint defined for '{attr}'");
+        };
+        if let Some(v) = converter.encode(value, meta)? {
+            actions.push(send(entry.dp, &v));
+        }
+        if entry.optimistic {
+            state.insert(attr.clone(), value.clone());
+        }
+    }
+    Ok(SetResult { actions, state })
+}
+
+/// `sendDataPoint*` with sequence 1, as `tuya.tz.datapoints` sends.
+fn send(dp: u8, value: &DpValue) -> Action {
+    let (datatype, data) = match value {
+        DpValue::Bool(b) => (dp_type::BOOL, vec![u8::from(*b)]),
+        DpValue::Number(n) => (dp_type::VALUE, value_bytes(*n).to_vec()),
+        DpValue::Enum(e) => (dp_type::ENUM, vec![*e]),
+        // `charCodeAt`, stored as bytes
+        DpValue::Str(s) => (
+            dp_type::STRING,
+            s.encode_utf16().map(|c| c.to_le_bytes()[0]).collect(),
+        ),
+        DpValue::Raw(b) => (dp_type::RAW, b.clone()),
+    };
+    data_request_seq(dp, datatype, &data, 1)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::devices::ZclAction;
+
+    #[test]
+    fn datapoints_roundtrip() {
+        // seq 0x0102, dp 104 value 600, dp 102 string "12:00:00"
+        let mut p = vec![0x02, 0x01, 104, 2, 0, 4, 0, 0, 0x02, 0x58, 102, 3, 0, 8];
+        p.extend_from_slice(b"12:00:00");
+        let d = parse_datapoints(&p);
+        assert_eq!(d["seq"], 0x0102);
+        let dps = d["dpValues"].as_array().unwrap();
+        assert_eq!(data_value(&dps[0]), json!(600));
+        assert_eq!(data_value(&dps[1]), json!("12:00:00"));
+        let Action::Zcl(ZclAction::Command {
+            command,
+            payload,
+            disable_response,
+            ..
+        }) = send_datapoint(104, dp_type::VALUE, &json!(600)).unwrap()
+        else {
+            panic!()
+        };
+        assert_eq!((command, disable_response), (0, true));
+        assert_eq!(payload[2..], [104, 2, 0, 4, 0, 0, 0x02, 0x58]);
+    }
+}

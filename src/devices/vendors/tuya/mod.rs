@@ -1,23 +1,34 @@
 //! Tuya (herdsman-converters `lib/tuya.ts`): datapoints, time sync, base extends.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU16, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use anyhow::{Result, bail};
 use serde_json::{Value as Json, json};
 
+use crate::devices::RespondImpl;
 use crate::devices::command_types;
-use crate::devices::converters::read;
+use crate::devices::converters::{fz, msg_processed, read};
 use crate::devices::exposes::{Expose, access, presets};
 use crate::devices::{
-    Action, CustomAttribute, CustomCluster, Extend, Meta, Poll, Responder, ZclAction, ZclMessage,
+    Action, CustomAttribute, CustomCluster, Extend, FromZigbee, Meta, Payload, Poll, Responder,
+    ZclAction, ZclMessage,
 };
 use crate::protocol::zcl::dt;
 
+mod datapoints;
+mod decoders;
+mod thresholds;
+mod value_converters;
+
+pub use datapoints::{Datapoint, data_value, datapoints, parse_datapoints, send_datapoint};
+pub use value_converters::{LookupValue, ValueConverter};
+
 pub const CLUSTER: &str = "manuSpecificTuya";
+/// `dataRequest`
 const DATA_REQUEST: u8 = 0x00;
+/// `dataQuery`
+const DATA_QUERY: u8 = 0x03;
 const MCU_SYNC_TIME: u8 = 0x24;
 const MCU_GATEWAY_CONNECTION_STATUS: u8 = 0x25;
 /// `constants.OneJanuary2000` in seconds.
@@ -147,9 +158,21 @@ fn gen_on_off_cluster() -> CustomCluster {
     }
 }
 
-/// `tuya.modernExtend.tuyaBase()` (non-datapoint devices): time sync / gateway status replies,
-/// `time_start` option, Tuya cluster attributes and the "magic packet" read on configure.
-pub fn base(time_start: &str, force_time_updates: bool) -> Extend {
+/// Options of `tuya.modernExtend.tuyaBase()` (`dp` is [`datapoints`]).
+#[derive(Clone, Debug, Default)]
+pub struct BaseOptions {
+    pub time_start: String,
+    pub force_time_updates: bool,
+    /// `queryOnConfigure`: a `dataQuery` makes the device start reporting
+    pub query_on_configure: bool,
+    /// `bindBasicOnConfigure`
+    pub bind_basic_on_configure: bool,
+}
+
+/// `tuya.modernExtend.tuyaBase()`: time sync / gateway status replies, `time_start` option,
+/// Tuya cluster attributes and the configure steps ("magic packet" read, query, genBasic bind).
+pub fn base(o: &BaseOptions) -> Extend {
+    let (time_start, force_time_updates) = (o.time_start.as_str(), o.force_time_updates);
     let default = time_start.to_string();
     let next_update = force_time_updates.then(|| Arc::new(Mutex::new(HashMap::new())));
     let types = command_types([
@@ -166,25 +189,40 @@ pub fn base(time_start: &str, force_time_updates: bool) -> Extend {
         responders: vec![Responder {
             cluster: CLUSTER.into(),
             types: types.to_vec(),
-            respond: Arc::new(move |msg, meta| {
+            respond: RespondImpl::Native(Arc::new(move |msg, meta| {
                 respond(&default, next_update.as_deref(), msg, meta)
-            }),
+            })),
         }],
-        // configureMagicPacket (unsupported attributes are ignored)
-        configure: vec![Action::Optional(Box::new(read(
-            "genBasic",
-            &[
-                "manufacturerName",
-                "zclVersion",
-                "appVersion",
-                "modelId",
-                "powerSource",
-                "65534",
-            ],
-        )))],
+        configure: base_configure(o),
         custom_clusters: vec![gen_on_off_cluster()],
         ..Default::default()
     }
+}
+
+/// `configureMagicPacket` (unsupported attributes are ignored), `configureQuery`,
+/// `configureBindBasic`. (`tuyaFirmwareId`, the MCU version as firmware, isn't ported.)
+fn base_configure(o: &BaseOptions) -> Vec<Action> {
+    let mut configure = vec![Action::Optional(Box::new(read(
+        "genBasic",
+        &[
+            "manufacturerName",
+            "zclVersion",
+            "appVersion",
+            "modelId",
+            "powerSource",
+            "65534",
+        ],
+    )))];
+    if o.query_on_configure {
+        configure.push(command(DATA_QUERY, vec![], false).with_default_endpoint(1));
+    }
+    if o.bind_basic_on_configure {
+        configure.push(Action::Zcl(ZclAction::Bind {
+            endpoint: Some(1),
+            cluster: "genBasic".into(),
+        }));
+    }
+    configure
 }
 
 /// `tuya.modernExtend.electricityMeasurementPoll()`
@@ -210,146 +248,34 @@ pub fn electricity_measurement_poll(electrical_measurement: bool, metering: bool
     }
 }
 
-// --- datapoints (lib/legacy.ts) ----------------------------------------------------------
-
-/// Parses the payload of `dataResponse` / `dataReport`: `seq` (uint16) + datapoints
-/// (`dp`, `datatype`, uint16 big endian length, data), like herdsman's
-/// `LIST_TUYA_DATAPOINT_VALUES`.
-pub fn parse_datapoints(payload: &[u8]) -> serde_json::Map<String, Json> {
-    let mut data = serde_json::Map::new();
-    let seq = payload
-        .get(..2)
-        .map_or(0, |b| u16::from_le_bytes([b[0], b[1]]));
-    let mut values = vec![];
-    let mut rest = payload.get(2..).unwrap_or_default();
-    while rest.len() >= 4 {
-        let len = usize::from(u16::from_be_bytes([rest[2], rest[3]]));
-        let Some(bytes) = rest.get(4..4 + len) else {
-            break;
-        };
-        values.push(json!({"dp": rest[0], "datatype": rest[1], "data": bytes}));
-        rest = &rest[4 + len..];
-    }
-    data.insert("seq".into(), json!(seq));
-    data.insert("dpValues".into(), Json::Array(values));
-    data
-}
-
-/// `getDataValue`
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "herdsman decodes VALUE / BITMAP datapoints as 32 bit signed integers"
-)]
-pub fn data_value(dp_value: &Json) -> Json {
-    let bytes: Vec<u8> = dp_value["data"]
-        .as_array()
-        .map(|a| {
-            a.iter()
-                .filter_map(|b| b.as_u64().and_then(|b| u8::try_from(b).ok()))
-                .collect()
-        })
-        .unwrap_or_default();
-    let number = || bytes.iter().fold(0u64, |acc, b| (acc << 8) | u64::from(*b));
-    match dp_value["datatype"]
-        .as_u64()
-        .and_then(|t| u8::try_from(t).ok())
-    {
-        Some(dp_type::RAW) => json!(bytes),
-        Some(dp_type::BOOL) => json!(bytes.first() == Some(&1)),
-        Some(dp_type::VALUE | dp_type::BITMAP) => {
-            // JavaScript `value << 8` works on 32 bit signed integers
-            json!(number() as u32 as i32)
-        }
-        Some(dp_type::STRING) => {
-            json!(bytes.iter().map(|b| char::from(*b)).collect::<String>())
-        }
-        Some(dp_type::ENUM) => json!(bytes.first().copied().unwrap_or_default()),
-        _ => Json::Null,
-    }
-}
-
-static SEQ: AtomicU16 = AtomicU16::new(0);
-
-/// `sendDataPoints`: a `dataRequest` with one datapoint (`disableDefaultResponse`).
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "a datapoint fits in a Zigbee frame (far below 64 KiB)"
-)]
-pub fn data_request(dp: u8, datatype: u8, data: &[u8]) -> Action {
-    let seq = SEQ
-        .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |s| {
-            Some((s + 1) % 0xffff)
-        })
-        .unwrap_or_default();
-    let mut payload = seq.to_le_bytes().to_vec();
-    payload.extend_from_slice(&[dp, datatype]);
-    payload.extend_from_slice(&(data.len() as u16).to_be_bytes());
-    payload.extend_from_slice(data);
-    command(DATA_REQUEST, payload, true)
-}
-
-/// `sendDataPointBool` / `sendDataPointValue` / `sendDataPointEnum` / string
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "Tuya VALUE datapoints are 32 bit two's complement"
-)]
-pub fn send_datapoint(dp: u8, datatype: u8, value: &Json) -> Result<Action> {
-    let data = match datatype {
-        dp_type::BOOL => vec![u8::from(
-            value
-                .as_bool()
-                .unwrap_or_else(|| value.as_f64().is_some_and(|v| v != 0.0)),
-        )],
-        dp_type::VALUE => {
-            let Some(v) = value.as_f64() else {
-                bail!("datapoint {dp}: value must be a number, got {value}")
+/// `tuya.fz.on_off_action`: button clicks (genOnOff `tuyaAction`), prefixed with the button
+/// number on devices with several endpoints (but not TS0041 / TS0041A).
+pub fn fz_on_off_action() -> FromZigbee {
+    fz(
+        "genOnOff",
+        command_types(["tuyaAction"]),
+        vec![],
+        Arc::new(|msg, meta| {
+            if msg_processed(msg, meta) {
+                return None;
+            }
+            let click = match msg.data.get("value").and_then(Json::as_u64) {
+                Some(0) => "single",
+                Some(1) => "double",
+                Some(2) => "hold",
+                _ => "undefined",
             };
-            (v as i64 as u32).to_be_bytes().to_vec()
-        }
-        dp_type::ENUM => vec![
-            value
-                .as_u64()
-                .and_then(|v| u8::try_from(v).ok())
-                .ok_or_else(|| anyhow::anyhow!("datapoint {dp}: enum must be a number 0..255"))?,
-        ],
-        dp_type::STRING => value.as_str().unwrap_or_default().bytes().collect(),
-        dp_type::RAW | dp_type::BITMAP => value
-            .as_array()
-            .and_then(|a| {
-                a.iter()
-                    .map(|b| b.as_u64().and_then(|b| u8::try_from(b).ok()))
-                    .collect::<Option<Vec<u8>>>()
-            })
-            .ok_or_else(|| anyhow::anyhow!("datapoint {dp}: raw data must be an array of bytes"))?,
-        other => bail!("datapoint {dp}: unknown datatype {other}"),
-    };
-    Ok(data_request(dp, datatype, &data))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn datapoints_roundtrip() {
-        // seq 0x0102, dp 104 value 600, dp 102 string "12:00:00"
-        let mut p = vec![0x02, 0x01, 104, 2, 0, 4, 0, 0, 0x02, 0x58, 102, 3, 0, 8];
-        p.extend_from_slice(b"12:00:00");
-        let d = parse_datapoints(&p);
-        assert_eq!(d["seq"], 0x0102);
-        let dps = d["dpValues"].as_array().unwrap();
-        assert_eq!(data_value(&dps[0]), json!(600));
-        assert_eq!(data_value(&dps[1]), json!("12:00:00"));
-        let Action::Zcl(ZclAction::Command {
-            command,
-            payload,
-            disable_response,
-            ..
-        }) = send_datapoint(104, dp_type::VALUE, &json!(600)).unwrap()
-        else {
-            panic!()
-        };
-        assert_eq!((command, disable_response), (0, true));
-        assert_eq!(payload[2..], [104, 2, 0, 4, 0, 0, 0x02, 0x58]);
-    }
+            let single_button = meta.device.ep_list.len() == 1
+                || matches!(meta.device.model_id.as_deref(), Some("TS0041A" | "TS0041"));
+            let button = match msg.endpoint {
+                _ if single_button => String::new(),
+                ep @ 1..=8 => format!("{ep}_"),
+                _ => "undefined_".into(),
+            };
+            Some(Payload::from_iter([(
+                "action".to_string(),
+                json!(format!("{button}{click}")),
+            )]))
+        }),
+    )
 }

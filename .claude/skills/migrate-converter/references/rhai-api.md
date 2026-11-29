@@ -71,7 +71,7 @@ device has) is `shelly::device_endpoints(...)`. With endpoint names:
 | herdsman | Rhai |
 |---|---|
 | `e.switch()` | `e::switch_()` |
-| `e.battery()`, `e.battery_low()`, `e.battery_voltage()`, `e.contact()`, `e.tamper()`, `e.temperature()`, `e.humidity()`, `e.power()`, `e.energy()`, `e.voltage()`, `e.current()`, `e.device_temperature()`, `e.power_outage_memory()`, `e.consumer_connected()`, `e.led_disabled_night()`, `e.button_lock()`, `e.effect()` | same name under `e::` |
+| `e.battery()`, `e.battery_low()`, `e.battery_voltage()`, `e.contact()`, `e.tamper()`, `e.temperature()`, `e.humidity()`, `e.power()`, `e.energy()`, `e.voltage()`, `e.current()`, `e.device_temperature()`, `e.power_outage_memory()`, `e.consumer_connected()`, `e.led_disabled_night()`, `e.button_lock()`, `e.effect()`, `e.ac_frequency()`, `e.produced_energy()`, `e.energy_produced()`, `e.carbon_monoxide()`, `e.water()`, `e.water_leak()`, `e.gas()`, `e.smoke()`, `e.child_lock()`, `e.co2()`, `e.power_factor()` | same name under `e::` |
 | `e.power_outage_count(resetsWhenPairing)`, `e.trigger_count(sinceScheduledReport)` | `e::power_outage_count(bool)`, `e::trigger_count(bool)` (no argument = `true`) |
 | `e.overload_protection(min, max)`, `e.auto_off(offTime)` | `e::overload_protection(min, max)`, `e::auto_off(t)` |
 | `e.numeric(name, ea.STATE)` | `e::numeric(name, access::STATE)` |
@@ -79,6 +79,9 @@ device has) is `shelly::device_endpoints(...)`. With endpoint names:
 | `e.enum(name, ea.STATE_SET, ["a", "b"])` | `e::enum_(name, access::STATE_SET, ["a", "b"])` |
 | `e.text(name, ea.STATE)` | `e::text(name, access::STATE)` |
 | `e.composite(name, property, ea.ALL).withFeature(f)` | `e::composite(name, property, access::ALL).with_feature(f)` |
+| `e.list(name, ea.STATE, itemExpose)` | `e::list(name, access::STATE, item)` |
+| `.setAccess("state", ea.STATE_SET)` (e.g. Tuya's `te.switch()`) | `.set_access("state", access::STATE_SET)` |
+| `.withPreset(name, value, description)` | `.with_preset(name, value, description)` |
 | `e.action(["single", ...])` | `e::action(["single", ...])` (the static `action` exposes are merged into one, appended last, like herdsman; one in `device_exposes` stays in place) |
 | `.withUnit/.withDescription/.withLabel/.withCategory/.withAccess/.withProperty/.withEndpoint/.withValueMin/.withValueMax/.withValueStep` | `.with_unit(...)` etc. (snake_case) |
 | `ea.STATE, SET, GET, STATE_SET, STATE_GET, ALL` | `access::STATE` ... |
@@ -93,6 +96,10 @@ evaluated per device and placed where herdsman puts the function (before the ext
 Entries are exposes or `e::if_endpoints(expose_or_array, [ids])`: included when the device has all
 these endpoints (`device.getEndpoint(id) !== undefined`). `#{ dummy: false }` as third argument
 leaves them out for herdsman's dummy device (`if (utils.isDummyDevice(device)) return []`).
+Manufacturer conditions (`[...].includes(device.manufacturerName)`) are
+`e::if_manufacturer(expose_or_array, [names])` / `e::unless_manufacturer(expose_or_array, [names])`,
+with the same `#{ dummy }` option for herdsman's dummy device (`!device || ...` is `dummy: true`, the
+default); `devices/nous/l14.rhai` is an example.
 `shelly::switch_input_exposes(#{ sw1: 2 })` is `shellySwitchInputExposes`. A local modern extend
 with its own exposes / device exposes / converters / configure is `extend(#{ ... })` (same keys
 as a definition) in the `extend` list.
@@ -137,8 +144,21 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
 
 ## 4. Vendor modules
 
-* **Tuya**: `tuya::base(#{ time_start: "1970" | "2000" | "off", force_time_updates: false })`
-  (`tuya.modernExtend.tuyaBase` with `dp: true` handling, time sync, gateway status),
+* **Tuya**: `tuya::base(#{ time_start: "1970" | "2000" | "off", force_time_updates, query_on_configure, bind_basic_on_configure })`
+  (`tuya.modernExtend.tuyaBase`: time sync, gateway status, configure steps; `queryOnDeviceAnnounce` /
+  `queryIntervalSeconds` / `tuyaFirmwareId` aren't ported),
+  **`tuyaBase({dp: true})` + `meta.tuyaDatapoints`** → `tuya::datapoints([[dp, "key", converter, #{ optimistic: false }], ...])`
+  in `extend` (native `tuya.fz.datapoints` / `tuya.tz.datapoints`). Converters: herdsman's
+  `tuya.valueConverter.<name>` as a string (`"raw"`, `"divideBy10"`, `"trueFalseEnum0"`, `"onOff"`,
+  `"batteryState"`, `"threshold_7"`, `"phaseVariant4"`, `"inchingSwitch2"`, ...; see
+  `ValueConverter::named` in `src/devices/vendors/tuya/value_converters.rs`),
+  `valueConverterBasic.lookup({a: tuya.enum(0), b: true, c: 1})` → `#{ lookup: #{ a: tuya::enum_(0), b: true, c: 1 } }`,
+  `valueConverterBasic.divideBy(n)` → `#{ divide_by: n }`, `phaseVariant2WithPhase("a")` →
+  `#{ phase_variant2_with_phase: "a" }`, a `null` key / converter → `()`. A converter that isn't
+  available natively: leave its datapoint out of the table and handle it in a script
+  `from_zigbee` / `to_zigbee` next to it (a custom `from` publishing later needs a `responders`
+  entry with `zcl::timer`, see `devices/nous/e12.rhai`). `tuya.fz.on_off_action` →
+  `tuya::fz_on_off_action()` (genOnOff `commandTuyaAction`).
   `tuya::light(#{ color_temp: #{ range }, color: true, do_not_disturb: true, color_power_on_behavior: true })`
   (`tuyaLight`), `tuya::electricity_measurement_poll(#{ electrical_measurement: true, metering: false })`.
   Datapoints: `msg.data.dpValues` (array of `#{ dp, datatype, data }`), `tuya::dp_value(dp_value)`
@@ -189,7 +209,9 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
 
 Native legacy converters: `fz::on_off()`, `fz::electrical_measurement()`, `fz::metering()`,
 `fz::device_temperature()`, `fz::temperature()`, `fz::humidity()`, `fz::battery()` /
-`fz::battery(#{ voltage_to_percentage, dont_divide_percentage })`, `fz::command_toggle()`,
+`fz::battery(#{ voltage_to_percentage, dont_divide_percentage })` (`voltage_to_percentage`: `#{ min, max }`
+or `"3V_1500_2800"`), `fz::command_toggle()`, `fz::ias_occupancy_alarm_1()`, `fz::ias_contact_alarm_1()`,
+`fz::ias_water_leak_alarm_1()` (and `..._report()` for `zoneStatus` attribute reports),
 `fz::power_on_behavior()`, `fz::linkquality_from_basic()`, `fz::ewelink_action()`,
 `fz::command_status_change_notification_action()`. `tz::on_off()`, `tz::power_on_behavior()`,
 `tz::light_onoff_brightness(#{ transition_fix, turns_off_at_brightness1, move_to_level_with_on_off_disable })`.
@@ -254,6 +276,8 @@ functions.
 | `ep.command("genOnOff", "on", {}, opts)` | `zcl::command("genOnOff", "on")` / `zcl::command(cluster, 0x42, [payload bytes], #{ manufacturer_code, disable_response })` (named commands: genOnOff off/on/toggle, genIdentify identify, ssIasZone enrollRsp; others need the numeric id and an encoded payload) |
 | `device.powerSource = "Battery"; device.save()` | `zcl::set_power_source("Battery")` |
 | `try { await ep.read(...) } catch {}` / `.catch(...)` | `zcl::optional(zcl::read(...))` |
+| `try { ...several steps } catch {}` (the first failure skips the rest) | `zcl::attempt([...])` |
+| `setTimeout(() => publish({...}), ms)` / timers in `globalStore` | `zcl::timer(key, ms, zcl::publish_state(#{...}))`, `zcl::cancel_timers(key)` (in responders) |
 | `utils.attachOutputCluster(device, ep, "genOnOff")` | `zcl::attach_output_cluster("genOnOff", #{ endpoint: 1 })` |
 | `ep.configureReporting(...)` on a given endpoint | `zcl::report(cluster, attribute, min, max, change, #{ endpoint: 2 })` |
 | ZCL array attributes (`{type: 0x48, value: {elementType, elements}}`) | write with data type `"array"` and value `#{ elementType: 0x20, elements: [...] }`; reports decode to the element array |
@@ -265,8 +289,10 @@ Clusters added with `custom_cluster` can be named.
 
 ## 7. Not supported from scripts (needs native Rust)
 
-* `onEvent` handlers beyond what native extends provide (Tuya time sync, polling, SONOFF), and
-  `responders`.
+* `onEvent` handlers beyond what native extends provide (Tuya time sync, polling, SONOFF).
+  Converters that answer the device or schedule work are `responders: [#{ cluster, types,
+  respond: |msg, meta| [actions] }]` (definition or local extend key); they run after the
+  `fromZigbee` converters and return actions, not state.
 * Device dependent exposes beyond endpoint checks (`device_exposes` / `e::if_endpoints`): device
   options, firmware versions or `device.meta` need a native extend
   (`sonoff::external_switch_actions` is an example).

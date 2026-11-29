@@ -330,7 +330,14 @@ pub struct ToZigbee {
 pub struct Responder {
     pub cluster: String,
     pub types: Vec<MessageType>,
-    pub respond: NativeRespond,
+    pub respond: RespondImpl,
+}
+
+/// A responder in Rust or a script function `|msg, meta| [actions]`.
+#[derive(Clone)]
+pub enum RespondImpl {
+    Native(NativeRespond),
+    Script(ScriptFn),
 }
 
 /// A reusable bundle of exposes, converters and configure steps (herdsman `modernExtend`).

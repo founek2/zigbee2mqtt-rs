@@ -11,7 +11,27 @@ Devices whose zigbee-herdsman-converters definition is ported to a Rhai script i
 | eWeLink [CK-TLSR8656-SS5-01(7037)](https://www.zigbee2mqtt.io/devices/CK-TLSR8656-SS5-01%287037%29.html) — Zigbee CO sensor (white label: CK-TLSR8656-Z123SE24DY-01(7037)) | ✅ | no | 2026-11-29 |
 | GiEX [QT06_2](https://www.zigbee2mqtt.io/devices/QT06_2.html) — Water irrigation valve | ✅ | no | 2026-11-27 |
 | Lidl [HG08007](https://www.zigbee2mqtt.io/devices/HG08007.html) — Livarno Home outdoor LED band | ✅ | no | 2026-11-29 |
+| Nous [C2](https://www.zigbee2mqtt.io/devices/C2.html) — Button/switch pusher | ✅ | no | 2026-11-29 |
+| Nous [D4Z](https://www.zigbee2mqtt.io/devices/D4Z.html) — Smart energy monitor for 3P+N system | ✅ | no | 2026-11-29 |
+| Nous [D4Z-M](https://www.zigbee2mqtt.io/devices/D4Z-M.html) — Smart energy monitor for 3P+N system | ✅ | no | 2026-11-29 |
+| Nous [D5Z](https://www.zigbee2mqtt.io/devices/D5Z.html) — Zigbee smart energy meter with leakage and prepayment | ✅ | no | 2026-11-29 |
 | Nous [DZ](https://www.zigbee2mqtt.io/devices/DZ.html) — DIN switch with power monitoring | ✅ | paired (Dongle-E) | 2026-11-27 |
+| Nous [E10](https://www.zigbee2mqtt.io/devices/E10.html) — Multifunctional CO2 detector | ✅ | no | 2026-11-29 |
+| Nous [E12](https://www.zigbee2mqtt.io/devices/E12.html) — Carbon monoxide alarm | ✅ | no | 2026-11-29 |
+| Nous [E13](https://www.zigbee2mqtt.io/devices/E13.html) — Water leakage or shortage sensor with sound alarm | ✅ | no | 2026-11-29 |
+| Nous [E2](https://www.zigbee2mqtt.io/devices/E2.html) — Motion sensor | ✅ | no | 2026-11-29 |
+| Nous [E3](https://www.zigbee2mqtt.io/devices/E3.html) — Door sensor | ✅ | no | 2026-11-29 |
+| Nous [E4](https://www.zigbee2mqtt.io/devices/E4.html) — Water Leakage Sensor) | ✅ | no | 2026-11-29 |
+| Nous [E5](https://www.zigbee2mqtt.io/devices/E5.html) — Temperature & humidity | ✅ | no | 2026-11-29 |
+| Nous [E6](https://www.zigbee2mqtt.io/devices/E6.html) — Temperature & humidity LCD sensor | ✅ | no | 2026-11-29 |
+| Nous [E8](https://www.zigbee2mqtt.io/devices/E8.html) — Smoke sensor | ✅ | no | 2026-11-29 |
+| Nous [E9](https://www.zigbee2mqtt.io/devices/E9.html) — Household combustible gas detector | ✅ | no | 2026-11-29 |
+| Nous [L14](https://www.zigbee2mqtt.io/devices/L14.html) — Smart water valve | 🟡 | no | 2026-11-29 |
+| Nous [LZ4](https://www.zigbee2mqtt.io/devices/LZ4.html) — Wireless switch button | ✅ | no | 2026-11-29 |
+| Nous [P3Z](https://www.zigbee2mqtt.io/devices/P3Z.html) — E27 RGB light bulb | ✅ | no | 2026-11-29 |
+| Nous [P4Z](https://www.zigbee2mqtt.io/devices/P4Z.html) — E14 RGB candle bulb | ✅ | no | 2026-11-29 |
+| Nous [P8Z](https://www.zigbee2mqtt.io/devices/P8Z.html) — GU10 RGB spot bulb | ✅ | no | 2026-11-29 |
+| Nous [SZ-T04](https://www.zigbee2mqtt.io/devices/SZ-T04.html) — Temperature and humidity sensor with clock (white label: Tuya TH01Z) | ✅ | no | 2026-11-29 |
 | Shelly [S4DM-0010WW](https://www.zigbee2mqtt.io/devices/S4DM-0010WW.html) — Dimmer 0/1-10V PM Gen4 | 🟡 | no | 2026-11-28 |
 | Shelly [S4DM-0A101WWL](https://www.zigbee2mqtt.io/devices/S4DM-0A101WWL.html) — Dimmer Gen4 (also Dimmer US) | ✅ | no | 2026-11-28 |
 | Shelly [S4EM-001PXCEU16](https://www.zigbee2mqtt.io/devices/S4EM-001PXCEU16.html) — EM Mini Gen4 | ✅ | no | 2026-11-28 |
@@ -121,6 +141,11 @@ tests).
 * **MINI-ZB1GP**: like zigbee2mqtt, `power_protector` reports aren't decoded and `/get` fails:
   the definition's custom cluster has no `localFastSceneConfiguration` attribute (zigbee2mqtt sends
   an empty read).
+* **L14** 🟡: `queryOnDeviceAnnounce` isn't ported (zigbee2mqtt sends a Tuya `dataQuery` when the
+  device announces itself; here it is only sent at configure).
+* **Tuya devices with `tuyaBase`** (Nous C2, D4Z, D4Z-M, D5Z, E6, E8–E13, L14, LZ4, SZ-T04, ...):
+  `tuyaFirmwareId` isn't ported, so `software_build_id` isn't replaced by the decoded Tuya
+  Zigbee / MCU versions.
 * **Nous DZ**: `indicator_mode` is also published when the device reports it. zigbee2mqtt's
   converter never matches because the attribute is decoded as `tuyaBacklightMode`.
 
@@ -146,3 +171,14 @@ The remaining SONOFF definitions:
 | SONOFF SNZB-09P | siren alarm commands (raw eWeLink frames), power supply mode |
 | SONOFF SNZB-02UL | answers to the device's weather information requests (`getCurrentWeatherInfo02UL`), remote sensor data |
 | SONOFF SNZB-02DR2 | `snzb02dr2RemoteSource` (remote temperature / humidity source for the relay), firmware dependent display controls |
+
+The remaining Nous definitions (own definitions and white labels with a fingerprint):
+
+| Device | Missing |
+| --- | --- |
+| Nous A11Z, A1Z, A4Z, A6Z, A6Z_polling, A7Z, A9Z, A10Z, B1Z, B2Z, B3Z, B5Z, B6Z, L6Z, L13Z, LZ3 | `tuya.modernExtend.tuyaOnOff` (power on behavior, indicator / backlight modes, child lock, switch types, countdown, inching; several depend on the manufacturer), `tuya.fz.TS011F_electrical_measurement`, and the TS011F / TS000x definitions' device dependent exposes |
+| Nous B4Z, L12Z | cover exposes / converters (TS130F curtain modules) |
+| Nous H1Z | climate exposes / converters (Saswell TRV) |
+
+Nous E14 and C1 are white labels without a fingerprint: zigbee2mqtt shows those devices as Tuya
+TS0601_vibration_alarm_sensor and TS0044.

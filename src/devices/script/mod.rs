@@ -28,7 +28,7 @@ mod extend_fns;
 mod load;
 mod modules;
 
-pub use call::{call_fz, call_get, call_set};
+pub use call::{call_fz, call_get, call_respond, call_set};
 pub use load::{load_file, load_source};
 
 use std::sync::{Arc, Mutex};
@@ -59,10 +59,12 @@ pub struct ScriptExtend(Map);
 
 /// `e::if_endpoints(exposes, [ids])`: exposes of a device having all these endpoints (herdsman
 /// `device.getEndpoint(id) !== undefined`); `dummy` decides for herdsman's dummy device.
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub struct DeviceExpose {
     exposes: Vec<Expose>,
     endpoints: Vec<u8>,
+    /// Shown for devices whose manufacturer name is (`.1 == false`) / isn't (`true`) listed.
+    manufacturers: Option<(Vec<String>, bool)>,
     dummy: bool,
 }
 
@@ -70,7 +72,16 @@ impl DeviceExpose {
     fn applies(&self, device: Option<&crate::database::DeviceRecord>) -> bool {
         match device {
             None => self.dummy,
-            Some(d) => self.endpoints.iter().all(|e| d.ep_list.contains(e)),
+            Some(d) => {
+                let listed = |(names, negate): &(Vec<String>, bool)| {
+                    names
+                        .iter()
+                        .any(|n| d.manuf_name.as_deref() == Some(n.as_str()))
+                        != *negate
+                };
+                self.endpoints.iter().all(|e| d.ep_list.contains(e))
+                    && self.manufacturers.as_ref().is_none_or(listed)
+            }
         }
     }
 }

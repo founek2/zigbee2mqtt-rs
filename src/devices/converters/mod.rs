@@ -4,9 +4,10 @@ mod fz;
 mod tz;
 
 pub use fz::{
-    battery_voltage_to_percentage, fz_battery, fz_command_status_change_notification_action,
-    fz_command_toggle, fz_device_temperature, fz_electrical_measurement, fz_ewelink_action,
-    fz_humidity, fz_linkquality_from_basic, fz_metering, fz_on_off,
+    VoltageToPercentage, battery_voltage_to_percentage, fz_battery,
+    fz_command_status_change_notification_action, fz_command_toggle, fz_device_temperature,
+    fz_electrical_measurement, fz_ewelink_action, fz_humidity, fz_ias_alarm_1,
+    fz_ias_alarm_1_report, fz_linkquality_from_basic, fz_metering, fz_on_off,
     fz_on_off_skip_duplicate_transaction, fz_power_on_behavior, fz_temperature,
 };
 pub use tz::{on_off_set, tz_on_off, tz_power_on_behavior};

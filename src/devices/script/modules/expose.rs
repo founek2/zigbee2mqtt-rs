@@ -50,6 +50,15 @@ pub(in crate::devices::script) fn register_expose_builders(engine: &mut Engine) 
         .register_fn("with_value_step", |e: &mut Expose, v: f64| {
             e.clone().with_value_step(v.into())
         })
+        .register_fn("set_access", |e: &mut Expose, feature: &str, a: i64| {
+            e.clone().set_access(feature, a)
+        })
+        .register_fn(
+            "with_preset",
+            |e: &mut Expose, name: &str, value: Dynamic, description: &str| {
+                e.clone().with_preset(name, to_json(&value), description)
+            },
+        )
         .register_get("name", |e: &mut Expose| e.name.clone().unwrap_or_default());
 }
 
@@ -80,6 +89,17 @@ pub(in crate::devices::script) fn expose_module() -> Module {
         "temperature" => presets::temperature,
         "humidity" => presets::humidity,
         "effect" => presets::effect,
+        "ac_frequency" => presets::ac_frequency,
+        "produced_energy" => presets::produced_energy,
+        "energy_produced" => presets::energy_produced,
+        "carbon_monoxide" => presets::carbon_monoxide,
+        "water" => presets::water,
+        "water_leak" => presets::water_leak,
+        "gas" => presets::gas,
+        "smoke" => presets::smoke,
+        "child_lock" => presets::child_lock,
+        "co2" => presets::co2,
+        "power_factor" => presets::power_factor,
     }
     FuncRegistration::new("power_outage_count")
         .set_into_module(&mut m, || presets::power_outage_count(true));
@@ -92,6 +112,9 @@ pub(in crate::devices::script) fn expose_module() -> Module {
     FuncRegistration::new("auto_off").set_into_module(&mut m, presets::auto_off);
     FuncRegistration::new("numeric")
         .set_into_module(&mut m, |name: &str, a: i64| Expose::numeric(name, a));
+    FuncRegistration::new("list").set_into_module(&mut m, |name: &str, a: i64, item: Expose| {
+        Expose::list(name, a, item)
+    });
     FuncRegistration::new("text")
         .set_into_module(&mut m, |name: &str, a: i64| Expose::text(name, a));
     FuncRegistration::new("binary").set_into_module(
@@ -130,8 +153,53 @@ pub(in crate::devices::script) fn expose_module() -> Module {
             exposes,
             endpoints,
             dummy,
+            ..Default::default()
         })
     }
+    fn exposes_of(x: &Dynamic) -> RhaiResult<Vec<Expose>> {
+        match x.clone().try_cast::<Expose>() {
+            Some(e) => Ok(vec![e]),
+            None => x
+                .clone()
+                .into_array()
+                .map_err(|_| "expected an expose or an array of exposes")?
+                .into_iter()
+                .map(|e| {
+                    e.try_cast::<Expose>()
+                        .ok_or_else(|| "expected exposes".into())
+                })
+                .collect(),
+        }
+    }
+    // herdsman `exposes: (device) => ...includes(device.manufacturerName)` conditions
+    fn if_manufacturer(
+        x: &Dynamic,
+        names: &Array,
+        negate: bool,
+        o: &Map,
+    ) -> RhaiResult<DeviceExpose> {
+        Ok(DeviceExpose {
+            exposes: exposes_of(x)?,
+            manufacturers: Some((names.iter().map(ToString::to_string).collect(), negate)),
+            dummy: flag(o, "dummy", true),
+            ..Default::default()
+        })
+    }
+    FuncRegistration::new("if_manufacturer").set_into_module(&mut m, |x: Dynamic, names: Array| {
+        if_manufacturer(&x, &names, false, &Map::new())
+    });
+    FuncRegistration::new("if_manufacturer")
+        .set_into_module(&mut m, |x: Dynamic, names: Array, o: Map| {
+            if_manufacturer(&x, &names, false, &o)
+        });
+    FuncRegistration::new("unless_manufacturer")
+        .set_into_module(&mut m, |x: Dynamic, names: Array| {
+            if_manufacturer(&x, &names, true, &Map::new())
+        });
+    FuncRegistration::new("unless_manufacturer")
+        .set_into_module(&mut m, |x: Dynamic, names: Array, o: Map| {
+            if_manufacturer(&x, &names, true, &o)
+        });
     FuncRegistration::new("if_endpoints")
         .set_into_module(&mut m, |x: Dynamic, ids: Array| if_endpoints(x, ids, true));
     FuncRegistration::new("if_endpoints")

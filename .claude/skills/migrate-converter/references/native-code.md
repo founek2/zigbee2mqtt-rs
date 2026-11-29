@@ -54,6 +54,8 @@ These already exist:
 | The ZCL frame of a message | `ZclMessage::frame()` (also for `MessageType::Raw`) |
 | Firmware gates | `DeviceRecord::firmware_supports`, `Action::IfFirmware` |
 | State between messages | `meta.store` (section 4) |
+| Tuya datapoint tables (`meta.tuyaDatapoints`) | `vendors::tuya::datapoints`; a missing `tuya.valueConverter` becomes a `ValueConverter` variant (`vendors/tuya/value_converters.rs`, structured payloads in `decoders.rs`) |
+| Script converters that schedule work | script `responders` (`RespondImpl::Script`) with `Action::Timer` |
 
 If what you need exists privately in another module, make it shared (move it to the closest
 common parent, or to `util.rs` / `devices/number.rs`) instead of copying it. A vendor's own

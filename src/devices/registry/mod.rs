@@ -20,6 +20,7 @@ use crate::devices::FzImpl;
 use crate::devices::GetImpl;
 use crate::devices::Meta;
 use crate::devices::Payload;
+use crate::devices::RespondImpl;
 use crate::devices::Routed;
 use crate::devices::SetImpl;
 use crate::devices::SetResult;
@@ -118,7 +119,18 @@ impl Registry {
         def.responders
             .iter()
             .filter(|r| r.cluster == msg.cluster && r.types.contains(&msg.msg_type))
-            .flat_map(|r| (r.respond)(msg, meta))
+            .flat_map(|r| match &r.respond {
+                RespondImpl::Native(f) => f(msg, meta),
+                RespondImpl::Script(s) => script::call_respond(&self.engine, s, msg, meta)
+                    .unwrap_or_else(|e| {
+                        tracing::error!(
+                            "{}: responder script for {} failed: {e}",
+                            def.model,
+                            msg.cluster
+                        );
+                        vec![]
+                    }),
+            })
             .collect()
     }
 

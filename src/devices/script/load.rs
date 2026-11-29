@@ -13,7 +13,7 @@ use super::{Collector, DeviceExpose, ScriptExtend};
 use crate::devices::exposes::Expose;
 use crate::devices::{
     Definition, DefinitionBody, Extend, Fingerprint, FingerprintEndpoint, FromZigbee, FzImpl,
-    GetImpl, Poll, ScriptFn, SetImpl, ToZigbee, WhiteLabel,
+    GetImpl, Poll, RespondImpl, Responder, ScriptFn, SetImpl, ToZigbee, WhiteLabel,
 };
 
 pub fn load_file(engine: &Engine, collector: &Collector, path: &Path) -> Result<Vec<Definition>> {
@@ -97,14 +97,7 @@ fn parse_extend(m: &Map, ast: &Arc<rhai::AST>) -> Result<Extend> {
         };
         from_zigbee.push(FromZigbee {
             cluster: get_str(&map, "cluster")?,
-            types: map
-                .get("types")
-                .or_else(|| map.get("type"))
-                .map(strings)
-                .unwrap_or_default()
-                .iter()
-                .map(|t| t.parse())
-                .collect::<Result<_, _>>()?,
+            types: message_types(&map)?,
             options: cast_all(get_array(&map, "options"), "Expose")?,
             convert: FzImpl::Script(
                 script_fn(map.get("convert"), ast)
@@ -112,6 +105,23 @@ fn parse_extend(m: &Map, ast: &Arc<rhai::AST>) -> Result<Extend> {
             ),
         });
     }
+
+    let responders = get_array(m, "responders")
+        .into_iter()
+        .map(|item| {
+            let map = item
+                .try_cast::<Map>()
+                .ok_or_else(|| anyhow!("responders entries must be maps"))?;
+            Ok(Responder {
+                cluster: get_str(&map, "cluster")?,
+                types: message_types(&map)?,
+                respond: RespondImpl::Script(
+                    script_fn(map.get("respond"), ast)
+                        .ok_or_else(|| anyhow!("responders: 'respond' must be a function"))?,
+                ),
+            })
+        })
+        .collect::<Result<Vec<_>>>()?;
 
     let mut to_zigbee = vec![];
     for item in get_array(m, "to_zigbee") {
@@ -170,10 +180,23 @@ fn parse_extend(m: &Map, ast: &Arc<rhai::AST>) -> Result<Extend> {
         from_zigbee,
         to_zigbee,
         configure: cast_all(get_array(m, "configure"), "Action")?,
+        responders,
         dynamic_exposes,
         endpoints,
         ..Default::default()
     })
+}
+
+/// `types` (or `type`) of a script converter / responder.
+fn message_types(map: &Map) -> Result<Vec<crate::devices::MessageType>> {
+    Ok(map
+        .get("types")
+        .or_else(|| map.get("type"))
+        .map(strings)
+        .unwrap_or_default()
+        .iter()
+        .map(|t| t.parse())
+        .collect::<Result<_, _>>()?)
 }
 
 /// `device_exposes: [..]` (herdsman `exposes: (device, options) => [..]`): exposes and
@@ -185,8 +208,8 @@ fn device_exposes(items: Array) -> Result<crate::devices::NativeExposes> {
             if let Some(e) = i.clone().try_cast::<Expose>() {
                 return Ok(DeviceExpose {
                     exposes: vec![e],
-                    endpoints: vec![],
                     dummy: true,
+                    ..Default::default()
                 });
             }
             let t = i.type_name();
@@ -249,7 +272,7 @@ fn parse_definition(m: Map, ast: &Arc<rhai::AST>) -> Result<Definition> {
         from_zigbee: parts.from_zigbee,
         to_zigbee: parts.to_zigbee,
         configure: parts.configure,
-        responders: vec![],
+        responders: parts.responders,
         poll,
         custom_clusters: vec![],
         dynamic_exposes: parts

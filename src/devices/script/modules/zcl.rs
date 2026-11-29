@@ -172,6 +172,38 @@ pub(in crate::devices::script) fn zcl_module() -> Module {
         },
     );
     // `try { await ... } catch { }`: a failure is only logged
+    // herdsman `setTimeout(() => publish(..))` / timers kept in `globalStore`
+    FuncRegistration::new("timer").set_into_module(
+        &mut m,
+        |key: &str, ms: i64, a: Action| -> RhaiResult<Action> {
+            Ok(Action::Timer {
+                key: key.into(),
+                ms: u64::try_from(ms).map_err(|_| "timer: ms must not be negative")?,
+                action: Box::new(a),
+            })
+        },
+    );
+    // `try { ...actions } catch { }`: the first failure skips the rest
+    FuncRegistration::new("attempt").set_into_module(
+        &mut m,
+        |actions: Array| -> RhaiResult<Action> {
+            Ok(Action::Try {
+                actions: cast_all(actions, "Action").map_err(|e| e.to_string())?,
+                fallback: vec![],
+            })
+        },
+    );
+    FuncRegistration::new("cancel_timers")
+        .set_into_module(&mut m, |key: &str| Action::CancelTimers { key: key.into() });
+    FuncRegistration::new("publish_state").set_into_module(
+        &mut m,
+        |p: Map| -> RhaiResult<Action> {
+            match to_json(&Dynamic::from_map(p)) {
+                serde_json::Value::Object(map) => Ok(Action::PublishState(map)),
+                _ => Err("publish_state: expected a map".into()),
+            }
+        },
+    );
     FuncRegistration::new("optional")
         .set_into_module(&mut m, |a: Action| Action::Optional(Box::new(a)));
     FuncRegistration::new("attach_output_cluster").set_into_module(
