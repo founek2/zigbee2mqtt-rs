@@ -139,8 +139,7 @@ it's right; that's what compare.py and the tests below are for.
 python3 .claude/skills/migrate-converter/scripts/compare.py <MODEL>      # needs NODE_PATH from step 1
 ```
 
-This loads the Rhai script through the real registry (the `print_definition_payload` cargo test)
-and diffs model / vendor / description / ota / exposes / options against herdsman-converters.
+This loads the Rhai script through the real registry (the `print-definition` binary) and diffs model / vendor / description / ota / exposes / options against herdsman-converters.
 Iterate until it prints `identical`. Every reported difference is something the frontend or Home
 Assistant would show differently. If a difference is intended (e.g. a newer herdsman fix that was
 deliberately kept), say so in the script's header comment and in your summary.
@@ -150,6 +149,13 @@ zigbee model / fingerprint) aren't the one you ported. `--dir <path>` compares a
 Definitions with `exposes_are_dynamic` are compared for a device without endpoints or firmware,
 so check the device-dependent parts by reasoning (and with a test on a device with endpoints). A
 definition matching only by fingerprint endpoints is looked up by its model.
+
+To see what a script publishes without herdsman, run the binary directly. It prints one JSON line
+per model ID: the matched definition's `bridge/devices` payload, or an error.
+
+```bash
+cargo run -q --bin print-definition -- <modelID>... [--manufacturer NAME] [--app-version N] [--model MODEL] [--devices DIR]
+```
 
 Matching exposes don't prove the converters right. Add a test to `src/devices/tests/<brand>.rs`
 (or `tests/<brand>/<area>.rs` for brands with a test directory, like `tests/sonoff/`) next to

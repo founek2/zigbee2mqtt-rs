@@ -29,3 +29,6 @@ pub(crate) mod z2m;
 
 /// Validating device definition scripts (the `validate-converters` binary).
 pub use devices::validate;
+
+/// The definition payload of devices (the `print-definition` binary).
+pub use devices::print as print_definition;

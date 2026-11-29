@@ -13,6 +13,7 @@ mod extends;
 mod light;
 mod model;
 mod number;
+pub mod print;
 mod registry;
 mod script;
 mod store;

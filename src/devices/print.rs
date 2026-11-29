@@ -1,0 +1,69 @@
+//! The `bridge/devices` definition payload of a device (`print-definition`), to compare a script
+//! with herdsman-converters (the migrate-converter skill's `compare.py`).
+
+use std::path::PathBuf;
+
+use anyhow::Result;
+use serde_json::json;
+
+use crate::database::DeviceRecord;
+use crate::devices::{Location, Registry, Source};
+use crate::types::DeviceType;
+
+/// What the device looks like besides its model ID.
+#[derive(Debug, Default)]
+pub struct PrintOptions {
+    /// `manufacturerName`, for fingerprints
+    pub manufacturer: Option<String>,
+    /// `applicationVersion`, for fingerprints
+    pub app_version: Option<u64>,
+    /// The definition to use when no device matches (fingerprints with endpoints)
+    pub model: Option<String>,
+    /// Scripts below this directory instead of the definitions built into the binary
+    pub devices: Option<PathBuf>,
+}
+
+/// Prints `{"model_id": .., "definition": <payload with zigbee_model>}` per model ID, one per line;
+/// an unmatched model ID prints `{"model_id": .., "error": ..}`. Returns whether all matched.
+pub fn print_definitions(
+    model_ids: &[String],
+    options: &PrintOptions,
+    out: &mut impl std::io::Write,
+) -> Result<bool> {
+    let registry = match &options.devices {
+        Some(dir) => Registry::load_dirs(&[(Location::Dir(dir), Source::Native)], None)?,
+        None => Registry::load_dirs(&[(Location::Bundled, Source::Native)], None)?,
+    };
+    let mut all = true;
+    for model_id in model_ids {
+        let dev = DeviceRecord {
+            id: 2,
+            device_type: DeviceType::Router,
+            ieee_addr: "0x00158d0001234567".into(),
+            nwk_addr: 0x1234,
+            model_id: Some(model_id.clone()),
+            manuf_name: options.manufacturer.clone(),
+            app_version: options.app_version,
+            ..Default::default()
+        };
+        // a definition matching only by fingerprint endpoints is found by its model
+        let by_model = || {
+            let model = options.model.as_deref()?;
+            let i = registry.index.iter().position(|e| e.model == model)?;
+            registry.definition(i)
+        };
+        let line = match registry.find_device(&dev).or_else(by_model) {
+            Some(def) => {
+                let mut payload = def.payload(Some(&dev));
+                payload["zigbee_model"] = json!(def.zigbee_model);
+                json!({"model_id": model_id, "definition": payload})
+            }
+            None => {
+                all = false;
+                json!({"model_id": model_id, "error": "no definition matches the device"})
+            }
+        };
+        writeln!(out, "{line}")?;
+    }
+    Ok(all)
+}

@@ -232,40 +232,6 @@ fn script_converters_survive_dropping_top_level_code() {
     assert_eq!(out, json!({"power_outage_memory": true}));
 }
 
-/// Prints the `bridge/devices` definition payload of the device with `$Z2M_DEF_MODEL_ID` /
-/// `$Z2M_DEF_MANUFACTURER` (used by the migrate-converter skill to compare with
-/// herdsman-converters). Scripts come from `$Z2M_DEF_DIR` (default: devices/).
-#[test]
-#[ignore = "prints a definition, run with Z2M_DEF_MODEL_ID=<modelID>"]
-fn print_definition_payload() {
-    let Ok(model_id) = std::env::var("Z2M_DEF_MODEL_ID") else {
-        return;
-    };
-    let manufacturer = std::env::var("Z2M_DEF_MANUFACTURER").ok();
-    let dir = std::env::var("Z2M_DEF_DIR")
-        .map(std::path::PathBuf::from)
-        .unwrap_or_else(|_| Path::new(env!("CARGO_MANIFEST_DIR")).join("devices"));
-    let reg = Registry::load_dir(&dir).expect("device scripts load");
-    let mut dev = device(&model_id);
-    dev.manuf_name = manufacturer;
-    dev.app_version = std::env::var("Z2M_DEF_APP_VERSION")
-        .ok()
-        .and_then(|v| v.parse().ok());
-    // a definition matching only by fingerprint endpoints is found by its model
-    let by_model = || {
-        let model = std::env::var("Z2M_DEF_MODEL").ok()?;
-        let i = reg.index.iter().position(|e| e.model == model)?;
-        reg.definition(i)
-    };
-    let def = reg
-        .find_device(&dev)
-        .or_else(by_model)
-        .expect("no definition matches the device");
-    let mut payload = def.payload(Some(&dev));
-    payload["zigbee_model"] = json!(def.zigbee_model);
-    println!("DEFINITION-JSON {payload}");
-}
-
 #[test]
 fn script_converters_get_the_frame_of_raw_messages() {
     let script = r#"device(#{ zigbee_model: ["RAW1"], model: "RAW1", vendor: "Me", description: "Raw frames",

@@ -4,7 +4,7 @@
     compare.py <model> [--model-id ID] [--manufacturer NAME] [--app-version N] [--dir DEVICES_DIR]
 
 Runs hc-definition.js (herdsman-converters, needs NODE_PATH, see hc-setup.sh) and the
-`print_definition_payload` cargo test (the Rhai script), then diffs model / vendor / description,
+`print-definition` binary (the Rhai script), then diffs model / vendor / description,
 exposes and options the way zigbee2mqtt publishes them in `bridge/devices`. Exit code 0 = identical.
 """
 import argparse
@@ -29,21 +29,21 @@ def hc_definition(model, model_id, manufacturer):
 
 
 def rhai_definition(model, model_id, manufacturer, devices_dir, app_version=None):
-    # Z2M_DEF_MODEL: found by model when no device matches (fingerprints with endpoints)
-    env = dict(os.environ, Z2M_DEF_MODEL_ID=model_id, Z2M_DEF_MODEL=model)
+    # --model: found by model when no device matches (fingerprints with endpoints); the scripts
+    # are read from the devices directory (default: devices/ of this repository)
+    root = os.path.abspath(os.path.join(HERE, "..", "..", "..", ".."))
+    devices = os.path.abspath(devices_dir) if devices_dir else os.path.join(root, "devices")
+    cmd = ["cargo", "run", "--quiet", "--bin", "print-definition", "--",
+           model_id, "--model", model, "--devices", devices]
     if manufacturer:
-        env["Z2M_DEF_MANUFACTURER"] = manufacturer
-    if devices_dir:
-        env["Z2M_DEF_DIR"] = os.path.abspath(devices_dir)
+        cmd += ["--manufacturer", manufacturer]
     if app_version is not None:
-        env["Z2M_DEF_APP_VERSION"] = str(app_version)
-    out = subprocess.run(
-        ["cargo", "test", "--quiet", "--lib", "print_definition_payload", "--", "--ignored", "--nocapture"],
-        capture_output=True, text=True, env=env,
-    )
+        cmd += ["--app-version", str(app_version)]
+    out = subprocess.run(cmd, capture_output=True, text=True, cwd=root)
     for line in out.stdout.splitlines():
-        if line.startswith("DEFINITION-JSON "):
-            return json.loads(line[len("DEFINITION-JSON "):])
+        result = json.loads(line)
+        if "definition" in result:
+            return result["definition"]
     sys.exit(f"the Rhai definition could not be loaded:\n{out.stdout[-3000:]}\n{out.stderr[-3000:]}")
 
 

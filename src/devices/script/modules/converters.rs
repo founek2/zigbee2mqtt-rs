@@ -84,6 +84,8 @@ pub(in crate::devices::script) fn tz_module() -> Module {
     FuncRegistration::new("on_off").set_into_module(&mut m, converters::tz_on_off);
     FuncRegistration::new("power_on_behavior")
         .set_into_module(&mut m, converters::tz_power_on_behavior);
+    FuncRegistration::new("electrical_measurement_power")
+        .set_into_module(&mut m, converters::tz_electrical_measurement_power);
     FuncRegistration::new("light_onoff_brightness").set_into_module(&mut m, || {
         light::tz_light_onoff_brightness(light::LightMeta::default(), false)
     });

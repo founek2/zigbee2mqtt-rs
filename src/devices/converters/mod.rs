@@ -14,7 +14,7 @@ pub use fz::{
 };
 pub use occupancy::occupancy_with_timeout;
 pub(crate) use occupancy::{occupancy_timers, option_number};
-pub use tz::{on_off_set, tz_on_off, tz_power_on_behavior};
+pub use tz::{on_off_set, tz_electrical_measurement_power, tz_on_off, tz_power_on_behavior};
 
 use anyhow::Result;
 use serde_json::{Value as Json, json};

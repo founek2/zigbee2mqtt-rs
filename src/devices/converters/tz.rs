@@ -123,3 +123,38 @@ pub fn tz_power_on_behavior() -> ToZigbee {
         }))),
     }
 }
+
+/// herdsman `utils.determineEndpoint(entity, meta, cluster)`: the addressed endpoint when one is
+/// named (`None`), else the first endpoint with the input cluster, else the first endpoint.
+pub(crate) fn determine_endpoint(meta: &Meta, cluster: u16) -> Option<u8> {
+    if meta.endpoint_name.is_some() {
+        return None;
+    }
+    let eps = &meta.device.ep_list;
+    eps.iter()
+        .copied()
+        .find(|id| {
+            meta.device
+                .endpoint(*id)
+                .is_some_and(|e| e.in_cluster_list.contains(&cluster))
+        })
+        .or_else(|| eps.first().copied())
+}
+
+/// `tz.electrical_measurement_power` (get only): `activePower`.
+pub fn tz_electrical_measurement_power() -> ToZigbee {
+    ToZigbee {
+        keys: vec!["power".into()],
+        get: Some(GetImpl::Native(Arc::new(|_, meta| {
+            Ok(vec![crate::devices::Action::Zcl(
+                crate::devices::ZclAction::Read {
+                    endpoint: determine_endpoint(meta, 0x0b04),
+                    cluster: "haElectricalMeasurement".into(),
+                    attributes: vec!["activePower".into()],
+                    manufacturer_code: None,
+                },
+            )])
+        }))),
+        ..Default::default()
+    }
+}
