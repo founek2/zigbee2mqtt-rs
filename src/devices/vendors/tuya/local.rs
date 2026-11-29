@@ -5,7 +5,8 @@ use std::sync::Arc;
 
 use serde_json::json;
 
-use crate::devices::converters::{fz, lookup, table};
+use crate::devices::converters::fz;
+use crate::devices::utils::{get_from_lookup, table};
 use crate::devices::{
     Action, FromZigbee, MessageType, Payload, SetImpl, SetResult, ToZigbee, ZclAction,
 };
@@ -32,13 +33,14 @@ pub fn tz_ts0726_switch_mode() -> ToZigbee {
         keys: vec!["switch_mode".into()],
         set: Some(SetImpl::Native(Arc::new(move |_, value, _| {
             Ok(SetResult {
-                actions: vec![Action::Zcl(ZclAction::Write {
-                    endpoint: None,
-                    cluster: "manuSpecificTuya3".into(),
-                    attributes: vec![("53280".into(), Some(0x30), lookup(value, &values)?.clone())],
-                    manufacturer_code: None,
-                    disable_response: false,
-                })],
+                actions: vec![Action::Zcl(ZclAction::write(
+                    "manuSpecificTuya3",
+                    vec![(
+                        "53280".into(),
+                        Some(0x30),
+                        get_from_lookup(value, &values)?.clone(),
+                    )],
+                ))],
                 state: Payload::from_iter([("switch_mode".into(), value.clone())]),
             })
         }))),

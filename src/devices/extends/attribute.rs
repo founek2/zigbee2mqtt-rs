@@ -5,13 +5,15 @@ use std::sync::Arc;
 use serde_json::{Value as Json, json};
 
 use crate::devices::REPORT;
-use crate::devices::converters::{fz, lookup, num};
+use crate::devices::converters::{fz, num};
 use crate::devices::exposes::{Expose, access};
 use crate::devices::extends::ReportingConfig;
+use crate::devices::utils::get_from_lookup;
 use crate::devices::{
     Action, Extend, FromZigbee, FzImpl, GetImpl, Payload, SetImpl, SetResult, ToZigbee, ZclAction,
     number_json,
 };
+use crate::js;
 
 /// Common arguments of `m.numeric()`, `m.binary()` and `m.enumLookup()`.
 #[derive(Clone, Debug)]
@@ -97,22 +99,20 @@ impl AttributeArgs {
     }
 
     fn read(&self) -> Action {
-        Action::Zcl(ZclAction::Read {
-            endpoint: None,
-            cluster: self.cluster.clone(),
-            attributes: vec![self.attribute.clone()],
-            manufacturer_code: self.manufacturer_code,
-        })
+        Action::Zcl(
+            ZclAction::read(self.cluster.clone(), vec![self.attribute.clone()])
+                .manufacturer(self.manufacturer_code),
+        )
     }
 
     fn write(&self, value: Json) -> Action {
-        Action::Zcl(ZclAction::Write {
-            endpoint: None,
-            cluster: self.cluster.clone(),
-            attributes: vec![(self.attribute.clone(), self.data_type, value)],
-            manufacturer_code: self.manufacturer_code,
-            disable_response: false,
-        })
+        Action::Zcl(
+            ZclAction::write(
+                self.cluster.clone(),
+                vec![(self.attribute.clone(), self.data_type, value)],
+            )
+            .manufacturer(self.manufacturer_code),
+        )
     }
 
     /// `setupConfigureForReporting`: bind + configure reporting when a reporting config is
@@ -231,7 +231,7 @@ pub fn binary(a: AttributeArgs, value_on: (Json, Json), value_off: (Json, Json))
         vec![],
         Arc::new(move |msg, _| {
             let v = msg.data.get(&attribute)?;
-            let state = if json_eq(v, &on.1) {
+            let state = if js::strict_eq(v, &on.1) {
                 on.0.clone()
             } else {
                 off.0.clone()
@@ -242,7 +242,7 @@ pub fn binary(a: AttributeArgs, value_on: (Json, Json), value_off: (Json, Json))
     let set = (a.access & access::SET != 0).then(|| {
         let a = a.clone();
         SetImpl::Native(Arc::new(move |key, value, _| {
-            let payload = if json_eq(value, &value_on.0) {
+            let payload = if js::strict_eq(value, &value_on.0) {
                 value_on.1.clone()
             } else {
                 value_off.1.clone()
@@ -263,14 +263,6 @@ pub fn binary(a: AttributeArgs, value_on: (Json, Json), value_off: (Json, Json))
     a.finish(e, from_zigbee, to_zigbee)
 }
 
-/// JavaScript `===` for JSON numbers / strings / booleans (`1 === 1.0`).
-fn json_eq(a: &Json, b: &Json) -> bool {
-    match (a.as_f64(), b.as_f64()) {
-        (Some(x), Some(y)) => x == y,
-        _ => a == b,
-    }
-}
-
 /// `m.enumLookup()`
 pub fn enum_lookup(a: AttributeArgs, lookup_table: Vec<(String, Json)>) -> Extend {
     let values = lookup_table.iter().map(|(k, _)| json!(k)).collect();
@@ -282,7 +274,7 @@ pub fn enum_lookup(a: AttributeArgs, lookup_table: Vec<(String, Json)>) -> Exten
         vec![],
         Arc::new(move |msg, _| {
             let v = msg.data.get(&attribute)?;
-            match table_fz.iter().find(|(_, tv)| json_eq(tv, v)) {
+            match table_fz.iter().find(|(_, tv)| js::strict_eq(tv, v)) {
                 Some((k, _)) => Some(Payload::from_iter([(name.clone(), json!(k))])),
                 None => {
                     tracing::debug!("{name}: unexpected value {v}");
@@ -294,7 +286,7 @@ pub fn enum_lookup(a: AttributeArgs, lookup_table: Vec<(String, Json)>) -> Exten
     let set = (a.access & access::SET != 0).then(|| {
         let a = a.clone();
         SetImpl::Native(Arc::new(move |key, value, _| {
-            let payload = lookup(value, &lookup_table)?.clone();
+            let payload = get_from_lookup(value, &lookup_table)?.clone();
             Ok(SetResult {
                 actions: vec![a.write(payload)],
                 state: Payload::from_iter([(key.to_string(), value.clone())]),

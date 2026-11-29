@@ -3,8 +3,10 @@
 use anyhow::Result;
 use serde_json::{Value as Json, json};
 
-use super::{Cx, key_247, lookup, names, number, on_off, one, sensitivity};
+use super::{Cx, key_247, names, on_off, one, sensitivity};
+use crate::devices::utils::{assert_number, get_from_lookup};
 use crate::devices::{Payload, number_json, precision_round};
+use crate::js;
 
 pub(super) fn key_100(cx: &Cx, v: &Json, p: &mut Payload) -> Result<()> {
     let mut set = |k: &str, value: Json| {
@@ -31,7 +33,7 @@ pub(super) fn key_100(cx: &Cx, v: &Json, p: &mut Payload) -> Result<()> {
     } else if cx.is(&["WXKG14LM", "WXKG16LM", "WXKG17LM"]) {
         set(
             "click_mode",
-            lookup(v, &names(&[(1, "fast"), (2, "multi")]))?,
+            get_from_lookup(v, &names(&[(1, "fast"), (2, "multi")]))?.clone(),
         );
     } else if cx.is(&[
         "WXCJKG11LM",
@@ -53,7 +55,7 @@ pub(super) fn key_100(cx: &Cx, v: &Json, p: &mut Payload) -> Result<()> {
         set("occupancy", v.clone());
     } else if cx.is(&["WSDCGQ01LM", "WSDCGQ11LM", "WSDCGQ12LM", "VOCKQJK11LM"]) {
         // non-realistic values are filtered (zigbee2mqtt#798)
-        let t = js_parse_float(v) / 100.0;
+        let t = js::parse_float(v) / 100.0;
         if t > -65.0 && t < 65.0 {
             set("temperature", number_json(t));
         }
@@ -73,35 +75,32 @@ pub(super) fn key_100(cx: &Cx, v: &Json, p: &mut Payload) -> Result<()> {
     Ok(())
 }
 
-/// `Number.parseFloat(value)`
-fn js_parse_float(v: &Json) -> f64 {
-    match v {
-        Json::Number(n) => n.as_f64().unwrap_or(f64::NAN),
-        Json::String(s) => s.trim().parse().unwrap_or(f64::NAN),
-        _ => f64::NAN,
-    }
-}
-
 pub(super) fn state_keys(cx: &Cx, k: u32, v: &Json, p: &mut Payload) -> Result<()> {
     match k {
         101 => key_101(cx, v, p)?,
         102 => key_102(cx, v, p)?,
         103 if cx.is(&["RTCZCGQ11LM"]) => {
-            let m = lookup(v, &names(&[(0, "undirected"), (1, "left_right")]))?;
+            let m = get_from_lookup(v, &names(&[(0, "undirected"), (1, "left_right")]))?.clone();
             p.insert("monitoring_mode".into(), m);
         }
         105 if cx.is(&["RTCGQ13LM"]) => {
-            p.insert("motion_sensitivity".into(), lookup(v, &sensitivity())?);
+            p.insert(
+                "motion_sensitivity".into(),
+                get_from_lookup(v, &sensitivity())?.clone(),
+            );
         }
         105 if cx.is(&["RTCZCGQ11LM"]) => {
-            let d = lookup(v, &names(&[(0, "far"), (1, "medium"), (2, "near")]))?;
+            let d = get_from_lookup(v, &names(&[(0, "far"), (1, "medium"), (2, "near")]))?.clone();
             p.insert("approach_distance".into(), d);
         }
         105 if cx.is(&["RTCGQ14LM"]) => {
             p.insert("detection_interval".into(), v.clone());
         }
         106 if cx.is(&["RTCGQ14LM"]) => {
-            p.insert("motion_sensitivity".into(), lookup(v, &sensitivity())?);
+            p.insert(
+                "motion_sensitivity".into(),
+                get_from_lookup(v, &sensitivity())?.clone(),
+            );
         }
         107 if cx.is(&["RTCGQ14LM"]) => {
             p.insert("trigger_indicator".into(), json!(one(v)));
@@ -135,13 +134,13 @@ fn key_101(cx: &Cx, v: &Json, p: &mut Payload) -> Result<()> {
         p.insert(format!("state_{mapping}"), on_off(v));
     } else if cx.is(&["RTCGQ12LM", "RTCGQ14LM", "RTCGQ15LM"]) {
         // high values in the dark (zigbee2mqtt#12596)
-        let n = number(v)?;
+        let n = assert_number(v, None)?;
         p.insert(
             "illuminance".into(),
             number_json(if n > 65000.0 { 0.0 } else { n }),
         );
     } else if cx.is(&["WSDCGQ01LM", "WSDCGQ11LM", "WSDCGQ12LM", "VOCKQJK11LM"]) {
-        let h = js_parse_float(v) / 100.0;
+        let h = js::parse_float(v) / 100.0;
         if (0.0..=100.0).contains(&h) {
             p.insert("humidity".into(), number_json(h));
         }
@@ -150,10 +149,11 @@ fn key_101(cx: &Cx, v: &Json, p: &mut Payload) -> Result<()> {
     } else if cx.is(&["ZNCLBL01LM"]) {
         p.insert(
             "battery".into(),
-            number_json(precision_round(number(v)? / 2.0, 2)),
+            number_json(precision_round(assert_number(v, None)? / 2.0, 2)),
         );
     } else if cx.is(&["RTCZCGQ11LM"]) {
-        let presence = lookup(v, &[(0, json!(false)), (1, json!(true)), (255, Json::Null)])?;
+        let presence =
+            get_from_lookup(v, &[(0, json!(false)), (1, json!(true)), (255, Json::Null)])?.clone();
         p.insert("presence".into(), presence);
     } else if cx.is(&["ZNXDD01LM"]) {
         p.insert("brightness".into(), v.clone());
@@ -184,13 +184,22 @@ fn key_102(cx: &Cx, v: &Json, p: &mut Payload) -> Result<()> {
     } else if cx.is(&["TH-S04D"]) {
         p.insert("battery".into(), v.clone());
     } else if cx.is(&["WSDCGQ01LM", "WSDCGQ11LM"]) {
-        p.insert("pressure".into(), number_json(number(v)? / 100.0));
+        p.insert(
+            "pressure".into(),
+            number_json(assert_number(v, None)? / 100.0),
+        );
     } else if cx.is(&["RTCZCGQ11LM"]) {
         // `meta.device.applicationVersion < 50`: false for an unknown version
         if cx.meta.device.app_version.is_some_and(|a| a < 50) {
-            p.insert("presence_event".into(), lookup(v, &presence_events(true))?);
+            p.insert(
+                "presence_event".into(),
+                get_from_lookup(v, &presence_events(true))?.clone(),
+            );
         } else {
-            p.insert("motion_sensitivity".into(), lookup(v, &sensitivity())?);
+            p.insert(
+                "motion_sensitivity".into(),
+                get_from_lookup(v, &sensitivity())?.clone(),
+            );
         }
     } else if cx.is(&["ZNXDD01LM"]) {
         p.insert("color_temp".into(), v.clone());
@@ -222,7 +231,10 @@ fn density(cx: &Cx, v: &Json, p: &mut Payload) -> Result<()> {
         p.insert("gas_density".into(), v.clone());
     } else if cx.is(&["JY-GZ-01AQ"]) {
         p.insert("smoke_density".into(), v.clone());
-        p.insert("smoke_density_dbm".into(), lookup(v, &smoke_density_dbm())?);
+        p.insert(
+            "smoke_density_dbm".into(),
+            get_from_lookup(v, &smoke_density_dbm())?.clone(),
+        );
     }
     Ok(())
 }
@@ -232,7 +244,7 @@ const GAS_SMOKE: [&str; 2] = ["JT-BZ-01AQ/A", "JY-GZ-01AQ"];
 pub(super) fn power_keys(cx: &Cx, k: u32, v: &Json, p: &mut Payload) -> Result<()> {
     match k {
         149 => {
-            let mut energy = number(v)?;
+            let mut energy = assert_number(v, None)?;
             if cx.is(&["LLKZMK12LM"]) {
                 energy /= 1000.0;
             }
@@ -241,22 +253,25 @@ pub(super) fn power_keys(cx: &Cx, k: u32, v: &Json, p: &mut Payload) -> Result<(
             p.insert("consumption".into(), number_json(energy));
         }
         150 if cx.is(&["KD-R01D", "WS-K05E"]) => {
-            p.insert("voltage".into(), number_json(number(v)? * 0.01));
+            p.insert(
+                "voltage".into(),
+                number_json(assert_number(v, None)? * 0.01),
+            );
         }
         150 if !cx.is(&["JTYJ-GD-01LM/BW"]) => {
-            p.insert("voltage".into(), number_json(number(v)? * 0.1));
+            p.insert("voltage".into(), number_json(assert_number(v, None)? * 0.1));
         }
         151 => {
-            let n = number(v)?;
+            let n = assert_number(v, None)?;
             let current = if cx.is(&["LLKZMK11LM"]) { n } else { n * 0.001 };
             p.insert("current".into(), number_json(current));
         }
         // DJT11LM: constant values of unknown meaning
         152 if !cx.is(&["DJT11LM"]) => {
-            p.insert("power".into(), number_json(number(v)?));
+            p.insert("power".into(), number_json(assert_number(v, None)?));
         }
         159 if cx.is(&["JT-BZ-01AQ/A"]) => {
-            let s = lookup(v, &names(&[(1, "15%LEL"), (2, "10%LEL")]))?;
+            let s = get_from_lookup(v, &names(&[(1, "15%LEL"), (2, "10%LEL")]))?.clone();
             p.insert("gas_sensitivity".into(), s);
         }
         159 if cx.is(&["MCCGQ13LM"]) => {
@@ -278,7 +293,7 @@ pub(super) fn power_keys(cx: &Cx, k: u32, v: &Json, p: &mut Payload) -> Result<(
             p.insert("buzzer_manual_mute".into(), json!(one(v)));
         }
         164 if cx.is(&["JT-BZ-01AQ/A"]) => {
-            let s = lookup(v, &names(&[(0, "work"), (1, "preparation")]))?;
+            let s = get_from_lookup(v, &names(&[(0, "work"), (1, "preparation")]))?.clone();
             p.insert("state".into(), s);
         }
         164 if cx.is(&["JY-GZ-01AQ"]) => {
@@ -305,14 +320,17 @@ pub(super) fn config_keys(cx: &Cx, k: u32, v: &Json, p: &mut Payload) -> Result<
             p.insert("detection_interval".into(), v.clone());
         }
         268 if cx.is(&["RTCGQ13LM", "RTCGQ14LM", "RTCZCGQ11LM", "PS-S04D"]) => {
-            p.insert("motion_sensitivity".into(), lookup(v, &sensitivity())?);
+            p.insert(
+                "motion_sensitivity".into(),
+                get_from_lookup(v, &sensitivity())?.clone(),
+            );
         }
         268 if cx.is(&["JT-BZ-01AQ/A"]) => {
-            let s = lookup(v, &names(&[(1, "15%LEL"), (2, "10%LEL")]))?;
+            let s = get_from_lookup(v, &names(&[(1, "15%LEL"), (2, "10%LEL")]))?.clone();
             p.insert("gas_sensitivity".into(), s);
         }
         293 => {
-            let m = lookup(v, &names(&[(1, "fast"), (2, "multi")]))?;
+            let m = get_from_lookup(v, &names(&[(1, "fast"), (2, "multi")]))?.clone();
             p.insert("click_mode".into(), m);
         }
         294 if cx.is(&GAS_SMOKE) => {
@@ -322,7 +340,7 @@ pub(super) fn config_keys(cx: &Cx, k: u32, v: &Json, p: &mut Payload) -> Result<
             p.insert("test".into(), json!(one(v)));
         }
         313 if cx.is(&["JT-BZ-01AQ/A"]) => {
-            let s = lookup(v, &names(&[(0, "work"), (1, "preparation")]))?;
+            let s = get_from_lookup(v, &names(&[(0, "work"), (1, "preparation")]))?.clone();
             p.insert("state".into(), s);
         }
         314 => gas_or_smoke(cx, v, p),
@@ -334,7 +352,7 @@ pub(super) fn config_keys(cx: &Cx, k: u32, v: &Json, p: &mut Payload) -> Result<
             p.insert("buzzer_manual_alarm".into(), json!(one(v)));
         }
         320 if cx.is(&["MCCGQ13LM"]) => {
-            let t = lookup(v, &[(0, json!(false)), (1, json!(true))])?;
+            let t = get_from_lookup(v, &[(0, json!(false)), (1, json!(true))])?.clone();
             p.insert("tamper".into(), t);
         }
         _ => presence_keys(cx, k, v, p)?,
@@ -345,24 +363,29 @@ pub(super) fn config_keys(cx: &Cx, k: u32, v: &Json, p: &mut Payload) -> Result<
 fn presence_keys(cx: &Cx, k: u32, v: &Json, p: &mut Payload) -> Result<()> {
     match k {
         322 if cx.is(&["RTCZCGQ11LM", "PS-S04D"]) => {
-            let presence = lookup(v, &[(0, json!(false)), (1, json!(true)), (255, Json::Null)])?;
+            let presence =
+                get_from_lookup(v, &[(0, json!(false)), (1, json!(true)), (255, Json::Null)])?
+                    .clone();
             p.insert("presence".into(), presence);
         }
         323 if cx.is(&["RTCZCGQ11LM"]) => {
-            p.insert("presence_event".into(), lookup(v, &presence_events(false))?);
+            p.insert(
+                "presence_event".into(),
+                get_from_lookup(v, &presence_events(false))?.clone(),
+            );
         }
         324 if cx.is(&["RTCZCGQ11LM"]) => {
-            let m = lookup(v, &names(&[(0, "undirected"), (1, "left_right")]))?;
+            let m = get_from_lookup(v, &names(&[(0, "undirected"), (1, "left_right")]))?.clone();
             p.insert("monitoring_mode".into(), m);
         }
         326 if cx.is(&["RTCZCGQ11LM"]) => {
-            let d = lookup(v, &names(&[(0, "far"), (1, "medium"), (2, "near")]))?;
+            let d = get_from_lookup(v, &names(&[(0, "far"), (1, "medium"), (2, "near")]))?.clone();
             p.insert("approach_distance".into(), d);
         }
         // hard switch of the operation mode, from `msg.data` rather than the struct value
         328 if cx.is(&["CTP-R01"]) => {
             let raw = cx.msg.data.get("328").unwrap_or(&Json::Null);
-            let m = lookup(raw, &names(&[(0, "action_mode"), (1, "scene_mode")]))?;
+            let m = get_from_lookup(raw, &names(&[(0, "action_mode"), (1, "scene_mode")]))?.clone();
             p.insert("operation_mode".into(), m);
         }
         329 if cx.is(&["CTP-R01"]) => {

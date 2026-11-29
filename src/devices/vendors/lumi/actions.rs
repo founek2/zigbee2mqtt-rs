@@ -10,6 +10,7 @@ use crate::devices::{
     Action, Extend, FromZigbee, MessageType, Payload, REPORT, RespondImpl, Responder, ZclMessage,
     number_json,
 };
+use crate::js;
 
 fn action(a: impl Into<String>) -> Payload {
     let mut p = Payload::new();
@@ -38,7 +39,7 @@ pub fn fz_action() -> Extend {
             let wall = [
                 "QBKG04LM", "QBKG11LM", "QBKG21LM", "QBKG03LM", "QBKG12LM", "QBKG22LM",
             ];
-            if wall.contains(&model) && data.get("61440").is_some_and(crate::util::js_truthy) {
+            if wall.contains(&model) && data.get("61440").is_some_and(js::truthy) {
                 return None;
             }
             if model == "WXKG11LM" {
@@ -103,9 +104,9 @@ pub fn fz_action() -> Extend {
 }
 
 fn wxkg11lm_clicks(data: &Payload) -> Option<Payload> {
-    let clicks = if data.get("onOff").is_some_and(crate::util::js_truthy) {
+    let clicks = if data.get("onOff").is_some_and(js::truthy) {
         Some(1.0)
-    } else if data.get("32768").is_some_and(crate::util::js_truthy) {
+    } else if data.get("32768").is_some_and(js::truthy) {
         num(data, "32768")
     } else {
         None

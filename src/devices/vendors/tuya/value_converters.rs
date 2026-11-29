@@ -1,6 +1,6 @@
 //! herdsman `tuya.valueConverter` / `tuya.valueConverterBasic`: datapoint value <-> state value.
 
-use anyhow::{Result, anyhow, bail};
+use anyhow::{Result, bail};
 use serde_json::{Map, Value as Json, json};
 
 use super::decoders::{
@@ -10,7 +10,8 @@ use super::decoders::{
 use super::thresholds::Thresholds;
 use crate::devices::Meta;
 use crate::devices::number::number_json;
-use crate::util::js_truthy;
+use crate::devices::utils::get_from_lookup;
+use crate::js;
 
 /// A converted state value, as the type decides how `tuya.tz.datapoints` sends it.
 #[derive(Clone, Debug, PartialEq)]
@@ -34,7 +35,7 @@ impl DpValue {
                     .map(|b| b.as_u64().and_then(|b| u8::try_from(b).ok()).unwrap_or(0))
                     .collect(),
             ),
-            other => bail!("Don't know how to send type '{}'", js_type(other)),
+            other => bail!("Don't know how to send type '{}'", js::type_of(other)),
         })
     }
 }
@@ -221,10 +222,10 @@ impl ValueConverter {
         Ok(match self {
             Self::Raw => v.clone().into(),
             Self::TrueFalse(t) => json!(v.as_f64() == Some(*t)).into(),
-            Self::TrueFalseInvert => json!(!js_truthy(v)).into(),
-            Self::Fault => json!(js_truthy(v)).into(),
+            Self::TrueFalseInvert => json!(!js::truthy(v)).into(),
+            Self::Fault => json!(js::truthy(v)).into(),
             Self::Lookup(table) => lookup_from(table, v)?.into(),
-            Self::DivideBy(n) => number_json(js_number(v) / n).into(),
+            Self::DivideBy(n) => number_json(js::number(v) / n).into(),
             Self::PhaseVariant2WithPhase(phase) => phase_variant2(&bytes(v), phase).into(),
             Self::PhaseVariant4 => phase_variant4(&bytes(v))?.into(),
             Self::CircuitBreakerFaults { negative_power } => {
@@ -235,7 +236,7 @@ impl ValueConverter {
             Self::Command(_) => json!("idle").into(),
             Self::OnOffWithZeros => on_off_with_zeros(v, meta),
             Self::OnOffFingerbot => Converted {
-                value: json!(if js_truthy(v) { "ON" } else { "OFF" }),
+                value: json!(if js::truthy(v) { "ON" } else { "OFF" }),
                 extra: Map::from_iter([("switch_states".to_string(), json!("idle"))]),
             },
             Self::CycleSchedule => cycle_schedule(&bytes(v)).into(),
@@ -248,9 +249,9 @@ impl ValueConverter {
     pub fn encode(&self, v: &Json, meta: &Meta) -> Result<Option<DpValue>> {
         Ok(Some(match self {
             Self::Raw => DpValue::from_json(v)?,
-            Self::TrueFalseInvert => DpValue::Bool(!js_truthy(v)),
-            Self::Lookup(table) => lookup_to(table, v)?,
-            Self::DivideBy(n) => DpValue::Number(js_number(v) * n),
+            Self::TrueFalseInvert => DpValue::Bool(!js::truthy(v)),
+            Self::Lookup(table) => get_from_lookup(v, table)?.encode(),
+            Self::DivideBy(n) => DpValue::Number(js::number(v) * n),
             Self::Threshold(t) => DpValue::Raw(t.encode(v, meta)?),
             Self::Command(kind) => return command_to(*kind, v, meta),
             Self::OnOffWithZeros | Self::OnOffFingerbot => match v.as_str() {
@@ -261,28 +262,6 @@ impl ValueConverter {
             Self::InchingSwitch2 => DpValue::Str(inching_to(v, meta)),
             _ => bail!("No datapoint converter to set"),
         }))
-    }
-}
-
-/// JavaScript `typeof` of a JSON value.
-fn js_type(v: &Json) -> &'static str {
-    match v {
-        Json::Null | Json::Object(_) | Json::Array(_) => "object",
-        Json::Bool(_) => "boolean",
-        Json::Number(_) => "number",
-        Json::String(_) => "string",
-    }
-}
-
-/// JavaScript `Number(v)` / arithmetic coercion.
-pub(super) fn js_number(v: &Json) -> f64 {
-    match v {
-        Json::Number(n) => n.as_f64().unwrap_or(f64::NAN),
-        Json::Bool(b) => f64::from(u8::from(*b)),
-        Json::Null => 0.0,
-        Json::String(s) if s.trim().is_empty() => 0.0,
-        Json::String(s) => s.trim().parse().unwrap_or(f64::NAN),
-        _ => f64::NAN,
     }
 }
 
@@ -311,26 +290,6 @@ fn lookup_from(table: &[(String, LookupValue)], v: &Json) -> Result<Json> {
     }
 }
 
-/// `utils.getFromLookup(v, map)`: case variants of a string key.
-fn lookup_to(table: &[(String, LookupValue)], v: &Json) -> Result<DpValue> {
-    let find = |k: &str| table.iter().find(|(n, _)| n == k).map(|(_, t)| t.encode());
-    let found = match v {
-        Json::String(s) => find(s)
-            .or_else(|| find(&s.to_lowercase()))
-            .or_else(|| find(&s.to_uppercase())),
-        Json::Number(n) => find(&n.to_string()),
-        other => bail!("Expected string or number, got: {}", js_type(other)),
-    };
-    found.ok_or_else(|| {
-        let keys: Vec<&str> = table.iter().map(|(k, _)| k.as_str()).collect();
-        anyhow!(
-            "Key '{}' not found in: [{}]",
-            v.as_str().map_or_else(|| v.to_string(), String::from),
-            keys.join(", ")
-        )
-    })
-}
-
 /// `to` of the write-only datapoints.
 fn command_to(kind: CommandKind, v: &Json, meta: &Meta) -> Result<Option<DpValue>> {
     Ok(match kind {
@@ -338,7 +297,7 @@ fn command_to(kind: CommandKind, v: &Json, meta: &Meta) -> Result<Option<DpValue
         CommandKind::Dismiss => (v.as_str() == Some("DISMISS")).then_some(DpValue::Enum(0)),
         CommandKind::Refresh => Some(DpValue::Bool(v.as_str() == Some("refresh"))),
         CommandKind::AutoAdjustment => Some(DpValue::Bool(v.as_str() == Some("START"))),
-        CommandKind::EnergyBalanceAdd => Some(DpValue::Number(js_number(v) * 100.0)),
+        CommandKind::EnergyBalanceAdd => Some(DpValue::Number(js::number(v) * 100.0)),
         CommandKind::SwitchStates => {
             match (v.as_str(), meta.state.get("state").and_then(Json::as_str)) {
                 (Some("SWITCH"), Some("ON")) => Some(DpValue::Bool(false)),

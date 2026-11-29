@@ -13,19 +13,20 @@ use crate::devices::converters::fz;
 use crate::devices::exposes::{Expose, access};
 use crate::devices::{Extend, MessageType, Meta, Payload, SetImpl, SetResult, ToZigbee};
 
+use crate::devices::utils::assert_string;
 use crate::devices::vendors::sonoff::CLUSTER;
 use crate::devices::vendors::sonoff::helpers::{
-    command, js_number, not_object, parse_raw_command, state, u32_le,
+    command, not_object, parse_raw_command, state, u32_le,
 };
+use crate::js;
+use crate::util::local_utc_offset_secs;
 
 /// `sonoffExtend.clearConsumptionHistory()`
 pub fn clear_consumption_history() -> Extend {
     let to_zigbee = vec![ToZigbee {
         keys: vec!["clear_history".into()],
         set: Some(SetImpl::Native(Arc::new(|key, value, _| {
-            let Some(v) = value.as_str() else {
-                bail!("{key} is not a string, got {value}");
-            };
+            let v = assert_string(value, Some(key))?;
             let normalized = v.to_lowercase();
             if normalized != "clear" {
                 bail!("Unsupported {key} value: '{v}', expected 'clear'");
@@ -81,11 +82,6 @@ pub(super) fn add_months(date: NaiveDate, months: i64) -> NaiveDate {
 /// Local midnight of `date`.
 fn local_midnight(date: NaiveDate) -> DateTime<Utc> {
     local_to_utc(date.and_hms_opt(0, 0, 0).unwrap_or_default())
-}
-
-/// The local offset (seconds east of UTC) now: `-new Date().getTimezoneOffset() * 60`.
-pub(super) fn local_offset_now() -> i64 {
-    i64::from(Local::now().offset().local_minus_utc())
 }
 
 /// `sonoffExtend.readConsumptionRecord("customClusterEwelink", "readRecord")`
@@ -300,8 +296,8 @@ fn read_consumption_records_set(key: &str, value: &Json) -> Result<SetResult> {
         Some(Json::Array(a)) => a.first(),
         other => other,
     };
-    let index = js_number(index_input).trunc();
-    let offset = js_number(payload.get("offset")).trunc();
+    let index = js::number(index_input.unwrap_or(&Json::Null)).trunc();
+    let offset = js::number(payload.get("offset").unwrap_or(&Json::Null)).trunc();
     if index.is_nan() || offset.is_nan() {
         bail!("read_consumption_records invalid params: {value}");
     }
@@ -343,7 +339,7 @@ fn read_consumption_records_set(key: &str, value: &Json) -> Result<SetResult> {
         }
         _ => bail!("read_consumption_records unsupported type: {kind}"),
     };
-    let local_time = Utc::now().timestamp() + local_offset_now();
+    let local_time = Utc::now().timestamp() + local_utc_offset_secs();
     #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     let (offset, index) = (offset as u8, index as u8);
     let timestamp = u32::try_from(local_time.max(0)).unwrap_or(u32::MAX);

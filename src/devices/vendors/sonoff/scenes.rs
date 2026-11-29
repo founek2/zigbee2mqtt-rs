@@ -13,7 +13,8 @@ use crate::devices::{
 use crate::protocol::zcl::dt;
 
 use super::CLUSTER;
-use super::helpers::{js_number, not_object, read, state, to_int32, u32_le};
+use super::helpers::{not_object, read, state, u32_le};
+use crate::js;
 
 /// `sonoffExtend.localFastSceneConfiguration({hasSwitch})`: the `power_protector` scene of
 /// attribute `localFastSceneConfiguration` (a ZCL array of bytes).
@@ -90,7 +91,7 @@ pub fn local_fast_scene_configuration(has_switch: bool) -> Extend {
                 .get("localFastSceneConfiguration")?
                 .as_array()?
                 .iter()
-                .map(|b| to_int32(js_number(Some(b))).to_le_bytes()[0])
+                .map(|b| js::to_int32(js::number(b)).to_le_bytes()[0])
                 .collect();
             if bytes.len() < 3 {
                 return None;
@@ -174,8 +175,7 @@ pub fn local_fast_scene_configuration(has_switch: bool) -> Extend {
             check("max_power_protect", max_power, POWER)?;
             check("max_voltage_protect", max_voltage, VOLTAGE)?;
             check("min_voltage_protect", min_voltage, VOLTAGE)?;
-            #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-            let milli = |v: f64| ((v * 1000.0).round() as i64 as u32).to_le_bytes();
+            let milli = |v: f64| js::to_uint32((v * 1000.0).round()).to_le_bytes();
             let mut scene_value = vec![1u8];
             scene_value.extend(milli(max_current));
             scene_value.extend(milli(max_power));
@@ -199,18 +199,15 @@ pub fn local_fast_scene_configuration(has_switch: bool) -> Extend {
             let mut state_value = scene.clone();
             state_value.remove("enabled");
             Ok(SetResult {
-                actions: vec![Action::Zcl(ZclAction::Write {
-                    endpoint: None,
-                    cluster: CLUSTER.into(),
-                    // by id like herdsman (MINI-ZB1GP's cluster doesn't name it)
-                    attributes: vec![(
+                // by id like herdsman (MINI-ZB1GP's cluster doesn't name it)
+                actions: vec![Action::Zcl(ZclAction::write(
+                    CLUSTER,
+                    vec![(
                         "28694".into(),
                         Some(dt::ARRAY),
                         json!({"elementType": 0x20, "elements": bytes}),
                     )],
-                    manufacturer_code: None,
-                    disable_response: false,
-                })],
+                ))],
                 state: state(key, Json::Object(state_value)),
             })
         }))),

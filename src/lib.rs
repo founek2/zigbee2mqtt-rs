@@ -20,6 +20,7 @@ pub(crate) mod config;
 pub(crate) mod database;
 pub(crate) mod devices;
 pub(crate) mod herdsman;
+pub(crate) mod js;
 pub(crate) mod protocol;
 pub(crate) mod services;
 pub(crate) mod transport;

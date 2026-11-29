@@ -8,7 +8,9 @@ use serde_json::{Value as Json, json};
 use crate::devices::{GetImpl, Meta, Payload, SetImpl, SetResult, ToZigbee};
 
 use super::write;
-use crate::devices::converters::{command, lookup, read, table};
+use crate::devices::converters::{command, read};
+use crate::devices::utils::assert_string;
+use crate::devices::utils::{get_from_lookup, table};
 
 /// herdsman `tz.on_off` (state from `meta.message`, `on_time` / `off_wait_time` via onWithTimedOff).
 pub fn tz_on_off() -> ToZigbee {
@@ -104,11 +106,8 @@ pub fn tz_power_on_behavior() -> ToZigbee {
         keys: vec!["power_on_behavior".into()],
         options: vec![],
         set: Some(SetImpl::Native(Arc::new(|key, value, _| {
-            let value = value
-                .as_str()
-                .ok_or_else(|| anyhow::anyhow!("'{key}' must be a string"))?
-                .to_lowercase();
-            let v = lookup(
+            let value = assert_string(value, Some(key))?.to_lowercase();
+            let v = get_from_lookup(
                 &json!(value),
                 &table(&[("off", 0), ("on", 1), ("toggle", 2), ("previous", 255)]),
             )?
@@ -147,12 +146,8 @@ pub fn tz_electrical_measurement_power() -> ToZigbee {
         keys: vec!["power".into()],
         get: Some(GetImpl::Native(Arc::new(|_, meta| {
             Ok(vec![crate::devices::Action::Zcl(
-                crate::devices::ZclAction::Read {
-                    endpoint: determine_endpoint(meta, 0x0b04),
-                    cluster: "haElectricalMeasurement".into(),
-                    attributes: vec!["activePower".into()],
-                    manufacturer_code: None,
-                },
+                crate::devices::ZclAction::read("haElectricalMeasurement", ["activePower"])
+                    .endpoint(determine_endpoint(meta, 0x0b04)),
             )])
         }))),
         ..Default::default()

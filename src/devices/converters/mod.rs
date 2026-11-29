@@ -16,8 +16,7 @@ pub use occupancy::occupancy_with_timeout;
 pub(crate) use occupancy::{occupancy_timers, option_number};
 pub use tz::{on_off_set, tz_electrical_measurement_power, tz_on_off, tz_power_on_behavior};
 
-use anyhow::Result;
-use serde_json::{Value as Json, json};
+use serde_json::Value as Json;
 
 use crate::devices::MessageType;
 use crate::devices::exposes::Expose;
@@ -50,62 +49,19 @@ pub(crate) fn cached(meta: &Meta, msg: &ZclMessage, cluster: &str, attr: &str) -
 }
 
 pub fn command(cluster: &str, command: u8, payload: Vec<u8>) -> Action {
-    Action::Zcl(ZclAction::Command {
-        endpoint: None,
-        cluster: cluster.into(),
-        command,
-        cluster_specific: true,
-        payload,
-        manufacturer_code: None,
-        disable_response: false,
-    })
+    Action::Zcl(ZclAction::command(cluster, command, payload))
 }
 
 pub fn read(cluster: &str, attributes: &[&str]) -> Action {
-    Action::Zcl(ZclAction::Read {
-        endpoint: None,
-        cluster: cluster.into(),
-        attributes: attributes.iter().map(|a| (*a).to_string()).collect(),
-        manufacturer_code: None,
-    })
-}
-
-/// herdsman `utils.getFromLookup` (key as given, lower case or upper case).
-pub fn lookup<'a>(value: &Json, table: &'a [(String, Json)]) -> Result<&'a Json> {
-    let find = |k: &str| table.iter().find(|(n, _)| n == k).map(|(_, v)| v);
-    let found = match value {
-        Json::String(s) => find(s)
-            .or_else(|| find(&s.to_lowercase()))
-            .or_else(|| find(&s.to_uppercase())),
-        Json::Number(n) => find(&n.to_string()),
-        Json::Bool(b) => find(&b.to_string()),
-        _ => None,
-    };
-    found.ok_or_else(|| {
-        let keys: Vec<&str> = table.iter().map(|(k, _)| k.as_str()).collect();
-        anyhow::anyhow!(
-            "Value '{value}' is not allowed, expected one of {}",
-            keys.join(", ")
-        )
-    })
-}
-
-pub(crate) fn table(pairs: &[(&str, i64)]) -> Vec<(String, Json)> {
-    pairs
-        .iter()
-        .map(|(k, v)| ((*k).to_string(), json!(v)))
-        .collect()
+    Action::Zcl(ZclAction::read(cluster, attributes.iter().copied()))
 }
 
 /// A write of one attribute whose data type comes from the cluster definition.
 pub fn write(cluster: &str, attribute: &str, value: Json) -> Action {
-    Action::Zcl(ZclAction::Write {
-        endpoint: None,
-        cluster: cluster.into(),
-        attributes: vec![(attribute.into(), None, value)],
-        manufacturer_code: None,
-        disable_response: false,
-    })
+    Action::Zcl(ZclAction::write(
+        cluster,
+        vec![(attribute.into(), None, value)],
+    ))
 }
 
 /// `hasAlreadyProcessedMessage(msg, model)` for a native converter.

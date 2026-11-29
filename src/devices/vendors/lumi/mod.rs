@@ -213,17 +213,18 @@ pub fn prevent_reset() -> Extend {
             if !asks {
                 return vec![];
             }
-            vec![Action::Zcl(ZclAction::Write {
-                endpoint: Some(1),
-                cluster: "genBasic".into(),
-                attributes: vec![(
-                    "65520".into(),
-                    Some(0x41),
-                    json!([0xaa, 0x10, 0x05, 0x41, 0x47, 0x01, 0x01, 0x10, 0x01]),
-                )],
-                manufacturer_code: Some(MANUFACTURER_CODE),
-                disable_response: false,
-            })]
+            vec![Action::Zcl(
+                ZclAction::write(
+                    "genBasic",
+                    vec![(
+                        "65520".into(),
+                        Some(0x41),
+                        json!([0xaa, 0x10, 0x05, 0x41, 0x47, 0x01, 0x01, 0x10, 0x01]),
+                    )],
+                )
+                .endpoint(1)
+                .manufacturer(MANUFACTURER_CODE),
+            )]
         })),
     };
     Extend {

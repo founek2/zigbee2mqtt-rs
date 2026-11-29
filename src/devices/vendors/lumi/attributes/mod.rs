@@ -10,7 +10,7 @@
 //! of keys 13 / 238 (ZNCLBL01LM, PS-S04D) and CTP-R01's pending operation mode switch of key 247
 //! (only its lookup of the reported mode is ported).
 
-use anyhow::{Result, anyhow, bail};
+use anyhow::{Result, anyhow};
 use serde_json::{Map, Value as Json, json};
 
 use super::buffer::buffer_to_data_object;
@@ -20,6 +20,7 @@ use switches::switch_keys;
 mod sensors;
 mod switches;
 use crate::devices::converters::VoltageToPercentage;
+use crate::devices::utils::{assert_number, get_from_lookup};
 use crate::devices::{Meta, Payload, ZclMessage, number_json};
 
 /// What the conversion depends on besides the data.
@@ -72,47 +73,7 @@ pub(super) fn on_off(v: &Json) -> Json {
     json!(if one(v) { "ON" } else { "OFF" })
 }
 
-/// `assertNumber(value)`
-pub(super) fn number(v: &Json) -> Result<f64> {
-    v.as_f64()
-        .ok_or_else(|| anyhow!("Value is not a number, got {}", type_name(v)))
-}
-
-pub(super) fn type_name(v: &Json) -> &'static str {
-    match v {
-        Json::Null => "object",
-        Json::Bool(_) => "boolean",
-        Json::Number(_) => "number",
-        Json::String(_) => "string",
-        _ => "object",
-    }
-}
-
-/// `utils.getFromLookup(value, lookup)` with numeric keys.
-pub(super) fn lookup(v: &Json, table: &[(i64, Json)]) -> Result<Json> {
-    let key = match v {
-        Json::Number(n) => n.as_f64(),
-        Json::String(s) => s.parse::<f64>().ok(),
-        _ => bail!("Expected string or number, got: {}", type_name(v)),
-    };
-    #[expect(clippy::cast_precision_loss, reason = "small lookup keys")]
-    let found = key.and_then(|k| table.iter().find(|(t, _)| *t as f64 == k));
-    match found {
-        Some((_, out)) => Ok(out.clone()),
-        None => {
-            let keys: Vec<String> = table.iter().map(|(k, _)| k.to_string()).collect();
-            bail!("Key '{}' not found in: [{}]", js_string(v), keys.join(", "))
-        }
-    }
-}
-
-pub(super) fn js_string(v: &Json) -> String {
-    match v {
-        Json::String(s) => s.clone(),
-        other => other.to_string(),
-    }
-}
-
+/// A lookup table with numeric keys and name values (`{1: "low", 2: "medium"}`).
 pub(super) fn names(pairs: &[(i64, &str)]) -> Vec<(i64, Json)> {
     pairs.iter().map(|(k, v)| (*k, json!(v))).collect()
 }
@@ -143,14 +104,17 @@ fn basic_keys(cx: &Cx, k: u32, v: &Json, p: &mut Payload) -> Result<()> {
         1 => {
             p.insert("voltage".into(), v.clone());
             if cx.voltage.is_some() {
-                let voltage = number(v)?;
+                let voltage = assert_number(v, None)?;
                 if let Some(b) = battery_from_voltage(cx, voltage, true) {
                     p.insert("battery".into(), b);
                 }
             }
         }
         2 if cx.is(&["JT-BZ-01AQ/A"]) => {
-            p.insert("power_outage_count".into(), number_json(number(v)? - 1.0));
+            p.insert(
+                "power_outage_count".into(),
+                number_json(assert_number(v, None)? - 1.0),
+            );
         }
         // constant 25 °C on these, ignored (zigbee2mqtt#11126, herdsman#3585, zigbee2mqtt#13253)
         3 if cx.is(&[
@@ -164,7 +128,10 @@ fn basic_keys(cx: &Cx, k: u32, v: &Json, p: &mut Payload) -> Result<()> {
             "CTP-R01",
         ]) => {}
         3 => {
-            p.insert("device_temperature".into(), number_json(number(v)?));
+            p.insert(
+                "device_temperature".into(),
+                number_json(assert_number(v, None)?),
+            );
         }
         4 if cx.is(&[
             "WS-USC01",
@@ -183,11 +150,15 @@ fn basic_keys(cx: &Cx, k: u32, v: &Json, p: &mut Payload) -> Result<()> {
             "ZNQBKG45LM",
         ]) =>
         {
-            let mode = lookup(v, &names(&[(4, "anti_flicker_mode"), (1, "quick_mode")]))?;
+            let mode =
+                get_from_lookup(v, &names(&[(4, "anti_flicker_mode"), (1, "quick_mode")]))?.clone();
             p.insert("mode_switch".into(), mode);
         }
         5 => {
-            p.insert("power_outage_count".into(), number_json(number(v)? - 1.0));
+            p.insert(
+                "power_outage_count".into(),
+                number_json(assert_number(v, None)? - 1.0),
+            );
         }
         6 if cx.is(&["MCCGQ11LM", "SJCGQ11LM"]) => {
             // random values above 16 bit come through other Lumi routers: keep the last 4 hex
@@ -197,17 +168,17 @@ fn basic_keys(cx: &Cx, k: u32, v: &Json, p: &mut Payload) -> Result<()> {
                 clippy::cast_sign_loss,
                 reason = "a counter"
             )]
-            let count = (number(v)? as u64) & 0xffff;
+            let count = (assert_number(v, None)? as u64) & 0xffff;
             p.insert("trigger_count".into(), json!(count as i64 - 1));
         }
         10 if cx.is(&["SSM-U01", "DLKZMK11LM", "SSM-U02", "DLKZMK12LM"])
             && (one(v) || v.as_f64() == Some(2.0)) =>
         {
-            let t = lookup(v, &names(&[(1, "toggle"), (2, "momentary")]))?;
+            let t = get_from_lookup(v, &names(&[(1, "toggle"), (2, "momentary")]))?.clone();
             p.insert("switch_type".into(), t);
         }
         11 if cx.is(&["RTCGQ11LM"]) => {
-            p.insert("illuminance".into(), number_json(number(v)?));
+            p.insert("illuminance".into(), number_json(assert_number(v, None)?));
         }
         _ => {}
     }
@@ -227,7 +198,7 @@ pub(super) fn key_247(cx: &Cx, v: &Json, p: &mut Payload) -> Result<()> {
         .ok_or_else(|| anyhow!("The value of \"offset\" is out of range."))?;
     if cx.is(&["CTP-R01"]) {
         let mode = data.get("155").unwrap_or(&Json::Null);
-        let m = lookup(mode, &names(&[(0, "action_mode"), (1, "scene_mode")]))?;
+        let m = get_from_lookup(mode, &names(&[(0, "action_mode"), (1, "scene_mode")]))?.clone();
         p.insert("operation_mode".into(), m);
     }
     p.extend(numeric_attributes(cx, &data)?);
@@ -244,20 +215,20 @@ fn key_65282(cx: &Cx, v: &Json, p: &mut Payload) -> Result<()> {
     let voltage = element(1)?.clone();
     p.insert("voltage".into(), voltage.clone());
     if cx.voltage.is_some()
-        && let Some(b) = battery_from_voltage(cx, number(&voltage)?, false)
+        && let Some(b) = battery_from_voltage(cx, assert_number(&voltage, None)?, false)
     {
         p.insert("battery".into(), b);
     }
     p.insert(
         "power_outage_count".into(),
-        number_json(number(element(4)?)? - 1.0),
+        number_json(assert_number(element(4)?, None)? - 1.0),
     );
     Ok(())
 }
 
 fn named_key(cx: &Cx, key: &str, v: &Json, p: &mut Payload) -> Result<()> {
     if key == "mode" {
-        let n = number(v)?;
+        let n = assert_number(v, None)?;
         // `["command", "event"][value]`: anything else is undefined and left out
         let name = match n {
             0.0 => Some("command"),

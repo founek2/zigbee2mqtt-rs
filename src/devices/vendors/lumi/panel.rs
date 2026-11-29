@@ -6,9 +6,10 @@ use anyhow::{Result, anyhow, bail};
 use serde_json::{Value as Json, json};
 
 use super::settings::lumi_write;
-use super::switch::lookup_name;
 use crate::devices::converters::fz;
+use crate::devices::utils::get_from_lookup;
 use crate::devices::{FromZigbee, Payload, REPORT, SetImpl, SetResult, ToZigbee};
+use crate::js;
 
 /// `(state key, attribute, lookup)`; `None` lookups are written / published as they are.
 type Setting = (&'static str, u16, Option<&'static [(&'static str, i64)]>);
@@ -86,10 +87,7 @@ pub fn fz_smart_panel() -> FromZigbee {
                 p.insert("lcd_auto_brightness_enabled".into(), json!(bit0(v)));
             }
             if let Some(v) = get(0x0221) {
-                p.insert(
-                    "screen_saver_enabled".into(),
-                    json!(crate::util::js_truthy(v)),
-                );
+                p.insert("screen_saver_enabled".into(), json!(js::truthy(v)));
             }
             if let Some(v) = get(0x0222) {
                 p.insert("standby_lcd_brightness".into(), v.clone());
@@ -155,7 +153,7 @@ fn text_icon(n: u16, value: &Json) -> Result<SetResult> {
     let mut payload = vec![];
     match value.get(&icon_key).filter(|v| !v.is_null()) {
         Some(icon) => {
-            payload.push(json!(lookup_name(icon, &icons)?));
+            payload.push(json!(*get_from_lookup(icon, &icons)?));
             state.insert(icon_key, icon.clone());
         }
         None => {
@@ -203,7 +201,7 @@ pub fn tz_smart_panel() -> ToZigbee {
         keys,
         set: Some(SetImpl::Native(Arc::new(|key, value, _| {
             if let Some((_, attr, table)) = ENUM_WRITES.iter().find(|(k, ..)| *k == key) {
-                let code = lookup_name(value, table)?;
+                let code = *get_from_lookup(value, table)?;
                 return Ok(SetResult {
                     actions: vec![lumi_write(*attr, 0x20, json!(code))],
                     state: Payload::from_iter([(key.to_string(), value.clone())]),

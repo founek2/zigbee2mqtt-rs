@@ -1,0 +1,311 @@
+//! JavaScript semantics on JSON values.
+//!
+//! zigbee-herdsman-converters is JavaScript, and its converters rely on JS coercion rules
+//! (`Number(v)`, `String(v)`, `parseFloat`, `x & 0xff`, `===`, truthiness). Ports use these
+//! functions instead of re-implementing the rules, so every converter coerces the same way
+//! zigbee2mqtt does.
+
+use serde_json::Value as Json;
+
+/// `typeof value`
+pub fn type_of(v: &Json) -> &'static str {
+    match v {
+        Json::Null | Json::Array(_) | Json::Object(_) => "object",
+        Json::Bool(_) => "boolean",
+        Json::Number(_) => "number",
+        Json::String(_) => "string",
+    }
+}
+
+/// `!!value`: `null`, `false`, `0` and `""` are false, everything else (including empty arrays
+/// and objects) is true.
+pub fn truthy(v: &Json) -> bool {
+    match v {
+        Json::Null => false,
+        Json::Bool(b) => *b,
+        Json::Number(n) => n.as_f64().is_some_and(|f| f != 0.0),
+        Json::String(s) => !s.is_empty(),
+        Json::Array(_) | Json::Object(_) => true,
+    }
+}
+
+/// `a === b`: numbers compare by value (`1 === 1.0`), other values structurally.
+pub fn strict_eq(a: &Json, b: &Json) -> bool {
+    match (a, b) {
+        (Json::Number(x), Json::Number(y)) => x.as_f64() == y.as_f64(),
+        _ => a == b,
+    }
+}
+
+/// `String(value)`, also what a template literal (`${value}`) produces.
+pub fn string(v: &Json) -> String {
+    match v {
+        Json::Null => "null".into(),
+        Json::Bool(b) => b.to_string(),
+        Json::Number(n) => match (n.as_i64(), n.as_u64()) {
+            (Some(i), _) => i.to_string(),
+            (_, Some(u)) => u.to_string(),
+            _ => number_to_string(n.as_f64().unwrap_or(f64::NAN)),
+        },
+        Json::String(s) => s.clone(),
+        // `[1, null, "a"]` -> "1,,a"
+        Json::Array(items) => items
+            .iter()
+            .map(|i| {
+                if i.is_null() {
+                    String::new()
+                } else {
+                    string(i)
+                }
+            })
+            .collect::<Vec<_>>()
+            .join(","),
+        Json::Object(_) => "[object Object]".into(),
+    }
+}
+
+/// `Number.prototype.toString()`: no fraction for integral values, exponents below 1e-6 and
+/// from 1e21.
+pub fn number_to_string(v: f64) -> String {
+    if v.is_nan() {
+        return "NaN".into();
+    }
+    if v.is_infinite() {
+        return if v > 0.0 { "Infinity" } else { "-Infinity" }.into();
+    }
+    if v == 0.0 {
+        return "0".into(); // also -0
+    }
+    let abs = v.abs();
+    if (1e-6..1e21).contains(&abs) {
+        if v.fract() == 0.0 {
+            format!("{v:.0}")
+        } else {
+            v.to_string()
+        }
+    } else {
+        // Rust writes `1e21` / `1.5e-7`, JavaScript `1e+21` / `1.5e-7`
+        let s = format!("{v:e}");
+        match s.split_once('e') {
+            Some((m, e)) if !e.starts_with('-') => format!("{m}e+{e}"),
+            _ => s,
+        }
+    }
+}
+
+/// `Number(value)`: `null`, `""` and `[]` are 0, booleans 1 / 0, strings must be a whole
+/// number literal (decimal, `0x` / `0o` / `0b`, `Infinity`), anything else is NaN.
+pub fn number(v: &Json) -> f64 {
+    match v {
+        Json::Null => 0.0,
+        Json::Bool(b) => f64::from(u8::from(*b)),
+        Json::Number(n) => n.as_f64().unwrap_or(f64::NAN),
+        Json::String(s) => string_to_number(s),
+        // `Number([5])` is `Number("5")`
+        Json::Array(_) => string_to_number(&string(v)),
+        Json::Object(_) => f64::NAN,
+    }
+}
+
+/// JavaScript `StringToNumber`.
+fn string_to_number(s: &str) -> f64 {
+    let t = s.trim();
+    if t.is_empty() {
+        return 0.0;
+    }
+    for (prefix, radix) in [
+        ("0x", 16),
+        ("0X", 16),
+        ("0o", 8),
+        ("0O", 8),
+        ("0b", 2),
+        ("0B", 2),
+    ] {
+        if let Some(digits) = t.strip_prefix(prefix) {
+            return parse_radix(digits, radix).unwrap_or(f64::NAN);
+        }
+    }
+    match decimal_prefix(t) {
+        Some((value, len)) if len == t.len() => value,
+        _ => f64::NAN,
+    }
+}
+
+fn parse_radix(digits: &str, radix: u32) -> Option<f64> {
+    if digits.is_empty() {
+        return None;
+    }
+    digits.chars().try_fold(0.0_f64, |acc, c| {
+        Some(acc * f64::from(radix) + f64::from(c.to_digit(radix)?))
+    })
+}
+
+/// `Number.parseFloat(value)`: the longest decimal literal at the start of `String(value)`
+/// (after whitespace), NaN when there is none (`"12.5abc"` is 12.5, `"abc"` NaN).
+pub fn parse_float(v: &Json) -> f64 {
+    let s = string(v);
+    decimal_prefix(s.trim_start()).map_or(f64::NAN, |(value, _)| value)
+}
+
+/// The value and length of the longest JavaScript `StrDecimalLiteral` at the start of `s`
+/// (`[+-]` `Infinity` | digits `[.digits]` | `.digits`, then an optional exponent).
+fn decimal_prefix(s: &str) -> Option<(f64, usize)> {
+    let b = s.as_bytes();
+    let mut i = 0;
+    if matches!(b.first(), Some(b'+' | b'-')) {
+        i += 1;
+    }
+    if s[i..].starts_with("Infinity") {
+        let len = i + "Infinity".len();
+        let value = if b.first() == Some(&b'-') {
+            f64::NEG_INFINITY
+        } else {
+            f64::INFINITY
+        };
+        return Some((value, len));
+    }
+    let digits = |from: usize| b[from..].iter().take_while(|c| c.is_ascii_digit()).count();
+    let int = digits(i);
+    i += int;
+    let mut frac = 0;
+    if b.get(i) == Some(&b'.') {
+        frac = digits(i + 1);
+        if int > 0 || frac > 0 {
+            i += 1 + frac;
+        }
+    }
+    if int == 0 && frac == 0 {
+        return None;
+    }
+    if matches!(b.get(i), Some(b'e' | b'E')) {
+        let mut j = i + 1;
+        if matches!(b.get(j), Some(b'+' | b'-')) {
+            j += 1;
+        }
+        let exp = digits(j);
+        if exp > 0 {
+            i = j + exp;
+        }
+    }
+    s[..i].parse().ok().map(|value| (value, i))
+}
+
+/// `ToUint32`: what `value >>> 0` does (modulo 2^32, NaN / Infinity are 0).
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "the value is reduced modulo 2^32 first"
+)]
+pub fn to_uint32(v: f64) -> u32 {
+    if !v.is_finite() {
+        return 0;
+    }
+    v.trunc().rem_euclid(4_294_967_296.0) as u32
+}
+
+/// `ToInt32`: what bit operations (`value & 0xff`, `value >> 8`, `value | 0`) apply.
+#[expect(
+    clippy::cast_possible_wrap,
+    reason = "ToInt32 reinterprets the 32 bits as signed"
+)]
+pub fn to_int32(v: f64) -> i32 {
+    to_uint32(v) as i32
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn type_of_and_truthiness() {
+        assert_eq!(type_of(&json!(null)), "object");
+        assert_eq!(type_of(&json!([1])), "object");
+        assert_eq!(type_of(&json!(1.5)), "number");
+        for v in [json!(null), json!(false), json!(0), json!(0.0), json!("")] {
+            assert!(!truthy(&v), "{v}");
+        }
+        for v in [
+            json!(true),
+            json!(1),
+            json!(-0.5),
+            json!("0"),
+            json!([]),
+            json!({}),
+        ] {
+            assert!(truthy(&v), "{v}");
+        }
+    }
+
+    #[test]
+    fn strict_equality_ignores_the_number_representation() {
+        assert!(strict_eq(&json!(1), &json!(1.0)));
+        assert!(!strict_eq(&json!(1), &json!("1")));
+        assert!(strict_eq(&json!("on"), &json!("on")));
+    }
+
+    #[test]
+    fn string_like_javascript() {
+        assert_eq!(string(&json!(21.0)), "21");
+        assert_eq!(string(&json!(21.5)), "21.5");
+        assert_eq!(string(&json!(-3)), "-3");
+        assert_eq!(string(&json!(0.000_000_15)), "1.5e-7");
+        assert_eq!(string(&json!(1e21)), "1e+21");
+        assert_eq!(string(&json!(true)), "true");
+        assert_eq!(string(&json!(null)), "null");
+        assert_eq!(string(&json!("a")), "a");
+        assert_eq!(string(&json!([1, null, "a", [2, 3]])), "1,,a,2,3");
+        assert_eq!(string(&json!({"a": 1})), "[object Object]");
+    }
+
+    #[test]
+    fn number_like_javascript() {
+        assert_eq!(number(&json!(null)), 0.0);
+        assert_eq!(number(&json!(true)), 1.0);
+        assert_eq!(number(&json!(" 12.5 ")), 12.5);
+        assert_eq!(number(&json!("")), 0.0);
+        assert_eq!(number(&json!("0x1F")), 31.0);
+        assert_eq!(number(&json!("-Infinity")), f64::NEG_INFINITY);
+        assert_eq!(number(&json!("1e3")), 1000.0);
+        assert_eq!(number(&json!(".5")), 0.5);
+        assert_eq!(number(&json!([])), 0.0);
+        assert_eq!(number(&json!([7])), 7.0);
+        for v in [
+            json!("12abc"),
+            json!("inf"),
+            json!("NaN"),
+            json!("-0x10"),
+            json!([1, 2]),
+            json!({}),
+        ] {
+            assert!(number(&v).is_nan(), "{v}");
+        }
+    }
+
+    #[test]
+    fn parse_float_takes_the_longest_prefix() {
+        assert_eq!(parse_float(&json!("12.5abc")), 12.5);
+        assert_eq!(parse_float(&json!("  -3e2x")), -300.0);
+        assert_eq!(parse_float(&json!("1e")), 1.0);
+        assert_eq!(parse_float(&json!("5.")), 5.0);
+        assert_eq!(parse_float(&json!(42)), 42.0);
+        assert_eq!(parse_float(&json!("Infinityx")), f64::INFINITY);
+        assert!(parse_float(&json!("abc")).is_nan());
+        assert!(
+            parse_float(&json!("0x10")) == 0.0,
+            "parseFloat stops at the x"
+        );
+        assert!(parse_float(&json!(null)).is_nan());
+    }
+
+    #[test]
+    fn int32_conversions() {
+        assert_eq!(to_uint32(-1.0), 0xffff_ffff);
+        assert_eq!(to_int32(4_294_967_295.0), -1);
+        assert_eq!(to_int32(2_147_483_648.0), -2_147_483_648);
+        assert_eq!(to_uint32(1.9), 1);
+        assert_eq!(to_int32(f64::NAN), 0);
+        assert_eq!(to_uint32(f64::INFINITY), 0);
+    }
+}

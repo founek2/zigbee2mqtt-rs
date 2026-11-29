@@ -133,13 +133,10 @@ pub fn occupancy_zone_enable(zones: u32, step: f64, merge_first_two: bool) -> Ex
                 bitmap &= !bits(zone);
             }
             Ok(SetResult {
-                actions: vec![Action::Zcl(ZclAction::Write {
-                    endpoint: None,
-                    cluster: CLUSTER.into(),
-                    attributes: vec![("0x2016".into(), Some(dt::BITMAP16), json!(bitmap & 0xffff))],
-                    manufacturer_code: None,
-                    disable_response: false,
-                })],
+                actions: vec![Action::Zcl(ZclAction::write(
+                    CLUSTER,
+                    vec![("0x2016".into(), Some(dt::BITMAP16), json!(bitmap & 0xffff))],
+                ))],
                 state: Payload::from_iter([(key.to_string(), value.clone())]),
             })
         }))),
@@ -213,15 +210,7 @@ pub fn spatial_learning() -> Extend {
                     .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX));
                 let mut payload = vec![0x00];
                 payload.extend_from_slice(&now.to_le_bytes());
-                actions.push(Action::Zcl(ZclAction::Command {
-                    endpoint: None,
-                    cluster: CLUSTER.into(),
-                    command: 0x04,
-                    cluster_specific: true,
-                    payload,
-                    manufacturer_code: None,
-                    disable_response: false,
-                }));
+                actions.push(Action::Zcl(ZclAction::command(CLUSTER, 0x04, payload)));
             }
             Ok(SetResult {
                 actions,

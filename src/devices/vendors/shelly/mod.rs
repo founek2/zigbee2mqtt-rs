@@ -94,25 +94,20 @@ fn shelly(action: ZclAction) -> Action {
 }
 
 pub(super) fn write(cluster: &str, attributes: Vec<(&str, Json)>) -> Action {
-    shelly(ZclAction::Write {
-        endpoint: Some(ENDPOINT),
-        cluster: cluster.into(),
-        attributes: attributes
-            .into_iter()
-            .map(|(a, v)| (a.to_string(), None, v))
-            .collect(),
-        manufacturer_code: None,
-        disable_response: false,
-    })
+    shelly(
+        ZclAction::write(
+            cluster,
+            attributes
+                .into_iter()
+                .map(|(a, v)| (a.to_string(), None, v))
+                .collect(),
+        )
+        .endpoint(ENDPOINT),
+    )
 }
 
 fn read(cluster: &str, attributes: &[&str]) -> Action {
-    shelly(ZclAction::Read {
-        endpoint: Some(ENDPOINT),
-        cluster: cluster.into(),
-        attributes: attributes.iter().map(|a| (*a).to_string()).collect(),
-        manufacturer_code: None,
-    })
+    shelly(ZclAction::read(cluster, attributes.iter().copied()).endpoint(ENDPOINT))
 }
 
 /// The Wi-Fi state read through the setup cluster (`refresh` without RPC reads): failures
@@ -129,6 +124,7 @@ pub(crate) fn refresh() -> Vec<Action> {
     .collect()
 }
 
-pub(crate) fn truthy(v: &Json) -> bool {
+/// `value === true || value === 1` (Shelly reports flags as booleans or numbers).
+pub(crate) fn is_true_or_one(v: &Json) -> bool {
     v.as_bool().unwrap_or_else(|| v.as_f64() == Some(1.0))
 }

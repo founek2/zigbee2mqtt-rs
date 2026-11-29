@@ -3,15 +3,18 @@
 
 use std::sync::Arc;
 
-use anyhow::{Result, anyhow};
+use anyhow::Result;
 use serde_json::{Value as Json, json};
 
 use super::switch::{
     fz_power_on_behavior_2, fz_switch_type, tz_power_on_behavior_2, tz_switch_type,
 };
-use crate::devices::converters::{command, fz, lookup, read, table};
+use crate::devices::converters::{command, fz, read};
 use crate::devices::exposes::{Expose, access, presets};
 use crate::devices::light::{LightArgs, light, map_number_range};
+use crate::devices::utils::assert_number;
+use crate::devices::utils::to_number;
+use crate::devices::utils::{get_from_lookup, table};
 use crate::devices::{
     Action, CustomAttribute, CustomCluster, Extend, FromZigbee, GetImpl, Payload, REPORT, SetImpl,
     SetResult, ToZigbee, ZclAction, number_json,
@@ -88,7 +91,7 @@ pub fn tz_do_not_disturb() -> ToZigbee {
 fn tz_color_power_on_behavior() -> ToZigbee {
     let values = table(&[("initial", 0), ("previous", 1), ("customized", 2)]);
     set_only("color_power_on_behavior", move |_, value| {
-        let v = lookup(value, &values)?
+        let v = get_from_lookup(value, &values)?
             .as_u64()
             .and_then(|v| u16::try_from(v).ok())
             .unwrap_or(0);
@@ -103,11 +106,7 @@ fn tz_color_power_on_behavior() -> ToZigbee {
     reason = "utils.toNumber then Number.toString(16) of a brightness: integral in practice"
 )]
 fn number(value: &Json, key: &str) -> Result<i64> {
-    value
-        .as_f64()
-        .or_else(|| value.as_str().and_then(|s| s.parse().ok()))
-        .map(|v| v as i64)
-        .ok_or_else(|| anyhow!("{key} must be a number, got {value}"))
+    to_number(value, Some(key)).map(|v| v as i64)
 }
 
 /// `tuya.fz.min_brightness_attribute`: the first two hex digits of genLevelCtrl `0xfc00`
@@ -137,13 +136,13 @@ fn tz_min_brightness_attribute() -> ToZigbee {
             let n = number(value, key)?;
             let min_max = i64::from_str_radix(&format!("{n:x}ff"), 16)?;
             Ok(SetResult {
-                actions: vec![Action::Zcl(ZclAction::Write {
-                    endpoint: None,
-                    cluster: "genLevelCtrl".into(),
-                    attributes: vec![("64512".into(), Some(dt::UINT16), json!(min_max))],
-                    manufacturer_code: None,
-                    disable_response: true,
-                })],
+                actions: vec![Action::Zcl(
+                    ZclAction::write(
+                        "genLevelCtrl",
+                        vec![("64512".into(), Some(dt::UINT16), json!(min_max))],
+                    )
+                    .disable_response(true),
+                )],
                 state: Payload::from_iter([("min_brightness".to_string(), json!(n))]),
             })
         }))),
@@ -163,9 +162,7 @@ fn tz_min_brightness_command() -> ToZigbee {
     ToZigbee {
         keys: vec!["min_brightness".into()],
         set: Some(SetImpl::Native(Arc::new(|key, value, _| {
-            let v = value
-                .as_f64()
-                .ok_or_else(|| anyhow!("{key} is not a number, got {value}"))?;
+            let v = assert_number(value, Some(key))?;
             Ok(SetResult {
                 actions: vec![command(
                     "lightingColorCtrl",

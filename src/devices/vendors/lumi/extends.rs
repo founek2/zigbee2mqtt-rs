@@ -11,6 +11,7 @@ use crate::devices::exposes::{Expose, access};
 use crate::devices::{
     Action, Extend, MessageType, Payload, REPORT, RespondImpl, Responder, ZclAction,
 };
+use crate::js;
 
 /// `lumiSlider()`: the Z1 Pro switches' slider (the `slider_*` actions come from `lumiAction`'s
 /// `extraActions`).
@@ -79,13 +80,14 @@ pub fn prevent_leave() -> Extend {
             if msg.data.get("252") != Some(&json!(false)) {
                 return vec![];
             }
-            vec![Action::Zcl(ZclAction::Write {
-                endpoint: Some(1),
-                cluster: "manuSpecificLumi".into(),
-                attributes: vec![("252".into(), Some(0x10), json!(true))],
-                manufacturer_code: Some(MANUFACTURER_CODE),
-                disable_response: false,
-            })]
+            vec![Action::Zcl(
+                ZclAction::write(
+                    "manuSpecificLumi",
+                    vec![("252".into(), Some(0x10), json!(true))],
+                )
+                .endpoint(1)
+                .manufacturer(MANUFACTURER_CODE),
+            )]
         })),
     };
     Extend {
@@ -137,8 +139,7 @@ pub fn knob_rotation(with_button_state: bool, pressed_endpoint: Option<u8>) -> E
             let data = &msg.data;
             let raw = data.get("570")?;
             // `msg.data[570] & ~128` / `& 128` on the 32 bit integer
-            #[expect(clippy::cast_possible_truncation, reason = "JavaScript ToInt32")]
-            let code = raw.as_f64().map_or(0, |v| v as i64 as i32);
+            let code = raw.as_f64().map_or(0, js::to_int32);
             let mut p = Payload::new();
             let action = match code & !128 {
                 1 => Some("start_rotating"),
@@ -184,13 +185,12 @@ pub fn command_mode(set_event_mode: bool) -> Extend {
     )
     .with_description("Command mode is useful for binding. Event mode is useful for processing.");
     let configure = if set_event_mode {
-        vec![Action::Zcl(ZclAction::Write {
-            endpoint: Some(1),
-            cluster: "manuSpecificLumi".into(),
-            attributes: vec![("mode".into(), None, json!(1))],
-            manufacturer_code: Some(MANUFACTURER_CODE),
-            disable_response: true,
-        })]
+        vec![Action::Zcl(
+            ZclAction::write("manuSpecificLumi", vec![("mode".into(), None, json!(1))])
+                .endpoint(1)
+                .manufacturer(MANUFACTURER_CODE)
+                .disable_response(true),
+        )]
     } else {
         vec![]
     };

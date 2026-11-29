@@ -8,9 +8,9 @@ use serde_json::{Map, Value as Json, json};
 use super::discovery::{self, Config};
 use super::{Entity, HomeAssistant, hash};
 use crate::services::DeviceIo;
-use crate::util::js_truthy;
 
 use super::mqtt::parse_discovery_topic;
+use crate::js;
 
 impl<C: DeviceIo> HomeAssistant<C> {
     pub(super) fn on_renamed(self: &Arc<Self>, ieee: &str, homeassistant_rename: bool) {
@@ -131,7 +131,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
             if self.io.definition_for(&dev).is_none() || !dev.interview_completed {
                 return;
             }
-            if options.get("homeassistant").is_some_and(|h| !js_truthy(h)) {
+            if options.get("homeassistant").is_some_and(|h| !js::truthy(h)) {
                 return;
             }
             if self.lock().get(ieee).is_some_and(|d| d.renaming) {
@@ -209,15 +209,15 @@ impl<C: DeviceIo> HomeAssistant<C> {
         let base_topic = format!("{}/{}", self.options.base_topic, self.name(entity));
         let mut state_topic = base_topic.clone();
         if let Some(postfix) = p.shift_remove("state_topic_postfix")
-            && js_truthy(&postfix)
+            && js::truthy(&postfix)
         {
-            state_topic = format!("{state_topic}/{}", js(&postfix));
+            state_topic = format!("{state_topic}/{}", js::string(&postfix));
         }
         match p.get("state_topic") {
             None => {
                 p.insert("state_topic".into(), json!(state_topic));
             }
-            Some(v) if js_truthy(v) => {
+            Some(v) if js::truthy(v) => {
                 p.insert("state_topic".into(), json!(state_topic));
             }
             Some(_) => {
@@ -225,7 +225,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
             }
         }
         for key in ["position_topic", "tilt_status_topic"] {
-            if p.get(key).is_some_and(js_truthy) {
+            if p.get(key).is_some_and(js::truthy) {
                 p.insert(key.into(), json!(state_topic));
             }
         }
@@ -242,7 +242,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
             object_id = format!("{object_id}_{}", config.object_id);
         }
         if let Some(postfix) = p.shift_remove("object_id_postfix") {
-            object_id.push_str(&js(&postfix));
+            object_id.push_str(&js::string(&postfix));
         }
         p.insert("object_id".into(), json!(object_id));
         p.insert(
@@ -260,7 +260,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
         p.insert("device".into(), device_payload.clone());
         p.insert("origin".into(), self.origin());
 
-        if p.get("availability").is_none_or(js_truthy) {
+        if p.get("availability").is_none_or(js::truthy) {
             let mut availability =
                 vec![json!({"topic": format!("{}/bridge/state", self.options.base_topic)})];
             match entity {
@@ -275,7 +275,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
                 }
             }
             let disabled = matches!(entity, Entity::Device(_))
-                && options.get("disabled").is_some_and(js_truthy);
+                && options.get("disabled").is_some_and(js::truthy);
             let template = if disabled {
                 "{{ \"offline\" }}"
             } else {
@@ -291,21 +291,21 @@ impl<C: DeviceIo> HomeAssistant<C> {
 
         let prefix = p
             .shift_remove("command_topic_prefix")
-            .filter(js_truthy)
-            .map_or(String::new(), |v| format!("{}/", js(&v)));
+            .filter(js::truthy)
+            .map_or(String::new(), |v| format!("{}/", js::string(&v)));
         let postfix = p
             .shift_remove("command_topic_postfix")
-            .filter(js_truthy)
-            .map_or(String::new(), |v| format!("/{}", js(&v)));
+            .filter(js::truthy)
+            .map_or(String::new(), |v| format!("/{}", js::string(&v)));
         let command_topic = format!("{base_topic}/{prefix}set{postfix}");
         let set_topic = |name: &str| format!("{base_topic}/{prefix}set/{name}");
         if p.get("command_topic")
-            .is_some_and(|v| js_truthy(v) && !v.is_string())
+            .is_some_and(|v| js::truthy(v) && !v.is_string())
         {
             p.insert("command_topic".into(), json!(command_topic));
         }
         let mut replace = |key: &str, value: String| {
-            if p.get(key).is_some_and(js_truthy) {
+            if p.get(key).is_some_and(js::truthy) {
                 p.insert(key.into(), json!(value));
             }
         };
@@ -336,8 +336,8 @@ impl<C: DeviceIo> HomeAssistant<C> {
             "percentage_command_topic",
             "preset_mode_command_topic",
         ] {
-            if let Some(v) = p.get(key).filter(|v| js_truthy(v)) {
-                let topic = set_topic(&js(v));
+            if let Some(v) = p.get(key).filter(|v| js::truthy(v)) {
+                let topic = set_topic(&js::string(v));
                 p.insert(key.into(), json!(topic));
             }
         }
@@ -369,14 +369,6 @@ pub(super) fn whitespace_to_underscore(s: &str) -> String {
         }
     }
     out
-}
-
-/// JavaScript template literal interpolation of a JSON value.
-pub(super) fn js(v: &Json) -> String {
-    match v {
-        Json::String(s) => s.clone(),
-        other => other.to_string(),
-    }
 }
 
 /// The `add` helper of `discover`: scalar and array values replace, `null` removes, `device`

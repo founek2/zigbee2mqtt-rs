@@ -217,12 +217,7 @@ impl<C: DeviceIo> Ota<C> {
 
     /// `swBuildId` / `dateCode` (read from the device, cached in the database).
     async fn read_build_id(&self, ieee: &str) -> Json {
-        let read = Action::Zcl(ZclAction::Read {
-            endpoint: None,
-            cluster: "genBasic".into(),
-            attributes: vec!["dateCode".into(), "swBuildId".into()],
-            manufacturer_code: None,
-        });
+        let read = Action::Zcl(ZclAction::read("genBasic", ["dateCode", "swBuildId"]));
         if self.io.execute(ieee, &read).await.is_err() {
             return json!({});
         }

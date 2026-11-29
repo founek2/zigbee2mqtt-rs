@@ -11,6 +11,7 @@ use crate::devices::exposes::{Expose, access};
 use crate::devices::{
     Action, FromZigbee, Payload, REPORT, SetImpl, SetResult, ToZigbee, ZclAction,
 };
+use crate::js;
 
 const CLUSTER: &str = "manuSpecificTuya4";
 /// `setInchingSwitch`
@@ -74,16 +75,11 @@ pub(super) fn to_zigbee() -> ToZigbee {
         keys: vec!["inching_control_set".into()],
         set: Some(SetImpl::Native(Arc::new(|key, value, _| {
             Ok(SetResult {
-                actions: vec![Action::Zcl(ZclAction::Command {
-                    endpoint: Some(1),
-                    cluster: CLUSTER.into(),
-                    command: SET_INCHING_SWITCH,
-                    cluster_specific: true,
-                    // `Buffer.from(base64String)`: the characters of the base64 text
-                    payload: encode(value).into_bytes(),
-                    manufacturer_code: None,
-                    disable_response: false,
-                })],
+                // `Buffer.from(base64String)`: the characters of the base64 text
+                actions: vec![Action::Zcl(
+                    ZclAction::command(CLUSTER, SET_INCHING_SWITCH, encode(value).into_bytes())
+                        .endpoint(1),
+                )],
                 state: Payload::from_iter([(key.to_string(), value.clone())]),
             })
         }))),
@@ -119,10 +115,7 @@ fn encode(value: &Json) -> String {
 
 /// `Number.parseInt(String(v), 10)` (NaN as 0, as `Buffer.from` stores it).
 fn parse_int(v: &Json) -> i64 {
-    let s = match v {
-        Json::String(s) => s.clone(),
-        other => other.to_string(),
-    };
+    let s = js::string(v);
     let s = s.trim_start();
     let end = s
         .char_indices()

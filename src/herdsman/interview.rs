@@ -225,12 +225,10 @@ impl Controller {
                 "swBuildId",
             ][..],
         ] {
-            let action = Action::Zcl(ZclAction::Read {
-                endpoint: Some(basic_ep),
-                cluster: "genBasic".into(),
-                attributes: attrs.iter().map(|a| (*a).to_string()).collect(),
-                manufacturer_code: None,
-            });
+            let action = Action::Zcl(
+                ZclAction::read("genBasic", attrs.iter().map(|a| (*a).to_string()))
+                    .endpoint(basic_ep),
+            );
             if let Err(e) = self.execute(ieee, &action).await {
                 tracing::debug!("{ieee}: reading {attrs:?} failed: {e}");
             }
@@ -263,13 +261,13 @@ impl Controller {
             .find(|e| e.input_clusters.contains(&IAS_ZONE))
             .map(|e| e.endpoint)
         {
-            let write = Action::Zcl(ZclAction::Write {
-                endpoint: Some(ep),
-                cluster: "ssIasZone".into(),
-                attributes: vec![("iasCieAddr".into(), None, json!(self.network.ieee))],
-                manufacturer_code: None,
-                disable_response: false,
-            });
+            let write = Action::Zcl(
+                ZclAction::write(
+                    "ssIasZone",
+                    vec![("iasCieAddr".into(), None, json!(self.network.ieee))],
+                )
+                .endpoint(ep),
+            );
             self.execute(ieee, &write)
                 .await
                 .context("IAS CIE address")?;

@@ -5,6 +5,7 @@ use std::sync::Arc;
 use serde_json::{Map, Value as Json, json};
 
 use crate::devices::exposes::{Expose, access};
+use crate::devices::utils::assert_string;
 use crate::devices::vendors::shelly::inputs::{WRITE_ONLY, require_rpc_endpoint};
 use crate::devices::vendors::shelly::rpc::{
     defined, object, or_zero, percentage, rpc_send, tz_rpc, validate_time,
@@ -168,9 +169,7 @@ pub(crate) fn powerstrip_power_on_behavior(
     to_zigbee.push(ToZigbee {
         keys: vec!["power_on_behavior".into()],
         set: Some(SetImpl::Native(Arc::new(|key, value, meta| {
-            let Some(v) = value.as_str() else {
-                anyhow::bail!("'{key}' is not a string, got '{value}'");
-            };
+            let v = assert_string(value, Some(key))?;
             let Some(name) = meta.endpoint_name else {
                 anyhow::bail!("'endpoint_name' is not a string, got 'undefined'");
             };

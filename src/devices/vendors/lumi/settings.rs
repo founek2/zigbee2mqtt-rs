@@ -3,59 +3,33 @@
 
 use std::sync::Arc;
 
-use anyhow::{Result, bail};
+use anyhow::Result;
 use serde_json::{Value as Json, json};
 
 use super::MANUFACTURER_CODE;
+use crate::devices::utils::assert_number;
+use crate::devices::utils::assert_string;
+use crate::devices::utils::get_from_lookup;
 use crate::devices::{Action, Extend, GetImpl, Payload, SetImpl, SetResult, ToZigbee, ZclAction};
+use crate::js;
 
 /// `entity.write("manuSpecificLumi", {attr: {value, type}}, manufacturerOptions.lumi)`
 pub(crate) fn lumi_write(attribute: u16, data_type: u8, value: Json) -> Action {
-    Action::Zcl(ZclAction::Write {
-        endpoint: None,
-        cluster: "manuSpecificLumi".into(),
-        attributes: vec![(attribute.to_string(), Some(data_type), value)],
-        manufacturer_code: Some(MANUFACTURER_CODE),
-        disable_response: false,
-    })
+    Action::Zcl(
+        ZclAction::write(
+            "manuSpecificLumi",
+            vec![(attribute.to_string(), Some(data_type), value)],
+        )
+        .manufacturer(MANUFACTURER_CODE),
+    )
 }
 
 /// `entity.read("manuSpecificLumi", [attr], manufacturerOptions.lumi)`
 pub(crate) fn lumi_read(attribute: u16) -> Action {
-    Action::Zcl(ZclAction::Read {
-        endpoint: None,
-        cluster: "manuSpecificLumi".into(),
-        attributes: vec![attribute.to_string()],
-        manufacturer_code: Some(MANUFACTURER_CODE),
-    })
-}
-
-fn js_type(v: &Json) -> &'static str {
-    match v {
-        Json::Number(_) => "number",
-        Json::String(_) => "string",
-        Json::Bool(_) => "boolean",
-        _ => "object",
-    }
-}
-
-fn js_display(v: &Json) -> String {
-    match v {
-        Json::String(s) => s.clone(),
-        other => other.to_string(),
-    }
-}
-
-/// `utils.assertNumber(value, key)`
-fn assert_number(value: &Json, key: &str) -> Result<f64> {
-    match value.as_f64() {
-        Some(n) => Ok(n),
-        None => bail!(
-            "'{key}' is not a number, got {} ({})",
-            js_type(value),
-            js_display(value)
-        ),
-    }
+    Action::Zcl(
+        ZclAction::read("manuSpecificLumi", vec![attribute.to_string()])
+            .manufacturer(MANUFACTURER_CODE),
+    )
 }
 
 /// A Lumi setting: `set` turns the value into the written value and the published state.
@@ -84,7 +58,7 @@ fn setting(
 /// `lumi_detection_interval` (0x0102)
 pub fn tz_detection_interval() -> ToZigbee {
     setting("detection_interval", 0x0102, 0x20, |key, value| {
-        let v = assert_number(value, key)?;
+        let v = assert_number(value, Some(key))?;
         Ok((value.clone(), crate::devices::number_json(v)))
     })
 }
@@ -92,7 +66,7 @@ pub fn tz_detection_interval() -> ToZigbee {
 /// `lumi_detection_period` (0x0000, uint16)
 pub fn tz_detection_period() -> ToZigbee {
     setting("detection_period", 0x0000, 0x21, |key, value| {
-        let v = assert_number(value, key)?;
+        let v = assert_number(value, Some(key))?;
         Ok((value.clone(), crate::devices::number_json(v)))
     })
 }
@@ -100,20 +74,9 @@ pub fn tz_detection_period() -> ToZigbee {
 /// `lumi_motion_sensitivity` (0x010C): low / medium / high
 pub fn tz_motion_sensitivity() -> ToZigbee {
     setting("motion_sensitivity", 0x010c, 0x20, |key, value| {
-        let Some(s) = value.as_str() else {
-            bail!(
-                "'{key}' is not a string, got {} ({})",
-                js_type(value),
-                js_display(value)
-            );
-        };
+        let s = assert_string(value, Some(key))?;
         let s = s.to_lowercase();
-        let code = match s.as_str() {
-            "low" => 1,
-            "medium" => 2,
-            "high" => 3,
-            _ => bail!("Key '{s}' not found in: [low, medium, high]"),
-        };
+        let code = *get_from_lookup(&json!(s), &[("low", 1), ("medium", 2), ("high", 3)])?;
         Ok((json!(code), json!(s)))
     })
 }
@@ -121,7 +84,7 @@ pub fn tz_motion_sensitivity() -> ToZigbee {
 /// `lumi_trigger_indicator` (0x0152): the blue LED blinks on motion
 pub fn tz_trigger_indicator() -> ToZigbee {
     setting("trigger_indicator", 0x0152, 0x20, |_, value| {
-        let on = crate::util::js_truthy(value);
+        let on = js::truthy(value);
         Ok((json!(u8::from(on)), value.clone()))
     })
 }
@@ -138,11 +101,7 @@ pub fn tz_click_mode() -> ToZigbee {
     ToZigbee {
         keys: vec!["click_mode".into()],
         set: Some(SetImpl::Native(Arc::new(|key, value, meta| {
-            let code = match value.as_str() {
-                Some("fast") => 1,
-                Some("multi") => 2,
-                _ => bail!("Key '{}' not found in: [fast, multi]", js_display(value)),
-            };
+            let code = *get_from_lookup(value, &[("fast", 1), ("multi", 2)])?;
             Ok(SetResult {
                 actions: vec![lumi_write(attribute(meta.model), 0x20, json!(code))],
                 state: Payload::from_iter([(key.to_string(), value.clone())]),
@@ -161,37 +120,24 @@ pub fn tz_operation_mode_opple() -> ToZigbee {
     ToZigbee {
         keys: vec!["operation_mode".into()],
         set: Some(SetImpl::Native(Arc::new(|key, value, _| {
-            let Some(s) = value.as_str() else {
-                bail!(
-                    "Value is not a string, got {} ({})",
-                    js_type(value),
-                    js_display(value)
-                );
-            };
+            let s = assert_string(value, None)?;
             let mode = s.to_lowercase();
-            let code = match mode.as_str() {
-                "command" => 0,
-                "event" => 1,
-                _ => bail!("Key '{mode}' not found in: [command, event]"),
-            };
+            let code = *get_from_lookup(&json!(mode), &[("command", 0), ("event", 1)])?;
             Ok(SetResult {
-                actions: vec![Action::Zcl(ZclAction::Write {
-                    endpoint: Some(1),
-                    cluster: "manuSpecificLumi".into(),
-                    attributes: vec![("mode".into(), None, json!(code))],
-                    manufacturer_code: Some(MANUFACTURER_CODE),
-                    disable_response: false,
-                })],
+                actions: vec![Action::Zcl(
+                    ZclAction::write("manuSpecificLumi", vec![("mode".into(), None, json!(code))])
+                        .endpoint(1)
+                        .manufacturer(MANUFACTURER_CODE),
+                )],
                 state: Payload::from_iter([(key.to_string(), json!(mode))]),
             })
         }))),
         get: Some(GetImpl::Native(Arc::new(|_, _| {
-            Ok(vec![Action::Zcl(ZclAction::Read {
-                endpoint: Some(1),
-                cluster: "manuSpecificLumi".into(),
-                attributes: vec!["mode".into()],
-                manufacturer_code: Some(MANUFACTURER_CODE),
-            })])
+            Ok(vec![Action::Zcl(
+                ZclAction::read("manuSpecificLumi", ["mode"])
+                    .endpoint(1)
+                    .manufacturer(MANUFACTURER_CODE),
+            )])
         }))),
         ..Default::default()
     }

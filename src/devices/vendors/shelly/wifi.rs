@@ -10,7 +10,7 @@ use crate::devices::{Extend, GetImpl, Payload, SetImpl, SetResult, ToZigbee};
 
 use super::write;
 use crate::devices::REPORT;
-use crate::devices::vendors::shelly::{WIFI_CLUSTER, refresh, truthy};
+use crate::devices::vendors::shelly::{WIFI_CLUSTER, is_true_or_one, refresh};
 
 /// `shellyModernExtend.shellyWiFiSetup()`
 pub fn wifi_setup() -> Extend {
@@ -83,10 +83,10 @@ pub fn wifi_setup() -> Extend {
                 state.insert("ip_address".into(), v.clone());
             }
             if let Some(v) = d.get("dhcp") {
-                state.insert("dhcp_enabled".into(), json!(truthy(v)));
+                state.insert("dhcp_enabled".into(), json!(is_true_or_one(v)));
             }
             if let Some(v) = d.get("enabled") {
-                wifi.insert("enabled".into(), json!(truthy(v)));
+                wifi.insert("enabled".into(), json!(is_true_or_one(v)));
             }
             if let Some(reported) = d
                 .get("ssid")

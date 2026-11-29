@@ -9,6 +9,7 @@ use crate::devices::command_types;
 use crate::devices::converters::{cached, fz, num};
 use crate::devices::exposes::presets;
 use crate::devices::{FromZigbee, Payload, number_json};
+use crate::js;
 
 pub fn fz_on_off() -> FromZigbee {
     fz(
@@ -393,18 +394,14 @@ pub fn fz_ias_alarm_1_report(property: &'static str, invert: bool) -> FromZigbee
     )
 }
 
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    reason = "JavaScript bitwise operators on a 16 bit zone status"
-)]
 fn ias_alarm_1_payload(
     status: f64,
     property: &str,
     invert: bool,
     name: impl Fn(&str) -> String,
 ) -> Payload {
-    let bits = status as i64 as u32;
+    // JavaScript bitwise operators on a 16 bit zone status
+    let bits = js::to_uint32(status);
     Payload::from_iter([
         (name(property), json!((bits & 1 != 0) != invert)),
         (name("tamper"), json!(bits & 1 << 2 != 0)),

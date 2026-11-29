@@ -7,6 +7,7 @@ use serde_json::{Value as Json, json};
 
 use crate::devices::converters::fz;
 use crate::devices::exposes::{Expose, access};
+use crate::devices::utils::get_from_lookup_by_value;
 use crate::devices::{Extend, Payload, REPORT};
 
 pub struct ActionLookupArgs {
@@ -20,17 +21,6 @@ pub struct ActionLookupArgs {
     /// `buttonLookup`: `(button, endpoint ID)`, appended to the action
     pub button_lookup: Option<Vec<(String, Json)>>,
     pub extra_actions: Vec<String>,
-}
-
-/// `utils.getFromLookupByValue(value, lookup)`: the name whose value is `===` the value.
-fn by_value(value: &Json, lookup: &[(String, Json)]) -> Option<String> {
-    lookup
-        .iter()
-        .find(|(_, v)| match (v, value) {
-            (Json::Number(a), Json::Number(b)) => a.as_f64() == b.as_f64(),
-            (a, b) => a == b,
-        })
-        .map(|(k, _)| k.clone())
 }
 
 /// `m.actionEnumLookup(args)`
@@ -62,12 +52,12 @@ pub fn action_enum_lookup(args: ActionLookupArgs) -> Extend {
         Arc::new(move |msg, meta| {
             let raw = msg.data.get(&attribute)?;
             // a value missing from the lookup throws in herdsman: nothing is published
-            let mut value = by_value(raw, &lookup)?;
+            let mut value = get_from_lookup_by_value(raw, &lookup)?.clone();
             if endpoint_names.is_some() {
                 value = meta.postfix(&value, msg);
             }
             if let Some(buttons) = &button_lookup {
-                let button = by_value(&json!(msg.endpoint), buttons)?;
+                let button = get_from_lookup_by_value(&json!(msg.endpoint), buttons)?.clone();
                 value = format!("{value}_{button}");
             }
             Some(Payload::from_iter([("action".into(), json!(value))]))

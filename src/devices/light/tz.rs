@@ -17,8 +17,11 @@ use super::{
     LightMeta, MOVE_TO_LEVEL, MOVE_TO_LEVEL_WITH_ON_OFF, level_command, memory, state_str,
     transition, with_options,
 };
-use crate::devices::converters::{command, lookup, on_off_set, read};
+use crate::devices::converters::{command, on_off_set, read};
 use crate::devices::exposes::{Expose, presets};
+use crate::devices::utils;
+use crate::devices::utils::assert_string;
+use crate::devices::utils::get_from_lookup;
 use crate::devices::{
     Action, DeviceCondition, GetImpl, Meta, Payload, SetImpl, SetResult, ToZigbee, ZclAction,
     number_json,
@@ -323,13 +326,6 @@ pub(crate) fn set_only(
     }
 }
 
-fn number(value: &Json, key: &str) -> Result<f64> {
-    value
-        .as_f64()
-        .or_else(|| value.as_str().and_then(|s| s.parse().ok()))
-        .ok_or_else(|| anyhow!("{key} must be a number, got {value}"))
-}
-
 /// `tz.light_brightness_move`
 pub(crate) fn tz_brightness_move() -> ToZigbee {
     set_only(
@@ -352,7 +348,7 @@ pub(crate) fn tz_brightness_move() -> ToZigbee {
                     state: Payload::new(),
                 });
             }
-            let v = number(value, key)?;
+            let v = utils::number(value, Some(key))?;
             let id = if key.ends_with("onoff") { 0x05 } else { 0x01 };
             let payload = with_options(vec![if v > 0.0 { 0 } else { 1 }, v.abs().min(255.0) as u8]);
             Ok(SetResult {
@@ -370,7 +366,7 @@ pub(crate) fn tz_brightness_step(lm: LightMeta) -> ToZigbee {
         vec![presets::transition()],
         move |key, value, meta| {
             let on_off = key.ends_with("_onoff");
-            let v = number(value, key)?;
+            let v = utils::number(value, Some(key))?;
             let (transtime, _) = transition(meta)?;
             let mut p = vec![if v > 0.0 { 0 } else { 1 }, v.abs().min(255.0) as u8];
             p.extend_from_slice(&transtime.to_le_bytes());
@@ -417,7 +413,7 @@ fn colortemp_set(key: &str, value: &Json, meta: &Meta) -> Result<SetResult> {
     let range = color_temp_range(meta);
     let mut value = value.clone();
     if key == "color_temp_percent" {
-        let v = number(&value, key)?;
+        let v = utils::number(&value, Some(key))?;
         value = json!(
             map_number_range(
                 v,
@@ -447,7 +443,7 @@ fn colortemp_set(key: &str, value: &Json, meta: &Meta) -> Result<SetResult> {
             );
         }
     }
-    let v = clamp_color_temp(number(&value, key)?, range);
+    let v = clamp_color_temp(utils::number(&value, Some(key))?, range);
     let (transtime, _) = transition(meta)?;
     let mut p = (v as u16).to_le_bytes().to_vec();
     p.extend_from_slice(&transtime.to_le_bytes());
@@ -596,12 +592,7 @@ fn color_attributes(lm: LightMeta, meta: &Meta, extra: &[&str]) -> Vec<String> {
 }
 
 fn read_owned(cluster: &str, attributes: Vec<String>) -> Action {
-    Action::Zcl(ZclAction::Read {
-        endpoint: None,
-        cluster: cluster.into(),
-        attributes,
-        manufacturer_code: None,
-    })
+    Action::Zcl(ZclAction::read(cluster, attributes))
 }
 
 /// `tz.light_color_colortemp` / `tz.light_colortemp` / `tz.light_color`
@@ -692,7 +683,7 @@ pub(crate) fn tz_colortemp_move() -> ToZigbee {
                     .message
                     .get("rate")
                     .filter(|v| !v.is_null())
-                    .map_or(Ok(55.0), |r| number(r, "rate"))?;
+                    .map_or(Ok(55.0), |r| utils::number(r, Some("rate")))?;
                 match s.to_lowercase().as_str() {
                     "stop" | "release" | "0" => (1.0, 0),
                     "up" | "1" => (rate, 1),
@@ -712,12 +703,12 @@ pub(crate) fn tz_colortemp_move() -> ToZigbee {
                     .get("rate")
                     .filter(|v| !v.is_null())
                     .ok_or_else(|| anyhow!("{key}: object must contain 'rate' property"))?;
-                let r = number(r, &format!("{key}.rate"))?;
+                let r = utils::number(r, Some(&format!("{key}.rate")))?;
                 if let Some(m) = value.get("minimum").filter(|v| !v.is_null()) {
-                    minimum = number(m, &format!("{key}.minimum"))?;
+                    minimum = utils::number(m, Some(&format!("{key}.minimum")))?;
                 }
                 if let Some(m) = value.get("maximum").filter(|v| !v.is_null()) {
-                    maximum = number(m, &format!("{key}.maximum"))?;
+                    maximum = utils::number(m, Some(&format!("{key}.maximum")))?;
                 }
                 if minimum >= maximum {
                     bail!("{key}: minimum ({minimum}) must be less than maximum ({maximum})");
@@ -760,7 +751,7 @@ pub(crate) fn tz_colortemp_step() -> ToZigbee {
         &["color_temp_step"],
         vec![presets::transition()],
         |key, value, meta| {
-            let v = number(value, key)?;
+            let v = utils::number(value, Some(key))?;
             let (transtime, _) = transition(meta)?;
             let mut p = vec![if v > 0.0 { 1 } else { 3 }];
             p.extend_from_slice(&(v.abs() as u16).to_le_bytes());
@@ -801,7 +792,7 @@ pub(crate) fn tz_colortemp_startup() -> ToZigbee {
             };
             let mut v = match value.as_str().and_then(preset) {
                 Some(p) => p,
-                None => number(value, key)?,
+                None => utils::number(value, Some(key))?,
             };
             if v != 65535.0 {
                 v = clamp_color_temp(v, range);
@@ -831,7 +822,7 @@ fn hue_saturation_move(key: &str, value: &Json) -> Result<Vec<Action>> {
     let (rate, movemode) = if stop {
         (1.0, 0)
     } else {
-        let v = number(value, key)?;
+        let v = utils::number(value, Some(key))?;
         (v.abs(), if v > 0.0 { 1 } else { 3 })
     };
     let mut actions = vec![command(
@@ -868,7 +859,7 @@ pub(crate) fn tz_hue_saturation_step() -> ToZigbee {
         &["hue_step", "saturation_step"],
         vec![presets::transition()],
         |key, value, meta| {
-            let v = number(value, key)?;
+            let v = utils::number(value, Some(key))?;
             let hue = key == "hue_step";
             let (transtime, _) = transition(meta)?;
             let p = vec![
@@ -905,17 +896,14 @@ pub(crate) fn tz_effect() -> ToZigbee {
         if key != "effect" {
             bail!("'{key}' is deprecated and not supported");
         }
-        let v = value
-            .as_str()
-            .ok_or_else(|| anyhow!("'{key}' must be a string"))?
-            .to_lowercase();
+        let v = assert_string(value, Some(key))?.to_lowercase();
         let actions = match v.as_str() {
             "colorloop" => {
                 let t = meta
                     .message
                     .get("transition")
                     .filter(|v| !v.is_null())
-                    .map_or(Ok(15.0), |t| number(t, "transition"))?;
+                    .map_or(Ok(15.0), |t| utils::number(t, Some("transition")))?;
                 let speed = (255.0 / t).round().clamp(1.0, 255.0);
                 hue_saturation_move("hue_move", &json!(speed))?
             }
@@ -932,7 +920,7 @@ pub(crate) fn tz_effect() -> ToZigbee {
                 .iter()
                 .map(|(k, v)| ((*k).to_string(), json!(v)))
                 .collect();
-                let id = lookup(&json!(v), &table)?
+                let id = get_from_lookup(&json!(v), &table)?
                     .as_u64()
                     .and_then(|i| u8::try_from(i).ok())
                     .unwrap_or(0);

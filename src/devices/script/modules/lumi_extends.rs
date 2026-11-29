@@ -373,13 +373,13 @@ pub(super) fn register(m: &mut Module) {
     FuncRegistration::new("set_event_mode").set_into_module(m, || -> Extend {
         Extend {
             configure: vec![crate::devices::Action::Zcl(
-                crate::devices::ZclAction::Write {
-                    endpoint: Some(1),
-                    cluster: "manuSpecificLumi".into(),
-                    attributes: vec![("mode".into(), None, json!(1))],
-                    manufacturer_code: Some(MANUFACTURER_CODE),
-                    disable_response: true,
-                },
+                crate::devices::ZclAction::write(
+                    "manuSpecificLumi",
+                    vec![("mode".into(), None, json!(1))],
+                )
+                .endpoint(1)
+                .manufacturer(MANUFACTURER_CODE)
+                .disable_response(true),
             )],
             ..Default::default()
         }

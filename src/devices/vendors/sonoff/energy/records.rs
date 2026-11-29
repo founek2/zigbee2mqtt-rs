@@ -16,10 +16,11 @@ use crate::devices::{
 };
 
 use crate::devices::vendors::sonoff::CLUSTER;
-use crate::devices::vendors::sonoff::energy::consumption::{add_months, local_offset_now};
+use crate::devices::vendors::sonoff::energy::consumption::add_months;
 use crate::devices::vendors::sonoff::helpers::{
     command, not_object, parse_raw_command, state, u16_le, u32_le,
 };
+use crate::util::local_utc_offset_secs;
 
 const RECORD_TYPES: [&str; 4] = ["hour", "day", "month", "year"];
 
@@ -452,7 +453,7 @@ pub fn read_record_with_multi_consumption(with_cost: bool) -> Extend {
                 let read = RecordRead {
                     kind: kind.to_string(),
                     sub,
-                    offset: local_offset_now(),
+                    offset: local_utc_offset_secs(),
                     flag,
                     // full history pages need both times 0xffffffff
                     start: READ_ALL,

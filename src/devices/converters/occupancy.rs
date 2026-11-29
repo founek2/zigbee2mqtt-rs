@@ -8,6 +8,7 @@ use serde_json::{Value as Json, json};
 use crate::devices::converters::{fz, num};
 use crate::devices::exposes::presets;
 use crate::devices::{Action, Extend, Meta, Payload, REPORT, RespondImpl, Responder};
+use crate::js;
 
 /// `Number(value)` of an option: a number, or a numeric string.
 pub(crate) fn option_number(meta: &Meta, key: &str) -> Option<f64> {
@@ -39,7 +40,7 @@ pub(crate) fn occupancy_timers(meta: &Meta, endpoint: u8, timeout_secs: f64) -> 
     if let Some(since) = meta
         .options
         .get("no_occupancy_since")
-        .filter(|v| crate::util::js_truthy(v))
+        .filter(|v| js::truthy(v))
     {
         let key = format!("no_occupancy_since_{endpoint}");
         actions.push(Action::CancelTimers { key: key.clone() });

@@ -4,9 +4,9 @@ use serde_json::{Map, Value as Json, json};
 
 use super::{Entity, HomeAssistant};
 use crate::services::DeviceIo;
-use crate::util::js_truthy;
 
 use super::mqtt::parse_discovery_topic;
+use crate::js;
 
 impl<C: DeviceIo> HomeAssistant<C> {
     /// `onPublishEntityState`
@@ -49,7 +49,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
                 );
             }
         }
-        let Some(action) = message.get("action").filter(|a| js_truthy(a)) else {
+        let Some(action) = message.get("action").filter(|a| js::truthy(a)) else {
             return;
         };
         // an empty action afterwards lets Home Assistant automations use the legacy sensor
@@ -62,10 +62,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
             .device(ieee)
             .is_some_and(|d| self.io.definition_for(&d).is_some());
         if has_definition {
-            let value = match action {
-                Json::String(s) => s.clone(),
-                other => other.to_string(),
-            };
+            let value = js::string(action);
             self.publish_device_trigger(ieee, "action", &value, false);
             self.bus.publish(&format!("{name}/action"), value, false);
         }

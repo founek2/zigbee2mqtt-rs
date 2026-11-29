@@ -100,12 +100,7 @@ fn ping_action(dev: &DeviceRecord) -> Action {
     let endpoint = dev
         .endpoint_with_input_cluster(0x0000)
         .or_else(|| dev.ep_list.first().copied());
-    Action::Zcl(ZclAction::Read {
-        endpoint,
-        cluster: "genBasic".into(),
-        attributes: vec!["zclVersion".into()],
-        manufacturer_code: None,
-    })
+    Action::Zcl(ZclAction::read("genBasic", ["zclVersion"]).endpoint(endpoint))
 }
 
 impl<C: DeviceIo> Availability<C> {

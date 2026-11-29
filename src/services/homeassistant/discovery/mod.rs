@@ -27,7 +27,8 @@ use std::sync::OnceLock;
 
 use serde_json::{Map, Value as Json, json};
 
-use crate::util::{capitalize, js_truthy};
+use crate::js;
+use crate::util::capitalize;
 
 pub(crate) const ACCESS_STATE: i64 = 0b001;
 
@@ -157,14 +158,6 @@ pub(crate) fn values(e: &Json) -> Vec<Json> {
         .and_then(Json::as_array)
         .cloned()
         .unwrap_or_default()
-}
-
-/// JavaScript `String(value)`
-pub(crate) fn js_string(v: &Json) -> String {
-    match v {
-        Json::String(s) => s.clone(),
-        other => other.to_string(),
-    }
 }
 
 /// `featurePropertyWithoutEndpoint`
@@ -300,9 +293,9 @@ fn apply_expose_metadata(e: &mut Config, ha: Option<&Json>) {
     }
 }
 
-/// [`js_truthy`] of an optional value (missing is false).
+/// [`js::truthy`] of an optional value (missing is false).
 pub(crate) fn is_truthy(v: Option<&Json>) -> bool {
-    v.is_some_and(js_truthy)
+    v.is_some_and(js::truthy)
 }
 
 #[cfg(test)]

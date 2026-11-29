@@ -8,26 +8,11 @@ use serde_json::{Value as Json, json};
 
 use super::MANUFACTURER_CODE;
 use super::settings::{lumi_read, lumi_write};
+use crate::devices::utils::assert_number;
+use crate::devices::utils::assert_string;
+use crate::devices::utils::get_from_lookup;
 use crate::devices::{Action, GetImpl, Payload, SetImpl, SetResult, ToZigbee, ZclAction};
-
-/// `utils.getFromLookup(value, lookup)` for a lookup with names as keys.
-pub(super) fn lookup_name(value: &Json, table: &[(&str, i64)]) -> Result<i64> {
-    let found = match value {
-        Json::String(s) => [s.clone(), s.to_lowercase(), s.to_uppercase()]
-            .iter()
-            .find_map(|k| table.iter().find(|(n, _)| n == k).map(|(_, v)| *v)),
-        Json::Number(_) => None,
-        Json::Bool(_) => bail!("Expected string or number, got: boolean"),
-        _ => bail!("Expected string or number, got: object"),
-    };
-    found.ok_or_else(|| {
-        let keys: Vec<&str> = table.iter().map(|(k, _)| *k).collect();
-        let v = value
-            .as_str()
-            .map_or_else(|| value.to_string(), str::to_string);
-        anyhow::anyhow!("Key '{v}' not found in: [{}]", keys.join(", "))
-    })
-}
+use crate::js;
 
 /// `isObject(value) && value.state != null ? value.state : value`
 fn state_or_value(value: &Json) -> &Json {
@@ -35,22 +20,17 @@ fn state_or_value(value: &Json) -> &Json {
 }
 
 fn read_no_code(attribute: u16) -> Action {
-    Action::Zcl(ZclAction::Read {
-        endpoint: None,
-        cluster: "manuSpecificLumi".into(),
-        attributes: vec![attribute.to_string()],
-        manufacturer_code: None,
-    })
+    Action::Zcl(ZclAction::read(
+        "manuSpecificLumi",
+        vec![attribute.to_string()],
+    ))
 }
 
 fn write_basic_fff0(bytes: &[u8]) -> Action {
-    Action::Zcl(ZclAction::Write {
-        endpoint: None,
-        cluster: "genBasic".into(),
-        attributes: vec![("65520".into(), Some(0x41), json!(bytes))],
-        manufacturer_code: Some(MANUFACTURER_CODE),
-        disable_response: false,
-    })
+    Action::Zcl(
+        ZclAction::write("genBasic", vec![("65520".into(), Some(0x41), json!(bytes))])
+            .manufacturer(MANUFACTURER_CODE),
+    )
 }
 
 fn state(key: &str, value: &Json) -> Payload {
@@ -63,7 +43,7 @@ pub fn tz_switch_operation_mode_opple() -> ToZigbee {
         keys: vec!["operation_mode".into()],
         set: Some(SetImpl::Native(Arc::new(|_, value, _| {
             let target = state_or_value(value);
-            let code = lookup_name(target, &[("control_relay", 1), ("decoupled", 0)])?;
+            let code = *get_from_lookup(target, &[("control_relay", 1), ("decoupled", 0)])?;
             Ok(SetResult {
                 actions: vec![lumi_write(0x0200, 0x20, json!(code))],
                 state: Payload::new(),
@@ -131,7 +111,7 @@ const OUTAGE_MEMORY_0201: &[&str] = &[
 const Z1: &[&str] = &["ZNQBKG38LM", "ZNQBKG39LM", "ZNQBKG40LM", "ZNQBKG41LM"];
 
 fn outage_memory_set(model: &str, value: &Json) -> Result<Vec<Action>> {
-    let on = crate::util::js_truthy(value);
+    let on = js::truthy(value);
     Ok(if OUTAGE_MEMORY_0201.contains(&model) {
         vec![lumi_write(0x0201, 0x10, json!(u8::from(on)))]
     } else if ["ZNCZ02LM", "QBCZ11LM", "LLKZMK11LM", "QBKG11LM"].contains(&model) {
@@ -161,7 +141,7 @@ fn outage_memory_set(model: &str, value: &Json) -> Result<Vec<Action>> {
             ("electric_appliances_off", 2),
             ("inverted", 3),
         ];
-        let code = lookup_name(state_or_value(value), &table)?;
+        let code = *get_from_lookup(state_or_value(value), &table)?;
         vec![lumi_write(0x0517, 0x20, json!(code))]
     } else {
         bail!("Not supported")
@@ -201,7 +181,7 @@ pub fn tz_flip_indicator_light() -> ToZigbee {
     ToZigbee {
         keys: vec!["flip_indicator_light".into()],
         set: Some(SetImpl::Native(Arc::new(|key, value, _| {
-            let code = lookup_name(value, &[("OFF", 0), ("ON", 1)])?;
+            let code = *get_from_lookup(value, &[("OFF", 0), ("ON", 1)])?;
             Ok(SetResult {
                 actions: vec![lumi_write(0x00f0, 0x20, json!(code))],
                 state: state(key, value),
@@ -256,7 +236,7 @@ pub fn tz_led_disabled_night() -> ToZigbee {
     ToZigbee {
         keys: vec!["led_disabled_night".into()],
         set: Some(SetImpl::Native(Arc::new(|key, value, meta| {
-            let on = crate::util::js_truthy(value);
+            let on = js::truthy(value);
             let actions = if LED_NIGHT_0203.contains(&meta.model) {
                 vec![lumi_write(0x0203, 0x10, json!(u8::from(on)))]
             } else if meta.model == "ZNCZ11LM" {
@@ -289,7 +269,7 @@ pub fn tz_switch_mode_switch() -> ToZigbee {
     ToZigbee {
         keys: vec!["mode_switch".into()],
         set: Some(SetImpl::Native(Arc::new(|key, value, _| {
-            let code = lookup_name(value, &[("anti_flicker_mode", 4), ("quick_mode", 1)])?;
+            let code = *get_from_lookup(value, &[("anti_flicker_mode", 4), ("quick_mode", 1)])?;
             Ok(SetResult {
                 actions: vec![lumi_write(0x0004, 0x21, json!(code))],
                 state: state(key, value),
@@ -314,12 +294,9 @@ pub fn tz_power() -> ToZigbee {
                     .endpoint(*id)
                     .is_some_and(|e| e.in_cluster_list.contains(&0x000c))
             });
-            Ok(vec![Action::Zcl(ZclAction::Read {
-                endpoint,
-                cluster: "genAnalogInput".into(),
-                attributes: vec!["presentValue".into()],
-                manufacturer_code: None,
-            })])
+            Ok(vec![Action::Zcl(
+                ZclAction::read("genAnalogInput", ["presentValue"]).endpoint(endpoint),
+            )])
         }))),
         ..Default::default()
     }
@@ -334,7 +311,7 @@ fn name_setting(
     ToZigbee {
         keys: vec![key.into()],
         set: Some(SetImpl::Native(Arc::new(move |key, value, _| {
-            let code = lookup_name(value, table)?;
+            let code = *get_from_lookup(value, table)?;
             Ok(SetResult {
                 actions: vec![lumi_write(attribute, 0x20, json!(code))],
                 state: state(key, value),
@@ -366,9 +343,7 @@ pub fn tz_overload_protection() -> ToZigbee {
     ToZigbee {
         keys: vec!["overload_protection".into()],
         set: Some(SetImpl::Native(Arc::new(|key, value, _| {
-            let Some(v) = value.as_f64() else {
-                bail!("'{key}' is not a number, got {value}");
-            };
+            let v = assert_number(value, Some(key))?;
             Ok(SetResult {
                 actions: vec![lumi_write(0x020b, 0x39, value.clone())],
                 state: state(key, &crate::devices::number_json(v)),
@@ -387,7 +362,7 @@ pub fn tz_auto_off() -> ToZigbee {
     ToZigbee {
         keys: vec!["auto_off".into()],
         set: Some(SetImpl::Native(Arc::new(|key, value, meta| {
-            let on = crate::util::js_truthy(value);
+            let on = js::truthy(value);
             let actions = if MODELS.contains(&meta.model) {
                 vec![lumi_write(0x0202, 0x10, json!(u8::from(on)))]
             } else if meta.model == "ZNCZ11LM" {
@@ -420,11 +395,9 @@ pub fn tz_switch_type() -> ToZigbee {
     ToZigbee {
         keys: vec!["switch_type".into()],
         set: Some(SetImpl::Native(Arc::new(|key, value, _| {
-            let Some(s) = value.as_str() else {
-                bail!("'{key}' is not a string, got {value}");
-            };
+            let s = assert_string(value, Some(key))?;
             let s = s.to_lowercase();
-            let code = lookup_name(&json!(s), &[("toggle", 1), ("momentary", 2)])?;
+            let code = *get_from_lookup(&json!(s), &[("toggle", 1), ("momentary", 2)])?;
             Ok(SetResult {
                 actions: vec![lumi_write(0x000a, 0x20, json!(code))],
                 state: state(key, &json!(s)),
@@ -442,15 +415,15 @@ pub fn tz_interlock() -> ToZigbee {
     ToZigbee {
         keys: vec!["interlock".into()],
         set: Some(SetImpl::Native(Arc::new(|key, value, _| {
-            let on = crate::util::js_truthy(value);
+            let on = js::truthy(value);
             Ok(SetResult {
-                actions: vec![Action::Zcl(ZclAction::Write {
-                    endpoint: None,
-                    cluster: "genBinaryOutput".into(),
-                    attributes: vec![("65286".into(), Some(0x10), json!(u8::from(on)))],
-                    manufacturer_code: Some(MANUFACTURER_CODE),
-                    disable_response: false,
-                })],
+                actions: vec![Action::Zcl(
+                    ZclAction::write(
+                        "genBinaryOutput",
+                        vec![("65286".into(), Some(0x10), json!(u8::from(on)))],
+                    )
+                    .manufacturer(MANUFACTURER_CODE),
+                )],
                 state: state(key, value),
             })
         }))),

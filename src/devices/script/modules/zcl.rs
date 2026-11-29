@@ -45,12 +45,9 @@ pub(in crate::devices::script) fn zcl_module() -> Module {
     let mut m = Module::new();
     fn read(cluster: &str, attrs: Array, opts: &Map) -> Action {
         with_profile(
-            ZclAction::Read {
-                endpoint: opt_endpoint(opts),
-                cluster: cluster.into(),
-                attributes: attrs.iter().map(attr_name).collect(),
-                manufacturer_code: opt_u16(opts, "manufacturer_code"),
-            },
+            ZclAction::read(cluster, attrs.iter().map(attr_name))
+                .endpoint(opt_endpoint(opts))
+                .manufacturer(opt_u16(opts, "manufacturer_code")),
             opts,
         )
     }
@@ -64,16 +61,14 @@ pub(in crate::devices::script) fn zcl_module() -> Module {
         let dt = zcl::data_type_from_name(data_type)
             .ok_or_else(|| format!("unknown data type '{data_type}'"))?;
         Ok(with_profile(
-            ZclAction::Write {
-                endpoint: opt_endpoint(opts),
-                cluster: cluster.into(),
-                attributes: vec![(attr_name(&attr), Some(dt), to_json(&value))],
-                manufacturer_code: opt_u16(opts, "manufacturer_code"),
-                disable_response: opts
-                    .get("disable_response")
-                    .and_then(|v| v.as_bool().ok())
-                    .unwrap_or(false),
-            },
+            ZclAction::write(cluster, vec![(attr_name(&attr), Some(dt), to_json(&value))])
+                .endpoint(opt_endpoint(opts))
+                .manufacturer(opt_u16(opts, "manufacturer_code"))
+                .disable_response(
+                    opts.get("disable_response")
+                        .and_then(|v| v.as_bool().ok())
+                        .unwrap_or(false),
+                ),
             opts,
         ))
     }

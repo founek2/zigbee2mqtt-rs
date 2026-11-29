@@ -5,17 +5,10 @@ pub fn now_ms() -> i64 {
     chrono::Utc::now().timestamp_millis()
 }
 
-/// JavaScript truthiness of a JSON value (`!!value`): `null`, `false`, `0`, `NaN` and `""` are
-/// false, everything else (including empty arrays / objects) is true.
-pub fn js_truthy(v: &serde_json::Value) -> bool {
-    use serde_json::Value as Json;
-    match v {
-        Json::Null => false,
-        Json::Bool(b) => *b,
-        Json::Number(n) => n.as_f64().is_some_and(|f| f != 0.0),
-        Json::String(s) => !s.is_empty(),
-        Json::Array(_) | Json::Object(_) => true,
-    }
+/// The local time zone offset now, in seconds east of UTC (JavaScript
+/// `-new Date().getTimezoneOffset() * 60`).
+pub fn local_utc_offset_secs() -> i64 {
+    i64::from(chrono::Local::now().offset().local_minus_utc())
 }
 
 /// zigbee2mqtt `utils.capitalize`: the first character upper case.
@@ -28,26 +21,7 @@ pub fn capitalize(s: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
-
     use super::*;
-
-    #[test]
-    fn truthiness_follows_javascript() {
-        for v in [json!(null), json!(false), json!(0), json!(0.0), json!("")] {
-            assert!(!js_truthy(&v), "{v}");
-        }
-        for v in [
-            json!(true),
-            json!(1),
-            json!(-0.5),
-            json!("0"),
-            json!([]),
-            json!({}),
-        ] {
-            assert!(js_truthy(&v), "{v}");
-        }
-    }
 
     #[test]
     fn capitalizes_the_first_character() {

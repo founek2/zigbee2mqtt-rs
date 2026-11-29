@@ -5,8 +5,8 @@ use std::sync::Arc;
 use serde_json::{Map, Value as Json, json};
 
 use super::{Entity, HomeAssistant, hash};
+use crate::js;
 use crate::services::DeviceIo;
-use crate::util::js_truthy;
 
 impl<C: DeviceIo> HomeAssistant<C> {
     /// `onMQTTMessage`: retained discovery configs (at startup) and Home Assistant's status.
@@ -108,7 +108,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
             if self
                 .entity_options(entity)
                 .get("homeassistant")
-                .is_some_and(|h| !js_truthy(h))
+                .is_some_and(|h| !js::truthy(h))
             {
                 clear = true;
             }

@@ -59,15 +59,7 @@ pub mod dp_type {
 }
 
 fn command(id: u8, payload: Vec<u8>, disable_response: bool) -> Action {
-    Action::Zcl(ZclAction::Command {
-        endpoint: None,
-        cluster: CLUSTER.into(),
-        command: id,
-        cluster_specific: true,
-        payload,
-        manufacturer_code: None,
-        disable_response,
-    })
+    Action::Zcl(ZclAction::command(CLUSTER, id, payload).disable_response(disable_response))
 }
 
 /// Payload of `mcuSyncTime`: `payloadSize` (uint16) + UTC and local time (big endian u32),
@@ -90,13 +82,12 @@ pub fn sync_time_payload(time_start: &str, utc_now: i64, local_offset_secs: i64)
 }
 
 fn sync_time(time_start: &str) -> Action {
-    let now = chrono::Local::now();
     command(
         MCU_SYNC_TIME,
         sync_time_payload(
             time_start,
-            now.timestamp(),
-            now.offset().local_minus_utc().into(),
+            crate::util::now_ms() / 1000,
+            crate::util::local_utc_offset_secs(),
         ),
         false,
     )

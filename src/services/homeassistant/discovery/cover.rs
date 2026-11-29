@@ -3,9 +3,10 @@
 use serde_json::{Value as Json, json};
 
 use super::{
-    ACCESS_STATE, Config, access, drop_undefined, endpoint_name_or_null, feature, js_string, kind,
-    name, object_id_on, opt, property, property_without_endpoint, state_value_template, values,
+    ACCESS_STATE, Config, access, drop_undefined, endpoint_name_or_null, feature, kind, name,
+    object_id_on, opt, property, property_without_endpoint, state_value_template, values,
 };
+use crate::js;
 
 const COVER_OPENING_LOOKUP: [&str; 5] = ["opening", "open", "forward", "up", "rising"];
 
@@ -67,8 +68,8 @@ pub(super) fn cover(
         let find = |lookup: &[&str]| {
             values(motor)
                 .into_iter()
-                .find(|v| lookup.contains(&js_string(v).to_lowercase().as_str()))
-                .map(|v| js_string(&v))
+                .find(|v| lookup.contains(&js::string(v).to_lowercase().as_str()))
+                .map(|v| js::string(&v))
         };
         if let (Some(opening), Some(closing), Some(stopped)) = (
             find(&COVER_OPENING_LOOKUP),

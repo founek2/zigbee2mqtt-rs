@@ -40,16 +40,19 @@ helper, the helper isn't vendor specific: move it down (e.g. the firmware versio
 
 ## 3. Reuse before writing
 
-Search before adding a helper (`grep -rn "pub fn\|pub(crate) fn\|pub(super) fn" src/devices src/util.rs`).
+Search before adding a helper (`grep -rn "pub fn\|pub(crate) fn\|pub(super) fn" src/devices src/js.rs src/util.rs`).
 These already exist:
 
 | Need | Use |
 |---|---|
 | fromZigbee converter value | `converters::{fz, num, cached}`, `REPORT`, `command_types([...])`, `MessageType` |
-| Actions on a cluster | `converters::{read, write, command}`, `ZclAction` |
-| Lookup tables | `converters::{lookup, table}` |
+| Actions on a cluster | `ZclAction::{read, write, command}` builders with `.endpoint(..)`, `.manufacturer(..)`, `.disable_response(..)`; `converters::{read, write, command}` as `Action` shortcuts. Don't write `ZclAction::Read { .. }` literals |
+| herdsman `utils.getFromLookup` / `getFromLookupByValue` | `devices::utils::{get_from_lookup, get_from_lookup_by_value}` (string, `&str` or numeric keys), tables with `devices::utils::table` |
+| herdsman `utils.assertNumber` / `assertString` / `toNumber`, `Number(v); assertNumber(v)` | `devices::utils::{assert_number, assert_string, to_number, number}` |
 | Duplicate message check | `converters::msg_processed` / `meta.store.already_processed` |
-| JavaScript number semantics | `devices::number::{precision_round, js_precision_round, number_json}`, `util::js_truthy` |
+| JavaScript coercion (`Number(v)`, `String(v)`, `${v}`, `typeof`, `parseFloat`, `!!v`, `===`, `x & 0xff` / `>>> 0`) | `crate::js::{number, string, type_of, parse_float, truthy, strict_eq, to_int32, to_uint32}` |
+| Rounding / publishing numbers | `devices::number::{precision_round, js_precision_round, number_json}` |
+| Time | `util::{now_ms, local_utc_offset_secs}` |
 | Reading bytes | `protocol::zcl::Reader` (`u8`, `u16`, `u32`, `uint_n`, `int_n`) |
 | The ZCL frame of a message | `ZclMessage::frame()` (also for `MessageType::Raw`) |
 | Firmware gates | `DeviceRecord::firmware_supports`, `Action::IfFirmware` |
@@ -61,6 +64,13 @@ These already exist:
 | A converter calling `publish(..)` before returning (`lumi_action` release) | responder returning `Action::PublishBefore` (published before the converters' payload; converters run first, so they leave what to publish in `meta.store`) |
 | A converter that needs a responder (timers) | return an `Extend` with both; scripts put it in `from_zigbee:` at herdsman's position (`lumi::occupancy()`) |
 | Lumi attributes (`numericAttributes2Payload`) and Lumi converters / extends | `vendors::lumi` (`vendors/lumi/`), script bindings in `script/modules/lumi.rs` and `lumi_extends.rs` |
+
+Never re-implement these inline, not even as a `match` on a few values: herdsman's coercion
+rules and error messages (`Key 'x' not found in: [..]`, `'key' is not a number, got ..`) reach
+users as `/set` errors, and hand-written copies drift (earlier ports printed JSON-quoted values,
+matched only one letter case, or invented messages). A missing herdsman `lib/utils.ts` helper
+goes into `devices/utils.rs`, a missing JavaScript rule into `src/js.rs`, each with a test pinning
+herdsman's behaviour.
 
 If what you need exists privately in another module, make it shared (move it to the closest
 common parent, or to `util.rs` / `devices/number.rs`) instead of copying it. A vendor's own

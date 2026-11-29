@@ -4,9 +4,10 @@ use serde_json::{Value as Json, json};
 
 use super::{
     ACCESS_SET, ACCESS_STATE, Config, access, drop_undefined, endpoint_name_or_null, feature,
-    feature_of, js_string, kind, label_on, name, object_id_on, opt, property, state_value_template,
-    text, values,
+    feature_of, kind, label_on, name, object_id_on, opt, property, state_value_template, text,
+    values,
 };
+use crate::js;
 
 pub(super) fn climate(
     expose: &Json,
@@ -36,8 +37,8 @@ pub(super) fn climate(
             "state_topic": false,
             "temperature_unit": "C",
             "temp_step": primary.get("value_step"),
-            "min_temp": js_string(min),
-            "max_temp": js_string(max),
+            "min_temp": js::string(min),
+            "max_temp": js::string(max),
             "current_temperature_topic": true,
             "current_temperature_template": state_value_template(property(temperature), None),
             "command_topic_prefix": opt(endpoint),

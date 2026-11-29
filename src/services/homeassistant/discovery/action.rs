@@ -1,8 +1,7 @@
 //! `action` values as Home Assistant events / device triggers.
 
+use crate::js;
 use serde_json::Value as Json;
-
-use super::js_string;
 
 /// zigbee2mqtt `ACTION_PATTERNS` (JavaScript named groups).
 pub const ACTION_PATTERNS: [&str; 5] = [
@@ -87,7 +86,7 @@ pub(super) fn action_event_type(action: &str) -> String {
 pub(super) fn action_event_types(values: &[Json]) -> Vec<String> {
     let mut out: Vec<String> = vec![];
     for v in values {
-        let t = action_event_type(&js_string(v));
+        let t = action_event_type(&js::string(v));
         if !t.contains('*') && !out.contains(&t) {
             out.push(t);
         }

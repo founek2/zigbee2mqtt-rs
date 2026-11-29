@@ -7,8 +7,8 @@ use anyhow::{Result, bail};
 use serde_json::{Value as Json, json};
 
 use super::MANUFACTURER_CODE;
-use super::switch::lookup_name;
 use crate::devices::converters::fz;
+use crate::devices::utils::get_from_lookup;
 use crate::devices::{
     Action, FromZigbee, GetImpl, Meta, Payload, REPORT, SetImpl, SetResult, ToZigbee, ZclAction,
 };
@@ -87,30 +87,29 @@ pub fn tz_switch_operation_mode_basic(get: bool) -> ToZigbee {
                     ("control_right_relay", 0x22),
                     ("decoupled", 0xfe),
                 ];
-                lookup_name(&target, &table)?
+                *get_from_lookup(&target, &table)?
             } else {
-                lookup_name(&target, &[("control_relay", 0x12), ("decoupled", 0xfe)])?
+                *get_from_lookup(&target, &[("control_relay", 0x12), ("decoupled", 0xfe)])?
             };
             let attr = attribute(meta, "changing")?;
             Ok(SetResult {
-                actions: vec![Action::Zcl(ZclAction::Write {
-                    endpoint: Some(1),
-                    cluster: "genBasic".into(),
-                    attributes: vec![(attr.to_string(), Some(0x20), json!(code))],
-                    manufacturer_code: Some(MANUFACTURER_CODE),
-                    disable_response: false,
-                })],
+                actions: vec![Action::Zcl(
+                    ZclAction::write(
+                        "genBasic",
+                        vec![(attr.to_string(), Some(0x20), json!(code))],
+                    )
+                    .endpoint(1)
+                    .manufacturer(MANUFACTURER_CODE),
+                )],
                 state: Payload::from_iter([(key.to_string(), target)]),
             })
         }))),
         get: get.then(|| {
             GetImpl::Native(Arc::new(|_, meta| {
-                Ok(vec![Action::Zcl(ZclAction::Read {
-                    endpoint: None,
-                    cluster: "genBasic".into(),
-                    attributes: vec![attribute(meta, "getting")?.to_string()],
-                    manufacturer_code: Some(MANUFACTURER_CODE),
-                })])
+                Ok(vec![Action::Zcl(
+                    ZclAction::read("genBasic", vec![attribute(meta, "getting")?.to_string()])
+                        .manufacturer(MANUFACTURER_CODE),
+                )])
             }))
         }),
         ..Default::default()

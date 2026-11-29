@@ -3,26 +3,18 @@
 
 use std::sync::Arc;
 
-use serde_json::{Value as Json, json};
-
 use super::converters::{fz_lookup, tz_backlight_indicator_mode, tz_lookup};
 use super::{Feature, OnOffOptions, Parts, enum_config};
-use crate::devices::converters::{lookup, table, write};
+use crate::devices::converters::write;
 use crate::devices::exposes::access;
 use crate::devices::extends::{AttributeArgs, enum_lookup};
+use crate::devices::utils::{get_from_lookup, table};
 use crate::devices::{Extend, Payload, SetImpl, SetResult, ToZigbee};
 
 fn add(p: &mut Parts, ext: Extend) {
     p.exposes.push((Feature::On, ext.exposes));
     p.from_zigbee.extend(ext.from_zigbee);
     p.to_zigbee.extend(ext.to_zigbee);
-}
-
-fn lookup_pairs(pairs: &[(&str, i64)]) -> Vec<(String, Json)> {
-    pairs
-        .iter()
-        .map(|(k, v)| ((*k).to_string(), json!(v)))
-        .collect()
 }
 
 /// `m.enumLookup` once, or once per endpoint (`endpointName`).
@@ -51,10 +43,10 @@ fn enum_per_endpoint(
     match &o.endpoints {
         Some(eps) if !eps.is_empty() => {
             for ep in eps {
-                add(p, enum_lookup(args(Some(ep)), lookup_pairs(pairs)));
+                add(p, enum_lookup(args(Some(ep)), table(pairs)));
             }
         }
-        _ => add(p, enum_lookup(args(None), lookup_pairs(pairs))),
+        _ => add(p, enum_lookup(args(None), table(pairs))),
     }
 }
 
@@ -145,7 +137,11 @@ fn tz_backlight_indicator_none_relay_pos() -> ToZigbee {
                 (&indicator, "tuyaBacklightMode")
             };
             Ok(SetResult {
-                actions: vec![write("genOnOff", attribute, lookup(value, values)?.clone())],
+                actions: vec![write(
+                    "genOnOff",
+                    attribute,
+                    get_from_lookup(value, values)?.clone(),
+                )],
                 state: Payload::from_iter([(key.to_string(), value.clone())]),
             })
         }))),

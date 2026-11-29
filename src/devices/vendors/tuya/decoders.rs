@@ -4,10 +4,10 @@
 use anyhow::{Result, bail};
 use serde_json::{Map, Value as Json, json};
 
-use super::value_converters::{Converted, js_number};
+use super::value_converters::Converted;
 use crate::devices::Meta;
 use crate::devices::number::number_json;
-use crate::util::js_truthy;
+use crate::js;
 
 /// `phaseVariant2WithPhase(phase)`: voltage (2), current (3), power (3), big endian.
 pub(super) fn phase_variant2(b: &[u8], phase: &str) -> Json {
@@ -68,11 +68,8 @@ const CIRCUIT_BREAKER_FAULTS: [&str; 17] = [
 ];
 
 pub(super) fn circuit_breaker_faults(v: &Json, negative_power: bool) -> Json {
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "JavaScript bitwise operators work on 32 bit integers"
-    )]
-    let bits = js_number(v) as i64 as u32;
+    // JavaScript bitwise operators work on 32 bit integers
+    let bits = js::to_uint32(js::number(v));
     let faults: Vec<&str> = CIRCUIT_BREAKER_FAULTS
         .iter()
         .enumerate()
@@ -91,7 +88,7 @@ pub(super) fn circuit_breaker_faults(v: &Json, negative_power: bool) -> Json {
 /// `onOffWithZeros.from`: zero power / current while off, the countdown restarts on a change.
 pub(super) fn on_off_with_zeros(v: &Json, meta: &Meta) -> Converted {
     let mut extra = Map::new();
-    let result = if js_truthy(v) {
+    let result = if js::truthy(v) {
         "ON"
     } else {
         // the device is slow to report, zero values can be assumed when off
@@ -154,7 +151,7 @@ pub(super) fn inching_to(v: &Json, meta: &Meta) -> String {
     };
     let state = field("state", json!("OFF"));
     let total =
-        js_number(&field("minutes", json!(1))) * 60.0 + js_number(&field("seconds", json!(0)));
+        js::number(&field("minutes", json!(1))) * 60.0 + js::number(&field("seconds", json!(0)));
     #[expect(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,

@@ -5,10 +5,13 @@ use std::sync::Arc;
 use anyhow::{Result, bail};
 use serde_json::{Value as Json, json};
 
-use crate::devices::converters::{command, fz, lookup, read, table, write};
+use crate::devices::converters::{command, fz, read, write};
+use crate::devices::utils::assert_string;
+use crate::devices::utils::{get_from_lookup, table};
 use crate::devices::{
     Action, FromZigbee, GetImpl, Meta, Payload, REPORT, SetImpl, SetResult, ToZigbee, ZclAction,
 };
+use crate::js;
 use crate::protocol::zcl::dt;
 
 /// `tuya.fz.power_outage_memory` (genOnOff `moesStartUpOnOff`)
@@ -81,7 +84,11 @@ pub(super) fn tz_lookup(
         keys: vec![key.into()],
         set: Some(SetImpl::Native(Arc::new(move |key, value, _| {
             Ok(SetResult {
-                actions: vec![write(cluster, attribute, lookup(value, &values)?.clone())],
+                actions: vec![write(
+                    cluster,
+                    attribute,
+                    get_from_lookup(value, &values)?.clone(),
+                )],
                 state: Payload::from_iter([(key.to_string(), value.clone())]),
             })
         }))),
@@ -109,7 +116,7 @@ pub fn tz_power_on_behavior_1() -> ToZigbee {
                 actions: vec![write(
                     "genOnOff",
                     "moesStartUpOnOff",
-                    lookup(value, values)?.clone(),
+                    get_from_lookup(value, values)?.clone(),
                 )],
                 state: Payload::from_iter([(key.to_string(), value.clone())]),
             })
@@ -145,7 +152,7 @@ pub fn tz_backlight_indicator_mode() -> ToZigbee {
                 actions: vec![write(
                     "genOnOff",
                     "tuyaBacklightMode",
-                    lookup(value, values)?.clone(),
+                    get_from_lookup(value, values)?.clone(),
                 )],
                 state: Payload::from_iter([(key.to_string(), value.clone())]),
             })
@@ -165,11 +172,7 @@ pub(super) fn fz_child_lock() -> FromZigbee {
         vec![],
         Arc::new(|msg, _| {
             let v = msg.data.get("32768")?;
-            let lock = if crate::util::js_truthy(v) {
-                "LOCK"
-            } else {
-                "UNLOCK"
-            };
+            let lock = if js::truthy(v) { "LOCK" } else { "UNLOCK" };
             Some(Payload::from_iter([(
                 "child_lock".to_string(),
                 json!(lock),
@@ -188,17 +191,14 @@ pub(super) fn tz_child_lock() -> ToZigbee {
         keys: vec!["child_lock".into()],
         set: Some(SetImpl::Native(Arc::new(move |_, value, _| {
             Ok(SetResult {
-                actions: vec![Action::Zcl(ZclAction::Write {
-                    endpoint: None,
-                    cluster: "genOnOff".into(),
-                    attributes: vec![(
+                actions: vec![Action::Zcl(ZclAction::write(
+                    "genOnOff",
+                    vec![(
                         "32768".into(),
                         Some(dt::BOOL),
-                        lookup(value, &values)?.clone(),
+                        get_from_lookup(value, &values)?.clone(),
                     )],
-                    manufacturer_code: None,
-                    disable_response: false,
-                })],
+                ))],
                 state: Payload::new(),
             })
         }))),
@@ -383,19 +383,14 @@ pub fn tz_relay_din_led_indicator() -> ToZigbee {
     ToZigbee {
         keys: vec!["indicator_mode".into()],
         set: Some(SetImpl::Native(Arc::new(move |key, value, _| {
-            let Some(s) = value.as_str() else {
-                bail!("'{key}' is not a string, got {value}");
-            };
+            let s = assert_string(value, Some(key))?;
             let s = s.to_lowercase();
-            let code = lookup(&json!(s), &values)?.clone();
+            let code = get_from_lookup(&json!(s), &values)?.clone();
             Ok(SetResult {
-                actions: vec![Action::Zcl(ZclAction::Write {
-                    endpoint: None,
-                    cluster: "genOnOff".into(),
-                    attributes: vec![("32769".into(), Some(0x30), code)],
-                    manufacturer_code: None,
-                    disable_response: false,
-                })],
+                actions: vec![Action::Zcl(ZclAction::write(
+                    "genOnOff",
+                    vec![("32769".into(), Some(0x30), code)],
+                ))],
                 state: Payload::from_iter([(key.to_string(), json!(s))]),
             })
         }))),

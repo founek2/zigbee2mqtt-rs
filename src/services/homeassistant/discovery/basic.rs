@@ -4,9 +4,10 @@ use serde_json::{Value as Json, json};
 
 use super::{
     ACCESS_SET, Config, Lookup, access, clean_name, drop_undefined, endpoint_name_or_null, feature,
-    feature_of, features, is_truthy, js_string, kind, label, label_on, name, object_id_on, opt,
-    property, state_value_template, text, values,
+    feature_of, features, is_truthy, kind, label, label_on, name, object_id_on, opt, property,
+    state_value_template, text, values,
 };
+use crate::js;
 
 /// `light`: one light entity with the supported color modes.
 pub(super) fn light(
@@ -158,8 +159,8 @@ pub(super) fn binary(
             json!({
                 "name": label_on(expose, endpoint),
                 "value_template": state_value_template(prop, body.as_deref()),
-                "payload_on": js_string(&value_on),
-                "payload_off": js_string(expose.get("value_off").unwrap_or(&Json::Null)),
+                "payload_on": js::string(&value_on),
+                "payload_off": js::string(expose.get("value_off").unwrap_or(&Json::Null)),
                 "command_topic": true,
                 "command_topic_prefix": opt(endpoint),
                 "command_topic_postfix": prop,

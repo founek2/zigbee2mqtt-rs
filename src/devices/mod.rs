@@ -17,6 +17,7 @@ pub mod print;
 mod registry;
 mod script;
 mod store;
+pub(crate) mod utils;
 pub mod validate;
 mod vendors;
 

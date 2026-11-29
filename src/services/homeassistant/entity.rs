@@ -3,8 +3,8 @@
 use serde_json::{Map, Value as Json, json};
 
 use super::{Entity, HomeAssistant};
+use crate::js;
 use crate::services::DeviceIo;
-use crate::util::js_truthy;
 
 impl<C: DeviceIo> HomeAssistant<C> {
     pub(super) fn device_ids(&self) -> Vec<String> {
@@ -131,11 +131,11 @@ impl<C: DeviceIo> HomeAssistant<C> {
     }
 
     pub(super) fn availability_enabled(&self, options: &Map<String, Json>) -> bool {
-        if options.get("disabled").is_some_and(js_truthy) {
+        if options.get("disabled").is_some_and(js::truthy) {
             return false;
         }
         match options.get("availability") {
-            Some(a) if !a.is_null() => js_truthy(a),
+            Some(a) if !a.is_null() => js::truthy(a),
             _ => self.options.availability,
         }
     }

@@ -154,15 +154,7 @@ impl Bridge {
                 Ok(json!({"id": id, "block": block, "force": force}))
             }
             n if n.starts_with("device/ota_update/") => {
-                let id = match p {
-                    Json::String(s) => s.clone(),
-                    Json::Object(o) => o
-                        .get("id")
-                        .and_then(Json::as_str)
-                        .ok_or_else(|| anyhow!("Invalid payload"))?
-                        .to_string(),
-                    _ => bail!("Invalid payload"),
-                };
+                let id = id_field(p)?;
                 let ieee = c.resolve_device(&id)?;
                 self.ota.handle_request(n, &ieee, &id, p).await
             }
@@ -186,10 +178,7 @@ impl Bridge {
                 Ok(json!({"id": id}))
             }
             "device/configure" => {
-                let id = match p {
-                    Json::String(s) => s.clone(),
-                    _ => id_field(p)?,
-                };
+                let id = id_field(p)?;
                 let ieee = c.resolve_device(&id)?;
                 let dev = c
                     .device(&ieee)

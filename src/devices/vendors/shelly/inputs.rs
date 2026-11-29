@@ -147,7 +147,7 @@ pub fn tz_switch_input_type() -> ToZigbee {
                 ("toggle".to_string(), json!("switch")),
                 ("momentary".to_string(), json!("button")),
             ];
-            let shelly_type = crate::devices::converters::lookup(value, &table)?.clone();
+            let shelly_type = crate::devices::utils::get_from_lookup(value, &table)?.clone();
             require_rpc_endpoint(meta)?;
             // Number(meta.endpoint_name?.replace("sw", "") ?? "1") - 1
             let id = meta
@@ -183,12 +183,7 @@ pub fn tz_momentary_toggle_binding() -> ToZigbee {
                 Some("OFF") => false,
                 _ => anyhow::bail!("'{value}' not allowed, expected one of: ON, OFF"),
             };
-            let read = ZclAction::Read {
-                endpoint: None,
-                cluster: "genOnOffSwitchCfg".into(),
-                attributes: vec!["switchType".into()],
-                manufacturer_code: None,
-            };
+            let read = ZclAction::read("genOnOffSwitchCfg", ["switchType"]);
             Ok(SetResult {
                 actions: vec![
                     Action::ExpectRead {

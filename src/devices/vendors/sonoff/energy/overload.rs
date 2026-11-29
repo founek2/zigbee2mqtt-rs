@@ -13,7 +13,8 @@ use crate::devices::{
 use crate::protocol::zcl::dt;
 
 use crate::devices::vendors::sonoff::CLUSTER;
-use crate::devices::vendors::sonoff::helpers::{js_number, read, state, to_int32};
+use crate::devices::vendors::sonoff::helpers::{read, state};
+use crate::js;
 
 /// Attribute 0x7003 (`limitsOfThresholdValue`), unnamed in `addCustomClusterEwelink()`.
 const LIMITS_OF_THRESHOLD: &str = "28675";
@@ -119,17 +120,14 @@ pub fn overload_protection(power_max: f64, current_max: f64) -> Extend {
             Ok(SetResult {
                 // the private payload makes the device store concrete thresholds; read back
                 actions: vec![
-                    Action::Zcl(ZclAction::Write {
-                        endpoint: None,
-                        cluster: CLUSTER.into(),
-                        attributes: vec![(
+                    Action::Zcl(ZclAction::write(
+                        CLUSTER,
+                        vec![(
                             LIMITS_OF_THRESHOLD.into(),
                             Some(dt::CHAR_STR),
                             json!(payload),
                         )],
-                        manufacturer_code: None,
-                        disable_response: false,
-                    }),
+                    )),
                     read(&[LIMITS_OF_THRESHOLD]),
                 ],
                 state: state(key, value.clone()),
@@ -224,7 +222,7 @@ fn build_overload_protection_payload(
     power_max: f64,
     current_max: f64,
 ) -> Result<Vec<u8>> {
-    let number = |k: &str| 1000.0 * js_number(value.get(k));
+    let number = |k: &str| 1000.0 * js::number(value.get(k).unwrap_or(&Json::Null));
     let enabled = |k: &str| value.get(k).and_then(Json::as_str) == Some("ENABLE");
     let mut max_current = number("max_current");
     let min_current = number("min_current");
@@ -233,7 +231,7 @@ fn build_overload_protection_payload(
     let mut max_power = number("max_power");
     let min_power = number("min_power");
     let mut p = vec![0u8, 0x04, 27, 1, 0, 1];
-    let push = |p: &mut Vec<u8>, v: f64| p.extend_from_slice(&to_int32(v).to_le_bytes());
+    let push = |p: &mut Vec<u8>, v: f64| p.extend_from_slice(&js::to_int32(v).to_le_bytes());
     if max_current == 0.0 {
         max_current = current_max * 1000.0;
     }

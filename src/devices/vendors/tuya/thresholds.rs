@@ -4,9 +4,10 @@
 use anyhow::{Result, anyhow, bail};
 use serde_json::{Map, Value as Json, json};
 
-use super::value_converters::js_number;
 use crate::devices::Meta;
 use crate::devices::number::number_json;
+use crate::devices::utils::get_from_lookup;
+use crate::js;
 
 /// `[id, enabled property, value property]` of a threshold set.
 type Definitions = &'static [(u8, &'static str, Option<&'static str>)];
@@ -86,10 +87,10 @@ impl Thresholds {
     /// `from`: the thresholds of a raw datapoint.
     pub fn parse(self, b: &[u8]) -> Result<Map<String, Json>> {
         let mut result = parse(b, self.definitions())?;
-        let truthy = |r: &Map<String, Json>, k: &str| r.get(k).is_some_and(crate::util::js_truthy);
+        let truthy = |r: &Map<String, Json>, k: &str| r.get(k).is_some_and(js::truthy);
         let mut scale = |k: &str, f: &dyn Fn(f64) -> Json| {
             if truthy(&result, k) {
-                let v = js_number(&result[k]);
+                let v = js::number(&result[k]);
                 result.insert(k.into(), f(v));
             }
         };
@@ -102,16 +103,10 @@ impl Thresholds {
             Self::Set1Rs485 => {
                 scale("rs485_baud_rate", &|v| number_json(1200.0 * 2f64.powf(v)));
                 if truthy(&result, "rs485_data_format") {
-                    let format = match result["rs485_data_format"].as_u64() {
-                        Some(81) => "N81",
-                        Some(82) => "E81",
-                        Some(83) => "O81",
-                        Some(84) => "N82",
-                        _ => bail!(
-                            "Key '{}' not found in: [81, 82, 83, 84]",
-                            result["rs485_data_format"]
-                        ),
-                    };
+                    let format = *get_from_lookup(
+                        &result["rs485_data_format"],
+                        &[(81, "N81"), (82, "E81"), (83, "O81"), (84, "N82")],
+                    )?;
                     result.insert("rs485_data_format".into(), json!(format));
                 }
             }
@@ -123,8 +118,8 @@ impl Thresholds {
     /// `to`: the raw datapoint of the given thresholds, missing ones from the current state.
     pub fn encode(self, v: &Json, meta: &Meta) -> Result<Vec<u8>> {
         let mut encoded = v.as_object().cloned().unwrap_or_default();
-        let truthy = |k: &str| v.get(k).is_some_and(crate::util::js_truthy);
-        let scaled = |k: &str, f: f64| json!(js_number(&v[k]) * f);
+        let truthy = |k: &str| v.get(k).is_some_and(js::truthy);
+        let scaled = |k: &str, f: f64| json!(js::number(&v[k]) * f);
         match self {
             Self::Set2OverCurrent if truthy("over_current_threshold") => {
                 encoded.insert(
@@ -146,24 +141,14 @@ impl Thresholds {
             }
             Self::Set1Rs485 => {
                 if truthy("rs485_baud_rate") {
-                    let baud = (js_number(&v["rs485_baud_rate"]) / 1200.0).log2();
+                    let baud = (js::number(&v["rs485_baud_rate"]) / 1200.0).log2();
                     encoded.insert("rs485_baud_rate".into(), json!(baud));
                 }
                 if truthy("rs485_data_format") {
-                    let code = match v["rs485_data_format"]
-                        .as_str()
-                        .map(str::to_uppercase)
-                        .as_deref()
-                    {
-                        Some("N81") => 81,
-                        Some("E81") => 82,
-                        Some("O81") => 83,
-                        Some("N82") => 84,
-                        _ => bail!(
-                            "Key '{}' not found in: [N81, E81, O81, N82]",
-                            v["rs485_data_format"]
-                        ),
-                    };
+                    let code = *get_from_lookup(
+                        &v["rs485_data_format"],
+                        &[("N81", 81), ("E81", 82), ("O81", 83), ("N82", 84)],
+                    )?;
                     encoded.insert("rs485_data_format".into(), json!(code));
                 }
             }
@@ -233,13 +218,9 @@ fn encode(
                 None => continue,
             },
         };
-        let enabled = match enabled.as_str().map(str::to_uppercase).as_deref() {
-            Some("OFF") => 0,
-            Some("ON") => 1,
-            _ => bail!("Key '{enabled}' not found in: [OFF, ON]"),
-        };
+        let enabled = *get_from_lookup(enabled, &[("OFF", 0), ("ON", 1)])?;
         // Buffer.writeUInt16BE: range checked, fractions truncated
-        let v = js_number(&value);
+        let v = js::number(&value);
         if !(v.is_nan() || (0.0..65536.0).contains(&v)) {
             bail!(
                 "The value of \"value\" is out of range. It must be >= 0 and <= 65535. Received {value}"

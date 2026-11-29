@@ -3,9 +3,10 @@
 use serde_json::{Value as Json, json};
 
 use super::{
-    Config, Context, drop_undefined, endpoint_name_or_null, feature_of, js_string, object_id_on,
-    opt, property, state_value_template, values,
+    Config, Context, drop_undefined, endpoint_name_or_null, feature_of, object_id_on, opt,
+    property, state_value_template, values,
 };
+use crate::js;
 
 pub(super) fn fan(
     expose: &Json,
@@ -30,7 +31,7 @@ pub(super) fn fan(
         return; // fans are either mode- or speed-controlled
     }
     if let Some(mode) = mode {
-        let mode_values: Vec<String> = values(mode).iter().map(js_string).collect();
+        let mode_values: Vec<String> = values(mode).iter().map(js::string).collect();
         let mut speeds: Vec<&str> = vec!["off"];
         speeds.extend(
             [

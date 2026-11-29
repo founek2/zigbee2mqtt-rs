@@ -4,9 +4,10 @@ use serde_json::{Value as Json, json};
 
 use super::action::{action_event_types, action_value_template};
 use super::{
-    ACCESS_SET, ACCESS_STATE, Config, Context, access, drop_undefined, js_string, label_on, lookup,
-    name, opt, property, state_value_template, values,
+    ACCESS_SET, ACCESS_STATE, Config, Context, access, drop_undefined, label_on, lookup, name, opt,
+    property, state_value_template, values,
 };
+use crate::js;
 
 pub(super) fn enumeration(
     expose: &Json,
@@ -49,7 +50,7 @@ pub(super) fn enumeration(
                 "command_topic_prefix": opt(endpoint),
                 "command_topic": true,
                 "command_topic_postfix": prop,
-                "payload_press": js_string(&vals[0]),
+                "payload_press": js::string(&vals[0]),
             }),
         );
         c.assign(extra);
@@ -68,7 +69,7 @@ pub(super) fn enumeration(
                 "command_topic_prefix": opt(endpoint),
                 "command_topic": true,
                 "command_topic_postfix": prop,
-                "options": vals.iter().map(js_string).collect::<Vec<_>>(),
+                "options": vals.iter().map(js::string).collect::<Vec<_>>(),
             }),
         );
         c.assign(extra);

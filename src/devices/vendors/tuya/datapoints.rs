@@ -14,6 +14,7 @@ use crate::devices::converters::{fz, msg_processed};
 use crate::devices::{
     Action, Extend, Meta, Payload, SetImpl, SetResult, ToZigbee, ZclMessage, command_types,
 };
+use crate::js;
 
 /// Parses the payload of `dataResponse` / `dataReport`: `seq` (uint16) + datapoints
 /// (`dp`, `datatype`, uint16 big endian length, data), like herdsman's
@@ -39,10 +40,6 @@ pub fn parse_datapoints(payload: &[u8]) -> serde_json::Map<String, Json> {
 }
 
 /// `getDataValue`
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "herdsman decodes VALUE / BITMAP datapoints as 32 bit signed integers"
-)]
 pub fn data_value(dp_value: &Json) -> Json {
     let bytes: Vec<u8> = dp_value["data"]
         .as_array()
@@ -61,7 +58,7 @@ pub fn data_value(dp_value: &Json) -> Json {
         Some(dp_type::BOOL) => json!(bytes.first() == Some(&1)),
         Some(dp_type::VALUE | dp_type::BITMAP) => {
             // JavaScript `value << 8` works on 32 bit signed integers
-            json!(number() as u32 as i32)
+            json!(js::to_int32(number() as f64))
         }
         Some(dp_type::STRING) => {
             json!(bytes.iter().map(|b| char::from(*b)).collect::<String>())
@@ -97,12 +94,8 @@ fn data_request_seq(dp: u8, datatype: u8, data: &[u8], seq: u16) -> Action {
 }
 
 /// `convertDecimalValueTo4ByteHexArray`: `Math.round`, negative values as two's complement.
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "Tuya VALUE datapoints are 32 bit two's complement"
-)]
 fn value_bytes(v: f64) -> [u8; 4] {
-    ((v + 0.5).floor() as i64 as u32).to_be_bytes()
+    js::to_uint32((v + 0.5).floor()).to_be_bytes()
 }
 
 /// `sendDataPointBool` / `sendDataPointValue` / `sendDataPointEnum` / string

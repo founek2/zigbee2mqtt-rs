@@ -16,6 +16,8 @@ use crate::protocol::zcl::dt;
 
 use super::firmware_at_least;
 use super::{CLUSTER, MANUFACTURER_CODE};
+use crate::devices::utils::assert_string;
+use crate::devices::utils::get_from_lookup;
 
 const TRIGGER_MODES: [(&str, u64); 4] = [
     ("edge", 0),
@@ -62,31 +64,14 @@ pub fn external_switch_trigger_mode(
             )]))
         }),
     )];
-    let read = Action::Zcl(ZclAction::Read {
-        endpoint: None,
-        cluster: CLUSTER.into(),
-        attributes: vec!["externalTriggerMode".into()],
-        manufacturer_code: None,
-    });
+    let read = Action::Zcl(ZclAction::read(CLUSTER, ["externalTriggerMode"]));
     let to_zigbee = vec![ToZigbee {
         endpoints: None,
         keys: vec!["external_trigger_mode".into()],
         options: vec![],
         set: Some(SetImpl::Native(Arc::new(|key, value, _| {
-            let v = value
-                .as_str()
-                .ok_or_else(|| anyhow!("'{key}' must be a string"))?
-                .to_lowercase();
-            let id = TRIGGER_MODES
-                .iter()
-                .find(|(k, _)| *k == v)
-                .map(|(_, id)| *id)
-                .ok_or_else(|| {
-                    anyhow!(
-                        "Value '{v}' is not allowed, expected one of {}",
-                        TRIGGER_MODES.map(|(k, _)| k).join(", ")
-                    )
-                })?;
+            let v = assert_string(value, Some(key))?.to_lowercase();
+            let id = *get_from_lookup(&json!(v), &TRIGGER_MODES)?;
             Ok(SetResult {
                 actions: vec![crate::devices::converters::write(
                     CLUSTER,
@@ -159,15 +144,9 @@ pub fn inching_control_set(max_time: f64, endpoint_names: Option<Vec<String>>) -
             p[6..8].copy_from_slice(&tmp_time.to_le_bytes());
             p[10] = p[..usize::from(p[2]) + 3].iter().fold(0, |acc, b| acc ^ b);
             Ok(SetResult {
-                actions: vec![Action::Zcl(ZclAction::Command {
-                    endpoint: None,
-                    cluster: CLUSTER.into(),
-                    command: 0x01, // protocolData
-                    cluster_specific: true,
-                    payload: p.to_vec(),
-                    manufacturer_code: Some(MANUFACTURER_CODE),
-                    disable_response: false,
-                })],
+                actions: vec![Action::Zcl(
+                    ZclAction::command(CLUSTER, 0x01, p.to_vec()).manufacturer(MANUFACTURER_CODE),
+                )],
                 state: Payload::from_iter([(key.to_string(), value.clone())]),
             })
         }))),
@@ -393,17 +372,14 @@ pub fn programmable_stepper_sequence(sequences: Vec<String>) -> Extend {
                 );
             }
             Ok(SetResult {
-                actions: vec![Action::Zcl(ZclAction::Write {
-                    endpoint: None,
-                    cluster: CLUSTER.into(),
-                    attributes: vec![(
+                actions: vec![Action::Zcl(ZclAction::write(
+                    CLUSTER,
+                    vec![(
                         "0x0022".into(),
                         Some(dt::ARRAY),
                         json!({"elementType": 0x20, "elements": array}),
                     )],
-                    manufacturer_code: None,
-                    disable_response: false,
-                })],
+                ))],
                 state: Payload::from_iter([(key.to_string(), value.clone())]),
             })
         }))),

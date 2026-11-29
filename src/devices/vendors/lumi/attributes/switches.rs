@@ -3,8 +3,10 @@
 use anyhow::Result;
 use serde_json::{Value as Json, json};
 
-use super::{Cx, lookup, names, number, one};
+use super::{Cx, names, one};
+use crate::devices::utils::{assert_number, get_from_lookup};
 use crate::devices::{Payload, number_json, precision_round};
+use crate::js;
 
 pub(super) fn switch_keys(cx: &Cx, k: u32, v: &Json, p: &mut Payload) -> Result<()> {
     let flag = |p: &mut Payload, key: &str| {
@@ -18,7 +20,7 @@ pub(super) fn switch_keys(cx: &Cx, k: u32, v: &Json, p: &mut Payload) -> Result<
             );
         }
         512 => {
-            let m = lookup(v, &names(&[(1, "control_relay"), (0, "decoupled")]))?;
+            let m = get_from_lookup(v, &names(&[(1, "control_relay"), (0, "decoupled")]))?.clone();
             p.insert(cx.meta.postfix("operation_mode", cx.msg), m);
         }
         513 => flag(p, "power_outage_memory"),
@@ -28,7 +30,7 @@ pub(super) fn switch_keys(cx: &Cx, k: u32, v: &Json, p: &mut Payload) -> Result<
         523 => {
             p.insert(
                 "overload_protection".into(),
-                number_json(precision_round(number(v)?, 2)),
+                number_json(precision_round(assert_number(v, None)?, 2)),
             );
         }
         550 => {
@@ -38,21 +40,16 @@ pub(super) fn switch_keys(cx: &Cx, k: u32, v: &Json, p: &mut Payload) -> Result<
         // aqara z1 lock relay
         645 => flag(p, "lock_relay"),
         1028 => {
-            let table = if cx
-                .meta
-                .options
-                .get("invert_cover")
-                .is_some_and(crate::util::js_truthy)
-            {
+            let table = if cx.meta.options.get("invert_cover").is_some_and(js::truthy) {
                 names(&[(0, "stopped"), (1, "closing"), (2, "opening")])
             } else {
                 names(&[(0, "stopped"), (1, "opening"), (2, "closing")])
             };
-            p.insert("motor_state".into(), lookup(v, &table)?);
-            p.insert("running".into(), json!(crate::util::js_truthy(v)));
+            p.insert("motor_state".into(), get_from_lookup(v, &table)?.clone());
+            p.insert("running".into(), json!(js::truthy(v)));
         }
         1289 => {
-            let m = lookup(v, &names(&[(1, "dual_ct"), (2, "rgb"), (3, "rgbw")]))?;
+            let m = get_from_lookup(v, &names(&[(1, "dual_ct"), (2, "rgb"), (3, "rgbw")]))?.clone();
             p.insert("dimmer_mode".into(), m);
         }
         _ => {}

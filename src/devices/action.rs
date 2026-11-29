@@ -287,6 +287,96 @@ impl Action {
     }
 }
 
+/// Builders: `ZclAction::read("genBasic", ["modelId"]).manufacturer(0x115f).endpoint(1)`.
+impl ZclAction {
+    /// `endpoint.read(cluster, attributes)` (names or numeric ids).
+    pub fn read<A: Into<String>>(
+        cluster: impl Into<String>,
+        attributes: impl IntoIterator<Item = A>,
+    ) -> Self {
+        Self::Read {
+            endpoint: None,
+            cluster: cluster.into(),
+            attributes: attributes.into_iter().map(Into::into).collect(),
+            manufacturer_code: None,
+        }
+    }
+
+    /// `endpoint.write(cluster, {attribute: {value, type}})`: `(attribute, explicit data type,
+    /// value)`; without a data type it comes from the cluster definition.
+    pub fn write(cluster: impl Into<String>, attributes: Vec<(String, Option<u8>, Json)>) -> Self {
+        Self::Write {
+            endpoint: None,
+            cluster: cluster.into(),
+            attributes,
+            manufacturer_code: None,
+            disable_response: false,
+        }
+    }
+
+    /// `endpoint.command(cluster, command, payload)`: a cluster specific command.
+    pub fn command(cluster: impl Into<String>, command: u8, payload: Vec<u8>) -> Self {
+        Self::Command {
+            endpoint: None,
+            cluster: cluster.into(),
+            command,
+            cluster_specific: true,
+            payload,
+            manufacturer_code: None,
+            disable_response: false,
+        }
+    }
+
+    /// Sends to this endpoint (`None`: the first endpoint with the cluster).
+    #[must_use]
+    pub fn endpoint(mut self, ep: impl Into<Option<u8>>) -> Self {
+        let ep = ep.into();
+        match &mut self {
+            Self::Command { endpoint, .. }
+            | Self::Read { endpoint, .. }
+            | Self::Write { endpoint, .. }
+            | Self::Bind { endpoint, .. }
+            | Self::ConfigureReporting { endpoint, .. }
+            | Self::SaveAttributes { endpoint, .. } => *endpoint = ep,
+        }
+        self
+    }
+
+    /// `{manufacturerCode}` of a read / write / command.
+    #[must_use]
+    pub fn manufacturer(mut self, code: impl Into<Option<u16>>) -> Self {
+        let code = code.into();
+        if let Self::Command {
+            manufacturer_code, ..
+        }
+        | Self::Read {
+            manufacturer_code, ..
+        }
+        | Self::Write {
+            manufacturer_code, ..
+        } = &mut self
+        {
+            *manufacturer_code = code;
+        }
+        self
+    }
+
+    /// `{disableDefaultResponse}` / `{disableResponse}` of a write / command.
+    #[must_use]
+    pub fn disable_response(mut self, disable: bool) -> Self {
+        if let Self::Command {
+            disable_response, ..
+        }
+        | Self::Write {
+            disable_response, ..
+        } = &mut self
+        {
+            *disable_response = disable;
+        }
+        self
+    }
+}
+
 impl ZclAction {
     pub fn with_default_endpoint(mut self, ep: u8) -> ZclAction {
         let endpoint = match &mut self {
