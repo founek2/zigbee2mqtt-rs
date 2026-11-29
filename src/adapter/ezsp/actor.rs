@@ -7,8 +7,8 @@ use std::time::Duration;
 use anyhow::{Result, bail};
 use rsezsp::ezsp::callback::Callback;
 use rsezsp::ezsp::command::{
-    ClearTransientLinkKeys, GetEui64, GetNetworkKeyInfo, GetNetworkParameters, ImportTransientKey,
-    PermitJoining, SendBroadcast, SendUnicast,
+    GetEui64, GetNetworkKeyInfo, GetNetworkParameters, ImportTransientKey, PermitJoining,
+    SendBroadcast, SendUnicast,
 };
 use rsezsp::transport::Transport;
 use rsezsp::types::aps::UnicastType;
@@ -17,7 +17,7 @@ use rsezsp::{Eui64, Ncp, NodeId};
 use tokio::sync::mpsc;
 
 use super::Request;
-use super::commands::{ExportKey, check, cmd, id, is};
+use super::commands::{ClearTransientLinkKeys, ExportKey, check, cmd, id, is};
 use super::startup::{export_network_key, set_join_policy};
 use crate::adapter::AdapterEvent;
 use crate::adapter::backup::{CoordinatorBackup, channels_from_mask};

@@ -6,7 +6,7 @@ use anyhow::{Result, anyhow, bail};
 use rsezsp::ezsp::callback::Callback;
 use rsezsp::ezsp::{EzspDecode, EzspEncode, Reader, Writer};
 use rsezsp::transport::Transport;
-use rsezsp::types::security::SecurityKeyType;
+use rsezsp::types::security::{SecurityKey, SecurityKeyType};
 use rsezsp::{Command, EzspError, FrameId, Ncp, SlStatus};
 
 use crate::types::Ieee;
@@ -120,8 +120,45 @@ impl EzspEncode for ExportKey {
     }
 }
 impl Command for ExportKey {
-    type Response = rsezsp::ezsp::command::ExportKeyResponse;
+    type Response = ExportKeyResponse;
     const ID: FrameId = FrameId(0x0114);
+}
+
+/// `exportKey` response like zigbee-herdsman `ezspExportKey`: key then status below EZSP 14,
+/// status, key and the echoed 18 byte context from 14 on (rsezsp 0.1.1 always reads key first,
+/// which takes the status and the first 12 key bytes as the key on EZSP 14).
+pub(super) struct ExportKeyResponse {
+    pub(super) status: SlStatus,
+    pub(super) key: SecurityKey,
+}
+impl EzspDecode for ExportKeyResponse {
+    fn decode(input: &mut Reader<'_>) -> Result<Self, EzspError> {
+        if input.version().has_wide_status() {
+            let status = SlStatus(input.u32()?);
+            let key = SecurityKey::decode(input)?;
+            input.take(18)?; // sl_zb_sec_man_context_t (IN/OUT)
+            Ok(Self { status, key })
+        } else {
+            let key = SecurityKey::decode(input)?;
+            Ok(Self {
+                status: SlStatus(input.u32()?),
+                key,
+            })
+        }
+    }
+}
+
+/// `clearTransientLinkKeys` (0x006B): no response parameters in herdsman, which does not read
+/// any; EZSP 14 firmware may answer with a status like `setManufacturerCode`.
+pub(super) struct ClearTransientLinkKeys;
+impl EzspEncode for ClearTransientLinkKeys {
+    fn encode(&self, _out: &mut Writer) -> Result<(), EzspError> {
+        Ok(())
+    }
+}
+impl Command for ClearTransientLinkKeys {
+    type Response = OptionalStatusResponse;
+    const ID: FrameId = FrameId(0x006b);
 }
 
 /// `setValue` (0x00AB)
@@ -331,11 +368,9 @@ mod tests {
         let r =
             StatusResponse::decode(&mut Reader::new(&[0x93], ProtocolVersion::new(13))).unwrap();
         assert!(is(r.status, id::NOT_JOINED));
-        let r = StatusResponse::decode(&mut Reader::new(
-            &[0x17, 0, 0, 0],
-            ProtocolVersion::new(14),
-        ))
-        .unwrap();
+        let r =
+            StatusResponse::decode(&mut Reader::new(&[0x17, 0, 0, 0], ProtocolVersion::new(14)))
+                .unwrap();
         assert!(is(r.status, id::NOT_JOINED));
     }
 
@@ -354,5 +389,25 @@ mod tests {
         assert_eq!(decode(&[], 13), None);
         assert_eq!(decode(&[0, 0, 0, 0], 14), Some(SlStatus::OK));
         assert_eq!(decode(&[0, 0, 0, 0, 7], 14), Some(SlStatus::OK));
+    }
+
+    /// Layouts of zigbee-herdsman `ezspExportKey`.
+    #[test]
+    fn export_key_response_follows_version() {
+        let key: Vec<u8> = (1..=16).collect();
+        let mut v13 = key.clone();
+        v13.extend_from_slice(&[0, 0, 0, 0]);
+        let mut r = Reader::new(&v13, ProtocolVersion::new(13));
+        let d = ExportKeyResponse::decode(&mut r).unwrap();
+        assert!(r.is_empty() && d.status.is_ok());
+        assert_eq!(d.key.expose().as_slice(), key.as_slice());
+
+        let mut v14 = vec![0, 0, 0, 0];
+        v14.extend_from_slice(&key);
+        v14.extend_from_slice(&[4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+        let mut r = Reader::new(&v14, ProtocolVersion::new(14));
+        let d = ExportKeyResponse::decode(&mut r).unwrap();
+        assert!(r.is_empty() && d.status.is_ok());
+        assert_eq!(d.key.expose().as_slice(), key.as_slice());
     }
 }
