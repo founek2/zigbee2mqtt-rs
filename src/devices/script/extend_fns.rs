@@ -437,6 +437,13 @@ fn register_metering_and_commands(engine: &mut Engine) {
             electrical_measurement: m
                 .get("fz_electrical_measurement")
                 .and_then(|e| e.clone().try_cast::<Extend>()),
+            electrical_only: m.get("cluster").map(ToString::to_string).as_deref()
+                == Some("electrical"),
+            disabled: ["power", "voltage", "current", "energy"]
+                .iter()
+                .filter(|k| m.get(**k).is_some_and(|v| v.as_bool() == Ok(false)))
+                .map(|k| (*k).to_string())
+                .collect(),
         })
     });
     for (name, f, defaults) in [

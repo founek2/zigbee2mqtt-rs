@@ -125,6 +125,8 @@ numeric exposes are added automatically, and `linkquality` is appended. Don't ad
 | `m.temperature({reporting: {min, max, change}, valueMin, valueMax})`, `m.humidity(...)` | `temperature(#{ reporting: #{ min: 5, max: 3600, change: 20 }, value_min, value_max })` (`reporting: false` disables), `humidity(...)` |
 | `m.actionEnumLookup({actionLookup, cluster, attribute, endpointNames, buttonLookup, extraActions})` | `action_enum_lookup(#{ action_lookup: [["single", 1], ...], cluster, attribute, endpoint_names, button_lookup: [[name, ep], ...], extra_actions })` (`parse` / `commands` not ported) |
 | `m.bindCluster({cluster, clusterType, endpointNames})` | `bind_cluster(#{ cluster, cluster_type: "input" / "output", endpoint_names })` (`bind_cluster("name")`: endpoint of the definition) |
+| `m.electricityMeter({cluster: "electrical", voltage: false, ...})` | `electricity_meter(#{ cluster: "electrical", power: false, voltage: false, current: false, energy: false, ... })` (`cluster: "metering"`, three phase, DC and tariffs are not ported) |
+| `tz.electrical_measurement_power` | `tz::electrical_measurement_power()` |
 | `m.pressure({reporting, fzConvert})` | `pressure(#{ reporting: #{..} or false, from_zigbee: lumi::fz_pressure() })` (`from_zigbee` replaces the numeric's converter) |
 | `m.identify({isSleepy: true})` | `identify(#{ is_sleepy: true })` |
 | `m.binary({name, cluster, attribute, valueOn: ["ON", 1], valueOff: ["OFF", 0], description, access, entityCategory, label, reporting, zigbeeCommandOptions: {manufacturerCode}})` | `binary(#{ name, cluster, attribute, value_on: ["ON", 1], value_off: ["OFF", 0], description, access: "ALL", entity_category: "config", label, reporting: #{min, max, change}, manufacturer_code: 0x1286 })`. `endpointName(s)` → `endpoint_name` (one or an array): an expose per endpoint (`<name>_<endpoint>`), reports only from those endpoints. The same `endpoint_names` exists for `numeric` / `enum_lookup` |
@@ -243,8 +245,11 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
   * toZigbee: `lumi::tz_detection_interval()`, `lumi::tz_motion_sensitivity()`,
     `lumi::tz_trigger_indicator()`, `lumi::tz_click_mode()` (`lumi_switch_click_mode`),
     `lumi::tz_operation_mode_opple()`, `lumi::tz_detection_period()`.
-  * Extends: `lumi::prevent_reset()` (`lumiPreventReset()`), `lumi::zigbee_ota()`
-    (`lumiZigbeeOTA()`; also set `ota: true`), `lumi::set_event_mode()`.
+  * Extends: `lumi::prevent_reset()` (`lumiPreventReset()`), `lumi::prevent_leave()`,
+    `lumi::zigbee_ota()` (`lumiZigbeeOTA()`; also set `ota: true`), `lumi::set_event_mode()`,
+    `lumi::slider()`, `lumi::knob_rotation(#{ with_button_state, pressed_endpoint })`,
+    `lumi::command_mode(#{ set_event_mode })`; smart panel: `lumi::fz_smart_panel()`,
+    `lumi::tz_smart_panel()`.
   * Modern extends with herdsman's arguments as a map (lookups as `[name, value]` pairs):
     `lumi::on_off(#{ power_outage_memory: "binary" | "enum", operation_mode, lock_relay,
     endpoint_names, device_temperature, power_outage_count })`, `lumi::action(#{ action_lookup,

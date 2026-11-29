@@ -686,3 +686,79 @@ fn lumi_modern_switch_extends() {
     let r = set("click_mode", json!("multi"), None);
     assert_eq!(r.actions, vec![lumi_write("646", 0x20, json!(2))]);
 }
+
+#[test]
+fn lumi_slider_knob_and_prevent_leave() {
+    let reg = registry();
+    let (def, dev) = lumi(&reg, "lumi.switch.acn056");
+    let slide = msg(
+        "manuSpecificLumi",
+        "attributeReport",
+        json!({"652": 4, "561": 120, "562": 30}),
+    );
+    assert_eq!(
+        convert(&reg, &def, &dev, slide),
+        json!({"action_slide_time": 120, "action_slide_speed": 30, "action": "slider_up"})
+    );
+    let (def, dev) = lumi(&reg, "lumi.switch.rkna01");
+    // 0x82: rotation (2) with the button pressed (bit 7)
+    let rotate = msg(
+        "manuSpecificLumi",
+        "attributeReport",
+        json!({"570": 0x82, "558": 15, "563": 5}),
+    );
+    assert_eq!(
+        convert(&reg, &def, &dev, rotate),
+        json!({"action": "rotation", "action_rotation_button_state": "pressed",
+               "action_rotation_angle": 15, "action_rotation_percent": 5})
+    );
+    let (def, dev) = lumi(&reg, "lumi.switch.agl009");
+    let empty = Payload::new();
+    let m = meta(&reg, &def, &dev, &empty, &empty);
+    let leave = msg("manuSpecificLumi", "attributeReport", json!({"252": false}));
+    assert_eq!(
+        reg.respond(&def, &leave, &m),
+        vec![Action::Zcl(ZclAction::Write {
+            endpoint: Some(1),
+            cluster: "manuSpecificLumi".into(),
+            attributes: vec![("252".into(), Some(0x10), json!(true))],
+            manufacturer_code: Some(0x115f),
+            disable_response: false,
+        })]
+    );
+}
+
+#[test]
+fn lumi_smart_panel_settings() {
+    let reg = registry();
+    let (def, dev) = lumi(&reg, "lumi.switch.n4acn4");
+    let report = json!({"533": 1, "531": 3, "548": [5, 72, 105], "555": 9});
+    assert_eq!(
+        convert(
+            &reg,
+            &def,
+            &dev,
+            msg("manuSpecificLumi", "attributeReport", report)
+        ),
+        json!({"theme": "concise", "standby_enabled": true, "switch_2_icon": "5", "switch_2_text": "Hi"})
+    );
+    let set =
+        |key: &str, value: Json| set_with(&reg, &def, &dev, json!({}), json!({key: value}), key);
+    let r = set("font_size", json!("large")).unwrap();
+    assert_eq!(r.actions, vec![lumi_write("535", 0x20, json!(5))]);
+    let r = set(
+        "switch_1_text_icon",
+        json!({"switch_1_icon": "3", "switch_1_text": "Ok"}),
+    )
+    .unwrap();
+    assert_eq!(
+        r.actions,
+        vec![lumi_write("547", 0x41, json!([3, 79, 107]))]
+    );
+    assert_eq!(
+        r.state,
+        data(json!({"switch_1_icon": "3", "switch_1_text": "Ok"}))
+    );
+    // no text throws in herdsman ("".text.split)
+    assert!(set("switch_1_text_icon", json!({"switch_1_icon": "3"})).is_err());
+}

@@ -35,7 +35,7 @@ The main concern when porting Z2M to Rust is losing the power of dynamic device 
 - zigbee-znp
 
 ## Supported devices
-209 definitions (Aqara, eWeLink, GiEX, Lidl, Nous, Shelly, SONOFF, Tuya) are ported. The list, with porting state,
+223 definitions (Aqara, eWeLink, GiEX, Lidl, Nous, Shelly, SONOFF, Tuya) are ported. The list, with porting state,
 hardware verification and dates, is in [docs/devices.md](docs/devices.md).
 
 ### Defining devices

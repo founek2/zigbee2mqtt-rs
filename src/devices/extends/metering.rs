@@ -26,6 +26,10 @@ pub struct MeterArgs {
     /// `fzElectricalMeasurement`: replaces `fz.electrical_measurement` (its converters and
     /// responders are used).
     pub electrical_measurement: Option<Extend>,
+    /// `cluster: "electrical"`: haElectricalMeasurement only (no energy, seMetering untouched)
+    pub electrical_only: bool,
+    /// Properties set to `false` (`power`, `voltage`, `current`, `energy`): no expose, no reporting
+    pub disabled: Vec<String>,
 }
 
 /// herdsman `m.electricityMeter()` (`genericMeter` with `cluster: "both"`): power / voltage /
@@ -33,12 +37,18 @@ pub struct MeterArgs {
 /// seMetering. Configure reads each divisor / multiplier and scales the reportable change by it.
 pub fn electricity_meter(args: MeterArgs) -> Extend {
     let diagnostic = json!({"entityCategory": "diagnostic"});
-    let mut exposes = vec![presets::power().with_access(access::STATE_GET)];
-    exposes.push(
-        presets::voltage()
-            .with_access(access::STATE_GET)
-            .with_homeassistant(diagnostic.clone()),
-    );
+    let on = |p: &str| !args.disabled.iter().any(|d| d == p);
+    let mut exposes = vec![];
+    if on("power") {
+        exposes.push(presets::power().with_access(access::STATE_GET));
+    }
+    if on("voltage") {
+        exposes.push(
+            presets::voltage()
+                .with_access(access::STATE_GET)
+                .with_homeassistant(diagnostic.clone()),
+        );
+    }
     if args.ac_frequency {
         exposes.push(
             presets::ac_frequency()
@@ -46,8 +56,12 @@ pub fn electricity_meter(args: MeterArgs) -> Extend {
                 .with_homeassistant(diagnostic),
         );
     }
-    exposes.push(presets::current().with_access(access::STATE_GET));
-    exposes.push(presets::energy().with_access(access::STATE_GET));
+    if on("current") {
+        exposes.push(presets::current().with_access(access::STATE_GET));
+    }
+    if on("energy") && !args.electrical_only {
+        exposes.push(presets::energy().with_access(access::STATE_GET));
+    }
     if args.produced_energy {
         exposes.push(presets::produced_energy().with_access(access::STATE_GET));
     }
@@ -66,7 +80,7 @@ pub fn electricity_meter(args: MeterArgs) -> Extend {
             Ok(vec![read(cluster, &[attribute])])
         }))),
     };
-    let to_zigbee = vec![
+    let mut to_zigbee = vec![
         getter("power", "haElectricalMeasurement", "activePower"),
         getter("voltage", "haElectricalMeasurement", "rmsVoltage"),
         getter("current", "haElectricalMeasurement", "rmsCurrent"),
@@ -75,6 +89,9 @@ pub fn electricity_meter(args: MeterArgs) -> Extend {
         getter("ac_frequency", "haElectricalMeasurement", "acFrequency"),
         getter("power_factor", "haElectricalMeasurement", "powerFactor"),
     ];
+    if args.electrical_only {
+        to_zigbee.retain(|t| !["energy", "produced_energy"].contains(&t.keys[0].as_str()));
+    }
     let mut configure = vec![];
     if args.configure_reporting {
         // (property, attribute, divisor, multiplier, change) in herdsman's configureLookup order
@@ -126,10 +143,17 @@ pub fn electricity_meter(args: MeterArgs) -> Extend {
                 0.1,
             ));
         }
-        for (cluster, props) in [
-            ("haElectricalMeasurement", electrical),
-            ("seMetering", metering),
-        ] {
+        electrical.retain(|p| on(p.0));
+        metering.retain(|p| on(p.0));
+        let clusters = if args.electrical_only {
+            vec![("haElectricalMeasurement", electrical)]
+        } else {
+            vec![
+                ("haElectricalMeasurement", electrical),
+                ("seMetering", metering),
+            ]
+        };
+        for (cluster, props) in clusters {
             // every endpoint with the cluster (`getEndpointsWithCluster(device, cluster, "input")`)
             let mut actions = vec![];
             for (property, _, divisor, multiplier, _) in &props {
@@ -185,7 +209,9 @@ pub fn electricity_meter(args: MeterArgs) -> Extend {
         Some(e) => (e.from_zigbee, e.responders),
         None => (vec![fz_electrical_measurement()], vec![]),
     };
-    from_zigbee.push(fz_metering());
+    if !args.electrical_only {
+        from_zigbee.push(fz_metering());
+    }
     Extend {
         exposes,
         from_zigbee,
