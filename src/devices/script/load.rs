@@ -91,9 +91,27 @@ fn fingerprints(items: Array) -> Result<Vec<Fingerprint>> {
 /// exposes, options, converters, configure steps and endpoint names.
 fn parse_extend(m: &Map, ast: &Arc<rhai::AST>) -> Result<Extend> {
     let mut from_zigbee = vec![];
+    // converters that need a responder (timers, answers) come as an extend; in `from_zigbee`
+    // their converters keep that position, which decides which wins on the same cluster
+    let mut paired_responders = vec![];
     for item in get_array(m, "from_zigbee") {
         if let Some(native) = item.clone().try_cast::<FromZigbee>() {
             from_zigbee.push(native);
+            continue;
+        }
+        if let Some(pair) = item.clone().try_cast::<Extend>() {
+            if !(pair.exposes.is_empty()
+                && pair.to_zigbee.is_empty()
+                && pair.configure.is_empty()
+                && pair.poll.is_empty()
+                && pair.custom_clusters.is_empty()
+                && pair.dynamic_exposes.is_empty()
+                && pair.endpoints.is_none())
+            {
+                bail!("from_zigbee: this extend has more than converters, put it in `extend`");
+            }
+            from_zigbee.extend(pair.from_zigbee);
+            paired_responders.extend(pair.responders);
             continue;
         }
         let Some(map) = item.try_cast::<Map>() else {
@@ -126,6 +144,7 @@ fn parse_extend(m: &Map, ast: &Arc<rhai::AST>) -> Result<Extend> {
             })
         })
         .collect::<Result<Vec<_>>>()?;
+    let responders = [responders, paired_responders].concat();
 
     let mut to_zigbee = vec![];
     for item in get_array(m, "to_zigbee") {

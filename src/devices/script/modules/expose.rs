@@ -100,7 +100,15 @@ pub(in crate::devices::script) fn expose_module() -> Module {
         "child_lock" => presets::child_lock,
         "co2" => presets::co2,
         "power_factor" => presets::power_factor,
+        "occupancy" => presets::occupancy,
+        "illuminance" => presets::illuminance,
+        "pressure" => presets::pressure,
+        "detection_interval" => presets::detection_interval,
+        "trigger_indicator" => presets::trigger_indicator,
     }
+    FuncRegistration::new("motion_sensitivity_select").set_into_module(&mut m, |values: Array| {
+        presets::motion_sensitivity_select(values.iter().map(to_json).collect())
+    });
     FuncRegistration::new("power_outage_count")
         .set_into_module(&mut m, || presets::power_outage_count(true));
     FuncRegistration::new("power_outage_count")

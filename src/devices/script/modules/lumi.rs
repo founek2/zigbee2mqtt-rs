@@ -48,5 +48,17 @@ pub(in crate::devices::script) fn lumi_module() -> Module {
     FuncRegistration::new("action_multistate")
         .set_into_module(&mut m, || -> Extend { lumi::action_multistate() });
     FuncRegistration::new("prevent_reset").set_into_module(&mut m, lumi::prevent_reset);
+    FuncRegistration::new("fz_pressure").set_into_module(&mut m, lumi::fz_pressure);
+    FuncRegistration::new("occupancy").set_into_module(&mut m, lumi::occupancy);
+    FuncRegistration::new("occupancy_illuminance")
+        .set_into_module(&mut m, lumi::occupancy_illuminance);
+    FuncRegistration::new("illuminance").set_into_module(&mut m, lumi::illuminance);
+    FuncRegistration::new("tz_detection_interval")
+        .set_into_module(&mut m, lumi::tz_detection_interval);
+    FuncRegistration::new("tz_motion_sensitivity")
+        .set_into_module(&mut m, lumi::tz_motion_sensitivity);
+    FuncRegistration::new("tz_trigger_indicator")
+        .set_into_module(&mut m, lumi::tz_trigger_indicator);
+    FuncRegistration::new("zigbee_ota").set_into_module(&mut m, lumi::zigbee_ota);
     m
 }

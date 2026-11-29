@@ -411,3 +411,29 @@ fn ias_alarm_1_payload(
         (name("battery_low"), json!(bits & 1 << 3 != 0)),
     ])
 }
+
+/// `fz.pressure`: hPa from `scaledValue` / 10^`scale` (cached attribute), else `measuredValue`.
+pub fn fz_pressure() -> FromZigbee {
+    fz(
+        "msPressureMeasurement",
+        REPORT,
+        vec![],
+        Arc::new(|msg, meta| Some(pressure(msg, meta))),
+    )
+}
+
+/// The `fz.pressure` payload (`10 ** undefined` makes NaN, published as null).
+pub(crate) fn pressure(msg: &crate::devices::ZclMessage, meta: &crate::devices::Meta) -> Payload {
+    let pressure = match num(&msg.data, "scaledValue") {
+        Some(scaled) => {
+            let scale = cached(meta, msg, "msPressureMeasurement", "scale").unwrap_or(f64::NAN);
+            scaled / 10f64.powf(scale) / 100.0
+        }
+        None => msg
+            .data
+            .get("measuredValue")
+            .and_then(Json::as_f64)
+            .unwrap_or(f64::NAN),
+    };
+    Payload::from_iter([("pressure".into(), number_json(pressure))])
+}

@@ -242,6 +242,44 @@ pub fn occupancy() -> Expose {
         .with_description("Indicates whether the device detected occupancy")
 }
 
+/// `e.illuminance()`
+pub fn illuminance() -> Expose {
+    Expose::numeric("illuminance", access::STATE)
+        .with_description("Measured illuminance")
+        .with_unit("lx")
+}
+
+/// `e.pressure()`
+pub fn pressure() -> Expose {
+    Expose::numeric("pressure", access::STATE)
+        .with_unit("hPa")
+        .with_description("The measured atmospheric pressure")
+}
+
+/// `e.detection_interval()`
+pub fn detection_interval() -> Expose {
+    Expose::numeric("detection_interval", access::ALL)
+        .with_value_min(json!(2))
+        .with_value_max(json!(65535))
+        .with_unit("s")
+        .with_description("Time interval between action detection.")
+        .with_category("config")
+}
+
+/// `e.trigger_indicator()`
+pub fn trigger_indicator() -> Expose {
+    Expose::binary("trigger_indicator", access::ALL, json!(true), json!(false))
+        .with_description("Enables trigger indication")
+        .with_category("config")
+}
+
+/// `e.motion_sensitivity_select(names)`
+pub fn motion_sensitivity_select(names: Vec<Json>) -> Expose {
+    Expose::enumeration("motion_sensitivity", access::ALL, names)
+        .with_description("Select motion sensitivity to use")
+        .with_category("config")
+}
+
 /// `options.no_occupancy_since_false()`
 pub fn no_occupancy_since_false() -> Expose {
     Expose::list(
@@ -250,6 +288,34 @@ pub fn no_occupancy_since_false() -> Expose {
         Expose::numeric("time", access::STATE_SET),
     )
     .with_description("Sends a message after the last time no occupancy (occupancy: false) was detected. When setting this for example to [10, 60] a `{\"no_occupancy_since\": 10}` will be sent after 10 seconds and a `{\"no_occupancy_since\": 60}` after 60 seconds.")
+}
+
+/// `options.no_occupancy_since_true()`
+pub fn no_occupancy_since_true() -> Expose {
+    Expose::list(
+        "no_occupancy_since",
+        access::SET,
+        Expose::numeric("time", access::STATE_SET),
+    )
+    .with_description("Sends a message the last time occupancy (occupancy: true) was detected. When setting this for example to [10, 60] a `{\"no_occupancy_since\": 10}` will be sent after 10 seconds and a `{\"no_occupancy_since\": 60}` after 60 seconds.")
+}
+
+/// `options.occupancy_timeout()`
+pub fn occupancy_timeout() -> Expose {
+    Expose::numeric("occupancy_timeout", access::SET)
+        .with_value_min(json!(0))
+        .with_description(
+            "Time in seconds after which occupancy is cleared after detecting it (default 90 seconds).",
+        )
+}
+
+/// `options.occupancy_timeout_2()`
+pub fn occupancy_timeout_2() -> Expose {
+    Expose::numeric("occupancy_timeout", access::SET)
+        .with_value_min(json!(0))
+        .with_value_step(json!(0.1))
+        .with_unit("s")
+        .with_description("Time in seconds after which occupancy is cleared after detecting it (default is \"detection_interval\" + 2 seconds). The value must be equal to or greater than \"detection_interval\", and it can also be a fraction.")
 }
 
 pub fn state_action() -> Expose {

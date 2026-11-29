@@ -4,6 +4,8 @@
 mod actions;
 mod attributes;
 mod buffer;
+mod occupancy;
+mod settings;
 
 use std::sync::Arc;
 
@@ -11,6 +13,10 @@ use serde_json::json;
 
 pub use actions::fz_action;
 use attributes::{Cx, numeric_attributes};
+pub use occupancy::{illuminance, occupancy, occupancy_illuminance};
+pub use settings::{
+    tz_detection_interval, tz_motion_sensitivity, tz_trigger_indicator, zigbee_ota,
+};
 
 use crate::devices::converters::{VoltageToPercentage, fz, num};
 use crate::devices::{
@@ -115,6 +121,20 @@ pub fn fz_temperature() -> FromZigbee {
             let t = num(&msg.data, "measuredValue")? / 100.0;
             (t > -65.0 && t < 65.0)
                 .then(|| Payload::from_iter([("temperature".into(), number_json(t))]))
+        }),
+    )
+}
+
+/// `lumi_pressure`: `fz.pressure` within 500 - 2000 hPa.
+pub fn fz_pressure() -> FromZigbee {
+    fz(
+        "msPressureMeasurement",
+        REPORT,
+        vec![],
+        Arc::new(|msg, meta| {
+            let p = crate::devices::converters::pressure(msg, meta);
+            let v = p.get("pressure").and_then(serde_json::Value::as_f64)?;
+            (v > 500.0 && v < 2000.0).then_some(p)
         }),
     )
 }

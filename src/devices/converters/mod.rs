@@ -1,15 +1,19 @@
 //! Ports of herdsman-converters `fz.*` / `tz.*` converters and the action builders they use.
 
 mod fz;
+mod occupancy;
 mod tz;
 
+pub(crate) use fz::pressure;
 pub use fz::{
     VoltageToPercentage, battery_voltage_to_percentage, fz_battery,
     fz_command_status_change_notification_action, fz_command_toggle, fz_device_temperature,
     fz_electrical_measurement, fz_ewelink_action, fz_humidity, fz_ias_alarm_1,
     fz_ias_alarm_1_report, fz_linkquality_from_basic, fz_metering, fz_on_off,
-    fz_on_off_skip_duplicate_transaction, fz_power_on_behavior, fz_temperature,
+    fz_on_off_skip_duplicate_transaction, fz_power_on_behavior, fz_pressure, fz_temperature,
 };
+pub use occupancy::occupancy_with_timeout;
+pub(crate) use occupancy::{occupancy_timers, option_number};
 pub use tz::{on_off_set, tz_on_off, tz_power_on_behavior};
 
 use anyhow::Result;

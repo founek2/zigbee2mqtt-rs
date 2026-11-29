@@ -16,6 +16,7 @@ device(#{
     ],
 
     from_zigbee: [
+        lumi::action_multistate(),
         lumi::fz_action(),
         lumi::fz_basic(#{ voltage_to_percentage: #{ min: 2850, max: 3000 } }),
     ],

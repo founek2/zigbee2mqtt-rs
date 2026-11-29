@@ -16,6 +16,9 @@ pub(in crate::devices::script) fn fz_module() -> Module {
         .set_into_module(&mut m, converters::fz_device_temperature);
     FuncRegistration::new("temperature").set_into_module(&mut m, converters::fz_temperature);
     FuncRegistration::new("humidity").set_into_module(&mut m, converters::fz_humidity);
+    FuncRegistration::new("pressure").set_into_module(&mut m, converters::fz_pressure);
+    FuncRegistration::new("occupancy_with_timeout")
+        .set_into_module(&mut m, converters::occupancy_with_timeout);
     FuncRegistration::new("command_toggle").set_into_module(&mut m, converters::fz_command_toggle);
     FuncRegistration::new("linkquality_from_basic")
         .set_into_module(&mut m, converters::fz_linkquality_from_basic);

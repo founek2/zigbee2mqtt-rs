@@ -14,9 +14,10 @@ device(#{
     from_zigbee: [
         lumi::fz_basic(#{ voltage_to_percentage: #{ min: 2850, max: 3000 } }),
         lumi::fz_action(),
+        lumi::action_multistate(),
     ],
 
-    extend: [lumi::action_multistate(), quirk_checkin_interval("1_HOUR"), lumi::prevent_reset()],
+    extend: [quirk_checkin_interval("1_HOUR"), lumi::prevent_reset()],
 
     configure: [
         zcl::optional(zcl::bind("genOnOff", #{ endpoint: 1 })),

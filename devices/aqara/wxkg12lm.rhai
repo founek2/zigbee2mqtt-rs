@@ -9,7 +9,10 @@ device(#{
 
     exposes: [e::battery(), e::action(["single", "double", "hold", "release", "shake"]), e::battery_voltage()],
 
-    from_zigbee: [lumi::fz_basic(#{ voltage_to_percentage: #{ min: 2850, max: 3000 } })],
+    from_zigbee: [
+        lumi::fz_basic(#{ voltage_to_percentage: #{ min: 2850, max: 3000 } }),
+        lumi::action_multistate(),
+    ],
 
-    extend: [lumi::action_multistate(), quirk_checkin_interval("1_HOUR")],
+    extend: [quirk_checkin_interval("1_HOUR")],
 });
