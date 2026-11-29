@@ -10,7 +10,7 @@ use crate::devices::exposes::{access, presets};
 use crate::devices::{Action, Extend, GetImpl, ToZigbee, ZclAction, number_json};
 
 /// `m.electricityMeter(args)` arguments (cluster `both`, AC, single phase).
-#[derive(Debug, Clone, Default)]
+#[derive(Clone, Default)]
 pub struct MeterArgs {
     pub produced_energy: bool,
     pub ac_frequency: bool,
@@ -20,6 +20,12 @@ pub struct MeterArgs {
     /// Forced reportable changes (`{power: {change: 6}}`, ...) by property: used as they are,
     /// not scaled by divisor / multiplier.
     pub changes: Vec<(String, f64)>,
+    /// Fixed `(property, divisor, multiplier)` (`{current: {divisor: 1000, multiplier: 1}}`):
+    /// saved instead of read from the device.
+    pub scales: Vec<(String, f64, f64)>,
+    /// `fzElectricalMeasurement`: replaces `fz.electrical_measurement` (its converters and
+    /// responders are used).
+    pub electrical_measurement: Option<Extend>,
 }
 
 /// herdsman `m.electricityMeter()` (`genericMeter` with `cluster: "both"`): power / voltage /
@@ -126,8 +132,20 @@ pub fn electricity_meter(args: MeterArgs) -> Extend {
         ] {
             // every endpoint with the cluster (`getEndpointsWithCluster(device, cluster, "input")`)
             let mut actions = vec![];
-            for (_, _, divisor, multiplier, _) in &props {
-                actions.push(read(cluster, &[divisor, multiplier]));
+            for (property, _, divisor, multiplier, _) in &props {
+                // a forced divisor / multiplier is saved instead of read
+                let forced = args.scales.iter().find(|(p, ..)| p == property);
+                actions.push(match forced {
+                    Some((_, d, m)) => Action::Zcl(ZclAction::SaveAttributes {
+                        endpoint: None,
+                        cluster: cluster.into(),
+                        data: crate::devices::Payload::from_iter([
+                            ((*divisor).to_string(), number_json(*d)),
+                            ((*multiplier).to_string(), number_json(*m)),
+                        ]),
+                    }),
+                    None => read(cluster, &[divisor, multiplier]),
+                });
             }
             actions.push(bind_action(cluster));
             for (property, attribute, divisor, multiplier, change) in &props {
@@ -163,11 +181,17 @@ pub fn electricity_meter(args: MeterArgs) -> Extend {
             });
         }
     }
+    let (mut from_zigbee, responders) = match args.electrical_measurement {
+        Some(e) => (e.from_zigbee, e.responders),
+        None => (vec![fz_electrical_measurement()], vec![]),
+    };
+    from_zigbee.push(fz_metering());
     Extend {
         exposes,
-        from_zigbee: vec![fz_electrical_measurement(), fz_metering()],
+        from_zigbee,
         to_zigbee,
         configure,
+        responders,
         ..Default::default()
     }
 }

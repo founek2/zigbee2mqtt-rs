@@ -167,7 +167,7 @@ pub(super) fn inching_to(v: &Json, meta: &Meta) -> String {
 }
 
 /// Standard base64 (`Buffer.toString("base64")`).
-fn base64(data: &[u8]) -> String {
+pub(super) fn base64(data: &[u8]) -> String {
     const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::new();
     for chunk in data.chunks(3) {
@@ -186,6 +186,33 @@ fn base64(data: &[u8]) -> String {
     out
 }
 
+/// `Buffer.from(s, "base64")` (invalid characters are skipped, like Node).
+pub(super) fn base64_decode(s: &str) -> Vec<u8> {
+    let value = |c: u8| match c {
+        b'A'..=b'Z' => Some(c - b'A'),
+        b'a'..=b'z' => Some(c - b'a' + 26),
+        b'0'..=b'9' => Some(c - b'0' + 52),
+        b'+' | b'-' => Some(62),
+        b'/' | b'_' => Some(63),
+        _ => None,
+    };
+    let sextets: Vec<u8> = s
+        .bytes()
+        .take_while(|c| *c != b'=')
+        .filter_map(value)
+        .collect();
+    let mut out = vec![];
+    for chunk in sextets.chunks(4) {
+        let n = chunk
+            .iter()
+            .enumerate()
+            .fold(0u32, |acc, (i, v)| acc | u32::from(*v) << (18 - 6 * i));
+        let bytes = n.to_be_bytes();
+        out.extend_from_slice(&bytes[1..chunk.len()]);
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -195,6 +222,8 @@ mod tests {
         assert_eq!(base64(&[1, 0, 90]), "AQBa");
         assert_eq!(base64(&[0, 0]), "AAA=");
         assert_eq!(base64(&[255]), "/w==");
+        assert_eq!(base64_decode("AQBa"), [1, 0, 90]);
+        assert_eq!(base64_decode("/w=="), [255]);
     }
 
     #[test]

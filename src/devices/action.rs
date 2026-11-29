@@ -74,6 +74,14 @@ pub enum Action {
         actions: Vec<Action>,
         otherwise: Vec<Action>,
     },
+    /// `actions` for devices matching `condition`, `otherwise` for the others: herdsman configure
+    /// / poll steps behind device predicates (`[..].includes(device.manufacturerName)`,
+    /// `device.applicationVersion`, `device.softwareBuildID`).
+    IfDevice {
+        condition: DeviceCondition,
+        actions: Vec<Action>,
+        otherwise: Vec<Action>,
+    },
     /// herdsman `readAttributesInBatches` (SONOFF): reads `attributes` four at a time; a batch
     /// that fails (an attribute isn't read, as herdsman's `read` throws on any failed status)
     /// is read again attribute by attribute, failures are only logged.
@@ -90,6 +98,25 @@ pub enum Action {
         actions: Vec<Action>,
         fallback: Vec<Action>,
     },
+}
+
+/// A device predicate of [`Action::IfDevice`]: true when any listed manufacturer name,
+/// application version or software build ID is the device's (nest them for "and").
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct DeviceCondition {
+    pub manufacturer_names: Vec<String>,
+    pub app_versions: Vec<u64>,
+    pub sw_build_ids: Vec<String>,
+}
+
+impl DeviceCondition {
+    pub fn matches(&self, d: &crate::database::DeviceRecord) -> bool {
+        let listed = |list: &[String], v: Option<&String>| v.is_some_and(|v| list.contains(v));
+        listed(&self.manufacturer_names, d.manuf_name.as_ref())
+            || d.app_version
+                .is_some_and(|v| self.app_versions.contains(&v))
+            || listed(&self.sw_build_ids, d.sw_build_id.as_ref())
+    }
 }
 
 impl From<ZclAction> for Action {
@@ -204,6 +231,21 @@ impl Action {
                 cluster,
                 attributes,
             },
+            Action::IfDevice {
+                condition,
+                actions,
+                otherwise,
+            } => Action::IfDevice {
+                condition,
+                actions: actions
+                    .into_iter()
+                    .map(|a| a.with_default_endpoint(endpoint))
+                    .collect(),
+                otherwise: otherwise
+                    .into_iter()
+                    .map(|a| a.with_default_endpoint(endpoint))
+                    .collect(),
+            },
             Action::Try { actions, fallback } => Action::Try {
                 actions: actions
                     .into_iter()
@@ -255,5 +297,38 @@ impl ZclAction {
                 cluster, endpoint, ..
             } => (cluster, *endpoint),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::database::DeviceRecord;
+
+    #[test]
+    fn device_condition_matches_any_listed_value() {
+        let dev = DeviceRecord {
+            manuf_name: Some("_TZ3000_266azbg3".into()),
+            app_version: Some(64),
+            sw_build_id: Some("1.0.5\0".into()),
+            ..Default::default()
+        };
+        let by_version = DeviceCondition {
+            app_versions: vec![100, 64],
+            ..Default::default()
+        };
+        assert!(by_version.matches(&dev));
+        let by_firmware = DeviceCondition {
+            sw_build_ids: vec!["1.0.5\0".into()],
+            ..Default::default()
+        };
+        assert!(by_firmware.matches(&dev));
+        let other = DeviceCondition {
+            manufacturer_names: vec!["_TZ3000_other".into()],
+            app_versions: vec![160],
+            ..Default::default()
+        };
+        assert!(!other.matches(&dev));
+        assert!(!DeviceCondition::default().matches(&dev));
     }
 }

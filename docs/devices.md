@@ -11,6 +11,19 @@ Devices whose zigbee-herdsman-converters definition is ported to a Rhai script i
 | eWeLink [CK-TLSR8656-SS5-01(7037)](https://www.zigbee2mqtt.io/devices/CK-TLSR8656-SS5-01%287037%29.html) — Zigbee CO sensor (white label: CK-TLSR8656-Z123SE24DY-01(7037)) | ✅ | no | 2026-11-29 |
 | GiEX [QT06_2](https://www.zigbee2mqtt.io/devices/QT06_2.html) — Water irrigation valve | ✅ | no | 2026-11-27 |
 | Lidl [HG08007](https://www.zigbee2mqtt.io/devices/HG08007.html) — Livarno Home outdoor LED band | ✅ | no | 2026-11-29 |
+| Nous [A10Z](https://www.zigbee2mqtt.io/devices/A10Z.html) — Smart Zigbee Socket | ✅ | no | 2026-11-29 |
+| Nous [A11Z](https://www.zigbee2mqtt.io/devices/A11Z.html) — 3-channel power strip with total energy monitoring | ✅ | no | 2026-11-29 |
+| Nous [A1Z](https://www.zigbee2mqtt.io/devices/A1Z.html) — Smart plug (with power monitoring) | ✅ | no | 2026-11-29 |
+| Nous [A4Z](https://www.zigbee2mqtt.io/devices/A4Z.html) — 2 gang outdoor plug | ✅ | no | 2026-11-29 |
+| Nous [A6Z](https://www.zigbee2mqtt.io/devices/A6Z.html) — Outdoor smart socket | ✅ | no | 2026-11-29 |
+| Nous [A6Z_polling](https://www.zigbee2mqtt.io/devices/A6Z_polling.html) — Outdoor smart socket | ✅ | no | 2026-11-29 |
+| Nous [A7Z](https://www.zigbee2mqtt.io/devices/A7Z.html) — Smart Zigbee Socket | ✅ | no | 2026-11-29 |
+| Nous [A9Z](https://www.zigbee2mqtt.io/devices/A9Z.html) — Smart Zigbee Socket | ✅ | no | 2026-11-29 |
+| Nous [B1Z](https://www.zigbee2mqtt.io/devices/B1Z.html) — 1 gang switch | ✅ | no | 2026-11-29 |
+| Nous [B2Z](https://www.zigbee2mqtt.io/devices/B2Z.html) — 1 gang switch with power monitoring | ✅ | no | 2026-11-29 |
+| Nous [B3Z](https://www.zigbee2mqtt.io/devices/B3Z.html) — 2 gang switch module with power monitoring | ✅ | no | 2026-11-29 |
+| Nous [B5Z](https://www.zigbee2mqtt.io/devices/B5Z.html) — 1 gang switch with power monitoring | ✅ | no | 2026-11-29 |
+| Nous [B6Z](https://www.zigbee2mqtt.io/devices/B6Z.html) — 1 gang switch | ✅ | no | 2026-11-29 |
 | Nous [C2](https://www.zigbee2mqtt.io/devices/C2.html) — Button/switch pusher | ✅ | no | 2026-11-29 |
 | Nous [D4Z](https://www.zigbee2mqtt.io/devices/D4Z.html) — Smart energy monitor for 3P+N system | ✅ | no | 2026-11-29 |
 | Nous [D4Z-M](https://www.zigbee2mqtt.io/devices/D4Z-M.html) — Smart energy monitor for 3P+N system | ✅ | no | 2026-11-29 |
@@ -26,7 +39,10 @@ Devices whose zigbee-herdsman-converters definition is ported to a Rhai script i
 | Nous [E6](https://www.zigbee2mqtt.io/devices/E6.html) — Temperature & humidity LCD sensor | ✅ | no | 2026-11-29 |
 | Nous [E8](https://www.zigbee2mqtt.io/devices/E8.html) — Smoke sensor | ✅ | no | 2026-11-29 |
 | Nous [E9](https://www.zigbee2mqtt.io/devices/E9.html) — Household combustible gas detector | ✅ | no | 2026-11-29 |
+| Nous [L13Z](https://www.zigbee2mqtt.io/devices/L13Z.html) — 2 gang switch | ✅ | no | 2026-11-29 |
 | Nous [L14](https://www.zigbee2mqtt.io/devices/L14.html) — Smart water valve | 🟡 | no | 2026-11-29 |
+| Nous [L6Z](https://www.zigbee2mqtt.io/devices/L6Z.html) — Switch with power monitoring | ✅ | no | 2026-11-29 |
+| Nous [LZ3](https://www.zigbee2mqtt.io/devices/LZ3.html) — Smart water/gas valve | ✅ | no | 2026-11-29 |
 | Nous [LZ4](https://www.zigbee2mqtt.io/devices/LZ4.html) — Wireless switch button | ✅ | no | 2026-11-29 |
 | Nous [P3Z](https://www.zigbee2mqtt.io/devices/P3Z.html) — E27 RGB light bulb | ✅ | no | 2026-11-29 |
 | Nous [P4Z](https://www.zigbee2mqtt.io/devices/P4Z.html) — E14 RGB candle bulb | ✅ | no | 2026-11-29 |
@@ -143,7 +159,9 @@ tests).
   an empty read).
 * **L14** 🟡: `queryOnDeviceAnnounce` isn't ported (zigbee2mqtt sends a Tuya `dataQuery` when the
   device announces itself; here it is only sent at configure).
-* **Tuya devices with `tuyaBase`** (Nous C2, D4Z, D4Z-M, D5Z, E6, E8–E13, L14, LZ4, SZ-T04, ...):
+* **Tuya switches with a switch type** (Nous B1Z, B2Z, B3Z, B5Z, B6Z, L6Z, L13Z, A1Z, ...): herdsman
+  writes `switchType` with `disableDefaultResponse`; here the write frame doesn't set that bit.
+* **Tuya devices with `tuyaBase`** (all Nous Tuya devices, DZ, QT06_2, ...):
   `tuyaFirmwareId` isn't ported, so `software_build_id` isn't replaced by the decoded Tuya
   Zigbee / MCU versions.
 * **Nous DZ**: `indicator_mode` is also published when the device reports it. zigbee2mqtt's
@@ -176,7 +194,6 @@ The remaining Nous definitions (own definitions and white labels with a fingerpr
 
 | Device | Missing |
 | --- | --- |
-| Nous A11Z, A1Z, A4Z, A6Z, A6Z_polling, A7Z, A9Z, A10Z, B1Z, B2Z, B3Z, B5Z, B6Z, L6Z, L13Z, LZ3 | `tuya.modernExtend.tuyaOnOff` (power on behavior, indicator / backlight modes, child lock, switch types, countdown, inching; several depend on the manufacturer), `tuya.fz.TS011F_electrical_measurement`, and the TS011F / TS000x definitions' device dependent exposes |
 | Nous B4Z, L12Z | cover exposes / converters (TS130F curtain modules) |
 | Nous H1Z | climate exposes / converters (Saswell TRV) |
 

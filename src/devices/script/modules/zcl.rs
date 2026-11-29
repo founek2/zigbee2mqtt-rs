@@ -183,6 +183,14 @@ pub(in crate::devices::script) fn zcl_module() -> Module {
             })
         },
     );
+    // `if (<device predicate>) { ...actions } else { ...otherwise }`
+    FuncRegistration::new("if_device").set_into_module(&mut m, |c: Map, actions: Array| {
+        if_device(&c, actions, Array::new())
+    });
+    FuncRegistration::new("if_device")
+        .set_into_module(&mut m, |c: Map, actions: Array, otherwise: Array| {
+            if_device(&c, actions, otherwise)
+        });
     // `try { ...actions } catch { }`: the first failure skips the rest
     FuncRegistration::new("attempt").set_into_module(
         &mut m,
@@ -271,4 +279,43 @@ pub(in crate::devices::script) fn zcl_module() -> Module {
         },
     );
     m
+}
+
+/// `#{ manufacturer_name: [..], app_version: [..], sw_build_id: [..] }` of `zcl::if_device`.
+pub(in crate::devices::script) fn device_condition(
+    c: &Map,
+) -> RhaiResult<crate::devices::DeviceCondition> {
+    let list = |k: &str| -> Vec<Dynamic> {
+        c.get(k)
+            .and_then(|v| v.clone().into_array().ok())
+            .unwrap_or_default()
+    };
+    let app_versions = list("app_version")
+        .iter()
+        .map(|v| {
+            v.as_int()
+                .ok()
+                .and_then(|v| u64::try_from(v).ok())
+                .ok_or("if_device: app_version must be numbers")
+        })
+        .collect::<Result<_, _>>()?;
+    Ok(crate::devices::DeviceCondition {
+        manufacturer_names: list("manufacturer_name")
+            .iter()
+            .map(ToString::to_string)
+            .collect(),
+        app_versions,
+        sw_build_ids: list("sw_build_id")
+            .iter()
+            .map(ToString::to_string)
+            .collect(),
+    })
+}
+
+fn if_device(c: &Map, actions: Array, otherwise: Array) -> RhaiResult<Action> {
+    Ok(Action::IfDevice {
+        condition: device_condition(c)?,
+        actions: cast_all(actions, "Action").map_err(|e| e.to_string())?,
+        otherwise: cast_all(otherwise, "Action").map_err(|e| e.to_string())?,
+    })
 }

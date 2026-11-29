@@ -22,6 +22,8 @@ pub struct Fingerprint {
     pub manufacturer_name: Option<String>,
     /// `type`: `EndDevice`, `Router`
     pub device_type: Option<DeviceType>,
+    /// `applicationVersion`
+    pub application_version: Option<u64>,
     pub endpoints: Option<Vec<FingerprintEndpoint>>,
     pub priority: i64,
 }
@@ -43,7 +45,10 @@ impl Fingerprint {
         };
         let basic = eq(&self.model_id, &dev.model_id)
             && eq(&self.manufacturer_name, &dev.manuf_name)
-            && self.device_type.is_none_or(|t| dev.device_type == t);
+            && self.device_type.is_none_or(|t| dev.device_type == t)
+            && self
+                .application_version
+                .is_none_or(|v| dev.app_version == Some(v));
         let Some(endpoints) = &self.endpoints else {
             return basic;
         };

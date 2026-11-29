@@ -56,6 +56,8 @@ These already exist:
 | State between messages | `meta.store` (section 4) |
 | Tuya datapoint tables (`meta.tuyaDatapoints`) | `vendors::tuya::datapoints`; a missing `tuya.valueConverter` becomes a `ValueConverter` variant (`vendors/tuya/value_converters.rs`, structured payloads in `decoders.rs`) |
 | Script converters that schedule work | script `responders` (`RespondImpl::Script`) with `Action::Timer` |
+| Tuya switch / plug features (`tuyaOnOff`) | `vendors::tuya::on_off` (`vendors/tuya/switch/`); manufacturer predicates are `Feature::If` / `Unless` |
+| Device predicates in configure / polls | `Action::IfDevice` with a `DeviceCondition` |
 
 If what you need exists privately in another module, make it shared (move it to the closest
 common parent, or to `util.rs` / `devices/number.rs`) instead of copying it. A vendor's own
@@ -76,7 +78,7 @@ cluster helpers belong in its `helpers.rs`, not in every file that uses them.
 
 Compose the existing variants first: `Zcl`, `SetDeviceField`, `Delayed`, `Optional`,
 `WithProfile`, `ScaledReporting`, `ForEachEndpoint`, `ExpectRead`, `PublishState`, `Timer`,
-`CancelTimers`, `AttachOutputCluster`, `IfFirmware`, `ReadInBatches`, `Try`.
+`CancelTimers`, `AttachOutputCluster`, `IfFirmware`, `IfDevice`, `ReadInBatches`, `Try`.
 
 A new variant is justified only when it is vendor neutral (a herdsman API, not a device quirk),
 and it needs all of:

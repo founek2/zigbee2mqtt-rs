@@ -34,14 +34,31 @@ pub(in crate::devices::script) fn tuya_module() -> Module {
     FuncRegistration::new("fz_on_off_action")
         .set_into_module(&mut m, vendors::tuya::fz_on_off_action);
     FuncRegistration::new("electricity_measurement_poll").set_into_module(&mut m, || {
-        vendors::tuya::electricity_measurement_poll(true, false)
-    });
-    FuncRegistration::new("electricity_measurement_poll").set_into_module(&mut m, |args: Map| {
         vendors::tuya::electricity_measurement_poll(
-            flag(&args, "electrical_measurement", true),
-            flag(&args, "metering", false),
+            &vendors::tuya::PollWhen::Always,
+            &vendors::tuya::PollWhen::Never,
         )
     });
+    FuncRegistration::new("electricity_measurement_poll").set_into_module(
+        &mut m,
+        |args: Map| -> RhaiResult<Extend> {
+            Ok(vendors::tuya::electricity_measurement_poll(
+                &poll_when(args.get("electrical_measurement"), true)?,
+                &poll_when(args.get("metering"), false)?,
+            ))
+        },
+    );
+    FuncRegistration::new("on_off").set_into_module(&mut m, |args: Map| on_off(&args));
+    FuncRegistration::new("ts011f_electrical_measurement")
+        .set_into_module(&mut m, vendors::tuya::ts011f_electrical_measurement);
+    FuncRegistration::new("fz_power_outage_memory")
+        .set_into_module(&mut m, vendors::tuya::fz_power_outage_memory);
+    FuncRegistration::new("fz_switch_type").set_into_module(&mut m, vendors::tuya::fz_switch_type);
+    FuncRegistration::new("tz_power_on_behavior_1")
+        .set_into_module(&mut m, vendors::tuya::tz_power_on_behavior_1);
+    FuncRegistration::new("tz_switch_type").set_into_module(&mut m, vendors::tuya::tz_switch_type);
+    FuncRegistration::new("common_private_cluster")
+        .set_into_module(&mut m, vendors::tuya::common_private_cluster);
     FuncRegistration::new("light").set_into_module(&mut m, |args: Map| -> RhaiResult<Extend> {
         // tuyaLight defaults: no power on behavior, color temperature without startup, red fix
         let mut a = light_args(&args, false, true)?;
@@ -174,4 +191,85 @@ fn value_converter(c: &Dynamic) -> RhaiResult<vendors::tuya::ValueConverter> {
         return Ok(ValueConverter::PhaseVariant2WithPhase(p.to_string()));
     }
     err("tuya::datapoints: unknown value converter map".to_string())
+}
+
+/// `electricalMeasurement` / `metering` of `electricity_measurement_poll`: a bool or a device
+/// condition (`#{ manufacturer_name, app_version, sw_build_id }`).
+fn poll_when(v: Option<&Dynamic>, default: bool) -> RhaiResult<vendors::tuya::PollWhen> {
+    use vendors::tuya::PollWhen;
+    Ok(match v {
+        None => {
+            if default {
+                PollWhen::Always
+            } else {
+                PollWhen::Never
+            }
+        }
+        Some(v) => match v.as_bool() {
+            Ok(true) => PollWhen::Always,
+            Ok(false) => PollWhen::Never,
+            Err(_) => {
+                let c = v
+                    .clone()
+                    .try_cast::<Map>()
+                    .ok_or("expected a bool or a device condition map")?;
+                PollWhen::If(super::zcl::device_condition(&c)?)
+            }
+        },
+    })
+}
+
+/// A `tuyaOnOff` feature: `true` / `false`, `#{ if_manufacturer: [..] }` or
+/// `#{ unless_manufacturer: [..] }` (herdsman's manufacturer predicates).
+fn feature(args: &Map, key: &str) -> RhaiResult<vendors::tuya::Feature> {
+    use vendors::tuya::Feature;
+    let Some(v) = args.get(key) else {
+        return Ok(Feature::Off);
+    };
+    if let Ok(b) = v.as_bool() {
+        return Ok(if b { Feature::On } else { Feature::Off });
+    }
+    let m = v
+        .clone()
+        .try_cast::<Map>()
+        .ok_or_else(|| format!("tuya::on_off: {key} must be a bool or a map"))?;
+    let names = |k: &str| m.get(k).map(crate::devices::script::strings);
+    match (names("if_manufacturer"), names("unless_manufacturer")) {
+        (Some(n), None) => Ok(Feature::If(n)),
+        (None, Some(n)) => Ok(Feature::Unless(n)),
+        _ => err(format!(
+            "tuya::on_off: {key} needs if_manufacturer or unless_manufacturer"
+        )),
+    }
+}
+
+/// `tuya.modernExtend.tuyaOnOff({...})`
+fn on_off(args: &Map) -> RhaiResult<Extend> {
+    use vendors::tuya::{ElectricalMeasurements, OnOffOptions};
+    let electrical_measurements = match args.get("electrical_measurements") {
+        None => None,
+        Some(v) if v.as_bool() == Ok(false) => None,
+        Some(v) if v.as_bool() == Ok(true) => Some(ElectricalMeasurements::Standard),
+        Some(v) if v.to_string() == "ts011f" => Some(ElectricalMeasurements::Ts011f),
+        Some(v) => {
+            return err(format!(
+                "tuya::on_off: electrical_measurements must be a bool or \"ts011f\", got {v}"
+            ));
+        }
+    };
+    Ok(vendors::tuya::on_off(&OnOffOptions {
+        endpoints: args.get("endpoints").map(crate::devices::script::strings),
+        on_off_countdown: feature(args, "on_off_countdown")?,
+        power_outage_memory: feature(args, "power_outage_memory")?,
+        power_on_behavior2: feature(args, "power_on_behavior2")?,
+        power_on_behavior: flag(args, "power_on_behavior", true),
+        switch_type: feature(args, "switch_type")?,
+        switch_type_button: feature(args, "switch_type_button")?,
+        backlight_mode_off_on: feature(args, "backlight_mode_off_on")?,
+        backlight_mode_off_normal_inverted: flag(args, "backlight_mode_off_normal_inverted", false),
+        indicator_mode: feature(args, "indicator_mode")?,
+        electrical_measurements,
+        child_lock: feature(args, "child_lock")?,
+        inching_switch: feature(args, "inching_switch")?,
+    }))
 }

@@ -7,6 +7,7 @@ use super::*;
 mod datapoints;
 mod dz;
 mod sensors;
+mod switches;
 
 // Tuya datapoint devices. Expected states and frames were produced by running
 // zigbee-herdsman-converters 26.125.0's `tuya.fz.datapoints` / `tuya.tz.datapoints`.

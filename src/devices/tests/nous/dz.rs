@@ -94,10 +94,14 @@ fn nous_dz_polling_follows_option() {
     );
     assert_eq!(
         poll.actions,
-        vec![native_read(
-            "haElectricalMeasurement",
-            &["rmsVoltage", "rmsCurrent", "activePower"]
-        )]
+        // herdsman polls `device.getEndpoint(1)`
+        vec![
+            native_read(
+                "haElectricalMeasurement",
+                &["rmsVoltage", "rmsCurrent", "activePower"]
+            )
+            .with_default_endpoint(1)
+        ]
     );
 }
 

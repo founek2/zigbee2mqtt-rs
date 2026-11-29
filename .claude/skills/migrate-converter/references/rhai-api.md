@@ -57,6 +57,10 @@ device has) is `shelly::device_endpoints(...)`. With endpoint names:
   `commands_level_ctrl`, `commands_window_covering` take `endpoint_names: [...]`.
 
 * `tuya.fingerprint("TS0601", ["_TZE200_a", "_TZE200_b"])` → one fingerprint map per manufacturer name.
+  `applicationVersion` → `app_version`. Herdsman matches only a definition's own fingerprints (not its
+  white labels'), so a white label ported alone whose base matches on `applicationVersion` needs
+  those fingerprints with a higher `priority` than the competing definition (`devices/nous/a6z_polling.rhai`);
+  `compare.py --app-version N` compares such a device.
 * `tuya.whitelabel("Lidl", "HG08007", "desc", ["_TZ3210_x"])` / a `whiteLabel` entry with a fingerprint:
   either a `white_label` entry in the base definition's script, or (when only the white label is
   wanted) its own script whose `fingerprint` combines the base modelID with the white label's
@@ -130,7 +134,7 @@ numeric exposes are added automatically, and `linkquality` is appended. Don't ad
 | `m.commandsOnOff({commands: ["on", "off"], bind, endpointNames})` | `commands_on_off(#{ commands: ["on", "off"], bind: true, endpoint_names: [...] })` (`action_group` isn't set) |
 | `m.commandsLevelCtrl({commands, bind, endpointNames})` | `commands_level_ctrl(#{ commands: ["brightness_step_up", ...], bind: true, endpoint_names: [...] })` (adds the `simulated_brightness` option; moves aren't simulated) |
 | `m.commandsWindowCovering({commands, bind, endpointNames})` | `commands_window_covering(#{ commands: ["open", "close", "stop"], bind: true, endpoint_names: [...] })` |
-| `m.electricityMeter({producedEnergy, acFrequency, configureReporting, endpointNames, power: {change}})` | `electricity_meter(#{ produced_energy: false, ac_frequency: false, configure_reporting: true, endpoint_names: [...], power: #{ change: 6 } })` (cluster `both`, AC, single phase; reporting change scaled by the device's divisor / multiplier unless forced with `#{ change }` for `power`, `voltage`, `current`, `energy`, `ac_frequency`, `produced_energy`; an object for `ac_frequency` / `produced_energy` enables it; configure covers every endpoint with the cluster) |
+| `m.electricityMeter({producedEnergy, acFrequency, configureReporting, endpointNames, power: {change}})` | `electricity_meter(#{ produced_energy: false, ac_frequency: false, configure_reporting: true, endpoint_names: [...], power: #{ change: 6 } })` (cluster `both`, AC, single phase; reporting change scaled by the device's divisor / multiplier unless forced with `#{ change }` for `power`, `voltage`, `current`, `energy`, `ac_frequency`, `produced_energy`; an object for `ac_frequency` / `produced_energy` enables it; configure covers every endpoint with the cluster). A fixed scale `current: #{ divisor: 1000, multiplier: 1 }` is saved instead of read; `fzElectricalMeasurement` → `fz_electrical_measurement: <extend>` |
 | `m.deviceEndpoints({endpoints, multiEndpointSkip})` | `device_endpoints(#{ endpoints: [["l1", 1]], multi_endpoint_skip: [...] })` (see 1.) |
 | `m.bindCluster({cluster: "genPollCtrl"})` | `bind_cluster("genPollCtrl")` |
 | `m.forcePowerSource({powerSource: "Battery"})` | `force_power_source("Battery")` |
@@ -159,6 +163,22 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
   `from_zigbee` / `to_zigbee` next to it (a custom `from` publishing later needs a `responders`
   entry with `zcl::timer`, see `devices/nous/e12.rhai`). `tuya.fz.on_off_action` →
   `tuya::fz_on_off_action()` (genOnOff `commandTuyaAction`).
+  **`tuya.modernExtend.tuyaOnOff({...})`** → `tuya::on_off(#{ endpoints, on_off_countdown,
+  power_outage_memory, power_on_behavior2, power_on_behavior, switch_type, switch_type_button,
+  backlight_mode_off_on, backlight_mode_off_normal_inverted, indicator_mode, child_lock,
+  inching_switch, electrical_measurements: true | "ts011f" })` (camelCase → snake_case). A
+  manufacturer predicate `(m) => [..].includes(m)` / `m === ".."` is `#{ if_manufacturer: [..] }`,
+  `(m) => ![..].includes(m)` / `m !== ".."` is `#{ unless_manufacturer: [..] }` (exposes per device,
+  converters always). Not ported: `powerOnBehavior3`, `switchTypeCurtain`,
+  `backlightModeLowMediumHigh`, `indicatorModeNoneRelayPos`, `switchMode`.
+  `tuya.fz.TS011F_electrical_measurement` → `electrical_measurements: "ts011f"` or
+  `electricity_meter(#{ fz_electrical_measurement: tuya::ts011f_electrical_measurement() })`;
+  `tuya.fz.power_outage_memory` / `switch_type`, `tuya.tz.power_on_behavior_1` / `switch_type` →
+  `tuya::fz_power_outage_memory()`, `tuya::fz_switch_type()`, `tuya::tz_power_on_behavior_1()`,
+  `tuya::tz_switch_type()`; `tuya.clusters.addTuyaCommonPrivateCluster()` →
+  `tuya::common_private_cluster()`. `electricityMeasurementPoll({metering: (device) => ...})` takes a
+  bool or a device condition: `tuya::electricity_measurement_poll(#{ metering: #{ app_version: [100], sw_build_id: [".."] } })`.
+  `tuya::base()` adds the `manuSpecificTuya2` / `manuSpecificTuya3` clusters like herdsman.
   `tuya::light(#{ color_temp: #{ range }, color: true, do_not_disturb: true, color_power_on_behavior: true })`
   (`tuyaLight`), `tuya::electricity_measurement_poll(#{ electrical_measurement: true, metering: false })`.
   Datapoints: `msg.data.dpValues` (array of `#{ dp, datatype, data }`), `tuya::dp_value(dp_value)`
@@ -277,6 +297,7 @@ functions.
 | `device.powerSource = "Battery"; device.save()` | `zcl::set_power_source("Battery")` |
 | `try { await ep.read(...) } catch {}` / `.catch(...)` | `zcl::optional(zcl::read(...))` |
 | `try { ...several steps } catch {}` (the first failure skips the rest) | `zcl::attempt([...])` |
+| `if ([..].includes(device.manufacturerName) \|\| [..].includes(device.applicationVersion)) {..} else {..}` | `zcl::if_device(#{ manufacturer_name: [..], app_version: [..], sw_build_id: [..] }, [actions], [otherwise])` (any listed value matches; nest for "and") |
 | `setTimeout(() => publish({...}), ms)` / timers in `globalStore` | `zcl::timer(key, ms, zcl::publish_state(#{...}))`, `zcl::cancel_timers(key)` (in responders) |
 | `utils.attachOutputCluster(device, ep, "genOnOff")` | `zcl::attach_output_cluster("genOnOff", #{ endpoint: 1 })` |
 | `ep.configureReporting(...)` on a given endpoint | `zcl::report(cluster, attribute, min, max, change, #{ endpoint: 2 })` |

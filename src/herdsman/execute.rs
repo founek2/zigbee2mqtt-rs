@@ -132,6 +132,22 @@ impl Controller {
                     }
                     Ok(())
                 }
+                Action::IfDevice {
+                    condition,
+                    actions,
+                    otherwise,
+                } => {
+                    let dev = self.device_snapshot(ieee)?;
+                    let branch = if condition.matches(&dev) {
+                        actions
+                    } else {
+                        otherwise
+                    };
+                    for a in branch {
+                        self.execute_boxed(ieee, a).await?;
+                    }
+                    Ok(())
+                }
                 Action::AttachOutputCluster { endpoint, cluster } => {
                     let dev = self.device_snapshot(ieee)?;
                     let def = self.definition_for(&dev);

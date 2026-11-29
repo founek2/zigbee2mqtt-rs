@@ -125,8 +125,8 @@ Iterate until it prints `identical`. Every reported difference is something the 
 Assistant would show differently. If a difference is intended (e.g. a newer herdsman fix that was
 deliberately kept), say so in the script's header comment and in your summary.
 
-`--model-id` / `--manufacturer` pick the device to match when the defaults (first zigbee model /
-fingerprint) aren't the one you ported. `--dir <path>` compares a script outside `devices/`.
+`--model-id` / `--manufacturer` / `--app-version` pick the device to match when the defaults (first
+zigbee model / fingerprint) aren't the one you ported. `--dir <path>` compares a script outside `devices/`.
 Definitions with `exposes_are_dynamic` are compared for a device without endpoints or firmware,
 so check the device-dependent parts by reasoning (and with a test on a device with endpoints). A
 definition matching only by fingerprint endpoints is looked up by its model.

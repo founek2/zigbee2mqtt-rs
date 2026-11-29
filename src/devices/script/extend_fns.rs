@@ -322,12 +322,34 @@ fn register_metering_and_commands(engine: &mut Engine) {
             Some(((*k).to_string(), opt_f64(&forced, "change")?))
         })
         .collect();
+        // `current: #{ divisor: 1000, multiplier: 1 }`: a fixed scale (either defaults to 1)
+        let scales = [
+            "power",
+            "voltage",
+            "current",
+            "energy",
+            "ac_frequency",
+            "produced_energy",
+        ]
+        .iter()
+        .filter_map(|k| {
+            let forced = m.get(*k)?.clone().try_cast::<Map>()?;
+            let (d, mul) = (opt_f64(&forced, "divisor"), opt_f64(&forced, "multiplier"));
+            // `forced.divisor || forced.multiplier`
+            (d.is_some_and(|v| v != 0.0) || mul.is_some_and(|v| v != 0.0))
+                .then(|| ((*k).to_string(), d.unwrap_or(1.0), mul.unwrap_or(1.0)))
+        })
+        .collect();
         extends::electricity_meter(extends::MeterArgs {
             produced_energy: enabled("produced_energy"),
             ac_frequency: enabled("ac_frequency"),
             configure_reporting: flag(&m, "configure_reporting", true),
             endpoint_names: endpoint_names(&m),
             changes,
+            scales,
+            electrical_measurement: m
+                .get("fz_electrical_measurement")
+                .and_then(|e| e.clone().try_cast::<Extend>()),
         })
     });
     for (name, f, defaults) in [

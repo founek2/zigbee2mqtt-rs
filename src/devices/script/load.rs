@@ -76,6 +76,10 @@ fn fingerprints(items: Array) -> Result<Vec<Fingerprint>> {
                 model_id: f.get("model_id").map(ToString::to_string),
                 manufacturer_name: f.get("manufacturer_name").map(ToString::to_string),
                 device_type: f.get("type").map(|t| t.to_string().parse()).transpose()?,
+                application_version: f
+                    .get("app_version")
+                    .and_then(|v| v.as_int().ok())
+                    .and_then(|v| u64::try_from(v).ok()),
                 endpoints,
                 priority: f.get("priority").and_then(|p| p.as_int().ok()).unwrap_or(0),
             })

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compares a ported Rhai definition with zigbee-herdsman-converters.
 
-    compare.py <model> [--model-id ID] [--manufacturer NAME] [--dir DEVICES_DIR]
+    compare.py <model> [--model-id ID] [--manufacturer NAME] [--app-version N] [--dir DEVICES_DIR]
 
 Runs hc-definition.js (herdsman-converters, needs NODE_PATH, see hc-setup.sh) and the
 `print_definition_payload` cargo test (the Rhai script), then diffs model / vendor / description,
@@ -28,13 +28,15 @@ def hc_definition(model, model_id, manufacturer):
     return json.loads(out.stdout)
 
 
-def rhai_definition(model, model_id, manufacturer, devices_dir):
+def rhai_definition(model, model_id, manufacturer, devices_dir, app_version=None):
     # Z2M_DEF_MODEL: found by model when no device matches (fingerprints with endpoints)
     env = dict(os.environ, Z2M_DEF_MODEL_ID=model_id, Z2M_DEF_MODEL=model)
     if manufacturer:
         env["Z2M_DEF_MANUFACTURER"] = manufacturer
     if devices_dir:
         env["Z2M_DEF_DIR"] = os.path.abspath(devices_dir)
+    if app_version is not None:
+        env["Z2M_DEF_APP_VERSION"] = str(app_version)
     out = subprocess.run(
         ["cargo", "test", "--quiet", "--lib", "print_definition_payload", "--", "--ignored", "--nocapture"],
         capture_output=True, text=True, env=env,
@@ -71,6 +73,7 @@ def main():
     p.add_argument("model")
     p.add_argument("--model-id")
     p.add_argument("--manufacturer")
+    p.add_argument("--app-version", type=int, help="applicationVersion of the device (fingerprints matching on it)")
     p.add_argument("--dir", help="devices directory with the script (default: devices/)")
     a = p.parse_args()
 
@@ -88,7 +91,7 @@ def main():
     manufacturer = a.manufacturer or fp.get("manufacturerName") or base_fp.get("manufacturerName")
     if not model_id:
         sys.exit("no modelID known for this definition, pass --model-id")
-    rhai = rhai_definition(a.model, model_id, manufacturer, a.dir)
+    rhai = rhai_definition(a.model, model_id, manufacturer, a.dir, a.app_version)
 
     problems = []
     for key in ["model", "vendor", "description"]:

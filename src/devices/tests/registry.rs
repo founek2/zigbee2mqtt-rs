@@ -248,6 +248,9 @@ fn print_definition_payload() {
     let reg = Registry::load_dir(&dir).expect("device scripts load");
     let mut dev = device(&model_id);
     dev.manuf_name = manufacturer;
+    dev.app_version = std::env::var("Z2M_DEF_APP_VERSION")
+        .ok()
+        .and_then(|v| v.parse().ok());
     // a definition matching only by fingerprint endpoints is found by its model
     let by_model = || {
         let model = std::env::var("Z2M_DEF_MODEL").ok()?;
