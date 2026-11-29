@@ -65,12 +65,30 @@ pub enum Action {
     AttachOutputCluster { endpoint: u8, cluster: String },
     /// `actions` only when the device firmware (`softwareBuildID`) is at least (`higher`) or
     /// below `version` (and the model matches): herdsman configure steps behind
-    /// `firmwareSupportFeaturesVersion(..)(device)`.
+    /// `firmwareSupportFeaturesVersion(..)(device)`, `otherwise` when it doesn't (also for an
+    /// unknown firmware).
     IfFirmware {
         version: String,
         higher: bool,
         model_id: Option<String>,
         actions: Vec<Action>,
+        otherwise: Vec<Action>,
+    },
+    /// herdsman `readAttributesInBatches` (SONOFF): reads `attributes` four at a time; a batch
+    /// that fails (an attribute isn't read, as herdsman's `read` throws on any failed status)
+    /// is read again attribute by attribute, failures are only logged.
+    ReadInBatches {
+        endpoint: Option<u8>,
+        cluster: String,
+        attributes: Vec<String>,
+    },
+    /// `actions` in order; when one fails, `fallback` runs instead of the rest (herdsman
+    /// `try { .. } catch (error) { .. }`). In the string values of a fallback
+    /// [`Action::PublishState`], `{error}` is replaced by the error (JSON escaped, for payloads
+    /// holding stringified JSON).
+    Try {
+        actions: Vec<Action>,
+        fallback: Vec<Action>,
     },
 }
 
@@ -176,6 +194,25 @@ impl Action {
                 attribute,
                 value,
                 error,
+            },
+            Action::ReadInBatches {
+                endpoint: ep,
+                cluster,
+                attributes,
+            } => Action::ReadInBatches {
+                endpoint: ep.or(Some(endpoint)),
+                cluster,
+                attributes,
+            },
+            Action::Try { actions, fallback } => Action::Try {
+                actions: actions
+                    .into_iter()
+                    .map(|a| a.with_default_endpoint(endpoint))
+                    .collect(),
+                fallback: fallback
+                    .into_iter()
+                    .map(|a| a.with_default_endpoint(endpoint))
+                    .collect(),
             },
             other => other,
         }

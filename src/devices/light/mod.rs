@@ -319,9 +319,16 @@ pub fn tuya_light(args: &LightArgs, do_not_disturb: bool, color_power_on_behavio
                 })
             }));
         ext.exposes.push(
-            Expose::binary("do_not_disturb", access::STATE_SET, json!(true), json!(false))
-                .with_description("Controls state after power outage: false = on, true = restore previous state. Power-cycle twice to ignore this setting and force on")
-                .with_category("config"),
+            Expose::binary(
+                "do_not_disturb",
+                access::STATE_SET,
+                json!(true),
+                json!(false),
+            )
+            .with_description(
+                "Controls state after power outage: false = on, true = restore previous state",
+            )
+            .with_category("config"),
         );
     }
     if args.color.is_some() && color_power_on_behavior {

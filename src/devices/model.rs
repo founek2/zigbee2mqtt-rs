@@ -104,6 +104,8 @@ pub struct ZclMessage {
     pub linkquality: u8,
     /// ZCL transaction sequence number (`msg.meta.zclTransactionSequenceNumber`)
     pub tsn: u8,
+    /// The whole ZCL frame (`msg.meta.rawData`)
+    pub raw: Vec<u8>,
 }
 
 /// Context given to converters.

@@ -57,6 +57,7 @@ device(#{
     model: "SP-EUC01",
     vendor: "Aqara",
     description: "Smart plug EU",
+    ota: true,
     device_type: "Router",
 
     exposes: [

@@ -185,6 +185,7 @@ impl Controller {
             data: msg_data,
             linkquality: lqi,
             tsn: h.seq,
+            raw: data.to_vec(),
         };
         self.process_message(&ieee, msg);
         self.emit(ControllerEvent::DeviceSeen { ieee });

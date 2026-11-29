@@ -16,6 +16,7 @@ mod nous;
 mod registry;
 mod shelly;
 mod sonoff;
+mod sonoff_power;
 mod tuya;
 
 pub(super) fn registry() -> Registry {
@@ -42,6 +43,7 @@ pub(super) fn msg(cluster: &str, msg_type: &str, data: Json) -> ZclMessage {
         data: data.as_object().cloned().unwrap_or_default(),
         linkquality: 100,
         tsn: 1,
+        raw: vec![],
     }
 }
 

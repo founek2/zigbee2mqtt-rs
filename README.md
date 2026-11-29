@@ -37,7 +37,7 @@ Status: running with Sonoff Dongle-E, with 11 devices ported.
 - zigbee-znp
 
 ## Supported devices
-76 definitions (Aqara, eWeLink, GiEX, Lidl, Nous, Shelly, SONOFF, Tuya) are ported. The list, with porting state,
+82 definitions (Aqara, eWeLink, GiEX, Lidl, Nous, Shelly, SONOFF, Tuya) are ported. The list, with porting state,
 hardware verification and dates, is in [docs/devices.md](docs/devices.md).
 
 ### Defining devices
@@ -103,7 +103,7 @@ docker run -d --name zigbee2mqtt-rs --restart unless-stopped \
 Like zigbee2mqtt (zigbee-herdsman's OTA server): the frontend's OTA page or
 `bridge/request/device/ota_update/check` / `.../update` (`/downgrade`, `.../update/abort`).
 
-* Devices whose definition has `ota: true` (ZBMINIR2, SNZB-02LD, Nous DZ): `check` asks the device for its version
+* Devices whose definition has `ota: true` (e.g. ZBMINIR2, SNZB-02LD, Nous DZ, SP-EUC01): `check` asks the device for its version
   (Image Notify), looks the image up in the [zigbee-OTA](https://github.com/Koenkk/zigbee-OTA) index and publishes
   `update: {state, installed_version, latest_version, latest_source, latest_release_notes}` in the device state;
   `update` downloads the image (HTTPS, SHA-512 verified), transfers it block by block with progress / remaining
@@ -235,8 +235,8 @@ device(#{
   herdsman-converters' `prepareDefinition` / `postProcessConvertedFromZigbeeMessage`.
 
 ### Verified (`cargo test`)
-* All definitions produce the same `exposes` and `options` JSON as zigbee2mqtt (derived from the herdsman-converters
-  sources; the devices added after SP-EUC01 / SNZB-04 from current herdsman-converters master).
+* All definitions produce the same `exposes` and `options` JSON as zigbee2mqtt (compared against
+  zigbee-herdsman-converters 26.125.0 with `.claude/skills/migrate-converter/scripts/compare.py`).
 * Converters: SNZB-04 contact/battery, SP-EUC01 on/off, electrical measurement with divisors, Lumi `0xFF01`/`0xF7`
   struct decoding in Rhai, Lumi setting writes with manufacturer code; Nous DZ electrical measurement with stored divisors,
   power outage memory / indicator mode, measurement polling and its option; TS0205_smoke_2 smoke/tamper/battery and

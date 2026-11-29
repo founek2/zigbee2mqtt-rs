@@ -665,7 +665,7 @@ fn sonoff_firmware_gated_trigger_mode() {
     // the configure read is behind the same gate
     assert!(matches!(
         &def.configure[0],
-        Action::IfFirmware { version, higher: true, model_id: Some(m), actions }
+        Action::IfFirmware { version, higher: true, model_id: Some(m), actions, .. }
             if version == "1.0.19" && m == "ZBMINIL2" && actions.len() == 2
     ));
     assert!(firmware_supports(&dev, "1.0.19", true, None));

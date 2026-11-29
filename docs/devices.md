@@ -7,10 +7,10 @@ Devices whose zigbee-herdsman-converters definition is ported to a Rhai script i
 | Device | State | Verified | Date |
 | --- | :---: | --- | --- |
 | Aqara [MCCGQ11LM](https://www.zigbee2mqtt.io/devices/MCCGQ11LM.html) — Door and window sensor | ✅ | no | 2026-11-27 |
-| Aqara [SP-EUC01](https://www.zigbee2mqtt.io/devices/SP-EUC01.html) — Smart plug EU | 🟡 | no | 2026-11-27 |
+| Aqara [SP-EUC01](https://www.zigbee2mqtt.io/devices/SP-EUC01.html) — Smart plug EU | ✅ | no | 2026-11-29 |
 | eWeLink [CK-TLSR8656-SS5-01(7037)](https://www.zigbee2mqtt.io/devices/CK-TLSR8656-SS5-01%287037%29.html) — Zigbee CO sensor (white label: CK-TLSR8656-Z123SE24DY-01(7037)) | ✅ | no | 2026-11-29 |
 | GiEX [QT06_2](https://www.zigbee2mqtt.io/devices/QT06_2.html) — Water irrigation valve | ✅ | no | 2026-11-27 |
-| Lidl [HG08007](https://www.zigbee2mqtt.io/devices/HG08007.html) — Livarno Home outdoor LED band | ✅ | no | 2026-11-27 |
+| Lidl [HG08007](https://www.zigbee2mqtt.io/devices/HG08007.html) — Livarno Home outdoor LED band | ✅ | no | 2026-11-29 |
 | Nous [DZ](https://www.zigbee2mqtt.io/devices/DZ.html) — DIN switch with power monitoring | ✅ | paired (Dongle-E) | 2026-11-27 |
 | Shelly [S4DM-0010WW](https://www.zigbee2mqtt.io/devices/S4DM-0010WW.html) — Dimmer 0/1-10V PM Gen4 | 🟡 | no | 2026-11-28 |
 | Shelly [S4DM-0A101WWL](https://www.zigbee2mqtt.io/devices/S4DM-0A101WWL.html) — Dimmer Gen4 (also Dimmer US) | ✅ | no | 2026-11-28 |
@@ -33,6 +33,7 @@ Devices whose zigbee-herdsman-converters definition is ported to a Rhai script i
 | Shelly [SBHT-203C](https://www.zigbee2mqtt.io/devices/SBHT-203C.html) — Humidity & temperature sensor | ✅ | no | 2026-11-28 |
 | Shelly [SBMO-103Z](https://www.zigbee2mqtt.io/devices/SBMO-103Z.html) — BLU Motion ZB | ✅ | no | 2026-11-28 |
 | Shelly [SBRC-005B-B](https://www.zigbee2mqtt.io/devices/SBRC-005B-B.html) — BLU Remote Control ZB | 🟡 | no | 2026-11-28 |
+| SONOFF [BASIC-ZB1GSP](https://www.zigbee2mqtt.io/devices/BASIC-ZB1GSP.html) — Zigbee smart plug with power monitoring | ✅ | no | 2026-11-29 |
 | SONOFF [BASICZBR3](https://www.zigbee2mqtt.io/devices/BASICZBR3.html) — Zigbee smart switch | ✅ | no | 2026-11-29 |
 | SONOFF [Dongle-LMG21](https://www.zigbee2mqtt.io/devices/Dongle-LMG21.html) — Dongle Lite Zigbee MG21 (EFR32MG21) with router firmware | ✅ | no | 2026-11-29 |
 | SONOFF [Dongle-M](https://www.zigbee2mqtt.io/devices/Dongle-M.html) — Dongle Max MG24 (EFR32MG24) with router firmware | ✅ | no | 2026-11-29 |
@@ -40,7 +41,9 @@ Devices whose zigbee-herdsman-converters definition is ported to a Rhai script i
 | SONOFF [Dongle-PMG24](https://www.zigbee2mqtt.io/devices/Dongle-PMG24.html) — Zigbee Dongle Plus MG24 (EFR32MG24) with router firmware | ✅ | no | 2026-11-29 |
 | SONOFF [Dongle-PP10](https://www.zigbee2mqtt.io/devices/Dongle-PP10.html) — Dongle Plus CC2674P10 (CC2674P10) with router firmware | ✅ | no | 2026-11-29 |
 | SONOFF [MG1_5RZ](https://www.zigbee2mqtt.io/devices/MG1_5RZ.html) — Zigbee human presence radar (5.8 GHz) | ✅ | no | 2026-11-29 |
+| SONOFF [MINI-ZB1GP](https://www.zigbee2mqtt.io/devices/MINI-ZB1GP.html) — Zigbee smart power monitoring sensor | ✅ | no | 2026-11-29 |
 | SONOFF [MINI-ZB1GS](https://www.zigbee2mqtt.io/devices/MINI-ZB1GS.html) — Zigbee smart switch | ✅ | no | 2026-11-29 |
+| SONOFF [MINI-ZB1GSP](https://www.zigbee2mqtt.io/devices/MINI-ZB1GSP.html) — Zigbee smart switch with power monitoring | ✅ | no | 2026-11-29 |
 | SONOFF [MINI-ZB2GS](https://www.zigbee2mqtt.io/devices/MINI-ZB2GS.html) — Zigbee dual-channel smart switch | 🟡 | no | 2026-11-29 |
 | SONOFF [MINI-ZB2GS-L](https://www.zigbee2mqtt.io/devices/MINI-ZB2GS-L.html) — Zigbee dual-channel smart switch | 🟡 | no | 2026-11-29 |
 | SONOFF [MINI-ZBDIM](https://www.zigbee2mqtt.io/devices/MINI-ZBDIM.html) — Zigbee smart mini dimmer switch | ✅ | no | 2026-11-29 |
@@ -48,6 +51,9 @@ Devices whose zigbee-herdsman-converters definition is ported to a Rhai script i
 | SONOFF [S26R2ZB](https://www.zigbee2mqtt.io/devices/S26R2ZB.html) — Zigbee smart plug | ✅ | no | 2026-11-29 |
 | SONOFF [S31ZB](https://www.zigbee2mqtt.io/devices/S31ZB.html) — Zigbee smart plug (US version) | ✅ | no | 2026-11-29 |
 | SONOFF [S40ZBTPB](https://www.zigbee2mqtt.io/devices/S40ZBTPB.html) — 15A Zigbee smart plug | ✅ | no | 2026-11-29 |
+| SONOFF [S60ZBTPF](https://www.zigbee2mqtt.io/devices/S60ZBTPF.html) — Zigbee smart plug | ✅ | no | 2026-11-29 |
+| SONOFF [S60ZBTPG](https://www.zigbee2mqtt.io/devices/S60ZBTPG.html) — Zigbee smart plug | ✅ | no | 2026-11-29 |
+| SONOFF [S61SZBTPB](https://www.zigbee2mqtt.io/devices/S61SZBTPB.html) — Zigbee smart plug with power monitoring | ✅ | no | 2026-11-29 |
 | SONOFF [SA-028/SA-029](https://www.zigbee2mqtt.io/devices/SA-028_SA-029.html) — Smart Plug | ✅ | no | 2026-11-29 |
 | SONOFF [SNZB-01](https://www.zigbee2mqtt.io/devices/SNZB-01.html) — Wireless button (white labels: SNZB-01_eWeLink, CK-TLSR8656-SS5-01(7000)) | ✅ | no | 2026-11-29 |
 | SONOFF [SNZB-01-KF](https://www.zigbee2mqtt.io/devices/SNZB-01-KF.html) — Wireless button | ✅ | no | 2026-11-29 |
@@ -94,7 +100,6 @@ tests).
 
 ## Notes
 
-* **SP-EUC01** 🟡: OTA is not ported (herdsman has `ota: true`), so firmware updates aren't offered.
 * **SBRC-005B-B** 🟡: `action_group` is never set (messages don't carry the group a command was sent
   to), and `simulated_brightness` isn't applied to `brightness_move_*` (herdsman publishes those
   from a timer). Steps and move-to-level are simulated.
@@ -108,7 +113,14 @@ tests).
   before; nothing here binds it, so the step is left out.
 * **ZBDongle-E**: like zigbee2mqtt, `light_indicator_level` is exposed but never published
   (herdsman's `router_config` converter doesn't return its result).
-* **HG08007**: the `do_not_disturb` description is from a newer herdsman-converters than 26.125.0.
+* **S60ZBTPF, S60ZBTPG**: as in zigbee2mqtt, `overload_protection` is decoded from the raw frame
+  at fixed offsets, which fit read responses (the read after setting it); a report would be read
+  one byte off.
+* **BASIC-ZB1GSP**: when requesting the next packet of `read_electricity_records` fails, the
+  published `failed` record carries this program's error text, not herdsman's.
+* **MINI-ZB1GP**: like zigbee2mqtt, `power_protector` reports aren't decoded and `/get` fails:
+  the definition's custom cluster has no `localFastSceneConfiguration` attribute (zigbee2mqtt sends
+  an empty read).
 * **Nous DZ**: `indicator_mode` is also published when the device reports it. zigbee2mqtt's
   converter never matches because the attribute is decoded as `tuyaBacklightMode`.
 
@@ -131,7 +143,6 @@ The remaining SONOFF definitions:
 | SONOFF TRVZB, TRV-ZBT, TRV-ZBL, TP-WGZBA | climate exposes / converters, weekly schedules, temporary modes, temperature control history |
 | SONOFF ZBCurtain, MINI-ZBRBS | cover exposes / converters (`fz.cover_position_tilt`, `m.windowCovering`), motor calibration |
 | SONOFF SWV, SWV-ZFE, SWV-ZF2, SWV-ZNE | irrigation plans, schedules and records over custom eWeLink commands, time responses |
-| SONOFF S60ZBTPF, S60ZBTPG, BASIC-ZB1GSP, MINI-ZB1GSP, MINI-ZB1GP, S61SZBTPB | overload protection parsed from the raw report frame (`msg.meta.rawData`), consumption records / history commands, local fast scenes |
 | SONOFF SNZB-09P | siren alarm commands (raw eWeLink frames), power supply mode |
 | SONOFF SNZB-02UL | answers to the device's weather information requests (`getCurrentWeatherInfo02UL`), remote sensor data |
 | SONOFF SNZB-02DR2 | `snzb02dr2RemoteSource` (remote temperature / humidity source for the relay), firmware dependent display controls |

@@ -123,17 +123,17 @@ impl Controller {
                     higher,
                     model_id,
                     actions,
+                    otherwise,
                 } => {
                     let dev = self.device_snapshot(ieee)?;
-                    if crate::devices::firmware_supports(
+                    let supported = crate::devices::firmware_supports(
                         &dev,
                         version,
                         *higher,
                         model_id.as_deref(),
-                    ) {
-                        for a in actions {
-                            self.execute_boxed(ieee, a).await?;
-                        }
+                    );
+                    for a in if supported { actions } else { otherwise } {
+                        self.execute_boxed(ieee, a).await?;
                     }
                     Ok(())
                 }
@@ -156,6 +156,65 @@ impl Controller {
                 }
                 Action::PublishState(payload) => {
                     self.publish_state(ieee, payload.clone());
+                    Ok(())
+                }
+                Action::ReadInBatches {
+                    endpoint,
+                    cluster,
+                    attributes,
+                } => {
+                    let read = |attributes: &[String]| ZclAction::Read {
+                        endpoint: *endpoint,
+                        cluster: cluster.clone(),
+                        attributes: attributes.to_vec(),
+                        manufacturer_code: None,
+                    };
+                    for batch in attributes.chunks(4) {
+                        let ok = self
+                            .execute_zcl(ieee, &read(batch), HA_PROFILE)
+                            .await
+                            .is_ok_and(|values| values.len() == batch.len());
+                        if ok {
+                            continue;
+                        }
+                        let singles: Vec<&[String]> = if batch.len() == 1 {
+                            vec![batch]
+                        } else {
+                            batch.chunks(1).collect()
+                        };
+                        for single in singles {
+                            let r = self.execute_zcl(ieee, &read(single), HA_PROFILE).await;
+                            if !r.as_ref().is_ok_and(|v| v.len() == 1) {
+                                let e = r
+                                    .err()
+                                    .map_or_else(|| "not read".into(), |e| format!("{e:#}"));
+                                tracing::error!(
+                                    "Failed to read cluster {cluster} attribute {}: {e}",
+                                    single[0]
+                                );
+                            }
+                        }
+                    }
+                    Ok(())
+                }
+                Action::Try { actions, fallback } => {
+                    for a in actions {
+                        if let Err(e) = self.execute_boxed(ieee, a).await {
+                            let error = format!("{e:#}");
+                            for f in fallback {
+                                let f = match f {
+                                    Action::PublishState(p) => {
+                                        Action::PublishState(substitute_error(p, &error))
+                                    }
+                                    other => other.clone(),
+                                };
+                                if let Err(e) = self.execute_boxed(ieee, &f).await {
+                                    tracing::warn!("{ieee}: fallback failed: {e:#}");
+                                }
+                            }
+                            return Ok(());
+                        }
+                    }
                     Ok(())
                 }
                 Action::Timer { key, ms, action } => {
@@ -561,6 +620,26 @@ fn scaled_change(change: &Json, divisor: f64, multiplier: f64) -> Json {
     }
 }
 
+/// The `{error}` placeholders of a [`Action::Try`] fallback payload replaced by `error`.
+fn substitute_error(payload: &crate::devices::Payload, error: &str) -> crate::devices::Payload {
+    let quoted = serde_json::to_string(error).unwrap_or_default();
+    // without the surrounding quotes (only those: the error may end in an escaped quote)
+    let escaped = quoted
+        .strip_prefix('"')
+        .and_then(|s| s.strip_suffix('"'))
+        .unwrap_or_default();
+    payload
+        .iter()
+        .map(|(k, v)| {
+            let v = match v {
+                Json::String(s) => Json::String(s.replace("{error}", escaped)),
+                other => other.clone(),
+            };
+            (k.clone(), v)
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -574,5 +653,16 @@ mod tests {
         // 0.05 A with divisor 1 -> truncated to 0
         assert_eq!(scaled_change(&json!(0.05), 1.0, 1.0), json!(0));
         assert_eq!(scaled_change(&json!(5), 10.0, 0.0), json!(5));
+    }
+
+    #[test]
+    fn try_fallback_gets_the_error_json_escaped() {
+        let p = crate::devices::Payload::from_iter([(
+            "electricity_records".to_string(),
+            json!(r#"{"type":"hour","status":"failed","error":"{error}"}"#),
+        )]);
+        let out = substitute_error(&p, r#"no "route""#);
+        let v: Json = serde_json::from_str(out["electricity_records"].as_str().unwrap()).unwrap();
+        assert_eq!(v["error"], json!(r#"no "route""#));
     }
 }

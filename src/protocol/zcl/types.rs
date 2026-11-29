@@ -227,10 +227,9 @@ pub fn write_value(out: &mut Vec<u8>, data_type: u8, value: &Json) -> Result<()>
             out.push(u8::try_from(bytes.len())?);
             out.extend_from_slice(&bytes);
         }
-        // herdsman writes an array of bytes as the string's bytes
+        // herdsman writes a byte array as it is, without a length (the bytes carry their own)
         dt::CHAR_STR if value.is_array() => {
             let bytes: Vec<u8> = serde_json::from_value(value.clone())?;
-            out.push(u8::try_from(bytes.len())?);
             out.extend_from_slice(&bytes);
         }
         dt::CHAR_STR => {
@@ -265,5 +264,16 @@ mod tests {
         assert_eq!(m["3"], json!(30));
         assert_eq!(m["100"], json!(1));
         assert_eq!(m["152"], json!(12.5));
+    }
+
+    #[test]
+    fn char_str_from_bytes_is_written_as_is() {
+        // herdsman `writeCharStr(buffer)`: the bytes carry their own length (SONOFF 0x7003, ...)
+        let mut out = vec![];
+        write_value(&mut out, dt::CHAR_STR, &json!([3, 1, 1, 1])).unwrap();
+        assert_eq!(out, [3, 1, 1, 1]);
+        let mut out = vec![];
+        write_value(&mut out, dt::CHAR_STR, &json!("ab")).unwrap();
+        assert_eq!(out, [2, b'a', b'b']);
     }
 }

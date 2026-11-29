@@ -2,11 +2,11 @@
 
 use std::sync::Arc;
 
-use rhai::{Array, FuncRegistration, Map, Module};
+use rhai::{Array, Dynamic, FuncRegistration, Map, Module};
 
-use crate::devices::script::convert::to_json;
+use crate::devices::script::convert::{attr_name, to_json};
 use crate::devices::script::{RhaiResult, strings};
-use crate::devices::{Extend, extends, vendors};
+use crate::devices::{Action, Extend, extends, vendors};
 
 pub(in crate::devices::script) fn sonoff_module() -> Module {
     let mut m = Module::new();
@@ -17,6 +17,7 @@ pub(in crate::devices::script) fn sonoff_module() -> Module {
     m.set_var("CLUSTER", vendors::sonoff::CLUSTER);
     FuncRegistration::new("ewelink_cluster")
         .set_into_module(&mut m, vendors::sonoff::ewelink_cluster);
+    register_energy(&mut m);
     FuncRegistration::new("external_switch_trigger_mode").set_into_module(&mut m, || {
         vendors::sonoff::external_switch_trigger_mode(None, None)
     });
@@ -79,23 +80,15 @@ pub(in crate::devices::script) fn sonoff_module() -> Module {
         },
     );
     // `if (firmwareSupportFeaturesVersion(version, type, {modelID})(device)) { ...actions }`
+    FuncRegistration::new("if_firmware")
+        .set_into_module(&mut m, |version: &str, o: Map, actions: Array| {
+            if_firmware(version, &o, actions, Array::new())
+        });
+    // `... } else { ...otherwise }`
     FuncRegistration::new("if_firmware").set_into_module(
         &mut m,
-        |version: &str, o: Map, actions: Array| -> RhaiResult<crate::devices::Action> {
-            let (higher, model_id) = firmware_gate(&o)?;
-            let actions = actions
-                .into_iter()
-                .map(|a| {
-                    a.try_cast::<crate::devices::Action>()
-                        .ok_or_else(|| "if_firmware: expected actions".into())
-                })
-                .collect::<RhaiResult<Vec<_>>>()?;
-            Ok(crate::devices::Action::IfFirmware {
-                version: version.into(),
-                higher,
-                model_id,
-                actions,
-            })
+        |version: &str, o: Map, actions: Array, otherwise: Array| {
+            if_firmware(version, &o, actions, otherwise)
         },
     );
     // withConditionalEnumValues(extend, gatedValues, firmwareSupportFeaturesVersion(..))
@@ -149,6 +142,25 @@ pub(in crate::devices::script) fn sonoff_module() -> Module {
     m
 }
 
+fn if_firmware(version: &str, o: &Map, actions: Array, otherwise: Array) -> RhaiResult<Action> {
+    let (higher, model_id) = firmware_gate(o)?;
+    let cast = |list: Array| {
+        list.into_iter()
+            .map(|a| {
+                a.try_cast::<Action>()
+                    .ok_or_else(|| "if_firmware: expected actions".into())
+            })
+            .collect::<RhaiResult<Vec<_>>>()
+    };
+    Ok(Action::IfFirmware {
+        version: version.into(),
+        higher,
+        model_id,
+        actions: cast(actions)?,
+        otherwise: cast(otherwise)?,
+    })
+}
+
 /// `#{ type: "higher" | "lower", model_id }` of a firmware gate.
 fn firmware_gate(o: &Map) -> RhaiResult<(bool, Option<String>)> {
     let higher = match o.get("type").map(ToString::to_string).as_deref() {
@@ -157,4 +169,51 @@ fn firmware_gate(o: &Map) -> RhaiResult<(bool, Option<String>)> {
         Some(other) => return Err(format!("firmware gate: unknown type '{other}'").into()),
     };
     Ok((higher, o.get("model_id").map(ToString::to_string)))
+}
+
+/// The power monitoring plug extends and converters (`vendors::sonoff_energy`).
+fn register_energy(m: &mut Module) {
+    use crate::devices::vendors::sonoff_energy as energy;
+    FuncRegistration::new("overload_protection").set_into_module(
+        m,
+        |power: Dynamic, current: Dynamic| {
+            energy::overload_protection(number(&power), number(&current))
+        },
+    );
+    FuncRegistration::new("clear_consumption_history")
+        .set_into_module(m, energy::clear_consumption_history);
+    FuncRegistration::new("read_consumption_record")
+        .set_into_module(m, energy::read_consumption_record);
+    FuncRegistration::new("read_record_with_multi_consumption")
+        .set_into_module(m, || energy::read_record_with_multi_consumption(false));
+    FuncRegistration::new("read_record_with_multi_consumption").set_into_module(m, |o: Map| {
+        energy::read_record_with_multi_consumption(flag(&o, "with_cost"))
+    });
+    FuncRegistration::new("local_fast_scene_configuration").set_into_module(m, |o: Map| {
+        energy::local_fast_scene_configuration(flag(&o, "has_switch"))
+    });
+    FuncRegistration::new("fz_on_off_clear_electricity")
+        .set_into_module(m, energy::fz_on_off_clear_electricity);
+    FuncRegistration::new("fz_total_energy_consumption")
+        .set_into_module(m, energy::fz_total_energy_consumption);
+    // readAttributesInBatches(cluster, attributes, endpoint)
+    FuncRegistration::new("read_attributes_in_batches").set_into_module(
+        m,
+        |cluster: &str, attributes: Array| Action::ReadInBatches {
+            endpoint: None,
+            cluster: cluster.into(),
+            attributes: attributes.iter().map(attr_name).collect(),
+        },
+    );
+}
+
+fn number(d: &Dynamic) -> f64 {
+    d.as_float()
+        .ok()
+        .or_else(|| d.as_int().ok().map(|i| i as f64))
+        .unwrap_or(f64::NAN)
+}
+
+fn flag(o: &Map, key: &str) -> bool {
+    o.get(key).and_then(|v| v.as_bool().ok()).unwrap_or(false)
 }

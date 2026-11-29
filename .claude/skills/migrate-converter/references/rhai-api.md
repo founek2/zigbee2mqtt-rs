@@ -155,10 +155,21 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
   `sonoff::programmable_stepper_sequence(["1", ...])`, `sonoff::temperature_humidity_calculated_values()`,
   `sonoff::fault_code_mini_zb1gs()`, `sonoff::fault_code_mini_zb1gsp(#{ has_switch })`,
   `sonoff::occupancy_zone_enable(zones, step, merge_first_two)`, `sonoff::spatial_learning()`.
+  Power monitoring plugs: `sonoff::overload_protection(power_max, current_max)` (decodes 0x7003
+  from `msg.meta.rawData`), `sonoff::read_consumption_record()` (`readConsumptionRecord(
+  "customClusterEwelink", "readRecord")`), `sonoff::read_record_with_multi_consumption(#{ with_cost })`,
+  `sonoff::clear_consumption_history()`, `sonoff::local_fast_scene_configuration(#{ has_switch })`,
+  `fzLocal.on_off_clear_electricity` → `sonoff::fz_on_off_clear_electricity()`, S61SZBTPB's
+  `total_energy_consumption` fzConvert → `sonoff::fz_total_energy_consumption()`,
+  `readAttributesInBatches(cluster, attrs, ep)` → `sonoff::read_attributes_in_batches(cluster, [attrs])`
+  (wrap in `zcl::for_endpoints([1], [...])` for a fixed endpoint). `signedInt32MilliToValue(v)` is
+  `(if v > 0x7fffffff { v - 0x100000000 } else { v }) / 1000.0` in Rhai.
   Firmware gates (`featureGates`, `firmwareSupportFeaturesVersion(version, type, {modelID})`):
   `sonoff::when_firmware(extend, "1.0.19", #{ type: "higher" | "lower", model_id, expose_on_dummy })`
   (`withConditionalExpose`), `sonoff::when_firmware_values(extend, [gated values], version, #{..})`
-  (`withConditionalEnumValues`), and in configure `sonoff::if_firmware(version, #{..}, [actions])`.
+  (`withConditionalEnumValues`), and in configure `sonoff::if_firmware(version, #{..}, [actions])`
+  or `sonoff::if_firmware(version, #{..}, [actions], [otherwise])` (an unknown firmware fails both
+  `higher` and `lower`, so `if (!gate(device))` needs the `otherwise` list).
 * **Shelly**: `shelly::custom_clusters()` (RPC 0xFC01 + Wi-Fi setup 0xFC02), `shelly::wifi_setup()`
   (`wifi_status` / `ip_address` / `dhcp_enabled` / `wifi_config`), `shelly::rpc(method, params)` →
   actions sending a JSON-RPC call (send only, the firmware can't answer over Zigbee),
@@ -246,6 +257,7 @@ functions.
 | `utils.attachOutputCluster(device, ep, "genOnOff")` | `zcl::attach_output_cluster("genOnOff", #{ endpoint: 1 })` |
 | `ep.configureReporting(...)` on a given endpoint | `zcl::report(cluster, attribute, min, max, change, #{ endpoint: 2 })` |
 | ZCL array attributes (`{type: 0x48, value: {elementType, elements}}`) | write with data type `"array"` and value `#{ elementType: 0x20, elements: [...] }`; reports decode to the element array |
+| `{value: Buffer / Uint8Array / [bytes], type: 0x42}` (CHAR_STR from bytes) | `"char_str"` with a byte array: written as is like herdsman, so the bytes must start with their own length |
 | `utils.saveClusterAttributeKeyValue` / `ep.saveClusterAttributeKeyValue(cluster, {...})` | `zcl::save_attributes(cluster, #{ colorCapabilities: 29 })` |
 
 Attribute names follow zigbee-herdsman. Unknown attributes can be given by numeric id.
@@ -263,8 +275,10 @@ Clusters added with `custom_cluster` can be named.
 * Custom cluster commands (`commands` / `commandsResponse` in `deviceAddCustomCluster`) and
   frames that need cluster-specific payload encoding beyond raw bytes.
 * Climate / cover / lock / fan exposes and their converters, groups, scenes, `meta.overrideHaDiscoveryPayload`.
-* `msg.meta.rawData` (the raw report frame, e.g. SONOFF overload protection), custom command
-  responses / requests the device sends (weather, irrigation records).
+* `msg.meta.rawData` of attribute reports in script converters (native converters get it as
+  `ZclMessage::raw`), and answering requests the device sends (weather, irrigation records).
+  Responses that arrive as `raw` frames and need follow-up requests or timeouts (SONOFF
+  `readRecordWithMultiConsumption`) need a native responder; see `src/devices/vendors/sonoff_energy.rs`.
 * Modern extends not in section 3 (e.g. `m.windowCovering`, `m.co2`, `m.pressure`,
   `m.actionEnumLookup`, `m.ota`-only details): look for a
   native equivalent first (`grep -rn "pub fn" src/devices/converters src/devices/extends src/devices/vendors`). Otherwise compose it from
