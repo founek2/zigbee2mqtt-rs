@@ -168,6 +168,33 @@ fn register_basic(engine: &mut Engine) {
         extends::identify(flag(&m, "is_sleepy", false))
     });
     engine.register_fn("bind_cluster", |c: &str| extends::bind_cluster(c));
+    // m.bindCluster({cluster, clusterType, endpointNames}): binds on the named endpoints, else on
+    // every endpoint with the cluster on that side
+    engine.register_fn("bind_cluster", |m: Map| -> RhaiResult<Extend> {
+        let cluster = m
+            .get("cluster")
+            .map(ToString::to_string)
+            .ok_or("bind_cluster: missing 'cluster'")?;
+        let endpoints = match m.get("endpoint_names") {
+            Some(n) => crate::devices::EndpointSelector::Names(strings(n)),
+            None if m.get("cluster_type").map(ToString::to_string).as_deref() == Some("output") => {
+                crate::devices::EndpointSelector::OutputCluster(cluster.clone())
+            }
+            None => crate::devices::EndpointSelector::InputCluster(cluster.clone()),
+        };
+        Ok(Extend {
+            configure: vec![crate::devices::Action::ForEachEndpoint {
+                endpoints,
+                actions: vec![crate::devices::Action::Zcl(
+                    crate::devices::ZclAction::Bind {
+                        endpoint: None,
+                        cluster,
+                    },
+                )],
+            }],
+            ..Default::default()
+        })
+    });
     // an extend without its fromZigbee converters (herdsman `fzConvert: () => {}`)
     engine.register_fn("without_from_zigbee", |mut e: Extend| {
         e.from_zigbee.clear();
@@ -233,36 +260,73 @@ fn register_endpoints(engine: &mut Engine) {
     engine.register_fn("extend", |m: Map| ScriptExtend(m));
 }
 
+/// `binary(#{..})`, `numeric(#{..})` or `enum_lookup(#{..})` (herdsman `m.binary` / `m.numeric` /
+/// `m.enumLookup`); vendor extends with preset arguments use it too.
+pub(in crate::devices::script) fn attribute_extend(kind: &str, m: &Map) -> RhaiResult<Extend> {
+    match kind {
+        "binary" => Ok(extends::binary(
+            attribute_args(m, access::ALL)?,
+            pair(m, "value_on")?,
+            pair(m, "value_off")?,
+        )),
+        "numeric" => {
+            let num = |k: &str| m.get(k).map(to_json);
+            let n = extends::NumericArgs {
+                unit: m.get("unit").map(ToString::to_string),
+                value_min: num("value_min"),
+                value_max: num("value_max"),
+                value_step: num("value_step"),
+                scale: opt_f64(m, "scale"),
+                precision: m
+                    .get("precision")
+                    .and_then(|v| v.as_int().ok())
+                    .map(|p| p.clamp(0, 10) as u32),
+            };
+            Ok(extends::numeric(attribute_args(m, access::ALL)?, n))
+        }
+        _ => Ok(extends::enum_lookup(
+            attribute_args(m, access::ALL)?,
+            lookup_table(m.get("lookup"))?,
+        )),
+    }
+}
+
+/// `action_enum_lookup(#{ action_lookup, cluster, attribute, endpoint_names, button_lookup,
+/// extra_actions })` (herdsman `m.actionEnumLookup`); lookups as `[name, value]` pairs keep their
+/// order.
+pub(in crate::devices::script) fn action_enum_lookup(m: &Map) -> RhaiResult<Extend> {
+    let attribute = match m.get("attribute") {
+        Some(a) if a.is_map() => {
+            let a = a.clone().cast::<Map>();
+            opt_u16(&a, "id")
+                .ok_or("action_enum_lookup: attribute.id missing")?
+                .to_string()
+        }
+        Some(a) => attr_name(a),
+        None => return Err("action_enum_lookup: missing 'attribute'".into()),
+    };
+    Ok(extends::action_enum_lookup(extends::ActionLookupArgs {
+        lookup: lookup_table(m.get("action_lookup"))?,
+        cluster: m
+            .get("cluster")
+            .map(ToString::to_string)
+            .ok_or("action_enum_lookup: missing 'cluster'")?,
+        attribute,
+        endpoint_names: m.get("endpoint_names").map(strings),
+        button_lookup: match m.get("button_lookup") {
+            Some(b) => Some(lookup_table(Some(b))?),
+            None => None,
+        },
+        extra_actions: m.get("extra_actions").map(strings).unwrap_or_default(),
+    }))
+}
+
 /// Generic attribute extends: binary, numeric, enum lookup and measurements.
 fn register_attributes(engine: &mut Engine) {
-    engine.register_fn("binary", |m: Map| -> RhaiResult<Extend> {
-        Ok(extends::binary(
-            attribute_args(&m, access::ALL)?,
-            pair(&m, "value_on")?,
-            pair(&m, "value_off")?,
-        ))
-    });
-    engine.register_fn("numeric", |m: Map| -> RhaiResult<Extend> {
-        let num = |k: &str| m.get(k).map(to_json);
-        let n = extends::NumericArgs {
-            unit: m.get("unit").map(ToString::to_string),
-            value_min: num("value_min"),
-            value_max: num("value_max"),
-            value_step: num("value_step"),
-            scale: opt_f64(&m, "scale"),
-            precision: m
-                .get("precision")
-                .and_then(|v| v.as_int().ok())
-                .map(|p| p.clamp(0, 10) as u32),
-        };
-        Ok(extends::numeric(attribute_args(&m, access::ALL)?, n))
-    });
-    engine.register_fn("enum_lookup", |m: Map| -> RhaiResult<Extend> {
-        Ok(extends::enum_lookup(
-            attribute_args(&m, access::ALL)?,
-            lookup_table(m.get("lookup"))?,
-        ))
-    });
+    for kind in ["binary", "numeric", "enum_lookup"] {
+        engine.register_fn(kind, move |m: Map| attribute_extend(kind, &m));
+    }
+    engine.register_fn("action_enum_lookup", |m: Map| action_enum_lookup(&m));
     for (name, f) in [
         (
             "temperature",

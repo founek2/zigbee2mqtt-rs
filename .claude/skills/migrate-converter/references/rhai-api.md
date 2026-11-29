@@ -123,6 +123,8 @@ numeric exposes are added automatically, and `linkquality` is appended. Don't ad
 | `meta: {battery: {voltageToPercentage: {min, max}}}` | `fz::battery(#{ voltage_to_percentage: #{ min: 2850, max: 3000 } })` in `from_zigbee`, or `battery_voltage_to_percentage(v, min, max)` inside a script converter |
 | `m.iasZoneAlarm({zoneType: "contact", zoneAttributes: ["alarm_1", "tamper", "battery_low"]})` | `ias_zone_alarm(#{ zone_type: "contact", zone_attributes: ["alarm_1", "tamper", "battery_low"] })` |
 | `m.temperature({reporting: {min, max, change}, valueMin, valueMax})`, `m.humidity(...)` | `temperature(#{ reporting: #{ min: 5, max: 3600, change: 20 }, value_min, value_max })` (`reporting: false` disables), `humidity(...)` |
+| `m.actionEnumLookup({actionLookup, cluster, attribute, endpointNames, buttonLookup, extraActions})` | `action_enum_lookup(#{ action_lookup: [["single", 1], ...], cluster, attribute, endpoint_names, button_lookup: [[name, ep], ...], extra_actions })` (`parse` / `commands` not ported) |
+| `m.bindCluster({cluster, clusterType, endpointNames})` | `bind_cluster(#{ cluster, cluster_type: "input" / "output", endpoint_names })` (`bind_cluster("name")`: endpoint of the definition) |
 | `m.pressure({reporting, fzConvert})` | `pressure(#{ reporting: #{..} or false, from_zigbee: lumi::fz_pressure() })` (`from_zigbee` replaces the numeric's converter) |
 | `m.identify({isSleepy: true})` | `identify(#{ is_sleepy: true })` |
 | `m.binary({name, cluster, attribute, valueOn: ["ON", 1], valueOff: ["OFF", 0], description, access, entityCategory, label, reporting, zigbeeCommandOptions: {manufacturerCode}})` | `binary(#{ name, cluster, attribute, value_on: ["ON", 1], value_off: ["OFF", 0], description, access: "ALL", entity_category: "config", label, reporting: #{min, max, change}, manufacturer_code: 0x1286 })`. `endpointName(s)` → `endpoint_name` (one or an array): an expose per endpoint (`<name>_<endpoint>`), reports only from those endpoints. The same `endpoint_names` exists for `numeric` / `enum_lookup` |
@@ -242,12 +244,25 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
     `lumi::tz_trigger_indicator()`, `lumi::tz_click_mode()` (`lumi_switch_click_mode`),
     `lumi::tz_operation_mode_opple()`, `lumi::tz_detection_period()`.
   * Extends: `lumi::prevent_reset()` (`lumiPreventReset()`), `lumi::zigbee_ota()`
-    (`lumiZigbeeOTA()`; also set `ota: true`).
+    (`lumiZigbeeOTA()`; also set `ota: true`), `lumi::set_event_mode()`.
+  * Modern extends with herdsman's arguments as a map (lookups as `[name, value]` pairs):
+    `lumi::on_off(#{ power_outage_memory: "binary" | "enum", operation_mode, lock_relay,
+    endpoint_names, device_temperature, power_outage_count })`, `lumi::action(#{ action_lookup,
+    endpoint_names, button_lookup, extra_actions })`, `lumi::electricity_meter(#{ energy,
+    voltage, current })`, and the preset `m.binary` / `m.enumLookup` / `m.numeric` ones:
+    `lumi::power_outage_memory`, `power_on_behavior`, `operation_mode`, `lock_relay`,
+    `flip_indicator_light`, `led_disabled_night`, `switch_mode`, `led_indicator`, `child_lock`,
+    `multi_click`, `button_lock`, `overload_protection`, `switch_type`, `click_mode`, `power`
+    (each takes an optional map overriding herdsman's arguments, e.g. `endpoint_name`).
+  * Wall switch / plug toZigbee: `lumi::tz_switch_operation_mode_opple()`,
+    `tz_switch_power_outage_memory()`, `tz_flip_indicator_light()`, `tz_led_disabled_night()`,
+    `tz_switch_mode_switch()`, `tz_power()`, `tz_auto_off()`, `tz_overload_protection()`,
+    `tz_socket_button_lock()`, `tz_button_switch_mode()`, `tz_switch_type()`, `tz_interlock()`,
+    `tz_switch_operation_mode_basic(#{ get })` with `lumi::fz_operation_mode_basic()`.
   * `lumi::MANUFACTURER_CODE`, `lumi::parse_struct(bytes)` (the 0xF7 / 0xFF01 struct).
 
   `devices/aqara/sp_euc01.rhai` still has its own Rhai port of the keys it reports. Not ported
-  yet: the cover keys of `numericAttributes2Payload`, `lumi_action`'s double publish on release
-  (QBKG wall switches), the other Lumi toZigbee converters and modern
+  yet: the cover keys of `numericAttributes2Payload`, the other Lumi toZigbee converters and modern
   extends (`lumiClickMode`, `lumiOperationMode`, ...).
 
 ## 5. Converters

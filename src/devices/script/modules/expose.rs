@@ -105,6 +105,7 @@ pub(in crate::devices::script) fn expose_module() -> Module {
         "pressure" => presets::pressure,
         "detection_interval" => presets::detection_interval,
         "trigger_indicator" => presets::trigger_indicator,
+        "switch_type" => presets::switch_type,
     }
     FuncRegistration::new("angle").set_into_module(&mut m, |name: &str| presets::angle(name));
     FuncRegistration::new("cube_side")

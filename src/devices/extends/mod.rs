@@ -1,5 +1,6 @@
 //! Ports of herdsman-converters modern extends (`m.*`).
 
+mod action_lookup;
 mod attribute;
 mod basic;
 mod battery;
@@ -9,6 +10,7 @@ mod measurement;
 mod metering;
 mod occupancy;
 
+pub use action_lookup::{ActionLookupArgs, action_enum_lookup};
 pub use attribute::{AttributeArgs, NumericArgs, binary, enum_lookup, numeric};
 pub use basic::{
     bind_cluster, force_power_source, identify, on_off, quirk_checkin_interval,

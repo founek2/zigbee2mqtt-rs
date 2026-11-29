@@ -27,9 +27,10 @@ pub use settings::{
     tz_operation_mode_opple, tz_trigger_indicator, zigbee_ota,
 };
 pub use switch::{
-    tz_auto_off, tz_button_switch_mode, tz_flip_indicator_light, tz_led_disabled_night,
-    tz_overload_protection, tz_power, tz_socket_button_lock, tz_switch_mode_switch,
-    tz_switch_operation_mode_opple, tz_switch_power_outage_memory,
+    tz_auto_off, tz_button_switch_mode, tz_flip_indicator_light, tz_interlock,
+    tz_led_disabled_night, tz_overload_protection, tz_power, tz_socket_button_lock,
+    tz_switch_mode_switch, tz_switch_operation_mode_opple, tz_switch_power_outage_memory,
+    tz_switch_type,
 };
 
 use crate::devices::converters::{VoltageToPercentage, fz, num};

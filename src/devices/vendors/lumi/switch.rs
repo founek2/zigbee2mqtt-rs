@@ -414,3 +414,46 @@ pub fn tz_auto_off() -> ToZigbee {
         ..Default::default()
     }
 }
+
+/// `lumi_switch_type`: toggle / momentary (0x000A), lower case.
+pub fn tz_switch_type() -> ToZigbee {
+    ToZigbee {
+        keys: vec!["switch_type".into()],
+        set: Some(SetImpl::Native(Arc::new(|key, value, _| {
+            let Some(s) = value.as_str() else {
+                bail!("'{key}' is not a string, got {value}");
+            };
+            let s = s.to_lowercase();
+            let code = lookup_name(&json!(s), &[("toggle", 1), ("momentary", 2)])?;
+            Ok(SetResult {
+                actions: vec![lumi_write(0x000a, 0x20, json!(code))],
+                state: state(key, &json!(s)),
+            })
+        }))),
+        get: Some(GetImpl::Native(Arc::new(|_, _| {
+            Ok(vec![lumi_read(0x000a)])
+        }))),
+        ..Default::default()
+    }
+}
+
+/// `lumi_interlock` (set only): genBinaryOutput 0xFF06 with the Lumi manufacturer code.
+pub fn tz_interlock() -> ToZigbee {
+    ToZigbee {
+        keys: vec!["interlock".into()],
+        set: Some(SetImpl::Native(Arc::new(|key, value, _| {
+            let on = crate::util::js_truthy(value);
+            Ok(SetResult {
+                actions: vec![Action::Zcl(ZclAction::Write {
+                    endpoint: None,
+                    cluster: "genBinaryOutput".into(),
+                    attributes: vec![("65286".into(), Some(0x10), json!(u8::from(on)))],
+                    manufacturer_code: Some(MANUFACTURER_CODE),
+                    disable_response: false,
+                })],
+                state: state(key, value),
+            })
+        }))),
+        ..Default::default()
+    }
+}

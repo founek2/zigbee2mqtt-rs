@@ -645,3 +645,44 @@ fn lumi_basic_operation_mode() {
         data(json!({"operation_mode": "control_right_relay"}))
     );
 }
+
+#[test]
+fn lumi_modern_switch_extends() {
+    let reg = registry();
+    let (def, dev) = lumi(&reg, "lumi.switch.acn049");
+    // lumiAction with endpoint names
+    let state = |ep: u8, v: i64| {
+        cmd(
+            "genMultistateInput",
+            "attributeReport",
+            ep,
+            1,
+            json!({"presentValue": v}),
+        )
+    };
+    assert_eq!(
+        convert(&reg, &def, &dev, state(2, 0)),
+        json!({"action": "hold_bottom"})
+    );
+    // a value missing from the lookup publishes nothing
+    assert_eq!(convert(&reg, &def, &dev, state(1, 7)), json!({}));
+    let empty = Payload::new();
+    let set = |key: &str, value: Json, endpoint: Option<&str>| {
+        let message = data(json!({key: value}));
+        let m = Meta {
+            endpoint_name: endpoint,
+            message: &message,
+            ..meta(&reg, &def, &dev, &empty, &empty)
+        };
+        reg.convert_set(&def, key, &value, &m).unwrap()
+    };
+    let r = set("power_on_behavior", json!("previous"), None);
+    assert_eq!(r.actions, vec![lumi_write("1303", 0x20, json!(1))]);
+    assert_eq!(r.state, data(json!({"power_on_behavior": "previous"})));
+    // the pipeline postfixes the state with the endpoint name, like zigbee2mqtt
+    let r = set("lock_relay", json!(true), Some("top"));
+    assert_eq!(r.actions, vec![lumi_write("645", 0x20, json!(1))]);
+    assert_eq!(r.state, data(json!({"lock_relay": true})));
+    let r = set("click_mode", json!("multi"), None);
+    assert_eq!(r.actions, vec![lumi_write("646", 0x20, json!(2))]);
+}

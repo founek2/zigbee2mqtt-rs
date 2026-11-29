@@ -30,6 +30,7 @@ fn with_options(m: &mut Module, name: &str, f: fn(LumiOptions) -> FromZigbee) {
 pub(in crate::devices::script) fn lumi_module() -> Module {
     let mut m = Module::new();
     m.set_var("MANUFACTURER_CODE", 0x115f_i64);
+    super::lumi_extends::register(&mut m);
     FuncRegistration::new("parse_struct").set_into_module(&mut m, |data: Array| -> Dynamic {
         let bytes: Vec<u8> = data
             .iter()
@@ -87,6 +88,8 @@ pub(in crate::devices::script) fn lumi_module() -> Module {
         ("tz_led_disabled_night", lumi::tz_led_disabled_night),
         ("tz_switch_mode_switch", lumi::tz_switch_mode_switch),
         ("tz_power", lumi::tz_power),
+        ("tz_switch_type", lumi::tz_switch_type),
+        ("tz_interlock", lumi::tz_interlock),
         ("tz_auto_off", lumi::tz_auto_off),
         ("tz_overload_protection", lumi::tz_overload_protection),
         ("tz_socket_button_lock", lumi::tz_socket_button_lock),

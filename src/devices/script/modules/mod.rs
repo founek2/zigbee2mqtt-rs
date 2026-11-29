@@ -3,6 +3,7 @@
 mod converters;
 mod expose;
 mod lumi;
+mod lumi_extends;
 mod shelly;
 mod sonoff;
 mod tuya;

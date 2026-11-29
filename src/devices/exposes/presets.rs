@@ -242,6 +242,16 @@ pub fn occupancy() -> Expose {
         .with_description("Indicates whether the device detected occupancy")
 }
 
+/// `e.switch_type()`
+pub fn switch_type() -> Expose {
+    Expose::enumeration(
+        "switch_type",
+        access::ALL,
+        vec![json!("toggle"), json!("momentary")],
+    )
+    .with_description("Wall switch type")
+}
+
 /// `e.angle(name)`
 pub fn angle(name: &str) -> Expose {
     Expose::numeric(name, access::STATE)

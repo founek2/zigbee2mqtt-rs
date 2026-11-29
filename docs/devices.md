@@ -6,7 +6,10 @@ Devices whose zigbee-herdsman-converters definition is ported to a Rhai script i
 
 | Device | State | Verified | Date |
 | --- | :---: | --- | --- |
+| Aqara [DLKZMK11LM](https://www.zigbee2mqtt.io/devices/DLKZMK11LM.html) — Single switch module T1 (with neutral), CN | ✅ | no | 2026-11-29 |
+| Aqara [DLKZMK12LM](https://www.zigbee2mqtt.io/devices/DLKZMK12LM.html) — Single switch module T1 (no neutral), CN | ✅ | no | 2026-11-29 |
 | Aqara [GZCGQ11LM](https://www.zigbee2mqtt.io/devices/GZCGQ11LM.html) — Light sensor T1 | ✅ | no | 2026-11-29 |
+| Aqara [LLKZMK11LM](https://www.zigbee2mqtt.io/devices/LLKZMK11LM.html) — Dual relay module | ✅ | no | 2026-11-29 |
 | Aqara [MCCGQ11LM](https://www.zigbee2mqtt.io/devices/MCCGQ11LM.html) — Door and window sensor | ✅ | no | 2026-11-29 |
 | Aqara [MCCGQ12LM](https://www.zigbee2mqtt.io/devices/MCCGQ12LM.html) — Door and window sensor T1 | ✅ | no | 2026-11-29 |
 | Aqara [MCCGQ14LM](https://www.zigbee2mqtt.io/devices/MCCGQ14LM.html) — Door and window sensor E1 | ✅ | no | 2026-11-29 |
@@ -18,6 +21,10 @@ Devices whose zigbee-herdsman-converters definition is ported to a Rhai script i
 | Aqara [QBKG04LM](https://www.zigbee2mqtt.io/devices/QBKG04LM.html) — Smart wall switch (no neutral, single rocker) | ✅ | no | 2026-11-29 |
 | Aqara [QBKG11LM](https://www.zigbee2mqtt.io/devices/QBKG11LM.html) — Smart wall switch (with neutral, single rocker) | ✅ | no | 2026-11-29 |
 | Aqara [QBKG12LM](https://www.zigbee2mqtt.io/devices/QBKG12LM.html) — Smart wall switch (with neutral, double rocker) | ✅ | no | 2026-11-29 |
+| Aqara [QBKG17LM](https://www.zigbee2mqtt.io/devices/QBKG17LM.html) — Smart wall switch T1 (no neutral, single rocker) | ✅ | no | 2026-11-29 |
+| Aqara [QBKG18LM](https://www.zigbee2mqtt.io/devices/QBKG18LM.html) — Smart wall switch T1 (no neutral, double rocker) | ✅ | no | 2026-11-29 |
+| Aqara [QBKG19LM](https://www.zigbee2mqtt.io/devices/QBKG19LM.html) — Smart wall switch T1 (with neutral, single rocker) | ✅ | no | 2026-11-29 |
+| Aqara [QBKG20LM](https://www.zigbee2mqtt.io/devices/QBKG20LM.html) — Smart wall switch T1 (with neutral, double rocker) | ✅ | no | 2026-11-29 |
 | Aqara [QBKG21LM](https://www.zigbee2mqtt.io/devices/QBKG21LM.html) — Smart wall switch D1 (no neutral, single rocker) | ✅ | no | 2026-11-29 |
 | Aqara [QBKG22LM](https://www.zigbee2mqtt.io/devices/QBKG22LM.html) — Smart wall switch D1 (no neutral, double rocker) | ✅ | no | 2026-11-29 |
 | Aqara [QBKG23LM](https://www.zigbee2mqtt.io/devices/QBKG23LM.html) — Smart wall switch D1 (with neutral, single rocker) | ✅ | no | 2026-11-29 |
@@ -30,6 +37,8 @@ Devices whose zigbee-herdsman-converters definition is ported to a Rhai script i
 | Aqara [QBKG30LM](https://www.zigbee2mqtt.io/devices/QBKG30LM.html) — Smart wall switch H1 Pro (with neutral, single rocker) | ✅ | no | 2026-11-29 |
 | Aqara [QBKG31LM](https://www.zigbee2mqtt.io/devices/QBKG31LM.html) — Smart wall switch H1 Pro (with neutral, double rocker) | ✅ | no | 2026-11-29 |
 | Aqara [QBKG32LM](https://www.zigbee2mqtt.io/devices/QBKG32LM.html) — Smart wall switch H1 Pro (with neutral, triple rocker) | ✅ | no | 2026-11-29 |
+| Aqara [QBKG33LM](https://www.zigbee2mqtt.io/devices/QBKG33LM.html) — Smart wall switch T1 (no neutral, triple rocker) | ✅ | no | 2026-11-29 |
+| Aqara [QBKG34LM](https://www.zigbee2mqtt.io/devices/QBKG34LM.html) — Smart wall switch T1 (with neutral, triple rocker) | ✅ | no | 2026-11-29 |
 | Aqara [QBKG38LM](https://www.zigbee2mqtt.io/devices/QBKG38LM.html) — Smart wall switch E1 (no neutral, single rocker) | ✅ | no | 2026-11-29 |
 | Aqara [QBKG39LM](https://www.zigbee2mqtt.io/devices/QBKG39LM.html) — Smart wall switch E1 (no neutral, double rocker) | ✅ | no | 2026-11-29 |
 | Aqara [QBKG40LM](https://www.zigbee2mqtt.io/devices/QBKG40LM.html) — Smart wall switch E1 (with neutral, single rocker) | ✅ | no | 2026-11-29 |
@@ -43,9 +52,16 @@ Devices whose zigbee-herdsman-converters definition is ported to a Rhai script i
 | Aqara [SJCGQ12LM-ES](https://www.zigbee2mqtt.io/devices/SJCGQ12LM-ES.html) — Water leak sensor T1 engineering test version (no specific battery percentage support, not compatible with Aqara Home app) | ✅ | no | 2026-11-29 |
 | Aqara [SJCGQ13LM](https://www.zigbee2mqtt.io/devices/SJCGQ13LM.html) — Water leak sensor E1 | ✅ | no | 2026-11-29 |
 | Aqara [SP-EUC01](https://www.zigbee2mqtt.io/devices/SP-EUC01.html) — Smart plug EU | ✅ | no | 2026-11-29 |
+| Aqara [SSM-U01](https://www.zigbee2mqtt.io/devices/SSM-U01.html) — Single switch module T1 (with neutral) | ✅ | no | 2026-11-29 |
+| Aqara [SSM-U02](https://www.zigbee2mqtt.io/devices/SSM-U02.html) — Single switch module T1 (no neutral) | ✅ | no | 2026-11-29 |
+| Aqara [WP-P01D](https://www.zigbee2mqtt.io/devices/WP-P01D.html) — Smart wall outlet H2 EU | ✅ | no | 2026-11-29 |
 | Aqara [WS-EUK01](https://www.zigbee2mqtt.io/devices/WS-EUK01.html) — Smart wall switch H1 EU (no neutral, single rocker) | ✅ | no | 2026-11-29 |
 | Aqara [WS-EUK02](https://www.zigbee2mqtt.io/devices/WS-EUK02.html) — Smart wall switch H1 EU (no neutral, double rocker) | ✅ | no | 2026-11-29 |
 | Aqara [WS-EUK04](https://www.zigbee2mqtt.io/devices/WS-EUK04.html) — Smart wall switch H1 EU (with neutral, double rocker) | ✅ | no | 2026-11-29 |
+| Aqara [WS-K01D](https://www.zigbee2mqtt.io/devices/WS-K01D.html) — Smart wall switch H1 20A (with neutral, single rocker) | ✅ | no | 2026-11-29 |
+| Aqara [WS-K02E](https://www.zigbee2mqtt.io/devices/WS-K02E.html) — Light Switch H2 US (double rocker) | ✅ | no | 2026-11-29 |
+| Aqara [WS-K03E](https://www.zigbee2mqtt.io/devices/WS-K03E.html) — Light Switch H2 US (2 Buttons, 2 Channels) | ✅ | no | 2026-11-29 |
+| Aqara [WS-K04E](https://www.zigbee2mqtt.io/devices/WS-K04E.html) — Light Switch H2 US (quadruple rocker) | ✅ | no | 2026-11-29 |
 | Aqara [WS-USC01](https://www.zigbee2mqtt.io/devices/WS-USC01.html) — Smart wall switch (no neutral, single rocker), US | ✅ | no | 2026-11-29 |
 | Aqara [WS-USC02](https://www.zigbee2mqtt.io/devices/WS-USC02.html) — Smart wall switch (no neutral, double rocker), US | ✅ | no | 2026-11-29 |
 | Aqara [WS-USC03](https://www.zigbee2mqtt.io/devices/WS-USC03.html) — Smart wall switch (with neutral, single rocker), US | ✅ | no | 2026-11-29 |
@@ -79,6 +95,10 @@ Devices whose zigbee-herdsman-converters definition is ported to a Rhai script i
 | Aqara [ZNQBKG25LM](https://www.zigbee2mqtt.io/devices/ZNQBKG25LM.html) — Smart wall switch H1M (with neutral, double rocker) | ✅ | no | 2026-11-29 |
 | Aqara [ZNQBKG26LM](https://www.zigbee2mqtt.io/devices/ZNQBKG26LM.html) — Smart wall switch H1M (with neutral, triple rocker) | ✅ | no | 2026-11-29 |
 | Aqara [ZNQBKG31LM](https://www.zigbee2mqtt.io/devices/ZNQBKG31LM.html) — Smart wall switch E1 (with neutral, triple rocker) | ✅ | no | 2026-11-29 |
+| Aqara [ZNQBKG38LM](https://www.zigbee2mqtt.io/devices/ZNQBKG38LM.html) — Smart wall switch Z1 (single rocker) | ✅ | no | 2026-11-29 |
+| Aqara [ZNQBKG39LM](https://www.zigbee2mqtt.io/devices/ZNQBKG39LM.html) — Smart wall switch Z1 (double rocker) | ✅ | no | 2026-11-29 |
+| Aqara [ZNQBKG40LM](https://www.zigbee2mqtt.io/devices/ZNQBKG40LM.html) — Smart wall switch Z1 (triple rocker) | ✅ | no | 2026-11-29 |
+| Aqara [ZNQBKG41LM](https://www.zigbee2mqtt.io/devices/ZNQBKG41LM.html) — Smart wall switch Z1 (quadruple rocker) | ✅ | no | 2026-11-29 |
 | eWeLink [CK-TLSR8656-SS5-01(7037)](https://www.zigbee2mqtt.io/devices/CK-TLSR8656-SS5-01%287037%29.html) — Zigbee CO sensor (white label: CK-TLSR8656-Z123SE24DY-01(7037)) | ✅ | no | 2026-11-29 |
 | GiEX [QT06_2](https://www.zigbee2mqtt.io/devices/QT06_2.html) — Water irrigation valve | ✅ | no | 2026-11-27 |
 | Lidl [HG08007](https://www.zigbee2mqtt.io/devices/HG08007.html) — Livarno Home outdoor LED band | ✅ | no | 2026-11-29 |

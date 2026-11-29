@@ -58,6 +58,9 @@ These already exist:
 | Script converters that schedule work | script `responders` (`RespondImpl::Script`) with `Action::Timer` |
 | Tuya switch / plug features (`tuyaOnOff`) | `vendors::tuya::on_off` (`vendors/tuya/switch/`); manufacturer predicates are `Feature::If` / `Unless` |
 | Device predicates in configure / polls | `Action::IfDevice` with a `DeviceCondition` |
+| A converter calling `publish(..)` before returning (`lumi_action` release) | responder returning `Action::PublishBefore` (published before the converters' payload; converters run first, so they leave what to publish in `meta.store`) |
+| A converter that needs a responder (timers) | return an `Extend` with both; scripts put it in `from_zigbee:` at herdsman's position (`lumi::occupancy()`) |
+| Lumi attributes (`numericAttributes2Payload`) and Lumi converters / extends | `vendors::lumi` (`vendors/lumi/`), script bindings in `script/modules/lumi.rs` and `lumi_extends.rs` |
 
 If what you need exists privately in another module, make it shared (move it to the closest
 common parent, or to `util.rs` / `devices/number.rs`) instead of copying it. A vendor's own
