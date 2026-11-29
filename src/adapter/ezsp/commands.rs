@@ -63,6 +63,42 @@ impl Command for LeaveNetwork {
     const ID: FrameId = FrameId(0x0020);
 }
 
+/// `setManufacturerCode` (0x0015).
+///
+/// rsezsp 0.1.1 expects an empty response (confirmed on EZSP 13), but EmberZNet 8.0.2 (EZSP 14)
+/// answers with a 4 byte `sl_status_t`. zigbee-herdsman does not read the response at all, so
+/// any status is only kept for a debug log.
+pub(super) struct SetManufacturerCode {
+    pub(super) code: u16,
+}
+impl EzspEncode for SetManufacturerCode {
+    fn encode(&self, out: &mut Writer) -> Result<(), EzspError> {
+        out.u16(self.code);
+        Ok(())
+    }
+}
+impl Command for SetManufacturerCode {
+    type Response = OptionalStatusResponse;
+    const ID: FrameId = FrameId(0x0015);
+}
+
+/// A response that is empty or a status (whatever the NCP sends; extra bytes are dropped).
+#[derive(Debug)]
+pub struct OptionalStatusResponse {
+    pub status: Option<SlStatus>,
+}
+impl EzspDecode for OptionalStatusResponse {
+    fn decode(input: &mut Reader<'_>) -> Result<Self, EzspError> {
+        let status = if input.is_empty() {
+            None
+        } else {
+            SlStatus::decode(input).ok()
+        };
+        input.take_rest();
+        Ok(Self { status })
+    }
+}
+
 /// `exportKey` (0x0114) for one of the security manager's core keys (network key, TC link key).
 ///
 /// rsezsp 0.1.1 encodes `sl_zb_sec_man_context_t.derived_type` in one byte (a 17 byte context);
@@ -301,5 +337,22 @@ mod tests {
         ))
         .unwrap();
         assert!(is(r.status, id::NOT_JOINED));
+    }
+
+    #[test]
+    fn set_manufacturer_code_accepts_any_response() {
+        assert_eq!(
+            encode(&SetManufacturerCode { code: 0x1049 }, 14),
+            vec![0x49, 0x10]
+        );
+        let decode = |b: &[u8], v| {
+            let mut r = Reader::new(b, ProtocolVersion::new(v));
+            let s = OptionalStatusResponse::decode(&mut r).unwrap().status;
+            assert!(r.is_empty());
+            s
+        };
+        assert_eq!(decode(&[], 13), None);
+        assert_eq!(decode(&[0, 0, 0, 0], 14), Some(SlStatus::OK));
+        assert_eq!(decode(&[0, 0, 0, 0, 7], 14), Some(SlStatus::OK));
     }
 }

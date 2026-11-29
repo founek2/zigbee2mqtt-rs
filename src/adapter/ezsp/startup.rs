@@ -8,7 +8,7 @@ use anyhow::{Context, Result, bail};
 use rsezsp::ezsp::callback::Callback;
 use rsezsp::ezsp::command::{
     AddEndpoint, FormNetwork, GetNetworkParameters, NetworkInit, SetConfigurationValue,
-    SetInitialSecurityState, SetManufacturerCode, SetPolicy,
+    SetInitialSecurityState, SetPolicy,
 };
 use rsezsp::transport::Transport;
 use rsezsp::types::network::{ConfigId, Decision, NetworkInitBitmask, NetworkParameters, PolicyId};
@@ -18,7 +18,7 @@ use rsezsp::types::security::{
 use rsezsp::{Eui64, Ncp};
 
 use super::commands::{
-    ClearKeyTable, ExportKey, LeaveNetwork, RemainingTime, SetConcentrator,
+    ClearKeyTable, ExportKey, LeaveNetwork, RemainingTime, SetConcentrator, SetManufacturerCode,
     SetSourceRouteDiscoveryMode, check, cmd, id, is, set_value, try_set_value, wait_stack_status,
     wire_to_hex,
 };
@@ -59,7 +59,7 @@ pub(super) async fn init_ezsp<T: Transport>(ncp: &mut Ncp<T>) -> Result<()> {
         "set transient device timeout",
     )
     .await?;
-    cmd(
+    let set = cmd(
         ncp,
         SetManufacturerCode {
             code: SILICON_LABS_MANUFACTURER_CODE,
@@ -67,6 +67,9 @@ pub(super) async fn init_ezsp<T: Transport>(ncp: &mut Ncp<T>) -> Result<()> {
         "set manufacturer code",
     )
     .await?;
+    if let Some(status) = set.status.filter(|s| !s.is_ok()) {
+        tracing::debug!("set manufacturer code: status {status}");
+    }
     for (config_id, value) in [
         (ConfigId::STACK_PROFILE, 2),
         (ConfigId::SECURITY_LEVEL, 5),
