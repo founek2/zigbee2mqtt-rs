@@ -11,6 +11,17 @@ fn measurement(
     description: &str,
     reporting: Option<ReportingConfig>,
 ) -> Extend {
+    scaled_measurement(name, cluster, unit, description, reporting, 100.0)
+}
+
+fn scaled_measurement(
+    name: &str,
+    cluster: &str,
+    unit: &str,
+    description: &str,
+    reporting: Option<ReportingConfig>,
+    scale: f64,
+) -> Extend {
     numeric(
         AttributeArgs {
             name: name.into(),
@@ -27,7 +38,7 @@ fn measurement(
         },
         NumericArgs {
             unit: Some(unit.into()),
-            scale: Some(100.0),
+            scale: Some(scale),
             ..Default::default()
         },
     )
@@ -54,6 +65,33 @@ pub fn humidity(reporting: Option<ReportingConfig>) -> Extend {
         reporting,
     )
 }
+
+/// `m.pressure({reporting, fzConvert})`: hPa; `from_zigbee` replaces the numeric's converter
+/// (herdsman `fzConvert`, e.g. Aqara's `lumi_pressure` preferring `scaledValue`).
+pub fn pressure(
+    reporting: Option<ReportingConfig>,
+    from_zigbee: Option<crate::devices::FromZigbee>,
+) -> Extend {
+    let mut ext = scaled_measurement(
+        "pressure",
+        "msPressureMeasurement",
+        "hPa",
+        "The measured atmospheric pressure",
+        reporting,
+        1.0,
+    );
+    if let Some(fz) = from_zigbee {
+        ext.from_zigbee = vec![fz];
+    }
+    ext
+}
+
+/// Default reporting of `m.pressure()`: 10 s, 1 h, 5 hPa.
+pub const PRESSURE_REPORTING: ReportingConfig = ReportingConfig {
+    min: 10,
+    max: 3600,
+    change: 5,
+};
 
 /// Default reporting of `m.temperature()` / `m.humidity()`: 10 s, 1 h, 100.
 pub const MEASUREMENT_REPORTING: ReportingConfig = ReportingConfig {

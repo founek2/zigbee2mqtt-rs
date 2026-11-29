@@ -21,6 +21,8 @@ pub struct BatteryArgs {
     /// `None` (herdsman `false`): the attribute is only read at configure, no reporting
     pub percentage_reporting_config: Option<ReportingConfig>,
     pub voltage_reporting_config: Option<ReportingConfig>,
+    /// `voltageToPercentage`: battery percentage from the reported voltage
+    pub voltage_to_percentage: Option<crate::devices::converters::VoltageToPercentage>,
 }
 
 impl Default for BatteryArgs {
@@ -39,6 +41,7 @@ impl Default for BatteryArgs {
             dont_divide_percentage: false,
             percentage_reporting_config: Some(cfg),
             voltage_reporting_config: Some(cfg),
+            voltage_to_percentage: None,
         }
     }
 }
@@ -85,10 +88,17 @@ pub fn battery(args: BatteryArgs) -> Extend {
                     number_json(crate::devices::precision_round(pct, 2)),
                 );
             }
-            if let Some(v) = num(&msg.data, "batteryVoltage").filter(|v| *v < 255.0)
-                && a.voltage
-            {
-                p.insert("voltage".into(), number_json(v * 100.0));
+            if let Some(v) = num(&msg.data, "batteryVoltage").filter(|v| *v < 255.0) {
+                // deprecated: mV, should be V
+                let voltage = a.voltage.then_some(v * 100.0);
+                if let Some(mv) = voltage {
+                    p.insert("voltage".into(), number_json(mv));
+                }
+                if let Some(curve) = a.voltage_to_percentage {
+                    // `batteryVoltageToPercentage(undefined, ..)` without the voltage expose
+                    let pct = curve.percentage(voltage.unwrap_or(f64::NAN));
+                    p.insert("battery".into(), json!(pct));
+                }
             }
             if let Some(v) = msg.data.get("batteryAlarmState").and_then(Json::as_u64)
                 && a.low_status

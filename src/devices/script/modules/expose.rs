@@ -106,6 +106,9 @@ pub(in crate::devices::script) fn expose_module() -> Module {
         "detection_interval" => presets::detection_interval,
         "trigger_indicator" => presets::trigger_indicator,
     }
+    FuncRegistration::new("angle").set_into_module(&mut m, |name: &str| presets::angle(name));
+    FuncRegistration::new("cube_side")
+        .set_into_module(&mut m, |name: &str| presets::cube_side(name));
     FuncRegistration::new("motion_sensitivity_select").set_into_module(&mut m, |values: Array| {
         presets::motion_sensitivity_select(values.iter().map(to_json).collect())
     });

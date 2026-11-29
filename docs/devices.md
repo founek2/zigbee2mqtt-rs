@@ -6,17 +6,43 @@ Devices whose zigbee-herdsman-converters definition is ported to a Rhai script i
 
 | Device | State | Verified | Date |
 | --- | :---: | --- | --- |
+| Aqara [GZCGQ11LM](https://www.zigbee2mqtt.io/devices/GZCGQ11LM.html) — Light sensor T1 | ✅ | no | 2026-11-29 |
 | Aqara [MCCGQ11LM](https://www.zigbee2mqtt.io/devices/MCCGQ11LM.html) — Door and window sensor | ✅ | no | 2026-11-29 |
+| Aqara [MCCGQ12LM](https://www.zigbee2mqtt.io/devices/MCCGQ12LM.html) — Door and window sensor T1 | ✅ | no | 2026-11-29 |
+| Aqara [MCCGQ14LM](https://www.zigbee2mqtt.io/devices/MCCGQ14LM.html) — Door and window sensor E1 | ✅ | no | 2026-11-29 |
+| Aqara [MFKZQ01LM](https://www.zigbee2mqtt.io/devices/MFKZQ01LM.html) — Cube | ✅ | no | 2026-11-29 |
+| Aqara [RTCGQ11LM](https://www.zigbee2mqtt.io/devices/RTCGQ11LM.html) — Motion sensor | ✅ | no | 2026-11-29 |
+| Aqara [RTCGQ12LM](https://www.zigbee2mqtt.io/devices/RTCGQ12LM.html) — Motion sensor T1 | ✅ | no | 2026-11-29 |
+| Aqara [RTCGQ13LM](https://www.zigbee2mqtt.io/devices/RTCGQ13LM.html) — High precision motion sensor | ✅ | no | 2026-11-29 |
+| Aqara [RTCGQ14LM](https://www.zigbee2mqtt.io/devices/RTCGQ14LM.html) — Motion sensor P1 | ✅ | no | 2026-11-29 |
+| Aqara [RTCGQ15LM](https://www.zigbee2mqtt.io/devices/RTCGQ15LM.html) — Motion sensor E1 | ✅ | no | 2026-11-29 |
 | Aqara [SJCGQ11LM](https://www.zigbee2mqtt.io/devices/SJCGQ11LM.html) — Water leak sensor | ✅ | no | 2026-11-29 |
+| Aqara [SJCGQ12LM-ES](https://www.zigbee2mqtt.io/devices/SJCGQ12LM-ES.html) — Water leak sensor T1 engineering test version (no specific battery percentage support, not compatible with Aqara Home app) | ✅ | no | 2026-11-29 |
+| Aqara [SJCGQ13LM](https://www.zigbee2mqtt.io/devices/SJCGQ13LM.html) — Water leak sensor E1 | ✅ | no | 2026-11-29 |
 | Aqara [SP-EUC01](https://www.zigbee2mqtt.io/devices/SP-EUC01.html) — Smart plug EU | ✅ | no | 2026-11-29 |
+| Aqara [WSDCGQ11LM](https://www.zigbee2mqtt.io/devices/WSDCGQ11LM.html) — Temperature and humidity sensor | ✅ | no | 2026-11-29 |
+| Aqara [WSDCGQ12LM](https://www.zigbee2mqtt.io/devices/WSDCGQ12LM.html) — Temperature and humidity sensor T1 | ✅ | no | 2026-11-29 |
+| Aqara [WXCJKG11LM](https://www.zigbee2mqtt.io/devices/WXCJKG11LM.html) — Opple wireless switch (single band) | ✅ | no | 2026-11-29 |
+| Aqara [WXCJKG12LM](https://www.zigbee2mqtt.io/devices/WXCJKG12LM.html) — Opple wireless switch (double band) | ✅ | no | 2026-11-29 |
+| Aqara [WXCJKG13LM](https://www.zigbee2mqtt.io/devices/WXCJKG13LM.html) — Opple wireless switch (triple band) | ✅ | no | 2026-11-29 |
 | Aqara [WXKG02LM_rev1](https://www.zigbee2mqtt.io/devices/WXKG02LM_rev1.html) — Wireless remote switch (double rocker), 2016 model | ✅ | no | 2026-11-29 |
 | Aqara [WXKG02LM_rev2](https://www.zigbee2mqtt.io/devices/WXKG02LM_rev2.html) — Wireless remote switch (double rocker), 2018 model | ✅ | no | 2026-11-29 |
 | Aqara [WXKG03LM_rev1](https://www.zigbee2mqtt.io/devices/WXKG03LM_rev1.html) — Wireless remote switch (single rocker), 2016 model | ✅ | no | 2026-11-29 |
 | Aqara [WXKG03LM_rev2](https://www.zigbee2mqtt.io/devices/WXKG03LM_rev2.html) — Wireless remote switch (single rocker), 2018 model | ✅ | no | 2026-11-29 |
+| Aqara [WXKG04LM](https://www.zigbee2mqtt.io/devices/WXKG04LM.html) — Wireless remote switch T1 (double rocker) | ✅ | no | 2026-11-29 |
+| Aqara [WXKG05LM](https://www.zigbee2mqtt.io/devices/WXKG05LM.html) — Wireless remote switch T1 (single rocker) | ✅ | no | 2026-11-29 |
 | Aqara [WXKG06LM](https://www.zigbee2mqtt.io/devices/WXKG06LM.html) — Wireless remote switch D1 (single rocker) | ✅ | no | 2026-11-29 |
 | Aqara [WXKG07LM](https://www.zigbee2mqtt.io/devices/WXKG07LM.html) — Wireless remote switch D1 (double rocker) | ✅ | no | 2026-11-29 |
 | Aqara [WXKG11LM](https://www.zigbee2mqtt.io/devices/WXKG11LM.html) — Wireless mini switch | ✅ | no | 2026-11-29 |
 | Aqara [WXKG12LM](https://www.zigbee2mqtt.io/devices/WXKG12LM.html) — Wireless mini switch (with gyroscope) | ✅ | no | 2026-11-29 |
+| Aqara [WXKG13LM](https://www.zigbee2mqtt.io/devices/WXKG13LM.html) — Wireless mini switch T1 | ✅ | no | 2026-11-29 |
+| Aqara [WXKG14LM](https://www.zigbee2mqtt.io/devices/WXKG14LM.html) — Wireless remote switch H1 (single rocker) | ✅ | no | 2026-11-29 |
+| Aqara [WXKG15LM](https://www.zigbee2mqtt.io/devices/WXKG15LM.html) — Wireless remote switch H1 (double rocker) | ✅ | no | 2026-11-29 |
+| Aqara [WXKG16LM](https://www.zigbee2mqtt.io/devices/WXKG16LM.html) — Wireless remote switch E1 (single rocker) | ✅ | no | 2026-11-29 |
+| Aqara [WXKG17LM](https://www.zigbee2mqtt.io/devices/WXKG17LM.html) — Wireless remote switch E1 (double rocker) | ✅ | no | 2026-11-29 |
+| Aqara [WXKG20LM](https://www.zigbee2mqtt.io/devices/WXKG20LM.html) — Wireless mini switch E1 | ✅ | no | 2026-11-29 |
+| Aqara [WXKG21LM](https://www.zigbee2mqtt.io/devices/WXKG21LM.html) — Wireless remote switch H1M (single rocker) | ✅ | no | 2026-11-29 |
+| Aqara [WXKG22LM](https://www.zigbee2mqtt.io/devices/WXKG22LM.html) — Wireless remote switch H1M (double rocker) | ✅ | no | 2026-11-29 |
 | eWeLink [CK-TLSR8656-SS5-01(7037)](https://www.zigbee2mqtt.io/devices/CK-TLSR8656-SS5-01%287037%29.html) — Zigbee CO sensor (white label: CK-TLSR8656-Z123SE24DY-01(7037)) | ✅ | no | 2026-11-29 |
 | GiEX [QT06_2](https://www.zigbee2mqtt.io/devices/QT06_2.html) — Water irrigation valve | ✅ | no | 2026-11-27 |
 | Lidl [HG08007](https://www.zigbee2mqtt.io/devices/HG08007.html) — Livarno Home outdoor LED band | ✅ | no | 2026-11-29 |
@@ -170,6 +196,9 @@ tests).
   device announces itself; here it is only sent at configure).
 * **Tuya switches with a switch type** (Nous B1Z, B2Z, B3Z, B5Z, B6Z, L6Z, L13Z, A1Z, ...): herdsman
   writes `switchType` with `disableDefaultResponse`; here the write frame doesn't set that bit.
+* **Aqara settings** (motion sensors' `detection_interval`, `motion_sensitivity`,
+  `trigger_indicator`, ...): herdsman writes `manuSpecificLumi` with `disableDefaultResponse`;
+  here the write frame doesn't set that bit.
 * **Tuya devices with `tuyaBase`** (all Nous Tuya devices, DZ, QT06_2, ...):
   `tuyaFirmwareId` isn't ported, so `software_build_id` isn't replaced by the decoded Tuya
   Zigbee / MCU versions.

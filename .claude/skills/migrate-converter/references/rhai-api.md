@@ -119,10 +119,11 @@ numeric exposes are added automatically, and `linkquality` is appended. Don't ad
 | `m.occupancy({reporting, reportingConfig, endpointNames})` | `occupancy(#{ reporting: false, reporting_config: #{min, max, change}, endpoint_names })` / `occupancy()` (incl. the `no_occupancy_since` option and its timers; `pirConfig` / `ultrasonicConfig` / `contactConfig` are not ported) |
 | `m.illuminance({reporting})` | `illuminance(#{ reporting: false })` / `illuminance()` (lux from the logarithmic value, `illuminance_raw` with the device option) |
 | `m.light({colorTemp: {range: [153, 500], startup}, color: {modes: ["xy", "hs"], applyRedFix, enhancedHue}, effect, powerOnBehavior, configureReporting, turnsOffAtBrightness1})` | `light(#{ color_temp: #{ range: [153, 500], startup: true }, color: #{ modes: ["xy"], apply_red_fix: false, enhanced_hue: false }, effect: true, power_on_behavior: true, configure_reporting: false, turns_off_at_brightness1: false })` |
-| `m.battery({voltage, percentage, lowStatus, voltageReporting, percentageReporting, ...})` | `battery(#{ voltage: true, percentage: true, low_status: false, voltage_reporting: false, percentage_reporting: true, percentage_reporting_config: #{min, max, change} or false, voltage_reporting_config: #{...} or false, dont_divide_percentage: false })` |
+| `m.battery({voltage, percentage, lowStatus, voltageReporting, percentageReporting, ...})` | `battery(#{ voltage: true, percentage: true, low_status: false, voltage_reporting: false, percentage_reporting: true, percentage_reporting_config: #{min, max, change} or false, voltage_reporting_config: #{...} or false, dont_divide_percentage: false, voltage_to_percentage: #{ min, max } })` |
 | `meta: {battery: {voltageToPercentage: {min, max}}}` | `fz::battery(#{ voltage_to_percentage: #{ min: 2850, max: 3000 } })` in `from_zigbee`, or `battery_voltage_to_percentage(v, min, max)` inside a script converter |
 | `m.iasZoneAlarm({zoneType: "contact", zoneAttributes: ["alarm_1", "tamper", "battery_low"]})` | `ias_zone_alarm(#{ zone_type: "contact", zone_attributes: ["alarm_1", "tamper", "battery_low"] })` |
 | `m.temperature({reporting: {min, max, change}, valueMin, valueMax})`, `m.humidity(...)` | `temperature(#{ reporting: #{ min: 5, max: 3600, change: 20 }, value_min, value_max })` (`reporting: false` disables), `humidity(...)` |
+| `m.pressure({reporting, fzConvert})` | `pressure(#{ reporting: #{..} or false, from_zigbee: lumi::fz_pressure() })` (`from_zigbee` replaces the numeric's converter) |
 | `m.identify({isSleepy: true})` | `identify(#{ is_sleepy: true })` |
 | `m.binary({name, cluster, attribute, valueOn: ["ON", 1], valueOff: ["OFF", 0], description, access, entityCategory, label, reporting, zigbeeCommandOptions: {manufacturerCode}})` | `binary(#{ name, cluster, attribute, value_on: ["ON", 1], value_off: ["OFF", 0], description, access: "ALL", entity_category: "config", label, reporting: #{min, max, change}, manufacturer_code: 0x1286 })`. `endpointName(s)` → `endpoint_name` (one or an array): an expose per endpoint (`<name>_<endpoint>`), reports only from those endpoints. The same `endpoint_names` exists for `numeric` / `enum_lookup` |
 | `cluster: 0xfc11, attribute: {ID: 0x2000, type: 0x20}` (an attribute by ID) | `cluster: 0xfc11, attribute: #{ id: 0x2000, type: 0x20 }` (`type` as number or name, used for writes); reports carry the ID as key (`"8192"`) |
@@ -227,15 +228,27 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
     `lumi::fz_specific(..)` (`lumi_specific`), `lumi::fz_basic_raw(..)` (`lumi_basic_raw`). The map
     is the definition's `meta.battery` and may be left out (`lumi::fz_basic()`).
   * `lumi::fz_action()` (`lumi_action`), `lumi::fz_contact()`, `lumi::fz_power()`,
-    `lumi::fz_temperature()`, `lumi::fz_on_off()`.
-  * Extends: `lumi::action_multistate()` (`lumi_action_multistate`, with the Opple 5 s release
-    timer) and `lumi::prevent_reset()` (`lumiPreventReset()`). Put them in `extend:`.
+    `lumi::fz_temperature()`, `lumi::fz_on_off()`, `lumi::fz_action_analog()` (cubes),
+    `lumi::fz_action_on()` / `fz_action_off()` / `fz_action_step()` / `fz_action_move()` /
+    `fz_action_stop()` / `fz_action_step_color_temp()` / `fz_action_move_color_temp()` (Opple
+    switches in command mode).
+  * Converters with a responder (timers): `lumi::action_multistate()` (`lumi_action_multistate`,
+    Opple 5 s release), `lumi::occupancy()`, `lumi::occupancy_illuminance()`,
+    `lumi::illuminance()` and the generic `fz::occupancy_with_timeout()`. They are extends: put
+    them in `from_zigbee:` at herdsman's position (the order decides which converter wins on the
+    same cluster), which keeps the converter in place and adds its responder.
+  * `lumi::fz_pressure()` (`lumi_pressure`), `fz::pressure()`.
+  * toZigbee: `lumi::tz_detection_interval()`, `lumi::tz_motion_sensitivity()`,
+    `lumi::tz_trigger_indicator()`, `lumi::tz_click_mode()` (`lumi_switch_click_mode`),
+    `lumi::tz_operation_mode_opple()`, `lumi::tz_detection_period()`.
+  * Extends: `lumi::prevent_reset()` (`lumiPreventReset()`), `lumi::zigbee_ota()`
+    (`lumiZigbeeOTA()`; also set `ota: true`).
   * `lumi::MANUFACTURER_CODE`, `lumi::parse_struct(bytes)` (the 0xF7 / 0xFF01 struct).
 
   `devices/aqara/sp_euc01.rhai` still has its own Rhai port of the keys it reports. Not ported
   yet: the cover keys of `numericAttributes2Payload`, `lumi_action`'s double publish on release
-  (QBKG wall switches), occupancy timers (`lumi_occupancy`, `lumi_illuminance`) and the Lumi
-  toZigbee converters / modern extends (`lumiClickMode`, `lumiOperationMode`, ...).
+  (QBKG wall switches), the other Lumi toZigbee converters and modern
+  extends (`lumiClickMode`, `lumiOperationMode`, ...).
 
 ## 5. Converters
 
@@ -338,7 +351,7 @@ Clusters added with `custom_cluster` can be named.
   `ZclMessage::frame()`; script converters see the frame of `raw` messages as `msg.data.raw`), and answering requests the device sends (weather, irrigation records).
   Responses that arrive as `raw` frames and need follow-up requests or timeouts (SONOFF
   `readRecordWithMultiConsumption`) need a native responder; see `src/devices/vendors/sonoff/energy/records.rs`.
-* Modern extends not in section 3 (e.g. `m.windowCovering`, `m.co2`, `m.pressure`,
+* Modern extends not in section 3 (e.g. `m.windowCovering`, `m.co2`,
   `m.actionEnumLookup`, `m.ota`-only details): look for a
   native equivalent first (`grep -rn "pub fn" src/devices/converters src/devices/extends src/devices/vendors`). Otherwise compose it from
   `fz::`/`tz::`/script converters and `zcl::` actions so the exposes match, or add a native extend

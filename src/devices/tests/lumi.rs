@@ -288,3 +288,216 @@ fn lumi_motion_settings_write_manu_specific_lumi() {
     let bad = json!({"motion_sensitivity": "max"});
     assert!(set_with(&reg, &def, &dev, json!({}), bad, "motion_sensitivity").is_err());
 }
+
+#[test]
+fn lumi_click_and_operation_modes() {
+    let reg = registry();
+    let (def, dev) = lumi(&reg, "lumi.remote.acn008");
+    let r = set_with(
+        &reg,
+        &def,
+        &dev,
+        json!({}),
+        json!({"click_mode": "fast"}),
+        "click_mode",
+    )
+    .unwrap();
+    assert_eq!(
+        r.actions,
+        vec![Action::Zcl(ZclAction::Write {
+            endpoint: None,
+            cluster: "manuSpecificLumi".into(),
+            attributes: vec![("293".into(), Some(0x20), json!(1))],
+            manufacturer_code: Some(0x115f),
+            disable_response: false,
+        })]
+    );
+    assert_eq!(r.state, data(json!({"click_mode": "fast"})));
+    let (def, dev) = lumi(&reg, "lumi.remote.b28ac1");
+    let msg = json!({"operation_mode": "Event"});
+    let r = set_with(&reg, &def, &dev, json!({}), msg, "operation_mode").unwrap();
+    assert_eq!(
+        r.actions,
+        vec![Action::Zcl(ZclAction::Write {
+            endpoint: Some(1),
+            cluster: "manuSpecificLumi".into(),
+            attributes: vec![("mode".into(), None, json!(1))],
+            manufacturer_code: Some(0x115f),
+            disable_response: false,
+        })]
+    );
+    assert_eq!(r.state, data(json!({"operation_mode": "event"})));
+}
+
+#[test]
+fn lumi_opple_hold_assumes_a_release_after_5_s() {
+    let reg = registry();
+    let (def, dev) = lumi(&reg, "lumi.remote.b286acn03");
+    let empty = Payload::new();
+    let m = meta(&reg, &def, &dev, &empty, &empty);
+    let hold = cmd(
+        "genMultistateInput",
+        "attributeReport",
+        2,
+        30,
+        json!({"presentValue": 0}),
+    );
+    assert_eq!(
+        convert(&reg, &def, &dev, hold.clone()),
+        json!({"action": "button_2_hold"})
+    );
+    assert_eq!(
+        reg.respond(&def, &hold, &m),
+        vec![
+            Action::CancelTimers {
+                key: "lumi_opple_hold_2".into()
+            },
+            Action::Timer {
+                key: "lumi_opple_hold_2".into(),
+                ms: 5000,
+                action: Box::new(Action::PublishState(data(
+                    json!({"action": "button_2_release"})
+                ))),
+            },
+        ]
+    );
+    // a single press only cancels a pending release
+    let single = cmd(
+        "genMultistateInput",
+        "attributeReport",
+        2,
+        31,
+        json!({"presentValue": 1}),
+    );
+    assert_eq!(reg.respond(&def, &single, &m).len(), 1);
+}
+
+#[test]
+fn lumi_opple_command_mode_actions() {
+    let reg = registry();
+    let (def, dev) = lumi(&reg, "lumi.remote.b686opcn01");
+    let c = |cluster: &str, t: &str, tsn: u8, data: Json| cmd(cluster, t, 1, tsn, data);
+    assert_eq!(
+        convert(&reg, &def, &dev, c("genOnOff", "commandOn", 40, json!({}))),
+        json!({"action": "button_2_single"})
+    );
+    assert_eq!(
+        convert(&reg, &def, &dev, c("genOnOff", "commandOff", 41, json!({}))),
+        json!({"action": "button_1_single"})
+    );
+    let step = c("genLevelCtrl", "commandStep", 42, json!({"stepmode": 0}));
+    assert_eq!(
+        convert(&reg, &def, &dev, step),
+        json!({"action": "button_4_single"})
+    );
+    let mv = c("genLevelCtrl", "commandMove", 43, json!({"movemode": 1}));
+    assert_eq!(
+        convert(&reg, &def, &dev, mv),
+        json!({"action": "button_3_hold"})
+    );
+    let stop = convert(
+        &reg,
+        &def,
+        &dev,
+        c("genLevelCtrl", "commandStop", 44, json!({})),
+    );
+    assert_eq!(stop["action"], "button_3_release");
+    assert!(stop["action_duration"].is_u64());
+    let ct = c(
+        "lightingColorCtrl",
+        "commandStepColorTemp",
+        45,
+        json!({"stepmode": 1}),
+    );
+    assert_eq!(
+        convert(&reg, &def, &dev, ct),
+        json!({"action": "button_5_single"})
+    );
+    let hold = c(
+        "lightingColorCtrl",
+        "commandMoveColorTemp",
+        46,
+        json!({"movemode": 3}),
+    );
+    assert_eq!(
+        convert(&reg, &def, &dev, hold),
+        json!({"action": "button_6_hold"})
+    );
+    let release = c(
+        "lightingColorCtrl",
+        "commandMoveColorTemp",
+        47,
+        json!({"movemode": 0}),
+    );
+    let r = convert(&reg, &def, &dev, release);
+    assert_eq!(r["action"], "button_6_release");
+    assert_eq!(r["duration"], r["action_duration"]);
+    // WXCJKG12LM: double clicks of buttons 3 and 4
+    let (def, dev) = lumi(&reg, "lumi.remote.b486opcn01");
+    let ct = c(
+        "lightingColorCtrl",
+        "commandStepColorTemp",
+        48,
+        json!({"stepmode": 3}),
+    );
+    assert_eq!(
+        convert(&reg, &def, &dev, ct),
+        json!({"action": "button_4_double"})
+    );
+}
+
+#[test]
+fn lumi_cube_rotation() {
+    let reg = registry();
+    let (def, dev) = lumi(&reg, "lumi.sensor_cube");
+    let rot = msg(
+        "genAnalogInput",
+        "attributeReport",
+        json!({"presentValue": -12.3456}),
+    );
+    assert_eq!(
+        convert(&reg, &def, &dev, rot),
+        json!({"action": "rotate_left", "angle": -12.35, "action_angle": -12.35})
+    );
+    let flip = cmd(
+        "genMultistateInput",
+        "attributeReport",
+        2,
+        50,
+        json!({"presentValue": 72}),
+    );
+    assert_eq!(
+        convert(&reg, &def, &dev, flip),
+        json!({"action": "flip90", "action_from_side": 1, "action_to_side": 0, "action_side": 0,
+               "from_side": 1, "to_side": 0, "side": 0})
+    );
+}
+
+#[test]
+fn t1_weather_sensor_battery_and_pressure() {
+    let reg = registry();
+    let (def, dev) = lumi(&reg, "lumi.sensor_ht.agl02");
+    // m.battery voltageToPercentage
+    let power = msg(
+        "genPowerCfg",
+        "attributeReport",
+        json!({"batteryVoltage": 29}),
+    );
+    assert_eq!(
+        convert(&reg, &def, &dev, power),
+        json!({"voltage": 2900, "battery": 33})
+    );
+    // m.pressure with lumi_pressure: unrealistic values are dropped
+    let p = |v: i64| {
+        msg(
+            "msPressureMeasurement",
+            "attributeReport",
+            json!({"measuredValue": v}),
+        )
+    };
+    assert_eq!(
+        convert(&reg, &def, &dev, p(1013)),
+        json!({"pressure": 1013})
+    );
+    assert_eq!(convert(&reg, &def, &dev, p(300)), json!({}));
+}

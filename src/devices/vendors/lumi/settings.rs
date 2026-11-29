@@ -62,6 +62,7 @@ fn assert_number(value: &Json, key: &str) -> Result<f64> {
 fn setting(
     key: &'static str,
     attribute: u16,
+    data_type: u8,
     set: fn(&str, &Json) -> Result<(Json, Json)>,
 ) -> ToZigbee {
     ToZigbee {
@@ -69,7 +70,7 @@ fn setting(
         set: Some(SetImpl::Native(Arc::new(move |key, value, _| {
             let (written, state) = set(key, value)?;
             Ok(SetResult {
-                actions: vec![lumi_write(attribute, 0x20, written)],
+                actions: vec![lumi_write(attribute, data_type, written)],
                 state: Payload::from_iter([(key.to_string(), state)]),
             })
         }))),
@@ -82,7 +83,15 @@ fn setting(
 
 /// `lumi_detection_interval` (0x0102)
 pub fn tz_detection_interval() -> ToZigbee {
-    setting("detection_interval", 0x0102, |key, value| {
+    setting("detection_interval", 0x0102, 0x20, |key, value| {
+        let v = assert_number(value, key)?;
+        Ok((value.clone(), crate::devices::number_json(v)))
+    })
+}
+
+/// `lumi_detection_period` (0x0000, uint16)
+pub fn tz_detection_period() -> ToZigbee {
+    setting("detection_period", 0x0000, 0x21, |key, value| {
         let v = assert_number(value, key)?;
         Ok((value.clone(), crate::devices::number_json(v)))
     })
@@ -90,7 +99,7 @@ pub fn tz_detection_interval() -> ToZigbee {
 
 /// `lumi_motion_sensitivity` (0x010C): low / medium / high
 pub fn tz_motion_sensitivity() -> ToZigbee {
-    setting("motion_sensitivity", 0x010c, |key, value| {
+    setting("motion_sensitivity", 0x010c, 0x20, |key, value| {
         let Some(s) = value.as_str() else {
             bail!(
                 "'{key}' is not a string, got {} ({})",
@@ -111,10 +120,81 @@ pub fn tz_motion_sensitivity() -> ToZigbee {
 
 /// `lumi_trigger_indicator` (0x0152): the blue LED blinks on motion
 pub fn tz_trigger_indicator() -> ToZigbee {
-    setting("trigger_indicator", 0x0152, |_, value| {
+    setting("trigger_indicator", 0x0152, 0x20, |_, value| {
         let on = crate::util::js_truthy(value);
         Ok((json!(u8::from(on)), value.clone()))
     })
+}
+
+/// `lumi_switch_click_mode`: fast / multi, 0x0286 on the Z1 switches, else 0x0125.
+pub fn tz_click_mode() -> ToZigbee {
+    fn attribute(model: &str) -> u16 {
+        if ["ZNQBKG38LM", "ZNQBKG39LM", "ZNQBKG40LM", "ZNQBKG41LM"].contains(&model) {
+            0x0286
+        } else {
+            0x0125
+        }
+    }
+    ToZigbee {
+        keys: vec!["click_mode".into()],
+        set: Some(SetImpl::Native(Arc::new(|key, value, meta| {
+            let code = match value.as_str() {
+                Some("fast") => 1,
+                Some("multi") => 2,
+                _ => bail!("Key '{}' not found in: [fast, multi]", js_display(value)),
+            };
+            Ok(SetResult {
+                actions: vec![lumi_write(attribute(meta.model), 0x20, json!(code))],
+                state: Payload::from_iter([(key.to_string(), value.clone())]),
+            })
+        }))),
+        get: Some(GetImpl::Native(Arc::new(|_, meta| {
+            Ok(vec![lumi_read(attribute(meta.model))])
+        }))),
+        ..Default::default()
+    }
+}
+
+/// `lumi_operation_mode_opple`: `command` (keys send commands, for bindings) or `event`, written
+/// to the `mode` attribute of endpoint 1.
+pub fn tz_operation_mode_opple() -> ToZigbee {
+    ToZigbee {
+        keys: vec!["operation_mode".into()],
+        set: Some(SetImpl::Native(Arc::new(|key, value, _| {
+            let Some(s) = value.as_str() else {
+                bail!(
+                    "Value is not a string, got {} ({})",
+                    js_type(value),
+                    js_display(value)
+                );
+            };
+            let mode = s.to_lowercase();
+            let code = match mode.as_str() {
+                "command" => 0,
+                "event" => 1,
+                _ => bail!("Key '{mode}' not found in: [command, event]"),
+            };
+            Ok(SetResult {
+                actions: vec![Action::Zcl(ZclAction::Write {
+                    endpoint: Some(1),
+                    cluster: "manuSpecificLumi".into(),
+                    attributes: vec![("mode".into(), None, json!(code))],
+                    manufacturer_code: Some(MANUFACTURER_CODE),
+                    disable_response: false,
+                })],
+                state: Payload::from_iter([(key.to_string(), json!(mode))]),
+            })
+        }))),
+        get: Some(GetImpl::Native(Arc::new(|_, _| {
+            Ok(vec![Action::Zcl(ZclAction::Read {
+                endpoint: Some(1),
+                cluster: "manuSpecificLumi".into(),
+                attributes: vec!["mode".into()],
+                manufacturer_code: Some(MANUFACTURER_CODE),
+            })])
+        }))),
+        ..Default::default()
+    }
 }
 
 /// `lumiZigbeeOTA()`: many Lumi devices support OTA without listing genOta on endpoint 1

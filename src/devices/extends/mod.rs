@@ -17,7 +17,9 @@ pub use basic::{
 pub use battery::{BatteryArgs, battery};
 pub use commands::{commands_level_ctrl, commands_on_off, commands_window_covering};
 pub use ias::ias_zone_alarm;
-pub use measurement::{MEASUREMENT_REPORTING, humidity, illuminance, temperature};
+pub use measurement::{
+    MEASUREMENT_REPORTING, PRESSURE_REPORTING, humidity, illuminance, pressure, temperature,
+};
 pub use metering::{MeterArgs, electricity_meter};
 pub use occupancy::occupancy;
 

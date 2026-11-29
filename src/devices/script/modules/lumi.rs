@@ -59,6 +59,21 @@ pub(in crate::devices::script) fn lumi_module() -> Module {
         .set_into_module(&mut m, lumi::tz_motion_sensitivity);
     FuncRegistration::new("tz_trigger_indicator")
         .set_into_module(&mut m, lumi::tz_trigger_indicator);
+    FuncRegistration::new("tz_click_mode").set_into_module(&mut m, lumi::tz_click_mode);
+    FuncRegistration::new("tz_operation_mode_opple")
+        .set_into_module(&mut m, lumi::tz_operation_mode_opple);
+    FuncRegistration::new("tz_detection_period").set_into_module(&mut m, lumi::tz_detection_period);
+    FuncRegistration::new("fz_action_on").set_into_module(&mut m, || lumi::fz_action_command(true));
+    FuncRegistration::new("fz_action_off")
+        .set_into_module(&mut m, || lumi::fz_action_command(false));
+    FuncRegistration::new("fz_action_analog").set_into_module(&mut m, lumi::fz_action_analog);
+    FuncRegistration::new("fz_action_step").set_into_module(&mut m, lumi::fz_action_step);
+    FuncRegistration::new("fz_action_move").set_into_module(&mut m, lumi::fz_action_move);
+    FuncRegistration::new("fz_action_stop").set_into_module(&mut m, lumi::fz_action_stop);
+    FuncRegistration::new("fz_action_step_color_temp")
+        .set_into_module(&mut m, lumi::fz_action_step_color_temp);
+    FuncRegistration::new("fz_action_move_color_temp")
+        .set_into_module(&mut m, lumi::fz_action_move_color_temp);
     FuncRegistration::new("zigbee_ota").set_into_module(&mut m, lumi::zigbee_ota);
     m
 }

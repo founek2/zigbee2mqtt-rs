@@ -292,6 +292,29 @@ fn register_attributes(engine: &mut Engine) {
             Ok(ext)
         });
     }
+    register_pressure(engine);
+}
+
+fn register_pressure(engine: &mut Engine) {
+    engine.register_fn("pressure", || {
+        extends::pressure(Some(extends::PRESSURE_REPORTING), None)
+    });
+    engine.register_fn("pressure", |m: Map| -> RhaiResult<Extend> {
+        let reporting = match m.get("reporting") {
+            Some(r) if r.is_map() => Some(reporting_config(Some(r), extends::PRESSURE_REPORTING)?),
+            Some(r) if r.as_bool() == Ok(false) => None,
+            _ => Some(extends::PRESSURE_REPORTING),
+        };
+        let fz = match m.get("from_zigbee") {
+            Some(f) => Some(
+                f.clone()
+                    .try_cast::<crate::devices::FromZigbee>()
+                    .ok_or("pressure: from_zigbee must be a native converter")?,
+            ),
+            None => None,
+        };
+        Ok(extends::pressure(reporting, fz))
+    });
 }
 
 /// Electricity meter and the commands of remotes.
@@ -513,5 +536,6 @@ pub(crate) fn battery_args(m: &Map) -> RhaiResult<BatteryArgs> {
             m.get("voltage_reporting_config"),
             d.voltage_reporting_config,
         )?,
+        voltage_to_percentage: super::modules::voltage_to_percentage(m)?,
     })
 }

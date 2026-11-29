@@ -242,6 +242,23 @@ pub fn occupancy() -> Expose {
         .with_description("Indicates whether the device detected occupancy")
 }
 
+/// `e.angle(name)`
+pub fn angle(name: &str) -> Expose {
+    Expose::numeric(name, access::STATE)
+        .with_value_min(json!(-360))
+        .with_value_max(json!(360))
+        .with_unit("°")
+}
+
+/// `e.cube_side(name)`
+pub fn cube_side(name: &str) -> Expose {
+    Expose::numeric(name, access::STATE)
+        .with_description("Side of the cube")
+        .with_value_min(json!(0))
+        .with_value_max(json!(6))
+        .with_value_step(json!(1))
+}
+
 /// `e.illuminance()`
 pub fn illuminance() -> Expose {
     Expose::numeric("illuminance", access::STATE)

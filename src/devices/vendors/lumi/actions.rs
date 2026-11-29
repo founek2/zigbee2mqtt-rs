@@ -289,3 +289,47 @@ fn switch_action(model: &str, msg: &ZclMessage, value: Option<f64>) -> Option<Pa
         None => Some(action(name)),
     }
 }
+
+/// `lumi_action_on` / `lumi_action_off`: Opple switches in command mode, `on` is the second
+/// button's single press and `off` the first's.
+pub fn fz_action_command(on: bool) -> FromZigbee {
+    let (command, name) = if on {
+        ("on", "button_2_single")
+    } else {
+        ("off", "button_1_single")
+    };
+    fz(
+        "genOnOff",
+        [MessageType::command(command)],
+        vec![],
+        Arc::new(move |msg, meta| (!msg_processed(msg, meta)).then(|| action(name))),
+    )
+}
+
+/// `lumi_action_analog` (`genAnalogInput`): the cubes' rotation angle, left below 0.
+pub fn fz_action_analog() -> FromZigbee {
+    fz(
+        "genAnalogInput",
+        REPORT,
+        vec![],
+        Arc::new(|msg, meta| {
+            if !["MFKZQ01LM", "CTP-R01"].contains(&meta.model) {
+                return None;
+            }
+            // `undefined < 0` is false; `Math.floor(undefined * 100)` is NaN (null)
+            let value = num(&msg.data, "presentValue").unwrap_or(f64::NAN);
+            let turn = if value < 0.0 {
+                "rotate_left"
+            } else {
+                "rotate_right"
+            };
+            let angle = number_json((value * 100.0).floor() / 100.0);
+            let mut p = action(turn);
+            if meta.model == "MFKZQ01LM" {
+                p.insert("angle".into(), angle.clone());
+            }
+            p.insert("action_angle".into(), angle);
+            Some(p)
+        }),
+    )
+}

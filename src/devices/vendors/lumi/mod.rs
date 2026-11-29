@@ -5,17 +5,23 @@ mod actions;
 mod attributes;
 mod buffer;
 mod occupancy;
+mod opple;
 mod settings;
 
 use std::sync::Arc;
 
 use serde_json::json;
 
-pub use actions::fz_action;
+pub use actions::{fz_action, fz_action_analog, fz_action_command};
 use attributes::{Cx, numeric_attributes};
 pub use occupancy::{illuminance, occupancy, occupancy_illuminance};
+pub use opple::{
+    fz_action_move, fz_action_move_color_temp, fz_action_step, fz_action_step_color_temp,
+    fz_action_stop,
+};
 pub use settings::{
-    tz_detection_interval, tz_motion_sensitivity, tz_trigger_indicator, zigbee_ota,
+    tz_click_mode, tz_detection_interval, tz_detection_period, tz_motion_sensitivity,
+    tz_operation_mode_opple, tz_trigger_indicator, zigbee_ota,
 };
 
 use crate::devices::converters::{VoltageToPercentage, fz, num};
