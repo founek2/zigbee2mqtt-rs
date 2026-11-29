@@ -6,8 +6,17 @@ Devices whose zigbee-herdsman-converters definition is ported to a Rhai script i
 
 | Device | State | Verified | Date |
 | --- | :---: | --- | --- |
-| Aqara [MCCGQ11LM](https://www.zigbee2mqtt.io/devices/MCCGQ11LM.html) — Door and window sensor | ✅ | no | 2026-11-27 |
+| Aqara [MCCGQ11LM](https://www.zigbee2mqtt.io/devices/MCCGQ11LM.html) — Door and window sensor | ✅ | no | 2026-11-29 |
+| Aqara [SJCGQ11LM](https://www.zigbee2mqtt.io/devices/SJCGQ11LM.html) — Water leak sensor | ✅ | no | 2026-11-29 |
 | Aqara [SP-EUC01](https://www.zigbee2mqtt.io/devices/SP-EUC01.html) — Smart plug EU | ✅ | no | 2026-11-29 |
+| Aqara [WXKG02LM_rev1](https://www.zigbee2mqtt.io/devices/WXKG02LM_rev1.html) — Wireless remote switch (double rocker), 2016 model | ✅ | no | 2026-11-29 |
+| Aqara [WXKG02LM_rev2](https://www.zigbee2mqtt.io/devices/WXKG02LM_rev2.html) — Wireless remote switch (double rocker), 2018 model | ✅ | no | 2026-11-29 |
+| Aqara [WXKG03LM_rev1](https://www.zigbee2mqtt.io/devices/WXKG03LM_rev1.html) — Wireless remote switch (single rocker), 2016 model | ✅ | no | 2026-11-29 |
+| Aqara [WXKG03LM_rev2](https://www.zigbee2mqtt.io/devices/WXKG03LM_rev2.html) — Wireless remote switch (single rocker), 2018 model | ✅ | no | 2026-11-29 |
+| Aqara [WXKG06LM](https://www.zigbee2mqtt.io/devices/WXKG06LM.html) — Wireless remote switch D1 (single rocker) | ✅ | no | 2026-11-29 |
+| Aqara [WXKG07LM](https://www.zigbee2mqtt.io/devices/WXKG07LM.html) — Wireless remote switch D1 (double rocker) | ✅ | no | 2026-11-29 |
+| Aqara [WXKG11LM](https://www.zigbee2mqtt.io/devices/WXKG11LM.html) — Wireless mini switch | ✅ | no | 2026-11-29 |
+| Aqara [WXKG12LM](https://www.zigbee2mqtt.io/devices/WXKG12LM.html) — Wireless mini switch (with gyroscope) | ✅ | no | 2026-11-29 |
 | eWeLink [CK-TLSR8656-SS5-01(7037)](https://www.zigbee2mqtt.io/devices/CK-TLSR8656-SS5-01%287037%29.html) — Zigbee CO sensor (white label: CK-TLSR8656-Z123SE24DY-01(7037)) | ✅ | no | 2026-11-29 |
 | GiEX [QT06_2](https://www.zigbee2mqtt.io/devices/QT06_2.html) — Water irrigation valve | ✅ | no | 2026-11-27 |
 | Lidl [HG08007](https://www.zigbee2mqtt.io/devices/HG08007.html) — Livarno Home outdoor LED band | ✅ | no | 2026-11-29 |

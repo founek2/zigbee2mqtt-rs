@@ -11,6 +11,7 @@ use crate::types::DeviceType;
 mod aqara;
 mod extends;
 mod lidl;
+mod lumi;
 mod multi_endpoint;
 mod nous;
 mod registry;

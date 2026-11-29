@@ -44,28 +44,36 @@ pub(in crate::devices::script) fn fz_module() -> Module {
     FuncRegistration::new("battery").set_into_module(
         &mut m,
         |args: Map| -> RhaiResult<FromZigbee> {
-            let vtp = match args.get("voltage_to_percentage") {
-                Some(v) if v.is_string() && v.to_string() == "3V_1500_2800" => {
-                    Some(converters::VoltageToPercentage::Curve3V1500To2800)
-                }
-                Some(v) => {
-                    let r = v.clone().try_cast::<Map>().ok_or(
-                        "voltage_to_percentage: expected #{ min, max } or \"3V_1500_2800\"",
-                    )?;
-                    Some(converters::VoltageToPercentage::Range(
-                        opt_f64(&r, "min").ok_or("voltage_to_percentage.min missing")?,
-                        opt_f64(&r, "max").ok_or("voltage_to_percentage.max missing")?,
-                    ))
-                }
-                None => None,
-            };
             Ok(converters::fz_battery(
-                vtp,
+                voltage_to_percentage(&args)?,
                 flag(&args, "dont_divide_percentage", false),
             ))
         },
     );
     m
+}
+
+/// `voltage_to_percentage: #{ min, max }` or `"3V_1500_2800"` of an argument map (herdsman
+/// `meta.battery.voltageToPercentage`).
+pub(in crate::devices::script) fn voltage_to_percentage(
+    args: &Map,
+) -> RhaiResult<Option<converters::VoltageToPercentage>> {
+    Ok(match args.get("voltage_to_percentage") {
+        Some(v) if v.is_string() && v.to_string() == "3V_1500_2800" => {
+            Some(converters::VoltageToPercentage::Curve3V1500To2800)
+        }
+        Some(v) => {
+            let r = v
+                .clone()
+                .try_cast::<Map>()
+                .ok_or("voltage_to_percentage: expected #{ min, max } or \"3V_1500_2800\"")?;
+            Some(converters::VoltageToPercentage::Range(
+                opt_f64(&r, "min").ok_or("voltage_to_percentage.min missing")?,
+                opt_f64(&r, "max").ok_or("voltage_to_percentage.max missing")?,
+            ))
+        }
+        None => None,
+    })
 }
 
 pub(in crate::devices::script) fn tz_module() -> Module {

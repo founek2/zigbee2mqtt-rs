@@ -190,7 +190,7 @@ impl VoltageToPercentage {
         clippy::cast_possible_truncation,
         reason = "Math.round of a percentage clamped to 0..100"
     )]
-    fn percentage(self, voltage: f64) -> i64 {
+    pub(crate) fn percentage(self, voltage: f64) -> i64 {
         match self {
             Self::Range(min, max) => battery_voltage_to_percentage(voltage, min, max),
             Self::Curve3V1500To2800 => {

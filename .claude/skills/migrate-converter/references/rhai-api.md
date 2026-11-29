@@ -221,9 +221,21 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
   `fz_switch_inputs_scene_events()`, `fz_one_switch_input_events()`,
   `fz_one_switch_input_scene_events()`, `fz_switch_input_type()`, `fz_momentary_toggle_binding()`;
   `tzLocal`: `shelly::tz_switch_input_type()`, `tz_momentary_toggle_binding()`.
-* **Lumi / Aqara**: `lumi::MANUFACTURER_CODE`, `lumi::parse_struct(bytes)` (the 0xF7 / 0xFF01
-  struct). `lumi.numericAttributes2Payload` is ported per device in Rhai, covering only the keys
-  that device reports (`devices/aqara/sp_euc01.rhai`, `devices/aqara/mccgq11lm.rhai`).
+* **Lumi / Aqara** (native, `src/devices/vendors/lumi/`): `lumi.numericAttributes2Payload` is
+  ported natively, with herdsman's model checks, so use these instead of Rhai converters:
+  * `lumi::fz_basic(#{ voltage_to_percentage: #{ min, max } })` (`lumi_basic`),
+    `lumi::fz_specific(..)` (`lumi_specific`), `lumi::fz_basic_raw(..)` (`lumi_basic_raw`). The map
+    is the definition's `meta.battery` and may be left out (`lumi::fz_basic()`).
+  * `lumi::fz_action()` (`lumi_action`), `lumi::fz_contact()`, `lumi::fz_power()`,
+    `lumi::fz_temperature()`, `lumi::fz_on_off()`.
+  * Extends: `lumi::action_multistate()` (`lumi_action_multistate`, with the Opple 5 s release
+    timer) and `lumi::prevent_reset()` (`lumiPreventReset()`). Put them in `extend:`.
+  * `lumi::MANUFACTURER_CODE`, `lumi::parse_struct(bytes)` (the 0xF7 / 0xFF01 struct).
+
+  `devices/aqara/sp_euc01.rhai` still has its own Rhai port of the keys it reports. Not ported
+  yet: the cover keys of `numericAttributes2Payload`, `lumi_action`'s double publish on release
+  (QBKG wall switches), occupancy timers (`lumi_occupancy`, `lumi_illuminance`) and the Lumi
+  toZigbee converters / modern extends (`lumiClickMode`, `lumiOperationMode`, ...).
 
 ## 5. Converters
 

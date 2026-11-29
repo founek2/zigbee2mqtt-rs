@@ -1,10 +1,31 @@
-//! `lumi::*`: Xiaomi / Aqara helpers.
+//! `lumi::*`: Xiaomi / Aqara converters (herdsman `lumi.fromZigbee.*`) and helpers.
+//!
+//! The converters reading Lumi attributes take herdsman's `meta.battery` as an optional map:
+//! `lumi::fz_basic(#{ voltage_to_percentage: #{ min: 2850, max: 3000 } })`.
 
-use rhai::{Array, Dynamic, FuncRegistration, Module};
+use rhai::{Array, Dynamic, FuncRegistration, Map, Module};
 use serde_json::Value as Json;
 
+use super::converters::voltage_to_percentage;
+use crate::devices::script::RhaiResult;
 use crate::devices::script::convert::to_dyn;
+use crate::devices::vendors::lumi::{self, LumiOptions};
+use crate::devices::{Extend, FromZigbee};
 use crate::protocol::zcl;
+
+fn options(args: &Map) -> RhaiResult<LumiOptions> {
+    Ok(LumiOptions {
+        voltage_to_percentage: voltage_to_percentage(args)?,
+    })
+}
+
+/// Registers `name()` and `name(#{ voltage_to_percentage })`.
+fn with_options(m: &mut Module, name: &str, f: fn(LumiOptions) -> FromZigbee) {
+    FuncRegistration::new(name).set_into_module(m, move || f(LumiOptions::default()));
+    FuncRegistration::new(name).set_into_module(m, move |args: Map| -> RhaiResult<FromZigbee> {
+        Ok(f(options(&args)?))
+    });
+}
 
 pub(in crate::devices::script) fn lumi_module() -> Module {
     let mut m = Module::new();
@@ -16,5 +37,16 @@ pub(in crate::devices::script) fn lumi_module() -> Module {
             .collect();
         to_dyn(&Json::Object(zcl::parse_lumi_struct(&bytes)))
     });
+    with_options(&mut m, "fz_basic", lumi::fz_basic);
+    with_options(&mut m, "fz_basic_raw", lumi::fz_basic_raw);
+    with_options(&mut m, "fz_specific", lumi::fz_specific);
+    FuncRegistration::new("fz_power").set_into_module(&mut m, lumi::fz_power);
+    FuncRegistration::new("fz_contact").set_into_module(&mut m, lumi::fz_contact);
+    FuncRegistration::new("fz_temperature").set_into_module(&mut m, lumi::fz_temperature);
+    FuncRegistration::new("fz_on_off").set_into_module(&mut m, lumi::fz_on_off);
+    FuncRegistration::new("fz_action").set_into_module(&mut m, lumi::fz_action);
+    FuncRegistration::new("action_multistate")
+        .set_into_module(&mut m, || -> Extend { lumi::action_multistate() });
+    FuncRegistration::new("prevent_reset").set_into_module(&mut m, lumi::prevent_reset);
     m
 }
