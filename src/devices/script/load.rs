@@ -349,6 +349,6 @@ fn parse_definition(m: Map, ast: &Arc<rhai::AST>) -> Result<Definition> {
         description: get_str(&m, "description")?,
         white_label,
         source: crate::devices::Source::Native,
-        body: Arc::new(body.finalize(extends)),
+        body: Arc::new(body.finalize(extends, m.contains_key("extend"))),
     })
 }

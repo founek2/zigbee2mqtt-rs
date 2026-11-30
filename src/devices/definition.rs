@@ -166,8 +166,9 @@ pub struct OtaExtraMetas {
 }
 
 impl DefinitionBody {
-    /// Port of herdsman-converters' `processExtensions` + `prepareDefinition`.
-    pub(super) fn finalize(mut self, extends: Vec<Extend>) -> Self {
+    /// Port of herdsman-converters' `processExtensions` + `prepareDefinition` (`has_extend`:
+    /// the definition has an `extend` list, the condition of `processExtensions`).
+    pub(super) fn finalize(mut self, extends: Vec<Extend>, has_extend: bool) -> Self {
         for ext in extends {
             self.exposes.extend(ext.exposes);
             let index = self.exposes.len();
@@ -206,10 +207,11 @@ impl DefinitionBody {
         }
         // herdsman processExtensions: the static `action` exposes become one, appended last
         // (actions of device dependent exposes stay where they are)
-        if self
-            .exposes
-            .iter()
-            .any(|e| e.name.as_deref() == Some("action"))
+        if has_extend
+            && self
+                .exposes
+                .iter()
+                .any(|e| e.name.as_deref() == Some("action"))
         {
             // device dependent exposes keep their place among the remaining static ones
             for d in &mut self.dynamic_exposes {

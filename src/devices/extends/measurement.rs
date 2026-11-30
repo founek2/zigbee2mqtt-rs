@@ -100,9 +100,9 @@ pub const MEASUREMENT_REPORTING: ReportingConfig = ReportingConfig {
     change: 100.0,
 };
 
-/// `m.illuminance({reporting})`: lux from the logarithmic `measuredValue` (herdsman `luxScale`),
+/// `m.illuminance({reporting, access})`: lux from the logarithmic `measuredValue` (herdsman `luxScale`),
 /// plus `illuminance_raw` when the device option is set.
-pub fn illuminance(reporting: Option<ReportingConfig>) -> Extend {
+pub fn illuminance(reporting: Option<ReportingConfig>, access: i64) -> Extend {
     use std::sync::Arc;
 
     use serde_json::{Value as Json, json};
@@ -118,7 +118,7 @@ pub fn illuminance(reporting: Option<ReportingConfig>) -> Extend {
             attribute: "measuredValue".into(),
             data_type: None,
             description: "Measured illuminance. 0 = too low to be measured".into(),
-            access: access::STATE_GET,
+            access,
             reporting,
             entity_category: None,
             label: None,

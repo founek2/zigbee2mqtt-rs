@@ -5,6 +5,7 @@ use std::sync::Arc;
 use serde_json::json;
 use tokio::sync::mpsc;
 
+use super::cluster_commands::parse_cluster_command;
 use super::request::ZclRequest;
 use super::{Controller, ControllerEvent, OtaFrame};
 use crate::adapter::{AdapterEvent, COORDINATOR_ENDPOINT, HA_PROFILE};
@@ -18,7 +19,6 @@ use crate::util::now_ms;
 
 pub(super) const IAS_ZONE: u16 = 0x0500;
 pub(super) const IAS_ZONE_ID: u8 = 23;
-const TUYA: u16 = 0xef00;
 
 /// Where a ZCL frame came from.
 #[derive(Clone, Copy)]
@@ -393,187 +393,5 @@ impl Controller {
             friendly_name,
         });
         self.emit(ControllerEvent::DevicesChanged);
-    }
-}
-
-/// Decodes the cluster specific commands the supported devices send.
-fn parse_cluster_command(
-    cluster: u16,
-    h: &zcl::Header,
-    payload: &[u8],
-) -> Option<(String, Payload)> {
-    let mut r = zcl::Reader::new(payload);
-    let mut data = Payload::new();
-    let name = match (cluster, h.server_to_client, h.command) {
-        (IAS_ZONE, true, 0x00) => {
-            data.insert("zonestatus".into(), json!(r.u16().unwrap_or_default()));
-            data.insert("extendedstatus".into(), json!(r.u8().unwrap_or_default()));
-            data.insert("zoneID".into(), json!(r.u8().unwrap_or_default()));
-            data.insert("delay".into(), json!(r.u16().unwrap_or_default()));
-            "statusChangeNotification".to_string()
-        }
-        (IAS_ZONE, true, 0x01) => {
-            data.insert("zonetype".into(), json!(r.u16().unwrap_or_default()));
-            data.insert("manucode".into(), json!(r.u16().unwrap_or_default()));
-            "enrollReq".to_string()
-        }
-        // manuSpecificTuya (commands sent by the device are herdsman `commandsResponse`)
-        (TUYA, true, id @ (0x01 | 0x02 | 0x06)) => {
-            data = crate::devices::tuya::parse_datapoints(payload);
-            match id {
-                0x01 => "dataResponse",
-                0x02 => "dataReport",
-                _ => "activeStatusReport",
-            }
-            .into()
-        }
-        // hvacThermostat getWeeklyScheduleRsp: numoftrans, dayofweek, mode (bit 0 heat, bit 1
-        // cool), transitions of transitionTime (+ heatSetpoint, + coolSetpoint)
-        (0x0201, true, 0x00) => {
-            let count = r.u8().unwrap_or_default();
-            let dayofweek = r.u8().unwrap_or_default();
-            let mode = r.u8().unwrap_or_default();
-            let mut transitions = vec![];
-            for _ in 0..count {
-                let mut t = serde_json::Map::new();
-                t.insert("transitionTime".into(), json!(r.u16().unwrap_or_default()));
-                if mode & 1 != 0 {
-                    t.insert("heatSetpoint".into(), json!(r.i16().unwrap_or_default()));
-                }
-                if mode & 2 != 0 {
-                    t.insert("coolSetpoint".into(), json!(r.i16().unwrap_or_default()));
-                }
-                transitions.push(serde_json::Value::Object(t));
-            }
-            data.insert("numoftrans".into(), json!(count));
-            data.insert("dayofweek".into(), json!(dayofweek));
-            data.insert("mode".into(), json!(mode));
-            data.insert("transitions".into(), serde_json::Value::Array(transitions));
-            "getWeeklyScheduleRsp".into()
-        }
-        (TUYA, true, 0x11) => {
-            data.insert("seq".into(), json!(r.u16().unwrap_or_default()));
-            data.insert("version".into(), json!(r.u8().unwrap_or_default()));
-            "mcuVersionResponse".into()
-        }
-        (TUYA, true, 0x24) => "mcuSyncTime".into(),
-        (TUYA, true, 0x25) => "mcuGatewayConnectionStatus".into(),
-        (0x0006, false, 0x00) => "off".into(),
-        (0x0006, false, 0x01) => "on".into(),
-        (0x0006, false, 0x02) => "toggle".into(),
-        // Tuya genOnOff extension (`tuya.clusters.addTuyaGenOnOffCluster`): button events
-        (0x0006, false, 0xfd) => {
-            data.insert(
-                "value".into(),
-                json!(payload.first().copied().unwrap_or_default()),
-            );
-            data.insert("data".into(), json!(payload.get(1..).unwrap_or_default()));
-            "tuyaAction".into()
-        }
-        // closuresWindowCovering
-        (0x0102, false, 0x00) => "upOpen".into(),
-        (0x0102, false, 0x01) => "downClose".into(),
-        (0x0102, false, 0x02) => "stop".into(),
-        // genScenes (zigbee-herdsman field names)
-        (0x0005, false, id @ 0x02..=0x05) => {
-            data.insert("groupid".into(), json!(r.u16().unwrap_or_default()));
-            if id != 0x03 || payload.len() > 2 {
-                data.insert("sceneid".into(), json!(r.u8().unwrap_or_default()));
-            }
-            if id == 0x05
-                && let Some(t) = r.u16()
-            {
-                data.insert("transtime".into(), json!(t));
-            }
-            match id {
-                0x05 => "recall",
-                0x04 => "store",
-                0x02 => "remove",
-                _ => "removeAll",
-            }
-            .into()
-        }
-        // genLevelCtrl
-        (0x0008, false, id @ 0x00..=0x07) => {
-            match id & 0x03 {
-                0x00 => {
-                    data.insert("level".into(), json!(r.u8().unwrap_or_default()));
-                    data.insert("transtime".into(), json!(r.u16().unwrap_or_default()));
-                }
-                0x01 => {
-                    data.insert("movemode".into(), json!(r.u8().unwrap_or_default()));
-                    data.insert("rate".into(), json!(r.u8().unwrap_or_default()));
-                }
-                0x02 => {
-                    data.insert("stepmode".into(), json!(r.u8().unwrap_or_default()));
-                    data.insert("stepsize".into(), json!(r.u8().unwrap_or_default()));
-                    data.insert("transtime".into(), json!(r.u16().unwrap_or_default()));
-                }
-                _ => {}
-            }
-            if let (Some(mask), Some(over)) = (r.u8(), r.u8()) {
-                data.insert("optionsMask".into(), json!(mask));
-                data.insert("optionsOverride".into(), json!(over));
-            }
-            let base = ["moveToLevel", "move", "step", "stop"][usize::from(id & 0x03)];
-            if id >= 0x04 {
-                format!("{base}WithOnOff")
-            } else {
-                base.to_string()
-            }
-        }
-        // unknown to zigbee-herdsman: delivered as a `raw` message
-        _ => return None,
-    };
-    Some((name, data))
-}
-
-#[cfg(test)]
-mod tests {
-    use serde_json::Value as Json;
-
-    use super::*;
-
-    fn header(command: u8) -> zcl::Header {
-        zcl::Header {
-            cluster_specific: true,
-            manufacturer_code: None,
-            server_to_client: false,
-            disable_default_response: false,
-            seq: 7,
-            command,
-        }
-    }
-
-    #[test]
-    fn scene_and_level_commands_use_herdsman_names() {
-        let (name, data) =
-            parse_cluster_command(0x0005, &header(0x05), &[0x01, 0x00, 0x0b]).unwrap();
-        assert_eq!(
-            (name.as_str(), Json::Object(data)),
-            ("recall", json!({"groupid": 1, "sceneid": 11}))
-        );
-        let (name, data) =
-            parse_cluster_command(0x0008, &header(0x06), &[0x01, 0x1e, 0x05, 0x00]).unwrap();
-        assert_eq!(
-            (name.as_str(), Json::Object(data)),
-            (
-                "stepWithOnOff",
-                json!({"stepmode": 1, "stepsize": 30, "transtime": 5})
-            )
-        );
-        let (name, data) =
-            parse_cluster_command(0x0008, &header(0x01), &[0x00, 0x32, 0x00, 0x00]).unwrap();
-        assert_eq!(
-            (name.as_str(), Json::Object(data)),
-            (
-                "move",
-                json!({"movemode": 0, "rate": 50, "optionsMask": 0, "optionsOverride": 0})
-            )
-        );
-        assert_eq!(
-            parse_cluster_command(0x0008, &header(0x03), &[]).unwrap().0,
-            "stop"
-        );
     }
 }

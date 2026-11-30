@@ -1,6 +1,6 @@
 //! Smaller legacy converters and the `numeric` presets (`m.co2`).
 
-use serde_json::json;
+use serde_json::{Value as Json, json};
 
 use super::*;
 
@@ -168,14 +168,15 @@ fn co2_preset_scales_and_reports_fractions() {
         .find(Some("Air Quality Sensor Nexelec"), None)
         .expect("Open'R");
     let dev = device("Air Quality Sensor Nexelec");
-    // `value / scale` as JavaScript computes it
+    // `value / scale` (400.00000000000006), rounded to co2's default precision (0) by
+    // `postProcessConvertedFromZigbeeMessage`
     let p = convert(
         &reg,
         &def,
         &dev,
         msg("msCO2", "attributeReport", json!({"measuredValue": 0.0004})),
     );
-    assert_eq!(p["co2"], json!(400.000_000_000_000_06));
+    assert_eq!(p["co2"], json!(400));
     assert!(
         flat_configure(&def).contains(&Action::Zcl(ZclAction::ConfigureReporting {
             endpoint: None,
@@ -185,5 +186,53 @@ fn co2_preset_scales_and_reports_fractions() {
             max: 3600,
             change: json!(0.00005),
         }))
+    );
+}
+
+#[test]
+fn commands_color_ctrl_actions() {
+    let reg = registry();
+    let def = reg.find(Some("Lighting Switch"), None).expect("BN-600087");
+    let dev = device("Lighting Switch");
+    let mut tsn = 10;
+    let mut command = |name: &str, data: Json| {
+        let mut m = msg("lightingColorCtrl", name, data);
+        tsn += 1;
+        m.tsn = tsn;
+        convert(&reg, &def, &dev, m)
+    };
+    assert_eq!(
+        command(
+            "commandStepColorTemp",
+            json!({"stepmode": 1, "stepsize": 30, "transtime": 5, "minimum": 0, "maximum": 0})
+        ),
+        json!({"action": "color_temperature_step_up_1", "action_step_size": 30,
+               "action_color_temperature_delta": 30, "action_transition_time": 0.5})
+    );
+    assert_eq!(
+        command(
+            "commandMoveToColor",
+            json!({"colorx": 45914, "colory": 19615, "transtime": 0})
+        ),
+        json!({"action": "color_move_1", "action_color": {"x": 0.701, "y": 0.299},
+               "action_transition_time": 0})
+    );
+    assert_eq!(
+        command(
+            "commandColorLoopSet",
+            json!({"updateflags": 7, "action": 1, "direction": 1, "time": 10, "starthue": 0})
+        ),
+        json!({"action": "color_loop_set_1",
+               "action_update_flags": {"action": true, "direction": true, "time": true, "start_hue": false},
+               "action_action": "activate_from_color_loop_start_enhanced_hue",
+               "action_direction": "increment", "action_time": 10, "action_start_hue": 0})
+    );
+    // getFromLookup throws for an unknown move mode: nothing published
+    assert_eq!(
+        command(
+            "commandMoveColorTemp",
+            json!({"movemode": 2, "rate": 1, "minimum": 0, "maximum": 0})
+        ),
+        json!({})
     );
 }

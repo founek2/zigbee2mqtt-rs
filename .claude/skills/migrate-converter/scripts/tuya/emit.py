@@ -137,6 +137,10 @@ def q(s):
 FZ = {**{f"fz.{k}": f"fz::{k}()" for k in (
           "command_on", "command_off", "command_off_with_effect", "command_recall", "command_store",
           "command_move_to_level", "command_step", "command_move", "command_stop", "command_move_to_color_temp",
+          "command_move_color_temperature", "command_step_color_temperature",
+          "command_enhanced_move_to_hue_and_saturation", "command_move_to_hue_and_saturation", "command_step_hue",
+          "command_step_saturation", "command_color_loop_set", "command_move_to_color", "command_move_hue",
+          "command_move_to_saturation", "command_move_to_hue", "command_stop_move_step",
           "occupancy", "occupancy_with_timeout", "identify", "ias_smoke_alarm_1",
           "ias_occupancy_alarm_1_with_timeout")},
       "fz.temperature": "fz::temperature()", "fz.humidity": "fz::humidity()", "fz.pressure": "fz::pressure()",
@@ -441,11 +445,13 @@ EXTEND_ARGS = {
     "m.humidity": ("humidity", {"reporting": ("reporting", reporting_value), "valueMin": ("value_min", PLAIN),
                                 "valueMax": ("value_max", PLAIN)}),
     "m.pressure": ("pressure", {"reporting": ("reporting", reporting_value)}),
-    "m.illuminance": ("illuminance", {}),
+    "m.illuminance": ("illuminance", {"reporting": ("reporting", reporting_value), "access": ("access", access_value)}),
     "m.iasZoneAlarm": ("ias_zone_alarm", {"zoneType": ("zone_type", q), "zoneAttributes": ("zone_attributes", PLAIN)}),
     "m.commandsOnOff": ("commands_on_off", {"commands": ("commands", PLAIN), "bind": ("bind", PLAIN),
                                             "endpointNames": ("endpoint_names", PLAIN)}),
     "m.commandsLevelCtrl": ("commands_level_ctrl", {"commands": ("commands", PLAIN), "bind": ("bind", PLAIN),
+                                                    "endpointNames": ("endpoint_names", PLAIN)}),
+    "m.commandsColorCtrl": ("commands_color_ctrl", {"commands": ("commands", PLAIN), "bind": ("bind", PLAIN),
                                                     "endpointNames": ("endpoint_names", PLAIN)}),
     "m.commandsWindowCovering": ("commands_window_covering", {"commands": ("commands", PLAIN), "bind": ("bind", PLAIN),
                                                               "endpointNames": ("endpoint_names", PLAIN)}),
@@ -477,6 +483,9 @@ NUMERIC_PRESETS = {
     "m.temperature": {"name": "temperature", "cluster": "msTemperatureMeasurement", "attribute": "measuredValue",
                       "reporting": {**_MINUTE_HOUR, "change": 100}, "description": "Measured temperature value",
                       "unit": "°C", "scale": 100, "access": "STATE_GET"},
+    "m.pressure": {"name": "pressure", "cluster": "msPressureMeasurement", "attribute": "measuredValue",
+                   "reporting": {**_MINUTE_HOUR, "change": 5}, "description": "The measured atmospheric pressure",
+                   "unit": "hPa", "scale": 1, "access": "STATE_GET"},
     "m.humidity": {"name": "humidity", "cluster": "msRelativeHumidity", "attribute": "measuredValue",
                    "reporting": {**_MINUTE_HOUR, "change": 100}, "description": "Measured relative humidity",
                    "unit": "%", "scale": 100, "access": "STATE_GET"},
@@ -598,6 +607,10 @@ def light_args(a, tuya):
             parts.append(f"homeassistant: {rhai_map(v)}")
         elif k == "ota":
             pass  # the definition's `ota` (dumped from the prepared definition)
+        elif k == "levelConfig" and isinstance(v, dict) and set(v) <= {"features"}:
+            parts.append("level_config: #{" + (f" features: {json.dumps(v['features'])} " if "features" in v else "") + "}")
+        elif k == "levelReportingConfig":
+            parts.append(f"level_reporting_config: {reporting_value(v)}")
         elif k == "minBrightness" and tuya:
             parts.append(f"min_brightness: {json.dumps(v)}")
         elif isinstance(v, dict) and "condition" in v:

@@ -14,7 +14,7 @@ use crate::devices::{
 
 /// herdsman `setupConfigureForBinding(cluster, "output", endpointNames)` (without endpoint
 /// names: the endpoint implementing the cluster, as before endpoints were supported).
-fn bind_output(cluster: &str, endpoint_names: Option<&[String]>) -> Action {
+pub(super) fn bind_output(cluster: &str, endpoint_names: Option<&[String]>) -> Action {
     match endpoint_names {
         Some(names) => Action::ForEachEndpoint {
             endpoints: crate::devices::EndpointSelector::Names(names.to_vec()),
@@ -25,7 +25,7 @@ fn bind_output(cluster: &str, endpoint_names: Option<&[String]>) -> Action {
 }
 
 /// `actions` with the endpoint names (`${command}_${endpoint}`).
-fn action_values(commands: &[String], endpoint_names: Option<&[String]>) -> Vec<Json> {
+pub(super) fn action_values(commands: &[String], endpoint_names: Option<&[String]>) -> Vec<Json> {
     match endpoint_names {
         Some(names) => commands
             .iter()

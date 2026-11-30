@@ -5,6 +5,7 @@ mod attribute;
 mod basic;
 mod battery;
 mod commands;
+mod commands_color;
 mod cover;
 mod ias;
 mod measurement;
@@ -22,6 +23,7 @@ pub use commands::{
     brightness_move_responder, commands_level_ctrl, commands_on_off, commands_window_covering,
     fz_command_action, fz_command_scene, level_ctrl_converters,
 };
+pub use commands_color::{commands_color_ctrl, fz_color_command};
 pub use cover::{
     CoverMeta, WindowCoveringArgs, fz_cover_position_tilt, tz_cover_mode, tz_cover_position_tilt,
     tz_cover_state, window_covering,

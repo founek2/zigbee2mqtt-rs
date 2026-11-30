@@ -8,6 +8,7 @@
 //! to its events ([`Controller::subscribe`]).
 
 mod brightness_move;
+mod cluster_commands;
 mod events;
 mod execute;
 mod incoming;

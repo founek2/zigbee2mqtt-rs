@@ -364,6 +364,8 @@ impl Expose {
 
 /// Ports of the `presets` used by the supported devices (plus a few common ones).
 mod climate;
+mod level_config;
+pub use level_config::ALL_LEVEL_CONFIG;
 pub mod presets;
 
 /// `calibrateAndPrecisionRoundOptionsDefaultPrecision`

@@ -142,6 +142,32 @@ pub(crate) fn light_args(
         no_off_transition_when_off: flag(m, "no_off_transition_when_off", false),
         endpoint_names: m.get("endpoint_names").map(strings),
         homeassistant: m.get("homeassistant").map(to_json),
+        // `levelConfig: {features}` (all features without the list)
+        level_config: match m.get("level_config") {
+            Some(c) if c.is_map() => Some(
+                c.clone()
+                    .cast::<Map>()
+                    .get("features")
+                    .map(strings)
+                    .unwrap_or_else(|| {
+                        crate::devices::exposes::ALL_LEVEL_CONFIG
+                            .map(String::from)
+                            .to_vec()
+                    }),
+            ),
+            _ => None,
+        },
+        level_reporting: match m.get("level_reporting_config") {
+            Some(r) => Some(reporting_config(
+                Some(r),
+                ReportingConfig {
+                    min: 5,
+                    max: 65000,
+                    change: 1.0,
+                },
+            )?),
+            None => None,
+        },
     })
 }
 
@@ -217,7 +243,7 @@ fn register_basic(engine: &mut Engine) {
         change: 5.0,
     };
     engine.register_fn("illuminance", || {
-        extends::illuminance(Some(ILLUMINANCE_REPORTING))
+        extends::illuminance(Some(ILLUMINANCE_REPORTING), access::STATE_GET)
     });
     engine.register_fn("illuminance", |m: Map| -> RhaiResult<Extend> {
         let reporting = match m.get("reporting") {
@@ -225,7 +251,10 @@ fn register_basic(engine: &mut Engine) {
             Some(r) if r.as_bool() == Ok(false) => None,
             _ => Some(ILLUMINANCE_REPORTING),
         };
-        Ok(extends::illuminance(reporting))
+        Ok(extends::illuminance(
+            reporting,
+            access_value(m.get("access"), access::STATE_GET)?,
+        ))
     });
     // m.occupancy({reporting, reportingConfig, endpointNames})
     const OCCUPANCY_REPORTING: ReportingConfig = ReportingConfig {
@@ -466,6 +495,31 @@ fn register_metering_and_commands(engine: &mut Engine) {
             "commands_window_covering",
             extends::commands_window_covering,
             &["open", "close", "stop"][..],
+        ),
+        (
+            "commands_color_ctrl",
+            extends::commands_color_ctrl,
+            &[
+                "color_temperature_move_stop",
+                "color_temperature_move_up",
+                "color_temperature_move_down",
+                "color_temperature_step_up",
+                "color_temperature_step_down",
+                "enhanced_move_to_hue_and_saturation",
+                "move_to_hue_and_saturation",
+                "color_hue_step_up",
+                "color_hue_step_down",
+                "color_saturation_step_up",
+                "color_saturation_step_down",
+                "color_loop_set",
+                "color_temperature_move",
+                "color_move",
+                "hue_move",
+                "hue_stop",
+                "move_to_saturation",
+                "move_to_hue",
+                "stop_move_step",
+            ][..],
         ),
         (
             "commands_level_ctrl",
