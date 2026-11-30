@@ -11,6 +11,40 @@ pub(in crate::devices::script) fn fz_module() -> Module {
     let mut m = Module::new();
     FuncRegistration::new("on_off").set_into_module(&mut m, converters::fz_on_off);
     FuncRegistration::new("brightness").set_into_module(&mut m, light::fz_level_brightness);
+    // legacy command converters (action, postfixed, action_group)
+    {
+        use crate::devices::extends as x;
+        for (name, cluster, command, action) in [
+            ("command_on", "genOnOff", "on", "on"),
+            ("command_off", "genOnOff", "off", "off"),
+            (
+                "command_off_with_effect",
+                "genOnOff",
+                "offWithEffect",
+                "off",
+            ),
+        ] {
+            FuncRegistration::new(name).set_into_module(&mut m, move || {
+                x::fz_command_action(cluster, command, action)
+            });
+        }
+        FuncRegistration::new("command_recall")
+            .set_into_module(&mut m, || x::fz_command_scene("recall"));
+        FuncRegistration::new("command_store")
+            .set_into_module(&mut m, || x::fz_command_scene("store"));
+        FuncRegistration::new("command_move_to_level")
+            .set_into_module(&mut m, || x::level_ctrl_converters().swap_remove(0));
+        FuncRegistration::new("command_step")
+            .set_into_module(&mut m, || x::level_ctrl_converters().swap_remove(2));
+        // the moves publish simulated brightness from a timer: converter + responder
+        for (name, i) in [("command_move", 1), ("command_stop", 3)] {
+            FuncRegistration::new(name).set_into_module(&mut m, move || crate::devices::Extend {
+                from_zigbee: vec![x::level_ctrl_converters().swap_remove(i)],
+                responders: vec![x::brightness_move_responder()],
+                ..Default::default()
+            });
+        }
+    }
     FuncRegistration::new("thermostat")
         .set_into_module(&mut m, || converters::thermostat::fz_thermostat(false));
     // meta.thermostat.dontMapPIHeatingDemand
@@ -51,7 +85,12 @@ pub(in crate::devices::script) fn fz_module() -> Module {
         ("ias_contact_alarm_1", "contact", true, true),
         ("ias_water_leak_alarm_1", "water_leak", false, false),
         ("ias_gas_alarm_1", "gas", false, false),
-        ("ias_carbon_monoxide_alarm_1", "carbon_monoxide", false, false),
+        (
+            "ias_carbon_monoxide_alarm_1",
+            "carbon_monoxide",
+            false,
+            false,
+        ),
         ("ias_vibration_alarm_1", "vibration", false, false),
     ] {
         FuncRegistration::new(name).set_into_module(&mut m, move || {
@@ -88,10 +127,9 @@ pub(in crate::devices::script) fn voltage_to_percentage(
             Some(converters::VoltageToPercentage::Curve3V2100)
         }
         Some(v) => {
-            let r = v
-                .clone()
-                .try_cast::<Map>()
-                .ok_or("voltage_to_percentage: expected #{ min, max }, \"3V_1500_2800\" or \"3V_2100\"")?;
+            let r = v.clone().try_cast::<Map>().ok_or(
+                "voltage_to_percentage: expected #{ min, max }, \"3V_1500_2800\" or \"3V_2100\"",
+            )?;
             Some(converters::VoltageToPercentage::Range(
                 opt_f64(&r, "min").ok_or("voltage_to_percentage.min missing")?,
                 opt_f64(&r, "max").ok_or("voltage_to_percentage.max missing")?,

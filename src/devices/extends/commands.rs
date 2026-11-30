@@ -8,7 +8,8 @@ use crate::devices::command_types;
 use crate::devices::converters::{fz, msg_processed, num, with_action_group};
 use crate::devices::exposes::{Expose, access, presets};
 use crate::devices::{
-    Action, BrightnessMove, Extend, Meta, Payload, RespondImpl, Responder, ZclAction, ZclMessage,
+    Action, BrightnessMove, Extend, FromZigbee, Meta, Payload, RespondImpl, Responder, ZclAction,
+    ZclMessage,
 };
 
 /// herdsman `setupConfigureForBinding(cluster, "output", endpointNames)` (without endpoint
@@ -93,7 +94,7 @@ fn simulated_brightness(meta: &Meta) -> Option<(f64, u64)> {
 
 /// `fz.command_move` / `command_stop` with `simulated_brightness`: a move starts a timer that
 /// publishes a changing `brightness` (direction from the latest move), a stop cancels it.
-fn brightness_move_responder() -> Responder {
+pub fn brightness_move_responder() -> Responder {
     Responder {
         cluster: "genLevelCtrl".into(),
         types: command_types(["move", "moveWithOnOff", "stop", "stopWithOnOff"]).to_vec(),
@@ -131,10 +132,6 @@ fn brightness_move_responder() -> Responder {
 /// `m.commandsLevelCtrl({commands, bind})` (without endpoint names): fz.command_move_to_level /
 /// command_move / command_step / command_stop. `simulated_brightness` is applied to move to
 /// level and step; brightness moves publish from a timer (`brightness_move_responder`).
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "float to integer conversion of converter math, saturating like JavaScript numbers"
-)]
 pub fn commands_level_ctrl(
     commands: Vec<String>,
     bind: bool,
@@ -144,6 +141,75 @@ pub fn commands_level_ctrl(
     let expose = Expose::enumeration("action", access::STATE, action_values(&commands, names))
         .with_description("Triggered action (e.g. a button click)")
         .with_category("diagnostic");
+    let from_zigbee = level_ctrl_converters();
+    Extend {
+        exposes: vec![expose],
+        from_zigbee,
+        responders: vec![brightness_move_responder()],
+        configure: if bind {
+            vec![bind_output("genLevelCtrl", names)]
+        } else {
+            vec![]
+        },
+        ..Default::default()
+    }
+}
+
+/// `m.commandsWindowCovering({commands, bind, endpointNames})`
+pub fn commands_window_covering(
+    commands: Vec<String>,
+    bind: bool,
+    endpoint_names: Option<Vec<String>>,
+) -> Extend {
+    let names = endpoint_names.as_deref();
+    let expose = Expose::enumeration("action", access::STATE, action_values(&commands, names))
+        .with_description("Triggered action (e.g. a button click)")
+        .with_category("diagnostic");
+    let from_zigbee = vec![fz(
+        "closuresWindowCovering",
+        command_types(["upOpen", "downClose", "stop"]),
+        vec![],
+        Arc::new(|msg, meta| {
+            if msg_processed(msg, meta) {
+                return None;
+            }
+            let action = match msg.msg_type.command_name() {
+                Some("upOpen") => "open",
+                Some("downClose") => "close",
+                _ => "stop",
+            };
+            Some(with_action_group(
+                msg,
+                Payload::from_iter([("action".to_string(), json!(meta.postfix(action, msg)))]),
+            ))
+        }),
+    )];
+    Extend {
+        exposes: vec![expose],
+        from_zigbee,
+        configure: if bind {
+            vec![bind_output("closuresWindowCovering", names)]
+        } else {
+            vec![]
+        },
+        ..Default::default()
+    }
+}
+
+pub(crate) fn bind_action(cluster: &str) -> Action {
+    Action::Zcl(ZclAction::Bind {
+        endpoint: None,
+        cluster: cluster.into(),
+    })
+}
+
+/// `fz.command_move_to_level`, `command_move`, `command_step`, `command_stop` (in this order),
+/// with `simulated_brightness` (the moves also need [`brightness_move_responder`]).
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "float to integer conversion of converter math, saturating like JavaScript numbers"
+)]
+pub fn level_ctrl_converters() -> Vec<FromZigbee> {
     let opt = || vec![presets::simulated_brightness()];
     let simulate = |msg: &ZclMessage, meta: &Meta, p: &mut Payload, f: &dyn Fn(f64) -> f64| {
         if meta
@@ -161,7 +227,7 @@ pub fn commands_level_ctrl(
             );
         }
     };
-    let from_zigbee = vec![
+    vec![
         fz(
             "genLevelCtrl",
             command_types(["moveToLevel", "moveToLevelWithOnOff"]),
@@ -264,64 +330,51 @@ pub fn commands_level_ctrl(
                 ))
             }),
         ),
-    ];
-    Extend {
-        exposes: vec![expose],
-        from_zigbee,
-        responders: vec![brightness_move_responder()],
-        configure: if bind {
-            vec![bind_output("genLevelCtrl", names)]
-        } else {
-            vec![]
-        },
-        ..Default::default()
-    }
+    ]
 }
 
-/// `m.commandsWindowCovering({commands, bind, endpointNames})`
-pub fn commands_window_covering(
-    commands: Vec<String>,
-    bind: bool,
-    endpoint_names: Option<Vec<String>>,
-) -> Extend {
-    let names = endpoint_names.as_deref();
-    let expose = Expose::enumeration("action", access::STATE, action_values(&commands, names))
-        .with_description("Triggered action (e.g. a button click)")
-        .with_category("diagnostic");
-    let from_zigbee = vec![fz(
-        "closuresWindowCovering",
-        command_types(["upOpen", "downClose", "stop"]),
+/// A legacy command converter publishing `action` (postfixed, with `action_group`):
+/// `fz.command_on` / `command_off` / `command_off_with_effect` / `command_toggle` and the like.
+pub fn fz_command_action(cluster: &str, command: &str, action: &'static str) -> FromZigbee {
+    fz(
+        cluster,
+        command_types([command]),
         vec![],
-        Arc::new(|msg, meta| {
+        Arc::new(move |msg, meta| {
             if msg_processed(msg, meta) {
                 return None;
             }
-            let action = match msg.msg_type.command_name() {
-                Some("upOpen") => "open",
-                Some("downClose") => "close",
-                _ => "stop",
-            };
             Some(with_action_group(
                 msg,
                 Payload::from_iter([("action".to_string(), json!(meta.postfix(action, msg)))]),
             ))
         }),
-    )];
-    Extend {
-        exposes: vec![expose],
-        from_zigbee,
-        configure: if bind {
-            vec![bind_output("closuresWindowCovering", names)]
-        } else {
-            vec![]
-        },
-        ..Default::default()
-    }
+    )
 }
 
-pub(crate) fn bind_action(cluster: &str) -> Action {
-    Action::Zcl(ZclAction::Bind {
-        endpoint: None,
-        cluster: cluster.into(),
-    })
+/// `fz.command_recall` / `command_store`: `recall_<scene>` / `store_<scene>`.
+pub fn fz_command_scene(command: &'static str) -> FromZigbee {
+    fz(
+        "genScenes",
+        command_types([command]),
+        vec![],
+        Arc::new(move |msg, meta| {
+            if msg_processed(msg, meta) {
+                return None;
+            }
+            let scene = msg.data.get("sceneid")?;
+            let action = format!(
+                "{}_{scene}",
+                if command == "recall" {
+                    "recall"
+                } else {
+                    "store"
+                }
+            );
+            Some(with_action_group(
+                msg,
+                Payload::from_iter([("action".to_string(), json!(meta.postfix(&action, msg)))]),
+            ))
+        }),
+    )
 }

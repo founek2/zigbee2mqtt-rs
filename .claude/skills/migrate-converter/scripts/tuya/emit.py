@@ -134,7 +134,10 @@ def q(s):
 
 
 # --- converters ---------------------------------------------------------------------------------
-FZ = {"fz.temperature": "fz::temperature()", "fz.humidity": "fz::humidity()", "fz.pressure": "fz::pressure()",
+FZ = {**{f"fz.{k}": f"fz::{k}()" for k in (
+          "command_on", "command_off", "command_off_with_effect", "command_recall", "command_store",
+          "command_move_to_level", "command_step", "command_move", "command_stop")},
+      "fz.temperature": "fz::temperature()", "fz.humidity": "fz::humidity()", "fz.pressure": "fz::pressure()",
       "fz.battery": "fz::battery({BATTERY_META})", "fz.device_temperature": "fz::device_temperature()",
       "fz.command_toggle": "fz::command_toggle()", "fz.linkquality_from_basic": "fz::linkquality_from_basic()",
       **{f"fz.ias_{k}_alarm_1": f"fz::ias_{k}_alarm_1()" for k in (

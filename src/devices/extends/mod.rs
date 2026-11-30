@@ -18,7 +18,10 @@ pub use basic::{
     set_power_source_when_unknown,
 };
 pub use battery::{BatteryArgs, battery};
-pub use commands::{commands_level_ctrl, commands_on_off, commands_window_covering};
+pub use commands::{
+    brightness_move_responder, commands_level_ctrl, commands_on_off, commands_window_covering,
+    fz_command_action, fz_command_scene, level_ctrl_converters,
+};
 pub use cover::{
     CoverMeta, WindowCoveringArgs, fz_cover_position_tilt, tz_cover_mode, tz_cover_position_tilt,
     tz_cover_state, window_covering,

@@ -1,4 +1,4 @@
-# Tuya batch translator
+# Batch translator (Tuya and every other vendor)
 
 Writes `devices/tuya/<model>.rhai` for herdsman's Tuya definitions (`src/devices/tuya.ts`) in
 bulk. It translates only what it knows: extends, converters, configure statements and meta it has
@@ -58,3 +58,26 @@ edits out of generated scripts, or take those models out of the batch.
 Device conditions in generated scripts use the singular Rhai keys (`manufacturer_name`,
 `app_version`, `sw_build_id`, `all`, `any`). The loader rejects unknown keys, so a typo fails
 validate-converters instead of matching every device.
+
+## Beyond Tuya
+
+`DUMP_FILES=all node dump.js > all_defs.json` dumps every device file of herdsman (each
+definition gets its `file`). `emit.py` writes herdsman's `tuya.ts` definitions to `devices/tuya/`
+and the others to `devices/<vendor>/`, naming the source file in the header.
+
+* Extends of vendor libraries (`lumi.*Extend`, ...) are recorded by their call too; extends local
+  to a device file (`sonoffExtend`, `nodonModernExtend`, ...) are `UNKNOWN`.
+* `MUTATED <name>`: the extend was changed after its recorded call returned (a local wrapper
+  replacing the exposes or converters of an `m.*` result, e.g. `gledoptoLight`). The recorded
+  call would be wrong, so these are skipped. compare.py would only catch changed exposes, not
+  swapped converters.
+* `EXTEND_ARGS` in `emit.py` maps the modern extends with a native equivalent argument by
+  argument; an argument it doesn't know skips the definition (`m.numeric fzConvert`).
+* `REPORTING` is generated from herdsman's `lib/reporting.js` for the attributes our cluster table
+  (`src/protocol/zcl/clusters.rs`) knows.
+
+A batch over everything: emit into a scratch directory (`TUYA_OUT`), run validate-converters on
+it and move failing scripts aside (one script that doesn't load makes compare.py fail for the
+whole directory), compare each model (`COMPARE_DIR`), check white-label-only models through a
+white label's fingerprint, and only then emit the identical ones into `devices/` without
+overwriting existing files.

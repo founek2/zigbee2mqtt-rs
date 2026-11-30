@@ -273,7 +273,10 @@ pub fn light(args: &LightArgs) -> Extend {
         to_zigbee.extend([tz_color_mode(), tz_color_options()]);
     }
     if let Some((range, startup)) = args.color_temp {
-        lights = lights.into_iter().map(|l| l.with_color_temp(range)).collect();
+        lights = lights
+            .into_iter()
+            .map(|l| l.with_color_temp(range))
+            .collect();
         to_zigbee.extend([tz_colortemp_move(), tz_colortemp_step()]);
         if startup {
             to_zigbee.push(tz_colortemp_startup());

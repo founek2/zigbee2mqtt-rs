@@ -1,0 +1,47 @@
+// ONOKOM HR-1-ZB-S — Adapter for household and semi-industrial Haier systems
+// Port of the zigbee-herdsman-converters definition (src/devices/onokom.ts, "HR-1-ZB-S").
+
+device(#{
+    zigbee_model: ["HR-1-ZB-S"],
+    model: "HR-1-ZB-S",
+    vendor: "ONOKOM",
+    description: "Adapter for household and semi-industrial Haier systems",
+    ota: true,
+
+    extend: [
+        custom_cluster("hvacThermostat", 513, #{ "mode": #{ id: 18179, type: 48 }, "horizontalVanes": #{ id: 18176, type: 48 }, "verticalVanes": #{ id: 18177, type: 48 }, "vanesSwing": #{ id: 18178, type: 48 }, "statusLed": #{ id: 18180, type: 48 }, "sleepMode": #{ id: 18216, type: 16 }, "ionization": #{ id: 18208, type: 16 }, "selfCleaning": #{ id: 18209, type: 16 }, "moldProtection": #{ id: 18210, type: 16 }, "externalAirTemperature": #{ id: 18257, type: 41 }, "externalTemperatureSensorValidityPeriod": #{ id: 18258, type: 33 }, "screenLight": #{ id: 18225, type: 16 }, "acConnected": #{ id: 18228, type: 48 }, "allowTheUseOfAnExternalTemperatureSensor": #{ id: 18256, type: 48 }, "ecoMode": #{ id: 18215, type: 16 }, "screenLowBright": #{ id: 18227, type: 16 }, "disableScreenWhenPowerOff": #{ id: 18226, type: 16 }, "indoorHeatExchangerTemperature": #{ id: 18240, type: 33 }, "beeper": #{ id: 18224, type: 16 }, "smartSleepMode": #{ id: 18230, type: 48 }, "smartEye": #{ id: 18229, type: 48 }, "outdoorHeatExchangerTemperature": #{ id: 18241, type: 33 }, "heating8Deg": #{ id: 18212, type: 16 }, "gentleWind": #{ id: 18213, type: 16 } }),
+        custom_cluster("hvacFanCtrl", 514, #{ "fanSpeed": #{ id: 18176, type: 48 }, "smartFanSpeed": #{ id: 18177, type: 48 }, "quietMode": #{ id: 18192, type: 16 }, "turboMode": #{ id: 18193, type: 16 }, "currentFanRpm": #{ id: 18212, type: 48 }, "currentCompressorPower": #{ id: 18209, type: 48 }, "compressorPowerLimit": #{ id: 18208, type: 48 }, "targetFanRpm": #{ id: 18211, type: 48 }, "targetCompressorPower": #{ id: 18210, type: 48 } }),
+        enum_lookup(#{ name: "ac_connected", cluster: "hvacThermostat", attribute: "acConnected", lookup: [["disconnected", 0], ["invalid_data_recieved", 1], ["connected_with_issues", 2], ["connected", 3]], description: "AC connected", access: "STATE" }),
+        on_off(#{ power_on_behavior: false, description: "On/off state" }),
+        numeric(#{ name: "current_temperature", cluster: "hvacThermostat", attribute: "localTemp", scale: 100, unit: "°C", description: "Indoor air temperature", access: "STATE" }),
+        numeric(#{ name: "target_temperature", cluster: "hvacThermostat", attribute: "occupiedCoolingSetpoint", value_min: 16, value_max: 30, value_step: 1, scale: 100, unit: "°C", description: "Target temperature" }),
+        enum_lookup(#{ name: "system_mode", cluster: "hvacThermostat", attribute: "systemMode", lookup: [["off", 0], ["auto", 1], ["cool", 3], ["heat", 4], ["fan_only", 7], ["dry", 8]], description: "Active mode" }),
+        enum_lookup(#{ name: "mode", cluster: "hvacThermostat", attribute: "mode", lookup: [["heat", 1], ["cool", 2], ["auto", 3], ["dry", 4], ["fan_only", 5]], description: "Mode", manufacturer_code: 18179 }),
+        enum_lookup(#{ name: "allow_the_use_of_an_external_temperature_sensor", cluster: "hvacThermostat", attribute: "allowTheUseOfAnExternalTemperatureSensor", lookup: [["No", 0], ["Yes", 1]], description: "Allow the use of an external temperature sensor", manufacturer_code: 18179 }),
+        numeric(#{ name: "external_air_temperature", attribute: "externalAirTemperature", cluster: "hvacThermostat", value_min: -50, value_max: 50, value_step: 1, scale: 100, unit: "°C", description: "External air temperature", manufacturer_code: 18179 }),
+        numeric(#{ name: "external_temperature_sensor_validity_period", attribute: "externalTemperatureSensorValidityPeriod", cluster: "hvacThermostat", value_min: 0, value_max: 100, value_step: 1, description: "External temperature sensor validity period", manufacturer_code: 18179 }),
+        numeric(#{ name: "outdoor_air_temperature", cluster: "hvacThermostat", attribute: "outdoorTemp", scale: 100, unit: "°C", description: "Outdoor air temperature", access: "STATE" }),
+        numeric(#{ name: "zb_fan_speed", cluster: "hvacFanCtrl", attribute: "fanMode", value_min: 1, value_max: 5, value_step: 1, description: "Fan speed modes: Auto(5), Low(1), Medium(2), Maximum(3)" }),
+        numeric(#{ name: "vertical_vanes", cluster: "hvacThermostat", attribute: "verticalVanes", value_min: 0, value_max: 6, value_step: 1, description: "Vertical vanes: Stopped(0), Swing(1), Leftmost position(2), Rightmost position(6)", manufacturer_code: 18179 }),
+        numeric(#{ name: "horizontal_vanes", cluster: "hvacThermostat", attribute: "horizontalVanes", value_min: 0, value_max: 8, value_step: 1, description: "Horizontal vanes: Stopped(0), Swing(1), Lowest postion(2), Highest position(8)", manufacturer_code: 18179 }),
+        numeric(#{ name: "fan_speed", cluster: "hvacFanCtrl", attribute: "fanSpeed", value_min: 0, value_max: 3, value_step: 1, description: "Fan speed: Auto(0), First(1) - Maximum(3)", manufacturer_code: 18179 }),
+        numeric(#{ name: "smart_fan_speed", cluster: "hvacFanCtrl", attribute: "smartFanSpeed", value_min: 0, value_max: 5, value_step: 1, description: "Smart fan speed: Auto (0), Quiet mode (1), First (2) ... Maximum (4), Turbo(5)", manufacturer_code: 18179 }),
+        numeric(#{ name: "vanes_swing", cluster: "hvacThermostat", attribute: "vanesSwing", value_min: 0, value_max: 3, value_step: 1, description: "Vanes swing: Stopped(0), Horizontal and vertical swing(1), Horizontal swing(2), Vertical swing(3)", manufacturer_code: 18179 }),
+        enum_lookup(#{ name: "status_led", cluster: "hvacThermostat", attribute: "statusLed", lookup: [["normal_mode", 0], ["disabled_if_no_errors", 1], ["disabled_untill_reboot", 2], ["always_disabled", 3], ["green_untill_reboot", 8], ["red_untill_reboot", 9]], description: "Status LED", manufacturer_code: 18179 }),
+        binary(#{ name: "quiet_mode", cluster: "hvacFanCtrl", attribute: "quietMode", value_on: ["ON", 1], value_off: ["OFF", 0], description: "Quiet mode", manufacturer_code: 18179 }),
+        binary(#{ name: "turbo_mode", cluster: "hvacFanCtrl", attribute: "turboMode", value_on: ["ON", 1], value_off: ["OFF", 0], description: "Turbo mode", manufacturer_code: 18179 }),
+        binary(#{ name: "sleep_mode", cluster: "hvacThermostat", attribute: "sleepMode", value_on: ["ON", 1], value_off: ["OFF", 0], description: "Sleep mode", manufacturer_code: 18179 }),
+        binary(#{ name: "ionization", cluster: "hvacThermostat", attribute: "ionization", value_on: ["ON", 1], value_off: ["OFF", 0], description: "Ionization", manufacturer_code: 18179 }),
+        binary(#{ name: "self_cleaning", cluster: "hvacThermostat", attribute: "selfCleaning", value_on: ["ON", 1], value_off: ["OFF", 0], description: "Self cleaning", manufacturer_code: 18179 }),
+        binary(#{ name: "screen_light", cluster: "hvacThermostat", attribute: "screenLight", value_on: ["ON", 1], value_off: ["OFF", 0], description: "Screen light", manufacturer_code: 18179 }),
+        binary(#{ name: "beeper", cluster: "hvacThermostat", attribute: "beeper", value_on: ["ON", 1], value_off: ["OFF", 0], description: "Beeper", manufacturer_code: 18179 }),
+    ],
+
+    configure: [
+        zcl::bind("hvacThermostat", #{ endpoint: 1 }),
+        zcl::bind("hvacFanCtrl", #{ endpoint: 1 }),
+        zcl::bind("genOnOff", #{ endpoint: 1 }),
+        zcl::report("hvacThermostat", "localTemp", 0, 3600, 10, #{ endpoint: 1 }),
+        zcl::report("genOnOff", "onOff", 0, 3600, 0, #{ endpoint: 1 }),
+    ],
+});
