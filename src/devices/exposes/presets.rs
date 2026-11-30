@@ -399,3 +399,69 @@ pub fn energy_produced() -> Expose {
         .with_unit("kWh")
         .with_description("Sum of produced energy")
 }
+
+/// `options.invert_cover()`
+pub fn invert_cover() -> Expose {
+    Expose::binary("invert_cover", access::SET, json!(true), json!(false)).with_description(
+        "Inverts the reported cover position and the state derived from it, false: open=100,close=0, true: open=0,close=100 (default false).",
+    )
+}
+
+/// `options.cover_position_tilt_disable_report()`
+pub fn cover_position_tilt_disable_report() -> Expose {
+    Expose::binary(
+        "cover_position_tilt_disable_report",
+        access::SET,
+        json!(true),
+        json!(false),
+    )
+    .with_description(
+        "Do not publish set cover target position as a normal 'position' value (default false).",
+    )
+}
+
+/// `presets.cover_mode()`
+pub fn cover_mode() -> Expose {
+    let flag = |name: &str, description: &str| {
+        Expose::binary(name, access::ALL, json!(true), json!(false)).with_description(description)
+    };
+    Expose::composite("cover_mode", "cover_mode", access::ALL)
+        .with_feature(flag("reversed", "Reversal of the motor rotating direction"))
+        .with_feature(flag("calibration", "Set the cover calibration mode"))
+        .with_feature(flag(
+            "maintenance",
+            "Set the cover maintenance mode, enabling will disable the cover motor",
+        ))
+        .with_feature(flag("led", "Set the LED"))
+}
+
+/// A `Switch` with `withState(property, toggle, description, STATE_SET)` and a label.
+fn switch_with_state(label: &str, property: &str, toggle: bool, description: &str) -> Expose {
+    let mut state = Expose::binary("state", access::STATE_SET, json!("ON"), json!("OFF"))
+        .with_property(property)
+        .with_description(description);
+    if toggle {
+        state = state.with_value_toggle(json!("TOGGLE"));
+    }
+    Expose {
+        kind: "switch".into(),
+        features: Some(vec![state]),
+        ..Default::default()
+    }
+    .with_label(label)
+}
+
+/// `presets.away_mode()`
+pub fn away_mode() -> Expose {
+    switch_with_state("Away mode", "away_mode", false, "Enable/disable away mode")
+}
+
+/// `presets.window_detection()`
+pub fn window_detection() -> Expose {
+    switch_with_state(
+        "Window detection",
+        "window_detection",
+        true,
+        "Enables/disables window detection on the device",
+    )
+}

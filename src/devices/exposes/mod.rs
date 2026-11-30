@@ -149,6 +149,36 @@ impl Expose {
         }
     }
 
+    /// herdsman `Cover`: a state (OPEN / CLOSE / STOP) feature.
+    pub fn cover() -> Self {
+        let state = Self::enumeration(
+            "state",
+            access::STATE_SET,
+            vec!["OPEN".into(), "CLOSE".into(), "STOP".into()],
+        );
+        Self {
+            kind: "cover".into(),
+            features: Some(vec![state]),
+            ..Default::default()
+        }
+    }
+
+    /// `Cover.withPosition()` / `withTilt()` (`which`: "position" / "tilt")
+    pub fn with_cover_feature(self, which: &str) -> Self {
+        let description = if which == "tilt" {
+            "Tilt of this cover"
+        } else {
+            "Position of this cover"
+        };
+        self.with_feature(
+            Self::numeric(which, access::ALL)
+                .with_value_min(0.into())
+                .with_value_max(100.into())
+                .with_description(description)
+                .with_unit("%"),
+        )
+    }
+
     /// `addFeature` / `withFeature` (the feature inherits the endpoint).
     pub fn with_feature(mut self, feature: Expose) -> Self {
         let feature = match self.endpoint.clone() {
@@ -333,6 +363,7 @@ impl Expose {
 }
 
 /// Ports of the `presets` used by the supported devices (plus a few common ones).
+mod climate;
 pub mod presets;
 
 /// `calibrateAndPrecisionRoundOptionsDefaultPrecision`

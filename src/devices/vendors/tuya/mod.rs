@@ -16,6 +16,7 @@ use crate::devices::{
 };
 use crate::protocol::zcl::dt;
 
+mod cover;
 mod datapoints;
 mod decoders;
 mod firmware;
@@ -30,6 +31,12 @@ mod ts110e;
 mod value_converters;
 mod value_lookups;
 
+pub use cover::{
+    cover_cluster, cover_switch_type, fz_backlight_mode_off_on, fz_cover_options,
+    fz_cover_options_2, fz_switch_type_curtain, fz_ts130f_cover_position, ts130f,
+    tz_cover_calibration, tz_cover_reversal, tz_moes_cover_calibration, tz_switch_type_curtain,
+    tz_ts130f_cover_position,
+};
 pub use datapoints::{
     Datapoint, SEND_DATA, Skip, data_value, datapoints, datapoints_with, parse_datapoints,
     send_datapoint,

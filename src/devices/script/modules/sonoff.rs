@@ -15,6 +15,8 @@ pub(in crate::devices::script) fn sonoff_module() -> Module {
         i64::from(vendors::sonoff::MANUFACTURER_CODE),
     );
     m.set_var("CLUSTER", vendors::sonoff::CLUSTER);
+    FuncRegistration::new("weekly_schedule")
+        .set_into_module(&mut m, vendors::sonoff::weekly_schedule);
     FuncRegistration::new("ewelink_cluster")
         .set_into_module(&mut m, vendors::sonoff::ewelink_cluster);
     register_energy(&mut m);

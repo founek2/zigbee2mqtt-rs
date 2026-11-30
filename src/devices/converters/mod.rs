@@ -2,6 +2,7 @@
 
 mod fz;
 mod occupancy;
+pub mod thermostat;
 mod tz;
 
 pub(crate) use fz::pressure;

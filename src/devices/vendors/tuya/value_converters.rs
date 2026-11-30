@@ -146,6 +146,31 @@ pub enum ValueConverter {
     },
     /// `utf16BEHexString`: a string as the hex of its UTF-16BE code units
     Utf16BeHex,
+    /// `coverPosition` / `coverPositionInverted` (`invert_cover` option); publishes the state
+    /// (0 is CLOSE) before the position
+    CoverPosition {
+        inverted: bool,
+    },
+    /// `setLimit`: a limit can't be unset
+    SetLimit,
+    /// `tubularMotorDirection`: normal / reversed, a reported string "back" is reversed
+    TubularMotorDirection,
+    /// `localTemperatureCalibration`: 12 bit two's complement
+    LocalTemperatureCalibration,
+    /// `thermostatScheduleDayMultiDP` / `...WithDayNumber(day, transitions)`: "HH:MM/T.T" * n,
+    /// raw `[day (0), hour, minute, temperature * 10 (u16 BE)] * n`
+    ScheduleDay {
+        day: u8,
+        transitions: usize,
+    },
+    /// `thermostatSystemModeAndPreset(toKey)`: one datapoint for `preset` and `system_mode`
+    SystemModeAndPreset {
+        to_preset: bool,
+    },
+    /// `tv02Preset()`
+    Tv02Preset,
+    /// `errorOrBatteryLow`: battery low when 1, the value published as `error` first
+    ErrorOrBatteryLow,
 }
 
 /// The write-only datapoints of [`ValueConverter::Command`].
@@ -248,6 +273,16 @@ impl ValueConverter {
             "power" => Self::Power,
             "plus1" => Self::Plus1,
             "utf16BEHexString" => Self::Utf16BeHex,
+            "coverPosition" => Self::CoverPosition { inverted: false },
+            "coverPositionInverted" => Self::CoverPosition { inverted: true },
+            "setLimit" => Self::SetLimit,
+            "tubularMotorDirection" => Self::TubularMotorDirection,
+            "localTemperatureCalibration" => Self::LocalTemperatureCalibration,
+            "errorOrBatteryLow" => Self::ErrorOrBatteryLow,
+            "thermostatScheduleDayMultiDP" => Self::ScheduleDay {
+                day: 0,
+                transitions: 4,
+            },
             other => return super::value_lookups::named_lookup(other).map(lookup),
         })
     }
@@ -263,6 +298,7 @@ impl ValueConverter {
                 | Self::CircuitBreakerFaults { .. }
                 | Self::CycleSchedule
                 | Self::Static(_)
+                | Self::ErrorOrBatteryLow
                 | Self::PhaseVariant(_)
                 | Self::Power
         )
@@ -321,6 +357,51 @@ impl ValueConverter {
             Self::Plus1 => number_json(js::number(v) + 1.0).into(),
             Self::HexUtf8 { .. } => json!(hex_utf8_decode(&js::string(v))).into(),
             Self::Utf16BeHex => json!(utf16_be_hex_decode(v)?).into(),
+            Self::CoverPosition { inverted } => {
+                let n = js::number(v);
+                let position = if invert_cover(meta) != *inverted {
+                    100.0 - n
+                } else {
+                    n
+                };
+                let state = if position == 0.0 { "CLOSE" } else { "OPEN" };
+                Converted {
+                    value: number_json(position),
+                    extra: Map::from_iter([("state".to_string(), json!(state))]),
+                }
+            }
+            Self::SetLimit => v.clone().into(),
+            Self::LocalTemperatureCalibration => {
+                let n = js::number(v);
+                number_json(if n > 4000.0 { n - 4096.0 } else { n }).into()
+            }
+            Self::ScheduleDay { transitions, .. } => {
+                json!(schedule_from(&bytes(v), *transitions)).into()
+            }
+            Self::SystemModeAndPreset { .. } => system_mode_and_preset_from(v)?.into(),
+            Self::ErrorOrBatteryLow => Converted {
+                value: json!(v.as_f64() == Some(1.0)),
+                extra: Map::from_iter([("error".to_string(), v.clone())]),
+            },
+            Self::Tv02Preset => json!(match js::number(v) {
+                0.0 => "auto",
+                1.0 => "manual",
+                // 2 and 3 are holiday
+                _ => "holiday",
+            })
+            .into(),
+            Self::TubularMotorDirection => {
+                if v.is_number() {
+                    lookup_from(&tubular_direction(), v)?.into()
+                } else {
+                    json!(if v.as_str() == Some("back") {
+                        "reversed"
+                    } else {
+                        "normal"
+                    })
+                    .into()
+                }
+            }
         })
     }
 
@@ -355,6 +436,50 @@ impl ValueConverter {
             }
             Self::OnOffNotStrict => DpValue::Bool(v.as_str() == Some("ON")),
             Self::Plus1 => DpValue::Number(js::number(v) - 1.0),
+            Self::CoverPosition { inverted } => {
+                let n = js::number(v);
+                DpValue::Number(if invert_cover(meta) != *inverted {
+                    100.0 - n
+                } else {
+                    n
+                })
+            }
+            Self::LocalTemperatureCalibration => {
+                let n = js::number(v);
+                DpValue::Number(if n < 0.0 { 4096.0 + n } else { n })
+            }
+            Self::ScheduleDay { day, transitions } => {
+                let mut data = schedule_to(&js::string(v), *transitions)?;
+                data[0] = *day;
+                DpValue::Raw(data)
+            }
+            Self::SystemModeAndPreset { to_preset } => {
+                let table: &[(&str, u8)] = if *to_preset {
+                    &[("auto", 0), ("manual", 1), ("off", 2), ("on", 3)]
+                } else {
+                    &[("auto", 1), ("off", 2), ("heat", 3)]
+                };
+                DpValue::Enum(*get_from_lookup(v, table)?)
+            }
+            Self::Tv02Preset => DpValue::Enum(match v.as_str() {
+                Some("auto") => 0,
+                Some("manual") => 1,
+                // https://github.com/Koenkk/zigbee2mqtt/issues/20486
+                Some("holiday")
+                    if meta.device.manuf_name.as_deref() == Some("_TZE200_mudxchsu") =>
+                {
+                    2
+                }
+                Some("holiday") => 3,
+                _ => bail!("Unsupported preset '{}'", js::string(v)),
+            }),
+            Self::SetLimit => {
+                if !js::truthy(v) {
+                    bail!("Limit cannot be unset, use factory_reset");
+                }
+                DpValue::from_json(v)?
+            }
+            Self::TubularMotorDirection => get_from_lookup(v, &tubular_direction())?.encode(),
             Self::Utf16BeHex => DpValue::Str(
                 js::string(v)
                     .trim()
@@ -481,4 +606,83 @@ fn utf16_be_hex_decode(v: &Json) -> Result<String> {
         .map(|p| u16::from_be_bytes([p[0], p[1]]))
         .collect();
     Ok(String::from_utf16_lossy(&units).trim().to_string())
+}
+
+/// The `invert_cover` option.
+fn invert_cover(meta: &Meta) -> bool {
+    meta.options.get("invert_cover").is_some_and(js::truthy)
+}
+
+/// The lookup of `tubularMotorDirection`.
+fn tubular_direction() -> Vec<(String, LookupValue)> {
+    vec![
+        ("normal".into(), LookupValue::Enum(0)),
+        ("reversed".into(), LookupValue::Enum(1)),
+    ]
+}
+
+/// `thermostatScheduleDayMultiDPWithTransitionCount(n).from`
+fn schedule_from(v: &[u8], transitions: usize) -> String {
+    let at = |i: usize| v.get(i).map(|b| f64::from(*b));
+    (0..transitions)
+        .map(|k| {
+            let i = 1 + 4 * k;
+            let two = |x: Option<f64>| x.map_or_else(|| "NaN".to_string(), |n| format!("{n:02}"));
+            let temp = match (at(i + 2), at(i + 3)) {
+                (Some(h), Some(l)) => format!("{:.1}", (h * 256.0 + l) / 10.0),
+                _ => "NaN".to_string(),
+            };
+            format!("{}:{}/{temp}", two(at(i)), two(at(i + 1)))
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// `thermostatScheduleDayMultiDPWithTransitionCount(n).to`: `[0, hour, minute, temp_hi, temp_lo] * n`
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "validated hours, minutes and temperatures (50..350)"
+)]
+fn schedule_to(v: &str, transitions: usize) -> Result<Vec<u8>> {
+    let parts: Vec<&str> = v.split(' ').collect();
+    if parts.len() != transitions {
+        bail!("Invalid schedule: there should be {transitions} transitions");
+    }
+    let mut payload = vec![0];
+    for t in parts {
+        let Some((time, temp)) = t.split_once('/').filter(|(_, b)| !b.contains('/')) else {
+            bail!("Invalid schedule: wrong transition format: {t}");
+        };
+        let (hour, min) = time.split_once(':').unwrap_or((time, ""));
+        let int = |s: &str| js::parse_float(&json!(s)).trunc();
+        let (hour, min) = (int(hour), int(min));
+        let temperature = (js::parse_float(&json!(temp)) * 10.0).floor();
+        let bad = |x: f64, lo: f64, hi: f64| x.is_nan() || x < lo || x > hi;
+        if bad(hour, 0.0, 24.0) || bad(min, 0.0, 60.0) || bad(temperature, 50.0, 350.0) {
+            bail!("Invalid hour, minute or temperature of: {t}");
+        }
+        let temperature = temperature as u16;
+        payload.extend([hour as u8, min as u8]);
+        payload.extend(temperature.to_be_bytes());
+    }
+    Ok(payload)
+}
+
+/// `thermostatSystemModeAndPreset.from`: `{preset, system_mode}`; unknown values are left out.
+fn system_mode_and_preset_from(v: &Json) -> Result<Json> {
+    let Some(n) = v.as_u64() else {
+        bail!("system_mode is not a number, got {v}");
+    };
+    let i = usize::try_from(n).unwrap_or(usize::MAX);
+    let preset = ["auto", "manual", "off", "on"].get(i);
+    let system_mode = ["auto", "auto", "off", "heat"].get(i);
+    let mut out = Map::new();
+    if let Some(p) = preset {
+        out.insert("preset".into(), json!(p));
+    }
+    if let Some(m) = system_mode {
+        out.insert("system_mode".into(), json!(m));
+    }
+    Ok(Json::Object(out))
 }

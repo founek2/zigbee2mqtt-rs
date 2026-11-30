@@ -87,6 +87,9 @@ device has) is `shelly::device_endpoints(...)`. With endpoint names:
 | `.setAccess("state", ea.STATE_SET)` (e.g. Tuya's `te.switch()`) | `.set_access("state", access::STATE_SET)` |
 | `.withPreset(name, value, description)` | `.with_preset(name, value, description)` |
 | `e.light().withBrightness().withMinBrightness().withMaxBrightness().withColorTemp([150, 500]).withColorTempStartup([150, 500]).withColor(["xy"])` | `e::light().with_brightness().with_min_brightness().with_max_brightness().with_color_temp([150, 500]).with_color_temp_startup([150, 500]).with_color(["xy"])` (feature access: `.set_access("state", access::STATE_SET)`) |
+| `e.cover_position()`, `e.cover_position_tilt()`, `e.cover_tilt()`, `e.cover().withPosition().withTilt()`, `e.cover_mode()` | same names under `e::` (`e::cover().with_position().with_tilt()`) |
+| `e.climate().withSetpoint(p, min, max, step, access).withLocalTemperature(access, description).withLocalTemperatureCalibration(min, max, step, access).withSystemMode(modes, access, description).withRunningState(modes, access).withRunningMode(..).withFanMode(..).withSwingMode(..).withPreset(modes, description).withPiHeatingDemand(access).withPiCoolingDemand(access).withControlSequenceOfOperation(modes, access).withSetpointChangeSource().withAcLouverPosition(..)` | `e::climate()` with the same builders in snake case (`with_setpoint`, `with_local_temperature`, ...; trailing arguments optional as in herdsman). `withWeeklySchedule` isn't available |
+| `e.away_mode()`, `e.window_detection()` | `e::away_mode()`, `e::window_detection()` |
 | `e.action(["single", ...])` | `e::action(["single", ...])` (the static `action` exposes are merged into one, appended last, like herdsman; one in `device_exposes` stays in place) |
 | `.withUnit/.withDescription/.withLabel/.withCategory/.withAccess/.withProperty/.withEndpoint/.withValueMin/.withValueMax/.withValueStep` | `.with_unit(...)` etc. (snake_case) |
 | `ea.STATE, SET, GET, STATE_SET, STATE_GET, ALL` | `access::STATE` ... |
@@ -120,6 +123,9 @@ numeric exposes are added automatically, and `linkquality` is appended. Don't ad
 | `m.occupancy({reporting, reportingConfig, endpointNames})` | `occupancy(#{ reporting: false, reporting_config: #{min, max, change}, endpoint_names })` / `occupancy()` (incl. the `no_occupancy_since` option and its timers; `pirConfig` / `ultrasonicConfig` / `contactConfig` are not ported) |
 | `m.illuminance({reporting})` | `illuminance(#{ reporting: false })` / `illuminance()` (lux from the logarithmic value, `illuminance_raw` with the device option) |
 | `m.light({colorTemp: {range: [153, 500], startup}, color: {modes: ["xy", "hs"], applyRedFix, enhancedHue}, effect, powerOnBehavior, configureReporting, turnsOffAtBrightness1})` | `light(#{ color_temp: #{ range: [153, 500], startup: true }, color: #{ modes: ["xy"], apply_red_fix: false, enhanced_hue: false }, effect: true, power_on_behavior: true, configure_reporting: false, turns_off_at_brightness1: false, endpoint_names: ["l1", "l2"], homeassistant: #{ "name": "..." } })` (`endpointNames`: a light, effect and power on behavior per endpoint, `/set` of the light restricted to them; `configureReporting` binds / reports / reads every endpoint with the cluster) |
+| `m.windowCovering({controls: ["lift", "tilt"], stateSource, configureReporting, coverInverted, coverMode, endpointNames})` | `window_covering(#{ controls: ["lift"], state_source: "tilt", configure_reporting: true, cover_inverted: false, cover_mode: false, endpoint_names: [...] })` |
+| `m.customTimeResponse("1970_UTC" \| "2000_LOCAL")` | `custom_time_response("1970_UTC")` (genTime read requests of the device; without it they get zigbee-herdsman's answer, genBasic its defaults, other clusters UNSUPPORTED_ATTRIBUTE) |
+| `m.customLocalTemperatureCalibrationRange({min, max})` | `custom_local_temperature_calibration_range(#{ min, max })` (only redefines the attribute; writes aren't range checked) |
 | `fz.brightness`, `tz.ignore_transition` / `tz.ignore_rate`, `tz.light_brightness_move` | `fz::brightness()`, `tz::ignore("transition")` / `tz::ignore("rate")`, `tz::light_brightness_move()` |
 | `m.battery({voltage, percentage, lowStatus, voltageReporting, percentageReporting, ...})` | `battery(#{ voltage: true, percentage: true, low_status: false, voltage_reporting: false, percentage_reporting: true, percentage_reporting_config: #{min, max, change} or false, voltage_reporting_config: #{...} or false, dont_divide_percentage: false, voltage_to_percentage: #{ min, max } })` |
 | `meta: {battery: {voltageToPercentage: {min, max}}}` | `fz::battery(#{ voltage_to_percentage: #{ min: 2850, max: 3000 } })` in `from_zigbee`, or `battery_voltage_to_percentage(v, min, max)` inside a script converter |
@@ -203,7 +209,17 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
   TS110E dimmers: `tuya::fz_ts110e()`, `tuya::fz_ts110e_light_type()`, `tuya::fz_ts110e_switch_type()`,
   `tuya::tz_ts110e_onoff_brightness()`, `tuya::tz_ts110e_options()`, `tuya::tz_ts110e_light_onoff_brightness()`.
   LED controllers: `tuya::fz_led_controller()`, `tuya::tz_led_controller()`, `tuya::tz_led_control()`;
-  TS0504B's white handling `tuya::tz_ts0504b_color()`. Light definition meta goes into the light's arguments:
+  TS0504B's white handling `tuya::tz_ts0504b_color()`. Covers: `tuya::cover_cluster()`
+  (`addTuyaClosuresWindowCoveringCluster`), `tuya::cover_switch_type()` (`tuyaCoverSwitchType`),
+  `tuya::fz_cover_options()`, `tuya::fz_cover_options_2()`, `tuya::fz_backlight_mode_off_on()`,
+  `tuya::fz_switch_type_curtain()`, `tuya::tz_cover_calibration()`, `tuya::tz_cover_reversal()`,
+  `tuya::tz_moes_cover_calibration()`, `tuya::tz_switch_type_curtain()`; TS130F:
+  `tuya::ts130f()`, `tuya::fz_ts130f_cover_position(#{ cover_inverted: true })`,
+  `tuya::tz_ts130f_cover_position(#{ cover_inverted: true })`. Datapoint covers / thermostats use
+  the named converters (`coverPosition`, `coverPositionInverted`, `setLimit`,
+  `tubularMotorDirection`, `localTemperatureCalibration`, `thermostatScheduleDayMultiDP`,
+  `errorOrBatteryLow`) and `#{ schedule_day: n, transitions: 4 }`, `#{ system_mode_and_preset:
+  "preset" | "system_mode" }`, `#{ tv02_preset: true }`. Light definition meta goes into the light's arguments:
   `move_to_level_with_on_off_disable` (a bool, or a device condition such as
   `#{ manufacturer_name: [..] }` when herdsman's meta is a function of the device),
   `no_off_transition_when_off`, and `color: #{ apply_red_fix: true }`. A definition that also lists
@@ -221,7 +237,8 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
   `sonoff::detach_relay_mode_control(n)`, `sonoff::detach_relay_action_event()`,
   `sonoff::programmable_stepper_sequence(["1", ...])`, `sonoff::temperature_humidity_calculated_values()`,
   `sonoff::fault_code_mini_zb1gs()`, `sonoff::fault_code_mini_zb1gsp(#{ has_switch })`,
-  `sonoff::occupancy_zone_enable(zones, step, merge_first_two)`, `sonoff::spatial_learning()`.
+  `sonoff::occupancy_zone_enable(zones, step, merge_first_two)`, `sonoff::spatial_learning()`,
+  `sonoff::weekly_schedule()` (`sonoffExtend.weeklySchedule()`, TRVZB).
   Power monitoring plugs: `sonoff::overload_protection(power_max, current_max)` (decodes 0x7003
   from `msg.meta.rawData`), `sonoff::read_consumption_record()` (`readConsumptionRecord(
   "customClusterEwelink", "readRecord")`), `sonoff::read_record_with_multi_consumption(#{ with_cost })`,
@@ -301,6 +318,14 @@ or `"3V_1500_2800"`), `fz::command_toggle()`, `fz::ias_occupancy_alarm_1()`, `fz
 `fz::ias_water_leak_alarm_1()` (and `..._report()` for `zoneStatus` attribute reports),
 `fz::power_on_behavior()`, `fz::linkquality_from_basic()`, `fz::ewelink_action()`,
 `fz::command_status_change_notification_action()`. `tz::on_off()`, `tz::power_on_behavior()`,
+Covers: `fz::cover_position_tilt(#{ cover_inverted, state_from_tilt })` (`meta.coverInverted` /
+`coverStateFromTilt`), `tz::cover_state()`, `tz::cover_position_tilt(#{ cover_inverted, disable_report })`,
+`tz::cover_mode()`. Thermostats (hvacThermostat): `fz::thermostat(#{ dont_map_pi_heating_demand })`
+(`meta.thermostat.dontMapPIHeatingDemand`), `tz::thermostat_local_temperature()`,
+`tz::thermostat_local_temperature_calibration()`, `tz::thermostat_occupied_heating_setpoint()` (and
+`unoccupied_heating` / `occupied_cooling` / `unoccupied_cooling`), `tz::thermostat_system_mode()`,
+`tz::thermostat_running_state()`, `tz::thermostat_pi_heating_demand()`,
+`tz::thermostat_control_sequence_of_operation()`.
 `tz::light_onoff_brightness(#{ transition_fix, turns_off_at_brightness1, move_to_level_with_on_off_disable, no_off_transition_when_off })`
 (`move_to_level_with_on_off_disable` takes a bool or a device condition).
 
@@ -355,6 +380,8 @@ functions.
 
 ## 6. ZCL actions
 
+`zcl::delayed(ms, action)`: `await utils.sleep(ms)` before a request (sent later, not waited for).
+
 | herdsman | Rhai |
 |---|---|
 | `reporting.bind(ep, coordinatorEndpoint, ["genOnOff", "seMetering"])` | `zcl::bind("genOnOff"), zcl::bind("seMetering")`. On a specific endpoint: `zcl::bind("genOnOff", #{ endpoint: 2 })` |
@@ -392,7 +419,8 @@ Clusters added with `custom_cluster` can be named.
   lights (brightness, state and power on behavior are postfixed).
 * Custom cluster commands (`commands` / `commandsResponse` in `deviceAddCustomCluster`) and
   frames that need cluster-specific payload encoding beyond raw bytes.
-* Climate / cover / lock / fan exposes and their converters, groups, scenes, `meta.overrideHaDiscoveryPayload`.
+* Lock / fan exposes and their converters, the deprecated `withWeeklySchedule` composite, groups,
+  scenes, `meta.overrideHaDiscoveryPayload`.
 * `msg.meta.rawData` of attribute reports in script converters (native converters get it as
   `ZclMessage::frame()`; script converters see the frame of `raw` messages as `msg.data.raw`), and answering requests the device sends (weather, irrigation records).
   Responses that arrive as `raw` frames and need follow-up requests or timeouts (SONOFF

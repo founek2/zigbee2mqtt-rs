@@ -29,6 +29,7 @@ pub mod dt {
     pub const OCTET_STR: u8 = 0x41;
     pub const CHAR_STR: u8 = 0x42;
     pub const ARRAY: u8 = 0x48;
+    pub const UTC: u8 = 0xe2;
     pub const IEEE_ADDR: u8 = 0xf0;
 }
 
@@ -193,6 +194,8 @@ pub fn write_value(out: &mut Vec<u8>, data_type: u8, value: &Json) -> Result<()>
             let n = usize::from(data_type & 0x07) + 1;
             out.extend_from_slice(&v.to_le_bytes()[..n]);
         }
+        // time of day / date / UTC time: 4 bytes
+        0xe0..=0xe2 => out.extend_from_slice(&as_u64()?.to_le_bytes()[..4]),
         dt::SINGLE => {
             let v = value
                 .as_f64()

@@ -48,7 +48,7 @@ pub fn tz_switch_type() -> ToZigbee {
 
 /// An enum attribute as a state value (`tuya.fz.switch_type`, `power_on_behavior_1`, ...);
 /// `postfix` adds the endpoint name. Unknown values publish nothing.
-pub(super) fn fz_lookup(
+pub(in crate::devices::vendors::tuya) fn fz_lookup(
     cluster: &str,
     attribute: &'static str,
     property: &'static str,
@@ -73,7 +73,7 @@ pub(super) fn fz_lookup(
 }
 
 /// A key written to an enum attribute through a lookup (`tuya.tz.switch_type`, ...).
-pub(super) fn tz_lookup(
+pub(in crate::devices::vendors::tuya) fn tz_lookup(
     key: &str,
     cluster: &'static str,
     attribute: &'static str,

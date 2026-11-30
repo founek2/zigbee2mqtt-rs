@@ -1,11 +1,13 @@
 //! Shelly Gen4: custom clusters on endpoint 239 (profile 0xC001), Wi-Fi setup and RPC
 //! (`shellyModernExtend` of zigbee-herdsman-converters' shelly.ts).
 
+mod cover;
 mod inputs;
 mod powerstrip;
 mod rpc;
 mod wifi;
 
+pub use cover::window_covering;
 pub use inputs::{
     fz_momentary_toggle_binding, fz_switch_input_type, fz_switch_inputs_events,
     fz_switch_inputs_scene_events, tz_momentary_toggle_binding, tz_switch_input_type,

@@ -11,14 +11,14 @@ mod extra;
 /// `tuya.tz.backlight_indicator_mode_1`
 pub use converters::tz_backlight_indicator_mode as tz_backlight_indicator_mode_1;
 use converters::{
-    fz_child_lock, fz_countdown, fz_lookup, tz_backlight_indicator_mode, tz_child_lock, tz_lookup,
-    tz_on_off_countdown,
+    fz_child_lock, fz_countdown, tz_backlight_indicator_mode, tz_child_lock, tz_on_off_countdown,
 };
 pub use converters::{
     fz_indicator_mode, fz_power_on_behavior_1, fz_power_on_behavior_2, fz_power_outage_memory,
     fz_relay_din_led_indicator, fz_switch_type, tz_backlight_indicator_mode_2,
     tz_power_on_behavior_1, tz_power_on_behavior_2, tz_relay_din_led_indicator, tz_switch_type,
 };
+pub(super) use converters::{fz_lookup, tz_lookup};
 
 use super::inching;
 use super::metering::fz_ts011f_electrical_measurement;

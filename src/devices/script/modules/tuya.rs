@@ -82,6 +82,16 @@ pub(in crate::devices::script) fn tuya_module() -> Module {
         ("fz_ts0726_action", vendors::tuya::fz_ts0726_action),
         ("fz_ts110e", vendors::tuya::fz_ts110e),
         ("fz_led_controller", vendors::tuya::fz_led_controller),
+        ("fz_cover_options", vendors::tuya::fz_cover_options),
+        ("fz_cover_options_2", vendors::tuya::fz_cover_options_2),
+        (
+            "fz_backlight_mode_off_on",
+            vendors::tuya::fz_backlight_mode_off_on,
+        ),
+        (
+            "fz_switch_type_curtain",
+            vendors::tuya::fz_switch_type_curtain,
+        ),
         ("fz_ts110e_light_type", vendors::tuya::fz_ts110e_light_type),
         (
             "fz_ts110e_switch_type",
@@ -118,6 +128,16 @@ pub(in crate::devices::script) fn tuya_module() -> Module {
         ),
         ("tz_ts110e_options", vendors::tuya::tz_ts110e_options),
         ("tz_led_controller", vendors::tuya::tz_led_controller),
+        ("tz_cover_calibration", vendors::tuya::tz_cover_calibration),
+        ("tz_cover_reversal", vendors::tuya::tz_cover_reversal),
+        (
+            "tz_moes_cover_calibration",
+            vendors::tuya::tz_moes_cover_calibration,
+        ),
+        (
+            "tz_switch_type_curtain",
+            vendors::tuya::tz_switch_type_curtain,
+        ),
         ("tz_led_control", vendors::tuya::tz_led_control),
         ("tz_ts0504b_color", vendors::tuya::tz_ts0504b_color),
         (
@@ -131,6 +151,20 @@ pub(in crate::devices::script) fn tuya_module() -> Module {
     FuncRegistration::new("common_private_cluster")
         .set_into_module(&mut m, vendors::tuya::common_private_cluster);
     FuncRegistration::new("light").set_into_module(&mut m, tuya_light);
+    // covers
+    FuncRegistration::new("cover_cluster").set_into_module(&mut m, || Extend {
+        custom_clusters: vec![vendors::tuya::cover_cluster()],
+        ..Default::default()
+    });
+    FuncRegistration::new("ts130f").set_into_module(&mut m, vendors::tuya::ts130f);
+    FuncRegistration::new("cover_switch_type")
+        .set_into_module(&mut m, vendors::tuya::cover_switch_type);
+    FuncRegistration::new("fz_ts130f_cover_position").set_into_module(&mut m, |o: Map| {
+        vendors::tuya::fz_ts130f_cover_position(crate::devices::script::extend_fns::cover_meta(&o))
+    });
+    FuncRegistration::new("tz_ts130f_cover_position").set_into_module(&mut m, |o: Map| {
+        vendors::tuya::tz_ts130f_cover_position(crate::devices::script::extend_fns::cover_meta(&o))
+    });
     FuncRegistration::new("light").set_into_module(&mut m, || tuya_light(Map::new()));
     // datapoints
     for (name, v) in [
@@ -289,6 +323,22 @@ fn value_converter(c: &Dynamic) -> RhaiResult<vendors::tuya::ValueConverter> {
             .as_f64()
             .ok_or_else(|| format!("{what} must be a number").into())
     };
+    if let Some(day) = map.get("schedule_day") {
+        let n = |v: Option<&Dynamic>, d: i64| v.and_then(|x| x.as_int().ok()).unwrap_or(d);
+        return Ok(ValueConverter::ScheduleDay {
+            day: u8::try_from(n(Some(day), 0)).map_err(|_| "schedule_day must be 0..255")?,
+            transitions: usize::try_from(n(map.get("transitions"), 4))
+                .map_err(|_| "transitions must be positive")?,
+        });
+    }
+    if let Some(k) = map.get("system_mode_and_preset") {
+        return Ok(ValueConverter::SystemModeAndPreset {
+            to_preset: k.to_string() == "preset",
+        });
+    }
+    if map.contains_key("tv02_preset") {
+        return Ok(ValueConverter::Tv02Preset);
+    }
     if let Some(v) = map.get("hex_utf8") {
         let truncate = v.as_int().ok().and_then(|n| usize::try_from(n).ok());
         return Ok(ValueConverter::HexUtf8 { truncate });

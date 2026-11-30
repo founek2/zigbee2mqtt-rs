@@ -359,6 +359,17 @@ pub struct Extend {
     pub endpoints: Option<EndpointNames>,
     /// Executed when the device announces itself (herdsman `onEvent` `deviceAnnounce`).
     pub on_device_announce: Vec<Action>,
+    /// `m.customTimeResponse(start)`: how genTime read requests are answered
+    pub time_response: Option<TimeResponse>,
+}
+
+/// `m.customTimeResponse(start)`
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TimeResponse {
+    /// `1970_UTC`: Unix time, and the local time
+    Unix,
+    /// `2000_LOCAL`: local seconds since 2000
+    Local2000,
 }
 
 /// herdsman `m.poll()`: actions executed periodically.

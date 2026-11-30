@@ -106,6 +106,12 @@ impl Controller {
         let h = frame.header.clone();
         let manuf = h.manufacturer_code;
         let cluster_name = clusters.cluster_name(cluster);
+        // a read request of the device: answered like zigbee-herdsman does
+        if !h.cluster_specific && h.command == cmd::READ && !h.server_to_client {
+            let custom = def.as_deref().and_then(|d| d.time_response);
+            self.answer_read_request(sender, endpoint, cluster, &frame, custom);
+            return;
+        }
         let (msg_type, msg_data): (MessageType, Payload) = if h.cluster_specific {
             match parse_cluster_command(cluster, &h, &frame.payload) {
                 Some((name, data)) => (MessageType::Command(name), data),
@@ -420,6 +426,30 @@ fn parse_cluster_command(
                 _ => "activeStatusReport",
             }
             .into()
+        }
+        // hvacThermostat getWeeklyScheduleRsp: numoftrans, dayofweek, mode (bit 0 heat, bit 1
+        // cool), transitions of transitionTime (+ heatSetpoint, + coolSetpoint)
+        (0x0201, true, 0x00) => {
+            let count = r.u8().unwrap_or_default();
+            let dayofweek = r.u8().unwrap_or_default();
+            let mode = r.u8().unwrap_or_default();
+            let mut transitions = vec![];
+            for _ in 0..count {
+                let mut t = serde_json::Map::new();
+                t.insert("transitionTime".into(), json!(r.u16().unwrap_or_default()));
+                if mode & 1 != 0 {
+                    t.insert("heatSetpoint".into(), json!(r.i16().unwrap_or_default()));
+                }
+                if mode & 2 != 0 {
+                    t.insert("coolSetpoint".into(), json!(r.i16().unwrap_or_default()));
+                }
+                transitions.push(serde_json::Value::Object(t));
+            }
+            data.insert("numoftrans".into(), json!(count));
+            data.insert("dayofweek".into(), json!(dayofweek));
+            data.insert("mode".into(), json!(mode));
+            data.insert("transitions".into(), serde_json::Value::Array(transitions));
+            "getWeeklyScheduleRsp".into()
         }
         (TUYA, true, 0x11) => {
             data.insert("seq".into(), json!(r.u16().unwrap_or_default()));

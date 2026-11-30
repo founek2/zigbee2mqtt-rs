@@ -308,6 +308,7 @@ fn parse_definition(m: Map, ast: &Arc<rhai::AST>) -> Result<Definition> {
         endpoints: parts.endpoints.unwrap_or_default(),
         disable_default_response: flag(&m, "disable_default_response", false),
         on_device_announce: parts.on_device_announce,
+        time_response: None,
         device_type: m
             .get("device_type")
             .map(|t| t.to_string().parse())

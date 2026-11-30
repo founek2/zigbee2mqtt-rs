@@ -3,10 +3,12 @@
 pub mod energy;
 mod helpers;
 mod scenes;
+mod schedule;
 mod sensors;
 mod switch;
 
 pub use scenes::local_fast_scene_configuration;
+pub use schedule::weekly_schedule;
 pub use sensors::{
     occupancy_zone_enable, spatial_learning, temperature_humidity_calculated_values,
 };

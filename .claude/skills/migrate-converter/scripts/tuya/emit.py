@@ -68,6 +68,13 @@ def value_converter(c):
         if name == "basic.trueFalse" and len(args) == 1:
             n = args[0]["tuya_enum"] if isinstance(args[0], dict) and "tuya_enum" in args[0] else args[0]
             return f"#{{ true_false: {json.dumps(n)} }}"
+        if name == "thermostatScheduleDayMultiDPWithDayNumber" and 1 <= len(args) <= 2:
+            n = args[1] if len(args) > 1 else 4
+            return f"#{{ schedule_day: {args[0]}, transitions: {n} }}"
+        if name == "thermostatSystemModeAndPreset" and len(args) == 1 and args[0] in ("preset", "system_mode", None):
+            return f"#{{ system_mode_and_preset: {q(args[0] or 'system_mode')} }}"
+        if name == "tv02Preset" and not args:
+            return "#{ tv02_preset: true }"
         if name == "static" and len(args) == 1:
             return f"#{{ static_value: {rhai_map(args[0])} }}"
         if name == "phaseVariant2WithPhase" and len(args) == 1:
@@ -115,6 +122,11 @@ FZ = {"fz.on_off": "fz::on_off()", "fz.electrical_measurement": "fz::electrical_
       "fz.metering": "fz::metering()", "fz.ignore_basic_report": None, "fz.ignore_temperature_report": None,
 
       "tuya.fz.power_outage_memory": "tuya::fz_power_outage_memory()",
+      "tuya.fz.cover_options": "tuya::fz_cover_options()", "tuya.fz.cover_options_2": "tuya::fz_cover_options_2()",
+      "tuya.fz.backlight_mode_off_on": "tuya::fz_backlight_mode_off_on()",
+      "tuya.fz.switch_type_curtain": "tuya::fz_switch_type_curtain()",
+      "fz.cover_position_tilt": "fz::cover_position_tilt({COVER_META})",
+      "fz.thermostat": "fz::thermostat({THERMOSTAT_META})", "fz.battery": "fz::battery()",
       "tuya.fz.TS110E": "tuya::fz_ts110e()", "tuya.fz.TS110E_light_type": "tuya::fz_ts110e_light_type()",
       "tuya.fz.TS110E_switch_type": "tuya::fz_ts110e_switch_type()",
       "tuya.fz.led_controller": "tuya::fz_led_controller()", "fz.brightness": "fz::brightness()",
@@ -129,6 +141,15 @@ TZ = {"tz.on_off": "tz::on_off()", "tuya.tz.power_on_behavior_1": "tuya::tz_powe
       "tuya.tz.switch_type": "tuya::tz_switch_type()",
       "tuya.tz.power_on_behavior_2": "tuya::tz_power_on_behavior_2()",
       "tuya.tz.do_not_disturb": "tuya::tz_do_not_disturb()",
+      "tz.cover_state": "tz::cover_state()", "tz.cover_position_tilt": "tz::cover_position_tilt({COVER_META})",
+      "tz.cover_mode": "tz::cover_mode()",
+      **{f"tz.thermostat_{k}": f"tz::thermostat_{k}()" for k in (
+          "local_temperature", "local_temperature_calibration", "system_mode", "running_state", "pi_heating_demand",
+          "control_sequence_of_operation", "occupied_heating_setpoint", "unoccupied_heating_setpoint",
+          "occupied_cooling_setpoint", "unoccupied_cooling_setpoint")},
+      "tuya.tz.cover_calibration": "tuya::tz_cover_calibration()", "tuya.tz.cover_reversal": "tuya::tz_cover_reversal()",
+      "tuya.tz.moes_cover_calibration": "tuya::tz_moes_cover_calibration()",
+      "tuya.tz.switch_type_curtain": "tuya::tz_switch_type_curtain()",
       "tuya.tz.TS110E_onoff_brightness": "tuya::tz_ts110e_onoff_brightness()",
       "tuya.tz.TS110E_options": "tuya::tz_ts110e_options()",
       "tuya.tz.TS110E_light_onoff_brightness": "tuya::tz_ts110e_light_onoff_brightness()",
@@ -398,6 +419,22 @@ def extend(e):
         return [tuya_base(args)]
     if n == "tuya.tuyaOnOff":
         return [tuya_on_off(args)]
+    if n == "tuya.tuyaCoverSwitchType" and not args:
+        return ["tuya::cover_switch_type()"]
+    if n == "m.windowCovering":
+        a = args[0]
+        keys = {"controls": "controls", "stateSource": "state_source", "configureReporting": "configure_reporting",
+                "coverInverted": "cover_inverted", "coverMode": "cover_mode", "endpointNames": "endpoint_names"}
+        if set(a) - set(keys):
+            raise Unsupported(f"m.windowCovering {sorted(set(a) - set(keys))}")
+        return ["window_covering(#{ " + ", ".join(f"{keys[k]}: {json.dumps(v)}" for k, v in a.items()) + " })"]
+    if n == "m.deviceAddCustomCluster" and args[0] == "closuresWindowCovering":
+        tuya_attrs = {"tuyaMovingState": 0xf000, "tuyaCalibration": 0xf001, "tuyaMotorReversal": 0xf002,
+                      "moesCalibrationTime": 0xf003, "tuyaSwitchType": 0x8000}
+        attrs = args[1].get("attributes", {})
+        if any(tuya_attrs.get(k) != v.get("ID") for k, v in attrs.items()) or args[1].get("commands"):
+            raise Unsupported("closuresWindowCovering custom cluster")
+        return ["tuya::cover_cluster()"]
     if n == "m.poll":
         a = args[0]
         if set(a) - {"key", "defaultIntervalSeconds", "poll"} or not isinstance(a.get("poll"), dict):
@@ -662,8 +699,10 @@ def endpoint_fn(src):
 def emit(d):
     if d["on_event"]:
         raise Unsupported("onEvent")
-    if d["options"]:
-        raise Unsupported("options")
+    try:
+        options = [expose(o) for o in (d["options"] or [])]
+    except (ValueError, KeyError, SystemExit) as err:
+        raise Unsupported(f"option {err}") from err
     meta = d["meta"] or {}
     notes = []
     ddr = meta.get("disableDefaultResponse")
@@ -678,7 +717,13 @@ def emit(d):
     dp_base = any(e["name"] == "tuya.tuyaBase" and e["args"] and e["args"][0].get("dp") for e in d["extend"])
     if datapoints and "tuya.fz.datapoints" not in d["from_zigbee"] and not dp_base:
         raise Unsupported("tuyaDatapoints without tuya.fz.datapoints / tuyaBase({dp: true})")
-    if set(meta) - {"multiEndpoint", "multiEndpointSkip", "disableDefaultResponse", "tuyaDatapoints", "tuyaSendCommand"} - set(light_meta):
+    cover_meta = {k: meta[k] for k in ("coverInverted", "coverStateFromTilt", "coverPositionTiltDisableReport") if k in meta}
+    thermostat_meta = meta.get("thermostat")
+    if thermostat_meta is not None and set(thermostat_meta) - {"dontMapPIHeatingDemand"}:
+        raise Unsupported(f"meta thermostat {sorted(thermostat_meta)}")
+    if any(not isinstance(v, bool) for v in cover_meta.values()):
+        raise Unsupported(f"meta function {sorted(cover_meta)}")
+    if set(meta) - {"multiEndpoint", "multiEndpointSkip", "disableDefaultResponse", "tuyaDatapoints", "tuyaSendCommand", "thermostat"} - set(light_meta) - set(cover_meta):
         raise Unsupported(f"meta {sorted(set(meta))}")
     if light_meta:
         for k, v in list(light_meta.items()):
@@ -709,6 +754,15 @@ def emit(d):
     # tuya.fz.datapoints / tz.datapoints: the datapoints extend (both converters) at fz's place
     fz = [x for x in (datapoints if n == "tuya.fz.datapoints" else conv(n, FZ) for n in d["from_zigbee"]) if x]
     tz = [conv(n, TZ) for n in d["to_zigbee"] if n != "tuya.tz.datapoints"]
+    keys = {"coverInverted": "cover_inverted", "coverStateFromTilt": "state_from_tilt",
+            "coverPositionTiltDisableReport": "disable_report"}
+    cm = ", ".join(f"{keys[k]}: true" for k, v in cover_meta.items() if v)
+    fz = [x.replace("{COVER_META}", f"#{{ {cm} }}" if cm else "") for x in fz]
+    dont_map = (thermostat_meta or {}).get("dontMapPIHeatingDemand")
+    fz = [x.replace("{THERMOSTAT_META}", "#{ dont_map_pi_heating_demand: true }" if dont_map else "") for x in fz]
+    tz = [x.replace("{COVER_META}", f"#{{ {cm} }}" if cm else "") for x in tz]
+    if cover_meta and not any("cover_position_tilt" in x for x in fz + tz):
+        raise Unsupported(f"meta {sorted(cover_meta)} without cover converters")
     lm = ""
     for k in ("moveToLevelWithOnOffDisable", "noOffTransitionWhenOff"):
         v = light_meta.get(k)
@@ -753,6 +807,8 @@ def emit(d):
         L.append("    multi_endpoint: true,")
     if meta.get("multiEndpointSkip"):
         L.append(f"    multi_endpoint_skip: {json.dumps(meta['multiEndpointSkip'])},")
+    if options:
+        L += ["", "    options: ["] + [f"        {o}," for o in options] + ["    ],"]
     if d["exposes"]:
         try:
             lines = [f"        {expose(x)}," for x in d["exposes"]]

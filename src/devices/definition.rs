@@ -151,6 +151,8 @@ pub struct DefinitionBody {
     pub disable_default_response: bool,
     /// Executed when the device announces itself (herdsman `onEvent` `deviceAnnounce`).
     pub on_device_announce: Vec<Action>,
+    /// `m.customTimeResponse`
+    pub time_response: Option<crate::devices::TimeResponse>,
 }
 
 /// herdsman `OtaExtraMetas`: extra matching data when a vendor does not follow the spec.
@@ -188,6 +190,7 @@ impl DefinitionBody {
             self.responders.extend(ext.responders);
             self.poll.extend(ext.poll);
             self.on_device_announce.extend(ext.on_device_announce);
+            self.time_response = ext.time_response.or(self.time_response);
             if let Some(endpoints) = ext.endpoints {
                 // `meta = Object.assign({}, ext.meta, meta)`: the definition's own meta wins
                 self.endpoints = EndpointNames {

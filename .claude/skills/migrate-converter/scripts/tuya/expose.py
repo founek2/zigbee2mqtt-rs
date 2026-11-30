@@ -74,10 +74,75 @@ def light(e):
     return out
 
 
+def cover(e):
+    """e::cover() with position / tilt and feature access."""
+    feats = [f["name"] for f in e["features"]]
+    if feats[:1] != ["state"] or set(feats[1:]) - {"position", "tilt"}:
+        raise ValueError(f"cover features {feats}")
+    out = "e::cover()" + "".join(f".with_{f}()" for f in feats[1:])
+    defaults = {"state": 3, "position": 7, "tilt": 7}
+    for f in e["features"]:
+        if f.get("access") != defaults[f["name"]]:
+            out += f".set_access({q(f['name'])}, {acc_name(f['access'])})"
+        if f["name"] == "state" and f.get("values") != ["OPEN", "CLOSE", "STOP"]:
+            raise ValueError(f"cover state values {f.get('values')}")
+    if "description" in e: out += f".with_description({q(e['description'])})"
+    if e.get("endpoint"):
+        out += f".with_endpoint({q(e['endpoint'])})"
+    return out
+
+
+SETPOINTS = ("occupied_heating_setpoint", "current_heating_setpoint", "occupied_cooling_setpoint",
+             "unoccupied_heating_setpoint", "unoccupied_cooling_setpoint")
+CLIMATE_ENUMS = {"system_mode": "with_system_mode", "running_state": "with_running_state",
+                 "running_mode": "with_running_mode", "fan_mode": "with_fan_mode", "swing_mode": "with_swing_mode",
+                 "preset": "with_preset", "control_sequence_of_operation": "with_control_sequence_of_operation",
+                 "ac_louver_position": "with_ac_louver_position"}
+
+
+def climate(e):
+    """e::climate() with herdsman's builders, in feature order."""
+    out = "e::climate()"
+    for f in e["features"]:
+        n, a = f["name"], acc_name(f["access"])
+        if n in SETPOINTS:
+            if f.get("description") != "Temperature setpoint" or f.get("unit") != "°C":
+                raise ValueError(f"climate setpoint {n}")
+            out += f".with_setpoint({q(n)}, {num(f['value_min'])}, {num(f['value_max'])}, {num(f['value_step'])}, {a})"
+        elif n == "local_temperature":
+            out += f".with_local_temperature({a}, {q(f.get('description', ''))})"
+        elif n == "local_temperature_calibration":
+            out += (f".with_local_temperature_calibration({num(f['value_min'])}, {num(f['value_max'])}, "
+                    f"{num(f['value_step'])}, {a})")
+        elif n in CLIMATE_ENUMS:
+            vals = "[" + ", ".join(q(v) for v in f["values"]) + "]"
+            if n == "preset":
+                if f["access"] != 3:
+                    raise ValueError("climate preset access")
+                out += f".with_preset({vals}, {q(f.get('description', ''))})"
+            else:
+                out += f".{CLIMATE_ENUMS[n]}({vals}, {a}, {q(f.get('description', ''))})"
+        elif n in ("pi_heating_demand", "pi_cooling_demand"):
+            out += f".with_{n}({a})"
+        elif n == "setpoint_change_source" and f["access"] == 1:
+            out += ".with_setpoint_change_source()"
+        else:
+            raise ValueError(f"climate feature {n}")
+    if "description" in e:
+        out += f".with_description({q(e['description'])})"
+    if e.get("endpoint"):
+        out += f".with_endpoint({q(e['endpoint'])})"
+    return out
+
+
 def expose(e):
     t = e["type"]
+    if t == "climate":
+        return climate(e)
     if t == "light":
         return light(e)
+    if t == "cover":
+        return cover(e)
     if t == "switch":
         out = "e::switch_()"
         state = e["features"][0]

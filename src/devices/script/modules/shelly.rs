@@ -19,6 +19,8 @@ pub(in crate::devices::script) fn shelly_module() -> Module {
     FuncRegistration::new("custom_clusters")
         .set_into_module(&mut m, vendors::shelly::custom_clusters);
     FuncRegistration::new("wifi_setup").set_into_module(&mut m, vendors::shelly::wifi_setup);
+    FuncRegistration::new("window_covering")
+        .set_into_module(&mut m, vendors::shelly::window_covering);
     FuncRegistration::new("fz_switch_inputs_events")
         .set_into_module(&mut m, || vendors::shelly::fz_switch_inputs_events(false));
     FuncRegistration::new("fz_switch_inputs_scene_events").set_into_module(&mut m, || {

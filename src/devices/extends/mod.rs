@@ -5,6 +5,7 @@ mod attribute;
 mod basic;
 mod battery;
 mod commands;
+mod cover;
 mod ias;
 mod measurement;
 mod metering;
@@ -18,6 +19,10 @@ pub use basic::{
 };
 pub use battery::{BatteryArgs, battery};
 pub use commands::{commands_level_ctrl, commands_on_off, commands_window_covering};
+pub use cover::{
+    CoverMeta, WindowCoveringArgs, fz_cover_position_tilt, tz_cover_mode, tz_cover_position_tilt,
+    tz_cover_state, window_covering,
+};
 pub use ias::ias_zone_alarm;
 pub use measurement::{
     MEASUREMENT_REPORTING, PRESSURE_REPORTING, humidity, illuminance, pressure, temperature,

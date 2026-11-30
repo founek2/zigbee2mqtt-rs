@@ -4,12 +4,25 @@ use rhai::{FuncRegistration, Map, Module};
 
 use crate::devices::script::RhaiResult;
 use crate::devices::script::convert::{flag, opt_f64};
+use crate::devices::script::extend_fns::cover_meta;
 use crate::devices::{FromZigbee, converters, light};
 
 pub(in crate::devices::script) fn fz_module() -> Module {
     let mut m = Module::new();
     FuncRegistration::new("on_off").set_into_module(&mut m, converters::fz_on_off);
     FuncRegistration::new("brightness").set_into_module(&mut m, light::fz_level_brightness);
+    FuncRegistration::new("thermostat")
+        .set_into_module(&mut m, || converters::thermostat::fz_thermostat(false));
+    // meta.thermostat.dontMapPIHeatingDemand
+    FuncRegistration::new("thermostat").set_into_module(&mut m, |o: Map| {
+        converters::thermostat::fz_thermostat(flag(&o, "dont_map_pi_heating_demand", false))
+    });
+    FuncRegistration::new("cover_position_tilt").set_into_module(&mut m, || {
+        crate::devices::extends::fz_cover_position_tilt(Default::default())
+    });
+    FuncRegistration::new("cover_position_tilt").set_into_module(&mut m, |o: Map| {
+        crate::devices::extends::fz_cover_position_tilt(cover_meta(&o))
+    });
     FuncRegistration::new("on_off_skip_duplicate_transaction")
         .set_into_module(&mut m, converters::fz_on_off_skip_duplicate_transaction);
     FuncRegistration::new("electrical_measurement")
@@ -89,6 +102,47 @@ pub(in crate::devices::script) fn tz_module() -> Module {
         .set_into_module(&mut m, converters::tz_power_on_behavior);
     FuncRegistration::new("electrical_measurement_power")
         .set_into_module(&mut m, converters::tz_electrical_measurement_power);
+    {
+        use converters::thermostat as t;
+        for (name, f) in [
+            (
+                "thermostat_local_temperature",
+                t::tz_local_temperature as fn() -> crate::devices::ToZigbee,
+            ),
+            (
+                "thermostat_local_temperature_calibration",
+                t::tz_local_temperature_calibration,
+            ),
+            ("thermostat_system_mode", t::tz_system_mode),
+            ("thermostat_running_state", t::tz_running_state),
+            ("thermostat_pi_heating_demand", t::tz_pi_heating_demand),
+            (
+                "thermostat_control_sequence_of_operation",
+                t::tz_control_sequence_of_operation,
+            ),
+        ] {
+            FuncRegistration::new(name).set_into_module(&mut m, f);
+        }
+        for key in [
+            "occupied_heating_setpoint",
+            "unoccupied_heating_setpoint",
+            "occupied_cooling_setpoint",
+            "unoccupied_cooling_setpoint",
+        ] {
+            FuncRegistration::new(format!("thermostat_{key}"))
+                .set_into_module(&mut m, move || t::tz_setpoint(key).expect("known setpoint"));
+        }
+    }
+    FuncRegistration::new("cover_state")
+        .set_into_module(&mut m, crate::devices::extends::tz_cover_state);
+    FuncRegistration::new("cover_mode")
+        .set_into_module(&mut m, crate::devices::extends::tz_cover_mode);
+    FuncRegistration::new("cover_position_tilt").set_into_module(&mut m, || {
+        crate::devices::extends::tz_cover_position_tilt(Default::default())
+    });
+    FuncRegistration::new("cover_position_tilt").set_into_module(&mut m, |o: Map| {
+        crate::devices::extends::tz_cover_position_tilt(cover_meta(&o))
+    });
     FuncRegistration::new("ignore").set_into_module(&mut m, |key: &str| light::tz_ignore(key));
     FuncRegistration::new("light_brightness_move")
         .set_into_module(&mut m, light::tz_brightness_move);

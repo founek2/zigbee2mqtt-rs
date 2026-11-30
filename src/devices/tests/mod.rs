@@ -9,6 +9,7 @@ use crate::database::DeviceRecord;
 use crate::types::DeviceType;
 
 mod aqara;
+mod covers;
 mod extends;
 mod lidl;
 mod lumi;

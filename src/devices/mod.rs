@@ -34,7 +34,7 @@ pub use model::NO_ENDPOINTS;
 pub use model::{
     DynamicExposes, EndpointNames, Extend, FromZigbee, FzImpl, GetImpl, MessageType, Meta,
     NativeExposes, NativeFz, Payload, Poll, REPORT, RespondImpl, Responder, Routed, ScriptFn,
-    SetImpl, SetResult, ToZigbee, ZclMessage, command_types,
+    SetImpl, SetResult, TimeResponse, ToZigbee, ZclMessage, command_types,
 };
 pub use number::{number_json, precision_round};
 pub use registry::{Location, Registry};

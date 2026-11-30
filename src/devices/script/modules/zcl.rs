@@ -209,6 +209,13 @@ pub(in crate::devices::script) fn zcl_module() -> Module {
     );
     FuncRegistration::new("optional")
         .set_into_module(&mut m, |a: Action| Action::Optional(Box::new(a)));
+    // `await utils.sleep(ms)` before a request (not waited for)
+    FuncRegistration::new("delayed").set_into_module(&mut m, |ms: i64, a: Action| {
+        Action::Delayed {
+            ms: u64::try_from(ms).unwrap_or(0),
+            action: Box::new(a),
+        }
+    });
     FuncRegistration::new("attach_output_cluster").set_into_module(
         &mut m,
         |c: &str, o: Map| -> RhaiResult<Action> {

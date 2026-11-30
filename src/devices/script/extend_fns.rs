@@ -513,6 +513,64 @@ fn register_light(engine: &mut Engine) {
     engine.register_fn("light", |m: Map| -> RhaiResult<Extend> {
         Ok(light::light(&light_args(&m, true, false)?))
     });
+    // m.customTimeResponse("1970_UTC" | "2000_LOCAL")
+    engine.register_fn(
+        "custom_time_response",
+        |start: &str| -> RhaiResult<Extend> {
+            let time_response = match start {
+                "1970_UTC" => crate::devices::TimeResponse::Unix,
+                "2000_LOCAL" => crate::devices::TimeResponse::Local2000,
+                other => return err(format!("custom_time_response: unknown start '{other}'")),
+            };
+            Ok(Extend {
+                time_response: Some(time_response),
+                ..Default::default()
+            })
+        },
+    );
+    engine.register_fn("custom_local_temperature_calibration_range", |_: Map| {
+        custom_local_temperature_calibration_range()
+    });
+    // m.windowCovering({controls, stateSource, configureReporting, coverInverted, coverMode, endpointNames})
+    engine.register_fn("window_covering", |m: Map| -> RhaiResult<Extend> {
+        let state_source = m.get("state_source").map(ToString::to_string);
+        Ok(extends::window_covering(&extends::WindowCoveringArgs {
+            controls: m.get("controls").map(strings).unwrap_or_default(),
+            state_from_tilt: state_source.as_deref() == Some("tilt"),
+            configure_reporting: flag(&m, "configure_reporting", true),
+            cover_inverted: flag(&m, "cover_inverted", false),
+            cover_mode: flag(&m, "cover_mode", false),
+            endpoint_names: m.get("endpoint_names").map(strings),
+        }))
+    });
+}
+
+/// `m.customLocalTemperatureCalibrationRange({min, max})`: redefines the calibration attribute
+/// (herdsman uses the range to validate writes; writes aren't validated here).
+pub(crate) fn custom_local_temperature_calibration_range() -> Extend {
+    Extend {
+        custom_clusters: vec![crate::devices::CustomCluster {
+            id: 0x0201,
+            name: "hvacThermostat".into(),
+            attributes: vec![crate::devices::CustomAttribute {
+                id: 0x0010,
+                name: "localTemperatureCalibration".into(),
+                data_type: zcl::dt::INT8,
+                manufacturer_code: None,
+            }],
+        }],
+        ..Default::default()
+    }
+}
+
+/// Definition meta of the cover converters (`cover_inverted`, `state_from_tilt`,
+/// `disable_report`).
+pub(crate) fn cover_meta(m: &Map) -> extends::CoverMeta {
+    extends::CoverMeta {
+        inverted: flag(m, "cover_inverted", false),
+        state_from_tilt: flag(m, "state_from_tilt", false),
+        disable_report: flag(m, "disable_report", false),
+    }
 }
 
 /// Custom clusters (`deviceAddCustomCluster`).

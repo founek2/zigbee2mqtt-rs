@@ -105,7 +105,7 @@ pub(crate) fn validate_time(value: Option<&Json>) -> Result<()> {
 }
 
 /// `shellyModernExtend.shellyRPCSetup(features)` for the features of the supported devices:
-/// `1LInputMode`, `1PMInputMode`, `2PMSwitchInputMode`, `PowerstripUI`,
+/// `1LInputMode`, `1PMInputMode`, `2PMSwitchInputMode`, `2PMCoverInputMode`, `CoverTiltAuto`, `PowerstripUI`,
 /// `PowerstripPowerOnBehavior`. Settings are written over RPC; the firmware cannot report
 /// them back.
 pub fn rpc_setup(features: &[String]) -> Result<Extend> {
@@ -123,6 +123,9 @@ pub fn rpc_setup(features: &[String]) -> Result<Extend> {
             "1LInputMode",
             "1PMInputMode",
             "2PMSwitchInputMode",
+            "2PMCoverInputMode",
+            // only reads the tilt setting, which the firmware can't answer (dormant in herdsman)
+            "CoverTiltAuto",
             "PowerstripUI",
             "PowerstripPowerOnBehavior",
         ]
@@ -137,7 +140,13 @@ pub fn rpc_setup(features: &[String]) -> Result<Extend> {
     if has("PowerstripPowerOnBehavior") {
         powerstrip_power_on_behavior(&mut exposes, &mut to_zigbee);
     }
-    if has("2PMSwitchInputMode") {
+    // the cover puts its switch inputs on endpoints 2 / 3, the switch mode device on 3 / 4
+    if has("2PMCoverInputMode") {
+        dynamic_exposes.push(switch_mode_exposes(vec![("sw1", 2), ("sw2", 3)], MODES));
+        to_zigbee.push(tz_switch_mode(|m| {
+            i64::from(m.endpoint_name != Some("sw1"))
+        }));
+    } else if has("2PMSwitchInputMode") {
         dynamic_exposes.push(switch_mode_exposes(vec![("sw1", 3), ("sw2", 4)], MODES));
         to_zigbee.push(tz_switch_mode(|m| {
             i64::from(m.endpoint_name != Some("sw1"))

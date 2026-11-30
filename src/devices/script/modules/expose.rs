@@ -7,6 +7,7 @@ use crate::devices::script::convert::{flag, to_json};
 use crate::devices::script::{DeviceExpose, RhaiResult};
 
 pub(in crate::devices::script) fn register_expose_builders(engine: &mut Engine) {
+    register_climate_enums(engine);
     engine
         .register_fn("with_feature", |e: &mut Expose, f: Expose| {
             e.clone().with_feature(f)
@@ -59,6 +60,76 @@ pub(in crate::devices::script) fn register_expose_builders(engine: &mut Engine) 
                 e.clone().with_preset(name, to_json(&value), description)
             },
         )
+        // Climate (e::climate())
+        .register_fn(
+            "with_setpoint",
+            |e: &mut Expose, p: &str, min: Dynamic, max: Dynamic, step: Dynamic| {
+                e.clone()
+                    .with_setpoint(p, num(&min), num(&max), num(&step), access::ALL)
+            },
+        )
+        .register_fn(
+            "with_setpoint",
+            |e: &mut Expose, p: &str, min: Dynamic, max: Dynamic, step: Dynamic, a: i64| {
+                e.clone()
+                    .with_setpoint(p, num(&min), num(&max), num(&step), a)
+            },
+        )
+        .register_fn("with_local_temperature", |e: &mut Expose| {
+            e.clone()
+                .with_local_temperature(access::STATE_GET, LOCAL_TEMPERATURE)
+        })
+        .register_fn("with_local_temperature", |e: &mut Expose, a: i64| {
+            e.clone().with_local_temperature(a, LOCAL_TEMPERATURE)
+        })
+        .register_fn(
+            "with_local_temperature",
+            |e: &mut Expose, a: i64, d: &str| e.clone().with_local_temperature(a, d),
+        )
+        .register_fn("with_local_temperature_calibration", |e: &mut Expose| {
+            e.clone()
+                .with_local_temperature_calibration(-2.5, 2.5, 0.1, access::ALL)
+        })
+        .register_fn(
+            "with_local_temperature_calibration",
+            |e: &mut Expose, min: Dynamic, max: Dynamic, step: Dynamic| {
+                e.clone().with_local_temperature_calibration(
+                    num(&min),
+                    num(&max),
+                    num(&step),
+                    access::ALL,
+                )
+            },
+        )
+        .register_fn(
+            "with_local_temperature_calibration",
+            |e: &mut Expose, min: Dynamic, max: Dynamic, step: Dynamic, a: i64| {
+                e.clone()
+                    .with_local_temperature_calibration(num(&min), num(&max), num(&step), a)
+            },
+        )
+        .register_fn("with_pi_heating_demand", |e: &mut Expose| {
+            e.clone().with_pi_demand("heating", access::STATE)
+        })
+        .register_fn("with_pi_heating_demand", |e: &mut Expose, a: i64| {
+            e.clone().with_pi_demand("heating", a)
+        })
+        .register_fn("with_pi_cooling_demand", |e: &mut Expose| {
+            e.clone().with_pi_demand("cooling", access::STATE)
+        })
+        .register_fn("with_pi_cooling_demand", |e: &mut Expose, a: i64| {
+            e.clone().with_pi_demand("cooling", a)
+        })
+        .register_fn("with_setpoint_change_source", |e: &mut Expose| {
+            e.clone().with_setpoint_change_source(access::STATE)
+        })
+        // Cover (e::cover())
+        .register_fn("with_position", |e: &mut Expose| {
+            e.clone().with_cover_feature("position")
+        })
+        .register_fn("with_tilt", |e: &mut Expose| {
+            e.clone().with_cover_feature("tilt")
+        })
         // Light (e::light())
         .register_fn("with_brightness", |e: &mut Expose| {
             e.clone().with_brightness()
@@ -81,6 +152,81 @@ pub(in crate::devices::script) fn register_expose_builders(engine: &mut Engine) 
             e.clone().with_color(&modes)
         })
         .register_get("name", |e: &mut Expose| e.name.clone().unwrap_or_default());
+}
+
+const LOCAL_TEMPERATURE: &str = "Current temperature measured on the device";
+
+fn num(v: &Dynamic) -> f64 {
+    to_json(v).as_f64().unwrap_or(f64::NAN)
+}
+
+/// The climate enum features: `(name, default access, default description)`.
+const CLIMATE_ENUMS: &[(&str, &str, i64, &str)] = &[
+    (
+        "with_system_mode",
+        "system_mode",
+        access::ALL,
+        "Mode of this device",
+    ),
+    (
+        "with_running_state",
+        "running_state",
+        access::STATE_GET,
+        "The current running state",
+    ),
+    (
+        "with_running_mode",
+        "running_mode",
+        access::STATE_GET,
+        "The current running mode",
+    ),
+    ("with_fan_mode", "fan_mode", access::ALL, "Mode of the fan"),
+    ("with_swing_mode", "swing_mode", access::ALL, "Swing mode"),
+    (
+        "with_preset",
+        "preset",
+        access::STATE_SET,
+        "Mode of this device (similar to system_mode)",
+    ),
+    (
+        "with_control_sequence_of_operation",
+        "control_sequence_of_operation",
+        access::STATE,
+        "Operating environment of the thermostat",
+    ),
+    (
+        "with_ac_louver_position",
+        "ac_louver_position",
+        access::ALL,
+        "AC louver position of this device",
+    ),
+];
+
+/// `withSystemMode(modes, access, description)` and its siblings; `withPreset(modes,
+/// description)` takes no access.
+fn register_climate_enums(engine: &mut Engine) {
+    for &(f, name, default_access, default_description) in CLIMATE_ENUMS {
+        let strs =
+            |modes: &Array| -> Vec<String> { modes.iter().map(ToString::to_string).collect() };
+        engine.register_fn(f, move |e: &mut Expose, modes: Array| {
+            e.clone()
+                .with_climate_enum(name, &strs(&modes), default_access, default_description)
+        });
+        if name == "preset" {
+            engine.register_fn(f, move |e: &mut Expose, modes: Array, d: &str| {
+                e.clone()
+                    .with_climate_enum(name, &strs(&modes), default_access, d)
+            });
+            continue;
+        }
+        engine.register_fn(f, move |e: &mut Expose, modes: Array, a: i64| {
+            e.clone()
+                .with_climate_enum(name, &strs(&modes), a, default_description)
+        });
+        engine.register_fn(f, move |e: &mut Expose, modes: Array, a: i64, d: &str| {
+            e.clone().with_climate_enum(name, &strs(&modes), a, d)
+        });
+    }
 }
 
 /// `[min, max]` of a color temperature range.
@@ -125,6 +271,8 @@ pub(in crate::devices::script) fn expose_module() -> Module {
         "gas" => presets::gas,
         "smoke" => presets::smoke,
         "child_lock" => presets::child_lock,
+        "away_mode" => presets::away_mode,
+        "window_detection" => presets::window_detection,
         "co2" => presets::co2,
         "power_factor" => presets::power_factor,
         "occupancy" => presets::occupancy,
@@ -150,6 +298,18 @@ pub(in crate::devices::script) fn expose_module() -> Module {
         .set_into_module(&mut m, presets::overload_protection);
     FuncRegistration::new("auto_off").set_into_module(&mut m, presets::auto_off);
     FuncRegistration::new("light").set_into_module(&mut m, Expose::light);
+    FuncRegistration::new("cover").set_into_module(&mut m, Expose::cover);
+    FuncRegistration::new("climate").set_into_module(&mut m, Expose::climate);
+    FuncRegistration::new("cover_position")
+        .set_into_module(&mut m, || Expose::cover().with_cover_feature("position"));
+    FuncRegistration::new("cover_position_tilt").set_into_module(&mut m, || {
+        Expose::cover()
+            .with_cover_feature("position")
+            .with_cover_feature("tilt")
+    });
+    FuncRegistration::new("cover_tilt")
+        .set_into_module(&mut m, || Expose::cover().with_cover_feature("tilt"));
+    FuncRegistration::new("cover_mode").set_into_module(&mut m, presets::cover_mode);
     FuncRegistration::new("numeric")
         .set_into_module(&mut m, |name: &str, a: i64| Expose::numeric(name, a));
     FuncRegistration::new("list").set_into_module(&mut m, |name: &str, a: i64, item: Expose| {
