@@ -1115,17 +1115,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "rsezsp"
-version = "0.2.0"
-source = "git+https://github.com/founek2/rsezsp.git?rev=4d84220#4d84220d925567c491a0cf560623b4f31bde3345"
-dependencies = [
- "thiserror",
- "tokio",
- "tokio-serial",
- "tracing",
-]
-
-[[package]]
 name = "rumqttc"
 version = "0.25.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2195,7 +2184,6 @@ dependencies = [
  "indexmap",
  "rand 0.10.4",
  "rhai",
- "rsezsp",
  "rumqttc",
  "serde",
  "serde_json",
@@ -2213,6 +2201,19 @@ dependencies = [
  "zigbee-sim",
  "zigbee-zcl",
  "zigbee-znp",
+ "zigbee2mqtt-rs-ezsp",
+]
+
+[[package]]
+name = "zigbee2mqtt-rs-ezsp"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "40b4e02ea6c38cd220f90c430d22fd74d8a44f96a5aac25e263a8d868a7d8733"
+dependencies = [
+ "thiserror",
+ "tokio",
+ "tokio-serial",
+ "tracing",
 ]
 
 [[package]]
