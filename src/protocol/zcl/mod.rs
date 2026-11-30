@@ -11,7 +11,7 @@ mod reader;
 mod types;
 
 pub use clusters::{
-    CLUSTERS, Clusters, CustomAttribute, CustomCluster, attribute_name, cluster_name,
+    Clusters, CustomAttribute, CustomCluster, HERDSMAN, attribute_name, cluster_name,
 };
 pub use frame::{
     Frame, Header, cmd, encode_configure_reporting, encode_read, encode_write, parse_read_response,

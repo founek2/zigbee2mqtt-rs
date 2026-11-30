@@ -11,6 +11,7 @@ use crate::types::DeviceType;
 mod aqara;
 mod covers;
 mod extends;
+mod generate;
 mod legacy;
 mod lidl;
 mod lights;

@@ -11,6 +11,7 @@ mod definition;
 mod docs;
 pub mod exposes;
 mod extends;
+pub mod generate;
 mod light;
 mod model;
 mod number;

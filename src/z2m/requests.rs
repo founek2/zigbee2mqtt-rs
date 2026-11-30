@@ -168,6 +168,16 @@ impl Bridge {
                 let (from, to) = c.set_device_options(&ieee, options)?;
                 Ok(json!({"from": from, "to": to, "restart_required": false, "id": id}))
             }
+            "device/generate_external_definition" => {
+                // zigbee2mqtt: an object with `id`; the source is a zigbee2mqtt-rs device script
+                let id = str_field(p, "id").ok_or_else(|| anyhow!("Invalid payload"))?;
+                let ieee = c.resolve_device(id)?;
+                let dev = c
+                    .device(&ieee)
+                    .ok_or_else(|| anyhow!("Device '{id}' does not exist"))?;
+                let source = crate::devices::generate::generate_source(&dev);
+                Ok(json!({"id": id, "source": source}))
+            }
             "device/interview" => {
                 let id = str_field(p, "id").ok_or_else(|| anyhow!("Invalid payload"))?;
                 let ieee = c.resolve_device(id)?;

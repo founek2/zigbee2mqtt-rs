@@ -342,22 +342,46 @@ impl Bridge {
             .publish("bridge/groups", Json::Array(groups).to_string(), true);
     }
 
+    /// herdsman's cluster table, the custom clusters of the devices (by IEEE address) and the
+    /// action names, as zigbee2mqtt publishes them.
     pub fn publish_definitions(&self) {
-        // zigbee2mqtt publishes herdsman's full cluster table here; the PoC publishes its subset.
-        let clusters: Map<String, Json> = zcl::CLUSTERS
-            .iter()
-            .map(|cl| {
-                let attributes: Map<String, Json> = cl
-                    .attributes
-                    .iter()
-                    .map(|a| (a.name.to_string(), json!({"ID": a.id, "type": a.data_type, "name": a.name})))
-                    .collect();
-                (cl.name.to_string(), json!({"ID": cl.id, "name": cl.name, "attributes": attributes, "commands": {}, "commandsResponse": {}}))
-            })
-            .collect();
+        let mut custom = Map::new();
+        for d in self.controller.devices() {
+            let Some(def) = self.controller.definition_for(&d) else {
+                continue;
+            };
+            if def.custom_clusters.is_empty() {
+                continue;
+            }
+            let clusters: Map<String, Json> = def
+                .custom_clusters
+                .iter()
+                .map(|c| {
+                    let attributes: Map<String, Json> = c
+                        .attributes
+                        .iter()
+                        .map(|a| {
+                            let mut attr = json!({"name": a.name, "ID": a.id, "type": a.data_type});
+                            if let Some(m) = a.manufacturer_code {
+                                attr["manufacturerCode"] = json!(m);
+                            }
+                            (a.name.clone(), attr)
+                        })
+                        .collect();
+                    (
+                        c.name.clone(),
+                        json!({"name": c.name, "ID": c.id, "attributes": attributes,
+                               "commands": {}, "commandsResponse": {}}),
+                    )
+                })
+                .collect();
+            custom.insert(d.ieee_addr.clone(), Json::Object(clusters));
+        }
+        let h = &*zcl::HERDSMAN;
         self.bus.publish(
             "bridge/definitions",
-            json!({"clusters": clusters, "custom_clusters": {}, "actions": []}).to_string(),
+            json!({"clusters": h["clusters"], "custom_clusters": custom, "actions": h["actions"]})
+                .to_string(),
             true,
         );
     }

@@ -90,7 +90,13 @@ pub fn ias_zone_alarm(zone_type: &str, zone_attributes: Vec<String>) -> Result<E
     let both = zone_attributes.iter().any(|a| a == "alarm_1")
         && zone_attributes.iter().any(|a| a == "alarm_2");
     let mut exposes = vec![];
-    let (alarm1, alarm2) = if both {
+    let (alarm1, alarm2) = if zone_type == "generic" {
+        // every zone attribute as it is (`alarm_1` / `alarm_2` included)
+        for a in &zone_attributes {
+            exposes.push(ias_expose(a)?);
+        }
+        ("alarm_1".to_string(), "alarm_2".to_string())
+    } else if both {
         let base = ias_expose(zone_type)?;
         let desc = base.description.clone().unwrap_or_default();
         for n in ["alarm_1", "alarm_2"] {
@@ -112,9 +118,11 @@ pub fn ias_zone_alarm(zone_type: &str, zone_attributes: Vec<String>) -> Result<E
         exposes.push(ias_expose(zone_type)?);
         (zone_type.to_string(), zone_type.to_string())
     };
-    for a in &zone_attributes {
-        if a != "alarm_1" && a != "alarm_2" {
-            exposes.push(ias_expose(a)?);
+    if zone_type != "generic" {
+        for a in &zone_attributes {
+            if a != "alarm_1" && a != "alarm_2" {
+                exposes.push(ias_expose(a)?);
+            }
         }
     }
     let invert = zone_type == "contact";
