@@ -1,5 +1,6 @@
 //! The definition index (model ids, fingerprints, white labels) and its on-disk cache.
 
+use std::borrow::Cow;
 use std::path::Path;
 
 use anyhow::Result;
@@ -7,36 +8,92 @@ use serde::{Deserialize, Serialize};
 
 use crate::database::DeviceRecord;
 use crate::devices::definition::{Definition, Fingerprint, Source, WhiteLabel};
+use crate::devices::registry::loader::bundled;
 
-/// What the registry keeps of every definition without compiling its script: enough to find
-/// the definition of a device (herdsman's model index + fingerprints + white labels).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+/// Index-entry prefix of bundled scripts (`bundled:<path below devices/>`).
+pub(super) const BUNDLED_PREFIX: &str = "bundled:";
+
+/// The script file of an index entry.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum ScriptRef {
+    /// Position in [`bundled::BUNDLED`] (no copy of the name is kept).
+    Bundled(u32),
+    /// Path of a script file.
+    File(Box<str>),
+}
+
+impl ScriptRef {
+    /// The name of the script in logs and in the cache (`bundled:<path>` or the file path).
+    pub fn name(&self) -> Cow<'static, str> {
+        match self {
+            Self::Bundled(i) => bundled::BUNDLED
+                .get(*i as usize)
+                .map_or(Cow::Borrowed("bundled:?"), |(n, _)| {
+                    Cow::Owned(format!("{BUNDLED_PREFIX}{n}"))
+                }),
+            Self::File(path) => Cow::Owned(path.to_string()),
+        }
+    }
+}
+
+/// What the registry keeps in memory of every definition without compiling its script: enough
+/// to find the definition of a device (herdsman's model index + fingerprints + white labels).
+/// Vendor and description (only needed by the docs) are in [`EntryDetails`].
+#[derive(Clone, Debug, PartialEq)]
 pub struct IndexEntry {
-    /// Script file path.
-    pub file: String,
-    #[serde(default)]
+    pub script: ScriptRef,
     pub source: Source,
     /// Position of the `device(...)` call in the script.
-    pub position: usize,
-    pub model: String,
-    pub vendor: String,
-    /// The definition's `description` (the device list in `docs/devices.md`).
-    #[serde(default)]
-    pub description: String,
-    #[serde(default)]
-    pub zigbee_model: Vec<String>,
-    #[serde(default)]
-    pub fingerprint: Vec<Fingerprint>,
-    #[serde(default)]
-    pub white_label: Vec<WhiteLabel>,
+    pub position: u32,
+    pub model: Box<str>,
+    pub zigbee_model: Box<[Box<str>]>,
+    pub fingerprint: Box<[Fingerprint]>,
+    /// White labels with fingerprints (the others never replace the definition's names).
+    pub white_label: Box<[WhiteLabel]>,
+}
+
+/// Vendor and description of an index entry, kept by registries loaded with details
+/// ([`super::Registry::load_dirs_with_details`], the device list in `docs/devices.md`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct EntryDetails {
+    pub vendor: Box<str>,
+    pub description: Box<str>,
 }
 
 impl IndexEntry {
-    pub fn from_definition(file: &str, source: Source, position: usize, d: &Definition) -> Self {
+    pub(super) fn matches_zigbee_model(&self, model_id: &str) -> bool {
+        let m = model_id.to_lowercase();
+        self.zigbee_model.iter().any(|z| z.to_lowercase() == m)
+    }
+
+    /// Highest priority of a matching fingerprint.
+    pub(super) fn fingerprint_priority(&self, dev: &DeviceRecord) -> Option<i64> {
+        self.fingerprint
+            .iter()
+            .filter(|f| f.matches(dev))
+            .map(|f| f.priority)
+            .max()
+    }
+}
+
+/// A definition as the on-disk cache stores it (everything the index and the details need).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub(super) struct CachedEntry {
+    pub(super) model: String,
+    pub(super) vendor: String,
+    #[serde(default)]
+    pub(super) description: String,
+    #[serde(default)]
+    pub(super) zigbee_model: Vec<String>,
+    #[serde(default)]
+    pub(super) fingerprint: Vec<Fingerprint>,
+    #[serde(default)]
+    pub(super) white_label: Vec<WhiteLabel>,
+}
+
+impl CachedEntry {
+    pub(super) fn from_definition(d: &Definition) -> Self {
         Self {
-            file: file.into(),
-            source,
-            position,
             model: d.model.clone(),
             vendor: d.vendor.clone(),
             description: d.description.clone(),
@@ -51,18 +108,31 @@ impl IndexEntry {
         }
     }
 
-    pub(super) fn matches_zigbee_model(&self, model_id: &str) -> bool {
-        let m = model_id.to_lowercase();
-        self.zigbee_model.iter().any(|z| z.to_lowercase() == m)
-    }
-
-    /// Highest priority of a matching fingerprint.
-    pub(super) fn fingerprint_priority(&self, dev: &DeviceRecord) -> Option<i64> {
-        self.fingerprint
-            .iter()
-            .filter(|f| f.matches(dev))
-            .map(|f| f.priority)
-            .max()
+    /// The in-memory entry (`position`: of the definition in its script) and its details.
+    pub(super) fn into_entry(
+        self,
+        script: ScriptRef,
+        source: Source,
+        position: u32,
+    ) -> (IndexEntry, EntryDetails) {
+        let entry = IndexEntry {
+            script,
+            source,
+            position,
+            model: self.model.into_boxed_str(),
+            zigbee_model: self
+                .zigbee_model
+                .into_iter()
+                .map(String::into_boxed_str)
+                .collect(),
+            fingerprint: self.fingerprint.into_boxed_slice(),
+            white_label: self.white_label.into_boxed_slice(),
+        };
+        let details = EntryDetails {
+            vendor: self.vendor.into_boxed_str(),
+            description: self.description.into_boxed_str(),
+        };
+        (entry, details)
     }
 }
 
@@ -79,7 +149,7 @@ pub(super) struct CachedFile {
     pub(super) name: String,
     pub(super) size: u64,
     pub(super) modified_ns: u128,
-    pub(super) definitions: Vec<IndexEntry>,
+    pub(super) definitions: Vec<CachedEntry>,
 }
 
 /// Identifies this build, so an upgraded binary re-indexes the scripts.

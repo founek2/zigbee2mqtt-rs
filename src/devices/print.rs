@@ -49,7 +49,7 @@ pub fn print_definitions(
         // a definition matching only by fingerprint endpoints is found by its model
         let by_model = || {
             let model = options.model.as_deref()?;
-            let i = registry.index.iter().position(|e| e.model == model)?;
+            let i = registry.index.iter().position(|e| &*e.model == model)?;
             registry.definition(i)
         };
         let line = match registry.find_device(&dev).or_else(by_model) {
@@ -71,7 +71,7 @@ pub fn print_definitions(
 /// `print-definition --docs`: regenerates the device table of `docs/devices.md` below `docs_dir`
 /// from the bundled definitions and `docs/verified.yaml`.
 pub fn write_devices_docs(docs_dir: &std::path::Path) -> Result<()> {
-    let registry = Registry::load_dirs(&[(Location::Bundled, Source::Native)], None)?;
+    let registry = Registry::load_dirs_with_details(&[(Location::Bundled, Source::Native)], None)?;
     let md = super::docs::generate(docs_dir, &registry)?;
     std::fs::write(docs_dir.join("devices.md"), md)?;
     Ok(())

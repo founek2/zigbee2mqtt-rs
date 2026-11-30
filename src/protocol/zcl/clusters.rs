@@ -3,6 +3,8 @@
 
 use std::sync::LazyLock;
 
+use indexmap::IndexMap;
+use serde_json::value::RawValue;
 use serde_json::{Map, Value as Json};
 
 use super::dt;
@@ -26,29 +28,58 @@ pub struct Cluster {
 /// `bridge/definitions`.
 static HERDSMAN_JSON: &str = include_str!("herdsman_clusters.json");
 
-pub static HERDSMAN: LazyLock<Json> =
-    LazyLock::new(|| serde_json::from_str(HERDSMAN_JSON).expect("herdsman_clusters.json"));
-
-fn u16_of(v: &Json) -> Option<u16> {
-    v.as_u64().and_then(|n| u16::try_from(n).ok())
+/// The `clusters` and `actions` sections of [`HERDSMAN_JSON`] as slices of the embedded text:
+/// `bridge/definitions` is spliced together from them, nothing of the (large) table is parsed
+/// into a [`Json`] tree and kept.
+#[derive(serde::Deserialize)]
+pub struct HerdsmanRaw {
+    #[serde(borrow)]
+    pub clusters: &'static RawValue,
+    #[serde(borrow)]
+    pub actions: &'static RawValue,
 }
 
-fn parse_cluster(name: &str, c: &Json) -> Option<Cluster> {
-    let attributes = c["attributes"]
-        .as_object()?
-        .iter()
+pub static HERDSMAN: LazyLock<HerdsmanRaw> =
+    LazyLock::new(|| serde_json::from_str(HERDSMAN_JSON).expect("herdsman_clusters.json"));
+
+/// The fields of a herdsman cluster the codec needs (commands etc. are skipped).
+#[derive(serde::Deserialize)]
+struct RawCluster {
+    #[serde(rename = "ID")]
+    id: Option<u64>,
+    attributes: Option<IndexMap<String, RawAttribute>>,
+}
+
+#[derive(serde::Deserialize)]
+struct RawAttribute {
+    #[serde(rename = "ID")]
+    id: Option<u64>,
+    #[serde(rename = "type")]
+    data_type: Option<u64>,
+    #[serde(rename = "manufacturerCode")]
+    manufacturer_code: Option<u64>,
+}
+
+fn u16_of(v: Option<u64>) -> Option<u16> {
+    v.and_then(|n| u16::try_from(n).ok())
+}
+
+fn parse_cluster(name: String, c: RawCluster) -> Option<Cluster> {
+    let attributes = c
+        .attributes?
+        .into_iter()
         .filter_map(|(name, a)| {
             Some(Attribute {
-                id: u16_of(&a["ID"])?,
-                name: name.clone(),
-                data_type: a["type"].as_u64().and_then(|t| u8::try_from(t).ok())?,
-                manufacturer_code: u16_of(&a["manufacturerCode"]),
+                id: u16_of(a.id)?,
+                name,
+                data_type: a.data_type.and_then(|t| u8::try_from(t).ok())?,
+                manufacturer_code: u16_of(a.manufacturer_code),
             })
         })
         .collect();
     Some(Cluster {
-        id: u16_of(&c["ID"])?,
-        name: name.to_string(),
+        id: u16_of(c.id)?,
+        name,
         attributes,
     })
 }
@@ -56,10 +87,13 @@ fn parse_cluster(name: &str, c: &Json) -> Option<Cluster> {
 /// The cluster table: zigbee-herdsman's clusters plus `manuSpecificLumi` (a herdsman-converters
 /// custom cluster used by the Lumi converters).
 pub static CLUSTERS: LazyLock<Vec<Cluster>> = LazyLock::new(|| {
-    let mut clusters: Vec<Cluster> = HERDSMAN["clusters"]
-        .as_object()
-        .map(|m| m.iter().filter_map(|(n, c)| parse_cluster(n, c)).collect())
-        .unwrap_or_default();
+    // typed and in file order (the first of two clusters / attributes sharing an ID wins)
+    let raw: IndexMap<String, RawCluster> =
+        serde_json::from_str(HERDSMAN.clusters.get()).expect("herdsman_clusters.json clusters");
+    let mut clusters: Vec<Cluster> = raw
+        .into_iter()
+        .filter_map(|(n, c)| parse_cluster(n, c))
+        .collect();
     clusters.push(Cluster {
         id: 0xfcc0,
         name: "manuSpecificLumi".into(),
@@ -272,5 +306,42 @@ mod tests {
         // the first of attributes sharing an ID, as herdsman
         assert_eq!(attribute_name(0x0702, 786), "alternativeUnitOfMeasure");
         assert_eq!(cluster_name(0x7777), "30583");
+    }
+
+    /// The typed table holds every cluster / attribute of the JSON in file order (the table was
+    /// read from a parsed `Json` tree before).
+    #[test]
+    fn typed_table_matches_json() {
+        let table: Json = serde_json::from_str(HERDSMAN_JSON).expect("table");
+        let u16_at = |v: &Json| v.as_u64().and_then(|n| u16::try_from(n).ok());
+        type Attr = (u16, String, u8, Option<u16>);
+        let expected: Vec<(u16, String, Vec<Attr>)> = table["clusters"]
+            .as_object()
+            .expect("clusters")
+            .iter()
+            .filter_map(|(n, c)| {
+                let attrs = c["attributes"].as_object()?.iter().filter_map(|(an, a)| {
+                    Some((
+                        u16_at(&a["ID"])?,
+                        an.clone(),
+                        u8::try_from(a["type"].as_u64()?).ok()?,
+                        u16_at(&a["manufacturerCode"]),
+                    ))
+                });
+                Some((u16_at(&c["ID"])?, n.clone(), attrs.collect()))
+            })
+            .collect();
+        let actual: Vec<_> = CLUSTERS[..CLUSTERS.len() - 1]
+            .iter()
+            .map(|c| {
+                let attrs = c
+                    .attributes
+                    .iter()
+                    .map(|a| (a.id, a.name.clone(), a.data_type, a.manufacturer_code));
+                (c.id, c.name.clone(), attrs.collect::<Vec<_>>())
+            })
+            .collect();
+        assert!(expected.len() > 100);
+        assert!(actual == expected, "cluster table differs");
     }
 }

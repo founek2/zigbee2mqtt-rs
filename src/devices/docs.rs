@@ -57,24 +57,30 @@ fn page_name(model: &str) -> String {
 
 /// One device per definition (white labels are part of their definition), in table order: vendor,
 /// then model, ignoring case.
-fn rows(registry: &Registry) -> Vec<Row> {
+fn rows(registry: &Registry) -> Result<Vec<Row>> {
     let mut rows: Vec<Row> = registry
         .index
         .iter()
-        .map(|e| Row {
-            vendor: e.vendor.clone(),
-            model: e.model.clone(),
-            description: e.description.clone(),
+        .enumerate()
+        .map(|(i, e)| {
+            let d = registry.details(i).context(
+                "the device table needs a registry loaded with details (load_dirs_with_details)",
+            )?;
+            Ok(Row {
+                vendor: d.vendor.to_string(),
+                model: e.model.to_string(),
+                description: d.description.to_string(),
+            })
         })
-        .collect();
+        .collect::<Result<_>>()?;
     rows.sort_by_cached_key(|r| (r.vendor.to_lowercase(), r.model.to_lowercase()));
-    rows
+    Ok(rows)
 }
 
 /// The markdown table of the devices; every device needs its curated columns, and every curated
 /// entry a device.
 pub fn device_table(registry: &Registry, curated: &CuratedColumns) -> Result<String> {
-    let rows = rows(registry);
+    let rows = rows(registry)?;
     let mut table =
         String::from("| Device | State | Verified | Date |\n| --- | :---: | --- | --- |\n");
     let mut missing = vec![];

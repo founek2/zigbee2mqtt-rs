@@ -385,13 +385,8 @@ impl Bridge {
                 .collect();
             custom.insert(d.ieee_addr.clone(), Json::Object(clusters));
         }
-        let h = &*zcl::HERDSMAN;
-        self.bus.publish(
-            "bridge/definitions",
-            json!({"clusters": h["clusters"], "custom_clusters": custom, "actions": h["actions"]})
-                .to_string(),
-            true,
-        );
+        self.bus
+            .publish("bridge/definitions", definitions_payload(&custom), true);
     }
 
     pub fn publish_extensions(&self) {
@@ -406,5 +401,49 @@ impl Bridge {
         self.publish_groups();
         self.publish_definitions();
         self.publish_extensions();
+    }
+}
+
+/// The `bridge/definitions` payload: herdsman's cluster table and action names spliced in as
+/// the embedded JSON text (no copy of the large table is parsed / built per publish).
+fn definitions_payload(custom: &Map<String, Json>) -> String {
+    let h = &*zcl::HERDSMAN;
+    let custom = serde_json::to_string(custom).unwrap_or_else(|_| "{}".into());
+    let (clusters, actions) = (h.clusters.get(), h.actions.get());
+    let mut out = String::with_capacity(clusters.len() + custom.len() + actions.len() + 48);
+    out.push_str(r#"{"clusters":"#);
+    out.push_str(clusters);
+    out.push_str(r#","custom_clusters":"#);
+    out.push_str(&custom);
+    out.push_str(r#","actions":"#);
+    out.push_str(actions);
+    out.push('}');
+    out
+}
+
+#[cfg(test)]
+mod definitions_tests {
+    use super::*;
+
+    /// The spliced payload is byte for byte what serializing the parsed table gives (the
+    /// payload zigbee2mqtt-rs published before, over MQTT and the WebSocket alike).
+    #[test]
+    fn definitions_payload_matches_serialized_table() {
+        let table: Json =
+            serde_json::from_str(include_str!("../protocol/zcl/herdsman_clusters.json"))
+                .expect("table");
+        let mut custom = Map::new();
+        custom.insert(
+            "0x00158d0001".into(),
+            json!({"manuSpecificX": {"name": "manuSpecificX", "ID": 64704,
+                "attributes": {"mode": {"name": "mode", "ID": 9, "type": 32, "manufacturerCode": 4447}},
+                "commands": {}, "commandsResponse": {}}}),
+        );
+        for custom in [Map::new(), custom] {
+            let expected = json!({"clusters": table["clusters"], "custom_clusters": custom,
+                                  "actions": table["actions"]})
+            .to_string();
+            assert!(definitions_payload(&custom) == expected, "payload differs");
+        }
     }
 }

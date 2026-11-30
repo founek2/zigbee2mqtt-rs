@@ -496,7 +496,10 @@ async fn dump_discovery_for_comparison() {
     for (i, entry) in registry.index.iter().enumerate() {
         let (model_id, manufacturer) = match (entry.zigbee_model.first(), entry.fingerprint.first())
         {
-            (Some(m), _) => (m.clone(), entry.vendor.clone()),
+            (Some(m), _) => (
+                m.to_string(),
+                registry.details(i).expect("details").vendor.to_string(),
+            ),
             (None, Some(f)) => (
                 f.model_id.clone().unwrap_or_default(),
                 f.manufacturer_name.clone().unwrap_or_default(),

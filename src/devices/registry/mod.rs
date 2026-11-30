@@ -3,7 +3,7 @@
 mod index;
 mod loader;
 
-pub use index::IndexEntry;
+pub use index::{EntryDetails, IndexEntry, ScriptRef};
 #[cfg(test)]
 pub use loader::bundled;
 pub use loader::{Location, rhai_files};
@@ -43,9 +43,11 @@ pub struct Registry {
     store: Arc<DeviceStore>,
     collector: script::Collector,
     pub index: Vec<IndexEntry>,
-    /// lower case modelID -> index entries listing it (zigbee model or fingerprint)
-    by_model: HashMap<String, Vec<usize>>,
-    loaded: Mutex<HashMap<String, LoadedFile>>,
+    /// Vendor and description per index entry, when loaded with details
+    details: Option<Vec<EntryDetails>>,
+    /// `(lower case modelID, index entry listing it)` (zigbee model or fingerprint), sorted
+    by_model: Vec<(Box<str>, u32)>,
+    loaded: Mutex<HashMap<ScriptRef, LoadedFile>>,
     /// `(entry, white label)` -> definition with the white label's model / vendor / description
     white_labels: Mutex<HashMap<(usize, usize), Arc<Definition>>>,
     /// IEEE address -> generated source and definition of a device without a definition
@@ -59,7 +61,7 @@ pub struct Registry {
 impl Registry {
     fn cached_for_tests(location: Location, name: &str) -> Self {
         let cache = std::env::temp_dir().join(format!("zigbee2mqtt-rs-test-index-{name}.json"));
-        Self::load_dirs(&[(location, crate::devices::Source::Native)], Some(&cache))
+        Self::load_dirs_with_details(&[(location, crate::devices::Source::Native)], Some(&cache))
             .expect("device definitions load")
     }
 
@@ -82,6 +84,22 @@ impl Registry {
 }
 
 impl Registry {
+    /// Vendor and description of index entry `i` (`None` unless loaded with details, see
+    /// [`Self::load_dirs_with_details`]).
+    pub fn details(&self, i: usize) -> Option<&EntryDetails> {
+        self.details.as_ref()?.get(i)
+    }
+
+    /// Index entries listing `model_id` (lower case) as zigbee model or in a fingerprint.
+    fn candidates(&self, model_id: &str) -> impl Iterator<Item = usize> + '_ {
+        let m = model_id.to_lowercase();
+        let start = self.by_model.partition_point(|(k, _)| **k < *m);
+        self.by_model[start..]
+            .iter()
+            .take_while(move |(k, _)| **k == *m)
+            .map(|(_, i)| *i as usize)
+    }
+
     /// Converter state per device (herdsman `globalStore`).
     pub fn store(&self) -> &DeviceStore {
         &self.store
@@ -93,12 +111,15 @@ impl Registry {
     /// description. Only the matched definition's script is compiled.
     pub fn find_device(&self, dev: &DeviceRecord) -> Option<Arc<Definition>> {
         let model_id = dev.model_id.as_deref()?;
-        let candidates = self.by_model.get(&model_id.to_lowercase())?;
+        let candidates: Vec<usize> = self.candidates(model_id).collect();
+        if candidates.is_empty() {
+            return None;
+        }
         let index = if candidates.len() == 1 && !self.index[candidates[0]].zigbee_model.is_empty() {
             Some(candidates[0])
         } else {
             let mut best: Option<(i64, usize)> = None;
-            for &i in candidates {
+            for &i in &candidates {
                 if let Some(p) = self.index[i].fingerprint_priority(dev)
                     && best.is_none_or(|(bp, _)| p > bp)
                 {

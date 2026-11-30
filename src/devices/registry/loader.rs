@@ -8,7 +8,9 @@ use anyhow::{Context, Result};
 
 use crate::devices::definition::{Definition, Source};
 use crate::devices::registry::Registry;
-use crate::devices::registry::index::{CachedFile, IndexCache, IndexEntry, build_id, file_stamp};
+use crate::devices::registry::index::{
+    CachedEntry, CachedFile, IndexCache, ScriptRef, build_id, file_stamp,
+};
 use crate::devices::{DeviceStore, script};
 
 /// Device definitions compiled into the binary from `devices/` (see `build.rs`).
@@ -34,9 +36,6 @@ pub fn rhai_files(dir: &Path) -> Result<Vec<PathBuf>> {
     Ok(files)
 }
 
-/// Index-entry prefix of bundled scripts (`bundled:<path below devices/>`).
-const BUNDLED_PREFIX: &str = "bundled:";
-
 /// Where the scripts of a definition set are read from.
 #[derive(Clone, Copy, Debug)]
 pub enum Location<'a> {
@@ -56,21 +55,40 @@ impl Registry {
     /// Indexes several definition sets (directories or the bundled scripts; an external
     /// directory may be missing). Earlier sets win when definitions match the same device
     /// (external before native, like zigbee-herdsman's external definitions). Scripts unchanged
-    /// since they were written to `cache` are not evaluated at all.
+    /// since they were written to `cache` are not evaluated at all. Vendors and descriptions are
+    /// not kept (see [`Self::load_dirs_with_details`]).
     pub fn load_dirs(dirs: &[(Location, Source)], cache: Option<&Path>) -> Result<Self> {
+        Self::load(dirs, cache, false)
+    }
+
+    /// [`Self::load_dirs`] keeping the vendor and description of every definition
+    /// ([`Self::details`]), for the device list of the docs.
+    pub fn load_dirs_with_details(
+        dirs: &[(Location, Source)],
+        cache: Option<&Path>,
+    ) -> Result<Self> {
+        Self::load(dirs, cache, true)
+    }
+
+    fn load(dirs: &[(Location, Source)], cache: Option<&Path>, keep_details: bool) -> Result<Self> {
         let store = Arc::new(DeviceStore::default());
         let (engine, collector) = script::engine(store.clone());
         let engine = Arc::new(engine);
         let build = build_id();
-        let old: IndexCache = cache
+        // by name; entries are moved out of it (no second copy of the cached index)
+        let mut old: HashMap<String, CachedFile> = cache
             .and_then(|c| std::fs::read(c).ok())
             .and_then(|b| serde_json::from_slice::<IndexCache>(&b).ok())
             .filter(|c| c.build == build)
+            .map(|c| c.files.into_iter().map(|f| (f.name.clone(), f)).collect())
             .unwrap_or_default();
-        let (mut index, mut cached_files, mut from_cache) = (vec![], vec![], 0);
+        let old_files = old.len();
+        // (script, its source, cached form of its definitions)
+        let mut indexed: Vec<(ScriptRef, Source, CachedFile)> = vec![];
+        let mut from_cache = 0;
         for (location, source) in dirs {
-            // (index key, size, modification time, script text for bundled ones)
-            let mut scripts: Vec<(String, u64, u128, Option<&'static str>)> = vec![];
+            // (script, size, modification time, script text for bundled ones)
+            let mut scripts: Vec<(ScriptRef, u64, u128, Option<&'static str>)> = vec![];
             let what = match location {
                 Location::Dir(dir) => {
                     // external definitions are optional: a missing directory just means there are none
@@ -83,106 +101,95 @@ impl Registry {
                     }
                     for path in rhai_files(dir)? {
                         let (size, modified_ns) = file_stamp(&path)?;
-                        scripts.push((
-                            path.to_string_lossy().into_owned(),
-                            size,
-                            modified_ns,
-                            None,
-                        ));
+                        let path = path.to_string_lossy().into_owned().into_boxed_str();
+                        scripts.push((ScriptRef::File(path), size, modified_ns, None));
                     }
                     dir.display().to_string()
                 }
                 Location::Bundled => {
-                    for (name, text) in bundled::BUNDLED {
+                    for (i, (_, text)) in bundled::BUNDLED.iter().enumerate() {
                         // the build id of the cache covers changes of bundled scripts
-                        scripts.push((
-                            format!("{BUNDLED_PREFIX}{name}"),
-                            text.len() as u64,
-                            0,
-                            Some(*text),
-                        ));
+                        let i = u32::try_from(i).context("too many bundled scripts")?;
+                        scripts.push((ScriptRef::Bundled(i), text.len() as u64, 0, Some(*text)));
                     }
                     "the binary (bundled)".to_string()
                 }
             };
-            let before = index.len();
+            let before: usize = indexed.iter().map(|(_, _, f)| f.definitions.len()).sum();
             let count = scripts.len();
-            for (name, size, modified_ns, text) in scripts {
+            for (script, size, modified_ns, text) in scripts {
+                let name = script.name().into_owned();
                 let cached = old
-                    .files
-                    .iter()
-                    .find(|f| f.name == name && f.size == size && f.modified_ns == modified_ns);
-                let entries: Vec<IndexEntry> = match cached {
+                    .remove(&name)
+                    .filter(|f| f.size == size && f.modified_ns == modified_ns);
+                let file = match cached {
                     Some(f) => {
                         from_cache += 1;
-                        f.definitions
-                            .iter()
-                            .cloned()
-                            .map(|e| IndexEntry {
-                                source: *source,
-                                ..e
-                            })
-                            .collect()
+                        f
                     }
                     None => {
                         let defs = match text {
                             Some(text) => script::load_source(&engine, &collector, &name, text)?,
                             None => script::load_file(&engine, &collector, Path::new(&name))?,
                         };
-                        defs.iter()
-                            .enumerate()
-                            .map(|(i, d)| IndexEntry::from_definition(&name, *source, i, d))
-                            .collect()
+                        CachedFile {
+                            definitions: defs.iter().map(CachedEntry::from_definition).collect(),
+                            name,
+                            size,
+                            modified_ns,
+                        }
                     }
                 };
-                cached_files.push(CachedFile {
-                    name,
-                    size,
-                    modified_ns,
-                    definitions: entries.clone(),
-                });
-                index.extend(entries);
+                indexed.push((script, *source, file));
             }
+            let after: usize = indexed.iter().map(|(_, _, f)| f.definitions.len()).sum();
             tracing::info!(
                 "Indexed {} {} device definition(s) from {count} script(s) in {what}",
-                index.len() - before,
+                after - before,
                 source.as_str()
             );
         }
+        drop(old);
         if let Some(cache) = cache
-            && (from_cache != cached_files.len() || old.files.len() != cached_files.len())
+            && (from_cache != indexed.len() || old_files != indexed.len())
         {
-            let new = IndexCache {
-                build,
-                files: cached_files,
-            };
-            let tmp = cache.with_extension("json.tmp");
-            if let Err(e) = serde_json::to_vec(&new)
-                .map_err(anyhow::Error::from)
-                .and_then(|b| Ok(std::fs::write(&tmp, b)?))
-                .and_then(|()| Ok(std::fs::rename(&tmp, cache)?))
-            {
-                tracing::warn!("Could not write {}: {e:#}", cache.display());
-            }
+            write_cache(cache, build, &indexed);
         }
-        let mut by_model: HashMap<String, Vec<usize>> = HashMap::new();
-        for (i, e) in index.iter().enumerate() {
-            let models = e
-                .zigbee_model
-                .iter()
-                .chain(e.fingerprint.iter().filter_map(|f| f.model_id.as_ref()));
-            for m in models {
-                let list = by_model.entry(m.to_lowercase()).or_default();
-                if !list.contains(&i) {
-                    list.push(i);
+        let total = indexed.iter().map(|(_, _, f)| f.definitions.len()).sum();
+        let mut index = Vec::with_capacity(total);
+        let mut details = Vec::with_capacity(if keep_details { total } else { 0 });
+        for (script, source, file) in indexed {
+            for (position, entry) in file.definitions.into_iter().enumerate() {
+                let position = u32::try_from(position).context("too many definitions")?;
+                let (entry, d) = entry.into_entry(script.clone(), source, position);
+                index.push(entry);
+                if keep_details {
+                    details.push(d);
                 }
             }
         }
+        // lower case modelID -> index entries listing it, sorted (by model, then index)
+        let mut by_model: Vec<(Box<str>, u32)> = vec![];
+        for (i, e) in index.iter().enumerate() {
+            let i = u32::try_from(i).context("too many definitions")?;
+            let models = e
+                .zigbee_model
+                .iter()
+                .map(AsRef::as_ref)
+                .chain(e.fingerprint.iter().filter_map(|f| f.model_id.as_deref()));
+            for m in models {
+                by_model.push((m.to_lowercase().into_boxed_str(), i));
+            }
+        }
+        by_model.sort_unstable();
+        by_model.dedup();
+        by_model.shrink_to_fit();
         Ok(Self {
             engine,
             store,
             collector,
             index,
+            details: keep_details.then_some(details),
             by_model,
             loaded: Mutex::default(),
             white_labels: Mutex::default(),
@@ -204,23 +211,25 @@ impl Registry {
     pub(in crate::devices) fn definition(&self, i: usize) -> Option<Arc<Definition>> {
         let entry = &self.index[i];
         let mut loaded = self.loaded.lock().expect("poisoned");
-        let file = loaded.entry(entry.file.clone()).or_insert_with(|| {
-            let loaded = match entry.file.strip_prefix(BUNDLED_PREFIX) {
-                Some(name) => match bundled::BUNDLED.iter().find(|(n, _)| *n == name) {
+        let file = loaded.entry(entry.script.clone()).or_insert_with(|| {
+            let name = entry.script.name();
+            let loaded = match &entry.script {
+                ScriptRef::Bundled(b) => match bundled::BUNDLED.get(*b as usize) {
                     Some((_, text)) => {
-                        script::load_source(&self.engine, &self.collector, &entry.file, text)
+                        script::load_source(&self.engine, &self.collector, &name, text)
                     }
                     None => Err(anyhow::anyhow!("bundled definition {name} not found")),
                 },
-                None => script::load_file(&self.engine, &self.collector, Path::new(&entry.file)),
+                ScriptRef::File(path) => {
+                    script::load_file(&self.engine, &self.collector, Path::new(path.as_ref()))
+                }
             };
             match loaded {
                 Ok(defs) => {
                     tracing::info!(
-                        "Loaded {} {} device definition(s) from {}",
+                        "Loaded {} {} device definition(s) from {name}",
                         defs.len(),
                         entry.source.as_str(),
-                        entry.file
                     );
                     Some(Arc::new(
                         defs.into_iter()
@@ -234,21 +243,39 @@ impl Registry {
                     ))
                 }
                 Err(e) => {
-                    tracing::error!(
-                        "Failed to load device definitions from {}: {e:#}",
-                        entry.file
-                    );
+                    tracing::error!("Failed to load device definitions from {name}: {e:#}");
                     None
                 }
             }
         });
-        let def = file.as_ref()?.get(entry.position).cloned();
-        if def.as_ref().is_some_and(|d| d.model != entry.model) {
+        let def = file.as_ref()?.get(entry.position as usize).cloned();
+        if def.as_ref().is_some_and(|d| *d.model != *entry.model) {
             tracing::warn!(
                 "{} changed since it was indexed, restart to re-index",
-                entry.file
+                entry.script.name()
             );
         }
         def
+    }
+}
+
+/// Writes the index cache (atomically: a temporary file renamed over it).
+fn write_cache(cache: &Path, build: String, indexed: &[(ScriptRef, Source, CachedFile)]) {
+    #[derive(serde::Serialize)]
+    struct Out<'a> {
+        build: String,
+        files: Vec<&'a CachedFile>,
+    }
+    let out = Out {
+        build,
+        files: indexed.iter().map(|(_, _, f)| f).collect(),
+    };
+    let tmp = cache.with_extension("json.tmp");
+    if let Err(e) = serde_json::to_vec(&out)
+        .map_err(anyhow::Error::from)
+        .and_then(|b| Ok(std::fs::write(&tmp, b)?))
+        .and_then(|()| Ok(std::fs::rename(&tmp, cache)?))
+    {
+        tracing::warn!("Could not write {}: {e:#}", cache.display());
     }
 }

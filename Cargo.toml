@@ -1,6 +1,6 @@
 [package]
 name = "zigbee2mqtt-rs"
-version = "0.6.1"
+version = "0.6.2"
 edition = "2024"
 default-run = "zigbee2mqtt-rs"
 authors = ["Martin Skalický"]
@@ -32,17 +32,26 @@ chrono = "0.4.45"
 flate2 = "1.1.11"
 futures = "0.3.34"
 hex = "0.4.3"
-indexmap = "2.14.2"
+indexmap = { version = "2.14.2", features = ["serde"] }
 rand = "0.10.4"
 rhai = { version = "1.27.0", features = ["sync", "serde", "no_custom_syntax"] }
 zigbee2mqtt-rs-ezsp = { version = "0.2.0" }
 rumqttc = { version = "0.25.1", default-features = false }
 serde = { version = "1.0.229", features = ["derive"] }
-serde_json = { version = "1.0.154", features = ["preserve_order"] }
+serde_json = { version = "1.0.154", features = ["preserve_order", "raw_value"] }
 serde_yaml = "0.9.34"
 sha2 = "0.11.2"
 thiserror = "2.0.21"
-tokio = { version = "1.54.1", features = ["full"] }
+tokio = { version = "1.54.1", features = [
+    "rt-multi-thread",
+    "macros",
+    "sync",
+    "time",
+    "signal",
+    "net",
+    "io-util",
+    "fs",
+] }
 tokio-serial = "5.5.0"
 tower-http = { version = "0.7.1", features = ["fs"] }
 tracing = "0.1.44"

@@ -183,7 +183,7 @@ fn shelly_cover_tilt_option() {
     let def = reg
         .index
         .iter()
-        .position(|e| e.model == "S4SW-002P16EU-COVER")
+        .position(|e| &*e.model == "S4SW-002P16EU-COVER")
         .and_then(|i| reg.definition(i))
         .expect("S4SW-002P16EU-COVER");
     let dev = shelly_device("2PM", "0x8c65a3fffe000099");
