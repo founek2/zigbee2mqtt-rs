@@ -16,7 +16,15 @@ function wrapAll(obj, prefix) {
     if (typeof f !== "function") continue;
     obj[k] = function (...args) {
       const r = f.apply(this, args);
-      if (r && typeof r === "object") Object.defineProperty(r, "__call", { value: { name: prefix + k, args }, enumerable: false, configurable: true });
+      if (r && typeof r === "object") {
+        Object.defineProperty(r, "__call", { value: { name: prefix + k, args }, enumerable: false, configurable: true });
+        // what the call returned: a wrapper changing it afterwards (local extends replacing the
+        // exposes / converters of an m.* result) makes the recorded call wrong
+        const snap = {};
+        for (const f of ["exposes", "fromZigbee", "toZigbee", "configure", "onEvent", "options"]) snap[f] = Array.isArray(r[f]) ? [...r[f]] : r[f];
+        snap.meta = JSON.stringify(r.meta ?? null);
+        Object.defineProperty(r, "__snap", { value: snap, enumerable: false, configurable: true });
+      }
       return r;
     };
   }
@@ -54,9 +62,43 @@ function ser(v) {
   return v;
 }
 
-const defs = require(path.join(pkg, "dist/devices/tuya.js")).definitions;
+// vendor libraries' modern extend objects (lumi.lumiModernExtend, ...): named by their call
+const fs = require("fs");
+for (const f of fs.readdirSync(path.join(pkg, "dist/lib")).filter((f) => f.endsWith(".js"))) {
+  let mod;
+  try { mod = lib(`lib/${f}`); } catch (e) { continue; }
+  const name = f.replace(/\.js$/, "");
+  if (name === "tuya" || name === "modernExtend") continue;
+  for (const [k, v] of Object.entries(mod)) {
+    if (v && typeof v === "object" && /[mM]odernExtend$|Extend$/.test(k) && !Array.isArray(v)) wrapAll(v, `${name}.`);
+  }
+}
+
+// DUMP_FILES=all: every device file (each definition gets its `file`); default devices/tuya.js
+const files = process.env.DUMP_FILES === "all"
+  ? fs.readdirSync(path.join(pkg, "dist/devices")).filter((f) => f.endsWith(".js") && f !== "index.js")
+  : ["tuya.js"];
+const defs = [];
+for (const f of files) {
+  let ds;
+  try { ds = require(path.join(pkg, "dist/devices", f)).definitions || []; } catch (e) { continue; }
+  for (const d of ds) defs.push([f, d]);
+}
+/// Whether an extend was changed after its recorded call returned.
+function mutated(e) {
+  const snap = e.__snap;
+  if (!snap) return false;
+  for (const f of ["exposes", "fromZigbee", "toZigbee", "configure", "onEvent", "options"]) {
+    const a = snap[f], b = e[f];
+    if (Array.isArray(a) !== Array.isArray(b)) return true;
+    if (Array.isArray(a) && (a.length !== b.length || a.some((x, i) => x !== b[i]))) return true;
+    if (!Array.isArray(a) && a !== b) return true;
+  }
+  return snap.meta !== JSON.stringify(e.meta ?? null);
+}
+
 const out = [];
-for (const d of defs) {
+for (const [file, d] of defs) {
   let prepared;
   try { prepared = hc.prepareDefinition(d); } catch (e) { prepared = null; }
   let exposes = null;
@@ -71,7 +113,7 @@ for (const d of defs) {
     (d.extend ?? []).some((e) => e.__call && (/^tuya\.dp/.test(e.__call.name) || (e.__call.name === "tuya.tuyaBase" && e.__call.args[0]?.dp))) ||
     (d.fingerprint ?? []).some((f) => f.modelID === "TS0601");
   out.push({
-    model: d.model, kind, dp, vendor: d.vendor, description: d.description,
+    model: d.model, file, kind, dp, vendor: d.vendor, description: d.description,
     zigbee_model: d.zigbeeModel ?? [], fingerprint: d.fingerprint ?? [],
     white_label: (d.whiteLabel ?? []).map((w) => ({ vendor: w.vendor, model: w.model, description: w.description, fingerprint: w.fingerprint })),
     ota: !!(prepared && prepared.ota),
@@ -80,7 +122,7 @@ for (const d of defs) {
     exposes,
     from_zigbee: (d.fromZigbee ?? []).map(conv),
     to_zigbee: (d.toZigbee ?? []).map(conv),
-    extend: (d.extend ?? []).map((e) => (e.__call ? { name: e.__call.name, args: ser(e.__call.args) } : { name: "UNKNOWN" })),
+    extend: (d.extend ?? []).map((e) => (e.__call ? (mutated(e) ? { name: `MUTATED ${e.__call.name}` } : { name: e.__call.name, args: ser(e.__call.args) }) : { name: "UNKNOWN" })),
     configure: d.configure ? (Array.isArray(d.configure) ? d.configure.map(String) : d.configure.toString()) : null,
     on_event: d.onEvent ? String(d.onEvent) : null,
     options: d.options ? d.options.map((o) => JSON.parse(JSON.stringify(o))) : null,

@@ -1,0 +1,61 @@
+// AVATTO TRV60_thermostat — Screen thermostatic radiator valve
+// Port of the zigbee-herdsman-converters definition (src/devices/avatto.ts, "TRV60_thermostat").
+
+device(#{
+    fingerprint: [
+        #{ model_id: "TS0601", manufacturer_name: "_TZE284_ty5neqqo" },
+    ],
+    model: "TRV60_thermostat",
+    vendor: "AVATTO",
+    description: "Screen thermostatic radiator valve",
+
+    exposes: [
+        e::enum_("mode", access::STATE_SET, ["auto", "manual"]).with_description("Mode"),
+        e::enum_("work_state", access::STATE_SET, ["opened", "closed"]).with_description("Work state"),
+        e::child_lock(),
+        e::battery(),
+        e::binary("window_detection", access::ALL, true, false).with_description("Enables/disables window detection on the device").with_category("config"),
+        e::climate().with_setpoint("current_heating_setpoint", 5, 35, 0.5, access::STATE_SET).with_local_temperature(access::STATE, "Current temperature measured on the device").with_local_temperature_calibration(-3, 3, 1, access::STATE_SET),
+        e::numeric("fault", access::STATE).with_description("Raw fault code"),
+        e::binary("frost_protection", access::STATE_SET, "ON", "OFF").with_description("When the room temperature is lower than 5 ℃, the valve opens; when the temperature rises to 8 ℃, the valve closes."),
+        e::binary("scale_protection", access::STATE_SET, "ON", "OFF"),
+        e::numeric("valve_volume", access::STATE).with_description("The current percentage of valve flow rate."),
+        e::numeric("humidity", access::STATE).with_description("The percentage of humidity collected after adding an external temperature and humidity sensor."),
+        e::binary("out_door_sensor1", access::STATE, "ON", "OFF").with_description("The on-off status of the door magnet after adding the first external door magnet sensor."),
+        e::binary("out_door_sensor2", access::STATE, "ON", "OFF").with_description("The on-off status of the door magnet after adding the second external door magnet sensor."),
+        e::binary("out_door_sensor3", access::STATE, "ON", "OFF").with_description("The on-off status of the door magnet after adding the third external door magnet sensor."),
+        e::numeric("out_temperature", access::STATE).with_description("The percentage of temperature collected after adding an external temperature and humidity sensor."),
+        e::enum_("screen_orientation", access::STATE_SET, ["normal", "inverted"]).with_description("Screen orientation"),
+    ],
+
+    extend: [
+        tuya::base(#{ force_time_updates: true }),
+        tuya::datapoints([
+            [2, "mode", #{ lookup: #{ "auto": tuya::enum_(0), "manual": tuya::enum_(1) } }],
+            [3, "work_state", #{ lookup: #{ "opened": tuya::enum_(0), "closed": tuya::enum_(1) } }],
+            [5, "local_temperature", "divideBy10"],
+            [6, "battery", "raw"],
+            [7, "child_lock", "lockUnlock"],
+            [14, "window_detection", "onOff"],
+            [28, "schedule_monday", #{ schedule_day: 1, transitions: 4 }],
+            [29, "schedule_tuesday", #{ schedule_day: 2, transitions: 4 }],
+            [30, "schedule_wednesday", #{ schedule_day: 3, transitions: 4 }],
+            [31, "schedule_thursday", #{ schedule_day: 4, transitions: 4 }],
+            [32, "schedule_friday", #{ schedule_day: 5, transitions: 4 }],
+            [33, "schedule_saturday", #{ schedule_day: 6, transitions: 4 }],
+            [34, "schedule_sunday", #{ schedule_day: 7, transitions: 4 }],
+            [35, "fault", "errorOrBatteryLow"],
+            [36, "frost_protection", "onOff"],
+            [36, "scale_protection", "onOff"],
+            [47, "local_temperature_calibration", "divideBy10"],
+            [101, "valve_volume", "raw"],
+            [102, "humidity", "raw"],
+            [103, "out_door_sensor1", "onOff"],
+            [106, "out_door_sensor2", "onOff"],
+            [107, "out_door_sensor3", "onOff"],
+            [109, "out_temperature", "divideBy10"],
+            [117, "screen_orientation", #{ lookup: #{ "normal": tuya::enum_(0), "inverted": tuya::enum_(1) } }],
+            [123, "current_heating_setpoint", "divideBy10"],
+        ]),
+    ],
+});

@@ -250,6 +250,8 @@ pub fn light(args: &LightArgs) -> Extend {
         from_zigbee.push(fz_brightness());
     }
     let names = args.endpoint_names.as_deref();
+    // exposeEndpoints(baseLightExpose) first: features added afterwards inherit the endpoint
+    let mut lights = expose_endpoints(light, names);
     let mut onoff = if args.brightness {
         tz_light_onoff_brightness_when(lm, args.move_disable_when.clone(), false)
     } else {
@@ -271,19 +273,22 @@ pub fn light(args: &LightArgs) -> Extend {
         to_zigbee.extend([tz_color_mode(), tz_color_options()]);
     }
     if let Some((range, startup)) = args.color_temp {
-        light = light.with_color_temp(range);
+        lights = lights.into_iter().map(|l| l.with_color_temp(range)).collect();
         to_zigbee.extend([tz_colortemp_move(), tz_colortemp_step()]);
         if startup {
             to_zigbee.push(tz_colortemp_startup());
-            light = light.with_color_temp_startup(range);
+            lights = lights
+                .into_iter()
+                .map(|l| l.with_color_temp_startup(range))
+                .collect();
         }
     }
     if let Some(color) = &args.color {
         let modes: Vec<&str> = color.modes.iter().map(String::as_str).collect();
-        light = light.with_color(&modes);
+        lights = lights.into_iter().map(|l| l.with_color(&modes)).collect();
         to_zigbee.extend([tz_hue_saturation_move(), tz_hue_saturation_step()]);
     }
-    let mut exposes = expose_endpoints(light, names);
+    let mut exposes = lights;
     if args.effect {
         let mut effect = presets::effect();
         if args.color.is_some()

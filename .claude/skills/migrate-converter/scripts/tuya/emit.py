@@ -114,7 +114,23 @@ def tuya_datapoints(table, send_command=None):
 
 
 def q(s):
-    return json.dumps(s, ensure_ascii=False)
+    """A Rhai string literal (control characters as \\u escapes: Rhai has no \\f / \\b)."""
+    out = ['"']
+    for c in str(s):
+        if c in '"\\':
+            out.append("\\" + c)
+        elif c == "\n":
+            out.append("\\n")
+        elif c == "\t":
+            out.append("\\t")
+        elif c == "\r":
+            out.append("\\r")
+        elif ord(c) < 0x20:
+            out.append(f"\\u{ord(c):04x}")
+        else:
+            out.append(c)
+    out.append('"')
+    return "".join(out)
 
 
 # --- converters ---------------------------------------------------------------------------------
@@ -776,7 +792,7 @@ def emit(d):
     if isinstance(d["exposes"], dict):
         raise Unsupported("exposes function")
     L = [f"// {d['vendor']} {d['model']} — {d['description']}",
-         f"// Port of the zigbee-herdsman-converters definition (src/devices/tuya.ts, {q(d['model'])})."]
+         f"// Port of the zigbee-herdsman-converters definition (src/devices/{d.get('file', 'tuya.js')[:-3]}.ts, {q(d['model'])})."]
     L += [f"// {n}" for n in notes] + ["", "device(#{"]
     if d["zigbee_model"]:
         L.append(f"    zigbee_model: [{', '.join(q(z) for z in d['zigbee_model'])}],")
@@ -826,7 +842,10 @@ def emit(d):
     if cfg.lines:
         L += ["", "    configure: ["] + [f"        {x}," for x in cfg.lines] + ["    ],"]
     L.append("});")
-    out_dir = os.environ.get("TUYA_OUT") or os.path.join(ROOT, "devices", "tuya")
+    # devices/<vendor>/ (definitions of herdsman's tuya.ts stay in devices/tuya/ as before)
+    folder = "tuya" if d.get("file", "tuya.js") == "tuya.js" else re.sub(r"[^a-z0-9]+", "_", d["vendor"].lower()).strip("_")
+    out_dir = os.environ.get("TUYA_OUT") or os.path.join(ROOT, "devices", folder)
+    os.makedirs(out_dir, exist_ok=True)
     path = os.path.join(out_dir, re.sub(r"[^a-z0-9]", "_", d["model"].lower()) + ".rhai")
     open(path, "w").write("\n".join(L) + "\n")
     return path
