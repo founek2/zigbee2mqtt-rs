@@ -7,6 +7,7 @@
 //! knows nothing about zigbee2mqtt topics or the availability / OTA services: they subscribe
 //! to its events ([`Controller::subscribe`]).
 
+mod backup;
 mod cluster_commands;
 mod events;
 mod execute;
@@ -68,6 +69,8 @@ pub struct Controller {
     events: EventHub,
     /// Pending [`Action::Timer`]s.
     timers: Timers,
+    /// configuration.yaml, database.db, state.json, coordinator_backup.json
+    data_dir: std::path::PathBuf,
 }
 
 impl Controller {
@@ -110,6 +113,7 @@ impl Controller {
             requests: Requests::default(),
             events: EventHub::default(),
             timers: Timers::default(),
+            data_dir: data_dir.to_path_buf(),
         }
     }
 
@@ -199,7 +203,7 @@ impl Controller {
         if dev.is_coordinator() || !dev.is_interviewed() {
             return None;
         }
-        self.registry.find_device(dev)
+        self.registry.find_or_generate(dev)
     }
 
     fn device_snapshot(&self, ieee: &str) -> Result<DeviceRecord> {

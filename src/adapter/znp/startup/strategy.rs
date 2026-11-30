@@ -187,6 +187,7 @@ mod tests {
                 version: Some(1),
                 tclk_seed: None,
             },
+            devices: vec![],
         }
     }
 

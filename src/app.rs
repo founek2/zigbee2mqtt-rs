@@ -46,13 +46,37 @@ impl Default for Options {
     }
 }
 
-/// Runs until Ctrl+C / SIGTERM.
+/// Runs until Ctrl+C / SIGTERM. `bridge/request/restart` stops cleanly and starts the program
+/// again in place (same arguments), like zigbee2mqtt's restart.
 pub async fn run(options: Options) -> Result<()> {
     let app = App::build(options).await?;
+    let restart = app.bridge.restart_requested();
     let running = app.start().await;
-    shutdown_signal().await?;
+    let restarting = tokio::select! {
+        r = shutdown_signal() => {
+            r?;
+            false
+        }
+        () = restart.notified() => true,
+    };
     running.stop().await;
+    if restarting {
+        return Err(restart_in_place());
+    }
     Ok(())
+}
+
+/// Replaces the process with a new instance of the program (returns only on failure).
+fn restart_in_place() -> anyhow::Error {
+    use std::os::unix::process::CommandExt;
+    let exe = match std::env::current_exe() {
+        Ok(exe) => exe,
+        Err(e) => return anyhow::Error::new(e).context("restart: locating the executable"),
+    };
+    let error = std::process::Command::new(exe)
+        .args(std::env::args_os().skip(1))
+        .exec();
+    anyhow::Error::new(error).context("restart failed")
 }
 
 /// The coordinator connection, or a stand-in without one (`--no-adapter`).
@@ -73,7 +97,6 @@ struct App {
     adapter_events: Option<mpsc::Receiver<adapter::AdapterEvent>>,
     mqtt: MqttSettings,
     frontend: FrontendSettings,
-    backup_file: PathBuf,
     need_backup: bool,
 }
 
@@ -81,7 +104,6 @@ struct App {
 struct Running {
     controller: Arc<Controller>,
     bridge: Arc<Bridge>,
-    backup_file: PathBuf,
     _homeassistant: Option<Arc<HomeAssistant>>,
 }
 
@@ -156,7 +178,6 @@ impl App {
             adapter_events: network.events,
             mqtt: settings.mqtt,
             frontend: settings.frontend,
-            backup_file,
             need_backup,
         })
     }
@@ -173,14 +194,13 @@ impl App {
             adapter_events,
             mqtt,
             frontend,
-            backup_file,
             need_backup,
         } = self;
         if need_backup {
-            write_backup(&controller, &backup_file).await;
+            controller.write_coordinator_backup().await;
         }
         if controller.adapter().is_some() {
-            spawn_daily_backup(controller.clone(), backup_file.clone());
+            spawn_daily_backup(controller.clone());
         }
         let (inbound_tx, inbound_rx) = mpsc::channel(256);
         bridge.start(bridge_events, inbound_rx);
@@ -216,7 +236,6 @@ impl App {
         Running {
             controller,
             bridge,
-            backup_file,
             _homeassistant: homeassistant,
         }
     }
@@ -228,7 +247,7 @@ impl Running {
         tracing::info!("Stopping zigbee2mqtt-rs");
         self.bridge.publish_state(false);
         if self.controller.adapter().is_some() {
-            write_backup(&self.controller, &self.backup_file).await;
+            self.controller.write_coordinator_backup().await;
         }
         self.controller.persist();
         // let the transports send what was published
@@ -282,13 +301,13 @@ async fn open_network(
 }
 
 /// zigbee-herdsman backs up the coordinator once a day.
-fn spawn_daily_backup(controller: Arc<Controller>, path: PathBuf) {
+fn spawn_daily_backup(controller: Arc<Controller>) {
     tokio::spawn(async move {
         let mut tick = tokio::time::interval(Duration::from_secs(24 * 3600));
         tick.tick().await;
         loop {
             tick.tick().await;
-            write_backup(&controller, &path).await;
+            controller.write_coordinator_backup().await;
         }
     });
 }
@@ -342,14 +361,4 @@ async fn shutdown_signal() -> Result<()> {
         _ = term.recv() => {}
     }
     Ok(())
-}
-
-async fn write_backup(controller: &Controller, path: &Path) {
-    let Some(adapter) = controller.adapter() else {
-        return;
-    };
-    match adapter.backup().await.and_then(|b| b.save(path)) {
-        Ok(()) => tracing::info!("Coordinator backup written to {}", path.display()),
-        Err(e) => tracing::error!("Failed to write coordinator backup: {e:#}"),
-    }
 }

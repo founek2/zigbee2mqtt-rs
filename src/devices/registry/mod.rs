@@ -48,6 +48,8 @@ pub struct Registry {
     loaded: Mutex<HashMap<String, LoadedFile>>,
     /// `(entry, white label)` -> definition with the white label's model / vendor / description
     white_labels: Mutex<HashMap<(usize, usize), Arc<Definition>>>,
+    /// IEEE address -> generated source and definition of a device without a definition
+    generated: Mutex<HashMap<String, (String, Arc<Definition>)>>,
 }
 
 /// Test registries. Every test gets its own registry (and so its own converter store), but the
@@ -125,6 +127,49 @@ impl Registry {
                 .or_insert_with(|| Arc::new(def.with_white_label(label)))
                 .clone(),
         )
+    }
+
+    /// herdsman `findByDevice(device, generateForUnknown = true)`: the definition of the device,
+    /// else one generated from its clusters ([`crate::devices::generate`]). The generated
+    /// definition is kept until the generated script changes (other clusters, model, cached
+    /// color capabilities, ...).
+    pub fn find_or_generate(&self, dev: &DeviceRecord) -> Option<Arc<Definition>> {
+        self.find_device(dev)
+            .or_else(|| self.generated_definition(dev))
+    }
+
+    fn generated_definition(&self, dev: &DeviceRecord) -> Option<Arc<Definition>> {
+        let source = crate::devices::generate::generate_source(dev);
+        if let Some((s, def)) = self.generated.lock().expect("poisoned").get(&dev.ieee_addr)
+            && *s == source
+        {
+            return Some(def.clone());
+        }
+        // the collector is shared with the lazily compiled scripts: compile under their lock
+        let compiled = {
+            let _loaded = self.loaded.lock().expect("poisoned");
+            script::load_source(
+                &self.engine,
+                &self.collector,
+                "generated definition",
+                &source,
+            )
+        };
+        let mut def = match compiled.map(|d| d.into_iter().next()) {
+            Ok(Some(def)) => def,
+            Ok(None) => return None,
+            Err(e) => {
+                tracing::error!("Generated definition of {} failed: {e:#}", dev.ieee_addr);
+                return None;
+            }
+        };
+        def.source = crate::devices::Source::Generated;
+        let def = Arc::new(def);
+        self.generated
+            .lock()
+            .expect("poisoned")
+            .insert(dev.ieee_addr.clone(), (source, def.clone()));
+        Some(def)
     }
 
     /// [`Self::find_device`] for a device known only by modelID and manufacturer name.

@@ -29,12 +29,16 @@ pub mod item {
     pub const LOGICAL_TYPE: u16 = 0x0087;
     pub const ZDO_DIRECT_CB: u16 = 0x008f;
     pub const TCLK_SEED: u16 = 0x0101;
+    /// Address manager table (Z-Stack 1.2 / 3.0.x)
+    pub const ADDRMGR: u16 = 0x0023;
 }
 
 /// Extended NV (Z-Stack 3.x.0): system id and table ids.
 pub mod ex {
     pub const SYSID_ZSTACK: u8 = 1;
     pub const NWK_SEC_MATERIAL_TABLE: u16 = 0x0007;
+    /// `ZCD_NV_EX_ADDRMGR`: the address manager table, one entry per sub id
+    pub const ADDRMGR: u16 = 0x0001;
 }
 
 /// Size of the network security material table on Z-Stack 3.0.x (legacy items).
@@ -160,7 +164,6 @@ impl Nib {
         &self.raw
     }
 
-    #[cfg(test)]
     pub fn alignment(&self) -> Alignment {
         self.alignment
     }
@@ -244,6 +247,33 @@ impl Nib {
 }
 
 /// `nwkKeyDesc`: key sequence number + key (17 bytes in both layouts).
+/// `AddressManagerUser.Assoc` / `Security`
+pub const ADDRMGR_USER_ASSOC: u8 = 0x01;
+pub const ADDRMGR_USER_SECURITY: u8 = 0x02;
+
+/// Size of an address manager entry (`user`, `nwkAddr`, `extAddr`; the 16-bit address on an even
+/// offset when aligned).
+pub fn addr_mgr_entry_len(alignment: Alignment) -> usize {
+    match alignment {
+        Alignment::Unaligned => 11,
+        Alignment::Aligned => 12,
+    }
+}
+
+/// An address manager entry that is set (herdsman `isSet`): `(user, nwk, IEEE big-endian)`.
+pub fn parse_addr_mgr_entry(raw: &[u8], alignment: Alignment) -> Option<(u8, u16, [u8; 8])> {
+    let nwk_at = match alignment {
+        Alignment::Unaligned => 1,
+        Alignment::Aligned => 2,
+    };
+    let user = *raw.first()?;
+    let nwk = u16::from_le_bytes(raw.get(nwk_at..nwk_at + 2)?.try_into().ok()?);
+    // stored little-endian ("uint8array-reversed")
+    let mut ieee: [u8; 8] = raw.get(nwk_at + 2..nwk_at + 10)?.try_into().ok()?;
+    ieee.reverse();
+    (user != 0 && ieee != [0; 8] && ieee != [0xff; 8]).then_some((user, nwk, ieee))
+}
+
 pub fn parse_key_descriptor(raw: &[u8]) -> Option<(u8, [u8; 16])> {
     Some((*raw.first()?, raw.get(1..17)?.try_into().ok()?))
 }
@@ -362,5 +392,38 @@ mod tests {
         let entry = sec_material(1250, [0xdd; 8]);
         assert_eq!(entry.len(), 12);
         assert_eq!(parse_sec_material(&entry), Some((1250, [0xdd; 8])));
+    }
+
+    #[test]
+    fn address_manager_entries_in_both_layouts() {
+        // user Assoc | Security, nwk 0x1234, extAddr 0x00124b0012345678 stored reversed
+        let ext = [0x78, 0x56, 0x34, 0x12, 0x00, 0x4b, 0x12, 0x00];
+        let mut unaligned = vec![0x03, 0x34, 0x12];
+        unaligned.extend(ext);
+        let mut aligned = vec![0x03, 0xff, 0x34, 0x12];
+        aligned.extend(ext);
+        let expected = Some((
+            0x03,
+            0x1234,
+            [0x00, 0x12, 0x4b, 0x00, 0x12, 0x34, 0x56, 0x78],
+        ));
+        assert_eq!(addr_mgr_entry_len(Alignment::Unaligned), unaligned.len());
+        assert_eq!(addr_mgr_entry_len(Alignment::Aligned), aligned.len());
+        assert_eq!(
+            parse_addr_mgr_entry(&unaligned, Alignment::Unaligned),
+            expected
+        );
+        assert_eq!(parse_addr_mgr_entry(&aligned, Alignment::Aligned), expected);
+        // unused entries (herdsman `isSet`)
+        assert_eq!(
+            parse_addr_mgr_entry(&[0xff; 11], Alignment::Unaligned),
+            None
+        );
+        let mut empty_user = unaligned.clone();
+        empty_user[0] = 0;
+        assert_eq!(
+            parse_addr_mgr_entry(&empty_user, Alignment::Unaligned),
+            None
+        );
     }
 }

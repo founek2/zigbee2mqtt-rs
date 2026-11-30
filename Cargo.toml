@@ -29,6 +29,7 @@ include = [
 anyhow = "1.0.105"
 axum = { version = "0.8.9", features = ["ws"] }
 chrono = "0.4.45"
+flate2 = "1.1.11"
 futures = "0.3.34"
 hex = "0.4.3"
 indexmap = "2.14.2"

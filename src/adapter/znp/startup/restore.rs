@@ -8,7 +8,7 @@ use zigbee_znp::ids::product;
 
 use super::nv::{self, Nib, item};
 use crate::adapter::backup::{
-    CoordinatorBackup, StackBackup, channels_from_mask, mask_from_channels,
+    BackupDevice, CoordinatorBackup, StackBackup, channels_from_mask, mask_from_channels,
 };
 
 use super::*;
@@ -122,6 +122,44 @@ pub(super) async fn sec_material_table(znp: &Znp, product: u8) -> Result<Vec<(u1
     Ok(out)
 }
 
+/// herdsman `createBackup` `devices`: the address manager entries of associated or secured
+/// devices (extended table on Z-Stack 3.x.0, one item otherwise).
+async fn address_manager_devices(znp: &Znp, product: u8) -> Result<Vec<BackupDevice>> {
+    let alignment = match nv::read(znp, item::NIB).await? {
+        Some(raw) => Nib::parse(raw)?.alignment(),
+        None => nv::Alignment::Unaligned,
+    };
+    let mut entries: Vec<Vec<u8>> = vec![];
+    if product == product::ZSTACK_3X0 {
+        for sub in 0..=u16::MAX {
+            match znp
+                .nv_ex_read(nv::ex::SYSID_ZSTACK, nv::ex::ADDRMGR, sub)
+                .await
+            {
+                Ok(Some(entry)) => entries.push(entry),
+                Ok(None) => break,
+                Err(e) => return Err(e).context("reading the address manager table"),
+            }
+        }
+    } else if let Some(table) = nv::read(znp, item::ADDRMGR).await? {
+        entries.extend(
+            table
+                .chunks_exact(nv::addr_mgr_entry_len(alignment))
+                .map(<[u8]>::to_vec),
+        );
+    }
+    Ok(entries
+        .iter()
+        .filter_map(|e| nv::parse_addr_mgr_entry(e, alignment))
+        .filter(|(user, _, _)| user & (nv::ADDRMGR_USER_ASSOC | nv::ADDRMGR_USER_SECURITY) != 0)
+        .map(|(user, nwk, ieee)| BackupDevice {
+            ieee,
+            nwk: Some(nwk),
+            is_child: user & nv::ADDRMGR_USER_ASSOC != 0,
+        })
+        .collect())
+}
+
 pub(super) async fn write_sec_material(
     znp: &Znp,
     product: u8,
@@ -206,5 +244,6 @@ pub async fn create_backup(znp: &Znp, product: u8) -> Result<CoordinatorBackup> 
             version: Some(product),
             tclk_seed,
         },
+        devices: address_manager_devices(znp, product).await?,
     })
 }

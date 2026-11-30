@@ -1,6 +1,7 @@
 //! zigbee2mqtt compatibility: the `bridge/*` API, device state topics and requests, on top of
 //! the controller events. Transport independent — MQTT and WebSocket both go through the bus.
 
+mod backup;
 mod bridge;
 mod requests;
 

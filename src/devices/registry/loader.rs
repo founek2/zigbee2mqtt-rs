@@ -186,6 +186,7 @@ impl Registry {
             by_model,
             loaded: Mutex::default(),
             white_labels: Mutex::default(),
+            generated: Mutex::default(),
         })
     }
 

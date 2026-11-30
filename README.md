@@ -25,6 +25,7 @@ The main concern when porting Z2M to Rust is losing the power of dynamic device 
 - ✅ Availability (zigbee2mqtt `availability`: active devices pinged, passive devices timed out, `<device>/availability`)
 - ✅ OTA firmware updates on request (zigbee2mqtt `ota_update` API, zigbee-OTA index + own index)
 - ✅ Home Assistant MQTT discovery (zigbee2mqtt `homeassistant`, identical discovery messages)
+- ✅ Autogenerate definition for unknown device
 
 ## Not planned features
 - Touchlink
@@ -95,6 +96,11 @@ docker run -d --name zigbee2mqtt-rs --restart unless-stopped \
   directory is optional).
 * The process runs as root (like the zigbee2mqtt image); with `--user` add `--group-add` for the serial device's
   group. `docker stop` (SIGTERM) shuts down cleanly (coordinator backup, state saved, `bridge/state` offline).
+  A restart from the frontend (`bridge/request/restart`) shuts down the same way and starts the program again in
+  the same process.
+* Devices without a definition get one generated from their clusters (like zigbee2mqtt: shown as not supported, with
+  `source: generated`). "Generate external definition" in the frontend returns that definition as a `*.rhai` script
+  to save in `./data/external` and adjust.
 
 ### OTA updates
 

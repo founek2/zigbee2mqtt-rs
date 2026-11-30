@@ -33,6 +33,10 @@ fn free_port() -> u16 {
 }
 
 fn start(dir: &Path, port: u16, extra_config: &str) -> Server {
+    start_with_db(dir, port, extra_config, DB)
+}
+
+fn start_with_db(dir: &Path, port: u16, extra_config: &str, db: &str) -> Server {
     std::fs::create_dir_all(dir).unwrap();
     std::fs::write(
         dir.join("configuration.yaml"),
@@ -42,7 +46,7 @@ fn start(dir: &Path, port: u16, extra_config: &str) -> Server {
         ),
     )
     .unwrap();
-    std::fs::write(dir.join("database.db"), DB).unwrap();
+    std::fs::write(dir.join("database.db"), db).unwrap();
     std::fs::write(
         dir.join("state.json"),
         r#"{"0x00124b0022222222":{"contact":true,"battery":100}}"#,
@@ -305,5 +309,100 @@ async fn availability_like_zigbee2mqtt() {
     let got = wait_all(&mut ws, &["door/availability", "front_door/availability"]).await;
     assert_eq!(got["door/availability"], json!(""));
     assert_eq!(got["front_door/availability"], json!({"state": "online"}));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A light no definition knows (its color capabilities and temperature range cached).
+const UNKNOWN_LIGHT: &str = r#"{"id":4,"type":"Router","ieeeAddr":"0x00124b0033333333","nwkAddr":13107,"manufId":4660,"manufName":"Acme","powerSource":"Mains (single phase)","modelId":"ACME-LIGHT","epList":[1],"endpoints":{"1":{"profId":260,"epId":1,"devId":258,"inClusterList":[0,3,6,8,768],"outClusterList":[],"clusters":{"lightingColorCtrl":{"attributes":{"colorCapabilities":16,"colorTempPhysicalMin":153,"colorTempPhysicalMax":454}}},"binds":[],"configuredReportings":[],"meta":{}}},"interviewCompleted":true,"interviewState":"SUCCESSFUL","meta":{"configured":1},"lastSeen":1700000000000}"#;
+
+async fn request(ws: &mut Ws, name: &str, payload: Json) -> Json {
+    let msg = json!({"topic": format!("bridge/request/{name}"), "payload": payload});
+    ws.send(Message::Text(msg.to_string().into()))
+        .await
+        .unwrap();
+    wait_for(ws, &format!("bridge/response/{name}")).await
+}
+
+#[tokio::test]
+async fn generated_definition_backup_and_restart() {
+    let dir = std::env::temp_dir().join(format!("z2m-rs-generated-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let port = free_port();
+    let db = format!("{DB}\n{UNKNOWN_LIGHT}");
+    let _server = start_with_db(&dir, port, "", &db);
+    let url = format!("ws://127.0.0.1:{port}/api?token=secret");
+    let mut ws = connect(&url).await;
+
+    // a device without definition gets a generated one (not supported, source "generated")
+    let devices = wait_for(&mut ws, "bridge/devices").await;
+    let light = devices
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|d| d["ieee_address"] == "0x00124b0033333333")
+        .unwrap()
+        .clone();
+    assert_eq!(light["supported"], false);
+    let def = &light["definition"];
+    assert_eq!(
+        (
+            &def["source"],
+            &def["model"],
+            &def["vendor"],
+            &def["description"]
+        ),
+        (
+            &json!("generated"),
+            &json!("ACME-LIGHT"),
+            &json!("Acme"),
+            &json!("Automatically generated definition")
+        )
+    );
+    // identify (genIdentify comes first, as in herdsman), then the light
+    assert_eq!(def["exposes"][0]["name"], "identify");
+    let features: Vec<&str> = def["exposes"][1]["features"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| f["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        features,
+        ["state", "brightness", "color_temp", "color_temp_startup"]
+    );
+
+    let r = request(
+        &mut ws,
+        "device/generate_external_definition",
+        json!({"id": "0x00124b0033333333"}),
+    )
+    .await;
+    assert_eq!(r["status"], "ok");
+    let source = r["data"]["source"].as_str().unwrap();
+    assert!(
+        source.contains("light(#{ color_temp: #{ range: [153, 454] } })"),
+        "{source}"
+    );
+
+    // backup: the data directory zipped
+    let r = request(&mut ws, "backup", json!("")).await;
+    assert_eq!(r["status"], "ok");
+    let zip = r["data"]["zip"].as_str().unwrap();
+    // "PK\x03\x04" of the first local file header
+    assert!(zip.starts_with("UEsDB"), "{}", &zip[..16]);
+
+    // coordinator_check needs a coordinator
+    let r = request(&mut ws, "coordinator_check", json!("")).await;
+    assert_eq!(r["status"], "error");
+
+    // restart: the response, then the program comes back
+    let r = request(&mut ws, "restart", json!("")).await;
+    assert_eq!(r, json!({"data": {}, "status": "ok"}));
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    let mut ws = connect(&url).await;
+    assert_eq!(
+        wait_for(&mut ws, "bridge/state").await,
+        json!({"state": "online"})
+    );
     let _ = std::fs::remove_dir_all(dir);
 }

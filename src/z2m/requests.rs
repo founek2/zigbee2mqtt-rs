@@ -122,6 +122,32 @@ impl Bridge {
                 Ok(json!({"time": time}))
             }
             "health_check" => Ok(json!({"healthy": true})),
+            "restart" => {
+                // after 500 ms, so the response can be sent
+                let restart = self.restart_requested();
+                tokio::spawn(async move {
+                    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+                    restart.notify_one();
+                });
+                tracing::info!("Restarting Zigbee2MQTT");
+                Ok(json!({}))
+            }
+            "backup" => {
+                c.backup().await;
+                let dir = c.data_dir().to_path_buf();
+                let zip =
+                    tokio::task::spawn_blocking(move || super::backup::data_zip(&dir)).await??;
+                Ok(json!({"zip": super::backup::base64(&zip)}))
+            }
+            "coordinator_check" => {
+                let missing: Vec<Json> = c
+                    .coordinator_check()
+                    .await?
+                    .into_iter()
+                    .map(|(ieee, name)| json!({"ieee_address": ieee, "friendly_name": name}))
+                    .collect();
+                Ok(json!({"missing_routers": missing}))
+            }
             "device/rename" => {
                 let to = str_field(p, "to")
                     .ok_or_else(|| anyhow!("Invalid payload"))?

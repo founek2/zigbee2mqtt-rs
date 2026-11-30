@@ -244,3 +244,33 @@ fn generated_hue_and_sensor_match_herdsman() {
         ]
     );
 }
+
+#[test]
+fn unknown_devices_get_a_cached_generated_definition() {
+    let reg = registry();
+    let mut dev = mock(
+        "NOT-A-REAL-MODEL",
+        "Acme",
+        0x1234,
+        &[(1, &[0, 3, 6], &[], json!({}))],
+    );
+    assert!(reg.find_device(&dev).is_none());
+    let def = reg.find_or_generate(&dev).expect("generated");
+    assert!(!def.is_supported());
+    assert_eq!(def.payload(Some(&dev))["source"], "generated");
+    assert_eq!(def.model, "NOT-A-REAL-MODEL");
+    // kept while the device is the same, regenerated when its clusters change
+    assert!(Arc::ptr_eq(&def, &reg.find_or_generate(&dev).unwrap()));
+    dev.endpoints
+        .get_mut("1")
+        .unwrap()
+        .in_cluster_list
+        .push(0x0402);
+    let again = reg.find_or_generate(&dev).unwrap();
+    assert!(!Arc::ptr_eq(&def, &again));
+    assert_eq!(
+        names(&again.payload(Some(&dev))["exposes"]).last(),
+        Some(&"linkquality")
+    );
+    assert!(names(&again.payload(Some(&dev))["exposes"]).contains(&"temperature"));
+}

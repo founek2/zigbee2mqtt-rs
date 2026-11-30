@@ -46,6 +46,48 @@ pub struct CoordinatorBackup {
     /// As the adapter wrote it (see the module documentation).
     pub coordinator_ieee: [u8; 8],
     pub stack: StackBackup,
+    /// The devices the coordinator knows (herdsman `backup.devices`, without link keys): the
+    /// Z-Stack address manager table; empty for EmberZNet, like herdsman (app key requests off).
+    pub devices: Vec<BackupDevice>,
+}
+
+/// A device of a coordinator backup.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BackupDevice {
+    /// Big-endian (as written in the backup)
+    pub ieee: [u8; 8],
+    pub nwk: Option<u16>,
+    pub is_child: bool,
+}
+
+impl BackupDevice {
+    /// The IEEE address as zigbee2mqtt writes it (`0x...`)
+    pub fn ieee_addr(&self) -> String {
+        format!("0x{}", hex::encode(self.ieee))
+    }
+
+    /// herdsman `toUnifiedBackup` device entry
+    fn unified(&self) -> Json {
+        serde_json::json!({
+            "nwk_address": self.nwk.map(|n| format!("{n:x}")),
+            "ieee_address": hex::encode(self.ieee),
+            "is_child": self.is_child,
+        })
+    }
+
+    /// herdsman `fromUnifiedBackup` device entry (link keys are not kept)
+    fn from_unified(d: &Json) -> Option<Self> {
+        Some(Self {
+            ieee: hex::decode(d["ieee_address"].as_str()?)
+                .ok()?
+                .try_into()
+                .ok()?,
+            nwk: d["nwk_address"]
+                .as_str()
+                .and_then(|n| u16::from_str_radix(n, 16).ok()),
+            is_child: d["is_child"].as_bool().unwrap_or(true),
+        })
+    }
 }
 
 #[derive(Serialize, Deserialize)]
@@ -152,6 +194,11 @@ impl CoordinatorBackup {
             network_key_frame_counter: u.network_key.frame_counter,
             coordinator_ieee: unhex(&u.coordinator_ieee, "coordinator_ieee")?,
             stack,
+            devices: u
+                .devices
+                .iter()
+                .filter_map(BackupDevice::from_unified)
+                .collect(),
         }))
     }
 
@@ -217,7 +264,7 @@ impl CoordinatorBackup {
                 sequence_number: self.network_key_sequence,
                 frame_counter: self.network_key_frame_counter,
             },
-            devices: vec![],
+            devices: self.devices.iter().map(BackupDevice::unified).collect(),
         };
         let tmp = path.with_extension("json.tmp");
         std::fs::write(&tmp, serde_json::to_string_pretty(&u)?)?;
@@ -310,7 +357,8 @@ mod tests {
       "channel": 11,
       "channel_mask": [11],
       "network_key": {"key": "01030507090b0d0f00020406080a0c0d", "sequence_number": 0, "frame_counter": 4321},
-      "devices": []
+      "devices": [{"nwk_address": "5678", "ieee_address": "00124b0022222222", "is_child": true,
+                   "link_key": {"key": "000102030405060708090a0b0c0d0e0f", "rx_counter": 0, "tx_counter": 0}}]
     }"#;
 
     #[test]
@@ -336,6 +384,16 @@ mod tests {
             [0x00, 0x12, 0x4b, 0x00, 0x12, 0x34, 0x56, 0x78]
         );
         assert_eq!(b.network_key_frame_counter, 4321);
+        // devices without their link keys
+        assert_eq!(
+            b.devices,
+            [BackupDevice {
+                ieee: [0x00, 0x12, 0x4b, 0x00, 0x22, 0x22, 0x22, 0x22],
+                nwk: Some(0x5678),
+                is_child: true,
+            }]
+        );
+        assert_eq!(b.devices[0].ieee_addr(), "0x00124b0022222222");
         assert!(CoordinatorBackup::load_ezsp(&path).unwrap().is_none());
         b.save(&path).unwrap();
         assert_eq!(CoordinatorBackup::load(&path).unwrap().unwrap(), b);

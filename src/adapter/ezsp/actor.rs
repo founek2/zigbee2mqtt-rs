@@ -160,6 +160,8 @@ async fn backup<T: Transport>(ncp: &mut Ncp<T>) -> Result<CoordinatorBackup> {
             version: ncp.version().raw(),
             hashed_tclk: *tclk.key.expose(),
         },
+        // herdsman ember: `ALLOW_APP_KEY_REQUESTS = false`, no link keys, no devices
+        devices: vec![],
     })
 }
 

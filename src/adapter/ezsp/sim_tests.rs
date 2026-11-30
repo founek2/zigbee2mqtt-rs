@@ -145,6 +145,7 @@ async fn different_pan_with_matching_backup_restores() {
             version: 13,
             hashed_tclk: [5; 16],
         },
+        devices: vec![],
     };
     backup.save(&path).unwrap();
     let (a, _) = start(&sim, config(), &path).await;

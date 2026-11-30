@@ -24,6 +24,8 @@ pub struct Bridge {
     pub(super) ota: Arc<Ota>,
     /// `config_schema` of `bridge/info`
     schema: Json,
+    /// Signalled by `bridge/request/restart`
+    restart: Arc<tokio::sync::Notify>,
 }
 
 fn device_ref(friendly_name: &str, ieee: &str) -> Json {
@@ -57,7 +59,13 @@ impl Bridge {
             bus,
             ota,
             schema,
+            restart: Arc::default(),
         })
+    }
+
+    /// Notified when a restart is requested (`bridge/request/restart`).
+    pub fn restart_requested(&self) -> Arc<tokio::sync::Notify> {
+        self.restart.clone()
     }
 
     /// Publishes everything retained, then follows the controller `events` and handles the
@@ -133,7 +141,7 @@ impl Bridge {
         if status == InterviewStatus::Successful {
             let dev = self.controller.device(ieee);
             let definition = dev.as_ref().and_then(|d| self.controller.definition_for(d));
-            data["supported"] = json!(definition.is_some());
+            data["supported"] = json!(definition.as_ref().is_some_and(|d| d.is_supported()));
             data["definition"] = definition.map_or(Json::Null, |def| def.payload(dev.as_ref()));
         }
         self.bus.event("device_interview", data);
@@ -305,7 +313,7 @@ impl Bridge {
             "ieee_address": d.ieee_addr,
             "type": d.device_type,
             "network_address": d.nwk_addr,
-            "supported": d.is_coordinator() || definition.is_some(),
+            "supported": d.is_coordinator() || definition.as_ref().is_some_and(|d| d.is_supported()),
             "friendly_name": if d.is_coordinator() { "Coordinator" } else { friendly_name },
             "disabled": settings.disabled.unwrap_or(false),
             "description": settings.description,

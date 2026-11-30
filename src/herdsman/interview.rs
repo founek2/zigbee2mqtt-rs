@@ -75,10 +75,11 @@ impl Controller {
             Ok(()) => {
                 tracing::info!(
                     "Successfully interviewed '{name}', device has {}",
-                    definition.as_ref().map_or(
-                        "no definition (not supported)".into(),
-                        |d| format!("model '{}'", d.model)
-                    )
+                    match definition.as_ref() {
+                        Some(d) if d.is_supported() => format!("model '{}'", d.model),
+                        Some(_) => "no definition (not supported), using a generated one".into(),
+                        None => "no definition (not supported)".into(),
+                    }
                 );
                 self.emit(ControllerEvent::Interview {
                     ieee: ieee.to_string(),

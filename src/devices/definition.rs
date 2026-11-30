@@ -97,6 +97,16 @@ pub enum Source {
     Native,
     /// User supplied definitions (`--external-devices`), like zigbee2mqtt's external converters.
     External,
+    /// Generated from the device's clusters for a device without a definition (herdsman
+    /// `generateDefinition`); such a device is not "supported".
+    Generated,
+}
+
+impl Definition {
+    /// zigbee2mqtt `Device.isSupported`: a definition that wasn't generated
+    pub fn is_supported(&self) -> bool {
+        self.source != Source::Generated
+    }
 }
 
 impl Source {
@@ -104,6 +114,7 @@ impl Source {
         match self {
             Source::Native => "native",
             Source::External => "external",
+            Source::Generated => "generated",
         }
     }
 }
