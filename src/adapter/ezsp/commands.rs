@@ -1,5 +1,5 @@
 //! Small NCP helpers on top of rsezsp: error context, herdsman's handling of non-fatal statuses,
-//! waiting for a stack status. EZSP commands and ids themselves live in rsezsp (vendor/rsezsp).
+//! waiting for a stack status. EZSP commands and ids themselves live in rsezsp.
 
 use std::time::Duration;
 

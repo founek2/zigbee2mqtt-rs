@@ -1116,7 +1116,8 @@ dependencies = [
 
 [[package]]
 name = "rsezsp"
-version = "0.1.1"
+version = "0.2.0"
+source = "git+https://github.com/founek2/rsezsp.git?rev=4d84220#4d84220d925567c491a0cf560623b4f31bde3345"
 dependencies = [
  "thiserror",
  "tokio",

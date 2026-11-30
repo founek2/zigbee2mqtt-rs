@@ -15,7 +15,6 @@ categories = ["command-line-utilities", "network-programming", "embedded"]
 include = [
     "/build.rs",
     "/src",
-    "/vendor",
     "/devices",
     "/examples",
     "/scripts",
@@ -35,7 +34,7 @@ hex = "0.4.3"
 indexmap = "2.14.2"
 rand = "0.10.4"
 rhai = { version = "1.27.0", features = ["sync", "serde", "no_custom_syntax"] }
-rsezsp = "0.1.1"
+rsezsp = { git = "https://github.com/founek2/rsezsp.git", rev = "4d84220", version = "0.2.0" }
 rumqttc = { version = "0.25.1", default-features = false }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = { version = "1.0.154", features = ["preserve_order"] }
@@ -55,10 +54,6 @@ tokio-tungstenite = "0.29"
 zigbee-sim = "0.4.0"
 zigbee-primitives = "0.4.0"
 zigbee-zcl = "0.4.0"
-
-# rsezsp 0.1.1 with EZSP 14 callback fixes (see vendor/README.md); drop once released upstream
-[patch.crates-io]
-rsezsp = { path = "vendor/rsezsp" }
 
 [lints.rust]
 unsafe_code = "forbid"
