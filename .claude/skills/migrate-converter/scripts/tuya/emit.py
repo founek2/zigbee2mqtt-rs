@@ -136,7 +136,9 @@ def q(s):
 # --- converters ---------------------------------------------------------------------------------
 FZ = {**{f"fz.{k}": f"fz::{k}()" for k in (
           "command_on", "command_off", "command_off_with_effect", "command_recall", "command_store",
-          "command_move_to_level", "command_step", "command_move", "command_stop")},
+          "command_move_to_level", "command_step", "command_move", "command_stop", "command_move_to_color_temp",
+          "occupancy", "occupancy_with_timeout", "identify", "ias_smoke_alarm_1",
+          "ias_occupancy_alarm_1_with_timeout")},
       "fz.temperature": "fz::temperature()", "fz.humidity": "fz::humidity()", "fz.pressure": "fz::pressure()",
       "fz.battery": "fz::battery({BATTERY_META})", "fz.device_temperature": "fz::device_temperature()",
       "fz.command_toggle": "fz::command_toggle()", "fz.linkquality_from_basic": "fz::linkquality_from_basic()",
@@ -458,6 +460,29 @@ EXTEND_ARGS = {
 }
 
 
+# modernExtend presets that are `numeric({defaults, ...args})`: expanded when the dedicated
+# native extend doesn't take the arguments.
+_MINUTE_HOUR = {"min": "10_SECONDS", "max": "1_HOUR"}
+NUMERIC_PRESETS = {
+    "m.co2": {"name": "co2", "cluster": "msCO2", "label": "CO2", "attribute": "measuredValue",
+              "reporting": {**_MINUTE_HOUR, "change": 0.00005}, "description": "Measured value", "unit": "ppm",
+              "scale": 0.000001, "access": "STATE_GET"},
+    "m.soilMoisture": {"name": "soil_moisture", "cluster": "msSoilMoisture", "attribute": "measuredValue",
+                       "reporting": {**_MINUTE_HOUR, "change": 100}, "description": "Measured soil moisture value",
+                       "unit": "%", "scale": 100, "access": "STATE_GET"},
+    "m.deviceTemperature": {"name": "device_temperature", "cluster": "genDeviceTempCfg",
+                            "attribute": "currentTemperature", "reporting": False,
+                            "description": "Temperature of the device", "unit": "°C", "access": "STATE_GET",
+                            "entityCategory": "diagnostic"},
+    "m.temperature": {"name": "temperature", "cluster": "msTemperatureMeasurement", "attribute": "measuredValue",
+                      "reporting": {**_MINUTE_HOUR, "change": 100}, "description": "Measured temperature value",
+                      "unit": "°C", "scale": 100, "access": "STATE_GET"},
+    "m.humidity": {"name": "humidity", "cluster": "msRelativeHumidity", "attribute": "measuredValue",
+                   "reporting": {**_MINUTE_HOUR, "change": 100}, "description": "Measured relative humidity",
+                   "unit": "%", "scale": 100, "access": "STATE_GET"},
+}
+
+
 def meter_part(v):
     if isinstance(v, bool):
         return json.dumps(v)
@@ -588,12 +613,42 @@ def light_args(a, tuya):
     return f"{fn}(#{{ {', '.join(parts)} }})" if parts else f"{fn}()"
 
 
+def wrapped_light(e):
+    """An m.light changed by a known vendor wrapper -> the native vendor light."""
+    diff, args = e.get("diff", {}), e.get("args") or [{}]
+    added, removed = diff.get("toZigbee_added", []), diff.get("toZigbee_removed", [])
+    others = set(diff) - {"toZigbee_added", "toZigbee_removed", "ota", "configure_changed", "onEvent_changed"}
+    if others or diff.get("fromZigbee_added"):
+        raise Unsupported(f"MUTATED m.light {sorted(diff)}")
+    base = light_args(args[0] if args else {}, False)
+    if added == ["ledvance.ledvanceTz.ledvance_commands"] and not removed:
+        return base.replace("light(", "ledvance_light(", 1)
+    if diff.get("configure_changed") or diff.get("onEvent_changed"):
+        raise Unsupported(f"MUTATED m.light {sorted(diff)}")
+    if len(added) == 1 and not removed and '"tint_scene"' in added[0]:
+        return base.replace("light(", "muller_licht_light(", 1)
+    gledopto = {"tz.light_onoff_brightness", "tz.light_color_colortemp", "tz.light_colortemp", "tz.light_color"}
+    if removed and set(removed) <= gledopto and len(added) == len(removed) and all("* 3.3" in a or "gledopto_light_color" in a for a in added):
+        return base.replace("light(", "gledopto_light(", 1)
+    raise Unsupported(f"MUTATED m.light {sorted(diff)}")
+
+
 def extend(e):
-    if "args" not in e:
+    if e["name"] == "MUTATED m.light":
+        return [wrapped_light(e)]
+    if "args" not in e or e["name"].startswith("MUTATED"):
         raise Unsupported(f"extend {e['name']}")
     n, args = e["name"], e["args"]
     if n in EXTEND_ARGS:
-        return [generic_extend(n, args)]
+        try:
+            return [generic_extend(n, args)]
+        except Unsupported:
+            if n not in NUMERIC_PRESETS:
+                raise
+    if n in NUMERIC_PRESETS:
+        if len(args) > 1 or (args and not isinstance(args[0], dict)):
+            raise Unsupported(f"{n} arguments")
+        return [generic_extend("m.numeric", [{**NUMERIC_PRESETS[n], **(args[0] if args else {})}])]
     if n == "m.deviceAddCustomCluster":
         return [custom_cluster(args)]
     if n == "m.quirkCheckinInterval" and len(args) == 1:

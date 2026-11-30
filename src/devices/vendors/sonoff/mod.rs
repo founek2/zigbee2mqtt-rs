@@ -102,12 +102,12 @@ pub fn ewelink_battery() -> Extend {
     args.percentage_reporting_config = Some(crate::devices::extends::ReportingConfig {
         min: 3600,
         max: 7200,
-        change: 2,
+        change: 2.0,
     });
     args.voltage_reporting_config = Some(crate::devices::extends::ReportingConfig {
         min: 3600,
         max: 7200,
-        change: 100,
+        change: 100.0,
     });
     crate::devices::extends::battery(args)
 }

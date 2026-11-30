@@ -40,7 +40,7 @@ fn attribute_args(m: &Map, default_access: i64) -> RhaiResult<extends::Attribute
             ReportingConfig {
                 min: 0,
                 max: 65000,
-                change: 0,
+                change: 0.0,
             },
         )?),
         _ => None,
@@ -214,7 +214,7 @@ fn register_basic(engine: &mut Engine) {
     const ILLUMINANCE_REPORTING: ReportingConfig = ReportingConfig {
         min: 10,
         max: 3600,
-        change: 5,
+        change: 5.0,
     };
     engine.register_fn("illuminance", || {
         extends::illuminance(Some(ILLUMINANCE_REPORTING))
@@ -231,7 +231,7 @@ fn register_basic(engine: &mut Engine) {
     const OCCUPANCY_REPORTING: ReportingConfig = ReportingConfig {
         min: 0,
         max: 3600,
-        change: 0,
+        change: 0.0,
     };
     engine.register_fn("occupancy", || {
         extends::occupancy(Some(OCCUPANCY_REPORTING), None)
@@ -513,6 +513,22 @@ fn register_light(engine: &mut Engine) {
     engine.register_fn("light", |m: Map| -> RhaiResult<Extend> {
         Ok(light::light(&light_args(&m, true, false)?))
     });
+    // vendor variants of m.light (arguments as passed to m.light, vendor defaults applied)
+    engine.register_fn("gledopto_light", |m: Map| -> RhaiResult<Extend> {
+        Ok(crate::devices::vendors::lights::gledopto_light(
+            &light_args(&m, true, false)?,
+        ))
+    });
+    engine.register_fn("ledvance_light", |m: Map| -> RhaiResult<Extend> {
+        Ok(crate::devices::vendors::lights::ledvance_light(
+            &light_args(&m, true, false)?,
+        ))
+    });
+    engine.register_fn("muller_licht_light", |m: Map| -> RhaiResult<Extend> {
+        Ok(crate::devices::vendors::lights::muller_licht_light(
+            &light_args(&m, true, false)?,
+        ))
+    });
     // m.customTimeResponse("1970_UTC" | "2000_LOCAL")
     engine.register_fn(
         "custom_time_response",
@@ -643,7 +659,14 @@ fn reporting_config(d: Option<&Dynamic>, default: ReportingConfig) -> RhaiResult
     Ok(ReportingConfig {
         min: u16::try_from(get("min", default.min.into())).map_err(|_| "min out of range")?,
         max: u16::try_from(get("max", default.max.into())).map_err(|_| "max out of range")?,
-        change: get("change", default.change),
+        change: match map.get("change") {
+            Some(v) => v
+                .as_float()
+                .ok()
+                .or_else(|| v.as_int().ok().map(|i| i as f64))
+                .ok_or("change must be a number")?,
+            None => default.change,
+        },
     })
 }
 

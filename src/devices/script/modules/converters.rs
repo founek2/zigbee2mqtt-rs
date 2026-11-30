@@ -69,6 +69,14 @@ pub(in crate::devices::script) fn fz_module() -> Module {
     FuncRegistration::new("pressure").set_into_module(&mut m, converters::fz_pressure);
     FuncRegistration::new("occupancy_with_timeout")
         .set_into_module(&mut m, converters::occupancy_with_timeout);
+    FuncRegistration::new("occupancy").set_into_module(&mut m, converters::fz_occupancy);
+    FuncRegistration::new("ias_occupancy_alarm_1_with_timeout")
+        .set_into_module(&mut m, converters::ias_occupancy_alarm_1_with_timeout);
+    FuncRegistration::new("identify").set_into_module(&mut m, converters::fz_identify);
+    FuncRegistration::new("ias_smoke_alarm_1")
+        .set_into_module(&mut m, converters::fz_ias_smoke_alarm_1);
+    FuncRegistration::new("command_move_to_color_temp")
+        .set_into_module(&mut m, converters::fz_command_move_to_color_temp);
     FuncRegistration::new("command_toggle").set_into_module(&mut m, converters::fz_command_toggle);
     FuncRegistration::new("linkquality_from_basic")
         .set_into_module(&mut m, converters::fz_linkquality_from_basic);

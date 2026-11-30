@@ -9,6 +9,7 @@ const m = lib("lib/modernExtend.js");
 const fz = lib("converters/fromZigbee.js");
 const tz = lib("converters/toZigbee.js");
 const hc = require("zigbee-herdsman-converters");
+const fs = require("fs");
 
 function wrapAll(obj, prefix) {
   for (const k of Object.keys(obj)) {
@@ -43,6 +44,17 @@ const names = new Map();
 for (const [mod, prefix] of [[fz, "fz."], [tz, "tz."], [tuya.fz, "tuya.fz."], [tuya.tz, "tuya.tz."]]) {
   for (const [k, v] of Object.entries(mod)) if (v && typeof v === "object" && !names.has(v)) names.set(v, prefix + k);
 }
+for (const f of fs.readdirSync(path.join(pkg, "dist/lib")).filter((f) => f.endsWith(".js"))) {
+  let mod;
+  try { mod = lib(`lib/${f}`); } catch (e) { continue; }
+  const lname = f.replace(/\.js$/, "");
+  for (const [k, v] of Object.entries(mod)) {
+    if (!v || typeof v !== "object" || Array.isArray(v)) continue;
+    for (const [ck, c] of Object.entries(v)) {
+      if (c && typeof c === "object" && (c.convert || c.convertSet || c.convertGet) && !names.has(c)) names.set(c, `${lname}.${k}.${ck}`);
+    }
+  }
+}
 const conv = (c) => names.get(c) ?? (c && (c.cluster || c.key) ? "LOCAL:" + JSON.stringify({ cluster: c.cluster, type: c.type, key: c.key, src: String(c.convert || c.convertSet || "") + (c.convertGet ? "\nGET " + String(c.convertGet) : "") }) : "UNKNOWN");
 
 function ser(v) {
@@ -63,7 +75,6 @@ function ser(v) {
 }
 
 // vendor libraries' modern extend objects (lumi.lumiModernExtend, ...): named by their call
-const fs = require("fs");
 for (const f of fs.readdirSync(path.join(pkg, "dist/lib")).filter((f) => f.endsWith(".js"))) {
   let mod;
   try { mod = lib(`lib/${f}`); } catch (e) { continue; }
@@ -97,6 +108,25 @@ function mutated(e) {
   return snap.meta !== JSON.stringify(e.meta ?? null);
 }
 
+/// What a wrapper changed in an extend: converters added / removed (by name), other fields changed.
+function changes(e) {
+  const snap = e.__snap, out = {};
+  for (const f of ["fromZigbee", "toZigbee"]) {
+    const a = snap[f] ?? [], b = e[f] ?? [];
+    const added = b.filter((x) => !a.includes(x)), removed = a.filter((x) => !b.includes(x));
+    if (added.length) out[`${f}_added`] = added.map(conv);
+    if (removed.length) out[`${f}_removed`] = removed.map(conv);
+  }
+  for (const f of ["exposes", "configure", "onEvent", "options"]) {
+    const a = snap[f], b = e[f];
+    const same = Array.isArray(a) && Array.isArray(b) ? a.length === b.length && a.every((x, i) => x === b[i]) : a === b;
+    if (!same) out[`${f}_changed`] = true;
+  }
+  if (snap.meta !== JSON.stringify(e.meta ?? null)) out.meta = ser(e.meta ?? null);
+  if (e.ota !== undefined) out.ota = !!e.ota;
+  return out;
+}
+
 const out = [];
 for (const [file, d] of defs) {
   let prepared;
@@ -122,7 +152,7 @@ for (const [file, d] of defs) {
     exposes,
     from_zigbee: (d.fromZigbee ?? []).map(conv),
     to_zigbee: (d.toZigbee ?? []).map(conv),
-    extend: (d.extend ?? []).map((e) => (e.__call ? (mutated(e) ? { name: `MUTATED ${e.__call.name}` } : { name: e.__call.name, args: ser(e.__call.args) }) : { name: "UNKNOWN" })),
+    extend: (d.extend ?? []).map((e) => (e.__call ? (mutated(e) ? { name: `MUTATED ${e.__call.name}`, args: ser(e.__call.args), diff: changes(e) } : { name: e.__call.name, args: ser(e.__call.args) }) : { name: "UNKNOWN" })),
     configure: d.configure ? (Array.isArray(d.configure) ? d.configure.map(String) : d.configure.toString()) : null,
     on_event: d.onEvent ? String(d.onEvent) : null,
     options: d.options ? d.options.map((o) => JSON.parse(JSON.stringify(o))) : null,

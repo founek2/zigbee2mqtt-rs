@@ -33,8 +33,6 @@ pub use measurement::{
 pub use metering::{MeterArgs, electricity_meter};
 pub use occupancy::occupancy;
 
-use serde_json::json;
-
 use crate::devices::converters::read;
 use crate::devices::exposes::Expose;
 use crate::devices::{Action, ZclAction};
@@ -57,7 +55,7 @@ pub(crate) fn setup_reporting(
             attribute: attribute.into(),
             min: cfg.min,
             max: cfg.max,
-            change: json!(cfg.change),
+            change: crate::devices::number_json(cfg.change),
         }),
     ];
     if read_after {
@@ -70,7 +68,7 @@ pub(crate) fn setup_reporting(
 pub struct ReportingConfig {
     pub min: u16,
     pub max: u16,
-    pub change: i64,
+    pub change: f64,
 }
 
 /// `TIME_LOOKUP` of herdsman-converters' modernExtend.

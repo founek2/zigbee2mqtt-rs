@@ -47,7 +47,7 @@ pub fn on_off(
                 ReportingConfig {
                     min: 0,
                     max: 65000,
-                    change: 1,
+                    change: 1.0,
                 },
                 true,
             ),

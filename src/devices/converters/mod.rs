@@ -1,6 +1,7 @@
 //! Ports of herdsman-converters `fz.*` / `tz.*` converters and the action builders they use.
 
 mod fz;
+mod legacy;
 mod occupancy;
 pub mod thermostat;
 mod tz;
@@ -13,7 +14,8 @@ pub use fz::{
     fz_ias_alarm_1_report, fz_linkquality_from_basic, fz_metering, fz_on_off,
     fz_on_off_skip_duplicate_transaction, fz_power_on_behavior, fz_pressure, fz_temperature,
 };
-pub use occupancy::occupancy_with_timeout;
+pub use legacy::{fz_command_move_to_color_temp, fz_ias_smoke_alarm_1, fz_identify};
+pub use occupancy::{fz_occupancy, ias_occupancy_alarm_1_with_timeout, occupancy_with_timeout};
 pub(crate) use occupancy::{occupancy_timers, option_number};
 pub use tz::{on_off_set, tz_electrical_measurement_power, tz_on_off, tz_power_on_behavior};
 

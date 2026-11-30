@@ -7,7 +7,7 @@ mod fz;
 mod kelvin_xy;
 mod tz;
 
-pub(crate) use color::Color;
+pub(crate) use color::{Color, Xy};
 pub use color::{color_temp_range, map_number_range, sync_color_state};
 pub(crate) use fz::fz_brightness as fz_level_brightness;
 pub(crate) use tz::{ignore as tz_ignore, tz_color};

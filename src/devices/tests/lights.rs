@@ -1,0 +1,133 @@
+//! Vendor variants of `m.light()`: Gledopto, LEDVANCE / OSRAM, Müller Licht.
+
+use serde_json::{Value as Json, json};
+
+use super::*;
+
+fn transtime(p: &[u8], at: usize) -> u16 {
+    u16::from_le_bytes([p[at], p[at + 1]])
+}
+
+#[test]
+fn gledopto_light_stretches_transitions_and_turns_on_first() {
+    let reg = registry();
+    let def = reg.find(Some("GL-S-007ZS"), None).expect("GL-S-007ZS");
+    let dev = device("GL-S-007ZS");
+    let set = |state: Json, message: Json, key: &str| {
+        set_with(&reg, &def, &dev, state, message, key).unwrap()
+    };
+
+    // gledopto_light_onoff_brightness: On, a second later moveToLevelWithOnOff with the
+    // transition ×3.3 (1 s → 33 tenths)
+    let r = set(
+        json!({"state": "OFF"}),
+        json!({"state": "ON", "brightness": 100, "transition": 1}),
+        "state",
+    );
+    assert_eq!(command_of(&r.actions[0]), ("genOnOff", 0x01, &[][..]));
+    let Action::Delayed { ms: 1000, action } = &r.actions[1] else {
+        panic!("delayed level command expected: {:?}", r.actions[1]);
+    };
+    let (cluster, id, p) = command_of(action);
+    assert_eq!(
+        (cluster, id, p[0], transtime(p, 1)),
+        ("genLevelCtrl", 0x04, 100, 33)
+    );
+
+    // a color without transition gets 0.4 s (CCT to RGB), reports ON and the matching
+    // color temperature
+    let r = set(json!({}), json!({"color": {"x": 0.3, "y": 0.3}}), "color");
+    let (cluster, id, p) = command_of(&r.actions[0]);
+    assert_eq!(
+        (cluster, id, transtime(p, 4)),
+        ("lightingColorCtrl", 0x07, 4)
+    );
+    assert_eq!(r.state["state"], json!("ON"));
+    assert!(r.state["color_temp"].is_number(), "{:?}", r.state);
+
+    // a color temperature reports ON and the matching color
+    let r = set(json!({}), json!({"color_temp": 300}), "color_temp");
+    assert_eq!(r.state["state"], json!("ON"));
+    assert!(r.state["color"]["x"].is_number(), "{:?}", r.state);
+}
+
+#[test]
+fn ledvance_light_commands() {
+    let reg = registry();
+    let def = reg
+        .find(Some("Undercabinet TW Z3"), None)
+        .expect("4058075173989");
+    let dev = device("Undercabinet TW Z3");
+    let set =
+        |message: Json, key: &str| set_with(&reg, &def, &dev, json!({}), message, key).unwrap();
+
+    // set_transition: half seconds in tenths (2.3 s → 2.5 s), 0.1 s up to a second
+    for (value, tenths) in [(2.3, 25), (0.5, 1)] {
+        let r = set(json!({"set_transition": value}), "set_transition");
+        let Action::Zcl(ZclAction::Write {
+            cluster,
+            attributes,
+            ..
+        }) = &r.actions[0]
+        else {
+            panic!("write expected: {:?}", r.actions);
+        };
+        assert_eq!(cluster, "genLevelCtrl");
+        let values: Vec<_> = attributes
+            .iter()
+            .map(|(a, _, v)| (a.as_str(), v.clone()))
+            .collect();
+        assert_eq!(values, [("18", json!(tenths)), ("19", json!(tenths))]);
+        assert!(r.state.is_empty());
+    }
+
+    // remember_state: OSRAM save (0x01) / reset (0x02) with the OSRAM manufacturer code
+    for (value, id) in [(true, 0x01), (false, 0x02)] {
+        let r = set(json!({"remember_state": value}), "remember_state");
+        let Action::Zcl(ZclAction::Command {
+            cluster,
+            command,
+            manufacturer_code,
+            ..
+        }) = &r.actions[0]
+        else {
+            panic!("command expected: {:?}", r.actions);
+        };
+        assert_eq!(
+            (cluster.as_str(), *command, *manufacturer_code),
+            ("manuSpecificOsram", id, Some(0x110c))
+        );
+    }
+}
+
+#[test]
+fn muller_licht_tint_scene() {
+    let reg = registry();
+    let def = reg
+        .find(Some("ZBT-CCTLight-GU100000"), None)
+        .expect("404024");
+    let dev = device("ZBT-CCTLight-GU100000");
+    let r = set_with(
+        &reg,
+        &def,
+        &dev,
+        json!({}),
+        json!({"tint_scene": 3}),
+        "tint_scene",
+    )
+    .unwrap();
+    let Action::Zcl(ZclAction::Write {
+        cluster,
+        attributes,
+        manufacturer_code,
+        ..
+    }) = &r.actions[0]
+    else {
+        panic!("write expected: {:?}", r.actions);
+    };
+    assert_eq!(cluster, "genBasic");
+    assert_eq!(attributes[0].0, "16389");
+    assert_eq!(attributes[0].2, json!(3));
+    assert_eq!(*manufacturer_code, Some(0x121b));
+    assert!(r.state.is_empty());
+}

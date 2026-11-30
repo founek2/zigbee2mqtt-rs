@@ -130,7 +130,7 @@ impl AttributeArgs {
                 attribute: self.attribute.clone(),
                 min: cfg.min,
                 max: cfg.max,
-                change: json!(cfg.change),
+                change: number_json(cfg.change),
             }));
         }
         if self.access & access::GET != 0 {

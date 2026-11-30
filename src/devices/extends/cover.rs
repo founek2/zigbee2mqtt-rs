@@ -221,7 +221,7 @@ pub fn window_covering(args: &WindowCoveringArgs) -> Extend {
         let reporting = ReportingConfig {
             min: 1,
             max: 65000,
-            change: 1,
+            change: 1.0,
         };
         for (on, attribute) in [
             (lift, "currentPositionLiftPercentage"),
