@@ -1567,7 +1567,573 @@ Devices whose zigbee-herdsman-converters definition is ported to a Rhai script i
 | Perenio [PECLS01](https://www.zigbee2mqtt.io/devices/PECLS01.html) — Flood alarm device | ✅ | no | 2026-11-30 |
 | Perenio [PECWS01](https://www.zigbee2mqtt.io/devices/PECWS01.html) — Door sensor | ✅ | no | 2026-11-30 |
 | Philio [PAT04-A](https://www.zigbee2mqtt.io/devices/PAT04-A.html) — Water leak detector | ✅ | no | 2026-11-30 |
+| Philips [046677476816](https://www.zigbee2mqtt.io/devices/046677476816.html) — Hue white PAR38 outdoor | ✅ | no | 2026-11-30 |
+| Philips [046677551780](https://www.zigbee2mqtt.io/devices/046677551780.html) — Hue white filament Edison ST19 LED | ✅ | no | 2026-11-30 |
+| Philips [046677562229](https://www.zigbee2mqtt.io/devices/046677562229.html) — Hue White PAR20 with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [046677577490](https://www.zigbee2mqtt.io/devices/046677577490.html) — Hue Lightguide E26/E27 Triangle 500lm | ✅ | no | 2026-11-30 |
+| Philips [046677577520](https://www.zigbee2mqtt.io/devices/046677577520.html) — Hue Lightguide E26 Edison ST23 500lm | ✅ | no | 2026-11-30 |
+| Philips [046677577957](https://www.zigbee2mqtt.io/devices/046677577957.html) — Hue White and Color Ambiance BR30 with bluetooth | ✅ | no | 2026-11-30 |
+| Philips [046677578138](https://www.zigbee2mqtt.io/devices/046677578138.html) — Hue White ambiance BR30 E26 | ✅ | no | 2026-11-30 |
+| Philips [046677584658](https://www.zigbee2mqtt.io/devices/046677584658.html) — Hue White and color ambiance GU10 spot LED with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [046677584719](https://www.zigbee2mqtt.io/devices/046677584719.html) — Hue White ambiance GU10 - smart spotlight  | ✅ | no | 2026-11-30 |
+| Philips [046677590161](https://www.zigbee2mqtt.io/devices/046677590161.html) — Hue Play wall washer | ✅ | no | 2026-11-30 |
+| Philips [046677592530](https://www.zigbee2mqtt.io/devices/046677592530.html) — Hue Essential White and Color Ambiance A19 | ✅ | no | 2026-11-30 |
+| Philips [046677592622](https://www.zigbee2mqtt.io/devices/046677592622.html) — Hue Essential White and Color Ambiance BR30 | ✅ | no | 2026-11-30 |
+| Philips [046677803087](https://www.zigbee2mqtt.io/devices/046677803087.html) — Hue White ambiance Cher ceiling light | ✅ | no | 2026-11-30 |
+| Philips [13190230](https://www.zigbee2mqtt.io/devices/13190230.html) — Hue white dimmer 1-10V | ✅ | no | 2026-11-30 |
+| Philips [1740193P0](https://www.zigbee2mqtt.io/devices/1740193P0.html) — Hue White Lucca wall light | ✅ | no | 2026-11-30 |
+| Philips [1740293P0](https://www.zigbee2mqtt.io/devices/1740293P0.html) — Hue Lucca Pedestal | ✅ | no | 2026-11-30 |
+| Philips [1740393P0](https://www.zigbee2mqtt.io/devices/1740393P0.html) — Hue White Lucca | ✅ | no | 2026-11-30 |
+| Philips [1741530P7](https://www.zigbee2mqtt.io/devices/1741530P7.html) — Hue Lily outdoor spot light | ✅ | no | 2026-11-30 |
+| Philips [1741730V7](https://www.zigbee2mqtt.io/devices/1741730V7.html) — Hue Lily outdoor spot light | ✅ | no | 2026-11-30 |
+| Philips [1741830P7](https://www.zigbee2mqtt.io/devices/1741830P7.html) — Hue Lily outdoor spot light | ✅ | no | 2026-11-30 |
+| Philips [1741930V7](https://www.zigbee2mqtt.io/devices/1741930V7.html) — Hue Calla outdoor | ✅ | no | 2026-11-30 |
+| Philips [1742030P7](https://www.zigbee2mqtt.io/devices/1742030P7.html) — Hue Calla outdoor | ✅ | no | 2026-11-30 |
+| Philips [1742330P7](https://www.zigbee2mqtt.io/devices/1742330P7.html) — Hue Calla outdoor | ✅ | no | 2026-11-30 |
+| Philips [1742830P7](https://www.zigbee2mqtt.io/devices/1742830P7.html) — Hue Lily outdoor spot light | ✅ | no | 2026-11-30 |
+| Philips [1742930P7](https://www.zigbee2mqtt.io/devices/1742930P7.html) — Hue outdoor Impress wall lamp | ✅ | no | 2026-11-30 |
+| Philips [1743030P7](https://www.zigbee2mqtt.io/devices/1743030P7.html) — Hue outdoor Impress wall lamp | ✅ | no | 2026-11-30 |
+| Philips [1743130P7](https://www.zigbee2mqtt.io/devices/1743130P7.html) — Hue Impress outdoor Pedestal | ✅ | no | 2026-11-30 |
+| Philips [1743230P7](https://www.zigbee2mqtt.io/devices/1743230P7.html) — Hue outdoor Impress lantern | ✅ | no | 2026-11-30 |
+| Philips [1743430P7](https://www.zigbee2mqtt.io/devices/1743430P7.html) — Hue Impress outdoor Pedestal | ✅ | no | 2026-11-30 |
+| Philips [17435/30/P7](https://www.zigbee2mqtt.io/devices/17435_30_P7.html) — Hue Discover white and color ambiance flood light | ✅ | no | 2026-11-30 |
+| Philips [17436/30/P7](https://www.zigbee2mqtt.io/devices/17436_30_P7.html) — Hue Welcome white flood light | ✅ | no | 2026-11-30 |
+| Philips [1743730P7](https://www.zigbee2mqtt.io/devices/1743730P7.html) — Hue Calla outdoor | ✅ | no | 2026-11-30 |
+| Philips [1743830P7](https://www.zigbee2mqtt.io/devices/1743830P7.html) — Hue Econic outdoor wall lamp | ✅ | no | 2026-11-30 |
+| Philips [1743830V7](https://www.zigbee2mqtt.io/devices/1743830V7.html) — Hue Econic outdoor wall lamp | ✅ | no | 2026-11-30 |
+| Philips [1743930P7](https://www.zigbee2mqtt.io/devices/1743930P7.html) — Hue Outdoor Econic wall lantern | ✅ | no | 2026-11-30 |
+| Philips [1744130P7](https://www.zigbee2mqtt.io/devices/1744130P7.html) — Hue Econic outdoor Pedestal | ✅ | no | 2026-11-30 |
+| Philips [1744230P7](https://www.zigbee2mqtt.io/devices/1744230P7.html) — Hue Econic outdoor post light | ✅ | no | 2026-11-30 |
+| Philips [1745130P7](https://www.zigbee2mqtt.io/devices/1745130P7.html) — Hue Calla outdoor | ✅ | no | 2026-11-30 |
+| Philips [1745430P7](https://www.zigbee2mqtt.io/devices/1745430P7.html) — Hue Impress outdoor Pedestal | ✅ | no | 2026-11-30 |
+| Philips [1745530P7](https://www.zigbee2mqtt.io/devices/1745530P7.html) — Hue Nyro | ✅ | no | 2026-11-30 |
+| Philips [1745630P7](https://www.zigbee2mqtt.io/devices/1745630P7.html) — Hue Nyro | ✅ | no | 2026-11-30 |
+| Philips [1745730V7](https://www.zigbee2mqtt.io/devices/1745730V7.html) — Hue Econic outdoor Pedestal | ✅ | no | 2026-11-30 |
+| Philips [1745930P7](https://www.zigbee2mqtt.io/devices/1745930P7.html) — Hue outdoor Impress wall lamp (low voltage) | ✅ | no | 2026-11-30 |
+| Philips [1745930V7](https://www.zigbee2mqtt.io/devices/1745930V7.html) — Hue outdoor Impress wall lamp | ✅ | no | 2026-11-30 |
+| Philips [1746130P7](https://www.zigbee2mqtt.io/devices/1746130P7.html) — Hue Attract | ✅ | no | 2026-11-30 |
+| Philips [1746230V7](https://www.zigbee2mqtt.io/devices/1746230V7.html) — Hue Lily XL outdoor spot light | ✅ | no | 2026-11-30 |
+| Philips [1746330P7](https://www.zigbee2mqtt.io/devices/1746330P7.html) — Hue Appear outdoor wall light | ✅ | no | 2026-11-30 |
+| Philips [1746430P7](https://www.zigbee2mqtt.io/devices/1746430P7.html) — Hue outdoor Resonate wall lamp (black) | ✅ | no | 2026-11-30 |
+| Philips [1746447P7](https://www.zigbee2mqtt.io/devices/1746447P7.html) — Hue outdoor Resonate wall lamp (silver) | ✅ | no | 2026-11-30 |
+| Philips [1746530P7](https://www.zigbee2mqtt.io/devices/1746530P7.html) — Hue White and color ambiance Daylo outdoor wall lamp | ✅ | no | 2026-11-30 |
+| Philips [1746547P7](https://www.zigbee2mqtt.io/devices/1746547P7.html) — Hue White and color ambiance Daylo outdoor wall lamp | ✅ | no | 2026-11-30 |
+| Philips [1746630P7](https://www.zigbee2mqtt.io/devices/1746630P7.html) — Hue White and Colour Ambiance Amarant linear outdoor light | ✅ | no | 2026-11-30 |
+| Philips [1746630V7](https://www.zigbee2mqtt.io/devices/1746630V7.html) — Amarant linear outdoor light | ✅ | no | 2026-11-30 |
+| Philips [1746730V7](https://www.zigbee2mqtt.io/devices/1746730V7.html) — Hue Lily outdoor spot light | ✅ | no | 2026-11-30 |
+| Philips [3115331PH](https://www.zigbee2mqtt.io/devices/3115331PH.html) — Phoenix light | ✅ | no | 2026-11-30 |
+| Philips [31154](https://www.zigbee2mqtt.io/devices/31154.html) — Hue phoenix table lamp | ✅ | no | 2026-11-30 |
+| Philips [3216131P5](https://www.zigbee2mqtt.io/devices/3216131P5.html) — Hue white ambiance Aurelle square panel light | ✅ | no | 2026-11-30 |
+| Philips [3216131P6](https://www.zigbee2mqtt.io/devices/3216131P6.html) — Hue white ambiance Aurelle square panel light | ✅ | no | 2026-11-30 |
+| Philips [3216231P5](https://www.zigbee2mqtt.io/devices/3216231P5.html) — Hue white ambiance Aurelle rectangle panel light | ✅ | no | 2026-11-30 |
+| Philips [3216231P6](https://www.zigbee2mqtt.io/devices/3216231P6.html) — Hue white ambiance Aurelle square panel light | ✅ | no | 2026-11-30 |
+| Philips [3216331P5](https://www.zigbee2mqtt.io/devices/3216331P5.html) — Hue white ambiance Aurelle rectangle panel light | ✅ | no | 2026-11-30 |
+| Philips [3216331P6](https://www.zigbee2mqtt.io/devices/3216331P6.html) — Hue white ambiance Aurelle rectangle panel light | ✅ | no | 2026-11-30 |
+| Philips [3216431P5](https://www.zigbee2mqtt.io/devices/3216431P5.html) — Hue white ambiance Aurelle round panel light | ✅ | no | 2026-11-30 |
+| Philips [3216431P6](https://www.zigbee2mqtt.io/devices/3216431P6.html) — Hue Aurelle | ✅ | no | 2026-11-30 |
+| Philips [3261030P6](https://www.zigbee2mqtt.io/devices/3261030P6.html) — Hue Being black | ✅ | no | 2026-11-30 |
+| Philips [3261030P7](https://www.zigbee2mqtt.io/devices/3261030P7.html) — Hue Being | ✅ | no | 2026-11-30 |
+| Philips [3261031P6](https://www.zigbee2mqtt.io/devices/3261031P6.html) — Hue Being white (EU) | ✅ | no | 2026-11-30 |
+| Philips [3261048P6](https://www.zigbee2mqtt.io/devices/3261048P6.html) — Hue Being aluminium | ✅ | no | 2026-11-30 |
+| Philips [3261330P6](https://www.zigbee2mqtt.io/devices/3261330P6.html) — Hue white ambiance Still | ✅ | no | 2026-11-30 |
+| Philips [3261331P6](https://www.zigbee2mqtt.io/devices/3261331P6.html) — Hue white ambiance Still (white) | ✅ | no | 2026-11-30 |
+| Philips [3261331P7](https://www.zigbee2mqtt.io/devices/3261331P7.html) — Hue white ambiance Still | ✅ | no | 2026-11-30 |
+| Philips [3261348P6](https://www.zigbee2mqtt.io/devices/3261348P6.html) — Hue white ambiance Still | ✅ | no | 2026-11-30 |
+| Philips [3306431P7](https://www.zigbee2mqtt.io/devices/3306431P7.html) — Hue Struana | ✅ | no | 2026-11-30 |
+| Philips [33850000](https://www.zigbee2mqtt.io/devices/33850000.html) — Philips Hue white ambiance pillar spot (1 spot) | ✅ | no | 2026-11-30 |
+| Philips [3402831P7](https://www.zigbee2mqtt.io/devices/3402831P7.html) — Hue white ambiance bathroom mirror light Adore | ✅ | no | 2026-11-30 |
+| Philips [3417511P9](https://www.zigbee2mqtt.io/devices/3417511P9.html) — Hue white ambiance bathroom recessed downlight Adore with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [3417711P6](https://www.zigbee2mqtt.io/devices/3417711P6.html) — Hue white ambiance Adore wall light | ✅ | no | 2026-11-30 |
+| Philips [3417831P6](https://www.zigbee2mqtt.io/devices/3417831P6.html) — Hue white ambiance Adore spotlight with Bluetooth (1 spot) | ✅ | no | 2026-11-30 |
+| Philips [3417931P6](https://www.zigbee2mqtt.io/devices/3417931P6.html) — Hue white ambiance Adore GU10 with Bluetooth (2 spots) | ✅ | no | 2026-11-30 |
+| Philips [3418031P6](https://www.zigbee2mqtt.io/devices/3418031P6.html) — Hue white ambiance Adore GU10 with Bluetooth (3 spots) | ✅ | no | 2026-11-30 |
+| Philips [3418131P6](https://www.zigbee2mqtt.io/devices/3418131P6.html) — Hue white ambiance Adore GU10 with Bluetooth (3 spots) | ✅ | no | 2026-11-30 |
+| Philips [3418331P6](https://www.zigbee2mqtt.io/devices/3418331P6.html) — Hue white ambiance Adore bathroom mirror light | ✅ | no | 2026-11-30 |
+| Philips [3418411P6](https://www.zigbee2mqtt.io/devices/3418411P6.html) — Hue white ambiance bathroom ceiling light Adore with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [3418631P6](https://www.zigbee2mqtt.io/devices/3418631P6.html) — Hue Adore bathroom mirror | ✅ | no | 2026-11-30 |
+| Philips [3418931P6](https://www.zigbee2mqtt.io/devices/3418931P6.html) — Hue white ambiance Struana bathroom ceiling with bluetooth 2400lm | ✅ | no | 2026-11-30 |
+| Philips [3435011P7](https://www.zigbee2mqtt.io/devices/3435011P7.html) — Hue white ambiance bathroom ceiling light Adore | ✅ | no | 2026-11-30 |
+| Philips [3435731P7](https://www.zigbee2mqtt.io/devices/3435731P7.html) — Hue Adore white ambiance bathroom mirror | ✅ | no | 2026-11-30 |
+| Philips [4023330P6](https://www.zigbee2mqtt.io/devices/4023330P6.html) — Hue white ambiance suspension Amaze | ✅ | no | 2026-11-30 |
+| Philips [4023330P7](https://www.zigbee2mqtt.io/devices/4023330P7.html) — Hue white ambiance suspension Amaze | ✅ | no | 2026-11-30 |
+| Philips [4023331P6](https://www.zigbee2mqtt.io/devices/4023331P6.html) — Hue white ambiance Amaze | ✅ | no | 2026-11-30 |
+| Philips [4033930P6](https://www.zigbee2mqtt.io/devices/4033930P6.html) — Hue black ambiance suspension Fair | ✅ | no | 2026-11-30 |
+| Philips [4033930P7](https://www.zigbee2mqtt.io/devices/4033930P7.html) — Hue white ambiance suspension Fair | ✅ | no | 2026-11-30 |
+| Philips [4033931P6](https://www.zigbee2mqtt.io/devices/4033931P6.html) — Hue white ambiance suspension Fair | ✅ | no | 2026-11-30 |
+| Philips [4034030P6](https://www.zigbee2mqtt.io/devices/4034030P6.html) — Hue Fair with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [4034031P6](https://www.zigbee2mqtt.io/devices/4034031P6.html) — Hue Fair with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [4034031P7](https://www.zigbee2mqtt.io/devices/4034031P7.html) — Hue Fair | ✅ | no | 2026-11-30 |
+| Philips [4076130P6](https://www.zigbee2mqtt.io/devices/4076130P6.html) — Hue white ambiance suspension Cher with bluetooth 3000lm | ✅ | no | 2026-11-30 |
+| Philips [4076131P6](https://www.zigbee2mqtt.io/devices/4076131P6.html) — Hue white ambiance suspension Cher with bluetooth 3000lm | ✅ | no | 2026-11-30 |
+| Philips [4080148P7](https://www.zigbee2mqtt.io/devices/4080148P7.html) — Hue Signe table light | ✅ | no | 2026-11-30 |
+| Philips [4080148P9](https://www.zigbee2mqtt.io/devices/4080148P9.html) — Hue Signe table light | ✅ | no | 2026-11-30 |
+| Philips [4080148U9](https://www.zigbee2mqtt.io/devices/4080148U9.html) — Hue White and color ambiance Signe table light | ✅ | no | 2026-11-30 |
+| Philips [4080248P7](https://www.zigbee2mqtt.io/devices/4080248P7.html) — Hue Signe floor light | ✅ | no | 2026-11-30 |
+| Philips [4080248P9](https://www.zigbee2mqtt.io/devices/4080248P9.html) — Hue Signe floor light | ✅ | no | 2026-11-30 |
+| Philips [4080248U9](https://www.zigbee2mqtt.io/devices/4080248U9.html) — Hue White and color ambiance Signe floor light | ✅ | no | 2026-11-30 |
+| Philips [4090130P7](https://www.zigbee2mqtt.io/devices/4090130P7.html) — Hue Sana | ✅ | no | 2026-11-30 |
+| Philips [4090130P9](https://www.zigbee2mqtt.io/devices/4090130P9.html) — Hue Sana | ✅ | no | 2026-11-30 |
+| Philips [4090230P9](https://www.zigbee2mqtt.io/devices/4090230P9.html) — Hue Liane (black) | ✅ | no | 2026-11-30 |
+| Philips [4090231P9](https://www.zigbee2mqtt.io/devices/4090231P9.html) — Hue Liane | ✅ | no | 2026-11-30 |
+| Philips [4090330P9](https://www.zigbee2mqtt.io/devices/4090330P9.html) — Hue Ensis (black) | ✅ | no | 2026-11-30 |
+| Philips [4090331P9](https://www.zigbee2mqtt.io/devices/4090331P9.html) — Hue Ensis (white) | ✅ | no | 2026-11-30 |
+| Philips [4090431P9](https://www.zigbee2mqtt.io/devices/4090431P9.html) — Hue Flourish white and color ambiance table light with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [4090531P7](https://www.zigbee2mqtt.io/devices/4090531P7.html) — Hue Flourish white and color ambiance ceiling light | ✅ | no | 2026-11-30 |
+| Philips [4090531P9](https://www.zigbee2mqtt.io/devices/4090531P9.html) — Hue Flourish white and color ambiance ceiling light with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [4090631P7](https://www.zigbee2mqtt.io/devices/4090631P7.html) — Hue Flourish white and color ambiance pendant light | ✅ | no | 2026-11-30 |
+| Philips [4090631P9](https://www.zigbee2mqtt.io/devices/4090631P9.html) — Hue Flourish white and color ambiance pendant light | ✅ | no | 2026-11-30 |
+| Philips [4090631U9](https://www.zigbee2mqtt.io/devices/4090631U9.html) — Hue Flourish white and color ambiance pendant light | ✅ | no | 2026-11-30 |
+| Philips [4096730P6](https://www.zigbee2mqtt.io/devices/4096730P6.html) — Hue Cher ceiling light | ✅ | no | 2026-11-30 |
+| Philips [4096730U7](https://www.zigbee2mqtt.io/devices/4096730U7.html) — Hue Cher ceiling light | ✅ | no | 2026-11-30 |
+| Philips [4098430P7](https://www.zigbee2mqtt.io/devices/4098430P7.html) — Hue Being Pendant | ✅ | no | 2026-11-30 |
+| Philips [4100448U9](https://www.zigbee2mqtt.io/devices/4100448U9.html) — Hue Being | ✅ | no | 2026-11-30 |
+| Philips [433714](https://www.zigbee2mqtt.io/devices/433714.html) — Hue Lux A19 bulb E27 | ✅ | no | 2026-11-30 |
+| Philips [442296118491](https://www.zigbee2mqtt.io/devices/442296118491.html) — Hue Secure Camera Floodlight | ✅ | no | 2026-11-30 |
+| Philips [4440156P6](https://www.zigbee2mqtt.io/devices/4440156P6.html) — Hue Wellner white ambiance E27 806lm with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [4503748C6](https://www.zigbee2mqtt.io/devices/4503748C6.html) — Hue white ambiance Muscari ceiling light | ✅ | no | 2026-11-30 |
+| Philips [4503848C5](https://www.zigbee2mqtt.io/devices/4503848C5.html) — Hue white ambiance Muscari pendant light | ✅ | no | 2026-11-30 |
+| Philips [4505748C5](https://www.zigbee2mqtt.io/devices/4505748C5.html) — Hue Ambiance Pendant | ✅ | no | 2026-11-30 |
+| Philips [4505848C5](https://www.zigbee2mqtt.io/devices/4505848C5.html) — Hue white ambiance Within LED table light  | ✅ | no | 2026-11-30 |
+| Philips [4507748C5](https://www.zigbee2mqtt.io/devices/4507748C5.html) — Hue Semeru Ambiance Pendant | ✅ | no | 2026-11-30 |
+| Philips [464800](https://www.zigbee2mqtt.io/devices/464800.html) — Hue white ambiance BR30 flood light | ✅ | no | 2026-11-30 |
+| Philips [5041131P9](https://www.zigbee2mqtt.io/devices/5041131P9.html) — Hue White ambiance Milliskin | ✅ | no | 2026-11-30 |
+| Philips [5042131P9](https://www.zigbee2mqtt.io/devices/5042131P9.html) — Hue White ambiance Milliskin (square) | ✅ | no | 2026-11-30 |
+| Philips [5042148P9](https://www.zigbee2mqtt.io/devices/5042148P9.html) — Hue White ambiance Milliskin (square) | ✅ | no | 2026-11-30 |
+| Philips [5045131P7](https://www.zigbee2mqtt.io/devices/5045131P7.html) — Hue Centura | ✅ | no | 2026-11-30 |
+| Philips [5045148P7](https://www.zigbee2mqtt.io/devices/5045148P7.html) — Hue Centura | ✅ | no | 2026-11-30 |
+| Philips [5047130P6](https://www.zigbee2mqtt.io/devices/5047130P6.html) — Hue White ambiance Buckram single spotlight with bluetooth | ✅ | no | 2026-11-30 |
+| Philips [5047130P9](https://www.zigbee2mqtt.io/devices/5047130P9.html) — Hue White ambiance Buckram single spotlight with bluetooth | ✅ | no | 2026-11-30 |
+| Philips [5047131P8](https://www.zigbee2mqtt.io/devices/5047131P8.html) — Hue White ambiance Buckram single spotlight | ✅ | no | 2026-11-30 |
+| Philips [5047131P9](https://www.zigbee2mqtt.io/devices/5047131P9.html) — Hue White ambiance Buckram single spotlight with bluetooth | ✅ | no | 2026-11-30 |
+| Philips [5047230P6](https://www.zigbee2mqtt.io/devices/5047230P6.html) — Hue White ambiance Buckram double spotlight | ✅ | no | 2026-11-30 |
+| Philips [5047231P6](https://www.zigbee2mqtt.io/devices/5047231P6.html) — Hue White ambiance Buckram double spotlight | ✅ | no | 2026-11-30 |
+| Philips [5047330P6](https://www.zigbee2mqtt.io/devices/5047330P6.html) — Hue white and color ambience Argenta spot black (3 spots) | ✅ | no | 2026-11-30 |
+| Philips [5047331P6](https://www.zigbee2mqtt.io/devices/5047331P6.html) — Hue White ambiance Buckram triple spotlight | ✅ | no | 2026-11-30 |
+| Philips [5047430P6](https://www.zigbee2mqtt.io/devices/5047430P6.html) — Hue White ambiance Buckram quadruple spotlight | ✅ | no | 2026-11-30 |
+| Philips [5055131P7](https://www.zigbee2mqtt.io/devices/5055131P7.html) — Hue Centura White (square) | ✅ | no | 2026-11-30 |
+| Philips [5055148P7](https://www.zigbee2mqtt.io/devices/5055148P7.html) — Hue Centura Aluminium (square) | ✅ | no | 2026-11-30 |
+| Philips [5060730P7](https://www.zigbee2mqtt.io/devices/5060730P7.html) — Hue White & Color ambience Centris ceiling light (4 spots) | ✅ | no | 2026-11-30 |
+| Philips [5060731P7](https://www.zigbee2mqtt.io/devices/5060731P7.html) — Hue White & Color ambience Centris ceiling light (4 spots) | ✅ | no | 2026-11-30 |
+| Philips [5060830P7](https://www.zigbee2mqtt.io/devices/5060830P7.html) — Hue White & Color ambience Centris ceiling light (3 spots) | ✅ | no | 2026-11-30 |
+| Philips [5060831P7](https://www.zigbee2mqtt.io/devices/5060831P7.html) — Hue White & Color ambience Centris ceiling light (3 spots) | ✅ | no | 2026-11-30 |
+| Philips [5060930P7](https://www.zigbee2mqtt.io/devices/5060930P7.html) — Hue White & Color Ambiance Centris ceiling light (3 spots) | ✅ | no | 2026-11-30 |
+| Philips [5060931P7](https://www.zigbee2mqtt.io/devices/5060931P7.html) — Hue White & Color Ambiance Centris ceiling light (3 spots) | ✅ | no | 2026-11-30 |
+| Philips [5061030P7](https://www.zigbee2mqtt.io/devices/5061030P7.html) — Hue White & Color ambience Centris ceiling light (2 spots) (black) | ✅ | no | 2026-11-30 |
+| Philips [5061031P7](https://www.zigbee2mqtt.io/devices/5061031P7.html) — Hue White & Color ambience Centris ceiling light (2 spots) (white) | ✅ | no | 2026-11-30 |
+| Philips [5062131P7](https://www.zigbee2mqtt.io/devices/5062131P7.html) — Hue white and color ambience Argenta spot white (1 spot) | ✅ | no | 2026-11-30 |
+| Philips [5062148P7](https://www.zigbee2mqtt.io/devices/5062148P7.html) — Hue white and color ambience Argenta spot aluminium (1 spot) | ✅ | no | 2026-11-30 |
+| Philips [5062231P7](https://www.zigbee2mqtt.io/devices/5062231P7.html) — Hue white and color ambience Argenta spot white (2 spots) | ✅ | no | 2026-11-30 |
+| Philips [5062248P7](https://www.zigbee2mqtt.io/devices/5062248P7.html) — Hue white and color ambience Argenta spot aluminium (2 spots) | ✅ | no | 2026-11-30 |
+| Philips [5062331P7](https://www.zigbee2mqtt.io/devices/5062331P7.html) — Hue white and color ambience Argenta spot white (3 spots) | ✅ | no | 2026-11-30 |
+| Philips [5062348P7](https://www.zigbee2mqtt.io/devices/5062348P7.html) — Hue white and color ambience Argenta spot aluminium (3 spots) | ✅ | no | 2026-11-30 |
+| Philips [5062431P7](https://www.zigbee2mqtt.io/devices/5062431P7.html) — Hue white and color ambience Argenta spot white (4 spots) | ✅ | no | 2026-11-30 |
+| Philips [5062448P7](https://www.zigbee2mqtt.io/devices/5062448P7.html) — Hue white and color ambience Argenta spot aluminium (4 spots) | ✅ | no | 2026-11-30 |
+| Philips [5063130P7](https://www.zigbee2mqtt.io/devices/5063130P7.html) — Hue Bluetooth white & color ambiance spot Fugato black (1 spots) | ✅ | no | 2026-11-30 |
+| Philips [5063131P7](https://www.zigbee2mqtt.io/devices/5063131P7.html) — Hue Bluetooth white & color ambiance spot Fugato white (1 spots) | ✅ | no | 2026-11-30 |
+| Philips [5063230P7](https://www.zigbee2mqtt.io/devices/5063230P7.html) — Hue Bluetooth white & color ambiance spot Fugato black (2 spots) | ✅ | no | 2026-11-30 |
+| Philips [5063231P7](https://www.zigbee2mqtt.io/devices/5063231P7.html) — Hue Bluetooth white & color ambiance spot Fugato white (2 spots) | ✅ | no | 2026-11-30 |
+| Philips [5063330P7](https://www.zigbee2mqtt.io/devices/5063330P7.html) — Hue Bluetooth white & color ambiance spot Fugato black (3 spots) | ✅ | no | 2026-11-30 |
+| Philips [5063331P7](https://www.zigbee2mqtt.io/devices/5063331P7.html) — Hue Bluetooth white & color ambiance spot Fugato white (3 spots) | ✅ | no | 2026-11-30 |
+| Philips [5063430P7](https://www.zigbee2mqtt.io/devices/5063430P7.html) — Hue Bluetooth White & Color Ambiance spot Fugato black (4 spots) | ✅ | no | 2026-11-30 |
+| Philips [5063431P7](https://www.zigbee2mqtt.io/devices/5063431P7.html) — Hue Bluetooth White & Color Ambiance spot Fugato white (4 spots) | ✅ | no | 2026-11-30 |
+| Philips [5110131H5](https://www.zigbee2mqtt.io/devices/5110131H5.html) — Garnea downlight | ✅ | no | 2026-11-30 |
+| Philips [5110731H5](https://www.zigbee2mqtt.io/devices/5110731H5.html) — Hue white ambiance Garnea downlight | ✅ | no | 2026-11-30 |
+| Philips [5111531H5](https://www.zigbee2mqtt.io/devices/5111531H5.html) — Garnea downlight | ✅ | no | 2026-11-30 |
+| Philips [5309030P9](https://www.zigbee2mqtt.io/devices/5309030P9.html) — Hue White ambiance Runner single spotlight | ✅ | no | 2026-11-30 |
+| Philips [5309031P8](https://www.zigbee2mqtt.io/devices/5309031P8.html) — Hue White ambiance Runner spot white (1 spot) | ✅ | no | 2026-11-30 |
+| Philips [5309230P6](https://www.zigbee2mqtt.io/devices/5309230P6.html) — Hue White ambiance Runner double spotlight | ✅ | no | 2026-11-30 |
+| Philips [5309331P6](https://www.zigbee2mqtt.io/devices/5309331P6.html) — Hue White ambiance Runner triple spotlight | ✅ | no | 2026-11-30 |
+| Philips [548727](https://www.zigbee2mqtt.io/devices/548727.html) — Hue White and Color Ambiance BR30 with bluetooth | ✅ | no | 2026-11-30 |
+| Philips [5633030P6](https://www.zigbee2mqtt.io/devices/5633030P6.html) — Hue White ambiance Pillar spotlamp | ✅ | no | 2026-11-30 |
+| Philips [578526](https://www.zigbee2mqtt.io/devices/578526.html) — Hue white ambiance extra bright high lumen dimmable LED smart retrofit recessed 6" downlight | ✅ | no | 2026-11-30 |
+| Philips [579573](https://www.zigbee2mqtt.io/devices/579573.html) — Hue White and Color Ambiance slim downlight 6" | ✅ | no | 2026-11-30 |
+| Philips [5900131C5](https://www.zigbee2mqtt.io/devices/5900131C5.html) — Hue Aphelion downlight | ✅ | no | 2026-11-30 |
+| Philips [5995111U5](https://www.zigbee2mqtt.io/devices/5995111U5.html) — Hue white ambiance 5/6" retrofit recessed downlight | ✅ | no | 2026-11-30 |
+| Philips [5996311U5](https://www.zigbee2mqtt.io/devices/5996311U5.html) — Hue white ambiance 4" retrofit recessed downlight | ✅ | no | 2026-11-30 |
+| Philips [5996411U5](https://www.zigbee2mqtt.io/devices/5996411U5.html) — Hue white ambiance 5/6" retrofit recessed downlight | ✅ | no | 2026-11-30 |
+| Philips [5996511U5](https://www.zigbee2mqtt.io/devices/5996511U5.html) — Hue white and color ambiance 4" retrofit recessed downlight | ✅ | no | 2026-11-30 |
+| Philips [5996611U5](https://www.zigbee2mqtt.io/devices/5996611U5.html) — Hue white and color ambiance 5/6" retrofit recessed downlight | ✅ | no | 2026-11-30 |
+| Philips [6109231C5](https://www.zigbee2mqtt.io/devices/6109231C5.html) — Hue white ambiance Apogee square | ✅ | no | 2026-11-30 |
+| Philips [6109331C5](https://www.zigbee2mqtt.io/devices/6109331C5.html) — Hue white ambiance Apogee round | ✅ | no | 2026-11-30 |
+| Philips [7099860PH](https://www.zigbee2mqtt.io/devices/7099860PH.html) — LivingColors Aura | ✅ | no | 2026-11-30 |
+| Philips [7099930PH](https://www.zigbee2mqtt.io/devices/7099930PH.html) — Hue Iris (Generation 2) | ✅ | no | 2026-11-30 |
+| Philips [7121131PU/7120031PH/7120131PH/7120231PU](https://www.zigbee2mqtt.io/devices/7121131PU_7120031PH_7120131PH_7120231PU.html) — Hue Beyond white and color ambiance suspension/ceiling/table lamp | ✅ | no | 2026-11-30 |
+| Philips [7146060PH](https://www.zigbee2mqtt.io/devices/7146060PH.html) — Hue Go | ✅ | no | 2026-11-30 |
+| Philips [7199960PH](https://www.zigbee2mqtt.io/devices/7199960PH.html) — Hue Iris | ✅ | no | 2026-11-30 |
+| Philips [7299355PH](https://www.zigbee2mqtt.io/devices/7299355PH.html) — Hue white and color ambiance LightStrip | ✅ | no | 2026-11-30 |
+| Philips [7299760PH](https://www.zigbee2mqtt.io/devices/7299760PH.html) — Hue Bloom | ✅ | no | 2026-11-30 |
+| Philips [7531609](https://www.zigbee2mqtt.io/devices/7531609.html) — Hue Phoenix downlight | ✅ | no | 2026-11-30 |
+| Philips [7602031K6](https://www.zigbee2mqtt.io/devices/7602031K6.html) — Hue Go portable light | ✅ | no | 2026-11-30 |
+| Philips [7602031N6](https://www.zigbee2mqtt.io/devices/7602031N6.html) — Hue Go portable light | ✅ | no | 2026-11-30 |
+| Philips [7602031P7](https://www.zigbee2mqtt.io/devices/7602031P7.html) — Hue Go with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [800094](https://www.zigbee2mqtt.io/devices/800094.html) — Hue Phoenix dimmable LED smart pendant light | ✅ | no | 2026-11-30 |
+| Philips [801480](https://www.zigbee2mqtt.io/devices/801480.html) — Hue white ambiance 4" retrofit recessed downlight | ✅ | no | 2026-11-30 |
+| Philips [8718696126523](https://www.zigbee2mqtt.io/devices/8718696126523.html) — Hue Phoenix ceiling light | ✅ | no | 2026-11-30 |
+| Philips [8718696153055](https://www.zigbee2mqtt.io/devices/8718696153055.html) — Hue white table light | ✅ | no | 2026-11-30 |
+| Philips [8718696153062](https://www.zigbee2mqtt.io/devices/8718696153062.html) — Hue Muscari floor light | ✅ | no | 2026-11-30 |
+| Philips [8718696166079](https://www.zigbee2mqtt.io/devices/8718696166079.html) — Hue Tuar outdoor wall light | ✅ | no | 2026-11-30 |
+| Philips [8718696167991](https://www.zigbee2mqtt.io/devices/8718696167991.html) — Hue Calla outdoor | ✅ | no | 2026-11-30 |
+| Philips [8718696170557](https://www.zigbee2mqtt.io/devices/8718696170557.html) — Hue Calla outdoor | ✅ | no | 2026-11-30 |
+| Philips [8718696170625](https://www.zigbee2mqtt.io/devices/8718696170625.html) — Hue Fuzo outdoor wall light | ✅ | no | 2026-11-30 |
+| Philips [8718696170656](https://www.zigbee2mqtt.io/devices/8718696170656.html) — Hue White Fuzo outdoor floor light | ✅ | no | 2026-11-30 |
+| Philips [8718696174548](https://www.zigbee2mqtt.io/devices/8718696174548.html) — Hue Sana wall lamp with Bluetooth white | ✅ | no | 2026-11-30 |
+| Philips [8718696175798](https://www.zigbee2mqtt.io/devices/8718696175798.html) — Philips Hue Adore Bathroom Mirror Light | ✅ | no | 2026-11-30 |
+| Philips [8718696485880](https://www.zigbee2mqtt.io/devices/8718696485880.html) — Hue white and color ambiance GU10 | ✅ | no | 2026-11-30 |
+| Philips [8718696548738](https://www.zigbee2mqtt.io/devices/8718696548738.html) — Hue white ambiance E26/E27 | ✅ | no | 2026-11-30 |
+| Philips [8718696598283](https://www.zigbee2mqtt.io/devices/8718696598283.html) — Hue white ambiance GU10 | ✅ | no | 2026-11-30 |
+| Philips [8718696695203](https://www.zigbee2mqtt.io/devices/8718696695203.html) — Hue white ambiance E14 | ✅ | no | 2026-11-30 |
+| Philips [8718699673147](https://www.zigbee2mqtt.io/devices/8718699673147.html) — Hue white A60 bulb E27 bluetooth | ✅ | no | 2026-11-30 |
+| Philips [8718699688820](https://www.zigbee2mqtt.io/devices/8718699688820.html) — Hue Filament Standard A60/E27 bluetooth | ✅ | no | 2026-11-30 |
+| Philips [8718699688882](https://www.zigbee2mqtt.io/devices/8718699688882.html) — Hue white Filament bulb G93 E27 bluetooth | ✅ | no | 2026-11-30 |
+| Philips [8718699703424](https://www.zigbee2mqtt.io/devices/8718699703424.html) — Hue white and color ambiance LightStrip plus | ✅ | no | 2026-11-30 |
+| Philips [8719514279131](https://www.zigbee2mqtt.io/devices/8719514279131.html) — Hue white E27 LED bulb filament giant globe | ✅ | no | 2026-11-30 |
+| Philips [8719514279155](https://www.zigbee2mqtt.io/devices/8719514279155.html) — Hue white G125 B22 LED bulb filament giant globe | ✅ | no | 2026-11-30 |
+| Philips [8719514279193](https://www.zigbee2mqtt.io/devices/8719514279193.html) — Hue white filament Edison ST72 B22 LED | ✅ | no | 2026-11-30 |
+| Philips [8719514301443](https://www.zigbee2mqtt.io/devices/8719514301443.html) — Hue White Ambiance B22 filament screw globe | ✅ | no | 2026-11-30 |
+| Philips [8719514301481](https://www.zigbee2mqtt.io/devices/8719514301481.html) — Hue Filament Globe Ambiance E27 | ✅ | no | 2026-11-30 |
+| Philips [8719514301528](https://www.zigbee2mqtt.io/devices/8719514301528.html) — Hue Filament White Ambiance ST72 B22 LED warm-to-cool | ✅ | no | 2026-11-30 |
+| Philips [8719514301542](https://www.zigbee2mqtt.io/devices/8719514301542.html) — Hue Filament Globe XL Ambiance E27 | ✅ | no | 2026-11-30 |
+| Philips [8719514302235](https://www.zigbee2mqtt.io/devices/8719514302235.html) — Hue White Filament Bulb E14 | ✅ | no | 2026-11-30 |
+| Philips [8719514328242](https://www.zigbee2mqtt.io/devices/8719514328242.html) — Hue white ambiance E27 800lm with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [8719514329843](https://www.zigbee2mqtt.io/devices/8719514329843.html) — Hue A60 - E27 smart bulb - 800 lumen | ✅ | no | 2026-11-30 |
+| Philips [8719514338142](https://www.zigbee2mqtt.io/devices/8719514338142.html) — Hue White ambiance Runner double spotlight | ✅ | no | 2026-11-30 |
+| Philips [8719514338487](https://www.zigbee2mqtt.io/devices/8719514338487.html) — Hue white ambiance Pillar spotlight with Bluetooth (white) + dimmer switch | ✅ | no | 2026-11-30 |
+| Philips [8719514338524](https://www.zigbee2mqtt.io/devices/8719514338524.html) — Hue white ambiance Pillar spotlight with Bluetooth (black) | ✅ | no | 2026-11-30 |
+| Philips [871951433908](https://www.zigbee2mqtt.io/devices/871951433908.html) — Hue white ambiance Buckram double spotlight with Bluetooth (black) | ✅ | no | 2026-11-30 |
+| Philips [8719514339125](https://www.zigbee2mqtt.io/devices/8719514339125.html) — Hue white ambiance Buckram triple spotlight with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [8719514339163](https://www.zigbee2mqtt.io/devices/8719514339163.html) — Hue white ambiance Buckram quadruple spotlight with Bluetooth (Black) | ✅ | no | 2026-11-30 |
+| Philips [8719514343320](https://www.zigbee2mqtt.io/devices/8719514343320.html) — Hue white A67 bulb E26 with Bluetooth (1600 Lumen) | ✅ | no | 2026-11-30 |
+| Philips [8719514344723](https://www.zigbee2mqtt.io/devices/8719514344723.html) — Akari downlight | ✅ | no | 2026-11-30 |
+| Philips [8719514382350](https://www.zigbee2mqtt.io/devices/8719514382350.html) — Akari downlight | ✅ | no | 2026-11-30 |
+| Philips [8719514392830](https://www.zigbee2mqtt.io/devices/8719514392830.html) — Hue White Ambiance E27 filament screw globe | ✅ | no | 2026-11-30 |
+| Philips [8719514419155](https://www.zigbee2mqtt.io/devices/8719514419155.html) — Hue G95 smart lamp E27 | ✅ | no | 2026-11-30 |
+| Philips [8719514419278](https://www.zigbee2mqtt.io/devices/8719514419278.html) — Hue Ellipse E27 smart bulb | ✅ | no | 2026-11-30 |
+| Philips [8719514434479](https://www.zigbee2mqtt.io/devices/8719514434479.html) — Hue Play gradient lightstrip for PC | ✅ | no | 2026-11-30 |
+| Philips [8719514434530](https://www.zigbee2mqtt.io/devices/8719514434530.html) — Hue Play gradient lightstrip for PC | ✅ | no | 2026-11-30 |
+| Philips [8719514434592](https://www.zigbee2mqtt.io/devices/8719514434592.html) — Hue Play gradient lightstrip for PC 3x 24/27 | ✅ | no | 2026-11-30 |
+| Philips [8719514491106](https://www.zigbee2mqtt.io/devices/8719514491106.html) — Hue white ambiance E14 | ✅ | no | 2026-11-30 |
+| Philips [8719514491229](https://www.zigbee2mqtt.io/devices/8719514491229.html) — Hue White and Color Ambiance E14 | ✅ | no | 2026-11-30 |
+| Philips [8719514491342](https://www.zigbee2mqtt.io/devices/8719514491342.html) — Hue white ambiance MR16 with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [8720169264151](https://www.zigbee2mqtt.io/devices/8720169264151.html) — Hue Slim recessed light 90mm (Black) | ✅ | no | 2026-11-30 |
+| Philips [8720169363649](https://www.zigbee2mqtt.io/devices/8720169363649.html) — Hue White A60 E27 810lm | ✅ | no | 2026-11-30 |
+| Philips [8720169364066](https://www.zigbee2mqtt.io/devices/8720169364066.html) — Hue White and Color Ambiance A60 - E27 smart bulb- 1100 | ✅ | no | 2026-11-30 |
+| Philips [8720169392182](https://www.zigbee2mqtt.io/devices/8720169392182.html) — Hue Essential White and Color Ambiance A60 | ✅ | no | 2026-11-30 |
+| Philips [8720169392540](https://www.zigbee2mqtt.io/devices/8720169392540.html) — Hue Essential White and Color Ambiance GU10 | ✅ | no | 2026-11-30 |
 | Philips [912401483126](https://www.zigbee2mqtt.io/devices/912401483126.html) — Signify rectangle panel light | ✅ | no | 2026-11-30 |
+| Philips [915005106701](https://www.zigbee2mqtt.io/devices/915005106701.html) — Hue white and color ambiance LightStrip plus | ✅ | no | 2026-11-30 |
+| Philips [915005587401](https://www.zigbee2mqtt.io/devices/915005587401.html) — Hue white ambiance Adore light | ✅ | no | 2026-11-30 |
+| Philips [915005732902](https://www.zigbee2mqtt.io/devices/915005732902.html) — Hue Fuzo outdoor wall light | ✅ | no | 2026-11-30 |
+| Philips [915005733701](https://www.zigbee2mqtt.io/devices/915005733701.html) — Hue White and color ambiance Play Lightbar | ✅ | no | 2026-11-30 |
+| Philips [915005821901](https://www.zigbee2mqtt.io/devices/915005821901.html) — Philips Hue Go White and Color | ✅ | no | 2026-11-30 |
+| Philips [915005914501](https://www.zigbee2mqtt.io/devices/915005914501.html) — Hue Being Pendant aluminum | ✅ | no | 2026-11-30 |
+| Philips [915005914601](https://www.zigbee2mqtt.io/devices/915005914601.html) — Hue Being Pendant | ✅ | no | 2026-11-30 |
+| Philips [915005916901](https://www.zigbee2mqtt.io/devices/915005916901.html) — Philips Hue white ambiance pillar double spot (2 spot) with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [915005986901](https://www.zigbee2mqtt.io/devices/915005986901.html) — Hue White and color ambiance Gradient Signe table lamp (white) | ✅ | no | 2026-11-30 |
+| Philips [915005987001](https://www.zigbee2mqtt.io/devices/915005987001.html) — Hue White and color ambiance Gradient Signe table lamp (black) | ✅ | no | 2026-11-30 |
+| Philips [915005987101](https://www.zigbee2mqtt.io/devices/915005987101.html) — Hue Gradient Signe floor lamp (white) | ✅ | no | 2026-11-30 |
+| Philips [915005987301](https://www.zigbee2mqtt.io/devices/915005987301.html) — Hue Gradient Signe table lamp (white) | ✅ | no | 2026-11-30 |
+| Philips [915005987401](https://www.zigbee2mqtt.io/devices/915005987401.html) — Hue White and color ambiance Gradient Signe table lamp (black) | ✅ | no | 2026-11-30 |
+| Philips [915005987501](https://www.zigbee2mqtt.io/devices/915005987501.html) — Hue Gradient Signe floor lamp (white) | ✅ | no | 2026-11-30 |
+| Philips [915005987601](https://www.zigbee2mqtt.io/devices/915005987601.html) — Hue Gradient Signe floor lamp (black) | ✅ | no | 2026-11-30 |
+| Philips [915005987701](https://www.zigbee2mqtt.io/devices/915005987701.html) — Hue Gradient Signe floor lamp (wood) | ✅ | no | 2026-11-30 |
+| Philips [915005987801](https://www.zigbee2mqtt.io/devices/915005987801.html) — Hue white and color ambiance gradient Signe floor lamp (black) | ✅ | no | 2026-11-30 |
+| Philips [915005987901](https://www.zigbee2mqtt.io/devices/915005987901.html) — Hue Gradient light tube compact | ✅ | no | 2026-11-30 |
+| Philips [915005988001](https://www.zigbee2mqtt.io/devices/915005988001.html) — Hue Gradient light tube compact black | ✅ | no | 2026-11-30 |
+| Philips [915005988101](https://www.zigbee2mqtt.io/devices/915005988101.html) — Hue Gradient light tube large | ✅ | no | 2026-11-30 |
+| Philips [915005988201](https://www.zigbee2mqtt.io/devices/915005988201.html) — Hue Gradient light tube large black EU | ✅ | no | 2026-11-30 |
+| Philips [915005988401](https://www.zigbee2mqtt.io/devices/915005988401.html) — Hue Gradient light tube compact black | ✅ | no | 2026-11-30 |
+| Philips [915005988501](https://www.zigbee2mqtt.io/devices/915005988501.html) — Play gradient light tube large | ✅ | no | 2026-11-30 |
+| Philips [915005988502](https://www.zigbee2mqtt.io/devices/915005988502.html) — Hue Gradient light tube large | ✅ | no | 2026-11-30 |
+| Philips [915005988602](https://www.zigbee2mqtt.io/devices/915005988602.html) — Hue Play gradient light tube large | ✅ | no | 2026-11-30 |
+| Philips [915005996401](https://www.zigbee2mqtt.io/devices/915005996401.html) — Hue white ambiance ceiling light Enrave S with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [915005996601](https://www.zigbee2mqtt.io/devices/915005996601.html) — Hue white ambiance ceiling white Enrave M with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [915005996701](https://www.zigbee2mqtt.io/devices/915005996701.html) — Hue white ambiance ceiling black Enrave M with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [915005996901](https://www.zigbee2mqtt.io/devices/915005996901.html) — Hue white ambiance ceiling light Enrave L with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [915005997001](https://www.zigbee2mqtt.io/devices/915005997001.html) — Hue white ambiance ceiling light Enrave XL with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [915005997301](https://www.zigbee2mqtt.io/devices/915005997301.html) — Hue Bluetooth white & color ambiance ceiling lamp Infuse medium | ✅ | no | 2026-11-30 |
+| Philips [915005997501](https://www.zigbee2mqtt.io/devices/915005997501.html) — Hue Bluetooth white & color ambiance ceiling lamp Infuse large | ✅ | no | 2026-11-30 |
+| Philips [915005997601](https://www.zigbee2mqtt.io/devices/915005997601.html) — Hue Devere M white ambiance white & dimmer | ✅ | no | 2026-11-30 |
+| Philips [915005997701](https://www.zigbee2mqtt.io/devices/915005997701.html) — Hue Devere L white ambiance white & dimmer | ✅ | no | 2026-11-30 |
+| Philips [915005997801](https://www.zigbee2mqtt.io/devices/915005997801.html) — Hue White & Color Ambiance Xamento M | ✅ | no | 2026-11-30 |
+| Philips [915005997901](https://www.zigbee2mqtt.io/devices/915005997901.html) — Hue White & Color Ambiance Xamento L | ✅ | no | 2026-11-30 |
+| Philips [915005998001](https://www.zigbee2mqtt.io/devices/915005998001.html) — Hue white ambiance pendant white Enrave | ✅ | no | 2026-11-30 |
+| Philips [915005998101](https://www.zigbee2mqtt.io/devices/915005998101.html) — Hue white ambiance pendant black Enrave | ✅ | no | 2026-11-30 |
+| Philips [915005998201](https://www.zigbee2mqtt.io/devices/915005998201.html) — Hue Bluetooth white & color ambiance ceiling lamp Infuse | ✅ | no | 2026-11-30 |
+| Philips [9290002269A](https://www.zigbee2mqtt.io/devices/9290002269A.html) — Philips Hue A60 bulb with on/off control | ✅ | no | 2026-11-30 |
+| Philips [9290002579A](https://www.zigbee2mqtt.io/devices/9290002579A.html) — Hue white and color ambiance BR30 | ✅ | no | 2026-11-30 |
+| Philips [9290011998B](https://www.zigbee2mqtt.io/devices/9290011998B.html) — Hue white ambiance E26 | ✅ | no | 2026-11-30 |
+| Philips [9290012573A](https://www.zigbee2mqtt.io/devices/9290012573A.html) — Hue white and color ambiance E26/E27/E14 | ✅ | no | 2026-11-30 |
+| Philips [9290018187B](https://www.zigbee2mqtt.io/devices/9290018187B.html) — Hue white and color ambiance LightStrip outdoor | ✅ | no | 2026-11-30 |
+| Philips [9290018189](https://www.zigbee2mqtt.io/devices/9290018189.html) — Hue white PAR38 outdoor | ✅ | no | 2026-11-30 |
+| Philips [9290018194](https://www.zigbee2mqtt.io/devices/9290018194.html) — Hue white BR30 | ✅ | no | 2026-11-30 |
+| Philips [9290018195](https://www.zigbee2mqtt.io/devices/9290018195.html) — Hue white GU10 | ✅ | no | 2026-11-30 |
+| Philips [9290018215](https://www.zigbee2mqtt.io/devices/9290018215.html) — Hue white A19 bulb E26 bluetooth | ✅ | no | 2026-11-30 |
+| Philips [9290018216](https://www.zigbee2mqtt.io/devices/9290018216.html) — Hue white A60 bulb E27 bluetooth | ✅ | no | 2026-11-30 |
+| Philips [929001821618](https://www.zigbee2mqtt.io/devices/929001821618.html) — Hue white A60 bulb E27 bluetooth | ✅ | no | 2026-11-30 |
+| Philips [9290018216A](https://www.zigbee2mqtt.io/devices/9290018216A.html) — Hue white A60 bulb E27 806lm bluetooth | ✅ | no | 2026-11-30 |
+| Philips [9290018217](https://www.zigbee2mqtt.io/devices/9290018217.html) — Hue white A60 bulb B22 bluetooth | ✅ | no | 2026-11-30 |
+| Philips [9290018609](https://www.zigbee2mqtt.io/devices/9290018609.html) — Hue White E26 806 lumen | ✅ | no | 2026-11-30 |
+| Philips [929001953101](https://www.zigbee2mqtt.io/devices/929001953101.html) — Hue White and Color Ambiance GU10 | ✅ | no | 2026-11-30 |
+| Philips [9290019532](https://www.zigbee2mqtt.io/devices/9290019532.html) — Hue White and color ambiance GU10 spot LED with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [9290019533](https://www.zigbee2mqtt.io/devices/9290019533.html) — Hue white ambiance GU10 with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [929001953301](https://www.zigbee2mqtt.io/devices/929001953301.html) — Hue white ambiance GU10 with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [9290019534](https://www.zigbee2mqtt.io/devices/9290019534.html) — Hue white ambiance GU10 with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [9290019536](https://www.zigbee2mqtt.io/devices/9290019536.html) — Hue white GU10 | ✅ | no | 2026-11-30 |
+| Philips [929002039801](https://www.zigbee2mqtt.io/devices/929002039801.html) — Hue white E12 with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [9290020399](https://www.zigbee2mqtt.io/devices/9290020399.html) — Hue white E14 | ✅ | no | 2026-11-30 |
+| Philips [9290020400](https://www.zigbee2mqtt.io/devices/9290020400.html) — Hue White E17 470 lumen | ✅ | no | 2026-11-30 |
+| Philips [9290022166](https://www.zigbee2mqtt.io/devices/9290022166.html) — Hue white and color ambiance E26/E27 | ✅ | no | 2026-11-30 |
+| Philips [9290022167](https://www.zigbee2mqtt.io/devices/9290022167.html) — Hue white ambiance E26 with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [9290022169](https://www.zigbee2mqtt.io/devices/9290022169.html) — Hue white ambiance E27 with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [9290022266A](https://www.zigbee2mqtt.io/devices/9290022266A.html) — Hue White and color ambiance A19 800 lumen | ✅ | no | 2026-11-30 |
+| Philips [9290022267](https://www.zigbee2mqtt.io/devices/9290022267.html) — Hue white ambiance E26 with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [9290022267A](https://www.zigbee2mqtt.io/devices/9290022267A.html) — Hue white ambiance E27 with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [9290022268](https://www.zigbee2mqtt.io/devices/9290022268.html) — Hue White A19 bulb with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [9290022411](https://www.zigbee2mqtt.io/devices/9290022411.html) — Hue white single filament bulb A19 E26 with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [929002241201](https://www.zigbee2mqtt.io/devices/929002241201.html) — Hue white filament Edison E27 LED | ✅ | no | 2026-11-30 |
+| Philips [9290022415](https://www.zigbee2mqtt.io/devices/9290022415.html) — Hue White G25 E26 Edison Filament Globe Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [929002277501](https://www.zigbee2mqtt.io/devices/929002277501.html) — Hue white A19 bulb E26 with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [9290022890](https://www.zigbee2mqtt.io/devices/9290022890.html) — Hue white and color ambiance LightStrip outdoor 2m | ✅ | no | 2026-11-30 |
+| Philips [9290022891](https://www.zigbee2mqtt.io/devices/9290022891.html) — Hue Lily outdoor led strip | ✅ | no | 2026-11-30 |
+| Philips [929002294101](https://www.zigbee2mqtt.io/devices/929002294101.html) — Hue White and Color Ambiance E12 with bluetooth | ✅ | no | 2026-11-30 |
+| Philips [929002294102](https://www.zigbee2mqtt.io/devices/929002294102.html) — Hue white candle bulb E14 bluetooth | ✅ | no | 2026-11-30 |
+| Philips [929002294203](https://www.zigbee2mqtt.io/devices/929002294203.html) — Hue White and Color Ambiance E14 with bluetooth | ✅ | no | 2026-11-30 |
+| Philips [9290022943](https://www.zigbee2mqtt.io/devices/9290022943.html) — Hue white E12 | ✅ | no | 2026-11-30 |
+| Philips [9290022944](https://www.zigbee2mqtt.io/devices/9290022944.html) — Hue white ambiance E14 (with Bluetooth) | ✅ | no | 2026-11-30 |
+| Philips [9290022975](https://www.zigbee2mqtt.io/devices/9290022975.html) — Hue White Ambiance E17 40W 470 lumen | ✅ | no | 2026-11-30 |
+| Philips [929002297503](https://www.zigbee2mqtt.io/devices/929002297503.html) — Hue White Ambiance E17 40W | ✅ | no | 2026-11-30 |
+| Philips [9290023349](https://www.zigbee2mqtt.io/devices/9290023349.html) — Hue white A67 bulb E26 with Bluetooth (1600 Lumen) | ✅ | no | 2026-11-30 |
+| Philips [929002335001](https://www.zigbee2mqtt.io/devices/929002335001.html) — Hue white A21 bulb B22 with Bluetooth (1600 Lumen) | ✅ | no | 2026-11-30 |
+| Philips [9290023351](https://www.zigbee2mqtt.io/devices/9290023351.html) — Hue white A21 bulb E26 with Bluetooth (1600 Lumen) | ✅ | no | 2026-11-30 |
+| Philips [929002335105](https://www.zigbee2mqtt.io/devices/929002335105.html) — Hue white ambiance E26 1600lm with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [9290023351B](https://www.zigbee2mqtt.io/devices/9290023351B.html) — Hue white A21 bulb E26 with Bluetooth (1600 Lumen) | ✅ | no | 2026-11-30 |
+| Philips [929002375901](https://www.zigbee2mqtt.io/devices/929002375901.html) — Hue Bloom with Bluetooth (White) - EU/UK | ✅ | no | 2026-11-30 |
+| Philips [929002376001](https://www.zigbee2mqtt.io/devices/929002376001.html) — Hue Bloom with Bluetooth (Black) | ✅ | no | 2026-11-30 |
+| Philips [929002376101](https://www.zigbee2mqtt.io/devices/929002376101.html) — Hue Iris generation 3/4 (white) | ✅ | no | 2026-11-30 |
+| Philips [929002376201](https://www.zigbee2mqtt.io/devices/929002376201.html) — Hue Iris (generation 2, black) | ✅ | no | 2026-11-30 |
+| Philips [929002376301](https://www.zigbee2mqtt.io/devices/929002376301.html) — Hue Iris rose limited edition (generation 4)  | ✅ | no | 2026-11-30 |
+| Philips [929002376401](https://www.zigbee2mqtt.io/devices/929002376401.html) — Hue Iris gold limited edition (generation 4)  | ✅ | no | 2026-11-30 |
+| Philips [929002376501](https://www.zigbee2mqtt.io/devices/929002376501.html) — Hue Bloom Gen4 with Bluetooth (White) - US | ✅ | no | 2026-11-30 |
+| Philips [929002376701](https://www.zigbee2mqtt.io/devices/929002376701.html) — Hue Iris silver limited edition (generation 4)  | ✅ | no | 2026-11-30 |
+| Philips [929002376703](https://www.zigbee2mqtt.io/devices/929002376703.html) — Hue Iris silver special edition (generation 4)  | ✅ | no | 2026-11-30 |
+| Philips [929002376801](https://www.zigbee2mqtt.io/devices/929002376801.html) — Hue Iris kobber limited edition (generation 4) | ✅ | no | 2026-11-30 |
+| Philips [929002376803](https://www.zigbee2mqtt.io/devices/929002376803.html) — Hue Iris copper special edition (generation 4) | ✅ | no | 2026-11-30 |
+| Philips [929002376901](https://www.zigbee2mqtt.io/devices/929002376901.html) — Hue Iris white | ✅ | no | 2026-11-30 |
+| Philips [929002401001](https://www.zigbee2mqtt.io/devices/929002401001.html) — Hue Iris gold special edition (generation 4) | ✅ | no | 2026-11-30 |
+| Philips [929002401101](https://www.zigbee2mqtt.io/devices/929002401101.html) — Hue Iris silver limited edition (generation 4)  | ✅ | no | 2026-11-30 |
+| Philips [929002401201](https://www.zigbee2mqtt.io/devices/929002401201.html) — Hue Iris copper special edition (generation 4)  | ✅ | no | 2026-11-30 |
+| Philips [929002422702](https://www.zigbee2mqtt.io/devices/929002422702.html) — Hue Play gradient lightstrip 55 | ✅ | no | 2026-11-30 |
+| Philips [929002422801](https://www.zigbee2mqtt.io/devices/929002422801.html) — Hue Play gradient lightstrip 65 | ✅ | no | 2026-11-30 |
+| Philips [929002422901](https://www.zigbee2mqtt.io/devices/929002422901.html) — Hue Play gradient lightstrip 75 | ✅ | no | 2026-11-30 |
+| Philips [9290024406](https://www.zigbee2mqtt.io/devices/9290024406.html) — Hue P45 light bulb | ✅ | no | 2026-11-30 |
+| Philips [9290024406A](https://www.zigbee2mqtt.io/devices/9290024406A.html) — Hue P45 light bulb | ✅ | no | 2026-11-30 |
+| Philips [92900244777](https://www.zigbee2mqtt.io/devices/92900244777.html) — Hue White Ambiance E27 ST64 filament bulb | ✅ | no | 2026-11-30 |
+| Philips [929002459201](https://www.zigbee2mqtt.io/devices/929002459201.html) — Hue white filament Edison ST72 E27 LED | ✅ | no | 2026-11-30 |
+| Philips [9290024683](https://www.zigbee2mqtt.io/devices/9290024683.html) — Hue white ambiance A19 1100lm with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [9290024684](https://www.zigbee2mqtt.io/devices/9290024684.html) — Hue white ambiance E27 1100lm with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [9290024687](https://www.zigbee2mqtt.io/devices/9290024687.html) — Hue White and Color Ambiance A19 1100 lumen | ✅ | no | 2026-11-30 |
+| Philips [9290024688](https://www.zigbee2mqtt.io/devices/9290024688.html) — Hue white and color ambiance E27 1100lm | ✅ | no | 2026-11-30 |
+| Philips [9290024691](https://www.zigbee2mqtt.io/devices/9290024691.html) — Hue white single filament bulb A19 E26 with Bluetooth (1100 Lumen) | ✅ | no | 2026-11-30 |
+| Philips [9290024691A](https://www.zigbee2mqtt.io/devices/9290024691A.html) — Hue white single filament bulb A19 E26 with Bluetooth (1100 Lumen) | ✅ | no | 2026-11-30 |
+| Philips [929002469202](https://www.zigbee2mqtt.io/devices/929002469202.html) — Hue white A60 bulb E27 1050lm with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [929002469216](https://www.zigbee2mqtt.io/devices/929002469216.html) — Hue white E27 1100lm with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [9290024693](https://www.zigbee2mqtt.io/devices/9290024693.html) — Hue white A60 bulb B22 1055lm with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [929002471601](https://www.zigbee2mqtt.io/devices/929002471601.html) — Hue white and color ambiance E26/E27 1600lm | ✅ | no | 2026-11-30 |
+| Philips [9290024717](https://www.zigbee2mqtt.io/devices/9290024717.html) — Hue white and color ambiance E26/A19 1600lm | ✅ | no | 2026-11-30 |
+| Philips [929002471901](https://www.zigbee2mqtt.io/devices/929002471901.html) — Hue white ambiance E27 1600lm with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [929002477901](https://www.zigbee2mqtt.io/devices/929002477901.html) — Hue white filament Edison ST72 E27 LED warm-to-cool | ✅ | no | 2026-11-30 |
+| Philips [9290024782](https://www.zigbee2mqtt.io/devices/9290024782.html) — Hue G125 B22 White Ambiance filament bulb | ✅ | no | 2026-11-30 |
+| Philips [9290024783](https://www.zigbee2mqtt.io/devices/9290024783.html) — Hue Filament White Ambiance A60/E27 Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [929002478401](https://www.zigbee2mqtt.io/devices/929002478401.html) — Hue white filament Edison ST19 E26 LED warm-to-cool | ✅ | no | 2026-11-30 |
+| Philips [9290024785](https://www.zigbee2mqtt.io/devices/9290024785.html) — Hue White Ambinance G25 E26 Edison Filament Globe | ✅ | no | 2026-11-30 |
+| Philips [9290024796](https://www.zigbee2mqtt.io/devices/9290024796.html) — Hue Filament White E12 | ✅ | no | 2026-11-30 |
+| Philips [9290024896](https://www.zigbee2mqtt.io/devices/9290024896.html) — Hue white and color ambiance E27 800lm | ✅ | no | 2026-11-30 |
+| Philips [9290029808](https://www.zigbee2mqtt.io/devices/9290029808.html) — Hue white filament Edison ST23 E26 LED warm-to-cool | ✅ | no | 2026-11-30 |
+| Philips [929002980901](https://www.zigbee2mqtt.io/devices/929002980901.html) — Hue white ambiance G40 E26 filament globe with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [929002994901](https://www.zigbee2mqtt.io/devices/929002994901.html) — Hue gradient lightstrip | ✅ | no | 2026-11-30 |
+| Philips [9290030211](https://www.zigbee2mqtt.io/devices/9290030211.html) — Hue white Candle bulb E14 bluetooth | ✅ | no | 2026-11-30 |
+| Philips [929003021301](https://www.zigbee2mqtt.io/devices/929003021301.html) — Hue White E17 470 lumen | ✅ | no | 2026-11-30 |
+| Philips [929003045201](https://www.zigbee2mqtt.io/devices/929003045201.html) — Hue White and Color Ambiance GU10 (Centura - White) | ✅ | no | 2026-11-30 |
+| Philips [929003045301](https://www.zigbee2mqtt.io/devices/929003045301.html) — Hue White and Color Ambiance GU10 (Centura) | ✅ | no | 2026-11-30 |
+| Philips [929003045401](https://www.zigbee2mqtt.io/devices/929003045401.html) — Hue Centura recessed spotlight white and color ambiance GU10 (black) | ✅ | no | 2026-11-30 |
+| Philips [929003045501](https://www.zigbee2mqtt.io/devices/929003045501.html) — Hue Centura recessed spotlight white and color ambiance GU10 (black) | ✅ | no | 2026-11-30 |
+| Philips [929003045901](https://www.zigbee2mqtt.io/devices/929003045901.html) — Hue White ambiance Runner spot white (1 spot) | ✅ | no | 2026-11-30 |
+| Philips [929003046201](https://www.zigbee2mqtt.io/devices/929003046201.html) — Hue White Ambiance Runner triple spotlight | ✅ | no | 2026-11-30 |
+| Philips [929003046601](https://www.zigbee2mqtt.io/devices/929003046601.html) — Philips Hue white ambiance pillar double spot (2 spot) with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [929003047001](https://www.zigbee2mqtt.io/devices/929003047001.html) — Hue White ambiance Milliskin (round) | ✅ | no | 2026-11-30 |
+| Philips [929003047101](https://www.zigbee2mqtt.io/devices/929003047101.html) — Hue White ambiance Milliskin (round) | ✅ | no | 2026-11-30 |
+| Philips [929003047401](https://www.zigbee2mqtt.io/devices/929003047401.html) — Hue White and Color Ambiance GU10 (Centura) | ✅ | no | 2026-11-30 |
+| Philips [929003047501](https://www.zigbee2mqtt.io/devices/929003047501.html) — Centura recessed spotlight | ✅ | no | 2026-11-30 |
+| Philips [929003047601](https://www.zigbee2mqtt.io/devices/929003047601.html) — Hue White and Color Ambiance GU10 (Centura) | ✅ | no | 2026-11-30 |
+| Philips [929003047801](https://www.zigbee2mqtt.io/devices/929003047801.html) — Hue white ambiance Buckram double spotlight with Bluetooth (white) | ✅ | no | 2026-11-30 |
+| Philips [929003048201](https://www.zigbee2mqtt.io/devices/929003048201.html) — Hue white ambiance Buckram quadruple spotlight with Bluetooth (White) | ✅ | no | 2026-11-30 |
+| Philips [9290030514](https://www.zigbee2mqtt.io/devices/9290030514.html) — Hue Filament Standard A60/E27 bluetooth | ✅ | no | 2026-11-30 |
+| Philips [9290030516](https://www.zigbee2mqtt.io/devices/9290030516.html) — Hue filament standard A60/E27 Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [9290030517](https://www.zigbee2mqtt.io/devices/9290030517.html) — Hue white filament Edison ST64 E27 LED | ✅ | no | 2026-11-30 |
+| Philips [9290030518](https://www.zigbee2mqtt.io/devices/9290030518.html) — Philips filament E26 bulb | ✅ | no | 2026-11-30 |
+| Philips [9290030519](https://www.zigbee2mqtt.io/devices/9290030519.html) — Hue white G93 E27 filament globe | ✅ | no | 2026-11-30 |
+| Philips [9290030520](https://www.zigbee2mqtt.io/devices/9290030520.html) — Hue white filament globe G25 | ✅ | no | 2026-11-30 |
+| Philips [9290030521](https://www.zigbee2mqtt.io/devices/9290030521.html) — Hue white G125 B22 LED bulb filament giant globe | ✅ | no | 2026-11-30 |
+| Philips [9290030523](https://www.zigbee2mqtt.io/devices/9290030523.html) — Hue white filament Edison ST72 LED | ✅ | no | 2026-11-30 |
+| Philips [929003052601](https://www.zigbee2mqtt.io/devices/929003052601.html) — Hue Flourish white and color ambiance table light with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [929003052701](https://www.zigbee2mqtt.io/devices/929003052701.html) — Hue Flourish white and color ambiance ceiling light with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [929003052901](https://www.zigbee2mqtt.io/devices/929003052901.html) — Hue Sana wall light (black) | ✅ | no | 2026-11-30 |
+| Philips [929003053001](https://www.zigbee2mqtt.io/devices/929003053001.html) — Hue Sana wall light (white) | ✅ | no | 2026-11-30 |
+| Philips [929003053201](https://www.zigbee2mqtt.io/devices/929003053201.html) — Hue Liane (white) | ✅ | no | 2026-11-30 |
+| Philips [929003053401](https://www.zigbee2mqtt.io/devices/929003053401.html) — Hue Flourish white and color ambiance table light with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [929003054001](https://www.zigbee2mqtt.io/devices/929003054001.html) — Hue Wellness table lamp | ✅ | no | 2026-11-30 |
+| Philips [929003054101](https://www.zigbee2mqtt.io/devices/929003054101.html) — Hue Wellner white ambiance E27 806lm with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [929003054201](https://www.zigbee2mqtt.io/devices/929003054201.html) — Hue White Ambiance Cher Pendant | ✅ | no | 2026-11-30 |
+| Philips [929003054301](https://www.zigbee2mqtt.io/devices/929003054301.html) — Hue White Ambiance Cher Pendant | ✅ | no | 2026-11-30 |
+| Philips [929003054401](https://www.zigbee2mqtt.io/devices/929003054401.html) — Hue white ambiance suspension Fair | ✅ | no | 2026-11-30 |
+| Philips [929003054501](https://www.zigbee2mqtt.io/devices/929003054501.html) — Hue white ambiance Fair ceiling with Bluetooth (white) | ✅ | no | 2026-11-30 |
+| Philips [929003054601](https://www.zigbee2mqtt.io/devices/929003054601.html) — Hue white ambiance Fair ceiling with Bluetooth white | ✅ | no | 2026-11-30 |
+| Philips [929003054701](https://www.zigbee2mqtt.io/devices/929003054701.html) — Hue white ambiance Fair ceiling with Bluetooth (black) | ✅ | no | 2026-11-30 |
+| Philips [929003054801](https://www.zigbee2mqtt.io/devices/929003054801.html) — Hue white ambiance suspension Amaze with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [929003055201](https://www.zigbee2mqtt.io/devices/929003055201.html) — Hue Being | ✅ | no | 2026-11-30 |
+| Philips [929003055401](https://www.zigbee2mqtt.io/devices/929003055401.html) — Hue white ambiance Still (aluminium) | ✅ | no | 2026-11-30 |
+| Philips [929003055501](https://www.zigbee2mqtt.io/devices/929003055501.html) — Hue white ambiance Still (black) | ✅ | no | 2026-11-30 |
+| Philips [929003055701](https://www.zigbee2mqtt.io/devices/929003055701.html) — Hue Devote Ceiling Hanging Light White Ambiance | ✅ | no | 2026-11-30 |
+| Philips [929003055901](https://www.zigbee2mqtt.io/devices/929003055901.html) — Hue white ambiance bathroom ceiling light Adore with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [929003056001](https://www.zigbee2mqtt.io/devices/929003056001.html) — Hue white ambiance Adore bathroom mirror light with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [929003056701](https://www.zigbee2mqtt.io/devices/929003056701.html) — Hue white ambiance Adore ceiling light | ✅ | no | 2026-11-30 |
+| Philips [929003056801](https://www.zigbee2mqtt.io/devices/929003056801.html) — Hue Adore white ambiance bathroom mirror | ✅ | no | 2026-11-30 |
+| Philips [929003056901](https://www.zigbee2mqtt.io/devices/929003056901.html) — Hue Struana 27W | ✅ | no | 2026-11-30 |
+| Philips [929003074701](https://www.zigbee2mqtt.io/devices/929003074701.html) — Hue Xamento White and Color Ambiance GU10 (chrome) | ✅ | no | 2026-11-30 |
+| Philips [929003074801](https://www.zigbee2mqtt.io/devices/929003074801.html) — Hue Xamento White and Color Ambiance GU10 | ✅ | no | 2026-11-30 |
+| Philips [929003089301](https://www.zigbee2mqtt.io/devices/929003089301.html) — Hue White and Color Ambiance Lucca wall light | ✅ | no | 2026-11-30 |
+| Philips [929003098601](https://www.zigbee2mqtt.io/devices/929003098601.html) — Hue Calla outdoor Pedestal | ✅ | no | 2026-11-30 |
+| Philips [929003098901](https://www.zigbee2mqtt.io/devices/929003098901.html) — Hue White Inara outdoor light | ✅ | no | 2026-11-30 |
+| Philips [929003099001](https://www.zigbee2mqtt.io/devices/929003099001.html) — Hue white ambiance Aurelle square panel light | ✅ | no | 2026-11-30 |
+| Philips [929003099101](https://www.zigbee2mqtt.io/devices/929003099101.html) — Hue white ambiance Aurelle rectangle panel light | ✅ | no | 2026-11-30 |
+| Philips [929003099301](https://www.zigbee2mqtt.io/devices/929003099301.html) — Hue Aurelle W 39,5 cm (White) | ✅ | no | 2026-11-30 |
+| Philips [929003103601](https://www.zigbee2mqtt.io/devices/929003103601.html) — Hue Signe floor lamp | ✅ | no | 2026-11-30 |
+| Philips [929003115701](https://www.zigbee2mqtt.io/devices/929003115701.html) — Hue Perifo cylinder spotlight (Black) | ✅ | no | 2026-11-30 |
+| Philips [929003116001](https://www.zigbee2mqtt.io/devices/929003116001.html) — Hue Perifo cylinder pendant (White) | ✅ | no | 2026-11-30 |
+| Philips [929003116101](https://www.zigbee2mqtt.io/devices/929003116101.html) — Hue Perifo linear light bar (Black) | ✅ | no | 2026-11-30 |
+| Philips [929003128401](https://www.zigbee2mqtt.io/devices/929003128401.html) — Hue Go portable table lamp white | ✅ | no | 2026-11-30 |
+| Philips [929003128501](https://www.zigbee2mqtt.io/devices/929003128501.html) — Hue Go portable table lamp black | ✅ | no | 2026-11-30 |
+| Philips [929003128601](https://www.zigbee2mqtt.io/devices/929003128601.html) — Hue Go portable table lamp white | ✅ | no | 2026-11-30 |
+| Philips [929003128701](https://www.zigbee2mqtt.io/devices/929003128701.html) — Hue Go portable table lamp black | ✅ | no | 2026-11-30 |
+| Philips [929003128801](https://www.zigbee2mqtt.io/devices/929003128801.html) — Hue Go portable table lamp white | ✅ | no | 2026-11-30 |
+| Philips [929003128901](https://www.zigbee2mqtt.io/devices/929003128901.html) — Hue Go portable table lamp white | ✅ | no | 2026-11-30 |
+| Philips [929003129001](https://www.zigbee2mqtt.io/devices/929003129001.html) — Hue Go portable table lamp white | ✅ | no | 2026-11-30 |
+| Philips [9290031345](https://www.zigbee2mqtt.io/devices/9290031345.html) — Hue white and color ambiance 4" retrofit recessed downlight | ✅ | no | 2026-11-30 |
+| Philips [9290031346](https://www.zigbee2mqtt.io/devices/9290031346.html) — Hue white and color ambiance 5/6" retrofit recessed downlight | ✅ | no | 2026-11-30 |
+| Philips [9290031347](https://www.zigbee2mqtt.io/devices/9290031347.html) — Hue white ambiance extra bright high lumen dimmable LED smart retrofit recessed 4" downlight | ✅ | no | 2026-11-30 |
+| Philips [929003134801](https://www.zigbee2mqtt.io/devices/929003134801.html) — Hue white ambiance 6" downlight | ✅ | no | 2026-11-30 |
+| Philips [9290031451](https://www.zigbee2mqtt.io/devices/9290031451.html) — Hue white ambiance filament E12 with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [9290031452](https://www.zigbee2mqtt.io/devices/9290031452.html) — Hue white ambiance filament E14 (with Bluetooth) | ✅ | no | 2026-11-30 |
+| Philips [9290031508](https://www.zigbee2mqtt.io/devices/9290031508.html) — Hue White and Color Ambiance PAR38 outdoor spotlight | ✅ | no | 2026-11-30 |
+| Philips [9290031509](https://www.zigbee2mqtt.io/devices/9290031509.html) — Hue white PAR38 outdoor | ✅ | no | 2026-11-30 |
+| Philips [9290031512](https://www.zigbee2mqtt.io/devices/9290031512.html) — Hue White & Color Ambiance bulb | ✅ | no | 2026-11-30 |
+| Philips [929003151501](https://www.zigbee2mqtt.io/devices/929003151501.html) — Hue Lightguide E27 Edison ST72 500lm | ✅ | no | 2026-11-30 |
+| Philips [929003151601](https://www.zigbee2mqtt.io/devices/929003151601.html) — Hue Lightguide E26 Globe G30 500lm | ✅ | no | 2026-11-30 |
+| Philips [929003151701](https://www.zigbee2mqtt.io/devices/929003151701.html) — Hue Lightguide E26 Globe Large G40 500lm | ✅ | no | 2026-11-30 |
+| Philips [92900336667](https://www.zigbee2mqtt.io/devices/92900336667.html) — Hue white ambiance GU10 with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [929003479901](https://www.zigbee2mqtt.io/devices/929003479901.html) — Hue Gradient Signe floor lamp (oak) | ✅ | no | 2026-11-30 |
+| Philips [929003498601](https://www.zigbee2mqtt.io/devices/929003498601.html) — Play gradient lightstrip for PC (32-34) | ✅ | no | 2026-11-30 |
+| Philips [929003516101](https://www.zigbee2mqtt.io/devices/929003516101.html) — Hue Gradient Signe floor lamp (wood) | ✅ | no | 2026-11-30 |
+| Philips [929003521401](https://www.zigbee2mqtt.io/devices/929003521401.html) — Hue Go portable table lamp white | ✅ | no | 2026-11-30 |
+| Philips [929003521501](https://www.zigbee2mqtt.io/devices/929003521501.html) — Hue Go portable table lamp black | ✅ | no | 2026-11-30 |
+| Philips [929003521601](https://www.zigbee2mqtt.io/devices/929003521601.html) — Hue Go portable table lamp white | ✅ | no | 2026-11-30 |
+| Philips [929003521701](https://www.zigbee2mqtt.io/devices/929003521701.html) — Hue Go portable table lamp black | ✅ | no | 2026-11-30 |
+| Philips [929003526301](https://www.zigbee2mqtt.io/devices/929003526301.html) — Hue White & Color Ambiance Xamento M | ✅ | no | 2026-11-30 |
+| Philips [929003531502](https://www.zigbee2mqtt.io/devices/929003531502.html) — Hue white ambiance ceiling white Enrave M with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [929003531702](https://www.zigbee2mqtt.io/devices/929003531702.html) — Hue Bluetooth white & color ambiance ceiling lamp Infuse medium | ✅ | no | 2026-11-30 |
+| Philips [929003535301](https://www.zigbee2mqtt.io/devices/929003535301.html) — Hue Festavia gradient light string 250 (1st-gen) | ✅ | no | 2026-11-30 |
+| Philips [929003536001](https://www.zigbee2mqtt.io/devices/929003536001.html) — Hue Iris copper special edition (generation 4) | ✅ | no | 2026-11-30 |
+| Philips [929003553001](https://www.zigbee2mqtt.io/devices/929003553001.html) — Hue outdoor Resonate downward wall lamp | ✅ | no | 2026-11-30 |
+| Philips [929003555701](https://www.zigbee2mqtt.io/devices/929003555701.html) — Hue White and Color Ambiance Play Gradient Light Tube Compact | ✅ | no | 2026-11-30 |
+| Philips [9290035753](https://www.zigbee2mqtt.io/devices/9290035753.html) — Hue White and Color Ambiance GU5.3 | ✅ | no | 2026-11-30 |
+| Philips [929003575501](https://www.zigbee2mqtt.io/devices/929003575501.html) — Hue White and Color Ambiance GU5.3 | ✅ | no | 2026-11-30 |
+| Philips [929003575701](https://www.zigbee2mqtt.io/devices/929003575701.html) — Hue White and Color Ambiance GU5.3 | ✅ | no | 2026-11-30 |
+| Philips [929003596001](https://www.zigbee2mqtt.io/devices/929003596001.html) — Hue filament A60 550lm E26 | ✅ | no | 2026-11-30 |
+| Philips [929003596101](https://www.zigbee2mqtt.io/devices/929003596101.html) — Hue Filament Edison bulb ST64 550lm E26 | ✅ | no | 2026-11-30 |
+| Philips [929003597601](https://www.zigbee2mqtt.io/devices/929003597601.html) — Hue white ambiance Aurelle square panel light | ✅ | no | 2026-11-30 |
+| Philips [929003597701](https://www.zigbee2mqtt.io/devices/929003597701.html) — Hue white ambiance Aurelle square panel light 120x30 | ✅ | no | 2026-11-30 |
+| Philips [929003597702](https://www.zigbee2mqtt.io/devices/929003597702.html) — Hue Aurelle Panel White Ambiance | ✅ | no | 2026-11-30 |
+| Philips [929003597802](https://www.zigbee2mqtt.io/devices/929003597802.html) — Hue black ambiance Aurelle square panel light | ✅ | no | 2026-11-30 |
+| Philips [929003597901](https://www.zigbee2mqtt.io/devices/929003597901.html) — Hue white ambiance Aurelle round panel light | ✅ | no | 2026-11-30 |
+| Philips [929003621101](https://www.zigbee2mqtt.io/devices/929003621101.html) — Hue White & Color ambience Centris ceiling light (4 spots) | ✅ | no | 2026-11-30 |
+| Philips [929003621301](https://www.zigbee2mqtt.io/devices/929003621301.html) — Hue White & Color ambience Centris ceiling light (4 spots) (black) | ✅ | no | 2026-11-30 |
+| Philips [929003666501](https://www.zigbee2mqtt.io/devices/929003666501.html) — Hue White and color ambiance GU10 spot LED with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [929003666701](https://www.zigbee2mqtt.io/devices/929003666701.html) — Hue white ambiance GU10 with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [929003666901](https://www.zigbee2mqtt.io/devices/929003666901.html) — Hue white GU10 bluetooth | ✅ | no | 2026-11-30 |
+| Philips [929003667001](https://www.zigbee2mqtt.io/devices/929003667001.html) — Hue white GU10 bluetooth | ✅ | no | 2026-11-30 |
+| Philips [9290037121](https://www.zigbee2mqtt.io/devices/9290037121.html) — Hue White and Color Ambiance slim downlight 90mm | ✅ | no | 2026-11-30 |
+| Philips [929003736101](https://www.zigbee2mqtt.io/devices/929003736101.html) — Hue Datura - Round big | ✅ | no | 2026-11-30 |
+| Philips [929003736201](https://www.zigbee2mqtt.io/devices/929003736201.html) — Hue Datura - Round small Rev1 | ✅ | no | 2026-11-30 |
+| Philips [929003736301](https://www.zigbee2mqtt.io/devices/929003736301.html) — Hue Datura - Square | ✅ | no | 2026-11-30 |
+| Philips [929003736401](https://www.zigbee2mqtt.io/devices/929003736401.html) — Hue Datura - Rectangular | ✅ | no | 2026-11-30 |
+| Philips [929003736501](https://www.zigbee2mqtt.io/devices/929003736501.html) — Hue Datura LED ceiling panel large round | ✅ | no | 2026-11-30 |
+| Philips [929003736601](https://www.zigbee2mqtt.io/devices/929003736601.html) — Hue Datura - Round small Rev2 | ✅ | no | 2026-11-30 |
+| Philips [929003736701](https://www.zigbee2mqtt.io/devices/929003736701.html) — Hue White and Color Ambiance Datura Ceiling Light Square | ✅ | no | 2026-11-30 |
+| Philips [929003777301](https://www.zigbee2mqtt.io/devices/929003777301.html) — Hue Being ceiling light | ✅ | no | 2026-11-30 |
+| Philips [929003802101](https://www.zigbee2mqtt.io/devices/929003802101.html) — Hue Impress outdoor Pedestal | ✅ | no | 2026-11-30 |
+| Philips [9290038022](https://www.zigbee2mqtt.io/devices/9290038022.html) — Hue Impress outdoor wall light | ✅ | no | 2026-11-30 |
+| Philips [929003808401](https://www.zigbee2mqtt.io/devices/929003808401.html) — Hue White & Color ambience Centris ceiling light (2 spots) | ✅ | no | 2026-11-30 |
+| Philips [929003808501](https://www.zigbee2mqtt.io/devices/929003808501.html) — Centris Hue 2-spot white | ✅ | no | 2026-11-30 |
+| Philips [929003808601](https://www.zigbee2mqtt.io/devices/929003808601.html) — Hue White & Color ambience Centris ceiling light (3 spots) | ✅ | no | 2026-11-30 |
+| Philips [929003808701](https://www.zigbee2mqtt.io/devices/929003808701.html) — Hue White & Color ambience Centris ceiling light (3 spots) | ✅ | no | 2026-11-30 |
+| Philips [929003808801](https://www.zigbee2mqtt.io/devices/929003808801.html) — Hue White & Color ambience Centris ceiling light (4 spots) | ✅ | no | 2026-11-30 |
+| Philips [929003808901](https://www.zigbee2mqtt.io/devices/929003808901.html) — Hue White & Color ambience Centris ceiling light (4 spots) | ✅ | no | 2026-11-30 |
+| Philips [929003809001](https://www.zigbee2mqtt.io/devices/929003809001.html) — Hue White & Color ambience Centris V2 ceiling light (3 spots) | ✅ | no | 2026-11-30 |
+| Philips [929003809101](https://www.zigbee2mqtt.io/devices/929003809101.html) — Hue White & Color ambience Centris V2 ceiling light (3 spots) | ✅ | no | 2026-11-30 |
+| Philips [929003809301](https://www.zigbee2mqtt.io/devices/929003809301.html) — Hue White and Color Ambiance GU10 (Centura - Silver) | ✅ | no | 2026-11-30 |
+| Philips [929003809501](https://www.zigbee2mqtt.io/devices/929003809501.html) — Hue White and Color Ambiance GU10 (Centura - Black) | ✅ | no | 2026-11-30 |
+| Philips [929003809601](https://www.zigbee2mqtt.io/devices/929003809601.html) — Hue Centura White and Color (with Bluetooth) | ✅ | no | 2026-11-30 |
+| Philips [929003809701](https://www.zigbee2mqtt.io/devices/929003809701.html) — Hue White and Color Ambiance GU10 (Centura - White) | ✅ | no | 2026-11-30 |
+| Philips [929003810901](https://www.zigbee2mqtt.io/devices/929003810901.html) — Hue White Ambiance Milliskin GU10 spot | ✅ | no | 2026-11-30 |
+| Philips [929003812301](https://www.zigbee2mqtt.io/devices/929003812301.html) — Runner single spotlight (White) | ✅ | no | 2026-11-30 |
+| Philips [929003812701](https://www.zigbee2mqtt.io/devices/929003812701.html) — Hue Xamento White and Color Ambiance GU10 (Black) | ✅ | no | 2026-11-30 |
+| Philips [929003812901](https://www.zigbee2mqtt.io/devices/929003812901.html) — Hue White and Color Ambiance GU10 | ✅ | no | 2026-11-30 |
+| Philips [929003816901](https://www.zigbee2mqtt.io/devices/929003816901.html) — Philips Hue indoor 10 Ft smart LED solo lightstrip | ✅ | no | 2026-11-30 |
+| Philips [929003817002](https://www.zigbee2mqtt.io/devices/929003817002.html) — Philips Hue solo lightstrip (5 meters / 16 feet) | ✅ | no | 2026-11-30 |
+| Philips [929003822701](https://www.zigbee2mqtt.io/devices/929003822701.html) — Hue Tento W 29.1 cm (White) | ✅ | no | 2026-11-30 |
+| Philips [929003822901](https://www.zigbee2mqtt.io/devices/929003822901.html) — Hue Tento WA 29,1cm (White) | ✅ | no | 2026-11-30 |
+| Philips [929003823501](https://www.zigbee2mqtt.io/devices/929003823501.html) — Hue Tento WCA 29,1cm (White) | ✅ | no | 2026-11-30 |
+| Philips [929003853404](https://www.zigbee2mqtt.io/devices/929003853404.html) — Hue white ambiance and color 810lm A60 E27 | ✅ | no | 2026-11-30 |
+| Philips [929003853601](https://www.zigbee2mqtt.io/devices/929003853601.html) — Hue white and color ambiance A67 1600lm E27 | ✅ | no | 2026-11-30 |
+| Philips [9290038536H](https://www.zigbee2mqtt.io/devices/9290038536H.html) — Hue white ambiance and color | ✅ | no | 2026-11-30 |
+| Philips [9290038539](https://www.zigbee2mqtt.io/devices/9290038539.html) — Hue White and color ambiance A21 - E26 smart bulb - 1600 | ✅ | no | 2026-11-30 |
+| Philips [929003853901](https://www.zigbee2mqtt.io/devices/929003853901.html) — Hue white ambiance and color E26 | ✅ | no | 2026-11-30 |
+| Philips [9290038548H](https://www.zigbee2mqtt.io/devices/9290038548H.html) — Hue white ambiance A60 810lm with Bluetooth E27 | ✅ | no | 2026-11-30 |
+| Philips [9290038549H](https://www.zigbee2mqtt.io/devices/9290038549H.html) — Hue white ambiance | ✅ | no | 2026-11-30 |
+| Philips [9290038550H](https://www.zigbee2mqtt.io/devices/9290038550H.html) — Hue white ambiance A67 1600lm with Bluetooth E27 | ✅ | no | 2026-11-30 |
+| Philips [9290038551](https://www.zigbee2mqtt.io/devices/9290038551.html) — Hue white ambiance A19 810lm with Bluetooth E26 | ✅ | no | 2026-11-30 |
+| Philips [9290038552](https://www.zigbee2mqtt.io/devices/9290038552.html) — Hue White Ambiance 1100 lm A19 E26 | ✅ | no | 2026-11-30 |
+| Philips [9290038561](https://www.zigbee2mqtt.io/devices/9290038561.html) — Hue White A60 E27 1100 lumen | ✅ | no | 2026-11-30 |
+| Philips [929003856201](https://www.zigbee2mqtt.io/devices/929003856201.html) — Hue White E27 1600lm | ✅ | no | 2026-11-30 |
+| Philips [929003856303](https://www.zigbee2mqtt.io/devices/929003856303.html) — Hue White A19 bulb E26 810lm with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [929003856401](https://www.zigbee2mqtt.io/devices/929003856401.html) — Hue White 75W A19- E26 smart bulb (1100lm) | ✅ | no | 2026-11-30 |
+| Philips [929003856501](https://www.zigbee2mqtt.io/devices/929003856501.html) — Hue white A21 bulb E26 with Bluetooth (1600 Lumen) | ✅ | no | 2026-11-30 |
+| Philips [929004276602](https://www.zigbee2mqtt.io/devices/929004276602.html) — Hue White and Color Lightstrip Ultra Bright (3m) | ✅ | no | 2026-11-30 |
+| Philips [929004276902](https://www.zigbee2mqtt.io/devices/929004276902.html) — Hue Neon Outdoor Lightstrip (3m) | ✅ | no | 2026-11-30 |
+| Philips [929004284702](https://www.zigbee2mqtt.io/devices/929004284702.html) — Hue Festavia permanent outdoor string lights | ✅ | no | 2026-11-30 |
+| Philips [929004291501](https://www.zigbee2mqtt.io/devices/929004291501.html) — Hue white and color ambiance slim downlight 4 inch | ✅ | no | 2026-11-30 |
+| Philips [929004291601](https://www.zigbee2mqtt.io/devices/929004291601.html) — Akari downlight (black) | ✅ | no | 2026-11-30 |
+| Philips [929004294901](https://www.zigbee2mqtt.io/devices/929004294901.html) — Hue Essential lightstrip (5m) | ✅ | no | 2026-11-30 |
+| Philips [929004294903](https://www.zigbee2mqtt.io/devices/929004294903.html) — Hue Essential lightstrip (16ft) | ✅ | no | 2026-11-30 |
+| Philips [929004295101](https://www.zigbee2mqtt.io/devices/929004295101.html) — Hue Essential Flex lightstrip (5m) | ✅ | no | 2026-11-30 |
+| Philips [929004295401](https://www.zigbee2mqtt.io/devices/929004295401.html) — Hue White and Color Ambiance E12 Full Spectrum Light | ✅ | no | 2026-11-30 |
+| Philips [929004295601](https://www.zigbee2mqtt.io/devices/929004295601.html) — Hue white ambiance B39 Candle E14 | ✅ | no | 2026-11-30 |
+| Philips [929004296901](https://www.zigbee2mqtt.io/devices/929004296901.html) — Hue wired dimmer switch | ✅ | no | 2026-11-30 |
+| Philips [929004297401](https://www.zigbee2mqtt.io/devices/929004297401.html) — Hue Devote S Ceiling Light Panel White & Color Ambiance (White) | ✅ | no | 2026-11-30 |
+| Philips [929004308301](https://www.zigbee2mqtt.io/devices/929004308301.html) — Hue Turaco outdoor wall light | ✅ | no | 2026-11-30 |
+| Philips [929004308401](https://www.zigbee2mqtt.io/devices/929004308401.html) — Hue White and Color Ambiance Lucca Outdoor wall light | ✅ | no | 2026-11-30 |
+| Philips [929004320801](https://www.zigbee2mqtt.io/devices/929004320801.html) — Hue Play Floor lamp large | ✅ | no | 2026-11-30 |
+| Philips [929004320901](https://www.zigbee2mqtt.io/devices/929004320901.html) — Hue Play Table lamp | ✅ | no | 2026-11-30 |
+| Philips [929004321001](https://www.zigbee2mqtt.io/devices/929004321001.html) — Hue Play Floor lamp large | ✅ | no | 2026-11-30 |
+| Philips [929004581801](https://www.zigbee2mqtt.io/devices/929004581801.html) — Hue Festavia globe outdoor string lights (7 meter with 10 bulbs) | ✅ | no | 2026-11-30 |
+| Philips [929004581901](https://www.zigbee2mqtt.io/devices/929004581901.html) — Hue Festavia globe outdoor string lights (14 meter with 20 bulbs) | ✅ | no | 2026-11-30 |
+| Philips [929004582001](https://www.zigbee2mqtt.io/devices/929004582001.html) — Hue Festavia globe outdoor string lights (21 meter with 30 bulbs) | ✅ | no | 2026-11-30 |
+| Philips [929004608001](https://www.zigbee2mqtt.io/devices/929004608001.html) — Hue OmniGlow lightstrip (3m) | ✅ | no | 2026-11-30 |
+| Philips [929004611002](https://www.zigbee2mqtt.io/devices/929004611002.html) — Hue Flux Outdoor strip light (6m) | ✅ | no | 2026-11-30 |
+| Philips [929004611201](https://www.zigbee2mqtt.io/devices/929004611201.html) — Hue Xamento White and Color Ambiance Spot (White) | ✅ | no | 2026-11-30 |
+| Philips [929004611301](https://www.zigbee2mqtt.io/devices/929004611301.html) — Hue Xamento White and Color Ambiance GU10 (white) | ✅ | no | 2026-11-30 |
+| Philips [LP_CF_7904008_EU](https://www.zigbee2mqtt.io/devices/LP_CF_7904008_EU.html) — MasterConnect LEDtube EM/mains T8 | ✅ | no | 2026-11-30 |
+| Philips [LWG004](https://www.zigbee2mqtt.io/devices/LWG004.html) — Hue white GU10 bluetooth | ✅ | no | 2026-11-30 |
 | Philips [RDM005](https://www.zigbee2mqtt.io/devices/RDM005.html) — Hue smart button | ✅ | no | 2026-11-30 |
 | Phoscon [Hive](https://www.zigbee2mqtt.io/devices/Hive.html) — Battery powered smart LED light | ✅ | no | 2026-11-30 |
 | Plugwise [160-01](https://www.zigbee2mqtt.io/devices/160-01.html) — Plug power socket on/off with power consumption monitoring | ✅ | no | 2026-11-30 |

@@ -10,6 +10,6 @@ device(#{
     endpoints: #{ "default": 1 },
 
     extend: [
-        light(#{ turns_off_at_brightness_1: true }),
+        light(#{ turns_off_at_brightness1: true }),
     ],
 });

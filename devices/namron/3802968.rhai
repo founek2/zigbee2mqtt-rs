@@ -8,6 +8,6 @@ device(#{
     description: "LED Filament Flex 5W CCT E27 Clear",
 
     extend: [
-        light(#{ color_temp: #{ range: [153, 555] }, turns_off_at_brightness_1: true }),
+        light(#{ color_temp: #{ range: [153, 555] }, turns_off_at_brightness1: true }),
     ],
 });

@@ -618,7 +618,8 @@ def light_args(a, tuya):
             parts.append(f"{snake}: {v['condition']}")
         elif k in ("effect", "configureReporting", "moveToLevelWithOnOffDisable", "doNotDisturb", "colorPowerOnBehavior",
                    "turnsOffAtBrightness1", "noOffTransitionWhenOff", "powerOnBehavior") or (k == "switchType" and tuya):
-            snake = re.sub(r"([A-Z0-9])", lambda m: "_" + m.group(1).lower(), k)
+            # turnsOffAtBrightness1 -> turns_off_at_brightness1 (no underscore before the digit)
+            snake = re.sub(r"([A-Z])", lambda m: "_" + m.group(1).lower(), k)
             parts.append(f"{snake}: {json.dumps(v)}")
         else:
             raise Unsupported(f"{'tuyaLight' if tuya else 'm.light'} {k}")
@@ -630,6 +631,15 @@ def wrapped_light(e):
     """An m.light changed by a known vendor wrapper -> the native vendor light."""
     diff, args = e.get("diff", {}), e.get("args") or [{}]
     added, removed = diff.get("toZigbee_added", []), diff.get("toZigbee_removed", [])
+    if "philips.tz.hue_power_on_behavior" in added:
+        # philips.m.light: args are those m.light got (Philips defaults applied)
+        a = dict(args[0] if args else {})
+        hue_effect, gradient = a.pop("hueEffect", True), a.pop("gradient", None)
+        if gradient not in (None, True, False):
+            raise Unsupported(f"philips.m.light gradient {gradient}")
+        base = light_args(a, False).replace("light(", "philips_light(", 1)
+        extra = f"hue_effect: {json.dumps(bool(hue_effect))}" + (", gradient: true" if gradient else "")
+        return base[:-3] + ", " + extra + " })" if base.endswith(" })") else base[:-1] + "#{ " + extra + " })"
     others = set(diff) - {"toZigbee_added", "toZigbee_removed", "ota", "configure_changed", "onEvent_changed"}
     if others or diff.get("fromZigbee_added"):
         raise Unsupported(f"MUTATED m.light {sorted(diff)}")

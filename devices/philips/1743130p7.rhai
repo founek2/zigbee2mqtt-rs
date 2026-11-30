@@ -1,0 +1,15 @@
+// Philips 1743130P7 — Hue Impress outdoor Pedestal
+// Port of the zigbee-herdsman-converters definition (src/devices/philips.ts, "1743130P7").
+
+device(#{
+    zigbee_model: ["1743130P7"],
+    model: "1743130P7",
+    vendor: "Philips",
+    description: "Hue Impress outdoor Pedestal",
+    ota: true,
+
+    extend: [
+        philips_light(#{ turns_off_at_brightness1: true, color_temp: #{  }, color: #{ modes: ["xy", "hs"], enhanced_hue: true }, effect: false, hue_effect: true }),
+        identify(),
+    ],
+});

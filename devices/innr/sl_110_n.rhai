@@ -9,6 +9,6 @@ device(#{
     ota: true,
 
     extend: [
-        light(#{ turns_off_at_brightness_1: true }),
+        light(#{ turns_off_at_brightness1: true }),
     ],
 });

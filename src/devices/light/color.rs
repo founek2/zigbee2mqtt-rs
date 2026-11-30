@@ -37,6 +37,25 @@ pub struct Hsv {
 }
 
 impl Rgb {
+    /// `ColorRGB.fromHex`
+    pub fn from_hex(hex: &str) -> Rgb {
+        from_hex(hex)
+    }
+
+    /// `ColorRGB.toHEX` (`(v * 255).toFixed(0)` per channel)
+    #[expect(clippy::cast_possible_truncation, reason = "a rounded channel value")]
+    pub fn to_hex(self) -> String {
+        let channel = |v: f64| {
+            let n = (v * 255.0).round();
+            if n < 0.0 {
+                format!("-{:x}", (-n) as i64)
+            } else {
+                format!("{:02x}", n as i64)
+            }
+        };
+        format!("#{}{}{}", channel(self.0), channel(self.1), channel(self.2))
+    }
+
     pub fn gamma_corrected(self) -> Rgb {
         let t = |v: f64| {
             if v > 0.04045 {

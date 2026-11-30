@@ -9,7 +9,7 @@ device(#{
     ota: true,
 
     extend: [
-        light(#{ configure_reporting: true, power_on_behavior: true, turns_off_at_brightness_1: true, effect: false }),
+        light(#{ configure_reporting: true, power_on_behavior: true, turns_off_at_brightness1: true, effect: false }),
         identify(),
     ],
 });

@@ -9,6 +9,6 @@ device(#{
     ota: true,
 
     extend: [
-        gledopto_light(#{ power_on_behavior: false, color_temp: #{  }, color: #{ modes: ["xy", "hs"] }, turns_off_at_brightness_1: true }),
+        gledopto_light(#{ power_on_behavior: false, color_temp: #{  }, color: #{ modes: ["xy", "hs"] }, turns_off_at_brightness1: true }),
     ],
 });

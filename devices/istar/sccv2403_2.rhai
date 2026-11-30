@@ -8,6 +8,6 @@ device(#{
     description: "Zigbee 3.0 LED controller, dimmable white spectrum",
 
     extend: [
-        light(#{ color_temp: #{ range: [153, 370] }, turns_off_at_brightness_1: true }),
+        light(#{ color_temp: #{ range: [153, 370] }, turns_off_at_brightness1: true }),
     ],
 });

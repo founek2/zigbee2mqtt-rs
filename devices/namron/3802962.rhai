@@ -8,6 +8,6 @@ device(#{
     description: "LED 9W RGBW E27",
 
     extend: [
-        light(#{ color_temp: #{  }, color: true, turns_off_at_brightness_1: true }),
+        light(#{ color_temp: #{  }, color: true, turns_off_at_brightness1: true }),
     ],
 });

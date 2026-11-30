@@ -568,6 +568,14 @@ fn register_light(engine: &mut Engine) {
         Ok(light::light(&light_args(&m, true, false)?))
     });
     // vendor variants of m.light (arguments as passed to m.light, vendor defaults applied)
+    // philips.m.light: `hue_effect` / `gradient` besides the m.light arguments
+    engine.register_fn("philips_light", |m: Map| -> RhaiResult<Extend> {
+        Ok(crate::devices::vendors::philips::philips_light(
+            &light_args(&m, true, false)?,
+            flag(&m, "hue_effect", true),
+            flag(&m, "gradient", false),
+        ))
+    });
     engine.register_fn("gledopto_light", |m: Map| -> RhaiResult<Extend> {
         Ok(crate::devices::vendors::lights::gledopto_light(
             &light_args(&m, true, false)?,

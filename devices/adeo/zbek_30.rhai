@@ -8,6 +8,6 @@ device(#{
     description: "ENKI LEXMAN Gdansk",
 
     extend: [
-        light(#{ color_temp: #{ range: [153, 370] }, color: #{ modes: ["xy", "hs"], enhanced_hue: true }, turns_off_at_brightness_1: true }),
+        light(#{ color_temp: #{ range: [153, 370] }, color: #{ modes: ["xy", "hs"], enhanced_hue: true }, turns_off_at_brightness1: true }),
     ],
 });

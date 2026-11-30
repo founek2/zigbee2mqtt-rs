@@ -8,6 +8,6 @@ device(#{
     description: "ENKI Inspire Extraflat D12",
 
     extend: [
-        light(#{ color_temp: #{ range: [153, 370] }, color: true, turns_off_at_brightness_1: true }),
+        light(#{ color_temp: #{ range: [153, 370] }, color: true, turns_off_at_brightness1: true }),
     ],
 });

@@ -8,10 +8,10 @@ mod kelvin_xy;
 mod level_config;
 mod tz;
 
-pub(crate) use color::{Color, Xy};
+pub(crate) use color::{Color, Rgb, Xy};
 pub use color::{color_temp_range, map_number_range, sync_color_state};
 pub(crate) use fz::fz_brightness as fz_level_brightness;
-pub(crate) use tz::{ignore as tz_ignore, tz_color};
+pub(crate) use tz::{ignore as tz_ignore, tz_color, tz_effect};
 pub use tz::{tz_brightness_move, tz_light_onoff_brightness, tz_light_onoff_brightness_when};
 
 use anyhow::{Result, anyhow};
@@ -28,8 +28,7 @@ use crate::devices::{
 use fz::{fz_brightness, fz_color_colortemp};
 use tz::{
     ignore, tz_brightness_step, tz_color_mode, tz_color_options, tz_colortemp_move,
-    tz_colortemp_startup, tz_colortemp_step, tz_effect, tz_hue_saturation_move,
-    tz_hue_saturation_step,
+    tz_colortemp_startup, tz_colortemp_step, tz_hue_saturation_move, tz_hue_saturation_step,
 };
 
 /// Definition meta flags used by the light converters.

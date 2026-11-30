@@ -8,6 +8,6 @@ device(#{
     description: "LED Strip RGB+W (5m) IP20",
 
     extend: [
-        light(#{ color_temp: #{  }, color: true, turns_off_at_brightness_1: true }),
+        light(#{ color_temp: #{  }, color: true, turns_off_at_brightness1: true }),
     ],
 });

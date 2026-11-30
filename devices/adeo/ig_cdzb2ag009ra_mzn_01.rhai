@@ -8,6 +8,6 @@ device(#{
     description: "ENKI LEXMAN E27 Led white bulb",
 
     extend: [
-        light(#{ color_temp: #{ range: [153, 454] }, turns_off_at_brightness_1: true }),
+        light(#{ color_temp: #{ range: [153, 454] }, turns_off_at_brightness1: true }),
     ],
 });

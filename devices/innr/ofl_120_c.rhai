@@ -9,6 +9,6 @@ device(#{
     ota: true,
 
     extend: [
-        light(#{ color_temp: #{  }, color: #{ modes: ["xy", "hs"], apply_red_fix: true }, turns_off_at_brightness_1: true }),
+        light(#{ color_temp: #{  }, color: #{ modes: ["xy", "hs"], apply_red_fix: true }, turns_off_at_brightness1: true }),
     ],
 });

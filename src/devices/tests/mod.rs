@@ -17,6 +17,7 @@ mod lights;
 mod lumi;
 mod multi_endpoint;
 mod nous;
+mod philips;
 mod registry;
 mod shelly;
 mod sonoff;

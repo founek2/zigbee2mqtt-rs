@@ -8,7 +8,7 @@ device(#{
     description: "VARMBLIXT table/wall lamp, color/white spectrum, 180 lm (Matter)",
 
     extend: [
-        light(#{ color_temp: #{ range: [153, 555] }, color: #{ modes: ["xy", "hs"], apply_red_fix: false, enhanced_hue: false }, turns_off_at_brightness_1: true, level_config: #{ features: ["on_off_transition_time", "execute_if_off", "current_level_startup"] } }),
+        light(#{ color_temp: #{ range: [153, 555] }, color: #{ modes: ["xy", "hs"], apply_red_fix: false, enhanced_hue: false }, turns_off_at_brightness1: true, level_config: #{ features: ["on_off_transition_time", "execute_if_off", "current_level_startup"] } }),
         identify(),
     ],
 });

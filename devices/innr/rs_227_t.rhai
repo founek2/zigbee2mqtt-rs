@@ -10,6 +10,6 @@ device(#{
     endpoints: #{ "default": 1 },
 
     extend: [
-        light(#{ color_temp: #{ range: [200, 454] }, turns_off_at_brightness_1: true }),
+        light(#{ color_temp: #{ range: [200, 454] }, turns_off_at_brightness1: true }),
     ],
 });

@@ -58,6 +58,10 @@ pub struct Expose {
     /// The item of a `list` (without a property)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub item_type: Option<Box<Expose>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub length_min: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub length_max: Option<i64>,
 }
 
 /// `getLabelFromName`: snake_case -> "Sentence case".
@@ -114,6 +118,13 @@ impl Expose {
             })),
             ..Self::base("list", name, access)
         }
+    }
+
+    /// `List.withLengthMin(n)` / `withLengthMax(n)`
+    pub fn with_length(mut self, min: i64, max: i64) -> Self {
+        self.length_min = Some(min);
+        self.length_max = Some(max);
+        self
     }
 
     /// `new Switch().withState("state", true, description)`

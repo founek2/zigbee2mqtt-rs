@@ -8,6 +8,6 @@ device(#{
     description: "Heimdall Pro 5 channel RGBWW controller",
 
     extend: [
-        light(#{ color_temp: #{ range: [150, 575] }, color: #{ modes: ["xy", "hs"] }, turns_off_at_brightness_1: true }),
+        light(#{ color_temp: #{ range: [150, 575] }, color: #{ modes: ["xy", "hs"] }, turns_off_at_brightness1: true }),
     ],
 });

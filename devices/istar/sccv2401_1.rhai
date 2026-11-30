@@ -8,6 +8,6 @@ device(#{
     description: "Zigbee 3.0 LED controller, dimmable white 12-36V DC max. 5A",
 
     extend: [
-        light(#{ turns_off_at_brightness_1: true }),
+        light(#{ turns_off_at_brightness1: true }),
     ],
 });

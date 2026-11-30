@@ -8,6 +8,6 @@ device(#{
     description: "ENKI LEXMAN E27 LED RGBW",
 
     extend: [
-        light(#{ color_temp: #{  }, color: true, turns_off_at_brightness_1: true }),
+        light(#{ color_temp: #{  }, color: true, turns_off_at_brightness1: true }),
     ],
 });

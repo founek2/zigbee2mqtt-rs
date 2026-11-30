@@ -8,6 +8,6 @@ device(#{
     description: "AOne 4W smart dimmable G125 lamp 1900K",
 
     extend: [
-        light(#{ turns_off_at_brightness_1: true }),
+        light(#{ turns_off_at_brightness1: true }),
     ],
 });
