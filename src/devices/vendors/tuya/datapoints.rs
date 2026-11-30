@@ -81,16 +81,21 @@ pub fn data_request(dp: u8, datatype: u8, data: &[u8]) -> Action {
 }
 
 /// `sendDataPoints(entity, [dpValue], "dataRequest", seq)`
+fn data_request_seq(dp: u8, datatype: u8, data: &[u8], seq: u16) -> Action {
+    send_command_seq(DATA_REQUEST, dp, datatype, data, seq)
+}
+
+/// `sendDataPoints(entity, [dpValue], cmd, seq)` with `cmd` `dataRequest` / `sendData`
 #[expect(
     clippy::cast_possible_truncation,
     reason = "a datapoint fits in a Zigbee frame (far below 64 KiB)"
 )]
-fn data_request_seq(dp: u8, datatype: u8, data: &[u8], seq: u16) -> Action {
+fn send_command_seq(cmd: u8, dp: u8, datatype: u8, data: &[u8], seq: u16) -> Action {
     let mut payload = seq.to_le_bytes().to_vec();
     payload.extend_from_slice(&[dp, datatype]);
     payload.extend_from_slice(&(data.len() as u16).to_be_bytes());
     payload.extend_from_slice(data);
-    command(DATA_REQUEST, payload, true)
+    command(cmd, payload, true)
 }
 
 /// `convertDecimalValueTo4ByteHexArray`: `Math.round`, negative values as two's complement.
@@ -142,10 +147,44 @@ pub struct Datapoint {
     pub key: Option<String>,
     pub converter: Option<ValueConverter>,
     pub optimistic: bool,
+    /// `skip`: the key is not sent when this holds
+    pub skip: Option<Skip>,
 }
+
+/// The `skip` predicates of datapoint entries (`tuya.skip.*`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Skip {
+    /// `stateOnAndBrightnessPresent`: no state when brightness is set and the state is already
+    /// the requested one (avoids 100% -> X% brightness jumps)
+    StateOnAndBrightnessPresent,
+}
+
+impl Skip {
+    fn applies(self, meta: &Meta) -> bool {
+        match self {
+            Self::StateOnAndBrightnessPresent => {
+                let key = match meta.endpoint_name {
+                    Some(ep) if meta.endpoints.multi_endpoint => format!("state_{ep}"),
+                    _ => "state".to_string(),
+                };
+                meta.message.get("brightness").is_some_and(|b| !b.is_null())
+                    && meta.state.get(&key) == meta.message.get("state")
+            }
+        }
+    }
+}
+
+/// `meta.tuyaSendCommand`: the command datapoints are written with.
+pub const SEND_DATA: u8 = 0x04;
 
 /// The `fromZigbee` / `toZigbee` of `tuyaBase({dp: true})` for a datapoint table.
 pub fn datapoints(table: Vec<Datapoint>) -> Extend {
+    datapoints_with(table, DATA_REQUEST)
+}
+
+/// [`datapoints`] written with `send_command` (`meta.tuyaSendCommand`: `dataRequest`,
+/// [`SEND_DATA`]).
+pub fn datapoints_with(table: Vec<Datapoint>, send_command: u8) -> Extend {
     let table = Arc::new(table);
     let keys: Vec<String> = table
         .iter()
@@ -167,7 +206,7 @@ pub fn datapoints(table: Vec<Datapoint>) -> Extend {
     let to_zigbee = vec![ToZigbee {
         keys,
         set: Some(SetImpl::Native(Arc::new(move |key, _, meta| {
-            to_datapoints(&table, key, meta)
+            to_datapoints(&table, key, meta, send_command)
         }))),
         ..Default::default()
     }];
@@ -224,7 +263,12 @@ fn from_datapoints(table: &[Datapoint], msg: &ZclMessage, meta: &Meta) -> Option
 }
 
 /// `tuya.tz.datapoints`: one call handles every key of the message.
-fn to_datapoints(table: &[Datapoint], key: &str, meta: &Meta) -> Result<SetResult> {
+fn to_datapoints(
+    table: &[Datapoint],
+    key: &str,
+    meta: &Meta,
+    send_command: u8,
+) -> Result<SetResult> {
     let mut state = Payload::new();
     let mut actions = vec![];
     for (attr, value) in meta.message {
@@ -243,8 +287,11 @@ fn to_datapoints(table: &[Datapoint], key: &str, meta: &Meta) -> Result<SetResul
         else {
             bail!("No datapoint defined for '{attr}'");
         };
+        if entry.skip.is_some_and(|s| s.applies(meta)) {
+            continue;
+        }
         if let Some(v) = converter.encode(value, meta)? {
-            actions.push(send(entry.dp, &v));
+            actions.push(send(send_command, entry.dp, &v));
         }
         if entry.optimistic {
             state.insert(attr.clone(), value.clone());
@@ -254,7 +301,7 @@ fn to_datapoints(table: &[Datapoint], key: &str, meta: &Meta) -> Result<SetResul
 }
 
 /// `sendDataPoint*` with sequence 1, as `tuya.tz.datapoints` sends.
-fn send(dp: u8, value: &DpValue) -> Action {
+fn send(cmd: u8, dp: u8, value: &DpValue) -> Action {
     let (datatype, data) = match value {
         DpValue::Bool(b) => (dp_type::BOOL, vec![u8::from(*b)]),
         DpValue::Number(n) => (dp_type::VALUE, value_bytes(*n).to_vec()),
@@ -266,7 +313,7 @@ fn send(dp: u8, value: &DpValue) -> Action {
         ),
         DpValue::Raw(b) => (dp_type::RAW, b.clone()),
     };
-    data_request_seq(dp, datatype, &data, 1)
+    send_command_seq(cmd, dp, datatype, &data, 1)
 }
 
 #[cfg(test)]

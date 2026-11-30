@@ -97,6 +97,36 @@ impl DeviceStore {
             (current, next)
         })
     }
+
+    /// A brightness move command (`simulated_brightness_direction`): stores the direction and
+    /// returns whether the move has to be started (no move of the endpoint is running).
+    pub fn start_brightness_move(&self, ieee: &str, endpoint: u8, up: bool) -> bool {
+        self.with(
+            ieee,
+            "simulated_brightness_move",
+            |m: &mut HashMap<u8, bool>| m.insert(endpoint, up).is_none(),
+        )
+    }
+
+    /// The direction of the running brightness move of the endpoint (`true` up).
+    pub fn brightness_move(&self, ieee: &str, endpoint: u8) -> Option<bool> {
+        self.with(
+            ieee,
+            "simulated_brightness_move",
+            |m: &mut HashMap<u8, bool>| m.get(&endpoint).copied(),
+        )
+    }
+
+    /// A stop command ends the brightness move of the endpoint.
+    pub fn stop_brightness_move(&self, ieee: &str, endpoint: u8) {
+        self.with(
+            ieee,
+            "simulated_brightness_move",
+            |m: &mut HashMap<u8, bool>| {
+                m.remove(&endpoint);
+            },
+        );
+    }
 }
 
 #[cfg(test)]

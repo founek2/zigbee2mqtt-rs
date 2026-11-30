@@ -47,6 +47,7 @@ fn msg_dyn(msg: &ZclMessage, meta: &Meta) -> Dynamic {
         "data": data,
         "linkquality": msg.linkquality,
         "tsn": msg.tsn,
+        "group_id": msg.group_id,
     }))
 }
 

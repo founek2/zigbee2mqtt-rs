@@ -147,6 +147,16 @@ pub fn engine(store: Arc<DeviceStore>) -> (Engine, Collector) {
             .unwrap_or(0);
         tsn.is_some_and(|tsn| store.already_processed(&ieee, endpoint, tsn))
     });
+    // utils.addActionGroup(payload, msg, model)
+    engine.register_fn("add_action_group", |payload: &mut Map, msg: Map| {
+        if let Some(g) = msg
+            .get("group_id")
+            .and_then(|g| g.as_int().ok())
+            .filter(|g| *g != 0)
+        {
+            payload.insert("action_group".into(), Dynamic::from(g));
+        }
+    });
     // utils.postfixWithEndpointName(value, msg, model, meta)
     engine.register_fn(
         "postfix_with_endpoint_name",

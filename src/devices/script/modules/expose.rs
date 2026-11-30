@@ -59,7 +59,34 @@ pub(in crate::devices::script) fn register_expose_builders(engine: &mut Engine) 
                 e.clone().with_preset(name, to_json(&value), description)
             },
         )
+        // Light (e::light())
+        .register_fn("with_brightness", |e: &mut Expose| {
+            e.clone().with_brightness()
+        })
+        .register_fn("with_min_brightness", |e: &mut Expose| {
+            e.clone().with_brightness_limit("min")
+        })
+        .register_fn("with_max_brightness", |e: &mut Expose| {
+            e.clone().with_brightness_limit("max")
+        })
+        .register_fn("with_color_temp", |e: &mut Expose, range: Array| {
+            e.clone().with_color_temp(mireds(&range))
+        })
+        .register_fn("with_color_temp_startup", |e: &mut Expose, range: Array| {
+            e.clone().with_color_temp_startup(mireds(&range))
+        })
+        .register_fn("with_color", |e: &mut Expose, modes: Array| {
+            let modes: Vec<String> = modes.iter().map(ToString::to_string).collect();
+            let modes: Vec<&str> = modes.iter().map(String::as_str).collect();
+            e.clone().with_color(&modes)
+        })
         .register_get("name", |e: &mut Expose| e.name.clone().unwrap_or_default());
+}
+
+/// `[min, max]` of a color temperature range.
+fn mireds(range: &Array) -> [i64; 2] {
+    let n = |i: usize, def: i64| range.get(i).and_then(|v| v.as_int().ok()).unwrap_or(def);
+    [n(0, 150), n(1, 500)]
 }
 
 pub(in crate::devices::script) fn expose_module() -> Module {
@@ -122,6 +149,7 @@ pub(in crate::devices::script) fn expose_module() -> Module {
     FuncRegistration::new("overload_protection")
         .set_into_module(&mut m, presets::overload_protection);
     FuncRegistration::new("auto_off").set_into_module(&mut m, presets::auto_off);
+    FuncRegistration::new("light").set_into_module(&mut m, Expose::light);
     FuncRegistration::new("numeric")
         .set_into_module(&mut m, |name: &str, a: i64| Expose::numeric(name, a));
     FuncRegistration::new("list").set_into_module(&mut m, |name: &str, a: i64, item: Expose| {

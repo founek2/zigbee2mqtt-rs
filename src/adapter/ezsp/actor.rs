@@ -177,6 +177,7 @@ pub(super) async fn forward(cb: Callback, events: &mpsc::Sender<AdapterEvent>) {
             cluster: aps_frame.cluster_id,
             src_endpoint: aps_frame.source_endpoint,
             lqi: last_hop_lqi,
+            group: aps_frame.group_id,
             data: payload,
         },
         Callback::TrustCenterJoin {

@@ -9,6 +9,7 @@ use crate::devices::{FromZigbee, converters, light};
 pub(in crate::devices::script) fn fz_module() -> Module {
     let mut m = Module::new();
     FuncRegistration::new("on_off").set_into_module(&mut m, converters::fz_on_off);
+    FuncRegistration::new("brightness").set_into_module(&mut m, light::fz_level_brightness);
     FuncRegistration::new("on_off_skip_duplicate_transaction")
         .set_into_module(&mut m, converters::fz_on_off_skip_duplicate_transaction);
     FuncRegistration::new("electrical_measurement")
@@ -88,6 +89,9 @@ pub(in crate::devices::script) fn tz_module() -> Module {
         .set_into_module(&mut m, converters::tz_power_on_behavior);
     FuncRegistration::new("electrical_measurement_power")
         .set_into_module(&mut m, converters::tz_electrical_measurement_power);
+    FuncRegistration::new("ignore").set_into_module(&mut m, |key: &str| light::tz_ignore(key));
+    FuncRegistration::new("light_brightness_move")
+        .set_into_module(&mut m, light::tz_brightness_move);
     FuncRegistration::new("light_onoff_brightness").set_into_module(&mut m, || {
         light::tz_light_onoff_brightness(light::LightMeta::default(), false)
     });

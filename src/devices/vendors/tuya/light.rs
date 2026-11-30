@@ -42,8 +42,6 @@ pub struct TuyaLightArgs {
     pub power_on_behavior: bool,
     pub switch_type: bool,
     pub min_brightness: MinBrightness,
-    /// Only names the power on behavior exposes (`m.light` itself has no endpoints here).
-    pub endpoint_names: Option<Vec<String>>,
 }
 
 fn set_only(
@@ -208,14 +206,13 @@ fn switch_type_expose() -> Expose {
     .with_category("config")
 }
 
-/// `withMinBrightness()` on every light expose.
+/// `withMinBrightness()` on every light expose (`.setAccess("min_brightness", ..)`).
 fn with_min_brightness(exposes: &mut [Expose], feature_access: i64) {
     for e in exposes.iter_mut().filter(|e| e.kind == "light") {
-        let min = Expose::numeric("min_brightness", feature_access)
-            .with_value_min(json!(1))
-            .with_value_max(json!(255))
-            .with_description("Minimum light brightness");
-        *e = e.clone().with_feature(min);
+        *e = e
+            .clone()
+            .with_brightness_limit("min")
+            .set_access("min_brightness", feature_access);
     }
 }
 
@@ -235,7 +232,7 @@ pub fn tuya_light(args: &TuyaLightArgs) -> Extend {
         ext.from_zigbee.push(fz_power_on_behavior_2());
         ext.to_zigbee.push(tz_power_on_behavior_2());
         let pob = || presets::power_on_behavior(&["off", "previous", "on"]);
-        match &args.endpoint_names {
+        match &args.light.endpoint_names {
             Some(eps) => ext
                 .exposes
                 .extend(eps.iter().map(|ep| pob().with_endpoint(ep))),

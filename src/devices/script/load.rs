@@ -207,6 +207,7 @@ fn parse_extend(m: &Map, ast: &Arc<rhai::AST>) -> Result<Extend> {
         responders,
         dynamic_exposes,
         endpoints,
+        on_device_announce: cast_all(get_array(m, "on_device_announce"), "Action")?,
         ..Default::default()
     })
 }
@@ -305,6 +306,8 @@ fn parse_definition(m: Map, ast: &Arc<rhai::AST>) -> Result<Definition> {
             .map(|exposes| crate::devices::DynamicExposes { index, exposes })
             .collect(),
         endpoints: parts.endpoints.unwrap_or_default(),
+        disable_default_response: flag(&m, "disable_default_response", false),
+        on_device_announce: parts.on_device_announce,
         device_type: m
             .get("device_type")
             .map(|t| t.to_string().parse())

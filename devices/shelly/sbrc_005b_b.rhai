@@ -1,6 +1,5 @@
 // Shelly SBRC-005B-B — BLU Remote Control ZB
 // Port of the zigbee-herdsman-converters definition (src/devices/shelly.ts).
-// `action_group` stays empty: messages do not carry the group a command was sent to.
 
 device(#{
     fingerprint: [#{ model_id: "BLU Remote Control ZB", manufacturer_name: "Shelly" }],

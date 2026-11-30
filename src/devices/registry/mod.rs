@@ -282,11 +282,19 @@ impl Registry {
         value: &Json,
         meta: &Meta,
     ) -> Result<SetResult> {
-        match def.to_zigbee.get(index).and_then(|t| t.set.as_ref()) {
+        let mut result = match def.to_zigbee.get(index).and_then(|t| t.set.as_ref()) {
             Some(SetImpl::Native(f)) => f(key, value, meta),
             Some(SetImpl::Script(s)) => script::call_set(&self.engine, s, key, value, meta),
             None => anyhow::bail!("No converter available for 'set' '{key}' ({value})"),
+        }?;
+        if def.disable_default_response {
+            for a in &mut result.actions {
+                if let Action::Zcl(z @ crate::devices::ZclAction::Command { .. }) = a {
+                    *z = z.clone().disable_response(true);
+                }
+            }
         }
+        Ok(result)
     }
 
     /// Finds the `toZigbee` converter handling `key` and runs its `convertSet`.

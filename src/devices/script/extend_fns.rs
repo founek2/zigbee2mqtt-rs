@@ -140,6 +140,8 @@ pub(crate) fn light_args(
             _ => None,
         },
         no_off_transition_when_off: flag(m, "no_off_transition_when_off", false),
+        endpoint_names: m.get("endpoint_names").map(strings),
+        homeassistant: m.get("homeassistant").map(to_json),
     })
 }
 

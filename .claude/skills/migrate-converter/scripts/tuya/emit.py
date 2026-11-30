@@ -6,7 +6,8 @@ raises Unsupported, and the definition is left for a hand port. compare.py verif
                                                # climate, lock, fan, sensor/other); dp: datapoint ones
 
 Prints {"ok": [models written], "skipped": [[model, reason]]}. TUYA_DEFS names the dump
-(default ./tuya_defs.json). Needs NODE_PATH (hc-setup.sh) for the expose presets.
+(default ./tuya_defs.json), TUYA_OUT the directory written (default devices/tuya; a scratch directory
+for a dry run). Needs NODE_PATH (hc-setup.sh) for the expose presets.
 """
 import json, os, re, sys
 
@@ -22,6 +23,89 @@ class Unsupported(Exception):
     pass
 
 
+def supported_value_converters():
+    """The names `ValueConverter::named` knows (src/devices/vendors/tuya/value_converters.rs)."""
+    src = open(os.path.join(ROOT, "src/devices/vendors/tuya/value_converters.rs")).read()
+    body = src[src.index("pub fn named(name: &str)"):]
+    body = body[:body.index("\n    }\n")]
+    return set(re.findall(r'^\s+((?:"[A-Za-z0-9_]+"\s*\|?\s*)+)=>', body, re.M) and
+               re.findall(r'"([A-Za-z0-9_]+)"', "".join(re.findall(r'^\s+((?:"[A-Za-z0-9_]+"\s*\|?\s*)+)=>', body, re.M))))
+
+
+VALUE_CONVERTERS = supported_value_converters() | set(re.findall(
+    r'^\s+"([A-Za-z0-9_]+)" =>', open(os.path.join(ROOT, "src/devices/vendors/tuya/value_lookups.rs")).read(), re.M))
+
+
+def dp_value(v):
+    """A lookup value: bool, number or tuya::enum_(n)."""
+    if isinstance(v, dict) and "tuya_enum" in v:
+        return f"tuya::enum_({v['tuya_enum']})"
+    if isinstance(v, (bool, int, float)):
+        return json.dumps(v)
+    raise Unsupported(f"lookup value {v}")
+
+
+def value_converter(c):
+    if c is None:
+        return "()"
+    if not isinstance(c, dict):
+        raise Unsupported(f"value converter {c!r}")
+    if "vc" in c:
+        if c["vc"] not in VALUE_CONVERTERS:
+            raise Unsupported(f"value converter {c['vc']}")
+        return q(c["vc"])
+    if isinstance(c, dict) and "vc_call" in c:
+        name, args = c["vc_call"], c["args"]
+        if name == "basic.lookup" and len(args) == 1 and isinstance(args[0], dict) and "fn" not in args[0]:
+            # keys quoted: lookup names may be Rhai keywords (default, static, ...)
+            return "#{ lookup: #{ " + ", ".join(f"{q(k)}: {dp_value(v)}" for k, v in args[0].items()) + " } }"
+        if name == "basic.divideBy" and len(args) == 1:
+            return f"#{{ divide_by: {json.dumps(args[0])} }}"
+        if name == "basic.scale" and len(args) == 4:
+            return f"#{{ scale: {json.dumps(args)} }}"
+        if name == "basic.multiplyBy" and len(args) == 1:
+            return f"#{{ multiply_by: {json.dumps(args[0])} }}"
+        if name == "basic.trueFalse" and len(args) == 1:
+            n = args[0]["tuya_enum"] if isinstance(args[0], dict) and "tuya_enum" in args[0] else args[0]
+            return f"#{{ true_false: {json.dumps(n)} }}"
+        if name == "static" and len(args) == 1:
+            return f"#{{ static_value: {rhai_map(args[0])} }}"
+        if name == "phaseVariant2WithPhase" and len(args) == 1:
+            return f"#{{ phase_variant2_with_phase: {q(args[0])} }}"
+        raise Unsupported(f"value converter {name}")
+    # inline converters recognised by their source
+    srcs = {side: c[side]["fn"] for side in ("from", "to") if isinstance(c.get(side), dict) and "fn" in c[side]}
+    hex_from = "for (let i = 0; i < v.length; i += 4)" in srcs.get("from", "") and "TextDecoder(\"utf-8\")" in srcs.get("from", "")
+    hex_to = "TextEncoder().encode(" in srcs.get("to", "") and "padStart(4, \"0\")" in srcs.get("to", "")
+    if hex_from and hex_to and set(c) == {"from", "to"}:
+        m = re.match(r"\(v, meta, len = (\d+)\)", srcs["to"])
+        return f"#{{ hex_utf8: {m.group(1) if m else 'true'} }}"
+    raise Unsupported("value converter function")
+
+
+def tuya_datapoints(table, send_command=None):
+    rows = []
+    for e in table:
+        dp, key = e[0], e[1]
+        parts = [str(dp), "()" if key is None else q(key)]
+        if len(e) > 2:
+            parts.append(value_converter(e[2]))
+        if len(e) > 3 and e[3]:
+            o, opts = e[3], []
+            if set(o) - {"optimistic", "skip"}:
+                raise Unsupported(f"datapoint options {sorted(o)}")
+            if "optimistic" in o:
+                opts.append(f"optimistic: {json.dumps(o['optimistic'])}")
+            if "skip" in o:
+                if not (isinstance(o["skip"], dict) and "skip" in o["skip"]):
+                    raise Unsupported("datapoint skip function")
+                opts.append(f"skip: {q(o['skip']['skip'])}")
+            parts.append("#{ " + ", ".join(opts) + " }")
+        rows.append("[" + ", ".join(parts) + "]")
+    options = f", #{{ send_command: {q(send_command)} }}" if send_command else ""
+    return "tuya::datapoints([\n            " + ",\n            ".join(rows) + ",\n        ]" + options + ")"
+
+
 def q(s):
     return json.dumps(s, ensure_ascii=False)
 
@@ -31,6 +115,9 @@ FZ = {"fz.on_off": "fz::on_off()", "fz.electrical_measurement": "fz::electrical_
       "fz.metering": "fz::metering()", "fz.ignore_basic_report": None, "fz.ignore_temperature_report": None,
 
       "tuya.fz.power_outage_memory": "tuya::fz_power_outage_memory()",
+      "tuya.fz.TS110E": "tuya::fz_ts110e()", "tuya.fz.TS110E_light_type": "tuya::fz_ts110e_light_type()",
+      "tuya.fz.TS110E_switch_type": "tuya::fz_ts110e_switch_type()",
+      "tuya.fz.led_controller": "tuya::fz_led_controller()", "fz.brightness": "fz::brightness()",
       "tuya.fz.switch_type": "tuya::fz_switch_type()",
       "tuya.fz.power_on_behavior_1": "tuya::fz_power_on_behavior_1()",
       "tuya.fz.power_on_behavior_2": "tuya::fz_power_on_behavior_2()",
@@ -42,6 +129,12 @@ TZ = {"tz.on_off": "tz::on_off()", "tuya.tz.power_on_behavior_1": "tuya::tz_powe
       "tuya.tz.switch_type": "tuya::tz_switch_type()",
       "tuya.tz.power_on_behavior_2": "tuya::tz_power_on_behavior_2()",
       "tuya.tz.do_not_disturb": "tuya::tz_do_not_disturb()",
+      "tuya.tz.TS110E_onoff_brightness": "tuya::tz_ts110e_onoff_brightness()",
+      "tuya.tz.TS110E_options": "tuya::tz_ts110e_options()",
+      "tuya.tz.TS110E_light_onoff_brightness": "tuya::tz_ts110e_light_onoff_brightness()",
+      "tz.light_brightness_move": "tz::light_brightness_move()",
+      "tuya.tz.led_controller": "tuya::tz_led_controller()", "tuya.tz.led_control": "tuya::tz_led_control()",
+      "tz.ignore_transition": "tz::ignore(\"transition\")", "tz.ignore_rate": "tz::ignore(\"rate\")",
       "tuya.tz.backlight_indicator_mode_1": "tuya::tz_backlight_indicator_mode_1()",
       "tuya.tz.backlight_indicator_mode_2": "tuya::tz_backlight_indicator_mode_2()",
       "tuya.tz.relay_din_led_indicator": "tuya::tz_relay_din_led_indicator()",
@@ -51,6 +144,15 @@ TZ = {"tz.on_off": "tz::on_off()", "tuya.tz.power_on_behavior_1": "tuya::tz_powe
 # local converters of devices/tuya.ts, recognised by their source
 LOCAL = [("scene_${msg.endpoint.ID}", "fz::", "tuya::fz_ts0726_action()"),
          ("53280", "tz::", "tuya::tz_ts0726_switch_mode()"),
+         # TS0504B: white turns the RGB channels off
+         ("const enableWhite = (color.isRGB()", "tz::", "tuya::tz_ts0504b_color()"),
+         # TS0502B: color temperature of _TZB210_ue01a0s2 from the last two bytes of raw frames
+         ("raw = msg.data.readUInt16LE(msg.data.length - 2)", "fz::",
+          '#{ cluster: "lightingColorCtrl", types: ["raw"], convert: |msg, meta| { '
+          'if meta.device.manufacturer_name != "_TZB210_ue01a0s2" { return (); } '
+          'let b = msg.data.raw; if b.len() < 2 { return (); } '
+          'let raw = b[b.len() - 2] + b[b.len() - 1] * 256; if raw > 1000 { return (); } '
+          '#{ color_temp: (500.0 - raw * 347.0 / 1000.0).round().to_int() } } }'),
          # tzLocal.TS0505B_1_transitionFixesOnOffBrightness; {LIGHT_META}: the definition's light meta
          ("Workaround for issue 1: patch transition", "tz::",
           "tz::light_onoff_brightness(#{ transition_fix: true{LIGHT_META} })")]
@@ -148,6 +250,15 @@ def entity_manufacturer_condition(fn):
     return "#{ manufacturer_name: " + json.dumps(names) + " }"
 
 
+def rhai_map(v):
+    """A JSON value as a Rhai literal (`#{ key: .. }` maps)."""
+    if isinstance(v, dict):
+        return "#{ " + ", ".join(f"{json.dumps(k)}: {rhai_map(x)}" for k, x in v.items()) + " }"
+    if isinstance(v, list):
+        return "[" + ", ".join(rhai_map(x) for x in v) + "]"
+    return json.dumps(v)
+
+
 def value(v):
     if isinstance(v, dict) and "fn" in v:
         return predicate(v["fn"])
@@ -186,10 +297,14 @@ def tuya_on_off(args):
 def tuya_base(args):
     a = args[0] if args else {}
     keys = {"bindBasicOnConfigure": "bind_basic_on_configure", "forceTimeUpdates": "force_time_updates",
-            "queryOnConfigure": "query_on_configure", "timeStart": "time_start"}
+            "queryOnConfigure": "query_on_configure", "timeStart": "time_start",
+            "queryOnDeviceAnnounce": "query_on_device_announce", "queryIntervalSeconds": "query_interval_seconds"}
     parts = []
     for k, v in a.items():
         if k == "dp":
+            continue
+        if k == "queryOnDeviceAnnounce" and isinstance(v, dict) and "fn" in v:
+            parts.append(f"{keys[k]}: {device_condition(v['fn'])}")
             continue
         if k not in keys:
             raise Unsupported(f"tuyaBase {k}")
@@ -258,6 +373,10 @@ def light_args(a, tuya):
                 if set(v) - set(keys):
                     raise Unsupported(f"light color {sorted(v)}")
                 parts.append("color: #{ " + ", ".join(f"{keys[x]}: {json.dumps(y)}" for x, y in v.items()) + " }")
+        elif k == "endpointNames":
+            parts.append(f"endpoint_names: {json.dumps(v)}")
+        elif k == "homeassistant":
+            parts.append(f"homeassistant: {rhai_map(v)}")
         elif k == "minBrightness" and tuya:
             parts.append(f"min_brightness: {json.dumps(v)}")
         elif isinstance(v, dict) and "condition" in v:
@@ -279,6 +398,18 @@ def extend(e):
         return [tuya_base(args)]
     if n == "tuya.tuyaOnOff":
         return [tuya_on_off(args)]
+    if n == "m.poll":
+        a = args[0]
+        if set(a) - {"key", "defaultIntervalSeconds", "poll"} or not isinstance(a.get("poll"), dict):
+            raise Unsupported(f"m.poll {sorted(a)}")
+        m = re.match(r"async \(device\) => \{(.*)\}\s*$", a["poll"]["fn"], re.S)
+        if not m:
+            raise Unsupported("m.poll function")
+        c = Configure()
+        c.stmts(m.group(1), {})
+        if c.device_type:
+            raise Unsupported("m.poll body")
+        return ["__POLL__#{ interval: %d, actions: [%s] }" % (a["defaultIntervalSeconds"], ", ".join(c.lines))]
     if n in ("tuya.tuyaLight", "m.light"):
         return [light_args(args[0] if args else {}, n == "tuya.tuyaLight")]
     if n == "m.deviceEndpoints":
@@ -501,7 +632,7 @@ def configure(src):
             else:
                 raise Unsupported("configure array")
         return c
-    m = re.match(r"(?:async )?\(device, coordinatorEndpoint(?:, \w+)?\) => \{", src)
+    m = re.match(r"(?:async )?\(device(?:, coordinatorEndpoint(?:, \w+)?)?\) => \{", src)
     if not m:
         raise Unsupported("configure form")
     body = src[m.end():src.rindex("}")]
@@ -535,10 +666,19 @@ def emit(d):
         raise Unsupported("options")
     meta = d["meta"] or {}
     notes = []
-    if meta.get("disableDefaultResponse"):
-        notes.append("meta.disableDefaultResponse is not reproduced: commands are sent without that flag.")
+    ddr = meta.get("disableDefaultResponse")
+    if ddr is not None and not isinstance(ddr, bool):
+        raise Unsupported("meta disableDefaultResponse function")
     light_meta = {k: meta[k] for k in ("applyRedFix", "moveToLevelWithOnOffDisable", "noOffTransitionWhenOff") if k in meta}
-    if set(meta) - {"multiEndpoint", "multiEndpointSkip", "disableDefaultResponse"} - set(light_meta):
+    send_command = meta.get("tuyaSendCommand")
+    if send_command is not None and (not isinstance(send_command, str) or "tuyaDatapoints" not in meta):
+        raise Unsupported("meta tuyaSendCommand")
+    datapoints = tuya_datapoints(meta["tuyaDatapoints"], send_command) if "tuyaDatapoints" in meta else None
+    # tuyaBase({dp: true}) brings the datapoint converters: the datapoints extend follows it
+    dp_base = any(e["name"] == "tuya.tuyaBase" and e["args"] and e["args"][0].get("dp") for e in d["extend"])
+    if datapoints and "tuya.fz.datapoints" not in d["from_zigbee"] and not dp_base:
+        raise Unsupported("tuyaDatapoints without tuya.fz.datapoints / tuyaBase({dp: true})")
+    if set(meta) - {"multiEndpoint", "multiEndpointSkip", "disableDefaultResponse", "tuyaDatapoints", "tuyaSendCommand"} - set(light_meta):
         raise Unsupported(f"meta {sorted(set(meta))}")
     if light_meta:
         for k, v in list(light_meta.items()):
@@ -559,9 +699,16 @@ def emit(d):
             else:
                 a[k] = v
         lights[0]["args"] = [a]
-    exts = [x for e in d["extend"] for x in extend(e)]
-    fz = [x for x in (conv(n, FZ) for n in d["from_zigbee"]) if x]
-    tz = [conv(n, TZ) for n in d["to_zigbee"]]
+    exts = []
+    for e in d["extend"]:
+        exts += extend(e)
+        if datapoints and dp_base and "tuya.fz.datapoints" not in d["from_zigbee"] and e["name"] == "tuya.tuyaBase":
+            exts.append(datapoints)
+    polls = [x[len("__POLL__"):] for x in exts if x.startswith("__POLL__")]
+    exts = [x for x in exts if not x.startswith("__POLL__")]
+    # tuya.fz.datapoints / tz.datapoints: the datapoints extend (both converters) at fz's place
+    fz = [x for x in (datapoints if n == "tuya.fz.datapoints" else conv(n, FZ) for n in d["from_zigbee"]) if x]
+    tz = [conv(n, TZ) for n in d["to_zigbee"] if n != "tuya.tz.datapoints"]
     lm = ""
     for k in ("moveToLevelWithOnOffDisable", "noOffTransitionWhenOff"):
         v = light_meta.get(k)
@@ -582,6 +729,8 @@ def emit(d):
     if d["fingerprint"]:
         L += ["    fingerprint: ["] + [f"        {fingerprint(f)}," for f in d["fingerprint"]] + ["    ],"]
     L += [f"    model: {q(d['model'])},", f"    vendor: {q(d['vendor'])},", f"    description: {q(d['description'])},"]
+    if ddr:
+        L.append("    disable_default_response: true,")
     if d["white_label"]:
         L.append("    white_label: [")
         for w in d["white_label"]:
@@ -605,17 +754,24 @@ def emit(d):
     if meta.get("multiEndpointSkip"):
         L.append(f"    multi_endpoint_skip: {json.dumps(meta['multiEndpointSkip'])},")
     if d["exposes"]:
-        L += ["", "    exposes: ["] + [f"        {expose(x)}," for x in d["exposes"]] + ["    ],"]
+        try:
+            lines = [f"        {expose(x)}," for x in d["exposes"]]
+        except (ValueError, KeyError, SystemExit) as err:
+            raise Unsupported(f"expose {err}") from err
+        L += ["", "    exposes: ["] + lines + ["    ],"]
     if fz:
         L += ["", f"    from_zigbee: [{', '.join(fz)}],"]
     if tz:
         L.append(f"    to_zigbee: [{', '.join(tz)}],")
     if exts:
         L += ["", "    extend: ["] + [f"        {x}," for x in exts] + ["    ],"]
+    if polls:
+        L.append(f"    poll: [{', '.join(polls)}],")
     if cfg.lines:
         L += ["", "    configure: ["] + [f"        {x}," for x in cfg.lines] + ["    ],"]
     L.append("});")
-    path = os.path.join(ROOT, "devices", "tuya", re.sub(r"[^a-z0-9]", "_", d["model"].lower()) + ".rhai")
+    out_dir = os.environ.get("TUYA_OUT") or os.path.join(ROOT, "devices", "tuya")
+    path = os.path.join(out_dir, re.sub(r"[^a-z0-9]", "_", d["model"].lower()) + ".rhai")
     open(path, "w").write("\n".join(L) + "\n")
     return path
 

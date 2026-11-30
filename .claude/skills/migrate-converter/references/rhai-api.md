@@ -86,6 +86,7 @@ device has) is `shelly::device_endpoints(...)`. With endpoint names:
 | `e.list(name, ea.STATE, itemExpose)` | `e::list(name, access::STATE, item)` |
 | `.setAccess("state", ea.STATE_SET)` (e.g. Tuya's `te.switch()`) | `.set_access("state", access::STATE_SET)` |
 | `.withPreset(name, value, description)` | `.with_preset(name, value, description)` |
+| `e.light().withBrightness().withMinBrightness().withMaxBrightness().withColorTemp([150, 500]).withColorTempStartup([150, 500]).withColor(["xy"])` | `e::light().with_brightness().with_min_brightness().with_max_brightness().with_color_temp([150, 500]).with_color_temp_startup([150, 500]).with_color(["xy"])` (feature access: `.set_access("state", access::STATE_SET)`) |
 | `e.action(["single", ...])` | `e::action(["single", ...])` (the static `action` exposes are merged into one, appended last, like herdsman; one in `device_exposes` stays in place) |
 | `.withUnit/.withDescription/.withLabel/.withCategory/.withAccess/.withProperty/.withEndpoint/.withValueMin/.withValueMax/.withValueStep` | `.with_unit(...)` etc. (snake_case) |
 | `ea.STATE, SET, GET, STATE_SET, STATE_GET, ALL` | `access::STATE` ... |
@@ -118,7 +119,8 @@ numeric exposes are added automatically, and `linkquality` is appended. Don't ad
 | `m.onOff({powerOnBehavior: false, configureReporting, description, skipDuplicateTransaction})` | `on_off(#{ power_on_behavior: false, configure_reporting: true, description: "...", skip_duplicate_transaction: false })` / `on_off()` |
 | `m.occupancy({reporting, reportingConfig, endpointNames})` | `occupancy(#{ reporting: false, reporting_config: #{min, max, change}, endpoint_names })` / `occupancy()` (incl. the `no_occupancy_since` option and its timers; `pirConfig` / `ultrasonicConfig` / `contactConfig` are not ported) |
 | `m.illuminance({reporting})` | `illuminance(#{ reporting: false })` / `illuminance()` (lux from the logarithmic value, `illuminance_raw` with the device option) |
-| `m.light({colorTemp: {range: [153, 500], startup}, color: {modes: ["xy", "hs"], applyRedFix, enhancedHue}, effect, powerOnBehavior, configureReporting, turnsOffAtBrightness1})` | `light(#{ color_temp: #{ range: [153, 500], startup: true }, color: #{ modes: ["xy"], apply_red_fix: false, enhanced_hue: false }, effect: true, power_on_behavior: true, configure_reporting: false, turns_off_at_brightness1: false })` |
+| `m.light({colorTemp: {range: [153, 500], startup}, color: {modes: ["xy", "hs"], applyRedFix, enhancedHue}, effect, powerOnBehavior, configureReporting, turnsOffAtBrightness1})` | `light(#{ color_temp: #{ range: [153, 500], startup: true }, color: #{ modes: ["xy"], apply_red_fix: false, enhanced_hue: false }, effect: true, power_on_behavior: true, configure_reporting: false, turns_off_at_brightness1: false, endpoint_names: ["l1", "l2"], homeassistant: #{ "name": "..." } })` (`endpointNames`: a light, effect and power on behavior per endpoint, `/set` of the light restricted to them; `configureReporting` binds / reports / reads every endpoint with the cluster) |
+| `fz.brightness`, `tz.ignore_transition` / `tz.ignore_rate`, `tz.light_brightness_move` | `fz::brightness()`, `tz::ignore("transition")` / `tz::ignore("rate")`, `tz::light_brightness_move()` |
 | `m.battery({voltage, percentage, lowStatus, voltageReporting, percentageReporting, ...})` | `battery(#{ voltage: true, percentage: true, low_status: false, voltage_reporting: false, percentage_reporting: true, percentage_reporting_config: #{min, max, change} or false, voltage_reporting_config: #{...} or false, dont_divide_percentage: false, voltage_to_percentage: #{ min, max } })` |
 | `meta: {battery: {voltageToPercentage: {min, max}}}` | `fz::battery(#{ voltage_to_percentage: #{ min: 2850, max: 3000 } })` in `from_zigbee`, or `battery_voltage_to_percentage(v, min, max)` inside a script converter |
 | `m.iasZoneAlarm({zoneType: "contact", zoneAttributes: ["alarm_1", "tamper", "battery_low"]})` | `ias_zone_alarm(#{ zone_type: "contact", zone_attributes: ["alarm_1", "tamper", "battery_low"] })` |
@@ -137,7 +139,7 @@ numeric exposes are added automatically, and `linkquality` is appended. Don't ad
 | `m.deviceAddCustomCluster("name", {ID: 0xfc11, attributes: {x: {ID: 0x0007, type: Zcl.DataType.UINT16, manufacturerCode}}})` | `custom_cluster("name", 0xfc11, #{ x: #{ id: 0x0007, type: "uint16", manufacturer_code: 0x1286 } })`. Commands aren't supported, see 7 |
 | `m.onOff({endpointNames: ["l1", "l2"]})` | `on_off(#{ endpoint_names: ["l1", "l2"] })` (switch per endpoint, `tz.on_off` limited to them; configure covers every endpoint with genOnOff) |
 | `m.commandsOnOff({commands: ["on", "off"], bind, endpointNames})` | `commands_on_off(#{ commands: ["on", "off"], bind: true, endpoint_names: [...] })` (`action_group` isn't set) |
-| `m.commandsLevelCtrl({commands, bind, endpointNames})` | `commands_level_ctrl(#{ commands: ["brightness_step_up", ...], bind: true, endpoint_names: [...] })` (adds the `simulated_brightness` option; moves aren't simulated) |
+| `m.commandsLevelCtrl({commands, bind, endpointNames})` | `commands_level_ctrl(#{ commands: ["brightness_step_up", ...], bind: true, endpoint_names: [...] })` (adds the `simulated_brightness` option, simulated for move to level, step and move; commands sent to a group set `action_group`) |
 | `m.commandsWindowCovering({commands, bind, endpointNames})` | `commands_window_covering(#{ commands: ["open", "close", "stop"], bind: true, endpoint_names: [...] })` |
 | `m.electricityMeter({producedEnergy, acFrequency, configureReporting, endpointNames, power: {change}})` | `electricity_meter(#{ produced_energy: false, ac_frequency: false, configure_reporting: true, endpoint_names: [...], power: #{ change: 6 } })` (cluster `both`, AC, single phase; reporting change scaled by the device's divisor / multiplier unless forced with `#{ change }` for `power`, `voltage`, `current`, `energy`, `ac_frequency`, `produced_energy`; an object for `ac_frequency` / `produced_energy` enables it; configure covers every endpoint with the cluster). A fixed scale `current: #{ divisor: 1000, multiplier: 1 }` is saved instead of read; `fzElectricalMeasurement` → `fz_electrical_measurement: <extend>` |
 | `m.deviceEndpoints({endpoints, multiEndpointSkip})` | `device_endpoints(#{ endpoints: [["l1", 1]], multi_endpoint_skip: [...] })` (see 1.) |
@@ -154,15 +156,21 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
 ## 4. Vendor modules
 
 * **Tuya**: `tuya::base(#{ time_start: "1970" | "2000" | "off", force_time_updates, query_on_configure, bind_basic_on_configure })`
-  (`tuya.modernExtend.tuyaBase`: time sync, gateway status, configure steps; `queryOnDeviceAnnounce` /
-  `queryIntervalSeconds` / `tuyaFirmwareId` aren't ported),
-  **`tuyaBase({dp: true})` + `meta.tuyaDatapoints`** → `tuya::datapoints([[dp, "key", converter, #{ optimistic: false }], ...])`
+  (`tuya.modernExtend.tuyaBase`: time sync, gateway status, configure steps, `tuyaFirmwareId` /
+  `tuya.fz.mcu_version`; `query_on_device_announce`, `query_interval_seconds` below),
+  **`tuyaBase({dp: true})` + `meta.tuyaDatapoints`** → `tuya::datapoints([[dp, "key", converter, #{ optimistic: false, skip: "state_on_and_brightness_present" }], ...])`
+  (`skip: tuya.skip.stateOnAndBrightnessPresent`; `meta.tuyaSendCommand: "sendData"` →
+  `tuya::datapoints([...], #{ send_command: "sendData" })`; a `null` converter is `()`)
   in `extend` (native `tuya.fz.datapoints` / `tuya.tz.datapoints`). Converters: herdsman's
   `tuya.valueConverter.<name>` as a string (`"raw"`, `"divideBy10"`, `"trueFalseEnum0"`, `"onOff"`,
   `"batteryState"`, `"threshold_7"`, `"phaseVariant4"`, `"inchingSwitch2"`, ...; see
   `ValueConverter::named` in `src/devices/vendors/tuya/value_converters.rs`),
   `valueConverterBasic.lookup({a: tuya.enum(0), b: true, c: 1})` → `#{ lookup: #{ a: tuya::enum_(0), b: true, c: 1 } }`,
-  `valueConverterBasic.divideBy(n)` → `#{ divide_by: n }`, `phaseVariant2WithPhase("a")` →
+  `valueConverterBasic.divideBy(n)` → `#{ divide_by: n }`, `multiplyBy(n)` → `#{ multiply_by: n }`,
+  `scale(a, b, c, d)` → `#{ scale: [a, b, c, d] }`, `trueFalse(n)` → `#{ true_false: n }`,
+  `valueConverter.static(v)` → `#{ static_value: v }`, the inline hex UTF-8 name pair of the M8Pro / M9Pro
+  switches → `#{ hex_utf8: true }` (`#{ hex_utf8: 8 }` when written truncated). The named lookups
+  (`switchMode`, `lightType`, `coverAction`, ...) are generated into `value_lookups.rs`; `phaseVariant2WithPhase("a")` →
   `#{ phase_variant2_with_phase: "a" }`, a `null` key / converter → `()`. A converter that isn't
   available natively: leave its datapoint out of the table and handle it in a script
   `from_zigbee` / `to_zigbee` next to it (a custom `from` publishing later needs a `responders`
@@ -184,10 +192,18 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
   `tuya::common_private_cluster()`. `electricityMeasurementPoll({metering: (device) => ...})` takes a
   bool or a device condition: `tuya::electricity_measurement_poll(#{ metering: #{ app_version: [100], sw_build_id: [".."] } })`.
   `tuya::base()` adds the `manuSpecificTuya2` / `manuSpecificTuya3` clusters like herdsman.
+  `tuyaBase({queryOnDeviceAnnounce, queryIntervalSeconds})` → `tuya::base(#{ query_on_device_announce: true
+  (or a device condition), query_interval_seconds: N })`: a `dataQuery` when the device announces itself / periodically.
+  A definition's own `onEvent` `deviceAnnounce` actions go to `on_device_announce: [actions]`.
+  `meta: {disableDefaultResponse: true}` → `disable_default_response: true` (cluster commands of `/set`
+  set the frame bit and don't wait for a default response; writes already do, as in herdsman).
   `tuya::light(#{ color_temp: #{ range }, color: true, do_not_disturb: true, color_power_on_behavior: true,
   power_on_behavior: false, switch_type: false, min_brightness: "none" | "attribute" | "command" })`
-  (`tuyaLight`; `endpointNames` only names the power on behavior exposes, the light itself has no
-  endpoints yet), `tuya::tz_do_not_disturb()`. Light definition meta goes into the light's arguments:
+  (`tuyaLight`; `endpoint_names` and `homeassistant` as for `light`), `tuya::tz_do_not_disturb()`.
+  TS110E dimmers: `tuya::fz_ts110e()`, `tuya::fz_ts110e_light_type()`, `tuya::fz_ts110e_switch_type()`,
+  `tuya::tz_ts110e_onoff_brightness()`, `tuya::tz_ts110e_options()`, `tuya::tz_ts110e_light_onoff_brightness()`.
+  LED controllers: `tuya::fz_led_controller()`, `tuya::tz_led_controller()`, `tuya::tz_led_control()`;
+  TS0504B's white handling `tuya::tz_ts0504b_color()`. Light definition meta goes into the light's arguments:
   `move_to_level_with_on_off_disable` (a bool, or a device condition such as
   `#{ manufacturer_name: [..] }` when herdsman's meta is a function of the device),
   `no_off_transition_when_off`, and `color: #{ apply_red_fix: true }`. A definition that also lists
@@ -305,6 +321,8 @@ Script fromZigbee: herdsman `convert: (model, msg, publish, options, meta) => {.
   can't parse arrive as `type: "raw"` with the whole ZCL frame in `data.raw` (herdsman's
   `msg.data` buffer: `frame[2]` is the command id without manufacturer code); add a decoder to
   `parse_cluster_command` (src/herdsman/incoming.rs) when herdsman knows the command.
+* `utils.addActionGroup(payload, msg, model)` → `add_action_group(payload, msg)` (sets `action_group`
+  from `msg.group_id`, the APS group the command was sent to; 0 means none).
 * `utils.hasAlreadyProcessedMessage(msg, model)` → `if already_processed(msg, meta) { return (); }`. `data` keys are herdsman's
   attribute names, or the numeric id as a string for unknown attributes (`"65281"`).
 * `meta`: `#{ model, options (device options incl. calibration / precision), state (cached state), message, endpoint_name, endpoints (name -> id), multi_endpoint, multi_endpoint_skip, device: #{ ieee_address, model_id, manufacturer_name } }`.
@@ -362,7 +380,8 @@ Clusters added with `custom_cluster` can be named.
 
 ## 7. Not supported from scripts (needs native Rust)
 
-* `onEvent` handlers beyond what native extends provide (Tuya time sync, polling, SONOFF).
+* `onEvent` handlers beyond what native extends provide (Tuya time sync, polling, SONOFF). A
+  `deviceAnnounce` handler that only sends requests is `on_device_announce: [actions]`.
   Converters that answer the device or schedule work are `responders: [#{ cluster, types,
   respond: |msg, meta| [actions] }]` (definition or local extend key); they run after the
   `fromZigbee` converters and return actions, not state.

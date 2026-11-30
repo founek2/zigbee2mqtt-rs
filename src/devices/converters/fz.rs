@@ -243,11 +243,14 @@ pub fn fz_command_toggle() -> FromZigbee {
         "genOnOff",
         command_types(["toggle"]),
         vec![],
-        Arc::new(|_, _| {
-            Some(Payload::from_iter([(
-                "action".to_string(),
-                json!("toggle"),
-            )]))
+        Arc::new(|msg, meta| {
+            if super::msg_processed(msg, meta) {
+                return None;
+            }
+            Some(super::with_action_group(
+                msg,
+                Payload::from_iter([("action".to_string(), json!(meta.postfix("toggle", msg)))]),
+            ))
         }),
     )
 }

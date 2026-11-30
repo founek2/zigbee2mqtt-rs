@@ -24,6 +24,13 @@ function wrapAll(obj, prefix) {
 wrapAll(tuya.modernExtend, "tuya.");
 wrapAll(m, "m.");
 
+// value converters: the named ones by identity, factories (valueConverterBasic.*, and the
+// function-valued valueConverter.* such as static / phaseVariant2WithPhase) by their call
+const vcNames = new Map();
+for (const [k, v] of Object.entries(tuya.valueConverter)) if (v && typeof v === "object") vcNames.set(v, k);
+wrapAll(tuya.valueConverterBasic, "basic.");
+wrapAll(tuya.valueConverter, "");
+
 const names = new Map();
 for (const [mod, prefix] of [[fz, "fz."], [tz, "tz."], [tuya.fz, "tuya.fz."], [tuya.tz, "tuya.tz."]]) {
   for (const [k, v] of Object.entries(mod)) if (v && typeof v === "object" && !names.has(v)) names.set(v, prefix + k);
@@ -31,8 +38,13 @@ for (const [mod, prefix] of [[fz, "fz."], [tz, "tz."], [tuya.fz, "tuya.fz."], [t
 const conv = (c) => names.get(c) ?? (c && (c.cluster || c.key) ? "LOCAL:" + JSON.stringify({ cluster: c.cluster, type: c.type, key: c.key, src: String(c.convert || c.convertSet || "") + (c.convertGet ? "\nGET " + String(c.convertGet) : "") }) : "UNKNOWN");
 
 function ser(v) {
+  if (v === tuya.skip.stateOnAndBrightnessPresent) return { skip: "state_on_and_brightness_present" };
   if (typeof v === "function") return { fn: v.toString() };
   if (Array.isArray(v)) return v.map(ser);
+  if (v instanceof tuya.Enum) return { tuya_enum: v.valueOf() };
+  if (v && typeof v === "object" && vcNames.has(v)) return { vc: vcNames.get(v) };
+  if (v && typeof v === "object" && v.__call && !v.__call.name.includes(".") ) return { vc_call: v.__call.name, args: ser(v.__call.args) };
+  if (v && typeof v === "object" && v.__call && v.__call.name.startsWith("basic.")) return { vc_call: v.__call.name, args: ser(v.__call.args) };
   if (v && typeof v === "object") {
     if (v.constructor && /Numeric|Binary|Enum|Composite|Text|List|Switch|Light|Cover|Climate|Lock|Fan/.test(v.constructor.name)) return { expose: JSON.parse(JSON.stringify(v)) };
     const o = {};

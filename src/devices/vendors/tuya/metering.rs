@@ -14,15 +14,16 @@ use crate::devices::{
 
 /// Which measurements a poll reads: always, never, or on matching devices (herdsman's
 /// `(device) => ...` predicates).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub enum PollWhen {
     Always,
+    #[default]
     Never,
     If(DeviceCondition),
 }
 
 impl PollWhen {
-    fn wrap(&self, action: Action) -> Option<Action> {
+    pub(super) fn wrap(&self, action: Action) -> Option<Action> {
         match self {
             Self::Always => Some(action),
             Self::Never => None,

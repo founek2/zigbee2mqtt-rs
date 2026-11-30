@@ -7,6 +7,7 @@
 //! knows nothing about zigbee2mqtt topics or the availability / OTA services: they subscribe
 //! to its events ([`Controller::subscribe`]).
 
+mod brightness_move;
 mod events;
 mod execute;
 mod incoming;

@@ -1,0 +1,66 @@
+// Tuya TS0601_dimmer_3 — 3 gang smart dimmer
+// Port of the zigbee-herdsman-converters definition (src/devices/tuya.ts, "TS0601_dimmer_3").
+
+device(#{
+    fingerprint: [
+        #{ model_id: "TS0601", manufacturer_name: "_TZE200_vm1gyrso" },
+        #{ model_id: "TS0601", manufacturer_name: "_TZE204_1v1dxkck" },
+        #{ model_id: "TS0601", manufacturer_name: "_TZE204_znvwzxkq" },
+        #{ model_id: "TS0601", manufacturer_name: "_TZE284_znvwzxkq" },
+        #{ model_id: "TS0601", manufacturer_name: "_TZE200_vizxbhco" },
+    ],
+    model: "TS0601_dimmer_3",
+    vendor: "Tuya",
+    description: "3 gang smart dimmer",
+    white_label: [
+        #{ vendor: "Moes", model: "ZS-EUD_3gang" },
+        #{ vendor: "Moes", model: "ZS-SR-EUD-3", description: "Star ring smart dimmer switch 3 gangs", fingerprint: [#{ manufacturer_name: "_TZE204_1v1dxkck" }] },
+        #{ vendor: "Zemismart", model: "ZN2S-RS3E-DH", description: "3 gang dimmer", fingerprint: [#{ manufacturer_name: "_TZE204_znvwzxkq" }, #{ manufacturer_name: "_TZE284_znvwzxkq" }] },
+    ],
+    endpoints: #{ l1: 1, l2: 1, l3: 1 },
+    multi_endpoint: true,
+
+    exposes: [
+        e::light().with_brightness().with_min_brightness().with_max_brightness().set_access("state", access::STATE_SET).set_access("brightness", access::STATE_SET).set_access("min_brightness", access::STATE_SET).set_access("max_brightness", access::STATE_SET).with_endpoint("l1"),
+        e::light().with_brightness().with_min_brightness().with_max_brightness().set_access("state", access::STATE_SET).set_access("brightness", access::STATE_SET).set_access("min_brightness", access::STATE_SET).set_access("max_brightness", access::STATE_SET).with_endpoint("l2"),
+        e::light().with_brightness().with_min_brightness().with_max_brightness().set_access("state", access::STATE_SET).set_access("brightness", access::STATE_SET).set_access("min_brightness", access::STATE_SET).set_access("max_brightness", access::STATE_SET).with_endpoint("l3"),
+        e::numeric("countdown", access::STATE_SET).with_unit("s").with_description("Toggle the device after a set duration (one time action)").with_value_min(0).with_value_max(43200).with_value_step(1).with_endpoint("l1"),
+        e::numeric("countdown", access::STATE_SET).with_unit("s").with_description("Toggle the device after a set duration (one time action)").with_value_min(0).with_value_max(43200).with_value_step(1).with_endpoint("l2"),
+        e::numeric("countdown", access::STATE_SET).with_unit("s").with_description("Toggle the device after a set duration (one time action)").with_value_min(0).with_value_max(43200).with_value_step(1).with_endpoint("l3"),
+        e::enum_("light_type", access::STATE_SET, ["led", "incandescent", "halogen"]).with_description("Type of light attached to the device").with_endpoint("l1"),
+        e::enum_("light_type", access::STATE_SET, ["led", "incandescent", "halogen"]).with_description("Type of light attached to the device").with_endpoint("l2"),
+        e::enum_("light_type", access::STATE_SET, ["led", "incandescent", "halogen"]).with_description("Type of light attached to the device").with_endpoint("l3"),
+        e::enum_("power_on_behavior", access::STATE_SET, ["off", "previous", "on"]).with_label("Power-on behavior").with_description("Controls the behavior when the device is powered on after power loss").with_category("config"),
+        e::enum_("backlight_mode", access::STATE_SET, ["off", "normal", "inverted"]).with_description("Mode of the backlight").with_category("config"),
+        e::enum_("backlight_color", access::ALL, ["red", "blue", "green", "white", "yellow", "magenta", "cyan", "warm_white"]).with_description("Backlight color"),
+        e::numeric("backlight_brightness", access::ALL).with_unit("%").with_description("Backlight brightness").with_value_min(0).with_value_max(100).with_value_step(1),
+    ],
+
+    extend: [
+        tuya::base(),
+        tuya::datapoints([
+            [1, "state_l1", "onOff", #{ skip: "state_on_and_brightness_present" }],
+            [2, "brightness_l1", "scale0_254to0_1000"],
+            [3, "min_brightness_l1", "scale0_254to0_1000"],
+            [4, "light_type_l1", "lightType"],
+            [5, "max_brightness_l1", "scale0_254to0_1000"],
+            [6, "countdown_l1", "countdown"],
+            [7, "state_l2", "onOff", #{ skip: "state_on_and_brightness_present" }],
+            [8, "brightness_l2", "scale0_254to0_1000"],
+            [9, "min_brightness_l2", "scale0_254to0_1000"],
+            [10, "light_type_l2", "lightType"],
+            [11, "max_brightness_l2", "scale0_254to0_1000"],
+            [12, "countdown_l2", "countdown"],
+            [14, "power_on_behavior", "powerOnBehaviorEnum"],
+            [15, "state_l3", "onOff", #{ skip: "state_on_and_brightness_present" }],
+            [16, "brightness_l3", "scale0_254to0_1000"],
+            [17, "min_brightness_l3", "scale0_254to0_1000"],
+            [18, "light_type_l3", "lightType"],
+            [19, "max_brightness_l3", "scale0_254to0_1000"],
+            [20, "countdown_l3", "countdown"],
+            [21, "backlight_mode", "backlightModeOffNormalInverted"],
+            [101, "backlight_color", #{ lookup: #{ "red": tuya::enum_(0), "blue": tuya::enum_(1), "green": tuya::enum_(2), "white": tuya::enum_(3), "yellow": tuya::enum_(4), "magenta": tuya::enum_(5), "cyan": tuya::enum_(6), "warm_white": tuya::enum_(7) } }],
+            [103, "backlight_brightness", "raw"],
+        ]),
+    ],
+});

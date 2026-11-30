@@ -240,6 +240,17 @@ impl Controller {
                     self.timers.add(ieee, key, handle.abort_handle());
                     Ok(())
                 }
+                Action::ForDevice(f) => {
+                    let dev = self.device_snapshot(ieee)?;
+                    for a in (f.0)(&dev) {
+                        self.execute_boxed(ieee, &a).await?;
+                    }
+                    Ok(())
+                }
+                Action::BrightnessMoveStep(step) => match self.brightness_move_step(ieee, step) {
+                    Some(next) => self.execute_boxed(ieee, &next).await,
+                    None => Ok(()),
+                },
                 Action::CancelTimers { key } => {
                     self.timers.cancel(ieee, key);
                     Ok(())
@@ -261,7 +272,18 @@ impl Controller {
                     only_if,
                 } => self
                     .update_device(ieee, |d| {
-                        if field == "powerSource" {
+                        if field == "swBuildId" {
+                            if only_if.as_ref().is_none_or(|o| {
+                                *o == d.sw_build_id.clone().map_or(Json::Null, Json::String)
+                            }) {
+                                d.sw_build_id = value.as_str().map(String::from);
+                            }
+                        } else if let Some(key) = field.strip_prefix("meta.") {
+                            let current = d.meta.get(key).cloned().unwrap_or(Json::Null);
+                            if only_if.as_ref().is_none_or(|o| *o == current) {
+                                d.meta.insert(key.to_string(), value.clone());
+                            }
+                        } else if field == "powerSource" {
                             let current =
                                 d.power_source.clone().unwrap_or_else(|| "Unknown".into());
                             if only_if
@@ -277,7 +299,13 @@ impl Controller {
                             }
                         }
                     })
-                    .ok_or_else(|| anyhow!("device {ieee} not found")),
+                    .ok_or_else(|| anyhow!("device {ieee} not found"))
+                    .map(|()| {
+                        // bridge/devices shows the software build ID
+                        if field == "swBuildId" {
+                            self.emit(super::ControllerEvent::DevicesChanged);
+                        }
+                    }),
             }
         })
     }

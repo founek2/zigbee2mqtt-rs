@@ -44,6 +44,7 @@ pub(super) fn msg(cluster: &str, msg_type: &str, data: Json) -> ZclMessage {
         linkquality: 100,
         tsn: 1,
         raw: vec![],
+        group_id: 0,
     }
 }
 

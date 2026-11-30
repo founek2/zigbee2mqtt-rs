@@ -467,3 +467,301 @@ fn tuya_light_min_brightness_power_on_behavior_and_move_condition() {
     assert_eq!(level_command("_TZB210_uoiqhjqe"), 0x00);
     assert_eq!(level_command("_TZ3210_xxxxxxxx"), 0x04);
 }
+
+#[test]
+fn tuya_query_on_device_announce_and_disable_default_response() {
+    let reg = registry();
+    // NAS-WV03B / L14: queryOnDeviceAnnounce
+    let l14 = reg
+        .find(Some("TS0601"), Some("_TZE284_nnhwcvbk"))
+        .expect("L14");
+    assert!(
+        matches!(&l14.on_device_announce[..], [Action::Zcl(ZclAction::Command { cluster, command: 0x03, .. })] if cluster == "manuSpecificTuya"),
+        "{:?}",
+        l14.on_device_announce
+    );
+    let plain = reg.find(Some("TS011F"), Some("_TZ3000_2iiimqs9")).unwrap();
+    assert!(plain.on_device_announce.is_empty());
+
+    // TS0003: meta.disableDefaultResponse applies to the commands of /set
+    let dev = tuya_device("TS0003", "_TZ3000_xxxxxxxx");
+    let def = reg.find_device(&dev).expect("TS0003");
+    assert!(def.disable_default_response);
+    let message = data(json!({"state": "ON"}));
+    let m = tuya_meta(&reg, &def, &dev, &message, Some("left"));
+    let r = reg.convert_set(&def, "state", &json!("ON"), &m).unwrap();
+    assert!(
+        matches!(
+            &r.actions[..],
+            [Action::Zcl(ZclAction::Command {
+                disable_response: true,
+                ..
+            })]
+        ),
+        "{:?}",
+        r.actions
+    );
+}
+
+#[test]
+fn tuya_firmware_id_from_app_version_and_mcu_version() {
+    let reg = registry();
+    let def = reg.find(Some("TS011F"), Some("_TZ3000_2iiimqs9")).unwrap();
+    let step = def
+        .configure
+        .iter()
+        .find_map(|a| match a {
+            Action::ForDevice(f) => Some(f.clone()),
+            _ => None,
+        })
+        .expect("tuyaFirmwareId configure step");
+    let field = |actions: &[Action]| -> Vec<(String, Json)> {
+        actions
+            .iter()
+            .filter_map(|a| match a {
+                Action::SetDeviceField { field, value, .. } => Some((field.clone(), value.clone())),
+                _ => None,
+            })
+            .collect()
+    };
+    // appVersion 70 = 0b01_00_0110: 1.0.6
+    let mut dev = tuya_device("TS011F", "_TZ3000_2iiimqs9");
+    dev.app_version = Some(70);
+    assert_eq!(
+        field(&(step.0)(&dev)),
+        vec![
+            ("swBuildId".to_string(), json!("1.0.6")),
+            ("meta.hasCustomFirmwareId".to_string(), json!(true))
+        ]
+    );
+    // a build ID of the device itself stays
+    dev.sw_build_id = Some("0122052017".into());
+    assert!((step.0)(&dev).is_empty());
+    // ... unless it was set by tuyaFirmwareId before
+    dev.meta.insert("hasCustomFirmwareId".into(), json!(true));
+    assert_eq!(field(&(step.0)(&dev))[0].1, json!("1.0.6"));
+
+    // TS0601: asks the MCU version, the reply sets both
+    let l14 = reg.find(Some("TS0601"), Some("_TZE284_nnhwcvbk")).unwrap();
+    let mut dev = tuya_device("TS0601", "_TZE284_nnhwcvbk");
+    dev.app_version = Some(70);
+    let step = l14
+        .configure
+        .iter()
+        .find_map(|a| match a {
+            Action::ForDevice(f) => Some(f.clone()),
+            _ => None,
+        })
+        .unwrap();
+    assert!(matches!(
+        &(step.0)(&dev)[..],
+        [Action::Zcl(ZclAction::Command { cluster, command: 0x10, payload, .. })] if cluster == "manuSpecificTuya" && payload == &[2, 0]
+    ));
+    let state = Payload::new();
+    let m = tuya_meta(&reg, &l14, &dev, &state, None);
+    let reply = msg(
+        "manuSpecificTuya",
+        "commandMcuVersionResponse",
+        json!({"seq": 2, "version": 147}),
+    );
+    assert_eq!(
+        field(&reg.respond(&l14, &reply, &m))[0].1,
+        json!("Zigbee module: 1.0.6, MCU module: 2.1.3")
+    );
+}
+
+#[test]
+fn ts110e_dimmer_converters() {
+    let reg = registry();
+    let dev = tuya_device("TS110E", "_TZ3210_guijtl8k");
+    let def = reg.find_device(&dev).expect("QS-Zigbee-D04");
+    assert_eq!(def.model, "QS-Zigbee-D04");
+    // 500 / 1000 -> 127.5 -> 128 (precisionRound), min brightness 0..1000 -> 1..255
+    let report = msg(
+        "genLevelCtrl",
+        "attributeReport",
+        json!({"61440": 500, "64515": 0}),
+    );
+    assert_eq!(
+        convert(&reg, &def, &dev, report),
+        json!({"brightness": 128, "min_brightness": 1})
+    );
+    let set = |message: Json, state: Json| {
+        let message = data(message);
+        let state = data(state);
+        let m = Meta {
+            state: &state,
+            ..tuya_meta(&reg, &def, &dev, &message, None)
+        };
+        let key = message.keys().next().unwrap().clone();
+        reg.convert_set(&def, &key, &message[&key], &m).unwrap()
+    };
+    // unchanged brightness while off: just On
+    let r = set(
+        json!({"brightness": 100}),
+        json!({"state": "OFF", "brightness": 100}),
+    );
+    assert!(
+        matches!(&r.actions[..], [Action::Zcl(ZclAction::Command { cluster, command: 0x01, .. })] if cluster == "genOnOff")
+    );
+    // moveToLevelTuya: 200 / 254 * 1000 = 787, transtime 100
+    let r = set(
+        json!({"brightness": 200}),
+        json!({"state": "ON", "brightness": 100}),
+    );
+    assert!(
+        matches!(&r.actions[..], [Action::Zcl(ZclAction::Command { cluster, command: 0xf0, payload, .. })]
+            if cluster == "genLevelCtrl" && payload == &[0x13, 0x03, 100, 0]),
+        "{:?}",
+        r.actions
+    );
+    assert_eq!(r.state, data(json!({"state": "ON", "brightness": 200})));
+    // min brightness 128 -> 500 as uint16 0xFC03
+    let r = set(json!({"min_brightness": 128}), json!({}));
+    assert!(
+        matches!(&r.actions[..], [Action::Zcl(ZclAction::Write { attributes, .. })]
+            if attributes[0] == ("64515".into(), Some(0x21), json!(500))),
+        "{:?}",
+        r.actions
+    );
+}
+
+#[test]
+fn tuya_led_controllers() {
+    let reg = registry();
+    // TYZS1L: hue 127 / 254 -> 180, saturation 254 -> 100
+    let dev = tuya_device("TS0503A", "_TZ3000_unknown");
+    let def = reg.find(Some("TS0503A"), None).expect("TYZS1L");
+    let report = msg(
+        "lightingColorCtrl",
+        "attributeReport",
+        json!({"currentHue": 127, "currentSaturation": 254}),
+    );
+    // (herdsman's output for the same message, run through node)
+    assert_eq!(
+        convert(&reg, &def, &dev, report),
+        json!({"color": {"hue": 180, "saturation": 100}, "color_mode": "hs"})
+    );
+    // TS0504B: white switches the RGB channels off
+    let def = reg.find(Some("TS0504B"), None).expect("TS0504B");
+    let dev = tuya_device("TS0504B", "_TZ3000_unknown");
+    let message = data(json!({"color": {"r": 255, "g": 255, "b": 255}}));
+    let m = tuya_meta(&reg, &def, &dev, &message, None);
+    let r = reg
+        .convert_set(&def, "color", &message["color"], &m)
+        .unwrap();
+    assert!(
+        matches!(&r.actions[..], [Action::Zcl(ZclAction::Command { cluster, command: 0xf0, payload, .. })] if cluster == "lightingColorCtrl" && payload == &[0])
+    );
+    assert_eq!(r.state["color_mode"], json!("xy"));
+}
+
+#[test]
+fn tuya_dimmer_datapoints_scale_and_skip() {
+    let reg = registry();
+    let dev = tuya_device("TS0601", "_TZE204_dcnsggvz");
+    let def = reg.find_device(&dev).expect("TS0601_dimmer_5");
+    assert_eq!(def.model, "TS0601_dimmer_5");
+    let report = |dps: Json| {
+        msg(
+            "manuSpecificTuya",
+            "commandDataReport",
+            json!({"seq": 1, "dpValues": dps}),
+        )
+    };
+    let dp =
+        |dp: u8, datatype: u8, data: Json| json!({"dp": dp, "datatype": datatype, "data": data});
+    // scale0_254to0_1000: 500 -> 127; switch type enum 2 -> momentary
+    assert_eq!(
+        convert(
+            &reg,
+            &def,
+            &dev,
+            report(json!([
+                dp(2, 2, json!([0, 0, 1, 244])),
+                dp(57, 4, json!([2]))
+            ]))
+        ),
+        json!({"brightness": 127, "switch_type": "momentary"})
+    );
+    // tuya.skip.stateOnAndBrightnessPresent: already ON, only the brightness is sent
+    let message = data(json!({"state": "ON", "brightness": 127}));
+    let state = data(json!({"state": "ON"}));
+    let m = Meta {
+        state: &state,
+        ..tuya_meta(&reg, &def, &dev, &message, None)
+    };
+    let r = reg.convert_set(&def, "state", &json!("ON"), &m).unwrap();
+    let sent: Vec<(u8, Vec<u8>)> = r
+        .actions
+        .iter()
+        .map(|a| match a {
+            Action::Zcl(ZclAction::Command {
+                command: 0x00,
+                payload,
+                ..
+            }) => (payload[2], payload[6..].to_vec()),
+            a => panic!("{a:?}"),
+        })
+        .collect();
+    // 127 / 254 * 1000 = 500
+    assert_eq!(sent, vec![(2, vec![0, 0, 1, 244])]);
+    assert_eq!(r.state, data(json!({"brightness": 127})));
+}
+
+#[test]
+fn tuya_value_converters_from_herdsman() {
+    use crate::devices::vendors::tuya::ValueConverter;
+    let reg = registry();
+    let def = reg.find(Some("TS011F"), Some("_TZ3000_2iiimqs9")).unwrap();
+    let dev = tuya_device("TS011F", "_TZ3000_2iiimqs9");
+    let empty = Payload::new();
+    let m = tuya_meta(&reg, &def, &dev, &empty, None);
+    let from = |name: &str, v: Json| {
+        ValueConverter::named(name)
+            .unwrap()
+            .decode(&v, &m)
+            .unwrap()
+            .value
+    };
+    // power: above 0x0fffffff -> (0x1999999c - v) * -1
+    assert_eq!(from("power", json!(0x1999_9990u32)), json!(-12));
+    assert_eq!(from("power", json!(1500)), json!(1500));
+    // twosComplement8Bit: 250 -> -6
+    assert_eq!(from("twosComplement8Bit", json!(250)), json!(-6));
+    assert_eq!(from("twosComplement8BitScaled10x", json!(255)), json!(-0.1));
+    assert_eq!(from("onOffNotStrict", json!(2)), json!("ON"));
+    assert_eq!(from("plus1", json!(4)), json!(5));
+    // phaseVariant3: 230.0 V, 1.234 A, 300 W
+    assert_eq!(
+        from(
+            "phaseVariant3",
+            json!([0x08, 0xfc, 0, 0x04, 0xd2, 0, 0x01, 0x2c])
+        ),
+        json!({"voltage": 230, "current": 1.234, "power": 300})
+    );
+    // generated lookup
+    assert_eq!(from("switchMode", json!(1)), json!("scene"));
+}
+
+#[test]
+fn tuya_name_converters() {
+    use crate::devices::vendors::tuya::ValueConverter;
+    let reg = registry();
+    let def = reg.find(Some("TS011F"), Some("_TZ3000_2iiimqs9")).unwrap();
+    let dev = tuya_device("TS011F", "_TZ3000_2iiimqs9");
+    let empty = Payload::new();
+    let m = tuya_meta(&reg, &def, &dev, &empty, None);
+    // utf16BEHexString: "Ab" <-> "00410062"
+    let c = ValueConverter::named("utf16BEHexString").unwrap();
+    assert_eq!(c.decode(&json!("00410062"), &m).unwrap().value, json!("Ab"));
+    assert!(
+        matches!(c.encode(&json!(" Ab "), &m).unwrap(), Some(vendors::tuya::DpValue::Str(s)) if s == "00410062")
+    );
+    // M8Pro names: every UTF-8 byte as 4 hex digits; "ä" is c3 a4
+    let c = ValueConverter::HexUtf8 { truncate: Some(2) };
+    assert_eq!(c.decode(&json!("00c300a4"), &m).unwrap().value, json!("ä"));
+    assert!(
+        matches!(c.encode(&json!("Light"), &m).unwrap(), Some(vendors::tuya::DpValue::Str(s)) if s == "004c0069")
+    );
+}

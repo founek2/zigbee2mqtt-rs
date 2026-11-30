@@ -227,6 +227,67 @@ fn shelly_blu_remote_commands() {
         )),
         json!({"action": "brightness_step_down", "action_step_size": 30, "action_transition_time": 0.5})
     );
+    // a command sent to a group carries the group (utils.addActionGroup)
+    let grouped = ZclMessage {
+        group_id: 5,
+        ..cmd("genOnOff", "commandOff", 1, 3, json!({}))
+    };
+    assert_eq!(action(grouped), json!({"action": "off", "action_group": 5}));
+
+    // simulated_brightness: a move starts a timer stepping brightness, a stop cancels it
+    let options = data(json!({"simulated_brightness": {"delta": 30, "interval": 100}}));
+    let meta = Meta {
+        options: &options,
+        ..plain_meta(&reg, &def, &dev)
+    };
+    let mv = cmd(
+        "genLevelCtrl",
+        "commandMove",
+        1,
+        4,
+        json!({"movemode": 1, "rate": 50}),
+    );
+    let step = match &reg.respond(&def, &mv, &meta)[..] {
+        [
+            Action::Timer {
+                key,
+                ms: 100,
+                action,
+            },
+        ] if key == "simulated_brightness_1" => match &**action {
+            Action::BrightnessMoveStep(step) => step.clone(),
+            a => panic!("{a:?}"),
+        },
+        a => panic!("{a:?}"),
+    };
+    assert_eq!(
+        (
+            step.delta,
+            step.brightness_key.as_str(),
+            step.delta_key.as_str()
+        ),
+        (30.0, "brightness", "action_brightness_delta")
+    );
+    assert_eq!(reg.store().brightness_move(&dev.ieee_addr, 1), Some(false));
+    // a second move only changes the direction of the running one
+    let up = cmd(
+        "genLevelCtrl",
+        "commandMove",
+        1,
+        5,
+        json!({"movemode": 0, "rate": 50}),
+    );
+    assert!(reg.respond(&def, &up, &meta).is_empty());
+    assert_eq!(reg.store().brightness_move(&dev.ieee_addr, 1), Some(true));
+    let stop = cmd("genLevelCtrl", "commandStop", 1, 6, json!({}));
+    assert_eq!(
+        reg.respond(&def, &stop, &meta),
+        vec![Action::CancelTimers {
+            key: "simulated_brightness_1".into()
+        }]
+    );
+    assert_eq!(reg.store().brightness_move(&dev.ieee_addr, 1), None);
+
     // the simulated brightness option comes with the level control commands
     let options = def.payload(None)["options"].clone();
     assert!(
@@ -417,4 +478,18 @@ fn shelly_rpc_messages_are_chunked() {
         .collect();
     assert_eq!(data, message);
     assert_eq!(actions.len(), 1 + message.len().div_ceil(40));
+}
+
+fn plain_meta<'a>(reg: &'a Registry, def: &'a Definition, dev: &'a DeviceRecord) -> Meta<'a> {
+    static EMPTY: std::sync::LazyLock<Payload> = std::sync::LazyLock::new(Payload::new);
+    Meta {
+        store: reg.store(),
+        endpoint_name: None,
+        endpoints: &def.endpoints,
+        model: &def.model,
+        device: dev,
+        options: &EMPTY,
+        state: &EMPTY,
+        message: &EMPTY,
+    }
 }

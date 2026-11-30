@@ -107,6 +107,8 @@ pub struct ZclMessage {
     /// The whole ZCL frame (herdsman `msg.meta.rawData`, and the `msg.data` buffer of
     /// [`MessageType::Raw`] messages).
     pub raw: Vec<u8>,
+    /// The APS group the frame was sent to, 0 for none (herdsman `msg.groupID`).
+    pub group_id: u16,
 }
 
 impl ZclMessage {
@@ -355,6 +357,8 @@ pub struct Extend {
     pub dynamic_exposes: Vec<NativeExposes>,
     /// herdsman `endpoint` / `meta.multiEndpoint` (`m.deviceEndpoints`).
     pub endpoints: Option<EndpointNames>,
+    /// Executed when the device announces itself (herdsman `onEvent` `deviceAnnounce`).
+    pub on_device_announce: Vec<Action>,
 }
 
 /// herdsman `m.poll()`: actions executed periodically.

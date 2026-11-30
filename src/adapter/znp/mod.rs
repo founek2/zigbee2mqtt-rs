@@ -301,6 +301,7 @@ async fn forward(indication: Indication, events: &mpsc::Sender<AdapterEvent>) {
                 cluster: m.cluster,
                 src_endpoint: m.source_endpoint,
                 lqi: m.lqi,
+                group: m.group,
                 data: m.data,
             }
         }
@@ -324,6 +325,7 @@ async fn forward(indication: Indication, events: &mpsc::Sender<AdapterEvent>) {
                 cluster,
                 src_endpoint: 0,
                 lqi: 0,
+                group: 0,
                 data: frame,
             }
         }
@@ -343,6 +345,7 @@ async fn forward(indication: Indication, events: &mpsc::Sender<AdapterEvent>) {
                 cluster: zdo::cluster::DEVICE_ANNOUNCE,
                 src_endpoint: 0,
                 lqi: 0,
+                group: 0,
                 data: frame,
             }
         }

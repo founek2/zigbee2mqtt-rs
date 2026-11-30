@@ -1,7 +1,6 @@
 // Nous L14 — Smart water valve
 // Port of the zigbee-herdsman-converters definition "NAS-WV03B" (NEO, src/devices/neo.ts); L14 is its
 // whitelabel identified by the manufacturer name `tuya.whitelabel("Nous", "L14", ..., ["_TZE204_nnhwcvbk", "_TZE284_nnhwcvbk"])`.
-// Not ported: `queryOnDeviceAnnounce` (a dataQuery when the device announces itself).
 
 device(#{
     fingerprint: [
@@ -14,7 +13,7 @@ device(#{
     ota: true,
     extend: [
         // timeStart 1970 confirmed on _TZE284_nnhwcvbk
-        tuya::base(#{ time_start: "1970", query_on_configure: true }),
+        tuya::base(#{ time_start: "1970", query_on_configure: true, query_on_device_announce: true }),
         tuya::datapoints([
             [1, "state", "onOff"],
             [3, "status", #{ lookup: #{ off: tuya::enum_(0), on_auto: tuya::enum_(1), button_locked: tuya::enum_(2), on_manual_app: tuya::enum_(3), on_manual_button: tuya::enum_(4) } }],

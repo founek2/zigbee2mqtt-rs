@@ -7,8 +7,11 @@ mod fz;
 mod kelvin_xy;
 mod tz;
 
-pub use color::map_number_range;
-pub use tz::{tz_light_onoff_brightness, tz_light_onoff_brightness_when};
+pub(crate) use color::Color;
+pub use color::{color_temp_range, map_number_range, sync_color_state};
+pub(crate) use fz::fz_brightness as fz_level_brightness;
+pub(crate) use tz::{ignore as tz_ignore, tz_color};
+pub use tz::{tz_brightness_move, tz_light_onoff_brightness, tz_light_onoff_brightness_when};
 
 use anyhow::{Result, anyhow};
 use serde_json::{Value as Json, json};
@@ -17,12 +20,12 @@ use crate::devices::converters::{
     command, fz_on_off, fz_power_on_behavior, read, tz_power_on_behavior,
 };
 use crate::devices::exposes::{Expose, presets};
-use crate::devices::extends::set_power_source_when_unknown;
-use crate::devices::{Action, DeviceCondition, Extend, Meta, ZclAction};
+use crate::devices::extends::{expose_endpoints, set_power_source_when_unknown};
+use crate::devices::{Action, DeviceCondition, EndpointSelector, Extend, Meta, ZclAction};
 use fz::{fz_brightness, fz_color_colortemp};
 use tz::{
-    ignore, tz_brightness_move, tz_brightness_step, tz_color, tz_color_mode, tz_color_options,
-    tz_colortemp_move, tz_colortemp_startup, tz_colortemp_step, tz_effect, tz_hue_saturation_move,
+    ignore, tz_brightness_step, tz_color_mode, tz_color_options, tz_colortemp_move,
+    tz_colortemp_startup, tz_colortemp_step, tz_effect, tz_hue_saturation_move,
     tz_hue_saturation_step,
 };
 
@@ -116,6 +119,10 @@ pub struct LightArgs {
     pub no_off_transition_when_off: bool,
     /// `moveToLevelWithOnOffDisable` as a function of the device
     pub move_disable_when: Option<DeviceCondition>,
+    /// `endpointNames`: a light (effect, power on behavior) per endpoint
+    pub endpoint_names: Option<Vec<String>>,
+    /// `homeassistant`: discovery overrides of the light expose
+    pub homeassistant: Option<Json>,
 }
 
 impl Default for LightArgs {
@@ -131,6 +138,8 @@ impl Default for LightArgs {
             move_to_level_with_on_off_disable: false,
             no_off_transition_when_off: false,
             move_disable_when: None,
+            endpoint_names: None,
+            homeassistant: None,
         }
     }
 }
@@ -151,6 +160,81 @@ impl LightArgs {
     }
 }
 
+/// `setupAttributes(device, ..)`: every endpoint with the cluster binds, reports and reads.
+fn setup_attributes(cluster: &str, attributes: &[(&str, u16)]) -> Action {
+    let report = |attribute: &str, min: u16| {
+        Action::Zcl(ZclAction::ConfigureReporting {
+            endpoint: None,
+            cluster: cluster.into(),
+            attribute: attribute.into(),
+            min,
+            max: 65000,
+            change: json!(1),
+        })
+    };
+    let mut actions = vec![Action::Zcl(ZclAction::Bind {
+        endpoint: None,
+        cluster: cluster.into(),
+    })];
+    actions.extend(attributes.iter().map(|(a, min)| report(a, *min)));
+    let names: Vec<&str> = attributes.iter().map(|(a, _)| *a).collect();
+    actions.push(Action::Optional(Box::new(read(cluster, &names))));
+    Action::ForEachEndpoint {
+        endpoints: EndpointSelector::InputCluster(cluster.into()),
+        actions,
+    }
+}
+
+/// `m.light` configure: `light.configure` (power source, color capabilities and temperature
+/// range of every color endpoint), the reporting of `configureReporting`, power source.
+fn light_configure(args: &LightArgs) -> Vec<Action> {
+    let optional = |a: Action| Action::Optional(Box::new(a));
+    let mut configure = vec![
+        set_power_source_when_unknown("Mains (single phase)"),
+        // try { capabilities; temperature range } catch {} per endpoint
+        optional(Action::ForEachEndpoint {
+            endpoints: EndpointSelector::InputCluster("lightingColorCtrl".into()),
+            actions: vec![Action::Try {
+                actions: vec![
+                    read("lightingColorCtrl", &["colorCapabilities"]),
+                    read(
+                        "lightingColorCtrl",
+                        &["colorTempPhysicalMin", "colorTempPhysicalMax"],
+                    ),
+                ],
+                fallback: vec![],
+            }],
+        }),
+    ];
+    if args.configure_reporting {
+        configure.push(setup_attributes("genOnOff", &[("onOff", 0)]));
+        configure.push(setup_attributes("genLevelCtrl", &[("currentLevel", 5)]));
+        if args.color_temp.is_some() {
+            configure.push(setup_attributes(
+                "lightingColorCtrl",
+                &[("colorTemperature", 10)],
+            ));
+        }
+        if let Some(c) = &args.color {
+            let mut attributes = vec![];
+            if c.modes.iter().any(|m| m == "xy") {
+                attributes.extend([("currentX", 10), ("currentY", 10)]);
+            }
+            if c.modes.iter().any(|m| m == "hs") {
+                let hue = if c.enhanced_hue {
+                    "enhancedCurrentHue"
+                } else {
+                    "currentHue"
+                };
+                attributes.extend([(hue, 10), ("currentSaturation", 10)]);
+            }
+            configure.push(setup_attributes("lightingColorCtrl", &attributes));
+        }
+    }
+    configure.push(set_power_source_when_unknown("Mains (single phase)"));
+    configure
+}
+
 /// `m.light()`
 pub fn light(args: &LightArgs) -> Extend {
     let lm = args.meta();
@@ -158,18 +242,22 @@ pub fn light(args: &LightArgs) -> Extend {
     if args.brightness {
         light = light.with_brightness();
     }
+    if let Some(ha) = &args.homeassistant {
+        light = light.with_homeassistant(ha.clone());
+    }
     let mut from_zigbee = vec![fz_on_off()];
     if args.brightness {
         from_zigbee.push(fz_brightness());
     }
-    let mut to_zigbee = vec![
-        if args.brightness {
-            tz_light_onoff_brightness_when(lm, args.move_disable_when.clone(), false)
-        } else {
-            crate::devices::converters::tz_on_off()
-        },
-        ignore("transition"),
-    ];
+    let names = args.endpoint_names.as_deref();
+    let mut onoff = if args.brightness {
+        tz_light_onoff_brightness_when(lm, args.move_disable_when.clone(), false)
+    } else {
+        crate::devices::converters::tz_on_off()
+    };
+    // `{...tz.light_onoff_brightness, endpoints: endpointNames}`
+    onoff.endpoints.clone_from(&args.endpoint_names);
+    let mut to_zigbee = vec![onoff, ignore("transition")];
     if args.brightness {
         to_zigbee.extend([ignore("rate"), tz_brightness_move(), tz_brightness_step(lm)]);
     }
@@ -195,7 +283,7 @@ pub fn light(args: &LightArgs) -> Extend {
         light = light.with_color(&modes);
         to_zigbee.extend([tz_hue_saturation_move(), tz_hue_saturation_step()]);
     }
-    let mut exposes = vec![light];
+    let mut exposes = expose_endpoints(light, names);
     if args.effect {
         let mut effect = presets::effect();
         if args.color.is_some()
@@ -203,83 +291,18 @@ pub fn light(args: &LightArgs) -> Extend {
         {
             v.extend([json!("colorloop"), json!("stop_colorloop")]);
         }
-        exposes.push(effect);
+        exposes.extend(expose_endpoints(effect, names));
         to_zigbee.push(tz_effect());
     }
     if args.power_on_behavior {
-        exposes.push(presets::power_on_behavior(&[
-            "off", "on", "toggle", "previous",
-        ]));
+        exposes.extend(expose_endpoints(
+            presets::power_on_behavior(&["off", "on", "toggle", "previous"]),
+            names,
+        ));
         from_zigbee.push(fz_power_on_behavior());
         to_zigbee.push(tz_power_on_behavior());
     }
-    // lightConfigure: power source, colorCapabilities and color temperature range
-    let optional = |a: Action| Action::Optional(Box::new(a));
-    let mut configure = vec![
-        set_power_source_when_unknown("Mains (single phase)"),
-        optional(read("lightingColorCtrl", &["colorCapabilities"])),
-        optional(read(
-            "lightingColorCtrl",
-            &["colorTempPhysicalMin", "colorTempPhysicalMax"],
-        )),
-    ];
-    if args.configure_reporting {
-        let report = |cluster: &str, attribute: &str, min: u16| {
-            Action::Zcl(ZclAction::ConfigureReporting {
-                endpoint: None,
-                cluster: cluster.into(),
-                attribute: attribute.into(),
-                min,
-                max: 65000,
-                change: json!(1),
-            })
-        };
-        configure.extend([
-            Action::Zcl(ZclAction::Bind {
-                endpoint: None,
-                cluster: "genOnOff".into(),
-            }),
-            report("genOnOff", "onOff", 0),
-        ]);
-        if args.brightness {
-            configure.extend([
-                Action::Zcl(ZclAction::Bind {
-                    endpoint: None,
-                    cluster: "genLevelCtrl".into(),
-                }),
-                report("genLevelCtrl", "currentLevel", 5),
-            ]);
-        }
-        if args.color_temp.is_some() || args.color.is_some() {
-            configure.push(Action::Zcl(ZclAction::Bind {
-                endpoint: None,
-                cluster: "lightingColorCtrl".into(),
-            }));
-        }
-        if args.color_temp.is_some() {
-            configure.push(report("lightingColorCtrl", "colorTemperature", 10));
-        }
-        if let Some(c) = &args.color {
-            if c.modes.iter().any(|m| m == "xy") {
-                configure.extend([
-                    report("lightingColorCtrl", "currentX", 10),
-                    report("lightingColorCtrl", "currentY", 10),
-                ]);
-            }
-            if c.modes.iter().any(|m| m == "hs") {
-                let hue = if c.enhanced_hue {
-                    "enhancedCurrentHue"
-                } else {
-                    "currentHue"
-                };
-                configure.extend([
-                    report("lightingColorCtrl", hue, 10),
-                    report("lightingColorCtrl", "currentSaturation", 10),
-                ]);
-            }
-        }
-    }
-    configure.push(set_power_source_when_unknown("Mains (single phase)"));
+    let configure = light_configure(args);
     Extend {
         exposes,
         from_zigbee,

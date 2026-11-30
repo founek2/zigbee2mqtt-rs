@@ -11,24 +11,32 @@ use crate::devices::command_types;
 use crate::devices::converters::{fz, msg_processed, read};
 use crate::devices::exposes::{Expose, access};
 use crate::devices::{
-    Action, CustomAttribute, CustomCluster, Extend, FromZigbee, Meta, Payload, Responder,
+    Action, CustomAttribute, CustomCluster, Extend, FromZigbee, Meta, Payload, Poll, Responder,
     ZclAction, ZclMessage,
 };
 use crate::protocol::zcl::dt;
 
 mod datapoints;
 mod decoders;
+mod firmware;
 mod inching;
+mod led;
 mod light;
 mod local;
 mod metering;
 mod switch;
 mod thresholds;
+mod ts110e;
 mod value_converters;
+mod value_lookups;
 
-pub use datapoints::{Datapoint, data_value, datapoints, parse_datapoints, send_datapoint};
+pub use datapoints::{
+    Datapoint, SEND_DATA, Skip, data_value, datapoints, datapoints_with, parse_datapoints,
+    send_datapoint,
+};
+pub use led::{fz_led_controller, tz_led_control, tz_led_controller};
 pub use light::{MinBrightness, TuyaLightArgs, tuya_light, tz_do_not_disturb};
-pub use local::{fz_ts0726_action, tz_ts0726_switch_mode};
+pub use local::{fz_ts0726_action, tz_ts0504b_color, tz_ts0726_switch_mode};
 pub use metering::{PollWhen, electricity_measurement_poll, ts011f_electrical_measurement};
 pub use switch::{
     ElectricalMeasurements, Feature, OnOffOptions, fz_indicator_mode, fz_power_on_behavior_1,
@@ -36,6 +44,12 @@ pub use switch::{
     on_off, tz_backlight_indicator_mode_1, tz_backlight_indicator_mode_2, tz_power_on_behavior_1,
     tz_power_on_behavior_2, tz_relay_din_led_indicator, tz_switch_type,
 };
+pub use ts110e::{
+    fz_ts110e, fz_ts110e_light_type, fz_ts110e_switch_type, tz_ts110e_light_onoff_brightness,
+    tz_ts110e_onoff_brightness, tz_ts110e_options,
+};
+#[cfg(test)]
+pub use value_converters::DpValue;
 pub use value_converters::{LookupValue, ValueConverter};
 
 pub const CLUSTER: &str = "manuSpecificTuya";
@@ -227,6 +241,10 @@ pub struct BaseOptions {
     pub query_on_configure: bool,
     /// `bindBasicOnConfigure`
     pub bind_basic_on_configure: bool,
+    /// `queryOnDeviceAnnounce`: a `dataQuery` when the device announces itself
+    pub query_on_device_announce: PollWhen,
+    /// `queryIntervalSeconds`: a `dataQuery` this often
+    pub query_interval_secs: Option<i64>,
 }
 
 /// `tuya.modernExtend.tuyaBase()`: time sync / gateway status replies, `time_start` option,
@@ -246,14 +264,31 @@ pub fn base(o: &BaseOptions) -> Extend {
     ]);
     Extend {
         options: vec![time_start_option(time_start)],
-        responders: vec![Responder {
-            cluster: CLUSTER.into(),
-            types: types.to_vec(),
-            respond: RespondImpl::Native(Arc::new(move |msg, meta| {
-                respond(&default, next_update.as_deref(), msg, meta)
-            })),
-        }],
+        responders: vec![
+            Responder {
+                cluster: CLUSTER.into(),
+                types: types.to_vec(),
+                respond: RespondImpl::Native(Arc::new(move |msg, meta| {
+                    respond(&default, next_update.as_deref(), msg, meta)
+                })),
+            },
+            firmware::mcu_version_responder(),
+        ],
         configure: base_configure(o),
+        on_device_announce: o
+            .query_on_device_announce
+            .wrap(data_query())
+            .into_iter()
+            .collect(),
+        poll: o
+            .query_interval_secs
+            .map(|interval_secs| Poll {
+                interval_secs,
+                option: None,
+                actions: vec![data_query()],
+            })
+            .into_iter()
+            .collect(),
         custom_clusters: vec![
             gen_on_off_cluster(),
             manu_specific_tuya_2(),
@@ -276,6 +311,11 @@ pub fn magic_packet() -> Extend {
 
 /// `configureMagicPacket` (unsupported attributes are ignored), `configureQuery`,
 /// `configureBindBasic`. (`tuyaFirmwareId`, the MCU version as firmware, isn't ported.)
+/// `dataQuery` to the first endpoint: the device reports all its datapoints.
+fn data_query() -> Action {
+    command(DATA_QUERY, vec![], false).with_default_endpoint(1)
+}
+
 fn base_configure(o: &BaseOptions) -> Vec<Action> {
     let mut configure = vec![Action::Optional(Box::new(read(
         "genBasic",
@@ -289,8 +329,9 @@ fn base_configure(o: &BaseOptions) -> Vec<Action> {
         ],
     )))];
     if o.query_on_configure {
-        configure.push(command(DATA_QUERY, vec![], false).with_default_endpoint(1));
+        configure.push(data_query());
     }
+    configure.push(firmware::firmware_id());
     if o.bind_basic_on_configure {
         configure.push(Action::Zcl(ZclAction::Bind {
             endpoint: Some(1),

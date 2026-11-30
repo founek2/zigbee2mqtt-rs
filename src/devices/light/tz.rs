@@ -327,7 +327,7 @@ pub(crate) fn set_only(
 }
 
 /// `tz.light_brightness_move`
-pub(crate) fn tz_brightness_move() -> ToZigbee {
+pub fn tz_brightness_move() -> ToZigbee {
     set_only(
         &["brightness_move", "brightness_move_onoff"],
         vec![],

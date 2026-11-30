@@ -20,6 +20,16 @@ pub(super) const IAS_ZONE: u16 = 0x0500;
 pub(super) const IAS_ZONE_ID: u8 = 23;
 const TUYA: u16 = 0xef00;
 
+/// Where a ZCL frame came from.
+#[derive(Clone, Copy)]
+struct Source {
+    nwk: u16,
+    endpoint: u8,
+    lqi: u8,
+    /// APS group, 0 for none
+    group: u16,
+}
+
 impl Controller {
     pub fn spawn_event_loop(self: &Arc<Self>, mut events: mpsc::Receiver<AdapterEvent>) {
         let this = self.clone();
@@ -40,12 +50,19 @@ impl Controller {
                 src_endpoint,
                 data,
                 lqi,
+                group,
                 ..
             } => {
                 if profile == zdo::PROFILE {
                     self.handle_zdo(sender, cluster, data);
                 } else {
-                    self.handle_zcl(sender, cluster, src_endpoint, lqi, &data);
+                    let from = Source {
+                        nwk: sender,
+                        endpoint: src_endpoint,
+                        lqi,
+                        group,
+                    };
+                    self.handle_zcl(from, cluster, &data);
                 }
             }
             AdapterEvent::DeviceJoined { nwk, ieee } => {
@@ -67,7 +84,13 @@ impl Controller {
         self.requests.resolve_zdo(sender, cluster, data);
     }
 
-    fn handle_zcl(self: &Arc<Self>, sender: u16, cluster: u16, endpoint: u8, lqi: u8, data: &[u8]) {
+    fn handle_zcl(self: &Arc<Self>, from: Source, cluster: u16, data: &[u8]) {
+        let Source {
+            nwk: sender,
+            endpoint,
+            lqi,
+            group,
+        } = from;
         let frame = match Frame::parse(data) {
             Ok(f) => f,
             Err(e) => return tracing::debug!("Invalid ZCL frame from {sender:#06x}: {e}"),
@@ -184,6 +207,7 @@ impl Controller {
             linkquality: lqi,
             tsn: h.seq,
             raw: data.to_vec(),
+            group_id: group,
         };
         self.process_message(&ieee, msg);
         self.emit(ControllerEvent::DeviceSeen { ieee });
@@ -268,6 +292,32 @@ impl Controller {
         self.publish_state(ieee, payload);
     }
 
+    /// The definition's `onEvent` `deviceAnnounce` actions (e.g. a Tuya `dataQuery`); failures
+    /// are logged like herdsman's `.catch`.
+    fn run_on_device_announce(self: &Arc<Self>, ieee: &str) {
+        let Some(dev) = self.device_snapshot(ieee).ok() else {
+            return;
+        };
+        let Some(def) = self.definition_for(&dev) else {
+            return;
+        };
+        if def.on_device_announce.is_empty() {
+            return;
+        }
+        let (this, ieee, actions) = (
+            self.clone(),
+            ieee.to_string(),
+            def.on_device_announce.clone(),
+        );
+        tokio::spawn(async move {
+            for a in &actions {
+                if let Err(e) = this.execute(&ieee, a).await {
+                    tracing::error!("Failed to run device announce step of '{ieee}': {e:#}");
+                }
+            }
+        });
+    }
+
     fn on_device_joined(self: &Arc<Self>, nwk: u16, ieee: &str, announce: bool) {
         let (is_new, needs_interview, name) = {
             let mut inner = self.lock();
@@ -301,6 +351,9 @@ impl Controller {
             });
         } else if announce {
             tracing::info!("Device '{name}' announced itself");
+        }
+        if announce && !is_new {
+            self.run_on_device_announce(ieee);
         }
         if announce {
             self.emit(ControllerEvent::DeviceAnnounced {
@@ -368,7 +421,11 @@ fn parse_cluster_command(
             }
             .into()
         }
-        (TUYA, true, 0x11) => "mcuVersionResponse".into(),
+        (TUYA, true, 0x11) => {
+            data.insert("seq".into(), json!(r.u16().unwrap_or_default()));
+            data.insert("version".into(), json!(r.u8().unwrap_or_default()));
+            "mcuVersionResponse".into()
+        }
         (TUYA, true, 0x24) => "mcuSyncTime".into(),
         (TUYA, true, 0x25) => "mcuGatewayConnectionStatus".into(),
         (0x0006, false, 0x00) => "off".into(),

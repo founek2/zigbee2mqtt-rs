@@ -28,6 +28,14 @@ pub(in crate::devices::script) fn tuya_module() -> Module {
             force_time_updates: flag(&args, "force_time_updates", false),
             query_on_configure: flag(&args, "query_on_configure", false),
             bind_basic_on_configure: flag(&args, "bind_basic_on_configure", false),
+            query_on_device_announce: poll_when(args.get("query_on_device_announce"), false)?,
+            query_interval_secs: args
+                .get("query_interval_seconds")
+                .map(|v| {
+                    v.as_int()
+                        .map_err(|_| "query_interval_seconds must be an integer")
+                })
+                .transpose()?,
         }))
     });
     register_datapoints(&mut m);
@@ -72,6 +80,13 @@ pub(in crate::devices::script) fn tuya_module() -> Module {
             vendors::tuya::fz_relay_din_led_indicator,
         ),
         ("fz_ts0726_action", vendors::tuya::fz_ts0726_action),
+        ("fz_ts110e", vendors::tuya::fz_ts110e),
+        ("fz_led_controller", vendors::tuya::fz_led_controller),
+        ("fz_ts110e_light_type", vendors::tuya::fz_ts110e_light_type),
+        (
+            "fz_ts110e_switch_type",
+            vendors::tuya::fz_ts110e_switch_type,
+        ),
     ] {
         FuncRegistration::new(name).set_into_module(&mut m, f);
     }
@@ -97,6 +112,18 @@ pub(in crate::devices::script) fn tuya_module() -> Module {
             vendors::tuya::tz_ts0726_switch_mode,
         ),
         ("tz_do_not_disturb", vendors::tuya::tz_do_not_disturb),
+        (
+            "tz_ts110e_onoff_brightness",
+            vendors::tuya::tz_ts110e_onoff_brightness,
+        ),
+        ("tz_ts110e_options", vendors::tuya::tz_ts110e_options),
+        ("tz_led_controller", vendors::tuya::tz_led_controller),
+        ("tz_led_control", vendors::tuya::tz_led_control),
+        ("tz_ts0504b_color", vendors::tuya::tz_ts0504b_color),
+        (
+            "tz_ts110e_light_onoff_brightness",
+            vendors::tuya::tz_ts110e_light_onoff_brightness,
+        ),
     ] {
         FuncRegistration::new(name).set_into_module(&mut m, f);
     }
@@ -141,19 +168,37 @@ fn register_datapoints(m: &mut Module) {
         map.insert("tuya_enum".into(), Dynamic::from(n));
         map
     });
+    fn entries(table: rhai::Array) -> RhaiResult<Vec<vendors::tuya::Datapoint>> {
+        table
+            .into_iter()
+            .map(|e| {
+                datapoint(
+                    e.into_array()
+                        .map_err(|t| format!("tuya::datapoints: entry is {t}"))?,
+                )
+            })
+            .collect()
+    }
     FuncRegistration::new("datapoints").set_into_module(
         m,
         |table: rhai::Array| -> RhaiResult<Extend> {
-            let entries = table
-                .into_iter()
-                .map(|e| {
-                    datapoint(
-                        e.into_array()
-                            .map_err(|t| format!("tuya::datapoints: entry is {t}"))?,
-                    )
-                })
-                .collect::<RhaiResult<Vec<_>>>()?;
-            Ok(vendors::tuya::datapoints(entries))
+            Ok(vendors::tuya::datapoints(entries(table)?))
+        },
+    );
+    // `meta.tuyaSendCommand`: #{ send_command: "sendData" }
+    FuncRegistration::new("datapoints").set_into_module(
+        m,
+        |table: rhai::Array, options: Map| -> RhaiResult<Extend> {
+            let cmd = match options
+                .get("send_command")
+                .map(ToString::to_string)
+                .as_deref()
+            {
+                None | Some("dataRequest") => 0x00,
+                Some("sendData") => vendors::tuya::SEND_DATA,
+                Some(other) => return Err(format!("unknown send_command '{other}'").into()),
+            };
+            Ok(vendors::tuya::datapoints_with(entries(table)?, cmd))
         },
     );
 }
@@ -170,21 +215,34 @@ fn datapoint(e: rhai::Array) -> RhaiResult<vendors::tuya::Datapoint> {
         Some(c) if c.is_unit() => None,
         Some(c) => Some(value_converter(c)?),
     };
-    let optimistic = e
-        .get(3)
-        .and_then(|o| o.clone().try_cast::<Map>())
+    let options = e.get(3).and_then(|o| o.clone().try_cast::<Map>());
+    let optimistic = options
+        .as_ref()
         .and_then(|o| o.get("optimistic").and_then(|v| v.as_bool().ok()))
         .unwrap_or(true);
+    let skip = match options
+        .as_ref()
+        .and_then(|o| o.get("skip"))
+        .map(ToString::to_string)
+    {
+        None => None,
+        Some(s) if s == "state_on_and_brightness_present" => {
+            Some(vendors::tuya::Skip::StateOnAndBrightnessPresent)
+        }
+        Some(s) => return Err(format!("tuya::datapoints: unknown skip '{s}'").into()),
+    };
     Ok(vendors::tuya::Datapoint {
         dp,
         key,
         converter,
         optimistic,
+        skip,
     })
 }
 
 /// A converter: herdsman's name (`"divideBy10"`), or `#{ lookup: #{..} }`,
-/// `#{ divide_by: n }`, `#{ phase_variant2_with_phase: "a" }`.
+/// `#{ divide_by: n }`, `#{ multiply_by: n }`, `#{ scale: [min1, max1, min2, max2] }`,
+/// `#{ true_false: n }`, `#{ static_value: v }`, `#{ phase_variant2_with_phase: "a" }`.
 fn value_converter(c: &Dynamic) -> RhaiResult<vendors::tuya::ValueConverter> {
     use vendors::tuya::{LookupValue, ValueConverter};
     if c.is_string() {
@@ -225,6 +283,38 @@ fn value_converter(c: &Dynamic) -> RhaiResult<vendors::tuya::ValueConverter> {
     }
     if let Some(p) = map.get("phase_variant2_with_phase") {
         return Ok(ValueConverter::PhaseVariant2WithPhase(p.to_string()));
+    }
+    let number = |v: &Dynamic, what: &str| -> RhaiResult<f64> {
+        to_json(v)
+            .as_f64()
+            .ok_or_else(|| format!("{what} must be a number").into())
+    };
+    if let Some(v) = map.get("hex_utf8") {
+        let truncate = v.as_int().ok().and_then(|n| usize::try_from(n).ok());
+        return Ok(ValueConverter::HexUtf8 { truncate });
+    }
+    if let Some(v) = map.get("static_value") {
+        return Ok(ValueConverter::Static(to_json(v)));
+    }
+    if let Some(n) = map.get("multiply_by") {
+        return Ok(ValueConverter::MultiplyBy(number(n, "multiply_by")?));
+    }
+    if let Some(n) = map.get("true_false") {
+        return Ok(ValueConverter::TrueFalse(number(n, "true_false")?));
+    }
+    if let Some(r) = map.get("scale") {
+        let r = r
+            .clone()
+            .into_array()
+            .map_err(|_| "scale must be [min1, max1, min2, max2]")?;
+        let v: Vec<f64> = r
+            .iter()
+            .map(|x| number(x, "scale"))
+            .collect::<RhaiResult<_>>()?;
+        let range: [f64; 4] = v
+            .try_into()
+            .map_err(|_| "scale must be [min1, max1, min2, max2]")?;
+        return Ok(ValueConverter::Scale(range));
     }
     err("tuya::datapoints: unknown value converter map".to_string())
 }
@@ -335,6 +425,5 @@ fn tuya_light(args: Map) -> RhaiResult<Extend> {
         power_on_behavior: flag(&args, "power_on_behavior", false),
         switch_type: flag(&args, "switch_type", false),
         min_brightness,
-        endpoint_names: args.get("endpoint_names").map(strings),
     }))
 }

@@ -5,9 +5,11 @@ use std::sync::Arc;
 use serde_json::{Value as Json, json};
 
 use crate::devices::command_types;
-use crate::devices::converters::{fz, msg_processed, num};
+use crate::devices::converters::{fz, msg_processed, num, with_action_group};
 use crate::devices::exposes::{Expose, access, presets};
-use crate::devices::{Action, Extend, Meta, Payload, ZclAction, ZclMessage};
+use crate::devices::{
+    Action, BrightnessMove, Extend, Meta, Payload, RespondImpl, Responder, ZclAction, ZclMessage,
+};
 
 /// herdsman `setupConfigureForBinding(cluster, "output", endpointNames)` (without endpoint
 /// names: the endpoint implementing the cluster, as before endpoints were supported).
@@ -54,11 +56,10 @@ pub fn commands_on_off(
                 Some("toggle") => "toggle",
                 _ => "off",
             };
-            // `action_group` needs the frame's group id, which messages do not carry yet
-            Some(Payload::from_iter([(
-                "action".to_string(),
-                json!(meta.postfix(action, msg)),
-            )]))
+            Some(with_action_group(
+                msg,
+                Payload::from_iter([("action".to_string(), json!(meta.postfix(action, msg)))]),
+            ))
         }),
     )];
     Extend {
@@ -73,9 +74,63 @@ pub fn commands_on_off(
     }
 }
 
+/// The `simulated_brightness` option: `None` when off, else `(delta, interval ms)` (defaults 20
+/// and 200).
+fn simulated_brightness(meta: &Meta) -> Option<(f64, u64)> {
+    let opts = meta
+        .options
+        .get("simulated_brightness")
+        .filter(|v| !v.is_null() && *v != &json!(false))?;
+    let get = |k: &str| opts.get(k).and_then(Json::as_f64).filter(|v| v.is_finite());
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "a millisecond interval from the device options"
+    )]
+    let interval = get("interval").map_or(200, |v| v.max(0.0) as u64);
+    Some((get("delta").unwrap_or(20.0), interval))
+}
+
+/// `fz.command_move` / `command_stop` with `simulated_brightness`: a move starts a timer that
+/// publishes a changing `brightness` (direction from the latest move), a stop cancels it.
+fn brightness_move_responder() -> Responder {
+    Responder {
+        cluster: "genLevelCtrl".into(),
+        types: command_types(["move", "moveWithOnOff", "stop", "stopWithOnOff"]).to_vec(),
+        respond: RespondImpl::Native(Arc::new(|msg, meta| {
+            let Some((delta, interval_ms)) = simulated_brightness(meta) else {
+                return vec![];
+            };
+            let ieee = &meta.device.ieee_addr;
+            let timer_key = format!("simulated_brightness_{}", msg.endpoint);
+            if matches!(msg.msg_type.command_name(), Some("stop" | "stopWithOnOff")) {
+                meta.store.stop_brightness_move(ieee, msg.endpoint);
+                return vec![Action::CancelTimers { key: timer_key }];
+            }
+            let up = num(&msg.data, "movemode") != Some(1.0);
+            if !meta.store.start_brightness_move(ieee, msg.endpoint, up) {
+                return vec![];
+            }
+            let step = BrightnessMove {
+                endpoint: msg.endpoint,
+                delta,
+                interval_ms,
+                brightness_key: meta.postfix("brightness", msg),
+                delta_key: meta.postfix("action_brightness_delta", msg),
+                timer_key: timer_key.clone(),
+            };
+            vec![Action::Timer {
+                key: timer_key,
+                ms: interval_ms,
+                action: Box::new(Action::BrightnessMoveStep(step)),
+            }]
+        })),
+    }
+}
+
 /// `m.commandsLevelCtrl({commands, bind})` (without endpoint names): fz.command_move_to_level /
 /// command_move / command_step / command_stop. `simulated_brightness` is applied to move to
-/// level and step; brightness moves are not simulated (herdsman publishes them from a timer).
+/// level and step; brightness moves publish from a timer (`brightness_move_responder`).
 #[expect(
     clippy::cast_possible_truncation,
     reason = "float to integer conversion of converter math, saturating like JavaScript numbers"
@@ -128,7 +183,7 @@ pub fn commands_level_ctrl(
                     ),
                 ]);
                 simulate(msg, meta, &mut p, &|_| level);
-                Some(p)
+                Some(with_action_group(msg, p))
             }),
         ),
         fz(
@@ -144,16 +199,19 @@ pub fn commands_level_ctrl(
                 } else {
                     "up"
                 };
-                Some(Payload::from_iter([
-                    (
-                        "action".to_string(),
-                        json!(meta.postfix(&format!("brightness_move_{direction}"), msg)),
-                    ),
-                    (
-                        "action_rate".to_string(),
-                        msg.data.get("rate").cloned().unwrap_or(Json::Null),
-                    ),
-                ]))
+                Some(with_action_group(
+                    msg,
+                    Payload::from_iter([
+                        (
+                            "action".to_string(),
+                            json!(meta.postfix(&format!("brightness_move_{direction}"), msg)),
+                        ),
+                        (
+                            "action_rate".to_string(),
+                            msg.data.get("rate").cloned().unwrap_or(Json::Null),
+                        ),
+                    ]),
+                ))
             }),
         ),
         fz(
@@ -186,7 +244,7 @@ pub fn commands_level_ctrl(
                 ]);
                 let delta = if down { -size } else { size };
                 simulate(msg, meta, &mut p, &|b| (b + delta).clamp(0.0, 255.0));
-                Some(p)
+                Some(with_action_group(msg, p))
             }),
         ),
         fz(
@@ -197,16 +255,20 @@ pub fn commands_level_ctrl(
                 if msg_processed(msg, meta) {
                     return None;
                 }
-                Some(Payload::from_iter([(
-                    "action".to_string(),
-                    json!(meta.postfix("brightness_stop", msg)),
-                )]))
+                Some(with_action_group(
+                    msg,
+                    Payload::from_iter([(
+                        "action".to_string(),
+                        json!(meta.postfix("brightness_stop", msg)),
+                    )]),
+                ))
             }),
         ),
     ];
     Extend {
         exposes: vec![expose],
         from_zigbee,
+        responders: vec![brightness_move_responder()],
         configure: if bind {
             vec![bind_output("genLevelCtrl", names)]
         } else {
@@ -239,11 +301,10 @@ pub fn commands_window_covering(
                 Some("downClose") => "close",
                 _ => "stop",
             };
-            // `action_group` needs the frame's group id, which messages do not carry yet
-            Some(Payload::from_iter([(
-                "action".to_string(),
-                json!(meta.postfix(action, msg)),
-            )]))
+            Some(with_action_group(
+                msg,
+                Payload::from_iter([("action".to_string(), json!(meta.postfix(action, msg)))]),
+            ))
         }),
     )];
     Extend {

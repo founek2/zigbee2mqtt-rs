@@ -1,0 +1,50 @@
+// Tuya TS0001_fingerbot — Zigbee fingerbot plus
+// Port of the zigbee-herdsman-converters definition (src/devices/tuya.ts, "TS0001_fingerbot").
+
+device(#{
+    fingerprint: [
+        #{ model_id: "TS0001", manufacturer_name: "_TZ3210_dse8ogfy" },
+        #{ model_id: "TS0001", manufacturer_name: "_TZ3210_j4pdtz9v" },
+        #{ model_id: "TS0001", manufacturer_name: "_TZ3210_7vgttna6" },
+        #{ model_id: "TS0001", manufacturer_name: "_TZ3210_a04acm9s" },
+        #{ model_id: "TS0001", manufacturer_name: "_TZ3210_cm9mbpr1" },
+    ],
+    model: "TS0001_fingerbot",
+    vendor: "Tuya",
+    description: "Zigbee fingerbot plus",
+    white_label: [
+        #{ vendor: "Adaprox", model: "TS0001_fingerbot_1", description: "Zigbee fingerbot plus", fingerprint: [#{ manufacturer_name: "_TZ3210_dse8ogfy" }] },
+    ],
+
+    exposes: [
+        e::switch_(),
+        e::battery(),
+        e::enum_("mode", access::STATE_SET, ["click", "switch", "program"]).with_description("Working mode"),
+        e::numeric("lower", access::STATE_SET).with_unit("%").with_description("Down movement limit").with_value_min(50).with_value_max(100).with_value_step(1),
+        e::numeric("upper", access::STATE_SET).with_unit("%").with_description("Up movement limit").with_value_min(0).with_value_max(50).with_value_step(1),
+        e::numeric("delay", access::STATE_SET).with_unit("s").with_description("Sustain time").with_value_min(0).with_value_max(10).with_value_step(1),
+        e::binary("reverse", access::STATE_SET, "ON", "OFF").with_description("Reverse"),
+        e::binary("touch", access::STATE_SET, "ON", "OFF").with_description("Touch control"),
+    ],
+
+    from_zigbee: [fz::on_off()],
+    to_zigbee: [tz::on_off()],
+
+    extend: [
+        tuya::base(),
+        tuya::datapoints([
+            [101, "mode", #{ lookup: #{ "click": tuya::enum_(0), "switch": tuya::enum_(1), "program": tuya::enum_(2) } }],
+            [102, "lower", "raw"],
+            [103, "delay", "raw"],
+            [104, "reverse", #{ lookup: #{ "ON": tuya::enum_(1), "OFF": tuya::enum_(0) } }],
+            [105, "battery", "raw"],
+            [106, "upper", "raw"],
+            [107, "touch", #{ lookup: #{ "ON": true, "OFF": false } }],
+            [109, "program", "raw"],
+        ], #{ send_command: "sendData" }),
+    ],
+
+    configure: [
+        zcl::bind("genOnOff", #{ endpoint: 1 }),
+    ],
+});

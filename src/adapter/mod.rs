@@ -58,6 +58,8 @@ pub enum AdapterEvent {
         cluster: u16,
         src_endpoint: u8,
         lqi: u8,
+        /// The APS group the frame was sent to, 0 for none (herdsman `msg.groupID`).
+        group: u16,
         data: Vec<u8>,
     },
     DeviceJoined {

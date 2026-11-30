@@ -9,6 +9,7 @@ use super::decoders::{
 };
 use super::thresholds::Thresholds;
 use crate::devices::Meta;
+use crate::devices::light::map_number_range;
 use crate::devices::number::number_json;
 use crate::devices::utils::get_from_lookup;
 use crate::js;
@@ -117,6 +118,34 @@ pub enum ValueConverter {
     OnOffFingerbot,
     CycleSchedule,
     InchingSwitch2,
+    /// `valueConverterBasic.scale(min1, max1, min2, max2)`: state min1..max1, datapoint min2..max2
+    Scale([f64; 4]),
+    /// `multiplyBy(n)`: state = dp * n
+    MultiplyBy(f64),
+    /// `divideByFromOnly(n)`: state = dp / n, written as it is
+    DivideByFromOnly(f64),
+    /// `twosComplementWithBitsizeScaled(bits, scale)`
+    TwosComplement {
+        bits: u32,
+        scale: f64,
+    },
+    /// `static(value)`: always `value` (from only)
+    Static(Json),
+    /// `onOffNotStrict`: any truthy value is ON
+    OnOffNotStrict,
+    /// `phaseVariant1` / `phaseVariant2` / `phaseVariant3`: voltage / current (/ power) of raw bytes
+    PhaseVariant(u8),
+    /// `power`: values above 0x0fffffff are negative
+    Power,
+    /// `plus1`
+    Plus1,
+    /// Names of the M8Pro / M9Pro switches: UTF-8 bytes as 4 hex digits each, written
+    /// truncated to `truncate` characters (the inline `utf8bytes ... padStart(4, "0")` pair)
+    HexUtf8 {
+        truncate: Option<usize>,
+    },
+    /// `utf16BEHexString`: a string as the hex of its UTF-16BE code units
+    Utf16BeHex,
 }
 
 /// The write-only datapoints of [`ValueConverter::Command`].
@@ -200,7 +229,26 @@ impl ValueConverter {
             "onOffFingerbot" => Self::OnOffFingerbot,
             "cycleSchedule" => Self::CycleSchedule,
             "inchingSwitch2" => Self::InchingSwitch2,
-            _ => return None,
+            "scale0_254to0_1000" => Self::Scale([0.0, 254.0, 0.0, 1000.0]),
+            "scale0_1to0_1000" => Self::Scale([0.0, 1.0, 0.0, 1000.0]),
+            "multiplyBy10" => Self::MultiplyBy(10.0),
+            "divideBy10FromOnly" => Self::DivideByFromOnly(10.0),
+            "twosComplement8Bit" => Self::TwosComplement {
+                bits: 8,
+                scale: 1.0,
+            },
+            "twosComplement8BitScaled10x" => Self::TwosComplement {
+                bits: 8,
+                scale: 10.0,
+            },
+            "onOffNotStrict" => Self::OnOffNotStrict,
+            "phaseVariant1" => Self::PhaseVariant(1),
+            "phaseVariant2" => Self::PhaseVariant(2),
+            "phaseVariant3" => Self::PhaseVariant(3),
+            "power" => Self::Power,
+            "plus1" => Self::Plus1,
+            "utf16BEHexString" => Self::Utf16BeHex,
+            other => return super::value_lookups::named_lookup(other).map(lookup),
         })
     }
 
@@ -214,6 +262,9 @@ impl ValueConverter {
                 | Self::PhaseVariant4
                 | Self::CircuitBreakerFaults { .. }
                 | Self::CycleSchedule
+                | Self::Static(_)
+                | Self::PhaseVariant(_)
+                | Self::Power
         )
     }
 
@@ -241,6 +292,35 @@ impl ValueConverter {
             },
             Self::CycleSchedule => cycle_schedule(&bytes(v)).into(),
             Self::InchingSwitch2 => inching_from(&bytes(v))?.into(),
+            Self::Scale([a, b, c, d]) => {
+                number_json(map_number_range(js::number(v), *c, *d, *a, *b, 0)).into()
+            }
+            Self::MultiplyBy(n) => number_json(js::number(v) * n).into(),
+            Self::DivideByFromOnly(n) => number_json(js::number(v) / n).into(),
+            Self::TwosComplement { bits, scale } => {
+                let (n, limit) = (js::number(v), f64::from(2u32.pow(bits - 1)));
+                let signed = if n >= limit {
+                    n - f64::from(2u32.pow(*bits))
+                } else {
+                    n
+                };
+                number_json(signed / scale).into()
+            }
+            Self::Static(value) => value.clone().into(),
+            Self::OnOffNotStrict => json!(if js::truthy(v) { "ON" } else { "OFF" }).into(),
+            Self::PhaseVariant(n) => phase_variant(*n, &bytes(v)).into(),
+            Self::Power => {
+                let n = js::number(v);
+                number_json(if n > f64::from(0x0fff_ffffu32) {
+                    -(f64::from(0x1999_999cu32) - n)
+                } else {
+                    n
+                })
+                .into()
+            }
+            Self::Plus1 => number_json(js::number(v) + 1.0).into(),
+            Self::HexUtf8 { .. } => json!(hex_utf8_decode(&js::string(v))).into(),
+            Self::Utf16BeHex => json!(utf16_be_hex_decode(v)?).into(),
         })
     }
 
@@ -260,6 +340,39 @@ impl ValueConverter {
                 _ => return Ok(None),
             },
             Self::InchingSwitch2 => DpValue::Str(inching_to(v, meta)),
+            Self::Scale([a, b, c, d]) => {
+                DpValue::Number(map_number_range(js::number(v), *a, *b, *c, *d, 0))
+            }
+            Self::MultiplyBy(n) => DpValue::Number(js::number(v) / n),
+            Self::DivideByFromOnly(_) => DpValue::from_json(v)?,
+            Self::TwosComplement { bits, scale } => {
+                let scaled = js::number(v) * scale;
+                DpValue::Number(if scaled < 0.0 {
+                    scaled + f64::from(2u32.pow(*bits))
+                } else {
+                    scaled
+                })
+            }
+            Self::OnOffNotStrict => DpValue::Bool(v.as_str() == Some("ON")),
+            Self::Plus1 => DpValue::Number(js::number(v) - 1.0),
+            Self::Utf16BeHex => DpValue::Str(
+                js::string(v)
+                    .trim()
+                    .encode_utf16()
+                    .map(|u| format!("{u:04x}"))
+                    .collect(),
+            ),
+            Self::HexUtf8 { truncate } => {
+                let s = js::string(v);
+                let s = match truncate {
+                    // `v.slice(0, len)` counts UTF-16 code units
+                    Some(n) => {
+                        String::from_utf16_lossy(&s.encode_utf16().take(*n).collect::<Vec<_>>())
+                    }
+                    None => s,
+                };
+                DpValue::Str(s.bytes().map(|b| format!("{b:04x}")).collect())
+            }
             _ => bail!("No datapoint converter to set"),
         }))
     }
@@ -306,4 +419,66 @@ fn command_to(kind: CommandKind, v: &Json, meta: &Meta) -> Result<Option<DpValue
             }
         }
     })
+}
+
+/// `phaseVariant1` (bytes 11..14), `phaseVariant2` (2 byte voltage, current and power) and
+/// `phaseVariant3` (2 byte voltage, 3 byte current and power), big endian.
+fn phase_variant(n: u8, b: &[u8]) -> Json {
+    let at = |i: usize| f64::from(b.get(i).copied().unwrap_or(0));
+    match n {
+        1 => json!({
+            "voltage": number_json((at(14) + at(13) * 256.0) / 10.0),
+            "current": number_json((at(12) + at(11) * 256.0) / 1000.0),
+        }),
+        2 => json!({
+            "voltage": number_json((at(1) + at(0) * 256.0) / 10.0),
+            "current": number_json((at(4) + at(3) * 256.0) / 1000.0),
+            "power": number_json(at(7) + at(6) * 256.0),
+        }),
+        _ => json!({
+            "voltage": number_json((at(0) * 256.0 + at(1)) / 10.0),
+            "current": number_json((at(2) * 65536.0 + at(3) * 256.0 + at(4)) / 1000.0),
+            "power": number_json(at(5) * 65536.0 + at(6) * 256.0 + at(7)),
+        }),
+    }
+}
+
+/// `parseInt` of every 4 hex digits as a byte (`Uint8Array.from`: modulo 256, NaN 0), decoded
+/// as UTF-8 with replacement characters (`TextDecoder`).
+fn hex_utf8_decode(v: &str) -> String {
+    let units: Vec<char> = v.chars().collect();
+    let bytes: Vec<u8> = units
+        .chunks(4)
+        .map(|c| {
+            let digits: String = c.iter().take_while(|d| d.is_ascii_hexdigit()).collect();
+            u32::from_str_radix(&digits, 16).map_or(0, |n| (n % 256).to_le_bytes()[0])
+        })
+        .collect();
+    String::from_utf8_lossy(&bytes).into_owned()
+}
+
+/// `utf16BEHexString.from`: `Buffer.from(hex, "hex")` (up to the first invalid pair),
+/// `swap16()` (which throws for an odd byte count), UTF-16LE decoded and trimmed.
+fn utf16_be_hex_decode(v: &Json) -> Result<String> {
+    if !js::truthy(v) {
+        return Ok(String::new());
+    }
+    let s = js::string(v);
+    let s = s.trim();
+    if !s.len().is_multiple_of(2) {
+        return Ok(String::new());
+    }
+    let bytes: Vec<u8> = s
+        .as_bytes()
+        .chunks(2)
+        .map_while(|p| u8::from_str_radix(std::str::from_utf8(p).ok()?, 16).ok())
+        .collect();
+    if !bytes.len().is_multiple_of(2) {
+        bail!("Buffer size must be a multiple of 16-bits");
+    }
+    let units: Vec<u16> = bytes
+        .chunks(2)
+        .map(|p| u16::from_be_bytes([p[0], p[1]]))
+        .collect();
+    Ok(String::from_utf16_lossy(&units).trim().to_string())
 }

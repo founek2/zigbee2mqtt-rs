@@ -12,7 +12,14 @@ compare.py: the translator saves typing, it doesn't prove anything.
 | `emit.py` | Translates the dump to Rhai. The tables at the top (`FZ`, `TZ`) map converter names. `extend()` maps extends, `light_args()` maps `m.light` / `tuyaLight`. The `Configure` class parses configure bodies statement by statement: `reporting.*`, `bind`, `read`, `for` loops, `try` → optional, `if (device.getEndpoint(N))` → `zcl::for_endpoints`, predicates → `zcl::if_device`, and so on. |
 | `expose.py` | Rhai for a published expose: an `e::<preset>()` where `expose.rs` maps one, the generic `e::*` builders otherwise. |
 | `presets.js` | herdsman's argument-less presets as JSON, for `expose.py`. |
-| `cmp.sh` | compare.py for each model, with a fingerprint that is no white label and not claimed by a script outside `devices/tuya/`. White labels have their own model, so comparing with their manufacturer reports a model difference. |
+| `cmp.sh` | compare.py for each model (`COMPARE_DIR` compares a dry run's scripts), with a fingerprint that is no white label and not claimed by a script outside `devices/tuya/`. White labels have their own model, so comparing with their manufacturer reports a model difference. |
+
+Value converters are dumped by identity (`{"vc": "divideBy10"}`) or as factory calls
+(`{"vc_call": "basic.lookup", "args": [...]}`); `tuya.Enum` values as `{"tuya_enum": n}`.
+`emit.py` maps the names `ValueConverter::named` and the generated `value_lookups.rs` know (read
+from the Rust sources), the factories it has a Rhai form for, and inline converters it recognises
+by their source; anything else skips the definition with `value converter <name>` / `value
+converter function`.
 
 ## Usage
 
@@ -24,6 +31,8 @@ export TUYA_DEFS=/tmp/tuya_defs.json
 python3 $T/emit.py TS0505B TS011F_plug_1                       # chosen definitions
 python3 $T/emit.py --batch light                               # every non-datapoint light
 python3 $T/emit.py --batch switch dp                           # every datapoint switch
+TUYA_OUT=/tmp/dry python3 $T/emit.py --batch sensor/other dp   # dry run into another directory
+COMPARE_DIR=/tmp/dry $T/cmp.sh <MODEL>                         # compare a dry run's script
 cargo run -q --bin validate-converters -- devices/tuya
 $T/cmp.sh TS0505B TS011F_plug_1                                # prints "<model>: identical" or the diff
 ```

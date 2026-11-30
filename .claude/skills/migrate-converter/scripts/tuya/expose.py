@@ -47,10 +47,44 @@ def from_preset(e):
         return call
     return None
 
+def light(e):
+    """e::light() with the modifiers that give its features; anything else is unsupported."""
+    out = "e::light()"
+    feats = [f["name"] for f in e["features"]]
+    if feats[:1] != ["state"]:
+        raise ValueError(f"light features {feats}")
+    by = {f["name"]: f for f in e["features"]}
+    i = 1
+    for f in feats[1:]:
+        if f == "brightness":
+            out += ".with_brightness()"
+        elif f in ("min_brightness", "max_brightness"):
+            out += f".with_{f}()"
+        elif f in ("color_temp", "color_temp_startup"):
+            out += f".with_{f}([{by[f]['value_min']}, {by[f]['value_max']}])"
+        elif f in ("color_xy", "color_hs"):
+            out += f".with_color([{q(f[-2:])}])"
+        else:
+            raise ValueError(f"light feature {f}")
+    for f in e["features"]:
+        if f.get("access", 7) != 7:
+            out += f".set_access({q(f['name'])}, {acc_name(f['access'])})"
+    if e.get("endpoint"):
+        out += f".with_endpoint({q(e['endpoint'])})"
+    return out
+
+
 def expose(e):
     t = e["type"]
+    if t == "light":
+        return light(e)
     if t == "switch":
         out = "e::switch_()"
+        state = e["features"][0]
+        if [f["name"] for f in e["features"]] != ["state"] or state.get("description") != "On/off state of the switch":
+            raise ValueError(f"switch features {[f.get('description') for f in e['features']]}")
+        if "description" in e: out += f".with_description({q(e['description'])})"
+        if state["access"] != 7: out += f".set_access(\"state\", {acc_name(state['access'])})"
         if e.get("endpoint"): out += f".with_endpoint({q(e['endpoint'])})"
         return out
     name, acc = e["name"], e["access"]
@@ -66,6 +100,7 @@ def expose(e):
     elif t == "composite":
         out = f"e::composite({q(name)}, {q(e['property'])}, {a})"
         if "description" in e: out += f".with_description({q(e['description'])})"
+        if "category" in e: out += f".with_category({q(e['category'])})"
         for f in e["features"]: out += f".with_feature({expose(f)})"
         return out
     else: raise SystemExit(f"unsupported expose type {t} ({name})")
@@ -75,5 +110,7 @@ def expose(e):
         if k in e: out += f".{m}({q(e[k])})"
     for k, m in [("value_min", "with_value_min"), ("value_max", "with_value_max"), ("value_step", "with_value_step")]:
         if k in e: out += f".{m}({num(e[k])})"
+    for p in e.get("presets", []):
+        out += f".with_preset({q(p['name'])}, {json.dumps(p['value'])}, {q(p['description'])})"
     if e.get("endpoint"): out += f".with_endpoint({q(e['endpoint'])})"
     return out

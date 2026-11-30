@@ -176,6 +176,21 @@ impl Expose {
         )
     }
 
+    /// `Light.withMinBrightness()` / `withMaxBrightness()` (`which`: "min" / "max")
+    pub fn with_brightness_limit(self, which: &str) -> Self {
+        let (name, description) = if which == "max" {
+            ("max_brightness", "Maximum light brightness")
+        } else {
+            ("min_brightness", "Minimum light brightness")
+        };
+        self.with_feature(
+            Self::numeric(name, access::ALL)
+                .with_value_min(1.into())
+                .with_value_max(255.into())
+                .with_description(description),
+        )
+    }
+
     fn color_temp_feature(name: &str, range: [i64; 2], description: &str) -> Self {
         let mut f = Self::numeric(name, access::ALL)
             .with_unit("mired")

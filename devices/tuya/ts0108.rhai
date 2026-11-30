@@ -1,6 +1,5 @@
 // Tuya TS0108 — Socket with 2 USB
 // Port of the zigbee-herdsman-converters definition (src/devices/tuya.ts, "TS0108").
-// meta.disableDefaultResponse is not reproduced: commands are sent without that flag.
 
 device(#{
     fingerprint: [
@@ -9,6 +8,7 @@ device(#{
     model: "TS0108",
     vendor: "Tuya",
     description: "Socket with 2 USB",
+    disable_default_response: true,
     white_label: [
         #{ vendor: "Larkkey", model: "PS580" },
     ],

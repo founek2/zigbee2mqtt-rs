@@ -146,6 +146,11 @@ pub struct DefinitionBody {
     pub device_type: Option<DeviceType>,
     /// OTA support (`ota: true` or extra metadata for matching images)
     pub ota: Option<OtaExtraMetas>,
+    /// `meta.disableDefaultResponse`: cluster commands of `/set` are sent with the frame's
+    /// disable default response bit, without waiting for one (herdsman `utils.getOptions`).
+    pub disable_default_response: bool,
+    /// Executed when the device announces itself (herdsman `onEvent` `deviceAnnounce`).
+    pub on_device_announce: Vec<Action>,
 }
 
 /// herdsman `OtaExtraMetas`: extra matching data when a vendor does not follow the spec.
@@ -182,6 +187,7 @@ impl DefinitionBody {
             self.configure.extend(ext.configure);
             self.responders.extend(ext.responders);
             self.poll.extend(ext.poll);
+            self.on_device_announce.extend(ext.on_device_announce);
             if let Some(endpoints) = ext.endpoints {
                 // `meta = Object.assign({}, ext.meta, meta)`: the definition's own meta wins
                 self.endpoints = EndpointNames {

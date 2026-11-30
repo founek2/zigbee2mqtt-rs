@@ -4,6 +4,12 @@ use serde_json::Value as Json;
 
 use crate::devices::Payload;
 
+mod condition;
+mod device;
+
+pub use condition::DeviceCondition;
+pub use device::{BrightnessMove, DeviceActions};
+
 /// A request to the device, produced by `toZigbee` converters, configure steps and polls.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Action {
@@ -11,7 +17,8 @@ pub enum Action {
     Zcl(ZclAction),
     /// Sets a field of the device in `database.db` (`powerSource`, `checkinInterval`, ...), like
     /// herdsman-converters' `device.powerSource = ...; device.save()`. With `only_if` the field
-    /// is changed only when its current value equals it (e.g. `"Unknown"`).
+    /// is changed only when its current value equals it (e.g. `"Unknown"`). `swBuildId` sets the
+    /// software build ID, `meta.<key>` a key of the device's `meta`.
     SetDeviceField {
         field: String,
         value: Json,
@@ -62,6 +69,12 @@ pub enum Action {
         ms: u64,
         action: Box<Action>,
     },
+    /// A step of a simulated brightness move (herdsman `fz.command_move` with the
+    /// `simulated_brightness` option): see [`BrightnessMove`].
+    BrightnessMoveStep(BrightnessMove),
+    /// Actions computed from the device record when executed (herdsman configure functions
+    /// reading `device.*`, e.g. Tuya's `tuyaFirmwareId`).
+    ForDevice(DeviceActions),
     /// Cancels the pending [`Action::Timer`]s of the device with this key.
     CancelTimers { key: String },
     /// herdsman `utils.attachOutputCluster(device, endpoint, cluster)`: records `cluster` as an
@@ -102,47 +115,6 @@ pub enum Action {
         actions: Vec<Action>,
         fallback: Vec<Action>,
     },
-}
-
-/// A device predicate of [`Action::IfDevice`]: true when any listed manufacturer name,
-/// application version or software build ID is the device's (nest them for "and").
-#[derive(Debug, Clone, PartialEq, Default)]
-pub struct DeviceCondition {
-    pub manufacturer_names: Vec<String>,
-    pub app_versions: Vec<u64>,
-    pub sw_build_ids: Vec<String>,
-    /// Every listed field must match (herdsman `a && b`), instead of any of them.
-    pub all: bool,
-    /// Alternatives: the condition also holds when one of them does (herdsman `||`).
-    pub any: Vec<DeviceCondition>,
-}
-
-impl DeviceCondition {
-    pub fn matches(&self, d: &crate::database::DeviceRecord) -> bool {
-        let listed = |list: &[String], v: Option<&String>| v.is_some_and(|v| list.contains(v));
-        let checks = [
-            (
-                self.manufacturer_names.is_empty(),
-                listed(&self.manufacturer_names, d.manuf_name.as_ref()),
-            ),
-            (
-                self.app_versions.is_empty(),
-                d.app_version
-                    .is_some_and(|v| self.app_versions.contains(&v)),
-            ),
-            (
-                self.sw_build_ids.is_empty(),
-                listed(&self.sw_build_ids, d.sw_build_id.as_ref()),
-            ),
-        ];
-        let own = if self.all {
-            checks.iter().any(|(empty, _)| !empty)
-                && checks.iter().all(|(empty, hit)| *empty || *hit)
-        } else {
-            checks.iter().any(|(_, hit)| *hit)
-        };
-        own || self.any.iter().any(|c| c.matches(d))
-    }
 }
 
 impl From<ZclAction> for Action {

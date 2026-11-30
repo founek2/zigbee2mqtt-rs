@@ -64,6 +64,14 @@ pub fn write(cluster: &str, attribute: &str, value: Json) -> Action {
     ))
 }
 
+/// `utils.addActionGroup`: `action_group` for a command sent to a group.
+pub(crate) fn with_action_group(msg: &ZclMessage, mut payload: Payload) -> Payload {
+    if msg.group_id != 0 {
+        payload.insert("action_group".into(), serde_json::json!(msg.group_id));
+    }
+    payload
+}
+
 /// `hasAlreadyProcessedMessage(msg, model)` for a native converter.
 pub(crate) fn msg_processed(msg: &ZclMessage, meta: &Meta) -> bool {
     meta.store.already_processed(
