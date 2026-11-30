@@ -15,7 +15,6 @@ mod legacy;
 mod lidl;
 mod lights;
 mod lumi;
-mod multi_endpoint;
 mod nous;
 mod philips;
 mod registry;
@@ -24,8 +23,7 @@ mod sonoff;
 mod tuya;
 
 pub(super) fn registry() -> Registry {
-    Registry::load_dir(&Path::new(env!("CARGO_MANIFEST_DIR")).join("devices"))
-        .expect("device scripts load")
+    Registry::devices_dir_for_tests()
 }
 
 pub(super) fn device(model_id: &str) -> DeviceRecord {
@@ -197,4 +195,52 @@ pub(super) fn with_endpoints(
         ep.out_cluster_list = output.to_vec();
     }
     dev
+}
+
+/// zigbee2mqtt's publish.ts for one key: route, `convertSet` with `meta.endpoint_name`, actions
+/// sent to the addressed endpoint and the optimistic state with the endpoint name.
+fn set_routed(
+    reg: &Registry,
+    def: &Definition,
+    dev: &DeviceRecord,
+    topic_endpoint: Option<&str>,
+    key: &str,
+    value: Json,
+) -> anyhow::Result<(Vec<Action>, Payload)> {
+    let routed = reg.route(def, dev, topic_endpoint, key)?;
+    let index = routed
+        .converter
+        .ok_or_else(|| anyhow::anyhow!("No converter available for '{}'", routed.key))?;
+    let message = Registry::strip_endpoint(
+        &data(serde_json::json!({ key: value.clone() })),
+        routed.endpoint_name.as_deref(),
+    );
+    let meta = Meta {
+        store: reg.store(),
+        endpoint_name: routed.endpoint_name.as_deref(),
+        endpoints: &def.endpoints,
+        model: &def.model,
+        device: dev,
+        options: &Payload::new(),
+        state: &Payload::new(),
+        message: &message,
+    };
+    let r = reg.run_set(def, index, &routed.key, &value, &meta)?;
+    let actions = r
+        .actions
+        .into_iter()
+        .map(|a| match routed.endpoint {
+            Some(ep) => a.with_default_endpoint(ep),
+            None => a,
+        })
+        .collect();
+    let state = match &routed.endpoint_name {
+        Some(n) => r
+            .state
+            .into_iter()
+            .map(|(k, v)| (format!("{k}_{n}"), v))
+            .collect(),
+        None => r.state,
+    };
+    Ok((actions, state))
 }

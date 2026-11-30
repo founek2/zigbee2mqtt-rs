@@ -8,6 +8,7 @@
 mod action;
 mod converters;
 mod definition;
+mod docs;
 pub mod exposes;
 mod extends;
 mod light;

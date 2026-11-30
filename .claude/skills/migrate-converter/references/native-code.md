@@ -11,12 +11,12 @@ the existing structure: the code base is layered, and each kind of code has one 
 | Generic herdsman `fz.*` / `tz.*` converter | `src/devices/converters/{fz,tz}.rs`, re-exported in `converters/mod.rs` | `fz_on_off`, `tz_power_on_behavior` |
 | Generic modern extend (`m.*` of `modernExtend.ts`) | `src/devices/extends/<feature>.rs`, re-exported in `extends/mod.rs` | `extends/occupancy.rs`, `extends/measurement.rs` |
 | Light / color logic | `src/devices/light/` | |
-| Vendor logic (`lib/<vendor>.ts`, `<vendor>Extend`) | `src/devices/vendors/<brand>.rs` or `vendors/<brand>/` (section 2) | `vendors/tuya.rs`, `vendors/sonoff/`, `vendors/shelly/` |
+| Vendor logic (`lib/<vendor>.ts`, `<vendor>Extend`, `<vendor>Light`) | `src/devices/vendors/<brand>.rs` or `vendors/<brand>/` (section 2), one per brand | `vendors/gledopto.rs`, `vendors/sonoff/`, `vendors/shelly/` |
 | Rhai binding of a vendor extend | `src/devices/script/modules/<brand>.rs` | `sonoff::` module |
-| Rhai binding of a generic extend | the matching `register_*` group in `src/devices/script/extend_fns.rs` | `register_attributes` |
-| A new kind of device request (`Action` variant) | `src/devices/action.rs` + executor in `src/herdsman/execute.rs` (section 5) | `Action::Timer` |
+| Rhai binding of a generic extend | the matching `register_*` function in `src/devices/script/extend_fns/<topic>.rs` (`basic`, `attributes`, `metering`, `light`, `quirks`; shared argument parsing in `args.rs`), called from `extend_fns/mod.rs` | `attributes::register_attributes` |
+| A new kind of device request (`Action` variant) | `src/devices/action/mod.rs` + a handler in `src/herdsman/execute/` (section 5) | `Action::Timer` |
 | ZCL wire format (data types, frames, cluster table) | `src/protocol/zcl/` | |
-| Tests of a device | `src/devices/tests/<brand>.rs` or `tests/<brand>/<area>.rs` (section 8) | `tests/sonoff/power.rs` |
+| Tests of a device | `src/devices/tests/<brand>.rs` or `tests/<brand>/<area>.rs` (section 8) | `tests/sonoff/power.rs`, `tests/tuya/lights.rs` |
 
 Dependencies only point down: `protocol` ← `devices` ← `herdsman`. Nothing in `herdsman/`,
 `protocol/` or a generic module may call into `vendors/`. If generic code needs a vendor
@@ -34,7 +34,10 @@ helper, the helper isn't vendor specific: move it down (e.g. the firmware versio
   * one file per feature area (`switch.rs`, `sensors.rs`, `scenes.rs`), and a subdirectory for a
     large area (`energy/{overload,consumption,records}.rs`).
 * Never add `vendors/<brand>_<feature>.rs` next to `vendors/<brand>.rs`: convert to the
-  directory instead.
+  directory instead. Never group several brands by feature (`vendors/lights/`): each brand gets
+  its own file, even a small one (`vendors/ledvance.rs`, `vendors/muller_licht.rs`).
+* Name files after what they hold (`philips/light.rs`, not `philips/native.rs`): everything in
+  `vendors/` is native code.
 * Register the new file in `vendors/mod.rs` (or the brand's `mod.rs`) and bind it to Rhai in
   `script/modules/<brand>.rs`, grouped with small `register_*` functions per feature.
 
@@ -84,6 +87,11 @@ cluster helpers belong in its `helpers.rs`, not in every file that uses them.
   per-device fields to `Controller`.
 * Delayed or repeated work is an `Action::Timer { key, ms, action }` / `Action::CancelTimers`
   returned by the converter. Converters never `tokio::spawn`.
+* Work that needs the device record or the store at the time it runs (a timer step that reads
+  state another message changed) is an `Action::ForDevice` callback:
+  `|dev: &DeviceRecord, store: &DeviceStore| -> Vec<Action>`, which can return a `Timer` with
+  itself again (see `BrightnessMove::step` in `devices/action/device.rs`). The logic stays in
+  `devices/`; never add an `Action` variant whose executor contains converter logic.
 * If something per device really must live in the controller, clear it in
   `Controller::forget_device`.
 
@@ -97,8 +105,11 @@ A new variant is justified only when it is vendor neutral (a herdsman API, not a
 and it needs all of:
 
 1. a doc comment naming the herdsman equivalent;
-2. a match arm in `herdsman/execute.rs`, as a separate method when it is more than a few lines;
-3. recursion in `Action::with_default_endpoint` when it contains other actions;
+2. a one-line arm in `Controller::execute_boxed` (`herdsman/execute/mod.rs`) calling a handler
+   method in the matching file of `herdsman/execute/` (`zcl.rs`, `reads.rs`, `control.rs`,
+   `device.rs`);
+3. when it contains other actions: an arm in `Action::map_children`, which every traversal of
+   the action tree (`with_default_endpoint`, ...) uses;
 4. a Rhai builder in `script/modules/zcl.rs` if scripts need it;
 5. a test.
 
@@ -108,7 +119,7 @@ Read the frame with `msg.frame()`. Don't copy bytes into `msg.data`.
 ## 6. Size and shape
 
 * Functions stay under ~80 lines. Split long converters into named steps: parse / validate the
-  input, compute, build actions or the state payload (see `light/tz.rs`: `requested_brightness`,
+  input, compute, build actions or the state payload (see `light/tz/brightness.rs`: `requested_brightness`,
   `on_level_brightness`, `level_actions`).
 * Files stay under ~500 lines; split by feature (section 2).
 * Use the smallest visibility that compiles: `pub` only for what `script/modules` or another

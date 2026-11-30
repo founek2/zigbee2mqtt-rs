@@ -67,3 +67,12 @@ pub fn print_definitions(
     }
     Ok(all)
 }
+
+/// `print-definition --docs`: regenerates the device table of `docs/devices.md` below `docs_dir`
+/// from the bundled definitions and `docs/verified.yaml`.
+pub fn write_devices_docs(docs_dir: &std::path::Path) -> Result<()> {
+    let registry = Registry::load_dirs(&[(Location::Bundled, Source::Native)], None)?;
+    let md = super::docs::generate(docs_dir, &registry)?;
+    std::fs::write(docs_dir.join("devices.md"), md)?;
+    Ok(())
+}

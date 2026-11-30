@@ -50,6 +50,35 @@ pub struct Registry {
     white_labels: Mutex<HashMap<(usize, usize), Arc<Definition>>>,
 }
 
+/// Test registries. Every test gets its own registry (and so its own converter store), but the
+/// scripts are indexed once per process into a cache, so a registry loads without evaluating
+/// every script (only the scripts a test uses are compiled).
+#[cfg(test)]
+impl Registry {
+    fn cached_for_tests(location: Location, name: &str) -> Self {
+        let cache = std::env::temp_dir().join(format!("zigbee2mqtt-rs-test-index-{name}.json"));
+        Self::load_dirs(&[(location, crate::devices::Source::Native)], Some(&cache))
+            .expect("device definitions load")
+    }
+
+    /// The definitions of the `devices/` directory.
+    pub fn devices_dir_for_tests() -> Self {
+        static DIR: std::sync::LazyLock<std::path::PathBuf> = std::sync::LazyLock::new(|| {
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("devices")
+        });
+        static INDEXED: std::sync::Once = std::sync::Once::new();
+        INDEXED.call_once(|| drop(Self::cached_for_tests(Location::Dir(&DIR), "dir")));
+        Self::cached_for_tests(Location::Dir(&DIR), "dir")
+    }
+
+    /// The definitions bundled into the binary.
+    pub fn bundled_for_tests() -> Self {
+        static INDEXED: std::sync::Once = std::sync::Once::new();
+        INDEXED.call_once(|| drop(Self::cached_for_tests(Location::Bundled, "bundled")));
+        Self::cached_for_tests(Location::Bundled, "bundled")
+    }
+}
+
 impl Registry {
     /// Converter state per device (herdsman `globalStore`).
     pub fn store(&self) -> &DeviceStore {

@@ -249,26 +249,13 @@ pub fn to_hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// `Math.round(v).toString(16)` (NaN as "NaN")
-#[expect(clippy::cast_possible_truncation, reason = "a rounded coordinate")]
-fn js_hex(v: f64) -> String {
-    let r = (v + 0.5).floor();
-    if r.is_nan() {
-        "NaN".into()
-    } else if r < 0.0 {
-        format!("-{:x}", (-r) as u64)
-    } else {
-        format!("{:x}", r as u64)
-    }
-}
-
 /// `encodeRGBToScaledGradient(hex)`
 fn scaled_gradient(hex: &str) -> String {
     let Xy(x, y) = Rgb::from_hex(hex).to_xy();
-    let xx: Vec<char> = format!("{:0>3}", js_hex(x * 4095.0 / MAX_X))
+    let xx: Vec<char> = format!("{:0>3}", js::round_hex(x * 4095.0 / MAX_X))
         .chars()
         .collect();
-    let yy: Vec<char> = format!("{:0>3}", js_hex(y * 4095.0 / MAX_Y))
+    let yy: Vec<char> = format!("{:0>3}", js::round_hex(y * 4095.0 / MAX_Y))
         .chars()
         .collect();
     [xx[1], xx[2], yy[2], xx[0], yy[0], yy[1]].iter().collect()

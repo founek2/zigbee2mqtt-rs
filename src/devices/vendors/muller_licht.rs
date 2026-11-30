@@ -1,10 +1,4 @@
-//! Vendor variants of `m.light()` (herdsman's `gledoptoLight`, `ledvanceLight`, `ikeaLight`, ...).
-
-mod gledopto;
-mod ledvance;
-
-pub use gledopto::gledopto_light;
-pub use ledvance::ledvance_light;
+//! Müller Licht (devices/muller_licht.ts).
 
 use std::sync::Arc;
 

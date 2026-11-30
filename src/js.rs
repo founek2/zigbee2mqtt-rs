@@ -212,6 +212,19 @@ pub fn to_int32(v: f64) -> i32 {
     to_uint32(v) as i32
 }
 
+/// `Math.round(v).toString(16)` (NaN as "NaN")
+#[expect(clippy::cast_possible_truncation, reason = "a rounded coordinate")]
+pub fn round_hex(v: f64) -> String {
+    let r = (v + 0.5).floor();
+    if r.is_nan() {
+        "NaN".into()
+    } else if r < 0.0 {
+        format!("-{:x}", (-r) as u64)
+    } else {
+        format!("{:x}", r as u64)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;

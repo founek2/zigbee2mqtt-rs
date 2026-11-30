@@ -6,7 +6,7 @@ use super::*;
 use crate::bus::Published;
 use crate::config::Config;
 use crate::database::Database;
-use crate::devices::{Location, Registry, Source};
+use crate::devices::Registry;
 
 const COORDINATOR: &str = "0x00124b0011223344";
 const PLUG: &str = "0x00158d0001234567";
@@ -59,7 +59,7 @@ fn setup(name: &str, config: &str, records: &[String]) -> Setup {
     let dir = temp_dir(name);
     std::fs::write(dir.join("configuration.yaml"), config).unwrap();
     std::fs::write(dir.join("database.db"), records.join("\n")).unwrap();
-    let registry = Registry::load_dirs(&[(Location::Bundled, Source::Native)], None).unwrap();
+    let registry = Registry::bundled_for_tests();
     let cfg = Config::load(&dir.join("configuration.yaml")).unwrap();
     let db = Database::load(&dir.join("database.db")).unwrap();
     let controller = Arc::new(Controller::new(None, network(), registry, cfg, db, &dir));
@@ -490,7 +490,7 @@ async fn dump_discovery_for_comparison() {
     let Ok(out) = std::env::var("Z2M_HA_DUMP") else {
         return;
     };
-    let registry = Registry::load_dirs(&[(Location::Bundled, Source::Native)], None).unwrap();
+    let registry = Registry::bundled_for_tests();
     let mut records = vec![];
     let mut devices = vec![];
     for (i, entry) in registry.index.iter().enumerate() {

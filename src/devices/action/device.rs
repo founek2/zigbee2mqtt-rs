@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use super::Action;
 use crate::database::DeviceRecord;
+use crate::devices::{DeviceStore, Payload, number_json};
 
 /// A simulated brightness move: every `interval_ms` the stored brightness of `endpoint` changes
 /// by `delta` in the stored direction (up / down, changed by later move commands) and is
@@ -20,12 +21,41 @@ pub struct BrightnessMove {
     pub timer_key: String,
 }
 
+impl BrightnessMove {
+    /// The next step, an [`Action::ForDevice`]: the stored brightness changes by `delta` in the
+    /// stored direction and is published, and the step after it is scheduled. A stopped move
+    /// does nothing.
+    pub fn step(&self) -> Action {
+        let step = self.clone();
+        Action::ForDevice(DeviceActions(Arc::new(move |dev, store| {
+            let ieee = &dev.ieee_addr;
+            let Some(up) = store.brightness_move(ieee, step.endpoint) else {
+                return vec![];
+            };
+            let delta = if up { step.delta } else { -step.delta };
+            let (_, brightness) =
+                store.simulated_brightness(ieee, step.endpoint, |b| (b + delta).clamp(0.0, 255.0));
+            vec![
+                Action::PublishState(Payload::from_iter([
+                    (step.brightness_key.clone(), number_json(brightness)),
+                    (step.delta_key.clone(), number_json(delta)),
+                ])),
+                Action::Timer {
+                    key: step.timer_key.clone(),
+                    ms: step.interval_ms,
+                    action: Box::new(step.step()),
+                },
+            ]
+        })))
+    }
+}
+
 /// The function of an [`Action::ForDevice`]. Equal only to itself.
 #[derive(Clone)]
 pub struct DeviceActions(pub DeviceActionsFn);
 
-/// `|device| actions`
-pub type DeviceActionsFn = Arc<dyn Fn(&DeviceRecord) -> Vec<Action> + Send + Sync>;
+/// `|device, converter store| actions`, evaluated when the action is executed.
+pub type DeviceActionsFn = Arc<dyn Fn(&DeviceRecord, &DeviceStore) -> Vec<Action> + Send + Sync>;
 
 impl std::fmt::Debug for DeviceActions {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {

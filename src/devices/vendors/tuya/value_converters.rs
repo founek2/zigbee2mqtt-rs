@@ -11,7 +11,7 @@ use super::thresholds::Thresholds;
 use crate::devices::Meta;
 use crate::devices::light::map_number_range;
 use crate::devices::number::number_json;
-use crate::devices::utils::get_from_lookup;
+use crate::devices::utils::{assert_number, get_from_lookup};
 use crate::js;
 
 /// A converted state value, as the type decides how `tuya.tz.datapoints` sends it.
@@ -671,10 +671,19 @@ fn schedule_to(v: &str, transitions: usize) -> Result<Vec<u8>> {
 
 /// `thermostatSystemModeAndPreset.from`: `{preset, system_mode}`; unknown values are left out.
 fn system_mode_and_preset_from(v: &Json) -> Result<Json> {
-    let Some(n) = v.as_u64() else {
-        bail!("system_mode is not a number, got {v}");
+    let n = assert_number(v, Some("system_mode"))?;
+    // a lookup by a non-integer index finds nothing
+    let i = if n.fract() == 0.0 && n >= 0.0 {
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "checked above"
+        )]
+        let i = n as usize;
+        i
+    } else {
+        usize::MAX
     };
-    let i = usize::try_from(n).unwrap_or(usize::MAX);
     let preset = ["auto", "manual", "off", "on"].get(i);
     let system_mode = ["auto", "auto", "off", "heat"].get(i);
     let mut out = Map::new();

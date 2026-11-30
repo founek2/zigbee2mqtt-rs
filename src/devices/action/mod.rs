@@ -69,11 +69,9 @@ pub enum Action {
         ms: u64,
         action: Box<Action>,
     },
-    /// A step of a simulated brightness move (herdsman `fz.command_move` with the
-    /// `simulated_brightness` option): see [`BrightnessMove`].
-    BrightnessMoveStep(BrightnessMove),
-    /// Actions computed from the device record when executed (herdsman configure functions
-    /// reading `device.*`, e.g. Tuya's `tuyaFirmwareId`).
+    /// Actions computed from the device record and the converter store when executed (herdsman
+    /// configure functions reading `device.*`, e.g. Tuya's `tuyaFirmwareId`; timers reading
+    /// `globalStore`, e.g. [`BrightnessMove::step`]).
     ForDevice(DeviceActions),
     /// Cancels the pending [`Action::Timer`]s of the device with this key.
     CancelTimers { key: String },
@@ -204,11 +202,6 @@ impl Action {
                 multiplier,
                 action: Box::new(action.with_default_endpoint(endpoint)),
             },
-            Action::Delayed { ms, action } => Action::Delayed {
-                ms,
-                action: Box::new(action.with_default_endpoint(endpoint)),
-            },
-            Action::Optional(a) => Action::Optional(Box::new(a.with_default_endpoint(endpoint))),
             Action::ExpectRead {
                 action,
                 attribute,
@@ -229,32 +222,73 @@ impl Action {
                 cluster,
                 attributes,
             },
+            // the loop picks the endpoints of its actions itself
+            each @ Action::ForEachEndpoint { .. } => each,
+            other => other.map_children(|a| a.with_default_endpoint(endpoint)),
+        }
+    }
+
+    /// The action with `f` applied to every action it directly contains: the branches of
+    /// `IfFirmware` / `IfDevice`, the actions of `Try` (and its fallback), `ForEachEndpoint`,
+    /// `Delayed`, `Optional` and `Timer`. Other actions are returned unchanged. Traversals of
+    /// the action tree use this, so a new composite variant only needs handling here.
+    #[must_use]
+    pub fn map_children(self, mut f: impl FnMut(Action) -> Action) -> Action {
+        let all = |actions: Vec<Action>, f: &mut dyn FnMut(Action) -> Action| -> Vec<Action> {
+            actions.into_iter().map(f).collect()
+        };
+        match self {
+            Action::Delayed { ms, action } => Action::Delayed {
+                ms,
+                action: Box::new(f(*action)),
+            },
+            Action::Optional(action) => Action::Optional(Box::new(f(*action))),
+            Action::Timer { key, ms, action } => Action::Timer {
+                key,
+                ms,
+                action: Box::new(f(*action)),
+            },
+            Action::ForEachEndpoint { endpoints, actions } => Action::ForEachEndpoint {
+                endpoints,
+                actions: all(actions, &mut f),
+            },
+            Action::IfFirmware {
+                version,
+                higher,
+                model_id,
+                actions,
+                otherwise,
+            } => Action::IfFirmware {
+                version,
+                higher,
+                model_id,
+                actions: all(actions, &mut f),
+                otherwise: all(otherwise, &mut f),
+            },
             Action::IfDevice {
                 condition,
                 actions,
                 otherwise,
             } => Action::IfDevice {
                 condition,
-                actions: actions
-                    .into_iter()
-                    .map(|a| a.with_default_endpoint(endpoint))
-                    .collect(),
-                otherwise: otherwise
-                    .into_iter()
-                    .map(|a| a.with_default_endpoint(endpoint))
-                    .collect(),
+                actions: all(actions, &mut f),
+                otherwise: all(otherwise, &mut f),
             },
             Action::Try { actions, fallback } => Action::Try {
-                actions: actions
-                    .into_iter()
-                    .map(|a| a.with_default_endpoint(endpoint))
-                    .collect(),
-                fallback: fallback
-                    .into_iter()
-                    .map(|a| a.with_default_endpoint(endpoint))
-                    .collect(),
+                actions: all(actions, &mut f),
+                fallback: all(fallback, &mut f),
             },
-            other => other,
+            leaf @ (Action::Zcl(_)
+            | Action::SetDeviceField { .. }
+            | Action::WithProfile { .. }
+            | Action::ScaledReporting { .. }
+            | Action::ExpectRead { .. }
+            | Action::PublishState(_)
+            | Action::PublishBefore(_)
+            | Action::ForDevice(_)
+            | Action::CancelTimers { .. }
+            | Action::AttachOutputCluster { .. }
+            | Action::ReadInBatches { .. }) => leaf,
         }
     }
 }
@@ -447,5 +481,58 @@ mod tests {
         assert!(!cond.matches(&dev("b", 74)), "both must match");
         assert!(cond.matches(&dev("c", 1)));
         assert!(!cond.matches(&dev("d", 100)));
+    }
+
+    fn read(endpoint: Option<u8>) -> Action {
+        ZclAction::read("genBasic", ["zclVersion"])
+            .endpoint(endpoint)
+            .into()
+    }
+
+    #[test]
+    fn default_endpoint_reaches_every_nested_request_but_loops() {
+        let action = Action::Try {
+            actions: vec![
+                Action::IfFirmware {
+                    version: "1.0".into(),
+                    higher: true,
+                    model_id: None,
+                    actions: vec![read(None)],
+                    otherwise: vec![read(Some(3))],
+                },
+                Action::Timer {
+                    key: "t".into(),
+                    ms: 10,
+                    action: Box::new(read(None)),
+                },
+                Action::ForEachEndpoint {
+                    endpoints: EndpointSelector::Ids(vec![1]),
+                    actions: vec![read(None)],
+                },
+            ],
+            fallback: vec![Action::Optional(Box::new(read(None)))],
+        };
+        let expected = Action::Try {
+            actions: vec![
+                Action::IfFirmware {
+                    version: "1.0".into(),
+                    higher: true,
+                    model_id: None,
+                    actions: vec![read(Some(2))],
+                    otherwise: vec![read(Some(3))],
+                },
+                Action::Timer {
+                    key: "t".into(),
+                    ms: 10,
+                    action: Box::new(read(Some(2))),
+                },
+                Action::ForEachEndpoint {
+                    endpoints: EndpointSelector::Ids(vec![1]),
+                    actions: vec![read(None)],
+                },
+            ],
+            fallback: vec![Action::Optional(Box::new(read(Some(2))))],
+        };
+        assert_eq!(action.with_default_endpoint(2), expected);
     }
 }

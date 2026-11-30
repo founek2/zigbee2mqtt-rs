@@ -7,7 +7,7 @@ use anyhow::{Result, anyhow, bail};
 use serde_json::{Value as Json, json};
 
 use super::codec::{self, Philips2Data, clamp};
-use super::native::color_xy;
+use super::light::color_xy;
 use super::scenes::GRADIENT_SCENES;
 use super::{MANUFACTURER, multi_color, read_state, supports};
 use crate::devices::converters::fz;

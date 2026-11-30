@@ -1,7 +1,7 @@
 # zigbee-herdsman-converters → Rhai mapping
 
 The source of truth for what exists is `src/devices/script/` (registrations: `modules/` for
-`e::` / `fz::` / `tz::` / `zcl::` / vendor modules, `extend_fns.rs` for modern extends) and
+`e::` / `fz::` / `tz::` / `zcl::` / vendor modules, `extend_fns/` for modern extends) and
 `src/devices/converters/`, `extends/`, `light/`, `vendors/`, `exposes.rs` (implementations). If
 something below disagrees with the code, the code wins. Grep `devices/` (`devices/<brand>/<device>.rhai`) for real examples.
 
@@ -442,7 +442,7 @@ Clusters added with `custom_cluster` can be named.
   native equivalent first (`grep -rn "pub fn" src/devices/converters src/devices/extends src/devices/vendors`). Otherwise compose it from
   `fz::`/`tz::`/script converters and `zcl::` actions so the exposes match, or add a native extend
   in Rust following `native-code.md` (generic: `src/devices/extends/<feature>.rs` registered in
-  a `register_*` group of `src/devices/script/extend_fns.rs`; vendor: `src/devices/vendors/<brand>`
+  a `register_*` function of `src/devices/script/extend_fns/<topic>.rs`; vendor: `src/devices/vendors/<brand>`
   bound in `src/devices/script/modules/<brand>.rs`; with a test in `src/devices/tests/`).
 
 ## 8. Rhai pitfalls

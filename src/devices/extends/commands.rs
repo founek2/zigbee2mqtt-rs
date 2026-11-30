@@ -123,7 +123,7 @@ pub fn brightness_move_responder() -> Responder {
             vec![Action::Timer {
                 key: timer_key,
                 ms: interval_ms,
-                action: Box::new(Action::BrightnessMoveStep(step)),
+                action: Box::new(step.step()),
             }]
         })),
     }

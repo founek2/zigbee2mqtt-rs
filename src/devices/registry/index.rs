@@ -20,6 +20,9 @@ pub struct IndexEntry {
     pub position: usize,
     pub model: String,
     pub vendor: String,
+    /// The definition's `description` (the device list in `docs/devices.md`).
+    #[serde(default)]
+    pub description: String,
     #[serde(default)]
     pub zigbee_model: Vec<String>,
     #[serde(default)]
@@ -36,6 +39,7 @@ impl IndexEntry {
             position,
             model: d.model.clone(),
             vendor: d.vendor.clone(),
+            description: d.description.clone(),
             zigbee_model: d.zigbee_model.clone(),
             fingerprint: d.fingerprint.clone(),
             white_label: d

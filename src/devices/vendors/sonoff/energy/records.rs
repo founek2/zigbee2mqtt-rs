@@ -290,87 +290,9 @@ fn start_read(meta: &Meta, mut read: RecordRead, first: u16) -> Vec<Action> {
 
 /// `sonoffExtend.readRecordWithMultiConsumption({withCost})`
 pub fn read_record_with_multi_consumption(with_cost: bool) -> Extend {
-    let cost = if with_cost { ", cost" } else { "" };
-    let flag = |name: &str, description: &str| {
-        Expose::binary(name, access::SET, json!(true), json!(false)).with_description(description)
-    };
-    let mut read_records = Expose::composite(
-        "read_electricity_records",
-        "read_electricity_records",
-        access::SET,
-    )
-    .with_description(&format!(
-        "Read electricity{cost} or power history records from the plug."
-    ))
-    .with_feature(
-        Expose::enumeration(
-            "type",
-            access::SET,
-            RECORD_TYPES.iter().map(|t| json!(t)).collect(),
-        )
-        .with_description("History record type to read."),
-    )
-    .with_feature(
-        Expose::numeric("page", access::SET)
-            .with_value_min(json!(0))
-            .with_value_max(json!(0xffff))
-            .with_description("History page index. Used only by energy_record_24h reads."),
-    )
-    .with_feature(flag(
-        "with_energy",
-        "Request consumed energy. Used by hour/day/month/year reads.",
-    ))
-    .with_feature(flag(
-        "with_reverse_energy",
-        "Request reverse energy. Used by hour/day/month/year reads.",
-    ));
-    if with_cost {
-        read_records = read_records.with_feature(flag(
-            "with_cost",
-            "Request electricity cost. Used by hour/day/month/year reads.",
-        ));
-    }
-    read_records = read_records
-        .with_feature(flag(
-            "with_timestamp",
-            "Request the last timestamp in the response package.",
-        ))
-        .with_feature(Expose::text("start_time", access::SET).with_description(
-            "Record start time in ISO 8601 format with timezone. Example: 2026-05-20T12:00:00+08:00.",
-        ))
-        .with_feature(Expose::text("end_time", access::SET).with_description(
-            "Record end time in ISO 8601 format with timezone. Example: 2026-05-21T12:00:00+08:00.",
-        ));
-    let mut read_all = Expose::composite(
-        "read_all_electricity_records",
-        "read_all_electricity_records",
-        access::SET,
-    )
-    .with_description(&format!(
-        "Read one page of full electricity{cost} or reverse energy history records from the plug."
-    ))
-    .with_feature(
-        Expose::enumeration("type", access::SET, vec![json!("hour"), json!("day")])
-            .with_description("Full history record type to read."),
-    )
-    .with_feature(
-        Expose::numeric("page", access::SET)
-            .with_value_min(json!(0))
-            .with_value_max(json!(0xffff))
-            .with_description("History page index to read."),
-    )
-    .with_feature(flag("with_energy", "Request consumed energy."))
-    .with_feature(flag("with_reverse_energy", "Request reverse energy."));
-    if with_cost {
-        read_all = read_all.with_feature(flag("with_cost", "Request electricity cost."));
-    }
-    read_all = read_all.with_feature(flag(
-        "with_timestamp",
-        "Request the last timestamp in the response package.",
-    ));
     let exposes = vec![
-        read_records,
-        read_all,
+        read_records_expose(with_cost),
+        read_all_expose(with_cost),
         Expose::text("electricity_records", access::STATE)
             .with_description("Last electricity history response as JSON."),
         Expose::text("all_electricity_records", access::STATE)
@@ -380,94 +302,14 @@ pub fn read_record_with_multi_consumption(with_cost: bool) -> Extend {
         ToZigbee {
             keys: vec!["read_electricity_records".into()],
             set: Some(SetImpl::Native(Arc::new(move |key, value, meta| {
-                let payload = value.as_object().ok_or_else(|| not_object(key, value))?;
-                let kind = payload
-                    .get("type")
-                    .and_then(Json::as_str)
-                    .unwrap_or_default();
-                let Some(sub) = RECORD_TYPES.iter().position(|t| *t == kind) else {
-                    bail!(
-                        "Invalid {key}.type, expected one of: {}",
-                        RECORD_TYPES.join(", ")
-                    );
-                };
-                let flag = electrical_flag(key, payload, with_cost)?;
-                let start_offset = record_time_offset(payload.get("start_time"), "start_time")?;
-                let end_offset = record_time_offset(payload.get("end_time"), "end_time")?;
-                if start_offset != end_offset {
-                    bail!(
-                        "Invalid {key}, start_time and end_time must use the same timezone offset"
-                    );
-                }
-                let start =
-                    parse_record_time(payload.get("start_time"), "start_time", start_offset)?;
-                let end = parse_record_time(payload.get("end_time"), "end_time", start_offset)?;
-                if end < start {
-                    bail!(
-                        "Invalid {key}.end_time, expected end_time to be greater than or equal to start_time"
-                    );
-                }
-                let read = RecordRead {
-                    kind: kind.to_string(),
-                    sub: u8::try_from(sub)?,
-                    offset: start_offset,
-                    flag,
-                    start,
-                    end,
-                    paged_all: false,
-                    requested: 0,
-                    total: None,
-                    packets: BTreeMap::new(),
-                    deadline: Instant::now(),
-                };
-                Ok(SetResult {
-                    actions: start_read(meta, read, 0),
-                    state: state(key, value.clone()),
-                })
+                read_records_set(key, value, meta, with_cost)
             }))),
             ..Default::default()
         },
         ToZigbee {
             keys: vec!["read_all_electricity_records".into()],
             set: Some(SetImpl::Native(Arc::new(move |key, value, meta| {
-                let payload = value.as_object().ok_or_else(|| not_object(key, value))?;
-                let kind = payload
-                    .get("type")
-                    .and_then(Json::as_str)
-                    .unwrap_or_default();
-                let sub: u8 = match kind {
-                    "hour" => 0,
-                    "day" => 1,
-                    _ => bail!("Invalid {key}.type, expected one of: hour, day"),
-                };
-                let flag = electrical_flag(key, payload, with_cost)?;
-                let page = payload
-                    .get("page")
-                    .and_then(Json::as_f64)
-                    .filter(|p| p.fract() == 0.0 && (0.0..=65535.0).contains(p))
-                    .ok_or_else(|| {
-                        anyhow!("Invalid {key}.page, expected integer between 0 and 65535")
-                    })?;
-                #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-                let page = page as u16;
-                let read = RecordRead {
-                    kind: kind.to_string(),
-                    sub,
-                    offset: local_utc_offset_secs(),
-                    flag,
-                    // full history pages need both times 0xffffffff
-                    start: READ_ALL,
-                    end: READ_ALL,
-                    paged_all: true,
-                    requested: page,
-                    total: None,
-                    packets: BTreeMap::new(),
-                    deadline: Instant::now(),
-                };
-                Ok(SetResult {
-                    actions: start_read(meta, read, page),
-                    state: state(key, value.clone()),
-                })
+                read_all_set(key, value, meta, with_cost)
             }))),
             ..Default::default()
         },
@@ -498,6 +340,295 @@ pub fn read_record_with_multi_consumption(with_cost: bool) -> Extend {
         responders,
         ..Default::default()
     }
+}
+
+fn request_flag(name: &str, description: &str) -> Expose {
+    Expose::binary(name, access::SET, json!(true), json!(false)).with_description(description)
+}
+
+/// The `read_electricity_records` composite.
+fn read_records_expose(with_cost: bool) -> Expose {
+    let cost = if with_cost { ", cost" } else { "" };
+    let mut read_records = Expose::composite(
+        "read_electricity_records",
+        "read_electricity_records",
+        access::SET,
+    )
+    .with_description(&format!(
+        "Read electricity{cost} or power history records from the plug."
+    ))
+    .with_feature(
+        Expose::enumeration(
+            "type",
+            access::SET,
+            RECORD_TYPES.iter().map(|t| json!(t)).collect(),
+        )
+        .with_description("History record type to read."),
+    )
+    .with_feature(
+        Expose::numeric("page", access::SET)
+            .with_value_min(json!(0))
+            .with_value_max(json!(0xffff))
+            .with_description("History page index. Used only by energy_record_24h reads."),
+    )
+    .with_feature(request_flag(
+        "with_energy",
+        "Request consumed energy. Used by hour/day/month/year reads.",
+    ))
+    .with_feature(request_flag(
+        "with_reverse_energy",
+        "Request reverse energy. Used by hour/day/month/year reads.",
+    ));
+    if with_cost {
+        read_records = read_records.with_feature(request_flag(
+            "with_cost",
+            "Request electricity cost. Used by hour/day/month/year reads.",
+        ));
+    }
+    read_records
+        .with_feature(request_flag(
+            "with_timestamp",
+            "Request the last timestamp in the response package.",
+        ))
+        .with_feature(Expose::text("start_time", access::SET).with_description(
+            "Record start time in ISO 8601 format with timezone. Example: 2026-05-20T12:00:00+08:00.",
+        ))
+        .with_feature(Expose::text("end_time", access::SET).with_description(
+            "Record end time in ISO 8601 format with timezone. Example: 2026-05-21T12:00:00+08:00.",
+        ))
+}
+
+/// The `read_all_electricity_records` composite.
+fn read_all_expose(with_cost: bool) -> Expose {
+    let cost = if with_cost { ", cost" } else { "" };
+    let mut read_all = Expose::composite(
+        "read_all_electricity_records",
+        "read_all_electricity_records",
+        access::SET,
+    )
+    .with_description(&format!(
+        "Read one page of full electricity{cost} or reverse energy history records from the plug."
+    ))
+    .with_feature(
+        Expose::enumeration("type", access::SET, vec![json!("hour"), json!("day")])
+            .with_description("Full history record type to read."),
+    )
+    .with_feature(
+        Expose::numeric("page", access::SET)
+            .with_value_min(json!(0))
+            .with_value_max(json!(0xffff))
+            .with_description("History page index to read."),
+    )
+    .with_feature(request_flag("with_energy", "Request consumed energy."))
+    .with_feature(request_flag(
+        "with_reverse_energy",
+        "Request reverse energy.",
+    ));
+    if with_cost {
+        read_all = read_all.with_feature(request_flag("with_cost", "Request electricity cost."));
+    }
+    read_all.with_feature(request_flag(
+        "with_timestamp",
+        "Request the last timestamp in the response package.",
+    ))
+}
+
+/// `read_electricity_records`: records of a type between two times.
+fn read_records_set(key: &str, value: &Json, meta: &Meta, with_cost: bool) -> Result<SetResult> {
+    let payload = value.as_object().ok_or_else(|| not_object(key, value))?;
+    let kind = payload
+        .get("type")
+        .and_then(Json::as_str)
+        .unwrap_or_default();
+    let Some(sub) = RECORD_TYPES.iter().position(|t| *t == kind) else {
+        bail!(
+            "Invalid {key}.type, expected one of: {}",
+            RECORD_TYPES.join(", ")
+        );
+    };
+    let flag = electrical_flag(key, payload, with_cost)?;
+    let start_offset = record_time_offset(payload.get("start_time"), "start_time")?;
+    let end_offset = record_time_offset(payload.get("end_time"), "end_time")?;
+    if start_offset != end_offset {
+        bail!("Invalid {key}, start_time and end_time must use the same timezone offset");
+    }
+    let start = parse_record_time(payload.get("start_time"), "start_time", start_offset)?;
+    let end = parse_record_time(payload.get("end_time"), "end_time", start_offset)?;
+    if end < start {
+        bail!(
+            "Invalid {key}.end_time, expected end_time to be greater than or equal to start_time"
+        );
+    }
+    let read = RecordRead {
+        kind: kind.to_string(),
+        sub: u8::try_from(sub)?,
+        offset: start_offset,
+        flag,
+        start,
+        end,
+        paged_all: false,
+        requested: 0,
+        total: None,
+        packets: BTreeMap::new(),
+        deadline: Instant::now(),
+    };
+    Ok(SetResult {
+        actions: start_read(meta, read, 0),
+        state: state(key, value.clone()),
+    })
+}
+
+/// `read_all_electricity_records`: one page of the full hour / day history.
+fn read_all_set(key: &str, value: &Json, meta: &Meta, with_cost: bool) -> Result<SetResult> {
+    let payload = value.as_object().ok_or_else(|| not_object(key, value))?;
+    let kind = payload
+        .get("type")
+        .and_then(Json::as_str)
+        .unwrap_or_default();
+    let sub: u8 = match kind {
+        "hour" => 0,
+        "day" => 1,
+        _ => bail!("Invalid {key}.type, expected one of: hour, day"),
+    };
+    let flag = electrical_flag(key, payload, with_cost)?;
+    let page = payload
+        .get("page")
+        .and_then(Json::as_f64)
+        .filter(|p| p.fract() == 0.0 && (0.0..=65535.0).contains(p))
+        .ok_or_else(|| anyhow!("Invalid {key}.page, expected integer between 0 and 65535"))?;
+    #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let page = page as u16;
+    let read = RecordRead {
+        kind: kind.to_string(),
+        sub,
+        offset: local_utc_offset_secs(),
+        flag,
+        // full history pages need both times 0xffffffff
+        start: READ_ALL,
+        end: READ_ALL,
+        paged_all: true,
+        requested: page,
+        total: None,
+        packets: BTreeMap::new(),
+        deadline: Instant::now(),
+    };
+    Ok(SetResult {
+        actions: start_read(meta, read, page),
+        state: state(key, value.clone()),
+    })
+}
+
+/// One packet of a `readRecordResp` after the sub command and status.
+struct RecordPacket {
+    flag: u8,
+    total: u16,
+    current: u16,
+    records: Vec<Map<String, Json>>,
+    last_package_time: Option<i64>,
+}
+
+/// Parses the electrical flag, total packets, packet number, records and the last timestamp.
+fn parse_record_packet(kind: &str, sub: u8, data: &[u8]) -> Option<RecordPacket> {
+    if data.len() < 5 {
+        tracing::error!(
+            "readRecordResp {kind} payload too short, expected at least 5 bytes but got {}",
+            data.len()
+        );
+        return None;
+    }
+    let flag = data[0];
+    let (energy, reverse, cost, timestamp) =
+        (flag & 1 != 0, flag & 2 != 0, flag & 4 != 0, flag & 8 != 0);
+    let record_len = 4 * (usize::from(energy) + usize::from(reverse) + usize::from(cost));
+    let total = u16_le(data, 1);
+    let current = u16_le(data, 3);
+    let mut records = vec![];
+    let mut last_package_time = None;
+    if record_len == 0 {
+        tracing::error!("readRecordResp {kind} has no requested value fields");
+    } else {
+        let mut end = data.len();
+        // year responses have no timestamp; otherwise the last four bytes hold it
+        if timestamp && sub != YEAR && end >= 9 {
+            end -= 4;
+            let t = u32_le(data, end);
+            if t != 0 {
+                last_package_time = Some(i64::from(t));
+            }
+        }
+        let mut index = 5;
+        while index + record_len <= end {
+            let mut record = Map::new();
+            if energy {
+                record.insert("energy".into(), json!(u32_le(data, index)));
+                index += 4;
+            }
+            if reverse {
+                record.insert("reverse_energy".into(), json!(u32_le(data, index)));
+                index += 4;
+            }
+            if cost {
+                let v = f64::from(u32_le(data, index)) / 100.0;
+                record.insert("cost".into(), number_json(v));
+                index += 4;
+            }
+            records.push(record);
+        }
+        if index < end {
+            tracing::warn!(
+                "readRecordResp {kind} packet={current} has {} leftover bytes, expected {record_len} bytes per record",
+                end - index
+            );
+        }
+    }
+    Some(RecordPacket {
+        flag,
+        total,
+        current,
+        records,
+        last_package_time,
+    })
+}
+
+/// Whether the packet belongs to the active read: stale and out-of-order packets of earlier
+/// reads are ignored.
+fn packet_expected(read: &RecordRead, kind: &str, packet: &RecordPacket) -> bool {
+    let RecordPacket {
+        flag,
+        total,
+        current,
+        ..
+    } = *packet;
+    if total == 0 || current >= total {
+        tracing::warn!("Ignoring readRecordResp {kind} packet={current}, total packets={total}");
+        return false;
+    }
+    if current != read.requested {
+        tracing::warn!(
+            "Ignoring readRecordResp {kind} packet={current}, expected packet={}",
+            read.requested
+        );
+        return false;
+    }
+    if flag != read.flag {
+        tracing::warn!(
+            "Ignoring readRecordResp {kind} packet={current} with unexpected electrical flag {flag}"
+        );
+        return false;
+    }
+    if let Some(t) = packet.last_package_time
+        && !(read.start == READ_ALL && read.end == READ_ALL)
+        && (t < read.start || t > read.end)
+    {
+        // the timestamp marks the packet boundary, not always the final record's start
+        tracing::warn!(
+            "readRecordResp unexpected last timestamp {kind} packet={current} has {}, expected between {} and {}",
+            format_record_time(t, read.offset),
+            format_record_time(read.start, read.offset),
+            format_record_time(read.end, read.offset)
+        );
+    }
+    true
 }
 
 /// A `readRecordResp` (command 0x0d): sub command, status, electrical flag, total packets,
@@ -560,92 +691,21 @@ fn electricity_records_response(
             Action::PublishState(state(property, json!(v.to_string()))),
         ];
     }
-    let data = &bytes[2..];
-    if data.len() < 5 {
-        tracing::error!(
-            "readRecordResp {kind} payload too short, expected at least 5 bytes but got {}",
-            data.len()
-        );
+    let Some(packet) = parse_record_packet(kind, sub, &bytes[2..]) else {
+        return vec![];
+    };
+    if !packet_expected(read, kind, &packet) {
         return vec![];
     }
-    let flag = data[0];
-    let (energy, reverse, cost, timestamp) =
-        (flag & 1 != 0, flag & 2 != 0, flag & 4 != 0, flag & 8 != 0);
-    let record_len = 4 * (usize::from(energy) + usize::from(reverse) + usize::from(cost));
-    let total = u16_le(data, 1);
-    let current = u16_le(data, 3);
-    let mut records = vec![];
-    let mut last_package_time = None;
-    if record_len == 0 {
-        tracing::error!("readRecordResp {kind} has no requested value fields");
-    } else {
-        let mut end = data.len();
-        // year responses have no timestamp; otherwise the last four bytes hold it
-        if timestamp && sub != YEAR && end >= 9 {
-            end -= 4;
-            let t = u32_le(data, end);
-            if t != 0 {
-                last_package_time = Some(i64::from(t));
-            }
-        }
-        let mut index = 5;
-        while index + record_len <= end {
-            let mut record = Map::new();
-            if energy {
-                record.insert("energy".into(), json!(u32_le(data, index)));
-                index += 4;
-            }
-            if reverse {
-                record.insert("reverse_energy".into(), json!(u32_le(data, index)));
-                index += 4;
-            }
-            if cost {
-                let v = f64::from(u32_le(data, index)) / 100.0;
-                record.insert("cost".into(), number_json(v));
-                index += 4;
-            }
-            records.push(record);
-        }
-        if index < end {
-            tracing::warn!(
-                "readRecordResp {kind} packet={current} has {} leftover bytes, expected {record_len} bytes per record",
-                end - index
-            );
-        }
-    }
-    // stale and out-of-order packets of earlier reads are ignored
-    if total == 0 || current >= total {
-        tracing::warn!("Ignoring readRecordResp {kind} packet={current}, total packets={total}");
-        return vec![];
-    }
-    if current != read.requested {
-        tracing::warn!(
-            "Ignoring readRecordResp {kind} packet={current}, expected packet={}",
-            read.requested
-        );
-        return vec![];
-    }
-    if flag != read.flag {
-        tracing::warn!(
-            "Ignoring readRecordResp {kind} packet={current} with unexpected electrical flag {flag}"
-        );
-        return vec![];
-    }
-    if let Some(t) = last_package_time
-        && !(read.start == READ_ALL && read.end == READ_ALL)
-        && (t < read.start || t > read.end)
-    {
-        // the timestamp marks the packet boundary, not always the final record's start
-        tracing::warn!(
-            "readRecordResp unexpected last timestamp {kind} packet={current} has {}, expected between {} and {}",
-            format_record_time(t, read.offset),
-            format_record_time(read.start, read.offset),
-            format_record_time(read.end, read.offset)
-        );
-    }
+    let RecordPacket {
+        total,
+        current,
+        last_package_time,
+        ..
+    } = packet;
     let mut actions = vec![cancel];
     read.total = Some(total);
-    let packet_records = attach_time_range(&records, read, last_package_time);
+    let packet_records = attach_time_range(&packet.records, read, last_package_time);
     read.packets.insert(current, packet_records.clone());
     if read.paged_all {
         reads.remove(&key);
@@ -675,26 +735,28 @@ fn electricity_records_response(
     let Some(read) = reads.remove(&key) else {
         return actions;
     };
+    actions.push(Action::PublishState(state(
+        "electricity_records",
+        json!(final_records(kind, sub, &read, last_package_time).to_string()),
+    )));
+    actions
+}
+
+/// The records of a completed read; year records get their time range and at most 12 months.
+fn final_records(kind: &str, sub: u8, read: &RecordRead, last_package_time: Option<i64>) -> Json {
     let all = read.records();
     let mut published = if sub == YEAR {
-        attach_time_range(&all, &read, last_package_time)
+        attach_time_range(&all, read, last_package_time)
     } else {
         all
     };
     if sub == YEAR {
         published.truncate(12);
     }
-    let v = json!({
+    json!({
         "type": kind,
         "records": published,
         "start": format_record_time(read.start, read.offset),
         "end": format_record_time(read.end, read.offset),
-    });
-    actions.push(Action::PublishState(state(
-        "electricity_records",
-        json!(v.to_string()),
-    )));
-    actions
+    })
 }
-
-// local fast scene (MINI-ZB1GSP / MINI-ZB1GP)

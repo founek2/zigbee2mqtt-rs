@@ -68,14 +68,7 @@ pub fn controller(
     if !config.exists() {
         std::fs::write(&config, "mqtt:\n  enabled: false\n").unwrap();
     }
-    let registry = crate::devices::Registry::load_dirs(
-        &[(
-            crate::devices::Location::Bundled,
-            crate::devices::Source::Native,
-        )],
-        None,
-    )
-    .unwrap();
+    let registry = crate::devices::Registry::bundled_for_tests();
     let cfg = crate::config::Config::load(&config).unwrap();
     let db = crate::database::Database::load(&dir.join("database.db")).unwrap();
     let info = adapter.info().clone();

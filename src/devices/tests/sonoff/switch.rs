@@ -1,6 +1,5 @@
 use serde_json::{Value as Json, json};
 
-use super::super::multi_endpoint::set_routed;
 use super::*;
 
 #[test]

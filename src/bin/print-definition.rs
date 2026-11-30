@@ -1,12 +1,14 @@
 //! `print-definition [options] <model ID>...`: the `bridge/devices` definition payload matched
 //! for each model ID, as one JSON line each (used to compare scripts with herdsman-converters).
+//! `print-definition --docs` regenerates the device table of `docs/devices.md`.
 
 use std::io::Write;
 use std::process::ExitCode;
 
-use zigbee2mqtt_rs::print_definition::{PrintOptions, print_definitions};
+use zigbee2mqtt_rs::print_definition::{PrintOptions, print_definitions, write_devices_docs};
 
 const USAGE: &str = "Usage: print-definition [options] <model ID>...
+       print-definition --docs
 
 Prints {\"model_id\", \"definition\"} (or {\"model_id\", \"error\"}) per model ID, one JSON line each.
 
@@ -14,7 +16,9 @@ Options:
   --manufacturer NAME   manufacturerName of the device (fingerprints)
   --app-version N       applicationVersion of the device (fingerprints)
   --model MODEL         definition to use when no device matches (fingerprints with endpoints)
-  --devices DIR         *.rhai definitions below DIR instead of the ones built into the binary";
+  --devices DIR         *.rhai definitions below DIR instead of the ones built into the binary
+  --docs                regenerate the device table of docs/devices.md (run in the repository
+                        root) from the bundled definitions and docs/verified.yaml";
 
 fn parse(args: &[String]) -> Result<(PrintOptions, Vec<String>), String> {
     let mut options = PrintOptions::default();
@@ -46,6 +50,15 @@ fn main() -> ExitCode {
     if args.iter().any(|a| a == "-h" || a == "--help") {
         let _ = writeln!(std::io::stdout(), "{USAGE}");
         return ExitCode::SUCCESS;
+    }
+    if args.iter().any(|a| a == "--docs") {
+        return match write_devices_docs(std::path::Path::new("docs")) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("error: {e:#}");
+                ExitCode::FAILURE
+            }
+        };
     }
     let (options, ids) = match parse(&args) {
         Ok(p) => p,

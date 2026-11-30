@@ -1,0 +1,187 @@
+//! Generic attribute extends: `binary`, `numeric`, `enum_lookup`, `action_enum_lookup` and the
+//! measurements.
+
+use rhai::{Engine, Map};
+
+use super::args::{access_value, reporting_config};
+use crate::devices::Extend;
+use crate::devices::exposes::access;
+use crate::devices::extends::{self, ReportingConfig};
+use crate::devices::script::RhaiResult;
+use crate::devices::script::convert::{
+    attr_name, lookup_table, opt_f64, opt_u16, pair, strings, to_json,
+};
+use crate::protocol::zcl;
+
+pub(super) fn attribute_args(m: &Map, default_access: i64) -> RhaiResult<extends::AttributeArgs> {
+    let s = |k: &str| {
+        m.get(k)
+            .map(ToString::to_string)
+            .ok_or_else(|| format!("missing '{k}'"))
+    };
+    let reporting = match m.get("reporting") {
+        Some(r) if r.is_map() => Some(reporting_config(
+            Some(r),
+            ReportingConfig {
+                min: 0,
+                max: 65000,
+                change: 0.0,
+            },
+        )?),
+        _ => None,
+    };
+    // `attribute: "name"`, an ID, or `#{ id: 0x2000, type: "uint8" }` (herdsman `{ID, type}`)
+    let (attribute, data_type) = match m.get("attribute") {
+        Some(a) if a.is_map() => {
+            let a = a.clone().cast::<Map>();
+            let id = opt_u16(&a, "id").ok_or("attribute: missing 'id'")?;
+            let data_type = match a.get("type") {
+                Some(t) if t.is_int() => u8::try_from(t.as_int().unwrap_or_default()).ok(),
+                Some(t) => zcl::data_type_from_name(&t.to_string()),
+                None => None,
+            }
+            .ok_or("attribute: missing or unknown 'type'")?;
+            (id.to_string(), Some(data_type))
+        }
+        Some(a) => (attr_name(a), None),
+        None => return Err("missing 'attribute'".into()),
+    };
+    Ok(extends::AttributeArgs {
+        name: s("name")?,
+        cluster: s("cluster")?,
+        attribute,
+        data_type,
+        description: s("description")?,
+        access: access_value(m.get("access"), default_access)?,
+        reporting,
+        entity_category: m.get("entity_category").map(ToString::to_string),
+        label: m.get("label").map(ToString::to_string),
+        manufacturer_code: opt_u16(m, "manufacturer_code"),
+        // m.numeric / m.enumLookup `endpointNames`, m.binary `endpointName` (one or several)
+        endpoint_names: m
+            .get("endpoint_names")
+            .or_else(|| m.get("endpoint_name"))
+            .map(strings),
+    })
+}
+
+/// `binary(#{..})`, `numeric(#{..})` or `enum_lookup(#{..})` (herdsman `m.binary` / `m.numeric` /
+/// `m.enumLookup`); vendor extends with preset arguments use it too.
+pub(crate) fn attribute_extend(kind: &str, m: &Map) -> RhaiResult<Extend> {
+    match kind {
+        "binary" => Ok(extends::binary(
+            attribute_args(m, access::ALL)?,
+            pair(m, "value_on")?,
+            pair(m, "value_off")?,
+        )),
+        "numeric" => {
+            let num = |k: &str| m.get(k).map(to_json);
+            let n = extends::NumericArgs {
+                unit: m.get("unit").map(ToString::to_string),
+                value_min: num("value_min"),
+                value_max: num("value_max"),
+                value_step: num("value_step"),
+                scale: opt_f64(m, "scale"),
+                precision: m
+                    .get("precision")
+                    .and_then(|v| v.as_int().ok())
+                    .map(|p| p.clamp(0, 10) as u32),
+            };
+            Ok(extends::numeric(attribute_args(m, access::ALL)?, n))
+        }
+        _ => Ok(extends::enum_lookup(
+            attribute_args(m, access::ALL)?,
+            lookup_table(m.get("lookup"))?,
+        )),
+    }
+}
+
+/// `action_enum_lookup(#{ action_lookup, cluster, attribute, endpoint_names, button_lookup,
+/// extra_actions })` (herdsman `m.actionEnumLookup`); lookups as `[name, value]` pairs keep their
+/// order.
+pub(crate) fn action_enum_lookup(m: &Map) -> RhaiResult<Extend> {
+    let attribute = match m.get("attribute") {
+        Some(a) if a.is_map() => {
+            let a = a.clone().cast::<Map>();
+            opt_u16(&a, "id")
+                .ok_or("action_enum_lookup: attribute.id missing")?
+                .to_string()
+        }
+        Some(a) => attr_name(a),
+        None => return Err("action_enum_lookup: missing 'attribute'".into()),
+    };
+    Ok(extends::action_enum_lookup(extends::ActionLookupArgs {
+        lookup: lookup_table(m.get("action_lookup"))?,
+        cluster: m
+            .get("cluster")
+            .map(ToString::to_string)
+            .ok_or("action_enum_lookup: missing 'cluster'")?,
+        attribute,
+        endpoint_names: m.get("endpoint_names").map(strings),
+        button_lookup: match m.get("button_lookup") {
+            Some(b) => Some(lookup_table(Some(b))?),
+            None => None,
+        },
+        extra_actions: m.get("extra_actions").map(strings).unwrap_or_default(),
+    }))
+}
+
+/// Generic attribute extends: binary, numeric, enum lookup and measurements.
+pub(super) fn register_attributes(engine: &mut Engine) {
+    for kind in ["binary", "numeric", "enum_lookup"] {
+        engine.register_fn(kind, move |m: Map| attribute_extend(kind, &m));
+    }
+    engine.register_fn("action_enum_lookup", |m: Map| action_enum_lookup(&m));
+    for (name, f) in [
+        (
+            "temperature",
+            extends::temperature as fn(Option<ReportingConfig>) -> Extend,
+        ),
+        ("humidity", extends::humidity),
+    ] {
+        engine.register_fn(name, move || f(Some(extends::MEASUREMENT_REPORTING)));
+        engine.register_fn(name, move |m: Map| -> RhaiResult<Extend> {
+            let reporting = match m.get("reporting") {
+                Some(r) if r.is_map() => {
+                    Some(reporting_config(Some(r), extends::MEASUREMENT_REPORTING)?)
+                }
+                Some(r) if r.as_bool() == Ok(false) => None,
+                _ => Some(extends::MEASUREMENT_REPORTING),
+            };
+            let mut ext = f(reporting);
+            // `valueMin` / `valueMax` of the numeric
+            if let Some(e) = ext.exposes.first_mut() {
+                if let Some(v) = m.get("value_min") {
+                    e.value_min = Some(to_json(v));
+                }
+                if let Some(v) = m.get("value_max") {
+                    e.value_max = Some(to_json(v));
+                }
+            }
+            Ok(ext)
+        });
+    }
+    register_pressure(engine);
+}
+
+pub(super) fn register_pressure(engine: &mut Engine) {
+    engine.register_fn("pressure", || {
+        extends::pressure(Some(extends::PRESSURE_REPORTING), None)
+    });
+    engine.register_fn("pressure", |m: Map| -> RhaiResult<Extend> {
+        let reporting = match m.get("reporting") {
+            Some(r) if r.is_map() => Some(reporting_config(Some(r), extends::PRESSURE_REPORTING)?),
+            Some(r) if r.as_bool() == Ok(false) => None,
+            _ => Some(extends::PRESSURE_REPORTING),
+        };
+        let fz = match m.get("from_zigbee") {
+            Some(f) => Some(
+                f.clone()
+                    .try_cast::<crate::devices::FromZigbee>()
+                    .ok_or("pressure: from_zigbee must be a native converter")?,
+            ),
+            None => None,
+        };
+        Ok(extends::pressure(reporting, fz))
+    });
+}

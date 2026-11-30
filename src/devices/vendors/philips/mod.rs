@@ -3,7 +3,7 @@
 //! `hue_native_control` option), Hue power on behavior, Hue effects and gradients.
 
 mod codec;
-mod native;
+mod light;
 mod scenes;
 mod tz;
 
@@ -161,7 +161,7 @@ fn effect_exposes(color: bool, gradient: bool) -> Vec<Expose> {
 pub fn philips_light(args: &LightArgs, hue_effect: bool, gradient: bool) -> Extend {
     let mut ext = light(args);
     let standard = std::mem::take(&mut ext.to_zigbee);
-    let inner: native::Inner = standard
+    let inner: light::Inner = standard
         .iter()
         .map(|t| {
             let set = match &t.set {
@@ -176,14 +176,14 @@ pub fn philips_light(args: &LightArgs, hue_effect: bool, gradient: bool) -> Exte
         })
         .collect();
     ext.to_zigbee = vec![
-        native::philips_light_tz(inner),
+        light::philips_light_tz(inner),
         tz::hue_power_on_behavior(),
         tz::hue_power_on_error(),
     ];
     // the standard converters with the keys philipsLightTz doesn't claim
     for mut t in standard {
         let all = t.keys.len();
-        t.keys.retain(|k| !native::claimed(k));
+        t.keys.retain(|k| !light::claimed(k));
         if !t.keys.is_empty() || all == 0 {
             ext.to_zigbee.push(t);
         }

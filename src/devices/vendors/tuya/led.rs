@@ -10,7 +10,7 @@ use serde_json::{Value as Json, json};
 use crate::devices::converters::{command, fz, read};
 use crate::devices::exposes::presets;
 use crate::devices::light::{color_temp_range, map_number_range, sync_color_state};
-use crate::devices::utils::assert_string;
+use crate::devices::utils::{assert_number, assert_string};
 use crate::devices::{
     Action, FromZigbee, GetImpl, Meta, Payload, REPORT, SetImpl, SetResult, ToZigbee, number_json,
 };
@@ -251,9 +251,7 @@ fn led_control_set(key: &str, value: &Json, meta: &Meta) -> Result<SetResult> {
         return Ok(color_temp(level, &message["color_temp"]));
     }
     if key == "color_temp" {
-        if !value.is_number() {
-            bail!("'color_temp' is not a number, got {value}");
-        }
+        assert_number(value, Some("color_temp"))?;
         return Ok(color_temp(
             or_100(stored_brightness(meta, None).unwrap_or(0.0)),
             value,

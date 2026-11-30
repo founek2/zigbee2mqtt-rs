@@ -59,8 +59,11 @@ There is one folder per brand and one file per device. Both names are lower case
 characters other than letters and digits replaced by `_`: `devices/sonoff/snzb_02ld.rhai`,
 `devices/aqara/mccgq11lm.rhai`, `devices/tuya/ts0205_smoke_2.rhai`.
 
-* The brand folder is the definition's `vendor` (`SONOFF` → `sonoff`, `Aqara` → `aqara`). Create
-  the folder for a new brand.
+* The brand folder is the definition's `vendor` (`SONOFF` → `sonoff`, `Aqara` → `aqara`).
+  Vendors spelled differently across herdsman definitions share one folder: run `ls devices/`
+  and use the existing folder of the brand rather than creating a second one. Known aliases:
+  `Aurora` → `aurora_lighting`, `ROBB smarrt` → `robb`, `Third Reality, Inc` → `third_reality`.
+  Create a folder only for a brand that has none.
 * A white label ported as its own script goes under the white label's vendor
   (`devices/lidl/hg08007.rhai`).
 
@@ -183,13 +186,19 @@ If you wrote Rust, review it against section 9 of `references/native-code.md` be
 
 ## 5. Finish
 
-* Add a row to the table in `docs/devices.md`, keeping the rows sorted by vendor, then model.
-  Fill the columns like this:
-  * Device: vendor + model linked to its zigbee2mqtt.io page, then " — " and the description.
-  * State: ✅ when compare.py prints `identical` and every converter is ported, 🟡 when something
-    is left out. Explain any 🟡 in the "Notes" section of that file.
-  * Verified: `no` unless the user tested it on hardware.
-  * Date: today.
+* Add the device to `docs/verified.yaml` (the hand-curated columns of the device table, by
+  model), then regenerate the table with `cargo run --bin print-definition -- --docs`. Never edit
+  the table in `docs/devices.md` by hand: vendor, model, link and description come from the
+  definitions, and `cargo test` fails when the table is stale.
+  ```yaml
+  "SNZB-02LD": {date: 2026-11-27}                                # ✅, not verified on hardware
+  "H1Z": {date: 2026-11-30, state: "🟡"}                         # something is left out
+  "DZ": {date: 2026-11-27, verified: "paired (Dongle-E)"}        # the user tested it
+  ```
+  * `date`: today.
+  * `state`: omit it (✅) when compare.py prints `identical` and every converter is ported; `🟡`
+    when something is left out. Explain any 🟡 in the "Notes" section of `docs/devices.md`.
+  * `verified`: omit it (`no`) unless the user tested it on hardware.
 
   Update the device count / vendor list in README.md's "Supported devices" if it changes.
 * Summarize for the user:
