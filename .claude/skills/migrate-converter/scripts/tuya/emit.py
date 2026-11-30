@@ -134,7 +134,22 @@ def q(s):
 
 
 # --- converters ---------------------------------------------------------------------------------
-FZ = {"fz.on_off": "fz::on_off()", "fz.electrical_measurement": "fz::electrical_measurement()",
+FZ = {"fz.temperature": "fz::temperature()", "fz.humidity": "fz::humidity()", "fz.pressure": "fz::pressure()",
+      "fz.battery": "fz::battery({BATTERY_META})", "fz.device_temperature": "fz::device_temperature()",
+      "fz.command_toggle": "fz::command_toggle()", "fz.linkquality_from_basic": "fz::linkquality_from_basic()",
+      **{f"fz.ias_{k}_alarm_1": f"fz::ias_{k}_alarm_1()" for k in (
+          "occupancy", "contact", "water_leak", "gas", "carbon_monoxide", "vibration")},
+      **{f"fz.ias_{k}_alarm_1_report": f"fz::ias_{k}_alarm_1_report()" for k in (
+          "occupancy", "contact", "water_leak", "gas", "carbon_monoxide", "vibration")},
+      **{f"fz.ignore_{k}": None for k in (
+          "occupancy_report", "humidity_report", "illuminance_report", "pressure_report", "power_report",
+          "light_brightness_report", "light_color_colortemp_report", "electrical_measurement", "metering",
+          "basic_report", "temperature_report", "onoff_report", "genOta", "time_read", "tuya_set_time",
+          "zclversion_read", "poll_ctrl", "iaszone_attreport", "iaszone_report", "iaszone_statuschange",
+          "genIdentify", "genLevelCtrl_report", "command_on", "command_off", "command_step", "command_stop",
+          "multistate_report", "db_report", "thermostat_report", "tuya_raw", "haDiagnostic", "zigbee_ota",
+          "ota_report")},
+      "fz.on_off": "fz::on_off()", "fz.electrical_measurement": "fz::electrical_measurement()",
       "fz.metering": "fz::metering()", "fz.ignore_basic_report": None, "fz.ignore_temperature_report": None,
 
       "tuya.fz.power_outage_memory": "tuya::fz_power_outage_memory()",
@@ -353,6 +368,138 @@ def endpoints_list(eps):
     return "[" + ", ".join(f"[{q(k)}, {v}]" for k, v in eps.items()) + "]"
 
 
+# --- generic modern extends: herdsman argument -> (Rhai key, value kind) ---------------------
+def reporting_value(v):
+    if v is False:
+        return "false"
+    if isinstance(v, dict) and set(v) <= {"min", "max", "change"}:
+        return "#{ " + ", ".join(f"{k}: {json.dumps(x)}" for k, x in v.items()) + " }"
+    raise Unsupported(f"reporting {v}")
+
+
+def attribute_value(v):
+    if isinstance(v, str):
+        return q(v)
+    if isinstance(v, dict) and set(v) <= {"ID", "type"} and "ID" in v:
+        return f"#{{ id: {v['ID']}" + (f", type: {v['type']}" if "type" in v else "") + " }"
+    raise Unsupported(f"attribute {v}")
+
+
+def lookup_value(v):
+    if not isinstance(v, dict) or any(not isinstance(x, (int, float, bool)) for x in v.values()):
+        raise Unsupported("lookup values")
+    return "[" + ", ".join(f"[{q(k)}, {json.dumps(x)}]" for k, x in v.items()) + "]"
+
+
+def manufacturer_value(v):
+    if not isinstance(v, dict) or set(v) != {"manufacturerCode"}:
+        raise Unsupported(f"zigbeeCommandOptions {v}")
+    return str(v["manufacturerCode"])
+
+
+def access_value(v):
+    if not isinstance(v, str):
+        raise Unsupported(f"access {v}")
+    return q(v)
+
+
+def voltage_curve(v):
+    if isinstance(v, dict) and set(v) == {"min", "max"}:
+        return f"#{{ min: {v['min']}, max: {v['max']} }}"
+    if v in ("3V_1500_2800", "3V_2100"):
+        return q(v)
+    raise Unsupported(f"voltageToPercentage {v}")
+
+
+PLAIN = json.dumps
+ATTRIBUTE_ARGS = {"name": ("name", q), "cluster": ("cluster", lambda v: q(str(v)) if isinstance(v, str) else str(v)),
+                  "attribute": ("attribute", attribute_value), "description": ("description", q),
+                  "access": ("access", access_value), "entityCategory": ("entity_category", q),
+                  "label": ("label", q), "zigbeeCommandOptions": ("manufacturer_code", manufacturer_value),
+                  "reporting": ("reporting", reporting_value), "endpointName": ("endpoint_name", q),
+                  "endpointNames": ("endpoint_names", PLAIN)}
+EXTEND_ARGS = {
+    "m.numeric": ("numeric", {**ATTRIBUTE_ARGS, "valueMin": ("value_min", PLAIN), "valueMax": ("value_max", PLAIN),
+                              "valueStep": ("value_step", PLAIN), "unit": ("unit", q), "scale": ("scale", PLAIN),
+                              "precision": ("precision", PLAIN)}),
+    "m.binary": ("binary", {**ATTRIBUTE_ARGS, "valueOn": ("value_on", PLAIN), "valueOff": ("value_off", PLAIN)}),
+    "m.enumLookup": ("enum_lookup", {**ATTRIBUTE_ARGS, "lookup": ("lookup", lookup_value)}),
+    "m.battery": ("battery", {"voltage": ("voltage", PLAIN), "percentage": ("percentage", PLAIN),
+                              "lowStatus": ("low_status", PLAIN), "percentageReporting": ("percentage_reporting", PLAIN),
+                              "voltageReporting": ("voltage_reporting", PLAIN),
+                              "dontDividePercentage": ("dont_divide_percentage", PLAIN),
+                              "percentageReportingConfig": ("percentage_reporting_config", reporting_value),
+                              "voltageReportingConfig": ("voltage_reporting_config", reporting_value),
+                              "voltageToPercentage": ("voltage_to_percentage", voltage_curve)}),
+    "m.temperature": ("temperature", {"reporting": ("reporting", reporting_value), "valueMin": ("value_min", PLAIN),
+                                      "valueMax": ("value_max", PLAIN)}),
+    "m.humidity": ("humidity", {"reporting": ("reporting", reporting_value), "valueMin": ("value_min", PLAIN),
+                                "valueMax": ("value_max", PLAIN)}),
+    "m.pressure": ("pressure", {"reporting": ("reporting", reporting_value)}),
+    "m.illuminance": ("illuminance", {}),
+    "m.iasZoneAlarm": ("ias_zone_alarm", {"zoneType": ("zone_type", q), "zoneAttributes": ("zone_attributes", PLAIN)}),
+    "m.commandsOnOff": ("commands_on_off", {"commands": ("commands", PLAIN), "bind": ("bind", PLAIN),
+                                            "endpointNames": ("endpoint_names", PLAIN)}),
+    "m.commandsLevelCtrl": ("commands_level_ctrl", {"commands": ("commands", PLAIN), "bind": ("bind", PLAIN),
+                                                    "endpointNames": ("endpoint_names", PLAIN)}),
+    "m.commandsWindowCovering": ("commands_window_covering", {"commands": ("commands", PLAIN), "bind": ("bind", PLAIN),
+                                                              "endpointNames": ("endpoint_names", PLAIN)}),
+    "m.occupancy": ("occupancy", {"endpointNames": ("endpoint_names", PLAIN)}),
+    "m.bindCluster": ("bind_cluster", {"cluster": ("cluster", q), "clusterType": ("cluster_type", q),
+                                       "endpointNames": ("endpoint_names", PLAIN)}),
+    "m.actionEnumLookup": ("action_enum_lookup", {"cluster": ("cluster", q), "attribute": ("attribute", attribute_value),
+                                                  "actionLookup": ("action_lookup", lookup_value),
+                                                  "endpointNames": ("endpoint_names", PLAIN),
+                                                  "buttonLookup": ("button_lookup", lookup_value),
+                                                  "extraActions": ("extra_actions", PLAIN)}),
+}
+
+
+def meter_part(v):
+    if isinstance(v, bool):
+        return json.dumps(v)
+    if isinstance(v, dict) and set(v) <= {"change", "divisor", "multiplier"}:
+        return "#{ " + ", ".join(f"{k}: {json.dumps(x)}" for k, x in v.items()) + " }"
+    raise Unsupported(f"electricityMeter value {v}")
+
+
+EXTEND_ARGS["m.electricityMeter"] = ("electricity_meter", {
+    "cluster": ("cluster", lambda v: q(v) if v in ("electrical", "both") else (_ for _ in ()).throw(Unsupported(f"electricityMeter cluster {v}"))),
+    **{k: (k, meter_part) for k in ("power", "voltage", "current", "energy")},
+    "acFrequency": ("ac_frequency", meter_part), "producedEnergy": ("produced_energy", meter_part),
+    "configureReporting": ("configure_reporting", PLAIN), "endpointNames": ("endpoint_names", PLAIN)})
+
+
+def generic_extend(name, args):
+    fn, table = EXTEND_ARGS[name]
+    if not args:
+        return f"{fn}()"
+    if len(args) != 1 or not isinstance(args[0], dict):
+        raise Unsupported(f"{name} arguments")
+    parts = []
+    for k, v in args[0].items():
+        if k not in table:
+            raise Unsupported(f"{name} {k}")
+        key, conv = table[k]
+        parts.append(f"{key}: {conv(v)}")
+    return f"{fn}(#{{ {', '.join(parts)} }})" if parts else f"{fn}()"
+
+
+def custom_cluster(args):
+    """m.deviceAddCustomCluster(name, {ID, attributes, manufacturerCode}) without commands"""
+    name, c = args[0], args[1]
+    if c.get("commands") or c.get("commandsResponse"):
+        raise Unsupported("custom cluster commands")
+    attrs = []
+    for key, a in c.get("attributes", {}).items():
+        if not isinstance(a, dict) or "ID" not in a or "type" not in a:
+            raise Unsupported("custom cluster attribute")
+        code = a.get("manufacturerCode", c.get("manufacturerCode"))
+        extra = f", manufacturer_code: {code}" if code is not None else ""
+        attrs.append(f"{q(key)}: #{{ id: {a['ID']}, type: {a['type']}{extra} }}")
+    return f"custom_cluster({q(name)}, {c['ID']}, #{{ {', '.join(attrs)} }})"
+
+
 def m_on_off(args):
     a = args[0] if args else {}
     parts = []
@@ -361,6 +508,13 @@ def m_on_off(args):
             parts.append(f"power_on_behavior: {json.dumps(v)}")
         elif k == "endpointNames":
             parts.append(f"endpoint_names: {json.dumps(v)}")
+        elif k in ("configureReporting", "skipDuplicateTransaction"):
+            snake = re.sub(r"([A-Z])", lambda m: "_" + m.group(1).lower(), k)
+            parts.append(f"{snake}: {json.dumps(v)}")
+        elif k == "description":
+            parts.append(f"description: {q(v)}")
+        elif k == "ota":
+            pass  # the definition's `ota` (dumped from the prepared definition)
         else:
             raise Unsupported(f"m.onOff {k}")
     return "on_off(#{ " + ", ".join(parts) + " })" if parts else "on_off()"
@@ -414,6 +568,8 @@ def light_args(a, tuya):
             parts.append(f"endpoint_names: {json.dumps(v)}")
         elif k == "homeassistant":
             parts.append(f"homeassistant: {rhai_map(v)}")
+        elif k == "ota":
+            pass  # the definition's `ota` (dumped from the prepared definition)
         elif k == "minBrightness" and tuya:
             parts.append(f"min_brightness: {json.dumps(v)}")
         elif isinstance(v, dict) and "condition" in v:
@@ -430,7 +586,15 @@ def light_args(a, tuya):
 
 
 def extend(e):
+    if "args" not in e:
+        raise Unsupported(f"extend {e['name']}")
     n, args = e["name"], e["args"]
+    if n in EXTEND_ARGS:
+        return [generic_extend(n, args)]
+    if n == "m.deviceAddCustomCluster":
+        return [custom_cluster(args)]
+    if n == "m.quirkCheckinInterval" and len(args) == 1:
+        return [f"quirk_checkin_interval({json.dumps(args[0])})"]
     if n == "tuya.tuyaBase":
         return [tuya_base(args)]
     if n == "tuya.tuyaOnOff":
@@ -480,12 +644,6 @@ def extend(e):
         return [f"force_power_source({q(args[0]['powerSource'])})"]
     if n == "m.onOff":
         return [m_on_off(args)]
-    if n == "m.battery" and not args:
-        return ["battery()"]
-    if n == "m.electricityMeter" and not args:
-        return ["electricity_meter()"]
-    if n == "m.enumLookup":
-        return [m_enum_lookup(args)]
     if n == "tuya.electricityMeasurementPoll":
         a = args[0] if args else {}
         parts = []
@@ -502,11 +660,30 @@ def extend(e):
 
 
 # --- configure ----------------------------------------------------------------------------------
-REPORTING = {"onOff": ("genOnOff", "onOff", 0, 3600, 0), "rmsVoltage": ("haElectricalMeasurement", "rmsVoltage", 5, 3600, 1),
-             "rmsCurrent": ("haElectricalMeasurement", "rmsCurrent", 5, 3600, 1),
-             "activePower": ("haElectricalMeasurement", "activePower", 5, 3600, 1),
-             "currentSummDelivered": ("seMetering", "currentSummDelivered", 5, 3600, 257),
-             "brightness": ("genLevelCtrl", "currentLevel", 1, 3600, 1)}
+def reporting_helpers():
+    """herdsman's lib/reporting.js helpers `payload(attr, min, max, change)` + configureReporting
+    (+ a read), for the attributes our cluster table knows: name -> (cluster, attr, min, max,
+    change, read)."""
+    pkg = os.path.join(os.environ.get("NODE_PATH", ""), "zigbee-herdsman-converters")
+    src = open(os.path.join(pkg, "dist/lib/reporting.js")).read()
+    table = open(os.path.join(ROOT, "src/protocol/zcl/clusters.rs")).read()
+    known = {m.group(1): set(re.findall(r'"(\w+)"', m.group(2) or ""))
+             for m in re.finditer(r'name: "(\w+)",\s*attributes: (?:attrs!\[(.*?)\]|&\[\])', table, re.S)}
+    rep = {"HOUR": 3600, "MAX": 65000, "MINUTE": 60, "MINUTES_5": 300, "MINUTES_10": 600, "MINUTES_15": 900,
+           "MINUTES_30": 1800, "SECONDS_10": 10, "SECONDS_5": 5}
+    out = {}
+    pat = (r'const (\w+) = async \(endpoint, overrides\) => \{\s*const p = payload\("(\w+)", ([^,]+), ([^,]+), ([^,]+), '
+           r'overrides\);\s*await endpoint\.configureReporting\("(\w+)", p\);\s*'
+           r'(?:await endpoint\.read\("\w+", \["(\w+)"\]\);\s*)?\};')
+    for m in re.finditer(pat, src):
+        name, attr, mn, mx, ch, cluster, read = m.groups()
+        val = lambda v: rep[v.split(".")[-1]] if "repInterval" in v else ("()" if v == "null" else int(v))
+        if attr in known.get(cluster, set()):
+            out[name] = (cluster, attr, val(mn), val(mx), val(ch), read)
+    return out
+
+
+REPORTING = reporting_helpers()
 MAGIC = 'zcl::optional(zcl::read("genBasic", ["manufacturerName", "zclVersion", "appVersion", "modelId", "powerSource", 0xfffe]))'
 
 
@@ -646,11 +823,28 @@ class Configure:
             return
         m = re.fullmatch(r"await reporting\.(\w+)\((.+?)(?:, (\{[^}]*\}))?\)", s)
         if m and m.group(1) in REPORTING:
-            cl, attr, mn, mx, ch = REPORTING[m.group(1)]
+            cl, attr, mn, mx, ch, read = REPORTING[m.group(1)]
             o = js_obj(m.group(3)) if m.group(3) else {}
             mn, mx, ch = o.get("min", mn), o.get("max", mx), o.get("change", ch)
             ep = self.ep(m.group(2), env)
-            return self.add(f"zcl::report({q(cl)}, {q(attr)}, {mn}, {mx}, {ch}{opt(ep)})", optional)
+            self.add(f"zcl::report({q(cl)}, {q(attr)}, {mn}, {mx}, {ch}{opt(ep)})", optional)
+            if read:
+                self.add(f"zcl::read({q(cl)}, [{q(read)}]{opt(ep)})", optional)
+            return
+        m = re.fullmatch(r"await reporting\.readEletricalMeasurementMultiplierDivisors\((\w[\w.()0-9]*?)(, true)?\)", s)
+        if m:
+            ep = self.ep(m.group(1), env)
+            batches = [["acVoltageMultiplier", "acVoltageDivisor", "acCurrentMultiplier"],
+                       ["acCurrentDivisor", "acPowerMultiplier", "acPowerDivisor"]]
+            if m.group(2):
+                batches.append(["acFrequencyDivisor", "acFrequencyMultiplier"])
+            for b in batches:
+                self.add(f"zcl::read(\"haElectricalMeasurement\", [{', '.join(q(a) for a in b)}]{opt(ep)})", optional)
+            return
+        m = re.fullmatch(r"await reporting\.readMeteringMultiplierDivisor\((.+?)\)", s)
+        if m:
+            ep = self.ep(m.group(1), env)
+            return self.add(f"zcl::read(\"seMetering\", [\"multiplier\", \"divisor\"]{opt(ep)})", optional)
         m = re.fullmatch(r"(?:await )?(.+?)\.saveClusterAttributeKeyValue\(\"(\w+)\", (\{.*\})\)", s)
         if m:
             ep = self.ep(m.group(1), env)
@@ -734,12 +928,23 @@ def emit(d):
     if datapoints and "tuya.fz.datapoints" not in d["from_zigbee"] and not dp_base:
         raise Unsupported("tuyaDatapoints without tuya.fz.datapoints / tuyaBase({dp: true})")
     cover_meta = {k: meta[k] for k in ("coverInverted", "coverStateFromTilt", "coverPositionTiltDisableReport") if k in meta}
+    battery_meta = meta.get("battery")
+    battery_args = ""
+    if battery_meta is not None:
+        if not isinstance(battery_meta, dict) or set(battery_meta) - {"voltageToPercentage", "dontDividePercentage"}:
+            raise Unsupported(f"meta battery {battery_meta}")
+        parts = []
+        if "voltageToPercentage" in battery_meta:
+            parts.append(f"voltage_to_percentage: {voltage_curve(battery_meta['voltageToPercentage'])}")
+        if battery_meta.get("dontDividePercentage"):
+            parts.append("dont_divide_percentage: true")
+        battery_args = ", ".join(parts)
     thermostat_meta = meta.get("thermostat")
     if thermostat_meta is not None and set(thermostat_meta) - {"dontMapPIHeatingDemand"}:
         raise Unsupported(f"meta thermostat {sorted(thermostat_meta)}")
     if any(not isinstance(v, bool) for v in cover_meta.values()):
         raise Unsupported(f"meta function {sorted(cover_meta)}")
-    if set(meta) - {"multiEndpoint", "multiEndpointSkip", "disableDefaultResponse", "tuyaDatapoints", "tuyaSendCommand", "thermostat"} - set(light_meta) - set(cover_meta):
+    if set(meta) - {"multiEndpoint", "multiEndpointSkip", "disableDefaultResponse", "tuyaDatapoints", "tuyaSendCommand", "thermostat", "battery"} - set(light_meta) - set(cover_meta):
         raise Unsupported(f"meta {sorted(set(meta))}")
     if light_meta:
         for k, v in list(light_meta.items()):
@@ -774,6 +979,16 @@ def emit(d):
             "coverPositionTiltDisableReport": "disable_report"}
     cm = ", ".join(f"{keys[k]}: true" for k, v in cover_meta.items() if v)
     fz = [x.replace("{COVER_META}", f"#{{ {cm} }}" if cm else "") for x in fz]
+    # meta.battery is read by fz.battery, also the one of m.battery
+    fz = [x.replace("{BATTERY_META}", f"#{{ {battery_args} }}" if battery_args else "") for x in fz]
+    if battery_args:
+        def with_meta(x):
+            if x == "battery()":
+                return f"battery(#{{ {battery_args} }})"
+            if x.startswith("battery(#{ ") and "voltage_to_percentage" not in x and "dont_divide" not in x:
+                return x.replace("battery(#{ ", f"battery(#{{ {battery_args}, ", 1)
+            return x
+        exts = [with_meta(x) for x in exts]
     dont_map = (thermostat_meta or {}).get("dontMapPIHeatingDemand")
     fz = [x.replace("{THERMOSTAT_META}", "#{ dont_map_pi_heating_demand: true }" if dont_map else "") for x in fz]
     tz = [x.replace("{COVER_META}", f"#{{ {cm} }}" if cm else "") for x in tz]

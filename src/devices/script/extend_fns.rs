@@ -584,12 +584,17 @@ fn register_custom_clusters(engine: &mut Engine) {
                 let def = def
                     .try_cast::<Map>()
                     .ok_or("custom_cluster: attributes must be #{ id, type }")?;
-                let data_type = def.get("type").map(ToString::to_string).unwrap_or_default();
+                // a type name, or herdsman's `Zcl.DataType` number
+                let data_type = match def.get("type") {
+                    Some(t) if t.is_int() => u8::try_from(t.as_int().unwrap_or_default()).ok(),
+                    Some(t) => zcl::data_type_from_name(&t.to_string()),
+                    None => None,
+                }
+                .ok_or_else(|| format!("unknown data type '{:?}'", def.get("type")))?;
                 attributes.push(crate::devices::CustomAttribute {
                     id: opt_u16(&def, "id").ok_or("custom_cluster: attribute id missing")?,
                     name: attr.to_string(),
-                    data_type: zcl::data_type_from_name(&data_type)
-                        .ok_or_else(|| format!("unknown data type '{data_type}'"))?,
+                    data_type,
                     manufacturer_code: opt_u16(&def, "manufacturer_code"),
                 });
             }

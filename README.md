@@ -35,7 +35,7 @@ The main concern when porting Z2M to Rust is losing the power of dynamic device 
 - zigbee-znp
 
 ## Supported devices
-1615 definitions from 210 vendors (among them Aqara, Gledopto, Innr, Nous, Paulmann, Shelly, SONOFF, Tuya) are ported. The list, with porting state,
+1522 definitions from 209 vendors (among them Aqara, Gledopto, Innr, Nous, Paulmann, Shelly, SONOFF, Tuya) are ported. The list, with porting state,
 hardware verification and dates, is in [docs/devices.md](docs/devices.md).
 
 ### Defining devices

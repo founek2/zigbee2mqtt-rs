@@ -184,6 +184,8 @@ pub enum VoltageToPercentage {
     Range(f64, f64),
     /// `"3V_1500_2800"`: `235 - 370000 / (voltage + 1)`, clamped to 0..100
     Curve3V1500To2800,
+    /// `"3V_2100"`: piecewise linear from 2100 mV (0 %) to 3000 mV (100 %)
+    Curve3V2100,
 }
 
 impl VoltageToPercentage {
@@ -197,6 +199,23 @@ impl VoltageToPercentage {
             Self::Curve3V1500To2800 => {
                 let p = 235.0 - 370_000.0 / (voltage + 1.0);
                 (p.clamp(0.0, 100.0) + 0.5).floor() as i64
+            }
+            Self::Curve3V2100 => {
+                let v = voltage;
+                let p = if v < 2100.0 {
+                    0.0
+                } else if v < 2440.0 {
+                    6.0 - ((2440.0 - v) * 6.0) / 340.0
+                } else if v < 2740.0 {
+                    18.0 - ((2740.0 - v) * 12.0) / 300.0
+                } else if v < 2900.0 {
+                    42.0 - ((2900.0 - v) * 24.0) / 160.0
+                } else if v < 3000.0 {
+                    100.0 - ((3000.0 - v) * 58.0) / 100.0
+                } else {
+                    100.0
+                };
+                (p + 0.5).floor() as i64
             }
         }
     }

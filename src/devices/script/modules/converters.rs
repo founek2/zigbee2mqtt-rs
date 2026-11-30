@@ -50,6 +50,9 @@ pub(in crate::devices::script) fn fz_module() -> Module {
         ("ias_occupancy_alarm_1", "occupancy", false, false),
         ("ias_contact_alarm_1", "contact", true, true),
         ("ias_water_leak_alarm_1", "water_leak", false, false),
+        ("ias_gas_alarm_1", "gas", false, false),
+        ("ias_carbon_monoxide_alarm_1", "carbon_monoxide", false, false),
+        ("ias_vibration_alarm_1", "vibration", false, false),
     ] {
         FuncRegistration::new(name).set_into_module(&mut m, move || {
             converters::fz_ias_alarm_1(property, invert, postfix)
@@ -81,11 +84,14 @@ pub(in crate::devices::script) fn voltage_to_percentage(
         Some(v) if v.is_string() && v.to_string() == "3V_1500_2800" => {
             Some(converters::VoltageToPercentage::Curve3V1500To2800)
         }
+        Some(v) if v.is_string() && v.to_string() == "3V_2100" => {
+            Some(converters::VoltageToPercentage::Curve3V2100)
+        }
         Some(v) => {
             let r = v
                 .clone()
                 .try_cast::<Map>()
-                .ok_or("voltage_to_percentage: expected #{ min, max } or \"3V_1500_2800\"")?;
+                .ok_or("voltage_to_percentage: expected #{ min, max }, \"3V_1500_2800\" or \"3V_2100\"")?;
             Some(converters::VoltageToPercentage::Range(
                 opt_f64(&r, "min").ok_or("voltage_to_percentage.min missing")?,
                 opt_f64(&r, "max").ok_or("voltage_to_percentage.max missing")?,
