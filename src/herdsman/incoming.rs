@@ -291,9 +291,6 @@ impl Controller {
             msg.data,
             payload
         );
-        if payload.is_empty() {
-            return;
-        }
         payload.insert("linkquality".into(), json!(msg.linkquality));
         self.publish_state(ieee, payload);
     }
@@ -393,5 +390,79 @@ impl Controller {
             friendly_name,
         });
         self.emit(ControllerEvent::DevicesChanged);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use serde_json::json;
+
+    use crate::adapter::NetworkInfo;
+    use crate::config::Config;
+    use crate::database::Database;
+    use crate::devices::{MessageType, Payload, Registry, ZclMessage};
+    use crate::herdsman::{Controller, ControllerEvent};
+
+    /// A Nous E8 smoke sensor (Tuya TS0601)
+    const IEEE: &str = "0xc4d8c8fffe121215";
+
+    fn controller() -> Arc<Controller> {
+        let dir = std::env::temp_dir().join(format!("z2m-rs-incoming-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("configuration.yaml"), "homeassistant: false\n").unwrap();
+        let record = json!({
+            "id": 2, "type": "EndDevice", "ieeeAddr": IEEE, "nwkAddr": 59453,
+            "manufName": "_TZE284_0zaf1cr8", "modelId": "TS0601", "epList": [1],
+            "endpoints": {}, "interviewCompleted": true, "meta": {}
+        });
+        std::fs::write(dir.join("database.db"), record.to_string()).unwrap();
+        let network = NetworkInfo {
+            pan_id: 0x1a62,
+            extended_pan_id: "0xdddddddddddddddd".into(),
+            channel: 11,
+            ieee: "0x00124b0011223344".into(),
+            firmware: "test".into(),
+            coordinator_type: "zStack3x0",
+        };
+        let registry = Registry::bundled_for_tests();
+        let config = Config::load(&dir.join("configuration.yaml")).unwrap();
+        let db = Database::load(&dir.join("database.db")).unwrap();
+        Arc::new(Controller::new(None, network, registry, config, db, &dir))
+    }
+
+    /// The genBasic heartbeat the E8 sends every ~4 hours: no converter handles it.
+    fn heartbeat(linkquality: u8) -> ZclMessage {
+        ZclMessage {
+            cluster: "genBasic".into(),
+            msg_type: MessageType::AttributeReport,
+            endpoint: 1,
+            data: Payload::from_iter([
+                ("appVersion".to_string(), json!(67)),
+                ("65506".to_string(), json!(31)),
+                ("65508".to_string(), json!(0)),
+            ]),
+            linkquality,
+            tsn: 1,
+            raw: vec![],
+            group_id: 0,
+        }
+    }
+
+    #[tokio::test]
+    async fn message_without_converted_payload_still_records_linkquality() {
+        let c = controller();
+        let mut events = c.subscribe();
+        c.process_message(IEEE, heartbeat(216));
+        assert_eq!(c.state(IEEE)["linkquality"], 216);
+        let published = std::iter::from_fn(|| events.try_recv().ok()).find_map(|e| match e {
+            ControllerEvent::StateChanged { ieee, state } if ieee == IEEE => Some(state),
+            _ => None,
+        });
+        assert_eq!(published.unwrap()["linkquality"], 216);
+        // a later message updates it
+        c.process_message(IEEE, heartbeat(120));
+        assert_eq!(c.state(IEEE)["linkquality"], 120);
     }
 }
