@@ -2143,7 +2143,7 @@ dependencies = [
 
 [[package]]
 name = "zigbee2mqtt-rs"
-version = "0.6.3"
+version = "0.6.4"
 dependencies = [
  "anyhow",
  "axum",
@@ -2176,9 +2176,9 @@ dependencies = [
 
 [[package]]
 name = "zigbee2mqtt-rs-ezsp"
-version = "0.2.0"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "40b4e02ea6c38cd220f90c430d22fd74d8a44f96a5aac25e263a8d868a7d8733"
+checksum = "45ca7122c4ef7d94705f8168cfeffc1fe62e42b48afb05b13c8ee7fa410a971b"
 dependencies = [
  "thiserror",
  "tokio",
