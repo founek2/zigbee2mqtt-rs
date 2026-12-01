@@ -1,7 +1,9 @@
+# syntax=docker/dockerfile:1
 ARG RUST_VERSION=1.96
 
 # --- build: static binary --------------------------------------------------------------------
 FROM rust:${RUST_VERSION}-alpine AS build
+ARG RUST_VERSION
 RUN apk add --no-cache musl-dev binutils
 WORKDIR /src
 
@@ -11,18 +13,18 @@ ENV CARGO_PROFILE_RELEASE_LTO=true \
     CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1 \
     CARGO_PROFILE_RELEASE_STRIP=true
 
-# dependencies first (cached as long as Cargo.toml / Cargo.lock do not change)
-COPY Cargo.toml Cargo.lock ./
-RUN mkdir src && echo 'fn main() {}' > src/main.rs \
-    && cargo build --release --locked \
-    && rm -rf src target/release/deps/zigbee2mqtt_rs* target/release/zigbee2mqtt-rs
-
+# cargo registry and target/ live in BuildKit cache mounts that survive between builds: a
+# Cargo.toml / Cargo.lock change rebuilds only the crates that changed instead of all of them.
+# target/ is a cache mount, so the binary is copied out of it in the same step.
+COPY Cargo.toml Cargo.lock build.rs ./
 # device definitions (devices/<brand>/<device>.rhai) are bundled into the binary by build.rs
-COPY build.rs ./
 COPY devices devices
 COPY src src
 # fail unless fully static (static-pie, no shared library dependencies)
-RUN cargo build --release --locked \
+RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
+    --mount=type=cache,target=/usr/local/cargo/git,sharing=locked \
+    --mount=type=cache,target=/src/target,id=z2m-rs-target-${RUST_VERSION},sharing=locked \
+    cargo build --release --locked \
     && ! readelf -d target/release/zigbee2mqtt-rs | grep -q '(NEEDED)' \
     && cp target/release/zigbee2mqtt-rs /zigbee2mqtt-rs
 
