@@ -303,7 +303,12 @@ impl Bridge {
                     .iter()
                     .map(|b| {
                         let cluster = b["cluster"].as_u64().and_then(|c| u16::try_from(c).ok()).map_or_else(|| b["cluster"].to_string(), zcl::cluster_name);
-                        json!({"cluster": cluster, "target": {"type": "endpoint", "ieee_address": b["deviceIeeeAddress"], "endpoint": b["endpointID"]}})
+                        let target = if b["type"] == "group" {
+                            json!({"type": "group", "id": b["groupID"]})
+                        } else {
+                            json!({"type": "endpoint", "ieee_address": b["deviceIeeeAddress"], "endpoint": b["endpointID"]})
+                        };
+                        json!({"cluster": cluster, "target": target})
                     })
                     .collect();
                 let reportings: Vec<Json> = ep

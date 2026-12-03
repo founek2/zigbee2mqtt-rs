@@ -69,6 +69,39 @@ impl Controller {
         Ok(())
     }
 
+    /// Binds (or unbinds) `endpoint/cluster` of a device to a group and records it.
+    pub async fn bind_group(
+        &self,
+        ieee: &str,
+        endpoint: u8,
+        cluster: u16,
+        group: u16,
+        unbind: bool,
+    ) -> Result<()> {
+        let dev = self.device_snapshot(ieee)?;
+        let source = dev.ieee()?;
+        let zdo_cluster = if unbind {
+            zdo::cluster::UNBIND_REQ
+        } else {
+            zdo::cluster::BIND_REQ
+        };
+        let rsp = self
+            .zdo_request(dev.nwk_addr, zdo_cluster, |seq| {
+                zdo::bind_req_group(seq, source, endpoint, cluster, group)
+            })
+            .await?;
+        zdo::parse_status_rsp(&rsp).context(if unbind { "unbind" } else { "bind" })?;
+        let record = json!({"cluster": cluster, "type": "group", "groupID": group});
+        self.update_device(ieee, |d| {
+            let ep = d.endpoint_mut(endpoint);
+            ep.binds.retain(|b| *b != record);
+            if !unbind {
+                ep.binds.push(record);
+            }
+        });
+        Ok(())
+    }
+
     /// Clear_All_Bindings_req: removes the bindings of a device to `eui64s`
     /// (`0xffffffffffffffff` = all) and forgets them in the database.
     pub async fn clear_binds(&self, ieee: &str, eui64s: &[String]) -> Result<()> {

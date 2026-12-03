@@ -29,20 +29,21 @@ Unsupported requests get an error response (`Request '<name>' is not supported b
 | `device/ota_update/update` (`/downgrade`) | ✔  | ✅     |                                                                                                                                                                                        |
 | `device/ota_update/update/abort`          | ✔  | ✅     |                                                                                                                                                                                        |
 | `device/ota_update/schedule` (`/downgrade`), `unschedule` | ✔ | 🟡 | Accepted, but scheduled updates never start (not planned).                                                                                                              |
-| `device/bind`                             | ✔  | 🟡     | To a device endpoint or the coordinator; binding to a group is not supported (groups are not implemented). Reporting on the target is not set up after binding (zigbee2mqtt does). |
+| `device/bind` | ✔ | 🟡 | To a device endpoint, the coordinator or a group (name, ID or `default_bind_group`). Reporting on the target is not set up after binding (zigbee2mqtt does). |
 | `device/unbind`                           | ✔  | 🟡     | Like `bind`. Unbinding from the coordinator disables the configured reportings of the cluster unless `skip_disable_reporting`.                                                        |
 | `device/binds/clear`                      | ✔  | ✅     | ZDO Clear_All_Bindings_req (Zigbee R23, few devices support it).                                                                                                                       |
 | `device/reporting/configure`              | ✔  | ✅     | Binds the cluster to the coordinator first, like zigbee2mqtt.                                                                                                                          |
 | `device/reporting/read`                   | ✔  | ✅     | Updates `configured_reportings` from the device's answer. The response decoding is unit tested only (the simulator does not answer it).                                               |
-| `group/add`                               | ✔  | ❌     |                                                                                                                                                                                        |
-| `group/remove`                            | ✔  | ❌     |                                                                                                                                                                                        |
-| `group/rename`                            | ✔  | ❌     |                                                                                                                                                                                        |
-| `group/options`                           | ✔  | ❌     |                                                                                                                                                                                        |
-| `group/members/add`                       | ✔  | ❌     |                                                                                                                                                                                        |
-| `group/members/remove`                    | ✔  | ❌     |                                                                                                                                                                                        |
+| `group/add` | ✔ | ✅ | Name or `{friendly_name, id?}`; the lowest free ID unless one is given. Names are unique across devices and groups. |
+| `group/remove` | ✔ | ✅ | The members leave the group first (genGroups `remove`), `force` skips that. |
+| `group/rename` | ✔ | ✅ | `homeassistant_rename` is accepted (groups are not discovered by Home Assistant). |
+| `group/options` | ✔ | ✅ |  |
+| `group/members/add` | ✔ | ✅ | genGroups `add`; already being a member counts as success. `skip_disable_reporting` is ignored. |
+| `group/members/remove` | ✔ | ✅ | genGroups `remove`; not being a member counts as success. |
 | `touchlink/scan`                          | ✔  | ➖     |                                                                                                                                                                                        |
 | `touchlink/identify`                      | ✔  | ➖     |                                                                                                                                                                                        |
 | `touchlink/factory_reset`                 | ✔  | ➖     |                                                                                                                                                                                        |
+| `group/members/remove_all` |    | ✅ | genGroups `removeAll` on one endpoint (not used by the UI). |
 | `action`                                  | ✔  | ❌     | Dev console and the Philips Hue factory reset on the Touchlink page.                                                                                                                  |
 | `install_code/add`                        | ✔  | ❌     |                                                                                                                                                                                        |
 | `extension/save`, `extension/remove`      | ✔  | ➖     | JavaScript extensions; `bridge/extensions` is always `[]`.                                                                                                                             |
@@ -56,7 +57,7 @@ Unsupported requests get an error response (`Request '<name>' is not supported b
 | `<device>/get`, `<device>/get/<attr>`, `<device>/<ep>/get`  | ✔  | ✅     |                                                                                               |
 | `<device>` (state)                                          | ✔  | ✅     | Cached state, retained per device `retain`.                                                   |
 | `<device>/availability`                                     | ✔  | ✅     |                                                                                               |
-| `<group>/set`, `<group>/get`, `<group>` (state)             | ✔  | ❌     | Groups are not implemented.                                                                   |
+| `<group>/set`, `<group>/get`, `<group>` (state) | ✔ | 🟡 | Converted by the first member whose definition handles the key, sent as one multicast frame. Optimistic state like zigbee2mqtt's groups extension (`optimistic`, `off_state`; members take the group's state, brightness, color, color temperature and color mode). Device specific steps of converters (timers, database changes) are skipped for groups. No group availability, no scenes. |
 
 ## Published bridge topics
 
@@ -65,7 +66,7 @@ Unsupported requests get an error response (`Request '<name>' is not supported b
 | `bridge/state`       | ✔  | ✅     |                                                                                                                             |
 | `bridge/info`        | ✔  | 🟡     | `os.node_version` is `n/a`; `config_schema` is the zigbee2mqtt schema from `assets/`.                                        |
 | `bridge/devices`     | ✔  | 🟡     | Endpoint `scenes` is always `[]`, endpoint `name` is `null`.                                                                 |
-| `bridge/groups`      | ✔  | 🟡     | Always `[]` (groups are not implemented).                                                                                    |
+| `bridge/groups` | ✔ | 🟡 | Configured groups with their members; `scenes` is always `[]`. |
 | `bridge/definitions` | ✔  | 🟡     | Only the cluster subset known to zigbee2mqtt-rs (zigbee2mqtt publishes herdsman's full table).                               |
 | `bridge/extensions`  | ✔  | ➖     | Always `[]`.                                                                                                                |
 | `bridge/converters`  | ✔  | ➖     | Always `[]`.                                                                                                                |
@@ -79,6 +80,10 @@ Unsupported requests get an error response (`Request '<name>' is not supported b
   WebSocket: responses with `transaction`, `options` (immediate log level, `restart_required`, invalid
   settings rejected), `bridge/health`, `networkmap` (nodes, failed scans, graphviz), and the validation of the
   bind / reporting requests.
-* `src/adapter/znp/sim_tests.rs` sends bind / unbind, configure reporting and the LQI / routing table requests
-  as real ZNP frames to [`zigbee-sim`](https://crates.io/crates/zigbee-sim).
-* Not yet verified on hardware: `networkmap`, bind / unbind, `binds/clear`, `reporting/read`.
+* `src/adapter/znp/sim_tests.rs` sends bind / unbind (to devices and groups), configure reporting, the LQI /
+  routing table requests and group commands (multicast, optimistic state both ways) as real ZNP frames to
+  [`zigbee-sim`](https://crates.io/crates/zigbee-sim). The simulator does not implement genGroups, so joining a
+  group is checked only up to the device's (error) answer.
+* `tests/websocket_api.rs` also covers the group requests and `bridge/groups`.
+* Not yet verified on hardware: `networkmap`, bind / unbind, `binds/clear`, `reporting/read`, groups (EmberZNet
+  multicast is not covered by any test).

@@ -1,7 +1,7 @@
 # zigbee2mqtt-rs
 This is a Zigbee2mqtt written in Rust that uses the same WebSocket API and MQTT as the JavaScript version — the API that Home Assistant's integration uses. Replace the JavaScript Zigbee2mqtt with this version. This makes it possible to run everything on a single computer with 512 MB RAM, such as a Raspberry Pi Zero (since memory is so expensive nowadays). 
 
-The important thing is the small resource footprint: 2.6 MiB resident memory usage compared to 134.6 MiB for the reference implementation under the same workload. This is important for a small, always-on host running Home Assistant alongside everything else.
+The important thing is the small resource footprint: 5.8 MiB resident memory usage compared to 134.6 MiB for the reference implementation under the same workload. This is important for a small, always-on host running Home Assistant alongside everything else.
 
 The main concern when porting Z2M to Rust is losing the power of dynamic device converters. This has been addressed by using the dynamic Rhai scripting language. The converters (see [devices](./devices/)) can be easily ported 1:1 from the Zigbee Herdsman Converters JavaScript definitions ([zigbee-herdsman-converters](https://github.com/Koenkk/zigbee-herdsman-converters/tree/master)). The converter scripts are then compiled on startup (only those needed for paired devices) and mostly into native Rust, so they perform at their best. Custom functions defined in Rhai run via the Rhai engine, which has sufficient performance for this purpose.  
 
@@ -276,7 +276,7 @@ device(#{
 
 ### Not verified / known gaps
 * Per device hardware verification and porting gaps: [docs/devices.md](docs/devices.md).
-* Home Assistant: groups and scenes are not discovered (they are not managed here);
+* Home Assistant: groups and scenes are not discovered;
   definitions cannot override discovery payloads (herdsman's `meta.overrideHaDiscoveryPayload`). Discovery output was
   compared with zigbee2mqtt 2.14.3's extension for all bundled devices (identical), not yet with a live Home
   Assistant.
@@ -298,7 +298,7 @@ device(#{
 * Availability follows zigbee2mqtt's extension: settings (`availability: true` or the object, per device
   `availability: false | {timeout, ...}`), ping (genBasic `zclVersion` read) queue with retry, jitter and backoff /
   pause, offline timer for battery devices, state read after a reconnect / announce, rename moves the retained topic.
-  Published retained with QoS 1 like zigbee2mqtt. Not covered: group availability (groups are not implemented),
+  Published retained with QoS 1 like zigbee2mqtt. Not covered: group availability,
   applying changed settings without a restart.
 * Interview: herdsman's quirks (Lumi end devices, Tuya `TS*` / `_TZ*`) mark a partly failed interview as successful.
 * Configure steps are best effort (failures logged, device still marked configured).

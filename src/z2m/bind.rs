@@ -23,8 +23,23 @@ const CLUSTER_CANDIDATES: &[&str] = &[
     "msCO2",
 ];
 
-/// zigbee2mqtt's default bind group, not available here (groups are not implemented).
+/// zigbee2mqtt's default bind group (a group number, not a configured group).
 const DEFAULT_BIND_GROUP: &str = "default_bind_group";
+const DEFAULT_BIND_GROUP_ID: u16 = 901;
+
+/// What a cluster is bound to.
+enum Target {
+    Device {
+        ieee: String,
+        record: Box<DeviceRecord>,
+        name: String,
+        endpoint: u8,
+    },
+    Group {
+        id: u16,
+        name: String,
+    },
+}
 
 fn supports(dev: &DeviceRecord, endpoint: u8, cluster: u16, input: bool) -> bool {
     dev.endpoint(endpoint).is_some_and(|e| {
@@ -36,17 +51,19 @@ fn supports(dev: &DeviceRecord, endpoint: u8, cluster: u16, input: bool) -> bool
     })
 }
 
-/// zigbee2mqtt: a cluster is bound when the source has it and the target is the coordinator, or
-/// the target has the matching cluster on the other side.
+/// zigbee2mqtt: a cluster is bound when the source has it and the target is a group (`None`) or
+/// the coordinator, or the target endpoint has the matching cluster on the other side.
 fn should_bind(
     source: &DeviceRecord,
     source_ep: u8,
-    target: &DeviceRecord,
-    target_ep: u8,
+    target: Option<(&DeviceRecord, u8)>,
     cluster: u16,
 ) -> bool {
     let source_valid =
         supports(source, source_ep, cluster, true) || supports(source, source_ep, cluster, false);
+    let Some((target, target_ep)) = target else {
+        return source_valid;
+    };
     let any_cluster_valid = target.device_type == DeviceType::Coordinator;
     let matching = (supports(target, target_ep, cluster, true)
         && supports(source, source_ep, cluster, false))
@@ -114,29 +131,11 @@ impl Bridge {
             .ok_or_else(|| anyhow!("Source device '{from}' does not exist"))?;
         let source_name = c.friendly_name(&source_ieee);
         let to_text = text(to).ok_or_else(|| anyhow!("Invalid payload"))?;
-        if to.is_number() || to_text == DEFAULT_BIND_GROUP {
-            bail!("Binding to groups is not supported by zigbee2mqtt-rs yet");
-        }
-        let target_ieee = if to_text.eq_ignore_ascii_case("coordinator") {
-            c.devices()
-                .into_iter()
-                .find(DeviceRecord::is_coordinator)
-                .map(|d| d.ieee_addr)
-                .ok_or_else(|| anyhow!("Target device or group '{to_text}' does not exist"))?
-        } else {
-            c.resolve_device(&to_text)
-                .map_err(|_| anyhow!("Target device or group '{to_text}' does not exist"))?
-        };
-        let target = c
-            .device(&target_ieee)
-            .ok_or_else(|| anyhow!("Target device or group '{to_text}' does not exist"))?;
-        let target_name = if target.is_coordinator() {
-            "Coordinator".to_string()
-        } else {
-            c.friendly_name(&target_ieee)
-        };
         let source_ep = self.resolve_endpoint(&source, &source_name, p.get("from_endpoint"))?;
-        let target_ep = self.resolve_endpoint(&target, &target_name, p.get("to_endpoint"))?;
+        let target = self.bind_target(to, &to_text, p.get("to_endpoint"))?;
+        let target_name = match &target {
+            Target::Device { name, .. } | Target::Group { name, .. } => name.clone(),
+        };
         let requested: Vec<String> = match p.get("clusters").and_then(Json::as_array) {
             Some(list) => list.iter().filter_map(text).collect(),
             None => CLUSTER_CANDIDATES.iter().map(ToString::to_string).collect(),
@@ -151,20 +150,28 @@ impl Bridge {
                 failed.push(name.clone());
                 continue;
             };
-            if !should_bind(&source, source_ep, &target, target_ep, cluster) {
-                continue;
-            }
-            match c
-                .bind_endpoint(
-                    &source_ieee,
-                    source_ep,
-                    cluster,
-                    &target_ieee,
-                    target_ep,
-                    unbind,
-                )
-                .await
-            {
+            let result = match &target {
+                Target::Device {
+                    ieee,
+                    record,
+                    endpoint,
+                    ..
+                } => {
+                    if !should_bind(&source, source_ep, Some((record, *endpoint)), cluster) {
+                        continue;
+                    }
+                    c.bind_endpoint(&source_ieee, source_ep, cluster, ieee, *endpoint, unbind)
+                        .await
+                }
+                Target::Group { id, .. } => {
+                    if !should_bind(&source, source_ep, None, cluster) {
+                        continue;
+                    }
+                    c.bind_group(&source_ieee, source_ep, cluster, *id, unbind)
+                        .await
+                }
+            };
+            match result {
                 Ok(()) => {
                     tracing::info!(
                         "Successfully {} cluster '{name}' from '{source_name}' to '{target_name}'",
@@ -180,7 +187,9 @@ impl Bridge {
                 }
             }
         }
-        if unbind && target.is_coordinator() && !skip_disable_reporting {
+        let to_coordinator =
+            matches!(&target, Target::Device { record, .. } if record.is_coordinator());
+        if unbind && to_coordinator && !skip_disable_reporting {
             self.disable_reportings(&source_ieee, source_ep, &bound)
                 .await;
         }
@@ -199,6 +208,55 @@ impl Bridge {
             "clusters": bound,
             "failed": failed,
         }))
+    }
+
+    /// The target of a bind request: a group (its ID, name, or `default_bind_group`), the
+    /// coordinator or a device endpoint.
+    fn bind_target(&self, to: &Json, to_text: &str, to_endpoint: Option<&Json>) -> Result<Target> {
+        let c = &self.controller;
+        let missing = || anyhow!("Target device or group '{to_text}' does not exist");
+        if to_text == DEFAULT_BIND_GROUP {
+            return Ok(Target::Group {
+                id: DEFAULT_BIND_GROUP_ID,
+                name: DEFAULT_BIND_GROUP.into(),
+            });
+        }
+        // a number is a group ID, configured or not (zigbee2mqtt `group_number`)
+        if let Some(id) = to.as_u64() {
+            let id = u16::try_from(id).map_err(|_| missing())?;
+            return Ok(Target::Group {
+                id,
+                name: c.group_name(id),
+            });
+        }
+        let ieee = if to_text.eq_ignore_ascii_case("coordinator") {
+            c.devices()
+                .into_iter()
+                .find(DeviceRecord::is_coordinator)
+                .map(|d| d.ieee_addr)
+        } else {
+            c.resolve_device(to_text).ok()
+        };
+        let Some(ieee) = ieee else {
+            let id = c.resolve_group(to_text).map_err(|_| missing())?;
+            return Ok(Target::Group {
+                id,
+                name: c.group_name(id),
+            });
+        };
+        let record = c.device(&ieee).ok_or_else(missing)?;
+        let name = if record.is_coordinator() {
+            "Coordinator".to_string()
+        } else {
+            c.friendly_name(&ieee)
+        };
+        let endpoint = self.resolve_endpoint(&record, &name, to_endpoint)?;
+        Ok(Target::Device {
+            ieee,
+            record: Box::new(record),
+            name,
+            endpoint,
+        })
     }
 
     /// After unbinding from the coordinator: reports of the unbound clusters are not needed any
@@ -388,22 +446,28 @@ mod tests {
         let remote = device(DeviceType::EndDevice, &[0x0000], &[0x0006, 0x0008]);
         let bulb = device(DeviceType::Router, &[0x0006, 0x0300], &[]);
         let coordinator = device(DeviceType::Coordinator, &[], &[]);
+        let (bulb, coordinator) = (Some((&bulb, 1)), Some((&coordinator, 1)));
         assert!(
-            should_bind(&remote, 1, &bulb, 1, 0x0006),
+            should_bind(&remote, 1, bulb, 0x0006),
             "matching output -> input"
         );
         assert!(
-            !should_bind(&remote, 1, &bulb, 1, 0x0008),
+            !should_bind(&remote, 1, bulb, 0x0008),
             "target lacks the cluster"
         );
         assert!(
-            !should_bind(&remote, 1, &bulb, 1, 0x0300),
+            !should_bind(&remote, 1, bulb, 0x0300),
             "source lacks the cluster"
         );
         assert!(
-            should_bind(&remote, 1, &coordinator, 1, 0x0008),
+            should_bind(&remote, 1, coordinator, 0x0008),
             "any cluster to the coordinator"
         );
-        assert!(!should_bind(&remote, 1, &coordinator, 1, 0x0300));
+        assert!(!should_bind(&remote, 1, coordinator, 0x0300));
+        assert!(
+            should_bind(&remote, 1, None, 0x0008),
+            "any cluster of the source to a group"
+        );
+        assert!(!should_bind(&remote, 1, None, 0x0300));
     }
 }

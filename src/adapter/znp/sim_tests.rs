@@ -528,6 +528,15 @@ async fn group_commands_and_state() {
         Some(&serde_json::json!("OFF"))
     );
 
+    // a remote would be bound to the group like this (ZDO bind, group address mode)
+    c.bind_group(&ieee, 1, 0x0006, id, false).await.unwrap();
+    let binds = c.device(&ieee).unwrap().endpoints["1"].binds.clone();
+    assert!(
+        binds.contains(&serde_json::json!({"cluster": 6, "type": "group", "groupID": id})),
+        "{binds:?}"
+    );
+    c.bind_group(&ieee, 1, 0x0006, id, true).await.unwrap();
+
     // without members there is no converter
     c.remove_group(id, true).await.unwrap();
     assert!(c.groups().is_empty());

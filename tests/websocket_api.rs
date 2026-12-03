@@ -685,6 +685,25 @@ async fn groups_like_zigbee2mqtt() {
     .await;
     assert_eq!(r["status"], "error");
 
+    // binding to a group: resolved by name or ID, sending needs a coordinator
+    let r = request(
+        &mut ws,
+        "device/bind",
+        json!({"from": "plug", "to": "living", "clusters": ["genOnOff"]}),
+    )
+    .await;
+    assert_eq!(r["error"], "Failed to bind");
+    let r = request(
+        &mut ws,
+        "device/bind",
+        json!({"from": "plug", "to": "nowhere"}),
+    )
+    .await;
+    assert_eq!(
+        r["error"],
+        "Target device or group 'nowhere' does not exist"
+    );
+
     // removing a group with members asks them to leave first, `force` skips that
     let r = request(&mut ws, "group/remove", json!({"id": "living"})).await;
     assert_eq!(r["status"], "error");

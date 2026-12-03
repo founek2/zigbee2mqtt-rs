@@ -200,6 +200,17 @@ pub fn parse_rtg_rsp(data: &[u8]) -> Result<TablePage<Route>> {
     Ok((total, entries))
 }
 
+/// Bind `src_ieee:src_ep/cluster` to a group (16-bit group address mode).
+pub fn bind_req_group(seq: u8, src_ieee: Ieee, src_ep: u8, cluster: u16, group: u16) -> Vec<u8> {
+    let mut v = vec![seq];
+    v.extend_from_slice(&src_ieee.0.to_le_bytes());
+    v.push(src_ep);
+    v.extend_from_slice(&cluster.to_le_bytes());
+    v.push(0x01); // group address mode
+    v.extend_from_slice(&group.to_le_bytes());
+    v
+}
+
 pub fn mgmt_leave_req(seq: u8, ieee: Ieee, rejoin: bool) -> Vec<u8> {
     let mut v = vec![seq];
     v.extend_from_slice(&ieee.0.to_le_bytes());
@@ -380,6 +391,14 @@ mod tests {
             }]
         );
         assert_eq!(r[0].status_name(), "ACTIVE");
+    }
+
+    #[test]
+    fn bind_to_group() {
+        assert_eq!(
+            bind_req_group(1, Ieee(0x0102_0304_0506_0708), 1, 0x0006, 0x0384),
+            [1, 8, 7, 6, 5, 4, 3, 2, 1, 1, 0x06, 0x00, 0x01, 0x84, 0x03]
+        );
     }
 
     #[test]
