@@ -9,7 +9,7 @@ use serde_json::{Value as Json, json};
 use super::{DataSettings, Ota, Source, UpdateState};
 use crate::devices::{Action, ZclAction};
 use crate::services::DeviceIo;
-use crate::util::now_ms;
+use crate::util::{FileWrite, now_ms};
 
 /// A request payload field that is set (not `null`).
 fn field<'a>(payload: &'a Json, key: &str) -> Option<&'a Json> {
@@ -73,7 +73,9 @@ impl<C: DeviceIo> Ota<C> {
             "update" if abort => bail!("No OTA in progress to abort for device '{device_name}'"),
             "update" => {
                 let source = Source {
-                    url: self.update_source(ieee, payload, supports_ota, &device_name)?,
+                    url: self
+                        .update_source(ieee, payload, supports_ota, &device_name)
+                        .await?,
                     downgrade,
                 };
                 self.handle_update(ieee, id, &device_name, &source, self.data_settings(payload))
@@ -153,7 +155,7 @@ impl<C: DeviceIo> Ota<C> {
 
     /// Where the image of an update comes from: an uploaded image (`hex`, saved below
     /// `<data>/ota`), an index / image `url`, or the zigbee-OTA index (`None`).
-    fn update_source(
+    async fn update_source(
         &self,
         ieee: &str,
         payload: &Json,
@@ -170,13 +172,14 @@ impl<C: DeviceIo> Ota<C> {
                 .and_then(Json::as_str)
                 .map_or_else(|| format!("{ieee}_{}", now_ms()), String::from);
             let dir = self.data_dir.join("ota");
-            std::fs::create_dir_all(&dir)?;
+            tokio::fs::create_dir_all(&dir).await?;
             let path = dir.join(
                 Path::new(&file_name)
                     .file_name()
                     .ok_or_else(|| anyhow!("invalid file_name"))?,
             );
-            std::fs::write(&path, hex::decode(data).context("invalid hex data")?)?;
+            let image = hex::decode(data).context("invalid hex data")?;
+            FileWrite::new(path.clone(), image).write_async().await?;
             return Ok(Some(path.to_string_lossy().into_owned()));
         }
         if let Some(url) = field(payload, "url").and_then(Json::as_str) {

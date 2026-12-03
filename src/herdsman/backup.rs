@@ -24,7 +24,11 @@ impl Controller {
             return;
         };
         let path = self.backup_file();
-        match adapter.backup().await.and_then(|b| b.save(&path)) {
+        let written = match adapter.backup().await.and_then(|b| b.file(&path)) {
+            Ok(file) => file.write_async().await.map_err(anyhow::Error::from),
+            Err(e) => Err(e),
+        };
+        match written {
             Ok(()) => tracing::info!("Coordinator backup written to {}", path.display()),
             Err(e) => tracing::error!("Failed to write coordinator backup: {e:#}"),
         }

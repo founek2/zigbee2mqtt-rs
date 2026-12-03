@@ -84,6 +84,8 @@ pub struct Controller {
     data_dir: std::path::PathBuf,
     /// Held while [`Controller::persist`] writes.
     persisting: tokio::sync::Mutex<()>,
+    /// Woken by every configuration change, so it is written right away.
+    config_changed: Arc<tokio::sync::Notify>,
 }
 
 impl Controller {
@@ -92,10 +94,12 @@ impl Controller {
         adapter: Option<Box<dyn Adapter>>,
         network: NetworkInfo,
         registry: Registry,
-        config: Config,
+        mut config: Config,
         mut db: Database,
         data_dir: &Path,
     ) -> Self {
+        let config_changed = Arc::new(tokio::sync::Notify::new());
+        config.notify_changes(config_changed.clone());
         if !db.devices().iter().any(DeviceRecord::is_coordinator) {
             db.add(DeviceRecord {
                 id: db.next_id(),
@@ -131,6 +135,7 @@ impl Controller {
             timers: Timers::default(),
             data_dir: data_dir.to_path_buf(),
             persisting: tokio::sync::Mutex::new(()),
+            config_changed,
         }
     }
 

@@ -13,6 +13,7 @@ use crate::devices::registry::index::{
     CachedEntry, CachedFile, IndexCache, ScriptRef, build_id, file_stamp,
 };
 use crate::devices::{DeviceStore, script};
+use crate::util::FileWrite;
 
 /// Device definitions compiled into the binary from `devices/` (see `build.rs`).
 pub mod bundled {
@@ -266,11 +267,9 @@ fn write_cache(cache: &Path, build: String, indexed: &[(ScriptRef, Source, Cache
         build,
         files: indexed.iter().map(|(_, _, f)| f).collect(),
     };
-    let tmp = cache.with_extension("json.tmp");
     if let Err(e) = serde_json::to_vec(&out)
         .map_err(anyhow::Error::from)
-        .and_then(|b| Ok(std::fs::write(&tmp, b)?))
-        .and_then(|()| Ok(std::fs::rename(&tmp, cache)?))
+        .and_then(|b| Ok(FileWrite::new(cache.to_path_buf(), b).write()?))
     {
         tracing::warn!("Could not write {}: {e:#}", cache.display());
     }

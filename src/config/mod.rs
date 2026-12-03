@@ -4,9 +4,13 @@
 //! e.g. after a device rename); typed settings are derived from it.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use anyhow::{Context, Result, bail};
 use serde_json::{Map, Value as Json, json};
+use tokio::sync::Notify;
+
+use crate::util::FileWrite;
 
 mod network;
 mod settings;
@@ -41,10 +45,14 @@ pub fn validate_friendly_name(name: &str) -> Result<()> {
     Ok(())
 }
 
+/// `configuration.yaml`. Changes are written back by the controller's persistence
+/// ([`Config::take_dirty`]); `on_change` wakes it, so a change is written right away.
 pub struct Config {
     path: PathBuf,
     raw: serde_yaml::Value,
     pub settings: Settings,
+    dirty: bool,
+    on_change: Option<Arc<Notify>>,
 }
 
 impl Config {
@@ -64,12 +72,46 @@ impl Config {
             path: path.to_path_buf(),
             raw,
             settings,
+            dirty: false,
+            on_change: None,
         })
     }
 
-    fn save(&mut self) -> Result<()> {
+    /// Re-derives the settings from the changed document and marks it to be written.
+    fn changed(&mut self) -> Result<()> {
         self.settings = settings_of(&self.raw, &self.path)?;
-        std::fs::write(&self.path, serde_yaml::to_string(&self.raw)?)?;
+        self.dirty = true;
+        if let Some(n) = &self.on_change {
+            n.notify_one();
+        }
+        Ok(())
+    }
+
+    /// Wakes `notify` on every change (the controller's persistence).
+    pub fn notify_changes(&mut self, notify: Arc<Notify>) {
+        self.on_change = Some(notify);
+    }
+
+    /// The file to write when the configuration changed since the last call, and clears the
+    /// dirty flag. Call [`Config::mark_dirty`] when writing it fails.
+    pub fn take_dirty(&mut self) -> Result<Vec<FileWrite>> {
+        if !std::mem::take(&mut self.dirty) {
+            return Ok(vec![]);
+        }
+        let yaml = serde_yaml::to_string(&self.raw)?;
+        Ok(vec![FileWrite::new(self.path.clone(), yaml)])
+    }
+
+    pub fn mark_dirty(&mut self) {
+        self.dirty = true;
+    }
+
+    /// Writes pending changes now (startup, tests).
+    pub fn write_now(&mut self) -> Result<()> {
+        for f in self.take_dirty()? {
+            f.write()
+                .with_context(|| format!("writing {}", f.path().display()))?;
+        }
         Ok(())
     }
 
@@ -116,7 +158,7 @@ impl Config {
         let mut entry = serde_yaml::Mapping::new();
         entry.insert("friendly_name".into(), ieee.into());
         devices.insert(ieee.into(), serde_yaml::Value::Mapping(entry));
-        self.save()
+        self.changed()
     }
 
     /// Whether a device (other than `except`) or group already uses `name`.
@@ -143,7 +185,7 @@ impl Config {
         if let Some(m) = entry.as_mapping_mut() {
             m.insert("friendly_name".into(), to.into());
         }
-        self.save()
+        self.changed()
     }
 
     pub fn set_device_options(&mut self, ieee: &str, options: &Map<String, Json>) -> Result<()> {
@@ -160,7 +202,7 @@ impl Config {
                 }
             }
         }
-        self.save()
+        self.changed()
     }
 
     pub fn group(&self, id: u16) -> GroupSettings {
@@ -206,7 +248,7 @@ impl Config {
         entry.insert("friendly_name".into(), name.into());
         self.section("groups")
             .insert(id.to_string().into(), serde_yaml::Value::Mapping(entry));
-        self.save()?;
+        self.changed()?;
         Ok(id)
     }
 
@@ -235,17 +277,17 @@ impl Config {
                 }
             }
         }
-        self.save()
+        self.changed()
     }
 
     pub fn remove_group(&mut self, id: u16) -> Result<()> {
         self.section("groups").remove(id.to_string());
-        self.save()
+        self.changed()
     }
 
     pub fn remove_device(&mut self, ieee: &str) -> Result<()> {
         self.section("devices").remove(ieee);
-        self.save()
+        self.changed()
     }
 
     /// `bridge/request/options`: merges `options` into the settings (`null` removes a key) and
@@ -263,7 +305,7 @@ impl Config {
         if changed.is_empty() {
             return Ok(changed);
         }
-        if let Err(e) = self.save() {
+        if let Err(e) = self.changed() {
             self.raw = before;
             self.settings = settings_of(&self.raw, &self.path)?;
             return Err(e.context("invalid options"));
@@ -406,6 +448,8 @@ mod tests {
             c.settings.mqtt.server, "mqtt://a",
             "untouched settings survive"
         );
+        assert!(c.dirty, "written by the controller's persistence");
+        c.write_now().unwrap();
         let saved = Config::load(&c.path).unwrap();
         assert_eq!(saved.settings.advanced.log_level, "debug");
         // null removes a key
@@ -436,6 +480,7 @@ mod tests {
         assert!(!c.group(1).optimistic());
         c.remove_group(1).unwrap();
         assert_eq!(c.resolve_group("living"), None);
+        c.write_now().unwrap();
         let saved = Config::load(&c.path).unwrap();
         assert_eq!(saved.group_name(5), "cooking");
     }
@@ -446,6 +491,7 @@ mod tests {
         let options = json!({"advanced": {"channel": "eleven"}});
         assert!(c.apply_options(options.as_object().unwrap()).is_err());
         assert_eq!(c.settings.advanced.channel, 15);
+        assert!(!c.dirty, "nothing to write");
         assert_eq!(Config::load(&c.path).unwrap().settings.advanced.channel, 15);
     }
 

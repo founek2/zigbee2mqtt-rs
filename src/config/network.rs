@@ -7,6 +7,7 @@ use anyhow::{Context, Result, bail};
 use serde_json::Value as Json;
 
 use super::{Config, Settings};
+use crate::util::FileWrite;
 
 /// Network parameters taken from `advanced`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -58,7 +59,9 @@ impl Config {
                     }
                 }
             }
-            self.save()?;
+            // before the network is formed with them
+            self.changed()?;
+            self.write_now()?;
             tracing::info!(
                 "Generated new network parameters ({}) and saved them",
                 names.join(", ")
@@ -147,7 +150,8 @@ fn write_ref(file: &Path, key: &str, value: serde_yaml::Value) -> Result<()> {
         .as_mapping_mut()
         .with_context(|| format!("{} is not a YAML mapping", file.display()))?;
     map.insert(key.into(), value);
-    std::fs::write(file, serde_yaml::to_string(&doc)?)
+    FileWrite::new(file.to_path_buf(), serde_yaml::to_string(&doc)?)
+        .write()
         .with_context(|| format!("writing {}", file.display()))
 }
 

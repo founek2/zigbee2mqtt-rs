@@ -1,67 +1,111 @@
-//! Writing `state.json`, `state-v2.json` and `database.db`.
+//! Writing `configuration.yaml`, `state.json`, `state-v2.json` and `database.db`.
 
 use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::{Context, Result};
 
-use super::Controller;
+use super::{Controller, Inner};
 use crate::util::FileWrite;
 
+/// What [`Controller::persist`] writes.
+#[derive(Clone, Copy)]
+enum Store {
+    Config,
+    State,
+    Database,
+}
+
+impl Store {
+    const ALL: [Self; 3] = [Self::Config, Self::State, Self::Database];
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Config => "configuration",
+            Self::State => "state",
+            Self::Database => "database",
+        }
+    }
+
+    fn take_dirty(self, inner: &mut Inner) -> Result<Vec<FileWrite>> {
+        match self {
+            Self::Config => inner.config.take_dirty(),
+            Self::State => inner.states.take_dirty(),
+            Self::Database => inner.db.take_dirty(),
+        }
+    }
+
+    fn mark_dirty(self, inner: &mut Inner) {
+        match self {
+            Self::Config => inner.config.mark_dirty(),
+            Self::State => inner.states.mark_dirty(),
+            Self::Database => inner.db.mark_dirty(),
+        }
+    }
+}
+
 impl Controller {
-    /// Persists state and database periodically.
+    /// Persists every 10 s, and right away when the configuration changed.
     pub fn spawn_persistence(self: &Arc<Self>) {
         let this = self.clone();
         tokio::spawn(async move {
             let mut tick = tokio::time::interval(Duration::from_secs(10));
             loop {
-                tick.tick().await;
+                tokio::select! {
+                    _ = tick.tick() => {}
+                    () = this.config_changed.notified() => {}
+                }
                 this.persist().await;
             }
         });
     }
 
-    /// Writes state and database when they changed. They are serialised under the lock, then
-    /// written on Tokio's blocking pool: file I/O would stall the single runtime thread.
-    /// A failed write marks them dirty again, so the next call retries.
+    /// Writes the configuration, state and database when they changed. They are serialised under
+    /// the lock, then written on Tokio's blocking pool: file I/O would stall the single runtime
+    /// thread. A failed write marks them dirty again, so the next call retries.
     pub async fn persist(&self) {
         // two calls must not write the same files concurrently, or an older snapshot could
         // replace a newer one
         let _writing = self.persisting.lock().await;
-        let (states, db) = {
+        let pending = {
             let mut inner = self.lock();
-            (inner.states.take_dirty(), inner.db.take_dirty())
+            Store::ALL.map(|store| (store, store.take_dirty(&mut inner)))
         };
-        if matches!((&states, &db), (Ok(s), Ok(d)) if s.is_empty() && d.is_empty()) {
+        if pending
+            .iter()
+            .all(|(_, files)| files.as_ref().is_ok_and(Vec::is_empty))
+        {
             return;
         }
-        let written = tokio::task::spawn_blocking(move || {
-            (write_files("state", states), write_files("database", db))
+        let failed = tokio::task::spawn_blocking(move || {
+            pending
+                .into_iter()
+                .filter(|(store, files)| !write_files(store.name(), files))
+                .map(|(store, _)| store)
+                .collect::<Vec<_>>()
         })
-        .await;
-        let (states_ok, db_ok) = written.unwrap_or_else(|e| {
-            tracing::error!("Failed to write state and database: {e}");
-            (false, false)
+        .await
+        .unwrap_or_else(|e| {
+            tracing::error!("Failed to write configuration, state and database: {e}");
+            Store::ALL.to_vec()
         });
-        if !(states_ok && db_ok) {
+        if !failed.is_empty() {
             let mut inner = self.lock();
-            if !states_ok {
-                inner.states.mark_dirty();
-            }
-            if !db_ok {
-                inner.db.mark_dirty();
+            for store in failed {
+                store.mark_dirty(&mut inner);
             }
         }
     }
 }
 
 /// Writes `files`, logging what failed. False when any of them could not be serialised or written.
-fn write_files(what: &str, files: Result<Vec<FileWrite>>) -> bool {
-    let written = files.and_then(|files| {
-        files
+fn write_files(what: &str, files: &Result<Vec<FileWrite>>) -> bool {
+    let written = match files {
+        Ok(files) => files
             .iter()
-            .try_for_each(|f| f.write().with_context(|| f.path().display().to_string()))
-    });
+            .try_for_each(|f| f.write().with_context(|| f.path().display().to_string())),
+        Err(e) => Err(anyhow::anyhow!("{e:#}")),
+    };
     if let Err(e) = &written {
         tracing::error!("Failed to write {what}: {e:#}");
     }
@@ -116,6 +160,25 @@ mod tests {
         let db = std::fs::read_to_string(dir.join("database.db")).unwrap();
         assert!(db.contains("\"type\":\"Coordinator\""), "{db}");
         assert!(c.lock().db.take_dirty().is_ok_and(|f| f.is_empty()));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[tokio::test]
+    async fn a_configuration_change_wakes_the_persistence_and_is_written() {
+        let dir = std::env::temp_dir().join(format!("z2m-rs-persist-cfg-{}", std::process::id()));
+        let c = controller(&dir);
+        let options = serde_json::json!({"advanced": {"log_level": "debug"}});
+        c.lock()
+            .config
+            .apply_options(options.as_object().unwrap())
+            .unwrap();
+        tokio::time::timeout(Duration::from_secs(1), c.config_changed.notified())
+            .await
+            .expect("the persistence is woken");
+        c.persist().await;
+        let yaml = std::fs::read_to_string(dir.join("configuration.yaml")).unwrap();
+        assert!(yaml.contains("log_level: debug"), "{yaml}");
+        assert!(!dir.join("configuration.yaml.tmp").exists());
         let _ = std::fs::remove_dir_all(dir);
     }
 }

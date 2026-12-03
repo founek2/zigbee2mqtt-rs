@@ -13,6 +13,8 @@ use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
 
+use crate::util::FileWrite;
+
 /// herdsman's ember adapter ignores backups made by older EZSP versions.
 const OLDEST_SUPPORTED_EZSP_VERSION: u8 = 12;
 
@@ -228,7 +230,8 @@ impl CoordinatorBackup {
         }
     }
 
-    pub fn save(&self, path: &Path) -> Result<()> {
+    /// The backup as the `coordinator_backup.json` file at `path`.
+    pub fn file(&self, path: &Path) -> Result<FileWrite> {
         let date = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
         let (internal, specific) = match &self.stack {
             StackBackup::Ezsp {
@@ -266,10 +269,10 @@ impl CoordinatorBackup {
             },
             devices: self.devices.iter().map(BackupDevice::unified).collect(),
         };
-        let tmp = path.with_extension("json.tmp");
-        std::fs::write(&tmp, serde_json::to_string_pretty(&u)?)?;
-        std::fs::rename(&tmp, path)?;
-        Ok(())
+        Ok(FileWrite::new(
+            path.to_path_buf(),
+            serde_json::to_string_pretty(&u)?,
+        ))
     }
 
     /// herdsman ember: the backup is used for restoring only if it matches the configuration.
@@ -339,7 +342,7 @@ mod tests {
             ..network.clone()
         }));
 
-        b.save(&path).unwrap();
+        b.file(&path).unwrap().write().unwrap();
         assert_eq!(CoordinatorBackup::load(&path).unwrap().unwrap(), b);
         std::fs::remove_dir_all(&dir).ok();
     }
@@ -395,7 +398,7 @@ mod tests {
         );
         assert_eq!(b.devices[0].ieee_addr(), "0x00124b0022222222");
         assert!(CoordinatorBackup::load_ezsp(&path).unwrap().is_none());
-        b.save(&path).unwrap();
+        b.file(&path).unwrap().write().unwrap();
         assert_eq!(CoordinatorBackup::load(&path).unwrap().unwrap(), b);
         std::fs::remove_dir_all(&dir).ok();
     }

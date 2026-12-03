@@ -86,7 +86,7 @@ async fn commissions_a_new_network_and_backs_it_up() {
     );
 
     // the backup written after forming round-trips through the file format
-    backup.save(&backup_path).unwrap();
+    backup.file(&backup_path).unwrap().write().unwrap();
     let loaded = CoordinatorBackup::load(&backup_path).unwrap().unwrap();
     assert_eq!(loaded.network_key, backup.network_key);
     assert_eq!(loaded.extended_pan_id, backup.extended_pan_id);
@@ -128,7 +128,14 @@ async fn restores_the_network_from_the_backup() {
     let backup_path = dir.join("coordinator_backup.json");
     let old = znp(vec![]);
     let (adapter, _events) = start(&old, config(), &backup_path).await;
-    adapter.backup().await.unwrap().save(&backup_path).unwrap();
+    adapter
+        .backup()
+        .await
+        .unwrap()
+        .file(&backup_path)
+        .unwrap()
+        .write()
+        .unwrap();
     let old_network = old.snapshot().network.unwrap();
 
     let new = simulator(SimNcp::Znp { product: 1 }, 0x0012_4b00_9999_0000, vec![]);

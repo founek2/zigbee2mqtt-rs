@@ -147,7 +147,7 @@ async fn different_pan_with_matching_backup_restores() {
         },
         devices: vec![],
     };
-    backup.save(&path).unwrap();
+    backup.file(&path).unwrap().write().unwrap();
     let (a, _) = start(&sim, config(), &path).await;
     assert_eq!(a.start_result, StartResult::Restored);
     let formed = sim.snapshot().network.unwrap();
