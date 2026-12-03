@@ -60,6 +60,7 @@ tracing-subscriber = { version = "0.3.23", features = ["env-filter", "parking_lo
 ureq = "3.5.2"
 zigbee-znp = "0.4.0"
 parking_lot = "0.12.5"
+socket2 = "0.6.5"
 
 [dev-dependencies]
 # paused clock for timer tests

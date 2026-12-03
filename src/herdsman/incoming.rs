@@ -70,6 +70,10 @@ impl Controller {
             }
             AdapterEvent::DeviceLeft { ieee } => self.on_device_left(&ieee.to_string()),
             AdapterEvent::NetworkDown => tracing::error!("Adapter reports network down"),
+            AdapterEvent::Disconnected { reason } => {
+                tracing::error!("Adapter disconnected: {reason}");
+                self.emit(ControllerEvent::AdapterDisconnected { reason });
+            }
         }
     }
 

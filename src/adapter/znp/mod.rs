@@ -313,9 +313,10 @@ async fn event_loop(
     while let Some(event) = znp_events.recv().await {
         match event {
             ZnpEvent::Indication(i) => forward(i, &events).await,
-            ZnpEvent::Down(why) => {
-                tracing::error!("Adapter error: {why}");
-                let _ = events.send(AdapterEvent::NetworkDown).await;
+            // the port is down for good: every later request fails
+            ZnpEvent::Down(reason) => {
+                let _ = events.send(AdapterEvent::Disconnected { reason }).await;
+                return;
             }
         }
     }

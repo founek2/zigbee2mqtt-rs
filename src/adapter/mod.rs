@@ -70,7 +70,13 @@ pub enum AdapterEvent {
     DeviceLeft {
         ieee: Ieee,
     },
+    /// The coordinator's stack reports the network down; the port still works.
     NetworkDown,
+    /// The port is gone (serial device unplugged, TCP connection closed): nothing more will
+    /// arrive and every request fails. The adapter sends it once and stops.
+    Disconnected {
+        reason: String,
+    },
 }
 
 /// The running network, as published in `bridge/info`.

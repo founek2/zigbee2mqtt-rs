@@ -14,7 +14,7 @@ use rsezsp::transport::Transport;
 use rsezsp::types::aps::UnicastType;
 use rsezsp::types::network::DeviceUpdate;
 use rsezsp::types::security::{SecurityKey, SecurityKeyType, SecurityManFlags};
-use rsezsp::{Eui64, Ncp, NodeId};
+use rsezsp::{Eui64, EzspError, Ncp, NodeId};
 use tokio::sync::mpsc;
 
 use super::Request;
@@ -42,8 +42,9 @@ pub(super) async fn actor<T: Transport + 'static>(
             ready = ncp.wait_readable() => match ready {
                 Ok(()) => None,
                 Err(e) => {
-                    tracing::error!("Adapter error: {e}");
-                    let _ = events.send(AdapterEvent::NetworkDown).await;
+                    if disconnected(&e, &events).await {
+                        return;
+                    }
                     tokio::time::sleep(Duration::from_secs(1)).await;
                     continue;
                 }
@@ -64,12 +65,27 @@ pub(super) async fn actor<T: Transport + 'static>(
                 }
             }
             Err(e) => {
-                tracing::error!("Adapter error: {e}");
-                let _ = events.send(AdapterEvent::NetworkDown).await;
+                if disconnected(&e, &events).await {
+                    return;
+                }
                 tokio::time::sleep(Duration::from_secs(1)).await;
             }
         }
     }
+}
+
+/// Reports an NCP error. A lost port (`Transport`, `NotConnected`) is final: it sends
+/// [`AdapterEvent::Disconnected`] and returns true, so the actor stops. Other errors (ASH
+/// framing, timeouts) may pass, the actor goes on.
+async fn disconnected(e: &EzspError, events: &mpsc::Sender<AdapterEvent>) -> bool {
+    if matches!(e, EzspError::Transport { .. } | EzspError::NotConnected) {
+        let reason = e.to_string();
+        let _ = events.send(AdapterEvent::Disconnected { reason }).await;
+        return true;
+    }
+    tracing::error!("Adapter error: {e}");
+    let _ = events.send(AdapterEvent::NetworkDown).await;
+    false
 }
 
 fn next_tag() -> u16 {
@@ -356,5 +372,30 @@ mod tests {
             r.written.lock().len() > before,
             "the frame must be acknowledged"
         );
+    }
+
+    #[tokio::test]
+    async fn a_closed_port_is_reported_once_and_stops_the_actor() {
+        let Running {
+            to_ncp,
+            mut events,
+            _requests,
+            ..
+        } = running().await;
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        // the serial device / TCP connection goes away
+        drop(to_ncp);
+        let event = tokio::time::timeout(Duration::from_secs(1), events.recv())
+            .await
+            .expect("reported")
+            .expect("open");
+        assert!(
+            matches!(&event, AdapterEvent::Disconnected { reason } if reason.contains("closed")),
+            "{event:?}"
+        );
+        let after = tokio::time::timeout(Duration::from_secs(2), events.recv())
+            .await
+            .expect("the actor stopped");
+        assert!(after.is_none(), "nothing after the disconnect: {after:?}");
     }
 }

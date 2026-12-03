@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use tokio::sync::mpsc;
 use tracing_subscriber::Layer;
 use tracing_subscriber::layer::SubscriberExt;
@@ -46,24 +46,49 @@ impl Default for Options {
     }
 }
 
+/// Why the program stops.
+enum Stop {
+    /// Ctrl+C / SIGTERM.
+    Signal,
+    /// `bridge/request/restart`.
+    Restart,
+    /// The coordinator's port is gone.
+    AdapterDisconnected(String),
+}
+
 /// Runs until Ctrl+C / SIGTERM. `bridge/request/restart` stops cleanly and starts the program
-/// again in place (same arguments), like zigbee2mqtt's restart.
+/// again in place (same arguments), like zigbee2mqtt's restart. A lost adapter stops the
+/// program with an error, like zigbee2mqtt, so its supervisor (systemd, Docker) restarts it.
 pub async fn run(options: Options) -> Result<()> {
     let app = App::build(options).await?;
     let restart = app.bridge.restart_requested();
+    let mut events = app.controller.subscribe();
     let running = app.start().await;
-    let restarting = tokio::select! {
+    let stop = tokio::select! {
         r = shutdown_signal() => {
             r?;
-            false
+            Stop::Signal
         }
-        () = restart.notified() => true,
+        () = restart.notified() => Stop::Restart,
+        reason = adapter_disconnected(&mut events) => Stop::AdapterDisconnected(reason),
     };
-    running.stop().await;
-    if restarting {
-        return Err(restart_in_place());
+    let adapter_alive = !matches!(stop, Stop::AdapterDisconnected(_));
+    running.stop(adapter_alive).await;
+    match stop {
+        Stop::Signal => Ok(()),
+        Stop::Restart => Err(restart_in_place()),
+        Stop::AdapterDisconnected(reason) => bail!("Adapter disconnected, stopping ({reason})"),
     }
-    Ok(())
+}
+
+/// Waits for [`ControllerEvent::AdapterDisconnected`].
+async fn adapter_disconnected(events: &mut mpsc::UnboundedReceiver<ControllerEvent>) -> String {
+    while let Some(event) = events.recv().await {
+        if let ControllerEvent::AdapterDisconnected { reason } = event {
+            return reason;
+        }
+    }
+    std::future::pending().await
 }
 
 /// Replaces the process with a new instance of the program (returns only on failure).
@@ -242,11 +267,12 @@ impl App {
 }
 
 impl Running {
-    /// Publishes the bridge offline, backs up the coordinator and persists the state.
-    async fn stop(self) {
+    /// Publishes the bridge offline, backs up the coordinator (unless its port is gone) and
+    /// persists the state.
+    async fn stop(self, adapter_alive: bool) {
         tracing::info!("Stopping zigbee2mqtt-rs");
         self.bridge.publish_state(false);
-        if self.controller.adapter().is_some() {
+        if adapter_alive && self.controller.adapter().is_some() {
             self.controller.write_coordinator_backup().await;
         }
         self.controller.persist().await;

@@ -1,7 +1,7 @@
 # zigbee2mqtt-rs
 This is a Zigbee2mqtt written in Rust that uses the same WebSocket API and MQTT as the JavaScript version — the API that Home Assistant's integration uses. Replace the JavaScript Zigbee2mqtt with this version. This makes it possible to run everything on a single computer with 512 MB RAM, such as a Raspberry Pi Zero (since memory is so expensive nowadays). 
 
-The important thing is the small resource footprint: 5.8 MiB resident memory usage compared to 134.6 MiB for the reference implementation under the same workload. This is important for a small, always-on host running Home Assistant alongside everything else.
+The important thing is the small resource footprint: 4 MiB resident memory usage compared to 134.6 MiB for the reference implementation under the same workload. This is important for a small, always-on host running Home Assistant alongside everything else.
 
 The main concern when porting Z2M to Rust is losing the power of dynamic device converters. This has been addressed by using the dynamic Rhai scripting language. The converters (see [devices](./devices/)) can be easily ported 1:1 from the Zigbee Herdsman Converters JavaScript definitions ([zigbee-herdsman-converters](https://github.com/Koenkk/zigbee-herdsman-converters/tree/master)). The converter scripts are then compiled on startup (only those needed for paired devices) and mostly into native Rust, so they perform at their best. Custom functions defined in Rhai run via the Rhai engine, which has sufficient performance for this purpose.  
 

@@ -150,7 +150,10 @@ impl Bridge {
                 from: friendly_name,
                 ..
             } => self.bus.publish(&friendly_name, String::new(), true),
-            ControllerEvent::DeviceAnnounced { .. } | ControllerEvent::OtaCommand { .. } => {}
+            // the app stops on it
+            ControllerEvent::DeviceAnnounced { .. }
+            | ControllerEvent::OtaCommand { .. }
+            | ControllerEvent::AdapterDisconnected { .. } => {}
         }
     }
 

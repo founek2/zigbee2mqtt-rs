@@ -4,15 +4,26 @@
 use std::io;
 use std::pin::Pin;
 use std::task::{Context, Poll};
+use std::time::Duration;
 
 use anyhow::{Context as _, Result};
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::net::TcpStream;
 use tokio_serial::{FlowControl, SerialPortBuilderExt, SerialStream};
 
-pub enum Port {
+/// A serial port or a TCP connection, read and written the same way.
+pub(crate) enum Port {
     Serial(SerialStream),
     Tcp(TcpStream),
+}
+
+/// TCP keepalive: probes after 15 s of silence (herdsman's `setKeepAlive(true, 15000)`), then
+/// every 5 s; a dead connection fails after about 30 s instead of the OS default of hours.
+fn keepalive() -> socket2::TcpKeepalive {
+    socket2::TcpKeepalive::new()
+        .with_time(Duration::from_secs(15))
+        .with_interval(Duration::from_secs(5))
+        .with_retries(3)
 }
 
 /// `host:port` of a `tcp://` port setting.
@@ -23,13 +34,15 @@ fn tcp_address(port: &str) -> Option<&str> {
 impl Port {
     /// Connects to `tcp://<host>:<port>`, otherwise opens the serial port with `baudrate` and
     /// `flow` control (both ignored for TCP).
-    pub async fn open(port: &str, baudrate: u32, flow: FlowControl) -> Result<Self> {
+    pub(crate) async fn open(port: &str, baudrate: u32, flow: FlowControl) -> Result<Self> {
         if let Some(address) = tcp_address(port) {
             let stream = TcpStream::connect(address)
                 .await
                 .with_context(|| format!("connecting to {port}"))?;
             // frames are small and latency sensitive (ASH / ZNP acknowledgements)
             stream.set_nodelay(true)?;
+            // notice an adapter that lost power or network without closing the connection
+            socket2::SockRef::from(&stream).set_tcp_keepalive(&keepalive())?;
             return Ok(Self::Tcp(stream));
         }
         let serial = tokio_serial::new(port, baudrate)
@@ -112,7 +125,10 @@ mod tests {
         let mut port = Port::open(&format!("tcp://{address}"), 115_200, FlowControl::None)
             .await
             .unwrap();
-        assert!(matches!(port, Port::Tcp(_)));
+        let Port::Tcp(stream) = &port else {
+            panic!("a TCP port");
+        };
+        assert!(socket2::SockRef::from(stream).keepalive().unwrap());
         port.write_all(&[0x1a, 0xc0, 0x38, 0xbc]).await.unwrap();
         let mut buf = [0; 4];
         port.read_exact(&mut buf).await.unwrap();

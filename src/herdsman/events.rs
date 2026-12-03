@@ -91,6 +91,11 @@ pub enum ControllerEvent {
         from: String,
         homeassistant_rename: bool,
     },
+    /// The coordinator's port is gone. Like zigbee2mqtt, the program stops (its supervisor
+    /// restarts it).
+    AdapterDisconnected {
+        reason: String,
+    },
 }
 
 #[derive(Default)]
