@@ -61,6 +61,7 @@ impl Controller {
                     payload: payload.clone(),
                     wait: !disable_response,
                     profile,
+                    response: None,
                 };
                 self.zcl_request(req).await?;
             }

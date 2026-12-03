@@ -141,6 +141,15 @@ impl Bridge {
                 self.bus.publish(&from, String::new(), true);
             }
             ControllerEvent::Interview { ieee, status } => self.publish_interview(&ieee, status),
+            ControllerEvent::GroupsChanged => self.publish_groups(),
+            ControllerEvent::GroupStateChanged { id, state } => {
+                self.publish_group_state(id, state);
+            }
+            ControllerEvent::GroupRemoved { friendly_name, .. }
+            | ControllerEvent::GroupRenamed {
+                from: friendly_name,
+                ..
+            } => self.bus.publish(&friendly_name, String::new(), true),
             ControllerEvent::DeviceAnnounced { .. } | ControllerEvent::OtaCommand { .. } => {}
         }
     }
@@ -203,6 +212,11 @@ impl Bridge {
                     }
                     (v.config.friendly_name(&d.ieee_addr), Json::Object(s))
                 })
+                .chain(v.config.settings.groups.iter().filter_map(|(id, g)| {
+                    let state = v.states.get(id)?;
+                    let name = g.friendly_name.clone().unwrap_or_else(|| id.clone());
+                    Some((name, Json::Object(state.clone())))
+                }))
                 .collect()
         })
     }
@@ -356,12 +370,46 @@ impl Bridge {
             .publish("bridge/devices", self.devices_json().to_string(), true);
     }
 
+    /// `bridge/groups`: `[{id, friendly_name, description?, scenes, members: [{ieee_address, endpoint}]}]`.
+    pub fn groups_json(&self) -> Json {
+        let groups = self.controller.groups();
+        Json::Array(
+            groups
+                .into_iter()
+                .map(|g| {
+                    let mut entry = json!({
+                        "id": g.id,
+                        "friendly_name": g.settings.friendly_name.unwrap_or_else(|| g.id.to_string()),
+                        "description": g.settings.description,
+                        "scenes": [],
+                        "members": g.members.iter().map(|m| json!({"ieee_address": m.device_ieee_addr, "endpoint": m.endpoint_id})).collect::<Vec<_>>(),
+                    });
+                    if let Some(m) = entry.as_object_mut() {
+                        m.retain(|_, v| !v.is_null());
+                    }
+                    entry
+                })
+                .collect(),
+        )
+    }
+
     pub fn publish_groups(&self) {
-        let groups: Vec<Json> = self.controller.read(|v| {
-            v.db.groups().map(|g| json!({"id": g["groupID"], "friendly_name": g["groupID"].to_string(), "scenes": [], "members": []})).collect()
-        });
         self.bus
-            .publish("bridge/groups", Json::Array(groups).to_string(), true);
+            .publish("bridge/groups", self.groups_json().to_string(), true);
+    }
+
+    /// `<group friendly_name>`: the group state, retained if configured.
+    fn publish_group_state(&self, id: u16, message: Map<String, Json>) {
+        let settings = self.controller.group_settings(id);
+        let topic = settings
+            .friendly_name
+            .clone()
+            .unwrap_or_else(|| id.to_string());
+        self.bus.publish(
+            &topic,
+            Json::Object(message).to_string(),
+            settings.retain.unwrap_or(false),
+        );
     }
 
     /// herdsman's cluster table, the custom clusters of the devices (by IEEE address) and the

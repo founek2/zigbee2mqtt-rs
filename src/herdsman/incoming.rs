@@ -95,7 +95,7 @@ impl Controller {
             Ok(f) => f,
             Err(e) => return tracing::debug!("Invalid ZCL frame from {sender:#06x}: {e}"),
         };
-        self.requests.resolve_zcl(sender, &frame);
+        self.requests.resolve_zcl(sender, cluster, &frame);
 
         let Some(dev) = self.device_by_nwk(sender) else {
             return tracing::debug!("ZCL message from unknown device {sender:#06x}");

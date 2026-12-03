@@ -8,7 +8,7 @@ use anyhow::{Result, bail};
 use rsezsp::ezsp::callback::Callback;
 use rsezsp::ezsp::command::{
     ClearTransientLinkKeys, GetEui64, GetNetworkKeyInfo, GetNetworkParameters, ImportTransientKey,
-    PermitJoining, SendBroadcast, SendUnicast,
+    PermitJoining, SendBroadcast, SendMulticast, SendUnicast,
 };
 use rsezsp::transport::Transport;
 use rsezsp::types::aps::UnicastType;
@@ -115,6 +115,25 @@ async fn handle<T: Transport>(ncp: &mut Ncp<T>, req: Request) {
                 cmd(ncp, send, "send broadcast")
                     .await
                     .and_then(|r| check(r.status, "send broadcast")),
+            );
+        }
+        Request::Multicast {
+            frame,
+            payload,
+            reply,
+        } => {
+            // zigbee-herdsman: maximum hops, non-member radius 3
+            let send = SendMulticast {
+                aps_frame: frame,
+                hops: 0,
+                nonmember_radius: 3,
+                message_tag: next_tag(),
+                message: payload,
+            };
+            let _ = reply.send(
+                cmd(ncp, send, "send multicast")
+                    .await
+                    .and_then(|r| check(r.status, "send multicast")),
             );
         }
         Request::PermitJoin { seconds, reply } => {

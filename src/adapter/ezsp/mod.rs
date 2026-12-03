@@ -54,6 +54,11 @@ enum Request {
         payload: Vec<u8>,
         reply: oneshot::Sender<Result<()>>,
     },
+    Multicast {
+        frame: ApsFrame,
+        payload: Vec<u8>,
+        reply: oneshot::Sender<Result<()>>,
+    },
     PermitJoin {
         seconds: u8,
         reply: oneshot::Sender<Result<()>>,
@@ -204,6 +209,26 @@ impl EzspAdapter {
         .with_context(|| format!("unicast to {nwk:#06x} failed"))
     }
 
+    /// zigbee-herdsman `sendZclFrameToGroup`: destination endpoint 0xff, default APS options.
+    pub async fn send_multicast(
+        &self,
+        group: u16,
+        profile: u16,
+        cluster: u16,
+        src_ep: u8,
+        payload: &[u8],
+    ) -> Result<()> {
+        let mut frame = Self::frame(profile, cluster, src_ep, 0xff, APS_OPTIONS);
+        frame.group_id = group;
+        self.request(|reply| Request::Multicast {
+            frame,
+            payload: payload.to_vec(),
+            reply,
+        })
+        .await
+        .with_context(|| format!("multicast to group {group} failed"))
+    }
+
     pub async fn send_zdo_broadcast(
         &self,
         destination: u16,
@@ -283,6 +308,24 @@ impl Adapter for EzspAdapter {
             cluster,
             src_endpoint,
             dst_endpoint,
+            payload,
+        ))
+    }
+
+    fn send_multicast<'a>(
+        &'a self,
+        group: u16,
+        profile: u16,
+        cluster: u16,
+        src_endpoint: u8,
+        payload: &'a [u8],
+    ) -> BoxFuture<'a, Result<()>> {
+        Box::pin(EzspAdapter::send_multicast(
+            self,
+            group,
+            profile,
+            cluster,
+            src_endpoint,
             payload,
         ))
     }

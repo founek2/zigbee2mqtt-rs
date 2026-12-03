@@ -66,7 +66,12 @@ fn text(v: &Json) -> Option<String> {
 
 impl Bridge {
     /// Resolves an endpoint key (number, number as text, endpoint name, `default` or none) of a device.
-    fn resolve_endpoint(&self, dev: &DeviceRecord, name: &str, key: Option<&Json>) -> Result<u8> {
+    pub(super) fn resolve_endpoint(
+        &self,
+        dev: &DeviceRecord,
+        name: &str,
+        key: Option<&Json>,
+    ) -> Result<u8> {
         let key = key.filter(|k| !k.is_null()).and_then(text);
         let def = self.controller.definition_for(dev);
         let named = |n: &str| {

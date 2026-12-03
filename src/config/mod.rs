@@ -129,6 +129,58 @@ pub struct Settings {
     pub homeassistant: HomeAssistantSettings,
     pub health: HealthSettings,
     pub devices: BTreeMap<String, DeviceSettings>,
+    /// group ID (as text) -> settings
+    pub groups: BTreeMap<String, GroupSettings>,
+}
+
+/// `groups.<id>` (zigbee2mqtt settings).
+#[derive(Debug, Clone, Deserialize, Default)]
+#[serde(default)]
+pub struct GroupSettings {
+    pub friendly_name: Option<String>,
+    pub retain: Option<bool>,
+    pub description: Option<String>,
+    /// Everything else (`optimistic`, `off_state`, ...).
+    #[serde(flatten)]
+    pub options: Map<String, Json>,
+}
+
+impl GroupSettings {
+    /// `optimistic` (default true): the group state follows its members and the other way round.
+    pub fn optimistic(&self) -> bool {
+        self.options
+            .get("optimistic")
+            .and_then(Json::as_bool)
+            .unwrap_or(true)
+    }
+
+    /// `off_state` (default `all_members_off`): the group is off only when all members are.
+    pub fn off_when_all_members_off(&self) -> bool {
+        self.options.get("off_state").and_then(Json::as_str) != Some("last_member_state")
+    }
+}
+
+/// zigbee2mqtt `validateFriendlyName`.
+pub fn validate_friendly_name(name: &str) -> Result<()> {
+    if name.is_empty() {
+        bail!("friendly_name must be at least 1 char long");
+    }
+    if name.starts_with('/') || name.ends_with('/') {
+        bail!("friendly_name is not allowed to end or start with /");
+    }
+    if name.chars().any(char::is_control) {
+        bail!("friendly_name is not allowed to contain control char");
+    }
+    if name
+        .rsplit_once('/')
+        .is_some_and(|(_, last)| last.chars().all(|c| c.is_ascii_digit()))
+    {
+        bail!("Friendly name cannot end with a \"/DIGIT\" ('{name}')");
+    }
+    if name.contains(['#', '+']) {
+        bail!("MQTT wildcard (+ and #) not allowed in friendly_name ('{name}')");
+    }
+    Ok(())
 }
 
 /// `health` (zigbee2mqtt settings): how often `bridge/health` is published.
@@ -400,13 +452,21 @@ impl Config {
         self.save()
     }
 
-    pub fn rename_device(&mut self, ieee: &str, to: &str) -> Result<()> {
-        if self
-            .settings
+    /// Whether a device (other than `except`) or group already uses `name`.
+    fn name_in_use(&self, name: &str, except: &str) -> bool {
+        self.settings
             .devices
             .iter()
-            .any(|(i, d)| i != ieee && d.friendly_name.as_deref() == Some(to))
-        {
+            .any(|(i, d)| i != except && d.friendly_name.as_deref() == Some(name))
+            || self
+                .settings
+                .groups
+                .iter()
+                .any(|(id, g)| id != except && g.friendly_name.as_deref() == Some(name))
+    }
+
+    pub fn rename_device(&mut self, ieee: &str, to: &str) -> Result<()> {
+        if self.name_in_use(to, ieee) {
             bail!("friendly_name '{to}' is already in use");
         }
         let devices = self.section("devices");
@@ -433,6 +493,86 @@ impl Config {
                 }
             }
         }
+        self.save()
+    }
+
+    pub fn group(&self, id: u16) -> GroupSettings {
+        self.settings
+            .groups
+            .get(&id.to_string())
+            .cloned()
+            .unwrap_or_default()
+    }
+
+    /// The friendly name of a group (its ID when it has none).
+    pub fn group_name(&self, id: u16) -> String {
+        self.group(id)
+            .friendly_name
+            .unwrap_or_else(|| id.to_string())
+    }
+
+    /// Resolves a group friendly name or ID to the ID of a configured group.
+    pub fn resolve_group(&self, id: &str) -> Option<u16> {
+        self.settings
+            .groups
+            .iter()
+            .find(|(gid, g)| g.friendly_name.as_deref() == Some(id) || *gid == id)
+            .and_then(|(gid, _)| gid.parse().ok())
+    }
+
+    /// zigbee2mqtt `settings.addGroup`: the lowest free ID unless one is given.
+    pub fn add_group(&mut self, name: &str, id: Option<u16>) -> Result<u16> {
+        validate_friendly_name(name)?;
+        if self.name_in_use(name, "") {
+            bail!("friendly_name '{name}' is already in use");
+        }
+        let id = match id {
+            Some(id) if self.settings.groups.contains_key(&id.to_string()) => {
+                bail!("Group ID '{id}' is already in use")
+            }
+            Some(id) => id,
+            None => (1..=u16::MAX)
+                .find(|i| !self.settings.groups.contains_key(&i.to_string()))
+                .ok_or_else(|| anyhow::anyhow!("no free group ID"))?,
+        };
+        let mut entry = serde_yaml::Mapping::new();
+        entry.insert("friendly_name".into(), name.into());
+        self.section("groups")
+            .insert(id.to_string().into(), serde_yaml::Value::Mapping(entry));
+        self.save()?;
+        Ok(id)
+    }
+
+    pub fn rename_group(&mut self, id: u16, to: &str) -> Result<()> {
+        validate_friendly_name(to)?;
+        if self.name_in_use(to, &id.to_string()) {
+            bail!("friendly_name '{to}' is already in use");
+        }
+        self.set_group_options(
+            id,
+            &Map::from_iter([("friendly_name".to_string(), Json::from(to))]),
+        )
+    }
+
+    pub fn set_group_options(&mut self, id: u16, options: &Map<String, Json>) -> Result<()> {
+        let groups = self.section("groups");
+        let entry = groups
+            .entry(id.to_string().into())
+            .or_insert_with(|| serde_yaml::Value::Mapping(Default::default()));
+        if let Some(m) = entry.as_mapping_mut() {
+            for (k, v) in options {
+                if v.is_null() {
+                    m.remove(k.as_str());
+                } else {
+                    m.insert(k.as_str().into(), serde_yaml::to_value(v)?);
+                }
+            }
+        }
+        self.save()
+    }
+
+    pub fn remove_group(&mut self, id: u16) -> Result<()> {
+        self.section("groups").remove(id.to_string());
         self.save()
     }
 
@@ -607,6 +747,30 @@ mod tests {
             .unwrap();
         assert_eq!(changed, ["health"]);
         assert_eq!(c.settings.health.interval, 10.0);
+    }
+
+    #[test]
+    fn groups() {
+        let mut c = config("groups", "devices:\n  '0x01':\n    friendly_name: lamp\n");
+        assert_eq!(c.add_group("living", None).unwrap(), 1);
+        assert_eq!(c.add_group("kitchen", Some(5)).unwrap(), 5);
+        assert_eq!(c.add_group("hall", None).unwrap(), 2);
+        assert!(c.add_group("lamp", None).is_err(), "device name");
+        assert!(c.add_group("living", None).is_err(), "group name");
+        assert!(c.add_group("x", Some(5)).is_err(), "ID in use");
+        assert!(c.add_group("bad/1", None).is_err());
+        assert_eq!(c.resolve_group("kitchen"), Some(5));
+        assert_eq!(c.resolve_group("5"), Some(5));
+        c.rename_group(5, "cooking").unwrap();
+        assert_eq!(c.group_name(5), "cooking");
+        assert!(c.rename_device("0x01", "living").is_err(), "group name");
+        c.set_group_options(1, json!({"optimistic": false}).as_object().unwrap())
+            .unwrap();
+        assert!(!c.group(1).optimistic());
+        c.remove_group(1).unwrap();
+        assert_eq!(c.resolve_group("living"), None);
+        let saved = Config::load(&c.path).unwrap();
+        assert_eq!(saved.group_name(5), "cooking");
     }
 
     #[test]

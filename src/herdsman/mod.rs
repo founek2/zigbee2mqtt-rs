@@ -12,6 +12,7 @@ mod binding;
 mod cluster_commands;
 mod events;
 mod execute;
+mod groups;
 mod incoming;
 mod interview;
 mod management;
@@ -32,6 +33,7 @@ use tokio::sync::mpsc;
 
 use events::EventHub;
 pub use events::{ControllerEvent, InterviewStatus, OtaFrame};
+
 use request::Requests;
 use timers::Timers;
 
@@ -103,19 +105,21 @@ impl Controller {
         // written once at startup, like zigbee2mqtt
         db.mark_dirty();
         let states = StateStore::load(&data_dir.join("state.json"));
+        let mut inner = Inner {
+            config,
+            db,
+            states,
+            interviewing: HashSet::new(),
+            permit_join_end: None,
+            last_joined: None,
+            restart_required: false,
+        };
+        Self::ensure_database_groups(&mut inner);
         Self {
             adapter,
             network,
             registry,
-            inner: Mutex::new(Inner {
-                config,
-                db,
-                states,
-                interviewing: HashSet::new(),
-                permit_join_end: None,
-                last_joined: None,
-                restart_required: false,
-            }),
+            inner: Mutex::new(inner),
             requests: Requests::default(),
             events: EventHub::default(),
             timers: Timers::default(),
@@ -254,8 +258,15 @@ impl Controller {
         self.lock().states.edit(ieee, f);
     }
 
-    /// Merges `update` into the cached state and publishes the full state (zigbee2mqtt `cache_state`).
+    /// Merges `update` into the cached state and publishes the full state (zigbee2mqtt
+    /// `cache_state`). Optimistic groups of the device follow (zigbee2mqtt groups extension).
     pub fn publish_state(&self, ieee: &str, update: Payload) {
+        self.publish_member_state(ieee, update.clone());
+        self.sync_groups_from_member(ieee, &update);
+    }
+
+    /// [`Self::publish_state`] without updating the device's groups (the update comes from one).
+    fn publish_member_state(&self, ieee: &str, update: Payload) {
         let state = self.lock().states.merge(ieee, update, now_ms());
         self.emit(ControllerEvent::StateChanged {
             ieee: ieee.to_string(),
@@ -266,6 +277,9 @@ impl Controller {
     /// Drops everything kept about a device that left or was removed: database record, cached
     /// state, converter state and pending timers.
     fn forget_device(&self, inner: &mut Inner, ieee: &str) {
+        if !inner.db.groups_of(ieee, None).is_empty() {
+            self.emit(ControllerEvent::GroupsChanged);
+        }
         inner.db.remove(ieee);
         inner.states.remove(ieee);
         self.registry.store().clear(ieee);

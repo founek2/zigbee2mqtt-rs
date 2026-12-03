@@ -223,6 +223,34 @@ impl ZnpAdapter {
         Ok(())
     }
 
+    /// zigbee-herdsman `sendZclFrameToGroup`: AF_DATA_REQUEST_EXT with group addressing.
+    async fn multicast(
+        &self,
+        group: u16,
+        profile: u16,
+        cluster: u16,
+        src_endpoint: u8,
+        payload: &[u8],
+    ) -> Result<()> {
+        let src_endpoint = startup::source_endpoint(src_endpoint, profile)?;
+        self.znp
+            .request_ok(Request::AfDataRequestExt {
+                addr_mode: addr_mode::GROUP,
+                destination: u64::from(group),
+                destination_endpoint: 0xff,
+                destination_pan: 0,
+                source_endpoint: src_endpoint,
+                cluster,
+                trans_id: self.next_trans_id(),
+                options: 0,
+                radius: DEFAULT_RADIUS,
+                data: payload.to_vec(),
+            })
+            .await
+            .with_context(|| format!("multicast to group {group} failed"))?;
+        Ok(())
+    }
+
     /// zigbee-herdsman `permitJoin`: Mgmt_Permit_Joining_req broadcast to every router (the
     /// coordinator included), trust center significance 1.
     async fn permit(&self, seconds: u8) -> Result<()> {
@@ -258,6 +286,17 @@ impl Adapter for ZnpAdapter {
         payload: &'a [u8],
     ) -> BoxFuture<'a, Result<()>> {
         Box::pin(self.unicast(nwk, profile, cluster, src_endpoint, dst_endpoint, payload))
+    }
+
+    fn send_multicast<'a>(
+        &'a self,
+        group: u16,
+        profile: u16,
+        cluster: u16,
+        src_endpoint: u8,
+        payload: &'a [u8],
+    ) -> BoxFuture<'a, Result<()>> {
+        Box::pin(self.multicast(group, profile, cluster, src_endpoint, payload))
     }
 
     fn permit_join(&self, seconds: u8) -> BoxFuture<'_, Result<()>> {

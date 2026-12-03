@@ -104,6 +104,19 @@ pub trait Adapter: Send + Sync {
         payload: &'a [u8],
     ) -> BoxFuture<'a, Result<()>>;
 
+    /// Sends an APS frame to a group (destination endpoint 0xff). Resolves when the coordinator
+    /// accepted the frame.
+    fn send_multicast<'a>(
+        &'a self,
+        _group: u16,
+        _profile: u16,
+        _cluster: u16,
+        _src_endpoint: u8,
+        _payload: &'a [u8],
+    ) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async { anyhow::bail!("group messages are not supported by this adapter") })
+    }
+
     /// Opens (seconds > 0) or closes joining on the coordinator and all routers.
     fn permit_join(&self, seconds: u8) -> BoxFuture<'_, Result<()>>;
 

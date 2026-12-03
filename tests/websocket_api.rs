@@ -593,3 +593,118 @@ async fn options_health_networkmap_and_bindings() {
     assert_eq!(r["status"], "error");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[tokio::test]
+async fn groups_like_zigbee2mqtt() {
+    const GROUP: &str = r#"{"id":4,"type":"Group","groupID":3,"members":[{"deviceIeeeAddr":"0x54ef441000111111","endpointID":1}],"meta":{}}"#;
+    let dir = std::env::temp_dir().join(format!("z2m-rs-groups-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let port = free_port();
+    let db = format!("{DB}\n{GROUP}");
+    let _server = start_with_db(
+        &dir,
+        port,
+        "groups:\n  '3':\n    friendly_name: living\n",
+        &db,
+    );
+    let mut ws = connect(&format!("ws://127.0.0.1:{port}/api?token=secret")).await;
+
+    let groups = wait_for(&mut ws, "bridge/groups").await;
+    assert_eq!(
+        groups,
+        json!([{"id": 3, "friendly_name": "living", "scenes": [], "members": [{"ieee_address": "0x54ef441000111111", "endpoint": 1}]}])
+    );
+
+    let r = request(
+        &mut ws,
+        "group/add",
+        json!({"friendly_name": "kitchen", "transaction": 1}),
+    )
+    .await;
+    assert_eq!(
+        r,
+        json!({"data": {"friendly_name": "kitchen", "id": 1}, "status": "ok", "transaction": 1})
+    );
+    let groups = wait_for(&mut ws, "bridge/groups").await;
+    assert_eq!(groups.as_array().unwrap().len(), 2);
+    let r = request(&mut ws, "group/add", json!("kitchen")).await;
+    assert_eq!(r["error"], "friendly_name 'kitchen' is already in use");
+    let r = request(&mut ws, "group/add", json!({"friendly_name": "plug"})).await;
+    assert_eq!(r["error"], "friendly_name 'plug' is already in use");
+    let r = request(&mut ws, "group/add", json!({"friendly_name": "x", "id": 3})).await;
+    assert_eq!(r["error"], "Group ID '3' is already in use");
+
+    let r = request(
+        &mut ws,
+        "group/rename",
+        json!({"from": "kitchen", "to": "cooking"}),
+    )
+    .await;
+    assert_eq!(
+        r["data"],
+        json!({"from": "kitchen", "to": "cooking", "homeassistant_rename": false})
+    );
+    let r = request(
+        &mut ws,
+        "group/options",
+        json!({"id": "cooking", "options": {"retain": true}}),
+    )
+    .await;
+    assert_eq!(
+        r["data"],
+        json!({"from": {"friendly_name": "cooking"}, "to": {"friendly_name": "cooking", "retain": true}, "restart_required": false, "id": "cooking"})
+    );
+
+    // membership needs the device: without a coordinator it fails, the inputs are validated
+    let r = request(
+        &mut ws,
+        "group/members/add",
+        json!({"group": "nope", "device": "plug"}),
+    )
+    .await;
+    assert_eq!(r["error"], "Group 'nope' does not exist");
+    let r = request(
+        &mut ws,
+        "group/members/add",
+        json!({"group": "cooking", "device": "nope"}),
+    )
+    .await;
+    assert_eq!(r["error"], "Device 'nope' does not exist");
+    let r = request(
+        &mut ws,
+        "group/members/add",
+        json!({"group": "cooking", "device": "plug", "endpoint": 7}),
+    )
+    .await;
+    assert_eq!(r["error"], "Device 'plug' does not have endpoint '7'");
+    let r = request(
+        &mut ws,
+        "group/members/add",
+        json!({"group": "cooking", "device": "plug"}),
+    )
+    .await;
+    assert_eq!(r["status"], "error");
+
+    // removing a group with members asks them to leave first, `force` skips that
+    let r = request(&mut ws, "group/remove", json!({"id": "living"})).await;
+    assert_eq!(r["status"], "error");
+    let r = request(
+        &mut ws,
+        "group/remove",
+        json!({"id": "living", "force": true}),
+    )
+    .await;
+    assert_eq!(r["data"], json!({"id": "living", "force": true}));
+    let groups = wait_for(&mut ws, "bridge/groups").await;
+    assert_eq!(
+        groups,
+        json!([{"id": 1, "friendly_name": "cooking", "scenes": [], "members": []}])
+    );
+
+    let yaml = std::fs::read_to_string(dir.join("configuration.yaml")).unwrap();
+    assert!(
+        yaml.contains("friendly_name: cooking") && !yaml.contains("living"),
+        "{yaml}"
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}

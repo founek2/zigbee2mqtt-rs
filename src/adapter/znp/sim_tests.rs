@@ -450,7 +450,6 @@ async fn bindings_reporting_and_network_tables() {
             .is_err()
     );
 
-    let c = std::sync::Arc::new(c);
     c.configure_reporting(&ieee, 1, "genOnOff", "onOff", 1, 300, serde_json::json!(0))
         .await
         .unwrap();
@@ -481,5 +480,59 @@ async fn bindings_reporting_and_network_tables() {
         (routes[0].destination, routes[0].status_name()),
         (0, "ACTIVE")
     );
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Groups over real ZNP frames: membership requests reach the device (the simulator answers
+/// genGroups with UNSUP_COMMAND), `<group>/set` goes out as one multicast and the optimistic
+/// state flows group -> members and member -> group.
+#[tokio::test]
+async fn group_commands_and_state() {
+    let dir = temp_dir("znp-groups");
+    let sim = znp(vec![SimDevice::plug(SimIeee(PLUG))]);
+    let (adapter, events) = start(&sim, config(), &dir.join("coordinator_backup.json")).await;
+    let c = controller(Box::new(adapter), events, &dir);
+    c.permit_join(60).await.unwrap();
+    let ieee = Ieee(PLUG).to_string();
+    interviewed(&c, &ieee).await;
+
+    let id = c.add_group("living", None).unwrap();
+    assert_eq!(id, 1);
+    let e = c.add_group_member(id, &ieee, 1).await.unwrap_err();
+    assert!(format!("{e:#}").contains("0x81"), "{e:#}");
+    assert!(
+        c.groups()[0].members.is_empty(),
+        "not recorded after a failure"
+    );
+
+    c.insert_group_member(id, &ieee, 1);
+    let on = serde_json::Map::from_iter([("state".to_string(), serde_json::json!("ON"))]);
+    c.set_group(id, on).await.unwrap();
+    assert_eq!(
+        c.group_state(id).get("state"),
+        Some(&serde_json::json!("ON"))
+    );
+    assert_eq!(
+        c.state(&ieee).get("state"),
+        Some(&serde_json::json!("ON")),
+        "member follows"
+    );
+
+    // the only member turns off: so does the group
+    c.publish_state(
+        &ieee,
+        serde_json::Map::from_iter([("state".to_string(), serde_json::json!("OFF"))]),
+    );
+    assert_eq!(
+        c.group_state(id).get("state"),
+        Some(&serde_json::json!("OFF"))
+    );
+
+    // without members there is no converter
+    c.remove_group(id, true).await.unwrap();
+    assert!(c.groups().is_empty());
+    let id = c.add_group("empty", None).unwrap();
+    let on = serde_json::Map::from_iter([("state".to_string(), serde_json::json!("ON"))]);
+    assert!(c.set_group(id, on).await.is_err());
     let _ = std::fs::remove_dir_all(dir);
 }

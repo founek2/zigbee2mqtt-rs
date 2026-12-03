@@ -74,6 +74,20 @@ pub enum ControllerEvent {
         ieee: String,
         frame: OtaFrame,
     },
+    /// A group was added, removed, renamed or its members / options changed.
+    GroupsChanged,
+    /// The cached state of a group changed; `state` is the full merged state.
+    GroupStateChanged {
+        id: u16,
+        state: Payload,
+    },
+    /// The group was removed (its retained state topic is cleared).
+    GroupRemoved {
+        friendly_name: String,
+    },
+    GroupRenamed {
+        from: String,
+    },
 }
 
 #[derive(Default)]

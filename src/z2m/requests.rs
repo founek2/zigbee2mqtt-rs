@@ -67,6 +67,18 @@ impl Bridge {
         let Some((device, verb, attr)) = parse_device_topic(&msg.topic) else {
             return;
         };
+        // zigbee2mqtt `resolveEntity`: a device first, then a group
+        let group = self
+            .controller
+            .resolve_device(device)
+            .is_err()
+            .then(|| self.controller.resolve_group(device).ok())
+            .flatten();
+        if let Some(id) = group {
+            self.group_set_get(id, device, verb, attr, &msg.payload)
+                .await;
+            return;
+        }
         // zigbee2mqtt `resolveEntityAndEndpoint`: the exact name first, then `<name>/<endpoint>`
         let (ieee, endpoint) = match self.controller.resolve_device(device) {
             Ok(ieee) => (ieee, None),
@@ -104,6 +116,171 @@ impl Bridge {
         };
         if let Err(e) = result {
             tracing::error!("Publish '{verb}' to '{device}' failed: '{e:#}'");
+        }
+    }
+
+    /// `<group>/set`, `<group>/get` (and `/<attr>`).
+    async fn group_set_get(
+        &self,
+        id: u16,
+        name: &str,
+        verb: &str,
+        attr: Option<&str>,
+        payload: &Json,
+    ) {
+        let values: Map<String, Json> = match (attr, payload) {
+            (Some(a), v) => Map::from_iter([(a.to_string(), v.clone())]),
+            (None, Json::Object(m)) => m.clone(),
+            (None, Json::String(s)) if verb == "set" => {
+                Map::from_iter([("state".to_string(), json!(s))])
+            }
+            (None, other) => {
+                tracing::error!("Invalid message '{other}' for '{name}'");
+                return;
+            }
+        };
+        let result = if verb == "set" {
+            self.controller.set_group(id, values).await
+        } else {
+            self.controller
+                .get_group(id, values.keys().cloned().collect())
+                .await
+        };
+        if let Err(e) = result {
+            tracing::error!("Publish '{verb}' to '{name}' failed: '{e:#}'");
+        }
+    }
+
+    /// The group of a request: the payload itself (a name or ID) or its `key` field.
+    fn group_field(&self, p: &Json, key: &str) -> Result<(u16, String)> {
+        let id = match p {
+            Json::String(s) => s.trim().to_string(),
+            Json::Number(n) => n.to_string(),
+            _ => match p.get(key) {
+                Some(Json::String(s)) => s.clone(),
+                Some(Json::Number(n)) => n.to_string(),
+                _ => bail!("Invalid payload"),
+            },
+        };
+        Ok((self.controller.resolve_group(&id)?, id))
+    }
+
+    /// The device and endpoint of a group member request (`device` may be `<name>/<endpoint>`).
+    fn member_field(&self, p: &Json) -> Result<(String, u8, String)> {
+        let device = str_field(p, "device").ok_or_else(|| anyhow!("Invalid payload"))?;
+        let c = &self.controller;
+        let (ieee, mut endpoint_key) = match c.resolve_device(device) {
+            Ok(ieee) => (ieee, None),
+            Err(e) => match device.rsplit_once('/') {
+                Some((name, ep)) => (
+                    c.resolve_device(name)
+                        .map_err(|_| anyhow!("Device '{device}' does not exist"))?,
+                    Some(json!(ep)),
+                ),
+                None => return Err(e),
+            },
+        };
+        if let Some(ep) = p.get("endpoint").filter(|e| !e.is_null()) {
+            endpoint_key = Some(ep.clone());
+        }
+        let dev = c
+            .device(&ieee)
+            .ok_or_else(|| anyhow!("Device '{device}' does not exist"))?;
+        let name = c.friendly_name(&ieee);
+        let endpoint = self.resolve_endpoint(&dev, &name, endpoint_key.as_ref())?;
+        Ok((ieee, endpoint, device.to_string()))
+    }
+
+    async fn group_request(&self, name: &str, p: &Json) -> Result<Json> {
+        let c = &self.controller;
+        match name {
+            "group/add" => {
+                let (friendly_name, id) = match p {
+                    Json::String(s) => (s.trim().to_string(), None),
+                    _ => (
+                        str_field(p, "friendly_name")
+                            .ok_or_else(|| anyhow!("Invalid payload"))?
+                            .trim()
+                            .to_string(),
+                        match p.get("id") {
+                            None | Some(Json::Null) => None,
+                            Some(Json::Number(n)) => Some(
+                                n.as_u64()
+                                    .and_then(|n| u16::try_from(n).ok())
+                                    .ok_or_else(|| anyhow!("Invalid group ID"))?,
+                            ),
+                            Some(Json::String(s)) => {
+                                Some(s.parse().map_err(|_| anyhow!("Invalid group ID"))?)
+                            }
+                            _ => bail!("Invalid payload"),
+                        },
+                    ),
+                };
+                let id = c.add_group(&friendly_name, id)?;
+                tracing::info!("Successfully added group '{friendly_name}'");
+                Ok(json!({"friendly_name": friendly_name, "id": id}))
+            }
+            "group/remove" => {
+                let (id, key) = self.group_field(p, "id")?;
+                let force = p.get("force").and_then(Json::as_bool).unwrap_or(false);
+                let name = c.group_name(id);
+                c.remove_group(id, force).await?;
+                tracing::info!("Successfully removed group '{name}'");
+                Ok(json!({"id": key, "force": force}))
+            }
+            "group/rename" => {
+                let (id, _) = self.group_field(p, "from")?;
+                let to = str_field(p, "to")
+                    .ok_or_else(|| anyhow!("Invalid payload"))?
+                    .trim()
+                    .to_string();
+                let homeassistant_rename = p
+                    .get("homeassistant_rename")
+                    .and_then(Json::as_bool)
+                    .unwrap_or(false);
+                let from = c.rename_group(id, &to)?;
+                Ok(json!({"from": from, "to": to, "homeassistant_rename": homeassistant_rename}))
+            }
+            "group/options" => {
+                let (id, key) = self.group_field(p, "id")?;
+                let options = p
+                    .get("options")
+                    .and_then(Json::as_object)
+                    .ok_or_else(|| anyhow!("Invalid payload"))?;
+                let (from, to) = c.set_group_options(id, options)?;
+                Ok(json!({"from": from, "to": to, "restart_required": false, "id": key}))
+            }
+            "group/members/add" | "group/members/remove" => {
+                let (id, group) = self.group_field(p, "group")?;
+                let (ieee, endpoint, device) = self.member_field(p)?;
+                let (device_name, group_name) = (c.friendly_name(&ieee), c.group_name(id));
+                if name == "group/members/add" {
+                    c.add_group_member(id, &ieee, endpoint).await?;
+                    tracing::info!("Successfully added '{device_name}' to '{group_name}'");
+                } else {
+                    c.remove_group_member(id, &ieee, endpoint).await?;
+                    tracing::info!("Successfully removed '{device_name}' from '{group_name}'");
+                }
+                let mut data = json!({"group": group, "device": device});
+                if let Some(ep) = p.get("endpoint").filter(|e| !e.is_null()) {
+                    data["endpoint"] = ep.clone();
+                }
+                Ok(data)
+            }
+            "group/members/remove_all" => {
+                let (ieee, endpoint, device) = self.member_field(p)?;
+                c.remove_from_all_groups(&ieee, endpoint).await?;
+                tracing::info!(
+                    "Successfully removed '{}' from all groups",
+                    c.friendly_name(&ieee)
+                );
+                let mut data = json!({"device": device});
+                if let Some(ep) = p.get("endpoint").filter(|e| !e.is_null()) {
+                    data["endpoint"] = ep.clone();
+                }
+                Ok(data)
+            }
+            other => bail!("Request '{other}' is not supported by zigbee2mqtt-rs yet"),
         }
     }
 
@@ -240,6 +417,7 @@ impl Bridge {
                 }
                 Ok(json!({"id": id}))
             }
+            n if n.starts_with("group/") => self.group_request(n, p).await,
             "device/bind" => self.bind_request(p, false).await,
             "device/unbind" => self.bind_request(p, true).await,
             "device/binds/clear" => self.clear_binds_request(p).await,
