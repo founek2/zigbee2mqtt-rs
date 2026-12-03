@@ -36,7 +36,7 @@ Unsupported requests get an error response (`Request '<name>' is not supported b
 | `device/reporting/read`                   | ✔  | ✅     | Updates `configured_reportings` from the device's answer. The response decoding is unit tested only (the simulator does not answer it).                                               |
 | `group/add` | ✔ | ✅ | Name or `{friendly_name, id?}`; the lowest free ID unless one is given. Names are unique across devices and groups. |
 | `group/remove` | ✔ | ✅ | The members leave the group first (genGroups `remove`), `force` skips that. |
-| `group/rename` | ✔ | ✅ | `homeassistant_rename` is accepted (groups are not discovered by Home Assistant). |
+| `group/rename` | ✔ | ✅ | Including `homeassistant_rename` (the group's Home Assistant configs are cleared first). |
 | `group/options` | ✔ | ✅ |  |
 | `group/members/add` | ✔ | ✅ | genGroups `add`; already being a member counts as success. `skip_disable_reporting` is ignored. |
 | `group/members/remove` | ✔ | ✅ | genGroups `remove`; not being a member counts as success. |
@@ -57,7 +57,8 @@ Unsupported requests get an error response (`Request '<name>' is not supported b
 | `<device>/get`, `<device>/get/<attr>`, `<device>/<ep>/get`  | ✔  | ✅     |                                                                                               |
 | `<device>` (state)                                          | ✔  | ✅     | Cached state, retained per device `retain`.                                                   |
 | `<device>/availability`                                     | ✔  | ✅     |                                                                                               |
-| `<group>/set`, `<group>/get`, `<group>` (state) | ✔ | 🟡 | Converted by the first member whose definition handles the key, sent as one multicast frame. Optimistic state like zigbee2mqtt's groups extension (`optimistic`, `off_state`; members take the group's state, brightness, color, color temperature and color mode). Device specific steps of converters (timers, database changes) are skipped for groups. No group availability, no scenes. |
+| `<group>/set`, `<group>/get`, `<group>` (state) | ✔ | 🟡 | Converted by the first member whose definition handles the key, sent as one multicast frame. Optimistic state like zigbee2mqtt's groups extension (`optimistic`, `off_state`; members take the group's state, brightness, color, color temperature and color mode). Device specific steps of converters (timers, database changes) are skipped for groups. No scenes. |
+| `<group>/availability` | ✔ | ✅ | Online while a member device is, published when availability is enabled for all members. |
 
 ## Published bridge topics
 

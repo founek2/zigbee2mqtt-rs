@@ -3,6 +3,7 @@
 use serde_json::{Map, Value as Json, json};
 
 use super::{Entity, HomeAssistant};
+use crate::herdsman::GroupInfo;
 use crate::js;
 use crate::services::DeviceIo;
 
@@ -16,10 +17,20 @@ impl<C: DeviceIo> HomeAssistant<C> {
             .collect()
     }
 
+    pub(super) fn group_ids(&self) -> Vec<u16> {
+        self.io.groups().into_iter().map(|g| g.id).collect()
+    }
+
+    pub(super) fn group(&self, id: u16) -> Option<GroupInfo> {
+        self.io.groups().into_iter().find(|g| g.id == id)
+    }
+
+    /// The key of the entity in [`super::Discovered`] (zigbee2mqtt's `entity.ID`).
     pub(super) fn id(&self, entity: &Entity) -> String {
         match entity {
             Entity::Bridge => self.bridge.ieee.clone(),
             Entity::Device(ieee) => ieee.clone(),
+            Entity::Group(id) => id.to_string(),
         }
     }
 
@@ -27,6 +38,10 @@ impl<C: DeviceIo> HomeAssistant<C> {
         match entity {
             Entity::Bridge => "bridge".into(),
             Entity::Device(ieee) => self.io.friendly_name(ieee),
+            Entity::Group(id) => self
+                .group(*id)
+                .and_then(|g| g.settings.friendly_name)
+                .unwrap_or_else(|| id.to_string()),
         }
     }
 
@@ -49,6 +64,14 @@ impl<C: DeviceIo> HomeAssistant<C> {
                 if let Some(d) = s.disabled {
                     o.insert("disabled".into(), json!(d));
                 }
+                o
+            }
+            Entity::Group(id) => {
+                let mut o = self
+                    .group(*id)
+                    .map(|g| g.settings.options)
+                    .unwrap_or_default();
+                o.insert("ID".into(), json!(id));
                 o
             }
         }
@@ -76,9 +99,13 @@ impl<C: DeviceIo> HomeAssistant<C> {
         {
             name = n.to_string();
         }
-        let id = options.get("ID").and_then(Json::as_str).unwrap_or_default();
+        let id = options.get("ID").map(js::string).unwrap_or_default();
+        let identifier = match entity {
+            Entity::Group(_) => format!("zigbee2mqtt_{}_{id}", self.encoded_base_topic()),
+            _ => format!("zigbee2mqtt_{id}"),
+        };
         let mut p = Map::new();
-        p.insert("identifiers".into(), json!([format!("zigbee2mqtt_{id}")]));
+        p.insert("identifiers".into(), json!([identifier]));
         p.insert("name".into(), json!(name));
         p.insert(
             "sw_version".into(),
@@ -102,6 +129,14 @@ impl<C: DeviceIo> HomeAssistant<C> {
                 p.insert(
                     "configuration_url".into(),
                     json!(format!("{url}/#/device/0/{ieee}/info")),
+                );
+            }
+            Entity::Group(id) => {
+                p.insert("model".into(), json!("Group"));
+                p.insert("manufacturer".into(), json!("Zigbee2MQTT"));
+                p.insert(
+                    "configuration_url".into(),
+                    json!(format!("{url}/#/group/0/{id}")),
                 );
             }
             Entity::Bridge => {
@@ -130,6 +165,19 @@ impl<C: DeviceIo> HomeAssistant<C> {
         Some(Json::Object(p))
     }
 
+    /// `isAvailabilityEnabledForEntity` of a group: enabled for all its member devices.
+    pub(super) fn group_availability_enabled(&self, id: u16) -> bool {
+        self.group(id).is_none_or(|g| {
+            g.members
+                .iter()
+                .filter(|m| self.io.device(&m.device_ieee_addr).is_some())
+                .all(|m| {
+                    let entity = Entity::Device(m.device_ieee_addr.clone());
+                    self.availability_enabled(&self.entity_options(&entity))
+                })
+        })
+    }
+
     pub(super) fn availability_enabled(&self, options: &Map<String, Json>) -> bool {
         if options.get("disabled").is_some_and(js::truthy) {
             return false;
@@ -141,11 +189,12 @@ impl<C: DeviceIo> HomeAssistant<C> {
     }
 
     /// The `<id>` part of discovery topics: the IEEE address, `<encoded base topic>_<ieee>` for
-    /// the bridge.
+    /// the bridge, `<encoded base topic>_<group id>` for groups.
     pub(super) fn discovery_key(&self, entity: &Entity) -> String {
         match entity {
             Entity::Device(ieee) => ieee.clone(),
             Entity::Bridge => format!("{}_{}", self.encoded_base_topic(), self.bridge.ieee),
+            Entity::Group(id) => format!("{}_{id}", self.encoded_base_topic()),
         }
     }
 

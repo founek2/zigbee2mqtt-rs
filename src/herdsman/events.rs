@@ -83,10 +83,13 @@ pub enum ControllerEvent {
     },
     /// The group was removed (its retained state topic is cleared).
     GroupRemoved {
+        id: u16,
         friendly_name: String,
     },
     GroupRenamed {
+        id: u16,
         from: String,
+        homeassistant_rename: bool,
     },
 }
 

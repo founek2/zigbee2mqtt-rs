@@ -22,17 +22,21 @@ const COVER_CLOSING_LOOKUP: [&str; 7] = [
 
 const COVER_STOPPED_LOOKUP: [&str; 4] = ["stopped", "stop", "pause", "paused"];
 
+/// `exposes` holds one expose of a device, or the cover exposes of a group's members (the first
+/// one with a feature is used); a group sets the position without endpoint.
 pub(super) fn cover(
-    expose: &Json,
+    exposes: &[Json],
     all_exposes: &[Json],
     endpoint: Option<&str>,
+    group: bool,
     entries: &mut Vec<Config>,
 ) {
-    let Some(state) = feature(expose, "state") else {
+    let first_feature = |n: &str| exposes.iter().find_map(|e| feature(e, n));
+    let Some(state) = first_feature("state") else {
         return;
     };
-    let position = feature(expose, "position");
-    let tilt = feature(expose, "tilt");
+    let position = first_feature("position");
+    let tilt = first_feature("tilt");
     let motor_state = all_exposes.iter().find(|e| {
         kind(e) == "enum"
             && (name(e) == "motor_state" || name(e) == "moving")
@@ -114,7 +118,14 @@ pub(super) fn cover(
         );
         c.set(
             "set_position_template",
-            format!("{{ \"{}\": {{{{ position }}}} }}", property(p)),
+            format!(
+                "{{ \"{}\": {{{{ position }}}} }}",
+                if group {
+                    property_without_endpoint(p)
+                } else {
+                    property(p).to_string()
+                }
+            ),
         );
         c.set("set_position_topic", true);
         c.set("position_topic", true);

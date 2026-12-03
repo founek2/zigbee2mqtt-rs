@@ -28,6 +28,11 @@ impl<C: DeviceIo> HomeAssistant<C> {
                             this.io.publish_state(&ieee, Map::new());
                         }
                     }
+                    for id in this.group_ids() {
+                        if !this.io.group_state(id).is_empty() {
+                            this.io.publish_group_state(id, Map::new());
+                        }
+                    }
                 });
             }
             return;
@@ -74,6 +79,10 @@ impl<C: DeviceIo> HomeAssistant<C> {
                 .device(id)
                 .filter(|d| !d.is_coordinator())
                 .map(|d| Entity::Device(d.ieee_addr))
+                .or_else(|| {
+                    let id: u16 = id.parse().ok()?;
+                    self.group(id).map(|_| Entity::Group(id))
+                })
         };
         let mut clear = match &entity {
             None => true,
@@ -81,7 +90,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
                 .io
                 .device(ieee)
                 .is_none_or(|d| self.io.definition_for(&d).is_none()),
-            Some(Entity::Bridge) => false,
+            Some(Entity::Bridge | Entity::Group(_)) => false,
         };
         if let Some(entity) = &entity
             && is_automation

@@ -1,0 +1,1659 @@
+{
+ "_comment": "Generated with zigbee2mqtt 2.14.3 by the ha-discovery skill (.claude/skills/ha-discovery)",
+ "messages": {
+  "homeassistant/binary_sensor/1221051039810110150109113116116_0x00124b0011223344/connection_state/config": {
+   "name": "Connection state",
+   "device_class": "connectivity",
+   "entity_category": "diagnostic",
+   "state_topic": "zigbee2mqtt/bridge/state",
+   "value_template": "{{ value_json.state }}",
+   "payload_on": "online",
+   "payload_off": "offline",
+   "object_id": "zigbee2mqtt_bridge_connection_state",
+   "default_entity_id": "binary_sensor.zigbee2mqtt_bridge_connection_state",
+   "unique_id": "bridge_0x00124b0011223344_connection_state_zigbee2mqtt",
+   "device": {
+    "identifiers": [
+     "zigbee2mqtt_bridge_0x00124b0011223344"
+    ],
+    "name": "Zigbee2MQTT Bridge",
+    "sw_version": "2.14.3",
+    "model": "Bridge",
+    "manufacturer": "Zigbee2MQTT",
+    "hw_version": "zStack3x0 Z-Stack 3.x.0 20240710",
+    "configuration_url": "http://z2m.local/#/settings"
+   },
+   "origin": {
+    "name": "Zigbee2MQTT",
+    "sw": "2.14.3",
+    "url": "https://www.zigbee2mqtt.io"
+   }
+  },
+  "homeassistant/binary_sensor/1221051039810110150109113116116_0x00124b0011223344/restart_required/config": {
+   "name": "Restart required",
+   "device_class": "problem",
+   "entity_category": "diagnostic",
+   "enabled_by_default": false,
+   "state_topic": "zigbee2mqtt/bridge/info",
+   "value_template": "{{ value_json.restart_required }}",
+   "payload_on": true,
+   "payload_off": false,
+   "object_id": "zigbee2mqtt_bridge_restart_required",
+   "default_entity_id": "binary_sensor.zigbee2mqtt_bridge_restart_required",
+   "unique_id": "bridge_0x00124b0011223344_restart_required_zigbee2mqtt",
+   "device": {
+    "identifiers": [
+     "zigbee2mqtt_bridge_0x00124b0011223344"
+    ],
+    "name": "Zigbee2MQTT Bridge",
+    "sw_version": "2.14.3",
+    "model": "Bridge",
+    "manufacturer": "Zigbee2MQTT",
+    "hw_version": "zStack3x0 Z-Stack 3.x.0 20240710",
+    "configuration_url": "http://z2m.local/#/settings"
+   },
+   "origin": {
+    "name": "Zigbee2MQTT",
+    "sw": "2.14.3",
+    "url": "https://www.zigbee2mqtt.io"
+   },
+   "availability": [
+    {
+     "topic": "zigbee2mqtt/bridge/state",
+     "value_template": "{{ value_json.state }}"
+    }
+   ],
+   "availability_mode": "all"
+  },
+  "homeassistant/button/0x00158d0000000102/identify/config": {
+   "command_topic": "zigbee2mqtt/0x00158d0000000102/set/identify",
+   "payload_press": "identify",
+   "entity_category": "config",
+   "device_class": "identify",
+   "object_id": "0x00158d0000000102_identify",
+   "default_entity_id": "button.0x00158d0000000102_identify",
+   "unique_id": "0x00158d0000000102_identify_zigbee2mqtt",
+   "device": {
+    "identifiers": [
+     "zigbee2mqtt_0x00158d0000000102"
+    ],
+    "name": "0x00158d0000000102",
+    "sw_version": "0.0.1",
+    "model": "Pico switch duo with power meter",
+    "model_id": "ZGA003",
+    "manufacturer": "Aeotec",
+    "configuration_url": "http://z2m.local/#/device/0/0x00158d0000000102/info",
+    "via_device": "zigbee2mqtt_bridge_0x00124b0011223344"
+   },
+   "origin": {
+    "name": "Zigbee2MQTT",
+    "sw": "2.14.3",
+    "url": "https://www.zigbee2mqtt.io"
+   },
+   "availability": [
+    {
+     "topic": "zigbee2mqtt/bridge/state",
+     "value_template": "{{ value_json.state }}"
+    },
+    {
+     "topic": "zigbee2mqtt/0x00158d0000000102/availability",
+     "value_template": "{{ value_json.state }}"
+    }
+   ],
+   "availability_mode": "all"
+  },
+  "homeassistant/button/1221051039810110150109113116116_0x00124b0011223344/restart/config": {
+   "name": "Restart",
+   "device_class": "restart",
+   "command_topic": "zigbee2mqtt/bridge/request/restart",
+   "payload_press": "",
+   "object_id": "zigbee2mqtt_bridge_restart",
+   "default_entity_id": "button.zigbee2mqtt_bridge_restart",
+   "unique_id": "bridge_0x00124b0011223344_restart_zigbee2mqtt",
+   "device": {
+    "identifiers": [
+     "zigbee2mqtt_bridge_0x00124b0011223344"
+    ],
+    "name": "Zigbee2MQTT Bridge",
+    "sw_version": "2.14.3",
+    "model": "Bridge",
+    "manufacturer": "Zigbee2MQTT",
+    "hw_version": "zStack3x0 Z-Stack 3.x.0 20240710",
+    "configuration_url": "http://z2m.local/#/settings"
+   },
+   "origin": {
+    "name": "Zigbee2MQTT",
+    "sw": "2.14.3",
+    "url": "https://www.zigbee2mqtt.io"
+   },
+   "availability": [
+    {
+     "topic": "zigbee2mqtt/bridge/state",
+     "value_template": "{{ value_json.state }}"
+    }
+   ],
+   "availability_mode": "all"
+  },
+  "homeassistant/cover/0x00158d0000000103/cover/config": {
+   "name": null,
+   "command_topic": "zigbee2mqtt/0x00158d0000000103/set",
+   "state_topic": "zigbee2mqtt/0x00158d0000000103",
+   "value_template": "{% if \"state\" in value_json %}{{ value_json[\"state\"] }}{% endif %}",
+   "state_open": "OPEN",
+   "state_closed": "CLOSE",
+   "state_stopped": "STOP",
+   "position_template": "{% if \"position\" in value_json %}{{ value_json[\"position\"] }}{% endif %}",
+   "set_position_template": "{ \"position\": {{ position }} }",
+   "set_position_topic": "zigbee2mqtt/0x00158d0000000103/set",
+   "position_topic": "zigbee2mqtt/0x00158d0000000103",
+   "object_id": "0x00158d0000000103",
+   "default_entity_id": "cover.0x00158d0000000103",
+   "unique_id": "0x00158d0000000103_cover_zigbee2mqtt",
+   "device": {
+    "identifiers": [
+     "zigbee2mqtt_0x00158d0000000103"
+    ],
+    "name": "0x00158d0000000103",
+    "sw_version": "0.0.1",
+    "model": "Roller shutter controller (Leroy Merlin version)",
+    "model_id": "SIN-4-RS-20_LEX",
+    "manufacturer": "ADEO",
+    "configuration_url": "http://z2m.local/#/device/0/0x00158d0000000103/info",
+    "via_device": "zigbee2mqtt_bridge_0x00124b0011223344"
+   },
+   "origin": {
+    "name": "Zigbee2MQTT",
+    "sw": "2.14.3",
+    "url": "https://www.zigbee2mqtt.io"
+   },
+   "availability": [
+    {
+     "topic": "zigbee2mqtt/bridge/state",
+     "value_template": "{{ value_json.state }}"
+    },
+    {
+     "topic": "zigbee2mqtt/0x00158d0000000103/availability",
+     "value_template": "{{ value_json.state }}"
+    }
+   ],
+   "availability_mode": "all"
+  },
+  "homeassistant/cover/1221051039810110150109113116116_3/cover/config": {
+   "name": null,
+   "command_topic": "zigbee2mqtt/Covers/set",
+   "state_topic": "zigbee2mqtt/Covers",
+   "value_template": "{% if \"state\" in value_json %}{{ value_json[\"state\"] }}{% endif %}",
+   "state_open": "OPEN",
+   "state_closed": "CLOSE",
+   "state_stopped": "STOP",
+   "position_template": "{% if \"position\" in value_json %}{{ value_json[\"position\"] }}{% endif %}",
+   "set_position_template": "{ \"position\": {{ position }} }",
+   "set_position_topic": "zigbee2mqtt/Covers/set",
+   "position_topic": "zigbee2mqtt/Covers",
+   "object_id": "covers",
+   "default_entity_id": "cover.covers",
+   "unique_id": "3_cover_zigbee2mqtt",
+   "group": [
+    "0x00158d0000000103_cover_zigbee2mqtt"
+   ],
+   "device": {
+    "identifiers": [
+     "zigbee2mqtt_1221051039810110150109113116116_3"
+    ],
+    "name": "Covers",
+    "sw_version": "Zigbee2MQTT 2.14.3",
+    "model": "Group",
+    "manufacturer": "Zigbee2MQTT",
+    "configuration_url": "http://z2m.local/#/group/0/3",
+    "via_device": "zigbee2mqtt_bridge_0x00124b0011223344"
+   },
+   "origin": {
+    "name": "Zigbee2MQTT",
+    "sw": "2.14.3",
+    "url": "https://www.zigbee2mqtt.io"
+   },
+   "availability": [
+    {
+     "topic": "zigbee2mqtt/bridge/state",
+     "value_template": "{{ value_json.state }}"
+    },
+    {
+     "topic": "zigbee2mqtt/Covers/availability",
+     "value_template": "{{ value_json.state }}"
+    }
+   ],
+   "availability_mode": "all"
+  },
+  "homeassistant/cover/1221051039810110150109113116116_5/cover/config": {
+   "name": null,
+   "command_topic": "zigbee2mqtt/Mixed/set",
+   "state_topic": "zigbee2mqtt/Mixed",
+   "value_template": "{% if \"state\" in value_json %}{{ value_json[\"state\"] }}{% endif %}",
+   "state_open": "OPEN",
+   "state_closed": "CLOSE",
+   "state_stopped": "STOP",
+   "position_template": "{% if \"position\" in value_json %}{{ value_json[\"position\"] }}{% endif %}",
+   "set_position_template": "{ \"position\": {{ position }} }",
+   "set_position_topic": "zigbee2mqtt/Mixed/set",
+   "position_topic": "zigbee2mqtt/Mixed",
+   "object_id": "mixed",
+   "default_entity_id": "cover.mixed",
+   "unique_id": "5_cover_zigbee2mqtt",
+   "group": [
+    "0x00158d0000000103_cover_zigbee2mqtt"
+   ],
+   "device": {
+    "identifiers": [
+     "zigbee2mqtt_1221051039810110150109113116116_5"
+    ],
+    "name": "Mixed",
+    "sw_version": "Zigbee2MQTT 2.14.3",
+    "model": "Group",
+    "manufacturer": "Zigbee2MQTT",
+    "configuration_url": "http://z2m.local/#/group/0/5",
+    "via_device": "zigbee2mqtt_bridge_0x00124b0011223344"
+   },
+   "origin": {
+    "name": "Zigbee2MQTT",
+    "sw": "2.14.3",
+    "url": "https://www.zigbee2mqtt.io"
+   },
+   "availability": [
+    {
+     "topic": "zigbee2mqtt/bridge/state",
+     "value_template": "{{ value_json.state }}"
+    },
+    {
+     "topic": "zigbee2mqtt/Mixed/availability",
+     "value_template": "{{ value_json.state }}"
+    }
+   ],
+   "availability_mode": "all"
+  },
+  "homeassistant/light/0x00158d0000000100/light/config": {
+   "name": null,
+   "brightness": true,
+   "schema": "json",
+   "command_topic": "zigbee2mqtt/0x00158d0000000100/set",
+   "brightness_scale": 254,
+   "supported_color_modes": [
+    "xy",
+    "color_temp"
+   ],
+   "max_mireds": 370,
+   "min_mireds": 200,
+   "effect": true,
+   "effect_list": [
+    "blink",
+    "breathe",
+    "okay",
+    "channel_change",
+    "finish_effect",
+    "stop_effect",
+    "colorloop",
+    "stop_colorloop"
+   ],
+   "state_topic": "zigbee2mqtt/0x00158d0000000100",
+   "object_id": "0x00158d0000000100",
+   "default_entity_id": "light.0x00158d0000000100",
+   "unique_id": "0x00158d0000000100_light_zigbee2mqtt",
+   "device": {
+    "identifiers": [
+     "zigbee2mqtt_0x00158d0000000100"
+    ],
+    "name": "0x00158d0000000100",
+    "sw_version": "0.0.1",
+    "model": "Juno Retrobasics 4\" and 6\" LED smart adjustable downlight",
+    "model_id": "RB56AC",
+    "manufacturer": "Acuity Brands Lighting (ABL)",
+    "configuration_url": "http://z2m.local/#/device/0/0x00158d0000000100/info",
+    "via_device": "zigbee2mqtt_bridge_0x00124b0011223344"
+   },
+   "origin": {
+    "name": "Zigbee2MQTT",
+    "sw": "2.14.3",
+    "url": "https://www.zigbee2mqtt.io"
+   },
+   "availability": [
+    {
+     "topic": "zigbee2mqtt/bridge/state",
+     "value_template": "{{ value_json.state }}"
+    },
+    {
+     "topic": "zigbee2mqtt/0x00158d0000000100/availability",
+     "value_template": "{{ value_json.state }}"
+    }
+   ],
+   "availability_mode": "all"
+  },
+  "homeassistant/light/0x00158d0000000101/light/config": {
+   "name": null,
+   "brightness": true,
+   "schema": "json",
+   "command_topic": "zigbee2mqtt/0x00158d0000000101/set",
+   "brightness_scale": 254,
+   "supported_color_modes": [
+    "color_temp"
+   ],
+   "max_mireds": 370,
+   "min_mireds": 200,
+   "effect": true,
+   "effect_list": [
+    "blink",
+    "breathe",
+    "okay",
+    "channel_change",
+    "finish_effect",
+    "stop_effect"
+   ],
+   "state_topic": "zigbee2mqtt/0x00158d0000000101",
+   "object_id": "0x00158d0000000101",
+   "default_entity_id": "light.0x00158d0000000101",
+   "unique_id": "0x00158d0000000101_light_zigbee2mqtt",
+   "device": {
+    "identifiers": [
+     "zigbee2mqtt_0x00158d0000000101"
+    ],
+    "name": "0x00158d0000000101",
+    "sw_version": "0.0.1",
+    "model": "Juno 4\" and 6\" LED smart wafer downlight",
+    "model_id": "WF4C_WF6C",
+    "manufacturer": "Acuity Brands Lighting (ABL)",
+    "configuration_url": "http://z2m.local/#/device/0/0x00158d0000000101/info",
+    "via_device": "zigbee2mqtt_bridge_0x00124b0011223344"
+   },
+   "origin": {
+    "name": "Zigbee2MQTT",
+    "sw": "2.14.3",
+    "url": "https://www.zigbee2mqtt.io"
+   },
+   "availability": [
+    {
+     "topic": "zigbee2mqtt/bridge/state",
+     "value_template": "{{ value_json.state }}"
+    },
+    {
+     "topic": "zigbee2mqtt/0x00158d0000000101/availability",
+     "value_template": "{{ value_json.state }}"
+    }
+   ],
+   "availability_mode": "all"
+  },
+  "homeassistant/light/1221051039810110150109113116116_1/light/config": {
+   "name": null,
+   "brightness": true,
+   "schema": "json",
+   "command_topic": "zigbee2mqtt/Lights/set",
+   "brightness_scale": 254,
+   "supported_color_modes": [
+    "xy",
+    "color_temp"
+   ],
+   "max_mireds": 370,
+   "min_mireds": 200,
+   "effect": true,
+   "effect_list": [
+    "blink",
+    "breathe",
+    "okay",
+    "channel_change",
+    "finish_effect",
+    "stop_effect",
+    "colorloop",
+    "stop_colorloop"
+   ],
+   "state_topic": "zigbee2mqtt/Lights",
+   "object_id": "lights",
+   "default_entity_id": "light.lights",
+   "unique_id": "1_light_zigbee2mqtt",
+   "group": [
+    "0x00158d0000000100_light_zigbee2mqtt",
+    "0x00158d0000000101_light_zigbee2mqtt"
+   ],
+   "device": {
+    "identifiers": [
+     "zigbee2mqtt_1221051039810110150109113116116_1"
+    ],
+    "name": "Lights",
+    "sw_version": "Zigbee2MQTT 2.14.3",
+    "model": "Group",
+    "manufacturer": "Zigbee2MQTT",
+    "configuration_url": "http://z2m.local/#/group/0/1",
+    "via_device": "zigbee2mqtt_bridge_0x00124b0011223344"
+   },
+   "origin": {
+    "name": "Zigbee2MQTT",
+    "sw": "2.14.3",
+    "url": "https://www.zigbee2mqtt.io"
+   },
+   "availability": [
+    {
+     "topic": "zigbee2mqtt/bridge/state",
+     "value_template": "{{ value_json.state }}"
+    },
+    {
+     "topic": "zigbee2mqtt/Lights/availability",
+     "value_template": "{{ value_json.state }}"
+    }
+   ],
+   "availability_mode": "all"
+  },
+  "homeassistant/light/1221051039810110150109113116116_5/light/config": {
+   "name": null,
+   "brightness": true,
+   "schema": "json",
+   "command_topic": "zigbee2mqtt/Mixed/set",
+   "brightness_scale": 254,
+   "supported_color_modes": [
+    "xy",
+    "color_temp"
+   ],
+   "max_mireds": 370,
+   "min_mireds": 200,
+   "effect": true,
+   "effect_list": [
+    "blink",
+    "breathe",
+    "okay",
+    "channel_change",
+    "finish_effect",
+    "stop_effect",
+    "colorloop",
+    "stop_colorloop"
+   ],
+   "state_topic": "zigbee2mqtt/Mixed",
+   "object_id": "mixed",
+   "default_entity_id": "light.mixed",
+   "unique_id": "5_light_zigbee2mqtt",
+   "group": [
+    "0x00158d0000000100_light_zigbee2mqtt"
+   ],
+   "device": {
+    "identifiers": [
+     "zigbee2mqtt_1221051039810110150109113116116_5"
+    ],
+    "name": "Mixed",
+    "sw_version": "Zigbee2MQTT 2.14.3",
+    "model": "Group",
+    "manufacturer": "Zigbee2MQTT",
+    "configuration_url": "http://z2m.local/#/group/0/5",
+    "via_device": "zigbee2mqtt_bridge_0x00124b0011223344"
+   },
+   "origin": {
+    "name": "Zigbee2MQTT",
+    "sw": "2.14.3",
+    "url": "https://www.zigbee2mqtt.io"
+   },
+   "availability": [
+    {
+     "topic": "zigbee2mqtt/bridge/state",
+     "value_template": "{{ value_json.state }}"
+    },
+    {
+     "topic": "zigbee2mqtt/Mixed/availability",
+     "value_template": "{{ value_json.state }}"
+    }
+   ],
+   "availability_mode": "all"
+  },
+  "homeassistant/select/0x00158d0000000100/effect/config": {
+   "name": "Effect",
+   "command_topic": "zigbee2mqtt/0x00158d0000000100/set/effect",
+   "options": [
+    "blink",
+    "breathe",
+    "okay",
+    "channel_change",
+    "finish_effect",
+    "stop_effect",
+    "colorloop",
+    "stop_colorloop"
+   ],
+   "enabled_by_default": false,
+   "icon": "mdi:palette",
+   "object_id": "0x00158d0000000100_effect",
+   "default_entity_id": "select.0x00158d0000000100_effect",
+   "unique_id": "0x00158d0000000100_effect_zigbee2mqtt",
+   "device": {
+    "identifiers": [
+     "zigbee2mqtt_0x00158d0000000100"
+    ],
+    "name": "0x00158d0000000100",
+    "sw_version": "0.0.1",
+    "model": "Juno Retrobasics 4\" and 6\" LED smart adjustable downlight",
+    "model_id": "RB56AC",
+    "manufacturer": "Acuity Brands Lighting (ABL)",
+    "configuration_url": "http://z2m.local/#/device/0/0x00158d0000000100/info",
+    "via_device": "zigbee2mqtt_bridge_0x00124b0011223344"
+   },
+   "origin": {
+    "name": "Zigbee2MQTT",
+    "sw": "2.14.3",
+    "url": "https://www.zigbee2mqtt.io"
+   },
+   "availability": [
+    {
+     "topic": "zigbee2mqtt/bridge/state",
+     "value_template": "{{ value_json.state }}"
+    },
+    {
+     "topic": "zigbee2mqtt/0x00158d0000000100/availability",
+     "value_template": "{{ value_json.state }}"
+    }
+   ],
+   "availability_mode": "all"
+  },
+  "homeassistant/select/0x00158d0000000100/power_on_behavior/config": {
+   "name": "Power-on behavior",
+   "value_template": "{% if \"power_on_behavior\" in value_json %}{{ value_json[\"power_on_behavior\"] }}{% endif %}",
+   "state_topic": "zigbee2mqtt/0x00158d0000000100",
+   "command_topic": "zigbee2mqtt/0x00158d0000000100/set/power_on_behavior",
+   "options": [
+    "off",
+    "on",
+    "toggle",
+    "previous"
+   ],
+   "entity_category": "config",
+   "icon": "mdi:power-settings",
+   "object_id": "0x00158d0000000100_power_on_behavior",
+   "default_entity_id": "select.0x00158d0000000100_power_on_behavior",
+   "unique_id": "0x00158d0000000100_power_on_behavior_zigbee2mqtt",
+   "device": {
+    "identifiers": [
+     "zigbee2mqtt_0x00158d0000000100"
+    ],
+    "name": "0x00158d0000000100",
+    "sw_version": "0.0.1",
+    "model": "Juno Retrobasics 4\" and 6\" LED smart adjustable downlight",
+    "model_id": "RB56AC",
+    "manufacturer": "Acuity Brands Lighting (ABL)",
+    "configuration_url": "http://z2m.local/#/device/0/0x00158d0000000100/info",
+    "via_device": "zigbee2mqtt_bridge_0x00124b0011223344"
+   },
+   "origin": {
+    "name": "Zigbee2MQTT",
+    "sw": "2.14.3",
+    "url": "https://www.zigbee2mqtt.io"
+   },
+   "availability": [
+    {
+     "topic": "zigbee2mqtt/bridge/state",
+     "value_template": "{{ value_json.state }}"
+    },
+    {
+     "topic": "zigbee2mqtt/0x00158d0000000100/availability",
+     "value_template": "{{ value_json.state }}"
+    }
+   ],
+   "availability_mode": "all"
+  },
+  "homeassistant/select/0x00158d0000000101/effect/config": {
+   "name": "Effect",
+   "command_topic": "zigbee2mqtt/0x00158d0000000101/set/effect",
+   "options": [
+    "blink",
+    "breathe",
+    "okay",
+    "channel_change",
+    "finish_effect",
+    "stop_effect"
+   ],
+   "enabled_by_default": false,
+   "icon": "mdi:palette",
+   "object_id": "0x00158d0000000101_effect",
+   "default_entity_id": "select.0x00158d0000000101_effect",
+   "unique_id": "0x00158d0000000101_effect_zigbee2mqtt",
+   "device": {
+    "identifiers": [
+     "zigbee2mqtt_0x00158d0000000101"
+    ],
+    "name": "0x00158d0000000101",
+    "sw_version": "0.0.1",
+    "model": "Juno 4\" and 6\" LED smart wafer downlight",
+    "model_id": "WF4C_WF6C",
+    "manufacturer": "Acuity Brands Lighting (ABL)",
+    "configuration_url": "http://z2m.local/#/device/0/0x00158d0000000101/info",
+    "via_device": "zigbee2mqtt_bridge_0x00124b0011223344"
+   },
+   "origin": {
+    "name": "Zigbee2MQTT",
+    "sw": "2.14.3",
+    "url": "https://www.zigbee2mqtt.io"
+   },
+   "availability": [
+    {
+     "topic": "zigbee2mqtt/bridge/state",
+     "value_template": "{{ value_json.state }}"
+    },
+    {
+     "topic": "zigbee2mqtt/0x00158d0000000101/availability",
+     "value_template": "{{ value_json.state }}"
+    }
+   ],
+   "availability_mode": "all"
+  },
+  "homeassistant/select/0x00158d0000000101/power_on_behavior/config": {
+   "name": "Power-on behavior",
+   "value_template": "{% if \"power_on_behavior\" in value_json %}{{ value_json[\"power_on_behavior\"] }}{% endif %}",
+   "state_topic": "zigbee2mqtt/0x00158d0000000101",
+   "command_topic": "zigbee2mqtt/0x00158d0000000101/set/power_on_behavior",
+   "options": [
+    "off",
+    "on",
+    "toggle",
+    "previous"
+   ],
+   "entity_category": "config",
+   "icon": "mdi:power-settings",
+   "object_id": "0x00158d0000000101_power_on_behavior",
+   "default_entity_id": "select.0x00158d0000000101_power_on_behavior",
+   "unique_id": "0x00158d0000000101_power_on_behavior_zigbee2mqtt",
+   "device": {
+    "identifiers": [
+     "zigbee2mqtt_0x00158d0000000101"
+    ],
+    "name": "0x00158d0000000101",
+    "sw_version": "0.0.1",
+    "model": "Juno 4\" and 6\" LED smart wafer downlight",
+    "model_id": "WF4C_WF6C",
+    "manufacturer": "Acuity Brands Lighting (ABL)",
+    "configuration_url": "http://z2m.local/#/device/0/0x00158d0000000101/info",
+    "via_device": "zigbee2mqtt_bridge_0x00124b0011223344"
+   },
+   "origin": {
+    "name": "Zigbee2MQTT",
+    "sw": "2.14.3",
+    "url": "https://www.zigbee2mqtt.io"
+   },
+   "availability": [
+    {
+     "topic": "zigbee2mqtt/bridge/state",
+     "value_template": "{{ value_json.state }}"
+    },
+    {
+     "topic": "zigbee2mqtt/0x00158d0000000101/availability",
+     "value_template": "{{ value_json.state }}"
+    }
+   ],
+   "availability_mode": "all"
+  },
+  "homeassistant/select/1221051039810110150109113116116_0x00124b0011223344/log_level/config": {
+   "name": "Log level",
+   "entity_category": "config",
+   "state_topic": "zigbee2mqtt/bridge/info",
+   "value_template": "{{ value_json.log_level | lower }}",
+   "command_topic": "zigbee2mqtt/bridge/request/options",
+   "command_template": "{\"options\": {\"advanced\": {\"log_level\": \"{{ value }}\" } } }",
+   "options": [
+    "error",
+    "warning",
+    "info",
+    "debug"
+   ],
+   "object_id": "zigbee2mqtt_bridge_log_level",
+   "default_entity_id": "select.zigbee2mqtt_bridge_log_level",
+   "unique_id": "bridge_0x00124b0011223344_log_level_zigbee2mqtt",
+   "device": {
+    "identifiers": [
+     "zigbee2mqtt_bridge_0x00124b0011223344"
+    ],
+    "name": "Zigbee2MQTT Bridge",
+    "sw_version": "2.14.3",
+    "model": "Bridge",
+    "manufacturer": "Zigbee2MQTT",
+    "hw_version": "zStack3x0 Z-Stack 3.x.0 20240710",
+    "configuration_url": "http://z2m.local/#/settings"
+   },
+   "origin": {
+    "name": "Zigbee2MQTT",
+    "sw": "2.14.3",
+    "url": "https://www.zigbee2mqtt.io"
+   },
+   "availability": [
+    {
+     "topic": "zigbee2mqtt/bridge/state",
+     "value_template": "{{ value_json.state }}"
+    }
+   ],
+   "availability_mode": "all"
+  },
+  "homeassistant/sensor/0x00158d0000000100/last_seen/config": {
+   "name": "Last seen",
+   "value_template": "{% if \"last_seen\" in value_json %}{{ value_json[\"last_seen\"] }}{% endif %}",
+   "icon": "mdi:clock",
+   "enabled_by_default": false,
+   "entity_category": "diagnostic",
+   "device_class": "timestamp",
+   "state_topic": "zigbee2mqtt/0x00158d0000000100",
+   "object_id": "0x00158d0000000100_last_seen",
+   "default_entity_id": "sensor.0x00158d0000000100_last_seen",
+   "unique_id": "0x00158d0000000100_last_seen_zigbee2mqtt",
+   "device": {
+    "identifiers": [
+     "zigbee2mqtt_0x00158d0000000100"
+    ],
+    "name": "0x00158d0000000100",
+    "sw_version": "0.0.1",
+    "model": "Juno Retrobasics 4\" and 6\" LED smart adjustable downlight",
+    "model_id": "RB56AC",
+    "manufacturer": "Acuity Brands Lighting (ABL)",
+    "configuration_url": "http://z2m.local/#/device/0/0x00158d0000000100/info",
+    "via_device": "zigbee2mqtt_bridge_0x00124b0011223344"
+   },
+   "origin": {
+    "name": "Zigbee2MQTT",
+    "sw": "2.14.3",
+    "url": "https://www.zigbee2mqtt.io"
+   },
+   "availability": [
+    {
+     "topic": "zigbee2mqtt/bridge/state",
+     "value_template": "{{ value_json.state }}"
+    },
+    {
+     "topic": "zigbee2mqtt/0x00158d0000000100/availability",
+     "value_template": "{{ value_json.state }}"
+    }
+   ],
+   "availability_mode": "all"
+  },
+  "homeassistant/sensor/0x00158d0000000100/linkquality/config": {
+   "name": "Linkquality",
+   "value_template": "{% if \"linkquality\" in value_json %}{{ value_json[\"linkquality\"] }}{% endif %}",
+   "enabled_by_default": false,
+   "unit_of_measurement": "lqi",
+   "entity_category": "diagnostic",
+   "icon": "mdi:signal",
+   "state_class": "measurement",
+   "state_topic": "zigbee2mqtt/0x00158d0000000100",
+   "object_id": "0x00158d0000000100_linkquality",
+   "default_entity_id": "sensor.0x00158d0000000100_linkquality",
+   "unique_id": "0x00158d0000000100_linkquality_zigbee2mqtt",
+   "device": {
+    "identifiers": [
+     "zigbee2mqtt_0x00158d0000000100"
+    ],
+    "name": "0x00158d0000000100",
+    "sw_version": "0.0.1",
+    "model": "Juno Retrobasics 4\" and 6\" LED smart adjustable downlight",
+    "model_id": "RB56AC",
+    "manufacturer": "Acuity Brands Lighting (ABL)",
+    "configuration_url": "http://z2m.local/#/device/0/0x00158d0000000100/info",
+    "via_device": "zigbee2mqtt_bridge_0x00124b0011223344"
+   },
+   "origin": {
+    "name": "Zigbee2MQTT",
+    "sw": "2.14.3",
+    "url": "https://www.zigbee2mqtt.io"
+   },
+   "availability": [
+    {
+     "topic": "zigbee2mqtt/bridge/state",
+     "value_template": "{{ value_json.state }}"
+    },
+    {
+     "topic": "zigbee2mqtt/0x00158d0000000100/availability",
+     "value_template": "{{ value_json.state }}"
+    }
+   ],
+   "availability_mode": "all"
+  },
+  "homeassistant/sensor/0x00158d0000000101/last_seen/config": {
+   "name": "Last seen",
+   "value_template": "{% if \"last_seen\" in value_json %}{{ value_json[\"last_seen\"] }}{% endif %}",
+   "icon": "mdi:clock",
+   "enabled_by_default": false,
+   "entity_category": "diagnostic",
+   "device_class": "timestamp",
+   "state_topic": "zigbee2mqtt/0x00158d0000000101",
+   "object_id": "0x00158d0000000101_last_seen",
+   "default_entity_id": "sensor.0x00158d0000000101_last_seen",
+   "unique_id": "0x00158d0000000101_last_seen_zigbee2mqtt",
+   "device": {
+    "identifiers": [
+     "zigbee2mqtt_0x00158d0000000101"
+    ],
+    "name": "0x00158d0000000101",
+    "sw_version": "0.0.1",
+    "model": "Juno 4\" and 6\" LED smart wafer downlight",
+    "model_id": "WF4C_WF6C",
+    "manufacturer": "Acuity Brands Lighting (ABL)",
+    "configuration_url": "http://z2m.local/#/device/0/0x00158d0000000101/info",
+    "via_device": "zigbee2mqtt_bridge_0x00124b0011223344"
+   },
+   "origin": {
+    "name": "Zigbee2MQTT",
+    "sw": "2.14.3",
+    "url": "https://www.zigbee2mqtt.io"
+   },
+   "availability": [
+    {
+     "topic": "zigbee2mqtt/bridge/state",
+     "value_template": "{{ value_json.state }}"
+    },
+    {
+     "topic": "zigbee2mqtt/0x00158d0000000101/availability",
+     "value_template": "{{ value_json.state }}"
+    }
+   ],
+   "availability_mode": "all"
+  },
+  "homeassistant/sensor/0x00158d0000000101/linkquality/config": {
+   "name": "Linkquality",
+   "value_template": "{% if \"linkquality\" in value_json %}{{ value_json[\"linkquality\"] }}{% endif %}",
+   "enabled_by_default": false,
+   "unit_of_measurement": "lqi",
+   "entity_category": "diagnostic",
+   "icon": "mdi:signal",
+   "state_class": "measurement",
+   "state_topic": "zigbee2mqtt/0x00158d0000000101",
+   "object_id": "0x00158d0000000101_linkquality",
+   "default_entity_id": "sensor.0x00158d0000000101_linkquality",
+   "unique_id": "0x00158d0000000101_linkquality_zigbee2mqtt",
+   "device": {
+    "identifiers": [
+     "zigbee2mqtt_0x00158d0000000101"
+    ],
+    "name": "0x00158d0000000101",
+    "sw_version": "0.0.1",
+    "model": "Juno 4\" and 6\" LED smart wafer downlight",
+    "model_id": "WF4C_WF6C",
+    "manufacturer": "Acuity Brands Lighting (ABL)",
+    "configuration_url": "http://z2m.local/#/device/0/0x00158d0000000101/info",
+    "via_device": "zigbee2mqtt_bridge_0x00124b0011223344"
+   },
+   "origin": {
+    "name": "Zigbee2MQTT",
+    "sw": "2.14.3",
+    "url": "https://www.zigbee2mqtt.io"
+   },
+   "availability": [
+    {
+     "topic": "zigbee2mqtt/bridge/state",
+     "value_template": "{{ value_json.state }}"
+    },
+    {
+     "topic": "zigbee2mqtt/0x00158d0000000101/availability",
+     "value_template": "{{ value_json.state }}"
+    }
+   ],
+   "availability_mode": "all"
+  },
+  "homeassistant/sensor/0x00158d0000000102/current_1/config": {
+   "value_template": "{% if \"current_1\" in value_json %}{{ value_json[\"current_1\"] }}{% endif %}",
+   "enabled_by_default": true,
+   "unit_of_measurement": "A",
+   "device_class": "current",
+   "state_class": "measurement",
+   "state_topic": "zigbee2mqtt/0x00158d0000000102",
+   "object_id": "0x00158d0000000102_current_1",
+   "default_entity_id": "sensor.0x00158d0000000102_current_1",
+   "unique_id": "0x00158d0000000102_current_1_zigbee2mqtt",
+   "device": {
+    "identifiers": [
+     "zigbee2mqtt_0x00158d0000000102"
+    ],
+    "name": "0x00158d0000000102",
+    "sw_version": "0.0.1",
+    "model": "Pico switch duo with power meter",
+    "model_id": "ZGA003",
+    "manufacturer": "Aeotec",
+    "configuration_url": "http://z2m.local/#/device/0/0x00158d0000000102/info",
+    "via_device": "zigbee2mqtt_bridge_0x00124b0011223344"
+   },
+   "origin": {
+    "name": "Zigbee2MQTT",
+    "sw": "2.14.3",
+    "url": "https://www.zigbee2mqtt.io"
+   },
+   "availability": [
+    {
+     "topic": "zigbee2mqtt/bridge/state",
+     "value_template": "{{ value_json.state }}"
+    },
+    {
+     "topic": "zigbee2mqtt/0x00158d0000000102/availability",
+     "value_template": "{{ value_json.state }}"
+    }
+   ],
+   "availability_mode": "all"
+  },
+  "homeassistant/sensor/0x00158d0000000102/current_2/config": {
+   "value_template": "{% if \"current_2\" in value_json %}{{ value_json[\"current_2\"] }}{% endif %}",
+   "enabled_by_default": true,
+   "unit_of_measurement": "A",
+   "device_class": "current",
+   "state_class": "measurement",
+   "state_topic": "zigbee2mqtt/0x00158d0000000102",
+   "object_id": "0x00158d0000000102_current_2",
+   "default_entity_id": "sensor.0x00158d0000000102_current_2",
+   "unique_id": "0x00158d0000000102_current_2_zigbee2mqtt",
+   "device": {
+    "identifiers": [
+     "zigbee2mqtt_0x00158d0000000102"
+    ],
+    "name": "0x00158d0000000102",
+    "sw_version": "0.0.1",
+    "model": "Pico switch duo with power meter",
+    "model_id": "ZGA003",
+    "manufacturer": "Aeotec",
+    "configuration_url": "http://z2m.local/#/device/0/0x00158d0000000102/info",
+    "via_device": "zigbee2mqtt_bridge_0x00124b0011223344"
+   },
+   "origin": {
+    "name": "Zigbee2MQTT",
+    "sw": "2.14.3",
+    "url": "https://www.zigbee2mqtt.io"
+   },
+   "availability": [
+    {
+     "topic": "zigbee2mqtt/bridge/state",
+     "value_template": "{{ value_json.state }}"
+    },
+    {
+     "topic": "zigbee2mqtt/0x00158d0000000102/availability",
+     "value_template": "{{ value_json.state }}"
+    }
+   ],
+   "availability_mode": "all"
+  },
+  "homeassistant/sensor/0x00158d0000000102/device_temperature/config": {
+   "value_template": "{% if \"device_temperature\" in value_json %}{{ value_json[\"device_temperature\"] }}{% endif %}",
+   "enabled_by_default": true,
+   "unit_of_measurement": "°C",
+   "device_class": "temperature",
+   "entity_category": "diagnostic",
+   "state_class": "measurement",
+   "state_topic": "zigbee2mqtt/0x00158d0000000102",
+   "object_id": "0x00158d0000000102_device_temperature",
+   "default_entity_id": "sensor.0x00158d0000000102_device_temperature",
+   "unique_id": "0x00158d0000000102_device_temperature_zigbee2mqtt",
+   "device": {
+    "identifiers": [
+     "zigbee2mqtt_0x00158d0000000102"
+    ],
+    "name": "0x00158d0000000102",
+    "sw_version": "0.0.1",
+    "model": "Pico switch duo with power meter",
+    "model_id": "ZGA003",
+    "manufacturer": "Aeotec",
+    "configuration_url": "http://z2m.local/#/device/0/0x00158d0000000102/info",
+    "via_device": "zigbee2mqtt_bridge_0x00124b0011223344"
+   },
+   "origin": {
+    "name": "Zigbee2MQTT",
+    "sw": "2.14.3",
+    "url": "https://www.zigbee2mqtt.io"
+   },
+   "availability": [
+    {
+     "topic": "zigbee2mqtt/bridge/state",
+     "value_template": "{{ value_json.state }}"
+    },
+    {
+     "topic": "zigbee2mqtt/0x00158d0000000102/availability",
+     "value_template": "{{ value_json.state }}"
+    }
+   ],
+   "availability_mode": "all"
+  },
+  "homeassistant/sensor/0x00158d0000000102/energy_1/config": {
+   "value_template": "{% if \"energy_1\" in value_json %}{{ value_json[\"energy_1\"] }}{% endif %}",
+   "enabled_by_default": true,
+   "unit_of_measurement": "kWh",
+   "device_class": "energy",
+   "state_class": "total_increasing",
+   "state_topic": "zigbee2mqtt/0x00158d0000000102",
+   "object_id": "0x00158d0000000102_energy_1",
+   "default_entity_id": "sensor.0x00158d0000000102_energy_1",
+   "unique_id": "0x00158d0000000102_energy_1_zigbee2mqtt",
+   "device": {
+    "identifiers": [
+     "zigbee2mqtt_0x00158d0000000102"
+    ],
+    "name": "0x00158d0000000102",
+    "sw_version": "0.0.1",
+    "model": "Pico switch duo with power meter",
+    "model_id": "ZGA003",
+    "manufacturer": "Aeotec",
+    "configuration_url": "http://z2m.local/#/device/0/0x00158d0000000102/info",
+    "via_device": "zigbee2mqtt_bridge_0x00124b0011223344"
+   },
+   "origin": {
+    "name": "Zigbee2MQTT",
+    "sw": "2.14.3",
+    "url": "https://www.zigbee2mqtt.io"
+   },
+   "availability": [
+    {
+     "topic": "zigbee2mqtt/bridge/state",
+     "value_template": "{{ value_json.state }}"
+    },
+    {
+     "topic": "zigbee2mqtt/0x00158d0000000102/availability",
+     "value_template": "{{ value_json.state }}"
+    }
+   ],
+   "availability_mode": "all"
+  },
+  "homeassistant/sensor/0x00158d0000000102/energy_2/config": {
+   "value_template": "{% if \"energy_2\" in value_json %}{{ value_json[\"energy_2\"] }}{% endif %}",
+   "enabled_by_default": true,
+   "unit_of_measurement": "kWh",
+   "device_class": "energy",
+   "state_class": "total_increasing",
+   "state_topic": "zigbee2mqtt/0x00158d0000000102",
+   "object_id": "0x00158d0000000102_energy_2",
+   "default_entity_id": "sensor.0x00158d0000000102_energy_2",
+   "unique_id": "0x00158d0000000102_energy_2_zigbee2mqtt",
+   "device": {
+    "identifiers": [
+     "zigbee2mqtt_0x00158d0000000102"
+    ],
+    "name": "0x00158d0000000102",
+    "sw_version": "0.0.1",
+    "model": "Pico switch duo with power meter",
+    "model_id": "ZGA003",
+    "manufacturer": "Aeotec",
+    "configuration_url": "http://z2m.local/#/device/0/0x00158d0000000102/info",
+    "via_device": "zigbee2mqtt_bridge_0x00124b0011223344"
+   },
+   "origin": {
+    "name": "Zigbee2MQTT",
+    "sw": "2.14.3",
+    "url": "https://www.zigbee2mqtt.io"
+   },
+   "availability": [
+    {
+     "topic": "zigbee2mqtt/bridge/state",
+     "value_template": "{{ value_json.state }}"
+    },
+    {
+     "topic": "zigbee2mqtt/0x00158d0000000102/availability",
+     "value_template": "{{ value_json.state }}"
+    }
+   ],
+   "availability_mode": "all"
+  },
+  "homeassistant/sensor/0x00158d0000000102/last_seen/config": {
+   "name": "Last seen",
+   "value_template": "{% if \"last_seen\" in value_json %}{{ value_json[\"last_seen\"] }}{% endif %}",
+   "icon": "mdi:clock",
+   "enabled_by_default": false,
+   "entity_category": "diagnostic",
+   "device_class": "timestamp",
+   "state_topic": "zigbee2mqtt/0x00158d0000000102",
+   "object_id": "0x00158d0000000102_last_seen",
+   "default_entity_id": "sensor.0x00158d0000000102_last_seen",
+   "unique_id": "0x00158d0000000102_last_seen_zigbee2mqtt",
+   "device": {
+    "identifiers": [
+     "zigbee2mqtt_0x00158d0000000102"
+    ],
+    "name": "0x00158d0000000102",
+    "sw_version": "0.0.1",
+    "model": "Pico switch duo with power meter",
+    "model_id": "ZGA003",
+    "manufacturer": "Aeotec",
+    "configuration_url": "http://z2m.local/#/device/0/0x00158d0000000102/info",
+    "via_device": "zigbee2mqtt_bridge_0x00124b0011223344"
+   },
+   "origin": {
+    "name": "Zigbee2MQTT",
+    "sw": "2.14.3",
+    "url": "https://www.zigbee2mqtt.io"
+   },
+   "availability": [
+    {
+     "topic": "zigbee2mqtt/bridge/state",
+     "value_template": "{{ value_json.state }}"
+    },
+    {
+     "topic": "zigbee2mqtt/0x00158d0000000102/availability",
+     "value_template": "{{ value_json.state }}"
+    }
+   ],
+   "availability_mode": "all"
+  },
+  "homeassistant/sensor/0x00158d0000000102/linkquality/config": {
+   "name": "Linkquality",
+   "value_template": "{% if \"linkquality\" in value_json %}{{ value_json[\"linkquality\"] }}{% endif %}",
+   "enabled_by_default": false,
+   "unit_of_measurement": "lqi",
+   "entity_category": "diagnostic",
+   "icon": "mdi:signal",
+   "state_class": "measurement",
+   "state_topic": "zigbee2mqtt/0x00158d0000000102",
+   "object_id": "0x00158d0000000102_linkquality",
+   "default_entity_id": "sensor.0x00158d0000000102_linkquality",
+   "unique_id": "0x00158d0000000102_linkquality_zigbee2mqtt",
+   "device": {
+    "identifiers": [
+     "zigbee2mqtt_0x00158d0000000102"
+    ],
+    "name": "0x00158d0000000102",
+    "sw_version": "0.0.1",
+    "model": "Pico switch duo with power meter",
+    "model_id": "ZGA003",
+    "manufacturer": "Aeotec",
+    "configuration_url": "http://z2m.local/#/device/0/0x00158d0000000102/info",
+    "via_device": "zigbee2mqtt_bridge_0x00124b0011223344"
+   },
+   "origin": {
+    "name": "Zigbee2MQTT",
+    "sw": "2.14.3",
+    "url": "https://www.zigbee2mqtt.io"
+   },
+   "availability": [
+    {
+     "topic": "zigbee2mqtt/bridge/state",
+     "value_template": "{{ value_json.state }}"
+    },
+    {
+     "topic": "zigbee2mqtt/0x00158d0000000102/availability",
+     "value_template": "{{ value_json.state }}"
+    }
+   ],
+   "availability_mode": "all"
+  },
+  "homeassistant/sensor/0x00158d0000000102/power_1/config": {
+   "value_template": "{% if \"power_1\" in value_json %}{{ value_json[\"power_1\"] }}{% endif %}",
+   "enabled_by_default": true,
+   "unit_of_measurement": "W",
+   "device_class": "power",
+   "state_class": "measurement",
+   "state_topic": "zigbee2mqtt/0x00158d0000000102",
+   "object_id": "0x00158d0000000102_power_1",
+   "default_entity_id": "sensor.0x00158d0000000102_power_1",
+   "unique_id": "0x00158d0000000102_power_1_zigbee2mqtt",
+   "device": {
+    "identifiers": [
+     "zigbee2mqtt_0x00158d0000000102"
+    ],
+    "name": "0x00158d0000000102",
+    "sw_version": "0.0.1",
+    "model": "Pico switch duo with power meter",
+    "model_id": "ZGA003",
+    "manufacturer": "Aeotec",
+    "configuration_url": "http://z2m.local/#/device/0/0x00158d0000000102/info",
+    "via_device": "zigbee2mqtt_bridge_0x00124b0011223344"
+   },
+   "origin": {
+    "name": "Zigbee2MQTT",
+    "sw": "2.14.3",
+    "url": "https://www.zigbee2mqtt.io"
+   },
+   "availability": [
+    {
+     "topic": "zigbee2mqtt/bridge/state",
+     "value_template": "{{ value_json.state }}"
+    },
+    {
+     "topic": "zigbee2mqtt/0x00158d0000000102/availability",
+     "value_template": "{{ value_json.state }}"
+    }
+   ],
+   "availability_mode": "all"
+  },
+  "homeassistant/sensor/0x00158d0000000102/power_2/config": {
+   "value_template": "{% if \"power_2\" in value_json %}{{ value_json[\"power_2\"] }}{% endif %}",
+   "enabled_by_default": true,
+   "unit_of_measurement": "W",
+   "device_class": "power",
+   "state_class": "measurement",
+   "state_topic": "zigbee2mqtt/0x00158d0000000102",
+   "object_id": "0x00158d0000000102_power_2",
+   "default_entity_id": "sensor.0x00158d0000000102_power_2",
+   "unique_id": "0x00158d0000000102_power_2_zigbee2mqtt",
+   "device": {
+    "identifiers": [
+     "zigbee2mqtt_0x00158d0000000102"
+    ],
+    "name": "0x00158d0000000102",
+    "sw_version": "0.0.1",
+    "model": "Pico switch duo with power meter",
+    "model_id": "ZGA003",
+    "manufacturer": "Aeotec",
+    "configuration_url": "http://z2m.local/#/device/0/0x00158d0000000102/info",
+    "via_device": "zigbee2mqtt_bridge_0x00124b0011223344"
+   },
+   "origin": {
+    "name": "Zigbee2MQTT",
+    "sw": "2.14.3",
+    "url": "https://www.zigbee2mqtt.io"
+   },
+   "availability": [
+    {
+     "topic": "zigbee2mqtt/bridge/state",
+     "value_template": "{{ value_json.state }}"
+    },
+    {
+     "topic": "zigbee2mqtt/0x00158d0000000102/availability",
+     "value_template": "{{ value_json.state }}"
+    }
+   ],
+   "availability_mode": "all"
+  },
+  "homeassistant/sensor/0x00158d0000000102/voltage_1/config": {
+   "value_template": "{% if \"voltage_1\" in value_json %}{{ value_json[\"voltage_1\"] }}{% endif %}",
+   "enabled_by_default": true,
+   "unit_of_measurement": "V",
+   "device_class": "voltage",
+   "state_class": "measurement",
+   "entity_category": "diagnostic",
+   "state_topic": "zigbee2mqtt/0x00158d0000000102",
+   "object_id": "0x00158d0000000102_voltage_1",
+   "default_entity_id": "sensor.0x00158d0000000102_voltage_1",
+   "unique_id": "0x00158d0000000102_voltage_1_zigbee2mqtt",
+   "device": {
+    "identifiers": [
+     "zigbee2mqtt_0x00158d0000000102"
+    ],
+    "name": "0x00158d0000000102",
+    "sw_version": "0.0.1",
+    "model": "Pico switch duo with power meter",
+    "model_id": "ZGA003",
+    "manufacturer": "Aeotec",
+    "configuration_url": "http://z2m.local/#/device/0/0x00158d0000000102/info",
+    "via_device": "zigbee2mqtt_bridge_0x00124b0011223344"
+   },
+   "origin": {
+    "name": "Zigbee2MQTT",
+    "sw": "2.14.3",
+    "url": "https://www.zigbee2mqtt.io"
+   },
+   "availability": [
+    {
+     "topic": "zigbee2mqtt/bridge/state",
+     "value_template": "{{ value_json.state }}"
+    },
+    {
+     "topic": "zigbee2mqtt/0x00158d0000000102/availability",
+     "value_template": "{{ value_json.state }}"
+    }
+   ],
+   "availability_mode": "all"
+  },
+  "homeassistant/sensor/0x00158d0000000102/voltage_2/config": {
+   "value_template": "{% if \"voltage_2\" in value_json %}{{ value_json[\"voltage_2\"] }}{% endif %}",
+   "enabled_by_default": true,
+   "unit_of_measurement": "V",
+   "device_class": "voltage",
+   "state_class": "measurement",
+   "entity_category": "diagnostic",
+   "state_topic": "zigbee2mqtt/0x00158d0000000102",
+   "object_id": "0x00158d0000000102_voltage_2",
+   "default_entity_id": "sensor.0x00158d0000000102_voltage_2",
+   "unique_id": "0x00158d0000000102_voltage_2_zigbee2mqtt",
+   "device": {
+    "identifiers": [
+     "zigbee2mqtt_0x00158d0000000102"
+    ],
+    "name": "0x00158d0000000102",
+    "sw_version": "0.0.1",
+    "model": "Pico switch duo with power meter",
+    "model_id": "ZGA003",
+    "manufacturer": "Aeotec",
+    "configuration_url": "http://z2m.local/#/device/0/0x00158d0000000102/info",
+    "via_device": "zigbee2mqtt_bridge_0x00124b0011223344"
+   },
+   "origin": {
+    "name": "Zigbee2MQTT",
+    "sw": "2.14.3",
+    "url": "https://www.zigbee2mqtt.io"
+   },
+   "availability": [
+    {
+     "topic": "zigbee2mqtt/bridge/state",
+     "value_template": "{{ value_json.state }}"
+    },
+    {
+     "topic": "zigbee2mqtt/0x00158d0000000102/availability",
+     "value_template": "{{ value_json.state }}"
+    }
+   ],
+   "availability_mode": "all"
+  },
+  "homeassistant/sensor/0x00158d0000000103/last_seen/config": {
+   "name": "Last seen",
+   "value_template": "{% if \"last_seen\" in value_json %}{{ value_json[\"last_seen\"] }}{% endif %}",
+   "icon": "mdi:clock",
+   "enabled_by_default": false,
+   "entity_category": "diagnostic",
+   "device_class": "timestamp",
+   "state_topic": "zigbee2mqtt/0x00158d0000000103",
+   "object_id": "0x00158d0000000103_last_seen",
+   "default_entity_id": "sensor.0x00158d0000000103_last_seen",
+   "unique_id": "0x00158d0000000103_last_seen_zigbee2mqtt",
+   "device": {
+    "identifiers": [
+     "zigbee2mqtt_0x00158d0000000103"
+    ],
+    "name": "0x00158d0000000103",
+    "sw_version": "0.0.1",
+    "model": "Roller shutter controller (Leroy Merlin version)",
+    "model_id": "SIN-4-RS-20_LEX",
+    "manufacturer": "ADEO",
+    "configuration_url": "http://z2m.local/#/device/0/0x00158d0000000103/info",
+    "via_device": "zigbee2mqtt_bridge_0x00124b0011223344"
+   },
+   "origin": {
+    "name": "Zigbee2MQTT",
+    "sw": "2.14.3",
+    "url": "https://www.zigbee2mqtt.io"
+   },
+   "availability": [
+    {
+     "topic": "zigbee2mqtt/bridge/state",
+     "value_template": "{{ value_json.state }}"
+    },
+    {
+     "topic": "zigbee2mqtt/0x00158d0000000103/availability",
+     "value_template": "{{ value_json.state }}"
+    }
+   ],
+   "availability_mode": "all"
+  },
+  "homeassistant/sensor/0x00158d0000000103/linkquality/config": {
+   "name": "Linkquality",
+   "value_template": "{% if \"linkquality\" in value_json %}{{ value_json[\"linkquality\"] }}{% endif %}",
+   "enabled_by_default": false,
+   "unit_of_measurement": "lqi",
+   "entity_category": "diagnostic",
+   "icon": "mdi:signal",
+   "state_class": "measurement",
+   "state_topic": "zigbee2mqtt/0x00158d0000000103",
+   "object_id": "0x00158d0000000103_linkquality",
+   "default_entity_id": "sensor.0x00158d0000000103_linkquality",
+   "unique_id": "0x00158d0000000103_linkquality_zigbee2mqtt",
+   "device": {
+    "identifiers": [
+     "zigbee2mqtt_0x00158d0000000103"
+    ],
+    "name": "0x00158d0000000103",
+    "sw_version": "0.0.1",
+    "model": "Roller shutter controller (Leroy Merlin version)",
+    "model_id": "SIN-4-RS-20_LEX",
+    "manufacturer": "ADEO",
+    "configuration_url": "http://z2m.local/#/device/0/0x00158d0000000103/info",
+    "via_device": "zigbee2mqtt_bridge_0x00124b0011223344"
+   },
+   "origin": {
+    "name": "Zigbee2MQTT",
+    "sw": "2.14.3",
+    "url": "https://www.zigbee2mqtt.io"
+   },
+   "availability": [
+    {
+     "topic": "zigbee2mqtt/bridge/state",
+     "value_template": "{{ value_json.state }}"
+    },
+    {
+     "topic": "zigbee2mqtt/0x00158d0000000103/availability",
+     "value_template": "{{ value_json.state }}"
+    }
+   ],
+   "availability_mode": "all"
+  },
+  "homeassistant/sensor/1221051039810110150109113116116_0x00124b0011223344/coordinator_version/config": {
+   "name": "Coordinator version",
+   "icon": "mdi:chip",
+   "entity_category": "diagnostic",
+   "enabled_by_default": false,
+   "state_topic": "zigbee2mqtt/bridge/info",
+   "value_template": "{{ value_json.coordinator.meta.revision }}",
+   "object_id": "zigbee2mqtt_bridge_coordinator_version",
+   "default_entity_id": "sensor.zigbee2mqtt_bridge_coordinator_version",
+   "unique_id": "bridge_0x00124b0011223344_coordinator_version_zigbee2mqtt",
+   "device": {
+    "identifiers": [
+     "zigbee2mqtt_bridge_0x00124b0011223344"
+    ],
+    "name": "Zigbee2MQTT Bridge",
+    "sw_version": "2.14.3",
+    "model": "Bridge",
+    "manufacturer": "Zigbee2MQTT",
+    "hw_version": "zStack3x0 Z-Stack 3.x.0 20240710",
+    "configuration_url": "http://z2m.local/#/settings"
+   },
+   "origin": {
+    "name": "Zigbee2MQTT",
+    "sw": "2.14.3",
+    "url": "https://www.zigbee2mqtt.io"
+   },
+   "availability": [
+    {
+     "topic": "zigbee2mqtt/bridge/state",
+     "value_template": "{{ value_json.state }}"
+    }
+   ],
+   "availability_mode": "all"
+  },
+  "homeassistant/sensor/1221051039810110150109113116116_0x00124b0011223344/network_map/config": {
+   "name": "Network map",
+   "entity_category": "diagnostic",
+   "enabled_by_default": false,
+   "state_topic": "zigbee2mqtt/bridge/response/networkmap",
+   "value_template": "{{ now().strftime('%Y-%m-%d %H:%M:%S') }}",
+   "json_attributes_topic": "zigbee2mqtt/bridge/response/networkmap",
+   "json_attributes_template": "{{ value_json.data.value | tojson }}",
+   "object_id": "zigbee2mqtt_bridge_network_map",
+   "default_entity_id": "sensor.zigbee2mqtt_bridge_network_map",
+   "unique_id": "bridge_0x00124b0011223344_network_map_zigbee2mqtt",
+   "device": {
+    "identifiers": [
+     "zigbee2mqtt_bridge_0x00124b0011223344"
+    ],
+    "name": "Zigbee2MQTT Bridge",
+    "sw_version": "2.14.3",
+    "model": "Bridge",
+    "manufacturer": "Zigbee2MQTT",
+    "hw_version": "zStack3x0 Z-Stack 3.x.0 20240710",
+    "configuration_url": "http://z2m.local/#/settings"
+   },
+   "origin": {
+    "name": "Zigbee2MQTT",
+    "sw": "2.14.3",
+    "url": "https://www.zigbee2mqtt.io"
+   },
+   "availability": [
+    {
+     "topic": "zigbee2mqtt/bridge/state",
+     "value_template": "{{ value_json.state }}"
+    }
+   ],
+   "availability_mode": "all"
+  },
+  "homeassistant/sensor/1221051039810110150109113116116_0x00124b0011223344/version/config": {
+   "name": "Version",
+   "icon": "mdi:zigbee",
+   "entity_category": "diagnostic",
+   "state_topic": "zigbee2mqtt/bridge/info",
+   "value_template": "{{ value_json.version }}",
+   "object_id": "zigbee2mqtt_bridge_version",
+   "default_entity_id": "sensor.zigbee2mqtt_bridge_version",
+   "unique_id": "bridge_0x00124b0011223344_version_zigbee2mqtt",
+   "device": {
+    "identifiers": [
+     "zigbee2mqtt_bridge_0x00124b0011223344"
+    ],
+    "name": "Zigbee2MQTT Bridge",
+    "sw_version": "2.14.3",
+    "model": "Bridge",
+    "manufacturer": "Zigbee2MQTT",
+    "hw_version": "zStack3x0 Z-Stack 3.x.0 20240710",
+    "configuration_url": "http://z2m.local/#/settings"
+   },
+   "origin": {
+    "name": "Zigbee2MQTT",
+    "sw": "2.14.3",
+    "url": "https://www.zigbee2mqtt.io"
+   },
+   "availability": [
+    {
+     "topic": "zigbee2mqtt/bridge/state",
+     "value_template": "{{ value_json.state }}"
+    }
+   ],
+   "availability_mode": "all"
+  },
+  "homeassistant/switch/0x00158d0000000102/switch_1/config": {
+   "name": "1",
+   "payload_off": "OFF",
+   "payload_on": "ON",
+   "value_template": "{% if \"state_1\" in value_json %}{{ value_json[\"state_1\"] }}{% endif %}",
+   "command_topic": "zigbee2mqtt/0x00158d0000000102/1/set",
+   "state_topic": "zigbee2mqtt/0x00158d0000000102",
+   "object_id": "0x00158d0000000102_1",
+   "default_entity_id": "switch.0x00158d0000000102_1",
+   "unique_id": "0x00158d0000000102_switch_1_zigbee2mqtt",
+   "device": {
+    "identifiers": [
+     "zigbee2mqtt_0x00158d0000000102"
+    ],
+    "name": "0x00158d0000000102",
+    "sw_version": "0.0.1",
+    "model": "Pico switch duo with power meter",
+    "model_id": "ZGA003",
+    "manufacturer": "Aeotec",
+    "configuration_url": "http://z2m.local/#/device/0/0x00158d0000000102/info",
+    "via_device": "zigbee2mqtt_bridge_0x00124b0011223344"
+   },
+   "origin": {
+    "name": "Zigbee2MQTT",
+    "sw": "2.14.3",
+    "url": "https://www.zigbee2mqtt.io"
+   },
+   "availability": [
+    {
+     "topic": "zigbee2mqtt/bridge/state",
+     "value_template": "{{ value_json.state }}"
+    },
+    {
+     "topic": "zigbee2mqtt/0x00158d0000000102/availability",
+     "value_template": "{{ value_json.state }}"
+    }
+   ],
+   "availability_mode": "all"
+  },
+  "homeassistant/switch/0x00158d0000000102/switch_2/config": {
+   "name": "2",
+   "payload_off": "OFF",
+   "payload_on": "ON",
+   "value_template": "{% if \"state_2\" in value_json %}{{ value_json[\"state_2\"] }}{% endif %}",
+   "command_topic": "zigbee2mqtt/0x00158d0000000102/2/set",
+   "state_topic": "zigbee2mqtt/0x00158d0000000102",
+   "object_id": "0x00158d0000000102_2",
+   "default_entity_id": "switch.0x00158d0000000102_2",
+   "unique_id": "0x00158d0000000102_switch_2_zigbee2mqtt",
+   "device": {
+    "identifiers": [
+     "zigbee2mqtt_0x00158d0000000102"
+    ],
+    "name": "0x00158d0000000102",
+    "sw_version": "0.0.1",
+    "model": "Pico switch duo with power meter",
+    "model_id": "ZGA003",
+    "manufacturer": "Aeotec",
+    "configuration_url": "http://z2m.local/#/device/0/0x00158d0000000102/info",
+    "via_device": "zigbee2mqtt_bridge_0x00124b0011223344"
+   },
+   "origin": {
+    "name": "Zigbee2MQTT",
+    "sw": "2.14.3",
+    "url": "https://www.zigbee2mqtt.io"
+   },
+   "availability": [
+    {
+     "topic": "zigbee2mqtt/bridge/state",
+     "value_template": "{{ value_json.state }}"
+    },
+    {
+     "topic": "zigbee2mqtt/0x00158d0000000102/availability",
+     "value_template": "{{ value_json.state }}"
+    }
+   ],
+   "availability_mode": "all"
+  },
+  "homeassistant/switch/1221051039810110150109113116116_0x00124b0011223344/permit_join/config": {
+   "name": "Permit join",
+   "icon": "mdi:human-greeting-proximity",
+   "state_topic": "zigbee2mqtt/bridge/info",
+   "value_template": "{{ value_json.permit_join | lower }}",
+   "command_topic": "zigbee2mqtt/bridge/request/permit_join",
+   "state_on": "true",
+   "state_off": "false",
+   "payload_on": "{\"time\": 254}",
+   "payload_off": "{\"time\": 0}",
+   "object_id": "zigbee2mqtt_bridge_permit_join",
+   "default_entity_id": "switch.zigbee2mqtt_bridge_permit_join",
+   "unique_id": "bridge_0x00124b0011223344_permit_join_zigbee2mqtt",
+   "device": {
+    "identifiers": [
+     "zigbee2mqtt_bridge_0x00124b0011223344"
+    ],
+    "name": "Zigbee2MQTT Bridge",
+    "sw_version": "2.14.3",
+    "model": "Bridge",
+    "manufacturer": "Zigbee2MQTT",
+    "hw_version": "zStack3x0 Z-Stack 3.x.0 20240710",
+    "configuration_url": "http://z2m.local/#/settings"
+   },
+   "origin": {
+    "name": "Zigbee2MQTT",
+    "sw": "2.14.3",
+    "url": "https://www.zigbee2mqtt.io"
+   },
+   "availability": [
+    {
+     "topic": "zigbee2mqtt/bridge/state",
+     "value_template": "{{ value_json.state }}"
+    }
+   ],
+   "availability_mode": "all"
+  },
+  "homeassistant/switch/1221051039810110150109113116116_2/switch/config": {
+   "name": null,
+   "payload_off": "OFF",
+   "payload_on": "ON",
+   "value_template": "{% if \"state\" in value_json %}{{ value_json[\"state\"] }}{% endif %}",
+   "command_topic": "zigbee2mqtt/Switches/set",
+   "state_topic": "zigbee2mqtt/Switches",
+   "object_id": "switches",
+   "default_entity_id": "switch.switches",
+   "unique_id": "2_switch_zigbee2mqtt",
+   "group": [
+    "0x00158d0000000102_switch_1_zigbee2mqtt",
+    "0x00158d0000000102_switch_2_zigbee2mqtt"
+   ],
+   "device": {
+    "identifiers": [
+     "zigbee2mqtt_1221051039810110150109113116116_2"
+    ],
+    "name": "Switches",
+    "sw_version": "Zigbee2MQTT 2.14.3",
+    "model": "Group",
+    "manufacturer": "Zigbee2MQTT",
+    "configuration_url": "http://z2m.local/#/group/0/2",
+    "via_device": "zigbee2mqtt_bridge_0x00124b0011223344"
+   },
+   "origin": {
+    "name": "Zigbee2MQTT",
+    "sw": "2.14.3",
+    "url": "https://www.zigbee2mqtt.io"
+   },
+   "availability": [
+    {
+     "topic": "zigbee2mqtt/bridge/state",
+     "value_template": "{{ value_json.state }}"
+    },
+    {
+     "topic": "zigbee2mqtt/Switches/availability",
+     "value_template": "{{ value_json.state }}"
+    }
+   ],
+   "availability_mode": "all"
+  }
+ }
+}

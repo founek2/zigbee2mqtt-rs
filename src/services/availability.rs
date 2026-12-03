@@ -8,6 +8,8 @@
 //! * Every message resets the timer; `<friendly_name>/availability` is published retained as
 //!   `{"state":"online"|"offline"}`.
 //! * After a device reconnects (announce, or offline -> online) its state is read again.
+//! * A group is online while one of its member devices is (`<group>/availability`), when
+//!   availability is enabled for all its members.
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -22,7 +24,7 @@ use crate::bus::Bus;
 use crate::config::AvailabilitySettings;
 use crate::database::DeviceRecord;
 use crate::devices::{Action, ZclAction};
-use crate::herdsman::{Controller, ControllerEvent};
+use crate::herdsman::{Controller, ControllerEvent, GroupInfo};
 use crate::types::DeviceType;
 use crate::util::now_ms;
 
@@ -42,6 +44,8 @@ struct State {
     /// per IEEE address: ping (active) / offline (passive) timer
     timers: HashMap<String, AbortHandle>,
     last_published: HashMap<String, bool>,
+    /// per group ID
+    group_published: HashMap<u16, bool>,
     ping_backoffs: HashMap<String, f64>,
     /// waiting for a message to leave the "availability sleep"
     backoff_paused: HashSet<String>,
@@ -139,6 +143,15 @@ impl<C: DeviceIo> Availability<C> {
             ControllerEvent::DeviceRenamed { ieee, from, .. } => self.on_renamed(&from, &ieee),
             ControllerEvent::DeviceLeft { ieee, .. }
             | ControllerEvent::DeviceRemoved { ieee, .. } => self.clear_timer(&ieee),
+            ControllerEvent::GroupRenamed { id, from, .. } => self.on_group_renamed(id, &from),
+            // `onGroupMembersChanged`
+            ControllerEvent::GroupsChanged if self.lock().started => {
+                for g in self.io.groups() {
+                    if self.group_enabled(&g) {
+                        self.publish_group(&g, false);
+                    }
+                }
+            }
             _ => {}
         }
     }
@@ -207,7 +220,12 @@ impl<C: DeviceIo> Availability<C> {
             .collect();
         for dev in &devices {
             if self.device_settings(dev).enabled {
-                self.publish(&dev.ieee_addr, true, true);
+                self.publish_device(&dev.ieee_addr, true, true, true);
+            }
+        }
+        for g in self.io.groups() {
+            if self.group_enabled(&g) {
+                self.publish_group(&g, true);
             }
         }
         let worker = self.clone();
@@ -326,6 +344,18 @@ impl<C: DeviceIo> Availability<C> {
 
     /// `publishAvailability`: `<friendly_name>/availability`, only on changes unless `force`.
     fn publish(self: &Arc<Self>, ieee: &str, log_last_seen: bool, force: bool) {
+        self.publish_device(ieee, log_last_seen, force, false);
+    }
+
+    /// `publishAvailability` of a device; the groups it is a member of follow unless
+    /// `skip_groups`.
+    fn publish_device(
+        self: &Arc<Self>,
+        ieee: &str,
+        log_last_seen: bool,
+        force: bool,
+        skip_groups: bool,
+    ) {
         let Some(dev) = self.device(ieee) else { return };
         let s = self.device_settings(&dev);
         let name = self.io.friendly_name(ieee);
@@ -362,6 +392,61 @@ impl<C: DeviceIo> Availability<C> {
             true,
             1,
         );
+        if !skip_groups {
+            for g in self.io.groups() {
+                if g.members.iter().any(|m| m.device_ieee_addr == ieee) && self.group_enabled(&g) {
+                    self.publish_group(&g, force);
+                }
+            }
+        }
+    }
+
+    /// `isAvailabilityEnabledForEntity` of a group: enabled for all its member devices.
+    fn group_enabled(&self, group: &GroupInfo) -> bool {
+        group
+            .members
+            .iter()
+            .filter_map(|m| self.device(&m.device_ieee_addr))
+            .all(|dev| self.device_settings(&dev).enabled)
+    }
+
+    /// `publishAvailability` of a group: online while a member device was last published online.
+    fn publish_group(&self, group: &GroupInfo, force: bool) {
+        let available = {
+            let st = self.lock();
+            group
+                .members
+                .iter()
+                .any(|m| st.last_published.get(&m.device_ieee_addr) == Some(&true))
+        };
+        if !force && self.lock().group_published.get(&group.id) == Some(&available) {
+            return;
+        }
+        self.lock().group_published.insert(group.id, available);
+        let name = group
+            .settings
+            .friendly_name
+            .clone()
+            .unwrap_or_else(|| group.id.to_string());
+        let payload = json!({"state": if available { "online" } else { "offline" }});
+        self.bus.publish_qos(
+            &format!("{name}/availability"),
+            payload.to_string(),
+            true,
+            1,
+        );
+    }
+
+    /// `onEntityRenamed` of a group.
+    fn on_group_renamed(&self, id: u16, from: &str) {
+        let Some(g) = self.io.groups().into_iter().find(|g| g.id == id) else {
+            return;
+        };
+        if self.group_enabled(&g) {
+            self.bus
+                .publish_qos(&format!("{from}/availability"), String::new(), true, 1);
+            self.publish_group(&g, true);
+        }
     }
 
     /// `onLastSeenChanged`: any message from the device.

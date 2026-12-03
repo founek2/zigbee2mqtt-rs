@@ -404,8 +404,14 @@ impl Bridge {
     }
 
     /// `<group friendly_name>`: the group state, retained if configured.
-    fn publish_group_state(&self, id: u16, message: Map<String, Json>) {
+    fn publish_group_state(&self, id: u16, mut message: Map<String, Json>) {
         let settings = self.controller.group_settings(id);
+        if self
+            .controller
+            .read(|v| v.config.settings.homeassistant.enabled)
+        {
+            crate::services::homeassistant::adjust_message(&mut message, false);
+        }
         let topic = settings
             .friendly_name
             .clone()

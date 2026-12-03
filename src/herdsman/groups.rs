@@ -178,20 +178,24 @@ impl Controller {
             inner.states.remove(&id.to_string());
             name
         };
-        self.emit(ControllerEvent::GroupRemoved { friendly_name });
+        self.emit(ControllerEvent::GroupRemoved { id, friendly_name });
         self.emit(ControllerEvent::GroupsChanged);
         Ok(())
     }
 
     /// Returns the old friendly name.
-    pub fn rename_group(&self, id: u16, to: &str) -> Result<String> {
+    pub fn rename_group(&self, id: u16, to: &str, homeassistant_rename: bool) -> Result<String> {
         let from = {
             let mut inner = self.lock();
             let from = inner.config.group_name(id);
             inner.config.rename_group(id, to)?;
             from
         };
-        self.emit(ControllerEvent::GroupRenamed { from: from.clone() });
+        self.emit(ControllerEvent::GroupRenamed {
+            id,
+            from: from.clone(),
+            homeassistant_rename,
+        });
         self.emit(ControllerEvent::GroupsChanged);
         // republish the state under the new name
         self.publish_group_state(id, Payload::new());

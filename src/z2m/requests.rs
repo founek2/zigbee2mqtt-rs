@@ -238,7 +238,7 @@ impl Bridge {
                     .get("homeassistant_rename")
                     .and_then(Json::as_bool)
                     .unwrap_or(false);
-                let from = c.rename_group(id, &to)?;
+                let from = c.rename_group(id, &to, homeassistant_rename)?;
                 Ok(json!({"from": from, "to": to, "homeassistant_rename": homeassistant_rename}))
             }
             "group/options" => {

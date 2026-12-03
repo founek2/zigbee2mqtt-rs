@@ -5,23 +5,30 @@ use serde_json::{Value as Json, json};
 use super::{
     ACCESS_SET, Config, Lookup, access, clean_name, drop_undefined, endpoint_name_or_null, feature,
     feature_of, features, is_truthy, kind, label, label_on, name, object_id_on, opt, property,
-    state_value_template, text, values,
+    property_without_endpoint, state_value_template, text, values,
 };
 use crate::js;
 
-/// `light`: one light entity with the supported color modes.
+/// `light`: one light entity with the supported color modes. `exposes` holds one expose of a
+/// device, or the light exposes of all members of a group.
 pub(super) fn light(
-    expose: &Json,
+    exposes: &[Json],
     all_exposes: &[Json],
     endpoint: Option<&str>,
     entries: &mut Vec<Config>,
 ) {
-    let has = |n: &str| feature(expose, n).is_some();
-    if feature(expose, "state").is_none() {
+    let Some(first) = exposes.first() else {
+        return;
+    };
+    let has = |n: &str| exposes.iter().any(|e| feature(e, n).is_some());
+    if feature(first, "state").is_none() {
         return;
     }
-    let idx = |n: &str| features(expose).iter().position(|f| name(f) == n);
-    let prefer_hs = matches!((idx("color_xy"), idx("color_hs")), (Some(xy), Some(hs)) if hs < xy);
+    // HS is preferred when at least one light lists it before XY
+    let prefer_hs = exposes.iter().any(|e| {
+        let idx = |n: &str| features(e).iter().position(|f| name(f) == n);
+        matches!((idx("color_xy"), idx("color_hs")), (Some(xy), Some(hs)) if hs < xy)
+    });
     let mut c = Config::new(
         "light",
         object_id_on("light", endpoint),
@@ -49,12 +56,32 @@ pub(super) fn light(
         modes.push("brightness");
     }
     c.set("supported_color_modes", json!(modes));
-    if let Some(ct) = feature_of(expose, "color_temp", "numeric") {
-        if let Some(max) = ct.get("value_max") {
-            c.set("max_mireds", max.clone());
+    let color_temps: Vec<&Json> = exposes
+        .iter()
+        .filter_map(|e| feature(e, "color_temp"))
+        .filter(|f| kind(f) == "numeric")
+        .collect();
+    if !color_temps.is_empty() {
+        // the range all lights support: `Math.min(...max)` / `Math.max(...min)`
+        let bound = |key: &str, smallest: bool| {
+            color_temps
+                .iter()
+                .filter_map(|f| f.get(key).filter(|v| v.is_number()))
+                .reduce(|a, b| {
+                    let b_wins = if smallest {
+                        js::number(b) < js::number(a)
+                    } else {
+                        js::number(b) > js::number(a)
+                    };
+                    if b_wins { b } else { a }
+                })
+                .cloned()
+        };
+        if let Some(max) = bound("value_max", true) {
+            c.set("max_mireds", max);
         }
-        if let Some(min) = ct.get("value_min") {
-            c.set("min_mireds", min.clone());
+        if let Some(min) = bound("value_min", false) {
+            c.set("min_mireds", min);
         }
     }
     let mut effects: Vec<Json> = vec![];
@@ -76,17 +103,23 @@ pub(super) fn light(
     entries.push(c);
 }
 
-/// `switch`: a switch for the `state` feature.
+/// `switch`: a switch for the `state` feature; a group uses the property without endpoint.
 pub(super) fn switch(
     expose: &Json,
     endpoint: Option<&str>,
+    group: bool,
     lk: &Lookup,
     entries: &mut Vec<Config>,
 ) {
     let Some(state) = feature_of(expose, "state", "binary") else {
         return;
     };
-    let prop = property(state);
+    let prop = if group {
+        property_without_endpoint(state)
+    } else {
+        property(state).to_string()
+    };
+    let prop = prop.as_str();
     let mut c = Config::new(
         "switch",
         object_id_on("switch", endpoint),

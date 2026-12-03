@@ -56,6 +56,10 @@ struct Setup {
 }
 
 fn setup(name: &str, config: &str, records: &[String]) -> Setup {
+    setup_with_bus(name, config, records, Bus::new())
+}
+
+fn setup_with_bus(name: &str, config: &str, records: &[String], bus: Bus) -> Setup {
     let dir = temp_dir(name);
     std::fs::write(dir.join("configuration.yaml"), config).unwrap();
     std::fs::write(dir.join("database.db"), records.join("\n")).unwrap();
@@ -63,7 +67,7 @@ fn setup(name: &str, config: &str, records: &[String]) -> Setup {
     let cfg = Config::load(&dir.join("configuration.yaml")).unwrap();
     let db = Database::load(&dir.join("database.db")).unwrap();
     let controller = Arc::new(Controller::new(None, network(), registry, cfg, db, &dir));
-    let bus = Arc::new(Bus::new());
+    let bus = Arc::new(bus);
     let published = bus.subscribe();
     Setup {
         controller,
@@ -454,6 +458,204 @@ async fn rename_with_homeassistant_rename_clears_first() {
     assert_eq!(switch["object_id"], "kitchen");
 }
 
+const PLUG2: &str = "0x00158d0007654321";
+/// discovery id of group 1: `<encoded "zigbee2mqtt">_1`
+const GROUP1: &str = "1221051039810110150109113116116_1";
+
+fn group_record(id: u16, members: &[&str]) -> String {
+    json!({"id": 100 + id, "type": "Group", "groupID": id, "meta": {},
+        "members": members.iter().map(|m| json!({"deviceIeeeAddr": m, "endpointID": 1})).collect::<Vec<_>>()})
+    .to_string()
+}
+
+fn group_setup(name: &str, extra: &str, members: &[&str]) -> Setup {
+    setup(
+        name,
+        &format!(
+            "homeassistant: true\nmqtt:\n  enabled: false\n{extra}groups:\n  '1':\n    friendly_name: Plugs\n  '2':\n    friendly_name: Empty\n"
+        ),
+        &[
+            record(PLUG, SP_EUC01, "LUMI"),
+            record(PLUG2, SP_EUC01, "LUMI"),
+            group_record(1, members),
+            group_record(2, &[]),
+        ],
+    )
+}
+
+#[tokio::test]
+async fn groups_with_members_are_discovered() {
+    let mut s = group_setup("groups", "availability: true\n", &[PLUG, PLUG2]);
+    let _ha = s.spawn();
+    wait().await;
+    let published = s.external();
+    let switch = find(
+        &published,
+        &format!("homeassistant/switch/{GROUP1}/switch/config"),
+    )
+    .expect("group switch");
+    assert_eq!(switch["command_topic"], "zigbee2mqtt/Plugs/set");
+    assert_eq!(switch["state_topic"], "zigbee2mqtt/Plugs");
+    assert_eq!(switch["object_id"], "plugs");
+    assert_eq!(switch["unique_id"], "1_switch_zigbee2mqtt");
+    // zigbee2mqtt's member lookup keeps the last switch of the endpoint (here the config
+    // switch `button_lock`), not the `state` one
+    assert_eq!(
+        switch["group"],
+        json!([
+            format!("{PLUG}_switch_button_lock_zigbee2mqtt"),
+            format!("{PLUG2}_switch_button_lock_zigbee2mqtt")
+        ])
+    );
+    assert_eq!(
+        switch["device"],
+        json!({"identifiers": [format!("zigbee2mqtt_{GROUP1}")], "name": "Plugs",
+            "sw_version": "Zigbee2MQTT 2.14.3", "model": "Group", "manufacturer": "Zigbee2MQTT",
+            "via_device": format!("zigbee2mqtt_bridge_{COORDINATOR}")})
+    );
+    assert_eq!(
+        switch["availability"][1]["topic"],
+        "zigbee2mqtt/Plugs/availability"
+    );
+    assert_eq!(switch["availability_mode"], "all");
+    // only light / switch / lock / cover exposes are discovered for groups
+    let group_topics: Vec<&String> = published
+        .iter()
+        .map(|(t, _)| t)
+        .filter(|t| t.contains("1221051039810110150109113116116_") && !t.contains(COORDINATOR))
+        .collect();
+    assert_eq!(group_topics.len(), 1, "{group_topics:?}");
+    let _ = std::fs::remove_dir_all(&s.dir);
+}
+
+#[tokio::test]
+async fn group_members_changes_rename_and_removal() {
+    let mut s = group_setup("groups-change", "", &[PLUG]);
+    let ha = s.spawn();
+    wait().await;
+    let topic = format!("homeassistant/switch/{GROUP1}/switch/config");
+    let switch = find(&s.external(), &topic).unwrap();
+    assert_eq!(switch["group"].as_array().unwrap().len(), 1);
+    assert!(
+        switch.get("availability_mode").is_none(),
+        "availability disabled"
+    );
+
+    // a new member: rediscovered with both member entities
+    s.controller.insert_group_member(1, PLUG2, 1);
+    s.controller.notify_devices_changed();
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    let switch = find(&s.external(), &topic).expect("rediscovered");
+    assert_eq!(switch["group"].as_array().unwrap().len(), 2);
+    // nothing changed: nothing republished
+    s.controller.notify_devices_changed();
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert!(find(&s.external(), &topic).is_none());
+
+    // renamed with homeassistant_rename: cleared, then rediscovered under the new name
+    s.controller.rename_group(1, "Sockets", true).unwrap();
+    tokio::time::sleep(TIMINGS.clear_wait + Duration::from_millis(100)).await;
+    let published = s.external();
+    let cleared = published
+        .iter()
+        .position(|(t, p)| *t == topic && p.is_empty());
+    let republished = published
+        .iter()
+        .position(|(t, p)| *t == topic && !p.is_empty());
+    assert!(cleared.is_some() && cleared < republished, "{published:?}");
+    let switch = find(&published, &topic).unwrap();
+    assert_eq!(switch["state_topic"], "zigbee2mqtt/Sockets");
+    assert_eq!(switch["object_id"], "sockets");
+
+    // removed: cleared
+    s.controller.remove_group(1, true).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    let published = s.external();
+    assert!(published.iter().any(|(t, p)| *t == topic && p.is_empty()));
+    assert!(!ha.lock().contains_key("1"));
+    let _ = std::fs::remove_dir_all(&s.dir);
+}
+
+#[tokio::test]
+async fn retained_group_configs_are_kept_or_cleared_at_startup() {
+    let mut s = group_setup("groups-retained", "", &[PLUG]);
+    let ha = s.spawn();
+    let current = format!("homeassistant/switch/{GROUP1}/switch/config");
+    let stale = format!("homeassistant/light/{GROUP1}/light/config");
+    let foreign_avail =
+        json!({"availability": [{"topic": "zigbee2mqtt/bridge/state"}]}).to_string();
+    ha.on_mqtt_message(&current, &foreign_avail);
+    ha.on_mqtt_message(&stale, &foreign_avail);
+    wait().await;
+    let published = s.external();
+    assert!(
+        published.iter().any(|(t, p)| *t == stale && p.is_empty()),
+        "stale group config cleared"
+    );
+    assert!(
+        published
+            .iter()
+            .any(|(t, p)| *t == current && !p.is_empty()),
+        "changed config republished"
+    );
+    let _ = std::fs::remove_dir_all(&s.dir);
+}
+
+#[tokio::test]
+async fn group_availability_follows_members() {
+    use crate::services::availability::Availability;
+    let mut s = group_setup(
+        "groups-availability",
+        "availability: true\n",
+        &[PLUG, PLUG2],
+    );
+    // PLUG was just seen, PLUG2 never
+    s.controller
+        .update_device(PLUG, |d| d.last_seen = Some(crate::util::now_ms()));
+    let settings = s
+        .controller
+        .read(|v| v.config.settings.availability.clone());
+    let availability = Availability::spawn(
+        s.controller.clone(),
+        s.bus.clone(),
+        settings,
+        s.controller.subscribe(),
+    );
+    availability.start();
+    let published: Vec<(String, String)> = s
+        .drain()
+        .into_iter()
+        .map(|p| (p.topic, p.payload))
+        .collect();
+    assert_eq!(
+        find(&published, "Plugs/availability"),
+        Some(json!({"state": "online"}))
+    );
+    assert_eq!(
+        find(&published, "Empty/availability"),
+        Some(json!({"state": "offline"})),
+        "zigbee2mqtt publishes it for empty groups too"
+    );
+    // renamed: old topic cleared, published under the new name
+    s.controller.rename_group(1, "Sockets", false).unwrap();
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    let published: Vec<(String, String)> = s
+        .drain()
+        .into_iter()
+        .map(|p| (p.topic, p.payload))
+        .collect();
+    assert!(
+        published
+            .iter()
+            .any(|(t, p)| t == "Plugs/availability" && p.is_empty())
+    );
+    assert_eq!(
+        find(&published, "Sockets/availability"),
+        Some(json!({"state": "online"}))
+    );
+    let _ = std::fs::remove_dir_all(&s.dir);
+}
+
 #[test]
 fn adjust_message_like_zigbee2mqtt() {
     let mut m = Map::new();
@@ -483,7 +685,8 @@ fn adjust_message_like_zigbee2mqtt() {
 }
 
 /// Writes, for one device of every bundled definition, the exposes and the discovery messages
-/// to `$Z2M_HA_DUMP` (compared with zigbee2mqtt's extension by a node harness).
+/// to `$Z2M_HA_DUMP`, to compare them with zigbee2mqtt's extension (`ha-discovery` skill in
+/// `.claude/skills/`).
 #[tokio::test]
 #[ignore = "writes a comparison dump, run with Z2M_HA_DUMP=<file>"]
 async fn dump_discovery_for_comparison() {
@@ -513,10 +716,12 @@ async fn dump_discovery_for_comparison() {
     let config = std::env::var("Z2M_HA_DUMP_CONFIG").unwrap_or_else(|_| {
         "homeassistant: true\nmqtt:\n  enabled: false\navailability: true\nadvanced:\n  last_seen: ISO_8601\n".into()
     });
-    let mut s = setup("dump", &config, &records);
+    // every message of all devices has to fit
+    let mut s = setup_with_bus("dump", &config, &records, Bus::with_capacity(1 << 16));
     let _ha = s.spawn();
     wait().await;
     let published = s.external();
+    assert!(!published.is_empty());
     let mut dump = vec![];
     for ieee in &devices {
         let Some(dev) = s.controller.device(ieee) else {
@@ -553,5 +758,126 @@ async fn dump_discovery_for_comparison() {
         serde_json::to_string_pretty(&json!({"devices": dump, "bridge": bridge})).unwrap(),
     )
     .unwrap();
+    let _ = std::fs::remove_dir_all(&s.dir);
+}
+
+/// What zigbee2mqtt 2.14.3 publishes for the groups of [`groups_match_zigbee2mqtt`], generated
+/// by running zigbee2mqtt's extension on the test's input (`ha-discovery` skill in
+/// `.claude/skills/`, which also describes how to regenerate it).
+const GROUPS_FIXTURE: &str = include_str!("fixtures/groups_zigbee2mqtt.json");
+
+/// Group discovery against zigbee2mqtt's own extension: lights with different color support,
+/// two endpoints of a multi gang switch, a cover, an empty group and a group of a light and a
+/// cover. Every config (bridge, members and groups) must be identical, key order included.
+///
+/// With `Z2M_HA_GROUP_DUMP=<file>` the members' exposes and the groups are written there, the
+/// input from which the fixture is generated.
+#[tokio::test]
+async fn groups_match_zigbee2mqtt() {
+    // (IEEE address, zigbee model, vendor, endpoints)
+    let members: [(&str, &str, &str, &[u8]); 4] = [
+        (
+            "0x00158d0000000100",
+            "ABL-LIGHT-Z-202",
+            "Acuity Brands Lighting (ABL)",
+            &[1],
+        ),
+        (
+            "0x00158d0000000101",
+            "ABL-LIGHT-Z-001",
+            "Acuity Brands Lighting (ABL)",
+            &[1],
+        ),
+        ("0x00158d0000000102", "ZGA003", "Aeotec", &[1, 2, 3, 4]),
+        ("0x00158d0000000103", "SIN-4-RS-20_LEX", "ADEO", &[1]),
+    ];
+    // (group ID, name, members as (index into `members`, endpoint))
+    type Group = (u16, &'static str, &'static [(usize, u8)]);
+    let groups: [Group; 5] = [
+        (1, "Lights", &[(0, 1), (1, 1)]),
+        (2, "Switches", &[(2, 1), (2, 2)]),
+        (3, "Covers", &[(3, 1)]),
+        (4, "Empty", &[]),
+        (5, "Mixed", &[(0, 1), (3, 1)]),
+    ];
+    let mut records = vec![];
+    for (ieee, model, vendor, eps) in members {
+        let mut r: Json = serde_json::from_str(&record(ieee, model, vendor)).unwrap();
+        let ep1 = r["endpoints"]["1"].clone();
+        r["epList"] = json!(eps);
+        r["endpoints"] = Json::Object(
+            eps.iter()
+                .map(|e| {
+                    let mut ep = ep1.clone();
+                    ep["epId"] = json!(e);
+                    (e.to_string(), ep)
+                })
+                .collect(),
+        );
+        records.push(r.to_string());
+    }
+    let mut config = String::from(
+        "homeassistant: true\nmqtt:\n  enabled: false\navailability: true\nadvanced:\n  last_seen: ISO_8601\nfrontend:\n  url: http://z2m.local\ngroups:\n",
+    );
+    for (id, name, group_members) in groups {
+        config.push_str(&format!("  '{id}':\n    friendly_name: {name}\n"));
+        let group_members: Vec<Json> = group_members
+            .iter()
+            .map(|(d, e)| json!({"deviceIeeeAddr": members[*d].0, "endpointID": e}))
+            .collect();
+        records.push(
+            json!({"id": 100 + id, "type": "Group", "groupID": id, "meta": {}, "members": group_members})
+                .to_string(),
+        );
+    }
+    let mut s = setup_with_bus("groups-z2m", &config, &records, Bus::with_capacity(1 << 12));
+    let _ha = s.spawn();
+    wait().await;
+    let ours: Map<String, Json> = s
+        .external()
+        .into_iter()
+        .map(|(t, p)| (t, serde_json::from_str(&p).unwrap()))
+        .collect();
+
+    if let Ok(out) = std::env::var("Z2M_HA_GROUP_DUMP") {
+        let devices: Vec<Json> = members
+            .iter()
+            .map(|(ieee, ..)| {
+                let dev = s.controller.device(ieee).unwrap();
+                let def = s.controller.definition_for(&dev).unwrap();
+                json!({
+                    "ieee": ieee,
+                    "friendly_name": s.controller.friendly_name(ieee),
+                    "model": def.model, "vendor": def.vendor, "description": def.description,
+                    "ota": def.ota.is_some(), "sw_build_id": dev.sw_build_id,
+                    "ep_list": dev.ep_list,
+                    "endpoint_map": def.endpoints.resolve(Some(&dev)),
+                    "exposes": def.exposes_with_linkquality(Some(&dev), &Default::default()),
+                })
+            })
+            .collect();
+        let groups: Vec<Json> = groups
+            .iter()
+            .map(|(id, name, m)| {
+                let m: Vec<Json> = m.iter().map(|(d, e)| json!([members[*d].0, e])).collect();
+                json!({"id": id, "friendly_name": name, "members": m})
+            })
+            .collect();
+        let dump = json!({"devices": devices, "groups": groups});
+        std::fs::write(&out, serde_json::to_string_pretty(&dump).unwrap()).unwrap();
+    }
+
+    let fixture: Json = serde_json::from_str(GROUPS_FIXTURE).unwrap();
+    let expected = fixture["messages"].as_object().unwrap();
+    let topics = |m: &Map<String, Json>| -> Vec<String> {
+        let mut t: Vec<String> = m.keys().cloned().collect();
+        t.sort();
+        t
+    };
+    assert_eq!(topics(&ours), topics(expected));
+    for (topic, payload) in expected {
+        // compared as text: the key order has to match too
+        assert_eq!(ours[topic].to_string(), payload.to_string(), "{topic}");
+    }
     let _ = std::fs::remove_dir_all(&s.dir);
 }

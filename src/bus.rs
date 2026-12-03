@@ -93,7 +93,12 @@ impl Default for Bus {
 
 impl Bus {
     pub fn new() -> Self {
-        let (tx, _) = broadcast::channel(1024);
+        Self::with_capacity(1024)
+    }
+
+    /// A bus keeping up to `capacity` published messages for slow subscribers.
+    pub fn with_capacity(capacity: usize) -> Self {
+        let (tx, _) = broadcast::channel(capacity);
         let (subscription_tx, _) = broadcast::channel(16);
         let (external_tx, _) = broadcast::channel(256);
         Self {

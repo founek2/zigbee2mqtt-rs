@@ -11,8 +11,11 @@
 //! * When Home Assistant comes online (`homeassistant/status`), the cached states are
 //!   republished after 30 s.
 //!
-//! Only the hash of each published config is kept, not the payload. Groups and scenes are not
-//! discovered (this program does not manage them).
+//! * Groups with members get configs under `<discovery_topic>/<component>/<encoded base
+//!   topic>_<group id>/<object_id>/config`, built from the light, switch, lock and cover exposes
+//!   of their members; `group` lists the members' entities.
+//!
+//! Only the hash of each published config is kept, not the payload. Scenes are not discovered.
 
 pub mod discovery;
 mod entity;
@@ -82,6 +85,7 @@ struct BridgeEntity {
 enum Entity {
     Bridge,
     Device(String),
+    Group(u16),
 }
 
 /// Settings the service needs, taken at startup.
@@ -119,6 +123,8 @@ pub struct HomeAssistant<C: DeviceIo = Arc<Controller>> {
     options: Options,
     bridge: BridgeEntity,
     discovered: Mutex<HashMap<String, Discovered>>,
+    /// `groupMemberLookup`: `<ieee>_<endpoint>_<component>` -> unique_id of the device entity
+    group_members: Mutex<HashMap<String, String>>,
 }
 
 fn hash(s: &str) -> u64 {
@@ -153,6 +159,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
                 firmware: network.firmware.clone(),
             },
             discovered: Mutex::default(),
+            group_members: Mutex::default(),
         });
         this.clone().start(events);
         Some(this)
@@ -164,8 +171,12 @@ impl<C: DeviceIo> HomeAssistant<C> {
         self.bus.subscribe_external(&ha.status_topic);
         // learn what is already discovered without publishing, then read the retained configs
         self.discover(&Entity::Bridge, false);
+        // devices before groups: group configs list the members' entities
         for ieee in self.device_ids() {
             self.discover(&Entity::Device(ieee), false);
+        }
+        for id in self.group_ids() {
+            self.discover(&Entity::Group(id), false);
         }
         tracing::debug!(
             "Discovering entities to Home Assistant in {}s",
@@ -201,6 +212,9 @@ impl<C: DeviceIo> HomeAssistant<C> {
             for ieee in this.device_ids() {
                 this.discover(&Entity::Device(ieee), true);
             }
+            for id in this.group_ids() {
+                this.discover(&Entity::Group(id), true);
+            }
         });
     }
 
@@ -225,7 +239,22 @@ impl<C: DeviceIo> HomeAssistant<C> {
                 ieee,
                 homeassistant_rename,
                 ..
-            } => self.on_renamed(&ieee, homeassistant_rename),
+            } => self.on_renamed(&Entity::Device(ieee), homeassistant_rename),
+            ControllerEvent::GroupRemoved { id, friendly_name } => {
+                tracing::debug!("Clearing Home Assistant discovery for '{friendly_name}'");
+                if let Some(d) = self.lock().remove(&id.to_string()) {
+                    for topic in d.messages.keys() {
+                        self.clear(topic);
+                    }
+                }
+            }
+            ControllerEvent::GroupRenamed {
+                id,
+                homeassistant_rename,
+                ..
+            } => self.on_renamed(&Entity::Group(id), homeassistant_rename),
+            // members or options changed: unchanged configs are not republished
+            ControllerEvent::GroupsChanged => self.discover_groups(),
             ControllerEvent::StateChanged { ieee, state } => {
                 self.on_publish_entity_state(&ieee, &state);
             }
@@ -243,6 +272,14 @@ impl<C: DeviceIo> HomeAssistant<C> {
                     .is_some_and(|d| d.discovered);
                 if !discovered {
                     self.discover(&entity, true);
+                    // the groups it is a member of may get entities now
+                    let now = self
+                        .lock()
+                        .get(&self.id(&entity))
+                        .is_some_and(|d| d.discovered);
+                    if now {
+                        self.discover_groups();
+                    }
                 }
             }
             // device options or exposes may have changed: unchanged configs are not republished
@@ -250,8 +287,15 @@ impl<C: DeviceIo> HomeAssistant<C> {
                 for ieee in self.device_ids() {
                     self.discover(&Entity::Device(ieee), true);
                 }
+                self.discover_groups();
             }
             _ => {}
+        }
+    }
+
+    fn discover_groups(&self) {
+        for id in self.group_ids() {
+            self.discover(&Entity::Group(id), true);
         }
     }
 

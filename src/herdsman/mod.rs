@@ -33,6 +33,7 @@ use tokio::sync::mpsc;
 
 use events::EventHub;
 pub use events::{ControllerEvent, InterviewStatus, OtaFrame};
+pub use groups::GroupInfo;
 
 use request::Requests;
 use timers::Timers;

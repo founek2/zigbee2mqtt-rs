@@ -16,7 +16,7 @@ use anyhow::Result;
 use crate::config::DeviceSettings;
 use crate::database::DeviceRecord;
 use crate::devices::{Action, Definition, Payload};
-use crate::herdsman::Controller;
+use crate::herdsman::{Controller, GroupInfo};
 
 /// What the services need from the controller.
 pub trait DeviceIo: Clone + Send + Sync + 'static {
@@ -25,6 +25,12 @@ pub trait DeviceIo: Clone + Send + Sync + 'static {
     fn friendly_name(&self, ieee: &str) -> String;
     fn device_settings(&self, ieee: &str) -> DeviceSettings;
     fn definition_for(&self, dev: &DeviceRecord) -> Option<Arc<Definition>>;
+    /// Configured groups with their members.
+    fn groups(&self) -> Vec<GroupInfo>;
+    /// Cached state of a group.
+    fn group_state(&self, id: u16) -> Payload;
+    /// Merges `update` into the group state and publishes it.
+    fn publish_group_state(&self, id: u16, update: Payload);
     /// Cached state of a device.
     fn state(&self, ieee: &str) -> Payload;
     /// Merges `update` into the device state and publishes it.
@@ -78,6 +84,18 @@ impl DeviceIo for Arc<Controller> {
 
     fn definition_for(&self, dev: &DeviceRecord) -> Option<Arc<Definition>> {
         Controller::definition_for(self, dev)
+    }
+
+    fn groups(&self) -> Vec<GroupInfo> {
+        Controller::groups(self)
+    }
+
+    fn group_state(&self, id: u16) -> Payload {
+        Controller::group_state(self, id)
+    }
+
+    fn publish_group_state(&self, id: u16, update: Payload) {
+        Controller::publish_group_state(self, id, update);
     }
 
     fn state(&self, ieee: &str) -> Payload {

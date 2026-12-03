@@ -69,6 +69,9 @@ pub struct Config {
     pub kind: String,
     pub object_id: String,
     pub payload: Map<String, Json>,
+    /// For configs made from a device expose: the expose's endpoint name (`Some(None)` for the
+    /// default endpoint). Used to find the member entities of groups.
+    pub endpoint: Option<Option<String>>,
 }
 
 impl Config {
@@ -80,6 +83,7 @@ impl Config {
             kind: kind.into(),
             object_id: object_id.into(),
             payload,
+            endpoint: None,
         }
     }
 
@@ -224,11 +228,22 @@ pub fn expose_to_config(expose: &Json, all_exposes: &[Json], ctx: &Context<'_>) 
     let endpoint = text(expose, "endpoint");
     let lk = lookup();
     match kind(expose) {
-        "light" => light(expose, all_exposes, endpoint, &mut entries),
-        "switch" => switch(expose, endpoint, lk, &mut entries),
+        "light" => light(
+            std::slice::from_ref(expose),
+            all_exposes,
+            endpoint,
+            &mut entries,
+        ),
+        "switch" => switch(expose, endpoint, false, lk, &mut entries),
         "climate" => climate(expose, all_exposes, endpoint, &mut entries),
         "lock" => lock(expose, endpoint, &mut entries),
-        "cover" => cover(expose, all_exposes, endpoint, &mut entries),
+        "cover" => cover(
+            std::slice::from_ref(expose),
+            all_exposes,
+            endpoint,
+            false,
+            &mut entries,
+        ),
         "fan" => fan(expose, endpoint, ctx, &mut entries),
         "binary" => binary(expose, endpoint, lk, &mut entries),
         "numeric" => numeric(expose, endpoint, lk, &mut entries),
@@ -236,17 +251,60 @@ pub fn expose_to_config(expose: &Json, all_exposes: &[Json], ctx: &Context<'_>) 
         "text" | "composite" | "list" => text_like(expose, endpoint, &mut entries),
         _ => {}
     }
+    finish(expose, &mut entries);
+    for e in &mut entries {
+        e.endpoint = Some(endpoint.map(String::from));
+    }
+    entries
+}
 
+/// The expose types a group is discovered with (`GROUP_SUPPORTED_TYPES`).
+pub const GROUP_SUPPORTED_TYPES: [&str; 4] = ["light", "switch", "lock", "cover"];
+
+/// The key a group's member exposes are collected under (`getConfigs`): the type, plus the
+/// state property for switches, locks and covers on an endpoint (a device can have several).
+pub fn group_expose_key(expose: &Json) -> Option<String> {
+    let k = kind(expose);
+    if !GROUP_SUPPORTED_TYPES.contains(&k) {
+        return None;
+    }
+    let mut key = k.to_string();
+    if k != "light" && text(expose, "endpoint").is_some_and(|ep| !ep.is_empty()) {
+        key.push_str(&property_without_endpoint(feature(expose, "state")?));
+    }
+    Some(key)
+}
+
+/// `exposeToConfig` for a group: `exposes` are the members' exposes of one
+/// [`group_expose_key`], `all_exposes` all exposes of the members.
+pub fn group_exposes_to_config(exposes: &[Json], all_exposes: &[Json]) -> Vec<Config> {
+    let mut entries: Vec<Config> = Vec::new();
+    let Some(first) = exposes.first() else {
+        return entries;
+    };
+    match kind(first) {
+        "light" => light(exposes, all_exposes, None, &mut entries),
+        "switch" => switch(first, None, true, lookup(), &mut entries),
+        "lock" => lock(first, None, &mut entries),
+        "cover" => cover(exposes, all_exposes, None, true, &mut entries),
+        _ => {}
+    }
+    finish(first, &mut entries);
+    entries
+}
+
+/// The end of `exposeToConfig`: categories and the expose's Home Assistant metadata.
+fn finish(expose: &Json, entries: &mut [Config]) {
     // Exposes with category 'config' or 'diagnostic' always get it.
     if let Some(category) =
         text(expose, "category").filter(|c| *c == "config" || *c == "diagnostic")
     {
-        for e in &mut entries {
+        for e in entries.iter_mut() {
             e.set("entity_category", category);
         }
     }
     let ha = expose.get("homeassistant");
-    for e in &mut entries {
+    for e in entries.iter_mut() {
         apply_expose_metadata(e, ha);
         if (e.kind == "binary_sensor" || e.kind == "sensor")
             && e.payload
@@ -263,7 +321,6 @@ pub fn expose_to_config(expose: &Json, all_exposes: &[Json], ctx: &Context<'_>) 
             e.remove("name");
         }
     }
-    entries
 }
 
 /// `applyHomeAssistantExposeMetadata`
@@ -404,6 +461,60 @@ mod tests {
                 "brightness_scale": 254, "supported_color_modes": ["xy", "color_temp"],
                 "max_mireds": 500, "min_mireds": 153, "effect": true, "effect_list": ["blink", "breathe"],
             })
+        );
+    }
+
+    #[test]
+    fn group_configs_merge_the_members() {
+        let state = |ep: Option<&str>| {
+            let prop = ep.map_or("state".to_string(), |e| format!("state_{e}"));
+            json!({"type": "binary", "name": "state", "property": prop, "endpoint": ep, "access": 7, "value_on": "ON", "value_off": "OFF"})
+        };
+        let xy = json!({"type": "light", "features": [state(None),
+            {"type": "numeric", "name": "color_temp", "property": "color_temp", "access": 7, "value_min": 153, "value_max": 500},
+            {"type": "composite", "name": "color_xy", "property": "color", "access": 7},
+            {"type": "composite", "name": "color_hs", "property": "color", "access": 7}]});
+        let hs = json!({"type": "light", "features": [state(None),
+            {"type": "numeric", "name": "brightness", "property": "brightness", "access": 7},
+            {"type": "numeric", "name": "color_temp", "property": "color_temp", "access": 7, "value_min": 200, "value_max": 454},
+            {"type": "composite", "name": "color_hs", "property": "color", "access": 7},
+            {"type": "composite", "name": "color_xy", "property": "color", "access": 7}]});
+        let c = group_exposes_to_config(&[xy.clone(), hs.clone()], &[xy, hs]);
+        let p = &c[0].payload;
+        assert_eq!(
+            p["supported_color_modes"],
+            json!(["hs", "color_temp"]),
+            "one light prefers HS"
+        );
+        assert_eq!(
+            (&p["min_mireds"], &p["max_mireds"]),
+            (&json!(200), &json!(454))
+        );
+        assert_eq!(p["brightness"], true);
+        assert!(c[0].endpoint.is_none());
+
+        let switch = json!({"type": "switch", "endpoint": "l2", "features": [state(Some("l2"))]});
+        assert_eq!(group_expose_key(&switch).as_deref(), Some("switchstate"));
+        let c =
+            group_exposes_to_config(std::slice::from_ref(&switch), std::slice::from_ref(&switch));
+        assert_eq!(c[0].object_id, "switch");
+        assert_eq!(c[0].payload["name"], Json::Null);
+        assert_eq!(
+            c[0].payload["value_template"],
+            state_value_template("state", None)
+        );
+        assert!(!c[0].payload.contains_key("command_topic_prefix"));
+
+        let cover = json!({"type": "cover", "endpoint": "left", "features": [state(Some("left")),
+            {"type": "numeric", "name": "position", "property": "position_left", "endpoint": "left", "access": 7}]});
+        let c = group_exposes_to_config(std::slice::from_ref(&cover), std::slice::from_ref(&cover));
+        assert_eq!(
+            c[0].payload["set_position_template"],
+            "{ \"position\": {{ position }} }"
+        );
+        assert_eq!(
+            group_expose_key(&json!({"type": "numeric", "name": "power"})),
+            None
         );
     }
 

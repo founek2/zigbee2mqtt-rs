@@ -13,39 +13,42 @@ use super::mqtt::parse_discovery_topic;
 use crate::js;
 
 impl<C: DeviceIo> HomeAssistant<C> {
-    pub(super) fn on_renamed(self: &Arc<Self>, ieee: &str, homeassistant_rename: bool) {
-        let entity = Entity::Device(ieee.to_string());
+    pub(super) fn on_renamed(self: &Arc<Self>, entity: &Entity, homeassistant_rename: bool) {
         tracing::debug!(
             "Refreshing Home Assistant discovery topic for '{}'",
-            self.name(&entity)
+            self.name(entity)
         );
         if !homeassistant_rename {
-            self.rediscover_renamed(ieee);
+            self.rediscover_renamed(entity);
             return;
         }
         // clear first so Home Assistant uses the new friendly name, and give it time to delete
         // the old entities (otherwise it creates `_2` ones); no discovery meanwhile
+        let id = self.id(entity);
         let topics: Vec<String> = {
             let mut all = self.lock();
-            let d = all.entry(ieee.to_string()).or_default();
+            let d = all.entry(id.clone()).or_default();
             d.renaming = true;
             d.messages.drain().map(|(t, _)| t).collect()
         };
         for topic in &topics {
             self.clear(topic);
         }
-        let (this, ieee) = (self.clone(), ieee.to_string());
+        let (this, entity) = (self.clone(), entity.clone());
         tokio::spawn(async move {
             tokio::time::sleep(this.options.timings.clear_wait).await;
-            if let Some(d) = this.lock().get_mut(&ieee) {
+            if let Some(d) = this.lock().get_mut(&id) {
                 d.renaming = false;
             }
-            this.rediscover_renamed(&ieee);
+            this.rediscover_renamed(&entity);
         });
     }
 
-    pub(super) fn rediscover_renamed(&self, ieee: &str) {
-        self.discover(&Entity::Device(ieee.to_string()), true);
+    pub(super) fn rediscover_renamed(&self, entity: &Entity) {
+        self.discover(entity, true);
+        let Entity::Device(ieee) = entity else {
+            return;
+        };
         let triggers: Vec<String> = self
             .lock()
             .get(ieee)
@@ -55,6 +58,62 @@ impl<C: DeviceIo> HomeAssistant<C> {
             if let Some((key, value)) = trigger.split_once('_') {
                 self.publish_device_trigger(ieee, key, value, true);
             }
+        }
+    }
+
+    /// The configs of a group: one per type of its members' exposes (`getConfigs`).
+    fn group_configs(&self, id: u16) -> Vec<Config> {
+        let Some(group) = self.group(id) else {
+            return vec![];
+        };
+        let mut by_key: Vec<(String, Vec<Json>)> = vec![];
+        let mut all_exposes: Vec<Json> = vec![];
+        for member in &group.members {
+            let Some(dev) = self.io.device(&member.device_ieee_addr) else {
+                continue;
+            };
+            let Some(def) = self.io.definition_for(&dev) else {
+                continue;
+            };
+            let options = self.io.device_settings(&dev.ieee_addr).options;
+            let exposes: Vec<Json> = def
+                .exposes_with_linkquality(Some(&dev), &options)
+                .iter()
+                .filter_map(|e| serde_json::to_value(e).ok())
+                .collect();
+            for e in &exposes {
+                let Some(key) = discovery::group_expose_key(e) else {
+                    continue;
+                };
+                match by_key.iter_mut().find(|(k, _)| *k == key) {
+                    Some((_, list)) => list.push(e.clone()),
+                    None => by_key.push((key, vec![e.clone()])),
+                }
+            }
+            all_exposes.extend(exposes);
+        }
+        by_key
+            .iter()
+            .flat_map(|(_, exposes)| discovery::group_exposes_to_config(exposes, &all_exposes))
+            .collect()
+    }
+
+    /// `entity.endpoint(name)` of a device: endpoint number, name from the definition, or the
+    /// default endpoint.
+    fn endpoint_id(&self, ieee: &str, name: Option<&str>) -> Option<u8> {
+        let dev = self.io.device(ieee)?;
+        if let Some(n) = name.and_then(|n| n.parse::<u8>().ok()) {
+            return dev.ep_list.contains(&n).then_some(n);
+        }
+        let def = self.io.definition_for(&dev);
+        let key = name.unwrap_or("default");
+        if let Some(id) = def.and_then(|d| d.endpoints.id_of(Some(&dev), key)) {
+            return dev.ep_list.contains(&id).then_some(id);
+        }
+        if key == "default" {
+            dev.ep_list.first().copied()
+        } else {
+            None
         }
     }
 
@@ -96,6 +155,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
                 }
                 configs
             }
+            Entity::Group(id) => self.group_configs(*id),
         };
         // per device overrides: `homeassistant: {<object_id>: null | {type, object_id, ...}}`
         if let Some(Json::Object(s)) = options.get("homeassistant") {
@@ -134,9 +194,24 @@ impl<C: DeviceIo> HomeAssistant<C> {
             if options.get("homeassistant").is_some_and(|h| !js::truthy(h)) {
                 return;
             }
-            if self.lock().get(ieee).is_some_and(|d| d.renaming) {
+        }
+        if let Entity::Group(id) = entity {
+            let Some(group) = self.group(*id) else {
+                return;
+            };
+            if group.members.is_empty() {
+                // zigbee2mqtt keeps the configs of a group that became empty until a restart
+                self.clear_discovered(entity);
                 return;
             }
+        }
+        if *entity != Entity::Bridge
+            && self
+                .lock()
+                .get(&self.id(entity))
+                .is_some_and(|d| d.renaming)
+        {
+            return;
         }
         let Some(device_payload) = self.device_payload(entity, &options) else {
             return;
@@ -150,7 +225,8 @@ impl<C: DeviceIo> HomeAssistant<C> {
                 self.discovery_key(entity),
                 config.object_id
             );
-            let payload = self.config_payload(entity, &options, &config, &device_payload);
+            let group = self.group_member_ids(entity, &options, &config);
+            let payload = self.config_payload(entity, &options, &config, &device_payload, group);
             payloads.push((topic, payload));
         }
 
@@ -197,6 +273,54 @@ impl<C: DeviceIo> HomeAssistant<C> {
         }
     }
 
+    /// Records the unique_id of a device entity for the groups (`groupMemberLookup`), returns
+    /// the unique_ids of the member entities of a group entity (`payload.group`). Like in
+    /// zigbee2mqtt, the last entity of a component on an endpoint wins (e.g. a config switch
+    /// after the `state` switch).
+    fn group_member_ids(
+        &self,
+        entity: &Entity,
+        options: &Map<String, Json>,
+        config: &Config,
+    ) -> Option<Vec<String>> {
+        let unique_id = unique_id(options, config, &self.options.base_topic);
+        let mut lookup = self.group_members.lock().expect("poisoned");
+        match entity {
+            Entity::Device(ieee) => {
+                let endpoint = config.endpoint.as_ref()?;
+                let ep = self.endpoint_id(ieee, endpoint.as_deref())?;
+                lookup.insert(format!("{ieee}_{ep}_{}", config.kind), unique_id);
+                None
+            }
+            Entity::Group(id) => {
+                let members: Vec<String> = self
+                    .group(*id)?
+                    .members
+                    .iter()
+                    .filter_map(|m| {
+                        let key =
+                            format!("{}_{}_{}", m.device_ieee_addr, m.endpoint_id, config.kind);
+                        lookup.get(&key).cloned()
+                    })
+                    .collect();
+                (!members.is_empty()).then_some(members)
+            }
+            Entity::Bridge => None,
+        }
+    }
+
+    /// Clears all configs of an entity.
+    fn clear_discovered(&self, entity: &Entity) {
+        let topics: Vec<String> = self
+            .lock()
+            .get_mut(&self.id(entity))
+            .map(|d| d.messages.drain().map(|(t, _)| t).collect())
+            .unwrap_or_default();
+        for topic in topics {
+            self.clear(&topic);
+        }
+    }
+
     /// The discovery payload of one config (the topic handling of `discover`).
     pub(super) fn config_payload(
         &self,
@@ -204,6 +328,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
         options: &Map<String, Json>,
         config: &Config,
         device_payload: &Json,
+        group: Option<Vec<String>>,
     ) -> String {
         let mut p = config.payload.clone();
         let base_topic = format!("{}/{}", self.options.base_topic, self.name(entity));
@@ -249,23 +374,28 @@ impl<C: DeviceIo> HomeAssistant<C> {
             "default_entity_id".into(),
             json!(format!("{}.{object_id}", config.kind)),
         );
-        let id = options.get("ID").and_then(Json::as_str).unwrap_or_default();
         p.insert(
             "unique_id".into(),
-            json!(format!(
-                "{id}_{}_{}",
-                config.object_id, self.options.base_topic
-            )),
+            json!(unique_id(options, config, &self.options.base_topic)),
         );
+        if let Some(group) = group {
+            p.insert("group".into(), json!(group));
+        }
         p.insert("device".into(), device_payload.clone());
         p.insert("origin".into(), self.origin());
 
         if p.get("availability").is_none_or(js::truthy) {
             let mut availability =
                 vec![json!({"topic": format!("{}/bridge/state", self.options.base_topic)})];
+            // `availability` is assigned before `availability_mode` (key order)
+            p.insert("availability".into(), Json::Null);
             match entity {
-                Entity::Device(_) => {
-                    if self.availability_enabled(options) {
+                Entity::Device(_) | Entity::Group(_) => {
+                    let enabled = match entity {
+                        Entity::Group(id) => self.group_availability_enabled(*id),
+                        _ => self.availability_enabled(options),
+                    };
+                    if enabled {
                         p.insert("availability_mode".into(), json!("all"));
                         availability.push(json!({"topic": format!("{base_topic}/availability")}));
                     }
@@ -351,6 +481,12 @@ impl<C: DeviceIo> HomeAssistant<C> {
         }
         Json::Object(p).to_string()
     }
+}
+
+/// `<ID>_<object_id>_<base topic>`
+fn unique_id(options: &Map<String, Json>, config: &Config, base_topic: &str) -> String {
+    let id = options.get("ID").map(js::string).unwrap_or_default();
+    format!("{id}_{}_{base_topic}", config.object_id)
 }
 
 /// `s.replace(/\s+/g, "_")`
