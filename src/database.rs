@@ -25,14 +25,87 @@ pub struct EndpointRecord {
     /// `{ "<clusterName>": { "attributes": { "<attr>": value } } }`
     #[serde(default)]
     pub clusters: Map<String, Json>,
-    #[serde(default)]
-    pub binds: Vec<Json>,
-    #[serde(default)]
-    pub configured_reportings: Vec<Json>,
+    #[serde(default, deserialize_with = "known_records")]
+    pub binds: Vec<BindRecord>,
+    #[serde(default, deserialize_with = "known_records")]
+    pub configured_reportings: Vec<ReportingRecord>,
     #[serde(default)]
     pub meta: Map<String, Json>,
     #[serde(flatten)]
     pub extra: Map<String, Json>,
+}
+
+/// A binding of an endpoint (zigbee-herdsman `endpoint.binds`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BindRecord {
+    pub cluster: u16,
+    #[serde(flatten)]
+    pub target: BindTarget,
+}
+
+/// Where a binding sends: `{"type": "endpoint", "deviceIeeeAddress", "endpointID"}` or
+/// `{"type": "group", "groupID"}`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "lowercase")]
+pub enum BindTarget {
+    Endpoint {
+        #[serde(rename = "deviceIeeeAddress")]
+        ieee: String,
+        #[serde(rename = "endpointID")]
+        endpoint: u8,
+    },
+    Group {
+        #[serde(rename = "groupID")]
+        id: u16,
+    },
+}
+
+/// A configured attribute report (zigbee-herdsman `endpoint.configuredReportings`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ReportingRecord {
+    pub cluster: u16,
+    #[serde(rename = "attrId")]
+    pub attribute: u16,
+    #[serde(rename = "minRepIntval")]
+    pub min: u16,
+    #[serde(rename = "maxRepIntval")]
+    pub max: u16,
+    #[serde(rename = "repChange", default)]
+    pub change: Json,
+    /// Other fields (`manufacturerCode`).
+    #[serde(flatten)]
+    pub extra: Map<String, Json>,
+}
+
+impl ReportingRecord {
+    pub fn new(cluster: u16, attribute: u16, min: u16, max: u16, change: Json) -> Self {
+        Self {
+            cluster,
+            attribute,
+            min,
+            max,
+            change,
+            extra: Map::new(),
+        }
+    }
+}
+
+/// A list of records; entries that don't have the expected shape are dropped (logged), so one
+/// odd entry doesn't make the whole device unreadable.
+fn known_records<'de, D: serde::Deserializer<'de>, T: serde::de::DeserializeOwned>(
+    d: D,
+) -> Result<Vec<T>, D::Error> {
+    let entries = Vec::<Json>::deserialize(d)?;
+    Ok(entries
+        .into_iter()
+        .filter_map(|e| match T::deserialize(&e) {
+            Ok(r) => Some(r),
+            Err(err) => {
+                tracing::warn!("Ignoring database entry {e}: {err}");
+                None
+            }
+        })
+        .collect())
 }
 
 impl EndpointRecord {
@@ -41,6 +114,24 @@ impl EndpointRecord {
             .get(cluster)?
             .get("attributes")?
             .get(attribute)
+    }
+
+    /// Records (or with `max` 0xffff, which disables reporting, forgets) a configured report.
+    pub fn record_reporting(&mut self, record: ReportingRecord) {
+        self.configured_reportings
+            .retain(|r| r.cluster != record.cluster || r.attribute != record.attribute);
+        // like zigbee-herdsman: a maximum interval of 0xffff disables reporting
+        if record.max != 0xffff {
+            self.configured_reportings.push(record);
+        }
+    }
+
+    /// Records a binding, or forgets it with `unbind`.
+    pub fn record_bind(&mut self, record: BindRecord, unbind: bool) {
+        self.binds.retain(|b| *b != record);
+        if !unbind {
+            self.binds.push(record);
+        }
     }
 
     pub fn cache_attributes(&mut self, cluster: &str, data: &Map<String, Json>) {
@@ -474,5 +565,28 @@ mod tests {
             Some("3.0")
         );
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn binds_and_reportings_keep_herdsmans_format() {
+        let ep = serde_json::json!({
+            "epId": 1,
+            "binds": [
+                {"cluster": 6, "type": "endpoint", "deviceIeeeAddress": "0x00124b0011223344", "endpointID": 1},
+                {"cluster": 8, "type": "group", "groupID": 901},
+                {"cluster": 8, "type": "somethingElse"}
+            ],
+            "configuredReportings": [
+                {"cluster": 6, "attrId": 0, "minRepIntval": 0, "maxRepIntval": 300, "repChange": 1, "manufacturerCode": 4447}
+            ]
+        });
+        let record: EndpointRecord = serde_json::from_value(ep.clone()).unwrap();
+        assert_eq!(record.binds.len(), 2, "the odd entry is dropped");
+        assert_eq!(record.binds[1].target, BindTarget::Group { id: 901 });
+        assert_eq!(record.configured_reportings[0].max, 300);
+        let out = serde_json::to_value(&record).unwrap();
+        assert_eq!(out["binds"][0], ep["binds"][0]);
+        assert_eq!(out["binds"][1], ep["binds"][1]);
+        assert_eq!(out["configuredReportings"], ep["configuredReportings"]);
     }
 }

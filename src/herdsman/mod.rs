@@ -16,6 +16,7 @@ mod groups;
 mod incoming;
 mod interview;
 mod management;
+mod network_scan;
 mod read_request;
 mod request;
 pub mod state;
@@ -34,6 +35,7 @@ use tokio::sync::mpsc;
 use events::EventHub;
 pub use events::{ControllerEvent, InterviewStatus, OtaFrame};
 pub use groups::GroupInfo;
+pub use network_scan::Scan;
 
 use request::Requests;
 use timers::Timers;
@@ -184,6 +186,16 @@ impl Controller {
 
     pub fn friendly_name(&self, ieee: &str) -> String {
         self.lock().config.friendly_name(ieee)
+    }
+
+    /// The name a device is shown with: "Coordinator" for the coordinator (zigbee2mqtt's
+    /// coordinator entity), else its friendly name.
+    pub fn display_name(&self, dev: &DeviceRecord) -> String {
+        if dev.is_coordinator() {
+            "Coordinator".to_string()
+        } else {
+            self.friendly_name(&dev.ieee_addr)
+        }
     }
 
     /// `devices.<ieee>` of configuration.yaml.

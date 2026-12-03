@@ -147,7 +147,6 @@ fn min_report_interval(meta: &Meta, endpoint: u8, attribute: u16) -> Option<u64>
         .endpoint(endpoint)?
         .configured_reportings
         .iter()
-        .find(|r| r["cluster"] == json!(ELECTRICAL_MEASUREMENT) && r["attrId"] == json!(attribute))?
-        .get("minRepIntval")?
-        .as_u64()
+        .find(|r| r.cluster == ELECTRICAL_MEASUREMENT && r.attribute == attribute)
+        .map(|r| u64::from(r.min))
 }

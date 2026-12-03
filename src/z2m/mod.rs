@@ -2,8 +2,8 @@
 //! the controller events. Transport independent — MQTT and WebSocket both go through the bus.
 
 mod backup;
-mod bind;
 mod bridge;
+mod entity;
 mod health;
 mod networkmap;
 mod requests;

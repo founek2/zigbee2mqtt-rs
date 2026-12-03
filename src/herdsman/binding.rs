@@ -8,16 +8,11 @@ use serde_json::{Value as Json, json};
 
 use super::Controller;
 use super::request::ZclRequest;
-use crate::database::DeviceRecord;
+use crate::database::{BindRecord, BindTarget, DeviceRecord, ReportingRecord};
 use crate::devices::{Action, Definition, ZclAction};
 use crate::protocol::zcl::{self, cmd};
 use crate::protocol::zdo;
 use crate::types::Ieee;
-
-/// The database record of a binding to a device endpoint (zigbee-herdsman's format).
-fn bind_record(cluster: u16, target_ieee: &str, target_endpoint: u8) -> Json {
-    json!({"cluster": cluster, "type": "endpoint", "deviceIeeeAddress": target_ieee, "endpointID": target_endpoint})
-}
 
 impl Controller {
     /// Cluster id of a cluster name (or number) of a device, its custom clusters included.
@@ -58,13 +53,15 @@ impl Controller {
             })
             .await?;
         zdo::parse_status_rsp(&rsp).context(if unbind { "unbind" } else { "bind" })?;
-        let record = bind_record(cluster, target_ieee, target_endpoint);
+        let record = BindRecord {
+            cluster,
+            target: BindTarget::Endpoint {
+                ieee: target_ieee.to_string(),
+                endpoint: target_endpoint,
+            },
+        };
         self.update_device(ieee, |d| {
-            let ep = d.endpoint_mut(endpoint);
-            ep.binds.retain(|b| *b != record);
-            if !unbind {
-                ep.binds.push(record);
-            }
+            d.endpoint_mut(endpoint).record_bind(record, unbind);
         });
         Ok(())
     }
@@ -91,13 +88,12 @@ impl Controller {
             })
             .await?;
         zdo::parse_status_rsp(&rsp).context(if unbind { "unbind" } else { "bind" })?;
-        let record = json!({"cluster": cluster, "type": "group", "groupID": group});
+        let record = BindRecord {
+            cluster,
+            target: BindTarget::Group { id: group },
+        };
         self.update_device(ieee, |d| {
-            let ep = d.endpoint_mut(endpoint);
-            ep.binds.retain(|b| *b != record);
-            if !unbind {
-                ep.binds.push(record);
-            }
+            d.endpoint_mut(endpoint).record_bind(record, unbind);
         });
         Ok(())
     }
@@ -123,9 +119,8 @@ impl Controller {
         self.update_device(ieee, |d| {
             for ep in d.endpoints.values_mut() {
                 ep.binds.retain(|b| {
-                    !all && !eui64s
-                        .iter()
-                        .any(|e| b["deviceIeeeAddress"].as_str() == Some(e.as_str()))
+                    let to_listed = matches!(&b.target, BindTarget::Endpoint { ieee, .. } if eui64s.contains(ieee));
+                    !all && !to_listed
                 });
             }
         });
@@ -217,15 +212,14 @@ impl Controller {
         self.update_device(ieee, |d| {
             let ep = d.endpoint_mut(endpoint);
             for c in configs.iter().filter(|c| c.status == 0 && c.direction == 0) {
-                ep.configured_reportings.retain(|r| {
-                    r["cluster"] != json!(cluster_id) || r["attrId"] != json!(c.attr_id)
-                });
-                if c.max.is_some_and(|m| m != 0xffff) {
-                    ep.configured_reportings.push(json!({
-                        "cluster": cluster_id, "attrId": c.attr_id, "minRepIntval": c.min,
-                        "maxRepIntval": c.max, "repChange": c.change.clone().unwrap_or(json!(0)),
-                    }));
-                }
+                ep.record_reporting(ReportingRecord::new(
+                    cluster_id,
+                    c.attr_id,
+                    c.min.unwrap_or_default(),
+                    // no maximum: nothing is reported
+                    c.max.unwrap_or(0xffff),
+                    c.change.clone().unwrap_or(json!(0)),
+                ));
             }
         });
         Ok(configs

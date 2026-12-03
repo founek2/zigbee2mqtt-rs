@@ -6,6 +6,7 @@ use std::time::Duration;
 use anyhow::{Result, anyhow, bail};
 use serde_json::Value as Json;
 
+use super::Target;
 use crate::devices::{Action, Definition, EndpointSelector};
 use crate::herdsman::Controller;
 
@@ -13,11 +14,11 @@ impl Controller {
     /// Executes `actions` in order, stopping at the first failure.
     pub(super) async fn execute_all(
         self: &Arc<Self>,
-        ieee: &str,
+        target: &Target,
         actions: &[Action],
     ) -> Result<()> {
         for a in actions {
-            self.execute_boxed(ieee, a).await?;
+            self.execute_boxed(target, a).await?;
         }
         Ok(())
     }
@@ -29,9 +30,10 @@ impl Controller {
         endpoints: &EndpointSelector,
         actions: &[Action],
     ) -> Result<()> {
+        let target = Target::Device(ieee.to_string());
         for ep in self.select_endpoints(ieee, endpoints)? {
             for a in actions {
-                self.execute_boxed(ieee, &a.clone().with_default_endpoint(ep))
+                self.execute_boxed(&target, &a.clone().with_default_endpoint(ep))
                     .await?;
             }
         }
@@ -41,12 +43,12 @@ impl Controller {
     /// [`Action::Try`]: when an action fails, the fallback runs instead of the rest.
     pub(super) async fn execute_try(
         self: &Arc<Self>,
-        ieee: &str,
+        target: &Target,
         actions: &[Action],
         fallback: &[Action],
     ) {
         for a in actions {
-            let Err(e) = self.execute_boxed(ieee, a).await else {
+            let Err(e) = self.execute_boxed(target, a).await else {
                 continue;
             };
             let error = format!("{e:#}");
@@ -55,8 +57,8 @@ impl Controller {
                     Action::PublishState(p) => Action::PublishState(substitute_error(p, &error)),
                     other => other.clone(),
                 };
-                if let Err(e) = self.execute_boxed(ieee, &f).await {
-                    tracing::warn!("{ieee}: fallback failed: {e:#}");
+                if let Err(e) = self.execute_boxed(target, &f).await {
+                    tracing::warn!("{target}: fallback failed: {e:#}");
                 }
             }
             return;
@@ -64,24 +66,31 @@ impl Controller {
     }
 
     /// [`Action::Timer`]: runs `action` after `ms`, cancellable by key.
-    pub(super) fn start_timer(self: &Arc<Self>, ieee: &str, key: &str, ms: u64, action: &Action) {
-        let (this, id, action) = (self.clone(), ieee.to_string(), action.clone());
+    pub(super) fn start_timer(
+        self: &Arc<Self>,
+        target: &Target,
+        key: &str,
+        ms: u64,
+        action: &Action,
+    ) {
+        let (this, t, action) = (self.clone(), target.clone(), action.clone());
         let handle = tokio::spawn(async move {
             tokio::time::sleep(Duration::from_millis(ms)).await;
-            if let Err(e) = this.execute_boxed(&id, &action).await {
-                tracing::warn!("{id}: timer failed: {e:#}");
+            if let Err(e) = this.execute_boxed(&t, &action).await {
+                tracing::warn!("{t}: timer failed: {e:#}");
             }
         });
-        self.timers.add(ieee, key, handle.abort_handle());
+        self.timers
+            .add(&target.timer_owner(), key, handle.abort_handle());
     }
 
     /// [`Action::Delayed`]: runs `action` after `ms` without waiting for it.
-    pub(super) fn delayed(self: &Arc<Self>, ieee: &str, ms: u64, action: &Action) {
-        let (this, ieee, action) = (self.clone(), ieee.to_string(), action.clone());
+    pub(super) fn delayed(self: &Arc<Self>, target: &Target, ms: u64, action: &Action) {
+        let (this, t, action) = (self.clone(), target.clone(), action.clone());
         tokio::spawn(async move {
             tokio::time::sleep(Duration::from_millis(ms)).await;
-            if let Err(e) = this.execute_boxed(&ieee, &action).await {
-                tracing::warn!("{ieee}: delayed step failed: {e:#}");
+            if let Err(e) = this.execute_boxed(&t, &action).await {
+                tracing::warn!("{t}: delayed step failed: {e:#}");
             }
         });
     }
@@ -192,9 +201,9 @@ mod tests {
         use crate::devices::{Action, BrightnessMove, Registry};
         use crate::herdsman::{Controller, ControllerEvent};
 
-        const IEEE: &str = "0x00158d0001234567";
+        pub(super) const IEEE: &str = "0x00158d0001234567";
 
-        fn controller() -> Arc<Controller> {
+        pub(super) fn controller() -> Arc<Controller> {
             let dir = std::env::temp_dir().join(format!("z2m-rs-move-{}", std::process::id()));
             std::fs::create_dir_all(&dir).unwrap();
             std::fs::write(dir.join("configuration.yaml"), "homeassistant: false\n").unwrap();
@@ -286,6 +295,95 @@ mod tests {
             tick().await;
             tick().await;
             assert_eq!(c.state(IEEE)["brightness"], 100);
+        }
+    }
+
+    mod group {
+        //! Actions executed for a group: the same control flow as for a device.
+
+        use std::sync::Arc;
+        use std::time::Duration;
+
+        use serde_json::json;
+
+        use super::brightness_move::{IEEE, controller};
+        use crate::devices::{Action, DeviceCondition, Payload};
+        use crate::herdsman::execute::{GroupMember, Target};
+
+        fn publish(key: &str, value: serde_json::Value) -> Action {
+            Action::PublishState(Payload::from_iter([(key.to_string(), value)]))
+        }
+
+        async fn tick(ms: u64) {
+            tokio::time::sleep(Duration::from_millis(ms)).await;
+            for _ in 0..10 {
+                tokio::task::yield_now().await;
+            }
+        }
+
+        #[tokio::test(start_paused = true)]
+        async fn timers_delays_and_conditions_work_device_steps_are_skipped() {
+            let c = controller();
+            let device = c.device(IEEE).unwrap();
+            let definition = c.definition_for(&device).unwrap();
+            let target = Target::Group {
+                id: 5,
+                member: Arc::new(GroupMember { device, definition }),
+            };
+            let run = |a: Action| {
+                let (c, t) = (c.clone(), target.clone());
+                async move { c.execute_on(&t, &a).await }
+            };
+            // a timer and a delayed step publish the group state later
+            run(Action::Timer {
+                key: "t".into(),
+                ms: 100,
+                action: Box::new(publish("state", json!("ON"))),
+            })
+            .await
+            .unwrap();
+            run(Action::Delayed {
+                ms: 100,
+                action: Box::new(publish("brightness", json!(10))),
+            })
+            .await
+            .unwrap();
+            assert!(c.group_state(5).is_empty());
+            tick(100).await;
+            assert_eq!(c.group_state(5)["state"], json!("ON"));
+            assert_eq!(c.group_state(5)["brightness"], json!(10));
+            // a cancelled group timer doesn't fire
+            run(Action::Timer {
+                key: "t".into(),
+                ms: 100,
+                action: Box::new(publish("state", json!("OFF"))),
+            })
+            .await
+            .unwrap();
+            run(Action::CancelTimers { key: "t".into() }).await.unwrap();
+            tick(200).await;
+            assert_eq!(c.group_state(5)["state"], json!("ON"));
+            // conditions are answered by the member
+            run(Action::IfDevice {
+                condition: DeviceCondition {
+                    manufacturer_names: vec!["Shelly".into()],
+                    ..Default::default()
+                },
+                actions: vec![publish("color_mode", json!("xy"))],
+                otherwise: vec![],
+            })
+            .await
+            .unwrap();
+            assert_eq!(c.group_state(5)["color_mode"], json!("xy"));
+            // device specific steps are skipped without touching the member
+            run(Action::AttachOutputCluster {
+                endpoint: 1,
+                cluster: "genOnOff".into(),
+            })
+            .await
+            .unwrap();
+            assert!(c.device(IEEE).unwrap().endpoint(1).is_none());
+            assert!(c.state(IEEE).is_empty(), "the member's state is untouched");
         }
     }
 }

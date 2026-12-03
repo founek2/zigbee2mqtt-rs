@@ -3,14 +3,15 @@
 use std::sync::Arc;
 
 use anyhow::{Result, anyhow, bail};
-use serde_json::{Map, Value as Json, json};
+use serde_json::{Map, Value as Json};
 
+use super::Target;
 use crate::adapter::COORDINATOR_ENDPOINT;
-use crate::database::DeviceRecord;
+use crate::database::{DeviceRecord, ReportingRecord};
 use crate::devices::{Definition, ZclAction};
 use crate::herdsman::Controller;
 use crate::herdsman::request::ZclRequest;
-use crate::protocol::zcl::{self, Clusters, cmd};
+use crate::protocol::zcl::{self, Clusters, Frame, cmd};
 
 /// The device, cluster and endpoint a [`ZclAction`] addresses.
 struct ZclTarget<'a> {
@@ -34,6 +35,86 @@ impl ZclTarget<'_> {
 }
 
 impl Controller {
+    /// A ZCL request for a device (unicast) or a group (one multicast frame).
+    pub(super) async fn zcl_for(
+        self: &Arc<Self>,
+        target: &Target,
+        action: &ZclAction,
+        profile: u16,
+    ) -> Result<()> {
+        match target {
+            Target::Device(ieee) => self.execute_zcl(ieee, action, profile).await.map(drop),
+            Target::Group { id, member } => {
+                self.group_zcl(*id, &member.definition, action, profile)
+                    .await
+            }
+        }
+    }
+
+    /// One ZCL request to a group (destination endpoint 0xff, no response); cluster and
+    /// attribute names are resolved with the definition of the member that built it. Requests
+    /// for one device (bind, reporting, cached attributes) are skipped.
+    async fn group_zcl(
+        &self,
+        id: u16,
+        def: &Definition,
+        action: &ZclAction,
+        profile: u16,
+    ) -> Result<()> {
+        let clusters = def.clusters();
+        let (cluster_name, _) = action.target();
+        let cluster = clusters
+            .resolve_cluster(cluster_name)
+            .ok_or_else(|| anyhow!("unknown cluster '{cluster_name}'"))?;
+        let (cluster_specific, command, manufacturer_code, payload) = match action {
+            ZclAction::Command {
+                command,
+                cluster_specific,
+                payload,
+                manufacturer_code,
+                ..
+            } => (
+                *cluster_specific,
+                *command,
+                *manufacturer_code,
+                payload.clone(),
+            ),
+            ZclAction::Write {
+                attributes,
+                manufacturer_code,
+                ..
+            } => {
+                let (attrs, manufacturer_code) =
+                    resolve_write(&clusters, cluster, attributes, *manufacturer_code)?;
+                (
+                    false,
+                    cmd::WRITE,
+                    manufacturer_code,
+                    zcl::encode_write(&attrs)?,
+                )
+            }
+            ZclAction::Read {
+                attributes,
+                manufacturer_code,
+                ..
+            } => {
+                let (ids, manufacturer_code) =
+                    resolve_read(&clusters, cluster, attributes, *manufacturer_code)?;
+                (false, cmd::READ, manufacturer_code, zcl::encode_read(&ids))
+            }
+            ZclAction::Bind { .. }
+            | ZclAction::ConfigureReporting { .. }
+            | ZclAction::SaveAttributes { .. } => {
+                tracing::debug!("group {id}: skipping device specific request {action:?}");
+                return Ok(());
+            }
+        };
+        let seq = self.requests.next_zcl_seq();
+        let frame = Frame::request(cluster_specific, command, seq, manufacturer_code, payload);
+        self.require_adapter()?
+            .send_multicast(id, profile, cluster, COORDINATOR_ENDPOINT, &frame.encode())
+            .await
+    }
     /// Sends one request; a read returns the values it got (by attribute name).
     pub(super) async fn execute_zcl(
         self: &Arc<Self>,
@@ -141,16 +222,8 @@ impl Controller {
         manufacturer_code: Option<u16>,
     ) -> Result<Map<String, Json>> {
         let clusters = t.clusters();
-        let resolved = attributes
-            .iter()
-            .map(|a| {
-                clusters
-                    .resolve_attribute(t.cluster, a)
-                    .ok_or_else(|| anyhow!("unknown attribute '{a}'"))
-            })
-            .collect::<Result<Vec<_>>>()?;
-        let ids: Vec<u16> = resolved.iter().map(|r| r.0).collect();
-        let manufacturer_code = manufacturer_code.or_else(|| resolved.iter().find_map(|r| r.2));
+        let (ids, manufacturer_code) =
+            resolve_read(&clusters, t.cluster, attributes, manufacturer_code)?;
         let req = ZclRequest::global(
             t.dev.nwk_addr,
             t.endpoint,
@@ -188,21 +261,8 @@ impl Controller {
         manufacturer_code: Option<u16>,
         disable_response: bool,
     ) -> Result<()> {
-        let clusters = t.clusters();
-        let mut attribute_manufacturer = None;
-        let attrs = attributes
-            .iter()
-            .map(|(name, dt, value)| {
-                let (id, known_type, manuf) = clusters
-                    .resolve_attribute(t.cluster, name)
-                    .ok_or_else(|| anyhow!("unknown attribute '{name}'"))?;
-                attribute_manufacturer = attribute_manufacturer.or(manuf);
-                let dt = dt
-                    .or(known_type)
-                    .ok_or_else(|| anyhow!("data type of attribute '{name}' unknown"))?;
-                Ok((id, dt, value.clone()))
-            })
-            .collect::<Result<Vec<_>>>()?;
+        let (attrs, manufacturer_code) =
+            resolve_write(&t.clusters(), t.cluster, attributes, manufacturer_code)?;
         let command = if disable_response {
             cmd::WRITE_NO_RSP
         } else {
@@ -215,7 +275,7 @@ impl Controller {
             command,
             zcl::encode_write(&attrs)?,
         )
-        .manufacturer(manufacturer_code.or(attribute_manufacturer))
+        .manufacturer(manufacturer_code)
         .wait(!disable_response)
         .profile(t.profile);
         if let Some(f) = self.zcl_request(req).await?
@@ -278,14 +338,57 @@ impl Controller {
             );
         }
         let cluster = t.cluster;
+        let record = ReportingRecord::new(cluster, id, min, max, change.clone());
         self.update_device(t.ieee, |d| {
-            let ep = d.endpoint_mut(t.endpoint);
-            ep.configured_reportings.retain(|r| r["cluster"] != json!(cluster) || r["attrId"] != json!(id));
-            // like zigbee-herdsman: a maximum interval of 0xffff disables reporting
-            if max != 0xffff {
-                ep.configured_reportings.push(json!({"cluster": cluster, "attrId": id, "minRepIntval": min, "maxRepIntval": max, "repChange": change}));
-            }
+            d.endpoint_mut(t.endpoint).record_reporting(record);
         });
         Ok(())
     }
+}
+
+/// The attribute IDs of a read and its manufacturer code (given, or that of a manufacturer
+/// specific attribute).
+fn resolve_read(
+    clusters: &Clusters<'_>,
+    cluster: u16,
+    attributes: &[String],
+    manufacturer_code: Option<u16>,
+) -> Result<(Vec<u16>, Option<u16>)> {
+    let resolved = attributes
+        .iter()
+        .map(|a| {
+            clusters
+                .resolve_attribute(cluster, a)
+                .ok_or_else(|| anyhow!("unknown attribute '{a}'"))
+        })
+        .collect::<Result<Vec<_>>>()?;
+    let manufacturer_code = manufacturer_code.or_else(|| resolved.iter().find_map(|r| r.2));
+    Ok((resolved.iter().map(|r| r.0).collect(), manufacturer_code))
+}
+
+/// One attribute of a write: `(id, data type, value)`.
+type WriteRecord = (u16, u8, Json);
+
+/// The records of a write and its manufacturer code.
+fn resolve_write(
+    clusters: &Clusters<'_>,
+    cluster: u16,
+    attributes: &[(String, Option<u8>, Json)],
+    manufacturer_code: Option<u16>,
+) -> Result<(Vec<WriteRecord>, Option<u16>)> {
+    let mut attribute_manufacturer = None;
+    let attrs = attributes
+        .iter()
+        .map(|(name, dt, value)| {
+            let (id, known_type, manuf) = clusters
+                .resolve_attribute(cluster, name)
+                .ok_or_else(|| anyhow!("unknown attribute '{name}'"))?;
+            attribute_manufacturer = attribute_manufacturer.or(manuf);
+            let dt = dt
+                .or(known_type)
+                .ok_or_else(|| anyhow!("data type of attribute '{name}' unknown"))?;
+            Ok((id, dt, value.clone()))
+        })
+        .collect::<Result<Vec<_>>>()?;
+    Ok((attrs, manufacturer_code.or(attribute_manufacturer)))
 }

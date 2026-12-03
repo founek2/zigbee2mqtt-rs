@@ -421,7 +421,10 @@ async fn bindings_reporting_and_network_tables() {
         c.device(&ieee).unwrap().endpoints["1"]
             .binds
             .iter()
-            .any(|b| b["deviceIeeeAddress"] == TARGET && b["cluster"] == 0x0006)
+            .any(|b| {
+                b.cluster == 0x0006
+                    && matches!(&b.target, crate::database::BindTarget::Endpoint { ieee, .. } if ieee == TARGET)
+            })
     };
 
     // the snapshot does not name the target, and configure binds genOnOff to the coordinator
@@ -464,7 +467,7 @@ async fn bindings_reporting_and_network_tables() {
     assert!(
         reportings
             .iter()
-            .any(|r| r["cluster"] == 0x0006 && r["maxRepIntval"] == 300),
+            .any(|r| r.cluster == 0x0006 && r.max == 300),
         "{reportings:?}"
     );
 
@@ -532,7 +535,10 @@ async fn group_commands_and_state() {
     c.bind_group(&ieee, 1, 0x0006, id, false).await.unwrap();
     let binds = c.device(&ieee).unwrap().endpoints["1"].binds.clone();
     assert!(
-        binds.contains(&serde_json::json!({"cluster": 6, "type": "group", "groupID": id})),
+        binds.contains(&crate::database::BindRecord {
+            cluster: 6,
+            target: crate::database::BindTarget::Group { id },
+        }),
         "{binds:?}"
     );
     c.bind_group(&ieee, 1, 0x0006, id, true).await.unwrap();

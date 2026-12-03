@@ -2,44 +2,59 @@
 //! tables of the coordinator and all routers, as raw topology, graphviz or plantuml.
 
 use std::collections::HashMap;
-use std::fmt::Write;
-use std::time::Duration;
 
 use anyhow::{Result, bail};
 use serde_json::{Value as Json, json};
 
+mod render;
+
 use super::Bridge;
-use crate::protocol::zdo::{Neighbor, Route};
+use crate::herdsman::Scan;
+use crate::protocol::zdo::Route;
 use crate::types::DeviceType;
 
-/// The tables read from one router / the coordinator.
-struct Scan {
-    ieee: String,
-    nwk: u16,
-    neighbors: Option<Vec<Neighbor>>,
-    routes: Option<Vec<Route>>,
+/// The format of a network map.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::z2m) enum MapType {
+    Raw,
+    Graphviz,
+    Plantuml,
+}
+
+impl MapType {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Raw => "raw",
+            Self::Graphviz => "graphviz",
+            Self::Plantuml => "plantuml",
+        }
+    }
+}
+
+impl std::str::FromStr for MapType {
+    type Err = anyhow::Error;
+
+    fn from_str(s: &str) -> Result<Self> {
+        match s {
+            "raw" => Ok(Self::Raw),
+            "graphviz" => Ok(Self::Graphviz),
+            "plantuml" => Ok(Self::Plantuml),
+            other => bail!("Type '{other}' not supported, allowed are: raw,graphviz,plantuml"),
+        }
+    }
 }
 
 /// A device of the map.
-struct Node {
-    ieee: String,
-    nwk: u16,
-    friendly_name: String,
-    device_type: DeviceType,
-    manufacturer: Option<String>,
-    model_id: Option<String>,
-    last_seen: Option<i64>,
-    failed: Option<Vec<&'static str>>,
-    definition: Option<Json>,
-}
-
-fn device_type_name(t: DeviceType) -> &'static str {
-    match t {
-        DeviceType::Coordinator => "Coordinator",
-        DeviceType::Router => "Router",
-        DeviceType::EndDevice => "EndDevice",
-        DeviceType::Unknown => "Unknown",
-    }
+pub(super) struct Node {
+    pub(super) ieee: String,
+    pub(super) nwk: u16,
+    pub(super) friendly_name: String,
+    pub(super) device_type: DeviceType,
+    pub(super) manufacturer: Option<String>,
+    pub(super) model_id: Option<String>,
+    pub(super) last_seen: Option<i64>,
+    pub(super) failed: Option<Vec<&'static str>>,
+    pub(super) definition: Option<Json>,
 }
 
 /// zigbee-herdsman's routing table entry.
@@ -96,7 +111,7 @@ fn node_json(n: &Node) -> Json {
     let mut v = json!({
         "ieeeAddr": n.ieee,
         "friendlyName": n.friendly_name,
-        "type": device_type_name(n.device_type),
+        "type": n.device_type.as_str(),
         "networkAddress": n.nwk,
         "manufacturerName": n.manufacturer,
         "modelID": n.model_id,
@@ -142,163 +157,25 @@ fn supports(exposes: &Json) -> String {
     names.join(", ")
 }
 
-fn graphviz(nodes: &[Node], links: &[Json]) -> String {
-    let mut s = String::from("digraph G {\nnode[shape=record];\n");
-    for n in nodes {
-        let model = n
-            .definition
-            .as_ref()
-            .map(|d| {
-                format!(
-                    "{} {} ({})",
-                    d["vendor"].as_str().unwrap_or_default(),
-                    d["description"].as_str().unwrap_or_default(),
-                    d["model"].as_str().unwrap_or_default()
-                )
-            })
-            .unwrap_or_else(|| "No model information".into());
-        let style = match n.device_type {
-            DeviceType::Coordinator => {
-                r##"style="bold, filled", fillcolor="#e04e5d", fontcolor="#ffffff""##
-            }
-            DeviceType::Router => {
-                r##"style="rounded, filled", fillcolor="#4ea3e0", fontcolor="#ffffff""##
-            }
-            _ => r##"style="rounded, dashed, filled", fillcolor="#fff8ce", fontcolor="#000000""##,
-        };
-        let _ = writeln!(
-            s,
-            "  \"{}\" [{style}, label=\"{{{}|{} ({:#06x})|{}}}\"];",
-            n.ieee,
-            escape(&n.friendly_name),
-            n.ieee,
-            n.nwk,
-            escape(&model)
-        );
-    }
-    for l in links {
-        let lqi = l["linkquality"].as_u64().unwrap_or_default();
-        let style = if l["routes"].as_array().is_some_and(|r| !r.is_empty()) {
-            "penwidth=2"
-        } else {
-            "style=dashed"
-        };
-        let _ = writeln!(
-            s,
-            "  \"{}\" -> \"{}\" [{style}, label=\"{lqi}\"]",
-            l["sourceIeeeAddr"].as_str().unwrap_or_default(),
-            l["targetIeeeAddr"].as_str().unwrap_or_default()
-        );
-    }
-    s.push_str("}\n");
-    s
-}
-
-fn plantuml(nodes: &[Node], links: &[Json]) -> String {
-    let mut s = String::from("' paste into: https://www.planttext.com/\n\n@startuml\n");
-    for n in nodes {
-        let model = n
-            .definition
-            .as_ref()
-            .map(|d| {
-                format!(
-                    "{} {} ({})",
-                    d["vendor"].as_str().unwrap_or_default(),
-                    d["description"].as_str().unwrap_or_default(),
-                    d["model"].as_str().unwrap_or_default()
-                )
-            })
-            .unwrap_or_else(|| "No model information".into());
-        let _ = writeln!(
-            s,
-            "card {} [\n{}\n---\n{} ({:#06x})\n---\n{}\n]\n",
-            n.ieee, n.friendly_name, n.ieee, n.nwk, model
-        );
-    }
-    for l in links {
-        let _ = writeln!(
-            s,
-            "{} --> {}: {}",
-            l["sourceIeeeAddr"].as_str().unwrap_or_default(),
-            l["targetIeeeAddr"].as_str().unwrap_or_default(),
-            l["linkquality"].as_u64().unwrap_or_default()
-        );
-    }
-    s.push_str("\n@enduml\n");
-    s
-}
-
-fn escape(s: &str) -> String {
-    s.replace('\\', "\\\\")
-        .replace('"', "\\\"")
-        .replace(['{', '}', '|', '<', '>'], " ")
-}
-
 impl Bridge {
     /// `bridge/request/networkmap`: scans the network and returns `{type, routes, value}`.
-    pub(super) async fn networkmap(&self, map_type: &str, with_routes: bool) -> Result<Json> {
-        if !["raw", "graphviz", "plantuml"].contains(&map_type) {
-            bail!("Type '{map_type}' not supported, allowed are: raw,graphviz,plantuml");
-        }
+    pub(in crate::z2m) async fn networkmap(
+        &self,
+        map_type: MapType,
+        with_routes: bool,
+    ) -> Result<Json> {
         let c = &self.controller;
-        let devices = c.read(|v| {
-            v.db.devices()
-                .iter()
-                .map(|d| {
-                    let settings = v.config.device(&d.ieee_addr);
-                    let name = if d.is_coordinator() {
-                        "Coordinator".to_string()
-                    } else {
-                        v.config.friendly_name(&d.ieee_addr)
-                    };
-                    (d.clone(), settings, name)
-                })
-                .collect::<Vec<_>>()
-        });
-        tracing::info!("Starting network scan (includeRoutes '{with_routes}')");
-        let mut scans = vec![];
-        let mut failed: HashMap<String, Vec<&'static str>> = HashMap::new();
-        for (d, settings, name) in &devices {
-            if d.device_type == DeviceType::EndDevice || settings.disabled == Some(true) {
-                continue;
-            }
-            // like zigbee2mqtt: one request at a time, a pause between devices, one retry
-            tokio::time::sleep(Duration::from_secs(1)).await;
-            let fails = failed.entry(d.ieee_addr.clone()).or_default();
-            let neighbors = match retry(|| c.lqi_table(d.nwk_addr)).await {
-                Ok(n) => Some(n),
-                Err(e) => {
-                    tracing::error!("Failed to scan LQI table of '{name}': {e:#}");
-                    fails.push("lqi");
-                    None
+        let scan = c.scan_network(with_routes).await;
+        let nodes: Vec<Node> = c
+            .devices()
+            .into_iter()
+            .filter_map(|d| {
+                let settings = c.device_settings(&d.ieee_addr);
+                if settings.disabled == Some(true) {
+                    return None;
                 }
-            };
-            let routes = if with_routes {
-                match retry(|| c.routing_table(d.nwk_addr)).await {
-                    Ok(r) => Some(r),
-                    Err(e) => {
-                        tracing::error!("Failed to scan routing table of '{name}': {e:#}");
-                        fails.push("routingTable");
-                        None
-                    }
-                }
-            } else {
-                None
-            };
-            scans.push(Scan {
-                ieee: d.ieee_addr.clone(),
-                nwk: d.nwk_addr,
-                neighbors,
-                routes,
-            });
-        }
-        tracing::info!("Network scan finished");
-        let nodes: Vec<Node> = devices
-            .iter()
-            .filter(|(_, settings, _)| settings.disabled != Some(true))
-            .map(|(d, settings, name)| {
-                let definition = c.definition_for(d).map(|def| {
-                    let payload = def.payload_with(Some(d), &settings.options);
+                let definition = c.definition_for(&d).map(|def| {
+                    let payload = def.payload_with(Some(&d), &settings.options);
                     json!({
                         "model": payload["model"],
                         "vendor": payload["vendor"],
@@ -306,48 +183,39 @@ impl Bridge {
                         "supports": supports(&payload["exposes"]),
                     })
                 });
-                Node {
-                    ieee: d.ieee_addr.clone(),
+                Some(Node {
+                    friendly_name: c.display_name(&d),
+                    failed: scan.failed.get(&d.ieee_addr).cloned(),
+                    ieee: d.ieee_addr,
                     nwk: d.nwk_addr,
-                    friendly_name: name.clone(),
                     device_type: d.device_type,
-                    manufacturer: d.manuf_name.clone(),
-                    model_id: d.model_id.clone(),
+                    manufacturer: d.manuf_name,
+                    model_id: d.model_id,
                     last_seen: d.last_seen,
-                    failed: failed.get(&d.ieee_addr).cloned(),
                     definition,
-                }
+                })
             })
             .collect();
         let ieee_by_nwk: HashMap<u16, String> =
             nodes.iter().map(|n| (n.nwk, n.ieee.clone())).collect();
-        let links = links(&scans, &ieee_by_nwk);
+        let links = links(&scan.scans, &ieee_by_nwk);
         let value = match map_type {
-            "raw" => json!({
+            MapType::Raw => json!({
                 "nodes": nodes.iter().map(node_json).collect::<Vec<_>>(),
                 "links": links,
             }),
-            "graphviz" => json!(graphviz(&nodes, &links)),
-            _ => json!(plantuml(&nodes, &links)),
+            MapType::Graphviz => json!(render::graphviz(&nodes, &links)),
+            MapType::Plantuml => json!(render::plantuml(&nodes, &links)),
         };
-        Ok(json!({"type": map_type, "routes": with_routes, "value": value}))
-    }
-}
-
-/// One retry after a second, like zigbee2mqtt.
-async fn retry<T, F: Future<Output = Result<T>>>(f: impl Fn() -> F) -> Result<T> {
-    match f().await {
-        Ok(v) => Ok(v),
-        Err(_) => {
-            tokio::time::sleep(Duration::from_secs(1)).await;
-            f().await
-        }
+        Ok(json!({"type": map_type.as_str(), "routes": with_routes, "value": value}))
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use super::render::{graphviz, plantuml};
     use super::*;
+    use crate::protocol::zdo::Neighbor;
     use crate::types::Ieee;
 
     fn neighbor(ieee: u64, nwk: u16, relationship: u8, lqi: u8) -> Neighbor {

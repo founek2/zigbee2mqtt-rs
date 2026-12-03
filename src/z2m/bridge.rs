@@ -8,7 +8,7 @@ use tokio::sync::mpsc;
 
 use crate::bus::{Bus, Inbound};
 use crate::config::DeviceSettings;
-use crate::database::{DeviceRecord, InterviewState};
+use crate::database::{BindTarget, DeviceRecord, InterviewState};
 use crate::herdsman::{Controller, ControllerEvent, InterviewStatus};
 use crate::protocol::zcl;
 use crate::services::ota::Ota;
@@ -302,27 +302,25 @@ impl Bridge {
                     .binds
                     .iter()
                     .map(|b| {
-                        let cluster = b["cluster"].as_u64().and_then(|c| u16::try_from(c).ok()).map_or_else(|| b["cluster"].to_string(), zcl::cluster_name);
-                        let target = if b["type"] == "group" {
-                            json!({"type": "group", "id": b["groupID"]})
-                        } else {
-                            json!({"type": "endpoint", "ieee_address": b["deviceIeeeAddress"], "endpoint": b["endpointID"]})
+                        let target = match &b.target {
+                            BindTarget::Group { id } => json!({"type": "group", "id": id}),
+                            BindTarget::Endpoint { ieee, endpoint } => {
+                                json!({"type": "endpoint", "ieee_address": ieee, "endpoint": endpoint})
+                            }
                         };
-                        json!({"cluster": cluster, "target": target})
+                        json!({"cluster": zcl::cluster_name(b.cluster), "target": target})
                     })
                     .collect();
                 let reportings: Vec<Json> = ep
                     .configured_reportings
                     .iter()
                     .map(|r| {
-                        let cluster = r["cluster"].as_u64().and_then(|c| u16::try_from(c).ok()).unwrap_or_default();
-                        let attr = r["attrId"].as_u64().and_then(|a| u16::try_from(a).ok()).unwrap_or_default();
                         json!({
-                            "cluster": zcl::cluster_name(cluster),
-                            "attribute": zcl::attribute_name(cluster, attr),
-                            "minimum_report_interval": r["minRepIntval"],
-                            "maximum_report_interval": r["maxRepIntval"],
-                            "reportable_change": r["repChange"],
+                            "cluster": zcl::cluster_name(r.cluster),
+                            "attribute": zcl::attribute_name(r.cluster, r.attribute),
+                            "minimum_report_interval": r.min,
+                            "maximum_report_interval": r.max,
+                            "reportable_change": r.change,
                         })
                     })
                     .collect();

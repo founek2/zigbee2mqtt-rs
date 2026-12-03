@@ -144,9 +144,13 @@ fn nous_a1z_zero_measurements_are_delayed() {
         &data(json!({"acCurrentDivisor": 1000, "acCurrentMultiplier": 1, "acVoltageDivisor": 1, "acVoltageMultiplier": 1, "acPowerDivisor": 1, "acPowerMultiplier": 1})),
     );
     // a configured minimum interval of 10 s waits 21 s
-    dev.endpoint_mut(1).configured_reportings = vec![
-        json!({"cluster": 0x0b04, "attrId": 0x050b, "minRepIntval": 10, "maxRepIntval": 3600, "repChange": 10}),
-    ];
+    dev.endpoint_mut(1).configured_reportings = vec![crate::database::ReportingRecord::new(
+        0x0b04,
+        0x050b,
+        10,
+        3600,
+        json!(10),
+    )];
     let report = msg(
         "haElectricalMeasurement",
         "attributeReport",

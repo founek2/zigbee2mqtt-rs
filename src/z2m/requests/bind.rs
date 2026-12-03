@@ -1,12 +1,14 @@
-//! `bridge/request/device/bind`, `unbind`, `binds/clear` and `reporting/*` (zigbee2mqtt's bind
-//! extension and bridge requests).
+//! `bridge/request/device/bind`, `unbind` and `binds/clear` (zigbee2mqtt's bind extension).
 
 use anyhow::{Result, anyhow, bail};
 use serde_json::{Value as Json, json};
 
-use super::Bridge;
+use serde::Deserialize;
+
+use super::payload::{Loose, lenient, parse};
 use crate::database::DeviceRecord;
 use crate::types::DeviceType;
+use crate::z2m::Bridge;
 
 /// Clusters bound when a request names none (zigbee2mqtt `CLUSTER_CANDIDATES`).
 const CLUSTER_CANDIDATES: &[&str] = &[
@@ -41,6 +43,37 @@ enum Target {
     },
 }
 
+#[derive(Deserialize)]
+struct BindRequest {
+    from: Loose<String>,
+    /// a device, the coordinator, a group name, or a group ID (a number)
+    to: Json,
+    #[serde(default)]
+    from_endpoint: Option<Json>,
+    #[serde(default)]
+    to_endpoint: Option<Json>,
+    #[serde(default)]
+    clusters: Option<Vec<Json>>,
+    #[serde(default, deserialize_with = "lenient")]
+    skip_disable_reporting: bool,
+}
+
+#[derive(Deserialize)]
+struct ClearBinds {
+    target: String,
+    #[serde(default)]
+    ieee_list: Option<Vec<Json>>,
+}
+
+/// A string or number as text (cluster names, a bind target).
+fn text(v: &Json) -> Option<String> {
+    match v {
+        Json::String(s) => Some(s.clone()),
+        Json::Number(n) => Some(n.to_string()),
+        _ => None,
+    }
+}
+
 fn supports(dev: &DeviceRecord, endpoint: u8, cluster: u16, input: bool) -> bool {
     dev.endpoint(endpoint).is_some_and(|e| {
         if input {
@@ -72,81 +105,36 @@ fn should_bind(
     source_valid && (any_cluster_valid || matching)
 }
 
-/// A string or number field as text.
-fn text(v: &Json) -> Option<String> {
-    match v {
-        Json::String(s) => Some(s.clone()),
-        Json::Number(n) => Some(n.to_string()),
-        _ => None,
-    }
-}
-
 impl Bridge {
-    /// Resolves an endpoint key (number, number as text, endpoint name, `default` or none) of a device.
-    pub(super) fn resolve_endpoint(
-        &self,
-        dev: &DeviceRecord,
-        name: &str,
-        key: Option<&Json>,
-    ) -> Result<u8> {
-        let key = key.filter(|k| !k.is_null()).and_then(text);
-        let def = self.controller.definition_for(dev);
-        let named = |n: &str| {
-            def.as_ref().and_then(|d| {
-                d.endpoints
-                    .map
-                    .iter()
-                    .find(|(k, _)| k == n)
-                    .map(|(_, e)| *e)
-            })
-        };
-        let endpoint = match key.as_deref() {
-            None | Some("default") => named("default").or_else(|| dev.ep_list.first().copied()),
-            Some(k) => k.parse::<u8>().ok().or_else(|| named(k)),
-        };
-        endpoint
-            .filter(|e| dev.ep_list.contains(e) || dev.endpoint(*e).is_some())
-            .ok_or_else(|| {
-                anyhow!(
-                    "Device '{name}' does not have endpoint '{}'",
-                    key.as_deref().unwrap_or("default")
-                )
-            })
-    }
-
     /// `device/bind` / `device/unbind`.
     pub(super) async fn bind_request(&self, p: &Json, unbind: bool) -> Result<Json> {
         let c = &self.controller;
         let verb = if unbind { "unbind" } else { "bind" };
-        let from = p
-            .get("from")
-            .and_then(text)
-            .ok_or_else(|| anyhow!("Invalid payload"))?;
-        let to = p.get("to").ok_or_else(|| anyhow!("Invalid payload"))?;
-        let source_ieee = c
-            .resolve_device(&from)
-            .map_err(|_| anyhow!("Source device '{from}' does not exist"))?;
-        let source = c
-            .device(&source_ieee)
-            .ok_or_else(|| anyhow!("Source device '{from}' does not exist"))?;
-        let source_name = c.friendly_name(&source_ieee);
-        let to_text = text(to).ok_or_else(|| anyhow!("Invalid payload"))?;
-        let source_ep = self.resolve_endpoint(&source, &source_name, p.get("from_endpoint"))?;
-        let target = self.bind_target(to, &to_text, p.get("to_endpoint"))?;
+        let r: BindRequest = parse(p)?;
+        let from = r.from.as_str();
+        let to_text = text(&r.to).ok_or_else(|| anyhow!("Invalid payload"))?;
+        let source = self
+            .device_ref(from, r.from_endpoint.as_ref())
+            .map_err(|e| {
+                if self.resolve_device_endpoint(from).is_err() {
+                    anyhow!("Source device '{from}' does not exist")
+                } else {
+                    e
+                }
+            })?;
+        let (source_ieee, source_name, source_ep) = (&source.ieee, &source.name, source.endpoint);
+        let source = &source.record;
+        let target = self.bind_target(&r.to, &to_text, r.to_endpoint.as_ref())?;
         let target_name = match &target {
             Target::Device { name, .. } | Target::Group { name, .. } => name.clone(),
         };
-        let requested: Vec<String> = match p.get("clusters").and_then(Json::as_array) {
+        let requested: Vec<String> = match &r.clusters {
             Some(list) => list.iter().filter_map(text).collect(),
             None => CLUSTER_CANDIDATES.iter().map(ToString::to_string).collect(),
         };
-        let skip_disable_reporting = p
-            .get("skip_disable_reporting")
-            .and_then(Json::as_bool)
-            .unwrap_or(false);
         let (mut bound, mut failed) = (vec![], vec![]);
         for name in &requested {
-            let Some(cluster) = c.resolve_cluster_of(&source, name) else {
+            let Some(cluster) = c.resolve_cluster_of(source, name) else {
                 failed.push(name.clone());
                 continue;
             };
@@ -157,17 +145,17 @@ impl Bridge {
                     endpoint,
                     ..
                 } => {
-                    if !should_bind(&source, source_ep, Some((record, *endpoint)), cluster) {
+                    if !should_bind(source, source_ep, Some((record, *endpoint)), cluster) {
                         continue;
                     }
-                    c.bind_endpoint(&source_ieee, source_ep, cluster, ieee, *endpoint, unbind)
+                    c.bind_endpoint(source_ieee, source_ep, cluster, ieee, *endpoint, unbind)
                         .await
                 }
                 Target::Group { id, .. } => {
-                    if !should_bind(&source, source_ep, None, cluster) {
+                    if !should_bind(source, source_ep, None, cluster) {
                         continue;
                     }
-                    c.bind_group(&source_ieee, source_ep, cluster, *id, unbind)
+                    c.bind_group(source_ieee, source_ep, cluster, *id, unbind)
                         .await
                 }
             };
@@ -189,8 +177,8 @@ impl Bridge {
         }
         let to_coordinator =
             matches!(&target, Target::Device { record, .. } if record.is_coordinator());
-        if unbind && to_coordinator && !skip_disable_reporting {
-            self.disable_reportings(&source_ieee, source_ep, &bound)
+        if unbind && to_coordinator && !r.skip_disable_reporting {
+            self.disable_reportings(source_ieee, source_ep, &bound)
                 .await;
         }
         c.notify_devices_changed();
@@ -202,9 +190,9 @@ impl Bridge {
         }
         Ok(json!({
             "from": source_name,
-            "from_endpoint": p.get("from_endpoint").cloned().unwrap_or(json!("default")),
-            "to": to,
-            "to_endpoint": p.get("to_endpoint").cloned().unwrap_or(Json::Null),
+            "from_endpoint": r.from_endpoint.unwrap_or(json!("default")),
+            "to": r.to,
+            "to_endpoint": r.to_endpoint.unwrap_or(Json::Null),
             "clusters": bound,
             "failed": failed,
         }))
@@ -245,11 +233,7 @@ impl Bridge {
             });
         };
         let record = c.device(&ieee).ok_or_else(missing)?;
-        let name = if record.is_coordinator() {
-            "Coordinator".to_string()
-        } else {
-            c.friendly_name(&ieee)
-        };
+        let name = c.display_name(&record);
         let endpoint = self.resolve_endpoint(&record, &name, to_endpoint)?;
         Ok(Target::Device {
             ieee,
@@ -272,9 +256,8 @@ impl Bridge {
                 .endpoint(endpoint)
                 .into_iter()
                 .flat_map(|e| &e.configured_reportings)
-                .filter(|r| r["cluster"] == json!(cluster))
-                .filter_map(|r| r["attrId"].as_u64().and_then(|a| u16::try_from(a).ok()))
-                .map(|a| crate::protocol::zcl::attribute_name(cluster, a))
+                .filter(|r| r.cluster == cluster)
+                .map(|r| crate::protocol::zcl::attribute_name(cluster, r.attribute))
                 .collect();
             for attribute in attributes {
                 let report = crate::devices::ZclAction::ConfigureReporting {
@@ -295,12 +278,9 @@ impl Bridge {
     /// `device/binds/clear`: `{target, ieee_list?}`.
     pub(super) async fn clear_binds_request(&self, p: &Json) -> Result<Json> {
         let c = &self.controller;
-        let target = p
-            .get("target")
-            .and_then(Json::as_str)
-            .ok_or_else(|| anyhow!("Invalid payload"))?;
-        let ieee = c.resolve_device(target)?;
-        let list: Vec<String> = match p.get("ieee_list").and_then(Json::as_array) {
+        let r: ClearBinds = parse(p)?;
+        let ieee = c.resolve_device(&r.target)?;
+        let list: Vec<String> = match r.ieee_list.as_deref() {
             Some(l) if !l.is_empty() => l
                 .iter()
                 .filter_map(|e| e.as_str().map(String::from))
@@ -309,112 +289,7 @@ impl Bridge {
         };
         c.clear_binds(&ieee, &list).await?;
         c.notify_devices_changed();
-        Ok(json!({"target": target, "ieee_list": list}))
-    }
-
-    /// `device/reporting/configure`.
-    pub(super) async fn configure_reporting_request(&self, p: &Json) -> Result<Json> {
-        let c = &self.controller;
-        let id = p
-            .get("id")
-            .and_then(text)
-            .ok_or_else(|| anyhow!("Invalid payload"))?;
-        let ieee = c.resolve_device(&id)?;
-        let dev = c
-            .device(&ieee)
-            .ok_or_else(|| anyhow!("Device '{id}' does not exist"))?;
-        let name = c.friendly_name(&ieee);
-        let endpoint = self.resolve_endpoint(&dev, &name, p.get("endpoint"))?;
-        let cluster = p
-            .get("cluster")
-            .and_then(text)
-            .ok_or_else(|| anyhow!("Invalid payload"))?;
-        let attribute = p
-            .get("attribute")
-            .and_then(text)
-            .ok_or_else(|| anyhow!("Invalid payload"))?;
-        let interval = |key: &str| -> Result<u16> {
-            p.get(key)
-                .and_then(Json::as_u64)
-                .and_then(|v| u16::try_from(v).ok())
-                .ok_or_else(|| anyhow!("Invalid payload"))
-        };
-        let min = interval("minimum_report_interval")?;
-        let max = interval("maximum_report_interval")?;
-        let change = p.get("reportable_change").cloned().unwrap_or(json!(0));
-        c.configure_reporting(
-            &ieee,
-            endpoint,
-            &cluster,
-            &attribute,
-            min,
-            max,
-            change.clone(),
-        )
-        .await?;
-        tracing::info!("Configured reporting for '{name}', '{cluster}.{attribute}'");
-        c.notify_devices_changed();
-        Ok(json!({
-            "id": id,
-            "endpoint": p["endpoint"],
-            "cluster": cluster,
-            "attribute": attribute,
-            "minimum_report_interval": min,
-            "maximum_report_interval": max,
-            "reportable_change": change,
-        }))
-    }
-
-    /// `device/reporting/read`: `{id, endpoint, cluster, configs: [{attribute, direction?}],
-    /// manufacturerCode?}`.
-    pub(super) async fn read_reporting_request(&self, p: &Json) -> Result<Json> {
-        let c = &self.controller;
-        let id = p
-            .get("id")
-            .and_then(text)
-            .ok_or_else(|| anyhow!("Invalid payload"))?;
-        let ieee = c.resolve_device(&id)?;
-        let dev = c
-            .device(&ieee)
-            .ok_or_else(|| anyhow!("Device '{id}' does not exist"))?;
-        let name = c.friendly_name(&ieee);
-        let endpoint = self.resolve_endpoint(&dev, &name, p.get("endpoint"))?;
-        let cluster = p
-            .get("cluster")
-            .and_then(text)
-            .ok_or_else(|| anyhow!("Invalid payload"))?;
-        let attributes: Vec<(String, u8)> = p
-            .get("configs")
-            .and_then(Json::as_array)
-            .ok_or_else(|| anyhow!("Invalid payload"))?
-            .iter()
-            .map(|cfg| {
-                let attribute = cfg
-                    .get("attribute")
-                    .and_then(text)
-                    .ok_or_else(|| anyhow!("Invalid payload"))?;
-                let direction = cfg
-                    .get("direction")
-                    .and_then(Json::as_u64)
-                    .and_then(|d| u8::try_from(d).ok())
-                    .unwrap_or(0);
-                Ok((attribute, direction))
-            })
-            .collect::<Result<_>>()?;
-        let manufacturer_code = p
-            .get("manufacturerCode")
-            .and_then(Json::as_u64)
-            .and_then(|m| u16::try_from(m).ok());
-        let configs = c
-            .read_reporting_config(&ieee, endpoint, &cluster, &attributes, manufacturer_code)
-            .await?;
-        c.notify_devices_changed();
-        Ok(json!({
-            "id": id,
-            "endpoint": p["endpoint"],
-            "cluster": cluster,
-            "configs": configs,
-        }))
+        Ok(json!({"target": r.target, "ieee_list": list}))
     }
 }
 

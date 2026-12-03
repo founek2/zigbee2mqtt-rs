@@ -1,14 +1,18 @@
-//! Executes the [`Action`]s produced by converters, configure steps and polls.
+//! Executes the [`Action`]s produced by converters, configure steps and polls, for a device or a
+//! group.
 //!
-//! [`Controller::execute`] dispatches each action to its handler: ZCL requests (`zcl.rs`), reads
-//! with checks or batching (`reads.rs`), control flow (`control.rs`) and changes of the device
-//! record / state (`device.rs`).
+//! [`Controller::execute_on`] dispatches each action to its handler: ZCL requests (`zcl.rs`),
+//! reads with checks or batching (`reads.rs`), control flow (`control.rs`) and changes of the
+//! device record / state (`device.rs`). Control flow is the same for both targets; only the
+//! leaves differ: a group gets ZCL requests as one multicast frame and its own state, and skips
+//! the steps that only make sense for one device (binding, reporting, the device record).
 
 mod control;
 mod device;
 mod reads;
 mod zcl;
 
+use std::fmt;
 use std::sync::Arc;
 
 use anyhow::Result;
@@ -16,58 +20,112 @@ use futures::future::BoxFuture;
 
 use super::Controller;
 use crate::adapter::HA_PROFILE;
-use crate::devices::Action;
+use crate::database::DeviceRecord;
+use crate::devices::{Action, Definition};
+
+/// What actions are executed for.
+#[derive(Clone)]
+pub enum Target {
+    /// A device, by IEEE address.
+    Device(String),
+    /// A group: requests go to the group, conditions are answered by `member`, the device whose
+    /// converter produced the actions (its definition also resolves cluster names).
+    Group { id: u16, member: Arc<GroupMember> },
+}
+
+/// The member device a group's actions come from.
+pub struct GroupMember {
+    pub device: DeviceRecord,
+    pub definition: Arc<Definition>,
+}
+
+impl Target {
+    /// The owner of the target's timers in [`super::timers::Timers`].
+    fn timer_owner(&self) -> String {
+        match self {
+            Self::Device(ieee) => ieee.clone(),
+            Self::Group { id, .. } => group_timer_owner(*id),
+        }
+    }
+}
+
+/// The timer owner of a group (IEEE addresses never look like this).
+pub(super) fn group_timer_owner(id: u16) -> String {
+    format!("group/{id}")
+}
+
+impl fmt::Display for Target {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Device(ieee) => f.write_str(ieee),
+            Self::Group { id, .. } => write!(f, "group {id}"),
+        }
+    }
+}
 
 impl Controller {
-    /// Executes one action produced by a converter / configure / poll.
+    /// Executes one action produced by a converter / configure / poll for a device.
     pub async fn execute(self: &Arc<Self>, ieee: &str, action: &Action) -> Result<()> {
-        self.execute_boxed(ieee, action).await
+        self.execute_on(&Target::Device(ieee.to_string()), action)
+            .await
     }
 
-    /// [`Self::execute`] as a named boxed future: composite actions recurse.
+    /// Executes one action for a device or a group.
+    pub async fn execute_on(self: &Arc<Self>, target: &Target, action: &Action) -> Result<()> {
+        self.execute_boxed(target, action).await
+    }
+
+    /// [`Self::execute_on`] as a named boxed future: composite actions recurse.
     fn execute_boxed<'a>(
         self: &'a Arc<Self>,
-        ieee: &'a str,
+        target: &'a Target,
         action: &'a Action,
     ) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
             match action {
-                Action::Zcl(zcl) => self.execute_zcl(ieee, zcl, HA_PROFILE).await.map(drop),
+                Action::Zcl(zcl) => self.zcl_for(target, zcl, HA_PROFILE).await,
                 Action::WithProfile { profile, action } => {
-                    self.execute_zcl(ieee, action, *profile).await.map(drop)
+                    self.zcl_for(target, action, *profile).await
                 }
                 Action::ExpectRead {
-                    action,
+                    action: read,
                     attribute,
                     value,
                     error,
-                } => {
-                    self.expect_read(ieee, action, attribute, value, error)
-                        .await
-                }
+                } => match device_only(target, action) {
+                    Some(ieee) => self.expect_read(ieee, read, attribute, value, error).await,
+                    None => Ok(()),
+                },
                 Action::ScaledReporting {
                     divisor,
                     multiplier,
-                    action,
-                } => {
-                    self.scaled_reporting(ieee, divisor, multiplier, action)
-                        .await
-                }
+                    action: report,
+                } => match device_only(target, action) {
+                    Some(ieee) => {
+                        self.scaled_reporting(ieee, divisor, multiplier, report)
+                            .await
+                    }
+                    None => Ok(()),
+                },
                 Action::ReadInBatches {
                     endpoint,
                     cluster,
                     attributes,
                 } => {
-                    self.read_in_batches(ieee, *endpoint, cluster, attributes)
-                        .await;
+                    if let Some(ieee) = device_only(target, action) {
+                        self.read_in_batches(ieee, *endpoint, cluster, attributes)
+                            .await;
+                    }
                     Ok(())
                 }
-                Action::ForEachEndpoint { endpoints, actions } => {
-                    self.for_each_endpoint(ieee, endpoints, actions).await
-                }
+                Action::ForEachEndpoint { endpoints, actions } => match target {
+                    Target::Device(ieee) => self.for_each_endpoint(ieee, endpoints, actions).await,
+                    // a group has no endpoints: the actions are sent once
+                    Target::Group { .. } => self.execute_all(target, actions).await,
+                },
                 Action::Optional(inner) => {
-                    if let Err(e) = self.execute_boxed(ieee, inner).await {
-                        tracing::debug!("{ieee}: optional step failed: {e:#}");
+                    if let Err(e) = self.execute_boxed(target, inner).await {
+                        tracing::debug!("{target}: optional step failed: {e:#}");
                     }
                     Ok(())
                 }
@@ -78,9 +136,9 @@ impl Controller {
                     actions,
                     otherwise,
                 } => {
-                    let dev = self.device_snapshot(ieee)?;
+                    let dev = self.target_device(target)?;
                     let supported = dev.firmware_supports(version, *higher, model_id.as_deref());
-                    self.execute_all(ieee, if supported { actions } else { otherwise })
+                    self.execute_all(target, if supported { actions } else { otherwise })
                         .await
                 }
                 Action::IfDevice {
@@ -88,45 +146,72 @@ impl Controller {
                     actions,
                     otherwise,
                 } => {
-                    let dev = self.device_snapshot(ieee)?;
-                    let matches = condition.matches(&dev);
-                    self.execute_all(ieee, if matches { actions } else { otherwise })
+                    let matches = condition.matches(&self.target_device(target)?);
+                    self.execute_all(target, if matches { actions } else { otherwise })
                         .await
                 }
                 Action::ForDevice(f) => {
-                    let dev = self.device_snapshot(ieee)?;
-                    let actions = (f.0)(&dev, self.registry.store());
-                    self.execute_all(ieee, &actions).await
+                    let actions = (f.0)(&self.target_device(target)?, self.registry.store());
+                    self.execute_all(target, &actions).await
                 }
                 Action::Try { actions, fallback } => {
-                    self.execute_try(ieee, actions, fallback).await;
+                    self.execute_try(target, actions, fallback).await;
                     Ok(())
                 }
                 Action::Timer { key, ms, action } => {
-                    self.start_timer(ieee, key, *ms, action);
+                    self.start_timer(target, key, *ms, action);
                     Ok(())
                 }
                 Action::CancelTimers { key } => {
-                    self.timers.cancel(ieee, key);
+                    self.timers.cancel(&target.timer_owner(), key);
                     Ok(())
                 }
                 Action::Delayed { ms, action } => {
-                    self.delayed(ieee, *ms, action);
+                    self.delayed(target, *ms, action);
                     Ok(())
                 }
                 Action::SetDeviceField {
                     field,
                     value,
                     only_if,
-                } => self.set_device_field(ieee, field, value, only_if.as_ref()),
+                } => match device_only(target, action) {
+                    Some(ieee) => self.set_device_field(ieee, field, value, only_if.as_ref()),
+                    None => Ok(()),
+                },
                 Action::AttachOutputCluster { endpoint, cluster } => {
-                    self.attach_output_cluster(ieee, *endpoint, cluster)
+                    match device_only(target, action) {
+                        Some(ieee) => self.attach_output_cluster(ieee, *endpoint, cluster),
+                        None => Ok(()),
+                    }
                 }
                 Action::PublishState(payload) | Action::PublishBefore(payload) => {
-                    self.publish_state(ieee, payload.clone());
+                    match target {
+                        Target::Device(ieee) => self.publish_state(ieee, payload.clone()),
+                        Target::Group { id, .. } => self.publish_group_state(*id, payload.clone()),
+                    }
                     Ok(())
                 }
             }
         })
+    }
+
+    /// The device record conditions are evaluated on: the device, or the group's member.
+    fn target_device(&self, target: &Target) -> Result<DeviceRecord> {
+        match target {
+            Target::Device(ieee) => self.device_snapshot(ieee),
+            Target::Group { member, .. } => Ok(member.device.clone()),
+        }
+    }
+}
+
+/// The IEEE address of a device target; `None` (logged) for a group, which skips steps that
+/// only make sense for one device.
+fn device_only<'t>(target: &'t Target, action: &Action) -> Option<&'t str> {
+    match target {
+        Target::Device(ieee) => Some(ieee),
+        Target::Group { .. } => {
+            tracing::debug!("{target}: skipping device specific step {action:?}");
+            None
+        }
     }
 }
