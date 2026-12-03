@@ -48,6 +48,44 @@ impl Controller {
         Ok(())
     }
 
+    /// The neighbor table of a router / the coordinator (Mgmt_Lqi_req, all pages).
+    pub async fn lqi_table(&self, nwk: u16) -> Result<Vec<zdo::Neighbor>> {
+        let mut all = vec![];
+        loop {
+            let start = u8::try_from(all.len()).unwrap_or(u8::MAX);
+            let rsp = self
+                .zdo_request(nwk, zdo::cluster::MGMT_LQI_REQ, |s| {
+                    zdo::mgmt_table_req(s, start)
+                })
+                .await?;
+            let (total, page) = zdo::parse_lqi_rsp(&rsp).context("LQI table")?;
+            let empty = page.is_empty();
+            all.extend(page);
+            if empty || all.len() >= usize::from(total) {
+                return Ok(all);
+            }
+        }
+    }
+
+    /// The routing table of a router / the coordinator (Mgmt_Rtg_req, all pages).
+    pub async fn routing_table(&self, nwk: u16) -> Result<Vec<zdo::Route>> {
+        let mut all = vec![];
+        loop {
+            let start = u8::try_from(all.len()).unwrap_or(u8::MAX);
+            let rsp = self
+                .zdo_request(nwk, zdo::cluster::MGMT_RTG_REQ, |s| {
+                    zdo::mgmt_table_req(s, start)
+                })
+                .await?;
+            let (total, page) = zdo::parse_rtg_rsp(&rsp).context("routing table")?;
+            let empty = page.is_empty();
+            all.extend(page);
+            if empty || all.len() >= usize::from(total) {
+                return Ok(all);
+            }
+        }
+    }
+
     /// Asks the device to leave (unless `force`), then forgets it.
     pub async fn remove_device(&self, ieee: &str, force: bool) -> Result<()> {
         let dev = self.device_snapshot(ieee)?;
@@ -97,6 +135,24 @@ impl Controller {
         // republish the state under the new name
         self.publish_state(ieee, Map::new());
         Ok(from)
+    }
+
+    /// `bridge/request/options`: changes the settings in configuration.yaml. Returns the changed
+    /// settings (dotted paths); changes of settings outside `live` mark a restart as required.
+    pub fn apply_options(&self, options: &Map<String, Json>, live: &[&str]) -> Result<Vec<String>> {
+        let changed = {
+            let mut inner = self.lock();
+            let changed = inner.config.apply_options(options)?;
+            if changed.iter().any(|c| !live.contains(&c.as_str())) {
+                inner.restart_required = true;
+            }
+            changed
+        };
+        self.emit(ControllerEvent::InfoChanged);
+        if changed.iter().any(|c| c.starts_with("devices")) {
+            self.emit(ControllerEvent::DevicesChanged);
+        }
+        Ok(changed)
     }
 
     /// Changes device options in configuration.yaml, returns the options `(before, after)`.

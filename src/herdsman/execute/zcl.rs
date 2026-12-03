@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use anyhow::{Context, Result, anyhow, bail};
+use anyhow::{Result, anyhow, bail};
 use serde_json::{Map, Value as Json, json};
 
 use crate::adapter::COORDINATOR_ENDPOINT;
@@ -11,8 +11,6 @@ use crate::devices::{Definition, ZclAction};
 use crate::herdsman::Controller;
 use crate::herdsman::request::ZclRequest;
 use crate::protocol::zcl::{self, Clusters, cmd};
-use crate::protocol::zdo;
-use crate::types::Ieee;
 
 /// The device, cluster and endpoint a [`ZclAction`] addresses.
 struct ZclTarget<'a> {
@@ -232,33 +230,16 @@ impl Controller {
 
     /// Binds the cluster to the coordinator and records the binding.
     async fn zcl_bind(&self, t: &ZclTarget<'_>) -> Result<()> {
-        let coordinator: Ieee = self
-            .network
-            .ieee
-            .parse()
-            .context("coordinator IEEE address")?;
-        let device = t.dev.ieee()?;
-        let rsp = self
-            .zdo_request(t.dev.nwk_addr, zdo::cluster::BIND_REQ, |seq| {
-                zdo::bind_req(
-                    seq,
-                    device,
-                    t.endpoint,
-                    t.cluster,
-                    coordinator,
-                    COORDINATOR_ENDPOINT,
-                )
-            })
-            .await?;
-        zdo::parse_status_rsp(&rsp).context("bind")?;
-        let bind = json!({"cluster": t.cluster, "type": "endpoint", "deviceIeeeAddress": self.network.ieee, "endpointID": COORDINATOR_ENDPOINT});
-        self.update_device(t.ieee, |d| {
-            let ep = d.endpoint_mut(t.endpoint);
-            if !ep.binds.contains(&bind) {
-                ep.binds.push(bind);
-            }
-        });
-        Ok(())
+        let coordinator = self.network.ieee.clone();
+        self.bind_endpoint(
+            t.ieee,
+            t.endpoint,
+            t.cluster,
+            &coordinator,
+            COORDINATOR_ENDPOINT,
+            false,
+        )
+        .await
     }
 
     /// Configures reporting of an attribute and records the configuration.
@@ -299,7 +280,10 @@ impl Controller {
         self.update_device(t.ieee, |d| {
             let ep = d.endpoint_mut(t.endpoint);
             ep.configured_reportings.retain(|r| r["cluster"] != json!(cluster) || r["attrId"] != json!(id));
-            ep.configured_reportings.push(json!({"cluster": cluster, "attrId": id, "minRepIntval": min, "maxRepIntval": max, "repChange": change}));
+            // like zigbee-herdsman: a maximum interval of 0xffff disables reporting
+            if max != 0xffff {
+                ep.configured_reportings.push(json!({"cluster": cluster, "attrId": id, "minRepIntval": min, "maxRepIntval": max, "repChange": change}));
+            }
         });
         Ok(())
     }

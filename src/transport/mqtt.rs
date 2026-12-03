@@ -60,6 +60,7 @@ pub async fn run_mqtt(
     let mut published = bus.subscribe();
     let publisher = client.clone();
     let base_out = base.clone();
+    let stats_bus = bus.clone();
     tokio::spawn(async move {
         loop {
             match published.recv().await {
@@ -69,11 +70,12 @@ pub async fn run_mqtt(
                     } else {
                         format!("{base_out}/{}", p.topic)
                     };
-                    if let Err(e) = publisher
+                    match publisher
                         .publish(topic, qos(p.qos), p.retain, p.payload)
                         .await
                     {
-                        tracing::debug!("MQTT publish failed: {e}");
+                        Ok(()) => stats_bus.mqtt_stats().count_published(),
+                        Err(e) => tracing::debug!("MQTT publish failed: {e}"),
                     }
                 }
                 Err(broadcast::error::RecvError::Lagged(n)) => {
@@ -108,6 +110,7 @@ pub async fn run_mqtt(
         match eventloop.poll().await {
             Ok(Event::Incoming(Packet::ConnAck(_))) => {
                 tracing::info!("Connected to MQTT server {}", settings.server);
+                bus.mqtt_stats().set_connected(true);
                 // try_* : awaiting here would block the event loop that drains the request queue
                 client.try_subscribe(format!("{base}/#"), QoS::AtMostOnce)?;
                 for filter in bus.external_filters() {
@@ -123,6 +126,7 @@ pub async fn run_mqtt(
                 }
             }
             Ok(Event::Incoming(Packet::Publish(p))) => {
+                bus.mqtt_stats().count_received();
                 let Some(topic) = p.topic.strip_prefix(&prefix) else {
                     if bus.is_external_subscribed(&p.topic) {
                         bus.receive_external(&p.topic, String::from_utf8_lossy(&p.payload).into());
@@ -146,6 +150,7 @@ pub async fn run_mqtt(
             }
             Ok(_) => {}
             Err(e) => {
+                bus.mqtt_stats().set_connected(false);
                 tracing::error!("MQTT error: {e}, reconnecting in 5s");
                 tokio::time::sleep(Duration::from_secs(5)).await;
             }

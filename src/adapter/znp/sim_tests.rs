@@ -404,3 +404,82 @@ async fn multi_endpoint_set_and_reports_end_to_end() {
     let on = serde_json::Map::from_iter([("state".to_string(), serde_json::json!("ON"))]);
     assert!(c.set_on(IEEE, Some("9"), on).await.is_err());
 }
+
+/// Bridge API requests over real ZNP frames: bind / unbind to another device, reporting set up
+/// through `device/reporting/configure` and the neighbor / routing tables of the network map.
+#[tokio::test]
+async fn bindings_reporting_and_network_tables() {
+    const TARGET: &str = "0x00124b00000000ff";
+    let dir = temp_dir("znp-bindings");
+    let sim = znp(vec![SimDevice::plug(SimIeee(PLUG))]);
+    let (adapter, events) = start(&sim, config(), &dir.join("coordinator_backup.json")).await;
+    let c = controller(Box::new(adapter), events, &dir);
+    c.permit_join(60).await.unwrap();
+    let ieee = Ieee(PLUG).to_string();
+    let record = interviewed(&c, &ieee).await;
+    let bound = |c: &crate::herdsman::Controller| {
+        c.device(&ieee).unwrap().endpoints["1"]
+            .binds
+            .iter()
+            .any(|b| b["deviceIeeeAddress"] == TARGET && b["cluster"] == 0x0006)
+    };
+
+    // the snapshot does not name the target, and configure binds genOnOff to the coordinator
+    let on_off_binds = || {
+        sim.snapshot()
+            .bindings
+            .iter()
+            .filter(|b| **b == (SimIeee(PLUG), 1, 0x0006))
+            .count()
+    };
+    let before = on_off_binds();
+    c.bind_endpoint(&ieee, 1, 0x0006, TARGET, 1, false)
+        .await
+        .unwrap();
+    assert_eq!(on_off_binds(), before + 1);
+    assert!(bound(&c));
+    c.bind_endpoint(&ieee, 1, 0x0006, TARGET, 1, true)
+        .await
+        .unwrap();
+    assert_eq!(on_off_binds(), before);
+    assert!(!bound(&c));
+    // unbinding again: the device has no such entry
+    assert!(
+        c.bind_endpoint(&ieee, 1, 0x0006, TARGET, 1, true)
+            .await
+            .is_err()
+    );
+
+    let c = std::sync::Arc::new(c);
+    c.configure_reporting(&ieee, 1, "genOnOff", "onOff", 1, 300, serde_json::json!(0))
+        .await
+        .unwrap();
+    assert!(
+        sim.snapshot()
+            .reporting
+            .contains(&(SimIeee(PLUG), 1, 0x0006, 0x0000))
+    );
+    let reportings = c.device(&ieee).unwrap().endpoints["1"]
+        .configured_reportings
+        .clone();
+    assert!(
+        reportings
+            .iter()
+            .any(|r| r["cluster"] == 0x0006 && r["maxRepIntval"] == 300),
+        "{reportings:?}"
+    );
+
+    let neighbors = c.lqi_table(record.nwk_addr).await.unwrap();
+    assert_eq!(neighbors.len(), 1);
+    assert_eq!(
+        (neighbors[0].ieee, neighbors[0].nwk),
+        (Ieee(COORDINATOR), 0)
+    );
+    let routes = c.routing_table(record.nwk_addr).await.unwrap();
+    assert_eq!(routes.len(), 1);
+    assert_eq!(
+        (routes[0].destination, routes[0].status_name()),
+        (0, "ACTIVE")
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}

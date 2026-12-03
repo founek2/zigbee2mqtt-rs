@@ -4,6 +4,7 @@
 
 use std::collections::BTreeSet;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use indexmap::IndexMap;
 use serde_json::{Value as Json, json};
@@ -50,6 +51,38 @@ pub struct Bus {
     external_filters: Mutex<BTreeSet<String>>,
     subscription_tx: broadcast::Sender<SubscriptionChange>,
     external_tx: broadcast::Sender<ExternalMessage>,
+    mqtt: MqttStats,
+}
+
+/// MQTT connection figures for `bridge/health`, updated by the MQTT transport.
+#[derive(Default)]
+pub struct MqttStats {
+    pub connected: AtomicBool,
+    pub published: AtomicU64,
+    pub received: AtomicU64,
+}
+
+impl MqttStats {
+    pub fn set_connected(&self, connected: bool) {
+        self.connected.store(connected, Ordering::Relaxed);
+    }
+
+    pub fn count_published(&self) {
+        self.published.fetch_add(1, Ordering::Relaxed);
+    }
+
+    pub fn count_received(&self) {
+        self.received.fetch_add(1, Ordering::Relaxed);
+    }
+
+    /// `(connected, published, received)`
+    pub fn snapshot(&self) -> (bool, u64, u64) {
+        (
+            self.connected.load(Ordering::Relaxed),
+            self.published.load(Ordering::Relaxed),
+            self.received.load(Ordering::Relaxed),
+        )
+    }
 }
 
 impl Default for Bus {
@@ -69,7 +102,12 @@ impl Bus {
             external_filters: Mutex::default(),
             subscription_tx,
             external_tx,
+            mqtt: MqttStats::default(),
         }
+    }
+
+    pub fn mqtt_stats(&self) -> &MqttStats {
+        &self.mqtt
     }
 
     pub fn subscribe(&self) -> broadcast::Receiver<Published> {

@@ -14,6 +14,10 @@ pub mod cluster {
     pub const ACTIVE_EP_REQ: u16 = 0x0005;
     pub const DEVICE_ANNOUNCE: u16 = 0x0013;
     pub const BIND_REQ: u16 = 0x0021;
+    pub const UNBIND_REQ: u16 = 0x0022;
+    pub const CLEAR_ALL_BINDINGS_REQ: u16 = 0x002b;
+    pub const MGMT_LQI_REQ: u16 = 0x0031;
+    pub const MGMT_RTG_REQ: u16 = 0x0032;
     pub const MGMT_LEAVE_REQ: u16 = 0x0034;
     pub const MGMT_PERMIT_JOIN_REQ: u16 = 0x0036;
     pub const MGMT_NWK_UPDATE_REQ: u16 = 0x0038;
@@ -83,6 +87,117 @@ pub fn bind_req(
     v.extend_from_slice(&dst_ieee.0.to_le_bytes());
     v.push(dst_ep);
     v
+}
+
+/// Clear_All_Bindings_req (Zigbee R23): removes the bindings to the given destinations
+/// (`0xffffffffffffffff` = all), as TLV 0 `[count][eui64...]` like zigbee-herdsman.
+pub fn clear_all_bindings_req(seq: u8, eui64s: &[Ieee]) -> Vec<u8> {
+    let count = u8::try_from(eui64s.len().min(31)).expect("clamped");
+    // TLV length is the value length minus one: 1 + 8 * count - 1
+    let mut v = vec![seq, 0x00, count * 8, count];
+    for e in eui64s.iter().take(count.into()) {
+        v.extend_from_slice(&e.0.to_le_bytes());
+    }
+    v
+}
+
+/// Mgmt_Lqi_req / Mgmt_Rtg_req: `[seq][start index]`.
+pub fn mgmt_table_req(seq: u8, start_index: u8) -> Vec<u8> {
+    vec![seq, start_index]
+}
+
+/// An entry of a neighbor table (Mgmt_Lqi_rsp).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Neighbor {
+    pub ext_pan_id: u64,
+    pub ieee: Ieee,
+    pub nwk: u16,
+    /// 0 = coordinator, 1 = router, 2 = end device, 3 = unknown
+    pub device_type: u8,
+    pub rx_on_when_idle: u8,
+    /// 0 = parent, 1 = child, 2 = sibling, 3 = none, 4 = previous child
+    pub relationship: u8,
+    pub permit_joining: u8,
+    pub depth: u8,
+    pub lqi: u8,
+}
+
+/// An entry of a routing table (Mgmt_Rtg_rsp).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Route {
+    pub destination: u16,
+    /// 0 = active, 1 = discovery underway, 2 = discovery failed, 3 = inactive, 4 = validation underway
+    pub status: u8,
+    pub next_hop: u16,
+}
+
+impl Route {
+    /// zigbee-herdsman's status names.
+    pub fn status_name(&self) -> &'static str {
+        match self.status {
+            0 => "ACTIVE",
+            1 => "DISCOVERY_UNDERWAY",
+            2 => "DISCOVERY_FAILED",
+            3 => "INACTIVE",
+            4 => "VALIDATION_UNDERWAY",
+            _ => "RESERVED",
+        }
+    }
+}
+
+/// A page of a management table: `(total entries, entries of this page)`.
+pub type TablePage<T> = (u8, Vec<T>);
+
+/// Mgmt_Lqi_rsp: `[seq][status][total][start][count][entry; 22 bytes]...`.
+pub fn parse_lqi_rsp(data: &[u8]) -> Result<TablePage<Neighbor>> {
+    let (_, mut r) = header(data)?;
+    let err = || anyhow::anyhow!("truncated LQI response");
+    let total = r.u8().ok_or_else(err)?;
+    let _start = r.u8().ok_or_else(err)?;
+    let count = r.u8().ok_or_else(err)?;
+    let mut entries = vec![];
+    for _ in 0..count {
+        let ext_pan_id = r.ieee().ok_or_else(err)?;
+        let ieee = Ieee(r.ieee().ok_or_else(err)?);
+        let nwk = r.u16().ok_or_else(err)?;
+        let flags = r.u8().ok_or_else(err)?;
+        let permit = r.u8().ok_or_else(err)?;
+        let depth = r.u8().ok_or_else(err)?;
+        let lqi = r.u8().ok_or_else(err)?;
+        entries.push(Neighbor {
+            ext_pan_id,
+            ieee,
+            nwk,
+            device_type: flags & 0x03,
+            rx_on_when_idle: (flags >> 2) & 0x03,
+            relationship: (flags >> 4) & 0x07,
+            permit_joining: permit & 0x03,
+            depth,
+            lqi,
+        });
+    }
+    Ok((total, entries))
+}
+
+/// Mgmt_Rtg_rsp: `[seq][status][total][start][count][entry; 5 bytes]...`.
+pub fn parse_rtg_rsp(data: &[u8]) -> Result<TablePage<Route>> {
+    let (_, mut r) = header(data)?;
+    let err = || anyhow::anyhow!("truncated routing table response");
+    let total = r.u8().ok_or_else(err)?;
+    let _start = r.u8().ok_or_else(err)?;
+    let count = r.u8().ok_or_else(err)?;
+    let mut entries = vec![];
+    for _ in 0..count {
+        let destination = r.u16().ok_or_else(err)?;
+        let flags = r.u8().ok_or_else(err)?;
+        let next_hop = r.u16().ok_or_else(err)?;
+        entries.push(Route {
+            destination,
+            status: flags & 0x07,
+            next_hop,
+        });
+    }
+    Ok((total, entries))
 }
 
 pub fn mgmt_leave_req(seq: u8, ieee: Ieee, rejoin: bool) -> Vec<u8> {
@@ -224,6 +339,55 @@ mod tests {
         let a = parse_device_announce(&data).unwrap();
         assert_eq!(a.nwk, 0x1234);
         assert_eq!(a.ieee, Ieee(0x0102030405060708));
+    }
+
+    #[test]
+    fn lqi_table() {
+        let mut rsp = vec![0x05, 0x00, 0x02, 0x00, 0x01];
+        rsp.extend_from_slice(&0xdddd_dddd_dddd_dddd_u64.to_le_bytes());
+        rsp.extend_from_slice(&0x0102_0304_0506_0708_u64.to_le_bytes());
+        rsp.extend_from_slice(&[0x34, 0x12]);
+        rsp.extend_from_slice(&[0b0001_0101, 0x02, 0x01, 0xaa]);
+        let (total, n) = parse_lqi_rsp(&rsp).unwrap();
+        assert_eq!(total, 2);
+        assert_eq!(
+            n,
+            vec![Neighbor {
+                ext_pan_id: 0xdddd_dddd_dddd_dddd,
+                ieee: Ieee(0x0102_0304_0506_0708),
+                nwk: 0x1234,
+                device_type: 1,
+                rx_on_when_idle: 1,
+                relationship: 1,
+                permit_joining: 2,
+                depth: 1,
+                lqi: 0xaa,
+            }]
+        );
+    }
+
+    #[test]
+    fn routing_table() {
+        let rsp = [0x05, 0x00, 0x01, 0x00, 0x01, 0x34, 0x12, 0x00, 0x78, 0x56];
+        let (total, r) = parse_rtg_rsp(&rsp).unwrap();
+        assert_eq!(total, 1);
+        assert_eq!(
+            r,
+            vec![Route {
+                destination: 0x1234,
+                status: 0,
+                next_hop: 0x5678
+            }]
+        );
+        assert_eq!(r[0].status_name(), "ACTIVE");
+    }
+
+    #[test]
+    fn clear_all_bindings() {
+        assert_eq!(
+            clear_all_bindings_req(7, &[Ieee(u64::MAX)]),
+            [7, 0, 8, 1, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff]
+        );
     }
 
     #[test]

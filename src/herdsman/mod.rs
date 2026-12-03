@@ -8,6 +8,7 @@
 //! to its events ([`Controller::subscribe`]).
 
 mod backup;
+mod binding;
 mod cluster_commands;
 mod events;
 mod execute;
@@ -49,6 +50,8 @@ struct Inner {
     interviewing: HashSet<String>,
     permit_join_end: Option<i64>,
     last_joined: Option<String>,
+    /// A changed setting takes effect only after a restart.
+    restart_required: bool,
 }
 
 /// Read-only access to the controller's state, see [`Controller::read`].
@@ -58,6 +61,8 @@ pub struct View<'a> {
     pub states: &'a StateStore,
     /// End of the current permit join (epoch ms).
     pub permit_join_end: Option<i64>,
+    /// Settings were changed that take effect only after a restart.
+    pub restart_required: bool,
 }
 
 pub struct Controller {
@@ -109,6 +114,7 @@ impl Controller {
                 interviewing: HashSet::new(),
                 permit_join_end: None,
                 last_joined: None,
+                restart_required: false,
             }),
             requests: Requests::default(),
             events: EventHub::default(),
@@ -147,6 +153,7 @@ impl Controller {
             db: &inner.db,
             states: &inner.states,
             permit_join_end: inner.permit_join_end,
+            restart_required: inner.restart_required,
         })
     }
 
@@ -229,6 +236,12 @@ impl Controller {
         f: impl FnOnce(&mut DeviceRecord) -> R,
     ) -> Option<R> {
         self.lock().db.by_ieee_mut(ieee).map(f)
+    }
+
+    /// Announces changed device records (bindings, reportings, ...): `bridge/devices` is
+    /// published again.
+    pub fn notify_devices_changed(&self) {
+        self.emit(ControllerEvent::DevicesChanged);
     }
 
     /// Changes the cached state of every device in place, without publishing it.

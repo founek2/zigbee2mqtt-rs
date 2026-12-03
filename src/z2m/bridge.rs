@@ -26,6 +26,12 @@ pub struct Bridge {
     schema: Json,
     /// Signalled by `bridge/request/restart`
     restart: Arc<tokio::sync::Notify>,
+    /// Start of the bridge (`bridge/health` uptime)
+    pub(super) started: std::time::Instant,
+    pub(super) health: std::sync::Mutex<super::health::HealthStats>,
+    /// `bridge/info` `os.cpus` / `os.memory_mb`
+    cpus: String,
+    memory_mb: u64,
 }
 
 fn device_ref(friendly_name: &str, ieee: &str) -> Json {
@@ -60,6 +66,10 @@ impl Bridge {
             ota,
             schema,
             restart: Arc::default(),
+            started: std::time::Instant::now(),
+            health: std::sync::Mutex::default(),
+            cpus: super::health::cpus(),
+            memory_mb: super::health::total_memory_mb(),
         })
     }
 
@@ -76,6 +86,7 @@ impl Bridge {
         mut inbound: mpsc::Receiver<Inbound>,
     ) {
         self.publish_all();
+        self.spawn_health();
         let this = self.clone();
         tokio::spawn(async move {
             while let Some(event) = events.recv().await {
@@ -114,9 +125,14 @@ impl Bridge {
             ControllerEvent::DeviceLeft {
                 ieee,
                 friendly_name,
-            } => self
-                .bus
-                .event("device_leave", device_ref(&friendly_name, &ieee)),
+            } => {
+                self.health.lock().expect("poisoned").left(&ieee);
+                self.bus
+                    .event("device_leave", device_ref(&friendly_name, &ieee));
+            }
+            ControllerEvent::DeviceSeen { ieee } => {
+                self.health.lock().expect("poisoned").message(&ieee);
+            }
             // clear the retained state of the old topic
             ControllerEvent::DeviceRemoved { friendly_name, .. } => {
                 self.bus.publish(&friendly_name, String::new(), true);
@@ -125,9 +141,7 @@ impl Bridge {
                 self.bus.publish(&from, String::new(), true);
             }
             ControllerEvent::Interview { ieee, status } => self.publish_interview(&ieee, status),
-            ControllerEvent::DeviceAnnounced { .. }
-            | ControllerEvent::DeviceSeen { .. }
-            | ControllerEvent::OtaCommand { .. } => {}
+            ControllerEvent::DeviceAnnounced { .. } | ControllerEvent::OtaCommand { .. } => {}
         }
     }
 
@@ -205,7 +219,7 @@ impl Bridge {
         let network = self.controller.network();
         let mut payload = self.controller.read(|v| {
             json!({
-                "os": { "version": std::env::consts::OS, "node_version": "n/a (zigbee2mqtt-rs)", "cpus": "", "memory_mb": 0 },
+                "os": { "version": std::env::consts::OS, "node_version": "n/a (zigbee2mqtt-rs)", "cpus": self.cpus, "memory_mb": self.memory_mb },
                 "mqtt": { "server": v.config.settings.mqtt.server, "version": 4 },
                 "version": Z2M_VERSION,
                 "commit": format!("zigbee2mqtt-rs {}", env!("CARGO_PKG_VERSION")),
@@ -224,7 +238,7 @@ impl Bridge {
                 "log_level": v.config.settings.advanced.log_level,
                 "permit_join": v.permit_join_end.is_some(),
                 "permit_join_end": v.permit_join_end,
-                "restart_required": false,
+                "restart_required": v.restart_required,
                 "config": v.config.info_json(),
                 "config_schema": self.schema,
             })

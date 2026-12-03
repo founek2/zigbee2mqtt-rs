@@ -14,6 +14,8 @@ pub mod cmd {
     pub const WRITE_NO_RSP: u8 = 0x05;
     pub const CONFIGURE_REPORTING: u8 = 0x06;
     pub const CONFIGURE_REPORTING_RSP: u8 = 0x07;
+    pub const READ_REPORTING_CONFIG: u8 = 0x08;
+    pub const READ_REPORTING_CONFIG_RSP: u8 = 0x09;
     pub const REPORT: u8 = 0x0a;
     pub const DEFAULT_RSP: u8 = 0x0b;
 }
@@ -197,6 +199,62 @@ pub fn encode_configure_reporting(
     Ok(out)
 }
 
+/// Read Reporting Configuration: `(direction, attribute)` records.
+pub fn encode_read_reporting_config(attrs: &[(u8, u16)]) -> Vec<u8> {
+    attrs
+        .iter()
+        .flat_map(|(direction, attr)| {
+            let [a, b] = attr.to_le_bytes();
+            [*direction, a, b]
+        })
+        .collect()
+}
+
+/// A record of a Read Reporting Configuration response (zigbee-herdsman's field names).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ReportingConfig {
+    pub status: u8,
+    pub direction: u8,
+    pub attr_id: u16,
+    pub data_type: Option<u8>,
+    pub min: Option<u16>,
+    pub max: Option<u16>,
+    pub change: Option<Json>,
+    pub timeout: Option<u16>,
+}
+
+pub fn parse_read_reporting_config_response(payload: &[u8]) -> Vec<ReportingConfig> {
+    let mut r = Reader::new(payload);
+    let mut out = vec![];
+    while let (Some(status), Some(direction), Some(attr_id)) = (r.u8(), r.u8(), r.u16()) {
+        let mut c = ReportingConfig {
+            status,
+            direction,
+            attr_id,
+            data_type: None,
+            min: None,
+            max: None,
+            change: None,
+            timeout: None,
+        };
+        if status == 0 {
+            if direction == 0 {
+                let Some(dt) = r.u8() else { break };
+                c.data_type = Some(dt);
+                c.min = r.u16();
+                c.max = r.u16();
+                if is_analog(dt) {
+                    c.change = read_value(&mut r, dt);
+                }
+            } else {
+                c.timeout = r.u16();
+            }
+        }
+        out.push(c);
+    }
+    out
+}
+
 fn is_analog(data_type: u8) -> bool {
     matches!(data_type, 0x20..=0x2f | 0x38..=0x3a | 0xe0..=0xe2)
 }
@@ -212,6 +270,29 @@ pub fn parse_status_records(payload: &[u8]) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use serde_json::json;
+
+    #[test]
+    fn read_reporting_config() {
+        use super::*;
+        assert_eq!(encode_read_reporting_config(&[(0, 0x0000)]), [0, 0, 0]);
+        // onOff (bool, no change), currentLevel (uint8, change 1), unsupported attribute
+        let payload = [
+            0x00, 0x00, 0x00, 0x00, 0x10, 0x00, 0x00, 0x10, 0x0e, //
+            0x00, 0x00, 0x00, 0x00, 0x20, 0x01, 0x00, 0x2c, 0x01, 0x01, //
+            0x86, 0x00, 0x05, 0x00,
+        ];
+        let r = parse_read_reporting_config_response(&payload);
+        assert_eq!(r.len(), 3);
+        assert_eq!(
+            (r[0].data_type, r[0].min, r[0].max, &r[0].change),
+            (Some(0x10), Some(0), Some(3600), &None)
+        );
+        assert_eq!(
+            (r[1].min, r[1].max, &r[1].change),
+            (Some(1), Some(300), &Some(json!(1)))
+        );
+        assert_eq!((r[2].status, r[2].attr_id, r[2].min), (0x86, 5, None));
+    }
 
     use super::*;
 

@@ -14,7 +14,7 @@ The main concern when porting Z2M to Rust is losing the power of dynamic device 
 
 ## Zigbee2mqtt compatibility
 - MQTT 100% compatible
-- websocket 100% compatible to re-use original web-UI
+- websocket 100% compatible to re-use original web-UI (implemented topics and requests: [docs/api.md](docs/api.md))
 - configuration.yaml - supports subset of the features
 - database.db - supports subset of the features
 
@@ -258,7 +258,8 @@ device(#{
   `cargo test dump_discovery_for_comparison -- --ignored`); startup read-back (unchanged skipped, stale cleared),
   device triggers, rename, removal, Home Assistant birth message; startup against a real MQTT broker.
 * End-to-end WebSocket test against the binary: auth (4401), retained dump + cached states, `bridge/devices`
-  payload, request/response with `transaction`, rename with config write-back, `/set` routing.
+  payload, request/response with `transaction`, rename with config write-back, `/set` routing, `options`,
+  `bridge/health`, `networkmap`, bind / reporting requests (see [docs/api.md](docs/api.md#tests)).
 * The original web UI (windfront 2.15.1) is served (HTML, assets, SPA routes).
 * Both adapters run against [`zigbee-sim`](https://crates.io/crates/zigbee-sim), which speaks real ASH/EZSP and
   ZNP bytes over an in-memory pipe and keeps its network across reconnects like a dongle's NV memory:
@@ -275,8 +276,7 @@ device(#{
 
 ### Not verified / known gaps
 * Per device hardware verification and porting gaps: [docs/devices.md](docs/devices.md).
-* Home Assistant: groups and scenes are not discovered (they are not managed here); the bridge's "Restart" button
-  and "Log level" select send `bridge/request/restart` / `bridge/request/options`, which are not implemented;
+* Home Assistant: groups and scenes are not discovered (they are not managed here);
   definitions cannot override discovery payloads (herdsman's `meta.overrideHaDiscoveryPayload`). Discovery output was
   compared with zigbee2mqtt 2.14.3's extension for all bundled devices (identical), not yet with a live Home
   Assistant.
@@ -302,9 +302,8 @@ device(#{
   applying changed settings without a restart.
 * Interview: herdsman's quirks (Lumi end devices, Tuya `TS*` / `_TZ*`) mark a partly failed interview as successful.
 * Configure steps are best effort (failures logged, device still marked configured).
-* Not implemented: groups, binding/reporting requests from the UI, touchlink, `bridge/request/backup`,
-  `bridge/request/options` / restart, multi-endpoint devices, MQTT over TLS.
-* `bridge/definitions` publishes only the PoC's cluster subset (z2m publishes herdsman's full table).
+* Not implemented: multi-endpoint devices, MQTT over TLS.
+* MQTT / WebSocket API coverage (requests, `bridge/*` topics, groups, ...): [docs/api.md](docs/api.md).
 * `bridge/info.version` reports `2.14.3` (the emulated zigbee2mqtt API version).
 
 ## License

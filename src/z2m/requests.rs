@@ -6,6 +6,9 @@ use serde_json::{Map, Value as Json, json};
 use super::Bridge;
 use crate::bus::Inbound;
 
+/// Settings `bridge/request/options` applies without a restart (read where they are used).
+const LIVE_SETTINGS: &[&str] = &["advanced.log_level", "advanced.last_seen"];
+
 fn response(request: &Json, result: Result<Json>) -> Json {
     let mut r = match result {
         Ok(data) => json!({"data": data, "status": "ok"}),
@@ -122,6 +125,20 @@ impl Bridge {
                 Ok(json!({"time": time}))
             }
             "health_check" => Ok(json!({"healthy": true})),
+            "options" => {
+                let options = p
+                    .get("options")
+                    .and_then(Json::as_object)
+                    .ok_or_else(|| anyhow!("Invalid payload"))?;
+                let changed = c.apply_options(options, LIVE_SETTINGS)?;
+                if changed.iter().any(|c| c == "advanced.log_level") {
+                    let level = c.read(|v| v.config.settings.advanced.log_level.clone());
+                    crate::transport::log_layer::set_log_level(&level);
+                }
+                tracing::info!("Successfully changed options");
+                let restart_required = c.read(|v| v.restart_required);
+                Ok(json!({"restart_required": restart_required}))
+            }
             "restart" => {
                 // after 500 ms, so the response can be sent
                 let restart = self.restart_requested();
@@ -138,6 +155,16 @@ impl Bridge {
                 let zip =
                     tokio::task::spawn_blocking(move || super::backup::data_zip(&dir)).await??;
                 Ok(json!({"zip": super::backup::base64(&zip)}))
+            }
+            "networkmap" => {
+                let (map_type, routes) = match p {
+                    Json::String(s) => (s.as_str(), false),
+                    _ => (
+                        str_field(p, "type").ok_or_else(|| anyhow!("Invalid payload"))?,
+                        p.get("routes").and_then(Json::as_bool).unwrap_or(false),
+                    ),
+                };
+                self.networkmap(map_type, routes).await
             }
             "coordinator_check" => {
                 let missing: Vec<Json> = c
@@ -213,6 +240,11 @@ impl Bridge {
                 }
                 Ok(json!({"id": id}))
             }
+            "device/bind" => self.bind_request(p, false).await,
+            "device/unbind" => self.bind_request(p, true).await,
+            "device/binds/clear" => self.clear_binds_request(p).await,
+            "device/reporting/configure" => self.configure_reporting_request(p).await,
+            "device/reporting/read" => self.read_reporting_request(p).await,
             "device/configure" => {
                 let id = id_field(p)?;
                 let ieee = c.resolve_device(&id)?;

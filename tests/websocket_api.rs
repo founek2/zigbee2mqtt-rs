@@ -81,8 +81,12 @@ async fn connect(url: &str) -> Ws {
 }
 
 async fn next(ws: &mut Ws) -> Option<(String, Json)> {
+    next_within(ws, Duration::from_secs(2)).await
+}
+
+async fn next_within(ws: &mut Ws, timeout: Duration) -> Option<(String, Json)> {
     loop {
-        match tokio::time::timeout(Duration::from_secs(2), ws.next()).await {
+        match tokio::time::timeout(timeout, ws.next()).await {
             Ok(Some(Ok(Message::Text(t)))) => {
                 let v: Json = serde_json::from_str(&t).unwrap();
                 return Some((
@@ -404,5 +408,188 @@ async fn generated_definition_backup_and_restart() {
         wait_for(&mut ws, "bridge/state").await,
         json!({"state": "online"})
     );
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Sends a request and waits up to `timeout` for its response (other messages are skipped).
+async fn slow_request(ws: &mut Ws, name: &str, payload: Json, timeout: Duration) -> Json {
+    let msg = json!({"topic": format!("bridge/request/{name}"), "payload": payload});
+    ws.send(Message::Text(msg.to_string().into()))
+        .await
+        .unwrap();
+    let topic = format!("bridge/response/{name}");
+    while let Some((t, p)) = next_within(ws, timeout).await {
+        if t == topic {
+            return p;
+        }
+    }
+    panic!("no {topic}");
+}
+
+#[tokio::test]
+async fn options_health_networkmap_and_bindings() {
+    let dir = std::env::temp_dir().join(format!("z2m-rs-options-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let port = free_port();
+    let _server = start(&dir, port, "");
+    let mut ws = connect(&format!("ws://127.0.0.1:{port}/api?token=secret")).await;
+
+    // bridge/health is published at startup (retained)
+    let initial = wait_all(&mut ws, &["bridge/health", "bridge/info"]).await;
+    let health = &initial["bridge/health"];
+    assert_eq!(health["healthy"], true);
+    assert!(health["response_time"].as_i64().unwrap() > 0);
+    for key in ["process", "os", "mqtt", "devices"] {
+        assert!(health[key].is_object(), "{key} in {health}");
+    }
+    assert!(health["process"]["memory_used_mb"].as_f64().unwrap() > 0.0);
+    assert_eq!(health["mqtt"]["connected"], false);
+    assert_eq!(initial["bridge/info"]["restart_required"], false);
+
+    // options: the log level applies immediately, other settings need a restart
+    let r = request(
+        &mut ws,
+        "options",
+        json!({"options": {"advanced": {"log_level": "debug"}}, "transaction": "t1"}),
+    )
+    .await;
+    assert_eq!(
+        r,
+        json!({"data": {"restart_required": false}, "status": "ok", "transaction": "t1"})
+    );
+    let info = wait_for(&mut ws, "bridge/info").await;
+    assert_eq!(info["config"]["advanced"]["log_level"], "debug");
+    assert_eq!(info["restart_required"], false);
+    let r = request(
+        &mut ws,
+        "options",
+        json!({"options": {"health": {"interval": 5}}}),
+    )
+    .await;
+    assert_eq!(r["data"], json!({"restart_required": true}));
+    let info = wait_for(&mut ws, "bridge/info").await;
+    assert_eq!(
+        (
+            &info["restart_required"],
+            &info["config"]["health"]["interval"]
+        ),
+        (&json!(true), &json!(5))
+    );
+    let yaml = std::fs::read_to_string(dir.join("configuration.yaml")).unwrap();
+    assert!(
+        yaml.contains("log_level: debug") && yaml.contains("interval: 5"),
+        "{yaml}"
+    );
+    let r = request(
+        &mut ws,
+        "options",
+        json!({"options": {"advanced": {"channel": "x"}}}),
+    )
+    .await;
+    assert_eq!(r["status"], "error");
+    assert_eq!(
+        request(&mut ws, "options", json!({})).await["status"],
+        "error"
+    );
+
+    // networkmap: without a coordinator every scan fails, the nodes are still listed
+    let r = slow_request(
+        &mut ws,
+        "networkmap",
+        json!({"type": "raw", "routes": true}),
+        Duration::from_secs(10),
+    )
+    .await;
+    assert_eq!(r["status"], "ok", "{r}");
+    assert_eq!(
+        (&r["data"]["type"], &r["data"]["routes"]),
+        (&json!("raw"), &json!(true))
+    );
+    let value = &r["data"]["value"];
+    assert_eq!(value["links"], json!([]));
+    let nodes = value["nodes"].as_array().unwrap();
+    assert_eq!(nodes.len(), 3);
+    let node = |ieee: &str| nodes.iter().find(|n| n["ieeeAddr"] == ieee).unwrap();
+    assert_eq!(node("0x00124b00aaaaaaaa")["type"], "Coordinator");
+    assert_eq!(
+        node("0x54ef441000111111")["failed"],
+        json!(["lqi", "routingTable"])
+    );
+    assert_eq!(node("0x54ef441000111111")["friendlyName"], "plug");
+    assert_eq!(
+        node("0x54ef441000111111")["definition"]["model"],
+        "SP-EUC01"
+    );
+    assert!(
+        node("0x00124b0022222222").get("failed").is_none(),
+        "end devices are not scanned"
+    );
+    let r = slow_request(
+        &mut ws,
+        "networkmap",
+        json!("graphviz"),
+        Duration::from_secs(10),
+    )
+    .await;
+    assert!(
+        r["data"]["value"]
+            .as_str()
+            .unwrap()
+            .starts_with("digraph G {"),
+        "{r}"
+    );
+    assert_eq!(
+        request(&mut ws, "networkmap", json!({"type": "svg"})).await["status"],
+        "error"
+    );
+
+    // bindings / reporting: requests are validated, sending needs a coordinator
+    let r = request(
+        &mut ws,
+        "device/bind",
+        json!({"from": "nope", "to": "plug"}),
+    )
+    .await;
+    assert_eq!(r["error"], "Source device 'nope' does not exist");
+    let r = request(&mut ws, "device/bind", json!({"from": "door", "to": 1})).await;
+    assert_eq!(r["status"], "error");
+    let r = request(
+        &mut ws,
+        "device/bind",
+        json!({"from": "door", "to": "plug", "from_endpoint": 9}),
+    )
+    .await;
+    assert_eq!(r["error"], "Device 'door' does not have endpoint '9'");
+    // the door has no cluster the plug could take
+    let r = request(
+        &mut ws,
+        "device/bind",
+        json!({"from": "door", "to": "plug"}),
+    )
+    .await;
+    assert_eq!(r["error"], "Nothing to bind");
+    let r = request(
+        &mut ws,
+        "device/unbind",
+        json!({"from": "plug", "to": "Coordinator", "clusters": ["genOnOff"]}),
+    )
+    .await;
+    assert_eq!(r["error"], "Failed to unbind");
+    let r = request(
+        &mut ws,
+        "device/binds/clear",
+        json!({"target": "plug", "ieee_list": ["0xffffffffffffffff"]}),
+    )
+    .await;
+    assert_eq!(r["status"], "error");
+    let r = request(
+        &mut ws,
+        "device/reporting/configure",
+        json!({"id": "plug", "endpoint": 1, "cluster": "genOnOff", "attribute": "onOff", "minimum_report_interval": 0, "maximum_report_interval": 3600}),
+    )
+    .await;
+    assert_eq!(r["status"], "error");
+    let r = request(&mut ws, "device/reporting/read", json!({"id": "plug", "endpoint": 1, "cluster": "genOnOff", "configs": [{"attribute": "onOff"}]})).await;
+    assert_eq!(r["status"], "error");
     let _ = std::fs::remove_dir_all(dir);
 }

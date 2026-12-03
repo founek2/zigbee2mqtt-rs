@@ -103,7 +103,11 @@ impl Requests {
         let is_response = !h.cluster_specific
             && matches!(
                 h.command,
-                cmd::READ_RSP | cmd::WRITE_RSP | cmd::CONFIGURE_REPORTING_RSP | cmd::DEFAULT_RSP
+                cmd::READ_RSP
+                    | cmd::WRITE_RSP
+                    | cmd::CONFIGURE_REPORTING_RSP
+                    | cmd::READ_REPORTING_CONFIG_RSP
+                    | cmd::DEFAULT_RSP
             );
         is_response
             && self.resolve(

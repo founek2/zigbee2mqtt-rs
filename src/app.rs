@@ -314,12 +314,10 @@ fn spawn_daily_backup(controller: Arc<Controller>) {
 
 fn init_logging(config: &Config, bus: &Arc<Bus>) {
     let (log_tx, log_rx) = mpsc::unbounded_channel();
-    let filter = tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| {
-        tracing_subscriber::EnvFilter::new(format!(
-            "zigbee2mqtt_rs={}",
-            config.settings.advanced.log_level
-        ))
-    });
+    let filter = tracing_subscriber::EnvFilter::try_from_default_env()
+        .unwrap_or_else(|_| log_layer::level_filter(&config.settings.advanced.log_level));
+    let (filter, reload) = tracing_subscriber::reload::Layer::new(filter);
+    log_layer::set_reload_handle(reload);
     tracing_subscriber::registry()
         .with(tracing_subscriber::fmt::layer().with_filter(filter))
         .with(log_layer::BusLogLayer { tx: log_tx })

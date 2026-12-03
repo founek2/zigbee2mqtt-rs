@@ -127,7 +127,22 @@ pub struct Settings {
     pub ota: OtaSettings,
     #[serde(deserialize_with = "homeassistant_bool_or_object")]
     pub homeassistant: HomeAssistantSettings,
+    pub health: HealthSettings,
     pub devices: BTreeMap<String, DeviceSettings>,
+}
+
+/// `health` (zigbee2mqtt settings): how often `bridge/health` is published.
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+#[serde(default)]
+pub struct HealthSettings {
+    /// minutes
+    pub interval: f64,
+}
+
+impl Default for HealthSettings {
+    fn default() -> Self {
+        Self { interval: 10.0 }
+    }
 }
 
 /// `homeassistant` (zigbee2mqtt settings): MQTT discovery for Home Assistant.
@@ -426,6 +441,29 @@ impl Config {
         self.save()
     }
 
+    /// `bridge/request/options`: merges `options` into the settings (`null` removes a key) and
+    /// saves them. Returns the dotted paths of the changed settings. Nothing is changed when the
+    /// result would not be valid settings.
+    pub fn apply_options(&mut self, options: &Map<String, Json>) -> Result<Vec<String>> {
+        let before = self.raw.clone();
+        let mut changed = vec![];
+        merge_yaml(
+            &mut self.raw,
+            &Json::Object(options.clone()),
+            "",
+            &mut changed,
+        )?;
+        if changed.is_empty() {
+            return Ok(changed);
+        }
+        if let Err(e) = self.save() {
+            self.raw = before;
+            self.settings = settings_of(&self.raw, &self.path)?;
+            return Err(e.context("invalid options"));
+        }
+        Ok(changed)
+    }
+
     /// `config` of `bridge/info`: the settings merged over zigbee2mqtt defaults, secrets removed.
     pub fn info_json(&self) -> Json {
         let mut config = defaults(&self.settings);
@@ -453,6 +491,46 @@ impl Config {
     }
 }
 
+/// Merges `over` into the YAML `base`: objects key by key, anything else replaces the value,
+/// `null` removes the key. Collects the dotted paths of changed values in `changed`.
+fn merge_yaml(
+    base: &mut serde_yaml::Value,
+    over: &Json,
+    path: &str,
+    changed: &mut Vec<String>,
+) -> Result<()> {
+    let Json::Object(over) = over else {
+        let value = serde_yaml::to_value(over)?;
+        if *base != value {
+            *base = value;
+            changed.push(path.to_string());
+        }
+        return Ok(());
+    };
+    if !base.is_mapping() {
+        *base = serde_yaml::Value::Mapping(Default::default());
+    }
+    let map = base.as_mapping_mut().expect("just ensured");
+    for (key, value) in over {
+        let child = if path.is_empty() {
+            key.clone()
+        } else {
+            format!("{path}.{key}")
+        };
+        if value.is_null() {
+            if map.remove(key.as_str()).is_some() {
+                changed.push(child);
+            }
+            continue;
+        }
+        let entry = map
+            .entry(key.as_str().into())
+            .or_insert(serde_yaml::Value::Null);
+        merge_yaml(entry, value, &child, changed)?;
+    }
+    Ok(())
+}
+
 fn merge(base: &mut Json, over: &Json) {
     match (base, over) {
         (Json::Object(b), Json::Object(o)) => {
@@ -478,7 +556,7 @@ fn defaults(s: &Settings) -> Json {
             "log_debug_to_mqtt_frontend": false,
         },
         "ota": s.ota,
-        "health": { "interval": 10 },
+        "health": s.health,
         "device_options": {},
         "devices": {},
         "groups": {},
@@ -495,6 +573,49 @@ mod tests {
 
     fn settings(yaml: &str) -> Settings {
         serde_yaml::from_str(yaml).unwrap()
+    }
+
+    fn config(name: &str, yaml: &str) -> Config {
+        let dir = std::env::temp_dir().join(format!("z2m-rs-config-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("configuration.yaml");
+        std::fs::write(&path, yaml).unwrap();
+        Config::load(&path).unwrap()
+    }
+
+    #[test]
+    fn apply_options_merges_and_saves() {
+        let mut c = config(
+            "merge",
+            "mqtt:\n  server: mqtt://a\nadvanced:\n  log_level: info\n  channel: 15\n",
+        );
+        let options =
+            json!({"advanced": {"log_level": "debug", "channel": 15}, "health": {"interval": 5}});
+        let changed = c.apply_options(options.as_object().unwrap()).unwrap();
+        assert_eq!(changed, ["advanced.log_level", "health.interval"]);
+        assert_eq!(c.settings.advanced.log_level, "debug");
+        assert_eq!(c.settings.health.interval, 5.0);
+        assert_eq!(
+            c.settings.mqtt.server, "mqtt://a",
+            "untouched settings survive"
+        );
+        let saved = Config::load(&c.path).unwrap();
+        assert_eq!(saved.settings.advanced.log_level, "debug");
+        // null removes a key
+        let changed = c
+            .apply_options(json!({"health": null}).as_object().unwrap())
+            .unwrap();
+        assert_eq!(changed, ["health"]);
+        assert_eq!(c.settings.health.interval, 10.0);
+    }
+
+    #[test]
+    fn invalid_options_are_rejected() {
+        let mut c = config("invalid", "advanced:\n  channel: 15\n");
+        let options = json!({"advanced": {"channel": "eleven"}});
+        assert!(c.apply_options(options.as_object().unwrap()).is_err());
+        assert_eq!(c.settings.advanced.channel, 15);
+        assert_eq!(Config::load(&c.path).unwrap().settings.advanced.channel, 15);
     }
 
     #[test]
