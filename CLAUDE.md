@@ -49,6 +49,9 @@ copied from the device executor silently ignored timers. **Extend the existing c
 | Converter context | `Meta::new(..).with_endpoint(..)` | |
 | Bindings and configured reportings in the database | `EndpointRecord::record_bind` / `record_reporting` | |
 | Timers | `herdsman/timers.rs`, keyed by `Target::timer_owner()` | |
+| Writing a file (atomically, through `<path>.tmp`) | `util::FileWrite`: `write_async` from async code, `write` at startup | |
+| Persisting `configuration.yaml`, state, database | `herdsman/persist.rs`: each store has `take_dirty` / `mark_dirty` | a `Store` variant |
+| The adapter's byte stream (serial or `tcp://`) | `adapter/port.rs`: `Port` | |
 | `/proc` readings | `sysinfo.rs` | |
 | JavaScript coercion, number formatting | `js.rs`, `devices/number.rs` | |
 
@@ -81,7 +84,8 @@ update its callers in the same change.
 
 ## 4. The controller
 
-* `Controller` owns all mutable state behind one private, non-reentrant mutex. Read through
+* `Controller` owns all mutable state behind one private, non-reentrant `parking_lot` mutex
+  (the only mutex type; `clippy.toml` rejects `std::sync::Mutex`). Read through
   `controller.read(|v| ..)`. Change state only through intent-level methods (`rename`,
   `set_group_option`, ...): they set the dirty flags and emit `ControllerEvent`s.
 * Never call a `Controller` method from inside a `read` closure, or while holding the lock in
@@ -93,8 +97,24 @@ update its callers in the same change.
   event or call `notify_devices_changed`, never the bus.
 * Services and `z2m/` get notified through `Controller::subscribe`. Don't add callbacks into
   `herdsman/`.
+* Files are never written under the lock. A store builds its `FileWrite`s in `take_dirty`, and
+  `Controller::persist` writes them after releasing the lock. A `Config` change wakes the
+  persistence, so it is written right away.
 
-## 5. The bridge API (`z2m/`)
+## 5. The runtime is single threaded
+
+`main` runs Tokio's `current_thread` runtime. Everything shares one thread, including the
+adapter's ASH / ZNP acknowledgements, which time out within about a second. So on async paths:
+
+* No blocking I/O: no `std::fs`, no blocking HTTP (`ureq`), no `std::thread::sleep`. Use
+  `tokio::fs`, `FileWrite::write_async`, or `tokio::task::spawn_blocking`. Plain `std::fs` is
+  fine at startup, before the adapter runs, and in tests.
+* No long CPU work (large serialisation loops, compiling many scripts) without
+  `spawn_blocking`.
+* Never `block_in_place` or `Handle::block_on`; they panic on this runtime.
+* Tests use `#[tokio::test]` (also single threaded), never `flavor = "multi_thread"`.
+
+## 6. The bridge API (`z2m/`)
 
 A new `bridge/request/<area>/<name>`:
 
@@ -110,18 +130,22 @@ A new `bridge/request/<area>/<name>`:
 5. Add a test: unit tests next to pure helpers, and an end-to-end case in
    `tests/websocket_api.rs` for new request / response shapes.
 
-## 6. Adapters (`adapter/`)
+## 7. Adapters (`adapter/`)
 
 * Everything the rest of the program needs from a coordinator goes through the `Adapter` trait.
   Incoming traffic arrives as `AdapterEvent`s. Nothing outside `adapter/` may name EZSP or ZNP
   types.
+* A lost port (serial device unplugged, TCP connection closed) is `AdapterEvent::Disconnected`,
+  sent once before the adapter stops. The app then stops with an error, like zigbee2mqtt, and
+  its supervisor restarts it. `NetworkDown` is for a stack that reports its network down while
+  the port still works. Don't add reconnect loops inside an adapter.
 * Each family mirrors its zigbee-herdsman adapter: `ezsp/` (`startup.rs`, `actor.rs`,
   `commands.rs`) and `znp/` (`startup/`, `nv.rs`). Shared behaviour goes in `adapter/mod.rs` or
   `backup.rs`, not into one family for the other to copy.
 * Startup decisions that can destroy a network (form, restore) follow herdsman's strategy
   exactly and are covered by the `sim_tests.rs` of the family.
 
-## 7. Size, visibility, lints
+## 8. Size, visibility, lints
 
 * Files stay under ~500 lines and functions under ~80. When a file grows past that, turn
   `x.rs` into `x/mod.rs` plus one file per concern. `mod.rs` keeps the types and the public
@@ -134,7 +158,7 @@ A new `bridge/request/<area>/<name>`:
 * A changed behaviour gets a test that pins zigbee2mqtt's behaviour, using values taken from
   its source or tests, not from your own output.
 
-## 8. Before you're done
+## 9. Before you're done
 
 ```bash
 cargo fmt --check

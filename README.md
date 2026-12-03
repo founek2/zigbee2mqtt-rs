@@ -11,7 +11,9 @@ The main concern when porting Z2M to Rust is losing the power of dynamic device 
 - Texas Instruments Z-Stack 3.x.0 / 3.0.x, e.g. CC2652P / CC2652R / CC1352P (Sonoff ZBDongle-P, SMLIGHT,
   Electrolama): `serial.adapter: zstack`. Not yet tested on hardware, see the known gaps below.
 - Network attached adapters and ser2net: `serial.port: tcp://<host>:<port>` like zigbee2mqtt (both adapters,
-  tested against the simulator only; `baudrate` / `rtscts` do not apply).
+  tested against the simulator only; `baudrate` / `rtscts` do not apply). TCP keepalive notices a dead connection
+  within ~30 s. Like zigbee2mqtt, a lost adapter (serial or TCP) stops the program with an error, so run it under a
+  supervisor that restarts it (systemd `Restart=on-failure`, Docker `restart: unless-stopped`).
 
 
 ## Zigbee2mqtt compatibility
