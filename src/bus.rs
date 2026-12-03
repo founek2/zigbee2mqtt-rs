@@ -57,9 +57,9 @@ pub struct Bus {
 /// MQTT connection figures for `bridge/health`, updated by the MQTT transport.
 #[derive(Default)]
 pub struct MqttStats {
-    pub connected: AtomicBool,
-    pub published: AtomicU64,
-    pub received: AtomicU64,
+    connected: AtomicBool,
+    published: AtomicU64,
+    received: AtomicU64,
 }
 
 impl MqttStats {

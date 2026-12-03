@@ -23,6 +23,7 @@ pub(crate) mod herdsman;
 pub(crate) mod js;
 pub(crate) mod protocol;
 pub(crate) mod services;
+pub(crate) mod sysinfo;
 pub(crate) mod transport;
 pub(crate) mod types;
 pub(crate) mod util;

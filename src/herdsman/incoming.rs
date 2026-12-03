@@ -252,16 +252,7 @@ impl Controller {
             return;
         };
         let empty = Payload::new();
-        let meta = Meta {
-            store: self.registry.store(),
-            endpoint_name: None,
-            endpoints: &def.endpoints,
-            model: &def.model,
-            device: &dev,
-            options: &options,
-            state: &state,
-            message: &empty,
-        };
+        let meta = Meta::new(&def, &dev, self.registry.store(), &options, &state, &empty);
         let mut payload = self.registry.convert_from_zigbee(&def, &msg, &meta);
         let (before, responses): (Vec<crate::devices::Action>, Vec<crate::devices::Action>) = self
             .registry

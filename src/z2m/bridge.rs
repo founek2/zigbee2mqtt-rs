@@ -68,8 +68,8 @@ impl Bridge {
             restart: Arc::default(),
             started: std::time::Instant::now(),
             health: std::sync::Mutex::default(),
-            cpus: super::health::cpus(),
-            memory_mb: super::health::total_memory_mb(),
+            cpus: crate::sysinfo::cpus(),
+            memory_mb: crate::sysinfo::total_memory_mb(),
         })
     }
 

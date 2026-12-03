@@ -6,9 +6,9 @@ use anyhow::Result;
 use serde_json::{Map, Value as Json};
 
 use crate::database::DeviceRecord;
-use crate::devices::DeviceStore;
 use crate::devices::action::Action;
 use crate::devices::exposes::Expose;
+use crate::devices::{Definition, DeviceStore};
 use crate::protocol::zcl::CustomCluster;
 
 pub type Payload = Map<String, Json>;
@@ -137,7 +137,38 @@ pub struct Meta<'a> {
     pub store: &'a DeviceStore,
 }
 
-impl Meta<'_> {
+impl<'a> Meta<'a> {
+    /// The meta of `def`'s converters for `device`, outside of an endpoint (see
+    /// [`Self::with_endpoint`]).
+    pub fn new(
+        def: &'a Definition,
+        device: &'a DeviceRecord,
+        store: &'a DeviceStore,
+        options: &'a Payload,
+        state: &'a Payload,
+        message: &'a Payload,
+    ) -> Self {
+        Self {
+            model: &def.model,
+            device,
+            options,
+            state,
+            message,
+            endpoint_name: None,
+            endpoints: &def.endpoints,
+            store,
+        }
+    }
+
+    /// The meta for a request addressed to the endpoint `endpoint_name`.
+    #[must_use]
+    pub fn with_endpoint(self, endpoint_name: Option<&'a str>) -> Self {
+        Self {
+            endpoint_name,
+            ..self
+        }
+    }
+
     /// Cached attribute of the device (first endpoint having it), e.g. `colorTempPhysicalMin`.
     pub fn cached(&self, cluster: &str, attribute: &str) -> Option<&Json> {
         self.device

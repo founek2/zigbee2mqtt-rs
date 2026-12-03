@@ -107,7 +107,10 @@ and it needs all of:
 1. a doc comment naming the herdsman equivalent;
 2. a one-line arm in `Controller::execute_boxed` (`herdsman/execute/mod.rs`) calling a handler
    method in the matching file of `herdsman/execute/` (`zcl.rs`, `reads.rs`, `control.rs`,
-   `device.rs`);
+   `device.rs`). The executor runs actions for a device or a group (`Target`): decide what the
+   variant does for a group too, either the same control flow or `device_only(..)` to skip a step
+   that only makes sense for one device (binding, reporting, the device record). Never add a
+   second executor;
 3. when it contains other actions: an arm in `Action::map_children`, which every traversal of
    the action tree (`with_default_endpoint`, ...) uses;
 4. a Rhai builder in `script/modules/zcl.rs` if scripts need it;

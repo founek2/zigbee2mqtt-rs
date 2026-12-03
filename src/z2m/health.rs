@@ -1,5 +1,5 @@
 //! `bridge/health` (zigbee2mqtt's health extension): process, OS, MQTT and per device figures,
-//! published every `health.interval` minutes. Process and OS figures come from `/proc` (Linux).
+//! published every `health.interval` minutes. Process and OS figures come from [`crate::sysinfo`].
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -8,6 +8,7 @@ use std::time::Duration;
 use serde_json::{Map, Value as Json, json};
 
 use super::Bridge;
+use crate::sysinfo;
 use crate::util::now_ms;
 
 /// Message / leave counters per device, since the start.
@@ -78,72 +79,12 @@ fn round2(v: f64) -> f64 {
     (v * 100.0).round() / 100.0
 }
 
-/// `key: value kB` lines of `/proc/meminfo` / `/proc/self/status`, in kB.
-fn kb_field(text: &str, key: &str) -> Option<f64> {
-    text.lines()
-        .find_map(|l| l.strip_prefix(key)?.strip_prefix(':'))
-        .and_then(|v| v.split_whitespace().next()?.parse().ok())
-}
-
-/// `(total, available)` memory in kB.
-fn system_memory_kb() -> Option<(f64, f64)> {
-    let text = std::fs::read_to_string("/proc/meminfo").ok()?;
-    Some((
-        kb_field(&text, "MemTotal")?,
-        kb_field(&text, "MemAvailable")?,
-    ))
-}
-
-/// Total memory in MB (`bridge/info` `os.memory_mb`).
-pub(super) fn total_memory_mb() -> u64 {
-    #[expect(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "rounded MB"
-    )]
-    system_memory_kb().map_or(0, |(total, _)| (total / 1024.0).round() as u64)
-}
-
-/// CPU model and count like zigbee2mqtt's `bridge/info` `os.cpus` (`<model> (x<n>)`).
-pub(super) fn cpus() -> String {
-    let Ok(text) = std::fs::read_to_string("/proc/cpuinfo") else {
-        return String::new();
-    };
-    let value = |key: &str| {
-        text.lines().find_map(|l| {
-            let (k, v) = l.split_once(':')?;
-            (k.trim() == key).then(|| v.trim().to_string())
-        })
-    };
-    let count = text.lines().filter(|l| l.starts_with("processor")).count();
-    let model = value("model name")
-        .or_else(|| value("Model"))
-        .or_else(|| value("Hardware"))
-        .unwrap_or_default();
-    format!("{model} (x{count})")
-}
-
-fn load_average() -> Vec<f64> {
-    std::fs::read_to_string("/proc/loadavg")
-        .ok()
-        .map(|t| {
-            t.split_whitespace()
-                .take(3)
-                .filter_map(|v| v.parse().ok())
-                .collect()
-        })
-        .unwrap_or_else(|| vec![0.0, 0.0, 0.0])
-}
-
 impl Bridge {
     /// The `bridge/health` payload.
     pub fn health_json(&self) -> Json {
         let uptime = self.started.elapsed().as_secs_f64();
-        let rss_kb = std::fs::read_to_string("/proc/self/status")
-            .ok()
-            .and_then(|t| kb_field(&t, "VmRSS"))
-            .unwrap_or_default();
-        let (total_kb, available_kb) = system_memory_kb().unwrap_or_default();
+        let rss_kb = sysinfo::process_rss_kb().unwrap_or_default();
+        let (total_kb, available_kb) = sysinfo::system_memory_kb().unwrap_or_default();
         let percent = |kb: f64| {
             if total_kb > 0.0 {
                 round2(kb / total_kb * 100.0)
@@ -176,7 +117,7 @@ impl Bridge {
                 "memory_percent": percent(rss_kb),
             },
             "os": {
-                "load_average": load_average(),
+                "load_average": sysinfo::load_average(),
                 "memory_used_mb": round2((total_kb - available_kb) / 1024.0),
                 "memory_percent": percent(total_kb - available_kb),
             },
@@ -231,13 +172,5 @@ mod tests {
             !d.contains_key("0x2"),
             "devices without activity are left out"
         );
-    }
-
-    #[test]
-    fn proc_fields() {
-        let text = "MemTotal:        8000000 kB\nMemAvailable:    2000000 kB\n";
-        assert_eq!(kb_field(text, "MemTotal"), Some(8_000_000.0));
-        assert_eq!(kb_field(text, "MemAvailable"), Some(2_000_000.0));
-        assert_eq!(kb_field(text, "Missing"), None);
     }
 }
