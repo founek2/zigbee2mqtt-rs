@@ -17,6 +17,7 @@ mod incoming;
 mod interview;
 mod management;
 mod network_scan;
+mod persist;
 mod read_request;
 mod request;
 pub mod state;
@@ -27,7 +28,6 @@ use parking_lot::{Mutex, MutexGuard};
 use std::collections::HashSet;
 use std::path::Path;
 use std::sync::Arc;
-use std::time::Duration;
 
 use anyhow::{Result, anyhow};
 use serde_json::{Map, Value as Json};
@@ -82,6 +82,8 @@ pub struct Controller {
     timers: Timers,
     /// configuration.yaml, database.db, state.json, coordinator_backup.json
     data_dir: std::path::PathBuf,
+    /// Held while [`Controller::persist`] writes.
+    persisting: tokio::sync::Mutex<()>,
 }
 
 impl Controller {
@@ -128,6 +130,7 @@ impl Controller {
             events: EventHub::default(),
             timers: Timers::default(),
             data_dir: data_dir.to_path_buf(),
+            persisting: tokio::sync::Mutex::new(()),
         }
     }
 
@@ -298,30 +301,6 @@ impl Controller {
         inner.states.remove(ieee);
         self.registry.store().clear(ieee);
         self.timers.clear(ieee);
-    }
-
-    // --- persistence -----------------------------------------------------------------------
-
-    /// Persists state and database periodically.
-    pub fn spawn_persistence(self: &Arc<Self>) {
-        let this = self.clone();
-        tokio::spawn(async move {
-            let mut tick = tokio::time::interval(Duration::from_secs(10));
-            loop {
-                tick.tick().await;
-                this.persist();
-            }
-        });
-    }
-
-    pub fn persist(&self) {
-        let mut inner = self.lock();
-        if let Err(e) = inner.states.save_if_dirty() {
-            tracing::error!("Failed to write state: {e:#}");
-        }
-        if let Err(e) = inner.db.save_if_dirty() {
-            tracing::error!("Failed to write database: {e:#}");
-        }
     }
 
     // --- set / get -------------------------------------------------------------------------

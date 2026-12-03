@@ -70,7 +70,7 @@ impl Controller {
             }
             def
         };
-        self.persist();
+        self.persist().await;
         match result {
             Ok(()) => {
                 tracing::info!(

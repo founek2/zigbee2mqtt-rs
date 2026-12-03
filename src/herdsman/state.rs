@@ -17,6 +17,7 @@ use anyhow::Result;
 use serde_json::{Map, Value as Json, json};
 
 use crate::devices::Payload;
+use crate::util::FileWrite;
 
 /// Property values per device (IEEE address).
 pub type Values = HashMap<String, Payload>;
@@ -108,16 +109,9 @@ pub fn load(state_path: &Path) -> (Values, Timestamps) {
     (values, merged)
 }
 
-fn write_atomic(path: &Path, content: String) -> Result<()> {
-    let tmp = path.with_extension("json.tmp");
-    std::fs::write(&tmp, content)?;
-    std::fs::rename(&tmp, path)?;
-    Ok(())
-}
-
-/// Writes `state.json` (zigbee2mqtt format) and `state-v2.json` (values with timestamps).
-pub fn save(state_path: &Path, values: &Values, timestamps: &Timestamps) -> Result<()> {
-    write_atomic(state_path, serde_json::to_string_pretty(values)?)?;
+/// `state.json` (zigbee2mqtt format) and `state-v2.json` (values with timestamps).
+fn files(state_path: &Path, values: &Values, timestamps: &Timestamps) -> Result<Vec<FileWrite>> {
+    let v1 = serde_json::to_string_pretty(values)?;
     let v2: Map<String, Json> = values
         .iter()
         .map(|(ieee, props)| {
@@ -132,7 +126,10 @@ pub fn save(state_path: &Path, values: &Values, timestamps: &Timestamps) -> Resu
             (ieee.clone(), Json::Object(entries))
         })
         .collect();
-    write_atomic(&v2_path(state_path), serde_json::to_string_pretty(&v2)?)
+    Ok(vec![
+        FileWrite::new(state_path.to_path_buf(), v1),
+        FileWrite::new(v2_path(state_path), serde_json::to_string_pretty(&v2)?),
+    ])
 }
 
 /// The cached device state with its update times, persisted to `state.json` / `state-v2.json`.
@@ -204,12 +201,17 @@ impl StateStore {
         self.values.values_mut().for_each(&mut f);
     }
 
-    /// Writes the state when it changed since the last save.
-    pub fn save_if_dirty(&mut self) -> Result<()> {
+    /// The files to write when the state changed since the last call, and clears the dirty
+    /// flag. Call [`StateStore::mark_dirty`] when writing them fails.
+    pub fn take_dirty(&mut self) -> Result<Vec<FileWrite>> {
         if !std::mem::take(&mut self.dirty) {
-            return Ok(());
+            return Ok(vec![]);
         }
-        save(&self.path, &self.values, &self.timestamps)
+        files(&self.path, &self.values, &self.timestamps)
+    }
+
+    pub fn mark_dirty(&mut self) {
+        self.dirty = true;
     }
 }
 
@@ -327,7 +329,9 @@ mod tests {
             "0x01".to_string(),
             HashMap::from([("state".to_string(), 1000), ("power".to_string(), 2000)]),
         )]);
-        save(&path, &values, &ts).unwrap();
+        for f in files(&path, &values, &ts).unwrap() {
+            f.write().unwrap();
+        }
         let v1: Json = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(v1, json!({"0x01": {"state": "ON", "power": 12.5}}));
         let v2: Json =

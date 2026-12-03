@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value as Json};
 
 use crate::types::{DeviceType, Ieee, InvalidIeee};
+use crate::util::FileWrite;
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
@@ -307,8 +308,8 @@ pub enum GroupKind {
     Group,
 }
 
-/// The device database. Every mutable access marks it dirty, [`Database::save_if_dirty`]
-/// writes it back.
+/// The device database. Every mutable access marks it dirty, [`Database::take_dirty`]
+/// returns what to write back.
 pub struct Database {
     path: PathBuf,
     devices: Vec<DeviceRecord>,
@@ -363,7 +364,8 @@ impl Database {
         })
     }
 
-    pub fn save(&self) -> Result<()> {
+    /// The whole database as `database.db` lines.
+    fn snapshot(&self) -> Result<FileWrite> {
         let mut lines = vec![];
         for d in &self.devices {
             lines.push(serde_json::to_string(d)?);
@@ -374,18 +376,16 @@ impl Database {
         for o in &self.other {
             lines.push(serde_json::to_string(o)?);
         }
-        let tmp = self.path.with_extension("db.tmp");
-        std::fs::write(&tmp, lines.join("\n"))?;
-        std::fs::rename(&tmp, &self.path)?;
-        Ok(())
+        Ok(FileWrite::new(self.path.clone(), lines.join("\n")))
     }
 
-    /// Writes the database when it changed since the last save.
-    pub fn save_if_dirty(&mut self) -> Result<()> {
+    /// The file to write when the database changed since the last call, and clears the dirty
+    /// flag. Call [`Database::mark_dirty`] when writing it fails.
+    pub fn take_dirty(&mut self) -> Result<Vec<FileWrite>> {
         if !std::mem::take(&mut self.dirty) {
-            return Ok(());
+            return Ok(vec![]);
         }
-        self.save()
+        Ok(vec![self.snapshot()?])
     }
 
     pub fn mark_dirty(&mut self) {
@@ -519,7 +519,7 @@ mod tests {
         assert_eq!(db.group(7).unwrap().id, 6);
         db.remove("0x00124b0012345678");
         assert!(db.group(3).unwrap().members.is_empty());
-        db.save().unwrap();
+        db.snapshot().unwrap().write().unwrap();
         let db = Database::load(&path).unwrap();
         assert_eq!(db.groups().len(), 2);
         let _ = std::fs::remove_dir_all(dir);
@@ -553,7 +553,9 @@ mod tests {
         assert!(!db.dirty, "reading does not mark dirty");
         db.by_ieee_mut("0x00124b0012345678").unwrap().sw_build_id = Some("3.0".into());
         assert!(db.dirty);
-        db.save_if_dirty().unwrap();
+        for f in db.take_dirty().unwrap() {
+            f.write().unwrap();
+        }
         assert!(!db.dirty);
         assert_eq!(
             Database::load(&path)

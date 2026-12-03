@@ -32,7 +32,7 @@ impl Controller {
 
     /// herdsman `backup()`: the database saved, then the coordinator backup.
     pub async fn backup(&self) {
-        self.persist();
+        self.persist().await;
         self.write_coordinator_backup().await;
     }
 

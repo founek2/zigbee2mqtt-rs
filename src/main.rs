@@ -43,7 +43,9 @@ fn parse_args() -> Result<Options> {
     Ok(options)
 }
 
-#[tokio::main]
+// single threaded: no thread switches or wakeups between workers, and musl's global malloc
+// lock stays uncontended (blocking file writes go to the blocking pool)
+#[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<()> {
     app::run(parse_args()?).await
 }
