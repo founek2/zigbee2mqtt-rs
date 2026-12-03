@@ -1,7 +1,7 @@
 //! Pending [`crate::devices::Action::Timer`]s, per device and key.
 
+use parking_lot::{Mutex, MutexGuard};
 use std::collections::HashMap;
-use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use tokio::task::AbortHandle;
 
@@ -13,7 +13,7 @@ pub(super) struct Timers {
 
 impl Timers {
     fn lock(&self) -> MutexGuard<'_, HashMap<String, HashMap<String, Vec<AbortHandle>>>> {
-        self.devices.lock().unwrap_or_else(PoisonError::into_inner)
+        self.devices.lock()
     }
 
     /// Adds a pending timer; timers of the device that already ran are forgotten.

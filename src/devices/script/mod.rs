@@ -31,7 +31,8 @@ mod modules;
 pub use call::{call_fz, call_get, call_respond, call_set};
 pub use load::{load_file, load_source};
 
-use std::sync::{Arc, Mutex};
+use parking_lot::Mutex;
+use std::sync::Arc;
 
 use crate::devices::DeviceStore;
 
@@ -119,7 +120,7 @@ pub fn engine(store: Arc<DeviceStore>) -> (Engine, Collector) {
     FuncRegistration::new("device")
         .with_purity(false)
         .register_into_engine(&mut engine, move |def: Map| {
-            c.lock().expect("poisoned").push(def);
+            c.lock().push(def);
         });
     engine.register_fn("battery", || extends::battery(BatteryArgs::default()));
     engine.register_fn("battery", |args: Map| -> RhaiResult<Extend> {

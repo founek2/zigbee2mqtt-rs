@@ -8,8 +8,9 @@ pub use index::{EntryDetails, IndexEntry, ScriptRef};
 pub use loader::bundled;
 pub use loader::{Location, rhai_files};
 
+use parking_lot::Mutex;
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use anyhow::Result;
 use serde_json::Value as Json;
@@ -141,7 +142,7 @@ impl Registry {
         else {
             return Some(def);
         };
-        let mut wl = self.white_labels.lock().expect("poisoned");
+        let mut wl = self.white_labels.lock();
         let label = &self.index[index].white_label[w];
         Some(
             wl.entry((index, w))
@@ -161,14 +162,14 @@ impl Registry {
 
     fn generated_definition(&self, dev: &DeviceRecord) -> Option<Arc<Definition>> {
         let source = crate::devices::generate::generate_source(dev);
-        if let Some((s, def)) = self.generated.lock().expect("poisoned").get(&dev.ieee_addr)
+        if let Some((s, def)) = self.generated.lock().get(&dev.ieee_addr)
             && *s == source
         {
             return Some(def.clone());
         }
         // the collector is shared with the lazily compiled scripts: compile under their lock
         let compiled = {
-            let _loaded = self.loaded.lock().expect("poisoned");
+            let _loaded = self.loaded.lock();
             script::load_source(
                 &self.engine,
                 &self.collector,
@@ -188,7 +189,6 @@ impl Registry {
         let def = Arc::new(def);
         self.generated
             .lock()
-            .expect("poisoned")
             .insert(dev.ieee_addr.clone(), (source, def.clone()));
         Some(def)
     }

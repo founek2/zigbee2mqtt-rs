@@ -3,9 +3,9 @@
 //! The registry owns one [`DeviceStore`]; converters reach it through [`super::Meta::store`],
 //! and the controller clears a device's entry when the device leaves or is removed.
 
+use parking_lot::Mutex;
 use std::any::Any;
 use std::collections::HashMap;
-use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 type Values = HashMap<&'static str, Box<dyn Any + Send>>;
@@ -18,7 +18,7 @@ pub struct DeviceStore {
 
 impl std::fmt::Debug for DeviceStore {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let devices = self.devices.lock().unwrap_or_else(PoisonError::into_inner);
+        let devices = self.devices.lock();
         f.debug_struct("DeviceStore")
             .field("devices", &devices.len())
             .finish()
@@ -37,7 +37,7 @@ impl DeviceStore {
         key: &'static str,
         f: impl FnOnce(&mut T) -> R,
     ) -> R {
-        let mut devices = self.devices.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut devices = self.devices.lock();
         let value = devices
             .entry(ieee.to_string())
             .or_default()
@@ -52,10 +52,7 @@ impl DeviceStore {
 
     /// Forgets everything about a device.
     pub fn clear(&self, ieee: &str) {
-        self.devices
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .remove(ieee);
+        self.devices.lock().remove(ieee);
     }
 
     /// zigbee-herdsman-converters `hasAlreadyProcessedMessage`: a transaction id seen in the last

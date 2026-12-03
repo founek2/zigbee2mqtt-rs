@@ -12,6 +12,7 @@
 
 pub mod backup;
 pub mod ezsp;
+pub mod port;
 pub mod znp;
 
 #[cfg(test)]

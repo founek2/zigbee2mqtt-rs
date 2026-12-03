@@ -51,10 +51,7 @@ impl<C: DeviceIo> Ota<C> {
 
         if self.in_progress(ieee) {
             if kind == "update" && abort {
-                self.abort
-                    .lock()
-                    .expect("poisoned")
-                    .insert(ieee.to_string());
+                self.abort.lock().insert(ieee.to_string());
                 self.publish_update(ieee, UpdateState::Available, None, None);
                 return Ok(json!({"id": id}));
             }
@@ -106,10 +103,7 @@ impl<C: DeviceIo> Ota<C> {
             if result.available { "" } else { "No " }
         );
         self.publish_update(ieee, UpdateState::Checked(&result), None, None);
-        self.last_checked
-            .lock()
-            .expect("poisoned")
-            .insert(ieee.to_string(), now_ms());
+        self.last_checked.lock().insert(ieee.to_string(), now_ms());
         Ok(json!({
             "id": id,
             "update_available": result.available,

@@ -2,8 +2,8 @@
 //! and MQTT / WebSocket subscribe to it. Topics never include `base_topic`, except for
 //! *external* messages (Home Assistant discovery, ...), which are MQTT only and use the topic as is.
 
+use parking_lot::Mutex;
 use std::collections::BTreeSet;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use indexmap::IndexMap;
@@ -126,7 +126,7 @@ impl Bus {
     /// Like [`Self::publish`] with an MQTT QoS (zigbee2mqtt uses QoS 1 for availability).
     pub fn publish_qos(&self, topic: &str, payload: String, retain: bool, qos: u8) {
         {
-            let mut r = self.retained.lock().expect("poisoned");
+            let mut r = self.retained.lock();
             if retain && !payload.is_empty() {
                 r.insert(topic.to_string(), (payload.clone(), qos));
             } else if retain {
@@ -156,12 +156,7 @@ impl Bus {
     /// Subscribes to an MQTT topic filter outside `base_topic`; matching messages arrive on
     /// [`Self::external_messages`].
     pub fn subscribe_external(&self, filter: &str) {
-        if self
-            .external_filters
-            .lock()
-            .expect("poisoned")
-            .insert(filter.to_string())
-        {
+        if self.external_filters.lock().insert(filter.to_string()) {
             let _ = self
                 .subscription_tx
                 .send(SubscriptionChange::Subscribe(filter.to_string()));
@@ -169,12 +164,7 @@ impl Bus {
     }
 
     pub fn unsubscribe_external(&self, filter: &str) {
-        if self
-            .external_filters
-            .lock()
-            .expect("poisoned")
-            .remove(filter)
-        {
+        if self.external_filters.lock().remove(filter) {
             let _ = self
                 .subscription_tx
                 .send(SubscriptionChange::Unsubscribe(filter.to_string()));
@@ -183,19 +173,13 @@ impl Bus {
 
     /// The active external subscriptions (the MQTT transport subscribes them after connecting).
     pub fn external_filters(&self) -> Vec<String> {
-        self.external_filters
-            .lock()
-            .expect("poisoned")
-            .iter()
-            .cloned()
-            .collect()
+        self.external_filters.lock().iter().cloned().collect()
     }
 
     /// Whether `topic` matches one of the active external subscriptions.
     pub fn is_external_subscribed(&self, topic: &str) -> bool {
         self.external_filters
             .lock()
-            .expect("poisoned")
             .iter()
             .any(|f| topic_matches(f, topic))
     }
@@ -219,7 +203,6 @@ impl Bus {
     pub fn retained(&self) -> Vec<(String, String)> {
         self.retained
             .lock()
-            .expect("poisoned")
             .iter()
             .map(|(k, (v, _))| (k.clone(), v.clone()))
             .collect()
@@ -229,7 +212,6 @@ impl Bus {
     pub fn retained_with_qos(&self) -> Vec<(String, String, u8)> {
         self.retained
             .lock()
-            .expect("poisoned")
             .iter()
             .map(|(k, (v, q))| (k.clone(), v.clone(), *q))
             .collect()

@@ -1,7 +1,8 @@
 //! Tuya (herdsman-converters `lib/tuya.ts`): datapoints, time sync, base extends.
 
+use parking_lot::Mutex;
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use serde_json::{Value as Json, json};
@@ -124,12 +125,7 @@ fn respond(
     meta: &Meta,
 ) -> Vec<Action> {
     let ieee = &meta.device.ieee_addr;
-    let force = next_update.is_some_and(|m| {
-        m.lock()
-            .expect("poisoned")
-            .get(ieee)
-            .is_none_or(|t| *t < Instant::now())
-    });
+    let force = next_update.is_some_and(|m| m.lock().get(ieee).is_none_or(|t| *t < Instant::now()));
     let time_start = match meta.options.get("time_start").and_then(Json::as_str) {
         Some(t @ ("1970" | "2000" | "off")) => t,
         Some(other) => {
@@ -141,7 +137,6 @@ fn respond(
     if time_start != "off" && (msg.msg_type.command_name() == Some("mcuSyncTime") || force) {
         if let Some(m) = next_update {
             m.lock()
-                .expect("poisoned")
                 .insert(ieee.clone(), Instant::now() + Duration::from_secs(3600));
         }
         return vec![sync_time(time_start)];

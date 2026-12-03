@@ -12,10 +12,10 @@ use std::path::Path;
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::time::Duration;
 
+use crate::adapter::port::Port;
 use anyhow::{Context, Result, bail};
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::sync::mpsc;
-use tokio_serial::SerialPortBuilderExt;
 use zigbee_znp::client::{ClientConfig, Znp, ZnpEvent};
 use zigbee_znp::ids::{addr_mode, product};
 use zigbee_znp::{Indication, Request};
@@ -60,7 +60,8 @@ impl Default for StartOptions {
 }
 
 impl ZnpAdapter {
-    /// Opens the serial port and brings the network up the way zigbee-herdsman does.
+    /// Opens the port (serial or `tcp://`) and brings the network up the way zigbee-herdsman
+    /// does.
     pub async fn start(
         port: &str,
         baudrate: u32,
@@ -73,11 +74,8 @@ impl ZnpAdapter {
         } else {
             tokio_serial::FlowControl::None
         };
-        let serial = tokio_serial::new(port, baudrate)
-            .flow_control(flow)
-            .open_native_async()
-            .with_context(|| format!("opening serial port {port}"))?;
-        Self::start_with(serial, port, StartOptions::default(), network, backup_path).await
+        let io = Port::open(port, baudrate, flow).await?;
+        Self::start_with(io, port, StartOptions::default(), network, backup_path).await
     }
 
     /// [`ZnpAdapter::start`] over any byte stream (the tests use a simulator).

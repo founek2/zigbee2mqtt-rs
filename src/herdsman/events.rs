@@ -5,7 +5,7 @@
 //! device activity. Every subscriber gets every event, in order, over its own unbounded
 //! channel (nothing is dropped when a subscriber is slow).
 
-use std::sync::Mutex;
+use parking_lot::Mutex;
 
 use tokio::sync::mpsc;
 
@@ -101,7 +101,7 @@ pub(super) struct EventHub {
 impl EventHub {
     pub(super) fn subscribe(&self) -> mpsc::UnboundedReceiver<ControllerEvent> {
         let (tx, rx) = mpsc::unbounded_channel();
-        self.subscribers.lock().expect("poisoned").push(tx);
+        self.subscribers.lock().push(tx);
         rx
     }
 
@@ -109,7 +109,6 @@ impl EventHub {
         // subscribers that went away are dropped
         self.subscribers
             .lock()
-            .expect("poisoned")
             .retain(|tx| tx.send(event.clone()).is_ok());
     }
 }
@@ -134,7 +133,7 @@ mod tests {
         }
         drop(a);
         hub.emit(ControllerEvent::InfoChanged);
-        assert_eq!(hub.subscribers.lock().unwrap().len(), 1);
+        assert_eq!(hub.subscribers.lock().len(), 1);
         assert!(matches!(b.try_recv(), Ok(ControllerEvent::InfoChanged)));
     }
 }

@@ -23,9 +23,10 @@ pub mod state;
 mod time_service;
 mod timers;
 
+use parking_lot::{Mutex, MutexGuard};
 use std::collections::HashSet;
 use std::path::Path;
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::{Result, anyhow};
@@ -131,7 +132,7 @@ impl Controller {
     }
 
     fn lock(&self) -> MutexGuard<'_, Inner> {
-        self.inner.lock().expect("controller state poisoned")
+        self.inner.lock()
     }
 
     fn require_adapter(&self) -> Result<&dyn Adapter> {

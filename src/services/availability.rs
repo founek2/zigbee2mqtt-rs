@@ -11,8 +11,9 @@
 //! * A group is online while one of its member devices is (`<group>/availability`), when
 //!   availability is enabled for all its members.
 
+use parking_lot::{Mutex, MutexGuard};
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::Arc;
 use std::time::Duration;
 
 use serde_json::{Value as Json, json};
@@ -133,7 +134,7 @@ impl<C: DeviceIo> Availability<C> {
     }
 
     fn lock(&self) -> MutexGuard<'_, State> {
-        self.state.lock().expect("poisoned")
+        self.state.lock()
     }
 
     fn on_event(self: &Arc<Self>, event: ControllerEvent) {

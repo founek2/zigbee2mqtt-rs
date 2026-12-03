@@ -1,8 +1,9 @@
 //! Loading definitions: bundled scripts and directories, compiled lazily per file.
 
+use parking_lot::Mutex;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use anyhow::{Context, Result};
 
@@ -199,18 +200,13 @@ impl Registry {
 
     /// Number of compiled script files (lazy loading).
     pub fn loaded_files(&self) -> usize {
-        self.loaded
-            .lock()
-            .expect("poisoned")
-            .values()
-            .filter(|f| f.is_some())
-            .count()
+        self.loaded.lock().values().filter(|f| f.is_some()).count()
     }
 
     /// Compiles the script of index entry `i` (once) and returns its definition.
     pub(in crate::devices) fn definition(&self, i: usize) -> Option<Arc<Definition>> {
         let entry = &self.index[i];
-        let mut loaded = self.loaded.lock().expect("poisoned");
+        let mut loaded = self.loaded.lock();
         let file = loaded.entry(entry.script.clone()).or_insert_with(|| {
             let name = entry.script.name();
             let loaded = match &entry.script {

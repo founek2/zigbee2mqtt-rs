@@ -1,9 +1,11 @@
-//! Byte-stream transport for the NCP: the serial port, or an in-memory pipe to a simulator.
+//! Byte-stream transport for the NCP: the serial port / TCP connection, or an in-memory pipe to
+//! a simulator.
 
-use anyhow::{Context, Result};
+use anyhow::Result;
 use rsezsp::transport::{Transport, TransportError};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
-use tokio_serial::{SerialPortBuilderExt, SerialStream};
+
+use crate::adapter::port::Port;
 
 /// ASH bytes over any async byte stream.
 pub struct StreamTransport<S> {
@@ -20,20 +22,16 @@ impl<S> StreamTransport<S> {
     }
 }
 
-impl StreamTransport<SerialStream> {
-    /// Opens the serial port with the flow control the Dongle-E firmware uses (software XON/XOFF
-    /// unless `rtscts`).
-    pub fn open_serial(path: &str, baudrate: u32, rtscts: bool) -> Result<Self> {
+impl StreamTransport<Port> {
+    /// Opens the port (`tcp://<host>:<port>` or a serial port with the flow control the Dongle-E
+    /// firmware uses: software XON/XOFF unless `rtscts`).
+    pub async fn open(port: &str, baudrate: u32, rtscts: bool) -> Result<Self> {
         let flow = if rtscts {
             tokio_serial::FlowControl::Hardware
         } else {
             tokio_serial::FlowControl::Software
         };
-        let stream = tokio_serial::new(path, baudrate)
-            .flow_control(flow)
-            .open_native_async()
-            .with_context(|| format!("opening serial port {path}"))?;
-        Ok(Self::new(stream))
+        Ok(Self::new(Port::open(port, baudrate, flow).await?))
     }
 }
 

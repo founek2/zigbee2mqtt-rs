@@ -102,7 +102,7 @@ impl Bridge {
                 .collect()
         });
         let devices = {
-            let mut stats = self.health.lock().expect("poisoned");
+            let mut stats = self.health.lock();
             for (ieee, nwk) in &addresses {
                 stats.network_address(ieee, *nwk);
             }

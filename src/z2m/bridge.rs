@@ -28,7 +28,7 @@ pub struct Bridge {
     restart: Arc<tokio::sync::Notify>,
     /// Start of the bridge (`bridge/health` uptime)
     pub(super) started: std::time::Instant,
-    pub(super) health: std::sync::Mutex<super::health::HealthStats>,
+    pub(super) health: parking_lot::Mutex<super::health::HealthStats>,
     /// `bridge/info` `os.cpus` / `os.memory_mb`
     cpus: String,
     memory_mb: u64,
@@ -67,7 +67,7 @@ impl Bridge {
             schema,
             restart: Arc::default(),
             started: std::time::Instant::now(),
-            health: std::sync::Mutex::default(),
+            health: parking_lot::Mutex::default(),
             cpus: crate::sysinfo::cpus(),
             memory_mb: crate::sysinfo::total_memory_mb(),
         })
@@ -126,12 +126,12 @@ impl Bridge {
                 ieee,
                 friendly_name,
             } => {
-                self.health.lock().expect("poisoned").left(&ieee);
+                self.health.lock().left(&ieee);
                 self.bus
                     .event("device_leave", device_ref(&friendly_name, &ieee));
             }
             ControllerEvent::DeviceSeen { ieee } => {
-                self.health.lock().expect("poisoned").message(&ieee);
+                self.health.lock().message(&ieee);
             }
             // clear the retained state of the old topic
             ControllerEvent::DeviceRemoved { friendly_name, .. } => {

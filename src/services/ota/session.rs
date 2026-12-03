@@ -245,7 +245,7 @@ impl<C: DeviceIo> Ota<C> {
                     tokio::time::sleep(wait).await;
                 }
                 last_block = Instant::now();
-                if self.abort.lock().expect("poisoned").contains(ieee) {
+                if self.abort.lock().contains(ieee) {
                     let abort = vec![status::ABORT];
                     let _ = self
                         .send(
@@ -342,10 +342,7 @@ impl<C: DeviceIo> Ota<C> {
             bail!("OTA update of {ieee} failed with reason: {end_status:#04x}");
         }
         let (tx, announced) = oneshot::channel();
-        self.announce
-            .lock()
-            .expect("poisoned")
-            .insert(ieee.to_string(), tx);
+        self.announce.lock().insert(ieee.to_string(), tx);
         self.send(
             &target.dev,
             end.endpoint,
@@ -369,7 +366,7 @@ impl<C: DeviceIo> Ota<C> {
                 "Timed out waiting for device announce for {ieee}, OTA update considered finished."
             );
         }
-        self.announce.lock().expect("poisoned").remove(ieee);
+        self.announce.lock().remove(ieee);
         let to = Current {
             file_version: image.file_version,
             image_type: image.image_type,

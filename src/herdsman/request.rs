@@ -1,8 +1,8 @@
 //! Request / response correlation: ZDO and ZCL requests are matched to their responses by
 //! (network address, [cluster,] sequence number).
 
+use parking_lot::Mutex;
 use std::collections::HashMap;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::time::Duration;
 
@@ -77,10 +77,7 @@ impl Requests {
         specific: Option<(u16, u8)>,
     ) -> oneshot::Receiver<Response> {
         let (tx, rx) = oneshot::channel();
-        self.pending
-            .lock()
-            .expect("poisoned")
-            .insert(key, Waiter { tx, specific });
+        self.pending.lock().insert(key, Waiter { tx, specific });
         rx
     }
 
@@ -91,7 +88,7 @@ impl Requests {
         what: &str,
     ) -> Result<Response> {
         let result = tokio::time::timeout(self.timeout, rx).await;
-        self.pending.lock().expect("poisoned").remove(&key);
+        self.pending.lock().remove(&key);
         match result {
             Ok(Ok(r)) => Ok(r),
             Ok(Err(_)) => bail!("{what}: request cancelled"),
@@ -100,7 +97,7 @@ impl Requests {
     }
 
     fn resolve(&self, key: &PendingKey, response: Response) -> bool {
-        match self.pending.lock().expect("poisoned").remove(key) {
+        match self.pending.lock().remove(key) {
             Some(w) => w.tx.send(response).is_ok(),
             None => false,
         }
@@ -124,7 +121,6 @@ impl Requests {
             let expected = self
                 .pending
                 .lock()
-                .expect("poisoned")
                 .get(&key)
                 .is_some_and(|w| w.specific == Some((cluster, h.command)));
             return expected && self.resolve(&key, Response::Zcl(frame.clone()));
@@ -398,7 +394,7 @@ mod tests {
         assert!(!r.resolve_zcl(0x4321, 6, &read_rsp(7)), "other device");
         assert!(r.resolve_zcl(0x1234, 6, &read_rsp(7)));
         assert!(matches!(r.wait(key, rx, "read").await, Ok(Response::Zcl(f)) if f.header.seq == 7));
-        assert!(r.pending.lock().unwrap().is_empty());
+        assert!(r.pending.lock().is_empty());
 
         let key = PendingKey::Zdo {
             nwk: 0x1234,
@@ -421,7 +417,7 @@ mod tests {
         let rx = r.register(key.clone());
         let e = r.wait(key, rx, "ZCL genBasic to 0x0001").await.unwrap_err();
         assert!(e.to_string().contains("timeout"), "{e}");
-        assert!(r.pending.lock().unwrap().is_empty());
+        assert!(r.pending.lock().is_empty());
         assert!(
             !r.resolve_zcl(1, 6, &read_rsp(1)),
             "late response is ignored"

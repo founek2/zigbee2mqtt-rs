@@ -10,6 +10,8 @@ The main concern when porting Z2M to Rust is losing the power of dynamic device 
   software flow control. Tested on hardware with EmberZNet 7.4.1 (EZSP v13) and 8.0.2 (EZSP v14).
 - Texas Instruments Z-Stack 3.x.0 / 3.0.x, e.g. CC2652P / CC2652R / CC1352P (Sonoff ZBDongle-P, SMLIGHT,
   Electrolama): `serial.adapter: zstack`. Not yet tested on hardware, see the known gaps below.
+- Network attached adapters and ser2net: `serial.port: tcp://<host>:<port>` like zigbee2mqtt (both adapters,
+  tested against the simulator only; `baudrate` / `rtscts` do not apply).
 
 
 ## Zigbee2mqtt compatibility
@@ -189,6 +191,7 @@ the existing network on the dongle.
 | `src/adapter/mod.rs`               | `Adapter` trait (send unicast / ZDO broadcast, permit join, backup) and `serial.adapter` dispatch                                                                                                    |
 | `src/adapter/ezsp/`                | EmberZNet: serial (SW flow control) → `rsezsp`; herdsman init sequence, network resume/leave/restore/form, actor task                                                                                |
 | `src/adapter/znp/`                 | Z-Stack: `zigbee-znp` client; herdsman adapter manager (startup strategy, commissioning, NV restore, NIB), AF / ZDO messaging                                                                        |
+| `src/adapter/port.rs`              | The adapter's byte stream: serial port or `tcp://` connection                                                                                                                                        |
 | `src/adapter/backup.rs`            | `coordinator_backup.json` (zigpy open coordinator backup format, EmberZNet and Z-Stack metadata)                                                                                                     |
 | `src/protocol/`                    | Pure codecs: ZCL (frame, data types, Lumi struct, cluster table subset), ZDO, genOta ids                                                                                                             |
 | `src/herdsman/`                    | Controller: request/response correlation, join/announce/leave, interview, IAS enrollment, configure, polls, converter dispatch, state cache; emits `ControllerEvent`s                                |

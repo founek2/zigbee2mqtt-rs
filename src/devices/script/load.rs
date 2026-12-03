@@ -29,10 +29,10 @@ pub fn load_source(
     label: &str,
     text: &str,
 ) -> Result<Vec<Definition>> {
-    collector.lock().expect("poisoned").clear();
+    collector.lock().clear();
     let ast = engine.compile(text).map_err(|e| anyhow!("{label}: {e}"))?;
     engine.run_ast(&ast).map_err(|e| anyhow!("{label}: {e}"))?;
-    let raw = std::mem::take(&mut *collector.lock().expect("poisoned"));
+    let raw = std::mem::take(&mut *collector.lock());
     // script converters only need the functions (closures are anonymous functions); the top
     // level code, e.g. the large `device(#{..})` literal, is not kept
     let ast = Arc::new(ast.clone_functions_only());

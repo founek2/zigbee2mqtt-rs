@@ -16,9 +16,10 @@ mod index;
 mod request;
 mod session;
 
+use parking_lot::Mutex;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::{Context, Result, anyhow, bail};
@@ -80,17 +81,9 @@ struct Busy<'a, C: DeviceIo> {
 
 impl<C: DeviceIo> Drop for Busy<'_, C> {
     fn drop(&mut self) {
-        self.ota
-            .in_progress
-            .lock()
-            .expect("poisoned")
-            .remove(&self.ieee);
-        self.ota
-            .waiters
-            .lock()
-            .expect("poisoned")
-            .remove(&self.ieee);
-        self.ota.abort.lock().expect("poisoned").remove(&self.ieee);
+        self.ota.in_progress.lock().remove(&self.ieee);
+        self.ota.waiters.lock().remove(&self.ieee);
+        self.ota.abort.lock().remove(&self.ieee);
     }
 }
 
@@ -171,19 +164,11 @@ impl<C: DeviceIo> Ota<C> {
     }
 
     fn busy(&self, ieee: &str) -> Option<(Busy<'_, C>, mpsc::UnboundedReceiver<OtaFrame>)> {
-        if !self
-            .in_progress
-            .lock()
-            .expect("poisoned")
-            .insert(ieee.to_string())
-        {
+        if !self.in_progress.lock().insert(ieee.to_string()) {
             return None;
         }
         let (tx, rx) = mpsc::unbounded_channel();
-        self.waiters
-            .lock()
-            .expect("poisoned")
-            .insert(ieee.to_string(), tx);
+        self.waiters.lock().insert(ieee.to_string(), tx);
         Some((
             Busy {
                 ota: self,
@@ -194,7 +179,7 @@ impl<C: DeviceIo> Ota<C> {
     }
 
     pub fn in_progress(&self, ieee: &str) -> bool {
-        self.in_progress.lock().expect("poisoned").contains(ieee)
+        self.in_progress.lock().contains(ieee)
     }
 
     async fn send(
@@ -218,7 +203,7 @@ impl<C: DeviceIo> Ota<C> {
 
     /// Called for every genOta command a device sends (client -> server).
     fn on_device_command(self: &Arc<Self>, ieee: &str, frame: OtaFrame) {
-        if let Some(tx) = self.waiters.lock().expect("poisoned").get(ieee) {
+        if let Some(tx) = self.waiters.lock().get(ieee) {
             let _ = tx.send(frame);
             return;
         }
@@ -234,7 +219,7 @@ impl<C: DeviceIo> Ota<C> {
 
     /// Called on a device announce (end of an update).
     fn on_announce(&self, ieee: &str) {
-        if let Some(tx) = self.announce.lock().expect("poisoned").remove(ieee) {
+        if let Some(tx) = self.announce.lock().remove(ieee) {
             let _ = tx.send(());
         }
     }
@@ -262,14 +247,10 @@ impl<C: DeviceIo> Ota<C> {
                 let due = self
                     .last_checked
                     .lock()
-                    .expect("poisoned")
                     .get(ieee)
                     .is_none_or(|t| (now_ms() - t) as f64 > interval_ms);
                 if due {
-                    self.last_checked
-                        .lock()
-                        .expect("poisoned")
-                        .insert(ieee.to_string(), now_ms());
+                    self.last_checked.lock().insert(ieee.to_string(), now_ms());
                     match Current::parse(&frame.payload) {
                         Ok(current) => match self
                             .check_current(&Source::default(), &current, &dev, extra)

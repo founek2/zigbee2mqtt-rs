@@ -249,8 +249,9 @@ pub(super) async fn forward(cb: Callback, events: &mpsc::Sender<AdapterEvent>) {
 
 #[cfg(test)]
 mod tests {
+    use parking_lot::Mutex;
+    use std::sync::Arc;
     use std::sync::atomic::AtomicUsize;
-    use std::sync::{Arc, Mutex};
 
     use rsezsp::ash::{AshFrame, encode};
     use rsezsp::transport::TransportError;
@@ -266,7 +267,7 @@ mod tests {
 
     impl Transport for ChannelTransport {
         async fn write(&mut self, data: &[u8]) -> Result<(), TransportError> {
-            self.written.lock().unwrap().extend_from_slice(data);
+            self.written.lock().extend_from_slice(data);
             Ok(())
         }
 
@@ -341,7 +342,7 @@ mod tests {
     async fn a_callback_wakes_the_idle_actor_and_is_acknowledged() {
         let mut r = running().await;
         tokio::time::sleep(Duration::from_millis(50)).await;
-        let before = r.written.lock().unwrap().len();
+        let before = r.written.lock().len();
         // stackStatusHandler(EMBER_NETWORK_DOWN)
         r.to_ncp
             .send(ash_data(2, 2, vec![0x40, 0x90, 0x01, 0x19, 0x00, 0x91]))
@@ -352,7 +353,7 @@ mod tests {
             .expect("open");
         assert!(matches!(event, AdapterEvent::NetworkDown), "{event:?}");
         assert!(
-            r.written.lock().unwrap().len() > before,
+            r.written.lock().len() > before,
             "the frame must be acknowledged"
         );
     }

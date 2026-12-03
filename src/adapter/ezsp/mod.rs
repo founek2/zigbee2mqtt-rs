@@ -84,7 +84,7 @@ impl EzspAdapter {
         network: NetworkSettings,
         backup_path: &Path,
     ) -> Result<(Self, mpsc::Receiver<AdapterEvent>)> {
-        let transport = StreamTransport::open_serial(port, baudrate, rtscts)?;
+        let transport = StreamTransport::open(port, baudrate, rtscts).await?;
         Self::start_with(transport, port, network, backup_path).await
     }
 

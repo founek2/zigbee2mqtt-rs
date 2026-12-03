@@ -25,10 +25,11 @@ mod state;
 
 pub use state::adjust_message;
 
+use parking_lot::{Mutex, MutexGuard};
 use std::collections::hash_map::DefaultHasher;
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::Arc;
 use std::time::Duration;
 
 use tokio::sync::{broadcast, mpsc};
@@ -219,7 +220,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
     }
 
     fn lock(&self) -> MutexGuard<'_, HashMap<String, Discovered>> {
-        self.discovered.lock().expect("poisoned")
+        self.discovered.lock()
     }
 
     fn on_event(self: &Arc<Self>, event: ControllerEvent) {

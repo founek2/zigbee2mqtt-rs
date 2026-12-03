@@ -284,7 +284,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
         config: &Config,
     ) -> Option<Vec<String>> {
         let unique_id = unique_id(options, config, &self.options.base_topic);
-        let mut lookup = self.group_members.lock().expect("poisoned");
+        let mut lookup = self.group_members.lock();
         match entity {
             Entity::Device(ieee) => {
                 let endpoint = config.endpoint.as_ref()?;
