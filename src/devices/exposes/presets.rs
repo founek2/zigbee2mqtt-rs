@@ -336,6 +336,28 @@ pub fn occupancy_timeout() -> Expose {
         )
 }
 
+/// `presets.light_color_options()`
+pub fn light_color_options() -> Expose {
+    Expose::composite("color_options", "color_options", access::ALL)
+        .with_description("Advanced color behavior")
+        .with_feature(
+            Expose::binary("execute_if_off", access::SET, json!(true), json!(false))
+                .with_description(
+                    "Controls whether color and color temperature can be set while light is off",
+                ),
+        )
+        .with_category("config")
+}
+
+/// `options.vibration_timeout()`
+pub fn vibration_timeout() -> Expose {
+    Expose::numeric("vibration_timeout", access::SET)
+        .with_value_min(json!(0))
+        .with_description(
+            "Time in seconds after which vibration is cleared after detecting it (default 90 seconds).",
+        )
+}
+
 /// `options.occupancy_timeout_2()`
 pub fn occupancy_timeout_2() -> Expose {
     Expose::numeric("occupancy_timeout", access::SET)

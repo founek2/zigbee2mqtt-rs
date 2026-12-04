@@ -168,11 +168,6 @@ pub(super) fn register_light(engine: &mut Engine) {
             })
         },
     );
-    // m.skipDefaultResponse()
-    engine.register_fn("skip_default_response", || Extend {
-        skip_default_response: true,
-        ..Default::default()
-    });
     engine.register_fn("custom_local_temperature_calibration_range", |_: Map| {
         extends::custom_local_temperature_calibration_range()
     });

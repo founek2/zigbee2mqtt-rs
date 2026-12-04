@@ -31,9 +31,14 @@ fn option(meta: &Meta, key: &str) -> bool {
     meta.options.get(key).is_some_and(js::truthy)
 }
 
+/// The `invert_cover` option (`presets::invert_cover`).
+pub fn invert_cover(meta: &Meta) -> bool {
+    option(meta, "invert_cover")
+}
+
 /// `invert_cover` XOR `meta.coverInverted`
 fn inverted(cm: CoverMeta, meta: &Meta) -> bool {
-    cm.inverted != option(meta, "invert_cover")
+    cm.inverted != invert_cover(meta)
 }
 
 /// `fz.cover_position_tilt`: Zigbee reports 0 for open; zigbee2mqtt publishes 100 for open

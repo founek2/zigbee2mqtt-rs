@@ -9,8 +9,10 @@ use serde_json::{Value as Json, json};
 
 use crate::devices::action::DeviceActions;
 use crate::devices::converters::command;
-use crate::devices::exposes::{Expose, access};
-use crate::devices::light::{LightArgs, NoOffTransition, light, transition, tz_via_color};
+use crate::devices::exposes::{Expose, access, presets};
+use crate::devices::light::{
+    LightArgs, NoOffTransition, light, on_level, transition, tz_via_color,
+};
 use crate::devices::{
     Action, EventHook, Extend, Meta, NativeSet, Restore, SetImpl, ToZigbee, ZclAction,
 };
@@ -42,7 +44,7 @@ pub fn ikea_light(args: &LightArgs, via_color: bool) -> Extend {
         }
     }
     if args.color_temp.is_some() || args.color.is_some() {
-        ext.exposes.push(light_color_options());
+        ext.exposes.push(presets::light_color_options());
         // all IKEA white spectrum / color lights are affected by the freezing bug (2025-04)
         for tz in &mut ext.to_zigbee {
             unfreeze_support(tz);
@@ -51,19 +53,6 @@ pub fn ikea_light(args: &LightArgs, via_color: bool) -> Extend {
     ext.on_event
         .push(EventHook::on_announce(vec![bulb_on_announce()]));
     ext
-}
-
-/// `presets.light_color_options()`
-fn light_color_options() -> Expose {
-    Expose::composite("color_options", "color_options", access::ALL)
-        .with_description("Advanced color behavior")
-        .with_feature(
-            Expose::binary("execute_if_off", access::SET, json!(true), json!(false))
-                .with_description(
-                    "Controls whether color and color temperature can be set while light is off",
-                ),
-        )
-        .with_category("config")
 }
 
 /// `options.unfreeze_support()`
@@ -190,21 +179,10 @@ fn bulb_on_announce() -> Action {
     })))
 }
 
-/// `on_level` as written: `"previous"` is 255, otherwise `Number(..)` clamped to 1..254 (255
-/// itself is kept); a NaN is written as 0 and a fraction truncated like a JavaScript buffer.
-fn on_level_raw(on_level: &Json) -> u32 {
-    let level = match on_level.as_str() {
-        Some(s) if s.eq_ignore_ascii_case("previous") => 255.0,
-        _ => js::number(on_level),
-    };
-    let level = if level > 255.0 {
-        254.0
-    } else if level < 1.0 {
-        1.0
-    } else {
-        level
-    };
-    js::to_uint32(level) & 0xff
+/// `on_level` as written: [`on_level`]'s clamping, a NaN written as 0 and a fraction truncated
+/// like a JavaScript buffer.
+fn on_level_raw(level: &Json) -> u32 {
+    js::to_uint32(on_level(level)) & 0xff
 }
 
 #[cfg(test)]

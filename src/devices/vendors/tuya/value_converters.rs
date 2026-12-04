@@ -7,10 +7,10 @@ use super::decoders::{
     circuit_breaker_faults, cycle_schedule, inching_from, inching_to, on_off_with_zeros,
     phase_variant2, phase_variant4,
 };
-use super::invert_cover;
 use super::thermostat_values::{ModeMap, schedule_from, schedule_to, system_mode_and_preset_from};
 use super::thresholds::Thresholds;
 use crate::devices::Meta;
+use crate::devices::extends::invert_cover;
 use crate::devices::light::map_number_range;
 use crate::devices::number::number_json;
 use crate::devices::utils::get_from_lookup;

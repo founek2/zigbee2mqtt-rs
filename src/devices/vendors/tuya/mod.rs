@@ -377,10 +377,3 @@ pub fn fz_on_off_action() -> FromZigbee {
         }),
     )
 }
-
-/// The `invert_cover` option.
-fn invert_cover(meta: &Meta) -> bool {
-    meta.options
-        .get("invert_cover")
-        .is_some_and(crate::js::truthy)
-}

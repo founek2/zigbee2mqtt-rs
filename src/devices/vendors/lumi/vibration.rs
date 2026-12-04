@@ -5,8 +5,8 @@ use std::sync::Arc;
 use serde_json::{Value as Json, json};
 
 use super::MANUFACTURER_CODE;
-use crate::devices::converters::{fz, publish_after};
-use crate::devices::exposes::{Expose, access, presets};
+use crate::devices::converters::{clear_after, fz, option_number};
+use crate::devices::exposes::{Expose, presets};
 use crate::devices::utils::{assert_number, calibrate_and_precision_round, get_from_lookup};
 use crate::devices::{
     Action, Extend, MessageType, Meta, Payload, RespondImpl, Responder, SetImpl, SetResult,
@@ -18,11 +18,7 @@ const TYPES: [MessageType; 2] = [MessageType::AttributeReport, MessageType::Read
 
 fn options() -> Vec<Expose> {
     vec![
-        Expose::numeric("vibration_timeout", access::SET)
-            .with_value_min(json!(0))
-            .with_description(
-                "Time in seconds after which vibration is cleared after detecting it (default 90 seconds).",
-            ),
+        presets::vibration_timeout(),
         presets::calibration("x", "absolute"),
         presets::calibration("y", "absolute"),
         presets::calibration("z", "absolute"),
@@ -126,17 +122,8 @@ pub fn vibration_analog() -> Extend {
             if truthy(&msg.data, "85").map(js::number) != Some(1.0) {
                 return vec![];
             }
-            let timeout = meta
-                .options
-                .get("vibration_timeout")
-                .filter(|v| !v.is_null())
-                .map_or(90.0, js::number);
-            let payload = Payload::from_iter([("vibration".into(), json!(false))]);
-            publish_after(
-                format!("vibration_timer_{}", msg.endpoint),
-                timeout,
-                payload,
-            )
+            let timeout = option_number(meta, "vibration_timeout").unwrap_or(90.0);
+            clear_after("vibration", msg.endpoint, timeout)
         })),
     };
     Extend {

@@ -127,12 +127,12 @@ impl EndpointRecord {
         }
     }
 
-    /// Records a binding, or forgets it with `unbind`.
     /// `endpoint.binds.some((b) => b.cluster.ID === cluster)`: bound to any target.
     pub fn is_bound(&self, cluster: u16) -> bool {
         self.binds.iter().any(|b| b.cluster == cluster)
     }
 
+    /// Records a binding, or forgets it with `unbind`.
     pub fn record_bind(&mut self, record: BindRecord, unbind: bool) {
         self.binds.retain(|b| *b != record);
         if !unbind {

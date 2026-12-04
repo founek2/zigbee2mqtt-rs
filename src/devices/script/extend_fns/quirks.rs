@@ -1,4 +1,4 @@
-//! Power source and check-in quirks, custom clusters.
+//! Power source, check-in and default response quirks, custom clusters.
 
 use rhai::{Engine, Map};
 
@@ -8,8 +8,13 @@ use crate::devices::script::RhaiResult;
 use crate::devices::script::convert::opt_u16;
 use crate::protocol::zcl;
 
-/// Power source and check-in interval quirks.
+/// Power source, check-in interval and default response quirks.
 pub(super) fn register_quirks(engine: &mut Engine) {
+    // m.skipDefaultResponse()
+    engine.register_fn("skip_default_response", || Extend {
+        skip_default_response: true,
+        ..Default::default()
+    });
     engine.register_fn("force_power_source", |p: &str| {
         extends::force_power_source(p)
     });

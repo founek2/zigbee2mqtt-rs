@@ -11,6 +11,7 @@ mod tz;
 pub(crate) use color::{Color, Rgb, Xy};
 pub use color::{color_temp_range, map_number_range, sync_color_state};
 pub(crate) use fz::fz_brightness as fz_level_brightness;
+pub(crate) use level_config::on_level;
 pub(crate) use tz::{ignore as tz_ignore, tz_color, tz_color_via_color as tz_via_color, tz_effect};
 pub use tz::{tz_brightness_move, tz_light_onoff_brightness, tz_light_onoff_brightness_when};
 
@@ -109,7 +110,8 @@ pub(crate) fn transition(meta: &Meta) -> Result<(u16, bool)> {
     Ok((0, false))
 }
 
-/// `Zcl.ManufacturerCode.IKEA_OF_SWEDEN`
+/// `Zcl.ManufacturerCode.IKEA_OF_SWEDEN`. A vendor in the generic light code on purpose:
+/// herdsman's generic `utils.getTransition` checks for IKEA itself, for every light.
 pub(crate) const IKEA: u16 = 0x117c;
 
 /// `utils.getTransition(entity, "brightness", meta)`: IKEA lights skip the brightness when it is

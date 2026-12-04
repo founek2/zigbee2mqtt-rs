@@ -8,9 +8,10 @@ use anyhow::{Result, bail};
 use serde_json::{Value as Json, json};
 
 use super::datapoints::{data_value, send_datapoint};
-use super::{CLUSTER, dp_type, invert_cover};
+use super::{CLUSTER, dp_type};
 use crate::devices::converters::{fz, publish_after};
 use crate::devices::exposes::presets;
+use crate::devices::extends::invert_cover;
 use crate::devices::utils::assert_string;
 use crate::devices::{
     Action, Extend, Meta, Payload, RespondImpl, Responder, SetImpl, SetResult, ToZigbee,

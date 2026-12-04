@@ -132,6 +132,19 @@ fn ias_occupancy_alarm_1_with_timeout_clears() {
     );
     let off = data(json!({"occupancy_timeout": 0}));
     assert!(timers(&reg.respond(&def, &notification, &meta(&reg, &def, &dev, &off))).is_empty());
+    // `options.occupancy_timeout != null ? Number(options.occupancy_timeout) : 90`
+    for (option, ms) in [
+        (json!(null), 90_000),
+        (json!("30"), 30_000),
+        (json!("0x10"), 16_000),
+    ] {
+        let options = data(json!({ "occupancy_timeout": option }));
+        assert_eq!(
+            timers(&reg.respond(&def, &notification, &meta(&reg, &def, &dev, &options))),
+            [("occupancy_timer_1", ms)],
+            "{option}"
+        );
+    }
 }
 
 #[test]

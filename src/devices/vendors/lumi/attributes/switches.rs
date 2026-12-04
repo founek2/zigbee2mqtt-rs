@@ -40,7 +40,7 @@ pub(super) fn switch_keys(cx: &Cx, k: u32, v: &Json, p: &mut Payload) -> Result<
         // aqara z1 lock relay
         645 => flag(p, "lock_relay"),
         1028 => {
-            let table = if cx.meta.options.get("invert_cover").is_some_and(js::truthy) {
+            let table = if crate::devices::extends::invert_cover(cx.meta) {
                 names(&[(0, "stopped"), (1, "closing"), (2, "opening")])
             } else {
                 names(&[(0, "stopped"), (1, "opening"), (2, "closing")])

@@ -140,7 +140,6 @@ pub(crate) fn determine_endpoint(meta: &Meta, cluster: u16) -> Option<u8> {
         .or_else(|| eps.first().copied())
 }
 
-/// `tz.electrical_measurement_power` (get only): `activePower`.
 /// A getter reading `attributes` of `cluster` from the entity for `key` (`tz.metering_power`,
 /// `tz.battery_percentage_remaining`, ...).
 pub fn tz_read(key: &str, cluster: &'static str, attributes: &'static [&'static str]) -> ToZigbee {
@@ -153,6 +152,7 @@ pub fn tz_read(key: &str, cluster: &'static str, attributes: &'static [&'static 
     }
 }
 
+/// `tz.electrical_measurement_power` (get only): `activePower`.
 pub fn tz_electrical_measurement_power() -> ToZigbee {
     ToZigbee {
         keys: vec!["power".into()],

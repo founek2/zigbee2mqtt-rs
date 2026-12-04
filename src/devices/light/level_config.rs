@@ -96,6 +96,12 @@ fn level(v: &Json, minimum: bool, low: f64, below: f64) -> f64 {
     }
 }
 
+/// `on_level` as `tz.level_config` (and IKEA's `bulbOnEvent`) writes it: `previous` is 255,
+/// otherwise clamped to `[1, 254]`.
+pub(crate) fn on_level(v: &Json) -> f64 {
+    level(v, false, 1.0, 1.0)
+}
+
 fn level_config_set(key: &str, value: &Json) -> Result<SetResult> {
     let parsed;
     let value = match value {
@@ -143,7 +149,7 @@ fn level_config_set(key: &str, value: &Json) -> Result<SetResult> {
         put("startUpCurrentLevel", l, "current_level_startup", published);
     }
     if let Some(l) = given("on_level") {
-        let l = level(l, false, 1.0, 1.0);
+        let l = on_level(l);
         put("onLevel", l, "on_level", preset(l, 255.0, "previous", l));
     }
     if let Some(x) = given("execute_if_off") {

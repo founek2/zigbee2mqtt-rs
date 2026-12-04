@@ -3,36 +3,39 @@
 
 use std::sync::Arc;
 
-use serde_json::{Value as Json, json};
+use serde_json::json;
 
 use crate::devices::converters::{fz, num};
 use crate::devices::exposes::presets;
 use crate::devices::{Action, Extend, Meta, Payload, REPORT, RespondImpl, Responder};
 use crate::js;
 
-/// `Number(value)` of an option: a number, or a numeric string.
+/// `options[key] != null ? Number(options[key]) : ..`: `None` when unset or `null`, otherwise
+/// JavaScript's `Number` (NaN for a value that isn't numeric).
 pub(crate) fn option_number(meta: &Meta, key: &str) -> Option<f64> {
-    match meta.options.get(key)? {
-        Json::Number(n) => n.as_f64(),
-        Json::String(s) if s.trim().is_empty() => Some(0.0),
-        Json::String(s) => s.trim().parse().ok(),
-        Json::Bool(b) => Some(f64::from(u8::from(*b))),
-        _ => None,
-    }
+    meta.options
+        .get(key)
+        .filter(|v| !v.is_null())
+        .map(js::number)
 }
 
 /// The timers of a detected occupancy on `endpoint`: `{occupancy: false}` after `timeout_secs`
 /// (none for 0), restarting `no_occupancy_since` when that option is set.
 pub(crate) fn occupancy_timers(meta: &Meta, endpoint: u8, timeout_secs: f64) -> Vec<Action> {
-    let mut actions = occupancy_timeout(endpoint, timeout_secs);
+    let mut actions = clear_after("occupancy", endpoint, timeout_secs);
     actions.extend(no_occupancy_since(meta, endpoint, true));
     actions
 }
 
-/// `{occupancy: false}` after `timeout_secs` (cancelling the running one; none for 0).
-fn occupancy_timeout(endpoint: u8, timeout_secs: f64) -> Vec<Action> {
-    let payload = Payload::from_iter([("occupancy".into(), json!(false))]);
-    publish_after(format!("occupancy_timer_{endpoint}"), timeout_secs, payload)
+/// `{<property>: false}` after `timeout_secs` under the timer `<property>_timer_<endpoint>`
+/// (cancelling the running one; none for 0).
+pub(crate) fn clear_after(property: &str, endpoint: u8, timeout_secs: f64) -> Vec<Action> {
+    let payload = Payload::from_iter([(property.into(), json!(false))]);
+    publish_after(
+        format!("{property}_timer_{endpoint}"),
+        timeout_secs,
+        payload,
+    )
 }
 
 /// Publishes `payload` after `timeout_secs`, cancelling the timer running under `key` (only
@@ -140,27 +143,6 @@ pub fn fz_occupancy() -> Extend {
         respond: RespondImpl::Native(Arc::new(move |msg, meta| {
             occupied(&msg.data)
                 .map_or_else(Vec::new, |o| no_occupancy_since(meta, msg.endpoint, !o))
-        })),
-    };
-    Extend {
-        from_zigbee: vec![from_zigbee],
-        responders: vec![responder],
-        ..Default::default()
-    }
-}
-
-/// `fz.ias_occupancy_alarm_1_with_timeout`: `fz.ias_occupancy_alarm_1` plus
-/// `{occupancy: false}` after the `occupancy_timeout` option (default 90 s) from every message.
-pub fn ias_occupancy_alarm_1_with_timeout() -> Extend {
-    let types = crate::devices::command_types(["statusChangeNotification"]).to_vec();
-    let mut from_zigbee = super::fz_ias_alarm_1("occupancy", false, false);
-    from_zigbee.options = vec![presets::occupancy_timeout()];
-    let responder = Responder {
-        cluster: "ssIasZone".into(),
-        types,
-        respond: RespondImpl::Native(Arc::new(|msg, meta| {
-            let timeout = option_number(meta, "occupancy_timeout").unwrap_or(90.0);
-            occupancy_timeout(msg.endpoint, timeout)
         })),
     };
     Extend {

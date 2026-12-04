@@ -17,11 +17,12 @@ pub use fz::{
 };
 pub use ias::{
     LEGACY_IAS, fz_ias_alarm_1, fz_ias_alarm_1_report, fz_ias_enroll, fz_ias_zone,
-    ias_ace_occupancy_with_timeout, ias_vibration_alarm_1_with_timeout,
+    ias_ace_occupancy_with_timeout, ias_occupancy_alarm_1_with_timeout,
+    ias_vibration_alarm_1_with_timeout,
 };
 pub use legacy::{fz_command_move_to_color_temp, fz_ias_smoke_alarm_1, fz_identify};
-pub use occupancy::{fz_occupancy, ias_occupancy_alarm_1_with_timeout, occupancy_with_timeout};
-pub(crate) use occupancy::{occupancy_timers, option_number, publish_after};
+pub(crate) use occupancy::{clear_after, occupancy_timers, option_number, publish_after};
+pub use occupancy::{fz_occupancy, occupancy_with_timeout};
 pub use tz::{
     on_off_set, tz_electrical_measurement_power, tz_on_off, tz_power_on_behavior, tz_read,
 };

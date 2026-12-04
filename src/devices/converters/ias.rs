@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use serde_json::{Value as Json, json};
 
-use crate::devices::converters::{fz, num, option_number, publish_after};
-use crate::devices::exposes::{Expose, access, presets};
+use crate::devices::converters::{clear_after, fz, num, option_number};
+use crate::devices::exposes::{Expose, presets};
 use crate::devices::{
     Extend, FromZigbee, MessageType, Payload, REPORT, RespondImpl, Responder, command_types,
 };
@@ -191,31 +191,18 @@ pub fn fz_ias_enroll() -> FromZigbee {
     )
 }
 
-/// `options.vibration_timeout()`
-fn vibration_timeout() -> Expose {
-    Expose::numeric("vibration_timeout", access::SET)
-        .with_value_min(json!(0))
-        .with_description(
-            "Time in seconds after which vibration is cleared after detecting it (default 90 seconds).",
-        )
-}
-
-/// `fz.ias_vibration_alarm_1_with_timeout`: `fz.ias_vibration_alarm_1` plus
-/// `{vibration: false}` after the `vibration_timeout` option (default 90 s) from every message.
-pub fn ias_vibration_alarm_1_with_timeout() -> Extend {
-    let mut from_zigbee = fz_ias_alarm_1("vibration", false, false);
-    from_zigbee.options = vec![vibration_timeout()];
+/// `fz.ias_<property>_alarm_1_with_timeout`: `fz.ias_<property>_alarm_1` plus
+/// `{<property>: false}` after the `<property>_timeout` option (`timeout`, default 90 s) from
+/// every status change.
+fn ias_alarm_1_with_timeout(property: &'static str, timeout: Expose) -> Extend {
+    let mut from_zigbee = fz_ias_alarm_1(property, false, false);
+    from_zigbee.options = vec![timeout];
     let responder = Responder {
         cluster: "ssIasZone".into(),
         types: ZoneStatusSource::StatusChange.types(),
-        respond: RespondImpl::Native(Arc::new(|msg, meta| {
-            let timeout = option_number(meta, "vibration_timeout").unwrap_or(90.0);
-            let cleared = Payload::from_iter([("vibration".into(), json!(false))]);
-            publish_after(
-                format!("vibration_timer_{}", msg.endpoint),
-                timeout,
-                cleared,
-            )
+        respond: RespondImpl::Native(Arc::new(move |msg, meta| {
+            let timeout = option_number(meta, &format!("{property}_timeout")).unwrap_or(90.0);
+            clear_after(property, msg.endpoint, timeout)
         })),
     };
     Extend {
@@ -223,6 +210,16 @@ pub fn ias_vibration_alarm_1_with_timeout() -> Extend {
         responders: vec![responder],
         ..Default::default()
     }
+}
+
+/// `fz.ias_occupancy_alarm_1_with_timeout`
+pub fn ias_occupancy_alarm_1_with_timeout() -> Extend {
+    ias_alarm_1_with_timeout("occupancy", presets::occupancy_timeout())
+}
+
+/// `fz.ias_vibration_alarm_1_with_timeout`
+pub fn ias_vibration_alarm_1_with_timeout() -> Extend {
+    ias_alarm_1_with_timeout("vibration", presets::vibration_timeout())
 }
 
 /// `fz.ias_ace_occupancy_with_timeout`: a keypad's `getPanelStatus` command as a detected

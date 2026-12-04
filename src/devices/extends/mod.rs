@@ -26,8 +26,8 @@ pub use commands::{
 };
 pub use commands_color::{commands_color_ctrl, fz_color_command};
 pub use cover::{
-    CoverMeta, WindowCoveringArgs, fz_cover_position_tilt, tz_cover_mode, tz_cover_position_tilt,
-    tz_cover_state, window_covering,
+    CoverMeta, WindowCoveringArgs, fz_cover_position_tilt, invert_cover, tz_cover_mode,
+    tz_cover_position_tilt, tz_cover_state, window_covering,
 };
 pub use ias::ias_zone_alarm;
 pub use measurement::{
