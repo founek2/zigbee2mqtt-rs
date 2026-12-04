@@ -13,6 +13,7 @@ mod covers;
 mod extends;
 mod generate;
 mod ias;
+mod ikea;
 mod legacy;
 mod lidl;
 mod lights;

@@ -84,7 +84,7 @@ fn release(meta: &crate::devices::Meta) -> Option<Payload> {
 
 /// The hold timer fired: publish `hold`, remember when, and forget it after `expire_ms`.
 fn hold_fired(ieee: String, endpoint: u8, expire_ms: u64) -> Action {
-    Action::ForDevice(DeviceActions(Arc::new(move |_, store| {
+    Action::ForDevice(DeviceActions(Arc::new(move |_, store, _| {
         store.with(&ieee, STORE, |s: &mut Press| {
             s.timer = false;
             s.hold = Some(now_ms());
@@ -96,7 +96,7 @@ fn hold_fired(ieee: String, endpoint: u8, expire_ms: u64) -> Action {
                 key: expire_key(endpoint),
                 ms: expire_ms,
                 action: Box::new(Action::ForDevice(DeviceActions(Arc::new(
-                    move |_, store| {
+                    move |_, store, _| {
                         store.with(&forget, STORE, |s: &mut Press| s.hold = None);
                         vec![]
                     },

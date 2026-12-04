@@ -15,8 +15,8 @@ use crate::devices::converters::{command, on_off_set, read};
 use crate::devices::exposes::presets;
 use crate::devices::light::color::map_number_range;
 use crate::devices::light::{
-    LightMeta, MOVE_TO_LEVEL, MOVE_TO_LEVEL_WITH_ON_OFF, level_command, memory, state_str,
-    transition, with_options,
+    LightMeta, MOVE_TO_LEVEL, MOVE_TO_LEVEL_WITH_ON_OFF, brightness_transition, level_command,
+    memory, state_str, transition, with_options,
 };
 use crate::devices::utils;
 use crate::devices::{
@@ -26,7 +26,7 @@ use crate::devices::{
 /// `tz.light_onoff_brightness.convertSet`
 pub(super) fn onoff_brightness_set(lm: LightMeta, meta: &Meta) -> Result<SetResult> {
     let message = meta.message;
-    let (transtime, specified) = transition(meta)?;
+    let (transtime, specified) = brightness_transition(meta)?;
     let mut brightness = requested_brightness(message)?;
     let mut state = requested_state(message)?;
     if !matches!(state, Some(Some(_))) && brightness.is_none() {
@@ -69,7 +69,10 @@ pub(super) fn onoff_brightness_set(lm: LightMeta, meta: &Meta) -> Result<SetResu
         } else {
             None
         };
-        if brightness.is_some() && state_str(meta) == Some("OFF") && lm.no_off_transition_when_off {
+        if brightness.is_some()
+            && state_str(meta) == Some("OFF")
+            && lm.no_off_transition_when_off.applies(meta.device)
+        {
             brightness = None;
         }
         if state_brightness.is_some() && state_str(meta) == Some("ON") {
@@ -257,7 +260,7 @@ pub fn tz_light_onoff_brightness_when(
             if !transition_fix {
                 return onoff_brightness_set(lm, meta);
             }
-            let (time, _) = transition(meta)?;
+            let (time, _) = brightness_transition(meta)?;
             let mut seconds = f64::from(time) / 10.0;
             let mut message = meta.message.clone();
             if seconds == 0.0 {

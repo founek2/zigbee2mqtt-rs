@@ -591,7 +591,7 @@ async fn ias_enrollment_is_checked_and_repaired() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// `Action::RestoreBindings` (herdsman-converters `lumiOutageCountRestoreBindReporting`): the binds
+/// `Action::Restore` (herdsman-converters `lumiOutageCountRestoreBindReporting`): the binds
 /// and reportings recorded in the database are set up on the device again.
 #[tokio::test]
 async fn recorded_bindings_and_reportings_are_restored() {
@@ -648,9 +648,12 @@ async fn recorded_bindings_and_reportings_are_restored() {
     });
 
     let c = std::sync::Arc::new(c);
-    c.execute(&ieee, &crate::devices::Action::RestoreBindings)
-        .await
-        .unwrap();
+    c.execute(
+        &ieee,
+        &crate::devices::Action::Restore(crate::devices::Restore::BindingsAndReporting),
+    )
+    .await
+    .unwrap();
     let snapshot = sim.snapshot();
     assert!(bound(&snapshot), "{:?}", snapshot.bindings);
     assert!(reports(&snapshot), "{:?}", snapshot.reporting);

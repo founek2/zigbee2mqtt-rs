@@ -18,6 +18,7 @@ mod number;
 pub mod print;
 mod registry;
 mod script;
+pub(crate) mod semver;
 mod store;
 pub(crate) mod utils;
 pub mod validate;
@@ -25,7 +26,7 @@ mod vendors;
 
 pub use crate::protocol::zcl::{CustomAttribute, CustomCluster};
 pub use action::{
-    Action, BrightnessMove, ClusterSide, DeviceActions, DeviceCondition, EndpointSelector,
+    Action, BrightnessMove, ClusterSide, DeviceActions, DeviceCondition, EndpointSelector, Restore,
     ZclAction,
 };
 pub use definition::{

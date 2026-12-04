@@ -332,7 +332,7 @@ fn wxkg01lm_click_hold_release() {
     let Action::ForDevice(f) = action.as_ref() else {
         panic!("{action:?}")
     };
-    let fired = (f.0)(&dev, reg.store());
+    let fired = (f.0)(&dev, reg.store(), &Payload::new());
     assert_eq!(
         fired[0],
         Action::PublishState(data(json!({"action": "hold"})))

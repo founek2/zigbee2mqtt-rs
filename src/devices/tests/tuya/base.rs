@@ -159,7 +159,7 @@ fn tuya_firmware_id_from_app_version_and_mcu_version() {
     let mut dev = tuya_device("TS011F", "_TZ3000_2iiimqs9");
     dev.app_version = Some(70);
     assert_eq!(
-        field(&(step.0)(&dev, &DeviceStore::default())),
+        field(&(step.0)(&dev, &DeviceStore::default(), &Payload::new())),
         vec![
             ("swBuildId".to_string(), json!("1.0.6")),
             ("meta.hasCustomFirmwareId".to_string(), json!(true))
@@ -167,11 +167,11 @@ fn tuya_firmware_id_from_app_version_and_mcu_version() {
     );
     // a build ID of the device itself stays
     dev.sw_build_id = Some("0122052017".into());
-    assert!((step.0)(&dev, &DeviceStore::default()).is_empty());
+    assert!((step.0)(&dev, &DeviceStore::default(), &Payload::new()).is_empty());
     // ... unless it was set by tuyaFirmwareId before
     dev.meta.insert("hasCustomFirmwareId".into(), json!(true));
     assert_eq!(
-        field(&(step.0)(&dev, &DeviceStore::default()))[0].1,
+        field(&(step.0)(&dev, &DeviceStore::default(), &Payload::new()))[0].1,
         json!("1.0.6")
     );
 
@@ -188,7 +188,7 @@ fn tuya_firmware_id_from_app_version_and_mcu_version() {
         })
         .unwrap();
     assert!(matches!(
-        &(step.0)(&dev, &DeviceStore::default())[..],
+        &(step.0)(&dev, &DeviceStore::default(), &Payload::new())[..],
         [Action::Zcl(ZclAction::Command { cluster, command: 0x10, payload, .. })] if cluster == "manuSpecificTuya" && payload == &[2, 0]
     ));
     let state = Payload::new();

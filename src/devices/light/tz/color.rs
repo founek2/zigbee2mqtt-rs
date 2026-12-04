@@ -189,6 +189,53 @@ pub(crate) fn tz_color(lm: LightMeta, color: bool, color_temp: bool) -> ToZigbee
     }
 }
 
+/// `tz.light_color_and_colortemp_via_color` (`ikeaLight` with `colorTemp.viaColor`): the color
+/// temperature is sent as the XY color of the mireds.
+pub(crate) fn tz_color_via_color(lm: LightMeta) -> ToZigbee {
+    ToZigbee {
+        endpoints: None,
+        keys: ["color", "color_temp", "color_temp_percent"]
+            .map(String::from)
+            .to_vec(),
+        options: vec![presets::color_sync(), presets::transition()],
+        set: Some(SetImpl::Native(Arc::new(
+            move |key, value, meta| match key {
+                "color" => color_set(lm, value, meta),
+                _ => colortemp_via_color_set(value, meta),
+            },
+        ))),
+        get: Some(GetImpl::Native(Arc::new(move |_, meta| {
+            Ok(vec![read_owned(
+                "lightingColorCtrl",
+                color_attributes(lm, meta, &[]),
+            )])
+        }))),
+    }
+}
+
+/// `color_temp` / `color_temp_percent` as `moveToColor`; herdsman passes a percent unconverted.
+fn colortemp_via_color_set(value: &Json, meta: &Meta) -> Result<SetResult> {
+    let mireds = utils::assert_number(value, None)?;
+    // herdsman's `kelvinToXy[..]` lookup is undefined outside of its table
+    let Some(Xy(x, y)) = Xy::from_mireds(mireds) else {
+        bail!("Cannot read properties of undefined (reading 'x')");
+    };
+    let (transtime, _) = transition(meta)?;
+    let mut p = (map_number_range(x, 0.0, 1.0, 0.0, 65535.0, 0) as u16)
+        .to_le_bytes()
+        .to_vec();
+    p.extend_from_slice(&(map_number_range(y, 0.0, 1.0, 0.0, 65535.0, 0) as u16).to_le_bytes());
+    p.extend_from_slice(&transtime.to_le_bytes());
+    let new = Payload::from_iter([
+        ("color_mode".to_string(), json!("color_temp")),
+        ("color_temp".to_string(), value.clone()),
+    ]);
+    Ok(SetResult {
+        actions: vec![command("lightingColorCtrl", 0x07, with_options(p))],
+        state: sync_color_state(&new, meta.state, color_temp_range(meta), meta.options),
+    })
+}
+
 pub(crate) fn tz_color_mode() -> ToZigbee {
     ToZigbee {
         endpoints: None,

@@ -263,16 +263,16 @@ fn outage_count_restores_bindings() {
         panic!("{actions:?}")
     };
     assert_eq!(
-        (f.0)(&dev, reg.store()),
+        (f.0)(&dev, reg.store(), &Payload::new()),
         [
             Action::SetDeviceField {
                 field: "meta.outageCount".into(),
                 value: json!(2),
                 only_if: None
             },
-            Action::RestoreBindings
+            Action::Restore(Restore::BindingsAndReporting)
         ]
     );
     dev.meta.insert("outageCount".into(), json!(2));
-    assert!((f.0)(&dev, reg.store()).is_empty());
+    assert!((f.0)(&dev, reg.store(), &Payload::new()).is_empty());
 }

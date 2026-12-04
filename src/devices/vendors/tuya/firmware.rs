@@ -41,7 +41,7 @@ fn set_build_id(id: String) -> Vec<Action> {
 /// The `tuyaFirmwareId` configure step: TS0601 devices are asked for their MCU version (the
 /// reply is handled by [`mcu_version_responder`]), others get the decoded `appVersion`.
 pub(super) fn firmware_id() -> Action {
-    Action::ForDevice(DeviceActions(Arc::new(|dev, _| {
+    Action::ForDevice(DeviceActions(Arc::new(|dev, _, _| {
         if keeps_own_id(dev) {
             return vec![];
         }

@@ -10,7 +10,7 @@ use super::Controller;
 use super::request::ZclRequest;
 use crate::adapter::HA_PROFILE;
 use crate::database::{BindRecord, BindTarget, DeviceRecord, ReportingRecord};
-use crate::devices::{Action, Definition, ZclAction};
+use crate::devices::{Action, Definition, Restore, ZclAction};
 use crate::protocol::zcl::{self, cmd};
 use crate::protocol::zdo;
 use crate::types::Ieee;
@@ -99,12 +99,21 @@ impl Controller {
         Ok(())
     }
 
-    /// [`Action::RestoreBindings`]: binds and configures reporting again as recorded.
-    pub(super) async fn restore_bindings(self: &Arc<Self>, ieee: &str) -> Result<()> {
+    /// [`Action::Restore`]: binds (unless only reporting) and configures reporting again as
+    /// recorded.
+    pub(super) async fn restore_bindings(
+        self: &Arc<Self>,
+        ieee: &str,
+        what: Restore,
+    ) -> Result<()> {
         let dev = self.device_snapshot(ieee)?;
         for record in dev.endpoints.values() {
             let endpoint = record.ep_id;
-            for b in &record.binds {
+            let binds = match what {
+                Restore::BindingsAndReporting => record.binds.as_slice(),
+                Restore::Reporting => &[],
+            };
+            for b in binds {
                 let r = match &b.target {
                     BindTarget::Endpoint {
                         ieee: target,

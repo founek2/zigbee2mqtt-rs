@@ -67,7 +67,7 @@ pub(crate) fn light_args(
             )?),
             _ => None,
         },
-        no_off_transition_when_off: flag(m, "no_off_transition_when_off", false),
+        no_off_transition_when_off: flag(m, "no_off_transition_when_off", false).into(),
         endpoint_names: m.get("endpoint_names").map(strings),
         homeassistant: m.get("homeassistant").map(to_json),
         // `levelConfig: {features}` (all features without the list)
@@ -129,6 +129,13 @@ pub(super) fn register_light(engine: &mut Engine) {
             &light_args(&m, true, false)?,
         ))
     });
+    // ikea.ikeaLight: `color_temp: #{via_color: true}` besides the m.light arguments
+    engine.register_fn("ikea_light", |m: Map| -> RhaiResult<Extend> {
+        ikea_light(m)
+    });
+    engine.register_fn("ikea_light", || -> RhaiResult<Extend> {
+        ikea_light(Map::new())
+    });
     // `m.light()` without arguments, like `light()`
     type VendorLight = fn(&light::LightArgs) -> Extend;
     let vendor_lights: [(&str, VendorLight); 2] = [
@@ -181,6 +188,32 @@ pub(super) fn register_light(engine: &mut Engine) {
             endpoint_names: m.get("endpoint_names").map(strings),
         }))
     });
+}
+
+/// `ikeaLight(args)`: `colorTemp: true` is IKEA's range, no `levelConfig` IKEA's features.
+fn ikea_light(mut m: Map) -> RhaiResult<Extend> {
+    use crate::devices::vendors::ikea;
+    let via_color = match m.get("color_temp") {
+        Some(ct) if ct.is_map() => flag(&ct.clone().cast::<Map>(), "via_color", false),
+        _ => false,
+    };
+    if m.get("color_temp").and_then(|c| c.as_bool().ok()) == Some(true) {
+        let range: rhai::Array = ikea::DEFAULT_COLOR_TEMP_RANGE
+            .map(rhai::Dynamic::from)
+            .into();
+        let mut ct = Map::new();
+        ct.insert("range".into(), range.into());
+        m.insert("color_temp".into(), ct.into());
+    }
+    if !m.contains_key("level_config") {
+        let features: rhai::Array = ikea::DEFAULT_LEVEL_CONFIG
+            .map(|f| rhai::Dynamic::from(f.to_string()))
+            .into();
+        let mut level_config = Map::new();
+        level_config.insert("features".into(), features.into());
+        m.insert("level_config".into(), level_config.into());
+    }
+    Ok(ikea::ikea_light(&light_args(&m, true, false)?, via_color))
 }
 
 /// Definition meta of the cover converters (`cover_inverted`, `state_from_tilt`,

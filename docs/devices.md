@@ -928,6 +928,7 @@ hardware verification per model): edit that file and run
 | iHseno [_TZ3000_pgq7ormg](https://www.zigbee2mqtt.io/devices/_TZ3000_pgq7ormg.html) — 1 gang switch module | ✅ | no | 2026-11-30 |
 | iHseno [TS0601_human_presence](https://www.zigbee2mqtt.io/devices/TS0601_human_presence.html) — Human presence sensor | ✅ | no | 2026-11-30 |
 | iHseno [ZC-W1](https://www.zigbee2mqtt.io/devices/ZC-W1.html) — Temperature & humidity sensor | ✅ | no | 2026-12-04 |
+| IKEA [90504044](https://www.zigbee2mqtt.io/devices/90504044.html) — NYMANE pendant lamp | ✅ | no | 2026-12-04 |
 | IKEA [E160x/E170x/E190x](https://www.zigbee2mqtt.io/devices/E160x_E170x_E190x.html) — TRADFRI control outlet | ✅ | no | 2026-11-30 |
 | IKEA [E1836](https://www.zigbee2mqtt.io/devices/E1836.html) — ASKVADER on/off switch | ✅ | no | 2026-11-30 |
 | IKEA [E1842](https://www.zigbee2mqtt.io/devices/E1842.html) — KNYCKLAN electronic dishwasher shut-off unit | ✅ | no | 2026-11-30 |
@@ -937,10 +938,75 @@ hardware verification per model): edit that file and run
 | IKEA [E2435-NA](https://www.zigbee2mqtt.io/devices/E2435-NA.html) — TOFSMYGGA 2-gang outdoor plug (Matter) | ✅ | no | 2026-11-30 |
 | IKEA [E2435/E2491](https://www.zigbee2mqtt.io/devices/E2435_E2491.html) — TOFSMYGGA/GRILLPLATS smart plug (Matter) | ✅ | no | 2026-12-04 |
 | IKEA [E2499](https://www.zigbee2mqtt.io/devices/E2499.html) — VARMBLIXT table/wall lamp, color/white spectrum, 180 lm (Matter) | ✅ | no | 2026-11-30 |
+| IKEA [G2015](https://www.zigbee2mqtt.io/devices/G2015.html) — PILSKOTT floor lamp, warm white | ✅ | no | 2026-12-04 |
+| IKEA [ICPSHC24-10EU-IL-1/ICPSHC24-10EU-IL-2](https://www.zigbee2mqtt.io/devices/ICPSHC24-10EU-IL-1_ICPSHC24-10EU-IL-2.html) — TRADFRI LED driver, 10 w | ✅ | no | 2026-12-04 |
+| IKEA [ICPSHC24-30-IL44-1](https://www.zigbee2mqtt.io/devices/ICPSHC24-30-IL44-1.html) — SILVERGLANS LED driver, 30 w, IP44 | ✅ | no | 2026-12-04 |
+| IKEA [ICPSHC24-30EU-IL-1/ICPSHC24-10EU-IL-2](https://www.zigbee2mqtt.io/devices/ICPSHC24-30EU-IL-1_ICPSHC24-10EU-IL-2.html) — TRADFRI LED driver, 30 w | ✅ | no | 2026-12-04 |
 | IKEA [ICTC-G-1](https://www.zigbee2mqtt.io/devices/ICTC-G-1.html) — TRADFRI wireless dimmer | ✅ | no | 2026-11-30 |
 | IKEA [KAJPLATS_CWS](https://www.zigbee2mqtt.io/devices/KAJPLATS_CWS.html) — KAJPLATS bulb, color/white spectrum (Matter) | ✅ | no | 2026-12-04 |
 | IKEA [KAJPLATS_WS](https://www.zigbee2mqtt.io/devices/KAJPLATS_WS.html) — KAJPLATS bulb, white spectrum (Matter) | ✅ | no | 2026-12-04 |
 | IKEA [KAJPLATS_WS_clear](https://www.zigbee2mqtt.io/devices/KAJPLATS_WS_clear.html) — KAJPLATS bulb, white spectrum, clear (Matter) | ✅ | no | 2026-12-04 |
+| IKEA [L1527](https://www.zigbee2mqtt.io/devices/L1527.html) — FLOALT light panel, white spectrum, 30x30 cm | ✅ | no | 2026-12-04 |
+| IKEA [L1528](https://www.zigbee2mqtt.io/devices/L1528.html) — FLOALT light panel, white spectrum, 30x90 cm | ✅ | no | 2026-12-04 |
+| IKEA [L1529](https://www.zigbee2mqtt.io/devices/L1529.html) — FLOALT light panel, white spectrum, 60x60 cm | ✅ | no | 2026-12-04 |
+| IKEA [L1530](https://www.zigbee2mqtt.io/devices/L1530.html) — JORMLIEN door light panel, white spectrum, 40x80 cm | ✅ | no | 2026-12-04 |
+| IKEA [L1531](https://www.zigbee2mqtt.io/devices/L1531.html) — SURTE door light panel, white spectrum, 38x64 cm | ✅ | no | 2026-12-04 |
+| IKEA [L2112](https://www.zigbee2mqtt.io/devices/L2112.html) — ORMANAS LED strip | ✅ | no | 2026-12-04 |
+| IKEA [L2205](https://www.zigbee2mqtt.io/devices/L2205.html) — JETSTROM wall light panel, color/white spectrum, 30x30 cm | ✅ | no | 2026-12-04 |
+| IKEA [L2206](https://www.zigbee2mqtt.io/devices/L2206.html) — JETSTROM ceiling light panel, color/white spectrum, 30x30 cm | ✅ | no | 2026-12-04 |
+| IKEA [L2207](https://www.zigbee2mqtt.io/devices/L2207.html) — JETSTROM ceiling light panel, white spectrum, 60x60 cm | ✅ | no | 2026-12-04 |
+| IKEA [L2208](https://www.zigbee2mqtt.io/devices/L2208.html) — JETSTROM ceiling light panel, white spectrum, 100x40 cm | ✅ | no | 2026-12-04 |
+| IKEA [LED1536G5](https://www.zigbee2mqtt.io/devices/LED1536G5.html) — TRADFRI bulb E12/E14, white spectrum, globe, opal, 400 lm | ✅ | no | 2026-12-04 |
+| IKEA [LED1537R6/LED1739R5](https://www.zigbee2mqtt.io/devices/LED1537R6_LED1739R5.html) — TRADFRI bulb GU10, white spectrum, 400 lm | ✅ | no | 2026-12-04 |
+| IKEA [LED1545G12](https://www.zigbee2mqtt.io/devices/LED1545G12.html) — TRADFRI bulb E26/E27, white spectrum, globe, opal, 980 lm | ✅ | no | 2026-12-04 |
+| IKEA [LED1546G12](https://www.zigbee2mqtt.io/devices/LED1546G12.html) — TRADFRI bulb E26/E27, white spectrum, globe, clear, 950 lm | ✅ | no | 2026-12-04 |
+| IKEA [LED1622G12](https://www.zigbee2mqtt.io/devices/LED1622G12.html) — TRADFRI bulb E26, white, globe, opal, 1000 lm | ✅ | no | 2026-12-04 |
+| IKEA [LED1623G12](https://www.zigbee2mqtt.io/devices/LED1623G12.html) — TRADFRI bulb E27, white, globe, opal, 1000 lm | ✅ | no | 2026-12-04 |
+| IKEA [LED1624G9](https://www.zigbee2mqtt.io/devices/LED1624G9.html) — TRADFRI bulb E12/E14/E17/E26/E27, color/white spectrum, globe, opal, 600 lm | ✅ | no | 2026-12-04 |
+| IKEA [LED1649C5](https://www.zigbee2mqtt.io/devices/LED1649C5.html) — TRADFRI bulb E12/E14/E17, white, candle, opal, 400 lm | ✅ | no | 2026-12-04 |
+| IKEA [LED1650R5](https://www.zigbee2mqtt.io/devices/LED1650R5.html) — TRADFRI bulb GU10, white, 400 lm | ✅ | no | 2026-12-04 |
+| IKEA [LED1732G11](https://www.zigbee2mqtt.io/devices/LED1732G11.html) — TRADFRI bulb E26/E27, white spectrum, globe, opal, 1000 lm | ✅ | no | 2026-12-04 |
+| IKEA [LED1733G7](https://www.zigbee2mqtt.io/devices/LED1733G7.html) — TRADFRI bulb E14, white spectrum, globe, opal, 600 lm | ✅ | no | 2026-12-04 |
+| IKEA [LED1736G9](https://www.zigbee2mqtt.io/devices/LED1736G9.html) — TRADFRI bulb E26/E27, white spectrum, globe, clear, 806 lm | ✅ | no | 2026-12-04 |
+| IKEA [LED1738G7](https://www.zigbee2mqtt.io/devices/LED1738G7.html) — TRADFRI bulb E12/E17, white spectrum, globe, opal, 600 lm | ✅ | no | 2026-12-04 |
+| IKEA [LED1835C6](https://www.zigbee2mqtt.io/devices/LED1835C6.html) — TRADFRI bulb E12/E14/E17, white spectrum, candle, opal, 450/470/440 lm | ✅ | no | 2026-12-04 |
+| IKEA [LED1836G9](https://www.zigbee2mqtt.io/devices/LED1836G9.html) — TRADFRI bulb E26/E27, warm white, globe, opal, 806 lm | ✅ | no | 2026-12-04 |
+| IKEA [LED1837R5](https://www.zigbee2mqtt.io/devices/LED1837R5.html) — TRADFRI bulb GU10, warm white, 400 lm | ✅ | no | 2026-12-04 |
+| IKEA [LED1842G3](https://www.zigbee2mqtt.io/devices/LED1842G3.html) — TRADFRI bulb E26/E27, warm white, globe, clear, 250 lm | ✅ | no | 2026-12-04 |
+| IKEA [LED1923R5](https://www.zigbee2mqtt.io/devices/LED1923R5.html) — TRADFRI bulb GU10, color/white spectrum, 380 lm | ✅ | no | 2026-12-04 |
+| IKEA [LED1924G9](https://www.zigbee2mqtt.io/devices/LED1924G9.html) — TRADFRI bulb E26/E27, color/white spectrum, globe, opal, 800/806/810 lm | ✅ | no | 2026-12-04 |
+| IKEA [LED1925G6](https://www.zigbee2mqtt.io/devices/LED1925G6.html) — TRADFRI bulb E12/E14/E17, color/white spectrum, globe, opal, 440/450/470 lm | ✅ | no | 2026-12-04 |
+| IKEA [LED1934G3](https://www.zigbee2mqtt.io/devices/LED1934G3.html) — TRADFRI bulb E26/E27, warm white, globe, clear, 250 lm | ✅ | no | 2026-12-04 |
+| IKEA [LED1935C3](https://www.zigbee2mqtt.io/devices/LED1935C3.html) — TRADFRI bulb E12/E14/E17, warm white, candle, clear, 250 lm | ✅ | no | 2026-12-04 |
+| IKEA [LED1936G5](https://www.zigbee2mqtt.io/devices/LED1936G5.html) — TRADFRI bulb E26/E27, white spectrum, globe, opal, 440/450/470 lm | ✅ | no | 2026-12-04 |
+| IKEA [LED1937T5](https://www.zigbee2mqtt.io/devices/LED1937T5.html) — TRADFRI bulb E26/E27, white spectrum, T120 cylinder, opal, 440/450/470 lm | ✅ | no | 2026-12-04 |
+| IKEA [LED1949C5](https://www.zigbee2mqtt.io/devices/LED1949C5.html) — TRADFRI bulb E12/E14/E17, white spectrum, candle, opal, 450/470/440 lm | ✅ | no | 2026-12-04 |
+| IKEA [LED2002G5](https://www.zigbee2mqtt.io/devices/LED2002G5.html) — TRADFRI bulb E14/E12/E17, white spectrum, globe, clear, 440/470 lm | ✅ | no | 2026-12-04 |
+| IKEA [LED2003G10](https://www.zigbee2mqtt.io/devices/LED2003G10.html) — TRADFRI bulb E26/27, white spectrum, globe, opal, 1055/1100/1160 lm | ✅ | no | 2026-12-04 |
+| IKEA [LED2004G8](https://www.zigbee2mqtt.io/devices/LED2004G8.html) — TRADFRI bulb E26/E27, white spectrum, globe, clear, 800/806/810 lm | ✅ | no | 2026-12-04 |
+| IKEA [LED2005R5/LED2106R3](https://www.zigbee2mqtt.io/devices/LED2005R5_LED2106R3.html) — TRADFRI bulb GU10, white spectrum, 345/380 lm | ✅ | no | 2026-12-04 |
+| IKEA [LED2006R9](https://www.zigbee2mqtt.io/devices/LED2006R9.html) — TRADFRI bulb E26, white spectrum, PAR38 downlight, clear, 900 lm | ✅ | no | 2026-12-04 |
+| IKEA [LED2008G3](https://www.zigbee2mqtt.io/devices/LED2008G3.html) — TRADFRI bulb E26, warm white, globe, clear, 250 lm | ✅ | no | 2026-12-04 |
+| IKEA [LED2009C3](https://www.zigbee2mqtt.io/devices/LED2009C3.html) — TRADFRI bulb E12, warm white, candle, clear, 250 lm | ✅ | no | 2026-12-04 |
+| IKEA [LED2035G10](https://www.zigbee2mqtt.io/devices/LED2035G10.html) — TRADFRI bulb B22, white spectrum, globe, opal, 1055 lm | ✅ | no | 2026-12-04 |
+| IKEA [LED2101G4](https://www.zigbee2mqtt.io/devices/LED2101G4.html) — TRADFRI bulb E12/E14, white spectrum, globe, opal, 450/470 lm | ✅ | no | 2026-12-04 |
+| IKEA [LED2102G3](https://www.zigbee2mqtt.io/devices/LED2102G3.html) — TRADFRI bulb E26/E27, warm white, globe, clear, 440/450/470 lm | ✅ | no | 2026-12-04 |
+| IKEA [LED2103G5](https://www.zigbee2mqtt.io/devices/LED2103G5.html) — TRADFRI bulb E26/E27, warm white, globe, 806/810 lumen | ✅ | no | 2026-12-04 |
+| IKEA [LED2104R3](https://www.zigbee2mqtt.io/devices/LED2104R3.html) — TRADFRI bulb GU10, warm white, 345/380 lm | ✅ | no | 2026-12-04 |
+| IKEA [LED2107C4](https://www.zigbee2mqtt.io/devices/LED2107C4.html) — TRADFRI bulb E14, white spectrum, candle, opal, 470 lm | ✅ | no | 2026-12-04 |
+| IKEA [LED2109G6](https://www.zigbee2mqtt.io/devices/LED2109G6.html) — TRADFRI bulb E26/E27, color/white spectrum, globe, opal, 800/806/810 lm | ✅ | no | 2026-12-04 |
+| IKEA [LED2110R3](https://www.zigbee2mqtt.io/devices/LED2110R3.html) — TRADFRI bulb GU10, color/white spectrum, 345 lm | ✅ | no | 2026-12-04 |
+| IKEA [LED2111G6](https://www.zigbee2mqtt.io/devices/LED2111G6.html) — TRADFRI bulb E12/E14/E17, color/white spectrum, globe, opal, 800/806/810 lm | ✅ | no | 2026-12-04 |
+| IKEA [LED2201G8](https://www.zigbee2mqtt.io/devices/LED2201G8.html) — TRADFRI bulb E26/27, white spectrum, globe, opal, 1055/1100/1160 lm | ✅ | no | 2026-12-04 |
+| IKEA [T1820](https://www.zigbee2mqtt.io/devices/T1820.html) — LEPTITER recessed spot light, white spectrum | ✅ | no | 2026-12-04 |
+| IKEA [T1828](https://www.zigbee2mqtt.io/devices/T1828.html) — GUNNARP light panel, round | ✅ | no | 2026-12-04 |
+| IKEA [T1829](https://www.zigbee2mqtt.io/devices/T1829.html) — GUNNARP light panel, 40x40 cm | ✅ | no | 2026-12-04 |
+| IKEA [T2011](https://www.zigbee2mqtt.io/devices/T2011.html) — OSVALLA panel round | ✅ | no | 2026-12-04 |
+| IKEA [T2030](https://www.zigbee2mqtt.io/devices/T2030.html) — PILSKOTT pendant lamp, warm white | ✅ | no | 2026-12-04 |
+| IKEA [T2035](https://www.zigbee2mqtt.io/devices/T2035.html) — STOFTMOLN ceiling/wall lamp, warm white, 24 cm | ✅ | no | 2026-12-04 |
+| IKEA [T2037](https://www.zigbee2mqtt.io/devices/T2037.html) — STOFTMOLN ceiling/wall lamp, warm white, 37 cm | ✅ | no | 2026-12-04 |
+| IKEA [T2105](https://www.zigbee2mqtt.io/devices/T2105.html) — STOFTMOLN ceiling/wall lamp, warm white, 10 cm | ✅ | no | 2026-12-04 |
+| IKEA [T2106](https://www.zigbee2mqtt.io/devices/T2106.html) — STOFTMOLN ceiling/wall lamp, warm white, 15 cm | ✅ | no | 2026-12-04 |
 | iLightsIn [HLC610](https://www.zigbee2mqtt.io/devices/HLC610.html) — 1-10V dimming LED controller | ✅ | no | 2026-11-30 |
 | iLightsIn [HSSA18-Z-MID](https://www.zigbee2mqtt.io/devices/HSSA18-Z-MID.html) — Zhaga module | ✅ | no | 2026-11-30 |
 | Iluminize [511.000](https://www.zigbee2mqtt.io/devices/511.000.html) — Zigbee 3.0 universal LED-controller, 5 channel, RGBCCT LED | ✅ | no | 2026-11-30 |

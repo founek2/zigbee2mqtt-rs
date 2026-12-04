@@ -250,7 +250,7 @@ fn tz_onoff_brightness(args: Map) -> RhaiResult<crate::devices::ToZigbee> {
                 "move_to_level_with_on_off_disable",
                 false,
             ),
-            no_off_transition_when_off: flag(&args, "no_off_transition_when_off", false),
+            no_off_transition_when_off: flag(&args, "no_off_transition_when_off", false).into(),
             ..Default::default()
         };
         Ok(light::tz_light_onoff_brightness_when(

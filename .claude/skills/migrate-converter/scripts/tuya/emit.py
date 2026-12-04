@@ -735,6 +735,19 @@ def wrapped_light(e):
         base = light_args(a, False).replace("light(", "philips_light(", 1)
         extra = f"hue_effect: {json.dumps(bool(hue_effect))}" + (", gradient: true" if gradient else "")
         return base[:-3] + ", " + extra + " })" if base.endswith(" })") else base[:-1] + "#{ " + extra + " })"
+    if diff.get("onEvent_changed") and diff.get("ota") and all("willUnfreeze" in x for x in added) \
+            and set(diff) <= {"toZigbee_added", "toZigbee_removed", "ota", "onEvent_changed", "exposes_changed"}:
+        # ikea.ikeaLight: args are those m.light got (IKEA defaults applied); trackFreezing wraps
+        # every converter with options, the announce handler restores reporting and options
+        a = dict(args[0] if args else {})
+        ct = dict(a.get("colorTemp") or {})
+        via_color = ct.pop("viaColor", False)
+        if "colorTemp" in a:
+            a["colorTemp"] = ct
+        base = light_args(a, False).replace("light(", "ikea_light(", 1)
+        if via_color:
+            base = base.replace("color_temp: #{ ", "color_temp: #{ via_color: true, ", 1)
+        return base
     others = set(diff) - {"toZigbee_added", "toZigbee_removed", "ota", "configure_changed", "onEvent_changed"}
     if others or diff.get("fromZigbee_added"):
         raise Unsupported(f"MUTATED m.light {sorted(diff)}")

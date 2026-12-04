@@ -263,7 +263,7 @@ fn shelly_blu_remote_commands() {
         a => panic!("{a:?}"),
     };
     // a step moves the stored brightness (255 at first) down, publishes it, schedules the next
-    match &(step.0)(&dev, reg.store())[..] {
+    match &(step.0)(&dev, reg.store(), &Payload::new())[..] {
         [Action::PublishState(p), Action::Timer { key, ms: 100, .. }]
             if key == "simulated_brightness_1" =>
         {

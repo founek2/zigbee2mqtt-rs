@@ -27,7 +27,7 @@ impl BrightnessMove {
     /// does nothing.
     pub fn step(&self) -> Action {
         let step = self.clone();
-        Action::ForDevice(DeviceActions(Arc::new(move |dev, store| {
+        Action::ForDevice(DeviceActions(Arc::new(move |dev, store, _| {
             let ieee = &dev.ieee_addr;
             let Some(up) = store.brightness_move(ieee, step.endpoint) else {
                 return vec![];
@@ -54,8 +54,9 @@ impl BrightnessMove {
 #[derive(Clone)]
 pub struct DeviceActions(pub DeviceActionsFn);
 
-/// `|device, converter store| actions`, evaluated when the action is executed.
-pub type DeviceActionsFn = Arc<dyn Fn(&DeviceRecord, &DeviceStore) -> Vec<Action> + Send + Sync>;
+/// `|device, converter store, device state| actions`, evaluated when the action is executed.
+pub type DeviceActionsFn =
+    Arc<dyn Fn(&DeviceRecord, &DeviceStore, &Payload) -> Vec<Action> + Send + Sync>;
 
 impl std::fmt::Debug for DeviceActions {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {

@@ -151,7 +151,9 @@ impl Controller {
                         .await
                 }
                 Action::ForDevice(f) => {
-                    let actions = (f.0)(&self.target_device(target)?, self.registry.store());
+                    let dev = self.target_device(target)?;
+                    let state = self.state(&dev.ieee_addr);
+                    let actions = (f.0)(&dev, self.registry.store(), &state);
                     self.execute_all(target, &actions).await
                 }
                 Action::Try { actions, fallback } => {
@@ -194,8 +196,8 @@ impl Controller {
                     Some(ieee) => self.ensure_ias_enrollment(ieee, *endpoint).await,
                     None => Ok(()),
                 },
-                Action::RestoreBindings => match device_only(target, action) {
-                    Some(ieee) => self.restore_bindings(ieee).await,
+                Action::Restore(what) => match device_only(target, action) {
+                    Some(ieee) => self.restore_bindings(ieee, *what).await,
                     None => Ok(()),
                 },
                 Action::AttachCluster {

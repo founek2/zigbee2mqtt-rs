@@ -35,11 +35,10 @@ pub enum Action {
     /// IAS zone on `endpoint`; when it is not enrolled with the coordinator, writes the CIE
     /// address, sends the enroll response and fails unless a read 500 ms later shows it enrolled.
     EnsureIasEnrollment { endpoint: u8 },
-    /// Binds and configures reporting again as recorded in the database (herdsman `endpoint.binds`
-    /// / `endpoint.configuredReportings`), for devices that forget them on a power loss without
-    /// announcing themselves (herdsman-converters `lumiOutageCountRestoreBindReporting`).
-    /// Failures are logged and skipped.
-    RestoreBindings,
+    /// Binds and / or configures reporting again as recorded in the database (herdsman
+    /// `endpoint.binds` / `endpoint.configuredReportings`), for devices that forget them on a
+    /// power loss. Failures are logged and skipped.
+    Restore(Restore),
     /// Executes `action` after `ms` milliseconds without waiting for it (herdsman `setTimeout`).
     Delayed { ms: u64, action: Box<Action> },
     /// Executes `action`, a failure is only logged (herdsman `try { .. } catch { }`).
@@ -348,11 +347,21 @@ impl Action {
             | Action::CancelTimers { .. }
             | Action::AttachCluster { .. }
             | Action::EnsureIasEnrollment { .. }
-            | Action::RestoreBindings
+            | Action::Restore(_)
             | Action::Fail(_)
             | Action::ReadInBatches { .. }) => leaf,
         }
     }
+}
+
+/// What [`Action::Restore`] sets up again.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Restore {
+    /// binds and reporting (herdsman-converters `lumiOutageCountRestoreBindReporting`, for devices
+    /// that lose both without announcing themselves)
+    BindingsAndReporting,
+    /// reporting only (`ikeaLight`'s `bulbOnEvent`: the binds survive a power loss)
+    Reporting,
 }
 
 /// Builders: `ZclAction::read("genBasic", ["modelId"]).manufacturer(0x115f).endpoint(1)`.

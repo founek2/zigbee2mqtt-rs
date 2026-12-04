@@ -11,12 +11,13 @@ mod tz;
 pub(crate) use color::{Color, Rgb, Xy};
 pub use color::{color_temp_range, map_number_range, sync_color_state};
 pub(crate) use fz::fz_brightness as fz_level_brightness;
-pub(crate) use tz::{ignore as tz_ignore, tz_color, tz_effect};
+pub(crate) use tz::{ignore as tz_ignore, tz_color, tz_color_via_color as tz_via_color, tz_effect};
 pub use tz::{tz_brightness_move, tz_light_onoff_brightness, tz_light_onoff_brightness_when};
 
 use anyhow::{Result, anyhow};
 use serde_json::{Value as Json, json};
 
+use crate::database::DeviceRecord;
 use crate::devices::converters::{
     command, fz_on_off, fz_power_on_behavior, read, tz_power_on_behavior,
 };
@@ -39,8 +40,37 @@ pub struct LightMeta {
     pub supports_hue_and_saturation: bool,
     pub supports_enhanced_hue: bool,
     pub apply_red_fix: bool,
-    /// An OFF with transition is sent as a plain OFF when the light is already OFF.
-    pub no_off_transition_when_off: bool,
+    /// When an OFF with transition is sent as a plain OFF because the light is already OFF.
+    pub no_off_transition_when_off: NoOffTransition,
+}
+
+/// Definition meta `noOffTransitionWhenOff`: a flag, or a function of the device.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum NoOffTransition {
+    #[default]
+    Never,
+    Always,
+    /// `ikeaLight`: the firmware (`softwareBuildID`) is a valid loose semver above this version
+    FirmwareAfter(&'static str),
+}
+
+impl NoOffTransition {
+    pub fn applies(self, device: &DeviceRecord) -> bool {
+        match self {
+            Self::Never => false,
+            Self::Always => true,
+            Self::FirmwareAfter(version) => device
+                .sw_build_id
+                .as_deref()
+                .is_some_and(|sw| crate::devices::semver::gt_loose(sw, version)),
+        }
+    }
+}
+
+impl From<bool> for NoOffTransition {
+    fn from(always: bool) -> Self {
+        if always { Self::Always } else { Self::Never }
+    }
 }
 
 /// herdsman `globalStore` values of `light_onoff_brightness` per device.
@@ -60,7 +90,7 @@ fn memory<T>(meta: &Meta, f: impl FnOnce(&mut Memory) -> T) -> T {
     clippy::cast_possible_truncation,
     reason = "float to integer conversion of converter math, saturating like JavaScript numbers"
 )]
-fn transition(meta: &Meta) -> Result<(u16, bool)> {
+pub(crate) fn transition(meta: &Meta) -> Result<(u16, bool)> {
     let num = |v: &Json, what: &str| -> Result<f64> {
         v.as_f64()
             .or_else(|| v.as_str().and_then(|s| s.parse().ok()))
@@ -77,6 +107,23 @@ fn transition(meta: &Meta) -> Result<(u16, bool)> {
         return Ok(((num(t, "transition")? * 10.0) as u16, true));
     }
     Ok((0, false))
+}
+
+/// `Zcl.ManufacturerCode.IKEA_OF_SWEDEN`
+pub(crate) const IKEA: u16 = 0x117c;
+
+/// `utils.getTransition(entity, "brightness", meta)`: IKEA lights skip the brightness when it is
+/// set with a color and a transition, so the brightness is set without one (zigbee2mqtt issue
+/// 1810). herdsman checks every member of a group; a group is represented by the member whose
+/// converter runs.
+fn brightness_transition(meta: &Meta) -> Result<(u16, bool)> {
+    let with_color = ["color", "color_temp"]
+        .iter()
+        .any(|k| meta.message.get(*k).is_some_and(|v| !v.is_null()));
+    if meta.device.manuf_id == Some(IKEA) && with_color {
+        return Ok((0, false));
+    }
+    transition(meta)
 }
 
 /// Trailing `optionsMask` / `optionsOverride` of level / color commands.
@@ -118,7 +165,7 @@ pub struct LightArgs {
     pub turns_off_at_brightness1: bool,
     pub move_to_level_with_on_off_disable: bool,
     /// definition meta `noOffTransitionWhenOff`
-    pub no_off_transition_when_off: bool,
+    pub no_off_transition_when_off: NoOffTransition,
     /// `moveToLevelWithOnOffDisable` as a function of the device
     pub move_disable_when: Option<DeviceCondition>,
     /// `endpointNames`: a light (effect, power on behavior) per endpoint
@@ -142,7 +189,7 @@ impl Default for LightArgs {
             color: None,
             turns_off_at_brightness1: false,
             move_to_level_with_on_off_disable: false,
-            no_off_transition_when_off: false,
+            no_off_transition_when_off: NoOffTransition::Never,
             move_disable_when: None,
             endpoint_names: None,
             homeassistant: None,

@@ -1,6 +1,7 @@
 //! Vendor specific converters and extends (herdsman-converters `lib/<vendor>.ts`).
 
 pub mod gledopto;
+pub mod ikea;
 pub mod ledvance;
 pub mod lumi;
 pub mod muller_licht;

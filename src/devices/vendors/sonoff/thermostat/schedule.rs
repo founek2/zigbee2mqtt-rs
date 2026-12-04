@@ -452,7 +452,7 @@ pub fn read_schedule_on_configure(panel: Panel) -> Extend {
         panel.cluster(),
         &["weeklyScheduleActiveNum"],
     )));
-    let read_group = Action::ForDevice(DeviceActions(Arc::new(move |dev, store| {
+    let read_group = Action::ForDevice(DeviceActions(Arc::new(move |dev, store, _| {
         let group = with_groups(store, &dev.ieee_addr, |g| g.active.unwrap_or(0));
         vec![read_command(panel, group)]
     })));
