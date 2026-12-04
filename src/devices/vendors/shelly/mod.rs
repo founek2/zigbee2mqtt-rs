@@ -4,14 +4,18 @@
 mod cover;
 mod inputs;
 mod powerstrip;
+mod presence;
+mod presence_settings;
 mod rpc;
 mod wifi;
+pub mod ws90;
 
 pub use cover::window_covering;
 pub use inputs::{
     fz_momentary_toggle_binding, fz_switch_input_type, fz_switch_inputs_events,
     fz_switch_inputs_scene_events, tz_momentary_toggle_binding, tz_switch_input_type,
 };
+pub use presence::presence_occupancy;
 pub use rpc::{rpc_send, rpc_setup};
 pub use wifi::wifi_setup;
 

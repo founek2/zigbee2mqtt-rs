@@ -10,7 +10,7 @@ use anyhow::Result;
 use crate::devices::exposes::{Expose, access};
 use crate::devices::{Action, Extend, Payload, SetImpl, SetResult, ToZigbee};
 
-use super::write;
+use super::{presence, write};
 use crate::devices::vendors::shelly::inputs::{switch_mode_exposes, tz_switch_mode};
 use crate::devices::vendors::shelly::powerstrip::{powerstrip_power_on_behavior, powerstrip_ui};
 use crate::devices::vendors::shelly::{RPC_CHUNK, RPC_CLUSTER};
@@ -106,7 +106,8 @@ pub(crate) fn validate_time(value: Option<&Json>) -> Result<()> {
 
 /// `shellyModernExtend.shellyRPCSetup(features)` for the features of the supported devices:
 /// `1LInputMode`, `1PMInputMode`, `2PMSwitchInputMode`, `2PMCoverInputMode`, `CoverTiltAuto`, `PowerstripUI`,
-/// `PowerstripPowerOnBehavior`. Settings are written over RPC; the firmware cannot report
+/// `PowerstripPowerOnBehavior`, `PresenceZonesAuto`, `PresenceZoneConfig`, `PresenceSensorConfig`,
+/// `EcoMode`. Settings are written over RPC; the firmware cannot report
 /// them back.
 pub fn rpc_setup(features: &[String]) -> Result<Extend> {
     const MODES: &[&str] = &[
@@ -128,6 +129,11 @@ pub fn rpc_setup(features: &[String]) -> Result<Extend> {
             "CoverTiltAuto",
             "PowerstripUI",
             "PowerstripPowerOnBehavior",
+            // zone discovery needs RPC reads, which the firmware can't answer (dormant in herdsman)
+            "PresenceZonesAuto",
+            "PresenceZoneConfig",
+            "PresenceSensorConfig",
+            "EcoMode",
         ]
         .contains(&f.as_str())
     }) {
@@ -160,6 +166,15 @@ pub fn rpc_setup(features: &[String]) -> Result<Extend> {
         // SW2 is permanently detached: only SW1 drives the relay, with fewer modes
         dynamic_exposes.push(switch_mode_exposes(vec![("sw1", 2)], &MODES[..4]));
         to_zigbee.push(tz_switch_mode(|_| 0));
+    }
+    if has("PresenceZoneConfig") {
+        presence::zone_config(&mut dynamic_exposes, &mut to_zigbee);
+    }
+    if has("PresenceSensorConfig") {
+        presence::sensor_config(&mut dynamic_exposes, &mut to_zigbee);
+    }
+    if has("EcoMode") {
+        presence::eco_mode(&mut dynamic_exposes, &mut to_zigbee);
     }
     Ok(Extend {
         exposes,

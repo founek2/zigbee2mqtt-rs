@@ -87,10 +87,9 @@ pub(super) fn register_basic(engine: &mut Engine) {
             Some(r) if r.as_bool() == Ok(false) => None,
             _ => Some(ILLUMINANCE_REPORTING),
         };
-        Ok(extends::illuminance(
-            reporting,
-            access_value(m.get("access"), access::STATE_GET)?,
-        ))
+        let ext =
+            extends::illuminance(reporting, access_value(m.get("access"), access::STATE_GET)?);
+        Ok(super::attributes::with_value_range(ext, &m))
     });
     // m.occupancy({reporting, reportingConfig, endpointNames})
     const OCCUPANCY_REPORTING: ReportingConfig = ReportingConfig {

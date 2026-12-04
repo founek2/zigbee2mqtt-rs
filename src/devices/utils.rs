@@ -130,6 +130,21 @@ pub fn assert_string<'a>(value: &'a Json, property: Option<&str>) -> Result<&'a 
     })
 }
 
+/// `utils.assertObject(value, property)`: the value must be an object (not null, not an array).
+/// Without a property herdsman's message starts with `undefined`.
+pub fn assert_object<'a>(
+    value: &'a Json,
+    property: Option<&str>,
+) -> Result<&'a serde_json::Map<String, Json>> {
+    value.as_object().ok_or_else(|| {
+        anyhow!(
+            "{} is not a object, got {} ({value})",
+            property.unwrap_or("undefined"),
+            js::type_of(value)
+        )
+    })
+}
+
 /// `utils.toNumber(value, property)`: `Number.parseFloat(value)`, which must not be NaN.
 pub fn to_number(value: &Json, property: Option<&str>) -> Result<f64> {
     let n = js::parse_float(value);

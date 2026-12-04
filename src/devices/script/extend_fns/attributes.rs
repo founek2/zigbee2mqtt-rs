@@ -63,6 +63,7 @@ pub(super) fn attribute_args(m: &Map, default_access: i64) -> RhaiResult<extends
             .get("endpoint_names")
             .or_else(|| m.get("endpoint_name"))
             .map(strings),
+        homeassistant: m.get("homeassistant").map(to_json),
     })
 }
 
@@ -88,7 +89,12 @@ pub(crate) fn attribute_extend(kind: &str, m: &Map) -> RhaiResult<Extend> {
                     .and_then(|v| v.as_int().ok())
                     .map(|p| p.clamp(0, 10) as u32),
             };
-            Ok(extends::numeric(attribute_args(m, access::ALL)?, n))
+            let mut ext = extends::numeric(attribute_args(m, access::ALL)?, n);
+            // `fzConvert` replaces the converter
+            if let Some(fz) = native_fz(m, "numeric")? {
+                ext.from_zigbee = vec![fz];
+            }
+            Ok(ext)
         }
         _ => Ok(extends::enum_lookup(
             attribute_args(m, access::ALL)?,
@@ -127,6 +133,31 @@ pub(crate) fn action_enum_lookup(m: &Map) -> RhaiResult<Extend> {
     }))
 }
 
+/// `valueMin` / `valueMax` of a measurement extend (`m.temperature`, `m.pressure`, ...): set on
+/// its numeric expose.
+pub(super) fn with_value_range(mut ext: Extend, m: &Map) -> Extend {
+    if let Some(e) = ext.exposes.first_mut() {
+        if let Some(v) = m.get("value_min") {
+            e.value_min = Some(to_json(v));
+        }
+        if let Some(v) = m.get("value_max") {
+            e.value_max = Some(to_json(v));
+        }
+    }
+    ext
+}
+
+/// A native `from_zigbee` replacing an extend's converter (herdsman `fzConvert`).
+fn native_fz(m: &Map, extend: &str) -> RhaiResult<Option<crate::devices::FromZigbee>> {
+    m.get("from_zigbee")
+        .map(|f| {
+            f.clone()
+                .try_cast::<crate::devices::FromZigbee>()
+                .ok_or_else(|| format!("{extend}: from_zigbee must be a native converter").into())
+        })
+        .transpose()
+}
+
 /// Generic attribute extends: binary, numeric, enum lookup and measurements.
 pub(super) fn register_attributes(engine: &mut Engine) {
     for kind in ["binary", "numeric", "enum_lookup"] {
@@ -149,17 +180,7 @@ pub(super) fn register_attributes(engine: &mut Engine) {
                 Some(r) if r.as_bool() == Ok(false) => None,
                 _ => Some(extends::MEASUREMENT_REPORTING),
             };
-            let mut ext = f(reporting);
-            // `valueMin` / `valueMax` of the numeric
-            if let Some(e) = ext.exposes.first_mut() {
-                if let Some(v) = m.get("value_min") {
-                    e.value_min = Some(to_json(v));
-                }
-                if let Some(v) = m.get("value_max") {
-                    e.value_max = Some(to_json(v));
-                }
-            }
-            Ok(ext)
+            Ok(with_value_range(f(reporting), &m))
         });
     }
     register_pressure(engine);
@@ -175,14 +196,7 @@ pub(super) fn register_pressure(engine: &mut Engine) {
             Some(r) if r.as_bool() == Ok(false) => None,
             _ => Some(extends::PRESSURE_REPORTING),
         };
-        let fz = match m.get("from_zigbee") {
-            Some(f) => Some(
-                f.clone()
-                    .try_cast::<crate::devices::FromZigbee>()
-                    .ok_or("pressure: from_zigbee must be a native converter")?,
-            ),
-            None => None,
-        };
-        Ok(extends::pressure(reporting, fz))
+        let fz = native_fz(&m, "pressure")?;
+        Ok(with_value_range(extends::pressure(reporting, fz), &m))
     });
 }

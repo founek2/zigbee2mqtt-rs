@@ -158,6 +158,14 @@ impl Controller {
                     self.execute_try(target, actions, fallback).await;
                     Ok(())
                 }
+                Action::Retry {
+                    attempts,
+                    pause_ms,
+                    actions,
+                } => {
+                    self.execute_retry(target, *attempts, *pause_ms, actions)
+                        .await
+                }
                 Action::Timer { key, ms, action } => {
                     self.start_timer(target, key, *ms, action);
                     Ok(())

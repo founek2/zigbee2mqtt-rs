@@ -36,6 +36,7 @@ fn scaled_measurement(
             manufacturer_code: None,
             disable_default_response: false,
             endpoint_names: None,
+            homeassistant: None,
         },
         NumericArgs {
             unit: Some(unit.into()),
@@ -126,6 +127,7 @@ pub fn illuminance(reporting: Option<ReportingConfig>, access: i64) -> Extend {
             manufacturer_code: None,
             disable_default_response: false,
             endpoint_names: None,
+            homeassistant: None,
         },
         NumericArgs {
             unit: Some("lx".into()),

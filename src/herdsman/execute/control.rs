@@ -65,6 +65,28 @@ impl Controller {
         }
     }
 
+    /// [`Action::Retry`]: `actions` again after a pause when one fails; the last error is
+    /// returned.
+    pub(super) async fn execute_retry(
+        self: &Arc<Self>,
+        target: &Target,
+        attempts: u32,
+        pause_ms: u64,
+        actions: &[Action],
+    ) -> Result<()> {
+        let mut result = Ok(());
+        for attempt in 0..attempts.max(1) {
+            if attempt > 0 {
+                tokio::time::sleep(Duration::from_millis(pause_ms)).await;
+            }
+            result = self.execute_all(target, actions).await;
+            if result.is_ok() {
+                break;
+            }
+        }
+        result
+    }
+
     /// [`Action::Timer`]: runs `action` after `ms`, cancellable by key.
     pub(super) fn start_timer(
         self: &Arc<Self>,
@@ -295,6 +317,48 @@ mod tests {
             tick().await;
             tick().await;
             assert_eq!(c.state(IEEE)["brightness"], 100);
+        }
+    }
+
+    mod retry {
+        //! [`Action::Retry`]: all attempts with their pauses, the last error is the result.
+
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicU32, Ordering};
+
+        use super::brightness_move::{IEEE, controller};
+        use crate::devices::{Action, DeviceActions, ZclAction};
+
+        /// Counts its runs, then fails (a request without an adapter) unless `ok`.
+        fn counted(runs: &Arc<AtomicU32>, ok: bool) -> Action {
+            let runs = runs.clone();
+            Action::ForDevice(DeviceActions(Arc::new(move |_, _| {
+                runs.fetch_add(1, Ordering::SeqCst);
+                if ok {
+                    vec![]
+                } else {
+                    vec![Action::Zcl(ZclAction::read("genBasic", ["modelId"]))]
+                }
+            })))
+        }
+
+        #[tokio::test(start_paused = true)]
+        async fn retries_with_pauses_and_returns_the_last_error() {
+            let c = controller();
+            let runs = Arc::new(AtomicU32::new(0));
+            let retry = |ok| Action::Retry {
+                attempts: 3,
+                pause_ms: 1500,
+                actions: vec![counted(&runs, ok)],
+            };
+            let start = tokio::time::Instant::now();
+            assert!(c.execute(IEEE, &retry(false)).await.is_err());
+            assert_eq!(runs.load(Ordering::SeqCst), 3);
+            assert_eq!(start.elapsed().as_millis(), 3000, "two pauses");
+
+            runs.store(0, Ordering::SeqCst);
+            c.execute(IEEE, &retry(true)).await.unwrap();
+            assert_eq!(runs.load(Ordering::SeqCst), 1, "no retry after a success");
         }
     }
 

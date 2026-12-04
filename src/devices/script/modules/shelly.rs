@@ -18,6 +18,35 @@ pub(in crate::devices::script) fn shelly_module() -> Module {
     );
     FuncRegistration::new("custom_clusters")
         .set_into_module(&mut m, vendors::shelly::custom_clusters);
+    FuncRegistration::new("presence_occupancy")
+        .set_into_module(&mut m, vendors::shelly::presence_occupancy);
+    FuncRegistration::new("ws90_scaled").set_into_module(
+        &mut m,
+        |cluster: &str, attribute: &str, name: &str, invalid: i64| {
+            #[expect(clippy::cast_precision_loss, reason = "a ZCL non-value marker")]
+            let invalid = invalid as f64;
+            vendors::shelly::ws90::fz_scaled(cluster, attribute, name, invalid)
+        },
+    );
+    FuncRegistration::new("ws90_calculated_values")
+        .set_into_module(&mut m, vendors::shelly::ws90::calculated_values);
+    // `extends.map(ws90IgnoreZeroFrames)`
+    FuncRegistration::new("ws90_ignore_zero_frames").set_into_module(
+        &mut m,
+        |extends: Array| -> RhaiResult<Array> {
+            extends
+                .into_iter()
+                .map(|e| {
+                    let ext = e
+                        .try_cast::<Extend>()
+                        .ok_or("shelly::ws90_ignore_zero_frames: not a native extend")?;
+                    vendors::shelly::ws90::ignore_zero_frames(ext)
+                        .map(Dynamic::from)
+                        .map_err(|e| e.to_string().into())
+                })
+                .collect()
+        },
+    );
     FuncRegistration::new("wifi_setup").set_into_module(&mut m, vendors::shelly::wifi_setup);
     FuncRegistration::new("window_covering")
         .set_into_module(&mut m, vendors::shelly::window_covering);

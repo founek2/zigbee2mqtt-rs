@@ -133,6 +133,13 @@ pub enum Action {
         actions: Vec<Action>,
         fallback: Vec<Action>,
     },
+    /// `actions` in order, all of them again after `pause_ms` when one fails, at most `attempts`
+    /// times; the last failure is the result (herdsman loops like Shelly's `rpcSendWithRetry`).
+    Retry {
+        attempts: u32,
+        pause_ms: u64,
+        actions: Vec<Action>,
+    },
 }
 
 impl From<ZclAction> for Action {
@@ -297,6 +304,15 @@ impl Action {
             Action::Try { actions, fallback } => Action::Try {
                 actions: all(actions, &mut f),
                 fallback: all(fallback, &mut f),
+            },
+            Action::Retry {
+                attempts,
+                pause_ms,
+                actions,
+            } => Action::Retry {
+                attempts,
+                pause_ms,
+                actions: all(actions, &mut f),
             },
             leaf @ (Action::Zcl(_)
             | Action::SetDeviceField { .. }

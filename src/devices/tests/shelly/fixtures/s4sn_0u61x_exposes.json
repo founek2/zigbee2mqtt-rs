@@ -1,0 +1,597 @@
+[
+ {
+  "name": "occupancy",
+  "label": "Occupancy",
+  "access": 5,
+  "type": "binary",
+  "endpoint": "1",
+  "property": "occupancy_1",
+  "description": "Indicates whether the device detected occupancy",
+  "value_on": true,
+  "value_off": false
+ },
+ {
+  "name": "occupancy",
+  "label": "Occupancy",
+  "access": 5,
+  "type": "binary",
+  "endpoint": "2",
+  "property": "occupancy_2",
+  "description": "Indicates whether the device detected occupancy",
+  "value_on": true,
+  "value_off": false
+ },
+ {
+  "name": "occupancy",
+  "label": "Occupancy",
+  "access": 5,
+  "type": "binary",
+  "endpoint": "3",
+  "property": "occupancy_3",
+  "description": "Indicates whether the device detected occupancy",
+  "value_on": true,
+  "value_off": false
+ },
+ {
+  "name": "occupancy",
+  "label": "Occupancy",
+  "access": 5,
+  "type": "binary",
+  "endpoint": "4",
+  "property": "occupancy_4",
+  "description": "Indicates whether the device detected occupancy",
+  "value_on": true,
+  "value_off": false
+ },
+ {
+  "name": "occupancy",
+  "label": "Occupancy",
+  "access": 5,
+  "type": "binary",
+  "endpoint": "5",
+  "property": "occupancy_5",
+  "description": "Indicates whether the device detected occupancy",
+  "value_on": true,
+  "value_off": false
+ },
+ {
+  "name": "occupancy",
+  "label": "Occupancy",
+  "access": 5,
+  "type": "binary",
+  "endpoint": "6",
+  "property": "occupancy_6",
+  "description": "Indicates whether the device detected occupancy",
+  "value_on": true,
+  "value_off": false
+ },
+ {
+  "name": "occupancy",
+  "label": "Occupancy",
+  "access": 5,
+  "type": "binary",
+  "endpoint": "7",
+  "property": "occupancy_7",
+  "description": "Indicates whether the device detected occupancy",
+  "value_on": true,
+  "value_off": false
+ },
+ {
+  "name": "occupancy",
+  "label": "Occupancy",
+  "access": 5,
+  "type": "binary",
+  "endpoint": "8",
+  "property": "occupancy_8",
+  "description": "Indicates whether the device detected occupancy",
+  "value_on": true,
+  "value_off": false
+ },
+ {
+  "name": "occupancy",
+  "label": "Occupancy",
+  "access": 5,
+  "type": "binary",
+  "endpoint": "9",
+  "property": "occupancy_9",
+  "description": "Indicates whether the device detected occupancy",
+  "value_on": true,
+  "value_off": false
+ },
+ {
+  "name": "occupancy",
+  "label": "Occupancy",
+  "access": 5,
+  "type": "binary",
+  "endpoint": "10",
+  "property": "occupancy_10",
+  "description": "Indicates whether the device detected occupancy",
+  "value_on": true,
+  "value_off": false
+ },
+ {
+  "name": "light_level",
+  "label": "Light level",
+  "access": 5,
+  "type": "enum",
+  "property": "light_level",
+  "description": "Coarse light level",
+  "values": [
+   "dark",
+   "twilight",
+   "bright"
+  ]
+ },
+ {
+  "name": "dark_threshold",
+  "label": "Dark threshold",
+  "access": 7,
+  "type": "numeric",
+  "property": "dark_threshold",
+  "description": "Lux threshold below which light level is dark",
+  "unit": "lx",
+  "value_max": 65535,
+  "value_min": 0
+ },
+ {
+  "name": "bright_threshold",
+  "label": "Bright threshold",
+  "access": 7,
+  "type": "numeric",
+  "property": "bright_threshold",
+  "description": "Lux threshold above which light level is bright",
+  "unit": "lx",
+  "value_max": 65535,
+  "value_min": 0
+ },
+ {
+  "name": "identify",
+  "label": "Identify",
+  "access": 2,
+  "type": "enum",
+  "property": "identify",
+  "description": "Initiate device identification",
+  "category": "config",
+  "values": [
+   "identify"
+  ]
+ },
+ {
+  "name": "presence_delay",
+  "label": "Presence delay",
+  "access": 3,
+  "type": "numeric",
+  "endpoint": "1",
+  "property": "presence_delay_1",
+  "description": "Time presence must be continuously detected before this zone is reported occupied. The device cannot report this value back over Zigbee, so it shows what was last set",
+  "category": "config",
+  "unit": "s",
+  "value_max": 3600,
+  "value_min": 0,
+  "value_step": 1
+ },
+ {
+  "name": "absence_delay",
+  "label": "Absence delay",
+  "access": 3,
+  "type": "numeric",
+  "endpoint": "1",
+  "property": "absence_delay_1",
+  "description": "Time without presence before this zone is reported empty. The device cannot report this value back over Zigbee, so it shows what was last set",
+  "category": "config",
+  "unit": "s",
+  "value_max": 3600,
+  "value_min": 0,
+  "value_step": 1
+ },
+ {
+  "name": "presence_delay",
+  "label": "Presence delay",
+  "access": 3,
+  "type": "numeric",
+  "endpoint": "2",
+  "property": "presence_delay_2",
+  "description": "Time presence must be continuously detected before this zone is reported occupied. The device cannot report this value back over Zigbee, so it shows what was last set",
+  "category": "config",
+  "unit": "s",
+  "value_max": 3600,
+  "value_min": 0,
+  "value_step": 1
+ },
+ {
+  "name": "absence_delay",
+  "label": "Absence delay",
+  "access": 3,
+  "type": "numeric",
+  "endpoint": "2",
+  "property": "absence_delay_2",
+  "description": "Time without presence before this zone is reported empty. The device cannot report this value back over Zigbee, so it shows what was last set",
+  "category": "config",
+  "unit": "s",
+  "value_max": 3600,
+  "value_min": 0,
+  "value_step": 1
+ },
+ {
+  "name": "mounting",
+  "label": "Mounting",
+  "access": 3,
+  "type": "composite",
+  "property": "mounting",
+  "description": "How and where the sensor is mounted. Write-only: the device cannot report these back over Zigbee, so they show what was last set from here",
+  "features": [
+   {
+    "name": "installation_height",
+    "label": "Installation height",
+    "access": 3,
+    "type": "numeric",
+    "property": "installation_height",
+    "description": "Height the sensor is mounted at",
+    "unit": "m",
+    "value_max": 5,
+    "value_min": 0,
+    "value_step": 0.1
+   },
+   {
+    "name": "sensor_position",
+    "label": "Sensor position",
+    "access": 3,
+    "type": "enum",
+    "property": "sensor_position",
+    "description": "Where the sensor is mounted on the wall",
+    "values": [
+     "center",
+     "left",
+     "right"
+    ]
+   },
+   {
+    "name": "sensor_flipped",
+    "label": "Sensor flipped",
+    "access": 3,
+    "type": "binary",
+    "property": "sensor_flipped",
+    "description": "Sensor is mounted rotated by 180 degrees",
+    "value_on": true,
+    "value_off": false
+   }
+  ],
+  "category": "config"
+ },
+ {
+  "name": "detection",
+  "label": "Detection",
+  "access": 3,
+  "type": "composite",
+  "property": "detection",
+  "description": "How the radar decides that someone is there. Write-only: the device cannot report these back over Zigbee, so they show what was last set from here",
+  "features": [
+   {
+    "name": "sensitivity",
+    "label": "Sensitivity",
+    "access": 3,
+    "type": "enum",
+    "property": "sensitivity",
+    "description": "Detection responsiveness. Reported as 'custom' while the fine-tuning values differ from a preset",
+    "values": [
+     "low",
+     "medium",
+     "high",
+     "custom"
+    ]
+   },
+   {
+    "name": "radar_power",
+    "label": "Radar power",
+    "access": 3,
+    "type": "enum",
+    "property": "radar_power",
+    "description": "Transmit power of the radar sensor",
+    "values": [
+     "low",
+     "medium",
+     "high"
+    ]
+   },
+   {
+    "name": "minimum_range",
+    "label": "Minimum range",
+    "access": 3,
+    "type": "numeric",
+    "property": "minimum_range",
+    "description": "Lower detection limit",
+    "unit": "m",
+    "value_max": 5,
+    "value_min": 0,
+    "value_step": 0.1
+   },
+   {
+    "name": "maximum_range",
+    "label": "Maximum range",
+    "access": 3,
+    "type": "numeric",
+    "property": "maximum_range",
+    "description": "Upper detection limit",
+    "unit": "m",
+    "value_max": 5,
+    "value_min": 0,
+    "value_step": 0.1
+   },
+   {
+    "name": "tracked_objects",
+    "label": "Tracked objects",
+    "access": 3,
+    "type": "numeric",
+    "property": "tracked_objects",
+    "description": "How many objects the sensor tracks at once",
+    "value_max": 10,
+    "value_min": 1,
+    "value_step": 1
+   }
+  ],
+  "category": "config"
+ },
+ {
+  "name": "leds",
+  "label": "LEDs",
+  "access": 3,
+  "type": "composite",
+  "property": "leds",
+  "description": "Brightness of the status LEDs and their night mode. Write-only: the device cannot report these back over Zigbee, so they show what was last set from here",
+  "features": [
+   {
+    "name": "brightness",
+    "label": "Brightness",
+    "access": 3,
+    "type": "numeric",
+    "property": "brightness",
+    "description": "Brightness of the status LEDs, 0 turns them off",
+    "unit": "%",
+    "value_max": 100,
+    "value_min": 0,
+    "value_step": 1
+   },
+   {
+    "name": "night_mode",
+    "label": "Night mode",
+    "access": 3,
+    "type": "binary",
+    "property": "night_mode",
+    "description": "Limit the LED brightness during the configured night hours",
+    "value_on": true,
+    "value_off": false
+   },
+   {
+    "name": "night_mode_brightness",
+    "label": "Night mode brightness",
+    "access": 3,
+    "type": "numeric",
+    "property": "night_mode_brightness",
+    "description": "Brightness limit while night mode is active",
+    "unit": "%",
+    "value_max": 100,
+    "value_min": 0,
+    "value_step": 1
+   }
+  ],
+  "category": "config"
+ },
+ {
+  "name": "tuning",
+  "label": "Fine-tuning",
+  "access": 3,
+  "type": "composite",
+  "property": "tuning",
+  "description": "Detection internals. Changing any of these makes the device report its sensitivity as 'custom'. Write-only: the device cannot report these back over Zigbee, so they show what was last set from here",
+  "features": [
+   {
+    "name": "detection_points",
+    "label": "Detection points",
+    "access": 3,
+    "type": "numeric",
+    "property": "detection_points",
+    "description": "Object recognition threshold",
+    "value_max": 100,
+    "value_min": 10,
+    "value_step": 1
+   },
+   {
+    "name": "velocity_threshold",
+    "label": "Velocity threshold",
+    "access": 3,
+    "type": "numeric",
+    "property": "velocity_threshold",
+    "description": "Velocity threshold",
+    "value_max": 1,
+    "value_min": 0,
+    "value_step": 0.01
+   },
+   {
+    "name": "snr_threshold",
+    "label": "SNR threshold",
+    "access": 3,
+    "type": "numeric",
+    "property": "snr_threshold",
+    "description": "Signal-to-noise threshold",
+    "value_max": 100,
+    "value_min": 10,
+    "value_step": 1
+   },
+   {
+    "name": "maximum_velocity_difference",
+    "label": "Maximum velocity difference",
+    "access": 3,
+    "type": "numeric",
+    "property": "maximum_velocity_difference",
+    "description": "Largest velocity difference still treated as one object",
+    "value_max": 50,
+    "value_min": 1,
+    "value_step": 1
+   },
+   {
+    "name": "motion_activation_threshold",
+    "label": "Motion activation threshold",
+    "access": 3,
+    "type": "numeric",
+    "property": "motion_activation_threshold",
+    "description": "How readily a detected object counts as active",
+    "value_max": 100,
+    "value_min": 1,
+    "value_step": 1
+   },
+   {
+    "name": "motion_release_threshold",
+    "label": "Motion release threshold",
+    "access": 3,
+    "type": "numeric",
+    "property": "motion_release_threshold",
+    "description": "How readily a detected object is released again",
+    "value_max": 100,
+    "value_min": 1,
+    "value_step": 1
+   },
+   {
+    "name": "tracking_loss_threshold",
+    "label": "Tracking loss threshold",
+    "access": 3,
+    "type": "numeric",
+    "property": "tracking_loss_threshold",
+    "description": "How long an active object may be lost before it is released",
+    "value_max": 1000,
+    "value_min": 1,
+    "value_step": 1
+   },
+   {
+    "name": "stillness_tracking_threshold",
+    "label": "Stillness tracking threshold",
+    "access": 3,
+    "type": "numeric",
+    "property": "stillness_tracking_threshold",
+    "description": "How long a motionless object stays tracked",
+    "value_max": 1000,
+    "value_min": 1,
+    "value_step": 1
+   },
+   {
+    "name": "stillness_timeout_threshold",
+    "label": "Stillness timeout threshold",
+    "access": 3,
+    "type": "numeric",
+    "property": "stillness_timeout_threshold",
+    "description": "How long a sleeping object stays tracked before it is released",
+    "value_max": 65535,
+    "value_min": 1,
+    "value_step": 1
+   }
+  ],
+  "category": "config"
+ },
+ {
+  "name": "eco_mode",
+  "label": "Eco mode",
+  "access": 3,
+  "type": "binary",
+  "property": "eco_mode",
+  "description": "Reduce CPU and radio activity to lower power consumption (may slightly increase response latency). Write-only: the device cannot report this back over Zigbee, so it shows what was last set from here",
+  "category": "config",
+  "value_on": true,
+  "value_off": false
+ },
+ {
+  "name": "wifi_status",
+  "label": "Wi-Fi status",
+  "access": 5,
+  "type": "text",
+  "property": "wifi_status",
+  "description": "Current connection status",
+  "category": "diagnostic"
+ },
+ {
+  "name": "ip_address",
+  "label": "IP address",
+  "access": 5,
+  "type": "text",
+  "property": "ip_address",
+  "description": "IP address currently assigned to the device",
+  "category": "diagnostic"
+ },
+ {
+  "name": "dhcp_enabled",
+  "label": "DHCP enabled",
+  "access": 5,
+  "type": "binary",
+  "property": "dhcp_enabled",
+  "description": "Indicates whether DHCP is used to automatically assign network settings",
+  "category": "diagnostic",
+  "value_on": true,
+  "value_off": false
+ },
+ {
+  "name": "wifi_config",
+  "label": "Wi-Fi Configuration",
+  "access": 7,
+  "type": "composite",
+  "property": "wifi_config",
+  "features": [
+   {
+    "name": "enabled",
+    "label": "Wi-Fi enabled",
+    "access": 3,
+    "type": "binary",
+    "property": "enabled",
+    "description": "Enable/disable Wi-Fi connectivity",
+    "value_on": true,
+    "value_off": false
+   },
+   {
+    "name": "ssid",
+    "label": "Network",
+    "access": 3,
+    "type": "text",
+    "property": "ssid",
+    "description": "Name (SSID) of the Wi-Fi network to connect to"
+   },
+   {
+    "name": "password",
+    "label": "Password",
+    "access": 2,
+    "type": "text",
+    "property": "password",
+    "description": "Password for the selected Wi-Fi network"
+   },
+   {
+    "name": "static_ip",
+    "label": "IPv4 address",
+    "access": 3,
+    "type": "text",
+    "property": "static_ip",
+    "description": "Manually assigned IP address (used when DHCP is disabled)"
+   },
+   {
+    "name": "net_mask",
+    "label": "Network mask",
+    "access": 3,
+    "type": "text",
+    "property": "net_mask",
+    "description": "Subnet mask for the static IP configuration"
+   },
+   {
+    "name": "gateway",
+    "label": "Gateway",
+    "access": 3,
+    "type": "text",
+    "property": "gateway",
+    "description": "Default gateway address for static IP configuration"
+   },
+   {
+    "name": "name_server",
+    "label": "DNS",
+    "access": 3,
+    "type": "text",
+    "property": "name_server",
+    "description": "Name server address for static IP configuration"
+   }
+  ],
+  "category": "config"
+ }
+]

@@ -40,6 +40,7 @@ fn enum_per_endpoint(
         manufacturer_code: None,
         disable_default_response: false,
         endpoint_names: ep.map(|e| vec![e.to_string()]),
+        homeassistant: None,
     };
     match &o.endpoints {
         Some(eps) if !eps.is_empty() => {

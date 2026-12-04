@@ -513,6 +513,7 @@ pub fn cover_switch_type() -> crate::devices::Extend {
             manufacturer_code: None,
             disable_default_response: false,
             endpoint_names: None,
+            homeassistant: None,
         },
         vec![("momentary".into(), json!(0)), ("toggle".into(), json!(1))],
     )

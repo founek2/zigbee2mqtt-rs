@@ -2358,6 +2358,7 @@ hardware verification per model): edit that file and run
 | Shelly [S4PL-00416EU](https://www.zigbee2mqtt.io/devices/S4PL-00416EU.html) — Power strip 4 Gen4 | ✅ | no | 2026-11-28 |
 | Shelly [S4SN-0071A](https://www.zigbee2mqtt.io/devices/S4SN-0071A.html) — Flood Gen 4 | ✅ | no | 2026-11-28 |
 | Shelly [S4SN-0A24X](https://www.zigbee2mqtt.io/devices/S4SN-0A24X.html) — i4 Gen4 | ✅ | no | 2026-11-28 |
+| Shelly [S4SN-0U61X](https://www.zigbee2mqtt.io/devices/S4SN-0U61X.html) — Presence Gen4 Zigbee | ✅ | no | 2026-12-04 |
 | Shelly [S4SW-001P8EU](https://www.zigbee2mqtt.io/devices/S4SW-001P8EU.html) — 1PM Mini Gen 4 | ✅ | no | 2026-11-28 |
 | Shelly [S4SW-001X8EU](https://www.zigbee2mqtt.io/devices/S4SW-001X8EU.html) — 1 Mini Gen 4 | ✅ | no | 2026-11-28 |
 | Shelly [S4SW-002P16EU-COVER](https://www.zigbee2mqtt.io/devices/S4SW-002P16EU-COVER.html) — 2PM Gen4 (Cover mode) | ✅ | no | 2026-11-30 |
@@ -2372,6 +2373,7 @@ hardware verification per model): edit that file and run
 | Shelly [SBHT-203C](https://www.zigbee2mqtt.io/devices/SBHT-203C.html) — Humidity & temperature sensor | ✅ | no | 2026-11-28 |
 | Shelly [SBMO-103Z](https://www.zigbee2mqtt.io/devices/SBMO-103Z.html) — BLU Motion ZB | ✅ | no | 2026-11-28 |
 | Shelly [SBRC-005B-B](https://www.zigbee2mqtt.io/devices/SBRC-005B-B.html) — BLU Remote Control ZB | ✅ | no | 2026-11-30 |
+| Shelly [WS90](https://www.zigbee2mqtt.io/devices/WS90.html) — Weather station | ✅ | no | 2026-12-04 |
 | Shenzhen Homa [HLC610-Z](https://www.zigbee2mqtt.io/devices/HLC610-Z.html) — Wireless dimmable controller | ✅ | no | 2026-11-30 |
 | Shenzhen Homa [HLC614-ZLL](https://www.zigbee2mqtt.io/devices/HLC614-ZLL.html) — 3 channel relay module | ✅ | no | 2026-11-30 |
 | Shenzhen Homa [HLC821-Z-SC](https://www.zigbee2mqtt.io/devices/HLC821-Z-SC.html) — Zigbee AC phase-cut dimmer | ✅ | no | 2026-11-30 |
@@ -3072,14 +3074,12 @@ tests).
 
 ## Not ported yet
 
-The remaining Shelly definitions of zigbee-herdsman-converters 26.125.0 need building blocks that
+The remaining Shelly definition of zigbee-herdsman-converters 26.125.0 needs building blocks that
 scripts don't have yet:
 
 | Device | Missing |
 | --- | --- |
-| Shelly SBTR-001AEU (BLU TRV) | custom cluster commands, external temperature / occupancy requests with retries |
-| Shelly S4SN-0U61X (Presence Gen4) | presence zones from `device.meta`, occupancy per tracked person, presence configuration over RPC |
-| Shelly WS90 (Weather station) | derived values that keep history between messages (rain rate, pressure trend), device dependent exposes |
+| Shelly SBTR-001AEU (BLU TRV) | the `m.thermostat` extend (with writable setpoint limits), attribute reports sent by the coordinator, external temperature / occupancy requests confirmed with retries |
 
 The remaining SONOFF definitions:
 

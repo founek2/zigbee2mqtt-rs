@@ -3,7 +3,9 @@
 mod blu;
 mod endpoints;
 mod power;
+mod presence;
 mod rpc;
+mod ws90;
 
 use serde_json::Value as Json;
 

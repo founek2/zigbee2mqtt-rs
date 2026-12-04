@@ -34,6 +34,8 @@ pub struct AttributeArgs {
     /// `endpointNames` (`endpointName` of `m.binary`): one expose per endpoint, reports only
     /// from these endpoints (property `<name>_<endpoint>`), configure on each of them.
     pub endpoint_names: Option<Vec<String>>,
+    /// `homeassistant`: overrides of the Home Assistant discovery (`expose.withHomeAssistant`)
+    pub homeassistant: Option<Json>,
 }
 
 impl AttributeArgs {
@@ -96,6 +98,9 @@ impl AttributeArgs {
         }
         if let Some(c) = &self.entity_category {
             e = e.with_category(c);
+        }
+        if let Some(h) = &self.homeassistant {
+            e = e.with_homeassistant(h.clone());
         }
         e
     }
