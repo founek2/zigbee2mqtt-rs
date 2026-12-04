@@ -1,6 +1,6 @@
 [package]
 name = "zigbee2mqtt-rs"
-version = "0.7.1"
+version = "0.7.2"
 edition = "2024"
 default-run = "zigbee2mqtt-rs"
 authors = ["Martin Skalický"]
