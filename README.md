@@ -12,7 +12,7 @@ Just replace docker image `koenkk/zigbee2mqtt` with `docker-registry.iotdomu.cz/
 
 ## Supported coordinators
 - EmberZNet, fw 7.4.x or newer (EZSP v13+), e.g. Sonoff ZBDongle-E: `serial.adapter: ember` (the default),
-  software flow control. Tested on hardware with EmberZNet 7.4.1 (EZSP v13) and 8.0.2 (EZSP v14).
+  software flow control. Tested on hardware with EmberZNet 7.4.1 (EZSP v13), 8.0.X/8.2.X (EZSP v14/v18) and 9.1.X (EZSP v19).
 - Texas Instruments Z-Stack 3.x.0 / 3.0.x, e.g. CC2652P / CC2652R / CC1352P (Sonoff ZBDongle-P, SMLIGHT,
   Electrolama): `serial.adapter: zstack`. Not yet tested on hardware, see the known gaps below.
 - Network attached adapters and ser2net: `serial.port: tcp://<host>:<port>` like zigbee2mqtt (both adapters,
