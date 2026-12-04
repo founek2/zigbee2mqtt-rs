@@ -29,6 +29,7 @@ pub mod dt {
     pub const OCTET_STR: u8 = 0x41;
     pub const CHAR_STR: u8 = 0x42;
     pub const ARRAY: u8 = 0x48;
+    pub const STRUCT: u8 = 0x4c;
     pub const UTC: u8 = 0xe2;
     pub const IEEE_ADDR: u8 = 0xf0;
 }
@@ -58,6 +59,7 @@ pub fn data_type_from_name(name: &str) -> Option<u8> {
         "char_str" | "charstr" | "string" => dt::CHAR_STR,
         "ieee_addr" | "ieee" => dt::IEEE_ADDR,
         "array" => dt::ARRAY,
+        "struct" => dt::STRUCT,
         _ => return None,
     })
 }
@@ -119,6 +121,19 @@ pub fn read_value(r: &mut Reader, data_type: u8) -> Option<Json> {
             let mut items = Vec::with_capacity(count.into());
             for _ in 0..count {
                 items.push(read_value(r, element_type)?);
+            }
+            Json::Array(items)
+        }
+        // structure: count, then type and value of each element (herdsman `{elmType, elmVal}`)
+        dt::STRUCT => {
+            let count = r.u16()?;
+            if count == 0xffff {
+                return Some(json!([]));
+            }
+            let mut items = Vec::with_capacity(count.into());
+            for _ in 0..count {
+                let elm_type = r.u8()?;
+                items.push(json!({"elmType": elm_type, "elmVal": read_value(r, elm_type)?}));
             }
             Json::Array(items)
         }
@@ -225,6 +240,22 @@ pub fn write_value(out: &mut Vec<u8>, data_type: u8, value: &Json) -> Result<()>
                 write_value(out, element_type, e)?;
             }
         }
+        // herdsman `[{elmType, elmVal}]`
+        dt::STRUCT => {
+            let elements = value
+                .as_array()
+                .ok_or_else(|| anyhow::anyhow!("struct is not a list: {value}"))?;
+            out.extend_from_slice(&u16::try_from(elements.len())?.to_le_bytes());
+            for e in elements {
+                let elm_type = e
+                    .get("elmType")
+                    .and_then(Json::as_u64)
+                    .and_then(|t| u8::try_from(t).ok())
+                    .ok_or_else(|| anyhow::anyhow!("struct element without elmType: {e}"))?;
+                out.push(elm_type);
+                write_value(out, elm_type, e.get("elmVal").unwrap_or(&Json::Null))?;
+            }
+        }
         dt::OCTET_STR => {
             let bytes: Vec<u8> = serde_json::from_value(value.clone())?;
             out.push(u8::try_from(bytes.len())?);
@@ -278,5 +309,15 @@ mod tests {
         let mut out = vec![];
         write_value(&mut out, dt::CHAR_STR, &json!("ab")).unwrap();
         assert_eq!(out, [2, b'a', b'b']);
+    }
+
+    #[test]
+    fn struct_round_trips_like_herdsman() {
+        // TP-WGZBA temperatureControlThreshold: two INT16 elements, -2.0 and 2.0 °C
+        let value = json!([{"elmType": 0x29, "elmVal": -200}, {"elmType": 0x29, "elmVal": 200}]);
+        let mut out = vec![];
+        write_value(&mut out, dt::STRUCT, &value).unwrap();
+        assert_eq!(out, [2, 0, 0x29, 0x38, 0xff, 0x29, 0xc8, 0x00]);
+        assert_eq!(read_value(&mut Reader::new(&out), dt::STRUCT), Some(value));
     }
 }

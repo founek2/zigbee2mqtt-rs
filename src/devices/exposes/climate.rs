@@ -2,7 +2,42 @@
 
 use serde_json::{Value as Json, json};
 
-use super::Expose;
+use super::{Expose, access};
+
+/// herdsman's description of `withLocalTemperature()`.
+pub const LOCAL_TEMPERATURE: &str = "Current temperature measured on the device";
+
+/// The climate enum features (`withSystemMode`, ...): name, default access, default description.
+pub const CLIMATE_ENUMS: &[(&str, i64, &str)] = &[
+    ("system_mode", access::ALL, "Mode of this device"),
+    (
+        "running_state",
+        access::STATE_GET,
+        "The current running state",
+    ),
+    (
+        "running_mode",
+        access::STATE_GET,
+        "The current running mode",
+    ),
+    ("fan_mode", access::ALL, "Mode of the fan"),
+    ("swing_mode", access::ALL, "Swing mode"),
+    (
+        "preset",
+        access::STATE_SET,
+        "Mode of this device (similar to system_mode)",
+    ),
+    (
+        "control_sequence_of_operation",
+        access::STATE,
+        "Operating environment of the thermostat",
+    ),
+    (
+        "ac_louver_position",
+        access::ALL,
+        "AC louver position of this device",
+    ),
+];
 
 fn values(modes: &[String]) -> Vec<Json> {
     modes.iter().map(|m| json!(m)).collect()
@@ -64,6 +99,15 @@ impl Expose {
             f = f.with_label("AC louver position");
         }
         self.with_feature(f)
+    }
+
+    /// A climate enum feature with herdsman's default access and description.
+    pub fn with_climate_enum_default(self, name: &str, modes: &[String]) -> Self {
+        let (a, description) = CLIMATE_ENUMS
+            .iter()
+            .find(|(n, ..)| *n == name)
+            .map_or((access::ALL, ""), |(_, a, d)| (*a, *d));
+        self.with_climate_enum(name, modes, a, description)
     }
 
     /// `withPiHeatingDemand(access)` / `withPiCoolingDemand(access)` (`which`: heating / cooling)

@@ -50,7 +50,36 @@ pub fn now_ms() -> i64 {
 /// The local time zone offset now, in seconds east of UTC (JavaScript
 /// `-new Date().getTimezoneOffset() * 60`).
 pub fn local_utc_offset_secs() -> i64 {
-    i64::from(chrono::Local::now().offset().local_minus_utc())
+    local_utc_offset_at(chrono::Utc::now().timestamp())
+}
+
+/// The local time zone offset at the Unix time `utc`, in seconds east of UTC (herdsman
+/// `getRuntimeLocalOffsetSeconds`); 0 when the local time doesn't exist.
+pub fn local_utc_offset_at(utc: i64) -> i64 {
+    use chrono::{Local, Offset, TimeZone};
+    #[cfg(test)]
+    if let Some(offset) = TEST_UTC_OFFSET.get() {
+        return offset;
+    }
+    Local
+        .timestamp_opt(utc, 0)
+        .single()
+        .map_or(0, |t| i64::from(t.offset().fix().local_minus_utc()))
+}
+
+#[cfg(test)]
+thread_local! {
+    static TEST_UTC_OFFSET: std::cell::Cell<Option<i64>> = const { std::cell::Cell::new(None) };
+}
+
+/// Runs `f` with the local time zone offset fixed to `secs` on this thread, so tests of time
+/// formatting don't depend on the machine's zone.
+#[cfg(test)]
+pub fn with_utc_offset<R>(secs: i64, f: impl FnOnce() -> R) -> R {
+    let previous = TEST_UTC_OFFSET.replace(Some(secs));
+    let r = f();
+    TEST_UTC_OFFSET.set(previous);
+    r
 }
 
 /// zigbee2mqtt `utils.capitalize`: the first character upper case.

@@ -143,6 +143,8 @@ impl Controller {
                     wait: !disable_response,
                     profile,
                     response: None,
+                    server_to_client: false,
+                    tsn: None,
                 };
                 self.zcl_request(req).await?;
             }

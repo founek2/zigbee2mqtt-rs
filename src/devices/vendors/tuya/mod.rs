@@ -12,8 +12,8 @@ use crate::devices::command_types;
 use crate::devices::converters::{fz, msg_processed, read};
 use crate::devices::exposes::{Expose, access};
 use crate::devices::{
-    Action, CustomAttribute, CustomCluster, Extend, FromZigbee, Meta, Payload, Poll, Responder,
-    ZclAction, ZclMessage,
+    Action, CustomAttribute, CustomCluster, EventHook, Extend, FromZigbee, Meta, Payload, Poll,
+    Responder, ZclAction, ZclMessage,
 };
 use crate::protocol::zcl::dt;
 
@@ -277,9 +277,10 @@ pub fn base(o: &BaseOptions) -> Extend {
             firmware::mcu_version_responder(),
         ],
         configure: base_configure(o),
-        on_device_announce: o
+        on_event: o
             .query_on_device_announce
             .wrap(data_query())
+            .map(|a| EventHook::on_announce(vec![a]))
             .into_iter()
             .collect(),
         poll: o

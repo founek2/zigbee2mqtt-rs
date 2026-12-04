@@ -11,7 +11,7 @@ use super::{Controller, ControllerEvent, OtaFrame};
 use crate::adapter::{AdapterEvent, COORDINATOR_ENDPOINT, HA_PROFILE};
 use crate::database::{DeviceRecord, InterviewState};
 use crate::devices::MessageType;
-use crate::devices::{Definition, Meta, Payload, ZclMessage};
+use crate::devices::{Action, Definition, DeviceEvent, Meta, Payload, ZclMessage};
 use crate::protocol::zcl::{self, Frame, cmd};
 use crate::protocol::{ota, zdo};
 use crate::types::DeviceType;
@@ -258,14 +258,14 @@ impl Controller {
         let empty = Payload::new();
         let meta = Meta::new(&def, &dev, self.registry.store(), &options, &state, &empty);
         let mut payload = self.registry.convert_from_zigbee(&def, &msg, &meta);
-        let (before, responses): (Vec<crate::devices::Action>, Vec<crate::devices::Action>) = self
+        let (before, responses): (Vec<Action>, Vec<Action>) = self
             .registry
             .respond(&def, &msg, &meta)
             .into_iter()
-            .partition(|a| matches!(a, crate::devices::Action::PublishBefore(_)));
+            .partition(|a| matches!(a, Action::PublishBefore(_)));
         for a in before {
             // the same `publish` as from timers
-            if let crate::devices::Action::PublishBefore(p) = a {
+            if let Action::PublishBefore(p) = a {
                 self.publish_state(ieee, p);
             }
         }
@@ -290,27 +290,33 @@ impl Controller {
         self.publish_state(ieee, payload);
     }
 
-    /// The definition's `onEvent` `deviceAnnounce` actions (e.g. a Tuya `dataQuery`); failures
-    /// are logged like herdsman's `.catch`.
-    fn run_on_device_announce(self: &Arc<Self>, ieee: &str) {
+    /// The definition's `onEvent` actions for `event` (e.g. a Tuya `dataQuery` on
+    /// `deviceAnnounce`), like zigbee2mqtt's onEvent extension: nothing for a disabled device;
+    /// failures are logged like herdsman's `.catch`.
+    pub(super) fn run_on_event(self: &Arc<Self>, ieee: &str, event: DeviceEvent) {
+        if self.device_settings(ieee).disabled == Some(true) {
+            return;
+        }
         let Some(dev) = self.device_snapshot(ieee).ok() else {
             return;
         };
         let Some(def) = self.definition_for(&dev) else {
             return;
         };
-        if def.on_device_announce.is_empty() {
+        let actions: Vec<Action> = def
+            .on_event
+            .iter()
+            .filter(|h| h.events.contains(&event))
+            .flat_map(|h| h.actions.iter().cloned())
+            .collect();
+        if actions.is_empty() {
             return;
         }
-        let (this, ieee, actions) = (
-            self.clone(),
-            ieee.to_string(),
-            def.on_device_announce.clone(),
-        );
+        let (this, ieee) = (self.clone(), ieee.to_string());
         tokio::spawn(async move {
             for a in &actions {
                 if let Err(e) = this.execute(&ieee, a).await {
-                    tracing::error!("Failed to run device announce step of '{ieee}': {e:#}");
+                    tracing::error!("Failed to run {event:?} step of '{ieee}': {e:#}");
                 }
             }
         });
@@ -350,8 +356,10 @@ impl Controller {
         } else if announce {
             tracing::info!("Device '{name}' announced itself");
         }
-        if announce && !is_new {
-            self.run_on_device_announce(ieee);
+        if is_new {
+            self.run_on_event(ieee, DeviceEvent::Joined);
+        } else if announce {
+            self.run_on_event(ieee, DeviceEvent::Announce);
         }
         if announce {
             self.emit(ControllerEvent::DeviceAnnounced {

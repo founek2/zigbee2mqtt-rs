@@ -65,6 +65,18 @@ fn custom_time(start: TimeResponse) -> Vec<(u16, Option<(u8, Json)>)> {
             let seconds = now.timestamp() - 946_684_800;
             vec![(0x0000, Some((dt::UTC, json!(seconds + offset))))]
         }
+        // `{time, timeZone, localTime, dstStart: 0, dstEnd: 0, dstShift}` in this order
+        TimeResponse::ZeroDst => {
+            let t = time_attributes();
+            vec![
+                (0x0000, Some((dt::UTC, json!(t.time)))),
+                (0x0002, Some((dt::INT32, json!(t.time_zone)))),
+                (0x0007, Some((dt::UINT32, json!(t.local_time)))),
+                (0x0003, Some((dt::UINT32, json!(0)))),
+                (0x0004, Some((dt::UINT32, json!(0)))),
+                (0x0005, Some((dt::INT32, json!(t.dst_shift)))),
+            ]
+        }
     }
 }
 
@@ -179,5 +191,15 @@ mod tests {
         // customTimeResponse("1970_UTC"): time and localTime whatever is asked
         let c = records(GEN_TIME, &[0x0001], Some(TimeResponse::Unix));
         assert_eq!(c.iter().map(|(id, _)| *id).collect::<Vec<_>>(), vec![0, 7]);
+        // swvznGenTimeCompatResponse: time, timeZone, localTime, dstStart 0, dstEnd 0, dstShift
+        let z = records(GEN_TIME, &[0x0000], Some(TimeResponse::ZeroDst));
+        assert_eq!(
+            z.iter().map(|(id, _)| *id).collect::<Vec<_>>(),
+            vec![0, 2, 7, 3, 4, 5]
+        );
+        assert_eq!(
+            (&z[3].1, &z[4].1),
+            (&Some((dt::UINT32, json!(0))), &Some((dt::UINT32, json!(0))))
+        );
     }
 }

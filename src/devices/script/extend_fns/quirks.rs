@@ -22,24 +22,6 @@ pub(super) fn register_quirks(engine: &mut Engine) {
     });
 }
 
-/// `m.customLocalTemperatureCalibrationRange({min, max})`: redefines the calibration attribute
-/// (herdsman uses the range to validate writes; writes aren't validated here).
-pub(super) fn custom_local_temperature_calibration_range() -> Extend {
-    Extend {
-        custom_clusters: vec![crate::devices::CustomCluster {
-            id: 0x0201,
-            name: "hvacThermostat".into(),
-            attributes: vec![crate::devices::CustomAttribute {
-                id: 0x0010,
-                name: "localTemperatureCalibration".into(),
-                data_type: zcl::dt::INT8,
-                manufacturer_code: None,
-            }],
-        }],
-        ..Default::default()
-    }
-}
-
 /// Custom clusters (`deviceAddCustomCluster`).
 pub(super) fn register_custom_clusters(engine: &mut Engine) {
     // deviceAddCustomCluster(name, id, #{ attr: #{ id, type, manufacturer_code } })

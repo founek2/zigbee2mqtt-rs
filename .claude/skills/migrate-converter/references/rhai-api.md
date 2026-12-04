@@ -154,6 +154,7 @@ numeric exposes are added automatically, and `linkquality` is appended. Don't ad
 | `m.electricityMeter({producedEnergy, acFrequency, configureReporting, endpointNames, power: {change}})` | `electricity_meter(#{ produced_energy: false, ac_frequency: false, configure_reporting: true, endpoint_names: [...], power: #{ change: 6 } })` (cluster `both`, AC, single phase; reporting change scaled by the device's divisor / multiplier unless forced with `#{ change }` for `power`, `voltage`, `current`, `energy`, `ac_frequency`, `produced_energy`; an object for `ac_frequency` / `produced_energy` enables it; configure covers every endpoint with the cluster). A fixed scale `current: #{ divisor: 1000, multiplier: 1 }` is saved instead of read; `fzElectricalMeasurement` → `fz_electrical_measurement: <extend>` |
 | `m.deviceEndpoints({endpoints, multiEndpointSkip})` | `device_endpoints(#{ endpoints: [["l1", 1]], multi_endpoint_skip: [...] })` (see 1.) |
 | `m.bindCluster({cluster: "genPollCtrl"})` | `bind_cluster("genPollCtrl")` |
+| `m.thermostat({localTemperature, localTemperatureCalibration, setpoints, systemMode, runningState, piHeatingDemand, ctrlSeqeOfOper})` | `thermostat(#{ local_temperature: #{ configure: #{ reporting: #{ min, max, change } } }, local_temperature_calibration: #{ values: #{ min, max, step } }, setpoints: #{ values: #{ occupiedHeatingSetpoint: #{ min, max, step } } }, system_mode: #{ values: [..] }, running_state: #{ values: [..] }, pi_heating_demand: #{ .. }, ctrl_seqe_of_oper: #{ values: [..] } })`; each part also takes `to_zigbee` / `from_zigbee` / `configure: #{ skip: true }` and `configure.access`. Fan mode, louver, setpoint hold and limits, programming mode, setpoint change source, weekly schedule and `endpoint` are not ported: the script fails with "thermostat: option '..' is not supported yet" |
 | `m.forcePowerSource({powerSource: "Battery"})` | `force_power_source("Battery")` |
 | `m.quirkCheckinInterval("1_HOUR")` | `quirk_checkin_interval("1_HOUR")` (or seconds) |
 | `m.forceDeviceType({type: "Router"})` | `device_type: "Router"` (definition key) |
@@ -243,6 +244,25 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
   `sonoff::fault_code_mini_zb1gs()`, `sonoff::fault_code_mini_zb1gsp(#{ has_switch })`,
   `sonoff::occupancy_zone_enable(zones, step, merge_first_two)`, `sonoff::spatial_learning()`,
   `sonoff::weekly_schedule()` (`sonoffExtend.weeklySchedule()`, TRVZB).
+  TRV-ZBT / TP-WGZBA / TRV-ZBL (`sonoffExtend.trvzbt*` / `tpWgzba*`): the shared parts take the
+  panel, `"TRV-ZBT"` or `"TP-WGZBA"`: `sonoff::thermostat_weekly_schedule(panel)`,
+  `sonoff::thermostat_read_schedule_on_configure(panel)`, `sonoff::thermostat_temporary_mode(panel)`,
+  `sonoff::thermostat_temperature_control_history(panel)`, `sonoff::thermostat_hvac_notification(panel)`,
+  `sonoff::remote_temperature_source(panel)`; TRV only: `sonoff::trvzbt_fault_code()`,
+  `sonoff::motor_travel_calibration_status()`, `sonoff::trvzbt_bluetooth_pairing()`,
+  `sonoff::trvzbt_remote_temperature_linkage()`; panel only: `sonoff::tp_wgzba_temperature_hysteresis()`,
+  `sonoff::tp_wgzba_relay_output()`, `sonoff::tp_wgzba_factory_reset()`, `sonoff::tp_wgzba_ntc_temperature()`,
+  `sonoff::tp_wgzba_time_period(key, attribute, description)` (`screenNightModePeriod` /
+  `radarDoNotDisturbPeriod`).
+  SWV-ZF / SWV-ZN irrigation (`sonoffExtend.*`, `endpoint_names` = herdsman's optional
+  `endpointNames`): `sonoff::valve_abnormal_state(#{ dual_channel })`, `sonoff::water_flow_unit()`,
+  `sonoff::manual_default_settings(#{ has_flow_meter })`,
+  `sonoff::irrigation_plan_settings_and_report(#{ has_flow_meter, endpoint_names })`,
+  `sonoff::irrigation_plan_remove(#{ endpoint_names })`, `sonoff::irrigation_plan_removed_report(#{ endpoint_names })`,
+  `sonoff::irrigation_schedule_status(#{ has_flow_meter, endpoint_names })`, `sonoff::rain_delay()`,
+  `sonoff::rain_delay_end_datetime()`, `sonoff::seasonal_watering_adjustment()`,
+  `sonoff::valve_alarm_settings()`, `sonoff::read_swvzf_record(#{ has_flow_meter, dual_channel })`,
+  `sonoff::swvzn_gen_time_compat_response()` (genTime read responses with DST start / end 0).
   Power monitoring plugs: `sonoff::overload_protection(power_max, current_max)` (decodes 0x7003
   from `msg.meta.rawData`), `sonoff::read_consumption_record()` (`readConsumptionRecord(
   "customClusterEwelink", "readRecord")`), `sonoff::read_record_with_multi_consumption(#{ with_cost })`,

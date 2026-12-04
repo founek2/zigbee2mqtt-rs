@@ -208,25 +208,16 @@ fn set_routed(
     key: &str,
     value: Json,
 ) -> anyhow::Result<(Vec<Action>, Payload)> {
-    let routed = reg.route(def, dev, topic_endpoint, key)?;
-    let index = routed
-        .converter
-        .ok_or_else(|| anyhow::anyhow!("No converter available for '{}'", routed.key))?;
-    let message = Registry::strip_endpoint(
-        &data(serde_json::json!({ key: value.clone() })),
-        routed.endpoint_name.as_deref(),
-    );
-    let meta = Meta {
-        store: reg.store(),
-        endpoint_name: routed.endpoint_name.as_deref(),
-        endpoints: &def.endpoints,
-        model: &def.model,
-        device: dev,
-        options: &Payload::new(),
-        state: &Payload::new(),
-        message: &message,
-    };
-    let r = reg.run_set(def, index, &routed.key, &value, &meta)?;
+    let message = data(serde_json::json!({ key: value }));
+    let (r, routed) = set_routed_with(
+        reg,
+        def,
+        dev,
+        topic_endpoint,
+        &Payload::new(),
+        &message,
+        key,
+    )?;
     let actions = r
         .actions
         .into_iter()
@@ -244,4 +235,35 @@ fn set_routed(
         None => r.state,
     };
     Ok((actions, state))
+}
+
+/// [`set_routed`] with the cached `state` and the whole `message`: the converter's own result
+/// (actions without the endpoint, state without the endpoint suffix) and the route.
+fn set_routed_with(
+    reg: &Registry,
+    def: &Definition,
+    dev: &DeviceRecord,
+    topic_endpoint: Option<&str>,
+    state: &Payload,
+    message: &Payload,
+    key: &str,
+) -> anyhow::Result<(SetResult, Routed)> {
+    let routed = reg.route(def, dev, topic_endpoint, key)?;
+    let index = routed
+        .converter
+        .ok_or_else(|| anyhow::anyhow!("No converter available for '{}'", routed.key))?;
+    let message = Registry::strip_endpoint(message, routed.endpoint_name.as_deref());
+    let meta = Meta {
+        store: reg.store(),
+        endpoint_name: routed.endpoint_name.as_deref(),
+        endpoints: &def.endpoints,
+        model: &def.model,
+        device: dev,
+        options: &Payload::new(),
+        state,
+        message: &message,
+    };
+    let value = message.get(&routed.key).cloned().unwrap_or(Json::Null);
+    let r = reg.run_set(def, index, &routed.key, &value, &meta)?;
+    Ok((r, routed))
 }

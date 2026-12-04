@@ -7,6 +7,7 @@ mod basic;
 mod light;
 mod metering;
 mod quirks;
+mod thermostat;
 
 use rhai::Engine;
 
@@ -22,6 +23,7 @@ pub(crate) fn register_extends(engine: &mut Engine) {
     metering::register_commands(engine);
     quirks::register_quirks(engine);
     light::register_light(engine);
+    thermostat::register_thermostat(engine);
     quirks::register_custom_clusters(engine);
     basic::register_battery_helpers(engine);
 }

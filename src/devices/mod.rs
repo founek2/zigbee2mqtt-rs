@@ -35,9 +35,10 @@ pub use definition::{
 #[cfg(test)]
 pub use model::NO_ENDPOINTS;
 pub use model::{
-    DynamicExposes, EndpointNames, Extend, FromZigbee, FzImpl, GetImpl, MessageType, Meta,
-    NativeExposes, NativeFz, NativeSet, Payload, Poll, REPORT, RespondImpl, Responder, Routed,
-    ScriptFn, SetImpl, SetResult, TimeResponse, ToZigbee, ZclMessage, command_types,
+    DeviceEvent, DynamicExposes, EndpointNames, EventHook, Extend, FromZigbee, FzImpl, GetImpl,
+    MessageType, Meta, NativeExposes, NativeFz, NativeGet, NativeSet, Payload, Poll, REPORT,
+    RespondImpl, Responder, Routed, ScriptFn, SetImpl, SetResult, TimeResponse, ToZigbee,
+    ZclMessage, command_types,
 };
 pub use number::{number_json, precision_round};
 pub use registry::{Location, Registry};

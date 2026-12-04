@@ -83,15 +83,18 @@ fn build_elements(items: &[Item]) -> Result<Vec<u8>> {
             );
         }
     }
-    let value_len = |i: &Item| if i.value.is_some() { 2u8 } else { 0 };
-    let tlv_length = 1 + items.iter().map(|i| 4 + value_len(i)).sum::<u8>();
-    let count = u8::try_from(items.len()).expect("at most 4 items, checked above");
-    let mut elements = vec![0x01, 0x01, 0x00, 0x03, tlv_length, count];
-    for item in items {
-        elements.extend([item.kind, item.id, item.state, value_len(item)]);
-        elements.extend(item.value.iter().flatten());
-    }
-    Ok(elements)
+    let items: Vec<_> = items
+        .iter()
+        .map(|i| {
+            (
+                i.kind,
+                i.id,
+                i.state,
+                i.value.as_ref().map_or(&[][..], |v| &v[..]),
+            )
+        })
+        .collect();
+    Ok(super::helpers::remote_sensor_elements(&items))
 }
 
 /// `parseSonoffSnzb02dr2RemoteSourceElements`: `None` for anything malformed.

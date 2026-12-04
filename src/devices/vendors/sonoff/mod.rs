@@ -1,13 +1,24 @@
 //! SONOFF (herdsman-converters `devices/sonoff.ts` `sonoffExtend`): eWeLink cluster extends.
 
+mod eink;
 pub mod energy;
 mod helpers;
+mod irrigation;
 mod remote_source;
 mod scenes;
 mod schedule;
 mod sensors;
 mod switch;
+pub mod thermostat;
+mod time;
 
+pub use eink::{current_weather_info_02ul, remote_sensor_data};
+pub use irrigation::{
+    Cyclic, cyclic_irrigation, irrigation_plan_remove, irrigation_plan_removed_report,
+    irrigation_plan_settings_and_report, irrigation_schedule_status, manual_default_settings,
+    rain_delay, rain_delay_end_datetime, read_swvzf_record, seasonal_watering_adjustment,
+    tz_on_off_fixed_on_time, valve_abnormal_state, valve_alarm_settings, water_flow_unit,
+};
 pub use remote_source::snzb02dr2_remote_source;
 pub use scenes::local_fast_scene_configuration;
 pub use schedule::weekly_schedule;

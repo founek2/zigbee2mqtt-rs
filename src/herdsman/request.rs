@@ -155,6 +155,10 @@ pub(super) struct ZclRequest {
     /// The cluster specific response command the request is answered with (instead of a
     /// default response).
     pub response: Option<u8>,
+    /// Sent server -> client (herdsman `commandResponse` answering a client request).
+    pub server_to_client: bool,
+    /// The sequence number of the request this answers (`None`: a new one).
+    pub tsn: Option<u8>,
 }
 
 impl ZclRequest {
@@ -171,6 +175,8 @@ impl ZclRequest {
             wait: true,
             profile: HA_PROFILE,
             response: None,
+            server_to_client: false,
+            tsn: None,
         }
     }
 
@@ -195,6 +201,16 @@ impl ZclRequest {
 
     pub fn profile(self, profile: u16) -> Self {
         Self { profile, ..self }
+    }
+
+    /// An answer to a request of the device (herdsman `endpoint.commandResponse`): sent in this
+    /// direction with the request's sequence number (`None`: a new one).
+    pub fn reply(self, server_to_client: bool, tsn: Option<u8>) -> Self {
+        Self {
+            server_to_client,
+            tsn,
+            ..self
+        }
     }
 
     /// Waits for the cluster specific response `command` (the default response on errors).
@@ -246,9 +262,12 @@ impl Controller {
             wait,
             profile,
             response,
+            server_to_client,
+            tsn,
         } = req;
-        let seq = self.requests.next_zcl_seq();
+        let seq = tsn.unwrap_or_else(|| self.requests.next_zcl_seq());
         let mut frame = Frame::request(cluster_specific, command, seq, manufacturer_code, payload);
+        frame.header.server_to_client = server_to_client;
         // ask for a default response so command delivery can be confirmed
         frame.header.disable_default_response = !(wait && cluster_specific);
         let key = PendingKey::Zcl { nwk, seq };
@@ -304,28 +323,10 @@ impl Controller {
         tsn: Option<u8>,
         payload: Vec<u8>,
     ) -> Result<()> {
-        let seq = tsn.unwrap_or_else(|| self.requests.next_zcl_seq());
-        let f = Frame {
-            header: zcl::Header {
-                cluster_specific: true,
-                manufacturer_code: None,
-                server_to_client: true,
-                disable_default_response: true,
-                seq,
-                command,
-            },
-            payload,
-        };
-        self.require_adapter()?
-            .send_unicast(
-                nwk,
-                HA_PROFILE,
-                cluster,
-                COORDINATOR_ENDPOINT,
-                endpoint,
-                &f.encode(),
-            )
-            .await
+        let req = ZclRequest::specific(nwk, endpoint, cluster, command, payload)
+            .wait(false)
+            .reply(true, tsn);
+        self.zcl_request(req).await.map(drop)
     }
 
     /// A default response (success) to a client -> server command.

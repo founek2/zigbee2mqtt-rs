@@ -388,10 +388,55 @@ pub struct Extend {
     pub dynamic_exposes: Vec<NativeExposes>,
     /// herdsman `endpoint` / `meta.multiEndpoint` (`m.deviceEndpoints`).
     pub endpoints: Option<EndpointNames>,
-    /// Executed when the device announces itself (herdsman `onEvent` `deviceAnnounce`).
-    pub on_device_announce: Vec<Action>,
+    /// Executed on device events (herdsman `onEvent`).
+    pub on_event: Vec<EventHook>,
     /// `m.customTimeResponse(start)`: how genTime read requests are answered
     pub time_response: Option<TimeResponse>,
+}
+
+/// The zigbee2mqtt events a definition's `onEvent` sees and that may run actions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DeviceEvent {
+    /// `start`: zigbee2mqtt started (every device not disabled)
+    Start,
+    /// `deviceJoined`
+    Joined,
+    /// `deviceAnnounce`
+    Announce,
+    /// `deviceInterview`: any interview status (started, successful, failed)
+    Interview,
+}
+
+impl std::str::FromStr for DeviceEvent {
+    type Err = anyhow::Error;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Ok(match s {
+            "start" => Self::Start,
+            "deviceJoined" => Self::Joined,
+            "deviceAnnounce" => Self::Announce,
+            "deviceInterview" => Self::Interview,
+            _ => anyhow::bail!("unknown device event '{s}'"),
+        })
+    }
+}
+
+/// An `onEvent` handler that only sends requests: `actions` run, in order, on any of `events`.
+/// A failing step is logged and the next one runs, like herdsman's `.catch`.
+#[derive(Clone, Debug)]
+pub struct EventHook {
+    pub events: Vec<DeviceEvent>,
+    pub actions: Vec<Action>,
+}
+
+impl EventHook {
+    /// A `deviceAnnounce` handler.
+    pub fn on_announce(actions: Vec<Action>) -> Self {
+        Self {
+            events: vec![DeviceEvent::Announce],
+            actions,
+        }
+    }
 }
 
 /// `m.customTimeResponse(start)`
@@ -401,6 +446,9 @@ pub enum TimeResponse {
     Unix,
     /// `2000_LOCAL`: local seconds since 2000
     Local2000,
+    /// SONOFF `swvznGenTimeCompatResponse`: the coordinator's time, zone, local time and DST
+    /// shift, with DST start and end 0
+    ZeroDst,
 }
 
 /// herdsman `m.poll()`: actions executed periodically.

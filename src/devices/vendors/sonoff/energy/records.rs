@@ -5,7 +5,6 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use anyhow::{Result, anyhow, bail};
-use chrono::DateTime;
 use serde_json::{Map, Value as Json, json};
 
 use crate::devices::RespondImpl;
@@ -16,9 +15,11 @@ use crate::devices::{
 };
 
 use crate::devices::vendors::sonoff::CLUSTER;
-use crate::devices::vendors::sonoff::energy::consumption::add_months;
 use crate::devices::vendors::sonoff::helpers::{
     command, not_object, parse_raw_command, state, u16_le, u32_le,
+};
+use crate::devices::vendors::sonoff::time::{
+    YEAR_2000, format_device_time, month_start_utc, parse_iso_with_offset,
 };
 use crate::util::local_utc_offset_secs;
 
@@ -30,9 +31,6 @@ const YEAR: u8 = 3;
 const READ_ALL: i64 = 0xffff_ffff;
 
 const RECORD_TIMEOUT: Duration = Duration::from_secs(10);
-
-/// Unix time of 2000-01-01T00:00:00Z: the device counts local time from it.
-const YEAR_2000: i64 = 946_684_800;
 
 const READS_KEY: &str = "sonoff_electricity_record_reads";
 
@@ -60,33 +58,6 @@ fn timer_key(endpoint: u8, sub: u8) -> String {
     format!("sonoff_electricity_records_{endpoint}_{sub}")
 }
 
-/// `formatUtcSecondsToIsoWithOffset(deviceLocal2000ToUTCSeconds(seconds, offset), offset)`
-fn format_record_time(device_seconds: i64, offset: i64) -> String {
-    let utc = device_seconds - offset + YEAR_2000;
-    #[expect(clippy::cast_possible_truncation)]
-    let minutes = (offset as f64 / 60.0).floor().abs() as i64;
-    let local = DateTime::from_timestamp(utc + offset, 0).unwrap_or_default();
-    format!(
-        "{}{}{:02}:{:02}",
-        local.format("%Y-%m-%dT%H:%M:%S"),
-        if offset >= 0 { '+' } else { '-' },
-        minutes / 60,
-        minutes % 60
-    )
-}
-
-/// `getMonthStartUtcSeconds(utcSeconds, monthOffset, offsetSeconds)`
-fn month_start_utc(utc: i64, months: i64, offset: i64) -> i64 {
-    let local = DateTime::from_timestamp(utc + offset, 0).unwrap_or_default();
-    let first = add_months(local.date_naive(), months);
-    first
-        .and_hms_opt(0, 0, 0)
-        .unwrap_or_default()
-        .and_utc()
-        .timestamp()
-        - offset
-}
-
 /// `attachReadRecordTimeRange`: `start` / `end` of the records of a packet.
 fn attach_time_range(
     records: &[Map<String, Json>],
@@ -103,7 +74,7 @@ fn attach_time_range(
         return records.to_vec();
     };
     let n = i64::try_from(records.len()).unwrap_or(0);
-    let fmt = |s: i64| json!(format_record_time(s, read.offset));
+    let fmt = |s: i64| json!(format_device_time(s, read.offset));
     records
         .iter()
         .zip(0..)
@@ -195,16 +166,6 @@ fn entity_endpoint(meta: &Meta) -> u8 {
         })
         .or_else(|| dev.ep_list.first().copied())
         .unwrap_or(1)
-}
-
-/// `parseIsoWithOffsetToUtcSeconds`: an ISO 8601 time ending in `Z` or `±HH:MM`.
-fn parse_iso_with_offset(value: &str) -> Option<i64> {
-    let t = DateTime::parse_from_rfc3339(value)
-        .or_else(|_| DateTime::parse_from_str(value, "%Y-%m-%dT%H:%M%:z"))
-        .or_else(|_| DateTime::parse_from_str(&value.replace('Z', "+00:00"), "%Y-%m-%dT%H:%M%:z"))
-        .ok()?;
-    let seconds = t.timestamp_millis().div_euclid(1000);
-    (seconds >= 0).then_some(seconds)
 }
 
 /// `getRecordTimeOffsetSeconds`
@@ -623,9 +584,9 @@ fn packet_expected(read: &RecordRead, kind: &str, packet: &RecordPacket) -> bool
         // the timestamp marks the packet boundary, not always the final record's start
         tracing::warn!(
             "readRecordResp unexpected last timestamp {kind} packet={current} has {}, expected between {} and {}",
-            format_record_time(t, read.offset),
-            format_record_time(read.start, read.offset),
-            format_record_time(read.end, read.offset)
+            format_device_time(t, read.offset),
+            format_device_time(read.start, read.offset),
+            format_device_time(read.end, read.offset)
         );
     }
     true
@@ -756,7 +717,7 @@ fn final_records(kind: &str, sub: u8, read: &RecordRead, last_package_time: Opti
     json!({
         "type": kind,
         "records": published,
-        "start": format_record_time(read.start, read.offset),
-        "end": format_record_time(read.end, read.offset),
+        "start": format_device_time(read.start, read.offset),
+        "end": format_device_time(read.end, read.offset),
     })
 }

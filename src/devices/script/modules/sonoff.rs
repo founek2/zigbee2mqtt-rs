@@ -20,6 +20,8 @@ pub(in crate::devices::script) fn sonoff_module() -> Module {
     FuncRegistration::new("ewelink_cluster")
         .set_into_module(&mut m, vendors::sonoff::ewelink_cluster);
     register_energy(&mut m);
+    register_thermostat(&mut m);
+    register_irrigation(&mut m);
     FuncRegistration::new("external_switch_trigger_mode").set_into_module(&mut m, || {
         vendors::sonoff::external_switch_trigger_mode(None, None)
     });
@@ -60,6 +62,23 @@ pub(in crate::devices::script) fn sonoff_module() -> Module {
         .set_into_module(&mut m, vendors::sonoff::spatial_learning);
     FuncRegistration::new("snzb02dr2_remote_source")
         .set_into_module(&mut m, vendors::sonoff::snzb02dr2_remote_source);
+    FuncRegistration::new("remote_sensor_data")
+        .set_into_module(&mut m, vendors::sonoff::remote_sensor_data);
+    FuncRegistration::new("current_weather_info_02ul")
+        .set_into_module(&mut m, vendors::sonoff::current_weather_info_02ul);
+    FuncRegistration::new("cyclic_timed_irrigation").set_into_module(&mut m, || {
+        vendors::sonoff::cyclic_irrigation(vendors::sonoff::Cyclic::Timed)
+    });
+    FuncRegistration::new("cyclic_quantitative_irrigation").set_into_module(&mut m, || {
+        vendors::sonoff::cyclic_irrigation(vendors::sonoff::Cyclic::Quantitative)
+    });
+    FuncRegistration::new("tz_on_off_fixed_on_time")
+        .set_into_module(&mut m, vendors::sonoff::tz_on_off_fixed_on_time);
+    // swvznGenTimeCompatResponse(): genTime read requests answered with DST start / end 0
+    FuncRegistration::new("swvzn_gen_time_compat_response").set_into_module(&mut m, || Extend {
+        time_response: Some(crate::devices::TimeResponse::ZeroDst),
+        ..Default::default()
+    });
     FuncRegistration::new("ewelink_battery")
         .set_into_module(&mut m, vendors::sonoff::ewelink_battery);
     FuncRegistration::new("ewelink_action")
@@ -211,6 +230,102 @@ fn register_energy(m: &mut Module) {
             attributes: attributes.iter().map(attr_name).collect(),
         },
     );
+}
+
+/// A native extend without arguments.
+type Plain = fn() -> Extend;
+
+/// The TRV-ZBT / TRV-ZBL / TP-WGZBA extends (`vendors::sonoff::thermostat`); the ones both
+/// families have take the model they are for, `"TRV-ZBT"` or `"TP-WGZBA"`.
+fn register_thermostat(m: &mut Module) {
+    use crate::devices::vendors::sonoff::thermostat::{self as t, Panel};
+    type PerPanel = fn(Panel) -> Extend;
+    let per_panel: [(&str, PerPanel); 6] = [
+        ("thermostat_weekly_schedule", t::weekly_schedule),
+        (
+            "thermostat_read_schedule_on_configure",
+            t::read_schedule_on_configure,
+        ),
+        ("thermostat_temporary_mode", t::temporary_mode),
+        (
+            "thermostat_temperature_control_history",
+            t::temperature_control_history,
+        ),
+        ("thermostat_hvac_notification", t::hvac_notification),
+        ("remote_temperature_source", t::remote_temperature_source),
+    ];
+    for (name, f) in per_panel {
+        FuncRegistration::new(name).set_into_module(m, move |panel: &str| -> RhaiResult<Extend> {
+            Ok(f(panel.parse::<Panel>().map_err(|e| e.to_string())?))
+        });
+    }
+    let plain: [(&str, Plain); 8] = [
+        ("trvzbt_fault_code", t::fault_code),
+        (
+            "motor_travel_calibration_status",
+            t::motor_travel_calibration_status,
+        ),
+        ("trvzbt_bluetooth_pairing", t::bluetooth_pairing),
+        (
+            "trvzbt_remote_temperature_linkage",
+            t::remote_temperature_linkage,
+        ),
+        ("tp_wgzba_temperature_hysteresis", t::temperature_hysteresis),
+        ("tp_wgzba_relay_output", t::relay_output),
+        ("tp_wgzba_factory_reset", t::factory_reset),
+        ("tp_wgzba_ntc_temperature", t::ntc_temperature),
+    ];
+    for (name, f) in plain {
+        FuncRegistration::new(name).set_into_module(m, f);
+    }
+    // tpWgzbaTimePeriod(key, attribute, description)
+    FuncRegistration::new("tp_wgzba_time_period").set_into_module(
+        m,
+        |key: &str, attribute: &str, description: &str| -> RhaiResult<Extend> {
+            t::time_period(key, attribute, description).map_err(|e| e.to_string().into())
+        },
+    );
+}
+
+/// The SWV-ZF / SWV-ZN irrigation extends (`vendors::sonoff::irrigation`); `endpoint_names` is
+/// herdsman's optional `endpointNames` argument.
+fn register_irrigation(m: &mut Module) {
+    use crate::devices::vendors::sonoff as s;
+    let names = |o: &Map| o.get("endpoint_names").map(strings);
+    let flow = |o: &Map| flag(o, "has_flow_meter", false);
+    let plain: [(&str, Plain); 5] = [
+        ("rain_delay", s::rain_delay),
+        ("rain_delay_end_datetime", s::rain_delay_end_datetime),
+        (
+            "seasonal_watering_adjustment",
+            s::seasonal_watering_adjustment,
+        ),
+        ("valve_alarm_settings", s::valve_alarm_settings),
+        ("water_flow_unit", s::water_flow_unit),
+    ];
+    for (name, f) in plain {
+        FuncRegistration::new(name).set_into_module(m, f);
+    }
+    FuncRegistration::new("valve_abnormal_state").set_into_module(m, move |o: Map| {
+        s::valve_abnormal_state(flag(&o, "dual_channel", false))
+    });
+    FuncRegistration::new("manual_default_settings")
+        .set_into_module(m, move |o: Map| s::manual_default_settings(flow(&o)));
+    FuncRegistration::new("irrigation_plan_settings_and_report")
+        .set_into_module(m, move |o: Map| {
+            s::irrigation_plan_settings_and_report(flow(&o), names(&o))
+        });
+    FuncRegistration::new("irrigation_plan_remove")
+        .set_into_module(m, move |o: Map| s::irrigation_plan_remove(names(&o)));
+    FuncRegistration::new("irrigation_plan_removed_report").set_into_module(m, move |o: Map| {
+        s::irrigation_plan_removed_report(names(&o))
+    });
+    FuncRegistration::new("irrigation_schedule_status").set_into_module(m, move |o: Map| {
+        s::irrigation_schedule_status(flow(&o), names(&o))
+    });
+    FuncRegistration::new("read_swvzf_record").set_into_module(m, move |o: Map| {
+        s::read_swvzf_record(flow(&o), flag(&o, "dual_channel", false))
+    });
 }
 
 fn number(d: &Dynamic) -> f64 {

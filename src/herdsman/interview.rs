@@ -9,7 +9,7 @@ use serde_json::{Value as Json, json};
 use super::incoming::IAS_ZONE;
 use super::{Controller, ControllerEvent, InterviewStatus};
 use crate::database::{DeviceRecord, EndpointRecord, InterviewState};
-use crate::devices::{Action, Definition, ZclAction};
+use crate::devices::{Action, Definition, DeviceEvent, ZclAction};
 use crate::protocol::zdo;
 use crate::types::DeviceType;
 
@@ -42,6 +42,7 @@ impl Controller {
             ieee: ieee.to_string(),
             status: InterviewStatus::Started,
         });
+        self.run_on_event(ieee, DeviceEvent::Interview);
         self.emit(ControllerEvent::DevicesChanged);
 
         let result = match self.do_interview(ieee).await {
@@ -84,6 +85,7 @@ impl Controller {
                     ieee: ieee.to_string(),
                     status: InterviewStatus::Successful,
                 });
+                self.run_on_event(ieee, DeviceEvent::Interview);
                 self.emit(ControllerEvent::DevicesChanged);
                 if let Some(def) = definition {
                     self.configure(ieee, &def).await;
@@ -96,6 +98,7 @@ impl Controller {
                     ieee: ieee.to_string(),
                     status: InterviewStatus::Failed,
                 });
+                self.run_on_event(ieee, DeviceEvent::Interview);
                 self.emit(ControllerEvent::DevicesChanged);
             }
         }
@@ -318,7 +321,8 @@ impl Controller {
         }
     }
 
-    /// Starts polls and pending configures for devices loaded from the database.
+    /// Starts polls, the `start` event hooks and pending configures for devices loaded from the
+    /// database.
     pub fn start_devices(self: &Arc<Self>) {
         let devices: Vec<DeviceRecord> = self.devices();
         for d in devices {
@@ -326,6 +330,7 @@ impl Controller {
                 continue;
             };
             self.start_polls(&d.ieee_addr, &def);
+            self.run_on_event(&d.ieee_addr, DeviceEvent::Start);
             if !d.meta.contains_key("configured") && self.adapter.is_some() {
                 let this = self.clone();
                 tokio::spawn(async move { this.configure(&d.ieee_addr, &def).await });

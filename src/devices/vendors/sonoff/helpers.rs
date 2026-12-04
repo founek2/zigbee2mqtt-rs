@@ -41,6 +41,20 @@ pub(super) fn parse_raw_command(frame: &[u8]) -> Option<(u8, &[u8])> {
     Some((frame[header - 1], &frame[header..]))
 }
 
+/// The remote sensor list written to the ARRAY attribute 0x601E (SNZB-02DR2 remote sources,
+/// SNZB-02UL remote sensor data): `01 01 00 03`, the TLV length, the item count, then per item
+/// `type, sensor id, state, value length, value`.
+pub(super) fn remote_sensor_elements(items: &[(u8, u8, u8, &[u8])]) -> Vec<u8> {
+    let byte = |n: usize| u8::try_from(n).unwrap_or(u8::MAX);
+    let tlv_length = 1 + items.iter().map(|i| 4 + i.3.len()).sum::<usize>();
+    let mut elements = vec![0x01, 0x01, 0x00, 0x03, byte(tlv_length), byte(items.len())];
+    for (kind, id, state, value) in items {
+        elements.extend([*kind, *id, *state, byte(value.len())]);
+        elements.extend_from_slice(value);
+    }
+    elements
+}
+
 pub(super) fn not_object(key: &str, value: &Json) -> anyhow::Error {
     anyhow!("{key} is not a object, got {value}")
 }

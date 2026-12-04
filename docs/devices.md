@@ -2509,6 +2509,7 @@ hardware verification per model): edit that file and run
 | SONOFF [SNZB-02LD](https://www.zigbee2mqtt.io/devices/SNZB-02LD.html) — Waterproof (IP65) sensor with screen and probe temperature detection | ✅ | no | 2026-11-27 |
 | SONOFF [SNZB-02M](https://www.zigbee2mqtt.io/devices/SNZB-02M.html) — Temperature and humidity sensor | ✅ | no | 2026-11-29 |
 | SONOFF [SNZB-02P](https://www.zigbee2mqtt.io/devices/SNZB-02P.html) — Temperature and humidity sensor | ✅ | no | 2026-11-29 |
+| SONOFF [SNZB-02UL](https://www.zigbee2mqtt.io/devices/SNZB-02UL.html) — E-ink screen temperature and humidity sensor | ✅ | no | 2026-12-04 |
 | SONOFF [SNZB-02WD](https://www.zigbee2mqtt.io/devices/SNZB-02WD.html) — Waterproof (IP65) temperature and humidity sensor with screen | ✅ | no | 2026-11-29 |
 | SONOFF [SNZB-03](https://www.zigbee2mqtt.io/devices/SNZB-03.html) — Motion sensor | ✅ | no | 2026-11-29 |
 | SONOFF [SNZB-03P](https://www.zigbee2mqtt.io/devices/SNZB-03P.html) — Zigbee PIR sensor | ✅ | no | 2026-11-29 |
@@ -2519,8 +2520,16 @@ hardware verification per model): edit that file and run
 | SONOFF [SNZB-05P](https://www.zigbee2mqtt.io/devices/SNZB-05P.html) — Zigbee water sensor | ✅ | no | 2026-11-29 |
 | SONOFF [SNZB-06P](https://www.zigbee2mqtt.io/devices/SNZB-06P.html) — Zigbee occupancy sensor | ✅ | no | 2026-11-29 |
 | SONOFF [SNZB-06P24](https://www.zigbee2mqtt.io/devices/SNZB-06P24.html) — Zigbee occupancy sensor with illuminance | ✅ | no | 2026-11-29 |
+| SONOFF [SNZB-09P](https://www.zigbee2mqtt.io/devices/SNZB-09P.html) — Siren | ✅ | no | 2026-12-04 |
 | SONOFF [SNZT-03P](https://www.zigbee2mqtt.io/devices/SNZT-03P.html) — Smart Motion Sensor | ✅ | no | 2026-11-29 |
 | SONOFF [SNZT-04P](https://www.zigbee2mqtt.io/devices/SNZT-04P.html) — Smart Door/Window Sensor | ✅ | no | 2026-11-29 |
+| SONOFF [SWV](https://www.zigbee2mqtt.io/devices/SWV.html) — Zigbee smart water valve | ✅ | no | 2026-12-04 |
+| SONOFF [SWV-ZF2](https://www.zigbee2mqtt.io/devices/SWV-ZF2.html) — Zigbee dual-channel smart water valve | ✅ | no | 2026-12-04 |
+| SONOFF [SWV-ZFE](https://www.zigbee2mqtt.io/devices/SWV-ZFE.html) — Zigbee smart water valve | ✅ | no | 2026-12-04 |
+| SONOFF [SWV-ZNE](https://www.zigbee2mqtt.io/devices/SWV-ZNE.html) — Zigbee smart water valve | ✅ | no | 2026-12-04 |
+| SONOFF [TP-WGZBA](https://www.zigbee2mqtt.io/devices/TP-WGZBA.html) — Zigbee thermostat panel | ✅ | no | 2026-12-04 |
+| SONOFF [TRV-ZBL](https://www.zigbee2mqtt.io/devices/TRV-ZBL.html) — Zigbee thermostatic radiator valve | ✅ | no | 2026-12-04 |
+| SONOFF [TRV-ZBT](https://www.zigbee2mqtt.io/devices/TRV-ZBT.html) — Zigbee thermostatic radiator valve | ✅ | no | 2026-12-04 |
 | SONOFF [TRVZB](https://www.zigbee2mqtt.io/devices/TRVZB.html) — Zigbee thermostatic radiator valve | ✅ | no | 2026-11-30 |
 | SONOFF [Z111PL0H-1JX](https://www.zigbee2mqtt.io/devices/Z111PL0H-1JX.html) — Smart Plug | ✅ | no | 2026-11-29 |
 | SONOFF [ZBCurtain](https://www.zigbee2mqtt.io/devices/ZBCurtain.html) — Zigbee smart curtain motor | ✅ | no | 2026-11-30 |
@@ -3080,16 +3089,7 @@ scripts don't have yet:
 
 | Device | Missing |
 | --- | --- |
-| Shelly SBTR-001AEU (BLU TRV) | the `m.thermostat` extend (with writable setpoint limits), attribute reports sent by the coordinator, external temperature / occupancy requests confirmed with retries |
-
-The remaining SONOFF definitions:
-
-| Device | Missing |
-| --- | --- |
-| SONOFF TRV-ZBT, TRV-ZBL, TP-WGZBA | the `trvzbt*` / `tpWgzba*` extends: weekly schedules with temporary modes, temperature control history, remote temperature linkage, HVAC notifications, fault codes |
-| SONOFF SWV, SWV-ZFE, SWV-ZF2, SWV-ZNE | irrigation plans, schedules and records over custom eWeLink commands, time responses |
-| SONOFF SNZB-09P | siren alarm commands (raw eWeLink frames), power supply mode |
-| SONOFF SNZB-02UL | answers to the device's weather information requests (`getCurrentWeatherInfo02UL`), remote sensor data |
+| Shelly SBTR-001AEU (BLU TRV) | writable setpoint limits in the `m.thermostat` extend, attribute reports sent by the coordinator, external temperature / occupancy requests confirmed with retries |
 
 The remaining Xiaomi / Aqara definitions (`src/devices/lumi.ts`):
 

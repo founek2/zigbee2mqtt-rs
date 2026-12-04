@@ -106,12 +106,13 @@ fn tuya_query_on_device_announce_and_disable_default_response() {
         .find(Some("TS0601"), Some("_TZE284_nnhwcvbk"))
         .expect("L14");
     assert!(
-        matches!(&l14.on_device_announce[..], [Action::Zcl(ZclAction::Command { cluster, command: 0x03, .. })] if cluster == "manuSpecificTuya"),
+        matches!(&l14.on_event[..], [hook] if hook.events == [DeviceEvent::Announce]
+            && matches!(&hook.actions[..], [Action::Zcl(ZclAction::Command { cluster, command: 0x03, .. })] if cluster == "manuSpecificTuya")),
         "{:?}",
-        l14.on_device_announce
+        l14.on_event
     );
     let plain = reg.find(Some("TS011F"), Some("_TZ3000_2iiimqs9")).unwrap();
-    assert!(plain.on_device_announce.is_empty());
+    assert!(plain.on_event.is_empty());
 
     // TS0003: meta.disableDefaultResponse applies to the commands of /set
     let dev = tuya_device("TS0003", "_TZ3000_xxxxxxxx");

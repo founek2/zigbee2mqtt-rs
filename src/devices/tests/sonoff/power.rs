@@ -14,43 +14,6 @@ fn plug(model_id: &str, ieee: &str, firmware: Option<&str>) -> DeviceRecord {
     }
 }
 
-fn meta<'a>(
-    reg: &'a Registry,
-    def: &'a Definition,
-    dev: &'a DeviceRecord,
-    state: &'a Payload,
-) -> Meta<'a> {
-    static EMPTY: std::sync::LazyLock<Payload> = std::sync::LazyLock::new(Payload::new);
-    Meta {
-        store: reg.store(),
-        endpoint_name: None,
-        endpoints: &def.endpoints,
-        model: &def.model,
-        device: dev,
-        options: &EMPTY,
-        state,
-        message: &EMPTY,
-    }
-}
-
-fn convert_in(
-    reg: &Registry,
-    def: &Definition,
-    dev: &DeviceRecord,
-    state: Json,
-    m: ZclMessage,
-) -> Json {
-    let state = data(state);
-    Json::Object(reg.convert_from_zigbee(def, &m, &meta(reg, def, dev, &state)))
-}
-
-fn raw(frame: &[u8]) -> ZclMessage {
-    ZclMessage {
-        raw: frame.to_vec(),
-        ..msg("customClusterEwelink", "raw", json!({}))
-    }
-}
-
 fn props(def: &Definition, dev: Option<&DeviceRecord>) -> Vec<String> {
     def.exposes_for(dev)
         .iter()

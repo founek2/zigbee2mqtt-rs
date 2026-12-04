@@ -154,58 +154,33 @@ pub(in crate::devices::script) fn register_expose_builders(engine: &mut Engine) 
         .register_get("name", |e: &mut Expose| e.name.clone().unwrap_or_default());
 }
 
-const LOCAL_TEMPERATURE: &str = "Current temperature measured on the device";
+use crate::devices::exposes::climate::{CLIMATE_ENUMS, LOCAL_TEMPERATURE};
 
 fn num(v: &Dynamic) -> f64 {
     to_json(v).as_f64().unwrap_or(f64::NAN)
 }
 
-/// The climate enum features: `(name, default access, default description)`.
-const CLIMATE_ENUMS: &[(&str, &str, i64, &str)] = &[
-    (
-        "with_system_mode",
-        "system_mode",
-        access::ALL,
-        "Mode of this device",
-    ),
-    (
-        "with_running_state",
-        "running_state",
-        access::STATE_GET,
-        "The current running state",
-    ),
-    (
-        "with_running_mode",
-        "running_mode",
-        access::STATE_GET,
-        "The current running mode",
-    ),
-    ("with_fan_mode", "fan_mode", access::ALL, "Mode of the fan"),
-    ("with_swing_mode", "swing_mode", access::ALL, "Swing mode"),
-    (
-        "with_preset",
-        "preset",
-        access::STATE_SET,
-        "Mode of this device (similar to system_mode)",
-    ),
+/// The script builder of each climate enum feature.
+const CLIMATE_ENUM_FNS: &[(&str, &str)] = &[
+    ("with_system_mode", "system_mode"),
+    ("with_running_state", "running_state"),
+    ("with_running_mode", "running_mode"),
+    ("with_fan_mode", "fan_mode"),
+    ("with_swing_mode", "swing_mode"),
+    ("with_preset", "preset"),
     (
         "with_control_sequence_of_operation",
         "control_sequence_of_operation",
-        access::STATE,
-        "Operating environment of the thermostat",
     ),
-    (
-        "with_ac_louver_position",
-        "ac_louver_position",
-        access::ALL,
-        "AC louver position of this device",
-    ),
+    ("with_ac_louver_position", "ac_louver_position"),
 ];
 
 /// `withSystemMode(modes, access, description)` and its siblings; `withPreset(modes,
 /// description)` takes no access.
 fn register_climate_enums(engine: &mut Engine) {
-    for &(f, name, default_access, default_description) in CLIMATE_ENUMS {
+    for (&(f, name), &(_, default_access, default_description)) in
+        CLIMATE_ENUM_FNS.iter().zip(CLIMATE_ENUMS)
+    {
         let strs =
             |modes: &Array| -> Vec<String> { modes.iter().map(ToString::to_string).collect() };
         engine.register_fn(f, move |e: &mut Expose, modes: Array| {

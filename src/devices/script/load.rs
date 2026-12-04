@@ -12,8 +12,8 @@ use super::convert::{
 use super::{Collector, DeviceExpose, ScriptExtend};
 use crate::devices::exposes::Expose;
 use crate::devices::{
-    Definition, DefinitionBody, Extend, Fingerprint, FingerprintEndpoint, FromZigbee, FzImpl,
-    GetImpl, Poll, RespondImpl, Responder, ScriptFn, SetImpl, ToZigbee, WhiteLabel,
+    Action, Definition, DefinitionBody, Extend, Fingerprint, FingerprintEndpoint, FromZigbee,
+    FzImpl, GetImpl, Poll, RespondImpl, Responder, ScriptFn, SetImpl, ToZigbee, WhiteLabel,
 };
 
 pub fn load_file(engine: &Engine, collector: &Collector, path: &Path) -> Result<Vec<Definition>> {
@@ -207,9 +207,36 @@ fn parse_extend(m: &Map, ast: &Arc<rhai::AST>) -> Result<Extend> {
         responders,
         dynamic_exposes,
         endpoints,
-        on_device_announce: cast_all(get_array(m, "on_device_announce"), "Action")?,
+        on_event: event_hooks(m)?,
         ..Default::default()
     })
+}
+
+/// `on_device_announce: [actions]` (a `deviceAnnounce` handler) and
+/// `on_event: [#{ events: ["start", "deviceJoined", "deviceAnnounce", "deviceInterview"], actions }]`.
+fn event_hooks(m: &Map) -> Result<Vec<crate::devices::EventHook>> {
+    let mut hooks = vec![];
+    let announce: Vec<Action> = cast_all(get_array(m, "on_device_announce"), "Action")?;
+    if !announce.is_empty() {
+        hooks.push(crate::devices::EventHook::on_announce(announce));
+    }
+    for hook in get_array(m, "on_event") {
+        let hook = hook
+            .try_cast::<Map>()
+            .ok_or_else(|| anyhow!("on_event: expected a map"))?;
+        let events = get_array(&hook, "events")
+            .iter()
+            .map(|e| e.to_string().parse())
+            .collect::<Result<Vec<_>>>()?;
+        if events.is_empty() {
+            bail!("on_event: no events");
+        }
+        hooks.push(crate::devices::EventHook {
+            events,
+            actions: cast_all(get_array(&hook, "actions"), "Action")?,
+        });
+    }
+    Ok(hooks)
 }
 
 /// `types` (or `type`) of a script converter / responder.
@@ -307,7 +334,7 @@ fn parse_definition(m: Map, ast: &Arc<rhai::AST>) -> Result<Definition> {
             .collect(),
         endpoints: parts.endpoints.unwrap_or_default(),
         disable_default_response: flag(&m, "disable_default_response", false),
-        on_device_announce: parts.on_device_announce,
+        on_event: parts.on_event,
         time_response: None,
         device_type: m
             .get("device_type")

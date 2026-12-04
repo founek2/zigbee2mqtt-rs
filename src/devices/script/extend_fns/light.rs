@@ -145,7 +145,7 @@ pub(super) fn register_light(engine: &mut Engine) {
         },
     );
     engine.register_fn("custom_local_temperature_calibration_range", |_: Map| {
-        super::quirks::custom_local_temperature_calibration_range()
+        extends::custom_local_temperature_calibration_range()
     });
     // m.windowCovering({controls, stateSource, configureReporting, coverInverted, coverMode, endpointNames})
     engine.register_fn("window_covering", |m: Map| -> RhaiResult<Extend> {

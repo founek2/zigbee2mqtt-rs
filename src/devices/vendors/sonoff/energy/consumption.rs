@@ -4,8 +4,7 @@ use std::sync::Arc;
 
 use anyhow::{Result, bail};
 use chrono::{
-    DateTime, Datelike, Days, Local, LocalResult, NaiveDate, NaiveDateTime, SecondsFormat,
-    TimeZone, Utc,
+    DateTime, Days, Local, LocalResult, NaiveDate, NaiveDateTime, SecondsFormat, TimeZone, Utc,
 };
 use serde_json::{Value as Json, json};
 
@@ -18,6 +17,7 @@ use crate::devices::vendors::sonoff::CLUSTER;
 use crate::devices::vendors::sonoff::helpers::{
     command, not_object, parse_raw_command, state, u32_le,
 };
+use crate::devices::vendors::sonoff::time::month_start;
 use crate::js;
 use crate::util::local_utc_offset_secs;
 
@@ -69,14 +69,6 @@ fn local_to_utc(naive: NaiveDateTime) -> DateTime<Utc> {
 /// `Date.toISOString()`
 fn iso(t: DateTime<Utc>) -> String {
     t.to_rfc3339_opts(SecondsFormat::Millis, true)
-}
-
-/// The first day of the month `months` months after `date`'s month.
-pub(super) fn add_months(date: NaiveDate, months: i64) -> NaiveDate {
-    let total = i64::from(date.year()) * 12 + i64::from(date.month0()) + months;
-    let year = i32::try_from(total.div_euclid(12)).unwrap_or(date.year());
-    let month = u32::try_from(total.rem_euclid(12)).unwrap_or(0) + 1;
-    NaiveDate::from_ymd_opt(year, month, 1).unwrap_or(date)
 }
 
 /// Local midnight of `date`.
@@ -202,7 +194,7 @@ fn consumption_records(body: &[u8], meta: &Meta) -> Option<Payload> {
                 return None;
             }
             // days of the month `offset` months ago, the second block from the 19th
-            let month = add_months(today, -i64::from(offset));
+            let month = month_start(today, -i64::from(offset));
             let first = if index == 1 {
                 month + Days::new(18)
             } else {
@@ -228,16 +220,16 @@ fn consumption_records(body: &[u8], meta: &Meta) -> Option<Payload> {
             }
             // the last months, the current one last
             let total = data.len() / 4;
-            let this_month = add_months(today, 0);
+            let this_month = month_start(today, 0);
             let records: Vec<Json> = (0..total)
                 .map(|i| {
                     let raw = usage_at(i * 4);
                     let back = i64::try_from(total - 1 - i).unwrap_or(0);
-                    let start = add_months(this_month, -back);
+                    let start = month_start(this_month, -back);
                     json!({
                         "usage": if raw == u32::MAX { Json::Null } else { json!(raw) },
                         "start": iso(local_midnight(start)),
-                        "end": iso(local_midnight(add_months(start, 1))),
+                        "end": iso(local_midnight(month_start(start, 1))),
                     })
                 })
                 .collect();
