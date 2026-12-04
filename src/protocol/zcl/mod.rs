@@ -8,6 +8,7 @@
 mod clusters;
 mod frame;
 mod reader;
+mod status;
 mod types;
 
 pub use clusters::{
@@ -19,4 +20,5 @@ pub use frame::{
     parse_status_records,
 };
 pub use reader::Reader;
+pub use status::ZclStatusError;
 pub use types::{data_type_from_name, dt, parse_lumi_struct, write_value};

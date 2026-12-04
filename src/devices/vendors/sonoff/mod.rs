@@ -2,11 +2,13 @@
 
 pub mod energy;
 mod helpers;
+mod remote_source;
 mod scenes;
 mod schedule;
 mod sensors;
 mod switch;
 
+pub use remote_source::snzb02dr2_remote_source;
 pub use scenes::local_fast_scene_configuration;
 pub use schedule::weekly_schedule;
 pub use sensors::{

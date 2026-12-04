@@ -2505,6 +2505,7 @@ hardware verification per model): edit that file and run
 | SONOFF [SNZB-02](https://www.zigbee2mqtt.io/devices/SNZB-02.html) — Temperature and humidity sensor | ✅ | no | 2026-11-27 |
 | SONOFF [SNZB-02B](https://www.zigbee2mqtt.io/devices/SNZB-02B.html) — Temperature and humidity sensor | ✅ | no | 2026-11-29 |
 | SONOFF [SNZB-02D](https://www.zigbee2mqtt.io/devices/SNZB-02D.html) — Temperature and humidity sensor with screen | ✅ | no | 2026-11-29 |
+| SONOFF [SNZB-02DR2](https://www.zigbee2mqtt.io/devices/SNZB-02DR2.html) — Temperature and humidity sensor with display and relay control | ✅ | no | 2026-12-04 |
 | SONOFF [SNZB-02LD](https://www.zigbee2mqtt.io/devices/SNZB-02LD.html) — Waterproof (IP65) sensor with screen and probe temperature detection | ✅ | no | 2026-11-27 |
 | SONOFF [SNZB-02M](https://www.zigbee2mqtt.io/devices/SNZB-02M.html) — Temperature and humidity sensor | ✅ | no | 2026-11-29 |
 | SONOFF [SNZB-02P](https://www.zigbee2mqtt.io/devices/SNZB-02P.html) — Temperature and humidity sensor | ✅ | no | 2026-11-29 |
@@ -3089,7 +3090,6 @@ The remaining SONOFF definitions:
 | SONOFF SWV, SWV-ZFE, SWV-ZF2, SWV-ZNE | irrigation plans, schedules and records over custom eWeLink commands, time responses |
 | SONOFF SNZB-09P | siren alarm commands (raw eWeLink frames), power supply mode |
 | SONOFF SNZB-02UL | answers to the device's weather information requests (`getCurrentWeatherInfo02UL`), remote sensor data |
-| SONOFF SNZB-02DR2 | `snzb02dr2RemoteSource` (remote temperature / humidity sources written with retries on INVALID_VALUE), firmware feature gated exposes |
 
 The remaining Xiaomi / Aqara definitions (`src/devices/lumi.ts`):
 

@@ -1,0 +1,251 @@
+[
+ {
+  "name": "battery",
+  "label": "Battery",
+  "access": 5,
+  "type": "numeric",
+  "property": "battery",
+  "description": "Remaining battery in %",
+  "category": "diagnostic",
+  "unit": "%",
+  "value_max": 100,
+  "value_min": 0
+ },
+ {
+  "name": "voltage",
+  "label": "Voltage",
+  "access": 5,
+  "type": "numeric",
+  "property": "voltage",
+  "description": "Reported battery voltage in millivolts",
+  "category": "diagnostic",
+  "unit": "mV"
+ },
+ {
+  "name": "temperature",
+  "label": "Temperature",
+  "access": 5,
+  "type": "numeric",
+  "property": "temperature",
+  "description": "Measured temperature value",
+  "unit": "°C"
+ },
+ {
+  "name": "humidity",
+  "label": "Humidity",
+  "access": 5,
+  "type": "numeric",
+  "property": "humidity",
+  "description": "Measured relative humidity",
+  "unit": "%"
+ },
+ {
+  "name": "remote_source_status",
+  "label": "Remote source status",
+  "access": 7,
+  "type": "enum",
+  "property": "remote_source_status",
+  "description": "Overall remote source status. Setting unbound clears all items, offline marks every bound item offline.",
+  "category": "config",
+  "values": [
+   "unbound",
+   "using",
+   "offline"
+  ]
+ },
+ {
+  "name": "source_1_temperature",
+  "label": "Source 1 temperature",
+  "access": 7,
+  "type": "numeric",
+  "property": "source_1_temperature",
+  "description": "Displays the bound remote sensor's temperature on the device screen, updating automatically every 30 minutes or manually by briefly pressing the button on the back of the SNZB-02DR2.",
+  "unit": "°C",
+  "value_max": 60,
+  "value_min": -20,
+  "value_step": 0.1
+ },
+ {
+  "name": "source_1_temperature_state",
+  "label": "Source 1 temperature state",
+  "access": 7,
+  "type": "enum",
+  "property": "source_1_temperature_state",
+  "description": "State of the source 1 temperature item. State-only online/restored updates do not overwrite the stored measurement.",
+  "values": [
+   "unbound",
+   "online",
+   "offline",
+   "restored"
+  ]
+ },
+ {
+  "name": "source_1_humidity",
+  "label": "Source 1 humidity",
+  "access": 7,
+  "type": "numeric",
+  "property": "source_1_humidity",
+  "description": "Displays the bound remote sensor's humidity on the device screen, updating automatically every 30 minutes or manually by briefly pressing the button on the back of the SNZB-02DR2.",
+  "unit": "%",
+  "value_max": 99.9,
+  "value_min": 0,
+  "value_step": 0.1
+ },
+ {
+  "name": "source_1_humidity_state",
+  "label": "Source 1 humidity state",
+  "access": 7,
+  "type": "enum",
+  "property": "source_1_humidity_state",
+  "description": "State of the source 1 humidity item. State-only online/restored updates do not overwrite the stored measurement.",
+  "values": [
+   "unbound",
+   "online",
+   "offline",
+   "restored"
+  ]
+ },
+ {
+  "name": "source_2_temperature",
+  "label": "Source 2 temperature",
+  "access": 7,
+  "type": "numeric",
+  "property": "source_2_temperature",
+  "description": "Displays the bound remote sensor's temperature on the device screen, updating automatically every 30 minutes or manually by briefly pressing the button on the back of the SNZB-02DR2.",
+  "unit": "°C",
+  "value_max": 60,
+  "value_min": -20,
+  "value_step": 0.1
+ },
+ {
+  "name": "source_2_temperature_state",
+  "label": "Source 2 temperature state",
+  "access": 7,
+  "type": "enum",
+  "property": "source_2_temperature_state",
+  "description": "State of the source 2 temperature item. State-only online/restored updates do not overwrite the stored measurement.",
+  "values": [
+   "unbound",
+   "online",
+   "offline",
+   "restored"
+  ]
+ },
+ {
+  "name": "source_2_humidity",
+  "label": "Source 2 humidity",
+  "access": 7,
+  "type": "numeric",
+  "property": "source_2_humidity",
+  "description": "Displays the bound remote sensor's humidity on the device screen, updating automatically every 30 minutes or manually by briefly pressing the button on the back of the SNZB-02DR2.",
+  "unit": "%",
+  "value_max": 99.9,
+  "value_min": 0,
+  "value_step": 0.1
+ },
+ {
+  "name": "source_2_humidity_state",
+  "label": "Source 2 humidity state",
+  "access": 7,
+  "type": "enum",
+  "property": "source_2_humidity_state",
+  "description": "State of the source 2 humidity item. State-only online/restored updates do not overwrite the stored measurement.",
+  "values": [
+   "unbound",
+   "online",
+   "offline",
+   "restored"
+  ]
+ },
+ {
+  "name": "comfort_temperature_min",
+  "label": "Comfort temperature min",
+  "access": 7,
+  "type": "numeric",
+  "property": "comfort_temperature_min",
+  "description": "Minimum temperature that is considered comfortable. The device will display ❄️ when the temperature is lower than this value. Note: wake up the device by pressing the button on the back before changing this value.",
+  "category": "config",
+  "unit": "°C",
+  "value_max": 60,
+  "value_min": -10,
+  "value_step": 0.1
+ },
+ {
+  "name": "comfort_temperature_max",
+  "label": "Comfort temperature max",
+  "access": 7,
+  "type": "numeric",
+  "property": "comfort_temperature_max",
+  "description": "Maximum temperature that is considered comfortable. The device will display 🔥 when the temperature is higher than this value. Note: wake up the device by pressing the button on the back before changing this value.",
+  "category": "config",
+  "unit": "°C",
+  "value_max": 60,
+  "value_min": -10,
+  "value_step": 0.1
+ },
+ {
+  "name": "comfort_humidity_min",
+  "label": "Comfort humidity min",
+  "access": 7,
+  "type": "numeric",
+  "property": "comfort_humidity_min",
+  "description": "Minimum relative humidity that is considered comfortable. The device will display ☀️ when the humidity is lower than this value. Note: wake up the device by pressing the button on the back before changing this value.",
+  "category": "config",
+  "unit": "%",
+  "value_max": 95,
+  "value_min": 5,
+  "value_step": 0.1
+ },
+ {
+  "name": "comfort_humidity_max",
+  "label": "Comfort humidity max",
+  "access": 7,
+  "type": "numeric",
+  "property": "comfort_humidity_max",
+  "description": "Maximum relative humidity that is considered comfortable. The device will display 💧 when the humidity is higher than this value. Note: wake up the device by pressing the button on the back before changing this value.",
+  "category": "config",
+  "unit": "%",
+  "value_max": 95,
+  "value_min": 5,
+  "value_step": 0.1
+ },
+ {
+  "name": "temperature_units",
+  "label": "Temperature units",
+  "access": 7,
+  "type": "enum",
+  "property": "temperature_units",
+  "description": "The unit of the temperature displayed on the device screen. Note: wake up the device by pressing the button on the back before changing this value.",
+  "category": "config",
+  "values": [
+   "celsius",
+   "fahrenheit"
+  ]
+ },
+ {
+  "name": "temperature_calibration",
+  "label": "Temperature calibration",
+  "access": 7,
+  "type": "numeric",
+  "property": "temperature_calibration",
+  "description": "Offset to add/subtract to the reported temperature",
+  "category": "config",
+  "unit": "°C",
+  "value_max": 50,
+  "value_min": -50,
+  "value_step": 0.1
+ },
+ {
+  "name": "humidity_calibration",
+  "label": "Humidity calibration",
+  "access": 7,
+  "type": "numeric",
+  "property": "humidity_calibration",
+  "description": "Offset to add/subtract to the reported relative humidity",
+  "category": "config",
+  "unit": "%",
+  "value_max": 50,
+  "value_min": -50,
+  "value_step": 0.1
+ }
+]

@@ -87,6 +87,22 @@ impl Controller {
         result
     }
 
+    /// [`Action::OnStatus`]: a failure with a listed ZCL status runs its actions instead.
+    pub(super) async fn execute_on_status(
+        self: &Arc<Self>,
+        target: &Target,
+        actions: &[Action],
+        on_status: &[(u8, Vec<Action>)],
+    ) -> Result<()> {
+        let Err(e) = self.execute_all(target, actions).await else {
+            return Ok(());
+        };
+        match status_handler(&e, on_status) {
+            Some(handler) => self.execute_all(target, handler).await,
+            None => Err(e),
+        }
+    }
+
     /// [`Action::Timer`]: runs `action` after `ms`, cancellable by key.
     pub(super) fn start_timer(
         self: &Arc<Self>,
@@ -174,6 +190,20 @@ impl Controller {
     }
 }
 
+/// The actions of [`Action::OnStatus`] for `e`: the handler of its ZCL status, if listed.
+fn status_handler<'a>(
+    e: &anyhow::Error,
+    on_status: &'a [(u8, Vec<Action>)],
+) -> Option<&'a [Action]> {
+    let status = e
+        .downcast_ref::<crate::protocol::zcl::ZclStatusError>()?
+        .status;
+    on_status
+        .iter()
+        .find(|(code, _)| *code == status)
+        .map(|(_, a)| a.as_slice())
+}
+
 /// The `{error}` placeholders of a [`Action::Try`] fallback payload replaced by `error`.
 fn substitute_error(payload: &crate::devices::Payload, error: &str) -> crate::devices::Payload {
     let quoted = serde_json::to_string(error).unwrap_or_default();
@@ -199,6 +229,32 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn on_status_handlers_match_the_zcl_status_only() {
+        use crate::protocol::zcl::ZclStatusError;
+        let on_status = vec![(0x87, vec![Action::Fail("retry".into())]), (0x86, vec![])];
+        let status = |s: u8| {
+            anyhow::Error::new(ZclStatusError {
+                request: "write customSonoffSnzb02dr2".into(),
+                status: s,
+            })
+        };
+        assert_eq!(
+            status_handler(&status(0x87), &on_status),
+            Some(&[Action::Fail("retry".into())][..])
+        );
+        assert_eq!(
+            status_handler(&status(0x86).context("set"), &on_status),
+            Some(&[][..]),
+            "through added context"
+        );
+        assert_eq!(status_handler(&status(0x88), &on_status), None);
+        assert_eq!(
+            status_handler(&anyhow::anyhow!("timeout INVALID_VALUE"), &on_status),
+            None
+        );
+    }
 
     #[test]
     fn try_fallback_gets_the_error_json_escaped() {

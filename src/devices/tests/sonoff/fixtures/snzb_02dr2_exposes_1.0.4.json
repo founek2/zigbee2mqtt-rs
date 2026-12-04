@@ -1,0 +1,170 @@
+[
+ {
+  "name": "battery",
+  "label": "Battery",
+  "access": 5,
+  "type": "numeric",
+  "property": "battery",
+  "description": "Remaining battery in %",
+  "category": "diagnostic",
+  "unit": "%",
+  "value_max": 100,
+  "value_min": 0
+ },
+ {
+  "name": "voltage",
+  "label": "Voltage",
+  "access": 5,
+  "type": "numeric",
+  "property": "voltage",
+  "description": "Reported battery voltage in millivolts",
+  "category": "diagnostic",
+  "unit": "mV"
+ },
+ {
+  "name": "temperature",
+  "label": "Temperature",
+  "access": 5,
+  "type": "numeric",
+  "property": "temperature",
+  "description": "Measured temperature value",
+  "unit": "°C"
+ },
+ {
+  "name": "humidity",
+  "label": "Humidity",
+  "access": 5,
+  "type": "numeric",
+  "property": "humidity",
+  "description": "Measured relative humidity",
+  "unit": "%"
+ },
+ {
+  "name": "temperature_sensor_select",
+  "label": "Temperature sensor select",
+  "access": 7,
+  "type": "enum",
+  "property": "temperature_sensor_select",
+  "description": "Data source shown on the display. Set to 'external' to enable the external display and show the values written to external_temperature and external_humidity; set to 'internal' to show the built-in sensor again.",
+  "category": "config",
+  "values": [
+   "internal",
+   "external"
+  ]
+ },
+ {
+  "name": "external_temperature",
+  "label": "External temperature",
+  "access": 3,
+  "type": "numeric",
+  "property": "external_temperature",
+  "description": "Temperature value to display when temperature_sensor_select is set to 'external'. Push readings here from another sensor (e.g. via an automation).",
+  "unit": "°C",
+  "value_max": 125,
+  "value_min": -50,
+  "value_step": 0.1
+ },
+ {
+  "name": "external_humidity",
+  "label": "External humidity",
+  "access": 3,
+  "type": "numeric",
+  "property": "external_humidity",
+  "description": "Relative humidity value to display when temperature_sensor_select is set to 'external'. Push readings here from another sensor. Requires device firmware 1.0.4 or later.",
+  "unit": "%",
+  "value_max": 100,
+  "value_min": 0,
+  "value_step": 0.1
+ },
+ {
+  "name": "comfort_temperature_min",
+  "label": "Comfort temperature min",
+  "access": 7,
+  "type": "numeric",
+  "property": "comfort_temperature_min",
+  "description": "Minimum temperature that is considered comfortable. The device will display ❄️ when the temperature is lower than this value. Note: wake up the device by pressing the button on the back before changing this value.",
+  "category": "config",
+  "unit": "°C",
+  "value_max": 60,
+  "value_min": -10,
+  "value_step": 0.1
+ },
+ {
+  "name": "comfort_temperature_max",
+  "label": "Comfort temperature max",
+  "access": 7,
+  "type": "numeric",
+  "property": "comfort_temperature_max",
+  "description": "Maximum temperature that is considered comfortable. The device will display 🔥 when the temperature is higher than this value. Note: wake up the device by pressing the button on the back before changing this value.",
+  "category": "config",
+  "unit": "°C",
+  "value_max": 60,
+  "value_min": -10,
+  "value_step": 0.1
+ },
+ {
+  "name": "comfort_humidity_min",
+  "label": "Comfort humidity min",
+  "access": 7,
+  "type": "numeric",
+  "property": "comfort_humidity_min",
+  "description": "Minimum relative humidity that is considered comfortable. The device will display ☀️ when the humidity is lower than this value. Note: wake up the device by pressing the button on the back before changing this value.",
+  "category": "config",
+  "unit": "%",
+  "value_max": 95,
+  "value_min": 5,
+  "value_step": 0.1
+ },
+ {
+  "name": "comfort_humidity_max",
+  "label": "Comfort humidity max",
+  "access": 7,
+  "type": "numeric",
+  "property": "comfort_humidity_max",
+  "description": "Maximum relative humidity that is considered comfortable. The device will display 💧 when the humidity is higher than this value. Note: wake up the device by pressing the button on the back before changing this value.",
+  "category": "config",
+  "unit": "%",
+  "value_max": 95,
+  "value_min": 5,
+  "value_step": 0.1
+ },
+ {
+  "name": "temperature_units",
+  "label": "Temperature units",
+  "access": 7,
+  "type": "enum",
+  "property": "temperature_units",
+  "description": "The unit of the temperature displayed on the device screen. Note: wake up the device by pressing the button on the back before changing this value.",
+  "category": "config",
+  "values": [
+   "celsius",
+   "fahrenheit"
+  ]
+ },
+ {
+  "name": "temperature_calibration",
+  "label": "Temperature calibration",
+  "access": 7,
+  "type": "numeric",
+  "property": "temperature_calibration",
+  "description": "Offset to add/subtract to the reported temperature",
+  "category": "config",
+  "unit": "°C",
+  "value_max": 50,
+  "value_min": -50,
+  "value_step": 0.1
+ },
+ {
+  "name": "humidity_calibration",
+  "label": "Humidity calibration",
+  "access": 7,
+  "type": "numeric",
+  "property": "humidity_calibration",
+  "description": "Offset to add/subtract to the reported relative humidity",
+  "category": "config",
+  "unit": "%",
+  "value_max": 50,
+  "value_min": -50,
+  "value_step": 0.1
+ }
+]

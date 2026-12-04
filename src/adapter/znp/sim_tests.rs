@@ -509,7 +509,7 @@ async fn group_commands_and_state() {
     let id = c.add_group("living", None).unwrap();
     assert_eq!(id, 1);
     let e = c.add_group_member(id, &ieee, 1).await.unwrap_err();
-    assert!(format!("{e:#}").contains("0x81"), "{e:#}");
+    assert!(format!("{e:#}").contains("Status 'UNSUP_COMMAND'"), "{e:#}");
     assert!(
         c.groups()[0].members.is_empty(),
         "not recorded after a failure"

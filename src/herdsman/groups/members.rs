@@ -1,6 +1,6 @@
 //! Group membership through the genGroups cluster (add / remove / remove all).
 
-use anyhow::{Result, bail};
+use anyhow::Result;
 
 use crate::database::GroupMember;
 use crate::herdsman::request::ZclRequest;
@@ -119,7 +119,11 @@ impl Controller {
             && status != 0
             && status != tolerated
         {
-            bail!("{what} failed with status {status:#04x}");
+            return Err(crate::protocol::zcl::ZclStatusError {
+                request: what.to_string(),
+                status,
+            }
+            .into());
         }
         Ok(())
     }

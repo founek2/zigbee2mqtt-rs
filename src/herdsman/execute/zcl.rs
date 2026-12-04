@@ -284,7 +284,11 @@ impl Controller {
                 .into_iter()
                 .find(|s| *s != 0)
         {
-            bail!("write {} failed with status {s:#04x}", t.cluster_name);
+            return Err(zcl::ZclStatusError {
+                request: format!("write {}", t.cluster_name),
+                status: s,
+            }
+            .into());
         }
         Ok(())
     }
@@ -332,10 +336,11 @@ impl Controller {
                 .into_iter()
                 .find(|s| *s != 0)
         {
-            bail!(
-                "configure reporting {}/{attribute} failed with status {s:#04x}",
-                t.cluster_name
-            );
+            return Err(zcl::ZclStatusError {
+                request: format!("configure reporting {}/{attribute}", t.cluster_name),
+                status: s,
+            }
+            .into());
         }
         let cluster = t.cluster;
         let record = ReportingRecord::new(cluster, id, min, max, change.clone());

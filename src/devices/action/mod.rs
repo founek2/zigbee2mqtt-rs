@@ -140,6 +140,15 @@ pub enum Action {
         pause_ms: u64,
         actions: Vec<Action>,
     },
+    /// `actions` in order; when one fails because the device answered with a ZCL status listed
+    /// in `on_status`, its actions run instead and decide the result, any other failure is the
+    /// result (herdsman `catch (error) { if (error.message.includes("INVALID_VALUE")) .. }`).
+    OnStatus {
+        actions: Vec<Action>,
+        on_status: Vec<(u8, Vec<Action>)>,
+    },
+    /// Fails with `message` (herdsman converters throwing their own error).
+    Fail(String),
 }
 
 impl From<ZclAction> for Action {
@@ -314,6 +323,13 @@ impl Action {
                 pause_ms,
                 actions: all(actions, &mut f),
             },
+            Action::OnStatus { actions, on_status } => Action::OnStatus {
+                actions: all(actions, &mut f),
+                on_status: on_status
+                    .into_iter()
+                    .map(|(s, a)| (s, all(a, &mut f)))
+                    .collect(),
+            },
             leaf @ (Action::Zcl(_)
             | Action::SetDeviceField { .. }
             | Action::WithProfile { .. }
@@ -326,6 +342,7 @@ impl Action {
             | Action::AttachCluster { .. }
             | Action::EnsureIasEnrollment { .. }
             | Action::RestoreBindings
+            | Action::Fail(_)
             | Action::ReadInBatches { .. }) => leaf,
         }
     }

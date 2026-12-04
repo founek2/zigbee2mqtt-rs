@@ -58,19 +58,23 @@ pub(in crate::devices::script) fn sonoff_module() -> Module {
     );
     FuncRegistration::new("spatial_learning")
         .set_into_module(&mut m, vendors::sonoff::spatial_learning);
+    FuncRegistration::new("snzb02dr2_remote_source")
+        .set_into_module(&mut m, vendors::sonoff::snzb02dr2_remote_source);
     FuncRegistration::new("ewelink_battery")
         .set_into_module(&mut m, vendors::sonoff::ewelink_battery);
     FuncRegistration::new("ewelink_action")
         .set_into_module(&mut m, vendors::sonoff::ewelink_action);
     // withConditionalExpose(extend, firmwareSupportFeaturesVersion(version, type, {modelID}),
-    //     {exposeOnDummy})
+    //     {exposeOnDummy}); `not: true` for a gate that is the negation of one
+    //     (`(device) => !firmwareSupportFeaturesVersion(..)(device)`)
     FuncRegistration::new("when_firmware").set_into_module(
         &mut m,
         |ext: Extend, version: &str, o: Map| -> RhaiResult<Extend> {
             let (higher, model) = firmware_gate(&o)?;
+            let negate = o.get("not").and_then(|v| v.as_bool().ok()).unwrap_or(false);
             let version = version.to_string();
             let predicate = Arc::new(move |d: &crate::database::DeviceRecord| {
-                d.firmware_supports(&version, higher, model.as_deref())
+                d.firmware_supports(&version, higher, model.as_deref()) != negate
             });
             Ok(extends::with_conditional_expose(
                 ext,

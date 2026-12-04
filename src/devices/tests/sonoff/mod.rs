@@ -1,6 +1,7 @@
 //! SONOFF devices.
 
 mod power;
+mod remote_source;
 mod sensors;
 mod switch;
 

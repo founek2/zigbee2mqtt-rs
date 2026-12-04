@@ -166,6 +166,10 @@ impl Controller {
                     self.execute_retry(target, *attempts, *pause_ms, actions)
                         .await
                 }
+                Action::OnStatus { actions, on_status } => {
+                    self.execute_on_status(target, actions, on_status).await
+                }
+                Action::Fail(message) => Err(anyhow::anyhow!("{message}")),
                 Action::Timer { key, ms, action } => {
                     self.start_timer(target, key, *ms, action);
                     Ok(())
