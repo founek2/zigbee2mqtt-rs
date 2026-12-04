@@ -313,6 +313,11 @@ hardware verification per model): edit that file and run
 | Calex [421792](https://www.zigbee2mqtt.io/devices/421792.html) — LED A60 Zigbee RGB lamp | ✅ | no | 2026-11-30 |
 | Candeo [C-RFZB-SM1](https://www.zigbee2mqtt.io/devices/C-RFZB-SM1.html) — Zigbee & RF Switch Module | ✅ | no | 2026-11-30 |
 | Candeo [C-ZB-DM201-2G](https://www.zigbee2mqtt.io/devices/C-ZB-DM201-2G.html) — Zigbee 2 gang dimmer module | ✅ | no | 2026-11-30 |
+| Candeo [C-ZB-LC20-CCT](https://www.zigbee2mqtt.io/devices/C-ZB-LC20-CCT.html) — Smart LED controller (CCT mode) | ✅ | no | 2026-12-04 |
+| Candeo [C-ZB-LC20-Dim](https://www.zigbee2mqtt.io/devices/C-ZB-LC20-Dim.html) — Smart LED controller (dimmer mode) | ✅ | no | 2026-12-04 |
+| Candeo [C-ZB-LC20-RGB](https://www.zigbee2mqtt.io/devices/C-ZB-LC20-RGB.html) — Smart LED controller (RGB mode) | ✅ | no | 2026-12-04 |
+| Candeo [C-ZB-LC20-RGBCCT](https://www.zigbee2mqtt.io/devices/C-ZB-LC20-RGBCCT.html) — Smart LED controller (RGBCCT mode) | ✅ | no | 2026-12-04 |
+| Candeo [C-ZB-LC20-RGBW](https://www.zigbee2mqtt.io/devices/C-ZB-LC20-RGBW.html) — Smart LED controller (RGBW mode) | ✅ | no | 2026-12-04 |
 | Candeo [C-ZB-SEDC](https://www.zigbee2mqtt.io/devices/C-ZB-SEDC.html) — Door contact sensor | ✅ | no | 2026-11-30 |
 | Candeo [C-ZB-SETE](https://www.zigbee2mqtt.io/devices/C-ZB-SETE.html) — Temperature & humidity sensor | ✅ | no | 2026-11-30 |
 | Candeo [C-ZB-SEWA](https://www.zigbee2mqtt.io/devices/C-ZB-SEWA.html) — Water sensor | ✅ | no | 2026-11-30 |
@@ -322,6 +327,7 @@ hardware verification per model): edit that file and run
 | CASAIA [CSLC601-D-E](https://www.zigbee2mqtt.io/devices/CSLC601-D-E.html) — Dry contact relay switch module in 220v AC for gas boiler | ✅ | no | 2026-11-30 |
 | CASAIA [CTHS-317-ET](https://www.zigbee2mqtt.io/devices/CTHS-317-ET.html) — Remote temperature probe on cable | ✅ | no | 2026-11-30 |
 | CEL [CGW-Z-0010](https://www.zigbee2mqtt.io/devices/CGW-Z-0010.html) — Cortet range extender | ✅ | no | 2026-11-30 |
+| Centralite [3200-fr](https://www.zigbee2mqtt.io/devices/3200-fr.html) — Smart outlet | ✅ | no | 2026-12-04 |
 | Centralite [3315-Geu](https://www.zigbee2mqtt.io/devices/3315-Geu.html) — Water sensor | ✅ | no | 2026-11-30 |
 | Centralite [3323-G](https://www.zigbee2mqtt.io/devices/3323-G.html) — Micro-door sensor | ✅ | no | 2026-11-30 |
 | Centralite [3420-G](https://www.zigbee2mqtt.io/devices/3420-G.html) — 3-Series night light repeater | ✅ | no | 2026-11-30 |
@@ -542,6 +548,7 @@ hardware verification per model): edit that file and run
 | EVN [ZBPD23400](https://www.zigbee2mqtt.io/devices/ZBPD23400.html) — Zigbee AC dimmer | ✅ | no | 2026-11-30 |
 | Evvr [SRB01](https://www.zigbee2mqtt.io/devices/SRB01.html) — In-wall relay switch | ✅ | no | 2026-11-30 |
 | eWeLink [CK-BL702-AL-01_1](https://www.zigbee2mqtt.io/devices/CK-BL702-AL-01_1.html) — Zigbee 3.0 15W led light bulb E27 RGBCW | ✅ | no | 2026-11-30 |
+| eWeLink [CK-BL702-ROUTER-01(7018)](https://www.zigbee2mqtt.io/devices/CK-BL702-ROUTER-01_7018_.html) — USB router | ✅ | no | 2026-12-04 |
 | eWeLink [CK-TLSR8258-L5PI-01(7009)](https://www.zigbee2mqtt.io/devices/CK-TLSR8258-L5PI-01_7009_.html) — Zigbee 3.0 18W led light bulb E27 RGBCW | ✅ | no | 2026-11-30 |
 | eWeLink [CK-TLSR8656-SS5-01(7035)](https://www.zigbee2mqtt.io/devices/CK-TLSR8656-SS5-01_7035_.html) — Zigbee smoke alarm | ✅ | no | 2026-11-30 |
 | eWeLink [CK-TLSR8656-SS5-01(7037)](https://www.zigbee2mqtt.io/devices/CK-TLSR8656-SS5-01_7037_.html) — Zigbee CO sensor | ✅ | no | 2026-11-29 |
@@ -861,8 +868,10 @@ hardware verification per model): edit that file and run
 | IKEA [E1842](https://www.zigbee2mqtt.io/devices/E1842.html) — KNYCKLAN electronic dishwasher shut-off unit | ✅ | no | 2026-11-30 |
 | IKEA [E2201](https://www.zigbee2mqtt.io/devices/E2201.html) — RODRET wireless dimmer/power switch | ✅ | no | 2026-11-30 |
 | IKEA [E2435-NA](https://www.zigbee2mqtt.io/devices/E2435-NA.html) — TOFSMYGGA 2-gang outdoor plug (Matter) | ✅ | no | 2026-11-30 |
+| IKEA [E2435/E2491](https://www.zigbee2mqtt.io/devices/E2435_E2491.html) — TOFSMYGGA/GRILLPLATS smart plug (Matter) | ✅ | no | 2026-12-04 |
 | IKEA [E2499](https://www.zigbee2mqtt.io/devices/E2499.html) — VARMBLIXT table/wall lamp, color/white spectrum, 180 lm (Matter) | ✅ | no | 2026-11-30 |
 | IKEA [ICTC-G-1](https://www.zigbee2mqtt.io/devices/ICTC-G-1.html) — TRADFRI wireless dimmer | ✅ | no | 2026-11-30 |
+| IKEA [KAJPLATS_WS_clear](https://www.zigbee2mqtt.io/devices/KAJPLATS_WS_clear.html) — KAJPLATS bulb, white spectrum, clear (Matter) | ✅ | no | 2026-12-04 |
 | iLightsIn [HLC610](https://www.zigbee2mqtt.io/devices/HLC610.html) — 1-10V dimming LED controller | ✅ | no | 2026-11-30 |
 | iLightsIn [HSSA18-Z-MID](https://www.zigbee2mqtt.io/devices/HSSA18-Z-MID.html) — Zhaga module | ✅ | no | 2026-11-30 |
 | Iluminize [511.000](https://www.zigbee2mqtt.io/devices/511.000.html) — Zigbee 3.0 universal LED-controller, 5 channel, RGBCCT LED | ✅ | no | 2026-11-30 |
@@ -1162,6 +1171,7 @@ hardware verification per model): edit that file and run
 | Lidl [14149505L/14149506L_2](https://www.zigbee2mqtt.io/devices/14149505L_14149506L_2.html) — Livarno Lux light bar RGB+CCT (black/white) | ✅ | no | 2026-11-30 |
 | Lidl [14153806L](https://www.zigbee2mqtt.io/devices/14153806L.html) — Livarno smart LED ceiling light | ✅ | no | 2026-11-30 |
 | Lidl [HG06336](https://www.zigbee2mqtt.io/devices/HG06336.html) — Silvercrest smart window and door sensor | ✅ | no | 2026-11-30 |
+| Lidl [HG06337](https://www.zigbee2mqtt.io/devices/HG06337.html) — Silvercrest smart plug (EU, CH, FR, BS, DK) | ✅ | no | 2026-12-04 |
 | Lidl [HG06338](https://www.zigbee2mqtt.io/devices/HG06338.html) — Silvercrest 3 gang switch, with 4 USB (EU, FR, CZ, BS) | ✅ | no | 2026-11-30 |
 | Lidl [HG06619](https://www.zigbee2mqtt.io/devices/HG06619.html) — Silvercrest outdoor plug | ✅ | no | 2026-11-30 |
 | Lidl [HG06620](https://www.zigbee2mqtt.io/devices/HG06620.html) — Silvercrest garden spike with 2 sockets | ✅ | no | 2026-11-30 |
@@ -1293,22 +1303,34 @@ hardware verification per model): edit that file and run
 | Mowe [MW833P](https://www.zigbee2mqtt.io/devices/MW833P.html) — Smart presence sensor (24 GHz mmWave radar) | ✅ | no | 2026-11-30 |
 | Mowe [MW836P](https://www.zigbee2mqtt.io/devices/MW836P.html) — Smart presence sensor with relay (24 GHz mmWave radar + infrared) | ✅ | no | 2026-11-30 |
 | MultIR [MIR-IR100](https://www.zigbee2mqtt.io/devices/MIR-IR100.html) — PIR sensor | ✅ | no | 2026-11-30 |
+| MultIR [MIR-MC100](https://www.zigbee2mqtt.io/devices/MIR-MC100.html) — Door sensor | ✅ | no | 2026-12-04 |
+| MultIR [MIR-SM100-E](https://www.zigbee2mqtt.io/devices/MIR-SM100-E.html) — Smoke sensor | ✅ | no | 2026-12-04 |
 | MultIR [MIR-TE600](https://www.zigbee2mqtt.io/devices/MIR-TE600.html) — Temperature sensor | ✅ | no | 2026-11-30 |
 | MultIR [MIR-WA100](https://www.zigbee2mqtt.io/devices/MIR-WA100.html) — Water leakage sensor | ✅ | no | 2026-11-30 |
 | MySmartHouse [msh.bme280psm](https://www.zigbee2mqtt.io/devices/msh.bme280psm.html) — MSH outdoor thermometer with BME280 | ✅ | no | 2026-11-30 |
 | MySmartHouse [msh.ds18b20psm](https://www.zigbee2mqtt.io/devices/msh.ds18b20psm.html) — MSH outdoor thermometer with DS18B20 | ✅ | no | 2026-11-30 |
+| Müller Licht [404001](https://www.zigbee2mqtt.io/devices/404001.html) — LED bulb E27 806 lumen, dimmable | ✅ | no | 2026-12-04 |
 | Müller Licht [404002](https://www.zigbee2mqtt.io/devices/404002.html) — Tint dim remote control | ✅ | no | 2026-11-30 |
 | Müller Licht [404006/404008/404004](https://www.zigbee2mqtt.io/devices/404006_404008_404004.html) — Tint LED bulb GU10/E14/E27 350/470/806 lumen, dimmable, opal white | ✅ | no | 2026-11-30 |
 | Müller Licht [404017](https://www.zigbee2mqtt.io/devices/404017.html) — Smart power strip | ✅ | no | 2026-11-30 |
 | Müller Licht [404021](https://www.zigbee2mqtt.io/devices/404021.html) — Tint smart switch | ✅ | no | 2026-11-30 |
+| Müller Licht [404023](https://www.zigbee2mqtt.io/devices/404023.html) — LED bulb E27 470 lumen, dimmable, clear | ✅ | no | 2026-12-04 |
 | Müller Licht [404024](https://www.zigbee2mqtt.io/devices/404024.html) — Tint retro LED bulb GU10, dimmable | ✅ | no | 2026-11-30 |
 | Müller Licht [404028/44435](https://www.zigbee2mqtt.io/devices/404028_44435.html) — Tint LED Panel, color, opal white | ✅ | no | 2026-11-30 |
 | Müller Licht [404036/45327/45317/45328](https://www.zigbee2mqtt.io/devices/404036_45327_45317_45328.html) — Tint LED white+color | ✅ | no | 2026-11-30 |
 | Müller Licht [404037/404038](https://www.zigbee2mqtt.io/devices/404037_404038.html) — CCT LED-bulb | ✅ | no | 2026-11-30 |
 | Müller Licht [404051](https://www.zigbee2mqtt.io/devices/404051.html) — Tint LED-Spotlights, white+color 3x (1800-6500K+RGB) 19W | ✅ | no | 2026-11-30 |
 | Müller Licht [404065](https://www.zigbee2mqtt.io/devices/404065.html) — tint LED-Globe Retro Gold XXL E27 | ✅ | no | 2026-11-30 |
+| Müller Licht [404122/404123](https://www.zigbee2mqtt.io/devices/404122_404123.html) — Tint smart ceiling light Cano black/silver, white+color (1800-6500K+RGB), 21w | ✅ | no | 2026-12-04 |
+| Müller Licht [404127](https://www.zigbee2mqtt.io/devices/404127.html) — Tint LED-Strip white+color, 3 m / 6W RGB | ✅ | no | 2026-12-04 |
+| Müller Licht [4041xx](https://www.zigbee2mqtt.io/devices/4041xx.html) — tint desk lamp, white+color | ✅ | no | 2026-12-04 |
 | Müller Licht [44435](https://www.zigbee2mqtt.io/devices/44435.html) — Tint LED Stripe, color, opal white | ✅ | no | 2026-11-30 |
 | Müller Licht [45391](https://www.zigbee2mqtt.io/devices/45391.html) — Smart power strip | ✅ | no | 2026-11-30 |
+| Müller Licht [45723](https://www.zigbee2mqtt.io/devices/45723.html) — Tint spotlight GU10 white+color | ✅ | no | 2026-12-04 |
+| Müller Licht [45727](https://www.zigbee2mqtt.io/devices/45727.html) — Tint Amela 42cm, white+ambiance (1800-6500K) | ✅ | no | 2026-12-04 |
+| Müller Licht [45728](https://www.zigbee2mqtt.io/devices/45728.html) — Tint bulb E27 white+color | ✅ | no | 2026-12-04 |
+| Müller Licht [45730](https://www.zigbee2mqtt.io/devices/45730.html) — Tint candle E14 white+color | ✅ | no | 2026-12-04 |
+| Müller Licht [MDGARD401](https://www.zigbee2mqtt.io/devices/MDGARD401.html) — tint Flores Gen2 garden light | ✅ | no | 2026-12-04 |
 | Namron [1402755](https://www.zigbee2mqtt.io/devices/1402755.html) — Zigbee LED dimmer | ✅ | no | 2026-11-30 |
 | Namron [1402767](https://www.zigbee2mqtt.io/devices/1402767.html) — Zigbee LED dimmer | ✅ | no | 2026-11-30 |
 | Namron [1402768](https://www.zigbee2mqtt.io/devices/1402768.html) — Zigbee LED dimmer TW 250W | ✅ | no | 2026-11-30 |
@@ -1354,6 +1376,7 @@ hardware verification per model): edit that file and run
 | Namron [4512767](https://www.zigbee2mqtt.io/devices/4512767.html) — Zigbee smart plug 16A | ✅ | no | 2026-11-30 |
 | Namron [4512768](https://www.zigbee2mqtt.io/devices/4512768.html) — Zigbee 2 channel switch | ✅ | no | 2026-11-30 |
 | Namron [4512770](https://www.zigbee2mqtt.io/devices/4512770.html) — Zigbee multisensor (white) | ✅ | no | 2026-11-30 |
+| Namron [4512773](https://www.zigbee2mqtt.io/devices/4512773.html) — Zigbee 8 channel switch black | ✅ | no | 2026-12-04 |
 | Namron [4512788](https://www.zigbee2mqtt.io/devices/4512788.html) — Zigbee smart plug dimmer 150W | ✅ | no | 2026-11-30 |
 | Namron [4512789](https://www.zigbee2mqtt.io/devices/4512789.html) — Zigbee smart plug 16A IP44 | ✅ | no | 2026-11-30 |
 | Namron [4512792](https://www.zigbee2mqtt.io/devices/4512792.html) — Simplify 1-2p relay (Zigbee / BT) | ✅ | no | 2026-11-30 |
@@ -1610,6 +1633,7 @@ hardware verification per model): edit that file and run
 | Paulmann [CCT-I](https://www.zigbee2mqtt.io/devices/CCT-I.html) — Tunable white light controller with integrated motion sensor (tested with Skyla 948.64) | ✅ | no | 2026-11-30 |
 | PEQ [3300-P](https://www.zigbee2mqtt.io/devices/3300-P.html) — Door & window contact sensor | ✅ | no | 2026-11-30 |
 | Perenio [PECLS01](https://www.zigbee2mqtt.io/devices/PECLS01.html) — Flood alarm device | ✅ | no | 2026-11-30 |
+| Perenio [PECMS01](https://www.zigbee2mqtt.io/devices/PECMS01.html) — Motion sensor | ✅ | no | 2026-12-04 |
 | Perenio [PECWS01](https://www.zigbee2mqtt.io/devices/PECWS01.html) — Door sensor | ✅ | no | 2026-11-30 |
 | Philio [PAT04-A](https://www.zigbee2mqtt.io/devices/PAT04-A.html) — Water leak detector | ✅ | no | 2026-11-30 |
 | Philips [046677476816](https://www.zigbee2mqtt.io/devices/046677476816.html) — Hue white PAR38 outdoor | ✅ | no | 2026-11-30 |
@@ -1621,6 +1645,7 @@ hardware verification per model): edit that file and run
 | Philips [046677578138](https://www.zigbee2mqtt.io/devices/046677578138.html) — Hue White ambiance BR30 E26 | ✅ | no | 2026-11-30 |
 | Philips [046677584658](https://www.zigbee2mqtt.io/devices/046677584658.html) — Hue White and color ambiance GU10 spot LED with Bluetooth | ✅ | no | 2026-11-30 |
 | Philips [046677584719](https://www.zigbee2mqtt.io/devices/046677584719.html) — Hue White ambiance GU10 - smart spotlight  | ✅ | no | 2026-11-30 |
+| Philips [046677585235](https://www.zigbee2mqtt.io/devices/046677585235.html) — Hue Dymera indoor and outdoor wall light | ✅ | no | 2026-12-04 |
 | Philips [046677590161](https://www.zigbee2mqtt.io/devices/046677590161.html) — Hue Play wall washer | ✅ | no | 2026-11-30 |
 | Philips [046677592530](https://www.zigbee2mqtt.io/devices/046677592530.html) — Hue Essential White and Color Ambiance A19 | ✅ | no | 2026-11-30 |
 | Philips [046677592622](https://www.zigbee2mqtt.io/devices/046677592622.html) — Hue Essential White and Color Ambiance BR30 | ✅ | no | 2026-11-30 |
@@ -1790,6 +1815,7 @@ hardware verification per model): edit that file and run
 | Philips [5309331P6](https://www.zigbee2mqtt.io/devices/5309331P6.html) — Hue White ambiance Runner triple spotlight | ✅ | no | 2026-11-30 |
 | Philips [548727](https://www.zigbee2mqtt.io/devices/548727.html) — Hue White and Color Ambiance BR30 with bluetooth | ✅ | no | 2026-11-30 |
 | Philips [5633030P6](https://www.zigbee2mqtt.io/devices/5633030P6.html) — Hue White ambiance Pillar spotlamp | ✅ | no | 2026-11-30 |
+| Philips [5633031P9](https://www.zigbee2mqtt.io/devices/5633031P9.html) — Hue Pillar Single Spotlight (White) | ✅ | no | 2026-12-04 |
 | Philips [578526](https://www.zigbee2mqtt.io/devices/578526.html) — Hue white ambiance extra bright high lumen dimmable LED smart retrofit recessed 6" downlight | ✅ | no | 2026-11-30 |
 | Philips [579573](https://www.zigbee2mqtt.io/devices/579573.html) — Hue White and Color Ambiance slim downlight 6" | ✅ | no | 2026-11-30 |
 | Philips [5900131C5](https://www.zigbee2mqtt.io/devices/5900131C5.html) — Hue Aphelion downlight | ✅ | no | 2026-11-30 |
@@ -1906,6 +1932,7 @@ hardware verification per model): edit that file and run
 | Philips [915005998201](https://www.zigbee2mqtt.io/devices/915005998201.html) — Hue Bluetooth white & color ambiance ceiling lamp Infuse | ✅ | no | 2026-11-30 |
 | Philips [9290002269A](https://www.zigbee2mqtt.io/devices/9290002269A.html) — Philips Hue A60 bulb with on/off control | ✅ | no | 2026-11-30 |
 | Philips [9290002579A](https://www.zigbee2mqtt.io/devices/9290002579A.html) — Hue white and color ambiance BR30 | ✅ | no | 2026-11-30 |
+| Philips [9290011370](https://www.zigbee2mqtt.io/devices/9290011370.html) — Hue white A60 bulb | ✅ | no | 2026-12-04 |
 | Philips [9290011998B](https://www.zigbee2mqtt.io/devices/9290011998B.html) — Hue white ambiance E26 | ✅ | no | 2026-11-30 |
 | Philips [9290012573A](https://www.zigbee2mqtt.io/devices/9290012573A.html) — Hue white and color ambiance E26/E27/E14 | ✅ | no | 2026-11-30 |
 | Philips [9290018187B](https://www.zigbee2mqtt.io/devices/9290018187B.html) — Hue white and color ambiance LightStrip outdoor | ✅ | no | 2026-11-30 |
@@ -1993,6 +2020,7 @@ hardware verification per model): edit that file and run
 | Philips [9290024785](https://www.zigbee2mqtt.io/devices/9290024785.html) — Hue White Ambinance G25 E26 Edison Filament Globe | ✅ | no | 2026-11-30 |
 | Philips [9290024796](https://www.zigbee2mqtt.io/devices/9290024796.html) — Hue Filament White E12 | ✅ | no | 2026-11-30 |
 | Philips [9290024896](https://www.zigbee2mqtt.io/devices/9290024896.html) — Hue white and color ambiance E27 800lm | ✅ | no | 2026-11-30 |
+| Philips [929002966501](https://www.zigbee2mqtt.io/devices/929002966501.html) — Hue White and Color Ambiance Surimu rectangle panel 30x120 cm | ✅ | no | 2026-12-04 |
 | Philips [9290029808](https://www.zigbee2mqtt.io/devices/9290029808.html) — Hue white filament Edison ST23 E26 LED warm-to-cool | ✅ | no | 2026-11-30 |
 | Philips [929002980901](https://www.zigbee2mqtt.io/devices/929002980901.html) — Hue white ambiance G40 E26 filament globe with Bluetooth | ✅ | no | 2026-11-30 |
 | Philips [929002994901](https://www.zigbee2mqtt.io/devices/929002994901.html) — Hue gradient lightstrip | ✅ | no | 2026-11-30 |
@@ -2039,6 +2067,7 @@ hardware verification per model): edit that file and run
 | Philips [929003055401](https://www.zigbee2mqtt.io/devices/929003055401.html) — Hue white ambiance Still (aluminium) | ✅ | no | 2026-11-30 |
 | Philips [929003055501](https://www.zigbee2mqtt.io/devices/929003055501.html) — Hue white ambiance Still (black) | ✅ | no | 2026-11-30 |
 | Philips [929003055701](https://www.zigbee2mqtt.io/devices/929003055701.html) — Hue Devote Ceiling Hanging Light White Ambiance | ✅ | no | 2026-11-30 |
+| Philips [929003055801](https://www.zigbee2mqtt.io/devices/929003055801.html) — Hue white ambiance bathroom ceiling light Adore with Bluetooth | ✅ | no | 2026-12-04 |
 | Philips [929003055901](https://www.zigbee2mqtt.io/devices/929003055901.html) — Hue white ambiance bathroom ceiling light Adore with Bluetooth | ✅ | no | 2026-11-30 |
 | Philips [929003056001](https://www.zigbee2mqtt.io/devices/929003056001.html) — Hue white ambiance Adore bathroom mirror light with Bluetooth | ✅ | no | 2026-11-30 |
 | Philips [929003056701](https://www.zigbee2mqtt.io/devices/929003056701.html) — Hue white ambiance Adore ceiling light | ✅ | no | 2026-11-30 |
@@ -2056,6 +2085,11 @@ hardware verification per model): edit that file and run
 | Philips [929003115701](https://www.zigbee2mqtt.io/devices/929003115701.html) — Hue Perifo cylinder spotlight (Black) | ✅ | no | 2026-11-30 |
 | Philips [929003116001](https://www.zigbee2mqtt.io/devices/929003116001.html) — Hue Perifo cylinder pendant (White) | ✅ | no | 2026-11-30 |
 | Philips [929003116101](https://www.zigbee2mqtt.io/devices/929003116101.html) — Hue Perifo linear light bar (Black) | ✅ | no | 2026-11-30 |
+| Philips [929003116401](https://www.zigbee2mqtt.io/devices/929003116401.html) — Hue Perifo gradient light tube small (White) | ✅ | no | 2026-12-04 |
+| Philips [929003116601](https://www.zigbee2mqtt.io/devices/929003116601.html) — Hue Perifo gradient light tube large (White) | ✅ | no | 2026-12-04 |
+| Philips [929003117201](https://www.zigbee2mqtt.io/devices/929003117201.html) — Hue Perifo ceiling light, 3 pendant (White) | ✅ | no | 2026-12-04 |
+| Philips [929003117401](https://www.zigbee2mqtt.io/devices/929003117401.html) — Hue Perifo ceiling light, 4 spotlights (White) | ✅ | no | 2026-12-04 |
+| Philips [929003117801](https://www.zigbee2mqtt.io/devices/929003117801.html) — Hue Perifo Wall Light, 3 spotlights (White) | ✅ | no | 2026-12-04 |
 | Philips [929003128401](https://www.zigbee2mqtt.io/devices/929003128401.html) — Hue Go portable table lamp white | ✅ | no | 2026-11-30 |
 | Philips [929003128501](https://www.zigbee2mqtt.io/devices/929003128501.html) — Hue Go portable table lamp black | ✅ | no | 2026-11-30 |
 | Philips [929003128601](https://www.zigbee2mqtt.io/devices/929003128601.html) — Hue Go portable table lamp white | ✅ | no | 2026-11-30 |
@@ -2093,6 +2127,7 @@ hardware verification per model): edit that file and run
 | Philips [9290035753](https://www.zigbee2mqtt.io/devices/9290035753.html) — Hue White and Color Ambiance GU5.3 | ✅ | no | 2026-11-30 |
 | Philips [929003575501](https://www.zigbee2mqtt.io/devices/929003575501.html) — Hue White and Color Ambiance GU5.3 | ✅ | no | 2026-11-30 |
 | Philips [929003575701](https://www.zigbee2mqtt.io/devices/929003575701.html) — Hue White and Color Ambiance GU5.3 | ✅ | no | 2026-11-30 |
+| Philips [9290035842](https://www.zigbee2mqtt.io/devices/9290035842.html) — Garnea White Ambience Downlight | ✅ | no | 2026-12-04 |
 | Philips [929003596001](https://www.zigbee2mqtt.io/devices/929003596001.html) — Hue filament A60 550lm E26 | ✅ | no | 2026-11-30 |
 | Philips [929003596101](https://www.zigbee2mqtt.io/devices/929003596101.html) — Hue Filament Edison bulb ST64 550lm E26 | ✅ | no | 2026-11-30 |
 | Philips [929003597601](https://www.zigbee2mqtt.io/devices/929003597601.html) — Hue white ambiance Aurelle square panel light | ✅ | no | 2026-11-30 |
@@ -2126,6 +2161,7 @@ hardware verification per model): edit that file and run
 | Philips [929003809001](https://www.zigbee2mqtt.io/devices/929003809001.html) — Hue White & Color ambience Centris V2 ceiling light (3 spots) | ✅ | no | 2026-11-30 |
 | Philips [929003809101](https://www.zigbee2mqtt.io/devices/929003809101.html) — Hue White & Color ambience Centris V2 ceiling light (3 spots) | ✅ | no | 2026-11-30 |
 | Philips [929003809301](https://www.zigbee2mqtt.io/devices/929003809301.html) — Hue White and Color Ambiance GU10 (Centura - Silver) | ✅ | no | 2026-11-30 |
+| Philips [929003809401](https://www.zigbee2mqtt.io/devices/929003809401.html) — Hue White and Color Ambiance GU10 (Centura - Black) | ✅ | no | 2026-12-04 |
 | Philips [929003809501](https://www.zigbee2mqtt.io/devices/929003809501.html) — Hue White and Color Ambiance GU10 (Centura - Black) | ✅ | no | 2026-11-30 |
 | Philips [929003809601](https://www.zigbee2mqtt.io/devices/929003809601.html) — Hue Centura White and Color (with Bluetooth) | ✅ | no | 2026-11-30 |
 | Philips [929003809701](https://www.zigbee2mqtt.io/devices/929003809701.html) — Hue White and Color Ambiance GU10 (Centura - White) | ✅ | no | 2026-11-30 |
@@ -2174,6 +2210,7 @@ hardware verification per model): edit that file and run
 | Philips [929004581901](https://www.zigbee2mqtt.io/devices/929004581901.html) — Hue Festavia globe outdoor string lights (14 meter with 20 bulbs) | ✅ | no | 2026-11-30 |
 | Philips [929004582001](https://www.zigbee2mqtt.io/devices/929004582001.html) — Hue Festavia globe outdoor string lights (21 meter with 30 bulbs) | ✅ | no | 2026-11-30 |
 | Philips [929004608001](https://www.zigbee2mqtt.io/devices/929004608001.html) — Hue OmniGlow lightstrip (3m) | ✅ | no | 2026-11-30 |
+| Philips [929004610402](https://www.zigbee2mqtt.io/devices/929004610402.html) — Hue White and Color Lightstrip Flux (3m) | ✅ | no | 2026-12-04 |
 | Philips [929004611002](https://www.zigbee2mqtt.io/devices/929004611002.html) — Hue Flux Outdoor strip light (6m) | ✅ | no | 2026-11-30 |
 | Philips [929004611201](https://www.zigbee2mqtt.io/devices/929004611201.html) — Hue Xamento White and Color Ambiance Spot (White) | ✅ | no | 2026-11-30 |
 | Philips [929004611301](https://www.zigbee2mqtt.io/devices/929004611301.html) — Hue Xamento White and Color Ambiance GU10 (white) | ✅ | no | 2026-11-30 |
@@ -2258,6 +2295,7 @@ hardware verification per model): edit that file and run
 | ROBB [ROB_200-061-0](https://www.zigbee2mqtt.io/devices/ROB_200-061-0.html) — 50W Zigbee CCT LED driver (constant current) | ✅ | no | 2026-11-30 |
 | ROBB [ROB_200-063-0](https://www.zigbee2mqtt.io/devices/ROB_200-063-0.html) — Zigbee 0-10V PWM dimmer | ✅ | no | 2026-11-30 |
 | ROBB [ROB_200-065-0](https://www.zigbee2mqtt.io/devices/ROB_200-065-0.html) — LED Power Supply & RGBW Controller 24V 100W | ✅ | no | 2026-11-30 |
+| ROBB [ROB_200-070-0](https://www.zigbee2mqtt.io/devices/ROB_200-070-0.html) — Battery powered PIR presence, temperature, humidity and light sensors | ✅ | no | 2026-12-04 |
 | ROBB [ROB_200-081-0](https://www.zigbee2mqtt.io/devices/ROB_200-081-0.html) — 4-button wireless Zigbee switch | ✅ | no | 2026-11-30 |
 | ROBB [ROB_200-084-0](https://www.zigbee2mqtt.io/devices/ROB_200-084-0.html) — 4-button wireless Zigbee switch (Black, dual button front) | ✅ | no | 2026-11-30 |
 | ROBB smarrt [ROB_200-026-1](https://www.zigbee2mqtt.io/devices/ROB_200-026-1.html) — 2-gang in-wall switch with metering | ✅ | no | 2026-11-30 |
@@ -2396,6 +2434,7 @@ hardware verification per model): edit that file and run
 | ShinaSystem [SQM300Z6](https://www.zigbee2mqtt.io/devices/SQM300Z6.html) — SiHAS big button switch 6 gang | ✅ | no | 2026-11-30 |
 | ShinaSystem [TQM-300ZB](https://www.zigbee2mqtt.io/devices/TQM-300ZB.html) — SiHAS Round Temperature/Humidity Sensor | ✅ | no | 2026-11-30 |
 | ShinaSystem [TSM-300ZB](https://www.zigbee2mqtt.io/devices/TSM-300ZB.html) — SiHAS temperature/humidity sensor | ✅ | no | 2026-11-30 |
+| Shyugj [S901D-ZG](https://www.zigbee2mqtt.io/devices/S901D-ZG.html) — Door sensor | ✅ | no | 2026-12-04 |
 | Silicon Labs [RB-ElectricityDsp-061-3](https://www.zigbee2mqtt.io/devices/RB-ElectricityDsp-061-3.html) — Electricity meter | ✅ | no | 2026-11-30 |
 | SIMON [SM0501](https://www.zigbee2mqtt.io/devices/SM0501.html) — 3 gang smart dimming switch | ✅ | no | 2026-11-30 |
 | SIMON [SM0502](https://www.zigbee2mqtt.io/devices/SM0502.html) — i7 2-gang smart dimming switch | ✅ | no | 2026-11-30 |
@@ -2469,6 +2508,7 @@ hardware verification per model): edit that file and run
 | Somfy [1246595](https://www.zigbee2mqtt.io/devices/1246595.html) — Glydea2 Ultra 50 WF Zigbee curtain motor | ✅ | no | 2026-11-30 |
 | Somfy [1800194](https://www.zigbee2mqtt.io/devices/1800194.html) — Situo 1 channel blinds remote | ✅ | no | 2026-11-30 |
 | Somfy [1800195](https://www.zigbee2mqtt.io/devices/1800195.html) — Situo 4 channel blinds remote | ✅ | no | 2026-11-30 |
+| Somfy [1811680](https://www.zigbee2mqtt.io/devices/1811680.html) — Zigbee opening sensor | ✅ | no | 2026-12-04 |
 | Somfy [1811681](https://www.zigbee2mqtt.io/devices/1811681.html) — Zigbee motion sensor | ✅ | no | 2026-11-30 |
 | Somfy [1822647A](https://www.zigbee2mqtt.io/devices/1822647A.html) — Zigbee smart plug | ✅ | no | 2026-11-30 |
 | Somfy [1871154](https://www.zigbee2mqtt.io/devices/1871154.html) — Ysia 5 channel blinds remote | ✅ | no | 2026-11-30 |
@@ -2562,7 +2602,9 @@ hardware verification per model): edit that file and run
 | Sunricher [SR-ZG2803-G4-5C](https://www.zigbee2mqtt.io/devices/SR-ZG2803-G4-5C.html) — 4 groups remote | ✅ | no | 2026-11-30 |
 | Sunricher [SR-ZG9001K12-DIM-Z4](https://www.zigbee2mqtt.io/devices/SR-ZG9001K12-DIM-Z4.html) — 4 zone remote and dimmer | ✅ | no | 2026-11-30 |
 | Sunricher [SR-ZG9001K12-DIM-Z5](https://www.zigbee2mqtt.io/devices/SR-ZG9001K12-DIM-Z5.html) — 5 zone remote and dimmer | ✅ | no | 2026-11-30 |
+| Sunricher [SR-ZG9001K2-DIM](https://www.zigbee2mqtt.io/devices/SR-ZG9001K2-DIM.html) — Zigbee wall remote control for single color, 1 zone | ✅ | no | 2026-12-04 |
 | Sunricher [SR-ZG9001K2-DIM2](https://www.zigbee2mqtt.io/devices/SR-ZG9001K2-DIM2.html) — Zigbee 2 button wall switch | ✅ | no | 2026-11-30 |
+| Sunricher [SR-ZG9001K8-DIM](https://www.zigbee2mqtt.io/devices/SR-ZG9001K8-DIM.html) — Zigbee 8 button wall switch | ✅ | no | 2026-12-04 |
 | Sunricher [SR-ZG9001T4-DIM-EU](https://www.zigbee2mqtt.io/devices/SR-ZG9001T4-DIM-EU.html) — Zigbee wireless touch dimmer switch | ✅ | no | 2026-11-30 |
 | Sunricher [SR-ZG9011A-DS](https://www.zigbee2mqtt.io/devices/SR-ZG9011A-DS.html) — Door/window sensor | ✅ | no | 2026-11-30 |
 | Sunricher [SR-ZG9023A-EU](https://www.zigbee2mqtt.io/devices/SR-ZG9023A-EU.html) — 4 ports switch with 2 usb ports (no metering) | ✅ | no | 2026-11-30 |
@@ -2708,6 +2750,7 @@ hardware verification per model): edit that file and run
 | Tuya [QS-Zigbee-SEC01-U](https://www.zigbee2mqtt.io/devices/QS-Zigbee-SEC01-U.html) — Zigbee 3.0 smart light switch module 1 gang | ✅ | no | 2026-11-30 |
 | Tuya [QS-Zigbee-SEC02-U](https://www.zigbee2mqtt.io/devices/QS-Zigbee-SEC02-U.html) — Zigbee 3.0 smart light switch module 2 gang | ✅ | no | 2026-11-30 |
 | Tuya [R3 Smart Switch](https://www.zigbee2mqtt.io/devices/R3_Smart_Switch.html) — Circuit Breaker/Switch | ✅ | no | 2026-11-30 |
+| Tuya [RB-SRAIN01](https://www.zigbee2mqtt.io/devices/RB-SRAIN01.html) — Solar rain sensor | ✅ | no | 2026-12-04 |
 | Tuya [RD24G01](https://www.zigbee2mqtt.io/devices/RD24G01.html) — 24GHz human presence sensor | ✅ | no | 2026-11-30 |
 | Tuya [RH3040](https://www.zigbee2mqtt.io/devices/RH3040.html) — PIR sensor | ✅ | no | 2026-11-30 |
 | Tuya [RSH-HS06](https://www.zigbee2mqtt.io/devices/RSH-HS06.html) — Temperature and humidity sensor | ✅ | no | 2026-11-30 |
@@ -2967,6 +3010,7 @@ hardware verification per model): edit that file and run
 | Vesternet [VES-ZB-SWI-005](https://www.zigbee2mqtt.io/devices/VES-ZB-SWI-005.html) — Zigbee switch | ✅ | no | 2026-11-30 |
 | Vesternet [VES-ZB-WAL-006](https://www.zigbee2mqtt.io/devices/VES-ZB-WAL-006.html) — Zigbee wall controller - 2 button | ✅ | no | 2026-11-30 |
 | Vesternet [VES-ZB-WAL-011](https://www.zigbee2mqtt.io/devices/VES-ZB-WAL-011.html) — Zigbee wall controller - 4 button | ✅ | no | 2026-11-30 |
+| Vesternet [VES-ZB-WAL-012](https://www.zigbee2mqtt.io/devices/VES-ZB-WAL-012.html) — Zigbee wall controller - 8 button | ✅ | no | 2026-12-04 |
 | Videosec [KRC-103](https://www.zigbee2mqtt.io/devices/KRC-103.html) — 6 gang kinetic switch actuator | ✅ | no | 2026-11-30 |
 | Viessmann [7963223](https://www.zigbee2mqtt.io/devices/7963223.html) — ViCare climate sensor | ✅ | no | 2026-11-30 |
 | Viessmann [ZK03839](https://www.zigbee2mqtt.io/devices/ZK03839.html) — ViCare climate sensor | ✅ | no | 2026-11-30 |
