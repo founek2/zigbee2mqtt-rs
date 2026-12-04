@@ -136,7 +136,7 @@ numeric exposes are added automatically, and `linkquality` is appended. Don't ad
 | `m.temperature({reporting: {min, max, change}, valueMin, valueMax})`, `m.humidity(...)` | `temperature(#{ reporting: #{ min: 5, max: 3600, change: 20 }, value_min, value_max })` (`reporting: false` disables), `humidity(...)` |
 | `m.actionEnumLookup({actionLookup, cluster, attribute, endpointNames, buttonLookup, extraActions})` | `action_enum_lookup(#{ action_lookup: [["single", 1], ...], cluster, attribute, endpoint_names, button_lookup: [[name, ep], ...], extra_actions })` (`parse` / `commands` not ported) |
 | `m.bindCluster({cluster, clusterType, endpointNames})` | `bind_cluster(#{ cluster, cluster_type: "input" / "output", endpoint_names })` (`bind_cluster("name")`: endpoint of the definition) |
-| `m.electricityMeter({cluster: "electrical", voltage: false, ...})` | `electricity_meter(#{ cluster: "electrical", power: false, voltage: false, current: false, energy: false, ... })` (`cluster: "metering"`, three phase, DC and tariffs are not ported) |
+| `m.electricityMeter({cluster: "electrical", voltage: false, ...})` | `electricity_meter(#{ cluster: "electrical", power: false, voltage: false, current: false, energy: false, ... })` (`cluster: "metering"`: seMetering only, power from `instantaneousDemand`; `power: #{ cluster: "metering" }` with cluster `both`; per property `#{ min, max, change, divisor, multiplier }`, `min` / `max` in seconds or `"1_HOUR"`-style names; three phase, DC, power factor and tariffs are not ported) |
 | `tz.electrical_measurement_power` | `tz::electrical_measurement_power()` |
 | `m.pressure({reporting, fzConvert})` | `pressure(#{ reporting: #{..} or false, from_zigbee: lumi::fz_pressure() })` (`from_zigbee` replaces the numeric's converter) |
 | `m.identify({isSleepy: true, endpointNames: ["l1"]})` | `identify(#{ is_sleepy: true, endpoint_names: ["l1"] })` |
@@ -346,7 +346,12 @@ or `"3V_1500_2800"`), `fz::command_toggle()`, `fz::ias_occupancy_alarm_1()`, `fz
 `fz::power_on_behavior()`, `fz::linkquality_from_basic()`, `fz::ewelink_action()`,
 `fz::command_status_change_notification_action()`, `fz::identify()`, `fz::ias_smoke_alarm_1()`,
 `fz::occupancy()` (motion start and stop, `no_occupancy_since` from the stop),
-`fz::ias_occupancy_alarm_1_with_timeout()` (`occupancy_timeout`, default 90 s). Remote commands
+`fz::ias_occupancy_alarm_1_with_timeout()` (`occupancy_timeout`, default 90 s), the other IAS zone
+status converters `fz::ias_no_alarm/siren/gas_alarm_2/occupancy_alarm_2/occupancy_only_alarm_2/
+sos_alarm_2/alarm_only_alarm_1/carbon_monoxide_alarm_1_gas_alarm_2/gas_alarm_1/carbon_monoxide_alarm_1/
+vibration_alarm_1()` (table in `converters/ias.rs`), `fz::ias_enroll()`,
+`fz::ias_vibration_alarm_1_with_timeout()` (`vibration_timeout`) and
+`fz::ias_ace_occupancy_with_timeout()` (keypad `getPanelStatus` as occupancy). Remote commands
 (postfixed actions, `action_group`, duplicate frames dropped): `fz::command_on/off/off_with_effect/
 recall/store/move_to_level/step/move/stop()` and the color commands `fz::command_move_color_temperature()`,
 `command_step_color_temperature`, `command_enhanced_move_to_hue_and_saturation`,

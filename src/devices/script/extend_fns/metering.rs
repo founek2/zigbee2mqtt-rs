@@ -4,6 +4,7 @@ use rhai::{Engine, Map};
 
 use crate::devices::Extend;
 use crate::devices::extends;
+use crate::devices::script::RhaiResult;
 use crate::devices::script::convert::{endpoint_names, flag, opt_f64, strings};
 
 /// The properties `electricity_meter(#{..})` takes per-property settings for.
@@ -24,8 +25,8 @@ pub(super) fn register_metering(engine: &mut Engine) {
             ..Default::default()
         })
     });
-    engine.register_fn("electricity_meter", |m: Map| {
-        extends::electricity_meter(meter_args(&m))
+    engine.register_fn("electricity_meter", |m: Map| -> RhaiResult<Extend> {
+        Ok(extends::electricity_meter(meter_args(&m)?))
     });
 }
 
@@ -35,16 +36,33 @@ fn forced(m: &Map, property: &str) -> Option<Map> {
 }
 
 /// `electricity_meter(#{..})` arguments.
-fn meter_args(m: &Map) -> extends::MeterArgs {
-    // `ac_frequency: #{change: 125}` enables the property with a forced reportable change
+fn meter_args(m: &Map) -> RhaiResult<extends::MeterArgs> {
+    // `ac_frequency: #{change: 125}` enables the property with forced reporting settings
     let enabled = |k: &str| {
         m.get(k)
             .is_some_and(|v| v.as_bool() == Ok(true) || v.is_map())
     };
-    let changes = METER_PROPERTIES
-        .iter()
-        .filter_map(|k| Some(((*k).to_string(), opt_f64(&forced(m, k)?, "change")?)))
-        .collect();
+    // `min` / `max`: seconds or herdsman's names (`"1_HOUR"`, `"MAX"`)
+    let interval = |f: &Map, k: &str| -> RhaiResult<Option<u16>> {
+        let Some(v) = f.get(k) else { return Ok(None) };
+        let secs = match v.as_int() {
+            Ok(i) => u16::try_from(i).ok(),
+            Err(_) => extends::reporting_time(&v.to_string()),
+        };
+        secs.map(Some)
+            .ok_or_else(|| format!("electricity_meter: bad {k} '{v}'").into())
+    };
+    let mut forced_reporting = vec![];
+    for k in METER_PROPERTIES {
+        if let Some(f) = forced(m, k) {
+            let reporting = extends::ForcedReporting {
+                min: interval(&f, "min")?,
+                max: interval(&f, "max")?,
+                change: opt_f64(&f, "change"),
+            };
+            forced_reporting.push((k.to_string(), reporting));
+        }
+    }
     // `current: #{ divisor: 1000, multiplier: 1 }`: a fixed scale (either defaults to 1)
     let scales = METER_PROPERTIES
         .iter()
@@ -56,23 +74,31 @@ fn meter_args(m: &Map) -> extends::MeterArgs {
                 .then(|| ((*k).to_string(), d.unwrap_or(1.0), mul.unwrap_or(1.0)))
         })
         .collect();
-    extends::MeterArgs {
+    let cluster = match m.get("cluster") {
+        Some(c) => c.to_string().parse()?,
+        None => extends::MeterCluster::Both,
+    };
+    let power_from_metering = forced(m, "power")
+        .and_then(|p| p.get("cluster").map(ToString::to_string))
+        .is_some_and(|c| c == "metering");
+    Ok(extends::MeterArgs {
+        cluster,
         produced_energy: enabled("produced_energy"),
         ac_frequency: enabled("ac_frequency"),
         configure_reporting: flag(m, "configure_reporting", true),
         endpoint_names: endpoint_names(m),
-        changes,
+        forced: forced_reporting,
         scales,
+        power_from_metering,
         electrical_measurement: m
             .get("fz_electrical_measurement")
             .and_then(|e| e.clone().try_cast::<Extend>()),
-        electrical_only: m.get("cluster").map(ToString::to_string).as_deref() == Some("electrical"),
         disabled: METER_PROPERTIES[..4]
             .iter()
             .filter(|k| m.get(**k).is_some_and(|v| v.as_bool() == Ok(false)))
             .map(|k| (*k).to_string())
             .collect(),
-    }
+    })
 }
 
 /// `m.commandsOnOff()` / `commandsWindowCovering` / `commandsColorCtrl` / `commandsLevelCtrl`.
@@ -82,6 +108,11 @@ pub(super) fn register_commands(engine: &mut Engine) {
             "commands_on_off",
             extends::commands_on_off as fn(Vec<String>, bool, Option<Vec<String>>) -> Extend,
             &["on", "off", "toggle"][..],
+        ),
+        (
+            "commands_scenes",
+            extends::commands_scenes,
+            &["recall", "store", "add", "remove", "remove_all"][..],
         ),
         (
             "commands_window_covering",

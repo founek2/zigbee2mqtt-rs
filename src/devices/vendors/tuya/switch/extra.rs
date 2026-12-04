@@ -11,7 +11,7 @@ use crate::devices::extends::{AttributeArgs, enum_lookup};
 use crate::devices::utils::{get_from_lookup, table};
 use crate::devices::{Extend, Payload, SetImpl, SetResult, ToZigbee};
 
-fn add(p: &mut Parts, ext: Extend) {
+pub(super) fn add(p: &mut Parts, ext: Extend) {
     p.exposes.push((Feature::On, ext.exposes));
     p.from_zigbee.extend(ext.from_zigbee);
     p.to_zigbee.extend(ext.to_zigbee);

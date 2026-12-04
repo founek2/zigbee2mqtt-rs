@@ -1,6 +1,7 @@
 //! Ports of herdsman-converters `fz.*` / `tz.*` converters and the action builders they use.
 
 mod fz;
+mod ias;
 mod legacy;
 mod occupancy;
 pub mod thermostat;
@@ -10,14 +11,20 @@ pub(crate) use fz::pressure;
 pub use fz::{
     VoltageToPercentage, battery_voltage_to_percentage, fz_battery,
     fz_command_status_change_notification_action, fz_command_toggle, fz_device_temperature,
-    fz_electrical_measurement, fz_ewelink_action, fz_humidity, fz_ias_alarm_1,
-    fz_ias_alarm_1_report, fz_linkquality_from_basic, fz_metering, fz_on_off,
-    fz_on_off_skip_duplicate_transaction, fz_power_on_behavior, fz_pressure, fz_temperature,
+    fz_electrical_measurement, fz_ewelink_action, fz_humidity, fz_linkquality_from_basic,
+    fz_metering, fz_on_off, fz_on_off_skip_duplicate_transaction, fz_power_on_behavior,
+    fz_pressure, fz_temperature,
+};
+pub use ias::{
+    LEGACY_IAS, fz_ias_alarm_1, fz_ias_alarm_1_report, fz_ias_enroll, fz_ias_zone,
+    ias_ace_occupancy_with_timeout, ias_vibration_alarm_1_with_timeout,
 };
 pub use legacy::{fz_command_move_to_color_temp, fz_ias_smoke_alarm_1, fz_identify};
 pub use occupancy::{fz_occupancy, ias_occupancy_alarm_1_with_timeout, occupancy_with_timeout};
 pub(crate) use occupancy::{occupancy_timers, option_number, publish_after};
-pub use tz::{on_off_set, tz_electrical_measurement_power, tz_on_off, tz_power_on_behavior};
+pub use tz::{
+    on_off_set, tz_electrical_measurement_power, tz_on_off, tz_power_on_behavior, tz_read,
+};
 
 use serde_json::Value as Json;
 

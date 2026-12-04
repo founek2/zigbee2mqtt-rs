@@ -147,6 +147,10 @@ def expose(e):
         out = "e::switch_()"
         state = e["features"][0]
         if [f["name"] for f in e["features"]] != ["state"] or state.get("description") != "On/off state of the switch":
+            # the other Switch presets (`window_detection()`, `away_mode()`)
+            preset = from_preset(e)
+            if preset and not preset.startswith("e::switch_("):
+                return preset
             raise ValueError(f"switch features {[f.get('description') for f in e['features']]}")
         if "description" in e: out += f".with_description({q(e['description'])})"
         if state["access"] != 7: out += f".set_access(\"state\", {acc_name(state['access'])})"

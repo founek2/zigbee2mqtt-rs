@@ -41,6 +41,7 @@ pub(in crate::devices::script) fn tuya_module() -> Module {
     register_datapoints(&mut m);
     FuncRegistration::new("fz_on_off_action")
         .set_into_module(&mut m, vendors::tuya::fz_on_off_action);
+    FuncRegistration::new("led_indicator").set_into_module(&mut m, vendors::tuya::led_indicator);
     FuncRegistration::new("electricity_measurement_poll").set_into_module(&mut m, || {
         vendors::tuya::electricity_measurement_poll(
             &vendors::tuya::PollWhen::Always,
@@ -275,11 +276,66 @@ fn datapoint(e: rhai::Array) -> RhaiResult<vendors::tuya::Datapoint> {
     })
 }
 
+/// The entries of a `lookup` table: bools, numbers or `tuya::enum_(n)`.
+fn lookup_table(table: Map) -> RhaiResult<Vec<(String, vendors::tuya::LookupValue)>> {
+    use vendors::tuya::LookupValue;
+    table
+        .into_iter()
+        .map(|(k, v)| {
+            let value = if let Ok(b) = v.as_bool() {
+                LookupValue::Bool(b)
+            } else if let Some(e) = v
+                .clone()
+                .try_cast::<Map>()
+                .and_then(|m| m.get("tuya_enum").and_then(|n| n.as_int().ok()))
+            {
+                LookupValue::Enum(u8::try_from(e).map_err(|_| "tuya::enum_ out of range")?)
+            } else {
+                LookupValue::Number(to_json(&v).as_f64().ok_or(
+                    "tuya::datapoints: lookup value must be a bool, number or tuya::enum_",
+                )?)
+            };
+            Ok((k.to_string(), value))
+        })
+        .collect()
+}
+
+/// `#{ mode_map: #{ from: #{ "0": #{ running_mode, system_mode, preset } }, to: #{ auto: .. } } }`
+/// (`thermostatSystemModeAndPresetMap({fromMap, toMap})`).
+fn mode_map(m: &Map) -> RhaiResult<vendors::tuya::ModeMap> {
+    use vendors::tuya::{ModeMap, ModeState};
+    let map_of = |key: &str| {
+        m.get(key)
+            .and_then(|t| t.clone().try_cast::<Map>())
+            .unwrap_or_default()
+    };
+    let from = map_of("from")
+        .into_iter()
+        .map(|(k, v)| {
+            let state = v
+                .try_cast::<Map>()
+                .ok_or("tuya::datapoints: mode_map from values must be maps")?;
+            let field = |f: &str| state.get(f).map(ToString::to_string);
+            let state = ModeState {
+                running_mode: field("running_mode"),
+                system_mode: field("system_mode"),
+                preset: field("preset"),
+            };
+            Ok((k.to_string(), state))
+        })
+        .collect::<RhaiResult<_>>()?;
+    Ok(ModeMap {
+        from,
+        to: lookup_table(map_of("to"))?,
+    })
+}
+
 /// A converter: herdsman's name (`"divideBy10"`), or `#{ lookup: #{..} }`,
 /// `#{ divide_by: n }`, `#{ multiply_by: n }`, `#{ scale: [min1, max1, min2, max2] }`,
-/// `#{ true_false: n }`, `#{ static_value: v }`, `#{ phase_variant2_with_phase: "a" }`.
+/// `#{ true_false: n }`, `#{ static_value: v }`, `#{ phase_variant2_with_phase: "a" }`,
+/// `#{ lookup: #{..}, fallback: v }`, `#{ mode_map: #{ from, to } }`.
 fn value_converter(c: &Dynamic) -> RhaiResult<vendors::tuya::ValueConverter> {
-    use vendors::tuya::{LookupValue, ValueConverter};
+    use vendors::tuya::ValueConverter;
     if c.is_string() {
         let name = c.to_string();
         return ValueConverter::named(&name)
@@ -290,26 +346,16 @@ fn value_converter(c: &Dynamic) -> RhaiResult<vendors::tuya::ValueConverter> {
         .try_cast::<Map>()
         .ok_or("tuya::datapoints: converter must be a name or a map")?;
     if let Some(table) = map.get("lookup").and_then(|t| t.clone().try_cast::<Map>()) {
-        let entries = table
-            .into_iter()
-            .map(|(k, v)| {
-                let value = if let Ok(b) = v.as_bool() {
-                    LookupValue::Bool(b)
-                } else if let Some(e) = v
-                    .clone()
-                    .try_cast::<Map>()
-                    .and_then(|m| m.get("tuya_enum").and_then(|n| n.as_int().ok()))
-                {
-                    LookupValue::Enum(u8::try_from(e).map_err(|_| "tuya::enum_ out of range")?)
-                } else {
-                    LookupValue::Number(to_json(&v).as_f64().ok_or(
-                        "tuya::datapoints: lookup value must be a bool, number or tuya::enum_",
-                    )?)
-                };
-                Ok((k.to_string(), value))
-            })
-            .collect::<RhaiResult<Vec<_>>>()?;
-        return Ok(ValueConverter::Lookup(entries));
+        return Ok(ValueConverter::Lookup {
+            table: lookup_table(table)?,
+            fallback: map.get("fallback").map(to_json),
+        });
+    }
+    if let Some(modes) = map
+        .get("mode_map")
+        .and_then(|t| t.clone().try_cast::<Map>())
+    {
+        return mode_map(&modes).map(ValueConverter::SystemModeAndPresetMap);
     }
     if let Some(n) = map.get("divide_by") {
         return Ok(ValueConverter::DivideBy(

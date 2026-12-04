@@ -376,61 +376,6 @@ pub fn fz_command_status_change_notification_action() -> FromZigbee {
     )
 }
 
-/// The legacy `fz.ias_<type>_alarm_1` converters (`commandStatusChangeNotification`): alarm 1
-/// as `property` (inverted for contact), tamper and battery low; `postfix` adds the endpoint name
-/// like `ias_contact_alarm_1`.
-pub fn fz_ias_alarm_1(property: &'static str, invert: bool, postfix: bool) -> FromZigbee {
-    fz(
-        "ssIasZone",
-        command_types(["statusChangeNotification"]),
-        vec![],
-        Arc::new(move |msg, meta| {
-            let status = num(&msg.data, "zonestatus").unwrap_or(0.0);
-            let name = |n: &str| {
-                if postfix {
-                    meta.postfix(n, msg)
-                } else {
-                    n.to_string()
-                }
-            };
-            Some(ias_alarm_1_payload(status, property, invert, name))
-        }),
-    )
-}
-
-/// `fz.ias_<type>_alarm_1_report`: the same from `zoneStatus` attribute reports.
-pub fn fz_ias_alarm_1_report(property: &'static str, invert: bool) -> FromZigbee {
-    fz(
-        "ssIasZone",
-        REPORT,
-        vec![],
-        Arc::new(move |msg, _| {
-            let status = num(&msg.data, "zoneStatus")?;
-            Some(ias_alarm_1_payload(
-                status,
-                property,
-                invert,
-                str::to_string,
-            ))
-        }),
-    )
-}
-
-fn ias_alarm_1_payload(
-    status: f64,
-    property: &str,
-    invert: bool,
-    name: impl Fn(&str) -> String,
-) -> Payload {
-    // JavaScript bitwise operators on a 16 bit zone status
-    let bits = js::to_uint32(status);
-    Payload::from_iter([
-        (name(property), json!((bits & 1 != 0) != invert)),
-        (name("tamper"), json!(bits & 1 << 2 != 0)),
-        (name("battery_low"), json!(bits & 1 << 3 != 0)),
-    ])
-}
-
 /// `fz.pressure`: hPa from `scaledValue` / 10^`scale` (cached attribute), else `measuredValue`.
 pub fn fz_pressure() -> FromZigbee {
     fz(

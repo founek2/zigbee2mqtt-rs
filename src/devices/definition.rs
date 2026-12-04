@@ -27,6 +27,24 @@ pub struct Fingerprint {
     /// `softwareBuildID`
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub software_build_id: Option<String>,
+    /// `manufacturerID`
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub manufacturer_id: Option<u16>,
+    /// `dateCode`
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub date_code: Option<String>,
+    /// `hardwareVersion`
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hardware_version: Option<u64>,
+    /// `stackVersion`
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stack_version: Option<u64>,
+    /// `zclVersion`
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub zcl_version: Option<u64>,
+    /// `powerSource` (`"Mains (single phase)"`, `"Battery"`, ...)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub power_source: Option<String>,
     pub endpoints: Option<Vec<FingerprintEndpoint>>,
     pub priority: i64,
 }
@@ -52,7 +70,14 @@ impl Fingerprint {
             && self
                 .application_version
                 .is_none_or(|v| dev.app_version == Some(v))
-            && eq(&self.software_build_id, &dev.sw_build_id);
+            && eq(&self.software_build_id, &dev.sw_build_id)
+            && self.manufacturer_id.is_none_or(|v| dev.manuf_id == Some(v))
+            // `!fingerprint.dateCode || ...`: an empty string matches anything
+            && self.date_code.as_deref().is_none_or(|v| v.is_empty() || dev.date_code.as_deref() == Some(v))
+            && self.hardware_version.is_none_or(|v| dev.hw_version == Some(v))
+            && self.stack_version.is_none_or(|v| dev.stack_version == Some(v))
+            && self.zcl_version.is_none_or(|v| dev.zcl_version == Some(v))
+            && eq(&self.power_source, &dev.power_source);
         let Some(endpoints) = &self.endpoints else {
             return basic;
         };
@@ -164,6 +189,9 @@ pub struct DefinitionBody {
     pub on_event: Vec<crate::devices::EventHook>,
     /// `m.customTimeResponse`
     pub time_response: Option<crate::devices::TimeResponse>,
+    /// `m.skipDefaultResponse()` (herdsman `device.skipDefaultResponse`, set on `start`): the
+    /// device's frames are not answered with a default response
+    pub skip_default_response: bool,
 }
 
 /// herdsman `OtaExtraMetas`: extra matching data when a vendor does not follow the spec.
@@ -203,6 +231,7 @@ impl DefinitionBody {
             self.poll.extend(ext.poll);
             self.on_event.extend(ext.on_event);
             self.time_response = ext.time_response.or(self.time_response);
+            self.skip_default_response |= ext.skip_default_response;
             if let Some(endpoints) = ext.endpoints {
                 // `meta = Object.assign({}, ext.meta, meta)`: the definition's own meta wins
                 self.endpoints = EndpointNames {

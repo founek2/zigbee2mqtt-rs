@@ -8,11 +8,12 @@ use super::decoders::{
     phase_variant2, phase_variant4,
 };
 use super::invert_cover;
+use super::thermostat_values::{ModeMap, schedule_from, schedule_to, system_mode_and_preset_from};
 use super::thresholds::Thresholds;
 use crate::devices::Meta;
 use crate::devices::light::map_number_range;
 use crate::devices::number::number_json;
-use crate::devices::utils::{assert_number, get_from_lookup};
+use crate::devices::utils::get_from_lookup;
 use crate::js;
 
 /// A converted state value, as the type decides how `tuya.tz.datapoints` sends it.
@@ -103,7 +104,11 @@ pub enum ValueConverter {
     TrueFalseInvert,
     /// `!!v` (from only)
     Fault,
-    Lookup(Vec<(String, LookupValue)>),
+    /// `lookup(map, fallbackValue)`: a reported value outside the map is `fallback`, or an error
+    Lookup {
+        table: Vec<(String, LookupValue)>,
+        fallback: Option<Json>,
+    },
     DivideBy(f64),
     PhaseVariant2WithPhase(String),
     PhaseVariant4,
@@ -168,6 +173,8 @@ pub enum ValueConverter {
     SystemModeAndPreset {
         to_preset: bool,
     },
+    /// `thermostatSystemModeAndPresetMap({fromMap, toMap})`
+    SystemModeAndPresetMap(ModeMap),
     /// `tv02Preset()`
     Tv02Preset,
     /// `errorOrBatteryLow`: battery low when 1, the value published as `error` first
@@ -186,12 +193,13 @@ pub enum CommandKind {
 }
 
 fn lookup(entries: &[(&str, LookupValue)]) -> ValueConverter {
-    ValueConverter::Lookup(
-        entries
+    ValueConverter::Lookup {
+        table: entries
             .iter()
             .map(|(k, v)| ((*k).to_string(), v.clone()))
             .collect(),
-    )
+        fallback: None,
+    }
 }
 
 impl ValueConverter {
@@ -202,7 +210,8 @@ impl ValueConverter {
             "raw" | "countdown" => Self::Raw,
             "trueFalse0" | "trueFalseEnum0" => Self::TrueFalse(0.0),
             "trueFalse1" | "trueFalseEnum1" => Self::TrueFalse(1.0),
-            "trueFalseInvert" => Self::TrueFalseInvert,
+            // `inverse` is `trueFalseInvert`: `!v` both ways
+            "trueFalseInvert" | "inverse" => Self::TrueFalseInvert,
             "fault" => Self::Fault,
             "onOff" => lookup(&[("ON", Bool(true)), ("OFF", Bool(false))]),
             "lockUnlock" => lookup(&[("LOCK", Bool(true)), ("UNLOCK", Bool(false))]),
@@ -312,7 +321,10 @@ impl ValueConverter {
             Self::TrueFalse(t) => json!(v.as_f64() == Some(*t)).into(),
             Self::TrueFalseInvert => json!(!js::truthy(v)).into(),
             Self::Fault => json!(js::truthy(v)).into(),
-            Self::Lookup(table) => lookup_from(table, v)?.into(),
+            Self::Lookup { table, fallback } => match (lookup_from(table, v), fallback) {
+                (Err(_), Some(f)) => f.clone().into(),
+                (r, _) => r?.into(),
+            },
             Self::DivideBy(n) => number_json(js::number(v) / n).into(),
             Self::PhaseVariant2WithPhase(phase) => phase_variant2(&bytes(v), phase).into(),
             Self::PhaseVariant4 => phase_variant4(&bytes(v))?.into(),
@@ -380,6 +392,7 @@ impl ValueConverter {
                 json!(schedule_from(&bytes(v), *transitions)).into()
             }
             Self::SystemModeAndPreset { .. } => system_mode_and_preset_from(v)?.into(),
+            Self::SystemModeAndPresetMap(map) => map.from(v)?.into(),
             Self::ErrorOrBatteryLow => Converted {
                 value: json!(v.as_f64() == Some(1.0)),
                 extra: Map::from_iter([("error".to_string(), v.clone())]),
@@ -412,7 +425,7 @@ impl ValueConverter {
         Ok(Some(match self {
             Self::Raw => DpValue::from_json(v)?,
             Self::TrueFalseInvert => DpValue::Bool(!js::truthy(v)),
-            Self::Lookup(table) => get_from_lookup(v, table)?.encode(),
+            Self::Lookup { table, .. } => get_from_lookup(v, table)?.encode(),
             Self::DivideBy(n) => DpValue::Number(js::number(v) * n),
             Self::Threshold(t) => DpValue::Raw(t.encode(v, meta)?),
             Self::Command(kind) => return command_to(*kind, v, meta),
@@ -462,6 +475,7 @@ impl ValueConverter {
                 };
                 DpValue::Enum(*get_from_lookup(v, table)?)
             }
+            Self::SystemModeAndPresetMap(map) => get_from_lookup(v, &map.to)?.encode(),
             Self::Tv02Preset => DpValue::Enum(match v.as_str() {
                 Some("auto") => 0,
                 Some("manual") => 1,
@@ -615,79 +629,4 @@ fn tubular_direction() -> Vec<(String, LookupValue)> {
         ("normal".into(), LookupValue::Enum(0)),
         ("reversed".into(), LookupValue::Enum(1)),
     ]
-}
-
-/// `thermostatScheduleDayMultiDPWithTransitionCount(n).from`
-fn schedule_from(v: &[u8], transitions: usize) -> String {
-    let at = |i: usize| v.get(i).map(|b| f64::from(*b));
-    (0..transitions)
-        .map(|k| {
-            let i = 1 + 4 * k;
-            let two = |x: Option<f64>| x.map_or_else(|| "NaN".to_string(), |n| format!("{n:02}"));
-            let temp = match (at(i + 2), at(i + 3)) {
-                (Some(h), Some(l)) => format!("{:.1}", (h * 256.0 + l) / 10.0),
-                _ => "NaN".to_string(),
-            };
-            format!("{}:{}/{temp}", two(at(i)), two(at(i + 1)))
-        })
-        .collect::<Vec<_>>()
-        .join(" ")
-}
-
-/// `thermostatScheduleDayMultiDPWithTransitionCount(n).to`: `[0, hour, minute, temp_hi, temp_lo] * n`
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    reason = "validated hours, minutes and temperatures (50..350)"
-)]
-fn schedule_to(v: &str, transitions: usize) -> Result<Vec<u8>> {
-    let parts: Vec<&str> = v.split(' ').collect();
-    if parts.len() != transitions {
-        bail!("Invalid schedule: there should be {transitions} transitions");
-    }
-    let mut payload = vec![0];
-    for t in parts {
-        let Some((time, temp)) = t.split_once('/').filter(|(_, b)| !b.contains('/')) else {
-            bail!("Invalid schedule: wrong transition format: {t}");
-        };
-        let (hour, min) = time.split_once(':').unwrap_or((time, ""));
-        let int = |s: &str| js::parse_float(&json!(s)).trunc();
-        let (hour, min) = (int(hour), int(min));
-        let temperature = (js::parse_float(&json!(temp)) * 10.0).floor();
-        let bad = |x: f64, lo: f64, hi: f64| x.is_nan() || x < lo || x > hi;
-        if bad(hour, 0.0, 24.0) || bad(min, 0.0, 60.0) || bad(temperature, 50.0, 350.0) {
-            bail!("Invalid hour, minute or temperature of: {t}");
-        }
-        let temperature = temperature as u16;
-        payload.extend([hour as u8, min as u8]);
-        payload.extend(temperature.to_be_bytes());
-    }
-    Ok(payload)
-}
-
-/// `thermostatSystemModeAndPreset.from`: `{preset, system_mode}`; unknown values are left out.
-fn system_mode_and_preset_from(v: &Json) -> Result<Json> {
-    let n = assert_number(v, Some("system_mode"))?;
-    // a lookup by a non-integer index finds nothing
-    let i = if n.fract() == 0.0 && n >= 0.0 {
-        #[expect(
-            clippy::cast_possible_truncation,
-            clippy::cast_sign_loss,
-            reason = "checked above"
-        )]
-        let i = n as usize;
-        i
-    } else {
-        usize::MAX
-    };
-    let preset = ["auto", "manual", "off", "on"].get(i);
-    let system_mode = ["auto", "auto", "off", "heat"].get(i);
-    let mut out = Map::new();
-    if let Some(p) = preset {
-        out.insert("preset".into(), json!(p));
-    }
-    if let Some(m) = system_mode {
-        out.insert("system_mode".into(), json!(m));
-    }
-    Ok(Json::Object(out))
 }

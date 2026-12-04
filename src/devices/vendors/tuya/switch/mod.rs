@@ -193,6 +193,27 @@ pub fn on_off(o: &OnOffOptions) -> Extend {
     }
 }
 
+/// `tuya.modernExtend.tuyaLedIndicator()` (`tuyaOnOff({backlightModeOffNormalInverted})`):
+/// the backlight off / normal / inverted in `tuyaBacklightMode`.
+pub fn led_indicator() -> Extend {
+    Extend {
+        exposes: vec![enum_config(
+            "backlight_mode",
+            &["off", "normal", "inverted"],
+            "Mode of the backlight",
+        )],
+        from_zigbee: vec![fz_lookup(
+            "genOnOff",
+            "tuyaBacklightMode",
+            "backlight_mode",
+            &[(0, "off"), (1, "normal"), (2, "inverted")],
+            false,
+        )],
+        to_zigbee: vec![tz_backlight_indicator_mode()],
+        ..Default::default()
+    }
+}
+
 /// `switchType`, `switchTypeButton`, the backlight modes and `indicatorMode`.
 fn settings(o: &OnOffOptions, p: &mut Parts) {
     p.feature(
@@ -265,22 +286,7 @@ fn settings(o: &OnOffOptions, p: &mut Parts) {
         extra::backlight_low_medium_high(p);
     }
     if o.backlight_mode_off_normal_inverted {
-        p.feature(
-            &Feature::On,
-            vec![enum_config(
-                "backlight_mode",
-                &["off", "normal", "inverted"],
-                "Mode of the backlight",
-            )],
-            vec![fz_lookup(
-                "genOnOff",
-                "tuyaBacklightMode",
-                "backlight_mode",
-                &[(0, "off"), (1, "normal"), (2, "inverted")],
-                false,
-            )],
-            vec![tz_backlight_indicator_mode()],
-        );
+        extra::add(p, led_indicator());
     }
     p.feature(
         &o.indicator_mode,

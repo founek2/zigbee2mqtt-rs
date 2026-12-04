@@ -44,35 +44,89 @@ pub fn commands_on_off(
     let names = endpoint_names.as_deref();
     let expose = Expose::enumeration("action", access::STATE, action_values(&commands, names))
         .with_description("Triggered action (e.g. a button click)");
-    let from_zigbee = vec![fz(
+    let from_zigbee = fz_remote(
         "genOnOff",
-        command_types(["on", "off", "offWithEffect", "toggle"]),
+        command_types(["on", "off", "offWithEffect", "toggle"]).to_vec(),
+        |msg| {
+            Some(match msg.msg_type.command_name() {
+                Some("on") => "on".into(),
+                Some("toggle") => "toggle".into(),
+                _ => "off".into(),
+            })
+        },
+    );
+    remote_extend(expose, from_zigbee, bind, names)
+}
+
+/// A remote's command converter: `action(msg)` postfixed with the endpoint name, with
+/// `action_group`, nothing for a frame already processed (`hasAlreadyProcessedMessage`).
+fn fz_remote(
+    cluster: &str,
+    types: Vec<crate::devices::MessageType>,
+    action: fn(&ZclMessage) -> Option<String>,
+) -> FromZigbee {
+    fz(
+        cluster,
+        types,
         vec![],
-        Arc::new(|msg, meta| {
+        Arc::new(move |msg, meta| {
             if msg_processed(msg, meta) {
                 return None;
             }
-            let action = match msg.msg_type.command_name() {
-                Some("on") => "on",
-                Some("toggle") => "toggle",
-                _ => "off",
-            };
+            let action = meta.postfix(&action(msg)?, msg);
             Some(with_action_group(
                 msg,
-                Payload::from_iter([("action".to_string(), json!(meta.postfix(action, msg)))]),
+                Payload::from_iter([("action".to_string(), json!(action))]),
             ))
         }),
-    )];
+    )
+}
+
+/// A `m.commands*` extend: the action expose, the converter and the binding of its cluster
+/// (`bind`, on `endpoint_names`).
+fn remote_extend(
+    expose: Expose,
+    from_zigbee: FromZigbee,
+    bind: bool,
+    endpoint_names: Option<&[String]>,
+) -> Extend {
+    let configure = if bind {
+        vec![bind_output(&from_zigbee.cluster, endpoint_names)]
+    } else {
+        vec![]
+    };
     Extend {
         exposes: vec![expose],
-        from_zigbee,
-        configure: if bind {
-            vec![bind_output("genOnOff", names)]
-        } else {
-            vec![]
-        },
+        from_zigbee: vec![from_zigbee],
+        configure,
         ..Default::default()
     }
+}
+
+/// `m.commandsScenes({commands, bind, endpointNames})`: `recall_<scene>`, `store_<scene>`, `add`,
+/// `remove`, `remove_all`.
+pub fn commands_scenes(
+    commands: Vec<String>,
+    bind: bool,
+    endpoint_names: Option<Vec<String>>,
+) -> Extend {
+    let names = endpoint_names.as_deref();
+    let expose = Expose::enumeration("action", access::STATE, action_values(&commands, names))
+        .with_description("Triggered scene action (e.g. recall a scene)");
+    let from_zigbee = fz_remote(
+        "genScenes",
+        command_types(["recall", "store", "add", "remove", "removeAll"]).to_vec(),
+        |msg| {
+            let command = msg.msg_type.command_name()?;
+            Some(match command {
+                // `assert("sceneid" in msg.data)`
+                "recall" | "store" => format!("{command}_{}", msg.data.get("sceneid")?),
+                "removeAll" => "remove_all".into(),
+                other => other.into(),
+            })
+        },
+    );
+    remote_extend(expose, from_zigbee, bind, names)
 }
 
 /// The `simulated_brightness` option: `None` when off, else `(delta, interval ms)` (defaults 20
@@ -165,35 +219,18 @@ pub fn commands_window_covering(
     let expose = Expose::enumeration("action", access::STATE, action_values(&commands, names))
         .with_description("Triggered action (e.g. a button click)")
         .with_category("diagnostic");
-    let from_zigbee = vec![fz(
+    let from_zigbee = fz_remote(
         "closuresWindowCovering",
-        command_types(["upOpen", "downClose", "stop"]),
-        vec![],
-        Arc::new(|msg, meta| {
-            if msg_processed(msg, meta) {
-                return None;
-            }
-            let action = match msg.msg_type.command_name() {
-                Some("upOpen") => "open",
-                Some("downClose") => "close",
-                _ => "stop",
-            };
-            Some(with_action_group(
-                msg,
-                Payload::from_iter([("action".to_string(), json!(meta.postfix(action, msg)))]),
-            ))
-        }),
-    )];
-    Extend {
-        exposes: vec![expose],
-        from_zigbee,
-        configure: if bind {
-            vec![bind_output("closuresWindowCovering", names)]
-        } else {
-            vec![]
+        command_types(["upOpen", "downClose", "stop"]).to_vec(),
+        |msg| {
+            Some(match msg.msg_type.command_name() {
+                Some("upOpen") => "open".into(),
+                Some("downClose") => "close".into(),
+                _ => "stop".into(),
+            })
         },
-        ..Default::default()
-    }
+    );
+    remote_extend(expose, from_zigbee, bind, names)
 }
 
 pub(crate) fn bind_action(cluster: &str) -> Action {

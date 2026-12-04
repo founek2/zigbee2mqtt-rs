@@ -126,14 +126,6 @@ pub fn engine(store: Arc<DeviceStore>) -> (Engine, Collector) {
     engine.register_fn("battery", |args: Map| -> RhaiResult<Extend> {
         Ok(extends::battery(battery_args(&args)?))
     });
-    engine.register_fn("ias_zone_alarm", |args: Map| -> RhaiResult<Extend> {
-        let zone_type = args
-            .get("zone_type")
-            .map(ToString::to_string)
-            .ok_or("ias_zone_alarm: missing zone_type")?;
-        let attrs = args.get("zone_attributes").map(strings).unwrap_or_default();
-        extends::ias_zone_alarm(&zone_type, attrs).map_err(|e| e.to_string().into())
-    });
     // utils.hasAlreadyProcessedMessage(msg, model)
     engine.register_fn("already_processed", move |msg: Map, meta: Map| -> bool {
         let tsn = msg.get("tsn").and_then(|v| v.as_int().ok());

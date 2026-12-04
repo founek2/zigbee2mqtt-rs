@@ -49,7 +49,24 @@ fn script_fn(d: Option<&Dynamic>, ast: &Arc<rhai::AST>) -> Option<ScriptFn> {
         })
 }
 
+const FINGERPRINT_KEYS: [&str; 13] = [
+    "model_id",
+    "manufacturer_name",
+    "type",
+    "app_version",
+    "sw_build_id",
+    "manufacturer_id",
+    "date_code",
+    "hardware_version",
+    "stack_version",
+    "zcl_version",
+    "power_source",
+    "endpoints",
+    "priority",
+];
+
 /// `[#{ model_id, manufacturer_name, type, endpoints: [#{ id, profile_id, device_id, input_clusters, output_clusters }], priority }]`
+/// and herdsman's other fingerprint fields (`FINGERPRINT_KEYS`)
 fn fingerprints(items: Array) -> Result<Vec<Fingerprint>> {
     items
         .into_iter()
@@ -57,6 +74,18 @@ fn fingerprints(items: Array) -> Result<Vec<Fingerprint>> {
             let f = f
                 .try_cast::<Map>()
                 .ok_or_else(|| anyhow!("fingerprint entries must be maps"))?;
+            // a misspelt key would match every device
+            if let Some(k) = f.keys().find(|k| !FINGERPRINT_KEYS.contains(&k.as_str())) {
+                bail!(
+                    "unknown fingerprint key '{k}' (known: {})",
+                    FINGERPRINT_KEYS.join(", ")
+                );
+            }
+            let int = |key: &str| {
+                f.get(key)
+                    .and_then(|v| v.as_int().ok())
+                    .and_then(|v| u64::try_from(v).ok())
+            };
             let endpoints = f
                 .get("endpoints")
                 .and_then(|e| e.clone().into_array().ok())
@@ -76,11 +105,14 @@ fn fingerprints(items: Array) -> Result<Vec<Fingerprint>> {
                 model_id: f.get("model_id").map(ToString::to_string),
                 manufacturer_name: f.get("manufacturer_name").map(ToString::to_string),
                 device_type: f.get("type").map(|t| t.to_string().parse()).transpose()?,
-                application_version: f
-                    .get("app_version")
-                    .and_then(|v| v.as_int().ok())
-                    .and_then(|v| u64::try_from(v).ok()),
+                application_version: int("app_version"),
                 software_build_id: f.get("sw_build_id").map(ToString::to_string),
+                manufacturer_id: int("manufacturer_id").and_then(|v| u16::try_from(v).ok()),
+                date_code: f.get("date_code").map(ToString::to_string),
+                hardware_version: int("hardware_version"),
+                stack_version: int("stack_version"),
+                zcl_version: int("zcl_version"),
+                power_source: f.get("power_source").map(ToString::to_string),
                 endpoints,
                 priority: f.get("priority").and_then(|p| p.as_int().ok()).unwrap_or(0),
             })
@@ -336,6 +368,7 @@ fn parse_definition(m: Map, ast: &Arc<rhai::AST>) -> Result<Definition> {
         disable_default_response: flag(&m, "disable_default_response", false),
         on_event: parts.on_event,
         time_response: None,
+        skip_default_response: false,
         device_type: m
             .get("device_type")
             .map(|t| t.to_string().parse())

@@ -5,10 +5,11 @@ use std::sync::Arc;
 use anyhow::{Result, bail};
 use serde_json::json;
 
+use super::{ReportingConfig, setup_reporting};
 use crate::devices::MessageType;
 use crate::devices::converters::fz;
 use crate::devices::exposes::{Expose, access};
-use crate::devices::{Extend, Payload};
+use crate::devices::{Action, EndpointSelector, Extend, Payload};
 
 /// `IAS_EXPOSE_LOOKUP` subset.
 fn ias_expose(name: &str) -> Result<Expose> {
@@ -85,8 +86,13 @@ fn ias_expose(name: &str) -> Result<Expose> {
     })
 }
 
-/// `m.iasZoneAlarm()` (without alarm timeouts).
-pub fn ias_zone_alarm(zone_type: &str, zone_attributes: Vec<String>) -> Result<Extend> {
+/// `m.iasZoneAlarm()` (without alarm timeouts); `zone_status_reporting` sets up reporting of
+/// `zoneStatus` on every endpoint with the cluster (`zoneStatusReporting`).
+pub fn ias_zone_alarm(
+    zone_type: &str,
+    zone_attributes: Vec<String>,
+    zone_status_reporting: Option<ReportingConfig>,
+) -> Result<Extend> {
     let both = zone_attributes.iter().any(|a| a == "alarm_1")
         && zone_attributes.iter().any(|a| a == "alarm_2");
     let mut exposes = vec![];
@@ -167,9 +173,17 @@ pub fn ias_zone_alarm(zone_type: &str, zone_attributes: Vec<String>) -> Result<E
             Some(p)
         }),
     )];
+    let configure = zone_status_reporting
+        .map(|cfg| Action::ForEachEndpoint {
+            endpoints: EndpointSelector::InputCluster("ssIasZone".into()),
+            actions: setup_reporting("ssIasZone", "zoneStatus", cfg, true),
+        })
+        .into_iter()
+        .collect();
     Ok(Extend {
         exposes,
         from_zigbee,
+        configure,
         ..Default::default()
     })
 }

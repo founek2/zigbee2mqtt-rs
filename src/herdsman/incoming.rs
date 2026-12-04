@@ -162,7 +162,9 @@ impl Controller {
         let ias_enroll_request = h.cluster_specific && cluster == IAS_ZONE && h.command == 0x01;
         // default response, as zigbee-herdsman does; the enroll response below acknowledges an
         // enroll request
+        let skip_default_response = def.as_deref().is_some_and(|d| d.skip_default_response);
         if !h.disable_default_response
+            && !skip_default_response
             && msg_type != MessageType::Raw
             && (h.cluster_specific || h.command == cmd::REPORT)
             && !(ota_request && ota::cmd::has_response(h.command))

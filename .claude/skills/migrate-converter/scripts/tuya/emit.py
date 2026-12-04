@@ -56,9 +56,23 @@ def value_converter(c):
         return q(c["vc"])
     if isinstance(c, dict) and "vc_call" in c:
         name, args = c["vc_call"], c["args"]
-        if name == "basic.lookup" and len(args) == 1 and isinstance(args[0], dict) and "fn" not in args[0]:
+        if name == "basic.lookup" and 1 <= len(args) <= 2 and isinstance(args[0], dict) and "fn" not in args[0]:
             # keys quoted: lookup names may be Rhai keywords (default, static, ...)
-            return "#{ lookup: #{ " + ", ".join(f"{q(k)}: {dp_value(v)}" for k, v in args[0].items()) + " } }"
+            table = "#{ " + ", ".join(f"{q(k)}: {dp_value(v)}" for k, v in args[0].items()) + " }"
+            if len(args) == 1:
+                return f"#{{ lookup: {table} }}"
+            if not isinstance(args[1], (str, bool, int, float)):
+                raise Unsupported(f"value converter basic.lookup fallback {args[1]!r}")
+            return f"#{{ lookup: {table}, fallback: {json.dumps(args[1])} }}"
+        if name == "thermostatSystemModeAndPresetMap" and len(args) == 1 and set(args[0]) <= {"fromMap", "toMap"}:
+            keys = {"deviceMode": "running_mode", "systemMode": "system_mode", "preset": "preset"}
+            def state(s):
+                if not isinstance(s, dict) or set(s) - set(keys) or not all(isinstance(v, str) for v in s.values()):
+                    raise Unsupported(f"value converter thermostatSystemModeAndPresetMap {s!r}")
+                return "#{ " + ", ".join(f"{keys[k]}: {q(v)}" for k, v in s.items()) + " }"
+            from_map = ", ".join(f"{q(k)}: {state(v)}" for k, v in args[0].get("fromMap", {}).items())
+            to_map = ", ".join(f"{q(k)}: {dp_value(v)}" for k, v in args[0].get("toMap", {}).items())
+            return f"#{{ mode_map: #{{ from: #{{ {from_map} }}, to: #{{ {to_map} }} }} }}"
         if name == "basic.divideBy" and len(args) == 1:
             return f"#{{ divide_by: {json.dumps(args[0])} }}"
         if name == "basic.scale" and len(args) == 4:
@@ -142,7 +156,10 @@ FZ = {**{f"fz.{k}": f"fz::{k}()" for k in (
           "command_step_saturation", "command_color_loop_set", "command_move_to_color", "command_move_hue",
           "command_move_to_saturation", "command_move_to_hue", "command_stop_move_step",
           "occupancy", "occupancy_with_timeout", "identify", "ias_smoke_alarm_1",
-          "ias_occupancy_alarm_1_with_timeout")},
+          "ias_occupancy_alarm_1_with_timeout", "ias_no_alarm", "ias_siren", "ias_gas_alarm_2",
+          "ias_occupancy_alarm_2", "ias_occupancy_only_alarm_2", "ias_sos_alarm_2", "ias_alarm_only_alarm_1",
+          "ias_carbon_monoxide_alarm_1_gas_alarm_2", "ias_enroll", "ias_vibration_alarm_1_with_timeout",
+          "ias_ace_occupancy_with_timeout")},
       "fz.temperature": "fz::temperature()", "fz.humidity": "fz::humidity()", "fz.pressure": "fz::pressure()",
       "fz.battery": "fz::battery({BATTERY_META})", "fz.device_temperature": "fz::device_temperature()",
       "fz.command_toggle": "fz::command_toggle()", "fz.linkquality_from_basic": "fz::linkquality_from_basic()",
@@ -170,14 +187,15 @@ FZ = {**{f"fz.{k}": f"fz::{k}()" for k in (
       "tuya.fz.TS110E": "tuya::fz_ts110e()", "tuya.fz.TS110E_light_type": "tuya::fz_ts110e_light_type()",
       "tuya.fz.TS110E_switch_type": "tuya::fz_ts110e_switch_type()",
       "tuya.fz.led_controller": "tuya::fz_led_controller()", "fz.brightness": "fz::brightness()",
-      "tuya.fz.switch_type": "tuya::fz_switch_type()",
+      "tuya.fz.switch_type": "tuya::fz_switch_type()", "tuya.fz.on_off_action": "tuya::fz_on_off_action()",
+      "fz.command_status_change_notification_action": "fz::command_status_change_notification_action()",
       "tuya.fz.power_on_behavior_1": "tuya::fz_power_on_behavior_1()",
       "tuya.fz.power_on_behavior_2": "tuya::fz_power_on_behavior_2()",
       "tuya.fz.indicator_mode": "tuya::fz_indicator_mode()",
       "tuya.fz.relay_din_led_indicator": "tuya::fz_relay_din_led_indicator()",
       "fz.on_off_skip_duplicate_transaction": "fz::on_off_skip_duplicate_transaction()",
       "fz.power_on_behavior": "fz::power_on_behavior()", "fz.battery": "fz::battery()"}
-TZ = {"tz.on_off": "tz::on_off()", "tuya.tz.power_on_behavior_1": "tuya::tz_power_on_behavior_1()",
+TZ = {"tz.on_off": "tz::on_off()", "tz.battery_percentage_remaining": "tz::battery_percentage_remaining()", "tuya.tz.power_on_behavior_1": "tuya::tz_power_on_behavior_1()",
       "tuya.tz.switch_type": "tuya::tz_switch_type()",
       "tuya.tz.power_on_behavior_2": "tuya::tz_power_on_behavior_2()",
       "tuya.tz.do_not_disturb": "tuya::tz_do_not_disturb()",
@@ -378,8 +396,18 @@ def endpoints_list(eps):
 
 
 # --- generic modern extends: herdsman argument -> (Rhai key, value kind) ---------------------
+def zone_status_reporting(v):
+    """`zoneStatusReporting: true | {min, max, change}`"""
+    if isinstance(v, bool):
+        return json.dumps(v)
+    if isinstance(v, dict) and set(v) <= {"min", "max", "change"}:
+        return "#{ " + ", ".join(f"{k}: {json.dumps(x)}" for k, x in v.items()) + " }"
+    raise Unsupported(f"m.iasZoneAlarm zoneStatusReporting {v}")
+
+
 def reporting_value(v):
-    if v is False:
+    # `reporting: null` overrides the default and is falsy like false (`if (reporting)`)
+    if v is False or v is None:
         return "false"
     if isinstance(v, dict) and set(v) <= {"min", "max", "change"}:
         return "#{ " + ", ".join(f"{k}: {json.dumps(x)}" for k, x in v.items()) + " }"
@@ -446,7 +474,8 @@ EXTEND_ARGS = {
                                 "valueMax": ("value_max", PLAIN)}),
     "m.pressure": ("pressure", {"reporting": ("reporting", reporting_value)}),
     "m.illuminance": ("illuminance", {"reporting": ("reporting", reporting_value), "access": ("access", access_value)}),
-    "m.iasZoneAlarm": ("ias_zone_alarm", {"zoneType": ("zone_type", q), "zoneAttributes": ("zone_attributes", PLAIN)}),
+    "m.iasZoneAlarm": ("ias_zone_alarm", {"zoneType": ("zone_type", q), "zoneAttributes": ("zone_attributes", PLAIN),
+                                          "zoneStatusReporting": ("zone_status_reporting", zone_status_reporting)}),
     "m.commandsOnOff": ("commands_on_off", {"commands": ("commands", PLAIN), "bind": ("bind", PLAIN),
                                             "endpointNames": ("endpoint_names", PLAIN)}),
     "m.commandsLevelCtrl": ("commands_level_ctrl", {"commands": ("commands", PLAIN), "bind": ("bind", PLAIN),
@@ -455,6 +484,8 @@ EXTEND_ARGS = {
                                                     "endpointNames": ("endpoint_names", PLAIN)}),
     "m.commandsWindowCovering": ("commands_window_covering", {"commands": ("commands", PLAIN), "bind": ("bind", PLAIN),
                                                               "endpointNames": ("endpoint_names", PLAIN)}),
+    "m.commandsScenes": ("commands_scenes", {"commands": ("commands", PLAIN), "bind": ("bind", PLAIN),
+                                             "endpointNames": ("endpoint_names", PLAIN)}),
     "m.occupancy": ("occupancy", {"endpointNames": ("endpoint_names", PLAIN)}),
     "m.bindCluster": ("bind_cluster", {"cluster": ("cluster", q), "clusterType": ("cluster_type", q),
                                        "endpointNames": ("endpoint_names", PLAIN)}),
@@ -486,25 +517,89 @@ NUMERIC_PRESETS = {
     "m.pressure": {"name": "pressure", "cluster": "msPressureMeasurement", "attribute": "measuredValue",
                    "reporting": {**_MINUTE_HOUR, "change": 5}, "description": "The measured atmospheric pressure",
                    "unit": "hPa", "scale": 1, "access": "STATE_GET"},
+    "m.pm25": {"name": "pm25", "cluster": "pm25Measurement", "attribute": "measuredValue",
+               "reporting": {**_MINUTE_HOUR, "change": 1}, "description": "Measured PM2.5 (particulate matter) concentration",
+               "unit": "µg/m³", "access": "STATE_GET"},
     "m.humidity": {"name": "humidity", "cluster": "msRelativeHumidity", "attribute": "measuredValue",
                    "reporting": {**_MINUTE_HOUR, "change": 100}, "description": "Measured relative humidity",
                    "unit": "%", "scale": 100, "access": "STATE_GET"},
 }
 
 
-def meter_part(v):
+def meter_part(v, keys=("change", "divisor", "multiplier", "min", "max")):
     if isinstance(v, bool):
         return json.dumps(v)
-    if isinstance(v, dict) and set(v) <= {"change", "divisor", "multiplier"}:
+    if isinstance(v, dict) and set(v) <= set(keys):
         return "#{ " + ", ".join(f"{k}: {json.dumps(x)}" for k, x in v.items()) + " }"
     raise Unsupported(f"electricityMeter value {v}")
 
 
+def meter_power(v):
+    """`power: {cluster: "metering" | "electrical", ...}`"""
+    if isinstance(v, dict) and v.get("cluster") not in (None, "metering", "electrical"):
+        raise Unsupported(f"electricityMeter power cluster {v['cluster']}")
+    return meter_part(v, ("change", "divisor", "multiplier", "min", "max", "cluster"))
+
+
 EXTEND_ARGS["m.electricityMeter"] = ("electricity_meter", {
-    "cluster": ("cluster", lambda v: q(v) if v in ("electrical", "both") else (_ for _ in ()).throw(Unsupported(f"electricityMeter cluster {v}"))),
-    **{k: (k, meter_part) for k in ("power", "voltage", "current", "energy")},
+    "cluster": ("cluster", lambda v: q(v) if v in ("electrical", "both", "metering") else (_ for _ in ()).throw(Unsupported(f"electricityMeter cluster {v}"))),
+    "power": ("power", meter_power),
+    **{k: (k, meter_part) for k in ("voltage", "current", "energy")},
     "acFrequency": ("ac_frequency", meter_part), "producedEnergy": ("produced_energy", meter_part),
     "configureReporting": ("configure_reporting", PLAIN), "endpointNames": ("endpoint_names", PLAIN)})
+
+
+THERMOSTAT_PARTS = {"localTemperature": "local_temperature", "localTemperatureCalibration": "local_temperature_calibration",
+                    "setpoints": "setpoints", "systemMode": "system_mode", "runningState": "running_state",
+                    "piHeatingDemand": "pi_heating_demand", "ctrlSeqeOfOper": "ctrl_seqe_of_oper"}
+
+
+def m_thermostat(args):
+    """`m.thermostat({...})` → `thermostat(#{..})` (snake case part keys, setpoint names kept)."""
+    if len(args) != 1 or not isinstance(args[0], dict):
+        raise Unsupported("m.thermostat arguments")
+
+    def skip(v):
+        if v != {"skip": True}:
+            raise Unsupported(f"m.thermostat skip {v}")
+        return "#{ skip: true }"
+
+    def configure(v):
+        parts = []
+        for k, x in v.items():
+            if k == "skip" and x is True:
+                parts.append("skip: true")
+            elif k == "reporting":
+                if isinstance(x, dict) and any(c is None for c in x.values()):
+                    raise Unsupported(f"m.thermostat reporting {x}")
+                parts.append(f"reporting: {rhai_map(x) if isinstance(x, dict) else reporting_value(x)}")
+            elif k == "access":
+                parts.append(f"access: {access_value(x)}")
+            else:
+                raise Unsupported(f"m.thermostat configure {k}")
+        return "#{ " + ", ".join(parts) + " }"
+
+    def part(name, v):
+        if not isinstance(v, dict):
+            raise Unsupported(f"m.thermostat {name} {v!r}")
+        keys = {"values": ("values", rhai_map), "configure": ("configure", configure),
+                "toZigbee": ("to_zigbee", skip), "fromZigbee": ("from_zigbee", skip)}
+        if name == "piHeatingDemand":
+            keys["dontMapPIHeatingDemand"] = ("dont_map_pi_heating_demand", json.dumps)
+        out = []
+        for k, x in v.items():
+            if k not in keys:
+                raise Unsupported(f"m.thermostat {name}.{k}")
+            key, conv = keys[k]
+            out.append(f"{key}: {conv(x)}")
+        return "#{ " + ", ".join(out) + " }"
+
+    out = []
+    for k, v in args[0].items():
+        if k not in THERMOSTAT_PARTS:
+            raise Unsupported(f"m.thermostat {k}")
+        out.append(f"{THERMOSTAT_PARTS[k]}: {part(k, v)}")
+    return "thermostat(#{ " + ", ".join(out) + " })"
 
 
 def generic_extend(name, args):
@@ -680,6 +775,15 @@ def extend(e):
         return [tuya_base(args)]
     if n == "tuya.tuyaOnOff":
         return [tuya_on_off(args)]
+    if n == "m.thermostat":
+        return [m_thermostat(args)]
+    if n == "m.skipDefaultResponse" and not args:
+        return ["skip_default_response()"]
+    if n == "tuya.tuyaLedIndicator" and not args:
+        return ["tuya::led_indicator()"]
+    # an empty converter: herdsman only skips its "no converter" log
+    if n == "m.ignoreClusterReport" and len(args) == 1 and set(args[0]) == {"cluster"}:
+        return []
     if n == "tuya.tuyaCoverSwitchType" and not args:
         return ["tuya::cover_switch_type()"]
     if n == "m.windowCovering":
@@ -985,12 +1089,29 @@ def configure(src):
 
 
 # --- definition ---------------------------------------------------------------------------------
+FINGERPRINT_KEYS = {"modelID": "model_id", "manufacturerName": "manufacturer_name", "applicationVersion": "app_version",
+                    "priority": "priority", "softwareBuildID": "sw_build_id", "type": "type",
+                    "manufacturerID": "manufacturer_id", "dateCode": "date_code", "hardwareVersion": "hardware_version",
+                    "stackVersion": "stack_version", "zclVersion": "zcl_version", "powerSource": "power_source",
+                    "endpoints": "endpoints"}
+ENDPOINT_KEYS = {"ID": "id", "profileID": "profile_id", "deviceID": "device_id",
+                 "inputClusters": "input_clusters", "outputClusters": "output_clusters"}
+
+
 def fingerprint(f):
-    keys = {"modelID": "model_id", "manufacturerName": "manufacturer_name", "applicationVersion": "app_version",
-            "priority": "priority", "softwareBuildID": "sw_build_id"}
-    if set(f) - set(keys):
-        raise Unsupported(f"fingerprint {sorted(set(f) - set(keys))}")
-    return "#{ " + ", ".join(f"{keys[k]}: {json.dumps(v)}" for k, v in f.items()) + " }"
+    if set(f) - set(FINGERPRINT_KEYS):
+        raise Unsupported(f"fingerprint {sorted(set(f) - set(FINGERPRINT_KEYS))}")
+
+    def endpoint(e):
+        if set(e) - set(ENDPOINT_KEYS):
+            raise Unsupported(f"fingerprint endpoint {sorted(set(e) - set(ENDPOINT_KEYS))}")
+        return "#{ " + ", ".join(f"{ENDPOINT_KEYS[k]}: {json.dumps(v)}" for k, v in e.items()) + " }"
+
+    parts = []
+    for k, v in f.items():
+        value = "[" + ", ".join(endpoint(e) for e in v) + "]" if k == "endpoints" else json.dumps(v)
+        parts.append(f"{FINGERPRINT_KEYS[k]}: {value}")
+    return "#{ " + ", ".join(parts) + " }"
 
 
 def endpoint_fn(src):

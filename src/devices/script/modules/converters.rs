@@ -72,6 +72,10 @@ pub(in crate::devices::script) fn fz_module() -> Module {
     FuncRegistration::new("occupancy").set_into_module(&mut m, converters::fz_occupancy);
     FuncRegistration::new("ias_occupancy_alarm_1_with_timeout")
         .set_into_module(&mut m, converters::ias_occupancy_alarm_1_with_timeout);
+    FuncRegistration::new("ias_vibration_alarm_1_with_timeout")
+        .set_into_module(&mut m, converters::ias_vibration_alarm_1_with_timeout);
+    FuncRegistration::new("ias_ace_occupancy_with_timeout")
+        .set_into_module(&mut m, converters::ias_ace_occupancy_with_timeout);
     FuncRegistration::new("identify").set_into_module(&mut m, converters::fz_identify);
     FuncRegistration::new("ias_smoke_alarm_1")
         .set_into_module(&mut m, converters::fz_ias_smoke_alarm_1);
@@ -126,6 +130,11 @@ pub(in crate::devices::script) fn fz_module() -> Module {
             converters::fz_ias_alarm_1_report(property, invert)
         });
     }
+    for (name, source, bits) in converters::LEGACY_IAS {
+        FuncRegistration::new(name)
+            .set_into_module(&mut m, move || converters::fz_ias_zone(source, bits));
+    }
+    FuncRegistration::new("ias_enroll").set_into_module(&mut m, converters::fz_ias_enroll);
     FuncRegistration::new("battery")
         .set_into_module(&mut m, || converters::fz_battery(None, false));
     FuncRegistration::new("battery").set_into_module(
@@ -172,6 +181,9 @@ pub(in crate::devices::script) fn tz_module() -> Module {
         .set_into_module(&mut m, converters::tz_power_on_behavior);
     FuncRegistration::new("electrical_measurement_power")
         .set_into_module(&mut m, converters::tz_electrical_measurement_power);
+    FuncRegistration::new("battery_percentage_remaining").set_into_module(&mut m, || {
+        converters::tz_read("battery", "genPowerCfg", &["batteryPercentageRemaining"])
+    });
     {
         use converters::thermostat as t;
         for (name, f) in [

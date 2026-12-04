@@ -21,8 +21,8 @@ pub use basic::{
 };
 pub use battery::{BatteryArgs, battery};
 pub use commands::{
-    brightness_move_responder, commands_level_ctrl, commands_on_off, commands_window_covering,
-    fz_command_action, fz_command_scene, level_ctrl_converters,
+    brightness_move_responder, commands_level_ctrl, commands_on_off, commands_scenes,
+    commands_window_covering, fz_command_action, fz_command_scene, level_ctrl_converters,
 };
 pub use commands_color::{commands_color_ctrl, fz_color_command};
 pub use cover::{
@@ -33,7 +33,7 @@ pub use ias::ias_zone_alarm;
 pub use measurement::{
     MEASUREMENT_REPORTING, PRESSURE_REPORTING, humidity, illuminance, pressure, temperature,
 };
-pub use metering::{MeterArgs, electricity_meter};
+pub use metering::{ForcedReporting, MeterArgs, MeterCluster, electricity_meter};
 pub use occupancy::occupancy;
 pub use thermostat::{
     Range, ThermostatArgs, ThermostatPart, custom_local_temperature_calibration_range, thermostat,

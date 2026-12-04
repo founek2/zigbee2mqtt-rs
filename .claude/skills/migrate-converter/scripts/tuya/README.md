@@ -12,6 +12,8 @@ compare.py: the translator saves typing, it doesn't prove anything.
 | `emit.py` | Translates the dump to Rhai. The tables at the top (`FZ`, `TZ`) map converter names. `extend()` maps extends, `light_args()` maps `m.light` / `tuyaLight`. The `Configure` class parses configure bodies statement by statement: `reporting.*`, `bind`, `read`, `for` loops, `try` → optional, `if (device.getEndpoint(N))` → `zcl::for_endpoints`, predicates → `zcl::if_device`, and so on. |
 | `expose.py` | Rhai for a published expose: an `e::<preset>()` where `expose.rs` maps one, the generic `e::*` builders otherwise. |
 | `presets.js` | herdsman's argument-less presets as JSON, for `expose.py`. |
+| `blockers.py` | Every blocker of each definition not ported yet (`emit.py` stops at the first): translates each converter, extend, datapoint table and configure body on its own. JSON `{model: {file, vendor, kind, blockers}}`. |
+| `classify.py` | Groups `blockers.py`'s output into batches by effort (tables `SMALL` / `MEDIUM` / `HIGH` at the top, by blocker prefix): definitions by hardest blocker, batches one building block unblocks, per-vendor batches. Update the tables when a building block lands. |
 | `cmp.sh` | compare.py for each model (`COMPARE_DIR` compares a dry run's scripts), with a fingerprint that is no white label and not claimed by a script outside `devices/tuya/`. White labels have their own model, so comparing with their manufacturer reports a model difference. |
 
 Value converters are dumped by identity (`{"vc": "divideBy10"}`) or as factory calls
@@ -42,6 +44,14 @@ $T/cmp.sh TS0505B TS011F_plug_1                                # prints "<model>
 most definitions. Then add it (natively, per `references/native-code.md`, with its Rhai binding)
 and a mapping in `emit.py`, and rerun the batch. It overwrites scripts it writes, so keep hand
 edits out of generated scripts, or take those models out of the batch.
+
+### What to port next
+
+```bash
+DUMP_FILES=all node $T/dump.js > /tmp/all_defs.json
+TUYA_DEFS=/tmp/all_defs.json python3 $T/blockers.py > /tmp/blockers.json
+python3 $T/classify.py /tmp/blockers.json
+```
 
 ## Extending it
 

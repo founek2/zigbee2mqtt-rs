@@ -392,6 +392,8 @@ pub struct Extend {
     pub on_event: Vec<EventHook>,
     /// `m.customTimeResponse(start)`: how genTime read requests are answered
     pub time_response: Option<TimeResponse>,
+    /// `m.skipDefaultResponse()`: incoming frames get no default response
+    pub skip_default_response: bool,
 }
 
 /// The zigbee2mqtt events a definition's `onEvent` sees and that may run actions.

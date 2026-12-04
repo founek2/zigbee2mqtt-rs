@@ -12,6 +12,27 @@ use crate::devices::{Extend, converters};
 
 /// On / off, identify and binding.
 pub(super) fn register_basic(engine: &mut Engine) {
+    engine.register_fn("ias_zone_alarm", |args: Map| -> RhaiResult<Extend> {
+        let zone_type = args
+            .get("zone_type")
+            .map(ToString::to_string)
+            .ok_or("ias_zone_alarm: missing zone_type")?;
+        let attrs = args.get("zone_attributes").map(strings).unwrap_or_default();
+        // `zoneStatusReporting: true | {min, max, change}` over MIN / MAX / 0
+        let reporting = match args.get("zone_status_reporting") {
+            None => None,
+            Some(v) if v.as_bool() == Ok(false) => None,
+            Some(v) => Some(reporting_config(
+                Some(v),
+                ReportingConfig {
+                    min: 0,
+                    max: 65000,
+                    change: 0.0,
+                },
+            )?),
+        };
+        extends::ias_zone_alarm(&zone_type, attrs, reporting).map_err(|e| e.to_string().into())
+    });
     engine.register_fn("on_off", || extends::on_off(true, true, None, None));
     engine.register_fn("on_off", |m: Map| {
         let description = m.get("description").map(ToString::to_string);
