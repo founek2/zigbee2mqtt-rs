@@ -152,7 +152,7 @@ Iterate until it prints `identical`. Every reported difference is something the 
 Assistant would show differently. If a difference is intended (e.g. a newer herdsman fix that was
 deliberately kept), say so in the script's header comment and in your summary.
 
-`--model-id` / `--manufacturer` / `--app-version` pick the device to match when the defaults (first
+`--model-id` / `--manufacturer` / `--app-version` / `--sw-build-id` pick the device to match when the defaults (first
 zigbee model / fingerprint) aren't the one you ported. `--dir <path>` compares a script outside `devices/`.
 Definitions with `exposes_are_dynamic` are compared for a device without endpoints or firmware,
 so check the device-dependent parts by reasoning (and with a test on a device with endpoints). A
@@ -162,7 +162,7 @@ To see what a script publishes without herdsman, run the binary directly. It pri
 per model ID: the matched definition's `bridge/devices` payload, or an error.
 
 ```bash
-cargo run -q --bin print-definition -- <modelID>... [--manufacturer NAME] [--app-version N] [--model MODEL] [--devices DIR]
+cargo run -q --bin print-definition -- <modelID>... [--manufacturer NAME] [--app-version N] [--sw-build-id ID] [--model MODEL] [--devices DIR]
 ```
 
 Matching exposes don't prove the converters right. Add a test to `src/devices/tests/<brand>.rs`

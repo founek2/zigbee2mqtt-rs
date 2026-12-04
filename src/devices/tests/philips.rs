@@ -344,3 +344,39 @@ fn hue_gradients() {
         )]
     );
 }
+
+/// `m.identify({endpointNames: ["top", "bottom"]})` (046677585235): one identify per endpoint,
+/// sent to the addressed endpoint.
+#[test]
+fn identify_per_endpoint_name() {
+    let reg = registry();
+    let def = reg.find(Some("LCW004"), None).expect("046677585235");
+    let dev = with_endpoints(
+        device("LCW004"),
+        &[(11, &[0x0003, 0x0006], &[]), (12, &[0x0003, 0x0006], &[])],
+    );
+    let identify: Vec<_> = def.payload(Some(&dev))["exposes"]
+        .as_array()
+        .expect("exposes")
+        .iter()
+        .filter(|e| e["name"] == "identify")
+        .map(|e| e["property"].as_str().unwrap_or_default().to_string())
+        .collect();
+    assert_eq!(identify, ["identify_top", "identify_bottom"]);
+    let (actions, _) =
+        set_routed(&reg, &def, &dev, None, "identify_bottom", json!("identify")).unwrap();
+    let Action::Zcl(ZclAction::Command {
+        endpoint,
+        cluster,
+        payload,
+        ..
+    }) = &actions[0]
+    else {
+        panic!("command expected: {actions:?}");
+    };
+    // identifytime: identify_timeout (default 3)
+    assert_eq!(
+        (*endpoint, cluster.as_str(), payload.as_slice()),
+        (Some(12), "genIdentify", &[3u8, 0][..])
+    );
+}

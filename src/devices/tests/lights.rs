@@ -100,6 +100,30 @@ fn ledvance_light_commands() {
     }
 }
 
+/// `m.light()` without arguments plus the tint converters: `muller_licht_light()` (404001).
+#[test]
+fn muller_licht_light_without_arguments() {
+    let reg = registry();
+    let dev = DeviceRecord {
+        manuf_name: Some("MLI".into()),
+        ..device("ZBT-DimmableLight")
+    };
+    let def = reg.find_device(&dev).expect("404001");
+    assert_eq!(def.model, "404001");
+    let r = set_with(
+        &reg,
+        &def,
+        &dev,
+        json!({}),
+        json!({"tint_scene": 3}),
+        "tint_scene",
+    )
+    .unwrap();
+    assert!(
+        matches!(&r.actions[0], Action::Zcl(ZclAction::Write { cluster, .. }) if cluster == "genBasic")
+    );
+}
+
 #[test]
 fn muller_licht_tint_scene() {
     let reg = registry();

@@ -130,9 +130,16 @@ pub(super) fn register_light(engine: &mut Engine) {
         ))
     });
     // `m.light()` without arguments, like `light()`
-    let vendor_lights: [(&str, fn(&light::LightArgs) -> Extend); 2] = [
-        ("ledvance_light", crate::devices::vendors::ledvance::ledvance_light),
-        ("muller_licht_light", crate::devices::vendors::muller_licht::muller_licht_light),
+    type VendorLight = fn(&light::LightArgs) -> Extend;
+    let vendor_lights: [(&str, VendorLight); 2] = [
+        (
+            "ledvance_light",
+            crate::devices::vendors::ledvance::ledvance_light,
+        ),
+        (
+            "muller_licht_light",
+            crate::devices::vendors::muller_licht::muller_licht_light,
+        ),
     ];
     for (name, vendor_light) in vendor_lights {
         engine.register_fn(name, move || -> RhaiResult<Extend> {

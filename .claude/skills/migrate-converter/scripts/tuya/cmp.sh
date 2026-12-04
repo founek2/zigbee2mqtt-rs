@@ -6,20 +6,27 @@ DEFS=$(realpath "${TUYA_DEFS:-tuya_defs.json}"); DIR=()
 if [ -n "$COMPARE_DIR" ]; then DIR=(--dir "$(realpath "$COMPARE_DIR")"); fi
 cd "$(dirname "$0")/../../../../.."
 for m in "$@"; do
-  read mid man < <(python3 -c "
+  # the device: a fingerprint (modelID, manufacturerName, softwareBuildID) whose manufacturer is
+  # no white label's and no other script's, else the first zigbee model
+  read mid man sw < <(python3 -c "
 import json,glob,re
 d={x['model']:x for x in json.load(open('$DEFS'))}['$m']
 wl={f.get('manufacturerName') for w in d['white_label'] for f in (w.get('fingerprint') or [])}
 other=set()
 for f in glob.glob('devices/*/*.rhai'):
-  if '/tuya/' in f: continue
-  other|=set(re.findall(r'manufacturer_name: \"([^\"]+)\"', open(f).read()))
-c=[f for f in d['fingerprint'] if f.get('manufacturerName') not in wl|other]
-if c: print(c[0]['modelID'], c[0]['manufacturerName'])
-elif d['zigbee_model']: print(d['zigbee_model'][0], '-')
-else: print('NONE NONE')")
+  src=open(f).read()
+  if '/tuya/' in f or re.search(r'^    model: \"' + re.escape(d['model']) + r'\",', src, re.M): continue
+  other|=set(re.findall(r'manufacturer_name: \"([^\"]+)\"', src))
+own=[f for f in d['fingerprint'] if f.get('modelID') and not f.get('endpoints') and f.get('manufacturerName') not in wl]
+# a manufacturer other scripts also name (with other modelIDs) is still fine as a last resort
+c=[f for f in own if f.get('manufacturerName') not in other] or own
+if c: print(c[0]['modelID'], c[0].get('manufacturerName') or '-', c[0].get('softwareBuildID') or '-')
+elif d['zigbee_model']: print(d['zigbee_model'][0], '-', '-')
+else: print('NONE NONE NONE')")
   if [ "$mid" = NONE ]; then echo "$m: WL-ONLY"; continue; fi
-  if [ "$man" = "-" ]; then r=$(python3 .claude/skills/migrate-converter/scripts/compare.py "$m" --model-id "$mid" "${DIR[@]}" 2>&1 | tail -8)
-  else r=$(python3 .claude/skills/migrate-converter/scripts/compare.py "$m" --model-id "$mid" --manufacturer "$man" "${DIR[@]}" 2>&1 | tail -8); fi
+  args=(--model-id "$mid")
+  [ "$man" != "-" ] && args+=(--manufacturer "$man")
+  [ "$sw" != "-" ] && args+=(--sw-build-id "$sw")
+  r=$(python3 .claude/skills/migrate-converter/scripts/compare.py "$m" "${args[@]}" "${DIR[@]}" 2>&1 | tail -8)
   if echo "$r" | grep -q "^identical"; then echo "$m: identical"; else echo "== $m"; echo "$r"; fi
 done

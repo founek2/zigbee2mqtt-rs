@@ -225,3 +225,30 @@ fn qt06_2_tuya_datapoints() {
         [Action::Zcl(ZclAction::Command { command: 0x24, .. })]
     ));
 }
+
+/// `fromZigbee: [tuya.fz.datapoints]` without `tuya.tz.datapoints` (RB-SRAIN01): the datapoints
+/// are reported, nothing can be set. `trueFalse1` is `v === 1`: true for an ENUM 1, not for a BOOL.
+#[test]
+fn rb_srain01_datapoints_are_report_only() {
+    let reg = registry();
+    let dev = tuya_device("TS0207", "_TZ3210_tgvtvdoc");
+    let def = reg.find_device(&dev).expect("RB-SRAIN01");
+    let report = msg(
+        "manuSpecificTuya",
+        "commandDataReport",
+        json!({"seq": 1, "dpValues": [
+            {"dp": 105, "datatype": 2, "data": [0, 0, 1, 44]},
+            {"dp": 104, "datatype": 4, "data": [1]}
+        ]}),
+    );
+    assert_eq!(
+        convert(&reg, &def, &dev, report),
+        json!({"rain_intensity": 300, "cleaning_reminder": true})
+    );
+    assert!(
+        !def.to_zigbee
+            .iter()
+            .any(|tz| tz.keys.iter().any(|k| k == "rain_intensity")),
+        "no toZigbee"
+    );
+}
