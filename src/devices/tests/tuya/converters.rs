@@ -60,3 +60,108 @@ fn tuya_name_converters() {
         matches!(c.encode(&json!("Light"), &m).unwrap(), Some(vendors::tuya::DpValue::Str(s)) if s == "004c0069")
     );
 }
+
+/// `valueConverterBasic.lookup(map, fallbackValue)`, `thermostatSystemModeAndPresetMap` and
+/// `inverse` (tuya.ts).
+#[test]
+fn tuya_lookup_fallback_mode_map_and_inverse() {
+    use crate::devices::vendors::tuya::{LookupValue, ModeMap, ModeState, ValueConverter};
+    let reg = registry();
+    let def = reg.find(Some("TS011F"), Some("_TZ3000_2iiimqs9")).unwrap();
+    let dev = tuya_device("TS011F", "_TZ3000_2iiimqs9");
+    let empty = Payload::new();
+    let m = tuya_meta(&reg, &def, &dev, &empty, None);
+    let table = vec![("RGB".to_string(), LookupValue::Enum(0))];
+    let lookup = |fallback| ValueConverter::Lookup {
+        table: table.clone(),
+        fallback,
+    };
+    assert_eq!(
+        lookup(Some(json!("unknown")))
+            .decode(&json!(7), &m)
+            .unwrap()
+            .value,
+        json!("unknown")
+    );
+    assert_eq!(
+        lookup(None).decode(&json!(7), &m).unwrap_err().to_string(),
+        "Value '7' is not allowed, expected one of 0"
+    );
+
+    let modes = ValueConverter::SystemModeAndPresetMap(ModeMap {
+        from: vec![(
+            "3".into(),
+            ModeState {
+                running_mode: Some("eco".into()),
+                system_mode: Some("heat".into()),
+                preset: Some("eco".into()),
+            },
+        )],
+        to: vec![("eco".into(), LookupValue::Enum(3))],
+    });
+    assert_eq!(
+        modes.decode(&json!(3), &m).unwrap().value,
+        json!({"running_mode": "eco", "system_mode": "heat", "preset": "eco"})
+    );
+    // `fromMap[v].deviceMode` of a mode outside the map
+    assert!(modes.decode(&json!(4), &m).is_err());
+    assert!(matches!(
+        modes.encode(&json!("eco"), &m).unwrap(),
+        Some(vendors::tuya::DpValue::Enum(3))
+    ));
+
+    let inverse = ValueConverter::named("inverse").unwrap();
+    assert_eq!(
+        inverse.decode(&json!(true), &m).unwrap().value,
+        json!(false)
+    );
+    assert!(matches!(
+        inverse.encode(&json!(false), &m).unwrap(),
+        Some(vendors::tuya::DpValue::Bool(true))
+    ));
+}
+
+/// TS0601_GTZ10: one datapoint as running mode, system mode and preset; presets written through
+/// `toMap`.
+#[test]
+fn ts0601_gtz10_mode_map_datapoint() {
+    let reg = registry();
+    let dev = tuya_device("TS0601", "_TZE200_pbo8cj0z");
+    let def = reg.find_device(&dev).expect("TS0601_GTZ10");
+    let enum_dp = |dp: u8, v: u8| json!({"dp": dp, "datatype": 4, "data": [v]});
+    assert_eq!(
+        convert(&reg, &def, &dev, report(json!([enum_dp(2, 4)]))),
+        json!({"running_mode": "eco", "system_mode": "heat", "preset": "eco"})
+    );
+    let r = set_with(
+        &reg,
+        &def,
+        &dev,
+        json!({}),
+        json!({"preset": "comfort"}),
+        "preset",
+    )
+    .unwrap();
+    assert_eq!(frames(&r.actions), [vec![2, 4, 0, 1, 3]]);
+}
+
+/// `tuya.modernExtend.tuyaLedIndicator()`: backlight off / normal / inverted.
+#[test]
+fn tuya_led_indicator() {
+    let reg = registry();
+    let def = reg.find(Some("70E838TY"), None).expect("70E838TY");
+    let dev = device("70E838TY");
+    assert_eq!(
+        convert(
+            &reg,
+            &def,
+            &dev,
+            msg(
+                "genOnOff",
+                "attributeReport",
+                json!({"tuyaBacklightMode": 2})
+            )
+        ),
+        json!({"backlight_mode": "inverted"})
+    );
+}

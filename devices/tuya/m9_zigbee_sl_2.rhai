@@ -1,0 +1,66 @@
+// Tuya M9-zigbee-SL-2 — Smart switch (4 gang + 4 scene) with neutral wire and motion sensing
+// Port of the zigbee-herdsman-converters definition (src/devices/tuya.ts, "M9-zigbee-SL-2").
+
+device(#{
+    fingerprint: [
+        #{ model_id: "TS0601", manufacturer_name: "_TZE284_yrwmnya3" },
+    ],
+    model: "M9-zigbee-SL-2",
+    vendor: "Tuya",
+    description: "Smart switch (4 gang + 4 scene) with neutral wire and motion sensing",
+
+    exposes: [
+        e::switch_().set_access("state", access::STATE_SET).with_endpoint("l1"),
+        e::switch_().set_access("state", access::STATE_SET).with_endpoint("l2"),
+        e::switch_().set_access("state", access::STATE_SET).with_endpoint("l3"),
+        e::switch_().set_access("state", access::STATE_SET).with_endpoint("l4"),
+        e::enum_("power_on_behavior", access::STATE_SET, ["off", "previous", "on"]).with_label("Power-on behavior").with_description("Controls the behavior when the device is powered on after power loss").with_category("config").with_endpoint("l0"),
+        e::enum_("power_on_behavior", access::STATE_SET, ["off", "previous", "on"]).with_label("Power-on behavior").with_description("Controls the behavior when the device is powered on after power loss").with_category("config").with_endpoint("l1"),
+        e::enum_("power_on_behavior", access::STATE_SET, ["off", "previous", "on"]).with_label("Power-on behavior").with_description("Controls the behavior when the device is powered on after power loss").with_category("config").with_endpoint("l2"),
+        e::enum_("power_on_behavior", access::STATE_SET, ["off", "previous", "on"]).with_label("Power-on behavior").with_description("Controls the behavior when the device is powered on after power loss").with_category("config").with_endpoint("l3"),
+        e::enum_("power_on_behavior", access::STATE_SET, ["off", "previous", "on"]).with_label("Power-on behavior").with_description("Controls the behavior when the device is powered on after power loss").with_category("config").with_endpoint("l4"),
+        e::enum_("switch_mode", access::STATE_SET, ["switch", "scene"]).with_description("Sets the mode of the switch to act as a switch or as a scene").with_category("config").with_endpoint("l1"),
+        e::enum_("switch_mode", access::STATE_SET, ["switch", "scene"]).with_description("Sets the mode of the switch to act as a switch or as a scene").with_category("config").with_endpoint("l2"),
+        e::enum_("switch_mode", access::STATE_SET, ["switch", "scene"]).with_description("Sets the mode of the switch to act as a switch or as a scene").with_category("config").with_endpoint("l3"),
+        e::enum_("switch_mode", access::STATE_SET, ["switch", "scene"]).with_description("Sets the mode of the switch to act as a switch or as a scene").with_category("config").with_endpoint("l4"),
+        e::binary("backlight_mode", access::STATE_SET, "ON", "OFF").with_description("Mode of the backlight").with_category("config"),
+        e::action(["scene_0", "scene_1", "scene_2", "scene_3", "scene_4", "scene_5", "scene_6", "scene_7", "scene_8"]),
+        e::binary("presence", access::STATE, true, false).with_description("Indicates whether the device detected presence"),
+        e::numeric("delay", access::STATE_SET).with_unit("s").with_description("Light off delay").with_value_min(0).with_value_max(1000),
+    ],
+
+    from_zigbee: [fz::ias_occupancy_only_alarm_2(), tuya::fz_indicator_mode()],
+    to_zigbee: [tuya::tz_power_on_behavior_1(), tuya::tz_backlight_indicator_mode_1()],
+
+    extend: [
+        tuya::base(),
+        tuya::datapoints([
+            [1, "action", #{ static_value: "scene_1" }],
+            [2, "action", #{ static_value: "scene_2" }],
+            [3, "action", #{ static_value: "scene_3" }],
+            [4, "action", #{ static_value: "scene_4" }],
+            [5, "action", #{ static_value: "scene_5" }],
+            [6, "action", #{ static_value: "scene_6" }],
+            [7, "action", #{ static_value: "scene_7" }],
+            [8, "action", #{ static_value: "scene_8" }],
+            [17, "action", #{ static_value: "scene_0" }],
+            [18, "switch_mode_l1", "switchMode"],
+            [19, "switch_mode_l2", "switchMode"],
+            [20, "switch_mode_l3", "switchMode"],
+            [21, "switch_mode_l4", "switchMode"],
+            [24, "state_l1", "onOff"],
+            [25, "state_l2", "onOff"],
+            [26, "state_l3", "onOff"],
+            [27, "state_l4", "onOff"],
+            [36, "backlight_mode", "onOff"],
+            [38, "power_on_behavior_l0", "powerOnBehaviorEnum"],
+            [39, "power_on_behavior_l1", "powerOnBehaviorEnum"],
+            [40, "power_on_behavior_l2", "powerOnBehaviorEnum"],
+            [41, "power_on_behavior_l3", "powerOnBehaviorEnum"],
+            [42, "power_on_behavior_l4", "powerOnBehaviorEnum"],
+            [101, "presence", "raw"],
+            [102, "delay", "raw"],
+        ]),
+        device_endpoints(#{ endpoints: [["l1", 1], ["l2", 1], ["l3", 1], ["l4", 1], ["state", 1], ["backlight", 1]] }),
+    ],
+});

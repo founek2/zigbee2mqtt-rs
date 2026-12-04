@@ -248,3 +248,29 @@ fn script_converters_get_the_frame_of_raw_messages() {
     assert_eq!(out, json!({"command": 0x42, "length": 4}));
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// herdsman's other fingerprint fields: `manufacturerID` and `dateCode` must match too
+/// (resolutions taken from herdsman-converters' `findByDevice`).
+#[test]
+fn fingerprint_manufacturer_id_and_date_code() {
+    let reg = registry();
+    let model = |dev: &DeviceRecord| reg.find_device(dev).map(|d| d.model.clone());
+    let dimmer = |manuf_id| DeviceRecord {
+        manuf_id,
+        ..device("Dimmer-Switch-ZB3.0")
+    };
+    assert_eq!(model(&dimmer(Some(4098))).as_deref(), Some("C210"));
+    assert_eq!(model(&dimmer(Some(4099))), None);
+    assert_eq!(model(&dimmer(None)), None);
+
+    let paulmann = |date_code: Option<&str>| DeviceRecord {
+        date_code: date_code.map(Into::into),
+        ..tuya_device("CCT", "Paulmann Licht GmbH")
+    };
+    assert_eq!(
+        model(&paulmann(Some("20190515"))).as_deref(),
+        Some("500.46")
+    );
+    assert_eq!(model(&paulmann(Some("20200101"))).as_deref(), Some("50064"));
+    assert_eq!(model(&paulmann(None)).as_deref(), Some("50064"));
+}

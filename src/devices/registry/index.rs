@@ -61,9 +61,14 @@ pub struct EntryDetails {
 }
 
 impl IndexEntry {
+    /// herdsman's fallback after the fingerprints: a zigbee model equal to the modelID, or to
+    /// its normalized form (`normalizeModelID`: cut at a NUL, trimmed). Case sensitive, unlike
+    /// the candidate lookup.
     pub(super) fn matches_zigbee_model(&self, model_id: &str) -> bool {
-        let m = model_id.to_lowercase();
-        self.zigbee_model.iter().any(|z| z.to_lowercase() == m)
+        let normalized = model_id.split('\0').next().unwrap_or_default().trim();
+        self.zigbee_model
+            .iter()
+            .any(|z| &**z == model_id || &**z == normalized)
     }
 
     /// Highest priority of a matching fingerprint.

@@ -5,14 +5,6 @@ use serde_json::{Value as Json, json};
 
 use super::*;
 
-fn report(dps: Json) -> ZclMessage {
-    msg(
-        "manuSpecificTuya",
-        "commandDataReport",
-        json!({"seq": 1, "dpValues": dps}),
-    )
-}
-
 /// A VALUE datapoint (4 bytes, big endian).
 fn value_dp(dp: u8, value: u32) -> Json {
     json!({"dp": dp, "datatype": 2, "data": value.to_be_bytes()})
@@ -22,18 +14,6 @@ fn cover(reg: &Registry, manufacturer: &str) -> (Arc<Definition>, DeviceRecord) 
     let dev = tuya_device("TS0601", manufacturer);
     let def = reg.find_device(&dev).expect("TS0601_cover_1");
     (def, dev)
-}
-
-/// The datapoint frame after the sequence number: `[dp, type, len_hi, len_lo, data..]`.
-fn frames(actions: &[Action]) -> Vec<Vec<u8>> {
-    actions
-        .iter()
-        .map(|a| {
-            let (cluster, id, payload) = command_of(a);
-            assert_eq!((cluster, id), ("manuSpecificTuya", 0x00));
-            payload[2..].to_vec()
-        })
-        .collect()
 }
 
 #[test]

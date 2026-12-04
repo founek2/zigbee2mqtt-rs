@@ -12,6 +12,7 @@ mod aqara;
 mod covers;
 mod extends;
 mod generate;
+mod ias;
 mod legacy;
 mod lidl;
 mod lights;
