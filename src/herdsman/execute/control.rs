@@ -376,7 +376,8 @@ mod tests {
             .unwrap();
             assert_eq!(c.group_state(5)["color_mode"], json!("xy"));
             // device specific steps are skipped without touching the member
-            run(Action::AttachOutputCluster {
+            run(Action::AttachCluster {
+                side: crate::devices::ClusterSide::Output,
                 endpoint: 1,
                 cluster: "genOnOff".into(),
             })

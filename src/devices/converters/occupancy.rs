@@ -31,16 +31,19 @@ pub(crate) fn occupancy_timers(meta: &Meta, endpoint: u8, timeout_secs: f64) -> 
 
 /// `{occupancy: false}` after `timeout_secs` (cancelling the running one; none for 0).
 fn occupancy_timeout(endpoint: u8, timeout_secs: f64) -> Vec<Action> {
-    let key = format!("occupancy_timer_{endpoint}");
+    let payload = Payload::from_iter([("occupancy".into(), json!(false))]);
+    publish_after(format!("occupancy_timer_{endpoint}"), timeout_secs, payload)
+}
+
+/// Publishes `payload` after `timeout_secs`, cancelling the timer running under `key` (only
+/// cancelling for 0): herdsman's `clearTimeout(globalStore.getValue(..)); setTimeout(publish)`.
+pub(crate) fn publish_after(key: String, timeout_secs: f64, payload: Payload) -> Vec<Action> {
     let mut actions = vec![Action::CancelTimers { key: key.clone() }];
     if timeout_secs != 0.0 {
         actions.push(Action::Timer {
             key,
             ms: millis(timeout_secs),
-            action: Box::new(Action::PublishState(Payload::from_iter([(
-                "occupancy".into(),
-                json!(false),
-            )]))),
+            action: Box::new(Action::PublishState(payload)),
         });
     }
     actions

@@ -17,7 +17,7 @@ pub use wifi::wifi_setup;
 
 use serde_json::{Value as Json, json};
 
-use crate::devices::{Action, CustomAttribute, CustomCluster, Extend, ZclAction};
+use crate::devices::{Action, CustomCluster, Extend, ZclAction};
 use crate::protocol::zcl::dt;
 
 /// `ZSpec.CUSTOM_SHELLY_PROFILE_ID`
@@ -36,27 +36,11 @@ pub const WIFI_CLUSTER: &str = "shellyWiFiSetupCluster";
 /// RPC messages are written in chunks of this many characters
 pub(crate) const RPC_CHUNK: usize = 40;
 
-fn cluster(id: u16, name: &str, attributes: &[(u16, &str, u8)]) -> CustomCluster {
-    CustomCluster {
-        id,
-        name: name.into(),
-        attributes: attributes
-            .iter()
-            .map(|(id, name, data_type)| CustomAttribute {
-                id: *id,
-                name: (*name).into(),
-                data_type: *data_type,
-                manufacturer_code: Some(MANUFACTURER_CODE),
-            })
-            .collect(),
-    }
-}
-
 /// `shellyModernExtend.shellyCustomClusters()`
 pub fn custom_clusters() -> Extend {
     Extend {
         custom_clusters: vec![
-            cluster(
+            CustomCluster::new(
                 0xfc01,
                 RPC_CLUSTER,
                 &[
@@ -64,8 +48,9 @@ pub fn custom_clusters() -> Extend {
                     (0x0001, "txCtl", dt::UINT32),
                     (0x0002, "rxCtl", dt::UINT32),
                 ],
+                Some(MANUFACTURER_CODE),
             ),
-            cluster(
+            CustomCluster::new(
                 0xfc02,
                 WIFI_CLUSTER,
                 &[
@@ -81,6 +66,7 @@ pub fn custom_clusters() -> Extend {
                     (0x0009, "gateway", dt::CHAR_STR),
                     (0x000a, "nameServer", dt::CHAR_STR),
                 ],
+                Some(MANUFACTURER_CODE),
             ),
         ],
         ..Default::default()

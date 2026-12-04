@@ -166,8 +166,8 @@ pub fn encode(d: &Philips2Data) -> Vec<u8> {
     if let Some((scale, offset)) = d.gradient_params {
         flags |= GRADIENT_PARAMS;
         // Math.round(clamp(v * 8, 0, 255))
-        out.push(u8_of((clamp(scale * 8.0, 0.0, 255.0) + 0.5).floor()));
-        out.push(u8_of((clamp(offset * 8.0, 0.0, 255.0) + 0.5).floor()));
+        out.push(u8_of(js::math_round(clamp(scale * 8.0, 0.0, 255.0))));
+        out.push(u8_of(js::math_round(clamp(offset * 8.0, 0.0, 255.0))));
     }
     out[..2].copy_from_slice(&flags.to_le_bytes());
     out
@@ -275,7 +275,7 @@ pub fn encode_gradient(colors: &[String], style: u8, fade_speed: Option<f64>) ->
     }
     let n = colors.len();
     let fade = match fade_speed.filter(|f| f.is_finite()) {
-        Some(f) => clamp((f + 0.5).floor(), 0.0, 65535.0) as u32,
+        Some(f) => clamp(js::math_round(f), 0.0, 65535.0) as u32,
         None => 4,
     };
     let encoded: String = colors.iter().rev().map(|c| scaled_gradient(c)).collect();

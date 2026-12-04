@@ -100,7 +100,7 @@ fn send_command_seq(cmd: u8, dp: u8, datatype: u8, data: &[u8], seq: u16) -> Act
 
 /// `convertDecimalValueTo4ByteHexArray`: `Math.round`, negative values as two's complement.
 fn value_bytes(v: f64) -> [u8; 4] {
-    js::to_uint32((v + 0.5).floor()).to_be_bytes()
+    js::to_uint32(js::math_round(v)).to_be_bytes()
 }
 
 /// `sendDataPointBool` / `sendDataPointValue` / `sendDataPointEnum` / string

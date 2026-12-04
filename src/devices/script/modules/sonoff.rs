@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use rhai::{Array, Dynamic, FuncRegistration, Map, Module};
 
-use crate::devices::script::convert::{attr_name, to_json};
+use crate::devices::script::convert::{attr_name, flag, to_json};
 use crate::devices::script::{RhaiResult, strings};
 use crate::devices::{Action, Extend, extends, vendors};
 
@@ -189,10 +189,10 @@ fn register_energy(m: &mut Module) {
     FuncRegistration::new("read_record_with_multi_consumption")
         .set_into_module(m, || energy::read_record_with_multi_consumption(false));
     FuncRegistration::new("read_record_with_multi_consumption").set_into_module(m, |o: Map| {
-        energy::read_record_with_multi_consumption(flag(&o, "with_cost"))
+        energy::read_record_with_multi_consumption(flag(&o, "with_cost", false))
     });
     FuncRegistration::new("local_fast_scene_configuration").set_into_module(m, |o: Map| {
-        vendors::sonoff::local_fast_scene_configuration(flag(&o, "has_switch"))
+        vendors::sonoff::local_fast_scene_configuration(flag(&o, "has_switch", false))
     });
     FuncRegistration::new("fz_on_off_clear_electricity")
         .set_into_module(m, energy::fz_on_off_clear_electricity);
@@ -214,8 +214,4 @@ fn number(d: &Dynamic) -> f64 {
         .ok()
         .or_else(|| d.as_int().ok().map(|i| i as f64))
         .unwrap_or(f64::NAN)
-}
-
-fn flag(o: &Map, key: &str) -> bool {
-    o.get(key).and_then(|v| v.as_bool().ok()).unwrap_or(false)
 }

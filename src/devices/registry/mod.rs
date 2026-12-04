@@ -30,7 +30,6 @@ use crate::devices::action::Action;
 use crate::devices::definition::Definition;
 use crate::devices::exposes::{self};
 use crate::devices::number::number_json;
-use crate::devices::number::precision_round;
 use crate::devices::script;
 use crate::types::DeviceType;
 
@@ -454,25 +453,12 @@ fn post_process(def: &Definition, payload: &mut Payload, meta: &Meta) {
         let Some(name) = expose.name.as_deref() else {
             continue;
         };
-        let Some(default_precision) = exposes::default_precision(name) else {
+        if exposes::default_precision(name).is_none() {
             continue;
-        };
-        let calibration = options
-            .get(&format!("{name}_calibration"))
-            .and_then(Json::as_f64)
-            .unwrap_or(0.0);
-        let mut v = number;
-        if exposes::is_percentual(name) {
-            v += v * calibration / 100.0;
-        } else {
-            v += calibration;
         }
-        let precision = options
-            .get(&format!("{name}_precision"))
-            .and_then(Json::as_u64)
-            .map_or(default_precision, |p| {
-                u32::try_from(p).unwrap_or(default_precision)
-            });
-        *value = number_json(precision_round(v, precision));
+        match crate::devices::utils::calibrate_and_precision_round(number, options, name) {
+            Ok(v) => *value = number_json(v),
+            Err(e) => tracing::error!("Failed to apply calibration to '{name}': {e:#}"),
+        }
     }
 }

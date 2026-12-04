@@ -34,6 +34,7 @@ fn scaled_measurement(
             entity_category: None,
             label: None,
             manufacturer_code: None,
+            disable_default_response: false,
             endpoint_names: None,
         },
         NumericArgs {
@@ -123,6 +124,7 @@ pub fn illuminance(reporting: Option<ReportingConfig>, access: i64) -> Extend {
             entity_category: None,
             label: None,
             manufacturer_code: None,
+            disable_default_response: false,
             endpoint_names: None,
         },
         NumericArgs {

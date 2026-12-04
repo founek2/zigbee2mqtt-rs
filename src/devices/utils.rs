@@ -139,6 +139,40 @@ pub fn to_number(value: &Json, property: Option<&str>) -> Result<f64> {
     Ok(n)
 }
 
+/// `utils.calibrateAndPrecisionRoundOptions(number, options, type)`: adds the
+/// `<type>_calibration` option (a percentage for the percentual types) and rounds to
+/// `<type>_precision` decimals (default from `calibrateAndPrecisionRoundOptionsDefaultPrecision`,
+/// else 0) with `Math.round`. Unset, `null` and `""` options take the default; anything
+/// `parseFloat` can't read is an error.
+pub fn calibrate_and_precision_round(
+    number: f64,
+    options: &serde_json::Map<String, Json>,
+    kind: &str,
+) -> Result<f64> {
+    let option = |key: &str| {
+        options
+            .get(key)
+            .filter(|v| !v.is_null() && v.as_str() != Some(""))
+    };
+    let calibration_key = format!("{kind}_calibration");
+    let mut offset = match option(&calibration_key) {
+        Some(v) => to_number(v, Some(&calibration_key))?,
+        None => 0.0,
+    };
+    if crate::devices::exposes::is_percentual(kind) {
+        offset = number * offset / 100.0;
+    }
+    let precision_key = format!("{kind}_precision");
+    let precision = match option(&precision_key) {
+        Some(v) => to_number(v, Some(&precision_key))?,
+        None => f64::from(crate::devices::exposes::default_precision(kind).unwrap_or(0)),
+    };
+    Ok(crate::devices::number::js_precision_round(
+        number + offset,
+        precision,
+    ))
+}
+
 /// `value = Number(value); utils.assertNumber(value, property)` (light converters).
 pub fn number(value: &Json, property: Option<&str>) -> Result<f64> {
     let n = js::number(value);
@@ -152,6 +186,37 @@ pub fn number(value: &Json, property: Option<&str>) -> Result<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Values from herdsman-converters' `calibrateAndPrecisionRoundOptions` (utils.ts).
+    #[test]
+    fn calibration_and_precision_like_herdsman() {
+        let round = |n: f64, options: Json, kind: &str| {
+            calibrate_and_precision_round(n, options.as_object().unwrap(), kind)
+        };
+        // default precision of the type (2 for temperature, 0 for device_temperature)
+        assert_eq!(round(21.456, json!({}), "temperature").unwrap(), 21.46);
+        // options may be strings (`parseFloat`); null and "" take the defaults
+        let options = json!({"temperature_calibration": "-1.5", "temperature_precision": ""});
+        assert_eq!(round(21.456, options, "temperature").unwrap(), 19.96);
+        let options = json!({"temperature_calibration": null, "temperature_precision": 0});
+        assert_eq!(round(21.5, options, "temperature").unwrap(), 22.0);
+        // Math.round: halves towards +infinity
+        assert_eq!(round(-2.5, json!({}), "device_temperature").unwrap(), -2.0);
+        // percentual types calibrate by a percentage
+        let options = json!({"power_calibration": 10});
+        assert_eq!(round(200.0, options, "power").unwrap(), 220.0);
+        let err = round(
+            1.0,
+            json!({"temperature_calibration": "abc"}),
+            "temperature",
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(
+            err.contains("'temperature_calibration' is not a number"),
+            "{err}"
+        );
+    }
 
     #[test]
     fn lookups_like_herdsman() {

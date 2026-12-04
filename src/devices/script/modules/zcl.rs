@@ -3,6 +3,7 @@
 use rhai::{Array, Dynamic, FuncRegistration, Map, Module};
 use serde_json::Value as Json;
 
+use crate::devices::ClusterSide;
 use crate::devices::script::RhaiResult;
 use crate::devices::script::convert::{attr_name, cast_all, err, opt_endpoint, opt_u16, to_json};
 use crate::devices::{Action, ZclAction};
@@ -216,13 +217,27 @@ pub(in crate::devices::script) fn zcl_module() -> Module {
             action: Box::new(a),
         }
     });
-    FuncRegistration::new("attach_output_cluster").set_into_module(
+    for (name, side) in [
+        ("attach_input_cluster", ClusterSide::Input),
+        ("attach_output_cluster", ClusterSide::Output),
+    ] {
+        FuncRegistration::new(name).set_into_module(
+            &mut m,
+            move |c: &str, o: Map| -> RhaiResult<Action> {
+                Ok(Action::AttachCluster {
+                    endpoint: opt_endpoint(&o).ok_or(format!("{name}: missing endpoint"))?,
+                    cluster: c.into(),
+                    side,
+                })
+            },
+        );
+    }
+    FuncRegistration::new("ensure_ias_enrollment").set_into_module(
         &mut m,
-        |c: &str, o: Map| -> RhaiResult<Action> {
-            Ok(Action::AttachOutputCluster {
-                endpoint: opt_endpoint(&o).ok_or("attach_output_cluster: missing endpoint")?,
-                cluster: c.into(),
-            })
+        |endpoint: i64| -> RhaiResult<Action> {
+            u8::try_from(endpoint)
+                .map(|endpoint| Action::EnsureIasEnrollment { endpoint })
+                .map_err(|_| format!("invalid endpoint {endpoint}").into())
         },
     );
     FuncRegistration::new("set_power_source").set_into_module(&mut m, |p: &str| {

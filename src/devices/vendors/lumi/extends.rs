@@ -1,13 +1,15 @@
 //! Lumi modern extends with their own converters: `lumiSlider`, `lumiPreventLeave`,
-//! `lumiKnobRotation`, `lumiCommandMode`.
+//! `lumiKnobRotation`, `lumiCommandMode`, `lumiBattery`.
 
 use std::sync::Arc;
 
 use serde_json::json;
 
 use super::MANUFACTURER_CODE;
-use crate::devices::converters::fz;
-use crate::devices::exposes::{Expose, access};
+use super::attributes::numeric_attributes_lookup;
+use crate::devices::converters::{VoltageToPercentage, fz};
+use crate::devices::exposes::{Expose, access, presets};
+use crate::devices::utils::assert_number;
 use crate::devices::{
     Action, Extend, MessageType, Payload, REPORT, RespondImpl, Responder, ZclAction,
 };
@@ -105,7 +107,7 @@ pub fn knob_rotation(with_button_state: bool, pressed_endpoint: Option<u8>) -> E
             .with_category("diagnostic")
     };
     let mut exposes = vec![
-        crate::devices::exposes::presets::action(vec![
+        presets::action(vec![
             json!("start_rotating"),
             json!("rotation"),
             json!("stop_rotating"),
@@ -198,6 +200,71 @@ pub fn command_mode(set_event_mode: bool) -> Extend {
         exposes: vec![expose],
         to_zigbee: vec![super::tz_operation_mode_opple()],
         configure,
+        ..Default::default()
+    }
+}
+
+/// `lumiBattery(args)`: battery percentage and voltage from numbered Lumi attributes of
+/// `cluster` (with the `0x00F7` / `0xFF01` structs); with `voltage_to_percentage` the percentage
+/// comes from the voltage.
+pub struct BatteryArgs {
+    pub cluster: String,
+    pub percentage_attribute: u32,
+    pub voltage_attribute: u32,
+    pub voltage_to_percentage: Option<VoltageToPercentage>,
+}
+
+impl Default for BatteryArgs {
+    fn default() -> Self {
+        Self {
+            cluster: "manuSpecificLumi".into(),
+            percentage_attribute: 1,
+            voltage_attribute: 1,
+            voltage_to_percentage: None,
+        }
+    }
+}
+
+pub fn battery(args: BatteryArgs) -> Extend {
+    let curve = args.voltage_to_percentage;
+    let (percentage, voltage) = (
+        args.percentage_attribute.to_string(),
+        args.voltage_attribute.to_string(),
+    );
+    let convert = move |data: &Payload| -> anyhow::Result<Payload> {
+        let lookup = numeric_attributes_lookup(data)?;
+        let attribute = |key: &str| lookup.get(key).filter(|v| js::truthy(v));
+        let mut p = Payload::new();
+        if let Some(v) = attribute(&percentage) {
+            let v = assert_number(v, None)?;
+            if curve.is_none() {
+                p.insert("battery".into(), crate::devices::number_json(v));
+            }
+        }
+        if let Some(v) = attribute(&voltage) {
+            let mv = assert_number(v, None)?;
+            p.insert("voltage".into(), crate::devices::number_json(mv));
+            if let Some(c) = curve {
+                p.insert("battery".into(), json!(c.percentage(mv)));
+            }
+        }
+        Ok(p)
+    };
+    let from_zigbee = fz(
+        &args.cluster,
+        REPORT,
+        vec![],
+        Arc::new(move |msg, meta| match convert(&msg.data) {
+            Ok(p) => Some(p),
+            Err(e) => {
+                tracing::error!("{}: {} conversion failed: {e:#}", meta.model, msg.cluster);
+                None
+            }
+        }),
+    );
+    Extend {
+        exposes: vec![presets::battery(), presets::battery_voltage()],
+        from_zigbee: vec![from_zigbee],
         ..Default::default()
     }
 }

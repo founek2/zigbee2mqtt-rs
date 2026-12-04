@@ -3,11 +3,10 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use anyhow::{Context, Result, anyhow, bail};
+use anyhow::{Result, anyhow, bail};
 use serde_json::{Value as Json, json};
 
-use super::incoming::{IAS_ZONE, IAS_ZONE_ID};
-use super::request::ZclRequest;
+use super::incoming::IAS_ZONE;
 use super::{Controller, ControllerEvent, InterviewStatus};
 use crate::database::{DeviceRecord, EndpointRecord, InterviewState};
 use crate::devices::{Action, Definition, ZclAction};
@@ -262,19 +261,7 @@ impl Controller {
             .find(|e| e.input_clusters.contains(&IAS_ZONE))
             .map(|e| e.endpoint)
         {
-            let write = Action::Zcl(
-                ZclAction::write(
-                    "ssIasZone",
-                    vec![("iasCieAddr".into(), None, json!(self.network.ieee))],
-                )
-                .endpoint(ep),
-            );
-            self.execute(ieee, &write)
-                .await
-                .context("IAS CIE address")?;
-            let enroll =
-                ZclRequest::specific(nwk, ep, IAS_ZONE, 0x00, vec![0x00, IAS_ZONE_ID]).wait(false);
-            self.zcl_request(enroll).await.context("IAS enroll")?;
+            self.enroll_ias_zone(ieee, ep).await?;
         }
         Ok(())
     }

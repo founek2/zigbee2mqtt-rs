@@ -1,5 +1,5 @@
 //! Bindings and reporting requested through the bridge API (`device/bind`, `device/unbind`,
-//! `device/binds/clear`, `device/reporting/*`).
+//! `device/binds/clear`, `device/reporting/*`), and restoring them after a power loss.
 
 use std::sync::Arc;
 
@@ -8,6 +8,7 @@ use serde_json::{Value as Json, json};
 
 use super::Controller;
 use super::request::ZclRequest;
+use crate::adapter::HA_PROFILE;
 use crate::database::{BindRecord, BindTarget, DeviceRecord, ReportingRecord};
 use crate::devices::{Action, Definition, ZclAction};
 use crate::protocol::zcl::{self, cmd};
@@ -95,6 +96,55 @@ impl Controller {
         self.update_device(ieee, |d| {
             d.endpoint_mut(endpoint).record_bind(record, unbind);
         });
+        Ok(())
+    }
+
+    /// [`Action::RestoreBindings`]: binds and configures reporting again as recorded.
+    pub(super) async fn restore_bindings(self: &Arc<Self>, ieee: &str) -> Result<()> {
+        let dev = self.device_snapshot(ieee)?;
+        for record in dev.endpoints.values() {
+            let endpoint = record.ep_id;
+            for b in &record.binds {
+                let r = match &b.target {
+                    BindTarget::Endpoint {
+                        ieee: target,
+                        endpoint: target_ep,
+                    } => {
+                        self.bind_endpoint(ieee, endpoint, b.cluster, target, *target_ep, false)
+                            .await
+                    }
+                    BindTarget::Group { id } => {
+                        self.bind_group(ieee, endpoint, b.cluster, *id, false).await
+                    }
+                };
+                if let Err(e) = r {
+                    tracing::debug!(
+                        "Failed to re-bind {} from {:?} for {ieee} ({e:#})",
+                        zcl::cluster_name(b.cluster),
+                        b.target
+                    );
+                }
+            }
+            for c in &record.configured_reportings {
+                let (cluster, attribute) = (
+                    zcl::cluster_name(c.cluster),
+                    zcl::attribute_name(c.cluster, c.attribute),
+                );
+                let report = ZclAction::ConfigureReporting {
+                    endpoint: Some(endpoint),
+                    cluster: cluster.clone(),
+                    attribute: attribute.clone(),
+                    min: c.min,
+                    max: c.max,
+                    change: c.change.clone(),
+                };
+                if let Err(e) = self.execute_zcl(ieee, &report, HA_PROFILE).await {
+                    tracing::debug!(
+                        "Failed to re-setup reporting of {cluster}/{attribute} for {ieee} ({e:#})"
+                    );
+                }
+            }
+        }
         Ok(())
     }
 

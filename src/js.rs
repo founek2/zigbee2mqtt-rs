@@ -212,10 +212,17 @@ pub fn to_int32(v: f64) -> i32 {
     to_uint32(v) as i32
 }
 
+/// `Math.round(v)`: the nearest integer, halves towards +infinity (`-2.5` -> `-2`). Unlike
+/// `(v + 0.5).floor()`, exact for values just below a half (`0.49999999999999994` -> `0`).
+pub fn math_round(v: f64) -> f64 {
+    let floor = v.floor();
+    if v - floor >= 0.5 { floor + 1.0 } else { floor }
+}
+
 /// `Math.round(v).toString(16)` (NaN as "NaN")
 #[expect(clippy::cast_possible_truncation, reason = "a rounded coordinate")]
 pub fn round_hex(v: f64) -> String {
-    let r = (v + 0.5).floor();
+    let r = math_round(v);
     if r.is_nan() {
         "NaN".into()
     } else if r < 0.0 {
@@ -230,6 +237,16 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn math_round_like_javascript() {
+        assert_eq!(math_round(2.5), 3.0);
+        assert_eq!(math_round(-2.5), -2.0);
+        assert_eq!(math_round(-2.6), -3.0);
+        assert_eq!(math_round(0.499_999_999_999_999_94), 0.0);
+        assert!(math_round(f64::NAN).is_nan());
+        assert_eq!(math_round(f64::INFINITY), f64::INFINITY);
+    }
 
     #[test]
     fn type_of_and_truthiness() {

@@ -82,18 +82,20 @@ pub(super) fn sensitivity() -> Vec<(i64, Json)> {
     names(&[(1, "low"), (2, "medium"), (3, "high")])
 }
 
+/// `isValidBatteryVoltageRange(options.battery_voltage_range)`: the device option overriding
+/// the definition's voltage range.
+pub(super) fn option_voltage_range(meta: &Meta) -> Option<VoltageToPercentage> {
+    let r = meta.options.get("battery_voltage_range")?;
+    let (min, max) = (r.get("min")?.as_f64()?, r.get("max")?.as_f64()?);
+    (min < max).then_some(VoltageToPercentage::Range(min, max))
+}
+
 fn battery_from_voltage(cx: &Cx, voltage: f64, options_range: bool) -> Option<Json> {
     let curve = cx.voltage?;
-    // `isValidBatteryVoltageRange(options.battery_voltage_range)` overrides the definition's
     let range = options_range
-        .then(|| cx.meta.options.get("battery_voltage_range"))
-        .flatten()
-        .and_then(|r| Some((r.get("min")?.as_f64()?, r.get("max")?.as_f64()?)))
-        .filter(|(min, max)| min < max);
-    Some(json!(match range {
-        Some((min, max)) => VoltageToPercentage::Range(min, max).percentage(voltage),
-        None => curve.percentage(voltage),
-    }))
+        .then(|| option_voltage_range(cx.meta))
+        .flatten();
+    Some(json!(range.unwrap_or(curve).percentage(voltage)))
 }
 
 fn basic_keys(cx: &Cx, k: u32, v: &Json, p: &mut Payload) -> Result<()> {
@@ -185,8 +187,8 @@ fn basic_keys(cx: &Cx, k: u32, v: &Json, p: &mut Payload) -> Result<()> {
     Ok(())
 }
 
-/// `0x00F7`: a struct of further numbered attributes.
-pub(super) fn key_247(cx: &Cx, v: &Json, p: &mut Payload) -> Result<()> {
+/// The numbered attributes of a `0x00F7` struct.
+pub(super) fn struct_247(v: &Json) -> Result<Map<String, Json>> {
     let bytes: Vec<u8> = match v {
         Json::Array(a) => a
             .iter()
@@ -194,8 +196,31 @@ pub(super) fn key_247(cx: &Cx, v: &Json, p: &mut Payload) -> Result<()> {
             .collect(),
         _ => vec![],
     };
-    let data = buffer_to_data_object(&bytes)
-        .ok_or_else(|| anyhow!("The value of \"offset\" is out of range."))?;
+    buffer_to_data_object(&bytes).ok_or_else(|| anyhow!("The value of \"offset\" is out of range."))
+}
+
+/// herdsman `numericAttributes2Lookup`: the attributes with the `0x00F7` and `0xFF01` structs
+/// flattened into them.
+pub(super) fn numeric_attributes_lookup(data: &Map<String, Json>) -> Result<Map<String, Json>> {
+    let mut out = Map::new();
+    for (key, value) in data {
+        match key.as_str() {
+            "247" => out.extend(numeric_attributes_lookup(&struct_247(value)?)?),
+            "65281" => {
+                let inner = value.as_object().cloned().unwrap_or_default();
+                out.extend(numeric_attributes_lookup(&inner)?);
+            }
+            _ => {
+                out.insert(key.clone(), value.clone());
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// `0x00F7`: a struct of further numbered attributes.
+pub(super) fn key_247(cx: &Cx, v: &Json, p: &mut Payload) -> Result<()> {
+    let data = struct_247(v)?;
     if cx.is(&["CTP-R01"]) {
         let mode = data.get("155").unwrap_or(&Json::Null);
         let m = get_from_lookup(mode, &names(&[(0, "action_mode"), (1, "scene_mode")]))?.clone();

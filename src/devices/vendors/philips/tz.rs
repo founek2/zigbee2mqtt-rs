@@ -242,7 +242,9 @@ fn gradient_set(key: &str, value: &Json, meta: &Meta) -> Result<SetResult> {
         .or_else(|| options.get("transition"))
         .filter(|t| !t.is_null() && t.as_str() != Some(""));
     let fade = match transition {
-        Some(t) => Some((to_number(t, Some("transition"))? * 10.0 + 0.5).floor()),
+        Some(t) => Some(crate::js::math_round(
+            to_number(t, Some("transition"))? * 10.0,
+        )),
         None => None,
     };
     let style_value = message.get("gradient_style").filter(|s| !s.is_null());

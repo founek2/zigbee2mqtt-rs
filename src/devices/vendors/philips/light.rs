@@ -206,7 +206,7 @@ fn native_data(message: &Payload, meta: &Meta) -> Result<(Philips2Data, Payload)
             state.insert("color_temp".into(), number_json(m));
         }
     }
-    let fade = |t: f64| (t * 10.0 + 0.5).floor();
+    let fade = |t: f64| crate::js::math_round(t * 10.0);
     if let Some(t) = given(message, "transition") {
         d.fade_speed = Some(fade(crate::js::number(t)));
     } else if let Some(t) = given(meta.options, "transition").filter(|t| t.as_str() != Some("")) {

@@ -16,7 +16,7 @@ pub use fz::{
 };
 pub use legacy::{fz_command_move_to_color_temp, fz_ias_smoke_alarm_1, fz_identify};
 pub use occupancy::{fz_occupancy, ias_occupancy_alarm_1_with_timeout, occupancy_with_timeout};
-pub(crate) use occupancy::{occupancy_timers, option_number};
+pub(crate) use occupancy::{occupancy_timers, option_number, publish_after};
 pub use tz::{on_off_set, tz_electrical_measurement_power, tz_on_off, tz_power_on_behavior};
 
 use serde_json::Value as Json;

@@ -178,12 +178,22 @@ impl Controller {
                     Some(ieee) => self.set_device_field(ieee, field, value, only_if.as_ref()),
                     None => Ok(()),
                 },
-                Action::AttachOutputCluster { endpoint, cluster } => {
-                    match device_only(target, action) {
-                        Some(ieee) => self.attach_output_cluster(ieee, *endpoint, cluster),
-                        None => Ok(()),
-                    }
-                }
+                Action::EnsureIasEnrollment { endpoint } => match device_only(target, action) {
+                    Some(ieee) => self.ensure_ias_enrollment(ieee, *endpoint).await,
+                    None => Ok(()),
+                },
+                Action::RestoreBindings => match device_only(target, action) {
+                    Some(ieee) => self.restore_bindings(ieee).await,
+                    None => Ok(()),
+                },
+                Action::AttachCluster {
+                    endpoint,
+                    cluster,
+                    side,
+                } => match device_only(target, action) {
+                    Some(ieee) => self.attach_cluster(ieee, *endpoint, cluster, *side),
+                    None => Ok(()),
+                },
                 Action::PublishState(payload) | Action::PublishBefore(payload) => {
                     match target {
                         Target::Device(ieee) => self.publish_state(ieee, payload.clone()),

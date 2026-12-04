@@ -29,6 +29,8 @@ pub struct AttributeArgs {
     pub entity_category: Option<String>,
     pub label: Option<String>,
     pub manufacturer_code: Option<u16>,
+    /// `zigbeeCommandOptions.disableDefaultResponse` of writes
+    pub disable_default_response: bool,
     /// `endpointNames` (`endpointName` of `m.binary`): one expose per endpoint, reports only
     /// from these endpoints (property `<name>_<endpoint>`), configure on each of them.
     pub endpoint_names: Option<Vec<String>>,
@@ -111,7 +113,8 @@ impl AttributeArgs {
                 self.cluster.clone(),
                 vec![(self.attribute.clone(), self.data_type, value)],
             )
-            .manufacturer(self.manufacturer_code),
+            .manufacturer(self.manufacturer_code)
+            .disable_response(self.disable_default_response),
         )
     }
 

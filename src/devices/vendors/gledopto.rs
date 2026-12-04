@@ -72,7 +72,7 @@ fn color(inner: Inner, both: bool) -> SetImpl {
             let xy = color.and_then(|c| Some((c.get("x")?.as_f64()?, c.get("y")?.as_f64()?)));
             if let Some((x, y)) = xy {
                 // Math.round(ColorXY.toMireds())
-                let mireds = (Xy(x, y).to_mireds() + 0.5).floor();
+                let mireds = crate::js::math_round(Xy(x, y).to_mireds());
                 result
                     .state
                     .insert("color_temp".into(), number_json(mireds));

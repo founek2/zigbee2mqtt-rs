@@ -38,6 +38,7 @@ fn enum_per_endpoint(
         entity_category: Some("config".into()),
         label: None,
         manufacturer_code: None,
+        disable_default_response: false,
         endpoint_names: ep.map(|e| vec![e.to_string()]),
     };
     match &o.endpoints {

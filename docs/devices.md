@@ -98,15 +98,29 @@ hardware verification per model): edit that file and run
 | AOYAN [AY-602ZL](https://www.zigbee2mqtt.io/devices/AY-602ZL.html) — 2 gang switch module - without neutral wire | ✅ | no | 2026-11-30 |
 | AOYAN [AY-603ZL](https://www.zigbee2mqtt.io/devices/AY-603ZL.html) — 3 gang switch module - without neutral wire | ✅ | no | 2026-11-30 |
 | AOYAN [AY301Z-2CH](https://www.zigbee2mqtt.io/devices/AY301Z-2CH.html) — 2 gang wall switch module | ✅ | no | 2026-11-30 |
+| Aqara [CL-L02D](https://www.zigbee2mqtt.io/devices/CL-L02D.html) — Ceiling light T1M | ✅ | no | 2026-12-04 |
+| Aqara [DJT11LM](https://www.zigbee2mqtt.io/devices/DJT11LM.html) — Vibration sensor | ✅ | no | 2026-12-04 |
+| Aqara [DJT12LM](https://www.zigbee2mqtt.io/devices/DJT12LM.html) — Vibration sensor T1 | ✅ | no | 2026-12-04 |
 | Aqara [DLKZMK11LM](https://www.zigbee2mqtt.io/devices/DLKZMK11LM.html) — Single switch module T1 (with neutral), CN | ✅ | no | 2026-11-29 |
 | Aqara [DLKZMK12LM](https://www.zigbee2mqtt.io/devices/DLKZMK12LM.html) — Single switch module T1 (no neutral), CN | ✅ | no | 2026-11-29 |
+| Aqara [DWZTCGQ11LM](https://www.zigbee2mqtt.io/devices/DWZTCGQ11LM.html) — Multi-state sensor P100 | ✅ | no | 2026-12-04 |
 | Aqara [GDSD12LM](https://www.zigbee2mqtt.io/devices/GDSD12LM.html) — Track light V1 | ✅ | no | 2026-11-30 |
 | Aqara [GZCGQ11LM](https://www.zigbee2mqtt.io/devices/GZCGQ11LM.html) — Light sensor T1 | ✅ | no | 2026-11-29 |
 | Aqara [H1-EU](https://www.zigbee2mqtt.io/devices/H1-EU.html) — Pro track light | ✅ | no | 2026-11-30 |
+| Aqara [HCXDD13LM](https://www.zigbee2mqtt.io/devices/HCXDD13LM.html) — Nebula ceiling lamp H1 | ✅ | no | 2026-12-04 |
+| Aqara [HLQDQ01LM](https://www.zigbee2mqtt.io/devices/HLQDQ01LM.html) — Smart LED controller | ✅ | no | 2026-12-04 |
+| Aqara [JT-BZ-01AQ/A](https://www.zigbee2mqtt.io/devices/JT-BZ-01AQ_A.html) — Smart natural gas detector | ✅ | no | 2026-12-04 |
+| Aqara [JWDL001A](https://www.zigbee2mqtt.io/devices/JWDL001A.html) — Embedded spot led light | ✅ | no | 2026-12-04 |
+| Aqara [JWSP001A](https://www.zigbee2mqtt.io/devices/JWSP001A.html) — Jiawen LED Driver & Dimmer | ✅ | no | 2026-12-04 |
+| Aqara [JY-GZ-01AQ](https://www.zigbee2mqtt.io/devices/JY-GZ-01AQ.html) — Smart smoke detector | ✅ | no | 2026-12-04 |
+| Aqara [KD-R01D](https://www.zigbee2mqtt.io/devices/KD-R01D.html) — Dimmer switch H2 EU | ✅ | no | 2026-12-04 |
+| Aqara [KQJCMB11LM](https://www.zigbee2mqtt.io/devices/KQJCMB11LM.html) — Air monitoring panel S1 | ✅ | no | 2026-12-04 |
+| Aqara [LGYCDD01LM](https://www.zigbee2mqtt.io/devices/LGYCDD01LM.html) — LED Strip T1 | ✅ | no | 2026-12-04 |
 | Aqara [LLKZMK11LM](https://www.zigbee2mqtt.io/devices/LLKZMK11LM.html) — Dual relay module | ✅ | no | 2026-11-29 |
 | Aqara [LLKZMK12LM](https://www.zigbee2mqtt.io/devices/LLKZMK12LM.html) — Dual relay module T2 | ✅ | no | 2026-11-29 |
 | Aqara [MCCGQ11LM](https://www.zigbee2mqtt.io/devices/MCCGQ11LM.html) — Door and window sensor | ✅ | no | 2026-11-29 |
 | Aqara [MCCGQ12LM](https://www.zigbee2mqtt.io/devices/MCCGQ12LM.html) — Door and window sensor T1 | ✅ | no | 2026-11-29 |
+| Aqara [MCCGQ13LM](https://www.zigbee2mqtt.io/devices/MCCGQ13LM.html) — Door and window sensor P1 | ✅ | no | 2026-12-04 |
 | Aqara [MCCGQ14LM](https://www.zigbee2mqtt.io/devices/MCCGQ14LM.html) — Door and window sensor E1 | ✅ | no | 2026-11-29 |
 | Aqara [MFKZQ01LM](https://www.zigbee2mqtt.io/devices/MFKZQ01LM.html) — Cube | ✅ | no | 2026-11-29 |
 | Aqara [QBCZ11LM](https://www.zigbee2mqtt.io/devices/QBCZ11LM.html) — Smart wall outlet | ✅ | no | 2026-11-29 |
@@ -144,13 +158,22 @@ hardware verification per model): edit that file and run
 | Aqara [RTCGQ14LM](https://www.zigbee2mqtt.io/devices/RTCGQ14LM.html) — Motion sensor P1 | ✅ | no | 2026-11-29 |
 | Aqara [RTCGQ15LM](https://www.zigbee2mqtt.io/devices/RTCGQ15LM.html) — Motion sensor E1 | ✅ | no | 2026-11-29 |
 | Aqara [SJCGQ11LM](https://www.zigbee2mqtt.io/devices/SJCGQ11LM.html) — Water leak sensor | ✅ | no | 2026-11-29 |
+| Aqara [SJCGQ12LM](https://www.zigbee2mqtt.io/devices/SJCGQ12LM.html) — Water leak sensor T1 | ✅ | no | 2026-12-04 |
 | Aqara [SJCGQ12LM-ES](https://www.zigbee2mqtt.io/devices/SJCGQ12LM-ES.html) — Water leak sensor T1 engineering test version (no specific battery percentage support, not compatible with Aqara Home app) | ✅ | no | 2026-11-29 |
 | Aqara [SJCGQ13LM](https://www.zigbee2mqtt.io/devices/SJCGQ13LM.html) — Water leak sensor E1 | ✅ | no | 2026-11-29 |
 | Aqara [SP-EUC01](https://www.zigbee2mqtt.io/devices/SP-EUC01.html) — Smart plug EU | ✅ | no | 2026-11-29 |
 | Aqara [SP-P06E](https://www.zigbee2mqtt.io/devices/SP-P06E.html) — Outdoor plug H2 EU | ✅ | no | 2026-11-29 |
 | Aqara [SSM-U01](https://www.zigbee2mqtt.io/devices/SSM-U01.html) — Single switch module T1 (with neutral) | ✅ | no | 2026-11-29 |
 | Aqara [SSM-U02](https://www.zigbee2mqtt.io/devices/SSM-U02.html) — Single switch module T1 (no neutral) | ✅ | no | 2026-11-29 |
+| Aqara [SSWQD02LM](https://www.zigbee2mqtt.io/devices/SSWQD02LM.html) — Smart dimmer controller T1 Pro | ✅ | no | 2026-12-04 |
+| Aqara [SSWQD03LM](https://www.zigbee2mqtt.io/devices/SSWQD03LM.html) — Spotlight T2 | ✅ | no | 2026-12-04 |
+| Aqara [SSWQD22LM](https://www.zigbee2mqtt.io/devices/SSWQD22LM.html) — Spotlight T2 Pro | ✅ | no | 2026-12-04 |
+| Aqara [SSWQDYH02](https://www.zigbee2mqtt.io/devices/SSWQDYH02.html) — Spotlight V1 | ✅ | no | 2026-12-04 |
+| Aqara [T2_E27](https://www.zigbee2mqtt.io/devices/T2_E27.html) — E27 RGB led bulb | ✅ | no | 2026-12-04 |
+| Aqara [T2_E27_CCT](https://www.zigbee2mqtt.io/devices/T2_E27_CCT.html) — E27 CCT led bulb | ✅ | no | 2026-12-04 |
+| Aqara [TDL01LM](https://www.zigbee2mqtt.io/devices/TDL01LM.html) — Spotlight T3 | ✅ | no | 2026-12-04 |
 | Aqara [VC-X01D](https://www.zigbee2mqtt.io/devices/VC-X01D.html) — Valve controller T1 | ✅ | no | 2026-11-29 |
+| Aqara [VOCKQJK11LM](https://www.zigbee2mqtt.io/devices/VOCKQJK11LM.html) — TVOC air quality monitor | ✅ | no | 2026-12-04 |
 | Aqara [WP-P01D](https://www.zigbee2mqtt.io/devices/WP-P01D.html) — Smart wall outlet H2 EU | ✅ | no | 2026-11-29 |
 | Aqara [WP-P09D](https://www.zigbee2mqtt.io/devices/WP-P09D.html) — Wall outlet H2 UK | ✅ | no | 2026-11-29 |
 | Aqara [WS-EUK01](https://www.zigbee2mqtt.io/devices/WS-EUK01.html) — Smart wall switch H1 EU (no neutral, single rocker) | ✅ | no | 2026-11-29 |
@@ -161,6 +184,7 @@ hardware verification per model): edit that file and run
 | Aqara [WS-K02E](https://www.zigbee2mqtt.io/devices/WS-K02E.html) — Light Switch H2 US (double rocker) | ✅ | no | 2026-11-29 |
 | Aqara [WS-K03E](https://www.zigbee2mqtt.io/devices/WS-K03E.html) — Light Switch H2 US (2 Buttons, 2 Channels) | ✅ | no | 2026-11-29 |
 | Aqara [WS-K04E](https://www.zigbee2mqtt.io/devices/WS-K04E.html) — Light Switch H2 US (quadruple rocker) | ✅ | no | 2026-11-29 |
+| Aqara [WS-K05E](https://www.zigbee2mqtt.io/devices/WS-K05E.html) — Dimmer Switch H2 US | ✅ | no | 2026-12-04 |
 | Aqara [WS-K07E](https://www.zigbee2mqtt.io/devices/WS-K07E.html) — Light switch H2 EU (single rocker) | ✅ | no | 2026-11-29 |
 | Aqara [WS-K08E](https://www.zigbee2mqtt.io/devices/WS-K08E.html) — Light switch H2 EU (double rocker) | ✅ | no | 2026-11-29 |
 | Aqara [WS-USC01](https://www.zigbee2mqtt.io/devices/WS-USC01.html) — Smart wall switch (no neutral, single rocker), US | ✅ | no | 2026-11-29 |
@@ -190,10 +214,22 @@ hardware verification per model): edit that file and run
 | Aqara [WXKG20LM](https://www.zigbee2mqtt.io/devices/WXKG20LM.html) — Wireless mini switch E1 | ✅ | no | 2026-11-29 |
 | Aqara [WXKG21LM](https://www.zigbee2mqtt.io/devices/WXKG21LM.html) — Wireless remote switch H1M (single rocker) | ✅ | no | 2026-11-29 |
 | Aqara [WXKG22LM](https://www.zigbee2mqtt.io/devices/WXKG22LM.html) — Wireless remote switch H1M (double rocker) | ✅ | no | 2026-11-29 |
+| Aqara [XDD11LM](https://www.zigbee2mqtt.io/devices/XDD11LM.html) — Opple MX960 | ✅ | no | 2026-12-04 |
+| Aqara [XDD12LM](https://www.zigbee2mqtt.io/devices/XDD12LM.html) — Opple MX650 | ✅ | no | 2026-12-04 |
+| Aqara [XDD13LM](https://www.zigbee2mqtt.io/devices/XDD13LM.html) — Opple MX480 | ✅ | no | 2026-12-04 |
 | Aqara [ZNCJMB14LM](https://www.zigbee2mqtt.io/devices/ZNCJMB14LM.html) — Smart touch panel S1 | ✅ | no | 2026-11-29 |
 | Aqara [ZNCZ11LM](https://www.zigbee2mqtt.io/devices/ZNCZ11LM.html) — Smart plug | ✅ | no | 2026-11-30 |
 | Aqara [ZNCZ12LM](https://www.zigbee2mqtt.io/devices/ZNCZ12LM.html) — Smart plug US | ✅ | no | 2026-11-29 |
 | Aqara [ZNCZ15LM](https://www.zigbee2mqtt.io/devices/ZNCZ15LM.html) — Smart plug T1, CN | ✅ | no | 2026-11-29 |
+| Aqara [ZNDDMK11LM](https://www.zigbee2mqtt.io/devices/ZNDDMK11LM.html) — Smart lightstrip driver | ✅ | no | 2026-12-04 |
+| Aqara [ZNDDQDQ11LM](https://www.zigbee2mqtt.io/devices/ZNDDQDQ11LM.html) — T1 light strip controller | ✅ | no | 2026-12-04 |
+| Aqara [ZNDDQDQ12LM](https://www.zigbee2mqtt.io/devices/ZNDDQDQ12LM.html) — T1 light strip controller | ✅ | no | 2026-12-04 |
+| Aqara [ZNDDQDQ13LM](https://www.zigbee2mqtt.io/devices/ZNDDQDQ13LM.html) — T1 light strip controller | ✅ | no | 2026-12-04 |
+| Aqara [ZNLDP12LM](https://www.zigbee2mqtt.io/devices/ZNLDP12LM.html) — Light bulb | ✅ | no | 2026-12-04 |
+| Aqara [ZNLDP13LM](https://www.zigbee2mqtt.io/devices/ZNLDP13LM.html) — Light bulb T1 | ✅ | no | 2026-12-04 |
+| Aqara [ZNMS11LM](https://www.zigbee2mqtt.io/devices/ZNMS11LM.html) — Smart door lock | ✅ | no | 2026-12-04 |
+| Aqara [ZNMS12LM](https://www.zigbee2mqtt.io/devices/ZNMS12LM.html) — Smart door lock S2 | ✅ | no | 2026-12-04 |
+| Aqara [ZNMS13LM](https://www.zigbee2mqtt.io/devices/ZNMS13LM.html) — Smart door lock S2 Pro | ✅ | no | 2026-12-04 |
 | Aqara [ZNQBCZ11LM](https://www.zigbee2mqtt.io/devices/ZNQBCZ11LM.html) — Smart wall outlet H2 (USB) | ✅ | no | 2026-11-29 |
 | Aqara [ZNQBKG24LM](https://www.zigbee2mqtt.io/devices/ZNQBKG24LM.html) — Smart wall switch H1M (with neutral, single rocker) | ✅ | no | 2026-11-29 |
 | Aqara [ZNQBKG25LM](https://www.zigbee2mqtt.io/devices/ZNQBKG25LM.html) — Smart wall switch H1M (with neutral, double rocker) | ✅ | no | 2026-11-29 |
@@ -207,7 +243,11 @@ hardware verification per model): edit that file and run
 | Aqara [ZNQBKG43LM](https://www.zigbee2mqtt.io/devices/ZNQBKG43LM.html) — Smart wall switch Z1 Pro (double rocker) | ✅ | no | 2026-11-29 |
 | Aqara [ZNQBKG44LM](https://www.zigbee2mqtt.io/devices/ZNQBKG44LM.html) — Smart wall switch Z1 Pro (triple rocker) | ✅ | no | 2026-11-29 |
 | Aqara [ZNQBKG45LM](https://www.zigbee2mqtt.io/devices/ZNQBKG45LM.html) — Smart wall switch Z1 Pro (quadruple rocker) | ✅ | no | 2026-11-29 |
+| Aqara [ZNTGMK11LM](https://www.zigbee2mqtt.io/devices/ZNTGMK11LM.html) — Smart RGBW light controller | ✅ | no | 2026-12-04 |
+| Aqara [ZNTGMK12LM](https://www.zigbee2mqtt.io/devices/ZNTGMK12LM.html) — Smart color temperature light controller | ✅ | no | 2026-12-04 |
+| Aqara [ZNXDD01LM](https://www.zigbee2mqtt.io/devices/ZNXDD01LM.html) — Ceiling light L1-350 | ✅ | no | 2026-12-04 |
 | Aqara [ZNXNKG01LM](https://www.zigbee2mqtt.io/devices/ZNXNKG01LM.html) — Smart rotary knob H1 (with neutral) | ✅ | no | 2026-11-29 |
+| Aqara [ZNXNKG02LM](https://www.zigbee2mqtt.io/devices/ZNXNKG02LM.html) — Smart rotary knob H1 (wireless) | ✅ | no | 2026-12-04 |
 | Arteco [ZP-301Z](https://www.zigbee2mqtt.io/devices/ZP-301Z.html) — PIR motion sensor light with night light function | ✅ | no | 2026-11-30 |
 | Arteco [ZS-301Z](https://www.zigbee2mqtt.io/devices/ZS-301Z.html) — Soil moisture sensor | ✅ | no | 2026-11-30 |
 | Arteco [ZS-SF00](https://www.zigbee2mqtt.io/devices/ZS-SF00.html) — Soil fertility sensor | ✅ | no | 2026-11-30 |
@@ -2939,8 +2979,19 @@ hardware verification per model): edit that file and run
 | XAL [050-0511558F](https://www.zigbee2mqtt.io/devices/050-0511558F.html) — Cable suspended spotlight for Just MOVE IT 25 track | ✅ | no | 2026-11-30 |
 | XAL [050-1212558H](https://www.zigbee2mqtt.io/devices/050-1212558H.html) — Opal floodlight for Just MOVE IT 25 track | ✅ | no | 2026-11-30 |
 | Xenon Smart [X7726](https://www.zigbee2mqtt.io/devices/X7726.html) — Smart Zigbee curtain motor | ✅ | no | 2026-11-30 |
+| Xiaomi [A6121](https://www.zigbee2mqtt.io/devices/A6121.html) — Vima Smart Lock | ✅ | no | 2026-12-04 |
+| Xiaomi [GZCGQ01LM](https://www.zigbee2mqtt.io/devices/GZCGQ01LM.html) — Mi light sensor | ✅ | no | 2026-12-04 |
+| Xiaomi [JTQJ-BF-01LM/BW](https://www.zigbee2mqtt.io/devices/JTQJ-BF-01LM_BW.html) — Mijia Honeywell gas leak detector | 🟡 | no | 2026-12-04 |
+| Xiaomi [JTYJ-GD-01LM/BW](https://www.zigbee2mqtt.io/devices/JTYJ-GD-01LM_BW.html) — Mijia Honeywell smoke detector | 🟡 | no | 2026-12-04 |
 | Xiaomi [LYWSD03MMC-z](https://www.zigbee2mqtt.io/devices/LYWSD03MMC-z.html) — Temperature and Humidity Monitor (pvvx/ZigbeeTLc) | ✅ | no | 2026-11-30 |
+| Xiaomi [MCCGQ01LM](https://www.zigbee2mqtt.io/devices/MCCGQ01LM.html) — Mi door and window sensor | ✅ | no | 2026-12-04 |
 | Xiaomi [MJWSD06MMC](https://www.zigbee2mqtt.io/devices/MJWSD06MMC.html) — Temperature and Humidity Monitor 3 Mini (pvvx/ZigbeeTLc) | ✅ | no | 2026-11-30 |
+| Xiaomi [RTCGQ01LM](https://www.zigbee2mqtt.io/devices/RTCGQ01LM.html) — Mi motion sensor | ✅ | no | 2026-12-04 |
+| Xiaomi [WSDCGQ01LM](https://www.zigbee2mqtt.io/devices/WSDCGQ01LM.html) — Mi temperature and humidity sensor | ✅ | no | 2026-12-04 |
+| Xiaomi [WXKG01LM](https://www.zigbee2mqtt.io/devices/WXKG01LM.html) — Mi wireless switch | ✅ | no | 2026-12-04 |
+| Xiaomi [ZNCZ02LM](https://www.zigbee2mqtt.io/devices/ZNCZ02LM.html) — Mi smart plug | ✅ | no | 2026-12-04 |
+| Xiaomi [ZNCZ03LM](https://www.zigbee2mqtt.io/devices/ZNCZ03LM.html) — Mi smart plug TW | ✅ | no | 2026-12-04 |
+| Xiaomi [ZNCZ04LM](https://www.zigbee2mqtt.io/devices/ZNCZ04LM.html) — Mi smart plug EU | ✅ | no | 2026-12-04 |
 | XingHuoYuan [X2SK11](https://www.zigbee2mqtt.io/devices/X2SK11.html) — Smart socket | ✅ | no | 2026-11-30 |
 | Yandex [YNDX-00591](https://www.zigbee2mqtt.io/devices/YNDX-00591.html) — Window cover | ✅ | no | 2026-11-30 |
 | Yandex [YNDX_00526](https://www.zigbee2mqtt.io/devices/YNDX_00526.html) — Contact sensor | ✅ | no | 2026-11-30 |
@@ -3013,6 +3064,11 @@ tests).
   tilt unless `cover_tilt_enabled` (option or device meta) is false, as here.
 * **TRVZB**: `customLocalTemperatureCalibrationRange` only redefines the attribute; herdsman uses
   the range to validate writes, which aren't validated here.
+* **JTYJ-GD-01LM/BW, JTQJ-BF-01LM/BW** 🟡: herdsman waits up to 35 s for the answer to a
+  `sensitivity` / `selftest` write (the detectors answer late); here the usual 10 s request timeout
+  applies, so a late answer reports an error although the write was sent.
+* **MCCGQ13LM**: herdsman's warning about an invalid `battery_voltage_range` option (logged when
+  the device options change) isn't logged; the invalid range is ignored the same way.
 
 ## Not ported yet
 
@@ -3034,6 +3090,20 @@ The remaining SONOFF definitions:
 | SONOFF SNZB-09P | siren alarm commands (raw eWeLink frames), power supply mode |
 | SONOFF SNZB-02UL | answers to the device's weather information requests (`getCurrentWeatherInfo02UL`), remote sensor data |
 | SONOFF SNZB-02DR2 | `snzb02dr2RemoteSource` (remote temperature / humidity sources written with retries on INVALID_VALUE), firmware feature gated exposes |
+
+The remaining Xiaomi / Aqara definitions (`src/devices/lumi.ts`):
+
+| Device | Missing |
+| --- | --- |
+| Curtain motors and blinds: ZNCLDJ11LM, ZNCLDJ12LM, ZNCLDJ14LM, ZNCLDJ01LM, ZNGZDJ11LM, ZNGZDJ16LM, ZNCLBL01LM, ZNJLBL01LM, ZNMHLDJ01LM, C200 | `lumi_curtain_*` converters and the `lumiCurtain*` extends (position, calibration, traverse time, motor state), cover state strings in the Lumi attribute decoder |
+| DS-K02D/DS-K02E (Shutter switch H2 EU) | the curtain support above, `lumiAqaraH2EuShutterSwitchAction`, its configure and multi-endpoint skip list |
+| RTCZCGQ11LM (FP1), FP1E, PS-S04D, FP310 | presence regions (FP1), the `fp1e*` / presence radar extends (target distance, spatial learning, AI interference, restart) |
+| SRTS-A01 (TRV E1) | `lumi_trv` (schedule, valve detection, away preset, external sensor), climate exposes |
+| TH-S04D (W100), WT-A03E (W600), UT-A01E (W500) | external sensor linkage, `w600*` thermostat / schedule / heartbeat extends |
+| ZNYB01LM (Bathroom heater T1) | `lumiBathroomHeaterT1` (fan / heater modes over Lumi structs) |
+| ZNCWWSQ01LM (Pet feeder) | `lumi_feeder` (feeding schedule and portions over the Lumi TLV command) |
+| CTP-R01 (Cube T1 Pro) | `lumi_cube_operation_mode` and the cube action decoding of `0x00F7` |
+| ACN002 (Smart Toilet T1) | `lumi_toilet` (lid, seat, night light, seat / water temperature settings) |
 
 All Nous definitions (own definitions and white labels with a fingerprint) are ported. Nous E14 and C1 are white labels without a fingerprint: zigbee2mqtt shows those devices as Tuya
 TS0601_vibration_alarm_sensor and TS0044.

@@ -125,6 +125,30 @@ pub struct CustomCluster {
     pub attributes: Vec<CustomAttribute>,
 }
 
+impl CustomCluster {
+    /// A cluster whose attributes `(id, name, data type)` all carry `manufacturer_code`.
+    pub fn new(
+        id: u16,
+        name: &str,
+        attributes: &[(u16, &str, u8)],
+        manufacturer_code: Option<u16>,
+    ) -> Self {
+        Self {
+            id,
+            name: name.into(),
+            attributes: attributes
+                .iter()
+                .map(|(id, name, data_type)| CustomAttribute {
+                    id: *id,
+                    name: (*name).into(),
+                    data_type: *data_type,
+                    manufacturer_code,
+                })
+                .collect(),
+        }
+    }
+}
+
 /// Cluster / attribute name resolution for one device: its custom clusters first, then the
 /// standard table (like herdsman's `Zcl.Utils.getCluster(.., device.customClusters)`).
 #[derive(Clone, Copy, Default)]

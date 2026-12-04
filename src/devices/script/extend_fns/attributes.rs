@@ -9,7 +9,7 @@ use crate::devices::exposes::access;
 use crate::devices::extends::{self, ReportingConfig};
 use crate::devices::script::RhaiResult;
 use crate::devices::script::convert::{
-    attr_name, lookup_table, opt_f64, opt_u16, pair, strings, to_json,
+    attr_name, flag, lookup_table, opt_f64, opt_u16, pair, strings, to_json,
 };
 use crate::protocol::zcl;
 
@@ -57,6 +57,7 @@ pub(super) fn attribute_args(m: &Map, default_access: i64) -> RhaiResult<extends
         entity_category: m.get("entity_category").map(ToString::to_string),
         label: m.get("label").map(ToString::to_string),
         manufacturer_code: opt_u16(m, "manufacturer_code"),
+        disable_default_response: flag(m, "disable_default_response", false),
         // m.numeric / m.enumLookup `endpointNames`, m.binary `endpointName` (one or several)
         endpoint_names: m
             .get("endpoint_names")

@@ -13,10 +13,11 @@ pub fn precision_round(v: f64, precision: u32) -> f64 {
     (v * f).round() / f
 }
 
-/// `utils.precisionRound` with JavaScript's `Math.round` (halves round up).
-pub fn js_precision_round(v: f64, precision: u32) -> f64 {
-    let f = 10f64.powi(precision as i32);
-    (v * f + 0.5).floor() / f
+/// `utils.precisionRound(v, precision)`: `Math.round(v * 10 ** precision) / 10 ** precision`
+/// (halves round up; `precision` may be any number, as from a `*_precision` option).
+pub fn js_precision_round(v: f64, precision: impl Into<f64>) -> f64 {
+    let f = 10f64.powf(precision.into());
+    crate::js::math_round(v * f) / f
 }
 
 /// Integers are published without a fractional part (like JavaScript numbers).

@@ -13,6 +13,7 @@ mod cluster_commands;
 mod events;
 mod execute;
 mod groups;
+mod ias;
 mod incoming;
 mod interview;
 mod management;

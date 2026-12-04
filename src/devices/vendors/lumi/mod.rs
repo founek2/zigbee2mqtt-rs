@@ -2,30 +2,49 @@
 //! `lumi.fromZigbee.*` converters built on them.
 
 mod actions;
+mod alarms;
 mod attributes;
 mod basic_switch;
 mod buffer;
 mod extends;
+mod hold;
+mod light;
+mod lock;
 mod occupancy;
 mod opple;
+mod outage;
+mod p1;
 mod panel;
+mod segments;
 mod settings;
 mod switch;
+mod vibration;
 
 use std::sync::Arc;
 
 use serde_json::json;
 
 pub use actions::{fz_action, fz_action_analog, fz_action_command};
+pub use alarms::{
+    fz_gas_density, fz_gas_sensitivity, fz_smoke, tz_detector, tz_selftest, tz_sensitivity,
+};
 use attributes::{Cx, numeric_attributes};
 pub use basic_switch::{fz_operation_mode_basic, tz_switch_operation_mode_basic};
-pub use extends::{command_mode, knob_rotation, prevent_leave, slider};
+pub use extends::{BatteryArgs, battery, command_mode, knob_rotation, prevent_leave, slider};
+pub use hold::fz_action_wxkg01lm;
+pub use light::{
+    fz_bulb_interval, rgb_effect_colors, tz_dimmer_mode, tz_light_power_outage_memory,
+};
+pub use lock::{fz_door_lock_low_battery, fz_door_lock_report};
 pub use occupancy::{illuminance, occupancy, occupancy_illuminance};
 pub use opple::{
     fz_action_move, fz_action_move_color_temp, fz_action_step, fz_action_step_color_temp,
     fz_action_stop,
 };
+pub use outage::outage_count_restore_bind_reporting;
+pub use p1::{p1_action, p1_battery, p1_detection_distance};
 pub use panel::{fz_smart_panel, tz_smart_panel};
+pub use segments::{rgb_effect_segments, segment_colors, t1m_effect};
 pub use settings::{
     tz_click_mode, tz_detection_interval, tz_detection_period, tz_motion_sensitivity,
     tz_operation_mode_opple, tz_trigger_indicator, zigbee_ota,
@@ -36,15 +55,40 @@ pub use switch::{
     tz_switch_mode_switch, tz_switch_operation_mode_opple, tz_switch_power_outage_memory,
     tz_switch_type,
 };
+pub use vibration::{tz_vibration_sensitivity, vibration_analog};
 
 use crate::devices::converters::{VoltageToPercentage, fz, num};
 use crate::devices::{
-    Action, Extend, FromZigbee, MessageType, Meta, Payload, REPORT, RespondImpl, Responder,
-    ZclAction, ZclMessage, number_json,
+    Action, CustomCluster, Extend, FromZigbee, MessageType, Meta, Payload, REPORT, RespondImpl,
+    Responder, ZclAction, ZclMessage, number_json,
 };
 
 /// herdsman `lumi.manufacturerCode`
 pub const MANUFACTURER_CODE: u16 = 0x115f;
+
+/// `lumiModernExtend.addManuSpecificLumiCluster()`: the named attributes of `manuSpecificLumi`
+/// (herdsman's cluster manufacturer code applies to all of them).
+pub fn manu_specific_cluster() -> Extend {
+    use crate::protocol::zcl::dt;
+    Extend {
+        custom_clusters: vec![CustomCluster::new(
+            0xfcc0,
+            "manuSpecificLumi",
+            &[
+                (0x0009, "mode", dt::UINT8),
+                (0x0112, "illuminance", dt::UINT32),
+                (0x0114, "displayUnit", dt::UINT8),
+                (0x0118, "movement", dt::UINT8),
+                (0x0129, "airQuality", dt::UINT8),
+                (0x0400, "curtainReverse", dt::BOOL),
+                (0x0401, "curtainHandOpen", dt::BOOL),
+                (0x0402, "curtainCalibrated", dt::BOOL),
+            ],
+            Some(MANUFACTURER_CODE),
+        )],
+        ..Default::default()
+    }
+}
 
 /// What the definition tells the Lumi converters: herdsman `model.meta.battery`.
 #[derive(Clone, Copy, Debug, Default)]

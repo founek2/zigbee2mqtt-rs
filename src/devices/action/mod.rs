@@ -10,6 +10,13 @@ mod device;
 pub use condition::DeviceCondition;
 pub use device::{BrightnessMove, DeviceActions};
 
+/// The cluster list of an endpoint that [`Action::AttachCluster`] adds to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClusterSide {
+    Input,
+    Output,
+}
+
 /// A request to the device, produced by `toZigbee` converters, configure steps and polls.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Action {
@@ -24,6 +31,15 @@ pub enum Action {
         value: Json,
         only_if: Option<Json>,
     },
+    /// herdsman-converters `ensureLumiIasEnrollment`: reads `zoneState` / `iasCieAddr` of the
+    /// IAS zone on `endpoint`; when it is not enrolled with the coordinator, writes the CIE
+    /// address, sends the enroll response and fails unless a read 500 ms later shows it enrolled.
+    EnsureIasEnrollment { endpoint: u8 },
+    /// Binds and configures reporting again as recorded in the database (herdsman `endpoint.binds`
+    /// / `endpoint.configuredReportings`), for devices that forget them on a power loss without
+    /// announcing themselves (herdsman-converters `lumiOutageCountRestoreBindReporting`).
+    /// Failures are logged and skipped.
+    RestoreBindings,
     /// Executes `action` after `ms` milliseconds without waiting for it (herdsman `setTimeout`).
     Delayed { ms: u64, action: Box<Action> },
     /// Executes `action`, a failure is only logged (herdsman `try { .. } catch { }`).
@@ -75,9 +91,13 @@ pub enum Action {
     ForDevice(DeviceActions),
     /// Cancels the pending [`Action::Timer`]s of the device with this key.
     CancelTimers { key: String },
-    /// herdsman `utils.attachOutputCluster(device, endpoint, cluster)`: records `cluster` as an
-    /// output cluster of the endpoint in the database.
-    AttachOutputCluster { endpoint: u8, cluster: String },
+    /// herdsman `utils.attachInputCluster` / `attachOutputCluster(device, endpoint, cluster)`:
+    /// records `cluster` as an input or output cluster of the endpoint in the database.
+    AttachCluster {
+        endpoint: u8,
+        cluster: String,
+        side: ClusterSide,
+    },
     /// `actions` only when the device firmware (`softwareBuildID`) is at least (`higher`) or
     /// below `version` (and the model matches): herdsman configure steps behind
     /// `firmwareSupportFeaturesVersion(..)(device)`, `otherwise` when it doesn't (also for an
@@ -287,7 +307,9 @@ impl Action {
             | Action::PublishBefore(_)
             | Action::ForDevice(_)
             | Action::CancelTimers { .. }
-            | Action::AttachOutputCluster { .. }
+            | Action::AttachCluster { .. }
+            | Action::EnsureIasEnrollment { .. }
+            | Action::RestoreBindings
             | Action::ReadInBatches { .. }) => leaf,
         }
     }

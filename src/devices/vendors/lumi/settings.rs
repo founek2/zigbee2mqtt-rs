@@ -147,7 +147,8 @@ pub fn tz_operation_mode_opple() -> ToZigbee {
 /// (zigbee2mqtt#10660), so it is added at configure. The definition still sets `ota: true`.
 pub fn zigbee_ota() -> Extend {
     Extend {
-        configure: vec![Action::AttachOutputCluster {
+        configure: vec![Action::AttachCluster {
+            side: crate::devices::ClusterSide::Output,
             endpoint: 1,
             cluster: "genOta".into(),
         }],

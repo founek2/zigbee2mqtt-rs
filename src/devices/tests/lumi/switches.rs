@@ -294,3 +294,67 @@ fn lumi_basic_operation_mode() {
         data(json!({"operation_mode": "control_right_relay"}))
     );
 }
+
+/// `lumi_action_WXKG01LM`: press / release make `single`, a press held past `hold_timeout`
+/// (default 1000 ms) makes `hold` and then `release` with its duration; the hold expires after
+/// `hold_timeout_expire` (default 4000 ms); `32768` carries the click count.
+#[test]
+fn wxkg01lm_click_hold_release() {
+    let reg = registry();
+    let (def, dev) = lumi(&reg, "lumi.sensor_switch");
+    let empty = Payload::new();
+    let on_off = |tsn: u8, v: i64| cmd("genOnOff", "attributeReport", 1, tsn, json!({"onOff": v}));
+    let m = meta(&reg, &def, &dev, &empty, &empty);
+
+    assert_eq!(convert(&reg, &def, &dev, on_off(1, 0)), json!({}));
+    assert_eq!(
+        timer_ms(&reg.respond(&def, &on_off(1, 0), &m), "lumi_wxkg01lm_1"),
+        [1000]
+    );
+    assert_eq!(
+        convert(&reg, &def, &dev, on_off(2, 1)),
+        json!({"action": "single"})
+    );
+    assert!(matches!(
+        reg.respond(&def, &on_off(2, 1), &m).as_slice(),
+        [Action::CancelTimers { key }] if key == "lumi_wxkg01lm_1"
+    ));
+
+    // held: the timer publishes `hold`, the release then `release`
+    let options = data(json!({"hold_timeout": 2000, "hold_timeout_expire": 6000}));
+    let m = meta(&reg, &def, &dev, &options, &empty);
+    assert_eq!(convert(&reg, &def, &dev, on_off(3, 0)), json!({}));
+    let actions = reg.respond(&def, &on_off(3, 0), &m);
+    assert_eq!(timer_ms(&actions, "lumi_wxkg01lm_1"), [2000]);
+    let Some(Action::Timer { action, .. }) = actions.first() else {
+        panic!("{actions:?}")
+    };
+    let Action::ForDevice(f) = action.as_ref() else {
+        panic!("{action:?}")
+    };
+    let fired = (f.0)(&dev, reg.store());
+    assert_eq!(
+        fired[0],
+        Action::PublishState(data(json!({"action": "hold"})))
+    );
+    assert_eq!(timer_ms(&fired, "lumi_wxkg01lm_expire_1"), [6000]);
+    let released = convert(&reg, &def, &dev, on_off(4, 1));
+    assert_eq!(released["action"], "release");
+    assert!(released["action_duration"].as_f64().unwrap() >= 0.0);
+    // the hold is over: another release publishes nothing
+    assert_eq!(convert(&reg, &def, &dev, on_off(5, 1)), json!({}));
+
+    let clicks = |tsn: u8, n: i64| cmd("genOnOff", "attributeReport", 1, tsn, json!({"32768": n}));
+    assert_eq!(
+        convert(&reg, &def, &dev, clicks(6, 2)),
+        json!({"action": "double"})
+    );
+    assert_eq!(
+        convert(&reg, &def, &dev, clicks(7, 4)),
+        json!({"action": "quadruple"})
+    );
+    assert_eq!(
+        convert(&reg, &def, &dev, clicks(8, 7)),
+        json!({"action": "many"})
+    );
+}

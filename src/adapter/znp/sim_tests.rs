@@ -558,3 +558,101 @@ async fn group_commands_and_state() {
     assert!(c.set_group(id, on).await.is_err());
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// `zcl::ensure_ias_enrollment` (herdsman-converters `ensureLumiIasEnrollment`): an enrolled
+/// zone is left alone; one that lost its enrollment is enrolled again and checked.
+#[tokio::test]
+async fn ias_enrollment_is_checked_and_repaired() {
+    const SENSOR: u64 = 0x0012_4b00_0000_00d0;
+    let dir = temp_dir("znp-ias");
+    let sim = znp(vec![SimDevice::contact_sensor(SimIeee(SENSOR))]);
+    let (adapter, events) = start(&sim, config(), &dir.join("coordinator_backup.json")).await;
+    let c = controller(Box::new(adapter), events, &dir);
+    c.permit_join(60).await.unwrap();
+    let ieee = Ieee(SENSOR).to_string();
+    interviewed(&c, &ieee).await;
+    let c = std::sync::Arc::new(c);
+    let ensure = crate::devices::Action::EnsureIasEnrollment { endpoint: 1 };
+    // the interview enrolled it
+    c.execute(&ieee, &ensure).await.unwrap();
+
+    // zoneState / iasCieAddr lost (e.g. after a factory reset of the zone)
+    sim.set_attribute(SimIeee(SENSOR), 1, 0x0500, 0x0000, Value::enum8(0));
+    sim.set_attribute(
+        SimIeee(SENSOR),
+        1,
+        0x0500,
+        0x0010,
+        Value::Ieee(SimIeee::ZERO),
+    );
+    // succeeds only when the read after the repair shows zoneState 1 and the coordinator
+    c.execute(&ieee, &ensure).await.unwrap();
+    assert!(sim.snapshot().ias_enrolled.contains(&SimIeee(SENSOR)));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// `Action::RestoreBindings` (herdsman-converters `lumiOutageCountRestoreBindReporting`): the binds
+/// and reportings recorded in the database are set up on the device again.
+#[tokio::test]
+async fn recorded_bindings_and_reportings_are_restored() {
+    use crate::database::{BindRecord, BindTarget, ReportingRecord};
+    const ELECTRICAL: u16 = 0x0b04;
+    const RMS_VOLTAGE: u16 = 0x0505;
+    // not configured by the interview (that binds / reports genOnOff)
+    const IDENTIFY: u16 = 0x0003;
+    let dir = temp_dir("znp-restore-binds");
+    let sim = znp(vec![SimDevice::plug(SimIeee(PLUG))]);
+    let (adapter, events) = start(&sim, config(), &dir.join("coordinator_backup.json")).await;
+    let c = controller(Box::new(adapter), events, &dir);
+    c.permit_join(60).await.unwrap();
+    let ieee = Ieee(PLUG).to_string();
+    interviewed(&c, &ieee).await;
+    let coordinator = c
+        .devices()
+        .into_iter()
+        .find(crate::database::DeviceRecord::is_coordinator)
+        .unwrap()
+        .ieee_addr;
+    let plug = SimIeee(PLUG);
+    let bound = |s: &zigbee_sim::SimSnapshot| s.bindings.contains(&(plug, 1, IDENTIFY));
+    let reports =
+        |s: &zigbee_sim::SimSnapshot| s.reporting.contains(&(plug, 1, ELECTRICAL, RMS_VOLTAGE));
+    // the plug forgot them (power loss), the database still has them
+    let s = sim.snapshot();
+    assert!(
+        !bound(&s) && !reports(&s),
+        "{:?} {:?}",
+        s.bindings,
+        s.reporting
+    );
+    c.update_device(&ieee, |d| {
+        let ep = d.endpoint_mut(1);
+        let target = BindTarget::Endpoint {
+            ieee: coordinator,
+            endpoint: 1,
+        };
+        ep.record_bind(
+            BindRecord {
+                cluster: IDENTIFY,
+                target,
+            },
+            false,
+        );
+        ep.record_reporting(ReportingRecord::new(
+            ELECTRICAL,
+            RMS_VOLTAGE,
+            5,
+            300,
+            serde_json::json!(10),
+        ));
+    });
+
+    let c = std::sync::Arc::new(c);
+    c.execute(&ieee, &crate::devices::Action::RestoreBindings)
+        .await
+        .unwrap();
+    let snapshot = sim.snapshot();
+    assert!(bound(&snapshot), "{:?}", snapshot.bindings);
+    assert!(reports(&snapshot), "{:?}", snapshot.reporting);
+    let _ = std::fs::remove_dir_all(dir);
+}

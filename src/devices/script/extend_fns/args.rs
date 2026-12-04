@@ -5,7 +5,7 @@ use rhai::{Dynamic, Map};
 use crate::devices::exposes::access;
 use crate::devices::extends::{self, BatteryArgs, ReportingConfig};
 use crate::devices::script::RhaiResult;
-use crate::devices::script::convert::err;
+use crate::devices::script::convert::{err, flag};
 
 pub(super) fn access_value(d: Option<&Dynamic>, default: i64) -> RhaiResult<i64> {
     let Some(d) = d else { return Ok(default) };
@@ -70,7 +70,7 @@ pub(super) fn optional_reporting(
 
 pub(crate) fn battery_args(m: &Map) -> RhaiResult<BatteryArgs> {
     let d = BatteryArgs::default();
-    let flag = |k: &str, def: bool| m.get(k).and_then(|v| v.as_bool().ok()).unwrap_or(def);
+    let flag = |k: &str, def: bool| flag(m, k, def);
     Ok(BatteryArgs {
         percentage: flag("percentage", d.percentage),
         voltage: flag("voltage", d.voltage),

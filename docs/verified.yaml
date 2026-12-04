@@ -1029,6 +1029,7 @@
 "A11Z": {date: 2026-11-29}
 "A1Z": {date: 2026-11-29}
 "A4Z": {date: 2026-11-29}
+"A6121": {date: 2026-12-04}
 "A6Z": {date: 2026-11-29}
 "A6Z_polling": {date: 2026-11-29}
 "A7Z": {date: 2026-11-29}
@@ -1212,6 +1213,7 @@
 "CK-TLSR8656-SS5-01(7035)": {date: 2026-11-30}
 "CK-TLSR8656-SS5-01(7037)": {date: 2026-11-29}
 "CK-TLSR8656-SS5-02(7014)": {date: 2026-11-30}
+"CL-L02D": {date: 2026-12-04}
 "CL001": {date: 2026-11-30}
 "CM001": {date: 2026-11-30}
 "CM10ZW": {date: 2026-11-30}
@@ -1259,6 +1261,8 @@
 "DIYRuZ_AirSense_Reloaded": {date: 2026-11-30}
 "DIYRuZ_R4_5": {date: 2026-11-30}
 "DIYRuZ_RT": {date: 2026-11-30}
+"DJT11LM": {date: 2026-12-04}
+"DJT12LM": {date: 2026-12-04}
 "DK-1-ZB-S": {date: 2026-11-30}
 "DL 110 N": {date: 2026-11-30}
 "DL 110 W": {date: 2026-11-30}
@@ -1294,6 +1298,7 @@
 "DTZ09039": {date: 2026-11-30}
 "Duck Pool Thermometer": {date: 2026-11-30}
 "DWS312": {date: 2026-11-30}
+"DWZTCGQ11LM": {date: 2026-12-04}
 "DZ": {date: 2026-11-27, verified: "paired (Dongle-E)"}
 "DZ8": {date: 2026-11-30}
 "E0040006": {date: 2026-11-30}
@@ -1579,6 +1584,7 @@
 "GWA1521": {date: 2026-11-30}
 "GWA1522": {date: 2026-11-30}
 "GWRJN5169": {date: 2026-11-30}
+"GZCGQ01LM": {date: 2026-12-04}
 "GZCGQ11LM": {date: 2026-11-29}
 "H1-EU": {date: 2026-11-30}
 "H1Z": {date: 2026-11-30, state: "🟡"}
@@ -1598,6 +1604,7 @@
 "HALIGHTDIMWWE14": {date: 2026-11-30}
 "HALIGHTDIMWWE27": {date: 2026-11-30}
 "HC-BPW4-1": {date: 2026-11-30}
+"HCXDD13LM": {date: 2026-12-04}
 "HD-T1000": {date: 2026-11-30}
 "HD300W-ZB": {date: 2026-11-30}
 "HDM40PV620": {date: 2026-11-30}
@@ -1645,6 +1652,7 @@
 "HLD503-Z-CT": {date: 2026-11-30}
 "HLD812-Z-SC": {date: 2026-11-30}
 "HLL6948V1": {date: 2026-11-30}
+"HLQDQ01LM": {date: 2026-12-04}
 "HO-09ZB": {date: 2026-11-30}
 "HR-1-ZB-S": {date: 2026-11-30}
 "HS-3-ZB-S": {date: 2026-11-30}
@@ -1730,7 +1738,13 @@
 "J2182548": {date: 2026-11-30}
 "JKD-816COM-Z": {date: 2026-11-30}
 "JR-ZDS01": {date: 2026-11-30}
+"JT-BZ-01AQ/A": {date: 2026-12-04}
+"JTQJ-BF-01LM/BW": {date: 2026-12-04, state: "🟡"}
+"JTYJ-GD-01LM/BW": {date: 2026-12-04, state: "🟡"}
 "JW-A04-CT": {date: 2026-11-30}
+"JWDL001A": {date: 2026-12-04}
+"JWSP001A": {date: 2026-12-04}
+"JY-GZ-01AQ": {date: 2026-12-04}
 "JZ-ZB-001": {date: 2026-11-30}
 "JZ-ZB-002": {date: 2026-11-30}
 "JZ-ZB-003": {date: 2026-11-30}
@@ -1738,6 +1752,7 @@
 "K10-1230Z": {date: 2026-11-30}
 "K10-1250Z": {date: 2026-11-30}
 "K2RGBW01": {date: 2026-11-30}
+"KD-R01D": {date: 2026-12-04}
 "KES-606US-L4": {date: 2026-11-30}
 "KK-BS-J01W": {date: 2026-11-30}
 "KK-DS-J01W": {date: 2026-11-30}
@@ -1751,6 +1766,7 @@
 "KKZ-DO021": {date: 2026-11-30}
 "KKZ-MO021": {date: 2026-11-30}
 "Kobold": {date: 2026-11-30}
+"KQJCMB11LM": {date: 2026-12-04}
 "KRC-103": {date: 2026-11-30}
 "KS-SM001": {date: 2026-11-30}
 "L13Z": {date: 2026-11-29}
@@ -1771,6 +1787,7 @@
 "LDSENK02S": {date: 2026-11-30}
 "LDSENK10": {date: 2026-11-30}
 "Ledron-YK-16-Mod": {date: 2026-11-30}
+"LGYCDD01LM": {date: 2026-12-04}
 "LH-32ZB": {date: 2026-11-30}
 "LH-990F": {date: 2026-11-30}
 "LH-990ZB": {date: 2026-11-30}
@@ -1812,8 +1829,10 @@
 "MB60L-ZG-ZT-TY": {date: 2026-11-30}
 "MC-02": {date: 2026-11-30}
 "MC-z": {date: 2026-11-30}
+"MCCGQ01LM": {date: 2026-12-04}
 "MCCGQ11LM": {date: 2026-11-29}
 "MCCGQ12LM": {date: 2026-11-29}
+"MCCGQ13LM": {date: 2026-12-04}
 "MCCGQ14LM": {date: 2026-11-29}
 "MCLH-02": {date: 2026-11-30}
 "MCLH-04": {date: 2026-11-30}
@@ -2158,6 +2177,7 @@
 "RSL 110": {date: 2026-11-30}
 "RSL 115": {date: 2026-11-30}
 "RT_ZCZ03Z": {date: 2026-11-30}
+"RTCGQ01LM": {date: 2026-12-04}
 "RTCGQ11LM": {date: 2026-11-29}
 "RTCGQ12LM": {date: 2026-11-29}
 "RTCGQ13LM": {date: 2026-11-29}
@@ -2246,6 +2266,7 @@
 "SIN-4-RS-20_LEX": {date: 2026-11-30}
 "SISWD11-ZB": {date: 2026-11-30}
 "SJCGQ11LM": {date: 2026-11-29}
+"SJCGQ12LM": {date: 2026-12-04}
 "SJCGQ12LM-ES": {date: 2026-11-29}
 "SJCGQ13LM": {date: 2026-11-29}
 "SKHMP30-I1": {date: 2026-11-30}
@@ -2374,6 +2395,10 @@
 "SSM-U02": {date: 2026-11-29}
 "SSS401ZB": {date: 2026-11-30}
 "SSW03G": {date: 2026-11-30}
+"SSWQD02LM": {date: 2026-12-04}
+"SSWQD03LM": {date: 2026-12-04}
+"SSWQD22LM": {date: 2026-12-04}
+"SSWQDYH02": {date: 2026-12-04}
 "ST 110": {date: 2026-11-30}
 "ST20": {date: 2026-11-30}
 "ST21": {date: 2026-11-30}
@@ -2419,11 +2444,14 @@
 "SZT211_AW-P1": {date: 2026-11-30}
 "SZW08": {date: 2026-11-30}
 "T-TWAV-60W-PSR": {date: 2026-11-30}
+"T2_E27": {date: 2026-12-04}
+"T2_E27_CCT": {date: 2026-12-04}
 "TB25": {date: 2026-11-30}
 "TCI - Mini ZLL I": {date: 2026-11-30}
 "TCL-1-ZB-S": {date: 2026-11-30}
 "TCL-3-ZB-S": {date: 2026-11-30}
 "TCUR218W-V1": {date: 2026-11-30}
+"TDL01LM": {date: 2026-12-04}
 "TE-1Z": {date: 2026-11-30}
 "teelicht": {date: 2026-11-30}
 "TERNCY-DC01": {date: 2026-11-30}
@@ -2667,6 +2695,7 @@
 "VES-ZB-WAL-006": {date: 2026-11-30}
 "VES-ZB-WAL-011": {date: 2026-11-30}
 "VM-Zigbee-S02-0-10V": {date: 2026-11-30}
+"VOCKQJK11LM": {date: 2026-12-04}
 "VR-X701U": {date: 2026-11-30}
 "WDE002906/MEG5001-0300": {date: 2026-11-30}
 "WF4C_WF6C": {date: 2026-11-30}
@@ -2694,6 +2723,7 @@
 "WS-K02E": {date: 2026-11-29}
 "WS-K03E": {date: 2026-11-29}
 "WS-K04E": {date: 2026-11-29}
+"WS-K05E": {date: 2026-12-04}
 "WS-K07E": {date: 2026-11-29}
 "WS-K08E": {date: 2026-11-29}
 "WS-USC01": {date: 2026-11-29}
@@ -2701,6 +2731,7 @@
 "WS-USC03": {date: 2026-11-29}
 "WS-USC04": {date: 2026-11-29}
 "WSD005": {date: 2026-11-30}
+"WSDCGQ01LM": {date: 2026-12-04}
 "WSDCGQ11LM": {date: 2026-11-29}
 "WSDCGQ12LM": {date: 2026-11-29}
 "WSER40": {date: 2026-11-30}
@@ -2708,6 +2739,7 @@
 "WXCJKG11LM": {date: 2026-11-29}
 "WXCJKG12LM": {date: 2026-11-29}
 "WXCJKG13LM": {date: 2026-11-29}
+"WXKG01LM": {date: 2026-12-04}
 "WXKG02LM_rev1": {date: 2026-11-29}
 "WXKG02LM_rev2": {date: 2026-11-29}
 "WXKG03LM_rev1": {date: 2026-11-29}
@@ -2731,6 +2763,9 @@
 "X2SK11": {date: 2026-11-30}
 "X701A": {date: 2026-11-30}
 "X7726": {date: 2026-11-30}
+"XDD11LM": {date: 2026-12-04}
+"XDD12LM": {date: 2026-12-04}
+"XDD13LM": {date: 2026-12-04}
 "XF-EU-S100-1-M": {date: 2026-11-30}
 "XHS1-UE": {date: 2026-11-30}
 "XY12S-15": {date: 2026-11-30}
@@ -2900,9 +2935,21 @@
 "ZN231392": {date: 2026-11-30}
 "ZN2S-RS02E": {date: 2026-11-30}
 "ZNCJMB14LM": {date: 2026-11-29}
+"ZNCZ02LM": {date: 2026-12-04}
+"ZNCZ03LM": {date: 2026-12-04}
+"ZNCZ04LM": {date: 2026-12-04}
 "ZNCZ11LM": {date: 2026-11-30}
 "ZNCZ12LM": {date: 2026-11-29}
 "ZNCZ15LM": {date: 2026-11-29}
+"ZNDDMK11LM": {date: 2026-12-04}
+"ZNDDQDQ11LM": {date: 2026-12-04}
+"ZNDDQDQ12LM": {date: 2026-12-04}
+"ZNDDQDQ13LM": {date: 2026-12-04}
+"ZNLDP12LM": {date: 2026-12-04}
+"ZNLDP13LM": {date: 2026-12-04}
+"ZNMS11LM": {date: 2026-12-04}
+"ZNMS12LM": {date: 2026-12-04}
+"ZNMS13LM": {date: 2026-12-04}
 "ZNQBCZ11LM": {date: 2026-11-29}
 "ZNQBKG24LM": {date: 2026-11-29}
 "ZNQBKG25LM": {date: 2026-11-29}
@@ -2916,7 +2963,11 @@
 "ZNQBKG43LM": {date: 2026-11-29}
 "ZNQBKG44LM": {date: 2026-11-29}
 "ZNQBKG45LM": {date: 2026-11-29}
+"ZNTGMK11LM": {date: 2026-12-04}
+"ZNTGMK12LM": {date: 2026-12-04}
+"ZNXDD01LM": {date: 2026-12-04}
 "ZNXNKG01LM": {date: 2026-11-29}
+"ZNXNKG02LM": {date: 2026-12-04}
 "ZOT60": {date: 2026-11-30}
 "ZP-301Z": {date: 2026-11-30}
 "ZP-LZ-FR2U": {date: 2026-11-30}

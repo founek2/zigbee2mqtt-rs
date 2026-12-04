@@ -3,6 +3,7 @@
 use anyhow::{Result, anyhow};
 use serde_json::Value as Json;
 
+use crate::devices::ClusterSide;
 use crate::devices::Definition;
 use crate::herdsman::{Controller, ControllerEvent};
 
@@ -48,12 +49,14 @@ impl Controller {
         Ok(())
     }
 
-    /// [`crate::devices::Action::AttachOutputCluster`]: records an output cluster of an endpoint.
-    pub(super) fn attach_output_cluster(
+    /// [`crate::devices::Action::AttachCluster`]: records an input or output cluster of an
+    /// endpoint.
+    pub(super) fn attach_cluster(
         &self,
         ieee: &str,
         endpoint: u8,
         cluster: &str,
+        side: ClusterSide,
     ) -> Result<()> {
         let dev = self.device_snapshot(ieee)?;
         let def = self.definition_for(&dev);
@@ -64,8 +67,12 @@ impl Controller {
         self.update_device(ieee, |d| {
             if d.ep_list.contains(&endpoint) {
                 let ep = d.endpoint_mut(endpoint);
-                if !ep.out_cluster_list.contains(&id) {
-                    ep.out_cluster_list.push(id);
+                let list = match side {
+                    ClusterSide::Input => &mut ep.in_cluster_list,
+                    ClusterSide::Output => &mut ep.out_cluster_list,
+                };
+                if !list.contains(&id) {
+                    list.push(id);
                 }
             }
         });

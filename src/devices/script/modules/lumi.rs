@@ -43,6 +43,12 @@ pub(in crate::devices::script) fn lumi_module() -> Module {
     with_options(&mut m, "fz_specific", lumi::fz_specific);
     FuncRegistration::new("fz_power").set_into_module(&mut m, lumi::fz_power);
     FuncRegistration::new("fz_contact").set_into_module(&mut m, lumi::fz_contact);
+    FuncRegistration::new("fz_smoke").set_into_module(&mut m, lumi::fz_smoke);
+    FuncRegistration::new("fz_door_lock_report").set_into_module(&mut m, lumi::fz_door_lock_report);
+    FuncRegistration::new("fz_door_lock_low_battery")
+        .set_into_module(&mut m, lumi::fz_door_lock_low_battery);
+    FuncRegistration::new("fz_gas_density").set_into_module(&mut m, lumi::fz_gas_density);
+    FuncRegistration::new("fz_gas_sensitivity").set_into_module(&mut m, lumi::fz_gas_sensitivity);
     FuncRegistration::new("fz_temperature").set_into_module(&mut m, lumi::fz_temperature);
     FuncRegistration::new("fz_on_off").set_into_module(&mut m, lumi::fz_on_off);
     FuncRegistration::new("fz_action").set_into_module(&mut m, lumi::fz_action);
@@ -79,6 +85,7 @@ pub(in crate::devices::script) fn lumi_module() -> Module {
     FuncRegistration::new("occupancy_illuminance")
         .set_into_module(&mut m, lumi::occupancy_illuminance);
     FuncRegistration::new("illuminance").set_into_module(&mut m, lumi::illuminance);
+    FuncRegistration::new("fz_action_wxkg01lm").set_into_module(&mut m, lumi::fz_action_wxkg01lm);
     FuncRegistration::new("tz_detection_interval")
         .set_into_module(&mut m, lumi::tz_detection_interval);
     FuncRegistration::new("tz_motion_sensitivity")
@@ -119,9 +126,20 @@ pub(in crate::devices::script) fn lumi_module() -> Module {
         ("tz_overload_protection", lumi::tz_overload_protection),
         ("tz_socket_button_lock", lumi::tz_socket_button_lock),
         ("tz_button_switch_mode", lumi::tz_button_switch_mode),
+        ("tz_sensitivity", lumi::tz_sensitivity),
+        ("tz_dimmer_mode", lumi::tz_dimmer_mode),
+        ("tz_selftest", lumi::tz_selftest),
+        ("tz_vibration_sensitivity", lumi::tz_vibration_sensitivity),
     ] {
         FuncRegistration::new(name).set_into_module(&mut m, f);
     }
+    FuncRegistration::new("tz_detector").set_into_module(
+        &mut m,
+        |name: &str| -> RhaiResult<ToZigbee> {
+            lumi::tz_detector(name)
+                .ok_or_else(|| format!("lumi::tz_detector: unknown '{name}'").into())
+        },
+    );
     FuncRegistration::new("fz_operation_mode_basic")
         .set_into_module(&mut m, || lumi::fz_operation_mode_basic(false));
     FuncRegistration::new("tz_switch_operation_mode_basic")
@@ -132,6 +150,43 @@ pub(in crate::devices::script) fn lumi_module() -> Module {
                 .and_then(|g| g.as_bool().ok())
                 .unwrap_or(true),
         )
+    });
+    for (name, f) in [
+        (
+            "manu_specific_cluster",
+            lumi::manu_specific_cluster as fn() -> Extend,
+        ),
+        (
+            "outage_count_restore_bind_reporting",
+            lumi::outage_count_restore_bind_reporting,
+        ),
+        ("vibration_analog", lumi::vibration_analog),
+        ("p1_action", lumi::p1_action),
+        ("p1_battery", lumi::p1_battery),
+        ("p1_detection_distance", lumi::p1_detection_distance),
+        ("rgb_effect_colors", lumi::rgb_effect_colors),
+        ("rgb_effect_segments", lumi::rgb_effect_segments),
+        ("segment_colors", lumi::segment_colors),
+        ("t1m_effect", lumi::t1m_effect),
+    ] {
+        FuncRegistration::new(name).set_into_module(&mut m, f);
+    }
+    FuncRegistration::new("battery")
+        .set_into_module(&mut m, || lumi::battery(lumi::BatteryArgs::default()));
+    FuncRegistration::new("battery").set_into_module(&mut m, |args: Map| -> RhaiResult<Extend> {
+        let d = lumi::BatteryArgs::default();
+        let attribute = |key: &str, default: u32| -> RhaiResult<u32> {
+            match args.get(key) {
+                Some(v) => u32::try_from(v.as_int()?).map_err(|e| e.to_string().into()),
+                None => Ok(default),
+            }
+        };
+        Ok(lumi::battery(lumi::BatteryArgs {
+            cluster: args.get("cluster").map_or(d.cluster, ToString::to_string),
+            percentage_attribute: attribute("percentage_attribute", d.percentage_attribute)?,
+            voltage_attribute: attribute("voltage_attribute", d.voltage_attribute)?,
+            voltage_to_percentage: voltage_to_percentage(&args)?,
+        }))
     });
     FuncRegistration::new("zigbee_ota").set_into_module(&mut m, lumi::zigbee_ota);
     m

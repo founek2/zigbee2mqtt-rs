@@ -198,7 +198,7 @@ impl VoltageToPercentage {
             Self::Range(min, max) => battery_voltage_to_percentage(voltage, min, max),
             Self::Curve3V1500To2800 => {
                 let p = 235.0 - 370_000.0 / (voltage + 1.0);
-                (p.clamp(0.0, 100.0) + 0.5).floor() as i64
+                js::math_round(p.clamp(0.0, 100.0)) as i64
             }
             Self::Curve3V2100 => {
                 let v = voltage;
@@ -215,7 +215,7 @@ impl VoltageToPercentage {
                 } else {
                     100.0
                 };
-                (p + 0.5).floor() as i64
+                js::math_round(p) as i64
             }
         }
     }

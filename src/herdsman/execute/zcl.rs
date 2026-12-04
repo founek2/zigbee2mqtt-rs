@@ -116,7 +116,7 @@ impl Controller {
             .await
     }
     /// Sends one request; a read returns the values it got (by attribute name).
-    pub(super) async fn execute_zcl(
+    pub(in crate::herdsman) async fn execute_zcl(
         self: &Arc<Self>,
         ieee: &str,
         action: &ZclAction,

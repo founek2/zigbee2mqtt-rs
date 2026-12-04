@@ -120,7 +120,7 @@ impl Xy {
         reason = "float to integer conversion of converter math, saturating like JavaScript numbers"
     )]
     pub fn from_mireds(mireds: f64) -> Option<Xy> {
-        let kelvin = (1_000_000.0 / mireds + 0.5).floor();
+        let kelvin = crate::js::math_round(1_000_000.0 / mireds);
         if !(1000.0..20010.0).contains(&kelvin) {
             return None;
         }

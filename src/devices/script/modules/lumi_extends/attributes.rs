@@ -1,15 +1,8 @@
-//! `lumi::*` modern extends that are herdsman's `m.binary` / `m.enumLookup` / `m.numeric` with
-//! preset arguments (`lumiModernExtend.lumiFlipIndicatorLight`, ...): the preset map, overridden
-//! by the script's arguments, goes through the generic attribute extends.
+//! The preset arguments of the `lumi::*` attribute extends.
 
-use rhai::{FuncRegistration, Map, Module};
 use serde_json::{Value as Json, json};
 
-use crate::devices::exposes::presets;
-use crate::devices::script::RhaiResult;
-use crate::devices::script::convert::to_dyn;
-use crate::devices::script::extend_fns::attribute_extend;
-use crate::devices::{Extend, vendors::lumi::MANUFACTURER_CODE};
+use crate::devices::vendors::lumi::MANUFACTURER_CODE;
 
 /// A manuSpecificLumi attribute setting with the Lumi manufacturer code.
 fn setting(name: &str, id: u16, data_type: u8, description: &str) -> Json {
@@ -33,7 +26,7 @@ fn with(mut base: Json, extra: Json) -> Json {
 
 /// `(script name, attribute extend kind, preset arguments)`; lookups are `[name, value]` pairs
 /// because Rhai maps are sorted and the order makes the enum values.
-fn presets() -> Vec<(&'static str, &'static str, Json)> {
+pub(super) fn presets() -> Vec<(&'static str, &'static str, Json)> {
     let on_off = |on: Json, off: Json| json!({"value_on": on, "value_off": off});
     vec![
         (
@@ -214,174 +207,178 @@ fn presets() -> Vec<(&'static str, &'static str, Json)> {
             }),
         ),
     ]
+    .into_iter()
+    .chain(light_presets())
+    .chain(air_presets())
+    .collect()
 }
 
-fn build(kind: &str, preset: &Json, args: &Map) -> RhaiResult<Extend> {
-    let mut m = to_dyn(preset)
-        .try_cast::<Map>()
-        .ok_or("lumi extend: preset is not a map")?;
-    for (k, v) in args {
-        m.insert(k.clone(), v.clone());
-    }
-    attribute_extend(kind, &m)
-}
-
-fn preset(name: &str) -> (&'static str, Json) {
-    presets()
-        .into_iter()
-        .find(|(n, ..)| *n == name)
-        .map(|(_, kind, p)| (kind, p))
-        .expect("known preset")
-}
-
-/// A preset extend with some overrides (only its exposes and toZigbee are used by `on_off`).
-fn sub_extend(name: &str, overrides: Json) -> RhaiResult<Extend> {
-    let (kind, p) = preset(name);
-    let args = to_dyn(&overrides).try_cast::<Map>().unwrap_or_default();
-    build(kind, &p, &args)
-}
-
-fn flag(args: &Map, key: &str, default: bool) -> bool {
-    args.get(key)
-        .and_then(|v| v.as_bool().ok())
-        .unwrap_or(default)
-}
-
-/// `lumiOnOff(args)`: `m.onOff({powerOnBehavior: false})` plus `lumi_specific`, device temperature,
-/// power outage count, and optionally power outage memory (`"binary"` / `"enum"`), operation mode
-/// and relay lock per endpoint.
-fn on_off(args: &Map) -> RhaiResult<Extend> {
-    let endpoints = args
-        .get("endpoint_names")
-        .map(crate::devices::script::strings);
-    let mut ext = crate::devices::extends::on_off(
-        flag(args, "power_on_behavior", false),
-        flag(args, "configure_reporting", true),
-        args.get("description").map(ToString::to_string).as_deref(),
-        endpoints.clone(),
-    );
-    ext.from_zigbee
-        .push(crate::devices::vendors::lumi::fz_specific(
-            Default::default(),
-        ));
-    if flag(args, "device_temperature", true) {
-        ext.exposes.push(presets::device_temperature());
-    }
-    if flag(args, "power_outage_count", true) {
-        ext.exposes.push(presets::power_outage_count(true));
-    }
-    let mut add = |sub: Extend| {
-        ext.to_zigbee.extend(sub.to_zigbee);
-        ext.exposes.extend(sub.exposes);
-    };
-    match args
-        .get("power_outage_memory")
-        .map(ToString::to_string)
-        .as_deref()
-    {
-        Some("binary") => add(sub_extend("power_outage_memory", json!({}))?),
-        Some("enum") => add(sub_extend("power_on_behavior", json!({}))?),
-        _ => {}
-    }
-    for (key, name, all, per) in [
+/// `lumiAirQuality`, `lumiVoc` and `lumiDisplayUnit` of the TVOC monitor (named attributes of
+/// `lumi::manu_specific_cluster()`).
+fn air_presets() -> Vec<(&'static str, &'static str, Json)> {
+    vec![
         (
-            "operation_mode",
-            "operation_mode",
-            "Decoupled mode for a button",
-            "Decoupled mode for {} button",
+            "air_quality",
+            "enum_lookup",
+            json!({
+                "name": "air_quality",
+                "lookup": [["excellent", 1], ["good", 2], ["moderate", 3], ["poor", 4], ["unhealthy", 5], ["unknown", 0]],
+                "cluster": "manuSpecificLumi",
+                "attribute": "airQuality",
+                "disable_default_response": true,
+                "description": "Measured air quality",
+                "access": 5,
+            }),
         ),
         (
-            "lock_relay",
-            "lock_relay",
-            "",
-            "Locks {} relay and prevents it from operating",
+            "voc",
+            "numeric",
+            json!({
+                "name": "voc",
+                "cluster": "genAnalogInput",
+                "attribute": "presentValue",
+                "reporting": {"min": "10_SECONDS", "max": "1_HOUR", "change": 5},
+                "description": "Measured VOC value",
+                "unit": "ppb",
+                "access": 5,
+            }),
         ),
-    ] {
-        if !flag(args, key, false) {
-            continue;
-        }
-        match &endpoints {
-            Some(eps) => {
-                for ep in eps {
-                    let description = per.replace("{}", ep);
-                    add(sub_extend(
-                        name,
-                        json!({"description": description, "endpoint_name": ep}),
-                    )?);
-                }
-            }
-            None if all.is_empty() => add(sub_extend(name, json!({}))?),
-            None => add(sub_extend(name, json!({"description": all}))?),
-        }
-    }
-    Ok(ext)
+        (
+            "display_unit",
+            "enum_lookup",
+            json!({
+                "name": "display_unit",
+                "lookup": [["mgm3_celsius", 0x00], ["ppb_celsius", 0x01], ["mgm3_fahrenheit", 0x10], ["ppb_fahrenheit", 0x11]],
+                "cluster": "manuSpecificLumi",
+                "attribute": "displayUnit",
+                "disable_default_response": true,
+                "description": "Units to show on the display",
+                "entity_category": "config",
+            }),
+        ),
+    ]
 }
 
-/// `lumiAction(args)`: `m.actionEnumLookup` on genMultistateInput `presentValue`, `{single: 1}`.
-fn action(args: &Map) -> RhaiResult<Extend> {
-    let defaults = json!({
-        "action_lookup": [["single", 1]],
-        "cluster": "genMultistateInput",
-        "attribute": "presentValue",
-    });
-    let mut m = to_dyn(&defaults).try_cast::<Map>().unwrap_or_default();
-    for (k, v) in args {
-        m.insert(k.clone(), v.clone());
-    }
-    crate::devices::script::extend_fns::action_enum_lookup(&m)
+/// A genLevelCtrl transition time in 1/10 s (`lumiOffOnDuration` / `lumiOnOffDuration`).
+fn duration(name: &str, id: u16, description: &str) -> Json {
+    json!({
+        "name": name,
+        "cluster": "genLevelCtrl",
+        "attribute": {"id": id, "type": 0x21},
+        "description": description,
+        "unit": "s",
+        "value_min": 0,
+        "value_max": 10,
+        "value_step": 0.5,
+        "scale": 10,
+        "access": 7,
+        "entity_category": "config",
+    })
 }
 
-/// `lumiElectricityMeter({energy, voltage, current})`: the exposes, and the Lumi attributes of
-/// manuSpecificLumi.
-fn electricity_meter(args: &Map) -> Extend {
-    let mut exposes = vec![];
-    if flag(args, "energy", true) {
-        exposes.push(presets::energy());
-    }
-    if flag(args, "voltage", true) {
-        exposes.push(presets::voltage());
-    }
-    if flag(args, "current", true) {
-        exposes.push(presets::current());
-    }
-    Extend {
-        exposes,
-        from_zigbee: vec![crate::devices::vendors::lumi::fz_specific(
-            Default::default(),
-        )],
-        ..Default::default()
-    }
+/// The light tuning numerics of `lumiModernExtend` (`lumiDimmingRangeMin`, ...).
+fn light_presets() -> Vec<(&'static str, &'static str, Json)> {
+    let range = |min: i64, max: i64, step: f64| json!({"value_min": min, "value_max": max, "value_step": step});
+    let percent = |min: i64, max: i64| with(range(min, max, 1.0), json!({"unit": "%"}));
+    vec![
+        (
+            "dimming_range_min",
+            "numeric",
+            with(
+                setting(
+                    "dimming_range_minimum",
+                    0x0515,
+                    0x20,
+                    "Minimum allowed dimming value",
+                ),
+                percent(1, 99),
+            ),
+        ),
+        (
+            "dimming_range_max",
+            "numeric",
+            with(
+                setting(
+                    "dimming_range_maximum",
+                    0x0516,
+                    0x20,
+                    "Maximum allowed dimming value",
+                ),
+                percent(2, 100),
+            ),
+        ),
+        (
+            "off_on_duration",
+            "numeric",
+            duration(
+                "off_on_duration",
+                0x0012,
+                "Duration for light to gradually brighten when turning on",
+            ),
+        ),
+        (
+            "on_off_duration",
+            "numeric",
+            duration(
+                "on_off_duration",
+                0x0013,
+                "Duration for light to gradually dim when turning off",
+            ),
+        ),
+        (
+            "transition_curve_curvature",
+            "numeric",
+            with(
+                setting(
+                    "transition_curve_curvature",
+                    0x0528,
+                    0x39,
+                    "Transition curve shape: 0.2-1 (fast to slow), 1 (uniform), 1-6 (slow to fast)",
+                ),
+                json!({"value_min": 0.2, "value_max": 6, "value_step": 0.01}),
+            ),
+        ),
+        (
+            "transition_initial_brightness",
+            "numeric",
+            with(
+                setting(
+                    "transition_initial_brightness",
+                    0x052c,
+                    0x20,
+                    "Starting brightness level when light turns on before transition",
+                ),
+                percent(0, 50),
+            ),
+        ),
+        // `lumiRGBEffect(lookup)`: the script gives the lookup
+        (
+            "rgb_effect",
+            "enum_lookup",
+            rgb_effect_setting("effect", 0x051f, 0x23, "RGB dynamic effect type"),
+        ),
+        (
+            "rgb_effect_speed",
+            "numeric",
+            with(
+                rgb_effect_setting(
+                    "effect_speed",
+                    0x0520,
+                    0x20,
+                    "RGB dynamic effect speed (0-100%, 0 when no effect is active)",
+                ),
+                percent(0, 100),
+            ),
+        ),
+    ]
 }
 
-/// Registers `lumi::<name>()` and `lumi::<name>(#{ overrides })` for every preset.
-pub(super) fn register(m: &mut Module) {
-    for (name, kind, preset) in presets() {
-        let p = preset.clone();
-        FuncRegistration::new(name).set_into_module(m, move || build(kind, &p, &Map::new()));
-        FuncRegistration::new(name)
-            .set_into_module(m, move |args: Map| build(kind, &preset, &args));
+/// An RGB effect setting: no entity category, writes without a default response.
+fn rgb_effect_setting(name: &str, id: u16, data_type: u8, description: &str) -> Json {
+    let mut s = setting(name, id, data_type, description);
+    if let Some(o) = s.as_object_mut() {
+        o.remove("entity_category");
+        o.insert("disable_default_response".into(), json!(true));
     }
-    FuncRegistration::new("electricity_meter")
-        .set_into_module(m, || electricity_meter(&Map::new()));
-    FuncRegistration::new("electricity_meter")
-        .set_into_module(m, |args: Map| electricity_meter(&args));
-    FuncRegistration::new("on_off").set_into_module(m, || on_off(&Map::new()));
-    FuncRegistration::new("on_off").set_into_module(m, |args: Map| on_off(&args));
-    FuncRegistration::new("action").set_into_module(m, || action(&Map::new()));
-    FuncRegistration::new("action").set_into_module(m, |args: Map| action(&args));
-    // `lumiSetEventMode()`: "event" mode on endpoint 1, also where it is not supported
-    FuncRegistration::new("set_event_mode").set_into_module(m, || -> Extend {
-        Extend {
-            configure: vec![crate::devices::Action::Zcl(
-                crate::devices::ZclAction::write(
-                    "manuSpecificLumi",
-                    vec![("mode".into(), None, json!(1))],
-                )
-                .endpoint(1)
-                .manufacturer(MANUFACTURER_CODE)
-                .disable_response(true),
-            )],
-            ..Default::default()
-        }
-    });
+    s
 }

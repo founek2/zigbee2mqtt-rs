@@ -27,6 +27,14 @@ pub(super) fn register_basic(engine: &mut Engine) {
         }
         ext
     });
+    // `...m.light(..).fromZigbee` / `.toZigbee`: an extend's converters without its exposes,
+    // options or configure steps
+    engine.register_fn("converters", |ext: Extend| Extend {
+        from_zigbee: ext.from_zigbee,
+        to_zigbee: ext.to_zigbee,
+        responders: ext.responders,
+        ..Default::default()
+    });
     engine.register_fn("identify", || extends::identify(false));
     engine.register_fn("identify", |m: Map| {
         extends::identify(flag(&m, "is_sleepy", false))
