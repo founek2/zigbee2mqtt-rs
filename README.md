@@ -8,6 +8,8 @@ The main concern when porting Z2M to Rust is losing the power of dynamic device 
 ## How to use it
 Just replace docker image `koenkk/zigbee2mqtt` with `docker-registry.iotdomu.cz/founek2/zigbee2mqtt-rs:latest`. Or you install it directly via `cargo install zigbee2mqtt-rs`. 
 
+> It should work out of box, but be sure to always backup your data just in case.
+
 ## Supported coordinators
 - EmberZNet, fw 7.4.x or newer (EZSP v13+), e.g. Sonoff ZBDongle-E: `serial.adapter: ember` (the default),
   software flow control. Tested on hardware with EmberZNet 7.4.1 (EZSP v13) and 8.0.2 (EZSP v14).
