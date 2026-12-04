@@ -234,7 +234,7 @@ impl Controller {
     }
 
     pub fn definition_for(&self, dev: &DeviceRecord) -> Option<Arc<Definition>> {
-        if dev.is_coordinator() || !dev.is_interviewed() {
+        if dev.is_coordinator() || !dev.has_definition() {
             return None;
         }
         self.registry.find_or_generate(dev)

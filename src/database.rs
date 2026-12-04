@@ -238,6 +238,18 @@ impl DeviceRecord {
         self.interview_state() == InterviewState::Successful
     }
 
+    /// The device has a definition: zigbee2mqtt's `Device.interviewed` (interview successful or
+    /// failed: a failed re-interview, e.g. of a sleeping device after an OTA update, keeps the
+    /// device working), and during a re-interview the definition zigbee2mqtt keeps from the
+    /// previous successful one.
+    pub fn has_definition(&self) -> bool {
+        match self.interview_state() {
+            InterviewState::Successful | InterviewState::Failed => true,
+            InterviewState::InProgress => self.interview_completed,
+            InterviewState::Pending => false,
+        }
+    }
+
     /// herdsman `firmwareSupportFeaturesVersion(version, higher ? "higher" : "lower", {modelID})`:
     /// the firmware (`softwareBuildID`) is at least / below `version`. Missing firmware or another
     /// model is unsupported.
@@ -505,6 +517,24 @@ mod tests {
     use super::*;
 
     const LINE: &str = r#"{"id":2,"type":"EndDevice","ieeeAddr":"0x00124b0012345678","nwkAddr":12345,"manufId":4742,"manufName":"eWeLink","powerSource":"Battery","modelId":"DS01","epList":[1],"endpoints":{"1":{"profId":260,"epId":1,"devId":1026,"inClusterList":[0,3,1280,1],"outClusterList":[3],"clusters":{"genBasic":{"attributes":{"modelId":"DS01"}}},"binds":[],"configuredReportings":[],"meta":{}}},"appVersion":0,"stackVersion":0,"hwVersion":1,"dateCode":"20201026","swBuildId":"2.0","zclVersion":1,"interviewCompleted":true,"interviewState":"SUCCESSFUL","meta":{"configured":332242049},"lastSeen":1700000000000,"checkinInterval":null,"futureField":42}"#;
+
+    /// zigbee2mqtt `Device.interviewed`: a failed (re-)interview keeps the definition, e.g. a
+    /// sleeping sensor not answering the re-interview after an OTA update.
+    #[test]
+    fn definition_after_failed_interview() {
+        let dev = |state, completed| DeviceRecord {
+            interview_state: Some(state),
+            interview_completed: completed,
+            ..Default::default()
+        };
+        assert!(dev(InterviewState::Successful, true).has_definition());
+        assert!(dev(InterviewState::Failed, false).has_definition());
+        // a re-interview keeps the definition of the previous successful one
+        assert!(dev(InterviewState::InProgress, true).has_definition());
+        assert!(!dev(InterviewState::InProgress, false).has_definition());
+        assert!(!dev(InterviewState::Pending, false).has_definition());
+        assert!(!dev(InterviewState::Failed, false).is_interviewed());
+    }
 
     #[test]
     fn groups_roundtrip() {
