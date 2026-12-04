@@ -356,7 +356,7 @@ impl Controller {
                 ieee: ieee.to_string(),
             });
         } else if announce {
-            tracing::info!("Device '{name}' announced itself");
+            tracing::debug!("Device '{name}' announced itself");
         }
         if is_new {
             self.run_on_event(ieee, DeviceEvent::Joined);
