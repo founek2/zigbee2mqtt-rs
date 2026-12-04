@@ -28,7 +28,7 @@ def hc_definition(model, model_id, manufacturer):
     return json.loads(out.stdout)
 
 
-def rhai_definition(model, model_id, manufacturer, devices_dir, app_version=None):
+def rhai_definition(model, model_id, manufacturer, devices_dir, app_version=None, sw_build_id=None):
     # --model: found by model when no device matches (fingerprints with endpoints); the scripts
     # are read from the devices directory (default: devices/ of this repository)
     root = os.path.abspath(os.path.join(HERE, "..", "..", "..", ".."))
@@ -39,6 +39,8 @@ def rhai_definition(model, model_id, manufacturer, devices_dir, app_version=None
         cmd += ["--manufacturer", manufacturer]
     if app_version is not None:
         cmd += ["--app-version", str(app_version)]
+    if sw_build_id is not None:
+        cmd += ["--sw-build-id", sw_build_id]
     out = subprocess.run(cmd, capture_output=True, text=True, cwd=root)
     for line in out.stdout.splitlines():
         result = json.loads(line)
@@ -74,6 +76,7 @@ def main():
     p.add_argument("--model-id")
     p.add_argument("--manufacturer")
     p.add_argument("--app-version", type=int, help="applicationVersion of the device (fingerprints matching on it)")
+    p.add_argument("--sw-build-id", help="softwareBuildID of the device (fingerprints matching on it)")
     p.add_argument("--dir", help="devices directory with the script (default: devices/)")
     a = p.parse_args()
 
@@ -88,10 +91,14 @@ def main():
         or (hc.get("base_zigbee_model") or [None])[0]
         or base_fp.get("modelID")
     )
-    manufacturer = a.manufacturer or fp.get("manufacturerName") or base_fp.get("manufacturerName")
+    # a fingerprint's manufacturer only belongs to its own modelID: CK-BL702-ROUTER-01(7018) matched
+    # by its zigbee model must not get the manufacturer of a white label fingerprint
+    manufacturer = a.manufacturer or next(
+        (f["manufacturerName"] for f in (fp, base_fp)
+         if f.get("manufacturerName") and f.get("modelID") in (None, model_id)), None)
     if not model_id:
         sys.exit("no modelID known for this definition, pass --model-id")
-    rhai = rhai_definition(a.model, model_id, manufacturer, a.dir, a.app_version)
+    rhai = rhai_definition(a.model, model_id, manufacturer, a.dir, a.app_version, a.sw_build_id)
 
     problems = []
     for key in ["model", "vendor", "description"]:

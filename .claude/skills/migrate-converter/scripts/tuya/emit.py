@@ -720,7 +720,11 @@ def extend(e):
         return [f"device_endpoints(#{{ endpoints: {endpoints_list(a['endpoints'])}{extra} }})"]
     if n == "m.identify":
         a = args[0] if args else {}
-        return ["identify(#{ is_sleepy: true })" if a.get("isSleepy") else "identify()"]
+        if set(a) - {"isSleepy", "endpointNames"}:
+            raise Unsupported("identify args")
+        parts = (["is_sleepy: true"] if a.get("isSleepy") else []) + (
+            [f"endpoint_names: {json.dumps(a['endpointNames'])}"] if a.get("endpointNames") else [])
+        return ["identify(#{ " + ", ".join(parts) + " })" if parts else "identify()"]
     if n == "m.forcePowerSource":
         return [f"force_power_source({q(args[0]['powerSource'])})"]
     if n == "m.onOff":
@@ -741,15 +745,23 @@ def extend(e):
 
 
 # --- configure ----------------------------------------------------------------------------------
+def statement_end(s, start):
+    """The index after the `;` ending the statement at `start` (unparsed: the definition is skipped)."""
+    end = s.find(";", start)
+    if end < 0:
+        raise Unsupported(f"configure: no statement end in {re.sub(r'\s+', ' ', s[start:start + 60])!r}")
+    return end + 1
+
+
 def reporting_helpers():
     """herdsman's lib/reporting.js helpers `payload(attr, min, max, change)` + configureReporting
-    (+ a read), for the attributes our cluster table knows: name -> (cluster, attr, min, max,
-    change, read)."""
+    (+ a read), for the attributes our cluster table (herdsman's, `herdsman_clusters.json`)
+    knows: name -> (cluster, attr, min, max, change, read)."""
     pkg = os.path.join(os.environ.get("NODE_PATH", ""), "zigbee-herdsman-converters")
     src = open(os.path.join(pkg, "dist/lib/reporting.js")).read()
-    table = open(os.path.join(ROOT, "src/protocol/zcl/clusters.rs")).read()
-    known = {m.group(1): set(re.findall(r'"(\w+)"', m.group(2) or ""))
-             for m in re.finditer(r'name: "(\w+)",\s*attributes: (?:attrs!\[(.*?)\]|&\[\])', table, re.S)}
+    with open(os.path.join(ROOT, "src/protocol/zcl/herdsman_clusters.json")) as f:
+        clusters = json.load(f)["clusters"]
+    known = {name: set(c.get("attributes", {})) for name, c in clusters.items()}
     rep = {"HOUR": 3600, "MAX": 65000, "MINUTE": 60, "MINUTES_5": 300, "MINUTES_10": 600, "MINUTES_15": 900,
            "MINUTES_30": 1800, "SECONDS_10": 10, "SECONDS_5": 5}
     out = {}
@@ -761,6 +773,10 @@ def reporting_helpers():
         val = lambda v: rep[v.split(".")[-1]] if "repInterval" in v else ("()" if v == "null" else int(v))
         if attr in known.get(cluster, set()):
             out[name] = (cluster, attr, val(mn), val(mx), val(ch), read)
+    if not out:
+        # the cluster table or reporting.js changed format: fail instead of skipping every
+        # definition with a reporting.* call in its configure
+        sys.exit("emit.py: no reporting helpers found (cluster table / reporting.js format changed?)")
     return out
 
 
@@ -856,16 +872,16 @@ class Configure:
                 continue
             m = re.match(r"if \(device\.getEndpoint\((\d+)\)\) ?", rest)
             if m:
-                stmt_end = rest.index(";", m.end()) + 1
+                stmt_end = statement_end(rest, m.end())
                 sub = Configure()
                 sub.stmts(rest[m.end():stmt_end], env, optional)
                 self.lines.append(f"zcl::for_endpoints([{m.group(1)}], [{', '.join(sub.lines)}])")
                 i += stmt_end
                 continue
-            end = rest.index(";") + 1
+            end = statement_end(rest, 0)
             # object literals spanning lines
             while rest[:end].count("{") > rest[:end].count("}"):
-                end = rest.index(";", end) + 1
+                end = statement_end(rest, end)
             self.statement(re.sub(r"\s+", " ", rest[:end - 1]).strip(), env, optional)
             i += end
 
@@ -1053,8 +1069,11 @@ def emit(d):
             exts.append(datapoints)
     polls = [x[len("__POLL__"):] for x in exts if x.startswith("__POLL__")]
     exts = [x for x in exts if not x.startswith("__POLL__")]
-    # tuya.fz.datapoints / tz.datapoints: the datapoints extend (both converters) at fz's place
-    fz = [x for x in (datapoints if n == "tuya.fz.datapoints" else conv(n, FZ) for n in d["from_zigbee"]) if x]
+    # tuya.fz.datapoints / tz.datapoints: the datapoints extend (an extend, so in `extend`; without
+    # its toZigbee when the definition only lists tuya.fz.datapoints)
+    if datapoints and "tuya.fz.datapoints" in d["from_zigbee"]:
+        exts.append(datapoints if "tuya.tz.datapoints" in d["to_zigbee"] else f"without_to_zigbee({datapoints})")
+    fz = [x for x in (conv(n, FZ) for n in d["from_zigbee"] if n != "tuya.fz.datapoints") if x]
     tz = [conv(n, TZ) for n in d["to_zigbee"] if n != "tuya.tz.datapoints"]
     keys = {"coverInverted": "cover_inverted", "coverStateFromTilt": "state_from_tilt",
             "coverPositionTiltDisableReport": "disable_report"}
@@ -1100,7 +1119,8 @@ def emit(d):
     if d["white_label"]:
         L.append("    white_label: [")
         for w in d["white_label"]:
-            parts = [f"vendor: {q(w['vendor'])}", f"model: {q(w['model'])}"]
+            # findByDevice: `vendor: match.vendor ?? definition.vendor`
+            parts = [f"vendor: {q(w.get('vendor', d['vendor']))}", f"model: {q(w['model'])}"]
             if w.get("description"):
                 parts.append(f"description: {q(w['description'])}")
             if w.get("fingerprint"):

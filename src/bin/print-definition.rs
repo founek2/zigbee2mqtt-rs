@@ -15,6 +15,7 @@ Prints {\"model_id\", \"definition\"} (or {\"model_id\", \"error\"}) per model I
 Options:
   --manufacturer NAME   manufacturerName of the device (fingerprints)
   --app-version N       applicationVersion of the device (fingerprints)
+  --sw-build-id ID      softwareBuildID of the device (fingerprints)
   --model MODEL         definition to use when no device matches (fingerprints with endpoints)
   --devices DIR         *.rhai definitions below DIR instead of the ones built into the binary
   --docs                regenerate the device table of docs/devices.md (run in the repository
@@ -33,6 +34,7 @@ fn parse(args: &[String]) -> Result<(PrintOptions, Vec<String>), String> {
                 options.app_version =
                     Some(v.parse().map_err(|_| format!("bad --app-version {v}"))?);
             }
+            "--sw-build-id" => options.sw_build_id = Some(value(a)?),
             "--model" => options.model = Some(value(a)?),
             "--devices" => options.devices = Some(value(a)?.into()),
             o if o.starts_with("--") => return Err(format!("unknown option {o}")),

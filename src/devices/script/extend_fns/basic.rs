@@ -35,9 +35,9 @@ pub(super) fn register_basic(engine: &mut Engine) {
         responders: ext.responders,
         ..Default::default()
     });
-    engine.register_fn("identify", || extends::identify(false));
+    engine.register_fn("identify", || extends::identify(false, None));
     engine.register_fn("identify", |m: Map| {
-        extends::identify(flag(&m, "is_sleepy", false))
+        extends::identify(flag(&m, "is_sleepy", false), endpoint_names(&m))
     });
     engine.register_fn("bind_cluster", |c: &str| extends::bind_cluster(c));
     // m.bindCluster({cluster, clusterType, endpointNames}): binds on the named endpoints, else on
@@ -70,6 +70,12 @@ pub(super) fn register_basic(engine: &mut Engine) {
     // an extend without its fromZigbee converters (herdsman `fzConvert: () => {}`)
     engine.register_fn("without_from_zigbee", |mut e: Extend| {
         e.from_zigbee.clear();
+        e
+    });
+    // an extend without its toZigbee converters (`fromZigbee: [tuya.fz.datapoints]` without
+    // `tuya.tz.datapoints`)
+    engine.register_fn("without_to_zigbee", |mut e: Extend| {
+        e.to_zigbee.clear();
         e
     });
     // m.illuminance({reporting}): default reporting 10 s / 1 h / 5

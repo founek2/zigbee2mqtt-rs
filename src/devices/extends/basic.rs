@@ -118,12 +118,12 @@ pub fn bind_cluster(cluster: &str) -> Extend {
     }
 }
 
-/// `m.identify()`
+/// `m.identify({isSleepy, endpointNames})`
 #[expect(
     clippy::cast_possible_truncation,
     reason = "float to integer conversion of converter math, saturating like JavaScript numbers"
 )]
-pub fn identify(is_sleepy: bool) -> Extend {
+pub fn identify(is_sleepy: bool, endpoint_names: Option<Vec<String>>) -> Extend {
     let description = if is_sleepy {
         "Initiate device identification. This device is asleep by default.You may need to wake it up first before sending the identify command."
     } else {
@@ -132,12 +132,13 @@ pub fn identify(is_sleepy: bool) -> Extend {
     let expose = Expose::enumeration("identify", access::SET, vec![json!("identify")])
         .with_description(description)
         .with_category("config");
+    let exposes = expose_endpoints(expose, endpoint_names.as_deref());
     let timeout = Expose::numeric("identify_timeout", access::SET)
         .with_description("Sets the duration of the identification procedure in seconds (i.e., how long the device would flash).The value ranges from 1 to 30 seconds (default: 3).")
         .with_value_min(json!(1))
         .with_value_max(json!(30));
     let to_zigbee = vec![ToZigbee {
-        endpoints: None,
+        endpoints: endpoint_names,
         keys: vec!["identify".into()],
         options: vec![timeout],
         set: Some(SetImpl::Native(Arc::new(|_, _, meta| {
@@ -154,7 +155,7 @@ pub fn identify(is_sleepy: bool) -> Extend {
         get: None,
     }];
     Extend {
-        exposes: vec![expose],
+        exposes,
         to_zigbee,
         ..Default::default()
     }

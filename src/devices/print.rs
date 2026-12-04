@@ -17,6 +17,8 @@ pub struct PrintOptions {
     pub manufacturer: Option<String>,
     /// `applicationVersion`, for fingerprints
     pub app_version: Option<u64>,
+    /// `softwareBuildID`, for fingerprints
+    pub sw_build_id: Option<String>,
     /// The definition to use when no device matches (fingerprints with endpoints)
     pub model: Option<String>,
     /// Scripts below this directory instead of the definitions built into the binary
@@ -44,6 +46,7 @@ pub fn print_definitions(
             model_id: Some(model_id.clone()),
             manuf_name: options.manufacturer.clone(),
             app_version: options.app_version,
+            sw_build_id: options.sw_build_id.clone(),
             ..Default::default()
         };
         // a definition matching only by fingerprint endpoints is found by its model

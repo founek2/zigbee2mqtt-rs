@@ -25,18 +25,22 @@ const hc = require("zigbee-herdsman-converters");
 const version = require(path.join(pkgDir, "package.json")).version;
 const devicesDir = path.join(pkgDir, "dist", "devices");
 
+// A definition's own model wins over a white label of the same name in any file (SR-ZG9001K8-DIM is
+// sunricher.ts's definition and a white label in nue_3a.ts / vesternet.ts).
 let found;
+let whiteLabelMatch;
 for (const file of fs.readdirSync(devicesDir).filter((f) => f.endsWith(".js") && f !== "index.js")) {
     const mod = require(path.join(devicesDir, file));
     const defs = mod.definitions ?? mod.default ?? [];
     if (!Array.isArray(defs)) continue;
     for (const def of defs) {
-        if (def.model === model) found = { def, file };
+        if (def.model === model && !found) found = { def, file };
         const wl = (def.whiteLabel ?? []).find((w) => w.model === model);
-        if (wl && !found) found = { def, file, whiteLabel: wl };
+        if (wl && !whiteLabelMatch) whiteLabelMatch = { def, file, whiteLabel: wl };
     }
     if (found) break;
 }
+found = found ?? whiteLabelMatch;
 if (!found) {
     console.error(`model '${model}' not found in zigbee-herdsman-converters ${version}`);
     process.exit(1);
