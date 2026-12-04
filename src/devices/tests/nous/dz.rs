@@ -9,8 +9,13 @@ fn nous_dz_definition_matches_zigbee2mqtt() {
         .find(Some("TS011F"), Some("_TZ3000_2iiimqs9"))
         .expect("DZ matched");
     assert_eq!((def.model.as_str(), def.vendor.as_str()), ("DZ", "Nous"));
-    // other TS011F plugs are not this definition
-    assert!(reg.find(Some("TS011F"), Some("_TZ3000_other")).is_none());
+    // other TS011F plugs are TS011F_plug_1 (by its zigbee model), like in zigbee2mqtt
+    assert_eq!(
+        reg.find(Some("TS011F"), Some("_TZ3000_other"))
+            .expect("TS011F_plug_1")
+            .model,
+        "TS011F_plug_1"
+    );
     let payload = def.payload(None);
     assert_eq!(
         names(&payload["exposes"]),

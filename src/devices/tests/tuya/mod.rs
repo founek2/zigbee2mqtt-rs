@@ -2,7 +2,9 @@
 
 mod base;
 mod converters;
+mod covers;
 mod lights;
+mod matching;
 mod sensors;
 
 use super::*;

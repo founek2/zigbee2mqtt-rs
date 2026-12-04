@@ -128,6 +128,11 @@ impl EndpointRecord {
     }
 
     /// Records a binding, or forgets it with `unbind`.
+    /// `endpoint.binds.some((b) => b.cluster.ID === cluster)`: bound to any target.
+    pub fn is_bound(&self, cluster: u16) -> bool {
+        self.binds.iter().any(|b| b.cluster == cluster)
+    }
+
     pub fn record_bind(&mut self, record: BindRecord, unbind: bool) {
         self.binds.retain(|b| *b != record);
         if !unbind {
@@ -585,6 +590,8 @@ mod tests {
         let record: EndpointRecord = serde_json::from_value(ep.clone()).unwrap();
         assert_eq!(record.binds.len(), 2, "the odd entry is dropped");
         assert_eq!(record.binds[1].target, BindTarget::Group { id: 901 });
+        assert!(record.is_bound(6) && record.is_bound(8), "any target");
+        assert!(!record.is_bound(0x20));
         assert_eq!(record.configured_reportings[0].max, 300);
         let out = serde_json::to_value(&record).unwrap();
         assert_eq!(out["binds"][0], ep["binds"][0]);

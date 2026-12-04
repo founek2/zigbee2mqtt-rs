@@ -2764,6 +2764,7 @@ hardware verification per model): edit that file and run
 | Tuya [TS0013](https://www.zigbee2mqtt.io/devices/TS0013.html) — Smart light switch - 3 gang without neutral wire | ✅ | no | 2026-11-30 |
 | Tuya [TS0013_switch_module](https://www.zigbee2mqtt.io/devices/TS0013_switch_module.html) — 3 gang switch module - (without neutral) | ✅ | no | 2026-11-30 |
 | Tuya [TS0014](https://www.zigbee2mqtt.io/devices/TS0014.html) — Smart light switch - 4 gang without neutral wire | ✅ | no | 2026-11-30 |
+| Tuya [TS0041](https://www.zigbee2mqtt.io/devices/TS0041.html) — Wireless switch with 1 button | ✅ | no | 2026-12-04 |
 | Tuya [TS0049](https://www.zigbee2mqtt.io/devices/TS0049.html) — Water valve | ✅ | no | 2026-11-30 |
 | Tuya [TS0052](https://www.zigbee2mqtt.io/devices/TS0052.html) — Zigbee dimmer module 1 channel | ✅ | no | 2026-11-30 |
 | Tuya [TS0052_2](https://www.zigbee2mqtt.io/devices/TS0052_2.html) — Zigbee dimmer module 2 channel | ✅ | no | 2026-11-30 |
@@ -2782,6 +2783,7 @@ hardware verification per model): edit that file and run
 | Tuya [TS011F_5](https://www.zigbee2mqtt.io/devices/TS011F_5.html) — Power strip 5 gang | ✅ | no | 2026-11-30 |
 | Tuya [TS011F_din_smart_relay](https://www.zigbee2mqtt.io/devices/TS011F_din_smart_relay.html) — Din smart relay (with power monitoring) | ✅ | no | 2026-11-30 |
 | Tuya [TS011F_din_smart_relay_polling](https://www.zigbee2mqtt.io/devices/TS011F_din_smart_relay_polling.html) — Din smart relay (with power monitoring via polling) | ✅ | no | 2026-11-30 |
+| Tuya [TS011F_plug_1](https://www.zigbee2mqtt.io/devices/TS011F_plug_1.html) — Smart plug (with power monitoring) | ✅ | no | 2026-12-04 |
 | Tuya [TS011F_plug_2](https://www.zigbee2mqtt.io/devices/TS011F_plug_2.html) — Smart plug (without power monitoring) | ✅ | no | 2026-11-30 |
 | Tuya [TS011F_plug_3](https://www.zigbee2mqtt.io/devices/TS011F_plug_3.html) — Smart plug (with power monitoring by polling) | ✅ | no | 2026-11-30 |
 | Tuya [TS011F_quad_power1](https://www.zigbee2mqtt.io/devices/TS011F_quad_power1.html) — Switch with 4 gangs | ✅ | no | 2026-11-30 |
@@ -2790,13 +2792,17 @@ hardware verification per model): edit that file and run
 | Tuya [TS011F_wall_outlet](https://www.zigbee2mqtt.io/devices/TS011F_wall_outlet.html) — In-wall outlet | ✅ | no | 2026-11-30 |
 | Tuya [TS0121_plug](https://www.zigbee2mqtt.io/devices/TS0121_plug.html) — 10A UK or 16A EU smart plug | ✅ | no | 2026-11-30 |
 | Tuya [TS0201-z](https://www.zigbee2mqtt.io/devices/TS0201-z.html) — Temperature & Humidity Sensor (pvvx/ZigbeeTLc) | ✅ | no | 2026-11-30 |
+| Tuya [TS0202](https://www.zigbee2mqtt.io/devices/TS0202.html) — Motion sensor | ✅ | no | 2026-12-04 |
 | Tuya [TS0202_1](https://www.zigbee2mqtt.io/devices/TS0202_1.html) — Motion sensor | ✅ | no | 2026-11-30 |
 | Tuya [TS0202_2](https://www.zigbee2mqtt.io/devices/TS0202_2.html) — Motion sensor with scene switch | ✅ | no | 2026-11-30 |
 | Tuya [TS0202_3](https://www.zigbee2mqtt.io/devices/TS0202_3.html) — Motion detector with illuminance | ✅ | no | 2026-11-30 |
+| Tuya [TS0203](https://www.zigbee2mqtt.io/devices/TS0203.html) — Door/window sensor | ✅ | no | 2026-12-04 |
 | Tuya [TS0203_1](https://www.zigbee2mqtt.io/devices/TS0203_1.html) — Door sensor with scene switch | ✅ | no | 2026-11-30 |
 | Tuya [TS0204](https://www.zigbee2mqtt.io/devices/TS0204.html) — Gas sensor | ✅ | no | 2026-11-30 |
+| Tuya [TS0205](https://www.zigbee2mqtt.io/devices/TS0205.html) — Smoke sensor | ✅ | no | 2026-12-04 |
 | Tuya [TS0205_smoke_2](https://www.zigbee2mqtt.io/devices/TS0205_smoke_2.html) — Optical smoke sensor (model YG500A on the PCB) | ✅ | paired (Dongle-E) | 2026-11-27 |
 | Tuya [TS0207_repeater](https://www.zigbee2mqtt.io/devices/TS0207_repeater.html) — Repeater | ✅ | no | 2026-11-30 |
+| Tuya [TS0207_water_leak_detector](https://www.zigbee2mqtt.io/devices/TS0207_water_leak_detector.html) — Water leak detector | ✅ | no | 2026-12-04 |
 | Tuya [TS0222_light](https://www.zigbee2mqtt.io/devices/TS0222_light.html) — Light sensor | ✅ | no | 2026-11-30 |
 | Tuya [TS0222_solar_light](https://www.zigbee2mqtt.io/devices/TS0222_solar_light.html) — Solar light sensor | ✅ | no | 2026-11-30 |
 | Tuya [TS0301](https://www.zigbee2mqtt.io/devices/TS0301.html) — Cover | ✅ | no | 2026-11-30 |
@@ -2836,6 +2842,7 @@ hardware verification per model): edit that file and run
 | Tuya [TS0601_bidirectional_energy meter](https://www.zigbee2mqtt.io/devices/TS0601_bidirectional_energy_meter.html) — Bidirectional energy meter with 150A Current Clamp | ✅ | no | 2026-11-30 |
 | Tuya [TS0601_co2_temperature_humidity_sensor](https://www.zigbee2mqtt.io/devices/TS0601_co2_temperature_humidity_sensor.html) — CO2/temperature/humidity sensor | ✅ | no | 2026-11-30 |
 | Tuya [TS0601_contact_temperature_humidity_sensor](https://www.zigbee2mqtt.io/devices/TS0601_contact_temperature_humidity_sensor.html) — Contact, temperature and humidity sensor | ✅ | no | 2026-11-30 |
+| Tuya [TS0601_cover_1](https://www.zigbee2mqtt.io/devices/TS0601_cover_1.html) — Curtain motor/roller blind motor/window pusher/tubular motor | ✅ | no | 2026-12-04 |
 | Tuya [TS0601_cover_10](https://www.zigbee2mqtt.io/devices/TS0601_cover_10.html) — Cover motor | ✅ | no | 2026-11-30 |
 | Tuya [TS0601_cover_11](https://www.zigbee2mqtt.io/devices/TS0601_cover_11.html) — Cover motor | ✅ | no | 2026-11-30 |
 | Tuya [TS0601_cover_15](https://www.zigbee2mqtt.io/devices/TS0601_cover_15.html) — Curtain motor | ✅ | no | 2026-11-30 |

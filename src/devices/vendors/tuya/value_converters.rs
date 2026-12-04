@@ -7,6 +7,7 @@ use super::decoders::{
     circuit_breaker_faults, cycle_schedule, inching_from, inching_to, on_off_with_zeros,
     phase_variant2, phase_variant4,
 };
+use super::invert_cover;
 use super::thresholds::Thresholds;
 use crate::devices::Meta;
 use crate::devices::light::map_number_range;
@@ -606,11 +607,6 @@ fn utf16_be_hex_decode(v: &Json) -> Result<String> {
         .map(|p| u16::from_be_bytes([p[0], p[1]]))
         .collect();
     Ok(String::from_utf16_lossy(&units).trim().to_string())
-}
-
-/// The `invert_cover` option.
-fn invert_cover(meta: &Meta) -> bool {
-    meta.options.get("invert_cover").is_some_and(js::truthy)
 }
 
 /// The lookup of `tubularMotorDirection`.

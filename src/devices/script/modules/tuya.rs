@@ -152,6 +152,7 @@ pub(in crate::devices::script) fn tuya_module() -> Module {
         .set_into_module(&mut m, vendors::tuya::common_private_cluster);
     FuncRegistration::new("light").set_into_module(&mut m, tuya_light);
     // covers
+    FuncRegistration::new("legacy_cover").set_into_module(&mut m, vendors::tuya::legacy_cover);
     FuncRegistration::new("cover_cluster").set_into_module(&mut m, || Extend {
         custom_clusters: vec![vendors::tuya::cover_cluster()],
         ..Default::default()

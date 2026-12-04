@@ -220,7 +220,10 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
   `tuya::fz_switch_type_curtain()`, `tuya::tz_cover_calibration()`, `tuya::tz_cover_reversal()`,
   `tuya::tz_moes_cover_calibration()`, `tuya::tz_switch_type_curtain()`; TS130F:
   `tuya::ts130f()`, `tuya::fz_ts130f_cover_position(#{ cover_inverted: true })`,
-  `tuya::tz_ts130f_cover_position(#{ cover_inverted: true })`. Datapoint covers / thermostats use
+  `tuya::tz_ts130f_cover_position(#{ cover_inverted: true })`. The legacy datapoint cover
+  (`fromZigbee: [legacy.fromZigbee.tuya_cover]`, `toZigbee: [legacy.toZigbee.tuya_cover_control,
+  legacy.toZigbee.tuya_cover_options]`, with its 3 s `running` timer) is `tuya::legacy_cover()`
+  in `extend`; `devices/tuya/ts0601_cover_1.rhai` is an example. Datapoint covers / thermostats use
   the named converters (`coverPosition`, `coverPositionInverted`, `setLimit`,
   `tubularMotorDirection`, `localTemperatureCalibration`, `thermostatScheduleDayMultiDP`,
   `errorOrBatteryLow`) and `#{ schedule_day: n, transitions: 4 }`, `#{ system_mode_and_preset:
@@ -428,6 +431,7 @@ functions.
 | `try { ...several steps } catch {}` (the first failure skips the rest) | `zcl::attempt([...])` |
 | `if ([..].includes(device.manufacturerName) \|\| [..].includes(device.applicationVersion)) {..} else {..}` | `zcl::if_device(#{ manufacturer_name: [..], app_version: [..], sw_build_id: [..] }, [actions], [otherwise])` (any listed value matches; nest for "and") |
 | `setTimeout(() => publish({...}), ms)` / timers in `globalStore` | `zcl::timer(key, ms, zcl::publish_state(#{...}))`, `zcl::cancel_timers(key)` (in responders) |
+| `if (endpoint.binds.some((b) => b.cluster.name === "genPollCtrl")) await endpoint.unbind("genPollCtrl", coordinatorEndpoint)` | `zcl::unbind_if_bound("genPollCtrl", #{ endpoint: 1 })` (skipped when the database records no binding of the cluster) |
 | `utils.attachOutputCluster(device, ep, "genOnOff")` | `zcl::attach_output_cluster("genOnOff", #{ endpoint: 1 })` |
 | `ep.configureReporting(...)` on a given endpoint | `zcl::report(cluster, attribute, min, max, change, #{ endpoint: 2 })` |
 | ZCL array attributes (`{type: 0x48, value: {elementType, elements}}`) | write with data type `"array"` and value `#{ elementType: 0x20, elements: [...] }`; reports decode to the element array |

@@ -266,6 +266,12 @@ pub(in crate::devices::script) fn zcl_module() -> Module {
             cluster: c.into(),
         })
     });
+    FuncRegistration::new("unbind_if_bound").set_into_module(&mut m, |c: &str, o: Map| {
+        Action::Zcl(ZclAction::Unbind {
+            endpoint: opt_endpoint(&o),
+            cluster: c.into(),
+        })
+    });
     fn report(
         c: &str,
         a: &str,

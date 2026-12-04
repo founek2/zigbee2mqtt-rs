@@ -23,6 +23,7 @@ mod decoders;
 mod firmware;
 mod inching;
 mod led;
+mod legacy_cover;
 mod light;
 mod local;
 mod metering;
@@ -43,6 +44,7 @@ pub use datapoints::{
     send_datapoint,
 };
 pub use led::{fz_led_controller, tz_led_control, tz_led_controller};
+pub use legacy_cover::legacy_cover;
 pub use light::{MinBrightness, TuyaLightArgs, tuya_light, tz_do_not_disturb};
 pub use local::{fz_ts0726_action, tz_ts0504b_color, tz_ts0726_switch_mode};
 pub use metering::{PollWhen, electricity_measurement_poll, ts011f_electrical_measurement};
@@ -372,4 +374,11 @@ pub fn fz_on_off_action() -> FromZigbee {
             )]))
         }),
     )
+}
+
+/// The `invert_cover` option.
+fn invert_cover(meta: &Meta) -> bool {
+    meta.options
+        .get("invert_cover")
+        .is_some_and(crate::js::truthy)
 }

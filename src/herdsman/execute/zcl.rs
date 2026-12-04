@@ -103,6 +103,7 @@ impl Controller {
                 (false, cmd::READ, manufacturer_code, zcl::encode_read(&ids))
             }
             ZclAction::Bind { .. }
+            | ZclAction::Unbind { .. }
             | ZclAction::ConfigureReporting { .. }
             | ZclAction::SaveAttributes { .. } => {
                 tracing::debug!("group {id}: skipping device specific request {action:?}");
@@ -170,7 +171,17 @@ impl Controller {
                 self.zcl_write(&t, attributes, *manufacturer_code, *disable_response)
                     .await?;
             }
-            ZclAction::Bind { .. } => self.zcl_bind(&t).await?,
+            ZclAction::Bind { .. } => self.zcl_bind(&t, false).await?,
+            ZclAction::Unbind { .. } => {
+                let bound = t
+                    .dev
+                    .endpoints
+                    .get(&t.endpoint.to_string())
+                    .is_some_and(|ep| ep.is_bound(t.cluster));
+                if bound {
+                    self.zcl_bind(&t, true).await?;
+                }
+            }
             ZclAction::ConfigureReporting {
                 attribute,
                 min,
@@ -290,8 +301,8 @@ impl Controller {
         Ok(())
     }
 
-    /// Binds the cluster to the coordinator and records the binding.
-    async fn zcl_bind(&self, t: &ZclTarget<'_>) -> Result<()> {
+    /// Binds (or unbinds) the cluster to the coordinator and records it in the database.
+    async fn zcl_bind(&self, t: &ZclTarget<'_>, unbind: bool) -> Result<()> {
         let coordinator = self.network.ieee.clone();
         self.bind_endpoint(
             t.ieee,
@@ -299,7 +310,7 @@ impl Controller {
             t.cluster,
             &coordinator,
             COORDINATOR_ENDPOINT,
-            false,
+            unbind,
         )
         .await
     }
