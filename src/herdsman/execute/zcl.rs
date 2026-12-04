@@ -282,15 +282,10 @@ impl Controller {
         .profile(t.profile);
         if let Some(f) = self.zcl_request(req).await?
             && f.header.command == cmd::WRITE_RSP
-            && let Some(s) = zcl::parse_status_records(&f.payload)
-                .into_iter()
-                .find(|s| *s != 0)
         {
-            return Err(zcl::ZclStatusError {
-                request: format!("write {}", t.cluster_name),
-                status: s,
-            }
-            .into());
+            zcl::ZclStatusError::check(zcl::parse_status_records(&f.payload), || {
+                format!("write {}", t.cluster_name)
+            })?;
         }
         Ok(())
     }
@@ -333,16 +328,10 @@ impl Controller {
         )
         .manufacturer(manuf)
         .profile(t.profile);
-        if let Some(f) = self.zcl_request(req).await?
-            && let Some(s) = zcl::parse_status_records(&f.payload)
-                .into_iter()
-                .find(|s| *s != 0)
-        {
-            return Err(zcl::ZclStatusError {
-                request: format!("configure reporting {}/{attribute}", t.cluster_name),
-                status: s,
-            }
-            .into());
+        if let Some(f) = self.zcl_request(req).await? {
+            zcl::ZclStatusError::check(zcl::parse_status_records(&f.payload), || {
+                format!("configure reporting {}/{attribute}", t.cluster_name)
+            })?;
         }
         let cluster = t.cluster;
         let record = ReportingRecord::new(cluster, id, min, max, change.clone());

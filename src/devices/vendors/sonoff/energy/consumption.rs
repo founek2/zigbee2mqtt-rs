@@ -12,11 +12,9 @@ use crate::devices::converters::fz;
 use crate::devices::exposes::{Expose, access};
 use crate::devices::{Extend, MessageType, Meta, Payload, SetImpl, SetResult, ToZigbee};
 
-use crate::devices::utils::assert_string;
+use crate::devices::utils::{assert_object, assert_string};
 use crate::devices::vendors::sonoff::CLUSTER;
-use crate::devices::vendors::sonoff::helpers::{
-    command, not_object, parse_raw_command, state, u32_le,
-};
+use crate::devices::vendors::sonoff::helpers::{command, parse_raw_command, state, u32_le};
 use crate::devices::vendors::sonoff::time::month_start;
 use crate::js;
 use crate::util::local_utc_offset_secs;
@@ -278,7 +276,7 @@ fn consumption_records(body: &[u8], meta: &Meta) -> Option<Payload> {
 
 /// `convertSet` of `read_consumption_records`.
 fn read_consumption_records_set(key: &str, value: &Json) -> Result<SetResult> {
-    let payload = value.as_object().ok_or_else(|| not_object(key, value))?;
+    let payload = assert_object(value, Some(key))?;
     let kind = match payload.get("type") {
         Some(Json::String(s)) => s.clone(),
         None => "undefined".into(),

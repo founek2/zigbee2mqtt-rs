@@ -13,7 +13,8 @@ use crate::devices::{
 use crate::protocol::zcl::dt;
 
 use super::CLUSTER;
-use super::helpers::{not_object, read, state, u32_le};
+use super::helpers::{read, state, u32_le};
+use crate::devices::utils::assert_object;
 use crate::js;
 
 /// `sonoffExtend.localFastSceneConfiguration({hasSwitch})`: the `power_protector` scene of
@@ -134,7 +135,7 @@ pub fn local_fast_scene_configuration(has_switch: bool) -> Extend {
     let to_zigbee = vec![ToZigbee {
         keys: vec!["power_protector".into()],
         set: Some(SetImpl::Native(Arc::new(move |key, value, meta| {
-            let scene = value.as_object().ok_or_else(|| not_object(key, value))?;
+            let scene = assert_object(value, Some(key))?;
             let boolean = |p: &str| {
                 scene
                     .get(p)

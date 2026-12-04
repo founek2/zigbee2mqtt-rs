@@ -17,7 +17,7 @@ use crate::js;
 
 use super::super::CLUSTER;
 use super::super::helpers::{parse_raw_command, state};
-use super::super::time::{YEAR_2000, format_utc, parse_iso_with_offset};
+use super::super::time::{UTC_EPOCH, format_utc, parse_iso_with_offset};
 use super::units::{amount_unit, amount_unit_code, composite_endpoints, from_endpoints, unified};
 
 const LOOP_MODES: [&str; 4] = ["odd_days", "even_days", "day_interval", "weekdays"];
@@ -203,8 +203,8 @@ fn parse_report(has_flow_meter: bool, p: &[u8], device: &DeviceRecord) -> Option
     let be32 = |i: usize| i64::from(u32::from_be_bytes([p[i], p[i + 1], p[i + 2], p[i + 3]]));
     let (loop_mode, loop_value) = (p[2], p[3]);
     let enable_device = be32(4);
-    let offset = crate::util::local_utc_offset_at(enable_device + YEAR_2000);
-    let enable_date = format_utc(enable_device - offset + YEAR_2000, offset)[..10].to_string();
+    let offset = crate::util::local_utc_offset_at(enable_device + UTC_EPOCH);
+    let enable_date = format_utc(enable_device - offset + UTC_EPOCH, offset)[..10].to_string();
     let start = be32(9);
     let start_time = format!("{:02}:{:02}", start / 3600, (start % 3600) / 60);
     let week_days = |mask: u8| -> Json {
@@ -286,7 +286,7 @@ fn enable_date(value: Option<&Json>) -> Option<u32> {
         tracing::error!("{INVALID}");
         return None;
     };
-    let seconds = date.and_hms_opt(0, 0, 0)?.and_utc().timestamp() - YEAR_2000;
+    let seconds = date.and_hms_opt(0, 0, 0)?.and_utc().timestamp() - UTC_EPOCH;
     let Ok(device) = u32::try_from(seconds) else {
         tracing::error!(
             "irrigation_plan_settings invalid enable_date, converted 2000-local value out of uint32 range."

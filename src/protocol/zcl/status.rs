@@ -54,6 +54,27 @@ pub struct ZclStatusError {
     pub status: u8,
 }
 
+impl ZclStatusError {
+    pub fn new(request: impl Into<String>, status: u8) -> Self {
+        Self {
+            request: request.into(),
+            status,
+        }
+    }
+
+    /// The error of the first failure among `statuses` (the records of a write or configure
+    /// reporting response), named by `request`.
+    pub fn check(
+        statuses: impl IntoIterator<Item = u8>,
+        request: impl FnOnce() -> String,
+    ) -> Result<(), Self> {
+        match statuses.into_iter().find(|s| *s != 0) {
+            Some(status) => Err(Self::new(request(), status)),
+            None => Ok(()),
+        }
+    }
+}
+
 impl fmt::Display for ZclStatusError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
@@ -83,5 +104,16 @@ mod tests {
         );
         assert_eq!(status_name(0x86), "UNSUPPORTED_ATTRIBUTE");
         assert_eq!(status_name(0x50), "undefined");
+    }
+
+    #[test]
+    fn check_reports_the_first_failure() {
+        let request = || "write genBasic".to_string();
+        assert_eq!(ZclStatusError::check([0, 0], request), Ok(()));
+        assert_eq!(ZclStatusError::check([], request), Ok(()));
+        assert_eq!(
+            ZclStatusError::check([0, 0x86, 0x87], request),
+            Err(ZclStatusError::new("write genBasic", 0x86))
+        );
     }
 }

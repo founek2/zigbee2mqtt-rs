@@ -300,11 +300,8 @@ impl Controller {
                     && f.header.command == cmd::DEFAULT_RSP
                     && f.payload.get(1).is_some_and(|s| *s != 0)
                 {
-                    return Err(zcl::ZclStatusError {
-                        request: format!("{} command", zcl::cluster_name(cluster)),
-                        status: f.payload[1],
-                    }
-                    .into());
+                    let request = format!("{} command", zcl::cluster_name(cluster));
+                    return Err(zcl::ZclStatusError::new(request, f.payload[1]).into());
                 }
                 Ok(Some(f))
             }

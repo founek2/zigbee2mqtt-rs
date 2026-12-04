@@ -3,8 +3,8 @@
 
 use chrono::{DateTime, Datelike, NaiveDate};
 
-/// `YEAR_2000_IN_UTC`: Unix time of 2000-01-01T00:00:00Z.
-pub(super) const YEAR_2000: i64 = 946_684_800;
+/// `YEAR_2000_IN_UTC`
+pub(super) use crate::protocol::zcl::UTC_EPOCH;
 
 /// `formatUtcSecondsToIsoWithOffset(utcSeconds, offsetSeconds)`
 pub(super) fn format_utc(utc: i64, offset: i64) -> String {
@@ -25,7 +25,7 @@ pub(super) fn format_utc(utc: i64, offset: i64) -> String {
 
 /// `formatUtcSecondsToIsoWithOffset(deviceLocal2000ToUTCSeconds(seconds, offset), offset)`
 pub(super) fn format_device_time(device_seconds: i64, offset: i64) -> String {
-    format_utc(device_seconds - offset + YEAR_2000, offset)
+    format_utc(device_seconds - offset + UTC_EPOCH, offset)
 }
 
 /// `parseIsoWithOffsetToUtcSeconds`: an ISO 8601 time ending in `Z` or `±HH:MM`, not before 1970.

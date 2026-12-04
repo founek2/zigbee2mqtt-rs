@@ -19,7 +19,7 @@ use crate::devices::{Extend, FromZigbee, MessageType, Meta, NativeSet, SetResult
 use crate::js;
 use crate::util::local_utc_offset_secs;
 
-use super::super::time::{YEAR_2000, format_utc, iso_offset, parse_iso_with_offset, shift_months};
+use super::super::time::{UTC_EPOCH, format_utc, iso_offset, parse_iso_with_offset, shift_months};
 use super::{Panel, command, converter, parse_raw_command, state};
 
 const COMMAND: u8 = 0x0e;
@@ -208,7 +208,7 @@ fn set(panel: Panel) -> NativeSet {
     Arc::new(move |key: &str, value: &Json, meta: &Meta| {
         let (sub, start_utc, end_utc, start, end) = parse_request(key, value)?;
         let offset = local_utc_offset_secs();
-        let device = |utc: i64| u32::try_from(utc + offset - YEAR_2000).ok();
+        let device = |utc: i64| u32::try_from(utc + offset - UTC_EPOCH).ok();
         let (Some(start_device), Some(end_device)) = (device(start_utc), device(end_utc)) else {
             bail!("Invalid {key}: converted device time is out of range");
         };

@@ -19,7 +19,7 @@ use crate::util::local_utc_offset_secs;
 
 use super::super::CLUSTER;
 use super::super::helpers::{parse_raw_command, state};
-use super::super::time::{YEAR_2000, format_utc, parse_iso_with_offset, shift_months};
+use super::super::time::{UTC_EPOCH, format_utc, parse_iso_with_offset, shift_months};
 
 const KEY: &str = "read_swvzf_records";
 const STORE: &str = "sonoff_swvzf_records";
@@ -329,7 +329,7 @@ fn request(value: &Json) -> Option<(u8, i64, u32, u32)> {
     let (start, end) = (utc(start, "time_start"), utc(end, "time_end"));
     let (start, end) = (start?, end?);
     let offset = local_utc_offset_secs();
-    let device = |utc: i64| u32::try_from(utc + offset - YEAR_2000).ok();
+    let device = |utc: i64| u32::try_from(utc + offset - UTC_EPOCH).ok();
     let (Some(start_device), Some(end_device)) = (device(start), device(end)) else {
         tracing::error!("read_swvzf_records time range out of supported 2000-local uint32 range");
         return None;

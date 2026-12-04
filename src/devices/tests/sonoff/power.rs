@@ -174,6 +174,20 @@ fn sonoff_s61_total_energy_and_consumption_records() {
     ));
     let bad = json!({"read_consumption_records": {"type": "get180Days", "index": 0, "offset": 1}});
     assert!(set_with(&reg, &def, &dev, json!({}), bad, "read_consumption_records").is_err());
+    // utils.assertObject(value, key)
+    let e = set_with(
+        &reg,
+        &def,
+        &dev,
+        json!({}),
+        json!({"read_consumption_records": "x"}),
+        "read_consumption_records",
+    )
+    .unwrap_err();
+    assert_eq!(
+        e.to_string(),
+        "read_consumption_records is not a object, got string (\"x\")"
+    );
 
     // 180 days: the months up to the current one, unknown usage null
     let mut frame = vec![0x18, 0x01, 0x02, 0x00, 0x02, 0x00, 0x00];

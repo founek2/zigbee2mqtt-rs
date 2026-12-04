@@ -34,6 +34,10 @@ pub mod dt {
     pub const IEEE_ADDR: u8 = 0xf0;
 }
 
+/// Unix time of 2000-01-01T00:00:00Z, the start of ZCL `UTCTime` (herdsman
+/// `ONE_JANUARY_2000`, SONOFF `YEAR_2000_IN_UTC`).
+pub const UTC_EPOCH: i64 = 946_684_800;
+
 /// Parse a data type from its zigbee-herdsman style name (as used in device scripts).
 pub fn data_type_from_name(name: &str) -> Option<u8> {
     Some(match name.to_ascii_lowercase().as_str() {

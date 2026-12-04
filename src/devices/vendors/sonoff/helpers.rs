@@ -1,6 +1,5 @@
 //! Helpers shared by the SONOFF extends: eWeLink cluster actions, raw frames, JavaScript numbers.
 
-use anyhow::anyhow;
 use serde_json::Value as Json;
 
 use crate::devices::{Action, Payload, ZclAction};
@@ -53,10 +52,6 @@ pub(super) fn remote_sensor_elements(items: &[(u8, u8, u8, &[u8])]) -> Vec<u8> {
         elements.extend_from_slice(value);
     }
     elements
-}
-
-pub(super) fn not_object(key: &str, value: &Json) -> anyhow::Error {
-    anyhow!("{key} is not a object, got {value}")
 }
 
 // fromZigbee converters of the plugs

@@ -14,12 +14,11 @@ use crate::devices::{
     number_json,
 };
 
+use crate::devices::utils::assert_object;
 use crate::devices::vendors::sonoff::CLUSTER;
-use crate::devices::vendors::sonoff::helpers::{
-    command, not_object, parse_raw_command, state, u16_le, u32_le,
-};
+use crate::devices::vendors::sonoff::helpers::{command, parse_raw_command, state, u16_le, u32_le};
 use crate::devices::vendors::sonoff::time::{
-    YEAR_2000, format_device_time, month_start_utc, parse_iso_with_offset,
+    UTC_EPOCH, format_device_time, month_start_utc, parse_iso_with_offset,
 };
 use crate::util::local_utc_offset_secs;
 
@@ -80,9 +79,9 @@ fn attach_time_range(
         .zip(0..)
         .map(|(record, i)| {
             let (start, end) = if read.sub == YEAR {
-                let last = anchor - read.offset + YEAR_2000;
+                let last = anchor - read.offset + UTC_EPOCH;
                 let month =
-                    |k: i64| month_start_utc(last, k, read.offset) - YEAR_2000 + read.offset;
+                    |k: i64| month_start_utc(last, k, read.offset) - UTC_EPOCH + read.offset;
                 (month(-(n - 1 - i)), month(-(n - 2 - i)))
             } else if read.sub == 1 || read.sub == 2 {
                 // day / month timestamps are record end times
@@ -204,7 +203,7 @@ fn parse_record_time(value: Option<&Json>, field: &str, offset: i64) -> Result<i
         )
     })?;
     match parse_iso_with_offset(value) {
-        Some(utc) if utc >= YEAR_2000 => Ok(utc + offset - YEAR_2000),
+        Some(utc) if utc >= UTC_EPOCH => Ok(utc + offset - UTC_EPOCH),
         _ => bail!(
             "Invalid read_electricity_records.{field}, expected ISO 8601 datetime with timezone at or after 2000-01-01T00:00:00Z"
         ),
@@ -396,7 +395,7 @@ fn read_all_expose(with_cost: bool) -> Expose {
 
 /// `read_electricity_records`: records of a type between two times.
 fn read_records_set(key: &str, value: &Json, meta: &Meta, with_cost: bool) -> Result<SetResult> {
-    let payload = value.as_object().ok_or_else(|| not_object(key, value))?;
+    let payload = assert_object(value, Some(key))?;
     let kind = payload
         .get("type")
         .and_then(Json::as_str)
@@ -441,7 +440,7 @@ fn read_records_set(key: &str, value: &Json, meta: &Meta, with_cost: bool) -> Re
 
 /// `read_all_electricity_records`: one page of the full hour / day history.
 fn read_all_set(key: &str, value: &Json, meta: &Meta, with_cost: bool) -> Result<SetResult> {
-    let payload = value.as_object().ok_or_else(|| not_object(key, value))?;
+    let payload = assert_object(value, Some(key))?;
     let kind = payload
         .get("type")
         .and_then(Json::as_str)

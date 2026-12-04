@@ -15,7 +15,7 @@ use crate::devices::{
     Action, CustomAttribute, CustomCluster, EventHook, Extend, FromZigbee, Meta, Payload, Poll,
     Responder, ZclAction, ZclMessage,
 };
-use crate::protocol::zcl::dt;
+use crate::protocol::zcl::{UTC_EPOCH, dt};
 
 mod cover;
 mod datapoints;
@@ -67,8 +67,6 @@ const DATA_REQUEST: u8 = 0x00;
 const DATA_QUERY: u8 = 0x03;
 const MCU_SYNC_TIME: u8 = 0x24;
 const MCU_GATEWAY_CONNECTION_STATUS: u8 = 0x25;
-/// `constants.OneJanuary2000` in seconds.
-const ONE_JANUARY_2000: i64 = 946_684_800;
 
 /// Datapoint types (`dataTypes` of lib/legacy.ts)
 pub mod dp_type {
@@ -92,7 +90,7 @@ fn command(id: u8, payload: Vec<u8>, disable_response: bool) -> Action {
 )]
 pub fn sync_time_payload(time_start: &str, utc_now: i64, local_offset_secs: i64) -> Vec<u8> {
     let utc = if time_start == "2000" {
-        utc_now - ONE_JANUARY_2000
+        utc_now - UTC_EPOCH
     } else {
         utc_now
     };

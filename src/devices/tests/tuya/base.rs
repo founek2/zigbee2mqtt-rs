@@ -37,7 +37,7 @@ fn tuya_base_answers_time_sync_and_gateway_status() {
 
     // 2024-01-01T00:00:00Z, UTC+1
     let p = vendors::tuya::sync_time_payload("2000", 1_704_067_200, 3600);
-    let utc = 1_704_067_200u32 - 946_684_800;
+    let utc = u32::try_from(1_704_067_200 - crate::protocol::zcl::UTC_EPOCH).unwrap();
     assert_eq!(p[2..6], utc.to_be_bytes());
     assert_eq!(p[6..10], (utc + 3600).to_be_bytes());
 }

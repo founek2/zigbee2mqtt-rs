@@ -21,4 +21,4 @@ pub use frame::{
 };
 pub use reader::Reader;
 pub use status::ZclStatusError;
-pub use types::{data_type_from_name, dt, parse_lumi_struct, write_value};
+pub use types::{UTC_EPOCH, data_type_from_name, dt, parse_lumi_struct, write_value};

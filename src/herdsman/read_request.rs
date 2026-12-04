@@ -62,7 +62,7 @@ fn custom_time(start: TimeResponse) -> Vec<(u16, Option<(u8, Json)>)> {
             ]
         }
         TimeResponse::Local2000 => {
-            let seconds = now.timestamp() - 946_684_800;
+            let seconds = now.timestamp() - zcl::UTC_EPOCH;
             vec![(0x0000, Some((dt::UTC, json!(seconds + offset))))]
         }
         // `{time, timeZone, localTime, dstStart: 0, dstEnd: 0, dstShift}` in this order

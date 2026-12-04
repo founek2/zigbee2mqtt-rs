@@ -119,11 +119,7 @@ impl Controller {
             && status != 0
             && status != tolerated
         {
-            return Err(crate::protocol::zcl::ZclStatusError {
-                request: what.to_string(),
-                status,
-            }
-            .into());
+            return Err(crate::protocol::zcl::ZclStatusError::new(what, status).into());
         }
         Ok(())
     }

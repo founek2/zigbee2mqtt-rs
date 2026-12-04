@@ -160,45 +160,30 @@ fn num(v: &Dynamic) -> f64 {
     to_json(v).as_f64().unwrap_or(f64::NAN)
 }
 
-/// The script builder of each climate enum feature.
-const CLIMATE_ENUM_FNS: &[(&str, &str)] = &[
-    ("with_system_mode", "system_mode"),
-    ("with_running_state", "running_state"),
-    ("with_running_mode", "running_mode"),
-    ("with_fan_mode", "fan_mode"),
-    ("with_swing_mode", "swing_mode"),
-    ("with_preset", "preset"),
-    (
-        "with_control_sequence_of_operation",
-        "control_sequence_of_operation",
-    ),
-    ("with_ac_louver_position", "ac_louver_position"),
-];
-
 /// `withSystemMode(modes, access, description)` and its siblings; `withPreset(modes,
 /// description)` takes no access.
 fn register_climate_enums(engine: &mut Engine) {
-    for (&(f, name), &(_, default_access, default_description)) in
-        CLIMATE_ENUM_FNS.iter().zip(CLIMATE_ENUMS)
-    {
+    for &(name, default_access, default_description) in CLIMATE_ENUMS {
+        // `system_mode` -> `with_system_mode`
+        let f = format!("with_{name}");
         let strs =
             |modes: &Array| -> Vec<String> { modes.iter().map(ToString::to_string).collect() };
-        engine.register_fn(f, move |e: &mut Expose, modes: Array| {
+        engine.register_fn(&f, move |e: &mut Expose, modes: Array| {
             e.clone()
                 .with_climate_enum(name, &strs(&modes), default_access, default_description)
         });
         if name == "preset" {
-            engine.register_fn(f, move |e: &mut Expose, modes: Array, d: &str| {
+            engine.register_fn(&f, move |e: &mut Expose, modes: Array, d: &str| {
                 e.clone()
                     .with_climate_enum(name, &strs(&modes), default_access, d)
             });
             continue;
         }
-        engine.register_fn(f, move |e: &mut Expose, modes: Array, a: i64| {
+        engine.register_fn(&f, move |e: &mut Expose, modes: Array, a: i64| {
             e.clone()
                 .with_climate_enum(name, &strs(&modes), a, default_description)
         });
-        engine.register_fn(f, move |e: &mut Expose, modes: Array, a: i64, d: &str| {
+        engine.register_fn(&f, move |e: &mut Expose, modes: Array, a: i64, d: &str| {
             e.clone().with_climate_enum(name, &strs(&modes), a, d)
         });
     }

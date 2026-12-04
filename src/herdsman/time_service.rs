@@ -4,8 +4,8 @@
 
 use chrono::{DateTime, Datelike, Local, Offset, TimeZone, Utc};
 
-/// `OneJanuary2000` in Unix seconds.
-const ONE_JANUARY_2000: i64 = 946_684_800;
+use crate::protocol::zcl::UTC_EPOCH;
+
 const NO_DST: i64 = 0xffff_ffff;
 
 /// The genTime attribute values, by attribute name.
@@ -28,7 +28,7 @@ fn zigbee_time(unix: i64) -> i64 {
     if unix == NO_DST {
         NO_DST
     } else {
-        unix - ONE_JANUARY_2000
+        unix - UTC_EPOCH
     }
 }
 
@@ -165,7 +165,7 @@ mod tests {
         let tz = FixedOffset::east_opt(3600).unwrap();
         // 2024-06-01T00:00:00Z
         let a = attributes_at(&tz, 1_717_200_000);
-        assert_eq!(a.time, 1_717_200_000 - ONE_JANUARY_2000);
+        assert_eq!(a.time, 1_717_200_000 - UTC_EPOCH);
         assert_eq!(
             (a.time_zone, a.dst_start, a.dst_end, a.dst_shift),
             (3600, NO_DST, NO_DST, 0)
@@ -213,8 +213,8 @@ mod tests {
         let a = attributes_at(&Cet, 1_717_200_000);
         assert_eq!(a.time_zone, 3600, "the standard offset");
         assert_eq!(a.dst_shift, 3600);
-        assert_eq!(a.dst_start, 1_711_846_800 - ONE_JANUARY_2000);
-        assert_eq!(a.dst_end, 1_729_990_800 - 1 - ONE_JANUARY_2000);
+        assert_eq!(a.dst_start, 1_711_846_800 - UTC_EPOCH);
+        assert_eq!(a.dst_end, 1_729_990_800 - 1 - UTC_EPOCH);
         assert_eq!(a.local_time, a.time + 7200);
     }
 }
