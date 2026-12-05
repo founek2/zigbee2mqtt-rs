@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value as Json, json};
 
 use crate::devices::action::DeviceActions;
-use crate::devices::converters::command;
+use crate::devices::converters::named_command;
 use crate::devices::exposes::{Expose, access, presets};
 use crate::devices::light::{
     LightArgs, NoOffTransition, light, on_level, transition, tz_via_color,
@@ -125,9 +125,10 @@ fn track_freezing(next: NativeSet) -> NativeSet {
                 meta.device.ieee_addr
             );
             // `stop` with optionsMask / optionsOverride 0
+            let stop = json!({"optionsMask": 0, "optionsOverride": 0});
             result
                 .actions
-                .insert(0, command("genLevelCtrl", 0x03, vec![0, 0]));
+                .insert(0, named_command("genLevelCtrl", "stop", stop)?);
         }
         let (time, _) = transition(meta)?;
         if will_freeze(key, time, value) {

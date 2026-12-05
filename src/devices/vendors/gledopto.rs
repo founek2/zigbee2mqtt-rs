@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use serde_json::{Value as Json, json};
 
-use crate::devices::converters::command;
+use crate::devices::converters::named_command;
 use crate::devices::light::{LightArgs, light};
 use crate::devices::{Action, Extend, Meta, Payload, SetImpl, SetResult, ToZigbee, number_json};
 
@@ -49,7 +49,9 @@ fn onoff_brightness(inner: Inner) -> SetImpl {
             .is_some_and(|s| s.eq_ignore_ascii_case("on"));
         if on && matches!(meta.model, "GL-S-007ZS" | "GL-C-009") {
             let later = std::mem::take(&mut result.actions);
-            result.actions.push(command("genOnOff", 0x01, vec![]));
+            result
+                .actions
+                .push(named_command("genOnOff", "on", Json::Null)?);
             result
                 .actions
                 .extend(later.into_iter().map(|a| Action::Delayed {

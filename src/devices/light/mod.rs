@@ -20,7 +20,7 @@ use serde_json::{Value as Json, json};
 
 use crate::database::DeviceRecord;
 use crate::devices::converters::{
-    command, fz_on_off, fz_power_on_behavior, read, tz_power_on_behavior,
+    fz_on_off, fz_power_on_behavior, named_command, read, tz_power_on_behavior,
 };
 use crate::devices::exposes::{Expose, presets};
 use crate::devices::extends::{ReportingConfig, expose_endpoints, set_power_source_when_unknown};
@@ -128,21 +128,31 @@ fn brightness_transition(meta: &Meta) -> Result<(u16, bool)> {
     transition(meta)
 }
 
-/// Trailing `optionsMask` / `optionsOverride` of level / color commands.
-fn with_options(mut payload: Vec<u8>) -> Vec<u8> {
-    payload.extend_from_slice(&[0, 0]);
-    payload
+/// herdsman-converters' `optionalParams` of level / color commands: `optionsMask` /
+/// `optionsOverride` 0.
+pub(crate) fn with_options(mut parameters: Json) -> Json {
+    parameters["optionsMask"] = json!(0);
+    parameters["optionsOverride"] = json!(0);
+    parameters
 }
 
-fn level_command(id: u8, level: u8, transtime: u16) -> Action {
-    let mut p = vec![level];
-    p.extend_from_slice(&transtime.to_le_bytes());
-    command("genLevelCtrl", id, with_options(p))
+/// A genLevelCtrl `moveToLevel` / `moveToLevelWithOnOff` command.
+/// A `lightingColorCtrl` command with herdsman-converters' `optionsMask` / `optionsOverride`.
+pub(crate) fn color_command(command: &str, parameters: Json) -> Result<Action> {
+    named_command("lightingColorCtrl", command, with_options(parameters))
 }
 
-const MOVE_TO_LEVEL: u8 = 0x00;
+pub(crate) fn level_command(command: &str, level: u8, transtime: u16) -> Result<Action> {
+    named_command(
+        "genLevelCtrl",
+        command,
+        with_options(json!({"level": level, "transtime": transtime})),
+    )
+}
 
-const MOVE_TO_LEVEL_WITH_ON_OFF: u8 = 0x04;
+const MOVE_TO_LEVEL: &str = "moveToLevel";
+
+const MOVE_TO_LEVEL_WITH_ON_OFF: &str = "moveToLevelWithOnOff";
 
 fn state_str<'a>(meta: &Meta<'a>) -> Option<&'a str> {
     meta.state.get("state").and_then(Json::as_str)

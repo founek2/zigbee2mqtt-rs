@@ -7,7 +7,7 @@ use anyhow::Result;
 use serde_json::{Value as Json, json};
 
 use super::{ReportingConfig, expose_endpoints, setup_reporting};
-use crate::devices::converters::{command, fz, read};
+use crate::devices::converters::{fz, named_command, read};
 use crate::devices::exposes::{Expose, presets};
 use crate::devices::utils::{assert_number, assert_string, get_from_lookup};
 use crate::devices::{
@@ -90,12 +90,12 @@ fn position(v: f64, invert: bool) -> Json {
 
 /// `tz.cover_state`: open / close / stop (also on / off).
 pub fn tz_cover_state() -> ToZigbee {
-    let lookup: Vec<(String, u8)> = [
-        ("open", 0x00),
-        ("close", 0x01),
-        ("stop", 0x02),
-        ("on", 0x00),
-        ("off", 0x01),
+    let lookup: Vec<(String, &str)> = [
+        ("open", "upOpen"),
+        ("close", "downClose"),
+        ("stop", "stop"),
+        ("on", "upOpen"),
+        ("off", "downClose"),
     ]
     .iter()
     .map(|(k, v)| ((*k).to_string(), *v))
@@ -104,9 +104,9 @@ pub fn tz_cover_state() -> ToZigbee {
         keys: vec!["state".into()],
         set: Some(SetImpl::Native(Arc::new(move |key, value, _| {
             let s = assert_string(value, Some(key))?.to_lowercase();
-            let id = *get_from_lookup(&json!(s), &lookup)?;
+            let name = *get_from_lookup(&json!(s), &lookup)?;
             Ok(SetResult {
-                actions: vec![command("closuresWindowCovering", id, vec![])],
+                actions: vec![named_command("closuresWindowCovering", name, Json::Null)?],
                 state: Payload::new(),
             })
         }))),
@@ -123,11 +123,18 @@ fn position_set(cm: CoverMeta, key: &str, value: &Json, meta: &Meta) -> Result<S
     let v = assert_number(value, Some(key))?;
     let is_position = key == "position";
     let position = if inverted(cm, meta) { v } else { 100.0 - v };
-    // goToLiftPercentage / goToTiltPercentage
-    let id = if is_position { 0x05 } else { 0x08 };
+    let (name, parameter) = if is_position {
+        ("goToLiftPercentage", "percentageliftvalue")
+    } else {
+        ("goToTiltPercentage", "percentagetiltvalue")
+    };
     let disable_report = cm.disable_report != option(meta, "cover_position_tilt_disable_report");
     Ok(SetResult {
-        actions: vec![command("closuresWindowCovering", id, vec![position as u8])],
+        actions: vec![named_command(
+            "closuresWindowCovering",
+            name,
+            json!({parameter: position as u8}),
+        )?],
         state: if disable_report {
             Payload::new()
         } else {

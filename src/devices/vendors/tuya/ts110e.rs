@@ -7,7 +7,7 @@ use std::sync::Arc;
 use anyhow::{Result, anyhow};
 use serde_json::{Value as Json, json};
 
-use crate::devices::converters::{command, fz, on_off_set, read};
+use crate::devices::converters::{command, fz, named_command, on_off_set, read};
 use crate::devices::light::map_number_range;
 use crate::devices::utils::{assert_string, to_number};
 use crate::devices::{
@@ -139,7 +139,7 @@ fn onoff_brightness_set(meta: &Meta) -> Result<SetResult> {
         (map_number_range(brightness, 0.0, 254.0, 0.0, 254.0, 0) - current).abs() <= 1.0;
     let action = if state.get(&state_key) == Some(&json!("OFF")) && unchanged {
         // moveToLevelTuya doesn't turn it on when the brightness is unchanged
-        command("genOnOff", 0x01, vec![])
+        named_command("genOnOff", "on", Json::Null)?
     } else {
         #[expect(
             clippy::cast_possible_truncation,
@@ -261,7 +261,9 @@ pub fn tz_ts110e_light_onoff_brightness() -> ToZigbee {
                 .is_some_and(|b| b > 1.0);
         let mut result = inner(key, value, meta)?;
         if turn_on {
-            result.actions.insert(0, command("genOnOff", 0x01, vec![]));
+            result
+                .actions
+                .insert(0, named_command("genOnOff", "on", Json::Null)?);
         }
         Ok(result)
     })));

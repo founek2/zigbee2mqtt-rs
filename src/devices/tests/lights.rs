@@ -155,3 +155,47 @@ fn muller_licht_tint_scene() {
     assert_eq!(*manufacturer_code, Some(0x121b));
     assert!(r.state.is_empty());
 }
+
+/// The commands are encoded from herdsman's parameter tables, `optionsMask` / `optionsOverride`
+/// included (Hue LCT015: enhanced hue).
+#[test]
+fn light_commands_carry_their_parameters() {
+    let reg = registry();
+    let def = reg.find(Some("LCT015"), None).expect("LCT015");
+    let dev = device("LCT015");
+    let cases = [
+        (
+            json!({"color": {"x": 0.5, "y": 0.25}, "transition": 2}),
+            "color",
+            ("lightingColorCtrl", 7, &[0, 128, 0, 64, 20, 0, 0, 0][..]),
+        ),
+        (
+            json!({"color": {"hue": 120, "saturation": 50}}),
+            "color",
+            ("lightingColorCtrl", 67, &[85, 85, 127, 0, 0, 0, 0]),
+        ),
+        (
+            json!({"color_temp_move": "stop"}),
+            "color_temp_move",
+            ("lightingColorCtrl", 75, &[0, 1, 0, 153, 0, 114, 1, 0, 0]),
+        ),
+        (
+            json!({"color_temp_step": -40, "transition": 1}),
+            "color_temp_step",
+            (
+                "lightingColorCtrl",
+                76,
+                &[3, 40, 0, 10, 0, 0, 0, 88, 2, 0, 0],
+            ),
+        ),
+        (
+            json!({"brightness_step_onoff": -20, "transition": 1}),
+            "brightness_step_onoff",
+            ("genLevelCtrl", 6, &[1, 20, 10, 0, 0, 0]),
+        ),
+    ];
+    for (message, key, expected) in cases {
+        let r = set_with(&reg, &def, &dev, json!({"state": "ON"}), message, key).unwrap();
+        assert_eq!(command_of(&r.actions[0]), expected, "{key}");
+    }
+}

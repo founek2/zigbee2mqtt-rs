@@ -11,12 +11,12 @@ use anyhow::{Result, anyhow, bail};
 use serde_json::{Value as Json, json};
 
 use super::set_only;
-use crate::devices::converters::{command, read};
+use crate::devices::converters::read;
 use crate::devices::exposes::presets;
 use crate::devices::light::color::{
     clamp_color_temp, color_temp_range, map_number_range, sync_color_state,
 };
-use crate::devices::light::{transition, with_options};
+use crate::devices::light::{color_command, transition};
 use crate::devices::utils;
 use crate::devices::{Action, GetImpl, Meta, Payload, SetImpl, SetResult, ToZigbee, number_json};
 
@@ -57,14 +57,15 @@ pub(super) fn colortemp_set(key: &str, value: &Json, meta: &Meta) -> Result<SetR
     }
     let v = clamp_color_temp(utils::number(&value, Some(key))?, range);
     let (transtime, _) = transition(meta)?;
-    let mut p = (v as u16).to_le_bytes().to_vec();
-    p.extend_from_slice(&transtime.to_le_bytes());
     let new = Payload::from_iter([
         ("color_mode".to_string(), json!("color_temp")),
         ("color_temp".to_string(), number_json(v)),
     ]);
     Ok(SetResult {
-        actions: vec![command("lightingColorCtrl", 0x0a, with_options(p))],
+        actions: vec![color_command(
+            "moveToColorTemp",
+            json!({"colortemp": v as u16, "transtime": transtime}),
+        )?],
         state: sync_color_state(&new, meta.state, range, meta.options),
     })
 }
@@ -123,11 +124,15 @@ pub(crate) fn tz_colortemp_move() -> ToZigbee {
                     "{key}: invalid value type. Expected number, string, or object with rate property"
                 );
             };
-            let mut p = vec![movemode];
-            p.extend_from_slice(&(rate as u16).to_le_bytes());
-            p.extend_from_slice(&(minimum as u16).to_le_bytes());
-            p.extend_from_slice(&(maximum as u16).to_le_bytes());
-            let mut actions = vec![command("lightingColorCtrl", 0x4b, with_options(p))];
+            let mut actions = vec![color_command(
+                "moveColorTemp",
+                json!({
+                    "movemode": movemode,
+                    "rate": rate as u16,
+                    "minimum": minimum as u16,
+                    "maximum": maximum as u16,
+                }),
+            )?];
             if movemode == 0 {
                 actions.push(Action::Delayed {
                     ms: 100,
@@ -153,15 +158,17 @@ pub(crate) fn tz_colortemp_step() -> ToZigbee {
         |key, value, meta| {
             let v = utils::number(value, Some(key))?;
             let (transtime, _) = transition(meta)?;
-            let mut p = vec![if v > 0.0 { 1 } else { 3 }];
-            p.extend_from_slice(&(v.abs() as u16).to_le_bytes());
-            p.extend_from_slice(&transtime.to_le_bytes());
-            p.extend_from_slice(&0u16.to_le_bytes());
-            p.extend_from_slice(&600u16.to_le_bytes());
+            let parameters = json!({
+                "stepmode": if v > 0.0 { 1 } else { 3 },
+                "stepsize": v.abs() as u16,
+                "transtime": transtime,
+                "minimum": 0,
+                "maximum": 600,
+            });
             let ms = 100 + u64::from(transtime) * 100;
             Ok(SetResult {
                 actions: vec![
-                    command("lightingColorCtrl", 0x4c, with_options(p)),
+                    color_command("stepColorTemp", parameters)?,
                     Action::Delayed {
                         ms,
                         action: Box::new(read("lightingColorCtrl", &["colorTemperature"])),

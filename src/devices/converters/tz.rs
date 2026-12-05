@@ -8,7 +8,7 @@ use serde_json::{Value as Json, json};
 use crate::devices::{GetImpl, Meta, Payload, SetImpl, SetResult, ToZigbee};
 
 use super::write;
-use crate::devices::converters::{command, read};
+use crate::devices::converters::{named_command, read};
 use crate::devices::utils::assert_string;
 use crate::devices::utils::{get_from_lookup, table};
 
@@ -64,18 +64,16 @@ pub fn on_off_set(state: Option<&Json>, meta: &Meta) -> Result<SetResult> {
             tenths(on_time, "on_time")?,
             tenths(off_wait, "off_wait_time")?,
         );
-        let mut payload = vec![0];
-        payload.extend_from_slice(&ontime.to_le_bytes());
-        payload.extend_from_slice(&offwaittime.to_le_bytes());
+        let parameters = json!({"ctrlbits": 0, "ontime": ontime, "offwaittime": offwaittime});
         return Ok(SetResult {
-            actions: vec![command("genOnOff", 0x42, payload)],
+            actions: vec![named_command("genOnOff", "onWithTimedOff", parameters)?],
             state: Payload::new(),
         });
     }
-    let id = match state.as_str() {
-        "off" => 0,
-        "on" => 1,
-        _ => 2,
+    let name = match state.as_str() {
+        "off" => "off",
+        "on" => "on",
+        _ => "toggle",
     };
     let new_state = if state == "toggle" {
         // meta.state[`state${meta.endpoint_name ? `_${meta.endpoint_name}` : ""}`]
@@ -94,7 +92,7 @@ pub fn on_off_set(state: Option<&Json>, meta: &Meta) -> Result<SetResult> {
         Payload::from_iter([("state".to_string(), json!(state.to_uppercase()))])
     };
     Ok(SetResult {
-        actions: vec![command("genOnOff", id, vec![])],
+        actions: vec![named_command("genOnOff", name, Json::Null)?],
         state: new_state,
     })
 }

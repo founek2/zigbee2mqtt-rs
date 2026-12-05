@@ -12,16 +12,35 @@ use serde_json::{Map, Value as Json, json};
 
 use super::colortemp::colortemp_set;
 use super::{read_owned, set_only};
-use crate::devices::converters::{command, read};
+use crate::devices::converters::read;
 use crate::devices::exposes::presets;
 use crate::devices::light::color::{
     Color, Xy, color_temp_range, map_number_range, sync_color_state,
 };
 use crate::devices::light::{
-    LightMeta, MOVE_TO_LEVEL_WITH_ON_OFF, level_command, transition, with_options,
+    LightMeta, MOVE_TO_LEVEL_WITH_ON_OFF, color_command, level_command, transition,
 };
 use crate::devices::utils;
 use crate::devices::{Action, GetImpl, Meta, Payload, SetImpl, SetResult, ToZigbee, number_json};
+
+fn move_to_color(Xy(x, y): Xy, transtime: u16) -> Result<Action> {
+    color_command(
+        "moveToColor",
+        json!({
+            "colorx": map_number_range(x, 0.0, 1.0, 0.0, 65535.0, 0) as u16,
+            "colory": map_number_range(y, 0.0, 1.0, 0.0, 65535.0, 0) as u16,
+            "transtime": transtime,
+        }),
+    )
+}
+
+fn hue(h: f64) -> u8 {
+    map_number_range(h, 0.0, 360.0, 0.0, 254.0, 0) as u8
+}
+
+fn enhanced_hue(h: f64) -> u16 {
+    map_number_range(h, 0.0, 360.0, 0.0, 65535.0, 0) as u16
+}
 
 /// `tz.light_color.convertSet`
 pub(super) fn color_set(lm: LightMeta, value: &Json, meta: &Meta) -> Result<SetResult> {
@@ -29,7 +48,6 @@ pub(super) fn color_set(lm: LightMeta, value: &Json, meta: &Meta) -> Result<SetR
     let (transtime, _) = transition(meta)?;
     let mut new = Payload::new();
     let mut actions = vec![];
-    let tt = transtime.to_le_bytes();
     match color {
         Color::Hsv(hsv) if lm.supports_hue_and_saturation => {
             new.insert("color_mode".into(), json!("hs"));
@@ -48,23 +66,22 @@ pub(super) fn color_set(lm: LightMeta, value: &Json, meta: &Meta) -> Result<SetR
                     MOVE_TO_LEVEL_WITH_ON_OFF,
                     map_number_range(v, 0.0, 100.0, 0.0, 254.0, 0) as u8,
                     transtime,
-                ));
+                )?);
             }
             match (hsv.hue, hsv.saturation) {
                 (Some(h), Some(s)) => {
                     let sat = map_number_range(s, 0.0, 100.0, 0.0, 254.0, 0) as u8;
-                    if lm.supports_enhanced_hue {
-                        let mut p = (map_number_range(h, 0.0, 360.0, 0.0, 65535.0, 0) as u16)
-                            .to_le_bytes()
-                            .to_vec();
-                        p.push(sat);
-                        p.extend_from_slice(&tt);
-                        actions.push(command("lightingColorCtrl", 0x43, with_options(p)));
+                    actions.push(if lm.supports_enhanced_hue {
+                        color_command(
+                            "enhancedMoveToHueAndSaturation",
+                            json!({"enhancehue": enhanced_hue(h), "saturation": sat, "transtime": transtime}),
+                        )?
                     } else {
-                        let mut p = vec![map_number_range(h, 0.0, 360.0, 0.0, 254.0, 0) as u8, sat];
-                        p.extend_from_slice(&tt);
-                        actions.push(command("lightingColorCtrl", 0x06, with_options(p)));
-                    }
+                        color_command(
+                            "moveToHueAndSaturation",
+                            json!({"hue": hue(h), "saturation": sat, "transtime": transtime}),
+                        )?
+                    });
                 }
                 (Some(h), None) => {
                     let direction = value
@@ -72,26 +89,24 @@ pub(super) fn color_set(lm: LightMeta, value: &Json, meta: &Meta) -> Result<SetR
                         .and_then(Json::as_u64)
                         .and_then(|d| u8::try_from(d).ok())
                         .unwrap_or(0);
-                    if lm.supports_enhanced_hue {
-                        let mut p = (map_number_range(h, 0.0, 360.0, 0.0, 65535.0, 0) as u16)
-                            .to_le_bytes()
-                            .to_vec();
-                        p.push(direction);
-                        p.extend_from_slice(&tt);
-                        actions.push(command("lightingColorCtrl", 0x40, with_options(p)));
+                    actions.push(if lm.supports_enhanced_hue {
+                        color_command(
+                            "enhancedMoveToHue",
+                            json!({"enhancehue": enhanced_hue(h), "direction": direction, "transtime": transtime}),
+                        )?
                     } else {
-                        let mut p = vec![
-                            map_number_range(h, 0.0, 360.0, 0.0, 254.0, 0) as u8,
-                            direction,
-                        ];
-                        p.extend_from_slice(&tt);
-                        actions.push(command("lightingColorCtrl", 0x00, with_options(p)));
-                    }
+                        color_command(
+                            "moveToHue",
+                            json!({"hue": hue(h), "direction": direction, "transtime": transtime}),
+                        )?
+                    });
                 }
                 (None, Some(s)) => {
-                    let mut p = vec![map_number_range(s, 0.0, 100.0, 0.0, 254.0, 0) as u8];
-                    p.extend_from_slice(&tt);
-                    actions.push(command("lightingColorCtrl", 0x03, with_options(p)));
+                    let saturation = map_number_range(s, 0.0, 100.0, 0.0, 254.0, 0) as u8;
+                    actions.push(color_command(
+                        "moveToSaturation",
+                        json!({"saturation": saturation, "transtime": transtime}),
+                    )?);
                 }
                 (None, None) => {}
             }
@@ -110,14 +125,7 @@ pub(super) fn color_set(lm: LightMeta, value: &Json, meta: &Meta) -> Result<SetR
                 "color".into(),
                 json!({"x": number_json(xy.0), "y": number_json(xy.1)}),
             );
-            let mut p = (map_number_range(xy.0, 0.0, 1.0, 0.0, 65535.0, 0) as u16)
-                .to_le_bytes()
-                .to_vec();
-            p.extend_from_slice(
-                &(map_number_range(xy.1, 0.0, 1.0, 0.0, 65535.0, 0) as u16).to_le_bytes(),
-            );
-            p.extend_from_slice(&tt);
-            actions.push(command("lightingColorCtrl", 0x07, with_options(p)));
+            actions.push(move_to_color(xy, transtime)?);
         }
     }
     Ok(SetResult {
@@ -221,17 +229,12 @@ fn colortemp_via_color_set(value: &Json, meta: &Meta) -> Result<SetResult> {
         bail!("Cannot read properties of undefined (reading 'x')");
     };
     let (transtime, _) = transition(meta)?;
-    let mut p = (map_number_range(x, 0.0, 1.0, 0.0, 65535.0, 0) as u16)
-        .to_le_bytes()
-        .to_vec();
-    p.extend_from_slice(&(map_number_range(y, 0.0, 1.0, 0.0, 65535.0, 0) as u16).to_le_bytes());
-    p.extend_from_slice(&transtime.to_le_bytes());
     let new = Payload::from_iter([
         ("color_mode".to_string(), json!("color_temp")),
         ("color_temp".to_string(), value.clone()),
     ]);
     Ok(SetResult {
-        actions: vec![command("lightingColorCtrl", 0x07, with_options(p))],
+        actions: vec![move_to_color(Xy(x, y), transtime)?],
         state: sync_color_state(&new, meta.state, color_temp_range(meta), meta.options),
     })
 }
@@ -288,11 +291,10 @@ pub(super) fn hue_saturation_move(key: &str, value: &Json) -> Result<Vec<Action>
         let v = utils::number(value, Some(key))?;
         (v.abs(), if v > 0.0 { 1 } else { 3 })
     };
-    let mut actions = vec![command(
-        "lightingColorCtrl",
-        if hue { 0x01 } else { 0x04 },
-        with_options(vec![movemode, rate.min(255.0) as u8]),
-    )];
+    let mut actions = vec![color_command(
+        if hue { "moveHue" } else { "moveSaturation" },
+        json!({"movemode": movemode, "rate": rate.min(255.0) as u8}),
+    )?];
     if stop {
         let attr = if hue {
             "currentHue"
@@ -325,11 +327,11 @@ pub(crate) fn tz_hue_saturation_step() -> ToZigbee {
             let v = utils::number(value, Some(key))?;
             let hue = key == "hue_step";
             let (transtime, _) = transition(meta)?;
-            let p = vec![
-                if v > 0.0 { 1 } else { 3 },
-                v.abs().min(255.0) as u8,
-                transtime.min(255) as u8,
-            ];
+            let parameters = json!({
+                "stepmode": if v > 0.0 { 1 } else { 3 },
+                "stepsize": v.abs().min(255.0) as u8,
+                "transtime": transtime.min(255),
+            });
             let attr = if hue {
                 "currentHue"
             } else {
@@ -337,11 +339,7 @@ pub(crate) fn tz_hue_saturation_step() -> ToZigbee {
             };
             Ok(SetResult {
                 actions: vec![
-                    command(
-                        "lightingColorCtrl",
-                        if hue { 0x02 } else { 0x05 },
-                        with_options(p),
-                    ),
+                    color_command(if hue { "stepHue" } else { "stepSaturation" }, parameters)?,
                     Action::Delayed {
                         ms: 100 + u64::from(transtime) * 100,
                         action: Box::new(read("lightingColorCtrl", &[attr, "colorMode"])),

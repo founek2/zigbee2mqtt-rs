@@ -5,7 +5,7 @@ use std::sync::Arc;
 use anyhow::{Result, bail};
 use serde_json::{Value as Json, json};
 
-use crate::devices::converters::{command, fz, read, write};
+use crate::devices::converters::{fz, named_command, read, write};
 use crate::devices::utils::assert_string;
 use crate::devices::utils::{get_from_lookup, table};
 use crate::devices::{
@@ -268,13 +268,11 @@ fn on_off_countdown_set(meta: &Meta) -> Result<SetResult> {
     let mut state_out = Payload::new();
     // the order matters: on / off / toggle cancels onWithTimedOff
     if let Some(state) = &state {
-        let id = match state.as_str() {
-            "off" => 0x00,
-            "on" => 0x01,
-            "toggle" => 0x02,
+        let name = match state.as_str() {
+            "off" | "on" | "toggle" => state.as_str(),
             other => bail!("'{other}' not allowed, expected one of: toggle, off, on"),
         };
-        actions.push(command("genOnOff", id, vec![]));
+        actions.push(named_command("genOnOff", name, Json::Null)?);
         if state == "toggle" {
             let key = meta
                 .endpoint_name
@@ -298,10 +296,8 @@ fn on_off_countdown_set(meta: &Meta) -> Result<SetResult> {
     }
     if let Some(c) = countdown {
         // offwaittime should be the same as ontime according to Tuya
-        let mut payload = vec![0u8];
-        payload.extend_from_slice(&c.to_le_bytes());
-        payload.extend_from_slice(&c.to_le_bytes());
-        actions.push(command("genOnOff", 0x42, payload));
+        let parameters = json!({"ctrlbits": 0, "ontime": c, "offwaittime": c});
+        actions.push(named_command("genOnOff", "onWithTimedOff", parameters)?);
         if state_out.contains_key("state") {
             state_out.insert("countdown".into(), json!(c));
         }

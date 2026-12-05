@@ -5,7 +5,7 @@ use std::sync::Arc;
 use serde_json::{Value as Json, json};
 
 use crate::devices::converters::{
-    command, fz_on_off, fz_power_on_behavior, read, tz_on_off, tz_power_on_behavior,
+    fz_on_off, fz_power_on_behavior, named_command, read, tz_on_off, tz_power_on_behavior,
 };
 use crate::devices::exposes::{Expose, access, presets};
 use crate::devices::extends::{ReportingConfig, expose_endpoints, setup_reporting};
@@ -148,7 +148,11 @@ pub fn identify(is_sleepy: bool, endpoint_names: Option<Vec<String>>) -> Extend 
                 .and_then(Json::as_f64)
                 .unwrap_or(3.0) as u16;
             Ok(SetResult {
-                actions: vec![command("genIdentify", 0x00, secs.to_le_bytes().to_vec())],
+                actions: vec![named_command(
+                    "genIdentify",
+                    "identify",
+                    json!({"identifytime": secs}),
+                )?],
                 state: Payload::new(),
             })
         }))),
