@@ -27,7 +27,7 @@ mod vendors;
 pub use crate::protocol::zcl::{CustomAttribute, CustomCluster};
 pub use action::{
     Action, BrightnessMove, ClusterSide, DeviceActions, DeviceCondition, EndpointSelector, Restore,
-    ZclAction,
+    SceneChange, SceneState, ZclAction,
 };
 pub use definition::{
     Definition, DefinitionBody, Fingerprint, FingerprintEndpoint, OtaExtraMetas, Source, WhiteLabel,
@@ -36,10 +36,10 @@ pub use definition::{
 #[cfg(test)]
 pub use model::NO_ENDPOINTS;
 pub use model::{
-    DeviceEvent, DynamicExposes, EndpointNames, EventHook, Extend, FromZigbee, FzImpl, GetImpl,
-    MessageType, Meta, NativeExposes, NativeFz, NativeGet, NativeSet, Payload, Poll, REPORT,
-    RespondImpl, Responder, Routed, ScriptFn, SetImpl, SetResult, TimeResponse, ToZigbee,
-    ZclMessage, command_types,
+    ConvertTarget, DefinitionFlags, DeviceEvent, DynamicExposes, EndpointNames, EventHook, Extend,
+    FromZigbee, FzImpl, GetImpl, GroupMemberMeta, GroupMeta, MessageType, Meta, NativeExposes,
+    NativeFz, NativeGet, NativeSet, Payload, Poll, REPORT, RespondImpl, Responder, Routed,
+    ScriptFn, SetImpl, SetResult, TimeResponse, ToZigbee, ZclMessage, command_types,
 };
 pub use number::{number_json, precision_round};
 pub use registry::{Location, Registry};

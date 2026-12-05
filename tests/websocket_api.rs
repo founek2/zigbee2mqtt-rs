@@ -627,7 +627,13 @@ async fn groups_like_zigbee2mqtt() {
     let dir = std::env::temp_dir().join(format!("z2m-rs-groups-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let port = free_port();
-    let db = format!("{DB}\n{GROUP}");
+    // scenes stored with the plug's endpoint 1: one of group 3, one of the endpoint itself
+    let plug_ep = r#""configuredReportings":[{"cluster":6,"attrId":0,"minRepIntval":0,"maxRepIntval":3600,"repChange":0}],"meta":{}"#;
+    let with_scenes = plug_ep.replace(
+        r#""meta":{}"#,
+        r#""meta":{"scenes":{"5_0":{"state":{"state":"ON"}},"2_3":{"name":"Evening","state":{}}}}"#,
+    );
+    let db = format!("{}\n{GROUP}", DB.replacen(plug_ep, &with_scenes, 1));
     let _server = start_with_db(
         &dir,
         port,
@@ -636,11 +642,24 @@ async fn groups_like_zigbee2mqtt() {
     );
     let mut ws = connect(&format!("ws://127.0.0.1:{port}/api?token=secret")).await;
 
-    let groups = wait_for(&mut ws, "bridge/groups").await;
+    let mut first = wait_all(&mut ws, &["bridge/groups", "bridge/devices"]).await;
+    let groups = first.remove("bridge/groups").unwrap();
     assert_eq!(
         groups,
-        json!([{"id": 3, "friendly_name": "living", "scenes": [], "members": [{"ieee_address": "0x54ef441000111111", "endpoint": 1}]}])
+        json!([{"id": 3, "friendly_name": "living", "scenes": [{"id": 2, "name": "Evening"}], "members": [{"ieee_address": "0x54ef441000111111", "endpoint": 1}]}])
     );
+    let devices = first.remove("bridge/devices").unwrap();
+    let plug = devices
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|d| d["friendly_name"] == "plug")
+        .unwrap();
+    assert_eq!(
+        plug["endpoints"]["1"]["scenes"],
+        json!([{"id": 5, "name": "Scene 5"}])
+    );
+    assert_eq!(plug["endpoints"]["21"]["scenes"], json!([]));
 
     let r = request(
         &mut ws,

@@ -8,7 +8,7 @@ use tokio::sync::mpsc;
 
 use crate::bus::{Bus, Inbound};
 use crate::config::DeviceSettings;
-use crate::database::{BindTarget, DeviceRecord, InterviewState};
+use crate::database::{BindTarget, DeviceRecord, InterviewState, scene_list};
 use crate::herdsman::{Controller, ControllerEvent, InterviewStatus};
 use crate::protocol::zcl;
 use crate::services::ota::Ota;
@@ -142,6 +142,11 @@ impl Bridge {
             }
             ControllerEvent::Interview { ieee, status } => self.publish_interview(&ieee, status),
             ControllerEvent::GroupsChanged => self.publish_groups(),
+            // zigbee2mqtt bridge `onScenesChanged`
+            ControllerEvent::ScenesChanged(_) => {
+                self.publish_devices();
+                self.publish_groups();
+            }
             ControllerEvent::GroupStateChanged { id, state } => {
                 self.publish_group_state(id, state);
             }
@@ -331,7 +336,7 @@ impl Bridge {
                     id.clone(),
                     json!({
                         "name": Json::Null,
-                        "scenes": [],
+                        "scenes": scene_list([ep], 0),
                         "bindings": bindings,
                         "configured_reportings": reportings,
                         "clusters": {
@@ -387,7 +392,7 @@ impl Bridge {
                         "id": g.id,
                         "friendly_name": g.settings.friendly_name.unwrap_or_else(|| g.id.to_string()),
                         "description": g.settings.description,
-                        "scenes": [],
+                        "scenes": self.controller.group_scenes(g.id),
                         "members": g.members.iter().map(|m| json!({"ieee_address": m.device_ieee_addr, "endpoint": m.endpoint_id})).collect::<Vec<_>>(),
                     });
                     if let Some(m) = entry.as_object_mut() {

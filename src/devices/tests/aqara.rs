@@ -164,6 +164,7 @@ fn sp_euc01_to_zigbee() {
     let state = Payload::new();
     let meta = Meta {
         store: reg.store(),
+        target: ConvertTarget::None,
         endpoint_name: None,
         endpoints: &NO_ENDPOINTS,
         model: &def.model,
@@ -274,6 +275,7 @@ fn mccgq11lm_definition_and_lumi_struct() {
             &json!("identify"),
             &Meta {
                 store: reg.store(),
+                target: ConvertTarget::None,
                 endpoint_name: None,
                 endpoints: &NO_ENDPOINTS,
                 model: "",

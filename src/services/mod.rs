@@ -14,7 +14,7 @@ use std::sync::Arc;
 use anyhow::Result;
 
 use crate::config::DeviceSettings;
-use crate::database::DeviceRecord;
+use crate::database::{DeviceRecord, SceneInfo};
 use crate::devices::{Action, Definition, Payload};
 use crate::herdsman::{Controller, GroupInfo};
 
@@ -27,6 +27,8 @@ pub trait DeviceIo: Clone + Send + Sync + 'static {
     fn definition_for(&self, dev: &DeviceRecord) -> Option<Arc<Definition>>;
     /// Configured groups with their members.
     fn groups(&self) -> Vec<GroupInfo>;
+    /// The scenes of a group stored with its member endpoints.
+    fn group_scenes(&self, id: u16) -> Vec<SceneInfo>;
     /// Cached state of a group.
     fn group_state(&self, id: u16) -> Payload;
     /// Merges `update` into the group state and publishes it.
@@ -88,6 +90,10 @@ impl DeviceIo for Arc<Controller> {
 
     fn groups(&self) -> Vec<GroupInfo> {
         Controller::groups(self)
+    }
+
+    fn group_scenes(&self, id: u16) -> Vec<SceneInfo> {
+        Controller::group_scenes(self, id)
     }
 
     fn group_state(&self, id: u16) -> Payload {

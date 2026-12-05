@@ -15,6 +15,7 @@ fn plain_meta<'a>(reg: &'a Registry, def: &'a Definition, dev: &'a DeviceRecord)
     static EMPTY: std::sync::LazyLock<Payload> = std::sync::LazyLock::new(Payload::new);
     Meta {
         store: reg.store(),
+        target: ConvertTarget::None,
         endpoint_name: None,
         endpoints: &def.endpoints,
         model: &def.model,

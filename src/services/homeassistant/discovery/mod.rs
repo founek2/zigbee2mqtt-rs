@@ -16,7 +16,7 @@ mod fan;
 mod text;
 
 use basic::{binary, light, lock, numeric, switch};
-pub use bridge::{bridge_configs, last_seen_config, update_config};
+pub use bridge::{bridge_configs, last_seen_config, scene_config, update_config};
 use climate::climate;
 use cover::cover;
 use enumeration::enumeration;

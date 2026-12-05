@@ -202,6 +202,7 @@ fn qt06_2_tuya_datapoints() {
     // tuyaBase({forceTimeUpdates, timeStart: "1970"}): the time is pushed on the first message, then hourly
     let meta = Meta {
         store: reg.store(),
+        target: ConvertTarget::None,
         endpoint_name: None,
         endpoints: &NO_ENDPOINTS,
         model: &def.model,

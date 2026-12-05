@@ -115,12 +115,7 @@ impl Controller {
 
     /// Group -> members: the members take the group properties they expose.
     pub(super) fn sync_members_from_group(&self, id: u16, update: &Payload) {
-        let members = self
-            .lock()
-            .db
-            .group(id)
-            .map(|g| g.members.clone())
-            .unwrap_or_default();
+        let members = self.member_endpoints(id);
         let mut done = HashSet::new();
         for m in members {
             if !done.insert(m.device_ieee_addr.clone()) {

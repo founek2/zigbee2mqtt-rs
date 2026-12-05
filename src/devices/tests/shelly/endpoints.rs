@@ -46,6 +46,7 @@ fn shelly_2pm_endpoint_names_route_set_and_postfix_reports() {
     let message = data(json!({"state": "TOGGLE"}));
     let meta = Meta {
         store: reg.store(),
+        target: ConvertTarget::None,
         endpoint_name: routed.endpoint_name.as_deref(),
         endpoints: &def.endpoints,
         model: &def.model,
@@ -176,6 +177,7 @@ fn shelly_switch_inputs_by_endpoint_name() {
     let routed = reg.route(&def, &dev, None, "switch_type_sw2").unwrap();
     let meta = Meta {
         store: reg.store(),
+        target: ConvertTarget::None,
         endpoint_name: routed.endpoint_name.as_deref(),
         endpoints: &def.endpoints,
         model: &def.model,

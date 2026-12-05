@@ -6,7 +6,7 @@ use serde_json::{Map, Value as Json, json};
 
 use crate::devices::number::js_precision_round;
 
-use crate::devices::{Meta, Payload, number_json};
+use crate::devices::{ConvertTarget, Meta, Payload, number_json};
 
 /// `utils.mapNumberRange`
 pub fn map_number_range(
@@ -208,6 +208,55 @@ impl Hsv {
     pub fn to_mireds(self) -> f64 {
         self.to_xy().to_mireds()
     }
+
+    /// `ColorHSV.colorCorrected(meta)`: the hue mapped through the `hue_correction` option.
+    #[must_use]
+    pub fn color_corrected(self, options: &Payload) -> Hsv {
+        let Some(map) = options.get("hue_correction").and_then(Json::as_array) else {
+            return self;
+        };
+        let points: Vec<(f64, f64)> = map
+            .iter()
+            .filter_map(|m| Some((m.get("in")?.as_f64()?, m.get("out")?.as_f64()?)))
+            .collect();
+        Hsv {
+            hue: self.hue.map(|h| interpolate_hue(h, &points)),
+            ..self
+        }
+    }
+
+    /// `ColorHSV.toObject(false, false)`: `{hue, saturation}` of the components given.
+    pub fn to_hs_object(self) -> Map<String, Json> {
+        let mut m = Map::new();
+        if let Some(h) = self.hue {
+            m.insert("hue".into(), number_json(h));
+        }
+        if let Some(s) = self.saturation {
+            m.insert("saturation".into(), number_json(s));
+        }
+        m
+    }
+}
+
+/// `ColorHSV.interpolateHue`: ranged linear interpolation through `(in, out)` points.
+fn interpolate_hue(hue: f64, points: &[(f64, f64)]) -> f64 {
+    if points.len() < 2 {
+        return hue;
+    }
+    let left = points
+        .iter()
+        .filter(|p| p.0 <= hue)
+        .max_by(|a, b| a.0.total_cmp(&b.0))
+        .copied()
+        .unwrap_or((0.0, 0.0));
+    let right = points
+        .iter()
+        .filter(|p| p.0 > hue)
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .copied()
+        .unwrap_or((359.0, 359.0));
+    let ratio = 1.0 - (right.0 - hue) / (right.0 - left.0);
+    crate::js::math_round(left.1 + ratio * (right.1 - left.1))
 }
 
 /// A color given to `convertSet` (`Color.fromConverterArg`).
@@ -303,9 +352,26 @@ impl Color {
     }
 }
 
-/// `light.findColorTempRange` (cached `colorTempPhysicalMin` / `colorTempPhysicalMax`).
+/// `light.findColorTempRange` (cached `colorTempPhysicalMin` / `colorTempPhysicalMax`); for a
+/// group the range all members support.
 pub fn color_temp_range(meta: &Meta) -> (Option<f64>, Option<f64>) {
-    let get = |a: &str| meta.cached("lightingColorCtrl", a).and_then(Json::as_f64);
+    const CLUSTER: &str = "lightingColorCtrl";
+    if let ConvertTarget::Group(group) = meta.target {
+        let values = |a: &'static str| {
+            group.members.iter().filter_map(move |m| {
+                m.device
+                    .endpoints
+                    .get(&m.endpoint.to_string())?
+                    .cached_attribute(CLUSTER, a)?
+                    .as_f64()
+            })
+        };
+        return (
+            values("colorTempPhysicalMin").reduce(f64::max),
+            values("colorTempPhysicalMax").reduce(f64::min),
+        );
+    }
+    let get = |a: &str| meta.cached(CLUSTER, a).and_then(Json::as_f64);
     (get("colorTempPhysicalMin"), get("colorTempPhysicalMax"))
 }
 
@@ -370,16 +436,7 @@ pub fn sync_color_state(
             .or_else(|| old_color.and_then(|c| c.get(k)))
             .cloned()
     };
-    let hs_object = |hsv: Hsv| {
-        let mut m = Map::new();
-        if let Some(h) = hsv.hue {
-            m.insert("hue".into(), number_json(h));
-        }
-        if let Some(s) = hsv.saturation {
-            m.insert("saturation".into(), number_json(s));
-        }
-        m
-    };
+    let hs_object = Hsv::to_hs_object;
     match result.get("color_mode").and_then(Json::as_str) {
         Some("hs") => {
             for k in ["hue", "saturation"] {
@@ -508,5 +565,25 @@ mod tests {
             Json::Object(out),
             json!({"color_mode": "color_temp", "color_temp": 250, "color": {"x": 0.3804, "y": 0.3767}})
         );
+    }
+
+    #[test]
+    fn hue_correction_interpolates_like_herdsman() {
+        // herdsman-converters `ColorHSV.interpolateHue` with the same map
+        let options: Payload = serde_json::from_value(json!({"hue_correction":
+            [{"in": 20, "out": 25}, {"in": 109, "out": 104}, {"in": 200, "out": 210}]}))
+        .unwrap();
+        let hues: Vec<f64> = [10.0, 20.0, 60.0, 150.0, 300.0]
+            .iter()
+            .map(|h| {
+                Hsv::new(Some(*h), Some(50.0), None)
+                    .color_corrected(&options)
+                    .hue
+                    .unwrap()
+            })
+            .collect();
+        assert_eq!(hues, [13.0, 25.0, 61.0, 152.0, 304.0]);
+        let plain = Hsv::new(Some(10.0), None, None);
+        assert_eq!(plain.color_corrected(&Payload::new()), plain);
     }
 }

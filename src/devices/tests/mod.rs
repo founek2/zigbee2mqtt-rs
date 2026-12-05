@@ -22,6 +22,7 @@ mod lumi;
 mod nous;
 mod philips;
 mod registry;
+mod scenes;
 mod shelly;
 mod sonoff;
 mod tuya;
@@ -57,6 +58,7 @@ pub(super) fn msg(cluster: &str, msg_type: &str, data: Json) -> ZclMessage {
 pub(super) fn convert(reg: &Registry, def: &Definition, dev: &DeviceRecord, m: ZclMessage) -> Json {
     let meta = Meta {
         store: reg.store(),
+        target: ConvertTarget::None,
         endpoint_name: None,
         endpoints: &def.endpoints,
         model: &def.model,
@@ -111,6 +113,7 @@ pub(super) fn set_with(
     let (state, message) = (data(state), data(message));
     let meta = Meta {
         store: reg.store(),
+        target: ConvertTarget::None,
         endpoint_name: None,
         endpoints: &def.endpoints,
         model: &def.model,
@@ -258,6 +261,7 @@ fn set_routed_with(
     let message = Registry::strip_endpoint(message, routed.endpoint_name.as_deref());
     let meta = Meta {
         store: reg.store(),
+        target: ConvertTarget::None,
         endpoint_name: routed.endpoint_name.as_deref(),
         endpoints: &def.endpoints,
         model: &def.model,

@@ -76,6 +76,9 @@ pub enum ControllerEvent {
     },
     /// A group was added, removed, renamed or its members / options changed.
     GroupsChanged,
+    /// The stored scenes of a device or of a group's members changed (zigbee2mqtt
+    /// `scenesChanged`).
+    ScenesChanged(SceneOwner),
     /// The cached state of a group changed; `state` is the full merged state.
     GroupStateChanged {
         id: u16,
@@ -96,6 +99,13 @@ pub enum ControllerEvent {
     AdapterDisconnected {
         reason: String,
     },
+}
+
+/// Whose scenes changed.
+#[derive(Debug, Clone, PartialEq)]
+pub enum SceneOwner {
+    Device(String),
+    Group(u16),
 }
 
 #[derive(Default)]

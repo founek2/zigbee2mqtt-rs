@@ -42,6 +42,7 @@ fn shelly_wifi_setup_cluster() {
     let options = data(json!({"shelly_wifi_ssid": "HomeNetwork5G"}));
     let meta = Meta {
         store: reg.store(),
+        target: ConvertTarget::None,
         endpoint_name: None,
         endpoints: &NO_ENDPOINTS,
         model: &def.model,
@@ -116,6 +117,7 @@ fn shelly_wifi_setup_cluster() {
     // get: actionCode 0, then the three reads on the Shelly endpoint
     let meta = Meta {
         store: reg.store(),
+        target: ConvertTarget::None,
         endpoint_name: None,
         endpoints: &NO_ENDPOINTS,
         model: &def.model,

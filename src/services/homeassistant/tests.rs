@@ -458,6 +458,42 @@ async fn rename_with_homeassistant_rename_clears_first() {
     assert_eq!(switch["object_id"], "kitchen");
 }
 
+#[tokio::test]
+async fn scenes_are_discovered_and_rediscovered_when_changed() {
+    let mut plug: Json = serde_json::from_str(&record(PLUG, SP_EUC01, "LUMI")).unwrap();
+    plug["endpoints"]["1"]["meta"] =
+        json!({"scenes": {"5_0": {"name": "Movie  Night", "state": {}}, "1_3": {"state": {}}}});
+    let mut s = setup(
+        "scenes",
+        "homeassistant: true\nmqtt:\n  enabled: false\n",
+        &[plug.to_string()],
+    );
+    let _ha = s.spawn();
+    wait().await;
+    let published = s.external();
+    let topic = format!("homeassistant/scene/{PLUG}/scene_5/config");
+    let scene = find(&published, &topic).expect("scene discovered");
+    assert_eq!(scene["name"], "Movie  Night");
+    assert_eq!(scene["payload_on"], r#"{ "scene_recall": 5 }"#);
+    assert_eq!(scene["command_topic"], format!("zigbee2mqtt/{PLUG}/set"));
+    // zigbee2mqtt drops the `scene_` of the object ID, then appends the postfix
+    assert_eq!(scene["object_id"], format!("{PLUG}_5_movie_night"));
+    assert_eq!(scene["unique_id"], format!("{PLUG}_scene_5_zigbee2mqtt"));
+    assert!(scene.get("state_topic").is_none(), "{scene}");
+    // only the endpoint's own scenes (group 0)
+    assert!(!published.iter().any(|(t, _)| t.contains("scene_1")));
+
+    // the scenes change: their configs are cleared, the rest is not republished
+    let change = crate::devices::Action::Scene {
+        endpoint: Some(1),
+        change: crate::devices::SceneChange::Delete(None),
+    };
+    s.controller.execute(PLUG, &change).await.unwrap();
+    tokio::time::sleep(TIMINGS.clear_wait + Duration::from_millis(100)).await;
+    let published = s.external();
+    assert_eq!(published, [(topic, String::new())]);
+}
+
 const PLUG2: &str = "0x00158d0007654321";
 /// discovery id of group 1: `<encoded "zigbee2mqtt">_1`
 const GROUP1: &str = "1221051039810110150109113116116_1";

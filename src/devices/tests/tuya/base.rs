@@ -14,6 +14,7 @@ fn tuya_base_answers_time_sync_and_gateway_status() {
         let options = options.as_object().cloned().unwrap();
         let meta = Meta {
             store: reg.store(),
+            target: ConvertTarget::None,
             endpoint_name: None,
             endpoints: &NO_ENDPOINTS,
             model: &def.model,

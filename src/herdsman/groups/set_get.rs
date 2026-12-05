@@ -6,7 +6,9 @@ use anyhow::{Result, bail};
 use serde_json::{Map, Value as Json};
 
 use crate::database::DeviceRecord;
-use crate::devices::{Definition, Meta, Payload, Registry};
+use crate::devices::{
+    ConvertTarget, Definition, DefinitionFlags, GroupMemberMeta, GroupMeta, Meta, Payload, Registry,
+};
 use crate::herdsman::execute::{GroupMember as TargetMember, Target};
 use crate::herdsman::{Controller, no_converter, publish_failed};
 
@@ -24,12 +26,7 @@ fn group_target(id: u16, dev: &DeviceRecord, def: &Arc<Definition>) -> Target {
 impl Controller {
     /// Member devices of a group with their definitions (members without one are skipped).
     pub(super) fn group_members(&self, id: u16) -> Vec<(DeviceRecord, Arc<Definition>)> {
-        let members = self
-            .lock()
-            .db
-            .group(id)
-            .map(|g| g.members.clone())
-            .unwrap_or_default();
+        let members = self.member_endpoints(id);
         let mut out: Vec<(DeviceRecord, Arc<Definition>)> = vec![];
         for m in members {
             if out.iter().any(|(d, _)| d.ieee_addr == m.device_ieee_addr) {
@@ -42,6 +39,33 @@ impl Controller {
             }
         }
         out
+    }
+
+    /// herdsman's group entity for the converters: its ID and member endpoints, with their
+    /// devices' definition meta.
+    fn group_meta(&self, id: u16, members: &[(DeviceRecord, Arc<Definition>)]) -> GroupMeta {
+        let endpoints = self.member_endpoints(id);
+        let members = endpoints
+            .into_iter()
+            .filter_map(|m| {
+                let device = match members
+                    .iter()
+                    .find(|(d, _)| d.ieee_addr == m.device_ieee_addr)
+                {
+                    Some((d, def)) => (d.clone(), def.flags),
+                    None => (
+                        self.device(&m.device_ieee_addr)?,
+                        DefinitionFlags::default(),
+                    ),
+                };
+                Some(GroupMemberMeta {
+                    device: device.0,
+                    endpoint: m.endpoint_id,
+                    flags: device.1,
+                })
+            })
+            .collect();
+        GroupMeta { id, members }
     }
 
     /// `<group>/set` (zigbee2mqtt `publish.ts` for a group): each key is converted by the first
@@ -63,6 +87,7 @@ impl Controller {
         let mut to_publish = Payload::new();
         let mut errors = vec![];
         let name = self.group_name(id);
+        let group = self.group_meta(id, &members);
         for (key, value) in entries {
             let found = members.iter().enumerate().find_map(|(i, (dev, def))| {
                 let routed = self.registry.route(def, dev, None, key).ok()?;
@@ -88,7 +113,8 @@ impl Controller {
                 &state,
                 &message,
             )
-            .with_endpoint(routed.endpoint_name.as_deref());
+            .with_endpoint(routed.endpoint_name.as_deref())
+            .with_target(ConvertTarget::Group(&group));
             let result = match self.registry.run_set(def, index, &routed.key, value, &meta) {
                 Ok(r) => r,
                 Err(e) => {

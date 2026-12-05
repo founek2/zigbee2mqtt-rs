@@ -32,6 +32,7 @@ pub(super) fn meta<'a>(
     static EMPTY: std::sync::LazyLock<Payload> = std::sync::LazyLock::new(Payload::new);
     Meta {
         store: reg.store(),
+        target: ConvertTarget::None,
         endpoint_name: None,
         endpoints: &def.endpoints,
         model: &def.model,

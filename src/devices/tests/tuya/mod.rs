@@ -41,6 +41,7 @@ fn tuya_meta<'a>(
 ) -> Meta<'a> {
     Meta {
         store: reg.store(),
+        target: ConvertTarget::None,
         endpoint_name: endpoint,
         endpoints: &def.endpoints,
         model: &def.model,

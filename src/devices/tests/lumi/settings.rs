@@ -37,6 +37,7 @@ fn lumi_wall_switch_settings() {
     dev.endpoint_mut(21).in_cluster_list = vec![0x000c];
     let meta = Meta {
         store: reg.store(),
+        target: ConvertTarget::None,
         endpoint_name: None,
         endpoints: &def.endpoints,
         model: &def.model,

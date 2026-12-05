@@ -172,6 +172,7 @@ fn nous_a1z_zero_measurements_are_delayed() {
     let state = Payload::new();
     let meta = Meta {
         store: reg.store(),
+        target: ConvertTarget::None,
         endpoint_name: None,
         endpoints: &def.endpoints,
         model: &def.model,

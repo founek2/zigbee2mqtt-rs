@@ -5,6 +5,7 @@ mod generic;
 mod ias;
 mod legacy;
 mod occupancy;
+mod scenes;
 pub mod thermostat;
 mod tz;
 

@@ -219,6 +219,29 @@ impl Controller {
                     Some(ieee) => self.attach_cluster(ieee, *endpoint, cluster, *side),
                     None => Ok(()),
                 },
+                Action::ExpectStatus {
+                    action: command,
+                    response,
+                    accept,
+                    error,
+                } => match target {
+                    Target::Device(ieee) => {
+                        self.expect_status(ieee, command, *response, accept, error)
+                            .await
+                    }
+                    // a group answers nothing
+                    Target::Group { .. } => self.zcl_for(target, command, HA_PROFILE).await,
+                },
+                Action::Scene { endpoint, change } => {
+                    self.change_scenes(target, *endpoint, change);
+                    Ok(())
+                }
+                Action::MembersState(states) => {
+                    if let Target::Group { id, .. } = target {
+                        self.publish_members_state(*id, states);
+                    }
+                    Ok(())
+                }
                 Action::PublishState(payload) | Action::PublishBefore(payload) => {
                     match target {
                         Target::Device(ieee) => self.publish_state(ieee, payload.clone()),

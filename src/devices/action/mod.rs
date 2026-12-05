@@ -7,9 +7,11 @@ use crate::protocol::zcl::specific::ClusterCommand;
 
 mod condition;
 mod device;
+mod scene;
 
 pub use condition::DeviceCondition;
 pub use device::{BrightnessMove, DeviceActions};
+pub use scene::{SceneChange, SceneState};
 
 /// The cluster list of an endpoint that [`Action::AttachCluster`] adds to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -71,6 +73,25 @@ pub enum Action {
         value: Json,
         error: String,
     },
+    /// A cluster specific command answered with its herdsman `response` command, whose status
+    /// must be one of `accept`; else the action fails with `{error} ('{status}')`
+    /// (herdsman-converters checking `response.status`). A group gets the command without
+    /// waiting for anything.
+    ExpectStatus {
+        action: Box<ZclAction>,
+        response: u8,
+        accept: Vec<u8>,
+        error: String,
+    },
+    /// A change of the scenes stored with the endpoint (`None`: the first endpoint), or with
+    /// every member endpoint of a group.
+    Scene {
+        endpoint: Option<u8>,
+        change: SceneChange,
+    },
+    /// zigbee2mqtt `result.membersState`: optimistic states of a group's members, by IEEE
+    /// address (published when the group is optimistic). Nothing for a device.
+    MembersState(Vec<(String, Payload)>),
     /// herdsman-converters `tz.read`: a read whose values are logged and, with `state_property`,
     /// published as that state property (`{state_property: {attribute: value}}`).
     ReadResult {
@@ -278,6 +299,24 @@ impl Action {
                 cluster,
                 attributes,
             },
+            Action::ExpectStatus {
+                action,
+                response,
+                accept,
+                error,
+            } => Action::ExpectStatus {
+                action: Box::new(action.with_default_endpoint(endpoint)),
+                response,
+                accept,
+                error,
+            },
+            Action::Scene {
+                endpoint: ep,
+                change,
+            } => Action::Scene {
+                endpoint: ep.or(Some(endpoint)),
+                change,
+            },
             // the loop picks the endpoints of its actions itself
             each @ Action::ForEachEndpoint { .. } => each,
             other => other.map_children(|a| a.with_default_endpoint(endpoint)),
@@ -355,6 +394,9 @@ impl Action {
             | Action::WithProfile { .. }
             | Action::ScaledReporting { .. }
             | Action::ExpectRead { .. }
+            | Action::ExpectStatus { .. }
+            | Action::Scene { .. }
+            | Action::MembersState(_)
             | Action::ReadResult { .. }
             | Action::PublishState(_)
             | Action::PublishBefore(_)

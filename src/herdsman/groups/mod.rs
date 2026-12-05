@@ -25,6 +25,15 @@ pub struct GroupInfo {
 }
 
 impl Controller {
+    /// The member endpoints of a group (none for an unknown group).
+    pub(super) fn member_endpoints(&self, id: u16) -> Vec<GroupMember> {
+        self.lock()
+            .db
+            .group(id)
+            .map(|g| g.members.clone())
+            .unwrap_or_default()
+    }
+
     /// The configured groups with their members.
     pub fn groups(&self) -> Vec<GroupInfo> {
         let inner = self.lock();
@@ -102,12 +111,7 @@ impl Controller {
     /// `bridge/request/group/remove`: the members leave the group first, unless `force`.
     pub async fn remove_group(&self, id: u16, force: bool) -> Result<()> {
         if !force {
-            let members = self
-                .lock()
-                .db
-                .group(id)
-                .map(|g| g.members.clone())
-                .unwrap_or_default();
+            let members = self.member_endpoints(id);
             for m in members {
                 self.zcl_leave_group(&m.device_ieee_addr, m.endpoint_id, id)
                     .await?;

@@ -65,7 +65,9 @@ pub(super) fn color_set(lm: LightMeta, value: &Json, meta: &Meta) -> Result<SetR
                     transtime,
                 ));
             }
-            match (hsv.hue, hsv.saturation) {
+            // the commands carry the hue mapped through `hue_correction`
+            let corrected = hsv.color_corrected(meta.options);
+            match (corrected.hue, corrected.saturation) {
                 (Some(h), Some(s)) => {
                     let saturation = map_number_range(s, 0.0, 100.0, 0.0, 254.0, 0) as u8;
                     actions.push(if lm.supports_enhanced_hue {
@@ -120,7 +122,7 @@ pub(super) fn color_set(lm: LightMeta, value: &Json, meta: &Meta) -> Result<SetR
         _ => {
             let mut xy = match color {
                 Color::Rgb(rgb) => rgb.gamma_corrected().to_xy().rounded(4),
-                Color::Hsv(hsv) => hsv.to_xy().rounded(4),
+                Color::Hsv(hsv) => hsv.color_corrected(meta.options).to_xy().rounded(4),
                 Color::Xy(xy) => xy,
             };
             if lm.apply_red_fix && xy.0 == 0.701 && xy.1 == 0.299 {

@@ -369,6 +369,10 @@ fn parse_definition(m: Map, ast: &Arc<rhai::AST>) -> Result<Definition> {
         on_event: parts.on_event,
         time_response: None,
         skip_default_response: false,
+        flags: crate::devices::DefinitionFlags {
+            supports_enhanced_hue: flag(&m, "supports_enhanced_hue", false),
+            cover_inverted: flag(&m, "cover_inverted", false),
+        },
         device_type: m
             .get("device_type")
             .map(|t| t.to_string().parse())

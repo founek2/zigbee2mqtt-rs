@@ -294,7 +294,7 @@ device(#{
 
 ### Not verified / known gaps
 * Per device hardware verification and porting gaps: [docs/devices.md](docs/devices.md).
-* Home Assistant: scenes are not discovered; definitions cannot override discovery payloads (herdsman's `meta.overrideHaDiscoveryPayload`). Discovery output was
+* Home Assistant: definitions cannot override discovery payloads (herdsman's `meta.overrideHaDiscoveryPayload`). Discovery output was
   compared with zigbee2mqtt 2.14.3's extension for all bundled devices (identical), not yet with a live Home
   Assistant.
 * Tested on a Dongle-E (EmberZNet 7.4.1, EZSP v13): network resume, backup, pairing (Nous DZ, TS0205_smoke_2).

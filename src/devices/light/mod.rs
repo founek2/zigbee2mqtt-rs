@@ -8,7 +8,7 @@ mod kelvin_xy;
 mod level_config;
 mod tz;
 
-pub(crate) use color::{Color, Rgb, Xy};
+pub(crate) use color::{Color, Rgb, Xy, clamp_color_temp};
 pub use color::{color_temp_range, map_number_range, sync_color_state};
 pub(crate) use fz::fz_brightness as fz_level_brightness;
 pub(crate) use level_config::on_level;
@@ -419,6 +419,10 @@ pub fn light(args: &LightArgs) -> Extend {
         from_zigbee,
         to_zigbee,
         configure,
+        flags: crate::devices::DefinitionFlags {
+            supports_enhanced_hue: lm.supports_enhanced_hue,
+            cover_inverted: false,
+        },
         ..Default::default()
     }
 }

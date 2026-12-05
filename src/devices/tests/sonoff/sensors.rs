@@ -291,6 +291,7 @@ fn meta_with<'a>(
 ) -> Meta<'a> {
     Meta {
         store: reg.store(),
+        target: ConvertTarget::None,
         endpoint_name: None,
         endpoints: &def.endpoints,
         model: &def.model,

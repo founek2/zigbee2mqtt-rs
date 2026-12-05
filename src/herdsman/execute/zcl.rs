@@ -6,7 +6,7 @@ use anyhow::{Result, anyhow, bail};
 use serde_json::{Map, Value as Json};
 
 use super::Target;
-use crate::adapter::COORDINATOR_ENDPOINT;
+use crate::adapter::{COORDINATOR_ENDPOINT, HA_PROFILE};
 use crate::database::{DeviceRecord, ReportingRecord};
 use crate::devices::{Definition, ZclAction};
 use crate::herdsman::Controller;
@@ -194,6 +194,54 @@ impl Controller {
             }
         }
         Ok(Map::new())
+    }
+
+    /// [`crate::devices::Action::ExpectStatus`]: sends the command, waits for its `response`
+    /// command and fails with `{error} ('{status}')` unless its status (the first byte) is one of
+    /// `accept`.
+    pub(super) async fn expect_status(
+        self: &Arc<Self>,
+        ieee: &str,
+        action: &ZclAction,
+        response: u8,
+        accept: &[u8],
+        error: &str,
+    ) -> Result<()> {
+        let ZclAction::Command {
+            command,
+            cluster_specific,
+            payload,
+            manufacturer_code,
+            ..
+        } = action
+        else {
+            bail!("{ieee}: a status is only expected from a command, not {action:?}");
+        };
+        let t = self.zcl_target(ieee, action, HA_PROFILE)?;
+        let req = ZclRequest {
+            nwk: t.dev.nwk_addr,
+            endpoint: t.endpoint,
+            cluster: t.cluster,
+            cluster_specific: *cluster_specific,
+            command: *command,
+            manufacturer_code: *manufacturer_code,
+            payload: payload.clone(),
+            wait: true,
+            profile: t.profile,
+            response: Some(response),
+            server_to_client: false,
+            tsn: None,
+        };
+        let answer = self.zcl_request(req).await?;
+        // a default response (without an error) carries no status of the command
+        let status = answer
+            .filter(|f| f.header.cluster_specific && f.header.command == response)
+            .and_then(|f| f.payload.first().copied());
+        match status {
+            Some(s) if accept.contains(&s) => Ok(()),
+            Some(s) => bail!("{error} ('{}')", zcl::status_name(s)),
+            None => bail!("{error} ('undefined')"),
+        }
     }
 
     /// Resolves the device, cluster and endpoint a [`ZclAction`] is for.

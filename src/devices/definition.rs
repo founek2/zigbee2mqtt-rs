@@ -192,6 +192,8 @@ pub struct DefinitionBody {
     /// `m.skipDefaultResponse()` (herdsman `device.skipDefaultResponse`, set on `start`): the
     /// device's frames are not answered with a default response
     pub skip_default_response: bool,
+    /// Definition meta the scene converters read.
+    pub flags: crate::devices::DefinitionFlags,
 }
 
 /// herdsman `OtaExtraMetas`: extra matching data when a vendor does not follow the spec.
@@ -232,6 +234,7 @@ impl DefinitionBody {
             self.on_event.extend(ext.on_event);
             self.time_response = ext.time_response.or(self.time_response);
             self.skip_default_response |= ext.skip_default_response;
+            self.flags = self.flags.or(ext.flags);
             if let Some(endpoints) = ext.endpoints {
                 // `meta = Object.assign({}, ext.meta, meta)`: the definition's own meta wins
                 self.endpoints = EndpointNames {
@@ -327,8 +330,10 @@ impl DefinitionBody {
         }
         // prepareDefinition: the generic converters (`read`, `write`, `command`, ...) come
         // first, so a definition's own converters (Tuya datapoints) don't consume their keys
-        self.to_zigbee
-            .splice(0..0, crate::devices::converters::generic_to_zigbee());
+        self.to_zigbee.splice(
+            0..0,
+            crate::devices::converters::generic_to_zigbee(self.flags),
+        );
         self
     }
 }

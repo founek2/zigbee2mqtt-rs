@@ -164,6 +164,7 @@ fn nous_dz_converters() {
     let state = Payload::new();
     let meta = Meta {
         store: reg.store(),
+        target: ConvertTarget::None,
         endpoint_name: None,
         endpoints: &NO_ENDPOINTS,
         model: &def.model,

@@ -135,6 +135,36 @@ pub struct Meta<'a> {
     pub endpoints: &'a EndpointNames,
     /// State converters keep between messages (herdsman `globalStore`).
     pub store: &'a DeviceStore,
+    /// herdsman's `entity`: the endpoint a `/set` goes to, or the group of a `<group>/set`.
+    pub target: ConvertTarget<'a>,
+}
+
+/// What a `/set` converter sends to (herdsman's `entity`).
+#[derive(Clone, Copy, Debug, Default)]
+pub enum ConvertTarget<'a> {
+    /// An endpoint of the device (zigbee2mqtt's `re.endpoint(..)`; `None` when not known).
+    Endpoint(Option<u8>),
+    /// A group: the converter is the one of a member, the requests go to the group.
+    Group(&'a GroupMeta),
+    /// No `/set` (fromZigbee, configure, ...).
+    #[default]
+    None,
+}
+
+/// The group of a `<group>/set` (herdsman's `entity.groupID` / `entity.members`).
+#[derive(Clone, Debug, Default)]
+pub struct GroupMeta {
+    pub id: u16,
+    pub members: Vec<GroupMemberMeta>,
+}
+
+/// A member endpoint of a group with its device.
+#[derive(Clone, Debug)]
+pub struct GroupMemberMeta {
+    pub device: DeviceRecord,
+    pub endpoint: u8,
+    /// The member's definition meta (herdsman `getMetaValue(.., "allEqual")` of a group).
+    pub flags: DefinitionFlags,
 }
 
 impl<'a> Meta<'a> {
@@ -157,7 +187,14 @@ impl<'a> Meta<'a> {
             endpoint_name: None,
             endpoints: &def.endpoints,
             store,
+            target: ConvertTarget::None,
         }
+    }
+
+    /// The meta for a request sent to `target`.
+    #[must_use]
+    pub fn with_target(self, target: ConvertTarget<'a>) -> Self {
+        Self { target, ..self }
     }
 
     /// The meta for a request addressed to the endpoint `endpoint_name`.
@@ -394,6 +431,29 @@ pub struct Extend {
     pub time_response: Option<TimeResponse>,
     /// `m.skipDefaultResponse()`: incoming frames get no default response
     pub skip_default_response: bool,
+    /// Definition meta set by the extend (`supportsEnhancedHue`, `coverInverted`).
+    pub flags: DefinitionFlags,
+}
+
+/// herdsman definition `meta` read by converters other than the extend's own: the scene
+/// converters (`scene_add`) read `supportsEnhancedHue` and `coverInverted`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DefinitionFlags {
+    /// `meta.supportsEnhancedHue`
+    pub supports_enhanced_hue: bool,
+    /// `meta.coverInverted`
+    pub cover_inverted: bool,
+}
+
+impl DefinitionFlags {
+    /// Both flags of either (`Object.assign` of extend metas only ever sets them).
+    #[must_use]
+    pub fn or(self, other: Self) -> Self {
+        Self {
+            supports_enhanced_hue: self.supports_enhanced_hue || other.supports_enhanced_hue,
+            cover_inverted: self.cover_inverted || other.cover_inverted,
+        }
+    }
 }
 
 /// The zigbee2mqtt events a definition's `onEvent` sees and that may run actions.

@@ -7,6 +7,7 @@ use serde_json::{Map, Value as Json, json};
 
 use super::discovery::{self, Config};
 use super::{Entity, HomeAssistant, hash};
+use crate::database::{SceneInfo, scene_list};
 use crate::services::DeviceIo;
 
 use super::mqtt::parse_discovery_topic;
@@ -98,6 +99,24 @@ impl<C: DeviceIo> HomeAssistant<C> {
             .collect()
     }
 
+    /// The scenes of a device's endpoints (each its own) or of a group (`getScenes`).
+    fn scenes(&self, entity: &Entity) -> Vec<SceneInfo> {
+        match entity {
+            Entity::Bridge => vec![],
+            Entity::Device(ieee) => self
+                .io
+                .device(ieee)
+                .map(|dev| {
+                    dev.endpoints
+                        .values()
+                        .flat_map(|ep| scene_list([ep], 0))
+                        .collect()
+                })
+                .unwrap_or_default(),
+            Entity::Group(id) => self.io.group_scenes(*id),
+        }
+    }
+
     /// `entity.endpoint(name)` of a device: endpoint number, name from the definition, or the
     /// default endpoint.
     fn endpoint_id(&self, ieee: &str, name: Option<&str>) -> Option<u8> {
@@ -157,6 +176,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
             }
             Entity::Group(id) => self.group_configs(*id),
         };
+        configs.extend(self.scenes(entity).iter().map(discovery::scene_config));
         // per device overrides: `homeassistant: {<object_id>: null | {type, object_id, ...}}`
         if let Some(Json::Object(s)) = options.get("homeassistant") {
             configs.retain(|c| !s.get(&c.object_id).is_some_and(Json::is_null));

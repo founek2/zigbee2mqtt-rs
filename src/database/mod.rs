@@ -13,6 +13,9 @@ use serde_json::{Map, Value as Json};
 use crate::types::{DeviceType, Ieee, InvalidIeee};
 use crate::util::FileWrite;
 
+mod scenes;
+pub use scenes::{SceneInfo, SceneKey, SceneRecord, scene_list};
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct EndpointRecord {

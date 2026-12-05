@@ -21,6 +21,7 @@ mod network_scan;
 mod persist;
 mod read_request;
 mod request;
+mod scenes;
 pub mod state;
 mod time_service;
 mod timers;
@@ -35,7 +36,7 @@ use serde_json::{Map, Value as Json};
 use tokio::sync::mpsc;
 
 use events::EventHub;
-pub use events::{ControllerEvent, InterviewStatus, OtaFrame};
+pub use events::{ControllerEvent, InterviewStatus, OtaFrame, SceneOwner};
 pub use groups::GroupInfo;
 pub use network_scan::Scan;
 
@@ -45,7 +46,7 @@ use timers::Timers;
 use crate::adapter::{Adapter, COORDINATOR_ENDPOINT, NetworkInfo};
 use crate::config::{Config, DeviceSettings};
 use crate::database::{Database, DeviceRecord, InterviewState};
-use crate::devices::{Action, Definition, Meta, Payload, Registry, Routed};
+use crate::devices::{Action, ConvertTarget, Definition, Meta, Payload, Registry, Routed};
 use crate::types::DeviceType;
 use crate::util::now_ms;
 use state::StateStore;
@@ -374,7 +375,8 @@ impl Controller {
                 &state,
                 &message,
             )
-            .with_endpoint(routed.endpoint_name.as_deref());
+            .with_endpoint(routed.endpoint_name.as_deref())
+            .with_target(ConvertTarget::Endpoint(Some(routed.target)));
             let result = match self.registry.run_set(&def, index, key, value, &meta) {
                 Ok(r) => r,
                 Err(e) => {

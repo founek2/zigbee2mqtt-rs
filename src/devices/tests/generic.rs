@@ -1,5 +1,5 @@
-//! herdsman-converters' generic converters (`read`, `write`, `command`, `zclcommand`, `reset`),
-//! ahead of every definition's own.
+//! herdsman-converters' generic converters (scenes, `read`, `write`, `command`, `zclcommand`,
+//! `reset`), ahead of every definition's own.
 
 use serde_json::json;
 
@@ -19,11 +19,26 @@ fn set(key: &str, value: Json) -> anyhow::Result<Vec<Action>> {
 fn generic_converters_come_first() {
     let reg = registry();
     let def = reg.find(Some("TS011F"), Some("_TZ3000_2iiimqs9")).unwrap();
-    let keys: Vec<&str> = def.to_zigbee[..5]
+    let keys: Vec<&str> = def.to_zigbee[..11]
         .iter()
         .map(|t| t.keys[0].as_str())
         .collect();
-    assert_eq!(keys, ["read", "write", "command", "reset", "zclcommand"]);
+    assert_eq!(
+        keys,
+        [
+            "scene_store",
+            "scene_recall",
+            "scene_add",
+            "scene_remove",
+            "scene_remove_all",
+            "scene_rename",
+            "read",
+            "write",
+            "command",
+            "reset",
+            "zclcommand"
+        ]
+    );
 }
 
 #[test]

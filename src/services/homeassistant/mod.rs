@@ -15,7 +15,10 @@
 //!   topic>_<group id>/<object_id>/config`, built from the light, switch, lock and cover exposes
 //!   of their members; `group` lists the members' entities.
 //!
-//! Only the hash of each published config is kept, not the payload. Scenes are not discovered.
+//! * The scenes of device endpoints and groups become `scene` entities recalling them; when
+//!   they change, their configs are cleared and the entity is rediscovered.
+//!
+//! Only the hash of each published config is kept, not the payload.
 
 pub mod discovery;
 mod entity;
@@ -38,7 +41,7 @@ use super::DeviceIo;
 use crate::adapter::NetworkInfo;
 use crate::bus::Bus;
 use crate::config::{HomeAssistantSettings, Settings};
-use crate::herdsman::{Controller, ControllerEvent, InterviewStatus};
+use crate::herdsman::{Controller, ControllerEvent, InterviewStatus, SceneOwner};
 
 /// Delays of the extension (zigbee2mqtt's values by default; tests use short ones).
 #[derive(Debug, Clone, Copy)]
@@ -254,6 +257,10 @@ impl<C: DeviceIo> HomeAssistant<C> {
                 homeassistant_rename,
                 ..
             } => self.on_renamed(&Entity::Group(id), homeassistant_rename),
+            ControllerEvent::ScenesChanged(owner) => self.on_scenes_changed(match owner {
+                SceneOwner::Device(ieee) => Entity::Device(ieee),
+                SceneOwner::Group(id) => Entity::Group(id),
+            }),
             // members or options changed: unchanged configs are not republished
             ControllerEvent::GroupsChanged => self.discover_groups(),
             ControllerEvent::StateChanged { ieee, state } => {
@@ -292,6 +299,39 @@ impl<C: DeviceIo> HomeAssistant<C> {
             }
             _ => {}
         }
+    }
+
+    /// `onScenesChanged`: the scene configs are cleared, and once Home Assistant deleted the
+    /// entities (otherwise it creates `_2` ones), the entity is discovered with its scenes.
+    fn on_scenes_changed(self: &Arc<Self>, entity: Entity) {
+        tracing::debug!(
+            "Clearing Home Assistant scene discovery for '{}'",
+            self.name(&entity)
+        );
+        let topics: Vec<String> = {
+            let mut all = self.lock();
+            let Some(d) = all.get_mut(&self.id(&entity)) else {
+                return;
+            };
+            let topics: Vec<String> = d
+                .messages
+                .keys()
+                .filter(|t| t.starts_with("scene"))
+                .cloned()
+                .collect();
+            for t in &topics {
+                d.messages.remove(t);
+            }
+            topics
+        };
+        for topic in &topics {
+            self.clear(topic);
+        }
+        let this = self.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(this.options.timings.clear_wait).await;
+            this.discover(&entity, true);
+        });
     }
 
     fn discover_groups(&self) {
