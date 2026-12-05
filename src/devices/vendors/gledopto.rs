@@ -11,6 +11,7 @@ use crate::devices::light::{LightArgs, light};
 use crate::devices::{
     Action, Extend, Fields, Payload, PayloadExt, SetImpl, SetMeta, SetResult, ToZigbee, number_json,
 };
+use crate::types::OnOff;
 
 type Inner = crate::devices::NativeSet;
 
@@ -37,10 +38,7 @@ fn call(inner: &Inner, key: &str, value: &Json, set: &SetMeta) -> anyhow::Result
 fn onoff_brightness(inner: Inner) -> SetImpl {
     SetImpl::Native(Arc::new(move |key, value, set| {
         let mut result = call(&inner, key, value, set)?;
-        let on = set
-            .message
-            .get_str("state")
-            .is_some_and(|s| s.eq_ignore_ascii_case("on"));
+        let on = set.message.get_on_off("state") == Some(OnOff::On);
         if on && matches!(set.meta.model, "GL-S-007ZS" | "GL-C-009") {
             let later = std::mem::take(&mut result.actions);
             result.actions.push(on_off_command(Some(true)));
@@ -60,7 +58,7 @@ fn color(inner: Inner, both: bool) -> SetImpl {
     use crate::devices::light::Xy;
     SetImpl::Native(Arc::new(move |key, value, set| {
         let mut result = call(&inner, key, value, set)?;
-        result.state.set("state", "ON");
+        result.state.set("state", OnOff::On);
         if both && key == "color" {
             let color = result.state.get("color");
             let xy = color.and_then(|c| Some((c.get("x")?.as_f64()?, c.get("y")?.as_f64()?)));

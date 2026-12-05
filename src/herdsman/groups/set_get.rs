@@ -11,6 +11,7 @@ use crate::devices::{
 };
 use crate::herdsman::execute::{GroupMember as TargetMember, Target};
 use crate::herdsman::{Controller, no_converter, publish_failed};
+use crate::types::OnOff;
 
 /// The target of the actions a member's converter built for the group.
 fn group_target(id: u16, dev: &DeviceRecord, def: &Arc<Definition>) -> Target {
@@ -71,9 +72,7 @@ impl Controller {
         let (members, group) = self.group_entity(id);
         let settings = self.group_settings(id);
         let state = self.group_state(id);
-        let off = values
-            .get_str("state")
-            .is_some_and(|s| s.eq_ignore_ascii_case("off"));
+        let off = values.get_on_off("state") == Some(OnOff::Off);
         let is_state = |k: &str| ["state", "brightness", "brightness_percent"].contains(&k);
         let mut entries: Vec<(&String, &Json)> = values.iter().collect();
         entries.sort_by_key(|(k, _)| is_state(k) == off);

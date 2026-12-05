@@ -5,6 +5,7 @@
 use serde_json::Value as Json;
 
 use crate::devices::Payload;
+use crate::types::OnOff;
 
 /// Setting a payload property from anything convertible to JSON.
 pub trait PayloadExt {
@@ -41,6 +42,11 @@ pub trait Fields {
 
     fn get_str(&self, key: &str) -> Option<&str> {
         self.field(key).and_then(Json::as_str)
+    }
+
+    /// A `"ON"` / `"OFF"` property in any case (herdsman `value.toLowerCase()`).
+    fn get_on_off(&self, key: &str) -> Option<OnOff> {
+        self.get_str(key)?.parse().ok()
     }
 }
 
@@ -80,5 +86,11 @@ mod tests {
         let v = Json::Object(p);
         assert_eq!(v.get_str("state"), Some("ON"));
         assert_eq!(json!(5).get_str("state"), None);
+        assert_eq!(v.get_on_off("state"), Some(OnOff::On));
+        assert_eq!(
+            json!({"state": "off"}).get_on_off("state"),
+            Some(OnOff::Off)
+        );
+        assert_eq!(json!({"state": "toggle"}).get_on_off("state"), None);
     }
 }

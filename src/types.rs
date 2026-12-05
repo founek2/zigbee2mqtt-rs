@@ -112,6 +112,70 @@ impl FromStr for DeviceType {
     }
 }
 
+/// The `state` of a switch or light in zigbee2mqtt payloads: `"ON"` / `"OFF"`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OnOff {
+    On,
+    Off,
+}
+
+impl OnOff {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::On => "ON",
+            Self::Off => "OFF",
+        }
+    }
+
+    pub fn is_on(self) -> bool {
+        self == Self::On
+    }
+}
+
+impl From<bool> for OnOff {
+    fn from(on: bool) -> Self {
+        if on { Self::On } else { Self::Off }
+    }
+}
+
+/// Error for a string that is neither `on` nor `off`.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("invalid state '{0}'")]
+pub struct InvalidOnOff(String);
+
+/// Any case, like herdsman's `value.toLowerCase() === "on"`.
+impl FromStr for OnOff {
+    type Err = InvalidOnOff;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        if s.eq_ignore_ascii_case("on") {
+            Ok(Self::On)
+        } else if s.eq_ignore_ascii_case("off") {
+            Ok(Self::Off)
+        } else {
+            Err(InvalidOnOff(s.to_string()))
+        }
+    }
+}
+
+impl fmt::Display for OnOff {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl Serialize for OnOff {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+impl From<OnOff> for serde_json::Value {
+    fn from(state: OnOff) -> Self {
+        Self::from(state.as_str())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -145,5 +209,18 @@ mod tests {
             serde_json::from_str::<DeviceType>(r#""Router""#).unwrap(),
             DeviceType::Router
         );
+    }
+
+    #[test]
+    fn on_off_is_case_insensitive_and_upper_case_out() {
+        assert_eq!("on".parse(), Ok(OnOff::On));
+        assert_eq!("Off".parse(), Ok(OnOff::Off));
+        assert!("toggle".parse::<OnOff>().is_err());
+        assert_eq!(OnOff::from(true).as_str(), "ON");
+        assert_eq!(
+            serde_json::json!({"state": OnOff::Off}),
+            serde_json::json!({"state": "OFF"})
+        );
+        assert_eq!(serde_json::Value::from(OnOff::On), serde_json::json!("ON"));
     }
 }

@@ -23,6 +23,7 @@ use crate::devices::{
     SetResult, ToZigbee, number_json,
 };
 use crate::protocol::zcl::specific::gen_level_ctrl;
+use crate::types::OnOff;
 
 /// `tz.light_onoff_brightness.convertSet`
 pub(super) fn onoff_brightness_set(lm: LightMeta, set: &SetMeta) -> Result<SetResult> {
@@ -115,7 +116,7 @@ pub(super) fn onoff_brightness_set(lm: LightMeta, set: &SetMeta) -> Result<SetRe
         result.set("brightness", number_json(b));
     }
     if state.is_some() && !lm.move_to_level_with_on_off_disable {
-        result.set("state", json!(if b == 0.0 { "OFF" } else { "ON" }));
+        result.set("state", OnOff::from(b != 0.0));
     }
     Ok(SetResult {
         actions,
@@ -385,7 +386,7 @@ pub(crate) fn tz_brightness_step(lm: LightMeta) -> ToZigbee {
                     }
                 }
                 state.set("brightness", number_json(b));
-                state.set("state", json!(if b == 0.0 { "OFF" } else { "ON" }));
+                state.set("state", OnOff::from(b != 0.0));
             }
             Ok(SetResult { actions, state })
         },

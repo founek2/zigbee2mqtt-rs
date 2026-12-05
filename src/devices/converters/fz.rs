@@ -10,6 +10,7 @@ use crate::devices::converters::{cached, fz, num};
 use crate::devices::exposes::presets;
 use crate::devices::{Fields, FromZigbee, Payload, PayloadExt, number_json};
 use crate::js;
+use crate::types::OnOff;
 
 pub fn fz_on_off() -> FromZigbee {
     fz(
@@ -18,11 +19,14 @@ pub fn fz_on_off() -> FromZigbee {
         vec![presets::state_action()],
         Arc::new(|msg, meta| {
             let on_off = num(&msg.data, "onOff")?;
-            let state = if on_off == 1.0 { "ON" } else { "OFF" };
+            let state = OnOff::from(on_off == 1.0);
             let mut p = Payload::new();
             p.insert(meta.postfix("state", msg), json!(state));
             if meta.options.get_bool("state_action") == Some(true) {
-                p.set("action", json!(meta.postfix(&state.to_lowercase(), msg)));
+                p.set(
+                    "action",
+                    json!(meta.postfix(&state.as_str().to_lowercase(), msg)),
+                );
             }
             Some(p)
         }),

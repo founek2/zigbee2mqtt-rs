@@ -8,6 +8,7 @@ use crate::devices::number::number_json;
 use crate::devices::utils::get_from_lookup;
 use crate::devices::{Meta, PayloadExt};
 use crate::js;
+use crate::types::OnOff;
 
 /// `[id, enabled property, value property]` of a threshold set.
 type Definitions = &'static [(u8, &'static str, Option<&'static str>)];
@@ -167,14 +168,8 @@ fn parse(b: &[u8], definitions: Definitions) -> Result<Map<String, Json>> {
         let Some((_, enabled, value)) = definitions.iter().find(|(id, ..)| *id == b[chunk]) else {
             continue;
         };
-        match b.get(chunk + 1) {
-            Some(0) => {
-                result.insert((*enabled).into(), json!("OFF"));
-            }
-            Some(1) => {
-                result.insert((*enabled).into(), json!("ON"));
-            }
-            _ => {}
+        if let Some(&flag @ (0 | 1)) = b.get(chunk + 1) {
+            result.insert((*enabled).into(), OnOff::from(flag == 1).into());
         }
         if let Some(value) = value {
             let v = b

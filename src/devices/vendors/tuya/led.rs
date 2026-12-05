@@ -20,6 +20,7 @@ use crate::devices::{
 };
 use crate::js;
 use crate::protocol::zcl::specific::{gen_on_off, lighting_color_ctrl};
+use crate::types::OnOff;
 
 /// `constants.colorModeLookup`
 const HS: &str = "hs";
@@ -82,7 +83,7 @@ pub fn tz_led_controller() -> ToZigbee {
         set: Some(SetImpl::Native(Arc::new(|key, value, _| {
             if key == "state" {
                 let s = assert_string(value, Some(key))?;
-                let action = if s.eq_ignore_ascii_case("off") {
+                let action = if s.parse() == Ok(OnOff::Off) {
                     cluster_command(gen_on_off::OffWithEffect {
                         effectid: 1,
                         effectvariant: 1,

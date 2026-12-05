@@ -15,6 +15,7 @@ use crate::devices::number::number_json;
 use crate::devices::utils::get_from_lookup;
 use crate::devices::{Fields, Meta};
 use crate::js;
+use crate::types::OnOff;
 
 /// A converted state value, as the type decides how `tuya.tz.datapoints` sends it.
 #[derive(Clone, Debug, PartialEq)]
@@ -336,7 +337,7 @@ impl ValueConverter {
             Self::Command(_) => json!("idle").into(),
             Self::OnOffWithZeros => on_off_with_zeros(v, meta),
             Self::OnOffFingerbot => Converted {
-                value: json!(if js::truthy(v) { "ON" } else { "OFF" }),
+                value: OnOff::from(js::truthy(v)).into(),
                 extra: Map::from_iter([("switch_states".to_string(), json!("idle"))]),
             },
             Self::CycleSchedule => cycle_schedule(&bytes(v)).into(),
@@ -356,7 +357,7 @@ impl ValueConverter {
                 number_json(signed / scale).into()
             }
             Self::Static(value) => value.clone().into(),
-            Self::OnOffNotStrict => json!(if js::truthy(v) { "ON" } else { "OFF" }).into(),
+            Self::OnOffNotStrict => Json::from(OnOff::from(js::truthy(v))).into(),
             Self::PhaseVariant(n) => phase_variant(*n, &bytes(v)).into(),
             Self::Power => {
                 let n = js::number(v);

@@ -6,6 +6,7 @@ use serde_json::Value as Json;
 
 use crate::devices::Payload;
 use crate::herdsman::{Controller, ControllerEvent};
+use crate::types::OnOff;
 use crate::util::now_ms;
 
 /// Properties shared between a group and its members (zigbee2mqtt `STATE_PROPERTIES`).
@@ -46,8 +47,7 @@ fn exposed_properties(exposes: &Json) -> HashSet<String> {
 }
 
 fn is_on(v: Option<&Json>) -> bool {
-    v.and_then(Json::as_str)
-        .is_some_and(|s| s.eq_ignore_ascii_case("on"))
+    v.and_then(Json::as_str).and_then(|s| s.parse().ok()) == Some(OnOff::On)
 }
 
 impl Controller {

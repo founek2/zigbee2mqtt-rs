@@ -15,6 +15,7 @@ use crate::devices::{
 use crate::js;
 use crate::protocol::zcl::dt;
 use crate::protocol::zcl::specific::gen_on_off;
+use crate::types::OnOff;
 
 /// `tuya.fz.power_outage_memory` (genOnOff `moesStartUpOnOff`)
 pub fn fz_power_outage_memory() -> FromZigbee {
@@ -284,7 +285,7 @@ fn on_off_countdown_set(set: &SetMeta) -> Result<SetResult> {
                 .and_then(Json::as_str)
                 .filter(|s| !s.is_empty())
             {
-                state_out.set("state", json!(if current == "OFF" { "ON" } else { "OFF" }));
+                state_out.set("state", OnOff::from(current == "OFF"));
             }
         } else {
             state_out.set("state", json!(state.to_uppercase()));

@@ -399,7 +399,7 @@ pub fn tz_ts130f_cover_position(cm: CoverMeta) -> ToZigbee {
 }
 
 fn binary(name: &str) -> Expose {
-    Expose::binary(name, access::ALL, json!("ON"), json!("OFF"))
+    Expose::on_off(name, access::ALL)
 }
 
 /// The device dependent exposes of TS130F (and of its white labels).

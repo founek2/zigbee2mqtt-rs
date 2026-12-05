@@ -14,6 +14,7 @@ use crate::devices::{
 };
 use crate::protocol::zcl::specific::ExtensionFieldSet;
 use crate::protocol::zcl::specific::gen_scenes::{Add, EnhancedAdd, Remove};
+use crate::types::OnOff;
 
 /// A value of an extension field set (herdsman writes it with the attribute's type).
 fn field(n: f64) -> u16 {
@@ -104,7 +105,7 @@ fn scene_fields(v: &Payload, set: &SetMeta) -> Result<(Vec<ExtensionFieldSet>, P
         match attribute.as_str() {
             "state" => {
                 let s = assert_string(val, Some("state"))?;
-                push(ON_OFF, vec![u16::from(s.eq_ignore_ascii_case("on"))]);
+                push(ON_OFF, vec![u16::from(s.parse() == Ok(OnOff::On))]);
                 state.set("state", json!(s.to_uppercase()));
             }
             "brightness" => {

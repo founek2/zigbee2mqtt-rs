@@ -83,7 +83,7 @@ pub fn auto_off(off_time: i64) -> Expose {
         .with_category("config")
 }
 pub fn button_lock() -> Expose {
-    Expose::binary("button_lock", access::ALL, json!("ON"), json!("OFF"))
+    Expose::on_off("button_lock", access::ALL)
         .with_description("Disables the physical switch button")
         .with_category("config")
 }
@@ -459,7 +459,7 @@ pub fn cover_mode() -> Expose {
 
 /// A `Switch` with `withState(property, toggle, description, STATE_SET)` and a label.
 fn switch_with_state(label: &str, property: &str, toggle: bool, description: &str) -> Expose {
-    let mut state = Expose::binary("state", access::STATE_SET, json!("ON"), json!("OFF"))
+    let mut state = Expose::on_off("state", access::STATE_SET)
         .with_property(property)
         .with_description(description);
     if toggle {

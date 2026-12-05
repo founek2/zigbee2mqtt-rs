@@ -17,6 +17,7 @@ use crate::devices::{
     Action, FromZigbee, GetImpl, Meta, Payload, PayloadExt, REPORT, SetImpl, SetMeta, SetResult,
     ToZigbee, ZclAction,
 };
+use crate::types::OnOff;
 
 fn write(cluster: &str, id: u16, data_type: u8, value: Json, manufacturer: bool) -> Action {
     let w = ZclAction::write(cluster, vec![(id.to_string(), Some(data_type), value)]);
@@ -317,7 +318,7 @@ pub fn fz_philips2() -> FromZigbee {
 fn state_of(d: &Philips2Data, p: &mut Payload) {
     use crate::devices::number_json;
     if let Some(on) = d.on_off {
-        p.set("state", json!(if on { "ON" } else { "OFF" }));
+        p.set("state", OnOff::from(on));
     }
     if let Some(b) = d.brightness {
         p.set("brightness", number_json(b));

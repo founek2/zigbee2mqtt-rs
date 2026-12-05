@@ -14,6 +14,7 @@ use crate::devices::{
     ToZigbee, ZclAction,
 };
 use crate::js;
+use crate::types::OnOff;
 
 /// `lumi_bulb_interval`: state / brightness / color temperature from the `65281` struct
 /// (keys 100, 101, 102); missing values are left out like herdsman's `undefined`.
@@ -25,8 +26,7 @@ pub fn fz_bulb_interval() -> FromZigbee {
         Arc::new(|msg, _| {
             let data = msg.data.get("65281").filter(|v| js::truthy(v))?;
             let on = data.get_f64("100") == Some(1.0);
-            let mut p =
-                Payload::from_iter([("state".into(), json!(if on { "ON" } else { "OFF" }))]);
+            let mut p = Payload::from_iter([("state".into(), OnOff::from(on).into())]);
             for (key, name) in [("101", "brightness"), ("102", "color_temp")] {
                 if let Some(v) = data.get(key).filter(|v| !v.is_null()) {
                     p.insert(name.into(), v.clone());

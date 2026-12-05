@@ -13,6 +13,7 @@ use crate::js;
 use crate::protocol::zcl::dt;
 
 use super::{Panel, array_bytes, converter, fz_attribute, get_read, state};
+use crate::types::OnOff;
 
 const ATTRIBUTE: &str = "remoteAttributeLinkage";
 const LINKAGE_KEY: &str = "remote_temperature_linkage";
@@ -72,10 +73,7 @@ fn parse_linkage(value: &Json) -> Option<Payload> {
         }
         let on = status == 0x01 || status == 0x03;
         return Some(Payload::from_iter([
-            (
-                LINKAGE_KEY.to_string(),
-                json!(if on { "ON" } else { "OFF" }),
-            ),
+            (LINKAGE_KEY.to_string(), OnOff::from(on).into()),
             (
                 SETPOINT_KEY.to_string(),
                 crate::devices::number_json(i16_at(data) / 100.0),
@@ -141,7 +139,7 @@ pub fn remote_temperature_linkage() -> Extend {
     let get = || Some(get_read(cluster, &[ATTRIBUTE]));
     Extend {
         exposes: vec![
-            Expose::binary(LINKAGE_KEY, access::ALL, json!("ON"), json!("OFF"))
+            Expose::on_off(LINKAGE_KEY, access::ALL)
                 .with_label("Thermostat Linkage")
                 .with_category("config")
                 .with_description(

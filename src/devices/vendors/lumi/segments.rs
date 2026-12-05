@@ -15,6 +15,7 @@ use crate::devices::{
     Action, Extend, Meta, Payload, PayloadExt, SetImpl, SetResult, ToZigbee, ZclAction,
 };
 use crate::js;
+use crate::types::OnOff;
 
 const STRIP: &str = "lumi.light.acn132";
 
@@ -249,7 +250,7 @@ pub fn segment_colors() -> Extend {
         }
         let mut state = Payload::from_iter([("segment_colors".into(), value.clone())]);
         if strip {
-            state.set("state", "ON");
+            state.set("state", OnOff::On);
         }
         Ok(SetResult { actions, state })
     }));

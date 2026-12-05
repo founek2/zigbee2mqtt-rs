@@ -48,6 +48,7 @@ use crate::config::{Config, DeviceSettings};
 use crate::database::{Database, DeviceRecord, InterviewState};
 use crate::devices::{Action, ConvertTarget, Definition, Fields, Meta, Payload, Registry, Routed};
 use crate::types::DeviceType;
+use crate::types::OnOff;
 use crate::util::now_ms;
 use state::StateStore;
 
@@ -333,9 +334,7 @@ impl Controller {
         // `Device '<name>' has no endpoint '<endpoint>'`
         self.registry.route(&def, &dev, endpoint, "")?;
         let (options, state) = self.options_and_state(ieee);
-        let off = values
-            .get_str("state")
-            .is_some_and(|s| s.eq_ignore_ascii_case("off"));
+        let off = values.get_on_off("state") == Some(OnOff::Off);
         let is_state = |k: &str| ["state", "brightness", "brightness_percent"].contains(&k);
         let mut entries: Vec<(&String, &Json)> = values.iter().collect();
         entries.sort_by_key(|(k, _)| is_state(k) == off);

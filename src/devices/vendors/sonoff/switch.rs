@@ -113,7 +113,7 @@ pub fn inching_control_set(max_time: f64, endpoint_names: Option<Vec<String>>) -
                 .with_value_step(json!(0.5)),
         )
         .with_feature(
-            Expose::binary("inching_mode", access::SET, json!("ON"), json!("OFF"))
+            Expose::on_off("inching_mode", access::SET)
                 .with_description("Set inching off or inching on mode.")
                 .with_value_toggle(json!("ON")),
         );

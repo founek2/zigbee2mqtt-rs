@@ -264,7 +264,7 @@ fn settings(o: &OnOffOptions, p: &mut Parts) {
     p.feature(
         &o.backlight_mode_off_on,
         vec![
-            Expose::binary("backlight_mode", access::ALL, json!("ON"), json!("OFF"))
+            Expose::on_off("backlight_mode", access::ALL)
                 .with_description("Mode of the backlight")
                 .with_category("config"),
         ],

@@ -16,6 +16,7 @@ use crate::devices::{
     Action, Fields, GetImpl, Meta, NativeSet, Payload, PayloadExt, SetImpl, SetMeta, SetResult,
     ToZigbee, number_json,
 };
+use crate::types::OnOff;
 
 /// Keys sent atomically with `hue_native_control`
 pub const NATIVE_KEYS: [&str; 7] = [
@@ -83,9 +84,7 @@ fn v8_sort<T: Clone>(v: &mut [T], compare: impl Fn(&T, &T) -> i32) {
 /// The message entries in the order herdsman calls the standard converters: state and
 /// brightness first when turning off, last otherwise.
 pub fn delegation_order(message: &Payload) -> Vec<(String, Json)> {
-    let off = message
-        .get_str("state")
-        .is_some_and(|s| s.eq_ignore_ascii_case("off"));
+    let off = message.get_on_off("state") == Some(OnOff::Off);
     let sorter = if off { 1 } else { -1 };
     let mut entries: Vec<(String, Json)> = message
         .iter()
@@ -180,7 +179,7 @@ fn native_data(message: &Payload, set: &SetMeta) -> Result<(Philips2Data, Payloa
                 s == "on"
             };
             d.on_off = Some(on);
-            state.set("state", json!(if on { "ON" } else { "OFF" }));
+            state.set("state", OnOff::from(on));
         }
     }
     if let Some(b) = given(message, "brightness") {

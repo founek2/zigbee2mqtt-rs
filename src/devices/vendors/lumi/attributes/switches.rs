@@ -7,6 +7,7 @@ use super::{Cx, names, one};
 use crate::devices::utils::{assert_number, get_from_lookup};
 use crate::devices::{Payload, PayloadExt, number_json, precision_round};
 use crate::js;
+use crate::types::OnOff;
 
 pub(super) fn switch_keys(cx: &Cx, k: u32, v: &Json, p: &mut Payload) -> Result<()> {
     let flag = |p: &mut Payload, key: &str| {
@@ -14,7 +15,7 @@ pub(super) fn switch_keys(cx: &Cx, k: u32, v: &Json, p: &mut Payload) -> Result<
     };
     match k {
         512 if cx.is(&["ZNCZ15LM", "QBCZ14LM", "QBCZ15LM", "SP-EUC01"]) => {
-            p.set("button_lock", json!(if one(v) { "OFF" } else { "ON" }));
+            p.set("button_lock", OnOff::from(!one(v)));
         }
         512 => {
             let m = get_from_lookup(v, &names(&[(1, "control_relay"), (0, "decoupled")]))?.clone();

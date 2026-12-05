@@ -3,6 +3,7 @@
 //! The serialized JSON (field names, order and omitted `undefined`s) matches what
 //! zigbee2mqtt publishes in `bridge/devices`, which is what the frontend renders from.
 
+use crate::types::OnOff;
 use serde::Serialize;
 use serde_json::Value as Json;
 
@@ -96,6 +97,11 @@ impl Expose {
             value_off: Some(value_off),
             ..Self::base("binary", name, access)
         }
+    }
+
+    /// A binary with the values `"ON"` / `"OFF"`.
+    pub fn on_off(name: &str, access: i64) -> Self {
+        Self::binary(name, access, OnOff::On.into(), OnOff::Off.into())
     }
 
     pub fn enumeration(name: &str, access: i64, values: Vec<Json>) -> Self {

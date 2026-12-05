@@ -8,6 +8,7 @@ use super::value_converters::Converted;
 use crate::devices::number::number_json;
 use crate::devices::{Fields, Meta, PayloadExt};
 use crate::js;
+use crate::types::OnOff;
 
 /// `phaseVariant2WithPhase(phase)`: voltage (2), current (3), power (3), big endian.
 pub(super) fn phase_variant2(b: &[u8], phase: &str) -> Json {
@@ -134,7 +135,7 @@ pub(super) fn inching_from(b: &[u8]) -> Result<Json> {
     }
     let total = u16::from_be_bytes([b[1], b[2]]);
     Ok(json!({
-        "state": if b[0] == 1 { "ON" } else { "OFF" },
+        "state": OnOff::from(b[0] == 1),
         "minutes": total / 60,
         "seconds": total % 60,
     }))

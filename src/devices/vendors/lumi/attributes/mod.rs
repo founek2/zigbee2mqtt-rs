@@ -22,6 +22,7 @@ mod switches;
 use crate::devices::converters::VoltageToPercentage;
 use crate::devices::utils::{assert_number, get_from_lookup};
 use crate::devices::{Meta, Payload, PayloadExt, ZclMessage, number_json};
+use crate::types::OnOff;
 
 /// What the conversion depends on besides the data.
 pub(super) struct Cx<'a> {
@@ -70,7 +71,7 @@ pub(super) fn one(v: &Json) -> bool {
 }
 
 pub(super) fn on_off(v: &Json) -> Json {
-    json!(if one(v) { "ON" } else { "OFF" })
+    OnOff::from(one(v)).into()
 }
 
 /// A lookup table with numeric keys and name values (`{1: "low", 2: "medium"}`).

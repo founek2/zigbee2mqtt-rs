@@ -12,6 +12,7 @@ use crate::devices::converters::{cluster_command, read};
 use crate::devices::utils::assert_string;
 use crate::devices::utils::{get_from_lookup, table};
 use crate::protocol::zcl::specific::gen_on_off;
+use crate::types::OnOff;
 
 /// herdsman `tz.on_off` (state from `meta.message`, `on_time` / `off_wait_time` via onWithTimedOff).
 pub fn tz_on_off() -> ToZigbee {
@@ -83,10 +84,9 @@ pub fn on_off_set(state: Option<&Json>, set: &SetMeta) -> Result<SetResult> {
             None => set.meta.state.get("state"),
         };
         match current.and_then(Json::as_str) {
-            Some(current) => Payload::from_iter([(
-                "state".to_string(),
-                json!(if current == "OFF" { "ON" } else { "OFF" }),
-            )]),
+            Some(current) => {
+                Payload::from_iter([("state".to_string(), OnOff::from(current == "OFF").into())])
+            }
             None => Payload::new(),
         }
     } else {
