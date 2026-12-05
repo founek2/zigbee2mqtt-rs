@@ -33,13 +33,11 @@ pub use definition::{
     Definition, DefinitionBody, Fingerprint, FingerprintEndpoint, OtaExtraMetas, Source, WhiteLabel,
 };
 
-#[cfg(test)]
-pub use model::NO_ENDPOINTS;
 pub use model::{
     ConvertTarget, DefinitionFlags, DeviceEvent, DynamicExposes, EndpointNames, EventHook, Extend,
     FromZigbee, FzImpl, GetImpl, GroupMemberMeta, GroupMeta, MessageType, Meta, NativeExposes,
     NativeFz, NativeGet, NativeSet, Payload, Poll, REPORT, RespondImpl, Responder, Routed,
-    ScriptFn, SetImpl, SetResult, TimeResponse, ToZigbee, ZclMessage, command_types,
+    ScriptFn, SetImpl, SetMeta, SetResult, TimeResponse, ToZigbee, ZclMessage, command_types,
 };
 pub use number::{number_json, precision_round};
 pub use registry::{Location, Registry};

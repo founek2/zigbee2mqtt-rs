@@ -100,15 +100,15 @@ pub fn tz_click_mode() -> ToZigbee {
     }
     ToZigbee {
         keys: vec!["click_mode".into()],
-        set: Some(SetImpl::Native(Arc::new(|key, value, meta| {
+        set: Some(SetImpl::Native(Arc::new(|key, value, set| {
             let code = *get_from_lookup(value, &[("fast", 1), ("multi", 2)])?;
             Ok(SetResult {
-                actions: vec![lumi_write(attribute(meta.model), 0x20, json!(code))],
+                actions: vec![lumi_write(attribute(set.meta.model), 0x20, json!(code))],
                 state: Payload::from_iter([(key.to_string(), value.clone())]),
             })
         }))),
-        get: Some(GetImpl::Native(Arc::new(|_, meta| {
-            Ok(vec![lumi_read(attribute(meta.model))])
+        get: Some(GetImpl::Native(Arc::new(|_, set| {
+            Ok(vec![lumi_read(attribute(set.meta.model))])
         }))),
         ..Default::default()
     }

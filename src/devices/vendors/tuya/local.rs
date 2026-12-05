@@ -66,7 +66,7 @@ pub fn tz_ts0504b_color() -> ToZigbee {
     };
     ToZigbee {
         keys: vec!["color".into()],
-        set: Some(SetImpl::Native(Arc::new(move |key, value, meta| {
+        set: Some(SetImpl::Native(Arc::new(move |key, value, set| {
             let color = Color::from_converter_arg(value)?;
             let white = match &color {
                 Color::Rgb(rgb) => rgb.0 == 1.0 && rgb.1 == 1.0 && rgb.2 == 1.0,
@@ -79,7 +79,7 @@ pub fn tz_ts0504b_color() -> ToZigbee {
                 Color::Hsv(_) => false,
             };
             if !white {
-                return color_set(key, value, meta);
+                return color_set(key, value, set);
             }
             let xy = match color {
                 Color::Xy(xy) => xy,
@@ -93,9 +93,9 @@ pub fn tz_ts0504b_color() -> ToZigbee {
             let mut state = new.clone();
             state.extend(sync_color_state(
                 &new,
-                meta.state,
-                color_temp_range(meta),
-                meta.options,
+                set.meta.state,
+                color_temp_range(set),
+                set.meta.options,
             ));
             Ok(SetResult {
                 actions: vec![command("lightingColorCtrl", 0xf0, vec![0])],

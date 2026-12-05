@@ -29,18 +29,7 @@ pub(super) fn meta<'a>(
     dev: &'a DeviceRecord,
     state: &'a Payload,
 ) -> Meta<'a> {
-    static EMPTY: std::sync::LazyLock<Payload> = std::sync::LazyLock::new(Payload::new);
-    Meta {
-        store: reg.store(),
-        target: ConvertTarget::None,
-        endpoint_name: None,
-        endpoints: &def.endpoints,
-        model: &def.model,
-        device: dev,
-        options: &EMPTY,
-        state,
-        message: &EMPTY,
-    }
+    Meta::new(def, dev, reg.store(), &EMPTY, state)
 }
 
 /// `convert` with the cached `state`.

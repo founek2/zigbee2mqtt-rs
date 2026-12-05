@@ -14,8 +14,8 @@ use crate::database::SceneKey;
 use crate::devices::light::{color_temp_range, sync_color_state};
 use crate::devices::utils::{assert_number, assert_object};
 use crate::devices::{
-    Action, ConvertTarget, DefinitionFlags, GroupMeta, Meta, Payload, SceneChange, SceneState,
-    SetImpl, SetResult, ToZigbee, ZclAction,
+    Action, ConvertTarget, DefinitionFlags, GroupMeta, Payload, SceneChange, SceneState, SetImpl,
+    SetMeta, SetResult, ToZigbee, ZclAction,
 };
 use crate::protocol::zcl::specific::ClusterCommand;
 use crate::protocol::zcl::specific::gen_scenes::{Recall, Remove, RemoveAll, Store};
@@ -44,13 +44,13 @@ pub fn scene_to_zigbee(flags: DefinitionFlags) -> Vec<ToZigbee> {
     ]
 }
 
-type Convert = Arc<dyn Fn(&Json, &Meta) -> Result<SetResult> + Send + Sync>;
+type Convert = Arc<dyn Fn(&Json, &SetMeta) -> Result<SetResult> + Send + Sync>;
 
 fn converter(key: &'static str, convert: Convert) -> ToZigbee {
     ToZigbee {
         keys: vec![key.into()],
-        set: Some(SetImpl::Native(Arc::new(move |_, value, meta| {
-            convert(value, meta)
+        set: Some(SetImpl::Native(Arc::new(move |_, value, set| {
+            convert(value, set)
         }))),
         ..ToZigbee::default()
     }
@@ -64,12 +64,12 @@ enum Entity<'a> {
 }
 
 impl<'a> Entity<'a> {
-    fn of(meta: &Meta<'a>) -> Self {
-        match meta.target {
+    fn of(set: &SetMeta<'a>) -> Self {
+        match set.target {
             ConvertTarget::Group(group) => Self::Group(group),
             ConvertTarget::Endpoint(Some(ep)) => Self::Endpoint(ep),
-            ConvertTarget::Endpoint(None) | ConvertTarget::None => {
-                Self::Endpoint(meta.device.ep_list.first().copied().unwrap_or(1))
+            ConvertTarget::Endpoint(None) => {
+                Self::Endpoint(set.meta.device.ep_list.first().copied().unwrap_or(1))
             }
         }
     }
@@ -170,8 +170,8 @@ fn name_of(value: &Json) -> Option<String> {
 }
 
 /// `tz.scene_store`: `ID` or `{ID, name?, group_id?}`.
-fn store(value: &Json, meta: &Meta) -> Result<SetResult> {
-    let entity = Entity::of(meta);
+fn store(value: &Json, set: &SetMeta) -> Result<SetResult> {
+    let entity = Entity::of(set);
     let (id, name) = match value {
         Json::Object(o) => (o.get("ID").unwrap_or(&Json::Null), name_of(value)),
         other => (other, None),
@@ -196,8 +196,8 @@ fn store(value: &Json, meta: &Meta) -> Result<SetResult> {
 }
 
 /// `tz.scene_recall`: the scene's command, then the state it restores (a group: each member's).
-fn recall(value: &Json, meta: &Meta) -> Result<SetResult> {
-    let entity = Entity::of(meta);
+fn recall(value: &Json, set: &SetMeta) -> Result<SetResult> {
+    let entity = Entity::of(set);
     let key = SceneKey {
         scene_id: scene_id(value, None)?,
         group_id: entity.group_id().unwrap_or(0),
@@ -210,7 +210,7 @@ fn recall(value: &Json, meta: &Meta) -> Result<SetResult> {
     let mut actions = vec![ZclAction::cluster_command(&recall).into()];
     let recalled = |device: &crate::database::DeviceRecord, ep: u8| {
         let scene = device.endpoints.get(&ep.to_string())?.scene(key)?;
-        Some(recalled_state(scene.state, meta))
+        Some(recalled_state(scene.state, set))
     };
     let unknown = |ieee: &str| {
         tracing::warn!("Unknown scene was recalled for {ieee}, can't restore state.");
@@ -231,8 +231,8 @@ fn recall(value: &Json, meta: &Meta) -> Result<SetResult> {
             Ok(result(actions))
         }
         Entity::Endpoint(ep) => {
-            let state =
-                recalled(meta.device, ep).unwrap_or_else(|| unknown(&meta.device.ieee_addr));
+            let state = recalled(set.meta.device, ep)
+                .unwrap_or_else(|| unknown(&set.meta.device.ieee_addr));
             Ok(SetResult { actions, state })
         }
     }
@@ -240,7 +240,7 @@ fn recall(value: &Json, meta: &Meta) -> Result<SetResult> {
 
 /// A recalled scene's state with `color_mode` (when it was saved without) and the color
 /// properties synced (`libColor.syncColorState`).
-fn recalled_state(mut state: Payload, meta: &Meta) -> Payload {
+fn recalled_state(mut state: Payload, set: &SetMeta) -> Payload {
     if !state.contains_key("color_mode") {
         let mode = if state.contains_key("color_temp") {
             Some("color_temp")
@@ -253,14 +253,19 @@ fn recalled_state(mut state: Payload, meta: &Meta) -> Payload {
             state.insert("color_mode".into(), json!(mode));
         }
     }
-    let synced = sync_color_state(&state, meta.state, color_temp_range(meta), meta.options);
+    let synced = sync_color_state(
+        &state,
+        set.meta.state,
+        color_temp_range(set),
+        set.meta.options,
+    );
     state.extend(synced);
     state
 }
 
 /// `tz.scene_remove`: the scene ID.
-fn remove(value: &Json, meta: &Meta) -> Result<SetResult> {
-    let entity = Entity::of(meta);
+fn remove(value: &Json, set: &SetMeta) -> Result<SetResult> {
+    let entity = Entity::of(set);
     let key = SceneKey {
         scene_id: scene_id(value, None)?,
         group_id: entity.group_id().unwrap_or(0),
@@ -279,8 +284,8 @@ fn remove(value: &Json, meta: &Meta) -> Result<SetResult> {
 }
 
 /// `tz.scene_remove_all`: any value.
-fn remove_all(_: &Json, meta: &Meta) -> Result<SetResult> {
-    let entity = Entity::of(meta);
+fn remove_all(_: &Json, set: &SetMeta) -> Result<SetResult> {
+    let entity = Entity::of(set);
     let remove = RemoveAll {
         groupid: entity.group_id().unwrap_or(0),
     };
@@ -294,9 +299,9 @@ fn remove_all(_: &Json, meta: &Meta) -> Result<SetResult> {
 }
 
 /// `tz.scene_rename`: `{ID, name, group_id?}`, only the stored name changes.
-fn rename(value: &Json, meta: &Meta) -> Result<SetResult> {
+fn rename(value: &Json, set: &SetMeta) -> Result<SetResult> {
     assert_object(value, None)?;
-    let entity = Entity::of(meta);
+    let entity = Entity::of(set);
     let group_id = entity.scene_group(value)?;
     let key = value
         .get("ID")
@@ -305,7 +310,8 @@ fn rename(value: &Json, meta: &Meta) -> Result<SetResult> {
         .map(|scene_id| SceneKey { scene_id, group_id });
     if let Entity::Endpoint(ep) = entity {
         let known = key.is_some_and(|key| {
-            meta.device
+            set.meta
+                .device
                 .endpoints
                 .get(&ep.to_string())
                 .is_some_and(|e| e.scene(key).is_some())

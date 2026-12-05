@@ -12,18 +12,8 @@ fn meta_with<'a>(
     message: &'a Payload,
     state: &'a Payload,
     options: &'a Payload,
-) -> Meta<'a> {
-    Meta {
-        store: reg.store(),
-        target: ConvertTarget::None,
-        endpoint_name: None,
-        endpoints: &def.endpoints,
-        model: &def.model,
-        device: dev,
-        options,
-        state,
-        message,
-    }
+) -> SetMeta<'a> {
+    Meta::new(def, dev, reg.store(), options, state).for_set(message)
 }
 
 fn convert_with(
@@ -36,7 +26,7 @@ fn convert_with(
 ) -> Json {
     let empty = Payload::new();
     let meta = meta_with(reg, def, dev, &empty, state, options);
-    Json::Object(reg.convert_from_zigbee(def, &m, &meta))
+    Json::Object(reg.convert_from_zigbee(def, &m, &meta.meta))
 }
 
 #[test]
@@ -166,7 +156,7 @@ fn ts130f_stale_position_is_corrected() {
     let empty = Payload::new();
     let meta = meta_with(&reg, &def, &dev, &empty, &state, &none);
     assert!(matches!(
-        &reg.respond(&def, &stop, &meta)[..],
+        &reg.respond(&def, &stop, &meta.meta)[..],
         [Action::Optional(a)] if matches!(&**a, Action::Zcl(ZclAction::Write { attributes, .. }) if attributes[0].0 == "currentPositionLiftPercentage" && attributes[0].2 == json!(60))
     ));
     // other manufacturers: as reported

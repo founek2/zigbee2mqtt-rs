@@ -200,17 +200,7 @@ fn qt06_2_tuya_datapoints() {
     assert_eq!(&command_of(&r.actions[0]).2[2..], &[1u8, 1, 0, 1, 1]);
 
     // tuyaBase({forceTimeUpdates, timeStart: "1970"}): the time is pushed on the first message, then hourly
-    let meta = Meta {
-        store: reg.store(),
-        target: ConvertTarget::None,
-        endpoint_name: None,
-        endpoints: &NO_ENDPOINTS,
-        model: &def.model,
-        device: &dev,
-        options: &Payload::new(),
-        state: &Payload::new(),
-        message: &Payload::new(),
-    };
+    let meta = Meta::new(&def, &dev, reg.store(), &EMPTY, &EMPTY);
     let r = reg.respond(&def, &report(json!([])), &meta);
     assert!(matches!(
         &r[..],

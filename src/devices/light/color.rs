@@ -6,7 +6,7 @@ use serde_json::{Map, Value as Json, json};
 
 use crate::devices::number::js_precision_round;
 
-use crate::devices::{ConvertTarget, Meta, Payload, number_json};
+use crate::devices::{ConvertTarget, Meta, Payload, SetMeta, number_json};
 
 /// `utils.mapNumberRange`
 pub fn map_number_range(
@@ -352,17 +352,18 @@ impl Color {
     }
 }
 
+const COLOR_CTRL: &str = "lightingColorCtrl";
+
 /// `light.findColorTempRange` (cached `colorTempPhysicalMin` / `colorTempPhysicalMax`); for a
 /// group the range all members support.
-pub fn color_temp_range(meta: &Meta) -> (Option<f64>, Option<f64>) {
-    const CLUSTER: &str = "lightingColorCtrl";
-    if let ConvertTarget::Group(group) = meta.target {
+pub fn color_temp_range(set: &SetMeta) -> (Option<f64>, Option<f64>) {
+    if let ConvertTarget::Group(group) = set.target {
         let values = |a: &'static str| {
             group.members.iter().filter_map(move |m| {
                 m.device
                     .endpoints
                     .get(&m.endpoint.to_string())?
-                    .cached_attribute(CLUSTER, a)?
+                    .cached_attribute(COLOR_CTRL, a)?
                     .as_f64()
             })
         };
@@ -371,7 +372,12 @@ pub fn color_temp_range(meta: &Meta) -> (Option<f64>, Option<f64>) {
             values("colorTempPhysicalMax").reduce(f64::min),
         );
     }
-    let get = |a: &str| meta.cached(CLUSTER, a).and_then(Json::as_f64);
+    cached_color_temp_range(&set.meta)
+}
+
+/// [`color_temp_range`] of the device itself (a fromZigbee converter has no group).
+pub fn cached_color_temp_range(meta: &Meta) -> (Option<f64>, Option<f64>) {
+    let get = |a: &str| meta.cached(COLOR_CTRL, a).and_then(Json::as_f64);
     (get("colorTempPhysicalMin"), get("colorTempPhysicalMax"))
 }
 

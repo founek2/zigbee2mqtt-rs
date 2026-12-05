@@ -162,17 +162,7 @@ fn nous_c2_fingerbot_and_e12_warm_up_timer() {
         convert(&reg, &def, &dev, report.clone()),
         json!({"warming_up": true, "fault": false, "end_of_life": true})
     );
-    let meta = Meta {
-        store: reg.store(),
-        target: ConvertTarget::None,
-        endpoint_name: None,
-        endpoints: &def.endpoints,
-        model: &def.model,
-        device: &dev,
-        options: &Payload::new(),
-        state: &Payload::new(),
-        message: &Payload::new(),
-    };
+    let meta = Meta::new(&def, &dev, reg.store(), &EMPTY, &EMPTY);
     assert_eq!(
         reg.respond(&def, &report, &meta),
         [Action::Timer {

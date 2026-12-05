@@ -5,31 +5,54 @@ use rhai::{Dynamic, Engine, ImmutableString, Map};
 use serde_json::Value as Json;
 
 use super::convert::{cast_all, to_dyn, to_json};
-use crate::devices::{Action, MessageType, Meta, Payload, ScriptFn, SetResult, ZclMessage};
+use crate::devices::{
+    Action, MessageType, Meta, Payload, ScriptFn, SetMeta, SetResult, ZclMessage,
+};
 
+/// The `meta` map of a `fromZigbee` converter or responder.
 fn meta_dyn(meta: &Meta) -> Dynamic {
+    to_dyn(&Json::Object(meta_map(meta)))
+}
+
+/// The `meta` map of a `/set` / `/get` converter: also `message` and `endpoint_name`.
+fn set_meta_dyn(set: &SetMeta) -> Dynamic {
+    let mut map = meta_map(&set.meta);
+    map.insert("message".into(), Json::Object(set.message.clone()));
+    map.insert("endpoint_name".into(), set.endpoint_name.into());
+    to_dyn(&Json::Object(map))
+}
+
+fn meta_map(meta: &Meta) -> serde_json::Map<String, Json> {
     let endpoints: serde_json::Map<String, Json> = meta
         .endpoints
         .resolve(Some(meta.device))
         .into_iter()
         .map(|(n, id)| (n, Json::from(id)))
         .collect();
-    to_dyn(&serde_json::json!({
-        "model": meta.model,
-        "options": meta.options,
-        "state": meta.state,
-        "message": meta.message,
-        "endpoint_name": meta.endpoint_name,
-        "endpoints": endpoints,
-        "endpoints_defined": meta.endpoints.is_defined(),
-        "multi_endpoint": meta.endpoints.multi_endpoint,
-        "multi_endpoint_skip": meta.endpoints.skip,
-        "device": {
-            "ieee_address": meta.device.ieee_addr,
-            "model_id": meta.device.model_id,
-            "manufacturer_name": meta.device.manuf_name,
-        },
-    }))
+    let device = serde_json::json!({
+        "ieee_address": meta.device.ieee_addr,
+        "model_id": meta.device.model_id,
+        "manufacturer_name": meta.device.manuf_name,
+    });
+    serde_json::Map::from_iter([
+        ("model".into(), Json::from(meta.model)),
+        ("options".into(), Json::Object(meta.options.clone())),
+        ("state".into(), Json::Object(meta.state.clone())),
+        ("endpoints".into(), Json::Object(endpoints)),
+        (
+            "endpoints_defined".into(),
+            meta.endpoints.is_defined().into(),
+        ),
+        (
+            "multi_endpoint".into(),
+            meta.endpoints.multi_endpoint.into(),
+        ),
+        (
+            "multi_endpoint_skip".into(),
+            meta.endpoints.skip.clone().into(),
+        ),
+        ("device".into(), device),
+    ])
 }
 
 fn msg_dyn(msg: &ZclMessage, meta: &Meta) -> Dynamic {
@@ -92,7 +115,7 @@ pub fn call_set(
     f: &ScriptFn,
     key: &str,
     value: &Json,
-    meta: &Meta,
+    set: &SetMeta,
 ) -> Result<SetResult> {
     let out = call(
         engine,
@@ -100,7 +123,7 @@ pub fn call_set(
         vec![
             ImmutableString::from(key).into(),
             to_dyn(value),
-            meta_dyn(meta),
+            set_meta_dyn(set),
         ],
     )?;
     if let Some(map) = out.clone().try_cast::<Map>() {
@@ -119,11 +142,11 @@ pub fn call_set(
     })
 }
 
-pub fn call_get(engine: &Engine, f: &ScriptFn, key: &str, meta: &Meta) -> Result<Vec<Action>> {
+pub fn call_get(engine: &Engine, f: &ScriptFn, key: &str, set: &SetMeta) -> Result<Vec<Action>> {
     actions(call(
         engine,
         f,
-        vec![ImmutableString::from(key).into(), meta_dyn(meta)],
+        vec![ImmutableString::from(key).into(), set_meta_dyn(set)],
     )?)
 }
 

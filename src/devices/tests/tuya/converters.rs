@@ -15,7 +15,7 @@ fn tuya_value_converters_from_herdsman() {
     let from = |name: &str, v: Json| {
         ValueConverter::named(name)
             .unwrap()
-            .decode(&v, &m)
+            .decode(&v, &m.meta)
             .unwrap()
             .value
     };
@@ -49,15 +49,21 @@ fn tuya_name_converters() {
     let m = tuya_meta(&reg, &def, &dev, &empty, None);
     // utf16BEHexString: "Ab" <-> "00410062"
     let c = ValueConverter::named("utf16BEHexString").unwrap();
-    assert_eq!(c.decode(&json!("00410062"), &m).unwrap().value, json!("Ab"));
+    assert_eq!(
+        c.decode(&json!("00410062"), &m.meta).unwrap().value,
+        json!("Ab")
+    );
     assert!(
-        matches!(c.encode(&json!(" Ab "), &m).unwrap(), Some(vendors::tuya::DpValue::Str(s)) if s == "00410062")
+        matches!(c.encode(&json!(" Ab "), &m.meta).unwrap(), Some(vendors::tuya::DpValue::Str(s)) if s == "00410062")
     );
     // M8Pro names: every UTF-8 byte as 4 hex digits; "ä" is c3 a4
     let c = ValueConverter::HexUtf8 { truncate: Some(2) };
-    assert_eq!(c.decode(&json!("00c300a4"), &m).unwrap().value, json!("ä"));
+    assert_eq!(
+        c.decode(&json!("00c300a4"), &m.meta).unwrap().value,
+        json!("ä")
+    );
     assert!(
-        matches!(c.encode(&json!("Light"), &m).unwrap(), Some(vendors::tuya::DpValue::Str(s)) if s == "004c0069")
+        matches!(c.encode(&json!("Light"), &m.meta).unwrap(), Some(vendors::tuya::DpValue::Str(s)) if s == "004c0069")
     );
 }
 
@@ -78,13 +84,16 @@ fn tuya_lookup_fallback_mode_map_and_inverse() {
     };
     assert_eq!(
         lookup(Some(json!("unknown")))
-            .decode(&json!(7), &m)
+            .decode(&json!(7), &m.meta)
             .unwrap()
             .value,
         json!("unknown")
     );
     assert_eq!(
-        lookup(None).decode(&json!(7), &m).unwrap_err().to_string(),
+        lookup(None)
+            .decode(&json!(7), &m.meta)
+            .unwrap_err()
+            .to_string(),
         "Value '7' is not allowed, expected one of 0"
     );
 
@@ -100,23 +109,23 @@ fn tuya_lookup_fallback_mode_map_and_inverse() {
         to: vec![("eco".into(), LookupValue::Enum(3))],
     });
     assert_eq!(
-        modes.decode(&json!(3), &m).unwrap().value,
+        modes.decode(&json!(3), &m.meta).unwrap().value,
         json!({"running_mode": "eco", "system_mode": "heat", "preset": "eco"})
     );
     // `fromMap[v].deviceMode` of a mode outside the map
-    assert!(modes.decode(&json!(4), &m).is_err());
+    assert!(modes.decode(&json!(4), &m.meta).is_err());
     assert!(matches!(
-        modes.encode(&json!("eco"), &m).unwrap(),
+        modes.encode(&json!("eco"), &m.meta).unwrap(),
         Some(vendors::tuya::DpValue::Enum(3))
     ));
 
     let inverse = ValueConverter::named("inverse").unwrap();
     assert_eq!(
-        inverse.decode(&json!(true), &m).unwrap().value,
+        inverse.decode(&json!(true), &m.meta).unwrap().value,
         json!(false)
     );
     assert!(matches!(
-        inverse.encode(&json!(false), &m).unwrap(),
+        inverse.encode(&json!(false), &m.meta).unwrap(),
         Some(vendors::tuya::DpValue::Bool(true))
     ));
 }

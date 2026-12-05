@@ -179,16 +179,16 @@ pub(super) fn zone_config(exposes: &mut Vec<NativeExposes>, to_zigbee: &mut Vec<
     }));
     to_zigbee.push(ToZigbee {
         keys: vec!["presence_delay".into(), "absence_delay".into()],
-        set: Some(SetImpl::Native(Arc::new(|key, value, meta| {
+        set: Some(SetImpl::Native(Arc::new(|key, value, set| {
             // `assertString(meta.endpoint_name)` fails on `undefined.toString()`
-            let endpoint = meta.endpoint_name.ok_or_else(|| {
+            let endpoint = set.endpoint_name.ok_or_else(|| {
                 anyhow::anyhow!("Cannot read properties of undefined (reading 'toString')")
             })?;
-            let zone = zone_id(meta.device, endpoint).ok_or_else(|| {
+            let zone = zone_id(set.meta.device, endpoint).ok_or_else(|| {
                 anyhow::anyhow!("No Shelly presence zone for endpoint {endpoint}")
             })?;
             let seconds = number_json(js::math_round(js::number(value)).clamp(0.0, 3600.0));
-            require_rpc_endpoint(meta)?;
+            require_rpc_endpoint(&set.meta)?;
             // a zone reports its delays as presence_thr / absence_thr
             let field = if key == "presence_delay" {
                 "presence_thr"
@@ -222,7 +222,7 @@ pub(super) fn sensor_config(exposes: &mut Vec<NativeExposes>, to_zigbee: &mut Ve
     }));
     to_zigbee.push(ToZigbee {
         keys: GROUPS.iter().map(|g| g.key.to_string()).collect(),
-        set: Some(SetImpl::Native(Arc::new(|key, value, meta| {
+        set: Some(SetImpl::Native(Arc::new(|key, value, set| {
             let Some(group) = GROUPS.iter().find(|g| g.key == key) else {
                 return Ok(SetResult::default());
             };
@@ -230,7 +230,7 @@ pub(super) fn sensor_config(exposes: &mut Vec<NativeExposes>, to_zigbee: &mut Ve
             if state.is_empty() {
                 return Ok(SetResult::default());
             }
-            require_rpc_endpoint(meta)?;
+            require_rpc_endpoint(&set.meta)?;
             Ok(SetResult {
                 actions: vec![rpc_send_with_retry(
                     "Presence.SetConfig",
@@ -258,8 +258,8 @@ pub(super) fn eco_mode(exposes: &mut Vec<NativeExposes>, to_zigbee: &mut Vec<ToZ
     }));
     to_zigbee.push(ToZigbee {
         keys: vec!["eco_mode".into()],
-        set: Some(SetImpl::Native(Arc::new(|_, value, meta| {
-            require_rpc_endpoint(meta)?;
+        set: Some(SetImpl::Native(Arc::new(|_, value, set| {
+            require_rpc_endpoint(&set.meta)?;
             let on = value == &json!(true);
             Ok(SetResult {
                 actions: vec![rpc_send_with_retry(

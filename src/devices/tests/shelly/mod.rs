@@ -12,18 +12,7 @@ use serde_json::Value as Json;
 use super::*;
 
 fn plain_meta<'a>(reg: &'a Registry, def: &'a Definition, dev: &'a DeviceRecord) -> Meta<'a> {
-    static EMPTY: std::sync::LazyLock<Payload> = std::sync::LazyLock::new(Payload::new);
-    Meta {
-        store: reg.store(),
-        target: ConvertTarget::None,
-        endpoint_name: None,
-        endpoints: &def.endpoints,
-        model: &def.model,
-        device: dev,
-        options: &EMPTY,
-        state: &EMPTY,
-        message: &EMPTY,
-    }
+    Meta::new(def, dev, reg.store(), &EMPTY, &EMPTY)
 }
 
 /// The Shelly 2PM Gen4 in switch mode (second fingerprint: inputs wired).

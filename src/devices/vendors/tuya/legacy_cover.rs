@@ -185,7 +185,9 @@ pub fn legacy_cover() -> Extend {
             ToZigbee {
                 keys: vec!["state".into(), "position".into()],
                 options: vec![presets::invert_cover()],
-                set: Some(SetImpl::Native(Arc::new(control))),
+                set: Some(SetImpl::Native(Arc::new(|key, value, set| {
+                    control(key, value, &set.meta)
+                }))),
                 ..Default::default()
             },
             ToZigbee {

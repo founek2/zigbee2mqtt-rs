@@ -134,7 +134,7 @@ pub fn local_fast_scene_configuration(has_switch: bool) -> Extend {
     )];
     let to_zigbee = vec![ToZigbee {
         keys: vec!["power_protector".into()],
-        set: Some(SetImpl::Native(Arc::new(move |key, value, meta| {
+        set: Some(SetImpl::Native(Arc::new(move |key, value, set| {
             let scene = assert_object(value, Some(key))?;
             let boolean = |p: &str| {
                 scene
@@ -147,7 +147,8 @@ pub fn local_fast_scene_configuration(has_switch: bool) -> Extend {
                 if has_switch {
                     boolean(p)
                 } else {
-                    Ok(meta
+                    Ok(set
+                        .meta
                         .state
                         .get("power_protector")
                         .and_then(|s| s.get(p))

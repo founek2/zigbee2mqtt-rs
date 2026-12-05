@@ -367,16 +367,10 @@ impl Controller {
             }
             used.push((routed.target, index));
             let message = Registry::strip_endpoint(&values, routed.endpoint_name.as_deref());
-            let meta = Meta::new(
-                &def,
-                &dev,
-                self.registry.store(),
-                &options,
-                &state,
-                &message,
-            )
-            .with_endpoint(routed.endpoint_name.as_deref())
-            .with_target(ConvertTarget::Endpoint(Some(routed.target)));
+            let meta = Meta::new(&def, &dev, self.registry.store(), &options, &state)
+                .for_set(&message)
+                .with_endpoint(routed.endpoint_name.as_deref())
+                .with_target(ConvertTarget::Endpoint(Some(routed.target)));
             let result = match self.registry.run_set(&def, index, key, value, &meta) {
                 Ok(r) => r,
                 Err(e) => {
@@ -480,7 +474,8 @@ impl Controller {
         message: &Payload,
     ) -> Result<Vec<Action>> {
         let (options, state) = self.options_and_state(&dev.ieee_addr);
-        let meta = Meta::new(def, dev, self.registry.store(), &options, &state, message)
+        let meta = Meta::new(def, dev, self.registry.store(), &options, &state)
+            .for_set(message)
             .with_endpoint(routed.endpoint_name.as_deref());
         let actions = self.registry.convert_get(def, &routed.key, &meta)?;
         Ok(match routed.endpoint {

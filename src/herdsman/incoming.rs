@@ -254,8 +254,7 @@ impl Controller {
             );
             return;
         };
-        let empty = Payload::new();
-        let meta = Meta::new(&def, &dev, self.registry.store(), &options, &state, &empty);
+        let meta = Meta::new(&def, &dev, self.registry.store(), &options, &state);
         let mut payload = self.registry.convert_from_zigbee(&def, &msg, &meta);
         let (before, responses): (Vec<Action>, Vec<Action>) = self
             .registry

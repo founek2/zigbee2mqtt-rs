@@ -19,14 +19,15 @@ use crate::devices::light::{
 };
 use crate::devices::utils;
 use crate::devices::{
-    Action, DeviceCondition, GetImpl, Meta, Payload, SetImpl, SetResult, ToZigbee, number_json,
+    Action, DeviceCondition, GetImpl, Meta, Payload, SetImpl, SetMeta, SetResult, ToZigbee,
+    number_json,
 };
 use crate::protocol::zcl::specific::gen_level_ctrl;
 
 /// `tz.light_onoff_brightness.convertSet`
-pub(super) fn onoff_brightness_set(lm: LightMeta, meta: &Meta) -> Result<SetResult> {
-    let message = meta.message;
-    let (transtime, specified) = brightness_transition(meta)?;
+pub(super) fn onoff_brightness_set(lm: LightMeta, set: &SetMeta) -> Result<SetResult> {
+    let message = set.message;
+    let (transtime, specified) = brightness_transition(set)?;
     let mut brightness = requested_brightness(message)?;
     let mut state = requested_state(message)?;
     if !matches!(state, Some(Some(_))) && brightness.is_none() {
@@ -37,7 +38,7 @@ pub(super) fn onoff_brightness_set(lm: LightMeta, meta: &Meta) -> Result<SetResu
     }
     if state.is_none() {
         state = Some(Some(if lm.move_to_level_with_on_off_disable {
-            state_str(meta).unwrap_or_default().to_lowercase()
+            state_str(&set.meta).unwrap_or_default().to_lowercase()
         } else if brightness == Some(0.0) {
             "off".into()
         } else {
@@ -47,7 +48,7 @@ pub(super) fn onoff_brightness_set(lm: LightMeta, meta: &Meta) -> Result<SetResu
     let state = state.expect("set above");
     let mut publish_brightness = brightness.is_some();
     let target = match state.as_deref() {
-        Some("toggle") => Some(if state_str(meta) == Some("ON") {
+        Some("toggle") => Some(if state_str(&set.meta) == Some("ON") {
             "off"
         } else {
             "on"
@@ -61,7 +62,7 @@ pub(super) fn onoff_brightness_set(lm: LightMeta, meta: &Meta) -> Result<SetResu
         }),
         None => None,
     };
-    let state_brightness = meta.state.get("brightness").and_then(Json::as_f64);
+    let state_brightness = set.meta.state.get("brightness").and_then(Json::as_f64);
 
     if target == Some("off") {
         brightness = if specified || brightness == Some(0.0) {
@@ -70,27 +71,27 @@ pub(super) fn onoff_brightness_set(lm: LightMeta, meta: &Meta) -> Result<SetResu
             None
         };
         if brightness.is_some()
-            && state_str(meta) == Some("OFF")
-            && lm.no_off_transition_when_off.applies(meta.device)
+            && state_str(&set.meta) == Some("OFF")
+            && lm.no_off_transition_when_off.applies(set.meta.device)
         {
             brightness = None;
         }
-        if state_brightness.is_some() && state_str(meta) == Some("ON") {
-            memory(meta, |m| {
+        if state_brightness.is_some() && state_str(&set.meta) == Some("ON") {
+            memory(&set.meta, |m| {
                 m.brightness = state_brightness;
                 m.turned_off_with_transition = Some(brightness.is_some());
             });
         }
     } else if target == Some("on")
         && brightness.is_none()
-        && (specified || memory(meta, |m| m.turned_off_with_transition == Some(true)))
+        && (specified || memory(&set.meta, |m| m.turned_off_with_transition == Some(true)))
     {
-        brightness = Some(on_level_brightness(meta, state_brightness));
+        brightness = Some(on_level_brightness(&set.meta, state_brightness));
         publish_brightness = true;
     }
 
     let Some(mut b) = brightness else {
-        let mut result = on_off_set(state.as_ref().map(|s| json!(s)).as_ref(), meta)?;
+        let mut result = on_off_set(state.as_ref().map(|s| json!(s)).as_ref(), set)?;
         if result.state.get("state") == Some(&json!("ON")) && state_brightness == Some(0.0) {
             result.state.insert("brightness".into(), json!(1));
         }
@@ -103,12 +104,12 @@ pub(super) fn onoff_brightness_set(lm: LightMeta, meta: &Meta) -> Result<SetResu
         b = 2.0;
     }
     if target != Some("off") {
-        memory(meta, |m| {
+        memory(&set.meta, |m| {
             m.brightness = Some(b);
             m.turned_off_with_transition = None;
         });
     }
-    let actions = level_actions(lm, meta, state.as_deref(), target, b, transtime)?;
+    let actions = level_actions(lm, set, state.as_deref(), target, b, transtime)?;
     let mut result = Payload::new();
     if publish_brightness {
         result.insert("brightness".into(), number_json(b));
@@ -197,7 +198,7 @@ pub(super) fn on_level_brightness(meta: &Meta, state_brightness: Option<f64>) ->
 /// `moveToLevelWithOnOffDisable` a plain Move to Level plus On/Off when the state changes.
 pub(super) fn level_actions(
     lm: LightMeta,
-    meta: &Meta,
+    set: &SetMeta,
     state: Option<&str>,
     target: Option<&str>,
     b: f64,
@@ -205,11 +206,11 @@ pub(super) fn level_actions(
 ) -> Result<Vec<Action>> {
     let mut actions = vec![];
     if lm.move_to_level_with_on_off_disable {
-        if state_str(meta).map(str::to_lowercase).as_deref() != target {
+        if state_str(&set.meta).map(str::to_lowercase).as_deref() != target {
             if target == Some("on") {
                 actions.push(level_command(false, b as u8, transtime));
             }
-            actions.extend(on_off_set(state.map(|s| json!(s)).as_ref(), meta)?.actions);
+            actions.extend(on_off_set(state.map(|s| json!(s)).as_ref(), set)?.actions);
         } else {
             actions.push(level_command(false, b as u8, transtime));
         }
@@ -244,20 +245,20 @@ pub fn tz_light_onoff_brightness_when(
         .map(String::from)
         .to_vec(),
         options: vec![presets::transition()],
-        set: Some(SetImpl::Native(Arc::new(move |_, _, meta| {
+        set: Some(SetImpl::Native(Arc::new(move |_, _, set| {
             let lm = LightMeta {
                 move_to_level_with_on_off_disable: lm.move_to_level_with_on_off_disable
                     || move_disable_when
                         .as_ref()
-                        .is_some_and(|c| c.matches(meta.device)),
+                        .is_some_and(|c| c.matches(set.meta.device)),
                 ..lm
             };
             if !transition_fix {
-                return onoff_brightness_set(lm, meta);
+                return onoff_brightness_set(lm, set);
             }
-            let (time, _) = brightness_transition(meta)?;
+            let (time, _) = brightness_transition(set)?;
             let mut seconds = f64::from(time) / 10.0;
-            let mut message = meta.message.clone();
+            let mut message = set.message.clone();
             if seconds == 0.0 {
                 let wanted = message
                     .get("state")
@@ -270,10 +271,7 @@ pub fn tz_light_onoff_brightness_when(
                     message.insert("transition".into(), json!(seconds));
                 }
             }
-            let patched = Meta {
-                message: &message,
-                ..*meta
-            };
+            let patched = set.with_message(&message);
             let mut result = onoff_brightness_set(lm, &patched)?;
             if seconds != 0.0 {
                 let ms = (seconds * 1000.0) as u64 + 100;
@@ -344,10 +342,10 @@ pub(crate) fn tz_brightness_step(lm: LightMeta) -> ToZigbee {
     set_only(
         &["brightness_step", "brightness_step_onoff"],
         vec![presets::transition()],
-        move |key, value, meta| {
+        move |key, value, set| {
             let on_off = key.ends_with("_onoff");
             let v = utils::number(value, Some(key))?;
-            let (transtime, _) = transition(meta)?;
+            let (transtime, _) = transition(set)?;
             let (stepmode, stepsize) = (u8::from(v <= 0.0), v.abs().min(255.0) as u8);
             let mut actions = vec![if on_off {
                 light_command(gen_level_ctrl::StepWithOnOff {
@@ -365,8 +363,8 @@ pub(crate) fn tz_brightness_step(lm: LightMeta) -> ToZigbee {
                 })
             }];
             let mut state = Payload::new();
-            if let Some(current) = meta.state.get("brightness").and_then(Json::as_f64) {
-                let is_on = state_str(meta) == Some("ON");
+            if let Some(current) = set.meta.state.get("brightness").and_then(Json::as_f64) {
+                let is_on = state_str(&set.meta) == Some("ON");
                 let mut b = if on_off || is_on {
                     current + v
                 } else {
@@ -377,7 +375,7 @@ pub(crate) fn tz_brightness_step(lm: LightMeta) -> ToZigbee {
                 }
                 b = b
                     .min(254.0)
-                    .max(if on_off || state_str(meta) == Some("OFF") {
+                    .max(if on_off || state_str(&set.meta) == Some("OFF") {
                         0.0
                     } else {
                         1.0

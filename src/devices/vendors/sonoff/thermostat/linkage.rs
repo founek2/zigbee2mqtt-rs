@@ -103,12 +103,13 @@ fn assert_linkage<'a>(value: &'a Json, key: &str) -> Result<&'a str> {
 /// `sonoffExtend.trvzbtRemoteTemperatureLinkage()`
 pub fn remote_temperature_linkage() -> Extend {
     let cluster = Panel::TrvZbt.cluster();
-    let set_linkage: NativeSet = Arc::new(move |key, value, meta| {
+    let set_linkage: NativeSet = Arc::new(move |key, value, set| {
         let linkage = assert_linkage(value, key)?;
         let mut actions = vec![];
         if linkage == "OFF" {
-            let given = meta.message.get(SETPOINT_KEY).filter(|v| !v.is_null());
-            let temperature = is_setpoint(given.or(meta.state.get(SETPOINT_KEY))).unwrap_or(0.0);
+            let given = set.message.get(SETPOINT_KEY).filter(|v| !v.is_null());
+            let temperature =
+                is_setpoint(given.or(set.meta.state.get(SETPOINT_KEY))).unwrap_or(0.0);
             actions.push(write_tlv(cluster, 0x02, 0x00, temperature));
         }
         Ok(SetResult {
@@ -116,15 +117,15 @@ pub fn remote_temperature_linkage() -> Extend {
             state: state(key, json!(linkage)),
         })
     });
-    let set_setpoint: NativeSet = Arc::new(move |key, value, meta| {
+    let set_setpoint: NativeSet = Arc::new(move |key, value, set| {
         let Some(temperature) = is_setpoint(Some(value)) else {
             bail!(
                 "Invalid {key}: expected number between 5-30 °C (inclusive), got {}",
                 js::string(value)
             );
         };
-        let given = meta.message.get(LINKAGE_KEY).filter(|v| !v.is_null());
-        let linkage = match given.or(meta.state.get(LINKAGE_KEY)) {
+        let given = set.message.get(LINKAGE_KEY).filter(|v| !v.is_null());
+        let linkage = match given.or(set.meta.state.get(LINKAGE_KEY)) {
             None => "OFF",
             Some(v) => assert_linkage(v, LINKAGE_KEY)?,
         };
@@ -232,12 +233,12 @@ fn assert_select(value: &Json, key: &str) -> Result<u8> {
 /// `sonoffExtend.remoteTemperatureSource(clusterName)`
 pub fn remote_temperature_source(panel: Panel) -> Extend {
     let cluster = panel.cluster();
-    let set: NativeSet = Arc::new(move |key, value, meta| {
-        let mut select = match meta.state.get(SELECT_KEY) {
+    let set: NativeSet = Arc::new(move |key, value, set| {
+        let mut select = match set.meta.state.get(SELECT_KEY) {
             None => 1,
             Some(cached) => assert_select(cached, SELECT_KEY)?,
         };
-        let mut input = is_input(meta.state.get(INPUT_KEY));
+        let mut input = is_input(set.meta.state.get(INPUT_KEY));
         if key == INPUT_KEY {
             let Some(v) = is_input(Some(value)) else {
                 bail!(

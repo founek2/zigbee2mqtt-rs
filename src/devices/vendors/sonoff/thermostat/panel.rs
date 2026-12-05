@@ -59,10 +59,15 @@ pub fn temperature_hysteresis() -> Extend {
             .with_value_step(json!(0.2))
             .with_description(description)
     };
-    let set: NativeSet = Arc::new(|key, value, meta| {
+    let set: NativeSet = Arc::new(|key, value, set| {
         let value = assert_number(value, Some(key))?;
-        let current =
-            |k: &str, default: f64| meta.state.get(k).and_then(Json::as_f64).unwrap_or(default);
+        let current = |k: &str, default: f64| {
+            set.meta
+                .state
+                .get(k)
+                .and_then(Json::as_f64)
+                .unwrap_or(default)
+        };
         let low = if key == LOW {
             value
         } else {
@@ -219,10 +224,10 @@ pub fn relay_output() -> Extend {
     const UNDERFLOOR: &str = "hydronic_underfloor_heating_relay_output";
     const BOILER: &str = "boiler_dry_contact_output";
     let values = || RELAY_OUTPUTS.iter().map(|v| json!(v)).collect();
-    let set: NativeSet = Arc::new(|key, value, meta| {
+    let set: NativeSet = Arc::new(|key, value, set| {
         let selected = output_bit(Some(value), key)?;
         // herdsman checks both cached values, even the one being replaced
-        let current = |k: &str| output_bit(meta.state.get(k), k).map(Option::unwrap_or_default);
+        let current = |k: &str| output_bit(set.meta.state.get(k), k).map(Option::unwrap_or_default);
         let (cached_underfloor, cached_boiler) = (current(UNDERFLOOR)?, current(BOILER)?);
         let underfloor = if key == UNDERFLOOR {
             selected.unwrap_or(0)

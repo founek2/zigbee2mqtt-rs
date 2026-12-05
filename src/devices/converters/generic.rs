@@ -36,13 +36,13 @@ type Convert = fn(&Json, &Meta) -> Result<Vec<Action>>;
 fn set_only(key: &'static str, convert: Convert) -> ToZigbee {
     ToZigbee {
         keys: vec![key.into()],
-        set: Some(SetImpl::Native(Arc::new(move |_, value, meta| {
+        set: Some(SetImpl::Native(Arc::new(move |_, value, set| {
             // `utils.assertObject(value, key)`; `reset` takes any value
             if key != "reset" {
                 assert_object(value, Some(key))?;
             }
             Ok(SetResult {
-                actions: convert(value, meta)?,
+                actions: convert(value, &set.meta)?,
                 state: Payload::new(),
             })
         }))),

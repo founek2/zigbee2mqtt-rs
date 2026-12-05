@@ -142,8 +142,9 @@ pub fn identify(is_sleepy: bool, endpoint_names: Option<Vec<String>>) -> Extend 
         endpoints: endpoint_names,
         keys: vec!["identify".into()],
         options: vec![timeout],
-        set: Some(SetImpl::Native(Arc::new(|_, _, meta| {
-            let secs = meta
+        set: Some(SetImpl::Native(Arc::new(|_, _, set| {
+            let secs = set
+                .meta
                 .options
                 .get("identify_timeout")
                 .and_then(Json::as_f64)

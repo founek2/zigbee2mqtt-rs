@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use serde_json::{Map, Value as Json, json};
 
-use super::color::{color_temp_range, map_number_range, sync_color_state};
+use super::color::{cached_color_temp_range, map_number_range, sync_color_state};
 use crate::devices::REPORT;
 use crate::devices::exposes::{Expose, presets};
 use crate::devices::{FromZigbee, FzImpl, Meta, Payload, number_json};
@@ -113,8 +113,12 @@ pub(crate) fn fz_color_colortemp() -> FromZigbee {
                     json!({"execute_if_off": (o as u64) & 1 > 0}),
                 );
             }
-            let synced =
-                sync_color_state(&result, meta.state, color_temp_range(meta), meta.options);
+            let synced = sync_color_state(
+                &result,
+                meta.state,
+                cached_color_temp_range(meta),
+                meta.options,
+            );
             result.extend(synced);
             Some(result)
         },

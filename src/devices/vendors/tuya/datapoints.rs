@@ -12,7 +12,7 @@ use super::value_converters::{DpValue, ValueConverter};
 use super::{CLUSTER, dp_type, tuya_command};
 use crate::devices::converters::{fz, msg_processed};
 use crate::devices::{
-    Action, Extend, Meta, Payload, SetImpl, SetResult, ToZigbee, ZclMessage, command_types,
+    Action, Extend, Meta, Payload, SetImpl, SetMeta, SetResult, ToZigbee, ZclMessage, command_types,
 };
 use crate::js;
 use crate::protocol::zcl::specific::TuyaDatapointValue;
@@ -184,15 +184,15 @@ pub enum Skip {
 }
 
 impl Skip {
-    fn applies(self, meta: &Meta) -> bool {
+    fn applies(self, set: &SetMeta) -> bool {
         match self {
             Self::StateOnAndBrightnessPresent => {
-                let key = match meta.endpoint_name {
-                    Some(ep) if meta.endpoints.multi_endpoint => format!("state_{ep}"),
+                let key = match set.endpoint_name {
+                    Some(ep) if set.meta.endpoints.multi_endpoint => format!("state_{ep}"),
                     _ => "state".to_string(),
                 };
-                meta.message.get("brightness").is_some_and(|b| !b.is_null())
-                    && meta.state.get(&key) == meta.message.get("state")
+                set.message.get("brightness").is_some_and(|b| !b.is_null())
+                    && set.meta.state.get(&key) == set.message.get("state")
             }
         }
     }
@@ -225,8 +225,8 @@ pub fn datapoints_with(table: Vec<Datapoint>, send_command: SendCommand) -> Exte
     )];
     let to_zigbee = vec![ToZigbee {
         keys,
-        set: Some(SetImpl::Native(Arc::new(move |key, _, meta| {
-            to_datapoints(&table, key, meta, send_command)
+        set: Some(SetImpl::Native(Arc::new(move |key, _, set| {
+            to_datapoints(&table, key, set, send_command)
         }))),
         ..Default::default()
     }];
@@ -286,14 +286,16 @@ fn from_datapoints(table: &[Datapoint], msg: &ZclMessage, meta: &Meta) -> Option
 fn to_datapoints(
     table: &[Datapoint],
     key: &str,
-    meta: &Meta,
+    set: &SetMeta,
     send_command: SendCommand,
 ) -> Result<SetResult> {
     let mut state = Payload::new();
     let mut actions = vec![];
-    for (attr, value) in meta.message {
-        let converted_key = match meta.endpoint_name {
-            Some(ep) if meta.endpoints.multi_endpoint && !attr.starts_with(&format!("{key}_")) => {
+    for (attr, value) in set.message {
+        let converted_key = match set.endpoint_name {
+            Some(ep)
+                if set.meta.endpoints.multi_endpoint && !attr.starts_with(&format!("{key}_")) =>
+            {
                 format!("{attr}_{ep}")
             }
             _ => attr.clone(),
@@ -307,10 +309,10 @@ fn to_datapoints(
         else {
             bail!("No datapoint defined for '{attr}'");
         };
-        if entry.skip.is_some_and(|s| s.applies(meta)) {
+        if entry.skip.is_some_and(|s| s.applies(set)) {
             continue;
         }
-        if let Some(v) = converter.encode(value, meta)? {
+        if let Some(v) = converter.encode(value, &set.meta)? {
             actions.push(send(send_command, entry.dp, &v));
         }
         if entry.optimistic {

@@ -18,12 +18,14 @@ use crate::devices::light::color::{
 };
 use crate::devices::light::{light_command, transition};
 use crate::devices::utils;
-use crate::devices::{Action, GetImpl, Meta, Payload, SetImpl, SetResult, ToZigbee, number_json};
+use crate::devices::{
+    Action, GetImpl, Payload, SetImpl, SetMeta, SetResult, ToZigbee, number_json,
+};
 use crate::protocol::zcl::specific::lighting_color_ctrl;
 
 /// `tz.light_colortemp.convertSet`
-pub(super) fn colortemp_set(key: &str, value: &Json, meta: &Meta) -> Result<SetResult> {
-    let range = color_temp_range(meta);
+pub(super) fn colortemp_set(key: &str, value: &Json, set: &SetMeta) -> Result<SetResult> {
+    let range = color_temp_range(set);
     let mut value = value.clone();
     if key == "color_temp_percent" {
         let v = utils::number(&value, Some(key))?;
@@ -57,7 +59,7 @@ pub(super) fn colortemp_set(key: &str, value: &Json, meta: &Meta) -> Result<SetR
         }
     }
     let v = clamp_color_temp(utils::number(&value, Some(key))?, range);
-    let (transtime, _) = transition(meta)?;
+    let (transtime, _) = transition(set)?;
     let new = Payload::from_iter([
         ("color_mode".to_string(), json!("color_temp")),
         ("color_temp".to_string(), number_json(v)),
@@ -68,7 +70,7 @@ pub(super) fn colortemp_set(key: &str, value: &Json, meta: &Meta) -> Result<SetR
             transtime,
             ..Default::default()
         })],
-        state: sync_color_state(&new, meta.state, range, meta.options),
+        state: sync_color_state(&new, set.meta.state, range, set.meta.options),
     })
 }
 
@@ -187,8 +189,8 @@ pub(crate) fn tz_colortemp_startup() -> ToZigbee {
         endpoints: None,
         keys: vec!["color_temp_startup".into()],
         options: vec![],
-        set: Some(SetImpl::Native(Arc::new(|key, value, meta| {
-            let range = color_temp_range(meta);
+        set: Some(SetImpl::Native(Arc::new(|key, value, set| {
+            let range = color_temp_range(set);
             let preset = |s: &str| match s {
                 "warmest" => range.1,
                 "warm" => Some(454.0),

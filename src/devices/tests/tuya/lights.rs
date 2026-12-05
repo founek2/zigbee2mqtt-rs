@@ -116,10 +116,7 @@ fn tuya_light_min_brightness_power_on_behavior_and_move_condition() {
         let (def, dev) = tdev("TS0505B", man);
         let message = data(json!({"brightness": 100}));
         let state = data(json!({"state": "ON"}));
-        let m = Meta {
-            state: &state,
-            ..tuya_meta(&reg, &def, &dev, &message, None)
-        };
+        let m = Meta::new(&def, &dev, reg.store(), &message, &state).for_set(&message);
         let r = reg
             .convert_set(&def, "brightness", &json!(100), &m)
             .unwrap();
@@ -154,10 +151,7 @@ fn ts110e_dimmer_converters() {
     let set = |message: Json, state: Json| {
         let message = data(message);
         let state = data(state);
-        let m = Meta {
-            state: &state,
-            ..tuya_meta(&reg, &def, &dev, &message, None)
-        };
+        let m = Meta::new(&def, &dev, reg.store(), &message, &state).for_set(&message);
         let key = message.keys().next().unwrap().clone();
         reg.convert_set(&def, &key, &message[&key], &m).unwrap()
     };
@@ -252,10 +246,7 @@ fn tuya_dimmer_datapoints_scale_and_skip() {
     // tuya.skip.stateOnAndBrightnessPresent: already ON, only the brightness is sent
     let message = data(json!({"state": "ON", "brightness": 127}));
     let state = data(json!({"state": "ON"}));
-    let m = Meta {
-        state: &state,
-        ..tuya_meta(&reg, &def, &dev, &message, None)
-    };
+    let m = Meta::new(&def, &dev, reg.store(), &message, &state).for_set(&message);
     let r = reg.convert_set(&def, "state", &json!("ON"), &m).unwrap();
     let sent: Vec<(u8, Vec<u8>)> = r
         .actions

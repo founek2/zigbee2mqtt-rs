@@ -19,7 +19,9 @@ use crate::devices::light::color::{
 };
 use crate::devices::light::{LightMeta, level_command, light_command, transition};
 use crate::devices::utils;
-use crate::devices::{Action, GetImpl, Meta, Payload, SetImpl, SetResult, ToZigbee, number_json};
+use crate::devices::{
+    Action, GetImpl, Payload, SetImpl, SetMeta, SetResult, ToZigbee, number_json,
+};
 use crate::protocol::zcl::specific::lighting_color_ctrl;
 
 fn move_to_color(Xy(x, y): Xy, transtime: u16) -> Action {
@@ -40,9 +42,9 @@ fn enhanced_hue(h: f64) -> u16 {
 }
 
 /// `tz.light_color.convertSet`
-pub(super) fn color_set(lm: LightMeta, value: &Json, meta: &Meta) -> Result<SetResult> {
+pub(super) fn color_set(lm: LightMeta, value: &Json, set: &SetMeta) -> Result<SetResult> {
     let color = Color::from_converter_arg(value)?;
-    let (transtime, _) = transition(meta)?;
+    let (transtime, _) = transition(set)?;
     let mut new = Payload::new();
     let mut actions = vec![];
     match color {
@@ -66,7 +68,7 @@ pub(super) fn color_set(lm: LightMeta, value: &Json, meta: &Meta) -> Result<SetR
                 ));
             }
             // the commands carry the hue mapped through `hue_correction`
-            let corrected = hsv.color_corrected(meta.options);
+            let corrected = hsv.color_corrected(set.meta.options);
             match (corrected.hue, corrected.saturation) {
                 (Some(h), Some(s)) => {
                     let saturation = map_number_range(s, 0.0, 100.0, 0.0, 254.0, 0) as u8;
@@ -122,7 +124,7 @@ pub(super) fn color_set(lm: LightMeta, value: &Json, meta: &Meta) -> Result<SetR
         _ => {
             let mut xy = match color {
                 Color::Rgb(rgb) => rgb.gamma_corrected().to_xy().rounded(4),
-                Color::Hsv(hsv) => hsv.color_corrected(meta.options).to_xy().rounded(4),
+                Color::Hsv(hsv) => hsv.color_corrected(set.meta.options).to_xy().rounded(4),
                 Color::Xy(xy) => xy,
             };
             if lm.apply_red_fix && xy.0 == 0.701 && xy.1 == 0.299 {
@@ -138,14 +140,19 @@ pub(super) fn color_set(lm: LightMeta, value: &Json, meta: &Meta) -> Result<SetR
     }
     Ok(SetResult {
         actions,
-        state: sync_color_state(&new, meta.state, color_temp_range(meta), meta.options),
+        state: sync_color_state(
+            &new,
+            set.meta.state,
+            color_temp_range(set),
+            set.meta.options,
+        ),
     })
 }
 
 /// `light.readColorAttributes`
-pub(super) fn color_attributes(lm: LightMeta, meta: &Meta, extra: &[&str]) -> Vec<String> {
+pub(super) fn color_attributes(lm: LightMeta, set: &SetMeta, extra: &[&str]) -> Vec<String> {
     let mut attrs = vec!["colorMode".to_string()];
-    let color = meta.message.get("color").filter(|c| !c.is_null());
+    let color = set.message.get("color").filter(|c| !c.is_null());
     let wants =
         |k: &str| color.is_none() || color.is_some_and(|c| c.get(k).is_some_and(|v| !v.is_null()));
     if wants("x") {
@@ -187,18 +194,18 @@ pub(crate) fn tz_color(lm: LightMeta, color: bool, color_temp: bool) -> ToZigbee
         keys,
         options: vec![presets::color_sync(), presets::transition()],
         set: Some(SetImpl::Native(Arc::new(
-            move |key, value, meta| match key {
-                "color" => color_set(lm, value, meta),
-                _ => colortemp_set(key, value, meta),
+            move |key, value, set| match key {
+                "color" => color_set(lm, value, set),
+                _ => colortemp_set(key, value, set),
             },
         ))),
-        get: Some(GetImpl::Native(Arc::new(move |_, meta| {
+        get: Some(GetImpl::Native(Arc::new(move |_, set| {
             Ok(vec![match (color, color_temp) {
                 (true, true) => read_owned(
                     "lightingColorCtrl",
-                    color_attributes(lm, meta, &["colorTemperature"]),
+                    color_attributes(lm, set, &["colorTemperature"]),
                 ),
-                (true, false) => read_owned("lightingColorCtrl", color_attributes(lm, meta, &[])),
+                (true, false) => read_owned("lightingColorCtrl", color_attributes(lm, set, &[])),
                 _ => read("lightingColorCtrl", &["colorMode", "colorTemperature"]),
             }])
         }))),
@@ -215,35 +222,40 @@ pub(crate) fn tz_color_via_color(lm: LightMeta) -> ToZigbee {
             .to_vec(),
         options: vec![presets::color_sync(), presets::transition()],
         set: Some(SetImpl::Native(Arc::new(
-            move |key, value, meta| match key {
-                "color" => color_set(lm, value, meta),
-                _ => colortemp_via_color_set(value, meta),
+            move |key, value, set| match key {
+                "color" => color_set(lm, value, set),
+                _ => colortemp_via_color_set(value, set),
             },
         ))),
-        get: Some(GetImpl::Native(Arc::new(move |_, meta| {
+        get: Some(GetImpl::Native(Arc::new(move |_, set| {
             Ok(vec![read_owned(
                 "lightingColorCtrl",
-                color_attributes(lm, meta, &[]),
+                color_attributes(lm, set, &[]),
             )])
         }))),
     }
 }
 
 /// `color_temp` / `color_temp_percent` as `moveToColor`; herdsman passes a percent unconverted.
-fn colortemp_via_color_set(value: &Json, meta: &Meta) -> Result<SetResult> {
+fn colortemp_via_color_set(value: &Json, set: &SetMeta) -> Result<SetResult> {
     let mireds = utils::assert_number(value, None)?;
     // herdsman's `kelvinToXy[..]` lookup is undefined outside of its table
     let Some(Xy(x, y)) = Xy::from_mireds(mireds) else {
         bail!("Cannot read properties of undefined (reading 'x')");
     };
-    let (transtime, _) = transition(meta)?;
+    let (transtime, _) = transition(set)?;
     let new = Payload::from_iter([
         ("color_mode".to_string(), json!("color_temp")),
         ("color_temp".to_string(), value.clone()),
     ]);
     Ok(SetResult {
         actions: vec![move_to_color(Xy(x, y), transtime)],
-        state: sync_color_state(&new, meta.state, color_temp_range(meta), meta.options),
+        state: sync_color_state(
+            &new,
+            set.meta.state,
+            color_temp_range(set),
+            set.meta.options,
+        ),
     })
 }
 

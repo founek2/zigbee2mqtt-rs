@@ -289,20 +289,8 @@ fn meta_with<'a>(
     dev: &'a DeviceRecord,
     options: &'a Payload,
 ) -> Meta<'a> {
-    Meta {
-        store: reg.store(),
-        target: ConvertTarget::None,
-        endpoint_name: None,
-        endpoints: &def.endpoints,
-        model: &def.model,
-        device: dev,
-        options,
-        state: &EMPTY,
-        message: &EMPTY,
-    }
+    Meta::new(def, dev, reg.store(), options, &EMPTY)
 }
-
-static EMPTY: std::sync::LazyLock<Payload> = std::sync::LazyLock::new(Payload::new);
 
 #[test]
 fn sonoff_occupancy_and_no_occupancy_since() {
@@ -490,9 +478,9 @@ fn sonoff_radar_zones_and_spatial_learning() {
     let message = data(json!({"enable_occupancy_zone_3": true}));
     let meta = Meta {
         state: &state,
-        message: &message,
         ..meta_with(&reg, &def, &dev, &EMPTY)
-    };
+    }
+    .for_set(&message);
     let r = reg
         .convert_set(&def, "enable_occupancy_zone_3", &json!(true), &meta)
         .unwrap();

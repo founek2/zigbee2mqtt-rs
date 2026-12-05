@@ -10,8 +10,8 @@ use crate::database::DeviceRecord;
 use crate::devices::converters::fz;
 use crate::devices::exposes::{Expose, access};
 use crate::devices::{
-    Action, Extend, GetImpl, Meta, Payload, REPORT, SetImpl, SetResult, ToZigbee, ZclAction,
-    number_json,
+    Action, Extend, GetImpl, Meta, Payload, REPORT, SetImpl, SetMeta, SetResult, ToZigbee,
+    ZclAction, number_json,
 };
 use crate::js;
 
@@ -179,7 +179,7 @@ fn cached(meta: &Meta) -> Payload {
     .collect()
 }
 
-fn set(has_flow_meter: bool, key: &str, value: &Json, meta: &Meta) -> Option<SetResult> {
+fn set_defaults(has_flow_meter: bool, key: &str, value: &Json, meta: &Meta) -> Option<SetResult> {
     let device = Some(meta.device);
     let mut next = cached(meta);
     next.insert(key.into(), value.clone());
@@ -268,8 +268,8 @@ pub fn manual_default_settings(has_flow_meter: bool) -> Extend {
             endpoints: None,
             keys: keys.iter().map(|k| (*k).to_string()).collect(),
             options: vec![],
-            set: Some(SetImpl::Native(Arc::new(move |key, value, meta| {
-                Ok(set(has_flow_meter, key, value, meta).unwrap_or_default())
+            set: Some(SetImpl::Native(Arc::new(move |key, value, set| {
+                Ok(set_defaults(has_flow_meter, key, value, &set.meta).unwrap_or_default())
             }))),
             get: Some(GetImpl::Native(Arc::new(move |_, _| {
                 Ok(vec![read.clone()])
@@ -320,9 +320,9 @@ pub fn water_flow_unit() -> Extend {
             Some(out)
         }),
     );
-    let set = Arc::new(|_: &str, value: &Json, meta: &Meta| {
-        if !unified(Some(meta.device)) {
-            let version = unified_version(meta.device);
+    let set = Arc::new(|_: &str, value: &Json, set: &SetMeta| {
+        if !unified(Some(set.meta.device)) {
+            let version = unified_version(set.meta.device);
             tracing::warn!(
                 "water_flow_unit is only supported by SWV firmware >= {version}, skip writing unitOfWaterFlow."
             );
@@ -337,14 +337,14 @@ pub fn water_flow_unit() -> Extend {
         let code = FLOW_UNITS.iter().position(|u| *u == unit).unwrap_or(0);
         let write = ZclAction::write(CLUSTER, vec![("unitOfWaterFlow".into(), None, json!(code))]);
         let mut state = Payload::from_iter([("water_flow_unit".to_string(), json!(unit))]);
-        convert_amount(meta.state, unit, &mut state);
+        convert_amount(set.meta.state, unit, &mut state);
         Ok(SetResult {
             actions: vec![Action::Zcl(write)],
             state,
         })
     });
-    let get = Arc::new(|_: &str, meta: &Meta| {
-        Ok(if unified(Some(meta.device)) {
+    let get = Arc::new(|_: &str, set: &SetMeta| {
+        Ok(if unified(Some(set.meta.device)) {
             vec![Action::Zcl(ZclAction::read(CLUSTER, ["unitOfWaterFlow"]))]
         } else {
             vec![]

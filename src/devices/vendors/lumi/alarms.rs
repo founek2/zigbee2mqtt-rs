@@ -125,8 +125,8 @@ pub fn tz_sensitivity() -> ToZigbee {
 
 /// `lumi_selftest`: ssIasZone `0xFFF1` for the Honeywell detectors, else manuSpecificLumi `0x0127`.
 pub fn tz_selftest() -> ToZigbee {
-    let set = SetImpl::Native(Arc::new(|_, _, meta| {
-        let action = if ["JTYJ-GD-01LM/BW", "JTQJ-BF-01LM/BW"].contains(&meta.model) {
+    let set = SetImpl::Native(Arc::new(|_, _, set| {
+        let action = if ["JTYJ-GD-01LM/BW", "JTQJ-BF-01LM/BW"].contains(&set.meta.model) {
             ias_write(0x0301_0000)
         } else {
             Action::Zcl(
@@ -236,9 +236,9 @@ fn tz_detector_gas_sensitivity() -> ToZigbee {
 fn tz_buzzer() -> ToZigbee {
     ToZigbee {
         keys: vec!["buzzer".into()],
-        set: Some(SetImpl::Native(Arc::new(|key, value, meta| {
+        set: Some(SetImpl::Native(Arc::new(|key, value, set| {
             let alarm = assert_string(value, Some(key))?.to_lowercase() == "alarm";
-            let attribute = if meta.model == "JY-GZ-01AQ" {
+            let attribute = if set.meta.model == "JY-GZ-01AQ" {
                 0x013e
             } else {
                 0x013f

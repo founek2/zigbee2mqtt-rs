@@ -10,7 +10,7 @@ use serde_json::{Value as Json, json};
 
 use crate::devices::converters::fz;
 use crate::devices::exposes::{Expose, access};
-use crate::devices::{Action, Extend, MessageType, Meta, Payload, REPORT, SetResult};
+use crate::devices::{Action, Extend, MessageType, Payload, REPORT, SetMeta, SetResult};
 use crate::js;
 
 use super::{Panel, command, converter, parse_raw_command, write};
@@ -138,25 +138,25 @@ fn resolve_report(
 
 /// `resolveSonoffTemporaryModeSet`: the message over the cached state, and whether it named a
 /// mode.
-fn resolve_set(meta: &Meta, key: &str, value: &Json) -> Result<(Temporary, bool)> {
+fn resolve_set(set: &SetMeta, key: &str, value: &Json) -> Result<(Temporary, bool)> {
     let last = Temporary::from_state(
-        meta.state.get(MODE_KEY),
-        meta.state.get(DURATION_KEY),
-        meta.state.get(TARGET_KEY),
+        set.meta.state.get(MODE_KEY),
+        set.meta.state.get(DURATION_KEY),
+        set.meta.state.get(TARGET_KEY),
     );
     let given = |k: &str| {
         let v = if k == key {
             Some(value)
         } else {
-            meta.message.get(k)
+            set.message.get(k)
         };
         v.filter(|v| !v.is_null()).cloned()
     };
     // `message.mode ?? last.mode`, but any value other than undefined counts as given
-    let mode_given = key == MODE_KEY || meta.message.contains_key(MODE_KEY);
+    let mode_given = key == MODE_KEY || set.message.contains_key(MODE_KEY);
     let mode = given(MODE_KEY).unwrap_or_else(|| json!(last.mode));
     let duration = given(DURATION_KEY).unwrap_or_else(|| {
-        let cached = as_duration(meta.state.get(DURATION_KEY));
+        let cached = as_duration(set.meta.state.get(DURATION_KEY));
         json!(cached.unwrap_or(if mode == "boost" { 5.0 } else { last.duration }))
     });
     let target = given(TARGET_KEY).unwrap_or_else(|| json!(last.target));
@@ -307,8 +307,8 @@ fn fz_command_response(panel: Panel) -> crate::devices::FromZigbee {
 /// `sonoffExtend.trvzbtTemporaryMode()` / `tpWgzbaTemporaryMode()`
 pub fn temporary_mode(panel: Panel) -> Extend {
     let cluster = panel.cluster();
-    let set = Arc::new(move |key: &str, value: &Json, meta: &Meta| {
-        let (t, mode_given) = resolve_set(meta, key, value)?;
+    let set = Arc::new(move |key: &str, value: &Json, set: &SetMeta| {
+        let (t, mode_given) = resolve_set(set, key, value)?;
         Ok(SetResult {
             actions: start(panel, &t, mode_given),
             state: t.result(),

@@ -11,7 +11,7 @@ use crate::devices::converters::fz;
 use crate::devices::exposes::{Expose, access};
 use crate::devices::utils::assert_object;
 use crate::devices::{
-    Action, Extend, MessageType, Meta, Payload, SetImpl, SetResult, ToZigbee, ZclAction,
+    Action, Extend, MessageType, Meta, Payload, SetImpl, SetMeta, SetResult, ToZigbee, ZclAction,
 };
 use crate::js;
 
@@ -440,13 +440,13 @@ pub fn irrigation_plan_settings_and_report(
             }
         }),
     );
-    let set = SetImpl::Native(Arc::new(move |key: &str, value: &Json, meta: &Meta| {
+    let set = SetImpl::Native(Arc::new(move |key: &str, value: &Json, set: &SetMeta| {
         let object = assert_object(value, Some(key))?;
-        let Some(payload) = encode(has_flow_meter, object, meta) else {
+        let Some(payload) = encode(has_flow_meter, object, &set.meta) else {
             return Ok(SetResult::default());
         };
         let mut plan = object.clone();
-        if unified(Some(meta.device)) {
+        if unified(Some(set.meta.device)) {
             plan.remove("irrigation_amount_unit");
         }
         Ok(SetResult {

@@ -168,12 +168,12 @@ pub(crate) fn powerstrip_power_on_behavior(
     }
     to_zigbee.push(ToZigbee {
         keys: vec!["power_on_behavior".into()],
-        set: Some(SetImpl::Native(Arc::new(|key, value, meta| {
+        set: Some(SetImpl::Native(Arc::new(|key, value, set| {
             let v = assert_string(value, Some(key))?;
-            let Some(name) = meta.endpoint_name else {
+            let Some(name) = set.endpoint_name else {
                 anyhow::bail!("'endpoint_name' is not a string, got 'undefined'");
             };
-            require_rpc_endpoint(meta)?;
+            require_rpc_endpoint(&set.meta)?;
             let id = name
                 .parse::<f64>()
                 .map_or(Json::Null, |n| crate::devices::number_json(n - 1.0));

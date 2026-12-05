@@ -9,7 +9,7 @@ mod level_config;
 mod tz;
 
 pub(crate) use color::{Color, Rgb, Xy, clamp_color_temp};
-pub use color::{color_temp_range, map_number_range, sync_color_state};
+pub use color::{cached_color_temp_range, color_temp_range, map_number_range, sync_color_state};
 pub(crate) use fz::fz_brightness as fz_level_brightness;
 pub(crate) use level_config::on_level;
 pub(crate) use tz::{ignore as tz_ignore, tz_color, tz_color_via_color as tz_via_color, tz_effect};
@@ -25,7 +25,7 @@ use crate::devices::converters::{
 use crate::devices::exposes::{Expose, presets};
 use crate::devices::extends::{ReportingConfig, expose_endpoints, set_power_source_when_unknown};
 use crate::devices::{
-    Action, DeviceCondition, EndpointSelector, Extend, Meta, ZclAction, number_json,
+    Action, DeviceCondition, EndpointSelector, Extend, Meta, SetMeta, ZclAction, number_json,
 };
 use crate::protocol::zcl::specific::{ClusterCommand, WithOptions, gen_level_ctrl};
 use fz::{fz_brightness, fz_color_colortemp};
@@ -92,16 +92,17 @@ fn memory<T>(meta: &Meta, f: impl FnOnce(&mut Memory) -> T) -> T {
     clippy::cast_possible_truncation,
     reason = "float to integer conversion of converter math, saturating like JavaScript numbers"
 )]
-pub(crate) fn transition(meta: &Meta) -> Result<(u16, bool)> {
+pub(crate) fn transition(set: &SetMeta) -> Result<(u16, bool)> {
     let num = |v: &Json, what: &str| -> Result<f64> {
         v.as_f64()
             .or_else(|| v.as_str().and_then(|s| s.parse().ok()))
             .ok_or_else(|| anyhow!("{what} must be a number, got {v}"))
     };
-    if let Some(t) = meta.message.get("transition").filter(|v| !v.is_null()) {
+    if let Some(t) = set.message.get("transition").filter(|v| !v.is_null()) {
         return Ok(((num(t, "transition")? * 10.0) as u16, true));
     }
-    if let Some(t) = meta
+    if let Some(t) = set
+        .meta
         .options
         .get("transition")
         .filter(|v| !v.is_null() && v.as_str() != Some(""))
@@ -119,14 +120,14 @@ pub(crate) const IKEA: u16 = 0x117c;
 /// set with a color and a transition, so the brightness is set without one (zigbee2mqtt issue
 /// 1810). herdsman checks every member of a group; a group is represented by the member whose
 /// converter runs.
-fn brightness_transition(meta: &Meta) -> Result<(u16, bool)> {
+fn brightness_transition(set: &SetMeta) -> Result<(u16, bool)> {
     let with_color = ["color", "color_temp"]
         .iter()
-        .any(|k| meta.message.get(*k).is_some_and(|v| !v.is_null()));
-    if meta.device.manuf_id == Some(IKEA) && with_color {
+        .any(|k| set.message.get(*k).is_some_and(|v| !v.is_null()));
+    if set.meta.device.manuf_id == Some(IKEA) && with_color {
         return Ok((0, false));
     }
-    transition(meta)
+    transition(set)
 }
 
 /// A level / color command with herdsman-converters' `optionalParams` (`optionsMask` and

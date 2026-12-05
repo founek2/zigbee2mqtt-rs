@@ -140,8 +140,8 @@ pub fn remote_sensor_data() -> Extend {
             endpoints: None,
             keys: vec![(*key).into()],
             options: vec![],
-            set: Some(SetImpl::Native(Arc::new(|key, value, meta| {
-                set_reading(key, value, meta.state)
+            set: Some(SetImpl::Native(Arc::new(|key, value, set| {
+                set_reading(key, value, set.meta.state)
             }))),
             get: None,
         })

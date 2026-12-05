@@ -149,13 +149,13 @@ pub fn rpc_setup(features: &[String]) -> Result<Extend> {
     // the cover puts its switch inputs on endpoints 2 / 3, the switch mode device on 3 / 4
     if has("2PMCoverInputMode") {
         dynamic_exposes.push(switch_mode_exposes(vec![("sw1", 2), ("sw2", 3)], MODES));
-        to_zigbee.push(tz_switch_mode(|m| {
-            i64::from(m.endpoint_name != Some("sw1"))
+        to_zigbee.push(tz_switch_mode(|set| {
+            i64::from(set.endpoint_name != Some("sw1"))
         }));
     } else if has("2PMSwitchInputMode") {
         dynamic_exposes.push(switch_mode_exposes(vec![("sw1", 3), ("sw2", 4)], MODES));
-        to_zigbee.push(tz_switch_mode(|m| {
-            i64::from(m.endpoint_name != Some("sw1"))
+        to_zigbee.push(tz_switch_mode(|set| {
+            i64::from(set.endpoint_name != Some("sw1"))
         }));
     }
     if has("1PMInputMode") {

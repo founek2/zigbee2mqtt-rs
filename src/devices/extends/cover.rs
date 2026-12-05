@@ -151,8 +151,8 @@ pub fn tz_cover_position_tilt(cm: CoverMeta) -> ToZigbee {
             presets::invert_cover(),
             presets::cover_position_tilt_disable_report(),
         ],
-        set: Some(SetImpl::Native(Arc::new(move |key, value, meta| {
-            position_set(cm, key, value, meta)
+        set: Some(SetImpl::Native(Arc::new(move |key, value, set| {
+            position_set(cm, key, value, &set.meta)
         }))),
         get: Some(GetImpl::Native(Arc::new(|key, _| {
             let attribute = if key == "position" {

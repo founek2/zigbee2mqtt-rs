@@ -13,7 +13,7 @@ use crate::devices::exposes::{Expose, access};
 use crate::devices::light::{Color, Xy, color_temp_range, map_number_range, sync_color_state};
 use crate::devices::utils::to_number;
 use crate::devices::{
-    Action, GetImpl, Meta, NativeSet, Payload, SetImpl, SetResult, ToZigbee, number_json,
+    Action, GetImpl, Meta, NativeSet, Payload, SetImpl, SetMeta, SetResult, ToZigbee, number_json,
 };
 
 /// Keys sent atomically with `hue_native_control`
@@ -115,20 +115,20 @@ fn given<'a>(m: &'a Payload, k: &str) -> Option<&'a Json> {
 }
 
 /// Calls the standard converters for the claimed keys of the message (each converter once).
-fn delegate(inner: &Inner, meta: &Meta) -> Result<SetResult> {
+fn delegate(inner: &Inner, set: &SetMeta) -> Result<SetResult> {
     let mut used = vec![false; inner.len()];
     let mut result = SetResult::default();
-    for (key, value) in delegation_order(meta.message) {
+    for (key, value) in delegation_order(set.message) {
         if !claimed(&key) || PHILIPS2_KEYS.contains(&key.as_str()) {
             continue;
         }
         let found = inner
             .iter()
             .enumerate()
-            .find(|(i, (keys, set, _))| !used[*i] && keys.contains(&key) && set.is_some());
-        if let Some((i, (_, Some(set), _))) = found {
+            .find(|(i, (keys, convert, _))| !used[*i] && keys.contains(&key) && convert.is_some());
+        if let Some((i, (_, Some(convert), _))) = found {
             used[i] = true;
-            let r = set(&key, &value, meta)?;
+            let r = convert(&key, &value, set)?;
             result.actions.extend(r.actions);
             result.state.extend(r.state);
         }
@@ -137,8 +137,8 @@ fn delegate(inner: &Inner, meta: &Meta) -> Result<SetResult> {
 }
 
 /// `data.colorMirek` of `color_temp` / `color_temp_percent` (presets, physical range)
-fn color_mirek(message: &Payload, meta: &Meta) -> Option<f64> {
-    let (min, max) = color_temp_range(meta);
+fn color_mirek(message: &Payload, set: &SetMeta) -> Option<f64> {
+    let (min, max) = color_temp_range(set);
     let preset = |name: &str| match name {
         "warmest" => Some(max),
         "warm" => Some(Some(454.0)),
@@ -169,13 +169,13 @@ fn color_mirek(message: &Payload, meta: &Meta) -> Option<f64> {
 }
 
 /// The Philips2 data of the native path and the state it publishes.
-fn native_data(message: &Payload, meta: &Meta) -> Result<(Philips2Data, Payload)> {
+fn native_data(message: &Payload, set: &SetMeta) -> Result<(Philips2Data, Payload)> {
     let (mut d, mut state) = (Philips2Data::default(), Payload::new());
     if let Some(s) = message.get("state").and_then(Json::as_str) {
         let s = s.to_lowercase();
         if matches!(s.as_str(), "on" | "off" | "toggle") {
             let on = if s == "toggle" {
-                meta.state.get("state").and_then(Json::as_str) != Some("ON")
+                set.meta.state.get("state").and_then(Json::as_str) != Some("ON")
             } else {
                 s == "on"
             };
@@ -199,7 +199,7 @@ fn native_data(message: &Payload, meta: &Meta) -> Result<(Philips2Data, Payload)
         state.insert("color".into(), json!({"x": xy.0, "y": xy.1}));
     }
     if given(message, "color_temp").is_some() || given(message, "color_temp_percent").is_some() {
-        let mirek = color_mirek(message, meta);
+        let mirek = color_mirek(message, set);
         d.color_mirek = mirek;
         state.insert("color_mode".into(), json!("color_temp"));
         if let Some(m) = mirek {
@@ -209,7 +209,8 @@ fn native_data(message: &Payload, meta: &Meta) -> Result<(Philips2Data, Payload)
     let fade = |t: f64| crate::js::math_round(t * 10.0);
     if let Some(t) = given(message, "transition") {
         d.fade_speed = Some(fade(crate::js::number(t)));
-    } else if let Some(t) = given(meta.options, "transition").filter(|t| t.as_str() != Some("")) {
+    } else if let Some(t) = given(set.meta.options, "transition").filter(|t| t.as_str() != Some(""))
+    {
         d.fade_speed = Some(fade(to_number(t, Some("transition"))?));
     }
     if let Some(s) = given(message, "effect_speed") {
@@ -228,7 +229,7 @@ fn native_data(message: &Payload, meta: &Meta) -> Result<(Philips2Data, Payload)
     {
         state.insert("gradient_style".into(), style.clone());
     }
-    native_effects(message, meta, &mut d, &mut state)?;
+    native_effects(message, &set.meta, &mut d, &mut state)?;
     Ok((d, state))
 }
 
@@ -270,13 +271,13 @@ fn native_effects(
     Ok(())
 }
 
-fn philips_set(inner: &Inner, key: &str, value: &Json, meta: &Meta) -> Result<SetResult> {
-    let native = meta.options.get("hue_native_control") == Some(&json!(true));
+fn philips_set(inner: &Inner, key: &str, value: &Json, set: &SetMeta) -> Result<SetResult> {
+    let native = set.meta.options.get("hue_native_control") == Some(&json!(true));
     let mut delegated = SetResult::default();
     let filtered: Payload;
-    let message = if !native || !supports(meta, "manuSpecificPhilips2") {
-        delegated = delegate(inner, meta)?;
-        if !meta
+    let message = if !native || !supports(&set.meta, "manuSpecificPhilips2") {
+        delegated = delegate(inner, set)?;
+        if !set
             .message
             .keys()
             .any(|k| PHILIPS2_KEYS.contains(&k.as_str()))
@@ -284,17 +285,17 @@ fn philips_set(inner: &Inner, key: &str, value: &Json, meta: &Meta) -> Result<Se
             return Ok(delegated);
         }
         // the Philips2 keys of the message are sent natively
-        filtered = meta
+        filtered = set
             .message
             .iter()
             .filter(|(k, _)| PHILIPS2_KEYS.contains(&k.as_str()))
             .map(|(k, v)| (k.clone(), v.clone()))
             .collect();
-        if native { meta.message } else { &filtered }
+        if native { set.message } else { &filtered }
     } else {
-        meta.message
+        set.message
     };
-    let (mut d, mut state) = native_data(message, meta)?;
+    let (mut d, mut state) = native_data(message, set)?;
     // an effect resets the brightness: sent afterwards
     let deferred = if d.effect_type.is_some() && !message.contains_key("effect") {
         d.brightness.take()
@@ -305,11 +306,11 @@ fn philips_set(inner: &Inner, key: &str, value: &Json, meta: &Meta) -> Result<Se
     let mut actions = delegated.actions;
     if payload.len() <= 2 {
         // nothing for Philips2: the standard converter of this key
-        if let Some((_, Some(set), _)) = inner
+        if let Some((_, Some(convert), _)) = inner
             .iter()
             .find(|(keys, _, _)| keys.iter().any(|k| k == key))
         {
-            let r = set(key, value, meta)?;
+            let r = convert(key, value, set)?;
             actions.extend(r.actions);
             return Ok(SetResult {
                 actions,
@@ -336,7 +337,12 @@ fn philips_set(inner: &Inner, key: &str, value: &Json, meta: &Meta) -> Result<Se
             action: Box::new(Action::Optional(Box::new(read_state()))),
         });
     }
-    let colors = sync_color_state(&state, meta.state, color_temp_range(meta), meta.options);
+    let colors = sync_color_state(
+        &state,
+        set.meta.state,
+        color_temp_range(set),
+        set.meta.options,
+    );
     state.extend(colors);
     Ok(SetResult { actions, state })
 }
@@ -357,15 +363,15 @@ pub fn philips_light_tz(inner: Inner) -> ToZigbee {
             Expose::enumeration("effect_color_mode", access::SET, vec![json!("stop"), json!("update")])
                 .with_description("Controls what happens when color is changed while an effect is active (requires Hue native control). 'stop' (default): color change stops the effect (Hue app behavior). 'update': color change re-sends the effect with the new color."),
         ],
-        set: Some(SetImpl::Native(Arc::new(move |key, value, meta| {
-            philips_set(&inner, key, value, meta)
+        set: Some(SetImpl::Native(Arc::new(move |key, value, set| {
+            philips_set(&inner, key, value, set)
         }))),
-        get: Some(GetImpl::Native(Arc::new(move |key, meta| {
-            if supports(meta, "manuSpecificPhilips2") {
+        get: Some(GetImpl::Native(Arc::new(move |key, set| {
+            if supports(&set.meta, "manuSpecificPhilips2") {
                 return Ok(vec![Action::Optional(Box::new(read_state()))]);
             }
             match get_inner.iter().find(|(keys, _, get)| get.is_some() && keys.iter().any(|k| k == key)) {
-                Some((_, _, Some(GetImpl::Native(get)))) => get(key, meta),
+                Some((_, _, Some(GetImpl::Native(get)))) => get(key, set),
                 _ => Ok(vec![]),
             }
         }))),

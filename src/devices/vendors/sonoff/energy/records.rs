@@ -10,7 +10,7 @@ use serde_json::{Map, Value as Json, json};
 use crate::devices::RespondImpl;
 use crate::devices::exposes::{Expose, access};
 use crate::devices::{
-    Action, Extend, MessageType, Meta, Payload, Responder, SetImpl, SetResult, ToZigbee,
+    Action, Extend, MessageType, Payload, Responder, SetImpl, SetMeta, SetResult, ToZigbee,
     number_json,
 };
 
@@ -148,14 +148,14 @@ impl RecordRead {
 
 /// The endpoint a `/set` goes to (herdsman `entity.ID`): the named one, else the first having
 /// the eWeLink cluster.
-fn entity_endpoint(meta: &Meta) -> u8 {
-    if let Some(id) = meta
+fn entity_endpoint(set: &SetMeta) -> u8 {
+    if let Some(id) = set
         .endpoint_name
-        .and_then(|n| meta.endpoints.id_of(Some(meta.device), n))
+        .and_then(|n| set.meta.endpoints.id_of(Some(set.meta.device), n))
     {
         return id;
     }
-    let dev = meta.device;
+    let dev = set.meta.device;
     dev.ep_list
         .iter()
         .copied()
@@ -236,13 +236,14 @@ fn electrical_flag(key: &str, payload: &Map<String, Json>, with_cost: bool) -> R
 }
 
 /// Starts a read: replaces an unfinished read of the same type and requests the first packet.
-fn start_read(meta: &Meta, mut read: RecordRead, first: u16) -> Vec<Action> {
-    let endpoint = entity_endpoint(meta);
+fn start_read(set: &SetMeta, mut read: RecordRead, first: u16) -> Vec<Action> {
+    let endpoint = entity_endpoint(set);
     let key = timer_key(endpoint, read.sub);
     let mut actions = vec![Action::CancelTimers { key }];
     actions.extend(read.send(endpoint, first));
-    meta.store
-        .with::<RecordReads, _>(&meta.device.ieee_addr, READS_KEY, |reads| {
+    set.meta
+        .store
+        .with::<RecordReads, _>(&set.meta.device.ieee_addr, READS_KEY, |reads| {
             reads.insert((endpoint, read.sub), read);
         });
     actions
@@ -261,15 +262,15 @@ pub fn read_record_with_multi_consumption(with_cost: bool) -> Extend {
     let to_zigbee = vec![
         ToZigbee {
             keys: vec!["read_electricity_records".into()],
-            set: Some(SetImpl::Native(Arc::new(move |key, value, meta| {
-                read_records_set(key, value, meta, with_cost)
+            set: Some(SetImpl::Native(Arc::new(move |key, value, set| {
+                read_records_set(key, value, set, with_cost)
             }))),
             ..Default::default()
         },
         ToZigbee {
             keys: vec!["read_all_electricity_records".into()],
-            set: Some(SetImpl::Native(Arc::new(move |key, value, meta| {
-                read_all_set(key, value, meta, with_cost)
+            set: Some(SetImpl::Native(Arc::new(move |key, value, set| {
+                read_all_set(key, value, set, with_cost)
             }))),
             ..Default::default()
         },
@@ -394,7 +395,7 @@ fn read_all_expose(with_cost: bool) -> Expose {
 }
 
 /// `read_electricity_records`: records of a type between two times.
-fn read_records_set(key: &str, value: &Json, meta: &Meta, with_cost: bool) -> Result<SetResult> {
+fn read_records_set(key: &str, value: &Json, set: &SetMeta, with_cost: bool) -> Result<SetResult> {
     let payload = assert_object(value, Some(key))?;
     let kind = payload
         .get("type")
@@ -433,13 +434,13 @@ fn read_records_set(key: &str, value: &Json, meta: &Meta, with_cost: bool) -> Re
         deadline: Instant::now(),
     };
     Ok(SetResult {
-        actions: start_read(meta, read, 0),
+        actions: start_read(set, read, 0),
         state: state(key, value.clone()),
     })
 }
 
 /// `read_all_electricity_records`: one page of the full hour / day history.
-fn read_all_set(key: &str, value: &Json, meta: &Meta, with_cost: bool) -> Result<SetResult> {
+fn read_all_set(key: &str, value: &Json, set: &SetMeta, with_cost: bool) -> Result<SetResult> {
     let payload = assert_object(value, Some(key))?;
     let kind = payload
         .get("type")
@@ -473,7 +474,7 @@ fn read_all_set(key: &str, value: &Json, meta: &Meta, with_cost: bool) -> Result
         deadline: Instant::now(),
     };
     Ok(SetResult {
-        actions: start_read(meta, read, page),
+        actions: start_read(set, read, page),
         state: state(key, value.clone()),
     })
 }

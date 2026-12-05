@@ -38,16 +38,8 @@ fn tuya_meta<'a>(
     dev: &'a DeviceRecord,
     message: &'a Payload,
     endpoint: Option<&'a str>,
-) -> Meta<'a> {
-    Meta {
-        store: reg.store(),
-        target: ConvertTarget::None,
-        endpoint_name: endpoint,
-        endpoints: &def.endpoints,
-        model: &def.model,
-        device: dev,
-        options: message,
-        state: message,
-        message,
-    }
+) -> SetMeta<'a> {
+    Meta::new(def, dev, reg.store(), message, message)
+        .for_set(message)
+        .with_endpoint(endpoint)
 }

@@ -19,7 +19,6 @@ use crate::database::DeviceRecord;
 use crate::devices::DeviceStore;
 use crate::devices::FzImpl;
 use crate::devices::GetImpl;
-use crate::devices::Meta;
 use crate::devices::Payload;
 use crate::devices::RespondImpl;
 use crate::devices::Routed;
@@ -31,6 +30,7 @@ use crate::devices::definition::Definition;
 use crate::devices::exposes::{self};
 use crate::devices::number::number_json;
 use crate::devices::script;
+use crate::devices::{Meta, SetMeta};
 use crate::types::DeviceType;
 
 /// Compiled definitions of one script file (`None`: the script failed to load).
@@ -374,11 +374,11 @@ impl Registry {
         index: usize,
         key: &str,
         value: &Json,
-        meta: &Meta,
+        set: &SetMeta,
     ) -> Result<SetResult> {
         let mut result = match def.to_zigbee.get(index).and_then(|t| t.set.as_ref()) {
-            Some(SetImpl::Native(f)) => f(key, value, meta),
-            Some(SetImpl::Script(s)) => script::call_set(&self.engine, s, key, value, meta),
+            Some(SetImpl::Native(f)) => f(key, value, set),
+            Some(SetImpl::Script(s)) => script::call_set(&self.engine, s, key, value, set),
             None => anyhow::bail!("No converter available for 'set' '{key}' ({value})"),
         }?;
         if def.disable_default_response {
@@ -404,34 +404,25 @@ impl Registry {
         def: &Definition,
         key: &str,
         value: &Json,
-        meta: &Meta,
+        set: &SetMeta,
     ) -> Result<SetResult> {
         let index = self
-            .find_converter_on(def, key, meta.endpoint_name)
+            .find_converter_on(def, key, set.endpoint_name)
             .ok_or_else(|| anyhow::anyhow!("No converter available for '{key}' ({value})"))?;
-        if meta.message.contains_key(key) {
-            return self.run_set(def, index, key, value, meta);
+        if set.message.contains_key(key) {
+            return self.run_set(def, index, key, value, set);
         }
         let message = Payload::from_iter([(key.to_string(), value.clone())]);
-        self.run_set(
-            def,
-            index,
-            key,
-            value,
-            &Meta {
-                message: &message,
-                ..*meta
-            },
-        )
+        self.run_set(def, index, key, value, &set.with_message(&message))
     }
 
-    pub fn convert_get(&self, def: &Definition, key: &str, meta: &Meta) -> Result<Vec<Action>> {
+    pub fn convert_get(&self, def: &Definition, key: &str, set: &SetMeta) -> Result<Vec<Action>> {
         let index = self
-            .find_converter_on(def, key, meta.endpoint_name)
+            .find_converter_on(def, key, set.endpoint_name)
             .ok_or_else(|| anyhow::anyhow!("No converter available for '{key}'"))?;
         match def.to_zigbee[index].get.as_ref() {
-            Some(GetImpl::Native(f)) => f(key, meta),
-            Some(GetImpl::Script(s)) => script::call_get(&self.engine, s, key, meta),
+            Some(GetImpl::Native(f)) => f(key, set),
+            Some(GetImpl::Script(s)) => script::call_get(&self.engine, s, key, set),
             None => anyhow::bail!("No converter available for 'get' '{key}'"),
         }
     }

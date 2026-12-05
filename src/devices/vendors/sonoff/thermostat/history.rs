@@ -15,7 +15,7 @@ use serde_json::{Value as Json, json};
 use crate::devices::converters::fz;
 use crate::devices::exposes::{Expose, access};
 use crate::devices::utils::assert_object;
-use crate::devices::{Extend, FromZigbee, MessageType, Meta, NativeSet, SetResult, number_json};
+use crate::devices::{Extend, FromZigbee, MessageType, NativeSet, SetMeta, SetResult, number_json};
 use crate::js;
 use crate::util::local_utc_offset_secs;
 
@@ -205,7 +205,7 @@ fn parse_request(key: &str, value: &Json) -> Result<(u8, i64, i64, String, Strin
 }
 
 fn set(panel: Panel) -> NativeSet {
-    Arc::new(move |key: &str, value: &Json, meta: &Meta| {
+    Arc::new(move |key: &str, value: &Json, set: &SetMeta| {
         let (sub, start_utc, end_utc, start, end) = parse_request(key, value)?;
         let offset = local_utc_offset_secs();
         let device = |utc: i64| u32::try_from(utc + offset - UTC_EPOCH).ok();
@@ -229,8 +229,9 @@ fn set(panel: Panel) -> NativeSet {
             updated: Instant::now(),
             responses: None,
         };
-        meta.store
-            .with::<HistoryReads, _>(&meta.device.ieee_addr, STORE, |r| {
+        set.meta
+            .store
+            .with::<HistoryReads, _>(&set.meta.device.ieee_addr, STORE, |r| {
                 r.insert(sub, read);
             });
         Ok(SetResult {

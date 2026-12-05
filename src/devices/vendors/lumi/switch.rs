@@ -153,14 +153,14 @@ fn outage_memory_set(model: &str, value: &Json) -> Result<Vec<Action>> {
 pub fn tz_switch_power_outage_memory() -> ToZigbee {
     ToZigbee {
         keys: vec!["power_outage_memory".into()],
-        set: Some(SetImpl::Native(Arc::new(|key, value, meta| {
+        set: Some(SetImpl::Native(Arc::new(|key, value, set| {
             Ok(SetResult {
-                actions: outage_memory_set(meta.model, value)?,
+                actions: outage_memory_set(set.meta.model, value)?,
                 state: state(key, value),
             })
         }))),
-        get: Some(GetImpl::Native(Arc::new(|_, meta| {
-            let model = meta.model;
+        get: Some(GetImpl::Native(Arc::new(|_, set| {
+            let model = set.meta.model;
             // herdsman reads these without the manufacturer code
             Ok(vec![if OUTAGE_MEMORY_0201.contains(&model) {
                 read_no_code(0x0201)
@@ -235,11 +235,11 @@ const LED_NIGHT_0203: &[&str] = &[
 pub fn tz_led_disabled_night() -> ToZigbee {
     ToZigbee {
         keys: vec!["led_disabled_night".into()],
-        set: Some(SetImpl::Native(Arc::new(|key, value, meta| {
+        set: Some(SetImpl::Native(Arc::new(|key, value, set| {
             let on = js::truthy(value);
-            let actions = if LED_NIGHT_0203.contains(&meta.model) {
+            let actions = if LED_NIGHT_0203.contains(&set.meta.model) {
                 vec![lumi_write(0x0203, 0x10, json!(u8::from(on)))]
-            } else if meta.model == "ZNCZ11LM" {
+            } else if set.meta.model == "ZNCZ11LM" {
                 let b: &[u8] = if on {
                     &[0xaa, 0x80, 0x05, 0xd1, 0x47, 0x00, 0x03, 0x10, 0x00]
                 } else {
@@ -254,8 +254,8 @@ pub fn tz_led_disabled_night() -> ToZigbee {
                 state: state(key, value),
             })
         }))),
-        get: Some(GetImpl::Native(Arc::new(|_, meta| {
-            if !LED_NIGHT_0203.contains(&meta.model) {
+        get: Some(GetImpl::Native(Arc::new(|_, set| {
+            if !LED_NIGHT_0203.contains(&set.meta.model) {
                 bail!("Not supported");
             }
             Ok(vec![lumi_read(0x0203)])
@@ -287,10 +287,11 @@ pub fn tz_switch_mode_switch() -> ToZigbee {
 pub fn tz_power() -> ToZigbee {
     ToZigbee {
         keys: vec!["power".into()],
-        get: Some(GetImpl::Native(Arc::new(|_, meta| {
+        get: Some(GetImpl::Native(Arc::new(|_, set| {
             // `device.endpoints` in their order
-            let endpoint = meta.device.ep_list.iter().copied().find(|id| {
-                meta.device
+            let endpoint = set.meta.device.ep_list.iter().copied().find(|id| {
+                set.meta
+                    .device
                     .endpoint(*id)
                     .is_some_and(|e| e.in_cluster_list.contains(&0x000c))
             });
@@ -361,11 +362,11 @@ pub fn tz_auto_off() -> ToZigbee {
     const MODELS: [&str; 3] = ["ZNCZ04LM", "ZNCZ12LM", "SP-EUC01"];
     ToZigbee {
         keys: vec!["auto_off".into()],
-        set: Some(SetImpl::Native(Arc::new(|key, value, meta| {
+        set: Some(SetImpl::Native(Arc::new(|key, value, set| {
             let on = js::truthy(value);
-            let actions = if MODELS.contains(&meta.model) {
+            let actions = if MODELS.contains(&set.meta.model) {
                 vec![lumi_write(0x0202, 0x10, json!(u8::from(on)))]
-            } else if meta.model == "ZNCZ11LM" {
+            } else if set.meta.model == "ZNCZ11LM" {
                 let b: &[u8] = if on {
                     &[0xaa, 0x80, 0x05, 0xd1, 0x47, 0x00, 0x02, 0x10, 0x01]
                 } else {
@@ -380,8 +381,8 @@ pub fn tz_auto_off() -> ToZigbee {
                 state: state(key, value),
             })
         }))),
-        get: Some(GetImpl::Native(Arc::new(|_, meta| {
-            if !MODELS.contains(&meta.model) {
+        get: Some(GetImpl::Native(Arc::new(|_, set| {
+            if !MODELS.contains(&set.meta.model) {
                 bail!("Not supported");
             }
             Ok(vec![lumi_read(0x0202)])

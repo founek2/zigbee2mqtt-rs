@@ -10,17 +10,7 @@ fn meta<'a>(
     dev: &'a DeviceRecord,
     options: &'a Payload,
 ) -> Meta<'a> {
-    Meta {
-        store: reg.store(),
-        target: ConvertTarget::None,
-        endpoint_name: None,
-        endpoints: &def.endpoints,
-        model: &def.model,
-        device: dev,
-        options,
-        state: options,
-        message: options,
-    }
+    Meta::new(def, dev, reg.store(), options, options)
 }
 
 fn timers(actions: &[Action]) -> Vec<(&str, u64)> {

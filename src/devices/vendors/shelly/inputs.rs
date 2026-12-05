@@ -13,8 +13,8 @@ use crate::devices::exposes::{Expose, access};
 use crate::devices::vendors::shelly::ENDPOINT;
 use crate::devices::vendors::shelly::rpc::rpc_send;
 use crate::devices::{
-    Action, FromZigbee, GetImpl, Meta, NativeExposes, Payload, SetImpl, SetResult, ToZigbee,
-    ZclAction, ZclMessage,
+    Action, FromZigbee, GetImpl, Meta, NativeExposes, Payload, SetImpl, SetMeta, SetResult,
+    ToZigbee, ZclAction, ZclMessage,
 };
 
 pub(crate) const WRITE_ONLY: &str =
@@ -142,15 +142,15 @@ pub(crate) fn require_rpc_endpoint(meta: &Meta) -> Result<()> {
 pub fn tz_switch_input_type() -> ToZigbee {
     ToZigbee {
         keys: vec!["switch_type".into()],
-        set: Some(SetImpl::Native(Arc::new(|key, value, meta| {
+        set: Some(SetImpl::Native(Arc::new(|key, value, set| {
             let table = [
                 ("toggle".to_string(), json!("switch")),
                 ("momentary".to_string(), json!("button")),
             ];
             let shelly_type = crate::devices::utils::get_from_lookup(value, &table)?.clone();
-            require_rpc_endpoint(meta)?;
+            require_rpc_endpoint(&set.meta)?;
             // Number(meta.endpoint_name?.replace("sw", "") ?? "1") - 1
-            let id = meta
+            let id = set
                 .endpoint_name
                 .map_or("1".to_string(), |n| n.replacen("sw", "", 1))
                 .parse::<f64>()
@@ -239,15 +239,15 @@ pub(crate) fn switch_mode_exposes(
 }
 
 /// `tz` of `switch_mode`: `Switch.SetConfig` with `in_mode` for the RPC switch `id(meta)`.
-pub(crate) fn tz_switch_mode(id: fn(&Meta) -> i64) -> ToZigbee {
+pub(crate) fn tz_switch_mode(id: fn(&SetMeta) -> i64) -> ToZigbee {
     ToZigbee {
         keys: vec!["switch_mode".into()],
-        set: Some(SetImpl::Native(Arc::new(move |key, value, meta| {
-            require_rpc_endpoint(meta)?;
+        set: Some(SetImpl::Native(Arc::new(move |key, value, set| {
+            require_rpc_endpoint(&set.meta)?;
             Ok(SetResult {
                 actions: rpc_send(
                     "Switch.SetConfig",
-                    &json!({"id": id(meta), "config": {"in_mode": value}}),
+                    &json!({"id": id(set), "config": {"in_mode": value}}),
                 ),
                 state: Payload::from_iter([(key.to_string(), value.clone())]),
             })

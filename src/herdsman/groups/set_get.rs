@@ -105,16 +105,10 @@ impl Controller {
             used.push((member, index));
             let (dev, def) = &members[member];
             let message = Registry::strip_endpoint(&values, routed.endpoint_name.as_deref());
-            let meta = Meta::new(
-                def,
-                dev,
-                self.registry.store(),
-                &settings.options,
-                &state,
-                &message,
-            )
-            .with_endpoint(routed.endpoint_name.as_deref())
-            .with_target(ConvertTarget::Group(&group));
+            let meta = Meta::new(def, dev, self.registry.store(), &settings.options, &state)
+                .for_set(&message)
+                .with_endpoint(routed.endpoint_name.as_deref())
+                .with_target(ConvertTarget::Group(&group));
             let result = match self.registry.run_set(def, index, &routed.key, value, &meta) {
                 Ok(r) => r,
                 Err(e) => {
@@ -167,7 +161,8 @@ impl Controller {
                 bail!("No converter available for '{key}'");
             };
             let options = self.group_settings(id).options;
-            let meta = Meta::new(def, dev, self.registry.store(), &options, &state, &message)
+            let meta = Meta::new(def, dev, self.registry.store(), &options, &state)
+                .for_set(&message)
                 .with_endpoint(routed.endpoint_name.as_deref());
             let target = group_target(id, dev, def);
             for action in self.registry.convert_get(def, &routed.key, &meta)? {

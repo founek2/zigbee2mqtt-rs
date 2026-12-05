@@ -282,9 +282,9 @@ fn attribute(
     ToZigbee {
         keys: vec![key.into()],
         options,
-        set: Some(SetImpl::Native(Arc::new(move |key, value, meta| {
+        set: Some(SetImpl::Native(Arc::new(move |key, value, set| {
             Ok(SetResult {
-                actions: vec![write(attribute, encode(value, meta)?)],
+                actions: vec![write(attribute, encode(value, &set.meta)?)],
                 state: Payload::from_iter([(key.to_string(), value.clone())]),
             })
         }))),

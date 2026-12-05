@@ -14,7 +14,7 @@ use anyhow::Result;
 use serde_json::Value as Json;
 
 use crate::devices::exposes::Expose;
-use crate::devices::{Action, Meta, SetImpl, SetResult, ToZigbee, ZclAction};
+use crate::devices::{Action, SetImpl, SetMeta, SetResult, ToZigbee, ZclAction};
 
 pub(crate) use brightness::tz_brightness_step;
 pub use brightness::{
@@ -42,7 +42,7 @@ pub(crate) fn ignore(key: &str) -> ToZigbee {
 pub(super) fn set_only(
     keys: &[&str],
     options: Vec<Expose>,
-    f: impl Fn(&str, &Json, &Meta) -> Result<SetResult> + Send + Sync + 'static,
+    f: impl Fn(&str, &Json, &SetMeta) -> Result<SetResult> + Send + Sync + 'static,
 ) -> ToZigbee {
     ToZigbee {
         endpoints: None,

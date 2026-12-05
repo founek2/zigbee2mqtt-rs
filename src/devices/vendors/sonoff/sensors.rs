@@ -106,7 +106,7 @@ pub fn occupancy_zone_enable(zones: u32, step: f64, merge_first_two: bool) -> Ex
         keys: (1..=exposed)
             .map(|z| format!("enable_occupancy_zone_{z}"))
             .collect(),
-        set: Some(SetImpl::Native(Arc::new(move |key, value, meta| {
+        set: Some(SetImpl::Native(Arc::new(move |key, value, set| {
             let zone: u32 = key
                 .rsplit('_')
                 .next()
@@ -119,7 +119,8 @@ pub fn occupancy_zone_enable(zones: u32, step: f64, merge_first_two: bool) -> Ex
             };
             let mut bitmap = 0u64;
             for z in 1..=exposed {
-                if meta
+                if set
+                    .meta
                     .state
                     .get(&format!("enable_occupancy_zone_{z}"))
                     .is_some_and(truthy)

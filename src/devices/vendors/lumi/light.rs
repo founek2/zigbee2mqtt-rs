@@ -125,11 +125,16 @@ pub fn rgb_effect_colors() -> Extend {
         .with_description("Array of RGB color objects for dynamic effects (1-8 colors).")
         .with_length(1, 8)
         .with_category("config");
-    let set = SetImpl::Native(Arc::new(|_, value, meta| {
+    let set = SetImpl::Native(Arc::new(|_, value, set| {
         let default = json!([{"r": 255, "g": 0, "b": 0}, {"r": 0, "g": 255, "b": 0}, {"r": 0, "g": 0, "b": 255}]);
         let colors = Some(value)
             .filter(|v| js::truthy(v))
-            .or_else(|| meta.state.get("effect_colors").filter(|v| js::truthy(v)))
+            .or_else(|| {
+                set.meta
+                    .state
+                    .get("effect_colors")
+                    .filter(|v| js::truthy(v))
+            })
             .unwrap_or(&default);
         let list = colors
             .as_array()

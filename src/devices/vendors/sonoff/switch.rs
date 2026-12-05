@@ -120,9 +120,9 @@ pub fn inching_control_set(max_time: f64, endpoint_names: Option<Vec<String>>) -
         endpoints: None,
         keys: vec!["inching_control_set".into()],
         options: vec![],
-        set: Some(SetImpl::Native(Arc::new(|key, value, meta| {
+        set: Some(SetImpl::Native(Arc::new(|key, value, set| {
             // with an endpoint the features are `inching_time_<endpoint>` etc.
-            let field = |f: &str| match meta.endpoint_name {
+            let field = |f: &str| match set.endpoint_name {
                 Some(ep) => format!("{f}_{ep}"),
                 None => f.to_string(),
             };
@@ -140,7 +140,7 @@ pub fn inching_control_set(max_time: f64, endpoint_names: Option<Vec<String>>) -
                 p[4] |= 0x01;
             }
             // channel 2 for `l2`, otherwise channel 1
-            p[5] = u8::from(meta.endpoint_name == Some("l2"));
+            p[5] = u8::from(set.endpoint_name == Some("l2"));
             p[6..8].copy_from_slice(&tmp_time.to_le_bytes());
             p[10] = p[..usize::from(p[2]) + 3].iter().fold(0, |acc, b| acc ^ b);
             Ok(SetResult {

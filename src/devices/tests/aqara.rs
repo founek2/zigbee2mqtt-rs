@@ -162,17 +162,7 @@ fn sp_euc01_to_zigbee() {
     let def = reg.find(Some("lumi.plug.maeu01"), None).unwrap();
     let dev = device("lumi.plug.maeu01");
     let state = Payload::new();
-    let meta = Meta {
-        store: reg.store(),
-        target: ConvertTarget::None,
-        endpoint_name: None,
-        endpoints: &NO_ENDPOINTS,
-        model: &def.model,
-        device: &dev,
-        options: &Payload::new(),
-        state: &state,
-        message: &Payload::new(),
-    };
+    let meta = Meta::new(&def, &dev, reg.store(), &EMPTY, &state).for_set(&EMPTY);
 
     let r = reg.convert_set(&def, "state", &json!("ON"), &meta).unwrap();
     assert!(
@@ -273,17 +263,14 @@ fn mccgq11lm_definition_and_lumi_struct() {
             &def,
             "identify",
             &json!("identify"),
-            &Meta {
-                store: reg.store(),
-                target: ConvertTarget::None,
-                endpoint_name: None,
-                endpoints: &NO_ENDPOINTS,
-                model: "",
-                device: &dev,
-                options: &data(json!({"identify_timeout": 10})),
-                state: &Payload::new(),
-                message: &Payload::new(),
-            },
+            &Meta::new(
+                &def,
+                &dev,
+                reg.store(),
+                &data(json!({"identify_timeout": 10})),
+                &EMPTY,
+            )
+            .for_set(&EMPTY),
         )
         .unwrap();
     assert_eq!(

@@ -162,17 +162,7 @@ fn nous_dz_converters() {
     );
 
     let state = Payload::new();
-    let meta = Meta {
-        store: reg.store(),
-        target: ConvertTarget::None,
-        endpoint_name: None,
-        endpoints: &NO_ENDPOINTS,
-        model: &def.model,
-        device: &dev,
-        options: &Payload::new(),
-        state: &state,
-        message: &Payload::new(),
-    };
+    let meta = Meta::new(&def, &dev, reg.store(), &EMPTY, &state).for_set(&EMPTY);
     let r = reg
         .convert_set(&def, "power_outage_memory", &json!("restore"), &meta)
         .unwrap();

@@ -49,17 +49,7 @@ pub(super) fn convert_with(
     m: ZclMessage,
 ) -> Json {
     let state = data(state);
-    let meta = Meta {
-        store: reg.store(),
-        target: ConvertTarget::None,
-        endpoint_name: None,
-        endpoints: &def.endpoints,
-        model: &def.model,
-        device: dev,
-        options: &Payload::new(),
-        state: &state,
-        message: &Payload::new(),
-    };
+    let meta = Meta::new(def, dev, reg.store(), &EMPTY, &state);
     Json::Object(reg.convert_from_zigbee(def, &m, &meta))
 }
 

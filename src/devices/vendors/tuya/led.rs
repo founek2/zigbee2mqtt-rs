@@ -10,11 +10,13 @@ use serde_json::{Value as Json, json};
 use crate::devices::converters::{cluster_command, command, fz, read};
 use crate::devices::exposes::presets;
 use crate::devices::light::{
-    color_temp_range, level_command, light_command, map_number_range, sync_color_state,
+    cached_color_temp_range, color_temp_range, level_command, light_command, map_number_range,
+    sync_color_state,
 };
 use crate::devices::utils::{assert_number, assert_string};
 use crate::devices::{
-    Action, FromZigbee, GetImpl, Meta, Payload, REPORT, SetImpl, SetResult, ToZigbee, number_json,
+    Action, FromZigbee, GetImpl, Meta, Payload, REPORT, SetImpl, SetMeta, SetResult, ToZigbee,
+    number_json,
 };
 use crate::js;
 use crate::protocol::zcl::specific::{gen_on_off, lighting_color_ctrl};
@@ -60,8 +62,12 @@ pub fn fz_led_controller() -> FromZigbee {
                 color.insert("s".into(), saturation);
             }
             result.insert(meta.postfix("color", msg), Json::Object(color));
-            let synced =
-                sync_color_state(&result, meta.state, color_temp_range(meta), meta.options);
+            let synced = sync_color_state(
+                &result,
+                meta.state,
+                cached_color_temp_range(meta),
+                meta.options,
+            );
             result.extend(synced);
             Some(result)
         }),
@@ -175,13 +181,13 @@ fn stored_brightness(meta: &Meta, set: Option<f64>) -> Option<f64> {
     )
 }
 
-fn synced(meta: &Meta, new: &Payload) -> Payload {
+fn synced(set: &SetMeta, new: &Payload) -> Payload {
     let mut state = new.clone();
     state.extend(sync_color_state(
         new,
-        meta.state,
-        color_temp_range(meta),
-        meta.options,
+        set.meta.state,
+        color_temp_range(set),
+        set.meta.options,
     ));
     state
 }
@@ -192,14 +198,15 @@ fn or_100(v: f64) -> f64 {
 }
 
 /// The hue / saturation / brightness of `led_control` from the state, `value` and the message.
-fn hsb(value: &Json, meta: &Meta) -> Result<(f64, f64, f64)> {
-    let state_color = meta
+fn hsb(value: &Json, set: &SetMeta) -> Result<(f64, f64, f64)> {
+    let state_color = set
+        .meta
         .state
         .get("color")
         .filter(|c| !c.is_null())
         .ok_or_else(|| anyhow!("Cannot read properties of undefined (reading 'h')"))?;
     let num = |c: &Json, k: &str| c.get(k).map_or(f64::NAN, js::number);
-    let mut brightness = or_100(stored_brightness(meta, None).unwrap_or(f64::NAN));
+    let mut brightness = or_100(stored_brightness(&set.meta, None).unwrap_or(f64::NAN));
     let mut hue = or_100(map(num(state_color, "h"), (0.0, 360.0), (0.0, 254.0)));
     let mut saturation = or_100(map(num(state_color, "s"), (0.0, 100.0), (0.0, 254.0)));
     let truthy = |c: &Json, k: &str| c.get(k).is_some_and(js::truthy);
@@ -225,19 +232,22 @@ fn hsb(value: &Json, meta: &Meta) -> Result<(f64, f64, f64)> {
     if value.is_object() {
         apply(value, true);
     }
-    if let Some(c) = meta.message.get("color").filter(|c| c.is_object()) {
+    if let Some(c) = set.message.get("color").filter(|c| c.is_object()) {
         apply(c, true);
     }
     Ok((hue, saturation, brightness))
 }
 
-fn led_control_set(key: &str, value: &Json, meta: &Meta) -> Result<SetResult> {
-    let message = meta.message;
+fn led_control_set(key: &str, value: &Json, set: &SetMeta) -> Result<SetResult> {
+    let message = set.message;
     let no_color = message.get("color").is_none_or(Json::is_null)
         && message.get("color_temp").is_none_or(Json::is_null);
-    if key == "brightness" && meta.state.get("color_mode") == Some(&json!(COLOR_TEMP)) && no_color {
+    if key == "brightness"
+        && set.meta.state.get("color_mode") == Some(&json!(COLOR_TEMP))
+        && no_color
+    {
         let level = js::number(value);
-        stored_brightness(meta, Some(level));
+        stored_brightness(&set.meta, Some(level));
         return Ok(SetResult {
             actions: vec![move_to_level(level)],
             state: Payload::from_iter([("brightness".to_string(), number_json(level))]),
@@ -253,23 +263,26 @@ fn led_control_set(key: &str, value: &Json, meta: &Meta) -> Result<SetResult> {
         ]);
         Ok(SetResult {
             actions,
-            state: synced(meta, &new),
+            state: synced(set, &new),
         })
     };
     if key == "brightness" && message.get("color_temp").is_some_and(Json::is_number) {
         let level = js::number(value);
-        stored_brightness(meta, Some(level));
+        stored_brightness(&set.meta, Some(level));
         return color_temp(level, &message["color_temp"]);
     }
     if key == "color_temp" {
         assert_number(value, Some("color_temp"))?;
-        return color_temp(or_100(stored_brightness(meta, None).unwrap_or(0.0)), value);
+        return color_temp(
+            or_100(stored_brightness(&set.meta, None).unwrap_or(0.0)),
+            value,
+        );
     }
-    let (hue, saturation, brightness) = hsb(value, meta)?;
+    let (hue, saturation, brightness) = hsb(value, set)?;
     let mut p = vec![u8_of(hue), u8_of(saturation)];
     p.extend_from_slice(&[0, 0]);
     p.push(u8_of(brightness));
-    stored_brightness(meta, Some(brightness));
+    stored_brightness(&set.meta, Some(brightness));
     let h = number_json(map(hue, (0.0, 254.0), (0.0, 360.0)));
     let s = number_json(map(saturation, (0.0, 254.0), (0.0, 100.0)));
     let new = Payload::from_iter([
@@ -289,7 +302,7 @@ fn led_control_set(key: &str, value: &Json, meta: &Meta) -> Result<SetResult> {
                 p,
             ),
         ],
-        state: synced(meta, &new),
+        state: synced(set, &new),
     })
 }
 

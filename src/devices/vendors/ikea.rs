@@ -111,28 +111,28 @@ fn will_unfreeze(key: &str) -> bool {
 /// `genLevelCtrl` `stop` before a command that doesn't unfreeze it; a color change with a
 /// transition marks it frozen for the transition time (herdsman's `time * 100` ms).
 fn track_freezing(next: NativeSet) -> NativeSet {
-    Arc::new(move |key, value, meta| {
-        if meta.options.get("unfreeze_support") == Some(&json!(false)) {
-            return next(key, value, meta);
+    Arc::new(move |key, value, set| {
+        if set.meta.options.get("unfreeze_support") == Some(&json!(false)) {
+            return next(key, value, set);
         }
         let now = Instant::now();
-        let was_frozen_until = frozen_until(meta, |f| f.0);
+        let was_frozen_until = frozen_until(&set.meta, |f| f.0);
         let frozen_now = was_frozen_until.is_some_and(|until| now <= until);
-        let mut result = next(key, value, meta)?;
+        let mut result = next(key, value, set)?;
         if frozen_now && !will_unfreeze(key) {
             tracing::debug!(
                 "{}: light frozen, unfreezing via \"genLevelCtrl\"",
-                meta.device.ieee_addr
+                set.meta.device.ieee_addr
             );
             let stop = light_command(gen_level_ctrl::Stop::default());
             result.actions.insert(0, stop);
         }
-        let (time, _) = transition(meta)?;
+        let (time, _) = transition(set)?;
         if will_freeze(key, time, value) {
             let until = Instant::now() + Duration::from_millis(u64::from(time) * 100);
-            frozen_until(meta, |f| f.0 = Some(until));
+            frozen_until(&set.meta, |f| f.0 = Some(until));
         } else if was_frozen_until.is_some() {
-            frozen_until(meta, |f| f.0 = None);
+            frozen_until(&set.meta, |f| f.0 = None);
         }
         Ok(result)
     })

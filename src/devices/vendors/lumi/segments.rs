@@ -135,8 +135,8 @@ fn segment_mask(segments: &[u32], strip: bool, max: u32) -> Result<Vec<u8>> {
 
 /// `lumiRGBEffectSegments`: the segments the strip's effects run on (manuSpecificLumi `0x0530`).
 pub fn rgb_effect_segments() -> Extend {
-    let set = SetImpl::Native(Arc::new(|_, value, meta| {
-        let max = strip_segments(meta)?;
+    let set = SetImpl::Native(Arc::new(|_, value, set| {
+        let max = strip_segments(&set.meta)?;
         if !value.is_string() && !value.is_null() {
             bail!(
                 "effect_segments must be a string, got {}",
@@ -227,18 +227,18 @@ fn segment_packet(
 
 /// `lumiSegmentColors`: one write per color to the segments having it.
 pub fn segment_colors() -> Extend {
-    let set = SetImpl::Native(Arc::new(|_, value, meta| {
+    let set = SetImpl::Native(Arc::new(|_, value, set| {
         if value.as_array().is_none_or(Vec::is_empty) {
             bail!("segment_colors must be a non-empty array");
         }
-        let model = meta.device.model_id.as_deref().unwrap_or_default();
+        let model = set.meta.device.model_id.as_deref().unwrap_or_default();
         let strip = model == STRIP;
         let max = match model {
             "lumi.light.acn031" => 20,
-            STRIP => strip_segments(meta)?,
+            STRIP => strip_segments(&set.meta)?,
             _ => 26,
         };
-        let brightness = meta.state.get("brightness").map_or(254.0, js::number);
+        let brightness = set.meta.state.get("brightness").map_or(254.0, js::number);
         let attribute = if strip { 1319 } else { 1314 };
         let mut actions = vec![];
         for (color, segments) in color_groups(value, max)? {

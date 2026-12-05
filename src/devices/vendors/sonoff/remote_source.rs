@@ -430,11 +430,11 @@ pub fn snzb02dr2_remote_source() -> Extend {
     keys.push("remote_source_status".into());
     let tz = ToZigbee {
         keys,
-        set: Some(SetImpl::Native(Arc::new(|key, value, meta| {
+        set: Some(SetImpl::Native(Arc::new(|key, value, set| {
             if key == "remote_source_status" {
-                set_status(value, meta.state)
+                set_status(value, set.meta.state)
             } else {
-                set_source(key, value, meta.state)
+                set_source(key, value, set.meta.state)
             }
         }))),
         get: Some(GetImpl::Native(Arc::new(|_, _| Ok(vec![read()])))),

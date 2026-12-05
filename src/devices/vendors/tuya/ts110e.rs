@@ -11,7 +11,7 @@ use crate::devices::converters::{command, fz, on_off_command, on_off_set, read};
 use crate::devices::light::map_number_range;
 use crate::devices::utils::{assert_string, to_number};
 use crate::devices::{
-    Action, FromZigbee, GetImpl, Meta, Payload, REPORT, SetImpl, SetResult, ToZigbee, ZclAction,
+    Action, FromZigbee, GetImpl, Payload, REPORT, SetImpl, SetMeta, SetResult, ToZigbee, ZclAction,
     number_json,
 };
 use crate::protocol::zcl::dt;
@@ -99,17 +99,17 @@ pub fn fz_ts110e_switch_type() -> FromZigbee {
 }
 
 /// herdsman's `entity.ID`: the endpoint addressed, the first one without an endpoint name.
-fn endpoint_id(meta: &Meta) -> u8 {
-    meta.endpoint_name
-        .and_then(|n| meta.endpoints.id_of(Some(meta.device), n))
-        .or_else(|| meta.device.ep_list.first().copied())
+fn endpoint_id(set: &SetMeta) -> u8 {
+    set.endpoint_name
+        .and_then(|n| set.meta.endpoints.id_of(Some(set.meta.device), n))
+        .or_else(|| set.meta.device.ep_list.first().copied())
         .unwrap_or(1)
 }
 
-fn onoff_brightness_set(meta: &Meta) -> Result<SetResult> {
-    let message = meta.message;
-    let state = meta.state;
-    let id = endpoint_id(meta);
+fn onoff_brightness_set(set: &SetMeta) -> Result<SetResult> {
+    let message = set.message;
+    let state = set.meta.state;
+    let id = endpoint_id(set);
     let postfixed = |prefix: &str, plain: &str| {
         if state.keys().any(|k| k.starts_with(prefix)) {
             format!("{prefix}{id}")
@@ -124,7 +124,7 @@ fn onoff_brightness_set(meta: &Meta) -> Result<SetResult> {
     let wanted_state = message.get("state").filter(|v| !v.is_null());
     let brightness = message.get("brightness").filter(|v| !v.is_null());
     if wanted_state == Some(&json!("OFF")) || (wanted_state.is_some() && brightness.is_none()) {
-        return on_off_set(wanted_state, meta);
+        return on_off_set(wanted_state, set);
     }
     let Some(brightness) = brightness else {
         return Ok(SetResult::default());
@@ -164,8 +164,8 @@ fn onoff_brightness_set(meta: &Meta) -> Result<SetResult> {
 pub fn tz_ts110e_onoff_brightness() -> ToZigbee {
     ToZigbee {
         keys: vec!["state".into(), "brightness".into()],
-        set: Some(SetImpl::Native(Arc::new(|_, _, meta| {
-            onoff_brightness_set(meta)
+        set: Some(SetImpl::Native(Arc::new(|_, _, set| {
+            onoff_brightness_set(set)
         }))),
         get: Some(GetImpl::Native(Arc::new(|key, _| {
             Ok(match key {
@@ -252,14 +252,14 @@ pub fn tz_ts110e_light_onoff_brightness() -> ToZigbee {
     let Some(SetImpl::Native(inner)) = tz.set.take() else {
         unreachable!("tz.light_onoff_brightness is native");
     };
-    tz.set = Some(SetImpl::Native(Arc::new(move |key, value, meta| {
-        let message = meta.message;
+    tz.set = Some(SetImpl::Native(Arc::new(move |key, value, set| {
+        let message = set.message;
         let turn_on = message.get("state") == Some(&json!("ON"))
             || message
                 .get("brightness")
                 .and_then(Json::as_f64)
                 .is_some_and(|b| b > 1.0);
-        let mut result = inner(key, value, meta)?;
+        let mut result = inner(key, value, set)?;
         if turn_on {
             result.actions.insert(0, on_off_command(Some(true)));
         }

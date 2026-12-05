@@ -23,7 +23,9 @@ fn convert(
     let def = reg.find_device(dev).expect("definition");
     let (state, message) = (data(state), data(json!({ key: value.clone() })));
     let options = Payload::new();
-    let meta = Meta::new(&def, dev, reg.store(), &options, &state, &message).with_target(target);
+    let meta = Meta::new(&def, dev, reg.store(), &options, &state)
+        .for_set(&message)
+        .with_target(target);
     let index = reg.find_converter(&def, key).expect("converter");
     reg.run_set(&def, index, key, &value, &meta)
 }

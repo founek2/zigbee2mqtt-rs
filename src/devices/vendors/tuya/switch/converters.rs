@@ -9,7 +9,7 @@ use crate::devices::converters::{cluster_command, fz, on_off_command, read, writ
 use crate::devices::utils::assert_string;
 use crate::devices::utils::{get_from_lookup, table};
 use crate::devices::{
-    Action, FromZigbee, GetImpl, Meta, Payload, REPORT, SetImpl, SetResult, ToZigbee, ZclAction,
+    Action, FromZigbee, GetImpl, Payload, REPORT, SetImpl, SetMeta, SetResult, ToZigbee, ZclAction,
 };
 use crate::js;
 use crate::protocol::zcl::dt;
@@ -228,8 +228,8 @@ pub(super) fn fz_countdown(attribute: &'static str) -> FromZigbee {
 pub(super) fn tz_on_off_countdown() -> ToZigbee {
     ToZigbee {
         keys: vec!["state".into(), "countdown".into()],
-        set: Some(SetImpl::Native(Arc::new(|_, _, meta| {
-            on_off_countdown_set(meta)
+        set: Some(SetImpl::Native(Arc::new(|_, _, set| {
+            on_off_countdown_set(set)
         }))),
         get: Some(GetImpl::Native(Arc::new(|key, _| {
             Ok(vec![read(
@@ -241,13 +241,13 @@ pub(super) fn tz_on_off_countdown() -> ToZigbee {
     }
 }
 
-fn on_off_countdown_set(meta: &Meta) -> Result<SetResult> {
-    let state = meta
+fn on_off_countdown_set(set: &SetMeta) -> Result<SetResult> {
+    let state = set
         .message
         .get("state")
         .and_then(Json::as_str)
         .map(str::to_lowercase);
-    let countdown = meta.message.get("countdown").filter(|c| !c.is_null());
+    let countdown = set.message.get("countdown").filter(|c| !c.is_null());
     let countdown = match countdown {
         None => None,
         Some(c) => match c
@@ -277,10 +277,11 @@ fn on_off_countdown_set(meta: &Meta) -> Result<SetResult> {
         };
         actions.push(on_off_command(on));
         if state == "toggle" {
-            let key = meta
+            let key = set
                 .endpoint_name
                 .map_or_else(|| "state".to_string(), |ep| format!("state_{ep}"));
-            if let Some(current) = meta
+            if let Some(current) = set
+                .meta
                 .state
                 .get(&key)
                 .and_then(Json::as_str)

@@ -44,17 +44,9 @@ fn shelly_2pm_endpoint_names_route_set_and_postfix_reports() {
     let routed = reg.route(&def, &dev, None, "state_l1").unwrap();
     let cached = data(json!({"state": "OFF", "state_l1": "ON"}));
     let message = data(json!({"state": "TOGGLE"}));
-    let meta = Meta {
-        store: reg.store(),
-        target: ConvertTarget::None,
-        endpoint_name: routed.endpoint_name.as_deref(),
-        endpoints: &def.endpoints,
-        model: &def.model,
-        device: &dev,
-        options: &Payload::new(),
-        state: &cached,
-        message: &message,
-    };
+    let meta = Meta::new(&def, &dev, reg.store(), &EMPTY, &cached)
+        .for_set(&message)
+        .with_endpoint(routed.endpoint_name.as_deref());
     let r = reg
         .run_set(
             &def,
@@ -175,17 +167,9 @@ fn shelly_switch_inputs_by_endpoint_name() {
     assert_eq!(Json::Object(state), json!({"switch_mode_sw1": "detached"}));
     // reading the input type reads the addressed endpoint
     let routed = reg.route(&def, &dev, None, "switch_type_sw2").unwrap();
-    let meta = Meta {
-        store: reg.store(),
-        target: ConvertTarget::None,
-        endpoint_name: routed.endpoint_name.as_deref(),
-        endpoints: &def.endpoints,
-        model: &def.model,
-        device: &dev,
-        options: &Payload::new(),
-        state: &Payload::new(),
-        message: &Payload::new(),
-    };
+    let meta = Meta::new(&def, &dev, reg.store(), &EMPTY, &EMPTY)
+        .for_set(&EMPTY)
+        .with_endpoint(routed.endpoint_name.as_deref());
     let reads = reg.convert_get(&def, "switch_type", &meta).unwrap();
     // no endpoint of its own: the controller sends it to the routed endpoint
     assert_eq!(routed.endpoint, Some(4));

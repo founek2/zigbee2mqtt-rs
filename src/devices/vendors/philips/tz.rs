@@ -14,7 +14,8 @@ use crate::devices::converters::fz;
 use crate::devices::light::{Rgb, map_number_range};
 use crate::devices::utils::{assert_string, get_from_lookup, to_number};
 use crate::devices::{
-    Action, FromZigbee, GetImpl, Meta, Payload, REPORT, SetImpl, SetResult, ToZigbee, ZclAction,
+    Action, FromZigbee, GetImpl, Meta, Payload, REPORT, SetImpl, SetMeta, SetResult, ToZigbee,
+    ZclAction,
 };
 
 fn write(cluster: &str, id: u16, data_type: u8, value: Json, manufacturer: bool) -> Action {
@@ -48,13 +49,13 @@ fn default_xy(actions: &mut Vec<Action>) {
     actions.push(write("lightingColorCtrl", 4, UINT16, json!(0xffff), true));
 }
 
-fn power_on_set(value: &Json, meta: &Meta) -> Result<SetResult> {
+fn power_on_set(value: &Json, set: &SetMeta) -> Result<SetResult> {
     let mut value = if value == "default" {
         json!("on")
     } else {
         value.clone()
     };
-    let (temp, xy) = color_support(meta);
+    let (temp, xy) = color_support(&set.meta);
     let mut a = vec![];
     match value.as_str() {
         Some("off") => a.push(write("genOnOff", 16387, ENUM8, json!(0), false)),
@@ -76,7 +77,7 @@ fn power_on_set(value: &Json, meta: &Meta) -> Result<SetResult> {
         }
         Some("on") => {
             a.push(write("genOnOff", 16387, ENUM8, json!(1), false));
-            let m = meta.message;
+            let m = set.message;
             let given = |k: &str| m.get(k).filter(|v| !v.is_null());
             let brightness = match given("hue_power_on_brightness") {
                 Some(b) if b == 255 => json!(254),
@@ -84,7 +85,7 @@ fn power_on_set(value: &Json, meta: &Meta) -> Result<SetResult> {
                 None => json!(0xfe),
             };
             a.push(write("genLevelCtrl", 16384, UINT8, brightness, false));
-            if supports(meta, "lightingColorCtrl") {
+            if supports(&set.meta, "lightingColorCtrl") {
                 match (
                     given("hue_power_on_color_temperature"),
                     given("hue_power_on_color"),
@@ -133,8 +134,8 @@ fn power_on_set(value: &Json, meta: &Meta) -> Result<SetResult> {
 pub fn hue_power_on_behavior() -> ToZigbee {
     ToZigbee {
         keys: vec!["hue_power_on_behavior".into()],
-        set: Some(SetImpl::Native(Arc::new(|_, value, meta| {
-            power_on_set(value, meta)
+        set: Some(SetImpl::Native(Arc::new(|_, value, set| {
+            power_on_set(value, set)
         }))),
         ..Default::default()
     }
@@ -150,8 +151,8 @@ pub fn hue_power_on_error() -> ToZigbee {
         ]
         .map(String::from)
         .to_vec(),
-        set: Some(SetImpl::Native(Arc::new(|_, _, meta| {
-            if !meta.message.contains_key("hue_power_on_behavior") {
+        set: Some(SetImpl::Native(Arc::new(|_, _, set| {
+            if !set.message.contains_key("hue_power_on_behavior") {
                 bail!("Provide a value for 'hue_power_on_behavior'");
             }
             Ok(SetResult::default())
@@ -169,7 +170,7 @@ pub fn effect() -> ToZigbee {
     };
     ToZigbee {
         keys: vec!["effect".into()],
-        set: Some(SetImpl::Native(Arc::new(move |key, value, meta| {
+        set: Some(SetImpl::Native(Arc::new(move |key, value, set| {
             let lower = assert_string(value, Some("effect"))?.to_lowercase();
             if matches!(
                 lower.as_str(),
@@ -177,7 +178,7 @@ pub fn effect() -> ToZigbee {
             ) {
                 let mut actions = vec![multi_color(codec::hex_bytes("200000"))];
                 if matches!(lower.as_str(), "finish_effect" | "stop_effect")
-                    && let Ok(r) = standard(key, value, meta)
+                    && let Ok(r) = standard(key, value, set)
                 {
                     actions.extend(r.actions);
                 }
@@ -187,17 +188,17 @@ pub fn effect() -> ToZigbee {
                 });
             }
             let Some(t) = codec::effect_type(&lower) else {
-                return standard(key, value, meta);
+                return standard(key, value, set);
             };
             let mut d = Philips2Data {
                 on_off: Some(true),
                 effect_type: Some(t),
                 ..Default::default()
             };
-            if let Some(c) = meta.message.get("color") {
+            if let Some(c) = set.message.get("color") {
                 d.color_xy = Some(color_xy(c)?);
             }
-            if let Some(s) = meta.message.get("effect_speed") {
+            if let Some(s) = set.message.get("effect_speed") {
                 d.effect_speed = Some(clamp(crate::js::number(s), 0.0, 1.0));
             }
             let mut state = Payload::from_iter([("effect".into(), json!(lower))]);
@@ -234,8 +235,8 @@ pub fn gradient_scene() -> ToZigbee {
     }
 }
 
-fn gradient_set(key: &str, value: &Json, meta: &Meta) -> Result<SetResult> {
-    let (message, options) = (meta.message, meta.options);
+fn gradient_set(key: &str, value: &Json, set: &SetMeta) -> Result<SetResult> {
+    let (message, options) = (set.message, set.meta.options);
     let transition = message
         .get("transition")
         .filter(|t| !t.is_null())
@@ -257,7 +258,7 @@ fn gradient_set(key: &str, value: &Json, meta: &Meta) -> Result<SetResult> {
         message.get("gradient")
     }
     .filter(|c| !c.is_null())
-    .or_else(|| meta.state.get("gradient").filter(|c| !c.is_null()));
+    .or_else(|| set.meta.state.get("gradient").filter(|c| !c.is_null()));
     let Some(colors) = colors.filter(|c| c.as_array().is_none_or(|a| !a.is_empty())) else {
         return Ok(SetResult::default());
     };

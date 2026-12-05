@@ -57,7 +57,7 @@ fn legacy_cover_running_timer() {
         key: "running_timer_1".into(),
     };
     assert_eq!(
-        reg.respond(&def, &report(json!([value_dp(2, 30)])), &meta),
+        reg.respond(&def, &report(json!([value_dp(2, 30)])), &meta.meta),
         vec![
             cancel.clone(),
             Action::Timer {
@@ -71,7 +71,7 @@ fn legacy_cover_running_timer() {
         ]
     );
     assert_eq!(
-        reg.respond(&def, &report(json!([value_dp(3, 30)])), &meta),
+        reg.respond(&def, &report(json!([value_dp(3, 30)])), &meta.meta),
         vec![cancel]
     );
 }

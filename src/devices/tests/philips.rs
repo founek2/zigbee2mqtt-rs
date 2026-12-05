@@ -32,17 +32,7 @@ fn set(
     key: &str,
 ) -> anyhow::Result<SetResult> {
     let (options, state, message) = (data(options), data(state), data(message));
-    let meta = Meta {
-        store: reg.store(),
-        target: ConvertTarget::None,
-        endpoint_name: None,
-        endpoints: &def.endpoints,
-        model: &def.model,
-        device: dev,
-        options: &options,
-        state: &state,
-        message: &message,
-    };
+    let meta = Meta::new(def, dev, reg.store(), &options, &state).for_set(&message);
     let index = reg.find_converter(def, key).expect("converter");
     reg.run_set(def, index, key, &message[key], &meta)
 }

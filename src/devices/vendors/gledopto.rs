@@ -8,13 +8,13 @@ use serde_json::{Value as Json, json};
 
 use crate::devices::converters::on_off_command;
 use crate::devices::light::{LightArgs, light};
-use crate::devices::{Action, Extend, Meta, Payload, SetImpl, SetResult, ToZigbee, number_json};
+use crate::devices::{Action, Extend, Payload, SetImpl, SetMeta, SetResult, ToZigbee, number_json};
 
 type Inner = crate::devices::NativeSet;
 
 /// The message with `transition` stretched (and a default for colors).
-fn patched_message(meta: &Meta, key: &str) -> Payload {
-    let mut message = meta.message.clone();
+fn patched_message(set: &SetMeta, key: &str) -> Payload {
+    let mut message = set.message.clone();
     if let Some(t) = message.get("transition").and_then(Json::as_f64) {
         message.insert("transition".into(), number_json(t * 3.3));
     }
@@ -25,29 +25,22 @@ fn patched_message(meta: &Meta, key: &str) -> Payload {
     message
 }
 
-fn call(inner: &Inner, key: &str, value: &Json, meta: &Meta) -> anyhow::Result<SetResult> {
-    let message = patched_message(meta, key);
-    inner(
-        key,
-        value,
-        &Meta {
-            message: &message,
-            ..*meta
-        },
-    )
+fn call(inner: &Inner, key: &str, value: &Json, set: &SetMeta) -> anyhow::Result<SetResult> {
+    let message = patched_message(set, key);
+    inner(key, value, &set.with_message(&message))
 }
 
 /// `gledopto_light_onoff_brightness`: GL-S-007ZS / GL-C-009 don't turn on with
 /// moveToLevelWithOnOff: an On (and a second) first.
 fn onoff_brightness(inner: Inner) -> SetImpl {
-    SetImpl::Native(Arc::new(move |key, value, meta| {
-        let mut result = call(&inner, key, value, meta)?;
-        let on = meta
+    SetImpl::Native(Arc::new(move |key, value, set| {
+        let mut result = call(&inner, key, value, set)?;
+        let on = set
             .message
             .get("state")
             .and_then(Json::as_str)
             .is_some_and(|s| s.eq_ignore_ascii_case("on"));
-        if on && matches!(meta.model, "GL-S-007ZS" | "GL-C-009") {
+        if on && matches!(set.meta.model, "GL-S-007ZS" | "GL-C-009") {
             let later = std::mem::take(&mut result.actions);
             result.actions.push(on_off_command(Some(true)));
             result
@@ -64,8 +57,8 @@ fn onoff_brightness(inner: Inner) -> SetImpl {
 /// `gledopto_light_color` / `gledopto_light_colortemp` / `gledopto_light_color_colortemp`.
 fn color(inner: Inner, both: bool) -> SetImpl {
     use crate::devices::light::Xy;
-    SetImpl::Native(Arc::new(move |key, value, meta| {
-        let mut result = call(&inner, key, value, meta)?;
+    SetImpl::Native(Arc::new(move |key, value, set| {
+        let mut result = call(&inner, key, value, set)?;
         result.state.insert("state".into(), json!("ON"));
         if both && key == "color" {
             let color = result.state.get("color");

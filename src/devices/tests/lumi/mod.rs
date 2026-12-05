@@ -18,17 +18,7 @@ fn meta<'a>(
     options: &'a Payload,
     state: &'a Payload,
 ) -> Meta<'a> {
-    Meta {
-        store: reg.store(),
-        target: ConvertTarget::None,
-        endpoint_name: None,
-        endpoints: &def.endpoints,
-        model: &def.model,
-        device: dev,
-        options,
-        state,
-        message: state,
-    }
+    Meta::new(def, dev, reg.store(), options, state)
 }
 
 fn lumi(reg: &Registry, model_id: &str) -> (Arc<Definition>, DeviceRecord) {

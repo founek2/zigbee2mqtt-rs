@@ -271,11 +271,9 @@ fn lumi_basic_operation_mode() {
     // control_relay of the right button
     let message = data(json!({"operation_mode": "control_relay"}));
     let empty = Payload::new();
-    let m = Meta {
-        endpoint_name: Some("right"),
-        message: &message,
-        ..meta(&reg, &def, &dev, &empty, &empty)
-    };
+    let m = meta(&reg, &def, &dev, &empty, &empty)
+        .for_set(&message)
+        .with_endpoint(Some("right"));
     let r = reg
         .convert_set(&def, "operation_mode", &json!("control_relay"), &m)
         .unwrap();

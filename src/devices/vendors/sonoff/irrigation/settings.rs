@@ -10,7 +10,7 @@ use crate::devices::converters::fz;
 use crate::devices::exposes::{Expose, access};
 use crate::devices::utils::assert_object;
 use crate::devices::{
-    Action, Extend, GetImpl, MessageType, Meta, Payload, REPORT, SetImpl, SetResult, ToZigbee,
+    Action, Extend, GetImpl, MessageType, Payload, REPORT, SetImpl, SetMeta, SetResult, ToZigbee,
     ZclAction, number_json,
 };
 use crate::js;
@@ -369,12 +369,12 @@ pub fn irrigation_plan_remove(endpoint_names: Option<Vec<String>>) -> Extend {
                 .with_description("The index of the irrigation plan to remove"),
         );
     let set = SetImpl::Native(Arc::new(
-        |key: &str, value: &Json, meta: &Meta| -> Result<SetResult> {
+        |key: &str, value: &Json, set: &SetMeta| -> Result<SetResult> {
             let object = assert_object(value, Some(key))?;
             let index = object.get("plan_index").map_or(f64::NAN, js::number);
             let byte = u8::try_from(js::to_uint32(index) & 0xff).unwrap_or(0);
             let settings = format!("irrigation_plan_settings_{}", js::number_to_string(index));
-            let settings = match meta.endpoint_name {
+            let settings = match set.endpoint_name {
                 Some(ep) => format!("{settings}_{ep}"),
                 None => settings,
             };

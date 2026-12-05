@@ -14,7 +14,7 @@ use crate::devices::exposes::{Expose, access};
 use crate::devices::utils::assert_string;
 use crate::devices::{
     Action, DeviceActions, DeviceStore, Extend, FromZigbee, MessageType, NativeGet, Payload,
-    REPORT, SetResult,
+    REPORT, SetMeta, SetResult,
 };
 use crate::js;
 
@@ -292,23 +292,18 @@ fn fz_schedule(panel: Panel) -> FromZigbee {
 
 /// `/set weekly_schedule_<day>`: one command per distinct schedule of the message, for the
 /// group being edited.
-fn set_schedule(
-    panel: Panel,
-    key: &str,
-    value: &Json,
-    meta: &crate::devices::Meta,
-) -> Result<SetResult> {
+fn set_schedule(panel: Panel, key: &str, value: &Json, set: &SetMeta) -> Result<SetResult> {
     assert_string(value, Some(key))?;
-    let ieee = &meta.device.ieee_addr;
-    let group = match meta.message.get(SELECTED_KEY) {
+    let ieee = &set.meta.device.ieee_addr;
+    let group = match set.message.get(SELECTED_KEY) {
         Some(g) => {
             let g = assert_group(g, SELECTED_KEY)?;
-            with_groups(meta.store, ieee, |s| s.selected = Some(g));
+            with_groups(set.meta.store, ieee, |s| s.selected = Some(g));
             g
         }
-        None => with_groups(meta.store, ieee, |s| selected(s)),
+        None => with_groups(set.meta.store, ieee, |s| selected(s)),
     };
-    let keys = schedule_keys(meta.message);
+    let keys = schedule_keys(set.message);
     let mut state = Payload::from_iter([(SELECTED_KEY.to_string(), public_group(group))]);
     let mut actions = vec![];
     if keys.len() <= 1 {
@@ -321,7 +316,7 @@ fn set_schedule(
     // days with the same schedule share a command, in the order the schedules first appear
     let mut groups: Vec<(&str, Vec<&str>)> = vec![];
     for (k, day) in keys {
-        let schedule = assert_string(&meta.message[k], Some(k))?;
+        let schedule = assert_string(&set.message[k], Some(k))?;
         match groups.iter_mut().find(|(s, _)| *s == schedule) {
             Some((_, days)) => days.push(day),
             None => groups.push((schedule, vec![day])),
@@ -375,8 +370,8 @@ fn exposes(panel: Panel) -> Vec<Expose> {
 
 /// `convertGet`: reads the transitions of the edited group.
 fn get_selected(panel: Panel) -> NativeGet {
-    Arc::new(move |_, meta| {
-        let group = with_groups(meta.store, &meta.device.ieee_addr, |g| selected(g));
+    Arc::new(move |_, set| {
+        let group = with_groups(set.meta.store, &set.meta.device.ieee_addr, |g| selected(g));
         Ok(vec![read_command(panel, group)])
     })
 }
@@ -384,35 +379,31 @@ fn get_selected(panel: Panel) -> NativeGet {
 /// `sonoffExtend.trvzbtWeeklySchedule()` / `tpWgzbaWeeklySchedule()`
 pub fn weekly_schedule(panel: Panel) -> Extend {
     let cluster = panel.cluster();
-    let set_active = Arc::new(
-        move |key: &str, value: &Json, meta: &crate::devices::Meta| {
-            let group = assert_group(value, key)?;
-            with_groups(meta.store, &meta.device.ieee_addr, |g| {
-                g.active = Some(group);
-            });
-            Ok(SetResult {
-                actions: vec![write(cluster, "weeklyScheduleActiveNum", json!(group))],
-                state: Payload::from_iter([(key.to_string(), public_group(group))]),
-            })
-        },
-    );
-    let set_selected = Arc::new(
-        move |key: &str, value: &Json, meta: &crate::devices::Meta| {
-            let group = assert_group(value, key)?;
-            with_groups(meta.store, &meta.device.ieee_addr, |g| {
-                g.selected = Some(group);
-            });
-            let actions = if schedule_keys(meta.message).is_empty() {
-                vec![read_command(panel, group)]
-            } else {
-                vec![]
-            };
-            Ok(SetResult {
-                actions,
-                state: Payload::from_iter([(key.to_string(), public_group(group))]),
-            })
-        },
-    );
+    let set_active = Arc::new(move |key: &str, value: &Json, set: &SetMeta| {
+        let group = assert_group(value, key)?;
+        with_groups(set.meta.store, &set.meta.device.ieee_addr, |g| {
+            g.active = Some(group);
+        });
+        Ok(SetResult {
+            actions: vec![write(cluster, "weeklyScheduleActiveNum", json!(group))],
+            state: Payload::from_iter([(key.to_string(), public_group(group))]),
+        })
+    });
+    let set_selected = Arc::new(move |key: &str, value: &Json, set: &SetMeta| {
+        let group = assert_group(value, key)?;
+        with_groups(set.meta.store, &set.meta.device.ieee_addr, |g| {
+            g.selected = Some(group);
+        });
+        let actions = if schedule_keys(set.message).is_empty() {
+            vec![read_command(panel, group)]
+        } else {
+            vec![]
+        };
+        Ok(SetResult {
+            actions,
+            state: Payload::from_iter([(key.to_string(), public_group(group))]),
+        })
+    });
     let day_keys: Vec<String> = DAYS
         .iter()
         .map(|d| format!("weekly_schedule_{d}"))

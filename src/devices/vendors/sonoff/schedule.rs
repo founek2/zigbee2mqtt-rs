@@ -183,8 +183,8 @@ pub fn weekly_schedule() -> Extend {
             .iter()
             .map(|d| format!("weekly_schedule_{d}"))
             .collect(),
-        set: Some(SetImpl::Native(Arc::new(|key, value, meta| {
-            schedule_set(key, value, meta.message)
+        set: Some(SetImpl::Native(Arc::new(|key, value, set| {
+            schedule_set(key, value, set.message)
         }))),
         ..Default::default()
     }];

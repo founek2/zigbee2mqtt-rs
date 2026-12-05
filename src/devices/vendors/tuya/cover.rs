@@ -375,18 +375,18 @@ pub fn tz_ts130f_cover_position(cm: CoverMeta) -> ToZigbee {
     let Some(SetImpl::Native(inner)) = tz.set.take() else {
         unreachable!("tz.cover_position_tilt is native");
     };
-    tz.set = Some(SetImpl::Native(Arc::new(move |key, value, meta| {
-        let start = meta.state.get("position").and_then(Json::as_f64);
-        if is_stale_model(meta.device)
+    tz.set = Some(SetImpl::Native(Arc::new(move |key, value, set| {
+        let start = set.meta.state.get("position").and_then(Json::as_f64);
+        if is_stale_model(set.meta.device)
             && key == "position"
             && let (Some(target), Some(start)) = (value.as_f64(), start)
         {
-            let ep = meta
+            let ep = set
                 .endpoint_name
-                .and_then(|n| meta.endpoints.id_of(Some(meta.device), n))
-                .or_else(|| meta.device.ep_list.first().copied())
+                .and_then(|n| set.meta.endpoints.id_of(Some(set.meta.device), n))
+                .or_else(|| set.meta.device.ep_list.first().copied())
                 .unwrap_or(1);
-            with_state(meta, |s| {
+            with_state(&set.meta, |s| {
                 s.moves.insert(
                     ep,
                     Movement {
@@ -397,7 +397,7 @@ pub fn tz_ts130f_cover_position(cm: CoverMeta) -> ToZigbee {
                 );
             });
         }
-        inner(key, value, meta)
+        inner(key, value, set)
     })));
     tz
 }

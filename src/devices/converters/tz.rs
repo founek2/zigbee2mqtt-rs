@@ -5,7 +5,7 @@ use std::sync::Arc;
 use anyhow::{Result, bail};
 use serde_json::{Value as Json, json};
 
-use crate::devices::{Action, GetImpl, Meta, Payload, SetImpl, SetResult, ToZigbee};
+use crate::devices::{Action, GetImpl, Payload, SetImpl, SetMeta, SetResult, ToZigbee};
 
 use super::write;
 use crate::devices::converters::{cluster_command, read};
@@ -19,8 +19,8 @@ pub fn tz_on_off() -> ToZigbee {
         endpoints: None,
         keys: vec!["state".into(), "on_time".into(), "off_wait_time".into()],
         options: vec![],
-        set: Some(SetImpl::Native(Arc::new(|_, _, meta| {
-            on_off_set(meta.message.get("state"), meta)
+        set: Some(SetImpl::Native(Arc::new(|_, _, set| {
+            on_off_set(set.message.get("state"), set)
         }))),
         get: Some(GetImpl::Native(Arc::new(|_, _| {
             Ok(vec![read("genOnOff", &["onOff"])])
@@ -33,7 +33,7 @@ pub fn tz_on_off() -> ToZigbee {
     clippy::cast_possible_truncation,
     reason = "float to integer conversion of converter math, saturating like JavaScript numbers"
 )]
-pub fn on_off_set(state: Option<&Json>, meta: &Meta) -> Result<SetResult> {
+pub fn on_off_set(state: Option<&Json>, set: &SetMeta) -> Result<SetResult> {
     let state = state
         .and_then(Json::as_str)
         .map(str::to_lowercase)
@@ -41,10 +41,7 @@ pub fn on_off_set(state: Option<&Json>, meta: &Meta) -> Result<SetResult> {
     if !["toggle", "off", "on"].contains(&state.as_str()) {
         bail!("'{state}' not allowed, expected one of: toggle, off, on");
     }
-    let (on_time, off_wait) = (
-        meta.message.get("on_time"),
-        meta.message.get("off_wait_time"),
-    );
+    let (on_time, off_wait) = (set.message.get("on_time"), set.message.get("off_wait_time"));
     if state == "on"
         && (on_time.is_some_and(|v| !v.is_null()) || off_wait.is_some_and(|v| !v.is_null()))
     {
@@ -81,9 +78,9 @@ pub fn on_off_set(state: Option<&Json>, meta: &Meta) -> Result<SetResult> {
     };
     let new_state = if state == "toggle" {
         // meta.state[`state${meta.endpoint_name ? `_${meta.endpoint_name}` : ""}`]
-        let current = match meta.endpoint_name {
-            Some(n) => meta.state.get(&format!("state_{n}")),
-            None => meta.state.get("state"),
+        let current = match set.endpoint_name {
+            Some(n) => set.meta.state.get(&format!("state_{n}")),
+            None => set.meta.state.get("state"),
         };
         match current.and_then(Json::as_str) {
             Some(current) => Payload::from_iter([(
@@ -136,15 +133,16 @@ pub fn tz_power_on_behavior() -> ToZigbee {
 
 /// herdsman `utils.determineEndpoint(entity, meta, cluster)`: the addressed endpoint when one is
 /// named (`None`), else the first endpoint with the input cluster, else the first endpoint.
-pub(crate) fn determine_endpoint(meta: &Meta, cluster: u16) -> Option<u8> {
-    if meta.endpoint_name.is_some() {
+pub(crate) fn determine_endpoint(set: &SetMeta, cluster: u16) -> Option<u8> {
+    if set.endpoint_name.is_some() {
         return None;
     }
-    let eps = &meta.device.ep_list;
+    let eps = &set.meta.device.ep_list;
     eps.iter()
         .copied()
         .find(|id| {
-            meta.device
+            set.meta
+                .device
                 .endpoint(*id)
                 .is_some_and(|e| e.in_cluster_list.contains(&cluster))
         })
@@ -167,10 +165,10 @@ pub fn tz_read(key: &str, cluster: &'static str, attributes: &'static [&'static 
 pub fn tz_electrical_measurement_power() -> ToZigbee {
     ToZigbee {
         keys: vec!["power".into()],
-        get: Some(GetImpl::Native(Arc::new(|_, meta| {
+        get: Some(GetImpl::Native(Arc::new(|_, set| {
             Ok(vec![Action::Zcl(
                 crate::devices::ZclAction::read("haElectricalMeasurement", ["activePower"])
-                    .endpoint(determine_endpoint(meta, 0x0b04)),
+                    .endpoint(determine_endpoint(set, 0x0b04)),
             )])
         }))),
         ..Default::default()

@@ -424,8 +424,8 @@ pub fn read_swvzf_record(has_flow_meter: bool, dual_channel: bool) -> Extend {
                 .with::<Reads, _>(&meta.device.ieee_addr, STORE, |r| on_answer(shape, r, body))
         }),
     );
-    let set = SetImpl::Native(Arc::new(move |key, value, meta| {
-        send_request(shape, key, value, meta)
+    let set = SetImpl::Native(Arc::new(move |key, value, set| {
+        send_request(shape, key, value, &set.meta)
     }));
     Extend {
         exposes: exposes(has_flow_meter),

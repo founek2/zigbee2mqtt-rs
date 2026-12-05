@@ -12,17 +12,7 @@ fn tuya_base_answers_time_sync_and_gateway_status() {
     let state = Payload::new();
     let respond = |options: Json, msg_type: &str| {
         let options = options.as_object().cloned().unwrap();
-        let meta = Meta {
-            store: reg.store(),
-            target: ConvertTarget::None,
-            endpoint_name: None,
-            endpoints: &NO_ENDPOINTS,
-            model: &def.model,
-            device: &dev,
-            options: &options,
-            state: &state,
-            message: &Payload::new(),
-        };
+        let meta = Meta::new(&def, &dev, reg.store(), &options, &state);
         reg.respond(&def, &msg("manuSpecificTuya", msg_type, json!({})), &meta)
     };
     // default time_start "off": no reply
@@ -202,7 +192,7 @@ fn tuya_firmware_id_from_app_version_and_mcu_version() {
         json!({"seq": 2, "version": 147}),
     );
     assert_eq!(
-        field(&reg.respond(&l14, &reply, &m))[0].1,
+        field(&reg.respond(&l14, &reply, &m.meta))[0].1,
         json!("Zigbee module: 1.0.6, MCU module: 2.1.3")
     );
 }

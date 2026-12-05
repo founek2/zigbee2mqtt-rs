@@ -118,7 +118,9 @@ impl ZclMessage {
     }
 }
 
-/// Context given to converters.
+/// Context of every converter (herdsman's `meta` of a `fromZigbee` converter): the device, its
+/// definition, options and state. A `/set` / `/get` converter gets a [`SetMeta`].
+#[derive(Clone, Copy)]
 pub struct Meta<'a> {
     pub model: &'a str,
     pub device: &'a DeviceRecord,
@@ -126,29 +128,32 @@ pub struct Meta<'a> {
     pub options: &'a Payload,
     /// Current (cached) state of the device.
     pub state: &'a Payload,
-    /// The whole `/set` message (herdsman `meta.message`); empty outside of `convertSet`.
-    pub message: &'a Payload,
-    /// The endpoint a `/set` / `/get` is addressed to (zigbee2mqtt `meta.endpoint_name`), from the
-    /// topic (`<device>/<endpoint>/set`) or the key (`state_l1`).
-    pub endpoint_name: Option<&'a str>,
     /// The definition's endpoint names (herdsman `definition.endpoint` / `meta.multiEndpoint`).
     pub endpoints: &'a EndpointNames,
     /// State converters keep between messages (herdsman `globalStore`).
     pub store: &'a DeviceStore,
-    /// herdsman's `entity`: the endpoint a `/set` goes to, or the group of a `<group>/set`.
+}
+
+/// Context of a `/set` / `/get` converter: herdsman's `toZigbee` `meta` and its `entity`.
+#[derive(Clone, Copy)]
+pub struct SetMeta<'a> {
+    pub meta: Meta<'a>,
+    /// The whole `/set` message (herdsman `meta.message`).
+    pub message: &'a Payload,
+    /// The endpoint the request is addressed to (zigbee2mqtt `meta.endpoint_name`), from the
+    /// topic (`<device>/<endpoint>/set`) or the key (`state_l1`).
+    pub endpoint_name: Option<&'a str>,
+    /// herdsman's `entity`: the endpoint the request goes to, or the group of a `<group>/set`.
     pub target: ConvertTarget<'a>,
 }
 
-/// What a `/set` converter sends to (herdsman's `entity`).
-#[derive(Clone, Copy, Debug, Default)]
+/// What a `/set` / `/get` converter sends to (herdsman's `entity`).
+#[derive(Clone, Copy, Debug)]
 pub enum ConvertTarget<'a> {
     /// An endpoint of the device (zigbee2mqtt's `re.endpoint(..)`; `None` when not known).
     Endpoint(Option<u8>),
     /// A group: the converter is the one of a member, the requests go to the group.
     Group(&'a GroupMeta),
-    /// No `/set` (fromZigbee, configure, ...).
-    #[default]
-    None,
 }
 
 /// The group of a `<group>/set` (herdsman's `entity.groupID` / `entity.members`).
@@ -168,41 +173,33 @@ pub struct GroupMemberMeta {
 }
 
 impl<'a> Meta<'a> {
-    /// The meta of `def`'s converters for `device`, outside of an endpoint (see
-    /// [`Self::with_endpoint`]).
+    /// The meta of `def`'s converters for `device`.
     pub fn new(
         def: &'a Definition,
         device: &'a DeviceRecord,
         store: &'a DeviceStore,
         options: &'a Payload,
         state: &'a Payload,
-        message: &'a Payload,
     ) -> Self {
         Self {
             model: &def.model,
             device,
             options,
             state,
-            message,
-            endpoint_name: None,
             endpoints: &def.endpoints,
             store,
-            target: ConvertTarget::None,
         }
     }
 
-    /// The meta for a request sent to `target`.
+    /// The meta of a `/set` / `/get` with `message`, to the default endpoint (see
+    /// [`SetMeta::with_endpoint`] / [`SetMeta::with_target`]).
     #[must_use]
-    pub fn with_target(self, target: ConvertTarget<'a>) -> Self {
-        Self { target, ..self }
-    }
-
-    /// The meta for a request addressed to the endpoint `endpoint_name`.
-    #[must_use]
-    pub fn with_endpoint(self, endpoint_name: Option<&'a str>) -> Self {
-        Self {
-            endpoint_name,
-            ..self
+    pub fn for_set(self, message: &'a Payload) -> SetMeta<'a> {
+        SetMeta {
+            meta: self,
+            message,
+            endpoint_name: None,
+            target: ConvertTarget::Endpoint(None),
         }
     }
 
@@ -226,6 +223,29 @@ impl<'a> Meta<'a> {
     }
 }
 
+impl<'a> SetMeta<'a> {
+    /// The meta for a request sent to `target`.
+    #[must_use]
+    pub fn with_target(self, target: ConvertTarget<'a>) -> Self {
+        Self { target, ..self }
+    }
+
+    /// The meta for a request addressed to the endpoint `endpoint_name`.
+    #[must_use]
+    pub fn with_endpoint(self, endpoint_name: Option<&'a str>) -> Self {
+        Self {
+            endpoint_name,
+            ..self
+        }
+    }
+
+    /// The same request with another `message`.
+    #[must_use]
+    pub fn with_message(self, message: &'a Payload) -> Self {
+        Self { message, ..self }
+    }
+}
+
 /// Names of a device's endpoints: herdsman `definition.endpoint(device)` (`m.deviceEndpoints`)
 /// plus `meta.multiEndpoint` / `meta.multiEndpointSkip`.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -239,15 +259,6 @@ pub struct EndpointNames {
     /// `meta.multiEndpointSkip`: properties published without the endpoint name.
     pub skip: Vec<String>,
 }
-
-/// A definition without endpoint names.
-#[cfg(test)]
-pub static NO_ENDPOINTS: EndpointNames = EndpointNames {
-    map: Vec::new(),
-    existing_only: false,
-    multi_endpoint: false,
-    skip: Vec::new(),
-};
 
 impl EndpointNames {
     /// Whether the definition names endpoints at all (`definition.endpoint` is set).
@@ -335,9 +346,9 @@ pub struct SetResult {
 
 pub type NativeFz = Arc<dyn Fn(&ZclMessage, &Meta) -> Option<Payload> + Send + Sync>;
 
-pub type NativeSet = Arc<dyn Fn(&str, &Json, &Meta) -> Result<SetResult> + Send + Sync>;
+pub type NativeSet = Arc<dyn Fn(&str, &Json, &SetMeta) -> Result<SetResult> + Send + Sync>;
 
-pub type NativeGet = Arc<dyn Fn(&str, &Meta) -> Result<Vec<Action>> + Send + Sync>;
+pub type NativeGet = Arc<dyn Fn(&str, &SetMeta) -> Result<Vec<Action>> + Send + Sync>;
 
 pub type NativeRespond = Arc<dyn Fn(&ZclMessage, &Meta) -> Vec<Action> + Send + Sync>;
 

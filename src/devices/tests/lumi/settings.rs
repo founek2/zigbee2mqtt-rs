@@ -35,17 +35,7 @@ fn lumi_wall_switch_settings() {
     let mut dev = dev;
     dev.ep_list = vec![1, 2, 21];
     dev.endpoint_mut(21).in_cluster_list = vec![0x000c];
-    let meta = Meta {
-        store: reg.store(),
-        target: ConvertTarget::None,
-        endpoint_name: None,
-        endpoints: &def.endpoints,
-        model: &def.model,
-        device: &dev,
-        options: &Payload::new(),
-        state: &Payload::new(),
-        message: &Payload::new(),
-    };
+    let meta = Meta::new(&def, &dev, reg.store(), &EMPTY, &EMPTY).for_set(&EMPTY);
     assert_eq!(
         reg.convert_get(&def, "power", &meta).unwrap(),
         vec![Action::Zcl(ZclAction::Read {
@@ -92,11 +82,9 @@ fn lumi_modern_switch_extends() {
     let empty = Payload::new();
     let set = |key: &str, value: Json, endpoint: Option<&str>| {
         let message = data(json!({key: value}));
-        let m = Meta {
-            endpoint_name: endpoint,
-            message: &message,
-            ..meta(&reg, &def, &dev, &empty, &empty)
-        };
+        let m = meta(&reg, &def, &dev, &empty, &empty)
+            .for_set(&message)
+            .with_endpoint(endpoint);
         reg.convert_set(&def, key, &value, &m).unwrap()
     };
     let r = set("power_on_behavior", json!("previous"), None);

@@ -27,6 +27,9 @@ mod shelly;
 mod sonoff;
 mod tuya;
 
+/// An empty payload for the whole test run (no options, state or message).
+pub(super) static EMPTY: std::sync::LazyLock<Payload> = std::sync::LazyLock::new(Payload::new);
+
 pub(super) fn registry() -> Registry {
     Registry::devices_dir_for_tests()
 }
@@ -56,17 +59,7 @@ pub(super) fn msg(cluster: &str, msg_type: &str, data: Json) -> ZclMessage {
 }
 
 pub(super) fn convert(reg: &Registry, def: &Definition, dev: &DeviceRecord, m: ZclMessage) -> Json {
-    let meta = Meta {
-        store: reg.store(),
-        target: ConvertTarget::None,
-        endpoint_name: None,
-        endpoints: &def.endpoints,
-        model: &def.model,
-        device: dev,
-        options: &Payload::new(),
-        state: &Payload::new(),
-        message: &Payload::new(),
-    };
+    let meta = Meta::new(def, dev, reg.store(), &EMPTY, &EMPTY);
     Json::Object(reg.convert_from_zigbee(def, &m, &meta))
 }
 
@@ -111,17 +104,7 @@ pub(super) fn set_with(
     key: &str,
 ) -> anyhow::Result<SetResult> {
     let (state, message) = (data(state), data(message));
-    let meta = Meta {
-        store: reg.store(),
-        target: ConvertTarget::None,
-        endpoint_name: None,
-        endpoints: &def.endpoints,
-        model: &def.model,
-        device: dev,
-        options: &Payload::new(),
-        state: &state,
-        message: &message,
-    };
+    let meta = Meta::new(def, dev, reg.store(), &EMPTY, &state).for_set(&message);
     let value = message[key].clone();
     let index = reg.find_converter(def, key).expect("converter");
     reg.run_set(def, index, key, &value, &meta)
@@ -259,17 +242,9 @@ fn set_routed_with(
         .converter
         .ok_or_else(|| anyhow::anyhow!("No converter available for '{}'", routed.key))?;
     let message = Registry::strip_endpoint(message, routed.endpoint_name.as_deref());
-    let meta = Meta {
-        store: reg.store(),
-        target: ConvertTarget::None,
-        endpoint_name: routed.endpoint_name.as_deref(),
-        endpoints: &def.endpoints,
-        model: &def.model,
-        device: dev,
-        options: &Payload::new(),
-        state,
-        message: &message,
-    };
+    let meta = Meta::new(def, dev, reg.store(), &EMPTY, state)
+        .for_set(&message)
+        .with_endpoint(routed.endpoint_name.as_deref());
     let value = message.get(&routed.key).cloned().unwrap_or(Json::Null);
     let r = reg.run_set(def, index, &routed.key, &value, &meta)?;
     Ok((r, routed))
