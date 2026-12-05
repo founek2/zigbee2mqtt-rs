@@ -5,8 +5,8 @@ use anyhow::{Result, bail};
 use serde_json::{Map, Value as Json, json};
 
 use super::value_converters::Converted;
-use crate::devices::Meta;
 use crate::devices::number::number_json;
+use crate::devices::{Fields, Meta, PayloadExt};
 use crate::js;
 
 /// `phaseVariant2WithPhase(phase)`: voltage (2), current (3), power (3), big endian.
@@ -99,8 +99,8 @@ pub(super) fn on_off_with_zeros(v: &Json, meta: &Meta) -> Converted {
         ]);
         "OFF"
     };
-    if meta.state.get("state").and_then(Json::as_str) != Some(result) {
-        extra.insert("countdown".into(), json!(0));
+    if meta.state.get_str("state") != Some(result) {
+        extra.set("countdown", 0);
     }
     Converted {
         value: json!(result),

@@ -8,7 +8,7 @@ use serde_json::{Value as Json, json};
 use super::settings::lumi_write;
 use crate::devices::converters::fz;
 use crate::devices::utils::get_from_lookup;
-use crate::devices::{FromZigbee, Payload, REPORT, SetImpl, SetResult, ToZigbee};
+use crate::devices::{FromZigbee, Payload, PayloadExt, REPORT, SetImpl, SetResult, ToZigbee};
 use crate::js;
 
 /// `(state key, attribute, lookup)`; `None` lookups are written / published as they are.
@@ -70,27 +70,27 @@ pub fn fz_smart_panel() -> FromZigbee {
             enum_key(&mut p, "theme", 0x0215);
             enum_key(&mut p, "screen_saver_style", 0x0214);
             if let Some(v) = get(0x0213) {
-                p.insert("standby_enabled".into(), json!(bit0(v)));
+                p.set("standby_enabled", json!(bit0(v)));
             }
             enum_key(&mut p, "beep_volume", 0x0212);
             if let Some(v) = get(0x0211) {
-                p.insert("lcd_brightness".into(), v.clone());
+                p.set("lcd_brightness", v.clone());
             }
             enum_key(&mut p, "available_switches", 0x022b);
             enum_key(&mut p, "font_size", 0x0217);
             enum_key(&mut p, "homepage", 0x0219);
             enum_key(&mut p, "language", 0x0210);
             if let Some(v) = get(0x0216) {
-                p.insert("standby_time".into(), v.clone());
+                p.set("standby_time", v.clone());
             }
             if let Some(v) = get(0x0218) {
-                p.insert("lcd_auto_brightness_enabled".into(), json!(bit0(v)));
+                p.set("lcd_auto_brightness_enabled", json!(bit0(v)));
             }
             if let Some(v) = get(0x0221) {
-                p.insert("screen_saver_enabled".into(), json!(js::truthy(v)));
+                p.set("screen_saver_enabled", json!(js::truthy(v)));
             }
             if let Some(v) = get(0x0222) {
-                p.insert("standby_lcd_brightness".into(), v.clone());
+                p.set("standby_lcd_brightness", v.clone());
             }
             for (n, attr) in [(1, 0x0223), (2, 0x0224), (3, 0x0225)] {
                 let Some(bytes) = get(attr).and_then(Json::as_array) else {

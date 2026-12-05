@@ -8,7 +8,7 @@ use crate::devices::REPORT;
 use crate::devices::command_types;
 use crate::devices::converters::{cached, fz, num};
 use crate::devices::exposes::presets;
-use crate::devices::{FromZigbee, Payload, number_json};
+use crate::devices::{Fields, FromZigbee, Payload, PayloadExt, number_json};
 use crate::js;
 
 pub fn fz_on_off() -> FromZigbee {
@@ -21,11 +21,8 @@ pub fn fz_on_off() -> FromZigbee {
             let state = if on_off == 1.0 { "ON" } else { "OFF" };
             let mut p = Payload::new();
             p.insert(meta.postfix("state", msg), json!(state));
-            if meta.options.get("state_action").and_then(Json::as_bool) == Some(true) {
-                p.insert(
-                    "action".into(),
-                    json!(meta.postfix(&state.to_lowercase(), msg)),
-                );
+            if meta.options.get_bool("state_action") == Some(true) {
+                p.set("action", json!(meta.postfix(&state.to_lowercase(), msg)));
             }
             Some(p)
         }),
@@ -236,20 +233,20 @@ pub fn fz_battery(
                 && let Some(v) = num(&msg.data, "batteryPercentageRemaining").filter(|v| *v < 255.0)
             {
                 let pct = if dont_divide_percentage { v } else { v / 2.0 };
-                p.insert(
-                    "battery".into(),
+                p.set(
+                    "battery",
                     number_json(crate::devices::precision_round(pct, 2)),
                 );
             }
             if let Some(v) = num(&msg.data, "batteryVoltage").filter(|v| *v < 255.0) {
-                p.insert("voltage".into(), number_json(v * 100.0));
+                p.set("voltage", number_json(v * 100.0));
                 if let Some(curve) = voltage_to_percentage {
-                    p.insert("battery".into(), json!(curve.percentage(v * 100.0)));
+                    p.set("battery", json!(curve.percentage(v * 100.0)));
                 }
             }
-            if let Some(v) = msg.data.get("batteryAlarmState").and_then(Json::as_u64) {
+            if let Some(v) = msg.data.get_u64("batteryAlarmState") {
                 let low = v & 0x0f != 0 || v & (0x0f << 10) != 0 || v & (0x0f << 20) != 0;
-                p.insert("battery_low".into(), json!(low));
+                p.set("battery_low", low);
             }
             Some(p)
         }),
@@ -393,11 +390,7 @@ pub(crate) fn pressure(msg: &crate::devices::ZclMessage, meta: &crate::devices::
             let scale = cached(meta, msg, "msPressureMeasurement", "scale").unwrap_or(f64::NAN);
             scaled / 10f64.powf(scale) / 100.0
         }
-        None => msg
-            .data
-            .get("measuredValue")
-            .and_then(Json::as_f64)
-            .unwrap_or(f64::NAN),
+        None => msg.data.get_f64("measuredValue").unwrap_or(f64::NAN),
     };
     Payload::from_iter([("pressure".into(), number_json(pressure))])
 }

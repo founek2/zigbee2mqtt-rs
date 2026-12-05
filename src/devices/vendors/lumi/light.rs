@@ -10,8 +10,8 @@ use super::settings::{lumi_read, lumi_write};
 use crate::devices::converters::fz;
 use crate::devices::exposes::{Expose, access};
 use crate::devices::{
-    Action, Extend, FromZigbee, GetImpl, MessageType, Payload, SetImpl, SetResult, ToZigbee,
-    ZclAction,
+    Action, Extend, Fields, FromZigbee, GetImpl, MessageType, Payload, SetImpl, SetResult,
+    ToZigbee, ZclAction,
 };
 use crate::js;
 
@@ -24,7 +24,7 @@ pub fn fz_bulb_interval() -> FromZigbee {
         vec![],
         Arc::new(|msg, _| {
             let data = msg.data.get("65281").filter(|v| js::truthy(v))?;
-            let on = data.get("100").and_then(Json::as_f64) == Some(1.0);
+            let on = data.get_f64("100") == Some(1.0);
             let mut p =
                 Payload::from_iter([("state".into(), json!(if on { "ON" } else { "OFF" }))]);
             for (key, name) in [("101", "brightness"), ("102", "color_temp")] {

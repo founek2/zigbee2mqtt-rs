@@ -9,7 +9,7 @@ use crate::devices::converters::{fz, read};
 use crate::devices::exposes::{access, presets};
 use crate::devices::extends::{ReportingConfig, expose_endpoints, setup_reporting};
 use crate::devices::{
-    Action, EndpointSelector, Extend, GetImpl, Payload, REPORT, Responder, ToZigbee,
+    Action, EndpointSelector, Extend, Fields, GetImpl, Payload, REPORT, Responder, ToZigbee,
 };
 
 /// `m.occupancy({reporting, reportingConfig, endpointNames})` (`pirConfig` / `ultrasonicConfig` /
@@ -53,7 +53,7 @@ pub fn occupancy(
         cluster: "msOccupancySensing".into(),
         types: REPORT.to_vec(),
         respond: RespondImpl::Native(Arc::new(move |msg, meta| {
-            let Some(occupancy) = msg.data.get("occupancy").and_then(Json::as_u64) else {
+            let Some(occupancy) = msg.data.get_u64("occupancy") else {
                 return vec![];
             };
             if p2(msg, meta).is_none() {

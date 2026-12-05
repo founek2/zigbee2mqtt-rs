@@ -13,7 +13,8 @@ use crate::devices::exposes::{Expose, access};
 use crate::devices::light::{Color, Xy, color_temp_range, map_number_range, sync_color_state};
 use crate::devices::utils::to_number;
 use crate::devices::{
-    Action, GetImpl, Meta, NativeSet, Payload, SetImpl, SetMeta, SetResult, ToZigbee, number_json,
+    Action, Fields, GetImpl, Meta, NativeSet, Payload, PayloadExt, SetImpl, SetMeta, SetResult,
+    ToZigbee, number_json,
 };
 
 /// Keys sent atomically with `hue_native_control`
@@ -83,8 +84,7 @@ fn v8_sort<T: Clone>(v: &mut [T], compare: impl Fn(&T, &T) -> i32) {
 /// brightness first when turning off, last otherwise.
 pub fn delegation_order(message: &Payload) -> Vec<(String, Json)> {
     let off = message
-        .get("state")
-        .and_then(Json::as_str)
+        .get_str("state")
         .is_some_and(|s| s.eq_ignore_ascii_case("off"));
     let sorter = if off { 1 } else { -1 };
     let mut entries: Vec<(String, Json)> = message
@@ -171,16 +171,16 @@ fn color_mirek(message: &Payload, set: &SetMeta) -> Option<f64> {
 /// The Philips2 data of the native path and the state it publishes.
 fn native_data(message: &Payload, set: &SetMeta) -> Result<(Philips2Data, Payload)> {
     let (mut d, mut state) = (Philips2Data::default(), Payload::new());
-    if let Some(s) = message.get("state").and_then(Json::as_str) {
+    if let Some(s) = message.get_str("state") {
         let s = s.to_lowercase();
         if matches!(s.as_str(), "on" | "off" | "toggle") {
             let on = if s == "toggle" {
-                set.meta.state.get("state").and_then(Json::as_str) != Some("ON")
+                set.meta.state.get_str("state") != Some("ON")
             } else {
                 s == "on"
             };
             d.on_off = Some(on);
-            state.insert("state".into(), json!(if on { "ON" } else { "OFF" }));
+            state.set("state", json!(if on { "ON" } else { "OFF" }));
         }
     }
     if let Some(b) = given(message, "brightness") {
@@ -190,20 +190,20 @@ fn native_data(message: &Payload, set: &SetMeta) -> Result<(Philips2Data, Payloa
         d.brightness = Some(clamp(b, 1.0, 254.0));
     }
     if let Some(b) = d.brightness {
-        state.insert("brightness".into(), number_json(b));
+        state.set("brightness", number_json(b));
     }
     if let Some(c) = given(message, "color") {
         let xy = color_xy(c)?;
         d.color_xy = Some(xy);
-        state.insert("color_mode".into(), json!("xy"));
-        state.insert("color".into(), json!({"x": xy.0, "y": xy.1}));
+        state.set("color_mode", "xy");
+        state.set("color", json!({"x": xy.0, "y": xy.1}));
     }
     if given(message, "color_temp").is_some() || given(message, "color_temp_percent").is_some() {
         let mirek = color_mirek(message, set);
         d.color_mirek = mirek;
-        state.insert("color_mode".into(), json!("color_temp"));
+        state.set("color_mode", "color_temp");
         if let Some(m) = mirek {
-            state.insert("color_temp".into(), number_json(m));
+            state.set("color_temp", number_json(m));
         }
     }
     let fade = |t: f64| crate::js::math_round(t * 10.0);
@@ -227,7 +227,7 @@ fn native_data(message: &Payload, set: &SetMeta) -> Result<(Philips2Data, Payloa
     if let Some(style) = given(message, "gradient_style")
         && codec::gradient_style(&crate::js::string(style)).is_some()
     {
-        state.insert("gradient_style".into(), style.clone());
+        state.set("gradient_style", style.clone());
     }
     native_effects(message, &set.meta, &mut d, &mut state)?;
     Ok((d, state))
@@ -242,30 +242,29 @@ fn native_effects(
 ) -> Result<()> {
     let active = meta
         .state
-        .get("effect")
-        .and_then(Json::as_str)
+        .get_str("effect")
         .filter(|e| *e != "none")
         .and_then(|e| Some((e, codec::effect_type(e)?)));
     if (d.color_xy.is_some() || d.color_mirek.is_some()) && !message.contains_key("effect") {
-        let update = meta.options.get("effect_color_mode").and_then(Json::as_str) == Some("update");
+        let update = meta.options.get_str("effect_color_mode") == Some("update");
         match active {
             Some((name, t)) if update => {
                 d.effect_type = Some(t);
-                state.insert("effect".into(), json!(name));
+                state.set("effect", name);
             }
             _ => {
-                state.insert("effect".into(), json!("none"));
+                state.set("effect", "none");
             }
         }
     }
     if let Some(c) = given(message, "effect_color") {
         let xy = color_xy(c)?;
         d.color_xy = Some(xy);
-        state.insert("color_mode".into(), json!("xy"));
-        state.insert("color".into(), json!({"x": xy.0, "y": xy.1}));
+        state.set("color_mode", "xy");
+        state.set("color", json!({"x": xy.0, "y": xy.1}));
         if let Some((name, t)) = active {
             d.effect_type = Some(t);
-            state.insert("effect".into(), json!(name));
+            state.set("effect", name);
         }
     }
     Ok(())
@@ -329,7 +328,7 @@ fn philips_set(inner: &Inner, key: &str, value: &Json, set: &SetMeta) -> Result<
             ..Default::default()
         };
         actions.push(multi_color(codec::encode(&only)));
-        state.insert("brightness".into(), number_json(b));
+        state.set("brightness", number_json(b));
     }
     if d.effect_type.is_some() {
         actions.push(Action::Delayed {

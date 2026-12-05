@@ -12,7 +12,8 @@ use super::value_converters::{DpValue, ValueConverter};
 use super::{CLUSTER, dp_type, tuya_command};
 use crate::devices::converters::{fz, msg_processed};
 use crate::devices::{
-    Action, Extend, Meta, Payload, SetImpl, SetMeta, SetResult, ToZigbee, ZclMessage, command_types,
+    Action, Extend, Meta, Payload, PayloadExt, SetImpl, SetMeta, SetResult, ToZigbee, ZclMessage,
+    command_types,
 };
 use crate::js;
 use crate::protocol::zcl::specific::TuyaDatapointValue;
@@ -36,8 +37,8 @@ pub fn parse_datapoints(payload: &[u8]) -> serde_json::Map<String, Json> {
         values.push(json!({"dp": rest[0], "datatype": rest[1], "data": bytes}));
         rest = &rest[4 + len..];
     }
-    data.insert("seq".into(), json!(seq));
-    data.insert("dpValues".into(), Json::Array(values));
+    data.set("seq", seq);
+    data.set("dpValues", Json::Array(values));
     data
 }
 

@@ -9,11 +9,11 @@ use super::decoders::{
 };
 use super::thermostat_values::{ModeMap, schedule_from, schedule_to, system_mode_and_preset_from};
 use super::thresholds::Thresholds;
-use crate::devices::Meta;
 use crate::devices::extends::invert_cover;
 use crate::devices::light::map_number_range;
 use crate::devices::number::number_json;
 use crate::devices::utils::get_from_lookup;
+use crate::devices::{Fields, Meta};
 use crate::js;
 
 /// A converted state value, as the type decides how `tuya.tz.datapoints` sends it.
@@ -551,13 +551,11 @@ fn command_to(kind: CommandKind, v: &Json, meta: &Meta) -> Result<Option<DpValue
         CommandKind::Refresh => Some(DpValue::Bool(v.as_str() == Some("refresh"))),
         CommandKind::AutoAdjustment => Some(DpValue::Bool(v.as_str() == Some("START"))),
         CommandKind::EnergyBalanceAdd => Some(DpValue::Number(js::number(v) * 100.0)),
-        CommandKind::SwitchStates => {
-            match (v.as_str(), meta.state.get("state").and_then(Json::as_str)) {
-                (Some("SWITCH"), Some("ON")) => Some(DpValue::Bool(false)),
-                (Some("SWITCH"), Some("OFF")) => Some(DpValue::Bool(true)),
-                _ => None,
-            }
-        }
+        CommandKind::SwitchStates => match (v.as_str(), meta.state.get_str("state")) {
+            (Some("SWITCH"), Some("ON")) => Some(DpValue::Bool(false)),
+            (Some("SWITCH"), Some("OFF")) => Some(DpValue::Bool(true)),
+            _ => None,
+        },
     })
 }
 

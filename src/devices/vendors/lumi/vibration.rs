@@ -9,8 +9,8 @@ use crate::devices::converters::{clear_after, fz, option_number};
 use crate::devices::exposes::{Expose, presets};
 use crate::devices::utils::{assert_number, calibrate_and_precision_round, get_from_lookup};
 use crate::devices::{
-    Action, Extend, MessageType, Meta, Payload, RespondImpl, Responder, SetImpl, SetResult,
-    ToZigbee, ZclAction, number_json,
+    Action, Extend, MessageType, Meta, Payload, PayloadExt, RespondImpl, Responder, SetImpl,
+    SetResult, ToZigbee, ZclAction, number_json,
 };
 use crate::js;
 
@@ -49,24 +49,15 @@ fn axes(raw: &Json, meta: &Meta, p: &mut Payload) -> anyhow::Result<()> {
         calibrate(axis(1), "y")?,
         calibrate(axis(2), "z")?,
     );
-    p.insert("x_axis".into(), number_json(x));
-    p.insert("y_axis".into(), number_json(y));
-    p.insert("z_axis".into(), number_json(z));
-    p.insert(
-        "angle_x".into(),
-        degrees((x / (y * y + z * z).sqrt()).atan()),
-    );
-    p.insert(
-        "angle_y".into(),
-        degrees((y / (x * x + z * z).sqrt()).atan()),
-    );
-    p.insert(
-        "angle_z".into(),
-        degrees((z / (x * x + y * y).sqrt()).atan()),
-    );
+    p.set("x_axis", number_json(x));
+    p.set("y_axis", number_json(y));
+    p.set("z_axis", number_json(z));
+    p.set("angle_x", degrees((x / (y * y + z * z).sqrt()).atan()));
+    p.set("angle_y", degrees((y / (x * x + z * z).sqrt()).atan()));
+    p.set("angle_z", degrees((z / (x * x + y * y).sqrt()).atan()));
     let r = (x * x + y * y + z * z).sqrt();
-    p.insert("angle_x_absolute".into(), degrees((x / r).acos()));
-    p.insert("angle_y_absolute".into(), degrees((y / r).acos()));
+    p.set("angle_x_absolute", degrees((x / r).acos()));
+    p.set("angle_y_absolute", degrees((y / r).acos()));
     Ok(())
 }
 
@@ -80,22 +71,19 @@ fn convert(data: &Payload, meta: &Meta) -> Payload {
             _ => None,
         };
         if let Some(action) = action {
-            p.insert("action".into(), json!(action));
+            p.set("action", action);
         }
         if action == Some("vibration") {
-            p.insert("vibration".into(), json!(true));
+            p.set("vibration", true);
         }
     }
     if let Some(v) = truthy(data, "1283") {
-        p.insert("angle".into(), v.clone());
+        p.set("angle", v.clone());
     }
     if let Some(v) = truthy(data, "1285") {
         // only the first 2 bytes are relevant, byte order swapped
         let d = js::to_int32(js::number(v)) >> 8;
-        p.insert(
-            "strength".into(),
-            json!(((d & 0xff) << 8) | ((d >> 8) & 0xff)),
-        );
+        p.set("strength", json!(((d & 0xff) << 8) | ((d >> 8) & 0xff)));
     }
     if let Some(v) = truthy(data, "1288") {
         // herdsman throws, so nothing of the axes is published

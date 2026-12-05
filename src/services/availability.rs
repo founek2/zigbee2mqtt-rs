@@ -24,7 +24,7 @@ use super::DeviceIo;
 use crate::bus::Bus;
 use crate::config::AvailabilitySettings;
 use crate::database::DeviceRecord;
-use crate::devices::{Action, ZclAction};
+use crate::devices::{Action, Fields, ZclAction};
 use crate::herdsman::{Controller, ControllerEvent, GroupInfo};
 use crate::types::DeviceType;
 use crate::util::now_ms;
@@ -502,8 +502,7 @@ impl<C: DeviceIo> Availability<C> {
         let name = self.io.friendly_name(ieee);
         tracing::debug!("Retrieving state of '{name}' after reconnect");
         for (keys, only_when_on) in RETRIEVE_ON_RECONNECT {
-            if only_when_on && self.io.state(ieee).get("state").and_then(Json::as_str) != Some("ON")
-            {
+            if only_when_on && self.io.state(ieee).get_str("state") != Some("ON") {
                 continue;
             }
             // the first converter handling one of the keys, `convertGet` with the first key

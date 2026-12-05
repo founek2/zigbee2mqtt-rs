@@ -9,7 +9,8 @@ use crate::devices::converters::{cluster_command, fz, on_off_command, read, writ
 use crate::devices::utils::assert_string;
 use crate::devices::utils::{get_from_lookup, table};
 use crate::devices::{
-    Action, FromZigbee, GetImpl, Payload, REPORT, SetImpl, SetMeta, SetResult, ToZigbee, ZclAction,
+    Action, Fields, FromZigbee, GetImpl, Payload, PayloadExt, REPORT, SetImpl, SetMeta, SetResult,
+    ToZigbee, ZclAction,
 };
 use crate::js;
 use crate::protocol::zcl::dt;
@@ -242,11 +243,7 @@ pub(super) fn tz_on_off_countdown() -> ToZigbee {
 }
 
 fn on_off_countdown_set(set: &SetMeta) -> Result<SetResult> {
-    let state = set
-        .message
-        .get("state")
-        .and_then(Json::as_str)
-        .map(str::to_lowercase);
+    let state = set.message.get_str("state").map(str::to_lowercase);
     let countdown = set.message.get("countdown").filter(|c| !c.is_null());
     let countdown = match countdown {
         None => None,
@@ -287,16 +284,13 @@ fn on_off_countdown_set(set: &SetMeta) -> Result<SetResult> {
                 .and_then(Json::as_str)
                 .filter(|s| !s.is_empty())
             {
-                state_out.insert(
-                    "state".into(),
-                    json!(if current == "OFF" { "ON" } else { "OFF" }),
-                );
+                state_out.set("state", json!(if current == "OFF" { "ON" } else { "OFF" }));
             }
         } else {
-            state_out.insert("state".into(), json!(state.to_uppercase()));
+            state_out.set("state", json!(state.to_uppercase()));
         }
         // setting the state cancels a running countdown
-        state_out.insert("countdown".into(), json!(0));
+        state_out.set("countdown", 0);
     }
     if let Some(c) = countdown {
         // offwaittime should be the same as ontime according to Tuya
@@ -306,7 +300,7 @@ fn on_off_countdown_set(set: &SetMeta) -> Result<SetResult> {
             offwaittime: c,
         }));
         if state_out.contains_key("state") {
-            state_out.insert("countdown".into(), json!(c));
+            state_out.set("countdown", c);
         }
     }
     Ok(SetResult {

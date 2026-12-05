@@ -10,8 +10,8 @@ use serde_json::{Map, Value as Json, json};
 use crate::devices::RespondImpl;
 use crate::devices::exposes::{Expose, access};
 use crate::devices::{
-    Action, Extend, MessageType, Payload, Responder, SetImpl, SetMeta, SetResult, ToZigbee,
-    number_json,
+    Action, Extend, Fields, MessageType, Payload, PayloadExt, Responder, SetImpl, SetMeta,
+    SetResult, ToZigbee, number_json,
 };
 
 use crate::devices::utils::assert_object;
@@ -92,8 +92,8 @@ fn attach_time_range(
                 (start, start + 3_600)
             };
             let mut r = record.clone();
-            r.insert("start".into(), fmt(start));
-            r.insert("end".into(), fmt(end));
+            r.set("start", fmt(start));
+            r.set("end", fmt(end));
             r
         })
         .collect()
@@ -396,10 +396,7 @@ fn read_all_expose(with_cost: bool) -> Expose {
 /// `read_electricity_records`: records of a type between two times.
 fn read_records_set(key: &str, value: &Json, set: &SetMeta, with_cost: bool) -> Result<SetResult> {
     let payload = assert_object(value, Some(key))?;
-    let kind = payload
-        .get("type")
-        .and_then(Json::as_str)
-        .unwrap_or_default();
+    let kind = payload.get_str("type").unwrap_or_default();
     let Some(sub) = RECORD_TYPES.iter().position(|t| *t == kind) else {
         bail!(
             "Invalid {key}.type, expected one of: {}",
@@ -441,10 +438,7 @@ fn read_records_set(key: &str, value: &Json, set: &SetMeta, with_cost: bool) -> 
 /// `read_all_electricity_records`: one page of the full hour / day history.
 fn read_all_set(key: &str, value: &Json, set: &SetMeta, with_cost: bool) -> Result<SetResult> {
     let payload = assert_object(value, Some(key))?;
-    let kind = payload
-        .get("type")
-        .and_then(Json::as_str)
-        .unwrap_or_default();
+    let kind = payload.get_str("type").unwrap_or_default();
     let sub: u8 = match kind {
         "hour" => 0,
         "day" => 1,
@@ -452,8 +446,7 @@ fn read_all_set(key: &str, value: &Json, set: &SetMeta, with_cost: bool) -> Resu
     };
     let flag = electrical_flag(key, payload, with_cost)?;
     let page = payload
-        .get("page")
-        .and_then(Json::as_f64)
+        .get_f64("page")
         .filter(|p| p.fract() == 0.0 && (0.0..=65535.0).contains(p))
         .ok_or_else(|| anyhow!("Invalid {key}.page, expected integer between 0 and 65535"))?;
     #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
@@ -520,16 +513,16 @@ fn parse_record_packet(kind: &str, sub: u8, data: &[u8]) -> Option<RecordPacket>
         while index + record_len <= end {
             let mut record = Map::new();
             if energy {
-                record.insert("energy".into(), json!(u32_le(data, index)));
+                record.set("energy", json!(u32_le(data, index)));
                 index += 4;
             }
             if reverse {
-                record.insert("reverse_energy".into(), json!(u32_le(data, index)));
+                record.set("reverse_energy", json!(u32_le(data, index)));
                 index += 4;
             }
             if cost {
                 let v = f64::from(u32_le(data, index)) / 100.0;
-                record.insert("cost".into(), number_json(v));
+                record.set("cost", number_json(v));
                 index += 4;
             }
             records.push(record);

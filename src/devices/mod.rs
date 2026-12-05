@@ -15,6 +15,7 @@ pub mod generate;
 mod light;
 mod model;
 mod number;
+mod payload;
 pub mod print;
 mod registry;
 mod script;
@@ -32,6 +33,7 @@ pub use action::{
 pub use definition::{
     Definition, DefinitionBody, Fingerprint, FingerprintEndpoint, OtaExtraMetas, Source, WhiteLabel,
 };
+pub use payload::{Fields, PayloadExt};
 
 pub use model::{
     ConvertTarget, DefinitionFlags, DeviceEvent, DynamicExposes, EndpointNames, EventHook, Extend,

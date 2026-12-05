@@ -11,7 +11,8 @@ use crate::devices::converters::fz;
 use crate::devices::exposes::{Expose, access};
 use crate::devices::utils::assert_object;
 use crate::devices::{
-    Action, Extend, MessageType, Meta, Payload, SetImpl, SetMeta, SetResult, ToZigbee, ZclAction,
+    Action, Extend, Fields, MessageType, Meta, Payload, PayloadExt, SetImpl, SetMeta, SetResult,
+    ToZigbee, ZclAction,
 };
 use crate::js;
 
@@ -216,40 +217,34 @@ fn parse_report(has_flow_meter: bool, p: &[u8], device: &DeviceRecord) -> Option
         )
     };
     let mut plan = Map::new();
-    plan.insert("plan_index".into(), json!(p[0]));
-    plan.insert("enable_state".into(), json!(p[1] == 1));
+    plan.set("plan_index", json!(p[0]));
+    plan.set("enable_state", json!(p[1] == 1));
     // an unknown mode is `undefined`: left out of the published JSON
     if let Some(m) = LOOP_MODES.get(usize::from(loop_mode)) {
-        plan.insert("loop_type_mode".into(), json!(m));
+        plan.set("loop_type_mode", json!(m));
     }
-    plan.insert(
-        "loop_type_interval_days".into(),
+    plan.set(
+        "loop_type_interval_days",
         json!(if loop_mode == 2 { loop_value } else { 0 }),
     );
-    plan.insert(
-        "loop_type_week_days".into(),
+    plan.set(
+        "loop_type_week_days",
         week_days(if loop_mode == 3 { loop_value } else { 0 }),
     );
-    plan.insert("enable_date".into(), json!(enable_date));
-    plan.insert("start_time".into(), json!(start_time));
-    plan.insert(
-        "irrigation_mode".into(),
-        json!(mode_name(has_flow_meter, p[8])),
-    );
-    plan.insert("irrigation_total_duration".into(), json!(be16(13)));
-    plan.insert("irrigation_duration".into(), json!(be16(15)));
-    plan.insert("interval_duration".into(), json!(be16(17)));
+    plan.set("enable_date", enable_date);
+    plan.set("start_time", start_time);
+    plan.set("irrigation_mode", json!(mode_name(has_flow_meter, p[8])));
+    plan.set("irrigation_total_duration", json!(be16(13)));
+    plan.set("irrigation_duration", json!(be16(15)));
+    plan.set("interval_duration", json!(be16(17)));
     if has_flow_meter {
         if let Some(unit) = amount_unit(p[19], Some(device)) {
-            plan.insert("irrigation_amount_unit".into(), json!(unit));
+            plan.set("irrigation_amount_unit", unit);
         }
-        plan.insert("irrigation_amount".into(), json!(be16(20)));
-        plan.insert("fail_safe".into(), json!(be16(22)));
+        plan.set("irrigation_amount", json!(be16(20)));
+        plan.set("fail_safe", json!(be16(22)));
     }
-    plan.insert(
-        "create_datetime".into(),
-        json!(format_utc(be32(24), offset)),
-    );
+    plan.set("create_datetime", json!(format_utc(be32(24), offset)));
     Some(Json::Object(plan))
 }
 
@@ -322,8 +317,7 @@ fn encode(has_flow_meter: bool, v: &Map<String, Json>, meta: &Meta) -> Option<Ve
     let mut p = vec![u8::try_from(int(v, "plan_index", 0.0, 0.0, 5.0)?).ok()?];
     p.push(u8::from(v.get("enable_state").is_some_and(js::truthy)));
     let loop_mode = v
-        .get("loop_type_mode")
-        .and_then(Json::as_str)
+        .get_str("loop_type_mode")
         .and_then(|m| LOOP_MODES.iter().position(|l| *l == m))
         .unwrap_or(0);
     let loop_value = match loop_mode {
@@ -341,7 +335,7 @@ fn encode(has_flow_meter: bool, v: &Map<String, Json>, meta: &Meta) -> Option<Ve
     };
     p.extend([u8::try_from(loop_mode).ok()?, loop_value]);
     p.extend(enable_date(v.get("enable_date"))?.to_be_bytes());
-    let mode = v.get("irrigation_mode").and_then(Json::as_str);
+    let mode = v.get_str("irrigation_mode");
     let mode = match (has_flow_meter, mode) {
         (true, m) => MODES.iter().position(|x| Some(*x) == m).unwrap_or(0),
         (false, Some("duration_with_interval")) => 2,
@@ -383,11 +377,7 @@ fn encode(has_flow_meter: bool, v: &Map<String, Json>, meta: &Meta) -> Option<Ve
         10
     }));
     const INVALID: &str = "irrigation_plan_settings invalid create_datetime, expected ISO 8601 datetime with timezone offset (Z or ±HH:mm).";
-    let Some(created) = v
-        .get("create_datetime")
-        .and_then(Json::as_str)
-        .and_then(parse_iso_with_offset)
-    else {
+    let Some(created) = v.get_str("create_datetime").and_then(parse_iso_with_offset) else {
         tracing::error!("{INVALID}");
         return None;
     };

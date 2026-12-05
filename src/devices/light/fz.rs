@@ -7,7 +7,7 @@ use serde_json::{Map, Value as Json, json};
 use super::color::{cached_color_temp_range, map_number_range, sync_color_state};
 use crate::devices::REPORT;
 use crate::devices::exposes::{Expose, presets};
-use crate::devices::{FromZigbee, FzImpl, Meta, Payload, number_json};
+use crate::devices::{FromZigbee, FzImpl, Meta, Payload, PayloadExt, number_json};
 
 pub(crate) fn fz_native(
     cluster: &str,
@@ -50,10 +50,10 @@ pub(crate) fn fz_color_colortemp() -> FromZigbee {
             let n = |k: &str| d.get(k).and_then(Json::as_f64);
             let mut result = Payload::new();
             if let Some(v) = d.get("colorTemperature") {
-                result.insert("color_temp".into(), v.clone());
+                result.set("color_temp", v.clone());
             }
             if let Some(v) = d.get("startUpColorTemperature") {
-                result.insert("color_temp_startup".into(), v.clone());
+                result.set("color_temp_startup", v.clone());
             }
             if let Some(v) = d.get("colorMode") {
                 let mode = match v.as_u64() {
@@ -62,7 +62,7 @@ pub(crate) fn fz_color_colortemp() -> FromZigbee {
                     Some(2) => json!("color_temp"),
                     _ => v.clone(),
                 };
-                result.insert("color_mode".into(), mode);
+                result.set("color_mode", mode);
             }
             if [
                 "currentX",
@@ -76,40 +76,40 @@ pub(crate) fn fz_color_colortemp() -> FromZigbee {
             {
                 let mut c = Map::new();
                 if let Some(x) = n("currentX") {
-                    c.insert(
-                        "x".into(),
+                    c.set(
+                        "x",
                         number_json(map_number_range(x, 0.0, 65535.0, 0.0, 1.0, 4)),
                     );
                 }
                 if let Some(y) = n("currentY") {
-                    c.insert(
-                        "y".into(),
+                    c.set(
+                        "y",
                         number_json(map_number_range(y, 0.0, 65535.0, 0.0, 1.0, 4)),
                     );
                 }
                 if let Some(s) = n("currentSaturation") {
-                    c.insert(
-                        "saturation".into(),
+                    c.set(
+                        "saturation",
                         number_json(map_number_range(s, 0.0, 254.0, 0.0, 100.0, 0)),
                     );
                 }
                 if let Some(h) = n("currentHue") {
-                    c.insert(
-                        "hue".into(),
+                    c.set(
+                        "hue",
                         number_json(map_number_range(h, 0.0, 254.0, 0.0, 360.0, 0)),
                     );
                 }
                 if let Some(h) = n("enhancedCurrentHue") {
-                    c.insert(
-                        "hue".into(),
+                    c.set(
+                        "hue",
                         number_json(map_number_range(h, 0.0, 65535.0, 0.0, 360.0, 1)),
                     );
                 }
-                result.insert("color".into(), Json::Object(c));
+                result.set("color", Json::Object(c));
             }
             if let Some(o) = n("options") {
-                result.insert(
-                    "color_options".into(),
+                result.set(
+                    "color_options",
                     json!({"execute_if_off": (o as u64) & 1 > 0}),
                 );
             }

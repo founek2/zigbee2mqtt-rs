@@ -8,7 +8,8 @@ use serde_json::{Value as Json, json};
 
 use crate::devices::converters::{fz, read, write};
 use crate::devices::{
-    Action, FromZigbee, GetImpl, Payload, REPORT, SetImpl, SetResult, ToZigbee, number_json,
+    Action, FromZigbee, GetImpl, Payload, PayloadExt, REPORT, SetImpl, SetResult, ToZigbee,
+    number_json,
 };
 use crate::js;
 
@@ -23,7 +24,7 @@ pub fn fz_level_config() -> FromZigbee {
             let number = |k: &str| d.get(k).map(js::number);
             let mut c = Payload::new();
             if let Some(v) = number("onOffTransitionTime") {
-                c.insert("on_off_transition_time".into(), number_json(v / 10.0));
+                c.set("on_off_transition_time", number_json(v / 10.0));
             }
             for (attribute, key) in [
                 ("onTransitionTime", "on_transition_time"),
@@ -39,13 +40,13 @@ pub fn fz_level_config() -> FromZigbee {
                 } else {
                     preset(v, 255.0, "previous", v)
                 };
-                c.insert("current_level_startup".into(), value);
+                c.set("current_level_startup", value);
             }
             if let Some(v) = number("onLevel") {
-                c.insert("on_level".into(), preset(v, 255.0, "previous", v));
+                c.set("on_level", preset(v, 255.0, "previous", v));
             }
             if let Some(v) = number("options") {
-                c.insert("execute_if_off".into(), json!(js::to_uint32(v) & 1 != 0));
+                c.set("execute_if_off", json!(js::to_uint32(v) & 1 != 0));
             }
             (!c.is_empty())
                 .then(|| Payload::from_iter([(meta.postfix("level_config", msg), Json::Object(c))]))

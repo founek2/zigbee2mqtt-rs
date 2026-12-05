@@ -8,7 +8,7 @@ use serde_json::{Map, Value as Json, json};
 use anyhow::Result;
 
 use crate::devices::exposes::{Expose, access};
-use crate::devices::{Action, Extend, Payload, SetImpl, SetResult, ToZigbee};
+use crate::devices::{Action, Extend, Payload, PayloadExt, SetImpl, SetResult, ToZigbee};
 
 use super::{presence, write};
 use crate::devices::vendors::shelly::inputs::{switch_mode_exposes, tz_switch_mode};
@@ -19,10 +19,10 @@ use crate::devices::vendors::shelly::{RPC_CHUNK, RPC_CLUSTER};
 /// `data` in 40 character chunks). The firmware cannot answer over Zigbee, so it is send only.
 pub fn rpc_send(method: &str, params: &Json) -> Vec<Action> {
     let mut command = Map::new();
-    command.insert("id".into(), json!(1));
-    command.insert("method".into(), json!(method));
+    command.set("id", 1);
+    command.set("method", method);
     if !params.is_null() {
-        command.insert("params".into(), params.clone());
+        command.set("params", params.clone());
     }
     let message = Json::Object(command).to_string();
     // JavaScript string length / substring work on UTF-16 code units

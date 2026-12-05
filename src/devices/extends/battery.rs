@@ -2,13 +2,13 @@
 
 use std::sync::Arc;
 
-use serde_json::{Value as Json, json};
+use serde_json::json;
 
 use crate::devices::REPORT;
 use crate::devices::converters::{fz, num, read};
 use crate::devices::exposes::{Expose, access};
 use crate::devices::extends::{ReportingConfig, setup_reporting};
-use crate::devices::{Action, Extend, GetImpl, Payload, ToZigbee, number_json};
+use crate::devices::{Action, Extend, Fields, GetImpl, Payload, PayloadExt, ToZigbee, number_json};
 
 #[derive(Clone, Debug)]
 pub struct BatteryArgs {
@@ -83,8 +83,8 @@ pub fn battery(args: BatteryArgs) -> Extend {
             let mut p = Payload::new();
             if let Some(v) = num(&msg.data, "batteryPercentageRemaining").filter(|v| *v < 255.0) {
                 let pct = if a.dont_divide_percentage { v } else { v / 2.0 };
-                p.insert(
-                    "battery".into(),
+                p.set(
+                    "battery",
                     number_json(crate::devices::precision_round(pct, 2)),
                 );
             }
@@ -92,19 +92,19 @@ pub fn battery(args: BatteryArgs) -> Extend {
                 // deprecated: mV, should be V
                 let voltage = a.voltage.then_some(v * 100.0);
                 if let Some(mv) = voltage {
-                    p.insert("voltage".into(), number_json(mv));
+                    p.set("voltage", number_json(mv));
                 }
                 if let Some(curve) = a.voltage_to_percentage {
                     // `batteryVoltageToPercentage(undefined, ..)` without the voltage expose
                     let pct = curve.percentage(voltage.unwrap_or(f64::NAN));
-                    p.insert("battery".into(), json!(pct));
+                    p.set("battery", pct);
                 }
             }
-            if let Some(v) = msg.data.get("batteryAlarmState").and_then(Json::as_u64)
+            if let Some(v) = msg.data.get_u64("batteryAlarmState")
                 && a.low_status
             {
                 let low = v & 0x0f != 0 || v & (0x0f << 10) != 0 || v & (0x0f << 20) != 0;
-                p.insert("battery_low".into(), json!(low));
+                p.set("battery_low", low);
             }
             Some(p)
         }),

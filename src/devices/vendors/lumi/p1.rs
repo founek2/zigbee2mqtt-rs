@@ -11,7 +11,8 @@ use crate::devices::converters::{VoltageToPercentage, fz, msg_processed, num};
 use crate::devices::exposes::{Expose, access, presets};
 use crate::devices::utils::{assert_string, get_from_lookup, get_from_lookup_by_value, table};
 use crate::devices::{
-    Extend, GetImpl, MessageType, Payload, REPORT, SetImpl, SetResult, ToZigbee, number_json,
+    Extend, GetImpl, MessageType, Payload, PayloadExt, REPORT, SetImpl, SetResult, ToZigbee,
+    number_json,
 };
 
 /// `lumiP1Battery`'s `meta.battery.voltageToPercentage`
@@ -47,9 +48,9 @@ pub fn p1_battery() -> Extend {
             let mut p = Payload::new();
             if let Some(v) = num(&msg.data, "batteryVoltage").filter(|v| *v < 255.0) {
                 let voltage = v * 100.0;
-                p.insert("voltage".into(), number_json(voltage));
+                p.set("voltage", number_json(voltage));
                 let curve = option_voltage_range(meta).unwrap_or(P1_BATTERY);
-                p.insert("battery".into(), json!(curve.percentage(voltage)));
+                p.set("battery", json!(curve.percentage(voltage)));
             }
             Some(p)
         }),

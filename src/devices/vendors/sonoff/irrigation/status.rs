@@ -8,7 +8,9 @@ use serde_json::{Map, Value as Json, json};
 use crate::database::DeviceRecord;
 use crate::devices::converters::fz;
 use crate::devices::exposes::{Expose, access};
-use crate::devices::{Action, Extend, GetImpl, Payload, REPORT, ToZigbee, ZclAction, number_json};
+use crate::devices::{
+    Action, Extend, GetImpl, Payload, PayloadExt, REPORT, ToZigbee, ZclAction, number_json,
+};
 use crate::js;
 use crate::util::local_utc_offset_secs;
 
@@ -128,19 +130,16 @@ fn parse(has_flow_meter: bool, a: &[u8], device: &DeviceRecord) -> Option<(Json,
         "duration"
     };
     let mut s = Map::new();
-    s.insert(
-        "schedule_status".into(),
-        json!(STATUSES[usize::from(status)]),
-    );
-    s.insert("schedule_index".into(), json!(index));
+    s.set("schedule_status", json!(STATUSES[usize::from(status)]));
+    s.set("schedule_index", index);
     if let Some(t) = ["automatic", "manual"].get(usize::from(a[2])) {
-        s.insert("schedule_type".into(), json!(t));
+        s.set("schedule_type", json!(t));
     }
-    s.insert("irrigation_mode".into(), json!(mode));
-    s.insert("start_time".into(), time(4));
-    s.insert("expected_end_time".into(), time(8));
-    s.insert(
-        "actual_end_time".into(),
+    s.set("irrigation_mode", mode);
+    s.set("start_time", time(4));
+    s.set("expected_end_time", time(8));
+    s.set(
+        "actual_end_time",
         if starting { Json::Null } else { time(12) },
     );
     let unit_at = if starting { 12 } else { 16 };
@@ -149,14 +148,11 @@ fn parse(has_flow_meter: bool, a: &[u8], device: &DeviceRecord) -> Option<(Json,
     let mut session = None;
     if has_flow_meter {
         if let Some(unit) = unit {
-            s.insert("irrigation_amount_unit".into(), json!(unit));
+            s.set("irrigation_amount_unit", unit);
         }
-        s.insert(
-            "expected_irrigation_amount".into(),
-            json!(be16(unit_at + 1)),
-        );
-        s.insert(
-            "actual_irrigation_amount".into(),
+        s.set("expected_irrigation_amount", json!(be16(unit_at + 1)));
+        s.set(
+            "actual_irrigation_amount",
             actual.map_or(Json::Null, |v| json!(v)),
         );
         session = Some(match (actual, unit) {

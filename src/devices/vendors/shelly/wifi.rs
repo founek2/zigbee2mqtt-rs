@@ -6,7 +6,7 @@ use serde_json::{Map, Value as Json, json};
 
 use crate::devices::converters::fz;
 use crate::devices::exposes::{Expose, access};
-use crate::devices::{Extend, GetImpl, Payload, SetImpl, SetResult, ToZigbee};
+use crate::devices::{Extend, Fields, GetImpl, Payload, PayloadExt, SetImpl, SetResult, ToZigbee};
 
 use super::write;
 use crate::devices::REPORT;
@@ -77,28 +77,23 @@ pub fn wifi_setup() -> Extend {
             let mut state = Payload::new();
             let mut wifi = Map::new();
             if let Some(v) = d.get("status") {
-                state.insert("wifi_status".into(), v.clone());
+                state.set("wifi_status", v.clone());
             }
             if let Some(v) = d.get("ip") {
-                state.insert("ip_address".into(), v.clone());
+                state.set("ip_address", v.clone());
             }
             if let Some(v) = d.get("dhcp") {
-                state.insert("dhcp_enabled".into(), json!(is_true_or_one(v)));
+                state.set("dhcp_enabled", json!(is_true_or_one(v)));
             }
             if let Some(v) = d.get("enabled") {
-                wifi.insert("enabled".into(), json!(is_true_or_one(v)));
+                wifi.set("enabled", json!(is_true_or_one(v)));
             }
-            if let Some(reported) = d
-                .get("ssid")
-                .and_then(Json::as_str)
-                .filter(|s| !s.is_empty())
-            {
+            if let Some(reported) = d.get_str("ssid").filter(|s| !s.is_empty()) {
                 // the setup cluster may report a shortened SSID: complete it from the option
                 // or the SSID known before (herdsman caches it in the device meta)
                 let known = meta
                     .options
-                    .get("shelly_wifi_ssid")
-                    .and_then(Json::as_str)
+                    .get_str("shelly_wifi_ssid")
                     .filter(|s| !s.is_empty())
                     .or_else(|| {
                         meta.state
@@ -110,7 +105,7 @@ pub fn wifi_setup() -> Extend {
                     Some(k) if k.starts_with(reported) => k,
                     _ => reported,
                 };
-                wifi.insert("ssid".into(), json!(ssid));
+                wifi.set("ssid", ssid);
             }
             for (attr, key) in [
                 ("staticIp", "static_ip"),
@@ -129,7 +124,7 @@ pub fn wifi_setup() -> Extend {
                 }
             }
             if !wifi.is_empty() {
-                state.insert("wifi_config".into(), Json::Object(wifi));
+                state.set("wifi_config", Json::Object(wifi));
             }
             Some(state)
         }),
@@ -175,7 +170,7 @@ pub fn wifi_setup() -> Extend {
 fn set_wifi(value: &Json) -> SetResult {
     let text = |k: &str| value.get(k).and_then(Json::as_str);
     let mut staged: Vec<(&str, &str, Json)> = vec![];
-    if let Some(b) = value.get("enabled").and_then(Json::as_bool) {
+    if let Some(b) = value.get_bool("enabled") {
         staged.push(("enabled", "enabled", json!(b)));
     }
     if let Some(s) = text("ssid").filter(|s| !s.is_empty()) {

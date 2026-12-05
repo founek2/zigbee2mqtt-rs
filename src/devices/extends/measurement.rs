@@ -107,11 +107,11 @@ pub const MEASUREMENT_REPORTING: ReportingConfig = ReportingConfig {
 pub fn illuminance(reporting: Option<ReportingConfig>, access: i64) -> Extend {
     use std::sync::Arc;
 
-    use serde_json::{Value as Json, json};
+    use serde_json::json;
 
     use crate::devices::converters::fz;
     use crate::devices::exposes::Expose;
-    use crate::devices::{Payload, REPORT, number_json};
+    use crate::devices::{Fields, Payload, REPORT, number_json};
 
     let mut ext = numeric(
         AttributeArgs {
@@ -160,7 +160,7 @@ pub fn illuminance(reporting: Option<ReportingConfig>, access: i64) -> Extend {
                     .with_description("Expose the raw illuminance value."),
             ],
             Arc::new(|msg, meta| {
-                if meta.options.get("illuminance_raw").and_then(Json::as_bool) != Some(true) {
+                if meta.options.get_bool("illuminance_raw") != Some(true) {
                     return None;
                 }
                 Some(Payload::from_iter([(
@@ -171,7 +171,7 @@ pub fn illuminance(reporting: Option<ReportingConfig>, access: i64) -> Extend {
         ),
     ];
     ext.dynamic_exposes.push(Arc::new(|_, options| {
-        if options.get("illuminance_raw").and_then(Json::as_bool) == Some(true) {
+        if options.get_bool("illuminance_raw") == Some(true) {
             vec![
                 Expose::numeric("illuminance_raw", access::STATE)
                     .with_description("Raw measured illuminance"),

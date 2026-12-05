@@ -16,8 +16,8 @@ use serde_json::{Value as Json, json};
 use crate::devices::converters::{fz, num};
 use crate::devices::exposes::{Expose, access};
 use crate::devices::{
-    Action, Extend, FromZigbee, FzImpl, MessageType, Meta, Payload, RespondImpl, Responder,
-    ZclMessage, number_json,
+    Action, Extend, Fields, FromZigbee, FzImpl, MessageType, Meta, Payload, PayloadExt,
+    RespondImpl, Responder, ZclMessage, number_json,
 };
 use crate::js::math_round;
 use crate::util::now_ms;
@@ -121,13 +121,13 @@ fn rain(msg: &ZclMessage, meta: &Meta) -> Payload {
         16_777_215.0,
     ));
     if let Some(status) = msg.data.get("rainStatus") {
-        update.insert("rain_status".into(), json!(crate::js::truthy(status)));
+        update.set("rain_status", json!(crate::js::truthy(status)));
     }
-    let precipitation = update.get("precipitation").and_then(Json::as_f64);
+    let precipitation = update.get_f64("precipitation");
     let rate = with_meta(meta, |m, _| m.rain_rate(precipitation, now_ms())).unwrap_or(0.0);
-    update.insert("rain_rate".into(), number_json(rate));
+    update.set("rain_rate", number_json(rate));
     let mut result = calculated(meta, update);
-    result.insert("rain_rate".into(), number_json(rate));
+    result.set("rain_rate", number_json(rate));
     result
 }
 

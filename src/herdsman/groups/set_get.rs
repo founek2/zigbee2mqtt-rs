@@ -7,7 +7,7 @@ use serde_json::{Map, Value as Json};
 
 use crate::database::DeviceRecord;
 use crate::devices::{
-    ConvertTarget, Definition, GroupMemberMeta, GroupMeta, Meta, Payload, Registry,
+    ConvertTarget, Definition, Fields, GroupMemberMeta, GroupMeta, Meta, Payload, Registry,
 };
 use crate::herdsman::execute::{GroupMember as TargetMember, Target};
 use crate::herdsman::{Controller, no_converter, publish_failed};
@@ -72,8 +72,7 @@ impl Controller {
         let settings = self.group_settings(id);
         let state = self.group_state(id);
         let off = values
-            .get("state")
-            .and_then(Json::as_str)
+            .get_str("state")
             .is_some_and(|s| s.eq_ignore_ascii_case("off"));
         let is_state = |k: &str| ["state", "brightness", "brightness_percent"].contains(&k);
         let mut entries: Vec<(&String, &Json)> = values.iter().collect();

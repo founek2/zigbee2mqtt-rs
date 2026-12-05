@@ -27,6 +27,7 @@ use std::sync::OnceLock;
 
 use serde_json::{Map, Value as Json, json};
 
+use crate::devices::Fields;
 use crate::js;
 use crate::util::capitalize;
 
@@ -134,7 +135,7 @@ pub(crate) fn property(e: &Json) -> &str {
 }
 
 pub(crate) fn access(e: &Json) -> i64 {
-    e.get("access").and_then(Json::as_i64).unwrap_or(0)
+    e.get_i64("access").unwrap_or(0)
 }
 
 pub(crate) fn features(e: &Json) -> &[Json] {
@@ -328,7 +329,7 @@ fn apply_expose_metadata(e: &mut Config, ha: Option<&Json>) {
     let Some(ha) = ha.and_then(Json::as_object) else {
         return;
     };
-    if let Some(t) = ha.get("type").and_then(Json::as_str) {
+    if let Some(t) = ha.get_str("type") {
         e.kind = t.to_string();
     }
     for (from, to) in [

@@ -10,8 +10,8 @@ use crate::devices::converters::fz;
 use crate::devices::exposes::{Expose, access};
 use crate::devices::utils::assert_object;
 use crate::devices::{
-    Action, Extend, GetImpl, MessageType, Payload, REPORT, SetImpl, SetMeta, SetResult, ToZigbee,
-    ZclAction, number_json,
+    Action, Extend, GetImpl, MessageType, Payload, PayloadExt, REPORT, SetImpl, SetMeta, SetResult,
+    ToZigbee, ZclAction, number_json,
 };
 use crate::js;
 
@@ -265,8 +265,8 @@ fn alarm_report(data: &Payload) -> Option<Payload> {
         .iter()
         .map(|(name, bit, _)| ((*name).to_string(), json!(array[0] & bit != 0)))
         .collect();
-    settings.insert("alarm_water_shortage_duration".into(), json!(array[1]));
-    settings.insert("alarm_water_leak_duration".into(), json!(array[2]));
+    settings.set("alarm_water_shortage_duration", json!(array[1]));
+    settings.set("alarm_water_leak_duration", json!(array[2]));
     Some(state(ALARM_KEY, Json::Object(settings)))
 }
 

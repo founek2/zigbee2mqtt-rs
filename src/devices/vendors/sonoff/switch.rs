@@ -10,7 +10,8 @@ use crate::database::DeviceRecord;
 use crate::devices::converters::{fz, fz_command_toggle};
 use crate::devices::exposes::{Expose, access};
 use crate::devices::{
-    Action, Extend, GetImpl, MessageType, Payload, REPORT, SetImpl, SetResult, ToZigbee, ZclAction,
+    Action, Extend, GetImpl, MessageType, Payload, PayloadExt, REPORT, SetImpl, SetResult,
+    ToZigbee, ZclAction,
 };
 use crate::protocol::zcl::dt;
 
@@ -404,14 +405,11 @@ pub fn programmable_stepper_sequence(sequences: Vec<String>) -> Extend {
             for i in 0..usize::try_from(count).unwrap_or(0) {
                 let offset = 3 + i * 8;
                 let mut seq = serde_json::Map::new();
-                seq.insert("enable_stepper".into(), json!(at(offset) & 0x80 != 0));
-                seq.insert("switch_outlet".into(), json!(at(offset + 1) + 1));
-                seq.insert(
-                    "enable_double_press".into(),
-                    json!(at(offset + 2) & 0x80 != 0),
-                );
-                seq.insert(
-                    "double_press_interval".into(),
+                seq.set("enable_stepper", json!(at(offset) & 0x80 != 0));
+                seq.set("switch_outlet", json!(at(offset + 1) + 1));
+                seq.set("enable_double_press", json!(at(offset + 2) & 0x80 != 0));
+                seq.set(
+                    "double_press_interval",
                     json!(((at(offset + 2) & 0x7f) << 8) | at(offset + 3)),
                 );
                 for j in 0..4 {

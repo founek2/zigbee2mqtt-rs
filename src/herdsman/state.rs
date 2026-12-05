@@ -16,7 +16,7 @@ use std::time::SystemTime;
 use anyhow::Result;
 use serde_json::{Map, Value as Json, json};
 
-use crate::devices::Payload;
+use crate::devices::{Fields, Payload};
 use crate::util::FileWrite;
 
 /// Property values per device (IEEE address).
@@ -59,7 +59,7 @@ fn parse_v2(m: Map<String, Json>) -> (Values, Timestamps) {
                 continue;
             };
             v.insert(prop.clone(), entry.remove("value").unwrap_or(Json::Null));
-            if let Some(ts) = entry.get("timestamp").and_then(Json::as_i64) {
+            if let Some(ts) = entry.get_i64("timestamp") {
                 t.insert(prop, ts);
             }
         }

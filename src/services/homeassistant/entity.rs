@@ -3,6 +3,7 @@
 use serde_json::{Map, Value as Json, json};
 
 use super::{Entity, HomeAssistant};
+use crate::devices::PayloadExt;
 use crate::herdsman::GroupInfo;
 use crate::js;
 use crate::services::DeviceIo;
@@ -50,19 +51,16 @@ impl<C: DeviceIo> HomeAssistant<C> {
         match entity {
             Entity::Bridge => {
                 let mut o = Map::new();
-                o.insert("ID".into(), json!(format!("bridge_{}", self.bridge.ieee)));
-                o.insert(
-                    "homeassistant".into(),
-                    json!({"name": "Zigbee2MQTT Bridge"}),
-                );
+                o.set("ID", json!(format!("bridge_{}", self.bridge.ieee)));
+                o.set("homeassistant", json!({"name": "Zigbee2MQTT Bridge"}));
                 o
             }
             Entity::Device(ieee) => {
                 let s = self.io.device_settings(ieee);
                 let mut o = s.options;
-                o.insert("ID".into(), json!(ieee));
+                o.set("ID", json!(ieee));
                 if let Some(d) = s.disabled {
-                    o.insert("disabled".into(), json!(d));
+                    o.set("disabled", d);
                 }
                 o
             }
@@ -71,7 +69,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
                     .group(*id)
                     .map(|g| g.settings.options)
                     .unwrap_or_default();
-                o.insert("ID".into(), json!(id));
+                o.set("ID", json!(id));
                 o
             }
         }
@@ -105,10 +103,10 @@ impl<C: DeviceIo> HomeAssistant<C> {
             _ => format!("zigbee2mqtt_{id}"),
         };
         let mut p = Map::new();
-        p.insert("identifiers".into(), json!([identifier]));
-        p.insert("name".into(), json!(name));
-        p.insert(
-            "sw_version".into(),
+        p.set("identifiers", json!([identifier]));
+        p.set("name", name);
+        p.set(
+            "sw_version",
             json!(format!("Zigbee2MQTT {}", self.options.version)),
         );
         let url = self.options.frontend_url.clone().unwrap_or_default();
@@ -116,51 +114,45 @@ impl<C: DeviceIo> HomeAssistant<C> {
             Entity::Device(ieee) => {
                 let dev = self.io.device(ieee)?;
                 let def = self.io.definition_for(&dev)?;
-                p.insert("model".into(), json!(def.description));
-                p.insert("model_id".into(), json!(def.model));
-                p.insert("manufacturer".into(), json!(def.vendor));
+                p.set("model", json!(def.description));
+                p.set("model_id", json!(def.model));
+                p.set("manufacturer", json!(def.vendor));
                 if let Some(sw) = &dev.sw_build_id {
-                    p.insert("sw_version".into(), json!(sw));
+                    p.set("sw_version", json!(sw));
                 }
                 if let Some(hw) = dev.hw_version {
-                    p.insert("hw_version".into(), json!(hw.to_string()));
+                    p.set("hw_version", json!(hw.to_string()));
                 }
                 // windfront (the default frontend) URLs contain the instance id
-                p.insert(
-                    "configuration_url".into(),
+                p.set(
+                    "configuration_url",
                     json!(format!("{url}/#/device/0/{ieee}/info")),
                 );
             }
             Entity::Group(id) => {
-                p.insert("model".into(), json!("Group"));
-                p.insert("manufacturer".into(), json!("Zigbee2MQTT"));
-                p.insert(
-                    "configuration_url".into(),
-                    json!(format!("{url}/#/group/0/{id}")),
-                );
+                p.set("model", "Group");
+                p.set("manufacturer", "Zigbee2MQTT");
+                p.set("configuration_url", json!(format!("{url}/#/group/0/{id}")));
             }
             Entity::Bridge => {
-                p.insert("model".into(), json!("Bridge"));
-                p.insert("manufacturer".into(), json!("Zigbee2MQTT"));
-                p.insert(
-                    "hw_version".into(),
+                p.set("model", "Bridge");
+                p.set("manufacturer", "Zigbee2MQTT");
+                p.set(
+                    "hw_version",
                     json!(format!(
                         "{} {}",
                         self.bridge.coordinator_type, self.bridge.firmware
                     )),
                 );
-                p.insert("sw_version".into(), json!(self.options.version));
-                p.insert(
-                    "configuration_url".into(),
-                    json!(format!("{url}/#/settings")),
-                );
+                p.set("sw_version", json!(self.options.version));
+                p.set("configuration_url", json!(format!("{url}/#/settings")));
             }
         }
         if url.is_empty() {
             p.shift_remove("configuration_url");
         }
         if *entity != Entity::Bridge {
-            p.insert("via_device".into(), json!(self.bridge_identifier()));
+            p.set("via_device", json!(self.bridge_identifier()));
         }
         Some(Json::Object(p))
     }

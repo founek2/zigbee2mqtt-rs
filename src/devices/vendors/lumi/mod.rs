@@ -59,8 +59,8 @@ pub use vibration::{tz_vibration_sensitivity, vibration_analog};
 
 use crate::devices::converters::{VoltageToPercentage, fz, num};
 use crate::devices::{
-    Action, CustomCluster, Extend, FromZigbee, MessageType, Meta, Payload, REPORT, RespondImpl,
-    Responder, ZclAction, ZclMessage, number_json,
+    Action, CustomCluster, Extend, Fields, FromZigbee, MessageType, Meta, Payload, REPORT,
+    RespondImpl, Responder, ZclAction, ZclMessage, number_json,
 };
 
 /// herdsman `lumi.manufacturerCode`
@@ -167,7 +167,7 @@ pub fn fz_contact() -> FromZigbee {
         REPORT,
         vec![],
         Arc::new(|msg, _| {
-            let contact = msg.data.get("onOff").and_then(serde_json::Value::as_f64) == Some(0.0);
+            let contact = msg.data.get_f64("onOff") == Some(0.0);
             Some(Payload::from_iter([("contact".into(), json!(contact))]))
         }),
     )
@@ -196,7 +196,7 @@ pub fn fz_pressure() -> FromZigbee {
         vec![],
         Arc::new(|msg, meta| {
             let p = crate::devices::converters::pressure(msg, meta);
-            let v = p.get("pressure").and_then(serde_json::Value::as_f64)?;
+            let v = p.get_f64("pressure")?;
             (v > 500.0 && v < 2000.0).then_some(p)
         }),
     )

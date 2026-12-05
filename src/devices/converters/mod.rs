@@ -35,7 +35,9 @@ use serde_json::Value as Json;
 
 use crate::devices::MessageType;
 use crate::devices::exposes::Expose;
-use crate::devices::{Action, FromZigbee, FzImpl, Meta, NativeFz, Payload, ZclAction, ZclMessage};
+use crate::devices::{
+    Action, FromZigbee, FzImpl, Meta, NativeFz, Payload, PayloadExt, ZclAction, ZclMessage,
+};
 use crate::protocol::zcl::specific::ClusterCommand;
 
 pub(crate) fn fz(
@@ -88,7 +90,7 @@ pub fn write(cluster: &str, attribute: &str, value: Json) -> Action {
 /// `utils.addActionGroup`: `action_group` for a command sent to a group.
 pub(crate) fn with_action_group(msg: &ZclMessage, mut payload: Payload) -> Payload {
     if msg.group_id != 0 {
-        payload.insert("action_group".into(), serde_json::json!(msg.group_id));
+        payload.set("action_group", serde_json::json!(msg.group_id));
     }
     payload
 }

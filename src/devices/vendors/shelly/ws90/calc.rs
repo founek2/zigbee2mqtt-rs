@@ -5,7 +5,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Value as Json, json};
 
-use crate::devices::{Payload, number_json};
+use crate::devices::{Payload, PayloadExt, number_json};
 use crate::js::math_round;
 
 /// A reading of a cumulative value at a time (`precipHistory` / `pressureHistory`).
@@ -230,14 +230,14 @@ impl Ws90Meta {
             if let Some(trend) = self.pressure_trend(p, now) {
                 put("pressure_trend", trend);
                 if let Some(s) = self.state.as_mut() {
-                    s.insert("pressure_trend".into(), number_json(trend));
+                    s.set("pressure_trend", number_json(trend));
                 }
             } else if let Some(trend) = self.number("pressure_trend") {
                 put("pressure_trend", trend);
             }
         }
         if let Some(c) = self.weather_condition() {
-            result.insert("weather_condition".into(), json!(c));
+            result.set("weather_condition", c);
         }
         let save = self.last_save.is_none_or(|t| now - t >= 60_000);
         if save {

@@ -10,7 +10,9 @@ use crate::devices::converters::{fz, msg_processed, num, with_action_group};
 use crate::devices::exposes::{Expose, access};
 use crate::devices::light::map_number_range;
 use crate::devices::number::js_precision_round;
-use crate::devices::{Extend, FromZigbee, Meta, Payload, ZclMessage, command_types, number_json};
+use crate::devices::{
+    Extend, Fields, FromZigbee, Meta, Payload, PayloadExt, ZclMessage, command_types, number_json,
+};
 
 /// Builds the payload of one command (`None`: nothing published).
 type Build = fn(&ZclMessage, &Meta) -> Option<Payload>;
@@ -90,9 +92,9 @@ fn step_color_temperature(msg: &ZclMessage, meta: &Meta) -> Option<Payload> {
     let mut p = action_with(msg, meta, &action, &[("action_step_size", "stepsize")]);
     let size = num(&msg.data, "stepsize").unwrap_or(f64::NAN);
     let delta = if direction == "up" { size } else { -size };
-    p.insert("action_color_temperature_delta".into(), number_json(delta));
+    p.set("action_color_temperature_delta", number_json(delta));
     if msg.data.contains_key("transtime") {
-        p.insert("action_transition_time".into(), tenths(msg, "transtime"));
+        p.set("action_transition_time", tenths(msg, "transtime"));
     }
     Some(p)
 }
@@ -105,8 +107,8 @@ fn enhanced_move_to_hue_and_saturation(msg: &ZclMessage, meta: &Meta) -> Option<
         &[("action_enhanced_hue", "enhancehue")],
     );
     let hue = num(&msg.data, "enhancehue").unwrap_or(f64::NAN);
-    p.insert(
-        "action_hue".into(),
+    p.set(
+        "action_hue",
         number_json(map_number_range(hue, 0.0, 65535.0, 0.0, 360.0, 1)),
     );
     for (key, field) in [
@@ -124,15 +126,15 @@ fn enhanced_move_to_hue_and_saturation(msg: &ZclMessage, meta: &Meta) -> Option<
 fn step(kind: &str, msg: &ZclMessage, meta: &Meta) -> Payload {
     let action = format!("color_{kind}_step_{}", up_down(msg));
     let mut p = action_with(msg, meta, &action, &[("action_step_size", "stepsize")]);
-    p.insert("action_transition_time".into(), tenths(msg, "transtime"));
+    p.set("action_transition_time", tenths(msg, "transtime"));
     p
 }
 
 fn color_loop_set(msg: &ZclMessage, meta: &Meta) -> Option<Payload> {
     let flags = num(&msg.data, "updateflags").map_or(0, crate::js::to_uint32);
     let mut p = action_with(msg, meta, "color_loop_set", &[]);
-    p.insert(
-        "action_update_flags".into(),
+    p.set(
+        "action_update_flags",
         json!({
             "action": flags & 1 != 0,
             "direction": flags & 2 != 0,
@@ -140,16 +142,16 @@ fn color_loop_set(msg: &ZclMessage, meta: &Meta) -> Option<Payload> {
             "start_hue": flags & 8 != 0,
         }),
     );
-    let action = match msg.data.get("action").and_then(Json::as_u64) {
+    let action = match msg.data.get_u64("action") {
         Some(0) => Some("deactivate"),
         Some(1) => Some("activate_from_color_loop_start_enhanced_hue"),
         Some(2) => Some("activate_from_enhanced_current_hue"),
         _ => None,
     };
     if let Some(a) = action {
-        p.insert("action_action".into(), json!(a));
+        p.set("action_action", a);
     }
-    p.insert("action_direction".into(), increment(msg));
+    p.set("action_direction", increment(msg));
     for (key, field) in [("action_time", "time"), ("action_start_hue", "starthue")] {
         if let Some(v) = msg.data.get(field) {
             p.insert(key.into(), v.clone());
@@ -166,12 +168,12 @@ fn move_to_color(msg: &ZclMessage, meta: &Meta) -> Option<Payload> {
             3,
         ))
     };
-    p.insert(
-        "action_color".into(),
+    p.set(
+        "action_color",
         json!({"x": coord("colorx"), "y": coord("colory")}),
     );
     if let Some(v) = msg.data.get("transtime") {
-        p.insert("action_transition_time".into(), v.clone());
+        p.set("action_transition_time", v.clone());
     }
     Some(p)
 }
@@ -192,8 +194,8 @@ fn move_hue(msg: &ZclMessage, meta: &Meta) -> Option<Payload> {
 
 fn move_to_hue(msg: &ZclMessage, meta: &Meta) -> Option<Payload> {
     let mut p = action_with(msg, meta, "move_to_hue", &[("action_hue", "hue")]);
-    p.insert("action_transition_time".into(), tenths(msg, "transtime"));
-    p.insert("action_direction".into(), increment(msg));
+    p.set("action_transition_time", tenths(msg, "transtime"));
+    p.set("action_direction", increment(msg));
     Some(p)
 }
 

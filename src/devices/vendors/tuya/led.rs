@@ -15,8 +15,8 @@ use crate::devices::light::{
 };
 use crate::devices::utils::{assert_number, assert_string};
 use crate::devices::{
-    Action, FromZigbee, GetImpl, Meta, Payload, REPORT, SetImpl, SetMeta, SetResult, ToZigbee,
-    number_json,
+    Action, Fields, FromZigbee, GetImpl, Meta, Payload, PayloadExt, REPORT, SetImpl, SetMeta,
+    SetResult, ToZigbee, number_json,
 };
 use crate::js;
 use crate::protocol::zcl::specific::{gen_on_off, lighting_color_ctrl};
@@ -51,15 +51,15 @@ pub fn fz_led_controller() -> FromZigbee {
                 result.insert(meta.postfix("color_mode", msg), json!(mode));
             }
             let mut color = serde_json::Map::new();
-            if let Some(h) = d.get("currentHue").and_then(Json::as_f64) {
+            if let Some(h) = d.get_f64("currentHue") {
                 let hue = number_json(map(h, (0.0, 254.0), (0.0, 360.0)));
-                color.insert("hue".into(), hue.clone());
-                color.insert("h".into(), hue);
+                color.set("hue", hue.clone());
+                color.set("h", hue);
             }
-            if let Some(s) = d.get("currentSaturation").and_then(Json::as_f64) {
+            if let Some(s) = d.get_f64("currentSaturation") {
                 let saturation = number_json(map(s, (0.0, 254.0), (0.0, 100.0)));
-                color.insert("saturation".into(), saturation.clone());
-                color.insert("s".into(), saturation);
+                color.set("saturation", saturation.clone());
+                color.set("s", saturation);
             }
             result.insert(meta.postfix("color", msg), Json::Object(color));
             let synced = sync_color_state(

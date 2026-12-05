@@ -8,13 +8,13 @@ mod set_get;
 mod sync;
 
 use anyhow::{Result, anyhow};
-use serde_json::{Map, Value as Json, json};
+use serde_json::{Map, Value as Json};
 
 use super::execute::group_timer_owner;
 use super::{Controller, ControllerEvent};
 use crate::config::GroupSettings;
 use crate::database::GroupMember;
-use crate::devices::Payload;
+use crate::devices::{Payload, PayloadExt};
 
 /// A group as listed in `bridge/groups`.
 #[derive(Debug, Clone)]
@@ -155,13 +155,13 @@ impl Controller {
         let settings_json = |g: GroupSettings| {
             let mut m = g.options;
             if let Some(n) = g.friendly_name {
-                m.insert("friendly_name".into(), json!(n));
+                m.set("friendly_name", n);
             }
             if let Some(r) = g.retain {
-                m.insert("retain".into(), json!(r));
+                m.set("retain", r);
             }
             if let Some(d) = g.description {
-                m.insert("description".into(), json!(d));
+                m.set("description", d);
             }
             Json::Object(m)
         };

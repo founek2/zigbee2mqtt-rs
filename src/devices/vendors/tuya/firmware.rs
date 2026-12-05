@@ -7,7 +7,7 @@ use serde_json::{Value as Json, json};
 
 use super::{CLUSTER, tuya_command};
 use crate::database::DeviceRecord;
-use crate::devices::{Action, DeviceActions, RespondImpl, Responder, command_types};
+use crate::devices::{Action, DeviceActions, Fields, RespondImpl, Responder, command_types};
 use crate::protocol::zcl::specific::manu_specific_tuya::McuVersionRequest;
 
 /// `decodeTuyaVersion`: `major.minor.patch` from the bits `mmmmmmmm_mm|nn|pppp`.
@@ -67,11 +67,7 @@ pub(super) fn mcu_version_responder() -> Responder {
                 return vec![];
             }
             let z = dev.app_version.filter(|v| *v != 0);
-            let m = msg
-                .data
-                .get("version")
-                .and_then(Json::as_u64)
-                .filter(|v| *v != 0);
+            let m = msg.data.get_u64("version").filter(|v| *v != 0);
             match (z, m) {
                 (Some(z), Some(m)) => set_build_id(format!(
                     "Zigbee module: {}, MCU module: {}",

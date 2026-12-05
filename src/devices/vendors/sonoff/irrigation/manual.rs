@@ -10,8 +10,8 @@ use crate::database::DeviceRecord;
 use crate::devices::converters::fz;
 use crate::devices::exposes::{Expose, access};
 use crate::devices::{
-    Action, Extend, GetImpl, Meta, Payload, REPORT, SetImpl, SetMeta, SetResult, ToZigbee,
-    ZclAction, number_json,
+    Action, Extend, Fields, GetImpl, Meta, Payload, PayloadExt, REPORT, SetImpl, SetMeta,
+    SetResult, ToZigbee, ZclAction, number_json,
 };
 use crate::js;
 
@@ -107,16 +107,16 @@ fn parse(has_flow_meter: bool, array: &[u8], meta: &Meta) -> Option<Payload> {
     let (total, duration, volume, safety) = (be16(1), be16(3), be16(8), be16(10));
     let device = Some(meta.device);
     let mut s = Payload::new();
-    s.insert(
-        "irrigation_duration".into(),
+    s.set(
+        "irrigation_duration",
         number_json(if duration != 0.0 { duration } else { total }),
     );
     if has_flow_meter {
         let mode = MODES.get(usize::from(array[0])).unwrap_or(&"duration");
-        s.insert("irrigation_mode".into(), json!(mode));
+        s.set("irrigation_mode", json!(mode));
         let unit = amount_unit(array[7], device);
         if let Some(unit) = unit {
-            s.insert("irrigation_amount_unit".into(), json!(unit));
+            s.set("irrigation_amount_unit", unit);
         }
         let liters = unit.map(|u| volume * liters_per(u));
         let flow_unit = normalize(meta.state.get("water_flow_unit"));
@@ -124,11 +124,11 @@ fn parse(has_flow_meter: bool, array: &[u8], meta: &Meta) -> Option<Payload> {
             (Some(l), Some(f)) => convert(l, f),
             _ => volume,
         };
-        s.insert("irrigation_amount".into(), number_json(amount));
+        s.set("irrigation_amount", number_json(amount));
         if let (true, Some(l)) = (unified(device), liters) {
-            s.insert("irrigation_amount_real_liter".into(), number_json(l));
+            s.set("irrigation_amount_real_liter", number_json(l));
         }
-        s.insert("fail_safe".into(), number_json(safety));
+        s.set("fail_safe", number_json(safety));
     }
     if unified(device) {
         s.remove("irrigation_amount_unit");
@@ -184,8 +184,7 @@ fn set_defaults(has_flow_meter: bool, key: &str, value: &Json, meta: &Meta) -> O
     let mut next = cached(meta);
     next.insert(key.into(), value.clone());
     let mode = next
-        .get("irrigation_mode")
-        .and_then(Json::as_str)
+        .get_str("irrigation_mode")
         .and_then(|m| MODES.iter().position(|v| *v == m));
     let mut capacity_unit = 1;
     if has_flow_meter {
@@ -233,7 +232,7 @@ fn set_defaults(has_flow_meter: bool, key: &str, value: &Json, meta: &Meta) -> O
     if unified(device) {
         if let (true, Some(unit)) = (has_flow_meter, amount_unit(capacity_unit, device)) {
             let liters = f64::from(volume) * liters_per(unit);
-            next.insert("irrigation_amount_real_liter".into(), number_json(liters));
+            next.set("irrigation_amount_real_liter", number_json(liters));
         }
         next.remove("irrigation_amount_unit");
     }
@@ -282,7 +281,7 @@ pub fn manual_default_settings(has_flow_meter: bool) -> Extend {
 /// The default amount in the new flow unit, converted through liters, and whether the legacy
 /// `irrigation_amount_unit` is cleared.
 fn convert_amount(state: &Payload, unit: &str, out: &mut Payload) {
-    let Some(amount) = state.get("irrigation_amount").and_then(Json::as_f64) else {
+    let Some(amount) = state.get_f64("irrigation_amount") else {
         return;
     };
     let legacy = state.get("irrigation_amount_unit").filter(|v| !v.is_null());
@@ -292,17 +291,12 @@ fn convert_amount(state: &Payload, unit: &str, out: &mut Payload) {
     if source == unit {
         return;
     }
-    let real = state
-        .get("irrigation_amount_real_liter")
-        .and_then(Json::as_f64);
+    let real = state.get_f64("irrigation_amount_real_liter");
     let liters = real.unwrap_or(amount * liters_per(source));
-    out.insert(
-        "irrigation_amount".into(),
-        number_json(convert(liters, unit)),
-    );
-    out.insert("irrigation_amount_real_liter".into(), number_json(liters));
+    out.set("irrigation_amount", number_json(convert(liters, unit)));
+    out.set("irrigation_amount_real_liter", number_json(liters));
     if state.contains_key("irrigation_amount_unit") {
-        out.insert("irrigation_amount_unit".into(), Json::Null);
+        out.set("irrigation_amount_unit", Json::Null);
     }
 }
 

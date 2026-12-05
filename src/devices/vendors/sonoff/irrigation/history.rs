@@ -13,7 +13,8 @@ use crate::devices::converters::fz;
 use crate::devices::exposes::{Expose, access};
 use crate::devices::utils::assert_object;
 use crate::devices::{
-    Action, Extend, MessageType, Meta, Payload, SetImpl, SetResult, ToZigbee, ZclAction,
+    Action, Extend, Fields, MessageType, Meta, Payload, PayloadExt, SetImpl, SetResult, ToZigbee,
+    ZclAction,
 };
 use crate::util::local_utc_offset_secs;
 
@@ -71,14 +72,14 @@ impl Shape {
                     )
                 };
                 let mut record = Map::new();
-                record.insert("duration".into(), json!(duration));
-                record.insert("start".into(), json!(format_utc(from, offset)));
-                record.insert("end".into(), json!(format_utc(to, offset)));
+                record.set("duration", duration);
+                record.set("start", json!(format_utc(from, offset)));
+                record.set("end", json!(format_utc(to, offset)));
                 if self.channels == 2 {
-                    record.insert("channel".into(), json!((c + 1).to_string()));
+                    record.set("channel", json!((c + 1).to_string()));
                 }
                 if self.has_flow_meter {
-                    record.insert("volume".into(), json!(volume));
+                    record.set("volume", volume);
                 }
                 out.push(Json::Object(record));
             }
@@ -299,8 +300,7 @@ fn on_answer(shape: Shape, reads: &mut Reads, body: &[u8]) -> Option<Payload> {
 /// The request: sub command, start (UTC), start and end in device seconds.
 fn request(value: &Json) -> Option<(u8, i64, u32, u32)> {
     let Some(sub) = value
-        .get("type")
-        .and_then(Json::as_str)
+        .get_str("type")
         .and_then(|t| TYPES.iter().position(|x| *x == t))
     else {
         let t = value

@@ -11,10 +11,8 @@ pub use records::read_record_with_multi_consumption;
 
 use std::sync::Arc;
 
-use serde_json::{Value as Json, json};
-
 use crate::devices::converters::{cached, fz, fz_on_off};
-use crate::devices::{FromZigbee, FzImpl, Payload, REPORT, number_json};
+use crate::devices::{Fields, FromZigbee, FzImpl, Payload, PayloadExt, REPORT, number_json};
 
 use crate::devices::vendors::sonoff::helpers::state;
 
@@ -28,10 +26,10 @@ pub fn fz_on_off_clear_electricity() -> FromZigbee {
     FromZigbee {
         convert: FzImpl::Native(Arc::new(move |msg, meta| {
             let mut result = inner(msg, meta);
-            if msg.data.get("onOff").and_then(Json::as_f64) == Some(0.0) {
+            if msg.data.get_f64("onOff") == Some(0.0) {
                 let p = result.get_or_insert_with(Payload::new);
-                p.insert("power".into(), json!(0));
-                p.insert("current".into(), json!(0));
+                p.set("power", 0);
+                p.set("current", 0);
             }
             result
         })),

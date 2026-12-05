@@ -8,7 +8,7 @@ use anyhow::{Context, Result, anyhow, bail};
 use serde_json::{Value as Json, json};
 
 use super::{DataSettings, Ota, Source, UpdateState, ota_endpoint};
-use crate::devices::{Action, ZclAction};
+use crate::devices::{Action, Fields, ZclAction};
 use crate::services::DeviceIo;
 use crate::util::{FileWrite, now_ms};
 
@@ -216,12 +216,10 @@ impl<C: DeviceIo> Ota<C> {
     ) -> Result<Option<String>> {
         if let Some(hex) = field(payload, "hex") {
             let data = hex
-                .get("data")
-                .and_then(Json::as_str)
+                .get_str("data")
                 .ok_or_else(|| anyhow!("Invalid payload"))?;
             let file_name = hex
-                .get("file_name")
-                .and_then(Json::as_str)
+                .get_str("file_name")
                 .map_or_else(|| format!("{ieee}_{}", now_ms()), String::from);
             let dir = self.data_dir.join("ota");
             tokio::fs::create_dir_all(&dir).await?;

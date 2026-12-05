@@ -17,6 +17,7 @@ const GREEN_POWER_ENDPOINT: u8 = 242;
 
 mod tables;
 
+use crate::devices::PayloadExt;
 use tables::{COLOR_ACTIONS, INPUT, OUTPUT, numeric_preset};
 
 /// What an extender generates for the clusters it handles.
@@ -250,16 +251,16 @@ fn light(d: &Device, ep: &EndpointRecord, lights: &[&EndpointRecord]) -> Generat
     let mut args = serde_json::Map::new();
     if philips {
         // philips.m.light defaults (the arguments m.light gets)
-        args.insert("turns_off_at_brightness1".into(), json!(true));
+        args.set("turns_off_at_brightness1", true);
     }
     if !first {
-        args.insert("endpoint_names".into(), json!(names(lights)));
+        args.set("endpoint_names", json!(names(lights)));
     }
     if temp {
         let min = cached(ep, "lightingColorCtrl", "colorTempPhysicalMin", 150.0);
         let max = cached(ep, "lightingColorCtrl", "colorTempPhysicalMax", 500.0);
-        args.insert(
-            "color_temp".into(),
+        args.set(
+            "color_temp",
             json!({"range": [crate::devices::number_json(min), crate::devices::number_json(max)]}),
         );
         if first {
@@ -272,16 +273,16 @@ fn light(d: &Device, ep: &EndpointRecord, lights: &[&EndpointRecord]) -> Generat
         } else if hs || enhanced {
             let mut c = serde_json::Map::new();
             if hs {
-                c.insert("modes".into(), json!(["xy", "hs"]));
+                c.set("modes", json!(["xy", "hs"]));
             }
             if enhanced {
-                c.insert("enhanced_hue".into(), json!(true));
+                c.set("enhanced_hue", true);
             }
             Json::Object(c)
         } else {
             json!(true)
         };
-        args.insert("color".into(), color);
+        args.set("color", color);
         if first {
             skip.extend(["color", "color_mode"]);
         }
@@ -290,8 +291,8 @@ fn light(d: &Device, ep: &EndpointRecord, lights: &[&EndpointRecord]) -> Generat
         skip.extend(["color_mode", "", "color_options"]);
     }
     if philips {
-        args.insert("effect".into(), json!(false));
-        args.insert("hue_effect".into(), json!(true));
+        args.set("effect", false);
+        args.set("hue_effect", true);
         // herdsman doesn't pass multiEndpointSkip for philips.m.light
         return Generated::new(call("philips_light", &Json::Object(args)));
     }
@@ -318,10 +319,10 @@ fn meter(eps: &[&EndpointRecord]) -> Vec<Generated> {
                 "// m.electricityMeter({cluster: \"electrical\", electricalMeasurementType: \"dc\"}): not supported by zigbee2mqtt-rs yet".into(),
             )];
         }
-        args.insert("cluster".into(), json!("electrical"));
+        args.set("cluster", "electrical");
     }
     if ep.ep_id != 1 {
-        args.insert("endpoint_names".into(), json!([ep.ep_id.to_string()]));
+        args.set("endpoint_names", json!([ep.ep_id.to_string()]));
     }
     vec![Generated::new(call(
         "electricity_meter",

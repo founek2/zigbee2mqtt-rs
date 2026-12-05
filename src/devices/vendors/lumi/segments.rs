@@ -11,7 +11,9 @@ use super::light::{encode_rgb_color, rgb_color};
 use super::settings::lumi_write;
 use crate::devices::exposes::{Expose, access};
 use crate::devices::utils::assert_string;
-use crate::devices::{Action, Extend, Meta, Payload, SetImpl, SetResult, ToZigbee, ZclAction};
+use crate::devices::{
+    Action, Extend, Meta, Payload, PayloadExt, SetImpl, SetResult, ToZigbee, ZclAction,
+};
 use crate::js;
 
 const STRIP: &str = "lumi.light.acn132";
@@ -247,7 +249,7 @@ pub fn segment_colors() -> Extend {
         }
         let mut state = Payload::from_iter([("segment_colors".into(), value.clone())]);
         if strip {
-            state.insert("state".into(), json!("ON"));
+            state.set("state", "ON");
         }
         Ok(SetResult { actions, state })
     }));

@@ -7,7 +7,9 @@ use serde_json::{Value as Json, json};
 
 use crate::devices::converters::{fz, num, occupancy_timers, option_number};
 use crate::devices::exposes::presets;
-use crate::devices::{Extend, Meta, Payload, REPORT, RespondImpl, Responder, number_json};
+use crate::devices::{
+    Extend, Meta, Payload, PayloadExt, REPORT, RespondImpl, Responder, number_json,
+};
 
 /// The state's `detection_interval` (else `default`); the `occupancy_timeout` option when it is at
 /// least that, else the interval + 2 s.
@@ -91,7 +93,7 @@ pub fn occupancy_illuminance() -> Extend {
             let raw = num(data, "illuminance").unwrap_or(f64::NAN);
             let illuminance = if raw > 130_536.0 { 0.0 } else { raw - 65536.0 };
             let mut p = occupied();
-            p.insert("illuminance".into(), number_json(illuminance));
+            p.set("illuminance", number_json(illuminance));
             p
         },
         |meta| {
@@ -116,7 +118,7 @@ pub fn illuminance() -> Extend {
             let mut p = occupied();
             // `payload.illuminance = undefined` is left out
             if let Some(v) = data.get("measuredValue") {
-                p.insert("illuminance".into(), v.clone());
+                p.set("illuminance", v.clone());
             }
             p
         },

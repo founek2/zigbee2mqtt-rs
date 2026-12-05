@@ -14,8 +14,8 @@ use crate::devices::converters::fz;
 use crate::devices::light::{Rgb, map_number_range};
 use crate::devices::utils::{assert_string, get_from_lookup, to_number};
 use crate::devices::{
-    Action, FromZigbee, GetImpl, Meta, Payload, REPORT, SetImpl, SetMeta, SetResult, ToZigbee,
-    ZclAction,
+    Action, FromZigbee, GetImpl, Meta, Payload, PayloadExt, REPORT, SetImpl, SetMeta, SetResult,
+    ToZigbee, ZclAction,
 };
 
 fn write(cluster: &str, id: u16, data_type: u8, value: Json, manufacturer: bool) -> Action {
@@ -203,7 +203,7 @@ pub fn effect() -> ToZigbee {
             }
             let mut state = Payload::from_iter([("effect".into(), json!(lower))]);
             if let Some(s) = d.effect_speed {
-                state.insert("effect_speed".into(), crate::devices::number_json(s));
+                state.set("effect_speed", crate::devices::number_json(s));
             }
             Ok(SetResult {
                 actions: vec![
@@ -271,7 +271,7 @@ fn gradient_set(key: &str, value: &Json, set: &SetMeta) -> Result<SetResult> {
     let scene = codec::encode_gradient(&colors, style, fade)?;
     let mut state = Payload::new();
     if let Some(s) = style_value {
-        state.insert("gradient_style".into(), s.clone());
+        state.set("gradient_style", s.clone());
     }
     Ok(SetResult {
         actions: vec![multi_color(codec::hex_bytes(&scene))],
@@ -317,41 +317,38 @@ pub fn fz_philips2() -> FromZigbee {
 fn state_of(d: &Philips2Data, p: &mut Payload) {
     use crate::devices::number_json;
     if let Some(on) = d.on_off {
-        p.insert("state".into(), json!(if on { "ON" } else { "OFF" }));
+        p.set("state", json!(if on { "ON" } else { "OFF" }));
     }
     if let Some(b) = d.brightness {
-        p.insert("brightness".into(), number_json(b));
+        p.set("brightness", number_json(b));
     }
     if let Some(m) = d.color_mirek {
-        p.insert("color_temp".into(), number_json(m));
-        p.insert("color_mode".into(), json!("color_temp"));
+        p.set("color_temp", number_json(m));
+        p.set("color_mode", "color_temp");
     }
     if let Some(xy) = d.color_xy {
-        p.insert("color".into(), json!({"x": xy.0, "y": xy.1}));
-        p.insert("color_mode".into(), json!("xy"));
+        p.set("color", json!({"x": xy.0, "y": xy.1}));
+        p.set("color_mode", "xy");
     }
     if let Some(f) = d.fade_speed {
-        p.insert("transition".into(), number_json(f / 10.0));
+        p.set("transition", number_json(f / 10.0));
     }
     if let Some(t) = d.effect_type {
         let name = codec::effect_name(t).map_or_else(|| format!("unknown_0x{t:x}"), String::from);
-        p.insert("effect".into(), json!(name));
+        p.set("effect", name);
     }
     if let Some(s) = d.effect_speed {
-        p.insert("effect_speed".into(), number_json(s));
+        p.set("effect_speed", number_json(s));
     }
     if let Some((style, colors)) = &d.gradient_colors {
         let hex: Vec<Json> = colors.iter().map(|c| json!(c.to_rgb().to_hex())).collect();
         let xy: Vec<Json> = colors.iter().map(|c| json!({"x": c.0, "y": c.1})).collect();
-        p.insert("gradient".into(), Json::Array(hex));
-        p.insert("gradient_xy".into(), Json::Array(xy));
-        p.insert(
-            "gradient_style".into(),
-            json!(codec::gradient_style_name(*style)),
-        );
+        p.set("gradient", Json::Array(hex));
+        p.set("gradient_xy", Json::Array(xy));
+        p.set("gradient_style", json!(codec::gradient_style_name(*style)));
     }
     if let Some((scale, offset)) = d.gradient_params {
-        p.insert("gradient_scale".into(), number_json(scale));
-        p.insert("gradient_offset".into(), number_json(offset));
+        p.set("gradient_scale", number_json(scale));
+        p.set("gradient_offset", number_json(offset));
     }
 }

@@ -19,8 +19,8 @@ use crate::devices::light::{
 };
 use crate::devices::utils;
 use crate::devices::{
-    Action, DeviceCondition, GetImpl, Meta, Payload, SetImpl, SetMeta, SetResult, ToZigbee,
-    number_json,
+    Action, DeviceCondition, Fields, GetImpl, Meta, Payload, PayloadExt, SetImpl, SetMeta,
+    SetResult, ToZigbee, number_json,
 };
 use crate::protocol::zcl::specific::gen_level_ctrl;
 
@@ -62,7 +62,7 @@ pub(super) fn onoff_brightness_set(lm: LightMeta, set: &SetMeta) -> Result<SetRe
         }),
         None => None,
     };
-    let state_brightness = set.meta.state.get("brightness").and_then(Json::as_f64);
+    let state_brightness = set.meta.state.get_f64("brightness");
 
     if target == Some("off") {
         brightness = if specified || brightness == Some(0.0) {
@@ -93,7 +93,7 @@ pub(super) fn onoff_brightness_set(lm: LightMeta, set: &SetMeta) -> Result<SetRe
     let Some(mut b) = brightness else {
         let mut result = on_off_set(state.as_ref().map(|s| json!(s)).as_ref(), set)?;
         if result.state.get("state") == Some(&json!("ON")) && state_brightness == Some(0.0) {
-            result.state.insert("brightness".into(), json!(1));
+            result.state.set("brightness", 1);
         }
         return Ok(result);
     };
@@ -112,10 +112,10 @@ pub(super) fn onoff_brightness_set(lm: LightMeta, set: &SetMeta) -> Result<SetRe
     let actions = level_actions(lm, set, state.as_deref(), target, b, transtime)?;
     let mut result = Payload::new();
     if publish_brightness {
-        result.insert("brightness".into(), number_json(b));
+        result.set("brightness", number_json(b));
     }
     if state.is_some() && !lm.move_to_level_with_on_off_disable {
-        result.insert("state".into(), json!(if b == 0.0 { "OFF" } else { "ON" }));
+        result.set("state", json!(if b == 0.0 { "OFF" } else { "ON" }));
     }
     Ok(SetResult {
         actions,
@@ -260,15 +260,12 @@ pub fn tz_light_onoff_brightness_when(
             let mut seconds = f64::from(time) / 10.0;
             let mut message = set.message.clone();
             if seconds == 0.0 {
-                let wanted = message
-                    .get("state")
-                    .and_then(Json::as_str)
-                    .map(str::to_lowercase);
+                let wanted = message.get_str("state").map(str::to_lowercase);
                 if wanted.as_deref() == Some("off") {
                     message = Payload::from_iter([("state".to_string(), json!("OFF"))]);
                 } else {
                     seconds = 0.1;
-                    message.insert("transition".into(), json!(seconds));
+                    message.set("transition", seconds);
                 }
             }
             let patched = set.with_message(&message);
@@ -363,7 +360,7 @@ pub(crate) fn tz_brightness_step(lm: LightMeta) -> ToZigbee {
                 })
             }];
             let mut state = Payload::new();
-            if let Some(current) = set.meta.state.get("brightness").and_then(Json::as_f64) {
+            if let Some(current) = set.meta.state.get_f64("brightness") {
                 let is_on = state_str(&set.meta) == Some("ON");
                 let mut b = if on_off || is_on {
                     current + v
@@ -387,8 +384,8 @@ pub(crate) fn tz_brightness_step(lm: LightMeta) -> ToZigbee {
                         b += 1.0;
                     }
                 }
-                state.insert("brightness".into(), number_json(b));
-                state.insert("state".into(), json!(if b == 0.0 { "OFF" } else { "ON" }));
+                state.set("brightness", number_json(b));
+                state.set("state", json!(if b == 0.0 { "OFF" } else { "ON" }));
             }
             Ok(SetResult { actions, state })
         },

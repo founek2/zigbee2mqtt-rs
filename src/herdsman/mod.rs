@@ -46,7 +46,7 @@ use timers::Timers;
 use crate::adapter::{Adapter, COORDINATOR_ENDPOINT, NetworkInfo};
 use crate::config::{Config, DeviceSettings};
 use crate::database::{Database, DeviceRecord, InterviewState};
-use crate::devices::{Action, ConvertTarget, Definition, Meta, Payload, Registry, Routed};
+use crate::devices::{Action, ConvertTarget, Definition, Fields, Meta, Payload, Registry, Routed};
 use crate::types::DeviceType;
 use crate::util::now_ms;
 use state::StateStore;
@@ -334,8 +334,7 @@ impl Controller {
         self.registry.route(&def, &dev, endpoint, "")?;
         let (options, state) = self.options_and_state(ieee);
         let off = values
-            .get("state")
-            .and_then(Json::as_str)
+            .get_str("state")
             .is_some_and(|s| s.eq_ignore_ascii_case("off"));
         let is_state = |k: &str| ["state", "brightness", "brightness_percent"].contains(&k);
         let mut entries: Vec<(&String, &Json)> = values.iter().collect();
@@ -394,12 +393,7 @@ impl Controller {
                     break;
                 }
             }
-            if !failed
-                && options
-                    .get("optimistic")
-                    .and_then(Json::as_bool)
-                    .unwrap_or(true)
-            {
+            if !failed && options.get_bool("optimistic").unwrap_or(true) {
                 match &routed.endpoint_name {
                     Some(name) => to_publish.extend(
                         result

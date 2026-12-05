@@ -7,7 +7,8 @@ use serde_json::{Value as Json, json};
 use crate::devices::converters::fz;
 use crate::devices::exposes::{Expose, access};
 use crate::devices::{
-    Action, Extend, MessageType, Payload, REPORT, SetImpl, SetResult, ToZigbee, ZclAction,
+    Action, Extend, MessageType, Payload, PayloadExt, REPORT, SetImpl, SetResult, ToZigbee,
+    ZclAction,
 };
 use crate::protocol::zcl::dt;
 
@@ -24,9 +25,9 @@ pub fn temperature_humidity_calculated_values() -> Extend {
         if h > 0.0 {
             let alpha = (17.27 * t) / (t + 237.7) + (h / 100.0).ln();
             let dew_point = crate::devices::precision_round((237.7 * alpha) / (17.27 - alpha), 1);
-            p.insert("dew_point".into(), crate::devices::number_json(dew_point));
+            p.set("dew_point", crate::devices::number_json(dew_point));
         }
-        p.insert("vpd".into(), crate::devices::number_json(vpd));
+        p.set("vpd", crate::devices::number_json(vpd));
         p
     }
     let cached =
@@ -156,7 +157,7 @@ pub fn occupancy_zone_enable(zones: u32, step: f64, merge_first_two: bool) -> Ex
                 .filter(|b| *b != 0)?;
             let mut p = Payload::new();
             if merge_first_two {
-                p.insert("enable_occupancy_zone_1".into(), json!(bitmap & 0b11 != 0));
+                p.set("enable_occupancy_zone_1", json!(bitmap & 0b11 != 0));
                 for i in 2..=zones {
                     p.insert(
                         format!("enable_occupancy_zone_{i}"),

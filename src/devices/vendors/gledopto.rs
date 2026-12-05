@@ -8,19 +8,21 @@ use serde_json::{Value as Json, json};
 
 use crate::devices::converters::on_off_command;
 use crate::devices::light::{LightArgs, light};
-use crate::devices::{Action, Extend, Payload, SetImpl, SetMeta, SetResult, ToZigbee, number_json};
+use crate::devices::{
+    Action, Extend, Fields, Payload, PayloadExt, SetImpl, SetMeta, SetResult, ToZigbee, number_json,
+};
 
 type Inner = crate::devices::NativeSet;
 
 /// The message with `transition` stretched (and a default for colors).
 fn patched_message(set: &SetMeta, key: &str) -> Payload {
     let mut message = set.message.clone();
-    if let Some(t) = message.get("transition").and_then(Json::as_f64) {
-        message.insert("transition".into(), number_json(t * 3.3));
+    if let Some(t) = message.get_f64("transition") {
+        message.set("transition", number_json(t * 3.3));
     }
     // CCT to RGB doesn't work without a transition (the CCT LEDs stay on)
     if key == "color" && !message.get("transition").is_some_and(crate::js::truthy) {
-        message.insert("transition".into(), json!(0.4));
+        message.set("transition", 0.4);
     }
     message
 }
@@ -37,8 +39,7 @@ fn onoff_brightness(inner: Inner) -> SetImpl {
         let mut result = call(&inner, key, value, set)?;
         let on = set
             .message
-            .get("state")
-            .and_then(Json::as_str)
+            .get_str("state")
             .is_some_and(|s| s.eq_ignore_ascii_case("on"));
         if on && matches!(set.meta.model, "GL-S-007ZS" | "GL-C-009") {
             let later = std::mem::take(&mut result.actions);
@@ -59,24 +60,20 @@ fn color(inner: Inner, both: bool) -> SetImpl {
     use crate::devices::light::Xy;
     SetImpl::Native(Arc::new(move |key, value, set| {
         let mut result = call(&inner, key, value, set)?;
-        result.state.insert("state".into(), json!("ON"));
+        result.state.set("state", "ON");
         if both && key == "color" {
             let color = result.state.get("color");
             let xy = color.and_then(|c| Some((c.get("x")?.as_f64()?, c.get("y")?.as_f64()?)));
             if let Some((x, y)) = xy {
                 // Math.round(ColorXY.toMireds())
                 let mireds = crate::js::math_round(Xy(x, y).to_mireds());
-                result
-                    .state
-                    .insert("color_temp".into(), number_json(mireds));
+                result.state.set("color_temp", number_json(mireds));
             }
         } else if both {
-            let mireds = result.state.get("color_temp").and_then(Json::as_f64);
+            let mireds = result.state.get_f64("color_temp");
             if let Some(xy) = mireds.and_then(Xy::from_mireds) {
                 let xy = xy.rounded(4);
-                result
-                    .state
-                    .insert("color".into(), json!({"x": xy.0, "y": xy.1}));
+                result.state.set("color", json!({"x": xy.0, "y": xy.1}));
             }
         }
         Ok(result)

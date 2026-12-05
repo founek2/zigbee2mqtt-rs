@@ -6,7 +6,7 @@ use serde_json::{Map, Value as Json, json};
 
 use crate::devices::number::js_precision_round;
 
-use crate::devices::{ConvertTarget, Meta, Payload, SetMeta, number_json};
+use crate::devices::{ConvertTarget, Fields, Meta, Payload, PayloadExt, SetMeta, number_json};
 
 /// `utils.mapNumberRange`
 pub fn map_number_range(
@@ -229,10 +229,10 @@ impl Hsv {
     pub fn to_hs_object(self) -> Map<String, Json> {
         let mut m = Map::new();
         if let Some(h) = self.hue {
-            m.insert("hue".into(), number_json(h));
+            m.set("hue", number_json(h));
         }
         if let Some(s) = self.saturation {
-            m.insert("saturation".into(), number_json(s));
+            m.set("saturation", number_json(s));
         }
         m
     }
@@ -402,10 +402,7 @@ pub fn sync_color_state(
     options: &Payload,
 ) -> Payload {
     let mut result = Payload::new();
-    let color_sync = options
-        .get("color_sync")
-        .and_then(Json::as_bool)
-        .unwrap_or(true);
+    let color_sync = options.get_bool("color_sync").unwrap_or(true);
     if !color_sync {
         for k in ["color_mode", "color", "color_temp"] {
             if let Some(v) = new.get(k) {
@@ -416,14 +413,14 @@ pub fn sync_color_state(
     }
     let (new_color, old_color) = (new.get("color"), old.get("color"));
     if let Some(m) = new.get("color_mode").or_else(|| old.get("color_mode")) {
-        result.insert("color_mode".into(), m.clone());
+        result.set("color_mode", m.clone());
     } else {
         if new.get("color_temp").is_some() {
-            result.insert("color_mode".into(), json!("color_temp"));
+            result.set("color_mode", "color_temp");
         }
         if let Some(c) = new_color {
-            result.insert(
-                "color_mode".into(),
+            result.set(
+                "color_mode",
                 json!(if c.get("hue").is_some() { "hs" } else { "xy" }),
             );
         }
@@ -443,7 +440,7 @@ pub fn sync_color_state(
             .cloned()
     };
     let hs_object = Hsv::to_hs_object;
-    match result.get("color_mode").and_then(Json::as_str) {
+    match result.get_str("color_mode") {
         Some("hs") => {
             for k in ["hue", "saturation"] {
                 if let Some(v) = pick(k) {
@@ -456,8 +453,8 @@ pub fn sync_color_state(
             ) {
                 let hsv = Hsv::new(Some(h), Some(s), None);
                 if target_ct {
-                    result.insert(
-                        "color_temp".into(),
+                    result.set(
+                        "color_temp",
                         number_json(clamp_color_temp(
                             js_precision_round(hsv.to_mireds(), 0),
                             range,
@@ -466,8 +463,8 @@ pub fn sync_color_state(
                 }
                 if target_xy {
                     let xy = hsv.to_xy().rounded(4);
-                    color.insert("x".into(), number_json(xy.0));
-                    color.insert("y".into(), number_json(xy.1));
+                    color.set("x", number_json(xy.0));
+                    color.set("y", number_json(xy.1));
                 }
             }
         }
@@ -481,8 +478,8 @@ pub fn sync_color_state(
             if let (Some(x), Some(y)) = (obj_f64(Some(&c), "x"), obj_f64(Some(&c), "y")) {
                 let xy = Xy(x, y);
                 if target_ct {
-                    result.insert(
-                        "color_temp".into(),
+                    result.set(
+                        "color_temp",
                         number_json(clamp_color_temp(
                             js_precision_round(xy.to_mireds(), 0),
                             range,
@@ -496,12 +493,12 @@ pub fn sync_color_state(
         }
         Some("color_temp") => {
             if let Some(ct) = new.get("color_temp").or_else(|| old.get("color_temp")) {
-                result.insert("color_temp".into(), ct.clone());
+                result.set("color_temp", ct.clone());
                 if let Some(xy) = ct.as_f64().and_then(Xy::from_mireds) {
                     if target_xy {
                         let r = xy.rounded(4);
-                        color.insert("x".into(), number_json(r.0));
-                        color.insert("y".into(), number_json(r.1));
+                        color.set("x", number_json(r.0));
+                        color.set("y", number_json(r.1));
                     }
                     if target_hs {
                         color.extend(hs_object(xy.to_hsv().rounded(0)));
@@ -512,7 +509,7 @@ pub fn sync_color_state(
         _ => {}
     }
     if !color.is_empty() {
-        result.insert("color".into(), Json::Object(color));
+        result.set("color", Json::Object(color));
     }
     result
 }

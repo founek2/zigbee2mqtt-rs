@@ -8,7 +8,8 @@ use serde_json::{Value as Json, json};
 use crate::devices::converters::fz;
 use crate::devices::exposes::{Expose, access};
 use crate::devices::{
-    Action, Extend, GetImpl, Payload, REPORT, SetImpl, SetResult, ToZigbee, ZclAction, number_json,
+    Action, Extend, GetImpl, Payload, PayloadExt, REPORT, SetImpl, SetResult, ToZigbee, ZclAction,
+    number_json,
 };
 use crate::protocol::zcl::dt;
 
@@ -127,7 +128,7 @@ pub fn local_fast_scene_configuration(has_switch: bool) -> Extend {
                     scene["external_switch_only_recovery"] = json!(value.get(9) == Some(&1));
                     scene["auto_recovery"] = json!(value.get(18) == Some(&1));
                 }
-                result.insert("power_protector".into(), scene);
+                result.set("power_protector", scene);
             }
             (!result.is_empty()).then_some(result)
         }),

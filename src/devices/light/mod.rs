@@ -25,7 +25,8 @@ use crate::devices::converters::{
 use crate::devices::exposes::{Expose, presets};
 use crate::devices::extends::{ReportingConfig, expose_endpoints, set_power_source_when_unknown};
 use crate::devices::{
-    Action, DeviceCondition, EndpointSelector, Extend, Meta, SetMeta, ZclAction, number_json,
+    Action, DeviceCondition, EndpointSelector, Extend, Fields, Meta, SetMeta, ZclAction,
+    number_json,
 };
 use crate::protocol::zcl::specific::{ClusterCommand, WithOptions, gen_level_ctrl};
 use fz::{fz_brightness, fz_color_colortemp};
@@ -155,7 +156,7 @@ pub(crate) fn level_command(with_on_off: bool, level: u8, transtime: u16) -> Act
 }
 
 fn state_str<'a>(meta: &Meta<'a>) -> Option<&'a str> {
-    meta.state.get("state").and_then(Json::as_str)
+    meta.state.get_str("state")
 }
 
 #[derive(Clone, Debug)]

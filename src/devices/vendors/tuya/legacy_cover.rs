@@ -14,8 +14,8 @@ use crate::devices::exposes::presets;
 use crate::devices::extends::invert_cover;
 use crate::devices::utils::assert_string;
 use crate::devices::{
-    Action, Extend, Meta, Payload, RespondImpl, Responder, SetImpl, SetResult, ToZigbee,
-    ZclMessage, command_types,
+    Action, Extend, Meta, Payload, PayloadExt, RespondImpl, Responder, SetImpl, SetResult,
+    ToZigbee, ZclMessage, command_types,
 };
 use crate::js;
 
@@ -79,16 +79,16 @@ fn from_datapoints(msg: &ZclMessage, meta: &Meta) -> Option<Payload> {
             Some(dp @ (POSITION | ARRIVED)) => {
                 let raw = js::to_int32(js::number(&value)) & 0xff;
                 let position = if inverted(meta) { 100 - raw } else { raw };
-                result.insert("running".into(), json!(dp != ARRIVED));
+                result.set("running", json!(dp != ARRIVED));
                 // not calibrated yet: no position
                 if (0..=100).contains(&position) {
-                    result.insert("position".into(), json!(position));
+                    result.set("position", position);
                     let state = if position == 0 { "CLOSE" } else { "OPEN" };
-                    result.insert("state".into(), json!(state));
+                    result.set("state", state);
                 }
             }
             Some(SPEED) => {
-                result.insert("motor_speed".into(), value);
+                result.set("motor_speed", value);
             }
             // state, manual change and config replies are unreliable between covers
             Some(STATE | MOTOR_DIRECTION | CONFIG) => {}

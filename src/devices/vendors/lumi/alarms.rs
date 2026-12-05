@@ -11,8 +11,8 @@ use super::settings::{lumi_read, lumi_write};
 use crate::devices::converters::{fz, fz_ias_smoke_alarm_1};
 use crate::devices::utils::{assert_string, get_from_lookup};
 use crate::devices::{
-    Action, FromZigbee, FzImpl, GetImpl, MessageType, Payload, SetImpl, SetResult, ToZigbee,
-    ZclAction, command_types,
+    Action, FromZigbee, FzImpl, GetImpl, MessageType, Payload, PayloadExt, SetImpl, SetResult,
+    ToZigbee, ZclAction, command_types,
 };
 use crate::js;
 
@@ -47,7 +47,7 @@ pub fn fz_smoke() -> FromZigbee {
             };
             let mut p = smoke(&only_status, meta)?;
             let bits = js::to_int32(js::number(&status));
-            p.insert("test".into(), json!(bits & (1 << 1) > 0));
+            p.set("test", json!(bits & (1 << 1) > 0));
             Some(p)
         }),
     )
@@ -93,7 +93,7 @@ pub fn fz_gas_sensitivity() -> FromZigbee {
             };
             let mut p = Payload::new();
             if let Some(name) = name {
-                p.insert("sensitivity".into(), json!(name));
+                p.set("sensitivity", name);
             }
             Some(p)
         }),

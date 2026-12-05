@@ -5,6 +5,7 @@ use std::sync::Arc;
 use serde_json::{Map, Value as Json, json};
 
 use super::{Entity, HomeAssistant, hash};
+use crate::devices::Fields;
 use crate::js;
 use crate::services::DeviceIo;
 
@@ -53,8 +54,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
         let base = format!("{}/", self.options.base_topic);
         let ours = if is_automation {
             message
-                .get("topic")
-                .and_then(Json::as_str)
+                .get_str("topic")
                 .is_some_and(|t| t.starts_with(&base))
         } else {
             message
@@ -97,7 +97,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
         {
             let key = object_id.split_once('_').map_or("", |(k, _)| k);
             let trigger_topic = format!("{}/{}/{key}", self.options.base_topic, self.name(entity));
-            if message.get("topic").and_then(Json::as_str) == Some(trigger_topic.as_str()) {
+            if message.get_str("topic") == Some(trigger_topic.as_str()) {
                 self.lock()
                     .entry(self.id(entity))
                     .or_default()

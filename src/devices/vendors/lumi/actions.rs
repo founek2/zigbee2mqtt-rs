@@ -7,14 +7,14 @@ use serde_json::json;
 
 use crate::devices::converters::{fz, msg_processed, num};
 use crate::devices::{
-    Action, Extend, FromZigbee, MessageType, Payload, REPORT, RespondImpl, Responder, ZclMessage,
-    number_json,
+    Action, Extend, FromZigbee, MessageType, Payload, PayloadExt, REPORT, RespondImpl, Responder,
+    ZclMessage, number_json,
 };
 use crate::js;
 
 fn action(a: impl Into<String>) -> Payload {
     let mut p = Payload::new();
-    p.insert("action".into(), json!(a.into()));
+    p.set("action", json!(a.into()));
     p
 }
 
@@ -361,9 +361,9 @@ pub fn fz_action_analog() -> FromZigbee {
             let angle = number_json((value * 100.0).floor() / 100.0);
             let mut p = action(turn);
             if meta.model == "MFKZQ01LM" {
-                p.insert("angle".into(), angle.clone());
+                p.set("angle", angle.clone());
             }
-            p.insert("action_angle".into(), angle);
+            p.set("action_angle", angle);
             Some(p)
         }),
     )

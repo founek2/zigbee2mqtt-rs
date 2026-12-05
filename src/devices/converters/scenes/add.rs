@@ -9,7 +9,9 @@ use super::{
 };
 use crate::devices::light::{Color, Xy, clamp_color_temp, color_temp_range, map_number_range};
 use crate::devices::utils::{assert_number, assert_object, assert_string};
-use crate::devices::{Action, Payload, SceneChange, SceneState, SetMeta, SetResult, number_json};
+use crate::devices::{
+    Action, Payload, PayloadExt, SceneChange, SceneState, SetMeta, SetResult, number_json,
+};
 use crate::protocol::zcl::specific::ExtensionFieldSet;
 use crate::protocol::zcl::specific::gen_scenes::{Add, EnhancedAdd, Remove};
 
@@ -103,11 +105,11 @@ fn scene_fields(v: &Payload, set: &SetMeta) -> Result<(Vec<ExtensionFieldSet>, P
             "state" => {
                 let s = assert_string(val, Some("state"))?;
                 push(ON_OFF, vec![u16::from(s.eq_ignore_ascii_case("on"))]);
-                state.insert("state".into(), json!(s.to_uppercase()));
+                state.set("state", json!(s.to_uppercase()));
             }
             "brightness" => {
                 push(LEVEL, vec![field(assert_number(val, Some("brightness"))?)]);
-                state.insert("brightness".into(), val.clone());
+                state.set("brightness", val.clone());
             }
             "position" => {
                 let position = assert_number(val, Some("position"))?;
@@ -119,7 +121,7 @@ fn scene_fields(v: &Payload, set: &SetMeta) -> Result<(Vec<ExtensionFieldSet>, P
                 let invert = set.definition_flag(|f| f.cover_inverted) != option;
                 let position = if invert { 100.0 - position } else { position };
                 push(WINDOW_COVERING, vec![field(position)]);
-                state.insert("position".into(), val.clone());
+                state.set("position", val.clone());
             }
             "color_temp" => {
                 let mireds = assert_number(val, Some("color_temp"))?;
@@ -127,8 +129,8 @@ fn scene_fields(v: &Payload, set: &SetMeta) -> Result<(Vec<ExtensionFieldSet>, P
                 let xy = Xy::from_mireds(mireds)
                     .ok_or_else(|| anyhow!("Invalid color_temp '{mireds}'"))?;
                 push(COLOR, xy_fields(xy));
-                state.insert("color_mode".into(), json!("color_temp"));
-                state.insert("color_temp".into(), number_json(mireds));
+                state.set("color_mode", "color_temp");
+                state.set("color_temp", number_json(mireds));
             }
             "color" => {
                 // `JSON.parse(val)` when it is JSON text
@@ -139,9 +141,9 @@ fn scene_fields(v: &Payload, set: &SetMeta) -> Result<(Vec<ExtensionFieldSet>, P
                 match Color::from_converter_arg(&parsed)? {
                     Color::Xy(xy) => {
                         push(COLOR, xy_fields(xy));
-                        state.insert("color_mode".into(), json!("xy"));
-                        state.insert(
-                            "color".into(),
+                        state.set("color_mode", "xy");
+                        state.set(
+                            "color",
                             json!({"x": number_json(xy.0), "y": number_json(xy.1)}),
                         );
                     }
@@ -168,8 +170,8 @@ fn scene_fields(v: &Payload, set: &SetMeta) -> Result<(Vec<ExtensionFieldSet>, P
                         } else {
                             push(COLOR, xy_fields(corrected.to_xy()));
                         }
-                        state.insert("color_mode".into(), json!("hs"));
-                        state.insert("color".into(), Json::Object(hsv.to_hs_object()));
+                        state.set("color_mode", "hs");
+                        state.set("color", Json::Object(hsv.to_hs_object()));
                     }
                     // herdsman's scene_add only handles xy and hsv colors
                     Color::Rgb(_) => {}

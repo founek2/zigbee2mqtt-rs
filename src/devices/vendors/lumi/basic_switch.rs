@@ -10,7 +10,8 @@ use super::MANUFACTURER_CODE;
 use crate::devices::converters::fz;
 use crate::devices::utils::get_from_lookup;
 use crate::devices::{
-    Action, FromZigbee, GetImpl, Payload, REPORT, SetImpl, SetMeta, SetResult, ToZigbee, ZclAction,
+    Action, FromZigbee, GetImpl, Payload, PayloadExt, REPORT, SetImpl, SetMeta, SetResult,
+    ToZigbee, ZclAction,
 };
 
 fn mode_name(v: &Json, table: &[(i64, &'static str)]) -> Option<&'static str> {
@@ -32,7 +33,7 @@ pub fn fz_operation_mode_basic(single: bool) -> FromZigbee {
             if single {
                 let table = [(18, "control_relay"), (254, "decoupled")];
                 if let Some(m) = msg.data.get("65314").and_then(|v| mode_name(v, &table)) {
-                    p.insert("operation_mode".into(), json!(m));
+                    p.set("operation_mode", m);
                 }
             } else {
                 let table = [

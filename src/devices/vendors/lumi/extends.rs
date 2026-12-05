@@ -11,7 +11,7 @@ use crate::devices::converters::{VoltageToPercentage, fz};
 use crate::devices::exposes::{Expose, access, presets};
 use crate::devices::utils::assert_number;
 use crate::devices::{
-    Action, Extend, MessageType, Payload, REPORT, RespondImpl, Responder, ZclAction,
+    Action, Extend, MessageType, Payload, PayloadExt, REPORT, RespondImpl, Responder, ZclAction,
 };
 use crate::js;
 
@@ -150,12 +150,12 @@ pub fn knob_rotation(with_button_state: bool, pressed_endpoint: Option<u8>) -> E
                 _ => None,
             };
             if let Some(a) = action {
-                p.insert("action".into(), json!(a));
+                p.set("action", a);
             }
             if with_button_state {
                 let pressed = pressed_endpoint == Some(msg.endpoint) || code & 128 != 0;
                 let state = if pressed { "pressed" } else { "released" };
-                p.insert("action_rotation_button_state".into(), json!(state));
+                p.set("action_rotation_button_state", state);
             }
             for (key, attr) in [
                 ("action_rotation_angle", "558"),
@@ -238,14 +238,14 @@ pub fn battery(args: BatteryArgs) -> Extend {
         if let Some(v) = attribute(&percentage) {
             let v = assert_number(v, None)?;
             if curve.is_none() {
-                p.insert("battery".into(), crate::devices::number_json(v));
+                p.set("battery", crate::devices::number_json(v));
             }
         }
         if let Some(v) = attribute(&voltage) {
             let mv = assert_number(v, None)?;
-            p.insert("voltage".into(), crate::devices::number_json(mv));
+            p.set("voltage", crate::devices::number_json(mv));
             if let Some(c) = curve {
-                p.insert("battery".into(), json!(c.percentage(mv)));
+                p.set("battery", json!(c.percentage(mv)));
             }
         }
         Ok(p)

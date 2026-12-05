@@ -5,15 +5,15 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use serde_json::{Value as Json, json};
+use serde_json::json;
 
 use crate::devices::RespondImpl;
 use crate::devices::command_types;
 use crate::devices::converters::{fz, msg_processed, read};
 use crate::devices::exposes::{Expose, access};
 use crate::devices::{
-    Action, CustomAttribute, CustomCluster, EventHook, Extend, FromZigbee, Meta, Payload, Poll,
-    Responder, ZclAction, ZclMessage,
+    Action, CustomAttribute, CustomCluster, EventHook, Extend, Fields, FromZigbee, Meta, Payload,
+    Poll, Responder, ZclAction, ZclMessage,
 };
 use crate::protocol::zcl::specific::ClusterCommand;
 use crate::protocol::zcl::specific::manu_specific_tuya::{
@@ -125,7 +125,7 @@ fn respond(
 ) -> Vec<Action> {
     let ieee = &meta.device.ieee_addr;
     let force = next_update.is_some_and(|m| m.lock().get(ieee).is_none_or(|t| *t < Instant::now()));
-    let time_start = match meta.options.get("time_start").and_then(Json::as_str) {
+    let time_start = match meta.options.get_str("time_start") {
         Some(t @ ("1970" | "2000" | "off")) => t,
         Some(other) => {
             tracing::warn!("Invalid option \"{other}\" for {ieee}.time_start, using default");
@@ -354,7 +354,7 @@ pub fn fz_on_off_action() -> FromZigbee {
             if msg_processed(msg, meta) {
                 return None;
             }
-            let click = match msg.data.get("value").and_then(Json::as_u64) {
+            let click = match msg.data.get_u64("value") {
                 Some(0) => "single",
                 Some(1) => "double",
                 Some(2) => "hold",

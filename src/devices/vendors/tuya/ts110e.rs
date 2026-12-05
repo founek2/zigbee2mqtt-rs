@@ -11,8 +11,8 @@ use crate::devices::converters::{command, fz, on_off_command, on_off_set, read};
 use crate::devices::light::map_number_range;
 use crate::devices::utils::{assert_string, to_number};
 use crate::devices::{
-    Action, FromZigbee, GetImpl, Payload, REPORT, SetImpl, SetMeta, SetResult, ToZigbee, ZclAction,
-    number_json,
+    Action, Fields, FromZigbee, GetImpl, Payload, PayloadExt, REPORT, SetImpl, SetMeta, SetResult,
+    ToZigbee, ZclAction, number_json,
 };
 use crate::protocol::zcl::dt;
 
@@ -45,13 +45,13 @@ pub fn fz_ts110e() -> FromZigbee {
                 .get(MIN_BRIGHTNESS)
                 .and_then(|v| range(v, (0.0, 1000.0), (1.0, 255.0)))
             {
-                p.insert("min_brightness".into(), v);
+                p.set("min_brightness", v);
             }
             if let Some(v) = d
                 .get(MAX_BRIGHTNESS)
                 .and_then(|v| range(v, (0.0, 1000.0), (1.0, 255.0)))
             {
-                p.insert("max_brightness".into(), v);
+                p.set("max_brightness", v);
             }
             if let Some(v) = d
                 .get(BRIGHTNESS)
@@ -247,10 +247,7 @@ pub fn tz_ts110e_light_onoff_brightness() -> ToZigbee {
     tz.set = Some(SetImpl::Native(Arc::new(move |key, value, set| {
         let message = set.message;
         let turn_on = message.get("state") == Some(&json!("ON"))
-            || message
-                .get("brightness")
-                .and_then(Json::as_f64)
-                .is_some_and(|b| b > 1.0);
+            || message.get_f64("brightness").is_some_and(|b| b > 1.0);
         let mut result = inner(key, value, set)?;
         if turn_on {
             result.actions.insert(0, on_off_command(Some(true)));

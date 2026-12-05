@@ -12,7 +12,7 @@ use super::Controller;
 use super::incoming::IAS_ZONE_ID;
 use super::request::ZclRequest;
 use crate::adapter::HA_PROFILE;
-use crate::devices::ZclAction;
+use crate::devices::{Fields, ZclAction};
 use crate::protocol::zcl::specific::ss_ias_zone;
 
 /// ssIasZone `enrollRsp` (success, zone ID [`IAS_ZONE_ID`]), not waiting for an answer.
@@ -75,10 +75,9 @@ impl Controller {
     }
 
     fn ias_enrolled(&self, state: &Map<String, Json>) -> bool {
-        state.get("zoneState").and_then(Json::as_u64) == Some(1)
+        state.get_u64("zoneState") == Some(1)
             && state
-                .get("iasCieAddr")
-                .and_then(Json::as_str)
+                .get_str("iasCieAddr")
                 .is_some_and(|a| a.eq_ignore_ascii_case(&self.network.ieee))
     }
 }

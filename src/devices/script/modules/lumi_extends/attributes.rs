@@ -2,6 +2,7 @@
 
 use serde_json::{Value as Json, json};
 
+use crate::devices::PayloadExt;
 use crate::devices::vendors::lumi::MANUFACTURER_CODE;
 
 /// A manuSpecificLumi attribute setting with the Lumi manufacturer code.
@@ -378,7 +379,7 @@ fn rgb_effect_setting(name: &str, id: u16, data_type: u8, description: &str) -> 
     let mut s = setting(name, id, data_type, description);
     if let Some(o) = s.as_object_mut() {
         o.remove("entity_category");
-        o.insert("disable_default_response".into(), json!(true));
+        o.set("disable_default_response", true);
     }
     s
 }

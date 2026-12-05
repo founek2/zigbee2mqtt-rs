@@ -15,8 +15,8 @@ use crate::devices::converters::fz;
 use crate::devices::exposes::{Expose, access};
 use crate::devices::utils::{assert_number, assert_string};
 use crate::devices::{
-    Action, Extend, GetImpl, MessageType, Payload, SetImpl, SetResult, ToZigbee, ZclAction,
-    number_json, precision_round,
+    Action, Extend, Fields, GetImpl, MessageType, Payload, PayloadExt, SetImpl, SetResult,
+    ToZigbee, ZclAction, number_json, precision_round,
 };
 use crate::js;
 use crate::protocol::zcl::dt;
@@ -221,7 +221,7 @@ fn deferred(r: Result<Vec<Action>>) -> Vec<Action> {
 /// `writeRemoteSource`: enables the status first unless the state says it is enabled; a
 /// rejected write with a stale "using" state is repeated with the status enabled.
 fn write_remote_source(state: &Payload, items: &[Item]) -> Result<Vec<Action>> {
-    let status = state.get("remote_source_status").and_then(Json::as_str);
+    let status = state.get_str("remote_source_status");
     let gate_enabled = !matches!(status, Some("using" | "offline"));
     let unsupported = (
         UNSUPPORTED_ATTRIBUTE,
@@ -322,7 +322,7 @@ fn set_source(key: &str, value: &Json, state: &Payload) -> Result<SetResult> {
     let mut actions = write_remote_source(state, std::slice::from_ref(&item))?;
     actions.push(read());
     if item.state == ONLINE || item.state == RESTORED {
-        out.insert("remote_source_status".into(), json!("using"));
+        out.set("remote_source_status", "using");
     }
     Ok(SetResult {
         actions,
@@ -334,11 +334,10 @@ fn set_source(key: &str, value: &Json, state: &Payload) -> Result<SetResult> {
 fn convert(data: &Payload) -> Option<Payload> {
     let mut out = Payload::new();
     if let Some(status) = data
-        .get("temperatureSensorSelect")
-        .and_then(Json::as_u64)
+        .get_u64("temperatureSensorSelect")
         .and_then(|s| STATUSES.get(usize::try_from(s).ok()?))
     {
-        out.insert("remote_source_status".into(), json!(status));
+        out.set("remote_source_status", json!(status));
     }
     match data.get("remoteSourceItems").map(parse_elements) {
         Some(Some(items)) if items.is_empty() => {

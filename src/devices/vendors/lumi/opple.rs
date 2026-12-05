@@ -9,7 +9,7 @@ use std::time::Instant;
 use serde_json::json;
 
 use crate::devices::converters::{fz, msg_processed, num};
-use crate::devices::{FromZigbee, MessageType, Meta, Payload, ZclMessage};
+use crate::devices::{FromZigbee, MessageType, Meta, Payload, PayloadExt, ZclMessage};
 
 /// The button held per endpoint and since when (herdsman `globalStore` key `button`).
 type Held = HashMap<u8, (String, Instant)>;
@@ -90,7 +90,7 @@ pub fn fz_action_stop() -> FromZigbee {
     command("genLevelCtrl", "stop", |msg, meta| {
         let (button, ms) = held(meta, msg)?;
         let mut p = action(format!("button_{button}_release"));
-        p.insert("action_duration".into(), json!(ms));
+        p.set("action_duration", ms);
         Some(p)
     })
 }
@@ -118,8 +118,8 @@ pub fn fz_action_move_color_temp() -> FromZigbee {
         if mode == Some(0.0) {
             let (button, ms) = held(meta, msg)?;
             let mut p = action(format!("button_{button}_release"));
-            p.insert("duration".into(), json!(ms));
-            p.insert("action_duration".into(), json!(ms));
+            p.set("duration", ms);
+            p.set("action_duration", ms);
             return Some(p);
         }
         let button = if mode == Some(3.0) { "6" } else { "5" };

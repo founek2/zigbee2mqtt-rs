@@ -11,7 +11,7 @@ use super::{Controller, ControllerEvent, OtaFrame};
 use crate::adapter::{AdapterEvent, COORDINATOR_ENDPOINT, HA_PROFILE};
 use crate::database::{DeviceRecord, InterviewState};
 use crate::devices::MessageType;
-use crate::devices::{Action, Definition, DeviceEvent, Meta, Payload, ZclMessage};
+use crate::devices::{Action, Definition, DeviceEvent, Meta, Payload, PayloadExt, ZclMessage};
 use crate::protocol::zcl::{self, Frame, cmd};
 use crate::protocol::{ota, zdo};
 use crate::types::DeviceType;
@@ -284,7 +284,7 @@ impl Controller {
             msg.data,
             payload
         );
-        payload.insert("linkquality".into(), json!(msg.linkquality));
+        payload.set("linkquality", json!(msg.linkquality));
         self.publish_state(ieee, payload);
     }
 

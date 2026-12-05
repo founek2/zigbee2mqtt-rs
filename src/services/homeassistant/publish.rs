@@ -11,6 +11,7 @@ use crate::database::{SceneInfo, scene_list};
 use crate::services::DeviceIo;
 
 use super::mqtt::parse_discovery_topic;
+use crate::devices::{Fields, PayloadExt};
 use crate::js;
 
 impl<C: DeviceIo> HomeAssistant<C> {
@@ -182,10 +183,10 @@ impl<C: DeviceIo> HomeAssistant<C> {
             configs.retain(|c| !s.get(&c.object_id).is_some_and(Json::is_null));
             for c in &mut configs {
                 if let Some(Json::Object(o)) = s.get(&c.object_id) {
-                    if let Some(id) = o.get("object_id").and_then(Json::as_str) {
+                    if let Some(id) = o.get_str("object_id") {
                         c.object_id = id.to_string();
                     }
-                    if let Some(t) = o.get("type").and_then(Json::as_str) {
+                    if let Some(t) = o.get_str("type") {
                         if c.kind == "switch" && t == "light" {
                             tracing::warn!(
                                 "Overriding the Home Assistant type of '{}' from switch to light is deprecated and will be removed in a future release, use 'Show as' in Home Assistant instead",
@@ -360,10 +361,10 @@ impl<C: DeviceIo> HomeAssistant<C> {
         }
         match p.get("state_topic") {
             None => {
-                p.insert("state_topic".into(), json!(state_topic));
+                p.set("state_topic", state_topic.as_str());
             }
             Some(v) if js::truthy(v) => {
-                p.insert("state_topic".into(), json!(state_topic));
+                p.set("state_topic", state_topic.as_str());
             }
             Some(_) => {
                 p.shift_remove("state_topic");
@@ -389,26 +390,23 @@ impl<C: DeviceIo> HomeAssistant<C> {
         if let Some(postfix) = p.shift_remove("object_id_postfix") {
             object_id.push_str(&js::string(&postfix));
         }
-        p.insert("object_id".into(), json!(object_id));
-        p.insert(
-            "default_entity_id".into(),
-            json!(format!("{}.{object_id}", config.kind)),
-        );
-        p.insert(
-            "unique_id".into(),
+        p.set("object_id", object_id.as_str());
+        p.set("default_entity_id", format!("{}.{object_id}", config.kind));
+        p.set(
+            "unique_id",
             json!(unique_id(options, config, &self.options.base_topic)),
         );
         if let Some(group) = group {
-            p.insert("group".into(), json!(group));
+            p.set("group", group);
         }
-        p.insert("device".into(), device_payload.clone());
-        p.insert("origin".into(), self.origin());
+        p.set("device", device_payload.clone());
+        p.set("origin", self.origin());
 
         if p.get("availability").is_none_or(js::truthy) {
             let mut availability =
                 vec![json!({"topic": format!("{}/bridge/state", self.options.base_topic)})];
             // `availability` is assigned before `availability_mode` (key order)
-            p.insert("availability".into(), Json::Null);
+            p.set("availability", Json::Null);
             match entity {
                 Entity::Device(_) | Entity::Group(_) => {
                     let enabled = match entity {
@@ -416,12 +414,12 @@ impl<C: DeviceIo> HomeAssistant<C> {
                         _ => self.availability_enabled(options),
                     };
                     if enabled {
-                        p.insert("availability_mode".into(), json!("all"));
+                        p.set("availability_mode", "all");
                         availability.push(json!({"topic": format!("{base_topic}/availability")}));
                     }
                 }
                 Entity::Bridge => {
-                    p.insert("availability_mode".into(), json!("all"));
+                    p.set("availability_mode", "all");
                 }
             }
             let disabled = matches!(entity, Entity::Device(_))
@@ -434,7 +432,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
             for a in &mut availability {
                 a["value_template"] = json!(template);
             }
-            p.insert("availability".into(), Json::Array(availability));
+            p.set("availability", Json::Array(availability));
         } else {
             p.shift_remove("availability");
         }
@@ -452,11 +450,11 @@ impl<C: DeviceIo> HomeAssistant<C> {
         if p.get("command_topic")
             .is_some_and(|v| js::truthy(v) && !v.is_string())
         {
-            p.insert("command_topic".into(), json!(command_topic));
+            p.set("command_topic", command_topic.as_str());
         }
         let mut replace = |key: &str, value: String| {
             if p.get(key).is_some_and(js::truthy) {
-                p.insert(key.into(), json!(value));
+                p.set(key, value);
             }
         };
         replace("set_position_topic", command_topic.clone());

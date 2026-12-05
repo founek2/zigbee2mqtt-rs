@@ -11,7 +11,7 @@ use crate::devices::converters::{cluster_command, fz, read};
 use crate::devices::exposes::{Expose, presets};
 use crate::devices::utils::{assert_number, assert_string, lookup_error};
 use crate::devices::{
-    Action, EndpointSelector, Extend, FromZigbee, GetImpl, Meta, Payload, REPORT, SetImpl,
+    Action, EndpointSelector, Extend, Fields, FromZigbee, GetImpl, Meta, Payload, REPORT, SetImpl,
     SetResult, ToZigbee, ZclAction,
 };
 use crate::js;
@@ -69,7 +69,7 @@ pub fn fz_cover_position_tilt(cm: CoverMeta) -> FromZigbee {
                     p.insert(meta.postfix("state", msg), state(!open));
                 }
             }
-            if let Some(mode) = d.get("windowCoveringMode").and_then(Json::as_u64) {
+            if let Some(mode) = d.get_u64("windowCoveringMode") {
                 p.insert(
                     meta.postfix("cover_mode", msg),
                     json!({

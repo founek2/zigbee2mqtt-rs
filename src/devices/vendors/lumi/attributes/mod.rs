@@ -21,7 +21,7 @@ mod sensors;
 mod switches;
 use crate::devices::converters::VoltageToPercentage;
 use crate::devices::utils::{assert_number, get_from_lookup};
-use crate::devices::{Meta, Payload, ZclMessage, number_json};
+use crate::devices::{Meta, Payload, PayloadExt, ZclMessage, number_json};
 
 /// What the conversion depends on besides the data.
 pub(super) struct Cx<'a> {
@@ -101,20 +101,20 @@ fn battery_from_voltage(cx: &Cx, voltage: f64, options_range: bool) -> Option<Js
 fn basic_keys(cx: &Cx, k: u32, v: &Json, p: &mut Payload) -> Result<()> {
     match k {
         0 => {
-            p.insert("detection_period".into(), v.clone());
+            p.set("detection_period", v.clone());
         }
         1 => {
-            p.insert("voltage".into(), v.clone());
+            p.set("voltage", v.clone());
             if cx.voltage.is_some() {
                 let voltage = assert_number(v, None)?;
                 if let Some(b) = battery_from_voltage(cx, voltage, true) {
-                    p.insert("battery".into(), b);
+                    p.set("battery", b);
                 }
             }
         }
         2 if cx.is(&["JT-BZ-01AQ/A"]) => {
-            p.insert(
-                "power_outage_count".into(),
+            p.set(
+                "power_outage_count",
                 number_json(assert_number(v, None)? - 1.0),
             );
         }
@@ -130,10 +130,7 @@ fn basic_keys(cx: &Cx, k: u32, v: &Json, p: &mut Payload) -> Result<()> {
             "CTP-R01",
         ]) => {}
         3 => {
-            p.insert(
-                "device_temperature".into(),
-                number_json(assert_number(v, None)?),
-            );
+            p.set("device_temperature", number_json(assert_number(v, None)?));
         }
         4 if cx.is(&[
             "WS-USC01",
@@ -154,11 +151,11 @@ fn basic_keys(cx: &Cx, k: u32, v: &Json, p: &mut Payload) -> Result<()> {
         {
             let mode =
                 get_from_lookup(v, &names(&[(4, "anti_flicker_mode"), (1, "quick_mode")]))?.clone();
-            p.insert("mode_switch".into(), mode);
+            p.set("mode_switch", mode);
         }
         5 => {
-            p.insert(
-                "power_outage_count".into(),
+            p.set(
+                "power_outage_count",
                 number_json(assert_number(v, None)? - 1.0),
             );
         }
@@ -171,16 +168,16 @@ fn basic_keys(cx: &Cx, k: u32, v: &Json, p: &mut Payload) -> Result<()> {
                 reason = "a counter"
             )]
             let count = (assert_number(v, None)? as u64) & 0xffff;
-            p.insert("trigger_count".into(), json!(count as i64 - 1));
+            p.set("trigger_count", json!(count as i64 - 1));
         }
         10 if cx.is(&["SSM-U01", "DLKZMK11LM", "SSM-U02", "DLKZMK12LM"])
             && (one(v) || v.as_f64() == Some(2.0)) =>
         {
             let t = get_from_lookup(v, &names(&[(1, "toggle"), (2, "momentary")]))?.clone();
-            p.insert("switch_type".into(), t);
+            p.set("switch_type", t);
         }
         11 if cx.is(&["RTCGQ11LM"]) => {
-            p.insert("illuminance".into(), number_json(assert_number(v, None)?));
+            p.set("illuminance", number_json(assert_number(v, None)?));
         }
         _ => {}
     }
@@ -224,7 +221,7 @@ pub(super) fn key_247(cx: &Cx, v: &Json, p: &mut Payload) -> Result<()> {
     if cx.is(&["CTP-R01"]) {
         let mode = data.get("155").unwrap_or(&Json::Null);
         let m = get_from_lookup(mode, &names(&[(0, "action_mode"), (1, "scene_mode")]))?.clone();
-        p.insert("operation_mode".into(), m);
+        p.set("operation_mode", m);
     }
     p.extend(numeric_attributes(cx, &data)?);
     Ok(())
@@ -238,14 +235,14 @@ fn key_65282(cx: &Cx, v: &Json, p: &mut Payload) -> Result<()> {
             .ok_or_else(|| anyhow!("Cannot read properties of undefined (reading 'elmVal')"))
     };
     let voltage = element(1)?.clone();
-    p.insert("voltage".into(), voltage.clone());
+    p.set("voltage", voltage.clone());
     if cx.voltage.is_some()
         && let Some(b) = battery_from_voltage(cx, assert_number(&voltage, None)?, false)
     {
-        p.insert("battery".into(), b);
+        p.set("battery", b);
     }
-    p.insert(
-        "power_outage_count".into(),
+    p.set(
+        "power_outage_count",
         number_json(assert_number(element(4)?, None)? - 1.0),
     );
     Ok(())

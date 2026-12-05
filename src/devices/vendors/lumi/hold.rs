@@ -10,7 +10,9 @@ use serde_json::json;
 use crate::devices::action::DeviceActions;
 use crate::devices::converters::{fz, msg_processed, num, option_number};
 use crate::devices::exposes::{Expose, access};
-use crate::devices::{Action, Extend, MessageType, Payload, RespondImpl, Responder, number_json};
+use crate::devices::{
+    Action, Extend, MessageType, Payload, PayloadExt, RespondImpl, Responder, number_json,
+};
 use crate::util::now_ms;
 
 const TYPES: [MessageType; 2] = [MessageType::AttributeReport, MessageType::ReadResponse];
@@ -73,10 +75,7 @@ fn release(meta: &crate::devices::Meta) -> Option<Payload> {
         });
     if let Some(start) = hold {
         let mut p = action("release");
-        p.insert(
-            "action_duration".into(),
-            number_json((now_ms() - start) as f64),
-        );
+        p.set("action_duration", number_json((now_ms() - start) as f64));
         return Some(p);
     }
     timer.then(|| action("single"))

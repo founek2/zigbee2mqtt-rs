@@ -4,6 +4,7 @@ use anyhow::{Result, anyhow, bail};
 use serde_json::{Map, Value as Json, json};
 
 use super::value_converters::LookupValue;
+use crate::devices::PayloadExt;
 use crate::devices::number::number_json;
 use crate::devices::utils::assert_number;
 use crate::js;
@@ -116,10 +117,10 @@ pub(super) fn system_mode_and_preset_from(v: &Json) -> Result<Json> {
     let system_mode = ["auto", "auto", "off", "heat"].get(i);
     let mut out = Map::new();
     if let Some(p) = preset {
-        out.insert("preset".into(), json!(p));
+        out.set("preset", json!(p));
     }
     if let Some(m) = system_mode {
-        out.insert("system_mode".into(), json!(m));
+        out.set("system_mode", json!(m));
     }
     Ok(Json::Object(out))
 }

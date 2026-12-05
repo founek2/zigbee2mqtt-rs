@@ -8,7 +8,7 @@ use serde_json::{Value as Json, json};
 use crate::devices::converters::{clear_after, fz, num, option_number};
 use crate::devices::exposes::{Expose, presets};
 use crate::devices::{
-    Extend, FromZigbee, MessageType, Payload, REPORT, RespondImpl, Responder, command_types,
+    Extend, Fields, FromZigbee, MessageType, Payload, REPORT, RespondImpl, Responder, command_types,
 };
 use crate::js;
 
@@ -181,7 +181,7 @@ pub fn fz_ias_enroll() -> FromZigbee {
         Arc::new(|msg, _| {
             let attribute = |name: &str| msg.data.get(name).cloned().unwrap_or(Json::Null);
             // `zoneState !== 0`: a missing state counts as enrolled
-            let enrolled = msg.data.get("zoneState").and_then(Json::as_f64) != Some(0.0);
+            let enrolled = msg.data.get_f64("zoneState") != Some(0.0);
             Some(Payload::from_iter([
                 ("enrolled".into(), json!(enrolled)),
                 ("ias_cie_address".into(), attribute("iasCieAddr")),

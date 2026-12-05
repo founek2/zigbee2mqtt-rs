@@ -16,8 +16,8 @@ use crate::devices::exposes::{Expose, access};
 use crate::devices::extends::{CoverMeta, fz_cover_position_tilt, tz_cover_position_tilt};
 use crate::devices::utils::{assert_number, assert_string, get_from_lookup};
 use crate::devices::{
-    Action, CustomAttribute, CustomCluster, FromZigbee, GetImpl, Meta, NativeExposes, Payload,
-    REPORT, RespondImpl, Responder, SetImpl, SetResult, ToZigbee, ZclAction, number_json,
+    Action, CustomAttribute, CustomCluster, Fields, FromZigbee, GetImpl, Meta, NativeExposes,
+    Payload, REPORT, RespondImpl, Responder, SetImpl, SetResult, ToZigbee, ZclAction, number_json,
 };
 use crate::protocol::zcl::dt;
 
@@ -77,7 +77,7 @@ pub fn fz_cover_options() -> FromZigbee {
             if let Some(v) = d.get("tuyaMotorReversal") {
                 put("motor_reversal", lookup_name(v, &[(0, "OFF"), (1, "ON")]));
             }
-            if let Some(v) = d.get("moesCalibrationTime").and_then(Json::as_f64) {
+            if let Some(v) = d.get_f64("moesCalibrationTime") {
                 let two_endpoints = matches!(
                     meta.device.manuf_name.as_deref(),
                     Some("_TZ3000_cet6ch1r" | "_TZ3000_5iixzdo7")
@@ -105,7 +105,7 @@ pub fn fz_cover_options_2() -> FromZigbee {
         Arc::new(|msg, meta| {
             let d = &msg.data;
             let mut p = Payload::new();
-            if let Some(v) = d.get("moesCalibrationTime").and_then(Json::as_f64) {
+            if let Some(v) = d.get_f64("moesCalibrationTime") {
                 p.insert(
                     meta.postfix("calibration_time", msg),
                     number_json(v / 100.0),
@@ -309,7 +309,7 @@ pub fn fz_ts130f_cover_position(cm: CoverMeta) -> FromZigbee {
             let mut result = convert(msg, meta)?;
             let property = meta.postfix("position", msg);
             let position = result.get(&property).and_then(Json::as_f64);
-            let moving = msg.data.get("tuyaMovingState").and_then(Json::as_u64);
+            let moving = msg.data.get_u64("tuyaMovingState");
             let (Some(position), Some(moving)) = (position, moving) else {
                 return Some(result);
             };
@@ -376,7 +376,7 @@ pub fn tz_ts130f_cover_position(cm: CoverMeta) -> ToZigbee {
         unreachable!("tz.cover_position_tilt is native");
     };
     tz.set = Some(SetImpl::Native(Arc::new(move |key, value, set| {
-        let start = set.meta.state.get("position").and_then(Json::as_f64);
+        let start = set.meta.state.get_f64("position");
         if is_stale_model(set.meta.device)
             && key == "position"
             && let (Some(target), Some(start)) = (value.as_f64(), start)

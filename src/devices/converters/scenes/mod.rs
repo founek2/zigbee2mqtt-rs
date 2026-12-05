@@ -8,14 +8,14 @@ mod add;
 use std::sync::Arc;
 
 use anyhow::{Result, anyhow, bail};
-use serde_json::{Value as Json, json};
+use serde_json::Value as Json;
 
 use crate::database::SceneKey;
 use crate::devices::light::{color_temp_range, sync_color_state};
 use crate::devices::utils::{assert_number, assert_object};
 use crate::devices::{
-    Action, ConvertTarget, GroupMeta, Payload, SceneChange, SceneState, SetImpl, SetMeta,
-    SetResult, ToZigbee, ZclAction, ZclCommand,
+    Action, ConvertTarget, Fields, GroupMeta, Payload, PayloadExt, SceneChange, SceneState,
+    SetImpl, SetMeta, SetResult, ToZigbee, ZclAction, ZclCommand,
 };
 use crate::protocol::zcl::specific::ClusterCommand;
 use crate::protocol::zcl::specific::gen_scenes::{Recall, Remove, RemoveAll, Store};
@@ -151,7 +151,7 @@ fn result(actions: Vec<Action>) -> SetResult {
 }
 
 fn name_of(value: &Json) -> Option<String> {
-    value.get("name").and_then(Json::as_str).map(String::from)
+    value.get_str("name").map(String::from)
 }
 
 /// `tz.scene_store`: `ID` or `{ID, name?, group_id?}`.
@@ -235,7 +235,7 @@ fn recalled_state(mut state: Payload, set: &SetMeta) -> Payload {
                 .map(|c| if c.get("x").is_some() { "xy" } else { "hs" })
         };
         if let Some(mode) = mode {
-            state.insert("color_mode".into(), json!(mode));
+            state.set("color_mode", mode);
         }
     }
     let synced = sync_color_state(
@@ -289,8 +289,7 @@ fn rename(value: &Json, set: &SetMeta) -> Result<SetResult> {
     let entity = Entity::of(set);
     let group_id = entity.scene_group(value)?;
     let key = value
-        .get("ID")
-        .and_then(Json::as_f64)
+        .get_f64("ID")
         .and_then(integer)
         .map(|scene_id| SceneKey { scene_id, group_id });
     if let Entity::Endpoint(ep) = entity {

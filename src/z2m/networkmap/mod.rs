@@ -9,6 +9,7 @@ use serde_json::{Value as Json, json};
 mod render;
 
 use super::Bridge;
+use crate::devices::Fields;
 use crate::herdsman::Scan;
 use crate::protocol::zdo::Route;
 use crate::types::DeviceType;
@@ -133,7 +134,7 @@ fn node_json(n: &Node) -> Json {
 fn supports(exposes: &Json) -> String {
     let mut names: Vec<String> = vec![];
     for e in exposes.as_array().into_iter().flatten() {
-        let name = match e.get("name").and_then(Json::as_str) {
+        let name = match e.get_str("name") {
             Some(n) => n.to_string(),
             None => {
                 let features: Vec<&str> = e
@@ -141,11 +142,11 @@ fn supports(exposes: &Json) -> String {
                     .and_then(Json::as_array)
                     .into_iter()
                     .flatten()
-                    .filter_map(|f| f.get("name").and_then(Json::as_str))
+                    .filter_map(|f| f.get_str("name"))
                     .collect();
                 format!(
                     "{} ({})",
-                    e.get("type").and_then(Json::as_str).unwrap_or_default(),
+                    e.get_str("type").unwrap_or_default(),
                     features.join(", ")
                 )
             }

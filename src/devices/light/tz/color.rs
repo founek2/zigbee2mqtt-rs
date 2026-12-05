@@ -20,7 +20,8 @@ use crate::devices::light::color::{
 use crate::devices::light::{LightMeta, level_command, light_command, transition};
 use crate::devices::utils;
 use crate::devices::{
-    Action, GetImpl, Payload, SetImpl, SetMeta, SetResult, ToZigbee, number_json,
+    Action, Fields, GetImpl, Payload, PayloadExt, SetImpl, SetMeta, SetResult, ToZigbee,
+    number_json,
 };
 use crate::protocol::zcl::specific::lighting_color_ctrl;
 
@@ -49,15 +50,15 @@ pub(super) fn color_set(lm: LightMeta, value: &Json, set: &SetMeta) -> Result<Se
     let mut actions = vec![];
     match color {
         Color::Hsv(hsv) if lm.supports_hue_and_saturation => {
-            new.insert("color_mode".into(), json!("hs"));
+            new.set("color_mode", "hs");
             let mut c = Map::new();
             if let Some(h) = hsv.hue {
-                c.insert("hue".into(), number_json(h));
+                c.set("hue", number_json(h));
             }
             if let Some(s) = hsv.saturation {
-                c.insert("saturation".into(), number_json(s));
+                c.set("saturation", number_json(s));
             }
-            new.insert("color".into(), Json::Object(c));
+            new.set("color", Json::Object(c));
             if let Some(v) = hsv.value
                 && value.is_object()
             {
@@ -90,8 +91,7 @@ pub(super) fn color_set(lm: LightMeta, value: &Json, set: &SetMeta) -> Result<Se
                 }
                 (Some(h), None) => {
                     let direction = value
-                        .get("direction")
-                        .and_then(Json::as_u64)
+                        .get_u64("direction")
                         .and_then(|d| u8::try_from(d).ok())
                         .unwrap_or(0);
                     actions.push(if set.definition_flag(|f| f.supports_enhanced_hue) {
@@ -130,9 +130,9 @@ pub(super) fn color_set(lm: LightMeta, value: &Json, set: &SetMeta) -> Result<Se
             if lm.apply_red_fix && xy.0 == 0.701 && xy.1 == 0.299 {
                 xy = Xy(0.7006, 0.2993);
             }
-            new.insert("color_mode".into(), json!("xy"));
-            new.insert(
-                "color".into(),
+            new.set("color_mode", "xy");
+            new.set(
+                "color",
                 json!({"x": number_json(xy.0), "y": number_json(xy.1)}),
             );
             actions.push(move_to_color(xy, transtime));
@@ -280,12 +280,7 @@ pub(crate) fn tz_color_options() -> ToZigbee {
             if !value.is_object() {
                 bail!("'{key}' must be an object");
             }
-            let options = i64::from(
-                value
-                    .get("execute_if_off")
-                    .and_then(Json::as_bool)
-                    .unwrap_or(false),
-            );
+            let options = i64::from(value.get_bool("execute_if_off").unwrap_or(false));
             Ok(SetResult {
                 actions: vec![crate::devices::converters::write(
                     "lightingColorCtrl",

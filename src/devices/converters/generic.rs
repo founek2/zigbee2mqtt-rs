@@ -9,7 +9,7 @@ use anyhow::{Result, anyhow, bail};
 use serde_json::Value as Json;
 
 use crate::devices::utils::assert_object;
-use crate::devices::{Action, Meta, Payload, SetImpl, SetResult, ToZigbee, ZclAction};
+use crate::devices::{Action, Fields, Meta, Payload, SetImpl, SetResult, ToZigbee, ZclAction};
 use crate::protocol::zcl::specific::gen_basic;
 use crate::protocol::zcl::{Clusters, encode_command, status_name};
 
@@ -125,10 +125,7 @@ fn write(value: &Json, _: &Meta) -> Result<Vec<Action>> {
         .iter()
         .map(|(attribute, v)| {
             // an attribute unknown to herdsman, by ID: `{value, type}`
-            let typed = v
-                .get("type")
-                .and_then(Json::as_u64)
-                .filter(|_| v.get("value").is_some());
+            let typed = v.get_u64("type").filter(|_| v.get("value").is_some());
             match typed {
                 Some(t) => Ok((
                     attribute.clone(),
@@ -173,11 +170,7 @@ fn command(value: &Json, _: &Meta) -> Result<Vec<Action>> {
 /// `tz.zcl_command`: `{cluster, command, payload?, options?}`, a cluster specific command
 /// (`frametype` 1, the default).
 fn zcl_command(value: &Json, _: &Meta) -> Result<Vec<Action>> {
-    if value
-        .get("frametype")
-        .and_then(Json::as_u64)
-        .is_some_and(|t| t != 1)
-    {
+    if value.get_u64("frametype").is_some_and(|t| t != 1) {
         bail!("zclcommand: only cluster specific commands (frametype 1) are supported");
     }
     Ok(vec![specific_command(value, &Options::of(value))?])

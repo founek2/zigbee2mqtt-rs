@@ -6,6 +6,7 @@ use super::{Entity, HomeAssistant};
 use crate::services::DeviceIo;
 
 use super::mqtt::parse_discovery_topic;
+use crate::devices::PayloadExt;
 use crate::js;
 
 impl<C: DeviceIo> HomeAssistant<C> {
@@ -117,10 +118,10 @@ impl<C: DeviceIo> HomeAssistant<C> {
 pub fn adjust_message(message: &mut Map<String, Json>, supports_ota: bool) {
     if let Some(Json::Object(color)) = message.get_mut("color") {
         if let Some(h) = color.get("hue").cloned() {
-            color.insert("h".into(), h);
+            color.set("h", h);
         }
         if let Some(s) = color.get("saturation").cloned() {
-            color.insert("s".into(), s);
+            color.set("s", s);
         }
     }
     if supports_ota
@@ -133,8 +134,8 @@ pub fn adjust_message(message: &mut Map<String, Json>, supports_ota: bool) {
             Some(Json::Object(u)) => u.clone(),
             _ => Map::new(),
         };
-        update.insert("installed_version".into(), json!(-1));
-        update.insert("latest_version".into(), json!(-1));
-        message.insert("update".into(), Json::Object(update));
+        update.set("installed_version", -1);
+        update.set("latest_version", -1);
+        message.set("update", Json::Object(update));
     }
 }

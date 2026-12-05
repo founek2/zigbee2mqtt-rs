@@ -6,7 +6,7 @@ use serde_json::Value as Json;
 
 use super::convert::{cast_all, to_dyn, to_json};
 use crate::devices::{
-    Action, MessageType, Meta, Payload, ScriptFn, SetMeta, SetResult, ZclMessage,
+    Action, MessageType, Meta, Payload, PayloadExt, ScriptFn, SetMeta, SetResult, ZclMessage,
 };
 
 /// The `meta` map of a `fromZigbee` converter or responder.
@@ -17,8 +17,8 @@ fn meta_dyn(meta: &Meta) -> Dynamic {
 /// The `meta` map of a `/set` / `/get` converter: also `message` and `endpoint_name`.
 fn set_meta_dyn(set: &SetMeta) -> Dynamic {
     let mut map = meta_map(&set.meta);
-    map.insert("message".into(), Json::Object(set.message.clone()));
-    map.insert("endpoint_name".into(), set.endpoint_name.into());
+    map.set("message", Json::Object(set.message.clone()));
+    map.set("endpoint_name", set.endpoint_name);
     to_dyn(&Json::Object(map))
 }
 

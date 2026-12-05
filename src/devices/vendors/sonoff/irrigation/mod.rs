@@ -13,7 +13,7 @@ use std::sync::Arc;
 
 use crate::devices::converters::{on_off_set, tz_on_off};
 use crate::devices::utils::assert_number;
-use crate::devices::{SetImpl, ToZigbee, number_json};
+use crate::devices::{PayloadExt, SetImpl, ToZigbee, number_json};
 
 pub use cyclic::{Cyclic, cyclic_irrigation};
 pub use history::read_swvzf_record;
@@ -35,7 +35,7 @@ pub fn tz_on_off_fixed_on_time() -> ToZigbee {
             };
             let on_time = assert_number(on_time, Some("on_time"))?;
             let mut message = set.message.clone();
-            message.insert("on_time".into(), number_json(on_time / 10.0));
+            message.set("on_time", number_json(on_time / 10.0));
             let set = set.with_message(&message);
             on_off_set(message.get("state"), &set)
         }))),

@@ -9,6 +9,7 @@ use tokio::sync::mpsc;
 use crate::bus::{Bus, Inbound};
 use crate::config::DeviceSettings;
 use crate::database::{BindTarget, DeviceRecord, InterviewState, scene_list};
+use crate::devices::PayloadExt;
 use crate::herdsman::{Controller, ControllerEvent, InterviewStatus};
 use crate::protocol::zcl;
 use crate::services::ota::Ota;
@@ -185,7 +186,7 @@ impl Bridge {
             if let Some(ts) = v.db.by_ieee(ieee).and_then(|d| d.last_seen)
                 && let Some(value) = format_last_seen(ts, last_seen)
             {
-                message.insert("last_seen".into(), value);
+                message.set("last_seen", value);
             }
             (
                 v.config.friendly_name(ieee),
@@ -216,7 +217,7 @@ impl Bridge {
                     let mut s = v.states.get(&d.ieee_addr).cloned().unwrap_or_default();
                     if let Some(value) = d.last_seen.and_then(|ts| format_last_seen(ts, last_seen))
                     {
-                        s.insert("last_seen".into(), value);
+                        s.set("last_seen", value);
                     }
                     (v.config.friendly_name(&d.ieee_addr), Json::Object(s))
                 })
@@ -512,12 +513,9 @@ mod definitions_tests {
             serde_json::from_str(include_str!("../protocol/zcl/herdsman_clusters.json"))
                 .expect("table");
         let mut custom = Map::new();
-        custom.insert(
-            "0x00158d0001".into(),
-            json!({"manuSpecificX": {"name": "manuSpecificX", "ID": 64704,
+        custom.set("0x00158d0001", json!({"manuSpecificX": {"name": "manuSpecificX", "ID": 64704,
                 "attributes": {"mode": {"name": "mode", "ID": 9, "type": 32, "manufacturerCode": 4447}},
-                "commands": {}, "commandsResponse": {}}}),
-        );
+                "commands": {}, "commandsResponse": {}}}));
         for custom in [Map::new(), custom] {
             let expected = json!({"clusters": table["clusters"], "custom_clusters": custom,
                                   "actions": table["actions"]})

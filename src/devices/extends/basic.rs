@@ -2,14 +2,14 @@
 
 use std::sync::Arc;
 
-use serde_json::{Value as Json, json};
+use serde_json::json;
 
 use crate::devices::converters::{
     cluster_command, fz_on_off, fz_power_on_behavior, read, tz_on_off, tz_power_on_behavior,
 };
 use crate::devices::exposes::{Expose, access, presets};
 use crate::devices::extends::{ReportingConfig, expose_endpoints, setup_reporting};
-use crate::devices::{Action, Extend, Payload, SetImpl, SetResult, ToZigbee, ZclAction};
+use crate::devices::{Action, Extend, Fields, Payload, SetImpl, SetResult, ToZigbee, ZclAction};
 use crate::protocol::zcl::specific::gen_identify;
 
 /// `m.onOff()`
@@ -143,12 +143,7 @@ pub fn identify(is_sleepy: bool, endpoint_names: Option<Vec<String>>) -> Extend 
         keys: vec!["identify".into()],
         options: vec![timeout],
         set: Some(SetImpl::Native(Arc::new(|_, _, set| {
-            let secs = set
-                .meta
-                .options
-                .get("identify_timeout")
-                .and_then(Json::as_f64)
-                .unwrap_or(3.0) as u16;
+            let secs = set.meta.options.get_f64("identify_timeout").unwrap_or(3.0) as u16;
             Ok(SetResult {
                 actions: vec![cluster_command(gen_identify::Identify {
                     identifytime: secs,

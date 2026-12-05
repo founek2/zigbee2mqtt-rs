@@ -10,7 +10,7 @@ use serde_json::{Value as Json, json};
 
 use crate::devices::converters::fz;
 use crate::devices::exposes::{Expose, access};
-use crate::devices::{Extend, MessageType, Meta, Payload, SetImpl, SetResult, ToZigbee};
+use crate::devices::{Extend, Fields, MessageType, Meta, Payload, SetImpl, SetResult, ToZigbee};
 
 use crate::devices::utils::{assert_object, assert_string};
 use crate::devices::vendors::sonoff::CLUSTER;
@@ -237,8 +237,7 @@ fn consumption_records(body: &[u8], meta: &Meta) -> Option<Payload> {
     // a block of the same day / month merges with the records already published
     if let Some(existing) = meta
         .state
-        .get("consumption_records")
-        .and_then(Json::as_str)
+        .get_str("consumption_records")
         .and_then(|s| serde_json::from_str::<Json>(s).ok())
         && existing.get("type") == value.get("type")
         && existing.get("offset") == value.get("offset")
@@ -258,8 +257,7 @@ fn consumption_records(body: &[u8], meta: &Meta) -> Option<Payload> {
             merged.insert(range(r), r.clone());
         }
         let time = |r: &Json| {
-            r.get("start")
-                .and_then(Json::as_str)
+            r.get_str("start")
                 .and_then(|s| DateTime::parse_from_rfc3339(s).ok())
                 .map(|t| t.timestamp_millis())
         };

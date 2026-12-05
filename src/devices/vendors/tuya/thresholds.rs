@@ -4,9 +4,9 @@
 use anyhow::{Result, anyhow, bail};
 use serde_json::{Map, Value as Json, json};
 
-use crate::devices::Meta;
 use crate::devices::number::number_json;
 use crate::devices::utils::get_from_lookup;
+use crate::devices::{Meta, PayloadExt};
 use crate::js;
 
 /// `[id, enabled property, value property]` of a threshold set.
@@ -107,7 +107,7 @@ impl Thresholds {
                         &result["rs485_data_format"],
                         &[(81, "N81"), (82, "E81"), (83, "O81"), (84, "N82")],
                     )?;
-                    result.insert("rs485_data_format".into(), json!(format));
+                    result.set("rs485_data_format", format);
                 }
             }
             Self::Set1 => {}
@@ -122,34 +122,31 @@ impl Thresholds {
         let scaled = |k: &str, f: f64| json!(js::number(&v[k]) * f);
         match self {
             Self::Set2OverCurrent if truthy("over_current_threshold") => {
-                encoded.insert(
-                    "over_current_threshold".into(),
+                encoded.set(
+                    "over_current_threshold",
                     scaled("over_current_threshold", 10.0),
                 );
             }
             Self::Set3 if truthy("lost_flow_threshold") => {
-                encoded.insert(
-                    "lost_flow_threshold".into(),
-                    scaled("lost_flow_threshold", 10.0),
-                );
+                encoded.set("lost_flow_threshold", scaled("lost_flow_threshold", 10.0));
             }
             Self::Set2ReportingInterval if truthy("data_reporting_interval") => {
-                encoded.insert(
-                    "data_reporting_interval".into(),
+                encoded.set(
+                    "data_reporting_interval",
                     scaled("data_reporting_interval", 2.0),
                 );
             }
             Self::Set1Rs485 => {
                 if truthy("rs485_baud_rate") {
                     let baud = (js::number(&v["rs485_baud_rate"]) / 1200.0).log2();
-                    encoded.insert("rs485_baud_rate".into(), json!(baud));
+                    encoded.set("rs485_baud_rate", baud);
                 }
                 if truthy("rs485_data_format") {
                     let code = *get_from_lookup(
                         &v["rs485_data_format"],
                         &[("N81", 81), ("E81", 82), ("O81", 83), ("N82", 84)],
                     )?;
-                    encoded.insert("rs485_data_format".into(), json!(code));
+                    encoded.set("rs485_data_format", code);
                 }
             }
             _ => {}

@@ -33,7 +33,7 @@ pub use index::{Current, ImageMeta, Source, find_image};
 use super::DeviceIo;
 use crate::config::OtaSettings;
 use crate::database::DeviceRecord;
-use crate::devices::{OtaExtraMetas, Payload};
+use crate::devices::{Fields, OtaExtraMetas, Payload, PayloadExt};
 use crate::herdsman::{Controller, ControllerEvent, OtaFrame};
 use crate::protocol::ota::{CLUSTER, cmd, status};
 use crate::util::now_ms;
@@ -135,8 +135,8 @@ impl<C: DeviceIo> Ota<C> {
             if let Some(Json::Object(update)) = state.get_mut("update") {
                 update.remove("progress");
                 update.remove("remaining");
-                if update.get("state").and_then(Json::as_str) == Some("updating") {
-                    update.insert("state".into(), json!("idle"));
+                if update.get_str("state") == Some("updating") {
+                    update.set("state", "idle");
                 }
             }
         });
@@ -252,8 +252,7 @@ impl<C: DeviceIo> Ota<C> {
                 .io
                 .device_settings(ieee)
                 .options
-                .get("disable_automatic_update_check")
-                .and_then(Json::as_bool);
+                .get_bool("disable_automatic_update_check");
             if !self.settings.disable_automatic_update_check && !device_disabled.unwrap_or(false) {
                 let interval_ms = self.settings.update_check_interval * 60_000.0;
                 let due = self

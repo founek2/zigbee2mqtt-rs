@@ -3,13 +3,13 @@
 
 use std::sync::Arc;
 
-use serde_json::{Value as Json, json};
+use serde_json::Value as Json;
 
 use crate::devices::converters::{fz_electrical_measurement, read};
 use crate::devices::exposes::presets;
 use crate::devices::{
-    Action, DeviceCondition, Extend, FromZigbee, FzImpl, Meta, Payload, Poll, RespondImpl,
-    Responder, ZclMessage,
+    Action, DeviceCondition, Extend, Fields, FromZigbee, FzImpl, Meta, Payload, PayloadExt, Poll,
+    RespondImpl, Responder, ZclMessage,
 };
 
 /// Which measurements a poll reads: always, never, or on matching devices (herdsman's
@@ -97,8 +97,8 @@ pub fn fz_ts011f_electrical_measurement() -> (FromZigbee, Responder) {
                 }
             }
             // the device takes long to report power 0; when off it can be assumed
-            if meta.state.get("state").and_then(Json::as_str) == Some("OFF") {
-                result.insert("power".into(), json!(0));
+            if meta.state.get_str("state") == Some("OFF") {
+                result.set("power", 0);
             }
             (!result.is_empty()).then_some(result)
         })),
@@ -130,7 +130,7 @@ fn zero_timers(result: &Payload, msg: &ZclMessage, meta: &Meta) -> Vec<Action> {
         let mut payload = Payload::from_iter([(key.to_string(), value.clone())]);
         // with no current there is no power either
         if key == "current" {
-            payload.insert("power".into(), json!(0));
+            payload.set("power", 0);
         }
         actions.push(Action::Timer {
             key: timer,
