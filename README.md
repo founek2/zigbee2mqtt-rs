@@ -34,6 +34,7 @@ Just replace docker image `koenkk/zigbee2mqtt` with `docker-registry.iotdomu.cz/
 - ✅ Availability (zigbee2mqtt `availability`: active devices pinged, passive devices timed out, `<device>/availability`)
 - ✅ OTA firmware updates on request (zigbee2mqtt `ota_update` API, zigbee-OTA index + own index)
 - ✅ Home Assistant MQTT discovery (zigbee2mqtt `homeassistant`, identical discovery messages)
+- ✅ Groups and scenes (`scene_store` / `scene_recall` / `scene_add` / `scene_remove`, device endpoints and groups)
 - ✅ Autogenerate definition for unknown device
 
 ## Not planned features
@@ -41,11 +42,11 @@ Just replace docker image `koenkk/zigbee2mqtt` with `docker-registry.iotdomu.cz/
 - Scheduled / automatic OTA updates
 
 ## Rust Stack
-- rsezsp
+- zigbee2mqtt-rs-ezsp (patched rsezsp)
 - zigbee-znp
 
 ## Supported devices
-3323 definitions from 318 vendors (among them Philips Hue, Tuya, Innr, Aqara, Gledopto, SONOFF, LEDVANCE, Namron, ADEO, OSRAM, Nous, Paulmann, Heiman) are ported. The list, with porting state,
+3323 definitions from 315 brands (among them Philips Hue, Tuya, Innr, Aqara, Gledopto, SONOFF, LEDVANCE, Namron, ADEO, OSRAM, Nous, Paulmann, Heiman) are ported. The list, with porting state,
 hardware verification and dates, is in [docs/devices.md](docs/devices.md).
 
 ### Defining devices
@@ -66,7 +67,7 @@ mkdir -p data && cp examples/configuration.yaml data/
 cargo run --release -- --data data
 ```
 
-* The device definitions (`devices/<brand>/<device>.rhai`) are compiled into the binary (`build.rs`), so the binary is all that is
+* The device definitions (`devices/<brand>/<device>.rhai`) are compiled into the binary (build script `build/main.rs`), so the binary is all that is
   needed (plus the optional web UI in `assets/`, the frontend API works without it). `--devices DIR` uses the scripts
   of a directory instead, e.g. `--devices devices` while editing them without rebuilding.
 * `--no-adapter` runs without a dongle (API + web UI only).
@@ -94,14 +95,14 @@ docker build -t zigbee2mqtt-rs .
 
 docker run -d --name zigbee2mqtt-rs --restart unless-stopped \
   --device /dev/serial/by-id/usb-ITEAD_SONOFF_Zigbee_3.0_USB_Dongle_Plus_V2_xxxxxxxx-if00-port0 \
-  -v ./data:/data -p 8080:8080 -e TZ=Europe/Prague \
+  -v ./data:/app/data -p 8080:8080 -e TZ=Europe/Prague \
   zigbee2mqtt-rs
 ```
 
 * `./data` must contain `configuration.yaml` (`serial.port` = the device path passed with `--device`); database,
   state, coordinator backup and the definition index are written there.
 * The web UI is served from `/app/assets/frontend` without setting `frontend.package_dir`.
-* Own definitions: put `*.rhai` files into `./data/external` (`--external-devices /data/external` is the default; the
+* Own definitions: put `*.rhai` files into `./data/external` (`--external-devices /app/data/external` is the default; the
   directory is optional).
 * The process runs as root (like the zigbee2mqtt image); with `--user` add `--group-add` for the serial device's
   group. `docker stop` (SIGTERM) shuts down cleanly (coordinator backup, state saved, `bridge/state` offline).
@@ -143,7 +144,7 @@ Like zigbee2mqtt (zigbee-herdsman's OTA server): the frontend's OTA page or
 * Every interviewed device with a definition gets retained configs under
   `homeassistant/<component>/<ieee>/<object_id>/config`, built from its exposes with zigbee2mqtt's mapping and lookup
   tables (lights, switches, sensors, binary sensors, numbers, selects, buttons, texts, climate, covers, locks, fans,
-  sirens, events), plus `last_seen` (when enabled) and a firmware `update` entity for OTA capable devices. Entity
+  sirens, events, scenes), plus `last_seen` (when enabled) and a firmware `update` entity for OTA capable devices. Entity
   ids, unique ids, availability and device info are the same as zigbee2mqtt's, so switching an existing Home
   Assistant installation keeps its entities.
 * The bridge gets its entities (connection state, permit join, version, ...).
@@ -204,10 +205,10 @@ the existing network on the dongle.
 | `src/herdsman/`                    | Controller: request/response correlation, join/announce/leave, interview, IAS enrollment, configure, polls, converter dispatch, state cache; emits `ControllerEvent`s                                |
 | `src/devices/`                     | `Definition` model and registry; building blocks: `converters/` (fz / tz), `extends/` (modern extends), `light/` (lights + color), `vendors/` (Tuya, SONOFF, Shelly), exposes; Rhai API in `script/` |
 | `src/services/`                    | Availability, OTA (`ota/`: index, image, update session, requests), Home Assistant discovery (`homeassistant/discovery/`: exposes → configs, zigbee2mqtt lookup tables in `lookup.json`)             |
-| `devices/<brand>/<device>.rhai`    | Device definitions, one folder per brand, one file per device, bundled into the binary by `build.rs`                                                                                                 |
+| `devices/<brand>/<device>.rhai`    | Device definitions, one folder per brand, one file per device, bundled into the binary by `build/main.rs`                                                                                              |
 | `src/z2m/`                         | zigbee2mqtt topics: `bridge/info`, `bridge/devices`, `bridge/event`, `bridge/response/*`, …, device state, `<name>/set` / `get`                                                                      |
 | `src/transport/`                   | WebSocket (`/api`, `?token=`) and static web UI, MQTT (rumqttc), log forwarding                                                                                                                      |
-| `src/database.rs`, `src/config.rs` | herdsman `database.db` (unknown fields preserved), `configuration.yaml` (write-back on rename / generated keys)                                                                                      |
+| `src/database/`, `src/config/`     | herdsman `database.db` (unknown fields preserved), `configuration.yaml` (write-back on rename / generated keys)                                                                                      |
 
 ### Device script API
 
@@ -297,19 +298,17 @@ device(#{
 * Home Assistant: definitions cannot override discovery payloads (herdsman's `meta.overrideHaDiscoveryPayload`). Discovery output was
   compared with zigbee2mqtt 2.14.3's extension for all bundled devices (identical), not yet with a live Home
   Assistant.
-* Tested on a Dongle-E (EmberZNet 7.4.1, EZSP v13): network resume, backup, pairing (Nous DZ, TS0205_smoke_2).
-  EZSP v14+ is supported by rsezsp but not tested.
+* Tested on Dongle-E hardware (EmberZNet 7.4.1 to 9.1.X, EZSP v13 to v19): network resume, backup, pairing (Nous DZ,
+  TS0205_smoke_2).
 * Z-Stack is tested against a simulator only. Not verified: CC2531 / Z-Stack 1.2 (not supported), the simulator
   keeps no NIB (the NIB rewrite on restore is covered by unit tests only), outgoing AF frames are not retried on a
   failed `AF_DATA_CONFIRM` (logged only), and ZDO requests use the generic `ZDO_SEND_DATA` command, so the firmware
   must implement it (current Z-Stack 3.x.0 builds do; older firmware has not been checked).
-* rsezsp 0.1.1 encodes the security manager context with a one byte `derived_type` (17 bytes instead of
-  EmberZNet's 18); `exportKey` is therefore sent with an own encoding (`src/adapter/ezsp/commands.rs`).
 * Per-device link keys are not part of the backup (zigbee-herdsman does not include them either by default).
-* The Green Power endpoint (242) and the default multicast groups are not registered.
+* Green Power: endpoint 242 is registered on Z-Stack only; Green Power devices are not supported.
 * Poll intervals (`measurement_poll_interval`) are read when polling starts; zigbee2mqtt also applies a changed option
   immediately, here it needs a restart.
-* Lights: `level_config` and hue correction are not implemented; where herdsman awaits a read inside a converter
+* Lights: where herdsman awaits a read inside a converter
   (`onLevel` on a transition to on, state after `brightness_move: stop`) the cached value is used / the read result
   arrives as a normal report.
 * Availability follows zigbee2mqtt's extension: settings (`availability: true` or the object, per device
@@ -319,7 +318,7 @@ device(#{
   availability is enabled for all members). Not covered: applying changed settings without a restart.
 * Interview: herdsman's quirks (Lumi end devices, Tuya `TS*` / `_TZ*`) mark a partly failed interview as successful.
 * Configure steps are best effort (failures logged, device still marked configured).
-* Not implemented: multi-endpoint devices, MQTT over TLS.
+* Not implemented: MQTT over TLS.
 * MQTT / WebSocket API coverage (requests, `bridge/*` topics, groups, ...): [docs/api.md](docs/api.md).
 * `bridge/info.version` reports `2.14.3` (the emulated zigbee2mqtt API version).
 

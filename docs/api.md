@@ -68,8 +68,8 @@ Unsupported requests get an error response (`Request '<name>' is not supported b
 | -------------------- | -- | ------ | --------------------------------------------------------------------------------------------------------------------------- |
 | `bridge/state`       | ✔  | ✅     |                                                                                                                             |
 | `bridge/info`        | ✔  | 🟡     | `os.node_version` is `n/a`; `config_schema` is the zigbee2mqtt schema from `assets/`.                                        |
-| `bridge/devices`     | ✔  | 🟡     | Endpoint `scenes` is always `[]`, endpoint `name` is `null`.                                                                 |
-| `bridge/groups` | ✔ | 🟡 | Configured groups with their members; `scenes` is always `[]`. |
+| `bridge/devices`     | ✔  | 🟡     | Endpoint `name` is `null`.                                                                 |
+| `bridge/groups` | ✔ | 🟡 | Configured groups with their members and scenes. |
 | `bridge/definitions` | ✔ | ✅ | herdsman's cluster table and `ACTIONS` names, plus the custom clusters of the devices. |
 | `bridge/extensions`  | ✔  | ➖     | Always `[]`.                                                                                                                |
 | `bridge/converters`  | ✔  | ➖     | Always `[]`.                                                                                                                |
