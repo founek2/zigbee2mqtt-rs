@@ -381,11 +381,7 @@ pub fn tz_ts130f_cover_position(cm: CoverMeta) -> ToZigbee {
             && key == "position"
             && let (Some(target), Some(start)) = (value.as_f64(), start)
         {
-            let ep = set
-                .endpoint_name
-                .and_then(|n| set.meta.endpoints.id_of(Some(set.meta.device), n))
-                .or_else(|| set.meta.device.ep_list.first().copied())
-                .unwrap_or(1);
+            let ep = set.endpoint_id();
             with_state(&set.meta, |s| {
                 s.moves.insert(
                     ep,

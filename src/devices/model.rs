@@ -132,6 +132,8 @@ pub struct Meta<'a> {
     pub endpoints: &'a EndpointNames,
     /// State converters keep between messages (herdsman `globalStore`).
     pub store: &'a DeviceStore,
+    /// The definition's meta read by converters (herdsman `meta.mapped.meta`).
+    pub flags: DefinitionFlags,
 }
 
 /// Context of a `/set` / `/get` converter: herdsman's `toZigbee` `meta` and its `entity`.
@@ -188,6 +190,7 @@ impl<'a> Meta<'a> {
             state,
             endpoints: &def.endpoints,
             store,
+            flags: def.flags,
         }
     }
 
@@ -224,6 +227,31 @@ impl<'a> Meta<'a> {
 }
 
 impl<'a> SetMeta<'a> {
+    /// herdsman `getMetaValue(entity, meta.mapped, key, "allEqual", false)`: the definition's
+    /// flag, for a group only when every member's definition has it.
+    pub fn definition_flag(&self, get: fn(DefinitionFlags) -> bool) -> bool {
+        match self.target {
+            ConvertTarget::Group(group) => {
+                let mut values = group.members.iter().map(|m| get(m.flags));
+                let first = values.next().unwrap_or(false);
+                first && values.all(|v| v == first)
+            }
+            ConvertTarget::Endpoint(_) => get(self.meta.flags),
+        }
+    }
+
+    /// herdsman `entity.ID` of a request to an endpoint: the target endpoint, else the one
+    /// `endpoint_name` names, else the device's first.
+    pub fn endpoint_id(&self) -> u8 {
+        match self.target {
+            ConvertTarget::Endpoint(Some(ep)) => ep,
+            _ => self
+                .endpoint_name
+                .and_then(|n| self.meta.endpoints.id_of(Some(self.meta.device), n))
+                .unwrap_or_else(|| self.meta.device.default_endpoint()),
+        }
+    }
+
     /// The meta for a request sent to `target`.
     #[must_use]
     pub fn with_target(self, target: ConvertTarget<'a>) -> Self {

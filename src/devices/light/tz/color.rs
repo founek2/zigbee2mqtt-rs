@@ -72,7 +72,7 @@ pub(super) fn color_set(lm: LightMeta, value: &Json, set: &SetMeta) -> Result<Se
             match (corrected.hue, corrected.saturation) {
                 (Some(h), Some(s)) => {
                     let saturation = map_number_range(s, 0.0, 100.0, 0.0, 254.0, 0) as u8;
-                    actions.push(if lm.supports_enhanced_hue {
+                    actions.push(if set.definition_flag(|f| f.supports_enhanced_hue) {
                         light_command(lighting_color_ctrl::EnhancedMoveToHueAndSaturation {
                             enhancehue: enhanced_hue(h),
                             saturation,
@@ -94,7 +94,7 @@ pub(super) fn color_set(lm: LightMeta, value: &Json, set: &SetMeta) -> Result<Se
                         .and_then(Json::as_u64)
                         .and_then(|d| u8::try_from(d).ok())
                         .unwrap_or(0);
-                    actions.push(if lm.supports_enhanced_hue {
+                    actions.push(if set.definition_flag(|f| f.supports_enhanced_hue) {
                         light_command(lighting_color_ctrl::EnhancedMoveToHue {
                             enhancehue: enhanced_hue(h),
                             direction,
@@ -164,7 +164,7 @@ pub(super) fn color_attributes(lm: LightMeta, set: &SetMeta, extra: &[&str]) -> 
     if lm.supports_hue_and_saturation {
         if wants("hue") {
             attrs.push(
-                if lm.supports_enhanced_hue {
+                if set.definition_flag(|f| f.supports_enhanced_hue) {
                     "enhancedCurrentHue"
                 } else {
                     "currentHue"

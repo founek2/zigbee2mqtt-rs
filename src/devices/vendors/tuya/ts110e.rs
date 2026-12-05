@@ -98,18 +98,10 @@ pub fn fz_ts110e_switch_type() -> FromZigbee {
     fz_type("switch_type", SWITCH_TYPES, true)
 }
 
-/// herdsman's `entity.ID`: the endpoint addressed, the first one without an endpoint name.
-fn endpoint_id(set: &SetMeta) -> u8 {
-    set.endpoint_name
-        .and_then(|n| set.meta.endpoints.id_of(Some(set.meta.device), n))
-        .or_else(|| set.meta.device.ep_list.first().copied())
-        .unwrap_or(1)
-}
-
 fn onoff_brightness_set(set: &SetMeta) -> Result<SetResult> {
     let message = set.message;
     let state = set.meta.state;
-    let id = endpoint_id(set);
+    let id = set.endpoint_id();
     let postfixed = |prefix: &str, plain: &str| {
         if state.keys().any(|k| k.starts_with(prefix)) {
             format!("{prefix}{id}")

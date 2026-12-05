@@ -8,8 +8,8 @@ use crate::herdsman::execute::Target;
 use crate::herdsman::{Controller, ControllerEvent, SceneOwner};
 
 impl Controller {
-    /// Applies `change` to the scenes of the device's endpoint (`None`: its first endpoint) or of
-    /// every member endpoint of the group, then announces the change.
+    /// Applies `change` to the scenes of the device's `endpoint` or of every member endpoint of
+    /// the group, then announces the change.
     pub(super) fn change_scenes(
         &self,
         target: &Target,
@@ -18,12 +18,10 @@ impl Controller {
     ) {
         let (owner, endpoints) = match target {
             Target::Device(ieee) => {
-                let Some(dev) = self.device(ieee) else {
+                let Some(ep) = endpoint else {
+                    tracing::warn!("{ieee}: a scene change without an endpoint is ignored");
                     return;
                 };
-                let ep = endpoint
-                    .or_else(|| dev.ep_list.first().copied())
-                    .unwrap_or(1);
                 (SceneOwner::Device(ieee.clone()), vec![(ieee.clone(), ep)])
             }
             Target::Group { id, .. } => {

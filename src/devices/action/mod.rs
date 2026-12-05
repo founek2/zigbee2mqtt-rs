@@ -83,8 +83,8 @@ pub enum Action {
         accept: Vec<u8>,
         error: String,
     },
-    /// A change of the scenes stored with the endpoint (`None`: the first endpoint), or with
-    /// every member endpoint of a group.
+    /// A change of the scenes stored with the device's `endpoint` (the scene converters always
+    /// resolve it), or with every member endpoint of a group (`None`).
     Scene {
         endpoint: Option<u8>,
         change: SceneChange,
@@ -309,13 +309,6 @@ impl Action {
                 response,
                 accept,
                 error,
-            },
-            Action::Scene {
-                endpoint: ep,
-                change,
-            } => Action::Scene {
-                endpoint: ep.or(Some(endpoint)),
-                change,
             },
             // the loop picks the endpoints of its actions itself
             each @ Action::ForEachEndpoint { .. } => each,

@@ -130,7 +130,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
             return dev.ep_list.contains(&id).then_some(id);
         }
         if key == "default" {
-            dev.ep_list.first().copied()
+            dev.first_endpoint()
         } else {
             None
         }

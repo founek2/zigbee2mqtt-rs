@@ -32,7 +32,7 @@ fn supports(meta: &Meta, cluster: &str) -> bool {
         .iter()
         .filter_map(|e| d.endpoint(*e))
         .find(|e| e.in_cluster_list.contains(&0x0006))
-        .or_else(|| d.ep_list.first().and_then(|e| d.endpoint(*e)));
+        .or_else(|| d.first_endpoint().and_then(|e| d.endpoint(e)));
     endpoint.is_some_and(|e| e.in_cluster_list.contains(&id))
 }
 

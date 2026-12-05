@@ -113,7 +113,7 @@ impl Bridge {
             })
         };
         let endpoint = match key.as_deref() {
-            None | Some("default") => named("default").or_else(|| dev.ep_list.first().copied()),
+            None | Some("default") => named("default").or_else(|| dev.first_endpoint()),
             Some(k) => k.parse::<u8>().ok().or_else(|| named(k)),
         };
         endpoint

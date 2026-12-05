@@ -9,9 +9,7 @@ use super::{
 };
 use crate::devices::light::{Color, Xy, clamp_color_temp, color_temp_range, map_number_range};
 use crate::devices::utils::{assert_number, assert_object, assert_string};
-use crate::devices::{
-    Action, DefinitionFlags, Payload, SceneChange, SceneState, SetMeta, SetResult, number_json,
-};
+use crate::devices::{Action, Payload, SceneChange, SceneState, SetMeta, SetResult, number_json};
 use crate::protocol::zcl::specific::ExtensionFieldSet;
 use crate::protocol::zcl::specific::gen_scenes::{Add, EnhancedAdd, Remove};
 
@@ -34,7 +32,7 @@ fn xy_fields(xy: Xy) -> Vec<u16> {
 
 /// `tz.scene_add`: `{ID, name?, group_id?, transition?, state?, brightness?, position?,
 /// color_temp? | color?}`.
-pub(super) fn add(value: &Json, set: &SetMeta, flags: DefinitionFlags) -> Result<SetResult> {
+pub(super) fn add(value: &Json, set: &SetMeta) -> Result<SetResult> {
     let v = assert_object(value, None)?;
     let id = scene_id(v.get("ID").unwrap_or(&Json::Null), Some("ID"))?;
     let given = |k: &str| v.get(k).filter(|x| !x.is_null());
@@ -44,7 +42,7 @@ pub(super) fn add(value: &Json, set: &SetMeta, flags: DefinitionFlags) -> Result
     let entity = Entity::of(set);
     let key = new_scene_key(id, entity.scene_group(value)?)?;
     let transition = given("transition").and_then(Json::as_f64).unwrap_or(0.0);
-    let (extensionfieldsets, state) = scene_fields(v, set, entity, flags)?;
+    let (extensionfieldsets, state) = scene_fields(v, set)?;
     let remove = Remove {
         groupid: key.group_id,
         sceneid: key.scene_id,
@@ -94,12 +92,7 @@ pub(super) fn add(value: &Json, set: &SetMeta, flags: DefinitionFlags) -> Result
 }
 
 /// The extension field sets of `scene_add` and the state the scene restores.
-fn scene_fields(
-    v: &Payload,
-    set: &SetMeta,
-    entity: Entity,
-    flags: DefinitionFlags,
-) -> Result<(Vec<ExtensionFieldSet>, Payload)> {
+fn scene_fields(v: &Payload, set: &SetMeta) -> Result<(Vec<ExtensionFieldSet>, Payload)> {
     let mut sets = vec![];
     let mut state = Payload::new();
     let mut push = |cluster_id: u16, values: Vec<u16>| {
@@ -123,7 +116,7 @@ fn scene_fields(
                     .options
                     .get("invert_cover")
                     .is_some_and(crate::js::truthy);
-                let invert = entity.flag(flags, |f| f.cover_inverted) != option;
+                let invert = set.definition_flag(|f| f.cover_inverted) != option;
                 let position = if invert { 100.0 - position } else { position };
                 push(WINDOW_COVERING, vec![field(position)]);
                 state.insert("position".into(), val.clone());
@@ -154,7 +147,7 @@ fn scene_fields(
                     }
                     Color::Hsv(hsv) => {
                         let corrected = hsv.color_corrected(set.meta.options);
-                        if entity.flag(flags, |f| f.supports_enhanced_hue) {
+                        if set.definition_flag(|f| f.supports_enhanced_hue) {
                             let h = map_number_range(
                                 corrected.hue.unwrap_or(0.0),
                                 0.0,

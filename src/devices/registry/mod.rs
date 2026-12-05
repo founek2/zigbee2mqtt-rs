@@ -304,7 +304,7 @@ impl Registry {
                 None => endpoints
                     .id_of(Some(device), "default")
                     .filter(|id| device.ep_list.contains(id))
-                    .or_else(|| device.ep_list.first().copied()),
+                    .or_else(|| device.first_endpoint()),
             }
         };
         let mut endpoint_name = topic_endpoint.map(String::from);

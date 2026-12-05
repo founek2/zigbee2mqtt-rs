@@ -104,7 +104,7 @@ fn spawn_after(ms: f64, f: impl Future<Output = ()> + Send + 'static) -> AbortHa
 fn ping_action(dev: &DeviceRecord) -> Action {
     let endpoint = dev
         .endpoint_with_input_cluster(0x0000)
-        .or_else(|| dev.ep_list.first().copied());
+        .or_else(|| dev.first_endpoint());
     Action::Zcl(ZclAction::read("genBasic", ["zclVersion"]).endpoint(endpoint))
 }
 

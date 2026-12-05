@@ -163,8 +163,7 @@ fn entity_endpoint(set: &SetMeta) -> u8 {
             dev.endpoint(*ep)
                 .is_some_and(|e| e.in_cluster_list.contains(&0xfc11))
         })
-        .or_else(|| dev.ep_list.first().copied())
-        .unwrap_or(1)
+        .unwrap_or_else(|| dev.default_endpoint())
 }
 
 /// `getRecordTimeOffsetSeconds`

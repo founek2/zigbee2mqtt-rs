@@ -9,18 +9,16 @@ use anyhow::{Result, anyhow, bail};
 use serde_json::Value as Json;
 
 use crate::devices::utils::assert_object;
-use crate::devices::{
-    Action, DefinitionFlags, Meta, Payload, SetImpl, SetResult, ToZigbee, ZclAction,
-};
+use crate::devices::{Action, Meta, Payload, SetImpl, SetResult, ToZigbee, ZclAction};
 use crate::protocol::zcl::specific::gen_basic;
 use crate::protocol::zcl::{Clusters, encode_command, status_name};
 
 /// `Zcl.Status.UNSUPPORTED_CLUSTER`
 const UNSUPPORTED_CLUSTER: u8 = 0xc3;
 
-/// The generic converters, in herdsman's order; `flags` is the definition's meta.
-pub fn generic_to_zigbee(flags: DefinitionFlags) -> Vec<ToZigbee> {
-    let mut converters = super::scenes::scene_to_zigbee(flags);
+/// The generic converters, in herdsman's order.
+pub fn generic_to_zigbee() -> Vec<ToZigbee> {
+    let mut converters = super::scenes::scene_to_zigbee();
     converters.extend([
         set_only("read", read),
         set_only("write", write),

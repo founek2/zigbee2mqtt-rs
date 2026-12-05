@@ -224,6 +224,16 @@ pub enum InterviewState {
 }
 
 impl DeviceRecord {
+    /// herdsman `device.endpoints[0]`: the first endpoint, if the device has any.
+    pub fn first_endpoint(&self) -> Option<u8> {
+        self.ep_list.first().copied()
+    }
+
+    /// [`Self::first_endpoint`], endpoint 1 for a device without endpoints.
+    pub fn default_endpoint(&self) -> u8 {
+        self.first_endpoint().unwrap_or(1)
+    }
+
     pub fn endpoint(&self, id: u8) -> Option<&EndpointRecord> {
         self.endpoints.get(&id.to_string())
     }

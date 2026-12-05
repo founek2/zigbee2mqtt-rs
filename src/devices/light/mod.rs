@@ -40,7 +40,6 @@ pub struct LightMeta {
     pub turns_off_at_brightness1: bool,
     pub move_to_level_with_on_off_disable: bool,
     pub supports_hue_and_saturation: bool,
-    pub supports_enhanced_hue: bool,
     pub apply_red_fix: bool,
     /// When an OFF with transition is sent as a plain OFF because the light is already OFF.
     pub no_off_transition_when_off: NoOffTransition,
@@ -221,7 +220,6 @@ impl LightArgs {
                 .color
                 .as_ref()
                 .is_some_and(|c| c.modes.iter().any(|m| m == "hs")),
-            supports_enhanced_hue: self.color.as_ref().is_some_and(|c| c.enhanced_hue),
             apply_red_fix: self.color.as_ref().is_some_and(|c| c.apply_red_fix),
             no_off_transition_when_off: self.no_off_transition_when_off,
         }
@@ -421,7 +419,7 @@ pub fn light(args: &LightArgs) -> Extend {
         to_zigbee,
         configure,
         flags: crate::devices::DefinitionFlags {
-            supports_enhanced_hue: lm.supports_enhanced_hue,
+            supports_enhanced_hue: args.color.as_ref().is_some_and(|c| c.enhanced_hue),
             cover_inverted: false,
         },
         ..Default::default()

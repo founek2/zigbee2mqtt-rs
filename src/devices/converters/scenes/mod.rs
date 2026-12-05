@@ -14,8 +14,8 @@ use crate::database::SceneKey;
 use crate::devices::light::{color_temp_range, sync_color_state};
 use crate::devices::utils::{assert_number, assert_object};
 use crate::devices::{
-    Action, ConvertTarget, DefinitionFlags, GroupMeta, Payload, SceneChange, SceneState, SetImpl,
-    SetMeta, SetResult, ToZigbee, ZclAction,
+    Action, ConvertTarget, GroupMeta, Payload, SceneChange, SceneState, SetImpl, SetMeta,
+    SetResult, ToZigbee, ZclAction,
 };
 use crate::protocol::zcl::specific::ClusterCommand;
 use crate::protocol::zcl::specific::gen_scenes::{Recall, Remove, RemoveAll, Store};
@@ -32,12 +32,12 @@ const LEVEL: u16 = 8;
 const WINDOW_COVERING: u16 = 258;
 const COLOR: u16 = 768;
 
-/// The scene converters in herdsman's order; `flags` is the definition's meta.
-pub fn scene_to_zigbee(flags: DefinitionFlags) -> Vec<ToZigbee> {
+/// The scene converters in herdsman's order.
+pub fn scene_to_zigbee() -> Vec<ToZigbee> {
     vec![
         converter("scene_store", Arc::new(store)),
         converter("scene_recall", Arc::new(recall)),
-        converter("scene_add", Arc::new(move |v, m| add::add(v, m, flags))),
+        converter("scene_add", Arc::new(add::add)),
         converter("scene_remove", Arc::new(remove)),
         converter("scene_remove_all", Arc::new(remove_all)),
         converter("scene_rename", Arc::new(rename)),
@@ -67,10 +67,7 @@ impl<'a> Entity<'a> {
     fn of(set: &SetMeta<'a>) -> Self {
         match set.target {
             ConvertTarget::Group(group) => Self::Group(group),
-            ConvertTarget::Endpoint(Some(ep)) => Self::Endpoint(ep),
-            ConvertTarget::Endpoint(None) => {
-                Self::Endpoint(set.meta.device.ep_list.first().copied().unwrap_or(1))
-            }
+            ConvertTarget::Endpoint(_) => Self::Endpoint(set.endpoint_id()),
         }
     }
 
@@ -100,18 +97,6 @@ impl<'a> Entity<'a> {
             Some(v) => {
                 let id = assert_number(v, Some("group_id"))?;
                 integer(id).ok_or_else(|| anyhow!("Invalid group_id '{v}'"))
-            }
-        }
-    }
-
-    /// herdsman `getMetaValue(entity, meta.mapped, key, "allEqual", false)`.
-    fn flag(self, own: DefinitionFlags, get: fn(DefinitionFlags) -> bool) -> bool {
-        match self {
-            Self::Endpoint(_) => get(own),
-            Self::Group(group) => {
-                let mut values = group.members.iter().map(|m| get(m.flags));
-                let first = values.next().unwrap_or(false);
-                values.all(|v| v == first) && first
             }
         }
     }

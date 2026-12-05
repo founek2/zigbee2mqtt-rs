@@ -368,3 +368,41 @@ fn group_scenes_go_to_the_group_and_its_members() {
     );
     assert!(r.is_ok());
 }
+
+/// herdsman `getMetaValue(entity, meta.mapped, "supportsEnhancedHue", "allEqual", false)` of
+/// `tz.light_color`: a group uses the enhanced hue commands only when every member supports them.
+#[test]
+fn group_light_color_uses_enhanced_hue_only_when_all_members_support_it() {
+    let dev = with_endpoint(device("ZBEK-37"), json!({}));
+    let member = |enhanced: bool| GroupMemberMeta {
+        device: dev.clone(),
+        endpoint: 1,
+        flags: DefinitionFlags {
+            supports_enhanced_hue: enhanced,
+            cover_inverted: false,
+        },
+    };
+    let command = |target: ConvertTarget| {
+        let r = convert(
+            &dev,
+            target,
+            json!({}),
+            "color",
+            json!({"hue": 120, "saturation": 50}),
+        )
+        .unwrap();
+        command_of(&r.actions[0]).1
+    };
+    // EnhancedMoveToHueAndSaturation / MoveToHueAndSaturation
+    assert_eq!(command(ConvertTarget::Endpoint(Some(1))), 0x43);
+    let all = GroupMeta {
+        id: 3,
+        members: vec![member(true), member(true)],
+    };
+    assert_eq!(command(ConvertTarget::Group(&all)), 0x43);
+    let mixed = GroupMeta {
+        id: 3,
+        members: vec![member(true), member(false)],
+    };
+    assert_eq!(command(ConvertTarget::Group(&mixed)), 0x06);
+}
