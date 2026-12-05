@@ -16,8 +16,10 @@ ENV CARGO_PROFILE_RELEASE_LTO=true \
 # cargo registry and target/ live in BuildKit cache mounts that survive between builds: a
 # Cargo.toml / Cargo.lock change rebuilds only the crates that changed instead of all of them.
 # target/ is a cache mount, so the binary is copied out of it in the same step.
-COPY Cargo.toml Cargo.lock build.rs ./
-# device definitions (devices/<brand>/<device>.rhai) are bundled into the binary by build.rs
+COPY Cargo.toml Cargo.lock ./
+# the build script (build/main.rs) bundles the device definitions (devices/<brand>/<device>.rhai)
+# and generates the ZCL commands from src/protocol/zcl/herdsman_clusters.json
+COPY build build
 COPY devices devices
 COPY src src
 # fail unless fully static (static-pie, no shared library dependencies)
