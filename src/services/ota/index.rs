@@ -7,6 +7,7 @@ use serde::Deserialize;
 
 use super::image::{parse_image, validate_firmware};
 use crate::database::DeviceRecord;
+pub use crate::database::OtaSource as Source;
 use crate::devices::OtaExtraMetas;
 use crate::protocol::zcl::Reader;
 
@@ -33,13 +34,6 @@ pub struct ImageMeta {
     pub hardware_version_min: Option<u16>,
     pub hardware_version_max: Option<u16>,
     pub force: Option<bool>,
-}
-
-/// `OtaSource`: an index / image file instead of zigbee-OTA, downgrade instead of upgrade.
-#[derive(Debug, Clone, Default)]
-pub struct Source {
-    pub url: Option<String>,
-    pub downgrade: bool,
 }
 
 fn is_url(s: &str) -> bool {

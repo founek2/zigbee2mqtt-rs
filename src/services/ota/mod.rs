@@ -4,8 +4,9 @@
 //! * Images come from the zigbee-OTA index (`index.json`, `index1.json` for downgrades) and an
 //!   optional own index (`ota.zigbee_ota_override_index_location`) whose entries win; a request
 //!   can also name an index or image file (`url`) or carry the image (`hex`).
-//! * Updates only run on request (`bridge/request/device/ota_update/update`); `check` asks the
-//!   device for its version (Image Notify -> Query Next Image Request) and looks for a newer image.
+//! * Updates run on request (`bridge/request/device/ota_update/update`), or when the device next
+//!   asks for an image after `ota_update/schedule`; `check` asks the device for its version
+//!   (Image Notify -> Query Next Image Request) and looks for a newer image.
 //! * Queries a device sends on its own are answered with `NO_IMAGE_AVAILABLE`; with
 //!   `ota.disable_automatic_update_check: false` they also trigger a check (at most every
 //!   `update_check_interval` minutes).
@@ -56,6 +57,7 @@ pub struct Check {
 enum UpdateState<'a> {
     Idle,
     Available,
+    Scheduled,
     Updating,
     Checked(&'a Check),
 }
@@ -230,11 +232,21 @@ impl<C: DeviceIo> Ota<C> {
         let Some(def) = self.io.definition_for(&dev) else {
             return Ok(());
         };
-        let Some((_busy, _rx)) = self.busy(ieee) else {
+        let Some((_busy, mut rx)) = self.busy(ieee) else {
             return Ok(());
         };
         let name = self.io.friendly_name(ieee);
         tracing::debug!("Device '{name}' requested OTA");
+        // a custom source overrides the definition's `ota`
+        if let Some(source) = dev
+            .scheduled_ota
+            .as_ref()
+            .filter(|s| s.url.is_some() || def.ota.is_some())
+        {
+            self.run_scheduled(ieee, &name, source, frame, &mut rx)
+                .await;
+            return Ok(());
+        }
         if let Some(extra) = &def.ota {
             let device_disabled = self
                 .io
@@ -285,6 +297,32 @@ impl<C: DeviceIo> Ota<C> {
         .await?;
         tracing::debug!("Responded to OTA request of '{name}' with 'NO_IMAGE_AVAILABLE'");
         Ok(())
+    }
+
+    /// The scheduled update, answering the device's query `frame`. It stays scheduled until an
+    /// update succeeds (herdsman), so a failed one is retried on the next query.
+    async fn run_scheduled(
+        &self,
+        ieee: &str,
+        name: &str,
+        source: &Source,
+        frame: OtaFrame,
+        rx: &mut mpsc::UnboundedReceiver<OtaFrame>,
+    ) {
+        tracing::info!("Updating '{name}' to latest firmware");
+        let settings = self.data_settings(&Json::Null);
+        match self.update(ieee, source, settings, rx, Some(frame)).await {
+            Ok((_, Some(_))) => tracing::info!("Finished update of '{name}'"),
+            Ok((_, None)) => {
+                tracing::info!("No OTA image currently available for '{name}'. Unscheduled.");
+            }
+            Err(e) => {
+                tracing::debug!(
+                    "OTA update of '{name}' failed ({e:#}). Retry scheduled for next request."
+                );
+                self.publish_update(ieee, UpdateState::Scheduled, None, None);
+            }
+        }
     }
 
     /// `#notifyOta`: Image Notify, then wait (60 s) for the device's Query Next Image Request.
@@ -379,7 +417,7 @@ impl<C: DeviceIo> Ota<C> {
                 "latest_release_notes": check.meta.as_ref().and_then(|m| m.release_notes.clone()),
             }),
             other => json!({
-                "state": match other { UpdateState::Available => "available", UpdateState::Updating => "updating", _ => "idle" },
+                "state": match other { UpdateState::Available => "available", UpdateState::Scheduled => "scheduled", UpdateState::Updating => "updating", _ => "idle" },
                 "installed_version": keep("installed_version"),
                 "latest_version": keep("latest_version"),
                 "latest_source": keep("latest_source"),

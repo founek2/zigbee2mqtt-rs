@@ -1,4 +1,5 @@
-//! `bridge/request/device/ota_update/{check,update}[/downgrade|/abort]` (zigbee2mqtt `otaUpdate`).
+//! `bridge/request/device/ota_update/{check,update,schedule,unschedule}[/downgrade|/abort]`
+//! (zigbee2mqtt `otaUpdate`).
 
 use std::path::Path;
 use std::time::Duration;
@@ -6,7 +7,7 @@ use std::time::Duration;
 use anyhow::{Context, Result, anyhow, bail};
 use serde_json::{Value as Json, json};
 
-use super::{DataSettings, Ota, Source, UpdateState};
+use super::{DataSettings, Ota, Source, UpdateState, ota_endpoint};
 use crate::devices::{Action, ZclAction};
 use crate::services::DeviceIo;
 use crate::util::{FileWrite, now_ms};
@@ -81,8 +82,23 @@ impl<C: DeviceIo> Ota<C> {
                 self.handle_update(ieee, id, &device_name, &source, self.data_settings(payload))
                     .await
             }
-            "schedule" | "unschedule" => {
-                bail!("Scheduled OTA updates are not supported, use 'device/ota_update/update'")
+            "schedule" => {
+                let source = Source {
+                    url: self
+                        .update_source(ieee, payload, supports_ota, &device_name)
+                        .await?,
+                    downgrade,
+                };
+                self.schedule(ieee, source)?;
+                let mut response = json!({"id": id});
+                if let Some(url) = self.io.device(ieee).and_then(|d| d.scheduled_ota?.url) {
+                    response["url"] = json!(url);
+                }
+                Ok(response)
+            }
+            "unschedule" => {
+                self.unschedule(ieee).await;
+                Ok(json!({"id": id}))
             }
             other => bail!("Unknown OTA request '{other}'"),
         }
@@ -133,7 +149,7 @@ impl<C: DeviceIo> Ota<C> {
             }
         );
         let from_build = self.read_build_id(ieee).await;
-        match self.update(ieee, source, settings, &mut rx).await {
+        match self.update(ieee, source, settings, &mut rx, None).await {
             Ok((from, Some(to))) => {
                 tracing::info!("Finished update of '{device_name}'");
                 let mut from_json = json!({"file_version": from});
@@ -151,6 +167,42 @@ impl<C: DeviceIo> Ota<C> {
                 bail!("OTA update of '{device_name}' failed ({e:#})")
             }
         }
+    }
+
+    /// herdsman `scheduleOta`: the update runs on the device's next Query Next Image Request.
+    fn schedule(&self, ieee: &str, source: Source) -> Result<()> {
+        ota_endpoint(&self.device(ieee)?)?;
+        let replaced = self
+            .io
+            .update_device(ieee, |d| d.scheduled_ota.replace(source).is_some());
+        if replaced == Some(true) {
+            tracing::info!(
+                "Previously scheduled OTA update for '{ieee}' was cancelled in favor of new schedule request"
+            );
+        }
+        tracing::info!("Scheduled OTA update for '{ieee}' on next request from device");
+        self.publish_update(ieee, UpdateState::Scheduled, None, None);
+        Ok(())
+    }
+
+    /// herdsman `unscheduleOta`; an image uploaded for the schedule (below `<data>/ota`) is
+    /// deleted.
+    async fn unschedule(&self, ieee: &str) {
+        let scheduled = self
+            .io
+            .update_device(ieee, |d| d.scheduled_ota.take())
+            .flatten();
+        if let Some(source) = scheduled {
+            let uploaded = source
+                .url
+                .as_deref()
+                .filter(|url| Path::new(url).starts_with(self.data_dir.join("ota")));
+            if let Some(path) = uploaded {
+                let _ = tokio::fs::remove_file(path).await;
+            }
+            tracing::info!("Previously scheduled OTA update for '{ieee}' was cancelled");
+        }
+        self.publish_update(ieee, UpdateState::Idle, None, None);
     }
 
     /// Where the image of an update comes from: an uploaded image (`hex`, saved below
@@ -192,7 +244,7 @@ impl<C: DeviceIo> Ota<C> {
     }
 
     /// Transfer settings: the request's values over the `ota` settings.
-    fn data_settings(&self, payload: &Json) -> DataSettings {
+    pub(super) fn data_settings(&self, payload: &Json) -> DataSettings {
         let s = &self.settings;
         let ms = |k: &str, default: u64| {
             Duration::from_millis(

@@ -74,13 +74,15 @@ fn upgrade_end_response(image: &Image) -> Vec<u8> {
 
 impl<C: DeviceIo> Ota<C> {
     /// `updateOta` + zigbee2mqtt `#update`: returns `(from, to)` file versions, `to` is `None` when
-    /// no image is available.
+    /// no image is available. `query` is the device's Query Next Image Request when it asked
+    /// (scheduled update), otherwise it is asked with an Image Notify.
     pub(super) async fn update(
         &self,
         ieee: &str,
         source: &Source,
         settings: DataSettings,
         rx: &mut mpsc::UnboundedReceiver<OtaFrame>,
+        query: Option<OtaFrame>,
     ) -> Result<(u32, Option<u32>)> {
         let target = Target {
             ieee,
@@ -92,8 +94,13 @@ impl<C: DeviceIo> Ota<C> {
             .definition_for(&target.dev)
             .and_then(|d| d.ota.clone())
             .unwrap_or_default();
-        let endpoint = ota_endpoint(&target.dev)?;
-        let (current, query) = self.notify(&target.dev, endpoint, rx).await?;
+        let (current, query) = match query {
+            Some(query) => (Current::parse(&query.payload)?, query),
+            None => {
+                let endpoint = ota_endpoint(&target.dev)?;
+                self.notify(&target.dev, endpoint, rx).await?
+            }
+        };
 
         let image = match self.choose_image(&target, source, &current, &extra).await {
             Ok(image) => image,
@@ -367,6 +374,8 @@ impl<C: DeviceIo> Ota<C> {
             );
         }
         self.announce.lock().remove(ieee);
+        // only a successful update cancels a scheduled one
+        self.io.update_device(ieee, |d| d.scheduled_ota = None);
         let to = Current {
             file_version: image.file_version,
             image_type: image.image_type,

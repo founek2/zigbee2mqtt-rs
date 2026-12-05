@@ -195,6 +195,19 @@ pub struct DeviceRecord {
     pub last_seen: Option<i64>,
     #[serde(flatten)]
     pub extra: Map<String, Json>,
+    /// herdsman `scheduledOta`: the update to run on the device's next Query Next Image Request.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scheduled_ota: Option<OtaSource>,
+}
+
+/// herdsman `OtaSource`: an index / image file instead of zigbee-OTA, downgrade instead of
+/// upgrade.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OtaSource {
+    #[serde(default)]
+    pub downgrade: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
 }
 
 /// zigbee-herdsman `InterviewState`.
@@ -558,6 +571,32 @@ mod tests {
         let db = Database::load(&path).unwrap();
         assert_eq!(db.groups().len(), 2);
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// herdsman `toDatabaseEntry` writes `scheduledOta` last, `url` only when set.
+    #[test]
+    fn scheduled_ota_roundtrips() {
+        let line = LINE.replace(
+            r#""futureField":42}"#,
+            r#""futureField":42,"scheduledOta":{"downgrade":true,"url":"/data/ota/x.ota"}}"#,
+        );
+        let d: DeviceRecord = serde_json::from_str(&line).unwrap();
+        assert_eq!(
+            d.scheduled_ota,
+            Some(OtaSource {
+                downgrade: true,
+                url: Some("/data/ota/x.ota".into())
+            })
+        );
+        assert!(!d.extra.contains_key("scheduledOta"));
+        assert_eq!(serde_json::to_string(&d).unwrap(), line);
+        let mut d = d;
+        d.scheduled_ota = Some(OtaSource::default());
+        let text = serde_json::to_string(&d).unwrap();
+        assert!(
+            text.ends_with(r#""scheduledOta":{"downgrade":false}}"#),
+            "{text}"
+        );
     }
 
     #[test]
