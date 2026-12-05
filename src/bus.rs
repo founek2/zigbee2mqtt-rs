@@ -230,7 +230,9 @@ impl Bus {
     pub fn log(&self, level: &str, message: &str) {
         self.publish(
             "bridge/logging",
-            json!({"level": level, "message": message, "namespace": "z2m"}).to_string(),
+            // zigbee2mqtt's `{message, level, namespace}` with `namespace` undefined (winston
+            // records carry it only in the message), so JSON.stringify drops it
+            json!({"message": message, "level": level}).to_string(),
             false,
         );
     }

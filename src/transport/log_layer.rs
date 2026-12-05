@@ -29,23 +29,44 @@ pub fn set_log_level(level: &str) {
     }
 }
 
-/// Forwards log records (info and above) to `bridge/logging`.
+/// Forwards log records (info and above) to `bridge/logging`, as zigbee2mqtt's logger words
+/// them: `<namespace>: <message>`. The namespace is the record's `ns` field
+/// (`tracing::info!(ns = "zhc:tz", ..)`, herdsman-converters' `zhc:*`), `z2m` without one.
 pub struct BusLogLayer {
     pub tx: mpsc::UnboundedSender<(String, String)>,
 }
 
-struct MessageVisitor(String);
+#[derive(Default)]
+struct MessageVisitor {
+    message: String,
+    namespace: Option<String>,
+}
 
 impl tracing::field::Visit for MessageVisitor {
     fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
-        if field.name() == "message" {
-            self.0 = format!("{value:?}");
+        match field.name() {
+            "message" => self.message = format!("{value:?}"),
+            "ns" => self.namespace = Some(format!("{value:?}").trim_matches('"').to_string()),
+            _ => {}
         }
     }
     fn record_str(&mut self, field: &tracing::field::Field, value: &str) {
-        if field.name() == "message" {
-            self.0 = value.to_string();
+        match field.name() {
+            "message" => self.message = value.to_string(),
+            "ns" => self.namespace = Some(value.to_string()),
+            _ => {}
         }
+    }
+}
+
+impl MessageVisitor {
+    /// zigbee2mqtt `logger.log`: `${namespace}: ${message}`.
+    fn line(self) -> String {
+        format!(
+            "{}: {}",
+            self.namespace.as_deref().unwrap_or("z2m"),
+            self.message
+        )
     }
 }
 
@@ -60,14 +81,14 @@ impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for BusLogLayer {
         {
             return;
         }
-        let mut v = MessageVisitor(String::new());
+        let mut v = MessageVisitor::default();
         event.record(&mut v);
         let level = match level {
             tracing::Level::ERROR => "error",
             tracing::Level::WARN => "warning",
             _ => "info",
         };
-        let _ = self.tx.send((level.to_string(), v.0));
+        let _ = self.tx.send((level.to_string(), v.line()));
     }
 }
 
@@ -77,4 +98,36 @@ pub fn spawn_log_forwarder(bus: Arc<Bus>, mut rx: mpsc::UnboundedReceiver<(Strin
             bus.log(&level, &message);
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use tracing_subscriber::layer::SubscriberExt;
+
+    use super::*;
+
+    /// zigbee2mqtt's `bridge/logging` messages carry the namespace (the web UI's Dev console
+    /// shows the last `zhc:tz: Read result of ..`).
+    #[test]
+    fn messages_carry_the_namespace() {
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let subscriber = tracing_subscriber::registry().with(BusLogLayer { tx });
+        tracing::subscriber::with_default(subscriber, || {
+            tracing::info!("Successfully renamed");
+            tracing::info!(ns = "zhc:tz", "Read result of 'genBasic': {{}}");
+            tracing::debug!("not forwarded");
+        });
+        assert_eq!(
+            rx.try_recv().unwrap(),
+            ("info".into(), "z2m: Successfully renamed".into())
+        );
+        assert_eq!(
+            rx.try_recv().unwrap(),
+            (
+                "info".into(),
+                "zhc:tz: Read result of 'genBasic': {}".into()
+            )
+        );
+        assert!(rx.try_recv().is_err());
+    }
 }

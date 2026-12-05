@@ -197,7 +197,12 @@ pub fn write_value(out: &mut Vec<u8>, data_type: u8, value: &Json) -> Result<()>
         }
     };
     match data_type {
+        // no data / unknown: nothing to write
+        dt::NO_DATA | 0xff => {}
         dt::BOOL => out.push(u8::from(as_u64()? != 0)),
+        // cluster ID, attribute ID / BACnet OID
+        0xe8 | 0xe9 => out.extend_from_slice(&u16::try_from(as_u64()?)?.to_le_bytes()),
+        0xea => out.extend_from_slice(&u32::try_from(as_u64()?)?.to_le_bytes()),
         0x08..=0x0f | 0x18..=0x1f | 0x20..=0x27 | 0x30 | 0x31 => {
             let n = match data_type {
                 0x30 => 1,
@@ -274,6 +279,25 @@ pub fn write_value(out: &mut Vec<u8>, data_type: u8, value: &Json) -> Result<()>
             let s = value.as_str().unwrap_or_default();
             out.push(u8::try_from(s.len())?);
             out.extend_from_slice(s.as_bytes());
+        }
+        // long octet / character string: 16 bit length
+        0x43 => {
+            let bytes: Vec<u8> = serde_json::from_value(value.clone())?;
+            out.extend_from_slice(&u16::try_from(bytes.len())?.to_le_bytes());
+            out.extend_from_slice(&bytes);
+        }
+        0x44 => {
+            let s = value.as_str().unwrap_or_default();
+            out.extend_from_slice(&u16::try_from(s.len())?.to_le_bytes());
+            out.extend_from_slice(s.as_bytes());
+        }
+        // security key: 16 bytes
+        0xf1 => {
+            let bytes: Vec<u8> = serde_json::from_value(value.clone())?;
+            if bytes.len() != 16 {
+                bail!("not a 16 byte key: {value}");
+            }
+            out.extend_from_slice(&bytes);
         }
         dt::IEEE_ADDR => {
             let ieee = value

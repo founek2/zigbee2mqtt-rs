@@ -6,6 +6,7 @@
 //! `msg.data` objects handed to converters look the same as in zigbee2mqtt).
 
 mod clusters;
+mod commands;
 mod frame;
 mod reader;
 mod status;
@@ -14,11 +15,12 @@ mod types;
 pub use clusters::{
     Clusters, CustomAttribute, CustomCluster, HERDSMAN, attribute_name, cluster_name,
 };
+pub use commands::find_command;
 pub use frame::{
     Frame, Header, cmd, encode_configure_reporting, encode_read, encode_read_reporting_config,
     encode_write, parse_read_reporting_config_response, parse_read_response, parse_report,
     parse_status_records,
 };
 pub use reader::Reader;
-pub use status::ZclStatusError;
+pub use status::{ZclStatusError, status_name};
 pub use types::{UTC_EPOCH, data_type_from_name, dt, parse_lumi_struct, write_value};

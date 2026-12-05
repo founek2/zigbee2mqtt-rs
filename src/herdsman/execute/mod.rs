@@ -96,6 +96,17 @@ impl Controller {
                     Some(ieee) => self.expect_read(ieee, read, attribute, value, error).await,
                     None => Ok(()),
                 },
+                Action::ReadResult {
+                    action: read,
+                    state_property,
+                } => match target {
+                    Target::Device(ieee) => {
+                        self.read_result(ieee, read, state_property.as_deref())
+                            .await
+                    }
+                    // a group read gets no answer to publish
+                    Target::Group { .. } => self.zcl_for(target, read, HA_PROFILE).await,
+                },
                 Action::ScaledReporting {
                     divisor,
                     multiplier,

@@ -277,10 +277,37 @@ async fn websocket_api_is_zigbee2mqtt_compatible() {
         }
     };
     assert_eq!(log["level"], "error");
+    assert!(
+        log.get("namespace").is_none(),
+        "the namespace is in the message: {log}"
+    );
     let message = log["message"].as_str().unwrap();
+    assert!(
+        message.starts_with("z2m: Publish 'set' 'power_outage_memory' to 'plug' failed: 'Error: "),
+        "{message}"
+    );
     assert!(
         message.contains("no coordinator adapter connected"),
         "{message}"
+    );
+
+    // the generic converters of every definition (the web UI's Dev console): a command is
+    // encoded from herdsman's cluster table before it is sent
+    ws.send(send(
+        "plug/1/set",
+        json!({"command": {"cluster": "genOnOff", "command": "dance"}}),
+    ))
+    .await
+    .unwrap();
+    let log = loop {
+        let log = wait_for(&mut ws, "bridge/logging").await;
+        if log["message"].as_str().unwrap().contains("'command'") {
+            break log;
+        }
+    };
+    assert_eq!(
+        log["message"],
+        "z2m: Publish 'set' 'command' to 'plug' failed: 'Error: Status 'UNSUP_COMMAND' genOnOff:dance'"
     );
 }
 

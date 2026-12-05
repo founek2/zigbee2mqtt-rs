@@ -70,6 +70,12 @@ pub enum Action {
         value: Json,
         error: String,
     },
+    /// herdsman-converters `tz.read`: a read whose values are logged and, with `state_property`,
+    /// published as that state property (`{state_property: {attribute: value}}`).
+    ReadResult {
+        action: Box<ZclAction>,
+        state_property: Option<String>,
+    },
     /// Publishes `payload` as new state of the device (herdsman converters calling `publish`
     /// from a timer).
     PublishState(Payload),
@@ -255,6 +261,13 @@ impl Action {
                 value,
                 error,
             },
+            Action::ReadResult {
+                action,
+                state_property,
+            } => Action::ReadResult {
+                action: Box::new(action.with_default_endpoint(endpoint)),
+                state_property,
+            },
             Action::ReadInBatches {
                 endpoint: ep,
                 cluster,
@@ -341,6 +354,7 @@ impl Action {
             | Action::WithProfile { .. }
             | Action::ScaledReporting { .. }
             | Action::ExpectRead { .. }
+            | Action::ReadResult { .. }
             | Action::PublishState(_)
             | Action::PublishBefore(_)
             | Action::ForDevice(_)

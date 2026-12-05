@@ -7,8 +7,8 @@ use serde_json::{Map, Value as Json};
 
 use crate::database::DeviceRecord;
 use crate::devices::{Definition, Meta, Payload, Registry};
-use crate::herdsman::Controller;
 use crate::herdsman::execute::{GroupMember as TargetMember, Target};
+use crate::herdsman::{Controller, no_converter, publish_failed};
 
 /// The target of the actions a member's converter built for the group.
 fn group_target(id: u16, dev: &DeviceRecord, def: &Arc<Definition>) -> Target {
@@ -62,13 +62,14 @@ impl Controller {
         let mut used: Vec<(usize, usize)> = vec![];
         let mut to_publish = Payload::new();
         let mut errors = vec![];
+        let name = self.group_name(id);
         for (key, value) in entries {
             let found = members.iter().enumerate().find_map(|(i, (dev, def))| {
                 let routed = self.registry.route(def, dev, None, key).ok()?;
                 routed.converter.map(|c| (i, c, routed))
             });
             let Some((member, index, routed)) = found else {
-                let e = format!("No converter available for '{key}' ({value})");
+                let e = no_converter(key, value);
                 tracing::error!("{e}");
                 errors.push(e);
                 continue;
@@ -91,7 +92,7 @@ impl Controller {
             let result = match self.registry.run_set(def, index, &routed.key, value, &meta) {
                 Ok(r) => r,
                 Err(e) => {
-                    let e = format!("Publish 'set' '{key}' to group failed: '{e:#}'");
+                    let e = publish_failed(key, &name, &e);
                     tracing::error!("{e}");
                     errors.push(e);
                     continue;
@@ -101,7 +102,7 @@ impl Controller {
             let mut failed = false;
             for action in &result.actions {
                 if let Err(e) = self.execute_on(&target, action).await {
-                    let e = format!("Publish 'set' '{key}' to group failed: '{e:#}'");
+                    let e = publish_failed(key, &name, &e);
                     tracing::error!("{e}");
                     errors.push(e);
                     failed = true;

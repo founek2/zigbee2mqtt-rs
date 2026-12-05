@@ -26,6 +26,28 @@ impl Controller {
         Ok(())
     }
 
+    /// [`crate::devices::Action::ReadResult`]: logs the values read, publishes them as
+    /// `state_property`.
+    pub(super) async fn read_result(
+        self: &Arc<Self>,
+        ieee: &str,
+        action: &ZclAction,
+        state_property: Option<&str>,
+    ) -> Result<()> {
+        let values = self.execute_zcl(ieee, action, HA_PROFILE).await?;
+        let (cluster, _) = action.target();
+        tracing::info!(
+            "Read result of '{cluster}': {}",
+            Json::Object(values.clone())
+        );
+        if let Some(property) = state_property {
+            let state =
+                crate::devices::Payload::from_iter([(property.to_string(), Json::Object(values))]);
+            self.publish_state(ieee, state);
+        }
+        Ok(())
+    }
+
     /// [`crate::devices::Action::ScaledReporting`]: the reportable change scaled by the cached
     /// divisor / multiplier attributes of the cluster.
     pub(super) async fn scaled_reporting(

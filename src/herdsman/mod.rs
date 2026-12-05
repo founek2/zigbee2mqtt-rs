@@ -343,11 +343,12 @@ impl Controller {
         let mut used: Vec<(u8, usize)> = vec![];
         let mut to_publish = Payload::new();
         let mut errors = vec![];
+        let name = self.display_name(&dev);
         for (raw_key, value) in entries {
             let routed = match self.registry.route(&def, &dev, endpoint, raw_key) {
                 Ok(r) => r,
                 Err(e) => {
-                    let e = format!("Publish 'set' '{raw_key}' failed: '{e:#}'");
+                    let e = publish_failed(raw_key, &name, &e);
                     tracing::error!("{e}");
                     errors.push(e);
                     continue;
@@ -355,7 +356,7 @@ impl Controller {
             };
             let key = routed.key.as_str();
             let Some(index) = routed.converter else {
-                let e = format!("No converter available for '{key}' ({value})");
+                let e = no_converter(key, value);
                 tracing::error!("{e}");
                 errors.push(e);
                 continue;
@@ -377,7 +378,7 @@ impl Controller {
             let result = match self.registry.run_set(&def, index, key, value, &meta) {
                 Ok(r) => r,
                 Err(e) => {
-                    let e = format!("Publish 'set' '{key}' failed: '{e:#}'");
+                    let e = publish_failed(key, &name, &e);
                     tracing::error!("{e}");
                     errors.push(e);
                     continue;
@@ -390,7 +391,7 @@ impl Controller {
                     None => action,
                 };
                 if let Err(e) = self.execute(ieee, &action).await {
-                    let e = format!("Publish 'set' '{key}' failed: '{e:#}'");
+                    let e = publish_failed(key, &name, &e);
                     tracing::error!("{e}");
                     errors.push(e);
                     failed = true;
@@ -488,4 +489,18 @@ impl Controller {
             None => actions,
         })
     }
+}
+
+/// zigbee2mqtt `publish.ts`: a key whose conversion or request failed (the JavaScript `Error`
+/// interpolated as `Error: <message>`).
+fn publish_failed(key: &str, name: &str, e: &anyhow::Error) -> String {
+    format!("Publish 'set' '{key}' to '{name}' failed: 'Error: {e:#}'")
+}
+
+/// zigbee2mqtt `publish.ts`: a key no converter handles.
+fn no_converter(key: &str, value: &Json) -> String {
+    format!(
+        "No converter available for 'set' '{key}' ({})",
+        crate::js::string(value)
+    )
 }

@@ -12,6 +12,7 @@ mod aqara;
 mod covers;
 mod extends;
 mod generate;
+mod generic;
 mod ias;
 mod ikea;
 mod legacy;

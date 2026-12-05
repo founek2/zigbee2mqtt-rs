@@ -54,6 +54,7 @@ Unsupported requests get an error response (`Request '<name>' is not supported b
 | Topic                                                       | UI | Status | Notes                                                                                         |
 | ----------------------------------------------------------- | -- | ------ | --------------------------------------------------------------------------------------------- |
 | `<device>/set`, `<device>/set/<attr>`, `<device>/<ep>/set`  | ✔  | ✅     |                                                                                               |
+| `read`, `write`, `command`, `zclcommand`, `reset` keys of `<device>/set` | ✔ | ✅ | herdsman-converters' generic converters ahead of every definition's own (Dev console). Commands are encoded from herdsman's cluster table; `read` logs `zhc:tz: Read result of ..` and publishes it as `state_property`. `zclcommand` sends cluster specific commands only. |
 | `<device>/get`, `<device>/get/<attr>`, `<device>/<ep>/get`  | ✔  | ✅     |                                                                                               |
 | `<device>` (state)                                          | ✔  | ✅     | Cached state, retained per device `retain`.                                                   |
 | `<device>/availability`                                     | ✔  | ✅     |                                                                                               |
@@ -68,10 +69,10 @@ Unsupported requests get an error response (`Request '<name>' is not supported b
 | `bridge/info`        | ✔  | 🟡     | `os.node_version` is `n/a`; `config_schema` is the zigbee2mqtt schema from `assets/`.                                        |
 | `bridge/devices`     | ✔  | 🟡     | Endpoint `scenes` is always `[]`, endpoint `name` is `null`.                                                                 |
 | `bridge/groups` | ✔ | 🟡 | Configured groups with their members; `scenes` is always `[]`. |
-| `bridge/definitions` | ✔  | 🟡     | Only the cluster subset known to zigbee2mqtt-rs (zigbee2mqtt publishes herdsman's full table).                               |
+| `bridge/definitions` | ✔ | ✅ | herdsman's cluster table and `ACTIONS` names, plus the custom clusters of the devices. |
 | `bridge/extensions`  | ✔  | ➖     | Always `[]`.                                                                                                                |
 | `bridge/converters`  | ✔  | ➖     | Always `[]`.                                                                                                                |
-| `bridge/logging`     | ✔  | ✅     | Info and above.                                                                                                             |
+| `bridge/logging`     | ✔  | ✅     | Info and above, `<namespace>: <message>` like zigbee2mqtt (`z2m`, or the record's `ns`, e.g. `zhc:tz`). |
 | `bridge/event`       | ✔  | ✅     |                                                                                                                             |
 | `bridge/health`      | ✔  | 🟡     | Every `health.interval` minutes. Process and OS figures are read from `/proc` (Linux only); MQTT `queued` is always `0`.     |
 

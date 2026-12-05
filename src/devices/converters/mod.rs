@@ -1,6 +1,7 @@
 //! Ports of herdsman-converters `fz.*` / `tz.*` converters and the action builders they use.
 
 mod fz;
+mod generic;
 mod ias;
 mod legacy;
 mod occupancy;
@@ -15,6 +16,7 @@ pub use fz::{
     fz_metering, fz_on_off, fz_on_off_skip_duplicate_transaction, fz_power_on_behavior,
     fz_pressure, fz_temperature,
 };
+pub use generic::generic_to_zigbee;
 pub use ias::{
     LEGACY_IAS, fz_ias_alarm_1, fz_ias_alarm_1_report, fz_ias_enroll, fz_ias_zone,
     ias_ace_occupancy_with_timeout, ias_occupancy_alarm_1_with_timeout,

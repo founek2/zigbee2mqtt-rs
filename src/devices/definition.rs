@@ -325,6 +325,10 @@ impl DefinitionBody {
                 self.options.push(o);
             }
         }
+        // prepareDefinition: the generic converters (`read`, `write`, `command`, ...) come
+        // first, so a definition's own converters (Tuya datapoints) don't consume their keys
+        self.to_zigbee
+            .splice(0..0, crate::devices::converters::generic_to_zigbee());
         self
     }
 }
