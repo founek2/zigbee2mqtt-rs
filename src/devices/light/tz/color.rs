@@ -8,21 +8,17 @@
 use std::sync::Arc;
 
 use anyhow::{Result, bail};
-use serde_json::{Map, Value as Json, json};
+use serde_json::{Value as Json, json};
 
 use super::colortemp::colortemp_set;
 use super::{read_owned, set_only};
 use crate::devices::converters::read;
 use crate::devices::exposes::presets;
-use crate::devices::light::color::{
-    Color, Xy, color_temp_range, map_number_range, sync_color_state,
-};
+use crate::devices::light::color::{Color, Xy, color_temp_range, map_number_range};
+use crate::devices::light::color_state::ColorState;
 use crate::devices::light::{LightMeta, level_command, light_command, transition};
 use crate::devices::utils;
-use crate::devices::{
-    Action, Fields, GetImpl, Payload, PayloadExt, SetImpl, SetMeta, SetResult, ToZigbee,
-    number_json,
-};
+use crate::devices::{Action, Fields, GetImpl, Payload, SetImpl, SetMeta, SetResult, ToZigbee};
 use crate::protocol::zcl::specific::lighting_color_ctrl;
 
 fn move_to_color(Xy(x, y): Xy, transtime: u16) -> Action {
@@ -46,19 +42,9 @@ fn enhanced_hue(h: f64) -> u16 {
 pub(super) fn color_set(lm: LightMeta, value: &Json, set: &SetMeta) -> Result<SetResult> {
     let color = Color::from_converter_arg(value)?;
     let (transtime, _) = transition(set)?;
-    let mut new = Payload::new();
     let mut actions = vec![];
-    match color {
+    let new = match color {
         Color::Hsv(hsv) if lm.supports_hue_and_saturation => {
-            new.set("color_mode", "hs");
-            let mut c = Map::new();
-            if let Some(h) = hsv.hue {
-                c.set("hue", number_json(h));
-            }
-            if let Some(s) = hsv.saturation {
-                c.set("saturation", number_json(s));
-            }
-            new.set("color", Json::Object(c));
             if let Some(v) = hsv.value
                 && value.is_object()
             {
@@ -120,6 +106,7 @@ pub(super) fn color_set(lm: LightMeta, value: &Json, set: &SetMeta) -> Result<Se
                 }
                 (None, None) => {}
             }
+            ColorState::hs(hsv)
         }
         _ => {
             let mut xy = match color {
@@ -130,22 +117,13 @@ pub(super) fn color_set(lm: LightMeta, value: &Json, set: &SetMeta) -> Result<Se
             if lm.apply_red_fix && xy.0 == 0.701 && xy.1 == 0.299 {
                 xy = Xy(0.7006, 0.2993);
             }
-            new.set("color_mode", "xy");
-            new.set(
-                "color",
-                json!({"x": number_json(xy.0), "y": number_json(xy.1)}),
-            );
             actions.push(move_to_color(xy, transtime));
+            ColorState::xy(xy)
         }
-    }
+    };
     Ok(SetResult {
         actions,
-        state: sync_color_state(
-            &new,
-            set.meta.state,
-            color_temp_range(set),
-            set.meta.options,
-        ),
+        state: new.synced(set.meta.state, color_temp_range(set), set.meta.options),
     })
 }
 
@@ -244,14 +222,9 @@ fn colortemp_via_color_set(value: &Json, set: &SetMeta) -> Result<SetResult> {
         bail!("Cannot read properties of undefined (reading 'x')");
     };
     let (transtime, _) = transition(set)?;
-    let new = Payload::from_iter([
-        ("color_mode".to_string(), json!("color_temp")),
-        ("color_temp".to_string(), value.clone()),
-    ]);
     Ok(SetResult {
         actions: vec![move_to_color(Xy(x, y), transtime)],
-        state: sync_color_state(
-            &new,
+        state: ColorState::color_temp(mireds).synced(
             set.meta.state,
             color_temp_range(set),
             set.meta.options,

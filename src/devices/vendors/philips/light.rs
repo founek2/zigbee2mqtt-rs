@@ -10,7 +10,7 @@ use serde_json::{Value as Json, json};
 use super::codec::{self, Philips2Data, clamp};
 use super::{multi_color, read_state, supports};
 use crate::devices::exposes::{Expose, access};
-use crate::devices::light::{Color, Xy, color_temp_range, map_number_range, sync_color_state};
+use crate::devices::light::{Color, ColorState, Xy, color_temp_range, map_number_range};
 use crate::devices::utils::to_number;
 use crate::devices::{
     Action, Fields, GetImpl, Meta, NativeSet, Payload, PayloadExt, SetImpl, SetMeta, SetResult,
@@ -194,8 +194,7 @@ fn native_data(message: &Payload, set: &SetMeta) -> Result<(Philips2Data, Payloa
     if let Some(c) = given(message, "color") {
         let xy = color_xy(c)?;
         d.color_xy = Some(xy);
-        state.set("color_mode", "xy");
-        state.set("color", json!({"x": xy.0, "y": xy.1}));
+        state.extend(ColorState::xy(xy).to_payload());
     }
     if given(message, "color_temp").is_some() || given(message, "color_temp_percent").is_some() {
         let mirek = color_mirek(message, set);
@@ -259,8 +258,7 @@ fn native_effects(
     if let Some(c) = given(message, "effect_color") {
         let xy = color_xy(c)?;
         d.color_xy = Some(xy);
-        state.set("color_mode", "xy");
-        state.set("color", json!({"x": xy.0, "y": xy.1}));
+        state.extend(ColorState::xy(xy).to_payload());
         if let Some((name, t)) = active {
             d.effect_type = Some(t);
             state.set("effect", name);
@@ -335,12 +333,8 @@ fn philips_set(inner: &Inner, key: &str, value: &Json, set: &SetMeta) -> Result<
             action: Box::new(Action::Optional(Box::new(read_state()))),
         });
     }
-    let colors = sync_color_state(
-        &state,
-        set.meta.state,
-        color_temp_range(set),
-        set.meta.options,
-    );
+    let colors =
+        ColorState::of(&state).synced(set.meta.state, color_temp_range(set), set.meta.options);
     state.extend(colors);
     Ok(SetResult { actions, state })
 }

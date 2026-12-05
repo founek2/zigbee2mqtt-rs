@@ -10,8 +10,8 @@ use serde_json::{Value as Json, json};
 use crate::devices::converters::{cluster_command, command, fz, read};
 use crate::devices::exposes::presets;
 use crate::devices::light::{
-    cached_color_temp_range, color_temp_range, level_command, light_command, map_number_range,
-    sync_color_state,
+    ColorState, cached_color_temp_range, color_temp_range, level_command, light_command,
+    map_number_range,
 };
 use crate::devices::utils::{assert_number, assert_string};
 use crate::devices::{
@@ -63,8 +63,7 @@ pub fn fz_led_controller() -> FromZigbee {
                 color.set("s", saturation);
             }
             result.insert(meta.postfix("color", msg), Json::Object(color));
-            let synced = sync_color_state(
-                &result,
+            let synced = ColorState::of(&result).synced(
                 meta.state,
                 cached_color_temp_range(meta),
                 meta.options,
@@ -184,8 +183,7 @@ fn stored_brightness(meta: &Meta, set: Option<f64>) -> Option<f64> {
 
 fn synced(set: &SetMeta, new: &Payload) -> Payload {
     let mut state = new.clone();
-    state.extend(sync_color_state(
-        new,
+    state.extend(ColorState::of(new).synced(
         set.meta.state,
         color_temp_range(set),
         set.meta.options,

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use serde_json::json;
 
 use crate::devices::converters::{command, fz};
-use crate::devices::light::{Color, LightMeta, color_temp_range, sync_color_state, tz_color};
+use crate::devices::light::{Color, ColorState, LightMeta, color_temp_range, tz_color};
 use crate::devices::utils::{get_from_lookup, table};
 use crate::devices::{
     Action, FromZigbee, MessageType, Payload, SetImpl, SetResult, ToZigbee, ZclAction,
@@ -86,17 +86,9 @@ pub fn tz_ts0504b_color() -> ToZigbee {
                 Color::Rgb(rgb) => rgb.gamma_corrected().to_xy().rounded(4),
                 Color::Hsv(_) => unreachable!("not white"),
             };
-            let new = Payload::from_iter([
-                ("color_mode".to_string(), json!("xy")),
-                ("color".to_string(), json!({"x": xy.0, "y": xy.1})),
-            ]);
-            let mut state = new.clone();
-            state.extend(sync_color_state(
-                &new,
-                set.meta.state,
-                color_temp_range(set),
-                set.meta.options,
-            ));
+            let new = ColorState::xy(xy);
+            let mut state = new.to_payload();
+            state.extend(new.synced(set.meta.state, color_temp_range(set), set.meta.options));
             Ok(SetResult {
                 actions: vec![command("lightingColorCtrl", 0xf0, vec![0])],
                 state,

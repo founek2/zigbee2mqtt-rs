@@ -2,11 +2,11 @@
 //! the `color` state kept in sync with `color_mode`.
 
 use anyhow::{Result, bail};
-use serde_json::{Map, Value as Json, json};
+use serde_json::Value as Json;
 
 use crate::devices::number::js_precision_round;
 
-use crate::devices::{ConvertTarget, Fields, Meta, Payload, PayloadExt, SetMeta, number_json};
+use crate::devices::{ConvertTarget, Meta, Payload, SetMeta};
 
 /// `utils.mapNumberRange`
 pub fn map_number_range(
@@ -224,18 +224,6 @@ impl Hsv {
             ..self
         }
     }
-
-    /// `ColorHSV.toObject(false, false)`: `{hue, saturation}` of the components given.
-    pub fn to_hs_object(self) -> Map<String, Json> {
-        let mut m = Map::new();
-        if let Some(h) = self.hue {
-            m.set("hue", number_json(h));
-        }
-        if let Some(s) = self.saturation {
-            m.set("saturation", number_json(s));
-        }
-        m
-    }
 }
 
 /// `ColorHSV.interpolateHue`: ranged linear interpolation through `(in, out)` points.
@@ -390,132 +378,10 @@ pub fn clamp_color_temp(v: f64, (min, max): (Option<f64>, Option<f64>)) -> f64 {
     }
 }
 
-fn obj_f64(v: Option<&Json>, key: &str) -> Option<f64> {
-    v.and_then(|c| c.get(key)).and_then(Json::as_f64)
-}
-
-/// `libColor.syncColorState`: keeps `color`, `color_temp` and `color_mode` consistent.
-pub fn sync_color_state(
-    new: &Payload,
-    old: &Payload,
-    range: (Option<f64>, Option<f64>),
-    options: &Payload,
-) -> Payload {
-    let mut result = Payload::new();
-    let color_sync = options.get_bool("color_sync").unwrap_or(true);
-    if !color_sync {
-        for k in ["color_mode", "color", "color_temp"] {
-            if let Some(v) = new.get(k) {
-                result.insert(k.into(), v.clone());
-            }
-        }
-        return result;
-    }
-    let (new_color, old_color) = (new.get("color"), old.get("color"));
-    if let Some(m) = new.get("color_mode").or_else(|| old.get("color_mode")) {
-        result.set("color_mode", m.clone());
-    } else {
-        if new.get("color_temp").is_some() {
-            result.set("color_mode", "color_temp");
-        }
-        if let Some(c) = new_color {
-            result.set(
-                "color_mode",
-                json!(if c.get("hue").is_some() { "hs" } else { "xy" }),
-            );
-        }
-    }
-    let has = |c: Option<&Json>, a: &str, b: &str| {
-        c.is_some_and(|c| c.get(a).is_some() && c.get(b).is_some())
-    };
-    let target_ct = old.get("color_temp").is_some() || new.get("color_temp").is_some();
-    let target_hs = has(old_color, "hue", "saturation") || has(new_color, "hue", "saturation");
-    let target_xy = has(old_color, "x", "y") || has(new_color, "x", "y");
-
-    let mut color = Map::new();
-    let pick = |k: &str| {
-        new_color
-            .and_then(|c| c.get(k))
-            .or_else(|| old_color.and_then(|c| c.get(k)))
-            .cloned()
-    };
-    let hs_object = Hsv::to_hs_object;
-    match result.get_str("color_mode") {
-        Some("hs") => {
-            for k in ["hue", "saturation"] {
-                if let Some(v) = pick(k) {
-                    color.insert(k.into(), v);
-                }
-            }
-            if let (Some(h), Some(s)) = (
-                obj_f64(Some(&Json::Object(color.clone())), "hue"),
-                obj_f64(Some(&Json::Object(color.clone())), "saturation"),
-            ) {
-                let hsv = Hsv::new(Some(h), Some(s), None);
-                if target_ct {
-                    result.set(
-                        "color_temp",
-                        number_json(clamp_color_temp(
-                            js_precision_round(hsv.to_mireds(), 0),
-                            range,
-                        )),
-                    );
-                }
-                if target_xy {
-                    let xy = hsv.to_xy().rounded(4);
-                    color.set("x", number_json(xy.0));
-                    color.set("y", number_json(xy.1));
-                }
-            }
-        }
-        Some("xy") => {
-            for k in ["x", "y"] {
-                if let Some(v) = pick(k) {
-                    color.insert(k.into(), v);
-                }
-            }
-            let c = Json::Object(color.clone());
-            if let (Some(x), Some(y)) = (obj_f64(Some(&c), "x"), obj_f64(Some(&c), "y")) {
-                let xy = Xy(x, y);
-                if target_ct {
-                    result.set(
-                        "color_temp",
-                        number_json(clamp_color_temp(
-                            js_precision_round(xy.to_mireds(), 0),
-                            range,
-                        )),
-                    );
-                }
-                if target_hs {
-                    color.extend(hs_object(xy.to_hsv().rounded(0)));
-                }
-            }
-        }
-        Some("color_temp") => {
-            if let Some(ct) = new.get("color_temp").or_else(|| old.get("color_temp")) {
-                result.set("color_temp", ct.clone());
-                if let Some(xy) = ct.as_f64().and_then(Xy::from_mireds) {
-                    if target_xy {
-                        let r = xy.rounded(4);
-                        color.set("x", number_json(r.0));
-                        color.set("y", number_json(r.1));
-                    }
-                    if target_hs {
-                        color.extend(hs_object(xy.to_hsv().rounded(0)));
-                    }
-                }
-            }
-        }
-        _ => {}
-    }
-    if !color.is_empty() {
-        result.set("color", Json::Object(color));
-    }
-    result
-}
-
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
 
     #[test]
@@ -551,23 +417,6 @@ mod tests {
             Color::Rgb(Rgb(0.0, 0.0, 1.0))
         );
         assert!(Color::from_converter_arg(&json!({"foo": 1})).is_err());
-    }
-
-    #[test]
-    fn sync_color_state_from_color_temp() {
-        let old = json!({"color": {"x": 0.3, "y": 0.3}, "color_temp": 300})
-            .as_object()
-            .cloned()
-            .unwrap();
-        let new = json!({"color_mode": "color_temp", "color_temp": 250})
-            .as_object()
-            .cloned()
-            .unwrap();
-        let out = sync_color_state(&new, &old, (Some(153.0), Some(500.0)), &Payload::new());
-        assert_eq!(
-            Json::Object(out),
-            json!({"color_mode": "color_temp", "color_temp": 250, "color": {"x": 0.3804, "y": 0.3767}})
-        );
     }
 
     #[test]

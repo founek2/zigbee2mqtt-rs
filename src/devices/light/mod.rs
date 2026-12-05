@@ -3,13 +3,15 @@
 //! `lib/color.ts`.
 
 mod color;
+mod color_state;
 mod fz;
 mod kelvin_xy;
 mod level_config;
 mod tz;
 
 pub(crate) use color::{Color, Rgb, Xy, clamp_color_temp};
-pub use color::{cached_color_temp_range, color_temp_range, map_number_range, sync_color_state};
+pub use color::{cached_color_temp_range, color_temp_range, map_number_range};
+pub use color_state::{ColorMode, ColorState};
 pub(crate) use fz::fz_brightness as fz_level_brightness;
 pub(crate) use level_config::on_level;
 pub(crate) use tz::{ignore as tz_ignore, tz_color, tz_color_via_color as tz_via_color, tz_effect};

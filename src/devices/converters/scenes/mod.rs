@@ -11,11 +11,11 @@ use anyhow::{Result, anyhow, bail};
 use serde_json::Value as Json;
 
 use crate::database::SceneKey;
-use crate::devices::light::{color_temp_range, sync_color_state};
+use crate::devices::light::{ColorMode, ColorState, color_temp_range};
 use crate::devices::utils::{assert_number, assert_object};
 use crate::devices::{
-    Action, ConvertTarget, Fields, GroupMeta, Payload, PayloadExt, SceneChange, SceneState,
-    SetImpl, SetMeta, SetResult, ToZigbee, ZclAction, ZclCommand,
+    Action, ConvertTarget, Fields, GroupMeta, Payload, SceneChange, SceneState, SetImpl, SetMeta,
+    SetResult, ToZigbee, ZclAction, ZclCommand,
 };
 use crate::protocol::zcl::specific::ClusterCommand;
 use crate::protocol::zcl::specific::gen_scenes::{Recall, Remove, RemoveAll, Store};
@@ -226,24 +226,19 @@ fn recall(value: &Json, set: &SetMeta) -> Result<SetResult> {
 /// A recalled scene's state with `color_mode` (when it was saved without) and the color
 /// properties synced (`libColor.syncColorState`).
 fn recalled_state(mut state: Payload, set: &SetMeta) -> Payload {
+    let mut color = ColorState::of(&state);
     if !state.contains_key("color_mode") {
-        let mode = if state.contains_key("color_temp") {
-            Some("color_temp")
+        color.mode = if color.color_temp.is_some() {
+            Some(ColorMode::ColorTemp)
+        } else if color.x.is_some() {
+            Some(ColorMode::Xy)
+        } else if state.contains_key("color") {
+            Some(ColorMode::Hs)
         } else {
-            state
-                .get("color")
-                .map(|c| if c.get("x").is_some() { "xy" } else { "hs" })
+            None
         };
-        if let Some(mode) = mode {
-            state.set("color_mode", mode);
-        }
     }
-    let synced = sync_color_state(
-        &state,
-        set.meta.state,
-        color_temp_range(set),
-        set.meta.options,
-    );
+    let synced = color.synced(set.meta.state, color_temp_range(set), set.meta.options);
     state.extend(synced);
     state
 }

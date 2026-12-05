@@ -13,10 +13,8 @@ use serde_json::{Value as Json, json};
 use super::set_only;
 use crate::devices::converters::read;
 use crate::devices::exposes::presets;
-use crate::devices::light::color::{
-    clamp_color_temp, color_temp_range, map_number_range, sync_color_state,
-};
-use crate::devices::light::{light_command, transition};
+use crate::devices::light::color::{clamp_color_temp, color_temp_range, map_number_range};
+use crate::devices::light::{ColorState, light_command, transition};
 use crate::devices::utils;
 use crate::devices::{
     Action, GetImpl, Payload, SetImpl, SetMeta, SetResult, ToZigbee, number_json,
@@ -60,17 +58,13 @@ pub(super) fn colortemp_set(key: &str, value: &Json, set: &SetMeta) -> Result<Se
     }
     let v = clamp_color_temp(utils::number(&value, Some(key))?, range);
     let (transtime, _) = transition(set)?;
-    let new = Payload::from_iter([
-        ("color_mode".to_string(), json!("color_temp")),
-        ("color_temp".to_string(), number_json(v)),
-    ]);
     Ok(SetResult {
         actions: vec![light_command(lighting_color_ctrl::MoveToColorTemp {
             colortemp: v as u16,
             transtime,
             ..Default::default()
         })],
-        state: sync_color_state(&new, set.meta.state, range, set.meta.options),
+        state: ColorState::color_temp(v).synced(set.meta.state, range, set.meta.options),
     })
 }
 
