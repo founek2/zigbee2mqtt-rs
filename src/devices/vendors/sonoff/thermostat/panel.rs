@@ -11,6 +11,7 @@ use crate::devices::utils::assert_number;
 use crate::devices::{Action, Extend, NativeSet, Payload, SetResult, ZclAction, number_json};
 use crate::js;
 use crate::protocol::zcl::dt;
+use crate::protocol::zcl::specific::gen_basic;
 
 use super::{converter, fz_attribute, get_read, state, write};
 
@@ -273,7 +274,7 @@ pub fn factory_reset() -> Extend {
         }
         Ok(SetResult {
             actions: vec![Action::Zcl(
-                ZclAction::command("genBasic", 0x00, vec![]).disable_response(true),
+                ZclAction::cluster_command(&gen_basic::ResetFactDefault).disable_response(true),
             )],
             state: Payload::new(),
         })

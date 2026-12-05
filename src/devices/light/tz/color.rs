@@ -12,23 +12,22 @@ use serde_json::{Map, Value as Json, json};
 
 use super::colortemp::colortemp_set;
 use super::{read_owned, set_only};
-use crate::devices::converters::{cluster_command, read};
+use crate::devices::converters::read;
 use crate::devices::exposes::presets;
 use crate::devices::light::color::{
     Color, Xy, color_temp_range, map_number_range, sync_color_state,
 };
-use crate::devices::light::{LightMeta, OPTIONS, level_command, transition};
+use crate::devices::light::{LightMeta, level_command, light_command, transition};
 use crate::devices::utils;
 use crate::devices::{Action, GetImpl, Meta, Payload, SetImpl, SetResult, ToZigbee, number_json};
 use crate::protocol::zcl::specific::lighting_color_ctrl;
 
 fn move_to_color(Xy(x, y): Xy, transtime: u16) -> Action {
-    cluster_command(lighting_color_ctrl::MoveToColor {
+    light_command(lighting_color_ctrl::MoveToColor {
         colorx: map_number_range(x, 0.0, 1.0, 0.0, 65535.0, 0) as u16,
         colory: map_number_range(y, 0.0, 1.0, 0.0, 65535.0, 0) as u16,
         transtime,
-        options_mask: OPTIONS,
-        options_override: OPTIONS,
+        ..Default::default()
     })
 }
 
@@ -70,20 +69,18 @@ pub(super) fn color_set(lm: LightMeta, value: &Json, meta: &Meta) -> Result<SetR
                 (Some(h), Some(s)) => {
                     let saturation = map_number_range(s, 0.0, 100.0, 0.0, 254.0, 0) as u8;
                     actions.push(if lm.supports_enhanced_hue {
-                        cluster_command(lighting_color_ctrl::EnhancedMoveToHueAndSaturation {
+                        light_command(lighting_color_ctrl::EnhancedMoveToHueAndSaturation {
                             enhancehue: enhanced_hue(h),
                             saturation,
                             transtime,
-                            options_mask: OPTIONS,
-                            options_override: OPTIONS,
+                            ..Default::default()
                         })
                     } else {
-                        cluster_command(lighting_color_ctrl::MoveToHueAndSaturation {
+                        light_command(lighting_color_ctrl::MoveToHueAndSaturation {
                             hue: hue(h),
                             saturation,
                             transtime,
-                            options_mask: OPTIONS,
-                            options_override: OPTIONS,
+                            ..Default::default()
                         })
                     });
                 }
@@ -94,30 +91,27 @@ pub(super) fn color_set(lm: LightMeta, value: &Json, meta: &Meta) -> Result<SetR
                         .and_then(|d| u8::try_from(d).ok())
                         .unwrap_or(0);
                     actions.push(if lm.supports_enhanced_hue {
-                        cluster_command(lighting_color_ctrl::EnhancedMoveToHue {
+                        light_command(lighting_color_ctrl::EnhancedMoveToHue {
                             enhancehue: enhanced_hue(h),
                             direction,
                             transtime,
-                            options_mask: OPTIONS,
-                            options_override: OPTIONS,
+                            ..Default::default()
                         })
                     } else {
-                        cluster_command(lighting_color_ctrl::MoveToHue {
+                        light_command(lighting_color_ctrl::MoveToHue {
                             hue: hue(h),
                             direction,
                             transtime,
-                            options_mask: OPTIONS,
-                            options_override: OPTIONS,
+                            ..Default::default()
                         })
                     });
                 }
                 (None, Some(s)) => {
                     let saturation = map_number_range(s, 0.0, 100.0, 0.0, 254.0, 0) as u8;
-                    actions.push(cluster_command(lighting_color_ctrl::MoveToSaturation {
+                    actions.push(light_command(lighting_color_ctrl::MoveToSaturation {
                         saturation,
                         transtime,
-                        options_mask: OPTIONS,
-                        options_override: OPTIONS,
+                        ..Default::default()
                     }));
                 }
                 (None, None) => {}
@@ -305,18 +299,16 @@ pub(super) fn hue_saturation_move(key: &str, value: &Json) -> Result<Vec<Action>
     };
     let rate = rate.min(255.0) as u8;
     let mut actions = vec![if hue {
-        cluster_command(lighting_color_ctrl::MoveHue {
+        light_command(lighting_color_ctrl::MoveHue {
             movemode,
             rate,
-            options_mask: OPTIONS,
-            options_override: OPTIONS,
+            ..Default::default()
         })
     } else {
-        cluster_command(lighting_color_ctrl::MoveSaturation {
+        light_command(lighting_color_ctrl::MoveSaturation {
             movemode,
             rate,
-            options_mask: OPTIONS,
-            options_override: OPTIONS,
+            ..Default::default()
         })
     }];
     if stop {
@@ -355,20 +347,18 @@ pub(crate) fn tz_hue_saturation_step() -> ToZigbee {
             // a uint8 transition time
             let step_transtime = transtime.min(255) as u8;
             let step = if hue {
-                cluster_command(lighting_color_ctrl::StepHue {
+                light_command(lighting_color_ctrl::StepHue {
                     stepmode,
                     stepsize,
                     transtime: step_transtime,
-                    options_mask: OPTIONS,
-                    options_override: OPTIONS,
+                    ..Default::default()
                 })
             } else {
-                cluster_command(lighting_color_ctrl::StepSaturation {
+                light_command(lighting_color_ctrl::StepSaturation {
                     stepmode,
                     stepsize,
                     transtime: step_transtime,
-                    options_mask: OPTIONS,
-                    options_override: OPTIONS,
+                    ..Default::default()
                 })
             };
             let attr = if hue {

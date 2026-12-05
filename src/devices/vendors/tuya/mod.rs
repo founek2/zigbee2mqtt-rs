@@ -15,6 +15,10 @@ use crate::devices::{
     Action, CustomAttribute, CustomCluster, EventHook, Extend, FromZigbee, Meta, Payload, Poll,
     Responder, ZclAction, ZclMessage,
 };
+use crate::protocol::zcl::specific::ClusterCommand;
+use crate::protocol::zcl::specific::manu_specific_tuya::{
+    self, McuGatewayConnectionStatus, McuSyncTime,
+};
 use crate::protocol::zcl::{UTC_EPOCH, dt};
 
 mod cover;
@@ -41,7 +45,7 @@ pub use cover::{
     tz_ts130f_cover_position,
 };
 pub use datapoints::{
-    Datapoint, SEND_DATA, Skip, data_value, datapoints, datapoints_with, parse_datapoints,
+    Datapoint, SendCommand, Skip, data_value, datapoints, datapoints_with, parse_datapoints,
     send_datapoint,
 };
 pub use led::{fz_led_controller, tz_led_control, tz_led_controller};
@@ -65,12 +69,6 @@ pub use value_converters::DpValue;
 pub use value_converters::{LookupValue, ValueConverter};
 
 pub const CLUSTER: &str = "manuSpecificTuya";
-/// `dataRequest`
-const DATA_REQUEST: u8 = 0x00;
-/// `dataQuery`
-const DATA_QUERY: u8 = 0x03;
-const MCU_SYNC_TIME: u8 = 0x24;
-const MCU_GATEWAY_CONNECTION_STATUS: u8 = 0x25;
 
 /// Datapoint types (`dataTypes` of lib/legacy.ts)
 pub mod dp_type {
@@ -82,39 +80,38 @@ pub mod dp_type {
     pub const BITMAP: u8 = 5;
 }
 
-fn command(id: u8, payload: Vec<u8>, disable_response: bool) -> Action {
-    Action::Zcl(ZclAction::command(CLUSTER, id, payload).disable_response(disable_response))
+/// A `manuSpecificTuya` command of herdsman's table.
+fn tuya_command<C: ClusterCommand>(command: C, disable_response: bool) -> Action {
+    Action::Zcl(ZclAction::cluster_command(&command).disable_response(disable_response))
 }
 
-/// Payload of `mcuSyncTime`: `payloadSize` (uint16) + UTC and local time (big endian u32),
-/// counted from 1970 or 2000.
+/// `mcuSyncTime`: UTC and local time (big endian u32), counted from 1970 or 2000.
 #[expect(
     clippy::cast_possible_truncation,
     reason = "Tuya time sync carries the seconds as a wrapping u32"
 )]
-pub fn sync_time_payload(time_start: &str, utc_now: i64, local_offset_secs: i64) -> Vec<u8> {
+pub fn sync_time_command(time_start: &str, utc_now: i64, local_offset_secs: i64) -> McuSyncTime {
     let utc = if time_start == "2000" {
         utc_now - UTC_EPOCH
     } else {
         utc_now
     };
     let local = utc + local_offset_secs;
-    let mut p = 8u16.to_le_bytes().to_vec();
-    p.extend_from_slice(&(utc as u32).to_be_bytes());
-    p.extend_from_slice(&(local as u32).to_be_bytes());
-    p
+    let mut payload = (utc as u32).to_be_bytes().to_vec();
+    payload.extend_from_slice(&(local as u32).to_be_bytes());
+    McuSyncTime {
+        payload_size: 8,
+        payload,
+    }
 }
 
 fn sync_time(time_start: &str) -> Action {
-    command(
-        MCU_SYNC_TIME,
-        sync_time_payload(
-            time_start,
-            crate::util::now_ms() / 1000,
-            crate::util::local_utc_offset_secs(),
-        ),
-        false,
-    )
+    let command = sync_time_command(
+        time_start,
+        crate::util::now_ms() / 1000,
+        crate::util::local_utc_offset_secs(),
+    );
+    tuya_command(command, false)
 }
 
 /// `tuyaBase`'s converter: answers `mcuSyncTime` (unless `time_start` is `off`), with
@@ -145,11 +142,11 @@ fn respond(
     }
     if msg.msg_type.command_name() == Some("mcuGatewayConnectionStatus") {
         // 0x01: the gateway is connected to the internet
-        return vec![command(
-            MCU_GATEWAY_CONNECTION_STATUS,
-            vec![0x01, 0x00, 0x01],
-            true,
-        )];
+        let connected = McuGatewayConnectionStatus {
+            payload_size: 1,
+            payload: 0x01,
+        };
+        return vec![tuya_command(connected, true)];
     }
     vec![]
 }
@@ -318,7 +315,7 @@ pub fn magic_packet() -> Extend {
 /// `configureBindBasic`. (`tuyaFirmwareId`, the MCU version as firmware, isn't ported.)
 /// `dataQuery` to the first endpoint: the device reports all its datapoints.
 fn data_query() -> Action {
-    command(DATA_QUERY, vec![], false).with_default_endpoint(1)
+    tuya_command(manu_specific_tuya::DataQuery, false).with_default_endpoint(1)
 }
 
 fn base_configure(o: &BaseOptions) -> Vec<Action> {

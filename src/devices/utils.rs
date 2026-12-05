@@ -75,7 +75,18 @@ pub fn get_from_lookup<'a, K: LookupKey, V>(key: &Json, lookup: &'a [(K, V)]) ->
         Json::Number(_) => find(&js::string(key)),
         other => bail!("Expected string or number, got: {}", js::type_of(other)),
     };
-    found.ok_or_else(|| anyhow!("Key '{}' not found in: [{}]", js::string(key), keys(lookup)))
+    found.ok_or_else(|| not_found(&js::string(key), &keys(lookup)))
+}
+
+/// The error of [`get_from_lookup`] for a lookup written as a `match` over its `keys` (in the
+/// order of herdsman's object): `match s { "on" => .., _ => return Err(lookup_error(s, &[..])) }`.
+pub fn lookup_error(key: &str, keys_in_order: &[&str]) -> anyhow::Error {
+    let lookup: Vec<(&str, ())> = keys_in_order.iter().map(|k| (*k, ())).collect();
+    not_found(key, &keys(&lookup))
+}
+
+fn not_found(key: &str, keys: &str) -> anyhow::Error {
+    anyhow!("Key '{key}' not found in: [{keys}]")
 }
 
 /// `utils.getFromLookupByValue(value, lookup, default)`: the first key whose value is `===`
@@ -264,6 +275,10 @@ mod tests {
             get_from_lookup(&json!("Double"), modes).unwrap(),
             &2,
             "lower case variant"
+        );
+        assert_eq!(
+            lookup_error("half", &["open", "close", "stop", "on", "off"]).to_string(),
+            "Key 'half' not found in: [open, close, stop, on, off]"
         );
     }
 

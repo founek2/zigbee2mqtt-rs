@@ -9,7 +9,7 @@ use serde_json::{Value as Json, json};
 use super::{ReportingConfig, expose_endpoints, setup_reporting};
 use crate::devices::converters::{cluster_command, fz, read};
 use crate::devices::exposes::{Expose, presets};
-use crate::devices::utils::{assert_number, assert_string, get_from_lookup};
+use crate::devices::utils::{assert_number, assert_string, lookup_error};
 use crate::devices::{
     Action, EndpointSelector, Extend, FromZigbee, GetImpl, Meta, Payload, REPORT, SetImpl,
     SetResult, ToZigbee, ZclAction,
@@ -91,26 +91,21 @@ fn position(v: f64, invert: bool) -> Json {
 
 /// `tz.cover_state`: open / close / stop (also on / off).
 pub fn tz_cover_state() -> ToZigbee {
-    let open: fn() -> Action = || cluster_command(closures_window_covering::UpOpen);
-    let close: fn() -> Action = || cluster_command(closures_window_covering::DownClose);
-    let stop: fn() -> Action = || cluster_command(closures_window_covering::Stop);
-    let lookup: Vec<(String, fn() -> Action)> = [
-        ("open", open),
-        ("close", close),
-        ("stop", stop),
-        ("on", open),
-        ("off", close),
-    ]
-    .iter()
-    .map(|(k, v)| ((*k).to_string(), *v))
-    .collect();
+    use closures_window_covering::{DownClose, Stop, UpOpen};
     ToZigbee {
         keys: vec!["state".into()],
-        set: Some(SetImpl::Native(Arc::new(move |key, value, _| {
+        set: Some(SetImpl::Native(Arc::new(|key, value, _| {
+            // `getFromLookup(value, {open: "upOpen", close: "downClose", stop: "stop", on:
+            // "upOpen", off: "downClose"})`
             let s = assert_string(value, Some(key))?.to_lowercase();
-            let command = get_from_lookup(&json!(s), &lookup)?;
+            let command = match s.as_str() {
+                "open" | "on" => cluster_command(UpOpen),
+                "close" | "off" => cluster_command(DownClose),
+                "stop" => cluster_command(Stop),
+                _ => return Err(lookup_error(&s, &["open", "close", "stop", "on", "off"])),
+            };
             Ok(SetResult {
-                actions: vec![command()],
+                actions: vec![command],
                 state: Payload::new(),
             })
         }))),

@@ -40,6 +40,13 @@ pub trait ClusterCommand {
     }
 }
 
+/// A command with genLevelCtrl / lightingColorCtrl's trailing `optionsMask` and
+/// `optionsOverride` (implemented by the generated commands that have both).
+pub trait WithOptions {
+    /// herdsman-converters' `optionalParams` of light commands: both 0.
+    fn with_options(self) -> Self;
+}
+
 /// herdsman `ExtensionFieldSet` of a scene (genScenes `add` / `enhancedAdd`): the values of
 /// one cluster, in the order and with the types of herdsman's `EXTENSION_FIELD_SETS_DATA_TYPE`
 /// (values beyond those types are not written; herdsman throws for them).

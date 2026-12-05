@@ -1,7 +1,7 @@
 //! `effect` (identify effects).
 
 use anyhow::bail;
-use serde_json::{Value as Json, json};
+use serde_json::json;
 
 use super::color::hue_saturation_move;
 use super::set_only;
@@ -31,23 +31,16 @@ pub(crate) fn tz_effect() -> ToZigbee {
             }
             "stop_colorloop" => hue_saturation_move("hue_move", &json!("stop"))?,
             _ => {
-                let table: Vec<(String, Json)> = [
+                let table: &[(&str, u8)] = &[
                     ("blink", 0),
                     ("breathe", 1),
                     ("okay", 2),
                     ("channel_change", 11),
                     ("finish_effect", 254),
                     ("stop_effect", 255),
-                ]
-                .iter()
-                .map(|(k, v)| ((*k).to_string(), json!(v)))
-                .collect();
-                let id = get_from_lookup(&json!(v), &table)?
-                    .as_u64()
-                    .and_then(|i| u8::try_from(i).ok())
-                    .unwrap_or(0);
+                ];
                 vec![cluster_command(gen_identify::TriggerEffect {
-                    effectid: id,
+                    effectid: *get_from_lookup(&json!(v), table)?,
                     effectvariant: 0,
                 })]
             }

@@ -9,12 +9,14 @@ use serde_json::{Value as Json, json};
 use std::sync::Arc;
 
 use super::value_converters::{DpValue, ValueConverter};
-use super::{CLUSTER, DATA_REQUEST, command, dp_type};
+use super::{CLUSTER, dp_type, tuya_command};
 use crate::devices::converters::{fz, msg_processed};
 use crate::devices::{
     Action, Extend, Meta, Payload, SetImpl, SetResult, ToZigbee, ZclMessage, command_types,
 };
 use crate::js;
+use crate::protocol::zcl::specific::TuyaDatapointValue;
+use crate::protocol::zcl::specific::manu_specific_tuya::{DataRequest, SendData};
 
 /// Parses the payload of `dataResponse` / `dataReport`: `seq` (uint16) + datapoints
 /// (`dp`, `datatype`, uint16 big endian length, data), like herdsman's
@@ -82,20 +84,42 @@ pub fn data_request(dp: u8, datatype: u8, data: &[u8]) -> Action {
 
 /// `sendDataPoints(entity, [dpValue], "dataRequest", seq)`
 fn data_request_seq(dp: u8, datatype: u8, data: &[u8], seq: u16) -> Action {
-    send_command_seq(DATA_REQUEST, dp, datatype, data, seq)
+    SendCommand::DataRequest.send(dp, datatype, data, seq)
 }
 
-/// `sendDataPoints(entity, [dpValue], cmd, seq)` with `cmd` `dataRequest` / `sendData`
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "a datapoint fits in a Zigbee frame (far below 64 KiB)"
-)]
-fn send_command_seq(cmd: u8, dp: u8, datatype: u8, data: &[u8], seq: u16) -> Action {
-    let mut payload = seq.to_le_bytes().to_vec();
-    payload.extend_from_slice(&[dp, datatype]);
-    payload.extend_from_slice(&(data.len() as u16).to_be_bytes());
-    payload.extend_from_slice(data);
-    command(cmd, payload, true)
+/// `meta.tuyaSendCommand`: the command datapoints are written with.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SendCommand {
+    #[default]
+    DataRequest,
+    SendData,
+}
+
+impl std::str::FromStr for SendCommand {
+    type Err = anyhow::Error;
+
+    fn from_str(s: &str) -> Result<Self> {
+        match s {
+            "dataRequest" => Ok(Self::DataRequest),
+            "sendData" => Ok(Self::SendData),
+            other => bail!("unknown send_command '{other}'"),
+        }
+    }
+}
+
+impl SendCommand {
+    /// `sendDataPoints(entity, [dpValue], cmd, seq)` (`disableDefaultResponse`).
+    fn send(self, dp: u8, datatype: u8, data: &[u8], seq: u16) -> Action {
+        let dp_values = vec![TuyaDatapointValue {
+            dp,
+            datatype,
+            data: data.to_vec(),
+        }];
+        match self {
+            Self::DataRequest => tuya_command(DataRequest { seq, dp_values }, true),
+            Self::SendData => tuya_command(SendData { seq, dp_values }, true),
+        }
+    }
 }
 
 /// `convertDecimalValueTo4ByteHexArray`: `Math.round`, negative values as two's complement.
@@ -174,17 +198,13 @@ impl Skip {
     }
 }
 
-/// `meta.tuyaSendCommand`: the command datapoints are written with.
-pub const SEND_DATA: u8 = 0x04;
-
 /// The `fromZigbee` / `toZigbee` of `tuyaBase({dp: true})` for a datapoint table.
 pub fn datapoints(table: Vec<Datapoint>) -> Extend {
-    datapoints_with(table, DATA_REQUEST)
+    datapoints_with(table, SendCommand::DataRequest)
 }
 
-/// [`datapoints`] written with `send_command` (`meta.tuyaSendCommand`: `dataRequest`,
-/// [`SEND_DATA`]).
-pub fn datapoints_with(table: Vec<Datapoint>, send_command: u8) -> Extend {
+/// [`datapoints`] written with `send_command` (`meta.tuyaSendCommand`).
+pub fn datapoints_with(table: Vec<Datapoint>, send_command: SendCommand) -> Extend {
     let table = Arc::new(table);
     let keys: Vec<String> = table
         .iter()
@@ -267,7 +287,7 @@ fn to_datapoints(
     table: &[Datapoint],
     key: &str,
     meta: &Meta,
-    send_command: u8,
+    send_command: SendCommand,
 ) -> Result<SetResult> {
     let mut state = Payload::new();
     let mut actions = vec![];
@@ -301,7 +321,7 @@ fn to_datapoints(
 }
 
 /// `sendDataPoint*` with sequence 1, as `tuya.tz.datapoints` sends.
-fn send(cmd: u8, dp: u8, value: &DpValue) -> Action {
+fn send(cmd: SendCommand, dp: u8, value: &DpValue) -> Action {
     let (datatype, data) = match value {
         DpValue::Bool(b) => (dp_type::BOOL, vec![u8::from(*b)]),
         DpValue::Number(n) => (dp_type::VALUE, value_bytes(*n).to_vec()),
@@ -313,7 +333,7 @@ fn send(cmd: u8, dp: u8, value: &DpValue) -> Action {
         ),
         DpValue::Raw(b) => (dp_type::RAW, b.clone()),
     };
-    send_command_seq(cmd, dp, datatype, &data, 1)
+    cmd.send(dp, datatype, &data, 1)
 }
 
 #[cfg(test)]

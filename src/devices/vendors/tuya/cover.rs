@@ -195,8 +195,7 @@ fn calibration_set(key: &str, value: &Json) -> Result<SetResult> {
         });
     }
     let s = assert_string(value, Some(key))?.to_uppercase();
-    let lookup = [("ON".to_string(), 0), ("OFF".to_string(), 1)];
-    let calibration = *get_from_lookup(&json!(s), &lookup)?;
+    let calibration = *get_from_lookup(&json!(s), &[("ON", 0), ("OFF", 1)])?;
     Ok(SetResult {
         actions: vec![write("tuyaCalibration", json!(calibration), endpoint)],
         state: Payload::from_iter([(key.to_string(), json!(s))]),
@@ -238,8 +237,7 @@ pub fn tz_cover_reversal() -> ToZigbee {
         keys: vec!["motor_reversal".into()],
         set: Some(SetImpl::Native(Arc::new(|key, value, _| {
             let s = assert_string(value, Some(key))?.to_uppercase();
-            let lookup = [("ON".to_string(), 1), ("OFF".to_string(), 0)];
-            let reversal = *get_from_lookup(&json!(s), &lookup)?;
+            let reversal = *get_from_lookup(&json!(s), &[("ON", 1), ("OFF", 0)])?;
             Ok(SetResult {
                 actions: vec![write("tuyaMotorReversal", json!(reversal), None)],
                 state: Payload::from_iter([("motor_reversal".to_string(), json!(s))]),

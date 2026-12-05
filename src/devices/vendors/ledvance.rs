@@ -6,7 +6,6 @@ use std::sync::Arc;
 use anyhow::Result;
 use serde_json::Value as Json;
 
-use crate::devices::converters::command;
 use crate::devices::light::{LightArgs, light};
 use crate::devices::utils::assert_number;
 use crate::devices::{
@@ -52,11 +51,9 @@ fn ledvance_set(key: &str, value: &Json) -> Result<Vec<Action>> {
     })
 }
 
+/// A command of the OSRAM cluster (`saveStartupParams` 0x01, `resetStartupParams` 0x02).
 fn osram_command(id: u8) -> Action {
-    match command("manuSpecificOsram", id, vec![]) {
-        Action::Zcl(z) => Action::Zcl(z.manufacturer(Some(OSRAM))),
-        other => other,
-    }
+    Action::Zcl(ZclAction::command("manuSpecificOsram", id, vec![]).manufacturer(Some(OSRAM)))
 }
 
 /// `ledvanceTz.ledvance_commands` (publishes no state)

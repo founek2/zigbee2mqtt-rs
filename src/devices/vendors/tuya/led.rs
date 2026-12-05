@@ -10,7 +10,7 @@ use serde_json::{Value as Json, json};
 use crate::devices::converters::{cluster_command, command, fz, read};
 use crate::devices::exposes::presets;
 use crate::devices::light::{
-    OPTIONS, color_temp_range, level_command, map_number_range, sync_color_state,
+    color_temp_range, level_command, light_command, map_number_range, sync_color_state,
 };
 use crate::devices::utils::{assert_number, assert_string};
 use crate::devices::{
@@ -97,18 +97,16 @@ pub fn tz_led_controller() -> ToZigbee {
             let saturation = map(num("s"), (0.0, 100.0), (0.0, 254.0));
             Ok(SetResult {
                 actions: vec![
-                    cluster_command(lighting_color_ctrl::MoveToHue {
+                    light_command(lighting_color_ctrl::MoveToHue {
                         hue: u8_of(hue),
                         direction: 0,
                         transtime: 0,
-                        options_mask: OPTIONS,
-                        options_override: OPTIONS,
+                        ..Default::default()
                     }),
-                    cluster_command(lighting_color_ctrl::MoveToSaturation {
+                    light_command(lighting_color_ctrl::MoveToSaturation {
                         saturation: u8_of(saturation),
                         transtime: 0,
-                        options_mask: OPTIONS,
-                        options_override: OPTIONS,
+                        ..Default::default()
                     }),
                 ],
                 state: Payload::new(),
@@ -155,11 +153,10 @@ fn move_to_level(level: f64) -> Action {
 fn color_temp_commands(mireds: f64) -> [Action; 2] {
     [
         command("lightingColorCtrl", TUYA_RGB_MODE, vec![0]),
-        cluster_command(lighting_color_ctrl::MoveToColorTemp {
+        light_command(lighting_color_ctrl::MoveToColorTemp {
             colortemp: u16_of(map(mireds, (500.0, 154.0), (0.0, 254.0))),
             transtime: 0,
-            options_mask: OPTIONS,
-            options_override: OPTIONS,
+            ..Default::default()
         }),
     ]
 }

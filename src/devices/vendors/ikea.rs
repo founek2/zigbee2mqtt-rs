@@ -8,11 +8,9 @@ use std::time::{Duration, Instant};
 use serde_json::{Value as Json, json};
 
 use crate::devices::action::DeviceActions;
-use crate::devices::converters::cluster_command;
 use crate::devices::exposes::{Expose, access, presets};
-use crate::devices::light::OPTIONS;
 use crate::devices::light::{
-    LightArgs, NoOffTransition, light, on_level, transition, tz_via_color,
+    LightArgs, NoOffTransition, light, light_command, on_level, transition, tz_via_color,
 };
 use crate::devices::{
     Action, EventHook, Extend, Meta, NativeSet, Restore, SetImpl, ToZigbee, ZclAction,
@@ -126,12 +124,8 @@ fn track_freezing(next: NativeSet) -> NativeSet {
                 "{}: light frozen, unfreezing via \"genLevelCtrl\"",
                 meta.device.ieee_addr
             );
-            // `stop` with optionsMask / optionsOverride 0
-            let stop = gen_level_ctrl::Stop {
-                options_mask: OPTIONS,
-                options_override: OPTIONS,
-            };
-            result.actions.insert(0, cluster_command(stop));
+            let stop = light_command(gen_level_ctrl::Stop::default());
+            result.actions.insert(0, stop);
         }
         let (time, _) = transition(meta)?;
         if will_freeze(key, time, value) {

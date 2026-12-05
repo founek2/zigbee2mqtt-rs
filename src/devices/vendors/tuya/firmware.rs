@@ -5,11 +5,10 @@ use std::sync::Arc;
 
 use serde_json::{Value as Json, json};
 
-use super::{CLUSTER, command};
+use super::{CLUSTER, tuya_command};
 use crate::database::DeviceRecord;
 use crate::devices::{Action, DeviceActions, RespondImpl, Responder, command_types};
-
-const MCU_VERSION_REQUEST: u8 = 0x10;
+use crate::protocol::zcl::specific::manu_specific_tuya::McuVersionRequest;
 
 /// `decodeTuyaVersion`: `major.minor.patch` from the bits `mmmmmmmm_mm|nn|pppp`.
 pub(super) fn decode_version(value: u64) -> String {
@@ -47,8 +46,7 @@ pub(super) fn firmware_id() -> Action {
         }
         if dev.model_id.as_deref() == Some("TS0601") {
             return vec![
-                command(MCU_VERSION_REQUEST, 0x0002u16.to_le_bytes().to_vec(), false)
-                    .with_default_endpoint(1),
+                tuya_command(McuVersionRequest { seq: 2 }, false).with_default_endpoint(1),
             ];
         }
         match dev.app_version.filter(|v| *v != 0) {

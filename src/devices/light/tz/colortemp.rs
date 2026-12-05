@@ -11,12 +11,12 @@ use anyhow::{Result, anyhow, bail};
 use serde_json::{Value as Json, json};
 
 use super::set_only;
-use crate::devices::converters::{cluster_command, read};
+use crate::devices::converters::read;
 use crate::devices::exposes::presets;
 use crate::devices::light::color::{
     clamp_color_temp, color_temp_range, map_number_range, sync_color_state,
 };
-use crate::devices::light::{OPTIONS, transition};
+use crate::devices::light::{light_command, transition};
 use crate::devices::utils;
 use crate::devices::{Action, GetImpl, Meta, Payload, SetImpl, SetResult, ToZigbee, number_json};
 use crate::protocol::zcl::specific::lighting_color_ctrl;
@@ -63,11 +63,10 @@ pub(super) fn colortemp_set(key: &str, value: &Json, meta: &Meta) -> Result<SetR
         ("color_temp".to_string(), number_json(v)),
     ]);
     Ok(SetResult {
-        actions: vec![cluster_command(lighting_color_ctrl::MoveToColorTemp {
+        actions: vec![light_command(lighting_color_ctrl::MoveToColorTemp {
             colortemp: v as u16,
             transtime,
-            options_mask: OPTIONS,
-            options_override: OPTIONS,
+            ..Default::default()
         })],
         state: sync_color_state(&new, meta.state, range, meta.options),
     })
@@ -127,13 +126,12 @@ pub(crate) fn tz_colortemp_move() -> ToZigbee {
                     "{key}: invalid value type. Expected number, string, or object with rate property"
                 );
             };
-            let mut actions = vec![cluster_command(lighting_color_ctrl::MoveColorTemp {
+            let mut actions = vec![light_command(lighting_color_ctrl::MoveColorTemp {
                 movemode,
                 rate: rate as u16,
                 minimum: minimum as u16,
                 maximum: maximum as u16,
-                options_mask: OPTIONS,
-                options_override: OPTIONS,
+                ..Default::default()
             })];
             if movemode == 0 {
                 actions.push(Action::Delayed {
@@ -160,14 +158,13 @@ pub(crate) fn tz_colortemp_step() -> ToZigbee {
         |key, value, meta| {
             let v = utils::number(value, Some(key))?;
             let (transtime, _) = transition(meta)?;
-            let step = cluster_command(lighting_color_ctrl::StepColorTemp {
+            let step = light_command(lighting_color_ctrl::StepColorTemp {
                 stepmode: if v > 0.0 { 1 } else { 3 },
                 stepsize: v.abs() as u16,
                 transtime,
                 minimum: 0,
                 maximum: 600,
-                options_mask: OPTIONS,
-                options_override: OPTIONS,
+                ..Default::default()
             });
             let ms = 100 + u64::from(transtime) * 100;
             Ok(SetResult {

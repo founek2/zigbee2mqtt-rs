@@ -27,7 +27,7 @@ use crate::devices::extends::{ReportingConfig, expose_endpoints, set_power_sourc
 use crate::devices::{
     Action, DeviceCondition, EndpointSelector, Extend, Meta, ZclAction, number_json,
 };
-use crate::protocol::zcl::specific::gen_level_ctrl;
+use crate::protocol::zcl::specific::{ClusterCommand, WithOptions, gen_level_ctrl};
 use fz::{fz_brightness, fz_color_colortemp};
 use tz::{
     ignore, tz_brightness_step, tz_color_mode, tz_color_options, tz_colortemp_move,
@@ -129,26 +129,27 @@ fn brightness_transition(meta: &Meta) -> Result<(u16, bool)> {
     transition(meta)
 }
 
-/// herdsman-converters' `optionalParams` of level / color commands: `optionsMask` /
-/// `optionsOverride` 0.
-pub(crate) const OPTIONS: Option<u8> = Some(0);
+/// A level / color command with herdsman-converters' `optionalParams` (`optionsMask` and
+/// `optionsOverride` 0): `light_command(gen_level_ctrl::Move { movemode, rate,
+/// ..Default::default() })`.
+pub(crate) fn light_command<C: ClusterCommand + WithOptions>(command: C) -> Action {
+    cluster_command(command.with_options())
+}
 
 /// genLevelCtrl `moveToLevelWithOnOff` (`with_on_off`) or `moveToLevel`.
 pub(crate) fn level_command(with_on_off: bool, level: u8, transtime: u16) -> Action {
-    let (options_mask, options_override) = (OPTIONS, OPTIONS);
+    use gen_level_ctrl::{MoveToLevel, MoveToLevelWithOnOff};
     if with_on_off {
-        cluster_command(gen_level_ctrl::MoveToLevelWithOnOff {
+        light_command(MoveToLevelWithOnOff {
             level,
             transtime,
-            options_mask,
-            options_override,
+            ..Default::default()
         })
     } else {
-        cluster_command(gen_level_ctrl::MoveToLevel {
+        light_command(MoveToLevel {
             level,
             transtime,
-            options_mask,
-            options_override,
+            ..Default::default()
         })
     }
 }

@@ -18,15 +18,15 @@ fn command_payload(
     command: &Dynamic,
     payload: &Dynamic,
 ) -> RhaiResult<(u8, Vec<u8>)> {
-    let key = match command.as_int() {
-        Ok(id) => Json::from(id),
-        Err(_) => Json::from(command.to_string()),
-    };
+    let id = command.as_int();
+    let key = id.map_or_else(|_| Json::from(command.to_string()), Json::from);
+    // parameters: encoded like herdsman, the command must be in its table
     if payload.is_map() {
         let (_, id, bytes) =
             zcl::encode_command(cluster, key, &to_json(payload)).map_err(|e| e.to_string())?;
         return Ok((id, bytes));
     }
+    // encoded bytes: any command ID, also of clusters herdsman's table doesn't know
     let bytes = payload
         .clone()
         .into_typed_array::<rhai::INT>()
@@ -34,8 +34,7 @@ fn command_payload(
         .into_iter()
         .map(|b| u8::try_from(b).map_err(|_| "payload bytes must be 0..255"))
         .collect::<Result<Vec<u8>, _>>()?;
-    let id = match command.as_int() {
-        // any ID: also commands of clusters herdsman's table doesn't know
+    let id = match id {
         Ok(id) => u8::try_from(id).map_err(|_| "command id out of range")?,
         Err(_) => zcl::command_id(cluster, key).map_err(|e| e.to_string())?,
     };

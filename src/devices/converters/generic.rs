@@ -9,6 +9,7 @@ use serde_json::Value as Json;
 
 use crate::devices::utils::assert_object;
 use crate::devices::{Action, Meta, Payload, SetImpl, SetResult, ToZigbee, ZclAction};
+use crate::protocol::zcl::specific::gen_basic;
 use crate::protocol::zcl::{Clusters, encode_command, status_name};
 
 /// `Zcl.Status.UNSUPPORTED_CLUSTER`
@@ -181,5 +182,5 @@ fn zcl_command(value: &Json, _: &Meta) -> Result<Vec<Action>> {
 
 /// `tz.factory_reset`: genBasic `resetFactDefault`.
 fn factory_reset(_: &Json, _: &Meta) -> Result<Vec<Action>> {
-    Ok(vec![ZclAction::command("genBasic", 0, vec![]).into()])
+    Ok(vec![super::cluster_command(gen_basic::ResetFactDefault)])
 }

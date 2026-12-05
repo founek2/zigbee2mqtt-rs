@@ -212,6 +212,22 @@ fn write_struct(
         }
         w(out, "    }\n".into());
     }
+    let optional = |n: &str| fields.iter().any(|f| f.name == n && f.conditions.is_some());
+    if optional("options_mask") && optional("options_override") {
+        w(out, format!("    impl WithOptions for {ty} {{\n"));
+        // `..self` only for the other parameters (genLevelCtrl `stop` has none)
+        let rest = if fields.len() > 2 {
+            "                ..self\n"
+        } else {
+            ""
+        };
+        w(
+            out,
+            format!(
+                "        fn with_options(self) -> Self {{\n            Self {{\n                options_mask: Some(0),\n                options_override: Some(0),\n{rest}            }}\n        }}\n    }}\n"
+            ),
+        );
+    }
     w(out, format!("    impl ClusterCommand for {ty} {{\n"));
     w(
         out,

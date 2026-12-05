@@ -225,14 +225,9 @@ fn register_datapoints(m: &mut Module) {
     FuncRegistration::new("datapoints").set_into_module(
         m,
         |table: rhai::Array, options: Map| -> RhaiResult<Extend> {
-            let cmd = match options
-                .get("send_command")
-                .map(ToString::to_string)
-                .as_deref()
-            {
-                None | Some("dataRequest") => 0x00,
-                Some("sendData") => vendors::tuya::SEND_DATA,
-                Some(other) => return Err(format!("unknown send_command '{other}'").into()),
+            let cmd = match options.get("send_command") {
+                None => vendors::tuya::SendCommand::DataRequest,
+                Some(c) => c.to_string().parse().map_err(|e| format!("{e}"))?,
             };
             Ok(vendors::tuya::datapoints_with(entries(table)?, cmd))
         },
