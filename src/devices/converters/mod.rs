@@ -61,6 +61,12 @@ pub(crate) fn cached(meta: &Meta, msg: &ZclMessage, cluster: &str, attr: &str) -
         .as_f64()
 }
 
+/// [`ZclAction::named`] as an action: `named_command("genLevelCtrl", "moveToLevel",
+/// json!({"level": 254, "transtime": 0}))`.
+pub fn named_command(cluster: &str, command: &str, parameters: Json) -> anyhow::Result<Action> {
+    ZclAction::named(cluster, command, parameters).map(Action::Zcl)
+}
+
 pub fn command(cluster: &str, command: u8, payload: Vec<u8>) -> Action {
     Action::Zcl(ZclAction::command(cluster, command, payload))
 }

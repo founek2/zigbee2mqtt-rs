@@ -405,7 +405,16 @@ impl ZclAction {
         }
     }
 
-    /// `endpoint.command(cluster, command, payload)`: a cluster specific command.
+    /// `endpoint.command(cluster, "name", {parameters})`: a cluster specific command of
+    /// herdsman's cluster table, its parameters encoded like herdsman does (an unknown command,
+    /// a missing parameter or a value out of range is an error worded like herdsman's).
+    pub fn named(cluster: &str, command: &str, parameters: Json) -> anyhow::Result<Self> {
+        let (_, id, payload) = crate::protocol::zcl::encode_command(cluster, command, &parameters)?;
+        Ok(Self::command(cluster, id, payload))
+    }
+
+    /// `endpoint.command(cluster, command, payload)`: a cluster specific command with its
+    /// payload already encoded (clusters herdsman's table doesn't know).
     pub fn command(cluster: impl Into<String>, command: u8, payload: Vec<u8>) -> Self {
         Self::Command {
             endpoint: None,

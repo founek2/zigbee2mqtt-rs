@@ -5,11 +5,11 @@
 use std::sync::Arc;
 
 use anyhow::{Result, anyhow, bail};
-use serde_json::{Map, Value as Json};
+use serde_json::Value as Json;
 
 use crate::devices::utils::assert_object;
 use crate::devices::{Action, Meta, Payload, SetImpl, SetResult, ToZigbee, ZclAction};
-use crate::protocol::zcl::{Clusters, cluster_name, find_command, status_name};
+use crate::protocol::zcl::{Clusters, encode_command, status_name};
 
 /// `Zcl.Status.UNSUPPORTED_CLUSTER`
 const UNSUPPORTED_CLUSTER: u8 = 0xc3;
@@ -145,24 +145,16 @@ fn write(value: &Json, _: &Meta) -> Result<Vec<Action>> {
 /// A cluster specific command with its parameters encoded from `payload`.
 fn specific_command(value: &Json, options: &Options) -> Result<Action> {
     let cluster = cluster_key(value)?;
-    let id = Clusters::default()
-        .resolve_cluster(&cluster)
-        .ok_or_else(|| anyhow!("Status '{}' {cluster}", status_name(UNSUPPORTED_CLUSTER)))?;
-    let command = find_command(
-        &cluster_name(id),
-        id,
-        value.get("command").unwrap_or(&Json::Null),
-    )?;
+    let command = value.get("command").cloned().unwrap_or(Json::Null);
     let payload = match value.get("payload") {
-        None | Some(Json::Null) => Map::new(),
-        Some(p) => assert_object(p, Some("payload"))?.clone(),
+        None | Some(Json::Null) => Json::Null,
+        Some(p) => Json::Object(assert_object(p, Some("payload"))?.clone()),
     };
-    Ok(
-        ZclAction::command(cluster, command.id, command.encode(&payload)?)
-            .manufacturer(options.manufacturer_code)
-            .disable_response(options.disable_response)
-            .into(),
-    )
+    let (_, id, payload) = encode_command(&cluster, command, &payload)?;
+    Ok(ZclAction::command(cluster, id, payload)
+        .manufacturer(options.manufacturer_code)
+        .disable_response(options.disable_response)
+        .into())
 }
 
 /// `tz.command`: `{cluster, command, payload?}`; the message's `options` are not used.

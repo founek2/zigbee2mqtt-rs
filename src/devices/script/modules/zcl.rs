@@ -9,26 +9,37 @@ use crate::devices::script::convert::{attr_name, cast_all, err, opt_endpoint, op
 use crate::devices::{Action, ZclAction};
 use crate::protocol::zcl;
 
-fn command_id(cluster: &str, command: &Dynamic) -> RhaiResult<(u8, bool)> {
-    if let Ok(id) = command.as_int() {
-        return Ok((
-            u8::try_from(id).map_err(|_| "command id out of range")?,
-            true,
-        ));
+/// `zcl::command(cluster, command, payload)`: herdsman's `endpoint.command(..)`. The command is
+/// a name of herdsman's cluster table or a numeric ID; the payload is a map of the command's
+/// parameters (encoded like herdsman does) or the encoded bytes (clusters the table doesn't
+/// know, raw frames).
+fn command_payload(
+    cluster: &str,
+    command: &Dynamic,
+    payload: &Dynamic,
+) -> RhaiResult<(u8, Vec<u8>)> {
+    let key = match command.as_int() {
+        Ok(id) => Json::from(id),
+        Err(_) => Json::from(command.to_string()),
+    };
+    if payload.is_map() {
+        let (_, id, bytes) =
+            zcl::encode_command(cluster, key, &to_json(payload)).map_err(|e| e.to_string())?;
+        return Ok((id, bytes));
     }
-    let name = command.to_string();
-    Ok(match (cluster, name.as_str()) {
-        ("genOnOff", "off") => (0, true),
-        ("genOnOff", "on") => (1, true),
-        ("genOnOff", "toggle") => (2, true),
-        ("genIdentify", "identify") => (0, true),
-        ("ssIasZone", "enrollRsp") => (0, true),
-        _ => {
-            return err(format!(
-                "unknown command '{name}' of cluster '{cluster}', use the numeric id"
-            ));
-        }
-    })
+    let bytes = payload
+        .clone()
+        .into_typed_array::<rhai::INT>()
+        .map_err(|_| "payload must be a map of parameters or an array of bytes")?
+        .into_iter()
+        .map(|b| u8::try_from(b).map_err(|_| "payload bytes must be 0..255"))
+        .collect::<Result<Vec<u8>, _>>()?;
+    let id = match command.as_int() {
+        // any ID: also commands of clusters herdsman's table doesn't know
+        Ok(id) => u8::try_from(id).map_err(|_| "command id out of range")?,
+        Err(_) => zcl::command_id(cluster, key).map_err(|e| e.to_string())?,
+    };
+    Ok((id, bytes))
 }
 
 /// `#{ profile: 0xc001 }` (herdsman `{profileId}`) sends the action with that profile.
@@ -73,17 +84,9 @@ pub(in crate::devices::script) fn zcl_module() -> Module {
             opts,
         ))
     }
-    fn command(cluster: &str, cmd: Dynamic, payload: Array, opts: &Map) -> RhaiResult<Action> {
-        let (command, cluster_specific) = command_id(cluster, &cmd)?;
-        let payload = payload
-            .iter()
-            .map(|b| {
-                b.as_int()
-                    .ok()
-                    .and_then(|b| u8::try_from(b).ok())
-                    .ok_or("payload must be an array of bytes")
-            })
-            .collect::<Result<Vec<u8>, _>>()?;
+    fn command(cluster: &str, cmd: Dynamic, payload: Dynamic, opts: &Map) -> RhaiResult<Action> {
+        let (command, payload) = command_payload(cluster, &cmd, &payload)?;
+        let cluster_specific = true;
         Ok(with_profile(
             ZclAction::Command {
                 endpoint: opt_endpoint(opts),
@@ -123,13 +126,14 @@ pub(in crate::devices::script) fn zcl_module() -> Module {
         |c: &str, a: Dynamic, t: &str, v: Dynamic, o: Map| write(c, a, t, v, &o),
     );
     FuncRegistration::new("command").set_into_module(&mut m, |c: &str, cmd: Dynamic| {
-        command(c, cmd, Array::new(), &Map::new())
-    });
-    FuncRegistration::new("command").set_into_module(&mut m, |c: &str, cmd: Dynamic, p: Array| {
-        command(c, cmd, p, &Map::new())
+        command(c, cmd, Dynamic::from_map(Map::new()), &Map::new())
     });
     FuncRegistration::new("command")
-        .set_into_module(&mut m, |c: &str, cmd: Dynamic, p: Array, o: Map| {
+        .set_into_module(&mut m, |c: &str, cmd: Dynamic, p: Dynamic| {
+            command(c, cmd, p, &Map::new())
+        });
+    FuncRegistration::new("command")
+        .set_into_module(&mut m, |c: &str, cmd: Dynamic, p: Dynamic, o: Map| {
             command(c, cmd, p, &o)
         });
     // `for (const id of ids) { const ep = device.getEndpoint(id); if (ep) { ...actions } }`
@@ -362,4 +366,49 @@ fn if_device(c: &Map, actions: Array, otherwise: Array) -> RhaiResult<Action> {
         actions: cast_all(actions, "Action").map_err(|e| e.to_string())?,
         otherwise: cast_all(otherwise, "Action").map_err(|e| e.to_string())?,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use super::*;
+    use crate::devices::DeviceStore;
+
+    fn eval(script: &str) -> Result<Action, String> {
+        let (engine, _) = crate::devices::script::engine(Arc::new(DeviceStore::default()));
+        engine.eval::<Action>(script).map_err(|e| e.to_string())
+    }
+
+    #[test]
+    fn commands_by_name_take_their_parameters() {
+        assert_eq!(
+            eval(r#"zcl::command("genLevelCtrl", "moveToLevel", #{ level: 100, transtime: 5 })"#)
+                .unwrap(),
+            Action::Zcl(ZclAction::command("genLevelCtrl", 0, vec![100, 5, 0]))
+        );
+        assert_eq!(
+            eval(r#"zcl::command("genOnOff", "toggle")"#).unwrap(),
+            Action::Zcl(ZclAction::command("genOnOff", 2, vec![]))
+        );
+        // encoded bytes: by name, or by ID for clusters herdsman's table doesn't know
+        assert_eq!(
+            eval(r#"zcl::command("genOnOff", "onWithTimedOff", [0, 1, 0, 0, 0], #{ disable_response: true })"#)
+                .unwrap(),
+            Action::Zcl(
+                ZclAction::command("genOnOff", 0x42, vec![0, 1, 0, 0, 0]).disable_response(true)
+            )
+        );
+        assert_eq!(
+            eval(r#"zcl::command("customClusterSonoff", 0x0f, [1])"#).unwrap(),
+            Action::Zcl(ZclAction::command("customClusterSonoff", 0x0f, vec![1]))
+        );
+        let missing = eval(r#"zcl::command("genLevelCtrl", "moveToLevel", #{ level: 1 })"#);
+        assert!(
+            missing
+                .unwrap_err()
+                .contains("Parameter 'transtime' is missing"),
+            "herdsman's error"
+        );
+    }
 }

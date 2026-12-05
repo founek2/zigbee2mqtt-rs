@@ -15,6 +15,7 @@ use super::status::status_name;
 /// ZCL statuses of herdsman's `ZclStatusError`s thrown here.
 const UNSUP_COMMAND: u8 = 0x81;
 const INVALID_VALUE: u8 = 0x87;
+const UNSUPPORTED_CLUSTER: u8 = 0xc3;
 use super::types::{dt, write_value};
 
 /// A cluster specific command (client to server).
@@ -130,6 +131,37 @@ pub fn find_command(cluster_name: &str, cluster_id: u16, key: &Json) -> Result<&
         let key = key.as_str().map_or_else(|| key.to_string(), String::from);
         anyhow!("Status '{}' {name}:{key}", status_name(UNSUP_COMMAND))
     })
+}
+
+/// The cluster ID and the command `command` (a name or an ID) of `cluster` (a name or a numeric
+/// ID).
+fn lookup(cluster: &str, command: Json) -> Result<(u16, &'static Command)> {
+    let id = super::clusters::resolve_cluster(cluster)
+        .ok_or_else(|| anyhow!("Status '{}' {cluster}", status_name(UNSUPPORTED_CLUSTER)))?;
+    Ok((id, find_command(cluster, id, &command)?))
+}
+
+/// The ID of the command `command` (a name or an ID) of `cluster`.
+pub fn command_id(cluster: &str, command: impl Into<Json>) -> Result<u8> {
+    lookup(cluster, command.into()).map(|(_, c)| c.id)
+}
+
+/// herdsman `endpoint.command(cluster, command, payload)` for a cluster of herdsman's table:
+/// `(cluster ID, command ID, encoded parameters)`. The cluster is a name (or a numeric ID), the
+/// command a name (or its ID), `payload` an object of parameters (or `null` for none).
+pub fn encode_command(
+    cluster: &str,
+    command: impl Into<Json>,
+    payload: &Json,
+) -> Result<(u16, u8, Vec<u8>)> {
+    let (id, command) = lookup(cluster, command.into())?;
+    let none = Map::new();
+    let params = match payload {
+        Json::Null => &none,
+        Json::Object(params) => params,
+        other => bail!("payload is not a object, got {other}"),
+    };
+    Ok((id, command.id, command.encode(params)?))
 }
 
 impl Command {
@@ -368,8 +400,7 @@ mod tests {
     use super::*;
 
     fn encode(cluster: &str, command: Json, payload: Json) -> Result<Vec<u8>> {
-        let c = find_command(cluster, 0xffff, &command)?;
-        c.encode(payload.as_object().unwrap())
+        encode_command(cluster, command, &payload).map(|(_, _, p)| p)
     }
 
     /// Expected bytes as herdsman's `Zcl.Frame.create(..).toBuffer()` writes the payloads.

@@ -15,7 +15,7 @@ mod types;
 pub use clusters::{
     Clusters, CustomAttribute, CustomCluster, HERDSMAN, attribute_name, cluster_name,
 };
-pub use commands::find_command;
+pub use commands::{command_id, encode_command};
 pub use frame::{
     Frame, Header, cmd, encode_configure_reporting, encode_read, encode_read_reporting_config,
     encode_write, parse_read_reporting_config_response, parse_read_response, parse_report,

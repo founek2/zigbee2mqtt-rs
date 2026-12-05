@@ -438,7 +438,7 @@ functions.
 | `ep.write(cluster, {...}, {profileId: 0xC001})` | add `profile: 0xc001` to the options of `zcl::read/write/command` (Z-Stack then sends from the endpoint registered with that profile) |
 | `ep.read("genBasic", ["modelId"], {manufacturerCode})` | `zcl::read("genBasic", ["modelId"], #{ manufacturer_code: 0x115f, endpoint: 1 })` |
 | `ep.write("manuSpecificLumi", {0x0201: {value: 1, type: 0x10}}, {manufacturerCode, disableResponse})` | `zcl::write("manuSpecificLumi", 0x0201, "bool", 1, #{ manufacturer_code: lumi::MANUFACTURER_CODE, disable_response: true })`. The data type is required: look it up in herdsman's cluster definition (zigbee-herdsman `src/zspec/zcl/definition/cluster.ts`) |
-| `ep.command("genOnOff", "on", {}, opts)` | `zcl::command("genOnOff", "on")` / `zcl::command(cluster, 0x42, [payload bytes], #{ manufacturer_code, disable_response })` (named commands: genOnOff off/on/toggle, genIdentify identify, ssIasZone enrollRsp; others need the numeric id and an encoded payload) |
+| `ep.command("genLevelCtrl", "moveToLevel", {level, transtime}, opts)` | `zcl::command("genLevelCtrl", "moveToLevel", #{ level: 254, transtime: 0 }, #{ manufacturer_code, disable_response })`: any command of herdsman's cluster table by name, the parameters encoded like herdsman (missing parameter / out of range errors as herdsman words them). Clusters the table doesn't know: `zcl::command(cluster, 0x42, [payload bytes], opts)` |
 | `device.powerSource = "Battery"; device.save()` | `zcl::set_power_source("Battery")` |
 | `try { await ep.read(...) } catch {}` / `.catch(...)` | `zcl::optional(zcl::read(...))` |
 | `try { ...several steps } catch {}` (the first failure skips the rest) | `zcl::attempt([...])` |
