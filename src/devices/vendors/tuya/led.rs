@@ -7,16 +7,17 @@ use std::sync::Arc;
 use anyhow::{Result, anyhow, bail};
 use serde_json::{Value as Json, json};
 
-use crate::devices::converters::{command, fz, named_command, read};
+use crate::devices::converters::{cluster_command, command, fz, read};
 use crate::devices::exposes::presets;
 use crate::devices::light::{
-    color_command, color_temp_range, level_command, map_number_range, sync_color_state,
+    OPTIONS, color_temp_range, level_command, map_number_range, sync_color_state,
 };
 use crate::devices::utils::{assert_number, assert_string};
 use crate::devices::{
     Action, FromZigbee, GetImpl, Meta, Payload, REPORT, SetImpl, SetResult, ToZigbee, number_json,
 };
 use crate::js;
+use crate::protocol::zcl::specific::{gen_on_off, lighting_color_ctrl};
 
 /// `constants.colorModeLookup`
 const HS: &str = "hs";
@@ -76,13 +77,12 @@ pub fn tz_led_controller() -> ToZigbee {
             if key == "state" {
                 let s = assert_string(value, Some(key))?;
                 let action = if s.eq_ignore_ascii_case("off") {
-                    named_command(
-                        "genOnOff",
-                        "offWithEffect",
-                        json!({"effectid": 1, "effectvariant": 1}),
-                    )?
+                    cluster_command(gen_on_off::OffWithEffect {
+                        effectid: 1,
+                        effectvariant: 1,
+                    })
                 } else {
-                    level_command("moveToLevelWithOnOff", 255, 0)?
+                    level_command(true, 255, 0)
                 };
                 return Ok(SetResult {
                     actions: vec![action],
@@ -97,14 +97,19 @@ pub fn tz_led_controller() -> ToZigbee {
             let saturation = map(num("s"), (0.0, 100.0), (0.0, 254.0));
             Ok(SetResult {
                 actions: vec![
-                    color_command(
-                        "moveToHue",
-                        json!({"hue": u8_of(hue), "direction": 0, "transtime": 0}),
-                    )?,
-                    color_command(
-                        "moveToSaturation",
-                        json!({"saturation": u8_of(saturation), "transtime": 0}),
-                    )?,
+                    cluster_command(lighting_color_ctrl::MoveToHue {
+                        hue: u8_of(hue),
+                        direction: 0,
+                        transtime: 0,
+                        options_mask: OPTIONS,
+                        options_override: OPTIONS,
+                    }),
+                    cluster_command(lighting_color_ctrl::MoveToSaturation {
+                        saturation: u8_of(saturation),
+                        transtime: 0,
+                        options_mask: OPTIONS,
+                        options_override: OPTIONS,
+                    }),
                 ],
                 state: Payload::new(),
             })
@@ -142,20 +147,21 @@ fn u16_of(v: f64) -> u16 {
 }
 
 /// moveToLevel (level, transtime 0, options)
-fn move_to_level(level: f64) -> Result<Action> {
-    level_command("moveToLevel", u8_of(level), 0)
+fn move_to_level(level: f64) -> Action {
+    level_command(false, u8_of(level), 0)
 }
 
 /// tuyaRgbMode `enable` then moveToColorTemp (mireds 500..154 mapped to 0..254)
-fn color_temp_commands(mireds: f64) -> Result<[Action; 2]> {
-    let colortemp = u16_of(map(mireds, (500.0, 154.0), (0.0, 254.0)));
-    Ok([
+fn color_temp_commands(mireds: f64) -> [Action; 2] {
+    [
         command("lightingColorCtrl", TUYA_RGB_MODE, vec![0]),
-        color_command(
-            "moveToColorTemp",
-            json!({"colortemp": colortemp, "transtime": 0}),
-        )?,
-    ])
+        cluster_command(lighting_color_ctrl::MoveToColorTemp {
+            colortemp: u16_of(map(mireds, (500.0, 154.0), (0.0, 254.0))),
+            transtime: 0,
+            options_mask: OPTIONS,
+            options_override: OPTIONS,
+        }),
+    ]
 }
 
 /// `globalStore` `brightness` of the device
@@ -236,13 +242,13 @@ fn led_control_set(key: &str, value: &Json, meta: &Meta) -> Result<SetResult> {
         let level = js::number(value);
         stored_brightness(meta, Some(level));
         return Ok(SetResult {
-            actions: vec![move_to_level(level)?],
+            actions: vec![move_to_level(level)],
             state: Payload::from_iter([("brightness".to_string(), number_json(level))]),
         });
     }
     let color_temp = |level: f64, mireds: &Json| -> Result<SetResult> {
-        let mut actions = color_temp_commands(js::number(mireds))?.to_vec();
-        actions.push(move_to_level(level)?);
+        let mut actions = color_temp_commands(js::number(mireds)).to_vec();
+        actions.push(move_to_level(level));
         let new = Payload::from_iter([
             ("brightness".to_string(), number_json(level)),
             ("color_mode".to_string(), json!(COLOR_TEMP)),

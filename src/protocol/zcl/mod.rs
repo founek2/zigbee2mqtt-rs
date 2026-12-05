@@ -9,6 +9,7 @@ mod clusters;
 mod commands;
 mod frame;
 mod reader;
+pub mod specific;
 mod status;
 mod types;
 

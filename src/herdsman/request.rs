@@ -11,6 +11,7 @@ use tokio::sync::oneshot;
 
 use super::Controller;
 use crate::adapter::{COORDINATOR_ENDPOINT, HA_PROFILE};
+use crate::protocol::zcl::specific::ClusterCommand;
 use crate::protocol::zcl::{self, Frame, cmd};
 use crate::protocol::zdo;
 
@@ -188,6 +189,15 @@ impl ZclRequest {
         }
     }
 
+    /// A command of herdsman's cluster table, waiting for its `response` command when herdsman
+    /// lists one (else for the default response), like herdsman's `endpoint.command`.
+    pub fn command<C: ClusterCommand>(nwk: u16, endpoint: u8, command: &C) -> Self {
+        Self {
+            response: C::RESPONSE,
+            ..Self::specific(nwk, endpoint, C::CLUSTER_ID, C::ID, command.payload())
+        }
+    }
+
     pub fn manufacturer(self, manufacturer_code: Option<u16>) -> Self {
         Self {
             manufacturer_code,
@@ -209,14 +219,6 @@ impl ZclRequest {
         Self {
             server_to_client,
             tsn,
-            ..self
-        }
-    }
-
-    /// Waits for the cluster specific response `command` (the default response on errors).
-    pub fn response(self, command: u8) -> Self {
-        Self {
-            response: Some(command),
             ..self
         }
     }

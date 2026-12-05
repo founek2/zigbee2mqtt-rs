@@ -5,11 +5,8 @@ use anyhow::Result;
 use crate::database::GroupMember;
 use crate::herdsman::request::ZclRequest;
 use crate::herdsman::{Controller, ControllerEvent};
+use crate::protocol::zcl::specific::gen_groups;
 
-const GEN_GROUPS: u16 = 0x0004;
-const ADD_GROUP: u8 = 0x00;
-const REMOVE_GROUP: u8 = 0x03;
-const REMOVE_ALL_GROUPS: u8 = 0x04;
 /// ZCL status DUPLICATE_EXISTS (already a member)
 const DUPLICATE_EXISTS: u8 = 0x8a;
 /// ZCL status NOT_FOUND (not a member)
@@ -19,10 +16,11 @@ impl Controller {
     /// herdsman `endpoint.addToGroup`: genGroups `add`, then the member is recorded.
     pub async fn add_group_member(&self, id: u16, ieee: &str, endpoint: u8) -> Result<()> {
         let dev = self.device_snapshot(ieee)?;
-        let mut payload = id.to_le_bytes().to_vec();
-        payload.push(0); // empty group name
-        let req = ZclRequest::specific(dev.nwk_addr, endpoint, GEN_GROUPS, ADD_GROUP, payload)
-            .response(ADD_GROUP);
+        let add = gen_groups::Add {
+            groupid: id,
+            groupname: String::new(),
+        };
+        let req = ZclRequest::command(dev.nwk_addr, endpoint, &add);
         self.check_group_response(req, DUPLICATE_EXISTS, "add to group")
             .await?;
         let member = GroupMember {
@@ -56,13 +54,7 @@ impl Controller {
     /// herdsman `endpoint.removeFromAllGroups`: genGroups `removeAll`; returns the groups left.
     pub async fn remove_from_all_groups(&self, ieee: &str, endpoint: u8) -> Result<Vec<u16>> {
         let dev = self.device_snapshot(ieee)?;
-        let req = ZclRequest::specific(
-            dev.nwk_addr,
-            endpoint,
-            GEN_GROUPS,
-            REMOVE_ALL_GROUPS,
-            vec![],
-        );
+        let req = ZclRequest::command(dev.nwk_addr, endpoint, &gen_groups::RemoveAll);
         self.zcl_request(req).await?;
         let left = {
             let mut inner = self.lock();
@@ -94,14 +86,8 @@ impl Controller {
 
     pub(super) async fn zcl_leave_group(&self, ieee: &str, endpoint: u8, id: u16) -> Result<()> {
         let dev = self.device_snapshot(ieee)?;
-        let req = ZclRequest::specific(
-            dev.nwk_addr,
-            endpoint,
-            GEN_GROUPS,
-            REMOVE_GROUP,
-            id.to_le_bytes().to_vec(),
-        )
-        .response(REMOVE_GROUP);
+        let remove = gen_groups::Remove { groupid: id };
+        let req = ZclRequest::command(dev.nwk_addr, endpoint, &remove);
         self.check_group_response(req, NOT_FOUND, "remove from group")
             .await
     }

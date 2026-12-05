@@ -20,13 +20,14 @@ use serde_json::{Value as Json, json};
 
 use crate::database::DeviceRecord;
 use crate::devices::converters::{
-    fz_on_off, fz_power_on_behavior, named_command, read, tz_power_on_behavior,
+    cluster_command, fz_on_off, fz_power_on_behavior, read, tz_power_on_behavior,
 };
 use crate::devices::exposes::{Expose, presets};
 use crate::devices::extends::{ReportingConfig, expose_endpoints, set_power_source_when_unknown};
 use crate::devices::{
     Action, DeviceCondition, EndpointSelector, Extend, Meta, ZclAction, number_json,
 };
+use crate::protocol::zcl::specific::gen_level_ctrl;
 use fz::{fz_brightness, fz_color_colortemp};
 use tz::{
     ignore, tz_brightness_step, tz_color_mode, tz_color_options, tz_colortemp_move,
@@ -130,29 +131,27 @@ fn brightness_transition(meta: &Meta) -> Result<(u16, bool)> {
 
 /// herdsman-converters' `optionalParams` of level / color commands: `optionsMask` /
 /// `optionsOverride` 0.
-pub(crate) fn with_options(mut parameters: Json) -> Json {
-    parameters["optionsMask"] = json!(0);
-    parameters["optionsOverride"] = json!(0);
-    parameters
+pub(crate) const OPTIONS: Option<u8> = Some(0);
+
+/// genLevelCtrl `moveToLevelWithOnOff` (`with_on_off`) or `moveToLevel`.
+pub(crate) fn level_command(with_on_off: bool, level: u8, transtime: u16) -> Action {
+    let (options_mask, options_override) = (OPTIONS, OPTIONS);
+    if with_on_off {
+        cluster_command(gen_level_ctrl::MoveToLevelWithOnOff {
+            level,
+            transtime,
+            options_mask,
+            options_override,
+        })
+    } else {
+        cluster_command(gen_level_ctrl::MoveToLevel {
+            level,
+            transtime,
+            options_mask,
+            options_override,
+        })
+    }
 }
-
-/// A genLevelCtrl `moveToLevel` / `moveToLevelWithOnOff` command.
-/// A `lightingColorCtrl` command with herdsman-converters' `optionsMask` / `optionsOverride`.
-pub(crate) fn color_command(command: &str, parameters: Json) -> Result<Action> {
-    named_command("lightingColorCtrl", command, with_options(parameters))
-}
-
-pub(crate) fn level_command(command: &str, level: u8, transtime: u16) -> Result<Action> {
-    named_command(
-        "genLevelCtrl",
-        command,
-        with_options(json!({"level": level, "transtime": transtime})),
-    )
-}
-
-const MOVE_TO_LEVEL: &str = "moveToLevel";
-
-const MOVE_TO_LEVEL_WITH_ON_OFF: &str = "moveToLevelWithOnOff";
 
 fn state_str<'a>(meta: &Meta<'a>) -> Option<&'a str> {
     meta.state.get("state").and_then(Json::as_str)

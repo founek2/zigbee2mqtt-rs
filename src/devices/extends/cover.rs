@@ -7,7 +7,7 @@ use anyhow::Result;
 use serde_json::{Value as Json, json};
 
 use super::{ReportingConfig, expose_endpoints, setup_reporting};
-use crate::devices::converters::{fz, named_command, read};
+use crate::devices::converters::{cluster_command, fz, read};
 use crate::devices::exposes::{Expose, presets};
 use crate::devices::utils::{assert_number, assert_string, get_from_lookup};
 use crate::devices::{
@@ -15,6 +15,7 @@ use crate::devices::{
     SetResult, ToZigbee, ZclAction,
 };
 use crate::js;
+use crate::protocol::zcl::specific::closures_window_covering;
 
 /// Definition meta of the cover converters.
 #[derive(Clone, Copy, Debug, Default)]
@@ -90,12 +91,15 @@ fn position(v: f64, invert: bool) -> Json {
 
 /// `tz.cover_state`: open / close / stop (also on / off).
 pub fn tz_cover_state() -> ToZigbee {
-    let lookup: Vec<(String, &str)> = [
-        ("open", "upOpen"),
-        ("close", "downClose"),
-        ("stop", "stop"),
-        ("on", "upOpen"),
-        ("off", "downClose"),
+    let open: fn() -> Action = || cluster_command(closures_window_covering::UpOpen);
+    let close: fn() -> Action = || cluster_command(closures_window_covering::DownClose);
+    let stop: fn() -> Action = || cluster_command(closures_window_covering::Stop);
+    let lookup: Vec<(String, fn() -> Action)> = [
+        ("open", open),
+        ("close", close),
+        ("stop", stop),
+        ("on", open),
+        ("off", close),
     ]
     .iter()
     .map(|(k, v)| ((*k).to_string(), *v))
@@ -104,9 +108,9 @@ pub fn tz_cover_state() -> ToZigbee {
         keys: vec!["state".into()],
         set: Some(SetImpl::Native(Arc::new(move |key, value, _| {
             let s = assert_string(value, Some(key))?.to_lowercase();
-            let name = *get_from_lookup(&json!(s), &lookup)?;
+            let command = get_from_lookup(&json!(s), &lookup)?;
             Ok(SetResult {
-                actions: vec![named_command("closuresWindowCovering", name, Json::Null)?],
+                actions: vec![command()],
                 state: Payload::new(),
             })
         }))),
@@ -123,18 +127,19 @@ fn position_set(cm: CoverMeta, key: &str, value: &Json, meta: &Meta) -> Result<S
     let v = assert_number(value, Some(key))?;
     let is_position = key == "position";
     let position = if inverted(cm, meta) { v } else { 100.0 - v };
-    let (name, parameter) = if is_position {
-        ("goToLiftPercentage", "percentageliftvalue")
+    let percentage = position as u8;
+    let command = if is_position {
+        cluster_command(closures_window_covering::GoToLiftPercentage {
+            percentageliftvalue: percentage,
+        })
     } else {
-        ("goToTiltPercentage", "percentagetiltvalue")
+        cluster_command(closures_window_covering::GoToTiltPercentage {
+            percentagetiltvalue: percentage,
+        })
     };
     let disable_report = cm.disable_report != option(meta, "cover_position_tilt_disable_report");
     Ok(SetResult {
-        actions: vec![named_command(
-            "closuresWindowCovering",
-            name,
-            json!({parameter: position as u8}),
-        )?],
+        actions: vec![command],
         state: if disable_report {
             Payload::new()
         } else {

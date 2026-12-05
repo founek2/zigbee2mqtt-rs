@@ -8,8 +8,9 @@ use std::time::{Duration, Instant};
 use serde_json::{Value as Json, json};
 
 use crate::devices::action::DeviceActions;
-use crate::devices::converters::named_command;
+use crate::devices::converters::cluster_command;
 use crate::devices::exposes::{Expose, access, presets};
+use crate::devices::light::OPTIONS;
 use crate::devices::light::{
     LightArgs, NoOffTransition, light, on_level, transition, tz_via_color,
 };
@@ -17,6 +18,7 @@ use crate::devices::{
     Action, EventHook, Extend, Meta, NativeSet, Restore, SetImpl, ToZigbee, ZclAction,
 };
 use crate::js;
+use crate::protocol::zcl::specific::gen_level_ctrl;
 
 /// `ikeaLight`'s range for `colorTemp: true`.
 pub const DEFAULT_COLOR_TEMP_RANGE: [i64; 2] = [250, 454];
@@ -125,10 +127,11 @@ fn track_freezing(next: NativeSet) -> NativeSet {
                 meta.device.ieee_addr
             );
             // `stop` with optionsMask / optionsOverride 0
-            let stop = json!({"optionsMask": 0, "optionsOverride": 0});
-            result
-                .actions
-                .insert(0, named_command("genLevelCtrl", "stop", stop)?);
+            let stop = gen_level_ctrl::Stop {
+                options_mask: OPTIONS,
+                options_override: OPTIONS,
+            };
+            result.actions.insert(0, cluster_command(stop));
         }
         let (time, _) = transition(meta)?;
         if will_freeze(key, time, value) {

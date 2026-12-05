@@ -5,7 +5,7 @@ use std::sync::Arc;
 use anyhow::{Result, bail};
 use serde_json::{Value as Json, json};
 
-use crate::devices::converters::{fz, named_command, read, write};
+use crate::devices::converters::{cluster_command, fz, on_off_command, read, write};
 use crate::devices::utils::assert_string;
 use crate::devices::utils::{get_from_lookup, table};
 use crate::devices::{
@@ -13,6 +13,7 @@ use crate::devices::{
 };
 use crate::js;
 use crate::protocol::zcl::dt;
+use crate::protocol::zcl::specific::gen_on_off;
 
 /// `tuya.fz.power_outage_memory` (genOnOff `moesStartUpOnOff`)
 pub fn fz_power_outage_memory() -> FromZigbee {
@@ -268,11 +269,13 @@ fn on_off_countdown_set(meta: &Meta) -> Result<SetResult> {
     let mut state_out = Payload::new();
     // the order matters: on / off / toggle cancels onWithTimedOff
     if let Some(state) = &state {
-        let name = match state.as_str() {
-            "off" | "on" | "toggle" => state.as_str(),
+        let on = match state.as_str() {
+            "off" => Some(false),
+            "on" => Some(true),
+            "toggle" => None,
             other => bail!("'{other}' not allowed, expected one of: toggle, off, on"),
         };
-        actions.push(named_command("genOnOff", name, Json::Null)?);
+        actions.push(on_off_command(on));
         if state == "toggle" {
             let key = meta
                 .endpoint_name
@@ -296,8 +299,11 @@ fn on_off_countdown_set(meta: &Meta) -> Result<SetResult> {
     }
     if let Some(c) = countdown {
         // offwaittime should be the same as ontime according to Tuya
-        let parameters = json!({"ctrlbits": 0, "ontime": c, "offwaittime": c});
-        actions.push(named_command("genOnOff", "onWithTimedOff", parameters)?);
+        actions.push(cluster_command(gen_on_off::OnWithTimedOff {
+            ctrlbits: 0,
+            ontime: c,
+            offwaittime: c,
+        }));
         if state_out.contains_key("state") {
             state_out.insert("countdown".into(), json!(c));
         }

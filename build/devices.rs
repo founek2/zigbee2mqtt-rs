@@ -24,7 +24,8 @@ fn scan(dir: &Path) -> (Vec<PathBuf>, Vec<PathBuf>) {
     (files, dirs)
 }
 
-fn main() {
+/// Generates `$OUT_DIR/bundled_devices.rs`.
+pub fn generate() {
     // read at run time: a compile-time `env!` would bake in the directory the build script was
     // first compiled in (e.g. `target/package/..` of `cargo publish`), and Cargo reuses it
     let manifest_dir = std::env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR");

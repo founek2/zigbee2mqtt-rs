@@ -5,11 +5,12 @@ use serde_json::{Value as Json, json};
 
 use super::color::hue_saturation_move;
 use super::set_only;
-use crate::devices::converters::named_command;
+use crate::devices::converters::cluster_command;
 use crate::devices::utils;
 use crate::devices::utils::assert_string;
 use crate::devices::utils::get_from_lookup;
 use crate::devices::{Payload, SetResult, ToZigbee};
+use crate::protocol::zcl::specific::gen_identify;
 
 /// `tz.effect`
 pub(crate) fn tz_effect() -> ToZigbee {
@@ -45,11 +46,10 @@ pub(crate) fn tz_effect() -> ToZigbee {
                     .as_u64()
                     .and_then(|i| u8::try_from(i).ok())
                     .unwrap_or(0);
-                vec![named_command(
-                    "genIdentify",
-                    "triggerEffect",
-                    json!({"effectid": id, "effectvariant": 0}),
-                )?]
+                vec![cluster_command(gen_identify::TriggerEffect {
+                    effectid: id,
+                    effectvariant: 0,
+                })]
             }
         };
         Ok(SetResult {

@@ -362,25 +362,31 @@ fn write(out: &mut Vec<u8>, data_type: u16, value: &Json) -> Result<()> {
     Ok(())
 }
 
-/// `writeExtensionFieldSets` with herdsman's `EXTENSION_FIELD_SETS_DATA_TYPE`.
+/// The value types of an extension field set of `cluster` (herdsman's
+/// `EXTENSION_FIELD_SETS_DATA_TYPE`).
+pub(super) fn extension_field_types(cluster: u16) -> &'static [u8] {
+    match cluster {
+        6 | 8 => &[dt::UINT8],
+        258 => &[dt::UINT8, dt::UINT8],
+        768 => &[
+            dt::UINT16,
+            dt::UINT16,
+            dt::UINT16,
+            dt::UINT8,
+            dt::UINT8,
+            dt::UINT8,
+            dt::UINT16,
+            dt::UINT16,
+        ],
+        _ => &[],
+    }
+}
+
+/// `writeExtensionFieldSets`.
 fn write_extension_field_sets(out: &mut Vec<u8>, value: &Json) -> Result<()> {
     for set in list(value)? {
         let cluster = field(set, "clstId").as_u64().unwrap_or(0);
-        let types: &[u8] = match cluster {
-            6 | 8 => &[dt::UINT8],
-            258 => &[dt::UINT8, dt::UINT8],
-            768 => &[
-                dt::UINT16,
-                dt::UINT16,
-                dt::UINT16,
-                dt::UINT8,
-                dt::UINT8,
-                dt::UINT8,
-                dt::UINT16,
-                dt::UINT16,
-            ],
-            _ => &[],
-        };
+        let types = u16::try_from(cluster).map_or(&[][..], extension_field_types);
         write_value(out, dt::UINT16, field(set, "clstId"))?;
         write_value(out, dt::UINT8, field(set, "len"))?;
         for (i, entry) in list(field(set, "extField"))?.iter().enumerate() {

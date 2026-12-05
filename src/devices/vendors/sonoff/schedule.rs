@@ -7,10 +7,11 @@ use std::sync::Arc;
 use anyhow::{Result, anyhow, bail};
 use serde_json::{Value as Json, json};
 
-use crate::devices::converters::{fz, named_command};
+use crate::devices::converters::{cluster_command, fz};
 use crate::devices::exposes::{Expose, access};
 use crate::devices::utils::assert_string;
 use crate::devices::{Extend, Payload, SetImpl, SetResult, ToZigbee, command_types};
+use crate::protocol::zcl::specific::{ThermoTransition, hvac_thermostat};
 
 /// `constants.thermostatDayOfWeek` (bit numbers)
 const DAYS: [&str; 7] = [
@@ -90,24 +91,21 @@ fn parse(value: &str, day: &str) -> Result<Vec<(u16, i16)>> {
 }
 
 /// `setWeeklySchedule` (heat mode) for the days in `dayofweek`
-fn set_weekly_schedule(
-    dayofweek: u8,
-    transitions: &[(u16, i16)],
-) -> Result<crate::devices::Action> {
-    let transitions: Vec<Json> = transitions
-        .iter()
-        .map(|(time, heat)| json!({"transitionTime": time, "heatSetpoint": heat}))
-        .collect();
-    named_command(
-        "hvacThermostat",
-        "setWeeklySchedule",
-        json!({
-            "numoftrans": transitions.len(),
-            "dayofweek": dayofweek,
-            "mode": 1,
-            "transitions": transitions,
-        }),
-    )
+#[expect(clippy::cast_possible_truncation, reason = "at most 6 transitions")]
+fn set_weekly_schedule(dayofweek: u8, transitions: &[(u16, i16)]) -> crate::devices::Action {
+    cluster_command(hvac_thermostat::SetWeeklySchedule {
+        numoftrans: transitions.len() as u8,
+        dayofweek,
+        mode: 1,
+        transitions: transitions
+            .iter()
+            .map(|&(transition_time, heat)| ThermoTransition {
+                transition_time,
+                heat_setpoint: Some(heat),
+                cool_setpoint: None,
+            })
+            .collect(),
+    })
 }
 
 fn day_bit(day: &str) -> Result<u8> {
@@ -152,7 +150,7 @@ fn schedule_set(key: &str, value: &Json, message: &Payload) -> Result<SetResult>
             dayofweek |= 1 << day_bit(day)?;
             state.insert(format!("weekly_schedule_{day}"), json!(schedule));
         }
-        actions.push(set_weekly_schedule(dayofweek, &transitions)?);
+        actions.push(set_weekly_schedule(dayofweek, &transitions));
     }
     Ok(SetResult { actions, state })
 }

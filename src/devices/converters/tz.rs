@@ -5,12 +5,13 @@ use std::sync::Arc;
 use anyhow::{Result, bail};
 use serde_json::{Value as Json, json};
 
-use crate::devices::{GetImpl, Meta, Payload, SetImpl, SetResult, ToZigbee};
+use crate::devices::{Action, GetImpl, Meta, Payload, SetImpl, SetResult, ToZigbee};
 
 use super::write;
-use crate::devices::converters::{named_command, read};
+use crate::devices::converters::{cluster_command, read};
 use crate::devices::utils::assert_string;
 use crate::devices::utils::{get_from_lookup, table};
+use crate::protocol::zcl::specific::gen_on_off;
 
 /// herdsman `tz.on_off` (state from `meta.message`, `on_time` / `off_wait_time` via onWithTimedOff).
 pub fn tz_on_off() -> ToZigbee {
@@ -64,16 +65,19 @@ pub fn on_off_set(state: Option<&Json>, meta: &Meta) -> Result<SetResult> {
             tenths(on_time, "on_time")?,
             tenths(off_wait, "off_wait_time")?,
         );
-        let parameters = json!({"ctrlbits": 0, "ontime": ontime, "offwaittime": offwaittime});
         return Ok(SetResult {
-            actions: vec![named_command("genOnOff", "onWithTimedOff", parameters)?],
+            actions: vec![cluster_command(gen_on_off::OnWithTimedOff {
+                ctrlbits: 0,
+                ontime,
+                offwaittime,
+            })],
             state: Payload::new(),
         });
     }
-    let name = match state.as_str() {
-        "off" => "off",
-        "on" => "on",
-        _ => "toggle",
+    let on = match state.as_str() {
+        "off" => Some(false),
+        "on" => Some(true),
+        _ => None,
     };
     let new_state = if state == "toggle" {
         // meta.state[`state${meta.endpoint_name ? `_${meta.endpoint_name}` : ""}`]
@@ -92,9 +96,18 @@ pub fn on_off_set(state: Option<&Json>, meta: &Meta) -> Result<SetResult> {
         Payload::from_iter([("state".to_string(), json!(state.to_uppercase()))])
     };
     Ok(SetResult {
-        actions: vec![named_command("genOnOff", name, Json::Null)?],
+        actions: vec![on_off_command(on)],
         state: new_state,
     })
+}
+
+/// genOnOff `on` (`Some(true)`), `off` (`Some(false)`) or `toggle` (`None`).
+pub fn on_off_command(on: Option<bool>) -> Action {
+    match on {
+        Some(true) => cluster_command(gen_on_off::On),
+        Some(false) => cluster_command(gen_on_off::Off),
+        None => cluster_command(gen_on_off::Toggle),
+    }
 }
 
 /// `tz.power_on_behavior`
@@ -155,7 +168,7 @@ pub fn tz_electrical_measurement_power() -> ToZigbee {
     ToZigbee {
         keys: vec!["power".into()],
         get: Some(GetImpl::Native(Arc::new(|_, meta| {
-            Ok(vec![crate::devices::Action::Zcl(
+            Ok(vec![Action::Zcl(
                 crate::devices::ZclAction::read("haElectricalMeasurement", ["activePower"])
                     .endpoint(determine_endpoint(meta, 0x0b04)),
             )])

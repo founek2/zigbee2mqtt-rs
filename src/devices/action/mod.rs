@@ -3,6 +3,7 @@
 use serde_json::Value as Json;
 
 use crate::devices::Payload;
+use crate::protocol::zcl::specific::ClusterCommand;
 
 mod condition;
 mod device;
@@ -405,12 +406,10 @@ impl ZclAction {
         }
     }
 
-    /// `endpoint.command(cluster, "name", {parameters})`: a cluster specific command of
-    /// herdsman's cluster table, its parameters encoded like herdsman does (an unknown command,
-    /// a missing parameter or a value out of range is an error worded like herdsman's).
-    pub fn named(cluster: &str, command: &str, parameters: Json) -> anyhow::Result<Self> {
-        let (_, id, payload) = crate::protocol::zcl::encode_command(cluster, command, &parameters)?;
-        Ok(Self::command(cluster, id, payload))
+    /// `endpoint.command(cluster, name, parameters)` for a command of herdsman's cluster table
+    /// (`zcl::specific`): `ZclAction::cluster_command(&gen_on_off::Toggle)`.
+    pub fn cluster_command<C: ClusterCommand>(command: &C) -> Self {
+        Self::command(C::CLUSTER, C::ID, command.payload())
     }
 
     /// `endpoint.command(cluster, command, payload)`: a cluster specific command with its

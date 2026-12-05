@@ -9,10 +9,20 @@ use anyhow::{Context, Result, bail};
 use serde_json::{Map, Value as Json, json};
 
 use super::Controller;
-use super::incoming::{IAS_ZONE, IAS_ZONE_ID};
+use super::incoming::IAS_ZONE_ID;
 use super::request::ZclRequest;
 use crate::adapter::HA_PROFILE;
 use crate::devices::ZclAction;
+use crate::protocol::zcl::specific::ss_ias_zone;
+
+/// ssIasZone `enrollRsp` (success, zone ID [`IAS_ZONE_ID`]), not waiting for an answer.
+pub(super) fn enroll_response(nwk: u16, endpoint: u8) -> ZclRequest {
+    let enroll = ss_ias_zone::EnrollRsp {
+        enrollrspcode: 0,
+        zoneid: IAS_ZONE_ID,
+    };
+    ZclRequest::command(nwk, endpoint, &enroll).wait(false)
+}
 
 impl Controller {
     /// Writes the coordinator as CIE address of the zone on `endpoint` and enrolls it.
@@ -26,9 +36,9 @@ impl Controller {
             .await
             .context("IAS CIE address")?;
         let nwk = self.device_snapshot(ieee)?.nwk_addr;
-        let enroll = ZclRequest::specific(nwk, endpoint, IAS_ZONE, 0x00, vec![0x00, IAS_ZONE_ID])
-            .wait(false);
-        self.zcl_request(enroll).await.context("IAS enroll")?;
+        self.zcl_request(enroll_response(nwk, endpoint))
+            .await
+            .context("IAS enroll")?;
         Ok(())
     }
 

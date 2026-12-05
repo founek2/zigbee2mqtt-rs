@@ -26,7 +26,8 @@ pub use legacy::{fz_command_move_to_color_temp, fz_ias_smoke_alarm_1, fz_identif
 pub(crate) use occupancy::{clear_after, occupancy_timers, option_number, publish_after};
 pub use occupancy::{fz_occupancy, occupancy_with_timeout};
 pub use tz::{
-    on_off_set, tz_electrical_measurement_power, tz_on_off, tz_power_on_behavior, tz_read,
+    on_off_command, on_off_set, tz_electrical_measurement_power, tz_on_off, tz_power_on_behavior,
+    tz_read,
 };
 
 use serde_json::Value as Json;
@@ -34,6 +35,7 @@ use serde_json::Value as Json;
 use crate::devices::MessageType;
 use crate::devices::exposes::Expose;
 use crate::devices::{Action, FromZigbee, FzImpl, Meta, NativeFz, Payload, ZclAction, ZclMessage};
+use crate::protocol::zcl::specific::ClusterCommand;
 
 pub(crate) fn fz(
     cluster: &str,
@@ -61,10 +63,9 @@ pub(crate) fn cached(meta: &Meta, msg: &ZclMessage, cluster: &str, attr: &str) -
         .as_f64()
 }
 
-/// [`ZclAction::named`] as an action: `named_command("genLevelCtrl", "moveToLevel",
-/// json!({"level": 254, "transtime": 0}))`.
-pub fn named_command(cluster: &str, command: &str, parameters: Json) -> anyhow::Result<Action> {
-    ZclAction::named(cluster, command, parameters).map(Action::Zcl)
+/// [`ZclAction::cluster_command`] as an action: `cluster_command(gen_on_off::Toggle)`.
+pub fn cluster_command<C: ClusterCommand>(command: C) -> Action {
+    Action::Zcl(ZclAction::cluster_command(&command))
 }
 
 pub fn command(cluster: &str, command: u8, payload: Vec<u8>) -> Action {

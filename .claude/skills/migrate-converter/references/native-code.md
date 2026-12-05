@@ -50,6 +50,7 @@ These already exist:
 |---|---|
 | fromZigbee converter value | `converters::{fz, num, cached}`, `REPORT`, `command_types([...])`, `MessageType` |
 | Actions on a cluster | `ZclAction::{read, write, command}` builders with `.endpoint(..)`, `.manufacturer(..)`, `.disable_response(..)`; `converters::{read, write, command}` as `Action` shortcuts. Don't write `ZclAction::Read { .. }` literals |
+| Cluster specific commands | `converters::cluster_command(gen_level_ctrl::MoveToLevel { .. })` with the structs generated from herdsman's cluster table (`protocol::zcl::specific`, one module per cluster); `light::OPTIONS` for herdsman-converters' `optionsMask` / `optionsOverride` 0, `converters::on_off_command`. `converters::command(cluster, id, bytes)` only for commands herdsman's table doesn't know (manufacturer clusters, Tuya IDs) |
 | herdsman `utils.getFromLookup` / `getFromLookupByValue` | `devices::utils::{get_from_lookup, get_from_lookup_by_value}` (string, `&str` or numeric keys), tables with `devices::utils::table` |
 | herdsman `utils.assertNumber` / `assertString` / `toNumber`, `Number(v); assertNumber(v)` | `devices::utils::{assert_number, assert_string, to_number, number}` |
 | Duplicate message check | `converters::msg_processed` / `meta.store.already_processed` |

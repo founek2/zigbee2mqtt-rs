@@ -6,7 +6,7 @@ use serde_json::json;
 use tokio::sync::mpsc;
 
 use super::cluster_commands::parse_cluster_command;
-use super::request::ZclRequest;
+use super::ias::enroll_response;
 use super::{Controller, ControllerEvent, OtaFrame};
 use crate::adapter::{AdapterEvent, COORDINATOR_ENDPOINT, HA_PROFILE};
 use crate::database::{DeviceRecord, InterviewState};
@@ -202,10 +202,7 @@ impl Controller {
         if ias_enroll_request {
             let this = self.clone();
             tokio::spawn(async move {
-                let req =
-                    ZclRequest::specific(sender, endpoint, IAS_ZONE, 0x00, vec![0x00, IAS_ZONE_ID])
-                        .wait(false);
-                if let Err(e) = this.zcl_request(req).await {
+                if let Err(e) = this.zcl_request(enroll_response(sender, endpoint)).await {
                     tracing::warn!("IAS enroll response failed: {e}");
                 }
             });
