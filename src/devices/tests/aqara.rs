@@ -166,7 +166,7 @@ fn sp_euc01_to_zigbee() {
 
     let r = reg.convert_set(&def, "state", &json!("ON"), &meta).unwrap();
     assert!(
-        matches!(&r.actions[0], Action::Zcl(ZclAction::Command { cluster, command: 1, .. }) if cluster == "genOnOff")
+        matches!(&r.actions[0], Action::Zcl(ZclAction::Command(ZclCommand { cluster, command: 1, .. })) if cluster == "genOnOff")
     );
     assert_eq!(Json::Object(r.state), json!({"state": "ON"}));
 

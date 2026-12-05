@@ -27,7 +27,7 @@ mod vendors;
 pub use crate::protocol::zcl::{CustomAttribute, CustomCluster};
 pub use action::{
     Action, BrightnessMove, ClusterSide, DeviceActions, DeviceCondition, EndpointSelector, Restore,
-    SceneChange, SceneState, ZclAction,
+    SceneChange, SceneState, ZclAction, ZclCommand,
 };
 pub use definition::{
     Definition, DefinitionBody, Fingerprint, FingerprintEndpoint, OtaExtraMetas, Source, WhiteLabel,

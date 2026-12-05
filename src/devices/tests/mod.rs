@@ -131,12 +131,12 @@ pub(super) fn flat_configure(def: &Definition) -> Vec<Action> {
 
 pub(super) fn command_of(a: &Action) -> (&str, u8, &[u8]) {
     match a {
-        Action::Zcl(ZclAction::Command {
+        Action::Zcl(ZclAction::Command(ZclCommand {
             cluster,
             command,
             payload,
             ..
-        }) => (cluster.as_str(), *command, payload.as_slice()),
+        })) => (cluster.as_str(), *command, payload.as_slice()),
         other => panic!("not a command: {other:?}"),
     }
 }

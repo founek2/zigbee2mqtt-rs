@@ -341,7 +341,7 @@ fn send(cmd: SendCommand, dp: u8, value: &DpValue) -> Action {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::devices::ZclAction;
+    use crate::devices::{ZclAction, ZclCommand};
 
     #[test]
     fn datapoints_roundtrip() {
@@ -353,12 +353,12 @@ mod tests {
         let dps = d["dpValues"].as_array().unwrap();
         assert_eq!(data_value(&dps[0]), json!(600));
         assert_eq!(data_value(&dps[1]), json!("12:00:00"));
-        let Action::Zcl(ZclAction::Command {
+        let Action::Zcl(ZclAction::Command(ZclCommand {
             command,
             payload,
             disable_response,
             ..
-        }) = send_datapoint(104, dp_type::VALUE, &json!(600)).unwrap()
+        })) = send_datapoint(104, dp_type::VALUE, &json!(600)).unwrap()
         else {
             panic!()
         };

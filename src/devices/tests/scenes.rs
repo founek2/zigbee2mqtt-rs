@@ -53,22 +53,15 @@ fn with_endpoint(mut dev: DeviceRecord, meta: Json) -> DeviceRecord {
 
 /// The command name's ID, the payload and the accepted statuses of a (checked) command.
 fn frame(a: &Action) -> (u8, Vec<u8>, Vec<u8>) {
-    let (action, accept) = match a {
-        Action::ExpectStatus { action, accept, .. } => (action.as_ref(), accept.clone()),
-        Action::Zcl(z) => (z, vec![]),
+    let (c, accept) = match a {
+        Action::ExpectStatus {
+            command, accept, ..
+        } => (command.as_ref(), accept.clone()),
+        Action::Zcl(ZclAction::Command(c)) => (c, vec![]),
         other => panic!("not a command: {other:?}"),
     };
-    let ZclAction::Command {
-        cluster,
-        command,
-        payload,
-        ..
-    } = action
-    else {
-        panic!("not a command: {action:?}");
-    };
-    assert_eq!(cluster, "genScenes");
-    (*command, payload.clone(), accept)
+    assert_eq!(c.cluster, "genScenes");
+    (c.command, c.payload.clone(), accept)
 }
 
 fn saved(a: &Action) -> (Option<u8>, SceneKey, Option<String>, Json) {

@@ -204,7 +204,10 @@ fn qt06_2_tuya_datapoints() {
     let r = reg.respond(&def, &report(json!([])), &meta);
     assert!(matches!(
         &r[..],
-        [Action::Zcl(ZclAction::Command { command: 0x24, .. })]
+        [Action::Zcl(ZclAction::Command(ZclCommand {
+            command: 0x24,
+            ..
+        }))]
     ));
     assert!(reg.respond(&def, &report(json!([])), &meta).is_empty());
     assert!(matches!(
@@ -213,7 +216,10 @@ fn qt06_2_tuya_datapoints() {
             &msg("manuSpecificTuya", "commandMcuSyncTime", json!({})),
             &meta
         )[..],
-        [Action::Zcl(ZclAction::Command { command: 0x24, .. })]
+        [Action::Zcl(ZclAction::Command(ZclCommand {
+            command: 0x24,
+            ..
+        }))]
     ));
 }
 

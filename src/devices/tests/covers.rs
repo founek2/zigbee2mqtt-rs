@@ -70,18 +70,18 @@ fn zcl_cover_position_and_inversion() {
     // goToLiftPercentage 100 - 70 = 30
     let r = set("position", json!(70), &none);
     assert!(
-        matches!(&r.actions[..], [Action::Zcl(ZclAction::Command { command: 0x05, payload, .. })] if payload == &[30])
+        matches!(&r.actions[..], [Action::Zcl(ZclAction::Command(ZclCommand { command: 0x05, payload, .. }))] if payload == &[30])
     );
     assert_eq!(r.state, data(json!({"position": 70})));
     let r = set("position", json!(70), &inverted);
     assert!(
-        matches!(&r.actions[..], [Action::Zcl(ZclAction::Command { command: 0x05, payload, .. })] if payload == &[70])
+        matches!(&r.actions[..], [Action::Zcl(ZclAction::Command(ZclCommand { command: 0x05, payload, .. }))] if payload == &[70])
     );
     // state: open / close / stop commands, no state published
     for (state, cmd) in [("OPEN", 0x00), ("close", 0x01), ("STOP", 0x02)] {
         let r = set("state", json!(state), &none);
         assert!(
-            matches!(&r.actions[..], [Action::Zcl(ZclAction::Command { command, .. })] if *command == cmd),
+            matches!(&r.actions[..], [Action::Zcl(ZclAction::Command(ZclCommand { command, .. }))] if *command == cmd),
             "{state}"
         );
         assert!(r.state.is_empty());
@@ -132,7 +132,7 @@ fn ts130f_stale_position_is_corrected() {
         .convert_set(&def, "position", &json!(60), &meta)
         .unwrap();
     assert!(
-        matches!(&r.actions[..], [Action::Zcl(ZclAction::Command { command: 0x05, payload, .. })] if payload == &[60])
+        matches!(&r.actions[..], [Action::Zcl(ZclAction::Command(ZclCommand { command: 0x05, payload, .. }))] if payload == &[60])
     );
     let report = |tsn: u8, position: u8, moving: u8| ZclMessage {
         tsn,
@@ -252,7 +252,7 @@ fn zcl_thermostat_trvzb() {
         json!({"weekly_schedule_monday": "00:00/20 06:30/22.5"}),
     );
     assert!(
-        matches!(&r.actions[..], [Action::Zcl(ZclAction::Command { cluster, command: 0x01, payload, .. })]
+        matches!(&r.actions[..], [Action::Zcl(ZclAction::Command(ZclCommand { cluster, command: 0x01, payload, .. }))]
             if cluster == "hvacThermostat" && payload == &[2, 0b10, 1, 0, 0, 0xd0, 0x07, 0x86, 0x01, 0xca, 0x08]),
         "{:?}",
         r.actions

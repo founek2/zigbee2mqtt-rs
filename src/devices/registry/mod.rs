@@ -383,13 +383,10 @@ impl Registry {
         }?;
         if def.disable_default_response {
             for a in &mut result.actions {
-                let command = match a {
-                    Action::Zcl(z) => z,
-                    Action::ExpectStatus { action, .. } => action.as_mut(),
-                    _ => continue,
-                };
-                if let z @ crate::devices::ZclAction::Command { .. } = command {
-                    *z = z.clone().disable_response(true);
+                match a {
+                    Action::Zcl(crate::devices::ZclAction::Command(c)) => c.disable_response = true,
+                    Action::ExpectStatus { command, .. } => command.disable_response = true,
+                    _ => {}
                 }
             }
         }

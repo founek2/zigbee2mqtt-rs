@@ -8,7 +8,7 @@ use serde_json::{Map, Value as Json};
 use super::Target;
 use crate::adapter::{COORDINATOR_ENDPOINT, HA_PROFILE};
 use crate::database::{DeviceRecord, ReportingRecord};
-use crate::devices::{Definition, ZclAction};
+use crate::devices::{Definition, ZclAction, ZclCommand};
 use crate::herdsman::Controller;
 use crate::herdsman::request::ZclRequest;
 use crate::protocol::zcl::{self, Clusters, Frame, cmd};
@@ -33,34 +33,23 @@ impl ZclTarget<'_> {
             .unwrap_or_default()
     }
 
-    /// The unicast request of a [`ZclAction::Command`] to this target (waiting for the default
-    /// response unless `disable_response`); `None` for other actions.
-    fn command_request(&self, action: &ZclAction) -> Option<ZclRequest> {
-        let ZclAction::Command {
-            command,
-            cluster_specific,
-            payload,
-            manufacturer_code,
-            disable_response,
-            ..
-        } = action
-        else {
-            return None;
-        };
-        Some(ZclRequest {
+    /// The unicast request of `c` to this target (waiting for the default response unless
+    /// `disable_response`).
+    fn command_request(&self, c: &ZclCommand) -> ZclRequest {
+        ZclRequest {
             nwk: self.dev.nwk_addr,
             endpoint: self.endpoint,
             cluster: self.cluster,
-            cluster_specific: *cluster_specific,
-            command: *command,
-            manufacturer_code: *manufacturer_code,
-            payload: payload.clone(),
-            wait: !disable_response,
+            cluster_specific: c.cluster_specific,
+            command: c.command,
+            manufacturer_code: c.manufacturer_code,
+            payload: c.payload.clone(),
+            wait: !c.disable_response,
             profile: self.profile,
             response: None,
             server_to_client: false,
             tsn: None,
-        })
+        }
     }
 }
 
@@ -97,17 +86,11 @@ impl Controller {
             .resolve_cluster(cluster_name)
             .ok_or_else(|| anyhow!("unknown cluster '{cluster_name}'"))?;
         let (cluster_specific, command, manufacturer_code, payload) = match action {
-            ZclAction::Command {
-                command,
-                cluster_specific,
-                payload,
-                manufacturer_code,
-                ..
-            } => (
-                *cluster_specific,
-                *command,
-                *manufacturer_code,
-                payload.clone(),
+            ZclAction::Command(c) => (
+                c.cluster_specific,
+                c.command,
+                c.manufacturer_code,
+                c.payload.clone(),
             ),
             ZclAction::Write {
                 attributes,
@@ -153,12 +136,10 @@ impl Controller {
         action: &ZclAction,
         profile: u16,
     ) -> Result<Map<String, Json>> {
-        let t = self.zcl_target(ieee, action, profile)?;
+        let t = self.zcl_target(ieee, action.target(), profile)?;
         match action {
-            ZclAction::Command { .. } => {
-                if let Some(req) = t.command_request(action) {
-                    self.zcl_request(req).await?;
-                }
+            ZclAction::Command(c) => {
+                self.zcl_request(t.command_request(c)).await?;
             }
             ZclAction::SaveAttributes { data, .. } => {
                 self.update_device(ieee, |d| {
@@ -213,19 +194,16 @@ impl Controller {
     pub(super) async fn expect_status(
         self: &Arc<Self>,
         ieee: &str,
-        action: &ZclAction,
+        command: &ZclCommand,
         response: u8,
         accept: &[u8],
         error: &str,
     ) -> Result<()> {
-        let t = self.zcl_target(ieee, action, HA_PROFILE)?;
-        let Some(req) = t.command_request(action) else {
-            bail!("{ieee}: a status is only expected from a command, not {action:?}");
-        };
+        let t = self.zcl_target(ieee, (&command.cluster, command.endpoint), HA_PROFILE)?;
         let req = ZclRequest {
             wait: true,
             response: Some(response),
-            ..req
+            ..t.command_request(command)
         };
         let answer = self.zcl_request(req).await?;
         // a default response (without an error) carries no status of the command
@@ -239,15 +217,15 @@ impl Controller {
         }
     }
 
-    /// Resolves the device, cluster and endpoint a [`ZclAction`] is for.
+    /// Resolves the device, cluster and endpoint of a request to `cluster_name` (on `endpoint`,
+    /// else the first endpoint with the cluster).
     fn zcl_target<'a>(
         &self,
         ieee: &'a str,
-        action: &'a ZclAction,
+        (cluster_name, endpoint): (&'a str, Option<u8>),
         profile: u16,
     ) -> Result<ZclTarget<'a>> {
         let dev = self.device_snapshot(ieee)?;
-        let (cluster_name, endpoint) = action.target();
         let def = self.definition_for(&dev);
         let cluster = def
             .as_deref()

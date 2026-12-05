@@ -107,11 +107,11 @@ fn snzb_02ul_weather() {
     );
     assert!(matches!(
         **reply,
-        Action::Zcl(ZclAction::Command {
+        Action::Zcl(ZclAction::Command(ZclCommand {
             manufacturer_code: Some(0x1286),
             disable_response: true,
             ..
-        })
+        }))
     ));
     assert_eq!(r.state, data(json!({"weather": "rain"})));
     assert!(set("weather", json!(3)).is_err());

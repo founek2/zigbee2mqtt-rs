@@ -42,13 +42,13 @@ fn commands(actions: &[Action]) -> Vec<(String, u8, String, Option<u16>)> {
     actions
         .iter()
         .filter_map(|a| match a {
-            Action::Zcl(ZclAction::Command {
+            Action::Zcl(ZclAction::Command(ZclCommand {
                 cluster,
                 command,
                 payload,
                 manufacturer_code,
                 ..
-            }) => Some((
+            })) => Some((
                 cluster.clone(),
                 *command,
                 payload.iter().map(|b| format!("{b:02x}")).collect(),
@@ -356,12 +356,12 @@ fn identify_per_endpoint_name() {
     assert_eq!(identify, ["identify_top", "identify_bottom"]);
     let (actions, _) =
         set_routed(&reg, &def, &dev, None, "identify_bottom", json!("identify")).unwrap();
-    let Action::Zcl(ZclAction::Command {
+    let Action::Zcl(ZclAction::Command(ZclCommand {
         endpoint,
         cluster,
         payload,
         ..
-    }) = &actions[0]
+    })) = &actions[0]
     else {
         panic!("command expected: {actions:?}");
     };

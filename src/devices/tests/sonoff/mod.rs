@@ -70,13 +70,13 @@ pub(super) fn logged(a: &Action) -> Json {
                 .collect();
             json!(["write", cluster, attributes])
         }
-        Action::Zcl(ZclAction::Command {
+        Action::Zcl(ZclAction::Command(ZclCommand {
             cluster,
             command,
             payload,
             disable_response,
             ..
-        }) => {
+        })) => {
             assert!(
                 disable_response,
                 "herdsman sends {cluster} {command} without a default response"

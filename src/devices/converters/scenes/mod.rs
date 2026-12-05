@@ -15,7 +15,7 @@ use crate::devices::light::{color_temp_range, sync_color_state};
 use crate::devices::utils::{assert_number, assert_object};
 use crate::devices::{
     Action, ConvertTarget, GroupMeta, Payload, SceneChange, SceneState, SetImpl, SetMeta,
-    SetResult, ToZigbee, ZclAction,
+    SetResult, ToZigbee, ZclAction, ZclCommand,
 };
 use crate::protocol::zcl::specific::ClusterCommand;
 use crate::protocol::zcl::specific::gen_scenes::{Recall, Remove, RemoveAll, Store};
@@ -131,15 +131,15 @@ fn new_scene_key(scene_id: u8, group_id: u16) -> Result<SceneKey> {
 /// The command answered with a status that must be one of `accept` (herdsman-converters
 /// checking `response.status`; a group gets it without waiting).
 fn checked<C: ClusterCommand>(command: &C, accept: &[u8], error: &str) -> Action {
-    let action = ZclAction::cluster_command(command);
+    let command = ZclCommand::cluster_command(command);
     match C::RESPONSE {
         Some(response) => Action::ExpectStatus {
-            action: Box::new(action),
+            command: Box::new(command),
             response,
             accept: accept.to_vec(),
             error: error.into(),
         },
-        None => action.into(),
+        None => ZclAction::Command(command).into(),
     }
 }
 

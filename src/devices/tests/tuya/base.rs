@@ -19,11 +19,11 @@ fn tuya_base_answers_time_sync_and_gateway_status() {
     assert!(respond(json!({}), "commandMcuSyncTime").is_empty());
     let r = respond(json!({"time_start": "1970"}), "commandMcuSyncTime");
     assert!(
-        matches!(&r[..], [Action::Zcl(ZclAction::Command { command: 0x24, cluster_specific: true, payload, .. })] if payload.len() == 10 && payload[..2] == [8, 0])
+        matches!(&r[..], [Action::Zcl(ZclAction::Command(ZclCommand { command: 0x24, cluster_specific: true, payload, .. }))] if payload.len() == 10 && payload[..2] == [8, 0])
     );
     let r = respond(json!({}), "commandMcuGatewayConnectionStatus");
     assert!(
-        matches!(&r[..], [Action::Zcl(ZclAction::Command { command: 0x25, payload, disable_response: true, .. })] if payload == &[1, 0, 1])
+        matches!(&r[..], [Action::Zcl(ZclAction::Command(ZclCommand { command: 0x25, payload, disable_response: true, .. }))] if payload == &[1, 0, 1])
     );
 
     // 2024-01-01T00:00:00Z, UTC+1
@@ -100,7 +100,7 @@ fn tuya_query_on_device_announce_and_disable_default_response() {
         .expect("L14");
     assert!(
         matches!(&l14.on_event[..], [hook] if hook.events == [DeviceEvent::Announce]
-            && matches!(&hook.actions[..], [Action::Zcl(ZclAction::Command { cluster, command: 0x03, .. })] if cluster == "manuSpecificTuya")),
+            && matches!(&hook.actions[..], [Action::Zcl(ZclAction::Command(ZclCommand { cluster, command: 0x03, .. }))] if cluster == "manuSpecificTuya")),
         "{:?}",
         l14.on_event
     );
@@ -117,10 +117,10 @@ fn tuya_query_on_device_announce_and_disable_default_response() {
     assert!(
         matches!(
             &r.actions[..],
-            [Action::Zcl(ZclAction::Command {
+            [Action::Zcl(ZclAction::Command(ZclCommand {
                 disable_response: true,
                 ..
-            })]
+            }))]
         ),
         "{:?}",
         r.actions
@@ -182,7 +182,7 @@ fn tuya_firmware_id_from_app_version_and_mcu_version() {
         .unwrap();
     assert!(matches!(
         &(step.0)(&dev, &DeviceStore::default(), &Payload::new())[..],
-        [Action::Zcl(ZclAction::Command { cluster, command: 0x10, payload, .. })] if cluster == "manuSpecificTuya" && payload == &[2, 0]
+        [Action::Zcl(ZclAction::Command(ZclCommand { cluster, command: 0x10, payload, .. }))] if cluster == "manuSpecificTuya" && payload == &[2, 0]
     ));
     let state = Payload::new();
     let m = tuya_meta(&reg, &l14, &dev, &state, None);

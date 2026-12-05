@@ -21,7 +21,7 @@ use futures::future::BoxFuture;
 use super::Controller;
 use crate::adapter::HA_PROFILE;
 use crate::database::DeviceRecord;
-use crate::devices::{Action, Definition};
+use crate::devices::{Action, Definition, ZclAction};
 
 /// What actions are executed for.
 #[derive(Clone)]
@@ -220,7 +220,7 @@ impl Controller {
                     None => Ok(()),
                 },
                 Action::ExpectStatus {
-                    action: command,
+                    command,
                     response,
                     accept,
                     error,
@@ -230,7 +230,10 @@ impl Controller {
                             .await
                     }
                     // a group answers nothing
-                    Target::Group { .. } => self.zcl_for(target, command, HA_PROFILE).await,
+                    Target::Group { .. } => {
+                        let action = ZclAction::Command(command.as_ref().clone());
+                        self.zcl_for(target, &action, HA_PROFILE).await
+                    }
                 },
                 Action::Scene { endpoint, change } => {
                     self.change_scenes(target, *endpoint, change);

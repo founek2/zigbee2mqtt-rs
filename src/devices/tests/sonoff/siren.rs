@@ -66,10 +66,10 @@ fn snzb_09p_alerts_and_status() {
     );
     assert!(matches!(
         &r.actions[0],
-        Action::Zcl(ZclAction::Command {
+        Action::Zcl(ZclAction::Command(ZclCommand {
             disable_response: true,
             ..
-        })
+        }))
     ));
     assert_eq!(r.state, data(json!({"siren_on": "ON"})));
     let r = set_with(

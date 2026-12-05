@@ -6,7 +6,7 @@ use serde_json::Value as Json;
 use crate::devices::ClusterSide;
 use crate::devices::script::RhaiResult;
 use crate::devices::script::convert::{attr_name, cast_all, err, opt_endpoint, opt_u16, to_json};
-use crate::devices::{Action, ZclAction};
+use crate::devices::{Action, ZclAction, ZclCommand};
 use crate::protocol::zcl;
 
 /// `zcl::command(cluster, command, payload)`: herdsman's `endpoint.command(..)`. The command is
@@ -87,7 +87,7 @@ pub(in crate::devices::script) fn zcl_module() -> Module {
         let (command, payload) = command_payload(cluster, &cmd, &payload)?;
         let cluster_specific = true;
         Ok(with_profile(
-            ZclAction::Command {
+            ZclAction::Command(ZclCommand {
                 endpoint: opt_endpoint(opts),
                 cluster: cluster.into(),
                 command,
@@ -98,7 +98,7 @@ pub(in crate::devices::script) fn zcl_module() -> Module {
                     .get("disable_response")
                     .and_then(|v| v.as_bool().ok())
                     .unwrap_or(false),
-            },
+            }),
             opts,
         ))
     }

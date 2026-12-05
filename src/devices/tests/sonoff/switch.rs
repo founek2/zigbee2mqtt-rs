@@ -137,10 +137,10 @@ fn zbminir2_ewelink_cluster_and_actions() {
     );
     assert!(matches!(
         &r.actions[0],
-        Action::Zcl(ZclAction::Command {
+        Action::Zcl(ZclAction::Command(ZclCommand {
             manufacturer_code: Some(0x1286),
             ..
-        })
+        }))
     ));
 }
 

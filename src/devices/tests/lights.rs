@@ -84,12 +84,12 @@ fn ledvance_light_commands() {
     // remember_state: OSRAM save (0x01) / reset (0x02) with the OSRAM manufacturer code
     for (value, id) in [(true, 0x01), (false, 0x02)] {
         let r = set(json!({"remember_state": value}), "remember_state");
-        let Action::Zcl(ZclAction::Command {
+        let Action::Zcl(ZclAction::Command(ZclCommand {
             cluster,
             command,
             manufacturer_code,
             ..
-        }) = &r.actions[0]
+        })) = &r.actions[0]
         else {
             panic!("command expected: {:?}", r.actions);
         };

@@ -167,10 +167,10 @@ fn sonoff_s61_total_energy_and_consumption_records() {
     assert_eq!(r.state["read_consumption_records"]["index"], json!(0));
     assert!(matches!(
         &r.actions[0],
-        Action::Zcl(ZclAction::Command {
+        Action::Zcl(ZclAction::Command(ZclCommand {
             disable_response: true,
             ..
-        })
+        }))
     ));
     let bad = json!({"read_consumption_records": {"type": "get180Days", "index": 0, "offset": 1}});
     assert!(set_with(&reg, &def, &dev, json!({}), bad, "read_consumption_records").is_err());

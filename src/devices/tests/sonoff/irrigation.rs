@@ -21,13 +21,13 @@ fn swv(model: &str, fw: &str) -> DeviceRecord {
 /// An action like the fixture: commands as `[command, cluster, id, data, disableDefaultResponse]`.
 fn action(a: &Action) -> Json {
     match a {
-        Action::Zcl(ZclAction::Command {
+        Action::Zcl(ZclAction::Command(ZclCommand {
             cluster,
             command,
             payload,
             disable_response,
             ..
-        }) => json!(["command", cluster, command, payload, disable_response]),
+        })) => json!(["command", cluster, command, payload, disable_response]),
         other => logged(other),
     }
 }
