@@ -7,22 +7,15 @@ use std::sync::Arc;
 use anyhow::{Result, anyhow, bail};
 use serde_json::{Value as Json, json};
 
+use crate::devices::converters::thermostat::DAYS_OF_WEEK;
 use crate::devices::converters::{cluster_command, fz};
 use crate::devices::exposes::{Expose, access};
 use crate::devices::utils::assert_string;
 use crate::devices::{Extend, Payload, SetImpl, SetResult, ToZigbee, command_types};
 use crate::protocol::zcl::specific::{ThermoTransition, hvac_thermostat};
 
-/// `constants.thermostatDayOfWeek` (bit numbers)
-const DAYS: [&str; 7] = [
-    "sunday",
-    "monday",
-    "tuesday",
-    "wednesday",
-    "thursday",
-    "friday",
-    "saturday",
-];
+/// `constants.thermostatDayOfWeek` without `away_or_vacation`
+const DAYS: &[&str] = DAYS_OF_WEEK.split_last().expect("eight days").1;
 
 const DESCRIPTION: &str = "The preset heating schedule to use when the system mode is set to \"auto\" (indicated with ⏲ on the TRV). Up to 6 transitions can be defined per day, where a transition is expressed in the format 'HH:mm/temperature', each separated by a space. The first transition for each day must start at 00:00 and the valid temperature range is 4-35°C (in 0.5°C steps). The temperature will be set at the time of the first transition until the time of the next transition, e.g. '04:00/20 10:00/25' will result in the temperature being set to 20°C at 04:00 until 10:00, when it will change to 25°C.";
 

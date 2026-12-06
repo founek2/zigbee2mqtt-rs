@@ -47,6 +47,11 @@ pub(in crate::devices::script) fn fz_module() -> Module {
     }
     FuncRegistration::new("thermostat")
         .set_into_module(&mut m, || converters::thermostat::fz_thermostat(false));
+    FuncRegistration::new("thermostat_weekly_schedule")
+        .set_into_module(&mut m, converters::thermostat::fz_weekly_schedule);
+    FuncRegistration::new("hvac_user_interface")
+        .set_into_module(&mut m, converters::thermostat::fz_hvac_user_interface);
+    FuncRegistration::new("fan").set_into_module(&mut m, converters::thermostat::fz_fan);
     // meta.thermostat.dontMapPIHeatingDemand
     FuncRegistration::new("thermostat").set_into_module(&mut m, |o: Map| {
         converters::thermostat::fz_thermostat(flag(&o, "dont_map_pi_heating_demand", false))
@@ -187,7 +192,39 @@ pub(in crate::devices::script) fn tz_module() -> Module {
             ),
             ("thermostat_system_mode", t::tz_system_mode),
             ("thermostat_running_state", t::tz_running_state),
+            ("thermostat_running_mode", t::tz_running_mode),
             ("thermostat_pi_heating_demand", t::tz_pi_heating_demand),
+            ("thermostat_outdoor_temperature", t::tz_outdoor_temperature),
+            ("thermostat_occupancy", t::tz_occupancy),
+            ("thermostat_keypad_lockout", t::tz_keypad_lockout),
+            (
+                "thermostat_temperature_display_mode",
+                t::tz_temperature_display_mode,
+            ),
+            (
+                "thermostat_temperature_setpoint_hold",
+                t::tz_temperature_setpoint_hold,
+            ),
+            (
+                "thermostat_temperature_setpoint_hold_duration",
+                t::tz_temperature_setpoint_hold_duration,
+            ),
+            ("thermostat_remote_sensing", t::tz_remote_sensing),
+            (
+                "thermostat_programming_operation_mode",
+                t::tz_programming_operation_mode,
+            ),
+            (
+                "thermostat_setpoint_raise_lower",
+                t::tz_setpoint_raise_lower,
+            ),
+            ("thermostat_relay_status_log", t::tz_relay_status_log),
+            ("thermostat_weekly_schedule", t::tz_weekly_schedule),
+            (
+                "thermostat_clear_weekly_schedule",
+                t::tz_clear_weekly_schedule,
+            ),
+            ("fan_mode", t::tz_fan_mode),
             (
                 "thermostat_control_sequence_of_operation",
                 t::tz_control_sequence_of_operation,
@@ -198,6 +235,10 @@ pub(in crate::devices::script) fn tz_module() -> Module {
         for setpoint in t::Setpoint::ALL {
             FuncRegistration::new(format!("thermostat_{}", setpoint.key()))
                 .set_into_module(&mut m, move || t::tz_setpoint(setpoint));
+        }
+        for limit in t::SetpointLimit::ALL {
+            FuncRegistration::new(format!("thermostat_{}", limit.key()))
+                .set_into_module(&mut m, move || t::tz_setpoint_limit(limit));
         }
     }
     FuncRegistration::new("cover_state")

@@ -409,7 +409,14 @@ Covers: `fz::cover_position_tilt(#{ cover_inverted, state_from_tilt })` (`meta.c
 `tz::thermostat_local_temperature_calibration()`, `tz::thermostat_occupied_heating_setpoint()` (and
 `unoccupied_heating` / `occupied_cooling` / `unoccupied_cooling`), `tz::thermostat_system_mode()`,
 `tz::thermostat_running_state()`, `tz::thermostat_pi_heating_demand()`,
-`tz::thermostat_control_sequence_of_operation()`.
+`tz::thermostat_control_sequence_of_operation()`; every other `tz.thermostat_<name>` of herdsman is
+`tz::thermostat_<name>()` (`running_mode`, `outdoor_temperature`, `occupancy`, `keypad_lockout`,
+`temperature_display_mode`, `min_heat_setpoint_limit` / `max_heat` / `min_cool` / `max_cool`,
+`setpoint_raise_lower`, `temperature_setpoint_hold`, `temperature_setpoint_hold_duration`,
+`remote_sensing`, `programming_operation_mode`, `relay_status_log`, `weekly_schedule`,
+`clear_weekly_schedule`). `fz.thermostat_weekly_schedule`, `fz.hvac_user_interface`, `fz.fan` and
+`tz.fan_mode` → `fz::thermostat_weekly_schedule()`, `fz::hvac_user_interface()`, `fz::fan()`,
+`tz::fan_mode()`.
 `tz::light_onoff_brightness(#{ transition_fix, turns_off_at_brightness1, move_to_level_with_on_off_disable, no_off_transition_when_off })`
 (`move_to_level_with_on_off_disable` takes a bool or a device condition).
 

@@ -29,6 +29,7 @@ mod scenes;
 mod shelly;
 mod sonoff;
 mod sunricher;
+mod thermostats;
 mod tuya;
 
 /// An empty payload for the whole test run (no options, state or message).

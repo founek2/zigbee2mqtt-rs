@@ -15,6 +15,21 @@ use crate::devices::{
 };
 use crate::js;
 
+mod attributes;
+mod schedule;
+mod user_interface;
+
+pub use attributes::{
+    SetpointLimit, tz_clear_weekly_schedule, tz_programming_operation_mode, tz_relay_status_log,
+    tz_remote_sensing, tz_setpoint_limit, tz_setpoint_raise_lower, tz_temperature_setpoint_hold,
+    tz_temperature_setpoint_hold_duration,
+};
+pub(crate) use schedule::DAYS_OF_WEEK;
+pub use schedule::{fz_weekly_schedule, tz_weekly_schedule};
+pub use user_interface::{
+    fz_fan, fz_hvac_user_interface, tz_fan_mode, tz_keypad_lockout, tz_temperature_display_mode,
+};
+
 const CLUSTER: &str = "hvacThermostat";
 
 /// `constants.thermostatSystemModes`
@@ -280,24 +295,39 @@ fn attribute(
         .get_actions(vec![read(CLUSTER, &[attribute])])
 }
 
+/// A get only converter reading one hvacThermostat attribute.
+fn read_only(key: &str, attribute: &str) -> ToZigbee {
+    ToZigbee::new([key]).get_actions(vec![read(CLUSTER, &[attribute])])
+}
+
 /// `tz.thermostat_local_temperature` (get only)
 pub fn tz_local_temperature() -> ToZigbee {
-    ToZigbee::new(["local_temperature"]).get_actions(vec![read(CLUSTER, &["localTemp"])])
+    read_only("local_temperature", "localTemp")
 }
 
 /// `tz.thermostat_running_state` (get only)
 pub fn tz_running_state() -> ToZigbee {
-    ToZigbee::new(["running_state"]).get_actions(vec![read(CLUSTER, &["runningState"])])
+    read_only("running_state", "runningState")
 }
 
 /// `tz.thermostat_running_mode` (get only)
 pub fn tz_running_mode() -> ToZigbee {
-    ToZigbee::new(["running_mode"]).get_actions(vec![read(CLUSTER, &["runningMode"])])
+    read_only("running_mode", "runningMode")
 }
 
 /// `tz.thermostat_pi_heating_demand` (get only)
 pub fn tz_pi_heating_demand() -> ToZigbee {
-    ToZigbee::new(["pi_heating_demand"]).get_actions(vec![read(CLUSTER, &["pIHeatingDemand"])])
+    read_only("pi_heating_demand", "pIHeatingDemand")
+}
+
+/// `tz.thermostat_outdoor_temperature` (get only)
+pub fn tz_outdoor_temperature() -> ToZigbee {
+    read_only("outdoor_temperature", "outdoorTemp")
+}
+
+/// `tz.thermostat_occupancy` (get only)
+pub fn tz_occupancy() -> ToZigbee {
+    read_only("occupancy", "occupancy")
 }
 
 /// `tz.thermostat_local_temperature_calibration`: tenths
@@ -325,9 +355,10 @@ fn normalize_fahrenheit(c: f64) -> f64 {
 }
 
 /// The setpoint written for `value` °C: half degrees (or the nearest half degree Fahrenheit
-/// with the `thermostat_unit: fahrenheit` option), in hundredths.
-fn setpoint_value(value: &Json, meta: &Meta, key: &str) -> Result<Json> {
-    let v = assert_number(value, Some(key))?;
+/// with the `thermostat_unit: fahrenheit` option), in hundredths. `key` names the property in
+/// the error of a value that isn't a number.
+fn setpoint_value(value: &Json, meta: &Meta, key: Option<&str>) -> Result<Json> {
+    let v = assert_number(value, key)?;
     let fahrenheit = meta.options.get("thermostat_unit") == Some(&json!("fahrenheit"));
     let result = if fahrenheit {
         (normalize_fahrenheit(v) * 100.0).round()
@@ -397,7 +428,7 @@ pub fn tz_setpoint(setpoint: Setpoint) -> ToZigbee {
         key,
         setpoint.attribute(),
         vec![thermostat_unit()],
-        move |v, meta| setpoint_value(v, meta, key),
+        move |v, meta| setpoint_value(v, meta, Some(key)),
     )
 }
 
