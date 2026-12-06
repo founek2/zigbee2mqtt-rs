@@ -28,19 +28,10 @@ fn enum_per_endpoint(
 ) {
     let (cluster, attribute, data_type) = attr;
     let args = |ep: Option<&str>| AttributeArgs {
-        name: name.into(),
-        cluster: cluster.into(),
-        attribute: attribute.into(),
         data_type,
-        description: description(ep),
-        access: access::ALL,
-        reporting: None,
         entity_category: Some("config".into()),
-        label: None,
-        manufacturer_code: None,
-        disable_default_response: false,
         endpoint_names: ep.map(|e| vec![e.to_string()]),
-        homeassistant: None,
+        ..AttributeArgs::new(name, cluster, attribute, &description(ep), access::ALL)
     };
     match &o.endpoints {
         Some(eps) if !eps.is_empty() => {

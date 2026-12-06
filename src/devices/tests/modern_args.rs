@@ -63,6 +63,15 @@ fn ias_alarm_timeout() {
         respond(json!({"occupancy_timeout": 5})),
         [cancel.clone(), timer(5000)]
     );
+    // `Number(options.occupancy_timeout)`: a string from the frontend counts, null is the default
+    assert_eq!(
+        respond(json!({"occupancy_timeout": "30"})),
+        [cancel.clone(), timer(30_000)]
+    );
+    assert_eq!(
+        respond(json!({"occupancy_timeout": null})),
+        [cancel.clone(), timer(90_000)]
+    );
     assert_eq!(respond(json!({"occupancy_timeout": 0})), [cancel]);
 }
 

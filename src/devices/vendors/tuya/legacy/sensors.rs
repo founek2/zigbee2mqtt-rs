@@ -12,6 +12,7 @@ use crate::devices::converters::fz;
 use crate::devices::number::number_json;
 use crate::devices::{FromZigbee, Meta, Payload, PayloadExt, ZclMessage, command_types};
 use crate::js;
+use crate::types::OnOff;
 
 /// `dataPoints.state`
 const STATE: u8 = 1;
@@ -95,10 +96,7 @@ fn air_quality(msg: &ZclMessage, meta: &Meta) -> Option<Payload> {
 fn dinrail_switch(msg: &ZclMessage) -> Option<Payload> {
     let (dp, value) = first_dp_value(msg)?;
     Some(match dp {
-        STATE => {
-            let state = if js::truthy(&value) { "ON" } else { "OFF" };
-            Payload::from_iter([("state".into(), state.into())])
-        }
+        STATE => Payload::from_iter([("state".into(), OnOff::from(js::truthy(&value)).into())]),
         17 => scaled("energy", &value, 100.0),
         18 => scaled("current", &value, 1000.0),
         19 => scaled("power", &value, 10.0),

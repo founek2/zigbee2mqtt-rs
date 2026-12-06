@@ -217,13 +217,10 @@ pub fn ikea_battery() -> Extend {
 }
 
 /// Firmware reporting a full battery as 100 instead of 200 (herdsman's `dividePercentage =
-/// false`): only decided for a valid loose semver `softwareBuildID`.
+/// false`): only a valid loose semver `softwareBuildID` decides (`lt_loose` is false otherwise).
 fn reports_full_as_100(model: &str, sw_build_id: Option<&str>) -> bool {
-    let Some(sw) = sw_build_id.filter(|sw| semver::valid_loose(sw)) else {
-        return false;
-    };
     let fixed_in = if model == "E2103" { "24.4.13" } else { "2.4.0" };
-    semver::lt_loose(sw, fixed_in)
+    sw_build_id.is_some_and(|sw| semver::lt_loose(sw, fixed_in))
 }
 
 /// `ikeaConfigureGenPollCtrl({endpointId})`: firmware 24 and above checks in every 48 hours.

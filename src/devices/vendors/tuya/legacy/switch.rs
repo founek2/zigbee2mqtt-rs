@@ -15,6 +15,7 @@ use crate::devices::{
     FromZigbee, Meta, Payload, PayloadExt, SetMeta, SetResult, ToZigbee, ZclMessage, command_types,
 };
 use crate::js;
+use crate::types::OnOff;
 
 /// `dataPoints.state`
 const STATE: u8 = 1;
@@ -34,7 +35,7 @@ const GANGS: [&str; 6] = ["l1", "l2", "l3", "l4", "l5", "l6"];
 /// `legacy.fromZigbee.tuya_switch`
 fn switch_state(msg: &ZclMessage, meta: &Meta) -> Option<Payload> {
     let (dp, value) = first_dp_value(msg)?;
-    let state = if js::truthy(&value) { "ON" } else { "OFF" };
+    let state = OnOff::from(js::truthy(&value));
     let mut result = Payload::new();
     if meta.endpoints.multi_endpoint {
         let gang = GANGS.get(usize::from(dp).checked_sub(1)?)?;

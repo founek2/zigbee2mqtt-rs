@@ -11,6 +11,7 @@ use crate::devices::exposes::{Expose, access};
 use crate::devices::{
     Action, EndpointSelector, Extend, Fields, MessageType, Payload, RespondImpl, Responder,
 };
+use crate::js;
 
 /// `IAS_EXPOSE_LOOKUP` subset.
 fn ias_expose(name: &str) -> Result<Expose> {
@@ -194,7 +195,8 @@ fn alarm_timeout(args: &IasZoneArgs, alarm1: &str, alarm2: &str) -> Responder {
             if endpoint_id.is_some_and(|id| id != msg.endpoint) {
                 return vec![];
             }
-            let timeout = meta.options.get_f64(&property).unwrap_or(90.0);
+            // `options[x] != null ? Number(options[x]) : 90` (NaN fires at once, like setTimeout)
+            let timeout = meta.options.defined(&property).map_or(90.0, js::number);
             let key = format!("ias_alarm_timeout_{}", msg.endpoint);
             let mut actions = vec![Action::CancelTimers { key: key.clone() }];
             if timeout != 0.0 {

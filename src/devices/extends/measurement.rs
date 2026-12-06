@@ -2,7 +2,7 @@
 
 use crate::devices::Extend;
 use crate::devices::exposes::access;
-use crate::devices::extends::{AttributeArgs, NumericArgs, ReportingConfig, numeric};
+use crate::devices::extends::{AttributeArgs, NumericArgs, ReportingConfig, Scale, numeric};
 
 fn measurement(
     name: &str,
@@ -24,23 +24,18 @@ fn scaled_measurement(
 ) -> Extend {
     numeric(
         AttributeArgs {
-            name: name.into(),
-            cluster: cluster.into(),
-            attribute: "measuredValue".into(),
-            data_type: None,
-            description: description.into(),
-            access: access::STATE_GET,
             reporting,
-            entity_category: None,
-            label: None,
-            manufacturer_code: None,
-            disable_default_response: false,
-            endpoint_names: None,
-            homeassistant: None,
+            ..AttributeArgs::new(
+                name,
+                cluster,
+                "measuredValue",
+                description,
+                access::STATE_GET,
+            )
         },
         NumericArgs {
             unit: Some(unit.into()),
-            scale: Some(scale),
+            scale: Some(Scale::Factor(scale)),
             ..Default::default()
         },
     )
@@ -134,23 +129,19 @@ pub fn illuminance(args: IlluminanceArgs) -> Extend {
 
     let mut ext = numeric(
         AttributeArgs {
-            name: "illuminance".into(),
-            cluster: "msIlluminanceMeasurement".into(),
-            attribute: "measuredValue".into(),
-            data_type: None,
-            description: "Measured illuminance. 0 = too low to be measured".into(),
-            access: args.access,
             reporting: args.reporting,
-            entity_category: None,
-            label: None,
-            manufacturer_code: None,
-            disable_default_response: false,
             endpoint_names: args.endpoint_names,
-            homeassistant: None,
+            ..AttributeArgs::new(
+                "illuminance",
+                "msIlluminanceMeasurement",
+                "measuredValue",
+                "Measured illuminance. 0 = too low to be measured",
+                args.access,
+            )
         },
         NumericArgs {
             unit: Some("lx".into()),
-            scale_from: Some(if args.raw_lux { |v| v } else { lux_scale }),
+            scale: Some(Scale::From(if args.raw_lux { |v| v } else { lux_scale })),
             ..Default::default()
         },
     );

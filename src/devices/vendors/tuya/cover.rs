@@ -492,19 +492,14 @@ pub fn cover_switch_type() -> crate::devices::Extend {
     use crate::devices::extends::{AttributeArgs, enum_lookup};
     enum_lookup(
         AttributeArgs {
-            name: "switch_type".into(),
-            cluster: COVER.into(),
-            attribute: "tuyaSwitchType".into(),
-            data_type: None,
-            description: "Type of the installed switch".into(),
-            access: access::ALL,
-            reporting: None,
             entity_category: Some("config".into()),
-            label: None,
-            manufacturer_code: None,
-            disable_default_response: false,
-            endpoint_names: None,
-            homeassistant: None,
+            ..AttributeArgs::new(
+                "switch_type",
+                COVER,
+                "tuyaSwitchType",
+                "Type of the installed switch",
+                access::ALL,
+            )
         },
         vec![("momentary".into(), json!(0)), ("toggle".into(), json!(1))],
     )

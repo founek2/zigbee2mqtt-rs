@@ -16,7 +16,7 @@ mod thermostat;
 mod warning;
 
 pub use action_lookup::{ActionLookupArgs, action_enum_lookup};
-pub use attribute::{AttributeArgs, NumericArgs, binary, enum_lookup, numeric};
+pub use attribute::{AttributeArgs, NumericArgs, Scale, binary, enum_lookup, numeric};
 pub use basic::{
     bind_cluster, force_power_source, identify, lighting_ballast, on_off, poll_control,
     quirk_add_endpoint_cluster, quirk_checkin_interval, set_power_source_when_unknown,

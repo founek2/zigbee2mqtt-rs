@@ -83,12 +83,11 @@ pub(crate) fn attribute_extend(kind: &str, m: &Map) -> RhaiResult<Extend> {
                 value_min: num("value_min"),
                 value_max: num("value_max"),
                 value_step: num("value_step"),
-                scale: opt_f64(m, "scale"),
+                scale: opt_f64(m, "scale").map(extends::Scale::Factor),
                 precision: m
                     .get("precision")
                     .and_then(|v| v.as_int().ok())
                     .map(|p| p.clamp(0, 10) as u32),
-                scale_from: None,
             };
             let mut ext = extends::numeric(attribute_args(m, access::ALL)?, n);
             // `fzConvert` replaces the converter

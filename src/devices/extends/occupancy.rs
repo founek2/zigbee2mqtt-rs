@@ -74,19 +74,15 @@ fn pir_settings(
         .map(|s| {
             let ext = super::numeric(
                 super::AttributeArgs {
-                    name: s.name.into(),
-                    cluster: CLUSTER.into(),
-                    attribute: s.attribute.into(),
-                    data_type: None,
-                    description: s.description.into(),
-                    access: access::ALL,
-                    reporting: None,
                     entity_category: Some("config".into()),
-                    label: None,
-                    manufacturer_code: None,
-                    disable_default_response: false,
                     endpoint_names: endpoint_names.cloned(),
-                    homeassistant: None,
+                    ..super::AttributeArgs::new(
+                        s.name,
+                        CLUSTER,
+                        s.attribute,
+                        s.description,
+                        access::ALL,
+                    )
                 },
                 super::NumericArgs {
                     unit: s.unit.map(Into::into),

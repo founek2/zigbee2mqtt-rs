@@ -39,6 +39,25 @@ pub struct AttributeArgs {
 }
 
 impl AttributeArgs {
+    /// The required arguments; the others are unset (`..AttributeArgs::new(..)` sets them).
+    pub fn new(name: &str, cluster: &str, attribute: &str, description: &str, access: i64) -> Self {
+        Self {
+            name: name.into(),
+            cluster: cluster.into(),
+            attribute: attribute.into(),
+            data_type: None,
+            description: description.into(),
+            access,
+            reporting: None,
+            entity_category: None,
+            label: None,
+            manufacturer_code: None,
+            disable_default_response: false,
+            endpoint_names: None,
+            homeassistant: None,
+        }
+    }
+
     /// The extend with the endpoint names applied (or as it is without them).
     fn finish(&self, e: Expose, from_zigbee: Vec<FromZigbee>, to_zigbee: Vec<ToZigbee>) -> Extend {
         let Some(names) = self.endpoint_names.clone() else {
@@ -135,6 +154,16 @@ impl AttributeArgs {
     }
 }
 
+/// `scale` of `m.numeric()`.
+#[derive(Clone, Copy, Debug)]
+pub enum Scale {
+    /// A number: reports are divided by it, written values multiplied (and rounded).
+    Factor(f64),
+    /// A function, `scale(value, "from")` of reports; only for read-only numerics
+    /// (`m.illuminance()`'s `luxScale`), its `"to"` side isn't ported.
+    From(fn(f64) -> f64),
+}
+
 /// Numeric specifics of `m.numeric()`.
 #[derive(Clone, Debug, Default)]
 pub struct NumericArgs {
@@ -142,10 +171,7 @@ pub struct NumericArgs {
     pub value_min: Option<Json>,
     pub value_max: Option<Json>,
     pub value_step: Option<Json>,
-    pub scale: Option<f64>,
-    /// A function `scale` (`scale(value, "from")`), used for reports instead of `scale`; for
-    /// read-only numerics (`m.illuminance()`'s `luxScale`).
-    pub scale_from: Option<fn(f64) -> f64>,
+    pub scale: Option<Scale>,
     pub precision: Option<u32>,
 }
 
@@ -164,23 +190,18 @@ pub fn numeric(a: AttributeArgs, n: NumericArgs) -> Extend {
     if let Some(v) = &n.value_step {
         e = e.with_value_step(v.clone());
     }
-    let (name, attribute, scale, scale_from, precision) = (
-        a.name.clone(),
-        a.attribute.clone(),
-        n.scale,
-        n.scale_from,
-        n.precision,
-    );
+    let (name, attribute, scale, precision) =
+        (a.name.clone(), a.attribute.clone(), n.scale, n.precision);
     let from_zigbee = vec![fz(
         &a.cluster,
         REPORT,
         vec![],
         Arc::new(move |msg, _| {
             let mut v = num(&msg.data, &attribute)?;
-            if let Some(f) = scale_from {
-                v = f(v);
-            } else if let Some(s) = scale {
-                v /= s;
+            match scale {
+                Some(Scale::Factor(s)) => v /= s,
+                Some(Scale::From(f)) => v = f(v),
+                None => {}
             }
             if let Some(p) = precision {
                 v = crate::devices::precision_round(v, p);
@@ -194,7 +215,10 @@ pub fn numeric(a: AttributeArgs, n: NumericArgs) -> Extend {
             let v = value
                 .as_f64()
                 .ok_or_else(|| anyhow::anyhow!("'{key}' must be a number, got {value}"))?;
-            let mut payload = scale.map_or(v, |s| (v * s).round());
+            let mut payload = match scale {
+                Some(Scale::Factor(s)) => (v * s).round(),
+                Some(Scale::From(_)) | None => v,
+            };
             if let Some(p) = precision {
                 payload = crate::devices::precision_round(payload, p);
             }
@@ -205,11 +229,9 @@ pub fn numeric(a: AttributeArgs, n: NumericArgs) -> Extend {
         })) as SetImpl
     });
     let to_zigbee = vec![ToZigbee {
-        endpoints: None,
-        keys: vec![a.name.clone()],
-        options: vec![],
         set,
         get: a.get(),
+        ..ToZigbee::new([&a.name])
     }];
     a.finish(e, from_zigbee, to_zigbee)
 }
@@ -253,11 +275,9 @@ pub fn binary(a: AttributeArgs, value_on: (Json, Json), value_off: (Json, Json))
         })) as SetImpl
     });
     let to_zigbee = vec![ToZigbee {
-        endpoints: None,
-        keys: vec![a.name.clone()],
-        options: vec![],
         set,
         get: a.get(),
+        ..ToZigbee::new([&a.name])
     }];
     a.finish(e, from_zigbee, to_zigbee)
 }
@@ -293,11 +313,9 @@ pub fn enum_lookup(a: AttributeArgs, lookup_table: Vec<(String, Json)>) -> Exten
         })) as SetImpl
     });
     let to_zigbee = vec![ToZigbee {
-        endpoints: None,
-        keys: vec![a.name.clone()],
-        options: vec![],
         set,
         get: a.get(),
+        ..ToZigbee::new([&a.name])
     }];
     a.finish(e, from_zigbee, to_zigbee)
 }

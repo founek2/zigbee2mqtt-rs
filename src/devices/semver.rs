@@ -80,11 +80,6 @@ fn compare(a: &Version, b: &Version) -> Ordering {
     })
 }
 
-/// `semver.valid(a, true)`
-pub fn valid_loose(a: &str) -> bool {
-    parse(a).is_some()
-}
-
 /// `semver.valid(a, true) && semver.lt(a, b, true)`: false when either isn't a valid version.
 pub fn lt_loose(a: &str, b: &str) -> bool {
     match (parse(a), parse(b)) {
