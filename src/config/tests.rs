@@ -135,3 +135,18 @@ fn block_device_appends_to_blocklist() {
     c.block_device("0x03").unwrap();
     assert_eq!(c.settings.blocklist, ["0x03"]);
 }
+
+/// `map_options.graphviz.colors`: zigbee2mqtt's defaults, overridden color by color.
+#[test]
+fn map_colors_default_per_color() {
+    let colors = settings(
+        "map_options:\n  graphviz:\n    colors:\n      fill:\n        router: '#123456'\n",
+    )
+    .map_options
+    .graphviz
+    .colors;
+    assert_eq!(colors.fill.router, "#123456");
+    assert_eq!(colors.fill.coordinator, "#e04e5d");
+    assert_eq!(colors.font.enddevice, "#000000");
+    assert_eq!(colors.line.inactive, "#994444");
+}

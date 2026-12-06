@@ -127,6 +127,7 @@ pub struct Settings {
     pub blocklist: Vec<String>,
     /// When not empty, the IEEE addresses of the only devices that may join
     pub passlist: Vec<String>,
+    pub map_options: super::MapOptions,
 }
 
 impl Settings {

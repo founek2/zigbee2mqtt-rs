@@ -150,6 +150,8 @@ async fn websocket_api_is_zigbee2mqtt_compatible() {
     assert_eq!(initial["bridge/state"], json!({"state": "online"}));
     let info = &initial["bridge/info"];
     assert_eq!(info["permit_join"], false);
+    let node_version = info["os"]["node_version"].as_str().unwrap();
+    assert!(node_version.starts_with("rustc 1."), "{node_version}");
     assert!(info["config"]["advanced"].get("network_key").is_none());
     assert!(info["config"]["frontend"].get("auth_token").is_none());
 
@@ -824,5 +826,41 @@ async fn install_code_permit_join_and_blocklist() {
     let yaml = std::fs::read_to_string(dir.join("configuration.yaml")).unwrap();
     assert!(yaml.contains("blocklist:"), "{yaml}");
     assert!(!yaml.contains("friendly_name: door"), "{yaml}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// zigbee2mqtt `publishDevices`: an endpoint's `name` is the definition's name for it
+/// (`device.endpointName`), and left out of the JSON for an unnamed endpoint.
+#[tokio::test]
+async fn bridge_devices_endpoint_names() {
+    const SWITCH: &str = r#"{"id":4,"type":"Router","ieeeAddr":"0x00124b0044444444","nwkAddr":17476,"manufName":"LELLKI","powerSource":"Mains (single phase)","modelId":"JZ-ZB-003","epList":[1,2,3],"endpoints":{"1":{"profId":260,"epId":1,"devId":256,"inClusterList":[0,6],"outClusterList":[],"clusters":{},"binds":[],"configuredReportings":[],"meta":{}},"2":{"profId":260,"epId":2,"devId":256,"inClusterList":[6],"outClusterList":[],"clusters":{},"binds":[],"configuredReportings":[],"meta":{}},"3":{"profId":260,"epId":3,"devId":256,"inClusterList":[6],"outClusterList":[],"clusters":{},"binds":[],"configuredReportings":[],"meta":{}}},"interviewCompleted":true,"interviewState":"SUCCESSFUL","meta":{"configured":1},"lastSeen":1700000000000}"#;
+    let dir = std::env::temp_dir().join(format!("z2m-rs-ep-names-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let port = free_port();
+    let _server = start_with_db(&dir, port, "", &format!("{DB}\n{SWITCH}"));
+    let mut ws = connect(&format!("ws://127.0.0.1:{port}/api?token=secret")).await;
+
+    let devices = wait_for(&mut ws, "bridge/devices").await;
+    let device = |ieee: &str| {
+        devices
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|d| d["ieee_address"] == ieee)
+            .unwrap()
+            .clone()
+    };
+    let switch = device("0x00124b0044444444");
+    let names: Vec<&Json> = ["1", "2", "3"]
+        .iter()
+        .map(|ep| &switch["endpoints"][ep]["name"])
+        .collect();
+    assert_eq!(names, [&json!("l1"), &json!("l2"), &json!("l3")]);
+    let plug = device("0x54ef441000111111");
+    assert!(
+        plug["endpoints"]["1"].get("name").is_none(),
+        "{}",
+        plug["endpoints"]["1"]
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }

@@ -18,7 +18,7 @@ Unsupported requests get an error response (`Request '<name>' is not supported b
 | `backup`                                  | ✔  | ✅     | Zip of the data directory (base64), like zigbee2mqtt.                                                                                                                                  |
 | `coordinator_check`                       |    | ✅     |                                                                                                                                                                                        |
 | `options`                                 | ✔  | 🟡     | Merged into `configuration.yaml` (`null` removes a key). `advanced.log_level` and `advanced.last_seen` apply immediately; any other change sets `restart_required` in `bridge/info`. |
-| `networkmap`                              | ✔  | 🟡     | `raw`, `graphviz` and `plantuml`, with or without routes. The output is simpler than zigbee2mqtt's (no colors from `map_options`).                                                    |
+| `networkmap`                              | ✔  | ✅     | `raw`, `graphviz` (colors from `map_options.graphviz.colors`) and `plantuml`, with or without routes; the text formats are zigbee2mqtt's.                                             |
 | `device/rename`                           | ✔  | ✅     | Including `last` and `homeassistant_rename`.                                                                                                                                           |
 | `device/remove`                           | ✔  | ✅     | `block` adds the device to `blocklist`; `passlist` / `blocklist` are enforced on join and at start. `clear_cache` is accepted (the device is always forgotten).                        |
 | `device/options`                          | ✔  | ✅     |                                                                                                                                                                                        |
@@ -67,15 +67,15 @@ Unsupported requests get an error response (`Request '<name>' is not supported b
 | Topic                | UI | Status | Notes                                                                                                                       |
 | -------------------- | -- | ------ | --------------------------------------------------------------------------------------------------------------------------- |
 | `bridge/state`       | ✔  | ✅     |                                                                                                                             |
-| `bridge/info`        | ✔  | 🟡     | `os.node_version` is `n/a`; `config_schema` is the zigbee2mqtt schema from `assets/`.                                        |
-| `bridge/devices`     | ✔  | 🟡     | Endpoint `name` is `null`.                                                                 |
+| `bridge/info`        | ✔  | ✅     | `os.node_version` is the Rust compiler's version (`rustc 1.x.y`); `config_schema` is the zigbee2mqtt schema from `assets/`.  |
+| `bridge/devices`     | ✔  | ✅     | Endpoint `name` from the definition's endpoint names (left out for unnamed endpoints, like zigbee2mqtt). |
 | `bridge/groups` | ✔ | 🟡 | Configured groups with their members and scenes. |
 | `bridge/definitions` | ✔ | ✅ | herdsman's cluster table and `ACTIONS` names, plus the custom clusters of the devices. |
 | `bridge/extensions`  | ✔  | ➖     | Always `[]`.                                                                                                                |
 | `bridge/converters`  | ✔  | ➖     | Always `[]`.                                                                                                                |
 | `bridge/logging`     | ✔  | ✅     | Info and above, `<namespace>: <message>` like zigbee2mqtt (`z2m`, or the record's `ns`, e.g. `zhc:tz`). |
 | `bridge/event`       | ✔  | ✅     |                                                                                                                             |
-| `bridge/health`      | ✔  | 🟡     | Every `health.interval` minutes. Process and OS figures are read from `/proc` (Linux only); MQTT `queued` is always `0`.     |
+| `bridge/health`      | ✔  | 🟡     | Every `health.interval` minutes, retained with QoS 1. Process and OS figures are read from `/proc` (Linux only); MQTT `queued` is always `0`.     |
 
 ## Tests
 

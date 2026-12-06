@@ -9,6 +9,7 @@ use serde_json::{Map, Value as Json};
 use super::{Controller, ControllerEvent};
 use crate::adapter::JoinScope;
 use crate::protocol::{install_code, zdo};
+use crate::types::Ieee;
 use crate::util::now_ms;
 
 /// How [`Controller::remove_device`] removes a device.

@@ -12,9 +12,11 @@ use tokio::sync::Notify;
 
 use crate::util::FileWrite;
 
+mod map_options;
 mod network;
 mod settings;
 
+pub use map_options::{GraphvizColors, MapOptions};
 pub use network::NetworkSettings;
 use network::settings_of;
 pub use settings::{
@@ -426,7 +428,7 @@ fn defaults(s: &Settings) -> Json {
         "groups": {},
         "blocklist": [],
         "passlist": [],
-        "map_options": { "graphviz": { "colors": {} } },
+        "map_options": s.map_options,
         "version": 4,
     })
 }

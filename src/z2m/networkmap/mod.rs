@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use anyhow::{Result, bail};
 use serde_json::{Value as Json, json};
 
+mod relative;
 mod render;
 
 use super::Bridge;
@@ -13,6 +14,7 @@ use crate::devices::Fields;
 use crate::herdsman::Scan;
 use crate::protocol::zdo::Route;
 use crate::types::DeviceType;
+use crate::util::now_ms;
 
 /// The format of a network map.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -205,8 +207,11 @@ impl Bridge {
                 "nodes": nodes.iter().map(node_json).collect::<Vec<_>>(),
                 "links": links,
             }),
-            MapType::Graphviz => json!(render::graphviz(&nodes, &links)),
-            MapType::Plantuml => json!(render::plantuml(&nodes, &links)),
+            MapType::Graphviz => {
+                let colors = c.read(|v| v.config.settings.map_options.graphviz.colors.clone());
+                json!(render::graphviz(&nodes, &links, &colors, now_ms()))
+            }
+            MapType::Plantuml => json!(render::plantuml(&nodes, &links, now_ms())),
         };
         Ok(json!({"type": map_type.as_str(), "routes": with_routes, "value": value}))
     }
@@ -286,32 +291,113 @@ mod tests {
         assert_eq!(supports(&exposes), "switch (state), power");
     }
 
-    #[test]
-    fn text_formats() {
-        let nodes = [Node {
-            ieee: "0x00000000000000aa".into(),
-            nwk: 0,
-            friendly_name: "Coordinator".into(),
-            device_type: DeviceType::Coordinator,
+    fn node(ieee: &str, name: &str, device_type: DeviceType, nwk: u16) -> Node {
+        Node {
+            ieee: ieee.into(),
+            nwk,
+            friendly_name: name.into(),
+            device_type,
             manufacturer: None,
             model_id: None,
             last_seen: None,
             failed: None,
             definition: None,
-        }];
-        let links = [
-            json!({"sourceIeeeAddr": "0xbb", "targetIeeeAddr": "0x00000000000000aa", "linkquality": 9, "routes": []}),
+        }
+    }
+
+    /// The expected texts are zigbee2mqtt 2.14.3's own `graphviz` / `plantuml` run on the same
+    /// topology (default `map_options`, `Date.now()` fixed to `NOW`).
+    #[test]
+    fn text_formats_match_zigbee2mqtt() {
+        const NOW: i64 = 1_700_000_000_000;
+        let mut plug = node("0x00124b0000000002", "plug", DeviceType::Router, 0x1234);
+        plug.last_seen = Some(1_699_999_938_000);
+        plug.definition =
+            Some(json!({"model": "SP-1", "vendor": "Acme", "description": "Smart \"plug\""}));
+        let mut door = node("0x00124b0000000003", "Door", DeviceType::EndDevice, 0xabcd);
+        door.last_seen = Some(1_699_992_470_000);
+        door.failed = Some(vec!["lqi", "routingTable"]);
+        let nodes = [
+            node(
+                "0x00124b0000000001",
+                "Coordinator",
+                DeviceType::Coordinator,
+                0,
+            ),
+            plug,
+            door,
         ];
-        let g = graphviz(&nodes, &links);
-        assert!(g.starts_with("digraph G {"), "{g}");
-        assert!(
-            g.contains("\"0xbb\" -> \"0x00000000000000aa\" [style=dashed, label=\"9\"]"),
-            "{g}"
+        let link = |source: &str, target: &str, lqi: u8, routes: Json| {
+            json!({"source": {"ieeeAddr": source}, "target": {"ieeeAddr": target}, "linkquality": lqi,
+                "routes": routes, "sourceIeeeAddr": source, "targetIeeeAddr": target, "lqi": lqi})
+        };
+        let links = [
+            link(
+                "0x00124b0000000002",
+                "0x00124b0000000001",
+                200,
+                json!([{"destinationAddress": 0xabcd}]),
+            ),
+            link("0x00124b0000000003", "0x00124b0000000002", 90, json!([])),
+            link("0x00124b0000000001", "0x00124b0000000002", 180, json!([])),
+        ];
+        let colors = crate::config::GraphvizColors::default();
+        assert_eq!(
+            graphviz(&nodes, &links, &colors, NOW),
+            [
+                r##"digraph G {"##,
+                r##"node[shape=record];"##,
+                r##"  "0x00124b0000000001" [style="bold, filled", fillcolor="#e04e5d", fontcolor="#ffffff", label="{Coordinator|0x00124b0000000001 (0x0000)|0 seconds ago}"];"##,
+                r##"  "0x00124b0000000001" -> "0x00124b0000000002" [penwidth=0.5, weight=0, color="#994444", label="180"]"##,
+                r##"  "0x00124b0000000002" [style="rounded, filled", fillcolor="#4ea3e0", fontcolor="#ffffff", label="{plug|0x00124b0000000002 (0x1234)|Acme Smart \"plug\" (SP-1)|1 minute, 2 seconds ago}"];"##,
+                r##"  "0x00124b0000000002" -> "0x00124b0000000001" [penwidth=2, weight=1, color="#009900", label="200 (routes: 0xabcd)"]"##,
+                r##"  "0x00124b0000000003" [style="rounded, dashed, filled", fillcolor="#fff8ce", fontcolor="#000000", label="{Door|0x00124b0000000003 (0xabcd)failed: lqi,routingTable|undefined undefined (undefined)|2 hours, 6 minutes ago}"];"##,
+                r##"  "0x00124b0000000003" -> "0x00124b0000000002" [penwidth=1, weight=0, color="#994444", label="90"]"##,
+                r##"}"##,
+            ]
+            .join("\n")
         );
-        let p = plantuml(&nodes, &links);
-        assert!(
-            p.contains("@startuml") && p.contains("0xbb --> 0x00000000000000aa: 9"),
-            "{p}"
+        assert_eq!(
+            plantuml(&nodes, &links, NOW),
+            [
+                r##"' paste into: https://www.planttext.com/"##,
+                r##""##,
+                r##"@startuml"##,
+                r##"card 0x00124b0000000001 ["##,
+                r##"Coordinator"##,
+                r##"---"##,
+                r##"0x00124b0000000001 (0x0000)"##,
+                r##"---"##,
+                r##"0 seconds ago"##,
+                r##"]"##,
+                r##""##,
+                r##"card 0x00124b0000000003 ["##,
+                r##"Door"##,
+                r##"---"##,
+                r##"0x00124b0000000003 (0xabcd) failed: lqi,routingTable"##,
+                r##"---"##,
+                r##"undefined undefined (undefined)"##,
+                r##"---"##,
+                r##"2 hours, 6 minutes ago"##,
+                r##"]"##,
+                r##""##,
+                r##"card 0x00124b0000000002 ["##,
+                r##"plug"##,
+                r##"---"##,
+                r##"0x00124b0000000002 (0x1234)"##,
+                r##"---"##,
+                r##"Acme Smart "plug" (SP-1)"##,
+                r##"---"##,
+                r##"1 minute, 2 seconds ago"##,
+                r##"]"##,
+                r##""##,
+                r##"0x00124b0000000002 --> 0x00124b0000000001: 200"##,
+                r##"0x00124b0000000003 --> 0x00124b0000000002: 90"##,
+                r##"0x00124b0000000001 --> 0x00124b0000000002: 180"##,
+                r##""##,
+                r##"@enduml"##,
+            ]
+            .join("\n")
         );
     }
 }

@@ -242,7 +242,7 @@ impl Bridge {
         let network = self.controller.network();
         let mut payload = self.controller.read(|v| {
             json!({
-                "os": { "version": std::env::consts::OS, "node_version": "n/a (zigbee2mqtt-rs)", "cpus": self.cpus, "memory_mb": self.memory_mb },
+                "os": { "version": std::env::consts::OS, "node_version": env!("RUSTC_VERSION"), "cpus": self.cpus, "memory_mb": self.memory_mb },
                 "mqtt": { "server": v.config.settings.mqtt.server, "version": 4 },
                 "version": Z2M_VERSION,
                 "commit": format!("zigbee2mqtt-rs {}", env!("CARGO_PKG_VERSION")),
@@ -333,10 +333,17 @@ impl Bridge {
                         })
                     })
                     .collect();
-                (
-                    id.clone(),
-                    json!({
-                        "name": Json::Null,
+                // zigbee2mqtt `device.endpointName`: unnamed (and `default`) endpoints have no
+                // `name` key (`undefined` is left out of the JSON)
+                let mut endpoint = Map::new();
+                if let Some(name) = definition
+                    .as_ref()
+                    .and_then(|def| def.endpoints.name_of(Some(d), ep.ep_id))
+                    .filter(|n| n != "default")
+                {
+                    endpoint.set("name", name);
+                }
+                let rest = json!({
                         "scenes": scene_list([ep], 0),
                         "bindings": bindings,
                         "configured_reportings": reportings,
@@ -344,8 +351,11 @@ impl Bridge {
                             "input": ep.in_cluster_list.iter().map(|c| zcl::cluster_name(*c)).collect::<Vec<_>>(),
                             "output": ep.out_cluster_list.iter().map(|c| zcl::cluster_name(*c)).collect::<Vec<_>>(),
                         },
-                    }),
-                )
+                    });
+                if let Json::Object(rest) = rest {
+                    endpoint.extend(rest);
+                }
+                (id.clone(), Json::Object(endpoint))
             })
             .collect();
         let state = d.interview_state();
