@@ -12,6 +12,7 @@ use crate::adapter::test_support::{
     connect, controller, interviewed, simulator, temp_dir, wait_for,
 };
 
+mod join;
 mod ota;
 
 const PLUG: u64 = 0x0012_4b00_0000_0001;
@@ -99,9 +100,9 @@ async fn permit_join_opens_the_network() {
     let dir = temp_dir("znp-permit");
     let sim = znp(vec![]);
     let (adapter, _events) = start(&sim, config(), &dir.join("coordinator_backup.json")).await;
-    adapter.permit_join(60).await.unwrap();
+    adapter.permit_join(60, JoinScope::Network).await.unwrap();
     assert!(sim.snapshot().permit_join);
-    adapter.permit_join(0).await.unwrap();
+    adapter.permit_join(0, JoinScope::Network).await.unwrap();
     assert!(!sim.snapshot().permit_join);
 }
 
@@ -113,7 +114,7 @@ async fn device_joins_and_is_interviewed() {
     let sim = znp(vec![SimDevice::plug(SimIeee(PLUG))]);
     let (adapter, events) = start(&sim, config(), &dir.join("coordinator_backup.json")).await;
     let c = controller(Box::new(adapter), events, &dir);
-    c.permit_join(60).await.unwrap();
+    c.permit_join(60, None).await.unwrap();
 
     let record = interviewed(&c, &Ieee(PLUG).to_string()).await;
     assert_eq!(record.model_id.as_deref(), Some("SIM-PLUG1"));
@@ -180,7 +181,7 @@ async fn multi_endpoint_set_and_reports_end_to_end() {
     let sim = znp(vec![power_strip(DEVICE)]);
     let (adapter, events) = start(&sim, config(), &dir.join("coordinator_backup.json")).await;
     let c = controller(Box::new(adapter), events, &dir);
-    c.permit_join(60).await.unwrap();
+    c.permit_join(60, None).await.unwrap();
     let record = interviewed(&c, IEEE).await;
     assert_eq!(record.ep_list, vec![1, 2, 3]);
     let def = c.definition_for(&record).expect("S4PL-00416EU");
@@ -248,7 +249,7 @@ async fn bindings_reporting_and_network_tables() {
     let sim = znp(vec![SimDevice::plug(SimIeee(PLUG))]);
     let (adapter, events) = start(&sim, config(), &dir.join("coordinator_backup.json")).await;
     let c = controller(Box::new(adapter), events, &dir);
-    c.permit_join(60).await.unwrap();
+    c.permit_join(60, None).await.unwrap();
     let ieee = Ieee(PLUG).to_string();
     let record = interviewed(&c, &ieee).await;
     let bound = |c: &crate::herdsman::Controller| {
@@ -329,7 +330,7 @@ async fn group_commands_and_state() {
     let sim = znp(vec![SimDevice::plug(SimIeee(PLUG))]);
     let (adapter, events) = start(&sim, config(), &dir.join("coordinator_backup.json")).await;
     let c = controller(Box::new(adapter), events, &dir);
-    c.permit_join(60).await.unwrap();
+    c.permit_join(60, None).await.unwrap();
     let ieee = Ieee(PLUG).to_string();
     interviewed(&c, &ieee).await;
 
@@ -395,7 +396,7 @@ async fn ias_enrollment_is_checked_and_repaired() {
     let sim = znp(vec![SimDevice::contact_sensor(SimIeee(SENSOR))]);
     let (adapter, events) = start(&sim, config(), &dir.join("coordinator_backup.json")).await;
     let c = controller(Box::new(adapter), events, &dir);
-    c.permit_join(60).await.unwrap();
+    c.permit_join(60, None).await.unwrap();
     let ieee = Ieee(SENSOR).to_string();
     interviewed(&c, &ieee).await;
     let c = std::sync::Arc::new(c);
@@ -431,7 +432,7 @@ async fn recorded_bindings_and_reportings_are_restored() {
     let sim = znp(vec![SimDevice::plug(SimIeee(PLUG))]);
     let (adapter, events) = start(&sim, config(), &dir.join("coordinator_backup.json")).await;
     let c = controller(Box::new(adapter), events, &dir);
-    c.permit_join(60).await.unwrap();
+    c.permit_join(60, None).await.unwrap();
     let ieee = Ieee(PLUG).to_string();
     interviewed(&c, &ieee).await;
     let coordinator = c

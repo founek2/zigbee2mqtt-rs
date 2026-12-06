@@ -123,6 +123,34 @@ pub struct Settings {
     pub devices: BTreeMap<String, DeviceSettings>,
     /// group ID (as text) -> settings
     pub groups: BTreeMap<String, GroupSettings>,
+    /// IEEE addresses of devices that may not join (removed from the network at start)
+    pub blocklist: Vec<String>,
+    /// When not empty, the IEEE addresses of the only devices that may join
+    pub passlist: Vec<String>,
+}
+
+impl Settings {
+    /// zigbee2mqtt `acceptJoiningDeviceHandler`: whether the device may join. A passlist
+    /// admits only its devices, else the blocklist keeps its devices out.
+    pub fn accepts_joining(&self, ieee: &str) -> bool {
+        if !self.passlist.is_empty() {
+            let on = self.passlist.iter().any(|i| i == ieee);
+            if on {
+                tracing::info!("Accepting joining device which is on passlist '{ieee}'");
+            } else {
+                tracing::info!("Rejecting joining not in passlist device '{ieee}'");
+            }
+            return on;
+        }
+        if !self.blocklist.is_empty() {
+            if self.blocklist.iter().any(|i| i == ieee) {
+                tracing::info!("Rejecting joining device which is on blocklist '{ieee}'");
+                return false;
+            }
+            tracing::info!("Accepting joining not in blocklist device '{ieee}'");
+        }
+        true
+    }
 }
 
 /// `groups.<id>` (zigbee2mqtt settings).

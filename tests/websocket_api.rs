@@ -773,3 +773,56 @@ async fn groups_like_zigbee2mqtt() {
     );
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// `install_code/add`, `permit_join` via a device and `device/remove` with `block`, worded and
+/// shaped like zigbee2mqtt's `bridge.ts`.
+#[tokio::test]
+async fn install_code_permit_join_and_blocklist() {
+    let dir = std::env::temp_dir().join(format!("z2m-rs-blocklist-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let port = free_port();
+    let _server = start(&dir, port, "");
+    let mut ws = connect(&format!("ws://127.0.0.1:{port}/api?token=secret")).await;
+    wait_for(&mut ws, "bridge/devices").await;
+
+    let r = request(&mut ws, "install_code/add", json!({"value": "1234"})).await;
+    assert_eq!(
+        r["error"],
+        "Unsupported install code, got 4 chars, expected 95 or 91 chars, or known format"
+    );
+    let r = request(&mut ws, "install_code/add", json!({"code": "x"})).await;
+    assert_eq!(r["error"], "Invalid payload");
+
+    let r = request(
+        &mut ws,
+        "permit_join",
+        json!({"time": 60, "device": "nope", "transaction": 1}),
+    )
+    .await;
+    assert_eq!(
+        r,
+        json!({"data": {}, "status": "error", "error": "Device 'nope' does not exist", "transaction": 1})
+    );
+
+    let r = request(
+        &mut ws,
+        "device/remove",
+        json!({"id": "door", "block": true, "force": true}),
+    )
+    .await;
+    assert_eq!(
+        r,
+        json!({"data": {"id": "door", "block": true, "force": true, "keep_config": false, "clear_cache": false}, "status": "ok"})
+    );
+    let info = loop {
+        let info = wait_for(&mut ws, "bridge/info").await;
+        if info["config"]["blocklist"] != Json::Null {
+            break info;
+        }
+    };
+    assert_eq!(info["config"]["blocklist"], json!(["0x00124b0022222222"]));
+    let yaml = std::fs::read_to_string(dir.join("configuration.yaml")).unwrap();
+    assert!(yaml.contains("blocklist:"), "{yaml}");
+    assert!(!yaml.contains("friendly_name: door"), "{yaml}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

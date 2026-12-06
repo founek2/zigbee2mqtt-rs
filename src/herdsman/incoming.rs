@@ -321,6 +321,9 @@ impl Controller {
     }
 
     fn on_device_joined(self: &Arc<Self>, nwk: u16, ieee: &str, announce: bool) {
+        if self.read(|v| v.db.by_ieee(ieee).is_none()) && !self.accept_joining(nwk, ieee) {
+            return;
+        }
         let (is_new, needs_interview, name) = {
             let mut inner = self.lock();
             let is_new = inner.db.by_ieee(ieee).is_none();

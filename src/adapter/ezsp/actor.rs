@@ -4,7 +4,7 @@
 use std::sync::atomic::{AtomicU16, Ordering};
 use std::time::Duration;
 
-use anyhow::{Result, bail};
+use anyhow::{Context, Result, bail};
 use rsezsp::ezsp::callback::Callback;
 use rsezsp::ezsp::command::{
     ClearTransientLinkKeys, GetEui64, GetNetworkKeyInfo, GetNetworkParameters, ImportTransientKey,
@@ -152,8 +152,15 @@ async fn handle<T: Transport>(ncp: &mut Ncp<T>, req: Request) {
                     .and_then(|r| check(r.status, "send multicast")),
             );
         }
-        Request::PermitJoin { seconds, reply } => {
-            let _ = reply.send(permit_join(ncp, seconds).await);
+        Request::PermitJoin {
+            seconds,
+            coordinator,
+            reply,
+        } => {
+            let _ = reply.send(permit_join(ncp, seconds, coordinator).await);
+        }
+        Request::AddInstallCode { ieee, key, reply } => {
+            let _ = reply.send(add_install_code(ncp, ieee, key).await);
         }
         Request::Backup { reply } => {
             let _ = reply.send(backup(ncp).await);
@@ -161,7 +168,9 @@ async fn handle<T: Transport>(ncp: &mut Ncp<T>, req: Request) {
     }
 }
 
-async fn permit_join<T: Transport>(ncp: &mut Ncp<T>, seconds: u8) -> Result<()> {
+/// herdsman ember `permitJoin`: `preJoining` (transient key, join policy), then, unless only a
+/// router opens, permit joining on the coordinator.
+async fn permit_join<T: Transport>(ncp: &mut Ncp<T>, seconds: u8, coordinator: bool) -> Result<()> {
     if seconds > 0 {
         let import = ImportTransientKey {
             eui64: Eui64::WILDCARD,
@@ -177,12 +186,29 @@ async fn permit_join<T: Transport>(ncp: &mut Ncp<T>, seconds: u8) -> Result<()> 
         cmd(ncp, ClearTransientLinkKeys, "clear transient link keys").await?;
         set_join_policy(ncp, false).await?;
     }
+    if !coordinator {
+        return Ok(());
+    }
     check(
         cmd(ncp, PermitJoining { duration: seconds }, "permit joining")
             .await?
             .status,
         "permit joining",
     )
+}
+
+/// herdsman ember `addInstallCode`: the derived link key in the transient key table.
+async fn add_install_code<T: Transport>(ncp: &mut Ncp<T>, ieee: Ieee, key: [u8; 16]) -> Result<()> {
+    let import = ImportTransientKey {
+        eui64: Eui64::new(ieee.0),
+        key: SecurityKey::new(key),
+        flags: SecurityManFlags::NONE,
+    };
+    let status = cmd(ncp, import, "import transient key").await?.status;
+    check(status, "import transient key")
+        .with_context(|| format!("[ADD INSTALL CODE] Failed for '{ieee}'"))?;
+    tracing::debug!("[ADD INSTALL CODE] Success for '{ieee}'.");
+    Ok(())
 }
 
 /// `backup` (without per-device link keys, as herdsman's `ALLOW_APP_KEY_REQUESTS` is off).

@@ -7,23 +7,58 @@ use anyhow::{Context, Result};
 use serde_json::{Map, Value as Json};
 
 use super::{Controller, ControllerEvent};
-use crate::protocol::zdo;
+use crate::adapter::JoinScope;
+use crate::protocol::{install_code, zdo};
 use crate::util::now_ms;
 
+/// How [`Controller::remove_device`] removes a device.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct RemoveDevice {
+    /// Forget it without asking it to leave.
+    pub force: bool,
+    /// Add it to `blocklist`.
+    pub block: bool,
+    /// Keep its settings in `configuration.yaml`.
+    pub keep_config: bool,
+}
+
 impl Controller {
-    pub async fn permit_join(self: &Arc<Self>, seconds: u64) -> Result<()> {
+    /// zigbee-herdsman `permitJoin(time, device)`: opens joining for `seconds` (at most 254) on
+    /// the whole network, or only through the router `via` (IEEE address; the coordinator opens
+    /// the whole network, as with herdsman's EmberZNet adapter). `0` closes joining.
+    pub async fn permit_join(self: &Arc<Self>, seconds: u64, via: Option<&str>) -> Result<()> {
         let secs = u8::try_from(seconds.min(254)).expect("clamped");
-        self.require_adapter()?.permit_join(secs).await?;
+        let router = match via {
+            Some(ieee) if secs > 0 => {
+                let dev = self.device_snapshot(ieee)?;
+                (!dev.is_coordinator()).then(|| (dev.nwk_addr, self.display_name(&dev)))
+            }
+            _ => None,
+        };
+        let via_name = router
+            .as_ref()
+            .map(|(_, n)| format!(" via {n}"))
+            .unwrap_or_default();
+        if secs > 0 {
+            tracing::info!("Zigbee: allowing new devices to join{via_name}.");
+        } else {
+            tracing::info!("Zigbee: disabling joining new devices.");
+        }
+        let adapter = self.require_adapter()?;
+        match router {
+            Some((nwk, _)) => {
+                adapter.permit_join(secs, JoinScope::Router).await?;
+                let rsp = self
+                    .zdo_request(nwk, zdo::cluster::MGMT_PERMIT_JOIN_REQ, |s| {
+                        zdo::mgmt_permit_join_req(s, secs)
+                    })
+                    .await?;
+                zdo::parse_status_rsp(&rsp).context("permit join")?;
+            }
+            None => adapter.permit_join(secs, JoinScope::Network).await?,
+        }
         let end = (secs > 0).then(|| now_ms() + i64::from(secs) * 1000);
         self.lock().permit_join_end = end;
-        tracing::info!(
-            "{}",
-            if secs > 0 {
-                format!("Zigbee: allowing new devices to join for {secs}s")
-            } else {
-                "Zigbee: disabling joining new devices".into()
-            }
-        );
         self.emit(ControllerEvent::InfoChanged);
         if secs > 0 {
             let this = self.clone();
@@ -39,11 +74,32 @@ impl Controller {
                 };
                 if expired {
                     if let Ok(a) = this.require_adapter() {
-                        let _ = a.permit_join(0).await;
+                        let _ = a.permit_join(0, JoinScope::Network).await;
                     }
                     this.emit(ControllerEvent::InfoChanged);
                 }
             });
+        }
+        Ok(())
+    }
+
+    /// zigbee-herdsman `addInstallCode`: the device of the install code may join with the key
+    /// derived from it. A code without CRC may also be an already derived key (old HA 1.2
+    /// devices), so that is given as well.
+    pub async fn add_install_code(&self, code: &str) -> Result<()> {
+        let (ieee, key) = install_code::parse(code)?;
+        let (adjusted_key, adjusted) = install_code::check(&key)?;
+        if let Some(reason) = adjusted {
+            tracing::info!(
+                "Install code was adjusted for reason '{}'.",
+                reason.as_str()
+            );
+        }
+        tracing::info!("Adding install code for {ieee}.");
+        let adapter = self.require_adapter()?;
+        adapter.add_install_code(ieee, adjusted_key, false).await?;
+        if adjusted == Some(install_code::Adjusted::MissingCrc) {
+            adapter.add_install_code(ieee, key, true).await?;
         }
         Ok(())
     }
@@ -86,23 +142,37 @@ impl Controller {
         }
     }
 
-    /// Asks the device to leave (unless `force`), then forgets it.
-    pub async fn remove_device(&self, ieee: &str, force: bool) -> Result<()> {
-        let dev = self.device_snapshot(ieee)?;
-        if !force {
-            let device = dev.ieee()?;
-            self.zdo_request(dev.nwk_addr, zdo::cluster::MGMT_LEAVE_REQ, |s| {
-                zdo::mgmt_leave_req(s, device, false)
+    /// Asks a device to leave the network without rejoining (Mgmt_Leave_req) and checks the
+    /// status it answers with.
+    pub(super) async fn request_leave(&self, nwk: u16, ieee: Ieee) -> Result<()> {
+        let rsp = self
+            .zdo_request(nwk, zdo::cluster::MGMT_LEAVE_REQ, |s| {
+                zdo::mgmt_leave_req(s, ieee, false)
             })
-            .await
-            .and_then(|r| zdo::parse_status_rsp(&r))
-            .context("device did not confirm leaving the network (use force to remove anyway)")?;
+            .await?;
+        zdo::parse_status_rsp(&rsp)
+    }
+
+    /// zigbee2mqtt `device/remove`: blocks the device (`block`), asks it to leave (unless
+    /// `force`), then forgets it, and its settings unless `keep_config`.
+    pub async fn remove_device(&self, ieee: &str, how: RemoveDevice) -> Result<()> {
+        let dev = self.device_snapshot(ieee)?;
+        if how.block {
+            self.lock().config.block_device(ieee)?;
+        }
+        if !how.force {
+            let device = dev.ieee()?;
+            self.request_leave(dev.nwk_addr, device).await.context(
+                "device did not confirm leaving the network (use force to remove anyway)",
+            )?;
         }
         let friendly_name = {
             let mut inner = self.lock();
             let name = inner.config.friendly_name(ieee);
             self.forget_device(&mut inner, ieee);
-            inner.config.remove_device(ieee)?;
+            if !how.keep_config {
+                inner.config.remove_device(ieee)?;
+            }
             name
         };
         self.emit(ControllerEvent::DeviceRemoved {
@@ -110,6 +180,8 @@ impl Controller {
             friendly_name,
         });
         self.emit(ControllerEvent::DevicesChanged);
+        // the settings in `bridge/info` (`devices`, `blocklist`) changed
+        self.emit(ControllerEvent::InfoChanged);
         Ok(())
     }
 

@@ -187,9 +187,9 @@ async fn backup_reads_network_state() {
 async fn permit_join_opens_and_closes_the_network() {
     let sim = ncp(vec![]);
     let (a, _) = start(&sim, config(), &backup_path(&temp_dir("permit"))).await;
-    a.permit_join(254).await.unwrap();
+    a.permit_join(254, JoinScope::Network).await.unwrap();
     assert!(sim.snapshot().permit_join);
-    a.permit_join(0).await.unwrap();
+    a.permit_join(0, JoinScope::Network).await.unwrap();
     assert!(!sim.snapshot().permit_join);
 }
 
@@ -210,13 +210,13 @@ async fn device_joins_and_is_interviewed() {
     let (adapter, events) = start(&sim, config(), &backup_path(&dir)).await;
     let c = controller(Box::new(adapter), events, &dir);
 
-    c.permit_join(60).await.unwrap();
+    c.permit_join(60, None).await.unwrap();
     assert!(sim.snapshot().permit_join);
     let record = interviewed(&c, &Ieee(PLUG).to_string()).await;
     assert_eq!(record.model_id.as_deref(), Some("SIM-PLUG1"));
     assert_eq!(record.device_type, crate::types::DeviceType::Router);
 
-    c.permit_join(0).await.unwrap();
+    c.permit_join(0, None).await.unwrap();
     assert!(!sim.snapshot().permit_join);
     sim.add_device(SimDevice::plug(SimIeee(LATE)));
     tokio::time::sleep(Duration::from_millis(200)).await;
@@ -224,4 +224,28 @@ async fn device_joins_and_is_interviewed() {
         !sim.snapshot().joined.iter().any(|(i, _)| i.0 == LATE),
         "joining closed"
     );
+}
+
+/// herdsman `addInstallCode` on EmberZNet: the install code (here the Base Device Behavior
+/// specification's example) is hashed into the device's link key and imported as a transient
+/// key; the simulator only lets a device with an install code join with exactly that key.
+#[tokio::test]
+async fn device_with_install_code_joins() {
+    const PLUG: u64 = 0x0012_4b00_0000_0003;
+    const CODE: &str = "83FED3407A939723A5C639B26916D505C3B5";
+    let dir = temp_dir("install-code");
+    let key = crate::protocol::install_code::aes128_mmo_hash(&hex::decode(CODE).unwrap());
+    let mut plug = SimDevice::plug(SimIeee(PLUG));
+    plug.install_code_key = Some(zigbee_primitives::Key(key));
+    let sim = ncp(vec![plug]);
+    let (adapter, events) = start(&sim, config(), &backup_path(&dir)).await;
+    let c = controller(Box::new(adapter), events, &dir);
+
+    c.add_install_code(&format!("Z:{PLUG:016X}$I:{CODE}"))
+        .await
+        .unwrap();
+    c.permit_join(60, None).await.unwrap();
+    let record = interviewed(&c, &Ieee(PLUG).to_string()).await;
+    assert_eq!(record.model_id.as_deref(), Some("SIM-PLUG1"));
+    let _ = std::fs::remove_dir_all(dir);
 }

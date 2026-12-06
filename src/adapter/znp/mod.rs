@@ -21,7 +21,7 @@ use zigbee_znp::ids::{addr_mode, product};
 use zigbee_znp::{Indication, Request};
 
 use super::{
-    Adapter, AdapterEvent, BROADCAST_ROUTERS, BoxFuture, CoordinatorBackup, HA_PROFILE,
+    Adapter, AdapterEvent, BROADCAST_ROUTERS, BoxFuture, CoordinatorBackup, HA_PROFILE, JoinScope,
     NetworkInfo, StartResult,
 };
 use crate::config::NetworkSettings;
@@ -297,8 +297,35 @@ impl Adapter for ZnpAdapter {
         Box::pin(self.multicast(group, profile, cluster, src_endpoint, payload))
     }
 
-    fn permit_join(&self, seconds: u8) -> BoxFuture<'_, Result<()>> {
-        Box::pin(self.permit(seconds))
+    /// For one router there is nothing to prepare: the controller asks the router.
+    fn permit_join(&self, seconds: u8, scope: JoinScope) -> BoxFuture<'_, Result<()>> {
+        Box::pin(async move {
+            match scope {
+                JoinScope::Network => self.permit(seconds).await,
+                JoinScope::Router => Ok(()),
+            }
+        })
+    }
+
+    /// herdsman z-stack `addInstallCode`: `APP_CNF_BDB_ADD_INSTALLCODE`, format 1 (install code
+    /// with CRC) or 2 (derived key).
+    fn add_install_code(
+        &self,
+        ieee: Ieee,
+        key: Vec<u8>,
+        hashed: bool,
+    ) -> BoxFuture<'_, Result<()>> {
+        Box::pin(async move {
+            self.znp
+                .request_ok(Request::BdbAddInstallCode {
+                    format: if hashed { 2 } else { 1 },
+                    ieee: zigbee_primitives::Ieee(ieee.0),
+                    code: key,
+                })
+                .await
+                .context("add install code")?;
+            Ok(())
+        })
     }
 
     fn backup(&self) -> BoxFuture<'_, Result<CoordinatorBackup>> {

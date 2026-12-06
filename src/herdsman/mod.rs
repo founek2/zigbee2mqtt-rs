@@ -16,6 +16,7 @@ mod groups;
 mod ias;
 mod incoming;
 mod interview;
+mod join_policy;
 mod management;
 mod network_scan;
 mod persist;
@@ -38,6 +39,7 @@ use tokio::sync::mpsc;
 use events::EventHub;
 pub use events::{ControllerEvent, InterviewStatus, OtaFrame, SceneOwner};
 pub use groups::GroupInfo;
+pub use management::RemoveDevice;
 pub use network_scan::Scan;
 
 use request::Requests;

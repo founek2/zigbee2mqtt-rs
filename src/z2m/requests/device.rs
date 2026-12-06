@@ -7,6 +7,7 @@ use serde_json::{Map, Value as Json, json};
 
 use super::payload::{Loose, lenient, parse, parse_or};
 use super::unsupported;
+use crate::herdsman::RemoveDevice;
 use crate::z2m::Bridge;
 
 /// Requests naming just a device: `{id}` (or the ID alone, where zigbee2mqtt allows it).
@@ -32,6 +33,10 @@ struct Remove {
     force: bool,
     #[serde(default, deserialize_with = "lenient")]
     block: bool,
+    #[serde(default, deserialize_with = "lenient")]
+    keep_config: bool,
+    #[serde(default, deserialize_with = "lenient")]
+    clear_cache: bool,
 }
 
 #[derive(Deserialize)]
@@ -67,9 +72,22 @@ impl Bridge {
                 let id = r.id.as_str().trim();
                 let ieee = c.resolve_device(id)?;
                 let name = c.friendly_name(&ieee);
-                c.remove_device(&ieee, r.force).await?;
-                tracing::info!("Successfully removed device '{name}'");
-                Ok(json!({"id": id, "block": r.block, "force": r.force}))
+                let flags = format!(
+                    " (block: {}, force: {}, keep config: {}, clear cache: {})",
+                    r.block, r.force, r.keep_config, r.clear_cache
+                );
+                tracing::info!("Removing device '{name}'{flags}");
+                let how = RemoveDevice {
+                    force: r.force,
+                    block: r.block,
+                    keep_config: r.keep_config,
+                };
+                c.remove_device(&ieee, how)
+                    .await
+                    .map_err(|e| anyhow!("Failed to remove device '{name}'{flags} ({e:#})"))?;
+                tracing::info!("Successfully removed device '{name}'{flags}");
+                Ok(json!({"id": id, "block": r.block, "force": r.force,
+                          "keep_config": r.keep_config, "clear_cache": r.clear_cache}))
             }
             n if n.starts_with("device/ota_update/") => {
                 let Id { id } = parse_or(p, "id")?;

@@ -385,7 +385,11 @@ async fn removed_devices_are_cleared_and_excluded_devices_skipped() {
         !published.iter().any(|(t, _)| t.contains(other)),
         "homeassistant: false excludes the device"
     );
-    s.controller.remove_device(PLUG, true).await.unwrap();
+    let force = crate::herdsman::RemoveDevice {
+        force: true,
+        ..Default::default()
+    };
+    s.controller.remove_device(PLUG, force).await.unwrap();
     tokio::time::sleep(Duration::from_millis(50)).await;
     let cleared = s.external();
     assert!(!cleared.is_empty());

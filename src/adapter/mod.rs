@@ -91,6 +91,17 @@ pub struct NetworkInfo {
     pub coordinator_type: &'static str,
 }
 
+/// Where [`Adapter::permit_join`] opens joining.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum JoinScope {
+    /// The coordinator and every router.
+    Network,
+    /// One router: the adapter only prepares the trust center for the joining device
+    /// (EmberZNet: the transient key and join policy), the controller then sends that router
+    /// its Mgmt_Permit_Joining_req.
+    Router,
+}
+
 /// A started coordinator.
 pub trait Adapter: Send + Sync {
     /// The network it runs.
@@ -124,8 +135,14 @@ pub trait Adapter: Send + Sync {
         Box::pin(async { anyhow::bail!("group messages are not supported by this adapter") })
     }
 
-    /// Opens (seconds > 0) or closes joining on the coordinator and all routers.
-    fn permit_join(&self, seconds: u8) -> BoxFuture<'_, Result<()>>;
+    /// Opens (seconds > 0) or closes joining (zigbee-herdsman `permitJoin(seconds,
+    /// networkAddress)`), see [`JoinScope`].
+    fn permit_join(&self, seconds: u8, scope: JoinScope) -> BoxFuture<'_, Result<()>>;
+
+    /// zigbee-herdsman `addInstallCode`: the device `ieee` may join with the link key derived
+    /// from its install code `key` (CRC included), or with `key` itself when `hashed`.
+    fn add_install_code(&self, ieee: Ieee, key: Vec<u8>, hashed: bool)
+    -> BoxFuture<'_, Result<()>>;
 
     /// Reads the network state for `coordinator_backup.json`.
     fn backup(&self) -> BoxFuture<'_, Result<CoordinatorBackup>>;

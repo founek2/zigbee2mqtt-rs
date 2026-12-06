@@ -93,10 +93,10 @@ async fn setup(name: &str) -> Setup {
         .settings
         .ota;
     let ota = Ota::spawn(c.clone(), ota_settings, &dir, c.subscribe());
-    c.permit_join(60).await.unwrap();
+    c.permit_join(60, None).await.unwrap();
     let record = interviewed(&c, IEEE).await;
     assert_eq!(record.model_id.as_deref(), Some("ZBMINIR2"));
-    c.permit_join(0).await.unwrap();
+    c.permit_join(0, None).await.unwrap();
     Setup {
         dir,
         sim,

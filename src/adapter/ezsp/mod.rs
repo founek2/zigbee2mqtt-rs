@@ -29,7 +29,7 @@ pub use serial::StreamTransport;
 
 use super::{
     Adapter, AdapterEvent, BROADCAST_ROUTERS, BROADCAST_RX_ON_WHEN_IDLE, BoxFuture,
-    CoordinatorBackup, NetworkInfo, StartResult,
+    CoordinatorBackup, JoinScope, NetworkInfo, StartResult,
 };
 use crate::config::NetworkSettings;
 use crate::protocol::zdo;
@@ -61,6 +61,13 @@ enum Request {
     },
     PermitJoin {
         seconds: u8,
+        /// whether the coordinator opens too (not for joining through one router)
+        coordinator: bool,
+        reply: oneshot::Sender<Result<()>>,
+    },
+    AddInstallCode {
+        ieee: Ieee,
+        key: [u8; 16],
         reply: oneshot::Sender<Result<()>>,
     },
     Backup {
@@ -245,11 +252,19 @@ impl EzspAdapter {
         .await
     }
 
-    /// zigbee-herdsman `permitJoin`: transient well-known key + join policy, then permit joining
-    /// on the coordinator and all routers.
-    pub async fn permit_join(&self, seconds: u8) -> Result<()> {
-        self.request(|reply| Request::PermitJoin { seconds, reply })
-            .await?;
+    /// zigbee-herdsman `permitJoin`: transient well-known key + join policy, then (for the whole
+    /// network) permit joining on the coordinator and all routers.
+    pub async fn permit_join(&self, seconds: u8, scope: JoinScope) -> Result<()> {
+        let coordinator = scope == JoinScope::Network;
+        self.request(|reply| Request::PermitJoin {
+            seconds,
+            coordinator,
+            reply,
+        })
+        .await?;
+        if !coordinator {
+            return Ok(());
+        }
         let payload = zdo::mgmt_permit_join_req(self.next_zdo_seq(), seconds);
         if let Err(e) = self
             .send_zdo_broadcast(
@@ -330,8 +345,28 @@ impl Adapter for EzspAdapter {
         ))
     }
 
-    fn permit_join(&self, seconds: u8) -> BoxFuture<'_, Result<()>> {
-        Box::pin(EzspAdapter::permit_join(self, seconds))
+    fn permit_join(&self, seconds: u8, scope: JoinScope) -> BoxFuture<'_, Result<()>> {
+        Box::pin(EzspAdapter::permit_join(self, seconds, scope))
+    }
+
+    /// The key goes into the transient key table (`ezspImportTransientKey`), hashed from the
+    /// install code unless it already is.
+    fn add_install_code(
+        &self,
+        ieee: Ieee,
+        key: Vec<u8>,
+        hashed: bool,
+    ) -> BoxFuture<'_, Result<()>> {
+        Box::pin(async move {
+            let key: [u8; 16] = if hashed {
+                key.try_into()
+                    .map_err(|k: Vec<u8>| anyhow!("a link key has 16 bytes, got {}", k.len()))?
+            } else {
+                crate::protocol::install_code::aes128_mmo_hash(&key)
+            };
+            self.request(|reply| Request::AddInstallCode { ieee, key, reply })
+                .await
+        })
     }
 
     fn backup(&self) -> BoxFuture<'_, Result<CoordinatorBackup>> {

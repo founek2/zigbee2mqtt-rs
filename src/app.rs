@@ -234,6 +234,10 @@ impl App {
             controller.spawn_event_loop(events);
         }
         controller.start_devices();
+        if controller.adapter().is_some() {
+            let c = controller.clone();
+            tokio::spawn(async move { c.remove_unwelcome_devices().await });
+        }
         availability.start();
         tracing::info!(
             "Device definitions: {} indexed, scripts compiled for paired devices: {}",

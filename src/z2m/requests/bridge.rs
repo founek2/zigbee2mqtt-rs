@@ -1,5 +1,5 @@
-//! Requests about the bridge itself: `permit_join`, `health_check`, `options`, `restart`,
-//! `backup`, `networkmap`, `coordinator_check`.
+//! Requests about the bridge itself: `permit_join`, `install_code/add`, `health_check`,
+//! `options`, `restart`, `backup`, `networkmap`, `coordinator_check`.
 
 use anyhow::Result;
 use serde::Deserialize;
@@ -16,6 +16,14 @@ const LIVE_SETTINGS: &[&str] = &["advanced.log_level", "advanced.last_seen"];
 #[derive(Deserialize)]
 struct PermitJoin {
     time: Loose<u64>,
+    /// joining through this router only
+    #[serde(default)]
+    device: Option<Loose<String>>,
+}
+
+#[derive(Deserialize)]
+struct InstallCode {
+    value: String,
 }
 
 #[derive(Deserialize)]
@@ -36,9 +44,25 @@ impl Bridge {
         let c = &self.controller;
         match name {
             "permit_join" => {
-                let time = parse_or::<PermitJoin>(p, "time")?.time.0;
-                c.permit_join(time).await?;
-                Ok(json!({"time": time}))
+                let r: PermitJoin = parse_or(p, "time")?;
+                let time = r.time.0;
+                // `if (message.device)`: an empty name is no device
+                let device = match r.device.as_ref().map(|d| d.as_str().trim()) {
+                    Some(id) if !id.is_empty() => Some(c.resolve_device(id)?),
+                    _ => None,
+                };
+                c.permit_join(time, device.as_deref()).await?;
+                let mut response = json!({"time": time});
+                if let Some(dev) = device.as_deref().and_then(|ieee| c.device(ieee)) {
+                    response["device"] = json!(c.display_name(&dev));
+                }
+                Ok(response)
+            }
+            "install_code/add" => {
+                let InstallCode { value } = parse_or(p, "value")?;
+                c.add_install_code(&value).await?;
+                tracing::info!("Successfully added new install code");
+                Ok(json!({"value": value}))
             }
             "health_check" => Ok(json!({"healthy": true})),
             "options" => {
