@@ -1,6 +1,7 @@
 use serde_json::json;
 
 use super::*;
+use crate::devices::extends;
 
 #[test]
 fn electricity_meter_like_herdsman() {
@@ -137,4 +138,117 @@ fn skip_default_response_extend() {
     assert!(def.skip_default_response);
     let other = reg.find(Some("E21-N14A"), None).expect("E21-N14A");
     assert!(!other.skip_default_response);
+}
+
+/// The attributes `configure` reports, in order, with the divisor scaling each (if any).
+fn reported_attributes(configure: &[Action]) -> Vec<(String, Option<String>)> {
+    fn flat(a: &Action, out: &mut Vec<(String, Option<String>)>) {
+        match a {
+            Action::ForEachEndpoint { actions, .. } => actions.iter().for_each(|a| flat(a, out)),
+            Action::ScaledReporting {
+                divisor, action, ..
+            } => {
+                if let ZclAction::ConfigureReporting { attribute, .. } = &**action {
+                    out.push((attribute.clone(), Some(divisor.clone())));
+                }
+            }
+            Action::Zcl(ZclAction::ConfigureReporting { attribute, .. }) => {
+                out.push((attribute.clone(), None));
+            }
+            _ => {}
+        }
+    }
+    let mut out = vec![];
+    configure.iter().for_each(|a| flat(a, &mut out));
+    out
+}
+
+/// `m.electricityMeter({threePhase: true, powerFactor: true, apparentPower: true})`: herdsman's
+/// `configureLookup` order, power factor reported unscaled, phases B / C after the base
+/// property's exposes.
+#[test]
+fn electricity_meter_three_phase_like_herdsman() {
+    let ext = extends::electricity_meter(extends::MeterArgs {
+        configure_reporting: true,
+        three_phase: true,
+        power_factor: true,
+        apparent_power: true,
+        ..Default::default()
+    });
+    let scaled = |a: &str, d: &str| (a.to_string(), Some(d.to_string()));
+    assert_eq!(
+        reported_attributes(&ext.configure),
+        [
+            scaled("activePower", "acPowerDivisor"),
+            scaled("activePowerPhB", "acPowerDivisor"),
+            scaled("activePowerPhC", "acPowerDivisor"),
+            scaled("rmsCurrent", "acCurrentDivisor"),
+            scaled("rmsCurrentPhB", "acCurrentDivisor"),
+            scaled("rmsCurrentPhC", "acCurrentDivisor"),
+            ("powerFactor".to_string(), None),
+            scaled("apparentPower", "acPowerDivisor"),
+            scaled("rmsVoltage", "acVoltageDivisor"),
+            scaled("rmsVoltagePhB", "acVoltageDivisor"),
+            scaled("rmsVoltagePhC", "acVoltageDivisor"),
+            scaled("currentSummDelivered", "divisor"),
+        ]
+    );
+    let names: Vec<_> = ext.exposes.iter().filter_map(|e| e.name.clone()).collect();
+    assert_eq!(
+        names,
+        [
+            "power",
+            "voltage",
+            "power_factor",
+            "power_apparent",
+            "current",
+            "energy",
+            "power_phase_b",
+            "power_phase_c",
+            "voltage_phase_b",
+            "voltage_phase_c",
+            "current_phase_b",
+            "current_phase_c",
+        ]
+    );
+    assert!(ext.to_zigbee.iter().any(|t| t.keys == ["current_phase_c"]));
+}
+
+/// `electricalMeasurementType: "dc"` (msh.ina226): only the DC attributes of
+/// haElectricalMeasurement, each scaled by its own divisor.
+#[test]
+fn electricity_meter_dc_like_herdsman() {
+    let ext = extends::electricity_meter(extends::MeterArgs {
+        configure_reporting: true,
+        measurement_type: extends::MeasurementType::Dc,
+        disabled: vec!["energy".into()],
+        ..Default::default()
+    });
+    let scaled = |a: &str, d: &str| (a.to_string(), Some(d.to_string()));
+    assert_eq!(
+        reported_attributes(&ext.configure),
+        [
+            scaled("dcPower", "dcPowerDivisor"),
+            scaled("dcVoltage", "dcVoltageDivisor"),
+            scaled("dcCurrent", "dcCurrentDivisor"),
+        ]
+    );
+}
+
+/// `fz.electrical_measurement`: phases and phase power factors (converters/fromZigbee.ts).
+#[test]
+fn electrical_measurement_phases() {
+    let reg = registry();
+    let def = reg.find(Some("EM Mini"), None).expect("S4EM-001PXCEU16");
+    let dev = shelly_device("EM Mini", "0x8c65a3fffe000011");
+    let data = json!({"rmsVoltagePhB": 231, "activePowerPhC": 50, "powerFactorPhB": 97});
+    assert_eq!(
+        convert(
+            &reg,
+            &def,
+            &dev,
+            msg("haElectricalMeasurement", "attributeReport", data)
+        ),
+        json!({"voltage_phase_b": 231, "power_phase_c": 50, "power_factor_phase_b": 0.97})
+    );
 }

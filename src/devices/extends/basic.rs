@@ -5,14 +5,16 @@ use std::sync::Arc;
 use serde_json::json;
 
 use crate::devices::converters::{
-    cluster_command, fz_on_off, fz_power_on_behavior, read, tz_on_off, tz_power_on_behavior,
+    cluster_command, fz_lighting_ballast_configuration, fz_on_off, fz_power_on_behavior, read,
+    tz_ballast_config, tz_on_off, tz_power_on_behavior,
 };
 use crate::devices::exposes::{Expose, access, presets};
 use crate::devices::extends::{ReportingConfig, expose_endpoints, setup_reporting};
 use crate::devices::{
-    Action, DeviceField, Extend, Fields, Payload, SetImpl, SetResult, ToZigbee, ZclAction,
+    Action, ClusterSide, DeviceField, Extend, Fields, Payload, SetImpl, SetResult, ToZigbee,
+    ZclAction,
 };
-use crate::protocol::zcl::specific::gen_identify;
+use crate::protocol::zcl::specific::{gen_identify, gen_poll_ctrl};
 
 /// `m.onOff()`
 pub fn on_off(
@@ -104,6 +106,92 @@ pub fn quirk_checkin_interval(seconds: u64) -> Extend {
     )];
     Extend {
         configure,
+        ..Default::default()
+    }
+}
+
+/// `setupConfigureForReading(cluster, attributes)`: read them on every endpoint with the input
+/// cluster.
+pub(crate) fn configure_for_reading(cluster: &str, attributes: &[&str]) -> Action {
+    Action::ForEachEndpoint {
+        endpoints: crate::devices::EndpointSelector::InputCluster(cluster.into()),
+        actions: vec![read(cluster, attributes)],
+    }
+}
+
+/// `m.lightingBallast()`
+pub fn lighting_ballast() -> Extend {
+    let level = |name: &str, description: &str| {
+        Expose::numeric(name, access::ALL)
+            .with_value_min(1.into())
+            .with_value_max(254.into())
+            .with_description(description)
+    };
+    Extend {
+        from_zigbee: vec![fz_lighting_ballast_configuration()],
+        to_zigbee: vec![tz_ballast_config()],
+        exposes: vec![
+            level(
+                "ballast_minimum_level",
+                "Specifies the minimum light output of the ballast",
+            ),
+            level(
+                "ballast_maximum_level",
+                "Specifies the maximum light output of the ballast",
+            ),
+        ],
+        configure: vec![configure_for_reading(
+            "lightingBallastCfg",
+            &["minLevel", "maxLevel"],
+        )],
+        ..Default::default()
+    }
+}
+
+/// `m.quirkAddEndpointCluster({endpointID, inputClusters, outputClusters})`: records the
+/// clusters on the endpoint (nothing when it doesn't exist).
+pub fn quirk_add_endpoint_cluster(endpoint: u8, inputs: &[String], outputs: &[String]) -> Extend {
+    let attach = |clusters: &[String], side| {
+        clusters
+            .iter()
+            .map(move |c| Action::AttachCluster {
+                endpoint,
+                cluster: c.clone(),
+                side,
+            })
+            .collect::<Vec<_>>()
+    };
+    let mut configure = attach(inputs, ClusterSide::Input);
+    configure.extend(attach(outputs, ClusterSide::Output));
+    Extend {
+        configure,
+        ..Default::default()
+    }
+}
+
+/// `m.pollControl({longPollInterval, checkinInterval, endpointId})`: at configure and on every
+/// announce, `setLongPollInterval` then the check-in interval, failures only logged.
+pub fn poll_control(
+    long_poll_interval: u32,
+    checkin_interval: Option<u32>,
+    endpoint: u8,
+) -> Extend {
+    let mut actions = vec![cluster_command(gen_poll_ctrl::SetLongPollInterval {
+        new_long_poll_interval: long_poll_interval,
+    })];
+    if let Some(interval) = checkin_interval {
+        actions.push(Action::Zcl(ZclAction::write(
+            "genPollCtrl",
+            vec![("checkinInterval".into(), None, json!(interval))],
+        )));
+    }
+    let apply = Action::Optional(Box::new(Action::ForEachEndpoint {
+        endpoints: crate::devices::EndpointSelector::Ids(vec![endpoint]),
+        actions,
+    }));
+    Extend {
+        configure: vec![apply.clone()],
+        on_event: vec![crate::devices::EventHook::on_announce(vec![apply])],
         ..Default::default()
     }
 }

@@ -21,6 +21,7 @@ mod legrand;
 mod lidl;
 mod lights;
 mod lumi;
+mod modern_args;
 mod nous;
 mod philips;
 mod registry;

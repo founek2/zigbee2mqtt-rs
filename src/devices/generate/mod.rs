@@ -152,10 +152,7 @@ fn generate(d: &Device, kind: Gen, eps: &[&EndpointRecord]) -> Vec<Generated> {
         Gen::OnOffLight => on_off_light(d, eps),
         Gen::Meter => meter(eps),
         Gen::Illuminance if d.only_first(eps) => one("illuminance()".into()),
-        Gen::Illuminance => one(format!(
-            "// illuminance(#{{ endpoint_names: {} }}): endpoint names are not supported by zigbee2mqtt-rs yet",
-            rhai(&json!(names(eps)))
-        )),
+        Gen::Illuminance => one(call("illuminance", &d.endpoint_args(eps))),
         Gen::Occupancy => one(call("occupancy", &d.endpoint_args(eps))),
         Gen::IasZone => one(call(
             "ias_zone_alarm",

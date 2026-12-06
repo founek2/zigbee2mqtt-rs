@@ -156,6 +156,9 @@ pub struct NumericArgs {
     pub value_max: Option<Json>,
     pub value_step: Option<Json>,
     pub scale: Option<f64>,
+    /// A function `scale` (`scale(value, "from")`), used for reports instead of `scale`; for
+    /// read-only numerics (`m.illuminance()`'s `luxScale`).
+    pub scale_from: Option<fn(f64) -> f64>,
     pub precision: Option<u32>,
 }
 
@@ -174,15 +177,22 @@ pub fn numeric(a: AttributeArgs, n: NumericArgs) -> Extend {
     if let Some(v) = &n.value_step {
         e = e.with_value_step(v.clone());
     }
-    let (name, attribute, scale, precision) =
-        (a.name.clone(), a.attribute.clone(), n.scale, n.precision);
+    let (name, attribute, scale, scale_from, precision) = (
+        a.name.clone(),
+        a.attribute.clone(),
+        n.scale,
+        n.scale_from,
+        n.precision,
+    );
     let from_zigbee = vec![fz(
         &a.cluster,
         REPORT,
         vec![],
         Arc::new(move |msg, _| {
             let mut v = num(&msg.data, &attribute)?;
-            if let Some(s) = scale {
+            if let Some(f) = scale_from {
+                v = f(v);
+            } else if let Some(s) = scale {
                 v /= s;
             }
             if let Some(p) = precision {

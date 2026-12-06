@@ -12,11 +12,103 @@ use crate::devices::{
     Action, EndpointSelector, Extend, Fields, GetImpl, Payload, REPORT, Responder, ToZigbee,
 };
 
-/// `m.occupancy({reporting, reportingConfig, endpointNames})` (`pirConfig` / `ultrasonicConfig` /
-/// `contactConfig` are not ported). `None` reporting (herdsman `reporting: false`) still reads the
-/// occupancy at configure.
+/// What configure does with `occupancy`.
+#[derive(Clone, Copy, Debug)]
+pub enum OccupancyReporting {
+    /// `reporting: false`: nothing
+    Off,
+    /// `reportingConfig: false`: only a read
+    ReadOnly,
+    /// bind, configure reporting, read
+    Report(ReportingConfig),
+}
+
+/// A `pirConfig` setting of `m.occupancy()`: a config numeric of a `msOccupancySensing`
+/// attribute.
+struct PirSetting {
+    config: &'static str,
+    name: &'static str,
+    attribute: &'static str,
+    min: u16,
+    max: u16,
+    unit: Option<&'static str>,
+    description: &'static str,
+}
+
+const PIR_SETTINGS: [PirSetting; 3] = [
+    PirSetting {
+        config: "otu_delay",
+        name: "occupancy_timeout",
+        attribute: "pirOToUDelay",
+        min: 0,
+        max: 65534,
+        unit: Some("s"),
+        description: "Time in seconds before occupancy is cleared after the last detected movement.",
+    },
+    PirSetting {
+        config: "uto_delay",
+        name: "pir_uto_delay",
+        attribute: "pirUToODelay",
+        min: 0,
+        max: 65534,
+        unit: None,
+        description: "",
+    },
+    PirSetting {
+        config: "uto_threshold",
+        name: "pir_uto_threshold",
+        attribute: "pirUToOThreshold",
+        min: 1,
+        max: 254,
+        unit: None,
+        description: "",
+    },
+];
+
+/// `m.occupancy({pirConfig})`: a config numeric per setting (`settingsTemplate`).
+fn pir_settings(
+    pir_config: &[String],
+    endpoint_names: Option<&Vec<String>>,
+) -> Vec<(Extend, &'static str)> {
+    PIR_SETTINGS
+        .iter()
+        .filter(|s| pir_config.iter().any(|c| c == s.config))
+        .map(|s| {
+            let ext = super::numeric(
+                super::AttributeArgs {
+                    name: s.name.into(),
+                    cluster: CLUSTER.into(),
+                    attribute: s.attribute.into(),
+                    data_type: None,
+                    description: s.description.into(),
+                    access: access::ALL,
+                    reporting: None,
+                    entity_category: Some("config".into()),
+                    label: None,
+                    manufacturer_code: None,
+                    disable_default_response: false,
+                    endpoint_names: endpoint_names.cloned(),
+                    homeassistant: None,
+                },
+                super::NumericArgs {
+                    unit: s.unit.map(Into::into),
+                    value_min: Some(s.min.into()),
+                    value_max: Some(s.max.into()),
+                    ..Default::default()
+                },
+            );
+            (ext, s.attribute)
+        })
+        .collect()
+}
+
+const CLUSTER: &str = "msOccupancySensing";
+
+/// `m.occupancy({reporting, reportingConfig, pirConfig, endpointNames})` (`ultrasonicConfig` /
+/// `contactConfig` are not ported).
 pub fn occupancy(
-    reporting: Option<ReportingConfig>,
+    reporting: OccupancyReporting,
+    pir_config: &[String],
     endpoint_names: Option<Vec<String>>,
 ) -> Extend {
     let names = endpoint_names.clone();
@@ -95,24 +187,44 @@ pub fn occupancy(
         }))),
         ..Default::default()
     }];
-    // setupConfigureForReporting: reporting + read, or only the read (access STATE_GET)
-    let endpoints = match &endpoint_names {
-        Some(names) => EndpointSelector::Names(names.clone()),
-        None => EndpointSelector::InputCluster("msOccupancySensing".into()),
-    };
-    let actions = match reporting {
-        Some(cfg) => setup_reporting("msOccupancySensing", "occupancy", cfg, true),
-        None => vec![Action::Optional(Box::new(read(
-            "msOccupancySensing",
-            &["occupancy"],
-        )))],
-    };
-    Extend {
+    let mut ext = Extend {
         exposes,
         from_zigbee,
         to_zigbee,
         responders,
-        configure: vec![Action::ForEachEndpoint { endpoints, actions }],
         ..Default::default()
+    };
+    let endpoints = || match &endpoint_names {
+        Some(names) => EndpointSelector::Names(names.clone()),
+        None => EndpointSelector::InputCluster(CLUSTER.into()),
+    };
+    let mut reads = vec![];
+    for (settings, attribute) in pir_settings(pir_config, endpoint_names.as_ref()) {
+        ext.exposes.extend(settings.exposes);
+        ext.from_zigbee.extend(settings.from_zigbee);
+        ext.to_zigbee.extend(settings.to_zigbee);
+        reads.push(attribute);
     }
+    // setupConfigureForReading
+    if !reads.is_empty() {
+        ext.configure.push(Action::ForEachEndpoint {
+            endpoints: endpoints(),
+            actions: vec![read(CLUSTER, &reads)],
+        });
+    }
+    // setupConfigureForReporting: reporting + read, or only the read (access STATE_GET)
+    let actions = match reporting {
+        OccupancyReporting::Off => vec![],
+        OccupancyReporting::Report(cfg) => setup_reporting(CLUSTER, "occupancy", cfg, true),
+        OccupancyReporting::ReadOnly => {
+            vec![Action::Optional(Box::new(read(CLUSTER, &["occupancy"])))]
+        }
+    };
+    if !actions.is_empty() {
+        ext.configure.push(Action::ForEachEndpoint {
+            endpoints: endpoints(),
+            actions,
+        });
+    }
+    ext
 }

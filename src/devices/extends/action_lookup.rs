@@ -8,7 +8,7 @@ use serde_json::{Value as Json, json};
 use crate::devices::converters::fz;
 use crate::devices::exposes::{Expose, access};
 use crate::devices::utils::get_from_lookup_by_value;
-use crate::devices::{Extend, Payload, REPORT};
+use crate::devices::{Extend, MessageType, Payload, REPORT};
 
 pub struct ActionLookupArgs {
     /// `actionLookup`, in its order: `(action, attribute value)`
@@ -21,6 +21,8 @@ pub struct ActionLookupArgs {
     /// `buttonLookup`: `(button, endpoint ID)`, appended to the action
     pub button_lookup: Option<Vec<(String, Json)>>,
     pub extra_actions: Vec<String>,
+    /// `commands`: the message types converted (`attributeReport` / `readResponse` when empty)
+    pub commands: Vec<MessageType>,
 }
 
 /// `m.actionEnumLookup(args)`
@@ -43,11 +45,17 @@ pub fn action_enum_lookup(args: ActionLookupArgs) -> Extend {
         attribute,
         endpoint_names,
         button_lookup,
+        commands,
         ..
     } = args;
+    let types = if commands.is_empty() {
+        REPORT.to_vec()
+    } else {
+        commands
+    };
     let from_zigbee = fz(
         &cluster,
-        REPORT,
+        types,
         vec![],
         Arc::new(move |msg, meta| {
             let raw = msg.data.get(&attribute)?;

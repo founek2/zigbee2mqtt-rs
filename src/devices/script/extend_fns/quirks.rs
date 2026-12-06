@@ -5,7 +5,7 @@ use rhai::{Engine, Map};
 use crate::devices::Extend;
 use crate::devices::extends::{self};
 use crate::devices::script::RhaiResult;
-use crate::devices::script::convert::opt_u16;
+use crate::devices::script::convert::{opt_u8, opt_u16, strings};
 use crate::protocol::zcl;
 
 /// Power source, check-in interval and default response quirks.
@@ -24,6 +24,44 @@ pub(super) fn register_quirks(engine: &mut Engine) {
     engine.register_fn("quirk_checkin_interval", |t: &str| -> RhaiResult<Extend> {
         let secs = extends::reporting_time(t).ok_or_else(|| format!("unknown interval '{t}'"))?;
         Ok(extends::quirk_checkin_interval(secs.into()))
+    });
+    // m.quirkAddEndpointCluster({endpointID, inputClusters, outputClusters})
+    engine.register_fn(
+        "quirk_add_endpoint_cluster",
+        |m: Map| -> RhaiResult<Extend> {
+            let endpoint = opt_u8(&m, "endpoint_id")
+                .ok_or("quirk_add_endpoint_cluster: missing or invalid endpoint_id")?;
+            let list = |k: &str| m.get(k).map(strings).unwrap_or_default();
+            Ok(extends::quirk_add_endpoint_cluster(
+                endpoint,
+                &list("input_clusters"),
+                &list("output_clusters"),
+            ))
+        },
+    );
+    // m.pollControl({longPollInterval, checkinInterval, endpointId = 1})
+    engine.register_fn("poll_control", |m: Map| -> RhaiResult<Extend> {
+        let int = |k: &str| -> RhaiResult<Option<u32>> {
+            m.get(k)
+                .map(|v| {
+                    v.as_int()
+                        .ok()
+                        .and_then(|i| u32::try_from(i).ok())
+                        .ok_or_else(|| format!("poll_control: bad {k} '{v}'").into())
+                })
+                .transpose()
+        };
+        let long_poll =
+            int("long_poll_interval")?.ok_or("poll_control: missing long_poll_interval")?;
+        let endpoint = match m.get("endpoint_id") {
+            Some(_) => opt_u8(&m, "endpoint_id").ok_or("poll_control: invalid endpoint_id")?,
+            None => 1,
+        };
+        Ok(extends::poll_control(
+            long_poll,
+            int("checkin_interval")?,
+            endpoint,
+        ))
     });
 }
 

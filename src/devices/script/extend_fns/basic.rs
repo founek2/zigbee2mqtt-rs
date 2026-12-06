@@ -7,7 +7,7 @@ use crate::devices::exposes::access;
 use crate::devices::extends::{self, ReportingConfig};
 use crate::devices::script::RhaiResult;
 use crate::devices::script::ScriptExtend;
-use crate::devices::script::convert::{endpoint_map, endpoint_names, flag, strings};
+use crate::devices::script::convert::{endpoint_map, endpoint_names, flag, opt_u8, strings};
 use crate::devices::{Extend, converters};
 
 /// On / off, identify and binding.
@@ -31,7 +31,35 @@ pub(super) fn register_basic(engine: &mut Engine) {
                 },
             )?),
         };
-        extends::ias_zone_alarm(&zone_type, attrs, reporting).map_err(|e| e.to_string().into())
+        let manufacturer_zone_attributes = args
+            .get("manufacturer_zone_attributes")
+            .map(|a| {
+                a.clone()
+                    .into_typed_array::<Map>()
+                    .map_err(|_| "ias_zone_alarm: manufacturer_zone_attributes must be maps")?
+                    .iter()
+                    .map(manufacturer_zone_attribute)
+                    .collect::<RhaiResult<Vec<_>>>()
+            })
+            .transpose()?
+            .unwrap_or_default();
+        let endpoint_id = match args.get("endpoint_id") {
+            None => None,
+            Some(_) => {
+                Some(opt_u8(&args, "endpoint_id").ok_or("ias_zone_alarm: invalid endpoint_id")?)
+            }
+        };
+        extends::ias_zone_alarm(extends::IasZoneArgs {
+            zone_type,
+            zone_attributes: attrs,
+            zone_status_reporting: reporting,
+            description: args.get("description").map(ToString::to_string),
+            invert_alarm: flag(&args, "invert_alarm", false),
+            endpoint_id,
+            alarm_timeout: flag(&args, "alarm_timeout", false),
+            manufacturer_zone_attributes,
+        })
+        .map_err(|e| e.to_string().into())
     });
     // m.iasWarning({reversePayload, maxDuration: true | {min, max}})
     engine.register_fn("ias_warning", || extends::ias_warning(false, None));
@@ -87,6 +115,7 @@ pub(super) fn register_basic(engine: &mut Engine) {
         extends::identify(flag(&m, "is_sleepy", false), endpoint_names(&m))
     });
     engine.register_fn("bind_cluster", |c: &str| extends::bind_cluster(c));
+    engine.register_fn("lighting_ballast", extends::lighting_ballast);
     // m.bindCluster({cluster, clusterType, endpointNames}): binds on the named endpoints, else on
     // every endpoint with the cluster on that side
     engine.register_fn("bind_cluster", |m: Map| -> RhaiResult<Extend> {
@@ -131,38 +160,61 @@ pub(super) fn register_basic(engine: &mut Engine) {
         max: 3600,
         change: 5.0,
     };
-    engine.register_fn("illuminance", || {
-        extends::illuminance(Some(ILLUMINANCE_REPORTING), access::STATE_GET)
+    let illuminance = |reporting, access, endpoint_names, raw_lux| {
+        extends::illuminance(extends::IlluminanceArgs {
+            reporting,
+            access,
+            endpoint_names,
+            raw_lux,
+        })
+    };
+    engine.register_fn("illuminance", move || {
+        illuminance(Some(ILLUMINANCE_REPORTING), access::STATE_GET, None, false)
     });
-    engine.register_fn("illuminance", |m: Map| -> RhaiResult<Extend> {
+    // `scale: "raw"`: herdsman's `scale: (v) => v`, the attribute is in lux already
+    engine.register_fn("illuminance", move |m: Map| -> RhaiResult<Extend> {
         let reporting = match m.get("reporting") {
             Some(r) if r.is_map() => Some(reporting_config(Some(r), ILLUMINANCE_REPORTING)?),
             Some(r) if r.as_bool() == Ok(false) => None,
             _ => Some(ILLUMINANCE_REPORTING),
         };
-        let ext =
-            extends::illuminance(reporting, access_value(m.get("access"), access::STATE_GET)?);
+        let raw_lux = match m.get("scale").map(ToString::to_string).as_deref() {
+            None => false,
+            Some("raw") => true,
+            Some(s) => return Err(format!("illuminance: unknown scale '{s}'").into()),
+        };
+        let access = access_value(m.get("access"), access::STATE_GET)?;
+        let ext = illuminance(reporting, access, endpoint_names(&m), raw_lux);
         Ok(super::attributes::with_value_range(ext, &m))
     });
-    // m.occupancy({reporting, reportingConfig, endpointNames})
+    // m.occupancy({reporting, reportingConfig, pirConfig, endpointNames})
     const OCCUPANCY_REPORTING: ReportingConfig = ReportingConfig {
         min: 0,
         max: 3600,
         change: 0.0,
     };
     engine.register_fn("occupancy", || {
-        extends::occupancy(Some(OCCUPANCY_REPORTING), None)
+        extends::occupancy(
+            extends::OccupancyReporting::Report(OCCUPANCY_REPORTING),
+            &[],
+            None,
+        )
     });
     engine.register_fn("occupancy", |m: Map| -> RhaiResult<Extend> {
-        let reporting = if flag(&m, "reporting", true) {
-            Some(reporting_config(
-                m.get("reporting_config"),
-                OCCUPANCY_REPORTING,
-            )?)
+        let config = m.get("reporting_config");
+        let reporting = if !flag(&m, "reporting", true) {
+            extends::OccupancyReporting::Off
+        } else if config.is_some_and(|c| c.as_bool() == Ok(false)) {
+            extends::OccupancyReporting::ReadOnly
         } else {
-            None
+            extends::OccupancyReporting::Report(reporting_config(config, OCCUPANCY_REPORTING)?)
         };
-        Ok(extends::occupancy(reporting, endpoint_names(&m)))
+        let pir_config = m.get("pir_config").map(strings).unwrap_or_default();
+        Ok(extends::occupancy(
+            reporting,
+            &pir_config,
+            endpoint_names(&m),
+        ))
     });
 }
 
@@ -201,4 +253,28 @@ pub(super) fn register_battery_helpers(engine: &mut Engine) {
             converters::battery_voltage_to_percentage(v, min as f64, max as f64)
         },
     );
+}
+
+/// A `manufacturer_zone_attributes` entry: `#{ name, bit, value_on, value_off, description,
+/// entity_category }`.
+fn manufacturer_zone_attribute(m: &Map) -> RhaiResult<extends::ManufacturerZoneAttribute> {
+    let text = |k: &str| m.get(k).map(ToString::to_string);
+    let value = |k: &str| {
+        m.get(k)
+            .map(crate::devices::script::convert::to_json)
+            .ok_or_else(|| format!("manufacturer_zone_attributes: missing '{k}'"))
+    };
+    Ok(extends::ManufacturerZoneAttribute {
+        name: text("name").ok_or("manufacturer_zone_attributes: missing 'name'")?,
+        bit: m
+            .get("bit")
+            .and_then(|b| b.as_int().ok())
+            .and_then(|b| u32::try_from(b).ok())
+            .filter(|b| *b < 16)
+            .ok_or("manufacturer_zone_attributes: invalid 'bit'")?,
+        value_on: value("value_on")?,
+        value_off: value("value_off")?,
+        description: text("description").unwrap_or_default(),
+        entity_category: text("entity_category"),
+    })
 }

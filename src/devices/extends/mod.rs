@@ -17,8 +17,8 @@ mod warning;
 pub use action_lookup::{ActionLookupArgs, action_enum_lookup};
 pub use attribute::{AttributeArgs, NumericArgs, binary, enum_lookup, numeric};
 pub use basic::{
-    bind_cluster, force_power_source, identify, on_off, quirk_checkin_interval,
-    set_power_source_when_unknown,
+    bind_cluster, force_power_source, identify, lighting_ballast, on_off, poll_control,
+    quirk_add_endpoint_cluster, quirk_checkin_interval, set_power_source_when_unknown,
 };
 pub use battery::{BatteryArgs, battery};
 pub use commands::{
@@ -30,12 +30,13 @@ pub use cover::{
     CoverMeta, WindowCoveringArgs, cover_position_set, cover_position_tilt, fz_cover_position_tilt,
     invert_cover, tz_cover_mode, tz_cover_position_tilt, tz_cover_state, window_covering,
 };
-pub use ias::ias_zone_alarm;
+pub use ias::{IasZoneArgs, ManufacturerZoneAttribute, ias_zone_alarm};
 pub use measurement::{
-    MEASUREMENT_REPORTING, PRESSURE_REPORTING, humidity, illuminance, pressure, temperature,
+    IlluminanceArgs, MEASUREMENT_REPORTING, PRESSURE_REPORTING, humidity, illuminance, pressure,
+    temperature,
 };
-pub use metering::{ForcedReporting, MeterArgs, MeterCluster, electricity_meter};
-pub use occupancy::occupancy;
+pub use metering::{ForcedReporting, MeasurementType, MeterArgs, MeterCluster, electricity_meter};
+pub use occupancy::{OccupancyReporting, occupancy};
 pub use thermostat::{
     Range, ThermostatArgs, ThermostatPart, custom_local_temperature_calibration_range, thermostat,
 };

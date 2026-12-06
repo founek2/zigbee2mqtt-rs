@@ -57,6 +57,18 @@ pub struct ThermostatArgs {
     /// `piHeatingDemand` with the expose access (`values`) and `dontMapPIHeatingDemand`
     pub pi_heating_demand: Option<(ThermostatPart, Option<i64>, bool)>,
     pub ctrl_seqe_of_oper: Option<(ThermostatPart, Vec<String>)>,
+    /// `endpoint`: the climate expose's endpoint name; configure covers only that endpoint.
+    pub endpoint: Option<String>,
+}
+
+impl ThermostatArgs {
+    /// `endpointNames` of herdsman's `setupConfigureFor*`, or every endpoint with the cluster.
+    fn endpoints(&self, cluster: &str) -> EndpointSelector {
+        match &self.endpoint {
+            Some(name) => EndpointSelector::Names(vec![name.clone()]),
+            None => EndpointSelector::InputCluster(cluster.into()),
+        }
+    }
 }
 
 /// `m.customLocalTemperatureCalibrationRange({min, max})`: redefines the calibration attribute
@@ -73,9 +85,14 @@ pub fn custom_local_temperature_calibration_range() -> Extend {
     }
 }
 
-/// `setupConfigureForReporting(hvacThermostat, attribute, {config, access})` on every endpoint
-/// with the cluster: bind + reporting when there is a config, a read when the access has GET.
-fn reporting(attribute: &str, config: Option<ReportingConfig>, access: i64) -> Option<Action> {
+/// `setupConfigureForReporting(hvacThermostat, attribute, {config, access, endpointNames})`:
+/// bind + reporting when there is a config, a read when the access has GET.
+fn reporting(
+    endpoints: EndpointSelector,
+    attribute: &str,
+    config: Option<ReportingConfig>,
+    access: i64,
+) -> Option<Action> {
     let read_back = access & access::GET != 0;
     if config.is_none() && !read_back {
         return None;
@@ -84,14 +101,12 @@ fn reporting(attribute: &str, config: Option<ReportingConfig>, access: i64) -> O
         Some(cfg) => super::setup_reporting(CLUSTER, attribute, cfg, read_back),
         None => vec![Action::Optional(Box::new(read(CLUSTER, &[attribute])))],
     };
-    Some(Action::ForEachEndpoint {
-        endpoints: EndpointSelector::InputCluster(CLUSTER.into()),
-        actions,
-    })
+    Some(Action::ForEachEndpoint { endpoints, actions })
 }
 
 /// The converter and reporting of one part, unless skipped.
 fn part(
+    args: &ThermostatArgs,
     p: &ThermostatPart,
     tz: ToZigbee,
     attribute: &str,
@@ -105,6 +120,7 @@ fn part(
     if !p.configure_skip {
         let config = p.reporting.unwrap_or(default_reporting);
         out.configure.extend(reporting(
+            args.endpoints(CLUSTER),
             attribute,
             config,
             p.access.unwrap_or(default_access),
@@ -124,7 +140,7 @@ fn local_temperature(args: &ThermostatArgs, out: &mut Extend) {
     }
     if !lt.configure_skip {
         out.configure.push(Action::ForEachEndpoint {
-            endpoints: EndpointSelector::InputCluster(CLUSTER.into()),
+            endpoints: args.endpoints(CLUSTER),
             actions: vec![Action::Zcl(ZclAction::Bind {
                 endpoint: None,
                 cluster: CLUSTER.into(),
@@ -132,8 +148,12 @@ fn local_temperature(args: &ThermostatArgs, out: &mut Extend) {
         });
         let config = lt.reporting.unwrap_or(Some(CHANGE_10));
         let read_access = lt.access.unwrap_or(access::STATE_GET);
-        out.configure
-            .extend(reporting("localTemp", config, read_access));
+        out.configure.extend(reporting(
+            args.endpoints(CLUSTER),
+            "localTemp",
+            config,
+            read_access,
+        ));
     }
 }
 
@@ -147,11 +167,12 @@ struct ClimateEnum<'a> {
 }
 
 impl ClimateEnum<'_> {
-    fn apply(self, climate: Expose, out: &mut Extend) -> Expose {
+    fn apply(self, args: &ThermostatArgs, climate: Expose, out: &mut Extend) -> Expose {
         let Some((p, values)) = self.values else {
             return climate;
         };
         part(
+            args,
             p,
             (self.tz)(),
             self.attribute,
@@ -178,6 +199,7 @@ pub fn thermostat(args: &ThermostatArgs) -> anyhow::Result<Extend> {
         }
         let tz = t::tz_local_temperature_calibration();
         part(
+            args,
             p,
             tz,
             "localTemperatureCalibration",
@@ -193,6 +215,7 @@ pub fn thermostat(args: &ThermostatArgs) -> anyhow::Result<Extend> {
         climate = climate.with_setpoint(setpoint.key(), r.min, r.max, r.step, access::ALL);
         let tz = t::tz_setpoint(setpoint);
         part(
+            args,
             p,
             tz,
             attribute,
@@ -214,25 +237,26 @@ pub fn thermostat(args: &ThermostatArgs) -> anyhow::Result<Extend> {
         t::tz_system_mode,
         &args.system_mode,
     )
-    .apply(climate, &mut out);
+    .apply(args, climate, &mut out);
     climate = enums(
         "running_state",
         "runningState",
         t::tz_running_state,
         &args.running_state,
     )
-    .apply(climate, &mut out);
+    .apply(args, climate, &mut out);
     climate = enums(
         "running_mode",
         "runningMode",
         t::tz_running_mode,
         &args.running_mode,
     )
-    .apply(climate, &mut out);
+    .apply(args, climate, &mut out);
     if let Some((p, expose_access, _)) = &args.pi_heating_demand {
         climate = climate.with_pi_demand("heating", expose_access.unwrap_or(access::STATE));
         let tz = t::tz_pi_heating_demand();
         part(
+            args,
             p,
             tz,
             "pIHeatingDemand",
@@ -250,7 +274,10 @@ pub fn thermostat(args: &ThermostatArgs) -> anyhow::Result<Extend> {
             &args.ctrl_seqe_of_oper,
         )
     }
-    .apply(climate, &mut out);
+    .apply(args, climate, &mut out);
+    if let Some(endpoint) = &args.endpoint {
+        climate = climate.with_endpoint(endpoint);
+    }
     out.exposes.insert(0, climate);
     Ok(out)
 }

@@ -489,6 +489,21 @@ ATTRIBUTE_ARGS = {"name": ("name", q), "cluster": ("cluster", lambda v: q(str(v)
                   "label": ("label", q), "zigbeeCommandOptions": ("manufacturer_code", manufacturer_value),
                   "reporting": ("reporting", reporting_value), "endpointName": ("endpoint_name", q),
                   "endpointNames": ("endpoint_names", PLAIN)}
+def manufacturer_zone_attributes(v):
+    keys = {"name": "name", "bit": "bit", "valueOn": "value_on", "valueOff": "value_off",
+            "description": "description", "entityCategory": "entity_category"}
+    if not isinstance(v, list) or any(not isinstance(a, dict) or set(a) - set(keys) for a in v):
+        raise Unsupported(f"iasZoneAlarm manufacturerZoneAttributes {str(v)[:60]}")
+    return "[" + ", ".join("#{ " + ", ".join(f"{keys[k]}: {json.dumps(x)}" for k, x in a.items()) + " }" for a in v) + "]"
+
+
+def illuminance_scale(v):
+    """`scale: (v) => v` (the attribute is lux already) → `scale: "raw"`."""
+    if isinstance(v, dict) and re.fullmatch(r"\((\w+)\)\s*=>\s*\1", v.get("fn", "").strip()):
+        return q("raw")
+    raise Unsupported(f"m.illuminance scale {str(v)[:60]}")
+
+
 EXTEND_ARGS = {
     "m.numeric": ("numeric", {**ATTRIBUTE_ARGS, "valueMin": ("value_min", PLAIN), "valueMax": ("value_max", PLAIN),
                               "valueStep": ("value_step", PLAIN), "unit": ("unit", q), "scale": ("scale", PLAIN),
@@ -508,9 +523,14 @@ EXTEND_ARGS = {
     "m.humidity": ("humidity", {"reporting": ("reporting", reporting_value), "valueMin": ("value_min", PLAIN),
                                 "valueMax": ("value_max", PLAIN)}),
     "m.pressure": ("pressure", {"reporting": ("reporting", reporting_value)}),
-    "m.illuminance": ("illuminance", {"reporting": ("reporting", reporting_value), "access": ("access", access_value)}),
+    "m.illuminance": ("illuminance", {"reporting": ("reporting", reporting_value), "access": ("access", access_value),
+                                      "endpointNames": ("endpoint_names", PLAIN), "scale": ("scale", illuminance_scale)}),
     "m.iasZoneAlarm": ("ias_zone_alarm", {"zoneType": ("zone_type", q), "zoneAttributes": ("zone_attributes", PLAIN),
-                                          "zoneStatusReporting": ("zone_status_reporting", zone_status_reporting)}),
+                                          "zoneStatusReporting": ("zone_status_reporting", zone_status_reporting),
+                                          "description": ("description", q), "invertAlarm": ("invert_alarm", PLAIN),
+                                          "alarmTimeout": ("alarm_timeout", PLAIN),
+                                          "endpointId": ("endpoint_id", lambda v: json.dumps(v) if isinstance(v, int) else (_ for _ in ()).throw(Unsupported(f"iasZoneAlarm endpointId {v!r}"))),
+                                          "manufacturerZoneAttributes": ("manufacturer_zone_attributes", manufacturer_zone_attributes)}),
     "m.commandsOnOff": ("commands_on_off", {"commands": ("commands", PLAIN), "bind": ("bind", PLAIN),
                                             "endpointNames": ("endpoint_names", PLAIN)}),
     "m.commandsLevelCtrl": ("commands_level_ctrl", {"commands": ("commands", PLAIN), "bind": ("bind", PLAIN),
@@ -521,14 +541,23 @@ EXTEND_ARGS = {
                                                               "endpointNames": ("endpoint_names", PLAIN)}),
     "m.commandsScenes": ("commands_scenes", {"commands": ("commands", PLAIN), "bind": ("bind", PLAIN),
                                              "endpointNames": ("endpoint_names", PLAIN)}),
-    "m.occupancy": ("occupancy", {"endpointNames": ("endpoint_names", PLAIN)}),
+    "m.quirkAddEndpointCluster": ("quirk_add_endpoint_cluster", {
+        "endpointID": ("endpoint_id", PLAIN), "inputClusters": ("input_clusters", PLAIN),
+        "outputClusters": ("output_clusters", PLAIN)}),
+    "m.pollControl": ("poll_control", {"longPollInterval": ("long_poll_interval", PLAIN),
+                                       "checkinInterval": ("checkin_interval", PLAIN),
+                                       "endpointId": ("endpoint_id", PLAIN)}),
+    "m.occupancy": ("occupancy", {"endpointNames": ("endpoint_names", PLAIN), "reporting": ("reporting", PLAIN),
+                                  "reportingConfig": ("reporting_config", reporting_value),
+                                  "pirConfig": ("pir_config", PLAIN)}),
     "m.bindCluster": ("bind_cluster", {"cluster": ("cluster", q), "clusterType": ("cluster_type", q),
                                        "endpointNames": ("endpoint_names", PLAIN)}),
     "m.actionEnumLookup": ("action_enum_lookup", {"cluster": ("cluster", q), "attribute": ("attribute", attribute_value),
                                                   "actionLookup": ("action_lookup", lookup_value),
                                                   "endpointNames": ("endpoint_names", PLAIN),
                                                   "buttonLookup": ("button_lookup", lookup_value),
-                                                  "extraActions": ("extra_actions", PLAIN)}),
+                                                  "extraActions": ("extra_actions", PLAIN),
+                                                  "commands": ("commands", PLAIN)}),
 }
 
 
@@ -581,6 +610,11 @@ EXTEND_ARGS["m.electricityMeter"] = ("electricity_meter", {
     "power": ("power", meter_power),
     **{k: (k, meter_part) for k in ("voltage", "current", "energy")},
     "acFrequency": ("ac_frequency", meter_part), "producedEnergy": ("produced_energy", meter_part),
+    "powerFactor": ("power_factor", meter_part), "apparentPower": ("apparent_power", meter_part),
+    "threePhase": ("three_phase", PLAIN),
+    "electricalMeasurementType": ("electrical_measurement_type",
+                                  lambda v: q(v) if v in ("ac", "dc", "both") else (_ for _ in ()).throw(Unsupported(f"electricityMeter type {v}"))),
+    "type": (None, lambda v: None if v == "electricity" else (_ for _ in ()).throw(Unsupported(f"electricityMeter type {v}"))),
     "configureReporting": ("configure_reporting", PLAIN), "endpointNames": ("endpoint_names", PLAIN)})
 
 
@@ -631,6 +665,9 @@ def m_thermostat(args):
 
     out = []
     for k, v in args[0].items():
+        if k == "endpoint" and isinstance(v, str):
+            out.append(f"endpoint: {q(v)}")
+            continue
         if k not in THERMOSTAT_PARTS:
             raise Unsupported(f"m.thermostat {k}")
         out.append(f"{THERMOSTAT_PARTS[k]}: {part(k, v)}")
@@ -648,6 +685,9 @@ def generic_extend(name, args):
         if k not in table:
             raise Unsupported(f"{name} {k}")
         key, conv = table[k]
+        if key is None:  # a value that is the default: validated, then left out
+            conv(v)
+            continue
         # {manufacturerCode, disableDefaultResponse} (lib/lumi.ts manufacturerOptions.lumi)
         if k == "zigbeeCommandOptions" and isinstance(v, dict) and v.get("disableDefaultResponse") is True:
             v = {x: y for x, y in v.items() if x != "disableDefaultResponse"}
@@ -986,6 +1026,8 @@ def known_extend(e):
         parts = (["is_sleepy: true"] if a.get("isSleepy") else []) + (
             [f"endpoint_names: {json.dumps(a['endpointNames'])}"] if a.get("endpointNames") else [])
         return ["identify(#{ " + ", ".join(parts) + " })" if parts else "identify()"]
+    if n == "m.lightingBallast" and not args:
+        return ["lighting_ballast()"]
     if n == "m.forcePowerSource":
         return [f"force_power_source({q(args[0]['powerSource'])})"]
     if n == "m.onOff":

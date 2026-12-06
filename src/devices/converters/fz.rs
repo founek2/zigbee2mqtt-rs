@@ -66,11 +66,21 @@ pub fn fz_electrical_measurement() -> FromZigbee {
 pub fn electrical_measurement(msg: &ZclMessage, meta: &Meta) -> Option<Payload> {
     const LOOKUP: &[(&str, &str, &str)] = &[
         ("activePower", "power", "acPower"),
+        ("activePowerPhB", "power_phase_b", "acPower"),
+        ("activePowerPhC", "power_phase_c", "acPower"),
         ("apparentPower", "power_apparent", "acPower"),
+        ("apparentPowerPhB", "power_apparent_phase_b", "acPower"),
+        ("apparentPowerPhC", "power_apparent_phase_c", "acPower"),
         ("reactivePower", "power_reactive", "acPower"),
+        ("reactivePowerPhB", "power_reactive_phase_b", "acPower"),
+        ("reactivePowerPhC", "power_reactive_phase_c", "acPower"),
         ("rmsCurrent", "current", "acCurrent"),
+        ("rmsCurrentPhB", "current_phase_b", "acCurrent"),
+        ("rmsCurrentPhC", "current_phase_c", "acCurrent"),
         ("neutralCurrent", "current_neutral", "acCurrent"),
         ("rmsVoltage", "voltage", "acVoltage"),
+        ("rmsVoltagePhB", "voltage_phase_b", "acVoltage"),
+        ("rmsVoltagePhC", "voltage_phase_c", "acVoltage"),
         ("acFrequency", "ac_frequency", "acFrequency"),
         ("dcPower", "power", "dcPower"),
         ("dcCurrent", "current", "dcCurrent"),
@@ -100,11 +110,17 @@ pub fn electrical_measurement(msg: &ZclMessage, meta: &Meta) -> Option<Payload> 
             p.insert(meta.postfix(name, msg), number_json(v * factor(factor_key)));
         }
     }
-    if let Some(pf) = num(&msg.data, "powerFactor") {
-        p.insert(
-            meta.postfix("power_factor", msg),
-            number_json(crate::devices::precision_round(pf / 100.0, 2)),
-        );
+    for (key, name) in [
+        ("powerFactor", "power_factor"),
+        ("powerFactorPhB", "power_factor_phase_b"),
+        ("powerFactorPhC", "power_factor_phase_c"),
+    ] {
+        if let Some(pf) = num(&msg.data, key) {
+            p.insert(
+                meta.postfix(name, msg),
+                number_json(crate::devices::precision_round(pf / 100.0, 2)),
+            );
+        }
     }
     Some(p)
 }

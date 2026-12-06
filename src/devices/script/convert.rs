@@ -89,10 +89,14 @@ pub(crate) fn opt_u16(opts: &Map, key: &str) -> Option<u16> {
         .and_then(|v| u16::try_from(v).ok())
 }
 
-pub(crate) fn opt_endpoint(opts: &Map) -> Option<u8> {
-    opts.get("endpoint")
+pub(crate) fn opt_u8(opts: &Map, key: &str) -> Option<u8> {
+    opts.get(key)
         .and_then(|v| v.as_int().ok())
         .and_then(|v| u8::try_from(v).ok())
+}
+
+pub(crate) fn opt_endpoint(opts: &Map) -> Option<u8> {
+    opt_u8(opts, "endpoint")
 }
 
 pub(crate) fn attr_name(d: &Dynamic) -> String {

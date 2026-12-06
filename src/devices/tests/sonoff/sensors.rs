@@ -345,14 +345,12 @@ fn sonoff_occupancy_and_no_occupancy_since() {
         ),
         json!({"illumination": "bright"})
     );
-    // reporting: false (SNZB-06P) still reads the occupancy at configure
+    // `m.occupancy({reporting: false})` (SNZB-06P): `if (reporting)` adds no configure step
     let def = reg.find(Some("SNZB-06P"), None).expect("SNZB-06P");
-    assert!(
-        flat_configure(&def).contains(&Action::Optional(Box::new(native_read(
-            "msOccupancySensing",
-            &["occupancy"]
-        ))))
-    );
+    assert!(!flat_configure(&def).iter().any(|a| matches!(
+        a,
+        Action::Optional(inner) if **inner == native_read("msOccupancySensing", &["occupancy"])
+    )));
 }
 
 #[test]

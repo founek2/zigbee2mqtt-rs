@@ -3,39 +3,11 @@
 use super::{Expose, Json, access};
 use serde_json::json;
 
+mod electrical;
+pub use electrical::*;
+
 pub fn switch() -> Expose {
     Expose::switch("On/off state of the switch")
-}
-pub fn power() -> Expose {
-    Expose::numeric("power", access::STATE)
-        .with_unit("W")
-        .with_description("Instantaneous measured power")
-}
-pub fn energy() -> Expose {
-    Expose::numeric("energy", access::STATE)
-        .with_unit("kWh")
-        .with_description("Sum of consumed energy")
-}
-pub fn voltage() -> Expose {
-    Expose::numeric("voltage", access::STATE)
-        .with_unit("V")
-        .with_description("Measured electrical potential value")
-}
-pub fn current() -> Expose {
-    Expose::numeric("current", access::STATE)
-        .with_unit("A")
-        .with_description("Instantaneous measured electrical current")
-}
-pub fn ac_frequency() -> Expose {
-    Expose::numeric("ac_frequency", access::STATE)
-        .with_label("AC frequency")
-        .with_unit("Hz")
-        .with_description("Measured electrical AC frequency")
-}
-pub fn produced_energy() -> Expose {
-    Expose::numeric("produced_energy", access::STATE)
-        .with_unit("kWh")
-        .with_description("Sum of produced energy")
 }
 pub fn device_temperature() -> Expose {
     Expose::numeric("device_temperature", access::STATE)
@@ -411,15 +383,6 @@ pub fn co2() -> Expose {
         .with_label("CO2")
         .with_unit("ppm")
         .with_description("The measured CO2 (carbon dioxide) value")
-}
-pub fn power_factor() -> Expose {
-    Expose::numeric("power_factor", access::STATE)
-        .with_description("Instantaneous measured power factor")
-}
-pub fn energy_produced() -> Expose {
-    Expose::numeric("energy_produced", access::STATE)
-        .with_unit("kWh")
-        .with_description("Sum of produced energy")
 }
 
 /// `options.invert_cover()`

@@ -88,6 +88,7 @@ pub(crate) fn attribute_extend(kind: &str, m: &Map) -> RhaiResult<Extend> {
                     .get("precision")
                     .and_then(|v| v.as_int().ok())
                     .map(|p| p.clamp(0, 10) as u32),
+                scale_from: None,
             };
             let mut ext = extends::numeric(attribute_args(m, access::ALL)?, n);
             // `fzConvert` replaces the converter
@@ -130,6 +131,14 @@ pub(crate) fn action_enum_lookup(m: &Map) -> RhaiResult<Extend> {
             None => None,
         },
         extra_actions: m.get("extra_actions").map(strings).unwrap_or_default(),
+        commands: m
+            .get("commands")
+            .map(strings)
+            .unwrap_or_default()
+            .iter()
+            .map(|c| c.parse::<crate::devices::MessageType>())
+            .collect::<Result<_, _>>()
+            .map_err(|e| e.to_string())?,
     }))
 }
 

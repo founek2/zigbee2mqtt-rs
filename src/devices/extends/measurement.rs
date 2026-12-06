@@ -102,16 +102,35 @@ pub const MEASUREMENT_REPORTING: ReportingConfig = ReportingConfig {
     change: 100.0,
 };
 
-/// `m.illuminance({reporting, access})`: lux from the logarithmic `measuredValue` (herdsman `luxScale`),
-/// plus `illuminance_raw` when the device option is set.
-pub fn illuminance(reporting: Option<ReportingConfig>, access: i64) -> Extend {
+/// `m.illuminance(args)`
+#[derive(Clone, Debug)]
+pub struct IlluminanceArgs {
+    pub reporting: Option<ReportingConfig>,
+    pub access: i64,
+    pub endpoint_names: Option<Vec<String>>,
+    /// `scale: (v) => v`: the attribute is lux already; otherwise herdsman's `luxScale`
+    pub raw_lux: bool,
+}
+
+/// herdsman `luxScale(value, "from")`: lux from the logarithmic `measuredValue`.
+fn lux_scale(v: f64) -> f64 {
+    if v == 0.0 {
+        0.0
+    } else {
+        10f64.powf((v - 1.0) / 10000.0)
+    }
+}
+
+/// `m.illuminance(args)`: a numeric of `measuredValue` in lux, plus `illuminance_raw` when the
+/// device option is set.
+pub fn illuminance(args: IlluminanceArgs) -> Extend {
     use std::sync::Arc;
 
     use serde_json::json;
 
     use crate::devices::converters::fz;
     use crate::devices::exposes::Expose;
-    use crate::devices::{Fields, Payload, REPORT, number_json};
+    use crate::devices::{Fields, Payload, REPORT};
 
     let mut ext = numeric(
         AttributeArgs {
@@ -120,56 +139,38 @@ pub fn illuminance(reporting: Option<ReportingConfig>, access: i64) -> Extend {
             attribute: "measuredValue".into(),
             data_type: None,
             description: "Measured illuminance. 0 = too low to be measured".into(),
-            access,
-            reporting,
+            access: args.access,
+            reporting: args.reporting,
             entity_category: None,
             label: None,
             manufacturer_code: None,
             disable_default_response: false,
-            endpoint_names: None,
+            endpoint_names: args.endpoint_names,
             homeassistant: None,
         },
         NumericArgs {
             unit: Some("lx".into()),
+            scale_from: Some(if args.raw_lux { |v| v } else { lux_scale }),
             ..Default::default()
         },
     );
-    ext.from_zigbee = vec![
-        fz(
-            "msIlluminanceMeasurement",
-            REPORT,
-            vec![],
-            Arc::new(|msg, _| {
-                let v = msg.data.get("measuredValue")?.as_f64()?;
-                let lux = if v == 0.0 {
-                    0.0
-                } else {
-                    10f64.powf((v - 1.0) / 10000.0)
-                };
-                Some(Payload::from_iter([(
-                    "illuminance".to_string(),
-                    number_json(lux),
-                )]))
-            }),
-        ),
-        fz(
-            "msIlluminanceMeasurement",
-            REPORT,
-            vec![
-                Expose::binary("illuminance_raw", access::SET, json!(true), json!(false))
-                    .with_description("Expose the raw illuminance value."),
-            ],
-            Arc::new(|msg, meta| {
-                if meta.options.get_bool("illuminance_raw") != Some(true) {
-                    return None;
-                }
-                Some(Payload::from_iter([(
-                    "illuminance_raw".to_string(),
-                    msg.data.get("measuredValue")?.clone(),
-                )]))
-            }),
-        ),
-    ];
+    ext.from_zigbee.push(fz(
+        "msIlluminanceMeasurement",
+        REPORT,
+        vec![
+            Expose::binary("illuminance_raw", access::SET, json!(true), json!(false))
+                .with_description("Expose the raw illuminance value."),
+        ],
+        Arc::new(|msg, meta| {
+            if meta.options.get_bool("illuminance_raw") != Some(true) {
+                return None;
+            }
+            Some(Payload::from_iter([(
+                "illuminance_raw".to_string(),
+                msg.data.get("measuredValue")?.clone(),
+            )]))
+        }),
+    ));
     ext.dynamic_exposes.push(Arc::new(|_, options| {
         if options.get_bool("illuminance_raw") == Some(true) {
             vec![

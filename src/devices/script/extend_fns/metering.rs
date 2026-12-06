@@ -8,13 +8,15 @@ use crate::devices::script::RhaiResult;
 use crate::devices::script::convert::{endpoint_names, flag, opt_f64, strings};
 
 /// The properties `electricity_meter(#{..})` takes per-property settings for.
-const METER_PROPERTIES: [&str; 6] = [
+const METER_PROPERTIES: [&str; 8] = [
     "power",
     "voltage",
     "current",
     "energy",
     "ac_frequency",
     "produced_energy",
+    "power_factor",
+    "apparent_power",
 ];
 
 /// `m.electricityMeter()`.
@@ -81,18 +83,26 @@ fn meter_args(m: &Map) -> RhaiResult<extends::MeterArgs> {
     let power_from_metering = forced(m, "power")
         .and_then(|p| p.get("cluster").map(ToString::to_string))
         .is_some_and(|c| c == "metering");
+    let measurement_type = match m.get("electrical_measurement_type") {
+        Some(t) => t.to_string().parse()?,
+        None => extends::MeasurementType::Ac,
+    };
+    let custom = |k: &str| m.get(k).and_then(|e| e.clone().try_cast::<Extend>());
     Ok(extends::MeterArgs {
         cluster,
+        measurement_type,
         produced_energy: enabled("produced_energy"),
         ac_frequency: enabled("ac_frequency"),
+        power_factor: enabled("power_factor"),
+        apparent_power: enabled("apparent_power"),
+        three_phase: flag(m, "three_phase", false),
         configure_reporting: flag(m, "configure_reporting", true),
         endpoint_names: endpoint_names(m),
         forced: forced_reporting,
         scales,
         power_from_metering,
-        electrical_measurement: m
-            .get("fz_electrical_measurement")
-            .and_then(|e| e.clone().try_cast::<Extend>()),
+        electrical_measurement: custom("fz_electrical_measurement"),
+        metering: custom("fz_metering"),
         disabled: METER_PROPERTIES[..4]
             .iter()
             .filter(|k| m.get(**k).is_some_and(|v| v.as_bool() == Ok(false)))
