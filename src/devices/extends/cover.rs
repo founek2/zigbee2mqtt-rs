@@ -272,8 +272,8 @@ pub fn window_covering(args: &WindowCoveringArgs) -> Extend {
         to_zigbee,
         configure,
         flags: crate::devices::DefinitionFlags {
-            supports_enhanced_hue: false,
             cover_inverted: args.cover_inverted,
+            ..Default::default()
         },
         ..Default::default()
     }

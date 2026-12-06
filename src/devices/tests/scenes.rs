@@ -314,7 +314,7 @@ fn group_scenes_go_to_the_group_and_its_members() {
         endpoint: 1,
         flags: DefinitionFlags {
             supports_enhanced_hue: enhanced,
-            cover_inverted: false,
+            ..Default::default()
         },
     };
     let group = GroupMeta {
@@ -372,7 +372,7 @@ fn group_light_color_uses_enhanced_hue_only_when_all_members_support_it() {
         endpoint: 1,
         flags: DefinitionFlags {
             supports_enhanced_hue: enhanced,
-            cover_inverted: false,
+            ..Default::default()
         },
     };
     let command = |target: ConvertTarget| {

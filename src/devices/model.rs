@@ -482,6 +482,9 @@ pub struct DefinitionFlags {
     pub supports_enhanced_hue: bool,
     /// `meta.coverInverted`
     pub cover_inverted: bool,
+    /// `meta.omitOptionalLevelAndColorParams`: level / color commands without herdsman's
+    /// `optionalParams` (`optionsMask`, `optionsOverride`)
+    pub omit_optional_level_and_color_params: bool,
 }
 
 impl DefinitionFlags {
@@ -491,6 +494,8 @@ impl DefinitionFlags {
         Self {
             supports_enhanced_hue: self.supports_enhanced_hue || other.supports_enhanced_hue,
             cover_inverted: self.cover_inverted || other.cover_inverted,
+            omit_optional_level_and_color_params: self.omit_optional_level_and_color_params
+                || other.omit_optional_level_and_color_params,
         }
     }
 }

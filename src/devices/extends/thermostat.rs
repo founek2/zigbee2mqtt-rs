@@ -53,6 +53,7 @@ pub struct ThermostatArgs {
     pub setpoints: (ThermostatPart, Vec<(String, Range)>),
     pub system_mode: Option<(ThermostatPart, Vec<String>)>,
     pub running_state: Option<(ThermostatPart, Vec<String>)>,
+    pub running_mode: Option<(ThermostatPart, Vec<String>)>,
     /// `piHeatingDemand` with the expose access (`values`) and `dontMapPIHeatingDemand`
     pub pi_heating_demand: Option<(ThermostatPart, Option<i64>, bool)>,
     pub ctrl_seqe_of_oper: Option<(ThermostatPart, Vec<String>)>,
@@ -237,6 +238,13 @@ pub fn thermostat(args: &ThermostatArgs) -> anyhow::Result<Extend> {
         "runningState",
         t::tz_running_state,
         &args.running_state,
+    )
+    .apply(climate, &mut out);
+    climate = enums(
+        "running_mode",
+        "runningMode",
+        t::tz_running_mode,
+        &args.running_mode,
     )
     .apply(climate, &mut out);
     if let Some((p, expose_access, _)) = &args.pi_heating_demand {

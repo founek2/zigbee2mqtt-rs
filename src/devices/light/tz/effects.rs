@@ -31,9 +31,9 @@ pub(crate) fn effect_set(key: &str, value: &Json, meta: &SetMeta) -> Result<SetR
                 .filter(|v| !v.is_null())
                 .map_or(Ok(15.0), |t| utils::number(t, Some("transition")))?;
             let speed = (255.0 / t).round().clamp(1.0, 255.0);
-            hue_saturation_move("hue_move", &json!(speed))?
+            hue_saturation_move(meta.meta.flags, "hue_move", &json!(speed))?
         }
-        "stop_colorloop" => hue_saturation_move("hue_move", &json!("stop"))?,
+        "stop_colorloop" => hue_saturation_move(meta.meta.flags, "hue_move", &json!("stop"))?,
         _ => {
             let table: &[(&str, u8)] = &[
                 ("blink", 0),

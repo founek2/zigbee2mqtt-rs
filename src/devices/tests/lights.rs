@@ -199,3 +199,32 @@ fn light_commands_carry_their_parameters() {
         assert_eq!(command_of(&r.actions[0]), expected, "{key}");
     }
 }
+
+/// `meta.omitOptionalLevelAndColorParams` (Paul Neuhaus NLG-CCT light): level and color
+/// commands without `optionsMask` / `optionsOverride`.
+#[test]
+fn omit_optional_level_and_color_params() {
+    use crate::protocol::zcl::specific::gen_level_ctrl::MoveToLevelWithOnOff;
+    let reg = registry();
+    let def = reg
+        .find(Some("NLG-CCT light"), None)
+        .expect("NLG-CCT light");
+    let dev = device("NLG-CCT light");
+    let r = set_with(
+        &reg,
+        &def,
+        &dev,
+        json!({}),
+        json!({"brightness": 100}),
+        "brightness",
+    )
+    .unwrap();
+    assert_eq!(
+        r.actions,
+        [converters::cluster_command(MoveToLevelWithOnOff {
+            level: 100,
+            transtime: 0,
+            ..Default::default()
+        })]
+    );
+}

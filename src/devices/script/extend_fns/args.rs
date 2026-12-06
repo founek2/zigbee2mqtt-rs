@@ -86,6 +86,10 @@ pub(crate) fn battery_args(m: &Map) -> RhaiResult<BatteryArgs> {
             m.get("voltage_reporting_config"),
             d.voltage_reporting_config,
         )?,
+        low_status_reporting_config: optional_reporting(
+            m.get("low_status_reporting_config"),
+            None,
+        )?,
         voltage_to_percentage: crate::devices::script::modules::voltage_to_percentage(m)?,
     })
 }

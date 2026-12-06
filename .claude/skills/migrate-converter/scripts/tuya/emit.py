@@ -218,7 +218,8 @@ TZ = {"tz.on_off": "tz::on_off()", "tz.battery_percentage_remaining": "tz::batte
       "tuya.tz.backlight_indicator_mode_2": "tuya::tz_backlight_indicator_mode_2()",
       "tuya.tz.relay_din_led_indicator": "tuya::tz_relay_din_led_indicator()",
       "tz.power_on_behavior": "tz::power_on_behavior()",
-      "tz.electrical_measurement_power": "tz::electrical_measurement_power()"}
+      "tz.electrical_measurement_power": "tz::electrical_measurement_power()",
+      "tz.warning": "tz::warning()"}
 
 
 # local converters of devices/tuya.ts, recognised by their source
@@ -468,6 +469,7 @@ EXTEND_ARGS = {
                               "dontDividePercentage": ("dont_divide_percentage", PLAIN),
                               "percentageReportingConfig": ("percentage_reporting_config", reporting_value),
                               "voltageReportingConfig": ("voltage_reporting_config", reporting_value),
+                              "lowStatusReportingConfig": ("low_status_reporting_config", reporting_value),
                               "voltageToPercentage": ("voltage_to_percentage", voltage_curve)}),
     "m.temperature": ("temperature", {"reporting": ("reporting", reporting_value), "valueMin": ("value_min", PLAIN),
                                       "valueMax": ("value_max", PLAIN)}),
@@ -551,7 +553,7 @@ EXTEND_ARGS["m.electricityMeter"] = ("electricity_meter", {
 
 
 THERMOSTAT_PARTS = {"localTemperature": "local_temperature", "localTemperatureCalibration": "local_temperature_calibration",
-                    "setpoints": "setpoints", "systemMode": "system_mode", "runningState": "running_state",
+                    "setpoints": "setpoints", "systemMode": "system_mode", "runningState": "running_state", "runningMode": "running_mode",
                     "piHeatingDemand": "pi_heating_demand", "ctrlSeqeOfOper": "ctrl_seqe_of_oper"}
 
 
@@ -801,6 +803,21 @@ def extend(e):
         return [generic_extend("m.numeric", [{**NUMERIC_PRESETS[n], **(args[0] if args else {})}])]
     if n == "m.deviceAddCustomCluster":
         return [custom_cluster(args)]
+    if n == "m.iasWarning":
+        a = args[0] if args else {}
+        if len(args) > 1 or set(a) - {"reversePayload", "maxDuration"}:
+            raise Unsupported(f"m.iasWarning {sorted(a)}")
+        parts = []
+        if a.get("reversePayload"):
+            parts.append("reverse_payload: true")
+        md = a.get("maxDuration")
+        if isinstance(md, dict):
+            if set(md) - {"min", "max"}:
+                raise Unsupported(f"m.iasWarning maxDuration {md}")
+            parts.append("max_duration: " + rhai_map(md))
+        elif md:
+            parts.append("max_duration: true")
+        return [f"ias_warning(#{{ {', '.join(parts)} }})" if parts else "ias_warning()"]
     if n in VENDOR_EXTENDS and not args:
         return [VENDOR_EXTENDS[n]]
     # adurosmart.electricityMeter(): m.electricityMeter with fixed arguments (lib/adurosmart.ts)
@@ -1304,7 +1321,10 @@ def emit(d):
         raise Unsupported(f"meta thermostat {sorted(thermostat_meta)}")
     if any(not isinstance(v, bool) for v in cover_meta.values()):
         raise Unsupported(f"meta function {sorted(cover_meta)}")
-    if set(meta) - {"multiEndpoint", "multiEndpointSkip", "disableDefaultResponse", "tuyaDatapoints", "tuyaSendCommand", "thermostat", "battery"} - set(light_meta) - set(cover_meta):
+    omit_optional = meta.get("omitOptionalLevelAndColorParams")
+    if omit_optional is not None and not isinstance(omit_optional, bool):
+        raise Unsupported("meta omitOptionalLevelAndColorParams function")
+    if set(meta) - {"multiEndpoint", "multiEndpointSkip", "disableDefaultResponse", "tuyaDatapoints", "tuyaSendCommand", "thermostat", "battery", "omitOptionalLevelAndColorParams"} - set(light_meta) - set(cover_meta):
         raise Unsupported(f"meta {sorted(set(meta))}")
     if light_meta:
         for k, v in list(light_meta.items()):
@@ -1379,6 +1399,8 @@ def emit(d):
     L += [f"    model: {q(d['model'])},", f"    vendor: {q(d['vendor'])},", f"    description: {q(d['description'])},"]
     if ddr:
         L.append("    disable_default_response: true,")
+    if omit_optional:
+        L.append("    omit_optional_level_and_color_params: true,")
     if d["white_label"]:
         L.append("    white_label: [")
         for w in d["white_label"]:

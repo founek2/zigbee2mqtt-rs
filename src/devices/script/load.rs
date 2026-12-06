@@ -372,6 +372,11 @@ fn parse_definition(m: Map, ast: &Arc<rhai::AST>) -> Result<Definition> {
         flags: crate::devices::DefinitionFlags {
             supports_enhanced_hue: flag(&m, "supports_enhanced_hue", false),
             cover_inverted: flag(&m, "cover_inverted", false),
+            omit_optional_level_and_color_params: flag(
+                &m,
+                "omit_optional_level_and_color_params",
+                false,
+            ),
         },
         device_type: m
             .get("device_type")

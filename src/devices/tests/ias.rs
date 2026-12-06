@@ -111,3 +111,75 @@ fn ias_zone_alarm_zone_status_reporting() {
         Action::Zcl(ZclAction::Bind { cluster, .. }) if cluster == "ssIasZone"
     )));
 }
+
+/// `startWarning` as herdsman encodes it.
+fn start_warning(info: u8, duration: u16, duty_cycle: u8, strobe_level: u8) -> Action {
+    converters::cluster_command(crate::protocol::zcl::specific::ss_ias_wd::StartWarning {
+        startwarninginfo: info,
+        warningduration: duration,
+        strobedutycycle: duty_cycle,
+        strobelevel: strobe_level,
+    })
+}
+
+fn warn(reg: &Registry, model_id: &str, message: Json) -> anyhow::Result<Vec<Action>> {
+    let (def, dev) = by_model(reg, model_id);
+    set_with(
+        reg,
+        &def,
+        &dev,
+        json!({}),
+        json!({"warning": message}),
+        "warning",
+    )
+    .map(|r| r.actions)
+}
+
+/// `m.iasWarning()` (frient SIRZB-112): `(mode << 4) + (strobe << 2) + level`; a stop
+/// defaults to a low level, no strobe and no duration.
+#[test]
+fn ias_warning_like_herdsman() {
+    let reg = registry();
+    assert_eq!(
+        warn(
+            &reg,
+            "SIRZB-112",
+            json!({"mode": "burglar", "level": "high", "duration": 5})
+        )
+        .unwrap(),
+        [start_warning((1 << 4) + (1 << 2) + 2, 5, 0, 1)]
+    );
+    assert_eq!(
+        warn(&reg, "SIRZB-112", json!({})).unwrap(),
+        [start_warning((3 << 4) + (1 << 2) + 1, 10, 0, 1)]
+    );
+    assert_eq!(
+        warn(&reg, "SIRZB-112", json!({"mode": "stop"})).unwrap(),
+        [start_warning(0, 0, 0, 1)]
+    );
+    assert_eq!(
+        warn(
+            &reg,
+            "SIRZB-112",
+            json!({"strobe_duty_cycle": 4, "strobe_level": "very_high"})
+        )
+        .unwrap(),
+        [start_warning((3 << 4) + (1 << 2) + 1, 10, 40, 3)]
+    );
+    assert!(warn(&reg, "SIRZB-112", json!({"mode": "loud"})).is_err());
+}
+
+/// `tz.warning`: strobe and 10 s even for a stop; AV2010/24A takes the info reversed
+/// (`mode + (strobe << 4) + (level << 6)`).
+#[test]
+fn legacy_warning_like_herdsman() {
+    let reg = registry();
+    assert_eq!(
+        warn(&reg, "AV2010/24A", json!({})).unwrap(),
+        [start_warning(3 + (1 << 4) + (1 << 6), 10, 0, 1)]
+    );
+    assert_eq!(
+        warn(&reg, "AV2010/29", json!({"mode": "stop"})).unwrap(),
+        [start_warning((1 << 2) + 1, 10, 0, 1)]
+    );
+}

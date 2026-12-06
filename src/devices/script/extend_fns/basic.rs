@@ -33,6 +33,33 @@ pub(super) fn register_basic(engine: &mut Engine) {
         };
         extends::ias_zone_alarm(&zone_type, attrs, reporting).map_err(|e| e.to_string().into())
     });
+    // m.iasWarning({reversePayload, maxDuration: true | {min, max}})
+    engine.register_fn("ias_warning", || extends::ias_warning(false, None));
+    engine.register_fn("ias_warning", |m: Map| -> RhaiResult<Extend> {
+        let number = |m: &Map, k: &str, default: f64| -> RhaiResult<f64> {
+            m.get(k).map_or(Ok(default), |v| {
+                v.as_float()
+                    .or_else(|_| v.as_int().map(|i| i as f64))
+                    .map_err(|_| format!("ias_warning: '{k}' must be a number").into())
+            })
+        };
+        let max_duration = match m.get("max_duration") {
+            None => None,
+            Some(v) if v.as_bool() == Ok(false) => None,
+            Some(v) if v.as_bool() == Ok(true) => Some((0.0, 65534.0)),
+            Some(v) => {
+                let r = v
+                    .clone()
+                    .try_cast::<Map>()
+                    .ok_or("ias_warning: max_duration must be a bool or #{ min, max }")?;
+                Some((number(&r, "min", 0.0)?, number(&r, "max", 65534.0)?))
+            }
+        };
+        Ok(extends::ias_warning(
+            flag(&m, "reverse_payload", false),
+            max_duration,
+        ))
+    });
     engine.register_fn("on_off", || extends::on_off(true, true, None, None));
     engine.register_fn("on_off", |m: Map| {
         let description = m.get("description").map(ToString::to_string);

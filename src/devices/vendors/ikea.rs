@@ -13,7 +13,8 @@ use crate::devices::light::{
     LightArgs, NoOffTransition, light, light_command, on_level, transition, tz_via_color,
 };
 use crate::devices::{
-    Action, EventHook, Extend, Meta, NativeSet, Restore, SetImpl, ToZigbee, ZclAction,
+    Action, DefinitionFlags, EventHook, Extend, Meta, NativeSet, Restore, SetImpl, ToZigbee,
+    ZclAction,
 };
 use crate::js;
 use crate::protocol::zcl::specific::gen_level_ctrl;
@@ -124,7 +125,7 @@ fn track_freezing(next: NativeSet) -> NativeSet {
                 "{}: light frozen, unfreezing via \"genLevelCtrl\"",
                 set.meta.device.ieee_addr
             );
-            let stop = light_command(gen_level_ctrl::Stop::default());
+            let stop = light_command(DefinitionFlags::default(), gen_level_ctrl::Stop::default());
             result.actions.insert(0, stop);
         }
         let (time, _) = transition(set)?;

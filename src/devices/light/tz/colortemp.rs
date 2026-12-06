@@ -59,11 +59,14 @@ pub(super) fn colortemp_set(key: &str, value: &Json, set: &SetMeta) -> Result<Se
     let v = clamp_color_temp(utils::number(&value, Some(key))?, range);
     let (transtime, _) = transition(set)?;
     Ok(SetResult {
-        actions: vec![light_command(lighting_color_ctrl::MoveToColorTemp {
-            colortemp: v as u16,
-            transtime,
-            ..Default::default()
-        })],
+        actions: vec![light_command(
+            set.meta.flags,
+            lighting_color_ctrl::MoveToColorTemp {
+                colortemp: v as u16,
+                transtime,
+                ..Default::default()
+            },
+        )],
         state: ColorState::color_temp(v).synced(set.meta.state, range, set.meta.options),
     })
 }
@@ -122,13 +125,16 @@ pub(crate) fn tz_colortemp_move() -> ToZigbee {
                     "{key}: invalid value type. Expected number, string, or object with rate property"
                 );
             };
-            let mut actions = vec![light_command(lighting_color_ctrl::MoveColorTemp {
-                movemode,
-                rate: rate as u16,
-                minimum: minimum as u16,
-                maximum: maximum as u16,
-                ..Default::default()
-            })];
+            let mut actions = vec![light_command(
+                meta.meta.flags,
+                lighting_color_ctrl::MoveColorTemp {
+                    movemode,
+                    rate: rate as u16,
+                    minimum: minimum as u16,
+                    maximum: maximum as u16,
+                    ..Default::default()
+                },
+            )];
             if movemode == 0 {
                 actions.push(Action::Delayed {
                     ms: 100,
@@ -154,14 +160,17 @@ pub(crate) fn tz_colortemp_step() -> ToZigbee {
         |key, value, meta| {
             let v = utils::number(value, Some(key))?;
             let (transtime, _) = transition(meta)?;
-            let step = light_command(lighting_color_ctrl::StepColorTemp {
-                stepmode: if v > 0.0 { 1 } else { 3 },
-                stepsize: v.abs() as u16,
-                transtime,
-                minimum: 0,
-                maximum: 600,
-                ..Default::default()
-            });
+            let step = light_command(
+                meta.meta.flags,
+                lighting_color_ctrl::StepColorTemp {
+                    stepmode: if v > 0.0 { 1 } else { 3 },
+                    stepsize: v.abs() as u16,
+                    transtime,
+                    minimum: 0,
+                    maximum: 600,
+                    ..Default::default()
+                },
+            );
             let ms = 100 + u64::from(transtime) * 100;
             Ok(SetResult {
                 actions: vec![

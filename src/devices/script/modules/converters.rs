@@ -163,6 +163,7 @@ pub(in crate::devices::script) fn tz_module() -> Module {
     FuncRegistration::new("on_off").set_into_module(&mut m, converters::tz_on_off);
     FuncRegistration::new("power_on_behavior")
         .set_into_module(&mut m, converters::tz_power_on_behavior);
+    FuncRegistration::new("warning").set_into_module(&mut m, crate::devices::extends::tz_warning);
     FuncRegistration::new("electrical_measurement_power")
         .set_into_module(&mut m, converters::tz_electrical_measurement_power);
     FuncRegistration::new("battery_percentage_remaining").set_into_module(&mut m, || {

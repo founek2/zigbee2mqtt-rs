@@ -22,6 +22,7 @@ use anyhow::{Result, anyhow};
 use serde_json::{Value as Json, json};
 
 use crate::database::DeviceRecord;
+use crate::devices::DefinitionFlags;
 use crate::devices::converters::{
     cluster_command, fz_on_off, fz_power_on_behavior, read, tz_power_on_behavior,
 };
@@ -134,27 +135,45 @@ fn brightness_transition(set: &SetMeta) -> Result<(u16, bool)> {
 }
 
 /// A level / color command with herdsman-converters' `optionalParams` (`optionsMask` and
-/// `optionsOverride` 0): `light_command(gen_level_ctrl::Move { movemode, rate,
-/// ..Default::default() })`.
-pub(crate) fn light_command<C: ClusterCommand + WithOptions>(command: C) -> Action {
-    cluster_command(command.with_options())
+/// `optionsOverride` 0), left out for definitions with `omitOptionalLevelAndColorParams`:
+/// `light_command(set.meta.flags, gen_level_ctrl::Move { movemode, rate, ..Default::default() })`.
+pub(crate) fn light_command<C: ClusterCommand + WithOptions>(
+    flags: DefinitionFlags,
+    command: C,
+) -> Action {
+    if flags.omit_optional_level_and_color_params {
+        cluster_command(command)
+    } else {
+        cluster_command(command.with_options())
+    }
 }
 
 /// genLevelCtrl `moveToLevelWithOnOff` (`with_on_off`) or `moveToLevel`.
-pub(crate) fn level_command(with_on_off: bool, level: u8, transtime: u16) -> Action {
+pub(crate) fn level_command(
+    flags: DefinitionFlags,
+    with_on_off: bool,
+    level: u8,
+    transtime: u16,
+) -> Action {
     use gen_level_ctrl::{MoveToLevel, MoveToLevelWithOnOff};
     if with_on_off {
-        light_command(MoveToLevelWithOnOff {
-            level,
-            transtime,
-            ..Default::default()
-        })
+        light_command(
+            flags,
+            MoveToLevelWithOnOff {
+                level,
+                transtime,
+                ..Default::default()
+            },
+        )
     } else {
-        light_command(MoveToLevel {
-            level,
-            transtime,
-            ..Default::default()
-        })
+        light_command(
+            flags,
+            MoveToLevel {
+                level,
+                transtime,
+                ..Default::default()
+            },
+        )
     }
 }
 
@@ -422,9 +441,9 @@ pub fn light(args: &LightArgs) -> Extend {
         from_zigbee,
         to_zigbee,
         configure,
-        flags: crate::devices::DefinitionFlags {
+        flags: DefinitionFlags {
             supports_enhanced_hue: args.color.as_ref().is_some_and(|c| c.enhanced_hue),
-            cover_inverted: false,
+            ..Default::default()
         },
         ..Default::default()
     }

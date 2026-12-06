@@ -22,12 +22,13 @@ use crate::devices::script::convert::{err, strings};
 
 use super::args::{access_value, optional_reporting};
 
-const SUPPORTED: [&str; 7] = [
+const SUPPORTED: [&str; 8] = [
     "local_temperature",
     "local_temperature_calibration",
     "setpoints",
     "system_mode",
     "running_state",
+    "running_mode",
     "pi_heating_demand",
     "ctrl_seqe_of_oper",
 ];
@@ -130,6 +131,7 @@ fn args(m: &Map) -> RhaiResult<ThermostatArgs> {
         setpoints: (part(&sp)?, setpoints),
         system_mode: named(map(m.get("system_mode")))?,
         running_state: named(map(m.get("running_state")))?,
+        running_mode: named(map(m.get("running_mode")))?,
         pi_heating_demand: pi,
         ctrl_seqe_of_oper: named(map(m.get("ctrl_seqe_of_oper")))?,
     })

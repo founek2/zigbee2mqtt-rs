@@ -18,16 +18,21 @@ use crate::devices::light::color::{Color, Xy, color_temp_range, map_number_range
 use crate::devices::light::color_state::ColorState;
 use crate::devices::light::{LightMeta, level_command, light_command, transition};
 use crate::devices::utils;
-use crate::devices::{Action, Fields, GetImpl, Payload, SetImpl, SetMeta, SetResult, ToZigbee};
+use crate::devices::{
+    Action, DefinitionFlags, Fields, GetImpl, Payload, SetImpl, SetMeta, SetResult, ToZigbee,
+};
 use crate::protocol::zcl::specific::lighting_color_ctrl;
 
-fn move_to_color(Xy(x, y): Xy, transtime: u16) -> Action {
-    light_command(lighting_color_ctrl::MoveToColor {
-        colorx: map_number_range(x, 0.0, 1.0, 0.0, 65535.0, 0) as u16,
-        colory: map_number_range(y, 0.0, 1.0, 0.0, 65535.0, 0) as u16,
-        transtime,
-        ..Default::default()
-    })
+fn move_to_color(flags: DefinitionFlags, Xy(x, y): Xy, transtime: u16) -> Action {
+    light_command(
+        flags,
+        lighting_color_ctrl::MoveToColor {
+            colorx: map_number_range(x, 0.0, 1.0, 0.0, 65535.0, 0) as u16,
+            colory: map_number_range(y, 0.0, 1.0, 0.0, 65535.0, 0) as u16,
+            transtime,
+            ..Default::default()
+        },
+    )
 }
 
 fn hue(h: f64) -> u8 {
@@ -49,6 +54,7 @@ pub(crate) fn color_set(lm: LightMeta, value: &Json, set: &SetMeta) -> Result<Se
                 && value.is_object()
             {
                 actions.push(level_command(
+                    set.meta.flags,
                     true,
                     map_number_range(v, 0.0, 100.0, 0.0, 254.0, 0) as u8,
                     transtime,
@@ -60,19 +66,25 @@ pub(crate) fn color_set(lm: LightMeta, value: &Json, set: &SetMeta) -> Result<Se
                 (Some(h), Some(s)) => {
                     let saturation = map_number_range(s, 0.0, 100.0, 0.0, 254.0, 0) as u8;
                     actions.push(if set.definition_flag(|f| f.supports_enhanced_hue) {
-                        light_command(lighting_color_ctrl::EnhancedMoveToHueAndSaturation {
-                            enhancehue: enhanced_hue(h),
-                            saturation,
-                            transtime,
-                            ..Default::default()
-                        })
+                        light_command(
+                            set.meta.flags,
+                            lighting_color_ctrl::EnhancedMoveToHueAndSaturation {
+                                enhancehue: enhanced_hue(h),
+                                saturation,
+                                transtime,
+                                ..Default::default()
+                            },
+                        )
                     } else {
-                        light_command(lighting_color_ctrl::MoveToHueAndSaturation {
-                            hue: hue(h),
-                            saturation,
-                            transtime,
-                            ..Default::default()
-                        })
+                        light_command(
+                            set.meta.flags,
+                            lighting_color_ctrl::MoveToHueAndSaturation {
+                                hue: hue(h),
+                                saturation,
+                                transtime,
+                                ..Default::default()
+                            },
+                        )
                     });
                 }
                 (Some(h), None) => {
@@ -81,28 +93,37 @@ pub(crate) fn color_set(lm: LightMeta, value: &Json, set: &SetMeta) -> Result<Se
                         .and_then(|d| u8::try_from(d).ok())
                         .unwrap_or(0);
                     actions.push(if set.definition_flag(|f| f.supports_enhanced_hue) {
-                        light_command(lighting_color_ctrl::EnhancedMoveToHue {
-                            enhancehue: enhanced_hue(h),
-                            direction,
-                            transtime,
-                            ..Default::default()
-                        })
+                        light_command(
+                            set.meta.flags,
+                            lighting_color_ctrl::EnhancedMoveToHue {
+                                enhancehue: enhanced_hue(h),
+                                direction,
+                                transtime,
+                                ..Default::default()
+                            },
+                        )
                     } else {
-                        light_command(lighting_color_ctrl::MoveToHue {
-                            hue: hue(h),
-                            direction,
-                            transtime,
-                            ..Default::default()
-                        })
+                        light_command(
+                            set.meta.flags,
+                            lighting_color_ctrl::MoveToHue {
+                                hue: hue(h),
+                                direction,
+                                transtime,
+                                ..Default::default()
+                            },
+                        )
                     });
                 }
                 (None, Some(s)) => {
                     let saturation = map_number_range(s, 0.0, 100.0, 0.0, 254.0, 0) as u8;
-                    actions.push(light_command(lighting_color_ctrl::MoveToSaturation {
-                        saturation,
-                        transtime,
-                        ..Default::default()
-                    }));
+                    actions.push(light_command(
+                        set.meta.flags,
+                        lighting_color_ctrl::MoveToSaturation {
+                            saturation,
+                            transtime,
+                            ..Default::default()
+                        },
+                    ));
                 }
                 (None, None) => {}
             }
@@ -117,7 +138,7 @@ pub(crate) fn color_set(lm: LightMeta, value: &Json, set: &SetMeta) -> Result<Se
             if lm.apply_red_fix && xy.0 == 0.701 && xy.1 == 0.299 {
                 xy = Xy(0.7006, 0.2993);
             }
-            actions.push(move_to_color(xy, transtime));
+            actions.push(move_to_color(set.meta.flags, xy, transtime));
             ColorState::xy(xy)
         }
     };
@@ -223,7 +244,7 @@ fn colortemp_via_color_set(value: &Json, set: &SetMeta) -> Result<SetResult> {
     };
     let (transtime, _) = transition(set)?;
     Ok(SetResult {
-        actions: vec![move_to_color(Xy(x, y), transtime)],
+        actions: vec![move_to_color(set.meta.flags, Xy(x, y), transtime)],
         state: ColorState::color_temp(mireds).synced(
             set.meta.state,
             color_temp_range(set),
@@ -270,7 +291,11 @@ pub(crate) fn tz_color_options() -> ToZigbee {
 }
 
 /// `tz.light_hue_saturation_move.convertSet` for `hue_move` / `saturation_move`.
-pub(super) fn hue_saturation_move(key: &str, value: &Json) -> Result<Vec<Action>> {
+pub(super) fn hue_saturation_move(
+    flags: DefinitionFlags,
+    key: &str,
+    value: &Json,
+) -> Result<Vec<Action>> {
     let hue = key == "hue_move";
     let stop = value == &json!("stop") || value.as_f64() == Some(0.0);
     let (rate, movemode) = if stop {
@@ -281,17 +306,23 @@ pub(super) fn hue_saturation_move(key: &str, value: &Json) -> Result<Vec<Action>
     };
     let rate = rate.min(255.0) as u8;
     let mut actions = vec![if hue {
-        light_command(lighting_color_ctrl::MoveHue {
-            movemode,
-            rate,
-            ..Default::default()
-        })
+        light_command(
+            flags,
+            lighting_color_ctrl::MoveHue {
+                movemode,
+                rate,
+                ..Default::default()
+            },
+        )
     } else {
-        light_command(lighting_color_ctrl::MoveSaturation {
-            movemode,
-            rate,
-            ..Default::default()
-        })
+        light_command(
+            flags,
+            lighting_color_ctrl::MoveSaturation {
+                movemode,
+                rate,
+                ..Default::default()
+            },
+        )
     }];
     if stop {
         let attr = if hue {
@@ -308,12 +339,16 @@ pub(super) fn hue_saturation_move(key: &str, value: &Json) -> Result<Vec<Action>
 }
 
 pub(crate) fn tz_hue_saturation_move() -> ToZigbee {
-    set_only(&["hue_move", "saturation_move"], vec![], |key, value, _| {
-        Ok(SetResult {
-            actions: hue_saturation_move(key, value)?,
-            state: Payload::new(),
-        })
-    })
+    set_only(
+        &["hue_move", "saturation_move"],
+        vec![],
+        |key, value, set| {
+            Ok(SetResult {
+                actions: hue_saturation_move(set.meta.flags, key, value)?,
+                state: Payload::new(),
+            })
+        },
+    )
 }
 
 /// `tz.light_hue_saturation_step`
@@ -329,19 +364,25 @@ pub(crate) fn tz_hue_saturation_step() -> ToZigbee {
             // a uint8 transition time
             let step_transtime = transtime.min(255) as u8;
             let step = if hue {
-                light_command(lighting_color_ctrl::StepHue {
-                    stepmode,
-                    stepsize,
-                    transtime: step_transtime,
-                    ..Default::default()
-                })
+                light_command(
+                    meta.meta.flags,
+                    lighting_color_ctrl::StepHue {
+                        stepmode,
+                        stepsize,
+                        transtime: step_transtime,
+                        ..Default::default()
+                    },
+                )
             } else {
-                light_command(lighting_color_ctrl::StepSaturation {
-                    stepmode,
-                    stepsize,
-                    transtime: step_transtime,
-                    ..Default::default()
-                })
+                light_command(
+                    meta.meta.flags,
+                    lighting_color_ctrl::StepSaturation {
+                        stepmode,
+                        stepsize,
+                        transtime: step_transtime,
+                        ..Default::default()
+                    },
+                )
             };
             let attr = if hue {
                 "currentHue"

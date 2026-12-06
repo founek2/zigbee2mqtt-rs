@@ -209,14 +209,19 @@ pub(super) fn level_actions(
     if lm.move_to_level_with_on_off_disable {
         if state_str(&set.meta).map(str::to_lowercase).as_deref() != target {
             if target == Some("on") {
-                actions.push(level_command(false, b as u8, transtime));
+                actions.push(level_command(set.meta.flags, false, b as u8, transtime));
             }
             actions.extend(on_off_set(state.map(|s| json!(s)).as_ref(), set)?.actions);
         } else {
-            actions.push(level_command(false, b as u8, transtime));
+            actions.push(level_command(set.meta.flags, false, b as u8, transtime));
         }
     } else {
-        actions.push(level_command(state.is_some(), b as u8, transtime));
+        actions.push(level_command(
+            set.meta.flags,
+            state.is_some(),
+            b as u8,
+            transtime,
+        ));
     }
     Ok(actions)
 }
@@ -295,11 +300,11 @@ pub fn tz_brightness_move() -> ToZigbee {
     set_only(
         &["brightness_move", "brightness_move_onoff"],
         vec![],
-        |key, value, _| {
+        |key, value, set| {
             if value == &json!("stop") || value.as_f64() == Some(0.0) {
                 return Ok(SetResult {
                     actions: vec![
-                        light_command(gen_level_ctrl::Stop::default()),
+                        light_command(set.meta.flags, gen_level_ctrl::Stop::default()),
                         Action::Delayed {
                             ms: 500,
                             action: Box::new(read("genOnOff", &["onOff"])),
@@ -315,17 +320,23 @@ pub fn tz_brightness_move() -> ToZigbee {
             let v = utils::number(value, Some(key))?;
             let (movemode, rate) = (u8::from(v <= 0.0), v.abs().min(255.0) as u8);
             let action = if key.ends_with("onoff") {
-                light_command(gen_level_ctrl::MoveWithOnOff {
-                    movemode,
-                    rate,
-                    ..Default::default()
-                })
+                light_command(
+                    set.meta.flags,
+                    gen_level_ctrl::MoveWithOnOff {
+                        movemode,
+                        rate,
+                        ..Default::default()
+                    },
+                )
             } else {
-                light_command(gen_level_ctrl::Move {
-                    movemode,
-                    rate,
-                    ..Default::default()
-                })
+                light_command(
+                    set.meta.flags,
+                    gen_level_ctrl::Move {
+                        movemode,
+                        rate,
+                        ..Default::default()
+                    },
+                )
             };
             Ok(SetResult {
                 actions: vec![action],
@@ -346,19 +357,25 @@ pub(crate) fn tz_brightness_step(lm: LightMeta) -> ToZigbee {
             let (transtime, _) = transition(set)?;
             let (stepmode, stepsize) = (u8::from(v <= 0.0), v.abs().min(255.0) as u8);
             let mut actions = vec![if on_off {
-                light_command(gen_level_ctrl::StepWithOnOff {
-                    stepmode,
-                    stepsize,
-                    transtime,
-                    ..Default::default()
-                })
+                light_command(
+                    set.meta.flags,
+                    gen_level_ctrl::StepWithOnOff {
+                        stepmode,
+                        stepsize,
+                        transtime,
+                        ..Default::default()
+                    },
+                )
             } else {
-                light_command(gen_level_ctrl::Step {
-                    stepmode,
-                    stepsize,
-                    transtime,
-                    ..Default::default()
-                })
+                light_command(
+                    set.meta.flags,
+                    gen_level_ctrl::Step {
+                        stepmode,
+                        stepsize,
+                        transtime,
+                        ..Default::default()
+                    },
+                )
             }];
             let mut state = Payload::new();
             if let Some(current) = set.meta.state.get_f64("brightness") {

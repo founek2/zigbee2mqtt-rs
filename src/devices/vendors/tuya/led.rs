@@ -15,8 +15,8 @@ use crate::devices::light::{
 };
 use crate::devices::utils::{assert_number, assert_string};
 use crate::devices::{
-    Action, Fields, FromZigbee, GetImpl, Meta, Payload, PayloadExt, REPORT, SetImpl, SetMeta,
-    SetResult, ToZigbee, number_json,
+    Action, DefinitionFlags, Fields, FromZigbee, GetImpl, Meta, Payload, PayloadExt, REPORT,
+    SetImpl, SetMeta, SetResult, ToZigbee, number_json,
 };
 use crate::js;
 use crate::protocol::zcl::specific::{gen_on_off, lighting_color_ctrl};
@@ -88,7 +88,7 @@ pub fn tz_led_controller() -> ToZigbee {
                         effectvariant: 1,
                     })
                 } else {
-                    level_command(true, 255, 0)
+                    level_command(DefinitionFlags::default(), true, 255, 0)
                 };
                 return Ok(SetResult {
                     actions: vec![action],
@@ -103,17 +103,23 @@ pub fn tz_led_controller() -> ToZigbee {
             let saturation = map(num("s"), (0.0, 100.0), (0.0, 254.0));
             Ok(SetResult {
                 actions: vec![
-                    light_command(lighting_color_ctrl::MoveToHue {
-                        hue: u8_of(hue),
-                        direction: 0,
-                        transtime: 0,
-                        ..Default::default()
-                    }),
-                    light_command(lighting_color_ctrl::MoveToSaturation {
-                        saturation: u8_of(saturation),
-                        transtime: 0,
-                        ..Default::default()
-                    }),
+                    light_command(
+                        DefinitionFlags::default(),
+                        lighting_color_ctrl::MoveToHue {
+                            hue: u8_of(hue),
+                            direction: 0,
+                            transtime: 0,
+                            ..Default::default()
+                        },
+                    ),
+                    light_command(
+                        DefinitionFlags::default(),
+                        lighting_color_ctrl::MoveToSaturation {
+                            saturation: u8_of(saturation),
+                            transtime: 0,
+                            ..Default::default()
+                        },
+                    ),
                 ],
                 state: Payload::new(),
             })
@@ -152,18 +158,21 @@ fn u16_of(v: f64) -> u16 {
 
 /// moveToLevel (level, transtime 0, options)
 fn move_to_level(level: f64) -> Action {
-    level_command(false, u8_of(level), 0)
+    level_command(DefinitionFlags::default(), false, u8_of(level), 0)
 }
 
 /// tuyaRgbMode `enable` then moveToColorTemp (mireds 500..154 mapped to 0..254)
 fn color_temp_commands(mireds: f64) -> [Action; 2] {
     [
         command("lightingColorCtrl", TUYA_RGB_MODE, vec![0]),
-        light_command(lighting_color_ctrl::MoveToColorTemp {
-            colortemp: u16_of(map(mireds, (500.0, 154.0), (0.0, 254.0))),
-            transtime: 0,
-            ..Default::default()
-        }),
+        light_command(
+            DefinitionFlags::default(),
+            lighting_color_ctrl::MoveToColorTemp {
+                colortemp: u16_of(map(mireds, (500.0, 154.0), (0.0, 254.0))),
+                transtime: 0,
+                ..Default::default()
+            },
+        ),
     ]
 }
 

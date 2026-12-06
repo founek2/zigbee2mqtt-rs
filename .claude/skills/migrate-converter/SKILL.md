@@ -57,7 +57,9 @@ beats a near-duplicate.
 
 There is one folder per brand and one file per device. Both names are lower case, with
 characters other than letters and digits replaced by `_`: `devices/sonoff/snzb_02ld.rhai`,
-`devices/aqara/mccgq11lm.rhai`, `devices/tuya/ts0205_smoke_2.rhai`.
+`devices/aqara/mccgq11lm.rhai`, `devices/tuya/ts0205_smoke_2.rhai`. A brand folder drops accents
+and has no repeated or trailing `_` (`Nobé` → `nobe`, `SMaBiT (Bitron Video)` →
+`smabit_bitron_video`).
 
 * The brand folder is the definition's `vendor` (`SONOFF` → `sonoff`, `Aqara` → `aqara`).
   Vendors spelled differently across herdsman definitions share one folder: run `ls devices/`

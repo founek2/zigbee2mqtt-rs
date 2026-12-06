@@ -21,6 +21,8 @@ pub struct BatteryArgs {
     /// `None` (herdsman `false`): the attribute is only read at configure, no reporting
     pub percentage_reporting_config: Option<ReportingConfig>,
     pub voltage_reporting_config: Option<ReportingConfig>,
+    /// `lowStatusReportingConfig`: reporting of `batteryAlarmState` (none when unset)
+    pub low_status_reporting_config: Option<ReportingConfig>,
     /// `voltageToPercentage`: battery percentage from the reported voltage
     pub voltage_to_percentage: Option<crate::devices::converters::VoltageToPercentage>,
 }
@@ -41,6 +43,7 @@ impl Default for BatteryArgs {
             dont_divide_percentage: false,
             percentage_reporting_config: Some(cfg),
             voltage_reporting_config: Some(cfg),
+            low_status_reporting_config: None,
             voltage_to_percentage: None,
         }
     }
@@ -146,6 +149,14 @@ pub fn battery(args: BatteryArgs) -> Extend {
                 &[attribute],
             )))),
         }
+    }
+    if let Some(cfg) = args.low_status_reporting_config {
+        configure.extend(setup_reporting(
+            "genPowerCfg",
+            "batteryAlarmState",
+            cfg,
+            true,
+        ));
     }
     Extend {
         exposes,

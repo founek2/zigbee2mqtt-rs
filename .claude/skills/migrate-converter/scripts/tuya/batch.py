@@ -13,7 +13,7 @@ goes through the same steps as a hand port:
 `--apply` copies the scripts that compare `identical` to devices/<brand>/ (never overwriting a
 script). Everything else stays in DIR for a look. Prints a JSON report.
 """
-import json, os, re, subprocess, sys
+import json, os, re, subprocess, sys, unicodedata
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, *[".."] * 5))
@@ -23,11 +23,15 @@ ALIASES = {"aurora": "aurora_lighting", "robb_smarrt": "robb", "third_reality_in
 
 
 def brand_folder(vendor):
-    name = re.sub(r"[^a-z0-9]", "_", vendor.lower())
+    """devices/<brand>: accents dropped (`Nobé` -> `nobe`), runs of other characters one `_`,
+    none at the edges (`SMaBiT (Bitron Video)` -> `smabit_bitron_video`); an existing folder
+    spelled the older way (`Sinopé` -> `sinop`) is kept."""
+    plain = unicodedata.normalize("NFKD", vendor).encode("ascii", "ignore").decode().lower()
+    name = re.sub(r"[^a-z0-9]+", "_", plain).strip("_")
     name = ALIASES.get(name, name)
-    # an existing folder spelled without the edge underscores (`Sinopé` -> `sinop`)
-    if not os.path.isdir(os.path.join(DEVICES, name)) and os.path.isdir(os.path.join(DEVICES, name.strip("_"))):
-        return name.strip("_")
+    legacy = re.sub(r"[^a-z0-9]", "_", vendor.lower()).strip("_")
+    if not os.path.isdir(os.path.join(DEVICES, name)) and os.path.isdir(os.path.join(DEVICES, legacy)):
+        return legacy
     return name
 
 

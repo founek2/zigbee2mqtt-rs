@@ -12,6 +12,7 @@ mod measurement;
 mod metering;
 mod occupancy;
 mod thermostat;
+mod warning;
 
 pub use action_lookup::{ActionLookupArgs, action_enum_lookup};
 pub use attribute::{AttributeArgs, NumericArgs, binary, enum_lookup, numeric};
@@ -38,6 +39,7 @@ pub use occupancy::occupancy;
 pub use thermostat::{
     Range, ThermostatArgs, ThermostatPart, custom_local_temperature_calibration_range, thermostat,
 };
+pub use warning::{ias_warning, tz_warning};
 
 use crate::devices::converters::read;
 use crate::devices::exposes::Expose;

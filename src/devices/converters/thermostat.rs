@@ -305,6 +305,11 @@ pub fn tz_running_state() -> ToZigbee {
     get_only("running_state", "runningState")
 }
 
+/// `tz.thermostat_running_mode` (get only)
+pub fn tz_running_mode() -> ToZigbee {
+    get_only("running_mode", "runningMode")
+}
+
 /// `tz.thermostat_pi_heating_demand` (get only)
 pub fn tz_pi_heating_demand() -> ToZigbee {
     get_only("pi_heating_demand", "pIHeatingDemand")
