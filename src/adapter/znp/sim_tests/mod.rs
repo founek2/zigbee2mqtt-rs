@@ -113,6 +113,12 @@ async fn permit_join_opens_the_network() {
 async fn device_joins_and_is_interviewed() {
     let dir = temp_dir("znp-join");
     let sim = znp(vec![SimDevice::plug(SimIeee(PLUG))]);
+    // the generated definition's configure reads the AC current and voltage divisors and
+    // reports rmsCurrent, which the simulated plug lacks (a read of an unsupported attribute
+    // fails, as in herdsman)
+    for attribute in [0x0508, 0x0600, 0x0601, 0x0602, 0x0603] {
+        sim.set_attribute(SimIeee(PLUG), 1, 0x0b04, attribute, Value::u16(1));
+    }
     let (adapter, events) = start(&sim, config(), &dir.join("coordinator_backup.json")).await;
     let c = controller(Box::new(adapter), events, &dir);
     c.permit_join(60, None).await.unwrap();
@@ -122,6 +128,14 @@ async fn device_joins_and_is_interviewed() {
     assert_eq!(record.device_type, crate::types::DeviceType::Router);
     assert_eq!(record.ep_list, vec![1]);
     assert!(sim.snapshot().joined.iter().any(|(i, _)| i.0 == PLUG));
+    // the interview is followed by the configure (bind + reporting of genOnOff); with every
+    // step successful it is recorded, so the plug's next messages do not configure it again
+    wait_for(5, || {
+        c.device(&Ieee(PLUG).to_string())
+            .filter(|d| d.meta.contains_key("configured"))
+    })
+    .await
+    .expect("configured recorded");
 }
 
 /// A new adapter (fresh simulator) with the same configuration and a matching

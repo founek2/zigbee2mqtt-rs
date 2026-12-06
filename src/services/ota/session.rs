@@ -397,7 +397,6 @@ impl<C: DeviceIo> Ota<C> {
 
         // zigbee2mqtt re-configures (it does not re-interview) after an update: a sleeping end
         // device would fail the interview and be left with `interview_state: FAILED`
-        self.io.update_device(ieee, |d| d.meta.remove("configured"));
         self.io.reconfigure(ieee);
         Ok(())
     }

@@ -7,7 +7,7 @@ use serde_json::{Map, Value as Json, json};
 
 use super::payload::{Loose, lenient, parse, parse_or};
 use super::unsupported;
-use crate::herdsman::RemoveDevice;
+use crate::herdsman::{ConfigureTrigger, RemoveDevice};
 use crate::z2m::Bridge;
 
 /// Requests naming just a device: `{id}` (or the ID alone, where zigbee2mqtt allows it).
@@ -124,10 +124,14 @@ impl Bridge {
                 let Id { id } = parse_or(p, "id")?;
                 let id = id.as_str().trim();
                 let dev = self.device_record(id)?;
-                let def = c
-                    .definition_for(&dev)
-                    .ok_or_else(|| anyhow!("Device '{id}' is not supported"))?;
-                c.configure(&dev.ieee_addr, &def).await;
+                if c.definition_for(&dev)
+                    .is_none_or(|d| d.configure.is_empty())
+                {
+                    bail!("Device '{}' cannot be configured", c.display_name(&dev));
+                }
+                c.configure(&dev.ieee_addr, ConfigureTrigger::Request)
+                    .await
+                    .map_err(|e| anyhow!("Failed to configure ({e:#})"))?;
                 Ok(json!({"id": id}))
             }
             other => Err(unsupported(other)),

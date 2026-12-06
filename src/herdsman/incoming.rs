@@ -227,6 +227,7 @@ impl Controller {
             group_id: group,
         };
         self.process_message(&ieee, msg);
+        self.configure_when_seen(&ieee);
         self.emit(ControllerEvent::DeviceSeen { ieee });
     }
 

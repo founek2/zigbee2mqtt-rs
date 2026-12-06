@@ -10,6 +10,7 @@
 mod backup;
 mod binding;
 mod cluster_commands;
+mod configure;
 mod events;
 mod execute;
 mod groups;
@@ -37,6 +38,7 @@ use anyhow::{Result, anyhow};
 use serde_json::{Map, Value as Json};
 use tokio::sync::mpsc;
 
+pub use configure::ConfigureTrigger;
 use events::EventHub;
 pub use events::{ControllerEvent, InterviewStatus, OtaFrame, SceneOwner};
 pub use groups::GroupInfo;
@@ -62,6 +64,7 @@ struct Inner {
     db: Database,
     states: StateStore,
     interviewing: HashSet<String>,
+    configuring: configure::Configuring,
     permit_join_end: Option<i64>,
     last_joined: Option<String>,
     /// A changed setting takes effect only after a restart.
@@ -128,6 +131,7 @@ impl Controller {
             db,
             states,
             interviewing: HashSet::new(),
+            configuring: configure::Configuring::default(),
             permit_join_end: None,
             last_joined: None,
             restart_required: false,
@@ -312,6 +316,7 @@ impl Controller {
         }
         inner.db.remove(ieee);
         inner.states.remove(ieee);
+        inner.configuring.forget(ieee);
         self.registry.store().clear(ieee);
         self.timers.clear(ieee);
     }

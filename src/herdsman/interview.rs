@@ -4,10 +4,10 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::{Result, anyhow, bail};
-use serde_json::{Value as Json, json};
+use serde_json::Value as Json;
 
 use super::incoming::IAS_ZONE;
-use super::{Controller, ControllerEvent, InterviewStatus};
+use super::{ConfigureTrigger, Controller, ControllerEvent, InterviewStatus};
 use crate::database::{DeviceRecord, EndpointRecord, InterviewState};
 use crate::devices::{Action, Definition, DeviceEvent, ZclAction};
 use crate::protocol::zdo;
@@ -88,7 +88,8 @@ impl Controller {
                 self.run_on_event(ieee, DeviceEvent::Interview);
                 self.emit(ControllerEvent::DevicesChanged);
                 if let Some(def) = definition {
-                    self.configure(ieee, &def).await;
+                    // zigbee2mqtt configures on `deviceInterview` without waiting for it
+                    self.spawn_configure(ieee, ConfigureTrigger::ZigbeeEvent);
                     self.start_polls(ieee, &def);
                 }
             }
@@ -269,29 +270,6 @@ impl Controller {
         Ok(())
     }
 
-    /// Runs the definition's configure steps (zigbee2mqtt `configure` extension).
-    pub async fn configure(self: &Arc<Self>, ieee: &str, def: &Definition) {
-        if def.configure.is_empty() {
-            return;
-        }
-        let name = self.friendly_name(ieee);
-        tracing::info!("Configuring '{name}'");
-        let mut failed = 0;
-        for action in &def.configure {
-            if let Err(e) = self.execute(ieee, action).await {
-                failed += 1;
-                tracing::warn!("Configure step of '{name}' failed: {e:#}");
-            }
-        }
-        self.update_device(ieee, |d| d.meta.insert("configured".into(), json!(1)));
-        if failed == 0 {
-            tracing::info!("Successfully configured '{name}'");
-        } else {
-            tracing::warn!("Configured '{name}' with {failed} failed step(s)");
-        }
-        self.emit(ControllerEvent::DevicesChanged);
-    }
-
     /// herdsman `m.poll()`; the interval option is read when the polls start.
     pub fn start_polls(self: &Arc<Self>, ieee: &str, def: &Definition) {
         let options = self.device_settings(ieee).options;
@@ -321,7 +299,7 @@ impl Controller {
         }
     }
 
-    /// Starts polls, the `start` event hooks and pending configures for devices loaded from the
+    /// Starts polls, the `start` event hooks and pending configures (routers only) for devices loaded from the
     /// database.
     pub fn start_devices(self: &Arc<Self>) {
         let devices: Vec<DeviceRecord> = self.devices();
@@ -331,10 +309,7 @@ impl Controller {
             };
             self.start_polls(&d.ieee_addr, &def);
             self.run_on_event(&d.ieee_addr, DeviceEvent::Start);
-            if !d.meta.contains_key("configured") && self.adapter.is_some() {
-                let this = self.clone();
-                tokio::spawn(async move { this.configure(&d.ieee_addr, &def).await });
-            }
         }
+        self.configure_on_start();
     }
 }
