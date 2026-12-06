@@ -395,13 +395,10 @@ impl<C: DeviceIo> Ota<C> {
             image.file_version
         );
 
-        // re-interview and re-configure like a new device
+        // zigbee2mqtt re-configures (it does not re-interview) after an update: a sleeping end
+        // device would fail the interview and be left with `interview_state: FAILED`
         self.io.update_device(ieee, |d| d.meta.remove("configured"));
-        let (io, id) = (self.io.clone(), ieee.to_string());
-        tokio::spawn(async move {
-            tokio::time::sleep(Duration::from_secs(5)).await;
-            io.reinterview(&id);
-        });
+        self.io.reconfigure(ieee);
         Ok(())
     }
 }

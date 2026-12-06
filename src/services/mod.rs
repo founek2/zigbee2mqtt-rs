@@ -63,8 +63,9 @@ pub trait DeviceIo: Clone + Send + Sync + 'static {
         command: u8,
         tsn: u8,
     ) -> impl Future<Output = Result<()>> + Send;
-    /// Starts a new interview (and configure) of the device in the background.
-    fn reinterview(&self, ieee: &str);
+    /// Runs the definition's configure steps again in the background (zigbee2mqtt
+    /// `eventBus.emitReconfigure`).
+    fn reconfigure(&self, ieee: &str);
 }
 
 impl DeviceIo for Arc<Controller> {
@@ -155,8 +156,13 @@ impl DeviceIo for Arc<Controller> {
         Controller::send_default_response(self, nwk, endpoint, cluster, command, tsn)
     }
 
-    fn reinterview(&self, ieee: &str) {
+    fn reconfigure(&self, ieee: &str) {
         let (this, ieee) = (self.clone(), ieee.to_string());
-        tokio::spawn(async move { this.interview(&ieee).await });
+        tokio::spawn(async move {
+            let def = this.device(&ieee).and_then(|d| this.definition_for(&d));
+            if let Some(def) = def {
+                this.configure(&ieee, &def).await;
+            }
+        });
     }
 }
