@@ -44,8 +44,8 @@ impl ZclTarget<'_> {
             c.payload.clone(),
         )
         .manufacturer(
-            c.manufacturer_code
-                .or_else(|| self.clusters().cluster_manufacturer(self.cluster)),
+            self.clusters()
+                .request_manufacturer(self.cluster, c.manufacturer_code),
         )
         .wait(!c.disable_response)
         .profile(self.profile)
@@ -88,8 +88,7 @@ impl Controller {
             ZclAction::Command(c) => (
                 true,
                 c.command,
-                c.manufacturer_code
-                    .or_else(|| clusters.cluster_manufacturer(cluster)),
+                clusters.request_manufacturer(cluster, c.manufacturer_code),
                 c.payload.clone(),
             ),
             ZclAction::Write {
@@ -360,7 +359,7 @@ impl Controller {
             cmd::CONFIGURE_REPORTING,
             payload,
         )
-        .manufacturer(manuf.or_else(|| clusters.cluster_manufacturer(t.cluster)))
+        .manufacturer(clusters.request_manufacturer(t.cluster, manuf))
         .profile(t.profile);
         if let Some(f) = self.zcl_request(req).await? {
             zcl::ZclStatusError::check(zcl::parse_status_records(&f.payload), || {
@@ -393,9 +392,10 @@ fn resolve_read(
                 .ok_or_else(|| anyhow!("unknown attribute '{a}'"))
         })
         .collect::<Result<Vec<_>>>()?;
-    let manufacturer_code = manufacturer_code
-        .or_else(|| resolved.iter().find_map(|r| r.2))
-        .or_else(|| clusters.cluster_manufacturer(cluster));
+    let manufacturer_code = clusters.request_manufacturer(
+        cluster,
+        manufacturer_code.or_else(|| resolved.iter().find_map(|r| r.2)),
+    );
     Ok((resolved.iter().map(|r| r.0).collect(), manufacturer_code))
 }
 
@@ -423,9 +423,8 @@ fn resolve_write(
             Ok((id, dt, value.clone()))
         })
         .collect::<Result<Vec<_>>>()?;
-    let manufacturer_code = manufacturer_code
-        .or(attribute_manufacturer)
-        .or_else(|| clusters.cluster_manufacturer(cluster));
+    let manufacturer_code =
+        clusters.request_manufacturer(cluster, manufacturer_code.or(attribute_manufacturer));
     Ok((attrs, manufacturer_code))
 }
 

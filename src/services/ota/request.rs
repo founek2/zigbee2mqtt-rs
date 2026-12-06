@@ -12,11 +12,6 @@ use crate::devices::{Action, Fields, ZclAction};
 use crate::services::DeviceIo;
 use crate::util::{FileWrite, now_ms};
 
-/// A request payload field that is set (not `null`).
-fn field<'a>(payload: &'a Json, key: &str) -> Option<&'a Json> {
-    payload.get(key).filter(|v| !v.is_null())
-}
-
 fn merge(a: &mut Json, b: Json) {
     if let (Json::Object(a), Json::Object(b)) = (a, b) {
         a.extend(b);
@@ -61,7 +56,8 @@ impl<C: DeviceIo> Ota<C> {
         match kind {
             "check" => {
                 let source = Source {
-                    url: field(payload, "url")
+                    url: payload
+                        .defined("url")
                         .and_then(Json::as_str)
                         .map(String::from),
                     downgrade,
@@ -214,7 +210,7 @@ impl<C: DeviceIo> Ota<C> {
         supports_ota: bool,
         device_name: &str,
     ) -> Result<Option<String>> {
-        if let Some(hex) = field(payload, "hex") {
+        if let Some(hex) = payload.defined("hex") {
             let data = hex
                 .get_str("data")
                 .ok_or_else(|| anyhow!("Invalid payload"))?;
@@ -232,7 +228,7 @@ impl<C: DeviceIo> Ota<C> {
             FileWrite::new(path.clone(), image).write_async().await?;
             return Ok(Some(path.to_string_lossy().into_owned()));
         }
-        if let Some(url) = field(payload, "url").and_then(Json::as_str) {
+        if let Some(url) = payload.defined("url").and_then(Json::as_str) {
             return Ok(Some(url.into()));
         }
         if !supports_ota {
@@ -246,7 +242,8 @@ impl<C: DeviceIo> Ota<C> {
         let s = &self.settings;
         let ms = |k: &str, default: u64| {
             Duration::from_millis(
-                field(payload, k)
+                payload
+                    .defined(k)
                     .and_then(Json::as_u64)
                     .filter(|v| *v > 0)
                     .unwrap_or(default),
@@ -255,7 +252,8 @@ impl<C: DeviceIo> Ota<C> {
         DataSettings {
             request_timeout: ms("image_block_request_timeout", s.image_block_request_timeout),
             response_delay: ms("image_block_response_delay", s.image_block_response_delay),
-            base_size: field(payload, "default_maximum_data_size")
+            base_size: payload
+                .defined("default_maximum_data_size")
                 .and_then(Json::as_u64)
                 .filter(|v| *v > 0)
                 .map_or(s.default_maximum_data_size, |v| v.min(255) as u8),

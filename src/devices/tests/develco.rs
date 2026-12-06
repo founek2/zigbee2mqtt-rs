@@ -2,14 +2,6 @@ use serde_json::json;
 
 use super::*;
 
-fn device_field(field: &str, value: Json) -> Action {
-    Action::SetDeviceField {
-        field: field.into(),
-        value,
-        only_if: None,
-    }
-}
-
 /// `develco.readGenBasicPrimaryVersions()` (lib/develco.ts): the octet strings become
 /// `softwareBuildID = bytes.join(".")` and `hardwareVersion = parseInt(bytes.join(""))`.
 #[test]
@@ -26,8 +18,8 @@ fn develco_primary_versions() {
     assert_eq!(
         reg.respond(&def, &response, &meta),
         [
-            device_field("swBuildId", json!("4.0.6")),
-            device_field("hwVersion", json!(12)),
+            Action::set_device_field(DeviceField::SwBuildId, json!("4.0.6")),
+            Action::set_device_field(DeviceField::HwVersion, json!(12)),
         ]
     );
     // `Number.parseInt("", 10)` is NaN
@@ -38,7 +30,7 @@ fn develco_primary_versions() {
     );
     assert_eq!(
         reg.respond(&def, &empty, &meta),
-        [device_field("hwVersion", Json::Null)]
+        [Action::set_device_field(DeviceField::HwVersion, Json::Null)]
     );
     // configure reads them with Develco's manufacturer code, failures ignored
     let read = ZclAction::read(

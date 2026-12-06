@@ -128,18 +128,12 @@ impl AttributeArgs {
     fn configure(&self) -> Vec<Action> {
         let mut v = vec![];
         if let Some(cfg) = self.reporting {
-            v.push(Action::Zcl(ZclAction::Bind {
-                endpoint: None,
-                cluster: self.cluster.clone(),
-            }));
-            v.push(Action::Zcl(ZclAction::ConfigureReporting {
-                endpoint: None,
-                cluster: self.cluster.clone(),
-                attribute: self.attribute.clone(),
-                min: cfg.min,
-                max: cfg.max,
-                change: number_json(cfg.change),
-            }));
+            v.extend(super::setup_reporting(
+                &self.cluster,
+                &self.attribute,
+                cfg,
+                false,
+            ));
         }
         if self.access & access::GET != 0 {
             v.push(Action::Optional(Box::new(self.read())));

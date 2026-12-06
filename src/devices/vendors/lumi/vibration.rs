@@ -4,13 +4,13 @@ use std::sync::Arc;
 
 use serde_json::{Value as Json, json};
 
-use super::MANUFACTURER_CODE;
+use super::helpers::lumi;
 use crate::devices::converters::{clear_after, fz, option_number};
 use crate::devices::exposes::{Expose, presets};
 use crate::devices::utils::{assert_number, calibrate_and_precision_round, get_from_lookup};
 use crate::devices::{
-    Action, Extend, MessageType, Meta, Payload, PayloadExt, RespondImpl, Responder, SetImpl,
-    SetResult, ToZigbee, ZclAction, number_json,
+    Extend, MessageType, Meta, Payload, PayloadExt, RespondImpl, Responder, SetImpl, SetResult,
+    ToZigbee, ZclAction, number_json,
 };
 use crate::js;
 
@@ -141,10 +141,9 @@ pub fn tz_vibration_sensitivity() -> ToZigbee {
             "genBasic",
             vec![("65293".into(), Some(0x20), value.clone())],
         )
-        .manufacturer(MANUFACTURER_CODE)
         .disable_response(true);
         Ok(SetResult {
-            actions: vec![Action::Zcl(write)],
+            actions: vec![lumi(write)],
             state: Payload::from_iter([("sensitivity".into(), value)]),
         })
     }));

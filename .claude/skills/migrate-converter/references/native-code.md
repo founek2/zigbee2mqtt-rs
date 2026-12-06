@@ -49,15 +49,22 @@ These already exist:
 | Need | Use |
 |---|---|
 | fromZigbee converter value | `converters::{fz, num, cached}`, `REPORT`, `command_types([...])`, `MessageType` |
+| toZigbee converter | `ToZigbee::new([keys]).on_set(\|key, value, set\| ..).on_get(..)`, `.get_actions(vec![read(..)])` for a fixed `entity.read(..)`, `.with_options(..)`; `with_set` / `with_get` for an existing `NativeSet` / `NativeGet`. Don't write `ToZigbee { .. }` literals or a private `converter(..)` / `set_only(..)` helper |
+| Custom clusters (`m.deviceAddCustomCluster`) | `CustomCluster::new(id, name, &[(id, name, data_type)], attribute_code)`, `.manufacturer(code)` for the cluster's own `manufacturerCode` |
 | Actions on a cluster | `ZclAction::{read, write, command}` builders with `.endpoint(..)`, `.manufacturer(..)`, `.disable_response(..)`; `converters::{read, write, command}` as `Action` shortcuts. Don't write `ZclAction::Read { .. }` literals |
 | Cluster specific commands | `converters::cluster_command(gen_level_ctrl::MoveToLevel { .. })` with the structs generated from herdsman's cluster table (`protocol::zcl::specific`, one module per cluster); `light::light_command(..)` / `light::level_command(..)` for level / color commands with herdsman-converters' `optionalParams`, `converters::on_off_command`. `converters::command(cluster, id, bytes)` only for commands herdsman's table doesn't know (manufacturer clusters, Tuya IDs) |
 | herdsman `utils.getFromLookup` / `getFromLookupByValue` | `devices::utils::{get_from_lookup, get_from_lookup_by_value}` (string, `&str` or numeric keys), tables with `devices::utils::table` |
 | herdsman `utils.assertNumber` / `assertString` / `toNumber`, `Number(v); assertNumber(v)` | `devices::utils::{assert_number, assert_string, to_number, number}` |
 | Duplicate message check | `converters::msg_processed` / `meta.store.already_processed` |
 | JavaScript coercion (`Number(v)`, `String(v)`, `${v}`, `typeof`, `parseFloat`, `!!v`, `===`, `x & 0xff` / `>>> 0`) | `crate::js::{number, string, type_of, parse_float, truthy, strict_eq, to_int32, to_uint32}` |
-| Payload / JSON object access (`msg.data.x`, `meta.state.x`, `result.x = ..`) | `devices::{Fields, PayloadExt}`: `get_f64` / `get_u64` / `get_str` / `get_bool` / `get_on_off`, `p.set(key, value)` |
+| Payload / JSON object access (`msg.data.x`, `meta.state.x`, `result.x = ..`) | `devices::{Fields, PayloadExt}`: `get_f64` / `get_u64` / `get_str` / `get_bool` / `get_on_off`, `defined(key)` for `value.key != null`, `p.set(key, value)` |
 | `"ON"` / `"OFF"` (`value.toLowerCase() === 'on'`, `state ? 'ON' : 'OFF'`) | `types::OnOff` (`s.parse()`, `OnOff::from(bool)`, `.into()` for JSON) |
-| `/set` / `/get` converter context (`meta.message`, `meta.endpoint_name`, `entity`, `meta.mapped.meta.*` flags) | `SetMeta` (`set.message`, `set.endpoint_name`, `set.target`, `set.definition_flag(..)`) |
+| `"OPEN"` / `"CLOSE"` (`closed ? 'CLOSE' : 'OPEN'`) | `types::OpenClose` (`OpenClose::closed(bool)`, `.into()` for JSON) |
+| `if (Array.isArray(meta.mapped)) throw new Error("Not supported for groups")` | `set.not_for_groups()?` |
+| `device.powerSource = ..`, `device.meta.x = ..`, `device.softwareBuildID = ..; device.save()` | `Action::set_device_field(DeviceField::PowerSource, value)` (`SwBuildId`, `HwVersion`, `Meta(key)`, `Extra(name)`) |
+| Lumi `manuSpecificLumi` reads / writes with `manufacturerOptions.lumi` | `vendors::lumi::helpers::{lumi, lumi_write, lumi_write_to, lumi_read}` |
+| herdsman `utils.toCamelCase` | `devices::utils::to_camel_case` |
+| `/set` / `/get` converter context (`meta.message`, `meta.endpoint_name`, `entity`, `meta.mapped.meta.*` flags) | `SetMeta` (`set.message`, `set.endpoint_name`, `set.target`, `set.definition_flag(..)`: herdsman `getMetaValue(.., "allEqual")`, so groups need every member to agree) |
 | herdsman-converters `libColor.syncColorState` / color mode state (`color`, `color_mode`, `color_temp`) | `light::ColorState` (`of`, `xy`, `hs`, `color_temp`, `.synced(state, range, options)`) |
 | A converter wrapping another one (`fz.x` / `tz.x` plus a quirk) | call the inner converter's named function (fromZigbee: `converters::electrical_measurement`, `extends::cover_position_tilt`; `/set`: `extends::cover_position_set`, `light::{color_set, effect_set, onoff_brightness_set}`; make it `pub(crate)` if needed). Keep the metadata with `FromZigbee { convert: .., ..fz_x() }`, or build `tz_x()` and replace its `set`. Don't take the `FzImpl::Native` / `SetImpl::Native` closure out of a built converter with `let .. else { unreachable!() }` |
 | Rounding / publishing numbers | `devices::number::{precision_round, js_precision_round, number_json}` |

@@ -227,6 +227,14 @@ impl<'a> Meta<'a> {
 }
 
 impl<'a> SetMeta<'a> {
+    /// herdsman `if (Array.isArray(meta.mapped)) throw new Error("Not supported for groups")`.
+    pub fn not_for_groups(&self) -> Result<()> {
+        if matches!(self.target, ConvertTarget::Group(_)) {
+            anyhow::bail!("Not supported for groups");
+        }
+        Ok(())
+    }
+
     /// herdsman `getMetaValue(entity, meta.mapped, key, "allEqual", false)`: the definition's
     /// flag, for a group only when every member's definition has it.
     pub fn definition_flag(&self, get: fn(DefinitionFlags) -> bool) -> bool {
@@ -431,6 +439,62 @@ pub struct ToZigbee {
     pub get: Option<GetImpl>,
     /// herdsman `endpoints`: the converter only handles keys addressed to these endpoint names.
     pub endpoints: Option<Vec<String>>,
+}
+
+impl ToZigbee {
+    /// A converter for `keys` without `convertSet` / `convertGet`; add them with
+    /// [`on_set`](Self::on_set), [`on_get`](Self::on_get) or [`get_actions`](Self::get_actions).
+    pub fn new<K: AsRef<str>>(keys: impl IntoIterator<Item = K>) -> Self {
+        Self {
+            keys: keys.into_iter().map(|k| k.as_ref().to_owned()).collect(),
+            ..Self::default()
+        }
+    }
+
+    /// `convertSet`
+    #[must_use]
+    pub fn on_set(
+        self,
+        f: impl Fn(&str, &Json, &SetMeta) -> Result<SetResult> + Send + Sync + 'static,
+    ) -> Self {
+        self.with_set(Arc::new(f))
+    }
+
+    /// `convertSet`, already shared.
+    #[must_use]
+    pub fn with_set(mut self, set: NativeSet) -> Self {
+        self.set = Some(SetImpl::Native(set));
+        self
+    }
+
+    /// `convertGet`
+    #[must_use]
+    pub fn on_get(
+        self,
+        f: impl Fn(&str, &SetMeta) -> Result<Vec<Action>> + Send + Sync + 'static,
+    ) -> Self {
+        self.with_get(Arc::new(f))
+    }
+
+    /// `convertGet`, already shared.
+    #[must_use]
+    pub fn with_get(mut self, get: NativeGet) -> Self {
+        self.get = Some(GetImpl::Native(get));
+        self
+    }
+
+    /// A `convertGet` sending the same actions for every key (`entity.read(cluster, [..])`).
+    #[must_use]
+    pub fn get_actions(self, actions: Vec<Action>) -> Self {
+        self.on_get(move |_, _| Ok(actions.clone()))
+    }
+
+    /// The converter's `options`.
+    #[must_use]
+    pub fn with_options(mut self, options: Vec<Expose>) -> Self {
+        self.options = options;
+        self
+    }
 }
 
 /// A `fromZigbee` converter that answers the device instead of producing state

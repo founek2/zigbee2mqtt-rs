@@ -10,10 +10,10 @@ use serde_json::{Value as Json, json};
 
 use crate::devices::converters::fz;
 use crate::devices::exposes::{Expose, access};
-use crate::devices::{Action, Extend, MessageType, Payload, REPORT, SetMeta, SetResult};
+use crate::devices::{Action, Extend, MessageType, Payload, REPORT, SetMeta, SetResult, ToZigbee};
 use crate::js;
 
-use super::{Panel, command, converter, parse_raw_command, write};
+use super::{Panel, command, parse_raw_command, write};
 
 const MODE_KEY: &str = "temporary_mode_mode";
 const DURATION_KEY: &str = "temporary_mode_duration";
@@ -334,11 +334,11 @@ pub fn temporary_mode(panel: Panel) -> Extend {
     Extend {
         exposes: exposes(panel),
         from_zigbee,
-        to_zigbee: vec![converter(
-            &[MODE_KEY, DURATION_KEY, TARGET_KEY],
-            Some(set),
-            Some(get),
-        )],
+        to_zigbee: vec![
+            ToZigbee::new([MODE_KEY, DURATION_KEY, TARGET_KEY])
+                .with_set(set)
+                .with_get(get),
+        ],
         ..Default::default()
     }
 }

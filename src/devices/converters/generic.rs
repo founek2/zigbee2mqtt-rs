@@ -3,13 +3,11 @@
 //! `command`, `reset` and `zclcommand` (the Dev console of the web UI and scripts sending raw
 //! ZCL through `<device>/set`).
 
-use std::sync::Arc;
-
 use anyhow::{Result, anyhow, bail};
 use serde_json::Value as Json;
 
 use crate::devices::utils::assert_object;
-use crate::devices::{Action, Fields, Meta, Payload, SetImpl, SetResult, ToZigbee, ZclAction};
+use crate::devices::{Action, Fields, Meta, Payload, SetResult, ToZigbee, ZclAction};
 use crate::protocol::zcl::specific::gen_basic;
 use crate::protocol::zcl::{Clusters, encode_command, status_name};
 
@@ -32,20 +30,16 @@ pub fn generic_to_zigbee() -> Vec<ToZigbee> {
 type Convert = fn(&Json, &Meta) -> Result<Vec<Action>>;
 
 fn set_only(key: &'static str, convert: Convert) -> ToZigbee {
-    ToZigbee {
-        keys: vec![key.into()],
-        set: Some(SetImpl::Native(Arc::new(move |_, value, set| {
-            // `utils.assertObject(value, key)`; `reset` takes any value
-            if key != "reset" {
-                assert_object(value, Some(key))?;
-            }
-            Ok(SetResult {
-                actions: convert(value, &set.meta)?,
-                state: Payload::new(),
-            })
-        }))),
-        ..ToZigbee::default()
-    }
+    ToZigbee::new([key]).on_set(move |_, value, set| {
+        // `utils.assertObject(value, key)`; `reset` takes any value
+        if key != "reset" {
+            assert_object(value, Some(key))?;
+        }
+        Ok(SetResult {
+            actions: convert(value, &set.meta)?,
+            state: Payload::new(),
+        })
+    })
 }
 
 /// A cluster given by name or ID, as text for [`ZclAction`]s.

@@ -9,7 +9,9 @@ use crate::devices::converters::{
 };
 use crate::devices::exposes::{Expose, access, presets};
 use crate::devices::extends::{ReportingConfig, expose_endpoints, setup_reporting};
-use crate::devices::{Action, Extend, Fields, Payload, SetImpl, SetResult, ToZigbee, ZclAction};
+use crate::devices::{
+    Action, DeviceField, Extend, Fields, Payload, SetImpl, SetResult, ToZigbee, ZclAction,
+};
 use crate::protocol::zcl::specific::gen_identify;
 
 /// `m.onOff()`
@@ -76,7 +78,7 @@ pub fn on_off(
 /// `configureSetPowerSourceWhenUnknown`
 pub fn set_power_source_when_unknown(power_source: &str) -> Action {
     Action::SetDeviceField {
-        field: "powerSource".into(),
+        field: DeviceField::PowerSource,
         value: json!(power_source),
         only_if: Some(json!("Unknown")),
     }
@@ -84,11 +86,10 @@ pub fn set_power_source_when_unknown(power_source: &str) -> Action {
 
 /// `m.forcePowerSource()`
 pub fn force_power_source(power_source: &str) -> Extend {
-    let configure = vec![Action::SetDeviceField {
-        field: "powerSource".into(),
-        value: json!(power_source),
-        only_if: None,
-    }];
+    let configure = vec![Action::set_device_field(
+        DeviceField::PowerSource,
+        power_source,
+    )];
     Extend {
         configure,
         ..Default::default()
@@ -97,11 +98,10 @@ pub fn force_power_source(power_source: &str) -> Extend {
 
 /// `m.quirkCheckinInterval()`
 pub fn quirk_checkin_interval(seconds: u64) -> Extend {
-    let configure = vec![Action::SetDeviceField {
-        field: "checkinInterval".into(),
-        value: json!(seconds),
-        only_if: None,
-    }];
+    let configure = vec![Action::set_device_field(
+        DeviceField::Extra("checkinInterval".into()),
+        seconds,
+    )];
     Extend {
         configure,
         ..Default::default()

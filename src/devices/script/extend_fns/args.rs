@@ -43,11 +43,9 @@ pub(super) fn reporting_config(
         min: u16::try_from(get("min", default.min.into())).map_err(|_| "min out of range")?,
         max: u16::try_from(get("max", default.max.into())).map_err(|_| "max out of range")?,
         change: match map.get("change") {
-            Some(v) => v
-                .as_float()
-                .ok()
-                .or_else(|| v.as_int().ok().map(|i| i as f64))
-                .ok_or("change must be a number")?,
+            Some(v) => {
+                crate::devices::script::convert::number(v).ok_or("change must be a number")?
+            }
             None => default.change,
         },
     })

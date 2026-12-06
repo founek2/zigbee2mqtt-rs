@@ -6,7 +6,7 @@ use serde_json::Value as Json;
 use crate::devices::ClusterSide;
 use crate::devices::script::RhaiResult;
 use crate::devices::script::convert::{attr_name, cast_all, err, opt_endpoint, opt_u16, to_json};
-use crate::devices::{Action, ZclAction, ZclCommand};
+use crate::devices::{Action, DeviceField, ZclAction, ZclCommand};
 use crate::protocol::zcl;
 
 /// `zcl::command(cluster, command, payload)`: herdsman's `endpoint.command(..)`. The command is
@@ -242,11 +242,7 @@ pub(in crate::devices::script) fn zcl_module() -> Module {
         },
     );
     FuncRegistration::new("set_power_source").set_into_module(&mut m, |p: &str| {
-        Action::SetDeviceField {
-            field: "powerSource".into(),
-            value: Json::String(p.into()),
-            only_if: None,
-        }
+        Action::set_device_field(DeviceField::PowerSource, p)
     });
     FuncRegistration::new("save_attributes").set_into_module(&mut m, |c: &str, d: Dynamic| {
         save_attributes(c, &d, &Map::new())

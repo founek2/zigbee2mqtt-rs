@@ -5,10 +5,12 @@ use std::sync::Arc;
 use anyhow::{Result, anyhow, bail};
 use serde_json::{Value as Json, json};
 
-use super::settings::lumi_write;
+use super::helpers::lumi_write;
 use crate::devices::converters::fz;
 use crate::devices::utils::get_from_lookup;
-use crate::devices::{FromZigbee, Payload, PayloadExt, REPORT, SetImpl, SetResult, ToZigbee};
+use crate::devices::{
+    Fields, FromZigbee, Payload, PayloadExt, REPORT, SetImpl, SetResult, ToZigbee,
+};
 use crate::js;
 
 /// `(state key, attribute, lookup)`; `None` lookups are written / published as they are.
@@ -151,7 +153,7 @@ fn text_icon(n: u16, value: &Json) -> Result<SetResult> {
     let icons: Vec<(&str, i64)> = icons.iter().map(|(s, i)| (s.as_str(), *i)).collect();
     let mut state = Payload::new();
     let mut payload = vec![];
-    match value.get(&icon_key).filter(|v| !v.is_null()) {
+    match value.defined(&icon_key) {
         Some(icon) => {
             payload.push(json!(*get_from_lookup(icon, &icons)?));
             state.insert(icon_key, icon.clone());

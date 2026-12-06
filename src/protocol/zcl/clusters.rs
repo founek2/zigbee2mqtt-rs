@@ -176,12 +176,15 @@ impl<'a> Clusters<'a> {
         self.custom.iter().filter(move |c| c.id == id)
     }
 
-    /// The `manufacturerCode` of a custom cluster (that of the last definition of it, like
-    /// herdsman's `addCustomCluster`, which replaces the earlier one).
-    pub fn cluster_manufacturer(&self, id: u16) -> Option<u16> {
-        self.custom_by_id(id)
-            .last()
-            .and_then(|c| c.manufacturer_code)
+    /// The manufacturer code of a request to cluster `id`: `code` (given, or that of a
+    /// manufacturer specific attribute), else the custom cluster's `manufacturerCode` (that of
+    /// its last definition, like herdsman's `addCustomCluster`, which replaces the earlier one).
+    pub fn request_manufacturer(&self, id: u16, code: Option<u16>) -> Option<u16> {
+        code.or_else(|| {
+            self.custom_by_id(id)
+                .last()
+                .and_then(|c| c.manufacturer_code)
+        })
     }
 
     pub fn cluster_name(&self, id: u16) -> String {

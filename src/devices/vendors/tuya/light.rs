@@ -16,8 +16,8 @@ use crate::devices::utils::assert_number;
 use crate::devices::utils::to_number;
 use crate::devices::utils::{get_from_lookup, table};
 use crate::devices::{
-    Action, CustomAttribute, CustomCluster, Extend, FromZigbee, GetImpl, Payload, REPORT, SetImpl,
-    SetResult, ToZigbee, ZclAction, number_json,
+    Action, CustomCluster, Extend, FromZigbee, GetImpl, Payload, REPORT, SetImpl, SetResult,
+    ToZigbee, ZclAction, number_json,
 };
 use crate::protocol::zcl::dt;
 
@@ -44,20 +44,17 @@ pub struct TuyaLightArgs {
     pub min_brightness: MinBrightness,
 }
 
+/// A `convertSet` publishing the value as given.
 fn set_only(
     key: &str,
     f: impl Fn(&str, &Json) -> Result<Vec<Action>> + Send + Sync + 'static,
 ) -> ToZigbee {
-    ToZigbee {
-        keys: vec![key.into()],
-        set: Some(SetImpl::Native(Arc::new(move |key, value, _| {
-            Ok(SetResult {
-                actions: f(key, value)?,
-                state: Payload::from_iter([(key.to_string(), value.clone())]),
-            })
-        }))),
-        ..Default::default()
-    }
+    ToZigbee::new([key]).on_set(move |key, value, _| {
+        Ok(SetResult {
+            actions: f(key, value)?,
+            state: Payload::from_iter([(key.to_string(), value.clone())]),
+        })
+    })
 }
 
 /// `tuyaFz.brightness` (Tuya attribute 0xF000 of genLevelCtrl, 0..1000)
@@ -261,17 +258,14 @@ pub fn tuya_light(args: &TuyaLightArgs) -> Extend {
         ext.exposes.push(color_pob);
     }
     // addTuyaLightingColorCtrlCluster
-    let attr = |id: u16, name: &str| CustomAttribute {
-        id,
-        name: name.into(),
-        data_type: dt::UINT8,
-        manufacturer_code: None,
-    };
-    ext.custom_clusters.push(CustomCluster {
-        id: 0x0300,
-        name: "lightingColorCtrl".into(),
-        attributes: vec![attr(0xf000, "tuyaRgbMode"), attr(0xf001, "tuyaBrightness")],
-        manufacturer_code: None,
-    });
+    ext.custom_clusters.push(CustomCluster::new(
+        0x0300,
+        "lightingColorCtrl",
+        &[
+            (0xf000, "tuyaRgbMode", dt::UINT8),
+            (0xf001, "tuyaBrightness", dt::UINT8),
+        ],
+        None,
+    ));
     ext
 }

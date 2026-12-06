@@ -46,7 +46,7 @@ use rhai::{Dynamic, Engine, EvalAltResult, FuncRegistration, Map, OptimizationLe
 use crate::devices::exposes::Expose;
 use crate::devices::extends::{self, BatteryArgs};
 use crate::devices::{Action, Extend, FromZigbee, ToZigbee};
-use convert::strings;
+use convert::{flag, strings};
 use extend_fns::{battery_args, register_extends};
 use modules::{
     access_module, develco_module, expose_module, fz_module, legrand_module, lumi_module,
@@ -137,14 +137,6 @@ pub fn engine(store: Arc<DeviceStore>) -> (Engine, Collector) {
     });
     // utils.hasAlreadyProcessedMessage(msg, model)
     engine.register_fn("already_processed", move |msg: Map, meta: Map| -> bool {
-        // `if (model.meta?.publishDuplicateTransaction) return false`
-        if meta
-            .get("publish_duplicate_transaction")
-            .and_then(|v| v.as_bool().ok())
-            == Some(true)
-        {
-            return false;
-        }
         let tsn = msg.get("tsn").and_then(|v| v.as_int().ok());
         let ieee = meta
             .get("device")
@@ -155,7 +147,8 @@ pub fn engine(store: Arc<DeviceStore>) -> (Engine, Collector) {
             .get("endpoint")
             .and_then(|v| v.as_int().ok())
             .unwrap_or(0);
-        tsn.is_some_and(|tsn| store.already_processed(&ieee, endpoint, tsn))
+        let publish_duplicates = flag(&meta, "publish_duplicate_transaction", false);
+        tsn.is_some_and(|tsn| store.already_processed(publish_duplicates, &ieee, endpoint, tsn))
     });
     // utils.addActionGroup(payload, msg, model)
     engine.register_fn("add_action_group", |payload: &mut Map, msg: Map| {

@@ -19,10 +19,11 @@ use crate::devices::extends::{
 };
 use crate::devices::utils::{assert_number, assert_string, get_from_lookup};
 use crate::devices::{
-    Action, CustomAttribute, CustomCluster, Fields, FromZigbee, GetImpl, Meta, NativeExposes,
-    Payload, REPORT, RespondImpl, Responder, SetImpl, SetResult, ToZigbee, ZclAction, number_json,
+    Action, CustomCluster, Fields, FromZigbee, GetImpl, Meta, NativeExposes, Payload, REPORT,
+    RespondImpl, Responder, SetImpl, SetResult, ToZigbee, ZclAction, number_json,
 };
 use crate::protocol::zcl::dt;
+use crate::types::OpenClose;
 
 const COVER: &str = "closuresWindowCovering";
 /// The B4Z (`_TZ3000_yruungrl`) reports a stale position after some movements.
@@ -30,24 +31,18 @@ const STALE_POSITION_MODEL: &str = "_TZ3000_yruungrl";
 
 /// `tuya.clusters.addTuyaClosuresWindowCoveringCluster()`
 pub fn cover_cluster() -> CustomCluster {
-    let attr = |id: u16, name: &str, data_type: u8| CustomAttribute {
-        id,
-        name: name.into(),
-        data_type,
-        manufacturer_code: None,
-    };
-    CustomCluster {
-        id: 0x0102,
-        name: COVER.into(),
-        attributes: vec![
-            attr(0xf000, "tuyaMovingState", dt::ENUM8),
-            attr(0xf001, "tuyaCalibration", dt::ENUM8),
-            attr(0xf002, "tuyaMotorReversal", dt::ENUM8),
-            attr(0xf003, "moesCalibrationTime", dt::UINT16),
-            attr(0x8000, "tuyaSwitchType", dt::ENUM8),
+    CustomCluster::new(
+        0x0102,
+        COVER,
+        &[
+            (0xf000, "tuyaMovingState", dt::ENUM8),
+            (0xf001, "tuyaCalibration", dt::ENUM8),
+            (0xf002, "tuyaMotorReversal", dt::ENUM8),
+            (0xf003, "moesCalibrationTime", dt::UINT16),
+            (0x8000, "tuyaSwitchType", dt::ENUM8),
         ],
-        manufacturer_code: None,
-    }
+        None,
+    )
 }
 
 fn lookup_name(v: &Json, names: &[(u64, &'static str)]) -> Option<Json> {
@@ -340,8 +335,8 @@ pub fn fz_ts130f_cover_position(cm: CoverMeta) -> FromZigbee {
             if let Some(to) = corrected {
                 tracing::debug!("Correcting stale position {position} to {to}");
                 result.insert(property, number_json(to));
-                let state = if to == 0.0 { "CLOSE" } else { "OPEN" };
-                result.insert(meta.postfix("state", msg), json!(state));
+                let state = OpenClose::closed(to == 0.0);
+                result.insert(meta.postfix("state", msg), state.into());
             }
             Some(result)
         })),

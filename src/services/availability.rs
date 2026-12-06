@@ -160,7 +160,7 @@ impl<C: DeviceIo> Availability<C> {
     fn device_settings(&self, dev: &DeviceRecord) -> DeviceAvailability {
         let global = &self.settings;
         let device = self.io.device_settings(&dev.ieee_addr);
-        let opt = device.options.get("availability").filter(|v| !v.is_null());
+        let opt = device.options.defined("availability");
         // isAvailabilityEnabledForEntity
         let enabled = if device.disabled == Some(true) {
             false

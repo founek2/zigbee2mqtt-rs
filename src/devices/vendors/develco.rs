@@ -7,9 +7,10 @@ use serde_json::{Value as Json, json};
 use crate::devices::converters::fz;
 use crate::devices::exposes::{Expose, access, presets};
 use crate::devices::extends::{ReportingConfig, setup_attributes};
+use crate::devices::utils::get_from_lookup;
 use crate::devices::{
-    Action, CustomCluster, EndpointSelector, Extend, Payload, REPORT, RespondImpl, Responder,
-    ZclAction,
+    Action, CustomCluster, DeviceField, EndpointSelector, Extend, Payload, REPORT, RespondImpl,
+    Responder, ZclAction,
 };
 use crate::protocol::zcl::dt;
 
@@ -95,21 +96,19 @@ pub fn read_gen_basic_primary_versions() -> Extend {
     )
     .manufacturer(MANUFACTURER_CODE);
     let respond = RespondImpl::Native(Arc::new(|msg, _| {
-        let set = |field: &str, value: Json| Action::SetDeviceField {
-            field: field.into(),
-            value,
-            only_if: None,
-        };
         let mut actions = vec![];
         if let Some(sw) = msg.data.get("develcoPrimarySwVersion").and_then(bytes) {
             let joined: Vec<String> = sw.iter().map(u64::to_string).collect();
-            actions.push(set("swBuildId", json!(joined.join("."))));
+            actions.push(Action::set_device_field(
+                DeviceField::SwBuildId,
+                json!(joined.join(".")),
+            ));
         }
         if let Some(hw) = msg.data.get("develcoPrimaryHwVersion").and_then(bytes) {
             // `Number.parseInt(bytes.join(""), 10)`: NaN (no bytes) is stored as null
             let joined: String = hw.iter().map(u64::to_string).collect();
             let version = joined.parse::<u64>().map_or(Json::Null, Json::from);
-            actions.push(set("hwVersion", version));
+            actions.push(Action::set_device_field(DeviceField::HwVersion, version));
         }
         actions
     }));
@@ -130,7 +129,7 @@ pub fn read_gen_basic_primary_versions() -> Extend {
 /// `faultStatus()`: genBinaryInput `reliability` and `statusFlags` of the first endpoint with
 /// the cluster.
 pub fn fault_status() -> Extend {
-    const RELIABILITY: [(u64, &str); 3] = [
+    const RELIABILITY: [(i64, &str); 3] = [
         (0, "no_fault_detected"),
         (7, "unreliable_other"),
         (8, "process_error"),
@@ -147,10 +146,7 @@ pub fn fault_status() -> Extend {
         let mut p = Payload::new();
         if let Some(v) = msg.data.get("reliability") {
             // `getFromLookup` throws for other values: the message is dropped
-            let name = RELIABILITY
-                .iter()
-                .find(|(id, _)| v.as_u64() == Some(*id))?
-                .1;
+            let name = get_from_lookup(v, &RELIABILITY).ok()?;
             p.insert("reliability".into(), json!(name));
         }
         if let Some(v) = msg.data.get("statusFlags") {
@@ -172,6 +168,7 @@ pub fn fault_status() -> Extend {
             actions: setup_attributes(
                 "genBinaryInput",
                 &[("reliability", cfg), ("statusFlags", cfg)],
+                true,
             ),
         }],
         ..Default::default()

@@ -13,7 +13,7 @@ use crate::devices::exposes::{Expose, access};
 use crate::devices::extends::expose_endpoints;
 use crate::devices::light::{LightArgs, light};
 use crate::devices::{Action, Extend, GetImpl, Meta, SetImpl, ZclAction};
-use crate::protocol::zcl::{CustomAttribute, CustomCluster, dt};
+use crate::protocol::zcl::{CustomCluster, dt};
 
 /// `Zcl.ManufacturerCode.SIGNIFY_NETHERLANDS_B_V`
 pub const MANUFACTURER: u16 = 0x100b;
@@ -49,29 +49,20 @@ fn read_state() -> Action {
 }
 
 fn philips2_cluster() -> CustomCluster {
-    CustomCluster {
-        id: 0xfc03,
-        name: "manuSpecificPhilips2".into(),
-        attributes: vec![CustomAttribute {
-            id: 0x0002,
-            name: "state".into(),
-            data_type: dt::OCTET_STR,
-            manufacturer_code: None,
-        }],
-        manufacturer_code: Some(MANUFACTURER),
-    }
+    CustomCluster::new(
+        0xfc03,
+        "manuSpecificPhilips2",
+        &[(0x0002, "state", dt::OCTET_STR)],
+        None,
+    )
+    .manufacturer(MANUFACTURER)
 }
 
 /// `addManuSpecificPhilips2Cluster()` / `addManuSpecificPhilips3Cluster()`
 pub fn custom_clusters() -> Vec<CustomCluster> {
     vec![
         philips2_cluster(),
-        CustomCluster {
-            id: 0xfc01,
-            name: "manuSpecificPhilips3".into(),
-            attributes: vec![],
-            manufacturer_code: Some(MANUFACTURER),
-        },
+        CustomCluster::new(0xfc01, "manuSpecificPhilips3", &[], None).manufacturer(MANUFACTURER),
     ]
 }
 

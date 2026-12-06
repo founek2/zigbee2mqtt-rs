@@ -10,14 +10,13 @@ use std::sync::Arc;
 use anyhow::{Result, anyhow, bail};
 use serde_json::{Value as Json, json};
 
-use super::set_only;
 use crate::devices::converters::read;
 use crate::devices::exposes::presets;
 use crate::devices::light::color::{clamp_color_temp, color_temp_range, map_number_range};
 use crate::devices::light::{ColorState, light_command, transition};
 use crate::devices::utils;
 use crate::devices::{
-    Action, GetImpl, Payload, SetImpl, SetMeta, SetResult, ToZigbee, number_json,
+    Action, Fields, GetImpl, Payload, SetImpl, SetMeta, SetResult, ToZigbee, number_json,
 };
 use crate::protocol::zcl::specific::lighting_color_ctrl;
 
@@ -60,7 +59,7 @@ pub(super) fn colortemp_set(key: &str, value: &Json, set: &SetMeta) -> Result<Se
     let (transtime, _) = transition(set)?;
     Ok(SetResult {
         actions: vec![light_command(
-            set.meta.flags,
+            set,
             lighting_color_ctrl::MoveToColorTemp {
                 colortemp: v as u16,
                 transtime,
@@ -73,10 +72,7 @@ pub(super) fn colortemp_set(key: &str, value: &Json, set: &SetMeta) -> Result<Se
 
 /// `tz.light_colortemp_move`
 pub(crate) fn tz_colortemp_move() -> ToZigbee {
-    set_only(
-        &["colortemp_move", "color_temp_move"],
-        vec![],
-        |key, value, meta| {
+    ToZigbee::new(["colortemp_move", "color_temp_move"]).on_set(|key, value, meta| {
             let (mut minimum, mut maximum) = (0.0, 600.0);
             let (rate, movemode) = if let Some(s) = value.as_str() {
                 minimum = 153.0;
@@ -106,10 +102,10 @@ pub(crate) fn tz_colortemp_move() -> ToZigbee {
                     .filter(|v| !v.is_null())
                     .ok_or_else(|| anyhow!("{key}: object must contain 'rate' property"))?;
                 let r = utils::number(r, Some(&format!("{key}.rate")))?;
-                if let Some(m) = value.get("minimum").filter(|v| !v.is_null()) {
+                if let Some(m) = value.defined("minimum") {
                     minimum = utils::number(m, Some(&format!("{key}.minimum")))?;
                 }
-                if let Some(m) = value.get("maximum").filter(|v| !v.is_null()) {
+                if let Some(m) = value.defined("maximum") {
                     maximum = utils::number(m, Some(&format!("{key}.maximum")))?;
                 }
                 if minimum >= maximum {
@@ -126,7 +122,7 @@ pub(crate) fn tz_colortemp_move() -> ToZigbee {
                 );
             };
             let mut actions = vec![light_command(
-                meta.meta.flags,
+                meta,
                 lighting_color_ctrl::MoveColorTemp {
                     movemode,
                     rate: rate as u16,
@@ -148,20 +144,18 @@ pub(crate) fn tz_colortemp_move() -> ToZigbee {
                 actions,
                 state: Payload::new(),
             })
-        },
-    )
+        })
 }
 
 /// `tz.light_colortemp_step`
 pub(crate) fn tz_colortemp_step() -> ToZigbee {
-    set_only(
-        &["color_temp_step"],
-        vec![presets::transition()],
-        |key, value, meta| {
+    ToZigbee::new(["color_temp_step"])
+        .with_options(vec![presets::transition()])
+        .on_set(|key, value, meta| {
             let v = utils::number(value, Some(key))?;
             let (transtime, _) = transition(meta)?;
             let step = light_command(
-                meta.meta.flags,
+                meta,
                 lighting_color_ctrl::StepColorTemp {
                     stepmode: if v > 0.0 { 1 } else { 3 },
                     stepsize: v.abs() as u16,
@@ -182,8 +176,7 @@ pub(crate) fn tz_colortemp_step() -> ToZigbee {
                 ],
                 state: Payload::new(),
             })
-        },
-    )
+        })
 }
 
 /// `tz.light_colortemp_startup`

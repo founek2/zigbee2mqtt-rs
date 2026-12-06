@@ -6,8 +6,7 @@ use std::sync::Arc;
 
 use serde_json::{Value as Json, json};
 
-use super::MANUFACTURER_CODE;
-use super::settings::{lumi_read, lumi_write};
+use super::helpers::{lumi, lumi_read, lumi_write};
 use crate::devices::converters::{fz, fz_ias_smoke_alarm_1};
 use crate::devices::utils::{assert_string, get_from_lookup};
 use crate::devices::{
@@ -21,12 +20,11 @@ const REPORT_TYPES: [MessageType; 2] = [MessageType::AttributeReport, MessageTyp
 /// herdsman `manufacturerOptions.lumi`: the Lumi code without a default response. (herdsman also
 /// waits up to 35 s for the sleepy detectors; here the usual request timeout applies.)
 fn ias_write(value: u32) -> Action {
-    Action::Zcl(
+    lumi(
         ZclAction::write(
             "ssIasZone",
             vec![("65521".into(), Some(0x23), json!(value))],
         )
-        .manufacturer(MANUFACTURER_CODE)
         .disable_response(true),
     )
 }
@@ -129,12 +127,11 @@ pub fn tz_selftest() -> ToZigbee {
         let action = if ["JTYJ-GD-01LM/BW", "JTQJ-BF-01LM/BW"].contains(&set.meta.model) {
             ias_write(0x0301_0000)
         } else {
-            Action::Zcl(
+            lumi(
                 ZclAction::write(
                     "manuSpecificLumi",
                     vec![("295".into(), Some(0x10), json!(true))],
                 )
-                .manufacturer(MANUFACTURER_CODE)
                 .disable_response(true),
             )
         };
@@ -150,21 +147,10 @@ pub fn tz_selftest() -> ToZigbee {
     }
 }
 
-fn get_only(keys: &[&str], attribute: u16) -> ToZigbee {
-    ToZigbee {
-        keys: keys.iter().map(|k| (*k).to_string()).collect(),
-        get: Some(GetImpl::Native(Arc::new(move |_, _| {
-            Ok(vec![lumi_read(attribute)])
-        }))),
-        ..Default::default()
-    }
-}
-
 /// A `value ? 1 : 0` setting published as given.
 fn flag(key: &str, attribute: u16, read: u16) -> ToZigbee {
-    ToZigbee {
-        keys: vec![key.into()],
-        set: Some(SetImpl::Native(Arc::new(move |key, value, _| {
+    ToZigbee::new([key])
+        .on_set(move |key, value, _| {
             Ok(SetResult {
                 actions: vec![lumi_write(
                     attribute,
@@ -173,12 +159,8 @@ fn flag(key: &str, attribute: u16, read: u16) -> ToZigbee {
                 )],
                 state: Payload::from_iter([(key.to_string(), value.clone())]),
             })
-        }))),
-        get: Some(GetImpl::Native(Arc::new(move |_, _| {
-            Ok(vec![lumi_read(read)])
-        }))),
-        ..Default::default()
-    }
+        })
+        .get_actions(vec![lumi_read(read)])
 }
 
 /// The getters and settings of the Aqara smart gas / smoke detectors by herdsman name:
@@ -186,11 +168,9 @@ fn flag(key: &str, attribute: u16, read: u16) -> ToZigbee {
 /// `lumi_linkage_alarm`, `lumi_state`, `lumi_power_outage_count`, `lumi_heartbeat_indicator`.
 pub fn tz_detector(name: &str) -> Option<ToZigbee> {
     Some(match name {
-        "alarm" => get_only(&["gas", "smoke"], 0x013a),
-        "density" => get_only(
-            &["gas_density", "smoke_density", "smoke_density_dbm"],
-            0x013b,
-        ),
+        "alarm" => ToZigbee::new(["gas", "smoke"]).get_actions(vec![lumi_read(0x013a)]),
+        "density" => ToZigbee::new(["gas_density", "smoke_density", "smoke_density_dbm"])
+            .get_actions(vec![lumi_read(0x013b)]),
         "gas_sensitivity" => tz_detector_gas_sensitivity(),
         "buzzer" => tz_buzzer(),
         "buzzer_manual" => ToZigbee {
@@ -205,8 +185,10 @@ pub fn tz_detector(name: &str) -> Option<ToZigbee> {
             ..Default::default()
         },
         "linkage_alarm" => flag("linkage_alarm", 331, 0x014b),
-        "state" => get_only(&["state"], 0x0139),
-        "power_outage_count" => get_only(&["power_outage_count"], 0x0002),
+        "state" => ToZigbee::new(["state"]).get_actions(vec![lumi_read(0x0139)]),
+        "power_outage_count" => {
+            ToZigbee::new(["power_outage_count"]).get_actions(vec![lumi_read(0x0002)])
+        }
         "heartbeat_indicator" => flag("heartbeat_indicator", 316, 0x013c),
         _ => return None,
     })

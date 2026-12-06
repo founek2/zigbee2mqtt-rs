@@ -87,6 +87,14 @@ for (const f of fs.readdirSync(path.join(pkg, "dist/lib")).filter((f) => f.endsW
   for (const [k, v] of Object.entries(mod)) {
     if (v && typeof v === "object" && /extend$/i.test(k) && !Array.isArray(v)) wrapAll(v, `${name}.`);
   }
+  // extends exported as plain functions (ikea.ikeaBattery): device files call them through the
+  // module object (`(0, ikea_1.ikeaBattery)()`), so replacing the export names them too
+  const fns = {};
+  for (const [k, v] of Object.entries(mod)) if (typeof v === "function" && !/^[A-Z]/.test(k)) fns[k] = v;
+  wrapAll(fns, `${name}.`);
+  for (const k of Object.keys(fns)) {
+    try { mod[k] = fns[k]; } catch (e) { /* a getter-only export stays unnamed */ }
+  }
 }
 
 // DUMP_FILES=all: every device file (each definition gets its `file`); default devices/tuya.js

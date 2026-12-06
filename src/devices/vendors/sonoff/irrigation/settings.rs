@@ -10,7 +10,7 @@ use crate::devices::converters::fz;
 use crate::devices::exposes::{Expose, access};
 use crate::devices::utils::assert_object;
 use crate::devices::{
-    Action, Extend, GetImpl, MessageType, Payload, PayloadExt, REPORT, SetImpl, SetMeta, SetResult,
+    Action, Extend, MessageType, NativeSet, Payload, PayloadExt, REPORT, SetMeta, SetResult,
     ToZigbee, ZclAction, number_json,
 };
 use crate::js;
@@ -19,19 +19,6 @@ use super::super::CLUSTER;
 use super::super::helpers::{parse_raw_command, state};
 use super::super::time::{UTC_EPOCH, format_utc, parse_iso_with_offset};
 use super::units::{bytes, composite_endpoints, from_endpoints, write_array};
-
-fn converter(key: &str, set: Option<SetImpl>, get_attribute: Option<&'static str>) -> ToZigbee {
-    ToZigbee {
-        endpoints: None,
-        keys: vec![key.into()],
-        options: vec![],
-        set,
-        get: get_attribute.map(|a| {
-            let read = Action::Zcl(ZclAction::read(CLUSTER, [a]));
-            GetImpl::Native(Arc::new(move |_, _| Ok(vec![read.clone()])))
-        }),
-    }
-}
 
 /// `entity.command(customClusterEwelink, id, {data}, {disableDefaultResponse: true})`
 fn command(id: u8, data: Vec<u8>) -> Action {
@@ -177,7 +164,7 @@ pub fn seasonal_watering_adjustment() -> Extend {
             Some(state(KEY, Json::Object(months.collect())))
         }),
     );
-    let set = SetImpl::Native(Arc::new(|key, value, _| {
+    let set: NativeSet = Arc::new(|key, value, _| {
         let object = assert_object(value, Some(key))?;
         let array: Vec<u8> = MONTHS
             .iter()
@@ -191,15 +178,18 @@ pub fn seasonal_watering_adjustment() -> Extend {
             actions: vec![write_array(0x501e, &array)],
             state: state(key, value.clone()),
         })
-    }));
+    });
     Extend {
         exposes: vec![expose],
         from_zigbee: vec![from_zigbee],
-        to_zigbee: vec![converter(
-            KEY,
-            Some(set),
-            Some("seasonalWateringAdjustment"),
-        )],
+        to_zigbee: vec![
+            ToZigbee::new([KEY])
+                .with_set(set)
+                .get_actions(vec![Action::Zcl(ZclAction::read(
+                    CLUSTER,
+                    ["seasonalWateringAdjustment"],
+                ))]),
+        ],
         ..Default::default()
     }
 }
@@ -302,11 +292,18 @@ pub fn valve_alarm_settings() -> Extend {
         vec![],
         Arc::new(|msg, _| alarm_report(&msg.data)),
     );
-    let set = SetImpl::Native(Arc::new(|key, value, _| alarm_set(key, value)));
+    let set: NativeSet = Arc::new(|key, value, _| alarm_set(key, value));
     Extend {
         exposes: vec![alarm_expose()],
         from_zigbee: vec![from_zigbee],
-        to_zigbee: vec![converter(ALARM_KEY, Some(set), Some("valveAlarmSettings"))],
+        to_zigbee: vec![
+            ToZigbee::new([ALARM_KEY])
+                .with_set(set)
+                .get_actions(vec![Action::Zcl(ZclAction::read(
+                    CLUSTER,
+                    ["valveAlarmSettings"],
+                ))]),
+        ],
         ..Default::default()
     }
 }
@@ -338,21 +335,21 @@ fn rain_delay_request(value: &Json) -> Option<(u32, String)> {
 
 /// `sonoffExtend.rainDelay()`: command 0x08 with the end time, big endian.
 pub fn rain_delay() -> Extend {
-    let set = SetImpl::Native(Arc::new(|key, value, _| {
+    let set: NativeSet = Arc::new(|key, value, _| {
         Ok(
             rain_delay_request(value).map_or_else(SetResult::default, |(device, text)| SetResult {
                 actions: vec![command(0x08, device.to_be_bytes().to_vec())],
                 state: state(key, json!(text)),
             }),
         )
-    }));
+    });
     Extend {
         exposes: vec![
             Expose::text("rain_delay", access::SET).with_description(
                 "Schedule delay end time in ISO format with timezone (e.g. YYYY-MM-DDTHH:mm:ss+08:00), or \"0\" to disable",
             ),
         ],
-        to_zigbee: vec![converter("rain_delay", Some(set), None)],
+        to_zigbee: vec![ToZigbee::new(["rain_delay"]).with_set(set)],
         ..Default::default()
     }
 }
@@ -368,7 +365,7 @@ pub fn irrigation_plan_remove(endpoint_names: Option<Vec<String>>) -> Extend {
                 .with_value_max(json!(5))
                 .with_description("The index of the irrigation plan to remove"),
         );
-    let set = SetImpl::Native(Arc::new(
+    let set: NativeSet = Arc::new(
         |key: &str, value: &Json, set: &SetMeta| -> Result<SetResult> {
             let object = assert_object(value, Some(key))?;
             let index = object.get("plan_index").map_or(f64::NAN, js::number);
@@ -386,12 +383,12 @@ pub fn irrigation_plan_remove(endpoint_names: Option<Vec<String>>) -> Extend {
                 ]),
             })
         },
-    ));
+    );
     Extend {
         exposes: composite_endpoints(expose, endpoint_names.as_deref()),
         to_zigbee: vec![ToZigbee {
             endpoints: endpoint_names,
-            ..converter(KEY, Some(set), None)
+            ..ToZigbee::new([KEY]).with_set(set)
         }],
         ..Default::default()
     }

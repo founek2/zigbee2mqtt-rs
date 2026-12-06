@@ -6,26 +6,17 @@ use std::sync::Arc;
 use anyhow::{Result, anyhow, bail};
 use serde_json::{Value as Json, json};
 
-use super::MANUFACTURER_CODE;
+use super::helpers::{lumi, lumi_write};
 use super::light::{encode_rgb_color, rgb_color};
-use super::settings::lumi_write;
 use crate::devices::exposes::{Expose, access};
 use crate::devices::utils::assert_string;
 use crate::devices::{
-    Action, Extend, Meta, Payload, PayloadExt, SetImpl, SetResult, ToZigbee, ZclAction,
+    Extend, Meta, NativeSet, Payload, PayloadExt, SetResult, ToZigbee, ZclAction,
 };
 use crate::js;
 use crate::types::OnOff;
 
 const STRIP: &str = "lumi.light.acn132";
-
-fn set_only(key: &str, set: SetImpl) -> ToZigbee {
-    ToZigbee {
-        keys: vec![key.into()],
-        set: Some(set),
-        ..Default::default()
-    }
-}
 
 /// The strip's segments: `Math.round((meta.state.length ?? 2) * 5)` (5 per meter).
 #[expect(
@@ -138,7 +129,7 @@ fn segment_mask(segments: &[u32], strip: bool, max: u32) -> Result<Vec<u8>> {
 
 /// `lumiRGBEffectSegments`: the segments the strip's effects run on (manuSpecificLumi `0x0530`).
 pub fn rgb_effect_segments() -> Extend {
-    let set = SetImpl::Native(Arc::new(|_, value, set| {
+    let set: NativeSet = Arc::new(|_, value, set| {
         let max = strip_segments(&set.meta)?;
         if !value.is_string() && !value.is_null() {
             bail!(
@@ -152,7 +143,7 @@ pub fn rgb_effect_segments() -> Extend {
             actions: vec![lumi_write(0x0530, 0x41, json!(mask))],
             state: Payload::from_iter([("effect_segments".into(), value.clone())]),
         })
-    }));
+    });
     let expose = Expose::text("effect_segments", access::SET)
         .with_description(
             "Segment selection for effects. Formats: '1,2,5' (list), '1-10' (range), '1-5,10-15' (multiple ranges), '1,3,5-8,10' (mixed), 'odd/even/first-half/last-half/first-third/middle-third/last-third' (patterns). Empty = all segments. Each meter = 5 segments (20cm each).",
@@ -160,7 +151,7 @@ pub fn rgb_effect_segments() -> Extend {
         .with_category("config");
     Extend {
         exposes: vec![expose],
-        to_zigbee: vec![set_only("effect_segments", set)],
+        to_zigbee: vec![ToZigbee::new(["effect_segments"]).with_set(set)],
         ..Default::default()
     }
 }
@@ -230,7 +221,7 @@ fn segment_packet(
 
 /// `lumiSegmentColors`: one write per color to the segments having it.
 pub fn segment_colors() -> Extend {
-    let set = SetImpl::Native(Arc::new(|_, value, set| {
+    let set: NativeSet = Arc::new(|_, value, set| {
         if value.as_array().is_none_or(Vec::is_empty) {
             bail!("segment_colors must be a non-empty array");
         }
@@ -253,10 +244,10 @@ pub fn segment_colors() -> Extend {
             state.set("state", OnOff::On);
         }
         Ok(SetResult { actions, state })
-    }));
+    });
     Extend {
         exposes: vec![segment_colors_expose()],
-        to_zigbee: vec![set_only("segment_colors", set)],
+        to_zigbee: vec![ToZigbee::new(["segment_colors"]).with_set(set)],
         ..Default::default()
     }
 }
@@ -281,7 +272,7 @@ pub fn t1m_effect() -> Extend {
         "breathing",
         "rolling",
     ];
-    let set = SetImpl::Native(Arc::new(|_, value, _| {
+    let set: NativeSet = Arc::new(|_, value, _| {
         let name = assert_string(value, None)?;
         let Some(index) = EFFECTS.iter().position(|e| *e == name) else {
             bail!(
@@ -294,13 +285,12 @@ pub fn t1m_effect() -> Extend {
             vec![("1311".into(), Some(0x23), json!(index))],
         )
         .endpoint(1)
-        .manufacturer(MANUFACTURER_CODE)
         .disable_response(true);
         Ok(SetResult {
-            actions: vec![Action::Zcl(write)],
+            actions: vec![lumi(write)],
             state: Payload::from_iter([("effect".into(), value.clone())]),
         })
-    }));
+    });
     let expose = Expose::enumeration(
         "effect",
         access::SET,
@@ -310,7 +300,7 @@ pub fn t1m_effect() -> Extend {
     .with_category("config");
     Extend {
         exposes: vec![expose],
-        to_zigbee: vec![set_only("effect", set)],
+        to_zigbee: vec![ToZigbee::new(["effect"]).with_set(set)],
         ..Default::default()
     }
 }

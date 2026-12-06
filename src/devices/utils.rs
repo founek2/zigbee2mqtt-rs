@@ -222,6 +222,23 @@ pub fn number(value: &Json, property: Option<&str>) -> Result<f64> {
     Ok(n)
 }
 
+/// herdsman `utils.toCamelCase` of a key: `min_level` -> `minLevel`.
+pub fn to_camel_case(key: &str) -> String {
+    let mut out = String::with_capacity(key.len());
+    let mut upper = false;
+    for c in key.chars() {
+        if c == '_' {
+            upper = true;
+        } else if upper {
+            out.extend(c.to_uppercase());
+            upper = false;
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -347,5 +364,15 @@ mod tests {
                 .to_string(),
             "'rate' is not a number, got number (NaN)"
         );
+    }
+
+    #[test]
+    fn camel_case_like_herdsman() {
+        assert_eq!(to_camel_case("min_level"), "minLevel");
+        assert_eq!(
+            to_camel_case("lamp_burn_hours_trip_point"),
+            "lampBurnHoursTripPoint"
+        );
+        assert_eq!(to_camel_case("minLevel"), "minLevel");
     }
 }

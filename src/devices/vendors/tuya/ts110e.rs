@@ -113,8 +113,8 @@ fn onoff_brightness_set(set: &SetMeta) -> Result<SetResult> {
         postfixed("brightness_l", "brightness"),
         postfixed("state_l", "state"),
     );
-    let wanted_state = message.get("state").filter(|v| !v.is_null());
-    let brightness = message.get("brightness").filter(|v| !v.is_null());
+    let wanted_state = message.defined("state");
+    let brightness = message.defined("brightness");
     if wanted_state == Some(&json!("OFF")) || (wanted_state.is_some() && brightness.is_none()) {
         return on_off_set(wanted_state, set);
     }

@@ -14,11 +14,11 @@ use crate::devices::exposes::{Expose, access};
 use crate::devices::utils::assert_string;
 use crate::devices::{
     Action, DeviceActions, DeviceStore, Extend, FromZigbee, MessageType, NativeGet, Payload,
-    REPORT, SetMeta, SetResult,
+    REPORT, SetMeta, SetResult, ToZigbee,
 };
 use crate::js;
 
-use super::{Panel, command, converter, parse_raw_command, read, write};
+use super::{Panel, command, parse_raw_command, read, write};
 
 const COMMAND: u8 = 0x13;
 const STORE: &str = "sonoff_thermostat_schedule";
@@ -413,23 +413,15 @@ pub fn weekly_schedule(panel: Panel) -> Extend {
         exposes: exposes(panel),
         from_zigbee: vec![fz_active(panel), fz_schedule(panel)],
         to_zigbee: vec![
-            converter(
-                &[ACTIVE_KEY],
-                Some(set_active),
-                Some(super::get_read(cluster, &["weeklyScheduleActiveNum"])),
-            ),
-            converter(
-                &[SELECTED_KEY],
-                Some(set_selected),
-                Some(get_selected(panel)),
-            ),
-            converter(
-                &day_keys,
-                Some(Arc::new(move |key, value, meta| {
-                    set_schedule(panel, key, value, meta)
-                })),
-                Some(get_selected(panel)),
-            ),
+            ToZigbee::new([ACTIVE_KEY])
+                .with_set(set_active)
+                .with_get(super::get_read(cluster, &["weeklyScheduleActiveNum"])),
+            ToZigbee::new([SELECTED_KEY])
+                .with_set(set_selected)
+                .with_get(get_selected(panel)),
+            ToZigbee::new(&day_keys)
+                .on_set(move |key, value, meta| set_schedule(panel, key, value, meta))
+                .with_get(get_selected(panel)),
         ],
         ..Default::default()
     }

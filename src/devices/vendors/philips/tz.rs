@@ -14,8 +14,8 @@ use crate::devices::converters::fz;
 use crate::devices::light::{Rgb, map_number_range};
 use crate::devices::utils::{assert_string, get_from_lookup, to_number};
 use crate::devices::{
-    Action, FromZigbee, GetImpl, Meta, Payload, PayloadExt, REPORT, SetImpl, SetMeta, SetResult,
-    ToZigbee, ZclAction,
+    Action, Fields, FromZigbee, GetImpl, Meta, Payload, PayloadExt, REPORT, SetImpl, SetMeta,
+    SetResult, ToZigbee, ZclAction,
 };
 use crate::types::OnOff;
 
@@ -79,7 +79,7 @@ fn power_on_set(value: &Json, set: &SetMeta) -> Result<SetResult> {
         Some("on") => {
             a.push(write("genOnOff", 16387, ENUM8, json!(1), false));
             let m = set.message;
-            let given = |k: &str| m.get(k).filter(|v| !v.is_null());
+            let given = |k: &str| m.defined(k);
             let brightness = match given("hue_power_on_brightness") {
                 Some(b) if b == 255 => json!(254),
                 Some(b) => b.clone(),

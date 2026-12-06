@@ -15,12 +15,14 @@ use serde_json::{Value as Json, json};
 use crate::devices::converters::fz;
 use crate::devices::exposes::{Expose, access};
 use crate::devices::utils::assert_object;
-use crate::devices::{Extend, FromZigbee, MessageType, NativeSet, SetMeta, SetResult, number_json};
+use crate::devices::{
+    Extend, FromZigbee, MessageType, NativeSet, SetMeta, SetResult, ToZigbee, number_json,
+};
 use crate::js;
 use crate::util::local_utc_offset_secs;
 
 use super::super::time::{UTC_EPOCH, format_utc, iso_offset, parse_iso_with_offset, shift_months};
-use super::{Panel, command, converter, parse_raw_command, state};
+use super::{Panel, command, parse_raw_command, state};
 
 const COMMAND: u8 = 0x0e;
 const KEY: &str = "read_temperature_control_history";
@@ -272,7 +274,7 @@ pub fn temperature_control_history(panel: Panel) -> Extend {
                 )),
         ],
         from_zigbee: vec![from_zigbee(panel)],
-        to_zigbee: vec![converter(&[KEY], Some(set(panel)), None)],
+        to_zigbee: vec![ToZigbee::new([KEY]).with_set(set(panel))],
         ..Default::default()
     }
 }

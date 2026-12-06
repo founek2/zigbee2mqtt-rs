@@ -5,13 +5,12 @@ use std::sync::Arc;
 
 use serde_json::{Value as Json, json};
 
-use super::MANUFACTURER_CODE;
-use super::settings::{lumi_read, lumi_write};
+use super::helpers::{lumi, lumi_read, lumi_write};
 use crate::devices::converters::fz;
 use crate::devices::exposes::{Expose, access};
 use crate::devices::{
-    Action, Extend, Fields, FromZigbee, GetImpl, MessageType, Payload, SetImpl, SetResult,
-    ToZigbee, ZclAction,
+    Extend, Fields, FromZigbee, GetImpl, MessageType, Payload, SetImpl, SetResult, ToZigbee,
+    ZclAction,
 };
 use crate::js;
 use crate::types::OnOff;
@@ -28,7 +27,7 @@ pub fn fz_bulb_interval() -> FromZigbee {
             let on = data.get_f64("100") == Some(1.0);
             let mut p = Payload::from_iter([("state".into(), OnOff::from(on).into())]);
             for (key, name) in [("101", "brightness"), ("102", "color_temp")] {
-                if let Some(v) = data.get(key).filter(|v| !v.is_null()) {
+                if let Some(v) = data.defined(key) {
                     p.insert(name.into(), v.clone());
                 }
             }
@@ -49,10 +48,9 @@ pub fn tz_light_power_outage_memory() -> ToZigbee {
                     Some(0x10),
                     json!(u8::from(js::truthy(value))),
                 )],
-            )
-            .manufacturer(MANUFACTURER_CODE);
+            );
             Ok(SetResult {
-                actions: vec![Action::Zcl(write)],
+                actions: vec![lumi(write)],
                 state: Payload::from_iter([(key.to_string(), value.clone())]),
             })
         }))),
@@ -149,10 +147,9 @@ pub fn rgb_effect_colors() -> Extend {
             vec![("1315".into(), Some(0x41), json!(packet))],
         )
         .endpoint(1)
-        .manufacturer(MANUFACTURER_CODE)
         .disable_response(true);
         Ok(SetResult {
-            actions: vec![Action::Zcl(write)],
+            actions: vec![lumi(write)],
             state: Payload::from_iter([("effect_colors".into(), colors.clone())]),
         })
     }));

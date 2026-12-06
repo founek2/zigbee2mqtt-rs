@@ -65,9 +65,7 @@ fn number(m: &Map, key: &str) -> RhaiResult<f64> {
     let v = m
         .get(key)
         .ok_or_else(|| format!("thermostat: missing '{key}'"))?;
-    v.as_float()
-        .ok()
-        .or_else(|| v.as_int().ok().map(|i| i as f64))
+    crate::devices::script::convert::number(v)
         .ok_or_else(|| format!("thermostat: '{key}' must be a number").into())
 }
 

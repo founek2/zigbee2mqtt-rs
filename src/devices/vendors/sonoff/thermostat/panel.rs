@@ -8,12 +8,14 @@ use serde_json::{Value as Json, json};
 
 use crate::devices::exposes::{Expose, access};
 use crate::devices::utils::assert_number;
-use crate::devices::{Action, Extend, NativeSet, Payload, SetResult, ZclAction, number_json};
+use crate::devices::{
+    Action, Extend, NativeSet, Payload, SetResult, ToZigbee, ZclAction, number_json,
+};
 use crate::js;
 use crate::protocol::zcl::dt;
 use crate::protocol::zcl::specific::gen_basic;
 
-use super::{converter, fz_attribute, get_read, state, write};
+use super::{fz_attribute, get_read, state, write};
 
 const CLUSTER: &str = "customSonoffTpWgzba";
 
@@ -112,11 +114,11 @@ pub fn temperature_hysteresis() -> Extend {
                 (HIGH.to_string(), number_json(high / 100.0)),
             ]))
         })],
-        to_zigbee: vec![converter(
-            &[LOW, HIGH],
-            Some(set),
-            Some(get_read(CLUSTER, &["temperatureControlThreshold"])),
-        )],
+        to_zigbee: vec![
+            ToZigbee::new([LOW, HIGH])
+                .with_set(set)
+                .with_get(get_read(CLUSTER, &["temperatureControlThreshold"])),
+        ],
         ..Default::default()
     }
 }
@@ -194,11 +196,11 @@ pub fn time_period(key: &str, attribute: &str, description: &str) -> Result<Exte
             let period = format!("{}-{}", format_time(start), format_time(end));
             Some(state(&state_key, json!(period)))
         })],
-        to_zigbee: vec![converter(
-            &[key],
-            Some(set),
-            Some(get_read(CLUSTER, &[attribute])),
-        )],
+        to_zigbee: vec![
+            ToZigbee::new([key])
+                .with_set(set)
+                .with_get(get_read(CLUSTER, &[attribute])),
+        ],
         ..Default::default()
     })
 }
@@ -262,11 +264,7 @@ pub fn relay_output() -> Extend {
                 (BOILER.to_string(), output(bits >> 1)),
             ]))
         })],
-        to_zigbee: vec![converter(
-            &[UNDERFLOOR, BOILER],
-            Some(set),
-            Some(get_read(CLUSTER, &["relayOutputType"])),
-        )],
+        to_zigbee: vec![ToZigbee::new([UNDERFLOOR, BOILER]).with_set(set).with_get(get_read(CLUSTER, &["relayOutputType"]))],
         ..Default::default()
     }
 }
@@ -290,7 +288,7 @@ pub fn factory_reset() -> Extend {
                 .with_category("config")
                 .with_description("Resetting the device will restore its factory settings and erase all device data. Please proceed with caution."),
         ],
-        to_zigbee: vec![converter(&["factory_reset"], Some(set), None)],
+        to_zigbee: vec![ToZigbee::new(["factory_reset"]).with_set(set)],
         ..Default::default()
     }
 }

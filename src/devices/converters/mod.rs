@@ -99,10 +99,10 @@ pub(crate) fn with_action_group(msg: &ZclMessage, mut payload: Payload) -> Paylo
 
 /// `hasAlreadyProcessedMessage(msg, model)` for a native converter.
 pub(crate) fn msg_processed(msg: &ZclMessage, meta: &Meta) -> bool {
-    !meta.flags.publish_duplicate_transaction
-        && meta.store.already_processed(
-            &meta.device.ieee_addr,
-            i64::from(msg.endpoint),
-            i64::from(msg.tsn),
-        )
+    meta.store.already_processed(
+        meta.flags.publish_duplicate_transaction,
+        &meta.device.ieee_addr,
+        i64::from(msg.endpoint),
+        i64::from(msg.tsn),
+    )
 }

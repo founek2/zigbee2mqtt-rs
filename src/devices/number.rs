@@ -50,5 +50,7 @@ mod tests {
     fn integers_have_no_fraction() {
         assert_eq!(number_json(21.0).to_string(), "21");
         assert_eq!(number_json(21.5).to_string(), "21.5");
+        // a missing value computed as NaN is published as null (`JSON.stringify(NaN)`)
+        assert_eq!(number_json(f64::NAN), Json::Null);
     }
 }

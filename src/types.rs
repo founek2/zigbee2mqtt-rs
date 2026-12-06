@@ -176,6 +176,33 @@ impl From<OnOff> for serde_json::Value {
     }
 }
 
+/// The `state` of a cover in zigbee2mqtt payloads: `"OPEN"` / `"CLOSE"`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OpenClose {
+    Open,
+    Close,
+}
+
+impl OpenClose {
+    /// `CLOSE` when `closed`, else `OPEN`.
+    pub fn closed(closed: bool) -> Self {
+        if closed { Self::Close } else { Self::Open }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Open => "OPEN",
+            Self::Close => "CLOSE",
+        }
+    }
+}
+
+impl From<OpenClose> for serde_json::Value {
+    fn from(state: OpenClose) -> Self {
+        Self::from(state.as_str())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

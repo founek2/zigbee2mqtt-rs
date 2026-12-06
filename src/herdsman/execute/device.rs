@@ -3,52 +3,52 @@
 use anyhow::{Result, anyhow};
 use serde_json::Value as Json;
 
-use crate::devices::ClusterSide;
 use crate::devices::Definition;
+use crate::devices::{ClusterSide, DeviceField};
 use crate::herdsman::{Controller, ControllerEvent};
 
 impl Controller {
-    /// [`crate::devices::Action::SetDeviceField`]: `swBuildId`, `hwVersion`, `meta.<key>`, `powerSource` or
-    /// an extra field of the database record, only when it currently equals `only_if`.
+    /// [`crate::devices::Action::SetDeviceField`]: only when the field currently equals
+    /// `only_if`.
     pub(super) fn set_device_field(
         &self,
         ieee: &str,
-        field: &str,
+        field: &DeviceField,
         value: &Json,
         only_if: Option<&Json>,
     ) -> Result<()> {
-        self.update_device(ieee, |d| {
-            if field == "swBuildId" {
-                if only_if
-                    .is_none_or(|o| *o == d.sw_build_id.clone().map_or(Json::Null, Json::String))
-                {
+        let applies = |current: Json| only_if.is_none_or(|o| *o == current);
+        self.update_device(ieee, |d| match field {
+            DeviceField::SwBuildId => {
+                if applies(d.sw_build_id.clone().map_or(Json::Null, Json::String)) {
                     d.sw_build_id = value.as_str().map(String::from);
                 }
-            } else if let Some(key) = field.strip_prefix("meta.") {
-                let current = d.meta.get(key).cloned().unwrap_or(Json::Null);
-                if only_if.is_none_or(|o| *o == current) {
-                    d.meta.insert(key.to_string(), value.clone());
-                }
-            } else if field == "hwVersion" {
-                let current = d.hw_version.map_or(Json::Null, Json::from);
-                if only_if.is_none_or(|o| *o == current) {
+            }
+            DeviceField::HwVersion => {
+                if applies(d.hw_version.map_or(Json::Null, Json::from)) {
                     d.hw_version = value.as_u64();
                 }
-            } else if field == "powerSource" {
+            }
+            DeviceField::PowerSource => {
                 let current = d.power_source.clone().unwrap_or_else(|| "Unknown".into());
-                if only_if.is_none_or(|o| o.as_str() == Some(current.as_str())) {
+                if applies(Json::String(current)) {
                     d.power_source = value.as_str().map(String::from);
                 }
-            } else {
-                let current = d.extra.get(field).cloned().unwrap_or(Json::Null);
-                if only_if.is_none_or(|o| *o == current) {
-                    d.extra.insert(field.to_string(), value.clone());
+            }
+            DeviceField::Meta(key) => {
+                if applies(d.meta.get(key).cloned().unwrap_or(Json::Null)) {
+                    d.meta.insert(key.clone(), value.clone());
+                }
+            }
+            DeviceField::Extra(name) => {
+                if applies(d.extra.get(name).cloned().unwrap_or(Json::Null)) {
+                    d.extra.insert(name.clone(), value.clone());
                 }
             }
         })
         .ok_or_else(|| anyhow!("device {ieee} not found"))?;
         // bridge/devices shows the software build ID
-        if field == "swBuildId" {
+        if *field == DeviceField::SwBuildId {
             self.emit(ControllerEvent::DevicesChanged);
         }
         Ok(())

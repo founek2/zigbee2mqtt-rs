@@ -6,7 +6,7 @@ use std::sync::Arc;
 use serde_json::json;
 
 use super::attributes::option_voltage_range;
-use super::settings::{lumi_read, lumi_write};
+use super::helpers::{lumi_read, lumi_write};
 use crate::devices::converters::{VoltageToPercentage, fz, msg_processed, num};
 use crate::devices::exposes::{Expose, access, presets};
 use crate::devices::utils::{assert_string, get_from_lookup, get_from_lookup_by_value, table};

@@ -139,7 +139,7 @@ fn tuya_firmware_id_from_app_version_and_mcu_version() {
             _ => None,
         })
         .expect("tuyaFirmwareId configure step");
-    let field = |actions: &[Action]| -> Vec<(String, Json)> {
+    let field = |actions: &[Action]| -> Vec<(DeviceField, Json)> {
         actions
             .iter()
             .filter_map(|a| match a {
@@ -154,8 +154,8 @@ fn tuya_firmware_id_from_app_version_and_mcu_version() {
     assert_eq!(
         field(&(step.0)(&dev, &DeviceStore::default(), &Payload::new())),
         vec![
-            ("swBuildId".to_string(), json!("1.0.6")),
-            ("meta.hasCustomFirmwareId".to_string(), json!(true))
+            (DeviceField::SwBuildId, json!("1.0.6")),
+            (DeviceField::Meta("hasCustomFirmwareId".into()), json!(true))
         ]
     );
     // a build ID of the device itself stays

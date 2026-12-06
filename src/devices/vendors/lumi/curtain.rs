@@ -11,60 +11,29 @@ use std::sync::Arc;
 use anyhow::{Result, bail};
 use serde_json::{Map, Value as Json, json};
 
-use super::MANUFACTURER_CODE;
+use super::helpers::{lumi, lumi_write_to};
 use crate::devices::converters::{cluster_command, fz, read};
 use crate::devices::exposes::{Expose, access, presets};
 use crate::devices::extends::invert_cover;
 use crate::devices::utils::{assert_number, assert_object, get_from_lookup, table};
 use crate::devices::{
-    Action, ConvertTarget, Extend, Fields, FromZigbee, GetImpl, MessageType, Meta, Payload,
-    PayloadExt, REPORT, RespondImpl, Responder, SetImpl, SetMeta, SetResult, ToZigbee, ZclAction,
-    ZclMessage, number_json, precision_round,
+    Action, Extend, Fields, FromZigbee, GetImpl, MessageType, Meta, Payload, PayloadExt, REPORT,
+    RespondImpl, Responder, SetImpl, SetMeta, SetResult, ToZigbee, ZclAction, ZclMessage,
+    number_json, precision_round,
 };
 use crate::js;
 use crate::protocol::zcl::dt;
 use crate::protocol::zcl::specific::closures_window_covering::Stop;
-
-/// `manufacturerOptions.lumi`
-fn lumi(action: ZclAction) -> Action {
-    Action::Zcl(action.manufacturer(MANUFACTURER_CODE))
-}
+use crate::types::OpenClose;
 
 /// `entity.write(cluster, {attribute: value})`, the data type from the cluster.
 fn write(cluster: &str, attribute: &str, value: Json) -> ZclAction {
     ZclAction::write(cluster, vec![(attribute.into(), None, value)])
 }
 
-/// `entity.write("genBasic", {id: {value, type}}, manufacturerOptions.lumi)`
-fn basic_write(attribute: u16, data_type: u8, value: Json) -> Action {
-    lumi(ZclAction::write(
-        "genBasic",
-        vec![(attribute.to_string(), Some(data_type), value)],
-    ))
-}
-
-fn no_groups(set: &SetMeta) -> Result<()> {
-    if matches!(set.target, ConvertTarget::Group(_)) {
-        bail!("Not supported for groups");
-    }
-    Ok(())
-}
-
-fn open_close(closed: bool) -> Json {
-    json!(if closed { "CLOSE" } else { "OPEN" })
-}
-
 /// `precisionRound(value, 2)`, NaN (published as null) for a missing value.
 fn rounded(v: Option<f64>) -> f64 {
     v.map_or(f64::NAN, |v| precision_round(v, 2))
-}
-
-fn number(v: f64) -> Json {
-    if v.is_nan() {
-        Json::Null
-    } else {
-        number_json(v)
-    }
 }
 
 /// `lumi_curtain_position`: `genAnalogOutput.presentValue` is the position (100 open).
@@ -91,8 +60,8 @@ pub fn fz_curtain_position() -> FromZigbee {
                 position == 0.0
             };
             let mut p = Payload::new();
-            p.set("position", number(position));
-            p.set("state", open_close(closed));
+            p.set("position", number_json(position));
+            p.set("state", OpenClose::closed(closed));
             Some(p)
         }),
     )
@@ -116,16 +85,13 @@ fn position_tilt(msg: &ZclMessage, meta: &Meta) -> Payload {
     let mut p = Payload::new();
     if let Some(v) = percent("currentPositionLiftPercentage") {
         let position = if invert { 100.0 - v } else { v };
-        let state = if invert {
-            position <= 0.0
-        } else {
+        let closed = if invert {
             position > 0.0
+        } else {
+            position <= 0.0
         };
         p.set(&meta.postfix("position", msg), number_json(position));
-        p.set(
-            &meta.postfix("state", msg),
-            json!(if state { "OPEN" } else { "CLOSE" }),
-        );
+        p.set(&meta.postfix("state", msg), OpenClose::closed(closed));
     }
     if let Some(v) = percent("currentPositionTiltPercentage") {
         p.set(&meta.postfix("tilt", msg), flip(v));
@@ -208,7 +174,7 @@ pub fn tz_curtain_position_state() -> ToZigbee {
 }
 
 fn position_state_set(key: &str, value: &Json, set: &SetMeta) -> Result<SetResult> {
-    no_groups(set)?;
+    set.not_for_groups()?;
     let model = set.meta.model;
     let lower = value.as_str().map(str::to_lowercase);
     if key == "state" && lower.as_deref() == Some("stop") {
@@ -257,7 +223,7 @@ pub fn tz_curtain_options() -> ToZigbee {
         keys: vec!["options".into()],
         set: Some(SetImpl::Native(Arc::new(options_set))),
         get: Some(GetImpl::Native(Arc::new(|_, set| {
-            no_groups(set)?;
+            set.not_for_groups()?;
             if set.meta.model != "ZNCLDJ11LM" {
                 bail!(
                     "lumi_curtain_options get called for not supported model: {}",
@@ -280,7 +246,7 @@ fn curtain_options(value: &Map<String, Json>) -> Map<String, Json> {
     for (k, v) in value {
         opts.insert(k.clone(), v.clone());
     }
-    let given = |k: &str| value.get(k).filter(|v| !v.is_null()).cloned();
+    let given = |k: &str| value.defined(k).cloned();
     if let Some(v) = given("auto_close") {
         opts.insert("hand_open".into(), v);
     }
@@ -292,7 +258,7 @@ fn curtain_options(value: &Map<String, Json>) -> Map<String, Json> {
 
 fn options_set(key: &str, value: &Json, set: &SetMeta) -> Result<SetResult> {
     let value = assert_object(value, None)?;
-    no_groups(set)?;
+    set.not_for_groups()?;
     let mut opts = curtain_options(value);
     let flag = |k: &str| opts.get(k).is_some_and(js::truthy);
     let (reverse, hand_open, reset) = (
@@ -303,11 +269,11 @@ fn options_set(key: &str, value: &Json, set: &SetMeta) -> Result<SetResult> {
     let actions = match set.meta.model {
         "ZNCLDJ12LM" => {
             let mut actions = vec![
-                basic_write(65320, dt::BOOL, json!(reverse)),
-                basic_write(65321, dt::BOOL, json!(!hand_open)),
+                lumi_write_to("genBasic", 65320, dt::BOOL, json!(reverse)),
+                lumi_write_to("genBasic", 65321, dt::BOOL, json!(!hand_open)),
             ];
             if reset {
-                actions.push(basic_write(65319, dt::BOOL, json!(0)));
+                actions.push(lumi_write_to("genBasic", 65319, dt::BOOL, json!(0)));
             }
             actions
         }
@@ -322,10 +288,13 @@ fn options_set(key: &str, value: &Json, set: &SetMeta) -> Result<SetResult> {
                 u8::from(!hand_open),
                 0x12,
             ];
-            let first = basic_write(1025, dt::CHAR_STR, json!(payload));
+            let first = lumi_write_to("genBasic", 1025, dt::CHAR_STR, json!(payload));
             // hand_open needs a second request with a slightly different payload
             payload[2] = 0x08;
-            vec![first, basic_write(1025, dt::CHAR_STR, json!(payload))]
+            vec![
+                first,
+                lumi_write_to("genBasic", 1025, dt::CHAR_STR, json!(payload)),
+            ]
         }
         model => bail!("lumi_curtain_options set called for not supported model: {model}"),
     };
@@ -339,20 +308,15 @@ fn options_set(key: &str, value: &Json, set: &SetMeta) -> Result<SetResult> {
 
 /// A `manuSpecificLumi` flag: set writes `written(value)`, get reads it; nothing is published.
 fn curtain_flag(key: &str, attribute: &'static str, written: fn(bool) -> u8) -> ToZigbee {
-    ToZigbee {
-        keys: vec![key.into()],
-        set: Some(SetImpl::Native(Arc::new(move |_, value, _| {
+    ToZigbee::new([key])
+        .on_set(move |_, value, _| {
             let value = json!(written(js::truthy(value)));
             Ok(SetResult {
                 actions: vec![lumi(write("manuSpecificLumi", attribute, value))],
                 state: Payload::new(),
             })
-        }))),
-        get: Some(GetImpl::Native(Arc::new(move |_, _| {
-            Ok(vec![lumi(ZclAction::read("manuSpecificLumi", [attribute]))])
-        }))),
-        ..Default::default()
-    }
+        })
+        .get_actions(vec![lumi(ZclAction::read("manuSpecificLumi", [attribute]))])
 }
 
 /// `lumi_curtain_hand_open`: `curtainHandOpen` is 0 when pulling by hand starts the motor.

@@ -14,10 +14,11 @@ use crate::devices::exposes::presets;
 use crate::devices::extends::invert_cover;
 use crate::devices::utils::assert_string;
 use crate::devices::{
-    Action, Extend, Meta, Payload, PayloadExt, RespondImpl, Responder, SetImpl, SetResult,
+    Action, Extend, Fields, Meta, Payload, PayloadExt, RespondImpl, Responder, SetImpl, SetResult,
     ToZigbee, ZclMessage, command_types,
 };
 use crate::js;
+use crate::types::OpenClose;
 
 const STATE: u8 = 1;
 const POSITION: u8 = 2;
@@ -83,8 +84,7 @@ fn from_datapoints(msg: &ZclMessage, meta: &Meta) -> Option<Payload> {
                 // not calibrated yet: no position
                 if (0..=100).contains(&position) {
                     result.set("position", position);
-                    let state = if position == 0 { "CLOSE" } else { "OPEN" };
-                    result.set("state", state);
+                    result.set("state", OpenClose::closed(position == 0));
                 }
             }
             Some(SPEED) => {
@@ -144,7 +144,7 @@ fn control(key: &str, value: &Json, meta: &Meta) -> Result<SetResult> {
 /// `legacy.toZigbee.tuya_cover_options`: `{reverse_direction, motor_speed}`
 fn options(value: &Json) -> Result<SetResult> {
     let mut actions = vec![];
-    if let Some(reverse) = value.get("reverse_direction").filter(|v| !v.is_null()) {
+    if let Some(reverse) = value.defined("reverse_direction") {
         let direction = u8::from(js::truthy(reverse));
         actions.push(send_datapoint(
             MOTOR_DIRECTION,
@@ -152,7 +152,7 @@ fn options(value: &Json) -> Result<SetResult> {
             &json!(direction),
         )?);
     }
-    if let Some(speed) = value.get("motor_speed").filter(|v| !v.is_null()) {
+    if let Some(speed) = value.defined("motor_speed") {
         let speed = js::number(speed);
         if !(0.0..=255.0).contains(&speed) {
             bail!("Tuya_cover_control: Motor speed is out of range");

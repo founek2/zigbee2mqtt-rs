@@ -255,16 +255,6 @@ pub fn fz_thermostat(dont_map_pi: bool) -> FromZigbee {
     )
 }
 
-fn get_only(key: &str, attribute: &'static str) -> ToZigbee {
-    ToZigbee {
-        keys: vec![key.into()],
-        get: Some(GetImpl::Native(Arc::new(move |_, _| {
-            Ok(vec![read(CLUSTER, &[attribute])])
-        }))),
-        ..Default::default()
-    }
-}
-
 fn write(attribute: &str, value: Json) -> Action {
     Action::Zcl(ZclAction::write(
         CLUSTER,
@@ -279,40 +269,35 @@ fn attribute(
     options: Vec<Expose>,
     encode: impl Fn(&Json, &Meta) -> Result<Json> + Send + Sync + 'static,
 ) -> ToZigbee {
-    ToZigbee {
-        keys: vec![key.into()],
-        options,
-        set: Some(SetImpl::Native(Arc::new(move |key, value, set| {
+    ToZigbee::new([key])
+        .with_options(options)
+        .on_set(move |key, value, set| {
             Ok(SetResult {
                 actions: vec![write(attribute, encode(value, &set.meta)?)],
                 state: Payload::from_iter([(key.to_string(), value.clone())]),
             })
-        }))),
-        get: Some(GetImpl::Native(Arc::new(move |_, _| {
-            Ok(vec![read(CLUSTER, &[attribute])])
-        }))),
-        ..Default::default()
-    }
+        })
+        .get_actions(vec![read(CLUSTER, &[attribute])])
 }
 
 /// `tz.thermostat_local_temperature` (get only)
 pub fn tz_local_temperature() -> ToZigbee {
-    get_only("local_temperature", "localTemp")
+    ToZigbee::new(["local_temperature"]).get_actions(vec![read(CLUSTER, &["localTemp"])])
 }
 
 /// `tz.thermostat_running_state` (get only)
 pub fn tz_running_state() -> ToZigbee {
-    get_only("running_state", "runningState")
+    ToZigbee::new(["running_state"]).get_actions(vec![read(CLUSTER, &["runningState"])])
 }
 
 /// `tz.thermostat_running_mode` (get only)
 pub fn tz_running_mode() -> ToZigbee {
-    get_only("running_mode", "runningMode")
+    ToZigbee::new(["running_mode"]).get_actions(vec![read(CLUSTER, &["runningMode"])])
 }
 
 /// `tz.thermostat_pi_heating_demand` (get only)
 pub fn tz_pi_heating_demand() -> ToZigbee {
-    get_only("pi_heating_demand", "pIHeatingDemand")
+    ToZigbee::new(["pi_heating_demand"]).get_actions(vec![read(CLUSTER, &["pIHeatingDemand"])])
 }
 
 /// `tz.thermostat_local_temperature_calibration`: tenths

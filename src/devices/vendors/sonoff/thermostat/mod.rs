@@ -18,8 +18,8 @@ use crate::devices::converters::fz;
 use crate::devices::exposes::{Expose, access};
 use crate::devices::utils::assert_string;
 use crate::devices::{
-    Action, Extend, GetImpl, MessageType, NativeGet, NativeSet, Payload, REPORT, SetImpl,
-    SetResult, ToZigbee, ZclAction,
+    Action, Extend, MessageType, NativeGet, NativeSet, Payload, REPORT, SetResult, ToZigbee,
+    ZclAction,
 };
 
 use super::helpers::{parse_raw_command, state};
@@ -67,17 +67,6 @@ impl FromStr for Panel {
             "TP-WGZBA" => Ok(Self::TpWgzba),
             _ => anyhow::bail!("unknown SONOFF thermostat '{s}', expected TRV-ZBT or TP-WGZBA"),
         }
-    }
-}
-
-/// A converter for `keys`.
-fn converter(keys: &[&str], set: Option<NativeSet>, get: Option<NativeGet>) -> ToZigbee {
-    ToZigbee {
-        endpoints: None,
-        keys: keys.iter().map(|k| (*k).to_string()).collect(),
-        options: vec![],
-        set: set.map(SetImpl::Native),
-        get: get.map(GetImpl::Native),
     }
 }
 
@@ -179,11 +168,9 @@ pub fn fault_code() -> Extend {
         from_zigbee: vec![fz_attribute(cluster, "faultCode", |v| {
             Some(state("fault_status", json!(format_fault_code(v))))
         })],
-        to_zigbee: vec![converter(
-            &["fault_status"],
-            None,
-            Some(get_read(cluster, &["faultCode"])),
-        )],
+        to_zigbee: vec![
+            ToZigbee::new(["fault_status"]).with_get(get_read(cluster, &["faultCode"])),
+        ],
         ..Default::default()
     }
 }
@@ -206,11 +193,9 @@ pub fn motor_travel_calibration_status() -> Extend {
                 Some(state(key, json!(if ok { "success" } else { "fail" })))
             },
         )],
-        to_zigbee: vec![converter(
-            &[key],
-            None,
-            Some(get_read(cluster, &["motorTravelCalibrationStatus"])),
-        )],
+        to_zigbee: vec![
+            ToZigbee::new([key]).with_get(get_read(cluster, &["motorTravelCalibrationStatus"])),
+        ],
         ..Default::default()
     }
 }
@@ -293,7 +278,7 @@ pub fn bluetooth_pairing() -> Extend {
             .with_description("Result of the Bluetooth pairing command."),
         ],
         from_zigbee: vec![from_zigbee],
-        to_zigbee: vec![converter(&["bluetooth_pairing"], Some(set), None)],
+        to_zigbee: vec![ToZigbee::new(["bluetooth_pairing"]).with_set(set)],
         ..Default::default()
     }
 }

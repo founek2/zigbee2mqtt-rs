@@ -63,17 +63,12 @@ pub struct ThermostatArgs {
 /// (herdsman uses the range to validate writes; writes aren't validated here).
 pub fn custom_local_temperature_calibration_range() -> Extend {
     Extend {
-        custom_clusters: vec![crate::devices::CustomCluster {
-            id: 0x0201,
-            name: CLUSTER.into(),
-            attributes: vec![crate::devices::CustomAttribute {
-                id: 0x0010,
-                name: "localTemperatureCalibration".into(),
-                data_type: zcl::dt::INT8,
-                manufacturer_code: None,
-            }],
-            manufacturer_code: None,
-        }],
+        custom_clusters: vec![crate::devices::CustomCluster::new(
+            0x0201,
+            CLUSTER,
+            &[(0x0010, "localTemperatureCalibration", zcl::dt::INT8)],
+            None,
+        )],
         ..Default::default()
     }
 }
@@ -85,24 +80,10 @@ fn reporting(attribute: &str, config: Option<ReportingConfig>, access: i64) -> O
     if config.is_none() && !read_back {
         return None;
     }
-    let mut actions = vec![];
-    if let Some(cfg) = config {
-        actions.push(Action::Zcl(ZclAction::Bind {
-            endpoint: None,
-            cluster: CLUSTER.into(),
-        }));
-        actions.push(Action::Zcl(ZclAction::ConfigureReporting {
-            endpoint: None,
-            cluster: CLUSTER.into(),
-            attribute: attribute.into(),
-            min: cfg.min,
-            max: cfg.max,
-            change: crate::devices::number_json(cfg.change),
-        }));
-    }
-    if read_back {
-        actions.push(Action::Optional(Box::new(read(CLUSTER, &[attribute]))));
-    }
+    let actions = match config {
+        Some(cfg) => super::setup_reporting(CLUSTER, attribute, cfg, read_back),
+        None => vec![Action::Optional(Box::new(read(CLUSTER, &[attribute])))],
+    };
     Some(Action::ForEachEndpoint {
         endpoints: EndpointSelector::InputCluster(CLUSTER.into()),
         actions,

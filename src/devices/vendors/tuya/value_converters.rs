@@ -15,7 +15,7 @@ use crate::devices::number::number_json;
 use crate::devices::utils::get_from_lookup;
 use crate::devices::{Fields, Meta};
 use crate::js;
-use crate::types::OnOff;
+use crate::types::{OnOff, OpenClose};
 
 /// A converted state value, as the type decides how `tuya.tz.datapoints` sends it.
 #[derive(Clone, Debug, PartialEq)]
@@ -378,10 +378,10 @@ impl ValueConverter {
                 } else {
                     n
                 };
-                let state = if position == 0.0 { "CLOSE" } else { "OPEN" };
+                let state = OpenClose::closed(position == 0.0);
                 Converted {
                     value: number_json(position),
-                    extra: Map::from_iter([("state".to_string(), json!(state))]),
+                    extra: Map::from_iter([("state".to_string(), state.into())]),
                 }
             }
             Self::SetLimit => v.clone().into(),

@@ -8,6 +8,7 @@ mod basic_switch;
 mod buffer;
 mod curtain;
 mod extends;
+mod helpers;
 mod hold;
 mod light;
 mod lock;
@@ -69,9 +70,10 @@ pub use vibration::{tz_vibration_sensitivity, vibration_analog};
 
 use crate::devices::converters::{VoltageToPercentage, fz, num};
 use crate::devices::{
-    Action, CustomCluster, Extend, Fields, FromZigbee, MessageType, Meta, Payload, REPORT,
-    RespondImpl, Responder, ZclAction, ZclMessage, number_json,
+    CustomCluster, Extend, Fields, FromZigbee, MessageType, Meta, Payload, REPORT, RespondImpl,
+    Responder, ZclAction, ZclMessage, number_json,
 };
+use helpers::lumi;
 
 /// herdsman `lumi.manufacturerCode`
 pub const MANUFACTURER_CODE: u16 = 0x115f;
@@ -270,7 +272,7 @@ pub fn prevent_reset() -> Extend {
             if !asks {
                 return vec![];
             }
-            vec![Action::Zcl(
+            vec![lumi(
                 ZclAction::write(
                     "genBasic",
                     vec![(
@@ -279,8 +281,7 @@ pub fn prevent_reset() -> Extend {
                         json!([0xaa, 0x10, 0x05, 0x41, 0x47, 0x01, 0x01, 0x10, 0x01]),
                     )],
                 )
-                .endpoint(1)
-                .manufacturer(MANUFACTURER_CODE),
+                .endpoint(1),
             )]
         })),
     };

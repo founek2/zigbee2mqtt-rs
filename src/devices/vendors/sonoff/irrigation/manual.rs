@@ -192,7 +192,7 @@ fn set_defaults(has_flow_meter: bool, key: &str, value: &Json, meta: &Meta) -> O
             tracing::error!("irrigation_mode invalid value, expected one of: duration, capacity.");
             return None;
         }
-        let unit = next.get("irrigation_amount_unit").filter(|v| !v.is_null());
+        let unit = next.defined("irrigation_amount_unit");
         let Some(code) = amount_unit_code(Some(unit.unwrap_or(&json!("liter"))), device) else {
             tracing::error!(
                 "irrigation_amount_unit invalid value, expected one of: us_gallon, liter."
@@ -284,7 +284,7 @@ fn convert_amount(state: &Payload, unit: &str, out: &mut Payload) {
     let Some(amount) = state.get_f64("irrigation_amount") else {
         return;
     };
-    let legacy = state.get("irrigation_amount_unit").filter(|v| !v.is_null());
+    let legacy = state.defined("irrigation_amount_unit");
     let Some(source) = normalize(legacy.or(state.get("water_flow_unit"))) else {
         return;
     };

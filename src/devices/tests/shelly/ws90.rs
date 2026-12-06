@@ -102,7 +102,11 @@ fn ws90_readings_calculations_and_zero_frames() {
     let saves: Vec<&Json> = actions
         .iter()
         .filter_map(|a| match a {
-            Action::SetDeviceField { field, value, .. } if field == "meta.ws90" => Some(value),
+            Action::SetDeviceField {
+                field: DeviceField::Meta(key),
+                value,
+                ..
+            } if key == "ws90" => Some(value),
             _ => None,
         })
         .collect();

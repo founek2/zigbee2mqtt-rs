@@ -3,11 +3,13 @@
 
 use std::sync::Arc;
 
-use serde_json::{Value as Json, json};
+use serde_json::json;
 
 use super::{CLUSTER, tuya_command};
 use crate::database::DeviceRecord;
-use crate::devices::{Action, DeviceActions, Fields, RespondImpl, Responder, command_types};
+use crate::devices::{
+    Action, DeviceActions, DeviceField, Fields, RespondImpl, Responder, command_types,
+};
 use crate::protocol::zcl::specific::manu_specific_tuya::McuVersionRequest;
 
 /// `decodeTuyaVersion`: `major.minor.patch` from the bits `mmmmmmmm_mm|nn|pppp`.
@@ -26,14 +28,9 @@ fn keeps_own_id(dev: &DeviceRecord) -> bool {
 }
 
 fn set_build_id(id: String) -> Vec<Action> {
-    let field = |field: &str, value: Json| Action::SetDeviceField {
-        field: field.into(),
-        value,
-        only_if: None,
-    };
     vec![
-        field("swBuildId", json!(id)),
-        field("meta.hasCustomFirmwareId", json!(true)),
+        Action::set_device_field(DeviceField::SwBuildId, id),
+        Action::set_device_field(DeviceField::Meta("hasCustomFirmwareId".into()), true),
     ]
 }
 

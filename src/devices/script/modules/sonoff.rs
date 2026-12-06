@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use rhai::{Array, Dynamic, FuncRegistration, Map, Module};
 
-use crate::devices::script::convert::{attr_name, flag, to_json};
+use crate::devices::script::convert::{attr_name, flag, opt_f64, to_json};
 use crate::devices::script::{RhaiResult, strings};
 use crate::devices::{Action, Extend, extends, vendors};
 
@@ -140,14 +140,7 @@ pub(in crate::devices::script) fn sonoff_module() -> Module {
     });
     // inchingControlSet({endpointNames}, maxTime)
     FuncRegistration::new("inching_control_set").set_into_module(&mut m, |a: Map| {
-        let max = a
-            .get("max_time")
-            .and_then(|v| {
-                v.as_float()
-                    .ok()
-                    .or_else(|| v.as_int().ok().map(|i| i as f64))
-            })
-            .unwrap_or(3599.5);
+        let max = opt_f64(&a, "max_time").unwrap_or(3599.5);
         vendors::sonoff::inching_control_set(max, a.get("endpoint_names").map(strings))
     });
     FuncRegistration::new("external_switch_actions").set_into_module(
@@ -329,8 +322,5 @@ fn register_irrigation(m: &mut Module) {
 }
 
 fn number(d: &Dynamic) -> f64 {
-    d.as_float()
-        .ok()
-        .or_else(|| d.as_int().ok().map(|i| i as f64))
-        .unwrap_or(f64::NAN)
+    crate::devices::script::convert::number(d).unwrap_or(f64::NAN)
 }

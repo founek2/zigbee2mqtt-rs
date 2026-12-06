@@ -6,31 +6,12 @@ use std::sync::Arc;
 use anyhow::Result;
 use serde_json::{Value as Json, json};
 
-use super::MANUFACTURER_CODE;
+use super::helpers::{lumi, lumi_read, lumi_write};
 use crate::devices::utils::assert_number;
 use crate::devices::utils::assert_string;
 use crate::devices::utils::get_from_lookup;
 use crate::devices::{Action, Extend, GetImpl, Payload, SetImpl, SetResult, ToZigbee, ZclAction};
 use crate::js;
-
-/// `entity.write("manuSpecificLumi", {attr: {value, type}}, manufacturerOptions.lumi)`
-pub(crate) fn lumi_write(attribute: u16, data_type: u8, value: Json) -> Action {
-    Action::Zcl(
-        ZclAction::write(
-            "manuSpecificLumi",
-            vec![(attribute.to_string(), Some(data_type), value)],
-        )
-        .manufacturer(MANUFACTURER_CODE),
-    )
-}
-
-/// `entity.read("manuSpecificLumi", [attr], manufacturerOptions.lumi)`
-pub(crate) fn lumi_read(attribute: u16) -> Action {
-    Action::Zcl(
-        ZclAction::read("manuSpecificLumi", vec![attribute.to_string()])
-            .manufacturer(MANUFACTURER_CODE),
-    )
-}
 
 /// A Lumi setting: `set` turns the value into the written value and the published state.
 fn setting(
@@ -124,19 +105,16 @@ pub fn tz_operation_mode_opple() -> ToZigbee {
             let mode = s.to_lowercase();
             let code = *get_from_lookup(&json!(mode), &[("command", 0), ("event", 1)])?;
             Ok(SetResult {
-                actions: vec![Action::Zcl(
+                actions: vec![lumi(
                     ZclAction::write("manuSpecificLumi", vec![("mode".into(), None, json!(code))])
-                        .endpoint(1)
-                        .manufacturer(MANUFACTURER_CODE),
+                        .endpoint(1),
                 )],
                 state: Payload::from_iter([(key.to_string(), json!(mode))]),
             })
         }))),
         get: Some(GetImpl::Native(Arc::new(|_, _| {
-            Ok(vec![Action::Zcl(
-                ZclAction::read("manuSpecificLumi", ["mode"])
-                    .endpoint(1)
-                    .manufacturer(MANUFACTURER_CODE),
+            Ok(vec![lumi(
+                ZclAction::read("manuSpecificLumi", ["mode"]).endpoint(1),
             )])
         }))),
         ..Default::default()

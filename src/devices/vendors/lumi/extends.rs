@@ -5,17 +5,17 @@ use std::sync::Arc;
 
 use serde_json::json;
 
-use super::MANUFACTURER_CODE;
 use super::attributes::numeric_attributes_lookup;
-use super::settings::lumi_write;
+use super::helpers::{lumi, lumi_write};
 use crate::devices::converters::{VoltageToPercentage, fz};
 use crate::devices::exposes::{Expose, access, presets};
 use crate::devices::utils::assert_number;
 use crate::devices::{
-    Action, Extend, MessageType, Payload, PayloadExt, REPORT, RespondImpl, Responder, SetImpl,
-    SetResult, ToZigbee, ZclAction,
+    Extend, MessageType, Payload, PayloadExt, REPORT, RespondImpl, Responder, SetResult, ToZigbee,
+    ZclAction,
 };
 use crate::js;
+use crate::protocol::zcl::dt;
 
 /// `lumiSlider()`: the Z1 Pro switches' slider (the `slider_*` actions come from `lumiAction`'s
 /// `extraActions`).
@@ -84,13 +84,12 @@ pub fn prevent_leave() -> Extend {
             if msg.data.get("252") != Some(&json!(false)) {
                 return vec![];
             }
-            vec![Action::Zcl(
+            vec![lumi(
                 ZclAction::write(
                     "manuSpecificLumi",
                     vec![("252".into(), Some(0x10), json!(true))],
                 )
-                .endpoint(1)
-                .manufacturer(MANUFACTURER_CODE),
+                .endpoint(1),
             )]
         })),
     };
@@ -189,10 +188,9 @@ pub fn command_mode(set_event_mode: bool) -> Extend {
     )
     .with_description("Command mode is useful for binding. Event mode is useful for processing.");
     let configure = if set_event_mode {
-        vec![Action::Zcl(
+        vec![lumi(
             ZclAction::write("manuSpecificLumi", vec![("mode".into(), None, json!(1))])
                 .endpoint(1)
-                .manufacturer(MANUFACTURER_CODE)
                 .disable_response(true),
         )]
     } else {
@@ -285,16 +283,12 @@ fn trigger(
         exposes: vec![
             Expose::enumeration(key, access::SET, vec![json!(value)]).with_description(description),
         ],
-        to_zigbee: vec![ToZigbee {
-            keys: vec![key.into()],
-            set: Some(SetImpl::Native(Arc::new(move |_, _, _| {
-                Ok(SetResult {
-                    actions: vec![lumi_write(attribute, data_type, json!(written))],
-                    state: Payload::new(),
-                })
-            }))),
-            ..Default::default()
-        }],
+        to_zigbee: vec![ToZigbee::new([key]).on_set(move |_, _, _| {
+            Ok(SetResult {
+                actions: vec![lumi_write(attribute, data_type, json!(written))],
+                state: Payload::new(),
+            })
+        })],
         ..Default::default()
     }
 }
@@ -306,7 +300,7 @@ pub fn fp1e_spatial_learning() -> Extend {
         "Start Learning",
         "Initiate AI Spatial Learning.",
         0x0157,
-        0x20,
+        dt::UINT8,
         1,
     )
 }
@@ -318,7 +312,7 @@ pub fn fp1e_restart_device() -> Extend {
         "Restart Device",
         "Restarts the device.",
         0x00e8,
-        0x10,
+        dt::BOOL,
         0,
     )
 }

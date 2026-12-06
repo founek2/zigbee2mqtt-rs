@@ -7,6 +7,7 @@ use super::{
     feature_of, features, is_truthy, kind, label, label_on, name, object_id_on, opt, property,
     property_without_endpoint, state_value_template, text, values,
 };
+use crate::devices::Fields;
 use crate::js;
 
 /// `light`: one light entity with the supported color modes. `exposes` holds one expose of a
@@ -252,7 +253,7 @@ pub(super) fn numeric(
             _ => c.remove("device_class"),
         }
         for (from, to) in [("value_min", "min"), ("value_max", "max")] {
-            if let Some(v) = expose.get(from).filter(|v| !v.is_null()) {
+            if let Some(v) = expose.defined(from) {
                 c.set(to, v.clone());
             }
         }

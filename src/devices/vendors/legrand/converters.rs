@@ -11,12 +11,13 @@ use crate::devices::utils::{
     assert_string, get_from_lookup, get_from_lookup_by_value, validate_value,
 };
 use crate::devices::{
-    Action, Extend, FromZigbee, GetImpl, MessageType, Payload, REPORT, RespondImpl, Responder,
-    SetImpl, SetResult, ToZigbee, ZclAction,
+    Action, Extend, FromZigbee, MessageType, Payload, PayloadExt, REPORT, RespondImpl, Responder,
+    SetResult, ToZigbee, ZclAction,
 };
 use crate::js;
 use crate::protocol::zcl::dt;
 use crate::protocol::zcl::specific::{gen_identify, gen_poll_ctrl};
+use crate::types::OnOff;
 
 const DEVICES: &str = "manuSpecificLegrandDevices";
 
@@ -55,20 +56,7 @@ fn payload(key: &str, value: Json) -> Payload {
     Payload::from_iter([(key.to_string(), value)])
 }
 
-fn on_off(v: &Json) -> Json {
-    json!(if js::truthy(v) { "ON" } else { "OFF" })
-}
-
 /// A `toZigbee` converter of `keys`.
-fn converter(keys: &[&str], set: Option<SetImpl>, get: Option<GetImpl>) -> ToZigbee {
-    ToZigbee {
-        keys: keys.iter().map(|k| (*k).to_string()).collect(),
-        set,
-        get,
-        ..Default::default()
-    }
-}
-
 /// `fzLegrand.cluster_fc01`: the device mode and the LED settings (read responses only).
 pub fn fz_cluster_fc01() -> FromZigbee {
     fz(
@@ -91,10 +79,10 @@ pub fn fz_cluster_fc01() -> FromZigbee {
                 p.insert("device_mode".into(), json!(name));
             }
             if let Some(v) = msg.data.get("ledInDark") {
-                p.insert("led_in_dark".into(), on_off(v));
+                p.set("led_in_dark", OnOff::from(js::truthy(v)));
             }
             if let Some(v) = msg.data.get("ledIfOn") {
-                p.insert("led_if_on".into(), on_off(v));
+                p.set("led_if_on", OnOff::from(js::truthy(v)));
             }
             Some(p)
         }),
@@ -104,9 +92,8 @@ pub fn fz_cluster_fc01() -> FromZigbee {
 /// `tzLegrand.led_mode`: `led_in_dark` (attribute 1) and `led_if_on` (attribute 2).
 pub fn tz_led_mode() -> ToZigbee {
     let attribute = |key: &str| if key == "led_in_dark" { "1" } else { "2" };
-    converter(
-        &["led_in_dark", "led_if_on"],
-        Some(SetImpl::Native(Arc::new(move |key, value, _| {
+    ToZigbee::new(["led_in_dark", "led_if_on"])
+        .on_set(move |key, value, _| {
             // `value === "ON" || (value === "OFF" ? false : !!value)`
             let on = value == "ON" || (value != "OFF" && js::truthy(value));
             let write = ZclAction::write(
@@ -117,14 +104,13 @@ pub fn tz_led_mode() -> ToZigbee {
                 actions: vec![legrand_options(write)],
                 state: payload(key, value.clone()),
             })
-        }))),
-        Some(GetImpl::Native(Arc::new(move |key, _| {
+        })
+        .on_get(move |key, _| {
             Ok(vec![legrand_options(ZclAction::read(
                 DEVICES,
                 [attribute(key)],
             ))])
-        }))),
-    )
+        })
 }
 
 /// The `identity_effect` option of `tzLegrand.identify`.
@@ -152,9 +138,8 @@ fn index_of(selected: &Json, list: &[&str]) -> u8 {
 
 /// `tzLegrand.identify`: the configured LED effect, then identify for 10 s.
 pub fn tz_identify() -> ToZigbee {
-    let mut tz = converter(
-        &["identify"],
-        Some(SetImpl::Native(Arc::new(|_, _, meta| {
+    ToZigbee::new(["identify"])
+        .on_set(|_, _, meta| {
             let effect = meta.meta.options.get("identity_effect");
             let selected = |key: &str, default: &str| {
                 effect
@@ -173,18 +158,14 @@ pub fn tz_identify() -> ToZigbee {
                 ],
                 state: Payload::new(),
             })
-        }))),
-        None,
-    );
-    tz.options = vec![identity_effect()];
-    tz
+        })
+        .with_options(vec![identity_effect()])
 }
 
 /// `tzLegrand.legrand_device_mode`
 pub fn tz_legrand_device_mode() -> ToZigbee {
-    converter(
-        &["device_mode"],
-        Some(SetImpl::Native(Arc::new(|key, value, _| {
+    ToZigbee::new(["device_mode"])
+        .on_set(|key, value, _| {
             let mode = assert_string(value, Some(key))?.to_lowercase();
             let names = DEVICE_MODES.map(|(name, _)| name);
             validate_value(&json!(mode), &names)?;
@@ -197,14 +178,13 @@ pub fn tz_legrand_device_mode() -> ToZigbee {
                 actions: vec![legrand_options(write)],
                 state: payload("device_mode", json!(mode)),
             })
-        }))),
-        Some(GetImpl::Native(Arc::new(|_, _| {
+        })
+        .on_get(|_, _| {
             Ok(vec![legrand_options(ZclAction::read(
                 DEVICES,
                 ["0", "1", "2"],
             ))])
-        }))),
-    )
+        })
 }
 
 /// `command0` of a Legrand cluster with a one byte buffer (`{data: Buffer.from([byte])}`); the
@@ -216,38 +196,32 @@ fn command0(cluster: &str, byte: u8) -> Action {
 /// `tzLegrand.auto_mode` (`manuSpecificLegrandDevices3`)
 pub fn tz_auto_mode() -> ToZigbee {
     const MODES: [(&str, u8); 3] = [("off", 0x00), ("auto", 0x02), ("on_override", 0x03)];
-    converter(
-        &["auto_mode"],
-        Some(SetImpl::Native(Arc::new(|key, value, _| {
-            let mode = *get_from_lookup(value, &MODES)?;
-            Ok(SetResult {
-                actions: vec![command0("manuSpecificLegrandDevices3", mode)],
-                state: payload(key, value.clone()),
-            })
-        }))),
-        None,
-    )
+    ToZigbee::new(["auto_mode"]).on_set(|key, value, _| {
+        let mode = *get_from_lookup(value, &MODES)?;
+        Ok(SetResult {
+            actions: vec![command0("manuSpecificLegrandDevices3", mode)],
+            state: payload(key, value.clone()),
+        })
+    })
 }
 
 /// `tzLegrand.pilot_wire_mode` (`manuSpecificLegrandDevices2`)
 pub fn tz_pilot_wire_mode() -> ToZigbee {
-    converter(
-        &["pilot_wire_mode"],
-        Some(SetImpl::Native(Arc::new(|key, value, _| {
+    ToZigbee::new(["pilot_wire_mode"])
+        .on_set(|key, value, _| {
             validate_value(value, &PILOT_WIRE_MODES.map(|(name, _)| name))?;
             let mode = *get_from_lookup(value, &PILOT_WIRE_MODES)?;
             Ok(SetResult {
                 actions: vec![command0("manuSpecificLegrandDevices2", mode)],
                 state: payload(key, value.clone()),
             })
-        }))),
-        Some(GetImpl::Native(Arc::new(|_, _| {
+        })
+        .on_get(|_, _| {
             Ok(vec![legrand_options(ZclAction::read(
                 "manuSpecificLegrandDevices2",
                 ["0"],
             ))])
-        }))),
-    )
+        })
 }
 
 /// `fzLegrand.pilot_wire_mode`
@@ -276,9 +250,8 @@ pub fn fz_pilot_wire_mode() -> FromZigbee {
 /// `tzLegrand.power_alarm`: the threshold, then the enable flag, then a read of all three.
 pub fn tz_power_alarm() -> ToZigbee {
     const CLUSTER: &str = "haElectricalMeasurement";
-    converter(
-        &["power_alarm"],
-        Some(SetImpl::Native(Arc::new(|_, value, _| {
+    ToZigbee::new(["power_alarm"])
+        .on_set(|_, value, _| {
             let enable = !(value == "DISABLE" || *value == json!(false));
             let write = |id: &str, data_type: u8, v: Json| {
                 Action::Zcl(ZclAction::write(
@@ -294,14 +267,13 @@ pub fn tz_power_alarm() -> ToZigbee {
                 ],
                 state: Payload::new(),
             })
-        }))),
-        Some(GetImpl::Native(Arc::new(|_, _| {
+        })
+        .on_get(|_, _| {
             Ok(vec![Action::Zcl(ZclAction::read(
                 CLUSTER,
                 ["61440", "powerAlarmEnabled", "powerAlarmWhThreshold"],
             ))])
-        }))),
-    )
+        })
 }
 
 /// `fzLegrand.power_alarm`
@@ -340,7 +312,7 @@ pub fn fz_binary_input_on_off() -> FromZigbee {
             } else {
                 "state".into()
             };
-            Some(payload(&property, on_off(value)))
+            Some(payload(&property, OnOff::from(js::truthy(value)).into()))
         }),
     )
 }

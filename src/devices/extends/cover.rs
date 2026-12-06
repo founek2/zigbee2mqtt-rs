@@ -16,6 +16,7 @@ use crate::devices::{
 };
 use crate::js;
 use crate::protocol::zcl::specific::closures_window_covering;
+use crate::types::OpenClose;
 
 /// Definition meta of the cover converters.
 #[derive(Clone, Copy, Debug, Default)]
@@ -59,19 +60,19 @@ pub fn cover_position_tilt(cm: CoverMeta, msg: &ZclMessage, meta: &Meta) -> Opti
     let d = &msg.data;
     let percent = |k: &str| d.get(k).and_then(Json::as_f64).filter(|v| *v <= 100.0);
     let mut p = Payload::new();
-    let state = |closed: bool| json!(if closed { "CLOSE" } else { "OPEN" });
+    let state = OpenClose::closed;
     if let Some(v) = percent("currentPositionLiftPercentage") {
         p.insert(meta.postfix("position", msg), position(v, invert));
         if !cm.state_from_tilt {
             let closed = if invert { v == 0.0 } else { v == 100.0 };
-            p.insert(meta.postfix("state", msg), state(closed));
+            p.insert(meta.postfix("state", msg), state(closed).into());
         }
     }
     if let Some(v) = percent("currentPositionTiltPercentage") {
         p.insert(meta.postfix("tilt", msg), position(v, invert));
         if cm.state_from_tilt {
             let open = if invert { v == 100.0 } else { v == 0.0 };
-            p.insert(meta.postfix("state", msg), state(!open));
+            p.insert(meta.postfix("state", msg), state(!open).into());
         }
     }
     if let Some(mode) = d.get_u64("windowCoveringMode") {

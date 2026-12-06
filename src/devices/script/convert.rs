@@ -103,12 +103,15 @@ pub(crate) fn flag(m: &Map, k: &str, default: bool) -> bool {
     m.get(k).and_then(|v| v.as_bool().ok()).unwrap_or(default)
 }
 
+/// A script number (float or integer) as `f64`.
+pub(crate) fn number(d: &Dynamic) -> Option<f64> {
+    d.as_float()
+        .ok()
+        .or_else(|| d.as_int().ok().map(|i| i as f64))
+}
+
 pub(crate) fn opt_f64(m: &Map, k: &str) -> Option<f64> {
-    m.get(k).and_then(|v| {
-        v.as_float()
-            .ok()
-            .or_else(|| v.as_int().ok().map(|i| i as f64))
-    })
+    m.get(k).and_then(number)
 }
 
 pub(crate) fn pair(m: &Map, k: &str) -> RhaiResult<(Json, Json)> {

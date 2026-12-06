@@ -265,11 +265,7 @@ fn outage_count_restores_bindings() {
     assert_eq!(
         (f.0)(&dev, reg.store(), &Payload::new()),
         [
-            Action::SetDeviceField {
-                field: "meta.outageCount".into(),
-                value: json!(2),
-                only_if: None
-            },
+            Action::set_device_field(DeviceField::Meta("outageCount".into()), 2),
             Action::Restore(Restore::BindingsAndReporting)
         ]
     );

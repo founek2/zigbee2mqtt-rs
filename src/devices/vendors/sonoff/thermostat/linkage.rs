@@ -8,11 +8,13 @@ use anyhow::{Result, bail};
 use serde_json::{Value as Json, json};
 
 use crate::devices::exposes::{Expose, access};
-use crate::devices::{Action, Extend, NativeSet, Payload, SetResult, ZclAction, precision_round};
+use crate::devices::{
+    Action, Extend, Fields, NativeSet, Payload, SetResult, ToZigbee, ZclAction, precision_round,
+};
 use crate::js;
 use crate::protocol::zcl::dt;
 
-use super::{Panel, array_bytes, converter, fz_attribute, get_read, state};
+use super::{Panel, array_bytes, fz_attribute, get_read, state};
 use crate::types::OnOff;
 
 const ATTRIBUTE: &str = "remoteAttributeLinkage";
@@ -105,7 +107,7 @@ pub fn remote_temperature_linkage() -> Extend {
         let linkage = assert_linkage(value, key)?;
         let mut actions = vec![];
         if linkage == "OFF" {
-            let given = set.message.get(SETPOINT_KEY).filter(|v| !v.is_null());
+            let given = set.message.defined(SETPOINT_KEY);
             let temperature =
                 is_setpoint(given.or(set.meta.state.get(SETPOINT_KEY))).unwrap_or(0.0);
             actions.push(write_tlv(cluster, 0x02, 0x00, temperature));
@@ -122,7 +124,7 @@ pub fn remote_temperature_linkage() -> Extend {
                 js::string(value)
             );
         };
-        let given = set.message.get(LINKAGE_KEY).filter(|v| !v.is_null());
+        let given = set.message.defined(LINKAGE_KEY);
         let linkage = match given.or(set.meta.state.get(LINKAGE_KEY)) {
             None => "OFF",
             Some(v) => assert_linkage(v, LINKAGE_KEY)?,
@@ -136,7 +138,7 @@ pub fn remote_temperature_linkage() -> Extend {
             state: state(key, value.clone()),
         })
     });
-    let get = || Some(get_read(cluster, &[ATTRIBUTE]));
+    let get = get_read(cluster, &[ATTRIBUTE]);
     Extend {
         exposes: vec![
             Expose::on_off(LINKAGE_KEY, access::ALL)
@@ -158,8 +160,12 @@ pub fn remote_temperature_linkage() -> Extend {
         ],
         from_zigbee: vec![fz_attribute(cluster, ATTRIBUTE, parse_linkage)],
         to_zigbee: vec![
-            converter(&[LINKAGE_KEY], Some(set_linkage), get()),
-            converter(&[SETPOINT_KEY], Some(set_setpoint), get()),
+            ToZigbee::new([LINKAGE_KEY])
+                .with_set(set_linkage)
+                .with_get(get.clone()),
+            ToZigbee::new([SETPOINT_KEY])
+                .with_set(set_setpoint)
+                .with_get(get),
         ],
         ..Default::default()
     }
@@ -279,11 +285,7 @@ pub fn remote_temperature_source(panel: Panel) -> Extend {
                 .with_description("The value of an external temperature sensor. Note: synchronisation of this value with the external temperature sensor needs to happen outside of Zigbee2MQTT."),
         ],
         from_zigbee: vec![fz_attribute(cluster, ATTRIBUTE, parse_source)],
-        to_zigbee: vec![converter(
-            &[SELECT_KEY, INPUT_KEY],
-            Some(set),
-            Some(get_read(cluster, &[ATTRIBUTE])),
-        )],
+        to_zigbee: vec![ToZigbee::new([SELECT_KEY, INPUT_KEY]).with_set(set).with_get(get_read(cluster, &[ATTRIBUTE]))],
         ..Default::default()
     }
 }

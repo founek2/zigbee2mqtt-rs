@@ -5,8 +5,6 @@
 
 mod add;
 
-use std::sync::Arc;
-
 use anyhow::{Result, anyhow, bail};
 use serde_json::Value as Json;
 
@@ -14,8 +12,8 @@ use crate::database::SceneKey;
 use crate::devices::light::{ColorMode, ColorState, color_temp_range};
 use crate::devices::utils::{assert_number, assert_object};
 use crate::devices::{
-    Action, ConvertTarget, Fields, GroupMeta, Payload, SceneChange, SceneState, SetImpl, SetMeta,
-    SetResult, ToZigbee, ZclAction, ZclCommand,
+    Action, ConvertTarget, Fields, GroupMeta, Payload, SceneChange, SceneState, SetMeta, SetResult,
+    ToZigbee, ZclAction, ZclCommand,
 };
 use crate::protocol::zcl::specific::WithResponse;
 use crate::protocol::zcl::specific::gen_scenes::{Recall, Remove, RemoveAll, Store};
@@ -35,25 +33,17 @@ const COLOR: u16 = 768;
 /// The scene converters in herdsman's order.
 pub fn scene_to_zigbee() -> Vec<ToZigbee> {
     vec![
-        converter("scene_store", Arc::new(store)),
-        converter("scene_recall", Arc::new(recall)),
-        converter("scene_add", Arc::new(add::add)),
-        converter("scene_remove", Arc::new(remove)),
-        converter("scene_remove_all", Arc::new(remove_all)),
-        converter("scene_rename", Arc::new(rename)),
+        converter("scene_store", store),
+        converter("scene_recall", recall),
+        converter("scene_add", add::add),
+        converter("scene_remove", remove),
+        converter("scene_remove_all", remove_all),
+        converter("scene_rename", rename),
     ]
 }
 
-type Convert = Arc<dyn Fn(&Json, &SetMeta) -> Result<SetResult> + Send + Sync>;
-
-fn converter(key: &'static str, convert: Convert) -> ToZigbee {
-    ToZigbee {
-        keys: vec![key.into()],
-        set: Some(SetImpl::Native(Arc::new(move |_, value, set| {
-            convert(value, set)
-        }))),
-        ..ToZigbee::default()
-    }
+fn converter(key: &str, convert: fn(&Json, &SetMeta) -> Result<SetResult>) -> ToZigbee {
+    ToZigbee::new([key]).on_set(move |_, value, set| convert(value, set))
 }
 
 /// herdsman's `entity` of a scene converter.
@@ -92,7 +82,7 @@ impl<'a> Entity<'a> {
         if let Some(id) = self.group_id() {
             return Ok(id);
         }
-        match value.get("group_id").filter(|v| !v.is_null()) {
+        match value.defined("group_id") {
             None => Ok(0),
             Some(v) => {
                 let id = assert_number(v, Some("group_id"))?;

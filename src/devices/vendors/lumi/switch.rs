@@ -6,13 +6,13 @@ use std::sync::Arc;
 use anyhow::{Result, bail};
 use serde_json::{Value as Json, json};
 
-use super::MANUFACTURER_CODE;
-use super::settings::{lumi_read, lumi_write};
+use super::helpers::{lumi, lumi_read, lumi_write, lumi_write_to};
 use crate::devices::utils::assert_number;
 use crate::devices::utils::assert_string;
 use crate::devices::utils::get_from_lookup;
 use crate::devices::{Action, GetImpl, Payload, SetImpl, SetResult, ToZigbee, ZclAction};
 use crate::js;
+use crate::protocol::zcl::dt;
 
 /// `isObject(value) && value.state != null ? value.state : value`
 fn state_or_value(value: &Json) -> &Json {
@@ -27,10 +27,7 @@ fn read_no_code(attribute: u16) -> Action {
 }
 
 fn write_basic_fff0(bytes: &[u8]) -> Action {
-    Action::Zcl(
-        ZclAction::write("genBasic", vec![("65520".into(), Some(0x41), json!(bytes))])
-            .manufacturer(MANUFACTURER_CODE),
-    )
+    lumi_write_to("genBasic", 0xfff0, dt::OCTET_STR, json!(bytes))
 }
 
 fn state(key: &str, value: &Json) -> Payload {
@@ -418,13 +415,10 @@ pub fn tz_interlock() -> ToZigbee {
         set: Some(SetImpl::Native(Arc::new(|key, value, _| {
             let on = js::truthy(value);
             Ok(SetResult {
-                actions: vec![Action::Zcl(
-                    ZclAction::write(
-                        "genBinaryOutput",
-                        vec![("65286".into(), Some(0x10), json!(u8::from(on)))],
-                    )
-                    .manufacturer(MANUFACTURER_CODE),
-                )],
+                actions: vec![lumi(ZclAction::write(
+                    "genBinaryOutput",
+                    vec![("65286".into(), Some(0x10), json!(u8::from(on)))],
+                ))],
                 state: state(key, value),
             })
         }))),

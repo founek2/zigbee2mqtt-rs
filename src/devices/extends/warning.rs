@@ -2,14 +2,14 @@
 
 use std::sync::Arc;
 
-use anyhow::{Result, anyhow, bail};
+use anyhow::{Result, anyhow};
 use serde_json::{Value as Json, json};
 
 use crate::devices::converters::{cluster_command, fz, read, write};
 use crate::devices::exposes::{Expose, access};
 use crate::devices::utils::get_from_lookup;
 use crate::devices::{
-    ConvertTarget, Extend, GetImpl, Payload, REPORT, SetImpl, SetMeta, SetResult, ToZigbee,
+    Extend, Fields, GetImpl, Payload, REPORT, SetImpl, SetMeta, SetResult, ToZigbee,
 };
 use crate::js;
 use crate::protocol::zcl::specific::ss_ias_wd::StartWarning;
@@ -69,15 +69,14 @@ fn js_int(v: f64) -> Option<i64> {
     (v.fract() == 0.0 && v.abs() < 9.0e15).then_some(v as i64)
 }
 
-fn field<'a>(value: &'a Json, key: &str) -> Option<&'a Json> {
-    value.get(key).filter(|v| !v.is_null())
-}
-
 /// `value.x != null ? f(value.x) : default` for the duty cycle and the strobe level.
 fn strobe_settings(value: &Json) -> Result<(f64, u8)> {
-    let duty = field(value, "strobe_duty_cycle").map_or(0.0, |v| js::number(v) * 10.0);
-    let level =
-        field(value, "strobe_level").map_or(Ok(1), |v| get_from_lookup(v, &LEVELS).copied())?;
+    let duty = value
+        .defined("strobe_duty_cycle")
+        .map_or(0.0, |v| js::number(v) * 10.0);
+    let level = value
+        .defined("strobe_level")
+        .map_or(Ok(1), |v| get_from_lookup(v, &LEVELS).copied())?;
     Ok((duty, level))
 }
 
@@ -150,8 +149,10 @@ pub fn ias_warning(reverse_payload: bool, max_duration: Option<(f64, f64)>) -> E
         Warning {
             mode: &mode,
             level: &level,
-            strobe: field(value, "strobe").map_or(!stop, js::truthy),
-            duration: field(value, "duration").map_or(if stop { 0.0 } else { 10.0 }, js::number),
+            strobe: value.defined("strobe").map_or(!stop, js::truthy),
+            duration: value
+                .defined("duration")
+                .map_or(if stop { 0.0 } else { 10.0 }, js::number),
             strobe_duty_cycle,
             strobe_level,
         }
@@ -204,19 +205,17 @@ pub fn ias_warning(reverse_payload: bool, max_duration: Option<(f64, f64)>) -> E
 /// models take the info byte reversed or need an all-zero one to stop).
 pub fn tz_warning() -> ToZigbee {
     warning_converter(|value, meta| {
-        if matches!(meta.target, ConvertTarget::Group(_)) {
-            bail!("Not supported for groups");
-        }
+        meta.not_for_groups()?;
         let model = meta.meta.model;
         let mode = or(value, "mode", &json!("emergency")).clone();
         let mut level = or(value, "level", &json!("medium")).clone();
-        let mut strobe = field(value, "strobe").is_none_or(js::truthy);
+        let mut strobe = value.defined("strobe").is_none_or(js::truthy);
         // SIRZB-110/111 require an all-zero info byte to reliably stop the siren
         if mode == json!("stop") && ["SIRZB-110", "SIRZB-111"].contains(&model) {
-            if field(value, "level").is_none() {
+            if value.defined("level").is_none() {
                 level = json!("low");
             }
-            if field(value, "strobe").is_none() {
+            if value.defined("strobe").is_none() {
                 strobe = false;
             }
         }
@@ -226,7 +225,7 @@ pub fn tz_warning() -> ToZigbee {
             mode: &mode,
             level: &level,
             strobe,
-            duration: field(value, "duration").map_or(10.0, js::number),
+            duration: value.defined("duration").map_or(10.0, js::number),
             strobe_duty_cycle,
             strobe_level,
         }

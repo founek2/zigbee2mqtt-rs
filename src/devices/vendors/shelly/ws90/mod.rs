@@ -16,8 +16,8 @@ use serde_json::{Value as Json, json};
 use crate::devices::converters::{fz, num};
 use crate::devices::exposes::{Expose, access};
 use crate::devices::{
-    Action, Extend, Fields, FromZigbee, FzImpl, MessageType, Meta, Payload, PayloadExt,
-    RespondImpl, Responder, ZclMessage, number_json,
+    Action, DeviceField, Extend, Fields, FromZigbee, FzImpl, MessageType, Meta, Payload,
+    PayloadExt, RespondImpl, Responder, ZclMessage, number_json,
 };
 use crate::js::math_round;
 use crate::util::now_ms;
@@ -195,13 +195,9 @@ fn save_responder(cluster: &str) -> Responder {
                     .then(|| serde_json::to_value(&*m).ok())
                     .flatten()
             });
-            due.map(|value| Action::SetDeviceField {
-                field: "meta.ws90".into(),
-                value,
-                only_if: None,
-            })
-            .into_iter()
-            .collect()
+            due.map(|value| Action::set_device_field(DeviceField::Meta("ws90".into()), value))
+                .into_iter()
+                .collect()
         })),
     }
 }

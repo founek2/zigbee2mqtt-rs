@@ -4,7 +4,6 @@ use anyhow::{Result, bail};
 use serde_json::{Value as Json, json};
 
 use super::color::hue_saturation_move;
-use super::set_only;
 use crate::devices::converters::cluster_command;
 use crate::devices::utils;
 use crate::devices::utils::assert_string;
@@ -14,7 +13,7 @@ use crate::protocol::zcl::specific::gen_identify;
 
 /// `tz.effect`
 pub(crate) fn tz_effect() -> ToZigbee {
-    set_only(&["effect", "alert", "flash"], vec![], effect_set)
+    ToZigbee::new(["effect", "alert", "flash"]).on_set(effect_set)
 }
 
 /// `tz.effect.convertSet`
@@ -31,9 +30,9 @@ pub(crate) fn effect_set(key: &str, value: &Json, meta: &SetMeta) -> Result<SetR
                 .filter(|v| !v.is_null())
                 .map_or(Ok(15.0), |t| utils::number(t, Some("transition")))?;
             let speed = (255.0 / t).round().clamp(1.0, 255.0);
-            hue_saturation_move(meta.meta.flags, "hue_move", &json!(speed))?
+            hue_saturation_move(meta, "hue_move", &json!(speed))?
         }
-        "stop_colorloop" => hue_saturation_move(meta.meta.flags, "hue_move", &json!("stop"))?,
+        "stop_colorloop" => hue_saturation_move(meta, "hue_move", &json!("stop"))?,
         _ => {
             let table: &[(&str, u8)] = &[
                 ("blink", 0),

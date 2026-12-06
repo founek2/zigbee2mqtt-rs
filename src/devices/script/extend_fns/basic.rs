@@ -38,9 +38,8 @@ pub(super) fn register_basic(engine: &mut Engine) {
     engine.register_fn("ias_warning", |m: Map| -> RhaiResult<Extend> {
         let number = |m: &Map, k: &str, default: f64| -> RhaiResult<f64> {
             m.get(k).map_or(Ok(default), |v| {
-                v.as_float()
-                    .or_else(|_| v.as_int().map(|i| i as f64))
-                    .map_err(|_| format!("ias_warning: '{k}' must be a number").into())
+                crate::devices::script::convert::number(v)
+                    .ok_or_else(|| format!("ias_warning: '{k}' must be a number").into())
             })
         };
         let max_duration = match m.get("max_duration") {

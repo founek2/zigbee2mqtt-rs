@@ -248,16 +248,14 @@ fn mccgq11lm_definition_and_lumi_struct() {
         json!({"contact": false})
     );
     // configure: checkin interval, power source
-    assert!(def.configure.contains(&Action::SetDeviceField {
-        field: "powerSource".into(),
-        value: json!("Battery"),
-        only_if: None
-    }));
-    assert!(def.configure.contains(&Action::SetDeviceField {
-        field: "checkinInterval".into(),
-        value: json!(3600),
-        only_if: None
-    }));
+    assert!(def.configure.contains(&Action::set_device_field(
+        DeviceField::PowerSource,
+        "Battery"
+    )));
+    assert!(def.configure.contains(&Action::set_device_field(
+        DeviceField::Extra("checkinInterval".into()),
+        3600
+    )));
     let r = reg
         .convert_set(
             &def,

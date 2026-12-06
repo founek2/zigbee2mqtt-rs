@@ -13,6 +13,21 @@ pub use condition::DeviceCondition;
 pub use device::{BrightnessMove, DeviceActions};
 pub use scene::{SceneChange, SceneState};
 
+/// A field of the device record that [`Action::SetDeviceField`] sets (`database.db` names).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DeviceField {
+    /// `swBuildId`, shown by `bridge/devices`.
+    SwBuildId,
+    /// `hwVersion`
+    HwVersion,
+    /// `powerSource`; a missing one reads as `"Unknown"`.
+    PowerSource,
+    /// `meta.<key>`: a key of the device's `meta`.
+    Meta(String),
+    /// Another field of the record, kept verbatim (`checkinInterval`, ...).
+    Extra(String),
+}
+
 /// The cluster list of an endpoint that [`Action::AttachCluster`] adds to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ClusterSide {
@@ -27,10 +42,9 @@ pub enum Action {
     Zcl(ZclAction),
     /// Sets a field of the device in `database.db` (`powerSource`, `checkinInterval`, ...), like
     /// herdsman-converters' `device.powerSource = ...; device.save()`. With `only_if` the field
-    /// is changed only when its current value equals it (e.g. `"Unknown"`). `swBuildId` sets the
-    /// software build ID, `meta.<key>` a key of the device's `meta`.
+    /// is changed only when its current value equals it (e.g. `"Unknown"`).
     SetDeviceField {
-        field: String,
+        field: DeviceField,
         value: Json,
         only_if: Option<Json>,
     },
@@ -280,6 +294,15 @@ pub enum EndpointSelector {
 }
 
 impl Action {
+    /// [`Action::SetDeviceField`] without a condition.
+    pub fn set_device_field(field: impl Into<DeviceField>, value: impl Into<Json>) -> Action {
+        Action::SetDeviceField {
+            field: field.into(),
+            value: value.into(),
+            only_if: None,
+        }
+    }
+
     /// The action with `endpoint` for every request that does not name one (herdsman converters
     /// sending to `entity`, the endpoint a `/set` is addressed to).
     pub fn with_default_endpoint(self, endpoint: u8) -> Action {

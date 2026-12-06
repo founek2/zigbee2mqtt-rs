@@ -99,7 +99,7 @@ pub(crate) fn transition(set: &SetMeta) -> Result<(u16, bool)> {
             .or_else(|| v.as_str().and_then(|s| s.parse().ok()))
             .ok_or_else(|| anyhow!("{what} must be a number, got {v}"))
     };
-    if let Some(t) = set.message.get("transition").filter(|v| !v.is_null()) {
+    if let Some(t) = set.message.defined("transition") {
         return Ok(((num(t, "transition")? * 10.0) as u16, true));
     }
     if let Some(t) = set
@@ -132,30 +132,24 @@ fn brightness_transition(set: &SetMeta) -> Result<(u16, bool)> {
 }
 
 /// A level / color command with herdsman-converters' `optionalParams` (`optionsMask` and
-/// `optionsOverride` 0), left out for definitions with `omitOptionalLevelAndColorParams`:
-/// `light_command(set.meta.flags, gen_level_ctrl::Move { movemode, rate, ..Default::default() })`.
-pub(crate) fn light_command<C: ClusterCommand + WithOptions>(
-    flags: DefinitionFlags,
-    command: C,
-) -> Action {
-    if flags.omit_optional_level_and_color_params {
+/// `optionsOverride` 0), left out when the definition has `omitOptionalLevelAndColorParams`
+/// (herdsman `getMetaValue(.., "allEqual")`: for a group, when every member's has it):
+/// `light_command(set, gen_level_ctrl::Move { movemode, rate, ..Default::default() })`.
+/// Commands herdsman always sends with the options use `cluster_command(c.with_options())`.
+pub(crate) fn light_command<C: ClusterCommand + WithOptions>(set: &SetMeta, command: C) -> Action {
+    if set.definition_flag(|f| f.omit_optional_level_and_color_params) {
         cluster_command(command)
     } else {
         cluster_command(command.with_options())
     }
 }
 
-/// genLevelCtrl `moveToLevelWithOnOff` (`with_on_off`) or `moveToLevel`.
-pub(crate) fn level_command(
-    flags: DefinitionFlags,
-    with_on_off: bool,
-    level: u8,
-    transtime: u16,
-) -> Action {
+/// genLevelCtrl `moveToLevelWithOnOff` (`with_on_off`) or `moveToLevel`, like [`light_command`].
+pub(crate) fn level_command(set: &SetMeta, with_on_off: bool, level: u8, transtime: u16) -> Action {
     use gen_level_ctrl::{MoveToLevel, MoveToLevelWithOnOff};
     if with_on_off {
         light_command(
-            flags,
+            set,
             MoveToLevelWithOnOff {
                 level,
                 transtime,
@@ -164,7 +158,7 @@ pub(crate) fn level_command(
         )
     } else {
         light_command(
-            flags,
+            set,
             MoveToLevel {
                 level,
                 transtime,
@@ -266,7 +260,7 @@ fn setup_attributes(cluster: &str, attributes: &[(&str, u16)]) -> Action {
 fn setup_reporting_of(cluster: &str, attributes: &[(&str, ReportingConfig)]) -> Action {
     Action::ForEachEndpoint {
         endpoints: EndpointSelector::InputCluster(cluster.into()),
-        actions: crate::devices::extends::setup_attributes(cluster, attributes),
+        actions: crate::devices::extends::setup_attributes(cluster, attributes, true),
     }
 }
 

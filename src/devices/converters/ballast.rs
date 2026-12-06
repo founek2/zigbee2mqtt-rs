@@ -5,6 +5,7 @@ use std::sync::Arc;
 use serde_json::{Value as Json, json};
 
 use super::{fz, read, write};
+use crate::devices::utils::to_camel_case;
 use crate::devices::{Action, FromZigbee, GetImpl, Payload, REPORT, SetImpl, SetResult, ToZigbee};
 
 /// Attributes published as they are: (attribute, property).
@@ -55,23 +56,6 @@ pub fn fz_lighting_ballast_configuration() -> FromZigbee {
     )
 }
 
-/// `utils.toCamelCase` of a key: `min_level` -> `minLevel`.
-fn camel_case(key: &str) -> String {
-    let mut out = String::with_capacity(key.len());
-    let mut upper = false;
-    for c in key.chars() {
-        if c == '_' {
-            upper = true;
-        } else if upper {
-            out.extend(c.to_uppercase());
-            upper = false;
-        } else {
-            out.push(c);
-        }
-    }
-    out
-}
-
 /// `tz.ballast_config`: `ballast_config` writes each attribute of the object on its own; the
 /// get reads every attribute on its own, failures ignored.
 pub fn tz_ballast_config() -> ToZigbee {
@@ -91,7 +75,7 @@ pub fn tz_ballast_config() -> ToZigbee {
                     .as_object()
                     .into_iter()
                     .flatten()
-                    .map(|(k, v)| write("lightingBallastCfg", &camel_case(k), v.clone()))
+                    .map(|(k, v)| write("lightingBallastCfg", &to_camel_case(k), v.clone()))
                     .collect(),
                 "ballast_minimum_level" => {
                     vec![write("lightingBallastCfg", "minLevel", value.clone())]
@@ -129,20 +113,5 @@ pub fn tz_ballast_config() -> ToZigbee {
                 .collect())
         }))),
         ..Default::default()
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::camel_case;
-
-    #[test]
-    fn camel_case_like_herdsman() {
-        assert_eq!(camel_case("min_level"), "minLevel");
-        assert_eq!(
-            camel_case("lamp_burn_hours_trip_point"),
-            "lampBurnHoursTripPoint"
-        );
-        assert_eq!(camel_case("minLevel"), "minLevel");
     }
 }

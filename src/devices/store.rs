@@ -55,9 +55,21 @@ impl DeviceStore {
         self.devices.lock().remove(ieee);
     }
 
-    /// zigbee-herdsman-converters `hasAlreadyProcessedMessage`: a transaction id seen in the last
-    /// 10 s on the same device endpoint is a duplicate; the last 5 ids are kept per endpoint.
-    pub fn already_processed(&self, ieee: &str, endpoint: i64, id: i64) -> bool {
+    /// zigbee-herdsman-converters `hasAlreadyProcessedMessage(msg, model)`: never for a
+    /// definition with `meta.publishDuplicateTransaction`, else [`Self::seen_transaction`].
+    pub fn already_processed(
+        &self,
+        publish_duplicate_transaction: bool,
+        ieee: &str,
+        endpoint: i64,
+        id: i64,
+    ) -> bool {
+        !publish_duplicate_transaction && self.seen_transaction(ieee, endpoint, id)
+    }
+
+    /// A transaction id seen in the last 10 s on the same device endpoint is a duplicate; the
+    /// last 5 ids are kept per endpoint.
+    fn seen_transaction(&self, ieee: &str, endpoint: i64, id: i64) -> bool {
         let now = Instant::now();
         self.with(ieee, "processed", |processed: &mut Processed| {
             let entries = processed.entry(endpoint).or_default();
@@ -133,13 +145,13 @@ mod tests {
     #[test]
     fn duplicates_are_detected_per_device_endpoint() {
         let store = DeviceStore::default();
-        assert!(!store.already_processed("0x01", 1, 7));
-        assert!(store.already_processed("0x01", 1, 7));
-        assert!(!store.already_processed("0x01", 2, 7), "other endpoint");
-        assert!(!store.already_processed("0x02", 1, 7), "other device");
+        assert!(!store.seen_transaction("0x01", 1, 7));
+        assert!(store.seen_transaction("0x01", 1, 7));
+        assert!(!store.seen_transaction("0x01", 2, 7), "other endpoint");
+        assert!(!store.seen_transaction("0x02", 1, 7), "other device");
         store.clear("0x01");
         assert!(
-            !store.already_processed("0x01", 1, 7),
+            !store.seen_transaction("0x01", 1, 7),
             "forgotten after clear"
         );
     }
@@ -148,13 +160,13 @@ mod tests {
     fn only_the_last_five_ids_are_kept() {
         let store = DeviceStore::default();
         for id in 0..6 {
-            assert!(!store.already_processed("0x01", 1, id));
+            assert!(!store.seen_transaction("0x01", 1, id));
         }
         assert!(
-            !store.already_processed("0x01", 1, 0),
+            !store.seen_transaction("0x01", 1, 0),
             "the oldest id was dropped"
         );
-        assert!(store.already_processed("0x01", 1, 5));
+        assert!(store.seen_transaction("0x01", 1, 5));
     }
 
     #[test]

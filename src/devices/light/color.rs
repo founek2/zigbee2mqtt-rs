@@ -6,7 +6,7 @@ use serde_json::Value as Json;
 
 use crate::devices::number::js_precision_round;
 
-use crate::devices::{ConvertTarget, Meta, Payload, SetMeta};
+use crate::devices::{ConvertTarget, Fields, Meta, Payload, SetMeta};
 
 /// `utils.mapNumberRange`
 pub fn map_number_range(
@@ -286,7 +286,7 @@ impl Color {
         {
             return Ok(Color::Rgb(from_hex(s)));
         }
-        let get = |k: &str| value.get(k).filter(|v| !v.is_null());
+        let get = |k: &str| value.defined(k);
         let n = |k: &str| {
             get(k).and_then(|v| {
                 v.as_f64()

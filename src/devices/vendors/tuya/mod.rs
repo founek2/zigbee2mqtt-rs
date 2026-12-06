@@ -12,8 +12,8 @@ use crate::devices::command_types;
 use crate::devices::converters::{fz, msg_processed, read};
 use crate::devices::exposes::{Expose, access};
 use crate::devices::{
-    Action, CustomAttribute, CustomCluster, EventHook, Extend, Fields, FromZigbee, Meta, Payload,
-    Poll, Responder, ZclAction, ZclMessage,
+    Action, CustomCluster, EventHook, Extend, Fields, FromZigbee, Meta, Payload, Poll, Responder,
+    ZclAction, ZclMessage,
 };
 use crate::protocol::zcl::specific::ClusterCommand;
 use crate::protocol::zcl::specific::manu_specific_tuya::{
@@ -158,83 +158,68 @@ pub fn time_start_option(default: &str) -> Expose {
     ))
 }
 
-fn attribute(id: u16, name: &str, data_type: u8) -> CustomAttribute {
-    CustomAttribute {
-        id,
-        name: name.into(),
-        data_type,
-        manufacturer_code: None,
-    }
-}
-
 /// `addManuSpecificTuya2Cluster`
 fn manu_specific_tuya_2() -> CustomCluster {
-    CustomCluster {
-        id: 0xe002,
-        name: "manuSpecificTuya2".into(),
-        attributes: vec![
-            attribute(0xd00a, "alarmTemperatureMax", dt::INT16),
-            attribute(0xd00b, "alarmTemperatureMin", dt::INT16),
-            attribute(0xd00d, "alarmHumidityMax", dt::INT16),
-            attribute(0xd00e, "alarmHumidityMin", dt::INT16),
-            attribute(0xd00f, "alarmHumidity", dt::ENUM8),
-            attribute(0xd006, "alarmTemperature", dt::ENUM8),
-            attribute(0xd010, "unknown", dt::UINT8),
+    CustomCluster::new(
+        0xe002,
+        "manuSpecificTuya2",
+        &[
+            (0xd00a, "alarmTemperatureMax", dt::INT16),
+            (0xd00b, "alarmTemperatureMin", dt::INT16),
+            (0xd00d, "alarmHumidityMax", dt::INT16),
+            (0xd00e, "alarmHumidityMin", dt::INT16),
+            (0xd00f, "alarmHumidity", dt::ENUM8),
+            (0xd006, "alarmTemperature", dt::ENUM8),
+            (0xd010, "unknown", dt::UINT8),
         ],
-        manufacturer_code: None,
-    }
+        None,
+    )
 }
 
 /// `addManuSpecificTuya3Cluster`
 fn manu_specific_tuya_3() -> CustomCluster {
-    CustomCluster {
-        id: 0xe001,
-        name: "manuSpecificTuya3".into(),
-        attributes: vec![
-            attribute(0xd010, "powerOnBehavior", dt::ENUM8),
-            attribute(0xd020, "switchMode", dt::ENUM8),
-            attribute(0xd030, "switchType", dt::ENUM8),
+    CustomCluster::new(
+        0xe001,
+        "manuSpecificTuya3",
+        &[
+            (0xd010, "powerOnBehavior", dt::ENUM8),
+            (0xd020, "switchMode", dt::ENUM8),
+            (0xd030, "switchType", dt::ENUM8),
         ],
-        manufacturer_code: None,
-    }
+        None,
+    )
 }
 
 /// `addTuyaCommonPrivateCluster` (`tuya::common_private_cluster()`)
 pub fn common_private_cluster() -> Extend {
     Extend {
-        custom_clusters: vec![CustomCluster {
-            id: 0xe000,
-            name: "manuSpecificTuya4".into(),
-            attributes: vec![
-                attribute(0xd001, "random_timing", dt::CHAR_STR),
-                attribute(0xd002, "cycle_timing", dt::CHAR_STR),
-                attribute(0xd003, "inching", dt::CHAR_STR),
+        custom_clusters: vec![CustomCluster::new(
+            0xe000,
+            "manuSpecificTuya4",
+            &[
+                (0xd001, "random_timing", dt::CHAR_STR),
+                (0xd002, "cycle_timing", dt::CHAR_STR),
+                (0xd003, "inching", dt::CHAR_STR),
             ],
-            manufacturer_code: None,
-        }],
+            None,
+        )],
         ..Default::default()
     }
 }
 
 /// `addTuyaGenOnOffCluster`
 fn gen_on_off_cluster() -> CustomCluster {
-    let attr = |id: u16, name: &str| CustomAttribute {
-        id,
-        name: name.into(),
-        data_type: dt::ENUM8,
-        manufacturer_code: None,
-    };
-    CustomCluster {
-        id: 0x0006,
-        name: "genOnOff".into(),
-        attributes: vec![
-            attr(0x5000, "tuyaBacklightSwitch"),
-            attr(0x8001, "tuyaBacklightMode"),
-            attr(0x8002, "moesStartUpOnOff"),
-            attr(0x8004, "tuyaOperationMode"),
+    CustomCluster::new(
+        0x0006,
+        "genOnOff",
+        &[
+            (0x5000, "tuyaBacklightSwitch", dt::ENUM8),
+            (0x8001, "tuyaBacklightMode", dt::ENUM8),
+            (0x8002, "moesStartUpOnOff", dt::ENUM8),
+            (0x8004, "tuyaOperationMode", dt::ENUM8),
         ],
-        manufacturer_code: None,
-    }
+        None,
+    )
 }
 
 /// Options of `tuya.modernExtend.tuyaBase()` (`dp` is [`datapoints`]).

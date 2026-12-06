@@ -6,7 +6,9 @@ use std::sync::Arc;
 
 use crate::devices::action::DeviceActions;
 use crate::devices::utils::assert_number;
-use crate::devices::{Action, Extend, REPORT, RespondImpl, Responder, Restore, number_json};
+use crate::devices::{
+    Action, DeviceField, Extend, REPORT, RespondImpl, Responder, Restore, number_json,
+};
 use crate::js;
 
 use super::attributes::struct_247;
@@ -38,11 +40,7 @@ fn restore_after(count: f64) -> Action {
             dev.ieee_addr
         );
         vec![
-            Action::SetDeviceField {
-                field: "meta.outageCount".into(),
-                value: number_json(count),
-                only_if: None,
-            },
+            Action::set_device_field(DeviceField::Meta("outageCount".into()), number_json(count)),
             Action::Restore(Restore::BindingsAndReporting),
         ]
     })))

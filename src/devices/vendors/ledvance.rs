@@ -80,12 +80,8 @@ pub fn tz_ledvance_commands() -> ToZigbee {
 /// `ledvanceLight(args)`: `args` as passed to `m.light` (with the LEDVANCE defaults applied).
 pub fn ledvance_light(args: &LightArgs) -> Extend {
     let mut ext = light(args);
-    ext.custom_clusters.push(CustomCluster {
-        id: 0xfc0f,
-        name: "manuSpecificOsram".into(),
-        attributes: vec![],
-        manufacturer_code: None,
-    });
+    ext.custom_clusters
+        .push(CustomCluster::new(0xfc0f, "manuSpecificOsram", &[], None));
     ext.to_zigbee.push(tz_ledvance_commands());
     ext
 }

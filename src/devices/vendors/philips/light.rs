@@ -109,10 +109,6 @@ pub fn color_xy(value: &Json) -> Result<Xy> {
     })
 }
 
-fn given<'a>(m: &'a Payload, k: &str) -> Option<&'a Json> {
-    m.get(k).filter(|v| !v.is_null())
-}
-
 /// Calls the standard converters for the claimed keys of the message (each converter once).
 fn delegate(inner: &Inner, set: &SetMeta) -> Result<SetResult> {
     let mut used = vec![false; inner.len()];
@@ -146,7 +142,7 @@ fn color_mirek(message: &Payload, set: &SetMeta) -> Option<f64> {
         "coolest" => Some(min),
         _ => None,
     };
-    let value = match given(message, "color_temp_percent") {
+    let value = match message.defined("color_temp_percent") {
         Some(p) => {
             let t = map_number_range(
                 crate::js::number(p),
@@ -158,7 +154,7 @@ fn color_mirek(message: &Payload, set: &SetMeta) -> Option<f64> {
             );
             return Some(t);
         }
-        None => given(message, "color_temp")?,
+        None => message.defined("color_temp")?,
     };
     match value.as_str().and_then(preset) {
         // a preset without a known range is undefined
@@ -182,21 +178,21 @@ fn native_data(message: &Payload, set: &SetMeta) -> Result<(Philips2Data, Payloa
             state.set("state", OnOff::from(on));
         }
     }
-    if let Some(b) = given(message, "brightness") {
+    if let Some(b) = message.defined("brightness") {
         d.brightness = Some(clamp(crate::js::number(b), 1.0, 254.0));
-    } else if let Some(p) = given(message, "brightness_percent") {
+    } else if let Some(p) = message.defined("brightness_percent") {
         let b = map_number_range(crate::js::number(p), 0.0, 100.0, 0.0, 255.0, 0);
         d.brightness = Some(clamp(b, 1.0, 254.0));
     }
     if let Some(b) = d.brightness {
         state.set("brightness", number_json(b));
     }
-    if let Some(c) = given(message, "color") {
+    if let Some(c) = message.defined("color") {
         let xy = color_xy(c)?;
         d.color_xy = Some(xy);
         state.extend(ColorState::xy(xy).to_payload());
     }
-    if given(message, "color_temp").is_some() || given(message, "color_temp_percent").is_some() {
+    if message.defined("color_temp").is_some() || message.defined("color_temp_percent").is_some() {
         let mirek = color_mirek(message, set);
         d.color_mirek = mirek;
         state.set("color_mode", "color_temp");
@@ -205,24 +201,28 @@ fn native_data(message: &Payload, set: &SetMeta) -> Result<(Philips2Data, Payloa
         }
     }
     let fade = |t: f64| crate::js::math_round(t * 10.0);
-    if let Some(t) = given(message, "transition") {
+    if let Some(t) = message.defined("transition") {
         d.fade_speed = Some(fade(crate::js::number(t)));
-    } else if let Some(t) = given(set.meta.options, "transition").filter(|t| t.as_str() != Some(""))
+    } else if let Some(t) = set
+        .meta
+        .options
+        .defined("transition")
+        .filter(|t| t.as_str() != Some(""))
     {
         d.fade_speed = Some(fade(to_number(t, Some("transition"))?));
     }
-    if let Some(s) = given(message, "effect_speed") {
+    if let Some(s) = message.defined("effect_speed") {
         d.effect_speed = Some(clamp(crate::js::number(s), 0.0, 1.0));
     }
-    if let Some(s) = given(message, "gradient_scale") {
+    if let Some(s) = message.defined("gradient_scale") {
         let offset = d.gradient_params.map_or(0.0, |p| p.1);
         d.gradient_params = Some((crate::js::number(s), offset));
     }
-    if let Some(o) = given(message, "gradient_offset") {
+    if let Some(o) = message.defined("gradient_offset") {
         let scale = d.gradient_params.map_or(1.0, |p| p.0);
         d.gradient_params = Some((scale, crate::js::number(o)));
     }
-    if let Some(style) = given(message, "gradient_style")
+    if let Some(style) = message.defined("gradient_style")
         && codec::gradient_style(&crate::js::string(style)).is_some()
     {
         state.set("gradient_style", style.clone());
@@ -255,7 +255,7 @@ fn native_effects(
             }
         }
     }
-    if let Some(c) = given(message, "effect_color") {
+    if let Some(c) = message.defined("effect_color") {
         let xy = color_xy(c)?;
         d.color_xy = Some(xy);
         state.extend(ColorState::xy(xy).to_payload());

@@ -6,12 +6,12 @@ use std::sync::Arc;
 use anyhow::{Result, bail};
 use serde_json::{Value as Json, json};
 
-use super::MANUFACTURER_CODE;
+use super::helpers::lumi;
 use crate::devices::converters::fz;
 use crate::devices::utils::get_from_lookup;
 use crate::devices::{
-    Action, FromZigbee, GetImpl, Payload, PayloadExt, REPORT, SetImpl, SetMeta, SetResult,
-    ToZigbee, ZclAction,
+    FromZigbee, GetImpl, Payload, PayloadExt, REPORT, SetImpl, SetMeta, SetResult, ToZigbee,
+    ZclAction,
 };
 
 fn mode_name(v: &Json, table: &[(i64, &'static str)]) -> Option<&'static str> {
@@ -94,23 +94,22 @@ pub fn tz_switch_operation_mode_basic(get: bool) -> ToZigbee {
             };
             let attr = attribute(set, "changing")?;
             Ok(SetResult {
-                actions: vec![Action::Zcl(
+                actions: vec![lumi(
                     ZclAction::write(
                         "genBasic",
                         vec![(attr.to_string(), Some(0x20), json!(code))],
                     )
-                    .endpoint(1)
-                    .manufacturer(MANUFACTURER_CODE),
+                    .endpoint(1),
                 )],
                 state: Payload::from_iter([(key.to_string(), target)]),
             })
         }))),
         get: get.then(|| {
             GetImpl::Native(Arc::new(|_, set| {
-                Ok(vec![Action::Zcl(
-                    ZclAction::read("genBasic", vec![attribute(set, "getting")?.to_string()])
-                        .manufacturer(MANUFACTURER_CODE),
-                )])
+                Ok(vec![lumi(ZclAction::read(
+                    "genBasic",
+                    vec![attribute(set, "getting")?.to_string()],
+                ))])
             }))
         }),
         ..Default::default()

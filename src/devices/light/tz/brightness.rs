@@ -10,7 +10,6 @@ use std::sync::Arc;
 use anyhow::{Result, bail};
 use serde_json::{Value as Json, json};
 
-use super::set_only;
 use crate::devices::converters::{on_off_set, read};
 use crate::devices::exposes::presets;
 use crate::devices::light::color::map_number_range;
@@ -127,7 +126,7 @@ pub(crate) fn onoff_brightness_set(lm: LightMeta, set: &SetMeta) -> Result<SetRe
 /// The requested brightness: `brightness`, or `brightness_percent` scaled to 0..255; 255 is
 /// sent as 254.
 pub(super) fn requested_brightness(message: &Payload) -> Result<Option<f64>> {
-    let brightness = if let Some(b) = message.get("brightness").filter(|v| !v.is_null()) {
+    let brightness = if let Some(b) = message.defined("brightness") {
         Some(
             b.as_f64()
                 .or_else(|| b.as_str().and_then(|s| s.parse().ok()))
@@ -209,19 +208,14 @@ pub(super) fn level_actions(
     if lm.move_to_level_with_on_off_disable {
         if state_str(&set.meta).map(str::to_lowercase).as_deref() != target {
             if target == Some("on") {
-                actions.push(level_command(set.meta.flags, false, b as u8, transtime));
+                actions.push(level_command(set, false, b as u8, transtime));
             }
             actions.extend(on_off_set(state.map(|s| json!(s)).as_ref(), set)?.actions);
         } else {
-            actions.push(level_command(set.meta.flags, false, b as u8, transtime));
+            actions.push(level_command(set, false, b as u8, transtime));
         }
     } else {
-        actions.push(level_command(
-            set.meta.flags,
-            state.is_some(),
-            b as u8,
-            transtime,
-        ));
+        actions.push(level_command(set, state.is_some(), b as u8, transtime));
     }
     Ok(actions)
 }
@@ -297,68 +291,63 @@ pub fn tz_light_onoff_brightness_when(
 
 /// `tz.light_brightness_move`
 pub fn tz_brightness_move() -> ToZigbee {
-    set_only(
-        &["brightness_move", "brightness_move_onoff"],
-        vec![],
-        |key, value, set| {
-            if value == &json!("stop") || value.as_f64() == Some(0.0) {
-                return Ok(SetResult {
-                    actions: vec![
-                        light_command(set.meta.flags, gen_level_ctrl::Stop::default()),
-                        Action::Delayed {
-                            ms: 500,
-                            action: Box::new(read("genOnOff", &["onOff"])),
-                        },
-                        Action::Delayed {
-                            ms: 500,
-                            action: Box::new(read("genLevelCtrl", &["currentLevel"])),
-                        },
-                    ],
-                    state: Payload::new(),
-                });
-            }
-            let v = utils::number(value, Some(key))?;
-            let (movemode, rate) = (u8::from(v <= 0.0), v.abs().min(255.0) as u8);
-            let action = if key.ends_with("onoff") {
-                light_command(
-                    set.meta.flags,
-                    gen_level_ctrl::MoveWithOnOff {
-                        movemode,
-                        rate,
-                        ..Default::default()
+    ToZigbee::new(["brightness_move", "brightness_move_onoff"]).on_set(|key, value, set| {
+        if value == &json!("stop") || value.as_f64() == Some(0.0) {
+            return Ok(SetResult {
+                actions: vec![
+                    light_command(set, gen_level_ctrl::Stop::default()),
+                    Action::Delayed {
+                        ms: 500,
+                        action: Box::new(read("genOnOff", &["onOff"])),
                     },
-                )
-            } else {
-                light_command(
-                    set.meta.flags,
-                    gen_level_ctrl::Move {
-                        movemode,
-                        rate,
-                        ..Default::default()
+                    Action::Delayed {
+                        ms: 500,
+                        action: Box::new(read("genLevelCtrl", &["currentLevel"])),
                     },
-                )
-            };
-            Ok(SetResult {
-                actions: vec![action],
+                ],
                 state: Payload::new(),
-            })
-        },
-    )
+            });
+        }
+        let v = utils::number(value, Some(key))?;
+        let (movemode, rate) = (u8::from(v <= 0.0), v.abs().min(255.0) as u8);
+        let action = if key.ends_with("onoff") {
+            light_command(
+                set,
+                gen_level_ctrl::MoveWithOnOff {
+                    movemode,
+                    rate,
+                    ..Default::default()
+                },
+            )
+        } else {
+            light_command(
+                set,
+                gen_level_ctrl::Move {
+                    movemode,
+                    rate,
+                    ..Default::default()
+                },
+            )
+        };
+        Ok(SetResult {
+            actions: vec![action],
+            state: Payload::new(),
+        })
+    })
 }
 
 /// `tz.light_brightness_step`
 pub(crate) fn tz_brightness_step(lm: LightMeta) -> ToZigbee {
-    set_only(
-        &["brightness_step", "brightness_step_onoff"],
-        vec![presets::transition()],
-        move |key, value, set| {
+    ToZigbee::new(["brightness_step", "brightness_step_onoff"])
+        .with_options(vec![presets::transition()])
+        .on_set(move |key, value, set| {
             let on_off = key.ends_with("_onoff");
             let v = utils::number(value, Some(key))?;
             let (transtime, _) = transition(set)?;
             let (stepmode, stepsize) = (u8::from(v <= 0.0), v.abs().min(255.0) as u8);
             let mut actions = vec![if on_off {
                 light_command(
-                    set.meta.flags,
+                    set,
                     gen_level_ctrl::StepWithOnOff {
                         stepmode,
                         stepsize,
@@ -368,7 +357,7 @@ pub(crate) fn tz_brightness_step(lm: LightMeta) -> ToZigbee {
                 )
             } else {
                 light_command(
-                    set.meta.flags,
+                    set,
                     gen_level_ctrl::Step {
                         stepmode,
                         stepsize,
@@ -406,6 +395,5 @@ pub(crate) fn tz_brightness_step(lm: LightMeta) -> ToZigbee {
                 state.set("state", OnOff::from(b != 0.0));
             }
             Ok(SetResult { actions, state })
-        },
-    )
+        })
 }

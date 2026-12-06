@@ -24,6 +24,11 @@ pub trait Fields {
     /// The property `key`, if there is one.
     fn field(&self, key: &str) -> Option<&Json>;
 
+    /// The property `key` unless it is missing or `null` (JavaScript `value.key != null`).
+    fn defined(&self, key: &str) -> Option<&Json> {
+        self.field(key).filter(|v| !v.is_null())
+    }
+
     fn get_f64(&self, key: &str) -> Option<f64> {
         self.field(key).and_then(Json::as_f64)
     }

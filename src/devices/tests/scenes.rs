@@ -399,3 +399,38 @@ fn group_light_color_uses_enhanced_hue_only_when_all_members_support_it() {
     };
     assert_eq!(command(ConvertTarget::Group(&mixed)), 0x06);
 }
+
+/// herdsman `getMetaValue(entity, meta.mapped, "omitOptionalLevelAndColorParams", "allEqual",
+/// false)` of the light converters: a group leaves `optionsMask` / `optionsOverride` out only
+/// when every member's definition does.
+#[test]
+fn group_light_commands_omit_options_only_when_all_members_do() {
+    let dev = with_endpoint(device("NLG-CCT light"), json!({}));
+    let member = |omit: bool| GroupMemberMeta {
+        device: dev.clone(),
+        endpoint: 1,
+        flags: DefinitionFlags {
+            omit_optional_level_and_color_params: omit,
+            ..Default::default()
+        },
+    };
+    // moveToLevelWithOnOff: level, transtime (2 bytes), then the two option bytes
+    let payload_len = |target: ConvertTarget| {
+        let r = convert(&dev, target, json!({}), "brightness", json!(100)).unwrap();
+        match &r.actions[0] {
+            Action::Zcl(ZclAction::Command(c)) => c.payload.len(),
+            other => panic!("not a command: {other:?}"),
+        }
+    };
+    assert_eq!(payload_len(ConvertTarget::Endpoint(Some(1))), 3);
+    let all = GroupMeta {
+        id: 3,
+        members: vec![member(true), member(true)],
+    };
+    assert_eq!(payload_len(ConvertTarget::Group(&all)), 3);
+    let mixed = GroupMeta {
+        id: 3,
+        members: vec![member(true), member(false)],
+    };
+    assert_eq!(payload_len(ConvertTarget::Group(&mixed)), 5);
+}

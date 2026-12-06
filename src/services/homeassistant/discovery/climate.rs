@@ -7,6 +7,7 @@ use super::{
     feature_of, kind, label_on, name, object_id_on, opt, property, state_value_template, text,
     values,
 };
+use crate::devices::Fields;
 use crate::js;
 
 pub(super) fn climate(
@@ -130,7 +131,7 @@ pub(super) fn climate(
             ("value_max", "max"),
             ("value_step", "step"),
         ] {
-            if let Some(v) = cal.get(from).filter(|v| !v.is_null()) {
+            if let Some(v) = cal.defined(from) {
                 e.set(to, v.clone());
             }
         }
