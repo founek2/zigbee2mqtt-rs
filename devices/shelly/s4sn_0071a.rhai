@@ -23,7 +23,7 @@ device(#{
             data: #{ id: 0x0000, type: "char_str", manufacturer_code: 0x1490 },
             txCtl: #{ id: 0x0001, type: "uint32", manufacturer_code: 0x1490 },
             rxCtl: #{ id: 0x0002, type: "uint32", manufacturer_code: 0x1490 },
-        }),
+        }, #{ manufacturer_code: 5264 }),
         custom_cluster("shellyWiFiSetupCluster", 0xfc02, #{
             status: #{ id: 0x0000, type: "char_str", manufacturer_code: 0x1490 },
             ip: #{ id: 0x0001, type: "char_str", manufacturer_code: 0x1490 },
@@ -36,7 +36,7 @@ device(#{
             netMask: #{ id: 0x0008, type: "char_str", manufacturer_code: 0x1490 },
             gateway: #{ id: 0x0009, type: "char_str", manufacturer_code: 0x1490 },
             nameServer: #{ id: 0x000a, type: "char_str", manufacturer_code: 0x1490 },
-        }),
+        }, #{ manufacturer_code: 5264 }),
         identify(#{ is_sleepy: true }),
     ],
 });

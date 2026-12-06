@@ -72,6 +72,7 @@ pub fn custom_local_temperature_calibration_range() -> Extend {
                 data_type: zcl::dt::INT8,
                 manufacturer_code: None,
             }],
+            manufacturer_code: None,
         }],
         ..Default::default()
     }

@@ -9,7 +9,7 @@ device(#{
     ota: true,
 
     extend: [
-        custom_cluster("3rVirationSpecialcluster", 65521, #{ "coolDownTime": #{ id: 4, type: 33, manufacturer_code: 4659 }, "xAxis": #{ id: 1, type: 41, manufacturer_code: 4659 }, "yAxis": #{ id: 2, type: 41, manufacturer_code: 4659 }, "zAxis": #{ id: 3, type: 41, manufacturer_code: 4659 }, "xAngle": #{ id: 5, type: 41, manufacturer_code: 4659 }, "yAngle": #{ id: 6, type: 41, manufacturer_code: 4659 }, "zAngle": #{ id: 7, type: 41, manufacturer_code: 4659 } }),
+        custom_cluster("3rVirationSpecialcluster", 65521, #{ "coolDownTime": #{ id: 4, type: 33, manufacturer_code: 4659 }, "xAxis": #{ id: 1, type: 41, manufacturer_code: 4659 }, "yAxis": #{ id: 2, type: 41, manufacturer_code: 4659 }, "zAxis": #{ id: 3, type: 41, manufacturer_code: 4659 }, "xAngle": #{ id: 5, type: 41, manufacturer_code: 4659 }, "yAngle": #{ id: 6, type: 41, manufacturer_code: 4659 }, "zAngle": #{ id: 7, type: 41, manufacturer_code: 4659 } }, #{ manufacturer_code: 4659 }),
         battery(),
         ias_zone_alarm(#{ zone_type: "vibration", zone_attributes: ["alarm_1"] }),
         numeric(#{ name: "cool_down_time", unit: "s", value_min: 0, value_max: 7200, cluster: "3rVirationSpecialcluster", attribute: "coolDownTime", description: "coolDownTime", access: "ALL" }),

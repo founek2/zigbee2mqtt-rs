@@ -12,7 +12,7 @@ device(#{
         battery(),
         window_covering(#{ controls: ["lift"] }),
         commands_window_covering(#{ commands: ["open", "close", "stop"] }),
-        custom_cluster("3rSmartBlindGen2SpecialCluster", 65521, #{ "infraredEnable": #{ id: 0, type: 32, manufacturer_code: 4659 }, "compensationSpeed": #{ id: 1, type: 40, manufacturer_code: 4659 }, "limitPosition": #{ id: 2, type: 33, manufacturer_code: 4659 }, "totalCycleTimes": #{ id: 3, type: 33, manufacturer_code: 4659 }, "lastRemainingBatteryPercentage": #{ id: 4, type: 32, manufacturer_code: 4659 } }),
+        custom_cluster("3rSmartBlindGen2SpecialCluster", 65521, #{ "infraredEnable": #{ id: 0, type: 32, manufacturer_code: 4659 }, "compensationSpeed": #{ id: 1, type: 40, manufacturer_code: 4659 }, "limitPosition": #{ id: 2, type: 33, manufacturer_code: 4659 }, "totalCycleTimes": #{ id: 3, type: 33, manufacturer_code: 4659 }, "lastRemainingBatteryPercentage": #{ id: 4, type: 32, manufacturer_code: 4659 } }, #{ manufacturer_code: 4659 }),
         binary(#{ name: "ir_remote", value_on: ["ON", 0], value_off: ["OFF", 1], cluster: "3rSmartBlindGen2SpecialCluster", attribute: "infraredEnable", description: "IR Remote Function Enable/Disable" }),
         numeric(#{ name: "bottom_balance_adjustment", value_min: -100, value_max: 100, cluster: "3rSmartBlindGen2SpecialCluster", attribute: "compensationSpeed", description: "Adjusts the left-right balance of the shade's bottom bar(turns -100 ~ 100).", access: "ALL" }),
         numeric(#{ name: "preset_bottom_position", value_min: 50, value_max: 4100, cluster: "3rSmartBlindGen2SpecialCluster", attribute: "limitPosition", description: "Preset the bottom limit position of the blind", access: "ALL" }),

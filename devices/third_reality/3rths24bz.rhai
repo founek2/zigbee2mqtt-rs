@@ -13,6 +13,6 @@ device(#{
         humidity(),
         battery(),
         force_power_source("Battery"),
-        custom_cluster("3rSpecialCluster", 65281, #{ "celsiusDegreeCalibration": #{ id: 49, type: 41, manufacturer_code: 4659 }, "humidityCalibration": #{ id: 50, type: 41, manufacturer_code: 4659 }, "fahrenheitDegreeCalibration": #{ id: 51, type: 41, manufacturer_code: 4659 } }),
+        custom_cluster("3rSpecialCluster", 65281, #{ "celsiusDegreeCalibration": #{ id: 49, type: 41, manufacturer_code: 4659 }, "humidityCalibration": #{ id: 50, type: 41, manufacturer_code: 4659 }, "fahrenheitDegreeCalibration": #{ id: 51, type: 41, manufacturer_code: 4659 } }, #{ manufacturer_code: 4659 }),
     ],
 });

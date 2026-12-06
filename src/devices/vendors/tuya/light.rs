@@ -271,6 +271,7 @@ pub fn tuya_light(args: &TuyaLightArgs) -> Extend {
         id: 0x0300,
         name: "lightingColorCtrl".into(),
         attributes: vec![attr(0xf000, "tuyaRgbMode"), attr(0xf001, "tuyaBrightness")],
+        manufacturer_code: None,
     });
     ext
 }

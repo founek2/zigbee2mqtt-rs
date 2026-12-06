@@ -8,7 +8,7 @@ fn shelly_light_level() {
             lightLevel: #{ id: 0x0000, type: "uint8", manufacturer_code: 0x1490 },
             darkThreshold: #{ id: 0x0001, type: "uint24", manufacturer_code: 0x1490 },
             brightThreshold: #{ id: 0x0002, type: "uint24", manufacturer_code: 0x1490 },
-        }),
+        }, #{ manufacturer_code: 5264 }),
         enum_lookup(#{
             name: "light_level",
             cluster: "shellyLightLevel",

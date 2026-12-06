@@ -56,8 +56,9 @@ fn philips2_cluster() -> CustomCluster {
             id: 0x0002,
             name: "state".into(),
             data_type: dt::OCTET_STR,
-            manufacturer_code: Some(MANUFACTURER),
+            manufacturer_code: None,
         }],
+        manufacturer_code: Some(MANUFACTURER),
     }
 }
 
@@ -69,6 +70,7 @@ pub fn custom_clusters() -> Vec<CustomCluster> {
             id: 0xfc01,
             name: "manuSpecificPhilips3".into(),
             attributes: vec![],
+            manufacturer_code: Some(MANUFACTURER),
         },
     ]
 }

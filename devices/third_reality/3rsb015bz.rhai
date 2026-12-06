@@ -17,7 +17,7 @@ device(#{
     to_zigbee: [tz::cover_state(), tz::cover_position_tilt()],
 
     extend: [
-        custom_cluster("3rRollerShadeSpecialCluster", 65521, #{ "infraredOff": #{ id: 0, type: 32, manufacturer_code: 4659 }, "allowBind": #{ id: 32, type: 32, manufacturer_code: 4659 } }),
+        custom_cluster("3rRollerShadeSpecialCluster", 65521, #{ "infraredOff": #{ id: 0, type: 32, manufacturer_code: 4659 }, "allowBind": #{ id: 32, type: 32, manufacturer_code: 4659 } }, #{ manufacturer_code: 4659 }),
     ],
 
     configure: [

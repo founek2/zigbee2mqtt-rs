@@ -9,7 +9,7 @@ device(#{
     ota: true,
 
     extend: [
-        custom_cluster("3rWaterSensorcluster", 65281, #{ "sirenOnOff": #{ id: 16, type: 32, manufacturer_code: 4659 }, "sirenMinutes": #{ id: 17, type: 32, manufacturer_code: 4659 } }),
+        custom_cluster("3rWaterSensorcluster", 65281, #{ "sirenOnOff": #{ id: 16, type: 32, manufacturer_code: 4659 }, "sirenMinutes": #{ id: 17, type: 32, manufacturer_code: 4659 } }, #{ manufacturer_code: 4659 }),
         on_off(#{ power_on_behavior: false }),
         ias_zone_alarm(#{ zone_type: "water_leak", zone_attributes: ["alarm_1", "battery_low"] }),
         battery(),

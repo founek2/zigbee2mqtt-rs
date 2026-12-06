@@ -33,34 +33,44 @@ pub(super) fn register_custom_clusters(engine: &mut Engine) {
     engine.register_fn(
         "custom_cluster",
         |name: &str, id: i64, attrs: Map| -> RhaiResult<Extend> {
-            let mut attributes = vec![];
-            for (attr, def) in attrs {
-                let def = def
-                    .try_cast::<Map>()
-                    .ok_or("custom_cluster: attributes must be #{ id, type }")?;
-                // a type name, or herdsman's `Zcl.DataType` number
-                let data_type = match def.get("type") {
-                    Some(t) if t.is_int() => u8::try_from(t.as_int().unwrap_or_default()).ok(),
-                    Some(t) => zcl::data_type_from_name(&t.to_string()),
-                    None => None,
-                }
-                .ok_or_else(|| format!("unknown data type '{:?}'", def.get("type")))?;
-                attributes.push(crate::devices::CustomAttribute {
-                    id: opt_u16(&def, "id").ok_or("custom_cluster: attribute id missing")?,
-                    name: attr.to_string(),
-                    data_type,
-                    manufacturer_code: opt_u16(&def, "manufacturer_code"),
-                });
-            }
-            let id = u16::try_from(id).map_err(|_| "cluster id out of range")?;
-            Ok(Extend {
-                custom_clusters: vec![crate::devices::CustomCluster {
-                    id,
-                    name: name.into(),
-                    attributes,
-                }],
-                ..Default::default()
-            })
+            custom_cluster(name, id, attrs, &Map::new())
         },
     );
+    // .., #{ manufacturer_code }: the cluster's own `manufacturerCode`
+    engine.register_fn(
+        "custom_cluster",
+        |name: &str, id: i64, attrs: Map, options: Map| -> RhaiResult<Extend> {
+            custom_cluster(name, id, attrs, &options)
+        },
+    );
+}
+
+fn custom_cluster(name: &str, id: i64, attrs: Map, options: &Map) -> RhaiResult<Extend> {
+    let mut attributes = vec![];
+    for (attr, def) in attrs {
+        let def = def
+            .try_cast::<Map>()
+            .ok_or("custom_cluster: attributes must be #{ id, type }")?;
+        // a type name, or herdsman's `Zcl.DataType` number
+        let data_type = match def.get("type") {
+            Some(t) if t.is_int() => u8::try_from(t.as_int().unwrap_or_default()).ok(),
+            Some(t) => zcl::data_type_from_name(&t.to_string()),
+            None => None,
+        }
+        .ok_or_else(|| format!("unknown data type '{:?}'", def.get("type")))?;
+        attributes.push(crate::devices::CustomAttribute {
+            id: opt_u16(&def, "id").ok_or("custom_cluster: attribute id missing")?,
+            name: attr.to_string(),
+            data_type,
+            manufacturer_code: opt_u16(&def, "manufacturer_code"),
+        });
+    }
+    let id = u16::try_from(id).map_err(|_| "cluster id out of range")?;
+    Ok(crate::devices::CustomCluster {
+        id,
+        name: name.into(),
+        attributes,
+        manufacturer_code: opt_u16(options, "manufacturer_code"),
+    }
+    .into())
 }

@@ -43,7 +43,10 @@ impl ZclTarget<'_> {
             c.command,
             c.payload.clone(),
         )
-        .manufacturer(c.manufacturer_code)
+        .manufacturer(
+            c.manufacturer_code
+                .or_else(|| self.clusters().cluster_manufacturer(self.cluster)),
+        )
         .wait(!c.disable_response)
         .profile(self.profile)
     }
@@ -82,7 +85,13 @@ impl Controller {
             .resolve_cluster(cluster_name)
             .ok_or_else(|| anyhow!("unknown cluster '{cluster_name}'"))?;
         let (cluster_specific, command, manufacturer_code, payload) = match action {
-            ZclAction::Command(c) => (true, c.command, c.manufacturer_code, c.payload.clone()),
+            ZclAction::Command(c) => (
+                true,
+                c.command,
+                c.manufacturer_code
+                    .or_else(|| clusters.cluster_manufacturer(cluster)),
+                c.payload.clone(),
+            ),
             ZclAction::Write {
                 attributes,
                 manufacturer_code,
@@ -338,8 +347,8 @@ impl Controller {
         max: u16,
         change: &Json,
     ) -> Result<()> {
-        let (id, dt, manuf) = t
-            .clusters()
+        let clusters = t.clusters();
+        let (id, dt, manuf) = clusters
             .resolve_attribute(t.cluster, attribute)
             .ok_or_else(|| anyhow!("unknown attribute '{attribute}'"))?;
         let dt = dt.ok_or_else(|| anyhow!("data type of attribute '{attribute}' unknown"))?;
@@ -351,7 +360,7 @@ impl Controller {
             cmd::CONFIGURE_REPORTING,
             payload,
         )
-        .manufacturer(manuf)
+        .manufacturer(manuf.or_else(|| clusters.cluster_manufacturer(t.cluster)))
         .profile(t.profile);
         if let Some(f) = self.zcl_request(req).await? {
             zcl::ZclStatusError::check(zcl::parse_status_records(&f.payload), || {
@@ -367,8 +376,9 @@ impl Controller {
     }
 }
 
-/// The attribute IDs of a read and its manufacturer code (given, or that of a manufacturer
-/// specific attribute).
+/// The attribute IDs of a read and its manufacturer code: given, that of a manufacturer
+/// specific attribute, or the cluster's (herdsman's `getOptionsWithDefaults(..,
+/// cluster.manufacturerCode)`).
 fn resolve_read(
     clusters: &Clusters<'_>,
     cluster: u16,
@@ -383,14 +393,16 @@ fn resolve_read(
                 .ok_or_else(|| anyhow!("unknown attribute '{a}'"))
         })
         .collect::<Result<Vec<_>>>()?;
-    let manufacturer_code = manufacturer_code.or_else(|| resolved.iter().find_map(|r| r.2));
+    let manufacturer_code = manufacturer_code
+        .or_else(|| resolved.iter().find_map(|r| r.2))
+        .or_else(|| clusters.cluster_manufacturer(cluster));
     Ok((resolved.iter().map(|r| r.0).collect(), manufacturer_code))
 }
 
 /// One attribute of a write: `(id, data type, value)`.
 type WriteRecord = (u16, u8, Json);
 
-/// The records of a write and its manufacturer code.
+/// The records of a write and its manufacturer code (like [`resolve_read`]).
 fn resolve_write(
     clusters: &Clusters<'_>,
     cluster: u16,
@@ -411,5 +423,51 @@ fn resolve_write(
             Ok((id, dt, value.clone()))
         })
         .collect::<Result<Vec<_>>>()?;
-    Ok((attrs, manufacturer_code.or(attribute_manufacturer)))
+    let manufacturer_code = manufacturer_code
+        .or(attribute_manufacturer)
+        .or_else(|| clusters.cluster_manufacturer(cluster));
+    Ok((attrs, manufacturer_code))
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::{resolve_read, resolve_write};
+    use crate::devices::CustomCluster;
+    use crate::protocol::zcl::{Clusters, dt};
+
+    /// herdsman's `manuSpecificLumi` (lib/lumi.ts): `manufacturerCode` on the cluster only.
+    fn lumi() -> CustomCluster {
+        CustomCluster::new(
+            0xfcc0,
+            "manuSpecificLumi",
+            &[(0x0009, "mode", dt::UINT8)],
+            None,
+        )
+        .manufacturer(0x115f)
+    }
+
+    /// herdsman's `Endpoint.read` / `write`: the attribute's `manufacturerCode`, else the
+    /// caller's, else the cluster's (also for attribute IDs the cluster doesn't name).
+    #[test]
+    fn manufacturer_code_falls_back_to_the_cluster() {
+        let custom = [lumi()];
+        let clusters = Clusters::new(&custom);
+        let read = |attribute: &str, code| {
+            resolve_read(&clusters, 0xfcc0, &[attribute.into()], code).unwrap()
+        };
+        assert_eq!(read("mode", None), (vec![0x0009], Some(0x115f)));
+        assert_eq!(read("322", None), (vec![322], Some(0x115f)));
+        assert_eq!(read("322", Some(0x1234)), (vec![322], Some(0x1234)));
+
+        let write = vec![("322".to_string(), Some(dt::BOOL), json!(true))];
+        let (_, code) = resolve_write(&clusters, 0xfcc0, &write, None).unwrap();
+        assert_eq!(code, Some(0x115f));
+
+        // a standard cluster of a device without custom clusters has none
+        let none = Clusters::new(&[]);
+        let (_, code) = resolve_read(&none, 0x0006, &["onOff".into()], None).unwrap();
+        assert_eq!(code, None);
+    }
 }

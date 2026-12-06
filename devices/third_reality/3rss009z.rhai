@@ -18,7 +18,7 @@ device(#{
     to_zigbee: [tz::on_off(), tz::ignore("transition")],
 
     extend: [
-        custom_cluster("3rSwitchGen3SpecialCluster", 65282, #{ "onToOffDelay": #{ id: 1, type: 33, manufacturer_code: 4659 }, "offToOnDelay": #{ id: 2, type: 33, manufacturer_code: 4659 } }),
+        custom_cluster("3rSwitchGen3SpecialCluster", 65282, #{ "onToOffDelay": #{ id: 1, type: 33, manufacturer_code: 4659 }, "offToOnDelay": #{ id: 2, type: 33, manufacturer_code: 4659 } }, #{ manufacturer_code: 4659 }),
     ],
 
     configure: [

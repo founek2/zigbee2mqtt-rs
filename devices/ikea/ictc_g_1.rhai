@@ -9,7 +9,7 @@ device(#{
     ota: true,
 
     extend: [
-        custom_cluster("manuSpecificIkeaUnknown", 64636, #{  }),
+        custom_cluster("manuSpecificIkeaUnknown", 64636, #{  }, #{ manufacturer_code: 4476 }),
         identify(#{ is_sleepy: true }),
         commands_level_ctrl(#{ commands: ["brightness_move_up", "brightness_move_down", "brightness_stop", "brightness_move_to_level"] }),
         battery(#{ dont_divide_percentage: true }),

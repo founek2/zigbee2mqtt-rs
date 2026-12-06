@@ -12,6 +12,6 @@ device(#{
         force_power_source("Battery"),
         ias_zone_alarm(#{ zone_type: "occupancy", zone_attributes: ["alarm_1", "battery_low"] }),
         battery(#{ voltage: true, percentage_reporting: false }),
-        custom_cluster("3rRadarSpecialCluster", 65281, #{ "coolDownTime": #{ id: 1, type: 33, manufacturer_code: 5127 } }),
+        custom_cluster("3rRadarSpecialCluster", 65281, #{ "coolDownTime": #{ id: 1, type: 33, manufacturer_code: 5127 } }, #{ manufacturer_code: 5127 }),
     ],
 });

@@ -9,7 +9,7 @@ device(#{
     ota: true,
 
     extend: [
-        custom_cluster("manuSpecificIkeaUnknown", 64636, #{  }),
+        custom_cluster("manuSpecificIkeaUnknown", 64636, #{  }, #{ manufacturer_code: 4476 }),
         ikea_light(#{ level_config: #{ features: ["execute_if_off", "current_level_startup"] } }),
         identify(),
     ],

@@ -181,6 +181,7 @@ fn manu_specific_tuya_2() -> CustomCluster {
             attribute(0xd006, "alarmTemperature", dt::ENUM8),
             attribute(0xd010, "unknown", dt::UINT8),
         ],
+        manufacturer_code: None,
     }
 }
 
@@ -194,6 +195,7 @@ fn manu_specific_tuya_3() -> CustomCluster {
             attribute(0xd020, "switchMode", dt::ENUM8),
             attribute(0xd030, "switchType", dt::ENUM8),
         ],
+        manufacturer_code: None,
     }
 }
 
@@ -208,6 +210,7 @@ pub fn common_private_cluster() -> Extend {
                 attribute(0xd002, "cycle_timing", dt::CHAR_STR),
                 attribute(0xd003, "inching", dt::CHAR_STR),
             ],
+            manufacturer_code: None,
         }],
         ..Default::default()
     }
@@ -230,6 +233,7 @@ fn gen_on_off_cluster() -> CustomCluster {
             attr(0x8002, "moesStartUpOnOff"),
             attr(0x8004, "tuyaOperationMode"),
         ],
+        manufacturer_code: None,
     }
 }
 

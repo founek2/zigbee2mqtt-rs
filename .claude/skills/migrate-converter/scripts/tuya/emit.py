@@ -656,10 +656,13 @@ def custom_cluster(args):
     for key, a in c.get("attributes", {}).items():
         if not isinstance(a, dict) or "ID" not in a or "type" not in a:
             raise Unsupported("custom cluster attribute")
-        code = a.get("manufacturerCode", c.get("manufacturerCode"))
+        code = a.get("manufacturerCode")
         extra = f", manufacturer_code: {code}" if code is not None else ""
         attrs.append(f"{q(key)}: #{{ id: {a['ID']}, type: {a['type']}{extra} }}")
-    return f"custom_cluster({q(name)}, {c['ID']}, #{{ {', '.join(attrs)} }})"
+    # the cluster's own code: the default of reads, writes and commands without one
+    code = c.get("manufacturerCode")
+    options = f", #{{ manufacturer_code: {code} }}" if code is not None else ""
+    return f"custom_cluster({q(name)}, {c['ID']}, #{{ {', '.join(attrs)} }}{options})"
 
 
 def m_on_off(args):

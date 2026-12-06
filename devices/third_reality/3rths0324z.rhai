@@ -9,7 +9,7 @@ device(#{
     ota: true,
 
     extend: [
-        custom_cluster("3rSpecialCluster", 65281, #{ "celsiusDegreeCalibration": #{ id: 49, type: 41, manufacturer_code: 5127 }, "humidityCalibration": #{ id: 50, type: 41, manufacturer_code: 5127 }, "fahrenheitDegreeCalibration": #{ id: 51, type: 41, manufacturer_code: 5127 } }),
+        custom_cluster("3rSpecialCluster", 65281, #{ "celsiusDegreeCalibration": #{ id: 49, type: 41, manufacturer_code: 5127 }, "humidityCalibration": #{ id: 50, type: 41, manufacturer_code: 5127 }, "fahrenheitDegreeCalibration": #{ id: 51, type: 41, manufacturer_code: 5127 } }, #{ manufacturer_code: 5127 }),
         battery(),
         temperature(),
         humidity(),

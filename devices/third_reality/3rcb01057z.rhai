@@ -14,7 +14,7 @@ device(#{
 
     extend: [
         light(#{ color_temp: #{ range: [142, 454] }, color: #{ modes: ["xy", "hs"], enhanced_hue: false } }),
-        custom_cluster("3rColorLightSpecialCluster", 65284, #{ "allowBind": #{ id: 32, type: 32, manufacturer_code: 5127 } }),
+        custom_cluster("3rColorLightSpecialCluster", 65284, #{ "allowBind": #{ id: 32, type: 32, manufacturer_code: 5127 } }, #{ manufacturer_code: 5127 }),
         enum_lookup(#{ name: "start_bind", lookup: [["StartBind", 1]], cluster: "3rColorLightSpecialCluster", attribute: "allowBind", description: "Start bind the light to the controller", access: "ALL" }),
     ],
 });

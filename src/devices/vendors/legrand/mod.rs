@@ -9,8 +9,7 @@ pub use converters::{
     tz_led_mode, tz_legrand_device_mode, tz_pilot_wire_mode, tz_power_alarm,
 };
 
-use super::custom_cluster;
-use crate::devices::{Action, EventHook, Extend, ZclAction};
+use crate::devices::{Action, CustomCluster, EventHook, Extend, ZclAction};
 use crate::protocol::zcl::dt;
 
 /// `Zcl.ManufacturerCode.LEGRAND_GROUP`
@@ -27,66 +26,69 @@ fn legrand_options(action: ZclAction) -> Action {
 
 /// `legrandExtend.addLegrandDevicesCluster()`: `manuSpecificLegrandDevices` (0xfc01).
 pub fn devices_cluster() -> Extend {
-    custom_cluster(
+    CustomCluster::new(
         0xfc01,
         "manuSpecificLegrandDevices",
-        MANUFACTURER_CODE,
         &[
             (0x0000, "deviceMode", dt::DATA16),
             (0x0001, "ledInDark", dt::BOOL),
             (0x0002, "ledIfOn", dt::BOOL),
         ],
+        None,
     )
+    .manufacturer(MANUFACTURER_CODE)
+    .into()
 }
 
 /// `legrandExtend.addLegrandDevices2Cluster()`: `manuSpecificLegrandDevices2` (0xfc40, pilot
 /// wire). Its `command0` is sent raw by [`tz_pilot_wire_mode`].
 pub fn devices2_cluster() -> Extend {
-    custom_cluster(
+    CustomCluster::new(
         0xfc40,
         "manuSpecificLegrandDevices2",
-        MANUFACTURER_CODE,
         &[(0x0000, "pilotWireMode", dt::ENUM8)],
+        None,
     )
+    .manufacturer(MANUFACTURER_CODE)
+    .into()
 }
 
 /// `legrandExtend.addLegrandDevices3Cluster()`: `manuSpecificLegrandDevices3` (0xfc41), only
 /// `command0`, sent raw by [`tz_auto_mode`].
 pub fn devices3_cluster() -> Extend {
-    custom_cluster(
-        0xfc41,
-        "manuSpecificLegrandDevices3",
-        MANUFACTURER_CODE,
-        &[],
-    )
+    CustomCluster::new(0xfc41, "manuSpecificLegrandDevices3", &[], None)
+        .manufacturer(MANUFACTURER_CODE)
+        .into()
 }
 
 /// `legrandExtend.addLegrandClosuresWindowCovering()`
 pub fn closures_window_covering_cluster() -> Extend {
-    custom_cluster(
+    CustomCluster::new(
         0x0102,
         "closuresWindowCovering",
-        MANUFACTURER_CODE,
         &[
             (0xf001, "stepPositionLift", dt::ENUM8),
             (0xf002, "calibrationMode", dt::ENUM8),
             (0xf003, "targetPositionTiltPercentage", dt::ENUM8),
             (0xf004, "stepPositionTilt", dt::ENUM8),
         ],
+        Some(MANUFACTURER_CODE),
     )
+    .into()
 }
 
 /// `legrandExtend.addLegrandHaElectricalMeasurement()`: the power alarm attributes.
 pub fn ha_electrical_measurement_cluster() -> Extend {
-    custom_cluster(
+    CustomCluster::new(
         0x0b04,
         "haElectricalMeasurement",
-        MANUFACTURER_CODE,
         &[
             (0xf001, "powerAlarmEnabled", dt::BOOL),
             (0xf002, "powerAlarmWhThreshold", dt::INT16),
         ],
+        Some(MANUFACTURER_CODE),
     )
+    .into()
 }
 
 /// `readInitialBatteryState` (`onEvent`): on `deviceAnnounce` read the battery voltage of

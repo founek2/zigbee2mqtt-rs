@@ -11,7 +11,7 @@ device(#{
     extend: [
         battery(),
         ias_zone_alarm(#{ zone_type: "occupancy", zone_attributes: ["alarm_1"] }),
-        custom_cluster("3r24gRadarcluster", 65281, #{ "sensorSensitive": #{ id: 96, type: 32, manufacturer_code: 5127 }, "sensorCalibration": #{ id: 3, type: 32, manufacturer_code: 5127 } }),
+        custom_cluster("3r24gRadarcluster", 65281, #{ "sensorSensitive": #{ id: 96, type: 32, manufacturer_code: 5127 }, "sensorCalibration": #{ id: 3, type: 32, manufacturer_code: 5127 } }, #{ manufacturer_code: 5127 }),
         enum_lookup(#{ name: "sensor_calibration", lookup: [["Press", 1]], cluster: "3r24gRadarcluster", attribute: "sensorCalibration", description: "sensor calibration", access: "ALL" }),
         numeric(#{ name: "sensor_sensitivity", value_min: 1, value_max: 5, cluster: "3r24gRadarcluster", attribute: "sensorSensitive", description: "sensor sensitive", access: "ALL" }),
     ],

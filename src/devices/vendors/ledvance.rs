@@ -84,6 +84,7 @@ pub fn ledvance_light(args: &LightArgs) -> Extend {
         id: 0xfc0f,
         name: "manuSpecificOsram".into(),
         attributes: vec![],
+        manufacturer_code: None,
     });
     ext.to_zigbee.push(tz_ledvance_commands());
     ext

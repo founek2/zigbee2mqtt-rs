@@ -474,6 +474,16 @@ pub struct Extend {
     pub flags: DefinitionFlags,
 }
 
+/// `m.deviceAddCustomCluster(..)`: an extend that only adds the cluster.
+impl From<CustomCluster> for Extend {
+    fn from(cluster: CustomCluster) -> Self {
+        Self {
+            custom_clusters: vec![cluster],
+            ..Default::default()
+        }
+    }
+}
+
 /// herdsman definition `meta` read by converters other than the extend's own: the scene
 /// converters (`scene_add`) read `supportsEnhancedHue` and `coverInverted`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

@@ -17,7 +17,7 @@ device(#{
     ota: true,
 
     extend: [
-        custom_cluster("manuSpecificIkeaUnknown", 64636, #{  }),
+        custom_cluster("manuSpecificIkeaUnknown", 64636, #{  }, #{ manufacturer_code: 4476 }),
         on_off(),
         identify(),
     ],

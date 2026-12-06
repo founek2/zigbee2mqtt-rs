@@ -18,7 +18,7 @@ device(#{
     from_zigbee: [fz::ias_contact_alarm_1(), fz::battery()],
 
     extend: [
-        custom_cluster("3rDoorSpecialCluster", 65281, #{ "delayOpenAttrId": #{ id: 0, type: 33, manufacturer_code: 4659 } }),
+        custom_cluster("3rDoorSpecialCluster", 65281, #{ "delayOpenAttrId": #{ id: 0, type: 33, manufacturer_code: 4659 } }, #{ manufacturer_code: 4659 }),
         numeric(#{ name: "delay_open", unit: "s", value_min: 0, value_max: 65535, scale: 1, cluster: "3rDoorSpecialCluster", attribute: "delayOpenAttrId", description: "Delay open time", access: "ALL" }),
     ],
 

@@ -9,8 +9,8 @@ device(#{
     ota: true,
 
     extend: [
-        custom_cluster("manuSpecificIkeaUnknown", 64636, #{  }),
-        custom_cluster("manuSpecificIkeaVocIndexMeasurement", 64638, #{ "measuredValue": #{ id: 0, type: 57, manufacturer_code: 4476 }, "measuredMinValue": #{ id: 1, type: 57, manufacturer_code: 4476 }, "measuredMaxValue": #{ id: 2, type: 57, manufacturer_code: 4476 } }),
+        custom_cluster("manuSpecificIkeaUnknown", 64636, #{  }, #{ manufacturer_code: 4476 }),
+        custom_cluster("manuSpecificIkeaVocIndexMeasurement", 64638, #{ "measuredValue": #{ id: 0, type: 57, manufacturer_code: 4476 }, "measuredMinValue": #{ id: 1, type: 57, manufacturer_code: 4476 }, "measuredMaxValue": #{ id: 2, type: 57, manufacturer_code: 4476 } }, #{ manufacturer_code: 4476 }),
         custom_cluster("pm25Measurement", 1066, #{ "measuredValue": #{ id: 0, type: 57 } }),
         temperature(),
         humidity(),

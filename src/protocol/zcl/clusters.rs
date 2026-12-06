@@ -123,6 +123,9 @@ pub struct CustomCluster {
     pub id: u16,
     pub name: String,
     pub attributes: Vec<CustomAttribute>,
+    /// The cluster's `manufacturerCode`: the default of requests to it whose attributes carry
+    /// none (and of its commands).
+    pub manufacturer_code: Option<u16>,
 }
 
 impl CustomCluster {
@@ -145,7 +148,15 @@ impl CustomCluster {
                     manufacturer_code,
                 })
                 .collect(),
+            manufacturer_code: None,
         }
+    }
+
+    /// The cluster's own `manufacturerCode`.
+    #[must_use]
+    pub fn manufacturer(mut self, code: u16) -> Self {
+        self.manufacturer_code = Some(code);
+        self
     }
 }
 
@@ -163,6 +174,14 @@ impl<'a> Clusters<'a> {
 
     fn custom_by_id(&self, id: u16) -> impl Iterator<Item = &'a CustomCluster> {
         self.custom.iter().filter(move |c| c.id == id)
+    }
+
+    /// The `manufacturerCode` of a custom cluster (that of the last definition of it, like
+    /// herdsman's `addCustomCluster`, which replaces the earlier one).
+    pub fn cluster_manufacturer(&self, id: u16) -> Option<u16> {
+        self.custom_by_id(id)
+            .last()
+            .and_then(|c| c.manufacturer_code)
     }
 
     pub fn cluster_name(&self, id: u16) -> String {

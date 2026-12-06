@@ -9,7 +9,7 @@ device(#{
     ota: true,
 
     extend: [
-        custom_cluster("manuSpecificIkeaUnknown", 64636, #{  }),
+        custom_cluster("manuSpecificIkeaUnknown", 64636, #{  }, #{ manufacturer_code: 4476 }),
         on_off(),
         ias_zone_alarm(#{ zone_type: "water_leak", zone_attributes: ["alarm_1"] }),
         identify(),

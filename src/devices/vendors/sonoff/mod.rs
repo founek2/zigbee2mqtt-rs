@@ -95,6 +95,7 @@ pub fn ewelink_cluster() -> Extend {
             id: 0xfc11,
             name: CLUSTER.into(),
             attributes,
+            manufacturer_code: None,
         }],
         ..Default::default()
     }

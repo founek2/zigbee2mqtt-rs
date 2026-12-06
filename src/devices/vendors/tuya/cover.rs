@@ -46,6 +46,7 @@ pub fn cover_cluster() -> CustomCluster {
             attr(0xf003, "moesCalibrationTime", dt::UINT16),
             attr(0x8000, "tuyaSwitchType", dt::ENUM8),
         ],
+        manufacturer_code: None,
     }
 }
 

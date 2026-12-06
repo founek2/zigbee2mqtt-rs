@@ -4,12 +4,12 @@ use std::sync::Arc;
 
 use serde_json::{Value as Json, json};
 
-use super::custom_cluster;
 use crate::devices::converters::fz;
 use crate::devices::exposes::{Expose, access, presets};
 use crate::devices::extends::{ReportingConfig, setup_attributes};
 use crate::devices::{
-    Action, EndpointSelector, Extend, Payload, REPORT, RespondImpl, Responder, ZclAction,
+    Action, CustomCluster, EndpointSelector, Extend, Payload, REPORT, RespondImpl, Responder,
+    ZclAction,
 };
 use crate::protocol::zcl::dt;
 
@@ -18,59 +18,64 @@ pub const MANUFACTURER_CODE: u16 = 0x1015;
 
 /// `addCustomClusterManuSpecificDevelcoGenBasic()`: Develco's genBasic attributes.
 pub fn gen_basic_cluster() -> Extend {
-    custom_cluster(
+    CustomCluster::new(
         0x0000,
         "genBasic",
-        MANUFACTURER_CODE,
         &[
             (0x8000, "develcoPrimarySwVersion", dt::OCTET_STR),
             (0x8020, "develcoPrimaryHwVersion", dt::OCTET_STR),
             (0x8100, "develcoLedControl", dt::BITMAP8),
             (0x8101, "develcoTxPower", dt::ENUM8),
         ],
+        Some(MANUFACTURER_CODE),
     )
+    .into()
 }
 
 /// `addCustomClusterManuSpecificDevelcoIasZone()`
 pub fn ias_zone_cluster() -> Extend {
-    custom_cluster(
+    CustomCluster::new(
         0x0500,
         "ssIasZone",
-        MANUFACTURER_CODE,
         &[
             (0x8000, "develcoZoneStatusInterval", dt::UINT16),
             (0x8001, "develcoAlarmOffDelay", dt::UINT16),
         ],
+        Some(MANUFACTURER_CODE),
     )
+    .into()
 }
 
 /// `addCustomClusterManuSpecificDevelcoAirQuality()`: the VOC cluster `0xfc03`.
 pub fn air_quality_cluster() -> Extend {
-    custom_cluster(
+    CustomCluster::new(
         0xfc03,
         "manuSpecificDevelcoAirQuality",
-        MANUFACTURER_CODE,
         &[
             (0x0000, "measuredValue", dt::UINT16),
             (0x0001, "minMeasuredValue", dt::UINT16),
             (0x0002, "maxMeasuredValue", dt::UINT16),
             (0x0003, "resolution", dt::UINT16),
         ],
+        None,
     )
+    .manufacturer(MANUFACTURER_CODE)
+    .into()
 }
 
 /// `addCustomDevelcoSeMeteringCluster()`
 pub fn se_metering_cluster() -> Extend {
-    custom_cluster(
+    CustomCluster::new(
         0x0702,
         "seMetering",
-        MANUFACTURER_CODE,
         &[
             (0x0300, "develcoPulseConfiguration", dt::UINT16),
             (0x0301, "develcoCurrentSummation", dt::UINT48),
             (0x0302, "develcoInterfaceMode", dt::ENUM16),
         ],
+        Some(MANUFACTURER_CODE),
     )
+    .into()
 }
 
 /// The bytes of an octet string attribute (`Buffer`).

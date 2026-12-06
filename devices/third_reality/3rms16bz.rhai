@@ -18,7 +18,7 @@ device(#{
     from_zigbee: [fz::ias_occupancy_alarm_1(), fz::battery()],
 
     extend: [
-        custom_cluster("3rMotionSpecialCluster", 65281, #{ "coolDownTime": #{ id: 1, type: 33, manufacturer_code: 4659 } }),
+        custom_cluster("3rMotionSpecialCluster", 65281, #{ "coolDownTime": #{ id: 1, type: 33, manufacturer_code: 4659 } }, #{ manufacturer_code: 4659 }),
     ],
 
     configure: [

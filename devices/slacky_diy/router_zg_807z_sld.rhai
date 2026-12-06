@@ -9,7 +9,7 @@ device(#{
     ota: true,
 
     extend: [
-        custom_cluster("SlackyDiyCustomCluster", 65381, #{ "txPower": #{ id: 0, type: 48, manufacturer_code: 25957 } }),
+        custom_cluster("SlackyDiyCustomCluster", 65381, #{ "txPower": #{ id: 0, type: 48, manufacturer_code: 25957 } }, #{ manufacturer_code: 25957 }),
         battery(#{ voltage: true, voltage_reporting: true, low_status: true, percentage_reporting_config: #{ min: 5, max: 3600, change: 0 }, voltage_reporting_config: #{ min: 5, max: 3600, change: 0 }, low_status_reporting_config: #{ min: 0, max: 3600, change: 0 } }),
         numeric(#{ name: "uptime_time", access: "STATE_GET", cluster: "genTime", attribute: "time", reporting: #{ min: 60, max: 3600, change: 15 }, unit: "sec", description: "Uptime of device" }),
         enum_lookup(#{ name: "tx_power", cluster: "SlackyDiyCustomCluster", attribute: "txPower", lookup: [["0 dBm", 0], ["5 dBm", 1], ["10 dBm", 2]], reporting: false, description: "Rf power config" }),

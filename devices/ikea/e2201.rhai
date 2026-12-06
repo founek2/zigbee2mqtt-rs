@@ -9,7 +9,7 @@ device(#{
     ota: true,
 
     extend: [
-        custom_cluster("manuSpecificIkeaUnknown", 64636, #{  }),
+        custom_cluster("manuSpecificIkeaUnknown", 64636, #{  }, #{ manufacturer_code: 4476 }),
         bind_cluster(#{ cluster: "genPollCtrl", cluster_type: "input" }),
         identify(#{ is_sleepy: true }),
         commands_on_off(#{ commands: ["on", "off"] }),
