@@ -8,7 +8,7 @@ use serde_json::{Value as Json, json};
 use super::{fz, read};
 use crate::devices::exposes::{Expose, access};
 use crate::devices::light::map_number_range;
-use crate::devices::utils::assert_number;
+use crate::devices::utils::{assert_number, get_from_lookup, get_key};
 use crate::devices::{
     Action, FromZigbee, GetImpl, Meta, Payload, REPORT, SetImpl, SetResult, ToZigbee, ZclAction,
     number_json,
@@ -33,7 +33,7 @@ pub use user_interface::{
 const CLUSTER: &str = "hvacThermostat";
 
 /// `constants.thermostatSystemModes`
-pub const SYSTEM_MODES: &[(u64, &str)] = &[
+pub const SYSTEM_MODES: &[(i64, &str)] = &[
     (0, "off"),
     (1, "auto"),
     (3, "cool"),
@@ -45,7 +45,7 @@ pub const SYSTEM_MODES: &[(u64, &str)] = &[
     (9, "sleep"),
 ];
 /// `legacy.thermostatSystemModes` (looked up when the value isn't one of [`SYSTEM_MODES`])
-const LEGACY_SYSTEM_MODES: &[(u64, &str)] = &[
+const LEGACY_SYSTEM_MODES: &[(i64, &str)] = &[
     (0, "off"),
     (1, "auto"),
     (3, "cool"),
@@ -56,7 +56,7 @@ const LEGACY_SYSTEM_MODES: &[(u64, &str)] = &[
     (8, "dry"),
     (9, "Sleep"),
 ];
-const RUNNING_STATES: &[(u64, &str)] = &[
+const RUNNING_STATES: &[(i64, &str)] = &[
     (0, "idle"),
     (1, "heat"),
     (2, "cool"),
@@ -77,8 +77,8 @@ const RUNNING_STATES: &[(u64, &str)] = &[
     (32768, "idle"),
     (32769, "heat"),
 ];
-const RUNNING_MODES: &[(u64, &str)] = &[(0, "off"), (3, "cool"), (4, "heat")];
-const CONTROL_SEQUENCES: &[(u64, &str)] = &[
+const RUNNING_MODES: &[(i64, &str)] = &[(0, "off"), (3, "cool"), (4, "heat")];
+const CONTROL_SEQUENCES: &[(i64, &str)] = &[
     (0, "cooling_only"),
     (1, "cooling_with_reheat"),
     (2, "heating_only"),
@@ -86,14 +86,14 @@ const CONTROL_SEQUENCES: &[(u64, &str)] = &[
     (4, "cooling_and_heating_4-pipes"),
     (5, "cooling_and_heating_4-pipes_with_reheat"),
 ];
-const PROGRAMMING_MODES: &[(u64, &str)] = &[
+const PROGRAMMING_MODES: &[(i64, &str)] = &[
     (0, "setpoint"),
     (1, "schedule"),
     (3, "schedule_with_preheat"),
     (4, "eco"),
 ];
-const SETPOINT_SOURCES: &[(u64, &str)] = &[(0, "manual"), (1, "schedule"), (2, "externally")];
-const LOUVER_POSITIONS: &[(u64, &str)] = &[
+const SETPOINT_SOURCES: &[(i64, &str)] = &[(0, "manual"), (1, "schedule"), (2, "externally")];
+const LOUVER_POSITIONS: &[(i64, &str)] = &[
     (0, "fully_closed"),
     (1, "fully_closed"),
     (2, "fully_open"),
@@ -101,13 +101,6 @@ const LOUVER_POSITIONS: &[(u64, &str)] = &[
     (4, "half_open"),
     (5, "three_quarters_open"),
 ];
-
-/// `utils.getFromLookup(value, table)`: errors for an unknown value (the converter publishes
-/// nothing then, as herdsman's throw does).
-fn name(v: &Json, table: &[(u64, &str)]) -> Option<Json> {
-    let v = v.as_u64()?;
-    table.iter().find(|(k, _)| *k == v).map(|(_, n)| json!(n))
-}
 
 /// `precisionRound(v, 2) / 100`, published when not below -273.15 (`check_absolute`)
 fn hundredths(v: &Json, check_absolute: bool) -> Option<Json> {
@@ -132,6 +125,8 @@ fn local_iso(seconds: i64) -> String {
     reason = "one branch per attribute, in herdsman's order"
 )]
 fn thermostat_values(d: &Payload, dont_map_pi: bool) -> Vec<(&'static str, Json)> {
+    // `utils.getFromLookup`: an unknown value throws, and the property is left out
+    let lookup = |v: &Json, table: &[(i64, &str)]| get_from_lookup(v, table).ok().map(|n| json!(n));
     let mut out = vec![];
     let mut put = |key: &'static str, v: Option<Json>| {
         if let Some(v) = v {
@@ -179,7 +174,7 @@ fn thermostat_values(d: &Payload, dont_map_pi: bool) -> Vec<(&'static str, Json)
     );
     put(
         "setpoint_change_source",
-        get("setpointChangeSource").and_then(|v| name(v, SETPOINT_SOURCES)),
+        get("setpointChangeSource").and_then(|v| lookup(v, SETPOINT_SOURCES)),
     );
     put(
         "setpoint_change_source_timestamp",
@@ -202,23 +197,23 @@ fn thermostat_values(d: &Payload, dont_map_pi: bool) -> Vec<(&'static str, Json)
     );
     put(
         "control_sequence_of_operation",
-        get("ctrlSeqeOfOper").and_then(|v| name(v, CONTROL_SEQUENCES)),
+        get("ctrlSeqeOfOper").and_then(|v| lookup(v, CONTROL_SEQUENCES)),
     );
     put(
         "programming_operation_mode",
-        get("programingOperMode").and_then(|v| name(v, PROGRAMMING_MODES)),
+        get("programingOperMode").and_then(|v| lookup(v, PROGRAMMING_MODES)),
     );
     put(
         "system_mode",
-        get("systemMode").and_then(|v| name(v, SYSTEM_MODES)),
+        get("systemMode").and_then(|v| lookup(v, SYSTEM_MODES)),
     );
     put(
         "running_mode",
-        get("runningMode").and_then(|v| name(v, RUNNING_MODES)),
+        get("runningMode").and_then(|v| lookup(v, RUNNING_MODES)),
     );
     put(
         "running_state",
-        get("runningState").and_then(|v| name(v, RUNNING_STATES)),
+        get("runningState").and_then(|v| lookup(v, RUNNING_STATES)),
     );
     let demand = |v: &Json| {
         let max = if dont_map_pi { 100.0 } else { 255.0 };
@@ -247,7 +242,7 @@ fn thermostat_values(d: &Payload, dont_map_pi: bool) -> Vec<(&'static str, Json)
     }
     put(
         "ac_louver_position",
-        get("acLouverPosition").and_then(|v| name(v, LOUVER_POSITIONS)),
+        get("acLouverPosition").and_then(|v| lookup(v, LOUVER_POSITIONS)),
     );
     out
 }
@@ -277,27 +272,55 @@ fn write(attribute: &str, value: Json) -> Action {
     ))
 }
 
-/// A set / get converter of one hvacThermostat attribute; `encode` makes the written value.
+/// What a converter of one attribute publishes after the write.
+#[derive(Clone, Copy)]
+enum Publish {
+    /// `{[key]: value}`
+    Value,
+    Nothing,
+}
+
+/// A set / get converter of one attribute of `cluster`; `encode` makes the written value.
+fn cluster_attribute(
+    cluster: &'static str,
+    (key, attribute): (&'static str, &'static str),
+    options: Vec<Expose>,
+    publish: Publish,
+    encode: impl Fn(&Json, &Meta) -> Result<Json> + Send + Sync + 'static,
+) -> ToZigbee {
+    ToZigbee::new([key])
+        .with_options(options)
+        .on_set(move |key, value, set| {
+            let write = ZclAction::write(
+                cluster,
+                vec![(attribute.into(), None, encode(value, &set.meta)?)],
+            );
+            let state = match publish {
+                Publish::Value => Payload::from_iter([(key.to_string(), value.clone())]),
+                Publish::Nothing => Payload::new(),
+            };
+            Ok(SetResult {
+                actions: vec![Action::Zcl(write)],
+                state,
+            })
+        })
+        .get_actions(vec![read(cluster, &[attribute])])
+}
+
+/// A set / get converter of one hvacThermostat attribute publishing the value; `encode` makes
+/// the written value.
 fn attribute(
     key: &'static str,
     attribute: &'static str,
     options: Vec<Expose>,
     encode: impl Fn(&Json, &Meta) -> Result<Json> + Send + Sync + 'static,
 ) -> ToZigbee {
-    ToZigbee::new([key])
-        .with_options(options)
-        .on_set(move |key, value, set| {
-            Ok(SetResult {
-                actions: vec![write(attribute, encode(value, &set.meta)?)],
-                state: Payload::from_iter([(key.to_string(), value.clone())]),
-            })
-        })
-        .get_actions(vec![read(CLUSTER, &[attribute])])
+    cluster_attribute(CLUSTER, (key, attribute), options, Publish::Value, encode)
 }
 
 /// A get only converter reading one hvacThermostat attribute.
 fn read_only(key: &str, attribute: &str) -> ToZigbee {
-    ToZigbee::new([key]).get_actions(vec![read(CLUSTER, &[attribute])])
+    super::tz_read(key, CLUSTER, &[attribute])
 }
 
 /// `tz.thermostat_local_temperature` (get only)
@@ -432,18 +455,13 @@ pub fn tz_setpoint(setpoint: Setpoint) -> ToZigbee {
     )
 }
 
-/// `utils.getKey(table, value)` (first key in ascending order)
-fn key_of(table: &[(u64, &str)], value: &Json) -> Option<u64> {
-    let v = value.as_str()?;
-    table.iter().find(|(_, n)| *n == v).map(|(k, _)| *k)
-}
-
 /// `tz.thermostat_system_mode`: the current names, then the legacy ones, else the value as it
 /// is (which the write then rejects)
 pub fn tz_system_mode() -> ToZigbee {
     attribute("system_mode", "systemMode", vec![], |v, _| {
-        Ok(key_of(SYSTEM_MODES, v)
-            .or_else(|| key_of(LEGACY_SYSTEM_MODES, v))
+        Ok(get_key(SYSTEM_MODES, v)
+            .copied()
+            .or_else(|| get_key(LEGACY_SYSTEM_MODES, v).copied())
             .map_or_else(|| v.clone(), |k| json!(k)))
     })
 }
@@ -454,7 +472,9 @@ pub fn tz_control_sequence_of_operation() -> ToZigbee {
     ToZigbee {
         keys: vec!["control_sequence_of_operation".into()],
         set: Some(SetImpl::Native(Arc::new(|key, value, _| {
-            let v = key_of(CONTROL_SEQUENCES, value).map_or_else(|| value.clone(), |k| json!(k));
+            let v = get_key(CONTROL_SEQUENCES, value)
+                .copied()
+                .map_or_else(|| value.clone(), |k| json!(k));
             Ok(SetResult {
                 actions: vec![
                     write("ctrlSeqeOfOper", v.clone()),

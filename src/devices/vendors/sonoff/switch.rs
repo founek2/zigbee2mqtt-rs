@@ -524,7 +524,7 @@ pub fn fault_code_mini_zb1gsp(has_switch: bool) -> Extend {
 
 /// `sonoffExtend.detachRelayActionEvent()`
 pub fn detach_relay_action_event() -> Extend {
-    const LOOKUP: [(u64, &str); 5] = [
+    const LOOKUP: [(i64, &str); 5] = [
         (1, "single_click"),
         (2, "double_click"),
         (3, "long_press"),
@@ -540,8 +540,8 @@ pub fn detach_relay_action_event() -> Extend {
             [MessageType::AttributeReport],
             vec![],
             Arc::new(|msg, _| {
-                let v = msg.data.get("detachRelayActionEvent")?.as_u64()?;
-                let action = LOOKUP.iter().find(|(id, _)| *id == v)?.1;
+                let action =
+                    get_from_lookup(msg.data.get("detachRelayActionEvent")?, &LOOKUP).ok()?;
                 Some(Payload::from_iter([("action".to_string(), json!(action))]))
             }),
         )],

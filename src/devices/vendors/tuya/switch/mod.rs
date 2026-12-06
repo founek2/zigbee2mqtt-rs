@@ -341,7 +341,7 @@ fn power_on_behavior(
     p: &mut Parts,
     per_endpoint: &dyn Fn(Expose) -> Vec<Expose>,
 ) {
-    const BEHAVIOR: &[(u64, &str)] = &[(0, "off"), (1, "on"), (2, "previous")];
+    const BEHAVIOR: &[(i64, &str)] = &[(0, "off"), (1, "on"), (2, "previous")];
     let behavior_expose = || presets::power_on_behavior(&["off", "previous", "on"]);
     if o.power_outage_memory.enabled() || o.power_on_behavior2.enabled() {
         // registered first: both handle `power_on_behavior`, the first match wins

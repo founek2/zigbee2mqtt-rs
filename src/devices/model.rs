@@ -419,6 +419,19 @@ pub struct FromZigbee {
     pub convert: FzImpl,
 }
 
+impl FromZigbee {
+    /// The converter with another `convert`, keeping its cluster, types and options (herdsman
+    /// `{...fz.x, convert: ..}`); call the original's named function from `f` to wrap it.
+    #[must_use]
+    pub fn with_convert(
+        mut self,
+        f: impl Fn(&ZclMessage, &Meta) -> Option<Payload> + Send + Sync + 'static,
+    ) -> Self {
+        self.convert = FzImpl::Native(Arc::new(f));
+        self
+    }
+}
+
 #[derive(Clone)]
 pub enum SetImpl {
     Native(NativeSet),

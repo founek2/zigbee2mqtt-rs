@@ -4,10 +4,11 @@ use anyhow::{Result, bail};
 use serde_json::{Value as Json, json};
 
 use super::{
-    CLUSTER, PROGRAMMING_MODES, attribute, key_of, setpoint_value, thermostat_unit, write,
+    CLUSTER, PROGRAMMING_MODES, Publish, attribute, cluster_attribute, setpoint_value,
+    thermostat_unit,
 };
-use crate::devices::converters::{cluster_command, read};
-use crate::devices::utils::assert_object;
+use crate::devices::converters::cluster_command;
+use crate::devices::utils::{assert_object, get_key};
 use crate::devices::{Fields, Payload, SetResult, ToZigbee};
 use crate::js;
 use crate::protocol::zcl::specific::hvac_thermostat::{
@@ -62,15 +63,14 @@ pub fn tz_setpoint_limit(limit: SetpointLimit) -> ToZigbee {
 }
 
 /// A converter writing the value as it is, without a state.
-fn raw_attribute(key: &str, attribute_name: &'static str) -> ToZigbee {
-    ToZigbee::new([key])
-        .on_set(move |_, value, _| {
-            Ok(SetResult {
-                actions: vec![write(attribute_name, value.clone())],
-                state: Payload::new(),
-            })
-        })
-        .get_actions(vec![read(CLUSTER, &[attribute_name])])
+fn raw_attribute(key: &'static str, attribute: &'static str) -> ToZigbee {
+    cluster_attribute(
+        CLUSTER,
+        (key, attribute),
+        vec![],
+        Publish::Nothing,
+        |v, _| Ok(v.clone()),
+    )
 }
 
 /// `tz.thermostat_temperature_setpoint_hold`
@@ -97,7 +97,7 @@ pub fn tz_programming_operation_mode() -> ToZigbee {
         "programming_operation_mode",
         "programingOperMode",
         vec![],
-        |v, _| match key_of(PROGRAMMING_MODES, v) {
+        |v, _| match get_key(PROGRAMMING_MODES, v) {
             Some(k) => Ok(json!(k)),
             None => {
                 let names: Vec<&str> = PROGRAMMING_MODES.iter().map(|(_, n)| *n).collect();

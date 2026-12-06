@@ -12,29 +12,22 @@ pub use records::read_record_with_multi_consumption;
 use std::sync::Arc;
 
 use crate::devices::converters::{cached, fz, fz_on_off};
-use crate::devices::{Fields, FromZigbee, FzImpl, Payload, PayloadExt, REPORT, number_json};
+use crate::devices::{Fields, FromZigbee, Payload, PayloadExt, REPORT, number_json};
 
 use crate::devices::vendors::sonoff::helpers::state;
 
 /// `fzLocal.on_off_clear_electricity`: `fz.on_off`, plus `power` / `current` 0 when turned off
 /// (the device keeps reporting them after turning off).
 pub fn fz_on_off_clear_electricity() -> FromZigbee {
-    let on_off = fz_on_off();
-    let FzImpl::Native(inner) = on_off.convert.clone() else {
-        return on_off;
-    };
-    FromZigbee {
-        convert: FzImpl::Native(Arc::new(move |msg, meta| {
-            let mut result = inner(msg, meta);
-            if msg.data.get_f64("onOff") == Some(0.0) {
-                let p = result.get_or_insert_with(Payload::new);
-                p.set("power", 0);
-                p.set("current", 0);
-            }
-            result
-        })),
-        ..on_off
-    }
+    fz_on_off().with_convert(|msg, meta| {
+        let mut result = crate::devices::converters::on_off(msg, meta);
+        if msg.data.get_f64("onOff") == Some(0.0) {
+            let p = result.get_or_insert_with(Payload::new);
+            p.set("power", 0);
+            p.set("current", 0);
+        }
+        result
+    })
 }
 
 /// S61SZBTPB `total_energy_consumption` (the `fzConvert` of its `m.numeric`): seMetering

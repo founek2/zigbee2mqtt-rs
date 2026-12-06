@@ -1,12 +1,11 @@
 //! `m.thermostat()` and `m.customLocalTemperatureCalibrationRange()`: a climate expose of the
 //! `hvacThermostat` attributes asked for, their converters and their reporting.
 
-use crate::devices::converters::read;
 use crate::devices::converters::thermostat as t;
 use crate::devices::exposes::climate::LOCAL_TEMPERATURE;
 use crate::devices::exposes::{Expose, access};
 use crate::devices::extends::ReportingConfig;
-use crate::devices::{Action, EndpointSelector, Extend, ToZigbee, ZclAction};
+use crate::devices::{ClusterSide, Extend, ToZigbee};
 use crate::protocol::zcl;
 
 const CLUSTER: &str = "hvacThermostat";
@@ -62,12 +61,9 @@ pub struct ThermostatArgs {
 }
 
 impl ThermostatArgs {
-    /// `endpointNames` of herdsman's `setupConfigureFor*`, or every endpoint with the cluster.
-    fn endpoints(&self, cluster: &str) -> EndpointSelector {
-        match &self.endpoint {
-            Some(name) => EndpointSelector::Names(vec![name.clone()]),
-            None => EndpointSelector::InputCluster(cluster.into()),
-        }
+    /// `endpointNames` of herdsman's `setupConfigureFor*`.
+    fn endpoint_names(&self) -> Option<&[String]> {
+        self.endpoint.as_ref().map(std::slice::from_ref)
     }
 }
 
@@ -85,25 +81,6 @@ pub fn custom_local_temperature_calibration_range() -> Extend {
     }
 }
 
-/// `setupConfigureForReporting(hvacThermostat, attribute, {config, access, endpointNames})`:
-/// bind + reporting when there is a config, a read when the access has GET.
-fn reporting(
-    endpoints: EndpointSelector,
-    attribute: &str,
-    config: Option<ReportingConfig>,
-    access: i64,
-) -> Option<Action> {
-    let read_back = access & access::GET != 0;
-    if config.is_none() && !read_back {
-        return None;
-    }
-    let actions = match config {
-        Some(cfg) => super::setup_reporting(CLUSTER, attribute, cfg, read_back),
-        None => vec![Action::Optional(Box::new(read(CLUSTER, &[attribute])))],
-    };
-    Some(Action::ForEachEndpoint { endpoints, actions })
-}
-
 /// The converter and reporting of one part, unless skipped.
 fn part(
     args: &ThermostatArgs,
@@ -119,11 +96,12 @@ fn part(
     }
     if !p.configure_skip {
         let config = p.reporting.unwrap_or(default_reporting);
-        out.configure.extend(reporting(
-            args.endpoints(CLUSTER),
+        out.configure.extend(super::configure_for_reporting(
+            CLUSTER,
             attribute,
             config,
             p.access.unwrap_or(default_access),
+            args.endpoint_names(),
         ));
     }
 }
@@ -139,20 +117,19 @@ fn local_temperature(args: &ThermostatArgs, out: &mut Extend) {
         out.to_zigbee.push(t::tz_local_temperature());
     }
     if !lt.configure_skip {
-        out.configure.push(Action::ForEachEndpoint {
-            endpoints: args.endpoints(CLUSTER),
-            actions: vec![Action::Zcl(ZclAction::Bind {
-                endpoint: None,
-                cluster: CLUSTER.into(),
-            })],
-        });
+        out.configure.push(super::configure_for_binding(
+            CLUSTER,
+            ClusterSide::Input,
+            args.endpoint_names(),
+        ));
         let config = lt.reporting.unwrap_or(Some(CHANGE_10));
         let read_access = lt.access.unwrap_or(access::STATE_GET);
-        out.configure.extend(reporting(
-            args.endpoints(CLUSTER),
+        out.configure.extend(super::configure_for_reporting(
+            CLUSTER,
             "localTemp",
             config,
             read_access,
+            args.endpoint_names(),
         ));
     }
 }

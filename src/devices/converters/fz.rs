@@ -8,9 +8,7 @@ use crate::devices::REPORT;
 use crate::devices::command_types;
 use crate::devices::converters::{cached, fz, num};
 use crate::devices::exposes::presets;
-use crate::devices::{
-    Fields, FromZigbee, FzImpl, Meta, Payload, PayloadExt, ZclMessage, number_json,
-};
+use crate::devices::{Fields, FromZigbee, Meta, Payload, PayloadExt, ZclMessage, number_json};
 use crate::js;
 use crate::types::OnOff;
 
@@ -24,7 +22,7 @@ pub fn fz_on_off() -> FromZigbee {
 }
 
 /// `fz.on_off.convert`
-fn on_off(msg: &ZclMessage, meta: &Meta) -> Option<Payload> {
+pub(crate) fn on_off(msg: &ZclMessage, meta: &Meta) -> Option<Payload> {
     let on_off = num(&msg.data, "onOff")?;
     let state = OnOff::from(on_off == 1.0);
     let mut p = Payload::new();
@@ -325,17 +323,12 @@ pub fn fz_power_on_behavior() -> FromZigbee {
 /// `fz.on_off_skip_duplicate_transaction`: `fz.on_off` ignoring repeated transaction numbers
 /// (some devices send a report several times).
 pub fn fz_on_off_skip_duplicate_transaction() -> FromZigbee {
-    FromZigbee {
-        convert: FzImpl::Native(Arc::new(|msg, meta| {
-            if !msg.data.contains_key("onOff")
-                || crate::devices::converters::msg_processed(msg, meta)
-            {
-                return None;
-            }
-            on_off(msg, meta)
-        })),
-        ..fz_on_off()
-    }
+    fz_on_off().with_convert(|msg, meta| {
+        if !msg.data.contains_key("onOff") || crate::devices::converters::msg_processed(msg, meta) {
+            return None;
+        }
+        on_off(msg, meta)
+    })
 }
 
 /// `fz.linkquality_from_basic`

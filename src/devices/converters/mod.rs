@@ -11,7 +11,6 @@ pub mod thermostat;
 mod tz;
 
 pub use ballast::{fz_lighting_ballast_configuration, tz_ballast_config};
-pub(crate) use fz::pressure;
 pub use fz::{
     VoltageToPercentage, battery_voltage_to_percentage, electrical_measurement, fz_battery,
     fz_command_status_change_notification_action, fz_command_toggle, fz_device_temperature,
@@ -19,6 +18,7 @@ pub use fz::{
     fz_metering, fz_on_off, fz_on_off_skip_duplicate_transaction, fz_power_on_behavior,
     fz_pressure, fz_temperature,
 };
+pub(crate) use fz::{on_off, pressure};
 pub use generic::generic_to_zigbee;
 pub use ias::{
     LEGACY_IAS, fz_ias_alarm_1, fz_ias_alarm_1_report, fz_ias_enroll, fz_ias_zone,

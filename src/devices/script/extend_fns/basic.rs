@@ -7,8 +7,8 @@ use crate::devices::exposes::access;
 use crate::devices::extends::{self, ReportingConfig};
 use crate::devices::script::RhaiResult;
 use crate::devices::script::ScriptExtend;
-use crate::devices::script::convert::{endpoint_map, endpoint_names, flag, opt_u8, strings};
-use crate::devices::{Extend, converters};
+use crate::devices::script::convert::{endpoint_map, endpoint_names, flag, opt_int, strings};
+use crate::devices::{ClusterSide, Extend, converters};
 
 /// On / off, identify and binding.
 pub(super) fn register_basic(engine: &mut Engine) {
@@ -43,12 +43,7 @@ pub(super) fn register_basic(engine: &mut Engine) {
             })
             .transpose()?
             .unwrap_or_default();
-        let endpoint_id = match args.get("endpoint_id") {
-            None => None,
-            Some(_) => {
-                Some(opt_u8(&args, "endpoint_id").ok_or("ias_zone_alarm: invalid endpoint_id")?)
-            }
-        };
+        let endpoint_id = opt_int(&args, "endpoint_id", "ias_zone_alarm")?;
         extends::ias_zone_alarm(extends::IasZoneArgs {
             zone_type,
             zone_attributes: attrs,
@@ -114,7 +109,9 @@ pub(super) fn register_basic(engine: &mut Engine) {
     engine.register_fn("identify", |m: Map| {
         extends::identify(flag(&m, "is_sleepy", false), endpoint_names(&m))
     });
-    engine.register_fn("bind_cluster", |c: &str| extends::bind_cluster(c));
+    engine.register_fn("bind_cluster", |c: &str| {
+        extends::bind_cluster(c, ClusterSide::Input, None)
+    });
     engine.register_fn("lighting_ballast", extends::lighting_ballast);
     // m.bindCluster({cluster, clusterType, endpointNames}): binds on the named endpoints, else on
     // every endpoint with the cluster on that side
@@ -123,25 +120,16 @@ pub(super) fn register_basic(engine: &mut Engine) {
             .get("cluster")
             .map(ToString::to_string)
             .ok_or("bind_cluster: missing 'cluster'")?;
-        let endpoints = match m.get("endpoint_names") {
-            Some(n) => crate::devices::EndpointSelector::Names(strings(n)),
-            None if m.get("cluster_type").map(ToString::to_string).as_deref() == Some("output") => {
-                crate::devices::EndpointSelector::OutputCluster(cluster.clone())
-            }
-            None => crate::devices::EndpointSelector::InputCluster(cluster.clone()),
+        let side = match m.get("cluster_type").map(ToString::to_string).as_deref() {
+            None | Some("input") => ClusterSide::Input,
+            Some("output") => ClusterSide::Output,
+            Some(t) => return Err(format!("bind_cluster: unknown cluster_type '{t}'").into()),
         };
-        Ok(Extend {
-            configure: vec![crate::devices::Action::ForEachEndpoint {
-                endpoints,
-                actions: vec![crate::devices::Action::Zcl(
-                    crate::devices::ZclAction::Bind {
-                        endpoint: None,
-                        cluster,
-                    },
-                )],
-            }],
-            ..Default::default()
-        })
+        Ok(extends::bind_cluster(
+            &cluster,
+            side,
+            endpoint_names(&m).as_deref(),
+        ))
     });
     // an extend without its fromZigbee converters (herdsman `fzConvert: () => {}`)
     engine.register_fn("without_from_zigbee", |mut e: Extend| {

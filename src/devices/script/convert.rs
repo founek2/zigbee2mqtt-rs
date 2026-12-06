@@ -95,6 +95,23 @@ pub(crate) fn opt_u8(opts: &Map, key: &str) -> Option<u8> {
         .and_then(|v| u8::try_from(v).ok())
 }
 
+/// An optional integer argument of `function`: `None` when missing, an error when it isn't a
+/// `T` (unlike [`opt_u8`] / [`opt_u16`], which ignore invalid values).
+pub(crate) fn opt_int<T: TryFrom<i64>>(
+    m: &Map,
+    key: &str,
+    function: &str,
+) -> RhaiResult<Option<T>> {
+    m.get(key)
+        .map(|v| {
+            v.as_int()
+                .ok()
+                .and_then(|i| T::try_from(i).ok())
+                .ok_or_else(|| format!("{function}: invalid {key} '{v}'").into())
+        })
+        .transpose()
+}
+
 pub(crate) fn opt_endpoint(opts: &Map) -> Option<u8> {
     opt_u8(opts, "endpoint")
 }

@@ -110,15 +110,6 @@ pub fn quirk_checkin_interval(seconds: u64) -> Extend {
     }
 }
 
-/// `setupConfigureForReading(cluster, attributes)`: read them on every endpoint with the input
-/// cluster.
-pub(crate) fn configure_for_reading(cluster: &str, attributes: &[&str]) -> Action {
-    Action::ForEachEndpoint {
-        endpoints: crate::devices::EndpointSelector::InputCluster(cluster.into()),
-        actions: vec![read(cluster, attributes)],
-    }
-}
-
 /// `m.lightingBallast()`
 pub fn lighting_ballast() -> Extend {
     let level = |name: &str, description: &str| {
@@ -140,9 +131,10 @@ pub fn lighting_ballast() -> Extend {
                 "Specifies the maximum light output of the ballast",
             ),
         ],
-        configure: vec![configure_for_reading(
+        configure: vec![super::configure_for_reading(
             "lightingBallastCfg",
             &["minLevel", "maxLevel"],
+            None,
         )],
         ..Default::default()
     }
@@ -196,13 +188,10 @@ pub fn poll_control(
     }
 }
 
-/// `m.bindCluster()`
-pub fn bind_cluster(cluster: &str) -> Extend {
+/// `m.bindCluster({cluster, clusterType, endpointNames})`
+pub fn bind_cluster(cluster: &str, side: ClusterSide, endpoint_names: Option<&[String]>) -> Extend {
     Extend {
-        configure: vec![Action::Zcl(ZclAction::Bind {
-            endpoint: None,
-            cluster: cluster.into(),
-        })],
+        configure: vec![super::configure_for_binding(cluster, side, endpoint_names)],
         ..Default::default()
     }
 }

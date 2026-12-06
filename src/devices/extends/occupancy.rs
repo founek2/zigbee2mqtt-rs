@@ -7,10 +7,8 @@ use serde_json::{Value as Json, json};
 use crate::devices::RespondImpl;
 use crate::devices::converters::{fz, read};
 use crate::devices::exposes::{access, presets};
-use crate::devices::extends::{ReportingConfig, expose_endpoints, setup_reporting};
-use crate::devices::{
-    Action, EndpointSelector, Extend, Fields, GetImpl, Payload, REPORT, Responder, ToZigbee,
-};
+use crate::devices::extends::{ReportingConfig, expose_endpoints};
+use crate::devices::{Action, Extend, Fields, Payload, REPORT, Responder, ToZigbee};
 
 /// What configure does with `occupancy`.
 #[derive(Clone, Copy, Debug)]
@@ -180,13 +178,8 @@ pub fn occupancy(
             actions
         })),
     }];
-    let to_zigbee = vec![ToZigbee {
-        keys: vec!["occupancy".into()],
-        get: Some(GetImpl::Native(Arc::new(|_, _| {
-            Ok(vec![read("msOccupancySensing", &["occupancy"])])
-        }))),
-        ..Default::default()
-    }];
+    let to_zigbee =
+        vec![ToZigbee::new(["occupancy"]).get_actions(vec![read(CLUSTER, &["occupancy"])])];
     let mut ext = Extend {
         exposes,
         from_zigbee,
@@ -194,10 +187,7 @@ pub fn occupancy(
         responders,
         ..Default::default()
     };
-    let endpoints = || match &endpoint_names {
-        Some(names) => EndpointSelector::Names(names.clone()),
-        None => EndpointSelector::InputCluster(CLUSTER.into()),
-    };
+    let names = endpoint_names.as_deref();
     let mut reads = vec![];
     for (settings, attribute) in pir_settings(pir_config, endpoint_names.as_ref()) {
         ext.exposes.extend(settings.exposes);
@@ -205,26 +195,23 @@ pub fn occupancy(
         ext.to_zigbee.extend(settings.to_zigbee);
         reads.push(attribute);
     }
-    // setupConfigureForReading
     if !reads.is_empty() {
-        ext.configure.push(Action::ForEachEndpoint {
-            endpoints: endpoints(),
-            actions: vec![read(CLUSTER, &reads)],
-        });
+        ext.configure
+            .push(super::configure_for_reading(CLUSTER, &reads, names));
     }
-    // setupConfigureForReporting: reporting + read, or only the read (access STATE_GET)
-    let actions = match reporting {
-        OccupancyReporting::Off => vec![],
-        OccupancyReporting::Report(cfg) => setup_reporting(CLUSTER, "occupancy", cfg, true),
-        OccupancyReporting::ReadOnly => {
-            vec![Action::Optional(Box::new(read(CLUSTER, &["occupancy"])))]
-        }
+    let config = match reporting {
+        OccupancyReporting::Off => None,
+        OccupancyReporting::ReadOnly => Some(None),
+        OccupancyReporting::Report(cfg) => Some(Some(cfg)),
     };
-    if !actions.is_empty() {
-        ext.configure.push(Action::ForEachEndpoint {
-            endpoints: endpoints(),
-            actions,
-        });
+    if let Some(config) = config {
+        ext.configure.extend(super::configure_for_reporting(
+            CLUSTER,
+            "occupancy",
+            config,
+            access::STATE_GET,
+            names,
+        ));
     }
     ext
 }

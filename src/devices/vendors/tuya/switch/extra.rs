@@ -66,7 +66,7 @@ pub(super) fn power_on_behavior3(o: &OnOffOptions, p: &mut Parts) {
 
 /// `switchTypeCurtain`
 pub(super) fn switch_type_curtain(p: &mut Parts) {
-    const TYPES: &[(u64, &str)] = &[
+    const TYPES: &[(i64, &str)] = &[
         (0, "flip-switch"),
         (1, "sync-switch"),
         (2, "button-switch"),

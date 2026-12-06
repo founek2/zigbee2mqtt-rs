@@ -151,14 +151,8 @@ pub(crate) fn determine_endpoint(set: &SetMeta, cluster: u16) -> Option<u8> {
 
 /// A getter reading `attributes` of `cluster` from the entity for `key` (`tz.metering_power`,
 /// `tz.battery_percentage_remaining`, ...).
-pub fn tz_read(key: &str, cluster: &'static str, attributes: &'static [&'static str]) -> ToZigbee {
-    ToZigbee {
-        keys: vec![key.into()],
-        get: Some(GetImpl::Native(Arc::new(move |_, _| {
-            Ok(vec![read(cluster, attributes)])
-        }))),
-        ..Default::default()
-    }
+pub fn tz_read(key: &str, cluster: &str, attributes: &[&str]) -> ToZigbee {
+    ToZigbee::new([key]).get_actions(vec![read(cluster, attributes)])
 }
 
 /// `tz.electrical_measurement_power` (get only): `activePower`.

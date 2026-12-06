@@ -8,7 +8,7 @@ use serde_json::Value as Json;
 use crate::devices::converters::{electrical_measurement, fz_electrical_measurement, read};
 use crate::devices::exposes::presets;
 use crate::devices::{
-    Action, DeviceCondition, Extend, Fields, FromZigbee, FzImpl, Meta, Payload, PayloadExt, Poll,
+    Action, DeviceCondition, Extend, Fields, FromZigbee, Meta, Payload, PayloadExt, Poll,
     RespondImpl, Responder, ZclMessage,
 };
 
@@ -84,22 +84,19 @@ const ELECTRICAL_MEASUREMENT: u16 = 0x0b04;
 /// timers.
 pub fn fz_ts011f_electrical_measurement() -> (FromZigbee, Responder) {
     let base = fz_electrical_measurement();
-    let fz = FromZigbee {
-        convert: FzImpl::Native(Arc::new(|msg, meta| {
-            let mut result = electrical_measurement(msg, meta).unwrap_or_default();
-            for (key, _) in DELAYED {
-                if result.get(key).and_then(Json::as_f64) == Some(0.0) {
-                    result.remove(key);
-                }
+    let fz = base.clone().with_convert(|msg, meta| {
+        let mut result = electrical_measurement(msg, meta).unwrap_or_default();
+        for (key, _) in DELAYED {
+            if result.get(key).and_then(Json::as_f64) == Some(0.0) {
+                result.remove(key);
             }
-            // the device takes long to report power 0; when off it can be assumed
-            if meta.state.get_str("state") == Some("OFF") {
-                result.set("power", 0);
-            }
-            (!result.is_empty()).then_some(result)
-        })),
-        ..base.clone()
-    };
+        }
+        // the device takes long to report power 0; when off it can be assumed
+        if meta.state.get_str("state") == Some("OFF") {
+            result.set("power", 0);
+        }
+        (!result.is_empty()).then_some(result)
+    });
     let responder = Responder {
         cluster: base.cluster,
         types: base.types,

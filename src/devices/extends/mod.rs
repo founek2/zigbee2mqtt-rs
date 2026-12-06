@@ -11,6 +11,7 @@ mod ias;
 mod measurement;
 mod metering;
 mod occupancy;
+mod setup;
 mod thermostat;
 mod warning;
 
@@ -42,48 +43,12 @@ pub use thermostat::{
 };
 pub use warning::{ias_warning, tz_warning};
 
-use crate::devices::converters::read;
+pub(crate) use setup::{
+    configure_for_binding, configure_for_reading, configure_for_reporting, setup_attributes,
+    setup_reporting,
+};
+
 use crate::devices::exposes::Expose;
-use crate::devices::{Action, ZclAction};
-
-/// `setupAttributes` of one attribute: bind, configure its reporting, read it when
-/// `read_after` (a read failure is ignored).
-pub(crate) fn setup_reporting(
-    cluster: &str,
-    attribute: &str,
-    cfg: ReportingConfig,
-    read_after: bool,
-) -> Vec<Action> {
-    setup_attributes(cluster, &[(attribute, cfg)], read_after)
-}
-
-/// `setupAttributes(endpoint, ..)`: bind, configure reporting of `attributes`, read them when
-/// `read_after` (a read failure is ignored); the requests go to the endpoint the caller selects.
-pub(crate) fn setup_attributes(
-    cluster: &str,
-    attributes: &[(&str, ReportingConfig)],
-    read_after: bool,
-) -> Vec<Action> {
-    let mut actions = vec![Action::Zcl(ZclAction::Bind {
-        endpoint: None,
-        cluster: cluster.into(),
-    })];
-    actions.extend(attributes.iter().map(|(attribute, cfg)| {
-        Action::Zcl(ZclAction::ConfigureReporting {
-            endpoint: None,
-            cluster: cluster.into(),
-            attribute: (*attribute).into(),
-            min: cfg.min,
-            max: cfg.max,
-            change: crate::devices::number_json(cfg.change),
-        })
-    }));
-    if read_after {
-        let names: Vec<&str> = attributes.iter().map(|(a, _)| *a).collect();
-        actions.push(Action::Optional(Box::new(read(cluster, &names))));
-    }
-    actions
-}
 
 #[derive(Clone, Copy, Debug)]
 pub struct ReportingConfig {

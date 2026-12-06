@@ -335,7 +335,7 @@ pub fn fz_binary_input_moving() -> FromZigbee {
 
 /// `fzLegrand.scenes`: scene recalls of the wireless scene switches, by group ID.
 pub fn fz_scenes() -> FromZigbee {
-    const SCENES: [(u64, &str); 7] = [
+    const SCENES: [(i64, &str); 7] = [
         (65527, "enter"),
         (65526, "leave"),
         (65524, "sleep"),
@@ -349,11 +349,11 @@ pub fn fz_scenes() -> FromZigbee {
         [MessageType::command("recall")],
         vec![],
         Arc::new(|msg, _| {
-            let group = msg.data.get("groupid").and_then(Json::as_u64);
-            let action = SCENES
-                .iter()
-                .find(|(id, _)| Some(*id) == group)
-                .map_or("default", |(_, name)| name);
+            let action = msg
+                .data
+                .get("groupid")
+                .and_then(|g| get_from_lookup(g, &SCENES).ok())
+                .map_or("default", |name| name);
             Some(payload("action", json!(action)))
         }),
     )

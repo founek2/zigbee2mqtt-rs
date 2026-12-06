@@ -7,34 +7,23 @@ use serde_json::{Map, Value as Json, json};
 use super::color::{cached_color_temp_range, map_number_range};
 use super::color_state::ColorState;
 use crate::devices::REPORT;
-use crate::devices::exposes::{Expose, presets};
-use crate::devices::{FromZigbee, FzImpl, Meta, Payload, PayloadExt, number_json};
-
-pub(crate) fn fz_native(
-    cluster: &str,
-    f: impl Fn(&crate::devices::ZclMessage, &Meta) -> Option<Payload> + Send + Sync + 'static,
-    options: Vec<Expose>,
-) -> FromZigbee {
-    FromZigbee {
-        cluster: cluster.into(),
-        types: REPORT.to_vec(),
-        options,
-        convert: FzImpl::Native(Arc::new(f)),
-    }
-}
+use crate::devices::converters::fz;
+use crate::devices::exposes::presets;
+use crate::devices::{FromZigbee, Payload, PayloadExt, number_json};
 
 /// `fz.brightness`
 pub(crate) fn fz_brightness() -> FromZigbee {
-    fz_native(
+    fz(
         "genLevelCtrl",
-        |msg, meta| {
+        REPORT,
+        vec![],
+        Arc::new(|msg, meta| {
             let v = msg.data.get("currentLevel")?;
             Some(Payload::from_iter([(
                 meta.postfix("brightness", msg),
                 v.clone(),
             )]))
-        },
-        vec![],
+        }),
     )
 }
 
@@ -44,9 +33,11 @@ pub(crate) fn fz_brightness() -> FromZigbee {
     reason = "float to integer conversion of converter math, saturating like JavaScript numbers"
 )]
 pub(crate) fn fz_color_colortemp() -> FromZigbee {
-    fz_native(
+    fz(
         "lightingColorCtrl",
-        |msg, meta| {
+        REPORT,
+        vec![presets::color_sync()],
+        Arc::new(|msg, meta| {
             let d = &msg.data;
             let n = |k: &str| d.get(k).and_then(Json::as_f64);
             let mut result = Payload::new();
@@ -121,7 +112,6 @@ pub(crate) fn fz_color_colortemp() -> FromZigbee {
             );
             result.extend(synced);
             Some(result)
-        },
-        vec![presets::color_sync()],
+        }),
     )
 }

@@ -45,11 +45,6 @@ pub fn cover_cluster() -> CustomCluster {
     )
 }
 
-fn lookup_name(v: &Json, names: &[(u64, &'static str)]) -> Option<Json> {
-    let v = v.as_u64()?;
-    names.iter().find(|(k, _)| *k == v).map(|(_, n)| json!(n))
-}
-
 /// `tuya.fz.cover_options`: moving state, calibration, motor reversal, calibration time
 /// (per endpoint for the two endpoint modules).
 pub fn fz_cover_options() -> FromZigbee {
@@ -67,14 +62,26 @@ pub fn fz_cover_options() -> FromZigbee {
             if let Some(v) = d.get("tuyaMovingState") {
                 put(
                     "moving",
-                    lookup_name(v, &[(0, "UP"), (1, "STOP"), (2, "DOWN")]),
+                    get_from_lookup(v, &[(0, "UP"), (1, "STOP"), (2, "DOWN")])
+                        .ok()
+                        .map(|n| json!(n)),
                 );
             }
             if let Some(v) = d.get("tuyaCalibration") {
-                put("calibration", lookup_name(v, &[(0, "ON"), (1, "OFF")]));
+                put(
+                    "calibration",
+                    get_from_lookup(v, &[(0, "ON"), (1, "OFF")])
+                        .ok()
+                        .map(|n| json!(n)),
+                );
             }
             if let Some(v) = d.get("tuyaMotorReversal") {
-                put("motor_reversal", lookup_name(v, &[(0, "OFF"), (1, "ON")]));
+                put(
+                    "motor_reversal",
+                    get_from_lookup(v, &[(0, "OFF"), (1, "ON")])
+                        .ok()
+                        .map(|n| json!(n)),
+                );
             }
             if let Some(v) = d.get_f64("moesCalibrationTime") {
                 let two_endpoints = matches!(
@@ -110,10 +117,11 @@ pub fn fz_cover_options_2() -> FromZigbee {
                     number_json(v / 100.0),
                 );
             }
-            if let Some(v) = d
-                .get("tuyaMotorReversal")
-                .and_then(|v| lookup_name(v, &[(0, "OFF"), (1, "ON")]))
-            {
+            if let Some(v) = d.get("tuyaMotorReversal").and_then(|v| {
+                get_from_lookup(v, &[(0, "OFF"), (1, "ON")])
+                    .ok()
+                    .map(|n| json!(n))
+            }) {
                 p.insert(meta.postfix("motor_reversal", msg), v);
             }
             Some(p)
@@ -299,49 +307,46 @@ fn is_stale_model(dev: &DeviceRecord) -> bool {
 /// STOP report repeating the start position is corrected to the position reported while moving
 /// (the device is told the corrected position by [`ts130f_correction_responder`]).
 pub fn fz_ts130f_cover_position(cm: CoverMeta) -> FromZigbee {
-    FromZigbee {
-        convert: crate::devices::FzImpl::Native(Arc::new(move |msg, meta| {
-            let mut result = cover_position_tilt(cm, msg, meta)?;
-            let property = meta.postfix("position", msg);
-            let position = result.get(&property).and_then(Json::as_f64);
-            let moving = msg.data.get_u64("tuyaMovingState");
-            let (Some(position), Some(moving)) = (position, moving) else {
-                return Some(result);
-            };
-            if !is_stale_model(meta.device) {
-                return Some(result);
-            }
-            let ep = msg.endpoint;
-            let current = meta.state.get(&property).and_then(Json::as_f64);
-            let raw = msg.data.get("currentPositionLiftPercentage").cloned();
-            let corrected = with_state(meta, |s| {
-                if moving != 1 {
-                    let moved = s.moves.entry(ep).or_default();
-                    if moved.target.is_none() || Some(position) == moved.target {
-                        moved.start = moved.start.or(current);
-                        moved.position = Some(position);
-                        moved.raw = raw;
-                    }
-                    return None;
+    fz_cover_position_tilt(cm).with_convert(move |msg, meta| {
+        let mut result = cover_position_tilt(cm, msg, meta)?;
+        let property = meta.postfix("position", msg);
+        let position = result.get(&property).and_then(Json::as_f64);
+        let moving = msg.data.get_u64("tuyaMovingState");
+        let (Some(position), Some(moving)) = (position, moving) else {
+            return Some(result);
+        };
+        if !is_stale_model(meta.device) {
+            return Some(result);
+        }
+        let ep = msg.endpoint;
+        let current = meta.state.get(&property).and_then(Json::as_f64);
+        let raw = msg.data.get("currentPositionLiftPercentage").cloned();
+        let corrected = with_state(meta, |s| {
+            if moving != 1 {
+                let moved = s.moves.entry(ep).or_default();
+                if moved.target.is_none() || Some(position) == moved.target {
+                    moved.start = moved.start.or(current);
+                    moved.position = Some(position);
+                    moved.raw = raw;
                 }
-                let moved = s.moves.remove(&ep)?;
-                let (to, raw) = (moved.position?, moved.raw.filter(Json::is_number)?);
-                if Some(position) == moved.start && position != to {
-                    s.corrections.insert(ep, raw);
-                    return Some(to);
-                }
-                None
-            });
-            if let Some(to) = corrected {
-                tracing::debug!("Correcting stale position {position} to {to}");
-                result.insert(property, number_json(to));
-                let state = OpenClose::closed(to == 0.0);
-                result.insert(meta.postfix("state", msg), state.into());
+                return None;
             }
-            Some(result)
-        })),
-        ..fz_cover_position_tilt(cm)
-    }
+            let moved = s.moves.remove(&ep)?;
+            let (to, raw) = (moved.position?, moved.raw.filter(Json::is_number)?);
+            if Some(position) == moved.start && position != to {
+                s.corrections.insert(ep, raw);
+                return Some(to);
+            }
+            None
+        });
+        if let Some(to) = corrected {
+            tracing::debug!("Correcting stale position {position} to {to}");
+            result.insert(property, number_json(to));
+            let state = OpenClose::closed(to == 0.0);
+            result.insert(meta.postfix("state", msg), state.into());
+        }
+        Some(result)
+    })
 }
 
 /// Writes the corrected position back to the device: it keeps reporting the stale one otherwise.

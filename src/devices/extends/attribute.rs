@@ -74,19 +74,11 @@ impl AttributeArgs {
                 }
             })
             .collect();
-        let configure = self.configure();
         Extend {
             exposes,
             from_zigbee,
             to_zigbee,
-            configure: if configure.is_empty() {
-                vec![]
-            } else {
-                vec![Action::ForEachEndpoint {
-                    endpoints: crate::devices::EndpointSelector::Names(names),
-                    actions: configure,
-                }]
-            },
+            configure: self.configure(),
             ..Default::default()
         }
     }
@@ -123,22 +115,17 @@ impl AttributeArgs {
         )
     }
 
-    /// `setupConfigureForReporting`: bind + configure reporting when a reporting config is
-    /// given, read when the expose is gettable (read failures are ignored).
+    /// `setupConfigureForReporting(cluster, attribute, {config, access, endpointNames})`
     fn configure(&self) -> Vec<Action> {
-        let mut v = vec![];
-        if let Some(cfg) = self.reporting {
-            v.extend(super::setup_reporting(
-                &self.cluster,
-                &self.attribute,
-                cfg,
-                false,
-            ));
-        }
-        if self.access & access::GET != 0 {
-            v.push(Action::Optional(Box::new(self.read())));
-        }
-        v
+        super::configure_for_reporting(
+            &self.cluster,
+            &self.attribute,
+            self.reporting,
+            self.access,
+            self.endpoint_names.as_deref(),
+        )
+        .into_iter()
+        .collect()
     }
 
     fn get(&self) -> Option<GetImpl> {

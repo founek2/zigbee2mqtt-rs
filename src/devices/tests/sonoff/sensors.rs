@@ -180,12 +180,16 @@ fn snzb02ld_custom_cluster_numeric_and_enum() {
         )
         .is_err()
     );
-    assert!(def.configure.contains(&Action::Zcl(ZclAction::Bind {
-        endpoint: None,
-        cluster: "genPollCtrl".into()
-    })));
-    let reports: Vec<_> = def
-        .configure
+    // m.bindCluster({cluster: "genPollCtrl", clusterType: "input"}): every endpoint with it
+    assert!(def.configure.contains(&Action::ForEachEndpoint {
+        endpoints: EndpointSelector::InputCluster("genPollCtrl".into()),
+        actions: vec![Action::Zcl(ZclAction::Bind {
+            endpoint: None,
+            cluster: "genPollCtrl".into()
+        })],
+    }));
+    let configure = flat_configure(&def);
+    let reports: Vec<_> = configure
         .iter()
         .filter_map(|a| match a {
             Action::Zcl(ZclAction::ConfigureReporting {

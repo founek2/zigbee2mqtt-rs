@@ -3,11 +3,11 @@
 
 use std::sync::Arc;
 
-use serde_json::{Value as Json, json};
+use serde_json::json;
 
-use super::key_of;
+use super::{Publish, cluster_attribute};
 use crate::devices::converters::{fz, read};
-use crate::devices::utils::{assert_string, get_from_lookup};
+use crate::devices::utils::{assert_string, get_from_lookup, get_key};
 use crate::devices::{
     Action, FromZigbee, Payload, PayloadExt, REPORT, SetResult, ToZigbee, ZclAction,
 };
@@ -17,7 +17,7 @@ const USER_INTERFACE: &str = "hvacUserInterfaceCfg";
 const FAN: &str = "hvacFanCtrl";
 
 /// `constants.keypadLockoutMode`
-const KEYPAD_LOCKOUT: &[(u64, &str)] = &[
+const KEYPAD_LOCKOUT: &[(i64, &str)] = &[
     (0, "unlock"),
     (1, "lock1"),
     (2, "lock2"),
@@ -26,7 +26,7 @@ const KEYPAD_LOCKOUT: &[(u64, &str)] = &[
     (5, "lock5"),
 ];
 /// `constants.temperatureDisplayMode`
-const TEMPERATURE_DISPLAY: &[(u64, &str)] = &[(0, "celsius"), (1, "fahrenheit")];
+const TEMPERATURE_DISPLAY: &[(i64, &str)] = &[(0, "celsius"), (1, "fahrenheit")];
 /// `constants.fanMode`
 const FAN_MODES: [(&str, u64); 7] = [
     ("off", 0),
@@ -38,13 +38,6 @@ const FAN_MODES: [(&str, u64); 7] = [
     ("smart", 6),
 ];
 
-/// The name of `v` in `table`, else the value as it is.
-fn name_or_value(v: &Json, table: &[(u64, &str)]) -> Json {
-    v.as_u64()
-        .and_then(|v| table.iter().find(|(k, _)| *k == v))
-        .map_or_else(|| v.clone(), |(_, n)| json!(n))
-}
-
 /// `fz.hvac_user_interface`
 pub fn fz_hvac_user_interface() -> FromZigbee {
     fz(
@@ -54,12 +47,16 @@ pub fn fz_hvac_user_interface() -> FromZigbee {
         Arc::new(|msg, _| {
             let mut result = Payload::new();
             if let Some(v) = msg.data.get("keypadLockout") {
-                result.set("keypad_lockout", name_or_value(v, KEYPAD_LOCKOUT));
+                result.set(
+                    "keypad_lockout",
+                    get_from_lookup(v, KEYPAD_LOCKOUT).map_or_else(|_| v.clone(), |n| json!(n)),
+                );
             }
             if let Some(v) = msg.data.get("tempDisplayMode") {
                 result.set(
                     "temperature_display_mode",
-                    name_or_value(v, TEMPERATURE_DISPLAY),
+                    get_from_lookup(v, TEMPERATURE_DISPLAY)
+                        .map_or_else(|_| v.clone(), |n| json!(n)),
                 );
             }
             Some(result)
@@ -72,20 +69,15 @@ pub fn fz_hvac_user_interface() -> FromZigbee {
 fn user_interface(
     key: &'static str,
     attribute: &'static str,
-    table: &'static [(u64, &str)],
+    table: &'static [(i64, &str)],
 ) -> ToZigbee {
-    ToZigbee::new([key])
-        .on_set(move |key, value, _| {
-            let v = key_of(table, value).map_or_else(|| value.clone(), |k| json!(k));
-            Ok(SetResult {
-                actions: vec![Action::Zcl(ZclAction::write(
-                    USER_INTERFACE,
-                    vec![(attribute.into(), None, v)],
-                ))],
-                state: Payload::from_iter([(key.to_string(), value.clone())]),
-            })
-        })
-        .get_actions(vec![read(USER_INTERFACE, &[attribute])])
+    cluster_attribute(
+        USER_INTERFACE,
+        (key, attribute),
+        vec![],
+        Publish::Value,
+        move |value, _| Ok(get_key(table, value).map_or_else(|| value.clone(), |k| json!(k))),
+    )
 }
 
 /// `tz.thermostat_keypad_lockout`

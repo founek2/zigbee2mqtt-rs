@@ -6,13 +6,13 @@ use std::sync::Arc;
 use anyhow::Result;
 use serde_json::{Value as Json, json};
 
-use super::{ReportingConfig, expose_endpoints, setup_reporting};
+use super::{ReportingConfig, expose_endpoints};
 use crate::devices::converters::{cluster_command, fz, read};
-use crate::devices::exposes::{Expose, presets};
+use crate::devices::exposes::{Expose, access, presets};
 use crate::devices::utils::{assert_number, assert_string, lookup_error};
 use crate::devices::{
-    Action, EndpointSelector, Extend, Fields, FromZigbee, GetImpl, Meta, Payload, REPORT, SetImpl,
-    SetResult, ToZigbee, ZclAction, ZclMessage,
+    Action, Extend, Fields, FromZigbee, GetImpl, Meta, Payload, REPORT, SetImpl, SetResult,
+    ToZigbee, ZclAction, ZclMessage,
 };
 use crate::js;
 use crate::protocol::zcl::specific::closures_window_covering;
@@ -250,10 +250,13 @@ pub fn window_covering(args: &WindowCoveringArgs) -> Extend {
             (tilt, "currentPositionTiltPercentage"),
         ] {
             if on {
-                configure.push(Action::ForEachEndpoint {
-                    endpoints: EndpointSelector::InputCluster("closuresWindowCovering".into()),
-                    actions: setup_reporting("closuresWindowCovering", attribute, reporting, true),
-                });
+                configure.extend(super::configure_for_reporting(
+                    "closuresWindowCovering",
+                    attribute,
+                    Some(reporting),
+                    access::STATE_GET,
+                    None,
+                ));
             }
         }
     }

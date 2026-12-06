@@ -55,7 +55,7 @@ pub(in crate::devices::vendors::tuya) fn fz_lookup(
     cluster: &str,
     attribute: &'static str,
     property: &'static str,
-    values: &'static [(u64, &'static str)],
+    values: &'static [(i64, &'static str)],
     postfix: bool,
 ) -> FromZigbee {
     fz(
@@ -63,8 +63,7 @@ pub(in crate::devices::vendors::tuya) fn fz_lookup(
         REPORT,
         vec![],
         Arc::new(move |msg, meta| {
-            let v = msg.data.get(attribute)?.as_u64()?;
-            let name = values.iter().find(|(k, _)| *k == v)?.1;
+            let name = get_from_lookup(msg.data.get(attribute)?, values).ok()?;
             let key = if postfix {
                 meta.postfix(property, msg)
             } else {

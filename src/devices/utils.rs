@@ -98,6 +98,13 @@ pub fn get_from_lookup_by_value<'a, K>(value: &Json, lookup: &'a [(K, Json)]) ->
         .map(|(k, _)| k)
 }
 
+/// `utils.getKey(object, value)` of a table of names: the first key (integer keys ascending, as
+/// the table is written) whose name is `=== value` (`None` where herdsman returns the fallback).
+pub fn get_key<'a, K>(lookup: &'a [(K, &str)], value: &Json) -> Option<&'a K> {
+    let value = value.as_str()?;
+    lookup.iter().find(|(_, n)| *n == value).map(|(k, _)| k)
+}
+
 /// A lookup table with string keys and number values (`{off: 0, on: 1}`).
 pub fn table(pairs: &[(&str, i64)]) -> Vec<(String, Json)> {
     pairs
@@ -242,6 +249,17 @@ pub fn to_camel_case(key: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `utils.getKey(object, value)`: the key of a `===` value, `undefined` (`None`) otherwise.
+    #[test]
+    fn get_key_like_herdsman() {
+        let modes: &[(i64, &str)] = &[(0, "setpoint"), (1, "schedule"), (3, "eco")];
+        assert_eq!(get_key(modes, &json!("eco")), Some(&3));
+        assert_eq!(get_key(modes, &json!("ECO")), None);
+        assert_eq!(get_key(modes, &json!(3)), None);
+        // getFromLookup finds the name of a number key by its string form
+        assert_eq!(get_from_lookup(&json!(3), modes).unwrap(), &"eco");
+    }
 
     /// Values from herdsman-converters' `calibrateAndPrecisionRoundOptions` (utils.ts).
     #[test]
