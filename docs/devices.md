@@ -418,7 +418,17 @@ hardware verification per model): edit that file and run
 | Dawon DNS [PM-S350-ZB](https://www.zigbee2mqtt.io/devices/PM-S350-ZB.html) — IOT smart switch 3 gang without neutral wire | ✅ | no | 2026-11-30 |
 | Dawon DNS [TH-110-ZB](https://www.zigbee2mqtt.io/devices/TH-110-ZB.html) — IoT SMART temperature and humidity sensor | ✅ | no | 2026-11-30 |
 | Develco [Co019](https://www.zigbee2mqtt.io/devices/Co019.html) — Smart relay 16A | ✅ | no | 2026-11-30 |
+| Develco [FLSZB-110](https://www.zigbee2mqtt.io/devices/FLSZB-110.html) — Flood alarm device  | ✅ | no | 2026-12-06 |
+| Develco [HESZB-120](https://www.zigbee2mqtt.io/devices/HESZB-120.html) — Fire detector with siren | ✅ | no | 2026-12-06 |
+| Develco [HMSZB-110](https://www.zigbee2mqtt.io/devices/HMSZB-110.html) — Temperature & humidity sensor | ✅ | no | 2026-12-06 |
 | Develco [MOSZB-130](https://www.zigbee2mqtt.io/devices/MOSZB-130.html) — Motion sensor | ✅ | no | 2026-11-30 |
+| Develco [MOSZB-141](https://www.zigbee2mqtt.io/devices/MOSZB-141.html) — Motion sensor | ✅ | no | 2026-12-06 |
+| Develco [SMSZB-120](https://www.zigbee2mqtt.io/devices/SMSZB-120.html) — Smoke detector with siren | ✅ | no | 2026-12-06 |
+| Develco [WISZB-120](https://www.zigbee2mqtt.io/devices/WISZB-120.html) — Window sensor | ✅ | no | 2026-12-06 |
+| Develco [WISZB-121](https://www.zigbee2mqtt.io/devices/WISZB-121.html) — Window sensor | ✅ | no | 2026-12-06 |
+| Develco [WISZB-134](https://www.zigbee2mqtt.io/devices/WISZB-134.html) — Window/door sensor | ✅ | no | 2026-12-06 |
+| Develco [WISZB-137](https://www.zigbee2mqtt.io/devices/WISZB-137.html) — Vibration sensor | ✅ | no | 2026-12-06 |
+| Develco [WISZB-138](https://www.zigbee2mqtt.io/devices/WISZB-138.html) — Window sensor | ✅ | no | 2026-12-06 |
 | Digi [XBee](https://www.zigbee2mqtt.io/devices/XBee.html) — Router | ✅ | no | 2026-12-04 |
 | DIRECTSIGNS [DS-Z-001DE](https://www.zigbee2mqtt.io/devices/DS-Z-001DE.html) — RGB + CCT LED Controller | ✅ | no | 2026-11-30 |
 | DIYRuZ [DIYRuZ_R4_5](https://www.zigbee2mqtt.io/devices/DIYRuZ_R4_5.html) — DiY 4 Relays + 4 switches + 1 buzzer | ✅ | no | 2026-11-30 |
@@ -658,6 +668,7 @@ hardware verification per model): edit that file and run
 | Feibit [TZSW22FW-L4](https://www.zigbee2mqtt.io/devices/TZSW22FW-L4.html) — Smart light switch - 2 gang | ✅ | no | 2026-11-30 |
 | FrankEver [FK-BV05](https://www.zigbee2mqtt.io/devices/FK-BV05.html) — Zigbee smart water valve with flow meter and temperature sensor | ✅ | no | 2026-11-30 |
 | FrankEver [FK_V02](https://www.zigbee2mqtt.io/devices/FK_V02.html) — Zigbee smart water valve | ✅ | no | 2026-11-30 |
+| Frient [EMIZB-141](https://www.zigbee2mqtt.io/devices/EMIZB-141.html) — Electricity meter interface 2 LED | ✅ | no | 2026-12-06 |
 | Frient [SIRZB-112](https://www.zigbee2mqtt.io/devices/SIRZB-112.html) — Customizable siren | ✅ | no | 2026-12-06 |
 | Frient [SMRZB-153](https://www.zigbee2mqtt.io/devices/SMRZB-153.html) — Smart Cable - Power switch with power measurement | ✅ | no | 2026-11-30 |
 | Frient [SMRZB-342](https://www.zigbee2mqtt.io/devices/SMRZB-342.html) — Smart DIN Relay 2 | ✅ | no | 2026-11-30 |

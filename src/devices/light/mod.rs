@@ -28,10 +28,7 @@ use crate::devices::converters::{
 };
 use crate::devices::exposes::{Expose, presets};
 use crate::devices::extends::{ReportingConfig, expose_endpoints, set_power_source_when_unknown};
-use crate::devices::{
-    Action, DeviceCondition, EndpointSelector, Extend, Fields, Meta, SetMeta, ZclAction,
-    number_json,
-};
+use crate::devices::{Action, DeviceCondition, EndpointSelector, Extend, Fields, Meta, SetMeta};
 use crate::protocol::zcl::specific::{ClusterCommand, WithOptions, gen_level_ctrl};
 use fz::{fz_brightness, fz_color_colortemp};
 use tz::{
@@ -265,28 +262,11 @@ fn setup_attributes(cluster: &str, attributes: &[(&str, u16)]) -> Action {
     setup_reporting_of(cluster, &reporting)
 }
 
-/// `setupAttributes`: bind, configure reporting of `attributes`, read them (per endpoint).
+/// `setupAttributes(device, ..)` on every endpoint with the cluster.
 fn setup_reporting_of(cluster: &str, attributes: &[(&str, ReportingConfig)]) -> Action {
-    let report = |attribute: &str, cfg: &ReportingConfig| {
-        Action::Zcl(ZclAction::ConfigureReporting {
-            endpoint: None,
-            cluster: cluster.into(),
-            attribute: attribute.into(),
-            min: cfg.min,
-            max: cfg.max,
-            change: number_json(cfg.change),
-        })
-    };
-    let mut actions = vec![Action::Zcl(ZclAction::Bind {
-        endpoint: None,
-        cluster: cluster.into(),
-    })];
-    actions.extend(attributes.iter().map(|(a, cfg)| report(a, cfg)));
-    let names: Vec<&str> = attributes.iter().map(|(a, _)| *a).collect();
-    actions.push(Action::Optional(Box::new(read(cluster, &names))));
     Action::ForEachEndpoint {
         endpoints: EndpointSelector::InputCluster(cluster.into()),
-        actions,
+        actions: crate::devices::extends::setup_attributes(cluster, attributes),
     }
 }
 

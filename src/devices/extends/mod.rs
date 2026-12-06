@@ -72,6 +72,31 @@ pub(crate) fn setup_reporting(
     v
 }
 
+/// `setupAttributes(endpoint, ..)`: bind, configure reporting of `attributes`, read them (a read
+/// failure is ignored); the requests go to the endpoint the caller selects.
+pub(crate) fn setup_attributes(
+    cluster: &str,
+    attributes: &[(&str, ReportingConfig)],
+) -> Vec<Action> {
+    let mut actions = vec![Action::Zcl(ZclAction::Bind {
+        endpoint: None,
+        cluster: cluster.into(),
+    })];
+    actions.extend(attributes.iter().map(|(attribute, cfg)| {
+        Action::Zcl(ZclAction::ConfigureReporting {
+            endpoint: None,
+            cluster: cluster.into(),
+            attribute: (*attribute).into(),
+            min: cfg.min,
+            max: cfg.max,
+            change: crate::devices::number_json(cfg.change),
+        })
+    }));
+    let names: Vec<&str> = attributes.iter().map(|(a, _)| *a).collect();
+    actions.push(Action::Optional(Box::new(read(cluster, &names))));
+    actions
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct ReportingConfig {
     pub min: u16,

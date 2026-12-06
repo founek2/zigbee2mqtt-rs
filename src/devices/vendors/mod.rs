@@ -1,5 +1,6 @@
 //! Vendor specific converters and extends (herdsman-converters `lib/<vendor>.ts`).
 
+pub mod develco;
 pub mod gledopto;
 pub mod ikea;
 pub mod ledvance;

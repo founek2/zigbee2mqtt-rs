@@ -165,6 +165,8 @@ impl Controller {
         };
         Ok(match selector {
             EndpointSelector::InputCluster(c) => with_cluster(c, true)?,
+            EndpointSelector::FirstInputCluster(c) => with_cluster(c, true)
+                .map_or_else(|_| vec![], |eps| eps.into_iter().take(1).collect()),
             EndpointSelector::OutputCluster(c) => with_cluster(c, false)?,
             EndpointSelector::Names(names) => {
                 let ids: Vec<u8> = names

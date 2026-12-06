@@ -270,6 +270,9 @@ pub enum EndpointSelector {
     InputCluster(String),
     /// `getEndpointsWithCluster(device, cluster, "output")`
     OutputCluster(String),
+    /// The first endpoint with the input cluster, none when there is none (herdsman loops over
+    /// `device.endpoints` with `supportsInputCluster(..)` and `break`)
+    FirstInputCluster(String),
     /// The device's endpoints among the named ones (`endpointNames` of `setupConfigureFor*`).
     Names(Vec<String>),
     /// The device's endpoints among these IDs (`device.getEndpoint(id)` when it exists).

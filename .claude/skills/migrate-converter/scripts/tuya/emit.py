@@ -779,9 +779,29 @@ def wrapped_light(e):
 VENDOR_EXTENDS = {
     "sunricher.externalSwitchType": "sunricher::external_switch_type()",
     "sunricher.minimumPWM": "sunricher::minimum_pwm()",
+    "develco.addCustomClusterManuSpecificDevelcoGenBasic": "develco::gen_basic_cluster()",
+    "develco.addCustomClusterManuSpecificDevelcoIasZone": "develco::ias_zone_cluster()",
+    "develco.addCustomClusterManuSpecificDevelcoAirQuality": "develco::air_quality_cluster()",
+    "develco.addCustomDevelcoSeMeteringCluster": "develco::se_metering_cluster()",
+    "develco.readGenBasicPrimaryVersions": "develco::read_gen_basic_primary_versions()",
+    "develco.faultStatus": "develco::fault_status()",
+    "develco.batteryLowAA": "develco::battery_low_aa()",
     # lib/adurosmart.ts onOffReporting(): configure only
     "adurosmart.onOffReporting": 'extend(#{ configure: [zcl::bind("genOnOff", #{ endpoint: 1 }), '
                                  'zcl::report("genOnOff", "onOff", 0, 300, 1, #{ endpoint: 1 })] })',
+}
+
+DEVELCO_PRESETS = {
+    "develco.temperature": ("m.temperature", {}),
+    "develco.deviceTemperature": ("m.deviceTemperature", {"reporting": {"min": "5_MINUTES", "max": "1_HOUR", "change": 2}}),
+    "develco.currentSummation": ("m.numeric", {
+        "name": "current_summation", "cluster": "seMetering", "attribute": "develcoCurrentSummation",
+        "description": "Current summation value sent to the display. e.g. 570 = 0,570 kWh",
+        "access": "SET", "valueMin": 0, "valueMax": 268435455}),
+    "develco.pulseConfiguration": ("m.numeric", {
+        "name": "pulse_configuration", "cluster": "seMetering", "attribute": "develcoPulseConfiguration",
+        "description": "Pulses per kwh. Default 1000 imp/kWh. Range 0 to 65535",
+        "access": "ALL", "valueMin": 0, "valueMax": 65535}),
 }
 
 
@@ -791,6 +811,10 @@ def extend(e):
     if "args" not in e or e["name"].startswith("MUTATED"):
         raise Unsupported(f"extend {e['name']}")
     n, args = e["name"], e["args"]
+    # lib/develco.ts: m.* / m.numeric with Develco's defaults, overridden by the arguments
+    if n in DEVELCO_PRESETS and len(args) <= 1 and all(isinstance(a, dict) for a in args):
+        n, defaults = DEVELCO_PRESETS[n]
+        args = [{**defaults, **(args[0] if args else {})}]
     if n in EXTEND_ARGS:
         try:
             return [generic_extend(n, args)]

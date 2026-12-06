@@ -10,6 +10,7 @@ use crate::types::DeviceType;
 
 mod aqara;
 mod covers;
+mod develco;
 mod extends;
 mod generate;
 mod generic;

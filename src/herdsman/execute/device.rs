@@ -8,7 +8,7 @@ use crate::devices::Definition;
 use crate::herdsman::{Controller, ControllerEvent};
 
 impl Controller {
-    /// [`crate::devices::Action::SetDeviceField`]: `swBuildId`, `meta.<key>`, `powerSource` or
+    /// [`crate::devices::Action::SetDeviceField`]: `swBuildId`, `hwVersion`, `meta.<key>`, `powerSource` or
     /// an extra field of the database record, only when it currently equals `only_if`.
     pub(super) fn set_device_field(
         &self,
@@ -28,6 +28,11 @@ impl Controller {
                 let current = d.meta.get(key).cloned().unwrap_or(Json::Null);
                 if only_if.is_none_or(|o| *o == current) {
                     d.meta.insert(key.to_string(), value.clone());
+                }
+            } else if field == "hwVersion" {
+                let current = d.hw_version.map_or(Json::Null, Json::from);
+                if only_if.is_none_or(|o| *o == current) {
+                    d.hw_version = value.as_u64();
                 }
             } else if field == "powerSource" {
                 let current = d.power_source.clone().unwrap_or_else(|| "Unknown".into());
