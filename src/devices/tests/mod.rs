@@ -25,6 +25,7 @@ mod registry;
 mod scenes;
 mod shelly;
 mod sonoff;
+mod sunricher;
 mod tuya;
 
 /// An empty payload for the whole test run (no options, state or message).

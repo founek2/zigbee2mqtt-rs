@@ -6,6 +6,7 @@ mod lumi;
 mod lumi_extends;
 mod shelly;
 mod sonoff;
+mod sunricher;
 mod tuya;
 mod zcl;
 
@@ -14,5 +15,6 @@ pub(super) use expose::{access_module, expose_module, register_expose_builders};
 pub(super) use lumi::lumi_module;
 pub(super) use shelly::shelly_module;
 pub(super) use sonoff::sonoff_module;
+pub(super) use sunricher::sunricher_module;
 pub(super) use tuya::tuya_module;
 pub(super) use zcl::{device_condition, zcl_module};

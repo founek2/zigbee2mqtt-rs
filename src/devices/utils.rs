@@ -107,7 +107,7 @@ pub fn table(pairs: &[(&str, i64)]) -> Vec<(String, Json)> {
 }
 
 /// The error of `assertNumber` / `toNumber` for a value of `type_of`, shown as `shown`.
-fn not_a_number(type_of: &str, shown: &str, property: Option<&str>) -> anyhow::Error {
+pub fn not_a_number(type_of: &str, shown: &str, property: Option<&str>) -> anyhow::Error {
     let subject = property.map_or_else(|| "Value".to_string(), |p| format!("'{p}'"));
     anyhow!("{subject} is not a number, got {type_of} ({shown})")
 }

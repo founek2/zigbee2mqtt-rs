@@ -86,8 +86,28 @@ and the others to `devices/<vendor>/`, naming the source file in the header.
 * `REPORTING` is generated from herdsman's `lib/reporting.js` for the attributes our cluster table
   (`src/protocol/zcl/clusters.rs`) knows.
 
-A batch over everything: emit into a scratch directory (`TUYA_OUT`), run validate-converters on
-it and move failing scripts aside (one script that doesn't load makes compare.py fail for the
-whole directory), compare each model (`COMPARE_DIR`), check white-label-only models through a
-white label's fingerprint, and only then emit the identical ones into `devices/` without
-overwriting existing files.
+### A batch over everything: `batch.py`
+
+```bash
+node .claude/skills/migrate-converter/scripts/coverage.js --missing | cut -f2 > /tmp/missing.txt
+TUYA_DEFS=/tmp/all_defs.json python3 $T/batch.py /tmp/missing.txt --out /tmp/batch           # report only
+TUYA_DEFS=/tmp/all_defs.json python3 $T/batch.py /tmp/missing.txt --out /tmp/batch --apply   # + copy
+```
+
+It emits every listed model into `--out` (`emit.py --models-file`), runs validate-converters
+there and drops failing scripts (one script that doesn't load makes compare.py fail for the whole
+directory), compares each model (`cmp.sh` with `COMPARE_DIR`), and with `--apply` copies the
+`identical` ones to `devices/<brand>/` (the brand folder as SKILL.md step 3 names it, never
+overwriting a script). Its JSON report lists `skipped` (emit's reasons), `invalid`, `different`
+(compare's diff), `identical`, `copied` and `exists`. Then add the new models to
+`docs/verified.yaml` and regenerate the device table (SKILL.md step 5). White-label-only models
+(`WL-ONLY`) need a white label's fingerprint and are left for a hand port.
+
+Statements the translator handles beyond `reporting.*`: lists named first and used later (`const
+binds = [..]; reporting.bind(ep, coordinatorEndpoint, binds)`, `const payload = [{..}];
+ep.configureReporting(cluster, payload)`), `ep.configureReporting(cluster, [{attribute,
+minimumReportInterval, maximumReportInterval, reportableChange}])` and `ep.write(cluster, {attr:
+value | {value, type}}, {manufacturerCode, disableResponse})`, on clusters of herdsman's table.
+Custom cluster commands nothing else in the definition names are left out (noted in the header).
+Vendor extends without arguments map through `VENDOR_EXTENDS` (`sunricher.externalSwitchType` →
+`sunricher::external_switch_type()`, `adurosmart.onOffReporting` → a local `extend(#{ configure })`).

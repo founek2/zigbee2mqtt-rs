@@ -289,6 +289,7 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
   (`withConditionalEnumValues`), and in configure `sonoff::if_firmware(version, #{..}, [actions])`
   or `sonoff::if_firmware(version, #{..}, [actions], [otherwise])` (an unknown firmware fails both
   `higher` and `lower`, so `if (!gate(device))` needs the `otherwise` list).
+* **Sunricher**: `sunricher::external_switch_type()`, `sunricher::minimum_pwm()` (`sunricher.extend.*`), `sunricher::MANUFACTURER_CODE`
 * **Shelly**: `shelly::custom_clusters()` (RPC 0xFC01 + Wi-Fi setup 0xFC02), `shelly::wifi_setup()`
   (`wifi_status` / `ip_address` / `dhcp_enabled` / `wifi_config`), `shelly::rpc(method, params)` →
   actions sending a JSON-RPC call (send only, the firmware can't answer over Zigbee),

@@ -81,7 +81,7 @@ for (const f of fs.readdirSync(path.join(pkg, "dist/lib")).filter((f) => f.endsW
   const name = f.replace(/\.js$/, "");
   if (name === "tuya" || name === "modernExtend") continue;
   for (const [k, v] of Object.entries(mod)) {
-    if (v && typeof v === "object" && /[mM]odernExtend$|Extend$/.test(k) && !Array.isArray(v)) wrapAll(v, `${name}.`);
+    if (v && typeof v === "object" && /extend$/i.test(k) && !Array.isArray(v)) wrapAll(v, `${name}.`);
   }
 }
 

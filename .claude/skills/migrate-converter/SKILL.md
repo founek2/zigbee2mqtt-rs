@@ -110,10 +110,19 @@ ports broke:
 * Generic code (`herdsman/`, `protocol/`, `Action` variants) never depends on `vendors/`.
 * Functions under ~80 lines, files under ~500 lines; every `#[expect]` has a `reason`.
 
-**Many Tuya definitions at once:** `scripts/tuya/` dumps herdsman's Tuya definitions and
+**What is left to port:** `scripts/coverage.js` (needs the same `NODE_PATH`) counts the
+definitions that have a script in `devices/` (matched by model) and lists the vendor files with the
+biggest gaps; `--vendor <file>` lists one file's missing definitions with their zigbee models,
+`--missing` / `--json` all of them. Use it to pick what to port next and to update the device
+count in README.md.
+
+**Many definitions at once (any vendor):** `scripts/tuya/` dumps herdsman's definitions and
 translates the ones built from known extends / converters / configure statements to Rhai,
-skipping (with the reason) what it can't translate. Read `scripts/tuya/README.md` before a batch
-of Tuya ports. Its output is verified like a hand port (step 4).
+skipping (with the reason) what it can't translate. `scripts/tuya/batch.py` runs the whole
+pipeline over a list of models (e.g. `coverage.js --missing`): emit, validate, compare, and copy
+only the `identical` scripts into `devices/`. Read `scripts/tuya/README.md` before a batch. When
+a missing building block blocks many definitions, add it natively (a typed vendor extend, not
+shared Rhai code) plus its mapping in `emit.py`, then rerun the batch.
 
 **White labels:** for a white label with a fingerprint (`tuya.whitelabel(...)`, `whiteLabel:
 [{..., fingerprint}]`), either add a `white_label` entry to the base definition's script (when

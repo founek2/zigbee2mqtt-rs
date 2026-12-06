@@ -217,7 +217,8 @@ TZ = {"tz.on_off": "tz::on_off()", "tz.battery_percentage_remaining": "tz::batte
       "tuya.tz.backlight_indicator_mode_1": "tuya::tz_backlight_indicator_mode_1()",
       "tuya.tz.backlight_indicator_mode_2": "tuya::tz_backlight_indicator_mode_2()",
       "tuya.tz.relay_din_led_indicator": "tuya::tz_relay_din_led_indicator()",
-      "tz.power_on_behavior": "tz::power_on_behavior()"}
+      "tz.power_on_behavior": "tz::power_on_behavior()",
+      "tz.electrical_measurement_power": "tz::electrical_measurement_power()"}
 
 
 # local converters of devices/tuya.ts, recognised by their source
@@ -618,10 +619,18 @@ def generic_extend(name, args):
 
 
 def custom_cluster(args):
-    """m.deviceAddCustomCluster(name, {ID, attributes, manufacturerCode}) without commands"""
+    """m.deviceAddCustomCluster(name, {ID, attributes, manufacturerCode}). Commands aren't
+    supported: they are left out when nothing else in the definition names them (then only the
+    Dev console could send them)."""
     name, c = args[0], args[1]
-    if c.get("commands") or c.get("commandsResponse"):
-        raise Unsupported("custom cluster commands")
+    commands = [*(c.get("commands") or {}), *(c.get("commandsResponse") or {})]
+    if commands:
+        rest = json.dumps({k: v for k, v in CURRENT.items() if k != "extend"}) + json.dumps(
+            [e for e in CURRENT.get("extend", []) if e.get("name") != "m.deviceAddCustomCluster"])
+        if any(re.search(rf"\b{re.escape(cmd)}\b", rest) for cmd in commands):
+            raise Unsupported("custom cluster commands")
+        NOTES.append(f"The commands of the custom cluster {name} ({', '.join(commands)}) are left out: "
+                     "nothing in the definition uses them.")
     attrs = []
     for key, a in c.get("attributes", {}).items():
         if not isinstance(a, dict) or "ID" not in a or "type" not in a:
@@ -764,6 +773,16 @@ def wrapped_light(e):
     raise Unsupported(f"MUTATED m.light {sorted(diff)}")
 
 
+# vendor extends without arguments -> their native / inline equivalent
+VENDOR_EXTENDS = {
+    "sunricher.externalSwitchType": "sunricher::external_switch_type()",
+    "sunricher.minimumPWM": "sunricher::minimum_pwm()",
+    # lib/adurosmart.ts onOffReporting(): configure only
+    "adurosmart.onOffReporting": 'extend(#{ configure: [zcl::bind("genOnOff", #{ endpoint: 1 }), '
+                                 'zcl::report("genOnOff", "onOff", 0, 300, 1, #{ endpoint: 1 })] })',
+}
+
+
 def extend(e):
     if e["name"] == "MUTATED m.light":
         return [wrapped_light(e)]
@@ -782,6 +801,15 @@ def extend(e):
         return [generic_extend("m.numeric", [{**NUMERIC_PRESETS[n], **(args[0] if args else {})}])]
     if n == "m.deviceAddCustomCluster":
         return [custom_cluster(args)]
+    if n in VENDOR_EXTENDS and not args:
+        return [VENDOR_EXTENDS[n]]
+    # adurosmart.electricityMeter(): m.electricityMeter with fixed arguments (lib/adurosmart.ts)
+    if n == "adurosmart.electricityMeter" and not args:
+        return [generic_extend("m.electricityMeter", [{
+            "cluster": "electrical", "energy": False,
+            "power": {"multiplier": 1, "divisor": 10, "min": 0, "max": 300, "change": 0.1},
+            "current": {"multiplier": 1, "divisor": 1000, "min": 0, "max": 300, "change": 0.01},
+            "voltage": {"multiplier": 1, "divisor": 100, "min": 0, "max": 300, "change": 0.01}}])]
     if n == "m.quirkCheckinInterval" and len(args) == 1:
         return [f"quirk_checkin_interval({json.dumps(args[0])})"]
     if n == "tuya.tuyaBase":
@@ -870,17 +898,36 @@ def statement_end(s, start):
     return end + 1
 
 
+with open(os.path.join(ROOT, "src/protocol/zcl/herdsman_clusters.json")) as f:
+    CLUSTERS = json.load(f)["clusters"]
+REP_INTERVAL = {"HOUR": 3600, "MAX": 65000, "MINUTE": 60, "MINUTES_5": 300, "MINUTES_10": 600, "MINUTES_15": 900,
+                "MINUTES_30": 1800, "SECONDS_10": 10, "SECONDS_5": 5}
+# herdsman's data type IDs -> the names `zcl::write` takes
+DATA_TYPES = {0x10: "bool", 0x18: "bitmap8", 0x19: "bitmap16", 0x1b: "bitmap32", 0x20: "uint8", 0x21: "uint16",
+              0x22: "uint24", 0x23: "uint32", 0x28: "int8", 0x29: "int16", 0x2a: "int24", 0x2b: "int32",
+              0x30: "enum8", 0x31: "enum16", 0x39: "single", 0x42: "char_str"}
+
+
+def cluster_attribute(cluster, attr):
+    """herdsman's cluster table entry of a named attribute (only clusters the table knows: a
+    custom cluster's attributes would only resolve on a device with that cluster added)."""
+    c = CLUSTERS.get(cluster)
+    if c is None:
+        raise Unsupported(f"configure: cluster {cluster} not in herdsman's table")
+    a = c.get("attributes", {}).get(attr)
+    if a is None:
+        raise Unsupported(f"configure: attribute {cluster}.{attr}")
+    return a
+
+
 def reporting_helpers():
     """herdsman's lib/reporting.js helpers `payload(attr, min, max, change)` + configureReporting
     (+ a read), for the attributes our cluster table (herdsman's, `herdsman_clusters.json`)
     knows: name -> (cluster, attr, min, max, change, read)."""
     pkg = os.path.join(os.environ.get("NODE_PATH", ""), "zigbee-herdsman-converters")
     src = open(os.path.join(pkg, "dist/lib/reporting.js")).read()
-    with open(os.path.join(ROOT, "src/protocol/zcl/herdsman_clusters.json")) as f:
-        clusters = json.load(f)["clusters"]
-    known = {name: set(c.get("attributes", {})) for name, c in clusters.items()}
-    rep = {"HOUR": 3600, "MAX": 65000, "MINUTE": 60, "MINUTES_5": 300, "MINUTES_10": 600, "MINUTES_15": 900,
-           "MINUTES_30": 1800, "SECONDS_10": 10, "SECONDS_5": 5}
+    known = {name: set(c.get("attributes", {})) for name, c in CLUSTERS.items()}
+    rep = REP_INTERVAL
     out = {}
     pat = (r'const (\w+) = async \(endpoint, overrides\) => \{\s*const p = payload\("(\w+)", ([^,]+), ([^,]+), ([^,]+), '
            r'overrides\);\s*await endpoint\.configureReporting\("(\w+)", p\);\s*'
@@ -902,13 +949,62 @@ MAGIC = 'zcl::optional(zcl::read("genBasic", ["manufacturerName", "zclVersion", 
 
 
 def js_obj(s):
-    """A small JS object literal of numbers / strings -> dict."""
-    s = re.sub(r"(\w+)\s*:", r'"\1":', s.strip())
+    """A small JS object / array literal of numbers / strings -> dict / list (with herdsman's
+    `constants.repInterval.*` and hex numbers)."""
+    s = re.sub(r"constants\.repInterval\.(\w+)", lambda m: str(REP_INTERVAL.get(m.group(1), m.group(0))), s.strip())
+    s = re.sub(r"\b0x([0-9a-fA-F]+)\b", lambda m: str(int(m.group(1), 16)), s)
+    s = re.sub(r"([{,]\s*)(\w+)\s*:", r'\1"\2":', s)
     s = re.sub(r",\s*([}\]])", r"\1", s)
     try:
         return json.loads(s)
     except json.JSONDecodeError as e:
         raise Unsupported(f"object literal {s[:60]}") from e
+
+
+def configure_reporting(cluster, r, ep):
+    """`zcl::report` of one `endpoint.configureReporting` record (named attributes only)."""
+    keys = {"attribute", "minimumReportInterval", "maximumReportInterval", "reportableChange"}
+    if not isinstance(r, dict) or set(r) != keys or not isinstance(r["attribute"], str):
+        raise Unsupported(f"configure: configureReporting record {r!r}"[:110])
+    cluster_attribute(cluster, r["attribute"])
+    change = r["reportableChange"]
+    if not isinstance(change, (int, float)):
+        raise Unsupported(f"configure: reportableChange {change!r}")
+    return (f"zcl::report({q(cluster)}, {q(r['attribute'])}, {r['minimumReportInterval']}, "
+            f"{r['maximumReportInterval']}, {change}{opt(ep)})")
+
+
+def write_attributes(cluster, attrs, options, ep):
+    """`zcl::write`s of `endpoint.write(cluster, {attr: value | {value, type}}, options)`."""
+    if cluster not in CLUSTERS:
+        raise Unsupported(f"configure: cluster {cluster} not in herdsman's table")
+    o = []
+    for k, v in options.items():
+        if k == "manufacturerCode" and isinstance(v, int):
+            o.append(f"manufacturer_code: {v:#06x}")
+        elif k == "disableResponse" and isinstance(v, bool):
+            o.append(f"disable_response: {str(v).lower()}")
+        else:
+            raise Unsupported(f"configure: write option {k}")
+    if ep is not None:
+        o.append(f"endpoint: {ep}")
+    opts = f", #{{ {', '.join(o)} }}" if o else ""
+    lines = []
+    for attr, v in attrs.items():
+        if isinstance(v, dict):
+            if set(v) != {"value", "type"} or not attr.isdigit():
+                raise Unsupported(f"configure: write {attr}: {v!r}")
+            key, dt, v = int(attr), v["type"], v["value"]
+        else:
+            if attr.isdigit():
+                raise Unsupported(f"configure: write {attr} without a type")
+            if options.get("manufacturerCode") is not None:
+                raise Unsupported("configure: manufacturer specific write by name")
+            key, dt = q(attr), cluster_attribute(cluster, attr)["type"]
+        if dt not in DATA_TYPES or not isinstance(v, (int, float, bool)):
+            raise Unsupported(f"configure: write {attr} type {dt} value {v!r}")
+        lines.append(f"zcl::write({q(cluster)}, {key}, {q(DATA_TYPES[dt])}, {json.dumps(v)}{opts})")
+    return lines
 
 
 def opt(ep):
@@ -1013,6 +1109,13 @@ class Configure:
                     return s[open_idx + 1:j], j + 1
         raise Unsupported("unbalanced block")
 
+    def list_arg(self, arg, env):
+        if arg.startswith("["):
+            return js_obj(arg)
+        if "@" + arg in env:
+            return env["@" + arg]
+        raise Unsupported(f"configure: list {arg}")
+
     def add(self, line, optional):
         self.lines.append(f"zcl::optional({line})" if optional else line)
 
@@ -1029,11 +1132,30 @@ class Configure:
         if m:
             env[m.group(1)] = env.get(m.group(2), m.group(2))
             return
-        m = re.fullmatch(r"await reporting\.bind\((.+?), coordinatorEndpoint, \[([^\]]*)\]\)", s)
+        m = re.fullmatch(r"const (\w+) = (\[.*\])", s)
+        if m:
+            # a list used by a later statement: `const binds = ["genBasic", ..]`, `const payload = [{..}]`
+            env["@" + m.group(1)] = js_obj(m.group(2))
+            return
+        m = re.fullmatch(r"await reporting\.bind\((.+?), coordinatorEndpoint, (\[[^\]]*\]|\w+)\)", s)
         if m:
             ep = self.ep(m.group(1), env)
-            for c in re.findall(r'"([^"]+)"', m.group(2)):
+            for c in self.list_arg(m.group(2), env):
+                if not isinstance(c, str):
+                    raise Unsupported(f"configure: bind {c!r}")
                 self.add(f"zcl::bind({q(c)}{opt(ep)})", optional)
+            return
+        m = re.fullmatch(r"await (.+?)\.configureReporting\(\"(\w+)\", (\[.*\]|\w+)\)", s)
+        if m:
+            ep = self.ep(m.group(1), env)
+            for r in self.list_arg(m.group(3), env):
+                self.add(configure_reporting(m.group(2), r, ep), optional)
+            return
+        m = re.fullmatch(r"await (.+?)\.write\(\"(\w+)\", (\{.*?\})(?:, (\{[^{}]*\}))?\)", s)
+        if m:
+            ep = self.ep(m.group(1), env)
+            for line in write_attributes(m.group(2), js_obj(m.group(3)), js_obj(m.group(4)) if m.group(4) else {}, ep):
+                self.add(line, optional)
             return
         m = re.fullmatch(r"await reporting\.(\w+)\((.+?)(?:, (\{[^}]*\}))?\)", s)
         if m and m.group(1) in REPORTING:
@@ -1137,7 +1259,14 @@ def endpoint_fn(src):
     return js_obj(m.group(1))
 
 
+CURRENT = {}  # the definition being emitted
+NOTES = []  # header comments the translators add for it
+
+
 def emit(d):
+    CURRENT.clear()
+    CURRENT.update(d)
+    NOTES.clear()
     if d["on_event"]:
         raise Unsupported("onEvent")
     try:
@@ -1242,7 +1371,7 @@ def emit(d):
         raise Unsupported("exposes function")
     L = [f"// {d['vendor']} {d['model']} — {d['description']}",
          f"// Port of the zigbee-herdsman-converters definition (src/devices/{d.get('file', 'tuya.js')[:-3]}.ts, {q(d['model'])})."]
-    L += [f"// {n}" for n in notes] + ["", "device(#{"]
+    L += [f"// {n}" for n in notes + NOTES] + ["", "device(#{"]
     if d["zigbee_model"]:
         L.append(f"    zigbee_model: [{', '.join(q(z) for z in d['zigbee_model'])}],")
     if d["fingerprint"]:
@@ -1307,6 +1436,9 @@ def main(argv):
         kind = argv[1]
         dp = len(argv) > 2 and argv[2] == "dp"
         models = [m for m, x in defs.items() if x["kind"] == kind and x["dp"] == dp]
+    elif argv and argv[0] == "--models-file":
+        # one model per line (models may contain spaces), e.g. coverage.js --missing | cut -f2
+        models = [l.strip() for l in open(argv[1]) if l.strip()]
     else:
         models = argv
     ok, skipped = [], []

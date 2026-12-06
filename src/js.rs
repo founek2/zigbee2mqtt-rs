@@ -147,6 +147,19 @@ pub fn parse_float(v: &Json) -> f64 {
     decimal_prefix(s.trim_start()).map_or(f64::NAN, |(value, _)| value)
 }
 
+/// `Number.parseInt(value, 10)`: the decimal integer at the start of `String(value)` (after
+/// whitespace, with an optional sign), NaN when there is none (`"12abc"` is 12).
+pub fn parse_int(v: &Json) -> f64 {
+    let s = string(v);
+    let s = s.trim_start();
+    let sign = usize::from(matches!(s.as_bytes().first(), Some(b'+' | b'-')));
+    let digits = s[sign..].bytes().take_while(u8::is_ascii_digit).count();
+    if digits == 0 {
+        return f64::NAN;
+    }
+    s[..sign + digits].parse().unwrap_or(f64::NAN)
+}
+
 /// The value and length of the longest JavaScript `StrDecimalLiteral` at the start of `s`
 /// (`[+-]` `Infinity` | digits `[.digits]` | `.digits`, then an optional exponent).
 fn decimal_prefix(s: &str) -> Option<(f64, usize)> {
@@ -237,6 +250,17 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    /// Node: `Number.parseInt(x, 10)`
+    #[test]
+    fn parse_int_like_node() {
+        assert_eq!(parse_int(&json!(" 12abc")), 12.0);
+        assert_eq!(parse_int(&json!("-3")), -3.0);
+        assert_eq!(parse_int(&json!("2.9")), 2.0);
+        assert_eq!(parse_int(&json!(7)), 7.0);
+        assert!(parse_int(&json!("abc")).is_nan());
+        assert!(parse_int(&json!("-")).is_nan());
+    }
 
     #[test]
     fn math_round_like_javascript() {

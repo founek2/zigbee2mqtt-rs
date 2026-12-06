@@ -11,6 +11,7 @@
 //! * `fz::*` / `tz::*` native converters, `battery(#{..})` / `ias_zone_alarm(#{..})` extends.
 //! * `zcl::read / write / command / bind / report` build device actions.
 //! * `lumi::parse_struct(bytes)` decodes Xiaomi/Lumi TLV structs, `precision_round(v, n)`.
+//! * `sunricher::external_switch_type()` / `minimum_pwm()` Sunricher genBasic settings.
 //! * `tuya::base()` / `tuya::electricity_measurement_poll()` Tuya extends.
 //! * `zcl::save_attributes(cluster, #{..})` caches attribute values (e.g. fixed divisors).
 //! * Modern extends: `on_off`, `binary`, `numeric`, `enum_lookup`, `temperature`, `humidity`,
@@ -45,7 +46,7 @@ use convert::strings;
 use extend_fns::{battery_args, register_extends};
 use modules::{
     access_module, expose_module, fz_module, lumi_module, register_expose_builders, shelly_module,
-    sonoff_module, tuya_module, tz_module, zcl_module,
+    sonoff_module, sunricher_module, tuya_module, tz_module, zcl_module,
 };
 
 pub(crate) type RhaiResult<T> = Result<T, Box<EvalAltResult>>;
@@ -113,6 +114,7 @@ pub fn engine(store: Arc<DeviceStore>) -> (Engine, Collector) {
     engine.register_static_module("tuya", tuya_module().into());
     engine.register_static_module("sonoff", sonoff_module().into());
     engine.register_static_module("shelly", shelly_module().into());
+    engine.register_static_module("sunricher", sunricher_module().into());
     register_extends(&mut engine);
 
     // impure: the optimizer must not evaluate (and drop) `device(...)` with constant arguments

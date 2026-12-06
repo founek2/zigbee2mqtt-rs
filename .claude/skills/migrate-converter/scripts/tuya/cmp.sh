@@ -8,7 +8,7 @@ cd "$(dirname "$0")/../../../../.."
 for m in "$@"; do
   # the device: a fingerprint (modelID, manufacturerName, softwareBuildID) whose manufacturer is
   # no white label's and no other script's, else the first zigbee model
-  read mid man sw < <(python3 -c "
+  IFS=$'\t' read -r mid man sw < <(python3 -c "
 import json,glob,re
 d={x['model']:x for x in json.load(open('$DEFS'))}['$m']
 wl={f.get('manufacturerName') for w in d['white_label'] for f in (w.get('fingerprint') or [])}
@@ -20,9 +20,10 @@ for f in glob.glob('devices/*/*.rhai'):
 own=[f for f in d['fingerprint'] if f.get('modelID') and not f.get('endpoints') and f.get('manufacturerName') not in wl]
 # a manufacturer other scripts also name (with other modelIDs) is still fine as a last resort
 c=[f for f in own if f.get('manufacturerName') not in other] or own
-if c: print(c[0]['modelID'], c[0].get('manufacturerName') or '-', c[0].get('softwareBuildID') or '-')
-elif d['zigbee_model']: print(d['zigbee_model'][0], '-', '-')
-else: print('NONE NONE NONE')")
+# tab separated: models and manufacturers may contain spaces
+if c: print(c[0]['modelID'], c[0].get('manufacturerName') or '-', c[0].get('softwareBuildID') or '-', sep='\t')
+elif d['zigbee_model']: print(d['zigbee_model'][0], '-', '-', sep='\t')
+else: print('NONE', 'NONE', 'NONE', sep='\t')")
   if [ "$mid" = NONE ]; then echo "$m: WL-ONLY"; continue; fi
   args=(--model-id "$mid")
   [ "$man" != "-" ] && args+=(--manufacturer "$man")
