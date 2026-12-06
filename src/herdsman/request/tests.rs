@@ -28,11 +28,11 @@ fn read_rsp(seq: u8) -> Frame {
 #[tokio::test]
 async fn responses_are_matched_by_address_and_sequence() {
     let r = Requests::default();
-    let key = PendingKey::Zcl {
+    let key = ZclKey {
         nwk: 0x1234,
         seq: 7,
     };
-    let rx = r.register(key.clone());
+    let rx = r.zcl.register(key.clone(), None);
     assert!(
         !r.resolve_zcl(&reply(0x1234, 6, &read_rsp(8))),
         "other sequence number"
@@ -42,33 +42,35 @@ async fn responses_are_matched_by_address_and_sequence() {
         "other device"
     );
     assert!(r.resolve_zcl(&reply(0x1234, 6, &read_rsp(7))));
-    assert!(
-        matches!(r.wait(key, rx, "read").await, Ok(Response::Zcl(f)) if f.frame.header.seq == 7)
-    );
-    assert!(r.pending.lock().is_empty());
+    assert!(matches!(r.wait(&r.zcl, key, rx, "read").await, Ok(f) if f.frame.header.seq == 7));
+    assert!(r.zcl.is_empty());
 
-    let key = PendingKey::Zdo {
+    let key = ZdoKey {
         nwk: 0x1234,
         cluster: 0x8005,
         seq: 3,
     };
-    let rx = r.register(key.clone());
+    let rx = r.zdo.register(key.clone(), ());
     assert!(
         !r.resolve_zdo(0x1234, 0x0005, vec![3, 0]),
         "request cluster, not a response"
     );
     assert!(r.resolve_zdo(0x1234, 0x8005, vec![3, 0]));
-    assert!(matches!(r.wait(key, rx, "active ep").await, Ok(Response::Zdo(d)) if d == [3, 0]));
+    assert!(matches!(r.wait(&r.zdo, key, rx, "active ep").await, Ok(d) if d == [3, 0]));
+    assert!(r.zdo.is_empty());
 }
 
 #[tokio::test]
 async fn unanswered_requests_time_out_and_are_forgotten() {
     let r = Requests::with_timeout(Duration::from_millis(10));
-    let key = PendingKey::Zcl { nwk: 1, seq: 1 };
-    let rx = r.register(key.clone());
-    let e = r.wait(key, rx, "ZCL genBasic to 0x0001").await.unwrap_err();
+    let key = ZclKey { nwk: 1, seq: 1 };
+    let rx = r.zcl.register(key.clone(), None);
+    let e = r
+        .wait(&r.zcl, key, rx, "ZCL genBasic to 0x0001")
+        .await
+        .unwrap_err();
     assert!(e.to_string().contains("timeout"), "{e}");
-    assert!(r.pending.lock().is_empty());
+    assert!(r.zcl.is_empty());
     assert!(
         !r.resolve_zcl(&reply(1, 6, &read_rsp(1))),
         "late response is ignored"
@@ -78,17 +80,17 @@ async fn unanswered_requests_time_out_and_are_forgotten() {
 #[tokio::test]
 async fn cluster_specific_responses_only_when_expected() {
     let r = Requests::default();
-    let key = PendingKey::Zcl { nwk: 1, seq: 9 };
+    let key = ZclKey { nwk: 1, seq: 9 };
     let mut add_rsp = read_rsp(9);
     add_rsp.header.cluster_specific = true;
     add_rsp.header.command = 0x00;
-    let _plain = r.register(key.clone());
+    let _plain = r.zcl.register(key.clone(), None);
     assert!(
         !r.resolve_zcl(&reply(1, 0x0004, &add_rsp)),
         "not waited for"
     );
-    let rx = r.register_specific(key.clone(), Some((0x0004, 0x00)));
+    let rx = r.zcl.register(key.clone(), Some((0x0004, 0x00)));
     assert!(!r.resolve_zcl(&reply(1, 0x0006, &add_rsp)), "other cluster");
     assert!(r.resolve_zcl(&reply(1, 0x0004, &add_rsp)));
-    assert!(matches!(r.wait(key, rx, "add").await, Ok(Response::Zcl(_))));
+    assert!(r.wait(&r.zcl, key, rx, "add").await.is_ok());
 }

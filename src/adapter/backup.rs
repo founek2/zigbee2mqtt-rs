@@ -204,16 +204,17 @@ impl CoordinatorBackup {
         }))
     }
 
-    /// herdsman ember `getStoredBackup`: only EmberZNet backups of EZSP 12+; an older one is
-    /// renamed to `.old`.
-    pub fn load_ezsp(path: &Path) -> Result<Option<Self>> {
+    /// herdsman ember `getStoredBackup`: only EmberZNet backups of EZSP 12+, with their hashed
+    /// trust center link key; an older one is renamed to `.old`.
+    pub fn load_ezsp(path: &Path) -> Result<Option<(Self, [u8; 16])>> {
         let Some(backup) = Self::load(path)? else {
             return Ok(None);
         };
         match backup.stack {
-            StackBackup::Ezsp { version, .. } if version >= OLDEST_SUPPORTED_EZSP_VERSION => {
-                Ok(Some(backup))
-            }
+            StackBackup::Ezsp {
+                version,
+                hashed_tclk,
+            } if version >= OLDEST_SUPPORTED_EZSP_VERSION => Ok(Some((backup, hashed_tclk))),
             StackBackup::Ezsp { .. } => {
                 let old = path.with_extension("json.old");
                 std::fs::rename(path, &old)?;
@@ -315,7 +316,8 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("coordinator_backup.json");
         std::fs::write(&path, HERDSMAN).unwrap();
-        let b = CoordinatorBackup::load_ezsp(&path).unwrap().unwrap();
+        let (b, hashed_tclk) = CoordinatorBackup::load_ezsp(&path).unwrap().unwrap();
+        assert_eq!(hashed_tclk[..2], [0x00, 0x11]);
         assert_eq!(
             b.stack,
             StackBackup::Ezsp {

@@ -3,6 +3,7 @@
 
 use parking_lot::Mutex;
 use std::collections::HashMap;
+use std::hash::Hash;
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::time::Duration;
 
@@ -17,16 +18,19 @@ use crate::protocol::zdo;
 
 const RESPONSE_TIMEOUT: Duration = Duration::from_secs(10);
 
+/// A ZDO request waiting for its response (the response cluster has bit 15 set).
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-enum PendingKey {
-    Zdo { nwk: u16, cluster: u16, seq: u8 },
-    Zcl { nwk: u16, seq: u8 },
+struct ZdoKey {
+    nwk: u16,
+    cluster: u16,
+    seq: u8,
 }
 
-#[derive(Debug)]
-enum Response {
-    Zdo(Vec<u8>),
-    Zcl(ZclReply),
+/// A ZCL request waiting for its response.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+struct ZclKey {
+    nwk: u16,
+    seq: u8,
 }
 
 /// The ZCL frame answering a request, with where it came from.
@@ -41,16 +45,54 @@ pub struct ZclReply {
     pub group: u16,
 }
 
-/// A waiting request: where its response goes and, for a command with a cluster specific
-/// response (genGroups `add` -> `addRsp`, ...), the `(cluster, command)` of that response.
-struct Waiter {
-    tx: oneshot::Sender<Response>,
-    specific: Option<(u16, u8)>,
+/// Requests of one kind waiting for their responses of type `V`, each with `E` (what else the
+/// response must match).
+struct Pending<K, V, E = ()> {
+    waiters: Mutex<HashMap<K, (oneshot::Sender<V>, E)>>,
+}
+
+impl<K, V, E> Default for Pending<K, V, E> {
+    fn default() -> Self {
+        Self {
+            waiters: Mutex::default(),
+        }
+    }
+}
+
+impl<K: Eq + Hash, V, E> Pending<K, V, E> {
+    fn register(&self, key: K, expects: E) -> oneshot::Receiver<V> {
+        let (tx, rx) = oneshot::channel();
+        self.waiters.lock().insert(key, (tx, expects));
+        rx
+    }
+
+    fn forget(&self, key: &K) {
+        self.waiters.lock().remove(key);
+    }
+
+    /// Hands `response` to the request `key` when `accept` takes what that request expects.
+    fn resolve_if(&self, key: &K, accept: impl FnOnce(&E) -> bool, response: V) -> bool {
+        let mut waiters = self.waiters.lock();
+        if !waiters.get(key).is_some_and(|(_, e)| accept(e)) {
+            return false;
+        }
+        waiters
+            .remove(key)
+            .is_some_and(|(tx, _)| tx.send(response).is_ok())
+    }
+
+    #[cfg(test)]
+    fn is_empty(&self) -> bool {
+        self.waiters.lock().is_empty()
+    }
 }
 
 /// Outstanding requests and the sequence number counters.
 pub(super) struct Requests {
-    pending: Mutex<HashMap<PendingKey, Waiter>>,
+    zdo: Pending<ZdoKey, Vec<u8>>,
+    /// For a command with a cluster specific response (genGroups `add` -> `addRsp`, ...): the
+    /// `(cluster, command)` of that response.
+    zcl: Pending<ZclKey, ZclReply, Option<(u16, u8)>>,
     zcl_seq: AtomicU8,
     zdo_seq: AtomicU8,
     timeout: Duration,
@@ -65,7 +107,8 @@ impl Default for Requests {
 impl Requests {
     fn with_timeout(timeout: Duration) -> Self {
         Self {
-            pending: Mutex::default(),
+            zdo: Pending::default(),
+            zcl: Pending::default(),
             zcl_seq: AtomicU8::new(1),
             zdo_seq: AtomicU8::new(1),
             timeout,
@@ -80,39 +123,20 @@ impl Requests {
         self.zdo_seq.fetch_add(1, Ordering::Relaxed)
     }
 
-    fn register(&self, key: PendingKey) -> oneshot::Receiver<Response> {
-        self.register_specific(key, None)
-    }
-
-    fn register_specific(
+    /// The response of the request `key` registered in `pending`, or a timeout.
+    async fn wait<K: Eq + Hash, V, E>(
         &self,
-        key: PendingKey,
-        specific: Option<(u16, u8)>,
-    ) -> oneshot::Receiver<Response> {
-        let (tx, rx) = oneshot::channel();
-        self.pending.lock().insert(key, Waiter { tx, specific });
-        rx
-    }
-
-    async fn wait(
-        &self,
-        key: PendingKey,
-        rx: oneshot::Receiver<Response>,
+        pending: &Pending<K, V, E>,
+        key: K,
+        rx: oneshot::Receiver<V>,
         what: &str,
-    ) -> Result<Response> {
+    ) -> Result<V> {
         let result = tokio::time::timeout(self.timeout, rx).await;
-        self.pending.lock().remove(&key);
+        pending.forget(&key);
         match result {
             Ok(Ok(r)) => Ok(r),
             Ok(Err(_)) => bail!("{what}: request cancelled"),
             Err(_) => bail!("{what}: timeout after {}s", self.timeout.as_secs()),
-        }
-    }
-
-    fn resolve(&self, key: &PendingKey, response: Response) -> bool {
-        match self.pending.lock().remove(key) {
-            Some(w) => w.tx.send(response).is_ok(),
-            None => false,
         }
     }
 
@@ -122,24 +146,24 @@ impl Requests {
             return false;
         };
         cluster & 0x8000 != 0
-            && self.resolve(&PendingKey::Zdo { nwk, cluster, seq }, Response::Zdo(data))
+            && self
+                .zdo
+                .resolve_if(&ZdoKey { nwk, cluster, seq }, |()| true, data)
     }
 
     /// Hands a global ZCL response, or the cluster specific response a request waits for, to
     /// that request.
     pub(super) fn resolve_zcl(&self, reply: &ZclReply) -> bool {
         let h = &reply.frame.header;
-        let key = PendingKey::Zcl {
+        let key = ZclKey {
             nwk: reply.nwk,
             seq: h.seq,
         };
         if h.cluster_specific && h.server_to_client {
-            let expected = self
-                .pending
-                .lock()
-                .get(&key)
-                .is_some_and(|w| w.specific == Some((reply.cluster, h.command)));
-            return expected && self.resolve(&key, Response::Zcl(reply.clone()));
+            let wanted = Some((reply.cluster, h.command));
+            return self
+                .zcl
+                .resolve_if(&key, |specific| *specific == wanted, reply.clone());
         }
         let is_response = !h.cluster_specific
             && matches!(
@@ -150,7 +174,7 @@ impl Requests {
                     | cmd::READ_REPORTING_CONFIG_RSP
                     | cmd::DEFAULT_RSP
             );
-        is_response && self.resolve(&key, Response::Zcl(reply.clone()))
+        is_response && self.zcl.resolve_if(&key, |_| true, reply.clone())
     }
 }
 
@@ -254,23 +278,17 @@ impl Controller {
         build: impl FnOnce(u8) -> Vec<u8>,
     ) -> Result<Vec<u8>> {
         let seq = self.requests.next_zdo_seq();
-        let key = PendingKey::Zdo {
+        let key = ZdoKey {
             nwk,
             cluster: cluster | 0x8000,
             seq,
         };
-        let rx = self.requests.register(key.clone());
+        let rx = self.requests.zdo.register(key.clone(), ());
         self.require_adapter()?
             .send_unicast(nwk, zdo::PROFILE, cluster, 0, 0, &build(seq))
             .await?;
-        match self
-            .requests
-            .wait(key, rx, &format!("ZDO {cluster:#06x} to {nwk:#06x}"))
-            .await?
-        {
-            Response::Zdo(d) => Ok(d),
-            Response::Zcl(_) => unreachable!("responses are keyed by kind"),
-        }
+        let what = format!("ZDO {cluster:#06x} to {nwk:#06x}");
+        self.requests.wait(&self.requests.zdo, key, rx, &what).await
     }
 
     /// The frame of a request, with a new sequence number unless it answers one.
@@ -322,13 +340,14 @@ impl Controller {
             src_endpoint,
             ..
         } = req;
-        let key = PendingKey::Zcl {
+        let key = ZclKey {
             nwk,
             seq: frame.header.seq,
         };
         let rx = wait.then(|| {
             self.requests
-                .register_specific(key.clone(), response.map(|c| (cluster, c)))
+                .zcl
+                .register(key.clone(), response.map(|c| (cluster, c)))
         });
         self.require_adapter()?
             .send_unicast(
@@ -341,18 +360,12 @@ impl Controller {
             )
             .await?;
         let Some(rx) = rx else { return Ok(None) };
-        match self
+        let what = format!("ZCL {} to {nwk:#06x}", zcl::cluster_name(cluster));
+        let reply = self
             .requests
-            .wait(
-                key,
-                rx,
-                &format!("ZCL {} to {nwk:#06x}", zcl::cluster_name(cluster)),
-            )
-            .await?
-        {
-            Response::Zcl(reply) => Ok(Some(reply)),
-            Response::Zdo(_) => unreachable!("responses are keyed by kind"),
-        }
+            .wait(&self.requests.zcl, key, rx, &what)
+            .await?;
+        Ok(Some(reply))
     }
 
     /// Sends a request to the group `group` (destination endpoint 0xff, no response).

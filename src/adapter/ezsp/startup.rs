@@ -231,7 +231,7 @@ pub(super) async fn init_trust_center<T: Transport>(
     }
     // like herdsman, an unreadable backup is an error rather than a silent reset
     match CoordinatorBackup::load_ezsp(backup_path).context("cannot use coordinator backup")? {
-        Some(b) if b.matches(network) => {
+        Some((b, hashed_tclk)) if b.matches(network) => {
             tracing::info!("Forming from backup.");
             let form = Form {
                 from_backup: true,
@@ -241,10 +241,7 @@ pub(super) async fn init_trust_center<T: Transport>(
                 pan_id: b.pan_id,
                 extended_pan_id: b.extended_pan_id,
                 channel: b.channel,
-                tc_link_key: match b.stack {
-                    crate::adapter::StackBackup::Ezsp { hashed_tclk, .. } => hashed_tclk,
-                    _ => unreachable!("load_ezsp returns EmberZNet backups only"),
-                },
+                tc_link_key: hashed_tclk,
                 nwk_update_id: b.nwk_update_id,
             };
             form_network(ncp, form, pending).await?;
