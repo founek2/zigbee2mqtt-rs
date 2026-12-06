@@ -8,7 +8,7 @@ use anyhow::{Result, anyhow};
 use serde_json::{Value as Json, json};
 
 use crate::devices::converters::{command, fz, on_off_command, on_off_set, read};
-use crate::devices::light::map_number_range;
+use crate::devices::light::{LightMeta, map_number_range};
 use crate::devices::utils::{assert_string, to_number};
 use crate::devices::{
     Action, Fields, FromZigbee, GetImpl, Payload, PayloadExt, REPORT, SetImpl, SetMeta, SetResult,
@@ -240,15 +240,12 @@ pub fn tz_ts110e_options() -> ToZigbee {
 /// `tuya.tz.TS110E_light_onoff_brightness`: `tz.light_onoff_brightness`, preceded by an On
 /// when turning on (the device doesn't turn off by a press after only moveToLevelWithOnOff).
 pub fn tz_ts110e_light_onoff_brightness() -> ToZigbee {
-    let mut tz = crate::devices::light::tz_light_onoff_brightness(Default::default(), false);
-    let Some(SetImpl::Native(inner)) = tz.set.take() else {
-        unreachable!("tz.light_onoff_brightness is native");
-    };
-    tz.set = Some(SetImpl::Native(Arc::new(move |key, value, set| {
+    let mut tz = crate::devices::light::tz_light_onoff_brightness(LightMeta::default(), false);
+    tz.set = Some(SetImpl::Native(Arc::new(|_, _, set| {
         let message = set.message;
         let turn_on = message.get("state") == Some(&json!("ON"))
             || message.get_f64("brightness").is_some_and(|b| b > 1.0);
-        let mut result = inner(key, value, set)?;
+        let mut result = crate::devices::light::onoff_brightness_set(LightMeta::default(), set)?;
         if turn_on {
             result.actions.insert(0, on_off_command(Some(true)));
         }

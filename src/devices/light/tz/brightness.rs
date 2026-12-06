@@ -26,7 +26,7 @@ use crate::protocol::zcl::specific::gen_level_ctrl;
 use crate::types::OnOff;
 
 /// `tz.light_onoff_brightness.convertSet`
-pub(super) fn onoff_brightness_set(lm: LightMeta, set: &SetMeta) -> Result<SetResult> {
+pub(crate) fn onoff_brightness_set(lm: LightMeta, set: &SetMeta) -> Result<SetResult> {
     let message = set.message;
     let (transtime, specified) = brightness_transition(set)?;
     let mut brightness = requested_brightness(message)?;

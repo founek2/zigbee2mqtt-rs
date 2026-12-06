@@ -85,13 +85,11 @@ pub(in crate::devices::script) fn zcl_module() -> Module {
     }
     fn command(cluster: &str, cmd: Dynamic, payload: Dynamic, opts: &Map) -> RhaiResult<Action> {
         let (command, payload) = command_payload(cluster, &cmd, &payload)?;
-        let cluster_specific = true;
         Ok(with_profile(
             ZclAction::Command(ZclCommand {
                 endpoint: opt_endpoint(opts),
                 cluster: cluster.into(),
                 command,
-                cluster_specific,
                 payload,
                 manufacturer_code: opt_u16(opts, "manufacturer_code"),
                 disable_response: opts

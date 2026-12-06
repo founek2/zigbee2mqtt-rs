@@ -25,17 +25,17 @@ fn build(kind: &str, preset: &Json, args: &Map) -> RhaiResult<Extend> {
     attribute_extend(kind, &m)
 }
 
-fn preset(name: &str) -> (&'static str, Json) {
+fn preset(name: &str) -> RhaiResult<(&'static str, Json)> {
     attributes::presets()
         .into_iter()
         .find(|(n, ..)| *n == name)
         .map(|(_, kind, p)| (kind, p))
-        .expect("known preset")
+        .ok_or_else(|| format!("unknown Lumi preset '{name}'").into())
 }
 
 /// A preset extend with some overrides (only its exposes and toZigbee are used by `on_off`).
 fn sub_extend(name: &str, overrides: Json) -> RhaiResult<Extend> {
-    let (kind, p) = preset(name);
+    let (kind, p) = preset(name)?;
     let args = to_dyn(&overrides).try_cast::<Map>().unwrap_or_default();
     build(kind, &p, &args)
 }

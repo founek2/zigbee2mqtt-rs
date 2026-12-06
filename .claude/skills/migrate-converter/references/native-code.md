@@ -59,6 +59,7 @@ These already exist:
 | `"ON"` / `"OFF"` (`value.toLowerCase() === 'on'`, `state ? 'ON' : 'OFF'`) | `types::OnOff` (`s.parse()`, `OnOff::from(bool)`, `.into()` for JSON) |
 | `/set` / `/get` converter context (`meta.message`, `meta.endpoint_name`, `entity`, `meta.mapped.meta.*` flags) | `SetMeta` (`set.message`, `set.endpoint_name`, `set.target`, `set.definition_flag(..)`) |
 | herdsman-converters `libColor.syncColorState` / color mode state (`color`, `color_mode`, `color_temp`) | `light::ColorState` (`of`, `xy`, `hs`, `color_temp`, `.synced(state, range, options)`) |
+| A converter wrapping another one (`fz.x` plus a quirk) | call the inner converter's named function (`electrical_measurement`, `cover_position_tilt`, `light::color_set`, `light::effect_set`; make it `pub(crate)` if needed) and keep its metadata with `..fz_x()`. Don't take the `FzImpl::Native` / `SetImpl::Native` closure out of a built converter with `let .. else { unreachable!() }` |
 | Rounding / publishing numbers | `devices::number::{precision_round, js_precision_round, number_json}` |
 | Time | `util::{now_ms, local_utc_offset_secs}` |
 | Reading bytes | `protocol::zcl::Reader` (`u8`, `u16`, `u32`, `uint_n`, `int_n`) |

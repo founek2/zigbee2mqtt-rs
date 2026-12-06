@@ -12,7 +12,7 @@ use crate::devices::exposes::{Expose, presets};
 use crate::devices::utils::{assert_number, assert_string, lookup_error};
 use crate::devices::{
     Action, EndpointSelector, Extend, Fields, FromZigbee, GetImpl, Meta, Payload, REPORT, SetImpl,
-    SetResult, ToZigbee, ZclAction,
+    SetResult, ToZigbee, ZclAction, ZclMessage,
 };
 use crate::js;
 use crate::protocol::zcl::specific::closures_window_covering;
@@ -49,40 +49,43 @@ pub fn fz_cover_position_tilt(cm: CoverMeta) -> FromZigbee {
         "closuresWindowCovering",
         REPORT,
         vec![presets::invert_cover()],
-        Arc::new(move |msg, meta| {
-            let invert = inverted(cm, meta);
-            let d = &msg.data;
-            let percent = |k: &str| d.get(k).and_then(Json::as_f64).filter(|v| *v <= 100.0);
-            let mut p = Payload::new();
-            let state = |closed: bool| json!(if closed { "CLOSE" } else { "OPEN" });
-            if let Some(v) = percent("currentPositionLiftPercentage") {
-                p.insert(meta.postfix("position", msg), position(v, invert));
-                if !cm.state_from_tilt {
-                    let closed = if invert { v == 0.0 } else { v == 100.0 };
-                    p.insert(meta.postfix("state", msg), state(closed));
-                }
-            }
-            if let Some(v) = percent("currentPositionTiltPercentage") {
-                p.insert(meta.postfix("tilt", msg), position(v, invert));
-                if cm.state_from_tilt {
-                    let open = if invert { v == 100.0 } else { v == 0.0 };
-                    p.insert(meta.postfix("state", msg), state(!open));
-                }
-            }
-            if let Some(mode) = d.get_u64("windowCoveringMode") {
-                p.insert(
-                    meta.postfix("cover_mode", msg),
-                    json!({
-                        "reversed": mode & 1 != 0,
-                        "calibration": mode & 2 != 0,
-                        "maintenance": mode & 4 != 0,
-                        "led": mode & 8 != 0,
-                    }),
-                );
-            }
-            Some(p)
-        }),
+        Arc::new(move |msg, meta| cover_position_tilt(cm, msg, meta)),
     )
+}
+
+/// `fz.cover_position_tilt.convert`
+pub fn cover_position_tilt(cm: CoverMeta, msg: &ZclMessage, meta: &Meta) -> Option<Payload> {
+    let invert = inverted(cm, meta);
+    let d = &msg.data;
+    let percent = |k: &str| d.get(k).and_then(Json::as_f64).filter(|v| *v <= 100.0);
+    let mut p = Payload::new();
+    let state = |closed: bool| json!(if closed { "CLOSE" } else { "OPEN" });
+    if let Some(v) = percent("currentPositionLiftPercentage") {
+        p.insert(meta.postfix("position", msg), position(v, invert));
+        if !cm.state_from_tilt {
+            let closed = if invert { v == 0.0 } else { v == 100.0 };
+            p.insert(meta.postfix("state", msg), state(closed));
+        }
+    }
+    if let Some(v) = percent("currentPositionTiltPercentage") {
+        p.insert(meta.postfix("tilt", msg), position(v, invert));
+        if cm.state_from_tilt {
+            let open = if invert { v == 100.0 } else { v == 0.0 };
+            p.insert(meta.postfix("state", msg), state(!open));
+        }
+    }
+    if let Some(mode) = d.get_u64("windowCoveringMode") {
+        p.insert(
+            meta.postfix("cover_mode", msg),
+            json!({
+                "reversed": mode & 1 != 0,
+                "calibration": mode & 2 != 0,
+                "maintenance": mode & 4 != 0,
+                "led": mode & 8 != 0,
+            }),
+        );
+    }
+    Some(p)
 }
 
 fn position(v: f64, invert: bool) -> Json {
@@ -118,7 +121,13 @@ pub fn tz_cover_state() -> ToZigbee {
     clippy::cast_sign_loss,
     reason = "the uint8 percentage parameter, saturating like the ZCL encoder"
 )]
-fn position_set(cm: CoverMeta, key: &str, value: &Json, meta: &Meta) -> Result<SetResult> {
+/// `tz.cover_position_tilt.convertSet`
+pub fn cover_position_set(
+    cm: CoverMeta,
+    key: &str,
+    value: &Json,
+    meta: &Meta,
+) -> Result<SetResult> {
     let v = assert_number(value, Some(key))?;
     let is_position = key == "position";
     let position = if inverted(cm, meta) { v } else { 100.0 - v };
@@ -152,7 +161,7 @@ pub fn tz_cover_position_tilt(cm: CoverMeta) -> ToZigbee {
             presets::cover_position_tilt_disable_report(),
         ],
         set: Some(SetImpl::Native(Arc::new(move |key, value, set| {
-            position_set(cm, key, value, &set.meta)
+            cover_position_set(cm, key, value, &set.meta)
         }))),
         get: Some(GetImpl::Native(Arc::new(|key, _| {
             let attribute = if key == "position" {

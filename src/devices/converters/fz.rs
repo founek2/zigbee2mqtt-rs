@@ -8,7 +8,9 @@ use crate::devices::REPORT;
 use crate::devices::command_types;
 use crate::devices::converters::{cached, fz, num};
 use crate::devices::exposes::presets;
-use crate::devices::{Fields, FromZigbee, Payload, PayloadExt, number_json};
+use crate::devices::{
+    Fields, FromZigbee, FzImpl, Meta, Payload, PayloadExt, ZclMessage, number_json,
+};
 use crate::js;
 use crate::types::OnOff;
 
@@ -17,20 +19,23 @@ pub fn fz_on_off() -> FromZigbee {
         "genOnOff",
         REPORT,
         vec![presets::state_action()],
-        Arc::new(|msg, meta| {
-            let on_off = num(&msg.data, "onOff")?;
-            let state = OnOff::from(on_off == 1.0);
-            let mut p = Payload::new();
-            p.insert(meta.postfix("state", msg), json!(state));
-            if meta.options.get_bool("state_action") == Some(true) {
-                p.set(
-                    "action",
-                    json!(meta.postfix(&state.as_str().to_lowercase(), msg)),
-                );
-            }
-            Some(p)
-        }),
+        Arc::new(on_off),
     )
+}
+
+/// `fz.on_off.convert`
+fn on_off(msg: &ZclMessage, meta: &Meta) -> Option<Payload> {
+    let on_off = num(&msg.data, "onOff")?;
+    let state = OnOff::from(on_off == 1.0);
+    let mut p = Payload::new();
+    p.insert(meta.postfix("state", msg), json!(state));
+    if meta.options.get_bool("state_action") == Some(true) {
+        p.set(
+            "action",
+            json!(meta.postfix(&state.as_str().to_lowercase(), msg)),
+        );
+    }
+    Some(p)
 }
 
 pub fn fz_device_temperature() -> FromZigbee {
@@ -49,6 +54,16 @@ pub fn fz_device_temperature() -> FromZigbee {
 }
 
 pub fn fz_electrical_measurement() -> FromZigbee {
+    fz(
+        "haElectricalMeasurement",
+        REPORT,
+        vec![],
+        Arc::new(electrical_measurement),
+    )
+}
+
+/// `fz.electrical_measurement.convert`
+pub fn electrical_measurement(msg: &ZclMessage, meta: &Meta) -> Option<Payload> {
     const LOOKUP: &[(&str, &str, &str)] = &[
         ("activePower", "power", "acPower"),
         ("apparentPower", "power_apparent", "acPower"),
@@ -61,44 +76,37 @@ pub fn fz_electrical_measurement() -> FromZigbee {
         ("dcCurrent", "current", "dcCurrent"),
         ("dcVoltage", "voltage", "dcVoltage"),
     ];
-    fz(
-        "haElectricalMeasurement",
-        REPORT,
-        vec![],
-        Arc::new(|msg, meta| {
-            let factor = |key: &str| -> f64 {
-                let m = cached(
-                    meta,
-                    msg,
-                    "haElectricalMeasurement",
-                    &format!("{key}Multiplier"),
-                );
-                let d = cached(
-                    meta,
-                    msg,
-                    "haElectricalMeasurement",
-                    &format!("{key}Divisor"),
-                );
-                match (m, d) {
-                    (Some(m), Some(d)) if m != 0.0 && d != 0.0 => m / d,
-                    _ => 1.0,
-                }
-            };
-            let mut p = Payload::new();
-            for (key, name, factor_key) in LOOKUP {
-                if let Some(v) = num(&msg.data, key) {
-                    p.insert(meta.postfix(name, msg), number_json(v * factor(factor_key)));
-                }
-            }
-            if let Some(pf) = num(&msg.data, "powerFactor") {
-                p.insert(
-                    meta.postfix("power_factor", msg),
-                    number_json(crate::devices::precision_round(pf / 100.0, 2)),
-                );
-            }
-            Some(p)
-        }),
-    )
+    let factor = |key: &str| -> f64 {
+        let m = cached(
+            meta,
+            msg,
+            "haElectricalMeasurement",
+            &format!("{key}Multiplier"),
+        );
+        let d = cached(
+            meta,
+            msg,
+            "haElectricalMeasurement",
+            &format!("{key}Divisor"),
+        );
+        match (m, d) {
+            (Some(m), Some(d)) if m != 0.0 && d != 0.0 => m / d,
+            _ => 1.0,
+        }
+    };
+    let mut p = Payload::new();
+    for (key, name, factor_key) in LOOKUP {
+        if let Some(v) = num(&msg.data, key) {
+            p.insert(meta.postfix(name, msg), number_json(v * factor(factor_key)));
+        }
+    }
+    if let Some(pf) = num(&msg.data, "powerFactor") {
+        p.insert(
+            meta.postfix("power_factor", msg),
+            number_json(crate::devices::precision_round(pf / 100.0, 2)),
+        );
+    }
+    Some(p)
 }
 
 pub fn fz_metering() -> FromZigbee {
@@ -301,28 +309,17 @@ pub fn fz_power_on_behavior() -> FromZigbee {
 /// `fz.on_off_skip_duplicate_transaction`: `fz.on_off` ignoring repeated transaction numbers
 /// (some devices send a report several times).
 pub fn fz_on_off_skip_duplicate_transaction() -> FromZigbee {
-    let FromZigbee {
-        cluster,
-        types,
-        options,
-        convert,
-    } = fz_on_off();
-    let crate::devices::FzImpl::Native(on_off) = convert else {
-        unreachable!("fz_on_off is native")
-    };
-    fz(
-        &cluster,
-        types,
-        options,
-        Arc::new(move |msg, meta| {
+    FromZigbee {
+        convert: FzImpl::Native(Arc::new(|msg, meta| {
             if !msg.data.contains_key("onOff")
                 || crate::devices::converters::msg_processed(msg, meta)
             {
                 return None;
             }
             on_off(msg, meta)
-        }),
-    )
+        })),
+        ..fz_on_off()
+    }
 }
 
 /// `fz.linkquality_from_basic`
@@ -388,7 +385,7 @@ pub fn fz_pressure() -> FromZigbee {
 }
 
 /// The `fz.pressure` payload (`10 ** undefined` makes NaN, published as null).
-pub(crate) fn pressure(msg: &crate::devices::ZclMessage, meta: &crate::devices::Meta) -> Payload {
+pub(crate) fn pressure(msg: &ZclMessage, meta: &Meta) -> Payload {
     let pressure = match num(&msg.data, "scaledValue") {
         Some(scaled) => {
             let scale = cached(meta, msg, "msPressureMeasurement", "scale").unwrap_or(f64::NAN);

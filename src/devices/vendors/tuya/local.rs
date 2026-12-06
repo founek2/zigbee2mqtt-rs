@@ -6,7 +6,7 @@ use std::sync::Arc;
 use serde_json::json;
 
 use crate::devices::converters::{command, fz};
-use crate::devices::light::{Color, ColorState, LightMeta, color_temp_range, tz_color};
+use crate::devices::light::{Color, ColorState, LightMeta, color_set, color_temp_range, tz_color};
 use crate::devices::utils::{get_from_lookup, table};
 use crate::devices::{
     Action, FromZigbee, MessageType, Payload, SetImpl, SetResult, ToZigbee, ZclAction,
@@ -53,38 +53,30 @@ pub fn tz_ts0726_switch_mode() -> ToZigbee {
 /// Assistant color pickers) switches the RGB channels off (`tuyaRgbMode` 0); other colors are
 /// `tz.light_color` (the light's meta: red fix).
 pub fn tz_ts0504b_color() -> ToZigbee {
-    let mut light_color = tz_color(
-        LightMeta {
-            apply_red_fix: true,
-            ..Default::default()
-        },
-        true,
-        false,
-    );
-    let Some(SetImpl::Native(color_set)) = light_color.set.take() else {
-        unreachable!("tz.light_color is native");
+    let lm = LightMeta {
+        apply_red_fix: true,
+        ..Default::default()
     };
     ToZigbee {
         keys: vec!["color".into()],
-        set: Some(SetImpl::Native(Arc::new(move |key, value, set| {
-            let color = Color::from_converter_arg(value)?;
-            let white = match &color {
-                Color::Rgb(rgb) => rgb.0 == 1.0 && rgb.1 == 1.0 && rgb.2 == 1.0,
-                Color::Xy(xy) => {
-                    xy.0 == 0.3125
+        set: Some(SetImpl::Native(Arc::new(move |_, value, set| {
+            // the XY of white
+            let white = match Color::from_converter_arg(value)? {
+                Color::Rgb(rgb) if rgb.0 == 1.0 && rgb.1 == 1.0 && rgb.2 == 1.0 => {
+                    Some(rgb.gamma_corrected().to_xy().rounded(4))
+                }
+                Color::Xy(xy)
+                    if xy.0 == 0.3125
                         || xy.1 == 0.328_947_368_421_052_65
                         || xy.0 == 0.323
-                        || xy.1 == 0.329
+                        || xy.1 == 0.329 =>
+                {
+                    Some(xy)
                 }
-                Color::Hsv(_) => false,
+                _ => None,
             };
-            if !white {
-                return color_set(key, value, set);
-            }
-            let xy = match color {
-                Color::Xy(xy) => xy,
-                Color::Rgb(rgb) => rgb.gamma_corrected().to_xy().rounded(4),
-                Color::Hsv(_) => unreachable!("not white"),
+            let Some(xy) = white else {
+                return color_set(lm, value, set);
             };
             let new = ColorState::xy(xy);
             let mut state = new.to_payload();
@@ -94,7 +86,7 @@ pub fn tz_ts0504b_color() -> ToZigbee {
                 state,
             })
         }))),
-        get: light_color.get,
+        get: tz_color(lm, true, false).get,
         ..Default::default()
     }
 }

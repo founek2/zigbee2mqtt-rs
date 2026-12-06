@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use serde_json::Value as Json;
 
-use crate::devices::converters::{fz_electrical_measurement, read};
+use crate::devices::converters::{electrical_measurement, fz_electrical_measurement, read};
 use crate::devices::exposes::presets;
 use crate::devices::{
     Action, DeviceCondition, Extend, Fields, FromZigbee, FzImpl, Meta, Payload, PayloadExt, Poll,
@@ -84,13 +84,9 @@ const ELECTRICAL_MEASUREMENT: u16 = 0x0b04;
 /// timers.
 pub fn fz_ts011f_electrical_measurement() -> (FromZigbee, Responder) {
     let base = fz_electrical_measurement();
-    let FzImpl::Native(inner) = base.convert.clone() else {
-        unreachable!("fz_electrical_measurement is native")
-    };
-    let respond_inner = inner.clone();
     let fz = FromZigbee {
-        convert: FzImpl::Native(Arc::new(move |msg, meta| {
-            let mut result = inner(msg, meta).unwrap_or_default();
+        convert: FzImpl::Native(Arc::new(|msg, meta| {
+            let mut result = electrical_measurement(msg, meta).unwrap_or_default();
             for (key, _) in DELAYED {
                 if result.get(key).and_then(Json::as_f64) == Some(0.0) {
                     result.remove(key);
@@ -107,8 +103,8 @@ pub fn fz_ts011f_electrical_measurement() -> (FromZigbee, Responder) {
     let responder = Responder {
         cluster: base.cluster,
         types: base.types,
-        respond: RespondImpl::Native(Arc::new(move |msg, meta| {
-            let result = respond_inner(msg, meta).unwrap_or_default();
+        respond: RespondImpl::Native(Arc::new(|msg, meta| {
+            let result = electrical_measurement(msg, meta).unwrap_or_default();
             zero_timers(&result, msg, meta)
         })),
     };

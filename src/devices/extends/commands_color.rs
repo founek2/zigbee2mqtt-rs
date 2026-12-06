@@ -199,9 +199,9 @@ fn move_to_hue(msg: &ZclMessage, meta: &Meta) -> Option<Payload> {
     Some(p)
 }
 
-/// The converters of `m.commandsColorCtrl()`, in herdsman's order.
-fn color_ctrl_converters() -> Vec<FromZigbee> {
-    vec![
+/// The converters of `m.commandsColorCtrl()`, in herdsman's order (that of [`LEGACY_NAMES`]).
+fn color_ctrl_converters() -> [FromZigbee; LEGACY_NAMES.len()] {
+    [
         color_command("moveColorTemp", move_color_temperature),
         color_command("stepColorTemp", step_color_temperature),
         color_command(
@@ -243,25 +243,27 @@ fn color_ctrl_converters() -> Vec<FromZigbee> {
     ]
 }
 
-/// The legacy converter `fz.<name>` of the color commands.
-pub fn fz_color_command(name: &str) -> Option<FromZigbee> {
-    const NAMES: [&str; 13] = [
-        "command_move_color_temperature",
-        "command_step_color_temperature",
-        "command_enhanced_move_to_hue_and_saturation",
-        "command_move_to_hue_and_saturation",
-        "command_step_hue",
-        "command_step_saturation",
-        "command_color_loop_set",
-        "command_move_to_color_temp",
-        "command_move_to_color",
-        "command_move_hue",
-        "command_move_to_saturation",
-        "command_move_to_hue",
-        "command_stop_move_step",
-    ];
-    let i = NAMES.iter().position(|n| *n == name)?;
-    Some(color_ctrl_converters().swap_remove(i))
+/// The names of the legacy `fz.<name>` converters of the color commands, one per converter of
+/// [`color_ctrl_converters`] (same length by type).
+const LEGACY_NAMES: [&str; 13] = [
+    "command_move_color_temperature",
+    "command_step_color_temperature",
+    "command_enhanced_move_to_hue_and_saturation",
+    "command_move_to_hue_and_saturation",
+    "command_step_hue",
+    "command_step_saturation",
+    "command_color_loop_set",
+    "command_move_to_color_temp",
+    "command_move_to_color",
+    "command_move_hue",
+    "command_move_to_saturation",
+    "command_move_to_hue",
+    "command_stop_move_step",
+];
+
+/// The legacy converters `fz.<name>` of the color commands with their names.
+pub fn fz_color_commands() -> impl Iterator<Item = (&'static str, FromZigbee)> {
+    LEGACY_NAMES.into_iter().zip(color_ctrl_converters())
 }
 
 /// `m.commandsColorCtrl({commands, bind, endpointNames})`
@@ -276,7 +278,7 @@ pub fn commands_color_ctrl(
         .with_category("diagnostic");
     Extend {
         exposes: vec![expose],
-        from_zigbee: color_ctrl_converters(),
+        from_zigbee: color_ctrl_converters().into(),
         configure: if bind {
             vec![bind_output("lightingColorCtrl", names)]
         } else {

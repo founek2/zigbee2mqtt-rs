@@ -36,16 +36,13 @@ impl ZclTarget<'_> {
     /// The unicast request of `c` to this target (waiting for the default response unless
     /// `disable_response`).
     fn command_request(&self, c: &ZclCommand) -> ZclRequest {
-        ZclRequest {
-            cluster_specific: c.cluster_specific,
-            ..ZclRequest::global(
-                self.dev.nwk_addr,
-                self.endpoint,
-                self.cluster,
-                c.command,
-                c.payload.clone(),
-            )
-        }
+        ZclRequest::specific(
+            self.dev.nwk_addr,
+            self.endpoint,
+            self.cluster,
+            c.command,
+            c.payload.clone(),
+        )
         .manufacturer(c.manufacturer_code)
         .wait(!c.disable_response)
         .profile(self.profile)
@@ -85,12 +82,7 @@ impl Controller {
             .resolve_cluster(cluster_name)
             .ok_or_else(|| anyhow!("unknown cluster '{cluster_name}'"))?;
         let (cluster_specific, command, manufacturer_code, payload) = match action {
-            ZclAction::Command(c) => (
-                c.cluster_specific,
-                c.command,
-                c.manufacturer_code,
-                c.payload.clone(),
-            ),
+            ZclAction::Command(c) => (true, c.command, c.manufacturer_code, c.payload.clone()),
             ZclAction::Write {
                 attributes,
                 manufacturer_code,

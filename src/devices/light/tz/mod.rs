@@ -16,16 +16,17 @@ use serde_json::Value as Json;
 use crate::devices::exposes::Expose;
 use crate::devices::{Action, SetImpl, SetMeta, SetResult, ToZigbee, ZclAction};
 
+pub(crate) use brightness::onoff_brightness_set;
 pub(crate) use brightness::tz_brightness_step;
 pub use brightness::{
     tz_brightness_move, tz_light_onoff_brightness, tz_light_onoff_brightness_when,
 };
 pub(crate) use color::{
-    tz_color, tz_color_mode, tz_color_options, tz_color_via_color, tz_hue_saturation_move,
-    tz_hue_saturation_step,
+    color_set, tz_color, tz_color_mode, tz_color_options, tz_color_via_color,
+    tz_hue_saturation_move, tz_hue_saturation_step,
 };
 pub(crate) use colortemp::{tz_colortemp_move, tz_colortemp_startup, tz_colortemp_step};
-pub(crate) use effects::tz_effect;
+pub(crate) use effects::{effect_set, tz_effect};
 
 pub(crate) fn ignore(key: &str) -> ToZigbee {
     ToZigbee {

@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use anyhow::{Result, anyhow};
+use anyhow::Result;
 use serde_json::{Value as Json, json};
 
 use super::{fz, read};
@@ -336,7 +336,7 @@ fn normalize_fahrenheit(c: f64) -> f64 {
 
 /// The setpoint written for `value` °C: half degrees (or the nearest half degree Fahrenheit
 /// with the `thermostat_unit: fahrenheit` option), in hundredths.
-fn setpoint(value: &Json, meta: &Meta, key: &str) -> Result<Json> {
+fn setpoint_value(value: &Json, meta: &Meta, key: &str) -> Result<Json> {
     let v = assert_number(value, Some(key))?;
     let fahrenheit = meta.options.get("thermostat_unit") == Some(&json!("fahrenheit"));
     let result = if fahrenheit {
@@ -357,22 +357,58 @@ pub fn thermostat_unit() -> Expose {
     .with_description("Controls the temperature unit of the thermostat (default celsius).")
 }
 
+/// A setpoint of hvacThermostat (herdsman-converters `SETPOINT_LOOKUP`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Setpoint {
+    OccupiedHeating,
+    UnoccupiedHeating,
+    OccupiedCooling,
+    UnoccupiedCooling,
+}
+
+impl Setpoint {
+    pub const ALL: [Self; 4] = [
+        Self::OccupiedHeating,
+        Self::UnoccupiedHeating,
+        Self::OccupiedCooling,
+        Self::UnoccupiedCooling,
+    ];
+
+    /// The state property.
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::OccupiedHeating => "occupied_heating_setpoint",
+            Self::UnoccupiedHeating => "unoccupied_heating_setpoint",
+            Self::OccupiedCooling => "occupied_cooling_setpoint",
+            Self::UnoccupiedCooling => "unoccupied_cooling_setpoint",
+        }
+    }
+
+    /// The hvacThermostat attribute.
+    pub fn attribute(self) -> &'static str {
+        match self {
+            Self::OccupiedHeating => "occupiedHeatingSetpoint",
+            Self::UnoccupiedHeating => "unoccupiedHeatingSetpoint",
+            Self::OccupiedCooling => "occupiedCoolingSetpoint",
+            Self::UnoccupiedCooling => "unoccupiedCoolingSetpoint",
+        }
+    }
+
+    pub fn from_attribute(attribute: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|s| s.attribute() == attribute)
+    }
+}
+
 /// `tz.thermostat_occupied_heating_setpoint` / `unoccupied_heating_setpoint` /
 /// `occupied_cooling_setpoint` / `unoccupied_cooling_setpoint`
-pub fn tz_setpoint(key: &'static str) -> Result<ToZigbee> {
-    let attr = match key {
-        "occupied_heating_setpoint" => "occupiedHeatingSetpoint",
-        "unoccupied_heating_setpoint" => "unoccupiedHeatingSetpoint",
-        "occupied_cooling_setpoint" => "occupiedCoolingSetpoint",
-        "unoccupied_cooling_setpoint" => "unoccupiedCoolingSetpoint",
-        other => return Err(anyhow!("unknown setpoint '{other}'")),
-    };
-    Ok(attribute(
+pub fn tz_setpoint(setpoint: Setpoint) -> ToZigbee {
+    let key = setpoint.key();
+    attribute(
         key,
-        attr,
+        setpoint.attribute(),
         vec![thermostat_unit()],
-        move |v, meta| setpoint(v, meta, key),
-    ))
+        move |v, meta| setpoint_value(v, meta, key),
+    )
 }
 
 /// `utils.getKey(table, value)` (first key in ascending order)

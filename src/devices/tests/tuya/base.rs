@@ -19,7 +19,7 @@ fn tuya_base_answers_time_sync_and_gateway_status() {
     assert!(respond(json!({}), "commandMcuSyncTime").is_empty());
     let r = respond(json!({"time_start": "1970"}), "commandMcuSyncTime");
     assert!(
-        matches!(&r[..], [Action::Zcl(ZclAction::Command(ZclCommand { command: 0x24, cluster_specific: true, payload, .. }))] if payload.len() == 10 && payload[..2] == [8, 0])
+        matches!(&r[..], [Action::Zcl(ZclAction::Command(ZclCommand { command: 0x24, payload, .. }))] if payload.len() == 10 && payload[..2] == [8, 0])
     );
     let r = respond(json!({}), "commandMcuGatewayConnectionStatus");
     assert!(

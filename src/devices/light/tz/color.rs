@@ -39,7 +39,7 @@ fn enhanced_hue(h: f64) -> u16 {
 }
 
 /// `tz.light_color.convertSet`
-pub(super) fn color_set(lm: LightMeta, value: &Json, set: &SetMeta) -> Result<SetResult> {
+pub(crate) fn color_set(lm: LightMeta, value: &Json, set: &SetMeta) -> Result<SetResult> {
     let color = Color::from_converter_arg(value)?;
     let (transtime, _) = transition(set)?;
     let mut actions = vec![];

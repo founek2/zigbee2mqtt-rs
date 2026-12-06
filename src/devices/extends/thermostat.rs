@@ -129,17 +129,6 @@ fn part(
     }
 }
 
-/// `SETPOINT_LOOKUP`: the property of a setpoint attribute.
-fn setpoint_property(attribute: &str) -> anyhow::Result<&'static str> {
-    Ok(match attribute {
-        "occupiedHeatingSetpoint" => "occupied_heating_setpoint",
-        "unoccupiedHeatingSetpoint" => "unoccupied_heating_setpoint",
-        "occupiedCoolingSetpoint" => "occupied_cooling_setpoint",
-        "unoccupiedCoolingSetpoint" => "unoccupied_cooling_setpoint",
-        other => anyhow::bail!("thermostat: unknown setpoint '{other}'"),
-    })
-}
-
 /// The local temperature: `fz.thermostat`, its `/get` and the reporting.
 fn local_temperature(args: &ThermostatArgs, out: &mut Extend) {
     let (lt, _) = &args.local_temperature;
@@ -216,9 +205,10 @@ pub fn thermostat(args: &ThermostatArgs) -> anyhow::Result<Extend> {
     }
     let (p, setpoints) = &args.setpoints;
     for (attribute, r) in setpoints {
-        let property = setpoint_property(attribute)?;
-        climate = climate.with_setpoint(property, r.min, r.max, r.step, access::ALL);
-        let tz = t::tz_setpoint(property)?;
+        let setpoint = t::Setpoint::from_attribute(attribute)
+            .ok_or_else(|| anyhow::anyhow!("thermostat: unknown setpoint '{attribute}'"))?;
+        climate = climate.with_setpoint(setpoint.key(), r.min, r.max, r.step, access::ALL);
+        let tz = t::tz_setpoint(setpoint);
         part(
             p,
             tz,

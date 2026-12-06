@@ -24,8 +24,6 @@ pub trait ClusterCommand {
     const CLUSTER: &'static str;
     const CLUSTER_ID: u16;
     const ID: u8;
-    /// herdsman `response`: the command (server to client) answering this one.
-    const RESPONSE: Option<u8>;
     /// herdsman's command name (`moveToLevel`).
     #[cfg(test)]
     const NAME: &'static str;
@@ -38,6 +36,19 @@ pub trait ClusterCommand {
         self.encode(&mut out);
         out
     }
+
+    /// herdsman `response`, for code generic over all commands: `Some` exactly for the
+    /// commands implementing [`WithResponse`] (the generator overrides it for them).
+    fn response() -> Option<u8> {
+        None
+    }
+}
+
+/// A command herdsman's cluster table lists a `response` for: the command (server to client)
+/// answering this one. Generated only for those commands, so code that relies on the answer
+/// (checking its status) does not compile for the others.
+pub trait WithResponse: ClusterCommand {
+    const RESPONSE: u8;
 }
 
 /// A command with genLevelCtrl / lightingColorCtrl's trailing `optionsMask` and
@@ -211,14 +222,20 @@ fn ser_opt_ieee<S: serde::Serializer>(v: &Option<u64>, s: S) -> Result<S::Ok, S:
     }
 }
 
-/// `(cluster, command, typed encoding, parameters as JSON)`
+/// `(cluster, command, typed encoding, parameters as JSON, response)`
 #[cfg(test)]
-type Sample = (&'static str, &'static str, Vec<u8>, serde_json::Value);
+type Sample = (
+    &'static str,
+    &'static str,
+    Vec<u8>,
+    serde_json::Value,
+    Option<u8>,
+);
 
 #[cfg(test)]
 fn sample<C: ClusterCommand + serde::Serialize>(c: C) -> Sample {
     let json = serde_json::to_value(&c).expect("serialisable");
-    (C::CLUSTER, C::NAME, c.payload(), json)
+    (C::CLUSTER, C::NAME, c.payload(), json, C::response())
 }
 
 include!(concat!(env!("OUT_DIR"), "/zcl_commands.rs"));
@@ -228,22 +245,25 @@ mod tests {
     use serde_json::{Value as Json, json};
 
     use super::*;
-    use crate::protocol::zcl::encode_command;
+    use crate::protocol::zcl::{encode_command, lookup_command};
 
     fn same_as_table<C: ClusterCommand + serde::Serialize>(c: C) -> Vec<u8> {
-        let (cluster, name, typed, params) = sample(c);
+        let (cluster, name, typed, params, _) = sample(c);
         let (_, _, table) = encode_command(cluster, name, &params).expect("table encoding");
         assert_eq!(typed, table, "{cluster}.{name} {params}");
         typed
     }
 
     /// Every generated command with default values encodes like the table encoder (where the
-    /// table encoder accepts the defaults: some restrictions reject zeros).
+    /// table encoder accepts the defaults: some restrictions reject zeros), and has the table's
+    /// `response` (`WithResponse` exactly for the commands that list one).
     #[test]
     fn every_command_encodes_like_the_table() {
         let (mut compared, mut total) = (0, 0);
-        for (cluster, name, typed, params) in samples() {
+        for (cluster, name, typed, params, response) in samples() {
             total += 1;
+            let (_, command) = lookup_command(cluster, json!(name)).expect("in the table");
+            assert_eq!(response, command.response, "{cluster}.{name} response");
             let params = match params {
                 Json::Null => json!({}),
                 p => p,
@@ -258,6 +278,14 @@ mod tests {
             compared * 10 > total * 9,
             "only {compared} of {total} compared"
         );
+    }
+
+    #[test]
+    fn with_response_only_for_commands_with_a_response() {
+        // herdsman genScenes `store` → `storeRsp` (0x04); genOnOff `toggle` has none
+        assert_eq!(<gen_scenes::Store as WithResponse>::RESPONSE, 0x04);
+        assert_eq!(gen_scenes::Store::response(), Some(0x04));
+        assert_eq!(gen_on_off::Toggle::response(), None);
     }
 
     #[test]

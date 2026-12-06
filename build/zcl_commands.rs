@@ -238,14 +238,13 @@ fn write_struct(
         format!("        const CLUSTER_ID: u16 = {cluster_id:#06x};\n"),
     );
     w(out, format!("        const ID: u8 = {id:#04x};\n"));
-    let response = command
-        .get("response")
-        .and_then(Json::as_u64)
-        .map_or_else(|| "None".to_string(), |r| format!("Some({r:#04x})"));
-    w(
-        out,
-        format!("        const RESPONSE: Option<u8> = {response};\n"),
-    );
+    let response = command.get("response").and_then(Json::as_u64);
+    if response.is_some() {
+        w(
+            out,
+            "        fn response() -> Option<u8> {\n            Some(<Self as WithResponse>::RESPONSE)\n        }\n".into(),
+        );
+    }
     w(out, "        #[cfg(test)]\n".into());
     w(
         out,
@@ -276,7 +275,16 @@ fn write_struct(
         }
         w(out, "        }\n".into());
     }
-    w(out, "    }\n\n".into());
+    w(out, "    }\n".into());
+    if let Some(r) = response {
+        w(
+            out,
+            format!(
+                "    impl WithResponse for {ty} {{\n        const RESPONSE: u8 = {r:#04x};\n    }}\n"
+            ),
+        );
+    }
+    w(out, "\n".into());
     samples.push(if fields.is_empty() {
         format!("{module}::{ty}")
     } else {

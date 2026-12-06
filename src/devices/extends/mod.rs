@@ -24,10 +24,10 @@ pub use commands::{
     brightness_move_responder, commands_level_ctrl, commands_on_off, commands_scenes,
     commands_window_covering, fz_command_action, fz_command_scene, level_ctrl_converters,
 };
-pub use commands_color::{commands_color_ctrl, fz_color_command};
+pub use commands_color::{commands_color_ctrl, fz_color_commands};
 pub use cover::{
-    CoverMeta, WindowCoveringArgs, fz_cover_position_tilt, invert_cover, tz_cover_mode,
-    tz_cover_position_tilt, tz_cover_state, window_covering,
+    CoverMeta, WindowCoveringArgs, cover_position_set, cover_position_tilt, fz_cover_position_tilt,
+    invert_cover, tz_cover_mode, tz_cover_position_tilt, tz_cover_state, window_covering,
 };
 pub use ias::ias_zone_alarm;
 pub use measurement::{

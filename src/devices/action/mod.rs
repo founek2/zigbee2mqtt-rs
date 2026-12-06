@@ -184,13 +184,13 @@ impl From<ZclAction> for Action {
     }
 }
 
-/// A ZCL command (herdsman `endpoint.command(..)` / `endpoint.zclCommand(..)`).
+/// A cluster specific ZCL command (herdsman `endpoint.command(..)`); global commands are
+/// `ZclAction::Read` / `Write` / ...
 #[derive(Debug, Clone, PartialEq)]
 pub struct ZclCommand {
     pub endpoint: Option<u8>,
     pub cluster: String,
     pub command: u8,
-    pub cluster_specific: bool,
     pub payload: Vec<u8>,
     pub manufacturer_code: Option<u16>,
     /// Do not wait for (and ask the device not to send) a default response.
@@ -204,7 +204,6 @@ impl ZclCommand {
             endpoint: None,
             cluster: cluster.into(),
             command,
-            cluster_specific: true,
             payload,
             manufacturer_code: None,
             disable_response: false,

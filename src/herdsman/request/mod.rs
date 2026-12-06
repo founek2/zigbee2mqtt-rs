@@ -215,7 +215,7 @@ impl ZclRequest {
     /// lists one (else for the default response), like herdsman's `endpoint.command`.
     pub fn command<C: ClusterCommand>(nwk: u16, endpoint: u8, command: &C) -> Self {
         Self {
-            response: C::RESPONSE,
+            response: C::response(),
             ..Self::specific(nwk, endpoint, C::CLUSTER_ID, C::ID, command.payload())
         }
     }

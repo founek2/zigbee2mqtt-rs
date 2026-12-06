@@ -80,24 +80,8 @@ pub(in crate::devices::script) fn fz_module() -> Module {
     FuncRegistration::new("ias_smoke_alarm_1")
         .set_into_module(&mut m, converters::fz_ias_smoke_alarm_1);
     // the color commands of remotes (`m.commandsColorCtrl`)
-    for name in [
-        "command_move_color_temperature",
-        "command_step_color_temperature",
-        "command_enhanced_move_to_hue_and_saturation",
-        "command_move_to_hue_and_saturation",
-        "command_step_hue",
-        "command_step_saturation",
-        "command_color_loop_set",
-        "command_move_to_color_temp",
-        "command_move_to_color",
-        "command_move_hue",
-        "command_move_to_saturation",
-        "command_move_to_hue",
-        "command_stop_move_step",
-    ] {
-        FuncRegistration::new(name).set_into_module(&mut m, move || {
-            crate::devices::extends::fz_color_command(name).expect("a color command converter")
-        });
+    for (name, converter) in crate::devices::extends::fz_color_commands() {
+        FuncRegistration::new(name).set_into_module(&mut m, move || converter.clone());
     }
     FuncRegistration::new("command_toggle").set_into_module(&mut m, converters::fz_command_toggle);
     FuncRegistration::new("linkquality_from_basic")
@@ -205,14 +189,9 @@ pub(in crate::devices::script) fn tz_module() -> Module {
         ] {
             FuncRegistration::new(name).set_into_module(&mut m, f);
         }
-        for key in [
-            "occupied_heating_setpoint",
-            "unoccupied_heating_setpoint",
-            "occupied_cooling_setpoint",
-            "unoccupied_cooling_setpoint",
-        ] {
-            FuncRegistration::new(format!("thermostat_{key}"))
-                .set_into_module(&mut m, move || t::tz_setpoint(key).expect("known setpoint"));
+        for setpoint in t::Setpoint::ALL {
+            FuncRegistration::new(format!("thermostat_{}", setpoint.key()))
+                .set_into_module(&mut m, move || t::tz_setpoint(setpoint));
         }
     }
     FuncRegistration::new("cover_state")

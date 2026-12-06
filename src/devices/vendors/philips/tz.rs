@@ -165,13 +165,9 @@ pub fn hue_power_on_error() -> ToZigbee {
 /// `philipsTz.effect`: Hue effects natively, the stop variants also stop Hue effects, the others
 /// with the standard `tz.effect`.
 pub fn effect() -> ToZigbee {
-    let standard = crate::devices::light::tz_effect();
-    let Some(SetImpl::Native(standard)) = standard.set else {
-        unreachable!("tz.effect is native")
-    };
     ToZigbee {
         keys: vec!["effect".into()],
-        set: Some(SetImpl::Native(Arc::new(move |key, value, set| {
+        set: Some(SetImpl::Native(Arc::new(|key, value, set| {
             let lower = assert_string(value, Some("effect"))?.to_lowercase();
             if matches!(
                 lower.as_str(),
@@ -179,7 +175,7 @@ pub fn effect() -> ToZigbee {
             ) {
                 let mut actions = vec![multi_color(codec::hex_bytes("200000"))];
                 if matches!(lower.as_str(), "finish_effect" | "stop_effect")
-                    && let Ok(r) = standard(key, value, set)
+                    && let Ok(r) = crate::devices::light::effect_set(key, value, set)
                 {
                     actions.extend(r.actions);
                 }
@@ -189,7 +185,7 @@ pub fn effect() -> ToZigbee {
                 });
             }
             let Some(t) = codec::effect_type(&lower) else {
-                return standard(key, value, set);
+                return crate::devices::light::effect_set(key, value, set);
             };
             let mut d = Philips2Data {
                 on_off: Some(true),

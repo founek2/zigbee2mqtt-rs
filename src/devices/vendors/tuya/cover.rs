@@ -13,7 +13,10 @@ use super::switch::{fz_lookup, tz_lookup};
 use crate::database::DeviceRecord;
 use crate::devices::converters::{fz, read};
 use crate::devices::exposes::{Expose, access};
-use crate::devices::extends::{CoverMeta, fz_cover_position_tilt, tz_cover_position_tilt};
+use crate::devices::extends::{
+    CoverMeta, cover_position_set, cover_position_tilt, fz_cover_position_tilt,
+    tz_cover_position_tilt,
+};
 use crate::devices::utils::{assert_number, assert_string, get_from_lookup};
 use crate::devices::{
     Action, CustomAttribute, CustomCluster, Fields, FromZigbee, GetImpl, Meta, NativeExposes,
@@ -300,13 +303,9 @@ fn is_stale_model(dev: &DeviceRecord) -> bool {
 /// STOP report repeating the start position is corrected to the position reported while moving
 /// (the device is told the corrected position by [`ts130f_correction_responder`]).
 pub fn fz_ts130f_cover_position(cm: CoverMeta) -> FromZigbee {
-    let inner = fz_cover_position_tilt(cm);
-    let crate::devices::FzImpl::Native(convert) = inner.convert.clone() else {
-        unreachable!("fz.cover_position_tilt is native");
-    };
     FromZigbee {
         convert: crate::devices::FzImpl::Native(Arc::new(move |msg, meta| {
-            let mut result = convert(msg, meta)?;
+            let mut result = cover_position_tilt(cm, msg, meta)?;
             let property = meta.postfix("position", msg);
             let position = result.get(&property).and_then(Json::as_f64);
             let moving = msg.data.get_u64("tuyaMovingState");
@@ -345,7 +344,7 @@ pub fn fz_ts130f_cover_position(cm: CoverMeta) -> FromZigbee {
             }
             Some(result)
         })),
-        ..inner
+        ..fz_cover_position_tilt(cm)
     }
 }
 
@@ -372,9 +371,6 @@ pub fn ts130f_correction_responder() -> Responder {
 /// `_TZ3000_yruungrl` starts and where it goes.
 pub fn tz_ts130f_cover_position(cm: CoverMeta) -> ToZigbee {
     let mut tz = tz_cover_position_tilt(cm);
-    let Some(SetImpl::Native(inner)) = tz.set.take() else {
-        unreachable!("tz.cover_position_tilt is native");
-    };
     tz.set = Some(SetImpl::Native(Arc::new(move |key, value, set| {
         let start = set.meta.state.get_f64("position");
         if is_stale_model(set.meta.device)
@@ -393,7 +389,7 @@ pub fn tz_ts130f_cover_position(cm: CoverMeta) -> ToZigbee {
                 );
             });
         }
-        inner(key, value, set)
+        cover_position_set(cm, key, value, &set.meta)
     })));
     tz
 }

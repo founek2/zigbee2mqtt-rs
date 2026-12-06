@@ -14,6 +14,7 @@ pub use color::{cached_color_temp_range, color_temp_range, map_number_range};
 pub use color_state::{ColorMode, ColorState};
 pub(crate) use fz::fz_brightness as fz_level_brightness;
 pub(crate) use level_config::on_level;
+pub(crate) use tz::{color_set, effect_set, onoff_brightness_set};
 pub(crate) use tz::{ignore as tz_ignore, tz_color, tz_color_via_color as tz_via_color, tz_effect};
 pub use tz::{tz_brightness_move, tz_light_onoff_brightness, tz_light_onoff_brightness_when};
 
