@@ -24,6 +24,9 @@ pub struct Command {
     #[serde(rename = "ID")]
     pub id: u8,
     pub name: String,
+    /// The cluster specific command the device answers with (herdsman `command.response`).
+    #[serde(default)]
+    pub response: Option<u8>,
     #[serde(default)]
     parameters: Vec<Parameter>,
 }
@@ -135,7 +138,9 @@ pub fn find_command(cluster_name: &str, cluster_id: u16, key: &Json) -> Result<&
 
 /// The cluster ID and the command `command` (a name or an ID) of `cluster` (a name or a numeric
 /// ID).
-fn lookup(cluster: &str, command: Json) -> Result<(u16, &'static Command)> {
+/// The cluster ID and the command `command` (a name or an ID) of `cluster` (a name or a numeric
+/// ID).
+pub fn lookup(cluster: &str, command: Json) -> Result<(u16, &'static Command)> {
     let id = super::clusters::resolve_cluster(cluster)
         .ok_or_else(|| anyhow!("Status '{}' {cluster}", status_name(UNSUPPORTED_CLUSTER)))?;
     Ok((id, find_command(cluster, id, &command)?))
@@ -155,16 +160,19 @@ pub fn encode_command(
     payload: &Json,
 ) -> Result<(u16, u8, Vec<u8>)> {
     let (id, command) = lookup(cluster, command.into())?;
-    let none = Map::new();
-    let params = match payload {
-        Json::Null => &none,
-        Json::Object(params) => params,
-        other => bail!("payload is not a object, got {other}"),
-    };
-    Ok((id, command.id, command.encode(params)?))
+    Ok((id, command.id, command.encode_payload(payload)?))
 }
 
 impl Command {
+    /// [`Self::encode`] of a payload object (or `null` for none).
+    pub fn encode_payload(&self, payload: &Json) -> Result<Vec<u8>> {
+        match payload {
+            Json::Null => self.encode(&Map::new()),
+            Json::Object(params) => self.encode(params),
+            other => bail!("payload is not a object, got {other}"),
+        }
+    }
+
     /// `ZclFrame.writePayloadCluster`: the parameters of `payload` in order; a parameter whose
     /// conditions don't hold is left out.
     pub fn encode(&self, payload: &Map<String, Json>) -> Result<Vec<u8>> {

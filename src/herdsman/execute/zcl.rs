@@ -11,7 +11,7 @@ use crate::database::{DeviceRecord, ReportingRecord};
 use crate::devices::{Definition, ZclAction, ZclCommand};
 use crate::herdsman::Controller;
 use crate::herdsman::request::ZclRequest;
-use crate::protocol::zcl::{self, Clusters, Frame, cmd};
+use crate::protocol::zcl::{self, Clusters, cmd};
 
 /// The device, cluster and endpoint a [`ZclAction`] addresses.
 struct ZclTarget<'a> {
@@ -37,19 +37,18 @@ impl ZclTarget<'_> {
     /// `disable_response`).
     fn command_request(&self, c: &ZclCommand) -> ZclRequest {
         ZclRequest {
-            nwk: self.dev.nwk_addr,
-            endpoint: self.endpoint,
-            cluster: self.cluster,
             cluster_specific: c.cluster_specific,
-            command: c.command,
-            manufacturer_code: c.manufacturer_code,
-            payload: c.payload.clone(),
-            wait: !c.disable_response,
-            profile: self.profile,
-            response: None,
-            server_to_client: false,
-            tsn: None,
+            ..ZclRequest::global(
+                self.dev.nwk_addr,
+                self.endpoint,
+                self.cluster,
+                c.command,
+                c.payload.clone(),
+            )
         }
+        .manufacturer(c.manufacturer_code)
+        .wait(!c.disable_response)
+        .profile(self.profile)
     }
 }
 
@@ -123,11 +122,14 @@ impl Controller {
                 return Ok(());
             }
         };
-        let seq = self.requests.next_zcl_seq();
-        let frame = Frame::request(cluster_specific, command, seq, manufacturer_code, payload);
-        self.require_adapter()?
-            .send_multicast(id, profile, cluster, COORDINATOR_ENDPOINT, &frame.encode())
-            .await
+        let req = ZclRequest {
+            cluster_specific,
+            ..ZclRequest::global(0, 0xff, cluster, command, payload)
+        }
+        .manufacturer(manufacturer_code)
+        .profile(profile)
+        .wait(false);
+        self.zcl_multicast(id, &req).await
     }
     /// Sends one request; a read returns the values it got (by attribute name).
     pub(in crate::herdsman) async fn execute_zcl(

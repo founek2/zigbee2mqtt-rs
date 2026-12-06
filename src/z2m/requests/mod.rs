@@ -5,6 +5,7 @@
 //! bindings (`bind.rs`), reporting (`reporting.rs`) and groups (`group.rs`). Payloads are parsed
 //! into typed structs (`payload.rs`).
 
+mod action;
 mod bind;
 mod bridge;
 mod device;
@@ -21,6 +22,8 @@ use crate::bus::Inbound;
 
 fn response(request: &Json, result: Result<Json>) -> Json {
     let mut r = match result {
+        // no data (JavaScript's `undefined`) is left out
+        Ok(Json::Null) => json!({"status": "ok"}),
         Ok(data) => json!({"data": data, "status": "ok"}),
         Err(e) => json!({"data": {}, "status": "error", "error": format!("{e:#}")}),
     };

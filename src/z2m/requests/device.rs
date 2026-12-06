@@ -52,7 +52,10 @@ impl Bridge {
             "device/bind" => self.bind_request(p, false).await,
             "device/unbind" => self.bind_request(p, true).await,
             "device/binds/clear" => self.clear_binds_request(p).await,
-            "device/reporting/configure" => self.configure_reporting_request(p).await,
+            // `device/configure_reporting`: zigbee2mqtt's older name
+            "device/reporting/configure" | "device/configure_reporting" => {
+                self.configure_reporting_request(p).await
+            }
             "device/reporting/read" => self.read_reporting_request(p).await,
             "device/rename" => {
                 let r: Rename = parse(p)?;

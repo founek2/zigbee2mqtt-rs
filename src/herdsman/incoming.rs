@@ -7,6 +7,7 @@ use tokio::sync::mpsc;
 
 use super::cluster_commands::parse_cluster_command;
 use super::ias::enroll_response;
+use super::request::ZclReply;
 use super::{Controller, ControllerEvent, OtaFrame};
 use crate::adapter::{AdapterEvent, COORDINATOR_ENDPOINT, HA_PROFILE};
 use crate::database::{DeviceRecord, InterviewState};
@@ -99,7 +100,14 @@ impl Controller {
             Ok(f) => f,
             Err(e) => return tracing::debug!("Invalid ZCL frame from {sender:#06x}: {e}"),
         };
-        self.requests.resolve_zcl(sender, cluster, &frame);
+        self.requests.resolve_zcl(&ZclReply {
+            frame: frame.clone(),
+            nwk: sender,
+            cluster,
+            endpoint,
+            lqi,
+            group,
+        });
 
         let Some(dev) = self.device_by_nwk(sender) else {
             return tracing::debug!("ZCL message from unknown device {sender:#06x}");

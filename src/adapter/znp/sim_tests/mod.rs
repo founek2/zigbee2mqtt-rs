@@ -14,6 +14,7 @@ use crate::adapter::test_support::{
 
 mod join;
 mod ota;
+mod raw;
 
 const PLUG: u64 = 0x0012_4b00_0000_0001;
 const COORDINATOR: u64 = 0x0012_4b00_1122_3344;

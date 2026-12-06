@@ -864,3 +864,39 @@ async fn bridge_devices_endpoint_names() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// `action` (herdsman-converters `ACTIONS`) and the older `device/configure_reporting` name.
+#[tokio::test]
+async fn actions_and_configure_reporting_alias() {
+    let dir = std::env::temp_dir().join(format!("z2m-rs-actions-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let port = free_port();
+    let _server = start(&dir, port, "");
+    let mut ws = connect(&format!("ws://127.0.0.1:{port}/api?token=secret")).await;
+    wait_for(&mut ws, "bridge/devices").await;
+
+    let r = request(&mut ws, "action", json!({"params": {}, "transaction": 1})).await;
+    assert_eq!(
+        r,
+        json!({"data": {}, "status": "error", "error": "Invalid payload", "transaction": 1})
+    );
+    let r = request(&mut ws, "action", json!({"action": "dance"})).await;
+    assert_eq!(r["error"], "Invalid action");
+    let r = request(
+        &mut ws,
+        "action",
+        json!({"action": "raw", "params": {"profile_id": 0, "cluster_key": 2, "zdo_params": [0]}}),
+    )
+    .await;
+    assert_eq!(r["error"], "Raw ZDO requests are not supported");
+
+    let r = request(
+        &mut ws,
+        "device/configure_reporting",
+        json!({"id": "nope", "cluster": "genOnOff", "attribute": "onOff",
+            "minimum_report_interval": 0, "maximum_report_interval": 3600}),
+    )
+    .await;
+    assert_eq!(r["error"], "Device 'nope' does not exist");
+    let _ = std::fs::remove_dir_all(&dir);
+}

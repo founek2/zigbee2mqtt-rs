@@ -65,6 +65,7 @@ impl Bridge {
                 Ok(json!({"value": value}))
             }
             "health_check" => Ok(json!({"healthy": true})),
+            "action" => self.action_request(p).await,
             "options" => {
                 let Options { options } = parse(p)?;
                 let changed = c.apply_options(&options, LIVE_SETTINGS)?;

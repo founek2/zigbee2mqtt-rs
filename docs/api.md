@@ -32,7 +32,7 @@ Unsupported requests get an error response (`Request '<name>' is not supported b
 | `device/bind` | ✔ | 🟡 | To a device endpoint, the coordinator or a group (name, ID or `default_bind_group`). Reporting on the target is not set up after binding (zigbee2mqtt does). |
 | `device/unbind`                           | ✔  | 🟡     | Like `bind`. Unbinding from the coordinator disables the configured reportings of the cluster unless `skip_disable_reporting`.                                                        |
 | `device/binds/clear`                      | ✔  | ✅     | ZDO Clear_All_Bindings_req (Zigbee R23, few devices support it).                                                                                                                       |
-| `device/reporting/configure`              | ✔  | ✅     | Binds the cluster to the coordinator first, like zigbee2mqtt.                                                                                                                          |
+| `device/reporting/configure`              | ✔  | ✅     | Binds the cluster to the coordinator first, like zigbee2mqtt. Also as `device/configure_reporting`, zigbee2mqtt's older name.                                                          |
 | `device/reporting/read`                   | ✔  | ✅     | Updates `configured_reportings` from the device's answer. The response decoding is unit tested only (the simulator does not answer it).                                               |
 | `group/add` | ✔ | ✅ | Name or `{friendly_name, id?}`; the lowest free ID unless one is given. Names are unique across devices and groups. |
 | `group/remove` | ✔ | ✅ | The members leave the group first (genGroups `remove`), `force` skips that. |
@@ -44,7 +44,7 @@ Unsupported requests get an error response (`Request '<name>' is not supported b
 | `touchlink/identify`                      | ✔  | ➖     |                                                                                                                                                                                        |
 | `touchlink/factory_reset`                 | ✔  | ➖     |                                                                                                                                                                                        |
 | `group/members/remove_all` |    | ✅ | genGroups `removeAll` on one endpoint (not used by the UI). |
-| `action`                                  | ✔  | ❌     | Dev console and the Philips Hue factory reset on the Touchlink page.                                                                                                                  |
+| `action`                                  | ✔  | 🟡     | `raw` ZCL frames (herdsman `sendRaw`) to an endpoint or a group, global commands `read`, `write`, `writeUndiv`, `writeNoRsp`, `configReport`, `readReportConfig`; the response is herdsman's `ZclPayload`. Not supported: raw ZDO requests, broadcasts, inter-PAN frames, custom `timeout`, and `philips_hue_factory_reset` (needs Touchlink). |
 | `install_code/add`                        | ✔  | ✅     | EmberZNet and Z-Stack (zigbee-sim only accepts hashed Z-Stack keys, so the Z-Stack path is not simulator tested).                                                                      |
 | `extension/save`, `extension/remove`      | ✔  | ➖     | JavaScript extensions; `bridge/extensions` is always `[]`.                                                                                                                             |
 | `converter/save`, `converter/remove`      | ✔  | ➖     | JavaScript converters; `bridge/converters` is always `[]`. Own Rhai definitions go into `--external-devices`.                                                                         |
@@ -69,7 +69,7 @@ Unsupported requests get an error response (`Request '<name>' is not supported b
 | `bridge/state`       | ✔  | ✅     |                                                                                                                             |
 | `bridge/info`        | ✔  | ✅     | `os.node_version` is the Rust compiler's version (`rustc 1.x.y`); `config_schema` is the zigbee2mqtt schema from `assets/`.  |
 | `bridge/devices`     | ✔  | ✅     | Endpoint `name` from the definition's endpoint names (left out for unnamed endpoints, like zigbee2mqtt). |
-| `bridge/groups` | ✔ | 🟡 | Configured groups with their members and scenes. |
+| `bridge/groups` | ✔ | ✅ | Configured groups with their members and scenes. |
 | `bridge/definitions` | ✔ | ✅ | herdsman's cluster table and `ACTIONS` names, plus the custom clusters of the devices. |
 | `bridge/extensions`  | ✔  | ➖     | Always `[]`.                                                                                                                |
 | `bridge/converters`  | ✔  | ➖     | Always `[]`.                                                                                                                |

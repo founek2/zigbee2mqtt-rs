@@ -20,6 +20,7 @@ mod join_policy;
 mod management;
 mod network_scan;
 mod persist;
+mod raw;
 mod read_request;
 mod request;
 mod scenes;
@@ -41,6 +42,8 @@ pub use events::{ControllerEvent, InterviewStatus, OtaFrame, SceneOwner};
 pub use groups::GroupInfo;
 pub use management::RemoveDevice;
 pub use network_scan::Scan;
+pub use raw::{RawDestination, RawZcl};
+pub use request::ZclReply;
 
 use request::Requests;
 use timers::Timers;

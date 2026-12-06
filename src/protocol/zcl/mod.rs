@@ -7,6 +7,7 @@
 
 mod clusters;
 mod commands;
+mod foundation;
 mod frame;
 mod reader;
 pub mod specific;
@@ -15,8 +16,10 @@ mod types;
 
 pub use clusters::{
     Clusters, CustomAttribute, CustomCluster, HERDSMAN, attribute_name, cluster_name,
+    resolve_cluster,
 };
-pub use commands::{command_id, encode_command};
+pub use commands::{command_id, encode_command, lookup as lookup_command};
+pub use foundation::encode_foundation;
 pub use frame::{
     Frame, Header, cmd, encode_configure_reporting, encode_read, encode_read_reporting_config,
     encode_write, parse_read_reporting_config_response, parse_read_response, parse_report,

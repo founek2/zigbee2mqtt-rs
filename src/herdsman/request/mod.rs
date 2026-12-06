@@ -26,7 +26,19 @@ enum PendingKey {
 #[derive(Debug)]
 enum Response {
     Zdo(Vec<u8>),
-    Zcl(Frame),
+    Zcl(ZclReply),
+}
+
+/// The ZCL frame answering a request, with where it came from.
+#[derive(Debug, Clone)]
+pub struct ZclReply {
+    pub frame: Frame,
+    pub nwk: u16,
+    pub cluster: u16,
+    pub endpoint: u8,
+    pub lqi: u8,
+    /// APS group, 0 for none
+    pub group: u16,
 }
 
 /// A waiting request: where its response goes and, for a command with a cluster specific
@@ -115,16 +127,19 @@ impl Requests {
 
     /// Hands a global ZCL response, or the cluster specific response a request waits for, to
     /// that request.
-    pub(super) fn resolve_zcl(&self, nwk: u16, cluster: u16, frame: &Frame) -> bool {
-        let h = &frame.header;
-        let key = PendingKey::Zcl { nwk, seq: h.seq };
+    pub(super) fn resolve_zcl(&self, reply: &ZclReply) -> bool {
+        let h = &reply.frame.header;
+        let key = PendingKey::Zcl {
+            nwk: reply.nwk,
+            seq: h.seq,
+        };
         if h.cluster_specific && h.server_to_client {
             let expected = self
                 .pending
                 .lock()
                 .get(&key)
-                .is_some_and(|w| w.specific == Some((cluster, h.command)));
-            return expected && self.resolve(&key, Response::Zcl(frame.clone()));
+                .is_some_and(|w| w.specific == Some((reply.cluster, h.command)));
+            return expected && self.resolve(&key, Response::Zcl(reply.clone()));
         }
         let is_response = !h.cluster_specific
             && matches!(
@@ -135,7 +150,7 @@ impl Requests {
                     | cmd::READ_REPORTING_CONFIG_RSP
                     | cmd::DEFAULT_RSP
             );
-        is_response && self.resolve(&key, Response::Zcl(frame.clone()))
+        is_response && self.resolve(&key, Response::Zcl(reply.clone()))
     }
 }
 
@@ -160,6 +175,11 @@ pub(super) struct ZclRequest {
     pub server_to_client: bool,
     /// The sequence number of the request this answers (`None`: a new one).
     pub tsn: Option<u8>,
+    /// The coordinator endpoint it is sent from.
+    pub src_endpoint: u8,
+    /// The frame's disable default response flag (`None`: a default response is asked for
+    /// when waiting for a cluster specific command).
+    pub disable_default_response: Option<bool>,
 }
 
 impl ZclRequest {
@@ -178,6 +198,8 @@ impl ZclRequest {
             response: None,
             server_to_client: false,
             tsn: None,
+            src_endpoint: COORDINATOR_ENDPOINT,
+            disable_default_response: None,
         }
     }
 
@@ -251,28 +273,59 @@ impl Controller {
         }
     }
 
+    /// The frame of a request, with a new sequence number unless it answers one.
+    fn zcl_frame(&self, req: &ZclRequest) -> Frame {
+        let seq = req.tsn.unwrap_or_else(|| self.requests.next_zcl_seq());
+        let mut frame = Frame::request(
+            req.cluster_specific,
+            req.command,
+            seq,
+            req.manufacturer_code,
+            req.payload.clone(),
+        );
+        frame.header.server_to_client = req.server_to_client;
+        // ask for a default response so command delivery can be confirmed
+        frame.header.disable_default_response = req
+            .disable_default_response
+            .unwrap_or(!(req.wait && req.cluster_specific));
+        frame
+    }
+
     /// Sends a ZCL frame and optionally waits for the matching response (same sequence number).
+    /// A default response with a failure status is an error.
     pub(super) async fn zcl_request(&self, req: ZclRequest) -> Result<Option<Frame>> {
+        let cluster = req.cluster;
+        let Some(reply) = self.zcl_exchange(req).await? else {
+            return Ok(None);
+        };
+        let f = reply.frame;
+        if !f.header.cluster_specific
+            && f.header.command == cmd::DEFAULT_RSP
+            && f.payload.get(1).is_some_and(|s| *s != 0)
+        {
+            let request = format!("{} command", zcl::cluster_name(cluster));
+            return Err(zcl::ZclStatusError::new(request, f.payload[1]).into());
+        }
+        Ok(Some(f))
+    }
+
+    /// Sends a ZCL frame and, when `req.wait`, returns the response as it came.
+    pub(super) async fn zcl_exchange(&self, req: ZclRequest) -> Result<Option<ZclReply>> {
+        let frame = self.zcl_frame(&req);
         let ZclRequest {
             nwk,
             endpoint,
             cluster,
-            cluster_specific,
-            command,
-            manufacturer_code,
-            payload,
             wait,
             profile,
             response,
-            server_to_client,
-            tsn,
+            src_endpoint,
+            ..
         } = req;
-        let seq = tsn.unwrap_or_else(|| self.requests.next_zcl_seq());
-        let mut frame = Frame::request(cluster_specific, command, seq, manufacturer_code, payload);
-        frame.header.server_to_client = server_to_client;
-        // ask for a default response so command delivery can be confirmed
-        frame.header.disable_default_response = !(wait && cluster_specific);
-        let key = PendingKey::Zcl { nwk, seq };
+        let key = PendingKey::Zcl {
+            nwk,
+            seq: frame.header.seq,
+        };
         let rx = wait.then(|| {
             self.requests
                 .register_specific(key.clone(), response.map(|c| (cluster, c)))
@@ -282,7 +335,7 @@ impl Controller {
                 nwk,
                 profile,
                 cluster,
-                COORDINATOR_ENDPOINT,
+                src_endpoint,
                 endpoint,
                 &frame.encode(),
             )
@@ -297,18 +350,23 @@ impl Controller {
             )
             .await?
         {
-            Response::Zcl(f) => {
-                if !f.header.cluster_specific
-                    && f.header.command == cmd::DEFAULT_RSP
-                    && f.payload.get(1).is_some_and(|s| *s != 0)
-                {
-                    let request = format!("{} command", zcl::cluster_name(cluster));
-                    return Err(zcl::ZclStatusError::new(request, f.payload[1]).into());
-                }
-                Ok(Some(f))
-            }
+            Response::Zcl(reply) => Ok(Some(reply)),
             Response::Zdo(_) => unreachable!("responses are keyed by kind"),
         }
+    }
+
+    /// Sends a request to the group `group` (destination endpoint 0xff, no response).
+    pub(super) async fn zcl_multicast(&self, group: u16, req: &ZclRequest) -> Result<()> {
+        let frame = self.zcl_frame(req);
+        self.require_adapter()?
+            .send_multicast(
+                group,
+                req.profile,
+                req.cluster,
+                req.src_endpoint,
+                &frame.encode(),
+            )
+            .await
     }
 
     /// herdsman `endpoint.commandResponse`: a cluster specific server -> client command (with the
@@ -362,80 +420,4 @@ impl Controller {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn read_rsp(seq: u8) -> Frame {
-        Frame {
-            header: zcl::Header {
-                cluster_specific: false,
-                manufacturer_code: None,
-                server_to_client: true,
-                disable_default_response: true,
-                seq,
-                command: cmd::READ_RSP,
-            },
-            payload: vec![],
-        }
-    }
-
-    #[tokio::test]
-    async fn responses_are_matched_by_address_and_sequence() {
-        let r = Requests::default();
-        let key = PendingKey::Zcl {
-            nwk: 0x1234,
-            seq: 7,
-        };
-        let rx = r.register(key.clone());
-        assert!(
-            !r.resolve_zcl(0x1234, 6, &read_rsp(8)),
-            "other sequence number"
-        );
-        assert!(!r.resolve_zcl(0x4321, 6, &read_rsp(7)), "other device");
-        assert!(r.resolve_zcl(0x1234, 6, &read_rsp(7)));
-        assert!(matches!(r.wait(key, rx, "read").await, Ok(Response::Zcl(f)) if f.header.seq == 7));
-        assert!(r.pending.lock().is_empty());
-
-        let key = PendingKey::Zdo {
-            nwk: 0x1234,
-            cluster: 0x8005,
-            seq: 3,
-        };
-        let rx = r.register(key.clone());
-        assert!(
-            !r.resolve_zdo(0x1234, 0x0005, vec![3, 0]),
-            "request cluster, not a response"
-        );
-        assert!(r.resolve_zdo(0x1234, 0x8005, vec![3, 0]));
-        assert!(matches!(r.wait(key, rx, "active ep").await, Ok(Response::Zdo(d)) if d == [3, 0]));
-    }
-
-    #[tokio::test]
-    async fn unanswered_requests_time_out_and_are_forgotten() {
-        let r = Requests::with_timeout(Duration::from_millis(10));
-        let key = PendingKey::Zcl { nwk: 1, seq: 1 };
-        let rx = r.register(key.clone());
-        let e = r.wait(key, rx, "ZCL genBasic to 0x0001").await.unwrap_err();
-        assert!(e.to_string().contains("timeout"), "{e}");
-        assert!(r.pending.lock().is_empty());
-        assert!(
-            !r.resolve_zcl(1, 6, &read_rsp(1)),
-            "late response is ignored"
-        );
-    }
-
-    #[tokio::test]
-    async fn cluster_specific_responses_only_when_expected() {
-        let r = Requests::default();
-        let key = PendingKey::Zcl { nwk: 1, seq: 9 };
-        let mut add_rsp = read_rsp(9);
-        add_rsp.header.cluster_specific = true;
-        add_rsp.header.command = 0x00;
-        let _plain = r.register(key.clone());
-        assert!(!r.resolve_zcl(1, 0x0004, &add_rsp), "not waited for");
-        let rx = r.register_specific(key.clone(), Some((0x0004, 0x00)));
-        assert!(!r.resolve_zcl(1, 0x0006, &add_rsp), "other cluster");
-        assert!(r.resolve_zcl(1, 0x0004, &add_rsp));
-        assert!(matches!(r.wait(key, rx, "add").await, Ok(Response::Zcl(_))));
-    }
-}
+mod tests;
