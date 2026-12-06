@@ -73,19 +73,12 @@ pub fn data_value(dp_value: &Json) -> Json {
 
 static SEQ: AtomicU16 = AtomicU16::new(0);
 
-/// `sendDataPoints`: a `dataRequest` with one datapoint (`disableDefaultResponse`).
-pub fn data_request(dp: u8, datatype: u8, data: &[u8]) -> Action {
-    let seq = SEQ
-        .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |s| {
-            Some((s + 1) % 0xffff)
-        })
-        .unwrap_or_default();
-    data_request_seq(dp, datatype, data, seq)
-}
-
-/// `sendDataPoints(entity, [dpValue], "dataRequest", seq)`
-fn data_request_seq(dp: u8, datatype: u8, data: &[u8], seq: u16) -> Action {
-    SendCommand::DataRequest.send(dp, datatype, data, seq)
+/// herdsman's sequence number of datapoint commands sent without one.
+fn next_seq() -> u16 {
+    SEQ.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |s| {
+        Some((s + 1) % 0xffff)
+    })
+    .unwrap_or_default()
 }
 
 /// `meta.tuyaSendCommand`: the command datapoints are written with.
@@ -128,8 +121,13 @@ fn value_bytes(v: f64) -> [u8; 4] {
     js::to_uint32(js::math_round(v)).to_be_bytes()
 }
 
-/// `sendDataPointBool` / `sendDataPointValue` / `sendDataPointEnum` / string
+/// `sendDataPointBool` / `sendDataPointValue` / `sendDataPointEnum` / string, as `dataRequest`
 pub fn send_datapoint(dp: u8, datatype: u8, value: &Json) -> Result<Action> {
+    send_datapoint_with(dp, datatype, value, SendCommand::DataRequest)
+}
+
+/// `sendDataPoint*(entity, dp, value, cmd)`: a datapoint sent with `cmd`.
+pub fn send_datapoint_with(dp: u8, datatype: u8, value: &Json, cmd: SendCommand) -> Result<Action> {
     let data = match datatype {
         dp_type::BOOL => vec![u8::from(
             value
@@ -159,7 +157,7 @@ pub fn send_datapoint(dp: u8, datatype: u8, value: &Json) -> Result<Action> {
             .ok_or_else(|| anyhow::anyhow!("datapoint {dp}: raw data must be an array of bytes"))?,
         other => bail!("datapoint {dp}: unknown datatype {other}"),
     };
-    Ok(data_request(dp, datatype, &data))
+    Ok(cmd.send(dp, datatype, &data, next_seq()))
 }
 
 // --- the datapoint table (tuya.fz.datapoints / tuya.tz.datapoints) -----------------------

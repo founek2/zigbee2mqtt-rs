@@ -6,6 +6,7 @@ mod covers;
 mod legacy;
 mod lights;
 mod matching;
+mod rcbo;
 mod sensors;
 
 use serde_json::{Value as Json, json};

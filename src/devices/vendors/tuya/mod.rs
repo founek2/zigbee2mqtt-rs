@@ -47,7 +47,7 @@ pub use cover::{
 };
 pub use datapoints::{
     Datapoint, SendCommand, Skip, data_value, datapoints, datapoints_with, parse_datapoints,
-    send_datapoint,
+    send_datapoint, send_datapoint_with,
 };
 pub use led::{fz_led_controller, tz_led_control, tz_led_controller};
 pub use legacy::{

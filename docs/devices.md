@@ -3381,6 +3381,7 @@ hardware verification per model): edit that file and run
 | Tuya [TS0601_multifunction_switch](https://www.zigbee2mqtt.io/devices/TS0601_multifunction_switch.html) — 1 gang touch panel switch with backlight color modes, child lock, timer, and brightness | ✅ | no | 2026-11-30 |
 | Tuya [TS0601_pir_solar](https://www.zigbee2mqtt.io/devices/TS0601_pir_solar.html) — Solar PIR occupancy sensor | ✅ | no | 2026-11-30 |
 | Tuya [TS0601_power_monitoring_switch](https://www.zigbee2mqtt.io/devices/TS0601_power_monitoring_switch.html) — Touch panel switch with power monitoring and timer | ✅ | no | 2026-11-30 |
+| Tuya [TS0601_rcbo](https://www.zigbee2mqtt.io/devices/TS0601_rcbo.html) — DIN mount RCBO with smart energy metering | ✅ | no | 2026-12-06 |
 | Tuya [TS0601_smart_air_house_keeper](https://www.zigbee2mqtt.io/devices/TS0601_smart_air_house_keeper.html) — Smart air house keeper | ✅ | no | 2026-12-06 |
 | Tuya [TS0601_smoke_1](https://www.zigbee2mqtt.io/devices/TS0601_smoke_1.html) — Smoke sensor | ✅ | no | 2026-11-30 |
 | Tuya [TS0601_smoke_3](https://www.zigbee2mqtt.io/devices/TS0601_smoke_3.html) — Photoelectric smoke detector | ✅ | no | 2026-11-30 |

@@ -266,7 +266,10 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
   `tz.light_onoff_brightness` (or the TS0505B transition fix) needs the same meta there. `tuya::electricity_measurement_poll(#{ electrical_measurement: true, metering: false })`.
   Datapoints: `msg.data.dpValues` (array of `#{ dp, datatype, data }`), `tuya::dp_value(dp_value)`
   (= `tuya.getDataValue`), `tuya::send_dp(dp, tuya::DP_BOOL | DP_VALUE | DP_ENUM | DP_STRING | DP_RAW | DP_BITMAP, value)`
-  (= `tuya.sendDataPoint*`). `tuya.modernExtend.dpBinary/dpNumeric/dpEnumLookup` have no native
+  (= `tuya.sendDataPoint*`), with a fourth argument `#{ send_command: "sendData" }` for herdsman's
+  `cmd` argument (`"dataRequest"` is the default). A local converter repacking several settings into
+  one raw datapoint reads the others from `meta.state`, like `devices/tuya/ts0601_rcbo.rhai`.
+  `tuya.modernExtend.dpBinary/dpNumeric/dpEnumLookup` have no native
   extend: write `exposes` + a `from_zigbee` on `manuSpecificTuya` (`types: ["commandDataResponse", "commandDataReport"]`)
   + a `to_zigbee` sending datapoints, like `devices/giex/qt06_2.rhai`.
 * **SONOFF / eWeLink**: `sonoff::ewelink_cluster()`, `sonoff::CLUSTER` (`customClusterEwelink`),
@@ -443,6 +446,8 @@ Script fromZigbee: herdsman `convert: (model, msg, publish, options, meta) => {.
   attribute names, or the numeric id as a string for unknown attributes (`"65281"`).
 * `meta`: `#{ model, options (device options incl. calibration / precision), state (cached state), message, endpoint_name, endpoints (name -> id), multi_endpoint, multi_endpoint_skip, device: #{ ieee_address, model_id, manufacturer_name } }`.
 * `utils.postfixWithEndpointName(value, msg, model, meta)` → `postfix_with_endpoint_name(value, msg, meta)`.
+* `utils.toNumber(value, property)` → `to_number(value, property)` (`parseFloat`, throwing herdsman's
+  `'property' is not a number, got ..` otherwise).
 * Return a map (merged into the state) or `()` for nothing. Calibration / precision is applied
   afterwards (`postProcessConvertedFromZigbeeMessage`), so don't round in the converter unless
   herdsman does.

@@ -47,7 +47,7 @@ use rhai::{Dynamic, Engine, EvalAltResult, FuncRegistration, Map, OptimizationLe
 use crate::devices::exposes::Expose;
 use crate::devices::extends::{self, BatteryArgs};
 use crate::devices::{Action, Extend, FromZigbee, ToZigbee};
-use convert::{flag, strings};
+use convert::{flag, strings, to_json};
 use extend_fns::{battery_args, register_extends};
 use modules::{
     access_module, develco_module, expose_module, fz_module, ikea_module, legrand_module,
@@ -152,6 +152,14 @@ pub fn engine(store: Arc<DeviceStore>) -> (Engine, Collector) {
         let publish_duplicates = flag(&meta, "publish_duplicate_transaction", false);
         tsn.is_some_and(|tsn| store.already_processed(publish_duplicates, &ieee, endpoint, tsn))
     });
+    // utils.toNumber(value, property): parseFloat, herdsman's error when it isn't a number
+    engine.register_fn(
+        "to_number",
+        |value: Dynamic, property: &str| -> RhaiResult<f64> {
+            crate::devices::utils::to_number(&to_json(&value), Some(property))
+                .map_err(|e| e.to_string().into())
+        },
+    );
     // utils.addActionGroup(payload, msg, model)
     engine.register_fn("add_action_group", |payload: &mut Map, msg: Map| {
         if let Some(g) = msg
