@@ -774,6 +774,10 @@ def light_args(a, tuya):
     return f"{fn}(#{{ {', '.join(parts)} }})" if parts else f"{fn}()"
 
 
+# lib/philips.ts philips2Cluster (addManuSpecificPhilips2Cluster)
+PHILIPS2_CLUSTER = 'custom_cluster("manuSpecificPhilips2", 64515, #{ "state": #{ id: 2, type: 65 } }, #{ manufacturer_code: 4107 })'
+
+
 def wrapped_light(e):
     """An m.light changed by a known vendor wrapper -> the native vendor light."""
     diff, args = e.get("diff", {}), e.get("args") or [{}]
@@ -821,6 +825,8 @@ VENDOR_EXTENDS = {
     "sunricher.externalSwitchType": "sunricher::external_switch_type()",
     "sunricher.minimumPWM": "sunricher::minimum_pwm()",
     "lumi.lumiZigbeeOTA": "lumi::zigbee_ota()",
+    "ikea.ikeaBattery": "ikea::battery()",
+    "ikea.ikeaConfigureGenPollCtrl": "ikea::configure_gen_poll_ctrl()",
     "lumi.lumiPreventLeave": "lumi::prevent_leave()",
     "lumi.fp1eSpatialLearning": "lumi::fp1e_spatial_learning()",
     "lumi.fp1eRestartDevice": "lumi::fp1e_restart_device()",
@@ -871,6 +877,10 @@ def extend(e):
 def known_extend(e):
     if e["name"] == "MUTATED m.light":
         return [wrapped_light(e)]
+    if e["name"] == "MUTATED m.onOff" and CURRENT.get("file") == "philips.js" \
+            and set(e.get("diff", {})) == {"configure_changed", "onEvent_changed", "ota"}:
+        # philips.m.onOff: m.onOff({ota: true, ...args}) with addManuSpecificPhilips2Cluster
+        return [m_on_off(e.get("args") or []), PHILIPS2_CLUSTER]
     if "args" not in e or e["name"].startswith("MUTATED"):
         raise Unsupported(f"extend {e['name']}")
     n, args = e["name"], e["args"]

@@ -978,8 +978,13 @@ hardware verification per model): edit that file and run
 | iHseno [ZC-W1](https://www.zigbee2mqtt.io/devices/ZC-W1.html) — Temperature & humidity sensor | ✅ | no | 2026-12-04 |
 | IKEA [90504044](https://www.zigbee2mqtt.io/devices/90504044.html) — NYMANE pendant lamp | ✅ | no | 2026-12-04 |
 | IKEA [E160x/E170x/E190x](https://www.zigbee2mqtt.io/devices/E160x_E170x_E190x.html) — TRADFRI control outlet | ✅ | no | 2026-11-30 |
+| IKEA [E1744](https://www.zigbee2mqtt.io/devices/E1744.html) — SYMFONISK sound remote, gen 1 | ✅ | no | 2026-12-06 |
+| IKEA [E1757](https://www.zigbee2mqtt.io/devices/E1757.html) — FYRTUR roller blind, block-out | ✅ | no | 2026-12-06 |
 | IKEA [E1836](https://www.zigbee2mqtt.io/devices/E1836.html) — ASKVADER on/off switch | ✅ | no | 2026-11-30 |
 | IKEA [E1842](https://www.zigbee2mqtt.io/devices/E1842.html) — KNYCKLAN electronic dishwasher shut-off unit | ✅ | no | 2026-11-30 |
+| IKEA [E1926](https://www.zigbee2mqtt.io/devices/E1926.html) — KADRILJ roller blind | ✅ | no | 2026-12-06 |
+| IKEA [E2102](https://www.zigbee2mqtt.io/devices/E2102.html) — PRAKTLYSING cellular blind | ✅ | no | 2026-12-06 |
+| IKEA [E2103](https://www.zigbee2mqtt.io/devices/E2103.html) — TREDANSEN cellular blind, block-out | ✅ | no | 2026-12-06 |
 | IKEA [E2112](https://www.zigbee2mqtt.io/devices/E2112.html) — VINDSTYRKA air quality and humidity sensor | ✅ | no | 2026-12-04 |
 | IKEA [E2201](https://www.zigbee2mqtt.io/devices/E2201.html) — RODRET wireless dimmer/power switch | ✅ | no | 2026-11-30 |
 | IKEA [E2202](https://www.zigbee2mqtt.io/devices/E2202.html) — BADRING water leakage sensor | ✅ | no | 2026-12-04 |
@@ -2117,6 +2122,7 @@ hardware verification per model): edit that file and run
 | Philips [8718699673147](https://www.zigbee2mqtt.io/devices/8718699673147.html) — Hue white A60 bulb E27 bluetooth | ✅ | no | 2026-11-30 |
 | Philips [8718699688820](https://www.zigbee2mqtt.io/devices/8718699688820.html) — Hue Filament Standard A60/E27 bluetooth | ✅ | no | 2026-11-30 |
 | Philips [8718699688882](https://www.zigbee2mqtt.io/devices/8718699688882.html) — Hue white Filament bulb G93 E27 bluetooth | ✅ | no | 2026-11-30 |
+| Philips [8718699689308](https://www.zigbee2mqtt.io/devices/8718699689308.html) — Hue smart plug - UK | ✅ | no | 2026-12-06 |
 | Philips [8718699703424](https://www.zigbee2mqtt.io/devices/8718699703424.html) — Hue white and color ambiance LightStrip plus | ✅ | no | 2026-11-30 |
 | Philips [8719514279131](https://www.zigbee2mqtt.io/devices/8719514279131.html) — Hue white E27 LED bulb filament giant globe | ✅ | no | 2026-11-30 |
 | Philips [8719514279155](https://www.zigbee2mqtt.io/devices/8719514279155.html) — Hue white G125 B22 LED bulb filament giant globe | ✅ | no | 2026-11-30 |
@@ -2134,6 +2140,7 @@ hardware verification per model): edit that file and run
 | Philips [871951433908](https://www.zigbee2mqtt.io/devices/871951433908.html) — Hue white ambiance Buckram double spotlight with Bluetooth (black) | ✅ | no | 2026-11-30 |
 | Philips [8719514339125](https://www.zigbee2mqtt.io/devices/8719514339125.html) — Hue white ambiance Buckram triple spotlight with Bluetooth | ✅ | no | 2026-11-30 |
 | Philips [8719514339163](https://www.zigbee2mqtt.io/devices/8719514339163.html) — Hue white ambiance Buckram quadruple spotlight with Bluetooth (Black) | ✅ | no | 2026-11-30 |
+| Philips [8719514342361](https://www.zigbee2mqtt.io/devices/8719514342361.html) — Hue smart plug - AU | ✅ | no | 2026-12-06 |
 | Philips [8719514343320](https://www.zigbee2mqtt.io/devices/8719514343320.html) — Hue white A67 bulb E26 with Bluetooth (1600 Lumen) | ✅ | no | 2026-11-30 |
 | Philips [8719514344723](https://www.zigbee2mqtt.io/devices/8719514344723.html) — Akari downlight | ✅ | no | 2026-11-30 |
 | Philips [8719514382350](https://www.zigbee2mqtt.io/devices/8719514382350.html) — Akari downlight | ✅ | no | 2026-11-30 |
@@ -2222,6 +2229,9 @@ hardware verification per model): edit that file and run
 | Philips [9290022267](https://www.zigbee2mqtt.io/devices/9290022267.html) — Hue white ambiance E26 with Bluetooth | ✅ | no | 2026-11-30 |
 | Philips [9290022267A](https://www.zigbee2mqtt.io/devices/9290022267A.html) — Hue white ambiance E27 with Bluetooth | ✅ | no | 2026-11-30 |
 | Philips [9290022268](https://www.zigbee2mqtt.io/devices/9290022268.html) — Hue White A19 bulb with Bluetooth | ✅ | no | 2026-11-30 |
+| Philips [929002240401](https://www.zigbee2mqtt.io/devices/929002240401.html) — Hue smart plug - EU | ✅ | no | 2026-12-06 |
+| Philips [9290022407](https://www.zigbee2mqtt.io/devices/9290022407.html) — Hue smart plug bluetooth | ✅ | no | 2026-12-06 |
+| Philips [9290022408](https://www.zigbee2mqtt.io/devices/9290022408.html) — Hue smart plug - AU | ✅ | no | 2026-12-06 |
 | Philips [9290022411](https://www.zigbee2mqtt.io/devices/9290022411.html) — Hue white single filament bulb A19 E26 with Bluetooth | ✅ | no | 2026-11-30 |
 | Philips [929002241201](https://www.zigbee2mqtt.io/devices/929002241201.html) — Hue white filament Edison E27 LED | ✅ | no | 2026-11-30 |
 | Philips [9290022415](https://www.zigbee2mqtt.io/devices/9290022415.html) — Hue White G25 E26 Edison Filament Globe Bluetooth | ✅ | no | 2026-11-30 |
@@ -2260,6 +2270,7 @@ hardware verification per model): edit that file and run
 | Philips [929002422901](https://www.zigbee2mqtt.io/devices/929002422901.html) — Hue Play gradient lightstrip 75 | ✅ | no | 2026-11-30 |
 | Philips [9290024406](https://www.zigbee2mqtt.io/devices/9290024406.html) — Hue P45 light bulb | ✅ | no | 2026-11-30 |
 | Philips [9290024406A](https://www.zigbee2mqtt.io/devices/9290024406A.html) — Hue P45 light bulb | ✅ | no | 2026-11-30 |
+| Philips [9290024426](https://www.zigbee2mqtt.io/devices/9290024426.html) — Hue smart plug - CH | ✅ | no | 2026-12-06 |
 | Philips [92900244777](https://www.zigbee2mqtt.io/devices/92900244777.html) — Hue White Ambiance E27 ST64 filament bulb | ✅ | no | 2026-11-30 |
 | Philips [929002459201](https://www.zigbee2mqtt.io/devices/929002459201.html) — Hue white filament Edison ST72 E27 LED | ✅ | no | 2026-11-30 |
 | Philips [9290024683](https://www.zigbee2mqtt.io/devices/9290024683.html) — Hue white ambiance A19 1100lm with Bluetooth | ✅ | no | 2026-11-30 |
@@ -2301,6 +2312,8 @@ hardware verification per model): edit that file and run
 | Philips [929003047601](https://www.zigbee2mqtt.io/devices/929003047601.html) — Hue White and Color Ambiance GU10 (Centura) | ✅ | no | 2026-11-30 |
 | Philips [929003047801](https://www.zigbee2mqtt.io/devices/929003047801.html) — Hue white ambiance Buckram double spotlight with Bluetooth (white) | ✅ | no | 2026-11-30 |
 | Philips [929003048201](https://www.zigbee2mqtt.io/devices/929003048201.html) — Hue white ambiance Buckram quadruple spotlight with Bluetooth (White) | ✅ | no | 2026-11-30 |
+| Philips [929003050601](https://www.zigbee2mqtt.io/devices/929003050601.html) — Hue smart plug | ✅ | no | 2026-12-06 |
+| Philips [9290030509](https://www.zigbee2mqtt.io/devices/9290030509.html) — Hue smart plug - EU | ✅ | no | 2026-12-06 |
 | Philips [9290030514](https://www.zigbee2mqtt.io/devices/9290030514.html) — Hue Filament Standard A60/E27 bluetooth | ✅ | no | 2026-11-30 |
 | Philips [9290030516](https://www.zigbee2mqtt.io/devices/9290030516.html) — Hue filament standard A60/E27 Bluetooth | ✅ | no | 2026-11-30 |
 | Philips [9290030517](https://www.zigbee2mqtt.io/devices/9290030517.html) — Hue white filament Edison ST64 E27 LED | ✅ | no | 2026-11-30 |
@@ -2460,6 +2473,8 @@ hardware verification per model): edit that file and run
 | Philips [929004295101](https://www.zigbee2mqtt.io/devices/929004295101.html) — Hue Essential Flex lightstrip (5m) | ✅ | no | 2026-11-30 |
 | Philips [929004295401](https://www.zigbee2mqtt.io/devices/929004295401.html) — Hue White and Color Ambiance E12 Full Spectrum Light | ✅ | no | 2026-11-30 |
 | Philips [929004295601](https://www.zigbee2mqtt.io/devices/929004295601.html) — Hue white ambiance B39 Candle E14 | ✅ | no | 2026-11-30 |
+| Philips [929004296701](https://www.zigbee2mqtt.io/devices/929004296701.html) — Hue wired on/off switch (1 channel) | ✅ | no | 2026-12-06 |
+| Philips [929004296801](https://www.zigbee2mqtt.io/devices/929004296801.html) — Hue wired wall switch module 2 channel | ✅ | no | 2026-12-06 |
 | Philips [929004296901](https://www.zigbee2mqtt.io/devices/929004296901.html) — Hue wired dimmer switch | ✅ | no | 2026-11-30 |
 | Philips [929004297401](https://www.zigbee2mqtt.io/devices/929004297401.html) — Hue Devote S Ceiling Light Panel White & Color Ambiance (White) | ✅ | no | 2026-11-30 |
 | Philips [929004308301](https://www.zigbee2mqtt.io/devices/929004308301.html) — Hue Turaco outdoor wall light | ✅ | no | 2026-11-30 |

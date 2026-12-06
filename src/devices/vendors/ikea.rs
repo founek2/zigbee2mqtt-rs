@@ -8,14 +8,16 @@ use std::time::{Duration, Instant};
 use serde_json::{Value as Json, json};
 
 use crate::devices::action::DeviceActions;
-use crate::devices::converters::cluster_command;
+use crate::devices::converters::{cluster_command, fz, read};
 use crate::devices::exposes::{Expose, access, presets};
+use crate::devices::extends::set_power_source_when_unknown;
 use crate::devices::light::{
     LightArgs, NoOffTransition, light, on_level, transition, tz_via_color,
 };
 use crate::devices::{
     Action, EventHook, Extend, Meta, NativeSet, Restore, SetImpl, ToZigbee, ZclAction,
 };
+use crate::devices::{Fields, Payload, PayloadExt, REPORT, number_json, precision_round, semver};
 use crate::js;
 use crate::protocol::zcl::specific::{WithOptions, gen_level_ctrl};
 
@@ -182,6 +184,71 @@ fn bulb_on_announce() -> Action {
 /// like a JavaScript buffer.
 fn on_level_raw(level: &Json) -> u32 {
     js::to_uint32(on_level(level)) & 0xff
+}
+
+/// `ikeaBattery()`: `batteryPercentageRemaining`, not divided by 2 on firmware that reports 100
+/// for full (remotes below 2.4.0, E2103 below 24.4.13; loose semver).
+pub fn ikea_battery() -> Extend {
+    let mut ext = crate::devices::extends::battery(crate::devices::extends::BatteryArgs::default());
+    ext.from_zigbee = vec![fz(
+        "genPowerCfg",
+        REPORT,
+        vec![],
+        Arc::new(|msg, meta| {
+            let mut p = Payload::new();
+            if let Some(v) = msg
+                .data
+                .get_f64("batteryPercentageRemaining")
+                .filter(|v| *v < 255.0)
+            {
+                let divide = !reports_full_as_100(meta.model, meta.device.sw_build_id.as_deref());
+                let percentage = if divide { v / 2.0 } else { v };
+                p.set("battery", number_json(precision_round(percentage, 2)));
+            }
+            Some(p)
+        }),
+    )];
+    ext.to_zigbee = vec![
+        ToZigbee::new(["battery"])
+            .get_actions(vec![read("genPowerCfg", &["batteryPercentageRemaining"])]),
+    ];
+    ext.configure.push(set_power_source_when_unknown("Battery"));
+    ext
+}
+
+/// Firmware reporting a full battery as 100 instead of 200 (herdsman's `dividePercentage =
+/// false`): only decided for a valid loose semver `softwareBuildID`.
+fn reports_full_as_100(model: &str, sw_build_id: Option<&str>) -> bool {
+    let Some(sw) = sw_build_id.filter(|sw| semver::valid_loose(sw)) else {
+        return false;
+    };
+    let fixed_in = if model == "E2103" { "24.4.13" } else { "2.4.0" };
+    semver::lt_loose(sw, fixed_in)
+}
+
+/// `ikeaConfigureGenPollCtrl({endpointId})`: firmware 24 and above checks in every 48 hours.
+pub fn ikea_configure_gen_poll_ctrl(endpoint: u8) -> Extend {
+    let configure = Action::ForDevice(DeviceActions(Arc::new(move |dev, _, _| {
+        // `Number(device.softwareBuildID.split(".")[0]) >= 24`
+        let major = dev
+            .sw_build_id
+            .as_deref()
+            .and_then(|sw| sw.split('.').next())
+            .map_or(f64::NAN, |major| js::number(&json!(major)));
+        if major >= 24.0 {
+            let write = ZclAction::write(
+                "genPollCtrl",
+                vec![("checkinInterval".into(), None, json!(172_800))],
+            );
+            vec![Action::Zcl(write.endpoint(endpoint))]
+        } else {
+            vec![]
+        }
+    })));
+    Extend {
+        configure: vec![configure],
+        ..Default::default()
+    }
 }
 
 #[cfg(test)]

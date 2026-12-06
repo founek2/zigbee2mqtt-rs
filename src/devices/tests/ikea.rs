@@ -236,3 +236,61 @@ fn ikea_light_restores_options_on_announce() {
         [Action::Restore(Restore::Reporting)]
     );
 }
+
+/// `ikeaBattery()` (lib/ikea.ts): `batteryPercentageRemaining / 2`, except on firmware that
+/// reports 100 for full (E2103 below 24.4.13, others below 2.4.0); unknown firmware divides.
+#[test]
+fn ikea_battery_percentage() {
+    let reg = registry();
+    let battery = |model_id: &str, sw: Option<&str>| {
+        let def = reg.find(Some(model_id), None).expect(model_id);
+        let dev = DeviceRecord {
+            sw_build_id: sw.map(String::from),
+            ..device(model_id)
+        };
+        let report = json!({"batteryPercentageRemaining": 120});
+        convert(
+            &reg,
+            &def,
+            &dev,
+            msg("genPowerCfg", "attributeReport", report),
+        )
+    };
+    let blind = "FYRTUR block-out roller blind";
+    assert_eq!(battery(blind, Some("2.3.088")), json!({"battery": 120}));
+    assert_eq!(battery(blind, Some("2.4.0")), json!({"battery": 60}));
+    assert_eq!(battery(blind, Some("abc")), json!({"battery": 60}));
+    assert_eq!(battery(blind, None), json!({"battery": 60}));
+    let tredansen = "TREDANSEN block-out cellul blind";
+    assert_eq!(battery(tredansen, Some("24.4.5")), json!({"battery": 120}));
+    assert_eq!(battery(tredansen, Some("24.4.13")), json!({"battery": 60}));
+}
+
+/// `ikeaConfigureGenPollCtrl()`: firmware 24 and above gets a 48 hour check-in interval.
+#[test]
+fn ikea_configure_gen_poll_ctrl() {
+    let reg = registry();
+    let model_id = "FYRTUR block-out roller blind";
+    let def = reg.find(Some(model_id), None).expect(model_id);
+    let actions = |sw: &str| -> Vec<Action> {
+        let dev = DeviceRecord {
+            sw_build_id: Some(sw.into()),
+            ..device(model_id)
+        };
+        def.configure
+            .iter()
+            .filter_map(|a| match a {
+                Action::ForDevice(f) => Some((f.0)(&dev, reg.store(), &EMPTY)),
+                _ => None,
+            })
+            .flatten()
+            .collect()
+    };
+    let write = ZclAction::write(
+        "genPollCtrl",
+        vec![("checkinInterval".into(), None, json!(172_800))],
+    )
+    .endpoint(1);
+    assert_eq!(actions("24.4.6"), [Action::Zcl(write)]);
+    assert_eq!(actions("2.3.088"), []);
+}

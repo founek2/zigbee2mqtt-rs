@@ -11,6 +11,7 @@
 //! * `fz::*` / `tz::*` native converters, `battery(#{..})` / `ias_zone_alarm(#{..})` extends.
 //! * `zcl::read / write / command / bind / report` build device actions.
 //! * `lumi::parse_struct(bytes)` decodes Xiaomi/Lumi TLV structs, `precision_round(v, n)`.
+//! * `ikea::battery()` / `configure_gen_poll_ctrl(..)`: IKEA extends.
 //! * `develco::gen_basic_cluster()` / `read_gen_basic_primary_versions()` / `fault_status()` /
 //!   `battery_low_aa()` Develco / frient extends.
 //! * `legrand::*` Legrand / BTicino clusters (`devices_cluster()`, ..), converters
@@ -49,9 +50,9 @@ use crate::devices::{Action, Extend, FromZigbee, ToZigbee};
 use convert::{flag, strings};
 use extend_fns::{battery_args, register_extends};
 use modules::{
-    access_module, develco_module, expose_module, fz_module, legrand_module, lumi_module,
-    register_expose_builders, shelly_module, sonoff_module, sunricher_module, tuya_module,
-    tz_module, zcl_module,
+    access_module, develco_module, expose_module, fz_module, ikea_module, legrand_module,
+    lumi_module, register_expose_builders, shelly_module, sonoff_module, sunricher_module,
+    tuya_module, tz_module, zcl_module,
 };
 
 pub(crate) type RhaiResult<T> = Result<T, Box<EvalAltResult>>;
@@ -121,6 +122,7 @@ pub fn engine(store: Arc<DeviceStore>) -> (Engine, Collector) {
     engine.register_static_module("shelly", shelly_module().into());
     engine.register_static_module("sunricher", sunricher_module().into());
     engine.register_static_module("develco", develco_module().into());
+    engine.register_static_module("ikea", ikea_module().into());
     engine.register_static_module("legrand", legrand_module().into());
     register_extends(&mut engine);
 
