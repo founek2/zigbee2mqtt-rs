@@ -233,6 +233,9 @@ hardware verification per model): edit that file and run
 | Aqara [XDD12LM](https://www.zigbee2mqtt.io/devices/XDD12LM.html) — Opple MX650 | ✅ | no | 2026-12-04 |
 | Aqara [XDD13LM](https://www.zigbee2mqtt.io/devices/XDD13LM.html) — Opple MX480 | ✅ | no | 2026-12-04 |
 | Aqara [ZNCJMB14LM](https://www.zigbee2mqtt.io/devices/ZNCJMB14LM.html) — Smart touch panel S1 | ✅ | no | 2026-11-29 |
+| Aqara [ZNCLDJ11LM](https://www.zigbee2mqtt.io/devices/ZNCLDJ11LM.html) — Curtain controller | ✅ | no | 2026-12-06 |
+| Aqara [ZNCLDJ12LM](https://www.zigbee2mqtt.io/devices/ZNCLDJ12LM.html) — Curtain controller B1 | ✅ | no | 2026-12-06 |
+| Aqara [ZNCLDJ14LM](https://www.zigbee2mqtt.io/devices/ZNCLDJ14LM.html) — Curtain controller C2 | ✅ | no | 2026-12-06 |
 | Aqara [ZNCZ11LM](https://www.zigbee2mqtt.io/devices/ZNCZ11LM.html) — Smart plug | ✅ | no | 2026-11-30 |
 | Aqara [ZNCZ12LM](https://www.zigbee2mqtt.io/devices/ZNCZ12LM.html) — Smart plug US | ✅ | no | 2026-11-29 |
 | Aqara [ZNCZ15LM](https://www.zigbee2mqtt.io/devices/ZNCZ15LM.html) — Smart plug T1, CN | ✅ | no | 2026-11-29 |
@@ -240,6 +243,8 @@ hardware verification per model): edit that file and run
 | Aqara [ZNDDQDQ11LM](https://www.zigbee2mqtt.io/devices/ZNDDQDQ11LM.html) — T1 light strip controller | ✅ | no | 2026-12-04 |
 | Aqara [ZNDDQDQ12LM](https://www.zigbee2mqtt.io/devices/ZNDDQDQ12LM.html) — T1 light strip controller | ✅ | no | 2026-12-04 |
 | Aqara [ZNDDQDQ13LM](https://www.zigbee2mqtt.io/devices/ZNDDQDQ13LM.html) — T1 light strip controller | ✅ | no | 2026-12-04 |
+| Aqara [ZNGZDJ11LM](https://www.zigbee2mqtt.io/devices/ZNGZDJ11LM.html) — Roller shade controller | ✅ | no | 2026-12-06 |
+| Aqara [ZNGZDJ16LM](https://www.zigbee2mqtt.io/devices/ZNGZDJ16LM.html) — Roller shade controller T1C | ✅ | no | 2026-12-06 |
 | Aqara [ZNLDP12LM](https://www.zigbee2mqtt.io/devices/ZNLDP12LM.html) — Light bulb | ✅ | no | 2026-12-04 |
 | Aqara [ZNLDP13LM](https://www.zigbee2mqtt.io/devices/ZNLDP13LM.html) — Light bulb T1 | ✅ | no | 2026-12-04 |
 | Aqara [ZNMHLDJ01LM](https://www.zigbee2mqtt.io/devices/ZNMHLDJ01LM.html) — Smart vertical blinds motor H1 | ✅ | no | 2026-12-06 |

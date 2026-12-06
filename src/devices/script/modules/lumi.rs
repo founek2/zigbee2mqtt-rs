@@ -59,6 +59,42 @@ pub(in crate::devices::script) fn lumi_module() -> Module {
     FuncRegistration::new("fp1e_spatial_learning")
         .set_into_module(&mut m, lumi::fp1e_spatial_learning);
     FuncRegistration::new("fp1e_restart_device").set_into_module(&mut m, lumi::fp1e_restart_device);
+    for (name, f) in [
+        (
+            "fz_curtain_position",
+            lumi::fz_curtain_position as fn() -> FromZigbee,
+        ),
+        ("fz_curtain_position_tilt", lumi::fz_curtain_position_tilt),
+        ("fz_curtain_status", lumi::fz_curtain_status),
+        ("fz_curtain_options", lumi::fz_curtain_options),
+    ] {
+        FuncRegistration::new(name).set_into_module(&mut m, f);
+    }
+    for (name, f) in [
+        (
+            "tz_curtain_position_state",
+            lumi::tz_curtain_position_state as fn() -> ToZigbee,
+        ),
+        ("tz_curtain_options", lumi::tz_curtain_options),
+        ("tz_curtain_hand_open", lumi::tz_curtain_hand_open),
+        ("tz_curtain_reverse", lumi::tz_curtain_reverse),
+        (
+            "tz_curtain_limits_calibration_zncldj14lm",
+            lumi::tz_curtain_limits_calibration_zncldj14lm,
+        ),
+    ] {
+        FuncRegistration::new(name).set_into_module(&mut m, f);
+    }
+    // lumiReadPositionOnReport("genAnalogOutput" | "genMultistateOutput" | "genBasic")
+    FuncRegistration::new("read_position_on_report").set_into_module(
+        &mut m,
+        |on: &str| -> RhaiResult<Extend> {
+            let on = on
+                .parse::<lumi::ReadPositionOn>()
+                .map_err(|e| e.to_string())?;
+            Ok(lumi::read_position_on_report(on))
+        },
+    );
     FuncRegistration::new("slider").set_into_module(&mut m, lumi::slider);
     FuncRegistration::new("fz_smart_panel").set_into_module(&mut m, lumi::fz_smart_panel);
     FuncRegistration::new("tz_smart_panel").set_into_module(&mut m, lumi::tz_smart_panel);

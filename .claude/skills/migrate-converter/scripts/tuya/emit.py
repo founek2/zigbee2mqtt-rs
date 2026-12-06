@@ -203,6 +203,10 @@ FZ = {**{f"fz.{k}": f"fz::{k}()" for k in (
       # meta.battery is the map of the Lumi converters
       "lumi.fromZigbee.lumi_specific": "lumi::fz_specific({BATTERY_META})",
       "lumi.fromZigbee.lumi_basic": "lumi::fz_basic({BATTERY_META})",
+      "lumi.fromZigbee.lumi_curtain_position": "lumi::fz_curtain_position()",
+      "lumi.fromZigbee.lumi_curtain_position_tilt": "lumi::fz_curtain_position_tilt()",
+      "lumi.fromZigbee.lumi_curtain_status": "lumi::fz_curtain_status()",
+      "lumi.fromZigbee.lumi_curtain_options": "lumi::fz_curtain_options()",
       # a responder (an extend of converters only, allowed in from_zigbee)
       "legrand.fzLegrand.stop_poll_on_checkin": "legrand::stop_poll_on_checkin()"}
 TZ = {"tz.on_off": "tz::on_off()", "tz.battery_percentage_remaining": "tz::battery_percentage_remaining()", "tuya.tz.power_on_behavior_1": "tuya::tz_power_on_behavior_1()",
@@ -231,7 +235,12 @@ TZ = {"tz.on_off": "tz::on_off()", "tz.battery_percentage_remaining": "tz::batte
       "tz.electrical_measurement_power": "tz::electrical_measurement_power()",
       "tz.warning": "tz::warning()",
       "tz.level_config": "tz::level_config()",
-      "lumi.toZigbee.lumi_motion_sensitivity": "lumi::tz_motion_sensitivity()", "tz.ballast_config": "tz::ballast_config()",
+      "lumi.toZigbee.lumi_motion_sensitivity": "lumi::tz_motion_sensitivity()",
+      "lumi.toZigbee.lumi_curtain_position_state": "lumi::tz_curtain_position_state()",
+      "lumi.toZigbee.lumi_curtain_options": "lumi::tz_curtain_options()",
+      "lumi.toZigbee.lumi_curtain_hand_open": "lumi::tz_curtain_hand_open()",
+      "lumi.toZigbee.lumi_curtain_reverse": "lumi::tz_curtain_reverse()",
+      "lumi.toZigbee.lumi_curtain_limits_calibration_ZNCLDJ14LM": "lumi::tz_curtain_limits_calibration_zncldj14lm()", "tz.ballast_config": "tz::ballast_config()",
       **{f"legrand.tzLegrand.{k}": f"legrand::tz_{k}()" for k in (
           "led_mode", "identify", "legrand_device_mode", "auto_mode", "pilot_wire_mode", "power_alarm")}}
 
@@ -898,6 +907,8 @@ def known_extend(e):
         return [f"ias_warning(#{{ {', '.join(parts)} }})" if parts else "ias_warning()"]
     if n in VENDOR_EXTENDS and not args:
         return [VENDOR_EXTENDS[n]]
+    if n == "lumi.lumiReadPositionOnReport" and args in (["genAnalogOutput"], ["genMultistateOutput"], ["genBasic"]):
+        return [f"lumi::read_position_on_report({q(args[0])})"]
     # adurosmart.electricityMeter(): m.electricityMeter with fixed arguments (lib/adurosmart.ts)
     if n == "adurosmart.electricityMeter" and not args:
         return [generic_extend("m.electricityMeter", [{

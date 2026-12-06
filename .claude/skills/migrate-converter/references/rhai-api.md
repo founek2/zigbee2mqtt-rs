@@ -336,6 +336,13 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
     `lumi::command_mode(#{ set_event_mode })`; smart panel: `lumi::fz_smart_panel()`,
     `lumi::tz_smart_panel()`; `lumi::manu_specific_cluster()` (`addManuSpecificLumiCluster`),
     FP1E buttons `lumi::fp1e_spatial_learning()`, `lumi::fp1e_restart_device()`.
+  * Curtains (ZNCLDJ11LM / 12LM / 14LM, ZNGZDJ11LM / 16LM; they branch on the model like
+    herdsman): `lumi::fz_curtain_position()`, `fz_curtain_position_tilt()`, `fz_curtain_status()`,
+    `fz_curtain_options()`, `lumi::tz_curtain_position_state()`, `tz_curtain_options()`,
+    `tz_curtain_hand_open()`, `tz_curtain_reverse()`,
+    `tz_curtain_limits_calibration_zncldj14lm()`, and the extend
+    `lumi::read_position_on_report("genAnalogOutput" | "genMultistateOutput" | "genBasic")`
+    (`lumiReadPositionOnReport`).
   * Modern extends with herdsman's arguments as a map (lookups as `[name, value]` pairs):
     `lumi::on_off(#{ power_outage_memory: "binary" | "enum", operation_mode, lock_relay,
     endpoint_names, device_temperature, power_outage_count })`, `lumi::action(#{ action_lookup,

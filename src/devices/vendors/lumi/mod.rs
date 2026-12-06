@@ -6,6 +6,7 @@ mod alarms;
 mod attributes;
 mod basic_switch;
 mod buffer;
+mod curtain;
 mod extends;
 mod hold;
 mod light;
@@ -30,6 +31,12 @@ pub use alarms::{
 };
 use attributes::{Cx, numeric_attributes};
 pub use basic_switch::{fz_operation_mode_basic, tz_switch_operation_mode_basic};
+pub use curtain::{
+    ReadPositionOn, fz_curtain_options, fz_curtain_position, fz_curtain_position_tilt,
+    fz_curtain_status, read_position_on_report, tz_curtain_hand_open,
+    tz_curtain_limits_calibration_zncldj14lm, tz_curtain_options, tz_curtain_position_state,
+    tz_curtain_reverse,
+};
 pub use extends::{
     BatteryArgs, battery, command_mode, fp1e_restart_device, fp1e_spatial_learning, knob_rotation,
     prevent_leave, slider,

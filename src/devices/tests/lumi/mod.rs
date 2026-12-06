@@ -1,6 +1,7 @@
 //! Lumi core (`vendors/lumi`): expected values from herdsman-converters 26.125.0's
 //! `lumi.fromZigbee.*`, run in node on the same messages.
 
+mod curtains;
 mod detectors;
 mod lights;
 mod sensors;

@@ -6,7 +6,7 @@
 //! an error then, and the converter publishes nothing.
 //!
 //! Not ported yet (covers, a later phase): the curtain keys (107 and 1032 - 1065 of ZNCLBL01LM /
-//! ZNJLBL01LM, with ZNCLBL01LM's position bookkeeping, and 1025), the firmware version overwrite
+//! ZNJLBL01LM, with ZNCLBL01LM's position bookkeeping), the firmware version overwrite
 //! of keys 13 / 238 (ZNCLBL01LM, PS-S04D) and CTP-R01's pending operation mode switch of key 247
 //! (only its lookup of the reported mode is ported).
 

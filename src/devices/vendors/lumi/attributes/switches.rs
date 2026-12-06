@@ -37,6 +37,19 @@ pub(super) fn switch_keys(cx: &Cx, k: u32, v: &Json, p: &mut Payload) -> Result<
         }
         // aqara z1 lock relay
         645 => flag(p, "lock_relay"),
+        1025 if cx.is(&["ZNCLBL01LM"]) => p.set("hand_open", !js::truthy(v)),
+        // the curtain options: they only update once the curtain knows its position
+        1025 => {
+            let byte = |i: usize, b: char| v.as_str().and_then(|s| s.chars().nth(i)) == Some(b);
+            let mut options = p
+                .get("options")
+                .and_then(Json::as_object)
+                .cloned()
+                .unwrap_or_default();
+            options.set("reverse_direction", byte(2, '\u{1}'));
+            options.set("hand_open", byte(5, '\0'));
+            p.set("options", Json::Object(options));
+        }
         1028 => {
             let table = if crate::devices::extends::invert_cover(cx.meta) {
                 names(&[(0, "stopped"), (1, "closing"), (2, "opening")])
