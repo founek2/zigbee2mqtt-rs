@@ -34,6 +34,9 @@ def ported_models():
 
 def blockers(d):
     out = []
+    # the translators look at the whole definition (custom cluster commands used elsewhere)
+    emit.CURRENT.clear()
+    emit.CURRENT.update(d)
 
     def attempt(label, f):
         try:
