@@ -81,6 +81,12 @@ pub(in crate::devices::script) fn tuya_module() -> Module {
             vendors::tuya::fz_relay_din_led_indicator,
         ),
         ("fz_ts0726_action", vendors::tuya::fz_ts0726_action),
+        ("fz_legacy_switch", vendors::tuya::fz_legacy_switch),
+        ("fz_moes_switch", vendors::tuya::fz_moes_switch),
+        ("fz_water_leak", vendors::tuya::fz_water_leak),
+        ("fz_ts0222", vendors::tuya::fz_ts0222),
+        ("fz_air_quality", vendors::tuya::fz_air_quality),
+        ("fz_dinrail_switch", vendors::tuya::fz_dinrail_switch),
         ("fz_ts110e", vendors::tuya::fz_ts110e),
         ("fz_led_controller", vendors::tuya::fz_led_controller),
         ("fz_cover_options", vendors::tuya::fz_cover_options),
@@ -124,6 +130,11 @@ pub(in crate::devices::script) fn tuya_module() -> Module {
         ),
         ("tz_do_not_disturb", vendors::tuya::tz_do_not_disturb),
         (
+            "tz_legacy_switch_state",
+            vendors::tuya::tz_legacy_switch_state,
+        ),
+        ("tz_moes_switch", vendors::tuya::tz_moes_switch),
+        (
             "tz_ts110e_onoff_brightness",
             vendors::tuya::tz_ts110e_onoff_brightness,
         ),
@@ -154,6 +165,12 @@ pub(in crate::devices::script) fn tuya_module() -> Module {
     FuncRegistration::new("light").set_into_module(&mut m, tuya_light);
     // covers
     FuncRegistration::new("legacy_cover").set_into_module(&mut m, vendors::tuya::legacy_cover);
+    FuncRegistration::new("fz_legacy_cover")
+        .set_into_module(&mut m, vendors::tuya::fz_legacy_cover);
+    FuncRegistration::new("tz_legacy_cover_control")
+        .set_into_module(&mut m, vendors::tuya::tz_legacy_cover_control);
+    FuncRegistration::new("tz_legacy_cover_options")
+        .set_into_module(&mut m, vendors::tuya::tz_legacy_cover_options);
     FuncRegistration::new("cover_cluster").set_into_module(&mut m, || Extend {
         custom_clusters: vec![vendors::tuya::cover_cluster()],
         ..Default::default()
@@ -328,7 +345,8 @@ fn mode_map(m: &Map) -> RhaiResult<vendors::tuya::ModeMap> {
 /// A converter: herdsman's name (`"divideBy10"`), or `#{ lookup: #{..} }`,
 /// `#{ divide_by: n }`, `#{ multiply_by: n }`, `#{ scale: [min1, max1, min2, max2] }`,
 /// `#{ true_false: n }`, `#{ static_value: v }`, `#{ phase_variant2_with_phase: "a" }`,
-/// `#{ lookup: #{..}, fallback: v }`, `#{ mode_map: #{ from, to } }`.
+/// `#{ lookup: #{..}, fallback: v }`, `#{ mode_map: #{ from, to } }`, `#{ utf8_bytes: n }`,
+/// `#{ char_codes: n }` and `#{ from: converter, to: converter }` (the sides of inline functions).
 fn value_converter(c: &Dynamic) -> RhaiResult<vendors::tuya::ValueConverter> {
     use vendors::tuya::ValueConverter;
     if c.is_string() {
@@ -384,6 +402,30 @@ fn value_converter(c: &Dynamic) -> RhaiResult<vendors::tuya::ValueConverter> {
     if let Some(v) = map.get("hex_utf8") {
         let truncate = v.as_int().ok().and_then(|n| usize::try_from(n).ok());
         return Ok(ValueConverter::HexUtf8 { truncate });
+    }
+    for (key, variant) in [
+        (
+            "utf8_bytes",
+            ValueConverter::Utf8Bytes as fn(usize) -> ValueConverter,
+        ),
+        ("char_codes", ValueConverter::CharCodes),
+    ] {
+        if let Some(n) = map.get(key) {
+            let n = n.as_int().ok().and_then(|n| usize::try_from(n).ok());
+            return Ok(variant(n.ok_or_else(|| format!("{key} must be a length"))?));
+        }
+    }
+    if map.contains_key("from") || map.contains_key("to") {
+        let side = |key: &str| -> RhaiResult<Option<Box<ValueConverter>>> {
+            match map.get(key) {
+                Some(c) if !c.is_unit() => Ok(Some(Box::new(value_converter(c)?))),
+                _ => Ok(None),
+            }
+        };
+        return Ok(ValueConverter::Split {
+            from: side("from")?,
+            to: side("to")?,
+        });
     }
     if let Some(v) = map.get("static_value") {
         return Ok(ValueConverter::Static(to_json(v)));

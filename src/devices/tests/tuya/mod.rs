@@ -3,6 +3,7 @@
 mod base;
 mod converters;
 mod covers;
+mod legacy;
 mod lights;
 mod matching;
 mod sensors;

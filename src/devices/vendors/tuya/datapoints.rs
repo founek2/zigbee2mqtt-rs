@@ -250,7 +250,9 @@ fn from_datapoints(table: &[Datapoint], msg: &ZclMessage, meta: &Meta) -> Option
         let dp = dp_value["dp"].as_u64().unwrap_or_default();
         let value = data_value(dp_value);
         let entry = table.iter().find(|d| u64::from(d.dp) == dp);
-        let Some((entry, converter)) = entry.and_then(|e| e.converter.as_ref().map(|c| (e, c)))
+        let Some((entry, converter)) = entry
+            .and_then(|e| e.converter.as_ref().map(|c| (e, c)))
+            .filter(|(_, c)| c.can_get())
         else {
             tracing::debug!(
                 "Datapoint {dp} not defined for '{:?}' with value {value}",

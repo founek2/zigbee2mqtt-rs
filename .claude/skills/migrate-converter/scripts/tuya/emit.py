@@ -101,7 +101,32 @@ def value_converter(c):
     if hex_from and hex_to and set(c) == {"from", "to"}:
         m = re.match(r"\(v, meta, len = (\d+)\)", srcs["to"])
         return f"#{{ hex_utf8: {m.group(1) if m else 'true'} }}"
+    # zemismart button names: TextDecoder / TextEncoder, or fromCharCode / charCodeAt pairs
+    limit = re.search(r"\.slice\(0, (\d+)\)", srcs.get("to", ""))
+    if set(c) == {"from", "to"} and set(srcs) == {"from", "to"} and limit:
+        if "TextDecoder(\"utf-8\")" in srcs["from"] and "new TextEncoder()" in srcs["to"]:
+            return f"#{{ utf8_bytes: {limit.group(1)} }}"
+        if "String.fromCharCode(code)" in srcs["from"] and "charCodeAt(0)" in srcs["to"]:
+            return f"#{{ char_codes: {limit.group(1)} }}"
+    if srcs and set(c) <= {"from", "to"} and set(srcs) == set(c):
+        sides = {side: inline_side(side, srcs[side]) for side in srcs}
+        if all(sides.values()):
+            return "#{ " + ", ".join(f"{side}: {v}" for side, v in sides.items()) + " }"
     raise Unsupported("value converter function")
+
+
+def inline_side(side, src):
+    """A single expression inline `from` / `to` that is one side of a converter: `(v) => v`
+    (raw), `(v) => v / n` (from of divideBy) or `(v) => v * n` (to of divideBy)."""
+    m = re.fullmatch(r"\(?(\w+)\)? => (?:\{\s*return (.*?);?\s*\}|(.*?))", src.strip(), re.S)
+    if not m:
+        return None
+    arg, body = m.group(1), (m.group(2) or m.group(3)).strip()
+    if body == arg:
+        return q("raw")
+    op = "/" if side == "from" else "*"
+    n = re.fullmatch(rf"{re.escape(arg)} {re.escape(op)} (\d+(?:\.\d+)?)", body)
+    return f"#{{ divide_by: {n.group(1)} }}" if n else None
 
 
 def tuya_datapoints(table, send_command=None):
@@ -182,6 +207,12 @@ FZ = {**{f"fz.{k}": f"fz::{k}()" for k in (
       "tuya.fz.cover_options": "tuya::fz_cover_options()", "tuya.fz.cover_options_2": "tuya::fz_cover_options_2()",
       "tuya.fz.backlight_mode_off_on": "tuya::fz_backlight_mode_off_on()",
       "tuya.fz.switch_type_curtain": "tuya::fz_switch_type_curtain()",
+      "legacy.fz.tuya_switch": "tuya::fz_legacy_switch()", "legacy.fz.moes_switch": "tuya::fz_moes_switch()",
+      # an extend: the converter and the timer publishing `running: false`
+      "legacy.fz.tuya_cover": "tuya::fz_legacy_cover()",
+      "legacy.fz.tuya_water_leak": "tuya::fz_water_leak()", "legacy.fz.TS0222": "tuya::fz_ts0222()",
+      "legacy.fz.tuya_air_quality": "tuya::fz_air_quality()",
+      "legacy.fz.tuya_dinrail_switch": "tuya::fz_dinrail_switch()",
       "fz.cover_position_tilt": "fz::cover_position_tilt({COVER_META})",
       "fz.thermostat": "fz::thermostat({THERMOSTAT_META})",
       "tuya.fz.TS110E": "tuya::fz_ts110e()", "tuya.fz.TS110E_light_type": "tuya::fz_ts110e_light_type()",
@@ -222,6 +253,9 @@ TZ = {"tz.on_off": "tz::on_off()", "tz.battery_percentage_remaining": "tz::batte
       "tuya.tz.cover_calibration": "tuya::tz_cover_calibration()", "tuya.tz.cover_reversal": "tuya::tz_cover_reversal()",
       "tuya.tz.moes_cover_calibration": "tuya::tz_moes_cover_calibration()",
       "tuya.tz.switch_type_curtain": "tuya::tz_switch_type_curtain()",
+      "legacy.tz.tuya_switch_state": "tuya::tz_legacy_switch_state()", "legacy.tz.moes_switch": "tuya::tz_moes_switch()",
+      "legacy.tz.tuya_cover_control": "tuya::tz_legacy_cover_control()",
+      "legacy.tz.tuya_cover_options": "tuya::tz_legacy_cover_options()",
       "tuya.tz.TS110E_onoff_brightness": "tuya::tz_ts110e_onoff_brightness()",
       "tuya.tz.TS110E_options": "tuya::tz_ts110e_options()",
       "tuya.tz.TS110E_light_onoff_brightness": "tuya::tz_ts110e_light_onoff_brightness()",

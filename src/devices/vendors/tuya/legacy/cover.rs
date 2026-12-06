@@ -7,15 +7,16 @@ use std::sync::Arc;
 use anyhow::{Result, bail};
 use serde_json::{Value as Json, json};
 
-use super::datapoints::{data_value, send_datapoint};
-use super::{CLUSTER, dp_type};
+use super::super::datapoints::{data_value, send_datapoint};
+use super::super::{CLUSTER, dp_type};
+use super::{dp_of, dp_values};
 use crate::devices::converters::{fz, publish_after};
 use crate::devices::exposes::presets;
 use crate::devices::extends::invert_cover;
 use crate::devices::utils::assert_string;
 use crate::devices::{
-    Action, Extend, Fields, Meta, Payload, PayloadExt, RespondImpl, Responder, SetImpl, SetResult,
-    ToZigbee, ZclMessage, command_types,
+    Action, Extend, Fields, Meta, Payload, PayloadExt, RespondImpl, Responder, SetResult, ToZigbee,
+    ZclMessage, command_types,
 };
 use crate::js;
 use crate::types::OpenClose;
@@ -57,18 +58,6 @@ fn inverted(meta: &Meta) -> bool {
         .as_deref()
         .is_some_and(|m| POSITION_INVERTED.contains(&m));
     listed != invert_cover(meta)
-}
-
-fn dp_values(msg: &ZclMessage) -> impl Iterator<Item = &Json> {
-    msg.data
-        .get("dpValues")
-        .and_then(Json::as_array)
-        .into_iter()
-        .flatten()
-}
-
-fn dp_of(dp_value: &Json) -> Option<u8> {
-    dp_value["dp"].as_u64().and_then(|d| u8::try_from(d).ok())
 }
 
 /// `legacy.fromZigbee.tuya_cover`
@@ -165,9 +154,8 @@ fn options(value: &Json) -> Result<SetResult> {
     })
 }
 
-/// `fromZigbee: [legacy.fromZigbee.tuya_cover]`, `toZigbee: [legacy.toZigbee.tuya_cover_control,
-/// legacy.toZigbee.tuya_cover_options]`
-pub fn legacy_cover() -> Extend {
+/// `legacy.fromZigbee.tuya_cover`, with the timer publishing `running: false`.
+pub fn fz_legacy_cover() -> Extend {
     let types = command_types(["dataReport", "dataResponse"]);
     Extend {
         from_zigbee: vec![fz(
@@ -181,22 +169,30 @@ pub fn legacy_cover() -> Extend {
             types: types.to_vec(),
             respond: RespondImpl::Native(Arc::new(|msg, _| running_timer(msg))),
         }],
-        to_zigbee: vec![
-            ToZigbee {
-                keys: vec!["state".into(), "position".into()],
-                options: vec![presets::invert_cover()],
-                set: Some(SetImpl::Native(Arc::new(|key, value, set| {
-                    control(key, value, &set.meta)
-                }))),
-                ..Default::default()
-            },
-            ToZigbee {
-                keys: vec!["options".into()],
-                set: Some(SetImpl::Native(Arc::new(|_, value, _| options(value)))),
-                ..Default::default()
-            },
-        ],
         ..Default::default()
+    }
+}
+
+/// `legacy.toZigbee.tuya_cover_control`
+pub fn tz_legacy_cover_control() -> ToZigbee {
+    ToZigbee {
+        options: vec![presets::invert_cover()],
+        ..ToZigbee::new(["state", "position"])
+    }
+    .on_set(|key, value, set| control(key, value, &set.meta))
+}
+
+/// `legacy.toZigbee.tuya_cover_options`
+pub fn tz_legacy_cover_options() -> ToZigbee {
+    ToZigbee::new(["options"]).on_set(|_, value, _| options(value))
+}
+
+/// `fromZigbee: [legacy.fromZigbee.tuya_cover]`, `toZigbee: [legacy.toZigbee.tuya_cover_control,
+/// legacy.toZigbee.tuya_cover_options]`
+pub fn legacy_cover() -> Extend {
+    Extend {
+        to_zigbee: vec![tz_legacy_cover_control(), tz_legacy_cover_options()],
+        ..fz_legacy_cover()
     }
 }
 

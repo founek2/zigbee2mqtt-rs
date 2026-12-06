@@ -27,11 +27,12 @@ mod decoders;
 mod firmware;
 mod inching;
 mod led;
-mod legacy_cover;
+mod legacy;
 mod light;
 mod local;
 mod metering;
 mod switch;
+mod text;
 mod thermostat_values;
 mod thresholds;
 mod ts110e;
@@ -49,7 +50,11 @@ pub use datapoints::{
     send_datapoint,
 };
 pub use led::{fz_led_controller, tz_led_control, tz_led_controller};
-pub use legacy_cover::legacy_cover;
+pub use legacy::{
+    fz_air_quality, fz_dinrail_switch, fz_legacy_cover, fz_legacy_switch, fz_moes_switch,
+    fz_ts0222, fz_water_leak, legacy_cover, tz_legacy_cover_control, tz_legacy_cover_options,
+    tz_legacy_switch_state, tz_moes_switch,
+};
 pub use light::{MinBrightness, TuyaLightArgs, tuya_light, tz_do_not_disturb};
 pub use local::{fz_ts0726_action, tz_ts0504b_color, tz_ts0726_switch_mode};
 pub use metering::{PollWhen, electricity_measurement_poll, ts011f_electrical_measurement};

@@ -194,7 +194,12 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
   `valueConverterBasic.divideBy(n)` → `#{ divide_by: n }`, `multiplyBy(n)` → `#{ multiply_by: n }`,
   `scale(a, b, c, d)` → `#{ scale: [a, b, c, d] }`, `trueFalse(n)` → `#{ true_false: n }`,
   `valueConverter.static(v)` → `#{ static_value: v }`, the inline hex UTF-8 name pair of the M8Pro / M9Pro
-  switches → `#{ hex_utf8: true }` (`#{ hex_utf8: 8 }` when written truncated). The named lookups
+  switches → `#{ hex_utf8: true }` (`#{ hex_utf8: 8 }` when written truncated), Zemismart's inline
+  `TextDecoder` / `TextEncoder` name pair → `#{ utf8_bytes: 12 }` and its `fromCharCode` / `charCodeAt`
+  pair → `#{ char_codes: 12 }` (12 is the `slice(0, n)` length). Inline `from` / `to` functions that are
+  one side of a converter → `#{ from: c, to: c }` with either side left out: `(v) => v` is `"raw"`,
+  `(v) => v / n` (from) and `(v) => v * n` (to) are `#{ divide_by: n }`; a missing side neither
+  publishes nor sets, as in herdsman. Other inline functions have no translation. The named lookups
   (`switchMode`, `lightType`, `coverAction`, ...) are generated into `value_lookups.rs`; `phaseVariant2WithPhase("a")` →
   `#{ phase_variant2_with_phase: "a" }`, a `null` key / converter → `()`. A converter that isn't
   available natively: leave its datapoint out of the table and handle it in a script
@@ -242,7 +247,15 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
   `tuya::tz_ts130f_cover_position(#{ cover_inverted: true })`. The legacy datapoint cover
   (`fromZigbee: [legacy.fromZigbee.tuya_cover]`, `toZigbee: [legacy.toZigbee.tuya_cover_control,
   legacy.toZigbee.tuya_cover_options]`, with its 3 s `running` timer) is `tuya::legacy_cover()`
-  in `extend`; `devices/tuya/ts0601_cover_1.rhai` is an example. Datapoint covers / thermostats use
+  in `extend`; `devices/tuya/ts0601_cover_1.rhai` is an example. Its parts, for definitions listing
+  only some: `tuya::fz_legacy_cover()` (in `from_zigbee`, with the timer), `tuya::tz_legacy_cover_control()`,
+  `tuya::tz_legacy_cover_options()`. Other legacy datapoint converters (lib/legacy.ts):
+  `legacy.fz.tuya_switch` / `legacy.tz.tuya_switch_state` → `tuya::fz_legacy_switch()` /
+  `tuya::tz_legacy_switch_state()` (gangs `l1`..`l6` on datapoints 1..6 with `multi_endpoint`),
+  `legacy.fz/tz.moes_switch` → `tuya::fz_moes_switch()` / `tuya::tz_moes_switch()`,
+  `legacy.fz.tuya_water_leak` → `tuya::fz_water_leak()`, `legacy.fz.TS0222` → `tuya::fz_ts0222()`,
+  `legacy.fz.tuya_air_quality` → `tuya::fz_air_quality()`, `legacy.fz.tuya_dinrail_switch` →
+  `tuya::fz_dinrail_switch()`. Datapoint covers / thermostats use
   the named converters (`coverPosition`, `coverPositionInverted`, `setLimit`,
   `tubularMotorDirection`, `localTemperatureCalibration`, `thermostatScheduleDayMultiDP`,
   `errorOrBatteryLow`) and `#{ schedule_day: n, transitions: 4 }`, `#{ system_mode_and_preset:

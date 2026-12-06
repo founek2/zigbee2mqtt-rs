@@ -7,6 +7,7 @@ use super::decoders::{
     circuit_breaker_faults, cycle_schedule, inching_from, inching_to, on_off_with_zeros,
     phase_variant2, phase_variant4,
 };
+use super::text;
 use super::thermostat_values::{ModeMap, schedule_from, schedule_to, system_mode_and_preset_from};
 use super::thresholds::Thresholds;
 use crate::devices::extends::invert_cover;
@@ -153,6 +154,18 @@ pub enum ValueConverter {
     },
     /// `utf16BEHexString`: a string as the hex of its UTF-16BE code units
     Utf16BeHex,
+    /// Zemismart's button names: the bytes as UTF-8 (`TextDecoder`), written as the UTF-8 of the
+    /// first `n` UTF-16 code units (the inline `TextEncoder` pair)
+    Utf8Bytes(usize),
+    /// A byte per character (`String.fromCharCode`), written as the char codes of the first `n`
+    /// UTF-16 code units (the inline `charCodeAt` pair)
+    CharCodes(usize),
+    /// The `from` and the `to` of inline functions, each the same as a converter's side (`(v) =>
+    /// v` is [`Raw`](Self::Raw)); a missing side neither reads nor writes
+    Split {
+        from: Option<Box<ValueConverter>>,
+        to: Option<Box<ValueConverter>>,
+    },
     /// `coverPosition` / `coverPositionInverted` (`invert_cover` option); publishes the state
     /// (0 is CLOSE) before the position
     CoverPosition {
@@ -298,8 +311,16 @@ impl ValueConverter {
         })
     }
 
+    /// Whether the converter reads datapoints (herdsman `dpEntry[2].from`).
+    pub fn can_get(&self) -> bool {
+        !matches!(self, Self::Split { from: None, .. })
+    }
+
     /// Whether the converter can write (herdsman `dpEntry[2].to`).
     pub fn can_set(&self) -> bool {
+        if let Self::Split { to, .. } = self {
+            return to.as_ref().is_some_and(|to| to.can_set());
+        }
         !matches!(
             self,
             Self::TrueFalse(_)
@@ -369,8 +390,16 @@ impl ValueConverter {
                 .into()
             }
             Self::Plus1 => number_json(js::number(v) + 1.0).into(),
-            Self::HexUtf8 { .. } => json!(hex_utf8_decode(&js::string(v))).into(),
-            Self::Utf16BeHex => json!(utf16_be_hex_decode(v)?).into(),
+            Self::HexUtf8 { .. } => json!(text::hex_utf8_decode(&js::string(v))).into(),
+            Self::Utf16BeHex => json!(text::utf16_be_hex_decode(v)?).into(),
+            Self::Utf8Bytes(_) => json!(String::from_utf8_lossy(&bytes(v))).into(),
+            Self::CharCodes(_) => {
+                json!(bytes(v).into_iter().map(char::from).collect::<String>()).into()
+            }
+            Self::Split {
+                from: Some(from), ..
+            } => return from.decode(v, meta),
+            Self::Split { from: None, .. } => bail!("No datapoint converter from the device"),
             Self::CoverPosition { inverted } => {
                 let n = js::number(v);
                 let position = if invert_cover(meta) != *inverted {
@@ -503,17 +532,10 @@ impl ValueConverter {
                     .map(|u| format!("{u:04x}"))
                     .collect(),
             ),
-            Self::HexUtf8 { truncate } => {
-                let s = js::string(v);
-                let s = match truncate {
-                    // `v.slice(0, len)` counts UTF-16 code units
-                    Some(n) => {
-                        String::from_utf16_lossy(&s.encode_utf16().take(*n).collect::<Vec<_>>())
-                    }
-                    None => s,
-                };
-                DpValue::Str(s.bytes().map(|b| format!("{b:04x}")).collect())
-            }
+            Self::HexUtf8 { truncate } => DpValue::Str(text::hex_utf8_encode(v, *truncate)),
+            Self::Utf8Bytes(limit) => DpValue::Raw(text::utf8_bytes_encode(v, *limit)),
+            Self::CharCodes(limit) => DpValue::Raw(text::char_codes_encode(v, *limit)),
+            Self::Split { to: Some(to), .. } => return to.encode(v, meta),
             _ => bail!("No datapoint converter to set"),
         }))
     }
@@ -580,46 +602,6 @@ fn phase_variant(n: u8, b: &[u8]) -> Json {
             "power": number_json(at(5) * 65536.0 + at(6) * 256.0 + at(7)),
         }),
     }
-}
-
-/// `parseInt` of every 4 hex digits as a byte (`Uint8Array.from`: modulo 256, NaN 0), decoded
-/// as UTF-8 with replacement characters (`TextDecoder`).
-fn hex_utf8_decode(v: &str) -> String {
-    let units: Vec<char> = v.chars().collect();
-    let bytes: Vec<u8> = units
-        .chunks(4)
-        .map(|c| {
-            let digits: String = c.iter().take_while(|d| d.is_ascii_hexdigit()).collect();
-            u32::from_str_radix(&digits, 16).map_or(0, |n| (n % 256).to_le_bytes()[0])
-        })
-        .collect();
-    String::from_utf8_lossy(&bytes).into_owned()
-}
-
-/// `utf16BEHexString.from`: `Buffer.from(hex, "hex")` (up to the first invalid pair),
-/// `swap16()` (which throws for an odd byte count), UTF-16LE decoded and trimmed.
-fn utf16_be_hex_decode(v: &Json) -> Result<String> {
-    if !js::truthy(v) {
-        return Ok(String::new());
-    }
-    let s = js::string(v);
-    let s = s.trim();
-    if !s.len().is_multiple_of(2) {
-        return Ok(String::new());
-    }
-    let bytes: Vec<u8> = s
-        .as_bytes()
-        .chunks(2)
-        .map_while(|p| u8::from_str_radix(std::str::from_utf8(p).ok()?, 16).ok())
-        .collect();
-    if !bytes.len().is_multiple_of(2) {
-        bail!("Buffer size must be a multiple of 16-bits");
-    }
-    let units: Vec<u16> = bytes
-        .chunks(2)
-        .map(|p| u16::from_be_bytes([p[0], p[1]]))
-        .collect();
-    Ok(String::from_utf16_lossy(&units).trim().to_string())
 }
 
 /// The lookup of `tubularMotorDirection`.
