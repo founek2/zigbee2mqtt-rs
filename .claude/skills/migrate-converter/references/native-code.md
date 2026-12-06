@@ -50,11 +50,15 @@ These already exist:
 |---|---|
 | fromZigbee converter value | `converters::{fz, num, cached}`, `REPORT`, `command_types([...])`, `MessageType` |
 | Actions on a cluster | `ZclAction::{read, write, command}` builders with `.endpoint(..)`, `.manufacturer(..)`, `.disable_response(..)`; `converters::{read, write, command}` as `Action` shortcuts. Don't write `ZclAction::Read { .. }` literals |
-| Cluster specific commands | `converters::cluster_command(gen_level_ctrl::MoveToLevel { .. })` with the structs generated from herdsman's cluster table (`protocol::zcl::specific`, one module per cluster); `light::OPTIONS` for herdsman-converters' `optionsMask` / `optionsOverride` 0, `converters::on_off_command`. `converters::command(cluster, id, bytes)` only for commands herdsman's table doesn't know (manufacturer clusters, Tuya IDs) |
+| Cluster specific commands | `converters::cluster_command(gen_level_ctrl::MoveToLevel { .. })` with the structs generated from herdsman's cluster table (`protocol::zcl::specific`, one module per cluster); `light::light_command(..)` / `light::level_command(..)` for level / color commands with herdsman-converters' `optionalParams`, `converters::on_off_command`. `converters::command(cluster, id, bytes)` only for commands herdsman's table doesn't know (manufacturer clusters, Tuya IDs) |
 | herdsman `utils.getFromLookup` / `getFromLookupByValue` | `devices::utils::{get_from_lookup, get_from_lookup_by_value}` (string, `&str` or numeric keys), tables with `devices::utils::table` |
 | herdsman `utils.assertNumber` / `assertString` / `toNumber`, `Number(v); assertNumber(v)` | `devices::utils::{assert_number, assert_string, to_number, number}` |
 | Duplicate message check | `converters::msg_processed` / `meta.store.already_processed` |
 | JavaScript coercion (`Number(v)`, `String(v)`, `${v}`, `typeof`, `parseFloat`, `!!v`, `===`, `x & 0xff` / `>>> 0`) | `crate::js::{number, string, type_of, parse_float, truthy, strict_eq, to_int32, to_uint32}` |
+| Payload / JSON object access (`msg.data.x`, `meta.state.x`, `result.x = ..`) | `devices::{Fields, PayloadExt}`: `get_f64` / `get_u64` / `get_str` / `get_bool` / `get_on_off`, `p.set(key, value)` |
+| `"ON"` / `"OFF"` (`value.toLowerCase() === 'on'`, `state ? 'ON' : 'OFF'`) | `types::OnOff` (`s.parse()`, `OnOff::from(bool)`, `.into()` for JSON) |
+| `/set` / `/get` converter context (`meta.message`, `meta.endpoint_name`, `entity`, `meta.mapped.meta.*` flags) | `SetMeta` (`set.message`, `set.endpoint_name`, `set.target`, `set.definition_flag(..)`) |
+| herdsman-converters `libColor.syncColorState` / color mode state (`color`, `color_mode`, `color_temp`) | `light::ColorState` (`of`, `xy`, `hs`, `color_temp`, `.synced(state, range, options)`) |
 | Rounding / publishing numbers | `devices::number::{precision_round, js_precision_round, number_json}` |
 | Time | `util::{now_ms, local_utc_offset_secs}` |
 | Reading bytes | `protocol::zcl::Reader` (`u8`, `u16`, `u32`, `uint_n`, `int_n`) |

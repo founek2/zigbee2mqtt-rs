@@ -16,7 +16,7 @@ Dependencies only point down the list (`src/lib.rs` documents the same order):
 | Layer | Holds | Never |
 |---|---|---|
 | `protocol/`, `types.rs` | pure ZCL / ZDO / OTA codecs, shared enums | I/O, async, state |
-| `database.rs` | typed `database.db` records (unknown fields kept in `extra`) | logic beyond record access |
+| `database/` | typed `database.db` records (unknown fields kept in `extra`) | logic beyond record access |
 | `adapter/` | the `Adapter` trait, EZSP and ZNP, `coordinator_backup.json` | Zigbee device logic, zigbee2mqtt names |
 | `devices/` | definitions, converters, `Action`s (data describing work) | executing actions, I/O |
 | `herdsman/` | `Controller`: the device database, interview, requests, executing actions, groups, state, network scan | MQTT topics, zigbee2mqtt payload shapes, `bridge/*` names |
@@ -55,6 +55,8 @@ copied from the device executor silently ignored timers. **Extend the existing c
 | The adapter's byte stream (serial or `tcp://`) | `adapter/port.rs`: `Port` | |
 | `/proc` readings | `sysinfo.rs` | |
 | JavaScript coercion, number formatting | `js.rs`, `devices/number.rs` | |
+| Typed reads / writes of converter payloads and JSON objects | `devices/payload.rs`: `Fields` (`get_f64`, `get_str`, `get_bool`, `get_on_off`, ..), `PayloadExt::set` | a `get_*` method on `Fields` |
+| `"ON"` / `"OFF"` values | `types::OnOff` (`FromStr` in any case, `as_str`, `From<bool>`, `Into<Json>`) | |
 
 Before writing a helper, search for it:
 
@@ -76,10 +78,14 @@ update its callers in the same change.
 * **Records:** a structure that is stored or passed between layers gets a type (`BindRecord`,
   `ReportingRecord`, `Scan`, `GroupInfo`). `Json` is only for values whose shape really is
   open: converter payloads, device options, and fields kept verbatim for round-tripping.
+* **Open payloads:** read them through `Fields` (`state.get_f64("brightness")`,
+  `msg.data.get_on_off("state")`) and write with `p.set(key, value)`, not
+  `.get(k).and_then(Json::as_f64)` chains or `json!` maps built by hand. Keys stay string
+  literals, as in herdsman-converters, so a key greps to both sources.
 * **Closed sets are enums, not strings or bools:** `Verb`, `MapType`, `Target`, `Entity`,
-  `BindTarget`. Implement `FromStr` / `as_str` when the value comes from or goes to text.
+  `BindTarget`, `OnOff`. Implement `FromStr` / `as_str` when the value comes from or goes to text.
 * **Database:** a new field on a herdsman record needs its exact JSON name (`#[serde(rename)]`),
-  and the round-trip test in `database.rs` must keep passing. A list that could hold a
+  and the round-trip test in `database/mod.rs` must keep passing. A list that could hold a
   malformed entry is read with `known_records`: drop the entry and log a warning instead of
   failing the whole device.
 

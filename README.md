@@ -32,14 +32,13 @@ Just replace docker image `koenkk/zigbee2mqtt` with `docker-registry.iotdomu.cz/
 - ✅ Device control (implemented, not yet tested on hardware)
 - ✅ Device active data read (implemented, not yet tested on hardware)
 - ✅ Availability (zigbee2mqtt `availability`: active devices pinged, passive devices timed out, `<device>/availability`)
-- ✅ OTA firmware updates on request (zigbee2mqtt `ota_update` API, zigbee-OTA index + own index)
+- ✅ OTA firmware updates on request or scheduled (zigbee2mqtt `ota_update` API, zigbee-OTA index + own index)
 - ✅ Home Assistant MQTT discovery (zigbee2mqtt `homeassistant`, identical discovery messages)
 - ✅ Groups and scenes (`scene_store` / `scene_recall` / `scene_add` / `scene_remove`, device endpoints and groups)
 - ✅ Autogenerate definition for unknown device
 
 ## Not planned features
 - Touchlink
-- Scheduled / automatic OTA updates
 
 ## Rust Stack
 - zigbee2mqtt-rs-ezsp (patched rsezsp)
@@ -115,7 +114,8 @@ docker run -d --name zigbee2mqtt-rs --restart unless-stopped \
 ### OTA updates
 
 Like zigbee2mqtt (zigbee-herdsman's OTA server): the frontend's OTA page or
-`bridge/request/device/ota_update/check` / `.../update` (`/downgrade`, `.../update/abort`).
+`bridge/request/device/ota_update/check` / `.../update` / `.../schedule` / `.../unschedule` (`/downgrade`,
+`.../update/abort`).
 
 * Devices whose definition has `ota: true` (e.g. ZBMINIR2, SNZB-02LD, Nous DZ, SP-EUC01): `check` asks the device for its version
   (Image Notify), looks the image up in the [zigbee-OTA](https://github.com/Koenkk/zigbee-OTA) index and publishes
@@ -130,8 +130,10 @@ Like zigbee2mqtt (zigbee-herdsman's OTA server): the frontend's OTA page or
   ```json
   [{"url": "ota/my_firmware.ota", "releaseNotes": "..."}]
   ```
-* Updates never start on their own (scheduled updates are not supported). Queries devices send by themselves are
-  answered with "no image available"; `ota.disable_automatic_update_check: false` additionally checks for an update
+* Scheduled updates (`ota_update/schedule`) run on the device's next Query Next Image Request and stay in
+  `database.db` (`scheduledOta`) until an update succeeds or `unschedule` cancels them.
+* Otherwise updates never start on their own. Queries devices send by themselves are answered with "no image
+  available"; `ota.disable_automatic_update_check: false` additionally checks for an update
   then (at most every `update_check_interval` minutes), it is `true` by default here (zigbee2mqtt: `false`).
 * Herdsman's vendor quirks are included (block sizes for Insta / dresden elektronik / Legrand, longer timeouts for
   Bosch / Legrand / SONOFF). Tested against a simulated device only so far.
