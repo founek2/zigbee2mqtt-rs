@@ -1,5 +1,5 @@
 //! Lumi modern extends with their own converters: `lumiSlider`, `lumiPreventLeave`,
-//! `lumiKnobRotation`, `lumiCommandMode`, `lumiBattery`.
+//! `lumiKnobRotation`, `lumiCommandMode`, `lumiBattery`, `fp1eSpatialLearning`, `fp1eRestartDevice`.
 
 use std::sync::Arc;
 
@@ -7,11 +7,13 @@ use serde_json::json;
 
 use super::MANUFACTURER_CODE;
 use super::attributes::numeric_attributes_lookup;
+use super::settings::lumi_write;
 use crate::devices::converters::{VoltageToPercentage, fz};
 use crate::devices::exposes::{Expose, access, presets};
 use crate::devices::utils::assert_number;
 use crate::devices::{
-    Action, Extend, MessageType, Payload, PayloadExt, REPORT, RespondImpl, Responder, ZclAction,
+    Action, Extend, MessageType, Payload, PayloadExt, REPORT, RespondImpl, Responder, SetImpl,
+    SetResult, ToZigbee, ZclAction,
 };
 use crate::js;
 
@@ -267,4 +269,56 @@ pub fn battery(args: BatteryArgs) -> Extend {
         from_zigbee: vec![from_zigbee],
         ..Default::default()
     }
+}
+
+/// A write-only button: the enum `key` with its one `value`; setting it writes `written` to the
+/// `manuSpecificLumi` attribute and publishes nothing.
+fn trigger(
+    key: &'static str,
+    value: &str,
+    description: &str,
+    attribute: u16,
+    data_type: u8,
+    written: u8,
+) -> Extend {
+    Extend {
+        exposes: vec![
+            Expose::enumeration(key, access::SET, vec![json!(value)]).with_description(description),
+        ],
+        to_zigbee: vec![ToZigbee {
+            keys: vec![key.into()],
+            set: Some(SetImpl::Native(Arc::new(move |_, _, _| {
+                Ok(SetResult {
+                    actions: vec![lumi_write(attribute, data_type, json!(written))],
+                    state: Payload::new(),
+                })
+            }))),
+            ..Default::default()
+        }],
+        ..Default::default()
+    }
+}
+
+/// `fp1eSpatialLearning()`: starts the AI spatial learning (0x0157 = 1).
+pub fn fp1e_spatial_learning() -> Extend {
+    trigger(
+        "spatial_learning",
+        "Start Learning",
+        "Initiate AI Spatial Learning.",
+        0x0157,
+        0x20,
+        1,
+    )
+}
+
+/// `fp1eRestartDevice()`: restarts the device (0x00E8 = false).
+pub fn fp1e_restart_device() -> Extend {
+    trigger(
+        "restart_device",
+        "Restart Device",
+        "Restarts the device.",
+        0x00e8,
+        0x10,
+        0,
+    )
 }

@@ -118,6 +118,7 @@ hardware verification per model): edit that file and run
 | Aqara [DLKZMK11LM](https://www.zigbee2mqtt.io/devices/DLKZMK11LM.html) — Single switch module T1 (with neutral), CN | ✅ | no | 2026-11-29 |
 | Aqara [DLKZMK12LM](https://www.zigbee2mqtt.io/devices/DLKZMK12LM.html) — Single switch module T1 (no neutral), CN | ✅ | no | 2026-11-29 |
 | Aqara [DWZTCGQ11LM](https://www.zigbee2mqtt.io/devices/DWZTCGQ11LM.html) — Multi-state sensor P100 | ✅ | no | 2026-12-04 |
+| Aqara [FP1E](https://www.zigbee2mqtt.io/devices/FP1E.html) — Presence sensor | ✅ | no | 2026-12-06 |
 | Aqara [GDSD12LM](https://www.zigbee2mqtt.io/devices/GDSD12LM.html) — Track light V1 | ✅ | no | 2026-11-30 |
 | Aqara [GZCGQ11LM](https://www.zigbee2mqtt.io/devices/GZCGQ11LM.html) — Light sensor T1 | ✅ | no | 2026-11-29 |
 | Aqara [H1-EU](https://www.zigbee2mqtt.io/devices/H1-EU.html) — Pro track light | ✅ | no | 2026-11-30 |
@@ -241,6 +242,7 @@ hardware verification per model): edit that file and run
 | Aqara [ZNDDQDQ13LM](https://www.zigbee2mqtt.io/devices/ZNDDQDQ13LM.html) — T1 light strip controller | ✅ | no | 2026-12-04 |
 | Aqara [ZNLDP12LM](https://www.zigbee2mqtt.io/devices/ZNLDP12LM.html) — Light bulb | ✅ | no | 2026-12-04 |
 | Aqara [ZNLDP13LM](https://www.zigbee2mqtt.io/devices/ZNLDP13LM.html) — Light bulb T1 | ✅ | no | 2026-12-04 |
+| Aqara [ZNMHLDJ01LM](https://www.zigbee2mqtt.io/devices/ZNMHLDJ01LM.html) — Smart vertical blinds motor H1 | ✅ | no | 2026-12-06 |
 | Aqara [ZNMS11LM](https://www.zigbee2mqtt.io/devices/ZNMS11LM.html) — Smart door lock | ✅ | no | 2026-12-04 |
 | Aqara [ZNMS12LM](https://www.zigbee2mqtt.io/devices/ZNMS12LM.html) — Smart door lock S2 | ✅ | no | 2026-12-04 |
 | Aqara [ZNMS13LM](https://www.zigbee2mqtt.io/devices/ZNMS13LM.html) — Smart door lock S2 Pro | ✅ | no | 2026-12-04 |
@@ -352,6 +354,7 @@ hardware verification per model): edit that file and run
 | Candeo [C202](https://www.zigbee2mqtt.io/devices/C202.html) — Smart rotary dimmer | ✅ | no | 2026-12-04 |
 | Candeo [C202.1](https://www.zigbee2mqtt.io/devices/C202.1.html) — Zigbee LED smart dimmer switch | ✅ | no | 2026-11-30 |
 | Candeo [C210](https://www.zigbee2mqtt.io/devices/C210.html) — Zigbee dimming smart plug | ✅ | no | 2026-12-04 |
+| CASAIA [CCB432](https://www.zigbee2mqtt.io/devices/CCB432.html) — Rail-Din relay and energy meter | ✅ | no | 2026-12-06 |
 | CASAIA [CSAC451-WTC-E](https://www.zigbee2mqtt.io/devices/CSAC451-WTC-E.html) — Dry contact relay switch module in 6-24v AC | ✅ | no | 2026-11-30 |
 | CASAIA [CSLC601-D-E](https://www.zigbee2mqtt.io/devices/CSLC601-D-E.html) — Dry contact relay switch module in 220v AC for gas boiler | ✅ | no | 2026-11-30 |
 | CASAIA [CTHS-317-ET](https://www.zigbee2mqtt.io/devices/CTHS-317-ET.html) — Remote temperature probe on cable | ✅ | no | 2026-11-30 |
@@ -1833,6 +1836,7 @@ hardware verification per model): edit that file and run
 | OWON [WSP402](https://www.zigbee2mqtt.io/devices/WSP402.html) — Smart plug | ✅ | no | 2026-12-04 |
 | OWON [WSP403](https://www.zigbee2mqtt.io/devices/WSP403.html) — Smart plug | ✅ | no | 2026-12-04 |
 | OWON [WSP404](https://www.zigbee2mqtt.io/devices/WSP404.html) — Smart plug | ✅ | no | 2026-12-04 |
+| OWON [WSP406](https://www.zigbee2mqtt.io/devices/WSP406.html) — Smart plug with energy metering | ✅ | no | 2026-12-06 |
 | Oz Smart Things [DL41-03-10-R-ZB](https://www.zigbee2mqtt.io/devices/DL41-03-10-R-ZB.html) — Oz Smart RGBW Zigbee downlight 10w | ✅ | no | 2026-11-30 |
 | Paul Neuhaus [100.001.96](https://www.zigbee2mqtt.io/devices/100.001.96.html) — Q-LED Lamp RGBW E27 socket | ✅ | no | 2026-12-06 |
 | Paul Neuhaus [100.075.74](https://www.zigbee2mqtt.io/devices/100.075.74.html) — Q-VIDAL RGBW ceiling lamp, 6032-55 | ✅ | no | 2026-12-06 |

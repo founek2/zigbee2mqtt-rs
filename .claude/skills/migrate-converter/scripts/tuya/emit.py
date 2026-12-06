@@ -200,6 +200,9 @@ FZ = {**{f"fz.{k}": f"fz::{k}()" for k in (
       **{f"legrand.fzLegrand.{k}": f"legrand::fz_{k}()" for k in (
           "cluster_fc01", "binary_input_on_off", "binary_input_moving", "scenes", "master_switch_center",
           "power_alarm", "pilot_wire_mode")},
+      # meta.battery is the map of the Lumi converters
+      "lumi.fromZigbee.lumi_specific": "lumi::fz_specific({BATTERY_META})",
+      "lumi.fromZigbee.lumi_basic": "lumi::fz_basic({BATTERY_META})",
       # a responder (an extend of converters only, allowed in from_zigbee)
       "legrand.fzLegrand.stop_poll_on_checkin": "legrand::stop_poll_on_checkin()"}
 TZ = {"tz.on_off": "tz::on_off()", "tz.battery_percentage_remaining": "tz::battery_percentage_remaining()", "tuya.tz.power_on_behavior_1": "tuya::tz_power_on_behavior_1()",
@@ -227,7 +230,8 @@ TZ = {"tz.on_off": "tz::on_off()", "tz.battery_percentage_remaining": "tz::batte
       "tz.power_on_behavior": "tz::power_on_behavior()",
       "tz.electrical_measurement_power": "tz::electrical_measurement_power()",
       "tz.warning": "tz::warning()",
-      "tz.level_config": "tz::level_config()", "tz.ballast_config": "tz::ballast_config()",
+      "tz.level_config": "tz::level_config()",
+      "lumi.toZigbee.lumi_motion_sensitivity": "lumi::tz_motion_sensitivity()", "tz.ballast_config": "tz::ballast_config()",
       **{f"legrand.tzLegrand.{k}": f"legrand::tz_{k}()" for k in (
           "led_mode", "identify", "legrand_device_mode", "auto_mode", "pilot_wire_mode", "power_alarm")}}
 
@@ -635,6 +639,12 @@ def generic_extend(name, args):
         if k not in table:
             raise Unsupported(f"{name} {k}")
         key, conv = table[k]
+        # {manufacturerCode, disableDefaultResponse} (lib/lumi.ts manufacturerOptions.lumi)
+        if k == "zigbeeCommandOptions" and isinstance(v, dict) and v.get("disableDefaultResponse") is True:
+            v = {x: y for x, y in v.items() if x != "disableDefaultResponse"}
+            parts.append("disable_default_response: true")
+            if not v:
+                continue
         parts.append(f"{key}: {conv(v)}")
     return f"{fn}(#{{ {', '.join(parts)} }})" if parts else f"{fn}()"
 
@@ -801,6 +811,11 @@ def wrapped_light(e):
 VENDOR_EXTENDS = {
     "sunricher.externalSwitchType": "sunricher::external_switch_type()",
     "sunricher.minimumPWM": "sunricher::minimum_pwm()",
+    "lumi.lumiZigbeeOTA": "lumi::zigbee_ota()",
+    "lumi.lumiPreventLeave": "lumi::prevent_leave()",
+    "lumi.fp1eSpatialLearning": "lumi::fp1e_spatial_learning()",
+    "lumi.fp1eRestartDevice": "lumi::fp1e_restart_device()",
+    "lumi.addManuSpecificLumiCluster": "lumi::manu_specific_cluster()",
     "legrand.addLegrandDevicesCluster": "legrand::devices_cluster()",
     "legrand.addLegrandDevices2Cluster": "legrand::devices2_cluster()",
     "legrand.addLegrandDevices3Cluster": "legrand::devices3_cluster()",
@@ -833,6 +848,18 @@ DEVELCO_PRESETS = {
 
 
 def extend(e):
+    """An extend's translation; a vendor wrapper this doesn't know falls back to the m.* call it
+    returned unchanged (dump.js `inner`: lumi.lumiCurtainSpeed -> m.numeric({...}))."""
+    try:
+        return known_extend(e)
+    except Unsupported:
+        inner = e.get("inner")
+        if not inner or not inner["name"].startswith("m."):
+            raise
+        return known_extend(inner)
+
+
+def known_extend(e):
     if e["name"] == "MUTATED m.light":
         return [wrapped_light(e)]
     if "args" not in e or e["name"].startswith("MUTATED"):
@@ -1259,6 +1286,13 @@ class Configure:
             ep = self.ep(m.group(1), env)
             attrs = ", ".join(a.strip() for a in m.group(3).split(","))
             return self.add(f"zcl::read({q(m.group(2))}, [{attrs}]{opt(ep)})", optional)
+        # devices/lumi.ts: `{ manufacturerCode: manufacturerCode }` (lumi.manufacturerCode)
+        m = re.fullmatch(r"await (.+?)\.read\(\"(\w+)\", \[([^\]]*)\], \{ manufacturerCode: manufacturerCode \}\)", s)
+        if m and CURRENT.get("file") == "lumi.js":
+            ep = self.ep(m.group(1), env)
+            attrs = ", ".join(a.strip() for a in m.group(3).split(","))
+            o = "manufacturer_code: lumi::MANUFACTURER_CODE" + (f", endpoint: {ep}" if ep is not None else "")
+            return self.add(f"zcl::read({q(m.group(2))}, [{attrs}], #{{ {o} }})", optional)
         m = re.fullmatch(r'device\.powerSource = "([^"]+)"', s)
         if m:
             return self.lines.append(f"zcl::set_power_source({q(m.group(1))})")

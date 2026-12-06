@@ -173,3 +173,24 @@ fn lumi_smart_panel_settings() {
     // no text throws in herdsman ("".text.split)
     assert!(set("switch_1_text_icon", json!({"switch_1_icon": "3"})).is_err());
 }
+
+/// FP1E (devices/lumi.ts): `fp1eSpatialLearning` writes 343 = 1 (uint8) and `fp1eRestartDevice`
+/// 232 = 0 (boolean), both with `manufacturerOptions.lumi`, publishing nothing.
+#[test]
+fn lumi_fp1e_triggers() {
+    let reg = registry();
+    let (def, dev) = lumi(&reg, "lumi.sensor_occupy.agl1");
+    let set = |key: &str, value: &str| {
+        set_with(&reg, &def, &dev, json!({}), json!({key: value}), key).unwrap()
+    };
+    let r = set("spatial_learning", "Start Learning");
+    assert_eq!(r.actions, vec![lumi_write("343", 0x20, json!(1))]);
+    assert!(r.state.is_empty());
+    let r = set("restart_device", "Restart Device");
+    assert_eq!(r.actions, vec![lumi_write("232", 0x10, json!(0))]);
+    assert!(r.state.is_empty());
+    // `addManuSpecificLumiCluster`: the manufacturer code is the cluster's, so reads of
+    // attribute IDs it doesn't name (presence, 322) get it too
+    let lumi = def.custom_clusters.iter().find(|c| c.id == 0xfcc0);
+    assert_eq!(lumi.and_then(|c| c.manufacturer_code), Some(0x115f));
+}

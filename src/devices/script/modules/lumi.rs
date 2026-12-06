@@ -56,6 +56,9 @@ pub(in crate::devices::script) fn lumi_module() -> Module {
         .set_into_module(&mut m, || -> Extend { lumi::action_multistate() });
     FuncRegistration::new("prevent_reset").set_into_module(&mut m, lumi::prevent_reset);
     FuncRegistration::new("prevent_leave").set_into_module(&mut m, lumi::prevent_leave);
+    FuncRegistration::new("fp1e_spatial_learning")
+        .set_into_module(&mut m, lumi::fp1e_spatial_learning);
+    FuncRegistration::new("fp1e_restart_device").set_into_module(&mut m, lumi::fp1e_restart_device);
     FuncRegistration::new("slider").set_into_module(&mut m, lumi::slider);
     FuncRegistration::new("fz_smart_panel").set_into_module(&mut m, lumi::fz_smart_panel);
     FuncRegistration::new("tz_smart_panel").set_into_module(&mut m, lumi::tz_smart_panel);

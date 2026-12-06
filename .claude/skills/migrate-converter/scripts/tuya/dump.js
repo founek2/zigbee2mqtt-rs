@@ -18,7 +18,11 @@ function wrapAll(obj, prefix) {
     obj[k] = function (...args) {
       const r = f.apply(this, args);
       if (r && typeof r === "object") {
-        Object.defineProperty(r, "__call", { value: { name: prefix + k, args }, enumerable: false, configurable: true });
+        // a vendor wrapper returning an m.* result as it is (lumi.lumiCurtainSpeed ->
+        // m.numeric({...})): that inner call describes the extend too
+        // (an object exported under two names is wrapped twice: keep the first wrap's inner)
+        const inner = r.__call && !mutated(r) ? (r.__call.name === prefix + k ? r.__call.inner : r.__call) : undefined;
+        Object.defineProperty(r, "__call", { value: { name: prefix + k, args, inner }, enumerable: false, configurable: true });
         // what the call returned: a wrapper changing it afterwards (local extends replacing the
         // exposes / converters of an m.* result) makes the recorded call wrong
         const snap = {};
@@ -152,7 +156,7 @@ for (const [file, d] of defs) {
     exposes,
     from_zigbee: (d.fromZigbee ?? []).map(conv),
     to_zigbee: (d.toZigbee ?? []).map(conv),
-    extend: (d.extend ?? []).map((e) => (e.__call ? (mutated(e) ? { name: `MUTATED ${e.__call.name}`, args: ser(e.__call.args), diff: changes(e) } : { name: e.__call.name, args: ser(e.__call.args) }) : { name: "UNKNOWN" })),
+    extend: (d.extend ?? []).map((e) => (e.__call ? (mutated(e) ? { name: `MUTATED ${e.__call.name}`, args: ser(e.__call.args), diff: changes(e) } : { name: e.__call.name, args: ser(e.__call.args), ...(e.__call.inner ? { inner: { name: e.__call.inner.name, args: ser(e.__call.inner.args) } } : {}) }) : { name: "UNKNOWN" })),
     configure: d.configure ? (Array.isArray(d.configure) ? d.configure.map(String) : d.configure.toString()) : null,
     on_event: d.onEvent ? String(d.onEvent) : null,
     options: d.options ? d.options.map((o) => JSON.parse(JSON.stringify(o))) : null,

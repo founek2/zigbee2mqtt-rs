@@ -30,7 +30,10 @@ pub use alarms::{
 };
 use attributes::{Cx, numeric_attributes};
 pub use basic_switch::{fz_operation_mode_basic, tz_switch_operation_mode_basic};
-pub use extends::{BatteryArgs, battery, command_mode, knob_rotation, prevent_leave, slider};
+pub use extends::{
+    BatteryArgs, battery, command_mode, fp1e_restart_device, fp1e_spatial_learning, knob_rotation,
+    prevent_leave, slider,
+};
 pub use hold::fz_action_wxkg01lm;
 pub use light::{
     fz_bulb_interval, rgb_effect_colors, tz_dimmer_mode, tz_light_power_outage_memory,
@@ -71,21 +74,24 @@ pub const MANUFACTURER_CODE: u16 = 0x115f;
 pub fn manu_specific_cluster() -> Extend {
     use crate::protocol::zcl::dt;
     Extend {
-        custom_clusters: vec![CustomCluster::new(
-            0xfcc0,
-            "manuSpecificLumi",
-            &[
-                (0x0009, "mode", dt::UINT8),
-                (0x0112, "illuminance", dt::UINT32),
-                (0x0114, "displayUnit", dt::UINT8),
-                (0x0118, "movement", dt::UINT8),
-                (0x0129, "airQuality", dt::UINT8),
-                (0x0400, "curtainReverse", dt::BOOL),
-                (0x0401, "curtainHandOpen", dt::BOOL),
-                (0x0402, "curtainCalibrated", dt::BOOL),
-            ],
-            Some(MANUFACTURER_CODE),
-        )],
+        custom_clusters: vec![
+            CustomCluster::new(
+                0xfcc0,
+                "manuSpecificLumi",
+                &[
+                    (0x0009, "mode", dt::UINT8),
+                    (0x0112, "illuminance", dt::UINT32),
+                    (0x0114, "displayUnit", dt::UINT8),
+                    (0x0118, "movement", dt::UINT8),
+                    (0x0129, "airQuality", dt::UINT8),
+                    (0x0400, "curtainReverse", dt::BOOL),
+                    (0x0401, "curtainHandOpen", dt::BOOL),
+                    (0x0402, "curtainCalibrated", dt::BOOL),
+                ],
+                None,
+            )
+            .manufacturer(MANUFACTURER_CODE),
+        ],
         ..Default::default()
     }
 }

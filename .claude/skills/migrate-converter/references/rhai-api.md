@@ -334,7 +334,8 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
     `lumi::zigbee_ota()` (`lumiZigbeeOTA()`; also set `ota: true`), `lumi::set_event_mode()`,
     `lumi::slider()`, `lumi::knob_rotation(#{ with_button_state, pressed_endpoint })`,
     `lumi::command_mode(#{ set_event_mode })`; smart panel: `lumi::fz_smart_panel()`,
-    `lumi::tz_smart_panel()`.
+    `lumi::tz_smart_panel()`; `lumi::manu_specific_cluster()` (`addManuSpecificLumiCluster`),
+    FP1E buttons `lumi::fp1e_spatial_learning()`, `lumi::fp1e_restart_device()`.
   * Modern extends with herdsman's arguments as a map (lookups as `[name, value]` pairs):
     `lumi::on_off(#{ power_outage_memory: "binary" | "enum", operation_mode, lock_relay,
     endpoint_names, device_temperature, power_outage_count })`, `lumi::action(#{ action_lookup,
