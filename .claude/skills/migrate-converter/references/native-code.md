@@ -13,7 +13,7 @@ the existing structure: the code base is layered, and each kind of code has one 
 | Light / color logic | `src/devices/light/` | |
 | Vendor logic (`lib/<vendor>.ts`, `<vendor>Extend`, `<vendor>Light`) | `src/devices/vendors/<brand>.rs` or `vendors/<brand>/` (section 2), one per brand | `vendors/gledopto.rs`, `vendors/sonoff/`, `vendors/shelly/` |
 | Rhai binding of a vendor extend | `src/devices/script/modules/<brand>.rs` | `sonoff::` module |
-| Rhai binding of a generic extend | the matching `register_*` function in `src/devices/script/extend_fns/<topic>.rs` (`basic`, `attributes`, `metering`, `light`, `quirks`; shared argument parsing in `args.rs`), called from `extend_fns/mod.rs` | `attributes::register_attributes` |
+| Rhai binding of a generic extend | the matching `register_*` function in `src/devices/script/extend_fns/<topic>.rs` (`basic`, `attributes`, `metering`, `light`, `thermostat`, `quirks`; shared argument parsing in `args.rs`), called from `extend_fns/mod.rs` | `attributes::register_attributes` |
 | A new kind of device request (`Action` variant) | `src/devices/action/mod.rs` + a handler in `src/herdsman/execute/` (section 5) | `Action::Timer` |
 | ZCL wire format (data types, frames, cluster table) | `src/protocol/zcl/` | |
 | Tests of a device | `src/devices/tests/<brand>.rs` or `tests/<brand>/<area>.rs` (section 8) | `tests/sonoff/power.rs`, `tests/tuya/lights.rs` |
@@ -59,7 +59,7 @@ These already exist:
 | `"ON"` / `"OFF"` (`value.toLowerCase() === 'on'`, `state ? 'ON' : 'OFF'`) | `types::OnOff` (`s.parse()`, `OnOff::from(bool)`, `.into()` for JSON) |
 | `/set` / `/get` converter context (`meta.message`, `meta.endpoint_name`, `entity`, `meta.mapped.meta.*` flags) | `SetMeta` (`set.message`, `set.endpoint_name`, `set.target`, `set.definition_flag(..)`) |
 | herdsman-converters `libColor.syncColorState` / color mode state (`color`, `color_mode`, `color_temp`) | `light::ColorState` (`of`, `xy`, `hs`, `color_temp`, `.synced(state, range, options)`) |
-| A converter wrapping another one (`fz.x` plus a quirk) | call the inner converter's named function (`electrical_measurement`, `cover_position_tilt`, `light::color_set`, `light::effect_set`; make it `pub(crate)` if needed) and keep its metadata with `..fz_x()`. Don't take the `FzImpl::Native` / `SetImpl::Native` closure out of a built converter with `let .. else { unreachable!() }` |
+| A converter wrapping another one (`fz.x` / `tz.x` plus a quirk) | call the inner converter's named function (fromZigbee: `converters::electrical_measurement`, `extends::cover_position_tilt`; `/set`: `extends::cover_position_set`, `light::{color_set, effect_set, onoff_brightness_set}`; make it `pub(crate)` if needed). Keep the metadata with `FromZigbee { convert: .., ..fz_x() }`, or build `tz_x()` and replace its `set`. Don't take the `FzImpl::Native` / `SetImpl::Native` closure out of a built converter with `let .. else { unreachable!() }` |
 | Rounding / publishing numbers | `devices::number::{precision_round, js_precision_round, number_json}` |
 | Time | `util::{now_ms, local_utc_offset_secs}` |
 | Reading bytes | `protocol::zcl::Reader` (`u8`, `u16`, `u32`, `uint_n`, `int_n`) |
@@ -72,7 +72,7 @@ These already exist:
 | Device predicates in configure / polls | `Action::IfDevice` with a `DeviceCondition` |
 | A converter calling `publish(..)` before returning (`lumi_action` release) | responder returning `Action::PublishBefore` (published before the converters' payload; converters run first, so they leave what to publish in `meta.store`) |
 | A converter that needs a responder (timers) | return an `Extend` with both; scripts put it in `from_zigbee:` at herdsman's position (`lumi::occupancy()`) |
-| Lumi attributes (`numericAttributes2Payload`) and Lumi converters / extends | `vendors::lumi` (`vendors/lumi/`), script bindings in `script/modules/lumi.rs` and `lumi_extends.rs` |
+| Lumi attributes (`numericAttributes2Payload`) and Lumi converters / extends | `vendors::lumi` (`vendors/lumi/`), script bindings in `script/modules/lumi.rs` and `lumi_extends/` |
 
 Never re-implement these inline, not even as a `match` on a few values: herdsman's coercion
 rules and error messages (`Key 'x' not found in: [..]`, `'key' is not a number, got ..`) reach
@@ -103,9 +103,11 @@ cluster helpers belong in its `helpers.rs`, not in every file that uses them.
 
 ## 5. Actions
 
-Compose the existing variants first: `Zcl`, `SetDeviceField`, `Delayed`, `Optional`,
-`WithProfile`, `ScaledReporting`, `ForEachEndpoint`, `ExpectRead`, `PublishState`, `Timer`,
-`CancelTimers`, `AttachOutputCluster`, `IfFirmware`, `IfDevice`, `ReadInBatches`, `Try`.
+Compose the existing variants first: `Zcl`, `SetDeviceField`, `EnsureIasEnrollment`, `Restore`,
+`Delayed`, `Optional`, `WithProfile`, `ScaledReporting`, `ForEachEndpoint`, `ExpectRead`,
+`ExpectStatus`, `Scene`, `MembersState`, `ReadResult`, `PublishState`, `PublishBefore`, `Timer`,
+`ForDevice`, `CancelTimers`, `AttachCluster`, `IfFirmware`, `IfDevice`, `ReadInBatches`, `Try`,
+`Retry`, `OnStatus`, `Fail`.
 
 A new variant is justified only when it is vendor neutral (a herdsman API, not a device quirk),
 and it needs all of:
@@ -133,7 +135,8 @@ Read the frame with `msg.frame()`. Don't copy bytes into `msg.data`.
 * Files stay under ~500 lines; split by feature (section 2).
 * Use the smallest visibility that compiles: `pub` only for what `script/modules` or another
   layer calls, `pub(super)` for helpers shared within a module, private otherwise.
-* Use enums, not strings, for closed sets (`MessageType`, `DeviceType`, `InterviewState`).
+* Use enums, not strings, for closed sets (`MessageType`, `DeviceType`, `InterviewState`,
+  `OnOff`, `thermostat::Setpoint`).
 
 ## 7. Lints (`[lints]` in Cargo.toml, `clippy.toml`)
 
