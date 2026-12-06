@@ -13,6 +13,6 @@ device(#{
         e::battery_voltage(),
     ],
 
-    from_zigbee: [fz::on_off(), fz::battery()],
+    from_zigbee: [fz::on_off(), fz::battery(#{ voltage_to_percentage: "3V_2100" })],
     to_zigbee: [tz::on_off(), tz::ignore("transition")],
 });

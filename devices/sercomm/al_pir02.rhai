@@ -14,7 +14,7 @@ device(#{
         e::battery(),
     ],
 
-    from_zigbee: [fz::ias_occupancy_alarm_1(), fz::battery()],
+    from_zigbee: [fz::ias_occupancy_alarm_1(), fz::battery(#{ voltage_to_percentage: "3V_2100" })],
 
     configure: [
         zcl::bind("genPowerCfg", #{ endpoint: 1 }),

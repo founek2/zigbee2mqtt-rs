@@ -12,5 +12,5 @@ device(#{
         e::action(["on", "off", "brightness_stop", "brightness_move_up", "brightness_move_down", "recall_1", "recall_2", "recall_3", "recall_4", "store_1", "store_2", "store_3", "store_4"]),
     ],
 
-    from_zigbee: [fz::command_recall(), fz::command_on(), fz::command_off(), fz::battery(), fz::command_move(), fz::command_stop(), fz::command_store()],
+    from_zigbee: [fz::command_recall(), fz::command_on(), fz::command_off(), fz::battery(#{ dont_divide_percentage: true }), fz::command_move(), fz::command_stop(), fz::command_store()],
 });

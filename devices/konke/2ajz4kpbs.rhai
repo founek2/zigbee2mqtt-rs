@@ -14,5 +14,5 @@ device(#{
         e::battery(),
     ],
 
-    from_zigbee: [fz::ias_occupancy_alarm_1_with_timeout(), fz::battery()],
+    from_zigbee: [fz::ias_occupancy_alarm_1_with_timeout(), fz::battery(#{ voltage_to_percentage: #{ min: 2500, max: 3000 } })],
 });

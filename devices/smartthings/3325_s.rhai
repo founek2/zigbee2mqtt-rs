@@ -14,7 +14,7 @@ device(#{
         e::tamper(),
     ],
 
-    from_zigbee: [fz::temperature(), fz::ias_occupancy_alarm_2(), fz::battery()],
+    from_zigbee: [fz::temperature(), fz::ias_occupancy_alarm_2(), fz::battery(#{ voltage_to_percentage: "3V_2100" })],
 
     configure: [
         zcl::bind("msTemperatureMeasurement", #{ endpoint: 1 }),

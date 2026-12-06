@@ -183,7 +183,7 @@ FZ = {**{f"fz.{k}": f"fz::{k}()" for k in (
       "tuya.fz.backlight_mode_off_on": "tuya::fz_backlight_mode_off_on()",
       "tuya.fz.switch_type_curtain": "tuya::fz_switch_type_curtain()",
       "fz.cover_position_tilt": "fz::cover_position_tilt({COVER_META})",
-      "fz.thermostat": "fz::thermostat({THERMOSTAT_META})", "fz.battery": "fz::battery()",
+      "fz.thermostat": "fz::thermostat({THERMOSTAT_META})",
       "tuya.fz.TS110E": "tuya::fz_ts110e()", "tuya.fz.TS110E_light_type": "tuya::fz_ts110e_light_type()",
       "tuya.fz.TS110E_switch_type": "tuya::fz_ts110e_switch_type()",
       "tuya.fz.led_controller": "tuya::fz_led_controller()", "fz.brightness": "fz::brightness()",
@@ -194,7 +194,7 @@ FZ = {**{f"fz.{k}": f"fz::{k}()" for k in (
       "tuya.fz.indicator_mode": "tuya::fz_indicator_mode()",
       "tuya.fz.relay_din_led_indicator": "tuya::fz_relay_din_led_indicator()",
       "fz.on_off_skip_duplicate_transaction": "fz::on_off_skip_duplicate_transaction()",
-      "fz.power_on_behavior": "fz::power_on_behavior()", "fz.battery": "fz::battery()"}
+      "fz.power_on_behavior": "fz::power_on_behavior()"}
 TZ = {"tz.on_off": "tz::on_off()", "tz.battery_percentage_remaining": "tz::battery_percentage_remaining()", "tuya.tz.power_on_behavior_1": "tuya::tz_power_on_behavior_1()",
       "tuya.tz.switch_type": "tuya::tz_switch_type()",
       "tuya.tz.power_on_behavior_2": "tuya::tz_power_on_behavior_2()",

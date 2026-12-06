@@ -14,7 +14,7 @@ device(#{
         e::battery(),
     ],
 
-    from_zigbee: [fz::ias_contact_alarm_1(), fz::temperature(), fz::battery()],
+    from_zigbee: [fz::ias_contact_alarm_1(), fz::temperature(), fz::battery(#{ voltage_to_percentage: "3V_2100" })],
 
     configure: [
         zcl::bind("msTemperatureMeasurement", #{ endpoint: 1 }),

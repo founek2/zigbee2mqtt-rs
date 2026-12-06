@@ -15,7 +15,7 @@ device(#{
         e::battery_voltage(),
     ],
 
-    from_zigbee: [fz::ias_occupancy_alarm_1(), fz::temperature(), fz::battery()],
+    from_zigbee: [fz::ias_occupancy_alarm_1(), fz::temperature(), fz::battery(#{ voltage_to_percentage: #{ min: 2500, max: 3200 } })],
 
     extend: [
         illuminance(),

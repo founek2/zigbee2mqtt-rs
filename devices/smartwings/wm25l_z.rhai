@@ -12,7 +12,7 @@ device(#{
         e::battery(),
     ],
 
-    from_zigbee: [fz::cover_position_tilt(#{ cover_inverted: true }), fz::battery()],
+    from_zigbee: [fz::cover_position_tilt(#{ cover_inverted: true }), fz::battery(#{ dont_divide_percentage: true })],
     to_zigbee: [tz::cover_state(), tz::cover_position_tilt(#{ cover_inverted: true })],
 
     extend: [

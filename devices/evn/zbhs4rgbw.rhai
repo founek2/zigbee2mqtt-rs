@@ -14,5 +14,5 @@ device(#{
         e::action(["color_move", "color_temperature_move", "brightness_step_up", "brightness_step_down", "brightness_move_up", "brightness_move_down", "brightness_stop", "hue_move", "hue_stop", "recall_*", "on", "off"]),
     ],
 
-    from_zigbee: [fz::battery(), fz::command_move_to_color(), fz::command_move_to_color_temp(), fz::command_move_hue(), fz::command_step(), fz::command_stop(), fz::command_move(), fz::command_recall(), fz::command_on(), fz::command_off()],
+    from_zigbee: [fz::battery(#{ dont_divide_percentage: true }), fz::command_move_to_color(), fz::command_move_to_color_temp(), fz::command_move_hue(), fz::command_step(), fz::command_stop(), fz::command_move(), fz::command_recall(), fz::command_on(), fz::command_off()],
 });

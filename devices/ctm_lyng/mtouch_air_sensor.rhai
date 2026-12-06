@@ -13,7 +13,7 @@ device(#{
         e::humidity(),
     ],
 
-    from_zigbee: [fz::battery(), fz::temperature(), fz::humidity()],
+    from_zigbee: [fz::battery(#{ voltage_to_percentage: #{ min: 2500, max: 3200 } }), fz::temperature(), fz::humidity()],
 
     configure: [
         zcl::bind("genPowerCfg", #{ endpoint: 1 }),

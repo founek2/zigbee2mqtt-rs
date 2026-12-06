@@ -13,7 +13,7 @@ device(#{
         e::action(["on", "brightness_move_up", "brightness_move_down", "brightness_stop", "color_temperature_move", "hue_move", "hue_stop", "move_to_saturation", "off", "brightness_move_to_level"]),
     ],
 
-    from_zigbee: [fz::command_on(), fz::command_move(), fz::command_stop(), fz::command_move_to_color_temp(), fz::command_move_to_hue(), fz::command_move_to_saturation(), fz::command_off(), fz::battery(), fz::command_move_to_level(), fz::command_move_hue()],
+    from_zigbee: [fz::command_on(), fz::command_move(), fz::command_stop(), fz::command_move_to_color_temp(), fz::command_move_to_hue(), fz::command_move_to_saturation(), fz::command_off(), fz::battery(#{ voltage_to_percentage: #{ min: 2500, max: 3000 } }), fz::command_move_to_level(), fz::command_move_hue()],
 
     configure: [
         zcl::bind("genOnOff", #{ endpoint: 1 }),

@@ -13,7 +13,7 @@ device(#{
         e::humidity(),
     ],
 
-    from_zigbee: [fz::humidity(), fz::temperature(), fz::battery()],
+    from_zigbee: [fz::humidity(), fz::temperature(), fz::battery(#{ dont_divide_percentage: true })],
 
     configure: [
         zcl::bind("msTemperatureMeasurement", #{ endpoint: 1 }),

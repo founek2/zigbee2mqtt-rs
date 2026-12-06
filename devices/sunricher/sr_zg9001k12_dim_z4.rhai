@@ -16,7 +16,7 @@ device(#{
         e::action(["brightness_move_up", "brightness_move_down", "brightness_stop", "on", "off", "recall_*"]),
     ],
 
-    from_zigbee: [fz::battery(), fz::command_move(), fz::command_stop(), fz::command_on(), fz::command_off(), fz::command_recall()],
+    from_zigbee: [fz::battery(#{ dont_divide_percentage: true }), fz::command_move(), fz::command_stop(), fz::command_on(), fz::command_off(), fz::command_recall()],
 
     configure: [
         zcl::bind("genOnOff", #{ endpoint: 1 }),

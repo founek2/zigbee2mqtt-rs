@@ -13,7 +13,7 @@ device(#{
         e::action(["up", "up_hold", "down", "down_hold", "up_release", "down_release"]),
     ],
 
-    from_zigbee: [fz::command_on(), fz::command_off(), fz::command_off(), fz::command_move(), fz::command_stop(), fz::battery()],
+    from_zigbee: [fz::command_on(), fz::command_off(), fz::command_off(), fz::command_move(), fz::command_stop(), fz::battery(#{ voltage_to_percentage: #{ min: 2500, max: 3000 } })],
 
     configure: [
         zcl::bind("genOnOff", #{ endpoint: 1 }),

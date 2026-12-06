@@ -12,7 +12,7 @@ device(#{
         e::battery(),
     ],
 
-    from_zigbee: [fz::on_off(), fz::battery()],
+    from_zigbee: [fz::on_off(), fz::battery(#{ voltage_to_percentage: #{ min: 2500, max: 3000 } })],
     to_zigbee: [tz::on_off()],
 
     configure: [

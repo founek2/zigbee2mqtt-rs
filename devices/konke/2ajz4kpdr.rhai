@@ -14,5 +14,5 @@ device(#{
         e::battery(),
     ],
 
-    from_zigbee: [fz::ias_contact_alarm_1(), fz::battery()],
+    from_zigbee: [fz::ias_contact_alarm_1(), fz::battery(#{ voltage_to_percentage: #{ min: 2500, max: 3000 } })],
 });

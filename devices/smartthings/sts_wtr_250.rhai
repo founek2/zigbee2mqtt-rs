@@ -15,7 +15,7 @@ device(#{
         e::temperature(),
     ],
 
-    from_zigbee: [fz::ias_water_leak_alarm_1(), fz::battery(), fz::temperature()],
+    from_zigbee: [fz::ias_water_leak_alarm_1(), fz::battery(#{ voltage_to_percentage: #{ min: 2500, max: 3000 } }), fz::temperature()],
 
     configure: [
         zcl::bind("genPowerCfg", #{ endpoint: 1 }),

@@ -14,7 +14,7 @@ device(#{
         e::battery(),
     ],
 
-    from_zigbee: [fz::temperature(), fz::ias_water_leak_alarm_1(), fz::battery()],
+    from_zigbee: [fz::temperature(), fz::ias_water_leak_alarm_1(), fz::battery(#{ voltage_to_percentage: #{ min: 2500, max: 3000 } })],
 
     configure: [
         zcl::bind("msTemperatureMeasurement", #{ endpoint: 1 }),

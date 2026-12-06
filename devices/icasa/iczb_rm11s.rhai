@@ -13,5 +13,5 @@ device(#{
         e::numeric("action_group", access::STATE).with_description("Group where the action was triggered on"),
     ],
 
-    from_zigbee: [fz::command_recall(), fz::command_on(), fz::command_off(), fz::command_move(), fz::command_stop(), fz::battery()],
+    from_zigbee: [fz::command_recall(), fz::command_on(), fz::command_off(), fz::command_move(), fz::command_stop(), fz::battery(#{ dont_divide_percentage: true })],
 });

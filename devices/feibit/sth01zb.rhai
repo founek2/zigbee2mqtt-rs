@@ -13,5 +13,5 @@ device(#{
         e::battery(),
     ],
 
-    from_zigbee: [fz::temperature(), fz::humidity(), fz::battery()],
+    from_zigbee: [fz::temperature(), fz::humidity(), fz::battery(#{ voltage_to_percentage: #{ min: 2500, max: 3000 } })],
 });
