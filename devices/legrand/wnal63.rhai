@@ -1,0 +1,28 @@
+// Legrand WNAL63 — Remote dimmer switch
+// Port of the zigbee-herdsman-converters definition (src/devices/legrand.ts, "WNAL63").
+
+device(#{
+    zigbee_model: ["Remote dimmer switch"],
+    model: "WNAL63",
+    vendor: "Legrand",
+    description: "Remote dimmer switch",
+    publish_duplicate_transaction: true,
+    ota: true,
+
+    exposes: [
+        e::battery(),
+        e::action(["identify", "on", "off", "toggle", "brightness_move_up", "brightness_move_down", "brightness_stop"]),
+    ],
+
+    from_zigbee: [fz::identify(), fz::command_on(), fz::command_off(), fz::command_toggle(), fz::command_move(), fz::command_stop(), fz::battery(#{ voltage_to_percentage: #{ min: 2500, max: 3000 } })],
+
+    extend: [
+        legrand::read_initial_battery_state(),
+    ],
+
+    configure: [
+        zcl::bind("genIdentify", #{ endpoint: 1 }),
+        zcl::bind("genOnOff", #{ endpoint: 1 }),
+        zcl::bind("genLevelCtrl", #{ endpoint: 1 }),
+    ],
+});

@@ -330,6 +330,8 @@ hardware verification per model): edit that file and run
 | Bouffalolab [RMC002](https://www.zigbee2mqtt.io/devices/RMC002.html) — US plug smart socket | ✅ | no | 2026-11-30 |
 | Brimate [FZB8708HD-S1](https://www.zigbee2mqtt.io/devices/FZB8708HD-S1.html) — Smart motion sensor | ✅ | no | 2026-11-30 |
 | Brun Holding [Fire Fence](https://www.zigbee2mqtt.io/devices/Fire_Fence.html) — Stove guard for safe cooking | ✅ | no | 2026-11-30 |
+| BTicino [4411C/L4411C/N4411C/NT4411C](https://www.zigbee2mqtt.io/devices/4411C_L4411C_N4411C_NT4411C.html) — Dimmer switch with neutral | ✅ | no | 2026-12-06 |
+| BTicino [L4531C](https://www.zigbee2mqtt.io/devices/L4531C.html) — Power socket with power consumption monitoring | ✅ | no | 2026-12-06 |
 | Bubendorff [MONO iD4](https://www.zigbee2mqtt.io/devices/MONO_iD4.html) — Rroller shutter | ✅ | no | 2026-11-30 |
 | Busch-Jaeger [6717-84](https://www.zigbee2mqtt.io/devices/6717-84.html) — Adaptor plug | ✅ | no | 2026-11-30 |
 | Calex [421786](https://www.zigbee2mqtt.io/devices/421786.html) — LED A60 Zigbee GLS-lamp | ✅ | no | 2026-11-30 |
@@ -1336,6 +1338,29 @@ hardware verification per model): edit that file and run
 | Leedarson [ZBT-CCTLight-GLS0904](https://www.zigbee2mqtt.io/devices/ZBT-CCTLight-GLS0904.html) — LED E27 tunable white | ✅ | no | 2026-11-30 |
 | Leedarson [ZBT-DIMLight-GLS0800](https://www.zigbee2mqtt.io/devices/ZBT-DIMLight-GLS0800.html) — LED E27 warm white | ✅ | no | 2026-11-30 |
 | Leedarson [ZM350STW1TCF](https://www.zigbee2mqtt.io/devices/ZM350STW1TCF.html) — LED PAR16 50 GU10 tunable white | ✅ | no | 2026-11-30 |
+| Legrand [064873](https://www.zigbee2mqtt.io/devices/064873.html) — Home & away switch / master switch | ✅ | no | 2026-12-06 |
+| Legrand [064888](https://www.zigbee2mqtt.io/devices/064888.html) — Wired micromodule switch | ✅ | no | 2026-12-06 |
+| Legrand [067694](https://www.zigbee2mqtt.io/devices/067694.html) — Remote toggle switch | ✅ | no | 2026-12-06 |
+| Legrand [067755](https://www.zigbee2mqtt.io/devices/067755.html) — Wireless 4 scenes control | ✅ | no | 2026-12-06 |
+| Legrand [067766](https://www.zigbee2mqtt.io/devices/067766.html) — Centralized ventilation switch | ✅ | no | 2026-12-06 |
+| Legrand [067767](https://www.zigbee2mqtt.io/devices/067767.html) — Wireless Color Ambiance Switch 067767/68/69 - 077710L | ✅ | no | 2026-12-06 |
+| Legrand [067771](https://www.zigbee2mqtt.io/devices/067771.html) — Wired switch without neutral | ✅ | no | 2026-12-06 |
+| Legrand [067772](https://www.zigbee2mqtt.io/devices/067772.html) — Double wired switch with neutral | ✅ | no | 2026-12-06 |
+| Legrand [067773](https://www.zigbee2mqtt.io/devices/067773.html) — Wireless remote switch | ✅ | no | 2026-12-06 |
+| Legrand [067774](https://www.zigbee2mqtt.io/devices/067774.html) — Wireless double remote switch | ✅ | no | 2026-12-06 |
+| Legrand [067775/741811](https://www.zigbee2mqtt.io/devices/067775_741811.html) — Power socket with power consumption monitoring | ✅ | no | 2026-12-06 |
+| Legrand [067776_inverted](https://www.zigbee2mqtt.io/devices/067776_inverted.html) — Netatmo wired shutter switch | ✅ | no | 2026-12-06 |
+| Legrand [199182](https://www.zigbee2mqtt.io/devices/199182.html) — Wired switch without neutral | ✅ | no | 2026-12-06 |
+| Legrand [281506](https://www.zigbee2mqtt.io/devices/281506.html) — Triple light switch | ✅ | no | 2026-12-06 |
+| Legrand [412171](https://www.zigbee2mqtt.io/devices/412171.html) — DIN contactor module | ✅ | no | 2026-12-06 |
+| Legrand [412173](https://www.zigbee2mqtt.io/devices/412173.html) — DIN dry contactor module | ✅ | no | 2026-12-06 |
+| Legrand [752189](https://www.zigbee2mqtt.io/devices/752189.html) — Night/day wireless switch | ✅ | no | 2026-12-06 |
+| Legrand [WNAL10/WNRL10](https://www.zigbee2mqtt.io/devices/WNAL10_WNRL10.html) — Smart switch with Netatmo | ✅ | no | 2026-12-06 |
+| Legrand [WNAL50/WNRL50](https://www.zigbee2mqtt.io/devices/WNAL50_WNRL50.html) — Smart dimmer switch with Netatmo | ✅ | no | 2026-12-06 |
+| Legrand [WNAL63](https://www.zigbee2mqtt.io/devices/WNAL63.html) — Remote dimmer switch | ✅ | no | 2026-12-06 |
+| Legrand [WNP10](https://www.zigbee2mqtt.io/devices/WNP10.html) — Smart plug-in switch with Netatmo | ✅ | no | 2026-12-06 |
+| Legrand [WNRCB46WH](https://www.zigbee2mqtt.io/devices/WNRCB46WH.html) — Wired 4 scenes control | ✅ | no | 2026-12-06 |
+| Legrand [WNRR15/WNRR20](https://www.zigbee2mqtt.io/devices/WNRR15_WNRR20.html) — Outlet with power consumption monitoring | ✅ | no | 2026-12-06 |
 | LELLKI [CM001](https://www.zigbee2mqtt.io/devices/CM001.html) — Circuit switch | ✅ | no | 2026-11-30 |
 | LELLKI [JZ-ZB-001](https://www.zigbee2mqtt.io/devices/JZ-ZB-001.html) — Smart plug (without power monitoring) | ✅ | no | 2026-11-30 |
 | LELLKI [JZ-ZB-002](https://www.zigbee2mqtt.io/devices/JZ-ZB-002.html) — 2 gang touch switch | ✅ | no | 2026-11-30 |

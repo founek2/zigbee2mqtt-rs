@@ -485,6 +485,8 @@ pub struct DefinitionFlags {
     /// `meta.omitOptionalLevelAndColorParams`: level / color commands without herdsman's
     /// `optionalParams` (`optionsMask`, `optionsOverride`)
     pub omit_optional_level_and_color_params: bool,
+    /// `meta.publishDuplicateTransaction`: converters never drop a repeated transaction number
+    pub publish_duplicate_transaction: bool,
 }
 
 impl DefinitionFlags {
@@ -496,6 +498,8 @@ impl DefinitionFlags {
             cover_inverted: self.cover_inverted || other.cover_inverted,
             omit_optional_level_and_color_params: self.omit_optional_level_and_color_params
                 || other.omit_optional_level_and_color_params,
+            publish_duplicate_transaction: self.publish_duplicate_transaction
+                || other.publish_duplicate_transaction,
         }
     }
 }

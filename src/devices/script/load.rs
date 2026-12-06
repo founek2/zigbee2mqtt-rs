@@ -377,6 +377,7 @@ fn parse_definition(m: Map, ast: &Arc<rhai::AST>) -> Result<Definition> {
                 "omit_optional_level_and_color_params",
                 false,
             ),
+            publish_duplicate_transaction: flag(&m, "publish_duplicate_transaction", false),
         },
         device_type: m
             .get("device_type")

@@ -17,6 +17,7 @@ mod generic;
 mod ias;
 mod ikea;
 mod legacy;
+mod legrand;
 mod lidl;
 mod lights;
 mod lumi;

@@ -13,6 +13,8 @@
 //! * `lumi::parse_struct(bytes)` decodes Xiaomi/Lumi TLV structs, `precision_round(v, n)`.
 //! * `develco::gen_basic_cluster()` / `read_gen_basic_primary_versions()` / `fault_status()` /
 //!   `battery_low_aa()` Develco / frient extends.
+//! * `legrand::*` Legrand / BTicino clusters (`devices_cluster()`, ..), converters
+//!   (`fz_cluster_fc01()`, `tz_led_mode()`, ..) and `read_initial_battery_state()` (`onEvent`).
 //! * `sunricher::external_switch_type()` / `minimum_pwm()` Sunricher genBasic settings.
 //! * `tuya::base()` / `tuya::electricity_measurement_poll()` Tuya extends.
 //! * `zcl::save_attributes(cluster, #{..})` caches attribute values (e.g. fixed divisors).
@@ -47,8 +49,9 @@ use crate::devices::{Action, Extend, FromZigbee, ToZigbee};
 use convert::strings;
 use extend_fns::{battery_args, register_extends};
 use modules::{
-    access_module, develco_module, expose_module, fz_module, lumi_module, register_expose_builders,
-    shelly_module, sonoff_module, sunricher_module, tuya_module, tz_module, zcl_module,
+    access_module, develco_module, expose_module, fz_module, legrand_module, lumi_module,
+    register_expose_builders, shelly_module, sonoff_module, sunricher_module, tuya_module,
+    tz_module, zcl_module,
 };
 
 pub(crate) type RhaiResult<T> = Result<T, Box<EvalAltResult>>;
@@ -118,6 +121,7 @@ pub fn engine(store: Arc<DeviceStore>) -> (Engine, Collector) {
     engine.register_static_module("shelly", shelly_module().into());
     engine.register_static_module("sunricher", sunricher_module().into());
     engine.register_static_module("develco", develco_module().into());
+    engine.register_static_module("legrand", legrand_module().into());
     register_extends(&mut engine);
 
     // impure: the optimizer must not evaluate (and drop) `device(...)` with constant arguments
@@ -133,6 +137,14 @@ pub fn engine(store: Arc<DeviceStore>) -> (Engine, Collector) {
     });
     // utils.hasAlreadyProcessedMessage(msg, model)
     engine.register_fn("already_processed", move |msg: Map, meta: Map| -> bool {
+        // `if (model.meta?.publishDuplicateTransaction) return false`
+        if meta
+            .get("publish_duplicate_transaction")
+            .and_then(|v| v.as_bool().ok())
+            == Some(true)
+        {
+            return false;
+        }
         let tsn = msg.get("tsn").and_then(|v| v.as_int().ok());
         let ieee = meta
             .get("device")

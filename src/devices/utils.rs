@@ -141,6 +141,19 @@ pub fn assert_string<'a>(value: &'a Json, property: Option<&str>) -> Result<&'a 
     })
 }
 
+/// `utils.validateValue(value, allowed)`: `value` must be one of `allowed` (`includes`, so
+/// strict equality).
+pub fn validate_value(value: &Json, allowed: &[&str]) -> Result<()> {
+    if value.as_str().is_some_and(|v| allowed.contains(&v)) {
+        return Ok(());
+    }
+    bail!(
+        "'{}' not allowed, choose between: {}",
+        js::string(value),
+        allowed.join(",")
+    )
+}
+
 /// `utils.assertObject(value, property)`: the value must be an object (not null, not an array).
 /// Without a property herdsman's message starts with `undefined`.
 pub fn assert_object<'a>(

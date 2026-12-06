@@ -13,7 +13,7 @@ pub(crate) use color::{Color, Rgb, Xy, clamp_color_temp};
 pub use color::{cached_color_temp_range, color_temp_range, map_number_range};
 pub use color_state::{ColorMode, ColorState};
 pub(crate) use fz::fz_brightness as fz_level_brightness;
-pub(crate) use level_config::on_level;
+pub(crate) use level_config::{fz_level_config, on_level, tz_level_config};
 pub(crate) use tz::{color_set, effect_set, onoff_brightness_set};
 pub(crate) use tz::{ignore as tz_ignore, tz_color, tz_color_via_color as tz_via_color, tz_effect};
 pub use tz::{tz_brightness_move, tz_light_onoff_brightness, tz_light_onoff_brightness_when};
@@ -341,7 +341,7 @@ pub fn light(args: &LightArgs) -> Extend {
     }
     let mut from_zigbee = vec![fz_on_off()];
     if args.brightness {
-        from_zigbee.extend([fz_brightness(), level_config::fz_level_config()]);
+        from_zigbee.extend([fz_brightness(), fz_level_config()]);
     }
     let names = args.endpoint_names.as_deref();
     // exposeEndpoints(baseLightExpose) first: features added afterwards inherit the endpoint
@@ -356,7 +356,7 @@ pub fn light(args: &LightArgs) -> Extend {
     let mut to_zigbee = vec![onoff, ignore("transition")];
     if args.brightness {
         to_zigbee.extend([
-            level_config::tz_level_config(),
+            tz_level_config(),
             ignore("rate"),
             tz_brightness_move(),
             tz_brightness_step(lm),

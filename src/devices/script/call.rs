@@ -52,6 +52,10 @@ fn meta_map(meta: &Meta) -> serde_json::Map<String, Json> {
             meta.endpoints.skip.clone().into(),
         ),
         ("device".into(), device),
+        (
+            "publish_duplicate_transaction".into(),
+            meta.flags.publish_duplicate_transaction.into(),
+        ),
     ])
 }
 

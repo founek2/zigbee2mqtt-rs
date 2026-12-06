@@ -3,6 +3,7 @@
 mod converters;
 mod develco;
 mod expose;
+mod legrand;
 mod lumi;
 mod lumi_extends;
 mod shelly;
@@ -14,6 +15,7 @@ mod zcl;
 pub(super) use converters::{fz_module, tz_module, voltage_to_percentage};
 pub(super) use develco::develco_module;
 pub(super) use expose::{access_module, expose_module, register_expose_builders};
+pub(super) use legrand::legrand_module;
 pub(super) use lumi::lumi_module;
 pub(super) use shelly::shelly_module;
 pub(super) use sonoff::sonoff_module;

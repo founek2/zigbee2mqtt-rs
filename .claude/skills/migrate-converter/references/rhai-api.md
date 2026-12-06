@@ -142,6 +142,8 @@ numeric exposes are added automatically, and `linkquality` is appended. Don't ad
 | `tz.electrical_measurement_power` | `tz::electrical_measurement_power()` |
 | `m.iasWarning({reversePayload, maxDuration})` | `ias_warning()` / `ias_warning(#{ reverse_payload: true, max_duration: true or #{ min, max } })` (the `warning` composite, ssIasWd `startWarning`) |
 | `tz.warning` | `tz::warning()` (legacy defaults; SIRZB-110/111, SRAC-23B-ZBSR, AV2010/29A, AV2010/24A quirks by model) |
+| `fz.level_config` / `tz.level_config` | `fz::level_config()` / `tz::level_config()` |
+| `fz.lighting_ballast_configuration` / `tz.ballast_config` | `fz::lighting_ballast_configuration()` / `tz::ballast_config()` |
 | `tz.battery_percentage_remaining` | `tz::battery_percentage_remaining()` |
 | `m.pressure({reporting, fzConvert})` | `pressure(#{ reporting: #{..} or false, from_zigbee: lumi::fz_pressure() })` (`from_zigbee` replaces the numeric's converter) |
 | `m.identify({isSleepy: true, endpointNames: ["l1"]})` | `identify(#{ is_sleepy: true, endpoint_names: ["l1"] })` |
@@ -220,6 +222,8 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
   set the frame bit and don't wait for a default response; writes already do, as in herdsman).
   `meta: {omitOptionalLevelAndColorParams: true}` → `omit_optional_level_and_color_params: true`
   (the light converters send level / color commands without `optionsMask` / `optionsOverride`).
+  `meta: {publishDuplicateTransaction: true}` → `publish_duplicate_transaction: true` (converters and
+  `already_processed(msg, meta)` never drop a repeated transaction number).
   `tuya::light(#{ color_temp: #{ range }, color: true, do_not_disturb: true, color_power_on_behavior: true,
   power_on_behavior: false, switch_type: false, min_brightness: "none" | "attribute" | "command" })`
   (`tuyaLight`; `endpoint_names` and `homeassistant` as for `light`), `tuya::tz_do_not_disturb()`.
@@ -293,6 +297,7 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
   (`withConditionalEnumValues`), and in configure `sonoff::if_firmware(version, #{..}, [actions])`
   or `sonoff::if_firmware(version, #{..}, [actions], [otherwise])` (an unknown firmware fails both
   `higher` and `lower`, so `if (!gate(device))` needs the `otherwise` list).
+* **Legrand / BTicino** (`lib/legrand.ts`): clusters `legrand::devices_cluster()`, `devices2_cluster()`, `devices3_cluster()`, `closures_window_covering_cluster()`, `ha_electrical_measurement_cluster()` (`legrandExtend.*`); `legrand::fz_cluster_fc01()`, `fz_binary_input_on_off()`, `fz_binary_input_moving()`, `fz_scenes()`, `fz_master_switch_center()`, `fz_power_alarm()`, `fz_pilot_wire_mode()` (`fzLegrand.*`), `legrand::stop_poll_on_checkin()` (a responder, allowed in `from_zigbee`); `legrand::tz_led_mode()`, `tz_identify()`, `tz_legrand_device_mode()`, `tz_auto_mode()`, `tz_pilot_wire_mode()`, `tz_power_alarm()` (`tzLegrand.*`); `legrand::read_initial_battery_state()` (the `readInitialBatteryState` onEvent, an extend); `legrand::MANUFACTURER_CODE`. Not ported: covers, Green Power, `light_state_device_mode_aware`
 * **Develco / frient**: `develco::gen_basic_cluster()`, `ias_zone_cluster()`, `air_quality_cluster()`, `se_metering_cluster()` (`addCustomCluster*` / `addCustomDevelco*Cluster`), `develco::read_gen_basic_primary_versions()` (versions into the device's software build ID / hardware version), `develco::fault_status()`, `develco::battery_low_aa()`, `develco::MANUFACTURER_CODE`. `develco.temperature` / `deviceTemperature` / `currentSummation` / `pulseConfiguration` are `temperature` / `device_temperature` / `numeric` with Develco's defaults (emit.py `DEVELCO_PRESETS`)
 * **Sunricher**: `sunricher::external_switch_type()`, `sunricher::minimum_pwm()` (`sunricher.extend.*`), `sunricher::MANUFACTURER_CODE`
 * **Shelly**: `shelly::custom_clusters()` (RPC 0xFC01 + Wi-Fi setup 0xFC02), `shelly::wifi_setup()`

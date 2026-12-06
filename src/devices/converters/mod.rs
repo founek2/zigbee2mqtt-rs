@@ -1,5 +1,6 @@
 //! Ports of herdsman-converters `fz.*` / `tz.*` converters and the action builders they use.
 
+mod ballast;
 mod fz;
 mod generic;
 mod ias;
@@ -9,6 +10,7 @@ mod scenes;
 pub mod thermostat;
 mod tz;
 
+pub use ballast::{fz_lighting_ballast_configuration, tz_ballast_config};
 pub(crate) use fz::pressure;
 pub use fz::{
     VoltageToPercentage, battery_voltage_to_percentage, electrical_measurement, fz_battery,
@@ -97,9 +99,10 @@ pub(crate) fn with_action_group(msg: &ZclMessage, mut payload: Payload) -> Paylo
 
 /// `hasAlreadyProcessedMessage(msg, model)` for a native converter.
 pub(crate) fn msg_processed(msg: &ZclMessage, meta: &Meta) -> bool {
-    meta.store.already_processed(
-        &meta.device.ieee_addr,
-        i64::from(msg.endpoint),
-        i64::from(msg.tsn),
-    )
+    !meta.flags.publish_duplicate_transaction
+        && meta.store.already_processed(
+            &meta.device.ieee_addr,
+            i64::from(msg.endpoint),
+            i64::from(msg.tsn),
+        )
 }

@@ -194,7 +194,14 @@ FZ = {**{f"fz.{k}": f"fz::{k}()" for k in (
       "tuya.fz.indicator_mode": "tuya::fz_indicator_mode()",
       "tuya.fz.relay_din_led_indicator": "tuya::fz_relay_din_led_indicator()",
       "fz.on_off_skip_duplicate_transaction": "fz::on_off_skip_duplicate_transaction()",
-      "fz.power_on_behavior": "fz::power_on_behavior()"}
+      "fz.power_on_behavior": "fz::power_on_behavior()",
+      "fz.level_config": "fz::level_config()",
+      "fz.lighting_ballast_configuration": "fz::lighting_ballast_configuration()",
+      **{f"legrand.fzLegrand.{k}": f"legrand::fz_{k}()" for k in (
+          "cluster_fc01", "binary_input_on_off", "binary_input_moving", "scenes", "master_switch_center",
+          "power_alarm", "pilot_wire_mode")},
+      # a responder (an extend of converters only, allowed in from_zigbee)
+      "legrand.fzLegrand.stop_poll_on_checkin": "legrand::stop_poll_on_checkin()"}
 TZ = {"tz.on_off": "tz::on_off()", "tz.battery_percentage_remaining": "tz::battery_percentage_remaining()", "tuya.tz.power_on_behavior_1": "tuya::tz_power_on_behavior_1()",
       "tuya.tz.switch_type": "tuya::tz_switch_type()",
       "tuya.tz.power_on_behavior_2": "tuya::tz_power_on_behavior_2()",
@@ -219,7 +226,10 @@ TZ = {"tz.on_off": "tz::on_off()", "tz.battery_percentage_remaining": "tz::batte
       "tuya.tz.relay_din_led_indicator": "tuya::tz_relay_din_led_indicator()",
       "tz.power_on_behavior": "tz::power_on_behavior()",
       "tz.electrical_measurement_power": "tz::electrical_measurement_power()",
-      "tz.warning": "tz::warning()"}
+      "tz.warning": "tz::warning()",
+      "tz.level_config": "tz::level_config()", "tz.ballast_config": "tz::ballast_config()",
+      **{f"legrand.tzLegrand.{k}": f"legrand::tz_{k}()" for k in (
+          "led_mode", "identify", "legrand_device_mode", "auto_mode", "pilot_wire_mode", "power_alarm")}}
 
 
 # local converters of devices/tuya.ts, recognised by their source
@@ -234,6 +244,15 @@ LOCAL = [("scene_${msg.endpoint.ID}", "fz::", "tuya::fz_ts0726_action()"),
           'let b = msg.data.raw; if b.len() < 2 { return (); } '
           'let raw = b[b.len() - 2] + b[b.len() - 1] * 256; if raw > 1000 { return (); } '
           '#{ color_temp: (500.0 - raw * 347.0 / 1000.0).round().to_int() } } }'),
+         # devices/legrand.ts: scene buttons by group ID (067755, WNRCB46WH)
+         ('65517: "button_1",\n                65516: "button_2",\n                65515: "button_3",\n'
+          '                65514: "button_4",\n            };\n            const groupId = msg.data.groupid;\n'
+          '            const action = groupMap[groupId] ?? `recall_group_${groupId}`;', "fz::",
+          '#{ cluster: "genScenes", types: ["commandRecall"], convert: |msg, meta| { '
+          'let g = msg.data.groupid; '
+          'let names = #{ "65517": "button_1", "65516": "button_2", "65515": "button_3", "65514": "button_4" }; '
+          'let name = names.get(`${g}`); '
+          '#{ action: if name == () { `recall_group_${g}` } else { name }, action_group: g } } }'),
          # tzLocal.TS0505B_1_transitionFixesOnOffBrightness; {LIGHT_META}: the definition's light meta
          ("Workaround for issue 1: patch transition", "tz::",
           "tz::light_onoff_brightness(#{ transition_fix: true{LIGHT_META} })")]
@@ -779,6 +798,11 @@ def wrapped_light(e):
 VENDOR_EXTENDS = {
     "sunricher.externalSwitchType": "sunricher::external_switch_type()",
     "sunricher.minimumPWM": "sunricher::minimum_pwm()",
+    "legrand.addLegrandDevicesCluster": "legrand::devices_cluster()",
+    "legrand.addLegrandDevices2Cluster": "legrand::devices2_cluster()",
+    "legrand.addLegrandDevices3Cluster": "legrand::devices3_cluster()",
+    "legrand.addLegrandClosuresWindowCovering": "legrand::closures_window_covering_cluster()",
+    "legrand.addLegrandHaElectricalMeasurement": "legrand::ha_electrical_measurement_cluster()",
     "develco.addCustomClusterManuSpecificDevelcoGenBasic": "develco::gen_basic_cluster()",
     "develco.addCustomClusterManuSpecificDevelcoIasZone": "develco::ias_zone_cluster()",
     "develco.addCustomClusterManuSpecificDevelcoAirQuality": "develco::air_quality_cluster()",
@@ -1285,7 +1309,8 @@ def fingerprint(f):
 
     parts = []
     for k, v in f.items():
-        value = "[" + ", ".join(endpoint(e) for e in v) + "]" if k == "endpoints" else json.dumps(v)
+        value = ("[" + ", ".join(endpoint(e) for e in v) + "]" if k == "endpoints"
+                 else q(v) if isinstance(v, str) else json.dumps(v))
         parts.append(f"{FINGERPRINT_KEYS[k]}: {value}")
     return "#{ " + ", ".join(parts) + " }"
 
@@ -1300,6 +1325,14 @@ def endpoint_fn(src):
     return js_obj(m.group(1))
 
 
+# onEvent handlers recognised by their source (whitespace collapsed) -> an extend
+ON_EVENTS = {
+    # lib/legrand.ts readInitialBatteryState
+    'async (event) => { if (event.type === "deviceAnnounce") { const endpoint = event.data.device.getEndpoint(1); '
+    'await endpoint.read("genPowerCfg", ["batteryVoltage"], exports.legrandOptions); } }':
+        "legrand::read_initial_battery_state()",
+}
+
 CURRENT = {}  # the definition being emitted
 NOTES = []  # header comments the translators add for it
 
@@ -1308,8 +1341,12 @@ def emit(d):
     CURRENT.clear()
     CURRENT.update(d)
     NOTES.clear()
+    on_event = []
     if d["on_event"]:
-        raise Unsupported("onEvent")
+        src = re.sub(r"\s+", " ", d["on_event"])
+        if src not in ON_EVENTS:
+            raise Unsupported("onEvent")
+        on_event = [ON_EVENTS[src]]
     try:
         options = [expose(o) for o in (d["options"] or [])]
     except (ValueError, KeyError, SystemExit) as err:
@@ -1348,7 +1385,7 @@ def emit(d):
     omit_optional = meta.get("omitOptionalLevelAndColorParams")
     if omit_optional is not None and not isinstance(omit_optional, bool):
         raise Unsupported("meta omitOptionalLevelAndColorParams function")
-    if set(meta) - {"multiEndpoint", "multiEndpointSkip", "disableDefaultResponse", "tuyaDatapoints", "tuyaSendCommand", "thermostat", "battery", "omitOptionalLevelAndColorParams"} - set(light_meta) - set(cover_meta):
+    if set(meta) - {"multiEndpoint", "multiEndpointSkip", "disableDefaultResponse", "tuyaDatapoints", "tuyaSendCommand", "thermostat", "battery", "omitOptionalLevelAndColorParams", "publishDuplicateTransaction"} - set(light_meta) - set(cover_meta):
         raise Unsupported(f"meta {sorted(set(meta))}")
     if light_meta:
         for k, v in list(light_meta.items()):
@@ -1369,7 +1406,7 @@ def emit(d):
             else:
                 a[k] = v
         lights[0]["args"] = [a]
-    exts = []
+    exts = list(on_event)
     for e in d["extend"]:
         exts += extend(e)
         if datapoints and dp_base and "tuya.fz.datapoints" not in d["from_zigbee"] and e["name"] == "tuya.tuyaBase":
@@ -1425,6 +1462,11 @@ def emit(d):
         L.append("    disable_default_response: true,")
     if omit_optional:
         L.append("    omit_optional_level_and_color_params: true,")
+    publish_duplicate = meta.get("publishDuplicateTransaction")
+    if publish_duplicate is not None and not isinstance(publish_duplicate, bool):
+        raise Unsupported("meta publishDuplicateTransaction function")
+    if publish_duplicate:
+        L.append("    publish_duplicate_transaction: true,")
     if d["white_label"]:
         L.append("    white_label: [")
         for w in d["white_label"]:

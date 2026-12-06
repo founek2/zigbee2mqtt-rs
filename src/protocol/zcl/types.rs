@@ -9,6 +9,7 @@ use crate::types::Ieee;
 pub mod dt {
     pub const NO_DATA: u8 = 0x00;
     pub const DATA8: u8 = 0x08;
+    pub const DATA16: u8 = 0x09;
     pub const BOOL: u8 = 0x10;
     pub const BITMAP8: u8 = 0x18;
     pub const BITMAP16: u8 = 0x19;
@@ -43,6 +44,7 @@ pub fn data_type_from_name(name: &str) -> Option<u8> {
     Some(match name.to_ascii_lowercase().as_str() {
         "bool" | "boolean" => dt::BOOL,
         "data8" => dt::DATA8,
+        "data16" => dt::DATA16,
         "bitmap8" => dt::BITMAP8,
         "bitmap16" => dt::BITMAP16,
         "bitmap32" => dt::BITMAP32,

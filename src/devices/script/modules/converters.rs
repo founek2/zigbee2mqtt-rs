@@ -77,6 +77,9 @@ pub(in crate::devices::script) fn fz_module() -> Module {
     FuncRegistration::new("ias_ace_occupancy_with_timeout")
         .set_into_module(&mut m, converters::ias_ace_occupancy_with_timeout);
     FuncRegistration::new("identify").set_into_module(&mut m, converters::fz_identify);
+    FuncRegistration::new("level_config").set_into_module(&mut m, light::fz_level_config);
+    FuncRegistration::new("lighting_ballast_configuration")
+        .set_into_module(&mut m, converters::fz_lighting_ballast_configuration);
     FuncRegistration::new("ias_smoke_alarm_1")
         .set_into_module(&mut m, converters::fz_ias_smoke_alarm_1);
     // the color commands of remotes (`m.commandsColorCtrl`)
@@ -164,6 +167,8 @@ pub(in crate::devices::script) fn tz_module() -> Module {
     FuncRegistration::new("power_on_behavior")
         .set_into_module(&mut m, converters::tz_power_on_behavior);
     FuncRegistration::new("warning").set_into_module(&mut m, crate::devices::extends::tz_warning);
+    FuncRegistration::new("level_config").set_into_module(&mut m, light::tz_level_config);
+    FuncRegistration::new("ballast_config").set_into_module(&mut m, converters::tz_ballast_config);
     FuncRegistration::new("electrical_measurement_power")
         .set_into_module(&mut m, converters::tz_electrical_measurement_power);
     FuncRegistration::new("battery_percentage_remaining").set_into_module(&mut m, || {
