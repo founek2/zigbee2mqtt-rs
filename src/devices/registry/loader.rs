@@ -109,7 +109,7 @@ impl Registry {
 
     fn load(dirs: &[(Location, Source)], cache: Option<&Path>, keep_details: bool) -> Result<Self> {
         let store = Arc::new(DeviceStore::default());
-        let (engine, collector) = script::engine(store.clone());
+        let (engine, collector, import_cache) = script::engine_with_imports(store.clone());
         let engine = Arc::new(engine);
         let build = build_id();
         // by name; entries are moved out of it (no second copy of the cached index)
@@ -195,6 +195,9 @@ impl Registry {
             );
         }
         drop(old);
+        // Indexing imported the base modules of every script, but only the devices in use are
+        // compiled again: drop the modules instead of keeping all of them for the whole run.
+        import_cache.clear();
         if let Some(cache) = cache
             && (from_cache != indexed.len() || old_files != indexed.len())
         {

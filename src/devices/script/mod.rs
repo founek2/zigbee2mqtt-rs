@@ -41,7 +41,7 @@ mod modules;
 mod native;
 
 pub use call::{call_fz, call_get, call_respond, call_set};
-pub use imports::{ImportStamp, Imports};
+pub use imports::{ImportCache, ImportStamp, Imports};
 pub use load::{Loaded, load_file, load_source};
 
 use parking_lot::Mutex;
@@ -102,12 +102,22 @@ impl DeviceExpose {
 }
 
 pub fn engine(store: Arc<DeviceStore>) -> (Engine, Collector) {
+    let (engine, collector, _) = engine_with_imports(store);
+    (engine, collector)
+}
+
+/// [`engine`], and the cache of the base modules its scripts imported.
+pub fn engine_with_imports(store: Arc<DeviceStore>) -> (Engine, Collector, ImportCache) {
     let collector = Collector::default();
+    let import_cache = ImportCache::default();
     let mut engine = Engine::new();
     engine.set_optimization_level(OptimizationLevel::Full);
     engine.set_max_operations(1_000_000);
     engine.set_max_expr_depths(128, 64);
-    engine.set_module_resolver(imports::BaseResolver::new(collector.clone()));
+    engine.set_module_resolver(imports::BaseResolver::new(
+        collector.clone(),
+        import_cache.clone(),
+    ));
 
     engine
         .register_type_with_name::<Expose>("Expose")
@@ -169,7 +179,7 @@ pub fn engine(store: Arc<DeviceStore>) -> (Engine, Collector) {
             tsn.is_some_and(|tsn| store.already_processed(publish_duplicates, &ieee, endpoint, tsn))
         });
     register_utils(&mut engine);
-    (engine, collector)
+    (engine, collector, import_cache)
 }
 
 #[cfg(test)]

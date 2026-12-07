@@ -206,19 +206,41 @@ fn error(message: String, pos: Position) -> Box<EvalAltResult> {
     EvalAltResult::ErrorRuntime(Dynamic::from(message), pos).into()
 }
 
+/// The evaluated base modules of an engine's resolver, by `bundled:<vendor>/base/<name>.rhai`
+/// or file path. Shared with the engine's owner, which can drop them (after indexing, when
+/// every script imported its modules but few of them are compiled again).
+#[derive(Clone, Default)]
+pub struct ImportCache(Arc<Mutex<HashMap<String, Arc<Imported>>>>);
+
+impl ImportCache {
+    /// Drops the cached modules; the next import evaluates its module again.
+    pub fn clear(&self) {
+        self.0.lock().clear();
+    }
+
+    fn get(&self, key: &str) -> Option<Arc<Imported>> {
+        self.0.lock().get(key).cloned()
+    }
+
+    fn insert(&self, key: String, imported: Arc<Imported>) {
+        self.0.lock().insert(key, imported);
+    }
+
+    #[cfg(test)]
+    pub(super) fn len(&self) -> usize {
+        self.0.lock().len()
+    }
+}
+
 /// Resolves `import`s to the base modules of the loading script's vendor.
 pub(super) struct BaseResolver {
     collector: Collector,
-    /// `bundled:<vendor>/base/<name>.rhai` or the file path -> the evaluated module
-    cache: Mutex<HashMap<String, Arc<Imported>>>,
+    cache: ImportCache,
 }
 
 impl BaseResolver {
-    pub(super) fn new(collector: Collector) -> Self {
-        Self {
-            collector,
-            cache: Mutex::default(),
-        }
+    pub(super) fn new(collector: Collector, cache: ImportCache) -> Self {
+        Self { collector, cache }
     }
 
     /// The source of base module `name`: `(cache key, label, text, stamps of the files looked at)`.
@@ -341,7 +363,7 @@ impl ModuleResolver for BaseResolver {
                 pos,
             ));
         };
-        let cached = self.cache.lock().get(&key).cloned();
+        let cached = self.cache.get(&key);
         let resolved = match cached {
             Some(r) => r,
             None => {
@@ -349,7 +371,7 @@ impl ModuleResolver for BaseResolver {
                 files.append(&mut resolved.files);
                 resolved.files = files;
                 let resolved = Arc::new(resolved);
-                self.cache.lock().insert(key, resolved.clone());
+                self.cache.insert(key, resolved.clone());
                 resolved
             }
         };
@@ -361,6 +383,32 @@ impl ModuleResolver for BaseResolver {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::devices::script::{engine_with_imports, load_source};
+    use crate::devices::store::DeviceStore;
+
+    /// A cleared cache evaluates the module again on the next import, and the script still loads.
+    #[test]
+    fn cleared_import_cache_evaluates_modules_again() {
+        let (engine, collector, cache) = engine_with_imports(Arc::new(DeviceStore::default()));
+        let engine = Arc::new(engine);
+        let script = r#"import "local"; device(#{ model: "M", vendor: "V", description: "D", extend: [local::switch_type_on_off()] });"#;
+        let load = || {
+            load_source(
+                &engine,
+                &collector,
+                "nodon/m.rhai",
+                script,
+                Imports::bundled("nodon/m.rhai"),
+            )
+            .expect("loads")
+        };
+        load();
+        assert_eq!(cache.len(), 1);
+        cache.clear();
+        assert_eq!(cache.len(), 0);
+        load();
+        assert_eq!(cache.len(), 1);
+    }
 
     #[test]
     fn alias_imports_names_bare_imports() {
