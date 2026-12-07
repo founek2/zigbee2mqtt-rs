@@ -8,9 +8,11 @@ use super::{
     thermostat_unit,
 };
 use crate::devices::converters::cluster_command;
+use crate::devices::number::number_json;
 use crate::devices::utils::{assert_object, get_key};
 use crate::devices::{Fields, Payload, SetResult, ToZigbee};
 use crate::js;
+use crate::js::buffer::{self, Endian, IntFormat};
 use crate::protocol::zcl::specific::hvac_thermostat::{
     ClearWeeklySchedule, GetRelayStatusLog, SetpointRaiseLower,
 };
@@ -116,9 +118,14 @@ pub fn tz_setpoint_raise_lower() -> ToZigbee {
         let value = assert_object(value, Some(key))?;
         let amount = js::math_round(value.get_f64("amount").unwrap_or(f64::NAN)) * 100.0;
         let command = SetpointRaiseLower {
-            mode: byte(value.get("mode"))?,
-            amount: i8::try_from(js::to_int32(amount))
-                .map_err(|_| out_of_range(amount, "-128", "127"))?,
+            mode: u8::try_from(field(
+                value.get("mode"),
+                IntFormat::unsigned(1, Endian::Big),
+            )?)?,
+            amount: i8::try_from(field(
+                Some(&number_json(amount)),
+                IntFormat::signed(1, Endian::Big),
+            )?)?,
         };
         Ok(SetResult {
             actions: vec![cluster_command(command)],
@@ -127,18 +134,9 @@ pub fn tz_setpoint_raise_lower() -> ToZigbee {
     })
 }
 
-/// A command field of type uint8 (`undefined` is NaN, written as 0).
-fn byte(v: Option<&Json>) -> Result<u8> {
-    let n = v.map_or(f64::NAN, js::number);
-    u8::try_from(js::to_int32(n)).map_err(|_| out_of_range(n, "0", "255"))
-}
-
-/// Node's `RangeError` of a buffer write outside the field's range.
-fn out_of_range(v: f64, min: &str, max: &str) -> anyhow::Error {
-    anyhow::anyhow!(
-        "The value of \"value\" is out of range. It must be >= {min} and <= {max}. Received {}",
-        js::number_to_string(v)
-    )
+/// A command field, range checked like Node's buffer writes (`undefined` is written as 0).
+fn field(v: Option<&Json>, format: IntFormat) -> Result<i64> {
+    buffer::checked_int(v.unwrap_or(&Json::Null), format)
 }
 
 /// `tz.thermostat_relay_status_log` (get only: the `getRelayStatusLog` command)

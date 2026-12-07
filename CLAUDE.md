@@ -54,7 +54,8 @@ copied from the device executor silently ignored timers. **Extend the existing c
 | Persisting `configuration.yaml`, state, database | `herdsman/persist.rs`: each store has `take_dirty` / `mark_dirty` | a `Store` variant |
 | The adapter's byte stream (serial or `tcp://`) | `adapter/port.rs`: `Port` | |
 | `/proc` readings | `sysinfo.rs` | |
-| JavaScript coercion, number formatting | `js.rs`, `devices/number.rs` | |
+| JavaScript coercion, number formatting | `js/mod.rs`, `devices/number.rs` | |
+| Node `Buffer` reads / writes with its `RangeError`s (`writeUInt16BE`, ..) | `js/buffer.rs`: `read_int`, `write_int`, `int_bytes`, `checked_int`; Rhai `buffer::*` | |
 | Typed reads / writes of converter payloads and JSON objects | `devices/payload.rs`: `Fields` (`get_f64`, `get_str`, `get_bool`, `get_on_off`, ..), `PayloadExt::set` | a `get_*` method on `Fields` |
 | `"ON"` / `"OFF"` values | `types::OnOff` (`FromStr` in any case, `as_str`, `From<bool>`, `Into<Json>`) | |
 

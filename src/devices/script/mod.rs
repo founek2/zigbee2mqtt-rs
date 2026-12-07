@@ -10,7 +10,9 @@
 //! * `access::STATE`, `access::SET`, `access::GET`, `access::STATE_SET`, `access::STATE_GET`, `access::ALL`
 //! * `fz::*` / `tz::*` native converters, `battery(#{..})` / `ias_zone_alarm(#{..})` extends.
 //! * `zcl::read / write / command / bind / report` build device actions.
-//! * `lumi::parse_struct(bytes)` decodes Xiaomi/Lumi TLV structs, `precision_round(v, n)`.
+//! * `lumi::parse_struct(bytes)` decodes Xiaomi/Lumi TLV structs.
+//! * herdsman's `utils.*` as globals (`precision_round`, `to_number`, `get_from_lookup`,
+//!   `on_off`, ..) and Node's `Buffer` as `buffer::*` / byte array methods (`read_uint16_be`).
 //! * `ikea::battery()` / `configure_gen_poll_ctrl(..)`: IKEA extends.
 //! * `develco::gen_basic_cluster()` / `read_gen_basic_primary_versions()` / `fault_status()` /
 //!   `battery_low_aa()` Develco / frient extends.
@@ -42,17 +44,17 @@ use std::sync::Arc;
 
 use crate::devices::DeviceStore;
 
-use rhai::{Dynamic, Engine, EvalAltResult, FuncRegistration, Map, OptimizationLevel};
+use rhai::{Engine, EvalAltResult, FuncRegistration, Map, OptimizationLevel};
 
 use crate::devices::exposes::Expose;
 use crate::devices::extends::{self, BatteryArgs};
 use crate::devices::{Action, Extend, FromZigbee, ToZigbee};
-use convert::{flag, strings, to_json};
+use convert::{flag, strings};
 use extend_fns::{battery_args, register_extends};
 use modules::{
-    access_module, develco_module, expose_module, fz_module, ikea_module, legrand_module,
-    lumi_module, register_expose_builders, shelly_module, sonoff_module, sunricher_module,
-    tuya_module, tz_module, zcl_module,
+    access_module, buffer_module, develco_module, expose_module, fz_module, ikea_module,
+    legrand_module, lumi_module, register_expose_builders, register_utils, shelly_module,
+    sonoff_module, sunricher_module, tuya_module, tz_module, zcl_module,
 };
 
 pub(crate) type RhaiResult<T> = Result<T, Box<EvalAltResult>>;
@@ -118,6 +120,7 @@ pub fn engine(store: Arc<DeviceStore>) -> (Engine, Collector) {
     engine.register_static_module("zcl", zcl_module().into());
     engine.register_static_module("lumi", lumi_module().into());
     engine.register_static_module("tuya", tuya_module().into());
+    engine.register_static_module("buffer", buffer_module().into());
     engine.register_static_module("sonoff", sonoff_module().into());
     engine.register_static_module("shelly", shelly_module().into());
     engine.register_static_module("sunricher", sunricher_module().into());
@@ -152,51 +155,6 @@ pub fn engine(store: Arc<DeviceStore>) -> (Engine, Collector) {
         let publish_duplicates = flag(&meta, "publish_duplicate_transaction", false);
         tsn.is_some_and(|tsn| store.already_processed(publish_duplicates, &ieee, endpoint, tsn))
     });
-    // utils.toNumber(value, property): parseFloat, herdsman's error when it isn't a number
-    engine.register_fn(
-        "to_number",
-        |value: Dynamic, property: &str| -> RhaiResult<f64> {
-            crate::devices::utils::to_number(&to_json(&value), Some(property))
-                .map_err(|e| e.to_string().into())
-        },
-    );
-    // utils.addActionGroup(payload, msg, model)
-    engine.register_fn("add_action_group", |payload: &mut Map, msg: Map| {
-        if let Some(g) = msg
-            .get("group_id")
-            .and_then(|g| g.as_int().ok())
-            .filter(|g| *g != 0)
-        {
-            payload.insert("action_group".into(), Dynamic::from(g));
-        }
-    });
-    // utils.postfixWithEndpointName(value, msg, model, meta)
-    engine.register_fn(
-        "postfix_with_endpoint_name",
-        |value: &str, msg: Map, meta: Map| -> String {
-            let get = |k: &str| meta.get(k).cloned().unwrap_or(Dynamic::UNIT);
-            let skip = strings(&get("multi_endpoint_skip"));
-            if get("multi_endpoint").as_bool() != Ok(true) || skip.iter().any(|s| s == value) {
-                return value.to_string();
-            }
-            let name = if get("endpoints_defined").as_bool() == Ok(true) {
-                msg.get("endpoint_name")
-                    .filter(|n| !n.is_unit())
-                    .map(ToString::to_string)
-            } else {
-                msg.get("endpoint").map(ToString::to_string)
-            };
-            match name {
-                Some(n) => format!("{value}_{n}"),
-                None => value.to_string(),
-            }
-        },
-    );
-    engine.register_fn("precision_round", |v: f64, n: i64| {
-        crate::devices::precision_round(v, n.clamp(0, 10) as u32)
-    });
-    engine.register_fn("precision_round", |v: i64, n: i64| {
-        crate::devices::precision_round(v as f64, n.clamp(0, 10) as u32)
-    });
+    register_utils(&mut engine);
     (engine, collector)
 }

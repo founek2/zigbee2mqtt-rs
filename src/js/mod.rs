@@ -5,6 +5,8 @@
 //! functions instead of re-implementing the rules, so every converter coerces the same way
 //! zigbee2mqtt does.
 
+pub mod buffer;
+
 use serde_json::Value as Json;
 
 /// `typeof value`

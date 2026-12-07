@@ -1,13 +1,14 @@
 //! herdsman `parseThresholds` / `encodeThresholds`: alarm thresholds of Tuya energy meters
 //! (`tuya.valueConverter.threshold_4` .. `threshold_8`), 4 bytes each: id, enabled, uint16 value.
 
-use anyhow::{Result, anyhow, bail};
+use anyhow::{Result, anyhow};
 use serde_json::{Map, Value as Json, json};
 
 use crate::devices::number::number_json;
 use crate::devices::utils::get_from_lookup;
 use crate::devices::{Meta, PayloadExt};
 use crate::js;
+use crate::js::buffer::{self, Endian, IntFormat};
 use crate::types::OnOff;
 
 /// `[id, enabled property, value property]` of a threshold set.
@@ -211,21 +212,11 @@ fn encode(
             },
         };
         let enabled = *get_from_lookup(enabled, &[("OFF", 0), ("ON", 1)])?;
-        // Buffer.writeUInt16BE: range checked, fractions truncated
-        let v = js::number(&value);
-        if !(v.is_nan() || (0.0..65536.0).contains(&v)) {
-            bail!(
-                "The value of \"value\" is out of range. It must be >= 0 and <= 65535. Received {value}"
-            );
-        }
-        #[expect(
-            clippy::cast_possible_truncation,
-            clippy::cast_sign_loss,
-            reason = "range checked above; NaN writes 0 like Node"
-        )]
-        let v = v as u16;
         out.extend_from_slice(&[*id, enabled]);
-        out.extend_from_slice(&v.to_be_bytes());
+        out.extend(buffer::int_bytes(
+            &value,
+            IntFormat::unsigned(2, Endian::Big),
+        )?);
     }
     Ok(out)
 }

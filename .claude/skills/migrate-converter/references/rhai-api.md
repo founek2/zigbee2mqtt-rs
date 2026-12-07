@@ -448,6 +448,23 @@ Script fromZigbee: herdsman `convert: (model, msg, publish, options, meta) => {.
 * `utils.postfixWithEndpointName(value, msg, model, meta)` → `postfix_with_endpoint_name(value, msg, meta)`.
 * `utils.toNumber(value, property)` → `to_number(value, property)` (`parseFloat`, throwing herdsman's
   `'property' is not a number, got ..` otherwise).
+* `utils.getFromLookup(value, {..})` → `get_from_lookup(value, #{ off: 0, on: 1 })` (the key as
+  given, lower or upper case; else herdsman's `Key 'x' not found in: [..]`). A Rhai map lists its
+  keys sorted in that error: when herdsman's string keys aren't in alphabetical order, pass
+  `[["on", 1], ["off", 0]]` instead. A plain `lookup[value]` (undefined when missing) is a
+  `switch` without `_` arm, which gives `()`.
+* `value ? "ON" : "OFF"` → `on_off(value)` (JavaScript truthiness: `0`, `""`, `()` are OFF).
+* Node `Buffer` on byte arrays (raw datapoints, octet strings), as methods named after Node's:
+  * `data.readUInt16BE(o)` → `data.read_uint16_be(o)`; also `uint8`, `int8`, `[u]int16_be/le`,
+    `[u]int32_be/le`, `read_uint_be/le(o, byte_length)`, `read_int_be/le(o, byte_length)`,
+    `read_float_be/le(o)`, `read_double_be/le(o)`. Past the end they throw Node's `RangeError`.
+  * `Buffer.alloc(n)` → `buffer::alloc(n)`, `Buffer.from([..])` → `buffer::from([..])` (each value
+    modulo 256); `buf.writeUInt16BE(v, o)` → `buf.write_uint16_be(v, o)` and the same names as the
+    reads, range checked with Node's error, fractions dropped. Call writes as methods on a
+    variable: `buffer::write_uint8(buf, ..)` would change a copy.
+  * `v[1] | (v[0] << 8)` on a raw array → `v.byte(1) | (v.byte(0) << 8)`: `byte(i)` is 0 past the
+    end (or when `v` isn't an array), as JavaScript's `undefined` in bit operations, where
+    `v[i]` would throw.
 * Return a map (merged into the state) or `()` for nothing. Calibration / precision is applied
   afterwards (`postProcessConvertedFromZigbeeMessage`), so don't round in the converter unless
   herdsman does.

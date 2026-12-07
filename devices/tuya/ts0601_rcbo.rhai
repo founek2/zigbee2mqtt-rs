@@ -28,20 +28,6 @@ fn hoch_dp(name) {
     }
 }
 
-// `value[i]` of a raw datapoint: undefined (0 in `|` / `<<`) past its end
-fn byte(value, i) {
-    if type_of(value) == "array" && i < value.len() { value[i] } else { 0 }
-}
-
-// `(value[i + 1] | (value[i] << 8))`: a big endian uint16
-fn be16(value, i) {
-    byte(value, i + 1) | (byte(value, i) << 8)
-}
-
-fn on_off(v) {
-    if v { "ON" } else { "OFF" }
-}
-
 // legacy.fromZigbee.hoch_din: the first datapoint of a message (`firstDpValue`)
 fn hoch_from_zigbee(msg) {
     let dp_values = msg.data.dpValues;
@@ -61,28 +47,28 @@ fn hoch_from_zigbee(msg) {
         result.child_lock = on_off(value);
     }
     if dp == hoch_dp("voltage") {
-        result.voltage = be16(value, 0) / 10.0;
+        result.voltage = (value.byte(1) | (value.byte(0) << 8)) / 10.0;
     }
     if dp == hoch_dp("historical_voltage") {
-        result.voltage_rms = be16(value, 0) / 10.0;
+        result.voltage_rms = (value.byte(1) | (value.byte(0) << 8)) / 10.0;
     }
     if dp == hoch_dp("current") {
-        result.current = be16(value, 1) / 1000.0;
+        result.current = (value.byte(2) | (value.byte(1) << 8)) / 1000.0;
     }
     if dp == hoch_dp("historical_current") {
-        result.current_average = be16(value, 1) / 1000.0;
+        result.current_average = (value.byte(2) | (value.byte(1) << 8)) / 1000.0;
     }
     if dp == hoch_dp("active_power") {
-        result.power = be16(value, 1) / 10.0;
+        result.power = (value.byte(2) | (value.byte(1) << 8)) / 10.0;
         let len = if type_of(value) == "array" { value.len() } else { 0 };
         if len > 3 {
-            result.power_l1 = be16(value, 4) / 10.0;
+            result.power_l1 = (value.byte(5) | (value.byte(4) << 8)) / 10.0;
         }
         if len > 6 {
-            result.power_l2 = be16(value, 7) / 10.0;
+            result.power_l2 = (value.byte(8) | (value.byte(7) << 8)) / 10.0;
         }
         if len > 9 {
-            result.power_l3 = be16(value, 10) / 10.0;
+            result.power_l3 = (value.byte(11) | (value.byte(10) << 8)) / 10.0;
         }
     }
     if dp == hoch_dp("total_active_power") {
@@ -126,33 +112,33 @@ fn hoch_from_zigbee(msg) {
         result.meter_number = number;
     }
     if dp == hoch_dp("voltage_threshold") {
-        result.over_voltage_threshold = be16(value, 0) / 10.0;
-        result.over_voltage_trip = on_off(byte(value, 2) != 0);
-        result.over_voltage_alarm = on_off(byte(value, 3) != 0);
-        result.under_voltage_threshold = be16(value, 4) / 10.0;
-        result.under_voltage_trip = on_off(byte(value, 6) != 0);
-        result.under_voltage_alarm = on_off(byte(value, 7) != 0);
+        result.over_voltage_threshold = (value.byte(1) | (value.byte(0) << 8)) / 10.0;
+        result.over_voltage_trip = on_off(value.byte(2));
+        result.over_voltage_alarm = on_off(value.byte(3));
+        result.under_voltage_threshold = (value.byte(5) | (value.byte(4) << 8)) / 10.0;
+        result.under_voltage_trip = on_off(value.byte(6));
+        result.under_voltage_alarm = on_off(value.byte(7));
     }
     if dp == hoch_dp("current_threshold") {
-        let over_current = (byte(value, 0) << 16) + (byte(value, 1) << 8) + byte(value, 2);
+        let over_current = (value.byte(0) << 16) + (value.byte(1) << 8) + value.byte(2);
         result.over_current_threshold = over_current / 1000.0;
-        result.over_current_trip = on_off(byte(value, 3) != 0);
-        result.over_current_alarm = on_off(byte(value, 4) != 0);
+        result.over_current_trip = on_off(value.byte(3));
+        result.over_current_alarm = on_off(value.byte(4));
     }
     if dp == hoch_dp("temperature_threshold") {
-        let t = byte(value, 0);
+        let t = value.byte(0);
         result.over_temperature_threshold = if t > 127 { (t - 128) * -1 } else { t };
-        result.over_temperature_trip = on_off(byte(value, 1) != 0);
-        result.over_temperature_alarm = on_off(byte(value, 2) != 0);
+        result.over_temperature_trip = on_off(value.byte(1));
+        result.over_temperature_alarm = on_off(value.byte(2));
     }
     if dp == hoch_dp("leakage_parameters") {
-        result.self_test_auto_days = byte(value, 0);
-        result.self_test_auto_hours = byte(value, 1);
-        result.self_test_auto = on_off(byte(value, 2) != 0);
-        result.over_leakage_current_threshold = be16(value, 3);
-        result.over_leakage_current_trip = on_off(byte(value, 5) != 0);
-        result.over_leakage_current_alarm = on_off(byte(value, 6) != 0);
-        result.self_test = if byte(value, 7) != 0 { "test" } else { "clear" };
+        result.self_test_auto_days = value.byte(0);
+        result.self_test_auto_hours = value.byte(1);
+        result.self_test_auto = on_off(value.byte(2));
+        result.over_leakage_current_threshold = (value.byte(4) | (value.byte(3) << 8));
+        result.over_leakage_current_trip = on_off(value.byte(5));
+        result.over_leakage_current_alarm = on_off(value.byte(6));
+        result.self_test = if value.byte(7) != 0 { "test" } else { "clear" };
     }
     result
 }
@@ -181,25 +167,6 @@ fn hoch_to_zigbee(key, value) {
     }
 }
 
-// Node's buffer writes: an integer in min..=max (`RangeError` otherwise), the fraction dropped
-fn checked(v, min, max) {
-    if v < min || v > max {
-        throw `The value of "value" is out of range. It must be >= ${min} and <= ${max}. Received ${v}`;
-    }
-    v.to_int()
-}
-
-// writeUIntBE(v, offset, n): n bytes, big endian
-fn be_bytes(v, n) {
-    let max = (1 << (8 * n)) - 1;
-    let v = checked(v, 0, max);
-    let out = [];
-    for i in range(0, n) {
-        out.push((v >> (8 * (n - 1 - i))) & 0xff);
-    }
-    out
-}
-
 // tzLocal.TS0601_rcbo_threshold: each datapoint packs several settings, so the ones not being
 // changed are resent from the state (herdsman's defaults when not reported yet)
 fn hoch_threshold(key, value, meta) {
@@ -212,28 +179,37 @@ fn hoch_threshold(key, value, meta) {
     let flag = |property| if state[property] == "ON" { 1 } else { 0 };
     let action = if key.contains("temperature") {
         let threshold = num.call("over_temperature_threshold", 80);
-        // Buffer.from([..]): each value modulo 256
-        let first = (if threshold < 0 { threshold.abs() + 128 } else { threshold }).to_int() & 0xff;
-        let payload = [first, flag.call("over_temperature_trip"), flag.call("over_temperature_alarm")];
+        let payload = buffer::from([
+            if threshold < 0 { threshold.abs() + 128 } else { threshold },
+            flag.call("over_temperature_trip"),
+            flag.call("over_temperature_alarm"),
+        ]);
         send_data(hoch_dp("temperature_threshold"), tuya::DP_RAW, payload)
     } else if key.contains("voltage") {
-        let payload = be_bytes((num.call("over_voltage_threshold", 280) * 10).round(), 2);
-        payload += [flag.call("over_voltage_trip"), flag.call("over_voltage_alarm")];
-        payload += be_bytes((num.call("under_voltage_threshold", 150) * 10).round(), 2);
-        payload += [flag.call("under_voltage_trip"), flag.call("under_voltage_alarm")];
+        let payload = buffer::alloc(8);
+        payload.write_uint16_be((num.call("over_voltage_threshold", 280) * 10).round(), 0);
+        payload.write_uint8(flag.call("over_voltage_trip"), 2);
+        payload.write_uint8(flag.call("over_voltage_alarm"), 3);
+        payload.write_uint16_be((num.call("under_voltage_threshold", 150) * 10).round(), 4);
+        payload.write_uint8(flag.call("under_voltage_trip"), 6);
+        payload.write_uint8(flag.call("under_voltage_alarm"), 7);
         send_data(hoch_dp("voltage_threshold"), tuya::DP_RAW, payload)
     } else if key.contains("leakage") {
-        let payload = be_bytes(num.call("self_test_auto_days", 0), 1);
-        payload += be_bytes(num.call("self_test_auto_hours", 0), 1);
-        payload += [flag.call("self_test_auto")];
-        payload += be_bytes(num.call("over_leakage_current_threshold", 30), 2);
-        payload += [flag.call("over_leakage_current_trip"), flag.call("over_leakage_current_alarm")];
+        let payload = buffer::alloc(8);
+        payload.write_uint8(num.call("self_test_auto_days", 0), 0);
+        payload.write_uint8(num.call("self_test_auto_hours", 0), 1);
+        payload.write_uint8(flag.call("self_test_auto"), 2);
+        payload.write_uint16_be(num.call("over_leakage_current_threshold", 30), 3);
+        payload.write_uint8(flag.call("over_leakage_current_trip"), 5);
+        payload.write_uint8(flag.call("over_leakage_current_alarm"), 6);
         // byte 7 starts a trip test, never re-triggered when only thresholds change
-        payload += [0];
+        payload.write_uint8(0, 7);
         send_data(hoch_dp("leakage_parameters"), tuya::DP_RAW, payload)
     } else {
-        let payload = be_bytes((num.call("over_current_threshold", 63) * 1000).round(), 3);
-        payload += [flag.call("over_current_trip"), flag.call("over_current_alarm")];
+        let payload = buffer::alloc(5);
+        payload.write_uint_be((num.call("over_current_threshold", 63) * 1000).round(), 0, 3);
+        payload.write_uint8(flag.call("over_current_trip"), 3);
+        payload.write_uint8(flag.call("over_current_alarm"), 4);
         send_data(hoch_dp("current_threshold"), tuya::DP_RAW, payload)
     };
     let changed = #{};

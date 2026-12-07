@@ -4,16 +4,18 @@
 
 use std::sync::Arc;
 
-use anyhow::{Result, bail};
+use anyhow::Result;
 use serde_json::{Value as Json, json};
 
 use crate::devices::exposes::{Expose, access};
+use crate::devices::number::number_json;
 use crate::devices::utils::assert_string;
 use crate::devices::{
     Action, Extend, MessageType, Payload, RespondImpl, Responder, SetImpl, SetResult, ToZigbee,
     ZclAction, ZclMessage,
 };
 use crate::js;
+use crate::js::buffer::{self, Endian, IntFormat};
 use crate::protocol::zcl::dt;
 
 use super::helpers::{parse_raw_command, remote_sensor_elements, state};
@@ -25,43 +27,24 @@ const DISPLAY_NOTE: &str =
     "Note: wake up the device by pressing the button on the back before changing this value.";
 
 /// A remote reading: key, item type, how its `round(value * 100)` is encoded.
-const READINGS: [(&str, u8, Encoding); 3] = [
-    ("remote_temperature", 0x00, Encoding::I16),
-    ("remote_humidity", 0x01, Encoding::U16),
-    ("remote_pressure", 0x02, Encoding::I32),
+/// (`buf.writeInt16LE` / `writeUInt16LE` / `writeInt32LE`).
+const READINGS: [(&str, u8, IntFormat); 3] = [
+    (
+        "remote_temperature",
+        0x00,
+        IntFormat::signed(2, Endian::Little),
+    ),
+    (
+        "remote_humidity",
+        0x01,
+        IntFormat::unsigned(2, Endian::Little),
+    ),
+    (
+        "remote_pressure",
+        0x02,
+        IntFormat::signed(4, Endian::Little),
+    ),
 ];
-
-#[derive(Clone, Copy)]
-enum Encoding {
-    I16,
-    U16,
-    I32,
-}
-
-impl Encoding {
-    /// `buf.writeInt16LE` / `writeUInt16LE` / `writeInt32LE`, which throw out of range (and write
-    /// NaN as 0).
-    fn encode(self, v: f64) -> Result<Vec<u8>> {
-        let (min, max) = match self {
-            Self::I16 => (f64::from(i16::MIN), f64::from(i16::MAX)),
-            Self::U16 => (0.0, f64::from(u16::MAX)),
-            Self::I32 => (f64::from(i32::MIN), f64::from(i32::MAX)),
-        };
-        if v < min || v > max {
-            bail!(
-                "The value of \"value\" is out of range. It must be >= {} and <= {}. Received {}",
-                js::number_to_string(min),
-                js::number_to_string(max),
-                js::number_to_string(v)
-            );
-        }
-        let v = js::to_int32(v);
-        Ok(match self {
-            Self::I16 | Self::U16 => v.to_le_bytes()[..2].to_vec(),
-            Self::I32 => v.to_le_bytes().to_vec(),
-        })
-    }
-}
 
 /// `writePayload(entity, items)`
 fn write_items(items: &[(u8, u8, u8, &[u8])]) -> Action {
@@ -99,13 +82,12 @@ fn remote_exposes() -> Vec<Expose> {
 fn set_reading(key: &str, value: &Json, cached: &Payload) -> Result<SetResult> {
     let mut actions = vec![];
     if cached.get("remote_sensors_state") != Some(&json!("disable")) {
-        let (_, kind, encoding) = READINGS
+        let (_, kind, format) = READINGS
             .iter()
             .find(|(k, ..)| *k == key)
             .expect("only registered for the readings");
         let scaled = js::math_round(js::number(value) * 100.0);
-        let scaled = if scaled.is_nan() { 0.0 } else { scaled };
-        let bytes = encoding.encode(scaled)?;
+        let bytes = buffer::int_bytes(&number_json(scaled), *format)?;
         actions.push(write_items(&[(*kind, 0x00, 0x01, &bytes)]));
     }
     Ok(SetResult {
@@ -294,14 +276,15 @@ pub fn current_weather_info_02ul() -> Extend {
 mod tests {
     use super::*;
 
+    fn encode(reading: usize, v: f64) -> Result<Vec<u8>> {
+        buffer::int_bytes(&number_json(v), READINGS[reading].2)
+    }
+
     #[test]
     fn readings_encode_like_buffer_writes() {
-        assert_eq!(Encoding::I16.encode(-550.0).unwrap(), [0xda, 0xfd]);
-        assert_eq!(Encoding::U16.encode(5550.0).unwrap(), [0xae, 0x15]);
-        assert_eq!(
-            Encoding::I32.encode(101_325.0).unwrap(),
-            [0xcd, 0x8b, 0x01, 0x00]
-        );
-        assert!(Encoding::I16.encode(40_000.0).is_err());
+        assert_eq!(encode(0, -550.0).unwrap(), [0xda, 0xfd]);
+        assert_eq!(encode(1, 5550.0).unwrap(), [0xae, 0x15]);
+        assert_eq!(encode(2, 101_325.0).unwrap(), [0xcd, 0x8b, 0x01, 0x00]);
+        assert!(encode(0, 40_000.0).is_err());
     }
 }
