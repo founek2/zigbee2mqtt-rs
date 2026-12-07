@@ -21,6 +21,7 @@ mod legacy;
 mod legrand;
 mod lidl;
 mod lights;
+mod local_converters;
 mod lumi;
 mod modern_args;
 mod nous;

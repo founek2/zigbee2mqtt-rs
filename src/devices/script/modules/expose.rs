@@ -219,6 +219,8 @@ pub(in crate::devices::script) fn expose_module() -> Module {
         "contact" => presets::contact,
         "tamper" => presets::tamper,
         "measurement_poll_interval" => presets::measurement_poll_interval,
+        "simulated_brightness" => presets::simulated_brightness,
+        "transition" => presets::transition,
         "temperature" => presets::temperature,
         "humidity" => presets::humidity,
         "effect" => presets::effect,

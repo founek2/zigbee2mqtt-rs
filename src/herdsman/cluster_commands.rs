@@ -194,6 +194,20 @@ pub(super) fn parse_cluster_command(
             data.set("transitions", serde_json::Value::Array(transitions));
             "getWeeklyScheduleRsp".into()
         }
+        // haApplianceEventsAlerts getAlertsRsp / alertsNotification: alertscount, then
+        // `aalert` as alertscount uint24 values
+        (0x0b02, true, id @ (0x00 | 0x01)) => {
+            let count = r.u8().unwrap_or_default();
+            let alerts: Vec<u64> = (0..count).map_while(|_| r.uint_n(3)).collect();
+            data.set("alertscount", count);
+            data.set("aalert", json!(alerts));
+            if id == 0 {
+                "getAlertsRsp"
+            } else {
+                "alertsNotification"
+            }
+            .into()
+        }
         (TUYA, true, 0x11) => {
             data.set("seq", json!(r.u16().unwrap_or_default()));
             data.set("version", json!(r.u8().unwrap_or_default()));
@@ -374,5 +388,26 @@ mod tests {
             ("offWithEffect", json!({"effectid": 0, "effectvariant": 0}))
         );
         assert!(parse_cluster_command(0x0300, &header(0x30), &[]).is_none());
+    }
+
+    #[test]
+    fn appliance_alerts_read_alertscount_uint24_values() {
+        let mut h = header(0x01);
+        h.server_to_client = true;
+        // two alerts: 0x001181 (water leak present) and 0x000082 (battery, not present)
+        let payload = [0x02, 0x81, 0x11, 0x00, 0x82, 0x00, 0x00];
+        let (name, data) = parse_cluster_command(0x0b02, &h, &payload).unwrap();
+        assert_eq!(
+            (name.as_str(), Json::Object(data)),
+            (
+                "alertsNotification",
+                json!({"alertscount": 2, "aalert": [0x1181, 0x82]})
+            )
+        );
+        h.command = 0x00;
+        assert_eq!(
+            parse_cluster_command(0x0b02, &h, &payload).unwrap().0,
+            "getAlertsRsp"
+        );
     }
 }

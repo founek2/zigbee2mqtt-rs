@@ -442,10 +442,19 @@ Script fromZigbee: herdsman `convert: (model, msg, publish, options, meta) => {.
   `commandRecall/Store/Remove/RemoveAll` (`groupid`, `sceneid`, `transtime`), genLevelCtrl
   `commandMoveToLevel/Move/Step/Stop[WithOnOff]` (`level`, `movemode`, `rate`, `stepmode`,
   `stepsize`, `transtime`), ssIasZone `commandStatusChangeNotification` (`zonestatus`), Tuya
-  datapoints, closuresWindowCovering `commandUpOpen/DownClose/Stop`. Commands zigbee-herdsman
+  datapoints, closuresWindowCovering `commandUpOpen/DownClose/Stop`, haApplianceEventsAlerts
+  `commandGetAlertsRsp/AlertsNotification` (`alertscount`, `aalert` list). Commands zigbee-herdsman
   can't parse arrive as `type: "raw"` with the whole ZCL frame in `data.raw` (herdsman's
   `msg.data` buffer: `frame[2]` is the command id without manufacturer code); add a decoder to
-  `parse_cluster_command` (src/herdsman/incoming.rs) when herdsman knows the command.
+  `parse_cluster_command` (src/herdsman/cluster_commands.rs) when herdsman knows the command.
+  Commands of a `custom_cluster` (herdsman's `commandsResponse` of a custom cluster) aren't
+  decoded: read them from `data.raw` with `types: ["raw"]` (frame control bit 0x04 adds a 2 byte
+  manufacturer code before the sequence number; `devices/namron/4512797.rhai`). Attributes the
+  device writes to the coordinator (a global write) arrive as `type: "write"`, the data keyed like
+  a report (`devices/paulmann/500_67.rhai`).
+* A converter's `options` (herdsman's `options: [exposes.options.x()]`) are exposes:
+  `e::simulated_brightness()`, `e::transition()`, `e::measurement_poll_interval()`, or built with
+  `e::numeric(..)` etc.
 * `utils.addActionGroup(payload, msg, model)` → `add_action_group(payload, msg)` (sets `action_group`
   from `msg.group_id`, the APS group the command was sent to; 0 means none).
 * `utils.hasAlreadyProcessedMessage(msg, model)` → `if already_processed(msg, meta) { return (); }`. `data` keys are herdsman's

@@ -1,0 +1,102 @@
+//! Incoming messages: linkquality of unconverted messages, global writes of the device.
+
+use std::sync::Arc;
+
+use serde_json::json;
+
+use crate::adapter::NetworkInfo;
+use crate::config::Config;
+use crate::database::Database;
+use crate::devices::{MessageType, Payload, Registry, ZclMessage};
+use crate::herdsman::{Controller, ControllerEvent};
+
+/// A Nous E8 smoke sensor (Tuya TS0601)
+const IEEE: &str = "0xc4d8c8fffe121215";
+
+/// A Paulmann 500.67 remote
+const REMOTE: &str = "0x0017880100c0ffee";
+const REMOTE_NWK: u16 = 0x2b2b;
+
+fn controller() -> Arc<Controller> {
+    let dir = std::env::temp_dir().join(format!("z2m-rs-incoming-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("configuration.yaml"), "homeassistant: false\n").unwrap();
+    let record = json!({
+        "id": 2, "type": "EndDevice", "ieeeAddr": IEEE, "nwkAddr": 59453,
+        "manufName": "_TZE284_0zaf1cr8", "modelId": "TS0601", "epList": [1],
+        "endpoints": {}, "interviewCompleted": true, "meta": {}
+    });
+    let remote = json!({
+        "id": 3, "type": "EndDevice", "ieeeAddr": REMOTE, "nwkAddr": REMOTE_NWK,
+        "modelId": "RemoteControl", "epList": [1],
+        "endpoints": {}, "interviewCompleted": true, "meta": {}
+    });
+    std::fs::write(dir.join("database.db"), format!("{record}\n{remote}")).unwrap();
+    let network = NetworkInfo {
+        pan_id: 0x1a62,
+        extended_pan_id: "0xdddddddddddddddd".into(),
+        channel: 11,
+        ieee: "0x00124b0011223344".into(),
+        firmware: "test".into(),
+        coordinator_type: "zStack3x0",
+    };
+    let registry = Registry::bundled_for_tests();
+    let config = Config::load(&dir.join("configuration.yaml")).unwrap();
+    let db = Database::load(&dir.join("database.db")).unwrap();
+    Arc::new(Controller::new(None, network, registry, config, db, &dir))
+}
+
+/// The genBasic heartbeat the E8 sends every ~4 hours: no converter handles it.
+fn heartbeat(linkquality: u8) -> ZclMessage {
+    ZclMessage {
+        cluster: "genBasic".into(),
+        msg_type: MessageType::AttributeReport,
+        endpoint: 1,
+        data: Payload::from_iter([
+            ("appVersion".to_string(), json!(67)),
+            ("65506".to_string(), json!(31)),
+            ("65508".to_string(), json!(0)),
+        ]),
+        linkquality,
+        tsn: 1,
+        raw: vec![],
+        group_id: 0,
+    }
+}
+
+#[tokio::test]
+async fn message_without_converted_payload_still_records_linkquality() {
+    let c = controller();
+    let mut events = c.subscribe();
+    c.process_message(IEEE, heartbeat(216));
+    assert_eq!(c.state(IEEE)["linkquality"], 216);
+    let published = std::iter::from_fn(|| events.try_recv().ok()).find_map(|e| match e {
+        ControllerEvent::StateChanged { ieee, state } if ieee == IEEE => Some(state),
+        _ => None,
+    });
+    assert_eq!(published.unwrap()["linkquality"], 216);
+    // a later message updates it
+    c.process_message(IEEE, heartbeat(120));
+    assert_eq!(c.state(IEEE)["linkquality"], 120);
+}
+
+/// A global write command of the device (the scene buttons of Paulmann remotes write genBasic
+/// attribute 0x4005) is zigbee-herdsman's `write` message, its records decoded like a report.
+#[tokio::test]
+async fn write_command_is_a_write_message() {
+    let c = controller();
+    let mut events = c.subscribe();
+    let from = super::Source {
+        nwk: REMOTE_NWK,
+        endpoint: 1,
+        lqi: 90,
+        group: 0,
+    };
+    // global, client to server, no default response; write: attribute 0x4005, uint8, 3
+    c.handle_zcl(from, 0x0000, &[0x10, 0x01, 0x02, 0x05, 0x40, 0x20, 0x03]);
+    let published = std::iter::from_fn(|| events.try_recv().ok()).find_map(|e| match e {
+        ControllerEvent::StateChanged { ieee, state } if ieee == REMOTE => Some(state),
+        _ => None,
+    });
+    assert_eq!(published.unwrap()["action"], "scene_3");
+}

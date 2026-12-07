@@ -26,6 +26,9 @@ pub enum MessageType {
     /// `raw`: a cluster command herdsman cannot parse; the frame is [`ZclMessage::frame`]
     /// (scripts see it as `msg.data.raw`).
     Raw,
+    /// `write`: the device writes attributes of the coordinator (scene buttons of Müller Licht /
+    /// Paulmann remotes); the data are the written attributes, as in a report.
+    Write,
 }
 
 impl MessageType {
@@ -62,13 +65,14 @@ impl std::fmt::Display for MessageType {
             Self::ReadResponse => f.write_str("readResponse"),
             Self::Command(name) => write!(f, "command{}", crate::util::capitalize(name)),
             Self::Raw => f.write_str("raw"),
+            Self::Write => f.write_str("write"),
         }
     }
 }
 
 /// Error for a string that is not a herdsman message type.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error("invalid message type '{0}' (attributeReport, readResponse or command<Name>)")]
+#[error("invalid message type '{0}' (attributeReport, readResponse, raw, write or command<Name>)")]
 pub struct InvalidMessageType(String);
 
 impl std::str::FromStr for MessageType {
@@ -79,6 +83,7 @@ impl std::str::FromStr for MessageType {
             "attributeReport" => Ok(Self::AttributeReport),
             "readResponse" => Ok(Self::ReadResponse),
             "raw" => Ok(Self::Raw),
+            "write" => Ok(Self::Write),
             _ => match s.strip_prefix("command") {
                 Some(name) if !name.is_empty() => {
                     let mut c = name.chars();
@@ -725,6 +730,7 @@ mod tests {
             ("commandMcuSyncTime", MessageType::command("mcuSyncTime")),
             ("command17", MessageType::command("17")),
             ("raw", MessageType::Raw),
+            ("write", MessageType::Write),
         ] {
             assert_eq!(text.parse::<MessageType>(), Ok(t.clone()), "{text}");
             assert_eq!(t.to_string(), text);
