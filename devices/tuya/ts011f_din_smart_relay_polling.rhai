@@ -1,11 +1,12 @@
 // Tuya TS011F_din_smart_relay_polling — Din smart relay (with power monitoring via polling)
 // Port of the zigbee-herdsman-converters definition (src/devices/tuya.ts, "TS011F_din_smart_relay_polling").
+// Its Nous DZ white label (_TZ3000_2iiimqs9) is devices/nous/dz.rhai, which also publishes
+// indicator_mode reported as `tuyaBacklightMode`.
 
 device(#{
     fingerprint: [
         #{ model_id: "TS011F", manufacturer_name: "_TZ3000_qeuvnohg" },
         #{ model_id: "TS011F", manufacturer_name: "_TZ3000_6l1pjfqe" },
-        #{ model_id: "TS011F", manufacturer_name: "_TZ3000_2iiimqs9" },
         #{ model_id: "TS011F", manufacturer_name: "_TZ3000_viqwamhn" },
         #{ model_id: "TS011F", manufacturer_name: "_TZ3000_ky0fq4ho" },
     ],
@@ -15,7 +16,6 @@ device(#{
     white_label: [
         #{ vendor: "Tongou", model: "TO-Q-SY1-JZT", description: "Din smart relay (with power monitoring via polling)", fingerprint: [#{ manufacturer_name: "_TZ3000_qeuvnohg" }] },
         #{ vendor: "TOMZN", model: "TOB9Z-63M", description: "Din smart relay (with power monitoring via polling)", fingerprint: [#{ manufacturer_name: "_TZ3000_6l1pjfqe" }] },
-        #{ vendor: "Nous", model: "DZ", description: "DIN Switch (with power monitoring via polling)", fingerprint: [#{ manufacturer_name: "_TZ3000_2iiimqs9" }] },
     ],
     ota: true,
 
