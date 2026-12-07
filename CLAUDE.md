@@ -133,7 +133,10 @@ A new `bridge/request/<area>/<name>`:
    entity resolution through `entity.rs`, one or two controller calls, then the response
    data.
 3. Keep error messages exactly as zigbee2mqtt words them (`Device '{x}' does not exist`,
-   `Invalid payload`). The frontend and users' scripts match on them.
+   `Invalid payload`). The frontend and users' scripts match on them. The one intended
+   exception: an error thrown by a device script (Rhai `throw`) keeps Rhai's wrapper
+   (`Runtime error: <message> @ '<file>' (line …)`), which points to the script. Pass it on as
+   it is; don't strip it.
 4. If the handler needs Zigbee work that doesn't exist yet, add a `Controller` method in
    `herdsman/`. Handlers stay short (under ~60 lines). A long one usually hides herdsman logic.
 5. Add a test: unit tests next to pure helpers, and an end-to-end case in
