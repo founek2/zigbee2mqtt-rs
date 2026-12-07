@@ -241,6 +241,17 @@ pub(super) fn register_battery_helpers(engine: &mut Engine) {
             converters::battery_voltage_to_percentage(v, min as f64, max as f64)
         },
     );
+    // a named curve of herdsman's `batteryVoltageToPercentage` ("3V_2100", "3V_1500_2800")
+    engine.register_fn(
+        "battery_voltage_to_percentage",
+        |v: f64, curve: &str| -> RhaiResult<i64> {
+            let mut args = Map::new();
+            args.insert("voltage_to_percentage".into(), curve.into());
+            let curve = crate::devices::script::modules::voltage_to_percentage(&args)?
+                .ok_or("battery_voltage_to_percentage: no curve")?;
+            Ok(curve.percentage(v))
+        },
+    );
 }
 
 /// A `manufacturer_zone_attributes` entry: `#{ name, bit, value_on, value_off, description,
