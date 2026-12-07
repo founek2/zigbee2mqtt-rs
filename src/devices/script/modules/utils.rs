@@ -30,6 +30,9 @@ fn lookup_pairs(lookup: &Dynamic) -> RhaiResult<Vec<(String, Dynamic)>> {
         .collect()
 }
 
+/// These are deterministic, so the optimizer may evaluate calls with constant arguments at compile
+/// time; a function reading state, time or a counter needs `.with_volatility(true)` (see `device`
+/// in `script/mod.rs`).
 pub(in crate::devices::script) fn register_utils(engine: &mut Engine) {
     // utils.getFromLookup(value, lookup): the value of the key (as given, lower or upper case)
     engine.register_fn(

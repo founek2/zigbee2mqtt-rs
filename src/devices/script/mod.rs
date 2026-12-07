@@ -129,10 +129,14 @@ pub fn engine(store: Arc<DeviceStore>) -> (Engine, Collector) {
     engine.register_static_module("legrand", legrand_module().into());
     register_extends(&mut engine);
 
-    // impure: the optimizer must not evaluate (and drop) `device(...)` with constant arguments
+    // `OptimizationLevel::Full` runs a global native function with constant arguments at compile
+    // time and keeps only its result. Functions with side effects, or whose result depends on
+    // more than their arguments (state, time, counters), are registered volatile so they run
+    // when the script does.
     let c = collector.clone();
     FuncRegistration::new("device")
         .with_purity(false)
+        .with_volatility(true)
         .register_into_engine(&mut engine, move |def: Map| {
             c.lock().push(def);
         });
@@ -141,20 +145,44 @@ pub fn engine(store: Arc<DeviceStore>) -> (Engine, Collector) {
         Ok(extends::battery(battery_args(&args)?))
     });
     // utils.hasAlreadyProcessedMessage(msg, model)
-    engine.register_fn("already_processed", move |msg: Map, meta: Map| -> bool {
-        let tsn = msg.get("tsn").and_then(|v| v.as_int().ok());
-        let ieee = meta
-            .get("device")
-            .and_then(|d| d.clone().try_cast::<Map>())
-            .and_then(|d| d.get("ieee_address").map(ToString::to_string))
-            .unwrap_or_default();
-        let endpoint = msg
-            .get("endpoint")
-            .and_then(|v| v.as_int().ok())
-            .unwrap_or(0);
-        let publish_duplicates = flag(&meta, "publish_duplicate_transaction", false);
-        tsn.is_some_and(|tsn| store.already_processed(publish_duplicates, &ieee, endpoint, tsn))
-    });
+    FuncRegistration::new("already_processed")
+        .with_volatility(true)
+        .register_into_engine(&mut engine, move |msg: Map, meta: Map| -> bool {
+            let tsn = msg.get("tsn").and_then(|v| v.as_int().ok());
+            let ieee = meta
+                .get("device")
+                .and_then(|d| d.clone().try_cast::<Map>())
+                .and_then(|d| d.get("ieee_address").map(ToString::to_string))
+                .unwrap_or_default();
+            let endpoint = msg
+                .get("endpoint")
+                .and_then(|v| v.as_int().ok())
+                .unwrap_or(0);
+            let publish_duplicates = flag(&meta, "publish_duplicate_transaction", false);
+            tsn.is_some_and(|tsn| store.already_processed(publish_duplicates, &ieee, endpoint, tsn))
+        });
     register_utils(&mut engine);
     (engine, collector)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `device` and `already_processed` run when the script does, never at compile time
+    /// (`OptimizationLevel::Full` would evaluate them once, with constant arguments).
+    #[test]
+    fn volatile_functions_are_not_evaluated_by_the_optimizer() {
+        let (engine, collector) = engine(Arc::new(DeviceStore::default()));
+        let ast = engine.compile(r#"device(#{ model: "M" })"#).unwrap();
+        assert!(collector.lock().is_empty(), "device() ran while compiling");
+        engine.run_ast(&ast).unwrap();
+        assert_eq!(collector.lock().len(), 1);
+
+        let script = r#"already_processed(#{ tsn: 7, endpoint: 1 }, #{ device: #{ ieee_address: "0x01" } })"#;
+        let ast = engine.compile(script).unwrap();
+        let seen = || engine.eval_ast::<bool>(&ast).unwrap();
+        // the second message with the same transaction number is a duplicate
+        assert_eq!((seen(), seen()), (false, true));
+    }
 }
