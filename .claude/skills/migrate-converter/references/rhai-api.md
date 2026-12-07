@@ -377,7 +377,7 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
     `tz_switch_mode_switch()`, `tz_power()`, `tz_auto_off()`, `tz_overload_protection()`,
     `tz_socket_button_lock()`, `tz_button_switch_mode()`, `tz_switch_type()`, `tz_interlock()`,
     `tz_switch_operation_mode_basic(#{ get })` with `lumi::fz_operation_mode_basic()`.
-  * `lumi::MANUFACTURER_CODE`, `lumi::parse_struct(bytes)` (the 0xF7 / 0xFF01 struct).
+  * `lumi::MANUFACTURER_CODE`, `lumi::parse_struct(bytes)` (the 0xF7 / 0xFF01 struct; an entry outside 0..255 is an error).
 
   `devices/aqara/sp_euc01.rhai` still has its own Rhai port of the keys it reports. Not ported
   yet: the cover keys of `numericAttributes2Payload`, the other Lumi toZigbee converters and modern

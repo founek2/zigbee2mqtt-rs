@@ -194,7 +194,7 @@ pub(super) fn struct_247(v: &Json) -> Result<Map<String, Json>> {
             .collect(),
         _ => vec![],
     };
-    buffer_to_data_object(&bytes).ok_or_else(|| anyhow!("The value of \"offset\" is out of range."))
+    buffer_to_data_object(&bytes)
 }
 
 /// herdsman `numericAttributes2Lookup`: the attributes with the `0x00F7` and `0xFF01` structs

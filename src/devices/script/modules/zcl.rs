@@ -5,7 +5,9 @@ use serde_json::Value as Json;
 
 use crate::devices::ClusterSide;
 use crate::devices::script::RhaiResult;
-use crate::devices::script::convert::{attr_name, cast_all, err, opt_endpoint, opt_u16, to_json};
+use crate::devices::script::convert::{
+    attr_name, cast_all, err, opt_endpoint, opt_u16, strict_bytes, to_json,
+};
 use crate::devices::{Action, DeviceField, ZclAction, ZclCommand};
 use crate::protocol::zcl;
 
@@ -27,13 +29,10 @@ fn command_payload(
         return Ok((id, bytes));
     }
     // encoded bytes: any command ID, also of clusters herdsman's table doesn't know
-    let bytes = payload
-        .clone()
-        .into_typed_array::<rhai::INT>()
-        .map_err(|_| "payload must be a map of parameters or an array of bytes")?
-        .into_iter()
-        .map(|b| u8::try_from(b).map_err(|_| "payload bytes must be 0..255"))
-        .collect::<Result<Vec<u8>, _>>()?;
+    let Some(array) = payload.read_lock::<Array>() else {
+        return err("payload must be a map of parameters or an array of bytes");
+    };
+    let bytes = strict_bytes(&array, "payload")?;
     let id = match id {
         Ok(id) => u8::try_from(id).map_err(|_| "command id out of range")?,
         Err(_) => zcl::command_id(cluster, key).map_err(|e| e.to_string())?,

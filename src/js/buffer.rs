@@ -105,13 +105,23 @@ pub fn read_int(buf: &[u8], offset: i64, format: IntFormat) -> Result<i64> {
 /// `buf.writeUInt16BE(value, offset)`, `buf.writeIntLE(value, offset, 3)`, ...: the value is
 /// coerced to a number (NaN writes 0) and must be in the field's range; fractions are dropped.
 pub fn write_int(buf: &mut [u8], value: &Json, offset: i64, format: IntFormat) -> Result<()> {
-    let v = number(value);
+    write_number(buf, number(value), || received(value), offset, format)
+}
+
+/// [`write_int`] of a value that is already a number.
+fn write_number(
+    buf: &mut [u8],
+    v: f64,
+    received: impl FnOnce() -> String,
+    offset: i64,
+    format: IntFormat,
+) -> Result<()> {
     let (min, max) = format.range();
     if v < min || v > max {
         bail!(
             "The value of \"value\" is out of range. It must be {}. Received {}",
             range_text(format, min, max),
-            received(value)
+            received()
         );
     }
     let start = checked_offset(buf.len(), offset, format.len)?;
@@ -130,6 +140,13 @@ pub fn write_int(buf: &mut [u8], value: &Json, offset: i64, format: IntFormat) -
 pub fn int_bytes(value: &Json, format: IntFormat) -> Result<Vec<u8>> {
     let mut buf = vec![0; format.len];
     write_int(&mut buf, value, 0, format)?;
+    Ok(buf)
+}
+
+/// [`int_bytes`] of a number computed natively (`Math.round(value * 100)`).
+pub fn number_bytes(value: f64, format: IntFormat) -> Result<Vec<u8>> {
+    let mut buf = vec![0; format.len];
+    write_number(&mut buf, value, || received_number(value), 0, format)?;
     Ok(buf)
 }
 
@@ -153,6 +170,22 @@ pub fn read_float(buf: &[u8], offset: i64, double: bool, endian: Endian) -> Resu
     } else {
         let [a, b, c, d, ..] = bytes;
         f64::from(f32::from_le_bytes([a, b, c, d]))
+    })
+}
+
+/// `buf.readBigUInt64BE(offset)` (`signed`: `readBigInt64BE`), ...: the `BigInt` as a JSON
+/// integer.
+pub fn read_big_int64(buf: &[u8], offset: i64, signed: bool, endian: Endian) -> Result<Json> {
+    let start = checked_offset(buf.len(), offset, 8)?;
+    let mut bytes = [0u8; 8];
+    bytes.copy_from_slice(&buf[start..start + 8]);
+    if endian == Endian::Little {
+        bytes.reverse();
+    }
+    Ok(if signed {
+        Json::from(i64::from_be_bytes(bytes))
+    } else {
+        Json::from(u64::from_be_bytes(bytes))
     })
 }
 
@@ -210,18 +243,19 @@ fn range_text(format: IntFormat, min: f64, max: f64) -> String {
 fn received(value: &Json) -> String {
     match value {
         Json::String(s) => format!("'{s}'"),
-        Json::Number(_) => {
-            let v = number(value);
-            let text = number_to_string(v);
-            if v.fract() == 0.0 && v.abs() > 2f64.powi(32) {
-                with_separators(&text)
-            } else if v == 0.0 && v.is_sign_negative() {
-                "-0".into()
-            } else {
-                text
-            }
-        }
+        Json::Number(_) => received_number(number(value)),
         other => string(other),
+    }
+}
+
+fn received_number(v: f64) -> String {
+    let text = number_to_string(v);
+    if v.fract() == 0.0 && v.abs() > 2f64.powi(32) {
+        with_separators(&text)
+    } else if v == 0.0 && v.is_sign_negative() {
+        "-0".into()
+    } else {
+        text
     }
 }
 
@@ -264,6 +298,25 @@ mod tests {
         assert_eq!(read_int(&[1, 0, 0, 0x80], 0, u32_le).unwrap(), 0x8000_0001);
         let f32_le = read_float(&[0, 0, 0x80, 0x3f], 0, false, Endian::Little);
         assert_eq!(f32_le.unwrap(), 1.0);
+        // readBigUInt64BE / readBigInt64LE
+        let max = [0xff; 8];
+        assert_eq!(
+            read_big_int64(&max, 0, false, Endian::Big).unwrap(),
+            json!(u64::MAX)
+        );
+        assert_eq!(
+            read_big_int64(&max, 0, true, Endian::Little).unwrap(),
+            json!(-1)
+        );
+        let one_le = [1, 0, 0, 0, 0, 0, 0, 0];
+        assert_eq!(
+            read_big_int64(&one_le, 0, true, Endian::Little).unwrap(),
+            json!(1)
+        );
+        assert_eq!(
+            err(read_big_int64(&[0; 9], 2, false, Endian::Big)),
+            "The value of \"offset\" is out of range. It must be >= 0 and <= 1. Received 2"
+        );
 
         assert_eq!(
             err(read_int(&buf, 2, U16_BE)),
@@ -298,6 +351,12 @@ mod tests {
         assert_eq!(buf[..2], [0, 0]);
         let i8 = IntFormat::signed(1, Endian::Big);
         assert_eq!(int_bytes(&json!(-128), i8).unwrap(), [0x80]);
+        // a native number reports like the JSON one
+        assert_eq!(number_bytes(-128.0, i8).unwrap(), [0x80]);
+        assert_eq!(
+            err(number_bytes(5e9, i8)),
+            "The value of \"value\" is out of range. It must be >= -128 and <= 127. Received 5_000_000_000"
+        );
         let u48 = IntFormat::unsigned(6, Endian::Big);
         assert_eq!(
             int_bytes(&json!(0x0102_0304_0506_u64), u48).unwrap(),

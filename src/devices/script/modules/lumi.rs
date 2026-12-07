@@ -8,7 +8,7 @@ use serde_json::Value as Json;
 
 use super::converters::voltage_to_percentage;
 use crate::devices::script::RhaiResult;
-use crate::devices::script::convert::to_dyn;
+use crate::devices::script::convert::{strict_bytes, to_dyn};
 use crate::devices::vendors::lumi::{self, LumiOptions};
 use crate::devices::{Extend, FromZigbee, ToZigbee};
 use crate::protocol::zcl;
@@ -31,13 +31,13 @@ pub(in crate::devices::script) fn lumi_module() -> Module {
     let mut m = Module::new();
     m.set_var("MANUFACTURER_CODE", 0x115f_i64);
     super::lumi_extends::register(&mut m);
-    FuncRegistration::new("parse_struct").set_into_module(&mut m, |data: Array| -> Dynamic {
-        let bytes: Vec<u8> = data
-            .iter()
-            .filter_map(|b| b.as_int().ok().and_then(|b| u8::try_from(b).ok()))
-            .collect();
-        to_dyn(&Json::Object(zcl::parse_lumi_struct(&bytes)))
-    });
+    FuncRegistration::new("parse_struct").set_into_module(
+        &mut m,
+        |data: Array| -> RhaiResult<Dynamic> {
+            let bytes = strict_bytes(&data, "lumi::parse_struct:")?;
+            Ok(to_dyn(&Json::Object(zcl::parse_lumi_struct(&bytes))))
+        },
+    );
     with_options(&mut m, "fz_basic", lumi::fz_basic);
     with_options(&mut m, "fz_basic_raw", lumi::fz_basic_raw);
     with_options(&mut m, "fz_specific", lumi::fz_specific);

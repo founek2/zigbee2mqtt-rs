@@ -22,6 +22,7 @@ mod settings;
 mod switch;
 mod vibration;
 
+use anyhow::Result;
 use std::sync::Arc;
 
 use serde_json::json;
@@ -120,13 +121,16 @@ fn convert(msg: &ZclMessage, meta: &Meta, o: LumiOptions, data: &Payload) -> Opt
         msg,
         meta,
     };
-    match numeric_attributes(&cx, data) {
-        Ok(p) => Some(p),
-        Err(e) => {
+    logged(msg, meta, numeric_attributes(&cx, data))
+}
+
+/// The payload of a conversion, `None` (logged) when it failed.
+fn logged(msg: &ZclMessage, meta: &Meta, result: Result<Payload>) -> Option<Payload> {
+    result
+        .inspect_err(|e| {
             tracing::error!("{}: {} conversion failed: {e:#}", meta.model, msg.cluster);
-            None
-        }
-    }
+        })
+        .ok()
 }
 
 /// `lumi_basic`: the `genBasic` `0xFF01` / `0xFF02` structs.
@@ -145,10 +149,12 @@ pub fn fz_basic_raw(o: LumiOptions) -> FromZigbee {
         "genBasic",
         [MessageType::Raw],
         vec![],
-        Arc::new(move |msg, meta| {
-            let data = buffer::buffer_to_data_object(msg.frame()?)?;
-            convert(msg, meta, o, &data)
-        }),
+        Arc::new(
+            move |msg, meta| match buffer::buffer_to_data_object(msg.frame()?) {
+                Ok(data) => convert(msg, meta, o, &data),
+                Err(e) => logged(msg, meta, Err(e)),
+            },
+        ),
     )
 }
 

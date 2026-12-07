@@ -8,7 +8,6 @@ use anyhow::Result;
 use serde_json::{Value as Json, json};
 
 use crate::devices::exposes::{Expose, access};
-use crate::devices::number::number_json;
 use crate::devices::utils::assert_string;
 use crate::devices::{
     Action, Extend, MessageType, Payload, RespondImpl, Responder, SetImpl, SetResult, ToZigbee,
@@ -87,7 +86,7 @@ fn set_reading(key: &str, value: &Json, cached: &Payload) -> Result<SetResult> {
             .find(|(k, ..)| *k == key)
             .expect("only registered for the readings");
         let scaled = js::math_round(js::number(value) * 100.0);
-        let bytes = buffer::int_bytes(&number_json(scaled), *format)?;
+        let bytes = buffer::number_bytes(scaled, *format)?;
         actions.push(write_items(&[(*kind, 0x00, 0x01, &bytes)]));
     }
     Ok(SetResult {
@@ -277,7 +276,7 @@ mod tests {
     use super::*;
 
     fn encode(reading: usize, v: f64) -> Result<Vec<u8>> {
-        buffer::int_bytes(&number_json(v), READINGS[reading].2)
+        buffer::number_bytes(v, READINGS[reading].2)
     }
 
     #[test]

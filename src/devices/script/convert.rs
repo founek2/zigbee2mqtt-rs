@@ -47,6 +47,27 @@ pub(crate) fn err<T>(msg: impl Into<String>) -> RhaiResult<T> {
     Err(msg.into().into())
 }
 
+/// A Rhai byte array (a Node `Buffer`) as bytes, as a `Uint8Array` stores them: the low byte of
+/// each integer, anything else 0. For arrays a script edits with `buffer::*` methods.
+pub(crate) fn wrapped_bytes(data: &Array) -> Vec<u8> {
+    data.iter()
+        .map(|b| b.as_int().map_or(0, |i| i.to_le_bytes()[0]))
+        .collect()
+}
+
+/// A Rhai byte array as bytes, refusing any entry that isn't an integer 0..=255: for bytes a
+/// script passes on to a frame or parser, where a wrapped value would hide its mistake.
+pub(crate) fn strict_bytes(data: &Array, what: &str) -> RhaiResult<Vec<u8>> {
+    data.iter()
+        .map(|b| {
+            b.as_int()
+                .ok()
+                .and_then(|b| u8::try_from(b).ok())
+                .ok_or_else(|| format!("{what} bytes must be 0..255").into())
+        })
+        .collect()
+}
+
 pub(crate) fn to_json(d: &Dynamic) -> Json {
     normalize_numbers(rhai::serde::from_dynamic(d).unwrap_or(Json::Null))
 }
@@ -202,4 +223,24 @@ pub(crate) fn u16_list(d: Option<&Dynamic>) -> Option<Vec<u16>> {
             .filter_map(|v| u16::try_from(v).ok())
             .collect()
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn byte_arrays() {
+        let data: Array = vec![1.into(), 256.into(), (-1).into(), "x".into()];
+        assert_eq!(wrapped_bytes(&data), [1, 0, 255, 0]);
+        let err = strict_bytes(&data, "payload").unwrap_err();
+        assert_eq!(
+            err.to_string(),
+            "Runtime error: payload bytes must be 0..255"
+        );
+        assert_eq!(
+            strict_bytes(&vec![0.into(), 255.into()], "payload").unwrap(),
+            [0, 255]
+        );
+    }
 }

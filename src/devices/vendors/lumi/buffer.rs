@@ -6,46 +6,40 @@
 //! goes on, types `0x42` / `0x5F` have guessed lengths, a double advances like a single, and the
 //! 64 bit integers are read big endian.
 
+use anyhow::Result;
 use serde_json::{Map, Value as Json, json};
 
-/// The `[index] -> value` object, `None` where herdsman's buffer read would throw (a value past
-/// the end), which fails the whole conversion.
-pub(super) fn buffer_to_data_object(buffer: &[u8]) -> Option<Map<String, Json>> {
+use crate::js::buffer::{Endian, IntFormat, read_big_int64, read_float, read_int};
+
+/// The `[index] -> value` object. A value past the end fails the whole conversion with Node's
+/// `RangeError`, as herdsman's buffer reads throw.
+pub(super) fn buffer_to_data_object(buffer: &[u8]) -> Result<Map<String, Json>> {
     let mut out = Map::new();
     let mut i = 0usize;
     while i + 1 < buffer.len() {
         let index = buffer[i];
-        let at = i + 2;
+        let at = i64::try_from(i + 2)?;
+        let int = |len: i64, signed: bool| -> Result<Json> {
+            let format = IntFormat::with_byte_length(len, signed, Endian::Little)?;
+            Ok(json!(read_int(buffer, at, format)?))
+        };
+        let float = |double: bool| -> Result<Json> {
+            let v = read_float(buffer, at, double, Endian::Little)?;
+            Ok(serde_json::Number::from_f64(v).map_or(Json::Null, Json::Number))
+        };
         let (value, advance): (Option<Json>, usize) = match buffer[i + 1] {
-            0x10 | 0x20 => (Some(json!(*buffer.get(at)?)), 2),
-            t @ 0x21..=0x25 => {
-                let n = usize::from(t - 0x1f);
-                (Some(json!(uint_le(buffer.get(at..at + n)?))), n + 1)
-            }
-            // Node's readUIntLE / readIntLE refuse 7 bytes (RangeError)
-            0x26 | 0x2e => return None,
-            0x27 => {
-                let v = u64::from_be_bytes(buffer.get(at..at + 8)?.try_into().ok()?);
-                (Some(json!(v)), 9)
-            }
-            0x28 => (Some(json!(i8::from_le_bytes([*buffer.get(at)?]))), 2),
-            t @ 0x29..=0x2d => {
-                let n = usize::from(t - 0x27);
-                (Some(json!(int_le(buffer.get(at..at + n)?))), n + 1)
-            }
-            0x2f => {
-                let v = i64::from_be_bytes(buffer.get(at..at + 8)?.try_into().ok()?);
-                (Some(json!(v)), 9)
-            }
-            0x39 => {
-                let v = f32::from_le_bytes(buffer.get(at..at + 4)?.try_into().ok()?);
-                (Some(float_json(f64::from(v))), 5)
-            }
+            0x10 | 0x20 => (Some(int(1, false)?), 2),
+            // up to 0x26: Node's readUIntLE refuses 7 bytes (`byteLength` RangeError)
+            t @ 0x21..=0x26 => (
+                Some(int(i64::from(t - 0x1f), false)?),
+                usize::from(t - 0x1e),
+            ),
+            0x27 => (Some(read_big_int64(buffer, at, false, Endian::Big)?), 9),
+            t @ 0x28..=0x2e => (Some(int(i64::from(t - 0x27), true)?), usize::from(t - 0x26)),
+            0x2f => (Some(read_big_int64(buffer, at, true, Endian::Big)?), 9),
+            0x39 => (Some(float(false)?), 5),
             // herdsman reads 8 bytes but only advances by 5
-            0x3a => {
-                let v = f64::from_le_bytes(buffer.get(at..at + 8)?.try_into().ok()?);
-                (Some(float_json(v)), 5)
-            }
+            0x3a => (Some(float(true)?), 5),
             0x42 => (None, 2),
             0x5f => (None, 5),
             _ => (None, 0),
@@ -56,29 +50,7 @@ pub(super) fn buffer_to_data_object(buffer: &[u8]) -> Option<Map<String, Json>> 
         // the loop's own `i++` on top of the skipped value
         i += advance + 1;
     }
-    Some(out)
-}
-
-fn uint_le(bytes: &[u8]) -> u64 {
-    bytes
-        .iter()
-        .rev()
-        .fold(0u64, |acc, b| (acc << 8) | u64::from(*b))
-}
-
-/// Sign extended little endian integer of up to 6 bytes.
-fn int_le(bytes: &[u8]) -> i64 {
-    let bits = 64 - 8 * u32::try_from(bytes.len()).unwrap_or(8).min(8);
-    #[expect(
-        clippy::cast_possible_wrap,
-        reason = "reinterpreted as signed, then sign extended by the arithmetic shift"
-    )]
-    let v = (uint_le(bytes) << bits) as i64;
-    v >> bits
-}
-
-fn float_json(v: f64) -> Json {
-    serde_json::Number::from_f64(v).map_or(Json::Null, Json::Number)
+    Ok(out)
 }
 
 #[cfg(test)]
@@ -96,10 +68,33 @@ mod tests {
             Json::Object(buffer_to_data_object(&b).unwrap()),
             json!({"3": 26, "5": 26, "100": 1, "149": 1.5})
         );
-        assert_eq!(int_le(&[0xff, 0xff]), -1);
-        assert_eq!(int_le(&[0x00, 0x80, 0xff]), -32768);
-        // a value past the end throws in Node
-        assert_eq!(buffer_to_data_object(&[0x01, 0x21, 0x00]), None);
+        // int16 -1, int24 -32768
+        assert_eq!(
+            Json::Object(
+                buffer_to_data_object(&[0x01, 0x29, 0xff, 0xff, 0x02, 0x2a, 0x00, 0x80, 0xff])
+                    .unwrap()
+            ),
+            json!({"1": -1, "2": -32768})
+        );
+        // a value past the end throws Node's RangeError
+        assert_eq!(
+            buffer_to_data_object(&[0x01, 0x21, 0x00])
+                .unwrap_err()
+                .to_string(),
+            "The value of \"offset\" is out of range. It must be >= 0 and <= 1. Received 2"
+        );
+        assert_eq!(
+            buffer_to_data_object(&[0x01, 0x21, 0x00, 0x00, 0x00, 0x23, 0x00])
+                .unwrap_err()
+                .to_string(),
+            "The value of \"offset\" is out of range. It must be >= 0 and <= 3. Received 6"
+        );
+        assert_eq!(
+            buffer_to_data_object(&[0x01, 0x26, 0x00])
+                .unwrap_err()
+                .to_string(),
+            "The value of \"byteLength\" is out of range. It must be >= 1 and <= 6. Received 7"
+        );
         // an unknown type re-reads its own type byte as the next index
         assert_eq!(
             Json::Object(buffer_to_data_object(&[0x01, 0x99, 0x20, 0x07]).unwrap()),

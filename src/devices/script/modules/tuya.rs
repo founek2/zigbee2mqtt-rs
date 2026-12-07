@@ -199,34 +199,33 @@ pub(in crate::devices::script) fn tuya_module() -> Module {
     FuncRegistration::new("dp_value").set_into_module(&mut m, |dp: Dynamic| {
         to_dyn(&vendors::tuya::data_value(&to_json(&dp)))
     });
-    FuncRegistration::new("send_dp").set_into_module(
-        &mut m,
-        |dp: i64, datatype: i64, value: Dynamic| -> RhaiResult<Action> {
-            let (dp, datatype) = (
-                u8::try_from(dp).map_err(|_| "dp out of range")?,
-                u8::try_from(datatype).map_err(|_| "datatype out of range")?,
-            );
-            vendors::tuya::send_datapoint(dp, datatype, &to_json(&value))
-                .map_err(|e| e.to_string().into())
-        },
-    );
+    FuncRegistration::new("send_dp")
+        .set_into_module(&mut m, |dp: i64, datatype: i64, value: Dynamic| {
+            send_dp(dp, datatype, &value, &Map::new())
+        });
     // `sendDataPoint*(entity, dp, value, "sendData")`: #{ send_command: "sendData" }
     FuncRegistration::new("send_dp").set_into_module(
         &mut m,
-        |dp: i64, datatype: i64, value: Dynamic, options: Map| -> RhaiResult<Action> {
-            let (dp, datatype) = (
-                u8::try_from(dp).map_err(|_| "dp out of range")?,
-                u8::try_from(datatype).map_err(|_| "datatype out of range")?,
-            );
-            let cmd = match options.get("send_command") {
-                None => vendors::tuya::SendCommand::DataRequest,
-                Some(c) => c.to_string().parse().map_err(|e| format!("{e}"))?,
-            };
-            vendors::tuya::send_datapoint_with(dp, datatype, &to_json(&value), cmd)
-                .map_err(|e| e.to_string().into())
+        |dp: i64, datatype: i64, value: Dynamic, options: Map| {
+            send_dp(dp, datatype, &value, &options)
         },
     );
     m
+}
+
+/// `tuya::send_dp(dp, datatype, value, #{ send_command })`: herdsman `sendDataPoint*`, sent with
+/// `dataRequest` unless `send_command` names another command.
+fn send_dp(dp: i64, datatype: i64, value: &Dynamic, options: &Map) -> RhaiResult<Action> {
+    let (dp, datatype) = (
+        u8::try_from(dp).map_err(|_| "dp out of range")?,
+        u8::try_from(datatype).map_err(|_| "datatype out of range")?,
+    );
+    let cmd = match options.get("send_command") {
+        None => vendors::tuya::SendCommand::DataRequest,
+        Some(c) => c.to_string().parse().map_err(|e| format!("{e}"))?,
+    };
+    vendors::tuya::send_datapoint_with(dp, datatype, &to_json(value), cmd)
+        .map_err(|e| e.to_string().into())
 }
 
 /// `tuya::datapoints([[dp, key, converter, #{ optimistic }], ...])` (herdsman

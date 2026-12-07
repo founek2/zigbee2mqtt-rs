@@ -7,7 +7,7 @@
 use rhai::{Array, Dynamic, FuncRegistration, Module};
 
 use super::super::RhaiResult;
-use super::super::convert::to_json;
+use super::super::convert::{to_json, wrapped_bytes};
 use crate::js::buffer::{self, Endian, IntFormat};
 
 /// The integer fields with a method of their own: Node's name in snake case and the field.
@@ -40,12 +40,6 @@ const FLOAT_FIELDS: [(&str, bool, Endian); 4] = [
     ("double_le", true, Endian::Little),
 ];
 
-fn bytes(data: &Array) -> Vec<u8> {
-    data.iter()
-        .map(|b| b.as_int().map_or(0, |i| i.to_le_bytes()[0]))
-        .collect()
-}
-
 fn to_array(bytes: &[u8]) -> Array {
     bytes.iter().map(|b| Dynamic::from(i64::from(*b))).collect()
 }
@@ -55,12 +49,12 @@ fn rhai_err(e: &anyhow::Error) -> Box<rhai::EvalAltResult> {
 }
 
 fn read_int(data: &Array, offset: i64, format: IntFormat) -> RhaiResult<i64> {
-    buffer::read_int(&bytes(data), offset, format).map_err(|e| rhai_err(&e))
+    buffer::read_int(&wrapped_bytes(data), offset, format).map_err(|e| rhai_err(&e))
 }
 
 /// A write returns the offset after the field, as Node's does.
 fn write_int(data: &mut Array, value: &Dynamic, offset: i64, format: IntFormat) -> RhaiResult<i64> {
-    let mut buf = bytes(data);
+    let mut buf = wrapped_bytes(data);
     buffer::write_int(&mut buf, &to_json(value), offset, format).map_err(|e| rhai_err(&e))?;
     *data = to_array(&buf);
     Ok(offset + i64::try_from(format.len()).unwrap_or(0))
@@ -113,14 +107,15 @@ fn register_floats(m: &mut Module) {
         FuncRegistration::new(format!("read_{name}"))
             .in_global_namespace()
             .set_into_module(m, move |data: &mut Array, offset: i64| -> RhaiResult<f64> {
-                buffer::read_float(&bytes(data), offset, double, endian).map_err(|e| rhai_err(&e))
+                buffer::read_float(&wrapped_bytes(data), offset, double, endian)
+                    .map_err(|e| rhai_err(&e))
             });
         FuncRegistration::new(format!("write_{name}"))
             .in_global_namespace()
             .set_into_module(
                 m,
                 move |data: &mut Array, value: Dynamic, offset: i64| -> RhaiResult<i64> {
-                    let mut buf = bytes(data);
+                    let mut buf = wrapped_bytes(data);
                     buffer::write_float(&mut buf, &to_json(&value), offset, double, endian)
                         .map_err(|e| rhai_err(&e))?;
                     *data = to_array(&buf);
