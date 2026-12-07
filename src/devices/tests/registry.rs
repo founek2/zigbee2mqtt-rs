@@ -274,3 +274,30 @@ fn fingerprint_manufacturer_id_and_date_code() {
     assert_eq!(model(&paulmann(Some("20200101"))).as_deref(), Some("50064"));
     assert_eq!(model(&paulmann(None)).as_deref(), Some("50064"));
 }
+
+/// Every fingerprint of the built-in definitions identifies one definition. With two, the
+/// first script loaded silently wins (as `nous/dz.rhai` and the Tuya
+/// `TS011F_din_smart_relay_polling` white label once did for `_TZ3000_2iiimqs9`).
+#[test]
+fn bundled_fingerprints_are_unique() {
+    let reg = Registry::load_dirs(&[(Location::Bundled, Source::Native)], None).unwrap();
+    let mut owners: std::collections::BTreeMap<String, Vec<String>> = Default::default();
+    for entry in &reg.index {
+        let owner = format!("{} ({})", entry.model, entry.script.name());
+        for fp in &entry.fingerprint {
+            let key = serde_json::to_string(fp).unwrap();
+            owners.entry(key).or_default().push(owner.clone());
+        }
+    }
+    let duplicates: Vec<String> = owners
+        .iter()
+        .filter(|(_, o)| o.len() > 1)
+        .map(|(fp, o)| format!("{fp}: {}", o.join(", ")))
+        .collect();
+    assert!(
+        duplicates.is_empty(),
+        "{} fingerprints in more than one definition:\n{}",
+        duplicates.len(),
+        duplicates.join("\n")
+    );
+}

@@ -1688,22 +1688,15 @@ hardware verification per model): edit that file and run
 | Nous [A10Z](https://www.zigbee2mqtt.io/devices/A10Z.html) — Smart Zigbee Socket | ✅ | no | 2026-11-29 |
 | Nous [A11Z](https://www.zigbee2mqtt.io/devices/A11Z.html) — 3-channel power strip with total energy monitoring | ✅ | no | 2026-11-29 |
 | Nous [A1Z](https://www.zigbee2mqtt.io/devices/A1Z.html) — Smart plug (with power monitoring) | ✅ | no | 2026-11-29 |
-| Nous [A4Z](https://www.zigbee2mqtt.io/devices/A4Z.html) — 2 gang outdoor plug | ✅ | no | 2026-11-29 |
 | Nous [A6Z](https://www.zigbee2mqtt.io/devices/A6Z.html) — Outdoor smart socket | ✅ | no | 2026-11-29 |
 | Nous [A6Z_polling](https://www.zigbee2mqtt.io/devices/A6Z_polling.html) — Outdoor smart socket | ✅ | no | 2026-11-29 |
 | Nous [A7Z](https://www.zigbee2mqtt.io/devices/A7Z.html) — Smart Zigbee Socket | ✅ | no | 2026-11-29 |
 | Nous [A9Z](https://www.zigbee2mqtt.io/devices/A9Z.html) — Smart Zigbee Socket | ✅ | no | 2026-11-29 |
 | Nous [B1Z](https://www.zigbee2mqtt.io/devices/B1Z.html) — 1 gang switch | ✅ | no | 2026-11-29 |
-| Nous [B2Z](https://www.zigbee2mqtt.io/devices/B2Z.html) — 1 gang switch with power monitoring | ✅ | no | 2026-11-29 |
-| Nous [B3Z](https://www.zigbee2mqtt.io/devices/B3Z.html) — 2 gang switch module with power monitoring | ✅ | no | 2026-11-29 |
-| Nous [B5Z](https://www.zigbee2mqtt.io/devices/B5Z.html) — 1 gang switch with power monitoring | ✅ | no | 2026-11-29 |
-| Nous [B6Z](https://www.zigbee2mqtt.io/devices/B6Z.html) — 1 gang switch | ✅ | no | 2026-11-29 |
-| Nous [C2](https://www.zigbee2mqtt.io/devices/C2.html) — Button/switch pusher | ✅ | no | 2026-11-29 |
 | Nous [D4Z](https://www.zigbee2mqtt.io/devices/D4Z.html) — Smart energy monitor for 3P+N system | ✅ | no | 2026-11-29 |
 | Nous [D4Z-M](https://www.zigbee2mqtt.io/devices/D4Z-M.html) — Smart energy monitor for 3P+N system | ✅ | no | 2026-11-29 |
 | Nous [D5Z](https://www.zigbee2mqtt.io/devices/D5Z.html) — Zigbee smart energy meter with leakage and prepayment | ✅ | no | 2026-11-29 |
 | Nous [DZ](https://www.zigbee2mqtt.io/devices/DZ.html) — DIN Switch (with power monitoring via polling) | ✅ | paired (Dongle-E) | 2026-11-27 |
-| Nous [E10](https://www.zigbee2mqtt.io/devices/E10.html) — Multifunctional CO2 detector | ✅ | no | 2026-11-29 |
 | Nous [E12](https://www.zigbee2mqtt.io/devices/E12.html) — Carbon monoxide alarm | ✅ | no | 2026-11-29 |
 | Nous [E13](https://www.zigbee2mqtt.io/devices/E13.html) — Water leakage or shortage sensor with sound alarm | ✅ | no | 2026-11-29 |
 | Nous [E2](https://www.zigbee2mqtt.io/devices/E2.html) — Motion sensor | ✅ | no | 2026-11-29 |
@@ -1711,12 +1704,10 @@ hardware verification per model): edit that file and run
 | Nous [E4](https://www.zigbee2mqtt.io/devices/E4.html) — Water Leakage Sensor) | ✅ | no | 2026-11-29 |
 | Nous [E5](https://www.zigbee2mqtt.io/devices/E5.html) — Temperature & humidity | ✅ | no | 2026-11-29 |
 | Nous [E6](https://www.zigbee2mqtt.io/devices/E6.html) — Temperature & humidity LCD sensor | ✅ | no | 2026-11-29 |
-| Nous [E8](https://www.zigbee2mqtt.io/devices/E8.html) — Smoke sensor | ✅ | no | 2026-11-29 |
 | Nous [E9](https://www.zigbee2mqtt.io/devices/E9.html) — Household combustible gas detector | ✅ | no | 2026-11-29 |
 | Nous [H1Z](https://www.zigbee2mqtt.io/devices/H1Z.html) — Thermostatic radiator valve | 🟡 | no | 2026-11-30 |
 | Nous [L13Z](https://www.zigbee2mqtt.io/devices/L13Z.html) — 2 gang switch | ✅ | no | 2026-11-29 |
 | Nous [L14](https://www.zigbee2mqtt.io/devices/L14.html) — Smart water valve | ✅ | no | 2026-11-30 |
-| Nous [L6Z](https://www.zigbee2mqtt.io/devices/L6Z.html) — Switch with power monitoring | ✅ | no | 2026-11-29 |
 | Nous [LZ3](https://www.zigbee2mqtt.io/devices/LZ3.html) — Smart water/gas valve | ✅ | no | 2026-11-29 |
 | Nous [LZ4](https://www.zigbee2mqtt.io/devices/LZ4.html) — Wireless switch button | ✅ | no | 2026-11-29 |
 | Nous [P3Z](https://www.zigbee2mqtt.io/devices/P3Z.html) — E27 RGB light bulb | ✅ | no | 2026-11-29 |
