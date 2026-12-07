@@ -10,8 +10,8 @@ use super::helpers::{lumi, lumi_read, lumi_write};
 use crate::devices::converters::{fz, fz_ias_smoke_alarm_1};
 use crate::devices::utils::{assert_string, get_from_lookup};
 use crate::devices::{
-    Action, FromZigbee, GetImpl, MessageType, Payload, PayloadExt, SetImpl, SetResult, ToZigbee,
-    ZclAction, command_types,
+    Action, FromZigbee, MessageType, Payload, PayloadExt, SetResult, ToZigbee, ZclAction,
+    command_types,
 };
 use crate::js;
 
@@ -100,7 +100,7 @@ pub fn fz_gas_sensitivity() -> FromZigbee {
 
 /// `lumi_sensitivity`: the detector's sensitivity, ssIasZone `0xFFF1`.
 pub fn tz_sensitivity() -> ToZigbee {
-    let set = SetImpl::Native(Arc::new(|key, value, _| {
+    ToZigbee::new(["sensitivity"]).on_set(|key, value, _| {
         let name = assert_string(value, Some(key))?.to_lowercase();
         let lookup = [
             ("low", json!(0x0401_0000)),
@@ -113,17 +113,12 @@ pub fn tz_sensitivity() -> ToZigbee {
             actions: vec![ias_write(v)],
             state: Payload::from_iter([("sensitivity".into(), json!(name))]),
         })
-    }));
-    ToZigbee {
-        keys: vec!["sensitivity".into()],
-        set: Some(set),
-        ..Default::default()
-    }
+    })
 }
 
 /// `lumi_selftest`: ssIasZone `0xFFF1` for the Honeywell detectors, else manuSpecificLumi `0x0127`.
 pub fn tz_selftest() -> ToZigbee {
-    let set = SetImpl::Native(Arc::new(|_, _, set| {
+    ToZigbee::new(["selftest"]).on_set(|_, _, set| {
         let action = if ["JTYJ-GD-01LM/BW", "JTQJ-BF-01LM/BW"].contains(&set.meta.model) {
             ias_write(0x0301_0000)
         } else {
@@ -139,12 +134,7 @@ pub fn tz_selftest() -> ToZigbee {
             actions: vec![action],
             state: Payload::new(),
         })
-    }));
-    ToZigbee {
-        keys: vec!["selftest".into()],
-        set: Some(set),
-        ..Default::default()
-    }
+    })
 }
 
 /// A `value ? 1 : 0` setting published as given.
@@ -173,17 +163,15 @@ pub fn tz_detector(name: &str) -> Option<ToZigbee> {
             .get_actions(vec![lumi_read(0x013b)]),
         "gas_sensitivity" => tz_detector_gas_sensitivity(),
         "buzzer" => tz_buzzer(),
-        "buzzer_manual" => ToZigbee {
-            keys: vec!["buzzer_manual_alarm".into(), "buzzer_manual_mute".into()],
-            get: Some(GetImpl::Native(Arc::new(|key, _| {
+        "buzzer_manual" => {
+            ToZigbee::new(["buzzer_manual_alarm", "buzzer_manual_mute"]).on_get(|key, _| {
                 Ok(match key {
                     "buzzer_manual_mute" => vec![lumi_read(0x0126)],
                     "buzzer_manual_alarm" => vec![lumi_read(0x013d)],
                     _ => vec![],
                 })
-            }))),
-            ..Default::default()
-        },
+            })
+        }
         "linkage_alarm" => flag("linkage_alarm", 331, 0x014b),
         "state" => ToZigbee::new(["state"]).get_actions(vec![lumi_read(0x0139)]),
         "power_outage_count" => {
@@ -196,9 +184,8 @@ pub fn tz_detector(name: &str) -> Option<ToZigbee> {
 
 /// `lumi_gas_sensitivity` (toZigbee): the alarm threshold, manuSpecificLumi `0x010C`.
 fn tz_detector_gas_sensitivity() -> ToZigbee {
-    ToZigbee {
-        keys: vec!["gas_sensitivity".into()],
-        set: Some(SetImpl::Native(Arc::new(|key, value, _| {
+    ToZigbee::new(["gas_sensitivity"])
+        .on_set(|key, value, _| {
             let name = assert_string(value, Some(key))?.to_uppercase();
             let lookup = [("15%LEL", json!(1)), ("10%LEL", json!(2))];
             let v = get_from_lookup(&json!(name), &lookup)?.clone();
@@ -206,33 +193,25 @@ fn tz_detector_gas_sensitivity() -> ToZigbee {
                 actions: vec![lumi_write(268, 0x20, v)],
                 state: Payload::from_iter([("gas_sensitivity".into(), json!(name))]),
             })
-        }))),
-        get: Some(GetImpl::Native(Arc::new(|_, _| {
-            Ok(vec![lumi_read(0x010c)])
-        }))),
-        ..Default::default()
-    }
+        })
+        .on_get(|_, _| Ok(vec![lumi_read(0x010c)]))
 }
 
 /// `lumi_buzzer`: alarm (15361) or mute (15360), then the manual mute flag `0x0126`.
 fn tz_buzzer() -> ToZigbee {
-    ToZigbee {
-        keys: vec!["buzzer".into()],
-        set: Some(SetImpl::Native(Arc::new(|key, value, set| {
-            let alarm = assert_string(value, Some(key))?.to_lowercase() == "alarm";
-            let attribute = if set.meta.model == "JY-GZ-01AQ" {
-                0x013e
-            } else {
-                0x013f
-            };
-            Ok(SetResult {
-                actions: vec![
-                    lumi_write(attribute, 0x23, json!(if alarm { 15361 } else { 15360 })),
-                    lumi_write(294, 0x20, json!(u8::from(!alarm))),
-                ],
-                state: Payload::new(),
-            })
-        }))),
-        ..Default::default()
-    }
+    ToZigbee::new(["buzzer"]).on_set(|key, value, set| {
+        let alarm = assert_string(value, Some(key))?.to_lowercase() == "alarm";
+        let attribute = if set.meta.model == "JY-GZ-01AQ" {
+            0x013e
+        } else {
+            0x013f
+        };
+        Ok(SetResult {
+            actions: vec![
+                lumi_write(attribute, 0x23, json!(if alarm { 15361 } else { 15360 })),
+                lumi_write(294, 0x20, json!(u8::from(!alarm))),
+            ],
+            state: Payload::new(),
+        })
+    })
 }

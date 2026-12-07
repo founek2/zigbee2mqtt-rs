@@ -175,11 +175,9 @@ pub fn fz_legacy_cover() -> Extend {
 
 /// `legacy.toZigbee.tuya_cover_control`
 pub fn tz_legacy_cover_control() -> ToZigbee {
-    ToZigbee {
-        options: vec![presets::invert_cover()],
-        ..ToZigbee::new(["state", "position"])
-    }
-    .on_set(|key, value, set| control(key, value, &set.meta))
+    ToZigbee::new(["state", "position"])
+        .with_options(vec![presets::invert_cover()])
+        .on_set(|key, value, set| control(key, value, &set.meta))
 }
 
 /// `legacy.toZigbee.tuya_cover_options`

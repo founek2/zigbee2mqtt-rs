@@ -1,7 +1,5 @@
 //! Power strip specific RPC settings (UI / LED, power on behavior per socket).
 
-use std::sync::Arc;
-
 use serde_json::{Map, Value as Json, json};
 
 use crate::devices::exposes::{Expose, access};
@@ -10,7 +8,7 @@ use crate::devices::vendors::shelly::inputs::{WRITE_ONLY, require_rpc_endpoint};
 use crate::devices::vendors::shelly::rpc::{
     defined, object, or_zero, percentage, rpc_send, tz_rpc, validate_time,
 };
-use crate::devices::{Payload, SetImpl, SetResult, ToZigbee};
+use crate::devices::{Payload, SetResult, ToZigbee};
 
 /// The `PowerstripUI` feature: LED rings and socket buttons, written over RPC.
 pub(crate) fn powerstrip_ui(exposes: &mut Vec<Expose>, to_zigbee: &mut Vec<ToZigbee>) {
@@ -166,9 +164,8 @@ pub(crate) fn powerstrip_power_on_behavior(
             .with_endpoint(&channel.to_string()),
         );
     }
-    to_zigbee.push(ToZigbee {
-        keys: vec!["power_on_behavior".into()],
-        set: Some(SetImpl::Native(Arc::new(|key, value, set| {
+    to_zigbee.push(
+        ToZigbee::new(["power_on_behavior"]).on_set(|key, value, set| {
             let v = assert_string(value, Some(key))?;
             let Some(name) = set.endpoint_name else {
                 anyhow::bail!("'endpoint_name' is not a string, got 'undefined'");
@@ -185,7 +182,6 @@ pub(crate) fn powerstrip_power_on_behavior(
                 ),
                 state: Payload::from_iter([(key.to_string(), value.clone())]),
             })
-        }))),
-        ..Default::default()
-    });
+        }),
+    );
 }

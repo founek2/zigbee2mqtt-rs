@@ -9,8 +9,7 @@ use super::helpers::{lumi, lumi_read, lumi_write};
 use crate::devices::converters::fz;
 use crate::devices::exposes::{Expose, access};
 use crate::devices::{
-    Extend, Fields, FromZigbee, GetImpl, MessageType, Payload, SetImpl, SetResult, ToZigbee,
-    ZclAction,
+    Extend, Fields, FromZigbee, MessageType, Payload, SetResult, ToZigbee, ZclAction,
 };
 use crate::js;
 use crate::types::OnOff;
@@ -38,24 +37,20 @@ pub fn fz_bulb_interval() -> FromZigbee {
 
 /// `lumi_light_power_outage_memory`: genBasic `65305` (bool) with the Lumi manufacturer code.
 pub fn tz_light_power_outage_memory() -> ToZigbee {
-    ToZigbee {
-        keys: vec!["power_outage_memory".into()],
-        set: Some(SetImpl::Native(Arc::new(|key, value, _| {
-            let write = ZclAction::write(
-                "genBasic",
-                vec![(
-                    "65305".into(),
-                    Some(0x10),
-                    json!(u8::from(js::truthy(value))),
-                )],
-            );
-            Ok(SetResult {
-                actions: vec![lumi(write)],
-                state: Payload::from_iter([(key.to_string(), value.clone())]),
-            })
-        }))),
-        ..Default::default()
-    }
+    ToZigbee::new(["power_outage_memory"]).on_set(|key, value, _| {
+        let write = ZclAction::write(
+            "genBasic",
+            vec![(
+                "65305".into(),
+                Some(0x10),
+                json!(u8::from(js::truthy(value))),
+            )],
+        );
+        Ok(SetResult {
+            actions: vec![lumi(write)],
+            state: Payload::from_iter([(key.to_string(), value.clone())]),
+        })
+    })
 }
 
 /// `lumiRgbToXY`: sRGB (0–255) to CIE xy, `(0, 0)` for black.
@@ -123,7 +118,9 @@ pub fn rgb_effect_colors() -> Extend {
         .with_description("Array of RGB color objects for dynamic effects (1-8 colors).")
         .with_length(1, 8)
         .with_category("config");
-    let set = SetImpl::Native(Arc::new(|_, value, set| {
+    Extend {
+        exposes: vec![expose],
+        to_zigbee: vec![ToZigbee::new(["effect_colors"]).on_set(|_, value, set| {
         let default = json!([{"r": 255, "g": 0, "b": 0}, {"r": 0, "g": 255, "b": 0}, {"r": 0, "g": 0, "b": 255}]);
         let colors = Some(value)
             .filter(|v| js::truthy(v))
@@ -152,14 +149,7 @@ pub fn rgb_effect_colors() -> Extend {
             actions: vec![lumi(write)],
             state: Payload::from_iter([("effect_colors".into(), colors.clone())]),
         })
-    }));
-    Extend {
-        exposes: vec![expose],
-        to_zigbee: vec![ToZigbee {
-            keys: vec!["effect_colors".into()],
-            set: Some(set),
-            ..Default::default()
-        }],
+    })],
         ..Default::default()
     }
 }
@@ -167,9 +157,8 @@ pub fn rgb_effect_colors() -> Extend {
 /// `lumi_dimmer_mode`: RGBW (one channel) or dual color temperature (both channels) of the
 /// lightstrip driver, manuSpecificLumi `0x0509` and the channels `0x050F`.
 pub fn tz_dimmer_mode() -> ToZigbee {
-    ToZigbee {
-        keys: vec!["dimmer_mode".into()],
-        set: Some(SetImpl::Native(Arc::new(|key, value, _| {
+    ToZigbee::new(["dimmer_mode"])
+        .on_set(|key, value, _| {
             let mode = crate::devices::utils::assert_string(value, Some(key))?.to_lowercase();
             let lookup = [("rgbw", json!(3)), ("dual_ct", json!(1))];
             let v = crate::devices::utils::get_from_lookup(&json!(mode), &lookup)?.clone();
@@ -181,10 +170,6 @@ pub fn tz_dimmer_mode() -> ToZigbee {
                 ],
                 state: Payload::from_iter([("dimmer_mode".into(), json!(mode))]),
             })
-        }))),
-        get: Some(GetImpl::Native(Arc::new(|_, _| {
-            Ok(vec![lumi_read(0x0509)])
-        }))),
-        ..Default::default()
-    }
+        })
+        .on_get(|_, _| Ok(vec![lumi_read(0x0509)]))
 }

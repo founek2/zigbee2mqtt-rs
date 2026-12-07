@@ -10,8 +10,7 @@ use crate::database::DeviceRecord;
 use crate::devices::converters::{fz, fz_command_toggle};
 use crate::devices::exposes::{Expose, access};
 use crate::devices::{
-    Action, Extend, GetImpl, MessageType, Payload, PayloadExt, REPORT, SetImpl, SetResult,
-    ToZigbee, ZclAction,
+    Action, Extend, MessageType, Payload, PayloadExt, REPORT, SetResult, ToZigbee, ZclAction,
 };
 use crate::protocol::zcl::dt;
 
@@ -66,26 +65,22 @@ pub fn external_switch_trigger_mode(
         }),
     )];
     let read = Action::Zcl(ZclAction::read(CLUSTER, ["externalTriggerMode"]));
-    let to_zigbee = vec![ToZigbee {
-        endpoints: None,
-        keys: vec!["external_trigger_mode".into()],
-        options: vec![],
-        set: Some(SetImpl::Native(Arc::new(|key, value, _| {
-            let v = assert_string(value, Some(key))?.to_lowercase();
-            let id = *get_from_lookup(&json!(v), &TRIGGER_MODES)?;
-            Ok(SetResult {
-                actions: vec![crate::devices::converters::write(
-                    CLUSTER,
-                    "externalTriggerMode",
-                    json!(id),
-                )],
-                state: Payload::from_iter([(key.to_string(), json!(v))]),
+    let to_zigbee = vec![
+        ToZigbee::new(["external_trigger_mode"])
+            .on_set(|key, value, _| {
+                let v = assert_string(value, Some(key))?.to_lowercase();
+                let id = *get_from_lookup(&json!(v), &TRIGGER_MODES)?;
+                Ok(SetResult {
+                    actions: vec![crate::devices::converters::write(
+                        CLUSTER,
+                        "externalTriggerMode",
+                        json!(id),
+                    )],
+                    state: Payload::from_iter([(key.to_string(), json!(v))]),
+                })
             })
-        }))),
-        get: Some(GetImpl::Native(Arc::new(move |_, _| {
-            Ok(vec![read.clone()])
-        }))),
-    }];
+            .on_get(move |_, _| Ok(vec![read.clone()])),
+    ];
     Extend {
         exposes,
         from_zigbee,
@@ -117,11 +112,8 @@ pub fn inching_control_set(max_time: f64, endpoint_names: Option<Vec<String>>) -
                 .with_description("Set inching off or inching on mode.")
                 .with_value_toggle(json!("ON")),
         );
-    let to_zigbee = vec![ToZigbee {
-        endpoints: None,
-        keys: vec!["inching_control_set".into()],
-        options: vec![],
-        set: Some(SetImpl::Native(Arc::new(|key, value, set| {
+    let to_zigbee = vec![
+        ToZigbee::new(["inching_control_set"]).on_set(|key, value, set| {
             // with an endpoint the features are `inching_time_<endpoint>` etc.
             let field = |f: &str| match set.endpoint_name {
                 Some(ep) => format!("{f}_{ep}"),
@@ -150,9 +142,8 @@ pub fn inching_control_set(max_time: f64, endpoint_names: Option<Vec<String>>) -
                 )],
                 state: Payload::from_iter([(key.to_string(), value.clone())]),
             })
-        }))),
-        get: None,
-    }];
+        }),
+    ];
     Extend {
         exposes: crate::devices::extends::expose_endpoints(expose, endpoint_names.as_deref()),
         to_zigbee,
@@ -242,31 +233,30 @@ pub fn detach_relay_mode_control(relays: u8) -> Extend {
             )]))
         }),
     )];
-    let to_zigbee = vec![ToZigbee {
-        keys: vec!["detach_relay_mode".into()],
-        set: Some(SetImpl::Native(Arc::new(|key, value, _| {
-            let enabled =
-                |i: u8| value.get(format!("detach_relay_outlet{i}")) == Some(&json!("ENABLE"));
-            let mask = (1..=3u8)
-                .filter(|i| enabled(*i))
-                .fold(0u8, |m, i| m | (1 << (i - 1)));
-            Ok(SetResult {
-                actions: vec![crate::devices::converters::write(
-                    CLUSTER,
-                    "detachRelayMode2",
-                    json!(mask),
-                )],
-                state: Payload::from_iter([(key.to_string(), value.clone())]),
+    let to_zigbee = vec![
+        ToZigbee::new(["detach_relay_mode"])
+            .on_set(|key, value, _| {
+                let enabled =
+                    |i: u8| value.get(format!("detach_relay_outlet{i}")) == Some(&json!("ENABLE"));
+                let mask = (1..=3u8)
+                    .filter(|i| enabled(*i))
+                    .fold(0u8, |m, i| m | (1 << (i - 1)));
+                Ok(SetResult {
+                    actions: vec![crate::devices::converters::write(
+                        CLUSTER,
+                        "detachRelayMode2",
+                        json!(mask),
+                    )],
+                    state: Payload::from_iter([(key.to_string(), value.clone())]),
+                })
             })
-        }))),
-        get: Some(GetImpl::Native(Arc::new(|_, _| {
-            Ok(vec![crate::devices::converters::read(
-                CLUSTER,
-                &["detachRelayMode2"],
-            )])
-        }))),
-        ..Default::default()
-    }];
+            .on_get(|_, _| {
+                Ok(vec![crate::devices::converters::read(
+                    CLUSTER,
+                    &["detachRelayMode2"],
+                )])
+            }),
+    ];
     Extend {
         exposes: vec![expose],
         from_zigbee,
@@ -323,12 +313,13 @@ pub fn programmable_stepper_sequence(sequences: Vec<String>) -> Extend {
                 .with_feature(step(4))
         })
         .collect();
-    let to_zigbee = vec![ToZigbee {
-        keys: sequences
-            .iter()
-            .map(|s| format!("programmable_stepper_seq{s}"))
-            .collect(),
-        set: Some(SetImpl::Native(Arc::new(|key, value, _| {
+    let to_zigbee = vec![
+        ToZigbee::new(
+            sequences
+                .iter()
+                .map(|s| format!("programmable_stepper_seq{s}")),
+        )
+        .on_set(|key, value, _| {
             let v = value
                 .as_object()
                 .ok_or_else(|| anyhow!("'{key}' must be an object, got {value}"))?;
@@ -383,9 +374,8 @@ pub fn programmable_stepper_sequence(sequences: Vec<String>) -> Extend {
                 ))],
                 state: Payload::from_iter([(key.to_string(), value.clone())]),
             })
-        }))),
-        ..Default::default()
-    }];
+        }),
+    ];
     let from_zigbee = vec![fz(
         CLUSTER,
         [MessageType::AttributeReport],
@@ -455,7 +445,7 @@ fn fault_code(faults: Vec<(&'static str, u64)>) -> Extend {
             }
         })
         .collect();
-    let keys = faults.iter().map(|(n, _)| (*n).to_string()).collect();
+    let keys: Vec<String> = faults.iter().map(|(n, _)| (*n).to_string()).collect();
     let from_zigbee = vec![fz(
         CLUSTER,
         REPORT,
@@ -486,16 +476,12 @@ fn fault_code(faults: Vec<(&'static str, u64)>) -> Extend {
             )
         }),
     )];
-    let to_zigbee = vec![ToZigbee {
-        keys,
-        get: Some(GetImpl::Native(Arc::new(|_, _| {
-            Ok(vec![crate::devices::converters::read(
-                CLUSTER,
-                &["faultCode"],
-            )])
-        }))),
-        ..Default::default()
-    }];
+    let to_zigbee = vec![ToZigbee::new(keys).on_get(|_, _| {
+        Ok(vec![crate::devices::converters::read(
+            CLUSTER,
+            &["faultCode"],
+        )])
+    })];
     Extend {
         exposes,
         from_zigbee,

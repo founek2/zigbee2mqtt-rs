@@ -386,10 +386,11 @@ pub fn irrigation_plan_remove(endpoint_names: Option<Vec<String>>) -> Extend {
     );
     Extend {
         exposes: composite_endpoints(expose, endpoint_names.as_deref()),
-        to_zigbee: vec![ToZigbee {
-            endpoints: endpoint_names,
-            ..ToZigbee::new([KEY]).with_set(set)
-        }],
+        to_zigbee: vec![
+            ToZigbee::new([KEY])
+                .with_set(set)
+                .with_endpoints(endpoint_names),
+        ],
         ..Default::default()
     }
 }

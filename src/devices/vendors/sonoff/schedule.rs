@@ -11,7 +11,7 @@ use crate::devices::converters::thermostat::DAYS_OF_WEEK;
 use crate::devices::converters::{cluster_command, fz};
 use crate::devices::exposes::{Expose, access};
 use crate::devices::utils::assert_string;
-use crate::devices::{Extend, Payload, SetImpl, SetResult, ToZigbee, command_types};
+use crate::devices::{Extend, Payload, SetResult, ToZigbee, command_types};
 use crate::protocol::zcl::specific::{ThermoTransition, hvac_thermostat};
 
 /// `constants.thermostatDayOfWeek` without `away_or_vacation`
@@ -171,16 +171,10 @@ pub fn weekly_schedule() -> Extend {
             )]))
         }),
     )];
-    let to_zigbee = vec![ToZigbee {
-        keys: DAYS
-            .iter()
-            .map(|d| format!("weekly_schedule_{d}"))
-            .collect(),
-        set: Some(SetImpl::Native(Arc::new(|key, value, set| {
-            schedule_set(key, value, set.message)
-        }))),
-        ..Default::default()
-    }];
+    let to_zigbee = vec![
+        ToZigbee::new(DAYS.iter().map(|d| format!("weekly_schedule_{d}")))
+            .on_set(|key, value, set| schedule_set(key, value, set.message)),
+    ];
     Extend {
         exposes,
         from_zigbee,

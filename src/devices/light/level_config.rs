@@ -8,8 +8,7 @@ use serde_json::{Value as Json, json};
 
 use crate::devices::converters::{fz, read, write};
 use crate::devices::{
-    Action, FromZigbee, GetImpl, Payload, PayloadExt, REPORT, SetImpl, SetResult, ToZigbee,
-    number_json,
+    Action, FromZigbee, Payload, PayloadExt, REPORT, SetResult, ToZigbee, number_json,
 };
 use crate::js;
 
@@ -174,12 +173,9 @@ fn level_config_set(key: &str, value: &Json) -> Result<SetResult> {
 
 /// `tz.level_config` (each attribute written on its own; reads tolerate missing attributes)
 pub fn tz_level_config() -> ToZigbee {
-    ToZigbee {
-        keys: vec!["level_config".into()],
-        set: Some(SetImpl::Native(Arc::new(|key, value, _| {
-            level_config_set(key, value)
-        }))),
-        get: Some(GetImpl::Native(Arc::new(|_, _| {
+    ToZigbee::new(["level_config"])
+        .on_set(|key, value, _| level_config_set(key, value))
+        .on_get(|_, _| {
             Ok([
                 "onOffTransitionTime",
                 "onTransitionTime",
@@ -191,9 +187,7 @@ pub fn tz_level_config() -> ToZigbee {
             .iter()
             .map(|a| Action::Optional(Box::new(read("genLevelCtrl", &[a]))))
             .collect())
-        }))),
-        ..Default::default()
-    }
+        })
 }
 
 #[cfg(test)]

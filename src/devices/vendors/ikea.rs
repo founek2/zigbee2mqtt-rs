@@ -14,9 +14,7 @@ use crate::devices::extends::set_power_source_when_unknown;
 use crate::devices::light::{
     LightArgs, NoOffTransition, light, on_level, transition, tz_via_color,
 };
-use crate::devices::{
-    Action, EventHook, Extend, Meta, NativeSet, Restore, SetImpl, ToZigbee, ZclAction,
-};
+use crate::devices::{Action, EventHook, Extend, Meta, NativeSet, Restore, ToZigbee, ZclAction};
 use crate::devices::{Fields, Payload, PayloadExt, REPORT, number_json, precision_round, semver};
 use crate::js;
 use crate::protocol::zcl::specific::{WithOptions, gen_level_ctrl};
@@ -71,8 +69,8 @@ fn unfreeze_support(tz: &mut ToZigbee) {
         return;
     }
     tz.options.push(unfreeze_support_option());
-    if let Some(SetImpl::Native(next)) = tz.set.take() {
-        tz.set = Some(SetImpl::Native(track_freezing(next)));
+    if let Some(next) = tz.native_set().cloned() {
+        *tz = std::mem::take(tz).with_set(track_freezing(next));
     }
 }
 

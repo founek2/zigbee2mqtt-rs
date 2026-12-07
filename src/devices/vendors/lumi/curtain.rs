@@ -17,9 +17,9 @@ use crate::devices::exposes::{Expose, access, presets};
 use crate::devices::extends::invert_cover;
 use crate::devices::utils::{assert_number, assert_object, get_from_lookup, table};
 use crate::devices::{
-    Action, Extend, Fields, FromZigbee, GetImpl, MessageType, Meta, Payload, PayloadExt, REPORT,
-    RespondImpl, Responder, SetImpl, SetMeta, SetResult, ToZigbee, ZclAction, ZclMessage,
-    number_json, precision_round,
+    Action, Extend, Fields, FromZigbee, MessageType, Meta, Payload, PayloadExt, REPORT,
+    RespondImpl, Responder, SetMeta, SetResult, ToZigbee, ZclAction, ZclMessage, number_json,
+    precision_round,
 };
 use crate::js;
 use crate::protocol::zcl::dt;
@@ -157,20 +157,17 @@ pub fn fz_curtain_options() -> FromZigbee {
 
 /// `lumi_curtain_position_state`: `state` (open / close / stop) and `position`.
 pub fn tz_curtain_position_state() -> ToZigbee {
-    ToZigbee {
-        keys: vec!["state".into(), "position".into()],
-        options: vec![presets::invert_cover()],
-        set: Some(SetImpl::Native(Arc::new(position_state_set))),
-        get: Some(GetImpl::Native(Arc::new(|_, set| {
+    ToZigbee::new(["state", "position"])
+        .on_set(position_state_set)
+        .on_get(|_, set| {
             Ok(if set.meta.model == "ZNJLBL01LM" {
                 // the device doesn't support reading the position (Koenkk/zigbee2mqtt#23056)
                 vec![]
             } else {
                 vec![read("genAnalogOutput", &["presentValue"])]
             })
-        }))),
-        ..Default::default()
-    }
+        })
+        .with_options(vec![presets::invert_cover()])
 }
 
 fn position_state_set(key: &str, value: &Json, set: &SetMeta) -> Result<SetResult> {
@@ -219,10 +216,9 @@ fn position_state_set(key: &str, value: &Json, set: &SetMeta) -> Result<SetResul
 
 /// `lumi_curtain_options` (toZigbee): the `options` object of ZNCLDJ11LM / ZNCLDJ12LM.
 pub fn tz_curtain_options() -> ToZigbee {
-    ToZigbee {
-        keys: vec!["options".into()],
-        set: Some(SetImpl::Native(Arc::new(options_set))),
-        get: Some(GetImpl::Native(Arc::new(|_, set| {
+    ToZigbee::new(["options"])
+        .on_set(options_set)
+        .on_get(|_, set| {
             set.not_for_groups()?;
             if set.meta.model != "ZNCLDJ11LM" {
                 bail!(
@@ -231,9 +227,7 @@ pub fn tz_curtain_options() -> ToZigbee {
                 );
             }
             Ok(vec![lumi(ZclAction::read("genBasic", ["1025"]))])
-        }))),
-        ..Default::default()
-    }
+        })
 }
 
 /// `{reverse_direction: false, hand_open: true, reset_limits: false, ...value}` with the legacy
@@ -331,19 +325,8 @@ pub fn tz_curtain_reverse() -> ToZigbee {
 
 /// `lumi_curtain_limits_calibration_ZNCLDJ14LM`: recalibrate, or move to an end.
 pub fn tz_curtain_limits_calibration_zncldj14lm() -> ToZigbee {
-    ToZigbee {
-        keys: vec!["limits_calibration".into()],
-        options: vec![
-            Expose::enumeration(
-                "limits_calibration",
-                access::ALL,
-                ["calibrated", "recalibrate", "open", "close"]
-                    .map(|v| json!(v))
-                    .to_vec(),
-            )
-            .with_description("Recalibrate the position limits"),
-        ],
-        set: Some(SetImpl::Native(Arc::new(|_, value, _| {
+    ToZigbee::new(["limits_calibration"])
+        .on_set(|_, value, _| {
             let action = match value.as_str() {
                 Some("recalibrate") => {
                     Some(write("manuSpecificLumi", "curtainCalibrated", json!(0)))
@@ -356,9 +339,17 @@ pub fn tz_curtain_limits_calibration_zncldj14lm() -> ToZigbee {
                 actions: action.into_iter().map(lumi).collect(),
                 state: Payload::new(),
             })
-        }))),
-        ..Default::default()
-    }
+        })
+        .with_options(vec![
+            Expose::enumeration(
+                "limits_calibration",
+                access::ALL,
+                ["calibrated", "recalibrate", "open", "close"]
+                    .map(|v| json!(v))
+                    .to_vec(),
+            )
+            .with_description("Recalibrate the position limits"),
+        ])
 }
 
 /// The `type` of `lumiReadPositionOnReport(type)`: which report makes it read the position.

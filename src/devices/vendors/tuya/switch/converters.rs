@@ -9,8 +9,8 @@ use crate::devices::converters::{cluster_command, fz, on_off_command, read, writ
 use crate::devices::utils::assert_string;
 use crate::devices::utils::{get_from_lookup, table};
 use crate::devices::{
-    Action, Fields, FromZigbee, GetImpl, Payload, PayloadExt, REPORT, SetImpl, SetMeta, SetResult,
-    ToZigbee, ZclAction,
+    Action, Fields, FromZigbee, Payload, PayloadExt, REPORT, SetMeta, SetResult, ToZigbee,
+    ZclAction,
 };
 use crate::js;
 use crate::protocol::zcl::dt;
@@ -82,9 +82,8 @@ pub(in crate::devices::vendors::tuya) fn tz_lookup(
     values: &[(&str, i64)],
 ) -> ToZigbee {
     let values = table(values);
-    ToZigbee {
-        keys: vec![key.into()],
-        set: Some(SetImpl::Native(Arc::new(move |key, value, _| {
+    ToZigbee::new([key])
+        .on_set(move |key, value, _| {
             Ok(SetResult {
                 actions: vec![write(
                     cluster,
@@ -93,12 +92,8 @@ pub(in crate::devices::vendors::tuya) fn tz_lookup(
                 )],
                 state: Payload::from_iter([(key.to_string(), value.clone())]),
             })
-        }))),
-        get: Some(GetImpl::Native(Arc::new(move |_, _| {
-            Ok(vec![read(cluster, &[attribute])])
-        }))),
-        ..Default::default()
-    }
+        })
+        .on_get(move |_, _| Ok(vec![read(cluster, &[attribute])]))
 }
 
 /// `tuya.tz.power_on_behavior_1`: `power_on_behavior` / `power_outage_memory` (genOnOff
@@ -106,9 +101,8 @@ pub(in crate::devices::vendors::tuya) fn tz_lookup(
 pub fn tz_power_on_behavior_1() -> ToZigbee {
     let behavior = table(&[("off", 0), ("on", 1), ("previous", 2)]);
     let memory = table(&[("off", 0), ("on", 1), ("restore", 2)]);
-    ToZigbee {
-        keys: vec!["power_on_behavior".into(), "power_outage_memory".into()],
-        set: Some(SetImpl::Native(Arc::new(move |key, value, _| {
+    ToZigbee::new(["power_on_behavior", "power_outage_memory"])
+        .on_set(move |key, value, _| {
             let values = if key == "power_on_behavior" {
                 &behavior
             } else {
@@ -122,12 +116,8 @@ pub fn tz_power_on_behavior_1() -> ToZigbee {
                 )],
                 state: Payload::from_iter([(key.to_string(), value.clone())]),
             })
-        }))),
-        get: Some(GetImpl::Native(Arc::new(|_, _| {
-            Ok(vec![read("genOnOff", &["moesStartUpOnOff"])])
-        }))),
-        ..Default::default()
-    }
+        })
+        .on_get(|_, _| Ok(vec![read("genOnOff", &["moesStartUpOnOff"])]))
 }
 
 /// `tuya.tz.backlight_indicator_mode_1`: `backlight_mode` / `indicator_mode` (genOnOff
@@ -142,9 +132,8 @@ pub fn tz_backlight_indicator_mode() -> ToZigbee {
         ("inverted", 2),
     ]);
     let indicator = table(&[("off", 0), ("off/on", 1), ("on/off", 2), ("on", 3)]);
-    ToZigbee {
-        keys: vec!["backlight_mode".into(), "indicator_mode".into()],
-        set: Some(SetImpl::Native(Arc::new(move |key, value, _| {
+    ToZigbee::new(["backlight_mode", "indicator_mode"])
+        .on_set(move |key, value, _| {
             let values = if key == "backlight_mode" {
                 &backlight
             } else {
@@ -158,12 +147,8 @@ pub fn tz_backlight_indicator_mode() -> ToZigbee {
                 )],
                 state: Payload::from_iter([(key.to_string(), value.clone())]),
             })
-        }))),
-        get: Some(GetImpl::Native(Arc::new(|_, _| {
-            Ok(vec![read("genOnOff", &["tuyaBacklightMode"])])
-        }))),
-        ..Default::default()
-    }
+        })
+        .on_get(|_, _| Ok(vec![read("genOnOff", &["tuyaBacklightMode"])]))
 }
 
 /// `tuya.fz.child_lock`: genOnOff attribute 0x8000.
@@ -189,23 +174,19 @@ pub(super) fn tz_child_lock() -> ToZigbee {
         ("lock".to_string(), json!(true)),
         ("unlock".to_string(), json!(false)),
     ];
-    ToZigbee {
-        keys: vec!["child_lock".into()],
-        set: Some(SetImpl::Native(Arc::new(move |_, value, _| {
-            Ok(SetResult {
-                actions: vec![Action::Zcl(ZclAction::write(
-                    "genOnOff",
-                    vec![(
-                        "32768".into(),
-                        Some(dt::BOOL),
-                        get_from_lookup(value, &values)?.clone(),
-                    )],
-                ))],
-                state: Payload::new(),
-            })
-        }))),
-        ..Default::default()
-    }
+    ToZigbee::new(["child_lock"]).on_set(move |_, value, _| {
+        Ok(SetResult {
+            actions: vec![Action::Zcl(ZclAction::write(
+                "genOnOff",
+                vec![(
+                    "32768".into(),
+                    Some(dt::BOOL),
+                    get_from_lookup(value, &values)?.clone(),
+                )],
+            ))],
+            state: Payload::new(),
+        })
+    })
 }
 
 /// `tuya.fz.on_off_countdown` (`onTime`) and the `offWaitTime` variant.
@@ -227,19 +208,14 @@ pub(super) fn fz_countdown(attribute: &'static str) -> FromZigbee {
 /// `tuya.tz.on_off_countdown`: `state` (on / off / toggle, which cancels a countdown) and
 /// `countdown` (`onWithTimedOff`), one call for both keys.
 pub(super) fn tz_on_off_countdown() -> ToZigbee {
-    ToZigbee {
-        keys: vec!["state".into(), "countdown".into()],
-        set: Some(SetImpl::Native(Arc::new(|_, _, set| {
-            on_off_countdown_set(set)
-        }))),
-        get: Some(GetImpl::Native(Arc::new(|key, _| {
+    ToZigbee::new(["state", "countdown"])
+        .on_set(|_, _, set| on_off_countdown_set(set))
+        .on_get(|key, _| {
             Ok(vec![read(
                 "genOnOff",
                 &[if key == "state" { "onOff" } else { "onTime" }],
             )])
-        }))),
-        ..Default::default()
-    }
+        })
 }
 
 fn on_off_countdown_set(set: &SetMeta) -> Result<SetResult> {
@@ -377,20 +353,16 @@ pub fn fz_relay_din_led_indicator() -> FromZigbee {
 /// `tuya.tz.relay_din_led_indicator` (set only): genOnOff 0x8001 as enum8, lower case.
 pub fn tz_relay_din_led_indicator() -> ToZigbee {
     let values = table(&[("off", 0), ("on_off", 1), ("off_on", 2)]);
-    ToZigbee {
-        keys: vec!["indicator_mode".into()],
-        set: Some(SetImpl::Native(Arc::new(move |key, value, _| {
-            let s = assert_string(value, Some(key))?;
-            let s = s.to_lowercase();
-            let code = get_from_lookup(&json!(s), &values)?.clone();
-            Ok(SetResult {
-                actions: vec![Action::Zcl(ZclAction::write(
-                    "genOnOff",
-                    vec![("32769".into(), Some(0x30), code)],
-                ))],
-                state: Payload::from_iter([(key.to_string(), json!(s))]),
-            })
-        }))),
-        ..Default::default()
-    }
+    ToZigbee::new(["indicator_mode"]).on_set(move |key, value, _| {
+        let s = assert_string(value, Some(key))?;
+        let s = s.to_lowercase();
+        let code = get_from_lookup(&json!(s), &values)?.clone();
+        Ok(SetResult {
+            actions: vec![Action::Zcl(ZclAction::write(
+                "genOnOff",
+                vec![("32769".into(), Some(0x30), code)],
+            ))],
+            state: Payload::from_iter([(key.to_string(), json!(s))]),
+        })
+    })
 }

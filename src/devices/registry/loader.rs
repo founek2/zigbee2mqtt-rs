@@ -76,10 +76,7 @@ fn load_script(
         }
         ScriptRef::File(path) => {
             let path = Path::new(path.as_ref());
-            let imports = match root {
-                Some(root) => script::Imports::file(root, path),
-                None => script::Imports::of_file(path),
-            };
+            let imports = script::Imports::file(root, path);
             script::load_file(engine, collector, path, imports)
         }
     }

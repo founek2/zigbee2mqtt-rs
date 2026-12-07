@@ -21,10 +21,10 @@ use parking_lot::Mutex;
 use rhai::{Dynamic, Engine, EvalAltResult, Module, ModuleResolver, Position, Scope, Shared};
 use serde::{Deserialize, Serialize};
 
-use super::{Collector, RhaiResult};
+use super::{Collector, RhaiResult, native};
+use crate::devices::registry::{bundled, file_stamp};
 
 type SharedModule = Shared<Module>;
-use crate::devices::registry::{bundled, file_stamp};
 
 /// Where the `import`s of a script are looked up: its vendor's `base/` folder.
 #[derive(Clone, Debug, Default)]
@@ -49,23 +49,18 @@ impl Imports {
         }
     }
 
-    /// The script `path` of the definition directory `root`. A script directly in `root` has no
-    /// vendor.
-    pub fn file(root: &Path, path: &Path) -> Self {
+    /// The script file `path` of the definition directory `root` (a script directly in `root`
+    /// has no vendor); without a directory, a single file whose folder is the vendor's.
+    pub fn file(root: Option<&Path>, path: &Path) -> Self {
+        let Some(root) = root.or_else(|| path.parent().and_then(Path::parent)) else {
+            return Self::none();
+        };
         let mut parts = path.strip_prefix(root).unwrap_or(path).components();
         let vendor = parts.next().filter(|_| parts.next().is_some());
         let vendor = vendor.map(|v| v.as_os_str().to_string_lossy().into_owned());
         Self {
             dir: vendor.as_ref().map(|v| root.join(v).join("base")),
             vendor,
-        }
-    }
-
-    /// A single script file: its folder is the vendor's.
-    pub fn of_file(path: &Path) -> Self {
-        match path.parent().and_then(Path::parent) {
-            Some(root) => Self::file(root, path),
-            None => Self::none(),
         }
     }
 }
@@ -93,17 +88,22 @@ impl ImportStamp {
     }
 }
 
-/// What a script imported (directly or through base modules).
+/// What a script imported (directly or through base modules); cached per base module: the
+/// module first, then everything it imported.
 #[derive(Default)]
 pub(super) struct Imported {
     pub(super) modules: Vec<SharedModule>,
     pub(super) files: Vec<ImportStamp>,
+    /// A base module calls native converters (see `native::calls_native`).
+    pub(super) calls_native: bool,
 }
 
-/// A base module and everything it imported (for scripts that find it cached).
-struct Resolved {
-    modules: Vec<SharedModule>,
-    files: Vec<ImportStamp>,
+impl Imported {
+    fn extend(&mut self, other: &Self) {
+        self.modules.extend(other.modules.iter().cloned());
+        self.files.extend(other.files.iter().cloned());
+        self.calls_native |= other.calls_native;
+    }
 }
 
 struct Loading {
@@ -195,7 +195,7 @@ fn error(message: String, pos: Position) -> Box<EvalAltResult> {
 pub(super) struct BaseResolver {
     collector: Collector,
     /// `bundled:<vendor>/base/<name>.rhai` or the file path -> the evaluated module
-    cache: Mutex<HashMap<String, Arc<Resolved>>>,
+    cache: Mutex<HashMap<String, Arc<Imported>>>,
 }
 
 impl BaseResolver {
@@ -255,6 +255,44 @@ impl BaseResolver {
         }
         Ok(Shared::new(module?))
     }
+
+    /// Evaluates base module `key` (not cached yet): the module and what it imported in turn,
+    /// kept apart from what the importing script imported so far.
+    fn evaluate_nested(
+        &self,
+        engine: &Engine,
+        key: &str,
+        label: &str,
+        text: &str,
+        pos: Position,
+    ) -> RhaiResult<Imported> {
+        let entered = with_loading(|l| {
+            let cycle = l.stack.iter().any(|k| k == key);
+            l.stack.push(key.to_string());
+            (cycle, l.stack.join(" -> "), std::mem::take(&mut l.imported))
+        });
+        let Some((cycle, stack, outer)) = entered else {
+            return Err(error(
+                format!("import \"{label}\": not loading a script"),
+                pos,
+            ));
+        };
+        let module = if cycle {
+            Err(error(format!("import cycle: {stack}"), pos))
+        } else {
+            self.evaluate(engine, label, text)
+        };
+        let nested = with_loading(|l| {
+            l.stack.pop();
+            std::mem::replace(&mut l.imported, outer)
+        })
+        .unwrap_or_default();
+        Ok(Imported {
+            modules: std::iter::once(module?).chain(nested.modules).collect(),
+            files: nested.files,
+            calls_native: native::calls_native(text) || nested.calls_native,
+        })
+    }
 }
 
 impl ModuleResolver for BaseResolver {
@@ -292,50 +330,15 @@ impl ModuleResolver for BaseResolver {
         let resolved = match cached {
             Some(r) => r,
             None => {
-                let cycle = with_loading(|l| {
-                    let cycle = l.stack.contains(&key);
-                    l.stack.push(key.clone());
-                    (
-                        cycle,
-                        l.stack.clone(),
-                        l.imported.modules.len(),
-                        l.imported.files.len(),
-                    )
-                });
-                let (cycle, stack, modules_before, files_before) = cycle.unwrap_or_default();
-                if cycle {
-                    with_loading(|l| l.stack.pop());
-                    return Err(error(format!("import cycle: {}", stack.join(" -> ")), pos));
-                }
-                let module = self.evaluate(engine, &label, &text);
-                // what the module itself imported
-                let nested = with_loading(|l| {
-                    l.stack.pop();
-                    let modules = l
-                        .imported
-                        .modules
-                        .split_off(modules_before.min(l.imported.modules.len()));
-                    let files = l
-                        .imported
-                        .files
-                        .split_off(files_before.min(l.imported.files.len()));
-                    (modules, files)
-                });
-                let (nested_modules, nested_files) = nested.unwrap_or_default();
-                let module = module?;
-                files.extend(nested_files);
-                let resolved = Arc::new(Resolved {
-                    modules: std::iter::once(module).chain(nested_modules).collect(),
-                    files,
-                });
+                let mut resolved = self.evaluate_nested(engine, &key, &label, &text, pos)?;
+                files.append(&mut resolved.files);
+                resolved.files = files;
+                let resolved = Arc::new(resolved);
                 self.cache.lock().insert(key, resolved.clone());
                 resolved
             }
         };
-        with_loading(|l| {
-            l.imported.modules.extend(resolved.modules.iter().cloned());
-            l.imported.files.extend(resolved.files.iter().cloned());
-        });
+        with_loading(|l| l.imported.extend(&resolved));
         Ok(resolved.modules[0].clone())
     }
 }
@@ -357,13 +360,17 @@ mod tests {
 
     #[test]
     fn vendor_of_scripts() {
-        let i = Imports::file(Path::new("/d"), Path::new("/d/tuya/sub/x.rhai"));
+        let i = Imports::file(Some(Path::new("/d")), Path::new("/d/tuya/sub/x.rhai"));
         assert_eq!(i.vendor.as_deref(), Some("tuya"));
         assert_eq!(i.dir.as_deref(), Some(Path::new("/d/tuya/base")));
         assert_eq!(
-            Imports::file(Path::new("/d"), Path::new("/d/x.rhai")).vendor,
+            Imports::file(Some(Path::new("/d")), Path::new("/d/x.rhai")).vendor,
             None
         );
+        // a single file: its folder is the vendor's
+        let i = Imports::file(None, Path::new("/d/tuya/x.rhai"));
+        assert_eq!(i.vendor.as_deref(), Some("tuya"));
+        assert_eq!(i.dir.as_deref(), Some(Path::new("/d/tuya/base")));
         assert_eq!(
             Imports::bundled("tuya/x.rhai").vendor.as_deref(),
             Some("tuya")

@@ -403,6 +403,9 @@ pub struct DynamicExposes {
 pub struct ScriptFn {
     pub ptr: rhai::FnPtr,
     pub ast: Arc<rhai::AST>,
+    /// The script (or a base module it imports) calls native converters (`fz::x().convert(..)`):
+    /// only then does a call need the converter's context.
+    pub calls_native: bool,
 }
 
 #[derive(Clone)]
@@ -530,6 +533,13 @@ impl ToZigbee {
     #[must_use]
     pub fn with_options(mut self, options: Vec<Expose>) -> Self {
         self.options = options;
+        self
+    }
+
+    /// herdsman `endpoints`: only keys addressed to these endpoint names (`None`: any).
+    #[must_use]
+    pub fn with_endpoints(mut self, endpoints: Option<Vec<String>>) -> Self {
+        self.endpoints = endpoints;
         self
     }
 }

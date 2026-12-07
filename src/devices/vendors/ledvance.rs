@@ -1,15 +1,13 @@
 //! `ledvanceLight()` (lib/ledvance.ts, also OSRAM and Sylvania): `m.light` with the OSRAM
 //! cluster and `ledvance_commands` (`set_transition`, `remember_state`).
 
-use std::sync::Arc;
-
 use anyhow::Result;
 use serde_json::Value as Json;
 
 use crate::devices::light::{LightArgs, light};
 use crate::devices::utils::assert_number;
 use crate::devices::{
-    Action, CustomCluster, Extend, Payload, SetImpl, SetResult, ToZigbee, ZclAction, number_json,
+    Action, CustomCluster, Extend, Payload, SetResult, ToZigbee, ZclAction, number_json,
 };
 use crate::protocol::zcl::dt;
 
@@ -58,8 +56,8 @@ fn osram_command(id: u8) -> Action {
 
 /// `ledvanceTz.ledvance_commands` (publishes no state)
 pub fn tz_ledvance_commands() -> ToZigbee {
-    ToZigbee {
-        keys: [
+    ToZigbee::new(
+        [
             "set_transition",
             "remember_state",
             "osram_set_transition",
@@ -67,14 +65,13 @@ pub fn tz_ledvance_commands() -> ToZigbee {
         ]
         .map(String::from)
         .to_vec(),
-        set: Some(SetImpl::Native(Arc::new(|key, value, _| {
-            Ok(SetResult {
-                actions: ledvance_set(key, value)?,
-                state: Payload::new(),
-            })
-        }))),
-        ..Default::default()
-    }
+    )
+    .on_set(|key, value, _| {
+        Ok(SetResult {
+            actions: ledvance_set(key, value)?,
+            state: Payload::new(),
+        })
+    })
 }
 
 /// `ledvanceLight(args)`: `args` as passed to `m.light` (with the LEDVANCE defaults applied).

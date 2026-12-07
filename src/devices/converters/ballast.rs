@@ -6,7 +6,7 @@ use serde_json::{Value as Json, json};
 
 use super::{fz, read, write};
 use crate::devices::utils::to_camel_case;
-use crate::devices::{Action, FromZigbee, GetImpl, Payload, REPORT, SetImpl, SetResult, ToZigbee};
+use crate::devices::{Action, FromZigbee, Payload, REPORT, SetResult, ToZigbee};
 
 /// Attributes published as they are: (attribute, property).
 const PLAIN: [(&str, &str); 11] = [
@@ -59,8 +59,8 @@ pub fn fz_lighting_ballast_configuration() -> FromZigbee {
 /// `tz.ballast_config`: `ballast_config` writes each attribute of the object on its own; the
 /// get reads every attribute on its own, failures ignored.
 pub fn tz_ballast_config() -> ToZigbee {
-    ToZigbee {
-        keys: [
+    ToZigbee::new(
+        [
             "ballast_config",
             "ballast_minimum_level",
             "ballast_maximum_level",
@@ -68,50 +68,49 @@ pub fn tz_ballast_config() -> ToZigbee {
         ]
         .map(String::from)
         .to_vec(),
-        set: Some(SetImpl::Native(Arc::new(|key, value, _| {
-            let actions = match key {
-                // `Object.entries(utils.toCamelCase(value))`
-                "ballast_config" => value
-                    .as_object()
-                    .into_iter()
-                    .flatten()
-                    .map(|(k, v)| write("lightingBallastCfg", &to_camel_case(k), v.clone()))
-                    .collect(),
-                "ballast_minimum_level" => {
-                    vec![write("lightingBallastCfg", "minLevel", value.clone())]
-                }
-                "ballast_maximum_level" => {
-                    vec![write("lightingBallastCfg", "maxLevel", value.clone())]
-                }
-                _ => vec![write("lightingBallastCfg", "powerOnLevel", value.clone())],
-            };
-            Ok(SetResult {
-                actions,
-                state: Payload::from_iter([(key.to_string(), value.clone())]),
-            })
-        }))),
-        get: Some(GetImpl::Native(Arc::new(|_, _| {
-            let attributes = [
-                "ballastStatus",
-                "minLevel",
-                "maxLevel",
-                "powerOnLevel",
-                "powerOnFadeTime",
-                "intrinsicBallastFactor",
-                "ballastFactorAdjustment",
-                "lampQuantity",
-                "lampType",
-                "lampManufacturer",
-                "lampRatedHours",
-                "lampBurnHours",
-                "lampAlarmMode",
-                "lampBurnHoursTripPoint",
-            ];
-            Ok(attributes
-                .iter()
-                .map(|a| Action::Optional(Box::new(read("lightingBallastCfg", &[a]))))
-                .collect())
-        }))),
-        ..Default::default()
-    }
+    )
+    .on_set(|key, value, _| {
+        let actions = match key {
+            // `Object.entries(utils.toCamelCase(value))`
+            "ballast_config" => value
+                .as_object()
+                .into_iter()
+                .flatten()
+                .map(|(k, v)| write("lightingBallastCfg", &to_camel_case(k), v.clone()))
+                .collect(),
+            "ballast_minimum_level" => {
+                vec![write("lightingBallastCfg", "minLevel", value.clone())]
+            }
+            "ballast_maximum_level" => {
+                vec![write("lightingBallastCfg", "maxLevel", value.clone())]
+            }
+            _ => vec![write("lightingBallastCfg", "powerOnLevel", value.clone())],
+        };
+        Ok(SetResult {
+            actions,
+            state: Payload::from_iter([(key.to_string(), value.clone())]),
+        })
+    })
+    .on_get(|_, _| {
+        let attributes = [
+            "ballastStatus",
+            "minLevel",
+            "maxLevel",
+            "powerOnLevel",
+            "powerOnFadeTime",
+            "intrinsicBallastFactor",
+            "ballastFactorAdjustment",
+            "lampQuantity",
+            "lampType",
+            "lampManufacturer",
+            "lampRatedHours",
+            "lampBurnHours",
+            "lampAlarmMode",
+            "lampBurnHoursTripPoint",
+        ];
+        Ok(attributes
+            .iter()
+            .map(|a| Action::Optional(Box::new(read("lightingBallastCfg", &[a]))))
+            .collect())
+    })
 }

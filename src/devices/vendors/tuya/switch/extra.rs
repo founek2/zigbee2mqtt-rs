@@ -1,15 +1,13 @@
 //! The less common `tuyaOnOff` options: `powerOnBehavior3`, `switchTypeCurtain`,
 //! `backlightModeLowMediumHigh`, `indicatorModeNoneRelayPos` and `switchMode`.
 
-use std::sync::Arc;
-
 use super::converters::{fz_lookup, tz_backlight_indicator_mode, tz_lookup};
 use super::{Feature, OnOffOptions, Parts, enum_config};
 use crate::devices::converters::write;
 use crate::devices::exposes::access;
 use crate::devices::extends::{AttributeArgs, enum_lookup};
 use crate::devices::utils::{get_from_lookup, table};
-use crate::devices::{Extend, Payload, SetImpl, SetResult, ToZigbee};
+use crate::devices::{Extend, Payload, SetResult, ToZigbee};
 
 pub(super) fn add(p: &mut Parts, ext: Extend) {
     p.exposes.push((Feature::On, ext.exposes));
@@ -121,25 +119,21 @@ pub(super) fn backlight_low_medium_high(p: &mut Parts) {
 fn tz_backlight_indicator_none_relay_pos() -> ToZigbee {
     let backlight = table(&[("off", 0), ("on", 1)]);
     let indicator = table(&[("none", 0), ("relay", 1), ("pos", 2)]);
-    ToZigbee {
-        keys: vec!["backlight_mode".into(), "indicator_mode".into()],
-        set: Some(SetImpl::Native(Arc::new(move |key, value, _| {
-            let (values, attribute) = if key == "backlight_mode" {
-                (&backlight, "tuyaBacklightSwitch")
-            } else {
-                (&indicator, "tuyaBacklightMode")
-            };
-            Ok(SetResult {
-                actions: vec![write(
-                    "genOnOff",
-                    attribute,
-                    get_from_lookup(value, values)?.clone(),
-                )],
-                state: Payload::from_iter([(key.to_string(), value.clone())]),
-            })
-        }))),
-        ..Default::default()
-    }
+    ToZigbee::new(["backlight_mode", "indicator_mode"]).on_set(move |key, value, _| {
+        let (values, attribute) = if key == "backlight_mode" {
+            (&backlight, "tuyaBacklightSwitch")
+        } else {
+            (&indicator, "tuyaBacklightMode")
+        };
+        Ok(SetResult {
+            actions: vec![write(
+                "genOnOff",
+                attribute,
+                get_from_lookup(value, values)?.clone(),
+            )],
+            state: Payload::from_iter([(key.to_string(), value.clone())]),
+        })
+    })
 }
 
 /// `indicatorModeNoneRelayPos`

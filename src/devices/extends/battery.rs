@@ -8,7 +8,7 @@ use crate::devices::REPORT;
 use crate::devices::converters::{fz, num, read};
 use crate::devices::exposes::{Expose, access};
 use crate::devices::extends::{ReportingConfig, setup_reporting};
-use crate::devices::{Action, Extend, Fields, GetImpl, Payload, PayloadExt, ToZigbee, number_json};
+use crate::devices::{Action, Extend, Fields, Payload, PayloadExt, ToZigbee, number_json};
 
 #[derive(Clone, Debug)]
 pub struct BatteryArgs {
@@ -112,18 +112,12 @@ pub fn battery(args: BatteryArgs) -> Extend {
             Some(p)
         }),
     )];
-    let to_zigbee = vec![ToZigbee {
-        endpoints: None,
-        keys: vec!["battery".into(), "voltage".into()],
-        options: vec![],
-        set: None,
-        get: Some(GetImpl::Native(Arc::new(|_, _| {
-            Ok(vec![
-                read("genPowerCfg", &["batteryPercentageRemaining"]),
-                read("genPowerCfg", &["batteryVoltage"]),
-            ])
-        }))),
-    }];
+    let to_zigbee = vec![ToZigbee::new(["battery", "voltage"]).on_get(|_, _| {
+        Ok(vec![
+            read("genPowerCfg", &["batteryPercentageRemaining"]),
+            read("genPowerCfg", &["batteryVoltage"]),
+        ])
+    })];
     let mut configure = vec![];
     // herdsman `setupConfigureForReporting`: with `config: false` the (gettable) attribute is
     // only read

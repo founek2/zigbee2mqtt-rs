@@ -462,7 +462,9 @@ Script fromZigbee: herdsman `convert: (model, msg, publish, options, meta) => {.
   `tz::x().convert_set(key, value, meta)` (`#{ actions, state }`, return it or add to it) and
   `tz::x().convert_get(key, meta)` (actions). Changes the script made to `msg.data` reach the native
   converter (`msg.data.measuredValue *= 10` in `devices/tuya/ts0201.rhai`). Only inside a
-  converter of the same direction, and only on native converters.
+  converter of the same direction, and only on native converters. Write the call out by name
+  (`.convert(`, `convert_set(`): the loader looks for it in the script's and base modules' text to
+  give the converter its context, and a call through `Fn("convert")` isn't found.
 * `utils.getFromLookup(value, {..})` → `get_from_lookup(value, #{ off: 0, on: 1 })` (the key as
   given, lower or upper case; else herdsman's `Key 'x' not found in: [..]`). A Rhai map lists its
   keys sorted in that error: when herdsman's string keys aren't in alphabetical order, pass

@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use anyhow::Result;
 use serde_json::{Value as Json, json};
 
 use crate::devices::REPORT;
@@ -10,8 +11,7 @@ use crate::devices::exposes::{Expose, access};
 use crate::devices::extends::ReportingConfig;
 use crate::devices::utils::get_from_lookup;
 use crate::devices::{
-    Action, Extend, FromZigbee, GetImpl, Payload, SetImpl, SetResult, ToZigbee, ZclAction,
-    number_json,
+    Action, Extend, FromZigbee, Payload, SetMeta, SetResult, ToZigbee, ZclAction, number_json,
 };
 use crate::js;
 
@@ -144,10 +144,19 @@ impl AttributeArgs {
         .collect()
     }
 
-    fn get(&self) -> Option<GetImpl> {
-        let read = self.read();
-        (self.access & access::GET != 0)
-            .then(|| GetImpl::Native(Arc::new(move |_, _| Ok(vec![read.clone()]))))
+    /// The converter of the attribute: `set` when the access allows it, and the read.
+    fn to_zigbee(
+        &self,
+        set: impl Fn(&str, &Json, &SetMeta) -> Result<SetResult> + Send + Sync + 'static,
+    ) -> Vec<ToZigbee> {
+        let mut tz = ToZigbee::new([&self.name]);
+        if self.access & access::SET != 0 {
+            tz = tz.on_set(set);
+        }
+        if self.access & access::GET != 0 {
+            tz = tz.get_actions(vec![self.read()]);
+        }
+        vec![tz]
     }
 }
 
@@ -206,30 +215,23 @@ pub fn numeric(a: AttributeArgs, n: NumericArgs) -> Extend {
             Some(Payload::from_iter([(name.clone(), number_json(v))]))
         }),
     )];
-    let set = (a.access & access::SET != 0).then(|| {
-        let a = a.clone();
-        SetImpl::Native(Arc::new(move |key, value, _| {
-            let v = value
-                .as_f64()
-                .ok_or_else(|| anyhow::anyhow!("'{key}' must be a number, got {value}"))?;
-            let mut payload = match scale {
-                Some(Scale::Factor(s)) => (v * s).round(),
-                Some(Scale::From(_)) | None => v,
-            };
-            if let Some(p) = precision {
-                payload = crate::devices::precision_round(payload, p);
-            }
-            Ok(SetResult {
-                actions: vec![a.write(number_json(payload))],
-                state: Payload::from_iter([(key.to_string(), value.clone())]),
-            })
-        })) as SetImpl
+    let w = a.clone();
+    let to_zigbee = a.to_zigbee(move |key, value, _| {
+        let v = value
+            .as_f64()
+            .ok_or_else(|| anyhow::anyhow!("'{key}' must be a number, got {value}"))?;
+        let mut payload = match scale {
+            Some(Scale::Factor(s)) => (v * s).round(),
+            Some(Scale::From(_)) | None => v,
+        };
+        if let Some(p) = precision {
+            payload = crate::devices::precision_round(payload, p);
+        }
+        Ok(SetResult {
+            actions: vec![w.write(number_json(payload))],
+            state: Payload::from_iter([(key.to_string(), value.clone())]),
+        })
     });
-    let to_zigbee = vec![ToZigbee {
-        set,
-        get: a.get(),
-        ..ToZigbee::new([&a.name])
-    }];
     a.finish(e, from_zigbee, to_zigbee)
 }
 
@@ -257,25 +259,18 @@ pub fn binary(a: AttributeArgs, value_on: (Json, Json), value_off: (Json, Json))
             Some(Payload::from_iter([(name.clone(), state)]))
         }),
     )];
-    let set = (a.access & access::SET != 0).then(|| {
-        let a = a.clone();
-        SetImpl::Native(Arc::new(move |key, value, _| {
-            let payload = if js::strict_eq(value, &value_on.0) {
-                value_on.1.clone()
-            } else {
-                value_off.1.clone()
-            };
-            Ok(SetResult {
-                actions: vec![a.write(payload)],
-                state: Payload::from_iter([(key.to_string(), value.clone())]),
-            })
-        })) as SetImpl
+    let w = a.clone();
+    let to_zigbee = a.to_zigbee(move |key, value, _| {
+        let payload = if js::strict_eq(value, &value_on.0) {
+            value_on.1.clone()
+        } else {
+            value_off.1.clone()
+        };
+        Ok(SetResult {
+            actions: vec![w.write(payload)],
+            state: Payload::from_iter([(key.to_string(), value.clone())]),
+        })
     });
-    let to_zigbee = vec![ToZigbee {
-        set,
-        get: a.get(),
-        ..ToZigbee::new([&a.name])
-    }];
     a.finish(e, from_zigbee, to_zigbee)
 }
 
@@ -299,20 +294,13 @@ pub fn enum_lookup(a: AttributeArgs, lookup_table: Vec<(String, Json)>) -> Exten
             }
         }),
     )];
-    let set = (a.access & access::SET != 0).then(|| {
-        let a = a.clone();
-        SetImpl::Native(Arc::new(move |key, value, _| {
-            let payload = get_from_lookup(value, &lookup_table)?.clone();
-            Ok(SetResult {
-                actions: vec![a.write(payload)],
-                state: Payload::from_iter([(key.to_string(), value.clone())]),
-            })
-        })) as SetImpl
+    let w = a.clone();
+    let to_zigbee = a.to_zigbee(move |key, value, _| {
+        let payload = get_from_lookup(value, &lookup_table)?.clone();
+        Ok(SetResult {
+            actions: vec![w.write(payload)],
+            state: Payload::from_iter([(key.to_string(), value.clone())]),
+        })
     });
-    let to_zigbee = vec![ToZigbee {
-        set,
-        get: a.get(),
-        ..ToZigbee::new([&a.name])
-    }];
     a.finish(e, from_zigbee, to_zigbee)
 }

@@ -79,10 +79,17 @@ fn msg_dyn(msg: &ZclMessage, meta: &Meta) -> Dynamic {
     }))
 }
 
-fn call(engine: &Engine, f: &ScriptFn, args: Vec<Dynamic>) -> Result<Dynamic> {
-    f.ptr
-        .call::<Dynamic>(engine, &f.ast, args)
-        .map_err(|e| anyhow!("{e}"))
+/// Calls `f`; `context` is built only when the script calls native converters.
+fn call(
+    engine: &Engine,
+    f: &ScriptFn,
+    args: Vec<Dynamic>,
+    context: impl FnOnce() -> Context,
+) -> Result<Dynamic> {
+    native::within(f.calls_native.then(context), || {
+        f.ptr.call::<Dynamic>(engine, &f.ast, args)
+    })
+    .map_err(|e| anyhow!("{e}"))
 }
 
 pub fn call_fz(
@@ -92,7 +99,7 @@ pub fn call_fz(
     meta: &Meta,
 ) -> Result<Option<Payload>> {
     let args = vec![msg_dyn(msg, meta), meta_dyn(meta)];
-    let out = native::within(Context::of_message(msg, meta), || call(engine, f, args))?;
+    let out = call(engine, f, args, || Context::of_message(msg, meta))?;
     if out.is_unit() {
         return Ok(None);
     }
@@ -128,7 +135,7 @@ pub fn call_set(
         to_dyn(value),
         set_meta_dyn(set),
     ];
-    let out = native::within(Context::of_set(set), || call(engine, f, args))?;
+    let out = call(engine, f, args, || Context::of_set(set))?;
     if let Some(map) = out.clone().try_cast::<Map>() {
         let state = match map.get("state").map(to_json) {
             Some(Json::Object(s)) => s,
@@ -147,9 +154,7 @@ pub fn call_set(
 
 pub fn call_get(engine: &Engine, f: &ScriptFn, key: &str, set: &SetMeta) -> Result<Vec<Action>> {
     let args = vec![ImmutableString::from(key).into(), set_meta_dyn(set)];
-    actions(native::within(Context::of_set(set), || {
-        call(engine, f, args)
-    })?)
+    actions(call(engine, f, args, || Context::of_set(set))?)
 }
 
 /// A script responder: `|msg, meta|` returning an action, actions or `()`.
@@ -160,7 +165,5 @@ pub fn call_respond(
     meta: &Meta,
 ) -> Result<Vec<Action>> {
     let args = vec![msg_dyn(msg, meta), meta_dyn(meta)];
-    actions(native::within(Context::of_message(msg, meta), || {
-        call(engine, f, args)
-    })?)
+    actions(call(engine, f, args, || Context::of_message(msg, meta))?)
 }

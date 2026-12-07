@@ -12,7 +12,7 @@ use serde_json::json;
 use crate::devices::exposes::{Expose, access};
 use crate::devices::extends::expose_endpoints;
 use crate::devices::light::{LightArgs, light};
-use crate::devices::{Action, Extend, GetImpl, Meta, SetImpl, ZclAction};
+use crate::devices::{Action, Extend, Meta, ZclAction};
 use crate::protocol::zcl::{CustomCluster, dt};
 
 /// `Zcl.ManufacturerCode.SIGNIFY_NETHERLANDS_B_V`
@@ -157,15 +157,11 @@ pub fn philips_light(args: &LightArgs, hue_effect: bool, gradient: bool) -> Exte
     let inner: light::Inner = standard
         .iter()
         .map(|t| {
-            let set = match &t.set {
-                Some(SetImpl::Native(f)) => Some(f.clone()),
-                _ => None,
-            };
-            let get = match &t.get {
-                Some(GetImpl::Native(f)) => Some(GetImpl::Native(f.clone())),
-                _ => None,
-            };
-            (t.keys.clone(), set, get)
+            (
+                t.keys.clone(),
+                t.native_set().cloned(),
+                t.native_get().cloned(),
+            )
         })
         .collect();
     ext.to_zigbee = vec![

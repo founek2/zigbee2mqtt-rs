@@ -16,8 +16,8 @@ use crate::devices::utils::assert_number;
 use crate::devices::utils::to_number;
 use crate::devices::utils::{get_from_lookup, table};
 use crate::devices::{
-    Action, CustomCluster, Extend, FromZigbee, GetImpl, Payload, REPORT, SetImpl, SetResult,
-    ToZigbee, ZclAction, number_json,
+    Action, CustomCluster, Extend, FromZigbee, Payload, REPORT, SetResult, ToZigbee, ZclAction,
+    number_json,
 };
 use crate::protocol::zcl::dt;
 
@@ -125,9 +125,8 @@ fn fz_min_brightness_attribute() -> FromZigbee {
 
 /// `tuya.tz.min_brightness_attribute`: `<min hex>ff` written to genLevelCtrl `0xfc00`.
 fn tz_min_brightness_attribute() -> ToZigbee {
-    ToZigbee {
-        keys: vec!["min_brightness".into()],
-        set: Some(SetImpl::Native(Arc::new(|key, value, _| {
+    ToZigbee::new(["min_brightness"])
+        .on_set(|key, value, _| {
             let n = number(value, key)?;
             let min_max = i64::from_str_radix(&format!("{n:x}ff"), 16)?;
             Ok(SetResult {
@@ -140,12 +139,8 @@ fn tz_min_brightness_attribute() -> ToZigbee {
                 )],
                 state: Payload::from_iter([("min_brightness".to_string(), json!(n))]),
             })
-        }))),
-        get: Some(GetImpl::Native(Arc::new(|_, _| {
-            Ok(vec![read("genLevelCtrl", &["64512"])])
-        }))),
-        ..Default::default()
-    }
+        })
+        .on_get(|_, _| Ok(vec![read("genLevelCtrl", &["64512"])]))
 }
 
 /// `tuya.tz.min_brightness_command` (`tuyaSetMinimumBrightness`, 0xe0); set only.
@@ -154,21 +149,17 @@ fn tz_min_brightness_attribute() -> ToZigbee {
     reason = "the uint16 `minimum` parameter, saturating like the ZCL encoder"
 )]
 fn tz_min_brightness_command() -> ToZigbee {
-    ToZigbee {
-        keys: vec!["min_brightness".into()],
-        set: Some(SetImpl::Native(Arc::new(|key, value, _| {
-            let v = assert_number(value, Some(key))?;
-            Ok(SetResult {
-                actions: vec![command(
-                    "lightingColorCtrl",
-                    0xe0,
-                    (v as u16).to_le_bytes().to_vec(),
-                )],
-                state: Payload::from_iter([("min_brightness".to_string(), value.clone())]),
-            })
-        }))),
-        ..Default::default()
-    }
+    ToZigbee::new(["min_brightness"]).on_set(|key, value, _| {
+        let v = assert_number(value, Some(key))?;
+        Ok(SetResult {
+            actions: vec![command(
+                "lightingColorCtrl",
+                0xe0,
+                (v as u16).to_le_bytes().to_vec(),
+            )],
+            state: Payload::from_iter([("min_brightness".to_string(), value.clone())]),
+        })
+    })
 }
 
 fn config_exposes() -> (Expose, Expose) {

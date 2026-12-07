@@ -10,7 +10,7 @@ use serde_json::{Value as Json, json};
 
 use crate::devices::converters::fz;
 use crate::devices::exposes::{Expose, access};
-use crate::devices::{Extend, Fields, MessageType, Meta, Payload, SetImpl, SetResult, ToZigbee};
+use crate::devices::{Extend, Fields, MessageType, Meta, Payload, SetResult, ToZigbee};
 
 use crate::devices::utils::{assert_object, assert_string};
 use crate::devices::vendors::sonoff::CLUSTER;
@@ -21,27 +21,23 @@ use crate::util::local_utc_offset_secs;
 
 /// `sonoffExtend.clearConsumptionHistory()`
 pub fn clear_consumption_history() -> Extend {
-    let to_zigbee = vec![ToZigbee {
-        keys: vec!["clear_history".into()],
-        set: Some(SetImpl::Native(Arc::new(|key, value, _| {
-            let v = assert_string(value, Some(key))?;
-            let normalized = v.to_lowercase();
-            if normalized != "clear" {
-                bail!("Unsupported {key} value: '{v}', expected 'clear'");
-            }
-            Ok(SetResult {
-                // clearHistory {deviceType: 2, deviceLength: 1, eventType: 0}
-                actions: vec![command(0x0c, vec![0x02, 0x01, 0x00], false)],
-                // the cached records are stale after clearing
-                state: Payload::from_iter([
-                    ("clear_history".to_string(), json!(normalized)),
-                    ("consumption_records".to_string(), Json::Null),
-                    ("consumption_records_dst".to_string(), Json::Null),
-                ]),
-            })
-        }))),
-        ..Default::default()
-    }];
+    let to_zigbee = vec![ToZigbee::new(["clear_history"]).on_set(|key, value, _| {
+        let v = assert_string(value, Some(key))?;
+        let normalized = v.to_lowercase();
+        if normalized != "clear" {
+            bail!("Unsupported {key} value: '{v}', expected 'clear'");
+        }
+        Ok(SetResult {
+            // clearHistory {deviceType: 2, deviceLength: 1, eventType: 0}
+            actions: vec![command(0x0c, vec![0x02, 0x01, 0x00], false)],
+            // the cached records are stale after clearing
+            state: Payload::from_iter([
+                ("clear_history".to_string(), json!(normalized)),
+                ("consumption_records".to_string(), Json::Null),
+                ("consumption_records_dst".to_string(), Json::Null),
+            ]),
+        })
+    })];
     Extend {
         exposes: vec![
             Expose::enumeration("clear_history", access::SET, vec![json!("clear")])
@@ -119,13 +115,10 @@ pub fn read_consumption_record() -> Extend {
             consumption_records(body, meta)
         }),
     )];
-    let to_zigbee = vec![ToZigbee {
-        keys: vec!["read_consumption_records".into()],
-        set: Some(SetImpl::Native(Arc::new(|key, value, _| {
-            read_consumption_records_set(key, value)
-        }))),
-        ..Default::default()
-    }];
+    let to_zigbee = vec![
+        ToZigbee::new(["read_consumption_records"])
+            .on_set(|key, value, _| read_consumption_records_set(key, value)),
+    ];
     Extend {
         exposes,
         from_zigbee,

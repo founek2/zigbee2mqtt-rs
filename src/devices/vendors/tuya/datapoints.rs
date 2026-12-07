@@ -12,7 +12,7 @@ use super::value_converters::{DpValue, ValueConverter};
 use super::{CLUSTER, dp_type, tuya_command};
 use crate::devices::converters::{fz, msg_processed};
 use crate::devices::{
-    Action, Extend, Meta, Payload, PayloadExt, SetImpl, SetMeta, SetResult, ToZigbee, ZclMessage,
+    Action, Extend, Meta, Payload, PayloadExt, SetMeta, SetResult, ToZigbee, ZclMessage,
     command_types,
 };
 use crate::js;
@@ -222,13 +222,10 @@ pub fn datapoints_with(table: Vec<Datapoint>, send_command: SendCommand) -> Exte
         vec![],
         Arc::new(move |msg, meta| from_datapoints(&fz_table, msg, meta)),
     )];
-    let to_zigbee = vec![ToZigbee {
-        keys,
-        set: Some(SetImpl::Native(Arc::new(move |key, _, set| {
-            to_datapoints(&table, key, set, send_command)
-        }))),
-        ..Default::default()
-    }];
+    let to_zigbee = vec![
+        ToZigbee::new(keys)
+            .on_set(move |key, _, set| to_datapoints(&table, key, set, send_command)),
+    ];
     Extend {
         from_zigbee,
         to_zigbee,

@@ -10,6 +10,7 @@ use super::convert::{
     cast_all, endpoint_map, flag, get_array, get_str, opt_u16, strings, u16_list,
 };
 use super::imports::{self, ImportStamp, Imports, alias_imports};
+use super::native;
 use super::{Collector, DeviceExpose, ScriptExtend};
 use crate::devices::exposes::Expose;
 use crate::devices::{
@@ -65,10 +66,13 @@ pub fn load_source(
     for m in &imported.modules {
         module.fill_with(m);
     }
-    let ast = Arc::new(AST::new_from_module(module));
+    let script = Compiled {
+        ast: Arc::new(AST::new_from_module(module)),
+        calls_native: native::calls_native(text) || imported.calls_native,
+    };
     let definitions = raw
         .into_iter()
-        .map(|m| parse_definition(m, &ast).with_context(|| label.to_string()))
+        .map(|m| parse_definition(m, &script).with_context(|| label.to_string()))
         .collect::<Result<_>>()?;
     Ok(Loaded {
         definitions,
@@ -76,11 +80,18 @@ pub fn load_source(
     })
 }
 
-fn script_fn(d: Option<&Dynamic>, ast: &Arc<AST>) -> Option<ScriptFn> {
+/// What the converters of a script are called with.
+struct Compiled {
+    ast: Arc<AST>,
+    calls_native: bool,
+}
+
+fn script_fn(d: Option<&Dynamic>, script: &Compiled) -> Option<ScriptFn> {
     d.and_then(|d| d.clone().try_cast::<FnPtr>())
         .map(|ptr| ScriptFn {
             ptr,
-            ast: ast.clone(),
+            ast: script.ast.clone(),
+            calls_native: script.calls_native,
         })
 }
 
@@ -157,7 +168,7 @@ fn fingerprints(items: Array) -> Result<Vec<Fingerprint>> {
 
 /// The parts of a definition or local extend (`extend(#{..})`): exposes, device dependent
 /// exposes, options, converters, configure steps and endpoint names.
-fn parse_extend(m: &Map, ast: &Arc<AST>) -> Result<Extend> {
+fn parse_extend(m: &Map, script: &Compiled) -> Result<Extend> {
     let mut from_zigbee = vec![];
     // converters that need a responder (timers, answers) come as an extend; in `from_zigbee`
     // their converters keep that position, which decides which wins on the same cluster
@@ -190,7 +201,7 @@ fn parse_extend(m: &Map, ast: &Arc<AST>) -> Result<Extend> {
             types: message_types(&map)?,
             options: cast_all(get_array(&map, "options"), "Expose")?,
             convert: FzImpl::Script(
-                script_fn(map.get("convert"), ast)
+                script_fn(map.get("convert"), script)
                     .ok_or_else(|| anyhow!("from_zigbee: 'convert' must be a function"))?,
             ),
         });
@@ -206,7 +217,7 @@ fn parse_extend(m: &Map, ast: &Arc<AST>) -> Result<Extend> {
                 cluster: get_str(&map, "cluster")?,
                 types: message_types(&map)?,
                 respond: RespondImpl::Script(
-                    script_fn(map.get("respond"), ast)
+                    script_fn(map.get("respond"), script)
                         .ok_or_else(|| anyhow!("responders: 'respond' must be a function"))?,
                 ),
             })
@@ -230,8 +241,8 @@ fn parse_extend(m: &Map, ast: &Arc<AST>) -> Result<Extend> {
                 .map(strings)
                 .unwrap_or_default(),
             options: cast_all(get_array(&map, "options"), "Expose")?,
-            set: script_fn(map.get("convert_set"), ast).map(SetImpl::Script),
-            get: script_fn(map.get("convert_get"), ast).map(GetImpl::Script),
+            set: script_fn(map.get("convert_set"), script).map(SetImpl::Script),
+            get: script_fn(map.get("convert_get"), script).map(GetImpl::Script),
             endpoints: map.get("endpoints").map(strings),
         });
     }
@@ -345,7 +356,7 @@ fn device_exposes(items: Array) -> Result<crate::devices::NativeExposes> {
     }))
 }
 
-fn parse_definition(m: Map, ast: &Arc<AST>) -> Result<Definition> {
+fn parse_definition(m: Map, script: &Compiled) -> Result<Definition> {
     let fingerprint = fingerprints(get_array(&m, "fingerprint"))?;
     let white_label = get_array(&m, "white_label")
         .into_iter()
@@ -360,7 +371,7 @@ fn parse_definition(m: Map, ast: &Arc<AST>) -> Result<Definition> {
         })
         .collect::<Result<Vec<_>>>()?;
 
-    let parts = parse_extend(&m, ast)?;
+    let parts = parse_extend(&m, script)?;
 
     let poll = match m.get("poll") {
         None => vec![],
@@ -441,7 +452,7 @@ fn parse_definition(m: Map, ast: &Arc<AST>) -> Result<Definition> {
                 return Ok(e);
             }
             match item.try_cast::<ScriptExtend>() {
-                Some(ScriptExtend(map)) => parse_extend(&map, ast),
+                Some(ScriptExtend(map)) => parse_extend(&map, script),
                 None => bail!("extend entries must be extends (on_off(), extend(#{{..}}), ...)"),
             }
         })

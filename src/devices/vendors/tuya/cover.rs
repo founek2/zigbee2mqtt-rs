@@ -19,8 +19,8 @@ use crate::devices::extends::{
 };
 use crate::devices::utils::{assert_number, assert_string, get_from_lookup};
 use crate::devices::{
-    Action, CustomCluster, Fields, FromZigbee, GetImpl, Meta, NativeExposes, Payload, REPORT,
-    RespondImpl, Responder, SetImpl, SetResult, ToZigbee, ZclAction, number_json,
+    Action, CustomCluster, Fields, FromZigbee, Meta, NativeExposes, Payload, REPORT, RespondImpl,
+    Responder, SetResult, ToZigbee, ZclAction, number_json,
 };
 use crate::protocol::zcl::dt;
 use crate::types::OpenClose;
@@ -211,8 +211,8 @@ fn calibration_set(key: &str, value: &Json) -> Result<SetResult> {
 
 /// `tuya.tz.cover_calibration`
 pub fn tz_cover_calibration() -> ToZigbee {
-    ToZigbee {
-        keys: [
+    ToZigbee::new(
+        [
             "calibration",
             "calibration_to_open",
             "calibration_to_close",
@@ -222,57 +222,44 @@ pub fn tz_cover_calibration() -> ToZigbee {
         ]
         .map(String::from)
         .to_vec(),
-        set: Some(SetImpl::Native(Arc::new(|key, value, _| {
-            calibration_set(key, value)
-        }))),
-        get: Some(GetImpl::Native(Arc::new(|key, _| {
-            let endpoint = key.ends_with("_to_close").then_some(2);
-            let attribute = if key.starts_with("calibration_time") {
-                "moesCalibrationTime"
-            } else {
-                "tuyaCalibration"
-            };
-            Ok(vec![read_on(attribute, endpoint)])
-        }))),
-        ..Default::default()
-    }
+    )
+    .on_set(|key, value, _| calibration_set(key, value))
+    .on_get(|key, _| {
+        let endpoint = key.ends_with("_to_close").then_some(2);
+        let attribute = if key.starts_with("calibration_time") {
+            "moesCalibrationTime"
+        } else {
+            "tuyaCalibration"
+        };
+        Ok(vec![read_on(attribute, endpoint)])
+    })
 }
 
 /// `tuya.tz.cover_reversal`
 pub fn tz_cover_reversal() -> ToZigbee {
-    ToZigbee {
-        keys: vec!["motor_reversal".into()],
-        set: Some(SetImpl::Native(Arc::new(|key, value, _| {
+    ToZigbee::new(["motor_reversal"])
+        .on_set(|key, value, _| {
             let s = assert_string(value, Some(key))?.to_uppercase();
             let reversal = *get_from_lookup(&json!(s), &[("ON", 1), ("OFF", 0)])?;
             Ok(SetResult {
                 actions: vec![write("tuyaMotorReversal", json!(reversal), None)],
                 state: Payload::from_iter([("motor_reversal".to_string(), json!(s))]),
             })
-        }))),
-        get: Some(GetImpl::Native(Arc::new(|_, _| {
-            Ok(vec![read(COVER, &["tuyaMotorReversal"])])
-        }))),
-        ..Default::default()
-    }
+        })
+        .on_get(|_, _| Ok(vec![read(COVER, &["tuyaMotorReversal"])]))
 }
 
 /// `tuya.tz.moes_cover_calibration`
 pub fn tz_moes_cover_calibration() -> ToZigbee {
-    ToZigbee {
-        keys: vec!["calibration_time".into()],
-        set: Some(SetImpl::Native(Arc::new(|key, value, _| {
+    ToZigbee::new(["calibration_time"])
+        .on_set(|key, value, _| {
             let v = assert_number(value, Some(key))?;
             Ok(SetResult {
                 actions: vec![write("moesCalibrationTime", number_json(v * 10.0), None)],
                 state: Payload::from_iter([("calibration_time".to_string(), value.clone())]),
             })
-        }))),
-        get: Some(GetImpl::Native(Arc::new(|_, _| {
-            Ok(vec![read(COVER, &["moesCalibrationTime"])])
-        }))),
-        ..Default::default()
-    }
+        })
+        .on_get(|_, _| Ok(vec![read(COVER, &["moesCalibrationTime"])]))
 }
 
 // --- TS130F ---------------------------------------------------------------------------------
@@ -371,8 +358,7 @@ pub fn ts130f_correction_responder() -> Responder {
 /// `tzLocal.TS130F_cover_position_tilt`: remembers where a commanded movement of
 /// `_TZ3000_yruungrl` starts and where it goes.
 pub fn tz_ts130f_cover_position(cm: CoverMeta) -> ToZigbee {
-    let mut tz = tz_cover_position_tilt(cm);
-    tz.set = Some(SetImpl::Native(Arc::new(move |key, value, set| {
+    tz_cover_position_tilt(cm).on_set(move |key, value, set| {
         let start = set.meta.state.get_f64("position");
         if is_stale_model(set.meta.device)
             && key == "position"
@@ -391,8 +377,7 @@ pub fn tz_ts130f_cover_position(cm: CoverMeta) -> ToZigbee {
             });
         }
         cover_position_set(cm, key, value, &set.meta)
-    })));
-    tz
+    })
 }
 
 fn binary(name: &str) -> Expose {

@@ -25,6 +25,23 @@ use crate::devices::{
     Meta, Payload, SetMeta, ToZigbee, ZclMessage,
 };
 
+/// Names of the functions calling a native converter.
+const CALLS: [&str; 3] = ["convert", "convert_set", "convert_get"];
+
+/// Whether script `text` may call a native converter: `convert`, `convert_set` or `convert_get`
+/// followed by `(`, as a method (`fz::battery().convert(msg, meta)`) or a function. Map keys
+/// (`convert: |msg, meta| ..`) and fields (`c.convert.call(..)`) don't count. A false positive
+/// only costs a copy of the context.
+pub(super) fn calls_native(text: &str) -> bool {
+    let ident = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    text.match_indices("convert").any(|(at, _)| {
+        let before = text[..at].chars().next_back();
+        let rest = text[at + "convert".len()..].trim_start_matches(ident);
+        let name = &text[at..text.len() - rest.len()];
+        !before.is_some_and(ident) && CALLS.contains(&name) && rest.trim_start().starts_with('(')
+    })
+}
+
 /// What a script converter runs with.
 pub(super) struct Context {
     /// The message of a `fromZigbee` converter or responder.
@@ -131,8 +148,12 @@ impl Drop for Entered {
     }
 }
 
-/// Runs a script converter `f` with `context` for the native converters it calls.
-pub(super) fn within<T>(context: Context, f: impl FnOnce() -> T) -> T {
+/// Runs a script converter `f` with `context` for the native converters it calls; without one
+/// (the script calls none) `f` runs as is, and a native call reports that it needs a converter.
+pub(super) fn within<T>(context: Option<Context>, f: impl FnOnce() -> T) -> T {
+    let Some(context) = context else {
+        return f();
+    };
     CONTEXTS.with_borrow_mut(|c| c.push(Rc::new(context)));
     let _entered = Entered;
     f()
@@ -225,4 +246,24 @@ pub(super) fn register(engine: &mut Engine, store: &Arc<DeviceStore>) {
         .register_into_engine(engine, move |tz: &mut ToZigbee, key: &str, _meta: Map| {
             convert_get(&s, tz, key)
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::calls_native;
+
+    #[test]
+    fn finds_native_calls() {
+        assert!(calls_native("fz::battery().convert(msg, meta)"));
+        assert!(calls_native(
+            "tz::on_off()\n    .convert_set (key, value, meta)"
+        ));
+        assert!(calls_native("convert_get(tz::on_off(), key, meta)"));
+        // map keys, fields and other names
+        assert!(!calls_native("#{ convert: |msg, meta| () }"));
+        assert!(!calls_native("c.convert.call(msg, meta)"));
+        assert!(!calls_native(
+            "my_convert(1); convert_value(2); converter(3)"
+        ));
+    }
 }

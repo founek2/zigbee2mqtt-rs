@@ -1,8 +1,6 @@
 //! `lumi.toZigbee.*` of wall switches and plugs: operation mode, power outage memory, LED
 //! settings, mode switch and the power read.
 
-use std::sync::Arc;
-
 use anyhow::{Result, bail};
 use serde_json::{Value as Json, json};
 
@@ -10,7 +8,7 @@ use super::helpers::{lumi, lumi_read, lumi_write, lumi_write_to};
 use crate::devices::utils::assert_number;
 use crate::devices::utils::assert_string;
 use crate::devices::utils::get_from_lookup;
-use crate::devices::{Action, GetImpl, Payload, SetImpl, SetResult, ToZigbee, ZclAction};
+use crate::devices::{Action, Payload, SetResult, ToZigbee, ZclAction};
 use crate::js;
 use crate::protocol::zcl::dt;
 
@@ -36,21 +34,16 @@ fn state(key: &str, value: &Json) -> Payload {
 
 /// `lumi_switch_operation_mode_opple`: control_relay / decoupled (0x0200). No state is published.
 pub fn tz_switch_operation_mode_opple() -> ToZigbee {
-    ToZigbee {
-        keys: vec!["operation_mode".into()],
-        set: Some(SetImpl::Native(Arc::new(|_, value, _| {
+    ToZigbee::new(["operation_mode"])
+        .on_set(|_, value, _| {
             let target = state_or_value(value);
             let code = *get_from_lookup(target, &[("control_relay", 1), ("decoupled", 0)])?;
             Ok(SetResult {
                 actions: vec![lumi_write(0x0200, 0x20, json!(code))],
                 state: Payload::new(),
             })
-        }))),
-        get: Some(GetImpl::Native(Arc::new(|_, _| {
-            Ok(vec![lumi_read(0x0200)])
-        }))),
-        ..Default::default()
-    }
+        })
+        .on_get(|_, _| Ok(vec![lumi_read(0x0200)]))
 }
 
 /// Models with power outage memory at manuSpecificLumi 0x0201.
@@ -148,15 +141,14 @@ fn outage_memory_set(model: &str, value: &Json) -> Result<Vec<Action>> {
 /// `lumi_switch_power_outage_memory`: per model 0x0201, genBasic 0xFFF0 sequences, or the Z1
 /// switches' four modes (0x0517).
 pub fn tz_switch_power_outage_memory() -> ToZigbee {
-    ToZigbee {
-        keys: vec!["power_outage_memory".into()],
-        set: Some(SetImpl::Native(Arc::new(|key, value, set| {
+    ToZigbee::new(["power_outage_memory"])
+        .on_set(|key, value, set| {
             Ok(SetResult {
                 actions: outage_memory_set(set.meta.model, value)?,
                 state: state(key, value),
             })
-        }))),
-        get: Some(GetImpl::Native(Arc::new(|_, set| {
+        })
+        .on_get(|_, set| {
             let model = set.meta.model;
             // herdsman reads these without the manufacturer code
             Ok(vec![if OUTAGE_MEMORY_0201.contains(&model) {
@@ -168,27 +160,20 @@ pub fn tz_switch_power_outage_memory() -> ToZigbee {
             } else {
                 bail!("Not supported")
             }])
-        }))),
-        ..Default::default()
-    }
+        })
 }
 
 /// `lumi_flip_indicator_light`: OFF / ON (0x00F0).
 pub fn tz_flip_indicator_light() -> ToZigbee {
-    ToZigbee {
-        keys: vec!["flip_indicator_light".into()],
-        set: Some(SetImpl::Native(Arc::new(|key, value, _| {
+    ToZigbee::new(["flip_indicator_light"])
+        .on_set(|key, value, _| {
             let code = *get_from_lookup(value, &[("OFF", 0), ("ON", 1)])?;
             Ok(SetResult {
                 actions: vec![lumi_write(0x00f0, 0x20, json!(code))],
                 state: state(key, value),
             })
-        }))),
-        get: Some(GetImpl::Native(Arc::new(|_, _| {
-            Ok(vec![lumi_read(0x00f0)])
-        }))),
-        ..Default::default()
-    }
+        })
+        .on_get(|_, _| Ok(vec![lumi_read(0x00f0)]))
 }
 
 /// Models with `led_disabled_night` at manuSpecificLumi 0x0203.
@@ -230,9 +215,8 @@ const LED_NIGHT_0203: &[&str] = &[
 
 /// `lumi_led_disabled_night` (0x0203, or genBasic 0xFFF0 on ZNCZ11LM).
 pub fn tz_led_disabled_night() -> ToZigbee {
-    ToZigbee {
-        keys: vec!["led_disabled_night".into()],
-        set: Some(SetImpl::Native(Arc::new(|key, value, set| {
+    ToZigbee::new(["led_disabled_night"])
+        .on_set(|key, value, set| {
             let on = js::truthy(value);
             let actions = if LED_NIGHT_0203.contains(&set.meta.model) {
                 vec![lumi_write(0x0203, 0x10, json!(u8::from(on)))]
@@ -250,54 +234,43 @@ pub fn tz_led_disabled_night() -> ToZigbee {
                 actions,
                 state: state(key, value),
             })
-        }))),
-        get: Some(GetImpl::Native(Arc::new(|_, set| {
+        })
+        .on_get(|_, set| {
             if !LED_NIGHT_0203.contains(&set.meta.model) {
                 bail!("Not supported");
             }
             Ok(vec![lumi_read(0x0203)])
-        }))),
-        ..Default::default()
-    }
+        })
 }
 
 /// `lumi_switch_mode_switch`: anti_flicker_mode / quick_mode (0x0004, uint16).
 pub fn tz_switch_mode_switch() -> ToZigbee {
-    ToZigbee {
-        keys: vec!["mode_switch".into()],
-        set: Some(SetImpl::Native(Arc::new(|key, value, _| {
+    ToZigbee::new(["mode_switch"])
+        .on_set(|key, value, _| {
             let code = *get_from_lookup(value, &[("anti_flicker_mode", 4), ("quick_mode", 1)])?;
             Ok(SetResult {
                 actions: vec![lumi_write(0x0004, 0x21, json!(code))],
                 state: state(key, value),
             })
-        }))),
-        get: Some(GetImpl::Native(Arc::new(|_, _| {
-            Ok(vec![lumi_read(0x0004)])
-        }))),
-        ..Default::default()
-    }
+        })
+        .on_get(|_, _| Ok(vec![lumi_read(0x0004)]))
 }
 
 /// `lumi_power` (get only): `presentValue` of the endpoint having genAnalogInput, else the
 /// addressed one.
 pub fn tz_power() -> ToZigbee {
-    ToZigbee {
-        keys: vec!["power".into()],
-        get: Some(GetImpl::Native(Arc::new(|_, set| {
-            // `device.endpoints` in their order
-            let endpoint = set.meta.device.ep_list.iter().copied().find(|id| {
-                set.meta
-                    .device
-                    .endpoint(*id)
-                    .is_some_and(|e| e.in_cluster_list.contains(&0x000c))
-            });
-            Ok(vec![Action::Zcl(
-                ZclAction::read("genAnalogInput", ["presentValue"]).endpoint(endpoint),
-            )])
-        }))),
-        ..Default::default()
-    }
+    ToZigbee::new(["power"]).on_get(|_, set| {
+        // `device.endpoints` in their order
+        let endpoint = set.meta.device.ep_list.iter().copied().find(|id| {
+            set.meta
+                .device
+                .endpoint(*id)
+                .is_some_and(|e| e.in_cluster_list.contains(&0x000c))
+        });
+        Ok(vec![Action::Zcl(
+            ZclAction::read("genAnalogInput", ["presentValue"]).endpoint(endpoint),
+        )])
+    })
 }
 
 /// A setting written as the code of its name (`getFromLookup`), state as given.
@@ -306,20 +279,15 @@ fn name_setting(
     attribute: u16,
     table: &'static [(&'static str, i64)],
 ) -> ToZigbee {
-    ToZigbee {
-        keys: vec![key.into()],
-        set: Some(SetImpl::Native(Arc::new(move |key, value, _| {
+    ToZigbee::new([key])
+        .on_set(move |key, value, _| {
             let code = *get_from_lookup(value, table)?;
             Ok(SetResult {
                 actions: vec![lumi_write(attribute, 0x20, json!(code))],
                 state: state(key, value),
             })
-        }))),
-        get: Some(GetImpl::Native(Arc::new(move |_, _| {
-            Ok(vec![lumi_read(attribute)])
-        }))),
-        ..Default::default()
-    }
+        })
+        .on_get(move |_, _| Ok(vec![lumi_read(attribute)]))
 }
 
 /// `lumi_socket_button_lock`: ON locks (0), OFF (1), at 0x0200.
@@ -338,28 +306,22 @@ pub fn tz_button_switch_mode() -> ToZigbee {
 
 /// `lumi_overload_protection`: watts as a single float (0x020B).
 pub fn tz_overload_protection() -> ToZigbee {
-    ToZigbee {
-        keys: vec!["overload_protection".into()],
-        set: Some(SetImpl::Native(Arc::new(|key, value, _| {
+    ToZigbee::new(["overload_protection"])
+        .on_set(|key, value, _| {
             let v = assert_number(value, Some(key))?;
             Ok(SetResult {
                 actions: vec![lumi_write(0x020b, 0x39, value.clone())],
                 state: state(key, &crate::devices::number_json(v)),
             })
-        }))),
-        get: Some(GetImpl::Native(Arc::new(|_, _| {
-            Ok(vec![lumi_read(0x020b)])
-        }))),
-        ..Default::default()
-    }
+        })
+        .on_get(|_, _| Ok(vec![lumi_read(0x020b)]))
 }
 
 /// `lumi_auto_off` (0x0202, or genBasic 0xFFF0 on ZNCZ11LM).
 pub fn tz_auto_off() -> ToZigbee {
     const MODELS: [&str; 3] = ["ZNCZ04LM", "ZNCZ12LM", "SP-EUC01"];
-    ToZigbee {
-        keys: vec!["auto_off".into()],
-        set: Some(SetImpl::Native(Arc::new(|key, value, set| {
+    ToZigbee::new(["auto_off"])
+        .on_set(|key, value, set| {
             let on = js::truthy(value);
             let actions = if MODELS.contains(&set.meta.model) {
                 vec![lumi_write(0x0202, 0x10, json!(u8::from(on)))]
@@ -377,22 +339,19 @@ pub fn tz_auto_off() -> ToZigbee {
                 actions,
                 state: state(key, value),
             })
-        }))),
-        get: Some(GetImpl::Native(Arc::new(|_, set| {
+        })
+        .on_get(|_, set| {
             if !MODELS.contains(&set.meta.model) {
                 bail!("Not supported");
             }
             Ok(vec![lumi_read(0x0202)])
-        }))),
-        ..Default::default()
-    }
+        })
 }
 
 /// `lumi_switch_type`: toggle / momentary (0x000A), lower case.
 pub fn tz_switch_type() -> ToZigbee {
-    ToZigbee {
-        keys: vec!["switch_type".into()],
-        set: Some(SetImpl::Native(Arc::new(|key, value, _| {
+    ToZigbee::new(["switch_type"])
+        .on_set(|key, value, _| {
             let s = assert_string(value, Some(key))?;
             let s = s.to_lowercase();
             let code = *get_from_lookup(&json!(s), &[("toggle", 1), ("momentary", 2)])?;
@@ -400,28 +359,20 @@ pub fn tz_switch_type() -> ToZigbee {
                 actions: vec![lumi_write(0x000a, 0x20, json!(code))],
                 state: state(key, &json!(s)),
             })
-        }))),
-        get: Some(GetImpl::Native(Arc::new(|_, _| {
-            Ok(vec![lumi_read(0x000a)])
-        }))),
-        ..Default::default()
-    }
+        })
+        .on_get(|_, _| Ok(vec![lumi_read(0x000a)]))
 }
 
 /// `lumi_interlock` (set only): genBinaryOutput 0xFF06 with the Lumi manufacturer code.
 pub fn tz_interlock() -> ToZigbee {
-    ToZigbee {
-        keys: vec!["interlock".into()],
-        set: Some(SetImpl::Native(Arc::new(|key, value, _| {
-            let on = js::truthy(value);
-            Ok(SetResult {
-                actions: vec![lumi(ZclAction::write(
-                    "genBinaryOutput",
-                    vec![("65286".into(), Some(0x10), json!(u8::from(on)))],
-                ))],
-                state: state(key, value),
-            })
-        }))),
-        ..Default::default()
-    }
+    ToZigbee::new(["interlock"]).on_set(|key, value, _| {
+        let on = js::truthy(value);
+        Ok(SetResult {
+            actions: vec![lumi(ZclAction::write(
+                "genBinaryOutput",
+                vec![("65286".into(), Some(0x10), json!(u8::from(on)))],
+            ))],
+            state: state(key, value),
+        })
+    })
 }

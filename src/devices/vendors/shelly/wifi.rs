@@ -6,7 +6,7 @@ use serde_json::{Map, Value as Json, json};
 
 use crate::devices::converters::fz;
 use crate::devices::exposes::{Expose, access};
-use crate::devices::{Extend, Fields, GetImpl, Payload, PayloadExt, SetImpl, SetResult, ToZigbee};
+use crate::devices::{Extend, Fields, Payload, PayloadExt, SetResult, ToZigbee};
 
 use super::write;
 use crate::devices::REPORT;
@@ -129,26 +129,11 @@ pub fn wifi_setup() -> Extend {
             Some(state)
         }),
     )];
-    let get = || GetImpl::Native(Arc::new(|_, _| Ok(refresh())));
     let to_zigbee = vec![
-        ToZigbee {
-            endpoints: None,
-            keys: vec![
-                "wifi_status".into(),
-                "ip_address".into(),
-                "dhcp_enabled".into(),
-            ],
-            options: vec![],
-            set: None,
-            get: Some(get()),
-        },
-        ToZigbee {
-            endpoints: None,
-            keys: vec!["wifi_config".into()],
-            options: vec![],
-            set: Some(SetImpl::Native(Arc::new(|_, value, _| Ok(set_wifi(value))))),
-            get: Some(get()),
-        },
+        ToZigbee::new(["wifi_status", "ip_address", "dhcp_enabled"]).on_get(|_, _| Ok(refresh())),
+        ToZigbee::new(["wifi_config"])
+            .on_set(|_, value, _| Ok(set_wifi(value)))
+            .on_get(|_, _| Ok(refresh())),
     ];
     let options = vec![
         Expose::text("shelly_wifi_ssid", access::SET).with_description(

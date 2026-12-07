@@ -10,8 +10,8 @@ use serde_json::{Map, Value as Json, json};
 use crate::devices::RespondImpl;
 use crate::devices::exposes::{Expose, access};
 use crate::devices::{
-    Action, Extend, Fields, MessageType, Payload, PayloadExt, Responder, SetImpl, SetMeta,
-    SetResult, ToZigbee, number_json,
+    Action, Extend, Fields, MessageType, Payload, PayloadExt, Responder, SetMeta, SetResult,
+    ToZigbee, number_json,
 };
 
 use crate::devices::utils::assert_object;
@@ -259,20 +259,10 @@ pub fn read_record_with_multi_consumption(with_cost: bool) -> Extend {
             .with_description("Last full electricity history page response as JSON."),
     ];
     let to_zigbee = vec![
-        ToZigbee {
-            keys: vec!["read_electricity_records".into()],
-            set: Some(SetImpl::Native(Arc::new(move |key, value, set| {
-                read_records_set(key, value, set, with_cost)
-            }))),
-            ..Default::default()
-        },
-        ToZigbee {
-            keys: vec!["read_all_electricity_records".into()],
-            set: Some(SetImpl::Native(Arc::new(move |key, value, set| {
-                read_all_set(key, value, set, with_cost)
-            }))),
-            ..Default::default()
-        },
+        ToZigbee::new(["read_electricity_records"])
+            .on_set(move |key, value, set| read_records_set(key, value, set, with_cost)),
+        ToZigbee::new(["read_all_electricity_records"])
+            .on_set(move |key, value, set| read_all_set(key, value, set, with_cost)),
     ];
     let responders = vec![Responder {
         cluster: CLUSTER.into(),

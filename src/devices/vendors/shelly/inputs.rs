@@ -13,8 +13,8 @@ use crate::devices::exposes::{Expose, access};
 use crate::devices::vendors::shelly::ENDPOINT;
 use crate::devices::vendors::shelly::rpc::rpc_send;
 use crate::devices::{
-    Action, FromZigbee, GetImpl, Meta, NativeExposes, Payload, SetImpl, SetMeta, SetResult,
-    ToZigbee, ZclAction, ZclMessage,
+    Action, FromZigbee, Meta, NativeExposes, Payload, SetMeta, SetResult, ToZigbee, ZclAction,
+    ZclMessage,
 };
 
 pub(crate) const WRITE_ONLY: &str =
@@ -140,9 +140,8 @@ pub(crate) fn require_rpc_endpoint(meta: &Meta) -> Result<()> {
 /// `tzLocal.switch_input_type`: the firmware has `switchType` read only, so the input type
 /// is set with `Input.SetConfig` over RPC (input `swN` is RPC id N - 1).
 pub fn tz_switch_input_type() -> ToZigbee {
-    ToZigbee {
-        keys: vec!["switch_type".into()],
-        set: Some(SetImpl::Native(Arc::new(|key, value, set| {
+    ToZigbee::new(["switch_type"])
+        .on_set(|key, value, set| {
             let table = [
                 ("toggle".to_string(), json!("switch")),
                 ("momentary".to_string(), json!("button")),
@@ -162,22 +161,19 @@ pub fn tz_switch_input_type() -> ToZigbee {
                 ),
                 state: Payload::from_iter([(key.to_string(), value.clone())]),
             })
-        }))),
-        get: Some(GetImpl::Native(Arc::new(|_, _| {
+        })
+        .on_get(|_, _| {
             Ok(vec![crate::devices::converters::read(
                 "genOnOffSwitchCfg",
                 &["switchType"],
             )])
-        }))),
-        ..Default::default()
-    }
+        })
 }
 
 /// `tzLocal.momentary_toggle_binding`: needs the input in momentary mode (read first).
 pub fn tz_momentary_toggle_binding() -> ToZigbee {
-    ToZigbee {
-        keys: vec!["momentary_toggle_binding".into()],
-        set: Some(SetImpl::Native(Arc::new(|key, value, _| {
+    ToZigbee::new(["momentary_toggle_binding"])
+        .on_set(|key, value, _| {
             let on = match value.as_str() {
                 Some("ON") => true,
                 Some("OFF") => false,
@@ -200,15 +196,13 @@ pub fn tz_momentary_toggle_binding() -> ToZigbee {
                 ],
                 state: Payload::from_iter([(key.to_string(), value.clone())]),
             })
-        }))),
-        get: Some(GetImpl::Native(Arc::new(|_, _| {
+        })
+        .on_get(|_, _| {
             Ok(vec![crate::devices::converters::read(
                 "genOnOffSwitchCfg",
                 &["switchActions"],
             )])
-        }))),
-        ..Default::default()
-    }
+        })
 }
 
 /// The `switch_mode` exposes of the input mode features: one per input endpoint the device
@@ -240,18 +234,14 @@ pub(crate) fn switch_mode_exposes(
 
 /// `tz` of `switch_mode`: `Switch.SetConfig` with `in_mode` for the RPC switch `id(meta)`.
 pub(crate) fn tz_switch_mode(id: fn(&SetMeta) -> i64) -> ToZigbee {
-    ToZigbee {
-        keys: vec!["switch_mode".into()],
-        set: Some(SetImpl::Native(Arc::new(move |key, value, set| {
-            require_rpc_endpoint(&set.meta)?;
-            Ok(SetResult {
-                actions: rpc_send(
-                    "Switch.SetConfig",
-                    &json!({"id": id(set), "config": {"in_mode": value}}),
-                ),
-                state: Payload::from_iter([(key.to_string(), value.clone())]),
-            })
-        }))),
-        ..Default::default()
-    }
+    ToZigbee::new(["switch_mode"]).on_set(move |key, value, set| {
+        require_rpc_endpoint(&set.meta)?;
+        Ok(SetResult {
+            actions: rpc_send(
+                "Switch.SetConfig",
+                &json!({"id": id(set), "config": {"in_mode": value}}),
+            ),
+            state: Payload::from_iter([(key.to_string(), value.clone())]),
+        })
+    })
 }

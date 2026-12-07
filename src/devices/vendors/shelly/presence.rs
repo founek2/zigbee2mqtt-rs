@@ -17,8 +17,8 @@ use crate::devices::exposes::{Expose, access};
 use crate::devices::extends::{ReportingConfig, setup_reporting};
 use crate::devices::utils::assert_object;
 use crate::devices::{
-    Action, EndpointSelector, Extend, GetImpl, MessageType, NativeExposes, Payload, SetImpl,
-    SetResult, ToZigbee, number_json,
+    Action, EndpointSelector, Extend, MessageType, NativeExposes, Payload, SetResult, ToZigbee,
+    number_json,
 };
 use crate::js;
 
@@ -62,13 +62,8 @@ pub fn presence_occupancy() -> Extend {
             )]))
         }),
     );
-    let get = ToZigbee {
-        keys: vec!["occupancy".into()],
-        get: Some(GetImpl::Native(Arc::new(|_, _| {
-            Ok(vec![read("msOccupancySensing", &["occupancy"])])
-        }))),
-        ..Default::default()
-    };
+    let get = ToZigbee::new(["occupancy"])
+        .on_get(|_, _| Ok(vec![read("msOccupancySensing", &["occupancy"])]));
     // reporting on every person's endpoint; one failing must not stop the others
     let reporting = ReportingConfig {
         min: 0,
@@ -177,9 +172,8 @@ pub(super) fn zone_config(exposes: &mut Vec<NativeExposes>, to_zigbee: &mut Vec<
             })
             .collect()
     }));
-    to_zigbee.push(ToZigbee {
-        keys: vec!["presence_delay".into(), "absence_delay".into()],
-        set: Some(SetImpl::Native(Arc::new(|key, value, set| {
+    to_zigbee.push(
+        ToZigbee::new(["presence_delay", "absence_delay"]).on_set(|key, value, set| {
             // `assertString(meta.endpoint_name)` fails on `undefined.toString()`
             let endpoint = set.endpoint_name.ok_or_else(|| {
                 anyhow::anyhow!("Cannot read properties of undefined (reading 'toString')")
@@ -202,9 +196,8 @@ pub(super) fn zone_config(exposes: &mut Vec<NativeExposes>, to_zigbee: &mut Vec<
                 )],
                 state: Payload::from_iter([(key.to_string(), seconds)]),
             })
-        }))),
-        ..Default::default()
-    });
+        }),
+    );
 }
 
 /// `PresenceSensorConfig`: the [`super::presence_settings::GROUPS`] of `Presence.SetConfig`, one
@@ -220,9 +213,8 @@ pub(super) fn sensor_config(exposes: &mut Vec<NativeExposes>, to_zigbee: &mut Ve
             .map(super::presence_settings::Group::expose)
             .collect()
     }));
-    to_zigbee.push(ToZigbee {
-        keys: GROUPS.iter().map(|g| g.key.to_string()).collect(),
-        set: Some(SetImpl::Native(Arc::new(|key, value, set| {
+    to_zigbee.push(
+        ToZigbee::new(GROUPS.iter().map(|g| g.key.to_string())).on_set(|key, value, set| {
             let Some(group) = GROUPS.iter().find(|g| g.key == key) else {
                 return Ok(SetResult::default());
             };
@@ -238,9 +230,8 @@ pub(super) fn sensor_config(exposes: &mut Vec<NativeExposes>, to_zigbee: &mut Ve
                 )],
                 state: Payload::from_iter([(key.to_string(), Json::Object(state))]),
             })
-        }))),
-        ..Default::default()
-    });
+        }),
+    );
 }
 
 /// `EcoMode`
@@ -256,21 +247,17 @@ pub(super) fn eco_mode(exposes: &mut Vec<NativeExposes>, to_zigbee: &mut Vec<ToZ
                 .with_category("config"),
         ]
     }));
-    to_zigbee.push(ToZigbee {
-        keys: vec!["eco_mode".into()],
-        set: Some(SetImpl::Native(Arc::new(|_, value, set| {
-            require_rpc_endpoint(&set.meta)?;
-            let on = value == &json!(true);
-            Ok(SetResult {
-                actions: vec![rpc_send_with_retry(
-                    "Sys.SetConfig",
-                    &json!({"config": {"device": {"eco_mode": on}}}),
-                )],
-                state: Payload::from_iter([("eco_mode".into(), json!(on))]),
-            })
-        }))),
-        ..Default::default()
-    });
+    to_zigbee.push(ToZigbee::new(["eco_mode"]).on_set(|_, value, set| {
+        require_rpc_endpoint(&set.meta)?;
+        let on = value == &json!(true);
+        Ok(SetResult {
+            actions: vec![rpc_send_with_retry(
+                "Sys.SetConfig",
+                &json!({"config": {"device": {"eco_mode": on}}}),
+            )],
+            state: Payload::from_iter([("eco_mode".into(), json!(on))]),
+        })
+    }));
 }
 
 /// `shellyMergeConfig`: `value` at `path` of `config`, creating the objects on the way.

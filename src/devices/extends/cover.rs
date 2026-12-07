@@ -11,8 +11,8 @@ use crate::devices::converters::{cluster_command, fz, read};
 use crate::devices::exposes::{Expose, access, presets};
 use crate::devices::utils::{assert_number, assert_string, lookup_error};
 use crate::devices::{
-    Action, Extend, Fields, FromZigbee, GetImpl, Meta, Payload, REPORT, SetImpl, SetResult,
-    ToZigbee, ZclAction, ZclMessage,
+    Action, Extend, Fields, FromZigbee, Meta, Payload, REPORT, SetResult, ToZigbee, ZclAction,
+    ZclMessage,
 };
 use crate::js;
 use crate::protocol::zcl::specific::closures_window_covering;
@@ -96,25 +96,21 @@ fn position(v: f64, invert: bool) -> Json {
 /// `tz.cover_state`: open / close / stop (also on / off).
 pub fn tz_cover_state() -> ToZigbee {
     use closures_window_covering::{DownClose, Stop, UpOpen};
-    ToZigbee {
-        keys: vec!["state".into()],
-        set: Some(SetImpl::Native(Arc::new(|key, value, _| {
-            // `getFromLookup(value, {open: "upOpen", close: "downClose", stop: "stop", on:
-            // "upOpen", off: "downClose"})`
-            let s = assert_string(value, Some(key))?.to_lowercase();
-            let command = match s.as_str() {
-                "open" | "on" => cluster_command(UpOpen),
-                "close" | "off" => cluster_command(DownClose),
-                "stop" => cluster_command(Stop),
-                _ => return Err(lookup_error(&s, &["open", "close", "stop", "on", "off"])),
-            };
-            Ok(SetResult {
-                actions: vec![command],
-                state: Payload::new(),
-            })
-        }))),
-        ..Default::default()
-    }
+    ToZigbee::new(["state"]).on_set(|key, value, _| {
+        // `getFromLookup(value, {open: "upOpen", close: "downClose", stop: "stop", on:
+        // "upOpen", off: "downClose"})`
+        let s = assert_string(value, Some(key))?.to_lowercase();
+        let command = match s.as_str() {
+            "open" | "on" => cluster_command(UpOpen),
+            "close" | "off" => cluster_command(DownClose),
+            "stop" => cluster_command(Stop),
+            _ => return Err(lookup_error(&s, &["open", "close", "stop", "on", "off"])),
+        };
+        Ok(SetResult {
+            actions: vec![command],
+            state: Payload::new(),
+        })
+    })
 }
 
 #[expect(
@@ -155,32 +151,26 @@ pub fn cover_position_set(
 
 /// `tz.cover_position_tilt`
 pub fn tz_cover_position_tilt(cm: CoverMeta) -> ToZigbee {
-    ToZigbee {
-        keys: vec!["position".into(), "tilt".into()],
-        options: vec![
-            presets::invert_cover(),
-            presets::cover_position_tilt_disable_report(),
-        ],
-        set: Some(SetImpl::Native(Arc::new(move |key, value, set| {
-            cover_position_set(cm, key, value, &set.meta)
-        }))),
-        get: Some(GetImpl::Native(Arc::new(|key, _| {
+    ToZigbee::new(["position", "tilt"])
+        .on_set(move |key, value, set| cover_position_set(cm, key, value, &set.meta))
+        .on_get(|key, _| {
             let attribute = if key == "position" {
                 "currentPositionLiftPercentage"
             } else {
                 "currentPositionTiltPercentage"
             };
             Ok(vec![read("closuresWindowCovering", &[attribute])])
-        }))),
-        ..Default::default()
-    }
+        })
+        .with_options(vec![
+            presets::invert_cover(),
+            presets::cover_position_tilt_disable_report(),
+        ])
 }
 
 /// `tz.cover_mode`: the `windowCoveringMode` bits.
 pub fn tz_cover_mode() -> ToZigbee {
-    ToZigbee {
-        keys: vec!["cover_mode".into()],
-        set: Some(SetImpl::Native(Arc::new(|key, value, _| {
+    ToZigbee::new(["cover_mode"])
+        .on_set(|key, value, _| {
             if !value.is_object() {
                 anyhow::bail!("'{key}' is not an object, got {value}");
             }
@@ -194,15 +184,13 @@ pub fn tz_cover_mode() -> ToZigbee {
                 ))],
                 state: Payload::from_iter([(key.to_string(), value.clone())]),
             })
-        }))),
-        get: Some(GetImpl::Native(Arc::new(|_, _| {
+        })
+        .on_get(|_, _| {
             Ok(vec![read(
                 "closuresWindowCovering",
                 &["windowCoveringMode"],
             )])
-        }))),
-        ..Default::default()
-    }
+        })
 }
 
 /// `m.windowCovering()` arguments.

@@ -1,11 +1,9 @@
 //! `toZigbee` converters (herdsman-converters `tz.*`).
 
-use std::sync::Arc;
-
 use anyhow::{Result, bail};
 use serde_json::{Value as Json, json};
 
-use crate::devices::{Action, GetImpl, Payload, SetImpl, SetMeta, SetResult, ToZigbee};
+use crate::devices::{Action, Payload, SetMeta, SetResult, ToZigbee};
 
 use super::write;
 use crate::devices::converters::{cluster_command, read};
@@ -16,17 +14,9 @@ use crate::types::OnOff;
 
 /// herdsman `tz.on_off` (state from `meta.message`, `on_time` / `off_wait_time` via onWithTimedOff).
 pub fn tz_on_off() -> ToZigbee {
-    ToZigbee {
-        endpoints: None,
-        keys: vec!["state".into(), "on_time".into(), "off_wait_time".into()],
-        options: vec![],
-        set: Some(SetImpl::Native(Arc::new(|_, _, set| {
-            on_off_set(set.message.get("state"), set)
-        }))),
-        get: Some(GetImpl::Native(Arc::new(|_, _| {
-            Ok(vec![read("genOnOff", &["onOff"])])
-        }))),
-    }
+    ToZigbee::new(["state", "on_time", "off_wait_time"])
+        .on_set(|_, _, set| on_off_set(set.message.get("state"), set))
+        .on_get(|_, _| Ok(vec![read("genOnOff", &["onOff"])]))
 }
 
 /// `tz.on_off.convertSet` for an explicit `state` value.
@@ -109,11 +99,8 @@ pub fn on_off_command(on: Option<bool>) -> Action {
 
 /// `tz.power_on_behavior`
 pub fn tz_power_on_behavior() -> ToZigbee {
-    ToZigbee {
-        endpoints: None,
-        keys: vec!["power_on_behavior".into()],
-        options: vec![],
-        set: Some(SetImpl::Native(Arc::new(|key, value, _| {
+    ToZigbee::new(["power_on_behavior"])
+        .on_set(|key, value, _| {
             let value = assert_string(value, Some(key))?.to_lowercase();
             let v = get_from_lookup(
                 &json!(value),
@@ -124,11 +111,8 @@ pub fn tz_power_on_behavior() -> ToZigbee {
                 actions: vec![write("genOnOff", "startUpOnOff", v)],
                 state: Payload::from_iter([(key.to_string(), json!(value))]),
             })
-        }))),
-        get: Some(GetImpl::Native(Arc::new(|_, _| {
-            Ok(vec![read("genOnOff", &["startUpOnOff"])])
-        }))),
-    }
+        })
+        .on_get(|_, _| Ok(vec![read("genOnOff", &["startUpOnOff"])]))
 }
 
 /// herdsman `utils.determineEndpoint(entity, meta, cluster)`: the addressed endpoint when one is
@@ -157,14 +141,10 @@ pub fn tz_read(key: &str, cluster: &str, attributes: &[&str]) -> ToZigbee {
 
 /// `tz.electrical_measurement_power` (get only): `activePower`.
 pub fn tz_electrical_measurement_power() -> ToZigbee {
-    ToZigbee {
-        keys: vec!["power".into()],
-        get: Some(GetImpl::Native(Arc::new(|_, set| {
-            Ok(vec![Action::Zcl(
-                crate::devices::ZclAction::read("haElectricalMeasurement", ["activePower"])
-                    .endpoint(determine_endpoint(set, 0x0b04)),
-            )])
-        }))),
-        ..Default::default()
-    }
+    ToZigbee::new(["power"]).on_get(|_, set| {
+        Ok(vec![Action::Zcl(
+            crate::devices::ZclAction::read("haElectricalMeasurement", ["activePower"])
+                .endpoint(determine_endpoint(set, 0x0b04)),
+        )])
+    })
 }

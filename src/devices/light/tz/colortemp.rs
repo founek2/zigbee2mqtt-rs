@@ -5,8 +5,6 @@
     reason = "brightness / color / transition math converts floats like JavaScript numbers (saturating)"
 )]
 
-use std::sync::Arc;
-
 use anyhow::{Result, anyhow, bail};
 use serde_json::{Value as Json, json};
 
@@ -15,9 +13,7 @@ use crate::devices::exposes::presets;
 use crate::devices::light::color::{clamp_color_temp, color_temp_range, map_number_range};
 use crate::devices::light::{ColorState, light_command, transition};
 use crate::devices::utils;
-use crate::devices::{
-    Action, Fields, GetImpl, Payload, SetImpl, SetMeta, SetResult, ToZigbee, number_json,
-};
+use crate::devices::{Action, Fields, Payload, SetMeta, SetResult, ToZigbee, number_json};
 use crate::protocol::zcl::specific::lighting_color_ctrl;
 
 /// `tz.light_colortemp.convertSet`
@@ -73,78 +69,78 @@ pub(super) fn colortemp_set(key: &str, value: &Json, set: &SetMeta) -> Result<Se
 /// `tz.light_colortemp_move`
 pub(crate) fn tz_colortemp_move() -> ToZigbee {
     ToZigbee::new(["colortemp_move", "color_temp_move"]).on_set(|key, value, meta| {
-            let (mut minimum, mut maximum) = (0.0, 600.0);
-            let (rate, movemode) = if let Some(s) = value.as_str() {
-                minimum = 153.0;
-                maximum = 370.0;
-                let rate = meta
-                    .message
-                    .get("rate")
-                    .filter(|v| !v.is_null())
-                    .map_or(Ok(55.0), |r| utils::number(r, Some("rate")))?;
-                match s.to_lowercase().as_str() {
-                    "stop" | "release" | "0" => (1.0, 0),
-                    "up" | "1" => (rate, 1),
-                    "down" => (rate, 3),
-                    _ => bail!(
-                        "{key}: invalid string value \"{s}\". Expected \"stop\", \"release\", \"0\", \"up\", \"1\", or \"down\""
-                    ),
-                }
-            } else if let Some(n) = value.as_f64() {
-                if n == 0.0 {
-                    (1.0, 0)
-                } else {
-                    (n.abs(), if n > 0.0 { 1 } else { 3 })
-                }
-            } else if value.is_object() {
-                let r = value
-                    .get("rate")
-                    .filter(|v| !v.is_null())
-                    .ok_or_else(|| anyhow!("{key}: object must contain 'rate' property"))?;
-                let r = utils::number(r, Some(&format!("{key}.rate")))?;
-                if let Some(m) = value.defined("minimum") {
-                    minimum = utils::number(m, Some(&format!("{key}.minimum")))?;
-                }
-                if let Some(m) = value.defined("maximum") {
-                    maximum = utils::number(m, Some(&format!("{key}.maximum")))?;
-                }
-                if minimum >= maximum {
-                    bail!("{key}: minimum ({minimum}) must be less than maximum ({maximum})");
-                }
-                if r == 0.0 {
-                    (1.0, 0)
-                } else {
-                    (r.abs(), if r > 0.0 { 1 } else { 3 })
-                }
-            } else {
-                bail!(
-                    "{key}: invalid value type. Expected number, string, or object with rate property"
-                );
-            };
-            let mut actions = vec![light_command(
-                meta,
-                lighting_color_ctrl::MoveColorTemp {
-                    movemode,
-                    rate: rate as u16,
-                    minimum: minimum as u16,
-                    maximum: maximum as u16,
-                    ..Default::default()
-                },
-            )];
-            if movemode == 0 {
-                actions.push(Action::Delayed {
-                    ms: 100,
-                    action: Box::new(read(
-                        "lightingColorCtrl",
-                        &["colorTemperature", "colorMode"],
-                    )),
-                });
+        let (mut minimum, mut maximum) = (0.0, 600.0);
+        let (rate, movemode) = if let Some(s) = value.as_str() {
+            minimum = 153.0;
+            maximum = 370.0;
+            let rate = meta
+                .message
+                .get("rate")
+                .filter(|v| !v.is_null())
+                .map_or(Ok(55.0), |r| utils::number(r, Some("rate")))?;
+            match s.to_lowercase().as_str() {
+                "stop" | "release" | "0" => (1.0, 0),
+                "up" | "1" => (rate, 1),
+                "down" => (rate, 3),
+                _ => bail!(
+                    "{key}: invalid string value \"{s}\". Expected \"stop\", \"release\", \"0\", \"up\", \"1\", or \"down\""
+                ),
             }
-            Ok(SetResult {
-                actions,
-                state: Payload::new(),
-            })
+        } else if let Some(n) = value.as_f64() {
+            if n == 0.0 {
+                (1.0, 0)
+            } else {
+                (n.abs(), if n > 0.0 { 1 } else { 3 })
+            }
+        } else if value.is_object() {
+            let r = value
+                .get("rate")
+                .filter(|v| !v.is_null())
+                .ok_or_else(|| anyhow!("{key}: object must contain 'rate' property"))?;
+            let r = utils::number(r, Some(&format!("{key}.rate")))?;
+            if let Some(m) = value.defined("minimum") {
+                minimum = utils::number(m, Some(&format!("{key}.minimum")))?;
+            }
+            if let Some(m) = value.defined("maximum") {
+                maximum = utils::number(m, Some(&format!("{key}.maximum")))?;
+            }
+            if minimum >= maximum {
+                bail!("{key}: minimum ({minimum}) must be less than maximum ({maximum})");
+            }
+            if r == 0.0 {
+                (1.0, 0)
+            } else {
+                (r.abs(), if r > 0.0 { 1 } else { 3 })
+            }
+        } else {
+            bail!(
+                "{key}: invalid value type. Expected number, string, or object with rate property"
+            );
+        };
+        let mut actions = vec![light_command(
+            meta,
+            lighting_color_ctrl::MoveColorTemp {
+                movemode,
+                rate: rate as u16,
+                minimum: minimum as u16,
+                maximum: maximum as u16,
+                ..Default::default()
+            },
+        )];
+        if movemode == 0 {
+            actions.push(Action::Delayed {
+                ms: 100,
+                action: Box::new(read(
+                    "lightingColorCtrl",
+                    &["colorTemperature", "colorMode"],
+                )),
+            });
+        }
+        Ok(SetResult {
+            actions,
+            state: Payload::new(),
         })
+    })
 }
 
 /// `tz.light_colortemp_step`
@@ -181,11 +177,8 @@ pub(crate) fn tz_colortemp_step() -> ToZigbee {
 
 /// `tz.light_colortemp_startup`
 pub(crate) fn tz_colortemp_startup() -> ToZigbee {
-    ToZigbee {
-        endpoints: None,
-        keys: vec!["color_temp_startup".into()],
-        options: vec![],
-        set: Some(SetImpl::Native(Arc::new(|key, value, set| {
+    ToZigbee::new(["color_temp_startup"])
+        .on_set(|key, value, set| {
             let range = color_temp_range(set);
             let preset = |s: &str| match s {
                 "warmest" => range.1,
@@ -211,12 +204,11 @@ pub(crate) fn tz_colortemp_startup() -> ToZigbee {
                 )],
                 state: Payload::from_iter([(key.to_string(), number_json(v))]),
             })
-        }))),
-        get: Some(GetImpl::Native(Arc::new(|_, _| {
+        })
+        .on_get(|_, _| {
             Ok(vec![read(
                 "lightingColorCtrl",
                 &["startUpColorTemperature"],
             )])
-        }))),
-    }
+        })
 }

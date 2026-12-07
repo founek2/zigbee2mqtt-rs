@@ -10,8 +10,7 @@ use crate::devices::exposes::{Expose, access};
 use crate::devices::light::map_number_range;
 use crate::devices::utils::{assert_number, get_from_lookup, get_key};
 use crate::devices::{
-    Action, FromZigbee, GetImpl, Meta, Payload, REPORT, SetImpl, SetResult, ToZigbee, ZclAction,
-    number_json,
+    Action, FromZigbee, Meta, Payload, REPORT, SetResult, ToZigbee, ZclAction, number_json,
 };
 use crate::js;
 
@@ -469,9 +468,8 @@ pub fn tz_system_mode() -> ToZigbee {
 /// `tz.thermostat_control_sequence_of_operation`: also stored in the attribute cache (devices
 /// with exposes depending on it)
 pub fn tz_control_sequence_of_operation() -> ToZigbee {
-    ToZigbee {
-        keys: vec!["control_sequence_of_operation".into()],
-        set: Some(SetImpl::Native(Arc::new(|key, value, _| {
+    ToZigbee::new(["control_sequence_of_operation"])
+        .on_set(|key, value, _| {
             let v = get_key(CONTROL_SEQUENCES, value)
                 .copied()
                 .map_or_else(|| value.clone(), |k| json!(k));
@@ -486,10 +484,6 @@ pub fn tz_control_sequence_of_operation() -> ToZigbee {
                 ],
                 state: Payload::from_iter([(key.to_string(), value.clone())]),
             })
-        }))),
-        get: Some(GetImpl::Native(Arc::new(|_, _| {
-            Ok(vec![read(CLUSTER, &["ctrlSeqeOfOper"])])
-        }))),
-        ..Default::default()
-    }
+        })
+        .on_get(|_, _| Ok(vec![read(CLUSTER, &["ctrlSeqeOfOper"])]))
 }

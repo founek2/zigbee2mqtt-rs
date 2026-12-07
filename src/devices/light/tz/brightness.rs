@@ -5,8 +5,6 @@
     reason = "brightness / color / transition math converts floats like JavaScript numbers (saturating)"
 )]
 
-use std::sync::Arc;
-
 use anyhow::{Result, bail};
 use serde_json::{Value as Json, json};
 
@@ -18,8 +16,8 @@ use crate::devices::light::{
 };
 use crate::devices::utils;
 use crate::devices::{
-    Action, DeviceCondition, Fields, GetImpl, Meta, Payload, PayloadExt, SetImpl, SetMeta,
-    SetResult, ToZigbee, number_json,
+    Action, DeviceCondition, Fields, Meta, Payload, PayloadExt, SetMeta, SetResult, ToZigbee,
+    number_json,
 };
 use crate::protocol::zcl::specific::gen_level_ctrl;
 use crate::types::OnOff;
@@ -233,9 +231,8 @@ pub fn tz_light_onoff_brightness_when(
     move_disable_when: Option<DeviceCondition>,
     transition_fix: bool,
 ) -> ToZigbee {
-    ToZigbee {
-        endpoints: None,
-        keys: [
+    ToZigbee::new(
+        [
             "state",
             "brightness",
             "brightness_percent",
@@ -244,49 +241,49 @@ pub fn tz_light_onoff_brightness_when(
         ]
         .map(String::from)
         .to_vec(),
-        options: vec![presets::transition()],
-        set: Some(SetImpl::Native(Arc::new(move |_, _, set| {
-            let lm = LightMeta {
-                move_to_level_with_on_off_disable: lm.move_to_level_with_on_off_disable
-                    || move_disable_when
-                        .as_ref()
-                        .is_some_and(|c| c.matches(set.meta.device)),
-                ..lm
-            };
-            if !transition_fix {
-                return onoff_brightness_set(lm, set);
+    )
+    .on_set(move |_, _, set| {
+        let lm = LightMeta {
+            move_to_level_with_on_off_disable: lm.move_to_level_with_on_off_disable
+                || move_disable_when
+                    .as_ref()
+                    .is_some_and(|c| c.matches(set.meta.device)),
+            ..lm
+        };
+        if !transition_fix {
+            return onoff_brightness_set(lm, set);
+        }
+        let (time, _) = brightness_transition(set)?;
+        let mut seconds = f64::from(time) / 10.0;
+        let mut message = set.message.clone();
+        if seconds == 0.0 {
+            let wanted = message.get_str("state").map(str::to_lowercase);
+            if wanted.as_deref() == Some("off") {
+                message = Payload::from_iter([("state".to_string(), json!("OFF"))]);
+            } else {
+                seconds = 0.1;
+                message.set("transition", seconds);
             }
-            let (time, _) = brightness_transition(set)?;
-            let mut seconds = f64::from(time) / 10.0;
-            let mut message = set.message.clone();
-            if seconds == 0.0 {
-                let wanted = message.get_str("state").map(str::to_lowercase);
-                if wanted.as_deref() == Some("off") {
-                    message = Payload::from_iter([("state".to_string(), json!("OFF"))]);
-                } else {
-                    seconds = 0.1;
-                    message.set("transition", seconds);
-                }
-            }
-            let patched = set.with_message(&message);
-            let mut result = onoff_brightness_set(lm, &patched)?;
-            if seconds != 0.0 {
-                let ms = (seconds * 1000.0) as u64 + 100;
-                result.actions.push(Action::Delayed {
-                    ms,
-                    action: Box::new(read("genOnOff", &["onOff"])),
-                });
-            }
-            Ok(result)
-        }))),
-        get: Some(GetImpl::Native(Arc::new(|key, _| {
-            Ok(match key {
-                "brightness" => vec![read("genLevelCtrl", &["currentLevel"])],
-                "state" => vec![read("genOnOff", &["onOff"])],
-                _ => vec![],
-            })
-        }))),
-    }
+        }
+        let patched = set.with_message(&message);
+        let mut result = onoff_brightness_set(lm, &patched)?;
+        if seconds != 0.0 {
+            let ms = (seconds * 1000.0) as u64 + 100;
+            result.actions.push(Action::Delayed {
+                ms,
+                action: Box::new(read("genOnOff", &["onOff"])),
+            });
+        }
+        Ok(result)
+    })
+    .on_get(|key, _| {
+        Ok(match key {
+            "brightness" => vec![read("genLevelCtrl", &["currentLevel"])],
+            "state" => vec![read("genOnOff", &["onOff"])],
+            _ => vec![],
+        })
+    })
+    .with_options(vec![presets::transition()])
 }
 
 /// `tz.light_brightness_move`

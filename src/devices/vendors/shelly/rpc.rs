@@ -1,14 +1,12 @@
 //! Shelly RPC over ZCL (`shellyRPCSetup`): JSON-RPC messages chunked into the RPC cluster, and
 //! the RPC backed settings.
 
-use std::sync::Arc;
-
 use serde_json::{Map, Value as Json, json};
 
 use anyhow::Result;
 
 use crate::devices::exposes::{Expose, access};
-use crate::devices::{Action, Extend, Payload, PayloadExt, SetImpl, SetResult, ToZigbee};
+use crate::devices::{Action, Extend, Payload, PayloadExt, SetResult, ToZigbee};
 
 use super::{presence, write};
 use crate::devices::vendors::shelly::inputs::{switch_mode_exposes, tz_switch_mode};
@@ -48,16 +46,12 @@ pub(crate) fn percentage(name: &str, label: &str) -> Expose {
 
 /// An RPC setting without optimistic state (`POWERSTRIP_UI.SetConfig`).
 pub(crate) fn tz_rpc(key: &str, params: fn(&Json) -> Result<Json>) -> ToZigbee {
-    ToZigbee {
-        keys: vec![key.into()],
-        set: Some(SetImpl::Native(Arc::new(move |_, value, _| {
-            Ok(SetResult {
-                actions: rpc_send("POWERSTRIP_UI.SetConfig", &params(value)?),
-                state: Payload::new(),
-            })
-        }))),
-        ..Default::default()
-    }
+    ToZigbee::new([key]).on_set(move |_, value, _| {
+        Ok(SetResult {
+            actions: rpc_send("POWERSTRIP_UI.SetConfig", &params(value)?),
+            state: Payload::new(),
+        })
+    })
 }
 
 pub(crate) fn object(value: &Json) -> Result<&Map<String, Json>> {

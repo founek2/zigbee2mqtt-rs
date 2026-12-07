@@ -11,8 +11,8 @@ use crate::devices::converters::{command, fz, on_off_command, on_off_set, read};
 use crate::devices::light::{LightMeta, map_number_range};
 use crate::devices::utils::{assert_string, to_number};
 use crate::devices::{
-    Action, Fields, FromZigbee, GetImpl, Payload, PayloadExt, REPORT, SetImpl, SetMeta, SetResult,
-    ToZigbee, ZclAction, number_json,
+    Action, Fields, FromZigbee, Payload, PayloadExt, REPORT, SetMeta, SetResult, ToZigbee,
+    ZclAction, number_json,
 };
 use crate::protocol::zcl::dt;
 
@@ -154,20 +154,15 @@ fn onoff_brightness_set(set: &SetMeta) -> Result<SetResult> {
 
 /// `tuya.tz.TS110E_onoff_brightness`
 pub fn tz_ts110e_onoff_brightness() -> ToZigbee {
-    ToZigbee {
-        keys: vec!["state".into(), "brightness".into()],
-        set: Some(SetImpl::Native(Arc::new(|_, _, set| {
-            onoff_brightness_set(set)
-        }))),
-        get: Some(GetImpl::Native(Arc::new(|key, _| {
+    ToZigbee::new(["state", "brightness"])
+        .on_set(|_, _, set| onoff_brightness_set(set))
+        .on_get(|key, _| {
             Ok(match key {
                 "state" => vec![read("genOnOff", &["onOff"])],
                 "brightness" => vec![read("genLevelCtrl", &[BRIGHTNESS])],
                 _ => vec![],
             })
-        }))),
-        ..Default::default()
-    }
+        })
 }
 
 fn typed_write(attribute: &str, data_type: u8, value: Json) -> Action {
@@ -210,8 +205,8 @@ fn options_set(key: &str, value: &Json) -> Result<Vec<Action>> {
 
 /// `tuya.tz.TS110E_options`: min / max brightness, light / switch type.
 pub fn tz_ts110e_options() -> ToZigbee {
-    ToZigbee {
-        keys: [
+    ToZigbee::new(
+        [
             "min_brightness",
             "max_brightness",
             "light_type",
@@ -219,37 +214,37 @@ pub fn tz_ts110e_options() -> ToZigbee {
         ]
         .map(String::from)
         .to_vec(),
-        set: Some(SetImpl::Native(Arc::new(|key, value, _| {
-            Ok(SetResult {
-                actions: options_set(key, value)?,
-                state: Payload::from_iter([(key.to_string(), value.clone())]),
-            })
-        }))),
-        get: Some(GetImpl::Native(Arc::new(|key, _| {
-            let attribute = match key {
-                "min_brightness" => MIN_BRIGHTNESS,
-                "max_brightness" => MAX_BRIGHTNESS,
-                _ => TYPE,
-            };
-            Ok(vec![read("genLevelCtrl", &[attribute])])
-        }))),
-        ..Default::default()
-    }
+    )
+    .on_set(|key, value, _| {
+        Ok(SetResult {
+            actions: options_set(key, value)?,
+            state: Payload::from_iter([(key.to_string(), value.clone())]),
+        })
+    })
+    .on_get(|key, _| {
+        let attribute = match key {
+            "min_brightness" => MIN_BRIGHTNESS,
+            "max_brightness" => MAX_BRIGHTNESS,
+            _ => TYPE,
+        };
+        Ok(vec![read("genLevelCtrl", &[attribute])])
+    })
 }
 
 /// `tuya.tz.TS110E_light_onoff_brightness`: `tz.light_onoff_brightness`, preceded by an On
 /// when turning on (the device doesn't turn off by a press after only moveToLevelWithOnOff).
 pub fn tz_ts110e_light_onoff_brightness() -> ToZigbee {
-    let mut tz = crate::devices::light::tz_light_onoff_brightness(LightMeta::default(), false);
-    tz.set = Some(SetImpl::Native(Arc::new(|_, _, set| {
-        let message = set.message;
-        let turn_on = message.get("state") == Some(&json!("ON"))
-            || message.get_f64("brightness").is_some_and(|b| b > 1.0);
-        let mut result = crate::devices::light::onoff_brightness_set(LightMeta::default(), set)?;
-        if turn_on {
-            result.actions.insert(0, on_off_command(Some(true)));
-        }
-        Ok(result)
-    })));
-    tz
+    crate::devices::light::tz_light_onoff_brightness(LightMeta::default(), false).on_set(
+        |_, _, set| {
+            let message = set.message;
+            let turn_on = message.get("state") == Some(&json!("ON"))
+                || message.get_f64("brightness").is_some_and(|b| b > 1.0);
+            let mut result =
+                crate::devices::light::onoff_brightness_set(LightMeta::default(), set)?;
+            if turn_on {
+                result.actions.insert(0, on_off_command(Some(true)));
+            }
+            Ok(result)
+        },
+    )
 }

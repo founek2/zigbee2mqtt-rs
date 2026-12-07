@@ -2,11 +2,9 @@
 //! definitions share and that need native code. The others are Rhai, in the base module
 //! `devices/tuya/base/local.rhai`.
 
-use std::sync::Arc;
-
 use crate::devices::converters::command;
 use crate::devices::light::{Color, ColorState, LightMeta, color_set, color_temp_range, tz_color};
-use crate::devices::{SetImpl, SetResult, ToZigbee};
+use crate::devices::{SetResult, ToZigbee};
 
 /// `tzLocal` color of TS0504B: white (RGB 1/1/1, or the white of the zigbee2mqtt frontend / Home
 /// Assistant color pickers) switches the RGB channels off (`tuyaRgbMode` 0); other colors are
@@ -16,9 +14,14 @@ pub fn tz_ts0504b_color() -> ToZigbee {
         apply_red_fix: true,
         ..Default::default()
     };
-    ToZigbee {
-        keys: vec!["color".into()],
-        set: Some(SetImpl::Native(Arc::new(move |_, value, set| {
+    // `tz.light_color`'s get
+    let get = tz_color(lm, true, false)
+        .native_get()
+        .cloned()
+        .expect("tz.light_color is native");
+    ToZigbee::new(["color"])
+        .with_get(get)
+        .on_set(move |_, value, set| {
             // the XY of white
             let white = match Color::from_converter_arg(value)? {
                 Color::Rgb(rgb) if rgb.0 == 1.0 && rgb.1 == 1.0 && rgb.2 == 1.0 => {
@@ -44,8 +47,5 @@ pub fn tz_ts0504b_color() -> ToZigbee {
                 actions: vec![command("lightingColorCtrl", 0xf0, vec![0])],
                 state,
             })
-        }))),
-        get: tz_color(lm, true, false).get,
-        ..Default::default()
-    }
+        })
 }

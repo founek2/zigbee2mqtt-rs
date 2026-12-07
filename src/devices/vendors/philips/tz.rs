@@ -14,8 +14,8 @@ use crate::devices::converters::fz;
 use crate::devices::light::{Rgb, map_number_range};
 use crate::devices::utils::{assert_string, get_from_lookup, to_number};
 use crate::devices::{
-    Action, Fields, FromZigbee, GetImpl, Meta, Payload, PayloadExt, REPORT, SetImpl, SetMeta,
-    SetResult, ToZigbee, ZclAction,
+    Action, Fields, FromZigbee, Meta, Payload, PayloadExt, REPORT, SetMeta, SetResult, ToZigbee,
+    ZclAction,
 };
 use crate::types::OnOff;
 
@@ -133,103 +133,88 @@ fn power_on_set(value: &Json, set: &SetMeta) -> Result<SetResult> {
 
 /// `philipsTz.hue_power_on_behavior`
 pub fn hue_power_on_behavior() -> ToZigbee {
-    ToZigbee {
-        keys: vec!["hue_power_on_behavior".into()],
-        set: Some(SetImpl::Native(Arc::new(|_, value, set| {
-            power_on_set(value, set)
-        }))),
-        ..Default::default()
-    }
+    ToZigbee::new(["hue_power_on_behavior"]).on_set(|_, value, set| power_on_set(value, set))
 }
 
 /// `philipsTz.hue_power_on_error`: the power on settings need `hue_power_on_behavior`.
 pub fn hue_power_on_error() -> ToZigbee {
-    ToZigbee {
-        keys: [
+    ToZigbee::new(
+        [
             "hue_power_on_brightness",
             "hue_power_on_color_temperature",
             "hue_power_on_color",
         ]
         .map(String::from)
         .to_vec(),
-        set: Some(SetImpl::Native(Arc::new(|_, _, set| {
-            if !set.message.contains_key("hue_power_on_behavior") {
-                bail!("Provide a value for 'hue_power_on_behavior'");
-            }
-            Ok(SetResult::default())
-        }))),
-        ..Default::default()
-    }
+    )
+    .on_set(|_, _, set| {
+        if !set.message.contains_key("hue_power_on_behavior") {
+            bail!("Provide a value for 'hue_power_on_behavior'");
+        }
+        Ok(SetResult::default())
+    })
 }
 
 /// `philipsTz.effect`: Hue effects natively, the stop variants also stop Hue effects, the others
 /// with the standard `tz.effect`.
 pub fn effect() -> ToZigbee {
-    ToZigbee {
-        keys: vec!["effect".into()],
-        set: Some(SetImpl::Native(Arc::new(|key, value, set| {
-            let lower = assert_string(value, Some("effect"))?.to_lowercase();
-            if matches!(
-                lower.as_str(),
-                "none" | "stop_hue_effect" | "finish_effect" | "stop_effect"
-            ) {
-                let mut actions = vec![multi_color(codec::hex_bytes("200000"))];
-                if matches!(lower.as_str(), "finish_effect" | "stop_effect")
-                    && let Ok(r) = crate::devices::light::effect_set(key, value, set)
-                {
-                    actions.extend(r.actions);
-                }
-                return Ok(SetResult {
-                    actions,
-                    state: Payload::from_iter([("effect".into(), json!("none"))]),
-                });
+    ToZigbee::new(["effect"]).on_set(|key, value, set| {
+        let lower = assert_string(value, Some("effect"))?.to_lowercase();
+        if matches!(
+            lower.as_str(),
+            "none" | "stop_hue_effect" | "finish_effect" | "stop_effect"
+        ) {
+            let mut actions = vec![multi_color(codec::hex_bytes("200000"))];
+            if matches!(lower.as_str(), "finish_effect" | "stop_effect")
+                && let Ok(r) = crate::devices::light::effect_set(key, value, set)
+            {
+                actions.extend(r.actions);
             }
-            let Some(t) = codec::effect_type(&lower) else {
-                return crate::devices::light::effect_set(key, value, set);
-            };
-            let mut d = Philips2Data {
-                on_off: Some(true),
-                effect_type: Some(t),
-                ..Default::default()
-            };
-            if let Some(c) = set.message.get("color") {
-                d.color_xy = Some(color_xy(c)?);
-            }
-            if let Some(s) = set.message.get("effect_speed") {
-                d.effect_speed = Some(clamp(crate::js::number(s), 0.0, 1.0));
-            }
-            let mut state = Payload::from_iter([("effect".into(), json!(lower))]);
-            if let Some(s) = d.effect_speed {
-                state.set("effect_speed", crate::devices::number_json(s));
-            }
-            Ok(SetResult {
-                actions: vec![
-                    multi_color(codec::encode(&d)),
-                    Action::Delayed {
-                        ms: 1000,
-                        action: Box::new(Action::Optional(Box::new(read_state()))),
-                    },
-                ],
-                state,
-            })
-        }))),
-        ..Default::default()
-    }
+            return Ok(SetResult {
+                actions,
+                state: Payload::from_iter([("effect".into(), json!("none"))]),
+            });
+        }
+        let Some(t) = codec::effect_type(&lower) else {
+            return crate::devices::light::effect_set(key, value, set);
+        };
+        let mut d = Philips2Data {
+            on_off: Some(true),
+            effect_type: Some(t),
+            ..Default::default()
+        };
+        if let Some(c) = set.message.get("color") {
+            d.color_xy = Some(color_xy(c)?);
+        }
+        if let Some(s) = set.message.get("effect_speed") {
+            d.effect_speed = Some(clamp(crate::js::number(s), 0.0, 1.0));
+        }
+        let mut state = Payload::from_iter([("effect".into(), json!(lower))]);
+        if let Some(s) = d.effect_speed {
+            state.set("effect_speed", crate::devices::number_json(s));
+        }
+        Ok(SetResult {
+            actions: vec![
+                multi_color(codec::encode(&d)),
+                Action::Delayed {
+                    ms: 1000,
+                    action: Box::new(Action::Optional(Box::new(read_state()))),
+                },
+            ],
+            state,
+        })
+    })
 }
 
 /// `philipsTz.gradient_scene`
 pub fn gradient_scene() -> ToZigbee {
-    ToZigbee {
-        keys: vec!["gradient_scene".into()],
-        set: Some(SetImpl::Native(Arc::new(|_, value, _| {
-            let scene = get_from_lookup(value, GRADIENT_SCENES)?;
-            Ok(SetResult {
-                actions: vec![multi_color(codec::hex_bytes(scene))],
-                state: Payload::new(),
-            })
-        }))),
-        ..Default::default()
-    }
+    ToZigbee::new(["gradient_scene"]).on_set(|_, value, _| {
+        let scene = get_from_lookup(value, GRADIENT_SCENES)?;
+        Ok(SetResult {
+            actions: vec![multi_color(codec::hex_bytes(scene))],
+            state: Payload::new(),
+        })
+    })
 }
 
 fn gradient_set(key: &str, value: &Json, set: &SetMeta) -> Result<SetResult> {
@@ -278,14 +263,9 @@ fn gradient_set(key: &str, value: &Json, set: &SetMeta) -> Result<SetResult> {
 
 /// `philipsTz.gradient({reverse: true})`
 pub fn gradient() -> ToZigbee {
-    ToZigbee {
-        keys: vec!["gradient".into(), "gradient_style".into()],
-        set: Some(SetImpl::Native(Arc::new(gradient_set))),
-        get: Some(GetImpl::Native(Arc::new(|_, _| {
-            Ok(vec![Action::Optional(Box::new(read_state()))])
-        }))),
-        ..Default::default()
-    }
+    ToZigbee::new(["gradient", "gradient_style"])
+        .on_set(gradient_set)
+        .on_get(|_, _| Ok(vec![Action::Optional(Box::new(read_state()))]))
 }
 
 /// `manuSpecificPhilips2Fz`: the decoded light state (and the raw blob as `philips_raw`).

@@ -9,9 +9,7 @@ use serde_json::{Value as Json, json};
 
 use crate::devices::converters::fz;
 use crate::devices::exposes::{Expose, access};
-use crate::devices::{
-    Action, Extend, GetImpl, Payload, REPORT, SetImpl, SetResult, ToZigbee, ZclAction,
-};
+use crate::devices::{Action, Extend, Payload, REPORT, SetResult, ToZigbee, ZclAction};
 use crate::js;
 use crate::protocol::zcl::dt;
 
@@ -139,11 +137,8 @@ pub fn cyclic_irrigation(kind: Cyclic) -> Extend {
         }),
     );
     let read = move || Action::Zcl(ZclAction::read(CLUSTER, [kind.attribute()]));
-    let to_zigbee = ToZigbee {
-        endpoints: None,
-        keys: vec![kind.key().into()],
-        options: vec![],
-        set: Some(SetImpl::Native(Arc::new(move |key, value, _| {
+    let to_zigbee = ToZigbee::new([kind.key()])
+        .on_set(move |key, value, _| {
             let bytes = json!(encode(kind, value));
             Ok(SetResult {
                 actions: vec![Action::Zcl(ZclAction::write(
@@ -152,9 +147,8 @@ pub fn cyclic_irrigation(kind: Cyclic) -> Extend {
                 ))],
                 state: Payload::from_iter([(key.to_string(), value.clone())]),
             })
-        }))),
-        get: Some(GetImpl::Native(Arc::new(move |_, _| Ok(vec![read()])))),
-    };
+        })
+        .on_get(move |_, _| Ok(vec![read()]));
     Extend {
         exposes: vec![kind.expose()],
         from_zigbee: vec![from_zigbee],

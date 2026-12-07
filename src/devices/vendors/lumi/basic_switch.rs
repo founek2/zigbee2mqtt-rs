@@ -10,8 +10,7 @@ use super::helpers::lumi;
 use crate::devices::converters::fz;
 use crate::devices::utils::get_from_lookup;
 use crate::devices::{
-    FromZigbee, GetImpl, Payload, PayloadExt, REPORT, SetImpl, SetMeta, SetResult, ToZigbee,
-    ZclAction,
+    FromZigbee, Payload, PayloadExt, REPORT, SetMeta, SetResult, ToZigbee, ZclAction,
 };
 
 fn mode_name(v: &Json, table: &[(i64, &'static str)]) -> Option<&'static str> {
@@ -69,49 +68,46 @@ fn attribute(set: &SetMeta, what: &str) -> Result<u16> {
 
 /// `lumi_switch_operation_mode_basic` (with `get: false` for `convertGet: null`).
 pub fn tz_switch_operation_mode_basic(get: bool) -> ToZigbee {
-    ToZigbee {
-        keys: vec!["operation_mode".into()],
-        set: Some(SetImpl::Native(Arc::new(|key, value, set| {
-            let mut target = value
-                .get("state")
-                .filter(|s| !s.is_null())
-                .unwrap_or(value)
-                .clone();
-            let code = if set.meta.endpoints.multi_endpoint {
-                let side = set.endpoint_name.unwrap_or("undefined");
-                // control_relay of a two button switch is the addressed side
-                if target == json!("control_relay") {
-                    target = json!(format!("control_{side}_relay"));
-                }
-                let table = [
-                    ("control_left_relay", 0x12),
-                    ("control_right_relay", 0x22),
-                    ("decoupled", 0xfe),
-                ];
-                *get_from_lookup(&target, &table)?
-            } else {
-                *get_from_lookup(&target, &[("control_relay", 0x12), ("decoupled", 0xfe)])?
-            };
-            let attr = attribute(set, "changing")?;
-            Ok(SetResult {
-                actions: vec![lumi(
-                    ZclAction::write(
-                        "genBasic",
-                        vec![(attr.to_string(), Some(0x20), json!(code))],
-                    )
-                    .endpoint(1),
-                )],
-                state: Payload::from_iter([(key.to_string(), target)]),
-            })
-        }))),
-        get: get.then(|| {
-            GetImpl::Native(Arc::new(|_, set| {
-                Ok(vec![lumi(ZclAction::read(
+    let tz = ToZigbee::new(["operation_mode"]).on_set(|key, value, set| {
+        let mut target = value
+            .get("state")
+            .filter(|s| !s.is_null())
+            .unwrap_or(value)
+            .clone();
+        let code = if set.meta.endpoints.multi_endpoint {
+            let side = set.endpoint_name.unwrap_or("undefined");
+            // control_relay of a two button switch is the addressed side
+            if target == json!("control_relay") {
+                target = json!(format!("control_{side}_relay"));
+            }
+            let table = [
+                ("control_left_relay", 0x12),
+                ("control_right_relay", 0x22),
+                ("decoupled", 0xfe),
+            ];
+            *get_from_lookup(&target, &table)?
+        } else {
+            *get_from_lookup(&target, &[("control_relay", 0x12), ("decoupled", 0xfe)])?
+        };
+        let attr = attribute(set, "changing")?;
+        Ok(SetResult {
+            actions: vec![lumi(
+                ZclAction::write(
                     "genBasic",
-                    vec![attribute(set, "getting")?.to_string()],
-                ))])
-            }))
-        }),
-        ..Default::default()
+                    vec![(attr.to_string(), Some(0x20), json!(code))],
+                )
+                .endpoint(1),
+            )],
+            state: Payload::from_iter([(key.to_string(), target)]),
+        })
+    });
+    if !get {
+        return tz;
     }
+    tz.on_get(|_, set| {
+        Ok(vec![lumi(ZclAction::read(
+            "genBasic",
+            vec![attribute(set, "getting")?.to_string()],
+        ))])
+    })
 }

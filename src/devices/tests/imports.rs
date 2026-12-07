@@ -193,3 +193,37 @@ fn index_cache_follows_base_modules() {
     assert_eq!(load(), "BB");
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// A native converter called only inside a base module's closure gets the converter's context,
+/// although the importing script itself calls none.
+#[test]
+fn native_calls_in_base_modules_have_a_context() {
+    let base = r#"
+        fn humidity_or_nothing() {
+            #{ cluster: "msRelativeHumidity", types: ["attributeReport"],
+               convert: |msg, meta| if msg.data.measuredValue < 0 { () } else { fz::humidity().convert(msg, meta) } }
+        }
+    "#;
+    let script = format!(
+        r#"
+        import "conv";
+        device(#{{ {DEVICE}, from_zigbee: [conv::humidity_or_nothing()] }});
+    "#
+    );
+    let dir = scripts_dir(
+        "imports-native",
+        &[("acme/base/conv.rhai", base), ("acme/acme1.rhai", &script)],
+    );
+    let reg = Registry::load_dir(&dir).unwrap();
+    let def = definition(&reg, "ACME1");
+    let report = msg(
+        "msRelativeHumidity",
+        "attributeReport",
+        json!({"measuredValue": 4550}),
+    );
+    assert_eq!(
+        convert(&reg, &def, &device("ACME1"), report),
+        json!({"humidity": 45.5})
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}

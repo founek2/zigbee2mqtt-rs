@@ -11,8 +11,7 @@ use crate::devices::converters::{VoltageToPercentage, fz, msg_processed, num};
 use crate::devices::exposes::{Expose, access, presets};
 use crate::devices::utils::{assert_string, get_from_lookup, get_from_lookup_by_value, table};
 use crate::devices::{
-    Extend, GetImpl, MessageType, Payload, PayloadExt, REPORT, SetImpl, SetResult, ToZigbee,
-    number_json,
+    Extend, MessageType, Payload, PayloadExt, REPORT, SetResult, ToZigbee, number_json,
 };
 
 /// `lumiP1Battery`'s `meta.battery.voltageToPercentage`
@@ -94,25 +93,21 @@ pub fn p1_detection_distance() -> Extend {
             )]))
         }),
     );
-    let set = SetImpl::Native(Arc::new(|_, value, _| {
-        let name = assert_string(value, Some("detection_distance"))?.to_lowercase();
-        let v = get_from_lookup(&json!(name), &distances())?.clone();
-        Ok(SetResult {
-            actions: vec![lumi_write(0x010c, 0x20, v), lumi_read(0x010c)],
-            state: Payload::new(),
-        })
-    }));
     Extend {
         exposes: vec![expose],
         from_zigbee: vec![from_zigbee],
-        to_zigbee: vec![ToZigbee {
-            keys: vec!["detection_distance".into()],
-            set: Some(set),
-            get: Some(GetImpl::Native(Arc::new(|_, _| {
-                Ok(vec![lumi_read(0x010c)])
-            }))),
-            ..Default::default()
-        }],
+        to_zigbee: vec![
+            ToZigbee::new(["detection_distance"])
+                .on_set(|_, value, _| {
+                    let name = assert_string(value, Some("detection_distance"))?.to_lowercase();
+                    let v = get_from_lookup(&json!(name), &distances())?.clone();
+                    Ok(SetResult {
+                        actions: vec![lumi_write(0x010c, 0x20, v), lumi_read(0x010c)],
+                        state: Payload::new(),
+                    })
+                })
+                .on_get(|_, _| Ok(vec![lumi_read(0x010c)])),
+        ],
         ..Default::default()
     }
 }

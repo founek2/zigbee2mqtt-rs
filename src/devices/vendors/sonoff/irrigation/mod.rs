@@ -9,11 +9,9 @@ mod settings;
 mod status;
 mod units;
 
-use std::sync::Arc;
-
 use crate::devices::converters::{on_off_set, tz_on_off};
 use crate::devices::utils::assert_number;
-use crate::devices::{Fields, PayloadExt, SetImpl, ToZigbee, number_json};
+use crate::devices::{Fields, PayloadExt, ToZigbee, number_json};
 
 pub use cyclic::{Cyclic, cyclic_irrigation};
 pub use history::read_swvzf_record;
@@ -28,17 +26,14 @@ pub use status::irrigation_schedule_status;
 /// `tzLocal.on_off_fixed_on_time`: `tz.on_off` with `on_time` given in tenths of the seconds
 /// `tz.on_off` multiplies it into (https://github.com/Koenkk/zigbee2mqtt/issues/27980).
 pub fn tz_on_off_fixed_on_time() -> ToZigbee {
-    ToZigbee {
-        set: Some(SetImpl::Native(Arc::new(|_, _, set| {
-            let Some(on_time) = set.message.defined("on_time") else {
-                return on_off_set(set.message.get("state"), set);
-            };
-            let on_time = assert_number(on_time, Some("on_time"))?;
-            let mut message = set.message.clone();
-            message.set("on_time", number_json(on_time / 10.0));
-            let set = set.with_message(&message);
-            on_off_set(message.get("state"), &set)
-        }))),
-        ..tz_on_off()
-    }
+    tz_on_off().on_set(|_, _, set| {
+        let Some(on_time) = set.message.defined("on_time") else {
+            return on_off_set(set.message.get("state"), set);
+        };
+        let on_time = assert_number(on_time, Some("on_time"))?;
+        let mut message = set.message.clone();
+        message.set("on_time", number_json(on_time / 10.0));
+        let set = set.with_message(&message);
+        on_off_set(message.get("state"), &set)
+    })
 }

@@ -13,8 +13,7 @@ use crate::devices::converters::fz;
 use crate::devices::exposes::{Expose, access};
 use crate::devices::utils::assert_object;
 use crate::devices::{
-    Action, Extend, Fields, MessageType, Meta, Payload, PayloadExt, SetImpl, SetResult, ToZigbee,
-    ZclAction,
+    Action, Extend, Fields, MessageType, Meta, Payload, PayloadExt, SetResult, ToZigbee, ZclAction,
 };
 use crate::util::local_utc_offset_secs;
 
@@ -424,19 +423,13 @@ pub fn read_swvzf_record(has_flow_meter: bool, dual_channel: bool) -> Extend {
                 .with::<Reads, _>(&meta.device.ieee_addr, STORE, |r| on_answer(shape, r, body))
         }),
     );
-    let set = SetImpl::Native(Arc::new(move |key, value, set| {
-        send_request(shape, key, value, &set.meta)
-    }));
     Extend {
         exposes: exposes(has_flow_meter),
         from_zigbee: vec![from_zigbee],
-        to_zigbee: vec![ToZigbee {
-            endpoints: None,
-            keys: vec![KEY.into()],
-            options: vec![],
-            set: Some(set),
-            get: None,
-        }],
+        to_zigbee: vec![
+            ToZigbee::new([KEY])
+                .on_set(move |key, value, set| send_request(shape, key, value, &set.meta)),
+        ],
         ..Default::default()
     }
 }

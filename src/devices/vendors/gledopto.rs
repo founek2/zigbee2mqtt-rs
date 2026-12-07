@@ -9,7 +9,7 @@ use serde_json::{Value as Json, json};
 use crate::devices::converters::on_off_command;
 use crate::devices::light::{LightArgs, light};
 use crate::devices::{
-    Action, Extend, Fields, Payload, PayloadExt, SetImpl, SetMeta, SetResult, ToZigbee, number_json,
+    Action, Extend, Fields, Payload, PayloadExt, SetMeta, SetResult, ToZigbee, number_json,
 };
 use crate::types::OnOff;
 
@@ -35,8 +35,8 @@ fn call(inner: &Inner, key: &str, value: &Json, set: &SetMeta) -> anyhow::Result
 
 /// `gledopto_light_onoff_brightness`: GL-S-007ZS / GL-C-009 don't turn on with
 /// moveToLevelWithOnOff: an On (and a second) first.
-fn onoff_brightness(inner: Inner) -> SetImpl {
-    SetImpl::Native(Arc::new(move |key, value, set| {
+fn onoff_brightness(inner: Inner) -> Inner {
+    Arc::new(move |key, value, set| {
         let mut result = call(&inner, key, value, set)?;
         let on = set.message.get_on_off("state") == Some(OnOff::On);
         if on && matches!(set.meta.model, "GL-S-007ZS" | "GL-C-009") {
@@ -50,13 +50,13 @@ fn onoff_brightness(inner: Inner) -> SetImpl {
                 }));
         }
         Ok(result)
-    }))
+    })
 }
 
 /// `gledopto_light_color` / `gledopto_light_colortemp` / `gledopto_light_color_colortemp`.
-fn color(inner: Inner, both: bool) -> SetImpl {
+fn color(inner: Inner, both: bool) -> Inner {
     use crate::devices::light::Xy;
-    SetImpl::Native(Arc::new(move |key, value, set| {
+    Arc::new(move |key, value, set| {
         let mut result = call(&inner, key, value, set)?;
         result.state.set("state", OnOff::On);
         if both && key == "color" {
@@ -75,7 +75,7 @@ fn color(inner: Inner, both: bool) -> SetImpl {
             }
         }
         Ok(result)
-    }))
+    })
 }
 
 /// `gledoptoLight(args)`: `powerOnBehavior` off by default, colors in xy and hs.
@@ -89,15 +89,15 @@ pub fn gledopto_light(args: &LightArgs) -> Extend {
 }
 
 fn replace(tz: &mut ToZigbee, both: bool) {
-    let Some(SetImpl::Native(inner)) = tz.set.clone() else {
+    let Some(inner) = tz.native_set().cloned() else {
         return;
     };
     let has = |k: &str| tz.keys.iter().any(|x| x == k);
     if has("state") && has("brightness") {
         tz.keys
             .retain(|k| matches!(k.as_str(), "state" | "brightness" | "brightness_percent"));
-        tz.set = Some(onoff_brightness(inner));
+        *tz = std::mem::take(tz).with_set(onoff_brightness(inner));
     } else if has("color") || (has("color_temp") && !has("color_temp_move")) {
-        tz.set = Some(color(inner, both));
+        *tz = std::mem::take(tz).with_set(color(inner, both));
     }
 }

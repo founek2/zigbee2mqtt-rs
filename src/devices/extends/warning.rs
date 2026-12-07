@@ -8,9 +8,7 @@ use serde_json::{Value as Json, json};
 use crate::devices::converters::{cluster_command, fz, read, write};
 use crate::devices::exposes::{Expose, access};
 use crate::devices::utils::get_from_lookup;
-use crate::devices::{
-    Extend, Fields, GetImpl, Payload, REPORT, SetImpl, SetMeta, SetResult, ToZigbee,
-};
+use crate::devices::{Extend, Fields, Payload, REPORT, SetMeta, SetResult, ToZigbee};
 use crate::js;
 use crate::protocol::zcl::specific::ss_ias_wd::StartWarning;
 
@@ -124,16 +122,12 @@ fn warning_expose() -> Expose {
 fn warning_converter(
     set: impl Fn(&Json, &SetMeta) -> Result<crate::devices::Action> + Send + Sync + 'static,
 ) -> ToZigbee {
-    ToZigbee {
-        keys: vec!["warning".into()],
-        set: Some(SetImpl::Native(Arc::new(move |_, value, meta| {
-            Ok(SetResult {
-                actions: vec![set(value, meta)?],
-                state: Payload::new(),
-            })
-        }))),
-        ..Default::default()
-    }
+    ToZigbee::new(["warning"]).on_set(move |_, value, meta| {
+        Ok(SetResult {
+            actions: vec![set(value, meta)?],
+            state: Payload::new(),
+        })
+    })
 }
 
 /// `m.iasWarning({reversePayload, maxDuration})`: a stop request defaults to no strobe, no
@@ -179,19 +173,16 @@ pub fn ias_warning(reverse_payload: bool, max_duration: Option<(f64, f64)>) -> E
                 Some(p)
             }),
         ));
-        to_zigbee.push(ToZigbee {
-            keys: vec!["max_duration".into()],
-            set: Some(SetImpl::Native(Arc::new(|key, value, _| {
-                Ok(SetResult {
-                    actions: vec![write("ssIasWd", "maxDuration", value.clone())],
-                    state: Payload::from_iter([(key.to_string(), value.clone())]),
+        to_zigbee.push(
+            ToZigbee::new(["max_duration"])
+                .on_set(|key, value, _| {
+                    Ok(SetResult {
+                        actions: vec![write("ssIasWd", "maxDuration", value.clone())],
+                        state: Payload::from_iter([(key.to_string(), value.clone())]),
+                    })
                 })
-            }))),
-            get: Some(GetImpl::Native(Arc::new(|_, _| {
-                Ok(vec![read("ssIasWd", &["maxDuration"])])
-            }))),
-            ..Default::default()
-        });
+                .on_get(|_, _| Ok(vec![read("ssIasWd", &["maxDuration"])])),
+        );
     }
     Extend {
         exposes,

@@ -1,7 +1,5 @@
 //! Basic extends: `m.onOff()`, `m.identify()`, power source and binding quirks.
 
-use std::sync::Arc;
-
 use serde_json::json;
 
 use crate::devices::converters::{
@@ -11,8 +9,7 @@ use crate::devices::converters::{
 use crate::devices::exposes::{Expose, access, presets};
 use crate::devices::extends::{ReportingConfig, expose_endpoints, setup_reporting};
 use crate::devices::{
-    Action, ClusterSide, DeviceField, Extend, Fields, Payload, SetImpl, SetResult, ToZigbee,
-    ZclAction,
+    Action, ClusterSide, DeviceField, Extend, Fields, Payload, SetResult, ToZigbee, ZclAction,
 };
 use crate::protocol::zcl::specific::{gen_identify, gen_poll_ctrl};
 
@@ -29,10 +26,7 @@ pub fn on_off(
         names,
     );
     let mut from_zigbee = vec![fz_on_off()];
-    let mut to_zigbee = vec![ToZigbee {
-        endpoints: endpoint_names.clone(),
-        ..tz_on_off()
-    }];
+    let mut to_zigbee = vec![tz_on_off().with_endpoints(endpoint_names.clone())];
     if power_on_behavior {
         exposes.extend(expose_endpoints(
             presets::power_on_behavior(&["off", "on", "toggle", "previous"]),
@@ -215,21 +209,20 @@ pub fn identify(is_sleepy: bool, endpoint_names: Option<Vec<String>>) -> Extend 
         .with_description("Sets the duration of the identification procedure in seconds (i.e., how long the device would flash).The value ranges from 1 to 30 seconds (default: 3).")
         .with_value_min(json!(1))
         .with_value_max(json!(30));
-    let to_zigbee = vec![ToZigbee {
-        endpoints: endpoint_names,
-        keys: vec!["identify".into()],
-        options: vec![timeout],
-        set: Some(SetImpl::Native(Arc::new(|_, _, set| {
-            let secs = set.meta.options.get_f64("identify_timeout").unwrap_or(3.0) as u16;
-            Ok(SetResult {
-                actions: vec![cluster_command(gen_identify::Identify {
-                    identifytime: secs,
-                })],
-                state: Payload::new(),
+    let to_zigbee = vec![
+        ToZigbee::new(["identify"])
+            .on_set(|_, _, set| {
+                let secs = set.meta.options.get_f64("identify_timeout").unwrap_or(3.0) as u16;
+                Ok(SetResult {
+                    actions: vec![cluster_command(gen_identify::Identify {
+                        identifytime: secs,
+                    })],
+                    state: Payload::new(),
+                })
             })
-        }))),
-        get: None,
-    }];
+            .with_options(vec![timeout])
+            .with_endpoints(endpoint_names),
+    ];
     Extend {
         exposes,
         to_zigbee,

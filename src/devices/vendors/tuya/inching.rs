@@ -8,9 +8,7 @@ use serde_json::{Map, Value as Json, json};
 use super::decoders::{base64, base64_decode};
 use crate::devices::converters::fz;
 use crate::devices::exposes::{Expose, access};
-use crate::devices::{
-    Action, FromZigbee, Payload, REPORT, SetImpl, SetResult, ToZigbee, ZclAction,
-};
+use crate::devices::{Action, FromZigbee, Payload, REPORT, SetResult, ToZigbee, ZclAction};
 use crate::js;
 
 const CLUSTER: &str = "manuSpecificTuya4";
@@ -71,20 +69,16 @@ pub(super) fn from_zigbee() -> FromZigbee {
 
 /// `tuya.tz.inchingSwitch`: the command goes to endpoint 1.
 pub(super) fn to_zigbee() -> ToZigbee {
-    ToZigbee {
-        keys: vec!["inching_control_set".into()],
-        set: Some(SetImpl::Native(Arc::new(|key, value, _| {
-            Ok(SetResult {
-                // `Buffer.from(base64String)`: the characters of the base64 text
-                actions: vec![Action::Zcl(
-                    ZclAction::command(CLUSTER, SET_INCHING_SWITCH, encode(value).into_bytes())
-                        .endpoint(1),
-                )],
-                state: Payload::from_iter([(key.to_string(), value.clone())]),
-            })
-        }))),
-        ..Default::default()
-    }
+    ToZigbee::new(["inching_control_set"]).on_set(|key, value, _| {
+        Ok(SetResult {
+            // `Buffer.from(base64String)`: the characters of the base64 text
+            actions: vec![Action::Zcl(
+                ZclAction::command(CLUSTER, SET_INCHING_SWITCH, encode(value).into_bytes())
+                    .endpoint(1),
+            )],
+            state: Payload::from_iter([(key.to_string(), value.clone())]),
+        })
+    })
 }
 
 /// `valueConverter.inchingSwitch.to`: 3 bytes per configured channel (1..6).

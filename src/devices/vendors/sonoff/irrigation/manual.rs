@@ -10,8 +10,8 @@ use crate::database::DeviceRecord;
 use crate::devices::converters::fz;
 use crate::devices::exposes::{Expose, access};
 use crate::devices::{
-    Action, Extend, Fields, GetImpl, Meta, Payload, PayloadExt, REPORT, SetImpl, SetMeta,
-    SetResult, ToZigbee, ZclAction, number_json,
+    Action, Extend, Fields, Meta, Payload, PayloadExt, REPORT, SetMeta, SetResult, ToZigbee,
+    ZclAction, number_json,
 };
 use crate::js;
 
@@ -263,17 +263,13 @@ pub fn manual_default_settings(has_flow_meter: bool) -> Extend {
             manual_exposes(has_flow_meter, device)
         })],
         from_zigbee: vec![from_zigbee],
-        to_zigbee: vec![ToZigbee {
-            endpoints: None,
-            keys: keys.iter().map(|k| (*k).to_string()).collect(),
-            options: vec![],
-            set: Some(SetImpl::Native(Arc::new(move |key, value, set| {
-                Ok(set_defaults(has_flow_meter, key, value, &set.meta).unwrap_or_default())
-            }))),
-            get: Some(GetImpl::Native(Arc::new(move |_, _| {
-                Ok(vec![read.clone()])
-            }))),
-        }],
+        to_zigbee: vec![
+            ToZigbee::new(keys.iter().map(|k| (*k).to_string()))
+                .on_set(move |key, value, set| {
+                    Ok(set_defaults(has_flow_meter, key, value, &set.meta).unwrap_or_default())
+                })
+                .on_get(move |_, _| Ok(vec![read.clone()])),
+        ],
         ..Default::default()
     }
 }
@@ -357,13 +353,11 @@ pub fn water_flow_unit() -> Extend {
             }
         })],
         from_zigbee: vec![from_zigbee],
-        to_zigbee: vec![ToZigbee {
-            endpoints: None,
-            keys: vec!["water_flow_unit".into()],
-            options: vec![],
-            set: Some(SetImpl::Native(set)),
-            get: Some(GetImpl::Native(get)),
-        }],
+        to_zigbee: vec![
+            ToZigbee::new(["water_flow_unit"])
+                .with_set(set)
+                .with_get(get),
+        ],
         ..Default::default()
     }
 }

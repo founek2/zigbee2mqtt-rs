@@ -8,9 +8,7 @@ use serde_json::{Value as Json, json};
 use super::helpers::lumi_write;
 use crate::devices::converters::fz;
 use crate::devices::utils::get_from_lookup;
-use crate::devices::{
-    Fields, FromZigbee, Payload, PayloadExt, REPORT, SetImpl, SetResult, ToZigbee,
-};
+use crate::devices::{Fields, FromZigbee, Payload, PayloadExt, REPORT, SetResult, ToZigbee};
 use crate::js;
 
 /// `(state key, attribute, lookup)`; `None` lookups are written / published as they are.
@@ -199,29 +197,25 @@ pub fn tz_smart_panel() -> ToZigbee {
     .map(String::from)
     .to_vec();
     keys.extend((1..=3).map(|n| format!("switch_{n}_text_icon")));
-    ToZigbee {
-        keys,
-        set: Some(SetImpl::Native(Arc::new(|key, value, _| {
-            if let Some((_, attr, table)) = ENUM_WRITES.iter().find(|(k, ..)| *k == key) {
-                let code = *get_from_lookup(value, table)?;
-                return Ok(SetResult {
-                    actions: vec![lumi_write(*attr, 0x20, json!(code))],
-                    state: Payload::from_iter([(key.to_string(), value.clone())]),
-                });
-            }
-            if let Some((_, attr, data_type)) = PLAIN.iter().find(|(k, ..)| *k == key) {
-                return Ok(SetResult {
-                    actions: vec![lumi_write(*attr, *data_type, value.clone())],
-                    state: Payload::from_iter([(key.to_string(), value.clone())]),
-                });
-            }
-            match key {
-                "switch_1_text_icon" => text_icon(1, value),
-                "switch_2_text_icon" => text_icon(2, value),
-                "switch_3_text_icon" => text_icon(3, value),
-                _ => bail!("Not supported: '{key}'"),
-            }
-        }))),
-        ..Default::default()
-    }
+    ToZigbee::new(keys).on_set(|key, value, _| {
+        if let Some((_, attr, table)) = ENUM_WRITES.iter().find(|(k, ..)| *k == key) {
+            let code = *get_from_lookup(value, table)?;
+            return Ok(SetResult {
+                actions: vec![lumi_write(*attr, 0x20, json!(code))],
+                state: Payload::from_iter([(key.to_string(), value.clone())]),
+            });
+        }
+        if let Some((_, attr, data_type)) = PLAIN.iter().find(|(k, ..)| *k == key) {
+            return Ok(SetResult {
+                actions: vec![lumi_write(*attr, *data_type, value.clone())],
+                state: Payload::from_iter([(key.to_string(), value.clone())]),
+            });
+        }
+        match key {
+            "switch_1_text_icon" => text_icon(1, value),
+            "switch_2_text_icon" => text_icon(2, value),
+            "switch_3_text_icon" => text_icon(3, value),
+            _ => bail!("Not supported: '{key}'"),
+        }
+    })
 }

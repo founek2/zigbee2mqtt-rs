@@ -285,9 +285,7 @@ fn programming_operation_mode() {
     let reg = registry();
     let (def, dev) = find(&reg, "FC600");
     let tz = converters::thermostat::tz_programming_operation_mode();
-    let Some(SetImpl::Native(convert_set)) = &tz.set else {
-        panic!("native convertSet");
-    };
+    let convert_set = tz.native_set().expect("native convertSet");
     let run = |value: Json| {
         let message = data(json!({ "programming_operation_mode": value.clone() }));
         let meta = Meta::new(&def, &dev, reg.store(), &EMPTY, &EMPTY).for_set(&message);

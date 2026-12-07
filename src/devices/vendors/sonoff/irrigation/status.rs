@@ -9,7 +9,7 @@ use crate::database::DeviceRecord;
 use crate::devices::converters::fz;
 use crate::devices::exposes::{Expose, access};
 use crate::devices::{
-    Action, Extend, GetImpl, Payload, PayloadExt, REPORT, ToZigbee, ZclAction, number_json,
+    Action, Extend, Payload, PayloadExt, REPORT, ToZigbee, ZclAction, number_json,
 };
 use crate::js;
 use crate::util::local_utc_offset_secs;
@@ -197,15 +197,11 @@ pub fn irrigation_schedule_status(
             exposes(has_flow_meter, names.as_deref(), device)
         })],
         from_zigbee: vec![from_zigbee],
-        to_zigbee: vec![ToZigbee {
-            endpoints: endpoint_names,
-            keys: vec![KEY.into()],
-            options: vec![],
-            set: None,
-            get: Some(GetImpl::Native(Arc::new(move |_, _| {
-                Ok(vec![read.clone()])
-            }))),
-        }],
+        to_zigbee: vec![
+            ToZigbee::new([KEY])
+                .on_get(move |_, _| Ok(vec![read.clone()]))
+                .with_endpoints(endpoint_names),
+        ],
         ..Default::default()
     }
 }

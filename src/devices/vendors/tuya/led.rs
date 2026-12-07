@@ -14,8 +14,8 @@ use crate::devices::light::{
 };
 use crate::devices::utils::{assert_number, assert_string};
 use crate::devices::{
-    Action, Fields, FromZigbee, GetImpl, Meta, Payload, PayloadExt, REPORT, SetImpl, SetMeta,
-    SetResult, ToZigbee, number_json,
+    Action, Fields, FromZigbee, Meta, Payload, PayloadExt, REPORT, SetMeta, SetResult, ToZigbee,
+    number_json,
 };
 use crate::js;
 use crate::protocol::zcl::specific::{
@@ -78,9 +78,8 @@ pub fn fz_led_controller() -> FromZigbee {
 /// `tuya.tz.led_controller`: on (move to level 255 with on/off) / off (off with effect), hue
 /// and saturation.
 pub fn tz_led_controller() -> ToZigbee {
-    ToZigbee {
-        keys: vec!["state".into(), "color".into()],
-        set: Some(SetImpl::Native(Arc::new(|key, value, _| {
+    ToZigbee::new(["state", "color"])
+        .on_set(|key, value, _| {
             if key == "state" {
                 let s = assert_string(value, Some(key))?;
                 let action = if s.parse() == Ok(OnOff::Off) {
@@ -131,8 +130,8 @@ pub fn tz_led_controller() -> ToZigbee {
                 ],
                 state: Payload::new(),
             })
-        }))),
-        get: Some(GetImpl::Native(Arc::new(|key, _| {
+        })
+        .on_get(|key, _| {
             Ok(match key {
                 "state" => vec![read("genOnOff", &["onOff"])],
                 _ => vec![read(
@@ -140,9 +139,7 @@ pub fn tz_led_controller() -> ToZigbee {
                     &["currentHue", "currentSaturation"],
                 )],
             })
-        }))),
-        ..Default::default()
-    }
+        })
 }
 
 /// A uint8 command parameter (the ZCL encoder takes the integer part; NaN encodes as 0).
@@ -331,11 +328,9 @@ fn led_control_set(key: &str, value: &Json, set: &SetMeta) -> Result<SetResult> 
 
 /// `tuya.tz.led_control`
 pub fn tz_led_control() -> ToZigbee {
-    ToZigbee {
-        keys: vec!["brightness".into(), "color".into(), "color_temp".into()],
-        options: vec![presets::color_sync()],
-        set: Some(SetImpl::Native(Arc::new(led_control_set))),
-        get: Some(GetImpl::Native(Arc::new(|_, _| {
+    ToZigbee::new(["brightness", "color", "color_temp"])
+        .on_set(led_control_set)
+        .on_get(|_, _| {
             Ok(vec![read(
                 "lightingColorCtrl",
                 &[
@@ -346,7 +341,6 @@ pub fn tz_led_control() -> ToZigbee {
                     "colorTemperature",
                 ],
             )])
-        }))),
-        ..Default::default()
-    }
+        })
+        .with_options(vec![presets::color_sync()])
 }

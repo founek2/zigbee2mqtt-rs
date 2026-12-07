@@ -10,8 +10,8 @@ use serde_json::{Value as Json, json};
 use crate::devices::exposes::{Expose, access};
 use crate::devices::utils::assert_string;
 use crate::devices::{
-    Action, Extend, MessageType, Payload, RespondImpl, Responder, SetImpl, SetResult, ToZigbee,
-    ZclAction, ZclMessage,
+    Action, Extend, MessageType, Payload, RespondImpl, Responder, SetResult, ToZigbee, ZclAction,
+    ZclMessage,
 };
 use crate::js;
 use crate::js::buffer::{self, Endian, IntFormat};
@@ -117,25 +117,14 @@ fn set_sensors_state(value: &Json) -> SetResult {
 pub fn remote_sensor_data() -> Extend {
     let mut to_zigbee: Vec<ToZigbee> = READINGS
         .iter()
-        .map(|(key, ..)| ToZigbee {
-            endpoints: None,
-            keys: vec![(*key).into()],
-            options: vec![],
-            set: Some(SetImpl::Native(Arc::new(|key, value, set| {
-                set_reading(key, value, set.meta.state)
-            }))),
-            get: None,
+        .map(|(key, ..)| {
+            ToZigbee::new([(*key)])
+                .on_set(|key, value, set| set_reading(key, value, set.meta.state))
         })
         .collect();
-    to_zigbee.push(ToZigbee {
-        endpoints: None,
-        keys: vec!["remote_sensors_state".into()],
-        options: vec![],
-        set: Some(SetImpl::Native(Arc::new(|_, value, _| {
-            Ok(set_sensors_state(value))
-        }))),
-        get: None,
-    });
+    to_zigbee.push(
+        ToZigbee::new(["remote_sensors_state"]).on_set(|_, value, _| Ok(set_sensors_state(value))),
+    );
     Extend {
         exposes: remote_exposes(),
         to_zigbee,
@@ -216,46 +205,32 @@ pub fn current_weather_info_02ul() -> Extend {
             .with_description("Manually select a weather icon to display on the E-Ink screen. The display updates immediately if the device is awake. Otherwise, the selected weather will be saved and applied at the next weather update (if Weather Updates is enabled)."),
     ];
     let to_zigbee = vec![
-        ToZigbee {
-            endpoints: None,
-            keys: vec!["periodic_weather_updates".into()],
-            options: vec![],
-            set: Some(SetImpl::Native(Arc::new(|_, _, _| {
-                Ok(SetResult {
-                    actions: vec![Action::Zcl(ZclAction::write(
-                        CLUSTER,
-                        vec![
-                            ("longitude".into(), None, json!(114_057_900)),
-                            ("latitude".into(), None, json!(22_543_100)),
-                        ],
-                    ))],
-                    state: Payload::new(),
+        ToZigbee::new(["periodic_weather_updates"]).on_set(|_, _, _| {
+            Ok(SetResult {
+                actions: vec![Action::Zcl(ZclAction::write(
+                    CLUSTER,
+                    vec![
+                        ("longitude".into(), None, json!(114_057_900)),
+                        ("latitude".into(), None, json!(22_543_100)),
+                    ],
+                ))],
+                state: Payload::new(),
+            })
+        }),
+        // sent without waiting, failures ignored (`.catch(() => undefined)`)
+        ToZigbee::new(["weather"]).on_set(|key, value, _| {
+            assert_string(value, Some(key))?;
+            let actions = weather_code(Some(value))
+                .map(|code| {
+                    Action::Optional(Box::new(Action::Zcl(weather_reply(vec![0x00, 0x01, code]))))
                 })
-            }))),
-            get: None,
-        },
-        ToZigbee {
-            endpoints: None,
-            keys: vec!["weather".into()],
-            options: vec![],
-            // sent without waiting, failures ignored (`.catch(() => undefined)`)
-            set: Some(SetImpl::Native(Arc::new(|key, value, _| {
-                assert_string(value, Some(key))?;
-                let actions = weather_code(Some(value))
-                    .map(|code| {
-                        Action::Optional(Box::new(Action::Zcl(weather_reply(vec![
-                            0x00, 0x01, code,
-                        ]))))
-                    })
-                    .into_iter()
-                    .collect();
-                Ok(SetResult {
-                    actions,
-                    state: state(key, value.clone()),
-                })
-            }))),
-            get: None,
-        },
+                .into_iter()
+                .collect();
+            Ok(SetResult {
+                actions,
+                state: state(key, value.clone()),
+            })
+        }),
     ];
     Extend {
         exposes,

@@ -8,9 +8,7 @@ use crate::devices::converters::fz;
 use crate::devices::exposes::{Expose, access};
 use crate::devices::number::number_json;
 use crate::devices::utils::{assert_string, not_a_number};
-use crate::devices::{
-    Action, Extend, GetImpl, Payload, REPORT, SetImpl, SetResult, ToZigbee, ZclAction,
-};
+use crate::devices::{Action, Extend, NativeSet, Payload, REPORT, SetResult, ToZigbee, ZclAction};
 use crate::js;
 use crate::protocol::zcl::dt;
 
@@ -47,22 +45,22 @@ impl Setting {
     }
 
     /// The extend: converters for `key`, the expose, and the read in `configure`.
-    fn extend(self, expose: Expose, fz_convert: crate::devices::NativeFz, set: SetImpl) -> Extend {
+    fn extend(
+        self,
+        expose: Expose,
+        fz_convert: crate::devices::NativeFz,
+        set: NativeSet,
+    ) -> Extend {
         let key = expose.name.clone().unwrap_or_default();
         Extend {
             exposes: vec![expose],
             from_zigbee: vec![fz("genBasic", REPORT, vec![], fz_convert)],
-            to_zigbee: vec![ToZigbee {
-                keys: vec![key],
-                set: Some(set),
-                get: Some(GetImpl::Native(Arc::new(move |_, _| {
-                    Ok(vec![Action::Zcl(
-                        ZclAction::read("genBasic", [self.0.to_string()])
-                            .manufacturer(MANUFACTURER_CODE),
-                    )])
-                }))),
-                ..Default::default()
-            }],
+            to_zigbee: vec![ToZigbee::new([key]).with_set(set).on_get(move |_, _| {
+                Ok(vec![Action::Zcl(
+                    ZclAction::read("genBasic", [self.0.to_string()])
+                        .manufacturer(MANUFACTURER_CODE),
+                )])
+            })],
             configure: vec![Action::Optional(Box::new(self.read()))],
             ..Default::default()
         }
@@ -89,7 +87,7 @@ pub fn external_switch_type() -> Extend {
             ("external_switch_type_numeric".to_string(), value.clone()),
         ]))
     });
-    let set = SetImpl::Native(Arc::new(move |key, value, _| {
+    let set: NativeSet = Arc::new(move |key, value, _| {
         let name = assert_string(value, None)?;
         // `value_lookup[value] ?? Number.parseInt(value, 10)`; Node's Buffer writes NaN as 0
         let numeric = SWITCH_TYPES
@@ -101,7 +99,7 @@ pub fn external_switch_type() -> Extend {
             actions: vec![setting.write_action(numeric)],
             state: Payload::from_iter([(key.to_string(), value.clone())]),
         })
-    }));
+    });
     setting.extend(expose, convert, set)
 }
 
@@ -124,7 +122,7 @@ pub fn minimum_pwm() -> Extend {
             number_json(js::math_round(value / 5.1)),
         )]))
     });
-    let set = SetImpl::Native(Arc::new(move |key, value, _| {
+    let set: NativeSet = Arc::new(move |key, value, _| {
         let number = match value {
             Json::String(_) => js::parse_int(value),
             other => other
@@ -138,6 +136,6 @@ pub fn minimum_pwm() -> Extend {
             actions: vec![setting.write_action(js::math_round(number * 5.1))],
             state: Payload::from_iter([(key.to_string(), number_json(number))]),
         })
-    }));
+    });
     setting.extend(expose, convert, set)
 }

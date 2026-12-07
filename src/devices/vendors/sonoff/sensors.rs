@@ -7,8 +7,7 @@ use serde_json::{Value as Json, json};
 use crate::devices::converters::fz;
 use crate::devices::exposes::{Expose, access};
 use crate::devices::{
-    Action, Extend, MessageType, Payload, PayloadExt, REPORT, SetImpl, SetResult, ToZigbee,
-    ZclAction,
+    Action, Extend, MessageType, Payload, PayloadExt, REPORT, SetResult, ToZigbee, ZclAction,
 };
 use crate::protocol::zcl::dt;
 
@@ -103,47 +102,45 @@ pub fn occupancy_zone_enable(zones: u32, step: f64, merge_first_two: bool) -> Ex
             1 << (if merge_first_two { zone } else { zone - 1 })
         }
     };
-    let to_zigbee = vec![ToZigbee {
-        keys: (1..=exposed)
-            .map(|z| format!("enable_occupancy_zone_{z}"))
-            .collect(),
-        set: Some(SetImpl::Native(Arc::new(move |key, value, set| {
-            let zone: u32 = key
-                .rsplit('_')
-                .next()
-                .and_then(|z| z.parse().ok())
-                .unwrap_or(0);
-            // rebuild the bitmap from the current states, then apply this change
-            let truthy = |v: &Json| {
-                v.as_bool()
-                    .unwrap_or(!v.is_null() && v != &json!(0) && v != &json!(""))
-            };
-            let mut bitmap = 0u64;
-            for z in 1..=exposed {
-                if set
-                    .meta
-                    .state
-                    .get(&format!("enable_occupancy_zone_{z}"))
-                    .is_some_and(truthy)
-                {
-                    bitmap |= bits(z);
+    let to_zigbee = vec![
+        ToZigbee::new((1..=exposed).map(|z| format!("enable_occupancy_zone_{z}"))).on_set(
+            move |key, value, set| {
+                let zone: u32 = key
+                    .rsplit('_')
+                    .next()
+                    .and_then(|z| z.parse().ok())
+                    .unwrap_or(0);
+                // rebuild the bitmap from the current states, then apply this change
+                let truthy = |v: &Json| {
+                    v.as_bool()
+                        .unwrap_or(!v.is_null() && v != &json!(0) && v != &json!(""))
+                };
+                let mut bitmap = 0u64;
+                for z in 1..=exposed {
+                    if set
+                        .meta
+                        .state
+                        .get(&format!("enable_occupancy_zone_{z}"))
+                        .is_some_and(truthy)
+                    {
+                        bitmap |= bits(z);
+                    }
                 }
-            }
-            if truthy(value) {
-                bitmap |= bits(zone);
-            } else {
-                bitmap &= !bits(zone);
-            }
-            Ok(SetResult {
-                actions: vec![Action::Zcl(ZclAction::write(
-                    CLUSTER,
-                    vec![("0x2016".into(), Some(dt::BITMAP16), json!(bitmap & 0xffff))],
-                ))],
-                state: Payload::from_iter([(key.to_string(), value.clone())]),
-            })
-        }))),
-        ..Default::default()
-    }];
+                if truthy(value) {
+                    bitmap |= bits(zone);
+                } else {
+                    bitmap &= !bits(zone);
+                }
+                Ok(SetResult {
+                    actions: vec![Action::Zcl(ZclAction::write(
+                        CLUSTER,
+                        vec![("0x2016".into(), Some(dt::BITMAP16), json!(bitmap & 0xffff))],
+                    ))],
+                    state: Payload::from_iter([(key.to_string(), value.clone())]),
+                })
+            },
+        ),
+    ];
     let from_zigbee = vec![fz(
         CLUSTER,
         REPORT,
@@ -201,29 +198,22 @@ pub fn spatial_learning() -> Extend {
         )
         .with_description("Current state of space learning"),
     ];
-    let to_zigbee = vec![ToZigbee {
-        keys: vec!["spatial_learning".into()],
-        set: Some(SetImpl::Native(Arc::new(|_, value, _| {
-            let mut actions = vec![];
-            if value == &json!("start_learning") {
-                // sub command 0, then the sequence: the time in ms (uint64 LE)
-                let now = std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX));
-                let mut payload = vec![0x00];
-                payload.extend_from_slice(&now.to_le_bytes());
-                actions.push(Action::Zcl(ZclAction::command(CLUSTER, 0x04, payload)));
-            }
-            Ok(SetResult {
-                actions,
-                state: Payload::from_iter([(
-                    "spatial_learning_state".to_string(),
-                    json!("Learning"),
-                )]),
-            })
-        }))),
-        ..Default::default()
-    }];
+    let to_zigbee = vec![ToZigbee::new(["spatial_learning"]).on_set(|_, value, _| {
+        let mut actions = vec![];
+        if value == &json!("start_learning") {
+            // sub command 0, then the sequence: the time in ms (uint64 LE)
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX));
+            let mut payload = vec![0x00];
+            payload.extend_from_slice(&now.to_le_bytes());
+            actions.push(Action::Zcl(ZclAction::command(CLUSTER, 0x04, payload)));
+        }
+        Ok(SetResult {
+            actions,
+            state: Payload::from_iter([("spatial_learning_state".to_string(), json!("Learning"))]),
+        })
+    })];
     let from_zigbee = vec![fz(
         CLUSTER,
         [MessageType::Raw],

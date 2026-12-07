@@ -8,7 +8,7 @@ use serde_json::{Value as Json, json};
 use crate::devices::converters::fz;
 use crate::devices::exposes::{Expose, access};
 use crate::devices::{
-    Action, Extend, GetImpl, Payload, REPORT, SetImpl, SetResult, ToZigbee, ZclAction, number_json,
+    Action, Extend, Payload, REPORT, SetResult, ToZigbee, ZclAction, number_json,
 };
 use crate::protocol::zcl::dt;
 
@@ -113,31 +113,28 @@ pub fn overload_protection(power_max: f64, current_max: f64) -> Extend {
             parse_overload_protection(&msg.raw)
         }),
     )];
-    let to_zigbee = vec![ToZigbee {
-        keys: vec!["overload_protection".into()],
-        set: Some(SetImpl::Native(Arc::new(move |key, value, _| {
-            let payload = build_overload_protection_payload(value, power_max, current_max)?;
-            Ok(SetResult {
-                // the private payload makes the device store concrete thresholds; read back
-                actions: vec![
-                    Action::Zcl(ZclAction::write(
-                        CLUSTER,
-                        vec![(
-                            LIMITS_OF_THRESHOLD.into(),
-                            Some(dt::CHAR_STR),
-                            json!(payload),
-                        )],
-                    )),
-                    read(&[LIMITS_OF_THRESHOLD]),
-                ],
-                state: state(key, value.clone()),
+    let to_zigbee = vec![
+        ToZigbee::new(["overload_protection"])
+            .on_set(move |key, value, _| {
+                let payload = build_overload_protection_payload(value, power_max, current_max)?;
+                Ok(SetResult {
+                    // the private payload makes the device store concrete thresholds; read back
+                    actions: vec![
+                        Action::Zcl(ZclAction::write(
+                            CLUSTER,
+                            vec![(
+                                LIMITS_OF_THRESHOLD.into(),
+                                Some(dt::CHAR_STR),
+                                json!(payload),
+                            )],
+                        )),
+                        read(&[LIMITS_OF_THRESHOLD]),
+                    ],
+                    state: state(key, value.clone()),
+                })
             })
-        }))),
-        get: Some(GetImpl::Native(Arc::new(|_, _| {
-            Ok(vec![read(&[LIMITS_OF_THRESHOLD])])
-        }))),
-        ..Default::default()
-    }];
+            .on_get(|_, _| Ok(vec![read(&[LIMITS_OF_THRESHOLD])])),
+    ];
     Extend {
         exposes: vec![expose],
         from_zigbee,

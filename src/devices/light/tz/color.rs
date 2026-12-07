@@ -5,8 +5,6 @@
     reason = "brightness / color / transition math converts floats like JavaScript numbers (saturating)"
 )]
 
-use std::sync::Arc;
-
 use anyhow::{Result, bail};
 use serde_json::{Value as Json, json};
 
@@ -18,7 +16,7 @@ use crate::devices::light::color::{Color, Xy, color_temp_range, map_number_range
 use crate::devices::light::color_state::ColorState;
 use crate::devices::light::{LightMeta, level_command, light_command, transition};
 use crate::devices::utils;
-use crate::devices::{Action, Fields, GetImpl, Payload, SetImpl, SetMeta, SetResult, ToZigbee};
+use crate::devices::{Action, Fields, Payload, SetMeta, SetResult, ToZigbee};
 use crate::protocol::zcl::specific::lighting_color_ctrl;
 
 fn move_to_color(set: &SetMeta, Xy(x, y): Xy, transtime: u16) -> Action {
@@ -186,17 +184,12 @@ pub(crate) fn tz_color(lm: LightMeta, color: bool, color_temp: bool) -> ToZigbee
     if color_temp {
         keys.extend(["color_temp".to_string(), "color_temp_percent".to_string()]);
     }
-    ToZigbee {
-        endpoints: None,
-        keys,
-        options: vec![presets::color_sync(), presets::transition()],
-        set: Some(SetImpl::Native(Arc::new(
-            move |key, value, set| match key {
-                "color" => color_set(lm, value, set),
-                _ => colortemp_set(key, value, set),
-            },
-        ))),
-        get: Some(GetImpl::Native(Arc::new(move |_, set| {
+    ToZigbee::new(keys)
+        .on_set(move |key, value, set| match key {
+            "color" => color_set(lm, value, set),
+            _ => colortemp_set(key, value, set),
+        })
+        .on_get(move |_, set| {
             Ok(vec![match (color, color_temp) {
                 (true, true) => read_owned(
                     "lightingColorCtrl",
@@ -205,32 +198,29 @@ pub(crate) fn tz_color(lm: LightMeta, color: bool, color_temp: bool) -> ToZigbee
                 (true, false) => read_owned("lightingColorCtrl", color_attributes(lm, set, &[])),
                 _ => read("lightingColorCtrl", &["colorMode", "colorTemperature"]),
             }])
-        }))),
-    }
+        })
+        .with_options(vec![presets::color_sync(), presets::transition()])
 }
 
 /// `tz.light_color_and_colortemp_via_color` (`ikeaLight` with `colorTemp.viaColor`): the color
 /// temperature is sent as the XY color of the mireds.
 pub(crate) fn tz_color_via_color(lm: LightMeta) -> ToZigbee {
-    ToZigbee {
-        endpoints: None,
-        keys: ["color", "color_temp", "color_temp_percent"]
+    ToZigbee::new(
+        ["color", "color_temp", "color_temp_percent"]
             .map(String::from)
             .to_vec(),
-        options: vec![presets::color_sync(), presets::transition()],
-        set: Some(SetImpl::Native(Arc::new(
-            move |key, value, set| match key {
-                "color" => color_set(lm, value, set),
-                _ => colortemp_via_color_set(value, set),
-            },
-        ))),
-        get: Some(GetImpl::Native(Arc::new(move |_, set| {
-            Ok(vec![read_owned(
-                "lightingColorCtrl",
-                color_attributes(lm, set, &[]),
-            )])
-        }))),
-    }
+    )
+    .on_set(move |key, value, set| match key {
+        "color" => color_set(lm, value, set),
+        _ => colortemp_via_color_set(value, set),
+    })
+    .on_get(move |_, set| {
+        Ok(vec![read_owned(
+            "lightingColorCtrl",
+            color_attributes(lm, set, &[]),
+        )])
+    })
+    .with_options(vec![presets::color_sync(), presets::transition()])
 }
 
 /// `color_temp` / `color_temp_percent` as `moveToColor`; herdsman passes a percent unconverted.
@@ -252,23 +242,12 @@ fn colortemp_via_color_set(value: &Json, set: &SetMeta) -> Result<SetResult> {
 }
 
 pub(crate) fn tz_color_mode() -> ToZigbee {
-    ToZigbee {
-        endpoints: None,
-        keys: vec!["color_mode".into()],
-        options: vec![],
-        set: None,
-        get: Some(GetImpl::Native(Arc::new(|_, _| {
-            Ok(vec![read("lightingColorCtrl", &["colorMode"])])
-        }))),
-    }
+    ToZigbee::new(["color_mode"]).on_get(|_, _| Ok(vec![read("lightingColorCtrl", &["colorMode"])]))
 }
 
 pub(crate) fn tz_color_options() -> ToZigbee {
-    ToZigbee {
-        endpoints: None,
-        keys: vec!["color_options".into()],
-        options: vec![],
-        set: Some(SetImpl::Native(Arc::new(|key, value, _| {
+    ToZigbee::new(["color_options"])
+        .on_set(|key, value, _| {
             if !value.is_object() {
                 bail!("'{key}' must be an object");
             }
@@ -281,11 +260,8 @@ pub(crate) fn tz_color_options() -> ToZigbee {
                 )],
                 state: Payload::from_iter([(key.to_string(), value.clone())]),
             })
-        }))),
-        get: Some(GetImpl::Native(Arc::new(|_, _| {
-            Ok(vec![read("lightingColorCtrl", &["options"])])
-        }))),
-    }
+        })
+        .on_get(|_, _| Ok(vec![read("lightingColorCtrl", &["options"])]))
 }
 
 /// `tz.light_hue_saturation_move.convertSet` for `hue_move` / `saturation_move`.

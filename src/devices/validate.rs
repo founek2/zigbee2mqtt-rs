@@ -54,10 +54,7 @@ pub fn validate_path(path: &Path) -> Result<Vec<FileReport>> {
                 errors: vec![],
                 warnings: vec![],
             };
-            let imports = match root {
-                Some(root) => script::Imports::file(root, &report.path),
-                None => script::Imports::of_file(&report.path),
-            };
+            let imports = script::Imports::file(root, &report.path);
             match script::load_file(&engine, &collector, &report.path, imports) {
                 Ok(loaded) => check_definitions(&loaded.definitions, &mut report),
                 Err(e) => report.errors.push(format!("{e:#}")),

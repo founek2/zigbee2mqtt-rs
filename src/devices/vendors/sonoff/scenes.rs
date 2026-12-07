@@ -8,8 +8,7 @@ use serde_json::{Value as Json, json};
 use crate::devices::converters::fz;
 use crate::devices::exposes::{Expose, access};
 use crate::devices::{
-    Action, Extend, GetImpl, Payload, PayloadExt, REPORT, SetImpl, SetResult, ToZigbee, ZclAction,
-    number_json,
+    Action, Extend, Payload, PayloadExt, REPORT, SetResult, ToZigbee, ZclAction, number_json,
 };
 use crate::protocol::zcl::dt;
 
@@ -133,92 +132,89 @@ pub fn local_fast_scene_configuration(has_switch: bool) -> Extend {
             (!result.is_empty()).then_some(result)
         }),
     )];
-    let to_zigbee = vec![ToZigbee {
-        keys: vec!["power_protector".into()],
-        set: Some(SetImpl::Native(Arc::new(move |key, value, set| {
-            let scene = assert_object(value, Some(key))?;
-            let boolean = |p: &str| {
-                scene
-                    .get(p)
-                    .and_then(Json::as_bool)
-                    .ok_or_else(|| anyhow!("Invalid {key}.{p}, expected boolean"))
-            };
-            // without the switch, the recovery flags keep their cached value
-            let configured = |p: &str| {
-                if has_switch {
-                    boolean(p)
-                } else {
-                    Ok(set
-                        .meta
-                        .state
-                        .get("power_protector")
-                        .and_then(|s| s.get(p))
+    let to_zigbee = vec![
+        ToZigbee::new(["power_protector"])
+            .on_set(move |key, value, set| {
+                let scene = assert_object(value, Some(key))?;
+                let boolean = |p: &str| {
+                    scene
+                        .get(p)
                         .and_then(Json::as_bool)
-                        .unwrap_or(false))
-                }
-            };
-            let number = |p: &str| {
-                scene
-                    .get(p)
-                    .and_then(Json::as_f64)
-                    .filter(|v| v.is_finite())
-                    .ok_or_else(|| anyhow!("Invalid {key}.{p}, expected number"))
-            };
-            let check = |p: &str, v: f64, (min, max): (f64, f64)| {
-                if v < min || v > max {
-                    bail!("Invalid {key}.{p}, expected value between {min} and {max}");
-                }
-                Ok(())
-            };
-            let max_current = number("max_current_protect")?;
-            let max_power = number("max_power_protect")?;
-            let max_voltage = number("max_voltage_protect")?;
-            let min_voltage = number("min_voltage_protect")?;
-            check("max_current_protect", max_current, CURRENT)?;
-            check("max_power_protect", max_power, POWER)?;
-            check("max_voltage_protect", max_voltage, VOLTAGE)?;
-            check("min_voltage_protect", min_voltage, VOLTAGE)?;
-            let milli = |v: f64| js::to_uint32((v * 1000.0).round()).to_le_bytes();
-            let mut scene_value = vec![1u8];
-            scene_value.extend(milli(max_current));
-            scene_value.extend(milli(max_power));
-            scene_value.push(u8::from(configured("external_switch_only_recovery")?));
-            let voltage = |enabled: bool, v: f64| {
-                let bits = u32::from_le_bytes(milli(v)) & 0x7fff_ffff;
-                (if enabled { 0x8000_0000 } else { 0 } | bits).to_le_bytes()
-            };
-            scene_value.extend(voltage(
-                boolean("max_voltage_protect_enabled")?,
-                max_voltage,
-            ));
-            scene_value.extend(voltage(
-                boolean("min_voltage_protect_enabled")?,
-                min_voltage,
-            ));
-            scene_value.push(u8::from(configured("auto_recovery")?));
-            scene_value.push(1);
-            let mut bytes = vec![0x00, 0x01, 0x01, 0x02, u8::try_from(scene_value.len())?];
-            bytes.extend(scene_value);
-            let mut state_value = scene.clone();
-            state_value.remove("enabled");
-            Ok(SetResult {
-                // by id like herdsman (MINI-ZB1GP's cluster doesn't name it)
-                actions: vec![Action::Zcl(ZclAction::write(
-                    CLUSTER,
-                    vec![(
-                        "28694".into(),
-                        Some(dt::ARRAY),
-                        json!({"elementType": 0x20, "elements": bytes}),
-                    )],
-                ))],
-                state: state(key, Json::Object(state_value)),
+                        .ok_or_else(|| anyhow!("Invalid {key}.{p}, expected boolean"))
+                };
+                // without the switch, the recovery flags keep their cached value
+                let configured = |p: &str| {
+                    if has_switch {
+                        boolean(p)
+                    } else {
+                        Ok(set
+                            .meta
+                            .state
+                            .get("power_protector")
+                            .and_then(|s| s.get(p))
+                            .and_then(Json::as_bool)
+                            .unwrap_or(false))
+                    }
+                };
+                let number = |p: &str| {
+                    scene
+                        .get(p)
+                        .and_then(Json::as_f64)
+                        .filter(|v| v.is_finite())
+                        .ok_or_else(|| anyhow!("Invalid {key}.{p}, expected number"))
+                };
+                let check = |p: &str, v: f64, (min, max): (f64, f64)| {
+                    if v < min || v > max {
+                        bail!("Invalid {key}.{p}, expected value between {min} and {max}");
+                    }
+                    Ok(())
+                };
+                let max_current = number("max_current_protect")?;
+                let max_power = number("max_power_protect")?;
+                let max_voltage = number("max_voltage_protect")?;
+                let min_voltage = number("min_voltage_protect")?;
+                check("max_current_protect", max_current, CURRENT)?;
+                check("max_power_protect", max_power, POWER)?;
+                check("max_voltage_protect", max_voltage, VOLTAGE)?;
+                check("min_voltage_protect", min_voltage, VOLTAGE)?;
+                let milli = |v: f64| js::to_uint32((v * 1000.0).round()).to_le_bytes();
+                let mut scene_value = vec![1u8];
+                scene_value.extend(milli(max_current));
+                scene_value.extend(milli(max_power));
+                scene_value.push(u8::from(configured("external_switch_only_recovery")?));
+                let voltage = |enabled: bool, v: f64| {
+                    let bits = u32::from_le_bytes(milli(v)) & 0x7fff_ffff;
+                    (if enabled { 0x8000_0000 } else { 0 } | bits).to_le_bytes()
+                };
+                scene_value.extend(voltage(
+                    boolean("max_voltage_protect_enabled")?,
+                    max_voltage,
+                ));
+                scene_value.extend(voltage(
+                    boolean("min_voltage_protect_enabled")?,
+                    min_voltage,
+                ));
+                scene_value.push(u8::from(configured("auto_recovery")?));
+                scene_value.push(1);
+                let mut bytes = vec![0x00, 0x01, 0x01, 0x02, u8::try_from(scene_value.len())?];
+                bytes.extend(scene_value);
+                let mut state_value = scene.clone();
+                state_value.remove("enabled");
+                Ok(SetResult {
+                    // by id like herdsman (MINI-ZB1GP's cluster doesn't name it)
+                    actions: vec![Action::Zcl(ZclAction::write(
+                        CLUSTER,
+                        vec![(
+                            "28694".into(),
+                            Some(dt::ARRAY),
+                            json!({"elementType": 0x20, "elements": bytes}),
+                        )],
+                    ))],
+                    state: state(key, Json::Object(state_value)),
+                })
             })
-        }))),
-        get: Some(GetImpl::Native(Arc::new(|_, _| {
-            Ok(vec![read(&["localFastSceneConfiguration"])])
-        }))),
-        ..Default::default()
-    }];
+            .on_get(|_, _| Ok(vec![read(&["localFastSceneConfiguration"])])),
+    ];
     Extend {
         exposes: vec![expose],
         from_zigbee,

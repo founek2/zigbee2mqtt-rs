@@ -15,8 +15,8 @@ use crate::devices::converters::fz;
 use crate::devices::exposes::{Expose, access};
 use crate::devices::utils::{assert_number, assert_string};
 use crate::devices::{
-    Action, Extend, Fields, GetImpl, MessageType, Payload, PayloadExt, SetImpl, SetResult,
-    ToZigbee, ZclAction, number_json, precision_round,
+    Action, Extend, Fields, MessageType, Payload, PayloadExt, SetResult, ToZigbee, ZclAction,
+    number_json, precision_round,
 };
 use crate::js;
 use crate::protocol::zcl::dt;
@@ -427,18 +427,15 @@ pub fn snzb02dr2_remote_source() -> Extend {
     keys.extend(DEFINITIONS.iter().map(|(_, _, k)| format!("{k}_state")));
     // herdsman's order: the values, their states, the status
     keys.push("remote_source_status".into());
-    let tz = ToZigbee {
-        keys,
-        set: Some(SetImpl::Native(Arc::new(|key, value, set| {
+    let tz = ToZigbee::new(keys)
+        .on_set(|key, value, set| {
             if key == "remote_source_status" {
                 set_status(value, set.meta.state)
             } else {
                 set_source(key, value, set.meta.state)
             }
-        }))),
-        get: Some(GetImpl::Native(Arc::new(|_, _| Ok(vec![read()])))),
-        ..Default::default()
-    };
+        })
+        .on_get(|_, _| Ok(vec![read()]));
     Extend {
         exposes: exposes(),
         from_zigbee: vec![fz(

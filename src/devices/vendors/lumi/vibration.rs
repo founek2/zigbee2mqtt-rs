@@ -9,8 +9,8 @@ use crate::devices::converters::{clear_after, fz, option_number};
 use crate::devices::exposes::{Expose, presets};
 use crate::devices::utils::{assert_number, calibrate_and_precision_round, get_from_lookup};
 use crate::devices::{
-    Extend, MessageType, Meta, Payload, PayloadExt, RespondImpl, Responder, SetImpl, SetResult,
-    ToZigbee, ZclAction, number_json,
+    Extend, MessageType, Meta, Payload, PayloadExt, RespondImpl, Responder, SetResult, ToZigbee,
+    ZclAction, number_json,
 };
 use crate::js;
 
@@ -124,7 +124,7 @@ pub fn vibration_analog() -> Extend {
 /// `lumi_vibration_sensitivity`: genBasic `0xFF0D`, a name or the raw value (1 highest, 21
 /// lowest).
 pub fn tz_vibration_sensitivity() -> ToZigbee {
-    let set = SetImpl::Native(Arc::new(|_, value, _| {
+    ToZigbee::new(["sensitivity"]).on_set(|_, value, _| {
         let value = match value {
             Json::String(_) => {
                 let lookup = [
@@ -146,10 +146,5 @@ pub fn tz_vibration_sensitivity() -> ToZigbee {
             actions: vec![lumi(write)],
             state: Payload::from_iter([("sensitivity".into(), value)]),
         })
-    }));
-    ToZigbee {
-        keys: vec!["sensitivity".into()],
-        set: Some(set),
-        ..Default::default()
-    }
+    })
 }

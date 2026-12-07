@@ -13,8 +13,8 @@ use crate::devices::exposes::{Expose, access};
 use crate::devices::light::{Color, ColorState, Xy, color_temp_range, map_number_range};
 use crate::devices::utils::to_number;
 use crate::devices::{
-    Action, Fields, GetImpl, Meta, NativeSet, Payload, PayloadExt, SetImpl, SetMeta, SetResult,
-    ToZigbee, number_json,
+    Action, Fields, Meta, NativeGet, NativeSet, Payload, PayloadExt, SetMeta, SetResult, ToZigbee,
+    number_json,
 };
 use crate::types::OnOff;
 
@@ -43,7 +43,7 @@ pub fn claimed(key: &str) -> bool {
 }
 
 /// The standard converters the wrapper delegates to: `(keys, set, get)`.
-pub type Inner = Vec<(Vec<String>, Option<NativeSet>, Option<GetImpl>)>;
+pub type Inner = Vec<(Vec<String>, Option<NativeSet>, Option<NativeGet>)>;
 
 /// V8's `Array.prototype.sort` on a short array (TimSort: a natural run, then binary insertion)
 /// with herdsman's comparator, which only looks at its first argument.
@@ -343,32 +343,31 @@ fn philips_set(inner: &Inner, key: &str, value: &Json, set: &SetMeta) -> Result<
 pub fn philips_light_tz(inner: Inner) -> ToZigbee {
     let inner = Arc::new(inner);
     let get_inner = inner.clone();
-    ToZigbee {
-        keys: NATIVE_KEYS
-            .iter()
-            .chain(PHILIPS2_KEYS.iter())
-            .map(|k| (*k).to_string())
-            .collect(),
-        options: vec![
-            Expose::binary("hue_native_control", access::SET, json!(true), json!(false))
-                .with_description("Control this light using a Philips-specific protocol instead of standard Zigbee commands. When enabled, on/off, brightness, color, and color temperature are combined into single atomic commands. This is required to use the Effect color update mode. When disabled (default), standard Zigbee commands are used, which preserves the usual behavior, including simulating on/off transitions."),
-            Expose::enumeration("effect_color_mode", access::SET, vec![json!("stop"), json!("update")])
-                .with_description("Controls what happens when color is changed while an effect is active (requires Hue native control). 'stop' (default): color change stops the effect (Hue app behavior). 'update': color change re-sends the effect with the new color."),
-        ],
-        set: Some(SetImpl::Native(Arc::new(move |key, value, set| {
-            philips_set(&inner, key, value, set)
-        }))),
-        get: Some(GetImpl::Native(Arc::new(move |key, set| {
+    let keys = NATIVE_KEYS
+        .iter()
+        .chain(PHILIPS2_KEYS.iter())
+        .map(|k| (*k).to_string());
+    let options = vec![
+        Expose::binary("hue_native_control", access::SET, json!(true), json!(false))
+            .with_description("Control this light using a Philips-specific protocol instead of standard Zigbee commands. When enabled, on/off, brightness, color, and color temperature are combined into single atomic commands. This is required to use the Effect color update mode. When disabled (default), standard Zigbee commands are used, which preserves the usual behavior, including simulating on/off transitions."),
+        Expose::enumeration("effect_color_mode", access::SET, vec![json!("stop"), json!("update")])
+            .with_description("Controls what happens when color is changed while an effect is active (requires Hue native control). 'stop' (default): color change stops the effect (Hue app behavior). 'update': color change re-sends the effect with the new color."),
+    ];
+    ToZigbee::new(keys)
+        .on_set(move |key, value, set| philips_set(&inner, key, value, set))
+        .on_get(move |key, set| {
             if supports(&set.meta, "manuSpecificPhilips2") {
                 return Ok(vec![Action::Optional(Box::new(read_state()))]);
             }
-            match get_inner.iter().find(|(keys, _, get)| get.is_some() && keys.iter().any(|k| k == key)) {
-                Some((_, _, Some(GetImpl::Native(get)))) => get(key, set),
+            let get = get_inner
+                .iter()
+                .find(|(keys, _, get)| get.is_some() && keys.iter().any(|k| k == key));
+            match get {
+                Some((_, _, Some(get))) => get(key, set),
                 _ => Ok(vec![]),
             }
-        }))),
-        ..Default::default()
-    }
+        })
+        .with_options(options)
 }
 
 #[cfg(test)]
