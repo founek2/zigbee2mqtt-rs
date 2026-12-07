@@ -954,6 +954,15 @@ DEVELCO_PRESETS = {
 }
 
 
+
+def manufacturer_code(name):
+    """zigbee-herdsman's `Zcl.ManufacturerCode.<name>` as its number."""
+    path = os.path.join(os.environ["NODE_PATH"], "zigbee-herdsman/dist/zspec/zcl/definition/manufacturerCode.js")
+    m = re.search(r'ManufacturerCode\["%s"\] = (\d+)' % re.escape(name), open(path).read())
+    if not m:
+        raise Unsupported(f"manufacturer code {name}")
+    return m.group(1)
+
 def extend(e):
     """An extend's translation; a vendor wrapper this doesn't know falls back to the m.* call it
     returned unchanged (dump.js `inner`: lumi.lumiCurtainSpeed -> m.numeric({...}))."""
@@ -1407,6 +1416,13 @@ class Configure:
             ep = self.ep(m.group(1), env)
             attrs = ", ".join(a.strip() for a in m.group(3).split(","))
             o = "manufacturer_code: lumi::MANUFACTURER_CODE" + (f", endpoint: {ep}" if ep is not None else "")
+            return self.add(f"zcl::read({q(m.group(2))}, [{attrs}], #{{ {o} }})", optional)
+        # a read with a named manufacturer code (heiman.ts: HEIMAN_TECHNOLOGY_CO_LTD)
+        m = re.fullmatch(r"await (.+?)\.read\(\"(\w+)\", \[([^\]]*)\], \{ manufacturerCode: zigbee_herdsman_1\.Zcl\.ManufacturerCode\.(\w+),? \}\)", s)
+        if m:
+            ep = self.ep(m.group(1), env)
+            attrs = ", ".join(a.strip() for a in m.group(3).split(",") if a.strip())
+            o = f"manufacturer_code: {manufacturer_code(m.group(4))}" + (f", endpoint: {ep}" if ep is not None else "")
             return self.add(f"zcl::read({q(m.group(2))}, [{attrs}], #{{ {o} }})", optional)
         m = re.fullmatch(r'device\.powerSource = "([^"]+)"', s)
         if m:

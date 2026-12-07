@@ -855,10 +855,15 @@ hardware verification per model): edit that file and run
 | Heat Decor [HD-T1000](https://www.zigbee2mqtt.io/devices/HD-T1000.html) — Floor thermostat | ✅ | no | 2026-11-30 |
 | HeatHUB [HHST001](https://www.zigbee2mqtt.io/devices/HHST001.html) — Fan coil thermostat | ✅ | no | 2026-11-30 |
 | Heatit [1444420](https://www.zigbee2mqtt.io/devices/1444420.html) — Zig Dim 250W | ✅ | no | 2026-12-04 |
+| Heiman [C1-M](https://www.zigbee2mqtt.io/devices/C1-M.html) — Smart carbon monoxide alarm | ✅ | no | 2026-12-07 |
 | Heiman [D1-EFA](https://www.zigbee2mqtt.io/devices/D1-EFA.html) — Door sensor | ✅ | no | 2026-11-30 |
 | Heiman [Heiman-M1](https://www.zigbee2mqtt.io/devices/Heiman-M1.html) — Door sensor | ✅ | no | 2026-11-30 |
+| Heiman [HM-5HA-E](https://www.zigbee2mqtt.io/devices/HM-5HA-E.html) — Smart heat alarm | ✅ | no | 2026-12-07 |
+| Heiman [HM-636THV-AC-M](https://www.zigbee2mqtt.io/devices/HM-636THV-AC-M.html) — Smart smoke&CO alarm | ✅ | no | 2026-12-07 |
+| Heiman [HM-722ESY-E Plus](https://www.zigbee2mqtt.io/devices/HM-722ESY-E_Plus.html) — Smart carbon monoxide alarm | ✅ | no | 2026-12-07 |
 | Heiman [HS15A-M](https://www.zigbee2mqtt.io/devices/HS15A-M.html) — Smart smoke alarm relabeled for zipato | ✅ | no | 2026-12-06 |
 | Heiman [HS1CA-E](https://www.zigbee2mqtt.io/devices/HS1CA-E.html) — Smart carbon monoxide alarm | ✅ | no | 2026-11-30 |
+| Heiman [HS1CA-E-PLUS](https://www.zigbee2mqtt.io/devices/HS1CA-E-PLUS.html) — Smart carbon monoxide alarm | ✅ | no | 2026-12-07 |
 | Heiman [HS1CA-M](https://www.zigbee2mqtt.io/devices/HS1CA-M.html) — Smart carbon monoxide alarm | ✅ | no | 2026-11-30 |
 | Heiman [HS1CG](https://www.zigbee2mqtt.io/devices/HS1CG.html) — Smart combustible gas sensor | ✅ | no | 2026-11-30 |
 | Heiman [HS1CG-E](https://www.zigbee2mqtt.io/devices/HS1CG-E.html) — Combustible gas sensor | ✅ | no | 2026-11-30 |
@@ -874,11 +879,15 @@ hardware verification per model): edit that file and run
 | Heiman [HS1MS-M](https://www.zigbee2mqtt.io/devices/HS1MS-M.html) — Smart motion sensor | ✅ | no | 2026-11-30 |
 | Heiman [HS1RM-E](https://www.zigbee2mqtt.io/devices/HS1RM-E.html) — Smart relay module - 2 gang with neutral wire | ✅ | no | 2026-12-06 |
 | Heiman [HS1SA-E](https://www.zigbee2mqtt.io/devices/HS1SA-E.html) — Smart smoke alarm | ✅ | no | 2026-11-30 |
+| Heiman [HS1SA-E Lover](https://www.zigbee2mqtt.io/devices/HS1SA-E_Lover.html) — Smart smoke alarm | ✅ | no | 2026-12-07 |
+| Heiman [HS1SA-E-PLUS](https://www.zigbee2mqtt.io/devices/HS1SA-E-PLUS.html) — Smart smoke alarm | ✅ | no | 2026-12-07 |
 | Heiman [HS1VS-EF](https://www.zigbee2mqtt.io/devices/HS1VS-EF.html) — Vibration sensor | ✅ | no | 2026-11-30 |
 | Heiman [HS1VS-N](https://www.zigbee2mqtt.io/devices/HS1VS-N.html) — Vibration sensor | ✅ | no | 2026-11-30 |
 | Heiman [HS1WL/HS3WL](https://www.zigbee2mqtt.io/devices/HS1WL_HS3WL.html) — Water leakage sensor | ✅ | no | 2026-11-30 |
 | Heiman [HS2DB](https://www.zigbee2mqtt.io/devices/HS2DB.html) — Smart doorbell button | ✅ | no | 2026-12-07 |
 | Heiman [HS2ESK-E](https://www.zigbee2mqtt.io/devices/HS2ESK-E.html) — Smart in wall plug | ✅ | no | 2026-11-30 |
+| Heiman [HS2HT](https://www.zigbee2mqtt.io/devices/HS2HT.html) — Smart temperature & humidity sensor | ✅ | no | 2026-12-07 |
+| Heiman [HS2NLV](https://www.zigbee2mqtt.io/devices/HS2NLV.html) — Smart notifier | ✅ | no | 2026-12-07 |
 | Heiman [HS2RNL](https://www.zigbee2mqtt.io/devices/HS2RNL.html) — Smart repeater & night light | ✅ | no | 2026-11-30 |
 | Heiman [HS2SA-1](https://www.zigbee2mqtt.io/devices/HS2SA-1.html) — Photoelectric Smoke Alarm | ✅ | no | 2026-11-30 |
 | Heiman [HS2SA-EF-3.0](https://www.zigbee2mqtt.io/devices/HS2SA-EF-3.0.html) — Smart smoke alarm | ✅ | no | 2026-11-30 |
@@ -888,6 +897,8 @@ hardware verification per model): edit that file and run
 | Heiman [HS2SW1A/HS2SW1A-N](https://www.zigbee2mqtt.io/devices/HS2SW1A_HS2SW1A-N.html) — Smart switch - 1 gang with neutral wire | ✅ | no | 2026-11-30 |
 | Heiman [HS2SW2A/HS2SW2A-N](https://www.zigbee2mqtt.io/devices/HS2SW2A_HS2SW2A-N.html) — Smart switch - 2 gang with neutral wire | ✅ | no | 2026-11-30 |
 | Heiman [HS2SW3A/HS2SW3A-N](https://www.zigbee2mqtt.io/devices/HS2SW3A_HS2SW3A-N.html) — Smart switch - 3 gang with neutral wire | ✅ | no | 2026-11-30 |
+| Heiman [HS2TD](https://www.zigbee2mqtt.io/devices/HS2TD.html) — Smart 3 in 1 door sensor | ✅ | no | 2026-12-07 |
+| Heiman [HS2VTD](https://www.zigbee2mqtt.io/devices/HS2VTD.html) — Smart 4 in 1 door sensor | ✅ | no | 2026-12-07 |
 | Heiman [HS2WDS](https://www.zigbee2mqtt.io/devices/HS2WDS.html) — LED 9W CCT E27 | ✅ | no | 2026-11-30 |
 | Heiman [HS2WDSC-E](https://www.zigbee2mqtt.io/devices/HS2WDSC-E.html) — Remote dimmer and temperature control | ✅ | no | 2026-12-06 |
 | Heiman [HS2WDSR-E](https://www.zigbee2mqtt.io/devices/HS2WDSR-E.html) — Remote dimmer and color control | ✅ | no | 2026-12-06 |
@@ -899,6 +910,10 @@ hardware verification per model): edit that file and run
 | Heiman [HS3SA/HS1SA](https://www.zigbee2mqtt.io/devices/HS3SA_HS1SA.html) — Smart smoke alarm | ✅ | no | 2026-11-30 |
 | Heiman [HS8DS-EFA](https://www.zigbee2mqtt.io/devices/HS8DS-EFA.html) — Door sensor | ✅ | no | 2026-11-30 |
 | Heiman [PIR_TPV12](https://www.zigbee2mqtt.io/devices/PIR_TPV12.html) — Motion sensor | ✅ | no | 2026-11-30 |
+| Heiman [S1-M](https://www.zigbee2mqtt.io/devices/S1-M.html) — Smart smoke alarm | ✅ | no | 2026-12-07 |
+| Heiman [S1-TL](https://www.zigbee2mqtt.io/devices/S1-TL.html) — Smart smoke alarm | ✅ | no | 2026-12-07 |
+| Heiman [S1-TL-AI](https://www.zigbee2mqtt.io/devices/S1-TL-AI.html) — Smart smoke alarm | ✅ | no | 2026-12-07 |
+| Heiman [S2-E](https://www.zigbee2mqtt.io/devices/S2-E.html) — Smart smoke alarm | ✅ | no | 2026-12-07 |
 | Heimgard Technologies [HC-BPW4-1](https://www.zigbee2mqtt.io/devices/HC-BPW4-1.html) — Wireless Switch 4 Chanel | ✅ | no | 2026-11-30 |
 | Heimgard Technologies [HT-DWM-2](https://www.zigbee2mqtt.io/devices/HT-DWM-2.html) — Door sensor | ✅ | no | 2026-11-30 |
 | Heimgard Technologies [HT-INS-2](https://www.zigbee2mqtt.io/devices/HT-INS-2.html) — Indoor siren | ✅ | no | 2026-12-06 |
@@ -1862,7 +1877,9 @@ hardware verification per model): edit that file and run
 | ORVIBO [DSZ12060](https://www.zigbee2mqtt.io/devices/DSZ12060.html) — Spot light S10 | ✅ | no | 2026-11-30 |
 | ORVIBO [DTZ09039](https://www.zigbee2mqtt.io/devices/DTZ09039.html) — Downlight (Q series) | ✅ | no | 2026-11-30 |
 | ORVIBO [OR-ZB-S010-3C](https://www.zigbee2mqtt.io/devices/OR-ZB-S010-3C.html) — Smart socket | ✅ | no | 2026-11-30 |
+| ORVIBO [R11W2Z](https://www.zigbee2mqtt.io/devices/R11W2Z.html) — In wall switch - 2 gang | ✅ | no | 2026-12-07 |
 | ORVIBO [R20W2Z](https://www.zigbee2mqtt.io/devices/R20W2Z.html) — In wall switch - 2 gang | ✅ | no | 2026-11-30 |
+| ORVIBO [R30W3Z](https://www.zigbee2mqtt.io/devices/R30W3Z.html) — In-wall switch 3 gang | ✅ | no | 2026-12-07 |
 | ORVIBO [RL804CZB](https://www.zigbee2mqtt.io/devices/RL804CZB.html) — Zigbee LED controller RGB + CCT or RGBW | ✅ | no | 2026-11-30 |
 | ORVIBO [RL804QZB](https://www.zigbee2mqtt.io/devices/RL804QZB.html) — Multi-functional 3 gang relay | ✅ | no | 2026-11-30 |
 | ORVIBO [SE20-O](https://www.zigbee2mqtt.io/devices/SE20-O.html) — Smart emergency button | ✅ | no | 2026-12-04 |
@@ -1875,8 +1892,18 @@ hardware verification per model): edit that file and run
 | ORVIBO [ST30](https://www.zigbee2mqtt.io/devices/ST30.html) — Temperature & humidity sensor | ✅ | no | 2026-11-30 |
 | ORVIBO [SW21](https://www.zigbee2mqtt.io/devices/SW21.html) — Water leakage sensor | ✅ | no | 2026-11-30 |
 | ORVIBO [SW30](https://www.zigbee2mqtt.io/devices/SW30.html) — Water leakage sensor | ✅ | no | 2026-11-30 |
+| ORVIBO [T18W3Z](https://www.zigbee2mqtt.io/devices/T18W3Z.html) — Neutral smart switch 3 gang | ✅ | no | 2026-12-07 |
 | ORVIBO [T20S3Z](https://www.zigbee2mqtt.io/devices/T20S3Z.html) — MixSwitch 3 gangs | ✅ | no | 2026-12-07 |
+| ORVIBO [T21W1Z](https://www.zigbee2mqtt.io/devices/T21W1Z.html) — Smart light switch - 1 gang | ✅ | no | 2026-12-07 |
+| ORVIBO [T21W2Z](https://www.zigbee2mqtt.io/devices/T21W2Z.html) — Smart light switch - 2 gang | ✅ | no | 2026-12-07 |
+| ORVIBO [T30W3Z](https://www.zigbee2mqtt.io/devices/T30W3Z.html) — Smart light switch - 3 gang | ✅ | no | 2026-12-07 |
 | ORVIBO [T40S6Z](https://www.zigbee2mqtt.io/devices/T40S6Z.html) — MixSwitch 6 gangs | ✅ | no | 2026-12-07 |
+| ORVIBO [T40W1Z](https://www.zigbee2mqtt.io/devices/T40W1Z.html) — MixSwitch 1 gang | ✅ | no | 2026-12-07 |
+| ORVIBO [T40W2Z](https://www.zigbee2mqtt.io/devices/T40W2Z.html) — MixSwitch 2 gangs | ✅ | no | 2026-12-07 |
+| ORVIBO [T40W3Z_v1](https://www.zigbee2mqtt.io/devices/T40W3Z_v1.html) — MixSwitch 3 gangs | ✅ | no | 2026-12-07 |
+| ORVIBO [T40W3Z_v2](https://www.zigbee2mqtt.io/devices/T40W3Z_v2.html) — MixSwitch 3 gangs | ✅ | no | 2026-12-07 |
+| ORVIBO [T41W1Z](https://www.zigbee2mqtt.io/devices/T41W1Z.html) — MixSwitch 1 gang (without neutral wire) | ✅ | no | 2026-12-07 |
+| ORVIBO [T41W2Z](https://www.zigbee2mqtt.io/devices/T41W2Z.html) — MixSwitch 2 gang (without neutral wire) | ✅ | no | 2026-12-07 |
 | Orztech [_TZE200_7a5ob7xq](https://www.zigbee2mqtt.io/devices/_TZE200_7a5ob7xq.html) — 4 gang touch wall switch | ✅ | no | 2026-11-30 |
 | Orztech [_TZE200_b0ihkhxh](https://www.zigbee2mqtt.io/devices/_TZE200_b0ihkhxh.html) — 1 gang touch wall switch | ✅ | no | 2026-11-30 |
 | Orztech [_TZE200_htj3hcpl](https://www.zigbee2mqtt.io/devices/_TZE200_htj3hcpl.html) — 2 gang touch wall switch | ✅ | no | 2026-11-30 |

@@ -79,7 +79,11 @@ pub(crate) fn attribute_extend(kind: &str, m: &Map) -> RhaiResult<Extend> {
         "numeric" => {
             let num = |k: &str| m.get(k).map(to_json);
             let n = extends::NumericArgs {
-                unit: m.get("unit").map(ToString::to_string),
+                // `if (unit) expose.withUnit(unit)`: an empty unit is left out
+                unit: m
+                    .get("unit")
+                    .map(ToString::to_string)
+                    .filter(|u| !u.is_empty()),
                 value_min: num("value_min"),
                 value_max: num("value_max"),
                 value_step: num("value_step"),

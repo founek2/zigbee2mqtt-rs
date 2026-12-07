@@ -7,31 +7,6 @@ use serde_json::{Value as Json, json};
 
 use super::*;
 
-fn def_of(reg: &Registry, dev: &DeviceRecord, model: &str) -> Arc<Definition> {
-    let def = reg.find_device(dev).expect("definition");
-    assert_eq!(def.model, model);
-    def
-}
-
-fn raw_msg(cluster: &str, raw: &[u8]) -> ZclMessage {
-    ZclMessage {
-        raw: raw.to_vec(),
-        ..msg(cluster, "raw", json!({}))
-    }
-}
-
-fn write_of(a: &Action) -> (&str, &(String, Option<u8>, Json), Option<u16>) {
-    match a {
-        Action::Zcl(ZclAction::Write {
-            cluster,
-            attributes,
-            manufacturer_code,
-            ..
-        }) => (cluster.as_str(), &attributes[0], *manufacturer_code),
-        other => panic!("not a write: {other:?}"),
-    }
-}
-
 /// shinasystem.ts `sihas_action` and easyiot.ts `easyiot_action`: the command is the press
 /// (each vendor maps toggle / on / off differently), models with several buttons prefix the
 /// endpoint.
