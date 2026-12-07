@@ -52,6 +52,28 @@ async fn start(
         .unwrap()
 }
 
+/// A simulator with the plug, which the generated definition's configure can complete: it
+/// reads the AC current and voltage divisors and reports rmsCurrent, which the simulated plug
+/// lacks (a read of an unsupported attribute fails, as in herdsman).
+fn configurable_plug() -> Simulator {
+    let sim = znp(vec![SimDevice::plug(SimIeee(PLUG))]);
+    for attribute in [0x0508, 0x0600, 0x0601, 0x0602, 0x0603] {
+        sim.set_attribute(SimIeee(PLUG), 1, 0x0b04, attribute, Value::u16(1));
+    }
+    sim
+}
+
+/// Waits (up to 5 s) until the configure that follows the interview is recorded. The interview
+/// completes before the configure runs, so the configure's binds and reports may still be on
+/// their way when `interviewed` returns.
+async fn configured(c: &crate::herdsman::Controller, ieee: &str) {
+    wait_for(5, || {
+        c.device(ieee).filter(|d| d.meta.contains_key("configured"))
+    })
+    .await
+    .expect("configured recorded");
+}
+
 #[tokio::test]
 async fn commissions_a_new_network_and_backs_it_up() {
     let dir = temp_dir("znp-commission");
@@ -112,13 +134,7 @@ async fn permit_join_opens_the_network() {
 #[tokio::test]
 async fn device_joins_and_is_interviewed() {
     let dir = temp_dir("znp-join");
-    let sim = znp(vec![SimDevice::plug(SimIeee(PLUG))]);
-    // the generated definition's configure reads the AC current and voltage divisors and
-    // reports rmsCurrent, which the simulated plug lacks (a read of an unsupported attribute
-    // fails, as in herdsman)
-    for attribute in [0x0508, 0x0600, 0x0601, 0x0602, 0x0603] {
-        sim.set_attribute(SimIeee(PLUG), 1, 0x0b04, attribute, Value::u16(1));
-    }
+    let sim = configurable_plug();
     let (adapter, events) = start(&sim, config(), &dir.join("coordinator_backup.json")).await;
     let c = controller(Box::new(adapter), events, &dir);
     c.permit_join(60, None).await.unwrap();
@@ -130,12 +146,7 @@ async fn device_joins_and_is_interviewed() {
     assert!(sim.snapshot().joined.iter().any(|(i, _)| i.0 == PLUG));
     // the interview is followed by the configure (bind + reporting of genOnOff); with every
     // step successful it is recorded, so the plug's next messages do not configure it again
-    wait_for(5, || {
-        c.device(&Ieee(PLUG).to_string())
-            .filter(|d| d.meta.contains_key("configured"))
-    })
-    .await
-    .expect("configured recorded");
+    configured(&c, &Ieee(PLUG).to_string()).await;
 }
 
 /// A new adapter (fresh simulator) with the same configuration and a matching
@@ -261,12 +272,15 @@ async fn multi_endpoint_set_and_reports_end_to_end() {
 async fn bindings_reporting_and_network_tables() {
     const TARGET: &str = "0x00124b00000000ff";
     let dir = temp_dir("znp-bindings");
-    let sim = znp(vec![SimDevice::plug(SimIeee(PLUG))]);
+    let sim = configurable_plug();
     let (adapter, events) = start(&sim, config(), &dir.join("coordinator_backup.json")).await;
     let c = controller(Box::new(adapter), events, &dir);
     c.permit_join(60, None).await.unwrap();
     let ieee = Ieee(PLUG).to_string();
     let record = interviewed(&c, &ieee).await;
+    // the configure binds genOnOff to the coordinator: count the binds only once it is done
+    // (and successful, so it is not retried in the background)
+    configured(&c, &ieee).await;
     let bound = |c: &crate::herdsman::Controller| {
         c.device(&ieee).unwrap().endpoints["1"]
             .binds
