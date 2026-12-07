@@ -5,16 +5,16 @@ The important thing is the small resource footprint: 4 MiB resident memory usage
 
 The main concern when porting Z2M to Rust is losing the power of dynamic device converters. This has been addressed by using the dynamic Rhai scripting language. The converters (see [devices](./devices/)) can be easily ported 1:1 from the Zigbee Herdsman Converters JavaScript definitions ([zigbee-herdsman-converters](https://github.com/Koenkk/zigbee-herdsman-converters/tree/master)). The converter scripts are then compiled on startup (only those needed for paired devices) and mostly into native Rust, so they perform at their best. Custom functions defined in Rhai run via the Rhai engine, which has sufficient performance for this purpose.
 
-## How to use it
-Just replace docker image `koenkk/zigbee2mqtt` with `docker-registry.iotdomu.cz/founek2/zigbee2mqtt-rs:latest`. Or you install it directly via `cargo install zigbee2mqtt-rs`. 
-
-> It should work out of box, but be sure to always backup your data just in case.
-
 | measurement  | Z2M    | Z2M (rust) | improvement  |
 | ------------ | ------ | ---------- | ------------ |
 | memory usage | 130 MB | 5MB        | 26x less     |
 | files        | 7 361  | 1          | 7 361x fewer |
 | size         | 80 MB  | 15 MB      | 5x smaller   |
+
+## How to use it
+Just replace docker image `koenkk/zigbee2mqtt` with `docker-registry.iotdomu.cz/founek2/zigbee2mqtt-rs:latest`. Or you install it directly via `cargo install zigbee2mqtt-rs`. 
+
+> It should work out of box, but be sure to always backup your data just in case
 
 ## Supported coordinators
 - EmberZNet, fw 7.4.x or newer (EZSP v13+), e.g. Sonoff ZBDongle-E: `serial.adapter: ember` (the default),
