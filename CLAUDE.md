@@ -57,6 +57,7 @@ copied from the device executor silently ignored timers. **Extend the existing c
 | JavaScript coercion, number formatting | `js/mod.rs`, `devices/number.rs` | |
 | Node `Buffer` reads / writes with its `RangeError`s (`writeUInt16BE`, ..) | `js/buffer.rs`: `read_int`, `write_int`, `int_bytes` (`number_bytes` for an `f64`), `checked_int`, `read_big_int64`; Rhai `buffer::*` | |
 | Typed reads / writes of converter payloads and JSON objects | `devices/payload.rs`: `Fields` (`get_f64`, `get_str`, `get_bool`, `get_on_off`, ..), `PayloadExt::set` | a `get_*` method on `Fields` |
+| Rhai code shared by a vendor's scripts (`fzLocal` / `tzLocal` used by several definitions) | `devices/<vendor>/base/<name>.rhai`, `import "<name>";` (`script/imports.rs`) | a function in the base module |
 | `"ON"` / `"OFF"` values | `types::OnOff` (`FromStr` in any case, `as_str`, `From<bool>`, `Into<Json>`) | |
 
 Before writing a helper, search for it:

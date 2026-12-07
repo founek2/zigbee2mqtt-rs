@@ -256,10 +256,12 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
   `legacy.fz.tuya_water_leak` → `tuya::fz_water_leak()`, `legacy.fz.TS0222` → `tuya::fz_ts0222()`,
   `legacy.fz.tuya_air_quality` → `tuya::fz_air_quality()`, `legacy.fz.tuya_dinrail_switch` →
   `tuya::fz_dinrail_switch()`. Local converters of `devices/tuya.ts` used by several definitions
-  (emit.py maps them): `fzLocal.TS0201_battery` → `tuya::fz_ts0201_battery()`,
-  `fzLocal.ZM35HQ_attr` / `tzLocal.ZM35HQ_attr` → `tuya::fz_zm35hq_attr()` /
-  `tuya::tz_zm35hq_attr()`, `fzLocal.scenes_recall_scene_65029` →
-  `tuya::fz_scenes_recall_scene_65029()`. Datapoint covers / thermostats use
+  are in the base module `devices/tuya/base/local.rhai` (section 5, "Shared code"; emit.py maps
+  them and adds `import "local";`): `fzLocal.TS0201_battery` → `local::fz_ts0201_battery()`,
+  `fzLocal.ZM35HQ_attr` / `tzLocal.ZM35HQ_attr` → `local::fz_zm35hq_attr()` /
+  `local::tz_zm35hq_attr()`, `fzLocal.scenes_recall_scene_65029` →
+  `local::fz_scenes_recall_scene_65029()`, `fzLocal.TS0726_action` / `tzLocal.TS0726_switch_mode`
+  → `local::fz_ts0726_action()` / `local::tz_ts0726_switch_mode()`. Datapoint covers / thermostats use
   the named converters (`coverPosition`, `coverPositionInverted`, `setLimit`,
   `tubularMotorDirection`, `localTemperatureCalibration`, `thermostatScheduleDayMultiDP`,
   `errorOrBatteryLow`) and `#{ schedule_day: n, transitions: 4 }`, `#{ system_mode_and_preset:
@@ -503,6 +505,38 @@ becomes
 Reuse logic with plain functions, and build converter maps in functions when several keys share
 a shape (`lumi_bool_setting` in `devices/aqara/sp_euc01.rhai`). Closures may call script
 functions.
+
+### Shared code of a vendor (base modules)
+
+Code several scripts of one vendor share (herdsman's `fzLocal` / `tzLocal` used by several
+definitions, datapoint tables) goes into `devices/<vendor>/base/<name>.rhai`, which the vendor's
+scripts import:
+
+```rhai
+// devices/tuya/base/local.rhai: functions only, no device(..)
+const DIV = 10;
+fn humidity10() {
+    #{ cluster: "msRelativeHumidity", types: ["attributeReport", "readResponse"],
+       convert: |msg, meta| #{ humidity: msg.data.measuredValue / global::DIV } }
+}
+
+// devices/tuya/<device>.rhai
+import "local";                       // = import "local" as local;
+device(#{ .., from_zigbee: [local::humidity10()] });
+```
+
+* Import by bare name. Only the script's own vendor is searched: `devices/<vendor>/base/` (an
+  external script: its own directory's `<vendor>/base/` first, then the bundled one). Paths and
+  other vendors' modules are rejected. `import "x" as y;` gives another name.
+* Use the module's names as `local::f()`, `local::CONSTANT` (with `export const`). A base module
+  may import other base modules of its vendor.
+* Inside a base module (as in any Rhai function) a top-level constant is `global::NAME`; a plain
+  `NAME` is "Variable not found".
+* Closures a base module returns (converters) work like the script's own. A script function
+  also finds a base function without `local::`, but write the prefix.
+* Base modules are not definitions (`device(..)` there is an error). Prefer Rhai base modules to
+  native Rust for converters shared within one vendor; native Rust is for code several vendors
+  share or that needs Rust (light color math, timers).
 
 ## 6. ZCL actions
 

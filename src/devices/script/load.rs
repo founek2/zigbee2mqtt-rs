@@ -4,11 +4,12 @@ use std::path::Path;
 use std::sync::Arc;
 
 use anyhow::{Context, Result, anyhow, bail};
-use rhai::{Array, Dynamic, Engine, FnPtr, Map};
+use rhai::{AST, Array, Dynamic, Engine, FnPtr, Map, Module, Scope};
 
 use super::convert::{
     cast_all, endpoint_map, flag, get_array, get_str, opt_u16, strings, u16_list,
 };
+use super::imports::{self, ImportStamp, Imports, alias_imports};
 use super::{Collector, DeviceExpose, ScriptExtend};
 use crate::devices::exposes::Expose;
 use crate::devices::{
@@ -16,32 +17,66 @@ use crate::devices::{
     FzImpl, GetImpl, Poll, RespondImpl, Responder, ScriptFn, SetImpl, ToZigbee, WhiteLabel,
 };
 
-pub fn load_file(engine: &Engine, collector: &Collector, path: &Path) -> Result<Vec<Definition>> {
-    let text =
-        std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
-    load_source(engine, collector, &path.display().to_string(), &text)
+/// The definitions of a script, and the base module files it imported from a directory.
+pub struct Loaded {
+    pub definitions: Vec<Definition>,
+    pub imports: Vec<ImportStamp>,
 }
 
-/// Evaluates a definition script given as text; `label` names it in errors.
+pub fn load_file(
+    engine: &Engine,
+    collector: &Collector,
+    path: &Path,
+    imports: Imports,
+) -> Result<Loaded> {
+    let text =
+        std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
+    load_source(
+        engine,
+        collector,
+        &path.display().to_string(),
+        &text,
+        imports,
+    )
+}
+
+/// Evaluates a definition script given as text; `label` names it in errors, `imports` says where
+/// its `import`s are looked up.
 pub fn load_source(
     engine: &Engine,
     collector: &Collector,
     label: &str,
     text: &str,
-) -> Result<Vec<Definition>> {
+    imports: Imports,
+) -> Result<Loaded> {
     collector.lock().clear();
-    let ast = engine.compile(text).map_err(|e| anyhow!("{label}: {e}"))?;
-    engine.run_ast(&ast).map_err(|e| anyhow!("{label}: {e}"))?;
+    let ast = engine
+        .compile(&*alias_imports(text))
+        .map_err(|e| anyhow!("{label}: {e}"))?;
+    // evaluated as a module: its functions keep their environment (the imported modules)
+    let (module, imported) = imports::loading(imports, || {
+        Module::eval_ast_as_new(Scope::new(), &ast, engine)
+    });
+    let mut module = module.map_err(|e| anyhow!("{label}: {e}"))?;
     let raw = std::mem::take(&mut *collector.lock());
-    // script converters only need the functions (closures are anonymous functions); the top
-    // level code, e.g. the large `device(#{..})` literal, is not kept
-    let ast = Arc::new(ast.clone_functions_only());
-    raw.into_iter()
+    // converters are called with the script's functions; the top level code, e.g. the large
+    // `device(#{..})` literal, is not kept. The functions of the imported modules are added for
+    // the closures created in them (which Rhai looks up in the AST a closure is called with).
+    for m in &imported.modules {
+        module.fill_with(m);
+    }
+    let ast = Arc::new(AST::new_from_module(module));
+    let definitions = raw
+        .into_iter()
         .map(|m| parse_definition(m, &ast).with_context(|| label.to_string()))
-        .collect()
+        .collect::<Result<_>>()?;
+    Ok(Loaded {
+        definitions,
+        imports: imported.files,
+    })
 }
 
-fn script_fn(d: Option<&Dynamic>, ast: &Arc<rhai::AST>) -> Option<ScriptFn> {
+fn script_fn(d: Option<&Dynamic>, ast: &Arc<AST>) -> Option<ScriptFn> {
     d.and_then(|d| d.clone().try_cast::<FnPtr>())
         .map(|ptr| ScriptFn {
             ptr,
@@ -122,7 +157,7 @@ fn fingerprints(items: Array) -> Result<Vec<Fingerprint>> {
 
 /// The parts of a definition or local extend (`extend(#{..})`): exposes, device dependent
 /// exposes, options, converters, configure steps and endpoint names.
-fn parse_extend(m: &Map, ast: &Arc<rhai::AST>) -> Result<Extend> {
+fn parse_extend(m: &Map, ast: &Arc<AST>) -> Result<Extend> {
     let mut from_zigbee = vec![];
     // converters that need a responder (timers, answers) come as an extend; in `from_zigbee`
     // their converters keep that position, which decides which wins on the same cluster
@@ -310,7 +345,7 @@ fn device_exposes(items: Array) -> Result<crate::devices::NativeExposes> {
     }))
 }
 
-fn parse_definition(m: Map, ast: &Arc<rhai::AST>) -> Result<Definition> {
+fn parse_definition(m: Map, ast: &Arc<AST>) -> Result<Definition> {
     let fingerprint = fingerprints(get_array(&m, "fingerprint"))?;
     let white_label = get_array(&m, "white_label")
         .into_iter()

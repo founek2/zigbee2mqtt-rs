@@ -20,7 +20,8 @@ pub mod bundled {
     include!(concat!(env!("OUT_DIR"), "/bundled_devices.rs"));
 }
 
-/// `*.rhai` files below `dir` (one folder per brand, any depth), sorted.
+/// `*.rhai` files below `dir` (one folder per brand, any depth), sorted. The vendors' base
+/// modules (`<vendor>/base/`) are imported by scripts, not definitions.
 pub fn rhai_files(dir: &Path) -> Result<Vec<PathBuf>> {
     let mut files = vec![];
     let mut dirs = vec![dir.to_path_buf()];
@@ -28,7 +29,11 @@ pub fn rhai_files(dir: &Path) -> Result<Vec<PathBuf>> {
         for entry in std::fs::read_dir(&d).with_context(|| format!("reading {}", d.display()))? {
             let path = entry?.path();
             if path.is_dir() {
-                dirs.push(path);
+                let base = path.file_name().is_some_and(|n| n == "base")
+                    && path.parent().and_then(Path::parent) == Some(dir);
+                if !base {
+                    dirs.push(path);
+                }
             } else if path.extension().is_some_and(|e| e == "rhai") {
                 files.push(path);
             }
@@ -45,6 +50,39 @@ pub enum Location<'a> {
     Dir(&'a Path),
     /// the definitions bundled into the binary
     Bundled,
+}
+
+/// Evaluates the script of an index entry; a script file's imports are looked up in its
+/// definition directory `root` (its own folder without one).
+fn load_script(
+    engine: &rhai::Engine,
+    collector: &script::Collector,
+    script: &ScriptRef,
+    root: Option<&Path>,
+) -> Result<script::Loaded> {
+    let name = script.name();
+    match script {
+        ScriptRef::Bundled(b) => {
+            let (path, text) = bundled::BUNDLED
+                .get(*b as usize)
+                .ok_or_else(|| anyhow::anyhow!("bundled definition {name} not found"))?;
+            script::load_source(
+                engine,
+                collector,
+                &name,
+                text,
+                script::Imports::bundled(path),
+            )
+        }
+        ScriptRef::File(path) => {
+            let path = Path::new(path.as_ref());
+            let imports = match root {
+                Some(root) => script::Imports::file(root, path),
+                None => script::Imports::of_file(path),
+            };
+            script::load_file(engine, collector, path, imports)
+        }
+    }
 }
 
 impl Registry {
@@ -89,8 +127,8 @@ impl Registry {
         let mut indexed: Vec<(ScriptRef, Source, CachedFile)> = vec![];
         let mut from_cache = 0;
         for (location, source) in dirs {
-            // (script, size, modification time, script text for bundled ones)
-            let mut scripts: Vec<(ScriptRef, u64, u128, Option<&'static str>)> = vec![];
+            // (script, size, modification time)
+            let mut scripts: Vec<(ScriptRef, u64, u128)> = vec![];
             let what = match location {
                 Location::Dir(dir) => {
                     // external definitions are optional: a missing directory just means there are none
@@ -104,7 +142,7 @@ impl Registry {
                     for path in rhai_files(dir)? {
                         let (size, modified_ns) = file_stamp(&path)?;
                         let path = path.to_string_lossy().into_owned().into_boxed_str();
-                        scripts.push((ScriptRef::File(path), size, modified_ns, None));
+                        scripts.push((ScriptRef::File(path), size, modified_ns));
                     }
                     dir.display().to_string()
                 }
@@ -112,30 +150,38 @@ impl Registry {
                     for (i, (_, text)) in bundled::BUNDLED.iter().enumerate() {
                         // the build id of the cache covers changes of bundled scripts
                         let i = u32::try_from(i).context("too many bundled scripts")?;
-                        scripts.push((ScriptRef::Bundled(i), text.len() as u64, 0, Some(*text)));
+                        scripts.push((ScriptRef::Bundled(i), text.len() as u64, 0));
                     }
                     "the binary (bundled)".to_string()
                 }
             };
             let before: usize = indexed.iter().map(|(_, _, f)| f.definitions.len()).sum();
             let count = scripts.len();
-            for (script, size, modified_ns, text) in scripts {
+            for (script, size, modified_ns) in scripts {
                 let name = script.name().into_owned();
-                let cached = old
-                    .remove(&name)
-                    .filter(|f| f.size == size && f.modified_ns == modified_ns);
+                let cached = old.remove(&name).filter(|f| {
+                    f.size == size
+                        && f.modified_ns == modified_ns
+                        && f.imports.iter().all(script::ImportStamp::unchanged)
+                });
                 let file = match cached {
                     Some(f) => {
                         from_cache += 1;
                         f
                     }
                     None => {
-                        let defs = match text {
-                            Some(text) => script::load_source(&engine, &collector, &name, text)?,
-                            None => script::load_file(&engine, &collector, Path::new(&name))?,
+                        let root = match location {
+                            Location::Dir(dir) => Some(*dir),
+                            Location::Bundled => None,
                         };
+                        let loaded = load_script(&engine, &collector, &script, root)?;
                         CachedFile {
-                            definitions: defs.iter().map(CachedEntry::from_definition).collect(),
+                            definitions: loaded
+                                .definitions
+                                .iter()
+                                .map(CachedEntry::from_definition)
+                                .collect(),
+                            imports: loaded.imports,
                             name,
                             size,
                             modified_ns,
@@ -186,10 +232,18 @@ impl Registry {
         by_model.sort_unstable();
         by_model.dedup();
         by_model.shrink_to_fit();
+        let dirs = dirs
+            .iter()
+            .filter_map(|(location, _)| match location {
+                Location::Dir(d) => Some(d.to_path_buf()),
+                Location::Bundled => None,
+            })
+            .collect();
         Ok(Self {
             engine,
             store,
             collector,
+            dirs,
             index,
             details: keep_details.then_some(details),
             by_model,
@@ -210,18 +264,20 @@ impl Registry {
         let mut loaded = self.loaded.lock();
         let file = loaded.entry(entry.script.clone()).or_insert_with(|| {
             let name = entry.script.name();
-            let loaded = match &entry.script {
-                ScriptRef::Bundled(b) => match bundled::BUNDLED.get(*b as usize) {
-                    Some((_, text)) => {
-                        script::load_source(&self.engine, &self.collector, &name, text)
-                    }
-                    None => Err(anyhow::anyhow!("bundled definition {name} not found")),
-                },
+            let root = match &entry.script {
+                ScriptRef::Bundled(_) => None,
                 ScriptRef::File(path) => {
-                    script::load_file(&self.engine, &self.collector, Path::new(path.as_ref()))
+                    let path = Path::new(path.as_ref());
+                    self.dirs.iter().find(|d| path.starts_with(d))
                 }
             };
-            match loaded {
+            let loaded = load_script(
+                &self.engine,
+                &self.collector,
+                &entry.script,
+                root.map(PathBuf::as_path),
+            );
+            match loaded.map(|l| l.definitions) {
                 Ok(defs) => {
                     tracing::info!(
                         "Loaded {} {} device definition(s) from {name}",

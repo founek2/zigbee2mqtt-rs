@@ -68,6 +68,10 @@ and has no repeated or trailing `_` (`Nobé` → `nobe`, `SMaBiT (Bitron Video)`
   Create a folder only for a brand that has none.
 * A white label ported as its own script goes under the white label's vendor
   (`devices/lidl/hg08007.rhai`).
+* Code shared by several scripts of a brand (a `fzLocal` / `tzLocal` converter more than one
+  definition uses) goes into a base module, `devices/<brand>/base/<name>.rhai`, imported with
+  `import "<name>";` (`references/rhai-api.md`, "Shared code of a vendor"). Look in the brand's
+  `base/` folder before writing a local converter.
 
 `build.rs` bundles every script below `devices/` into the binary, so nothing needs registering.
 

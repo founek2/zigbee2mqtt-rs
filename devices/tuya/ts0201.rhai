@@ -1,6 +1,8 @@
 // Tuya TS0201 — Temperature & humidity sensor with display
 // Port of the zigbee-herdsman-converters definition (src/devices/tuya.ts, "TS0201").
 
+import "local";
+
 // fzLocal.TS0201_humidity: some report humidity in tenths of the ZCL unit
 fn humidity() {
     #{ cluster: "msRelativeHumidity", types: ["attributeReport", "readResponse"],
@@ -41,7 +43,7 @@ device(#{
         e::battery_voltage(),
     ],
 
-    from_zigbee: [tuya::fz_ts0201_battery(), fz::temperature(), humidity()],
+    from_zigbee: [local::fz_ts0201_battery(), fz::temperature(), humidity()],
 
     configure: [
         zcl::optional(zcl::read("genBasic", ["manufacturerName", "zclVersion", "appVersion", "modelId", "powerSource", 0xfffe])),

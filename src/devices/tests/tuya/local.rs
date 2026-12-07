@@ -1,6 +1,6 @@
 //! Tuya devices with herdsman's local converters (`fzLocal` / `tzLocal` of `src/devices/tuya.ts`):
-//! the ones shared by several devices are native (`tuya::fz_ts0201_battery`, `fz_zm35hq_attr`,
-//! `tz_zm35hq_attr`, `fz_scenes_recall_scene_65029`), the others script closures, some calling a
+//! the ones shared by several devices are in the base module `devices/tuya/base/local.rhai`
+//! (`local::fz_ts0201_battery()`, ..), the others script closures of the device; some call a
 //! native converter (`fz::humidity().convert(msg, meta)`, `tz::..().convert_set(..)`).
 
 use serde_json::{Value as Json, json};
@@ -284,7 +284,7 @@ fn zm35hq_attributes() {
         write_of(&r.actions[0]),
         (
             "ssIasZone",
-            &("currentZoneSensitivityLevel".into(), None, json!(1))
+            &("currentZoneSensitivityLevel".into(), Some(0x20), json!(1))
         )
     );
     let r = set("keep_time", json!(120));

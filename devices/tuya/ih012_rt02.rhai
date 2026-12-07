@@ -1,6 +1,8 @@
 // Tuya IH012-RT02 — Motion sensor
 // Port of the zigbee-herdsman-converters definition (src/devices/tuya.ts, "IH012-RT02").
 
+import "local";
+
 device(#{
     fingerprint: [
         #{ model_id: "TS0202", manufacturer_name: "_TZ3000_o4mkahkc" },
@@ -19,8 +21,8 @@ device(#{
         e::enum_("keep_time", access::ALL, [30, 60, 120]).with_description("PIR keep time in seconds"),
     ],
 
-    from_zigbee: [fz::ias_occupancy_alarm_1(), tuya::fz_zm35hq_attr(), fz::battery()],
-    to_zigbee: [tuya::tz_zm35hq_attr()],
+    from_zigbee: [fz::ias_occupancy_alarm_1(), local::fz_zm35hq_attr(), fz::battery()],
+    to_zigbee: [local::tz_zm35hq_attr()],
 
     extend: [
         quirk_checkin_interval(15000),

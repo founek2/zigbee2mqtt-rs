@@ -154,6 +154,9 @@ pub(super) struct CachedFile {
     pub(super) name: String,
     pub(super) size: u64,
     pub(super) modified_ns: u128,
+    /// Base module files the script imported from its directory
+    #[serde(default)]
+    pub(super) imports: Vec<crate::devices::script::ImportStamp>,
     pub(super) definitions: Vec<CachedEntry>,
 }
 
@@ -169,7 +172,7 @@ pub(super) fn build_id() -> String {
     format!("{}-{ns}", env!("CARGO_PKG_VERSION"))
 }
 
-pub(super) fn file_stamp(path: &Path) -> Result<(u64, u128)> {
+pub(crate) fn file_stamp(path: &Path) -> Result<(u64, u128)> {
     let m = std::fs::metadata(path)?;
     let ns = m
         .modified()?

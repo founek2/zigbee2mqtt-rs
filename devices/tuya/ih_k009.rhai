@@ -1,6 +1,8 @@
 // Tuya IH-K009 — Temperature & humidity sensor
 // Port of the zigbee-herdsman-converters definition (src/devices/tuya.ts, "IH-K009").
 
+import "local";
+
 device(#{
     fingerprint: [
         #{ model_id: "TS0201", manufacturer_name: "_TZ3000_dowj6gyi" },
@@ -21,7 +23,7 @@ device(#{
         e::battery_voltage(),
     ],
 
-    from_zigbee: [tuya::fz_ts0201_battery(), fz::temperature(), fz::humidity()],
+    from_zigbee: [local::fz_ts0201_battery(), fz::temperature(), fz::humidity()],
 
     extend: [
         battery(),

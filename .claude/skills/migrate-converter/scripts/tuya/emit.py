@@ -287,18 +287,19 @@ TZ = {"tz.on_off": "tz::on_off()", "tz.battery_percentage_remaining": "tz::batte
           "led_mode", "identify", "legrand_device_mode", "auto_mode", "pilot_wire_mode", "power_alarm")}}
 
 
-# local converters of devices/tuya.ts, recognised by their source
-LOCAL = [("scene_${msg.endpoint.ID}", "fz::", "tuya::fz_ts0726_action()"),
+# local converters of devices/tuya.ts, recognised by their source; `local::` ones are in the base
+# module devices/tuya/base/local.rhai (the script gets `import "local";`)
+LOCAL = [("scene_${msg.endpoint.ID}", "fz::", "local::fz_ts0726_action()"),
          # TS0201, WSD500A, IH-K009: no 200 % battery reports below 3 V
-         ("zigbee-herdsman-converters/pull/8246", "fz::", "tuya::fz_ts0201_battery()"),
+         ("zigbee-herdsman-converters/pull/8246", "fz::", "local::fz_ts0201_battery()"),
          # ZM-35H-Q, IH012-RT01 / RT02: PIR sensitivity and keep time
-         ("const keeptimelookup = { 0: 30, 1: 60, 2: 120 }", "fz::", "tuya::fz_zm35hq_attr()"),
+         ("const keeptimelookup = { 0: 30, 1: 60, 2: 120 }", "fz::", "local::fz_zm35hq_attr()"),
          ("61441: { value: utils.getFromLookup(value, { 30: 0, 60: 1, 120: 2 }), type: 0x20 }", "tz::",
-          "tuya::tz_zm35hq_attr()"),
+          "local::tz_zm35hq_attr()"),
          # TS0026, U86KCJ-ZP: scene buttons of cluster 65029
          ('"005f0c3b" ? msg.data[0] : msg.data[msg.data.length - 1]', "fz::",
-          "tuya::fz_scenes_recall_scene_65029()"),
-         ("53280", "tz::", "tuya::tz_ts0726_switch_mode()"),
+          "local::fz_scenes_recall_scene_65029()"),
+         ("53280", "tz::", "local::tz_ts0726_switch_mode()"),
          # TS0504B: white turns the RGB channels off
          ("const enableWhite = (color.isRGB()", "tz::", "tuya::tz_ts0504b_color()"),
          # TS0502B: color temperature of _TZB210_ue01a0s2 from the last two bytes of raw frames
@@ -1660,6 +1661,12 @@ def emit(d):
     if cfg.lines:
         L += ["", "    configure: ["] + [f"        {x}," for x in cfg.lines] + ["    ],"]
     L.append("});")
+    # base modules of the vendor (devices/<vendor>/base/<name>.rhai) the converters use
+    body = "\n".join(L)
+    imports = [f'import "{m}";' for m in sorted(set(re.findall(r"\b(local)::", body)))]
+    if imports:
+        at = L.index("device(#{")
+        L[at:at] = imports + [""]
     # devices/<vendor>/ (definitions of herdsman's tuya.ts stay in devices/tuya/ as before)
     folder = "tuya" if d.get("file", "tuya.js") == "tuya.js" else re.sub(r"[^a-z0-9]+", "_", d["vendor"].lower()).strip("_")
     out_dir = os.environ.get("TUYA_OUT") or os.path.join(ROOT, "devices", folder)

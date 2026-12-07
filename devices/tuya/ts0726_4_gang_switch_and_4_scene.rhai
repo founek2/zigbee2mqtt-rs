@@ -1,6 +1,8 @@
 // Tuya TS0726_4_gang_switch_and_4_scene — Multi 4 gang switch and 4 scene with backlight
 // Port of the zigbee-herdsman-converters definition (src/devices/tuya.ts, "TS0726_4_gang_switch_and_4_scene").
 
+import "local";
+
 device(#{
     fingerprint: [
         #{ model_id: "TS0726", manufacturer_name: "_TZ300A_82iab0pn" },
@@ -28,8 +30,8 @@ device(#{
         e::action(["scene_1", "scene_2", "scene_3", "scene_4", "scene_5", "scene_6", "scene_7", "scene_8"]),
     ],
 
-    from_zigbee: [fz::on_off(), tuya::fz_power_on_behavior_2(), tuya::fz_ts0726_action()],
-    to_zigbee: [tz::on_off(), tuya::tz_power_on_behavior_2(), tuya::tz_ts0726_switch_mode()],
+    from_zigbee: [fz::on_off(), tuya::fz_power_on_behavior_2(), local::fz_ts0726_action()],
+    to_zigbee: [tz::on_off(), tuya::tz_power_on_behavior_2(), local::tz_ts0726_switch_mode()],
 
     extend: [
         tuya::base(),

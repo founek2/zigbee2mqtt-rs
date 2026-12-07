@@ -44,6 +44,7 @@ pub fn validate_path(path: &Path) -> Result<Vec<FileReport>> {
         bail!("no *.rhai files below {}", path.display());
     }
     let (engine, collector) = script::engine(Arc::new(DeviceStore::default()));
+    let root = path.is_dir().then_some(path);
     let mut reports: Vec<FileReport> = files
         .into_iter()
         .map(|path| {
@@ -53,8 +54,12 @@ pub fn validate_path(path: &Path) -> Result<Vec<FileReport>> {
                 errors: vec![],
                 warnings: vec![],
             };
-            match script::load_file(&engine, &collector, &report.path) {
-                Ok(defs) => check_definitions(&defs, &mut report),
+            let imports = match root {
+                Some(root) => script::Imports::file(root, &report.path),
+                None => script::Imports::of_file(&report.path),
+            };
+            match script::load_file(&engine, &collector, &report.path, imports) {
+                Ok(loaded) => check_definitions(&loaded.definitions, &mut report),
                 Err(e) => report.errors.push(format!("{e:#}")),
             }
             report

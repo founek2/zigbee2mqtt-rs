@@ -56,10 +56,7 @@ pub use legacy::{
     tz_legacy_switch_state, tz_moes_switch,
 };
 pub use light::{MinBrightness, TuyaLightArgs, tuya_light, tz_do_not_disturb};
-pub use local::{
-    fz_scenes_recall_scene_65029, fz_ts0201_battery, fz_ts0726_action, fz_zm35hq_attr,
-    tz_ts0504b_color, tz_ts0726_switch_mode, tz_zm35hq_attr,
-};
+pub use local::tz_ts0504b_color;
 pub use metering::{PollWhen, electricity_measurement_poll, ts011f_electrical_measurement};
 pub use switch::{
     ElectricalMeasurements, Feature, OnOffOptions, fz_indicator_mode, fz_power_on_behavior_1,

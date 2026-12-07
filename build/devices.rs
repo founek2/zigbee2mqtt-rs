@@ -1,5 +1,6 @@
 //! Bundles the device definitions (`devices/<brand>/<device>.rhai`) into the binary as static
-//! text: generates `$OUT_DIR/bundled_devices.rs` with `BUNDLED: &[(path below devices/, script)]`.
+//! text: generates `$OUT_DIR/bundled_devices.rs` with `BUNDLED: &[(path below devices/, script)]`
+//! and the vendors' base modules (`<vendor>/base/*.rhai`) as `BUNDLED_BASE`.
 
 use std::fmt::Write;
 use std::path::{Path, PathBuf};
@@ -35,26 +36,36 @@ pub fn generate() {
     for d in &dirs {
         println!("cargo:rerun-if-changed={}", d.display());
     }
-    let mut out = String::from(
-        "/// Device definitions bundled from `devices/` at build time: `(path below devices/, script)`.\npub static BUNDLED: &[(&str, &str)] = &[\n",
-    );
-    for path in &files {
-        println!("cargo:rerun-if-changed={}", path.display());
-        let name = path
-            .strip_prefix(&dir)
+    let name = |path: &Path| {
+        path.strip_prefix(&dir)
             .expect("below devices/")
             .components()
             .map(|c| c.as_os_str().to_string_lossy())
             .collect::<Vec<_>>()
-            .join("/");
+            .join("/")
+    };
+    // `<vendor>/base/*.rhai` are modules the vendor's scripts import, not definitions
+    let is_base = |name: &str| name.split('/').nth(1) == Some("base");
+    let mut out = String::from(
+        "/// Device definitions bundled from `devices/` at build time: `(path below devices/, script)`.\npub static BUNDLED: &[(&str, &str)] = &[\n",
+    );
+    let mut base = String::from(
+        "/// Base modules bundled from `devices/<vendor>/base/` (`import \"name\";`): `(path below devices/, script)`.\npub static BUNDLED_BASE: &[(&str, &str)] = &[\n",
+    );
+    for path in &files {
+        println!("cargo:rerun-if-changed={}", path.display());
+        let name = name(path);
+        let target = if is_base(&name) { &mut base } else { &mut out };
         writeln!(
-            out,
+            target,
             "    ({name:?}, include_str!({:?})),",
             path.display().to_string()
         )
         .expect("write");
     }
     out.push_str("];\n");
+    base.push_str("];\n");
+    out.push_str(&base);
     let target = Path::new(&std::env::var("OUT_DIR").expect("OUT_DIR")).join("bundled_devices.rs");
     std::fs::write(target, out).expect("writing bundled_devices.rs");
 }

@@ -3,8 +3,8 @@
 mod index;
 mod loader;
 
+pub(crate) use index::file_stamp;
 pub use index::{EntryDetails, IndexEntry, ScriptRef};
-#[cfg(test)]
 pub use loader::bundled;
 pub use loader::{Location, rhai_files};
 
@@ -42,6 +42,8 @@ pub struct Registry {
     engine: Arc<rhai::Engine>,
     store: Arc<DeviceStore>,
     collector: script::Collector,
+    /// The definition directories (where their scripts' imports are looked up)
+    dirs: Vec<std::path::PathBuf>,
     pub index: Vec<IndexEntry>,
     /// Vendor and description per index entry, when loaded with details
     details: Option<Vec<EntryDetails>>,
@@ -174,9 +176,10 @@ impl Registry {
                 &self.collector,
                 "generated definition",
                 &source,
+                script::Imports::none(),
             )
         };
-        let mut def = match compiled.map(|d| d.into_iter().next()) {
+        let mut def = match compiled.map(|d| d.definitions.into_iter().next()) {
             Ok(Some(def)) => def,
             Ok(None) => return None,
             Err(e) => {

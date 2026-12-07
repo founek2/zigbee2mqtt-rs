@@ -1,6 +1,8 @@
 // Tuya TS0726_multi_1_gang — Multi 1 gang switch with backlight
 // Port of the zigbee-herdsman-converters definition (src/devices/tuya.ts, "TS0726_multi_1_gang").
 
+import "local";
+
 device(#{
     fingerprint: [
         #{ model_id: "TS0726", manufacturer_name: "_TZ3002_9vcekkp1" },
@@ -18,8 +20,8 @@ device(#{
         e::action(["scene_1"]),
     ],
 
-    from_zigbee: [fz::on_off(), tuya::fz_power_on_behavior_2(), tuya::fz_ts0726_action()],
-    to_zigbee: [tz::on_off(), tuya::tz_power_on_behavior_2(), tuya::tz_ts0726_switch_mode(), tuya::tz_backlight_indicator_mode_2()],
+    from_zigbee: [fz::on_off(), tuya::fz_power_on_behavior_2(), local::fz_ts0726_action()],
+    to_zigbee: [tz::on_off(), tuya::tz_power_on_behavior_2(), local::tz_ts0726_switch_mode(), tuya::tz_backlight_indicator_mode_2()],
 
     extend: [
         tuya::base(),

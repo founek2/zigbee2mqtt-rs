@@ -1,6 +1,8 @@
 // Tuya TS0026 — 6 button scene wall switch
 // Port of the zigbee-herdsman-converters definition (src/devices/tuya.ts, "TS0026").
 
+import "local";
+
 // fzLocal.scene_recall
 fn scene_recall() {
     #{ cluster: "genScenes", types: ["commandRecall"],
@@ -22,5 +24,5 @@ device(#{
         e::action(["scene_1", "scene_2", "scene_3", "scene_4", "scene_5", "scene_6"]),
     ],
 
-    from_zigbee: [tuya::fz_scenes_recall_scene_65029(), scene_recall()],
+    from_zigbee: [local::fz_scenes_recall_scene_65029(), scene_recall()],
 });

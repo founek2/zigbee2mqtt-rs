@@ -16,6 +16,7 @@ mod generate;
 mod generic;
 mod ias;
 mod ikea;
+mod imports;
 mod legacy;
 mod legrand;
 mod lidl;
@@ -253,4 +254,17 @@ fn set_routed_with(
     let value = message.get(&routed.key).cloned().unwrap_or(Json::Null);
     let r = reg.run_set(def, index, &routed.key, &value, &meta)?;
     Ok((r, routed))
+}
+
+/// A temporary definitions directory with the given scripts.
+pub(super) fn scripts_dir(name: &str, files: &[(&str, &str)]) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("z2m-rs-test-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    for (file, content) in files {
+        let path = dir.join(file);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, content).unwrap();
+    }
+    dir
 }

@@ -27,18 +27,22 @@
 //! * Multi endpoint: `device_endpoints(#{ endpoints, multi_endpoint_skip })`, `endpoint_names` of
 //!   extends, `endpoints` of script toZigbee converters, `postfix_with_endpoint_name(..)`,
 //!   `zcl::for_endpoints(ids, actions)`.
+//! * `import "name";` loads `devices/<vendor>/base/<name>.rhai` of the script's vendor as
+//!   module `name::` (see `imports.rs`).
 //! * Device dependent exposes: `device_exposes: [..]` with `e::if_endpoints(exposes, ids)`;
 //!   local extends `extend(#{ .. })`; `zcl::expect_read(..)` checks a read result.
 
 mod call;
 mod convert;
 mod extend_fns;
+mod imports;
 mod load;
 mod modules;
 mod native;
 
 pub use call::{call_fz, call_get, call_respond, call_set};
-pub use load::{load_file, load_source};
+pub use imports::{ImportStamp, Imports};
+pub use load::{Loaded, load_file, load_source};
 
 use parking_lot::Mutex;
 use std::sync::Arc;
@@ -103,6 +107,7 @@ pub fn engine(store: Arc<DeviceStore>) -> (Engine, Collector) {
     engine.set_optimization_level(OptimizationLevel::Full);
     engine.set_max_operations(1_000_000);
     engine.set_max_expr_depths(128, 64);
+    engine.set_module_resolver(imports::BaseResolver::new(collector.clone()));
 
     engine
         .register_type_with_name::<Expose>("Expose")

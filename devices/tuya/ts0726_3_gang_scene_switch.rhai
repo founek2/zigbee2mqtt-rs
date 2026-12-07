@@ -2,6 +2,8 @@
 // Port of the zigbee-herdsman-converters definition (src/devices/tuya.ts, "TS0726_3_gang_scene_switch").
 // The commands of the custom cluster manuSpecificTuya4 (setRandomTiming, setCycleTiming, setInchingSwitch) are left out: nothing in the definition uses them.
 
+import "local";
+
 device(#{
     fingerprint: [
         #{ model_id: "TS0726", manufacturer_name: "_TZ3000_noru9tix" },
@@ -30,7 +32,7 @@ device(#{
         e::action(["scene_1", "scene_2", "scene_3"]),
     ],
 
-    from_zigbee: [tuya::fz_ts0726_action()],
+    from_zigbee: [local::fz_ts0726_action()],
 
     extend: [
         tuya::base(),
