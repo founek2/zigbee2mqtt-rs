@@ -413,6 +413,33 @@ pub struct ScriptFn {
     pub calls_native: bool,
 }
 
+/// A script closure kept by native code (a Tuya value converter): it is created while its script
+/// is evaluated, before the AST it is called with exists, so [`ScriptEnv`] is filled in when the
+/// evaluation has finished (`script::load_source`).
+#[derive(Clone)]
+pub struct ScriptClosure {
+    pub(crate) ptr: rhai::FnPtr,
+    pub(crate) env: Arc<std::sync::OnceLock<ScriptEnv>>,
+}
+
+/// What a [`ScriptClosure`] is called with.
+pub struct ScriptEnv {
+    pub(crate) engine: Arc<rhai::Engine>,
+    pub(crate) ast: Arc<rhai::AST>,
+}
+
+impl std::fmt::Debug for ScriptClosure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "ScriptClosure({})", self.ptr.fn_name())
+    }
+}
+
+impl PartialEq for ScriptClosure {
+    fn eq(&self, other: &Self) -> bool {
+        self.ptr.fn_name() == other.ptr.fn_name() && Arc::ptr_eq(&self.env, &other.env)
+    }
+}
+
 #[derive(Clone)]
 pub enum FzImpl {
     Native(NativeFz),

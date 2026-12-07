@@ -199,7 +199,13 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
   pair → `#{ char_codes: 12 }` (12 is the `slice(0, n)` length). Inline `from` / `to` functions that are
   one side of a converter → `#{ from: c, to: c }` with either side left out: `(v) => v` is `"raw"`,
   `(v) => v / n` (from) and `(v) => v * n` (to) are `#{ divide_by: n }`; a missing side neither
-  publishes nor sets, as in herdsman. Other inline functions have no translation. The named lookups
+  publishes nor sets, as in herdsman. Any other inline side is a closure: `from: |v, meta| ..` returns the
+  state value (a map for a keyless entry), `to: |v, meta| ..` the datapoint value (bool, number, string,
+  byte array, or `tuya::enum_(n)` for an enum); `()` is `undefined` (nothing published / nothing sent,
+  the optimistic state still is). herdsman's `options` is `meta.options`, `meta.state` the device state;
+  a `throw` fails the message or request. A closure can't call native converters (`fz::x().convert`), nor
+  `publish` or send other datapoints (`await tuya.sendDataPoint*`): such a datapoint stays a script
+  `from_zigbee` / `to_zigbee` as below. The named lookups
   (`switchMode`, `lightType`, `coverAction`, ...) are generated into `value_lookups.rs`; `phaseVariant2WithPhase("a")` →
   `#{ phase_variant2_with_phase: "a" }`, a `null` key / converter → `()`. A converter that isn't
   available natively: leave its datapoint out of the table and handle it in a script

@@ -1,7 +1,8 @@
 //! Evaluating a script into [`Definition`]s.
 
+use std::cell::RefCell;
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use anyhow::{Context, Result, anyhow, bail};
 use rhai::{AST, Array, Dynamic, Engine, FnPtr, Map, Module, Scope};
@@ -15,7 +16,8 @@ use super::{Collector, DeviceExpose, ScriptExtend};
 use crate::devices::exposes::Expose;
 use crate::devices::{
     Action, Definition, DefinitionBody, Extend, Fingerprint, FingerprintEndpoint, FromZigbee,
-    FzImpl, GetImpl, Poll, RespondImpl, Responder, ScriptFn, SetImpl, ToZigbee, WhiteLabel,
+    FzImpl, GetImpl, Poll, RespondImpl, Responder, ScriptClosure, ScriptEnv, ScriptFn, SetImpl,
+    ToZigbee, WhiteLabel,
 };
 
 /// The definitions of a script, and the base module files it imported from a directory.
@@ -25,7 +27,7 @@ pub struct Loaded {
 }
 
 pub fn load_file(
-    engine: &Engine,
+    engine: &Arc<Engine>,
     collector: &Collector,
     path: &Path,
     imports: Imports,
@@ -44,7 +46,7 @@ pub fn load_file(
 /// Evaluates a definition script given as text; `label` names it in errors, `imports` says where
 /// its `import`s are looked up.
 pub fn load_source(
-    engine: &Engine,
+    engine: &Arc<Engine>,
     collector: &Collector,
     label: &str,
     text: &str,
@@ -54,9 +56,12 @@ pub fn load_source(
     let ast = engine
         .compile(&*alias_imports(text))
         .map_err(|e| anyhow!("{label}: {e}"))?;
+    let env = Arc::new(OnceLock::new());
     // evaluated as a module: its functions keep their environment (the imported modules)
     let (module, imported) = imports::loading(imports, || {
-        Module::eval_ast_as_new(Scope::new(), &ast, engine)
+        closures_of(&env, || {
+            Module::eval_ast_as_new(Scope::new(), &ast, engine.as_ref())
+        })
     });
     let mut module = module.map_err(|e| anyhow!("{label}: {e}"))?;
     let raw = std::mem::take(&mut *collector.lock());
@@ -70,6 +75,11 @@ pub fn load_source(
         ast: Arc::new(AST::new_from_module(module)),
         calls_native: native::calls_native(text) || imported.calls_native,
     };
+    // the closures kept by native code ([`closure`]) are called with the same AST
+    let _ = env.set(ScriptEnv {
+        engine: engine.clone(),
+        ast: script.ast.clone(),
+    });
     let definitions = raw
         .into_iter()
         .map(|m| parse_definition(m, &script).with_context(|| label.to_string()))
@@ -78,6 +88,32 @@ pub fn load_source(
         definitions,
         imports: imported.files,
     })
+}
+
+thread_local! {
+    /// What the closures of the script being evaluated on this thread will be called with.
+    static CLOSURE_ENV: RefCell<Option<Arc<OnceLock<ScriptEnv>>>> = const { RefCell::new(None) };
+}
+
+/// Runs `f` (evaluating a script) with `env` for the closures [`closure`] keeps.
+fn closures_of<T>(env: &Arc<OnceLock<ScriptEnv>>, f: impl FnOnce() -> T) -> T {
+    struct Restore(Option<Arc<OnceLock<ScriptEnv>>>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            CLOSURE_ENV.with_borrow_mut(|e| *e = self.0.take());
+        }
+    }
+    let _restore = Restore(CLOSURE_ENV.with_borrow_mut(|e| e.replace(env.clone())));
+    f()
+}
+
+/// A closure of the script being evaluated, for native code to call once the script is loaded
+/// (`tuya::datapoints` value converters).
+pub(super) fn closure(ptr: FnPtr) -> Result<ScriptClosure, String> {
+    let env = CLOSURE_ENV
+        .with_borrow(Clone::clone)
+        .ok_or("a closure can be kept only while its script is evaluated")?;
+    Ok(ScriptClosure { ptr, env })
 }
 
 /// What the converters of a script are called with.

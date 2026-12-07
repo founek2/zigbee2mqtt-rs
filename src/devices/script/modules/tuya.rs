@@ -356,7 +356,8 @@ fn mode_map(m: &Map) -> RhaiResult<vendors::tuya::ModeMap> {
 /// `#{ divide_by: n }`, `#{ multiply_by: n }`, `#{ scale: [min1, max1, min2, max2] }`,
 /// `#{ true_false: n }`, `#{ static_value: v }`, `#{ phase_variant2_with_phase: "a" }`,
 /// `#{ lookup: #{..}, fallback: v }`, `#{ mode_map: #{ from, to } }`, `#{ utf8_bytes: n }`,
-/// `#{ char_codes: n }` and `#{ from: converter, to: converter }` (the sides of inline functions).
+/// `#{ char_codes: n }` and `#{ from: converter, to: converter }` (the sides of inline functions;
+/// a side may be a closure, `from: |v, meta| ..` / `to: |v, meta| ..`).
 fn value_converter(c: &Dynamic) -> RhaiResult<vendors::tuya::ValueConverter> {
     use vendors::tuya::ValueConverter;
     if c.is_string() {
@@ -428,6 +429,10 @@ fn value_converter(c: &Dynamic) -> RhaiResult<vendors::tuya::ValueConverter> {
     if map.contains_key("from") || map.contains_key("to") {
         let side = |key: &str| -> RhaiResult<Option<Box<ValueConverter>>> {
             match map.get(key) {
+                Some(c) if c.is_fnptr() => {
+                    let f = super::super::load::closure(c.clone().cast::<rhai::FnPtr>())?;
+                    Ok(Some(Box::new(ValueConverter::Script(f))))
+                }
                 Some(c) if !c.is_unit() => Ok(Some(Box::new(value_converter(c)?))),
                 _ => Ok(None),
             }

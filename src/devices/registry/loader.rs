@@ -55,7 +55,7 @@ pub enum Location<'a> {
 /// Evaluates the script of an index entry; a script file's imports are looked up in its
 /// definition directory `root` (its own folder without one).
 fn load_script(
-    engine: &rhai::Engine,
+    engine: &Arc<rhai::Engine>,
     collector: &script::Collector,
     script: &ScriptRef,
     root: Option<&Path>,

@@ -18,6 +18,7 @@ fn tuya_value_converters_from_herdsman() {
             .decode(&v, &m.meta)
             .unwrap()
             .value
+            .unwrap()
     };
     // power: above 0x0fffffff -> (0x1999999c - v) * -1
     assert_eq!(from("power", json!(0x1999_9990u32)), json!(-12));
@@ -50,7 +51,10 @@ fn tuya_name_converters() {
     // utf16BEHexString: "Ab" <-> "00410062"
     let c = ValueConverter::named("utf16BEHexString").unwrap();
     assert_eq!(
-        c.decode(&json!("00410062"), &m.meta).unwrap().value,
+        c.decode(&json!("00410062"), &m.meta)
+            .unwrap()
+            .value
+            .unwrap(),
         json!("Ab")
     );
     assert!(
@@ -59,7 +63,10 @@ fn tuya_name_converters() {
     // M8Pro names: every UTF-8 byte as 4 hex digits; "ä" is c3 a4
     let c = ValueConverter::HexUtf8 { truncate: Some(2) };
     assert_eq!(
-        c.decode(&json!("00c300a4"), &m.meta).unwrap().value,
+        c.decode(&json!("00c300a4"), &m.meta)
+            .unwrap()
+            .value
+            .unwrap(),
         json!("ä")
     );
     assert!(
@@ -86,7 +93,8 @@ fn tuya_lookup_fallback_mode_map_and_inverse() {
         lookup(Some(json!("unknown")))
             .decode(&json!(7), &m.meta)
             .unwrap()
-            .value,
+            .value
+            .unwrap(),
         json!("unknown")
     );
     assert_eq!(
@@ -109,7 +117,7 @@ fn tuya_lookup_fallback_mode_map_and_inverse() {
         to: vec![("eco".into(), LookupValue::Enum(3))],
     });
     assert_eq!(
-        modes.decode(&json!(3), &m.meta).unwrap().value,
+        modes.decode(&json!(3), &m.meta).unwrap().value.unwrap(),
         json!({"running_mode": "eco", "system_mode": "heat", "preset": "eco"})
     );
     // `fromMap[v].deviceMode` of a mode outside the map
@@ -121,7 +129,11 @@ fn tuya_lookup_fallback_mode_map_and_inverse() {
 
     let inverse = ValueConverter::named("inverse").unwrap();
     assert_eq!(
-        inverse.decode(&json!(true), &m.meta).unwrap().value,
+        inverse
+            .decode(&json!(true), &m.meta)
+            .unwrap()
+            .value
+            .unwrap(),
         json!(false)
     );
     assert!(matches!(

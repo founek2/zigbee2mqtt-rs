@@ -8,6 +8,7 @@ mod lights;
 mod local;
 mod matching;
 mod rcbo;
+mod script_values;
 mod sensors;
 
 use serde_json::{Value as Json, json};
@@ -21,6 +22,11 @@ fn report(dps: Json) -> ZclMessage {
         "commandDataReport",
         json!({"seq": 1, "dpValues": dps}),
     )
+}
+
+/// A value (type 2) datapoint.
+fn value_dp(dp: u8, value: u32) -> Json {
+    json!({"dp": dp, "datatype": 2, "data": value.to_be_bytes()})
 }
 
 /// The datapoint frame after the sequence number: `[dp, type, len_hi, len_lo, data..]`.

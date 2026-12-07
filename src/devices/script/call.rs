@@ -7,7 +7,8 @@ use serde_json::Value as Json;
 use super::convert::{cast_all, to_dyn, to_json};
 use super::native::{self, Context};
 use crate::devices::{
-    Action, MessageType, Meta, Payload, PayloadExt, ScriptFn, SetMeta, SetResult, ZclMessage,
+    Action, MessageType, Meta, Payload, PayloadExt, ScriptClosure, ScriptFn, SetMeta, SetResult,
+    ZclMessage,
 };
 
 /// The `meta` map of a `fromZigbee` converter or responder.
@@ -166,4 +167,20 @@ pub fn call_respond(
 ) -> Result<Vec<Action>> {
     let args = vec![msg_dyn(msg, meta), meta_dyn(meta)];
     actions(call(engine, f, args, || Context::of_message(msg, meta))?)
+}
+
+impl ScriptClosure {
+    /// Calls `|value, meta|` (a Tuya value converter side); `()`, JavaScript's `undefined`, is
+    /// `None`. Native converters can't be called from it: there is no message or entity.
+    pub fn call_value(&self, value: &Json, meta: &Meta) -> Result<Option<Json>> {
+        let env = self
+            .env
+            .get()
+            .ok_or_else(|| anyhow!("a script closure was called while its script loads"))?;
+        let out = self
+            .ptr
+            .call::<Dynamic>(&env.engine, &env.ast, (to_dyn(value), meta_dyn(meta)))
+            .map_err(|e| anyhow!("{e}"))?;
+        Ok((!out.is_unit()).then(|| to_json(&out)))
+    }
 }

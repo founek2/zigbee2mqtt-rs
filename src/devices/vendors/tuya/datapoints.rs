@@ -264,16 +264,17 @@ fn from_datapoints(table: &[Datapoint], msg: &ZclMessage, meta: &Meta) -> Option
         };
         published.extend(converted.extra);
         match (&entry.key, converted.value) {
-            (Some(key), v) => {
+            (Some(key), Some(v)) => {
                 result.insert(key.clone(), v);
             }
             // `Object.assign(result, {...from(), ...result})`
-            (None, Json::Object(values)) => {
+            (None, Some(Json::Object(values))) => {
                 for (k, v) in values {
                     result.entry(k).or_insert(v);
                 }
             }
-            (None, _) => {}
+            // `undefined`
+            _ => {}
         }
     }
     published.extend(result);

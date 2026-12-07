@@ -9,10 +9,6 @@ fn bool_dp(dp: u8, value: bool) -> Json {
     json!({"dp": dp, "datatype": 1, "data": [u8::from(value)]})
 }
 
-fn value_dp(dp: u8, value: u32) -> Json {
-    json!({"dp": dp, "datatype": 2, "data": value.to_be_bytes()})
-}
-
 fn enum_dp(dp: u8, value: u8) -> Json {
     json!({"dp": dp, "datatype": 4, "data": [value]})
 }

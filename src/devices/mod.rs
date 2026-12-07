@@ -39,7 +39,8 @@ pub use model::{
     ConvertTarget, DefinitionFlags, DeviceEvent, DynamicExposes, EndpointNames, EventHook, Extend,
     FromZigbee, FzImpl, GetImpl, GroupMemberMeta, GroupMeta, MessageType, Meta, NativeExposes,
     NativeFz, NativeGet, NativeSet, Payload, Poll, REPORT, RespondImpl, Responder, Routed,
-    ScriptFn, SetImpl, SetMeta, SetResult, TimeResponse, ToZigbee, ZclMessage, command_types,
+    ScriptClosure, ScriptEnv, ScriptFn, SetImpl, SetMeta, SetResult, TimeResponse, ToZigbee,
+    ZclMessage, command_types,
 };
 pub use number::{number_json, precision_round};
 pub use registry::{Location, Registry};

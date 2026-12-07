@@ -6,10 +6,6 @@ use serde_json::{Value as Json, json};
 use super::*;
 
 /// A VALUE datapoint (4 bytes, big endian).
-fn value_dp(dp: u8, value: u32) -> Json {
-    json!({"dp": dp, "datatype": 2, "data": value.to_be_bytes()})
-}
-
 fn cover(reg: &Registry, manufacturer: &str) -> (Arc<Definition>, DeviceRecord) {
     let dev = tuya_device("TS0601", manufacturer);
     let def = reg.find_device(&dev).expect("TS0601_cover_1");

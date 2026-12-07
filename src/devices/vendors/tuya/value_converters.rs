@@ -14,7 +14,7 @@ use crate::devices::extends::invert_cover;
 use crate::devices::light::map_number_range;
 use crate::devices::number::number_json;
 use crate::devices::utils::get_from_lookup;
-use crate::devices::{Fields, Meta};
+use crate::devices::{Fields, Meta, ScriptClosure};
 use crate::js;
 use crate::types::{OnOff, OpenClose};
 
@@ -40,6 +40,13 @@ impl DpValue {
                     .map(|b| b.as_u64().and_then(|b| u8::try_from(b).ok()).unwrap_or(0))
                     .collect(),
             ),
+            // `tuya.enum(n)`, returned by a script's `to` as `tuya::enum_(n)`
+            Json::Object(o) if o.len() == 1 && o.contains_key("tuya_enum") => {
+                match o["tuya_enum"].as_u64().and_then(|n| u8::try_from(n).ok()) {
+                    Some(n) => Self::Enum(n),
+                    None => bail!("tuya::enum_ out of range"),
+                }
+            }
             other => bail!("Don't know how to send type '{}'", js::type_of(other)),
         })
     }
@@ -81,17 +88,18 @@ impl LookupValue {
 }
 
 /// The state values a datapoint converts to: one value under the entry's key, or several
-/// properties (entries without a key). `extra` is what herdsman `publish`es from the converter.
+/// properties (entries without a key); `None` is `undefined` (nothing is published). `extra` is
+/// what herdsman `publish`es from the converter.
 #[derive(Debug, Default)]
 pub struct Converted {
-    pub value: Json,
+    pub value: Option<Json>,
     pub extra: Map<String, Json>,
 }
 
 impl From<Json> for Converted {
     fn from(value: Json) -> Self {
         Self {
-            value,
+            value: Some(value),
             extra: Map::new(),
         }
     }
@@ -166,6 +174,9 @@ pub enum ValueConverter {
         from: Option<Box<ValueConverter>>,
         to: Option<Box<ValueConverter>>,
     },
+    /// A side written in the script (`from: |v, meta| ..`, `to: |v, meta| ..`); `()` is
+    /// `undefined`: nothing is published, or nothing is sent
+    Script(ScriptClosure),
     /// `coverPosition` / `coverPositionInverted` (`invert_cover` option); publishes the state
     /// (0 is CLOSE) before the position
     CoverPosition {
@@ -358,7 +369,7 @@ impl ValueConverter {
             Self::Command(_) => json!("idle").into(),
             Self::OnOffWithZeros => on_off_with_zeros(v, meta),
             Self::OnOffFingerbot => Converted {
-                value: OnOff::from(js::truthy(v)).into(),
+                value: Some(OnOff::from(js::truthy(v)).into()),
                 extra: Map::from_iter([("switch_states".to_string(), json!("idle"))]),
             },
             Self::CycleSchedule => cycle_schedule(&bytes(v)).into(),
@@ -400,6 +411,10 @@ impl ValueConverter {
                 from: Some(from), ..
             } => return from.decode(v, meta),
             Self::Split { from: None, .. } => bail!("No datapoint converter from the device"),
+            Self::Script(f) => Converted {
+                value: f.call_value(v, meta)?,
+                extra: Map::new(),
+            },
             Self::CoverPosition { inverted } => {
                 let n = js::number(v);
                 let position = if invert_cover(meta) != *inverted {
@@ -409,7 +424,7 @@ impl ValueConverter {
                 };
                 let state = OpenClose::closed(position == 0.0);
                 Converted {
-                    value: number_json(position),
+                    value: Some(number_json(position)),
                     extra: Map::from_iter([("state".to_string(), state.into())]),
                 }
             }
@@ -424,7 +439,7 @@ impl ValueConverter {
             Self::SystemModeAndPreset { .. } => system_mode_and_preset_from(v)?.into(),
             Self::SystemModeAndPresetMap(map) => map.from(v)?.into(),
             Self::ErrorOrBatteryLow => Converted {
-                value: json!(v.as_f64() == Some(1.0)),
+                value: Some(json!(v.as_f64() == Some(1.0))),
                 extra: Map::from_iter([("error".to_string(), v.clone())]),
             },
             Self::Tv02Preset => json!(match js::number(v) {
@@ -536,6 +551,10 @@ impl ValueConverter {
             Self::Utf8Bytes(limit) => DpValue::Raw(text::utf8_bytes_encode(v, *limit)),
             Self::CharCodes(limit) => DpValue::Raw(text::char_codes_encode(v, *limit)),
             Self::Split { to: Some(to), .. } => return to.encode(v, meta),
+            Self::Script(f) => match f.call_value(v, meta)? {
+                Some(v) => DpValue::from_json(&v)?,
+                None => return Ok(None),
+            },
             _ => bail!("No datapoint converter to set"),
         }))
     }

@@ -44,6 +44,7 @@ pub fn validate_path(path: &Path) -> Result<Vec<FileReport>> {
         bail!("no *.rhai files below {}", path.display());
     }
     let (engine, collector) = script::engine(Arc::new(DeviceStore::default()));
+    let engine = Arc::new(engine);
     let root = path.is_dir().then_some(path);
     let mut reports: Vec<FileReport> = files
         .into_iter()

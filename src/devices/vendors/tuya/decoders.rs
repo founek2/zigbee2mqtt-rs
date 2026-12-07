@@ -104,7 +104,7 @@ pub(super) fn on_off_with_zeros(v: &Json, meta: &Meta) -> Converted {
         extra.set("countdown", 0);
     }
     Converted {
-        value: json!(result),
+        value: Some(json!(result)),
         extra,
     }
 }
