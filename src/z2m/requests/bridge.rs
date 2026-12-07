@@ -92,7 +92,7 @@ impl Bridge {
                 let dir = c.data_dir().to_path_buf();
                 let zip = tokio::task::spawn_blocking(move || crate::z2m::backup::data_zip(&dir))
                     .await??;
-                Ok(json!({"zip": crate::z2m::backup::base64(&zip)}))
+                Ok(json!({"zip": crate::js::buffer::base64(&zip)}))
             }
             "networkmap" => {
                 let r: NetworkMap = parse_or(p, "type")?;

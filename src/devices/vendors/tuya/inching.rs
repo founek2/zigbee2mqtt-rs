@@ -5,11 +5,11 @@ use std::sync::Arc;
 
 use serde_json::{Map, Value as Json, json};
 
-use super::decoders::{base64, base64_decode};
 use crate::devices::converters::fz;
 use crate::devices::exposes::{Expose, access};
 use crate::devices::{Action, FromZigbee, Payload, REPORT, SetResult, ToZigbee, ZclAction};
 use crate::js;
+use crate::js::buffer::{base64, base64_decode};
 
 const CLUSTER: &str = "manuSpecificTuya4";
 /// `setInchingSwitch`

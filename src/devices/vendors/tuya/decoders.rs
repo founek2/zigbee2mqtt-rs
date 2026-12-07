@@ -161,68 +161,12 @@ pub(super) fn inching_to(v: &Json, meta: &Meta) -> String {
     let total = total.clamp(1.0, 65535.0) as u16;
     let mut b = vec![u8::from(state == json!("ON"))];
     b.extend_from_slice(&total.to_be_bytes());
-    base64(&b)
-}
-
-/// Standard base64 (`Buffer.toString("base64")`).
-pub(super) fn base64(data: &[u8]) -> String {
-    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut out = String::new();
-    for chunk in data.chunks(3) {
-        let n = chunk
-            .iter()
-            .enumerate()
-            .fold(0u32, |acc, (i, b)| acc | u32::from(*b) << (16 - 8 * i));
-        for i in 0..4 {
-            if i <= chunk.len() {
-                out.push(char::from(ALPHABET[(n >> (18 - 6 * i) & 0x3f) as usize]));
-            } else {
-                out.push('=');
-            }
-        }
-    }
-    out
-}
-
-/// `Buffer.from(s, "base64")` (invalid characters are skipped, like Node).
-pub(super) fn base64_decode(s: &str) -> Vec<u8> {
-    let value = |c: u8| match c {
-        b'A'..=b'Z' => Some(c - b'A'),
-        b'a'..=b'z' => Some(c - b'a' + 26),
-        b'0'..=b'9' => Some(c - b'0' + 52),
-        b'+' | b'-' => Some(62),
-        b'/' | b'_' => Some(63),
-        _ => None,
-    };
-    let sextets: Vec<u8> = s
-        .bytes()
-        .take_while(|c| *c != b'=')
-        .filter_map(value)
-        .collect();
-    let mut out = vec![];
-    for chunk in sextets.chunks(4) {
-        let n = chunk
-            .iter()
-            .enumerate()
-            .fold(0u32, |acc, (i, v)| acc | u32::from(*v) << (18 - 6 * i));
-        let bytes = n.to_be_bytes();
-        out.extend_from_slice(&bytes[1..chunk.len()]);
-    }
-    out
+    js::buffer::base64(&b)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn base64_matches_buffer_to_string() {
-        assert_eq!(base64(&[1, 0, 90]), "AQBa");
-        assert_eq!(base64(&[0, 0]), "AAA=");
-        assert_eq!(base64(&[255]), "/w==");
-        assert_eq!(base64_decode("AQBa"), [1, 0, 90]);
-        assert_eq!(base64_decode("/w=="), [255]);
-    }
 
     #[test]
     fn phase_variant2_negative_power_encodings() {

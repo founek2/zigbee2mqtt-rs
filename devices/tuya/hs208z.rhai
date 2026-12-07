@@ -1,0 +1,61 @@
+// HYSYIOT HS208Z — PIR 24Ghz human presence sensor
+// Port of the zigbee-herdsman-converters definition (src/devices/tuya.ts, "HS208Z").
+
+device(#{
+    zigbee_model: ["HS208Z"],
+    fingerprint: [
+        #{ model_id: "TS0202", manufacturer_name: "_TZD200_sjjp9bti" },
+    ],
+    model: "HS208Z",
+    vendor: "HYSYIOT",
+    description: "PIR 24Ghz human presence sensor",
+
+    exposes: [
+        e::enum_("motion_state", access::STATE, ["none", "move", "Micro-move", "static"]).with_description("Radar Motion State Detail"),
+        e::binary("vibration", access::STATE, true, false).with_description("Indicates whether the device detected vibration"),
+        e::illuminance(),
+        e::temperature(),
+        e::humidity(),
+        e::enum_("temperature_unit", access::STATE_SET, ["celsius", "fahrenheit"]).with_description("Temperature unit"),
+        e::enum_("battery_state", access::STATE, ["low", "middle", "high"]).with_description("Battery State"),
+        e::enum_("pir_sensitivity", access::STATE_SET, ["low", "middle", "high"]).with_description("PIR Sensitivity"),
+        e::numeric("pir_delay", access::STATE_SET).with_unit("s").with_value_min(30).with_value_max(120),
+        e::numeric("light_sensor_time", access::STATE_SET).with_description("Light Sensor Sample Time").with_value_min(1).with_value_max(60),
+        e::numeric("detection_distance", access::STATE_SET).with_unit("cm").with_description("Radar Detection Distance").with_value_min(1).with_value_max(500),
+        e::numeric("static_sensitivity", access::STATE_SET).with_description("Static Detection Sensitivity").with_value_min(1).with_value_max(10),
+        e::numeric("detection_sensitivity", access::STATE_SET).with_description("Motion Detection Sensitivity").with_value_min(1).with_value_max(10),
+        e::enum_("motion_detection_mode", access::STATE_SET, ["pir_and_radar", "pir_or_radar", "only_radar"]).with_description("Motion detection mode"),
+        e::binary("indicator", access::STATE_SET, "ON", "OFF").with_description("LED indicator mode"),
+        e::numeric("temperature_calibration", access::STATE_SET).with_unit("°C").with_description("Temperature Calibration").with_value_min(-4).with_value_max(4).with_value_step(0.5),
+        e::numeric("humidity_calibration", access::STATE_SET).with_unit("%").with_description("Humidity Calibration").with_value_min(-10).with_value_max(10),
+        e::numeric("vibration_sensitivity", access::STATE_SET).with_description("Vibration Sensitivity").with_value_min(1).with_value_max(100),
+        e::numeric("vibration_delay", access::STATE_SET).with_unit("s").with_description("Vibration Clear Delay Time").with_value_min(1).with_value_max(1440),
+    ],
+
+    extend: [
+        tuya::base(),
+        tuya::datapoints([
+            [3, "battery_state", #{ lookup: #{ "low": 0, "middle": 1, "high": 2 } }],
+            [9, "pir_sensitivity", #{ lookup: #{ "low": 0, "middle": 1, "high": 2 } }],
+            [11, "illuminance", "raw"],
+            [12, "pir_delay", "raw"],
+            [101, "light_sensor_time", "raw"],
+            [102, "vibration", #{ from: |v, meta| v == 1 || v == true, to: "raw" }],
+            [103, "detection_distance", "raw"],
+            [104, "static_sensitivity", "raw"],
+            [105, "motion_state", #{ lookup: #{ "none": 0, "move": 1, "Micro-move": 2, "static": 3 } }],
+            [106, "temperature_calibration", "divideBy10"],
+            [107, "indicator", "onOff"],
+            [108, "humidity_calibration", "raw"],
+            [109, "temperature_unit", "temperatureUnitEnum"],
+            [110, "temperature", "divideBy10"],
+            [111, "humidity", "raw"],
+            [112, "vibration_sensitivity", "raw"],
+            [113, "vibration_delay", "raw"],
+            [122, "motion_detection_mode", #{ lookup: #{ "pir_and_radar": tuya::enum_(0), "pir_or_radar": tuya::enum_(1), "only_radar": tuya::enum_(2) } }],
+            [123, "detection_sensitivity", "raw"],
+        ]),
+        ias_zone_alarm(#{ zone_type: "occupancy", zone_attributes: ["alarm_1"] }),
+        battery(),
+    ],
+});

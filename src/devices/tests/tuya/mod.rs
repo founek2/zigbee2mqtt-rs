@@ -8,6 +8,7 @@ mod lights;
 mod local;
 mod matching;
 mod rcbo;
+mod script_ports;
 mod script_values;
 mod sensors;
 

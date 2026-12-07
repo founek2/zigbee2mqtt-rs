@@ -1,6 +1,7 @@
 //! herdsman's `utils.*` helpers as global functions: `to_number`, `assert_string`,
 //! `assert_number`, `get_from_lookup`, `on_off`, `precision_round`, `add_action_group`,
-//! `postfix_with_endpoint_name`.
+//! `postfix_with_endpoint_name`; JavaScript's `Number(v)` / `Math.round(v)` / `JSON.parse(s)` as
+//! `js_number`, `math_round`, `parse_json`.
 
 use rhai::{Dynamic, Engine, Map};
 
@@ -50,6 +51,19 @@ pub(in crate::devices::script) fn register_utils(engine: &mut Engine) {
         OnOff::from(js::truthy(&to_json(&value)))
             .as_str()
             .to_string()
+    });
+    // JavaScript's `Number(value)` (NaN when it isn't a number) and `Math.round(value)`
+    engine.register_fn("js_number", |value: Dynamic| -> f64 {
+        js::number(&to_json(&value))
+    });
+    engine.register_fn("math_round", |value: Dynamic| -> f64 {
+        js::math_round(js::number(&to_json(&value)))
+    });
+    // `JSON.parse(text)`, throwing on invalid JSON
+    engine.register_fn("parse_json", |text: &str| -> RhaiResult<Dynamic> {
+        serde_json::from_str::<serde_json::Value>(text)
+            .map(|v| super::super::convert::to_dyn(&v))
+            .map_err(|e| e.to_string().into())
     });
     // utils.toNumber(value, property): parseFloat, herdsman's error when it isn't a number
     engine.register_fn(

@@ -138,6 +138,15 @@ pub(in crate::devices::script) fn buffer_module() -> Module {
         let values: Vec<_> = values.iter().map(to_json).collect();
         to_array(&buffer::from_values(&values))
     });
+    // Buffer.from(s, "base64") / buf.toString("base64")
+    FuncRegistration::new("from_base64").set_into_module(&mut m, |s: &str| -> Array {
+        to_array(&buffer::base64_decode(s))
+    });
+    FuncRegistration::new("to_base64")
+        .in_global_namespace()
+        .set_into_module(&mut m, |data: &mut Array| -> String {
+            buffer::base64(&wrapped_bytes(data))
+        });
     // `data[i]` in a bit operation: 0 past the end, or when the data isn't an array
     FuncRegistration::new("byte")
         .in_global_namespace()

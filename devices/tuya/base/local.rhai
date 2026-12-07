@@ -88,3 +88,9 @@ fn tz_ts0726_switch_mode() {
            state: #{ switch_mode: value },
        } }
 }
+
+// `Number(v) || fallback`
+fn js_or(v, fallback) {
+    let n = js_number(v);
+    if n.is_nan() || n == 0.0 { fallback } else { n }
+}

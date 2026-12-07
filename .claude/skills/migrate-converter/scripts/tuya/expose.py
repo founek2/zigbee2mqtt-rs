@@ -168,6 +168,8 @@ def expose(e):
     elif t == "text": out = f"e::text({q(name)}, {a})"
     elif t == "composite":
         out = f"e::composite({q(name)}, {q(e['property'])}, {a})"
+        if e.get("label") and e["label"] != name.replace("_", " ").capitalize():
+            out += f".with_label({q(e['label'])})"
         if "description" in e: out += f".with_description({q(e['description'])})"
         if "category" in e: out += f".with_category({q(e['category'])})"
         for f in e["features"]: out += f".with_feature({expose(f)})"
