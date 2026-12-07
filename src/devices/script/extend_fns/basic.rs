@@ -163,6 +163,10 @@ pub(super) fn register_basic(engine: &mut Engine) {
                 _ => return Err(format!("when_sw_build: unknown comparison '{op}'").into()),
             };
             let loose = flag(&o, "loose", false);
+            // `semver.gt(sw, version)` throws on an invalid version
+            if !crate::devices::semver::valid(version, loose) {
+                return Err(format!("when_sw_build: Invalid Version: {version}").into());
+            }
             let version = version.to_string();
             let predicate = std::sync::Arc::new(move |d: &crate::database::DeviceRecord| {
                 d.sw_build_id
@@ -315,7 +319,7 @@ fn manufacturer_zone_attribute(m: &Map) -> RhaiResult<extends::ManufacturerZoneA
 mod tests {
     use std::sync::Arc;
 
-    use crate::devices::DeviceStore;
+    use crate::devices::{DeviceStore, Extend};
 
     /// herdsman `batteryVoltageToPercentage(2900, "3V_2100")` is 42; an unknown curve is an error.
     #[test]
@@ -331,5 +335,28 @@ mod tests {
                 .contains("battery_voltage_to_percentage: unknown curve '3V'"),
             "{err}"
         );
+    }
+
+    /// `semver.gt(sw, version)` throws `Invalid Version` for an invalid version: an error when
+    /// the script loads instead of exposes that are never shown.
+    #[test]
+    fn when_sw_build_checks_the_version() {
+        let (engine, _) = crate::devices::script::engine(Arc::new(DeviceStore::default()));
+        let script = |version: &str, loose: bool| {
+            format!(r#"when_sw_build(identify(), "gt", "{version}", #{{ loose: {loose} }})"#)
+        };
+        assert!(engine.eval::<Extend>(&script("3.4.0", false)).is_ok());
+        let err = engine
+            .eval::<Extend>(&script("3.4", false))
+            .err()
+            .expect("an invalid version");
+        assert!(
+            err.to_string()
+                .contains("when_sw_build: Invalid Version: 3.4"),
+            "{err}"
+        );
+        // valid only in loose mode
+        assert!(engine.eval::<Extend>(&script("3.04.0", false)).is_err());
+        assert!(engine.eval::<Extend>(&script("3.04.0", true)).is_ok());
     }
 }

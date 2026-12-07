@@ -138,7 +138,8 @@ pub(in crate::devices::script) fn zcl_module() -> Module {
             command(c, cmd, p, &o)
         });
     // m.setupConfigureForReporting(cluster, attribute, {config, access, endpointNames}): bind +
-    // report (+ read with GET) on the named endpoints, else on every endpoint with the cluster
+    // report (+ read with GET) on the named endpoints, else on every endpoint with the cluster;
+    // without a config or GET herdsman has no configure step: a step doing nothing
     FuncRegistration::new("setup_reporting").set_into_module(
         &mut m,
         |args: Map| -> RhaiResult<Action> {
@@ -153,14 +154,17 @@ pub(in crate::devices::script) fn zcl_module() -> Module {
                 _ => None,
             };
             let access = access_value(args.get("access"), 0)?;
-            configure_for_reporting(
+            Ok(configure_for_reporting(
                 &cluster,
                 &attribute,
                 config,
                 access,
                 endpoint_names(&args).as_deref(),
             )
-            .ok_or_else(|| "setup_reporting: needs a 'config' or GET in 'access'".into())
+            .unwrap_or(Action::ForEachEndpoint {
+                endpoints: crate::devices::EndpointSelector::Ids(vec![]),
+                actions: vec![],
+            }))
         },
     );
     // m.setupConfigureForReading(cluster, attributes, endpointNames, {manufacturerCode}): a read
@@ -421,6 +425,20 @@ mod tests {
     fn eval(script: &str) -> Result<Action, String> {
         let (engine, _) = crate::devices::script::engine(Arc::new(DeviceStore::default()));
         engine.eval::<Action>(script).map_err(|e| e.to_string())
+    }
+
+    /// herdsman's `setupConfigureForReporting` without `config` or GET returns no configure
+    /// step: a step that runs on no endpoint.
+    #[test]
+    fn setup_reporting_without_config_or_get_does_nothing() {
+        assert_eq!(
+            eval(r#"zcl::setup_reporting(#{ cluster: "genOnOff", attribute: "onOff", access: "STATE" })"#)
+                .unwrap(),
+            Action::ForEachEndpoint {
+                endpoints: crate::devices::EndpointSelector::Ids(vec![]),
+                actions: vec![],
+            }
+        );
     }
 
     #[test]

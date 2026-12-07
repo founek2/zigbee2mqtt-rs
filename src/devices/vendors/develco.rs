@@ -9,8 +9,8 @@ use crate::devices::exposes::{Expose, access, presets};
 use crate::devices::extends::{ReportingConfig, setup_attributes};
 use crate::devices::utils::get_from_lookup;
 use crate::devices::{
-    Action, CustomCluster, DeviceField, EndpointSelector, Extend, Payload, REPORT, RespondImpl,
-    Responder, ZclAction,
+    Action, CustomCluster, DeviceField, EndpointSelector, Extend, Fields, Payload, REPORT,
+    RespondImpl, Responder, ZclAction,
 };
 use crate::protocol::zcl::dt;
 
@@ -201,7 +201,7 @@ pub fn metering() -> Extend {
     let inner = fz_metering();
     let convert = inner.native().cloned();
     let converter = inner.with_convert(move |msg, meta| {
-        if msg.data.get("currentSummDelivered").and_then(Json::as_f64) == Some(0.0) {
+        if msg.data.get_f64("currentSummDelivered") == Some(0.0) {
             return None;
         }
         convert.as_ref().and_then(|c| c(msg, meta))

@@ -102,6 +102,15 @@ fn valid_strict(version: &str) -> bool {
         })
 }
 
+/// `semver.valid(version)` (strict) / `semver.valid(version, true)` (`loose`).
+pub fn valid(version: &str, loose: bool) -> bool {
+    if loose {
+        parse(version).is_some()
+    } else {
+        valid_strict(version)
+    }
+}
+
 /// `a` compared with `b` by node-semver, `None` when either isn't a valid version (strict, or
 /// loose with `loose`).
 pub fn compare_versions(a: &str, b: &str, loose: bool) -> Option<Ordering> {
@@ -168,5 +177,7 @@ mod tests {
         assert!(!gt("3.5"));
         assert!(!gt("3.5.0.1"));
         assert!(!gt(""));
+        assert!(valid("3.4.0", false) && valid("3.04.0", true) && !valid("3.04.0", false));
+        assert!(!valid("3.4", true));
     }
 }
