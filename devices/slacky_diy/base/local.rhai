@@ -33,7 +33,7 @@ fn local_action(args) {
                            config: #{ min: 10, max: 0, change: 1 }, access: "GET" };
         if names != () { reporting.endpoint_names = names; }
         result.push(bind_cluster(binding));
-        result.push(setup_reporting(reporting));
+        result.push(extend(#{ configure: [zcl::setup_reporting(reporting)] }));
     } else if args.bind ?? true {
         result.push(bind_cluster(binding));
     }

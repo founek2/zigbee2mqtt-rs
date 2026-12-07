@@ -131,36 +131,6 @@ pub(super) fn register_basic(engine: &mut Engine) {
             endpoint_names(&m).as_deref(),
         ))
     });
-    // m.setupConfigureForReporting(cluster, attribute, {config, access, endpointNames}) as an
-    // extend holding only that configure step: bind + report (+ read with GET) on the named
-    // endpoints, else on every endpoint with the cluster
-    engine.register_fn("setup_reporting", |m: Map| -> RhaiResult<Extend> {
-        let text = |k: &str| {
-            m.get(k)
-                .map(ToString::to_string)
-                .ok_or(format!("setup_reporting: missing '{k}'"))
-        };
-        let (cluster, attribute) = (text("cluster")?, text("attribute")?);
-        let config = match m.get("config") {
-            Some(c) if c.is_map() => {
-                Some(reporting_config(Some(c), extends::MEASUREMENT_REPORTING)?)
-            }
-            _ => None,
-        };
-        let access = access_value(m.get("access"), 0)?;
-        Ok(Extend {
-            configure: extends::configure_for_reporting(
-                &cluster,
-                &attribute,
-                config,
-                access,
-                endpoint_names(&m).as_deref(),
-            )
-            .into_iter()
-            .collect(),
-            ..Default::default()
-        })
-    });
     // an extend without its fromZigbee converters (herdsman `fzConvert: () => {}`)
     engine.register_fn("without_from_zigbee", |mut e: Extend| {
         e.from_zigbee.clear();
@@ -170,6 +140,11 @@ pub(super) fn register_basic(engine: &mut Engine) {
     // `tuya.tz.datapoints`)
     engine.register_fn("without_to_zigbee", |mut e: Extend| {
         e.to_zigbee.clear();
+        e
+    });
+    // an extend without its configure steps (`{...m.binary(args), configure}` replacing them)
+    engine.register_fn("without_configure", |mut e: Extend| {
+        e.configure.clear();
         e
     });
     // m.illuminance({reporting}): default reporting 10 s / 1 h / 5

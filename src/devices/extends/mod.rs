@@ -41,7 +41,7 @@ pub use occupancy::{OccupancyReporting, occupancy};
 pub use thermostat::{
     Range, ThermostatArgs, ThermostatPart, custom_local_temperature_calibration_range, thermostat,
 };
-pub use warning::{ias_warning, tz_warning};
+pub use warning::{ias_warning, tz_warning, warning_expose};
 
 pub(crate) use setup::{
     configure_for_binding, configure_for_reading, configure_for_reporting, setup_attributes,

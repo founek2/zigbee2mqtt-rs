@@ -7,7 +7,10 @@ use crate::devices::extends::{self, BatteryArgs, ReportingConfig};
 use crate::devices::script::RhaiResult;
 use crate::devices::script::convert::{err, flag};
 
-pub(super) fn access_value(d: Option<&Dynamic>, default: i64) -> RhaiResult<i64> {
+pub(in crate::devices::script) fn access_value(
+    d: Option<&Dynamic>,
+    default: i64,
+) -> RhaiResult<i64> {
     let Some(d) = d else { return Ok(default) };
     if let Ok(i) = d.as_int() {
         return Ok(i);
@@ -23,25 +26,31 @@ pub(super) fn access_value(d: Option<&Dynamic>, default: i64) -> RhaiResult<i64>
     })
 }
 
-pub(super) fn reporting_config(
+pub(in crate::devices::script) fn reporting_config(
     d: Option<&Dynamic>,
     default: ReportingConfig,
 ) -> RhaiResult<ReportingConfig> {
     let Some(map) = d.and_then(|d| d.clone().try_cast::<Map>()) else {
         return Ok(default);
     };
-    let get = |k: &str, def: i64| {
-        map.get(k)
-            .and_then(|v| {
-                v.as_int()
-                    .ok()
-                    .or_else(|| extends::reporting_time(&v.to_string()).map(i64::from))
-            })
-            .unwrap_or(def)
+    // herdsman `convertReportingConfigTime`: a number, or a `TIME_LOOKUP` name
+    let get = |k: &str, def: u16| -> RhaiResult<u16> {
+        let Some(v) = map.get(k).filter(|v| !v.is_unit()) else {
+            return Ok(def);
+        };
+        if v.is_string() {
+            let name = v.to_string();
+            return extends::reporting_time(&name)
+                .ok_or_else(|| format!("Reporting time '{name}' is unknown").into());
+        }
+        let n = v
+            .as_int()
+            .map_err(|_| format!("{k} must be a number or a reporting time"))?;
+        u16::try_from(n).map_err(|_| format!("{k} out of range").into())
     };
     Ok(ReportingConfig {
-        min: u16::try_from(get("min", default.min.into())).map_err(|_| "min out of range")?,
-        max: u16::try_from(get("max", default.max.into())).map_err(|_| "max out of range")?,
+        min: get("min", default.min)?,
+        max: get("max", default.max)?,
         change: match map.get("change") {
             Some(v) => {
                 crate::devices::script::convert::number(v).ok_or("change must be a number")?
@@ -90,4 +99,36 @@ pub(crate) fn battery_args(m: &Map) -> RhaiResult<BatteryArgs> {
         )?,
         voltage_to_percentage: crate::devices::script::modules::voltage_to_percentage(m)?,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use rhai::{Dynamic, Map};
+
+    use super::reporting_config;
+    use crate::devices::extends::{self, ReportingConfig};
+
+    fn config(pairs: &[(&str, Dynamic)]) -> Result<ReportingConfig, String> {
+        let map: Map = pairs
+            .iter()
+            .map(|(k, v)| ((*k).into(), v.clone()))
+            .collect();
+        reporting_config(Some(&Dynamic::from(map)), extends::MEASUREMENT_REPORTING)
+            .map_err(|e| e.to_string())
+    }
+
+    /// herdsman `convertReportingConfigTime`: numbers and `TIME_LOOKUP` names; an unknown name
+    /// throws `Reporting time '..' is unknown`.
+    #[test]
+    fn reporting_times() {
+        let c = config(&[("min", "1_MINUTE".into()), ("max", 3600.into())]).unwrap();
+        assert_eq!((c.min, c.max), (60, 3600));
+        let err = config(&[("min", "1_MINUTES".into())]).unwrap_err();
+        assert!(
+            err.contains("Reporting time '1_MINUTES' is unknown"),
+            "{err}"
+        );
+        let err = config(&[("max", 70000.into())]).unwrap_err();
+        assert!(err.contains("max out of range"), "{err}");
+    }
 }

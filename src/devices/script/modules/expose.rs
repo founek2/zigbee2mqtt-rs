@@ -12,6 +12,12 @@ pub(in crate::devices::script) fn register_expose_builders(engine: &mut Engine) 
         .register_fn("with_feature", |e: &mut Expose, f: Expose| {
             e.clone().with_feature(f)
         })
+        .register_fn(
+            "remove_feature",
+            |e: &mut Expose, name: &str| -> RhaiResult<Expose> {
+                e.clone().remove_feature(name).map_err(Into::into)
+            },
+        )
         .register_fn("with_unit", |e: &mut Expose, v: &str| {
             e.clone().with_unit(v)
         })
@@ -260,6 +266,8 @@ pub(in crate::devices::script) fn expose_module() -> Module {
     FuncRegistration::new("overload_protection")
         .set_into_module(&mut m, presets::overload_protection);
     FuncRegistration::new("auto_off").set_into_module(&mut m, presets::auto_off);
+    FuncRegistration::new("warning")
+        .set_into_module(&mut m, crate::devices::extends::warning_expose);
     FuncRegistration::new("light").set_into_module(&mut m, Expose::light);
     FuncRegistration::new("cover").set_into_module(&mut m, Expose::cover);
     FuncRegistration::new("climate").set_into_module(&mut m, Expose::climate);

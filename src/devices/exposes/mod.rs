@@ -206,6 +206,17 @@ impl Expose {
         self
     }
 
+    /// `removeFeature(name)`: drops the feature with that name (an error when there is none).
+    pub fn remove_feature(mut self, name: &str) -> Result<Self, String> {
+        let features = self.features.as_mut().ok_or("Does not have any features")?;
+        let index = features
+            .iter()
+            .position(|f| f.name.as_deref() == Some(name))
+            .ok_or_else(|| format!("Does not have feature '{name}'"))?;
+        features.remove(index);
+        Ok(self)
+    }
+
     pub fn with_preset(mut self, name: &str, value: Json, description: &str) -> Self {
         self.presets
             .get_or_insert_with(Vec::new)

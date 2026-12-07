@@ -4,10 +4,15 @@ use rhai::{Array, Dynamic, FuncRegistration, Map, Module};
 use serde_json::Value as Json;
 
 use crate::devices::ClusterSide;
+use crate::devices::extends::{
+    MEASUREMENT_REPORTING, configure_for_reading, configure_for_reporting,
+};
 use crate::devices::script::RhaiResult;
+use crate::devices::script::convert::endpoint_names;
 use crate::devices::script::convert::{
     attr_name, cast_all, err, opt_endpoint, opt_u16, strict_bytes, to_json,
 };
+use crate::devices::script::extend_fns::{access_value, reporting_config};
 use crate::devices::{Action, DeviceField, ZclAction, ZclCommand};
 use crate::protocol::zcl;
 
@@ -132,6 +137,42 @@ pub(in crate::devices::script) fn zcl_module() -> Module {
         .set_into_module(&mut m, |c: &str, cmd: Dynamic, p: Dynamic, o: Map| {
             command(c, cmd, p, &o)
         });
+    // m.setupConfigureForReporting(cluster, attribute, {config, access, endpointNames}): bind +
+    // report (+ read with GET) on the named endpoints, else on every endpoint with the cluster
+    FuncRegistration::new("setup_reporting").set_into_module(
+        &mut m,
+        |args: Map| -> RhaiResult<Action> {
+            let text = |k: &str| {
+                args.get(k)
+                    .map(ToString::to_string)
+                    .ok_or(format!("setup_reporting: missing '{k}'"))
+            };
+            let (cluster, attribute) = (text("cluster")?, text("attribute")?);
+            let config = match args.get("config") {
+                Some(c) if c.is_map() => Some(reporting_config(Some(c), MEASUREMENT_REPORTING)?),
+                _ => None,
+            };
+            let access = access_value(args.get("access"), 0)?;
+            configure_for_reporting(
+                &cluster,
+                &attribute,
+                config,
+                access,
+                endpoint_names(&args).as_deref(),
+            )
+            .ok_or_else(|| "setup_reporting: needs a 'config' or GET in 'access'".into())
+        },
+    );
+    // m.setupConfigureForReading(cluster, attributes, endpointNames): a read on the named
+    // endpoints, else on every endpoint with the input cluster
+    FuncRegistration::new("setup_reading").set_into_module(
+        &mut m,
+        |cluster: &str, attributes: Array| {
+            let names: Vec<String> = attributes.iter().map(attr_name).collect();
+            let names: Vec<&str> = names.iter().map(String::as_str).collect();
+            configure_for_reading(cluster, &names, None)
+        },
+    );
     // `for (const id of ids) { const ep = device.getEndpoint(id); if (ep) { ...actions } }`
     FuncRegistration::new("for_endpoints").set_into_module(
         &mut m,

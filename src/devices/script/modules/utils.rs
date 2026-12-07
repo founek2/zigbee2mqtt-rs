@@ -1,7 +1,7 @@
 //! herdsman's `utils.*` helpers as global functions: `to_number`, `assert_string`,
 //! `assert_number`, `get_from_lookup`, `on_off`, `precision_round`, `add_action_group`,
-//! `postfix_with_endpoint_name`; JavaScript's `Number(v)` / `Math.round(v)` / `JSON.parse(s)` as
-//! `js_number`, `math_round`, `parse_json`.
+//! `postfix_with_endpoint_name`; JavaScript's `Number(v)` / `String(v)` / `Math.round(v)` /
+//! `JSON.parse(s)` as `js_number`, `js_string`, `math_round`, `parse_json`.
 
 use rhai::{Dynamic, Engine, Map};
 
@@ -55,6 +55,10 @@ pub(in crate::devices::script) fn register_utils(engine: &mut Engine) {
     // JavaScript's `Number(value)` (NaN when it isn't a number) and `Math.round(value)`
     engine.register_fn("js_number", |value: Dynamic| -> f64 {
         js::number(&to_json(&value))
+    });
+    // `String(value)` (`${value}` in a template literal): `50` for 50.0, "NaN", ...
+    engine.register_fn("js_string", |value: Dynamic| -> String {
+        js::string(&to_json(&value))
     });
     engine.register_fn("math_round", |value: Dynamic| -> f64 {
         js::math_round(js::number(&to_json(&value)))

@@ -12,6 +12,7 @@ mod thermostat;
 use rhai::Engine;
 
 pub(crate) use args::battery_args;
+pub(super) use args::{access_value, reporting_config};
 pub(crate) use attributes::{action_enum_lookup, attribute_extend};
 pub(crate) use light::{cover_meta, light_args};
 

@@ -83,8 +83,8 @@ fn or<'a>(value: &'a Json, key: &str, default: &'a Json) -> &'a Json {
     value.get(key).filter(|v| js::truthy(v)).unwrap_or(default)
 }
 
-/// The `warning` composite.
-fn warning_expose() -> Expose {
+/// `presets.warning()`: the `warning` composite.
+pub fn warning_expose() -> Expose {
     let levels = || LEVELS.iter().map(|(k, _)| json!(k)).collect();
     Expose::composite("warning", "warning", access::SET)
         .with_feature(

@@ -112,8 +112,10 @@ default); `devices/nous/l14.rhai` is an example.
 with its own exposes / device exposes / converters / configure is `extend(#{ ... })` (same keys
 as a definition) in the `extend` list. An entry may also be a list of extends, so a base-module
 function can return several (`{...m.enumLookup(args), toZigbee}` →
-`[without_to_zigbee(enum_lookup(args)), extend(#{ to_zigbee: [..] })]`). `e::light_color_options()`
-is `e.light_color_options()`.
+`[without_to_zigbee(enum_lookup(args)), extend(#{ to_zigbee: [..] })]`; `without_configure(ext)`
+drops the configure steps when the spread replaces them). `e::light_color_options()` is
+`e.light_color_options()`, `e::warning().remove_feature("level")` is
+`e.warning().removeFeature("level")`.
 
 `prepareDefinition` behaviour is reproduced natively: calibration / precision options for
 numeric exposes are added automatically, and `linkquality` is appended. Don't add them by hand.
@@ -141,7 +143,6 @@ numeric exposes are added automatically, and `linkquality` is appended. Don't ad
 | `m.temperature({reporting: {min, max, change}, valueMin, valueMax})`, `m.humidity(...)` | `temperature(#{ reporting: #{ min: 5, max: 3600, change: 20 }, value_min, value_max })` (`reporting: false` disables), `humidity(...)` |
 | `m.actionEnumLookup({actionLookup, cluster, attribute, endpointNames, buttonLookup, extraActions})` | `action_enum_lookup(#{ action_lookup: [["single", 1], ...], cluster, attribute, endpoint_names, button_lookup: [[name, ep], ...], extra_actions })` (`commands: ["commandTuyaAction"]` replaces the attribute report types; `parse` not ported) |
 | `m.bindCluster({cluster, clusterType, endpointNames})` | `bind_cluster(#{ cluster, cluster_type: "input" / "output", endpoint_names })` (`bind_cluster("name")`: input side, every endpoint with the cluster) |
-| `m.setupConfigureForReporting(cluster, attribute, {config, access, endpointNames})` in a hand-written extend's `configure` | `setup_reporting(#{ cluster, attribute, config: #{ min, max, change }, access: "GET", endpoint_names })`: an extend with only that step (bind, report, read with GET on the named endpoints, else every endpoint with the input cluster) |
 | `m.electricityMeter({cluster: "electrical", voltage: false, ...})` | `electricity_meter(#{ cluster: "electrical", power: false, voltage: false, current: false, energy: false, ... })` (`cluster: "metering"`: seMetering only, power from `instantaneousDemand`; `power: #{ cluster: "metering" }` with cluster `both`; per property `#{ min, max, change, divisor, multiplier }`, `min` / `max` in seconds or `"1_HOUR"`-style names; `three_phase: true`, `power_factor`, `apparent_power`, `electrical_measurement_type: "dc" / "both"`, `fz_metering: <extend>`; tariffs, `status` and gas meters are not ported) |
 | `tz.electrical_measurement_power` | `tz::electrical_measurement_power()` |
 | `m.iasWarning({reversePayload, maxDuration})` | `ias_warning()` / `ias_warning(#{ reverse_payload: true, max_duration: true or #{ min, max } })` (the `warning` composite, ssIasWd `startWarning`) |
@@ -492,7 +493,8 @@ Script fromZigbee: herdsman `convert: (model, msg, publish, options, meta) => {.
 * `value ? "ON" : "OFF"` → `on_off(value)` (JavaScript truthiness: `0`, `""`, `()` are OFF).
 * JavaScript's `Number(v)` → `js_number(v)` (NaN when not a number; `utils.toNumber` is `to_number`,
   which throws), `Math.round(v)` → `math_round(v)` (halves towards +infinity, for ints too),
-  `JSON.parse(s)` → `parse_json(s)` (throws on invalid JSON).
+  `JSON.parse(s)` → `parse_json(s)` (throws on invalid JSON), `String(v)` / `${v}` of a number →
+  `js_string(v)` (`8`, not `8.0`).
 * Node `Buffer` on byte arrays (raw datapoints, octet strings), as methods named after Node's:
   * `data.readUInt16BE(o)` → `data.read_uint16_be(o)`; also `uint8`, `int8`, `[u]int16_be/le`,
     `[u]int32_be/le`, `read_uint_be/le(o, byte_length)`, `read_int_be/le(o, byte_length)`,
@@ -583,6 +585,8 @@ device(#{ .., from_zigbee: [local::humidity10()] });
 | `setTimeout(() => publish({...}), ms)` / timers in `globalStore` | `zcl::timer(key, ms, zcl::publish_state(#{...}))`, `zcl::cancel_timers(key)` (in responders) |
 | `if (endpoint.binds.some((b) => b.cluster.name === "genPollCtrl")) await endpoint.unbind("genPollCtrl", coordinatorEndpoint)` | `zcl::unbind_if_bound("genPollCtrl", #{ endpoint: 1 })` (skipped when the database records no binding of the cluster) |
 | `utils.attachOutputCluster(device, ep, "genOnOff")` | `zcl::attach_output_cluster("genOnOff", #{ endpoint: 1 })` |
+| `m.setupConfigureForReporting(cluster, attribute, {config, access, endpointNames})` / `m.setupAttributes(device, ..)` in a hand-written configure | `zcl::setup_reporting(#{ cluster, attribute, config: #{ min, max, change }, access: "GET", endpoint_names })`: bind, report, read with GET (failure ignored) on the named endpoints, else every endpoint with the input cluster |
+| `m.setupConfigureForReading(cluster, attributes)` in a hand-written configure | `zcl::setup_reading(cluster, [attributes])` (on every endpoint with the input cluster) |
 | `ep.configureReporting(...)` on a given endpoint | `zcl::report(cluster, attribute, min, max, change, #{ endpoint: 2 })` |
 | ZCL array attributes (`{type: 0x48, value: {elementType, elements}}`) | write with data type `"array"` and value `#{ elementType: 0x20, elements: [...] }`; reports decode to the element array |
 | `{value: Buffer / Uint8Array / [bytes], type: 0x42}` (CHAR_STR from bytes) | `"char_str"` with a byte array: written as is like herdsman, so the bytes must start with their own length |

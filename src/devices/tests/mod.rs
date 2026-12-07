@@ -36,6 +36,7 @@ mod sonoff;
 mod sunricher;
 mod thermostats;
 mod tuya;
+mod vendor_extends;
 
 /// An empty payload for the whole test run (no options, state or message).
 pub(super) static EMPTY: std::sync::LazyLock<Payload> = std::sync::LazyLock::new(Payload::new);
