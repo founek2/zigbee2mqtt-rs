@@ -41,15 +41,24 @@ impl DpValue {
                     .collect(),
             ),
             // `tuya.enum(n)`, returned by a script's `to` as `tuya::enum_(n)`
-            Json::Object(o) if o.len() == 1 && o.contains_key("tuya_enum") => {
-                match o["tuya_enum"].as_u64().and_then(|n| u8::try_from(n).ok()) {
-                    Some(n) => Self::Enum(n),
-                    None => bail!("tuya::enum_ out of range"),
-                }
-            }
+            Json::Object(_) if let Some(n) = enum_of(v) => Self::Enum(n?),
             other => bail!("Don't know how to send type '{}'", js::type_of(other)),
         })
     }
+}
+
+/// The key of the map `tuya::enum_(n)` gives scripts (herdsman's `tuya.enum(n)`): `#{ tuya_enum: n }`.
+pub const ENUM_KEY: &str = "tuya_enum";
+
+/// The `n` of a `tuya::enum_(n)` value; `None` for any other value.
+pub fn enum_of(v: &Json) -> Option<Result<u8>> {
+    let o = v.as_object().filter(|o| o.len() == 1)?;
+    let n = o.get(ENUM_KEY)?;
+    Some(
+        n.as_u64()
+            .and_then(|n| u8::try_from(n).ok())
+            .ok_or_else(|| anyhow::anyhow!("tuya::enum_ out of range: {n}")),
+    )
 }
 
 /// A value of a lookup table (`true`, `1` or `tuya.enum(1)`).

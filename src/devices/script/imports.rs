@@ -15,13 +15,14 @@ use std::borrow::Cow;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use parking_lot::Mutex;
 use rhai::{Dynamic, Engine, EvalAltResult, Module, ModuleResolver, Position, Scope, Shared};
 use serde::{Deserialize, Serialize};
 
 use super::{Collector, RhaiResult, native};
+use crate::devices::ScriptEnv;
 use crate::devices::registry::{bundled, file_stamp};
 
 type SharedModule = Shared<Module>;
@@ -111,6 +112,9 @@ struct Loading {
     /// Base modules being evaluated (import cycles)
     stack: Vec<String>,
     imported: Imported,
+    /// What the closures native code keeps ([`closure_env`]) will be called with, once the
+    /// script is loaded.
+    closures: Arc<OnceLock<ScriptEnv>>,
 }
 
 thread_local! {
@@ -127,12 +131,18 @@ impl Drop for Pop {
 }
 
 /// Runs `f` (evaluating a script) with the imports of `imports`; returns what it imported.
-pub(super) fn loading<T>(imports: Imports, f: impl FnOnce() -> T) -> (T, Imported) {
+/// `closures` is filled in by the caller once the script is loaded.
+pub(super) fn loading<T>(
+    imports: Imports,
+    closures: &Arc<OnceLock<ScriptEnv>>,
+    f: impl FnOnce() -> T,
+) -> (T, Imported) {
     LOADING.with(|l| {
         l.borrow_mut().push(Loading {
             imports,
             stack: vec![],
             imported: Imported::default(),
+            closures: closures.clone(),
         });
     });
     let pop = Pop;
@@ -145,6 +155,11 @@ pub(super) fn loading<T>(imports: Imports, f: impl FnOnce() -> T) -> (T, Importe
     });
     drop(pop);
     (out, imported)
+}
+
+/// The environment of the closures of the script being evaluated (see [`loading`]).
+pub(super) fn closure_env() -> Option<Arc<OnceLock<ScriptEnv>>> {
+    with_loading(|l| l.closures.clone())
 }
 
 fn with_loading<T>(f: impl FnOnce(&mut Loading) -> T) -> Option<T> {

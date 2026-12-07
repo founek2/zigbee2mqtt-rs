@@ -246,6 +246,7 @@ async fn backup<T: Transport>(ncp: &mut Ncp<T>) -> Result<CoordinatorBackup> {
 pub(super) async fn forward(cb: Callback, events: &mpsc::Sender<AdapterEvent>) {
     let event = match cb {
         Callback::IncomingMessage {
+            message_type,
             aps_frame,
             last_hop_lqi,
             sender,
@@ -258,6 +259,8 @@ pub(super) async fn forward(cb: Callback, events: &mpsc::Sender<AdapterEvent>) {
             src_endpoint: aps_frame.source_endpoint,
             lqi: last_hop_lqi,
             group: aps_frame.group_id,
+            // EmberIncomingMessageType BROADCAST (4) / BROADCAST_LOOPBACK (5)
+            broadcast: matches!(message_type, 4 | 5),
             data: payload,
         },
         Callback::TrustCenterJoin {

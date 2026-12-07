@@ -228,7 +228,7 @@ fn send_dp(dp: i64, datatype: i64, value: &Dynamic, options: &Map) -> RhaiResult
 fn register_datapoints(m: &mut Module) {
     FuncRegistration::new("enum_").set_into_module(m, |n: i64| {
         let mut map = Map::new();
-        map.insert("tuya_enum".into(), Dynamic::from(n));
+        map.insert(vendors::tuya::ENUM_KEY.into(), Dynamic::from(n));
         map
     });
     fn entries(table: rhai::Array) -> RhaiResult<Vec<vendors::tuya::Datapoint>> {
@@ -306,12 +306,8 @@ fn lookup_table(table: Map) -> RhaiResult<Vec<(String, vendors::tuya::LookupValu
         .map(|(k, v)| {
             let value = if let Ok(b) = v.as_bool() {
                 LookupValue::Bool(b)
-            } else if let Some(e) = v
-                .clone()
-                .try_cast::<Map>()
-                .and_then(|m| m.get("tuya_enum").and_then(|n| n.as_int().ok()))
-            {
-                LookupValue::Enum(u8::try_from(e).map_err(|_| "tuya::enum_ out of range")?)
+            } else if let Some(n) = vendors::tuya::enum_of(&to_json(&v)) {
+                LookupValue::Enum(n.map_err(|e| e.to_string())?)
             } else {
                 LookupValue::Number(to_json(&v).as_f64().ok_or(
                     "tuya::datapoints: lookup value must be a bool, number or tuya::enum_",

@@ -147,12 +147,10 @@ pub(in crate::devices::script) fn voltage_to_percentage(
     args: &Map,
 ) -> RhaiResult<Option<converters::VoltageToPercentage>> {
     Ok(match args.get("voltage_to_percentage") {
-        Some(v) if v.is_string() && v.to_string() == "3V_1500_2800" => {
-            Some(converters::VoltageToPercentage::Curve3V1500To2800)
-        }
-        Some(v) if v.is_string() && v.to_string() == "3V_2100" => {
-            Some(converters::VoltageToPercentage::Curve3V2100)
-        }
+        Some(v) if v.is_string() => Some(
+            converters::VoltageToPercentage::named(&v.to_string())
+                .ok_or(format!("voltage_to_percentage: unknown curve '{v}'"))?,
+        ),
         Some(v) => {
             let r = v.clone().try_cast::<Map>().ok_or(
                 "voltage_to_percentage: expected #{ min, max }, \"3V_1500_2800\" or \"3V_2100\"",

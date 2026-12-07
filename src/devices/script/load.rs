@@ -1,6 +1,5 @@
 //! Evaluating a script into [`Definition`]s.
 
-use std::cell::RefCell;
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
@@ -58,10 +57,8 @@ pub fn load_source(
         .map_err(|e| anyhow!("{label}: {e}"))?;
     let env = Arc::new(OnceLock::new());
     // evaluated as a module: its functions keep their environment (the imported modules)
-    let (module, imported) = imports::loading(imports, || {
-        closures_of(&env, || {
-            Module::eval_ast_as_new(Scope::new(), &ast, engine.as_ref())
-        })
+    let (module, imported) = imports::loading(imports, &env, || {
+        Module::eval_ast_as_new(Scope::new(), &ast, engine.as_ref())
     });
     let mut module = module.map_err(|e| anyhow!("{label}: {e}"))?;
     let raw = std::mem::take(&mut *collector.lock());
@@ -90,29 +87,11 @@ pub fn load_source(
     })
 }
 
-thread_local! {
-    /// What the closures of the script being evaluated on this thread will be called with.
-    static CLOSURE_ENV: RefCell<Option<Arc<OnceLock<ScriptEnv>>>> = const { RefCell::new(None) };
-}
-
-/// Runs `f` (evaluating a script) with `env` for the closures [`closure`] keeps.
-fn closures_of<T>(env: &Arc<OnceLock<ScriptEnv>>, f: impl FnOnce() -> T) -> T {
-    struct Restore(Option<Arc<OnceLock<ScriptEnv>>>);
-    impl Drop for Restore {
-        fn drop(&mut self) {
-            CLOSURE_ENV.with_borrow_mut(|e| *e = self.0.take());
-        }
-    }
-    let _restore = Restore(CLOSURE_ENV.with_borrow_mut(|e| e.replace(env.clone())));
-    f()
-}
-
 /// A closure of the script being evaluated, for native code to call once the script is loaded
 /// (`tuya::datapoints` value converters).
 pub(super) fn closure(ptr: FnPtr) -> Result<ScriptClosure, String> {
-    let env = CLOSURE_ENV
-        .with_borrow(Clone::clone)
-        .ok_or("a closure can be kept only while its script is evaluated")?;
+    let env =
+        imports::closure_env().ok_or("a closure can be kept only while its script is evaluated")?;
     Ok(ScriptClosure { ptr, env })
 }
 

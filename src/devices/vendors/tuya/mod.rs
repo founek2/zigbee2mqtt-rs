@@ -71,7 +71,7 @@ pub use ts110e::{
 };
 #[cfg(test)]
 pub use value_converters::DpValue;
-pub use value_converters::{LookupValue, ValueConverter};
+pub use value_converters::{ENUM_KEY, LookupValue, ValueConverter, enum_of};
 
 pub const CLUSTER: &str = "manuSpecificTuya";
 

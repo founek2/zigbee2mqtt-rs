@@ -91,6 +91,7 @@ async fn write_command_is_a_write_message() {
         endpoint: 1,
         lqi: 90,
         group: 0,
+        broadcast: false,
     };
     // global, client to server, no default response; write: attribute 0x4005, uint8, 3
     c.handle_zcl(from, 0x0000, &[0x10, 0x01, 0x02, 0x05, 0x40, 0x20, 0x03]);
@@ -99,4 +100,29 @@ async fn write_command_is_a_write_message() {
         _ => None,
     });
     assert_eq!(published.unwrap()["action"], "scene_3");
+}
+
+/// zigbee-herdsman sends no default response to a broadcast (`!dataPayload.wasBroadcast`), a
+/// group-addressed unicast still gets one (ember's `wasBroadcast` is only BROADCAST(_LOOPBACK)).
+#[test]
+fn no_default_response_to_a_broadcast() {
+    use crate::protocol::zcl::Header;
+    // genOnOff toggle of a remote, default response enabled
+    let toggle = Header {
+        cluster_specific: true,
+        manufacturer_code: None,
+        server_to_client: false,
+        disable_default_response: false,
+        seq: 7,
+        command: 0x02,
+    };
+    assert!(super::wants_default_response(&toggle, 0x0006, false, false));
+    assert!(!super::wants_default_response(&toggle, 0x0006, true, false));
+    let disabled = Header {
+        disable_default_response: true,
+        ..toggle.clone()
+    };
+    assert!(!super::wants_default_response(
+        &disabled, 0x0006, false, false
+    ));
 }

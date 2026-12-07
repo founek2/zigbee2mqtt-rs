@@ -367,6 +367,7 @@ async fn forward(indication: Indication, events: &mpsc::Sender<AdapterEvent>) {
                 src_endpoint: m.source_endpoint,
                 lqi: m.lqi,
                 group: m.group,
+                broadcast: m.broadcast,
                 data: m.data,
             }
         }
@@ -391,6 +392,7 @@ async fn forward(indication: Indication, events: &mpsc::Sender<AdapterEvent>) {
                 src_endpoint: 0,
                 lqi: 0,
                 group: 0,
+                broadcast: false,
                 data: frame,
             }
         }
@@ -411,6 +413,7 @@ async fn forward(indication: Indication, events: &mpsc::Sender<AdapterEvent>) {
                 src_endpoint: 0,
                 lqi: 0,
                 group: 0,
+                broadcast: false,
                 data: frame,
             }
         }

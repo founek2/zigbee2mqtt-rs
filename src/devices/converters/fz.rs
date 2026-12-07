@@ -212,6 +212,15 @@ pub enum VoltageToPercentage {
 }
 
 impl VoltageToPercentage {
+    /// The curve of a herdsman name (`"3V_2100"`, `"3V_1500_2800"`).
+    pub(crate) fn named(name: &str) -> Option<Self> {
+        match name {
+            "3V_1500_2800" => Some(Self::Curve3V1500To2800),
+            "3V_2100" => Some(Self::Curve3V2100),
+            _ => None,
+        }
+    }
+
     #[expect(
         clippy::cast_possible_truncation,
         reason = "Math.round of a percentage clamped to 0..100"

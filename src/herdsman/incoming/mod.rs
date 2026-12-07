@@ -29,6 +29,8 @@ struct Source {
     lqi: u8,
     /// APS group, 0 for none
     group: u16,
+    /// herdsman `wasBroadcast`
+    broadcast: bool,
 }
 
 impl Controller {
@@ -52,6 +54,7 @@ impl Controller {
                 data,
                 lqi,
                 group,
+                broadcast,
                 ..
             } => {
                 if profile == zdo::PROFILE {
@@ -62,6 +65,7 @@ impl Controller {
                         endpoint: src_endpoint,
                         lqi,
                         group,
+                        broadcast,
                     };
                     self.handle_zcl(from, cluster, &data);
                 }
@@ -95,6 +99,7 @@ impl Controller {
             endpoint,
             lqi,
             group,
+            broadcast,
         } = from;
         let frame = match Frame::parse(data) {
             Ok(f) => f,
@@ -159,8 +164,7 @@ impl Controller {
 
         // OTA requests are answered with their response commands by the OTA service
         // (zigbee-herdsman sends no default response for commands that have a response)
-        let ota_request = h.cluster_specific && !h.server_to_client && cluster == ota::CLUSTER;
-        if ota_request {
+        if is_ota_request(&h, cluster) {
             let frame = OtaFrame {
                 endpoint,
                 tsn: h.seq,
@@ -173,16 +177,10 @@ impl Controller {
             });
         }
 
-        let ias_enroll_request = h.cluster_specific && cluster == IAS_ZONE && h.command == 0x01;
-        // default response, as zigbee-herdsman does; the enroll response below acknowledges an
-        // enroll request
+        let ias_enroll_request = is_ias_enroll_request(&h, cluster);
         let skip_default_response = def.as_deref().is_some_and(|d| d.skip_default_response);
-        if !h.disable_default_response
-            && !skip_default_response
-            && msg_type != MessageType::Raw
-            && (h.cluster_specific || h.command == cmd::REPORT)
-            && !(ota_request && ota::cmd::has_response(h.command))
-            && !ias_enroll_request
+        if !skip_default_response
+            && wants_default_response(&h, cluster, broadcast, msg_type == MessageType::Raw)
         {
             let this = self.clone();
             tokio::spawn(async move {
@@ -410,6 +408,28 @@ impl Controller {
         });
         self.emit(ControllerEvent::DevicesChanged);
     }
+}
+
+/// A request of the device to the OTA server (answered by the OTA service).
+fn is_ota_request(h: &zcl::Header, cluster: u16) -> bool {
+    h.cluster_specific && !h.server_to_client && cluster == ota::CLUSTER
+}
+
+/// An IAS zone enroll request (answered with an enroll response).
+fn is_ias_enroll_request(h: &zcl::Header, cluster: u16) -> bool {
+    h.cluster_specific && cluster == IAS_ZONE && h.command == 0x01
+}
+
+/// Whether zigbee-herdsman answers a frame with a default response (`Device.onZclData`): not a
+/// broadcast (`wasBroadcast`), not with `disableDefaultResponse`, and not a command that has its
+/// own response (OTA requests, the IAS enroll request, which the enroll response acknowledges).
+fn wants_default_response(h: &zcl::Header, cluster: u16, broadcast: bool, raw: bool) -> bool {
+    if broadcast || h.disable_default_response || raw {
+        return false;
+    }
+    let has_response = (is_ota_request(h, cluster) && ota::cmd::has_response(h.command))
+        || is_ias_enroll_request(h, cluster);
+    (h.cluster_specific || h.command == cmd::REPORT) && !has_response
 }
 
 #[cfg(test)]

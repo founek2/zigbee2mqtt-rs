@@ -186,3 +186,13 @@ fn tuya_led_indicator() {
         json!({"backlight_mode": "inverted"})
     );
 }
+
+/// `tuya::enum_(n)` (`#{ tuya_enum: n }`) is recognised only as that one-key map.
+#[test]
+fn tuya_enum_marker() {
+    use crate::devices::vendors::tuya::enum_of;
+    assert_eq!(enum_of(&json!({"tuya_enum": 3})).unwrap().unwrap(), 3);
+    assert!(enum_of(&json!({"tuya_enum": 300})).unwrap().is_err());
+    assert!(enum_of(&json!({"tuya_enum": 1, "x": 2})).is_none());
+    assert!(enum_of(&json!(3)).is_none());
+}

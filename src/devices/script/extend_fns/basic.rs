@@ -245,10 +245,8 @@ pub(super) fn register_battery_helpers(engine: &mut Engine) {
     engine.register_fn(
         "battery_voltage_to_percentage",
         |v: f64, curve: &str| -> RhaiResult<i64> {
-            let mut args = Map::new();
-            args.insert("voltage_to_percentage".into(), curve.into());
-            let curve = crate::devices::script::modules::voltage_to_percentage(&args)?
-                .ok_or("battery_voltage_to_percentage: no curve")?;
+            let curve = converters::VoltageToPercentage::named(curve)
+                .ok_or_else(|| format!("battery_voltage_to_percentage: unknown curve '{curve}'"))?;
             Ok(curve.percentage(v))
         },
     );
@@ -276,4 +274,27 @@ fn manufacturer_zone_attribute(m: &Map) -> RhaiResult<extends::ManufacturerZoneA
         description: text("description").unwrap_or_default(),
         entity_category: text("entity_category"),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use crate::devices::DeviceStore;
+
+    /// herdsman `batteryVoltageToPercentage(2900, "3V_2100")` is 42; an unknown curve is an error.
+    #[test]
+    fn named_voltage_curves() {
+        let (engine, _) = crate::devices::script::engine(Arc::new(DeviceStore::default()));
+        let p = engine.eval::<i64>(r#"battery_voltage_to_percentage(2900.0, "3V_2100")"#);
+        assert_eq!(p.unwrap(), 42);
+        let err = engine
+            .eval::<i64>(r#"battery_voltage_to_percentage(2900.0, "3V")"#)
+            .unwrap_err();
+        assert!(
+            err.to_string()
+                .contains("battery_voltage_to_percentage: unknown curve '3V'"),
+            "{err}"
+        );
+    }
 }

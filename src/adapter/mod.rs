@@ -61,6 +61,9 @@ pub enum AdapterEvent {
         lqi: u8,
         /// The APS group the frame was sent to, 0 for none (herdsman `msg.groupID`).
         group: u16,
+        /// Sent as a broadcast (herdsman `wasBroadcast`: EZSP's broadcast message types, Z-Stack's
+        /// `wasbroadcast`); no default response is sent to it.
+        broadcast: bool,
         data: Vec<u8>,
     },
     DeviceJoined {
