@@ -174,6 +174,9 @@ pub(in crate::devices::script) fn tz_module() -> Module {
     FuncRegistration::new("ballast_config").set_into_module(&mut m, converters::tz_ballast_config);
     FuncRegistration::new("electrical_measurement_power")
         .set_into_module(&mut m, converters::tz_electrical_measurement_power);
+    FuncRegistration::new("metering_power").set_into_module(&mut m, converters::tz_metering_power);
+    FuncRegistration::new("currentsummdelivered")
+        .set_into_module(&mut m, converters::tz_currentsummdelivered);
     FuncRegistration::new("battery_percentage_remaining").set_into_module(&mut m, || {
         converters::tz_read("battery", "genPowerCfg", &["batteryPercentageRemaining"])
     });

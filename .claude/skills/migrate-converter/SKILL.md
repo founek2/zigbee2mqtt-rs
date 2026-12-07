@@ -169,9 +169,11 @@ deliberately kept), say so in the script's header comment and in your summary.
 
 `--model-id` / `--manufacturer` / `--app-version` / `--sw-build-id` pick the device to match when the defaults (first
 zigbee model / fingerprint) aren't the one you ported. `--dir <path>` compares a script outside `devices/`.
-Definitions with `exposes_are_dynamic` are compared for a device without endpoints or firmware,
-so check the device-dependent parts by reasoning (and with a test on a device with endpoints). A
-definition matching only by fingerprint endpoints is looked up by its model.
+Definitions with `exposes_are_dynamic` are compared for a device without endpoints (and without
+firmware unless `--sw-build-id` gives one to both sides), so check the device-dependent parts by
+reasoning (and with a test on a device with endpoints). A definition matching only by fingerprint
+endpoints is looked up by its model; when another definition shares its model ID and manufacturer,
+compare it with `--dir` pointing at a directory that holds only its script.
 
 To see what a script publishes without herdsman, run the binary directly. It prints one JSON line
 per model ID: the matched definition's `bridge/devices` payload, or an error.

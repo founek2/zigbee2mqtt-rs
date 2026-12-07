@@ -58,7 +58,7 @@ fn tuya_name_converters() {
         json!("Ab")
     );
     assert!(
-        matches!(c.encode(&json!(" Ab "), &m.meta).unwrap(), Some(vendors::tuya::DpValue::Str(s)) if s == "00410062")
+        matches!(c.encode(&json!(" Ab "), &m).unwrap(), Some(vendors::tuya::DpValue::Str(s)) if s == "00410062")
     );
     // M8Pro names: every UTF-8 byte as 4 hex digits; "ä" is c3 a4
     let c = ValueConverter::HexUtf8 { truncate: Some(2) };
@@ -70,7 +70,7 @@ fn tuya_name_converters() {
         json!("ä")
     );
     assert!(
-        matches!(c.encode(&json!("Light"), &m.meta).unwrap(), Some(vendors::tuya::DpValue::Str(s)) if s == "004c0069")
+        matches!(c.encode(&json!("Light"), &m).unwrap(), Some(vendors::tuya::DpValue::Str(s)) if s == "004c0069")
     );
 }
 
@@ -123,7 +123,7 @@ fn tuya_lookup_fallback_mode_map_and_inverse() {
     // `fromMap[v].deviceMode` of a mode outside the map
     assert!(modes.decode(&json!(4), &m.meta).is_err());
     assert!(matches!(
-        modes.encode(&json!("eco"), &m.meta).unwrap(),
+        modes.encode(&json!("eco"), &m).unwrap(),
         Some(vendors::tuya::DpValue::Enum(3))
     ));
 
@@ -137,7 +137,7 @@ fn tuya_lookup_fallback_mode_map_and_inverse() {
         json!(false)
     );
     assert!(matches!(
-        inverse.encode(&json!(false), &m.meta).unwrap(),
+        inverse.encode(&json!(false), &m).unwrap(),
         Some(vendors::tuya::DpValue::Bool(true))
     ));
 }

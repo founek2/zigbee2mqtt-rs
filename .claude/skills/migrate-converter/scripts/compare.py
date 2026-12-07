@@ -16,12 +16,14 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
-def hc_definition(model, model_id, manufacturer):
+def hc_definition(model, model_id, manufacturer, sw_build_id=None):
     cmd = ["node", os.path.join(HERE, "hc-definition.js"), model]
     if model_id:
         cmd += ["--model-id", model_id]
     if manufacturer:
         cmd += ["--manufacturer", manufacturer]
+    if sw_build_id:
+        cmd += ["--sw-build-id", sw_build_id]
     out = subprocess.run(cmd, capture_output=True, text=True)
     if out.returncode != 0:
         sys.exit(f"hc-definition.js failed:\n{out.stderr}")
@@ -76,11 +78,11 @@ def main():
     p.add_argument("--model-id")
     p.add_argument("--manufacturer")
     p.add_argument("--app-version", type=int, help="applicationVersion of the device (fingerprints matching on it)")
-    p.add_argument("--sw-build-id", help="softwareBuildID of the device (fingerprints matching on it)")
+    p.add_argument("--sw-build-id", help="softwareBuildID of the device (fingerprints matching on it, exposes depending on it)")
     p.add_argument("--dir", help="devices directory with the script (default: devices/)")
     a = p.parse_args()
 
-    hc = hc_definition(a.model, a.model_id, a.manufacturer)
+    hc = hc_definition(a.model, a.model_id, a.manufacturer, a.sw_build_id)
     fp = (hc.get("fingerprint") or [{}])[0]
     base_fp = (hc.get("base_fingerprint") or [{}])[0]
     model_id = (
@@ -110,7 +112,8 @@ def main():
     diff("options", hc["options"], rhai["options"], problems)
     print(f"{a.model}: compared with zigbee-herdsman-converters {hc['herdsman_converters']} (device modelID {model_id!r}, manufacturer {manufacturer!r})")
     if hc.get("exposes_are_dynamic"):
-        print("note: herdsman exposes are a function of the device; compared for a device without endpoints / firmware")
+        firmware = f"firmware {a.sw_build_id!r}" if a.sw_build_id else "firmware"
+        print(f"note: herdsman exposes are a function of the device; compared for a device without endpoints / {firmware}")
     if problems:
         print(f"{len(problems)} difference(s):")
         for x in problems:

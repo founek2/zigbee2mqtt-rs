@@ -193,7 +193,7 @@ pub fn occupancy(
     }
     if !reads.is_empty() {
         ext.configure
-            .push(super::configure_for_reading(CLUSTER, &reads, names));
+            .push(super::configure_for_reading(CLUSTER, &reads, names, None));
     }
     let config = match reporting {
         OccupancyReporting::Off => None,

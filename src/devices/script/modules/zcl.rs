@@ -163,16 +163,26 @@ pub(in crate::devices::script) fn zcl_module() -> Module {
             .ok_or_else(|| "setup_reporting: needs a 'config' or GET in 'access'".into())
         },
     );
-    // m.setupConfigureForReading(cluster, attributes, endpointNames): a read on the named
-    // endpoints, else on every endpoint with the input cluster
-    FuncRegistration::new("setup_reading").set_into_module(
-        &mut m,
-        |cluster: &str, attributes: Array| {
-            let names: Vec<String> = attributes.iter().map(attr_name).collect();
-            let names: Vec<&str> = names.iter().map(String::as_str).collect();
-            configure_for_reading(cluster, &names, None)
-        },
-    );
+    // m.setupConfigureForReading(cluster, attributes, endpointNames, {manufacturerCode}): a read
+    // on the named endpoints, else on every endpoint with the input cluster
+    fn setup_reading(cluster: &str, attributes: Array, opts: &Map) -> Action {
+        let names: Vec<String> = attributes.iter().map(attr_name).collect();
+        let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        configure_for_reading(
+            cluster,
+            &names,
+            endpoint_names(opts).as_deref(),
+            opt_u16(opts, "manufacturer_code"),
+        )
+    }
+    FuncRegistration::new("setup_reading")
+        .set_into_module(&mut m, |cluster: &str, attributes: Array| {
+            setup_reading(cluster, attributes, &Map::new())
+        });
+    FuncRegistration::new("setup_reading")
+        .set_into_module(&mut m, |cluster: &str, attributes: Array, opts: Map| {
+            setup_reading(cluster, attributes, &opts)
+        });
     // `for (const id of ids) { const ep = device.getEndpoint(id); if (ep) { ...actions } }`
     FuncRegistration::new("for_endpoints").set_into_module(
         &mut m,

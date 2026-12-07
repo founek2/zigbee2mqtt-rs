@@ -275,6 +275,7 @@ TZ = {"tz.on_off": "tz::on_off()", "tz.battery_percentage_remaining": "tz::batte
       "tuya.tz.relay_din_led_indicator": "tuya::tz_relay_din_led_indicator()",
       "tz.power_on_behavior": "tz::power_on_behavior()",
       "tz.electrical_measurement_power": "tz::electrical_measurement_power()",
+      "tz.metering_power": "tz::metering_power()", "tz.currentsummdelivered": "tz::currentsummdelivered()",
       "tz.warning": "tz::warning()",
       "tz.level_config": "tz::level_config()",
       "lumi.toZigbee.lumi_motion_sensitivity": "lumi::tz_motion_sensitivity()",

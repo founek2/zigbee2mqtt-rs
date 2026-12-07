@@ -1,6 +1,7 @@
 //! Tuya devices.
 
 mod base;
+mod breakers;
 mod converters;
 mod covers;
 mod legacy;

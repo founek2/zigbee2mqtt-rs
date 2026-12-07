@@ -2,7 +2,7 @@
 // Prints a zigbee-herdsman-converters definition the way zigbee2mqtt publishes it in
 // `bridge/devices` (exposes incl. linkquality, options), plus what is needed to port it.
 //
-//   node hc-definition.js <model> [--model-id <zigbee modelID>] [--manufacturer <name>]
+//   node hc-definition.js <model> [--model-id <zigbee modelID>] [--manufacturer <name>] [--sw-build-id <version>]
 //
 // <model> is the zigbee2mqtt model ("SNZB-02LD") or a white label model ("HG08007").
 // Needs zigbee-herdsman-converters resolvable from NODE_PATH (see hc-setup.sh).
@@ -53,7 +53,7 @@ const device = {
     ieeeAddr: "0x00158d0001234567",
     modelID: opt("--model-id") ?? whiteLabel?.fingerprint?.[0]?.modelID ?? raw.zigbeeModel?.[0] ?? raw.fingerprint?.[0]?.modelID,
     manufacturerName: opt("--manufacturer") ?? whiteLabel?.fingerprint?.[0]?.manufacturerName ?? raw.fingerprint?.[0]?.manufacturerName,
-    softwareBuildID: undefined,
+    softwareBuildID: opt("--sw-build-id"),
     endpoints: [],
     getEndpoint: () => undefined,
     isDeviceType: () => true,

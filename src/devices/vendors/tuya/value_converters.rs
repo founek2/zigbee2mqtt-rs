@@ -3,6 +3,7 @@
 use anyhow::{Result, bail};
 use serde_json::{Map, Value as Json, json};
 
+use super::breakers::Breakers;
 use super::decoders::{
     circuit_breaker_faults, cycle_schedule, inching_from, inching_to, on_off_with_zeros,
     phase_variant2, phase_variant4,
@@ -14,7 +15,7 @@ use crate::devices::extends::invert_cover;
 use crate::devices::light::map_number_range;
 use crate::devices::number::number_json;
 use crate::devices::utils::get_from_lookup;
-use crate::devices::{Fields, Meta, ScriptClosure};
+use crate::devices::{Fields, Meta, ScriptClosure, SetMeta};
 use crate::js;
 use crate::types::{OnOff, OpenClose};
 
@@ -136,6 +137,8 @@ pub enum ValueConverter {
         negative_power: bool,
     },
     Threshold(Thresholds),
+    /// `threshold` (read only), `threshold_2`, `threshold_3`
+    Breakers(Breakers),
     /// `reset`, `dismiss`, `refresh`, `autoAdjustment`, `switchStates`, `energyBalanceAdd`:
     /// write-only commands reporting a fixed value
     Command(CommandKind),
@@ -283,6 +286,9 @@ impl ValueConverter {
             "circuitBreakerFaults1" => Self::CircuitBreakerFaults {
                 negative_power: true,
             },
+            "threshold" => Self::Breakers(Breakers::Threshold),
+            "threshold_2" => Self::Breakers(Breakers::Threshold2),
+            "threshold_3" => Self::Breakers(Breakers::Threshold3),
             "threshold_4" => Self::Threshold(Thresholds::Set1),
             "threshold_5" => Self::Threshold(Thresholds::Set2OverCurrent),
             "threshold_6" => Self::Threshold(Thresholds::Set3),
@@ -353,6 +359,7 @@ impl ValueConverter {
                 | Self::ErrorOrBatteryLow
                 | Self::PhaseVariant(_)
                 | Self::Power
+                | Self::Breakers(Breakers::Threshold)
         )
     }
 
@@ -374,6 +381,7 @@ impl ValueConverter {
                 circuit_breaker_faults(v, *negative_power).into()
             }
             Self::Threshold(t) => Json::Object(t.parse(&bytes(v))?).into(),
+            Self::Breakers(b) => Json::Object(b.parse(&bytes(v))).into(),
             Self::Command(CommandKind::EnergyBalanceAdd) => json!(0).into(),
             Self::Command(_) => json!("idle").into(),
             Self::OnOffWithZeros => on_off_with_zeros(v, meta),
@@ -475,13 +483,18 @@ impl ValueConverter {
 
     /// `to(value, meta)`: the datapoint value to send; `None` sends nothing (herdsman
     /// `undefined`, "conversion done inside converter").
-    pub fn encode(&self, v: &Json, meta: &Meta) -> Result<Option<DpValue>> {
+    pub fn encode(&self, v: &Json, set: &SetMeta) -> Result<Option<DpValue>> {
+        let meta = &set.meta;
         Ok(Some(match self {
             Self::Raw => DpValue::from_json(v)?,
             Self::TrueFalseInvert => DpValue::Bool(!js::truthy(v)),
             Self::Lookup { table, .. } => get_from_lookup(v, table)?.encode(),
             Self::DivideBy(n) => DpValue::Number(js::number(v) * n),
             Self::Threshold(t) => DpValue::Raw(t.encode(v, meta)?),
+            Self::Breakers(b) => match b.encode(set)? {
+                Some(raw) => DpValue::Raw(raw),
+                None => return Ok(None),
+            },
             Self::Command(kind) => return command_to(*kind, v, meta),
             Self::OnOffWithZeros | Self::OnOffFingerbot => match v.as_str() {
                 Some("OFF") => DpValue::Bool(false),
@@ -559,7 +572,7 @@ impl ValueConverter {
             Self::HexUtf8 { truncate } => DpValue::Str(text::hex_utf8_encode(v, *truncate)),
             Self::Utf8Bytes(limit) => DpValue::Raw(text::utf8_bytes_encode(v, *limit)),
             Self::CharCodes(limit) => DpValue::Raw(text::char_codes_encode(v, *limit)),
-            Self::Split { to: Some(to), .. } => return to.encode(v, meta),
+            Self::Split { to: Some(to), .. } => return to.encode(v, set),
             Self::Script(f) => match f.call_value(v, meta)? {
                 Some(v) => DpValue::from_json(&v)?,
                 None => return Ok(None),

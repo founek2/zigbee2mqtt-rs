@@ -147,6 +147,36 @@ pub(super) fn register_basic(engine: &mut Engine) {
         e.configure.clear();
         e
     });
+    // exposes shown only when the device's softwareBuildID compares to `version` by `op` ("gt",
+    // "gte", "lt", "lte"): `exposes = [(device) => !isDummyDevice(device) && device.softwareBuildID
+    // && semver.valid(sw) && semver.gt(sw, version) ? [...] : []]`; `#{ loose: true }` for
+    // `semver.*(.., true)`, `expose_on_dummy: true` to show them on the dummy device
+    engine.register_fn(
+        "when_sw_build",
+        |ext: Extend, op: &str, version: &str, o: Map| -> RhaiResult<Extend> {
+            use std::cmp::Ordering::{Equal, Greater, Less};
+            let accepted: &'static [std::cmp::Ordering] = match op {
+                "gt" => &[Greater],
+                "gte" => &[Greater, Equal],
+                "lt" => &[Less],
+                "lte" => &[Less, Equal],
+                _ => return Err(format!("when_sw_build: unknown comparison '{op}'").into()),
+            };
+            let loose = flag(&o, "loose", false);
+            let version = version.to_string();
+            let predicate = std::sync::Arc::new(move |d: &crate::database::DeviceRecord| {
+                d.sw_build_id
+                    .as_deref()
+                    .and_then(|sw| crate::devices::semver::compare_versions(sw, &version, loose))
+                    .is_some_and(|o| accepted.contains(&o))
+            });
+            Ok(extends::with_conditional_expose(
+                ext,
+                predicate,
+                flag(&o, "expose_on_dummy", false),
+            ))
+        },
+    );
     // m.illuminance({reporting}): default reporting 10 s / 1 h / 5
     const ILLUMINANCE_REPORTING: ReportingConfig = ReportingConfig {
         min: 10,

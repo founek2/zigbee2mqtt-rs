@@ -99,6 +99,13 @@ Presets missing from `e::` (check `expose_module()` in `src/devices/script/modul
 needed often. Composite exposes can be built with `e::composite(...)`. Light / climate / cover exposes come from
 native extends only (e.g. `light(...)`).
 
+**Firmware gated exposes** (`result.exposes = [(device) => !isDummyDevice(device) &&
+device.softwareBuildID && semver.valid(sw) && semver.gt(sw, "3.4.0") ? [...] : []]`):
+`when_sw_build(extend, "gt" | "gte" | "lt" | "lte", "3.4.0", #{ loose: false, expose_on_dummy: false })`
+keeps the extend's converters and shows its exposes only when the device's softwareBuildID
+compares so (strict node-semver; `loose: true` for `semver.*(.., true)`). Check both sides with
+`compare.py MODEL --sw-build-id 3.5.0`.
+
 **Device dependent exposes** (`exposes: (device, options) => [...]`): `device_exposes: [...]`,
 evaluated per device and placed where herdsman puts the function (before the extends' exposes).
 Entries are exposes or `e::if_endpoints(expose_or_array, [ids])`: included when the device has all
@@ -145,6 +152,7 @@ numeric exposes are added automatically, and `linkquality` is appended. Don't ad
 | `m.bindCluster({cluster, clusterType, endpointNames})` | `bind_cluster(#{ cluster, cluster_type: "input" / "output", endpoint_names })` (`bind_cluster("name")`: input side, every endpoint with the cluster) |
 | `m.electricityMeter({cluster: "electrical", voltage: false, ...})` | `electricity_meter(#{ cluster: "electrical", power: false, voltage: false, current: false, energy: false, ... })` (`cluster: "metering"`: seMetering only, power from `instantaneousDemand`; `power: #{ cluster: "metering" }` with cluster `both`; per property `#{ min, max, change, divisor, multiplier }`, `min` / `max` in seconds or `"1_HOUR"`-style names; `three_phase: true`, `power_factor`, `apparent_power`, `electrical_measurement_type: "dc" / "both"`, `fz_metering: <extend>`; tariffs, `status` and gas meters are not ported) |
 | `tz.electrical_measurement_power` | `tz::electrical_measurement_power()` |
+| `tz.metering_power` / `tz.currentsummdelivered` | `tz::metering_power()` / `tz::currentsummdelivered()` |
 | `m.iasWarning({reversePayload, maxDuration})` | `ias_warning()` / `ias_warning(#{ reverse_payload: true, max_duration: true or #{ min, max } })` (the `warning` composite, ssIasWd `startWarning`) |
 | `tz.warning` | `tz::warning()` (legacy defaults; SIRZB-110/111, SRAC-23B-ZBSR, AV2010/29A, AV2010/24A quirks by model) |
 | `fz.level_config` / `tz.level_config` | `fz::level_config()` / `tz::level_config()` |
@@ -190,7 +198,7 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
   `tuya::datapoints([...], #{ send_command: "sendData" })`; a `null` converter is `()`)
   in `extend` (native `tuya.fz.datapoints` / `tuya.tz.datapoints`). Converters: herdsman's
   `tuya.valueConverter.<name>` as a string (`"raw"`, `"divideBy10"`, `"trueFalseEnum0"`, `"onOff"`,
-  `"batteryState"`, `"threshold_7"`, `"phaseVariant4"`, `"inchingSwitch2"`, ...; see
+  `"batteryState"`, `"threshold"` .. `"threshold_8"`, `"phaseVariant4"`, `"inchingSwitch2"`, ...; see
   `ValueConverter::named` in `src/devices/vendors/tuya/value_converters.rs`),
   `valueConverterBasic.lookup({a: tuya.enum(0), b: true, c: 1})` → `#{ lookup: #{ a: tuya::enum_(0), b: true, c: 1 } }`
   (`lookup(map, "unknown")` → `#{ lookup: #{..}, fallback: "unknown" }`),
@@ -586,7 +594,7 @@ device(#{ .., from_zigbee: [local::humidity10()] });
 | `if (endpoint.binds.some((b) => b.cluster.name === "genPollCtrl")) await endpoint.unbind("genPollCtrl", coordinatorEndpoint)` | `zcl::unbind_if_bound("genPollCtrl", #{ endpoint: 1 })` (skipped when the database records no binding of the cluster) |
 | `utils.attachOutputCluster(device, ep, "genOnOff")` | `zcl::attach_output_cluster("genOnOff", #{ endpoint: 1 })` |
 | `m.setupConfigureForReporting(cluster, attribute, {config, access, endpointNames})` / `m.setupAttributes(device, ..)` in a hand-written configure | `zcl::setup_reporting(#{ cluster, attribute, config: #{ min, max, change }, access: "GET", endpoint_names })`: bind, report, read with GET (failure ignored) on the named endpoints, else every endpoint with the input cluster |
-| `m.setupConfigureForReading(cluster, attributes)` in a hand-written configure | `zcl::setup_reading(cluster, [attributes])` (on every endpoint with the input cluster) |
+| `m.setupConfigureForReading(cluster, attributes, endpointNames, {manufacturerCode})` in a hand-written configure | `zcl::setup_reading(cluster, [attributes])` (on every endpoint with the input cluster), `zcl::setup_reading(cluster, [attributes], #{ endpoint_names, manufacturer_code })` |
 | `ep.configureReporting(...)` on a given endpoint | `zcl::report(cluster, attribute, min, max, change, #{ endpoint: 2 })` |
 | ZCL array attributes (`{type: 0x48, value: {elementType, elements}}`) | write with data type `"array"` and value `#{ elementType: 0x20, elements: [...] }`; reports decode to the element array |
 | `{value: Buffer / Uint8Array / [bytes], type: 0x42}` (CHAR_STR from bytes) | `"char_str"` with a byte array: written as is like herdsman, so the bytes must start with their own length |

@@ -4,7 +4,10 @@ mod configure;
 
 use serde_json::json;
 
-use crate::devices::converters::{fz_electrical_measurement, fz_metering, tz_read};
+use crate::devices::converters::{
+    fz_electrical_measurement, fz_metering, tz_currentsummdelivered,
+    tz_electrical_measurement_power, tz_metering_power, tz_read_determined,
+};
 use crate::devices::exposes::{Expose, access, presets};
 use crate::devices::{Extend, ToZigbee};
 
@@ -194,17 +197,24 @@ fn exposes(args: &MeterArgs) -> Vec<Expose> {
 }
 
 fn to_zigbee(args: &MeterArgs) -> Vec<ToZigbee> {
+    // herdsman's getters (tz.acvoltage, tz.currentsummdelivered, ...) read from
+    // `determineEndpoint(entity, meta, cluster)`
     let electrical = |key: &str, attributes: &'static [&'static str]| {
-        tz_read(key, "haElectricalMeasurement", attributes)
+        tz_read_determined(key, ("haElectricalMeasurement", 0x0b04), attributes)
     };
-    // tz.metering_power / tz.electrical_measurement_power
     let power = if args.metering_power() {
-        tz_read("power", "seMetering", &["instantaneousDemand"])
+        tz_metering_power()
     } else {
-        electrical("power", &["activePower"])
+        tz_electrical_measurement_power()
     };
-    let energy = || tz_read("energy", "seMetering", &["currentSummDelivered"]);
-    let produced = || tz_read("produced_energy", "seMetering", &["currentSummReceived"]);
+    let energy = tz_currentsummdelivered;
+    let produced = || {
+        tz_read_determined(
+            "produced_energy",
+            ("seMetering", 0x0702),
+            &["currentSummReceived"],
+        )
+    };
     let mut to_zigbee = match args.cluster {
         MeterCluster::Both => vec![
             power,

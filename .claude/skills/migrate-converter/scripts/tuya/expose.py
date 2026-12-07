@@ -174,6 +174,10 @@ def expose(e):
         if "category" in e: out += f".with_category({q(e['category'])})"
         for f in e["features"]: out += f".with_feature({expose(f)})"
         return out
+    elif t == "list":
+        if "length_min" in e or "length_max" in e:
+            raise SystemExit(f"list length limits ({name})")
+        out = f"e::list({q(name)}, {a}, {expose(e['item_type'])})"
     else: raise SystemExit(f"unsupported expose type {t} ({name})")
     auto = name.replace("_", " ").capitalize()
     if e.get("label") and e["label"] != auto: out += f".with_label({q(e['label'])})"

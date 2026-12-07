@@ -139,12 +139,36 @@ pub fn tz_read(key: &str, cluster: &str, attributes: &[&str]) -> ToZigbee {
     ToZigbee::new([key]).get_actions(vec![read(cluster, attributes)])
 }
 
-/// `tz.electrical_measurement_power` (get only): `activePower`.
-pub fn tz_electrical_measurement_power() -> ToZigbee {
-    ToZigbee::new(["power"]).on_get(|_, set| {
+/// A getter reading `attributes` of `cluster` (ID `cluster_id`) from
+/// `determineEndpoint(entity, meta, cluster)` (`tz.metering_power`, `tz.acvoltage`, ...).
+pub fn tz_read_determined(
+    key: &str,
+    (cluster, cluster_id): (&'static str, u16),
+    attributes: &'static [&'static str],
+) -> ToZigbee {
+    ToZigbee::new([key]).on_get(move |_, set| {
+        let endpoint = determine_endpoint(set, cluster_id);
         Ok(vec![Action::Zcl(
-            crate::devices::ZclAction::read("haElectricalMeasurement", ["activePower"])
-                .endpoint(determine_endpoint(set, 0x0b04)),
+            crate::devices::ZclAction::read(cluster, attributes.iter().copied()).endpoint(endpoint),
         )])
     })
+}
+
+/// `tz.electrical_measurement_power` (get only): `activePower`.
+pub fn tz_electrical_measurement_power() -> ToZigbee {
+    tz_read_determined(
+        "power",
+        ("haElectricalMeasurement", 0x0b04),
+        &["activePower"],
+    )
+}
+
+/// `tz.metering_power` (get only): `instantaneousDemand`.
+pub fn tz_metering_power() -> ToZigbee {
+    tz_read_determined("power", ("seMetering", 0x0702), &["instantaneousDemand"])
+}
+
+/// `tz.currentsummdelivered` (get only): `currentSummDelivered`.
+pub fn tz_currentsummdelivered() -> ToZigbee {
+    tz_read_determined("energy", ("seMetering", 0x0702), &["currentSummDelivered"])
 }

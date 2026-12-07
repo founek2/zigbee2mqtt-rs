@@ -1,5 +1,5 @@
-//! node-semver in loose mode (`semver.valid(v, true)`, `semver.gt(a, b, true)`), as herdsman uses it
-//! for firmware versions (`softwareBuildID`).
+//! node-semver (`semver.valid(v)`, `semver.gt(a, b)`), strict or in loose mode (`semver.gt(a, b,
+//! true)`), as herdsman uses it for firmware versions (`softwareBuildID`).
 
 use std::cmp::Ordering;
 
@@ -80,20 +80,46 @@ fn compare(a: &Version, b: &Version) -> Ordering {
     })
 }
 
+/// node-semver's strict `FULL` regex: `^v?X.Y.Z(-PRERELEASE)?(+BUILD)?$` on the trimmed string;
+/// numbers have no leading zeros. A strictly valid version parses the same in loose mode.
+fn valid_strict(version: &str) -> bool {
+    let v = version.trim();
+    let v = v.strip_prefix('v').unwrap_or(v);
+    let (v, build) = v.split_once('+').map_or((v, None), |(v, b)| (v, Some(b)));
+    let ident = |p: &str| !p.is_empty() && p.chars().all(is_ident_char);
+    // `0|[1-9]\d*`
+    let numeric = |p: &str| number(p).is_some() && (p == "0" || !p.starts_with('0'));
+    if build.is_some_and(|b| !b.split('.').all(ident)) {
+        return false;
+    }
+    let (main, prerelease) = v.split_once('-').map_or((v, None), |(m, p)| (m, Some(p)));
+    let parts: Vec<&str> = main.split('.').collect();
+    parts.len() == 3
+        && parts.iter().all(|p| numeric(p))
+        && prerelease.is_none_or(|pre| {
+            pre.split('.')
+                .all(|p| numeric(p) || (ident(p) && !p.bytes().all(|b| b.is_ascii_digit())))
+        })
+}
+
+/// `a` compared with `b` by node-semver, `None` when either isn't a valid version (strict, or
+/// loose with `loose`).
+pub fn compare_versions(a: &str, b: &str, loose: bool) -> Option<Ordering> {
+    let valid = loose || (valid_strict(a) && valid_strict(b));
+    if !valid {
+        return None;
+    }
+    Some(compare(&parse(a)?, &parse(b)?))
+}
+
 /// `semver.valid(a, true) && semver.lt(a, b, true)`: false when either isn't a valid version.
 pub fn lt_loose(a: &str, b: &str) -> bool {
-    match (parse(a), parse(b)) {
-        (Some(a), Some(b)) => compare(&a, &b) == Ordering::Less,
-        _ => false,
-    }
+    compare_versions(a, b, true) == Some(Ordering::Less)
 }
 
 /// `semver.valid(a, true) && semver.gt(a, b, true)`: false when either isn't a valid version.
 pub fn gt_loose(a: &str, b: &str) -> bool {
-    match (parse(a), parse(b)) {
-        (Some(a), Some(b)) => compare(&a, &b) == Ordering::Greater,
-        _ => false,
-    }
+    compare_versions(a, b, true) == Some(Ordering::Greater)
 }
 
 #[cfg(test)]
@@ -121,5 +147,26 @@ mod tests {
         assert!(gt_loose("1.0.12beta.2", "1.0.12-beta.1"));
         assert!(gt_loose("1.0.13+build.5", "1.0.012"));
         assert!(!gt_loose("1.0.13+", "1.0.012"));
+    }
+
+    #[test]
+    fn strict_versions_like_node_semver() {
+        let gt = |a| compare_versions(a, "3.4.0", false) == Some(Ordering::Greater);
+        assert!(gt("3.4.1"));
+        assert!(gt(" v3.5.0 "));
+        assert!(gt("4.0.0-rc.1"));
+        assert!(gt("3.4.1+build.7"));
+        assert!(!gt("3.4.0"));
+        assert!(!gt("3.4.0-rc.1"));
+        // valid only in loose mode
+        assert!(!gt("3.04.1"));
+        assert!(!gt("=3.5.0"));
+        assert!(!gt("3.5.0beta"));
+        assert!(!gt("3.5.0-01"));
+        assert!(compare_versions("3.04.1", "3.4.0", true) == Some(Ordering::Greater));
+        // not versions at all
+        assert!(!gt("3.5"));
+        assert!(!gt("3.5.0.1"));
+        assert!(!gt(""));
     }
 }

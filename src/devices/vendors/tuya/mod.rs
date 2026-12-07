@@ -21,6 +21,7 @@ use crate::protocol::zcl::specific::manu_specific_tuya::{
 };
 use crate::protocol::zcl::{UTC_EPOCH, dt};
 
+mod breakers;
 mod cover;
 mod datapoints;
 mod decoders;

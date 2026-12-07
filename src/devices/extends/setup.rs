@@ -97,10 +97,12 @@ pub(crate) fn configure_for_reading(
     cluster: &str,
     attributes: &[&str],
     endpoint_names: Option<&[String]>,
+    manufacturer_code: Option<u16>,
 ) -> Action {
+    let read = ZclAction::read(cluster, attributes.iter().copied()).manufacturer(manufacturer_code);
     Action::ForEachEndpoint {
         endpoints: EndpointSelector::named_or_cluster(endpoint_names, cluster, ClusterSide::Input),
-        actions: vec![read(cluster, attributes)],
+        actions: vec![Action::Zcl(read)],
     }
 }
 

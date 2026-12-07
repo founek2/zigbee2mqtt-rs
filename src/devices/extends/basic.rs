@@ -129,6 +129,7 @@ pub fn lighting_ballast() -> Extend {
             "lightingBallastCfg",
             &["minLevel", "maxLevel"],
             None,
+            None,
         )],
         ..Default::default()
     }

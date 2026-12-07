@@ -128,3 +128,31 @@ fn errors_like_herdsman() {
         "Status 'UNSUP_COMMAND' genOnOff:dance"
     );
 }
+
+/// `tz.currentsummdelivered` / `tz.electrical_measurement_power` (getters only): read from
+/// `determineEndpoint(entity, meta, cluster)`, the first endpoint with the input cluster.
+#[test]
+fn metering_getters_read_from_the_cluster_endpoint() {
+    let reg = registry();
+    let dev = with_endpoints(
+        device("Smart plug Zigbee SE"),
+        &[(1, &[0x0006], &[]), (2, &[0x0702, 0x0b04], &[])],
+    );
+    let def = def_of(&reg, &dev, "552-80698");
+    let meta = Meta::new(&def, &dev, reg.store(), &EMPTY, &EMPTY).for_set(&EMPTY);
+    let get = |key: &str| reg.convert_get(&def, key, &meta).expect("get");
+    assert_eq!(
+        get("energy"),
+        [Action::Zcl(
+            ZclAction::read("seMetering", ["currentSummDelivered"]).endpoint(Some(2))
+        )]
+    );
+    assert_eq!(
+        get("power"),
+        [Action::Zcl(
+            ZclAction::read("haElectricalMeasurement", ["activePower"]).endpoint(Some(2))
+        )]
+    );
+    // set is not supported
+    assert!(set_with(&reg, &def, &dev, json!({}), json!({"energy": 1}), "energy").is_err());
+}

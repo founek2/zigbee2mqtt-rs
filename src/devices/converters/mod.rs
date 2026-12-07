@@ -29,8 +29,8 @@ pub use legacy::{fz_command_move_to_color_temp, fz_ias_smoke_alarm_1, fz_identif
 pub(crate) use occupancy::{clear_after, occupancy_timers, option_number, publish_after};
 pub use occupancy::{fz_occupancy, occupancy_with_timeout};
 pub use tz::{
-    on_off_command, on_off_set, tz_electrical_measurement_power, tz_on_off, tz_power_on_behavior,
-    tz_read,
+    on_off_command, on_off_set, tz_currentsummdelivered, tz_electrical_measurement_power,
+    tz_metering_power, tz_on_off, tz_power_on_behavior, tz_read, tz_read_determined,
 };
 
 use serde_json::Value as Json;

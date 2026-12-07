@@ -311,7 +311,7 @@ fn to_datapoints(
         if entry.skip.is_some_and(|s| s.applies(set)) {
             continue;
         }
-        if let Some(v) = converter.encode(value, &set.meta)? {
+        if let Some(v) = converter.encode(value, set)? {
             actions.push(send(send_command, entry.dp, &v));
         }
         if entry.optimistic {
