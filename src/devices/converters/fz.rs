@@ -142,17 +142,22 @@ pub fn fz_metering() -> FromZigbee {
                     number_json(factor.map_or(v, |f| v * f * 1000.0)),
                 );
             }
-            if let Some(v) = num(&msg.data, "currentSummDelivered") {
-                p.insert(
-                    meta.postfix("energy", msg),
-                    number_json(v * factor.unwrap_or(1.0)),
-                );
-            }
-            if let Some(v) = num(&msg.data, "currentSummReceived") {
-                p.insert(
-                    meta.postfix("produced_energy", msg),
-                    number_json(v * factor.unwrap_or(1.0)),
-                );
+            for (attribute, property) in [
+                ("currentSummDelivered", "energy"),
+                ("currentSummReceived", "produced_energy"),
+                ("currentTier1SummDelivered", "energy_tier_1"),
+                ("currentTier2SummDelivered", "energy_tier_2"),
+                ("currentTier3SummDelivered", "energy_tier_3"),
+                ("currentTier4SummDelivered", "energy_tier_4"),
+                ("currentTier1SummReceived", "produced_energy_tier_1"),
+                ("currentTier2SummReceived", "produced_energy_tier_2"),
+            ] {
+                if let Some(v) = num(&msg.data, attribute) {
+                    p.insert(
+                        meta.postfix(property, msg),
+                        number_json(v * factor.unwrap_or(1.0)),
+                    );
+                }
             }
             Some(p)
         }),

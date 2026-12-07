@@ -31,6 +31,7 @@ mod philips;
 mod registry;
 mod scenes;
 mod shelly;
+mod slacky_diy;
 mod sonoff;
 mod sunricher;
 mod thermostats;

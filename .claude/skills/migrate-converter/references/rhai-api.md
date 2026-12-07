@@ -110,7 +110,10 @@ with the same `#{ dummy }` option for herdsman's dummy device (`!device || ...` 
 default); `devices/nous/l14.rhai` is an example.
 `shelly::switch_input_exposes(#{ sw1: 2 })` is `shellySwitchInputExposes`. A local modern extend
 with its own exposes / device exposes / converters / configure is `extend(#{ ... })` (same keys
-as a definition) in the `extend` list.
+as a definition) in the `extend` list. An entry may also be a list of extends, so a base-module
+function can return several (`{...m.enumLookup(args), toZigbee}` →
+`[without_to_zigbee(enum_lookup(args)), extend(#{ to_zigbee: [..] })]`). `e::light_color_options()`
+is `e.light_color_options()`.
 
 `prepareDefinition` behaviour is reproduced natively: calibration / precision options for
 numeric exposes are added automatically, and `linkquality` is appended. Don't add them by hand.
@@ -138,6 +141,7 @@ numeric exposes are added automatically, and `linkquality` is appended. Don't ad
 | `m.temperature({reporting: {min, max, change}, valueMin, valueMax})`, `m.humidity(...)` | `temperature(#{ reporting: #{ min: 5, max: 3600, change: 20 }, value_min, value_max })` (`reporting: false` disables), `humidity(...)` |
 | `m.actionEnumLookup({actionLookup, cluster, attribute, endpointNames, buttonLookup, extraActions})` | `action_enum_lookup(#{ action_lookup: [["single", 1], ...], cluster, attribute, endpoint_names, button_lookup: [[name, ep], ...], extra_actions })` (`commands: ["commandTuyaAction"]` replaces the attribute report types; `parse` not ported) |
 | `m.bindCluster({cluster, clusterType, endpointNames})` | `bind_cluster(#{ cluster, cluster_type: "input" / "output", endpoint_names })` (`bind_cluster("name")`: input side, every endpoint with the cluster) |
+| `m.setupConfigureForReporting(cluster, attribute, {config, access, endpointNames})` in a hand-written extend's `configure` | `setup_reporting(#{ cluster, attribute, config: #{ min, max, change }, access: "GET", endpoint_names })`: an extend with only that step (bind, report, read with GET on the named endpoints, else every endpoint with the input cluster) |
 | `m.electricityMeter({cluster: "electrical", voltage: false, ...})` | `electricity_meter(#{ cluster: "electrical", power: false, voltage: false, current: false, energy: false, ... })` (`cluster: "metering"`: seMetering only, power from `instantaneousDemand`; `power: #{ cluster: "metering" }` with cluster `both`; per property `#{ min, max, change, divisor, multiplier }`, `min` / `max` in seconds or `"1_HOUR"`-style names; `three_phase: true`, `power_factor`, `apparent_power`, `electrical_measurement_type: "dc" / "both"`, `fz_metering: <extend>`; tariffs, `status` and gas meters are not ported) |
 | `tz.electrical_measurement_power` | `tz::electrical_measurement_power()` |
 | `m.iasWarning({reversePayload, maxDuration})` | `ias_warning()` / `ias_warning(#{ reverse_payload: true, max_duration: true or #{ min, max } })` (the `warning` composite, ssIasWd `startWarning`) |
@@ -397,7 +401,7 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
 
 ## 5. Converters
 
-Native legacy converters: `fz::on_off()`, `fz::electrical_measurement()`, `fz::metering()`,
+Native legacy converters: `fz::on_off()`, `fz::electrical_measurement()`, `fz::metering()` (power, energy, produced energy and the tier sums),
 `fz::device_temperature()`, `fz::temperature()`, `fz::humidity()`, `fz::battery()` /
 `fz::battery(#{ voltage_to_percentage, dont_divide_percentage })` (`voltage_to_percentage`: `#{ min, max }`
 or `"3V_1500_2800"`), `fz::command_toggle()`, `fz::ias_occupancy_alarm_1()`, `fz::ias_contact_alarm_1()`,

@@ -2949,12 +2949,27 @@ hardware verification per model): edit that file and run
 | Sinopé [WL4200](https://www.zigbee2mqtt.io/devices/WL4200.html) — Zigbee smart water leak detector | ✅ | no | 2026-12-06 |
 | Sinopé [WL4200S](https://www.zigbee2mqtt.io/devices/WL4200S.html) — Zigbee smart water leak detector with external sensor | ✅ | no | 2026-12-06 |
 | Sinopé [WL4210](https://www.zigbee2mqtt.io/devices/WL4210.html) — Zigbee smart water leak detector with external sensor | ✅ | no | 2026-12-06 |
+| Slacky-DIY [AirQ_Monitor_S01](https://www.zigbee2mqtt.io/devices/AirQ_Monitor_S01.html) — Air quality monitor | ✅ | no | 2026-12-07 |
+| Slacky-DIY [Electricity Meter TLSR8258](https://www.zigbee2mqtt.io/devices/Electricity_Meter_TLSR8258.html) — Electricity Meter via optical port | ✅ | no | 2026-12-07 |
+| Slacky-DIY [ElectricityMeter-ABC-DIY](https://www.zigbee2mqtt.io/devices/ElectricityMeter-ABC-DIY.html) — Three phase Electricity Meter via optical port | ✅ | no | 2026-12-07 |
+| Slacky-DIY [FreePad-08K-SlD](https://www.zigbee2mqtt.io/devices/FreePad-08K-SlD.html) — DIY 8 buttons keypad | ✅ | no | 2026-12-07 |
+| Slacky-DIY [FreePad-12K-SlD](https://www.zigbee2mqtt.io/devices/FreePad-12K-SlD.html) — DIY 12 buttons keypad | ✅ | no | 2026-12-07 |
+| Slacky-DIY [FreePad-20K-SlD](https://www.zigbee2mqtt.io/devices/FreePad-20K-SlD.html) — DIY 20 buttons keypad | ✅ | no | 2026-12-07 |
+| Slacky-DIY [RCS-ST16-z-SlD](https://www.zigbee2mqtt.io/devices/RCS-ST16-z-SlD.html) — Socket EKF with power monitoring with custom firmware | ✅ | no | 2026-12-07 |
 | Slacky-DIY [Router-ZG-807Z-SlD](https://www.zigbee2mqtt.io/devices/Router-ZG-807Z-SlD.html) — Tuya router with custom firmware | ✅ | no | 2026-12-06 |
 | Slacky-DIY [SLACKY_DIY_CO2_SENSOR_R01](https://www.zigbee2mqtt.io/devices/SLACKY_DIY_CO2_SENSOR_R01.html) — Tuya CO2 sensor with custom Firmware | ✅ | no | 2026-11-30 |
 | Slacky-DIY [SLACKY_DIY_CO2_SENSOR_R02](https://www.zigbee2mqtt.io/devices/SLACKY_DIY_CO2_SENSOR_R02.html) — Tuya CO2 sensor with custom Firmware | ✅ | no | 2026-11-30 |
 | Slacky-DIY [Smoke Sensor TLSR8258](https://www.zigbee2mqtt.io/devices/Smoke_Sensor_TLSR8258.html) — Smoke Sensor on Rubezh IP 212-50M2 base | ✅ | no | 2026-11-30 |
+| Slacky-DIY [TS0001_power-SlD](https://www.zigbee2mqtt.io/devices/TS0001_power-SlD.html) — Switch with power monitoring | ✅ | no | 2026-12-07 |
+| Slacky-DIY [TS0041-M001-SlD](https://www.zigbee2mqtt.io/devices/TS0041-M001-SlD.html) — Tuya wireless switch with 1 buttons with custom firmware | ✅ | no | 2026-12-07 |
+| Slacky-DIY [TS0042-z-SlD](https://www.zigbee2mqtt.io/devices/TS0042-z-SlD.html) — Tuya wireless switch with 2 buttons with custom firmware | ✅ | no | 2026-12-07 |
+| Slacky-DIY [TS0043-z-SlD](https://www.zigbee2mqtt.io/devices/TS0043-z-SlD.html) — Tuya wireless switch with 3 buttons with custom firmware | ✅ | no | 2026-12-07 |
+| Slacky-DIY [TS0044-z-SlD](https://www.zigbee2mqtt.io/devices/TS0044-z-SlD.html) — Tuya wireless switch with 4 buttons with custom firmware | ✅ | no | 2026-12-07 |
+| Slacky-DIY [TS0046-z-SlD](https://www.zigbee2mqtt.io/devices/TS0046-z-SlD.html) — Tuya wireless switch with 6 buttons with custom firmware | ✅ | no | 2026-12-07 |
+| Slacky-DIY [TS011F_plug-SlD](https://www.zigbee2mqtt.io/devices/TS011F_plug-SlD.html) — Plug with power monitoring | ✅ | no | 2026-12-07 |
 | Slacky-DIY [TS0201-LCD-SlD](https://www.zigbee2mqtt.io/devices/TS0201-LCD-SlD.html) — Tuya temperature and humidity sensor with LCD display and custom firmware | ✅ | no | 2026-11-30 |
 | Slacky-DIY [TS0201-z-SlD](https://www.zigbee2mqtt.io/devices/TS0201-z-SlD.html) — Tuya temperature and humidity sensor with custom Firmware | ✅ | no | 2026-11-30 |
+| Slacky-DIY [Watermeter_TLSR8258](https://www.zigbee2mqtt.io/devices/Watermeter_TLSR8258.html) — Water Meter | ✅ | no | 2026-12-07 |
 | Slacky-DIY [ZG-222ZA-z-SlD](https://www.zigbee2mqtt.io/devices/ZG-222ZA-z-SlD.html) — Tuya water leak sensor with custom firmware | ✅ | no | 2026-11-30 |
 | SLC [S32052](https://www.zigbee2mqtt.io/devices/S32052.html) — SLC SmartOne Driver CC LED dimmable driver 2CH TW 350-1500mA 50W | ✅ | no | 2026-11-30 |
 | SLV [1001248](https://www.zigbee2mqtt.io/devices/1001248.html) — VALETO CCT LED driver | ✅ | no | 2026-11-30 |
@@ -3182,6 +3197,9 @@ hardware verification per model): edit that file and run
 | SuperLED [70012](https://www.zigbee2mqtt.io/devices/70012.html) — SÄVY NUPPI, Zigbee LED-dimmer, triac, 5-200W | ✅ | no | 2026-11-30 |
 | Svetomaniya [LDR-GU10-Mod](https://www.zigbee2mqtt.io/devices/LDR-GU10-Mod.html) — Smart light Ledron LDR-GU10 with new firmware | ✅ | no | 2026-11-30 |
 | Svetomaniya [Ledron-YK-16-Mod](https://www.zigbee2mqtt.io/devices/Ledron-YK-16-Mod.html) — Ledron remote control with new firmware | ✅ | no | 2026-11-30 |
+| Svetomaniya [LF101W2-Mod](https://www.zigbee2mqtt.io/devices/LF101W2-Mod.html) — Smart light RGBW Ledron LF101W2 with new firmware | ✅ | no | 2026-12-07 |
+| Svetomaniya [QS-Zigbee-SEC01-Mod](https://www.zigbee2mqtt.io/devices/QS-Zigbee-SEC01-Mod.html) — Smart light switch module 1 gang | ✅ | no | 2026-12-07 |
+| Svetomaniya [QS-Zigbee-SEC02-Mod](https://www.zigbee2mqtt.io/devices/QS-Zigbee-SEC02-Mod.html) — Smart light switch module 2 gang | ✅ | no | 2026-12-07 |
 | Swann [SWO-MOS1PA](https://www.zigbee2mqtt.io/devices/SWO-MOS1PA.html) — Motion and temperature sensor | ✅ | no | 2026-11-30 |
 | Swann [SWO-WDS1PA](https://www.zigbee2mqtt.io/devices/SWO-WDS1PA.html) — Window/door sensor | ✅ | no | 2026-11-30 |
 | Sylvania [484719](https://www.zigbee2mqtt.io/devices/484719.html) — Dimmable soft white BR30 LED flood light bulb | ✅ | no | 2026-11-30 |

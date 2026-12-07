@@ -460,8 +460,13 @@ fn parse_definition(m: Map, script: &Compiled) -> Result<Definition> {
             _ => None,
         },
     };
+    // an entry may be a list of extends (a base-module function returning several)
     let extends = get_array(&m, "extend")
         .into_iter()
+        .flat_map(|item| match item.clone().try_cast::<Array>() {
+            Some(items) => items,
+            None => vec![item],
+        })
         .map(|item| {
             if let Some(e) = item.clone().try_cast::<Extend>() {
                 return Ok(e);
