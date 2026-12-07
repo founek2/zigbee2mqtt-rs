@@ -10,6 +10,12 @@ Just replace docker image `koenkk/zigbee2mqtt` with `docker-registry.iotdomu.cz/
 
 > It should work out of box, but be sure to always backup your data just in case.
 
+| measurement  | Z2M    | Z2M (rust) | improvement  |
+| ------------ | ------ | ---------- | ------------ |
+| memory usage | 130 MB | 5MB        | 26x less     |
+| files        | 7 361  | 1          | 7 361x fewer |
+| size         | 80 MB  | 15 MB      | 5x smaller   |
+
 ## Supported coordinators
 - EmberZNet, fw 7.4.x or newer (EZSP v13+), e.g. Sonoff ZBDongle-E: `serial.adapter: ember` (the default),
   software flow control. Tested on hardware with EmberZNet 7.4.1 (EZSP v13), 8.0.X/8.2.X (EZSP v14/v18) and 9.1.X (EZSP v19).
@@ -196,21 +202,21 @@ the existing network on the dongle.
 
 ### Architecture
 
-| Module                             | Responsibility                                                                                                                                                                                       |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/adapter/mod.rs`               | `Adapter` trait (send unicast / ZDO broadcast, permit join, backup) and `serial.adapter` dispatch                                                                                                    |
-| `src/adapter/ezsp/`                | EmberZNet: serial (SW flow control) → `rsezsp`; herdsman init sequence, network resume/leave/restore/form, actor task                                                                                |
-| `src/adapter/znp/`                 | Z-Stack: `zigbee-znp` client; herdsman adapter manager (startup strategy, commissioning, NV restore, NIB), AF / ZDO messaging                                                                        |
-| `src/adapter/port.rs`              | The adapter's byte stream: serial port or `tcp://` connection                                                                                                                                        |
-| `src/adapter/backup.rs`            | `coordinator_backup.json` (zigpy open coordinator backup format, EmberZNet and Z-Stack metadata)                                                                                                     |
-| `src/protocol/`                    | Pure codecs: ZCL (frame, data types, Lumi struct, cluster table subset), ZDO, genOta ids                                                                                                             |
-| `src/herdsman/`                    | Controller: request/response correlation, join/announce/leave, interview, IAS enrollment, configure, polls, converter dispatch, state cache; emits `ControllerEvent`s                                |
-| `src/devices/`                     | `Definition` model and registry; building blocks: `converters/` (fz / tz), `extends/` (modern extends), `light/` (lights + color), `vendors/` (Tuya, SONOFF, Shelly), exposes; Rhai API in `script/` |
-| `src/services/`                    | Availability, OTA (`ota/`: index, image, update session, requests), Home Assistant discovery (`homeassistant/discovery/`: exposes → configs, zigbee2mqtt lookup tables in `lookup.json`)             |
-| `devices/<brand>/<device>.rhai`    | Device definitions, one folder per brand, one file per device, bundled into the binary by `build/main.rs`                                                                                              |
-| `src/z2m/`                         | zigbee2mqtt topics: `bridge/info`, `bridge/devices`, `bridge/event`, `bridge/response/*`, …, device state, `<name>/set` / `get`                                                                      |
-| `src/transport/`                   | WebSocket (`/api`, `?token=`) and static web UI, MQTT (rumqttc), log forwarding                                                                                                                      |
-| `src/database/`, `src/config/`     | herdsman `database.db` (unknown fields preserved), `configuration.yaml` (write-back on rename / generated keys)                                                                                      |
+| Module                          | Responsibility                                                                                                                                                                                       |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/adapter/mod.rs`            | `Adapter` trait (send unicast / ZDO broadcast, permit join, backup) and `serial.adapter` dispatch                                                                                                    |
+| `src/adapter/ezsp/`             | EmberZNet: serial (SW flow control) → `rsezsp`; herdsman init sequence, network resume/leave/restore/form, actor task                                                                                |
+| `src/adapter/znp/`              | Z-Stack: `zigbee-znp` client; herdsman adapter manager (startup strategy, commissioning, NV restore, NIB), AF / ZDO messaging                                                                        |
+| `src/adapter/port.rs`           | The adapter's byte stream: serial port or `tcp://` connection                                                                                                                                        |
+| `src/adapter/backup.rs`         | `coordinator_backup.json` (zigpy open coordinator backup format, EmberZNet and Z-Stack metadata)                                                                                                     |
+| `src/protocol/`                 | Pure codecs: ZCL (frame, data types, Lumi struct, cluster table subset), ZDO, genOta ids                                                                                                             |
+| `src/herdsman/`                 | Controller: request/response correlation, join/announce/leave, interview, IAS enrollment, configure, polls, converter dispatch, state cache; emits `ControllerEvent`s                                |
+| `src/devices/`                  | `Definition` model and registry; building blocks: `converters/` (fz / tz), `extends/` (modern extends), `light/` (lights + color), `vendors/` (Tuya, SONOFF, Shelly), exposes; Rhai API in `script/` |
+| `src/services/`                 | Availability, OTA (`ota/`: index, image, update session, requests), Home Assistant discovery (`homeassistant/discovery/`: exposes → configs, zigbee2mqtt lookup tables in `lookup.json`)             |
+| `devices/<brand>/<device>.rhai` | Device definitions, one folder per brand, one file per device, bundled into the binary by `build/main.rs`                                                                                            |
+| `src/z2m/`                      | zigbee2mqtt topics: `bridge/info`, `bridge/devices`, `bridge/event`, `bridge/response/*`, …, device state, `<name>/set` / `get`                                                                      |
+| `src/transport/`                | WebSocket (`/api`, `?token=`) and static web UI, MQTT (rumqttc), log forwarding                                                                                                                      |
+| `src/database/`, `src/config/`  | herdsman `database.db` (unknown fields preserved), `configuration.yaml` (write-back on rename / generated keys)                                                                                      |
 
 ### Device script API
 
