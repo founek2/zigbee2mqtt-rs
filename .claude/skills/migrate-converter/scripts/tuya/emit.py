@@ -289,6 +289,15 @@ TZ = {"tz.on_off": "tz::on_off()", "tz.battery_percentage_remaining": "tz::batte
 
 # local converters of devices/tuya.ts, recognised by their source
 LOCAL = [("scene_${msg.endpoint.ID}", "fz::", "tuya::fz_ts0726_action()"),
+         # TS0201, WSD500A, IH-K009: no 200 % battery reports below 3 V
+         ("zigbee-herdsman-converters/pull/8246", "fz::", "tuya::fz_ts0201_battery()"),
+         # ZM-35H-Q, IH012-RT01 / RT02: PIR sensitivity and keep time
+         ("const keeptimelookup = { 0: 30, 1: 60, 2: 120 }", "fz::", "tuya::fz_zm35hq_attr()"),
+         ("61441: { value: utils.getFromLookup(value, { 30: 0, 60: 1, 120: 2 }), type: 0x20 }", "tz::",
+          "tuya::tz_zm35hq_attr()"),
+         # TS0026, U86KCJ-ZP: scene buttons of cluster 65029
+         ('"005f0c3b" ? msg.data[0] : msg.data[msg.data.length - 1]', "fz::",
+          "tuya::fz_scenes_recall_scene_65029()"),
          ("53280", "tz::", "tuya::tz_ts0726_switch_mode()"),
          # TS0504B: white turns the RGB channels off
          ("const enableWhite = (color.isRGB()", "tz::", "tuya::tz_ts0504b_color()"),

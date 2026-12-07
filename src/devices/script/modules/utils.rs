@@ -1,5 +1,6 @@
-//! herdsman's `utils.*` helpers as global functions: `to_number`, `get_from_lookup`, `on_off`,
-//! `precision_round`, `add_action_group`, `postfix_with_endpoint_name`.
+//! herdsman's `utils.*` helpers as global functions: `to_number`, `assert_string`,
+//! `assert_number`, `get_from_lookup`, `on_off`, `precision_round`, `add_action_group`,
+//! `postfix_with_endpoint_name`.
 
 use rhai::{Dynamic, Engine, Map};
 
@@ -55,6 +56,23 @@ pub(in crate::devices::script) fn register_utils(engine: &mut Engine) {
         "to_number",
         |value: Dynamic, property: &str| -> RhaiResult<f64> {
             utils::to_number(&to_json(&value), Some(property)).map_err(|e| e.to_string().into())
+        },
+    );
+    // utils.assertString(value, property) / utils.assertNumber(value, property)
+    engine.register_fn(
+        "assert_string",
+        |value: Dynamic, property: &str| -> RhaiResult<()> {
+            utils::assert_string(&to_json(&value), Some(property))
+                .map(|_| ())
+                .map_err(|e| e.to_string().into())
+        },
+    );
+    engine.register_fn(
+        "assert_number",
+        |value: Dynamic, property: &str| -> RhaiResult<()> {
+            utils::assert_number(&to_json(&value), Some(property))
+                .map(|_| ())
+                .map_err(|e| e.to_string().into())
         },
     );
     // utils.addActionGroup(payload, msg, model)
@@ -138,5 +156,21 @@ mod tests {
             eval("[on_off(1), on_off(0), on_off(()), on_off(\"x\"), on_off(false)]"),
             Ok(json!(["ON", "OFF", "OFF", "ON", "OFF"]))
         );
+    }
+
+    /// herdsman's `utils.assertString` / `assertNumber` wording.
+    #[test]
+    fn asserts() {
+        assert_eq!(
+            eval(r#"assert_string("celsius", "temperature_unit")"#),
+            Ok(json!(null))
+        );
+        let err = eval(r#"assert_string(1, "temperature_unit")"#).unwrap_err();
+        assert!(
+            err.contains("'temperature_unit' is not a string, got number (1)"),
+            "{err}"
+        );
+        let err = eval(r#"assert_number("1", "x")"#).unwrap_err();
+        assert!(err.contains("'x' is not a number, got string (1)"), "{err}");
     }
 }

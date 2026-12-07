@@ -35,6 +35,7 @@ mod convert;
 mod extend_fns;
 mod load;
 mod modules;
+mod native;
 
 pub use call::{call_fz, call_get, call_respond, call_set};
 pub use load::{load_file, load_source};
@@ -145,6 +146,7 @@ pub fn engine(store: Arc<DeviceStore>) -> (Engine, Collector) {
         Ok(extends::battery(battery_args(&args)?))
     });
     // utils.hasAlreadyProcessedMessage(msg, model)
+    native::register(&mut engine, &store);
     FuncRegistration::new("already_processed")
         .with_volatility(true)
         .register_into_engine(&mut engine, move |msg: Map, meta: Map| -> bool {
@@ -184,5 +186,24 @@ mod tests {
         let seen = || engine.eval_ast::<bool>(&ast).unwrap();
         // the second message with the same transaction number is a duplicate
         assert_eq!((seen(), seen()), (false, true));
+    }
+
+    /// A script calls native converters only from inside a converter (they need its message
+    /// and context), and only native ones.
+    #[test]
+    fn native_converter_calls_need_a_converter() {
+        let (engine, _) = engine(Arc::new(DeviceStore::default()));
+        let err = |script: &str| {
+            engine
+                .eval::<rhai::Dynamic>(script)
+                .unwrap_err()
+                .to_string()
+        };
+        let e = err("fz::humidity().convert(#{ data: #{} }, #{})");
+        assert!(e.contains("convert: only inside a converter"), "{e}");
+        let e = err(r#"tz::on_off().convert_set("state", "ON", #{})"#);
+        assert!(e.contains("convert_set: only inside a converter"), "{e}");
+        let e = err(r#"tz::on_off().convert_get("state", #{})"#);
+        assert!(e.contains("convert_get: only inside a converter"), "{e}");
     }
 }

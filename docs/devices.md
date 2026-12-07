@@ -3078,6 +3078,7 @@ hardware verification per model): edit that file and run
 | TECH [VNTH-T2_v1](https://www.zigbee2mqtt.io/devices/VNTH-T2_v1.html) — Smart radiator valve | ✅ | no | 2026-12-04 |
 | TECH [VNTH-T2_v2](https://www.zigbee2mqtt.io/devices/VNTH-T2_v2.html) — Smart radiator valve | ✅ | no | 2026-12-04 |
 | teelicht [teelicht](https://www.zigbee2mqtt.io/devices/teelicht.html) — Rechargeable tealight that flickers like a real candle | ✅ | no | 2026-11-30 |
+| Telink [TLSR82xx_2btn_remote](https://www.zigbee2mqtt.io/devices/TLSR82xx_2btn_remote.html) — 2 button remote | ✅ | no | 2026-12-07 |
 | TERNCY [CL001](https://www.zigbee2mqtt.io/devices/CL001.html) — Beevon ceiling light | ✅ | no | 2026-11-30 |
 | TERNCY [DL001](https://www.zigbee2mqtt.io/devices/DL001.html) — Two color temperature intelligent downlight | ✅ | no | 2026-11-30 |
 | TERNCY [TERNCY-DC01](https://www.zigbee2mqtt.io/devices/TERNCY-DC01.html) — Temperature & contact sensor  | ✅ | no | 2026-11-30 |
@@ -3167,10 +3168,16 @@ hardware verification per model): edit that file and run
 | Tuya [DCR-RQJ](https://www.zigbee2mqtt.io/devices/DCR-RQJ.html) — Carbon monoxide sensor gas leak detector | ✅ | no | 2026-11-30 |
 | Tuya [DS-1450WN](https://www.zigbee2mqtt.io/devices/DS-1450WN.html) — Smart Zigbee Switch with power monitoring | ✅ | no | 2026-11-30 |
 | Tuya [E220-KR4N0Z0-HA](https://www.zigbee2mqtt.io/devices/E220-KR4N0Z0-HA.html) — Multiprise with 4 AC outlets and 2 USB super charging ports (16A) | ✅ | no | 2026-11-30 |
+| Tuya [IH-K009](https://www.zigbee2mqtt.io/devices/IH-K009.html) — Temperature & humidity sensor | ✅ | no | 2026-12-07 |
 | Tuya [IH-K663](https://www.zigbee2mqtt.io/devices/IH-K663.html) — Smart button | ✅ | no | 2026-12-04 |
+| Tuya [IH012-RT01](https://www.zigbee2mqtt.io/devices/IH012-RT01.html) — Motion sensor | ✅ | no | 2026-12-07 |
+| Tuya [IH012-RT02](https://www.zigbee2mqtt.io/devices/IH012-RT02.html) — Motion sensor | ✅ | no | 2026-12-07 |
 | Tuya [JKD-816COM-Z](https://www.zigbee2mqtt.io/devices/JKD-816COM-Z.html) — Carbon monoxide & gas sensor | ✅ | no | 2026-11-30 |
+| Tuya [KCTW1Z](https://www.zigbee2mqtt.io/devices/KCTW1Z.html) — Temperature & humidity sensor with LCD | ✅ | no | 2026-12-07 |
+| Tuya [LCZ030](https://www.zigbee2mqtt.io/devices/LCZ030.html) — Temperature & humidity & illuminance sensor with display | ✅ | no | 2026-12-07 |
 | Tuya [LKTMZL02-z](https://www.zigbee2mqtt.io/devices/LKTMZL02-z.html) — Temperature & Humidity Sensor (pvvx/ZigbeeTLc) | ✅ | no | 2026-11-30 |
 | Tuya [LYAI-14](https://www.zigbee2mqtt.io/devices/LYAI-14.html) — Solar intelligent timed water valve controller | ✅ | no | 2026-11-30 |
+| Tuya [M3TYW-2.0-13](https://www.zigbee2mqtt.io/devices/M3TYW-2.0-13.html) — Longsam M3 curtain motor | ✅ | no | 2026-12-07 |
 | Tuya [M9-zigbee-SL](https://www.zigbee2mqtt.io/devices/M9-zigbee-SL.html) — Smart Switch (4 gang + 4 scene) with neutral wire and motion sensing | ✅ | no | 2026-12-04 |
 | Tuya [M9-zigbee-SL-2](https://www.zigbee2mqtt.io/devices/M9-zigbee-SL-2.html) — Smart switch (4 gang + 4 scene) with neutral wire and motion sensing | ✅ | no | 2026-12-04 |
 | Tuya [MG-AU03GPOZLP-XX](https://www.zigbee2mqtt.io/devices/MG-AU03GPOZLP-XX.html) — Double GPO power point with USB-C and energy monitoring (also sold as Smartlink Automation 'Glass smart double power point with USB-C') | ✅ | no | 2026-11-30 |
@@ -3239,6 +3246,7 @@ hardware verification per model): edit that file and run
 | Tuya [TS0003_switch_module_1](https://www.zigbee2mqtt.io/devices/TS0003_switch_module_1.html) — 3 gang switch module | ✅ | no | 2026-11-30 |
 | Tuya [TS0003_switch_module_2](https://www.zigbee2mqtt.io/devices/TS0003_switch_module_2.html) — 3 gang switch module | ✅ | no | 2026-11-30 |
 | Tuya [TS0003_switch_module_3](https://www.zigbee2mqtt.io/devices/TS0003_switch_module_3.html) — 3 gang switch module | ✅ | no | 2026-11-30 |
+| Tuya [TS0004_fan_light_switch](https://www.zigbee2mqtt.io/devices/TS0004_fan_light_switch.html) — Fan and light controller with 3 speeds | ✅ | no | 2026-12-07 |
 | Tuya [TS0004_switch_module](https://www.zigbee2mqtt.io/devices/TS0004_switch_module.html) — 4 gang switch module | ✅ | no | 2026-11-30 |
 | Tuya [TS0004_switch_module_2](https://www.zigbee2mqtt.io/devices/TS0004_switch_module_2.html) — 4 gang switch module | ✅ | no | 2026-11-30 |
 | Tuya [TS0006](https://www.zigbee2mqtt.io/devices/TS0006.html) — 6 gang switch module with neutral wire | ✅ | no | 2026-11-30 |
@@ -3250,6 +3258,7 @@ hardware verification per model): edit that file and run
 | Tuya [TS0013](https://www.zigbee2mqtt.io/devices/TS0013.html) — Smart light switch - 3 gang without neutral wire | ✅ | no | 2026-11-30 |
 | Tuya [TS0013_switch_module](https://www.zigbee2mqtt.io/devices/TS0013_switch_module.html) — 3 gang switch module - (without neutral) | ✅ | no | 2026-11-30 |
 | Tuya [TS0014](https://www.zigbee2mqtt.io/devices/TS0014.html) — Smart light switch - 4 gang without neutral wire | ✅ | no | 2026-11-30 |
+| Tuya [TS0026](https://www.zigbee2mqtt.io/devices/TS0026.html) — 6 button scene wall switch | ✅ | no | 2026-12-07 |
 | Tuya [TS0041](https://www.zigbee2mqtt.io/devices/TS0041.html) — Wireless switch with 1 button | ✅ | no | 2026-12-04 |
 | Tuya [TS0041A](https://www.zigbee2mqtt.io/devices/TS0041A.html) — Wireless switch with 1 button | ✅ | no | 2026-12-04 |
 | Tuya [TS0042](https://www.zigbee2mqtt.io/devices/TS0042.html) — Wireless switch with 2 buttons | ✅ | no | 2026-12-04 |
@@ -3283,6 +3292,7 @@ hardware verification per model): edit that file and run
 | Tuya [TS011F_switch_5_gang](https://www.zigbee2mqtt.io/devices/TS011F_switch_5_gang.html) — 2 gang 2 usb 1 wall ac outlet | ✅ | no | 2026-11-30 |
 | Tuya [TS011F_wall_outlet](https://www.zigbee2mqtt.io/devices/TS011F_wall_outlet.html) — In-wall outlet | ✅ | no | 2026-11-30 |
 | Tuya [TS0121_plug](https://www.zigbee2mqtt.io/devices/TS0121_plug.html) — 10A UK or 16A EU smart plug | ✅ | no | 2026-11-30 |
+| Tuya [TS0201](https://www.zigbee2mqtt.io/devices/TS0201.html) — Temperature & humidity sensor with display | ✅ | no | 2026-12-07 |
 | Tuya [TS0201-z](https://www.zigbee2mqtt.io/devices/TS0201-z.html) — Temperature & Humidity Sensor (pvvx/ZigbeeTLc) | ✅ | no | 2026-11-30 |
 | Tuya [TS0202](https://www.zigbee2mqtt.io/devices/TS0202.html) — Motion sensor | ✅ | no | 2026-12-04 |
 | Tuya [TS0202_1](https://www.zigbee2mqtt.io/devices/TS0202_1.html) — Motion sensor | ✅ | no | 2026-11-30 |
@@ -3436,8 +3446,10 @@ hardware verification per model): edit that file and run
 | Tuya [TW-03](https://www.zigbee2mqtt.io/devices/TW-03.html) — 3-Gang switch | ✅ | no | 2026-11-30 |
 | Tuya [TYZS1L](https://www.zigbee2mqtt.io/devices/TYZS1L.html) — Led strip controller HSB | ✅ | no | 2026-11-30 |
 | Tuya [TZ-ZT01_GA4](https://www.zigbee2mqtt.io/devices/TZ-ZT01_GA4.html) — Temperature & humidity Sensor with external probe | ✅ | no | 2026-11-30 |
+| Tuya [U86KCJ-ZP](https://www.zigbee2mqtt.io/devices/U86KCJ-ZP.html) — Smart 6 key scene wall switch | ✅ | no | 2026-12-07 |
 | Tuya [U86KWF-ZPSJ](https://www.zigbee2mqtt.io/devices/U86KWF-ZPSJ.html) — Environment controller | ✅ | no | 2026-12-06 |
 | Tuya [WHD02](https://www.zigbee2mqtt.io/devices/WHD02.html) — Wall switch module | ✅ | no | 2026-11-30 |
+| Tuya [WSD500A](https://www.zigbee2mqtt.io/devices/WSD500A.html) — Temperature & humidity sensor | ✅ | no | 2026-12-07 |
 | Tuya [WZ5_rgb_1](https://www.zigbee2mqtt.io/devices/WZ5_rgb_1.html) — Zigbee & RF 5 in 1 LED controller (RGB mode) | ✅ | no | 2026-11-30 |
 | Tuya [XZ-AKT101](https://www.zigbee2mqtt.io/devices/XZ-AKT101.html) — Intelligent air conditioning wall switch | ✅ | no | 2026-11-30 |
 | Tuya [Y1_IN](https://www.zigbee2mqtt.io/devices/Y1_IN.html) — Smart human presence sensor 24G | ✅ | no | 2026-11-30 |

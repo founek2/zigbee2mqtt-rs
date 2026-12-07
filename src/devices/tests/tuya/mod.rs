@@ -5,6 +5,7 @@ mod converters;
 mod covers;
 mod legacy;
 mod lights;
+mod local;
 mod matching;
 mod rcbo;
 mod sensors;

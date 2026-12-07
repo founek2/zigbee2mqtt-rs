@@ -5,6 +5,7 @@ use rhai::{Dynamic, Engine, ImmutableString, Map};
 use serde_json::Value as Json;
 
 use super::convert::{cast_all, to_dyn, to_json};
+use super::native::{self, Context};
 use crate::devices::{
     Action, MessageType, Meta, Payload, PayloadExt, ScriptFn, SetMeta, SetResult, ZclMessage,
 };
@@ -90,7 +91,8 @@ pub fn call_fz(
     msg: &ZclMessage,
     meta: &Meta,
 ) -> Result<Option<Payload>> {
-    let out = call(engine, f, vec![msg_dyn(msg, meta), meta_dyn(meta)])?;
+    let args = vec![msg_dyn(msg, meta), meta_dyn(meta)];
+    let out = native::within(Context::of_message(msg, meta), || call(engine, f, args))?;
     if out.is_unit() {
         return Ok(None);
     }
@@ -121,15 +123,12 @@ pub fn call_set(
     value: &Json,
     set: &SetMeta,
 ) -> Result<SetResult> {
-    let out = call(
-        engine,
-        f,
-        vec![
-            ImmutableString::from(key).into(),
-            to_dyn(value),
-            set_meta_dyn(set),
-        ],
-    )?;
+    let args = vec![
+        ImmutableString::from(key).into(),
+        to_dyn(value),
+        set_meta_dyn(set),
+    ];
+    let out = native::within(Context::of_set(set), || call(engine, f, args))?;
     if let Some(map) = out.clone().try_cast::<Map>() {
         let state = match map.get("state").map(to_json) {
             Some(Json::Object(s)) => s,
@@ -147,11 +146,10 @@ pub fn call_set(
 }
 
 pub fn call_get(engine: &Engine, f: &ScriptFn, key: &str, set: &SetMeta) -> Result<Vec<Action>> {
-    actions(call(
-        engine,
-        f,
-        vec![ImmutableString::from(key).into(), set_meta_dyn(set)],
-    )?)
+    let args = vec![ImmutableString::from(key).into(), set_meta_dyn(set)];
+    actions(native::within(Context::of_set(set), || {
+        call(engine, f, args)
+    })?)
 }
 
 /// A script responder: `|msg, meta|` returning an action, actions or `()`.
@@ -161,5 +159,8 @@ pub fn call_respond(
     msg: &ZclMessage,
     meta: &Meta,
 ) -> Result<Vec<Action>> {
-    actions(call(engine, f, vec![msg_dyn(msg, meta), meta_dyn(meta)])?)
+    let args = vec![msg_dyn(msg, meta), meta_dyn(meta)];
+    actions(native::within(Context::of_message(msg, meta), || {
+        call(engine, f, args)
+    })?)
 }

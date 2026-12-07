@@ -430,6 +430,14 @@ impl FromZigbee {
         self.convert = FzImpl::Native(Arc::new(f));
         self
     }
+
+    /// The native `convert` to call from a wrapping converter (`None` for a script converter).
+    pub fn native(&self) -> Option<&NativeFz> {
+        match &self.convert {
+            FzImpl::Native(f) => Some(f),
+            FzImpl::Script(_) => None,
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -455,6 +463,22 @@ pub struct ToZigbee {
 }
 
 impl ToZigbee {
+    /// The native `convertSet` (`None` without one, or for a script converter).
+    pub fn native_set(&self) -> Option<&NativeSet> {
+        match &self.set {
+            Some(SetImpl::Native(f)) => Some(f),
+            _ => None,
+        }
+    }
+
+    /// The native `convertGet` (`None` without one, or for a script converter).
+    pub fn native_get(&self) -> Option<&NativeGet> {
+        match &self.get {
+            Some(GetImpl::Native(f)) => Some(f),
+            _ => None,
+        }
+    }
+
     /// A converter for `keys` without `convertSet` / `convertGet`; add them with
     /// [`on_set`](Self::on_set), [`on_get`](Self::on_get) or [`get_actions`](Self::get_actions).
     pub fn new<K: AsRef<str>>(keys: impl IntoIterator<Item = K>) -> Self {

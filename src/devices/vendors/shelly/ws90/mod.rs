@@ -16,8 +16,8 @@ use serde_json::{Value as Json, json};
 use crate::devices::converters::{fz, num};
 use crate::devices::exposes::{Expose, access};
 use crate::devices::{
-    Action, DeviceField, Extend, Fields, FromZigbee, FzImpl, MessageType, Meta, Payload,
-    PayloadExt, RespondImpl, Responder, ZclMessage, number_json,
+    Action, DeviceField, Extend, Fields, FromZigbee, MessageType, Meta, Payload, PayloadExt,
+    RespondImpl, Responder, ZclMessage, number_json,
 };
 use crate::js::math_round;
 use crate::util::now_ms;
@@ -256,16 +256,15 @@ fn is_zero_frame(msg: &ZclMessage, state: &Payload) -> bool {
 /// `ws90IgnoreZeroFrames(extend)`: the extend's converters skip zero frames.
 pub fn ignore_zero_frames(mut ext: Extend) -> Result<Extend> {
     for c in &mut ext.from_zigbee {
-        let FzImpl::Native(inner) = &c.convert else {
+        let Some(inner) = c.native().cloned() else {
             bail!("shelly::ws90_ignore_zero_frames: only native converters can be wrapped");
         };
-        let inner = inner.clone();
-        c.convert = FzImpl::Native(Arc::new(move |msg, meta| {
+        *c = c.clone().with_convert(move |msg, meta| {
             if is_zero_frame(msg, meta.state) {
                 return None;
             }
             inner(msg, meta)
-        }));
+        });
     }
     Ok(ext)
 }

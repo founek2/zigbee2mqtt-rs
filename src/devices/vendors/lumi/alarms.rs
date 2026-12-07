@@ -10,8 +10,8 @@ use super::helpers::{lumi, lumi_read, lumi_write};
 use crate::devices::converters::{fz, fz_ias_smoke_alarm_1};
 use crate::devices::utils::{assert_string, get_from_lookup};
 use crate::devices::{
-    Action, FromZigbee, FzImpl, GetImpl, MessageType, Payload, PayloadExt, SetImpl, SetResult,
-    ToZigbee, ZclAction, command_types,
+    Action, FromZigbee, GetImpl, MessageType, Payload, PayloadExt, SetImpl, SetResult, ToZigbee,
+    ZclAction, command_types,
 };
 use crate::js;
 
@@ -31,7 +31,10 @@ fn ias_write(value: u32) -> Action {
 
 /// `lumi_smoke`: `fz.ias_smoke_alarm_1` of the zone status, with `test` from bit 1.
 pub fn fz_smoke() -> FromZigbee {
-    let smoke = fz_ias_smoke_alarm_1().convert;
+    let smoke = fz_ias_smoke_alarm_1()
+        .native()
+        .cloned()
+        .expect("fz.ias_smoke_alarm_1 is a native converter");
     fz(
         "ssIasZone",
         command_types(["statusChangeNotification"]),
@@ -40,9 +43,6 @@ pub fn fz_smoke() -> FromZigbee {
             let status = msg.data.get("zonestatus").cloned().unwrap_or(Json::Null);
             let mut only_status = msg.clone();
             only_status.data = Payload::from_iter([("zonestatus".into(), status.clone())]);
-            let FzImpl::Native(smoke) = &smoke else {
-                return None;
-            };
             let mut p = smoke(&only_status, meta)?;
             let bits = js::to_int32(js::number(&status));
             p.set("test", json!(bits & (1 << 1) > 0));

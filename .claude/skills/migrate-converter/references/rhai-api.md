@@ -255,7 +255,11 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
   `legacy.fz/tz.moes_switch` → `tuya::fz_moes_switch()` / `tuya::tz_moes_switch()`,
   `legacy.fz.tuya_water_leak` → `tuya::fz_water_leak()`, `legacy.fz.TS0222` → `tuya::fz_ts0222()`,
   `legacy.fz.tuya_air_quality` → `tuya::fz_air_quality()`, `legacy.fz.tuya_dinrail_switch` →
-  `tuya::fz_dinrail_switch()`. Datapoint covers / thermostats use
+  `tuya::fz_dinrail_switch()`. Local converters of `devices/tuya.ts` used by several definitions
+  (emit.py maps them): `fzLocal.TS0201_battery` → `tuya::fz_ts0201_battery()`,
+  `fzLocal.ZM35HQ_attr` / `tzLocal.ZM35HQ_attr` → `tuya::fz_zm35hq_attr()` /
+  `tuya::tz_zm35hq_attr()`, `fzLocal.scenes_recall_scene_65029` →
+  `tuya::fz_scenes_recall_scene_65029()`. Datapoint covers / thermostats use
   the named converters (`coverPosition`, `coverPositionInverted`, `setLimit`,
   `tubularMotorDirection`, `localTemperatureCalibration`, `thermostatScheduleDayMultiDP`,
   `errorOrBatteryLow`) and `#{ schedule_day: n, transitions: 4 }`, `#{ system_mode_and_preset:
@@ -448,6 +452,15 @@ Script fromZigbee: herdsman `convert: (model, msg, publish, options, meta) => {.
 * `utils.postfixWithEndpointName(value, msg, model, meta)` → `postfix_with_endpoint_name(value, msg, meta)`.
 * `utils.toNumber(value, property)` → `to_number(value, property)` (`parseFloat`, throwing herdsman's
   `'property' is not a number, got ..` otherwise).
+* `utils.assertString(value, property)` / `utils.assertNumber(value, property)` →
+  `assert_string(value, property)` / `assert_number(value, property)` (herdsman's error).
+* A local converter that wraps a native one (`fz.humidity.convert(model, msg, publish, options,
+  meta)`, `legacy.toZigbee.tuya_cover_control.convertSet(entity, key, value, meta)`) calls it as a
+  method: `fz::humidity().convert(msg, meta)` (a payload or `()`),
+  `tz::x().convert_set(key, value, meta)` (`#{ actions, state }`, return it or add to it) and
+  `tz::x().convert_get(key, meta)` (actions). Changes the script made to `msg.data` reach the native
+  converter (`msg.data.measuredValue *= 10` in `devices/tuya/ts0201.rhai`). Only inside a
+  converter of the same direction, and only on native converters.
 * `utils.getFromLookup(value, {..})` → `get_from_lookup(value, #{ off: 0, on: 1 })` (the key as
   given, lower or upper case; else herdsman's `Key 'x' not found in: [..]`). A Rhai map lists its
   keys sorted in that error: when herdsman's string keys aren't in alphabetical order, pass

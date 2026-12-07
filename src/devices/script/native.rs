@@ -1,0 +1,228 @@
+//! Native converters called from script converters, as herdsman's local converters call
+//! `fz.battery.convert(model, msg, publish, options, meta)`:
+//!
+//! * `fz::battery().convert(msg, meta)`: the payload, or `()`.
+//! * `tz::on_off().convert_set(key, value, meta)`: `#{ actions, state }`.
+//! * `tz::on_off().convert_get(key, meta)`: the actions.
+//!
+//! A native converter needs the real message and `Meta`, which a script only sees as maps. While
+//! a script converter runs, an owned copy of its context is kept here, and a native converter it
+//! calls runs in that context. `msg.data` comes from the script's `msg`, which a local converter
+//! may change before passing it on (`msg.data.measuredValue *= 10`).
+
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::sync::Arc;
+
+use rhai::{Array, Dynamic, Engine, FuncRegistration, Map};
+use serde_json::Value as Json;
+
+use super::RhaiResult;
+use super::convert::{strict_bytes, to_dyn, to_json};
+use crate::database::DeviceRecord;
+use crate::devices::{
+    ConvertTarget, DefinitionFlags, DeviceStore, EndpointNames, FromZigbee, GroupMeta, MessageType,
+    Meta, Payload, SetMeta, ToZigbee, ZclMessage,
+};
+
+/// What a script converter runs with.
+pub(super) struct Context {
+    /// The message of a `fromZigbee` converter or responder.
+    msg: Option<ZclMessage>,
+    model: String,
+    device: DeviceRecord,
+    options: Payload,
+    state: Payload,
+    endpoints: EndpointNames,
+    flags: DefinitionFlags,
+    /// The request of a `/set` / `/get` converter.
+    set: Option<SetContext>,
+}
+
+struct SetContext {
+    message: Payload,
+    endpoint_name: Option<String>,
+    target: Target,
+}
+
+enum Target {
+    Endpoint(Option<u8>),
+    Group(GroupMeta),
+}
+
+impl Context {
+    fn of_meta(meta: &Meta) -> Self {
+        Self {
+            msg: None,
+            model: meta.model.to_string(),
+            device: meta.device.clone(),
+            options: meta.options.clone(),
+            state: meta.state.clone(),
+            endpoints: meta.endpoints.clone(),
+            flags: meta.flags,
+            set: None,
+        }
+    }
+
+    /// The context of a `fromZigbee` converter or responder.
+    pub(super) fn of_message(msg: &ZclMessage, meta: &Meta) -> Self {
+        Self {
+            msg: Some(msg.clone()),
+            ..Self::of_meta(meta)
+        }
+    }
+
+    /// The context of a `/set` / `/get` converter.
+    pub(super) fn of_set(set: &SetMeta) -> Self {
+        let target = match set.target {
+            ConvertTarget::Endpoint(id) => Target::Endpoint(id),
+            ConvertTarget::Group(group) => Target::Group(group.clone()),
+        };
+        Self {
+            set: Some(SetContext {
+                message: set.message.clone(),
+                endpoint_name: set.endpoint_name.map(str::to_string),
+                target,
+            }),
+            ..Self::of_meta(&set.meta)
+        }
+    }
+
+    fn meta<'a>(&'a self, store: &'a DeviceStore) -> Meta<'a> {
+        Meta {
+            model: &self.model,
+            device: &self.device,
+            options: &self.options,
+            state: &self.state,
+            endpoints: &self.endpoints,
+            store,
+            flags: self.flags,
+        }
+    }
+
+    fn set_meta<'a>(&'a self, store: &'a DeviceStore, caller: &str) -> RhaiResult<SetMeta<'a>> {
+        let Some(set) = &self.set else {
+            return Err(format!("{caller}: only inside a toZigbee converter").into());
+        };
+        let target = match &set.target {
+            Target::Endpoint(id) => ConvertTarget::Endpoint(*id),
+            Target::Group(group) => ConvertTarget::Group(group),
+        };
+        Ok(SetMeta {
+            meta: self.meta(store),
+            message: &set.message,
+            endpoint_name: set.endpoint_name.as_deref(),
+            target,
+        })
+    }
+}
+
+thread_local! {
+    /// Contexts of the script converters running on this thread (innermost last).
+    static CONTEXTS: RefCell<Vec<Rc<Context>>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Pops the context when the converter returns, or unwinds.
+struct Entered;
+
+impl Drop for Entered {
+    fn drop(&mut self) {
+        CONTEXTS.with_borrow_mut(Vec::pop);
+    }
+}
+
+/// Runs a script converter `f` with `context` for the native converters it calls.
+pub(super) fn within<T>(context: Context, f: impl FnOnce() -> T) -> T {
+    CONTEXTS.with_borrow_mut(|c| c.push(Rc::new(context)));
+    let _entered = Entered;
+    f()
+}
+
+fn current(caller: &str) -> RhaiResult<Rc<Context>> {
+    CONTEXTS
+        .with_borrow(|c| c.last().cloned())
+        .ok_or_else(|| format!("{caller}: only inside a converter").into())
+}
+
+/// The context's message with the data of the script's `msg`.
+fn message(context: &Context, msg: &Map) -> RhaiResult<ZclMessage> {
+    let Some(mut message) = context.msg.clone() else {
+        return Err("convert: only inside a fromZigbee converter".into());
+    };
+    let Some(data) = msg.get("data") else {
+        return Ok(message);
+    };
+    if message.msg_type == MessageType::Raw {
+        if let Some(raw) = data.read_lock::<Map>().and_then(|d| d.get("raw").cloned())
+            && let Some(bytes) = raw.read_lock::<Array>()
+        {
+            message.raw = strict_bytes(&bytes, "msg.data.raw")?;
+        }
+    } else if let Json::Object(data) = to_json(data) {
+        message.data = data;
+    }
+    Ok(message)
+}
+
+fn convert(store: &DeviceStore, fz: &FromZigbee, msg: &Map) -> RhaiResult<Dynamic> {
+    let f = fz
+        .native()
+        .ok_or("convert: only native converters can be called")?;
+    let context = current("convert")?;
+    let message = message(&context, msg)?;
+    Ok(f(&message, &context.meta(store)).map_or(Dynamic::UNIT, |p| to_dyn(&Json::Object(p))))
+}
+
+fn convert_set(store: &DeviceStore, tz: &ToZigbee, key: &str, value: &Dynamic) -> RhaiResult<Map> {
+    let f = tz
+        .native_set()
+        .ok_or("convert_set: only native converters can be called")?;
+    let context = current("convert_set")?;
+    let result = f(
+        key,
+        &to_json(value),
+        &context.set_meta(store, "convert_set")?,
+    )
+    .map_err(|e| e.to_string())?;
+    let actions: Array = result.actions.into_iter().map(Dynamic::from).collect();
+    Ok(Map::from_iter([
+        ("actions".into(), actions.into()),
+        ("state".into(), to_dyn(&Json::Object(result.state))),
+    ]))
+}
+
+fn convert_get(store: &DeviceStore, tz: &ToZigbee, key: &str) -> RhaiResult<Array> {
+    let f = tz
+        .native_get()
+        .ok_or("convert_get: only native converters can be called")?;
+    let context = current("convert_get")?;
+    let actions = f(key, &context.set_meta(store, "convert_get")?).map_err(|e| e.to_string())?;
+    Ok(actions.into_iter().map(Dynamic::from).collect())
+}
+
+/// Registers `convert`, `convert_set` and `convert_get`. Volatile: what they return depends on
+/// the converter's context, not only their arguments. The `meta` argument mirrors herdsman's
+/// call; the native converter gets the caller's own meta.
+pub(super) fn register(engine: &mut Engine, store: &Arc<DeviceStore>) {
+    let s = store.clone();
+    FuncRegistration::new("convert")
+        .with_volatility(true)
+        .register_into_engine(engine, move |fz: &mut FromZigbee, msg: Map, _meta: Map| {
+            convert(&s, fz, &msg)
+        });
+    let s = store.clone();
+    FuncRegistration::new("convert_set")
+        .with_volatility(true)
+        .register_into_engine(
+            engine,
+            move |tz: &mut ToZigbee, key: &str, value: Dynamic, _meta: Map| {
+                convert_set(&s, tz, key, &value)
+            },
+        );
+    let s = store.clone();
+    FuncRegistration::new("convert_get")
+        .with_volatility(true)
+        .register_into_engine(engine, move |tz: &mut ToZigbee, key: &str, _meta: Map| {
+            convert_get(&s, tz, key)
+        });
+}

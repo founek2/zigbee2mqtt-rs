@@ -10,7 +10,7 @@ use crate::devices::exposes::{Expose, access};
 use crate::devices::extends::ReportingConfig;
 use crate::devices::utils::get_from_lookup;
 use crate::devices::{
-    Action, Extend, FromZigbee, FzImpl, GetImpl, Payload, SetImpl, SetResult, ToZigbee, ZclAction,
+    Action, Extend, FromZigbee, GetImpl, Payload, SetImpl, SetResult, ToZigbee, ZclAction,
     number_json,
 };
 use crate::js;
@@ -74,23 +74,20 @@ impl AttributeArgs {
         let from_zigbee = from_zigbee
             .into_iter()
             .map(|f| {
-                let FzImpl::Native(inner) = f.convert else {
+                let Some(inner) = f.native().cloned() else {
                     return f;
                 };
                 let (names, name) = (names.clone(), name.clone());
-                FromZigbee {
-                    convert: FzImpl::Native(Arc::new(move |msg, meta| {
-                        let ep = meta.endpoint_name_of(msg)?;
-                        if !names.contains(&ep) {
-                            return None;
-                        }
-                        let mut p = inner(msg, meta)?;
-                        let v = p.remove(&name)?;
-                        p.insert(format!("{name}_{ep}"), v);
-                        Some(p)
-                    })),
-                    ..f
-                }
+                f.with_convert(move |msg, meta| {
+                    let ep = meta.endpoint_name_of(msg)?;
+                    if !names.contains(&ep) {
+                        return None;
+                    }
+                    let mut p = inner(msg, meta)?;
+                    let v = p.remove(&name)?;
+                    p.insert(format!("{name}_{ep}"), v);
+                    Some(p)
+                })
             })
             .collect();
         Extend {

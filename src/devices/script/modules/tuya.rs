@@ -81,6 +81,12 @@ pub(in crate::devices::script) fn tuya_module() -> Module {
             vendors::tuya::fz_relay_din_led_indicator,
         ),
         ("fz_ts0726_action", vendors::tuya::fz_ts0726_action),
+        ("fz_ts0201_battery", vendors::tuya::fz_ts0201_battery),
+        ("fz_zm35hq_attr", vendors::tuya::fz_zm35hq_attr),
+        (
+            "fz_scenes_recall_scene_65029",
+            vendors::tuya::fz_scenes_recall_scene_65029,
+        ),
         ("fz_legacy_switch", vendors::tuya::fz_legacy_switch),
         ("fz_moes_switch", vendors::tuya::fz_moes_switch),
         ("fz_water_leak", vendors::tuya::fz_water_leak),
@@ -128,6 +134,7 @@ pub(in crate::devices::script) fn tuya_module() -> Module {
             "tz_ts0726_switch_mode",
             vendors::tuya::tz_ts0726_switch_mode,
         ),
+        ("tz_zm35hq_attr", vendors::tuya::tz_zm35hq_attr),
         ("tz_do_not_disturb", vendors::tuya::tz_do_not_disturb),
         (
             "tz_legacy_switch_state",
