@@ -657,7 +657,30 @@ def meter_power(v):
     return meter_part(v, ("change", "divisor", "multiplier", "min", "max", "cluster"))
 
 
+def _fz_source(v):
+    return re.sub(r"\s+", " ", (v.get("convert") or {}).get("fn", "")) if isinstance(v, dict) else ""
+
+
+def meter_fz_metering(v):
+    """`fzMetering`: develco.fz.metering (fz.metering unless currentSummDelivered is 0)."""
+    src = _fz_source(v)
+    if "msg.data.currentSummDelivered !== 0" in src and "fz.metering.convert" in src:
+        return "develco::fz_metering()"
+    raise Unsupported("m.electricityMeter fzMetering")
+
+
+def meter_fz_default_electrical(v):
+    """`fzElectricalMeasurement`: develco.fz.electrical_measurement guards fz.electrical_measurement
+    with `!Number.isNaN(..)` of decoded integers, which always holds: the default converter."""
+    src = _fz_source(v)
+    if "Number.isNaN(msg.data.rmsVoltage)" in src and "fz.electrical_measurement.convert" in src:
+        return None
+    raise Unsupported("m.electricityMeter fzElectricalMeasurement")
+
+
 EXTEND_ARGS["m.electricityMeter"] = ("electricity_meter", {
+    "fzMetering": ("fz_metering", meter_fz_metering),
+    "fzElectricalMeasurement": (None, meter_fz_default_electrical),
     "cluster": ("cluster", lambda v: q(v) if v in ("electrical", "both", "metering") else (_ for _ in ()).throw(Unsupported(f"electricityMeter cluster {v}"))),
     "power": ("power", meter_power),
     **{k: (k, meter_part) for k in ("voltage", "current", "energy")},
@@ -737,6 +760,8 @@ def generic_extend(name, args):
         if k not in table:
             raise Unsupported(f"{name} {k}")
         key, conv = table[k]
+        if k == "zigbeeCommandOptions" and v == {}:  # no options: the same as leaving it out
+            continue
         if key is None:  # a value that is the default: validated, then left out
             conv(v)
             continue

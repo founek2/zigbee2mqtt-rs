@@ -488,3 +488,29 @@ fn linxura_button_actions() {
     assert_eq!(zone(3, 8), json!({}));
     assert_eq!(zone(4, 24), json!({}));
 }
+
+/// PushOk POK001 (pushok.ts): the valve status is a genMultistateInput lookup, `inverted` a
+/// genBinaryOutput presentValue.
+#[test]
+fn pushok_valve_status_and_inverted() {
+    let reg = registry();
+    let (dev, def) = load(&reg, "POK001", "POK001");
+    let status = msg(
+        "genMultistateInput",
+        "attributeReport",
+        json!({"presentValue": 3}),
+    );
+    assert_eq!(
+        convert(&reg, &def, &dev, status),
+        json!({"status": "STUCK"})
+    );
+    let r = set("POK001", "POK001", json!({"inverted": "ON"}), "inverted").expect("set");
+    let expected = ZclAction::Write {
+        endpoint: None,
+        cluster: "genBinaryOutput".into(),
+        attributes: vec![("presentValue".into(), None, json!(1))],
+        manufacturer_code: None,
+        disable_response: false,
+    };
+    assert_eq!(r.actions, [Action::Zcl(expected)]);
+}

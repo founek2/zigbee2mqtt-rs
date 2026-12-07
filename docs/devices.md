@@ -473,8 +473,14 @@ hardware verification per model): edit that file and run
 | Develco [HMSZB-110](https://www.zigbee2mqtt.io/devices/HMSZB-110.html) — Temperature & humidity sensor | ✅ | no | 2026-12-06 |
 | Develco [MOSZB-130](https://www.zigbee2mqtt.io/devices/MOSZB-130.html) — Motion sensor | ✅ | no | 2026-11-30 |
 | Develco [MOSZB-141](https://www.zigbee2mqtt.io/devices/MOSZB-141.html) — Motion sensor | ✅ | no | 2026-12-06 |
+| Develco [SMRZB-143](https://www.zigbee2mqtt.io/devices/SMRZB-143.html) — Smart cable | ✅ | no | 2026-12-07 |
 | Develco [SMRZB-332](https://www.zigbee2mqtt.io/devices/SMRZB-332.html) — Smart relay DIN | ✅ | no | 2026-12-07 |
 | Develco [SMSZB-120](https://www.zigbee2mqtt.io/devices/SMSZB-120.html) — Smoke detector with siren | ✅ | no | 2026-12-06 |
+| Develco [SPLZB-131](https://www.zigbee2mqtt.io/devices/SPLZB-131.html) — Power plug | ✅ | no | 2026-12-07 |
+| Develco [SPLZB-132](https://www.zigbee2mqtt.io/devices/SPLZB-132.html) — Power plug | ✅ | no | 2026-12-07 |
+| Develco [SPLZB-134](https://www.zigbee2mqtt.io/devices/SPLZB-134.html) — Power plug (type G) | ✅ | no | 2026-12-07 |
+| Develco [SPLZB-137](https://www.zigbee2mqtt.io/devices/SPLZB-137.html) — Power plug | ✅ | no | 2026-12-07 |
+| Develco [SPLZB-141](https://www.zigbee2mqtt.io/devices/SPLZB-141.html) — Power plug | ✅ | no | 2026-12-07 |
 | Develco [WISZB-120](https://www.zigbee2mqtt.io/devices/WISZB-120.html) — Window sensor | ✅ | no | 2026-12-06 |
 | Develco [WISZB-121](https://www.zigbee2mqtt.io/devices/WISZB-121.html) — Window sensor | ✅ | no | 2026-12-06 |
 | Develco [WISZB-134](https://www.zigbee2mqtt.io/devices/WISZB-134.html) — Window/door sensor | ✅ | no | 2026-12-06 |
@@ -2677,12 +2683,19 @@ hardware verification per model): edit that file and run
 | Prolight [5412748727432](https://www.zigbee2mqtt.io/devices/5412748727432.html) — E27 filament bulb dimmable | ✅ | no | 2026-11-30 |
 | Pulsar LLC [LPC-V1](https://www.zigbee2mqtt.io/devices/LPC-V1.html) — Leak protection controller | ✅ | no | 2026-11-30 |
 | Purmo/Radson [Yali Parada Plus](https://www.zigbee2mqtt.io/devices/Yali_Parada_Plus.html) — Electric oil-filled radiator | ✅ | no | 2026-12-06 |
+| PushOk Hardware [POK001](https://www.zigbee2mqtt.io/devices/POK001.html) — Battery powered retrofit valve | ✅ | no | 2026-12-07 |
 | PushOk Hardware [POK002_POK007](https://www.zigbee2mqtt.io/devices/POK002_POK007.html) — Soil moisture and temperature sensor | ✅ | no | 2026-12-04 |
 | PushOk Hardware [POK004](https://www.zigbee2mqtt.io/devices/POK004.html) — Solar powered zigbee router and illuminance sensor | ✅ | no | 2026-12-04 |
 | PushOk Hardware [POK005](https://www.zigbee2mqtt.io/devices/POK005.html) — Temperature and Humidity sensor | ✅ | no | 2026-12-04 |
+| PushOk Hardware [POK006](https://www.zigbee2mqtt.io/devices/POK006.html) — Battery powered garden valve | ✅ | no | 2026-12-07 |
+| PushOk Hardware [POK008](https://www.zigbee2mqtt.io/devices/POK008.html) — Battery powered thermostat relay | ✅ | no | 2026-12-07 |
 | PushOk Hardware [POK011](https://www.zigbee2mqtt.io/devices/POK011.html) — Illuminance sensor | ✅ | no | 2026-12-04 |
+| PushOk Hardware [POK012](https://www.zigbee2mqtt.io/devices/POK012.html) — 20 dBm Zigbee router with battery backup for indoor/outdoor use | ✅ | no | 2026-12-07 |
 | PushOk Hardware [POK014](https://www.zigbee2mqtt.io/devices/POK014.html) — External probe temperature sensor: k-type | ✅ | no | 2026-12-07 |
 | PushOk Hardware [POK015](https://www.zigbee2mqtt.io/devices/POK015.html) — External probe temperature sensor: pt1000 | ✅ | no | 2026-12-07 |
+| PushOk Hardware [POK016](https://www.zigbee2mqtt.io/devices/POK016.html) — Battery powered window opener | ✅ | no | 2026-12-07 |
+| PushOk Hardware [POK017](https://www.zigbee2mqtt.io/devices/POK017.html) — Battery powered greenhouse vent | ✅ | no | 2026-12-07 |
+| PushOk Hardware [POK019](https://www.zigbee2mqtt.io/devices/POK019.html) — Battery powered window handle | ✅ | no | 2026-12-07 |
 | PushOk Hardware [POK021](https://www.zigbee2mqtt.io/devices/POK021.html) — Gas pulse meter | ✅ | no | 2026-12-07 |
 | QA [QADZ1](https://www.zigbee2mqtt.io/devices/QADZ1.html) — Dimmer 1 channel | ✅ | no | 2026-11-30 |
 | QA [QADZ1LR](https://www.zigbee2mqtt.io/devices/QADZ1LR.html) — 1 channel long range dimmer module | ✅ | no | 2026-11-30 |

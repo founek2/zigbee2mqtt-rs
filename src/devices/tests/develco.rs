@@ -89,3 +89,39 @@ fn develco_battery_low_aa() {
     assert_eq!(low(26), Some(json!(false)));
     assert_eq!(low(255), None);
 }
+
+/// `develco.fz.metering` (devices/develco.ts): `fz.metering`, except that a message with
+/// `currentSummDelivered === 0` is dropped whole. Without multiplier / divisor the values pass
+/// through unscaled.
+#[test]
+fn develco_metering_skips_zero_summation() {
+    let reg = registry();
+    let def = reg.find(Some("SPLZB-131"), None).expect("SPLZB-131");
+    let dev = device("SPLZB-131");
+    let report = |tsn: u8, data: Json| {
+        convert(
+            &reg,
+            &def,
+            &dev,
+            cmd("seMetering", "attributeReport", 2, tsn, data),
+        )
+    };
+    assert_eq!(
+        report(
+            1,
+            json!({"instantaneousDemand": 15, "currentSummDelivered": 0})
+        ),
+        json!({})
+    );
+    assert_eq!(
+        report(
+            2,
+            json!({"instantaneousDemand": 15, "currentSummDelivered": 1234})
+        ),
+        json!({"power": 15, "energy": 1234})
+    );
+    assert_eq!(
+        report(3, json!({"instantaneousDemand": 7})),
+        json!({"power": 7})
+    );
+}

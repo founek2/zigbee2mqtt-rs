@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use serde_json::{Value as Json, json};
 
-use crate::devices::converters::fz;
+use crate::devices::converters::{fz, fz_metering};
 use crate::devices::exposes::{Expose, access, presets};
 use crate::devices::extends::{ReportingConfig, setup_attributes};
 use crate::devices::utils::get_from_lookup;
@@ -191,6 +191,23 @@ pub fn battery_low_aa() -> Extend {
     Extend {
         exposes: vec![presets::battery_low()],
         from_zigbee: vec![fz("genPowerCfg", REPORT, vec![], convert)],
+        ..Default::default()
+    }
+}
+
+/// `develco.fz.metering` (devices/develco.ts) as the `fzMetering` of `m.electricityMeter`:
+/// `fz.metering`, except for messages whose `currentSummDelivered` is 0.
+pub fn metering() -> Extend {
+    let inner = fz_metering();
+    let convert = inner.native().cloned();
+    let converter = inner.with_convert(move |msg, meta| {
+        if msg.data.get("currentSummDelivered").and_then(Json::as_f64) == Some(0.0) {
+            return None;
+        }
+        convert.as_ref().and_then(|c| c(msg, meta))
+    });
+    Extend {
+        from_zigbee: vec![converter],
         ..Default::default()
     }
 }

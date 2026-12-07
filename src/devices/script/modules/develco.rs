@@ -16,6 +16,7 @@ pub(in crate::devices::script) fn develco_module() -> Module {
     FuncRegistration::new("read_gen_basic_primary_versions")
         .set_into_module(&mut m, develco::read_gen_basic_primary_versions);
     FuncRegistration::new("fault_status").set_into_module(&mut m, develco::fault_status);
+    FuncRegistration::new("fz_metering").set_into_module(&mut m, develco::metering);
     FuncRegistration::new("battery_low_aa").set_into_module(&mut m, develco::battery_low_aa);
     m
 }
