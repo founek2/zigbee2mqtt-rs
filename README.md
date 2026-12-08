@@ -80,8 +80,8 @@ cargo run --release -- --data data
 * The device definitions (`devices/<brand>/<device>.rhai`) are compiled into the binary (build script `build/main.rs`), so the binary is all that is
   needed (plus the optional web UI in `assets/`, the frontend API works without it). `--devices DIR` uses the scripts
   of a directory instead, e.g. `--devices devices` while editing them without rebuilding.
-* `--data DIR` is the data directory (configuration.yaml, database.db, ...); without it `ZIGBEE2MQTT_DATA` (like
-  zigbee2mqtt), else `data`.
+* `--data DIR` is the data directory (configuration.yaml, database.db, ...), `data` by default. `ZIGBEE2MQTT_DATA`
+  (like zigbee2mqtt) overrides both, also the Docker image's `--data /app/data`.
 * `--no-adapter` runs without a dongle (API + web UI only).
 * `--external-devices DIR` (optional, the directory may be missing): your own `*.rhai` definitions (directly or in subfolders, e.g. one per brand), same API as `devices/`. They take precedence over
   the built-in definitions for the same device (like zigbee2mqtt's external converters) and are published with

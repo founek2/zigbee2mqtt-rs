@@ -12,7 +12,7 @@ const HELP: &str = "\
 Usage: zigbee2mqtt-rs [--data DIR] [--devices DIR] [--external-devices DIR] [--no-adapter]
 
   --data DIR      directory with configuration.yaml, database.db, state.json / state-v2.json
-                  (default: $ZIGBEE2MQTT_DATA, else data)
+                  (default: data; $ZIGBEE2MQTT_DATA overrides both)
   --devices DIR   use the *.rhai device definitions below DIR instead of the ones built into the binary
   --external-devices DIR
                   optional directory with your own *.rhai definitions (may be missing); they take precedence
@@ -20,15 +20,13 @@ Usage: zigbee2mqtt-rs [--data DIR] [--devices DIR] [--external-devices DIR] [--n
   --no-adapter    run without a coordinator (API / frontend only)";
 
 /// The options of the command line `args` (without the program name). The data directory is
-/// `--data`, else `data_env` (zigbee2mqtt's `ZIGBEE2MQTT_DATA`, ignored when empty), else `data`.
+/// `data_env` (zigbee2mqtt's `ZIGBEE2MQTT_DATA`, ignored when empty), else `--data`, else `data`:
+/// the variable overrides the flag, so it also works with the Docker image's `--data /app/data`.
 fn parse_args(
     args: impl IntoIterator<Item = String>,
     data_env: Option<std::ffi::OsString>,
 ) -> Result<Options> {
     let mut options = Options::default();
-    if let Some(dir) = data_env.filter(|d| !d.is_empty()) {
-        options.data = dir.into();
-    }
     let mut it = args.into_iter();
     while let Some(a) = it.next() {
         match a.as_str() {
@@ -50,6 +48,9 @@ fn parse_args(
             }
             other => bail!("unknown argument '{other}' (see --help)"),
         }
+    }
+    if let Some(dir) = data_env.filter(|d| !d.is_empty()) {
+        options.data = dir.into();
     }
     Ok(options)
 }
@@ -76,15 +77,20 @@ mod tests {
         parse_args(args, env.map(Into::into)).unwrap().data
     }
 
-    /// zigbee2mqtt `data.ts`: `ZIGBEE2MQTT_DATA` when set (and not empty), else the default.
+    /// `ZIGBEE2MQTT_DATA` when set (and not empty, zigbee2mqtt `data.ts`), even over `--data`.
     #[test]
-    fn data_directory_from_flag_then_environment() {
+    fn data_directory_from_environment_then_flag() {
         assert_eq!(data(&[], None), Path::new("data"));
         assert_eq!(data(&[], Some("")), Path::new("data"));
         assert_eq!(data(&[], Some("/var/z2m")), Path::new("/var/z2m"));
         assert_eq!(
             data(&["--data", "/app/data"], Some("/var/z2m")),
+            Path::new("/var/z2m")
+        );
+        assert_eq!(
+            data(&["--data", "/app/data"], Some("")),
             Path::new("/app/data")
         );
+        assert_eq!(data(&["--data", "/app/data"], None), Path::new("/app/data"));
     }
 }
