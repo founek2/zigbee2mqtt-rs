@@ -66,7 +66,7 @@ fn configurable_plug() -> Simulator {
 /// Waits (up to 5 s) until the configure that follows the interview is recorded. The interview
 /// completes before the configure runs, so the configure's binds and reports may still be on
 /// their way when `interviewed` returns.
-async fn configured(c: &crate::herdsman::Controller, ieee: &str) {
+async fn configured(c: &crate::herdsman::Controller, ieee: Ieee) {
     wait_for(5, || {
         c.device(ieee).filter(|d| d.meta.contains_key("configured"))
     })
@@ -85,7 +85,7 @@ async fn commissions_a_new_network_and_backs_it_up() {
     let info = adapter.info();
     assert_eq!((info.pan_id, info.channel), (0x1a62, 15));
     assert_eq!(info.extended_pan_id, "0x0102030405060708");
-    assert_eq!(info.ieee, "0x00124b0011223344");
+    assert_eq!(info.ieee.to_string(), "0x00124b0011223344");
     assert!(
         info.firmware.starts_with("Z-Stack 3.x.0"),
         "{}",
@@ -139,14 +139,14 @@ async fn device_joins_and_is_interviewed() {
     let c = controller(Box::new(adapter), events, &dir);
     c.permit_join(60, None).await.unwrap();
 
-    let record = interviewed(&c, &Ieee(PLUG).to_string()).await;
+    let record = interviewed(&c, Ieee(PLUG)).await;
     assert_eq!(record.model_id.as_deref(), Some("SIM-PLUG1"));
     assert_eq!(record.device_type, crate::types::DeviceType::Router);
     assert_eq!(record.ep_list, vec![1]);
     assert!(sim.snapshot().joined.iter().any(|(i, _)| i.0 == PLUG));
     // the interview is followed by the configure (bind + reporting of genOnOff); with every
     // step successful it is recorded, so the plug's next messages do not configure it again
-    configured(&c, &Ieee(PLUG).to_string()).await;
+    configured(&c, Ieee(PLUG)).await;
 }
 
 /// A new adapter (fresh simulator) with the same configuration and a matching
@@ -179,7 +179,7 @@ async fn restores_the_network_from_the_backup() {
         "frame counter bumped"
     );
     // the coordinator takes over the old adapter's IEEE address
-    assert_eq!(adapter.info().ieee, "0x00124b0011223344");
+    assert_eq!(adapter.info().ieee.to_string(), "0x00124b0011223344");
 }
 
 /// A Shelly Power strip 4 Gen4 with sockets on endpoints 1-3 (each with genOnOff).
@@ -202,7 +202,7 @@ fn power_strip(ieee: u64) -> SimDevice {
 #[tokio::test]
 async fn multi_endpoint_set_and_reports_end_to_end() {
     const DEVICE: u64 = 0x0012_4b00_bbbb_0001;
-    const IEEE: &str = "0x00124b00bbbb0001";
+    const IEEE: Ieee = Ieee(0x0012_4b00_bbbb_0001);
     let dir = temp_dir("znp-multi-endpoint");
     let sim = znp(vec![power_strip(DEVICE)]);
     let (adapter, events) = start(&sim, config(), &dir.join("coordinator_backup.json")).await;
@@ -270,24 +270,24 @@ async fn multi_endpoint_set_and_reports_end_to_end() {
 /// through `device/reporting/configure` and the neighbor / routing tables of the network map.
 #[tokio::test]
 async fn bindings_reporting_and_network_tables() {
-    const TARGET: &str = "0x00124b00000000ff";
+    const TARGET: Ieee = Ieee(0x0012_4b00_0000_00ff);
     let dir = temp_dir("znp-bindings");
     let sim = configurable_plug();
     let (adapter, events) = start(&sim, config(), &dir.join("coordinator_backup.json")).await;
     let c = controller(Box::new(adapter), events, &dir);
     c.permit_join(60, None).await.unwrap();
-    let ieee = Ieee(PLUG).to_string();
-    let record = interviewed(&c, &ieee).await;
+    let ieee = Ieee(PLUG);
+    let record = interviewed(&c, ieee).await;
     // the configure binds genOnOff to the coordinator: count the binds only once it is done
     // (and successful, so it is not retried in the background)
-    configured(&c, &ieee).await;
+    configured(&c, ieee).await;
     let bound = |c: &crate::herdsman::Controller| {
-        c.device(&ieee).unwrap().endpoints["1"]
+        c.device(ieee).unwrap().endpoints[&1]
             .binds
             .iter()
             .any(|b| {
                 b.cluster == 0x0006
-                    && matches!(&b.target, crate::database::BindTarget::Endpoint { ieee, .. } if ieee == TARGET)
+                    && matches!(&b.target, crate::database::BindTarget::Endpoint { ieee, .. } if *ieee == TARGET)
             })
     };
 
@@ -300,24 +300,24 @@ async fn bindings_reporting_and_network_tables() {
             .count()
     };
     let before = on_off_binds();
-    c.bind_endpoint(&ieee, 1, 0x0006, TARGET, 1, false)
+    c.bind_endpoint(ieee, 1, 0x0006, TARGET, 1, false)
         .await
         .unwrap();
     assert_eq!(on_off_binds(), before + 1);
     assert!(bound(&c));
-    c.bind_endpoint(&ieee, 1, 0x0006, TARGET, 1, true)
+    c.bind_endpoint(ieee, 1, 0x0006, TARGET, 1, true)
         .await
         .unwrap();
     assert_eq!(on_off_binds(), before);
     assert!(!bound(&c));
     // unbinding again: the device has no such entry
     assert!(
-        c.bind_endpoint(&ieee, 1, 0x0006, TARGET, 1, true)
+        c.bind_endpoint(ieee, 1, 0x0006, TARGET, 1, true)
             .await
             .is_err()
     );
 
-    c.configure_reporting(&ieee, 1, "genOnOff", "onOff", 1, 300, serde_json::json!(0))
+    c.configure_reporting(ieee, 1, "genOnOff", "onOff", 1, 300, serde_json::json!(0))
         .await
         .unwrap();
     assert!(
@@ -325,7 +325,7 @@ async fn bindings_reporting_and_network_tables() {
             .reporting
             .contains(&(SimIeee(PLUG), 1, 0x0006, 0x0000))
     );
-    let reportings = c.device(&ieee).unwrap().endpoints["1"]
+    let reportings = c.device(ieee).unwrap().endpoints[&1]
         .configured_reportings
         .clone();
     assert!(
@@ -360,19 +360,19 @@ async fn group_commands_and_state() {
     let (adapter, events) = start(&sim, config(), &dir.join("coordinator_backup.json")).await;
     let c = controller(Box::new(adapter), events, &dir);
     c.permit_join(60, None).await.unwrap();
-    let ieee = Ieee(PLUG).to_string();
-    interviewed(&c, &ieee).await;
+    let ieee = Ieee(PLUG);
+    interviewed(&c, ieee).await;
 
     let id = c.add_group("living", None).unwrap();
     assert_eq!(id, 1);
-    let e = c.add_group_member(id, &ieee, 1).await.unwrap_err();
+    let e = c.add_group_member(id, ieee, 1).await.unwrap_err();
     assert!(format!("{e:#}").contains("Status 'UNSUP_COMMAND'"), "{e:#}");
     assert!(
         c.groups()[0].members.is_empty(),
         "not recorded after a failure"
     );
 
-    c.insert_group_member(id, &ieee, 1);
+    c.insert_group_member(id, ieee, 1);
     let on = serde_json::Map::from_iter([("state".to_string(), serde_json::json!("ON"))]);
     c.set_group(id, on).await.unwrap();
     assert_eq!(
@@ -380,14 +380,14 @@ async fn group_commands_and_state() {
         Some(&serde_json::json!("ON"))
     );
     assert_eq!(
-        c.state(&ieee).get("state"),
+        c.state(ieee).get("state"),
         Some(&serde_json::json!("ON")),
         "member follows"
     );
 
     // the only member turns off: so does the group
     c.publish_state(
-        &ieee,
+        ieee,
         serde_json::Map::from_iter([("state".to_string(), serde_json::json!("OFF"))]),
     );
     assert_eq!(
@@ -396,8 +396,8 @@ async fn group_commands_and_state() {
     );
 
     // a remote would be bound to the group like this (ZDO bind, group address mode)
-    c.bind_group(&ieee, 1, 0x0006, id, false).await.unwrap();
-    let binds = c.device(&ieee).unwrap().endpoints["1"].binds.clone();
+    c.bind_group(ieee, 1, 0x0006, id, false).await.unwrap();
+    let binds = c.device(ieee).unwrap().endpoints[&1].binds.clone();
     assert!(
         binds.contains(&crate::database::BindRecord {
             cluster: 6,
@@ -405,7 +405,7 @@ async fn group_commands_and_state() {
         }),
         "{binds:?}"
     );
-    c.bind_group(&ieee, 1, 0x0006, id, true).await.unwrap();
+    c.bind_group(ieee, 1, 0x0006, id, true).await.unwrap();
 
     // without members there is no converter
     c.remove_group(id, true).await.unwrap();
@@ -426,12 +426,12 @@ async fn ias_enrollment_is_checked_and_repaired() {
     let (adapter, events) = start(&sim, config(), &dir.join("coordinator_backup.json")).await;
     let c = controller(Box::new(adapter), events, &dir);
     c.permit_join(60, None).await.unwrap();
-    let ieee = Ieee(SENSOR).to_string();
-    interviewed(&c, &ieee).await;
+    let ieee = Ieee(SENSOR);
+    interviewed(&c, ieee).await;
     let c = std::sync::Arc::new(c);
     let ensure = crate::devices::Action::EnsureIasEnrollment { endpoint: 1 };
     // the interview enrolled it
-    c.execute(&ieee, &ensure).await.unwrap();
+    c.execute(ieee, &ensure).await.unwrap();
 
     // zoneState / iasCieAddr lost (e.g. after a factory reset of the zone)
     sim.set_attribute(SimIeee(SENSOR), 1, 0x0500, 0x0000, Value::enum8(0));
@@ -443,7 +443,7 @@ async fn ias_enrollment_is_checked_and_repaired() {
         Value::Ieee(SimIeee::ZERO),
     );
     // succeeds only when the read after the repair shows zoneState 1 and the coordinator
-    c.execute(&ieee, &ensure).await.unwrap();
+    c.execute(ieee, &ensure).await.unwrap();
     assert!(sim.snapshot().ias_enrolled.contains(&SimIeee(SENSOR)));
     let _ = std::fs::remove_dir_all(dir);
 }
@@ -462,8 +462,8 @@ async fn recorded_bindings_and_reportings_are_restored() {
     let (adapter, events) = start(&sim, config(), &dir.join("coordinator_backup.json")).await;
     let c = controller(Box::new(adapter), events, &dir);
     c.permit_join(60, None).await.unwrap();
-    let ieee = Ieee(PLUG).to_string();
-    interviewed(&c, &ieee).await;
+    let ieee = Ieee(PLUG);
+    interviewed(&c, ieee).await;
     let coordinator = c
         .devices()
         .into_iter()
@@ -482,7 +482,7 @@ async fn recorded_bindings_and_reportings_are_restored() {
         s.bindings,
         s.reporting
     );
-    c.update_device(&ieee, crate::database::Change::Structural, |d| {
+    c.update_device(ieee, crate::database::Change::Structural, |d| {
         let ep = d.endpoint_mut(1);
         let target = BindTarget::Endpoint {
             ieee: coordinator,
@@ -506,7 +506,7 @@ async fn recorded_bindings_and_reportings_are_restored() {
 
     let c = std::sync::Arc::new(c);
     c.execute(
-        &ieee,
+        ieee,
         &crate::devices::Action::Restore(crate::devices::Restore::BindingsAndReporting),
     )
     .await

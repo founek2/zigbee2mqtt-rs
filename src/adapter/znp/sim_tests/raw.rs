@@ -32,7 +32,7 @@ async fn raw_frames_return_the_response() {
     let (adapter, events) = start(&sim, config(), &dir.join("coordinator_backup.json")).await;
     let c = controller(Box::new(adapter), events, &dir);
     c.permit_join(60, None).await.unwrap();
-    let nwk = interviewed(&c, &Ieee(PLUG).to_string()).await.nwk_addr;
+    let nwk = interviewed(&c, Ieee(PLUG)).await.nwk_addr;
 
     // genBasic modelId (0x0005)
     let read = raw(

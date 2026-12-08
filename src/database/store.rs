@@ -1,15 +1,17 @@
 //! The device database in memory: devices, groups and the lines kept verbatim, written back
 //! as `database.db`.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::{Context, Result};
+use indexmap::IndexMap;
 use serde_json::Value as Json;
 use tokio::sync::Notify;
 
 use super::{DeviceRecord, GroupRecord};
-use crate::types::DeviceType;
+use crate::types::{DeviceType, Ieee};
 use crate::util::FileWrite;
 
 /// How soon a change must reach `database.db`. zigbee-herdsman writes the file right away
@@ -28,7 +30,10 @@ pub enum Change {
 /// returns what to write back.
 pub struct Database {
     path: PathBuf,
-    devices: Vec<DeviceRecord>,
+    /// In `database.db` order, the coordinator first
+    devices: IndexMap<Ieee, DeviceRecord>,
+    /// herdsman `nwkToIeeeCache`: the device that last took a network address
+    by_nwk: HashMap<u16, Ieee>,
     groups: Vec<GroupRecord>,
     /// Lines we do not model (Green Power devices, ...) are kept verbatim.
     other: Vec<Json>,
@@ -40,7 +45,8 @@ pub struct Database {
 
 impl Database {
     pub fn load(path: &Path) -> Result<Self> {
-        let mut devices = vec![];
+        let mut devices = IndexMap::new();
+        let mut by_nwk = HashMap::new();
         let mut groups = vec![];
         let mut other = vec![];
         if path.exists() {
@@ -60,10 +66,13 @@ impl Database {
                     .is_some_and(|t| t.parse::<DeviceType>().is_ok());
                 let is_group = json.get("type").and_then(Json::as_str) == Some("Group");
                 if is_device {
-                    devices.push(
-                        serde_json::from_value(json)
-                            .with_context(|| format!("{}:{}", path.display(), n + 1))?,
-                    );
+                    let device: DeviceRecord = serde_json::from_value(json)
+                        .with_context(|| format!("{}:{}", path.display(), n + 1))?;
+                    // like herdsman, the last line of a device (or network address) wins
+                    by_nwk.insert(device.nwk_addr, device.ieee_addr);
+                    if let Some(old) = devices.insert(device.ieee_addr, device) {
+                        tracing::warn!("Device {} is in the database twice", old.ieee_addr);
+                    }
                 } else if is_group {
                     groups.push(
                         serde_json::from_value(json)
@@ -77,6 +86,7 @@ impl Database {
         Ok(Self {
             path: path.to_path_buf(),
             devices,
+            by_nwk,
             groups,
             other,
             dirty: None,
@@ -107,7 +117,7 @@ impl Database {
     /// The whole database as `database.db` lines.
     fn snapshot(&self) -> Result<FileWrite> {
         let mut lines = vec![];
-        for d in &self.devices {
+        for d in self.devices.values() {
             lines.push(serde_json::to_string(d)?);
         }
         for g in &self.groups {
@@ -135,22 +145,24 @@ impl Database {
         self.dirty = Some(Change::Structural);
     }
 
-    pub fn devices(&self) -> &[DeviceRecord] {
-        &self.devices
+    /// The devices in `database.db` order.
+    pub fn devices(&self) -> indexmap::map::Values<'_, Ieee, DeviceRecord> {
+        self.devices.values()
     }
 
-    /// Adds a device; the coordinator goes first, like in herdsman's database.
+    /// Adds (or replaces) a device; the coordinator goes first, like in herdsman's database.
     pub fn add(&mut self, device: DeviceRecord) {
         self.changed(Change::Structural);
+        self.by_nwk.insert(device.nwk_addr, device.ieee_addr);
         if device.is_coordinator() {
-            self.devices.insert(0, device);
+            self.devices.shift_insert(0, device.ieee_addr, device);
         } else {
-            self.devices.push(device);
+            self.devices.insert(device.ieee_addr, device);
         }
     }
 
     pub fn next_id(&self) -> u64 {
-        let max_dev = self.devices.iter().map(|d| d.id).max().unwrap_or(0);
+        let max_dev = self.devices.values().map(|d| d.id).max().unwrap_or(0);
         let max_group = self.groups.iter().map(|g| g.id).max().unwrap_or(0);
         let max_other = self
             .other
@@ -161,39 +173,52 @@ impl Database {
         max_dev.max(max_group).max(max_other) + 1
     }
 
-    pub fn by_ieee(&self, ieee: &str) -> Option<&DeviceRecord> {
-        self.devices.iter().find(|d| d.ieee_addr == ieee)
+    pub fn by_ieee(&self, ieee: Ieee) -> Option<&DeviceRecord> {
+        self.devices.get(&ieee)
     }
 
     /// Changes a device; `change` says how soon it must be written. Nothing is marked when
     /// the device doesn't exist.
     pub fn update<R>(
         &mut self,
-        ieee: &str,
+        ieee: Ieee,
         change: Change,
         f: impl FnOnce(&mut DeviceRecord) -> R,
     ) -> Option<R> {
-        let i = self.devices.iter().position(|d| d.ieee_addr == ieee)?;
+        let device = self.devices.get_mut(&ieee)?;
+        let nwk = device.nwk_addr;
+        let result = f(device);
+        if device.nwk_addr != nwk {
+            // herdsman's `networkAddress` setter: the old address is forgotten whoever has it
+            self.by_nwk.remove(&nwk);
+            self.by_nwk.insert(device.nwk_addr, ieee);
+        }
         self.changed(change);
-        self.devices.get_mut(i).map(f)
+        Some(result)
     }
 
+    /// The device that last took the network address (herdsman `Device.byNetworkAddress`).
     pub fn by_nwk(&self, nwk: u16) -> Option<&DeviceRecord> {
-        self.devices.iter().find(|d| d.nwk_addr == nwk)
+        self.devices.get(self.by_nwk.get(&nwk)?)
     }
 
     /// zigbee-herdsman `database.clear()` (after the network was reset).
     pub fn clear(&mut self) {
         self.changed(Change::Structural);
         self.devices.clear();
+        self.by_nwk.clear();
         self.groups.clear();
         self.other.clear();
     }
 
     /// Removes a device and its group memberships.
-    pub fn remove(&mut self, ieee: &str) {
+    pub fn remove(&mut self, ieee: Ieee) {
         self.changed(Change::Structural);
-        self.devices.retain(|d| d.ieee_addr != ieee);
+        if let Some(d) = self.devices.shift_remove(&ieee)
+            && self.by_nwk.get(&d.nwk_addr) == Some(&ieee)
+        {
+            self.by_nwk.remove(&d.nwk_addr);
+        }
         for g in &mut self.groups {
             g.members.retain(|m| m.device_ieee_addr != ieee);
         }
@@ -239,7 +264,7 @@ impl Database {
     }
 
     /// Groups the endpoint of a device is a member of.
-    pub fn groups_of(&self, ieee: &str, endpoint: Option<u8>) -> Vec<u16> {
+    pub fn groups_of(&self, ieee: Ieee, endpoint: Option<u8>) -> Vec<u16> {
         self.groups
             .iter()
             .filter(|g| {
@@ -270,10 +295,11 @@ mod tests {
         let path = dir.join("database.db");
         std::fs::write(&path, format!("{LINE}\n{line}")).unwrap();
         let mut db = Database::load(&path).unwrap();
-        assert_eq!(db.groups_of("0x00124b0012345678", Some(1)), [3]);
+        let ieee = Ieee(0x0012_4b00_1234_5678);
+        assert_eq!(db.groups_of(ieee, Some(1)), [3]);
         db.add_group(7);
         assert_eq!(db.group(7).unwrap().id, 6);
-        db.remove("0x00124b0012345678");
+        db.remove(ieee);
         assert!(db.group(3).unwrap().members.is_empty());
         db.snapshot().unwrap().write().unwrap();
         let db = Database::load(&path).unwrap();
@@ -285,7 +311,7 @@ mod tests {
     /// the persistence, a volatile one doesn't.
     #[test]
     fn changes_are_marked_with_their_class() {
-        const IEEE: &str = "0x00124b0012345678";
+        const IEEE: Ieee = Ieee(0x0012_4b00_1234_5678);
         let dir = std::env::temp_dir().join(format!("z2m-rs-db-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("database.db");
@@ -296,7 +322,7 @@ mod tests {
         let woken = || futures::FutureExt::now_or_never(notify.notified()).is_some();
         assert_eq!(db.pending(), None);
         let _ = db.by_ieee(IEEE);
-        assert_eq!(db.update("0x01", Change::Structural, |_| ()), None);
+        assert_eq!(db.update(Ieee(1), Change::Structural, |_| ()), None);
         assert_eq!(db.pending(), None, "reads and unknown devices mark nothing");
 
         db.update(IEEE, Change::Volatile, |d| d.last_seen = Some(1));
@@ -330,6 +356,39 @@ mod tests {
             (d.sw_build_id.as_deref(), d.last_seen),
             (Some("3.0"), Some(2))
         );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// herdsman `nwkToIeeeCache`: the device that last took a network address is found by it.
+    #[test]
+    fn devices_are_found_by_their_latest_network_address() {
+        let (a, b) = (Ieee(0x0012_4b00_1234_5678), Ieee(0x0012_4b00_1234_5679));
+        // `b` has the network address `a` had before (a stale record of `a`)
+        let other = LINE.replace("0x00124b0012345678", "0x00124b0012345679");
+        let dir = std::env::temp_dir().join(format!("z2m-rs-db-nwk-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("database.db");
+        std::fs::write(&path, format!("{LINE}\n{other}")).unwrap();
+        let mut db = Database::load(&path).unwrap();
+        let ieee_of = |db: &Database, nwk| db.by_nwk(nwk).map(|d| d.ieee_addr);
+        assert_eq!(ieee_of(&db, 12345), Some(b), "the later line wins");
+
+        db.update(a, Change::Structural, |d| d.nwk_addr = 1);
+        assert_eq!(ieee_of(&db, 1), Some(a));
+        // herdsman forgets the old address, even though `b` has it
+        assert_eq!(ieee_of(&db, 12345), None);
+        db.update(b, Change::Structural, |d| d.nwk_addr = 1);
+        assert_eq!(ieee_of(&db, 1), Some(b));
+        db.remove(b);
+        assert_eq!(ieee_of(&db, 1), None);
+        db.add(DeviceRecord {
+            ieee_addr: b,
+            nwk_addr: 2,
+            ..Default::default()
+        });
+        assert_eq!(ieee_of(&db, 2), Some(b));
+        db.clear();
+        assert_eq!(ieee_of(&db, 2), None);
         let _ = std::fs::remove_dir_all(dir);
     }
 }

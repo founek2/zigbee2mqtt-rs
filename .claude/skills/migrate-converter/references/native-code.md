@@ -97,7 +97,8 @@ cluster helpers belong in its `helpers.rs`, not in every file that uses them.
 ## 4. State and time
 
 * State a converter keeps between messages lives in the per device store:
-  `meta.store.with(&meta.device.ieee_addr, "<key>", |v: &mut T| ...)` (herdsman `globalStore`).
+  `meta.store.with(meta.device.ieee_addr, "<key>", |v: &mut T| ...)` (herdsman `globalStore`;
+  `ieee_addr` is a `types::Ieee`, which is `Copy`).
   It is cleared when the device leaves or is removed. Never use a `static`, and never add
   per-device fields to `Controller`.
 * Delayed or repeated work is an `Action::Timer { key, ms, action }` / `Action::CancelTimers`

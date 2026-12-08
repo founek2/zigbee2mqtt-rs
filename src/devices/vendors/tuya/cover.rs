@@ -282,8 +282,7 @@ struct Ts130fState {
 }
 
 fn with_state<T>(meta: &Meta, f: impl FnOnce(&mut Ts130fState) -> T) -> T {
-    meta.store
-        .with(&meta.device.ieee_addr, "ts130f_position", f)
+    meta.store.with(meta.device.ieee_addr, "ts130f_position", f)
 }
 
 fn is_stale_model(dev: &DeviceRecord) -> bool {

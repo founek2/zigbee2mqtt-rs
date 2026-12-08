@@ -8,12 +8,14 @@ use std::any::Any;
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
+use crate::types::Ieee;
+
 type Values = HashMap<&'static str, Box<dyn Any + Send>>;
 
 /// Typed values per device (IEEE address) and key.
 #[derive(Default)]
 pub struct DeviceStore {
-    devices: Mutex<HashMap<String, Values>>,
+    devices: Mutex<HashMap<Ieee, Values>>,
 }
 
 impl std::fmt::Debug for DeviceStore {
@@ -33,13 +35,13 @@ impl DeviceStore {
     /// locked while `f` runs: `f` must not use the store itself.
     pub fn with<T: Default + Send + 'static, R>(
         &self,
-        ieee: &str,
+        ieee: Ieee,
         key: &'static str,
         f: impl FnOnce(&mut T) -> R,
     ) -> R {
         let mut devices = self.devices.lock();
         let value = devices
-            .entry(ieee.to_string())
+            .entry(ieee)
             .or_default()
             .entry(key)
             .or_insert_with(|| Box::new(T::default()));
@@ -51,8 +53,8 @@ impl DeviceStore {
     }
 
     /// Forgets everything about a device.
-    pub fn clear(&self, ieee: &str) {
-        self.devices.lock().remove(ieee);
+    pub fn clear(&self, ieee: Ieee) {
+        self.devices.lock().remove(&ieee);
     }
 
     /// zigbee-herdsman-converters `hasAlreadyProcessedMessage(msg, model)`: never for a
@@ -60,7 +62,7 @@ impl DeviceStore {
     pub fn already_processed(
         &self,
         publish_duplicate_transaction: bool,
-        ieee: &str,
+        ieee: Ieee,
         endpoint: i64,
         id: i64,
     ) -> bool {
@@ -69,7 +71,7 @@ impl DeviceStore {
 
     /// A transaction id seen in the last 10 s on the same device endpoint is a duplicate; the
     /// last 5 ids are kept per endpoint.
-    fn seen_transaction(&self, ieee: &str, endpoint: i64, id: i64) -> bool {
+    fn seen_transaction(&self, ieee: Ieee, endpoint: i64, id: i64) -> bool {
         let now = Instant::now();
         self.with(ieee, "processed", |processed: &mut Processed| {
             let entries = processed.entry(endpoint).or_default();
@@ -95,7 +97,7 @@ impl DeviceStore {
     /// 255 at first): applies `update`, returns `(before, after)`.
     pub fn simulated_brightness(
         &self,
-        ieee: &str,
+        ieee: Ieee,
         endpoint: u8,
         update: impl FnOnce(f64) -> f64,
     ) -> (f64, f64) {
@@ -109,7 +111,7 @@ impl DeviceStore {
 
     /// A brightness move command (`simulated_brightness_direction`): stores the direction and
     /// returns whether the move has to be started (no move of the endpoint is running).
-    pub fn start_brightness_move(&self, ieee: &str, endpoint: u8, up: bool) -> bool {
+    pub fn start_brightness_move(&self, ieee: Ieee, endpoint: u8, up: bool) -> bool {
         self.with(
             ieee,
             "simulated_brightness_move",
@@ -118,7 +120,7 @@ impl DeviceStore {
     }
 
     /// The direction of the running brightness move of the endpoint (`true` up).
-    pub fn brightness_move(&self, ieee: &str, endpoint: u8) -> Option<bool> {
+    pub fn brightness_move(&self, ieee: Ieee, endpoint: u8) -> Option<bool> {
         self.with(
             ieee,
             "simulated_brightness_move",
@@ -127,7 +129,7 @@ impl DeviceStore {
     }
 
     /// A stop command ends the brightness move of the endpoint.
-    pub fn stop_brightness_move(&self, ieee: &str, endpoint: u8) {
+    pub fn stop_brightness_move(&self, ieee: Ieee, endpoint: u8) {
         self.with(
             ieee,
             "simulated_brightness_move",
@@ -145,13 +147,13 @@ mod tests {
     #[test]
     fn duplicates_are_detected_per_device_endpoint() {
         let store = DeviceStore::default();
-        assert!(!store.seen_transaction("0x01", 1, 7));
-        assert!(store.seen_transaction("0x01", 1, 7));
-        assert!(!store.seen_transaction("0x01", 2, 7), "other endpoint");
-        assert!(!store.seen_transaction("0x02", 1, 7), "other device");
-        store.clear("0x01");
+        assert!(!store.seen_transaction(Ieee(1), 1, 7));
+        assert!(store.seen_transaction(Ieee(1), 1, 7));
+        assert!(!store.seen_transaction(Ieee(1), 2, 7), "other endpoint");
+        assert!(!store.seen_transaction(Ieee(2), 1, 7), "other device");
+        store.clear(Ieee(1));
         assert!(
-            !store.seen_transaction("0x01", 1, 7),
+            !store.seen_transaction(Ieee(1), 1, 7),
             "forgotten after clear"
         );
     }
@@ -160,26 +162,29 @@ mod tests {
     fn only_the_last_five_ids_are_kept() {
         let store = DeviceStore::default();
         for id in 0..6 {
-            assert!(!store.seen_transaction("0x01", 1, id));
+            assert!(!store.seen_transaction(Ieee(1), 1, id));
         }
         assert!(
-            !store.seen_transaction("0x01", 1, 0),
+            !store.seen_transaction(Ieee(1), 1, 0),
             "the oldest id was dropped"
         );
-        assert!(store.seen_transaction("0x01", 1, 5));
+        assert!(store.seen_transaction(Ieee(1), 1, 5));
     }
 
     #[test]
     fn simulated_brightness_starts_at_255_per_endpoint() {
         let store = DeviceStore::default();
         assert_eq!(
-            store.simulated_brightness("0x01", 1, |b| b - 55.0),
+            store.simulated_brightness(Ieee(1), 1, |b| b - 55.0),
             (255.0, 200.0)
         );
         assert_eq!(
-            store.simulated_brightness("0x01", 1, |b| b + 5.0),
+            store.simulated_brightness(Ieee(1), 1, |b| b + 5.0),
             (200.0, 205.0)
         );
-        assert_eq!(store.simulated_brightness("0x01", 2, |b| b), (255.0, 255.0));
+        assert_eq!(
+            store.simulated_brightness(Ieee(1), 2, |b| b),
+            (255.0, 255.0)
+        );
     }
 }

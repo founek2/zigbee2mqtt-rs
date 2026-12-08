@@ -51,7 +51,8 @@ copied from the device executor silently ignored timers. **Extend the existing c
 | Settings that are `true` / `false` or an object | `config/settings.rs`: `bool_or_object` + `Toggle` | implementing `Toggle` |
 | Converter context | `Meta::new(..).with_endpoint(..)` | |
 | Bindings and configured reportings in the database | `EndpointRecord::record_bind` / `record_reporting` | |
-| Timers | `herdsman/timers.rs`, keyed by `Target::timer_owner()` | |
+| Device or group key (cached state, timers, scene owners) | `types::EntityId` | |
+| Timers | `herdsman/timers.rs`, keyed by `Target::timer_owner()` (an `EntityId`) | |
 | Writing a file (atomically, through `<path>.tmp`) | `util::FileWrite`: `write_async` from async code, `write` at startup | |
 | Persisting `configuration.yaml`, state, database | `herdsman/persist.rs`: each store has `take_dirty` / `mark_dirty` | a `Store` variant |
 | Changing a device or group record in `database.db` | `Database::update(ieee, Change, ..)` / `update_group`, `Controller::update_device(ieee, Change, ..)`: `Change::Structural` where herdsman calls `save()`, `Change::Volatile` for `last_seen` and the attribute cache | |
@@ -87,6 +88,12 @@ update its callers in the same change.
   `msg.data.get_on_off("state")`) and write with `p.set(key, value)`, not
   `.get(k).and_then(Json::as_f64)` chains or `json!` maps built by hand. Keys stay string
   literals, as in herdsman-converters, so a key greps to both sources.
+* **IDs are typed below the text boundary:** an IEEE address is `types::Ieee` (`Copy`) from
+  `adapter/` up to `z2m/`, not a `&str` or `String`. Parse text where it enters: a name from a
+  request or topic with `Ieee::parse_exact` (zigbee2mqtt compares names as strings, so
+  `0X00124B..` is not a device), a value from a file with `FromStr` / serde. A key that is a
+  device or a group is `types::EntityId`. `configuration.yaml` keys, `passlist` and
+  `blocklist` stay strings, as in zigbee2mqtt.
 * **Closed sets are enums, not strings or bools:** `Verb`, `MapType`, `Target`, `Entity`,
   `BindTarget`, `OnOff`. Implement `FromStr` / `as_str` when the value comes from or goes to text.
 * **Database:** a new field on a herdsman record needs its exact JSON name (`#[serde(rename)]`),

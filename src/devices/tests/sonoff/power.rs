@@ -8,7 +8,7 @@ use super::*;
 
 fn plug(model_id: &str, ieee: &str, firmware: Option<&str>) -> DeviceRecord {
     DeviceRecord {
-        ieee_addr: ieee.into(),
+        ieee_addr: ieee.parse().unwrap(),
         sw_build_id: firmware.map(String::from),
         ..device(model_id)
     }

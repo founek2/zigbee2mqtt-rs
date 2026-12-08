@@ -13,6 +13,7 @@ use crate::devices::exposes::{Expose, access};
 use crate::devices::{
     Action, Extend, MessageType, Payload, PayloadExt, RespondImpl, Responder, number_json,
 };
+use crate::types::Ieee;
 use crate::util::now_ms;
 
 const TYPES: [MessageType; 2] = [MessageType::AttributeReport, MessageType::ReadResponse];
@@ -68,7 +69,7 @@ fn options() -> Vec<Expose> {
 fn release(meta: &crate::devices::Meta) -> Option<Payload> {
     let (hold, timer) = meta
         .store
-        .with(&meta.device.ieee_addr, STORE, |s: &mut Press| {
+        .with(meta.device.ieee_addr, STORE, |s: &mut Press| {
             let r = (s.hold.take(), s.timer);
             s.timer = false;
             r
@@ -82,13 +83,12 @@ fn release(meta: &crate::devices::Meta) -> Option<Payload> {
 }
 
 /// The hold timer fired: publish `hold`, remember when, and forget it after `expire_ms`.
-fn hold_fired(ieee: String, endpoint: u8, expire_ms: u64) -> Action {
+fn hold_fired(ieee: Ieee, endpoint: u8, expire_ms: u64) -> Action {
     Action::ForDevice(DeviceActions(Arc::new(move |_, store, _| {
-        store.with(&ieee, STORE, |s: &mut Press| {
+        store.with(ieee, STORE, |s: &mut Press| {
             s.timer = false;
             s.hold = Some(now_ms());
         });
-        let forget = ieee.clone();
         vec![
             Action::PublishState(action("hold")),
             Action::Timer {
@@ -96,7 +96,7 @@ fn hold_fired(ieee: String, endpoint: u8, expire_ms: u64) -> Action {
                 ms: expire_ms,
                 action: Box::new(Action::ForDevice(DeviceActions(Arc::new(
                     move |_, store, _| {
-                        store.with(&forget, STORE, |s: &mut Press| s.hold = None);
+                        store.with(ieee, STORE, |s: &mut Press| s.hold = None);
                         vec![]
                     },
                 )))),
@@ -117,7 +117,7 @@ pub fn fz_action_wxkg01lm() -> Extend {
             match num(&msg.data, "onOff") {
                 Some(0.0) => {
                     meta.store
-                        .with(&meta.device.ieee_addr, STORE, |s: &mut Press| {
+                        .with(meta.device.ieee_addr, STORE, |s: &mut Press| {
                             s.timer = true;
                         });
                     None
@@ -144,17 +144,13 @@ pub fn fz_action_wxkg01lm() -> Extend {
             Some(0.0)
                 if meta
                     .store
-                    .with(&meta.device.ieee_addr, STORE, |s: &mut Press| s.timer) =>
+                    .with(meta.device.ieee_addr, STORE, |s: &mut Press| s.timer) =>
             {
                 let expire = option_ms(meta, "hold_timeout_expire", 4000.0);
                 vec![Action::Timer {
                     key: timer_key(msg.endpoint),
                     ms: option_ms(meta, "hold_timeout", 1000.0),
-                    action: Box::new(hold_fired(
-                        meta.device.ieee_addr.clone(),
-                        msg.endpoint,
-                        expire,
-                    )),
+                    action: Box::new(hold_fired(meta.device.ieee_addr, msg.endpoint, expire)),
                 }]
             }
             Some(1.0) => vec![Action::CancelTimers {

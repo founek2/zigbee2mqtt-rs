@@ -6,7 +6,7 @@ use serde_json::Value as Json;
 
 use crate::devices::Payload;
 use crate::herdsman::{Controller, ControllerEvent};
-use crate::types::OnOff;
+use crate::types::{EntityId, Ieee, OnOff};
 
 /// Properties shared between a group and its members (zigbee2mqtt `STATE_PROPERTIES`).
 const GROUP_PROPERTIES: &[&str] = &["state", "brightness", "color_temp", "color", "color_mode"];
@@ -52,14 +52,14 @@ fn is_on(v: Option<&Json>) -> bool {
 impl Controller {
     /// Merges `update` into the cached group state and publishes the full state.
     pub fn publish_group_state(&self, id: u16, update: Payload) {
-        let state = self.cache_state(&id.to_string(), update);
+        let state = self.cache_state(EntityId::Group(id), update);
         self.emit(ControllerEvent::GroupStateChanged { id, state });
     }
 
     /// zigbee2mqtt groups extension, device -> group: a member's change of a group property
     /// updates the optimistic groups it is in. Turning off turns the group off only when all
     /// members are off (unless `off_state: last_member_state`).
-    pub(in crate::herdsman) fn sync_groups_from_member(&self, ieee: &str, update: &Payload) {
+    pub(in crate::herdsman) fn sync_groups_from_member(&self, ieee: Ieee, update: &Payload) {
         let shared: Payload = update
             .iter()
             .filter(|(k, _)| GROUP_PROPERTIES.contains(&k.as_str()))
@@ -90,7 +90,7 @@ impl Controller {
                                     && is_on(
                                         inner
                                             .states
-                                            .get(&m.device_ieee_addr)
+                                            .get(m.device_ieee_addr)
                                             .and_then(|s| s.get("state")),
                                     )
                             })
@@ -99,7 +99,7 @@ impl Controller {
                             payload.remove("state");
                         }
                     }
-                    let current = inner.states.get(&id.to_string());
+                    let current = inner.states.get(EntityId::Group(id));
                     let changed = payload
                         .iter()
                         .any(|(k, v)| current.and_then(|c| c.get(k)) != Some(v));
@@ -117,20 +117,20 @@ impl Controller {
         let members = self.member_endpoints(id);
         let mut done = HashSet::new();
         for m in members {
-            if !done.insert(m.device_ieee_addr.clone()) {
+            if !done.insert(m.device_ieee_addr) {
                 continue;
             }
-            let Some(dev) = self.device(&m.device_ieee_addr) else {
+            let Some(dev) = self.device(m.device_ieee_addr) else {
                 continue;
             };
             let Some(def) = self.definition_for(&dev) else {
                 continue;
             };
-            let options = self.device_settings(&dev.ieee_addr).options;
+            let options = self.device_settings(dev.ieee_addr).options;
             let exposed = exposed_properties(&def.payload_with(Some(&dev), &options)["exposes"]);
             let payload = member_update(update, &exposed);
             if !payload.is_empty() {
-                self.publish_member_state(&dev.ieee_addr, payload);
+                self.publish_member_state(dev.ieee_addr, payload);
             }
         }
     }

@@ -15,7 +15,7 @@ use crate::devices::MessageType;
 use crate::devices::{Action, Definition, DeviceEvent, Meta, Payload, PayloadExt, ZclMessage};
 use crate::protocol::zcl::{self, Frame, cmd};
 use crate::protocol::{ota, zdo};
-use crate::types::DeviceType;
+use crate::types::{DeviceType, Ieee};
 use crate::util::now_ms;
 
 pub(super) const IAS_ZONE: u16 = 0x0500;
@@ -71,9 +71,9 @@ impl Controller {
                 }
             }
             AdapterEvent::DeviceJoined { nwk, ieee } => {
-                self.on_device_joined(nwk, &ieee.to_string(), false);
+                self.on_device_joined(nwk, ieee, false);
             }
-            AdapterEvent::DeviceLeft { ieee } => self.on_device_left(&ieee.to_string()),
+            AdapterEvent::DeviceLeft { ieee } => self.on_device_left(ieee),
             AdapterEvent::NetworkDown => tracing::error!("Adapter reports network down"),
             AdapterEvent::Disconnected { reason } => {
                 tracing::error!("Adapter disconnected: {reason}");
@@ -85,7 +85,7 @@ impl Controller {
     fn handle_zdo(self: &Arc<Self>, sender: u16, cluster: u16, data: Vec<u8>) {
         if cluster == zdo::cluster::DEVICE_ANNOUNCE {
             match zdo::parse_device_announce(&data) {
-                Ok(a) => self.on_device_joined(a.nwk, &a.ieee.to_string(), true),
+                Ok(a) => self.on_device_joined(a.nwk, a.ieee, true),
                 Err(e) => tracing::debug!("Bad device announce: {e}"),
             }
             return;
@@ -117,7 +117,7 @@ impl Controller {
         let Some(dev) = self.device_by_nwk(sender) else {
             return tracing::debug!("ZCL message from unknown device {sender:#06x}");
         };
-        let ieee = dev.ieee_addr.clone();
+        let ieee = dev.ieee_addr;
         let def = self.definition_for(&dev);
         let clusters = def.as_deref().map(Definition::clusters).unwrap_or_default();
         let h = frame.header.clone();
@@ -171,10 +171,7 @@ impl Controller {
                 command: h.command,
                 payload: frame.payload.clone(),
             };
-            self.emit(ControllerEvent::OtaCommand {
-                ieee: ieee.clone(),
-                frame,
-            });
+            self.emit(ControllerEvent::OtaCommand { ieee, frame });
         }
 
         let ias_enroll_request = is_ias_enroll_request(&h, cluster);
@@ -230,8 +227,8 @@ impl Controller {
             raw: data.to_vec(),
             group_id: group,
         };
-        self.process_message(&ieee, msg);
-        self.configure_when_seen(&ieee);
+        self.process_message(ieee, msg);
+        self.configure_when_seen(ieee);
         self.emit(ControllerEvent::DeviceSeen { ieee });
     }
 
@@ -240,7 +237,7 @@ impl Controller {
     }
 
     /// Caches attributes, runs `fromZigbee` converters and publishes the new state.
-    fn process_message(self: &Arc<Self>, ieee: &str, msg: ZclMessage) {
+    fn process_message(self: &Arc<Self>, ieee: Ieee, msg: ZclMessage) {
         let (dev, options, state) = {
             let mut inner = self.lock();
             let dev = inner.db.update(ieee, Change::Volatile, |dev| {
@@ -283,10 +280,10 @@ impl Controller {
             }
         }
         if !responses.is_empty() {
-            let (this, ieee) = (self.clone(), ieee.to_string());
+            let (this, ieee) = (self.clone(), ieee);
             tokio::spawn(async move {
                 for a in &responses {
-                    if let Err(e) = this.execute(&ieee, a).await {
+                    if let Err(e) = this.execute(ieee, a).await {
                         tracing::error!("Failed to respond to '{ieee}': {e:#}");
                     }
                 }
@@ -312,7 +309,7 @@ impl Controller {
     /// unconverted).
     fn elapsed(
         &self,
-        ieee: &str,
+        ieee: Ieee,
         def: &Definition,
         msg: &ZclMessage,
         converted: bool,
@@ -327,14 +324,14 @@ impl Controller {
             return None;
         }
         let now = now_ms();
-        let previous = inner.last_message.insert(ieee.to_string(), now)?;
+        let previous = inner.last_message.insert(ieee, now)?;
         Some(now - previous)
     }
 
     /// The definition's `onEvent` actions for `event` (e.g. a Tuya `dataQuery` on
     /// `deviceAnnounce`), like zigbee2mqtt's onEvent extension: nothing for a disabled device;
     /// failures are logged like herdsman's `.catch`.
-    pub(super) fn run_on_event(self: &Arc<Self>, ieee: &str, event: DeviceEvent) {
+    pub(super) fn run_on_event(self: &Arc<Self>, ieee: Ieee, event: DeviceEvent) {
         if self.device_settings(ieee).disabled == Some(true) {
             return;
         }
@@ -353,17 +350,17 @@ impl Controller {
         if actions.is_empty() {
             return;
         }
-        let (this, ieee) = (self.clone(), ieee.to_string());
+        let (this, ieee) = (self.clone(), ieee);
         tokio::spawn(async move {
             for a in &actions {
-                if let Err(e) = this.execute(&ieee, a).await {
+                if let Err(e) = this.execute(ieee, a).await {
                     tracing::error!("Failed to run {event:?} step of '{ieee}': {e:#}");
                 }
             }
         });
     }
 
-    fn on_device_joined(self: &Arc<Self>, nwk: u16, ieee: &str, announce: bool) {
+    fn on_device_joined(self: &Arc<Self>, nwk: u16, ieee: Ieee, announce: bool) {
         if self.read(|v| v.db.by_ieee(ieee).is_none()) && !self.accept_joining(nwk, ieee) {
             return;
         }
@@ -375,7 +372,7 @@ impl Controller {
                 inner.db.add(DeviceRecord {
                     id,
                     device_type: DeviceType::Unknown,
-                    ieee_addr: ieee.to_string(),
+                    ieee_addr: ieee,
                     nwk_addr: nwk,
                     interview_state: Some(InterviewState::Pending),
                     last_seen: Some(now_ms()),
@@ -384,7 +381,7 @@ impl Controller {
                 if let Err(e) = inner.config.ensure_device(ieee) {
                     tracing::error!("Failed to add {ieee} to configuration.yaml: {e}");
                 }
-                inner.last_joined = Some(ieee.to_string());
+                inner.last_joined = Some(ieee);
             }
             // herdsman saves a new network address right away, not `lastSeen`
             let moved = inner.db.by_ieee(ieee).is_some_and(|d| d.nwk_addr != nwk);
@@ -393,7 +390,7 @@ impl Controller {
             } else {
                 Change::Volatile
             };
-            let interviewing = inner.interviewing.contains(ieee);
+            let interviewing = inner.interviewing.contains(&ieee);
             let interviewed = inner.db.update(ieee, change, |dev| {
                 dev.nwk_addr = nwk;
                 dev.last_seen = Some(now_ms());
@@ -404,9 +401,7 @@ impl Controller {
         };
         if is_new {
             tracing::info!("Device '{name}' joined");
-            self.emit(ControllerEvent::DeviceJoined {
-                ieee: ieee.to_string(),
-            });
+            self.emit(ControllerEvent::DeviceJoined { ieee });
         } else if announce {
             tracing::debug!("Device '{name}' announced itself");
         }
@@ -417,22 +412,19 @@ impl Controller {
         }
         if announce {
             self.emit(ControllerEvent::DeviceAnnounced {
-                ieee: ieee.to_string(),
+                ieee,
                 joined: is_new,
             });
         }
         self.emit(ControllerEvent::DevicesChanged);
-        self.emit(ControllerEvent::DeviceSeen {
-            ieee: ieee.to_string(),
-        });
+        self.emit(ControllerEvent::DeviceSeen { ieee });
         if needs_interview {
             let this = self.clone();
-            let ieee = ieee.to_string();
-            tokio::spawn(async move { this.interview(&ieee).await });
+            tokio::spawn(async move { this.interview(ieee).await });
         }
     }
 
-    fn on_device_left(&self, ieee: &str) {
+    fn on_device_left(&self, ieee: Ieee) {
         let friendly_name = {
             let mut inner = self.lock();
             if inner.db.by_ieee(ieee).is_none() {
@@ -443,7 +435,7 @@ impl Controller {
         };
         tracing::info!("Device '{friendly_name}' left the network");
         self.emit(ControllerEvent::DeviceLeft {
-            ieee: ieee.to_string(),
+            ieee,
             friendly_name,
         });
         self.emit(ControllerEvent::DevicesChanged);

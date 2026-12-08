@@ -101,7 +101,7 @@ pub(crate) fn with_action_group(msg: &ZclMessage, mut payload: Payload) -> Paylo
 pub(crate) fn msg_processed(msg: &ZclMessage, meta: &Meta) -> bool {
     meta.store.already_processed(
         meta.flags.publish_duplicate_transaction,
-        &meta.device.ieee_addr,
+        meta.device.ieee_addr,
         i64::from(msg.endpoint),
         i64::from(msg.tsn),
     )

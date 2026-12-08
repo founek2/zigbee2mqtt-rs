@@ -321,10 +321,10 @@ mod tests {
         let mut h = Harness::new("coalesce-events");
         h.emit(ControllerEvent::GroupsChanged);
         h.emit(ControllerEvent::DeviceJoined {
-            ieee: "0x0000000000000001".into(),
+            ieee: crate::types::Ieee(1),
         });
         h.emit(ControllerEvent::Interview {
-            ieee: "0x0000000000000001".into(),
+            ieee: crate::types::Ieee(1),
             status: InterviewStatus::Started,
         });
         sleep_ms(1).await;
@@ -346,7 +346,7 @@ mod tests {
     async fn device_leave_republishes_groups_devices_and_definitions() {
         let mut h = Harness::new("coalesce-leave");
         h.emit(ControllerEvent::DeviceLeft {
-            ieee: "0x0000000000000001".into(),
+            ieee: crate::types::Ieee(1),
             friendly_name: "plug".into(),
         });
         sleep_ms(1).await;

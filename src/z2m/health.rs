@@ -9,12 +9,13 @@ use serde_json::{Map, Value as Json, json};
 
 use super::Bridge;
 use crate::sysinfo;
+use crate::types::Ieee;
 use crate::util::now_ms;
 
 /// Message / leave counters per device, since the start.
 #[derive(Default)]
 pub(super) struct HealthStats {
-    devices: HashMap<String, DeviceStats>,
+    devices: HashMap<Ieee, DeviceStats>,
 }
 
 #[derive(Default)]
@@ -27,20 +28,17 @@ struct DeviceStats {
 }
 
 impl HealthStats {
-    pub(super) fn message(&mut self, ieee: &str) {
-        self.devices.entry(ieee.to_string()).or_default().messages += 1;
+    pub(super) fn message(&mut self, ieee: Ieee) {
+        self.devices.entry(ieee).or_default().messages += 1;
     }
 
-    pub(super) fn left(&mut self, ieee: &str) {
-        self.devices
-            .entry(ieee.to_string())
-            .or_default()
-            .leave_count += 1;
+    pub(super) fn left(&mut self, ieee: Ieee) {
+        self.devices.entry(ieee).or_default().leave_count += 1;
     }
 
     /// Counts a changed network address of a device seen before.
-    pub(super) fn network_address(&mut self, ieee: &str, nwk: u16) {
-        let s = self.devices.entry(ieee.to_string()).or_default();
+    pub(super) fn network_address(&mut self, ieee: Ieee, nwk: u16) {
+        let s = self.devices.entry(ieee).or_default();
         if s.nwk.is_some_and(|old| old != nwk) {
             s.network_address_changes += 1;
         }
@@ -62,7 +60,7 @@ impl HealthStats {
                     0.0
                 };
                 (
-                    ieee.clone(),
+                    ieee.to_string(),
                     json!({
                         "messages": s.messages,
                         "messages_per_sec": per_sec,
@@ -94,17 +92,16 @@ impl Bridge {
         };
         let (connected, published, received) = self.bus.mqtt_stats().snapshot();
         // network address changes are noticed here, from the database
-        let addresses: Vec<(String, u16)> = self.controller.read(|v| {
+        let addresses: Vec<(Ieee, u16)> = self.controller.read(|v| {
             v.db.devices()
-                .iter()
                 .filter(|d| !d.is_coordinator())
-                .map(|d| (d.ieee_addr.clone(), d.nwk_addr))
+                .map(|d| (d.ieee_addr, d.nwk_addr))
                 .collect()
         });
         let devices = {
             let mut stats = self.health.lock();
             for (ieee, nwk) in &addresses {
-                stats.network_address(ieee, *nwk);
+                stats.network_address(*ieee, *nwk);
             }
             stats.devices_json(uptime)
         };
@@ -156,21 +153,22 @@ mod tests {
 
     #[test]
     fn device_counters() {
+        let (a, b) = (Ieee(0x0012_4b00_0000_0001), Ieee(0x0012_4b00_0000_0002));
         let mut s = HealthStats::default();
-        s.message("0x1");
-        s.message("0x1");
-        s.left("0x1");
-        s.network_address("0x1", 0x1234);
-        s.network_address("0x1", 0x1234);
-        s.network_address("0x1", 0x4321);
-        s.network_address("0x2", 0x0001);
+        s.message(a);
+        s.message(a);
+        s.left(a);
+        s.network_address(a, 0x1234);
+        s.network_address(a, 0x1234);
+        s.network_address(a, 0x4321);
+        s.network_address(b, 0x0001);
         let d = s.devices_json(4.0);
         assert_eq!(
-            d["0x1"],
+            d["0x00124b0000000001"],
             json!({"messages": 2, "messages_per_sec": 0.5, "leave_count": 1, "network_address_changes": 1})
         );
         assert!(
-            !d.contains_key("0x2"),
+            !d.contains_key("0x00124b0000000002"),
             "devices without activity are left out"
         );
     }

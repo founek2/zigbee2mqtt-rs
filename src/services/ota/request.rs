@@ -11,6 +11,7 @@ use super::{DataSettings, Ota, Source, UpdateState, ota_endpoint};
 use crate::database::Change;
 use crate::devices::{Action, Fields, ZclAction};
 use crate::services::DeviceIo;
+use crate::types::Ieee;
 use crate::util::{FileWrite, now_ms};
 
 fn merge(a: &mut Json, b: Json) {
@@ -28,7 +29,7 @@ impl<C: DeviceIo> Ota<C> {
     pub async fn handle_request(
         &self,
         name: &str,
-        ieee: &str,
+        ieee: Ieee,
         id: &str,
         payload: &Json,
     ) -> Result<Json> {
@@ -48,7 +49,7 @@ impl<C: DeviceIo> Ota<C> {
 
         if self.in_progress(ieee) {
             if kind == "update" && abort {
-                self.abort.lock().insert(ieee.to_string());
+                self.abort.lock().insert(ieee);
                 self.publish_update(ieee, UpdateState::Available, None, None);
                 return Ok(json!({"id": id}));
             }
@@ -103,7 +104,7 @@ impl<C: DeviceIo> Ota<C> {
 
     async fn handle_check(
         &self,
-        ieee: &str,
+        ieee: Ieee,
         id: &str,
         device_name: &str,
         source: &Source,
@@ -118,7 +119,7 @@ impl<C: DeviceIo> Ota<C> {
             if result.available { "" } else { "No " }
         );
         self.publish_update(ieee, UpdateState::Checked(&result), None, None);
-        self.last_checked.lock().insert(ieee.to_string(), now_ms());
+        self.last_checked.lock().insert(ieee, now_ms());
         Ok(json!({
             "id": id,
             "update_available": result.available,
@@ -130,7 +131,7 @@ impl<C: DeviceIo> Ota<C> {
 
     async fn handle_update(
         &self,
-        ieee: &str,
+        ieee: Ieee,
         id: &str,
         device_name: &str,
         source: &Source,
@@ -167,7 +168,7 @@ impl<C: DeviceIo> Ota<C> {
     }
 
     /// herdsman `scheduleOta`: the update runs on the device's next Query Next Image Request.
-    fn schedule(&self, ieee: &str, source: Source) -> Result<()> {
+    fn schedule(&self, ieee: Ieee, source: Source) -> Result<()> {
         ota_endpoint(&self.device(ieee)?)?;
         // herdsman `scheduleOta` doesn't `save()`
         let replaced = self.io.update_device(ieee, Change::Volatile, |d| {
@@ -185,7 +186,7 @@ impl<C: DeviceIo> Ota<C> {
 
     /// herdsman `unscheduleOta`; an image uploaded for the schedule (below `<data>/ota`) is
     /// deleted.
-    async fn unschedule(&self, ieee: &str) {
+    async fn unschedule(&self, ieee: Ieee) {
         let scheduled = self
             .io
             .update_device(ieee, Change::Volatile, |d| d.scheduled_ota.take())
@@ -207,7 +208,7 @@ impl<C: DeviceIo> Ota<C> {
     /// `<data>/ota`), an index / image `url`, or the zigbee-OTA index (`None`).
     async fn update_source(
         &self,
-        ieee: &str,
+        ieee: Ieee,
         payload: &Json,
         supports_ota: bool,
         device_name: &str,
@@ -263,7 +264,7 @@ impl<C: DeviceIo> Ota<C> {
     }
 
     /// `swBuildId` / `dateCode` (read from the device, cached in the database).
-    async fn read_build_id(&self, ieee: &str) -> Json {
+    async fn read_build_id(&self, ieee: Ieee) -> Json {
         let read = Action::Zcl(ZclAction::read("genBasic", ["dateCode", "swBuildId"]));
         if self.io.execute(ieee, &read).await.is_err() {
             return json!({});

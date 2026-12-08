@@ -60,21 +60,20 @@ impl Bridge {
             "device/rename" => {
                 let r: Rename = parse(p)?;
                 let to = r.to.trim();
-                let from = if r.last {
+                let ieee = if r.last {
                     c.last_joined()
                         .ok_or_else(|| anyhow!("No device has joined since start"))?
                 } else {
-                    r.from.ok_or_else(|| anyhow!("Invalid payload"))?
+                    c.resolve_device(&r.from.ok_or_else(|| anyhow!("Invalid payload"))?)?
                 };
-                let ieee = c.resolve_device(&from)?;
-                let old = c.rename_device(&ieee, to, r.homeassistant_rename)?;
+                let old = c.rename_device(ieee, to, r.homeassistant_rename)?;
                 Ok(json!({"from": old, "to": to, "homeassistant_rename": r.homeassistant_rename}))
             }
             "device/remove" => {
                 let r: Remove = parse_or(p, "id")?;
                 let id = r.id.as_str().trim();
                 let ieee = c.resolve_device(id)?;
-                let name = c.friendly_name(&ieee);
+                let name = c.friendly_name(ieee);
                 let flags = format!(
                     " (block: {}, force: {}, keep config: {}, clear cache: {})",
                     r.block, r.force, r.keep_config, r.clear_cache
@@ -85,7 +84,7 @@ impl Bridge {
                     block: r.block,
                     keep_config: r.keep_config,
                 };
-                c.remove_device(&ieee, how)
+                c.remove_device(ieee, how)
                     .await
                     .map_err(|e| anyhow!("Failed to remove device '{name}'{flags} ({e:#})"))?;
                 tracing::info!("Successfully removed device '{name}'{flags}");
@@ -96,12 +95,12 @@ impl Bridge {
                 let Id { id } = parse_or(p, "id")?;
                 let id = id.as_str().trim();
                 let ieee = c.resolve_device(id)?;
-                self.ota.handle_request(n, &ieee, id, p).await
+                self.ota.handle_request(n, ieee, id, p).await
             }
             "device/options" => {
                 let r: Options = parse(p)?;
                 let ieee = c.resolve_device(&r.id)?;
-                let (from, to) = c.set_device_options(&ieee, &r.options)?;
+                let (from, to) = c.set_device_options(ieee, &r.options)?;
                 Ok(json!({"from": from, "to": to, "restart_required": false, "id": r.id}))
             }
             "device/generate_external_definition" => {
@@ -114,8 +113,8 @@ impl Bridge {
             "device/interview" => {
                 let Id { id } = parse(p)?;
                 let ieee = c.resolve_device(id.as_str())?;
-                c.interview(&ieee).await;
-                if c.device(&ieee).is_none_or(|d| !d.is_interviewed()) {
+                c.interview(ieee).await;
+                if c.device(ieee).is_none_or(|d| !d.is_interviewed()) {
                     bail!("interview of '{}' failed", id.0);
                 }
                 Ok(json!({"id": id.0}))
@@ -129,7 +128,7 @@ impl Bridge {
                 {
                     bail!("Device '{}' cannot be configured", c.display_name(&dev));
                 }
-                c.configure(&dev.ieee_addr, ConfigureTrigger::Request)
+                c.configure(dev.ieee_addr, ConfigureTrigger::Request)
                     .await
                     .map_err(|e| anyhow!("Failed to configure ({e:#})"))?;
                 Ok(json!({"id": id}))

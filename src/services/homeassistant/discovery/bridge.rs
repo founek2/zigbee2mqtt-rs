@@ -4,6 +4,8 @@ use serde_json::json;
 
 use super::{Config, state_value_template};
 
+use crate::types::Ieee;
+
 /// `settings.LOG_LEVELS`
 const LOG_LEVELS: [&str; 4] = ["error", "warning", "info", "debug"];
 
@@ -143,7 +145,7 @@ pub fn last_seen_config(last_seen: &str) -> Config {
 }
 
 /// The firmware `update` entity of devices that support OTA.
-pub fn update_config(base_topic: &str, ieee: &str) -> Config {
+pub fn update_config(base_topic: &str, ieee: Ieee) -> Config {
     Config::new(
         "update",
         "update",

@@ -41,7 +41,8 @@ use super::DeviceIo;
 use crate::adapter::NetworkInfo;
 use crate::bus::Bus;
 use crate::config::{HomeAssistantSettings, Settings};
-use crate::herdsman::{Controller, ControllerEvent, InterviewStatus, SceneOwner};
+use crate::herdsman::{Controller, ControllerEvent, InterviewStatus};
+use crate::types::{EntityId, Ieee};
 
 /// Delays of the extension (zigbee2mqtt's values by default; tests use short ones).
 #[derive(Debug, Clone, Copy)]
@@ -79,16 +80,16 @@ struct Discovered {
 /// The bridge (`Bridge` class of the extension).
 struct BridgeEntity {
     /// coordinator IEEE address, the bridge's id
-    ieee: String,
+    ieee: Ieee,
     coordinator_type: String,
     firmware: String,
 }
 
-/// A discoverable entity.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// A discoverable entity, the key of what is discovered of it (zigbee2mqtt's `entity.ID`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum Entity {
     Bridge,
-    Device(String),
+    Device(Ieee),
     Group(u16),
 }
 
@@ -126,7 +127,7 @@ pub struct HomeAssistant<C: DeviceIo = Arc<Controller>> {
     bus: Arc<Bus>,
     options: Options,
     bridge: BridgeEntity,
-    discovered: Mutex<HashMap<String, Discovered>>,
+    discovered: Mutex<HashMap<Entity, Discovered>>,
     /// `groupMemberLookup`: `<ieee>_<endpoint>_<component>` -> unique_id of the device entity
     group_members: Mutex<HashMap<String, String>>,
 }
@@ -158,7 +159,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
             bus,
             options,
             bridge: BridgeEntity {
-                ieee: network.ieee.clone(),
+                ieee: network.ieee,
                 coordinator_type: network.coordinator_type.to_string(),
                 firmware: network.firmware.clone(),
             },
@@ -222,7 +223,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
         });
     }
 
-    fn lock(&self) -> MutexGuard<'_, HashMap<String, Discovered>> {
+    fn lock(&self) -> MutexGuard<'_, HashMap<Entity, Discovered>> {
         self.discovered.lock()
     }
 
@@ -233,7 +234,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
                 friendly_name,
             } => {
                 tracing::debug!("Clearing Home Assistant discovery for '{friendly_name}'");
-                if let Some(d) = self.lock().remove(&ieee) {
+                if let Some(d) = self.lock().remove(&Entity::Device(ieee)) {
                     for topic in d.messages.keys() {
                         self.clear(topic);
                     }
@@ -246,7 +247,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
             } => self.on_renamed(&Entity::Device(ieee), homeassistant_rename),
             ControllerEvent::GroupRemoved { id, friendly_name } => {
                 tracing::debug!("Clearing Home Assistant discovery for '{friendly_name}'");
-                if let Some(d) = self.lock().remove(&id.to_string()) {
+                if let Some(d) = self.lock().remove(&Entity::Group(id)) {
                     for topic in d.messages.keys() {
                         self.clear(topic);
                     }
@@ -258,13 +259,13 @@ impl<C: DeviceIo> HomeAssistant<C> {
                 ..
             } => self.on_renamed(&Entity::Group(id), homeassistant_rename),
             ControllerEvent::ScenesChanged(owner) => self.on_scenes_changed(match owner {
-                SceneOwner::Device(ieee) => Entity::Device(ieee),
-                SceneOwner::Group(id) => Entity::Group(id),
+                EntityId::Device(ieee) => Entity::Device(ieee),
+                EntityId::Group(id) => Entity::Group(id),
             }),
             // members or options changed: unchanged configs are not republished
             ControllerEvent::GroupsChanged => self.discover_groups(),
             ControllerEvent::StateChanged { ieee, state } => {
-                self.on_publish_entity_state(&ieee, &state);
+                self.on_publish_entity_state(ieee, &state);
             }
             ControllerEvent::DeviceJoined { ieee }
             | ControllerEvent::DeviceAnnounced { ieee, .. }
@@ -274,17 +275,11 @@ impl<C: DeviceIo> HomeAssistant<C> {
                 status: InterviewStatus::Successful,
             } => {
                 let entity = Entity::Device(ieee);
-                let discovered = self
-                    .lock()
-                    .get(&self.id(&entity))
-                    .is_some_and(|d| d.discovered);
+                let discovered = self.lock().get(&entity).is_some_and(|d| d.discovered);
                 if !discovered {
                     self.discover(&entity, true);
                     // the groups it is a member of may get entities now
-                    let now = self
-                        .lock()
-                        .get(&self.id(&entity))
-                        .is_some_and(|d| d.discovered);
+                    let now = self.lock().get(&entity).is_some_and(|d| d.discovered);
                     if now {
                         self.discover_groups();
                     }
@@ -310,7 +305,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
         );
         let topics: Vec<String> = {
             let mut all = self.lock();
-            let Some(d) = all.get_mut(&self.id(&entity)) else {
+            let Some(d) = all.get_mut(&entity) else {
                 return;
             };
             let topics: Vec<String> = d

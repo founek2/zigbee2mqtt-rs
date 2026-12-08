@@ -382,7 +382,7 @@ fn send_request(shape: Shape, key: &str, value: &Json, meta: &Meta) -> anyhow::R
     };
     let offset = local_utc_offset_secs();
     meta.store
-        .with::<Reads, _>(&meta.device.ieee_addr, STORE, |r| {
+        .with::<Reads, _>(meta.device.ieee_addr, STORE, |r| {
             r.requests.insert(
                 sub,
                 Request {
@@ -420,7 +420,7 @@ pub fn read_swvzf_record(has_flow_meter: bool, dual_channel: bool) -> Extend {
                 return None;
             };
             meta.store
-                .with::<Reads, _>(&meta.device.ieee_addr, STORE, |r| on_answer(shape, r, body))
+                .with::<Reads, _>(meta.device.ieee_addr, STORE, |r| on_answer(shape, r, body))
         }),
     );
     Extend {

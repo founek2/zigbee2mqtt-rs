@@ -17,13 +17,14 @@ use crate::config::DeviceSettings;
 use crate::database::{Change, DeviceRecord, SceneInfo};
 use crate::devices::{Action, Definition, Payload};
 use crate::herdsman::{Controller, GroupInfo};
+use crate::types::Ieee;
 
 /// What the services need from the controller.
 pub trait DeviceIo: Clone + Send + Sync + 'static {
-    fn device(&self, ieee: &str) -> Option<DeviceRecord>;
+    fn device(&self, ieee: Ieee) -> Option<DeviceRecord>;
     fn devices(&self) -> Vec<DeviceRecord>;
-    fn friendly_name(&self, ieee: &str) -> String;
-    fn device_settings(&self, ieee: &str) -> DeviceSettings;
+    fn friendly_name(&self, ieee: Ieee) -> String;
+    fn device_settings(&self, ieee: Ieee) -> DeviceSettings;
     fn definition_for(&self, dev: &DeviceRecord) -> Option<Arc<Definition>>;
     /// Configured groups with their members.
     fn groups(&self) -> Vec<GroupInfo>;
@@ -34,23 +35,23 @@ pub trait DeviceIo: Clone + Send + Sync + 'static {
     /// Merges `update` into the group state and publishes it.
     fn publish_group_state(&self, id: u16, update: Payload);
     /// Cached state of a device.
-    fn state(&self, ieee: &str) -> Payload;
+    fn state(&self, ieee: Ieee) -> Payload;
     /// Merges `update` into the device state and publishes it.
-    fn publish_state(&self, ieee: &str, update: Payload);
+    fn publish_state(&self, ieee: Ieee, update: Payload);
     /// Changes the state of every device in place, without publishing it.
     fn edit_states(&self, f: impl FnMut(&mut Payload));
     /// Changes the state of one device in place, without publishing it.
-    fn edit_state(&self, ieee: &str, f: impl FnOnce(&mut Payload));
+    fn edit_state(&self, ieee: Ieee, f: impl FnOnce(&mut Payload));
     /// Changes a device in the database, written as soon as `change` asks for.
     fn update_device<R>(
         &self,
-        ieee: &str,
+        ieee: Ieee,
         change: Change,
         f: impl FnOnce(&mut DeviceRecord) -> R,
     ) -> Option<R>;
     /// `convertGet` of the converter handling `key`.
-    fn get_actions(&self, ieee: &str, key: &str) -> Result<Vec<Action>>;
-    fn execute(&self, ieee: &str, action: &Action) -> impl Future<Output = Result<()>> + Send;
+    fn get_actions(&self, ieee: Ieee, key: &str) -> Result<Vec<Action>>;
+    fn execute(&self, ieee: Ieee, action: &Action) -> impl Future<Output = Result<()>> + Send;
     /// A cluster specific server -> client command, see [`Controller::send_zcl_response`].
     fn send_zcl_response(
         &self,
@@ -70,11 +71,11 @@ pub trait DeviceIo: Clone + Send + Sync + 'static {
         tsn: u8,
     ) -> impl Future<Output = Result<()>> + Send;
     /// zigbee2mqtt `eventBus.emitReconfigure`, see [`Controller::reconfigure`].
-    fn reconfigure(&self, ieee: &str);
+    fn reconfigure(&self, ieee: Ieee);
 }
 
 impl DeviceIo for Arc<Controller> {
-    fn device(&self, ieee: &str) -> Option<DeviceRecord> {
+    fn device(&self, ieee: Ieee) -> Option<DeviceRecord> {
         Controller::device(self, ieee)
     }
 
@@ -82,11 +83,11 @@ impl DeviceIo for Arc<Controller> {
         Controller::devices(self)
     }
 
-    fn friendly_name(&self, ieee: &str) -> String {
+    fn friendly_name(&self, ieee: Ieee) -> String {
         Controller::friendly_name(self, ieee)
     }
 
-    fn device_settings(&self, ieee: &str) -> DeviceSettings {
+    fn device_settings(&self, ieee: Ieee) -> DeviceSettings {
         Controller::device_settings(self, ieee)
     }
 
@@ -110,11 +111,11 @@ impl DeviceIo for Arc<Controller> {
         Controller::publish_group_state(self, id, update);
     }
 
-    fn state(&self, ieee: &str) -> Payload {
+    fn state(&self, ieee: Ieee) -> Payload {
         Controller::state(self, ieee)
     }
 
-    fn publish_state(&self, ieee: &str, update: Payload) {
+    fn publish_state(&self, ieee: Ieee, update: Payload) {
         Controller::publish_state(self, ieee, update);
     }
 
@@ -122,24 +123,24 @@ impl DeviceIo for Arc<Controller> {
         Controller::edit_states(self, f);
     }
 
-    fn edit_state(&self, ieee: &str, f: impl FnOnce(&mut Payload)) {
+    fn edit_state(&self, ieee: Ieee, f: impl FnOnce(&mut Payload)) {
         Controller::edit_state(self, ieee, f);
     }
 
     fn update_device<R>(
         &self,
-        ieee: &str,
+        ieee: Ieee,
         change: Change,
         f: impl FnOnce(&mut DeviceRecord) -> R,
     ) -> Option<R> {
         Controller::update_device(self, ieee, change, f)
     }
 
-    fn get_actions(&self, ieee: &str, key: &str) -> Result<Vec<Action>> {
+    fn get_actions(&self, ieee: Ieee, key: &str) -> Result<Vec<Action>> {
         Controller::get_actions(self, ieee, key)
     }
 
-    fn execute(&self, ieee: &str, action: &Action) -> impl Future<Output = Result<()>> + Send {
+    fn execute(&self, ieee: Ieee, action: &Action) -> impl Future<Output = Result<()>> + Send {
         Controller::execute(self, ieee, action)
     }
 
@@ -166,7 +167,7 @@ impl DeviceIo for Arc<Controller> {
         Controller::send_default_response(self, nwk, endpoint, cluster, command, tsn)
     }
 
-    fn reconfigure(&self, ieee: &str) {
+    fn reconfigure(&self, ieee: Ieee) {
         Controller::reconfigure(self, ieee);
     }
 }

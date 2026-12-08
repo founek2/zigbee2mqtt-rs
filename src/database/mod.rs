@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value as Json};
 
-use crate::types::{DeviceType, Ieee, InvalidIeee};
+use crate::types::{DeviceType, Ieee};
 
 mod scenes;
 mod store;
@@ -53,7 +53,7 @@ pub struct BindRecord {
 pub enum BindTarget {
     Endpoint {
         #[serde(rename = "deviceIeeeAddress")]
-        ieee: String,
+        ieee: Ieee,
         #[serde(rename = "endpointID")]
         endpoint: u8,
     },
@@ -111,6 +111,25 @@ fn known_records<'de, D: serde::Deserializer<'de>, T: serde::de::DeserializeOwne
         .collect())
 }
 
+/// `endpoints`: the JSON object's keys are endpoint IDs. (A map with integer keys can't be
+/// deserialized directly in a struct with `#[serde(flatten)]`.) Keys that aren't an endpoint
+/// ID are dropped (logged).
+fn endpoint_map<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<BTreeMap<u8, EndpointRecord>, D::Error> {
+    let entries = BTreeMap::<String, EndpointRecord>::deserialize(d)?;
+    Ok(entries
+        .into_iter()
+        .filter_map(|(key, ep)| match key.parse() {
+            Ok(id) => Some((id, ep)),
+            Err(_) => {
+                tracing::warn!("Ignoring database endpoint '{key}'");
+                None
+            }
+        })
+        .collect())
+}
+
 impl EndpointRecord {
     pub fn cached_attribute(&self, cluster: &str, attribute: &str) -> Option<&Json> {
         self.clusters
@@ -161,7 +180,7 @@ pub struct DeviceRecord {
     pub id: u64,
     #[serde(rename = "type")]
     pub device_type: DeviceType,
-    pub ieee_addr: String,
+    pub ieee_addr: Ieee,
     pub nwk_addr: u16,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub manuf_id: Option<u16>,
@@ -173,8 +192,9 @@ pub struct DeviceRecord {
     pub model_id: Option<String>,
     #[serde(default)]
     pub ep_list: Vec<u8>,
-    #[serde(default)]
-    pub endpoints: BTreeMap<String, EndpointRecord>,
+    /// Keyed by endpoint ID, written in ascending order like Node writes integer keys.
+    #[serde(default, deserialize_with = "endpoint_map")]
+    pub endpoints: BTreeMap<u8, EndpointRecord>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub app_version: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -234,16 +254,14 @@ impl DeviceRecord {
     }
 
     pub fn endpoint(&self, id: u8) -> Option<&EndpointRecord> {
-        self.endpoints.get(&id.to_string())
+        self.endpoints.get(&id)
     }
 
     pub fn endpoint_mut(&mut self, id: u8) -> &mut EndpointRecord {
-        self.endpoints
-            .entry(id.to_string())
-            .or_insert_with(|| EndpointRecord {
-                ep_id: id,
-                ..Default::default()
-            })
+        self.endpoints.entry(id).or_insert_with(|| EndpointRecord {
+            ep_id: id,
+            ..Default::default()
+        })
     }
 
     pub fn is_coordinator(&self) -> bool {
@@ -311,17 +329,13 @@ impl DeviceRecord {
             .find(|e| e.in_cluster_list.contains(&cluster))
             .map(|e| e.ep_id)
     }
-
-    pub fn ieee(&self) -> Result<Ieee, InvalidIeee> {
-        self.ieee_addr.parse()
-    }
 }
 
 /// A member of a group: an endpoint of a device.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct GroupMember {
-    pub device_ieee_addr: String,
+    pub device_ieee_addr: Ieee,
     #[serde(rename = "endpointID")]
     pub endpoint_id: u8,
 }
@@ -335,7 +349,7 @@ pub struct GroupRecord {
     pub kind: GroupKind,
     #[serde(rename = "groupID")]
     pub group_id: u16,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "known_records")]
     pub members: Vec<GroupMember>,
     #[serde(default)]
     pub meta: Map<String, Json>,
@@ -414,6 +428,30 @@ mod tests {
         let back: Json = serde_json::to_value(&d).unwrap();
         let orig: Json = serde_json::from_str(LINE).unwrap();
         assert_eq!(back, orig);
+    }
+
+    /// `JSON.stringify` writes integer-like keys in ascending numeric order (herdsman's
+    /// `endpoints` object), not in string order.
+    #[test]
+    fn endpoints_are_written_in_node_order() {
+        let endpoints =
+            r#""endpoints":{"1":{"epId":1},"2":{"epId":2},"10":{"epId":10},"242":{"epId":242}}"#;
+        let line = format!(
+            r#"{{"id":3,"type":"Router","ieeeAddr":"0x00124b0012345679","nwkAddr":1,{endpoints}}}"#
+        );
+        let d: DeviceRecord = serde_json::from_str(&line).unwrap();
+        assert_eq!(
+            d.endpoints.keys().copied().collect::<Vec<_>>(),
+            [1, 2, 10, 242]
+        );
+        let order = |text: &str| ["\"1\"", "\"2\"", "\"10\"", "\"242\""].map(|k| text.find(k));
+        let text = serde_json::to_string(&d).unwrap();
+        assert!(order(&text).is_sorted(), "{text}");
+
+        let bad = line.replace(r#""242":"#, r#""x":"#);
+        let d: DeviceRecord = serde_json::from_str(&bad).unwrap();
+        assert_eq!(d.endpoints.len(), 3, "the odd key is dropped");
+        assert!(serde_json::from_str::<DeviceRecord>(&line.replace("0x00124b", "plug")).is_err());
     }
 
     #[test]

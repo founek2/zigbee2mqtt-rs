@@ -185,6 +185,33 @@ at most every 5 minutes; a join is written within seconds.
 
 ### Step 2: identity types
 
+**Status: done** (branch `feature/modularity`). How it differs from the sub-steps below:
+
+* `Ieee` keeps its public `u64` field: every `u64` is a valid address, so a private field
+  protects no invariant, and the codecs build addresses from wire bytes.
+* `Nwk`, `GroupId` and `EndpointId` are not added. Those values are integers already, not
+  strings (about 280 sites, 60 of them in `devices/`), so the newtypes would buy type safety
+  but no allocations or string compares. They can follow later.
+* `TimerOwner` became `types::EntityId { Device(Ieee), Group(u16) }`. It is one type for
+  everything that belongs to a device or a group: timer owners, `state-v2.json` keys (a group's
+  key is its ID, as in zigbee2mqtt's `state.json`) and the owner in `ScenesChanged` (it replaces
+  `SceneOwner`).
+* Home Assistant's discovery bookkeeping is keyed by its `Entity` (bridge, device, group)
+  instead of a string ID.
+* The text boundary: `configuration.yaml` keys, `passlist` and `blocklist` stay strings and are
+  compared as strings, like zigbee2mqtt (`settings.getDevice`, `acceptJoiningDeviceHandler`).
+  `Config::resolve` and `Controller::resolve_device` use `Ieee::parse_exact`.
+* Malformed entries: a group member or binding with an invalid IEEE address is dropped and
+  logged (`known_records`). So is an endpoint key that isn't a number. A device line with an
+  invalid `ieeeAddr` fails the load, as before. A device that is in the file twice keeps its
+  last line, as in herdsman. `state-v2.json` keys that are neither a group ID nor an address
+  written as herdsman writes it are dropped and logged.
+* The network address index follows herdsman's `nwkToIeeeCache`: the device that last took an
+  address is found by it. A changed address forgets the old one, whoever holds it.
+* Found on the way, not changed: herdsman's `clearAllBindings` clears all bindings of the device
+  in its database only for the "all" EUI-64 or the device's own address. `Controller::clear_binds`
+  removes the bindings to the listed targets instead.
+
 **Problem:** 163 functions take `ieee: &str`, and events carry `String`s. Endpoints are keyed by
 `"1"`, and timers by a `"group/{id}"` owner string.
 

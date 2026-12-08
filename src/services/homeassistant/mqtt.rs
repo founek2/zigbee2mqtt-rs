@@ -8,6 +8,7 @@ use super::{Entity, HomeAssistant, hash};
 use crate::devices::Fields;
 use crate::js;
 use crate::services::DeviceIo;
+use crate::types::Ieee;
 
 impl<C: DeviceIo> HomeAssistant<C> {
     /// `onMQTTMessage`: retained discovery configs (at startup) and Home Assistant's status.
@@ -25,8 +26,8 @@ impl<C: DeviceIo> HomeAssistant<C> {
                         1,
                     );
                     for ieee in this.device_ids() {
-                        if !this.io.state(&ieee).is_empty() {
-                            this.io.publish_state(&ieee, Map::new());
+                        if !this.io.state(ieee).is_empty() {
+                            this.io.publish_state(ieee, Map::new());
                         }
                     }
                     for id in this.group_ids() {
@@ -72,11 +73,11 @@ impl<C: DeviceIo> HomeAssistant<C> {
             Some((_, rest)) => rest.split('_').next().unwrap_or(rest),
             None => id,
         };
-        let entity = if id == self.bridge.ieee {
+        let ieee = Ieee::parse_exact(id);
+        let entity = if ieee == Some(self.bridge.ieee) {
             Some(Entity::Bridge)
         } else {
-            self.io
-                .device(id)
+            ieee.and_then(|ieee| self.io.device(ieee))
                 .filter(|d| !d.is_coordinator())
                 .map(|d| Entity::Device(d.ieee_addr))
                 .or_else(|| {
@@ -88,7 +89,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
             None => true,
             Some(Entity::Device(ieee)) => self
                 .io
-                .device(ieee)
+                .device(*ieee)
                 .is_none_or(|d| self.io.definition_for(&d).is_none()),
             Some(Entity::Bridge | Entity::Group(_)) => false,
         };
@@ -99,7 +100,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
             let trigger_topic = format!("{}/{}/{key}", self.options.base_topic, self.name(entity));
             if message.get_str("topic") == Some(trigger_topic.as_str()) {
                 self.lock()
-                    .entry(self.id(entity))
+                    .entry(*entity)
                     .or_default()
                     .triggers
                     .insert(object_id.to_string());
@@ -108,7 +109,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
         if let Some(entity) = &entity {
             let known = self
                 .lock()
-                .get(&self.id(entity))
+                .get(entity)
                 .is_some_and(|d| d.messages.contains_key(relative));
             if !clear && !is_automation && !known {
                 clear = true;
@@ -127,7 +128,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
             self.clear(relative);
         } else if let Some(entity) = entity {
             self.lock()
-                .entry(self.id(&entity))
+                .entry(entity)
                 .or_default()
                 .messages
                 .insert(relative.to_string(), (hash(&message.to_string()), true));

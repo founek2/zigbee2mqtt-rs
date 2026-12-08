@@ -8,6 +8,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value as Json, json};
 use zigbee2mqtt_rs_derive::EnvOverride;
 
+use crate::types::Ieee;
+
 #[derive(Debug, Clone, Deserialize, EnvOverride)]
 #[serde(default)]
 pub struct MqttSettings {
@@ -269,10 +271,12 @@ impl DeviceSettings {
 
 impl Settings {
     /// zigbee2mqtt `acceptJoiningDeviceHandler`: whether the device may join. A passlist
-    /// admits only its devices, else the blocklist keeps its devices out.
-    pub fn accepts_joining(&self, ieee: &str) -> bool {
+    /// admits only its devices, else the blocklist keeps its devices out (entries are compared
+    /// as strings).
+    pub fn accepts_joining(&self, ieee: Ieee) -> bool {
+        let ieee = ieee.to_string();
         if !self.passlist.is_empty() {
-            let on = self.passlist.iter().any(|i| i == ieee);
+            let on = self.passlist.contains(&ieee);
             if on {
                 tracing::info!("Accepting joining device which is on passlist '{ieee}'");
             } else {
@@ -281,7 +285,7 @@ impl Settings {
             return on;
         }
         if !self.blocklist.is_empty() {
-            if self.blocklist.iter().any(|i| i == ieee) {
+            if self.blocklist.contains(&ieee) {
                 tracing::info!("Rejecting joining device which is on blocklist '{ieee}'");
                 return false;
             }

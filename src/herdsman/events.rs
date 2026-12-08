@@ -10,6 +10,7 @@ use parking_lot::Mutex;
 use tokio::sync::mpsc;
 
 use crate::devices::Payload;
+use crate::types::{EntityId, Ieee};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InterviewStatus {
@@ -35,50 +36,50 @@ pub enum ControllerEvent {
     InfoChanged,
     /// The cached state of a device changed; `state` is the full merged state.
     StateChanged {
-        ieee: String,
+        ieee: Ieee,
         state: Payload,
     },
     /// A device sent something (its last seen time changed).
     DeviceSeen {
-        ieee: String,
+        ieee: Ieee,
     },
     DeviceJoined {
-        ieee: String,
+        ieee: Ieee,
     },
     /// A device announce; `joined` when it is also the device's first appearance.
     DeviceAnnounced {
-        ieee: String,
+        ieee: Ieee,
         joined: bool,
     },
     /// The device left the network on its own.
     DeviceLeft {
-        ieee: String,
+        ieee: Ieee,
         friendly_name: String,
     },
     /// The device was removed on request.
     DeviceRemoved {
-        ieee: String,
+        ieee: Ieee,
         friendly_name: String,
     },
     DeviceRenamed {
-        ieee: String,
+        ieee: Ieee,
         from: String,
         /// Home Assistant should rename the entity ids too (`homeassistant_rename`).
         homeassistant_rename: bool,
     },
     Interview {
-        ieee: String,
+        ieee: Ieee,
         status: InterviewStatus,
     },
     OtaCommand {
-        ieee: String,
+        ieee: Ieee,
         frame: OtaFrame,
     },
     /// A group was added, removed, renamed or its members / options changed.
     GroupsChanged,
     /// The stored scenes of a device or of a group's members changed (zigbee2mqtt
     /// `scenesChanged`).
-    ScenesChanged(SceneOwner),
+    ScenesChanged(EntityId),
     /// The cached state of a group changed; `state` is the full merged state.
     GroupStateChanged {
         id: u16,
@@ -99,13 +100,6 @@ pub enum ControllerEvent {
     AdapterDisconnected {
         reason: String,
     },
-}
-
-/// Whose scenes changed.
-#[derive(Debug, Clone, PartialEq)]
-pub enum SceneOwner {
-    Device(String),
-    Group(u16),
 }
 
 #[derive(Default)]
@@ -137,13 +131,11 @@ mod tests {
         let hub = EventHub::default();
         let (mut a, mut b) = (hub.subscribe(), hub.subscribe());
         hub.emit(ControllerEvent::DevicesChanged);
-        hub.emit(ControllerEvent::DeviceSeen {
-            ieee: "0x01".into(),
-        });
+        hub.emit(ControllerEvent::DeviceSeen { ieee: Ieee(1) });
         for rx in [&mut a, &mut b] {
             assert!(matches!(rx.try_recv(), Ok(ControllerEvent::DevicesChanged)));
             assert!(
-                matches!(rx.try_recv(), Ok(ControllerEvent::DeviceSeen { ieee }) if ieee == "0x01")
+                matches!(rx.try_recv(), Ok(ControllerEvent::DeviceSeen { ieee }) if ieee == Ieee(1))
             );
         }
         drop(a);

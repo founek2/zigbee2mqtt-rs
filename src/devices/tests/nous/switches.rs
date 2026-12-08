@@ -12,7 +12,9 @@ fn find(
     model: &str,
 ) -> (Arc<Definition>, DeviceRecord) {
     let dev = DeviceRecord {
-        ieee_addr: format!("0x00124b00000{:05x}", model.len() * 31 + manufacturer.len()),
+        ieee_addr: crate::types::Ieee(
+            0x0012_4b00_0000_0000 + (model.len() * 31 + manufacturer.len()) as u64,
+        ),
         ..tuya_device(model_id, manufacturer)
     };
     let def = reg.find_device(&dev).expect(model);

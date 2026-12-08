@@ -5,6 +5,11 @@ fn settings(yaml: &str) -> Settings {
     serde_yaml::from_str(yaml).unwrap()
 }
 
+/// The `n`th test device.
+fn ieee(n: u64) -> Ieee {
+    Ieee(0x0012_4b00_0000_0000 + n)
+}
+
 fn config(name: &str, yaml: &str) -> Config {
     let dir = std::env::temp_dir().join(format!("z2m-rs-config-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
@@ -43,7 +48,10 @@ fn apply_options_merges_and_saves() {
 
 #[test]
 fn groups() {
-    let mut c = config("groups", "devices:\n  '0x01':\n    friendly_name: lamp\n");
+    let mut c = config(
+        "groups",
+        "devices:\n  '0x00124b0000000001':\n    friendly_name: lamp\n",
+    );
     assert_eq!(c.add_group("living", None).unwrap(), 1);
     assert_eq!(c.add_group("kitchen", Some(5)).unwrap(), 5);
     assert_eq!(c.add_group("hall", None).unwrap(), 2);
@@ -55,7 +63,7 @@ fn groups() {
     assert_eq!(c.resolve_group("5"), Some(5));
     c.rename_group(5, "cooking").unwrap();
     assert_eq!(c.group_name(5), "cooking");
-    assert!(c.rename_device("0x01", "living").is_err(), "group name");
+    assert!(c.rename_device(ieee(1), "living").is_err(), "group name");
     c.set_group_options(1, json!({"optimistic": false}).as_object().unwrap())
         .unwrap();
     assert!(!c.group(1).optimistic());
@@ -117,24 +125,30 @@ fn frontend_settings_bool_or_object() {
 #[test]
 fn joining_follows_passlist_then_blocklist() {
     let open = settings("{}");
-    assert!(open.accepts_joining("0x01"));
-    let blocked = settings("blocklist: ['0x01']");
-    assert!(!blocked.accepts_joining("0x01"));
-    assert!(blocked.accepts_joining("0x02"));
-    let passed = settings("passlist: ['0x02']\nblocklist: ['0x02']");
-    assert!(passed.accepts_joining("0x02"));
-    assert!(!passed.accepts_joining("0x01"));
+    assert!(open.accepts_joining(ieee(1)));
+    let blocked = settings("blocklist: ['0x00124b0000000001']");
+    assert!(!blocked.accepts_joining(ieee(1)));
+    assert!(blocked.accepts_joining(ieee(2)));
+    let passed = settings("passlist: ['0x00124b0000000002']\nblocklist: ['0x00124b0000000002']");
+    assert!(passed.accepts_joining(ieee(2)));
+    assert!(!passed.accepts_joining(ieee(1)));
+    // compared as strings, like zigbee2mqtt
+    let upper = settings("blocklist: ['0x00124B0000000001']");
+    assert!(upper.accepts_joining(ieee(1)));
 }
 
 /// zigbee2mqtt `settings.blockDevice`: the device is appended to `blocklist`, which is saved.
 #[test]
 fn block_device_appends_to_blocklist() {
-    let mut c = config("block", "blocklist:\n  - '0x01'\n");
-    c.block_device("0x02").unwrap();
-    assert_eq!(c.settings.blocklist, ["0x01", "0x02"]);
+    let mut c = config("block", "blocklist:\n  - '0x00124b0000000001'\n");
+    c.block_device(ieee(2)).unwrap();
+    assert_eq!(
+        c.settings.blocklist,
+        ["0x00124b0000000001", "0x00124b0000000002"]
+    );
     let mut c = config("block-new", "{}\n");
-    c.block_device("0x03").unwrap();
-    assert_eq!(c.settings.blocklist, ["0x03"]);
+    c.block_device(ieee(3)).unwrap();
+    assert_eq!(c.settings.blocklist, ["0x00124b0000000003"]);
 }
 
 /// `map_options.graphviz.colors`: zigbee2mqtt's defaults, overridden color by color.
@@ -304,14 +318,14 @@ fn device_options_are_defaults_of_every_device() {
     let c = config(
         "device-options",
         "device_options:\n  retain: true\n  debounce: 1\n  qos: 1\n  friendly_name: x\n\
-         devices:\n  '0x01':\n    friendly_name: lamp\n    qos: 2\n    retain: false\n",
+         devices:\n  '0x00124b0000000001':\n    friendly_name: lamp\n    qos: 2\n    retain: false\n",
     );
-    let lamp = c.device("0x01");
+    let lamp = c.device(ieee(1));
     assert_eq!(lamp.friendly_name.as_deref(), Some("lamp"));
     assert_eq!(lamp.retain, Some(false), "the device's own option wins");
     assert_eq!(lamp.options["qos"], json!(2));
     assert_eq!(lamp.options["debounce"], json!(1));
-    let other = c.device("0x02");
+    let other = c.device(ieee(2));
     assert_eq!(other.retain, Some(true));
     assert_eq!(
         other.friendly_name, None,
@@ -365,10 +379,10 @@ fn bridge_info_reports_the_settings_in_effect() {
 /// `retention` from `device_options`.
 #[test]
 fn retention_requires_mqtt_5() {
-    let devices = "devices:\n  '0x01':\n    friendly_name: lamp\n";
+    let devices = "devices:\n  '0x00124b0000000001':\n    friendly_name: lamp\n";
     let yaml = format!("{devices}device_options:\n  retention: 60\n");
     let c = config("retention4", &yaml);
-    assert_eq!(c.device("0x01").delivery().expiry, Some(60));
+    assert_eq!(c.device(ieee(1)).delivery().expiry, Some(60));
     assert_eq!(
         c.check_mqtt_retention().unwrap_err().to_string(),
         "MQTT retention requires protocol version 5"
@@ -386,18 +400,18 @@ fn retention_requires_mqtt_5() {
 /// "qos", 0)`); `qos` from `device_options` too, a value outside 0..=2 is ignored.
 #[test]
 fn delivery_of_entity_states() {
-    let yaml = "device_options:\n  qos: 1\ndevices:\n  '0x01':\n    retain: true\n    qos: 2\n  \
-                '0x02':\n    retention: 60\n  '0x03':\n    qos: 7\n";
+    let yaml = "device_options:\n  qos: 1\ndevices:\n  '0x00124b0000000001':\n    retain: true\n    qos: 2\n  \
+                '0x00124b0000000002':\n    retention: 60\n  '0x00124b0000000003':\n    qos: 7\n";
     let c = config("delivery", yaml);
-    let d = |ieee: &str| c.device(ieee).delivery();
+    let d = |n| c.device(ieee(n)).delivery();
     let expected = |retain, qos, expiry| Delivery {
         retain,
         qos,
         expiry,
     };
-    assert_eq!(d("0x01"), expected(true, 2, None));
-    assert_eq!(d("0x02"), expected(false, 1, Some(60)));
-    assert_eq!(d("0x03"), expected(false, 0, None));
+    assert_eq!(d(1), expected(true, 2, None));
+    assert_eq!(d(2), expected(false, 1, Some(60)));
+    assert_eq!(d(3), expected(false, 0, None));
     assert_eq!(c.group(5).delivery(), Delivery::default());
 }
 

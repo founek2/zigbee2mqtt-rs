@@ -6,12 +6,13 @@ use serde_json::Value as Json;
 
 use super::Bridge;
 use crate::database::DeviceRecord;
+use crate::types::Ieee;
 
 /// What a `<name>/set` topic addresses.
 pub(super) enum Entity<'a> {
     /// A device, with the endpoint named after the device name (`<name>/<endpoint>`).
     Device {
-        ieee: String,
+        ieee: Ieee,
         endpoint: Option<&'a str>,
     },
     Group(u16),
@@ -19,7 +20,7 @@ pub(super) enum Entity<'a> {
 
 /// A device a request names, with the endpoint it addresses.
 pub(super) struct DeviceRef {
-    pub ieee: String,
+    pub ieee: Ieee,
     pub record: DeviceRecord,
     /// The friendly name ("Coordinator" for the coordinator).
     pub name: String,
@@ -44,7 +45,7 @@ impl Bridge {
     pub(super) fn resolve_device_endpoint<'a>(
         &self,
         name: &'a str,
-    ) -> Result<(String, Option<&'a str>)> {
+    ) -> Result<(Ieee, Option<&'a str>)> {
         let c = &self.controller;
         match c.resolve_device(name) {
             Ok(ieee) => Ok((ieee, None)),
@@ -62,7 +63,7 @@ impl Bridge {
     pub(super) fn device_record(&self, name: &str) -> Result<DeviceRecord> {
         let ieee = self.controller.resolve_device(name)?;
         self.controller
-            .device(&ieee)
+            .device(ieee)
             .ok_or_else(|| anyhow!("Device '{name}' does not exist"))
     }
 
@@ -73,7 +74,7 @@ impl Bridge {
         let c = &self.controller;
         let (ieee, named) = self.resolve_device_endpoint(name)?;
         let record = c
-            .device(&ieee)
+            .device(ieee)
             .ok_or_else(|| anyhow!("Device '{name}' does not exist"))?;
         let display = c.display_name(&record);
         let key = endpoint

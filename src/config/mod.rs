@@ -10,6 +10,7 @@ use anyhow::{Context, Result, bail};
 use serde_json::{Map, Value as Json};
 use tokio::sync::Notify;
 
+use crate::types::Ieee;
 use crate::util::FileWrite;
 
 mod env;
@@ -152,12 +153,13 @@ impl Config {
         entry.as_mapping_mut().expect("just ensured")
     }
 
-    pub fn friendly_name(&self, ieee: &str) -> String {
+    pub fn friendly_name(&self, ieee: Ieee) -> String {
+        let key = ieee.to_string();
         self.settings
             .devices
-            .get(ieee)
+            .get(&key)
             .and_then(|d| d.friendly_name.clone())
-            .unwrap_or_else(|| ieee.to_string())
+            .unwrap_or(key)
     }
 
     /// zigbee2mqtt `settings.validate`: a device's `retention` (MQTT message expiry) needs
@@ -166,38 +168,51 @@ impl Config {
         if self.settings.mqtt.version == Some(5) {
             return Ok(());
         }
-        let retention = |ieee: &String| self.device(ieee).delivery().expiry.is_some_and(|r| r != 0);
-        if self.settings.devices.keys().any(retention) {
+        let retention = |d: &DeviceSettings| {
+            d.clone()
+                .with_defaults(&self.settings.device_options)
+                .delivery()
+                .expiry
+                .is_some_and(|r| r != 0)
+        };
+        if self.settings.devices.values().any(retention) {
             bail!("MQTT retention requires protocol version 5");
         }
         Ok(())
     }
 
-    pub fn device(&self, ieee: &str) -> DeviceSettings {
-        let device = self.settings.devices.get(ieee).cloned().unwrap_or_default();
+    pub fn device(&self, ieee: Ieee) -> DeviceSettings {
+        let device = self
+            .settings
+            .devices
+            .get(&ieee.to_string())
+            .cloned()
+            .unwrap_or_default();
         device.with_defaults(&self.settings.device_options)
     }
 
-    /// Resolves a friendly name or IEEE address to an IEEE address of a configured device.
-    pub fn resolve(&self, id: &str) -> Option<String> {
+    /// Resolves a friendly name or IEEE address to the IEEE address of a configured device
+    /// (zigbee2mqtt `settings.getDevice`: names are compared as strings).
+    pub fn resolve(&self, id: &str) -> Option<Ieee> {
         if self.settings.devices.contains_key(id) {
-            return Some(id.to_string());
+            return Ieee::parse_exact(id);
         }
         self.settings
             .devices
             .iter()
             .find(|(_, d)| d.friendly_name.as_deref() == Some(id))
-            .map(|(ieee, _)| ieee.clone())
+            .and_then(|(ieee, _)| Ieee::parse_exact(ieee))
     }
 
-    pub fn ensure_device(&mut self, ieee: &str) -> Result<()> {
-        if self.settings.devices.contains_key(ieee) {
+    pub fn ensure_device(&mut self, ieee: Ieee) -> Result<()> {
+        let key = ieee.to_string();
+        if self.settings.devices.contains_key(&key) {
             return Ok(());
         }
         let devices = self.section("devices");
         let mut entry = serde_yaml::Mapping::new();
-        entry.insert("friendly_name".into(), ieee.into());
-        devices.insert(ieee.into(), serde_yaml::Value::Mapping(entry));
+        entry.insert("friendly_name".into(), key.as_str().into());
+        devices.insert(key.into(), serde_yaml::Value::Mapping(entry));
         self.changed()
     }
 
@@ -214,13 +229,14 @@ impl Config {
                 .any(|(id, g)| id != except && g.friendly_name.as_deref() == Some(name))
     }
 
-    pub fn rename_device(&mut self, ieee: &str, to: &str) -> Result<()> {
-        if self.name_in_use(to, ieee) {
+    pub fn rename_device(&mut self, ieee: Ieee, to: &str) -> Result<()> {
+        let key = ieee.to_string();
+        if self.name_in_use(to, &key) {
             bail!("friendly_name '{to}' is already in use");
         }
         let devices = self.section("devices");
         let entry = devices
-            .entry(ieee.into())
+            .entry(key.into())
             .or_insert_with(|| serde_yaml::Value::Mapping(Default::default()));
         if let Some(m) = entry.as_mapping_mut() {
             m.insert("friendly_name".into(), to.into());
@@ -228,10 +244,10 @@ impl Config {
         self.changed()
     }
 
-    pub fn set_device_options(&mut self, ieee: &str, options: &Map<String, Json>) -> Result<()> {
+    pub fn set_device_options(&mut self, ieee: Ieee, options: &Map<String, Json>) -> Result<()> {
         let devices = self.section("devices");
         let entry = devices
-            .entry(ieee.into())
+            .entry(ieee.to_string().into())
             .or_insert_with(|| serde_yaml::Value::Mapping(Default::default()));
         if let Some(m) = entry.as_mapping_mut() {
             for (k, v) in options {
@@ -325,13 +341,13 @@ impl Config {
         self.changed()
     }
 
-    pub fn remove_device(&mut self, ieee: &str) -> Result<()> {
-        self.section("devices").remove(ieee);
+    pub fn remove_device(&mut self, ieee: Ieee) -> Result<()> {
+        self.section("devices").remove(ieee.to_string());
         self.changed()
     }
 
     /// zigbee2mqtt `settings.blockDevice`: appends the device to `blocklist`.
-    pub fn block_device(&mut self, ieee: &str) -> Result<()> {
+    pub fn block_device(&mut self, ieee: Ieee) -> Result<()> {
         let root = self.raw.as_mapping_mut().expect("root is a mapping");
         let list = root
             .entry("blocklist".into())
@@ -340,7 +356,7 @@ impl Config {
             *list = serde_yaml::Value::Sequence(vec![]);
         }
         if let serde_yaml::Value::Sequence(items) = list {
-            items.push(ieee.into());
+            items.push(ieee.to_string().into());
         }
         self.changed()
     }

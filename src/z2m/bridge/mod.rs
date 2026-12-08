@@ -19,6 +19,7 @@ use crate::devices::PayloadExt;
 use crate::herdsman::{Controller, ControllerEvent, InterviewStatus};
 use crate::protocol::zcl;
 use crate::services::ota::Ota;
+use crate::types::Ieee;
 use coalesce::Snapshots;
 
 /// Emulated zigbee2mqtt version (the frontend uses it to enable features).
@@ -46,7 +47,7 @@ pub struct Bridge {
     outgoing: std::sync::OnceLock<mpsc::Sender<coalesce::Outgoing>>,
 }
 
-fn device_ref(friendly_name: &str, ieee: &str) -> Json {
+fn device_ref(friendly_name: &str, ieee: Ieee) -> Json {
     json!({"friendly_name": friendly_name, "ieee_address": ieee})
 }
 
@@ -105,12 +106,12 @@ impl Bridge {
             }
             ControllerEvent::InfoChanged => self.mark(Snapshots::INFO),
             ControllerEvent::StateChanged { ieee, state } => {
-                self.publish_device_state(&ieee, state);
+                self.publish_device_state(ieee, state);
             }
             ControllerEvent::DeviceJoined { ieee } => self.publish_event(
                 Snapshots::DEVICES,
                 "device_joined",
-                device_ref(&self.controller.friendly_name(&ieee), &ieee),
+                device_ref(&self.controller.friendly_name(ieee), ieee),
             ),
             ControllerEvent::DeviceAnnounced {
                 ieee,
@@ -118,21 +119,21 @@ impl Bridge {
             } => self.publish_event(
                 Snapshots::DEVICES,
                 "device_announce",
-                device_ref(&self.controller.friendly_name(&ieee), &ieee),
+                device_ref(&self.controller.friendly_name(ieee), ieee),
             ),
             ControllerEvent::DeviceLeft {
                 ieee,
                 friendly_name,
             } => {
-                self.health.lock().left(&ieee);
+                self.health.lock().left(ieee);
                 self.publish_event(
                     Snapshots::GROUPS | Snapshots::DEVICES | Snapshots::DEFINITIONS,
                     "device_leave",
-                    device_ref(&friendly_name, &ieee),
+                    device_ref(&friendly_name, ieee),
                 );
             }
             ControllerEvent::DeviceSeen { ieee } => {
-                self.health.lock().message(&ieee);
+                self.health.lock().message(ieee);
             }
             // clear the retained state of the old topic
             ControllerEvent::DeviceRemoved { friendly_name, .. } => {
@@ -143,7 +144,7 @@ impl Bridge {
                 self.bus.publish(&from, String::new(), true);
                 self.mark(Snapshots::INFO);
             }
-            ControllerEvent::Interview { ieee, status } => self.publish_interview(&ieee, status),
+            ControllerEvent::Interview { ieee, status } => self.publish_interview(ieee, status),
             ControllerEvent::GroupsChanged => self.mark(Snapshots::GROUPS),
             ControllerEvent::ScenesChanged(_) => self.mark(Snapshots::DEVICES | Snapshots::GROUPS),
             ControllerEvent::GroupStateChanged { id, state } => {
@@ -163,7 +164,7 @@ impl Bridge {
         }
     }
 
-    fn publish_interview(&self, ieee: &str, status: InterviewStatus) {
+    fn publish_interview(&self, ieee: Ieee, status: InterviewStatus) {
         let mut data = device_ref(&self.controller.friendly_name(ieee), ieee);
         data["status"] = json!(match status {
             InterviewStatus::Started => "started",
@@ -230,12 +231,11 @@ impl Bridge {
     pub fn devices_json(&self) -> Json {
         let devices: Vec<(DeviceRecord, DeviceSettings, String)> = self.controller.read(|v| {
             v.db.devices()
-                .iter()
                 .map(|d| {
                     (
                         d.clone(),
-                        v.config.device(&d.ieee_addr),
-                        v.config.friendly_name(&d.ieee_addr),
+                        v.config.device(d.ieee_addr),
+                        v.config.friendly_name(d.ieee_addr),
                     )
                 })
                 .collect()
@@ -307,7 +307,7 @@ impl Bridge {
                 if let Json::Object(rest) = rest {
                     endpoint.extend(rest);
                 }
-                (id.clone(), Json::Object(endpoint))
+                (id.to_string(), Json::Object(endpoint))
             })
             .collect();
         let state = d.interview_state();
@@ -405,7 +405,7 @@ impl Bridge {
                     )
                 })
                 .collect();
-            custom.insert(d.ieee_addr.clone(), Json::Object(clusters));
+            custom.insert(d.ieee_addr.to_string(), Json::Object(clusters));
         }
         self.bus
             .publish("bridge/definitions", definitions_payload(&custom), true);

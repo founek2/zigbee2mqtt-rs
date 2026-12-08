@@ -52,7 +52,7 @@ pub(super) fn device(model_id: &str) -> DeviceRecord {
     DeviceRecord {
         id: 2,
         device_type: DeviceType::Router,
-        ieee_addr: "0x00158d0001234567".into(),
+        ieee_addr: crate::types::Ieee(0x00158d0001234567),
         nwk_addr: 0x1234,
         model_id: Some(model_id.into()),
         ..Default::default()
@@ -183,7 +183,7 @@ pub(super) fn command_of(a: &Action) -> (&str, u8, &[u8]) {
 /// A Shelly device with its own IEEE address (the duplicate-message store is process wide).
 pub(super) fn shelly_device(model_id: &str, ieee: &str) -> DeviceRecord {
     DeviceRecord {
-        ieee_addr: ieee.into(),
+        ieee_addr: ieee.parse().unwrap(),
         manuf_name: Some("Shelly".into()),
         ..device(model_id)
     }

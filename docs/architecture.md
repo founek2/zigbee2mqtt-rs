@@ -190,7 +190,8 @@ the zigbee2mqtt groups extension. The Zigbee layer also returns zigbee2mqtt word
 result, a second API (REST, Matter bridge) would inherit zigbee2mqtt strings, and every feature
 touches the same type and the same lock.
 
-**2. Identities are strings.**
+**2. Identities are strings.** (IEEE addresses and endpoint keys are fixed by step 2 of the
+migration.)
 `types::Ieee(u64)` exists, but 163 functions take `ieee: &str` and events carry `String`s. Endpoints
 are keyed by `"1"` strings (`BTreeMap<String, EndpointRecord>`, mirroring the JSON). Settings are
 strings where zigbee2mqtt has a closed set (`last_seen: String` with `"disable"`,

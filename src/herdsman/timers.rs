@@ -1,25 +1,27 @@
-//! Pending [`crate::devices::Action::Timer`]s, per device and key.
+//! Pending [`crate::devices::Action::Timer`]s, per device or group and key.
 
 use parking_lot::{Mutex, MutexGuard};
 use std::collections::HashMap;
 
 use tokio::task::AbortHandle;
 
-/// device (IEEE address) -> key -> pending timers
+use crate::types::EntityId;
+
+/// device or group -> key -> pending timers
 #[derive(Default)]
 pub(super) struct Timers {
-    devices: Mutex<HashMap<String, HashMap<String, Vec<AbortHandle>>>>,
+    devices: Mutex<HashMap<EntityId, HashMap<String, Vec<AbortHandle>>>>,
 }
 
 impl Timers {
-    fn lock(&self) -> MutexGuard<'_, HashMap<String, HashMap<String, Vec<AbortHandle>>>> {
+    fn lock(&self) -> MutexGuard<'_, HashMap<EntityId, HashMap<String, Vec<AbortHandle>>>> {
         self.devices.lock()
     }
 
-    /// Adds a pending timer; timers of the device that already ran are forgotten.
-    pub(super) fn add(&self, ieee: &str, key: &str, handle: AbortHandle) {
+    /// Adds a pending timer; timers of the owner that already ran are forgotten.
+    pub(super) fn add(&self, owner: EntityId, key: &str, handle: AbortHandle) {
         let mut devices = self.lock();
-        let keys = devices.entry(ieee.to_string()).or_default();
+        let keys = devices.entry(owner).or_default();
         for handles in keys.values_mut() {
             handles.retain(|h| !h.is_finished());
         }
@@ -27,32 +29,32 @@ impl Timers {
         keys.entry(key.to_string()).or_default().push(handle);
     }
 
-    /// Cancels the pending timers of the device with this key.
-    pub(super) fn cancel(&self, ieee: &str, key: &str) {
+    /// Cancels the pending timers of the owner with this key.
+    pub(super) fn cancel(&self, owner: EntityId, key: &str) {
         let mut devices = self.lock();
-        let Some(keys) = devices.get_mut(ieee) else {
+        let Some(keys) = devices.get_mut(&owner) else {
             return;
         };
         for h in keys.remove(key).unwrap_or_default() {
             h.abort();
         }
         if keys.is_empty() {
-            devices.remove(ieee);
+            devices.remove(&owner);
         }
     }
 
-    /// Cancels every pending timer of the device (it left or was removed).
-    pub(super) fn clear(&self, ieee: &str) {
-        let keys = self.lock().remove(ieee).unwrap_or_default();
+    /// Cancels every pending timer of the owner (it left or was removed).
+    pub(super) fn clear(&self, owner: EntityId) {
+        let keys = self.lock().remove(&owner).unwrap_or_default();
         for h in keys.into_values().flatten() {
             h.abort();
         }
     }
 
     #[cfg(test)]
-    fn pending(&self, ieee: &str) -> usize {
+    fn pending(&self, owner: EntityId) -> usize {
         self.lock()
-            .get(ieee)
+            .get(&owner)
             .map_or(0, |keys| keys.values().map(Vec::len).sum())
     }
 }
@@ -62,6 +64,10 @@ mod tests {
     use std::time::Duration;
 
     use super::*;
+    use crate::types::Ieee;
+
+    const A: EntityId = EntityId::Device(Ieee(1));
+    const B: EntityId = EntityId::Group(1);
 
     fn sleeping() -> AbortHandle {
         tokio::spawn(tokio::time::sleep(Duration::from_secs(3600))).abort_handle()
@@ -71,19 +77,19 @@ mod tests {
     async fn cancel_and_clear_abort_the_pending_timers() {
         let timers = Timers::default();
         let (a, b, c) = (sleeping(), sleeping(), sleeping());
-        timers.add("0x01", "no_occupancy_since", a.clone());
-        timers.add("0x01", "other", b.clone());
-        timers.add("0x02", "no_occupancy_since", c.clone());
-        timers.cancel("0x01", "no_occupancy_since");
+        timers.add(A, "no_occupancy_since", a.clone());
+        timers.add(A, "other", b.clone());
+        timers.add(B, "no_occupancy_since", c.clone());
+        timers.cancel(A, "no_occupancy_since");
         tokio::task::yield_now().await;
         assert!(a.is_finished() && !b.is_finished());
-        assert_eq!(timers.pending("0x01"), 1);
+        assert_eq!(timers.pending(A), 1);
 
-        timers.clear("0x01");
+        timers.clear(A);
         tokio::task::yield_now().await;
         assert!(b.is_finished(), "cleared with the device");
-        assert_eq!(timers.pending("0x01"), 0);
-        assert!(!c.is_finished(), "other devices keep their timers");
+        assert_eq!(timers.pending(A), 0);
+        assert!(!c.is_finished(), "other owners keep their timers");
     }
 
     #[tokio::test]
@@ -92,8 +98,8 @@ mod tests {
         let done = tokio::spawn(async {});
         let handle = done.abort_handle();
         done.await.unwrap();
-        timers.add("0x01", "a", handle);
-        timers.add("0x01", "b", sleeping());
-        assert_eq!(timers.pending("0x01"), 1);
+        timers.add(A, "a", handle);
+        timers.add(A, "b", sleeping());
+        assert_eq!(timers.pending(A), 1);
     }
 }

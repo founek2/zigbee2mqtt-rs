@@ -13,6 +13,7 @@ use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
 
+use crate::types::Ieee;
 use crate::util::FileWrite;
 
 /// herdsman's ember adapter ignores backups made by older EZSP versions.
@@ -64,8 +65,8 @@ pub struct BackupDevice {
 
 impl BackupDevice {
     /// The IEEE address as zigbee2mqtt writes it (`0x...`)
-    pub fn ieee_addr(&self) -> String {
-        format!("0x{}", hex::encode(self.ieee))
+    pub fn ieee_addr(&self) -> Ieee {
+        Ieee(u64::from_be_bytes(self.ieee))
     }
 
     /// herdsman `toUnifiedBackup` device entry
@@ -398,7 +399,7 @@ mod tests {
                 is_child: true,
             }]
         );
-        assert_eq!(b.devices[0].ieee_addr(), "0x00124b0022222222");
+        assert_eq!(b.devices[0].ieee_addr().to_string(), "0x00124b0022222222");
         assert!(CoordinatorBackup::load_ezsp(&path).unwrap().is_none());
         b.file(&path).unwrap().write().unwrap();
         assert_eq!(CoordinatorBackup::load(&path).unwrap().unwrap(), b);

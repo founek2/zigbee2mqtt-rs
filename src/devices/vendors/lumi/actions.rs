@@ -68,17 +68,14 @@ pub fn fz_action() -> Extend {
                 .iter()
                 .find(|(ep, _)| *ep == msg.endpoint)
                 .map_or(String::new(), |(_, b)| format!("_{b}"));
-            meta.store.with(
-                &meta.device.ieee_addr,
-                "lumi_action",
-                |s: &mut HoldState| {
+            meta.store
+                .with(meta.device.ieee_addr, "lumi_action", |s: &mut HoldState| {
                     let was_hold = s.hold.insert(msg.endpoint, name == "hold") == Some(true);
                     if name == "release" {
                         let first = if was_hold { "hold_release" } else { "single" };
                         s.pending.insert(msg.endpoint, format!("{first}{button}"));
                     }
-                },
-            );
+                });
             Some(action(format!("{name}{button}")))
         }),
     );
@@ -86,11 +83,11 @@ pub fn fz_action() -> Extend {
         cluster: "genOnOff".into(),
         types: vec![MessageType::AttributeReport],
         respond: RespondImpl::Native(Arc::new(|msg, meta| {
-            let pending = meta.store.with(
-                &meta.device.ieee_addr,
-                "lumi_action",
-                |s: &mut HoldState| s.pending.remove(&msg.endpoint),
-            );
+            let pending =
+                meta.store
+                    .with(meta.device.ieee_addr, "lumi_action", |s: &mut HoldState| {
+                        s.pending.remove(&msg.endpoint)
+                    });
             pending
                 .map(|a| vec![Action::PublishBefore(action(a))])
                 .unwrap_or_default()

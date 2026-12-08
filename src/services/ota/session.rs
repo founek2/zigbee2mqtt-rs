@@ -16,6 +16,7 @@ use crate::herdsman::OtaFrame;
 use crate::protocol::ota::{CLUSTER, cmd, status};
 use crate::protocol::zcl::Reader;
 use crate::services::DeviceIo;
+use crate::types::Ieee;
 
 /// How often progress is logged and published during a transfer.
 const PROGRESS_INTERVAL: Duration = Duration::from_secs(30);
@@ -23,8 +24,8 @@ const PROGRESS_INTERVAL: Duration = Duration::from_secs(30);
 const ANNOUNCE_TIMEOUT: Duration = Duration::from_secs(120);
 
 /// The device a transfer is for.
-struct Target<'a> {
-    ieee: &'a str,
+struct Target {
+    ieee: Ieee,
     name: String,
     dev: DeviceRecord,
 }
@@ -78,7 +79,7 @@ impl<C: DeviceIo> Ota<C> {
     /// (scheduled update), otherwise it is asked with an Image Notify.
     pub(super) async fn update(
         &self,
-        ieee: &str,
+        ieee: Ieee,
         source: &Source,
         settings: DataSettings,
         rx: &mut mpsc::UnboundedReceiver<OtaFrame>,
@@ -134,7 +135,7 @@ impl<C: DeviceIo> Ota<C> {
     /// it cannot be loaded.
     async fn choose_image(
         &self,
-        target: &Target<'_>,
+        target: &Target,
         source: &Source,
         current: &Current,
         extra: &OtaExtraMetas,
@@ -189,7 +190,7 @@ impl<C: DeviceIo> Ota<C> {
     /// Answers the device's Query Next Image Request.
     async fn answer_query(
         &self,
-        target: &Target<'_>,
+        target: &Target,
         query: &OtaFrame,
         image: Option<&Image>,
     ) -> Result<()> {
@@ -208,7 +209,7 @@ impl<C: DeviceIo> Ota<C> {
     /// which is returned.
     async fn transfer_blocks(
         &self,
-        target: &Target<'_>,
+        target: &Target,
         image: &Image,
         settings: DataSettings,
         rx: &mut mpsc::UnboundedReceiver<OtaFrame>,
@@ -252,7 +253,7 @@ impl<C: DeviceIo> Ota<C> {
                     tokio::time::sleep(wait).await;
                 }
                 last_block = Instant::now();
-                if self.abort.lock().contains(ieee) {
+                if self.abort.lock().contains(&ieee) {
                     let abort = vec![status::ABORT];
                     let _ = self
                         .send(
@@ -295,13 +296,7 @@ impl<C: DeviceIo> Ota<C> {
     }
 
     /// Logs and publishes the progress at `file_offset`.
-    fn report_progress(
-        &self,
-        target: &Target<'_>,
-        image: &Image,
-        file_offset: u32,
-        started: Instant,
-    ) {
+    fn report_progress(&self, target: &Target, image: &Image, file_offset: u32, started: Instant) {
         let bytes_per_sec = f64::from(file_offset) / started.elapsed().as_secs_f64();
         if bytes_per_sec <= 0.0 {
             return;
@@ -326,7 +321,7 @@ impl<C: DeviceIo> Ota<C> {
     /// its announce and schedules a new interview (new firmware can bring new features).
     async fn finish_upgrade(
         &self,
-        target: &Target<'_>,
+        target: &Target,
         image: &Image,
         current: Current,
         end: OtaFrame,
@@ -349,7 +344,7 @@ impl<C: DeviceIo> Ota<C> {
             bail!("OTA update of {ieee} failed with reason: {end_status:#04x}");
         }
         let (tx, announced) = oneshot::channel();
-        self.announce.lock().insert(ieee.to_string(), tx);
+        self.announce.lock().insert(ieee, tx);
         self.send(
             &target.dev,
             end.endpoint,
@@ -373,7 +368,7 @@ impl<C: DeviceIo> Ota<C> {
                 "Timed out waiting for device announce for {ieee}, OTA update considered finished."
             );
         }
-        self.announce.lock().remove(ieee);
+        self.announce.lock().remove(&ieee);
         // only a successful update cancels a scheduled one
         self.io
             .update_device(ieee, Change::Volatile, |d| d.scheduled_ota = None);

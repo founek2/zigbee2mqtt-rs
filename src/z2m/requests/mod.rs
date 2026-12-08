@@ -116,10 +116,10 @@ impl Bridge {
         let keys = || values.keys().cloned().collect();
         let result = match (&entity, verb) {
             (Entity::Device { ieee, endpoint }, Verb::Set) => {
-                c.set_on(ieee, *endpoint, values.clone()).await
+                c.set_on(*ieee, *endpoint, values.clone()).await
             }
             (Entity::Device { ieee, endpoint }, Verb::Get) => {
-                c.get_on(ieee, *endpoint, keys()).await
+                c.get_on(*ieee, *endpoint, keys()).await
             }
             (Entity::Group(id), Verb::Set) => c.set_group(*id, values.clone()).await,
             (Entity::Group(id), Verb::Get) => c.get_group(*id, keys()).await,

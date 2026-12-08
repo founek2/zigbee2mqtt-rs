@@ -31,7 +31,7 @@ use crate::devices::exposes::{self};
 use crate::devices::number::number_json;
 use crate::devices::script;
 use crate::devices::{Meta, SetMeta};
-use crate::types::DeviceType;
+use crate::types::{DeviceType, Ieee};
 
 /// Compiled definitions of one script file (`None`: the script failed to load).
 type LoadedFile = Option<Arc<Vec<Arc<Definition>>>>;
@@ -53,7 +53,7 @@ pub struct Registry {
     /// `(entry, white label)` -> definition with the white label's model / vendor / description
     white_labels: Mutex<HashMap<(usize, usize), Arc<Definition>>>,
     /// IEEE address -> generated source and definition of a device without a definition
-    generated: Mutex<HashMap<String, (String, Arc<Definition>)>>,
+    generated: Mutex<HashMap<Ieee, (String, Arc<Definition>)>>,
 }
 
 /// Test registries. Every test gets its own registry (and so its own converter store), but the
@@ -191,7 +191,7 @@ impl Registry {
         let def = Arc::new(def);
         self.generated
             .lock()
-            .insert(dev.ieee_addr.clone(), (source, def.clone()));
+            .insert(dev.ieee_addr, (source, def.clone()));
         Some(def)
     }
 

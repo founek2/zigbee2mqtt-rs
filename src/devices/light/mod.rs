@@ -85,7 +85,7 @@ struct Memory {
 
 /// Light state remembered between `/set`s of a device (herdsman `globalStore`).
 fn memory<T>(meta: &Meta, f: impl FnOnce(&mut Memory) -> T) -> T {
-    meta.store.with(&meta.device.ieee_addr, "light", f)
+    meta.store.with(meta.device.ieee_addr, "light", f)
 }
 
 /// `utils.getTransition` (`time` in 1/10 s).

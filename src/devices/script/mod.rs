@@ -54,6 +54,7 @@ use rhai::{Engine, EvalAltResult, FuncRegistration, Map, OptimizationLevel};
 use crate::devices::exposes::Expose;
 use crate::devices::extends::{self, BatteryArgs};
 use crate::devices::{Action, Extend, FromZigbee, ToZigbee};
+use crate::types::Ieee;
 use convert::{flag, strings};
 use extend_fns::{battery_args, register_extends};
 use modules::{
@@ -191,14 +192,18 @@ pub fn engine_with_imports(store: Arc<DeviceStore>) -> (Engine, Collector, Impor
             let ieee = meta
                 .get("device")
                 .and_then(|d| d.clone().try_cast::<Map>())
-                .and_then(|d| d.get("ieee_address").map(ToString::to_string))
-                .unwrap_or_default();
+                .and_then(|d| d.get("ieee_address")?.to_string().parse::<Ieee>().ok());
             let endpoint = msg
                 .get("endpoint")
                 .and_then(|v| v.as_int().ok())
                 .unwrap_or(0);
             let publish_duplicates = flag(&meta, "publish_duplicate_transaction", false);
-            tsn.is_some_and(|tsn| store.already_processed(publish_duplicates, &ieee, endpoint, tsn))
+            match (ieee, tsn) {
+                (Some(ieee), Some(tsn)) => {
+                    store.already_processed(publish_duplicates, ieee, endpoint, tsn)
+                }
+                _ => false,
+            }
         });
     register_utils(&mut engine);
     (engine, collector, import_cache)

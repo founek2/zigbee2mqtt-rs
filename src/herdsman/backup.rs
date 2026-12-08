@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use anyhow::Result;
 
 use super::Controller;
-use crate::types::DeviceType;
+use crate::types::{DeviceType, Ieee};
 
 impl Controller {
     /// `coordinator_backup.json` in the data directory.
@@ -42,9 +42,9 @@ impl Controller {
 
     /// herdsman `coordinatorCheck()`: the routers of the database the coordinator doesn't know
     /// (missing from its backup), as `(IEEE address, friendly name)`.
-    pub async fn coordinator_check(&self) -> Result<Vec<(String, String)>> {
+    pub async fn coordinator_check(&self) -> Result<Vec<(Ieee, String)>> {
         let backup = self.require_adapter()?.backup().await?;
-        let known: HashSet<String> = backup
+        let known: HashSet<Ieee> = backup
             .devices
             .iter()
             .map(crate::adapter::backup::BackupDevice::ieee_addr)
@@ -54,7 +54,7 @@ impl Controller {
             .into_iter()
             .filter(|d| d.device_type == DeviceType::Router && !known.contains(&d.ieee_addr))
             .map(|d| {
-                let name = self.read(|v| v.config.friendly_name(&d.ieee_addr));
+                let name = self.read(|v| v.config.friendly_name(d.ieee_addr));
                 (d.ieee_addr, name)
             })
             .collect())

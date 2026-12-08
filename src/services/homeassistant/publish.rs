@@ -9,6 +9,7 @@ use super::discovery::{self, Config};
 use super::{Entity, HomeAssistant, hash};
 use crate::database::{SceneInfo, scene_list};
 use crate::services::DeviceIo;
+use crate::types::Ieee;
 
 use super::mqtt::parse_discovery_topic;
 use crate::devices::{Fields, PayloadExt};
@@ -26,20 +27,19 @@ impl<C: DeviceIo> HomeAssistant<C> {
         }
         // clear first so Home Assistant uses the new friendly name, and give it time to delete
         // the old entities (otherwise it creates `_2` ones); no discovery meanwhile
-        let id = self.id(entity);
         let topics: Vec<String> = {
             let mut all = self.lock();
-            let d = all.entry(id.clone()).or_default();
+            let d = all.entry(*entity).or_default();
             d.renaming = true;
             d.messages.drain().map(|(t, _)| t).collect()
         };
         for topic in &topics {
             self.clear(topic);
         }
-        let (this, entity) = (self.clone(), entity.clone());
+        let (this, entity) = (self.clone(), *entity);
         tokio::spawn(async move {
             tokio::time::sleep(this.options.timings.clear_wait).await;
-            if let Some(d) = this.lock().get_mut(&id) {
+            if let Some(d) = this.lock().get_mut(&entity) {
                 d.renaming = false;
             }
             this.rediscover_renamed(&entity);
@@ -48,12 +48,12 @@ impl<C: DeviceIo> HomeAssistant<C> {
 
     pub(super) fn rediscover_renamed(&self, entity: &Entity) {
         self.discover(entity, true);
-        let Entity::Device(ieee) = entity else {
+        let Entity::Device(ieee) = *entity else {
             return;
         };
         let triggers: Vec<String> = self
             .lock()
-            .get(ieee)
+            .get(entity)
             .map(|d| d.triggers.iter().cloned().collect())
             .unwrap_or_default();
         for trigger in triggers {
@@ -71,13 +71,13 @@ impl<C: DeviceIo> HomeAssistant<C> {
         let mut by_key: Vec<(String, Vec<Json>)> = vec![];
         let mut all_exposes: Vec<Json> = vec![];
         for member in &group.members {
-            let Some(dev) = self.io.device(&member.device_ieee_addr) else {
+            let Some(dev) = self.io.device(member.device_ieee_addr) else {
                 continue;
             };
             let Some(def) = self.io.definition_for(&dev) else {
                 continue;
             };
-            let options = self.io.device_settings(&dev.ieee_addr).options;
+            let options = self.io.device_settings(dev.ieee_addr).options;
             let exposes: Vec<Json> = def
                 .exposes_with_linkquality(Some(&dev), &options)
                 .iter()
@@ -106,7 +106,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
             Entity::Bridge => vec![],
             Entity::Device(ieee) => self
                 .io
-                .device(ieee)
+                .device(*ieee)
                 .map(|dev| {
                     dev.endpoints
                         .values()
@@ -120,7 +120,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
 
     /// `entity.endpoint(name)` of a device: endpoint number, name from the definition, or the
     /// default endpoint.
-    fn endpoint_id(&self, ieee: &str, name: Option<&str>) -> Option<u8> {
+    fn endpoint_id(&self, ieee: Ieee, name: Option<&str>) -> Option<u8> {
         let dev = self.io.device(ieee)?;
         if let Some(n) = name.and_then(|n| n.parse::<u8>().ok()) {
             return dev.ep_list.contains(&n).then_some(n);
@@ -144,7 +144,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
                 discovery::bridge_configs(&format!("{}/bridge", self.options.base_topic))
             }
             Entity::Device(ieee) => {
-                let Some(dev) = self.io.device(ieee) else {
+                let Some(dev) = self.io.device(*ieee) else {
                     return vec![];
                 };
                 let Some(def) = self.io.definition_for(&dev) else {
@@ -171,7 +171,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
                     configs.push(discovery::last_seen_config(&self.options.last_seen));
                 }
                 if def.ota.is_some() {
-                    configs.push(discovery::update_config(&self.options.base_topic, ieee));
+                    configs.push(discovery::update_config(&self.options.base_topic, *ieee));
                 }
                 configs
             }
@@ -205,7 +205,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
     /// configs it no longer has.
     pub(super) fn discover(&self, entity: &Entity, publish: bool) {
         let options = self.entity_options(entity);
-        if let Entity::Device(ieee) = entity {
+        if let Entity::Device(ieee) = *entity {
             let Some(dev) = self.io.device(ieee) else {
                 return;
             };
@@ -226,18 +226,12 @@ impl<C: DeviceIo> HomeAssistant<C> {
                 return;
             }
         }
-        if *entity != Entity::Bridge
-            && self
-                .lock()
-                .get(&self.id(entity))
-                .is_some_and(|d| d.renaming)
-        {
+        if *entity != Entity::Bridge && self.lock().get(entity).is_some_and(|d| d.renaming) {
             return;
         }
         let Some(device_payload) = self.device_payload(entity, &options) else {
             return;
         };
-        let id = self.id(entity);
         let mut payloads: Vec<(String, String)> = vec![];
         for config in self.configs(entity, &options) {
             let topic = format!(
@@ -255,7 +249,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
         let mut to_clear = vec![];
         {
             let mut all = self.lock();
-            let d = all.entry(id).or_default();
+            let d = all.entry(*entity).or_default();
             d.discovered = true;
             let new: HashSet<&str> = payloads.iter().map(|(t, _)| t.as_str()).collect();
             let stale: Vec<String> = d
@@ -309,7 +303,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
         match entity {
             Entity::Device(ieee) => {
                 let endpoint = config.endpoint.as_ref()?;
-                let ep = self.endpoint_id(ieee, endpoint.as_deref())?;
+                let ep = self.endpoint_id(*ieee, endpoint.as_deref())?;
                 lookup.insert(format!("{ieee}_{ep}_{}", config.kind), unique_id);
                 None
             }
@@ -334,7 +328,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
     fn clear_discovered(&self, entity: &Entity) {
         let topics: Vec<String> = self
             .lock()
-            .get_mut(&self.id(entity))
+            .get_mut(entity)
             .map(|d| d.messages.drain().map(|(t, _)| t).collect())
             .unwrap_or_default();
         for topic in topics {

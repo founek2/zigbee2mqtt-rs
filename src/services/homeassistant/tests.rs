@@ -7,9 +7,15 @@ use crate::bus::Published;
 use crate::config::Config;
 use crate::database::Database;
 use crate::devices::Registry;
+use crate::types::Ieee;
 
 const COORDINATOR: &str = "0x00124b0011223344";
 const PLUG: &str = "0x00158d0001234567";
+
+/// A device of these tests by its IEEE address.
+fn ieee(addr: &str) -> Ieee {
+    addr.parse().unwrap()
+}
 
 fn temp_dir(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("z2m-rs-ha-{}-{name}", std::process::id()));
@@ -23,7 +29,7 @@ fn network() -> NetworkInfo {
         pan_id: 0x1a62,
         extended_pan_id: "0xdddddddddddddddd".into(),
         channel: 11,
-        ieee: COORDINATOR.into(),
+        ieee: ieee(COORDINATOR),
         firmware: "Z-Stack 3.x.0 20240710".into(),
         coordinator_type: "zStack3x0",
     }
@@ -308,7 +314,7 @@ async fn actions_become_device_triggers() {
     wait().await;
     s.drain();
     let action = || Map::from_iter([("action".to_string(), json!("single"))]);
-    s.controller.publish_state(PLUG, action());
+    s.controller.publish_state(ieee(PLUG), action());
     tokio::time::sleep(Duration::from_millis(50)).await;
     let published = s.drain();
     let topic = format!("homeassistant/device_automation/{PLUG}/action_single/config");
@@ -330,11 +336,11 @@ async fn actions_become_device_triggers() {
         "raw action republished"
     );
     // the same value again: no new discovery
-    s.controller.publish_state(PLUG, action());
+    s.controller.publish_state(ieee(PLUG), action());
     tokio::time::sleep(Duration::from_millis(50)).await;
     assert!(!s.drain().iter().any(Published::is_external));
     assert!(
-        !s.controller.state(PLUG).contains_key("action"),
+        !s.controller.state(ieee(PLUG)).contains_key("action"),
         "actions are not cached"
     );
 }
@@ -351,7 +357,7 @@ async fn legacy_action_sensor_resets_the_action() {
     s.drain();
     let mut events = s.controller.subscribe();
     s.controller.publish_state(
-        PLUG,
+        ieee(PLUG),
         Map::from_iter([("action".to_string(), json!("double"))]),
     );
     tokio::time::sleep(Duration::from_millis(50)).await;
@@ -389,7 +395,7 @@ async fn removed_devices_are_cleared_and_excluded_devices_skipped() {
         force: true,
         ..Default::default()
     };
-    s.controller.remove_device(PLUG, force).await.unwrap();
+    s.controller.remove_device(ieee(PLUG), force).await.unwrap();
     tokio::time::sleep(Duration::from_millis(50)).await;
     let cleared = s.external();
     assert!(!cleared.is_empty());
@@ -408,8 +414,10 @@ async fn home_assistant_coming_online_republishes_states() {
         "homeassistant: true\nmqtt:\n  enabled: false\n",
         &[record(PLUG, SP_EUC01, "LUMI")],
     );
-    s.controller
-        .publish_state(PLUG, Map::from_iter([("state".to_string(), json!("ON"))]));
+    s.controller.publish_state(
+        ieee(PLUG),
+        Map::from_iter([("state".to_string(), json!("ON"))]),
+    );
     let mut events = s.controller.subscribe();
     let _ha = s.spawn();
     wait().await;
@@ -427,7 +435,7 @@ async fn home_assistant_coming_online_republishes_states() {
     let mut republished = false;
     while let Ok(e) = events.try_recv() {
         if let ControllerEvent::StateChanged { ieee, state } = e {
-            republished |= ieee == PLUG && state["state"] == "ON";
+            republished |= ieee.to_string() == PLUG && state["state"] == "ON";
         }
     }
     assert!(republished, "cached state republished");
@@ -443,7 +451,9 @@ async fn rename_with_homeassistant_rename_clears_first() {
     let _ha = s.spawn();
     wait().await;
     s.drain();
-    s.controller.rename_device(PLUG, "kitchen", true).unwrap();
+    s.controller
+        .rename_device(ieee(PLUG), "kitchen", true)
+        .unwrap();
     tokio::time::sleep(TIMINGS.clear_wait + Duration::from_millis(100)).await;
     let published = s.external();
     let topic = format!("homeassistant/switch/{PLUG}/switch/config");
@@ -492,7 +502,7 @@ async fn scenes_are_discovered_and_rediscovered_when_changed() {
         endpoint: Some(1),
         change: crate::devices::SceneChange::Delete(None),
     };
-    s.controller.execute(PLUG, &change).await.unwrap();
+    s.controller.execute(ieee(PLUG), &change).await.unwrap();
     tokio::time::sleep(TIMINGS.clear_wait + Duration::from_millis(100)).await;
     let published = s.external();
     assert_eq!(published, [(topic, String::new())]);
@@ -582,7 +592,7 @@ async fn group_members_changes_rename_and_removal() {
     );
 
     // a new member: rediscovered with both member entities
-    s.controller.insert_group_member(1, PLUG2, 1);
+    s.controller.insert_group_member(1, ieee(PLUG2), 1);
     s.controller.notify_devices_changed();
     tokio::time::sleep(Duration::from_millis(50)).await;
     let switch = find(&s.external(), &topic).expect("rediscovered");
@@ -612,7 +622,7 @@ async fn group_members_changes_rename_and_removal() {
     tokio::time::sleep(Duration::from_millis(50)).await;
     let published = s.external();
     assert!(published.iter().any(|(t, p)| *t == topic && p.is_empty()));
-    assert!(!ha.lock().contains_key("1"));
+    assert!(!ha.lock().contains_key(&Entity::Group(1)));
     let _ = std::fs::remove_dir_all(&s.dir);
 }
 
@@ -651,7 +661,7 @@ async fn group_availability_follows_members() {
     );
     // PLUG was just seen, PLUG2 never
     s.controller
-        .update_device(PLUG, crate::database::Change::Volatile, |d| {
+        .update_device(ieee(PLUG), crate::database::Change::Volatile, |d| {
             d.last_seen = Some(crate::util::now_ms());
         });
     let settings = s
@@ -765,22 +775,22 @@ async fn dump_discovery_for_comparison() {
     let published = s.external();
     assert!(!published.is_empty());
     let mut dump = vec![];
-    for ieee in &devices {
-        let Some(dev) = s.controller.device(ieee) else {
+    for addr in &devices {
+        let Some(dev) = s.controller.device(ieee(addr)) else {
             continue;
         };
         let Some(def) = s.controller.definition_for(&dev) else {
-            eprintln!("{ieee}: no definition for {:?}", dev.model_id);
+            eprintln!("{addr}: no definition for {:?}", dev.model_id);
             continue;
         };
         let messages: Map<String, Json> = published
             .iter()
-            .filter(|(t, _)| t.contains(&format!("/{ieee}/")))
+            .filter(|(t, _)| t.contains(&format!("/{addr}/")))
             .map(|(t, p)| (t.clone(), serde_json::from_str(p).unwrap()))
             .collect();
         dump.push(json!({
-            "ieee": ieee,
-            "friendly_name": s.controller.friendly_name(ieee),
+            "ieee": addr,
+            "friendly_name": s.controller.friendly_name(ieee(addr)),
             "model": def.model,
             "vendor": def.vendor,
             "description": def.description,
@@ -884,12 +894,12 @@ async fn groups_match_zigbee2mqtt() {
     if let Ok(out) = std::env::var("Z2M_HA_GROUP_DUMP") {
         let devices: Vec<Json> = members
             .iter()
-            .map(|(ieee, ..)| {
-                let dev = s.controller.device(ieee).unwrap();
+            .map(|(addr, ..)| {
+                let dev = s.controller.device(ieee(addr)).unwrap();
                 let def = s.controller.definition_for(&dev).unwrap();
                 json!({
-                    "ieee": ieee,
-                    "friendly_name": s.controller.friendly_name(ieee),
+                    "ieee": addr,
+                    "friendly_name": s.controller.friendly_name(ieee(addr)),
                     "model": def.model, "vendor": def.vendor, "description": def.description,
                     "ota": def.ota.is_some(), "sw_build_id": dev.sw_build_id,
                     "ep_list": dev.ep_list,

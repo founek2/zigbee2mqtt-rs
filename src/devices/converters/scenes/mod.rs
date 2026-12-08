@@ -17,6 +17,7 @@ use crate::devices::{
 };
 use crate::protocol::zcl::specific::WithResponse;
 use crate::protocol::zcl::specific::gen_scenes::{Recall, Remove, RemoveAll, Store};
+use crate::types::Ieee;
 
 /// `Zcl.Status.SUCCESS`
 const SUCCESS: u8 = 0x00;
@@ -180,10 +181,10 @@ fn recall(value: &Json, set: &SetMeta) -> Result<SetResult> {
     };
     let mut actions = vec![ZclAction::cluster_command(&recall).into()];
     let recalled = |device: &crate::database::DeviceRecord, ep: u8| {
-        let scene = device.endpoints.get(&ep.to_string())?.scene(key)?;
+        let scene = device.endpoints.get(&ep)?.scene(key)?;
         Some(recalled_state(scene.state, set))
     };
-    let unknown = |ieee: &str| {
+    let unknown = |ieee: Ieee| {
         tracing::warn!("Unknown scene was recalled for {ieee}, can't restore state.");
         Payload::new()
     };
@@ -193,17 +194,17 @@ fn recall(value: &Json, set: &SetMeta) -> Result<SetResult> {
                 .members
                 .iter()
                 .map(|m| {
-                    let ieee = &m.device.ieee_addr;
+                    let ieee = m.device.ieee_addr;
                     let state = recalled(&m.device, m.endpoint).unwrap_or_else(|| unknown(ieee));
-                    (ieee.clone(), state)
+                    (ieee, state)
                 })
                 .collect();
             actions.push(Action::MembersState(states));
             Ok(result(actions))
         }
         Entity::Endpoint(ep) => {
-            let state = recalled(set.meta.device, ep)
-                .unwrap_or_else(|| unknown(&set.meta.device.ieee_addr));
+            let state =
+                recalled(set.meta.device, ep).unwrap_or_else(|| unknown(set.meta.device.ieee_addr));
             Ok(SetResult { actions, state })
         }
     }
@@ -278,7 +279,7 @@ fn rename(value: &Json, set: &SetMeta) -> Result<SetResult> {
             set.meta
                 .device
                 .endpoints
-                .get(&ep.to_string())
+                .get(&ep)
                 .is_some_and(|e| e.scene(key).is_some())
         });
         if !known {

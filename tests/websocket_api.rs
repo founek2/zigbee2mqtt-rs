@@ -858,6 +858,15 @@ async fn install_code_permit_join_and_blocklist() {
         json!({"data": {}, "status": "error", "error": "Device 'nope' does not exist", "transaction": 1})
     );
 
+    // zigbee2mqtt compares names as strings: an IEEE address in other letters names no device
+    let r = request(
+        &mut ws,
+        "device/remove",
+        json!({"id": "0X00124B0022222222", "force": true}),
+    )
+    .await;
+    assert_eq!(r["error"], "Device '0X00124B0022222222' does not exist");
+
     let (r, got) = request_and(
         &mut ws,
         "device/remove",

@@ -34,7 +34,7 @@ fn mock(
                 ep.cache_attributes(cluster, values.as_object().unwrap());
             }
         }
-        dev.endpoints.insert(id.to_string(), ep);
+        dev.endpoints.insert(*id, ep);
     }
     dev
 }
@@ -262,7 +262,7 @@ fn unknown_devices_get_a_cached_generated_definition() {
     // kept while the device is the same, regenerated when its clusters change
     assert!(Arc::ptr_eq(&def, &reg.find_or_generate(&dev).unwrap()));
     dev.endpoints
-        .get_mut("1")
+        .get_mut(&1)
         .unwrap()
         .in_cluster_list
         .push(0x0402);

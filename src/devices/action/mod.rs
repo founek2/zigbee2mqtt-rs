@@ -4,6 +4,7 @@ use serde_json::Value as Json;
 
 use crate::devices::Payload;
 use crate::protocol::zcl::specific::ClusterCommand;
+use crate::types::Ieee;
 
 mod condition;
 mod device;
@@ -105,7 +106,7 @@ pub enum Action {
     },
     /// zigbee2mqtt `result.membersState`: optimistic states of a group's members, by IEEE
     /// address (published when the group is optimistic). Nothing for a device.
-    MembersState(Vec<(String, Payload)>),
+    MembersState(Vec<(Ieee, Payload)>),
     /// herdsman-converters `tz.read`: a read whose values are logged and, with `state_property`,
     /// published as that state property (`{state_property: {attribute: value}}`).
     ReadResult {

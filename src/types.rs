@@ -34,6 +34,15 @@ impl FromStr for Ieee {
     }
 }
 
+impl Ieee {
+    /// The address only when `s` is written exactly as herdsman writes it (`0x` + 16 lowercase
+    /// hex digits): names in requests and topics are compared as strings by zigbee2mqtt, so
+    /// `0X00124B..` names no device.
+    pub fn parse_exact(s: &str) -> Option<Self> {
+        s.parse().ok().filter(|ieee: &Self| ieee.to_string() == s)
+    }
+}
+
 impl From<u64> for Ieee {
     fn from(v: u64) -> Self {
         Self(v)
@@ -50,6 +59,43 @@ impl<'de> Deserialize<'de> for Ieee {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         let s = String::deserialize(d)?;
         s.parse().map_err(serde::de::Error::custom)
+    }
+}
+
+/// A device or a group: what cached state, timers and scenes belong to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum EntityId {
+    Device(Ieee),
+    Group(u16),
+}
+
+impl fmt::Display for EntityId {
+    /// The IEEE address of a device, the ID of a group (the keys of zigbee2mqtt's `state.json`).
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Device(ieee) => ieee.fmt(f),
+            Self::Group(id) => id.fmt(f),
+        }
+    }
+}
+
+impl FromStr for EntityId {
+    type Err = InvalidIeee;
+
+    /// A group ID (decimal), else an IEEE address written as herdsman writes it.
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        if let Ok(id) = s.parse() {
+            return Ok(Self::Group(id));
+        }
+        Ieee::parse_exact(s)
+            .map(Self::Device)
+            .ok_or_else(|| InvalidIeee(s.to_string()))
+    }
+}
+
+impl From<Ieee> for EntityId {
+    fn from(ieee: Ieee) -> Self {
+        Self::Device(ieee)
     }
 }
 
@@ -220,6 +266,31 @@ mod tests {
             serde_json::to_string(&ieee).unwrap(),
             r#""0x00124b0022222222""#
         );
+    }
+
+    #[test]
+    fn exact_names_are_written_like_herdsman() {
+        let ieee = Ieee(0x0012_4b00_2222_2222);
+        assert_eq!(Ieee::parse_exact("0x00124b0022222222"), Some(ieee));
+        for name in [
+            "0X00124b0022222222",
+            "0x00124B0022222222",
+            "00124b0022222222",
+            "0x1",
+        ] {
+            assert_eq!(Ieee::parse_exact(name), None, "{name}");
+        }
+    }
+
+    #[test]
+    fn entity_ids_are_state_json_keys() {
+        let device = EntityId::Device(Ieee(0x0012_4b00_2222_2222));
+        assert_eq!(device.to_string(), "0x00124b0022222222");
+        assert_eq!("0x00124b0022222222".parse(), Ok(device));
+        assert_eq!(EntityId::Group(5).to_string(), "5");
+        assert_eq!("5".parse(), Ok(EntityId::Group(5)));
+        assert!("0x1".parse::<EntityId>().is_err());
+        assert!("plug".parse::<EntityId>().is_err());
     }
 
     #[test]

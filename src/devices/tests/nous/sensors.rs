@@ -50,7 +50,7 @@ fn nous_e3_contact_and_battery_curve_lz4_button() {
         .find(Some("TS0041"), Some("_TZ3000_6km7djcm"))
         .expect("LZ4");
     let dev = DeviceRecord {
-        ieee_addr: "0x00124b00000001f4".into(),
+        ieee_addr: crate::types::Ieee(0x00124b00000001f4),
         ..tuya_device("TS0041", "_TZ3000_6km7djcm")
     };
     let click = |tsn: u8, value: u8| {

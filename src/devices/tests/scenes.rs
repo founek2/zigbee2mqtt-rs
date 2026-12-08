@@ -46,7 +46,7 @@ fn set(model: &str, key: &str, value: Json) -> anyhow::Result<Vec<Action>> {
 fn with_endpoint(mut dev: DeviceRecord, meta: Json) -> DeviceRecord {
     let ep: EndpointRecord =
         serde_json::from_value(json!({"epId": 1, "meta": meta})).expect("endpoint");
-    dev.endpoints.insert("1".into(), ep);
+    dev.endpoints.insert(1, ep);
     dev.ep_list = vec![1];
     dev
 }
@@ -178,7 +178,7 @@ fn scene_add_inverted_cover_and_clamped_color_temp() {
     assert_eq!(frame(&actions[1]).1, [0, 0, 7, 0, 0, 0, 2, 1, 1, 70]);
     // the color temperature range of the endpoint
     let mut dev = with_endpoint(device("ZBEK-37"), json!({}));
-    if let Some(ep) = dev.endpoints.get_mut("1") {
+    if let Some(ep) = dev.endpoints.get_mut(&1) {
         ep.clusters = serde_json::from_value(json!({"lightingColorCtrl": {"attributes":
             {"colorTempPhysicalMin": 153, "colorTempPhysicalMax": 370}}}))
         .unwrap();
@@ -308,7 +308,7 @@ fn recalled_state_gets_color_mode_and_synced_colors() {
 fn group_scenes_go_to_the_group_and_its_members() {
     let member = |ieee: &str, scenes: Json, enhanced: bool| GroupMemberMeta {
         device: DeviceRecord {
-            ieee_addr: ieee.into(),
+            ieee_addr: ieee.parse().unwrap(),
             ..with_endpoint(device("ZBEK-37"), json!({"scenes": scenes}))
         },
         endpoint: 1,
@@ -347,7 +347,7 @@ fn group_scenes_go_to_the_group_and_its_members() {
     let Action::MembersState(states) = &r.actions[1] else {
         panic!("{:?}", r.actions);
     };
-    assert_eq!(states[0].0, "0x1");
+    assert_eq!(states[0].0, crate::types::Ieee(1));
     assert_eq!(states[0].1.get("state"), Some(&json!("ON")));
     assert!(states[1].1.is_empty());
     assert!(r.state.is_empty());

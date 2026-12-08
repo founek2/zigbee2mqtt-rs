@@ -7,9 +7,10 @@ use crate::devices::PayloadExt;
 use crate::herdsman::GroupInfo;
 use crate::js;
 use crate::services::DeviceIo;
+use crate::types::Ieee;
 
 impl<C: DeviceIo> HomeAssistant<C> {
-    pub(super) fn device_ids(&self) -> Vec<String> {
+    pub(super) fn device_ids(&self) -> Vec<Ieee> {
         self.io
             .devices()
             .into_iter()
@@ -26,19 +27,10 @@ impl<C: DeviceIo> HomeAssistant<C> {
         self.io.groups().into_iter().find(|g| g.id == id)
     }
 
-    /// The key of the entity in [`super::Discovered`] (zigbee2mqtt's `entity.ID`).
-    pub(super) fn id(&self, entity: &Entity) -> String {
-        match entity {
-            Entity::Bridge => self.bridge.ieee.clone(),
-            Entity::Device(ieee) => ieee.clone(),
-            Entity::Group(id) => id.to_string(),
-        }
-    }
-
     pub(super) fn name(&self, entity: &Entity) -> String {
         match entity {
             Entity::Bridge => "bridge".into(),
-            Entity::Device(ieee) => self.io.friendly_name(ieee),
+            Entity::Device(ieee) => self.io.friendly_name(*ieee),
             Entity::Group(id) => self
                 .group(*id)
                 .and_then(|g| g.settings.friendly_name)
@@ -56,7 +48,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
                 o
             }
             Entity::Device(ieee) => {
-                let s = self.io.device_settings(ieee);
+                let s = self.io.device_settings(*ieee);
                 let mut o = s.options;
                 o.set("ID", json!(ieee));
                 if let Some(d) = s.disabled {
@@ -112,7 +104,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
         let url = self.options.frontend_url.clone().unwrap_or_default();
         match entity {
             Entity::Device(ieee) => {
-                let dev = self.io.device(ieee)?;
+                let dev = self.io.device(*ieee)?;
                 let def = self.io.definition_for(&dev)?;
                 p.set("model", json!(def.description));
                 p.set("model_id", json!(def.model));
@@ -162,9 +154,9 @@ impl<C: DeviceIo> HomeAssistant<C> {
         self.group(id).is_none_or(|g| {
             g.members
                 .iter()
-                .filter(|m| self.io.device(&m.device_ieee_addr).is_some())
+                .filter(|m| self.io.device(m.device_ieee_addr).is_some())
                 .all(|m| {
-                    let entity = Entity::Device(m.device_ieee_addr.clone());
+                    let entity = Entity::Device(m.device_ieee_addr);
                     self.availability_enabled(&self.entity_options(&entity))
                 })
         })
@@ -184,7 +176,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
     /// the bridge, `<encoded base topic>_<group id>` for groups.
     pub(super) fn discovery_key(&self, entity: &Entity) -> String {
         match entity {
-            Entity::Device(ieee) => ieee.clone(),
+            Entity::Device(ieee) => ieee.to_string(),
             Entity::Bridge => format!("{}_{}", self.encoded_base_topic(), self.bridge.ieee),
             Entity::Group(id) => format!("{}_{id}", self.encoded_base_topic()),
         }

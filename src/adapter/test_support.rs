@@ -12,6 +12,7 @@ use zigbee_sim::{SimConfig, SimDevice, SimNcp, Simulator};
 
 use super::{Adapter, AdapterEvent};
 use crate::herdsman::Controller;
+use crate::types::Ieee;
 
 /// A simulator playing `ncp` with the coordinator address `ieee` and `devices` in range.
 pub fn simulator(ncp: SimNcp, ieee: u64, devices: Vec<SimDevice>) -> Simulator {
@@ -78,7 +79,7 @@ pub fn controller(
 }
 
 /// Waits (up to 5 s) until the controller finished interviewing `ieee`.
-pub async fn interviewed(c: &Controller, ieee: &str) -> crate::database::DeviceRecord {
+pub async fn interviewed(c: &Controller, ieee: Ieee) -> crate::database::DeviceRecord {
     wait_for(5, || c.device(ieee).filter(|d| d.interview_completed))
         .await
         .unwrap_or_else(|| panic!("{ieee} interviewed"))

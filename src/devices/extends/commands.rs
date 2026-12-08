@@ -156,7 +156,7 @@ pub fn brightness_move_responder() -> Responder {
             let Some((delta, interval_ms)) = simulated_brightness(meta) else {
                 return vec![];
             };
-            let ieee = &meta.device.ieee_addr;
+            let ieee = meta.device.ieee_addr;
             let timer_key = format!("simulated_brightness_{}", msg.endpoint);
             if matches!(msg.msg_type.command_name(), Some("stop" | "stopWithOnOff")) {
                 meta.store.stop_brightness_move(ieee, msg.endpoint);
@@ -256,7 +256,7 @@ pub fn level_ctrl_converters() -> Vec<FromZigbee> {
         {
             let (current, next) =
                 meta.store
-                    .simulated_brightness(&meta.device.ieee_addr, msg.endpoint, f);
+                    .simulated_brightness(meta.device.ieee_addr, msg.endpoint, f);
             p.insert(meta.postfix("brightness", msg), json!(next as i64));
             p.insert(
                 meta.postfix("action_brightness_delta", msg),

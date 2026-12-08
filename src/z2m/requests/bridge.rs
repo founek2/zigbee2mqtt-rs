@@ -63,9 +63,9 @@ impl Bridge {
                     Some(id) if !id.is_empty() => Some(c.resolve_device(id)?),
                     _ => None,
                 };
-                c.permit_join(time, device.as_deref()).await?;
+                c.permit_join(time, device).await?;
                 let mut response = json!({"time": time});
-                if let Some(dev) = device.as_deref().and_then(|ieee| c.device(ieee)) {
+                if let Some(dev) = device.and_then(|ieee| c.device(ieee)) {
                     response["device"] = json!(c.display_name(&dev));
                 }
                 Ok(response)

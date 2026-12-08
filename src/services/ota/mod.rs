@@ -36,6 +36,7 @@ use crate::database::DeviceRecord;
 use crate::devices::{Fields, OtaExtraMetas, Payload, PayloadExt};
 use crate::herdsman::{Controller, ControllerEvent, OtaFrame};
 use crate::protocol::ota::{CLUSTER, cmd, status};
+use crate::types::Ieee;
 use crate::util::now_ms;
 
 /// Transfer parameters (`OtaDataSettings`).
@@ -67,18 +68,18 @@ pub struct Ota<C: DeviceIo = Arc<Controller>> {
     settings: OtaSettings,
     data_dir: PathBuf,
     /// devices with a check / update in progress
-    in_progress: Mutex<HashSet<String>>,
+    in_progress: Mutex<HashSet<Ieee>>,
     /// receivers of genOta commands of devices in a check / update
-    waiters: Mutex<HashMap<String, mpsc::UnboundedSender<OtaFrame>>>,
-    abort: Mutex<HashSet<String>>,
-    announce: Mutex<HashMap<String, oneshot::Sender<()>>>,
-    last_checked: Mutex<HashMap<String, i64>>,
+    waiters: Mutex<HashMap<Ieee, mpsc::UnboundedSender<OtaFrame>>>,
+    abort: Mutex<HashSet<Ieee>>,
+    announce: Mutex<HashMap<Ieee, oneshot::Sender<()>>>,
+    last_checked: Mutex<HashMap<Ieee, i64>>,
 }
 
 /// Marks a device busy; released on drop.
 struct Busy<'a, C: DeviceIo> {
     ota: &'a Ota<C>,
-    ieee: String,
+    ieee: Ieee,
 }
 
 impl<C: DeviceIo> Drop for Busy<'_, C> {
@@ -155,9 +156,9 @@ impl<C: DeviceIo> Ota<C> {
             while let Some(event) = events.recv().await {
                 match event {
                     ControllerEvent::OtaCommand { ieee, frame } => {
-                        service.on_device_command(&ieee, frame);
+                        service.on_device_command(ieee, frame);
                     }
-                    ControllerEvent::DeviceAnnounced { ieee, .. } => service.on_announce(&ieee),
+                    ControllerEvent::DeviceAnnounced { ieee, .. } => service.on_announce(ieee),
                     _ => {}
                 }
             }
@@ -165,23 +166,17 @@ impl<C: DeviceIo> Ota<C> {
         this
     }
 
-    fn busy(&self, ieee: &str) -> Option<(Busy<'_, C>, mpsc::UnboundedReceiver<OtaFrame>)> {
-        if !self.in_progress.lock().insert(ieee.to_string()) {
+    fn busy(&self, ieee: Ieee) -> Option<(Busy<'_, C>, mpsc::UnboundedReceiver<OtaFrame>)> {
+        if !self.in_progress.lock().insert(ieee) {
             return None;
         }
         let (tx, rx) = mpsc::unbounded_channel();
-        self.waiters.lock().insert(ieee.to_string(), tx);
-        Some((
-            Busy {
-                ota: self,
-                ieee: ieee.to_string(),
-            },
-            rx,
-        ))
+        self.waiters.lock().insert(ieee, tx);
+        Some((Busy { ota: self, ieee }, rx))
     }
 
-    pub fn in_progress(&self, ieee: &str) -> bool {
-        self.in_progress.lock().contains(ieee)
+    pub fn in_progress(&self, ieee: Ieee) -> bool {
+        self.in_progress.lock().contains(&ieee)
     }
 
     async fn send(
@@ -197,22 +192,22 @@ impl<C: DeviceIo> Ota<C> {
             .await
     }
 
-    fn device(&self, ieee: &str) -> Result<DeviceRecord> {
+    fn device(&self, ieee: Ieee) -> Result<DeviceRecord> {
         self.io
             .device(ieee)
             .ok_or_else(|| anyhow!("device {ieee} not found"))
     }
 
     /// Called for every genOta command a device sends (client -> server).
-    fn on_device_command(self: &Arc<Self>, ieee: &str, frame: OtaFrame) {
-        if let Some(tx) = self.waiters.lock().get(ieee) {
+    fn on_device_command(self: &Arc<Self>, ieee: Ieee, frame: OtaFrame) {
+        if let Some(tx) = self.waiters.lock().get(&ieee) {
             let _ = tx.send(frame);
             return;
         }
         if frame.command == cmd::QUERY_NEXT_IMAGE_REQUEST {
-            let (this, ieee) = (self.clone(), ieee.to_string());
+            let (this, ieee) = (self.clone(), ieee);
             tokio::spawn(async move {
-                if let Err(e) = this.on_query(&ieee, frame).await {
+                if let Err(e) = this.on_query(ieee, frame).await {
                     tracing::debug!("OTA query of {ieee}: {e:#}");
                 }
             });
@@ -220,14 +215,14 @@ impl<C: DeviceIo> Ota<C> {
     }
 
     /// Called on a device announce (end of an update).
-    fn on_announce(&self, ieee: &str) {
-        if let Some(tx) = self.announce.lock().remove(ieee) {
+    fn on_announce(&self, ieee: Ieee) {
+        if let Some(tx) = self.announce.lock().remove(&ieee) {
             let _ = tx.send(());
         }
     }
 
     /// A Query Next Image Request outside of a check / update (zigbee2mqtt `onZigbeeEvent`).
-    async fn on_query(&self, ieee: &str, frame: OtaFrame) -> Result<()> {
+    async fn on_query(&self, ieee: Ieee, frame: OtaFrame) -> Result<()> {
         let dev = self.device(ieee)?;
         let Some(def) = self.io.definition_for(&dev) else {
             return Ok(());
@@ -258,10 +253,10 @@ impl<C: DeviceIo> Ota<C> {
                 let due = self
                     .last_checked
                     .lock()
-                    .get(ieee)
+                    .get(&ieee)
                     .is_none_or(|t| (now_ms() - t) as f64 > interval_ms);
                 if due {
-                    self.last_checked.lock().insert(ieee.to_string(), now_ms());
+                    self.last_checked.lock().insert(ieee, now_ms());
                     match Current::parse(&frame.payload) {
                         Ok(current) => match self
                             .check_current(&Source::default(), &current, &dev, extra)
@@ -302,7 +297,7 @@ impl<C: DeviceIo> Ota<C> {
     /// update succeeds (herdsman), so a failed one is retried on the next query.
     async fn run_scheduled(
         &self,
-        ieee: &str,
+        ieee: Ieee,
         name: &str,
         source: &Source,
         frame: OtaFrame,
@@ -395,7 +390,7 @@ impl<C: DeviceIo> Ota<C> {
     )]
     fn publish_update(
         &self,
-        ieee: &str,
+        ieee: Ieee,
         state: UpdateState,
         progress: Option<f64>,
         remaining: Option<f64>,
@@ -446,7 +441,7 @@ impl<C: DeviceIo> Ota<C> {
     /// `checkOta` with Image Notify; the query is answered with `NO_IMAGE_AVAILABLE`.
     async fn check(
         &self,
-        ieee: &str,
+        ieee: Ieee,
         source: &Source,
         rx: &mut mpsc::UnboundedReceiver<OtaFrame>,
     ) -> Result<Check> {

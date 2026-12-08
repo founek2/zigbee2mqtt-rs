@@ -26,7 +26,7 @@ use crate::config::AvailabilitySettings;
 use crate::database::DeviceRecord;
 use crate::devices::{Action, Fields, ZclAction};
 use crate::herdsman::{Controller, ControllerEvent, GroupInfo};
-use crate::types::DeviceType;
+use crate::types::{DeviceType, Ieee};
 use crate::util::now_ms;
 
 /// `setTimeout` upper bound used by zigbee2mqtt.
@@ -43,16 +43,16 @@ const RETRIEVE_ON_RECONNECT: [(&[&str], bool); 3] = [
 #[derive(Default)]
 struct State {
     /// per IEEE address: ping (active) / offline (passive) timer
-    timers: HashMap<String, AbortHandle>,
-    last_published: HashMap<String, bool>,
+    timers: HashMap<Ieee, AbortHandle>,
+    last_published: HashMap<Ieee, bool>,
     /// per group ID
     group_published: HashMap<u16, bool>,
-    ping_backoffs: HashMap<String, f64>,
+    ping_backoffs: HashMap<Ieee, f64>,
     /// waiting for a message to leave the "availability sleep"
-    backoff_paused: HashSet<String>,
-    ping_queue: VecDeque<String>,
+    backoff_paused: HashSet<Ieee>,
+    ping_queue: VecDeque<Ieee>,
     /// debounced state retrieval after a reconnect
-    retrieve: HashMap<String, AbortHandle>,
+    retrieve: HashMap<Ieee, AbortHandle>,
     started: bool,
 }
 
@@ -139,11 +139,11 @@ impl<C: DeviceIo> Availability<C> {
 
     fn on_event(self: &Arc<Self>, event: ControllerEvent) {
         match event {
-            ControllerEvent::DeviceSeen { ieee } => self.on_last_seen(&ieee),
-            ControllerEvent::DeviceAnnounced { ieee, .. } => self.on_announce(&ieee),
-            ControllerEvent::DeviceRenamed { ieee, from, .. } => self.on_renamed(&from, &ieee),
+            ControllerEvent::DeviceSeen { ieee } => self.on_last_seen(ieee),
+            ControllerEvent::DeviceAnnounced { ieee, .. } => self.on_announce(ieee),
+            ControllerEvent::DeviceRenamed { ieee, from, .. } => self.on_renamed(&from, ieee),
             ControllerEvent::DeviceLeft { ieee, .. }
-            | ControllerEvent::DeviceRemoved { ieee, .. } => self.clear_timer(&ieee),
+            | ControllerEvent::DeviceRemoved { ieee, .. } => self.clear_timer(ieee),
             ControllerEvent::GroupRenamed { id, from, .. } => self.on_group_renamed(id, &from),
             // `onGroupMembersChanged`
             ControllerEvent::GroupsChanged if self.lock().started => {
@@ -159,7 +159,7 @@ impl<C: DeviceIo> Availability<C> {
 
     fn device_settings(&self, dev: &DeviceRecord) -> DeviceAvailability {
         let global = &self.settings;
-        let device = self.io.device_settings(&dev.ieee_addr);
+        let device = self.io.device_settings(dev.ieee_addr);
         let opt = device.options.defined("availability");
         // isAvailabilityEnabledForEntity
         let enabled = if device.disabled == Some(true) {
@@ -201,13 +201,13 @@ impl<C: DeviceIo> Availability<C> {
         }
     }
 
-    fn device(&self, ieee: &str) -> Option<DeviceRecord> {
+    fn device(&self, ieee: Ieee) -> Option<DeviceRecord> {
         self.io.device(ieee).filter(|d| !d.is_coordinator())
     }
 
     /// The availability last published for a device.
-    pub fn last_published(&self, ieee: &str) -> Option<bool> {
-        self.lock().last_published.get(ieee).copied()
+    pub fn last_published(&self, ieee: Ieee) -> Option<bool> {
+        self.lock().last_published.get(&ieee).copied()
     }
 
     /// Publishes the initial availability of all devices and starts the timers and the ping queue.
@@ -221,7 +221,7 @@ impl<C: DeviceIo> Availability<C> {
             .collect();
         for dev in &devices {
             if self.device_settings(dev).enabled {
-                self.publish_device(&dev.ieee_addr, true, true, true);
+                self.publish_device(dev.ieee_addr, true, true, true);
             }
         }
         for g in self.io.groups() {
@@ -234,62 +234,62 @@ impl<C: DeviceIo> Availability<C> {
         for dev in &devices {
             let s = self.device_settings(dev);
             if s.enabled {
-                self.reset_timer(&dev.ieee_addr, false);
+                self.reset_timer(dev.ieee_addr, false);
                 // an active device that is unavailable on start is pinged immediately
                 if s.active && !is_available(dev, &s) {
-                    self.add_to_ping_queue(&dev.ieee_addr);
+                    self.add_to_ping_queue(dev.ieee_addr);
                 }
             }
         }
     }
 
-    fn reset_timer(self: &Arc<Self>, ieee: &str, reset_backoff: bool) {
+    fn reset_timer(self: &Arc<Self>, ieee: Ieee, reset_backoff: bool) {
         let Some(dev) = self.device(ieee) else { return };
         let s = self.device_settings(&dev);
         let mut st = self.lock();
-        if let Some(t) = st.timers.remove(ieee) {
+        if let Some(t) = st.timers.remove(&ieee) {
             t.abort();
         }
-        st.ping_queue.retain(|i| i != ieee);
+        st.ping_queue.retain(|i| *i != ieee);
         if s.active {
             let jitter = rand::random::<f64>() * s.max_jitter_ms;
             let mut backoff = 1.0;
             if reset_backoff {
-                st.backoff_paused.remove(ieee);
-                st.ping_backoffs.remove(ieee);
+                st.backoff_paused.remove(&ieee);
+                st.ping_backoffs.remove(&ieee);
             } else if s.backoff {
-                backoff = st.ping_backoffs.get(ieee).copied().unwrap_or(1.0);
+                backoff = st.ping_backoffs.get(&ieee).copied().unwrap_or(1.0);
             }
-            if !s.backoff || reset_backoff || !st.backoff_paused.contains(ieee) {
-                let (this, id) = (self.clone(), ieee.to_string());
+            if !s.backoff || reset_backoff || !st.backoff_paused.contains(&ieee) {
+                let (this, id) = (self.clone(), ieee);
                 let delay = (s.timeout_ms + 1000.0 + jitter) * backoff;
                 st.timers.insert(
-                    ieee.to_string(),
-                    spawn_after(delay, async move { this.add_to_ping_queue(&id) }),
+                    ieee,
+                    spawn_after(delay, async move { this.add_to_ping_queue(id) }),
                 );
             }
         } else {
-            let (this, id) = (self.clone(), ieee.to_string());
+            let (this, id) = (self.clone(), ieee);
             st.timers.insert(
-                ieee.to_string(),
+                ieee,
                 spawn_after(s.timeout_ms + 1000.0, async move {
-                    this.publish(&id, false, true);
+                    this.publish(id, false, true);
                 }),
             );
         }
     }
 
     /// Stops tracking a device (left / removed).
-    fn clear_timer(&self, ieee: &str) {
+    fn clear_timer(&self, ieee: Ieee) {
         let mut st = self.lock();
-        if let Some(t) = st.timers.remove(ieee) {
+        if let Some(t) = st.timers.remove(&ieee) {
             t.abort();
         }
-        st.ping_queue.retain(|i| i != ieee);
+        st.ping_queue.retain(|i| *i != ieee);
     }
 
-    fn add_to_ping_queue(&self, ieee: &str) {
-        self.lock().ping_queue.push_back(ieee.to_string());
+    fn add_to_ping_queue(&self, ieee: Ieee) {
+        self.lock().ping_queue.push_back(ieee);
         self.ping_wakeup.notify_one();
     }
 
@@ -301,17 +301,17 @@ impl<C: DeviceIo> Availability<C> {
                 self.ping_wakeup.notified().await;
                 continue;
             };
-            let Some(dev) = self.device(&ieee) else {
+            let Some(dev) = self.device(ieee) else {
                 self.lock().ping_queue.retain(|i| *i != ieee);
                 continue;
             };
             let s = self.device_settings(&dev);
-            let name = self.io.friendly_name(&ieee);
-            let available = self.last_published(&ieee).unwrap_or(false) || is_available(&dev, &s);
+            let name = self.io.friendly_name(ieee);
+            let available = self.last_published(ieee).unwrap_or(false) || is_available(&dev, &s);
             let attempts = if available { 2 } else { 1 };
             let mut success = false;
             for i in 1..=attempts {
-                match self.io.execute(&ieee, &ping_action(&dev)).await {
+                match self.io.execute(ieee, &ping_action(&dev)).await {
                     Ok(()) => {
                         success = true;
                         tracing::debug!("Successfully pinged '{name}' (attempt {i}/{attempts})");
@@ -329,22 +329,22 @@ impl<C: DeviceIo> Availability<C> {
                 let mut st = self.lock();
                 let current = st.ping_backoffs.get(&ieee).copied().unwrap_or(1.0);
                 if s.pause_on_backoff_gt > 0.0 && current >= s.pause_on_backoff_gt {
-                    st.backoff_paused.insert(ieee.clone());
+                    st.backoff_paused.insert(ieee);
                 } else {
                     // backoffs *1.5, *3, *6, *12... (default timeout: 10, 15, 30, 60, 120 minutes)
                     st.ping_backoffs
-                        .insert(ieee.clone(), current * if available { 1.5 } else { 2.0 });
+                        .insert(ieee, current * if available { 1.5 } else { 2.0 });
                 }
             }
-            self.publish(&ieee, !success, false);
-            self.reset_timer(&ieee, success);
+            self.publish(ieee, !success, false);
+            self.reset_timer(ieee, success);
             self.lock().ping_queue.retain(|i| *i != ieee);
             tokio::time::sleep(Duration::from_secs(2)).await;
         }
     }
 
     /// `publishAvailability`: `<friendly_name>/availability`, only on changes unless `force`.
-    fn publish(self: &Arc<Self>, ieee: &str, log_last_seen: bool, force: bool) {
+    fn publish(self: &Arc<Self>, ieee: Ieee, log_last_seen: bool, force: bool) {
         self.publish_device(ieee, log_last_seen, force, false);
     }
 
@@ -352,7 +352,7 @@ impl<C: DeviceIo> Availability<C> {
     /// `skip_groups`.
     fn publish_device(
         self: &Arc<Self>,
-        ieee: &str,
+        ieee: Ieee,
         log_last_seen: bool,
         force: bool,
         skip_groups: bool,
@@ -383,9 +383,7 @@ impl<C: DeviceIo> Availability<C> {
             tracing::debug!("Device '{name}' reconnected");
             self.retrieve_state(ieee);
         }
-        self.lock()
-            .last_published
-            .insert(ieee.to_string(), available);
+        self.lock().last_published.insert(ieee, available);
         let payload = json!({"state": if available { "online" } else { "offline" }});
         self.bus.publish_qos(
             &format!("{name}/availability"),
@@ -407,7 +405,7 @@ impl<C: DeviceIo> Availability<C> {
         group
             .members
             .iter()
-            .filter_map(|m| self.device(&m.device_ieee_addr))
+            .filter_map(|m| self.device(m.device_ieee_addr))
             .all(|dev| self.device_settings(&dev).enabled)
     }
 
@@ -451,20 +449,20 @@ impl<C: DeviceIo> Availability<C> {
     }
 
     /// `onLastSeenChanged`: any message from the device.
-    fn on_last_seen(self: &Arc<Self>, ieee: &str) {
+    fn on_last_seen(self: &Arc<Self>, ieee: Ieee) {
         if !self.lock().started {
             return;
         }
         let Some(dev) = self.device(ieee) else { return };
         if self.device_settings(&dev).enabled {
-            self.lock().ping_queue.retain(|i| i != ieee);
+            self.lock().ping_queue.retain(|i| *i != ieee);
             self.reset_timer(ieee, true);
             self.publish(ieee, false, false);
         }
     }
 
     /// `onEntityRenamed`: clear the old topic, publish under the new name.
-    fn on_renamed(self: &Arc<Self>, from: &str, ieee: &str) {
+    fn on_renamed(self: &Arc<Self>, from: &str, ieee: Ieee) {
         let Some(dev) = self.device(ieee) else { return };
         if self.device_settings(&dev).enabled {
             self.bus
@@ -474,27 +472,27 @@ impl<C: DeviceIo> Availability<C> {
     }
 
     /// `onDeviceAnnounce`
-    fn on_announce(self: &Arc<Self>, ieee: &str) {
+    fn on_announce(self: &Arc<Self>, ieee: Ieee) {
         if self.lock().started {
             self.retrieve_state(ieee);
         }
     }
 
     /// `retrieveState`: debounced (2 s) read of state / brightness / color after a reconnect.
-    fn retrieve_state(self: &Arc<Self>, ieee: &str) {
+    fn retrieve_state(self: &Arc<Self>, ieee: Ieee) {
         let Some(dev) = self.device(ieee) else { return };
         if self.io.definition_for(&dev).is_none() {
             return;
         }
-        let (this, id) = (self.clone(), ieee.to_string());
-        let task = spawn_after(2000.0, async move { this.read_state(&id).await });
-        if let Some(old) = self.lock().retrieve.insert(ieee.to_string(), task) {
+        let (this, id) = (self.clone(), ieee);
+        let task = spawn_after(2000.0, async move { this.read_state(id).await });
+        if let Some(old) = self.lock().retrieve.insert(ieee, task) {
             old.abort();
         }
     }
 
-    async fn read_state(&self, ieee: &str) {
-        self.lock().retrieve.remove(ieee);
+    async fn read_state(&self, ieee: Ieee) {
+        self.lock().retrieve.remove(&ieee);
         let Some(dev) = self.device(ieee) else { return };
         let Some(def) = self.io.definition_for(&dev) else {
             return;

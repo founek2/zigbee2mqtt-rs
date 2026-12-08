@@ -28,7 +28,7 @@ impl BrightnessMove {
     pub fn step(&self) -> Action {
         let step = self.clone();
         Action::ForDevice(DeviceActions(Arc::new(move |dev, store, _| {
-            let ieee = &dev.ieee_addr;
+            let ieee = dev.ieee_addr;
             let Some(up) = store.brightness_move(ieee, step.endpoint) else {
                 return vec![];
             };

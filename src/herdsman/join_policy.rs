@@ -12,14 +12,11 @@ use crate::types::Ieee;
 impl Controller {
     /// Whether a new device (joined or announced) is accepted; a rejected one is asked to leave
     /// without rejoining (in the background) and is not added.
-    pub(super) fn accept_joining(self: &Arc<Self>, nwk: u16, addr: &str) -> bool {
-        if self.read(|v| v.config.settings.accepts_joining(addr)) {
+    pub(super) fn accept_joining(self: &Arc<Self>, nwk: u16, ieee: Ieee) -> bool {
+        if self.read(|v| v.config.settings.accepts_joining(ieee)) {
             return true;
         }
-        let Ok(ieee) = addr.parse::<Ieee>() else {
-            return false;
-        };
-        tracing::debug!("Device '{addr}' rejected by handler, removing it");
+        tracing::debug!("Device '{ieee}' rejected by handler, removing it");
         let this = self.clone();
         tokio::spawn(async move {
             if let Err(e) = this.request_leave(nwk, ieee).await {
@@ -38,23 +35,25 @@ impl Controller {
         });
         let mut unwelcome = vec![];
         if passlist.is_empty() {
-            for ieee in blocklist {
-                match self.device(&ieee) {
+            for entry in blocklist {
+                // compared as strings, like zigbee2mqtt
+                let device = Ieee::parse_exact(&entry).and_then(|ieee| self.device(ieee));
+                match device {
                     Some(d) if d.is_coordinator() => {}
-                    Some(_) => {
+                    Some(d) => {
                         tracing::warn!(
-                            "Device on blocklist currently on the network ({ieee}), removing..."
+                            "Device on blocklist currently on the network ({entry}), removing..."
                         );
-                        unwelcome.push(ieee);
+                        unwelcome.push(d.ieee_addr);
                     }
                     None => tracing::debug!(
-                        "Ignoring blocklist device {ieee}, not currently on the network"
+                        "Ignoring blocklist device {entry}, not currently on the network"
                     ),
                 }
             }
         } else {
             for d in self.devices() {
-                if !d.is_coordinator() && !passlist.contains(&d.ieee_addr) {
+                if !d.is_coordinator() && !passlist.contains(&d.ieee_addr.to_string()) {
                     tracing::warn!(
                         "Device not on passlist currently on the network ({}), removing...",
                         d.ieee_addr
@@ -69,7 +68,7 @@ impl Controller {
         };
         for ieee in unwelcome {
             if let Err(e) = self
-                .remove_device(&ieee, how)
+                .remove_device(ieee, how)
                 .await
                 .with_context(|| format!("Failed to remove {ieee}"))
             {

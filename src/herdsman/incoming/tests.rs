@@ -10,12 +10,13 @@ use crate::config::Config;
 use crate::database::Database;
 use crate::devices::{MessageType, Payload, Registry, ZclMessage};
 use crate::herdsman::{Controller, ControllerEvent};
+use crate::types::Ieee;
 
 /// A Nous E8 smoke sensor (Tuya TS0601)
-const IEEE: &str = "0xc4d8c8fffe121215";
+const IEEE: Ieee = Ieee(0xc4d8_c8ff_fe12_1215);
 
 /// A Paulmann 500.67 remote
-const REMOTE: &str = "0x0017880100c0ffee";
+const REMOTE: Ieee = Ieee(0x0017_8801_00c0_ffee);
 const REMOTE_NWK: u16 = 0x2b2b;
 
 fn controller() -> Arc<Controller> {
@@ -41,7 +42,7 @@ fn controller_with(name: &str, yaml: &str) -> Arc<Controller> {
         pan_id: 0x1a62,
         extended_pan_id: "0xdddddddddddddddd".into(),
         channel: 11,
-        ieee: "0x00124b0011223344".into(),
+        ieee: Ieee(0x0012_4b00_1122_3344),
         firmware: "test".into(),
         coordinator_type: "zStack3x0",
     };

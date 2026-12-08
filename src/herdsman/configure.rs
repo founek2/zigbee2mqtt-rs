@@ -10,7 +10,7 @@ use serde_json::json;
 use super::{Controller, ControllerEvent};
 use crate::database::Change;
 use crate::devices::Definition;
-use crate::types::DeviceType;
+use crate::types::{DeviceType, Ieee};
 
 /// zigbee2mqtt gives up after this many failed configures of a device (until a restart).
 const MAX_ATTEMPTS: u8 = 3;
@@ -32,14 +32,14 @@ pub enum ConfigureTrigger {
 /// Book-keeping of the configure extension (`configuring`, `attempts`).
 #[derive(Default)]
 pub(super) struct Configuring {
-    running: std::collections::HashSet<String>,
-    attempts: std::collections::HashMap<String, u8>,
+    running: std::collections::HashSet<Ieee>,
+    attempts: std::collections::HashMap<Ieee, u8>,
 }
 
 impl Configuring {
-    pub(super) fn forget(&mut self, ieee: &str) {
-        self.running.remove(ieee);
-        self.attempts.remove(ieee);
+    pub(super) fn forget(&mut self, ieee: Ieee) {
+        self.running.remove(&ieee);
+        self.attempts.remove(&ieee);
     }
 }
 
@@ -47,14 +47,14 @@ impl Controller {
     /// Runs the definition's configure steps if `trigger` calls for it, stopping at the first
     /// failure. `configured` is recorded only when every step succeeded; a failure counts as
     /// an attempt and the configure runs again on the device's next message.
-    pub async fn configure(self: &Arc<Self>, ieee: &str, trigger: ConfigureTrigger) -> Result<()> {
+    pub async fn configure(self: &Arc<Self>, ieee: Ieee, trigger: ConfigureTrigger) -> Result<()> {
         let Some((def, name)) = self.start_configure(ieee, trigger) else {
             return Ok(());
         };
         tracing::info!("Configuring '{name}'");
         let result = self.run_configure(ieee, &def).await;
         let mut inner = self.lock();
-        inner.configuring.running.remove(ieee);
+        inner.configuring.running.remove(&ieee);
         match &result {
             Ok(()) => {
                 inner.db.update(ieee, Change::Structural, |d| {
@@ -65,11 +65,7 @@ impl Controller {
                 self.emit(ControllerEvent::DevicesChanged);
             }
             Err(e) => {
-                let attempt = inner
-                    .configuring
-                    .attempts
-                    .entry(ieee.to_string())
-                    .or_default();
+                let attempt = inner.configuring.attempts.entry(ieee).or_default();
                 *attempt = attempt.saturating_add(1);
                 tracing::error!("Failed to configure '{name}', attempt {attempt} ({e:#})");
             }
@@ -79,7 +75,7 @@ impl Controller {
 
     /// [`Controller::configure`] in the background, when the device is heard from. Most
     /// messages come from configured devices, so this checks before spawning.
-    pub(super) fn configure_when_seen(self: &Arc<Self>, ieee: &str) {
+    pub(super) fn configure_when_seen(self: &Arc<Self>, ieee: Ieee) {
         let pending = self.read(|v| {
             v.db.by_ieee(ieee)
                 .is_some_and(|d| d.is_interviewed() && !d.meta.contains_key("configured"))
@@ -91,7 +87,7 @@ impl Controller {
 
     /// zigbee2mqtt `eventBus.emitReconfigure`: forgets `configured` and configures again (end
     /// devices on their next message).
-    pub fn reconfigure(self: &Arc<Self>, ieee: &str) {
+    pub fn reconfigure(self: &Arc<Self>, ieee: Ieee) {
         self.update_device(ieee, Change::Structural, |d| d.meta.remove("configured"));
         self.spawn_configure(ieee, ConfigureTrigger::Reconfigure);
     }
@@ -102,7 +98,7 @@ impl Controller {
         if self.adapter.is_none() {
             return;
         }
-        let pending: Vec<String> = self
+        let pending: Vec<Ieee> = self
             .devices()
             .into_iter()
             .filter(|d| {
@@ -118,23 +114,23 @@ impl Controller {
             for ieee in pending {
                 tokio::time::sleep(Duration::from_secs(10)).await;
                 // failures are logged and counted as attempts
-                let _ = this.configure(&ieee, ConfigureTrigger::Started).await;
+                let _ = this.configure(ieee, ConfigureTrigger::Started).await;
             }
         });
     }
 
-    pub(super) fn spawn_configure(self: &Arc<Self>, ieee: &str, trigger: ConfigureTrigger) {
-        let (this, ieee) = (self.clone(), ieee.to_string());
+    pub(super) fn spawn_configure(self: &Arc<Self>, ieee: Ieee, trigger: ConfigureTrigger) {
+        let this = self.clone();
         tokio::spawn(async move {
             // failures are logged and counted as attempts
-            let _ = this.configure(&ieee, trigger).await;
+            let _ = this.configure(ieee, trigger).await;
         });
     }
 
     /// The checks of zigbee2mqtt's `configure`; marks the device as being configured.
     fn start_configure(
         &self,
-        ieee: &str,
+        ieee: Ieee,
         trigger: ConfigureTrigger,
     ) -> Option<(Arc<Definition>, String)> {
         let force = trigger == ConfigureTrigger::Request;
@@ -151,16 +147,16 @@ impl Controller {
                 return None;
             }
         }
-        let attempts = inner.configuring.attempts.get(ieee).copied().unwrap_or(0);
-        if inner.configuring.running.contains(ieee) || (attempts >= MAX_ATTEMPTS && !force) {
+        let attempts = inner.configuring.attempts.get(&ieee).copied().unwrap_or(0);
+        if inner.configuring.running.contains(&ieee) || (attempts >= MAX_ATTEMPTS && !force) {
             return None;
         }
-        inner.configuring.running.insert(ieee.to_string());
+        inner.configuring.running.insert(ieee);
         Some((def, inner.config.friendly_name(ieee)))
     }
 
     /// herdsman-converters `configure()` throws at the first failing step.
-    async fn run_configure(self: &Arc<Self>, ieee: &str, def: &Definition) -> Result<()> {
+    async fn run_configure(self: &Arc<Self>, ieee: Ieee, def: &Definition) -> Result<()> {
         for action in &def.configure {
             self.execute(ieee, action).await?;
         }
@@ -178,9 +174,10 @@ mod tests {
     use crate::database::Database;
     use crate::devices::Registry;
     use crate::herdsman::Controller;
+    use crate::types::Ieee;
 
     /// A SONOFF SNZB-02DR2: its configure binds and sets up reporting.
-    const IEEE: &str = "0xa4c1380f2d12ffff";
+    const IEEE: Ieee = Ieee(0xa4c1_380f_2d12_ffff);
 
     /// Without an adapter every configure step fails, like a sleeping device that does not
     /// answer.
@@ -200,7 +197,7 @@ mod tests {
             pan_id: 0x1a62,
             extended_pan_id: "0xdddddddddddddddd".into(),
             channel: 11,
-            ieee: "0x00124b0011223344".into(),
+            ieee: Ieee(0x0012_4b00_1122_3344),
             firmware: "test".into(),
             coordinator_type: "zStack3x0",
         };
@@ -214,7 +211,7 @@ mod tests {
         c.lock()
             .configuring
             .attempts
-            .get(IEEE)
+            .get(&IEEE)
             .copied()
             .unwrap_or(0)
     }

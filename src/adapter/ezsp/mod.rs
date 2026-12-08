@@ -133,7 +133,7 @@ impl EzspAdapter {
             pan_id: params.parameters.pan_id,
             extended_pan_id: wire_to_hex(params.parameters.extended_pan_id),
             channel: params.parameters.radio_channel,
-            ieee: Ieee(eui64.raw()).to_string(),
+            ieee: Ieee(eui64.raw()),
             firmware,
             coordinator_type: "EmberZNet",
         };

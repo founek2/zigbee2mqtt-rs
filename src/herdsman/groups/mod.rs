@@ -10,11 +10,11 @@ mod sync;
 use anyhow::{Result, anyhow};
 use serde_json::{Map, Value as Json};
 
-use super::execute::group_timer_owner;
 use super::{Controller, ControllerEvent};
 use crate::config::GroupSettings;
 use crate::database::GroupMember;
 use crate::devices::{Payload, PayloadExt};
+use crate::types::EntityId;
 
 /// A group as listed in `bridge/groups`.
 #[derive(Debug, Clone)]
@@ -77,7 +77,7 @@ impl Controller {
     pub fn group_state(&self, id: u16) -> Payload {
         self.lock()
             .states
-            .get(&id.to_string())
+            .get(EntityId::Group(id))
             .cloned()
             .unwrap_or_default()
     }
@@ -113,7 +113,7 @@ impl Controller {
         if !force {
             let members = self.member_endpoints(id);
             for m in members {
-                self.zcl_leave_group(&m.device_ieee_addr, m.endpoint_id, id)
+                self.zcl_leave_group(m.device_ieee_addr, m.endpoint_id, id)
                     .await?;
             }
         }
@@ -122,10 +122,10 @@ impl Controller {
             let name = inner.config.group_name(id);
             inner.config.remove_group(id)?;
             inner.db.remove_group(id);
-            inner.states.remove(&id.to_string());
+            inner.states.remove(EntityId::Group(id));
             name
         };
-        self.timers.clear(&group_timer_owner(id));
+        self.timers.clear(EntityId::Group(id));
         self.emit(ControllerEvent::GroupRemoved { id, friendly_name });
         self.emit(ControllerEvent::GroupsChanged);
         Ok(())

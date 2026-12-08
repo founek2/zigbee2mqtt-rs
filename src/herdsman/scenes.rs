@@ -5,7 +5,8 @@
 use crate::database::{Change, EndpointRecord, SceneInfo, SceneRecord, scene_list};
 use crate::devices::{Payload, SceneChange, SceneState};
 use crate::herdsman::execute::Target;
-use crate::herdsman::{Controller, ControllerEvent, SceneOwner};
+use crate::herdsman::{Controller, ControllerEvent};
+use crate::types::{EntityId, Ieee};
 
 impl Controller {
     /// Applies `change` to the scenes of the device's `endpoint` or of every member endpoint of
@@ -22,7 +23,7 @@ impl Controller {
                     tracing::warn!("{ieee}: a scene change without an endpoint is ignored");
                     return;
                 };
-                (SceneOwner::Device(ieee.clone()), vec![(ieee.clone(), ep)])
+                (EntityId::Device(*ieee), vec![(*ieee, ep)])
             }
             Target::Group { id, .. } => {
                 let members = self.member_endpoints(*id);
@@ -30,7 +31,7 @@ impl Controller {
                     .into_iter()
                     .map(|m| (m.device_ieee_addr, m.endpoint_id))
                     .collect();
-                (SceneOwner::Group(*id), endpoints)
+                (EntityId::Group(*id), endpoints)
             }
         };
         for (ieee, ep) in endpoints {
@@ -41,9 +42,9 @@ impl Controller {
                     ..
                 }
             )
-            .then(|| self.state(&ieee));
-            self.update_device(&ieee, Change::Structural, |d| {
-                if let Some(record) = d.endpoints.get_mut(&ep.to_string()) {
+            .then(|| self.state(ieee));
+            self.update_device(ieee, Change::Structural, |d| {
+                if let Some(record) = d.endpoints.get_mut(&ep) {
                     apply(record, change, current.as_ref());
                 }
             });
@@ -56,22 +57,20 @@ impl Controller {
         let members = self.member_endpoints(id);
         let devices: Vec<_> = members
             .iter()
-            .filter_map(|m| Some((self.device(&m.device_ieee_addr)?, m.endpoint_id)))
+            .filter_map(|m| Some((self.device(m.device_ieee_addr)?, m.endpoint_id)))
             .collect();
-        let endpoints = devices
-            .iter()
-            .filter_map(|(d, ep)| d.endpoints.get(&ep.to_string()));
+        let endpoints = devices.iter().filter_map(|(d, ep)| d.endpoints.get(ep));
         scene_list(endpoints, id)
     }
 
     /// zigbee2mqtt `result.membersState`: the members' optimistic states, when the group is
     /// optimistic.
-    pub(super) fn publish_members_state(&self, id: u16, states: &[(String, Payload)]) {
+    pub(super) fn publish_members_state(&self, id: u16, states: &[(Ieee, Payload)]) {
         if !self.group_settings(id).optimistic() {
             return;
         }
         for (ieee, state) in states.iter().filter(|(_, s)| !s.is_empty()) {
-            self.publish_state(ieee, state.clone());
+            self.publish_state(*ieee, state.clone());
         }
     }
 }

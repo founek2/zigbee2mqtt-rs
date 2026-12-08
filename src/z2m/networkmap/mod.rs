@@ -13,7 +13,7 @@ use super::Bridge;
 use crate::devices::Fields;
 use crate::herdsman::Scan;
 use crate::protocol::zdo::Route;
-use crate::types::DeviceType;
+use crate::types::{DeviceType, Ieee};
 use crate::util::now_ms;
 
 /// The format of a network map.
@@ -49,7 +49,7 @@ impl std::str::FromStr for MapType {
 
 /// A device of the map.
 pub(super) struct Node {
-    pub(super) ieee: String,
+    pub(super) ieee: Ieee,
     pub(super) nwk: u16,
     pub(super) friendly_name: String,
     pub(super) device_type: DeviceType,
@@ -67,7 +67,7 @@ fn route_json(r: &Route) -> Json {
 
 /// The links of the raw topology: one per active neighbor relationship, with the active routes
 /// going through that neighbor (zigbee2mqtt `networkScan`).
-fn links(scans: &[Scan], ieee_by_nwk: &HashMap<u16, String>) -> Vec<Json> {
+fn links(scans: &[Scan], ieee_by_nwk: &HashMap<u16, Ieee>) -> Vec<Json> {
     let mut links = vec![];
     for scan in scans {
         let Some(neighbors) = &scan.neighbors else {
@@ -78,12 +78,12 @@ fn links(scans: &[Scan], ieee_by_nwk: &HashMap<u16, String>) -> Vec<Json> {
             if n.relationship > 3 {
                 continue;
             }
-            let mut ieee = n.ieee.to_string();
+            let mut ieee = n.ieee;
             // some Xiaomi devices report 0x0000000000000000
             if n.ieee.0 == 0
                 && let Some(known) = ieee_by_nwk.get(&n.nwk)
             {
-                ieee.clone_from(known);
+                ieee = *known;
             }
             let routes: Vec<Json> = scan
                 .routes
@@ -173,7 +173,7 @@ impl Bridge {
             .devices()
             .into_iter()
             .filter_map(|d| {
-                let settings = c.device_settings(&d.ieee_addr);
+                let settings = c.device_settings(d.ieee_addr);
                 if settings.disabled == Some(true) {
                     return None;
                 }
@@ -199,8 +199,7 @@ impl Bridge {
                 })
             })
             .collect();
-        let ieee_by_nwk: HashMap<u16, String> =
-            nodes.iter().map(|n| (n.nwk, n.ieee.clone())).collect();
+        let ieee_by_nwk: HashMap<u16, Ieee> = nodes.iter().map(|n| (n.nwk, n.ieee)).collect();
         let links = links(&scan.scans, &ieee_by_nwk);
         let value = match map_type {
             MapType::Raw => json!({
@@ -241,7 +240,7 @@ mod tests {
     #[test]
     fn links_with_routes() {
         let scans = [Scan {
-            ieee: "0x00000000000000aa".into(),
+            ieee: Ieee(0xaa),
             nwk: 0,
             neighbors: Some(vec![
                 neighbor(0xbb, 0x1111, 1, 200),
@@ -263,7 +262,7 @@ mod tests {
                 },
             ]),
         }];
-        let by_nwk = HashMap::from([(0x2222, "0x00000000000000cc".to_string())]);
+        let by_nwk = HashMap::from([(0x2222, Ieee(0xcc))]);
         let links = links(&scans, &by_nwk);
         assert_eq!(links.len(), 2);
         assert_eq!(
@@ -291,9 +290,9 @@ mod tests {
         assert_eq!(supports(&exposes), "switch (state), power");
     }
 
-    fn node(ieee: &str, name: &str, device_type: DeviceType, nwk: u16) -> Node {
+    fn node(ieee: Ieee, name: &str, device_type: DeviceType, nwk: u16) -> Node {
         Node {
-            ieee: ieee.into(),
+            ieee,
             nwk,
             friendly_name: name.into(),
             device_type,
@@ -310,16 +309,26 @@ mod tests {
     #[test]
     fn text_formats_match_zigbee2mqtt() {
         const NOW: i64 = 1_700_000_000_000;
-        let mut plug = node("0x00124b0000000002", "plug", DeviceType::Router, 0x1234);
+        let mut plug = node(
+            Ieee(0x0012_4b00_0000_0002),
+            "plug",
+            DeviceType::Router,
+            0x1234,
+        );
         plug.last_seen = Some(1_699_999_938_000);
         plug.definition =
             Some(json!({"model": "SP-1", "vendor": "Acme", "description": "Smart \"plug\""}));
-        let mut door = node("0x00124b0000000003", "Door", DeviceType::EndDevice, 0xabcd);
+        let mut door = node(
+            Ieee(0x0012_4b00_0000_0003),
+            "Door",
+            DeviceType::EndDevice,
+            0xabcd,
+        );
         door.last_seen = Some(1_699_992_470_000);
         door.failed = Some(vec!["lqi", "routingTable"]);
         let nodes = [
             node(
-                "0x00124b0000000001",
+                Ieee(0x0012_4b00_0000_0001),
                 "Coordinator",
                 DeviceType::Coordinator,
                 0,

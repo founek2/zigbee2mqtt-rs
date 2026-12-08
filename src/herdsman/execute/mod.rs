@@ -22,12 +22,13 @@ use super::Controller;
 use crate::adapter::HA_PROFILE;
 use crate::database::DeviceRecord;
 use crate::devices::{Action, Definition, ZclAction};
+use crate::types::{EntityId, Ieee};
 
 /// What actions are executed for.
 #[derive(Clone)]
 pub enum Target {
     /// A device, by IEEE address.
-    Device(String),
+    Device(Ieee),
     /// A group: requests go to the group, conditions are answered by `member`, the device whose
     /// converter produced the actions (its definition also resolves cluster names).
     Group { id: u16, member: Arc<GroupMember> },
@@ -41,23 +42,18 @@ pub struct GroupMember {
 
 impl Target {
     /// The owner of the target's timers in [`super::timers::Timers`].
-    fn timer_owner(&self) -> String {
+    fn timer_owner(&self) -> EntityId {
         match self {
-            Self::Device(ieee) => ieee.clone(),
-            Self::Group { id, .. } => group_timer_owner(*id),
+            Self::Device(ieee) => EntityId::Device(*ieee),
+            Self::Group { id, .. } => EntityId::Group(*id),
         }
     }
-}
-
-/// The timer owner of a group (IEEE addresses never look like this).
-pub(super) fn group_timer_owner(id: u16) -> String {
-    format!("group/{id}")
 }
 
 impl fmt::Display for Target {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Device(ieee) => f.write_str(ieee),
+            Self::Device(ieee) => ieee.fmt(f),
             Self::Group { id, .. } => write!(f, "group {id}"),
         }
     }
@@ -65,9 +61,8 @@ impl fmt::Display for Target {
 
 impl Controller {
     /// Executes one action produced by a converter / configure / poll for a device.
-    pub async fn execute(self: &Arc<Self>, ieee: &str, action: &Action) -> Result<()> {
-        self.execute_on(&Target::Device(ieee.to_string()), action)
-            .await
+    pub async fn execute(self: &Arc<Self>, ieee: Ieee, action: &Action) -> Result<()> {
+        self.execute_on(&Target::Device(ieee), action).await
     }
 
     /// Executes one action for a device or a group.
@@ -101,7 +96,7 @@ impl Controller {
                     state_property,
                 } => match target {
                     Target::Device(ieee) => {
-                        self.read_result(ieee, read, state_property.as_deref())
+                        self.read_result(*ieee, read, state_property.as_deref())
                             .await
                     }
                     // a group read gets no answer to publish
@@ -130,7 +125,7 @@ impl Controller {
                     Ok(())
                 }
                 Action::ForEachEndpoint { endpoints, actions } => match target {
-                    Target::Device(ieee) => self.for_each_endpoint(ieee, endpoints, actions).await,
+                    Target::Device(ieee) => self.for_each_endpoint(*ieee, endpoints, actions).await,
                     // a group has no endpoints: the actions are sent once
                     Target::Group { .. } => self.execute_all(target, actions).await,
                 },
@@ -163,7 +158,7 @@ impl Controller {
                 }
                 Action::ForDevice(f) => {
                     let dev = self.target_device(target)?;
-                    let state = self.state(&dev.ieee_addr);
+                    let state = self.state(dev.ieee_addr);
                     let actions = (f.0)(&dev, self.registry.store(), &state);
                     self.execute_all(target, &actions).await
                 }
@@ -188,7 +183,7 @@ impl Controller {
                     Ok(())
                 }
                 Action::CancelTimers { key } => {
-                    self.timers.cancel(&target.timer_owner(), key);
+                    self.timers.cancel(target.timer_owner(), key);
                     Ok(())
                 }
                 Action::Delayed { ms, action } => {
@@ -226,7 +221,7 @@ impl Controller {
                     error,
                 } => match target {
                     Target::Device(ieee) => {
-                        self.expect_status(ieee, command, *response, accept, error)
+                        self.expect_status(*ieee, command, *response, accept, error)
                             .await
                     }
                     // a group answers nothing
@@ -247,7 +242,7 @@ impl Controller {
                 }
                 Action::PublishState(payload) | Action::PublishBefore(payload) => {
                     match target {
-                        Target::Device(ieee) => self.publish_state(ieee, payload.clone()),
+                        Target::Device(ieee) => self.publish_state(*ieee, payload.clone()),
                         Target::Group { id, .. } => self.publish_group_state(*id, payload.clone()),
                     }
                     Ok(())
@@ -259,7 +254,7 @@ impl Controller {
     /// The device record conditions are evaluated on: the device, or the group's member.
     fn target_device(&self, target: &Target) -> Result<DeviceRecord> {
         match target {
-            Target::Device(ieee) => self.device_snapshot(ieee),
+            Target::Device(ieee) => self.device_snapshot(*ieee),
             Target::Group { member, .. } => Ok(member.device.clone()),
         }
     }
@@ -267,9 +262,9 @@ impl Controller {
 
 /// The IEEE address of a device target; `None` (logged) for a group, which skips steps that
 /// only make sense for one device.
-fn device_only<'t>(target: &'t Target, action: &Action) -> Option<&'t str> {
+fn device_only(target: &Target, action: &Action) -> Option<Ieee> {
     match target {
-        Target::Device(ieee) => Some(ieee),
+        Target::Device(ieee) => Some(*ieee),
         Target::Group { .. } => {
             tracing::debug!("{target}: skipping device specific step {action:?}");
             None

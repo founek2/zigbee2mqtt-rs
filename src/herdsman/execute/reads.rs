@@ -8,12 +8,13 @@ use serde_json::{Value as Json, json};
 use crate::adapter::HA_PROFILE;
 use crate::devices::ZclAction;
 use crate::herdsman::Controller;
+use crate::types::Ieee;
 
 impl Controller {
     /// [`crate::devices::Action::ExpectRead`]: the read must answer `attribute` = `value`.
     pub(super) async fn expect_read(
         self: &Arc<Self>,
-        ieee: &str,
+        ieee: Ieee,
         action: &ZclAction,
         attribute: &str,
         value: &Json,
@@ -30,7 +31,7 @@ impl Controller {
     /// `state_property`.
     pub(super) async fn read_result(
         self: &Arc<Self>,
-        ieee: &str,
+        ieee: Ieee,
         action: &ZclAction,
         state_property: Option<&str>,
     ) -> Result<()> {
@@ -52,7 +53,7 @@ impl Controller {
     /// divisor / multiplier attributes of the cluster.
     pub(super) async fn scaled_reporting(
         self: &Arc<Self>,
-        ieee: &str,
+        ieee: Ieee,
         divisor: &str,
         multiplier: &str,
         action: &ZclAction,
@@ -93,7 +94,7 @@ impl Controller {
     /// read again attribute by attribute, failures are only logged.
     pub(super) async fn read_in_batches(
         self: &Arc<Self>,
-        ieee: &str,
+        ieee: Ieee,
         endpoint: Option<u8>,
         cluster: &str,
         attributes: &[String],

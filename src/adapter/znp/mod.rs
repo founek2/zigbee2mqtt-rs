@@ -130,7 +130,7 @@ impl ZnpAdapter {
             pan_id,
             extended_pan_id: Ieee(u64::from_be_bytes(extended_pan_id)).to_string(),
             channel,
-            ieee: Ieee(ieee).to_string(),
+            ieee: Ieee(ieee),
             firmware,
             coordinator_type,
         };

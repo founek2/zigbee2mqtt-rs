@@ -8,11 +8,11 @@ use anyhow::Result;
 
 use super::Controller;
 use crate::protocol::zdo::{Neighbor, Route};
-use crate::types::DeviceType;
+use crate::types::{DeviceType, Ieee};
 
 /// The tables read from one router / the coordinator.
 pub struct Scan {
-    pub ieee: String,
+    pub ieee: Ieee,
     pub nwk: u16,
     pub neighbors: Option<Vec<Neighbor>>,
     pub routes: Option<Vec<Route>>,
@@ -22,7 +22,7 @@ pub struct Scan {
 pub struct NetworkScan {
     pub scans: Vec<Scan>,
     /// The tables (`lqi`, `routingTable`) that couldn't be read, by IEEE address.
-    pub failed: HashMap<String, Vec<&'static str>>,
+    pub failed: HashMap<Ieee, Vec<&'static str>>,
 }
 
 impl Controller {
@@ -36,13 +36,13 @@ impl Controller {
         };
         for d in self.devices() {
             if d.device_type == DeviceType::EndDevice
-                || self.device_settings(&d.ieee_addr).disabled == Some(true)
+                || self.device_settings(d.ieee_addr).disabled == Some(true)
             {
                 continue;
             }
             let name = self.display_name(&d);
             tokio::time::sleep(Duration::from_secs(1)).await;
-            let fails = scan.failed.entry(d.ieee_addr.clone()).or_default();
+            let fails = scan.failed.entry(d.ieee_addr).or_default();
             let neighbors = match retry(|| self.lqi_table(d.nwk_addr)).await {
                 Ok(n) => Some(n),
                 Err(e) => {

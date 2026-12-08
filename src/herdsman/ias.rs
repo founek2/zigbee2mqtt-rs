@@ -14,6 +14,7 @@ use super::request::ZclRequest;
 use crate::adapter::HA_PROFILE;
 use crate::devices::{Fields, ZclAction};
 use crate::protocol::zcl::specific::ss_ias_zone;
+use crate::types::Ieee;
 
 /// ssIasZone `enrollRsp` (success, zone ID [`IAS_ZONE_ID`]), not waiting for an answer.
 pub(super) fn enroll_response(nwk: u16, endpoint: u8) -> ZclRequest {
@@ -26,7 +27,7 @@ pub(super) fn enroll_response(nwk: u16, endpoint: u8) -> ZclRequest {
 
 impl Controller {
     /// Writes the coordinator as CIE address of the zone on `endpoint` and enrolls it.
-    pub(super) async fn enroll_ias_zone(self: &Arc<Self>, ieee: &str, endpoint: u8) -> Result<()> {
+    pub(super) async fn enroll_ias_zone(self: &Arc<Self>, ieee: Ieee, endpoint: u8) -> Result<()> {
         let write = ZclAction::write(
             "ssIasZone",
             vec![("iasCieAddr".into(), None, json!(self.network.ieee))],
@@ -46,7 +47,7 @@ impl Controller {
     /// the coordinator, else enrolls it and checks the result after 500 ms.
     pub(super) async fn ensure_ias_enrollment(
         self: &Arc<Self>,
-        ieee: &str,
+        ieee: Ieee,
         endpoint: u8,
     ) -> Result<()> {
         if self.ias_enrolled(&self.read_ias_state(ieee, endpoint).await?) {
@@ -67,7 +68,7 @@ impl Controller {
 
     async fn read_ias_state(
         self: &Arc<Self>,
-        ieee: &str,
+        ieee: Ieee,
         endpoint: u8,
     ) -> Result<Map<String, Json>> {
         let read = ZclAction::read("ssIasZone", ["zoneState", "iasCieAddr"]).endpoint(endpoint);
@@ -78,6 +79,6 @@ impl Controller {
         state.get_u64("zoneState") == Some(1)
             && state
                 .get_str("iasCieAddr")
-                .is_some_and(|a| a.eq_ignore_ascii_case(&self.network.ieee))
+                .is_some_and(|a| a.parse::<Ieee>() == Ok(self.network.ieee))
     }
 }

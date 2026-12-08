@@ -37,7 +37,7 @@ impl Controller {
             let index = match known {
                 Some(i) => i,
                 None => {
-                    let Some(dev) = self.device(&m.device_ieee_addr) else {
+                    let Some(dev) = self.device(m.device_ieee_addr) else {
                         continue;
                     };
                     let def = self.definition_for(&dev);

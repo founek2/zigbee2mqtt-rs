@@ -8,6 +8,7 @@ use super::Bridge;
 use crate::config::{Delivery, Output};
 use crate::database::DeviceRecord;
 use crate::devices::PayloadExt;
+use crate::types::{EntityId, Ieee};
 
 /// `advanced.last_seen` formatting of a device's last seen time.
 fn format_last_seen(ts: i64, mode: &str) -> Option<Json> {
@@ -77,7 +78,7 @@ fn attribute_messages(root: &str, payload: &Map<String, Json>, out: &mut Vec<(St
 
 impl Bridge {
     /// `<friendly_name>`: the device state with `last_seen`, retained if configured.
-    pub(super) fn publish_device_state(&self, ieee: &str, mut message: Map<String, Json>) {
+    pub(super) fn publish_device_state(&self, ieee: Ieee, mut message: Map<String, Json>) {
         let dev = self.controller.device(ieee);
         let definition = dev.as_ref().and_then(|d| self.controller.definition_for(d));
         let (topic, delivery, homeassistant, output) = self.controller.read(|v| {
@@ -161,12 +162,15 @@ impl Bridge {
     pub(super) fn publish_cached_states(&self) {
         let (send, devices, groups) = self.controller.read(|v| {
             let a = &v.config.settings.advanced;
-            let devices: Vec<_> = (v.db.devices().iter())
+            let devices: Vec<_> = (v.db.devices())
                 .filter(|d| !d.is_coordinator())
-                .filter_map(|d| Some((d.ieee_addr.clone(), v.states.get(&d.ieee_addr)?.clone())))
+                .filter_map(|d| Some((d.ieee_addr, v.states.get(d.ieee_addr)?.clone())))
                 .collect();
             let groups: Vec<_> = (v.config.settings.groups.keys())
-                .filter_map(|id| Some((id.parse::<u16>().ok()?, v.states.get(id)?.clone())))
+                .filter_map(|id| {
+                    let id = id.parse::<u16>().ok()?;
+                    Some((id, v.states.get(EntityId::Group(id))?.clone()))
+                })
                 .collect();
             (
                 a.cache_state && a.cache_state_send_on_startup,
@@ -178,7 +182,7 @@ impl Bridge {
             return;
         }
         for (ieee, state) in devices {
-            self.publish_device_state(&ieee, state);
+            self.publish_device_state(ieee, state);
         }
         for (id, state) in groups {
             self.publish_group_state(id, state);
@@ -190,18 +194,17 @@ impl Bridge {
         self.controller.read(|v| {
             let last_seen = &v.config.settings.advanced.last_seen;
             v.db.devices()
-                .iter()
                 .filter(|d| !d.is_coordinator())
                 .map(|d| {
-                    let mut s = v.states.get(&d.ieee_addr).cloned().unwrap_or_default();
+                    let mut s = v.states.get(d.ieee_addr).cloned().unwrap_or_default();
                     if let Some(value) = d.last_seen.and_then(|ts| format_last_seen(ts, last_seen))
                     {
                         s.set("last_seen", value);
                     }
-                    (v.config.friendly_name(&d.ieee_addr), Json::Object(s))
+                    (v.config.friendly_name(d.ieee_addr), Json::Object(s))
                 })
                 .chain(v.config.settings.groups.iter().filter_map(|(id, g)| {
-                    let state = v.states.get(id)?;
+                    let state = v.states.get(EntityId::Group(id.parse().ok()?))?;
                     let name = g.friendly_name.clone().unwrap_or_else(|| id.clone());
                     Some((name, Json::Object(state.clone())))
                 }))
@@ -278,13 +281,13 @@ mod tests {
         use crate::bus::Scope;
 
         let yaml = "homeassistant: false\nmqtt:\n  version: 5\nadvanced:\n  output: attribute_and_json\n\
-                    devices:\n  '0x01':\n    friendly_name: lamp\n    qos: 1\n    retention: 37\n\
+                    devices:\n  '0x00124b0000000001':\n    friendly_name: lamp\n    qos: 1\n    retention: 37\n\
                     groups:\n  '5':\n    friendly_name: room\n    retain: true\n    qos: 2\n    retention: 10\n";
         let (bridge, bus, dir) = super::super::test_support::test_bridge("retention", yaml);
         let mut rx = bus.subscribe();
 
         let state = |v: Json| v.as_object().unwrap().clone();
-        bridge.publish_device_state("0x01", state(json!({"state": "ON"})));
+        bridge.publish_device_state(Ieee(0x0012_4b00_0000_0001), state(json!({"state": "ON"})));
         bridge.publish_group_state(5, state(json!({"state": "OFF"})));
         let published: Vec<_> = std::iter::from_fn(|| rx.try_recv().ok())
             .map(|p| (p.topic, p.scope, p.retain, p.qos, p.expiry))

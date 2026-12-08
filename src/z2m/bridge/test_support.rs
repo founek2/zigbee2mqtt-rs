@@ -23,7 +23,7 @@ pub(super) fn test_bridge(name: &str, yaml: &str) -> (Arc<Bridge>, Arc<Bus>, std
         pan_id: 0x1a62,
         extended_pan_id: "0xdddddddddddddddd".into(),
         channel: 11,
-        ieee: "0x00124b0011223344".into(),
+        ieee: crate::types::Ieee(0x0012_4b00_1122_3344),
         firmware: "test".into(),
         coordinator_type: "zStack3x0",
     };

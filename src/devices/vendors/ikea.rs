@@ -141,7 +141,7 @@ fn track_freezing(next: NativeSet) -> NativeSet {
 
 fn frozen_until<T>(meta: &Meta, f: impl FnOnce(&mut FrozenUntil) -> T) -> T {
     meta.store
-        .with(&meta.device.ieee_addr, "ikea_frozen_until", f)
+        .with(meta.device.ieee_addr, "ikea_frozen_until", f)
 }
 
 /// `bulbOnEvent` on `deviceAnnounce`: IKEA bulbs lose their configured reporting (not their

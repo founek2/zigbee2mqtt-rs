@@ -87,7 +87,7 @@ async fn matching_network_is_resumed() {
         "network kept"
     );
     assert_eq!(a.info.pan_id, 0x1a62);
-    assert_eq!(a.info.ieee, "0x0102030405060708");
+    assert_eq!(a.info.ieee.to_string(), "0x0102030405060708");
     assert_eq!(a.info.extended_pan_id, "0xdddddddddddddddd");
     assert_eq!(a.info.coordinator_type, "EmberZNet");
     assert!(a.info.firmware.contains("7.4.4"), "{}", a.info.firmware);
@@ -212,7 +212,7 @@ async fn device_joins_and_is_interviewed() {
 
     c.permit_join(60, None).await.unwrap();
     assert!(sim.snapshot().permit_join);
-    let record = interviewed(&c, &Ieee(PLUG).to_string()).await;
+    let record = interviewed(&c, Ieee(PLUG)).await;
     assert_eq!(record.model_id.as_deref(), Some("SIM-PLUG1"));
     assert_eq!(record.device_type, crate::types::DeviceType::Router);
 
@@ -245,7 +245,7 @@ async fn device_with_install_code_joins() {
         .await
         .unwrap();
     c.permit_join(60, None).await.unwrap();
-    let record = interviewed(&c, &Ieee(PLUG).to_string()).await;
+    let record = interviewed(&c, Ieee(PLUG)).await;
     assert_eq!(record.model_id.as_deref(), Some("SIM-PLUG1"));
     let _ = std::fs::remove_dir_all(dir);
 }

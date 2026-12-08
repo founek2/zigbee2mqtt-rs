@@ -7,7 +7,7 @@ use serde::Deserialize;
 
 use super::payload::{Loose, lenient, parse};
 use crate::database::DeviceRecord;
-use crate::types::DeviceType;
+use crate::types::{DeviceType, Ieee};
 use crate::z2m::Bridge;
 
 /// Clusters bound when a request names none (zigbee2mqtt `CLUSTER_CANDIDATES`).
@@ -32,7 +32,7 @@ const DEFAULT_BIND_GROUP_ID: u16 = 901;
 /// What a cluster is bound to.
 enum Target {
     Device {
-        ieee: String,
+        ieee: Ieee,
         record: Box<DeviceRecord>,
         name: String,
         endpoint: u8,
@@ -122,7 +122,7 @@ impl Bridge {
                     e
                 }
             })?;
-        let (source_ieee, source_name, source_ep) = (&source.ieee, &source.name, source.endpoint);
+        let (source_ieee, source_name, source_ep) = (source.ieee, &source.name, source.endpoint);
         let source = &source.record;
         let target = self.bind_target(&r.to, &to_text, r.to_endpoint.as_ref())?;
         let target_name = match &target {
@@ -148,7 +148,7 @@ impl Bridge {
                     if !should_bind(source, source_ep, Some((record, *endpoint)), cluster) {
                         continue;
                     }
-                    c.bind_endpoint(source_ieee, source_ep, cluster, ieee, *endpoint, unbind)
+                    c.bind_endpoint(source_ieee, source_ep, cluster, *ieee, *endpoint, unbind)
                         .await
                 }
                 Target::Group { id, .. } => {
@@ -232,7 +232,7 @@ impl Bridge {
                 name: c.group_name(id),
             });
         };
-        let record = c.device(&ieee).ok_or_else(missing)?;
+        let record = c.device(ieee).ok_or_else(missing)?;
         let name = c.display_name(&record);
         let endpoint = self.resolve_endpoint(&record, &name, to_endpoint)?;
         Ok(Target::Device {
@@ -245,7 +245,7 @@ impl Bridge {
 
     /// After unbinding from the coordinator: reports of the unbound clusters are not needed any
     /// more (maximum interval 0xffff disables them).
-    async fn disable_reportings(&self, ieee: &str, endpoint: u8, clusters: &[String]) {
+    async fn disable_reportings(&self, ieee: Ieee, endpoint: u8, clusters: &[String]) {
         let c = &self.controller;
         let Some(dev) = c.device(ieee) else { return };
         for name in clusters {
@@ -287,7 +287,7 @@ impl Bridge {
                 .collect(),
             _ => vec!["0xffffffffffffffff".into()],
         };
-        c.clear_binds(&ieee, &list).await?;
+        c.clear_binds(ieee, &list).await?;
         c.notify_devices_changed();
         Ok(json!({"target": r.target, "ieee_list": list}))
     }
@@ -305,7 +305,7 @@ mod tests {
             ..Default::default()
         };
         d.endpoints.insert(
-            "1".into(),
+            1,
             EndpointRecord {
                 ep_id: 1,
                 in_cluster_list: input.to_vec(),

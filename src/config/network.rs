@@ -284,7 +284,7 @@ mod tests {
             [2, 4, 6, 8, 10, 12, 14, 16, 1, 3, 5, 7, 9, 11, 13, 15]
         );
         // a write-back keeps the references
-        cfg.ensure_device("0x0011").unwrap();
+        cfg.ensure_device(crate::types::Ieee(0x11)).unwrap();
         let after = std::fs::read_to_string(dir.join("configuration.yaml")).unwrap();
         assert!(after.contains("!secret network_key") && after.contains("!secret mqtt_password"));
         assert_eq!(cfg.settings.mqtt.password.as_deref(), Some("pw"));

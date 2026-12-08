@@ -9,6 +9,7 @@ use serde_json::Value as Json;
 use super::Target;
 use crate::devices::{Action, Definition, EndpointSelector};
 use crate::herdsman::Controller;
+use crate::types::Ieee;
 
 impl Controller {
     /// Executes `actions` in order, stopping at the first failure.
@@ -26,11 +27,11 @@ impl Controller {
     /// [`Action::ForEachEndpoint`]
     pub(super) async fn for_each_endpoint(
         self: &Arc<Self>,
-        ieee: &str,
+        ieee: Ieee,
         endpoints: &EndpointSelector,
         actions: &[Action],
     ) -> Result<()> {
-        let target = Target::Device(ieee.to_string());
+        let target = Target::Device(ieee);
         for ep in self.select_endpoints(ieee, endpoints)? {
             for a in actions {
                 self.execute_boxed(&target, &a.clone().with_default_endpoint(ep))
@@ -119,7 +120,7 @@ impl Controller {
             }
         });
         self.timers
-            .add(&target.timer_owner(), key, handle.abort_handle());
+            .add(target.timer_owner(), key, handle.abort_handle());
     }
 
     /// [`Action::Delayed`]: runs `action` after `ms` without waiting for it.
@@ -134,7 +135,7 @@ impl Controller {
     }
 
     /// The endpoints of the device an [`Action::ForEachEndpoint`] runs on, in endpoint order.
-    fn select_endpoints(&self, ieee: &str, selector: &EndpointSelector) -> Result<Vec<u8>> {
+    fn select_endpoints(&self, ieee: Ieee, selector: &EndpointSelector) -> Result<Vec<u8>> {
         let dev = self.device_snapshot(ieee)?;
         let def = self.definition_for(&dev);
         let clusters = def.as_deref().map(Definition::clusters).unwrap_or_default();
@@ -280,8 +281,9 @@ mod tests {
         use crate::database::Database;
         use crate::devices::{Action, BrightnessMove, Registry};
         use crate::herdsman::{Controller, ControllerEvent};
+        use crate::types::Ieee;
 
-        pub(super) const IEEE: &str = "0x00158d0001234567";
+        pub(super) const IEEE: Ieee = Ieee(0x0015_8d00_0123_4567);
 
         pub(super) fn controller() -> Arc<Controller> {
             let dir = std::env::temp_dir().join(format!("z2m-rs-move-{}", std::process::id()));
@@ -297,7 +299,7 @@ mod tests {
                 pan_id: 0x1a62,
                 extended_pan_id: "0xdddddddddddddddd".into(),
                 channel: 11,
-                ieee: "0x00124b0011223344".into(),
+                ieee: Ieee(0x0012_4b00_1122_3344),
                 firmware: "test".into(),
                 coordinator_type: "zStack3x0",
             };

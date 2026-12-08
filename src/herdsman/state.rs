@@ -1,6 +1,6 @@
-//! Persistent device state in `state-v2.json`: `{ieee: {property: {"value": value, "timestamp":
-//! epoch_ms}}}`, the time each property was last updated (reported by the device or set
-//! optimistically).
+//! Persistent device and group state in `state-v2.json`: `{id: {property: {"value": value,
+//! "timestamp": epoch_ms}}}` (`id` is a device's IEEE address or a group ID), the time each
+//! property was last updated (reported by the device or set optimistically).
 //!
 //! zigbee2mqtt's `state.json` (`{ieee: {property: value}}`) is only read, when there is no
 //! `state-v2.json` yet (a zigbee2mqtt data directory): its properties get the file's
@@ -14,12 +14,22 @@ use anyhow::Result;
 use serde_json::{Map, Value as Json, json};
 
 use crate::devices::{Fields, Payload};
+use crate::types::EntityId;
 use crate::util::FileWrite;
 
-/// Property values per device (IEEE address).
-pub type Values = HashMap<String, Payload>;
-/// Update time (epoch ms) per device and property.
-pub type Timestamps = HashMap<String, HashMap<String, i64>>;
+/// Property values per device or group.
+type Values = HashMap<EntityId, Payload>;
+/// Update time (epoch ms) per device or group and property.
+type Timestamps = HashMap<EntityId, HashMap<String, i64>>;
+
+/// The device or group a key of the file names; other keys are dropped (logged).
+fn entity_id(key: &str, path: &Path) -> Option<EntityId> {
+    let id = key.parse().ok();
+    if id.is_none() {
+        tracing::warn!("Ignoring '{key}' in {}", path.display());
+    }
+    id
+}
 
 /// `state-v2.json` next to `state.json`.
 pub fn v2_path(state_path: &Path) -> PathBuf {
@@ -43,13 +53,16 @@ fn read_json(path: &Path) -> Option<Map<String, Json>> {
 }
 
 /// Splits `state-v2.json` content into values and timestamps.
-fn parse_v2(m: Map<String, Json>) -> (Values, Timestamps) {
+fn parse_v2(m: Map<String, Json>, path: &Path) -> (Values, Timestamps) {
     let (mut values, mut timestamps) = (Values::new(), Timestamps::new());
-    for (ieee, props) in m {
+    for (key, props) in m {
         let Json::Object(props) = props else { continue };
+        let Some(id) = entity_id(&key, path) else {
+            continue;
+        };
         let (v, t) = (
-            values.entry(ieee.clone()).or_default(),
-            timestamps.entry(ieee).or_default(),
+            values.entry(id).or_default(),
+            timestamps.entry(id).or_default(),
         );
         for (prop, entry) in props {
             let Json::Object(mut entry) = entry else {
@@ -66,10 +79,10 @@ fn parse_v2(m: Map<String, Json>) -> (Values, Timestamps) {
 
 /// Loads `state-v2.json`, or zigbee2mqtt's `state.json` when there is no `state-v2.json` (see
 /// the module documentation).
-pub fn load(state_path: &Path) -> (Values, Timestamps) {
+fn load(state_path: &Path) -> (Values, Timestamps) {
     let v2 = v2_path(state_path);
     if v2.exists() {
-        return read_json(&v2).map(parse_v2).unwrap_or_default();
+        return read_json(&v2).map(|m| parse_v2(m, &v2)).unwrap_or_default();
     }
     let Some(v1) = read_json(state_path) else {
         return Default::default();
@@ -77,11 +90,14 @@ pub fn load(state_path: &Path) -> (Values, Timestamps) {
     let time = modified_ms(state_path).unwrap_or_else(crate::util::now_ms);
     let mut values = Values::new();
     let mut timestamps = Timestamps::new();
-    for (ieee, props) in v1 {
+    for (key, props) in v1 {
         let Json::Object(props) = props else { continue };
+        let Some(id) = entity_id(&key, state_path) else {
+            continue;
+        };
         let ts = props.keys().map(|prop| (prop.clone(), time)).collect();
-        timestamps.insert(ieee.clone(), ts);
-        values.insert(ieee, props);
+        timestamps.insert(id, ts);
+        values.insert(id, props);
     }
     (values, timestamps)
 }
@@ -90,8 +106,8 @@ pub fn load(state_path: &Path) -> (Values, Timestamps) {
 fn files(state_path: &Path, values: &Values, timestamps: &Timestamps) -> Result<Vec<FileWrite>> {
     let v2: Map<String, Json> = values
         .iter()
-        .map(|(ieee, props)| {
-            let ts = timestamps.get(ieee);
+        .map(|(id, props)| {
+            let ts = timestamps.get(id);
             let entries: Map<String, Json> = props
                 .iter()
                 .map(|(prop, value)| {
@@ -99,7 +115,7 @@ fn files(state_path: &Path, values: &Values, timestamps: &Timestamps) -> Result<
                     (prop.clone(), json!({"value": value, "timestamp": t}))
                 })
                 .collect();
-            (ieee.clone(), Json::Object(entries))
+            (id.to_string(), Json::Object(entries))
         })
         .collect();
     Ok(vec![FileWrite::new(
@@ -136,17 +152,18 @@ impl StateStore {
         }
     }
 
-    pub fn get(&self, ieee: &str) -> Option<&Payload> {
-        self.values.get(ieee)
+    pub fn get(&self, id: impl Into<EntityId>) -> Option<&Payload> {
+        self.values.get(&id.into())
     }
 
-    /// Merges `update` into the state of `ieee` (zigbee2mqtt `cache_state`) and returns the
+    /// Merges `update` into the state of `id` (zigbee2mqtt `cache_state`) and returns the
     /// message to publish: the merged state including `update`'s transient properties (`action`,
     /// ...), which are not kept in the cache (zigbee2mqtt `CACHE_IGNORE_PROPERTIES`).
-    pub fn merge(&mut self, ieee: &str, update: Payload, now: i64) -> Payload {
+    pub fn merge(&mut self, id: impl Into<EntityId>, update: Payload, now: i64) -> Payload {
+        let id = id.into();
         self.dirty = true;
-        let timestamps = self.timestamps.entry(ieee.to_string()).or_default();
-        let state = self.values.entry(ieee.to_string()).or_default();
+        let timestamps = self.timestamps.entry(id).or_default();
+        let state = self.values.entry(id).or_default();
         let mut message = state.clone();
         for (key, value) in update {
             merge_value(&mut message, &key, value.clone());
@@ -158,21 +175,22 @@ impl StateStore {
         message
     }
 
-    pub fn remove(&mut self, ieee: &str) {
+    pub fn remove(&mut self, id: impl Into<EntityId>) {
+        let id = id.into();
         self.dirty = true;
-        self.values.remove(ieee);
-        self.timestamps.remove(ieee);
+        self.values.remove(&id);
+        self.timestamps.remove(&id);
     }
 
-    /// Changes the state of every device in place.
-    /// Changes the state of one device in place.
-    pub fn edit(&mut self, ieee: &str, f: impl FnOnce(&mut Payload)) {
-        if let Some(state) = self.values.get_mut(ieee) {
+    /// Changes the state of one device or group in place.
+    pub fn edit(&mut self, id: impl Into<EntityId>, f: impl FnOnce(&mut Payload)) {
+        if let Some(state) = self.values.get_mut(&id.into()) {
             self.dirty = true;
             f(state);
         }
     }
 
+    /// Changes the state of every device and group in place.
     pub fn edit_all(&mut self, mut f: impl FnMut(&mut Payload)) {
         self.dirty = true;
         self.values.values_mut().for_each(&mut f);
@@ -231,6 +249,11 @@ fn is_cache_ignored(key: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+    use crate::types::Ieee;
+
+    const DEVICE: EntityId = EntityId::Device(Ieee(0x0012_4b00_0000_0001));
+
     #[test]
     fn nested_objects_are_merged_like_zigbee2mqtt() {
         let dir = std::env::temp_dir().join(format!("z2m-rs-state-deep-{}", std::process::id()));
@@ -238,9 +261,9 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let mut states = StateStore::load(&dir.join("state.json"));
         let p = |j: serde_json::Value| j.as_object().unwrap().clone();
-        states.merge("0x1", p(serde_json::json!({"wifi_config": {"ssid": "home", "enabled": true}, "list": [1, 2]})), 1);
+        states.merge(DEVICE, p(serde_json::json!({"wifi_config": {"ssid": "home", "enabled": true}, "list": [1, 2]})), 1);
         let m = states.merge(
-            "0x1",
+            DEVICE,
             p(serde_json::json!({"wifi_config": {"static_ip": "10.0.0.2"}, "list": [3]})),
             2,
         );
@@ -264,7 +287,7 @@ mod tests {
                 .collect::<Payload>()
         };
         let m = states.merge(
-            "0x1",
+            DEVICE,
             update(&[
                 ("action", "single".into()),
                 ("battery", 90.into()),
@@ -275,13 +298,12 @@ mod tests {
         assert_eq!(m["action"], "single");
         assert_eq!(m["action_group"], 1);
         assert_eq!(
-            states.get("0x1").unwrap(),
+            states.get(DEVICE).unwrap(),
             &update(&[("battery", 90.into())])
         );
-        let m = states.merge("0x1", update(&[("linkquality", 100.into())]), 2);
+        let m = states.merge(DEVICE, update(&[("linkquality", 100.into())]), 2);
         assert!(!m.contains_key("action"), "{m:?}");
     }
-    use super::*;
 
     fn dir(name: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("z2m-rs-state-{name}-{}", std::process::id()));
@@ -298,14 +320,20 @@ mod tests {
     fn saves_only_state_v2_and_roundtrips() {
         let d = dir("roundtrip");
         let path = d.join("state.json");
-        let values = Values::from([(
-            "0x01".to_string(),
-            map(json!({"state": "ON", "power": 12.5})),
-        )]);
-        let ts = Timestamps::from([(
-            "0x01".to_string(),
-            HashMap::from([("state".to_string(), 1000), ("power".to_string(), 2000)]),
-        )]);
+        let values = Values::from([
+            (DEVICE, map(json!({"state": "ON", "power": 12.5}))),
+            (EntityId::Group(5), map(json!({"state": "OFF"}))),
+        ]);
+        let ts = Timestamps::from([
+            (
+                DEVICE,
+                HashMap::from([("state".to_string(), 1000), ("power".to_string(), 2000)]),
+            ),
+            (
+                EntityId::Group(5),
+                HashMap::from([("state".to_string(), 3000)]),
+            ),
+        ]);
         for f in files(&path, &values, &ts).unwrap() {
             f.write().unwrap();
         }
@@ -315,7 +343,10 @@ mod tests {
                 .unwrap();
         assert_eq!(
             v2,
-            json!({"0x01": {"state": {"value": "ON", "timestamp": 1000}, "power": {"value": 12.5, "timestamp": 2000}}})
+            json!({
+                "0x00124b0000000001": {"state": {"value": "ON", "timestamp": 1000}, "power": {"value": 12.5, "timestamp": 2000}},
+                "5": {"state": {"value": "OFF", "timestamp": 3000}},
+            })
         );
         assert_eq!(load(&path), (values, ts));
         let _ = std::fs::remove_dir_all(d);
@@ -325,10 +356,17 @@ mod tests {
     fn migrates_from_zigbee2mqtt_state_json() {
         let d = dir("migrate");
         let path = d.join("state.json");
-        std::fs::write(&path, r#"{"0x01": {"state": "OFF"}}"#).unwrap();
+        // keys that are neither a group ID nor an IEEE address as herdsman writes it are dropped
+        std::fs::write(
+            &path,
+            r#"{"0x00124b0000000001": {"state": "OFF"}, "5": {"state": "ON"}, "0x01": {}, "0x00124B0000000002": {}}"#,
+        )
+        .unwrap();
         let (values, ts) = load(&path);
-        assert_eq!(values["0x01"], map(json!({"state": "OFF"})));
-        assert_eq!(ts["0x01"]["state"], modified_ms(&path).unwrap());
+        assert_eq!(values.len(), 2, "{values:?}");
+        assert_eq!(values[&DEVICE], map(json!({"state": "OFF"})));
+        assert_eq!(values[&EntityId::Group(5)], map(json!({"state": "ON"})));
+        assert_eq!(ts[&DEVICE]["state"], modified_ms(&path).unwrap());
         let _ = std::fs::remove_dir_all(d);
     }
 
@@ -338,21 +376,21 @@ mod tests {
         let path = d.join("state.json");
         std::fs::write(
             v2_path(&path),
-            r#"{"0x01": {"state": {"value": "ON", "timestamp": 1000}}}"#,
+            r#"{"0x00124b0000000001": {"state": {"value": "ON", "timestamp": 1000}}}"#,
         )
         .unwrap();
         // e.g. zigbee2mqtt ran on the data directory afterwards
         std::fs::write(
             &path,
-            r#"{"0x01": {"state": "OFF", "power": 7}, "0x02": {}}"#,
+            r#"{"0x00124b0000000001": {"state": "OFF", "power": 7}, "0x00124b0000000002": {}}"#,
         )
         .unwrap();
         let (values, ts) = load(&path);
         assert_eq!(
             values,
-            Values::from([("0x01".into(), map(json!({"state": "ON"})))])
+            Values::from([(DEVICE, map(json!({"state": "ON"})))])
         );
-        assert_eq!(ts["0x01"]["state"], 1000);
+        assert_eq!(ts[&DEVICE]["state"], 1000);
         let _ = std::fs::remove_dir_all(d);
     }
 }

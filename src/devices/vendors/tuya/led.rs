@@ -191,7 +191,7 @@ fn color_temp_commands(mireds: f64) -> [Action; 2] {
 /// `globalStore` `brightness` of the device
 fn stored_brightness(meta: &Meta, set: Option<f64>) -> Option<f64> {
     meta.store.with(
-        &meta.device.ieee_addr,
+        meta.device.ieee_addr,
         "tuya_led_brightness",
         |b: &mut Option<f64>| {
             if set.is_some() {

@@ -59,7 +59,7 @@ pub fn fz_scaled(cluster: &str, attribute: &str, name: &str, invalid: f64) -> Fr
 /// Runs `f` on the device's `meta.ws90`, loading it from the device record first.
 fn with_meta<R>(meta: &Meta, f: impl FnOnce(&mut Ws90Meta, &mut bool) -> R) -> R {
     meta.store
-        .with(&meta.device.ieee_addr, STORE, |s: &mut Ws90Store| {
+        .with(meta.device.ieee_addr, STORE, |s: &mut Ws90Store| {
             if !s.loaded {
                 s.meta = meta
                     .device

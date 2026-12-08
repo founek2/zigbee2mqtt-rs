@@ -350,7 +350,7 @@ pub fn color_temp_range(set: &SetMeta) -> (Option<f64>, Option<f64>) {
             group.members.iter().filter_map(move |m| {
                 m.device
                     .endpoints
-                    .get(&m.endpoint.to_string())?
+                    .get(&m.endpoint)?
                     .cached_attribute(COLOR_CTRL, a)?
                     .as_f64()
             })

@@ -17,7 +17,7 @@ use super::*;
 /// A device with its own IEEE address (the duplicate-message store is per device endpoint).
 fn sonoff_device(model_id: &str, ieee: &str) -> DeviceRecord {
     DeviceRecord {
-        ieee_addr: ieee.into(),
+        ieee_addr: ieee.parse().unwrap(),
         ..device(model_id)
     }
 }

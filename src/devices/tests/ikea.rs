@@ -13,7 +13,7 @@ fn ws_bulb(ieee: &str, sw_build_id: Option<&str>) -> (Arc<Definition>, DeviceRec
     let reg = registry();
     let def = reg.find(Some(model_id), None).expect(model_id);
     let dev = DeviceRecord {
-        ieee_addr: ieee.into(),
+        ieee_addr: ieee.parse().unwrap(),
         manuf_id: Some(0x117c),
         sw_build_id: sw_build_id.map(String::from),
         ..device(model_id)
@@ -148,7 +148,7 @@ fn ikea_brightness_without_transition_with_color_temp() {
     // another manufacturer keeps the brightness transition (another address: the color
     // temperature transition above froze this light)
     let other = DeviceRecord {
-        ieee_addr: "0x00158d00ee000005".into(),
+        ieee_addr: crate::types::Ieee(0x00158d00ee000005),
         manuf_id: Some(0x100b),
         ..dev
     };

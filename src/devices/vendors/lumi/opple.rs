@@ -16,7 +16,7 @@ type Held = HashMap<u8, (String, Instant)>;
 
 fn hold(meta: &Meta, msg: &ZclMessage, button: &str) {
     meta.store.with(
-        &meta.device.ieee_addr,
+        meta.device.ieee_addr,
         "lumi_opple_button",
         |h: &mut Held| {
             h.insert(msg.endpoint, (button.to_string(), Instant::now()));
@@ -27,7 +27,7 @@ fn hold(meta: &Meta, msg: &ZclMessage, button: &str) {
 /// The held button and the milliseconds since it was pressed; it stays stored, as in herdsman.
 fn held(meta: &Meta, msg: &ZclMessage) -> Option<(String, u64)> {
     meta.store.with(
-        &meta.device.ieee_addr,
+        meta.device.ieee_addr,
         "lumi_opple_button",
         |h: &mut Held| {
             h.get(&msg.endpoint).map(|(b, start)| {

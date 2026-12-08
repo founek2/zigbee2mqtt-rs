@@ -158,7 +158,7 @@ mod tests {
                 pan_id: 0,
                 extended_pan_id: String::new(),
                 channel: 11,
-                ieee: String::new(),
+                ieee: Ieee::default(),
                 firmware: String::new(),
                 coordinator_type: "test",
             },

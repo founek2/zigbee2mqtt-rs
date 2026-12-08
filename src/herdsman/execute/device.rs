@@ -7,13 +7,14 @@ use crate::database::Change;
 use crate::devices::Definition;
 use crate::devices::{ClusterSide, DeviceField};
 use crate::herdsman::{Controller, ControllerEvent};
+use crate::types::Ieee;
 
 impl Controller {
     /// [`crate::devices::Action::SetDeviceField`]: only when the field currently equals
     /// `only_if`.
     pub(super) fn set_device_field(
         &self,
-        ieee: &str,
+        ieee: Ieee,
         field: &DeviceField,
         value: &Json,
         only_if: Option<&Json>,
@@ -59,7 +60,7 @@ impl Controller {
     /// endpoint.
     pub(super) fn attach_cluster(
         &self,
-        ieee: &str,
+        ieee: Ieee,
         endpoint: u8,
         cluster: &str,
         side: ClusterSide,

@@ -17,6 +17,7 @@ use crate::devices::{
     REPORT, SetMeta, SetResult, ToZigbee,
 };
 use crate::js;
+use crate::types::Ieee;
 
 use super::{Panel, command, parse_raw_command, read, write};
 
@@ -44,7 +45,7 @@ struct Groups {
     selected: Option<u8>,
 }
 
-fn with_groups<R>(store: &DeviceStore, ieee: &str, f: impl FnOnce(&mut Groups) -> R) -> R {
+fn with_groups<R>(store: &DeviceStore, ieee: Ieee, f: impl FnOnce(&mut Groups) -> R) -> R {
     store.with(ieee, STORE, f)
 }
 
@@ -204,7 +205,7 @@ fn fz_active(panel: Panel) -> FromZigbee {
                 );
                 return None;
             };
-            with_groups(meta.store, &meta.device.ieee_addr, |g| {
+            with_groups(meta.store, meta.device.ieee_addr, |g| {
                 g.active = Some(active);
                 let mut result =
                     Payload::from_iter([(ACTIVE_KEY.to_string(), public_group(active))]);
@@ -258,8 +259,7 @@ fn fz_schedule(panel: Panel) -> FromZigbee {
                 return None;
             }
             let group = valid_group(&json!(payload[2]))?;
-            let mirrored =
-                with_groups(meta.store, &meta.device.ieee_addr, |g| selected(g) == group);
+            let mirrored = with_groups(meta.store, meta.device.ieee_addr, |g| selected(g) == group);
             if payload[1] == 0x01 {
                 // write response: only TRV-ZBT publishes its status
                 let status = if payload[3] == 0x00 {
@@ -294,7 +294,7 @@ fn fz_schedule(panel: Panel) -> FromZigbee {
 /// group being edited.
 fn set_schedule(panel: Panel, key: &str, value: &Json, set: &SetMeta) -> Result<SetResult> {
     assert_string(value, Some(key))?;
-    let ieee = &set.meta.device.ieee_addr;
+    let ieee = set.meta.device.ieee_addr;
     let group = match set.message.get(SELECTED_KEY) {
         Some(g) => {
             let g = assert_group(g, SELECTED_KEY)?;
@@ -371,7 +371,7 @@ fn exposes(panel: Panel) -> Vec<Expose> {
 /// `convertGet`: reads the transitions of the edited group.
 fn get_selected(panel: Panel) -> NativeGet {
     Arc::new(move |_, set| {
-        let group = with_groups(set.meta.store, &set.meta.device.ieee_addr, |g| selected(g));
+        let group = with_groups(set.meta.store, set.meta.device.ieee_addr, |g| selected(g));
         Ok(vec![read_command(panel, group)])
     })
 }
@@ -381,7 +381,7 @@ pub fn weekly_schedule(panel: Panel) -> Extend {
     let cluster = panel.cluster();
     let set_active = Arc::new(move |key: &str, value: &Json, set: &SetMeta| {
         let group = assert_group(value, key)?;
-        with_groups(set.meta.store, &set.meta.device.ieee_addr, |g| {
+        with_groups(set.meta.store, set.meta.device.ieee_addr, |g| {
             g.active = Some(group);
         });
         Ok(SetResult {
@@ -391,7 +391,7 @@ pub fn weekly_schedule(panel: Panel) -> Extend {
     });
     let set_selected = Arc::new(move |key: &str, value: &Json, set: &SetMeta| {
         let group = assert_group(value, key)?;
-        with_groups(set.meta.store, &set.meta.device.ieee_addr, |g| {
+        with_groups(set.meta.store, set.meta.device.ieee_addr, |g| {
             g.selected = Some(group);
         });
         let actions = if schedule_keys(set.message).is_empty() {
@@ -436,7 +436,7 @@ pub fn read_schedule_on_configure(panel: Panel) -> Extend {
         &["weeklyScheduleActiveNum"],
     )));
     let read_group = Action::ForDevice(DeviceActions(Arc::new(move |dev, store, _| {
-        let group = with_groups(store, &dev.ieee_addr, |g| g.active.unwrap_or(0));
+        let group = with_groups(store, dev.ieee_addr, |g| g.active.unwrap_or(0));
         vec![read_command(panel, group)]
     })));
     Extend {

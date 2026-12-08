@@ -6,6 +6,7 @@ use crate::database::GroupMember;
 use crate::herdsman::request::ZclRequest;
 use crate::herdsman::{Controller, ControllerEvent};
 use crate::protocol::zcl::specific::gen_groups;
+use crate::types::Ieee;
 
 /// ZCL status DUPLICATE_EXISTS (already a member)
 const DUPLICATE_EXISTS: u8 = 0x8a;
@@ -14,7 +15,7 @@ const NOT_FOUND: u8 = 0x8b;
 
 impl Controller {
     /// herdsman `endpoint.addToGroup`: genGroups `add`, then the member is recorded.
-    pub async fn add_group_member(&self, id: u16, ieee: &str, endpoint: u8) -> Result<()> {
+    pub async fn add_group_member(&self, id: u16, ieee: Ieee, endpoint: u8) -> Result<()> {
         let dev = self.device_snapshot(ieee)?;
         let add = gen_groups::Add {
             groupid: id,
@@ -24,7 +25,7 @@ impl Controller {
         self.check_group_response(req, DUPLICATE_EXISTS, "add to group")
             .await?;
         let member = GroupMember {
-            device_ieee_addr: ieee.to_string(),
+            device_ieee_addr: ieee,
             endpoint_id: endpoint,
         };
         {
@@ -41,7 +42,7 @@ impl Controller {
     }
 
     /// herdsman `endpoint.removeFromGroup`: genGroups `remove`, then the member is forgotten.
-    pub async fn remove_group_member(&self, id: u16, ieee: &str, endpoint: u8) -> Result<()> {
+    pub async fn remove_group_member(&self, id: u16, ieee: Ieee, endpoint: u8) -> Result<()> {
         self.zcl_leave_group(ieee, endpoint, id).await?;
         self.lock().db.update_group(id, |g| {
             g.members
@@ -52,7 +53,7 @@ impl Controller {
     }
 
     /// herdsman `endpoint.removeFromAllGroups`: genGroups `removeAll`; returns the groups left.
-    pub async fn remove_from_all_groups(&self, ieee: &str, endpoint: u8) -> Result<Vec<u16>> {
+    pub async fn remove_from_all_groups(&self, ieee: Ieee, endpoint: u8) -> Result<Vec<u16>> {
         let dev = self.device_snapshot(ieee)?;
         let req = ZclRequest::command(dev.nwk_addr, endpoint, &gen_groups::RemoveAll);
         self.zcl_request(req).await?;
@@ -73,18 +74,18 @@ impl Controller {
 
     /// Records a member without asking the device (tests: the simulator has no genGroups).
     #[cfg(test)]
-    pub fn insert_group_member(&self, id: u16, ieee: &str, endpoint: u8) {
+    pub fn insert_group_member(&self, id: u16, ieee: Ieee, endpoint: u8) {
         let mut inner = self.lock();
         inner.db.add_group(id);
         inner.db.update_group(id, |g| {
             g.members.push(GroupMember {
-                device_ieee_addr: ieee.to_string(),
+                device_ieee_addr: ieee,
                 endpoint_id: endpoint,
             });
         });
     }
 
-    pub(super) async fn zcl_leave_group(&self, ieee: &str, endpoint: u8, id: u16) -> Result<()> {
+    pub(super) async fn zcl_leave_group(&self, ieee: Ieee, endpoint: u8, id: u16) -> Result<()> {
         let dev = self.device_snapshot(ieee)?;
         let remove = gen_groups::Remove { groupid: id };
         let req = ZclRequest::command(dev.nwk_addr, endpoint, &remove);

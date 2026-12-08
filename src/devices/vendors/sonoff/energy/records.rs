@@ -242,7 +242,7 @@ fn start_read(set: &SetMeta, mut read: RecordRead, first: u16) -> Vec<Action> {
     actions.extend(read.send(endpoint, first));
     set.meta
         .store
-        .with::<RecordReads, _>(&set.meta.device.ieee_addr, READS_KEY, |reads| {
+        .with::<RecordReads, _>(set.meta.device.ieee_addr, READS_KEY, |reads| {
             reads.insert((endpoint, read.sub), read);
         });
     actions
@@ -276,7 +276,7 @@ pub fn read_record_with_multi_consumption(with_cost: bool) -> Extend {
                 Some((0x0d, payload)) if server_to_client => {
                     let payload = payload.to_vec();
                     meta.store
-                        .with::<RecordReads, _>(&meta.device.ieee_addr, READS_KEY, |reads| {
+                        .with::<RecordReads, _>(meta.device.ieee_addr, READS_KEY, |reads| {
                             electricity_records_response(reads, msg.endpoint, &payload)
                         })
                 }

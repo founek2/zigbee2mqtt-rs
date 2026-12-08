@@ -12,10 +12,11 @@ use crate::devices::{Definition, ZclAction, ZclCommand};
 use crate::herdsman::Controller;
 use crate::herdsman::request::ZclRequest;
 use crate::protocol::zcl::{self, Clusters, cmd};
+use crate::types::Ieee;
 
 /// The device, cluster and endpoint a [`ZclAction`] addresses.
 struct ZclTarget<'a> {
-    ieee: &'a str,
+    ieee: Ieee,
     dev: DeviceRecord,
     def: Option<Arc<Definition>>,
     cluster: u16,
@@ -61,7 +62,7 @@ impl Controller {
         profile: u16,
     ) -> Result<()> {
         match target {
-            Target::Device(ieee) => self.execute_zcl(ieee, action, profile).await.map(drop),
+            Target::Device(ieee) => self.execute_zcl(*ieee, action, profile).await.map(drop),
             Target::Group { id, member } => {
                 self.group_zcl(*id, &member.definition, action, profile)
                     .await
@@ -134,7 +135,7 @@ impl Controller {
     /// Sends one request; a read returns the values it got (by attribute name).
     pub(in crate::herdsman) async fn execute_zcl(
         self: &Arc<Self>,
-        ieee: &str,
+        ieee: Ieee,
         action: &ZclAction,
         profile: u16,
     ) -> Result<Map<String, Json>> {
@@ -171,7 +172,7 @@ impl Controller {
                 let bound = t
                     .dev
                     .endpoints
-                    .get(&t.endpoint.to_string())
+                    .get(&t.endpoint)
                     .is_some_and(|ep| ep.is_bound(t.cluster));
                 if bound {
                     self.zcl_bind(&t, true).await?;
@@ -196,7 +197,7 @@ impl Controller {
     /// `accept`.
     pub(super) async fn expect_status(
         self: &Arc<Self>,
-        ieee: &str,
+        ieee: Ieee,
         command: &ZclCommand,
         response: u8,
         accept: &[u8],
@@ -224,7 +225,7 @@ impl Controller {
     /// else the first endpoint with the cluster).
     fn zcl_target<'a>(
         &self,
-        ieee: &'a str,
+        ieee: Ieee,
         (cluster_name, endpoint): (&'a str, Option<u8>),
         profile: u16,
     ) -> Result<ZclTarget<'a>> {
@@ -326,12 +327,11 @@ impl Controller {
 
     /// Binds (or unbinds) the cluster to the coordinator and records it in the database.
     async fn zcl_bind(&self, t: &ZclTarget<'_>, unbind: bool) -> Result<()> {
-        let coordinator = self.network.ieee.clone();
         self.bind_endpoint(
             t.ieee,
             t.endpoint,
             t.cluster,
-            &coordinator,
+            self.network.ieee,
             COORDINATOR_ENDPOINT,
             unbind,
         )

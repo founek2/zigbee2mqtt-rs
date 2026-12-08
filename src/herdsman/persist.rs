@@ -214,9 +214,10 @@ mod tests {
     use crate::config::Config;
     use crate::database::Database;
     use crate::devices::Registry;
+    use crate::types::Ieee;
 
     /// The coordinator, the device every test database holds.
-    const COORDINATOR: &str = "0x00124b0011223344";
+    const COORDINATOR: Ieee = Ieee(0x0012_4b00_1122_3344);
 
     fn controller(dir: &std::path::Path) -> Controller {
         controller_with(dir, "homeassistant: false\n")
@@ -230,7 +231,7 @@ mod tests {
             pan_id: 0x1a62,
             extended_pan_id: "0xdddddddddddddddd".into(),
             channel: 11,
-            ieee: "0x00124b0011223344".into(),
+            ieee: Ieee(0x0012_4b00_1122_3344),
             firmware: "test".into(),
             coordinator_type: "zStack3x0",
         };
@@ -302,7 +303,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("z2m-rs-persist-st-{}", std::process::id()));
         let update = serde_json::json!({"state": "ON"});
         let c = controller(&dir);
-        c.publish_state("0x01", update.as_object().unwrap().clone());
+        c.publish_state(Ieee(1), update.as_object().unwrap().clone());
         c.persist().await;
         assert!(dir.join("database.db").exists());
         assert!(!dir.join("state-v2.json").exists());
@@ -313,10 +314,10 @@ mod tests {
 
         let yaml = "homeassistant: false\nadvanced:\n  cache_state_persistent: false\n";
         let c = controller_with(&dir, yaml);
-        c.publish_state("0x01", update.as_object().unwrap().clone());
+        c.publish_state(Ieee(1), update.as_object().unwrap().clone());
         c.persist_all().await;
         assert!(!dir.join("state-v2.json").exists());
-        assert_eq!(c.state("0x01")["state"], "ON");
+        assert_eq!(c.state(Ieee(1))["state"], "ON");
         let _ = std::fs::remove_dir_all(dir);
     }
 
@@ -392,7 +393,7 @@ mod tests {
             );
             let c = Arc::new(controller_with(&dir, &yaml));
             let update = serde_json::json!({"state": "ON"});
-            c.publish_state("0x01", update.as_object().unwrap().clone());
+            c.publish_state(Ieee(1), update.as_object().unwrap().clone());
             c.spawn_persistence();
             tokio::time::sleep(Duration::from_secs(3600)).await;
             // the write itself runs on the blocking pool, in real time

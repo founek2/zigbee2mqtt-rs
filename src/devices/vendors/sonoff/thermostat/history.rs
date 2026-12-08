@@ -167,11 +167,11 @@ fn from_zigbee(panel: Panel) -> FromZigbee {
             let (COMMAND, payload) = parse_raw_command(msg.frame()?)? else {
                 return None;
             };
-            let result =
-                meta.store
-                    .with::<HistoryReads, _>(&meta.device.ieee_addr, STORE, |r| {
-                        on_response(panel, r, payload)
-                    })?;
+            let result = meta
+                .store
+                .with::<HistoryReads, _>(meta.device.ieee_addr, STORE, |r| {
+                    on_response(panel, r, payload)
+                })?;
             Some(state(RESULT_KEY, result))
         }),
     )
@@ -233,7 +233,7 @@ fn set(panel: Panel) -> NativeSet {
         };
         set.meta
             .store
-            .with::<HistoryReads, _>(&set.meta.device.ieee_addr, STORE, |r| {
+            .with::<HistoryReads, _>(set.meta.device.ieee_addr, STORE, |r| {
                 r.insert(sub, read);
             });
         Ok(SetResult {

@@ -9,7 +9,7 @@ use serde_json::Value as Json;
 use super::{Node, relative};
 use crate::config::GraphvizColors;
 use crate::devices::Fields;
-use crate::types::DeviceType;
+use crate::types::{DeviceType, Ieee};
 
 /// zigbee2mqtt `utils.toNetworkAddressHex`: `0x` and at least four lowercase digits.
 fn nwk_hex(nwk: u16) -> String {
@@ -50,10 +50,11 @@ fn failed_note(n: &Node) -> Option<String> {
         .map(|f| f.join(","))
 }
 
-fn links_from<'a>(links: &'a [Json], ieee: &'a str) -> impl Iterator<Item = &'a Json> {
+fn links_from(links: &[Json], ieee: Ieee) -> impl Iterator<Item = &Json> {
+    let ieee = ieee.to_string();
     links
         .iter()
-        .filter(move |l| l["source"].get_str("ieeeAddr") == Some(ieee))
+        .filter(move |l| l["source"].get_str("ieeeAddr") == Some(ieee.as_str()))
 }
 
 /// zigbee2mqtt networkMap `graphviz`.
@@ -96,7 +97,7 @@ pub(super) fn graphviz(
             n.ieee,
             labels.join("|")
         );
-        for link in links_from(links, &n.ieee) {
+        for link in links_from(links, n.ieee) {
             let routes: Vec<String> = link["routes"]
                 .as_array()
                 .into_iter()

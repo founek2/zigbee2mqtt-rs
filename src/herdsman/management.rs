@@ -27,7 +27,7 @@ impl Controller {
     /// zigbee-herdsman `permitJoin(time, device)`: opens joining for `seconds` (at most 254) on
     /// the whole network, or only through the router `via` (IEEE address; the coordinator opens
     /// the whole network, as with herdsman's EmberZNet adapter). `0` closes joining.
-    pub async fn permit_join(self: &Arc<Self>, seconds: u64, via: Option<&str>) -> Result<()> {
+    pub async fn permit_join(self: &Arc<Self>, seconds: u64, via: Option<Ieee>) -> Result<()> {
         let secs = u8::try_from(seconds.min(254)).expect("clamped");
         let router = match via {
             Some(ieee) if secs > 0 => {
@@ -156,14 +156,13 @@ impl Controller {
 
     /// zigbee2mqtt `device/remove`: blocks the device (`block`), asks it to leave (unless
     /// `force`), then forgets it, and its settings unless `keep_config`.
-    pub async fn remove_device(&self, ieee: &str, how: RemoveDevice) -> Result<()> {
+    pub async fn remove_device(&self, ieee: Ieee, how: RemoveDevice) -> Result<()> {
         let dev = self.device_snapshot(ieee)?;
         if how.block {
             self.lock().config.block_device(ieee)?;
         }
         if !how.force {
-            let device = dev.ieee()?;
-            self.request_leave(dev.nwk_addr, device).await.context(
+            self.request_leave(dev.nwk_addr, ieee).await.context(
                 "device did not confirm leaving the network (use force to remove anyway)",
             )?;
         }
@@ -177,7 +176,7 @@ impl Controller {
             name
         };
         self.emit(ControllerEvent::DeviceRemoved {
-            ieee: ieee.to_string(),
+            ieee,
             friendly_name,
         });
         self.emit(ControllerEvent::DevicesChanged);
@@ -189,7 +188,7 @@ impl Controller {
     /// Changes the friendly name, returns the old one.
     pub fn rename_device(
         &self,
-        ieee: &str,
+        ieee: Ieee,
         to: &str,
         homeassistant_rename: bool,
     ) -> Result<String> {
@@ -200,7 +199,7 @@ impl Controller {
             from
         };
         self.emit(ControllerEvent::DeviceRenamed {
-            ieee: ieee.to_string(),
+            ieee,
             from: from.clone(),
             homeassistant_rename,
         });
@@ -236,7 +235,7 @@ impl Controller {
     /// Changes device options in configuration.yaml, returns the options `(before, after)`.
     pub fn set_device_options(
         &self,
-        ieee: &str,
+        ieee: Ieee,
         options: &Map<String, Json>,
     ) -> Result<(Json, Json)> {
         let changed = {

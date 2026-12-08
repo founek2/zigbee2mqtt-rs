@@ -12,7 +12,7 @@ use crate::adapter::HA_PROFILE;
 use crate::database::{Change, DeviceRecord, EndpointRecord, InterviewState};
 use crate::devices::{Definition, DeviceEvent, Fields, Payload, ZclAction};
 use crate::protocol::zdo;
-use crate::types::DeviceType;
+use crate::types::{DeviceType, Ieee};
 
 fn power_source(v: u64) -> &'static str {
     match v & 0x7f {
@@ -54,10 +54,10 @@ fn apply_gen_basic(d: &mut DeviceRecord, read: &Payload) {
 }
 
 impl Controller {
-    pub async fn interview(self: &Arc<Self>, ieee: &str) {
+    pub async fn interview(self: &Arc<Self>, ieee: Ieee) {
         let name = {
             let mut inner = self.lock();
-            if !inner.interviewing.insert(ieee.to_string()) {
+            if !inner.interviewing.insert(ieee) {
                 return;
             }
             inner.db.update(ieee, Change::Structural, |d| {
@@ -67,7 +67,7 @@ impl Controller {
         };
         tracing::info!("Starting interview of '{name}'");
         self.emit(ControllerEvent::Interview {
-            ieee: ieee.to_string(),
+            ieee,
             status: InterviewStatus::Started,
         });
         self.run_on_event(ieee, DeviceEvent::Interview);
@@ -82,7 +82,7 @@ impl Controller {
         };
         let definition = {
             let mut inner = self.lock();
-            inner.interviewing.remove(ieee);
+            inner.interviewing.remove(&ieee);
             let definition = inner.db.update(ieee, Change::Structural, |d| {
                 d.interview_completed = result.is_ok();
                 d.interview_state = Some(if result.is_ok() {
@@ -113,7 +113,7 @@ impl Controller {
                     }
                 );
                 self.emit(ControllerEvent::Interview {
-                    ieee: ieee.to_string(),
+                    ieee,
                     status: InterviewStatus::Successful,
                 });
                 self.run_on_event(ieee, DeviceEvent::Interview);
@@ -127,7 +127,7 @@ impl Controller {
             Err(e) => {
                 tracing::error!("Failed to interview '{name}': {e:#}");
                 self.emit(ControllerEvent::Interview {
-                    ieee: ieee.to_string(),
+                    ieee,
                     status: InterviewStatus::Failed,
                 });
                 self.run_on_event(ieee, DeviceEvent::Interview);
@@ -138,7 +138,7 @@ impl Controller {
 
     /// zigbee-herdsman `interviewQuirks`: Tuya and Xiaomi/Aqara end devices often fail parts of
     /// the interview but work once their modelID (reported by the device itself) is known.
-    fn interview_quirks(&self, ieee: &str) -> bool {
+    fn interview_quirks(&self, ieee: Ieee) -> bool {
         self.update_device(ieee, Change::Structural, |d| {
             let basic = |a: &str| {
                 d.endpoints
@@ -185,7 +185,7 @@ impl Controller {
         .unwrap_or(false)
     }
 
-    async fn do_interview(self: &Arc<Self>, ieee: &str) -> Result<()> {
+    async fn do_interview(self: &Arc<Self>, ieee: Ieee) -> Result<()> {
         let nwk = self.device_snapshot(ieee)?.nwk_addr;
         let mut last_err = None;
         let mut node = None;
@@ -290,7 +290,7 @@ impl Controller {
     }
 
     /// herdsman `m.poll()`; the interval option is read when the polls start.
-    pub fn start_polls(self: &Arc<Self>, ieee: &str, def: &Definition) {
+    pub fn start_polls(self: &Arc<Self>, ieee: Ieee, def: &Definition) {
         let options = self.device_settings(ieee).options;
         for poll in &def.poll {
             let Some(secs) = poll.interval(&options) else {
@@ -298,18 +298,17 @@ impl Controller {
                 continue;
             };
             let this = self.clone();
-            let ieee = ieee.to_string();
             let poll = poll.clone();
             tokio::spawn(async move {
                 let mut tick = tokio::time::interval(Duration::from_secs(secs));
                 tick.tick().await; // first tick is immediate
                 loop {
                     tick.tick().await;
-                    if this.device(&ieee).is_none() {
+                    if this.device(ieee).is_none() {
                         break;
                     }
                     for a in &poll.actions {
-                        if let Err(e) = this.execute(&ieee, a).await {
+                        if let Err(e) = this.execute(ieee, a).await {
                             tracing::debug!("Poll of {ieee} failed: {e}");
                         }
                     }
@@ -326,8 +325,8 @@ impl Controller {
             let Some(def) = self.definition_for(&d) else {
                 continue;
             };
-            self.start_polls(&d.ieee_addr, &def);
-            self.run_on_event(&d.ieee_addr, DeviceEvent::Start);
+            self.start_polls(d.ieee_addr, &def);
+            self.run_on_event(d.ieee_addr, DeviceEvent::Start);
         }
         self.configure_on_start();
     }

@@ -14,9 +14,10 @@ use super::{config, start, znp};
 use crate::adapter::test_support::{controller, interviewed, temp_dir, wait_for};
 use crate::herdsman::Controller;
 use crate::services::ota::Ota;
+use crate::types::Ieee;
 
 const DEVICE: u64 = 0x0012_4b00_aaaa_0001;
-const IEEE: &str = "0x00124b00aaaa0001";
+const IEEE: Ieee = Ieee(0x0012_4b00_aaaa_0001);
 
 /// A SONOFF ZBMINIR2 (manufacturer 0x1286, image type 8199) running file version 0x1000.
 fn zbminir2(ieee: u64) -> SimDevice {
@@ -160,7 +161,7 @@ async fn ota_check_and_update_end_to_end() {
     // check: version 0x1000 installed (from the device's query), 0x2000 in the own index
     let check = json!({"id": IEEE, "url": "ota/index.json"});
     let r = ota
-        .handle_request("device/ota_update/check", IEEE, IEEE, &check)
+        .handle_request("device/ota_update/check", IEEE, &IEEE.to_string(), &check)
         .await
         .unwrap();
     assert_eq!(r["update_available"], true, "{r}");
@@ -195,7 +196,12 @@ async fn ota_check_and_update_end_to_end() {
     let rebooted = reboot_after_install(&s);
     let payload = json!({"id": IEEE, "url": "ota/index.json", "image_block_response_delay": 1});
     let r = ota
-        .handle_request("device/ota_update/update", IEEE, IEEE, &payload)
+        .handle_request(
+            "device/ota_update/update",
+            IEEE,
+            &IEEE.to_string(),
+            &payload,
+        )
         .await
         .unwrap();
     rebooted.await.unwrap();
@@ -235,7 +241,12 @@ async fn ota_scheduled_update_end_to_end() {
     // an uploaded image is saved below <data>/ota, and deleted when unscheduled
     let upload = json!({"id": IEEE, "hex": {"data": hex::encode(&s.file), "file_name": "up.ota"}});
     let r = ota
-        .handle_request("device/ota_update/schedule", IEEE, IEEE, &upload)
+        .handle_request(
+            "device/ota_update/schedule",
+            IEEE,
+            &IEEE.to_string(),
+            &upload,
+        )
         .await
         .unwrap();
     let uploaded = s.dir.join("ota/up.ota");
@@ -243,7 +254,12 @@ async fn ota_scheduled_update_end_to_end() {
     assert_eq!(std::fs::read(&uploaded).unwrap(), s.file);
     assert_eq!(c.state(IEEE)["update"]["state"], "scheduled");
     let r = ota
-        .handle_request("device/ota_update/unschedule", IEEE, IEEE, &json!(IEEE))
+        .handle_request(
+            "device/ota_update/unschedule",
+            IEEE,
+            &IEEE.to_string(),
+            &json!(IEEE),
+        )
         .await
         .unwrap();
     assert_eq!(r, json!({"id": IEEE}));
@@ -256,7 +272,7 @@ async fn ota_scheduled_update_end_to_end() {
         .handle_request(
             "device/ota_update/schedule/downgrade",
             IEEE,
-            IEEE,
+            &IEEE.to_string(),
             &json!({"id": IEEE}),
         )
         .await
@@ -274,7 +290,12 @@ async fn ota_scheduled_update_end_to_end() {
     // rescheduling replaces it; nothing happens before the device asks
     let index = json!({"id": IEEE, "url": "ota/index.json"});
     let r = ota
-        .handle_request("device/ota_update/schedule", IEEE, IEEE, &index)
+        .handle_request(
+            "device/ota_update/schedule",
+            IEEE,
+            &IEEE.to_string(),
+            &index,
+        )
         .await
         .unwrap();
     assert_eq!(r, json!({"id": IEEE, "url": "ota/index.json"}));

@@ -41,7 +41,7 @@ pub fn print_definitions(
         let dev = DeviceRecord {
             id: 2,
             device_type: DeviceType::Router,
-            ieee_addr: "0x00158d0001234567".into(),
+            ieee_addr: crate::types::Ieee(0x0015_8d00_0123_4567),
             nwk_addr: 0x1234,
             model_id: Some(model_id.clone()),
             manuf_name: options.manufacturer.clone(),

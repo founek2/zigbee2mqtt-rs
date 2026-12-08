@@ -32,16 +32,14 @@ impl Controller {
     /// the coordinator) and records it in the database.
     pub async fn bind_endpoint(
         &self,
-        ieee: &str,
+        ieee: Ieee,
         endpoint: u8,
         cluster: u16,
-        target_ieee: &str,
+        target: Ieee,
         target_endpoint: u8,
         unbind: bool,
     ) -> Result<()> {
         let dev = self.device_snapshot(ieee)?;
-        let source = dev.ieee()?;
-        let target: Ieee = target_ieee.parse().context("target IEEE address")?;
         let zdo_cluster = if unbind {
             zdo::cluster::UNBIND_REQ
         } else {
@@ -50,14 +48,14 @@ impl Controller {
         let rsp = self
             .zdo_request(dev.nwk_addr, zdo_cluster, |seq| {
                 // bind and unbind requests share the layout
-                zdo::bind_req(seq, source, endpoint, cluster, target, target_endpoint)
+                zdo::bind_req(seq, ieee, endpoint, cluster, target, target_endpoint)
             })
             .await?;
         zdo::parse_status_rsp(&rsp).context(if unbind { "unbind" } else { "bind" })?;
         let record = BindRecord {
             cluster,
             target: BindTarget::Endpoint {
-                ieee: target_ieee.to_string(),
+                ieee: target,
                 endpoint: target_endpoint,
             },
         };
@@ -70,14 +68,13 @@ impl Controller {
     /// Binds (or unbinds) `endpoint/cluster` of a device to a group and records it.
     pub async fn bind_group(
         &self,
-        ieee: &str,
+        ieee: Ieee,
         endpoint: u8,
         cluster: u16,
         group: u16,
         unbind: bool,
     ) -> Result<()> {
         let dev = self.device_snapshot(ieee)?;
-        let source = dev.ieee()?;
         let zdo_cluster = if unbind {
             zdo::cluster::UNBIND_REQ
         } else {
@@ -85,7 +82,7 @@ impl Controller {
         };
         let rsp = self
             .zdo_request(dev.nwk_addr, zdo_cluster, |seq| {
-                zdo::bind_req_group(seq, source, endpoint, cluster, group)
+                zdo::bind_req_group(seq, ieee, endpoint, cluster, group)
             })
             .await?;
         zdo::parse_status_rsp(&rsp).context(if unbind { "unbind" } else { "bind" })?;
@@ -103,7 +100,7 @@ impl Controller {
     /// recorded.
     pub(super) async fn restore_bindings(
         self: &Arc<Self>,
-        ieee: &str,
+        ieee: Ieee,
         what: Restore,
     ) -> Result<()> {
         let dev = self.device_snapshot(ieee)?;
@@ -119,7 +116,7 @@ impl Controller {
                         ieee: target,
                         endpoint: target_ep,
                     } => {
-                        self.bind_endpoint(ieee, endpoint, b.cluster, target, *target_ep, false)
+                        self.bind_endpoint(ieee, endpoint, b.cluster, *target, *target_ep, false)
                             .await
                     }
                     BindTarget::Group { id } => {
@@ -159,7 +156,7 @@ impl Controller {
 
     /// Clear_All_Bindings_req: removes the bindings of a device to `eui64s`
     /// (`0xffffffffffffffff` = all) and forgets them in the database.
-    pub async fn clear_binds(&self, ieee: &str, eui64s: &[String]) -> Result<()> {
+    pub async fn clear_binds(&self, ieee: Ieee, eui64s: &[String]) -> Result<()> {
         let dev = self.device_snapshot(ieee)?;
         let list = eui64s
             .iter()
@@ -178,7 +175,7 @@ impl Controller {
         self.update_device(ieee, Change::Structural, |d| {
             for ep in d.endpoints.values_mut() {
                 ep.binds.retain(|b| {
-                    let to_listed = matches!(&b.target, BindTarget::Endpoint { ieee, .. } if eui64s.contains(ieee));
+                    let to_listed = matches!(&b.target, BindTarget::Endpoint { ieee, .. } if list.contains(ieee));
                     !all && !to_listed
                 });
             }
@@ -191,7 +188,7 @@ impl Controller {
     #[expect(clippy::too_many_arguments, reason = "the fields of the request")]
     pub async fn configure_reporting(
         self: &Arc<Self>,
-        ieee: &str,
+        ieee: Ieee,
         endpoint: u8,
         cluster: &str,
         attribute: &str,
@@ -219,7 +216,7 @@ impl Controller {
     /// configured reportings in the database. Returns the records (zigbee-herdsman's names).
     pub async fn read_reporting_config(
         &self,
-        ieee: &str,
+        ieee: Ieee,
         endpoint: u8,
         cluster: &str,
         attributes: &[(String, u8)],

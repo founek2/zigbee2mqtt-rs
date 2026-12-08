@@ -50,7 +50,7 @@ impl Bridge {
         let (min, max) = (r.minimum_report_interval, r.maximum_report_interval);
         let change = r.reportable_change.unwrap_or(json!(0));
         c.configure_reporting(
-            &device.ieee,
+            device.ieee,
             device.endpoint,
             cluster,
             attribute,
@@ -87,7 +87,7 @@ impl Bridge {
             .collect();
         let configs = c
             .read_reporting_config(
-                &device.ieee,
+                device.ieee,
                 device.endpoint,
                 r.cluster.as_str(),
                 &attributes,

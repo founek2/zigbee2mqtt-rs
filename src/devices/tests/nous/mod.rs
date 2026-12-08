@@ -35,7 +35,7 @@ pub(super) fn nous_tuya(
     let def = reg.find(Some("TS0601"), Some(manufacturer)).expect(model);
     assert_eq!(def.model, model);
     let dev = DeviceRecord {
-        ieee_addr: ieee.into(),
+        ieee_addr: ieee.parse().unwrap(),
         ..tuya_device("TS0601", manufacturer)
     };
     (reg, def, dev)

@@ -115,11 +115,10 @@ impl Bridge {
                 let member = self.device_ref(&r.device, r.endpoint.as_ref())?;
                 let group_name = c.group_name(id);
                 if name == "group/members/add" {
-                    c.add_group_member(id, &member.ieee, member.endpoint)
-                        .await?;
+                    c.add_group_member(id, member.ieee, member.endpoint).await?;
                     tracing::info!("Successfully added '{}' to '{group_name}'", member.name);
                 } else {
-                    c.remove_group_member(id, &member.ieee, member.endpoint)
+                    c.remove_group_member(id, member.ieee, member.endpoint)
                         .await?;
                     tracing::info!("Successfully removed '{}' from '{group_name}'", member.name);
                 }
@@ -128,7 +127,7 @@ impl Bridge {
             "group/members/remove_all" => {
                 let r: Member = parse(p)?;
                 let member = self.device_ref(&r.device, r.endpoint.as_ref())?;
-                c.remove_from_all_groups(&member.ieee, member.endpoint)
+                c.remove_from_all_groups(member.ieee, member.endpoint)
                     .await?;
                 tracing::info!("Successfully removed '{}' from all groups", member.name);
                 Ok(r.data())

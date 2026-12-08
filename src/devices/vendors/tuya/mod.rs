@@ -20,6 +20,7 @@ use crate::protocol::zcl::specific::manu_specific_tuya::{
     self, McuGatewayConnectionStatus, McuSyncTime,
 };
 use crate::protocol::zcl::{UTC_EPOCH, dt};
+use crate::types::Ieee;
 
 mod breakers;
 mod cover;
@@ -125,12 +126,13 @@ fn sync_time(time_start: &str) -> Action {
 /// `mcuGatewayConnectionStatus`.
 fn respond(
     default_time_start: &str,
-    next_update: Option<&Mutex<HashMap<String, Instant>>>,
+    next_update: Option<&Mutex<HashMap<Ieee, Instant>>>,
     msg: &ZclMessage,
     meta: &Meta,
 ) -> Vec<Action> {
-    let ieee = &meta.device.ieee_addr;
-    let force = next_update.is_some_and(|m| m.lock().get(ieee).is_none_or(|t| *t < Instant::now()));
+    let ieee = meta.device.ieee_addr;
+    let force =
+        next_update.is_some_and(|m| m.lock().get(&ieee).is_none_or(|t| *t < Instant::now()));
     let time_start = match meta.options.get_str("time_start") {
         Some(t @ ("1970" | "2000" | "off")) => t,
         Some(other) => {
@@ -142,7 +144,7 @@ fn respond(
     if time_start != "off" && (msg.msg_type.command_name() == Some("mcuSyncTime") || force) {
         if let Some(m) = next_update {
             m.lock()
-                .insert(ieee.clone(), Instant::now() + Duration::from_secs(3600));
+                .insert(ieee, Instant::now() + Duration::from_secs(3600));
         }
         return vec![sync_time(time_start)];
     }

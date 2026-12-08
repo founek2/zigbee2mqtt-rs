@@ -274,7 +274,7 @@ fn shelly_blu_remote_commands() {
         }
         a => panic!("{a:?}"),
     }
-    assert_eq!(reg.store().brightness_move(&dev.ieee_addr, 1), Some(false));
+    assert_eq!(reg.store().brightness_move(dev.ieee_addr, 1), Some(false));
     // a second move only changes the direction of the running one
     let up = cmd(
         "genLevelCtrl",
@@ -284,7 +284,7 @@ fn shelly_blu_remote_commands() {
         json!({"movemode": 0, "rate": 50}),
     );
     assert!(reg.respond(&def, &up, &meta).is_empty());
-    assert_eq!(reg.store().brightness_move(&dev.ieee_addr, 1), Some(true));
+    assert_eq!(reg.store().brightness_move(dev.ieee_addr, 1), Some(true));
     let stop = cmd("genLevelCtrl", "commandStop", 1, 6, json!({}));
     assert_eq!(
         reg.respond(&def, &stop, &meta),
@@ -292,7 +292,7 @@ fn shelly_blu_remote_commands() {
             key: "simulated_brightness_1".into()
         }]
     );
-    assert_eq!(reg.store().brightness_move(&dev.ieee_addr, 1), None);
+    assert_eq!(reg.store().brightness_move(dev.ieee_addr, 1), None);
 
     // the simulated brightness option comes with the level control commands
     let options = def.payload(None)["options"].clone();

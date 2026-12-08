@@ -89,7 +89,7 @@ pub struct NetworkInfo {
     pub pan_id: u16,
     pub extended_pan_id: String,
     pub channel: u8,
-    pub ieee: String,
+    pub ieee: Ieee,
     pub firmware: String,
     /// `bridge/info` `coordinator.type`, as zigbee-herdsman names it (`EmberZNet`, `zStack3x0`).
     pub coordinator_type: &'static str,
