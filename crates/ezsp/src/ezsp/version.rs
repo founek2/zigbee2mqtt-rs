@@ -78,6 +78,12 @@ impl ProtocolVersion {
         self.0 >= Self::WIDER_STATUS.0
     }
 
+    /// Whether `sendBroadcast` / `sendMulticast` carry a network alias and sequence number
+    /// (and `sendMulticast` a broadcast address in place of the non-member radius).
+    pub const fn has_send_alias(self) -> bool {
+        self.0 >= Self::WIDER_STATUS.0
+    }
+
     /// Whether `sendUnicast` takes a two-byte message tag.
     pub const fn has_wide_message_tag(self) -> bool {
         self.0 >= Self::WIDER_STATUS.0

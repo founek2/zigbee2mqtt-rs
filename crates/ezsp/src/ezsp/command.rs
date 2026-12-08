@@ -948,9 +948,13 @@ impl Command for ExportKey {
 /// Hardware: not yet.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SendBroadcast {
+    /// The network alias to send from, [`NodeId::NULL`] for none. EZSP 14+ only.
+    pub alias: NodeId,
     /// Which broadcast address. See [`NodeId::BROADCAST_ALL`] and its
     /// neighbours.
     pub destination: NodeId,
+    /// The network sequence number of an aliased send, else `0`. EZSP 14+ only.
+    pub nwk_sequence: u8,
     /// The APS header.
     pub aps_frame: ApsFrame,
     /// How many hops. `0` means the stack's maximum -- a broadcast is flooded,
@@ -973,7 +977,13 @@ pub struct SendBroadcastResponse {
 
 impl EzspEncode for SendBroadcast {
     fn encode(&self, out: &mut Writer) -> Result<(), EzspError> {
-        out.u16(self.destination.0);
+        if out.version().has_send_alias() {
+            out.u16(self.alias.0);
+            out.u16(self.destination.0);
+            out.u8(self.nwk_sequence);
+        } else {
+            out.u16(self.destination.0);
+        }
         self.aps_frame.encode(out)?;
         out.u8(self.radius);
         if out.version().has_wide_message_tag() {
@@ -1057,8 +1067,15 @@ pub struct SendMulticast {
     pub aps_frame: ApsFrame,
     /// Hops before the message stops being forwarded. `0` for the default.
     pub hops: u8,
-    /// How far the message travels through nodes that are not group members.
+    /// How far the message travels through nodes that are not group members. Below EZSP 14
+    /// only.
     pub nonmember_radius: u8,
+    /// The broadcast address carrying the multicast, `0` for the stack's choice. EZSP 14+ only.
+    pub broadcast_addr: NodeId,
+    /// The network alias to send from, [`NodeId::NULL`] for none. EZSP 14+ only.
+    pub alias: NodeId,
+    /// The network sequence number of an aliased send, else `0`. EZSP 14+ only.
+    pub nwk_sequence: u8,
     /// Echoed back by the matching `messageSent` callback.
     pub message_tag: u16,
     /// The application payload.
@@ -1078,7 +1095,13 @@ impl EzspEncode for SendMulticast {
     fn encode(&self, out: &mut Writer) -> Result<(), EzspError> {
         self.aps_frame.encode(out)?;
         out.u8(self.hops);
-        out.u8(self.nonmember_radius);
+        if out.version().has_send_alias() {
+            out.u16(self.broadcast_addr.0);
+            out.u16(self.alias.0);
+            out.u8(self.nwk_sequence);
+        } else {
+            out.u8(self.nonmember_radius);
+        }
         if out.version().has_wide_message_tag() {
             out.u16(self.message_tag);
         } else {
@@ -1691,27 +1714,63 @@ mod tests {
         assert!(input.is_empty(), "trailing bytes would mean a wrong width");
     }
 
+    fn aps(cluster_id: u16) -> ApsFrame {
+        ApsFrame {
+            profile_id: 0x0000,
+            cluster_id,
+            source_endpoint: 0,
+            destination_endpoint: 0,
+            options: ApsOptions(0x0000),
+            group_id: 0,
+            sequence: 0,
+        }
+    }
+
+    /// zigbee-herdsman `ezspSendBroadcast`: below EZSP 14 `destination, apsFrame, radius,
+    /// tag(u8)`; from 14 `alias(u16), destination, nwkSequence(u8), apsFrame, radius, tag(u16)`.
     #[test]
-    fn a_broadcast_message_tag_follows_the_same_boundary_as_a_unicast() {
+    fn a_broadcast_carries_alias_and_sequence_from_ezsp_14() {
         let command = SendBroadcast {
-            destination: NodeId::BROADCAST_RX_ON_WHEN_IDLE,
-            aps_frame: ApsFrame {
-                profile_id: 0x0000,
-                cluster_id: 0x0036,
-                source_endpoint: 0,
-                destination_endpoint: 0,
-                options: ApsOptions(0x0000),
-                group_id: 0,
-                sequence: 0,
-            },
-            radius: 0,
+            alias: NodeId::NULL,
+            destination: NodeId::BROADCAST_ROUTERS,
+            nwk_sequence: 0,
+            aps_frame: aps(0x0036),
+            radius: 0xff,
             message_tag: 0x0001,
             message: vec![0x42],
         };
+        let v13 = encoded(&command, V13);
+        assert_eq!(v13.len(), 2 + 11 + 1 + 1 + 1 + 1);
+        assert_eq!(v13[..2], [0xfc, 0xff]);
+        let v14 = encoded(&command, V14);
+        assert_eq!(v14.len(), 2 + 2 + 1 + 11 + 1 + 2 + 1 + 1);
+        assert_eq!(v14[..5], [0xff, 0xff, 0xfc, 0xff, 0x00]);
+    }
 
-        // 2 destination + 11 APS + 1 radius + tag + 1 length + 1 payload.
-        assert_eq!(encoded(&command, V13).len(), 2 + 11 + 1 + 1 + 1 + 1);
-        assert_eq!(encoded(&command, V14).len(), 2 + 11 + 1 + 2 + 1 + 1);
+    /// zigbee-herdsman `ezspSendMulticast`: below EZSP 14 `apsFrame, hops, nonMemberRadius,
+    /// tag(u8)`; from 14 `apsFrame, hops, broadcastAddr(u16), alias(u16), nwkSequence(u8),
+    /// tag(u16)`.
+    #[test]
+    fn a_multicast_carries_broadcast_address_alias_and_sequence_from_ezsp_14() {
+        let command = SendMulticast {
+            aps_frame: aps(0x0006),
+            hops: 0,
+            nonmember_radius: 3,
+            broadcast_addr: NodeId(0),
+            alias: NodeId::NULL,
+            nwk_sequence: 0,
+            message_tag: 0x0001,
+            message: vec![0x42],
+        };
+        let v13 = encoded(&command, V13);
+        assert_eq!(v13.len(), 11 + 1 + 1 + 1 + 1 + 1);
+        assert_eq!(v13[11..13], [0x00, 0x03]);
+        let v14 = encoded(&command, V14);
+        assert_eq!(v14.len(), 11 + 1 + 2 + 2 + 1 + 2 + 1 + 1);
+        assert_eq!(
+            v14[11..19],
+            [0x00, 0x00, 0x00, 0xff, 0xff, 0x00, 0x01, 0x00]
+        );
     }
 
     #[test]

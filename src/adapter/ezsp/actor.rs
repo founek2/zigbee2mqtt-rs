@@ -120,10 +120,13 @@ async fn handle<T: Transport>(ncp: &mut Ncp<T>, req: Request) {
             payload,
             reply,
         } => {
+            // zigbee-herdsman's ZDO broadcast: no alias, `ZDO_REQUEST_RADIUS`
             let send = SendBroadcast {
+                alias: NodeId::NULL,
                 destination: NodeId(destination),
+                nwk_sequence: 0,
                 aps_frame: frame,
-                radius: 30,
+                radius: 0xff,
                 message_tag: next_tag(),
                 message: payload,
             };
@@ -143,6 +146,10 @@ async fn handle<T: Transport>(ncp: &mut Ncp<T>, req: Request) {
                 aps_frame: frame,
                 hops: 0,
                 nonmember_radius: 3,
+                // EZSP 14+: herdsman's broadcast address 0, no alias
+                broadcast_addr: NodeId(0),
+                alias: NodeId::NULL,
+                nwk_sequence: 0,
                 message_tag: next_tag(),
                 message: payload,
             };

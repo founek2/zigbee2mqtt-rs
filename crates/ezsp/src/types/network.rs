@@ -76,6 +76,8 @@ impl NodeId {
     pub const COORDINATOR: Self = Self(0x0000);
     /// Broadcast to every device.
     pub const BROADCAST_ALL: Self = Self(0xffff);
+    /// No node: the `alias` of a send without a network alias (`NULL_NODE_ID`).
+    pub const NULL: Self = Self(0xffff);
     /// Broadcast to devices whose radio is on when idle.
     pub const BROADCAST_RX_ON_WHEN_IDLE: Self = Self(0xfffd);
     /// Broadcast to routers and the coordinator.
