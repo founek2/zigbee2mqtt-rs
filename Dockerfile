@@ -20,7 +20,7 @@ COPY Cargo.toml Cargo.lock ./
 # the build script (build/main.rs) bundles the device definitions (devices/<brand>/<device>.rhai)
 # and generates the ZCL commands from src/protocol/zcl/herdsman_clusters.json
 COPY build build
-COPY derive derive
+COPY crates crates
 COPY devices devices
 COPY src src
 # fail unless fully static (static-pie, no shared library dependencies)

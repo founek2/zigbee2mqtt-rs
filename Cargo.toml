@@ -1,5 +1,5 @@
 [workspace]
-members = [".", "derive"]
+members = [".", "crates/*"]
 
 [package]
 name = "zigbee2mqtt-rs"
@@ -70,7 +70,7 @@ zigbee-znp = "0.4.0"
 zigbee-primitives = "0.4.0"
 parking_lot = "0.12.5"
 socket2 = "0.6.5"
-zigbee2mqtt-rs-derive = { version = "0.1.0", path = "derive" }
+zigbee2mqtt-rs-derive = { version = "0.1.0", path = "crates/derive" }
 
 [build-dependencies]
 # reads src/protocol/zcl/herdsman_clusters.json to generate the typed cluster commands

@@ -46,7 +46,7 @@ copied from the device executor silently ignored timers. **Extend the existing c
 | Request payload parsing | `z2m/requests/payload.rs`: `parse`, `parse_or`, `Loose<T>`, `lenient` | a `#[derive(Deserialize)]` struct per request |
 | Response envelope (`status`, `error`, `transaction`) | `z2m/requests/mod.rs`: `response` | |
 | Device / group `set` / `get` | `z2m/requests/mod.rs`: `set_get` → `Controller::set_on` / `get_on` / `set_group` / `get_group` | |
-| `ZIGBEE2MQTT_CONFIG_*` overrides of settings | `config/env.rs` (`EnvField`), `#[derive(EnvOverride)]` from `derive/` | the derive on a new settings struct, an `EnvField` impl for a new value type |
+| `ZIGBEE2MQTT_CONFIG_*` overrides of settings | `config/env.rs` (`EnvField`), `#[derive(EnvOverride)]` from `crates/derive/` | the derive on a new settings struct, an `EnvField` impl for a new value type |
 | Settings that are `true` / `false` or an object | `config/settings.rs`: `bool_or_object` + `Toggle` | implementing `Toggle` |
 | Converter context | `Meta::new(..).with_endpoint(..)` | |
 | Bindings and configured reportings in the database | `EndpointRecord::record_bind` / `record_reporting` | |
