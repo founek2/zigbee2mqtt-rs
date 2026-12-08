@@ -1,0 +1,749 @@
+# Migration plan
+
+Status: plan (December 2026, zigbee2mqtt-rs 0.8.2). This is the detailed version of
+[architecture.md, section 6](architecture.md#6-migration-plan). For each step it lists PR-sized
+sub-steps, the call sites known today, what must stay compatible, the risks, the tests and the
+documents to update. Counts and line numbers come from grep at the time of writing and will drift.
+
+Contents:
+
+1. [Ground rules](#1-ground-rules)
+2. [Order and dependencies](#2-order-and-dependencies)
+3. [Decisions needed](#3-decisions-needed)
+4. [Steps](#4-steps): [0](#step-0-coalesce-bridge-snapshots) ·
+   [1](#step-1-persistence-by-change-class) · [2](#step-2-identity-types) ·
+   [3](#step-3-typed-errors) · [4](#step-4-settings-as-a-watched-value) ·
+   [5](#step-5-split-the-controller) · [6](#step-6-bounded-events-shared-payloads-lifecycle) ·
+   [7](#step-7-extensions) · [8](#step-8-typed-api) · [9](#step-9-workspace-crates) ·
+   [10](#step-10-request-engine) · [11](#step-11-action-core-and-continuations)
+5. [Coverage check](#5-coverage-check)
+
+## 1. Ground rules
+
+Every PR:
+
+1. Passes `cargo fmt --check`, `cargo clippy --all-targets` (0 warnings) and `cargo test`.
+2. **Either moves code or changes it, not both.** File splits, renames and crate extraction go in
+   their own PR, so the diff reviews as a move.
+3. Changes observable behaviour only where its step says so. Each such change gets a test pinned
+   to values from the zigbee2mqtt / herdsman sources, and the README's known gaps are updated in
+   the same PR.
+4. Leaves the file formats as they are: the round-trip test in `database/mod.rs`,
+   `config/tests.rs` (unknown keys survive, environment variables are not written) and the
+   `state.json` import keep passing.
+5. Updates CLAUDE.md, the skills (`.claude/skills/*`) and `docs/` in the same PR as the rule or
+   path they describe.
+6. **Replaces, doesn't add.** When a step brings a new mechanism, the old one is deleted within
+   the same step. A shim may live between two PRs of one step. It is listed in the step, and the
+   step's "done when" includes removing it.
+
+## 2. Order and dependencies
+
+```text
+0 coalescing ──────────────────────────────┐
+1 persistence ─┐                           ▼
+2 identities ──┼──► 5 split controller ──► 6 events ──► 7 extensions ──► 9 crates
+3 errors ──────┤                           └──────────► 8 typed API ────┘
+4 settings ────┘                     5 ──► 10 request engine ──► 11 actions
+9.0 cycle breakers: any time (small, independent PRs)
+```
+
+| Step | Needs | PRs (rough) | Risk | Observable change |
+|---|---|---:|---|---|
+| 0 coalescing | | 2 | low | fewer `bridge/devices` messages; z2m's order (snapshot before event / response); `bridge/definitions` republished |
+| 1 persistence | | 2 | low | `database.db` written less often |
+| 2 identities | 1 | 5 | medium (wide) | none, except endpoint order in `database.db` for endpoints ≥ 10 (now numeric, like Node) |
+| 3 errors | 2 | 3 | low | none (wording pinned) |
+| 4 settings | | 4 | medium | more settings apply live; `restart_required` per z2m's schema |
+| 5 split controller | 1–4 | 4 | **high** (pivot) | none |
+| 6 events, lifecycle | 0, 5 | 4 | medium | ordered shutdown; WebSocket frames unchanged |
+| 7 extensions | 4, 6 | 5 | medium | Home Assistant toggled without restart |
+| 8 typed API | 3, 6 | 4 | low | none (snapshot tests) |
+| 9 crates | 5, 7, 8 | 10 | medium (packaging) | none; crate layout for `cargo install` / Docker |
+| 10 request engine | 5 | 5 | **high** (timing) | per-device ordering; sleepy devices get queued commands |
+| 11 actions | 10 | 4+ | medium | lights that await a read behave like herdsman |
+
+Steps 1 to 4 can be done in any order. They come before 5 because each one makes 5 smaller.
+
+## 3. Decisions needed
+
+Found while planning; each one is needed only when its step starts. Steps 0 to 3 need none of
+them.
+
+| # | Question | Recommendation | Needed by |
+|---|---|---|---|
+| D1 | `restart_required`: zigbee2mqtt flags a restart whenever the request **contains** a key marked `requiresRestart`, even if its value is unchanged. windfront sends a whole settings tab (`{[tab]: options}`), so saving the Advanced tab in zigbee2mqtt always asks for a restart. Today's code flags only values that **changed** | keep "changed values", but take the flags from z2m's schema (a flag on an object covers its fields) | 4 |
+| D2 | Where the device records live. `devices` uses `DeviceRecord` / `EndpointRecord` / `SceneRecord` in 33 files, so the records must sit **below** `devices`. Architecture 4.2 puts them in `storage` next to the write scheduling | a `model` crate below `devices` with the records (typed, private fields, serde doing the file format: no second domain `Device` type to keep in step); persistence scheduling and `configuration.yaml` go to `app` | 5, 9 |
+| D3 | Where the `devices` crate lives. crates.io packages only files inside the crate's directory, and the 3,868 scripts are in `devices/` at the root | the crate **is** `devices/`: `devices/Cargo.toml`, `devices/build.rs`, Rust code in `devices/src/`, scripts stay at `devices/<brand>/*.rhai` (no brand is called `src`), so script paths in skills and docs don't change | 9 |
+| D4 | May `z2m-api` call `zigbee-core` directly, or only through `app`? | directly for pure Zigbee operations (bind, raw ZCL, network scan, interview); `app` only for names, state, settings and extensions. Otherwise `app` grows one pass-through method per operation | 5 |
+| D5 | How extensions run. Architecture 4.3 has one host task calling synchronous `on_event`. Availability pings and OTA transfers await responses, so each would become a state machine | one task per extension (`async fn run(self, cx)`) that owns its state; the host starts, stops and restarts them | 7 |
+| D6 | Versions of the new crates | lockstep with the root package (`version.workspace = true`), published together, bottom up | 9 |
+| D7 | New dependency `tokio-util` (`TaskTracker`, `CancellationToken`) | accept; it's part of the Tokio project and small | 6 |
+
+## 4. Steps
+
+### Step 0: coalesce bridge snapshots
+
+Decided, with rules and evidence, in [architecture.md section 8](architecture.md#decided). Here
+only the PR split:
+
+* **0.1** `z2m/bridge/coalesce.rs` (pending set, fixed 100 ms window, `flush()` publishes after
+  releasing the lock) and the biased publisher loop in `Bridge::start`. Events that zigbee2mqtt
+  precedes with `publishDevices()` (join, announce, interview, leave) mark devices, flush, then
+  publish the `bridge/event`. `DevicesChanged` also marks `bridge/definitions`.
+* **0.2** Responses through the loop: `handle_inbound` hands its `bridge/response/*` to the loop.
+  The loop drains queued controller events (`try_recv`) and flushes first. `Running::stop` calls
+  `Bridge::flush()` before `publish_state(false)`.
+
+**Tests:** see architecture.md section 8. **Docs:** api.md gets a note on coalescing.
+**Done when:** an interview gives one `bridge/devices`; `device/options` gives `bridge/devices`
+before its `bridge/response` (end to end in `tests/websocket_api.rs`).
+
+### Step 1: persistence by change class
+
+**Problem:** `by_ieee_mut` marks `database.db` dirty on any mutable access, and each incoming
+message updates `last_seen` through it. So with any traffic, the whole database is serialised
+under the lock and rewritten every 10 s.
+
+**herdsman, for reference:**
+
+* `databaseSave()` every 300 000 ms (`controller.js:203`), at stop, and before each 24 h backup.
+* `save()` writes the file synchronously right away after:
+  * a network address change (`checkDeviceNetworkAddress`, announce, Green Power join);
+  * device creation, interview end and removal;
+  * bind / unbind / configure reporting (`endpoint.js`);
+  * group membership (`group.js`);
+  * a converter's `device.save()`.
+* `lastSeen` and the attribute cache (`saveClusterAttributeKeyValue`) are only written by
+  `databaseSave()`.
+
+**Sub-steps:**
+
+* **1.1** `enum Change { Structural, Volatile }`. `Database::update(ieee, Change, f)` and
+  `update_group(id, Change, f)` replace `by_ieee_mut` (removed). The dirty state becomes
+  `Option<Change>`, where `Structural` wins. A store is marked dirty only through `update`.
+* **1.2** Convert the mutation sites. Since the `Change` argument is required, each site is a
+  compile error until it is classified:
+
+  | Site (count) | Change |
+  |---|---|
+  | `incoming` `last_seen` | Volatile |
+  | `incoming` network address | Structural |
+  | `execute/zcl` `cache_attributes` | Volatile |
+  | `execute/zcl` `record_reporting` | Structural |
+  | `interview` (5), `configure` (2), `binding` (4), `groups/members` (6), `groups/mod` (3), `scenes` (1), `execute/device` (2, converter `SetDeviceField` = `device.save()`) | Structural |
+  | `ota/request` (3), `ota/session` (1), `herdsman/mod` (4), `persist` (2), `services/mod` (1), `app` (1) | each checked against herdsman: Structural where herdsman calls `save()`, otherwise Volatile |
+
+* **1.3** Write schedule in `persist.rs`:
+
+  | Change | Written |
+  |---|---|
+  | Structural | debounced, within ~1 s |
+  | Volatile | every 300 s |
+  | all pending | at shutdown |
+
+  The 10 s database poll is removed. `configuration.yaml` (right away) and `state-v2.json`
+  (`cache_state_save_interval`) are unchanged.
+
+**Compatibility:** file contents are identical; only the timing changes. After a crash,
+`lastSeen` and the attribute cache can be up to 5 minutes old, as in herdsman. Published
+`last_seen` values come from memory and are not affected.
+
+**Risks:** a site classified Volatile that should be Structural loses a change if the program
+crashes within 5 minutes. Mitigation: the classification table goes in the PR description, and
+each class gets a test.
+
+**Tests** (paused clock):
+
+* `last_seen` updates alone write nothing before 300 s, then write once;
+* a bind is written within 1.1 s;
+* shutdown writes pending volatile changes;
+* a group membership change is Structural.
+
+**Docs:** CLAUDE.md section 2 ("Persisting ..." row: `Database::update` + `Change`); the README
+section on files.
+
+**Done when:** `by_ieee_mut` is gone; an idle network with reporting devices writes `database.db`
+at most every 5 minutes; a join is written within seconds.
+
+### Step 2: identity types
+
+**Problem:** 163 functions take `ieee: &str`, and events carry `String`s. Endpoints are keyed by
+`"1"`, and timers by a `"group/{id}"` owner string.
+
+String IEEE sites by layer: herdsman 78, services 56, devices 19, z2m 12, config 10, database 5,
+adapter 5.
+
+**Sub-steps** (one per layer, bottom up; each compiles on its own):
+
+* **2.1 Types** in `types.rs`:
+  * `Ieee(u64)` gets a private field (today `pub u64`) and `Display` as `0x` + 16 lowercase hex
+    digits. Two parsers:
+    * `FromStr`, lenient, for files (as today);
+    * `Ieee::parse_exact`, for names from the API: z2m compares strings, so
+      `0X00124B..` names no device.
+  * `Nwk(u16)`, `GroupId(u16)` and `EndpointId(u8)` serialise as JSON numbers, as in z2m's
+    payloads.
+* **2.2 `database/`**:
+  * `IndexMap<Ieee, DeviceRecord>` (`indexmap` is already a dependency) keeps the file order and
+    finds a device in O(1).
+  * `HashMap<Nwk, Ieee>` is maintained by `update`, which compares the network address before
+    and after.
+  * Endpoints become `BTreeMap<EndpointId, EndpointRecord>`, with string keys only in serde. This
+    also fixes the order: Node sorts integer keys numerically (`1, 2, 10`); today's string keys
+    sort `1, 10, 2`.
+* **2.3 `herdsman/`**: signatures take `Ieee`, `Target` holds `Ieee` / `GroupId`, and events
+  carry `Ieee`. `enum TimerOwner { Device(Ieee), Group(GroupId) }` replaces the `"group/{id}"`
+  string in `timers.rs`.
+* **2.4 `services/`**: availability, OTA and Home Assistant maps keyed by `Ieee`.
+* **2.5 `z2m/` and `config/`**:
+  * `entity.rs` parses once and returns typed IDs.
+  * Payloads format with `Display`.
+  * Keys of the `devices:` section stay strings in the raw YAML. An invalid key is logged and
+    skipped.
+* **2.6 `devices/`**: `Meta` uses `Ieee` inside. Rhai's `meta.device.ieee_address` stays a string,
+  so scripts are unchanged.
+
+**Compatibility:** every payload string is identical. A `database.db` with a non-canonical IEEE
+address (uppercase) is rewritten in lowercase. zigbee2mqtt writes lowercase, so in practice the
+file doesn't change.
+
+**Risks:** the change is wide. Lenient parsing in a place where z2m compares exactly would make
+names resolve that z2m rejects; `parse_exact` is the only parser `entity.rs` may use.
+
+**Tests:**
+
+* `Display` / `parse_exact` / `FromStr` table;
+* `bridge/request/device/remove` with `0X00124B...` answers `Device '0X00124B...' does not
+  exist`;
+* `database.db` round trip with endpoints 1, 2, 10 and 242 (order as Node writes it);
+* a Rhai script reads `meta.device.ieee_address` as a string.
+
+**Docs:** CLAUDE.md section 3 (typed IDs), the migrate-converter `native-code.md` (`Meta`).
+
+**Done when:** `rg 'ieee: (&str|String)'` finds only parsing and serialisation code; no
+string-keyed timer owner remains; the round-trip test passes.
+
+### Step 3: typed errors
+
+**Problem:** zigbee2mqtt's wording is produced below `z2m/`:
+
+| Site | Text |
+|---|---|
+| `herdsman/mod.rs:247` | `Device '{id}' does not exist` |
+| `herdsman/mod.rs:360, 455, 483` | `device '{ieee}' is not supported` |
+| `herdsman/mod.rs:514` | `Publish 'set' '{key}' to '{name}' failed: 'Error: {e}'` |
+| `herdsman/mod.rs:520`, `groups/set_get.rs:154`, `devices/registry/mod.rs:381, 407, 418, 422` | `No converter available for ...` (four variants) |
+| `herdsman/groups/mod.rs:65` | `Group '{id}' does not exist` |
+| `services/ota/request.rs:41, 216` | `Device '{id}' does not exist`, `Invalid payload` |
+
+**Sub-steps:**
+
+* **3.1 `CoreError`** (`thiserror`) in `herdsman/`, with variants such as:
+  * `DeviceNotFound(Ieee)`, `GroupNotFound(GroupId)`, `EndpointNotFound`, `Unsupported(Ieee)`;
+  * `NoConverter { verb, key, value }`;
+  * `Timeout`, `ZclStatus(Status)`, `Adapter(..)`;
+  * `Script(String)`, which keeps a Rhai `throw` message verbatim (CLAUDE.md section 6.3).
+
+  Public controller methods return `Result<T, CoreError>`. `anyhow` stays inside, for context.
+  `DefinitionError` in `devices/registry` carries the converter cases.
+* **3.2 `ApiError`** in `z2m/requests/`, holding every zigbee2mqtt string:
+  * `ApiError::from_core(&CoreError, name)` is the only mapping;
+  * `response()` renders it.
+* **3.3 OTA:** `OtaError` (not supported, no update, in progress, ...), mapped by `ApiError`. The
+  wording moves out of `services/ota/request.rs`.
+* **3.4** (later, optional) `AdapterError` and `ConfigError` replace `anyhow` at those crates'
+  boundaries, before step 9.
+
+**Compatibility:** the wording is identical. One test lists every `ApiError` text next to the
+z2m file it comes from (`extension/publish.js`, `extension/bridge.js`, `extension/otaUpdate.js`).
+
+**Done when:** `rg "does not exist|No converter available|failed: '" src/herdsman src/devices
+src/services` finds nothing; handlers match on variants, not text.
+
+### Step 4: settings as a watched value
+
+**zigbee2mqtt, for reference** (`util/settings.js`, `extension/bridge.js`):
+
+* **How restart is decided:** `restart_required` comes from validating the request's `options`
+  against the schema. A visited node with `requiresRestart: true` fails, so **a flag on an object
+  covers all its fields**. Example: `availability.active` is flagged, so `backoff`, `max_jitter`
+  and `pause_on_backoff_gt` need a restart too. The flag is sticky until a restart.
+  * `device/options` checks `definitions.device`, where `disabled`, `throttle` and `debounce` are
+    flagged.
+  * `group/options` checks `definitions.group`, where `off_state` is flagged.
+* **Not flagged (live):**
+  * `advanced.`: `cache_state`, `cache_state_persistent`, `cache_state_send_on_startup`,
+    `elapsed`, `last_seen`, `log_level`, `log_namespaced_levels`,
+    `log_debug_namespace_ignore`, `log_directories_to_keep`, `output`;
+  * `device_options`, `devices`, `groups`;
+  * `frontend.notification_filter`;
+  * `health.reset_on_check`;
+  * `map_options.graphviz.colors.*`;
+  * `mqtt.include_device_information`;
+  * `ota.`: `default_maximum_data_size`, `disable_automatic_update_check`,
+    `image_block_request_timeout`, `image_block_response_delay`, `update_check_interval`.
+
+  Everything else is flagged (60 entries), including all of `availability`, `mqtt`, `serial`,
+  `homeassistant`, `health.interval`, `adapter_concurrent` and `transmit_power`.
+* **Applied right away** in `bridgeOptions`:
+  * the Home Assistant extension is enabled or disabled when the request contains
+    `homeassistant`;
+  * the logger's level, namespaced levels and debug namespace ignore.
+
+  Then it logs `Changes require restart to take effect` or `Successfully changed options`, and
+  publishes `bridge/info`.
+* **The schema can't be embedded:** it is GPL-3.0 and fetched at deploy time
+  (`scripts/fetch-assets.sh`), so it may be missing at run time. The flags must therefore be
+  declared in Rust.
+
+**Today:** `LIVE_SETTINGS` lists 9 paths. It misses the OTA settings, `map_options`, `health`,
+`frontend` and the namespaced log settings. Restart is flagged per changed value (see D1).
+Rust-only settings such as `advanced.cache_state_save_interval` aren't in z2m's schema.
+
+**Sub-steps:**
+
+* **4.1 Enums:**
+  * `LogLevel` (`error`, `warning`, `info`, `debug`);
+  * `LastSeen` (`disable`, `ISO_8601`, `ISO_8601_local`, `epoch`);
+  * `Output` (`json`, `attribute`, `attribute_and_json`).
+
+  Each has serde names exactly as in the schema. An invalid value answers like ajv:
+  `advanced/last_seen must be equal to one of the allowed values`.
+* **4.2 Restart flags:**
+  * `#[setting(restart)]` on fields and on whole structs, through the existing `EnvOverride`
+    derive in `crates/derive`. It generates `fn requires_restart(path: &[&str]) -> bool`, where a
+    flagged parent covers its children.
+  * Rust-only settings declare their own flag.
+  * A fixture test compares the flags with the 60 restart paths of z2m 2.14.3, copied as a list
+    with the source cited. The device and group option flags are checked the same way.
+* **4.3 `SettingsHandle`:**
+  * the config store owns a `watch::Sender<Arc<Settings>>`;
+  * `apply_options` sends the new value after the YAML is committed;
+  * the controller exposes `settings() -> watch::Receiver<Arc<Settings>>`.
+* **4.4 Consumers read live**, one PR per area:
+  * OTA: the five live settings;
+  * `z2m/networkmap` (`map_options`) and `z2m/health` (`reset_on_check`);
+  * the log layer (`log_level`, `log_namespaced_levels`, `log_debug_namespace_ignore`, the latter
+    two as tracing target filters);
+  * polls (`measurement_poll_interval`, a device option: the poll loop in `interview.rs`
+    reschedules on change). This removes a README gap.
+  * Availability reads its values when it uses them, as z2m's extension does, even though z2m
+    still reports a restart for them.
+* **4.5 Cleanup:**
+  * `LIVE_SETTINGS` is deleted;
+  * the response and log line follow z2m (the two messages above);
+  * `settings_of` stops reading secret files with `std::fs` under the lock: they are read before
+    locking;
+  * `assets/settings.schema.json` is resolved from the same assets directory as the frontend,
+    not the working directory.
+
+Live Home Assistant toggling needs the extension host and is in step 7.
+
+**Tests:**
+
+* `{availability: {active: {backoff: false}}}` gives `restart_required: true`;
+* `{ota: {update_check_interval: 10}}` gives `false`, and the OTA service uses the new interval;
+* `{advanced: {log_level: "debug"}}` takes effect and gives `false`;
+* the flag is sticky;
+* `device/options` with `debounce` gives `true`;
+* a changed `measurement_poll_interval` reschedules the poll.
+
+**Docs:**
+
+* README: the "applying changed settings" gaps, and a note on D1;
+* CLAUDE.md section 2: a "Settings liveness" row, `#[setting(restart)]`;
+* architecture.md 2.6.
+
+**Done when:** `LIVE_SETTINGS` is gone; every setting that z2m leaves unflagged takes effect
+without a restart; the flag fixture test passes.
+
+### Step 5: split the controller
+
+**Problem:** one `Inner` holds config (used 31×), database (27×) and states (10×), plus
+interview progress, permit join and `elapsed`. They are mutated together in places
+(`management.rs`: renaming or removing touches both config and database).
+
+**Sub-steps:**
+
+* **5.1 Aggregates, still under one lock.**
+
+  ```rust
+  struct Inner {
+      network: Network,    // devices, groups, indexes, ChangeSet (steps 1, 2)
+      entities: Entities,  // friendly names, device / group options; wraps Config, raw YAML inside
+      states: StateCache,  // device / group state + converter store keyed by Ieee
+      session: Session,    // interview / configure progress, permit join, elapsed
+  }
+  ```
+
+  * Aggregate methods are synchronous and take no lock. Controller intent methods lock once and
+    call them.
+  * Each aggregate gets unit tests without a `Controller`.
+  * The converter store moves from `Registry::store` to `StateCache`, keyed by `Ieee` (decided).
+* **5.2 Snapshots, not clones.**
+  * `Network` holds `Arc<DeviceRecord>`; `update` uses `Arc::make_mut`.
+  * `DeviceSettings` (merged `device_options`) is cached in `Entities` and invalidated when
+    options change, instead of rebuilt per frame.
+  * State is stored as `Arc<Payload>`.
+  * Definitions generated for unsupported devices are cached, instead of regenerated on every
+    lookup.
+  * `DeviceRecord` stops deriving `Clone` (tests get a helper), so a deep copy can't come back.
+  * `Config::settings` and `Registry::index` lose their `pub`.
+* **5.3 Two facades** (D2, D4). This PR is a move. `src/app.rs` is renamed `src/runtime.rs` first,
+  to free the name.
+  * `core::Zigbee` holds `Network` plus requests, interview, configure, incoming and the `Action`
+    executor (from `herdsman/`).
+  * `app::App` holds `Entities`, `StateCache`, `Session`, settings and persistence, and the
+    intents that span both: rename, remove, forget.
+  * Two locks, **never nested**. `core` never calls `app`; it emits events. `app` never holds its
+    lock while calling `core`.
+  * **The executor's app-level effects** (`Publish`, reading the current state for `Meta`) go
+    through a trait defined in `core` and implemented by `app`. Its methods are never called
+    under `core`'s lock.
+* **5.4 Forget in one place.** `app::App::forget(ieee)` clears names, state, converter store and
+  timers, then calls `core::Zigbee::forget`. Groups work the same way.
+
+**Compatibility:** none observable.
+
+**Risks:**
+
+* The deadlock rules change from one lock to two; CLAUDE.md section 4 is rewritten in 5.3.
+* 5.3 touches most of `herdsman/`. Keep it a move (with `pub(crate)` re-exports from the old
+  paths), and remove the re-exports in a follow-up PR.
+
+**Tests:** existing tests unchanged; new aggregate unit tests; a test that `forget` leaves nothing
+behind in any aggregate.
+
+**Docs:** CLAUDE.md sections 1, 2 and 4 (layers `core/` and `app/`, controller rules), lib.rs,
+architecture.md 2.
+
+**Done when:**
+
+* no `Inner` holds `Config` next to the network;
+* `DeviceRecord` is not `Clone`;
+* `src/core` imports nothing from `app` or `config` (a test greps the sources);
+* `herdsman/` is gone.
+
+### Step 6: bounded events, shared payloads, lifecycle
+
+**Problem:** controller events go to each subscriber over an unbounded channel, and they are
+emitted under the lock, so `emit` must never wait. Unbounded channels today:
+
+* `herdsman/events.rs:118` and `services/ota/mod.rs:172`, which this step replaces;
+* `app.rs:357` and `transport/log_layer.rs` (2), the log path, which may stay;
+* `adapter/ezsp/actor.rs:364`, inside the adapter, bounded by the ASH window.
+
+**Sub-steps:**
+
+* **6.1 `EventQueue` per subscriber** (one uncontended mutex and a `Notify`). `emit` pushes
+  without waiting. Three classes:
+
+  | Class | Events | When the subscriber lags |
+  |---|---|---|
+  | notification | devices / groups / scenes / info changed | collapses into flags (one entry each) |
+  | per-entity state | `StateChanged` | latest value per entity wins |
+  | discrete | joined, left, interview, OTA progress | bounded (1024); overflow drops the oldest and logs the subscriber's name |
+
+  Step 0's coalescer consumes the notification flags unchanged.
+* **6.2 `Arc<Published>`:**
+  * the payload is `Arc<RawValue>` (`raw_value` is already enabled);
+  * one allocation per message, shared by all subscribers and the retained cache;
+  * the WebSocket writes `{"topic":..,"payload":<raw>}` by embedding the raw payload, without
+    parsing it again.
+* **6.3 Lag on the bus.** A lagging subscriber logs its name and the count. A WebSocket client
+  that lagged gets the retained cache again: bridge topics and device states are retained, so it
+  ends up consistent.
+* **6.4 Lifecycle** (D7). A `TaskTracker` and `CancellationToken` at the root, and a child token
+  per component. The roughly 44 `tokio::spawn` sites move to tracked spawns. Shutdown order:
+  1. stop accepting requests;
+  2. cancel extensions;
+  3. wait for in-flight requests (with a deadline);
+  4. coordinator backup and files;
+  5. flush snapshots (step 0) and `bridge/state` offline;
+  6. disconnect MQTT.
+
+  The 300 ms sleep goes away. `bridge/request/restart` runs the same sequence.
+
+**Compatibility:** WebSocket frames are byte-identical, key order included. A test compares
+them with today's output before 6.2 changes anything.
+
+**Tests:**
+
+* 10 000 `StateChanged` for one entity to a stalled subscriber leave one entry;
+* notifications collapse;
+* discrete overflow logs the subscriber's name;
+* shutdown publishes `bridge/state` offline after the last snapshot and waits for an in-flight
+  request.
+
+**Docs:** CLAUDE.md section 4 ("emit never waits"), section 5 (tracked spawns).
+
+**Done when:** no unbounded channel outside the log path and the adapter; shutdown has no sleep;
+the WebSocket doesn't parse payloads.
+
+### Step 7: extensions
+
+**Problem:** each service repeats `Arc<Self>` + mutexes + a spawned loop, and reaches the
+controller through `DeviceIo`. Two of them emit zigbee2mqtt topics from outside `z2m/`.
+
+**Sub-steps** (D5; one PR each, smallest first):
+
+* **7.1 Host and `ExtensionCx`:**
+  * snapshots of entities and state;
+  * `execute(action)`, `publish(AppEvent)`;
+  * tracked `spawn`, timers keyed by the extension;
+  * a `watch` of the settings.
+
+  The host starts, stops and restarts extensions, which also gives the live Home Assistant toggle
+  that z2m's `bridgeOptions` does.
+* **7.2 Availability** (`services/availability.rs`, 558 lines) moves to `app`. It emits
+  `AppEvent::Availability { entity, online }`, and `z2m` renders `<name>/availability`.
+* **7.3 Group sync** (`herdsman/groups/sync.rs`) and **polls** (the loop in
+  `herdsman/interview.rs`) become extensions in `app`.
+* **7.4 OTA** (`services/ota/`, about 1 800 lines) moves to `app`. It keeps the image index,
+  download and sessions. Block responses go through `core`. `bridge/request/device/ota_update/*`
+  parsing stays in `z2m`.
+* **7.5 Home Assistant** (`services/homeassistant/`, about 4 200 lines with tests) moves into
+  `z2m/`, because discovery is zigbee2mqtt topics. Its fixture path changes.
+
+**Compatibility:** topics and payloads are unchanged. The HA fixture test
+(`groups_match_zigbee2mqtt`) and the availability tests pass unchanged.
+
+**Risks:** the HA move is large; do it as a move PR first, then switch it to the host.
+
+**Docs:** the `ha-discovery` skill (paths), CLAUDE.md sections 1 and 2 ("services" row), README
+layout.
+
+**Done when:** `services/` is gone; no extension holds `Arc<Controller>` or a mutex for its own
+state; `{homeassistant: ...}` in `bridge/request/options` starts or stops discovery without a
+restart.
+
+### Step 8: typed API
+
+**Base:** zigbee2mqtt ships `dist/types/api.d.ts` (`Zigbee2MQTTAPI`), with the request and
+response payload per topic. [api.md](api.md) lists 54 requests.
+
+**Sub-steps:**
+
+* **8.1 Router tables:** `BRIDGE_REQUESTS`, `DEVICE_REQUESTS` and `GROUP_REQUESTS` replace the
+  string matches. `handler(fn)` adapts `async fn(&Api, Req) -> Result<Resp, ApiError>` and does
+  the parsing (`payload::parse`), the envelope and the transaction.
+* **8.2 Snapshot DTOs**, `#[derive(Serialize)]` with field order as in z2m:
+  * `bridge/devices` (device, definition, endpoints; exposes stay as `devices` renders them);
+  * `bridge/groups`, `bridge/info`, `bridge/definitions`, `bridge/state`;
+  * `bridge/event` variants and the availability payload.
+
+  Open values stay `Json`: user settings in `bridge/info`, device options, converter state.
+* **8.3 Response DTOs** for the 54 requests, one PR per area file in `z2m/requests/`.
+* **8.4 Snapshot tests:** payloads captured from zigbee2mqtt 2.14.3 for the same `database.db`,
+  with a capture script next to the `ha-discovery` harness, fixtures committed.
+
+**Done when:** `json!` in `z2m/` appears only in tests; router tables exist; snapshot tests
+cover `bridge/devices`, `bridge/info`, `bridge/groups` and `bridge/definitions`.
+
+### Step 9: workspace crates
+
+**Crate map** (D2, D3, D6):
+
+| Crate | Directory | From | Depends on |
+|---|---|---|---|
+| `zigbee2mqtt-rs-protocol` | `crates/protocol` | `protocol/`, `types.rs`, `js/` | |
+| `zigbee2mqtt-rs-model` | `crates/model` | `database/`, `util.rs` | protocol |
+| `zigbee2mqtt-rs-adapter` | `crates/adapter` | `adapter/` | protocol, `-ezsp`, `zigbee-znp` |
+| `zigbee2mqtt-rs-devices` | `devices/` | `src/devices/`, `build/devices.rs` | protocol, model |
+| `zigbee2mqtt-rs-core` | `crates/core` | `core/` (step 5) | protocol, model, adapter, devices |
+| `zigbee2mqtt-rs-app` | `crates/app` | `app/`, `config/`, persistence, extensions | core and below |
+| `zigbee2mqtt-rs-api` | `crates/api` | `z2m/`, `bus.rs`, `log_layer.rs`, `sysinfo.rs` | app and below |
+| `zigbee2mqtt-rs-transport` | `crates/transport` | `transport/` (MQTT, WebSocket) | api |
+| `zigbee2mqtt-rs` | `.` | `main.rs`, `runtime.rs`, `bin/*` | all |
+
+**9.0 Cycle breakers.** Each is small, independent and can be done any time, even before
+step 1:
+
+* **a. adapter → config:** `NetworkSettings` and `SerialSettings` are used in `adapter/mod.rs`,
+  `ezsp/` and `znp/`, and by `backup.rs::matches`. They get adapter-owned `NetworkOptions` /
+  `SerialOptions` (plain structs). The settings types keep the serde and `EnvOverride` derives and
+  convert into them. Moving the settings structs into `adapter` would break the derive, whose
+  trait lives in `config`.
+* **b. bus → config:** `Delivery` moves into `bus.rs`.
+* **c. z2m → transport:** `requests/bridge.rs:86` calls `transport::log_layer::set_log_level`.
+  `log_layer` publishes `bridge/logging`, so it moves to `z2m/`, and its global `OnceLock`s become
+  a `LogControl` handle. The other edge (`websocket` → `Bridge::all_states`) points down already.
+* **d. adapter tests → upper layers:**
+  * `znp/sim_tests/{mod,raw}.rs` (interview, bind, reporting through `Controller`) move to
+    `core`'s tests.
+  * `znp/sim_tests/ota.rs` moves to `app`'s tests.
+  * Startup simulator tests stay in `adapter`.
+  * The simulator builders (`test_support.rs`) go behind a `test-support` feature.
+* **e. Test helpers across crates:** `Registry::bundled_for_tests`, `devices_dir_for_tests` and
+  `cached_for_tests` go behind `devices`' `test-support` feature (`#[cfg(test)]` isn't visible
+  across crates).
+* **f. Build script split:**
+  * `zcl_commands` goes to `protocol`'s `build.rs`, with `herdsman_clusters.json`;
+  * script bundling goes to `devices`' `build.rs` (skipping `devices/src/`);
+  * `RUSTC_VERSION` goes to `api`'s `build.rs`, for `bridge/info`;
+  * `build/` is deleted.
+
+**9.1–9.8 Extraction**, one crate per PR, bottom up: protocol → model → adapter → devices →
+core → app → api → transport. Each PR:
+
+* moves the files;
+* turns the `pub(crate)` items that the compiler names into `pub` (as few as possible);
+* moves the lints to `[workspace.lints]` (already there).
+
+**Packaging:**
+
+* The binaries `print-definition` and `validate-converters` stay in the root package, so
+  `cargo install zigbee2mqtt-rs` still installs them.
+* Publishing goes bottom up, like `-ezsp` and `-derive` today. The `devices` crate carries the
+  scripts (17 MB raw, already part of today's package); `cargo package` must stay under
+  crates.io's 10 MB compressed limit.
+* Dockerfile: `COPY build build` goes; the `crates` and `devices` copies already exist. Check
+  `ci/build.sh`.
+
+**Docs:**
+
+* CLAUDE.md section 1 becomes a crate table, and every path in section 2;
+* README layout table (line 228);
+* migrate-converter: `SKILL.md`, `references/native-code.md` (12 paths), `rhai-api.md` and the
+  scripts;
+* `debug-device` and `ha-discovery` skills;
+* architecture.md 2.1.
+
+**Risks:**
+
+* Orphan rules: avoided by 9.0a. `From<CoreError> for ApiError` is local to `api`.
+* Feature unification (Rhai `sync`, Tokio features) is per workspace; check `cargo tree -e
+  features`.
+* `rerun-if-changed` paths in the moved build scripts.
+
+**Done when:** the dependency direction is a compile error; `touch crates/api/src/lib.rs &&
+cargo build` doesn't rebuild `devices`; `cargo package` succeeds for every crate; the Docker
+image builds.
+
+### Step 10: request engine
+
+**herdsman, for reference:**
+
+* **Adapter queue** (`utils/queue.js`): `Queue(concurrent).execute(fn, key)`.
+  * ZCL unicasts and ZDO requests are keyed by network address on Ember (`emberAdapter.js:1382,
+    1522`) and Z-Stack (`zStackAdapter.js:363, 367`), so **two requests to one device never run
+    at once**.
+  * The permit is held **through the response wait**.
+  * Today: one permit per frame, released when the frame is handed to the coordinator, and
+    nothing per device.
+* **Ember send retries:** 3 attempts; on `BUSY` defer 500 ms, on `NETWORK_DOWN` 1500 ms.
+  **Z-Stack** recovers failed AF frames in `sendZclFrameToEndpointInternal` (route discovery,
+  network address lookup, retry); today this is a README gap.
+* **`sendPolicy`** (`endpoint.sendRequest`, `helpers/request.js`, `helpers/requestQueue.js`):
+  * Policies: `immediate`, `bulk`, `queue`, `keep-payload`, `keep-command`, `keep-cmd-undiv`.
+  * The default comes from a table by ZCL command ID (read: `keep-payload`, write:
+    `keep-command`, responses: `immediate`, ...). herdsman also looks cluster-specific commands
+    up in that table by ID. That is a quirk, ported as is and pinned.
+  * A device without `pendingRequestTimeout` sends right away, and a failure is final.
+  * With a timeout, a failed send is queued until it expires; `bulk` is queued directly.
+  * `filter()` drops superseded queued requests: `keep-payload` merges identical payloads,
+    `keep-command` removes overlapping attributes, and the rest are rejected with
+    `Request superseded`.
+* **`pendingRequestTimeout`** (`device.js`):
+  * Set at load: 0 by default; 86 400 000 ms if an endpoint has the `genPollCtrl` input cluster;
+    `checkinInterval × 1000` if the database has `checkinInterval` (also set by
+    `quirkCheckinInterval`).
+  * The interview binds `genPollCtrl` to the coordinator and reads `checkinInterval` (in
+    quarter seconds, divided by 4).
+* **Check-in:** a `genPollCtrl` `checkin` with requests pending, or with the interval unknown,
+  gets this handling:
+  1. reply `checkinRsp {startFastPolling: 1, fastPollTimeout: 0}` with the check-in's TSN, no
+     default response;
+  2. read the interval if it is unknown;
+  3. send the pending requests (including `bulk`);
+  4. send `fastPollStop`.
+
+  Otherwise the reply is `checkinRsp {startFastPolling: 0}`. **Any** other message from the
+  device sends its pending non-bulk requests (`implicitCheckin`, `controller.js:541, 651, 776`).
+
+**Today:**
+
+* `genPollCtrl` is in `IGNORED_CLUSTERS` (`incoming/mod.rs:318`), and there is no check-in
+  handling.
+* Actions have no send policy, so the Rhai ports dropped the `sendPolicy` options. Examples:
+  herdsman-converters' `bosch`, `danfoss`, `lumi`, `profalux`, `nyce`, the `genTime` write in
+  `modernExtend` (`queue`), and `utils` (`immediate`).
+
+**Sub-steps:**
+
+* **10.1 Per-request permits and per-device keys:**
+  * the semaphore moves from `adapter/queue.rs` into `RequestEngine`;
+  * a permit covers send plus response wait;
+  * requests to the same network address run one at a time, in order.
+* **10.2 Retry policies:** compare EZSP with Ember's retries and port what is missing; port the
+  Z-Stack AF recovery (removes the README gap). Simulator tests per family.
+* **10.3 `SendPolicy`** on ZCL actions, with the default table, and the `sendPolicy` option in
+  Rhai. Re-port the herdsman-converters call sites above.
+* **10.4 Pending queue** per endpoint:
+  * expiry and `filter` semantics;
+  * `pendingRequestTimeout` from the database at load;
+  * the interview binds `genPollCtrl` and stores `checkinInterval`.
+* **10.5 Check-in handling** as above, plus the implicit check-in on any incoming message.
+
+**Risks:** per-device ordering changes timing everywhere (configure, OTA, availability pings).
+The permit held through the response wait lowers throughput on Z-Stack < 3.x.0 (2 permits), as
+in herdsman. Run the full simulator suite and test on real hardware before release.
+
+**Tests:**
+
+* herdsman's `requestQueue` cases, with values from its test suite;
+* a simulator test: a command to a device with `checkinInterval` fails, is queued, and is
+  delivered after the check-in, between `checkinRsp` and `fastPollStop`;
+* two requests to one device never overlap;
+* the permit count covers whole requests.
+
+**Docs:** migrate-converter `rhai-api.md` (`sendPolicy`), README gaps, architecture.md 4.3.
+
+**Done when:** a command to a sleeping end device is delivered on its next check-in; the
+`sendPolicy` options of herdsman-converters port 1:1.
+
+### Step 11: `Action` core and continuations
+
+**Sub-steps:**
+
+* **11.1 Inventory** of the 27 variants. Each is classified as core (`Zcl`, `Sequence`, `Try`,
+  `Retry`, `If`, `Delay`, `Timer`, `CancelTimers`, `Publish`, `SetDeviceField`, `Fail`), as
+  expandable (built from core actions when the definition is compiled), or as needing `ReadThen`.
+  The table goes in the PR.
+* **11.2 `Action::ReadThen { read, then: Continuation }`.** The continuation is a native `fn` or a
+  Rhai `FnPtr` compiled with the script, called as `(values, &Meta) -> Vec<Action>` outside any
+  lock. A failed read fails the action, as an awaited read throws in herdsman.
+* **11.3 Lights:** `onLevel` on a transition to on, and the state after `brightness_move: stop`.
+  Values come from herdsman-converters' tests; this removes the README gap.
+* **11.4 Expansion,** one variant per PR (`ScaledReporting`, `ReadInBatches`,
+  `EnsureIasEnrollment`, `IfFirmware`, ...): add the constructor, delete the variant, keep the
+  tests unchanged.
+
+**Docs:** migrate-converter `rhai-api.md` and `native-code.md`.
+
+**Done when:** `ReadThen` is used by the light converters; the executor implements only the core
+set.
+
+## 5. Coverage check
+
+Every problem in [architecture.md 3.2](architecture.md#32-problems), and where it is handled:
+
+| Problem | Step |
+|---|---|
+| 1 god object, zigbee2mqtt wording in the Zigbee layer | 3, 5 |
+| 2 string identities, string settings | 2, 4.1 |
+| 3 file format as the in-memory model, dirty on access, duplicate fields | 1, 2.2, 5.2 (D2: one typed record, serde does the format) |
+| 4 hot path copies | 5.2 (record, settings, state, generated definitions), 6.2 (bus, WebSocket) |
+| 5 settings snapshots, `LIVE_SETTINGS` | 4 |
+| 6 unbounded events, silent bus drops, rebuilt snapshots, unsupervised tasks | 0, 6, 10.1 (requests bounded per device) |
+| 7 errors as strings | 3 |
+| 8 hand-built payloads | 8 |
+| 9 `Action` growth, no awaited reads | 11 |
+| 10 no per-device queues | 10 |
+| 11 services split across layers | 7 |
+| 12 public fields, global log state, schema path, secrets under the lock, one crate | 5.2, 9.0c, 4.5, 4.5, 9 |
+
+Not part of the migration; they become features once it is done (architecture.md section 5):
+`debounce` / `throttle` / `filtered_*` in the API publisher, `meta.overrideHaDiscoveryPayload`,
+Green Power, a second API.
