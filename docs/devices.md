@@ -3463,7 +3463,7 @@ hardware verification per model): edit that file and run
 | Tuya [TRV602](https://www.zigbee2mqtt.io/devices/TRV602.html) — Thermostatic radiator valve. | ✅ | no | 2026-12-04 |
 | Tuya [TS0001](https://www.zigbee2mqtt.io/devices/TS0001.html) — 1 gang switch | ✅ | no | 2026-11-30 |
 | Tuya [TS0001_1_gang_switch](https://www.zigbee2mqtt.io/devices/TS0001_1_gang_switch.html) — 1 gang switch with backlight | ✅ | no | 2026-11-30 |
-| Tuya [TS0001_fingerbot](https://www.zigbee2mqtt.io/devices/TS0001_fingerbot.html) — Zigbee fingerbot plus | ✅ | no | 2026-11-30 |
+| Tuya [TS0001_fingerbot](https://www.zigbee2mqtt.io/devices/TS0001_fingerbot.html) — Zigbee fingerbot plus | 🟡 | paired (firmware 1.3.3) | 2026-12-08 |
 | Tuya [TS0001_power](https://www.zigbee2mqtt.io/devices/TS0001_power.html) — Switch with power monitoring | ✅ | no | 2026-11-30 |
 | Tuya [TS0001_switch_1_gang](https://www.zigbee2mqtt.io/devices/TS0001_switch_1_gang.html) — 1-Gang switch with backlight | ✅ | no | 2026-11-30 |
 | Tuya [TS0001_switch_module](https://www.zigbee2mqtt.io/devices/TS0001_switch_module.html) — 1 gang switch module | ✅ | no | 2026-11-30 |
@@ -3871,6 +3871,9 @@ tests).
 
 ## Notes
 
+* **TS0001_fingerbot**: deliberately differs from zigbee2mqtt on firmware 1.3.3, which reports
+  datapoint 105 as 1 (battery good) / 0 (empty) rather than a percentage (zigbee2mqtt issue
+  #33793): that firmware publishes and exposes `battery_low` in place of `battery`.
 * **S4DM-0010WW**: as in zigbee2mqtt, the light's reports are published with the endpoint name
   (`state_1`, `brightness_1`) while `/set` of `state` / `brightness` updates `state` /
   `brightness`, because the definition names endpoint 1.

@@ -25,6 +25,35 @@ fn power_source(v: u64) -> &'static str {
     }
 }
 
+/// herdsman `updateGenBasic`: the genBasic attributes the interview read (cached on `endpoint`)
+/// replace the device's; one the device didn't return keeps its value (e.g. a Tuya
+/// `swBuildId` decoded from `appVersion` by the configure).
+fn apply_gen_basic(d: &mut DeviceRecord, endpoint: u8) {
+    let cache = d.endpoint(endpoint).cloned().unwrap_or_default();
+    let get = |a: &str| cache.cached_attribute("genBasic", a);
+    let text = |slot: &mut Option<String>, a: &str| {
+        if let Some(v) = get(a).and_then(Json::as_str) {
+            *slot = Some(v.to_string());
+        }
+    };
+    let number = |slot: &mut Option<u64>, a: &str| {
+        if let Some(v) = get(a).and_then(Json::as_u64) {
+            *slot = Some(v);
+        }
+    };
+    text(&mut d.model_id, "modelId");
+    text(&mut d.manuf_name, "manufacturerName");
+    if let Some(v) = get("powerSource").and_then(Json::as_u64) {
+        d.power_source = Some(power_source(v).to_string());
+    }
+    number(&mut d.zcl_version, "zclVersion");
+    number(&mut d.app_version, "appVersion");
+    number(&mut d.stack_version, "stackVersion");
+    number(&mut d.hw_version, "hwVersion");
+    text(&mut d.date_code, "dateCode");
+    text(&mut d.sw_build_id, "swBuildId");
+}
+
 impl Controller {
     pub async fn interview(self: &Arc<Self>, ieee: &str) {
         let name = {
@@ -239,19 +268,7 @@ impl Controller {
         }
         let has_model = self
             .update_device(ieee, |d| {
-                let cache = d.endpoint(basic_ep).cloned().unwrap_or_default();
-                let get = |a: &str| cache.cached_attribute("genBasic", a).cloned();
-                d.model_id = get("modelId").and_then(|v| v.as_str().map(String::from));
-                d.manuf_name = get("manufacturerName").and_then(|v| v.as_str().map(String::from));
-                d.power_source = get("powerSource")
-                    .and_then(|v| v.as_u64())
-                    .map(|v| power_source(v).to_string());
-                d.zcl_version = get("zclVersion").and_then(|v| v.as_u64());
-                d.app_version = get("appVersion").and_then(|v| v.as_u64());
-                d.stack_version = get("stackVersion").and_then(|v| v.as_u64());
-                d.hw_version = get("hwVersion").and_then(|v| v.as_u64());
-                d.date_code = get("dateCode").and_then(|v| v.as_str().map(String::from));
-                d.sw_build_id = get("swBuildId").and_then(|v| v.as_str().map(String::from));
+                apply_gen_basic(d, basic_ep);
                 d.model_id.is_some()
             })
             .ok_or_else(|| anyhow!("device removed during interview"))?;
@@ -311,5 +328,38 @@ impl Controller {
             self.run_on_event(&d.ieee_addr, DeviceEvent::Start);
         }
         self.configure_on_start();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::devices::{Payload, PayloadExt};
+
+    /// herdsman `updateGenBasic` sets only what the read returned: a Tuya TS0001 fingerbot has no
+    /// `swBuildId` (its "1.3.3" is decoded from `appVersion` 115 by `tuyaFirmwareId`), so an
+    /// interview keeps it.
+    #[test]
+    fn interview_keeps_gen_basic_values_not_read() {
+        let mut d = DeviceRecord {
+            sw_build_id: Some("1.3.3".into()),
+            date_code: Some("old".into()),
+            ..Default::default()
+        };
+        let mut read = Payload::new();
+        read.set("modelId", json!("TS0001"));
+        read.set("manufacturerName", json!("_TZ3210_7vgttna6"));
+        read.set("powerSource", json!(3));
+        read.set("appVersion", json!(115));
+        read.set("dateCode", json!(""));
+        d.endpoint_mut(1).cache_attributes("genBasic", &read);
+        apply_gen_basic(&mut d, 1);
+        assert_eq!(d.sw_build_id.as_deref(), Some("1.3.3"));
+        assert_eq!(d.date_code.as_deref(), Some(""));
+        assert_eq!(d.model_id.as_deref(), Some("TS0001"));
+        assert_eq!(d.power_source.as_deref(), Some("Battery"));
+        assert_eq!(d.app_version, Some(115));
     }
 }

@@ -161,12 +161,14 @@ pub(super) fn parse_cluster_command(
             "enrollReq".to_string()
         }
         // manuSpecificTuya (commands sent by the device are herdsman `commandsResponse`)
-        (TUYA, true, id @ (0x01 | 0x02 | 0x06)) => {
+        (TUYA, true, id @ (0x01 | 0x02 | 0x05 | 0x06 | 0x0a)) => {
             data = crate::devices::tuya::parse_datapoints(payload);
             match id {
                 0x01 => "dataResponse",
                 0x02 => "dataReport",
-                _ => "activeStatusReport",
+                0x05 => "activeStatusReportAlt",
+                0x06 => "activeStatusReport",
+                _ => "dataReportAlt",
             }
             .into()
         }
@@ -326,6 +328,26 @@ mod tests {
             seq: 7,
             command,
         }
+    }
+
+    /// zigbee2mqtt issue #33793: a TS0001_fingerbot (firmware 1.3.3) reports DP 105 with
+    /// command 0x05, which zigbee2mqtt logs as `commandActiveStatusReportAlt`
+    /// (`messageContents=09a60500076902000400000001`).
+    #[test]
+    fn tuya_alt_reports_are_datapoint_reports() {
+        let frame = zcl::Frame::parse(&hex::decode("09a60500076902000400000001").unwrap()).unwrap();
+        let (name, data) = parse_cluster_command(TUYA, &frame.header, &frame.payload).unwrap();
+        assert_eq!(
+            (name.as_str(), Json::Object(data)),
+            (
+                "activeStatusReportAlt",
+                json!({"seq": 1792, "dpValues": [{"dp": 105, "datatype": 2, "data": [0, 0, 0, 1]}]})
+            )
+        );
+        let mut h = frame.header;
+        h.command = 0x0a;
+        let (name, _) = parse_cluster_command(TUYA, &h, &frame.payload).unwrap();
+        assert_eq!(name, "dataReportAlt");
     }
 
     #[test]

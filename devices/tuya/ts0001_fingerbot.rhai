@@ -1,5 +1,9 @@
 // Tuya TS0001_fingerbot — Zigbee fingerbot plus
 // Port of the zigbee-herdsman-converters definition (src/devices/tuya.ts, "TS0001_fingerbot").
+//
+// Deliberate difference: firmware 1.3.3 reports datapoint 105 as 1 with a good battery and 0 with
+// an empty one, not as a percentage (zigbee2mqtt issue #33793: herdsman shows "battery: 1").
+// On that firmware it is published as `battery_low` (exposed in place of `battery`).
 
 device(#{
     fingerprint: [
@@ -16,9 +20,10 @@ device(#{
         #{ vendor: "Adaprox", model: "TS0001_fingerbot_1", description: "Zigbee fingerbot plus", fingerprint: [#{ manufacturer_name: "_TZ3210_dse8ogfy" }] },
     ],
 
-    exposes: [
+    device_exposes: [
         e::switch_(),
-        e::battery(),
+        e::unless_sw_build(e::battery(), ["1.3.3"]),
+        e::if_sw_build(e::battery_low(), ["1.3.3"], #{ dummy: false }),
         e::enum_("mode", access::STATE_SET, ["click", "switch", "program"]).with_description("Working mode"),
         e::numeric("lower", access::STATE_SET).with_unit("%").with_description("Down movement limit").with_value_min(50).with_value_max(100).with_value_step(1),
         e::numeric("upper", access::STATE_SET).with_unit("%").with_description("Up movement limit").with_value_min(0).with_value_max(50).with_value_step(1),
@@ -37,7 +42,7 @@ device(#{
             [102, "lower", "raw"],
             [103, "delay", "raw"],
             [104, "reverse", #{ lookup: #{ "ON": tuya::enum_(1), "OFF": tuya::enum_(0) } }],
-            [105, "battery", "raw"],
+            [105, (), #{ from: |v, meta| if meta.device.sw_build_id == "1.3.3" { #{ battery_low: v == 0 } } else { #{ battery: v } } }],
             [106, "upper", "raw"],
             [107, "touch", #{ lookup: #{ "ON": true, "OFF": false } }],
             [109, "program", "raw"],

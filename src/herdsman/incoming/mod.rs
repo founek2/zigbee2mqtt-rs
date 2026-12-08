@@ -260,10 +260,10 @@ impl Controller {
         };
         let Some(def) = self.definition_for(&dev) else {
             tracing::debug!(
-                "{ieee}: {} {} {:?} (no definition)",
+                "{ieee}: {} {} {} (no definition)",
                 msg.cluster,
                 msg.msg_type,
-                msg.data
+                msg.logged_data()
             );
             return;
         };
@@ -291,10 +291,10 @@ impl Controller {
             });
         }
         tracing::debug!(
-            "{ieee}: {} {} {:?} -> {:?}",
+            "{ieee}: {} {} {} -> {:?}",
             msg.cluster,
             msg.msg_type,
-            msg.data,
+            msg.logged_data(),
             payload
         );
         if let Some(elapsed) = self.elapsed(ieee, &def, &msg, !payload.is_empty()) {

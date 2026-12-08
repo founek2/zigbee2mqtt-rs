@@ -4,7 +4,7 @@ use rhai::{Array, Dynamic, Engine, FuncRegistration, Map, Module};
 
 use crate::devices::exposes::{Expose, access, presets};
 use crate::devices::script::convert::{flag, to_json};
-use crate::devices::script::{DeviceExpose, RhaiResult};
+use crate::devices::script::{DeviceExpose, DeviceField, Listed, RhaiResult};
 
 pub(in crate::devices::script) fn register_expose_builders(engine: &mut Engine) {
     register_climate_enums(engine);
@@ -342,35 +342,40 @@ pub(in crate::devices::script) fn expose_module() -> Module {
                 .collect(),
         }
     }
-    // herdsman `exposes: (device) => ...includes(device.manufacturerName)` conditions
-    fn if_manufacturer(
+    // herdsman `exposes: (device) => ...includes(device.manufacturerName)` conditions, and the
+    // same for `device.softwareBuildID`
+    fn if_listed(
+        field: DeviceField,
         x: &Dynamic,
-        names: &Array,
+        values: &Array,
         negate: bool,
         o: &Map,
     ) -> RhaiResult<DeviceExpose> {
         Ok(DeviceExpose {
             exposes: exposes_of(x)?,
-            manufacturers: Some((names.iter().map(ToString::to_string).collect(), negate)),
+            listed: Some(Listed {
+                field,
+                values: values.iter().map(ToString::to_string).collect(),
+                negate,
+            }),
             dummy: flag(o, "dummy", true),
             ..Default::default()
         })
     }
-    FuncRegistration::new("if_manufacturer").set_into_module(&mut m, |x: Dynamic, names: Array| {
-        if_manufacturer(&x, &names, false, &Map::new())
-    });
-    FuncRegistration::new("if_manufacturer")
-        .set_into_module(&mut m, |x: Dynamic, names: Array, o: Map| {
-            if_manufacturer(&x, &names, false, &o)
+    for (name, field, negate) in [
+        ("if_manufacturer", DeviceField::Manufacturer, false),
+        ("unless_manufacturer", DeviceField::Manufacturer, true),
+        ("if_sw_build", DeviceField::SwBuildId, false),
+        ("unless_sw_build", DeviceField::SwBuildId, true),
+    ] {
+        FuncRegistration::new(name).set_into_module(&mut m, move |x: Dynamic, values: Array| {
+            if_listed(field, &x, &values, negate, &Map::new())
         });
-    FuncRegistration::new("unless_manufacturer")
-        .set_into_module(&mut m, |x: Dynamic, names: Array| {
-            if_manufacturer(&x, &names, true, &Map::new())
-        });
-    FuncRegistration::new("unless_manufacturer")
-        .set_into_module(&mut m, |x: Dynamic, names: Array, o: Map| {
-            if_manufacturer(&x, &names, true, &o)
-        });
+        FuncRegistration::new(name)
+            .set_into_module(&mut m, move |x: Dynamic, values: Array, o: Map| {
+                if_listed(field, &x, &values, negate, &o)
+            });
+    }
     FuncRegistration::new("if_endpoints")
         .set_into_module(&mut m, |x: Dynamic, ids: Array| if_endpoints(x, ids, true));
     FuncRegistration::new("if_endpoints")

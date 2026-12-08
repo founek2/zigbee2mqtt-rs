@@ -78,9 +78,37 @@ pub struct ScriptExtend(Map);
 pub struct DeviceExpose {
     exposes: Vec<Expose>,
     endpoints: Vec<u8>,
-    /// Shown for devices whose manufacturer name is (`.1 == false`) / isn't (`true`) listed.
-    manufacturers: Option<(Vec<String>, bool)>,
+    /// Shown for devices whose field is (`negate == false`) / isn't (`true`) one of the values.
+    listed: Option<Listed>,
     dummy: bool,
+}
+
+/// The device field an [`DeviceExpose`] condition compares.
+#[derive(Clone, Copy)]
+pub(crate) enum DeviceField {
+    /// herdsman `device.manufacturerName`
+    Manufacturer,
+    /// herdsman `device.softwareBuildID`
+    SwBuildId,
+}
+
+/// `e::if_manufacturer` / `e::if_sw_build` (and their `unless_*`): the device's `field` is
+/// (`negate == false`) / isn't one of `values`.
+#[derive(Clone)]
+pub(crate) struct Listed {
+    field: DeviceField,
+    values: Vec<String>,
+    negate: bool,
+}
+
+impl Listed {
+    fn matches(&self, d: &crate::database::DeviceRecord) -> bool {
+        let value = match self.field {
+            DeviceField::Manufacturer => d.manuf_name.as_deref(),
+            DeviceField::SwBuildId => d.sw_build_id.as_deref(),
+        };
+        self.values.iter().any(|v| value == Some(v.as_str())) != self.negate
+    }
 }
 
 impl DeviceExpose {
@@ -88,14 +116,8 @@ impl DeviceExpose {
         match device {
             None => self.dummy,
             Some(d) => {
-                let listed = |(names, negate): &(Vec<String>, bool)| {
-                    names
-                        .iter()
-                        .any(|n| d.manuf_name.as_deref() == Some(n.as_str()))
-                        != *negate
-                };
                 self.endpoints.iter().all(|e| d.ep_list.contains(e))
-                    && self.manufacturers.as_ref().is_none_or(listed)
+                    && self.listed.as_ref().is_none_or(|l| l.matches(d))
             }
         }
     }

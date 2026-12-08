@@ -114,7 +114,10 @@ leaves them out for herdsman's dummy device (`if (utils.isDummyDevice(device)) r
 Manufacturer conditions (`[...].includes(device.manufacturerName)`) are
 `e::if_manufacturer(expose_or_array, [names])` / `e::unless_manufacturer(expose_or_array, [names])`,
 with the same `#{ dummy }` option for herdsman's dummy device (`!device || ...` is `dummy: true`, the
-default); `devices/nous/l14.rhai` is an example.
+default); `devices/nous/l14.rhai` is an example. Exact firmware conditions
+(`device.softwareBuildID === ".."`) are `e::if_sw_build(expose_or_array, [ids])` /
+`e::unless_sw_build(expose_or_array, [ids])`, with the same `#{ dummy }` option; for semver
+comparisons of an extend use `when_sw_build`.
 `shelly::switch_input_exposes(#{ sw1: 2 })` is `shellySwitchInputExposes`. A local modern extend
 with its own exposes / device exposes / converters / configure is `extend(#{ ... })` (same keys
 as a definition) in the `extend` list. An entry may also be a list of extends, so a base-module
@@ -478,7 +481,7 @@ Script fromZigbee: herdsman `convert: (model, msg, publish, options, meta) => {.
   from `msg.group_id`, the APS group the command was sent to; 0 means none).
 * `utils.hasAlreadyProcessedMessage(msg, model)` → `if already_processed(msg, meta) { return (); }`. `data` keys are herdsman's
   attribute names, or the numeric id as a string for unknown attributes (`"65281"`).
-* `meta`: `#{ model, options (device options incl. calibration / precision), state (cached state), message, endpoint_name, endpoints (name -> id), multi_endpoint, multi_endpoint_skip, device: #{ ieee_address, model_id, manufacturer_name } }`.
+* `meta`: `#{ model, options (device options incl. calibration / precision), state (cached state), message, endpoint_name, endpoints (name -> id), multi_endpoint, multi_endpoint_skip, device: #{ ieee_address, model_id, manufacturer_name, sw_build_id } }`.
 * `utils.postfixWithEndpointName(value, msg, model, meta)` → `postfix_with_endpoint_name(value, msg, meta)`.
 * `utils.toNumber(value, property)` → `to_number(value, property)` (`parseFloat`, throwing herdsman's
   `'property' is not a number, got ..` otherwise).

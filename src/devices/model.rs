@@ -121,6 +121,16 @@ impl ZclMessage {
     pub fn frame(&self) -> Option<&[u8]> {
         (!self.raw.is_empty()).then_some(self.raw.as_slice())
     }
+
+    /// The data as zigbee2mqtt logs it (`Received Zigbee message ..., data '..'`): the frame
+    /// buffer of a [`MessageType::Raw`] message, else the payload.
+    pub fn logged_data(&self) -> String {
+        if self.msg_type == MessageType::Raw {
+            serde_json::json!({"data": self.raw, "type": "Buffer"}).to_string()
+        } else {
+            format!("{:?}", self.data)
+        }
+    }
 }
 
 /// Context of every converter (herdsman's `meta` of a `fromZigbee` converter): the device, its
@@ -747,6 +757,25 @@ impl Poll {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// zigbee2mqtt logs a message herdsman cannot parse with its frame buffer
+    /// (`data '{"type":"Buffer","data":[..]}'`), a parsed one with its payload.
+    #[test]
+    fn logged_data_shows_the_frame_of_raw_messages() {
+        let mut msg = ZclMessage {
+            cluster: "manuSpecificTuya".into(),
+            msg_type: MessageType::Raw,
+            endpoint: 1,
+            data: Payload::new(),
+            linkquality: 100,
+            tsn: 7,
+            raw: vec![0x09, 0x07, 0x24, 0x00],
+            group_id: 0,
+        };
+        assert_eq!(msg.logged_data(), r#"{"data":[9,7,36,0],"type":"Buffer"}"#);
+        msg.msg_type = MessageType::AttributeReport;
+        assert_eq!(msg.logged_data(), "{}");
+    }
 
     #[test]
     fn message_types_use_herdsman_names() {

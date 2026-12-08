@@ -196,3 +196,60 @@ fn tuya_firmware_id_from_app_version_and_mcu_version() {
         json!("Zigbee module: 1.0.6, MCU module: 2.1.3")
     );
 }
+
+/// TS0001_fingerbot firmware 1.3.3 reports its datapoints with command 0x05
+/// (`commandActiveStatusReportAlt`), which `tuya_datapoints` converts like a data report. Its
+/// datapoint 105 is 1 with a good battery and 0 with an empty one (zigbee2mqtt issue #33793,
+/// frame `..6902000400000001`): published as `battery_low` on that firmware (a deliberate
+/// difference from herdsman), as herdsman's `battery` on the others.
+#[test]
+fn fingerbot_alt_status_reports() {
+    let reg = registry();
+    let mut dev = tuya_device("TS0001", "_TZ3210_7vgttna6");
+    let def = def_of(&reg, &dev, "TS0001_fingerbot");
+    // each with its own ZCL transaction number: herdsman skips a repeated one
+    // (`hasAlreadyProcessedMessage`)
+    let alt = |dev: &DeviceRecord, tsn: u8, dps: Json| {
+        let m = cmd(
+            "manuSpecificTuya",
+            "commandActiveStatusReportAlt",
+            1,
+            tsn,
+            json!({"seq": 1792, "dpValues": dps}),
+        );
+        convert(&reg, &def, dev, m)
+    };
+    let exposed = |dev: &DeviceRecord| {
+        let exposes = serde_json::to_value(def.exposes_for(Some(dev))).unwrap();
+        names(&exposes)[..3]
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+    };
+
+    dev.sw_build_id = Some("1.2.2".into());
+    assert_eq!(
+        alt(&dev, 160, json!([value_dp(105, 100)])),
+        json!({"battery": 100})
+    );
+    assert_eq!(exposed(&dev), ["switch", "battery", "mode"]);
+
+    dev.sw_build_id = Some("1.3.3".into());
+    assert_eq!(
+        alt(&dev, 166, json!([value_dp(105, 1)])),
+        json!({"battery_low": false})
+    );
+    assert_eq!(
+        alt(&dev, 167, json!([value_dp(105, 0)])),
+        json!({"battery_low": true})
+    );
+    assert_eq!(exposed(&dev), ["switch", "battery_low", "mode"]);
+    assert_eq!(
+        alt(&dev, 172, json!([value_dp(102, 85)])),
+        json!({"lower": 85})
+    );
+    assert_eq!(
+        alt(&dev, 174, json!([{"dp": 104, "datatype": 4, "data": [1]}])),
+        json!({"reverse": "ON"})
+    );
+}
