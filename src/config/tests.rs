@@ -333,6 +333,7 @@ fn bridge_info_reports_the_settings_in_effect() {
         a.get("adapter_concurrent").is_none(),
         "zigbee2mqtt: undefined"
     );
+    assert_eq!(a["cache_state_save_interval"], 300);
     assert_eq!(info["mqtt"]["keepalive"], 60);
     assert_eq!(info["mqtt"]["maximum_packet_size"], 1_048_576);
     let c = config(
@@ -434,4 +435,25 @@ fn options_set_by_environment_variables_are_rejected() {
         .apply_options(json!({"mqtt": {"keepalive": 30}}).as_object().unwrap())
         .unwrap();
     assert_eq!(changed, ["mqtt.keepalive"]);
+}
+
+/// zigbee2mqtt-rs `advanced.cache_state_save_interval`: from the file or its environment
+/// variable, which wins.
+#[test]
+fn cache_state_save_interval_from_file_or_env() {
+    let c = config(
+        "save-interval",
+        "advanced:\n  cache_state_save_interval: 60\n",
+    );
+    assert_eq!(c.settings.advanced.cache_state_save_interval, 60);
+    let c = config_env(
+        "save-interval",
+        "advanced:\n  cache_state_save_interval: 60\n",
+        &[(
+            "ZIGBEE2MQTT_CONFIG_ADVANCED_CACHE_STATE_SAVE_INTERVAL",
+            "900",
+        )],
+    );
+    assert_eq!(c.settings.advanced.cache_state_save_interval, 900);
+    assert_eq!(c.info_json()["advanced"]["cache_state_save_interval"], 900);
 }

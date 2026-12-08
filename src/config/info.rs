@@ -64,6 +64,7 @@ fn defaults(s: &Settings) -> Json {
             "log_level": a.log_level, "log_output": ["console"], "last_seen": a.last_seen,
             "elapsed": a.elapsed, "channel": a.channel, "cache_state": a.cache_state,
             "cache_state_persistent": a.cache_state_persistent,
+            "cache_state_save_interval": a.cache_state_save_interval,
             "cache_state_send_on_startup": a.cache_state_send_on_startup, "output": a.output,
             "timestamp_format": "YYYY-MM-DD HH:mm:ss", "log_debug_to_mqtt_frontend": false,
         },

@@ -10,9 +10,6 @@ use anyhow::{Context, Result};
 use super::{Controller, Inner};
 use crate::util::FileWrite;
 
-/// zigbee2mqtt `state.ts` `SAVE_INTERVAL`.
-const STATE_INTERVAL: Duration = Duration::from_secs(5 * 60);
-
 /// What [`Controller::persist`] writes.
 #[derive(Clone, Copy)]
 enum Store {
@@ -56,14 +53,22 @@ impl Store {
 
 impl Controller {
     /// Persists the configuration and database every 10 s and right away when the
-    /// configuration changed, the state every 5 minutes (zigbee2mqtt `state.ts`
-    /// `SAVE_INTERVAL`).
+    /// configuration changed, the state every `advanced.cache_state_save_interval` seconds
+    /// (5 minutes like zigbee2mqtt's `state.ts` `SAVE_INTERVAL` by default; read at start).
     pub fn spawn_persistence(self: &Arc<Self>) {
         let this = self.clone();
+        let seconds = self
+            .lock()
+            .config
+            .settings
+            .advanced
+            .cache_state_save_interval;
+        // an interval of 0 would panic
+        let state_interval = Duration::from_secs(seconds.max(1));
         tokio::spawn(async move {
             let mut tick = tokio::time::interval(Duration::from_secs(10));
             let mut state_tick =
-                tokio::time::interval_at(Instant::now() + STATE_INTERVAL, STATE_INTERVAL);
+                tokio::time::interval_at(Instant::now() + state_interval, state_interval);
             loop {
                 tokio::select! {
                     _ = tick.tick() => this.persist().await,

@@ -115,6 +115,9 @@ pub struct AdvancedSettings {
     pub cache_state: bool,
     /// keeps the cached state in state-v2.json
     pub cache_state_persistent: bool,
+    /// seconds between two writes of state-v2.json (zigbee2mqtt-rs only; zigbee2mqtt saves its
+    /// state every 5 minutes)
+    pub cache_state_save_interval: u64,
     /// publishes the cached states at start
     pub cache_state_send_on_startup: bool,
     /// adds `elapsed` (ms since the device's previous message) to its messages
@@ -158,6 +161,7 @@ impl Default for AdvancedSettings {
             transmit_power: None,
             cache_state: true,
             cache_state_persistent: true,
+            cache_state_save_interval: 300,
             cache_state_send_on_startup: true,
             elapsed: false,
             output: Output::Json,
