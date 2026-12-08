@@ -3,16 +3,18 @@
 
 use std::str::FromStr;
 
-use anyhow::{Result, anyhow};
 use serde::de::{DeserializeOwned, Error as _};
 use serde::{Deserialize, Deserializer};
 use serde_json::Value as Json;
+
+use super::Result;
+use crate::z2m::error::ApiError;
 
 /// The payload as `T`; anything that doesn't fit is zigbee2mqtt's `Invalid payload`.
 pub(super) fn parse<T: DeserializeOwned>(payload: &Json) -> Result<T> {
     T::deserialize(payload).map_err(|e| {
         tracing::debug!("invalid request payload {payload}: {e}");
-        anyhow!("Invalid payload")
+        ApiError::InvalidPayload
     })
 }
 

@@ -4,7 +4,7 @@
 use std::path::Path;
 use std::time::Duration;
 
-use anyhow::{Context, Result, anyhow, bail};
+use anyhow::{Context, Result, anyhow};
 use serde_json::{Value as Json, json};
 
 use super::{DataSettings, Ota, Source, UpdateState, ota_endpoint};
@@ -20,8 +20,31 @@ fn merge(a: &mut Json, b: Json) {
     }
 }
 
-fn busy_error(device_name: &str) -> anyhow::Error {
-    anyhow!("OTA update or check for update already in progress for '{device_name}'")
+/// Why an OTA request failed. `z2m/` words it as zigbee2mqtt's `otaUpdate.ts` does, with the
+/// device's name.
+#[derive(Debug, thiserror::Error)]
+pub enum OtaError {
+    #[error("device not found")]
+    DeviceNotFound,
+    /// The device's definition has no OTA, and the request gives no image.
+    #[error("OTA updates are not supported")]
+    NotSupported,
+    #[error("an OTA update or check is in progress")]
+    InProgress,
+    #[error("no OTA update in progress")]
+    NothingToAbort,
+    #[error("check failed: {0:#}")]
+    CheckFailed(anyhow::Error),
+    #[error("no image available")]
+    NoImage,
+    #[error("update failed: {0:#}")]
+    UpdateFailed(anyhow::Error),
+    #[error("unknown OTA request '{0}'")]
+    UnknownRequest(String),
+    #[error("invalid payload")]
+    InvalidPayload,
+    #[error(transparent)]
+    Other(#[from] anyhow::Error),
 }
 
 impl<C: DeviceIo> Ota<C> {
@@ -32,15 +55,12 @@ impl<C: DeviceIo> Ota<C> {
         ieee: Ieee,
         id: &str,
         payload: &Json,
-    ) -> Result<Json> {
+    ) -> Result<Json, OtaError> {
         let mut parts = name.trim_start_matches("device/ota_update/").split('/');
         let kind = parts.next().unwrap_or_default();
         let modifier = parts.next();
         let (downgrade, abort) = (modifier == Some("downgrade"), modifier == Some("abort"));
-        let dev = self
-            .io
-            .device(ieee)
-            .ok_or_else(|| anyhow!("Device '{id}' does not exist"))?;
+        let dev = self.io.device(ieee).ok_or(OtaError::DeviceNotFound)?;
         let device_name = self.io.friendly_name(ieee);
         let supports_ota = self
             .io
@@ -53,7 +73,7 @@ impl<C: DeviceIo> Ota<C> {
                 self.publish_update(ieee, UpdateState::Available, None, None);
                 return Ok(json!({"id": id}));
             }
-            return Err(busy_error(&device_name));
+            return Err(OtaError::InProgress);
         }
         match kind {
             "check" => {
@@ -65,16 +85,14 @@ impl<C: DeviceIo> Ota<C> {
                     downgrade,
                 };
                 if source.url.is_none() && !supports_ota {
-                    bail!("Device '{device_name}' does not support OTA updates");
+                    return Err(OtaError::NotSupported);
                 }
                 self.handle_check(ieee, id, &device_name, &source).await
             }
-            "update" if abort => bail!("No OTA in progress to abort for device '{device_name}'"),
+            "update" if abort => Err(OtaError::NothingToAbort),
             "update" => {
                 let source = Source {
-                    url: self
-                        .update_source(ieee, payload, supports_ota, &device_name)
-                        .await?,
+                    url: self.update_source(ieee, payload, supports_ota).await?,
                     downgrade,
                 };
                 self.handle_update(ieee, id, &device_name, &source, self.data_settings(payload))
@@ -82,9 +100,7 @@ impl<C: DeviceIo> Ota<C> {
             }
             "schedule" => {
                 let source = Source {
-                    url: self
-                        .update_source(ieee, payload, supports_ota, &device_name)
-                        .await?,
+                    url: self.update_source(ieee, payload, supports_ota).await?,
                     downgrade,
                 };
                 self.schedule(ieee, source)?;
@@ -98,7 +114,7 @@ impl<C: DeviceIo> Ota<C> {
                 self.unschedule(ieee).await;
                 Ok(json!({"id": id}))
             }
-            other => bail!("Unknown OTA request '{other}'"),
+            other => Err(OtaError::UnknownRequest(other.into())),
         }
     }
 
@@ -108,12 +124,13 @@ impl<C: DeviceIo> Ota<C> {
         id: &str,
         device_name: &str,
         source: &Source,
-    ) -> Result<Json> {
-        let (_busy, mut rx) = self.busy(ieee).ok_or_else(|| busy_error(device_name))?;
+    ) -> Result<Json, OtaError> {
+        let (_busy, mut rx) = self.busy(ieee).ok_or(OtaError::InProgress)?;
         tracing::info!("Checking if OTA update available for '{device_name}'");
-        let result = self.check(ieee, source, &mut rx).await.map_err(|e| {
-            anyhow!("Failed to check if OTA update available for '{device_name}' ({e:#})")
-        })?;
+        let result = self
+            .check(ieee, source, &mut rx)
+            .await
+            .map_err(OtaError::CheckFailed)?;
         tracing::info!(
             "{}OTA update available for '{device_name}'",
             if result.available { "" } else { "No " }
@@ -136,8 +153,8 @@ impl<C: DeviceIo> Ota<C> {
         device_name: &str,
         source: &Source,
         settings: DataSettings,
-    ) -> Result<Json> {
-        let (_busy, mut rx) = self.busy(ieee).ok_or_else(|| busy_error(device_name))?;
+    ) -> Result<Json, OtaError> {
+        let (_busy, mut rx) = self.busy(ieee).ok_or(OtaError::InProgress)?;
         tracing::info!(
             "OTA updating '{device_name}' to {} firmware",
             if source.downgrade {
@@ -156,13 +173,11 @@ impl<C: DeviceIo> Ota<C> {
                 merge(&mut to_json, self.read_build_id(ieee).await);
                 Ok(json!({"id": id, "from": from_json, "to": to_json}))
             }
-            Ok((_, None)) => {
-                bail!("Update of '{device_name}' failed (No image currently available)")
-            }
+            Ok((_, None)) => Err(OtaError::NoImage),
             Err(e) => {
                 self.publish_update(ieee, UpdateState::Available, None, None);
                 tracing::debug!("OTA update of '{device_name}' failed ({e:#})");
-                bail!("OTA update of '{device_name}' failed ({e:#})")
+                Err(OtaError::UpdateFailed(e))
             }
         }
     }
@@ -211,33 +226,34 @@ impl<C: DeviceIo> Ota<C> {
         ieee: Ieee,
         payload: &Json,
         supports_ota: bool,
-        device_name: &str,
-    ) -> Result<Option<String>> {
+    ) -> Result<Option<String>, OtaError> {
         if let Some(hex) = payload.defined("hex") {
-            let data = hex
-                .get_str("data")
-                .ok_or_else(|| anyhow!("Invalid payload"))?;
-            let file_name = hex
-                .get_str("file_name")
-                .map_or_else(|| format!("{ieee}_{}", now_ms()), String::from);
-            let dir = self.data_dir.join("ota");
-            tokio::fs::create_dir_all(&dir).await?;
-            let path = dir.join(
-                Path::new(&file_name)
-                    .file_name()
-                    .ok_or_else(|| anyhow!("invalid file_name"))?,
-            );
-            let image = hex::decode(data).context("invalid hex data")?;
-            FileWrite::new(path.clone(), image).write_async().await?;
-            return Ok(Some(path.to_string_lossy().into_owned()));
+            let data = hex.get_str("data").ok_or(OtaError::InvalidPayload)?;
+            let file_name = hex.get_str("file_name");
+            return Ok(Some(self.save_upload(ieee, data, file_name).await?));
         }
         if let Some(url) = payload.defined("url").and_then(Json::as_str) {
             return Ok(Some(url.into()));
         }
         if !supports_ota {
-            bail!("Device '{device_name}' does not support OTA updates");
+            return Err(OtaError::NotSupported);
         }
         Ok(None)
+    }
+
+    /// Saves an uploaded image (hex `data`) below `<data>/ota`; the path.
+    async fn save_upload(&self, ieee: Ieee, data: &str, file_name: Option<&str>) -> Result<String> {
+        let file_name = file_name.map_or_else(|| format!("{ieee}_{}", now_ms()), String::from);
+        let dir = self.data_dir.join("ota");
+        tokio::fs::create_dir_all(&dir).await?;
+        let path = dir.join(
+            Path::new(&file_name)
+                .file_name()
+                .ok_or_else(|| anyhow!("invalid file_name"))?,
+        );
+        let image = hex::decode(data).context("invalid hex data")?;
+        FileWrite::new(path.clone(), image).write_async().await?;
+        Ok(path.to_string_lossy().into_owned())
     }
 
     /// Transfer settings: the request's values over the `ota` settings.

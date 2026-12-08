@@ -27,7 +27,7 @@ fn convert(
         .for_set(&message)
         .with_target(target);
     let index = reg.find_converter(&def, key).expect("converter");
-    reg.run_set(&def, index, key, &value, &meta)
+    Ok(reg.run_set(&def, index, key, &value, &meta)?)
 }
 
 fn set(model: &str, key: &str, value: Json) -> anyhow::Result<Vec<Action>> {

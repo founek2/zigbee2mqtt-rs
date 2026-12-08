@@ -1,12 +1,12 @@
 //! `bridge/request/group/*`: add, remove, rename, options and members.
 
-use anyhow::{Result, anyhow, bail};
 use serde::Deserialize;
 use serde_json::{Map, Value as Json, json};
 
 use super::payload::{Loose, lenient, parse, parse_or};
-use super::unsupported;
+use super::{Result, unsupported};
 use crate::z2m::Bridge;
+use crate::z2m::error::ApiError;
 
 #[derive(Deserialize)]
 struct Add {
@@ -62,7 +62,7 @@ impl Member {
 
 /// The `id` of `group/add`: none, a number or a number as text.
 fn new_group_id(id: Option<&Json>) -> Result<Option<u16>> {
-    let invalid = || anyhow!("Invalid group ID");
+    let invalid = || ApiError::InvalidGroupId;
     match id {
         None | Some(Json::Null) => Ok(None),
         Some(Json::Number(n)) => n
@@ -71,7 +71,7 @@ fn new_group_id(id: Option<&Json>) -> Result<Option<u16>> {
             .map(Some)
             .ok_or_else(invalid),
         Some(Json::String(s)) => s.parse().map(Some).map_err(|_| invalid()),
-        _ => bail!("Invalid payload"),
+        _ => Err(ApiError::InvalidPayload),
     }
 }
 
@@ -89,7 +89,7 @@ impl Bridge {
             "group/remove" => {
                 let r: Remove = parse_or(p, "id")?;
                 let key = r.id.as_str().trim();
-                let id = c.resolve_group(key)?;
+                let id = self.group_by_name(key)?;
                 let name = c.group_name(id);
                 c.remove_group(id, r.force).await?;
                 tracing::info!("Successfully removed group '{name}'");
@@ -97,21 +97,21 @@ impl Bridge {
             }
             "group/rename" => {
                 let r: Rename = parse(p)?;
-                let id = c.resolve_group(r.from.as_str().trim())?;
+                let id = self.group_by_name(r.from.as_str().trim())?;
                 let to = r.to.trim();
                 let from = c.rename_group(id, to, r.homeassistant_rename)?;
                 Ok(json!({"from": from, "to": to, "homeassistant_rename": r.homeassistant_rename}))
             }
             "group/options" => {
                 let r: Options = parse(p)?;
-                let id = c.resolve_group(r.id.as_str().trim())?;
+                let id = self.group_by_name(r.id.as_str().trim())?;
                 let (from, to) = c.set_group_options(id, &r.options)?;
                 Ok(json!({"from": from, "to": to, "restart_required": false, "id": r.id.0}))
             }
             "group/members/add" | "group/members/remove" => {
                 let r: Member = parse(p)?;
-                let group = r.group.as_ref().ok_or_else(|| anyhow!("Invalid payload"))?;
-                let id = c.resolve_group(group.as_str().trim())?;
+                let group = r.group.as_ref().ok_or(ApiError::InvalidPayload)?;
+                let id = self.group_by_name(group.as_str().trim())?;
                 let member = self.device_ref(&r.device, r.endpoint.as_ref())?;
                 let group_name = c.group_name(id);
                 if name == "group/members/add" {

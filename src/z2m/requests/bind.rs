@@ -1,14 +1,15 @@
 //! `bridge/request/device/bind`, `unbind` and `binds/clear` (zigbee2mqtt's bind extension).
 
-use anyhow::{Result, anyhow, bail};
 use serde_json::{Value as Json, json};
 
 use serde::Deserialize;
 
+use super::Result;
 use super::payload::{Loose, lenient, parse};
 use crate::database::DeviceRecord;
 use crate::types::{DeviceType, Ieee};
 use crate::z2m::Bridge;
+use crate::z2m::error::ApiError;
 
 /// Clusters bound when a request names none (zigbee2mqtt `CLUSTER_CANDIDATES`).
 const CLUSTER_CANDIDATES: &[&str] = &[
@@ -112,15 +113,12 @@ impl Bridge {
         let verb = if unbind { "unbind" } else { "bind" };
         let r: BindRequest = parse(p)?;
         let from = r.from.as_str();
-        let to_text = text(&r.to).ok_or_else(|| anyhow!("Invalid payload"))?;
+        let to_text = text(&r.to).ok_or(ApiError::InvalidPayload)?;
         let source = self
             .device_ref(from, r.from_endpoint.as_ref())
-            .map_err(|e| {
-                if self.resolve_device_endpoint(from).is_err() {
-                    anyhow!("Source device '{from}' does not exist")
-                } else {
-                    e
-                }
+            .map_err(|e| match e {
+                ApiError::DeviceNotFound(_) => ApiError::SourceNotFound(from.into()),
+                e => e,
             })?;
         let (source_ieee, source_name, source_ep) = (source.ieee, &source.name, source.endpoint);
         let source = &source.record;
@@ -184,9 +182,9 @@ impl Bridge {
         c.notify_devices_changed();
         if bound.is_empty() {
             if failed.is_empty() {
-                bail!("Nothing to {verb}");
+                return Err(ApiError::NothingToBind(verb));
             }
-            bail!("Failed to {verb}");
+            return Err(ApiError::BindFailed(verb));
         }
         Ok(json!({
             "from": source_name,
@@ -202,7 +200,7 @@ impl Bridge {
     /// coordinator or a device endpoint.
     fn bind_target(&self, to: &Json, to_text: &str, to_endpoint: Option<&Json>) -> Result<Target> {
         let c = &self.controller;
-        let missing = || anyhow!("Target device or group '{to_text}' does not exist");
+        let missing = || ApiError::TargetNotFound(to_text.into());
         if to_text == DEFAULT_BIND_GROUP {
             return Ok(Target::Group {
                 id: DEFAULT_BIND_GROUP_ID,
@@ -223,10 +221,10 @@ impl Bridge {
                 .find(DeviceRecord::is_coordinator)
                 .map(|d| d.ieee_addr)
         } else {
-            c.resolve_device(to_text).ok()
+            c.resolve_device(to_text)
         };
         let Some(ieee) = ieee else {
-            let id = c.resolve_group(to_text).map_err(|_| missing())?;
+            let id = c.resolve_group(to_text).ok_or_else(missing)?;
             return Ok(Target::Group {
                 id,
                 name: c.group_name(id),
@@ -279,7 +277,7 @@ impl Bridge {
     pub(super) async fn clear_binds_request(&self, p: &Json) -> Result<Json> {
         let c = &self.controller;
         let r: ClearBinds = parse(p)?;
-        let ieee = c.resolve_device(&r.target)?;
+        let ieee = self.device_by_name(&r.target)?;
         let list: Vec<String> = match r.ieee_list.as_deref() {
             Some(l) if !l.is_empty() => l
                 .iter()

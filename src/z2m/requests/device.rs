@@ -1,14 +1,14 @@
 //! `bridge/request/device/*`: rename, remove, options, interview, configure, OTA updates,
 //! external definitions; bindings and reporting are in `bind.rs` / `reporting.rs`.
 
-use anyhow::{Result, anyhow, bail};
 use serde::Deserialize;
 use serde_json::{Map, Value as Json, json};
 
 use super::payload::{Loose, lenient, parse, parse_or};
-use super::unsupported;
+use super::{Result, unsupported};
 use crate::herdsman::{ConfigureTrigger, RemoveDevice};
 use crate::z2m::Bridge;
+use crate::z2m::error::ApiError;
 
 /// Requests naming just a device: `{id}` (or the ID alone, where zigbee2mqtt allows it).
 #[derive(Deserialize)]
@@ -61,10 +61,9 @@ impl Bridge {
                 let r: Rename = parse(p)?;
                 let to = r.to.trim();
                 let ieee = if r.last {
-                    c.last_joined()
-                        .ok_or_else(|| anyhow!("No device has joined since start"))?
+                    c.last_joined().ok_or(ApiError::NoneJoined)?
                 } else {
-                    c.resolve_device(&r.from.ok_or_else(|| anyhow!("Invalid payload"))?)?
+                    self.device_by_name(&r.from.ok_or(ApiError::InvalidPayload)?)?
                 };
                 let old = c.rename_device(ieee, to, r.homeassistant_rename)?;
                 Ok(json!({"from": old, "to": to, "homeassistant_rename": r.homeassistant_rename}))
@@ -72,7 +71,7 @@ impl Bridge {
             "device/remove" => {
                 let r: Remove = parse_or(p, "id")?;
                 let id = r.id.as_str().trim();
-                let ieee = c.resolve_device(id)?;
+                let ieee = self.device_by_name(id)?;
                 let name = c.friendly_name(ieee);
                 let flags = format!(
                     " (block: {}, force: {}, keep config: {}, clear cache: {})",
@@ -84,9 +83,9 @@ impl Bridge {
                     block: r.block,
                     keep_config: r.keep_config,
                 };
-                c.remove_device(ieee, how)
-                    .await
-                    .map_err(|e| anyhow!("Failed to remove device '{name}'{flags} ({e:#})"))?;
+                if let Err(error) = c.remove_device(ieee, how).await {
+                    return Err(ApiError::RemoveFailed { name, flags, error });
+                }
                 tracing::info!("Successfully removed device '{name}'{flags}");
                 Ok(json!({"id": id, "block": r.block, "force": r.force,
                           "keep_config": r.keep_config, "clear_cache": r.clear_cache}))
@@ -94,12 +93,15 @@ impl Bridge {
             n if n.starts_with("device/ota_update/") => {
                 let Id { id } = parse_or(p, "id")?;
                 let id = id.as_str().trim();
-                let ieee = c.resolve_device(id)?;
-                self.ota.handle_request(n, ieee, id, p).await
+                let ieee = self.device_by_name(id)?;
+                self.ota
+                    .handle_request(n, ieee, id, p)
+                    .await
+                    .map_err(|e| ApiError::ota(e, id, c.friendly_name(ieee)))
             }
             "device/options" => {
                 let r: Options = parse(p)?;
-                let ieee = c.resolve_device(&r.id)?;
+                let ieee = self.device_by_name(&r.id)?;
                 let (from, to) = c.set_device_options(ieee, &r.options)?;
                 Ok(json!({"from": from, "to": to, "restart_required": false, "id": r.id}))
             }
@@ -112,10 +114,10 @@ impl Bridge {
             }
             "device/interview" => {
                 let Id { id } = parse(p)?;
-                let ieee = c.resolve_device(id.as_str())?;
+                let ieee = self.device_by_name(id.as_str())?;
                 c.interview(ieee).await;
                 if c.device(ieee).is_none_or(|d| !d.is_interviewed()) {
-                    bail!("interview of '{}' failed", id.0);
+                    return Err(ApiError::InterviewFailed(id.0));
                 }
                 Ok(json!({"id": id.0}))
             }
@@ -126,11 +128,11 @@ impl Bridge {
                 if c.definition_for(&dev)
                     .is_none_or(|d| d.configure.is_empty())
                 {
-                    bail!("Device '{}' cannot be configured", c.display_name(&dev));
+                    return Err(ApiError::CannotConfigure(c.display_name(&dev)));
                 }
                 c.configure(dev.ieee_addr, ConfigureTrigger::Request)
                     .await
-                    .map_err(|e| anyhow!("Failed to configure ({e:#})"))?;
+                    .map_err(ApiError::ConfigureFailed)?;
                 Ok(json!({"id": id}))
             }
             other => Err(unsupported(other)),

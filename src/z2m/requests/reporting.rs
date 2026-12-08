@@ -1,9 +1,9 @@
 //! `bridge/request/device/reporting/configure` and `reporting/read`.
 
-use anyhow::Result;
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
 
+use super::Result;
 use super::payload::{Loose, lenient, parse};
 use crate::z2m::Bridge;
 

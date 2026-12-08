@@ -186,7 +186,8 @@ Each problem lists the evidence in the code and what it costs. They are ordered 
 `configuration.yaml`, friendly names, device options, the state cache, groups' optimistic state and
 the zigbee2mqtt groups extension. The Zigbee layer also returns zigbee2mqtt wording:
 `Device '{id}' does not exist` (`resolve_device`) and `Publish 'set' '{key}' to '{name}' failed`
-(`set_on`). This breaks the documented rule that `herdsman/` holds no zigbee2mqtt names. As a
+(`set_on`). (The wording is out of `herdsman/` since step 3 of the migration.) This breaks the
+documented rule that `herdsman/` holds no zigbee2mqtt names. As a
 result, a second API (REST, Matter bridge) would inherit zigbee2mqtt strings, and every feature
 touches the same type and the same lock.
 
@@ -240,7 +241,8 @@ README.
 * Requests are spawned one task each, with no limit.
 * No task is supervised or cancelled: shutdown relies on a 300 ms sleep and process exit.
 
-**7. Errors are strings.**
+**7. Errors are strings.** (Fixed for the controller's public methods and zigbee2mqtt's wording
+by step 3 of the migration: `CoreError`, `ApiError`.)
 `anyhow` is used throughout (about 420 `bail!` / `anyhow!`; four `thiserror` types). zigbee2mqtt's
 exact wording is produced in many places, deep in the stack. Code cannot ask "was this a timeout?"
 or "was the device unknown?" without matching text, and the wording is not in one place.

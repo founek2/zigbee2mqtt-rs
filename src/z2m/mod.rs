@@ -4,6 +4,7 @@
 mod backup;
 mod bridge;
 mod entity;
+mod error;
 mod health;
 mod networkmap;
 mod requests;

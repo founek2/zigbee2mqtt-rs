@@ -29,6 +29,7 @@ use tokio::sync::{mpsc, oneshot};
 
 pub use image::{Image, parse_image, validate_firmware};
 pub use index::{Current, ImageMeta, Source, find_image};
+pub use request::OtaError;
 
 use super::DeviceIo;
 use crate::config::OtaSettings;

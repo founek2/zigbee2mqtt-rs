@@ -6,7 +6,7 @@ use std::time::Duration;
 use anyhow::{Context, Result};
 use serde_json::{Map, Value as Json};
 
-use super::{Controller, ControllerEvent};
+use super::{Controller, ControllerEvent, CoreResult};
 use crate::adapter::JoinScope;
 use crate::protocol::{install_code, zdo};
 use crate::types::Ieee;
@@ -27,7 +27,7 @@ impl Controller {
     /// zigbee-herdsman `permitJoin(time, device)`: opens joining for `seconds` (at most 254) on
     /// the whole network, or only through the router `via` (IEEE address; the coordinator opens
     /// the whole network, as with herdsman's EmberZNet adapter). `0` closes joining.
-    pub async fn permit_join(self: &Arc<Self>, seconds: u64, via: Option<Ieee>) -> Result<()> {
+    pub async fn permit_join(self: &Arc<Self>, seconds: u64, via: Option<Ieee>) -> CoreResult<()> {
         let secs = u8::try_from(seconds.min(254)).expect("clamped");
         let router = match via {
             Some(ieee) if secs > 0 => {
@@ -87,7 +87,7 @@ impl Controller {
     /// zigbee-herdsman `addInstallCode`: the device of the install code may join with the key
     /// derived from it. A code without CRC may also be an already derived key (old HA 1.2
     /// devices), so that is given as well.
-    pub async fn add_install_code(&self, code: &str) -> Result<()> {
+    pub async fn add_install_code(&self, code: &str) -> CoreResult<()> {
         let (ieee, key) = install_code::parse(code)?;
         let (adjusted_key, adjusted) = install_code::check(&key)?;
         if let Some(reason) = adjusted {
@@ -106,7 +106,7 @@ impl Controller {
     }
 
     /// The neighbor table of a router / the coordinator (Mgmt_Lqi_req, all pages).
-    pub async fn lqi_table(&self, nwk: u16) -> Result<Vec<zdo::Neighbor>> {
+    pub async fn lqi_table(&self, nwk: u16) -> CoreResult<Vec<zdo::Neighbor>> {
         let mut all = vec![];
         loop {
             let start = u8::try_from(all.len()).unwrap_or(u8::MAX);
@@ -125,7 +125,7 @@ impl Controller {
     }
 
     /// The routing table of a router / the coordinator (Mgmt_Rtg_req, all pages).
-    pub async fn routing_table(&self, nwk: u16) -> Result<Vec<zdo::Route>> {
+    pub async fn routing_table(&self, nwk: u16) -> CoreResult<Vec<zdo::Route>> {
         let mut all = vec![];
         loop {
             let start = u8::try_from(all.len()).unwrap_or(u8::MAX);
@@ -156,7 +156,7 @@ impl Controller {
 
     /// zigbee2mqtt `device/remove`: blocks the device (`block`), asks it to leave (unless
     /// `force`), then forgets it, and its settings unless `keep_config`.
-    pub async fn remove_device(&self, ieee: Ieee, how: RemoveDevice) -> Result<()> {
+    pub async fn remove_device(&self, ieee: Ieee, how: RemoveDevice) -> CoreResult<()> {
         let dev = self.device_snapshot(ieee)?;
         if how.block {
             self.lock().config.block_device(ieee)?;
@@ -191,7 +191,7 @@ impl Controller {
         ieee: Ieee,
         to: &str,
         homeassistant_rename: bool,
-    ) -> Result<String> {
+    ) -> CoreResult<String> {
         let from = {
             let mut inner = self.lock();
             let from = inner.config.friendly_name(ieee);
@@ -212,7 +212,11 @@ impl Controller {
     /// `bridge/request/options`: changes the settings in configuration.yaml. Returns the changed
     /// settings (dotted paths); changes of settings outside `live` (a path, or a section whose
     /// settings are all live) mark a restart as required.
-    pub fn apply_options(&self, options: &Map<String, Json>, live: &[&str]) -> Result<Vec<String>> {
+    pub fn apply_options(
+        &self,
+        options: &Map<String, Json>,
+        live: &[&str],
+    ) -> CoreResult<Vec<String>> {
         let is_live = |path: &str| {
             live.iter()
                 .any(|l| path == *l || path.strip_prefix(l).is_some_and(|r| r.starts_with('.')))
@@ -237,7 +241,7 @@ impl Controller {
         &self,
         ieee: Ieee,
         options: &Map<String, Json>,
-    ) -> Result<(Json, Json)> {
+    ) -> CoreResult<(Json, Json)> {
         let changed = {
             let mut inner = self.lock();
             let from = Json::Object(inner.config.device(ieee).options);

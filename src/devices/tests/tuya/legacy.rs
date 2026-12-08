@@ -39,7 +39,7 @@ fn set_on(
     let message = data(json!({ key: value.clone() }));
     let meta = tuya_meta(reg, def, dev, &message, endpoint);
     let index = reg.find_converter(def, key).expect("converter");
-    reg.run_set(def, index, key, &value, &meta)
+    Ok(reg.run_set(def, index, key, &value, &meta)?)
 }
 
 /// `tuya_switch` / `moes_switch` of the multi endpoint ZTS-EU_2gang (endpoints l1, l2).

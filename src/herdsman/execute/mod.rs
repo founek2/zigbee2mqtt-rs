@@ -18,7 +18,7 @@ use std::sync::Arc;
 use anyhow::Result;
 use futures::future::BoxFuture;
 
-use super::Controller;
+use super::{Controller, CoreResult};
 use crate::adapter::HA_PROFILE;
 use crate::database::DeviceRecord;
 use crate::devices::{Action, Definition, ZclAction};
@@ -61,13 +61,13 @@ impl fmt::Display for Target {
 
 impl Controller {
     /// Executes one action produced by a converter / configure / poll for a device.
-    pub async fn execute(self: &Arc<Self>, ieee: Ieee, action: &Action) -> Result<()> {
+    pub async fn execute(self: &Arc<Self>, ieee: Ieee, action: &Action) -> CoreResult<()> {
         self.execute_on(&Target::Device(ieee), action).await
     }
 
     /// Executes one action for a device or a group.
-    pub async fn execute_on(self: &Arc<Self>, target: &Target, action: &Action) -> Result<()> {
-        self.execute_boxed(target, action).await
+    pub async fn execute_on(self: &Arc<Self>, target: &Target, action: &Action) -> CoreResult<()> {
+        Ok(self.execute_boxed(target, action).await?)
     }
 
     /// [`Self::execute_on`] as a named boxed future: composite actions recurse.
@@ -254,7 +254,7 @@ impl Controller {
     /// The device record conditions are evaluated on: the device, or the group's member.
     fn target_device(&self, target: &Target) -> Result<DeviceRecord> {
         match target {
-            Target::Device(ieee) => self.device_snapshot(*ieee),
+            Target::Device(ieee) => Ok(self.device_snapshot(*ieee)?),
             Target::Group { member, .. } => Ok(member.device.clone()),
         }
     }

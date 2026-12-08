@@ -11,6 +11,7 @@ mod backup;
 mod binding;
 mod cluster_commands;
 mod configure;
+mod error;
 mod events;
 mod execute;
 mod groups;
@@ -39,6 +40,7 @@ use serde_json::{Map, Value as Json};
 use tokio::sync::mpsc;
 
 pub use configure::ConfigureTrigger;
+pub use error::{CoreError, CoreResult, KeyError};
 use events::EventHub;
 pub use events::{ControllerEvent, InterviewStatus, OtaFrame};
 pub use groups::GroupInfo;
@@ -53,7 +55,9 @@ use timers::Timers;
 use crate::adapter::{Adapter, COORDINATOR_ENDPOINT, NetworkInfo};
 use crate::config::{Config, DeviceSettings};
 use crate::database::{Change, Database, DeviceRecord, InterviewState};
-use crate::devices::{Action, ConvertTarget, Definition, Fields, Meta, Payload, Registry, Routed};
+use crate::devices::{
+    Action, ConvertError, ConvertTarget, Definition, Fields, Meta, Payload, Registry, Routed,
+};
 use crate::types::{DeviceType, EntityId, Ieee, OnOff};
 use crate::util::now_ms;
 use state::StateStore;
@@ -241,14 +245,13 @@ impl Controller {
     }
 
     /// Resolves a friendly name or IEEE address to the IEEE address of a known device.
-    pub fn resolve_device(&self, id: &str) -> Result<Ieee> {
+    pub fn resolve_device(&self, id: &str) -> Option<Ieee> {
         let inner = self.lock();
         inner
             .config
             .resolve(id)
             .or_else(|| Ieee::parse_exact(id))
             .filter(|ieee| inner.db.by_ieee(*ieee).is_some())
-            .ok_or_else(|| anyhow!("Device '{id}' does not exist"))
     }
 
     pub fn definition_for(&self, dev: &DeviceRecord) -> Option<Arc<Definition>> {
@@ -258,9 +261,8 @@ impl Controller {
         self.registry.find_or_generate(dev)
     }
 
-    fn device_snapshot(&self, ieee: Ieee) -> Result<DeviceRecord> {
-        self.device(ieee)
-            .ok_or_else(|| anyhow!("device {ieee} not found"))
+    fn device_snapshot(&self, ieee: Ieee) -> CoreResult<DeviceRecord> {
+        self.device(ieee).ok_or(CoreError::DeviceNotFound(ieee))
     }
 
     /// Device options and cached state, the context of converters.
@@ -356,12 +358,12 @@ impl Controller {
         ieee: Ieee,
         endpoint: Option<&str>,
         values: Map<String, Json>,
-    ) -> Result<()> {
+    ) -> CoreResult<()> {
         let dev = self.device_snapshot(ieee)?;
         let def = self
             .definition_for(&dev)
-            .ok_or_else(|| anyhow!("device '{ieee}' is not supported"))?;
-        // `Device '<name>' has no endpoint '<endpoint>'`
+            .ok_or(CoreError::Unsupported(ieee))?;
+        // zigbee2mqtt: `Device '<name>' has no endpoint '<endpoint>'`
         self.registry.route(&def, &dev, endpoint, "")?;
         let (options, state) = self.options_and_state(ieee);
         let off = values.get_on_off("state") == Some(OnOff::Off);
@@ -372,22 +374,17 @@ impl Controller {
         let mut used: Vec<(u8, usize)> = vec![];
         let mut to_publish = Payload::new();
         let mut errors = vec![];
-        let name = self.display_name(&dev);
         for (raw_key, value) in entries {
             let routed = match self.registry.route(&def, &dev, endpoint, raw_key) {
                 Ok(r) => r,
                 Err(e) => {
-                    let e = publish_failed(raw_key, &name, &e);
-                    tracing::error!("{e}");
-                    errors.push(e);
+                    errors.push(KeyError::new(raw_key, value, e));
                     continue;
                 }
             };
             let key = routed.key.as_str();
             let Some(index) = routed.converter else {
-                let e = no_converter(key, value);
-                tracing::error!("{e}");
-                errors.push(e);
+                errors.push(KeyError::new(key, value, ConvertError::NoConverter));
                 continue;
             };
             if used.contains(&(routed.target, index)) {
@@ -402,9 +399,7 @@ impl Controller {
             let result = match self.registry.run_set(&def, index, key, value, &meta) {
                 Ok(r) => r,
                 Err(e) => {
-                    let e = publish_failed(key, &name, &e);
-                    tracing::error!("{e}");
-                    errors.push(e);
+                    errors.push(KeyError::new(key, value, e));
                     continue;
                 }
             };
@@ -415,9 +410,7 @@ impl Controller {
                     None => action,
                 };
                 if let Err(e) = self.execute(ieee, &action).await {
-                    let e = publish_failed(key, &name, &e);
-                    tracing::error!("{e}");
-                    errors.push(e);
+                    errors.push(KeyError::new(key, value, anyhow::Error::from(e)));
                     failed = true;
                     break;
                 }
@@ -437,33 +430,35 @@ impl Controller {
         if !to_publish.is_empty() {
             self.publish_state(ieee, to_publish);
         }
-        if errors.is_empty() {
-            Ok(())
-        } else {
-            anyhow::bail!("{}", errors.join("; "))
-        }
+        KeyError::result(errors)
     }
 
     /// zigbee2mqtt `publish.ts` for `/get`; `endpoint` is the one of `<device>/<endpoint>/get`
-    /// (keys may carry an endpoint name too).
+    /// (keys may carry an endpoint name too). Like `set`, a key that fails doesn't stop the
+    /// others.
     pub async fn get_on(
         self: &Arc<Self>,
         ieee: Ieee,
         endpoint: Option<&str>,
         keys: Vec<String>,
-    ) -> Result<()> {
+    ) -> CoreResult<()> {
         let dev = self.device_snapshot(ieee)?;
         let def = self
             .definition_for(&dev)
-            .ok_or_else(|| anyhow!("device '{ieee}' is not supported"))?;
+            .ok_or(CoreError::Unsupported(ieee))?;
         self.registry.route(&def, &dev, endpoint, "")?;
-        let message: Payload = keys
-            .iter()
-            .map(|k| (k.clone(), Json::String(String::new())))
-            .collect();
+        let empty = Json::String(String::new());
+        let message: Payload = keys.iter().map(|k| (k.clone(), empty.clone())).collect();
         let mut used = vec![];
+        let mut errors = vec![];
         for key in &keys {
-            let routed = self.registry.route(&def, &dev, endpoint, key)?;
+            let routed = match self.registry.route(&def, &dev, endpoint, key) {
+                Ok(r) => r,
+                Err(e) => {
+                    errors.push(KeyError::new(key, &empty, e));
+                    continue;
+                }
+            };
             if let Some(index) = routed.converter {
                 if used.contains(&(routed.target, index)) {
                     continue;
@@ -471,22 +466,32 @@ impl Controller {
                 used.push((routed.target, index));
             }
             let message = Registry::strip_endpoint(&message, routed.endpoint_name.as_deref());
-            for action in self.get_actions_with(&dev, &def, &routed, &message)? {
-                self.execute(ieee, &action).await?;
+            let actions = match self.get_actions_with(&dev, &def, &routed, &message) {
+                Ok(a) => a,
+                Err(e) => {
+                    errors.push(KeyError::new(&routed.key, &empty, e));
+                    continue;
+                }
+            };
+            for action in actions {
+                if let Err(e) = self.execute(ieee, &action).await {
+                    errors.push(KeyError::new(&routed.key, &empty, anyhow::Error::from(e)));
+                    break;
+                }
             }
         }
-        Ok(())
+        KeyError::result(errors)
     }
 
     /// `convertGet` of the converter handling `key`: the actions that read it from the device.
-    pub fn get_actions(&self, ieee: Ieee, key: &str) -> Result<Vec<Action>> {
+    pub fn get_actions(&self, ieee: Ieee, key: &str) -> CoreResult<Vec<Action>> {
         let dev = self.device_snapshot(ieee)?;
         let def = self
             .definition_for(&dev)
-            .ok_or_else(|| anyhow!("device '{ieee}' is not supported"))?;
+            .ok_or(CoreError::Unsupported(ieee))?;
         let (_, state) = self.options_and_state(ieee);
         let routed = self.registry.route(&def, &dev, None, key)?;
-        self.get_actions_with(&dev, &def, &routed, &state)
+        Ok(self.get_actions_with(&dev, &def, &routed, &state)?)
     }
 
     fn get_actions_with(
@@ -495,7 +500,7 @@ impl Controller {
         def: &Definition,
         routed: &Routed,
         message: &Payload,
-    ) -> Result<Vec<Action>> {
+    ) -> Result<Vec<Action>, ConvertError> {
         let (options, state) = self.options_and_state(dev.ieee_addr);
         let meta = Meta::new(def, dev, self.registry.store(), &options, &state)
             .for_set(message)
@@ -509,18 +514,4 @@ impl Controller {
             None => actions,
         })
     }
-}
-
-/// zigbee2mqtt `publish.ts`: a key whose conversion or request failed (the JavaScript `Error`
-/// interpolated as `Error: <message>`).
-fn publish_failed(key: &str, name: &str, e: &anyhow::Error) -> String {
-    format!("Publish 'set' '{key}' to '{name}' failed: 'Error: {e:#}'")
-}
-
-/// zigbee2mqtt `publish.ts`: a key no converter handles.
-fn no_converter(key: &str, value: &Json) -> String {
-    format!(
-        "No converter available for 'set' '{key}' ({})",
-        crate::js::string(value)
-    )
 }

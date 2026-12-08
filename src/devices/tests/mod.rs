@@ -121,7 +121,7 @@ pub(super) fn set_with(
     let meta = Meta::new(def, dev, reg.store(), &EMPTY, &state).for_set(&message);
     let value = message[key].clone();
     let index = reg.find_converter(def, key).expect("converter");
-    reg.run_set(def, index, key, &value, &meta)
+    Ok(reg.run_set(def, index, key, &value, &meta)?)
 }
 
 /// Configure steps with the per endpoint loops (`ForEachEndpoint`) unrolled.
@@ -279,7 +279,7 @@ fn set_routed_with(
     let routed = reg.route(def, dev, topic_endpoint, key)?;
     let index = routed
         .converter
-        .ok_or_else(|| anyhow::anyhow!("No converter available for '{}'", routed.key))?;
+        .ok_or_else(|| anyhow::anyhow!("no converter handles '{}'", routed.key))?;
     let message = Registry::strip_endpoint(message, routed.endpoint_name.as_deref());
     let meta = Meta::new(def, dev, reg.store(), &EMPTY, state)
         .for_set(&message)

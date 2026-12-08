@@ -1,10 +1,10 @@
 //! Resolution of the devices, endpoints and groups that topics and requests name (zigbee2mqtt
 //! `resolveEntity` / `resolveEntityAndEndpoint`).
 
-use anyhow::{Result, anyhow};
 use serde_json::Value as Json;
 
 use super::Bridge;
+use super::error::ApiError;
 use crate::database::DeviceRecord;
 use crate::types::Ieee;
 
@@ -29,15 +29,15 @@ pub(super) struct DeviceRef {
 
 impl Bridge {
     /// zigbee2mqtt `resolveEntity`: a device first, then a group, then `<device>/<endpoint>`.
-    pub(super) fn resolve_entity<'a>(&self, name: &'a str) -> Result<Entity<'a>> {
-        if self.controller.resolve_device(name).is_err()
-            && let Ok(id) = self.controller.resolve_group(name)
+    pub(super) fn resolve_entity<'a>(&self, name: &'a str) -> Result<Entity<'a>, ApiError> {
+        if self.controller.resolve_device(name).is_none()
+            && let Some(id) = self.controller.resolve_group(name)
         {
             return Ok(Entity::Group(id));
         }
         let (ieee, endpoint) = self
             .resolve_device_endpoint(name)
-            .map_err(|_| anyhow!("Entity '{name}' is unknown"))?;
+            .ok_or_else(|| ApiError::EntityUnknown(name.into()))?;
         Ok(Entity::Device { ieee, endpoint })
     }
 
@@ -45,37 +45,49 @@ impl Bridge {
     pub(super) fn resolve_device_endpoint<'a>(
         &self,
         name: &'a str,
-    ) -> Result<(Ieee, Option<&'a str>)> {
+    ) -> Option<(Ieee, Option<&'a str>)> {
         let c = &self.controller;
-        match c.resolve_device(name) {
-            Ok(ieee) => Ok((ieee, None)),
-            Err(e) => match name.rsplit_once('/') {
-                Some((device, endpoint)) if !endpoint.is_empty() => c
-                    .resolve_device(device)
-                    .map(|ieee| (ieee, Some(endpoint)))
-                    .map_err(|_| e),
-                _ => Err(e),
-            },
-        }
+        c.resolve_device(name).map(|ieee| (ieee, None)).or_else(|| {
+            let (device, endpoint) = name.rsplit_once('/')?;
+            let ieee = c.resolve_device(device).filter(|_| !endpoint.is_empty())?;
+            Some((ieee, Some(endpoint)))
+        })
+    }
+
+    /// The device `name` (friendly name or IEEE address).
+    pub(super) fn device_by_name(&self, name: &str) -> Result<Ieee, ApiError> {
+        self.controller
+            .resolve_device(name)
+            .ok_or_else(|| ApiError::DeviceNotFound(name.into()))
+    }
+
+    /// The group `name` (friendly name or ID).
+    pub(super) fn group_by_name(&self, name: &str) -> Result<u16, ApiError> {
+        self.controller
+            .resolve_group(name)
+            .ok_or_else(|| ApiError::GroupNotFound(name.into()))
     }
 
     /// The record of the device `name` (friendly name or IEEE address).
-    pub(super) fn device_record(&self, name: &str) -> Result<DeviceRecord> {
-        let ieee = self.controller.resolve_device(name)?;
+    pub(super) fn device_record(&self, name: &str) -> Result<DeviceRecord, ApiError> {
+        let ieee = self.device_by_name(name)?;
         self.controller
             .device(ieee)
-            .ok_or_else(|| anyhow!("Device '{name}' does not exist"))
+            .ok_or_else(|| ApiError::DeviceNotFound(name.into()))
     }
 
     /// The device `name` (possibly `<device>/<endpoint>`) of a request and its endpoint:
     /// `endpoint` (a number, an endpoint name or `default`) when given, else the one in the name,
     /// else the default endpoint.
-    pub(super) fn device_ref(&self, name: &str, endpoint: Option<&Json>) -> Result<DeviceRef> {
+    pub(super) fn device_ref(
+        &self,
+        name: &str,
+        endpoint: Option<&Json>,
+    ) -> Result<DeviceRef, ApiError> {
         let c = &self.controller;
-        let (ieee, named) = self.resolve_device_endpoint(name)?;
-        let record = c
-            .device(ieee)
-            .ok_or_else(|| anyhow!("Device '{name}' does not exist"))?;
+        let missing = || ApiError::DeviceNotFound(name.into());
+        let (ieee, named) = self.resolve_device_endpoint(name).ok_or_else(missing)?;
+        let record = c.device(ieee).ok_or_else(missing)?;
         let display = c.display_name(&record);
         let key = endpoint
             .filter(|e| !e.is_null())
@@ -97,7 +109,7 @@ impl Bridge {
         dev: &DeviceRecord,
         name: &str,
         key: Option<&Json>,
-    ) -> Result<u8> {
+    ) -> Result<u8, ApiError> {
         let key = key.filter(|k| !k.is_null()).and_then(|k| match k {
             Json::String(s) => Some(s.clone()),
             Json::Number(n) => Some(n.to_string()),
@@ -119,11 +131,9 @@ impl Bridge {
         };
         endpoint
             .filter(|e| dev.ep_list.contains(e) || dev.endpoint(*e).is_some())
-            .ok_or_else(|| {
-                anyhow!(
-                    "Device '{name}' does not have endpoint '{}'",
-                    key.as_deref().unwrap_or("default")
-                )
+            .ok_or_else(|| ApiError::NoEndpoint {
+                device: name.into(),
+                endpoint: key.unwrap_or_else(|| "default".into()),
             })
     }
 }

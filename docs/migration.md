@@ -270,6 +270,54 @@ string-keyed timer owner remains; the round-trip test passes.
 
 ### Step 3: typed errors
 
+**Status: done** (branch `feature/modularity`, sub-steps 3.1 to 3.3). How it differs from the
+sub-steps below:
+
+* `CoreError` (`herdsman/error.rs`) has the variants a caller tells apart today:
+  `DeviceNotFound(Ieee)`, `Unsupported(Ieee)`, `Convert(ConvertError)` (the topic names an
+  unknown endpoint), `Keys(Vec<KeyError>)` (the keys of a `set` / `get` that failed, each with
+  its value) and `Other(anyhow::Error)`. Not added, because nothing would construct or match
+  them: `GroupNotFound` (no group method fails for an unknown ID; handlers resolve the group
+  first), `Timeout`, `ZclStatus`, `Adapter` (`OnStatus` still downcasts `ZclStatusError`) and
+  `Script` (a Rhai `throw` reaches the API through `Other` unchanged). They come with the code
+  that needs them (steps 10 and 11). Every public `Controller` method returns `CoreResult`.
+  `DeviceIo` keeps `anyhow`: the services only log.
+* `DefinitionError` is named `ConvertError` (`devices/registry/error.rs`). It holds the
+  failures of `route`, `run_set` and `convert_get`, not of loading definitions. `Verb` moved
+  from `z2m/requests/` to `devices/` for it.
+* `ApiError` lives in `z2m/error.rs`, not `z2m/requests/`: entity resolution and the set / get
+  topics use it too. `from_core(&CoreError, name)` became three mappings in that file:
+  * `From<CoreError>` for responses. Handlers resolve the request's names before calling the
+    controller, so a device that is gone in between is named by its address.
+  * `ApiError::publish(CoreError, Verb, name)` for the `set` / `get` log lines.
+  * `ApiError::ota(OtaError, id, name)` for OTA requests.
+* `Controller::resolve_device` / `resolve_group` return `Option`. `z2m/`'s `device_by_name` /
+  `group_by_name` word the error with the name the request gave.
+* Our own texts (`Request '..' is not supported by zigbee2mqtt-rs yet`, a failed interview,
+  `Invalid group ID`, Touchlink actions) are `ApiError` variants in a section of their own. The
+  checks of the raw `action` parameters stay `anyhow` in their parser.
+* 3.4 (`AdapterError`, `ConfigError`) is not done.
+
+Observable changes, each pinned by a test (`z2m/error.rs`, `tests/websocket_api.rs`):
+
+* A failed `set` / `get` is logged once, one line per key, as zigbee2mqtt's `publish.ts` does.
+  Before, herdsman logged each key, then `z2m/` logged the joined errors again
+  (`Publish 'set' to '<name>' failed: '...'`).
+* `get` (device and group) carries on after a key fails, like zigbee2mqtt's loop. It stopped at
+  the first failure.
+* Texts now worded as zigbee2mqtt words them:
+  * `Cannot publish to unsupported device '<name>'` (was `device '<ieee>' is not supported`);
+  * `Device '<name>' has no endpoint '<endpoint>'` (named the device by its address);
+  * `No converter available for '<key>' on '<name>': (<value>)`, with the value written by
+    zigbee2mqtt's `stringify` (keys sorted, new `js::stable_stringify`). It was
+    `No converter available for 'set' '<key>' (<value>)`;
+  * `No converter available for 'get' '<key>' (<value>)` for a converter without `convertGet`;
+  * `Failed to remove device '<name>'<flags> (Error: <message>)` (the `Error: ` was missing).
+
+Done when: the grep below finds only the doc comments of `herdsman/error.rs` and
+`devices/registry/error.rs` (which say where the wording went), and two texts that aren't
+zigbee2mqtt's: a missing file in `devices/validate.rs` and a log line in `registry/loader.rs`.
+
 **Problem:** zigbee2mqtt's wording is produced below `z2m/`:
 
 | Site | Text |

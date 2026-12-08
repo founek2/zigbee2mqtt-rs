@@ -3,9 +3,7 @@
 use std::collections::HashSet;
 use std::path::PathBuf;
 
-use anyhow::Result;
-
-use super::Controller;
+use super::{Controller, CoreResult};
 use crate::types::{DeviceType, Ieee};
 
 impl Controller {
@@ -42,7 +40,7 @@ impl Controller {
 
     /// herdsman `coordinatorCheck()`: the routers of the database the coordinator doesn't know
     /// (missing from its backup), as `(IEEE address, friendly name)`.
-    pub async fn coordinator_check(&self) -> Result<Vec<(Ieee, String)>> {
+    pub async fn coordinator_check(&self) -> CoreResult<Vec<(Ieee, String)>> {
         let backup = self.require_adapter()?.backup().await?;
         let known: HashSet<Ieee> = backup
             .devices

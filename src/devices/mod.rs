@@ -43,7 +43,7 @@ pub use model::{
     ZclMessage, command_types,
 };
 pub use number::{number_json, precision_round};
-pub use registry::{Location, Registry};
+pub use registry::{ConvertError, Location, Registry, Verb};
 #[cfg(test)]
 pub use registry::{bundled, rhai_files};
 pub use store::DeviceStore;

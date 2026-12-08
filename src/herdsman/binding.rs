@@ -3,11 +3,11 @@
 
 use std::sync::Arc;
 
-use anyhow::{Context, Result, anyhow, bail};
+use anyhow::{Context, Result, anyhow};
 use serde_json::{Value as Json, json};
 
-use super::Controller;
 use super::request::ZclRequest;
+use super::{Controller, CoreResult};
 use crate::adapter::HA_PROFILE;
 use crate::database::{BindRecord, BindTarget, Change, DeviceRecord, ReportingRecord};
 use crate::devices::{Action, Definition, Restore, ZclAction};
@@ -38,7 +38,7 @@ impl Controller {
         target: Ieee,
         target_endpoint: u8,
         unbind: bool,
-    ) -> Result<()> {
+    ) -> CoreResult<()> {
         let dev = self.device_snapshot(ieee)?;
         let zdo_cluster = if unbind {
             zdo::cluster::UNBIND_REQ
@@ -73,7 +73,7 @@ impl Controller {
         cluster: u16,
         group: u16,
         unbind: bool,
-    ) -> Result<()> {
+    ) -> CoreResult<()> {
         let dev = self.device_snapshot(ieee)?;
         let zdo_cluster = if unbind {
             zdo::cluster::UNBIND_REQ
@@ -156,7 +156,7 @@ impl Controller {
 
     /// Clear_All_Bindings_req: removes the bindings of a device to `eui64s`
     /// (`0xffffffffffffffff` = all) and forgets them in the database.
-    pub async fn clear_binds(&self, ieee: Ieee, eui64s: &[String]) -> Result<()> {
+    pub async fn clear_binds(&self, ieee: Ieee, eui64s: &[String]) -> CoreResult<()> {
         let dev = self.device_snapshot(ieee)?;
         let list = eui64s
             .iter()
@@ -195,7 +195,7 @@ impl Controller {
         min: u16,
         max: u16,
         change: Json,
-    ) -> Result<()> {
+    ) -> CoreResult<()> {
         let bind = ZclAction::Bind {
             endpoint: Some(endpoint),
             cluster: cluster.to_string(),
@@ -221,7 +221,7 @@ impl Controller {
         cluster: &str,
         attributes: &[(String, u8)],
         manufacturer_code: Option<u16>,
-    ) -> Result<Vec<Json>> {
+    ) -> CoreResult<Vec<Json>> {
         let dev = self.device_snapshot(ieee)?;
         let def = self.definition_for(&dev);
         let clusters = def.as_deref().map(Definition::clusters).unwrap_or_default();
@@ -256,13 +256,11 @@ impl Controller {
         )
         .manufacturer(manufacturer_code);
         let Some(f) = self.zcl_request(req).await? else {
-            bail!("no response");
+            return Err(anyhow!("no response").into());
         };
         if f.header.command != cmd::READ_REPORTING_CONFIG_RSP {
-            bail!(
-                "read reporting configuration of {} failed",
-                zcl::cluster_name(cluster_id)
-            );
+            let cluster = zcl::cluster_name(cluster_id);
+            return Err(anyhow!("read reporting configuration of {cluster} failed").into());
         }
         let configs = zcl::parse_read_reporting_config_response(&f.payload);
         self.update_device(ieee, Change::Structural, |d| {

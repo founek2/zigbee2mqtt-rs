@@ -2,13 +2,15 @@
 //! a ZCL frame (herdsman `sendRaw`); `philips_hue_factory_reset` needs Touchlink, which the
 //! adapters don't support.
 
-use anyhow::{Result, anyhow, bail};
+use anyhow::{anyhow, bail};
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
 
+use super::Result;
 use super::payload::parse;
 use crate::herdsman::{RawDestination, RawZcl, ZclReply};
 use crate::z2m::Bridge;
+use crate::z2m::error::ApiError;
 
 /// herdsman `ZSpec.HA_ENDPOINT` / `HA_PROFILE_ID`, the defaults of `sendRaw`.
 const HA_ENDPOINT: u8 = 1;
@@ -65,7 +67,7 @@ fn ha_profile() -> u16 {
 
 impl RawParams {
     /// herdsman `sendRaw`'s checks, for the ZCL frames sent here.
-    fn into_raw(self) -> Result<RawZcl> {
+    fn into_raw(self) -> anyhow::Result<RawZcl> {
         if self.profile_id == 0 {
             bail!("Raw ZDO requests are not supported");
         }
@@ -158,9 +160,9 @@ impl Bridge {
                 Ok(reply.as_ref().map_or(Json::Null, zcl_payload_json))
             }
             "philips_hue_factory_reset" => {
-                bail!("Action 'philips_hue_factory_reset' is not supported (needs Touchlink)")
+                Err(ApiError::NeedsTouchlink("philips_hue_factory_reset"))
             }
-            _ => bail!("Invalid action"),
+            _ => Err(ApiError::InvalidAction),
         }
     }
 }
@@ -200,10 +202,8 @@ mod tests {
         );
 
         let error = |p: Json| {
-            parse::<RawParams>(&p)
-                .and_then(RawParams::into_raw)
-                .unwrap_err()
-                .to_string()
+            let raw: RawParams = parse(&p).unwrap();
+            raw.into_raw().unwrap_err().to_string()
         };
         assert_eq!(
             error(json!({"profile_id": 0, "cluster_key": 2, "zdo_params": [0]})),

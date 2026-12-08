@@ -66,6 +66,28 @@ pub fn string(v: &Json) -> String {
     }
 }
 
+/// zigbee2mqtt's `stringify` (`util/stringify.ts`): `JSON.stringify` with the keys of objects
+/// sorted.
+pub fn stable_stringify(v: &Json) -> String {
+    match v {
+        Json::Number(_) => string(v),
+        Json::Array(items) => {
+            let items: Vec<String> = items.iter().map(stable_stringify).collect();
+            format!("[{}]", items.join(","))
+        }
+        Json::Object(m) => {
+            let mut entries: Vec<_> = m.iter().collect();
+            entries.sort_by(|a, b| a.0.cmp(b.0));
+            let items: Vec<String> = entries
+                .into_iter()
+                .map(|(k, v)| format!("{}:{}", Json::from(k.as_str()), stable_stringify(v)))
+                .collect();
+            format!("{{{}}}", items.join(","))
+        }
+        other => other.to_string(),
+    }
+}
+
 /// `Number.prototype.toString()`: no fraction for integral values, exponents below 1e-6 and
 /// from 1e21.
 pub fn number_to_string(v: f64) -> String {
@@ -363,5 +385,15 @@ mod tests {
         assert_eq!(to_uint32(1.9), 1);
         assert_eq!(to_int32(f64::NAN), 0);
         assert_eq!(to_uint32(f64::INFINITY), 0);
+    }
+
+    #[test]
+    fn stable_stringify_sorts_keys_like_zigbee2mqtt() {
+        let v = serde_json::json!({"b": 1.0, "a": [1.5, "x\"", {"d": null, "c": true}]});
+        assert_eq!(
+            stable_stringify(&v),
+            r#"{"a":[1.5,"x\"",{"c":true,"d":null}],"b":1}"#
+        );
+        assert_eq!(stable_stringify(&serde_json::json!("ON")), r#""ON""#);
     }
 }

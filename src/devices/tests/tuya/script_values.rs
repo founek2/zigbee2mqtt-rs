@@ -59,7 +59,7 @@ fn set(
     let meta = tuya_meta(reg, def, dev, &message, None);
     let key = message.keys().next().expect("key").clone();
     let index = reg.find_converter(def, &key).expect("converter");
-    reg.run_set(def, index, &key, &message[&key], &meta)
+    Ok(reg.run_set(def, index, &key, &message[&key], &meta)?)
 }
 
 /// `from`: the value published under the key, `()` (`undefined`) publishes nothing; `meta.state`

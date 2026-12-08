@@ -1,8 +1,10 @@
 //! The definition registry: finds the definition of a device and runs its converters.
 
+mod error;
 mod index;
 mod loader;
 
+pub use error::{ConvertError, Verb};
 pub(crate) use index::file_stamp;
 pub use index::{EntryDetails, IndexEntry, ScriptRef};
 pub use loader::bundled;
@@ -288,7 +290,7 @@ impl Registry {
         device: &DeviceRecord,
         topic_endpoint: Option<&str>,
         key: &str,
-    ) -> Result<Routed> {
+    ) -> Result<Routed, ConvertError> {
         let endpoints = &def.endpoints;
         // `re.endpoint(key)`
         let resolve = |name: Option<&str>| -> Option<u8> {
@@ -307,13 +309,8 @@ impl Registry {
             }
         };
         let mut endpoint_name = topic_endpoint.map(String::from);
-        let mut target = resolve(topic_endpoint).ok_or_else(|| {
-            anyhow::anyhow!(
-                "Device '{}' has no endpoint '{}'",
-                device.ieee_addr,
-                topic_endpoint.unwrap_or("default")
-            )
-        })?;
+        let mut target = resolve(topic_endpoint)
+            .ok_or_else(|| ConvertError::NoEndpoint(topic_endpoint.unwrap_or("default").into()))?;
         let mut key = key.to_string();
         // `^(.*?)_(<endpoint names>)$`
         let names = endpoints.names(Some(device));
@@ -325,8 +322,7 @@ impl Registry {
         if let Some(i) = matched {
             let name = key[i + 1..].to_string();
             key.truncate(i);
-            target = resolve(Some(&name))
-                .ok_or_else(|| anyhow::anyhow!("Device has no endpoint '{name}'"))?;
+            target = resolve(Some(&name)).ok_or_else(|| ConvertError::NoEndpoint(name.clone()))?;
             endpoint_name = Some(name);
             addressed = true;
         }
@@ -374,11 +370,11 @@ impl Registry {
         key: &str,
         value: &Json,
         set: &SetMeta,
-    ) -> Result<SetResult> {
+    ) -> Result<SetResult, ConvertError> {
         let mut result = match def.to_zigbee.get(index).and_then(|t| t.set.as_ref()) {
             Some(SetImpl::Native(f)) => f(key, value, set),
             Some(SetImpl::Script(s)) => script::call_set(&self.engine, s, key, value, set),
-            None => anyhow::bail!("No converter available for 'set' '{key}' ({value})"),
+            None => return Err(ConvertError::NoConvert(Verb::Set)),
         }?;
         if def.disable_default_response {
             for a in &mut result.actions {
@@ -401,10 +397,10 @@ impl Registry {
         key: &str,
         value: &Json,
         set: &SetMeta,
-    ) -> Result<SetResult> {
+    ) -> Result<SetResult, ConvertError> {
         let index = self
             .find_converter_on(def, key, set.endpoint_name)
-            .ok_or_else(|| anyhow::anyhow!("No converter available for '{key}' ({value})"))?;
+            .ok_or(ConvertError::NoConverter)?;
         if set.message.contains_key(key) {
             return self.run_set(def, index, key, value, set);
         }
@@ -412,15 +408,20 @@ impl Registry {
         self.run_set(def, index, key, value, &set.with_message(&message))
     }
 
-    pub fn convert_get(&self, def: &Definition, key: &str, set: &SetMeta) -> Result<Vec<Action>> {
+    pub fn convert_get(
+        &self,
+        def: &Definition,
+        key: &str,
+        set: &SetMeta,
+    ) -> Result<Vec<Action>, ConvertError> {
         let index = self
             .find_converter_on(def, key, set.endpoint_name)
-            .ok_or_else(|| anyhow::anyhow!("No converter available for '{key}'"))?;
-        match def.to_zigbee[index].get.as_ref() {
+            .ok_or(ConvertError::NoConverter)?;
+        Ok(match def.to_zigbee[index].get.as_ref() {
             Some(GetImpl::Native(f)) => f(key, set),
             Some(GetImpl::Script(s)) => script::call_get(&self.engine, s, key, set),
-            None => anyhow::bail!("No converter available for 'get' '{key}'"),
-        }
+            None => return Err(ConvertError::NoConvert(Verb::Get)),
+        }?)
     }
 }
 

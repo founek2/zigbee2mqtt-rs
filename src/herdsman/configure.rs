@@ -7,7 +7,7 @@ use std::time::Duration;
 use anyhow::Result;
 use serde_json::json;
 
-use super::{Controller, ControllerEvent};
+use super::{Controller, ControllerEvent, CoreResult};
 use crate::database::Change;
 use crate::devices::Definition;
 use crate::types::{DeviceType, Ieee};
@@ -47,7 +47,11 @@ impl Controller {
     /// Runs the definition's configure steps if `trigger` calls for it, stopping at the first
     /// failure. `configured` is recorded only when every step succeeded; a failure counts as
     /// an attempt and the configure runs again on the device's next message.
-    pub async fn configure(self: &Arc<Self>, ieee: Ieee, trigger: ConfigureTrigger) -> Result<()> {
+    pub async fn configure(
+        self: &Arc<Self>,
+        ieee: Ieee,
+        trigger: ConfigureTrigger,
+    ) -> CoreResult<()> {
         let Some((def, name)) = self.start_configure(ieee, trigger) else {
             return Ok(());
         };
@@ -70,7 +74,7 @@ impl Controller {
                 tracing::error!("Failed to configure '{name}', attempt {attempt} ({e:#})");
             }
         }
-        result
+        Ok(result?)
     }
 
     /// [`Controller::configure`] in the background, when the device is heard from. Most

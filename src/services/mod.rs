@@ -137,14 +137,14 @@ impl DeviceIo for Arc<Controller> {
     }
 
     fn get_actions(&self, ieee: Ieee, key: &str) -> Result<Vec<Action>> {
-        Controller::get_actions(self, ieee, key)
+        Ok(Controller::get_actions(self, ieee, key)?)
     }
 
-    fn execute(&self, ieee: Ieee, action: &Action) -> impl Future<Output = Result<()>> + Send {
-        Controller::execute(self, ieee, action)
+    async fn execute(&self, ieee: Ieee, action: &Action) -> Result<()> {
+        Ok(Controller::execute(self, ieee, action).await?)
     }
 
-    fn send_zcl_response(
+    async fn send_zcl_response(
         &self,
         nwk: u16,
         endpoint: u8,
@@ -152,19 +152,21 @@ impl DeviceIo for Arc<Controller> {
         command: u8,
         tsn: Option<u8>,
         payload: Vec<u8>,
-    ) -> impl Future<Output = Result<()>> + Send {
-        Controller::send_zcl_response(self, nwk, endpoint, cluster, command, tsn, payload)
+    ) -> Result<()> {
+        Controller::send_zcl_response(self, nwk, endpoint, cluster, command, tsn, payload).await?;
+        Ok(())
     }
 
-    fn send_default_response(
+    async fn send_default_response(
         &self,
         nwk: u16,
         endpoint: u8,
         cluster: u16,
         command: u8,
         tsn: u8,
-    ) -> impl Future<Output = Result<()>> + Send {
-        Controller::send_default_response(self, nwk, endpoint, cluster, command, tsn)
+    ) -> Result<()> {
+        Controller::send_default_response(self, nwk, endpoint, cluster, command, tsn).await?;
+        Ok(())
     }
 
     fn reconfigure(&self, ieee: Ieee) {

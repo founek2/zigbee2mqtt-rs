@@ -3,13 +3,14 @@
 
 use std::collections::HashMap;
 
-use anyhow::{Result, bail};
+use anyhow::Result;
 use serde_json::{Value as Json, json};
 
 mod relative;
 mod render;
 
 use super::Bridge;
+use super::error::ApiError;
 use crate::devices::Fields;
 use crate::herdsman::Scan;
 use crate::protocol::zdo::Route;
@@ -35,14 +36,14 @@ impl MapType {
 }
 
 impl std::str::FromStr for MapType {
-    type Err = anyhow::Error;
+    type Err = ApiError;
 
-    fn from_str(s: &str) -> Result<Self> {
+    fn from_str(s: &str) -> Result<Self, ApiError> {
         match s {
             "raw" => Ok(Self::Raw),
             "graphviz" => Ok(Self::Graphviz),
             "plantuml" => Ok(Self::Plantuml),
-            other => bail!("Type '{other}' not supported, allowed are: raw,graphviz,plantuml"),
+            other => Err(ApiError::MapType(other.into())),
         }
     }
 }

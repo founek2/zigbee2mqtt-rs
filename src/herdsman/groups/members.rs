@@ -4,7 +4,7 @@ use anyhow::Result;
 
 use crate::database::GroupMember;
 use crate::herdsman::request::ZclRequest;
-use crate::herdsman::{Controller, ControllerEvent};
+use crate::herdsman::{Controller, ControllerEvent, CoreResult};
 use crate::protocol::zcl::specific::gen_groups;
 use crate::types::Ieee;
 
@@ -15,7 +15,7 @@ const NOT_FOUND: u8 = 0x8b;
 
 impl Controller {
     /// herdsman `endpoint.addToGroup`: genGroups `add`, then the member is recorded.
-    pub async fn add_group_member(&self, id: u16, ieee: Ieee, endpoint: u8) -> Result<()> {
+    pub async fn add_group_member(&self, id: u16, ieee: Ieee, endpoint: u8) -> CoreResult<()> {
         let dev = self.device_snapshot(ieee)?;
         let add = gen_groups::Add {
             groupid: id,
@@ -42,7 +42,7 @@ impl Controller {
     }
 
     /// herdsman `endpoint.removeFromGroup`: genGroups `remove`, then the member is forgotten.
-    pub async fn remove_group_member(&self, id: u16, ieee: Ieee, endpoint: u8) -> Result<()> {
+    pub async fn remove_group_member(&self, id: u16, ieee: Ieee, endpoint: u8) -> CoreResult<()> {
         self.zcl_leave_group(ieee, endpoint, id).await?;
         self.lock().db.update_group(id, |g| {
             g.members
@@ -53,7 +53,7 @@ impl Controller {
     }
 
     /// herdsman `endpoint.removeFromAllGroups`: genGroups `removeAll`; returns the groups left.
-    pub async fn remove_from_all_groups(&self, ieee: Ieee, endpoint: u8) -> Result<Vec<u16>> {
+    pub async fn remove_from_all_groups(&self, ieee: Ieee, endpoint: u8) -> CoreResult<Vec<u16>> {
         let dev = self.device_snapshot(ieee)?;
         let req = ZclRequest::command(dev.nwk_addr, endpoint, &gen_groups::RemoveAll);
         self.zcl_request(req).await?;

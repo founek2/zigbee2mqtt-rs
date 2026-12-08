@@ -311,6 +311,30 @@ async fn websocket_api_is_zigbee2mqtt_compatible() {
         log["message"],
         "z2m: Publish 'set' 'command' to 'plug' failed: 'Error: Status 'UNSUP_COMMAND' genOnOff:dance'"
     );
+
+    // zigbee2mqtt `publish.ts` logs, one line per problem
+    for (topic, payload, expected) in [
+        (
+            "nope/set",
+            json!({"state": "ON"}),
+            "z2m: Entity 'nope' is unknown",
+        ),
+        (
+            "plug/9/set",
+            json!({"state": "ON"}),
+            "z2m: Device 'plug' has no endpoint '9'",
+        ),
+        (
+            "plug/set",
+            json!({"no_such_key": {"b": 1, "a": 2}}),
+            r#"z2m: No converter available for 'no_such_key' on 'plug': ({"a":2,"b":1})"#,
+        ),
+    ] {
+        ws.send(send(topic, payload)).await.unwrap();
+        let log = wait_for(&mut ws, "bridge/logging").await;
+        assert_eq!(log["level"], "error");
+        assert_eq!(log["message"], expected);
+    }
 }
 
 #[tokio::test]

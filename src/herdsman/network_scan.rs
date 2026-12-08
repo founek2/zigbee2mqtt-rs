@@ -76,7 +76,7 @@ impl Controller {
 }
 
 /// One retry after a second, like zigbee2mqtt.
-async fn retry<T, F: Future<Output = Result<T>>>(f: impl Fn() -> F) -> Result<T> {
+async fn retry<T, E, F: Future<Output = Result<T, E>>>(f: impl Fn() -> F) -> Result<T, E> {
     match f().await {
         Ok(v) => Ok(v),
         Err(_) => {

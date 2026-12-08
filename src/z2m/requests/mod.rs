@@ -13,12 +13,15 @@ mod group;
 mod payload;
 mod reporting;
 
-use anyhow::{Result, anyhow};
 use serde_json::{Map, Value as Json, json};
 
 use super::Bridge;
 use super::entity::Entity;
+use super::error::ApiError;
 use crate::bus::Inbound;
+use crate::devices::Verb;
+
+type Result<T, E = ApiError> = std::result::Result<T, E>;
 
 fn response(request: &Json, result: Result<Json>) -> Json {
     let mut r = match result {
@@ -31,22 +34,6 @@ fn response(request: &Json, result: Result<Json>) -> Json {
         r["transaction"] = t.clone();
     }
     r
-}
-
-/// `set` or `get`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Verb {
-    Set,
-    Get,
-}
-
-impl Verb {
-    fn as_str(self) -> &'static str {
-        match self {
-            Self::Set => "set",
-            Self::Get => "get",
-        }
-    }
 }
 
 /// Splits `<friendly_name>/set`, `<friendly_name>/set/<attr>` (and `get`); friendly names may contain `/`.
@@ -104,7 +91,7 @@ impl Bridge {
         let entity = match self.resolve_entity(name) {
             Ok(e) => e,
             Err(e) => {
-                tracing::error!("{e:#}");
+                tracing::error!("{e}");
                 return;
             }
         };
@@ -124,8 +111,14 @@ impl Bridge {
             (Entity::Group(id), Verb::Set) => c.set_group(*id, values.clone()).await,
             (Entity::Group(id), Verb::Get) => c.get_group(*id, keys()).await,
         };
-        if let Err(e) = result {
-            tracing::error!("Publish '{}' to '{name}' failed: '{e:#}'", verb.as_str());
+        let Err(e) = result else { return };
+        // zigbee2mqtt's `re.name`
+        let entity_name = match entity {
+            Entity::Device { ieee, .. } => c.device(ieee).map(|d| c.display_name(&d)),
+            Entity::Group(id) => Some(c.group_name(id)),
+        };
+        for e in ApiError::publish(e, verb, entity_name.as_deref().unwrap_or(name)) {
+            tracing::error!("{e}");
         }
     }
 
@@ -140,8 +133,8 @@ impl Bridge {
 }
 
 /// zigbee2mqtt's answer to a request it doesn't know.
-fn unsupported(name: &str) -> anyhow::Error {
-    anyhow!("Request '{name}' is not supported by zigbee2mqtt-rs yet")
+fn unsupported(name: &str) -> ApiError {
+    ApiError::UnsupportedRequest(name.into())
 }
 
 #[cfg(test)]
@@ -156,7 +149,7 @@ mod tests {
             json!({"data": {"time": 254}, "status": "ok", "transaction": "abc-1"})
         );
         assert_eq!(
-            response(&json!(10), Err(anyhow!("boom"))),
+            response(&json!(10), Err(anyhow::anyhow!("boom").into())),
             json!({"data": {}, "status": "error", "error": "boom"})
         );
     }

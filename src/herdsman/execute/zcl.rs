@@ -327,15 +327,18 @@ impl Controller {
 
     /// Binds (or unbinds) the cluster to the coordinator and records it in the database.
     async fn zcl_bind(&self, t: &ZclTarget<'_>, unbind: bool) -> Result<()> {
+        let coordinator = self.network.ieee;
+        let (endpoint, cluster) = (t.endpoint, t.cluster);
         self.bind_endpoint(
             t.ieee,
-            t.endpoint,
-            t.cluster,
-            self.network.ieee,
+            endpoint,
+            cluster,
+            coordinator,
             COORDINATOR_ENDPOINT,
             unbind,
         )
-        .await
+        .await?;
+        Ok(())
     }
 
     /// Configures reporting of an attribute and records the configuration.

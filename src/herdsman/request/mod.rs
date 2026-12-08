@@ -10,7 +10,7 @@ use std::time::Duration;
 use anyhow::{Result, bail};
 use tokio::sync::oneshot;
 
-use super::Controller;
+use super::{Controller, CoreResult};
 use crate::adapter::{COORDINATOR_ENDPOINT, HA_PROFILE};
 use crate::protocol::zcl::specific::ClusterCommand;
 use crate::protocol::zcl::{self, Frame, cmd};
@@ -392,11 +392,12 @@ impl Controller {
         command: u8,
         tsn: Option<u8>,
         payload: Vec<u8>,
-    ) -> Result<()> {
+    ) -> CoreResult<()> {
         let req = ZclRequest::specific(nwk, endpoint, cluster, command, payload)
             .wait(false)
             .reply(true, tsn);
-        self.zcl_request(req).await.map(drop)
+        self.zcl_request(req).await?;
+        Ok(())
     }
 
     /// A default response (success) to a client -> server command.
@@ -407,7 +408,7 @@ impl Controller {
         cluster: u16,
         command: u8,
         tsn: u8,
-    ) -> Result<()> {
+    ) -> CoreResult<()> {
         let f = Frame {
             header: zcl::Header {
                 cluster_specific: false,
@@ -419,16 +420,19 @@ impl Controller {
             },
             payload: vec![command, 0x00],
         };
-        self.require_adapter()?
+        let adapter = self.require_adapter()?;
+        let frame = f.encode();
+        adapter
             .send_unicast(
                 nwk,
                 HA_PROFILE,
                 cluster,
                 COORDINATOR_ENDPOINT,
                 endpoint,
-                &f.encode(),
+                &frame,
             )
-            .await
+            .await?;
+        Ok(())
     }
 }
 

@@ -7,10 +7,9 @@ mod members;
 mod set_get;
 mod sync;
 
-use anyhow::{Result, anyhow};
 use serde_json::{Map, Value as Json};
 
-use super::{Controller, ControllerEvent};
+use super::{Controller, ControllerEvent, CoreResult};
 use crate::config::GroupSettings;
 use crate::database::GroupMember;
 use crate::devices::{Payload, PayloadExt};
@@ -58,11 +57,8 @@ impl Controller {
     }
 
     /// Resolves a group friendly name or ID.
-    pub fn resolve_group(&self, id: &str) -> Result<u16> {
-        self.lock()
-            .config
-            .resolve_group(id)
-            .ok_or_else(|| anyhow!("Group '{id}' does not exist"))
+    pub fn resolve_group(&self, id: &str) -> Option<u16> {
+        self.lock().config.resolve_group(id)
     }
 
     pub fn group_name(&self, id: u16) -> String {
@@ -97,7 +93,7 @@ impl Controller {
     }
 
     /// `bridge/request/group/add`: returns the ID of the new group.
-    pub fn add_group(&self, name: &str, id: Option<u16>) -> Result<u16> {
+    pub fn add_group(&self, name: &str, id: Option<u16>) -> CoreResult<u16> {
         let id = {
             let mut inner = self.lock();
             let id = inner.config.add_group(name, id)?;
@@ -109,7 +105,7 @@ impl Controller {
     }
 
     /// `bridge/request/group/remove`: the members leave the group first, unless `force`.
-    pub async fn remove_group(&self, id: u16, force: bool) -> Result<()> {
+    pub async fn remove_group(&self, id: u16, force: bool) -> CoreResult<()> {
         if !force {
             let members = self.member_endpoints(id);
             for m in members {
@@ -132,7 +128,12 @@ impl Controller {
     }
 
     /// Returns the old friendly name.
-    pub fn rename_group(&self, id: u16, to: &str, homeassistant_rename: bool) -> Result<String> {
+    pub fn rename_group(
+        &self,
+        id: u16,
+        to: &str,
+        homeassistant_rename: bool,
+    ) -> CoreResult<String> {
         let from = {
             let mut inner = self.lock();
             let from = inner.config.group_name(id);
@@ -151,7 +152,11 @@ impl Controller {
     }
 
     /// Changes group options in configuration.yaml, returns the settings `(before, after)`.
-    pub fn set_group_options(&self, id: u16, options: &Map<String, Json>) -> Result<(Json, Json)> {
+    pub fn set_group_options(
+        &self,
+        id: u16,
+        options: &Map<String, Json>,
+    ) -> CoreResult<(Json, Json)> {
         let settings_json = |g: GroupSettings| {
             let mut m = g.options;
             if let Some(n) = g.friendly_name {

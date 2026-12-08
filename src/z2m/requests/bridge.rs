@@ -1,12 +1,11 @@
 //! Requests about the bridge itself: `permit_join`, `install_code/add`, `health_check`,
 //! `options`, `restart`, `backup`, `networkmap`, `coordinator_check`.
 
-use anyhow::Result;
 use serde::Deserialize;
 use serde_json::{Map, Value as Json, json};
 
 use super::payload::{Loose, lenient, parse, parse_or};
-use super::unsupported;
+use super::{Result, unsupported};
 use crate::z2m::Bridge;
 use crate::z2m::networkmap::MapType;
 
@@ -60,7 +59,7 @@ impl Bridge {
                 let time = r.time.0;
                 // `if (message.device)`: an empty name is no device
                 let device = match r.device.as_ref().map(|d| d.as_str().trim()) {
-                    Some(id) if !id.is_empty() => Some(c.resolve_device(id)?),
+                    Some(id) if !id.is_empty() => Some(self.device_by_name(id)?),
                     _ => None,
                 };
                 c.permit_join(time, device).await?;
@@ -103,13 +102,14 @@ impl Bridge {
                 c.backup().await;
                 let dir = c.data_dir().to_path_buf();
                 let zip = tokio::task::spawn_blocking(move || crate::z2m::backup::data_zip(&dir))
-                    .await??;
+                    .await
+                    .map_err(anyhow::Error::from)??;
                 Ok(json!({"zip": crate::js::buffer::base64(&zip)}))
             }
             "networkmap" => {
                 let r: NetworkMap = parse_or(p, "type")?;
                 let map_type: MapType = r.map_type.parse()?;
-                self.networkmap(map_type, r.routes).await
+                Ok(self.networkmap(map_type, r.routes).await?)
             }
             "coordinator_check" => {
                 let missing: Vec<Json> = c

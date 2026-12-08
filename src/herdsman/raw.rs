@@ -5,8 +5,8 @@
 use anyhow::{Result, anyhow, bail};
 use serde_json::Value as Json;
 
-use super::Controller;
 use super::request::{ZclReply, ZclRequest};
+use super::{Controller, CoreResult};
 use crate::protocol::zcl;
 
 /// Where a raw frame goes.
@@ -79,14 +79,15 @@ impl RawZcl {
 
 impl Controller {
     /// Sends a raw ZCL frame; a unicast returns the response it waited for.
-    pub async fn send_raw_zcl(&self, raw: &RawZcl) -> Result<Option<ZclReply>> {
+    pub async fn send_raw_zcl(&self, raw: &RawZcl) -> CoreResult<Option<ZclReply>> {
         match raw.destination {
             RawDestination::Endpoint { nwk, endpoint } => {
-                self.zcl_exchange(raw.request(nwk, endpoint)?).await
+                Ok(self.zcl_exchange(raw.request(nwk, endpoint)?).await?)
             }
             RawDestination::Group(group) => {
                 let req = raw.request(0, 0xff)?.wait(false);
-                self.zcl_multicast(group, &req).await.map(|()| None)
+                self.zcl_multicast(group, &req).await?;
+                Ok(None)
             }
         }
     }
