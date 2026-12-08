@@ -84,16 +84,18 @@ them.
 
 ### Step 0: coalesce bridge snapshots
 
-Decided, with rules and evidence, in [architecture.md section 8](architecture.md#decided). Here
-only the PR split:
+**Status: done** (branch `feature/modularity`). Decided, with rules, evidence and the
+implementation, in [architecture.md section 8](architecture.md#decided):
 
-* **0.1** `z2m/bridge/coalesce.rs` (pending set, fixed 100 ms window, `flush()` publishes after
-  releasing the lock) and the biased publisher loop in `Bridge::start`. Events that zigbee2mqtt
-  precedes with `publishDevices()` (join, announce, interview, leave) mark devices, flush, then
-  publish the `bridge/event`. `DevicesChanged` also marks `bridge/definitions`.
-* **0.2** Responses through the loop: `handle_inbound` hands its `bridge/response/*` to the loop.
-  The loop drains queued controller events (`try_recv`) and flushes first. `Running::stop` calls
-  `Bridge::flush()` before `publish_state(false)`.
+* **0.1** `z2m/bridge/coalesce.rs`: the stale set with a fixed 100 ms window, and the biased
+  publisher task. Events that zigbee2mqtt precedes with `publishDevices()` (join, announce,
+  interview, leave) publish the stale snapshots, then the `bridge/event`. `DevicesChanged` marks
+  devices, info and definitions, like `onDevicesChanged`.
+* **0.2** Responses through the task (`publish_response`): it handles the queued controller
+  events and publishes the stale snapshots first. `Running::stop` awaits `Bridge::flush()` before
+  `publish_state(false)`.
+* The end-to-end tests that waited for a snapshot *after* a response now check zigbee2mqtt's
+  order (`request_and` in `tests/websocket_api.rs`).
 
 **Tests:** see architecture.md section 8. **Docs:** api.md gets a note on coalescing.
 **Done when:** an interview gives one `bridge/devices`; `device/options` gives `bridge/devices`

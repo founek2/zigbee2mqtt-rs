@@ -633,8 +633,8 @@ the current design has no place for.
   * the codecs can be tested and fuzzed alone.
 * **`bridge/devices`, `bridge/groups`, `bridge/definitions` and `bridge/info` are coalesced.** A
   change starts a 100 ms window; when it ends, one snapshot of the current state is published.
-  Changes within the window go out together. It can be implemented now, before the restructuring
-  (plan below).
+  Changes within the window go out together. Implemented in `z2m/bridge/coalesce.rs` (step 0 of
+  the migration).
 
   Why it is safe, checked against the sources:
   * **zigbee2mqtt 2.14.3** (`extension/bridge.js`) doesn't debounce. It publishes `bridge/devices`
@@ -666,25 +666,27 @@ the current design has no place for.
   * **Nothing lost at shutdown.** Pending snapshots are published before `bridge/state` goes
     offline.
 
-  Implementation in the current code (`z2m/bridge/`):
-  1. **Pending set** (`z2m/bridge/coalesce.rs`). Which of the four topics are pending, plus the
-     deadline, behind a small mutex on `Bridge`. `flush()` takes the flags under the lock and
-     publishes after releasing it.
-  2. **One publisher loop** in `Bridge::start`. It replaces the plain event loop and `select!`s
-     (biased) over the controller events, the outgoing responses and the deadline.
-     * `DevicesChanged` marks devices and definitions. zigbee2mqtt republishes
-       `bridge/definitions` on every devices change; today it is only published at startup.
+  Implementation (`z2m/bridge/coalesce.rs`):
+  1. **Pending set.** Which of the four topics are stale, plus the end of the window, behind a
+     small mutex on `Bridge`. `publish_stale()` takes them under the lock and publishes after
+     releasing it.
+  2. **One publisher task.** It replaced the plain event loop and `select!`s (biased, the end
+     of the window first) over the end of the window, the outgoing responses and the controller
+     events. The marks follow zigbee2mqtt's bridge extension:
+     * `DevicesChanged` marks devices, info and definitions (`onDevicesChanged`). Before,
+       `bridge/definitions` was only published at startup.
      * `GroupsChanged` marks groups; `ScenesChanged` marks devices and groups; `InfoChanged`
-       marks info.
+       and renames (`onEntityRenamed`) mark info.
      * `DeviceJoined`, `DeviceAnnounced`, `Interview` and `DeviceLeft` (the last one also marks
-       groups and definitions) mark devices, flush, then publish the `bridge/event`.
-  3. **Responses through the loop.** `handle_inbound` sends its `bridge/response/*` to the loop
-     instead of the bus. Before publishing it, the loop drains the controller events already
-     queued (`try_recv`) and flushes. The handler emitted its events before it returned, so they
-     are already queued, and the snapshot goes out before the response, as in zigbee2mqtt. Today
-     it is the other way round: the response is published before the bridge task has handled
-     the handler's `DevicesChanged`.
-  4. **Shutdown.** `Running::stop` calls `Bridge::flush()` before `publish_state(false)`.
+       groups and definitions) mark devices, publish the stale snapshots, then the
+       `bridge/event` (`publish_event`).
+  3. **Responses through the task** (`publish_response`). Before publishing a response, the task
+     handles the controller events already queued (`try_recv`) and publishes the stale
+     snapshots. The handler emitted its events before it returned, so the snapshot goes out
+     before the response, as in zigbee2mqtt. Before, the response came first.
+  4. **Shutdown.** `Running::stop` awaits `Bridge::flush()` before `publish_state(false)`. The
+     flush goes through the task too, so events still queued are included. Without a running
+     task (tests, or after it stopped) the caller publishes.
 
   Tests:
   * paused clock: three `DevicesChanged` within the window give one `bridge/devices`;

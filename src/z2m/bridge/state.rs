@@ -275,41 +275,12 @@ mod tests {
     /// (`messageExpiryInterval`) apply to its JSON state and to its attribute messages.
     #[tokio::test]
     async fn qos_and_retention_of_the_entity() {
-        use crate::adapter::NetworkInfo;
-        use crate::bus::{Bus, Scope};
-        use crate::config::Config;
-        use crate::database::Database;
-        use crate::devices::Registry;
-        use crate::herdsman::Controller;
-        use std::sync::Arc;
+        use crate::bus::Scope;
 
-        let dir = std::env::temp_dir().join(format!("z2m-rs-retention-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
         let yaml = "homeassistant: false\nmqtt:\n  version: 5\nadvanced:\n  output: attribute_and_json\n\
                     devices:\n  '0x01':\n    friendly_name: lamp\n    qos: 1\n    retention: 37\n\
                     groups:\n  '5':\n    friendly_name: room\n    retain: true\n    qos: 2\n    retention: 10\n";
-        std::fs::write(dir.join("configuration.yaml"), yaml).unwrap();
-        std::fs::write(dir.join("database.db"), "").unwrap();
-        let network = NetworkInfo {
-            pan_id: 0x1a62,
-            extended_pan_id: "0xdddddddddddddddd".into(),
-            channel: 11,
-            ieee: "0x00124b0011223344".into(),
-            firmware: "test".into(),
-            coordinator_type: "zStack3x0",
-        };
-        let config = Config::load(&dir.join("configuration.yaml")).unwrap();
-        let db = Database::load(&dir.join("database.db")).unwrap();
-        let registry = Registry::bundled_for_tests();
-        let controller = Arc::new(Controller::new(None, network, registry, config, db, &dir));
-        let ota = crate::services::ota::Ota::spawn(
-            controller.clone(),
-            Default::default(),
-            &dir,
-            controller.subscribe(),
-        );
-        let bus = Arc::new(Bus::new());
-        let bridge = Bridge::new(controller, bus.clone(), ota);
+        let (bridge, bus, dir) = super::super::test_support::test_bridge("retention", yaml);
         let mut rx = bus.subscribe();
 
         let state = |v: Json| v.as_object().unwrap().clone();

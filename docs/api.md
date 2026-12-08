@@ -64,6 +64,13 @@ Unsupported requests get an error response (`Request '<name>' is not supported b
 
 ## Published bridge topics
 
+`bridge/devices`, `bridge/groups`, `bridge/definitions` and `bridge/info` are full, retained snapshots,
+published by zigbee2mqtt on every change. Here changes within 100 ms are published as one snapshot (a fixed
+window from the first change, so a steady stream of changes still publishes every 100 ms). zigbee2mqtt's order
+is kept: the snapshots a change affects are published before the related `bridge/event` (join, announce,
+interview, leave) and before the `bridge/response` of the request that made the change, and the pending ones
+before `bridge/state` goes offline at shutdown.
+
 | Topic                | UI | Status | Notes                                                                                                                       |
 | -------------------- | -- | ------ | --------------------------------------------------------------------------------------------------------------------------- |
 | `bridge/state`       | ✔  | ✅     |                                                                                                                             |

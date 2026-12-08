@@ -282,10 +282,11 @@ impl App {
 }
 
 impl Running {
-    /// Publishes the bridge offline, backs up the coordinator (unless its port is gone) and
-    /// persists the state.
+    /// Publishes the pending bridge snapshots and the bridge offline, backs up the coordinator
+    /// (unless its port is gone) and persists the state.
     async fn stop(self, adapter_alive: bool) {
         tracing::info!("Stopping zigbee2mqtt-rs");
+        self.bridge.flush().await;
         self.bridge.publish_state(false);
         if adapter_alive && self.controller.adapter().is_some() {
             self.controller.write_coordinator_backup().await;

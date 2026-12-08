@@ -1,7 +1,11 @@
 //! Published bridge topics (`bridge/state`, `bridge/info`, `bridge/devices`, ...), device state
-//! messages and `bridge/event`s, driven by the controller's events.
+//! messages and `bridge/event`s, driven by the controller's events. The snapshot topics are
+//! coalesced ([`coalesce`]).
 
+mod coalesce;
 mod state;
+#[cfg(test)]
+mod test_support;
 
 use std::sync::Arc;
 
@@ -15,6 +19,7 @@ use crate::devices::PayloadExt;
 use crate::herdsman::{Controller, ControllerEvent, InterviewStatus};
 use crate::protocol::zcl;
 use crate::services::ota::Ota;
+use coalesce::Snapshots;
 
 /// Emulated zigbee2mqtt version (the frontend uses it to enable features).
 pub const Z2M_VERSION: &str = "2.14.3";
@@ -35,6 +40,10 @@ pub struct Bridge {
     /// `bridge/info` `os.cpus` / `os.memory_mb`
     cpus: String,
     memory_mb: u64,
+    /// Stale snapshot topics ([`coalesce`])
+    pending: parking_lot::Mutex<coalesce::Pending>,
+    /// The publisher task's queue ([`coalesce`]), set when it starts
+    outgoing: std::sync::OnceLock<mpsc::Sender<coalesce::Outgoing>>,
 }
 
 fn device_ref(friendly_name: &str, ieee: &str) -> Json {
@@ -57,6 +66,8 @@ impl Bridge {
             health: parking_lot::Mutex::default(),
             cpus: crate::sysinfo::cpus(),
             memory_mb: crate::sysinfo::total_memory_mb(),
+            pending: parking_lot::Mutex::default(),
+            outgoing: std::sync::OnceLock::new(),
         })
     }
 
@@ -69,18 +80,13 @@ impl Bridge {
     /// requests arriving on `inbound` (MQTT / WebSocket).
     pub fn start(
         self: &Arc<Self>,
-        mut events: mpsc::UnboundedReceiver<ControllerEvent>,
+        events: mpsc::UnboundedReceiver<ControllerEvent>,
         mut inbound: mpsc::Receiver<Inbound>,
     ) {
         self.publish_all();
         self.publish_cached_states();
         self.spawn_health();
-        let this = self.clone();
-        tokio::spawn(async move {
-            while let Some(event) = events.recv().await {
-                this.on_event(event);
-            }
-        });
+        self.spawn_publisher(events);
         let this = self.clone();
         tokio::spawn(async move {
             while let Some(msg) = inbound.recv().await {
@@ -90,33 +96,40 @@ impl Bridge {
         });
     }
 
+    /// The topics follow zigbee2mqtt's bridge extension (`onDevicesChanged`, `onDeviceJoined`,
+    /// ...); the snapshots are coalesced.
     fn on_event(&self, event: ControllerEvent) {
         match event {
-            ControllerEvent::DevicesChanged => self.publish_devices(),
-            ControllerEvent::InfoChanged => self.publish_info(),
+            ControllerEvent::DevicesChanged => {
+                self.mark(Snapshots::DEVICES | Snapshots::INFO | Snapshots::DEFINITIONS);
+            }
+            ControllerEvent::InfoChanged => self.mark(Snapshots::INFO),
             ControllerEvent::StateChanged { ieee, state } => {
                 self.publish_device_state(&ieee, state);
             }
-            ControllerEvent::DeviceJoined { ieee } => self.bus.event(
+            ControllerEvent::DeviceJoined { ieee } => self.publish_event(
+                Snapshots::DEVICES,
                 "device_joined",
                 device_ref(&self.controller.friendly_name(&ieee), &ieee),
             ),
             ControllerEvent::DeviceAnnounced {
                 ieee,
                 joined: false,
-            } => {
-                self.bus.event(
-                    "device_announce",
-                    device_ref(&self.controller.friendly_name(&ieee), &ieee),
-                );
-            }
+            } => self.publish_event(
+                Snapshots::DEVICES,
+                "device_announce",
+                device_ref(&self.controller.friendly_name(&ieee), &ieee),
+            ),
             ControllerEvent::DeviceLeft {
                 ieee,
                 friendly_name,
             } => {
                 self.health.lock().left(&ieee);
-                self.bus
-                    .event("device_leave", device_ref(&friendly_name, &ieee));
+                self.publish_event(
+                    Snapshots::GROUPS | Snapshots::DEVICES | Snapshots::DEFINITIONS,
+                    "device_leave",
+                    device_ref(&friendly_name, &ieee),
+                );
             }
             ControllerEvent::DeviceSeen { ieee } => {
                 self.health.lock().message(&ieee);
@@ -125,24 +138,24 @@ impl Bridge {
             ControllerEvent::DeviceRemoved { friendly_name, .. } => {
                 self.bus.publish(&friendly_name, String::new(), true);
             }
+            // zigbee2mqtt bridge `onEntityRenamed` republishes `bridge/info`
             ControllerEvent::DeviceRenamed { from, .. } => {
                 self.bus.publish(&from, String::new(), true);
+                self.mark(Snapshots::INFO);
             }
             ControllerEvent::Interview { ieee, status } => self.publish_interview(&ieee, status),
-            ControllerEvent::GroupsChanged => self.publish_groups(),
-            // zigbee2mqtt bridge `onScenesChanged`
-            ControllerEvent::ScenesChanged(_) => {
-                self.publish_devices();
-                self.publish_groups();
-            }
+            ControllerEvent::GroupsChanged => self.mark(Snapshots::GROUPS),
+            ControllerEvent::ScenesChanged(_) => self.mark(Snapshots::DEVICES | Snapshots::GROUPS),
             ControllerEvent::GroupStateChanged { id, state } => {
                 self.publish_group_state(id, state);
             }
-            ControllerEvent::GroupRemoved { friendly_name, .. }
-            | ControllerEvent::GroupRenamed {
-                from: friendly_name,
-                ..
-            } => self.bus.publish(&friendly_name, String::new(), true),
+            ControllerEvent::GroupRemoved { friendly_name, .. } => {
+                self.bus.publish(&friendly_name, String::new(), true);
+            }
+            ControllerEvent::GroupRenamed { from, .. } => {
+                self.bus.publish(&from, String::new(), true);
+                self.mark(Snapshots::INFO);
+            }
             // the app stops on it
             ControllerEvent::DeviceAnnounced { .. }
             | ControllerEvent::OtaCommand { .. }
@@ -163,7 +176,7 @@ impl Bridge {
             data["supported"] = json!(definition.as_ref().is_some_and(|d| d.is_supported()));
             data["definition"] = definition.map_or(Json::Null, |def| def.payload(dev.as_ref()));
         }
-        self.bus.event("device_interview", data);
+        self.publish_event(Snapshots::DEVICES, "device_interview", data);
     }
 
     pub fn publish_state(&self, online: bool) {
@@ -174,7 +187,7 @@ impl Bridge {
         );
     }
 
-    pub fn publish_info(&self) {
+    fn publish_info(&self) {
         let network = self.controller.network();
         let mut payload = self.controller.read(|v| {
             json!({
@@ -326,7 +339,7 @@ impl Bridge {
         entry
     }
 
-    pub fn publish_devices(&self) {
+    fn publish_devices(&self) {
         self.bus
             .publish("bridge/devices", self.devices_json().to_string(), true);
     }
@@ -354,14 +367,14 @@ impl Bridge {
         )
     }
 
-    pub fn publish_groups(&self) {
+    fn publish_groups(&self) {
         self.bus
             .publish("bridge/groups", self.groups_json().to_string(), true);
     }
 
     /// herdsman's cluster table, the custom clusters of the devices (by IEEE address) and the
     /// action names, as zigbee2mqtt publishes them.
-    pub fn publish_definitions(&self) {
+    fn publish_definitions(&self) {
         let mut custom = Map::new();
         for d in self.controller.devices() {
             let Some(def) = self.controller.definition_for(&d) else {
@@ -398,17 +411,15 @@ impl Bridge {
             .publish("bridge/definitions", definitions_payload(&custom), true);
     }
 
-    pub fn publish_extensions(&self) {
+    fn publish_extensions(&self) {
         self.bus.publish("bridge/extensions", "[]".into(), true);
         self.bus.publish("bridge/converters", "[]".into(), true);
     }
 
-    pub fn publish_all(&self) {
+    fn publish_all(&self) {
         self.publish_state(true);
-        self.publish_info();
-        self.publish_devices();
-        self.publish_groups();
-        self.publish_definitions();
+        self.mark(Snapshots::ALL);
+        self.publish_stale();
         self.publish_extensions();
     }
 }

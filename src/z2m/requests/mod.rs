@@ -85,11 +85,12 @@ impl Bridge {
             if let Err(e) = &result {
                 tracing::error!("Request 'bridge/request/{name}' failed with error: '{e:#}'");
             }
-            self.bus.publish(
-                &format!("bridge/response/{name}"),
+            // after the snapshots the request changed, like zigbee2mqtt
+            self.publish_response(
+                format!("bridge/response/{name}"),
                 response(&msg.payload, result).to_string(),
-                false,
-            );
+            )
+            .await;
             return;
         }
         if let Some((name, verb, attr)) = parse_device_topic(&msg.topic) {

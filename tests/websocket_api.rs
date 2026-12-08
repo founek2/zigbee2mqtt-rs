@@ -349,11 +349,34 @@ async fn availability_like_zigbee2mqtt() {
 const UNKNOWN_LIGHT: &str = r#"{"id":4,"type":"Router","ieeeAddr":"0x00124b0033333333","nwkAddr":13107,"manufId":4660,"manufName":"Acme","powerSource":"Mains (single phase)","modelId":"ACME-LIGHT","epList":[1],"endpoints":{"1":{"profId":260,"epId":1,"devId":258,"inClusterList":[0,3,6,8,768],"outClusterList":[],"clusters":{"lightingColorCtrl":{"attributes":{"colorCapabilities":16,"colorTempPhysicalMin":153,"colorTempPhysicalMax":454}}},"binds":[],"configuredReportings":[],"meta":{}}},"interviewCompleted":true,"interviewState":"SUCCESSFUL","meta":{"configured":1},"lastSeen":1700000000000}"#;
 
 async fn request(ws: &mut Ws, name: &str, payload: Json) -> Json {
+    request_and(ws, name, payload, &[]).await.0
+}
+
+/// Sends a request and collects the messages up to its response. Like zigbee2mqtt, the
+/// snapshots the request changed (`snapshots`, e.g. `bridge/devices`) are published before the
+/// response; the last payload of each topic seen is returned with the response.
+async fn request_and(
+    ws: &mut Ws,
+    name: &str,
+    payload: Json,
+    snapshots: &[&str],
+) -> (Json, HashMap<String, Json>) {
     let msg = json!({"topic": format!("bridge/request/{name}"), "payload": payload});
     ws.send(Message::Text(msg.to_string().into()))
         .await
         .unwrap();
-    wait_for(ws, &format!("bridge/response/{name}")).await
+    let response = format!("bridge/response/{name}");
+    let mut seen = HashMap::new();
+    while let Some((topic, payload)) = next(ws).await {
+        if topic == response {
+            for s in snapshots {
+                assert!(seen.contains_key(*s), "{s} not published before {response}");
+            }
+            return (payload, seen);
+        }
+        seen.insert(topic, payload);
+    }
+    panic!("no {response}, got {:?}", seen.keys());
 }
 
 #[tokio::test]
@@ -476,38 +499,40 @@ async fn options_health_networkmap_and_bindings() {
     assert_eq!(initial["bridge/info"]["restart_required"], false);
 
     // options: the log level applies immediately, other settings need a restart
-    let r = request(
+    let (r, got) = request_and(
         &mut ws,
         "options",
         json!({"options": {"advanced": {"log_level": "debug"}}, "transaction": "t1"}),
+        &["bridge/info"],
     )
     .await;
     assert_eq!(
         r,
         json!({"data": {"restart_required": false}, "status": "ok", "transaction": "t1"})
     );
-    let info = wait_for(&mut ws, "bridge/info").await;
+    let info = &got["bridge/info"];
     assert_eq!(info["config"]["advanced"]["log_level"], "debug");
     assert_eq!(info["restart_required"], false);
     // settings zigbee2mqtt applies without a restart (no `requiresRestart` in its schema)
-    let r = request(
+    let (r, _) = request_and(
         &mut ws,
         "options",
         json!({"options": {"advanced": {"output": "attribute_and_json", "elapsed": true},
                            "mqtt": {"include_device_information": true},
                            "device_options": {"qos": 1}}}),
+        &["bridge/info"],
     )
     .await;
     assert_eq!(r["data"], json!({"restart_required": false}));
-    wait_for(&mut ws, "bridge/info").await;
-    let r = request(
+    let (r, got) = request_and(
         &mut ws,
         "options",
         json!({"options": {"health": {"interval": 5}}}),
+        &["bridge/info"],
     )
     .await;
     assert_eq!(r["data"], json!({"restart_required": true}));
-    let info = wait_for(&mut ws, "bridge/info").await;
+    let info = &got["bridge/info"];
     assert_eq!(
         (
             &info["restart_required"],
@@ -520,6 +545,22 @@ async fn options_health_networkmap_and_bindings() {
         yaml.contains("log_level: debug") && yaml.contains("interval: 5"),
         "{yaml}"
     );
+    // like zigbee2mqtt, the changed device list is published before the response
+    let (r, got) = request_and(
+        &mut ws,
+        "device/options",
+        json!({"id": "plug", "options": {"description": "Kitchen plug"}}),
+        &["bridge/devices"],
+    )
+    .await;
+    assert_eq!(r["status"], "ok", "{r}");
+    let plug = got["bridge/devices"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|d| d["friendly_name"] == "plug")
+        .unwrap();
+    assert_eq!(plug["description"], "Kitchen plug");
     let r = request(
         &mut ws,
         "options",
@@ -674,18 +715,18 @@ async fn groups_like_zigbee2mqtt() {
     );
     assert_eq!(plug["endpoints"]["21"]["scenes"], json!([]));
 
-    let r = request(
+    let (r, got) = request_and(
         &mut ws,
         "group/add",
         json!({"friendly_name": "kitchen", "transaction": 1}),
+        &["bridge/groups"],
     )
     .await;
     assert_eq!(
         r,
         json!({"data": {"friendly_name": "kitchen", "id": 1}, "status": "ok", "transaction": 1})
     );
-    let groups = wait_for(&mut ws, "bridge/groups").await;
-    assert_eq!(groups.as_array().unwrap().len(), 2);
+    assert_eq!(got["bridge/groups"].as_array().unwrap().len(), 2);
     let r = request(&mut ws, "group/add", json!("kitchen")).await;
     assert_eq!(r["error"], "friendly_name 'kitchen' is already in use");
     let r = request(&mut ws, "group/add", json!({"friendly_name": "plug"})).await;
@@ -766,16 +807,16 @@ async fn groups_like_zigbee2mqtt() {
     // removing a group with members asks them to leave first, `force` skips that
     let r = request(&mut ws, "group/remove", json!({"id": "living"})).await;
     assert_eq!(r["status"], "error");
-    let r = request(
+    let (r, got) = request_and(
         &mut ws,
         "group/remove",
         json!({"id": "living", "force": true}),
+        &["bridge/groups"],
     )
     .await;
     assert_eq!(r["data"], json!({"id": "living", "force": true}));
-    let groups = wait_for(&mut ws, "bridge/groups").await;
     assert_eq!(
-        groups,
+        got["bridge/groups"],
         json!([{"id": 1, "friendly_name": "cooking", "scenes": [], "members": []}])
     );
 
@@ -817,23 +858,28 @@ async fn install_code_permit_join_and_blocklist() {
         json!({"data": {}, "status": "error", "error": "Device 'nope' does not exist", "transaction": 1})
     );
 
-    let r = request(
+    let (r, got) = request_and(
         &mut ws,
         "device/remove",
         json!({"id": "door", "block": true, "force": true}),
+        &["bridge/info", "bridge/devices"],
     )
     .await;
     assert_eq!(
         r,
         json!({"data": {"id": "door", "block": true, "force": true, "keep_config": false, "clear_cache": false}, "status": "ok"})
     );
-    let info = loop {
-        let info = wait_for(&mut ws, "bridge/info").await;
-        if info["config"]["blocklist"] != Json::Null {
-            break info;
-        }
-    };
-    assert_eq!(info["config"]["blocklist"], json!(["0x00124b0022222222"]));
+    assert_eq!(
+        got["bridge/info"]["config"]["blocklist"],
+        json!(["0x00124b0022222222"])
+    );
+    assert!(
+        !got["bridge/devices"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|d| d["friendly_name"] == "door")
+    );
     let yaml = std::fs::read_to_string(dir.join("configuration.yaml")).unwrap();
     assert!(yaml.contains("blocklist:"), "{yaml}");
     assert!(!yaml.contains("friendly_name: door"), "{yaml}");
