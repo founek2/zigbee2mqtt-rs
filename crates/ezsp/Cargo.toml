@@ -12,13 +12,13 @@ autoexamples = false
 autotests = false
 autobenches = false
 description = "A Rust implementation of Silicon Labs EZSP for Ember NCP devices"
-homepage = "https://github.com/deatherving/rsezsp"
-documentation = "https://docs.rs/rsezsp"
+homepage = "https://github.com/founek2/zigbee2mqtt-rs"
+documentation = "https://docs.rs/zigbee2mqtt-rs-ezsp"
 readme = "README.md"
 keywords = ["zigbee", "ezsp", "ember", "silabs", "ash"]
 categories = ["embedded", "network-programming", "hardware-support"]
 license = "MIT"
-repository = "https://github.com/deatherving/rsezsp"
+repository = "https://github.com/founek2/zigbee2mqtt-rs"
 
 [package.metadata.docs.rs]
 all-features = true

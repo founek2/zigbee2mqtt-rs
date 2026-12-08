@@ -1,10 +1,13 @@
 # rsezsp
 
-[![CI](https://github.com/deatherving/rsezsp/actions/workflows/ci.yml/badge.svg)](https://github.com/deatherving/rsezsp/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Rust 1.90+](https://img.shields.io/badge/rust-1.90%2B-orange.svg)](https://www.rust-lang.org)
 
 **rsezsp is a hardware-driven Rust implementation of Silicon Labs EZSP for Ember NCP devices.**
+
+Published as `zigbee2mqtt-rs-ezsp`: a patched fork of
+[rsezsp](https://github.com/deatherving/rsezsp) by Li Zhou, maintained in the
+[zigbee2mqtt-rs](https://github.com/founek2/zigbee2mqtt-rs) workspace (`crates/ezsp/`).
 
 The project intentionally implements EZSP incrementally. Command coverage is
 based on real hardware and application requirements rather than protocol
@@ -415,7 +418,7 @@ open tasks, marked by whether they need hardware.
 
 The single most useful thing anyone can do right now needs no Rust at all: run
 the `startup` example against your dongle and
-[report what happened](https://github.com/deatherving/rsezsp/issues/new?template=hardware_report.yml).
+[report what happened](https://github.com/founek2/zigbee2mqtt-rs/issues/new).
 Exactly one dongle and one firmware build have ever been tested, so every
 compatibility claim here rests on a single data point. "Everything worked" is a
 real result and genuinely helps.

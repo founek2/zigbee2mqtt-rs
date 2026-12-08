@@ -40,7 +40,7 @@ back.
 Please include the bytes. A minimised input that triggers the behaviour is
 worth more than a description of it, and becomes a permanent regression test.
 
-[private vulnerability reporting]: https://github.com/deatherving/rsezsp/security/advisories/new
+[private vulnerability reporting]: https://github.com/founek2/zigbee2mqtt-rs/security/advisories/new
 
 ## What to expect
 
