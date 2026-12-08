@@ -2207,7 +2207,7 @@ dependencies = [
 
 [[package]]
 name = "zigbee2mqtt-rs"
-version = "0.7.10"
+version = "0.7.11"
 dependencies = [
  "aes",
  "anyhow",

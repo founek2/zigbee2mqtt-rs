@@ -3,7 +3,7 @@ members = [".", "crates/*"]
 
 [package]
 name = "zigbee2mqtt-rs"
-version = "0.7.10"
+version = "0.7.11"
 edition = "2024"
 default-run = "zigbee2mqtt-rs"
 build = "build/main.rs"
