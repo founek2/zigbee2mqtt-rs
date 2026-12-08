@@ -31,9 +31,9 @@ pub enum Scope {
     /// under `base_topic`, to MQTT and the frontend
     All,
     /// under `base_topic`, MQTT only (zigbee2mqtt's `output: attribute` topics, which its
-    /// frontend never receives); not cached
+    /// frontend never receives)
     Mqtt,
-    /// `topic` as is, not under `base_topic` (Home Assistant discovery, ...): MQTT only, not cached
+    /// `topic` as is, not under `base_topic` (Home Assistant discovery, ...): MQTT only
     External,
     /// to the frontend only (the JSON entity state when `advanced.output` is `attribute`); not
     /// cached
@@ -68,8 +68,10 @@ pub struct Inbound {
 }
 
 pub struct Bus {
-    /// topic -> the last retained message
-    retained: Mutex<IndexMap<String, Published>>,
+    /// (external, topic) -> the last retained message, republished to MQTT after a reconnect
+    /// (zigbee2mqtt `retainedMessages`: every retained publish, attribute and external topics
+    /// included)
+    retained: Mutex<IndexMap<(bool, String), Published>>,
     tx: broadcast::Sender<Published>,
     /// active subscriptions to topics outside `base_topic`
     external_filters: Mutex<BTreeSet<String>>,
@@ -157,8 +159,8 @@ impl Bus {
         self.send(topic, payload, d.retain, d.qos, d.expiry, Scope::All);
     }
 
-    /// Like [`Self::publish_state`] under `base_topic` to MQTT only (not to the frontend),
-    /// never cached (zigbee2mqtt's `output: attribute` topics).
+    /// Like [`Self::publish_state`] under `base_topic` to MQTT only (not to the frontend)
+    /// (zigbee2mqtt's `output: attribute` topics).
     pub fn publish_mqtt(&self, topic: &str, payload: String, d: Delivery) {
         self.send(topic, payload, d.retain, d.qos, d.expiry, Scope::Mqtt);
     }
@@ -168,13 +170,13 @@ impl Bus {
         self.send(topic, payload, false, 0, None, Scope::Frontend);
     }
 
-    /// Publishes to `topic` as is (not under `base_topic`): MQTT only, never cached.
+    /// Publishes to `topic` as is (not under `base_topic`): MQTT only.
     pub fn publish_external(&self, topic: &str, payload: String, retain: bool, qos: u8) {
         self.send(topic, payload, retain, qos, None, Scope::External);
     }
 
-    /// Sends a message to the transports; retained messages to everyone are cached (an empty
-    /// payload clears the topic).
+    /// Sends a message to the transports; retained messages are cached for MQTT reconnects (an
+    /// empty payload clears the topic).
     fn send(
         &self,
         topic: &str,
@@ -192,12 +194,13 @@ impl Bus {
             expiry,
             scope,
         };
-        if retain && scope == Scope::All {
+        if retain && scope != Scope::Frontend {
             let mut r = self.retained.lock();
+            let key = (p.is_external(), p.topic.clone());
             if p.payload.is_empty() {
-                r.shift_remove(topic);
+                r.shift_remove(&key);
             } else {
-                r.insert(topic.to_string(), p.clone());
+                r.insert(key, p.clone());
             }
         }
         let _ = self.tx.send(p);
@@ -250,11 +253,13 @@ impl Bus {
         self.external_tx.subscribe()
     }
 
+    /// The retained messages under `base_topic` that the frontend gets too (`topic, payload`).
     pub fn retained(&self) -> Vec<(String, String)> {
         self.retained
             .lock()
-            .iter()
-            .map(|(k, p)| (k.clone(), p.payload.clone()))
+            .values()
+            .filter(|p| p.scope == Scope::All)
+            .map(|p| (p.topic.clone(), p.payload.clone()))
             .collect()
     }
 
@@ -332,14 +337,55 @@ mod tests {
         ));
     }
 
+    /// zigbee2mqtt `retainedMessages` hold every retained publish: external (Home Assistant
+    /// discovery) and attribute topics are republished after a reconnect too, but the frontend
+    /// only gets the topics under `base_topic` it receives live.
     #[test]
-    fn external_messages_are_not_retained() {
+    fn external_and_attribute_messages_are_retained_for_mqtt() {
         let bus = Bus::new();
         let mut rx = bus.subscribe();
         bus.publish_external("homeassistant/sensor/x/config", "{}".into(), true, 1);
         let p = rx.try_recv().unwrap();
         assert!(p.is_external() && p.retain && p.qos == 1);
-        assert!(bus.retained().is_empty());
+        let d = Delivery {
+            retain: true,
+            ..Default::default()
+        };
+        bus.publish_mqtt("lamp/state", "ON".into(), d);
+        // an external topic and one under `base_topic` with the same name are kept apart
+        bus.publish("homeassistant/sensor/x/config", "base".into(), true);
+        assert_eq!(
+            bus.retained(),
+            vec![(
+                "homeassistant/sensor/x/config".to_string(),
+                "base".to_string()
+            )]
+        );
+        let mqtt: Vec<_> = (bus.retained_messages().into_iter())
+            .map(|p| (p.scope, p.topic, p.payload))
+            .collect();
+        assert_eq!(
+            mqtt,
+            [
+                (
+                    Scope::External,
+                    "homeassistant/sensor/x/config".to_string(),
+                    "{}".to_string()
+                ),
+                (Scope::Mqtt, "lamp/state".to_string(), "ON".to_string()),
+                (
+                    Scope::All,
+                    "homeassistant/sensor/x/config".to_string(),
+                    "base".to_string()
+                ),
+            ]
+        );
+        bus.publish_external("homeassistant/sensor/x/config", String::new(), true, 1);
+        assert_eq!(
+            bus.retained_messages().len(),
+            2,
+            "an empty payload clears it"
+        );
     }
 
     #[test]

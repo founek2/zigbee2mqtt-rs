@@ -360,12 +360,40 @@ impl Config {
         if changed.is_empty() {
             return Ok(changed);
         }
+        // a variable would win over the new value as soon as the settings are derived again
+        if let Some(message) = self.env_overridden(&changed).map(|(path, var)| {
+            format!(
+                "Setting '{path}' is set by the environment variable {var}, it can't be changed"
+            )
+        }) {
+            self.raw = before;
+            bail!(message);
+        }
         if let Err(e) = self.changed() {
             self.raw = before;
             (self.settings, self.applied) = settings_of(&self.raw, &self.path, &self.env)?;
             return Err(e.context("invalid options"));
         }
         Ok(changed)
+    }
+}
+
+impl Config {
+    /// The first of the `changed` settings (dotted paths) that a `ZIGBEE2MQTT_CONFIG_*` variable
+    /// sets, or that contains one (`mqtt` removed while `mqtt.server` comes from a variable),
+    /// with the variable's name.
+    fn env_overridden<'a>(&'a self, changed: &'a [String]) -> Option<(&'a str, &'a str)> {
+        let overlaps = |a: &str, b: &str| {
+            a == b
+                || a.strip_prefix(b).is_some_and(|r| r.starts_with('.'))
+                || b.strip_prefix(a).is_some_and(|r| r.starts_with('.'))
+        };
+        changed.iter().find_map(|path| {
+            self.applied
+                .iter()
+                .find(|a| overlaps(path, &a.path.join(".")))
+                .map(|a| (path.as_str(), a.var.as_str()))
+        })
     }
 }
 

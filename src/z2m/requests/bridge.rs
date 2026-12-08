@@ -10,8 +10,20 @@ use super::unsupported;
 use crate::z2m::Bridge;
 use crate::z2m::networkmap::MapType;
 
-/// Settings `bridge/request/options` applies without a restart (read where they are used).
-const LIVE_SETTINGS: &[&str] = &["advanced.log_level", "advanced.last_seen"];
+/// Settings `bridge/request/options` applies without a restart (read where they are used): those
+/// zigbee2mqtt's settings schema doesn't mark `requiresRestart` and that are read live here too.
+/// A section stands for all its settings.
+const LIVE_SETTINGS: &[&str] = &[
+    "advanced.log_level",
+    "advanced.last_seen",
+    "advanced.output",
+    "advanced.cache_state",
+    "advanced.cache_state_persistent",
+    "advanced.cache_state_send_on_startup",
+    "advanced.elapsed",
+    "mqtt.include_device_information",
+    "device_options",
+];
 
 #[derive(Deserialize)]
 struct PermitJoin {

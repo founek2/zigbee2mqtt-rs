@@ -216,7 +216,7 @@ fn environment_variables_are_not_written() {
         &[("ZIGBEE2MQTT_CONFIG_MQTT_SERVER", "mqtt://b")],
     );
     assert_eq!(c.settings.mqtt.server, "mqtt://b");
-    let options = json!({"advanced": {"log_level": "debug"}, "mqtt": {"server": "mqtt://c"}});
+    let options = json!({"advanced": {"log_level": "debug"}});
     c.apply_options(options.as_object().unwrap()).unwrap();
     assert_eq!(
         c.settings.mqtt.server, "mqtt://b",
@@ -225,7 +225,7 @@ fn environment_variables_are_not_written() {
     assert_eq!(c.settings.advanced.log_level, "debug");
     c.write_now().unwrap();
     let written = std::fs::read_to_string(&c.path).unwrap();
-    assert!(written.contains("mqtt://c"), "{written}");
+    assert!(written.contains("mqtt://a"), "{written}");
     assert!(!written.contains("mqtt://b"), "{written}");
     // bridge/info shows the values in effect, secrets still removed
     let c = config_env(
@@ -398,4 +398,40 @@ fn delivery_of_entity_states() {
     assert_eq!(d("0x02"), expected(false, 1, Some(60)));
     assert_eq!(d("0x03"), expected(false, 0, None));
     assert_eq!(c.group(5).delivery(), Delivery::default());
+}
+
+/// `bridge/request/options` can't change a setting a `ZIGBEE2MQTT_CONFIG_*` variable sets (the
+/// variable would win as soon as the settings are derived again): an error, nothing changed.
+#[test]
+fn options_set_by_environment_variables_are_rejected() {
+    let mut c = config_env(
+        "options",
+        "mqtt:\n  base_topic: z2m\nadvanced:\n  log_level: info\n",
+        &[("ZIGBEE2MQTT_CONFIG_MQTT_BASE_TOPIC", "from_env")],
+    );
+    for (options, path) in [
+        (json!({"mqtt": {"base_topic": "other"}}), "mqtt.base_topic"),
+        (json!({"mqtt": null}), "mqtt"),
+        (
+            json!({"mqtt": {"base_topic": "other"}, "advanced": {"log_level": "debug"}}),
+            "mqtt.base_topic",
+        ),
+    ] {
+        let err = c.apply_options(options.as_object().unwrap()).unwrap_err();
+        assert_eq!(
+            err.to_string(),
+            format!(
+                "Setting '{path}' is set by the environment variable \
+                 ZIGBEE2MQTT_CONFIG_MQTT_BASE_TOPIC, it can't be changed"
+            )
+        );
+        assert_eq!(c.settings.advanced.log_level, "info", "nothing changed");
+        assert!(!c.dirty);
+    }
+    assert_eq!(c.settings.mqtt.base_topic, "from_env");
+    // other settings still change
+    let changed = c
+        .apply_options(json!({"mqtt": {"keepalive": 30}}).as_object().unwrap())
+        .unwrap();
+    assert_eq!(changed, ["mqtt.keepalive"]);
 }

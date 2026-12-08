@@ -10,7 +10,7 @@ use crate::devices::Extend;
 use crate::devices::action::Action;
 use crate::devices::exposes::{self, Expose};
 use crate::devices::{
-    DynamicExposes, EndpointNames, FromZigbee, Payload, Poll, Responder, ToZigbee,
+    DynamicExposes, EndpointNames, FromZigbee, Payload, Poll, Responder, ToZigbee, ZclMessage,
 };
 use crate::protocol::zcl::CustomCluster;
 use crate::types::DeviceType;
@@ -207,6 +207,15 @@ pub struct OtaExtraMetas {
 }
 
 impl DefinitionBody {
+    /// The `fromZigbee` converters of `msg`: its cluster and message type.
+    pub fn converters_of<'a>(
+        &'a self,
+        msg: &'a ZclMessage,
+    ) -> impl Iterator<Item = &'a FromZigbee> + 'a {
+        (self.from_zigbee.iter())
+            .filter(|f| f.cluster == msg.cluster && f.types.contains(&msg.msg_type))
+    }
+
     /// Port of herdsman-converters' `processExtensions` + `prepareDefinition` (`has_extend`:
     /// the definition has an `extend` list, the condition of `processExtensions`).
     pub(super) fn finalize(mut self, extends: Vec<Extend>, has_extend: bool) -> Self {

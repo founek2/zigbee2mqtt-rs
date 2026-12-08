@@ -141,12 +141,14 @@ fn published(events: &mut tokio::sync::mpsc::UnboundedReceiver<ControllerEvent>)
         .collect()
 }
 
-/// zigbee2mqtt receive.ts: `elapsed` is the time since the device's previous message.
+/// zigbee2mqtt receive.ts: `elapsed` is the time since the device's previous message that it
+/// published. The genBasic heartbeat converts to nothing, so it counts only with `last_seen`
+/// (zigbee2mqtt `publish({})`).
 #[tokio::test]
 async fn elapsed_since_the_previous_message() {
     let c = controller_with(
         "elapsed",
-        "homeassistant: false\nadvanced:\n  elapsed: true\n",
+        "homeassistant: false\nadvanced:\n  elapsed: true\n  last_seen: epoch\n",
     );
     let mut events = c.subscribe();
     c.process_message(IEEE, heartbeat(216));
@@ -156,6 +158,24 @@ async fn elapsed_since_the_previous_message() {
     assert!(states[1]["elapsed"].as_i64().is_some_and(|ms| ms >= 0));
     // never cached (zigbee2mqtt `CACHE_IGNORE_PROPERTIES`)
     assert!(!c.state(IEEE).contains_key("elapsed"));
+}
+
+/// Without `last_seen` zigbee2mqtt publishes nothing for a message that converts to nothing, so
+/// it gets no `elapsed` and isn't the "previous message" of the next one.
+#[tokio::test]
+async fn no_elapsed_for_unpublished_messages() {
+    let c = controller_with(
+        "elapsed-unpublished",
+        "homeassistant: false\nadvanced:\n  elapsed: true\n",
+    );
+    let mut events = c.subscribe();
+    c.process_message(IEEE, heartbeat(216));
+    c.process_message(IEEE, heartbeat(216));
+    let states = published(&mut events);
+    assert!(
+        states.iter().all(|s| !s.contains_key("elapsed")),
+        "{states:?}"
+    );
 }
 
 /// zigbee2mqtt `publishEntityState`: without `cache_state` the message is the update alone, the

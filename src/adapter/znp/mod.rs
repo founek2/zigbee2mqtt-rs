@@ -270,6 +270,15 @@ impl Adapter for ZnpAdapter {
         &self.info
     }
 
+    /// zigbee-herdsman `ZStackAdapter`: 16 on Z-Stack 3.x.0, 2 on older versions.
+    fn default_concurrent(&self) -> u8 {
+        if self.product == product::ZSTACK_3X0 {
+            16
+        } else {
+            2
+        }
+    }
+
     fn start_result(&self) -> StartResult {
         self.start_result
     }

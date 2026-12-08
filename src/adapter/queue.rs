@@ -1,5 +1,6 @@
 //! `advanced.adapter_concurrent`: at most that many frames handed to the coordinator at once
-//! (zigbee-herdsman's adapter `Queue(concurrent)`), for every adapter family.
+//! (zigbee-herdsman's adapter `Queue(concurrent)`), for every adapter family; without the
+//! setting, the family's default.
 
 use anyhow::{Context, Result};
 use tokio::sync::Semaphore;
@@ -14,9 +15,12 @@ pub(super) struct Queued {
 }
 
 impl Queued {
-    pub(super) fn new(inner: Box<dyn Adapter>, concurrent: u8) -> Self {
-        // herdsman: `concurrent || 16`, a queue of 0 would never run anything
-        let concurrent = if concurrent == 0 { 16 } else { concurrent };
+    /// herdsman: `concurrent || <default>`, a queue of 0 would never run anything.
+    pub(super) fn new(inner: Box<dyn Adapter>, concurrent: Option<u8>) -> Self {
+        let concurrent = concurrent
+            .filter(|c| *c != 0)
+            .unwrap_or_else(|| inner.default_concurrent());
+        tracing::debug!("Adapter concurrent: {concurrent}");
         Self {
             inner,
             permits: Semaphore::new(usize::from(concurrent)),
@@ -81,6 +85,10 @@ impl Adapter for Queued {
         Box::pin(self.queued(self.inner.backup()))
     }
 
+    fn default_concurrent(&self) -> u8 {
+        self.inner.default_concurrent()
+    }
+
     fn set_transmit_power(&self, dbm: i8) -> BoxFuture<'_, Result<()>> {
         self.inner.set_transmit_power(dbm)
     }
@@ -99,6 +107,8 @@ mod tests {
         info: NetworkInfo,
         in_flight: Arc<AtomicUsize>,
         max: Arc<AtomicUsize>,
+        /// the family's default concurrency
+        default: u8,
     }
 
     impl Adapter for Slow {
@@ -134,10 +144,14 @@ mod tests {
         fn backup(&self) -> BoxFuture<'_, Result<CoordinatorBackup>> {
             Box::pin(async { anyhow::bail!("no backup") })
         }
+        fn default_concurrent(&self) -> u8 {
+            self.default
+        }
     }
 
-    #[tokio::test(start_paused = true)]
-    async fn at_most_concurrent_sends() {
+    /// The most sends in flight at once when 10 are started with `concurrent` on an adapter
+    /// whose default is 3.
+    async fn max_in_flight(concurrent: Option<u8>) -> usize {
         let max = Arc::new(AtomicUsize::new(0));
         let slow = Slow {
             info: NetworkInfo {
@@ -150,12 +164,22 @@ mod tests {
             },
             in_flight: Arc::default(),
             max: max.clone(),
+            default: 3,
         };
-        let queued = Queued::new(Box::new(slow), 2);
-        let sends = (0..6).map(|_| queued.send_unicast(1, 0x0104, 6, 1, 1, &[]));
+        let queued = Queued::new(Box::new(slow), concurrent);
+        let sends = (0..10).map(|_| queued.send_unicast(1, 0x0104, 6, 1, 1, &[]));
         for r in futures::future::join_all(sends).await {
             r.unwrap();
         }
-        assert_eq!(max.load(Ordering::SeqCst), 2);
+        max.load(Ordering::SeqCst)
+    }
+
+    /// herdsman `new Queue(concurrent || <default>)`: the setting, else (also for 0) the
+    /// adapter family's default.
+    #[tokio::test(start_paused = true)]
+    async fn at_most_concurrent_sends() {
+        assert_eq!(max_in_flight(Some(2)).await, 2);
+        assert_eq!(max_in_flight(None).await, 3);
+        assert_eq!(max_in_flight(Some(0)).await, 3);
     }
 }

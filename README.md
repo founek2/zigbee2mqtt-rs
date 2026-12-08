@@ -34,7 +34,8 @@ Just replace docker image `koenkk/zigbee2mqtt` with `docker-registry.iotdomu.cz/
 - `ZIGBEE2MQTT_CONFIG_*` environment variables override settings with zigbee2mqtt's names
   (`ZIGBEE2MQTT_CONFIG_SERIAL_PORT`, `ZIGBEE2MQTT_CONFIG_MQTT_BASE_TOPIC`, ...). Unlike zigbee2mqtt they are never
   written to configuration.yaml (removing a variable brings back the file's value), an invalid number is an error
-  instead of `NaN`, and only settings zigbee2mqtt-rs uses can be set (others are logged and ignored)
+  instead of `NaN`, and only settings zigbee2mqtt-rs uses can be set (others are logged and ignored). A setting a
+  variable sets can't be changed through `bridge/request/options` (the frontend gets an error naming the variable)
 - database.db - supports subset of the features
 - Settings in effect are reported in `bridge/info` (env overrides included); settings that are not implemented are
   reported with the value zigbee2mqtt-rs actually uses (e.g. `advanced.log_output: ["console"]`)
@@ -343,7 +344,7 @@ device(#{
   `server_name` changes the name the certificate is verified against, not the SNI (always the host).
 * `advanced`: `cache_state`, `cache_state_persistent`, `cache_state_send_on_startup`, `elapsed`, `output` (`json`,
   `attribute`, `attribute_and_json`), `transmit_power`, `adapter_concurrent` (limits frames handed to the coordinator,
-  herdsman limits whole requests) are supported. `adapter_delay` is not (herdsman's EmberZNet and Z-Stack adapters
+  herdsman limits whole requests; without it herdsman's defaults: 16, 2 on Z-Stack older than 3.x.0) are supported. `adapter_delay` is not (herdsman's EmberZNet and Z-Stack adapters
   ignore it). Not implemented: logging options (`log_*`, `timestamp_format`), `serial.disable_led`,
   `enable_external_js` (reported only).
 * MQTT / WebSocket API coverage (requests, `bridge/*` topics, groups, ...): [docs/api.md](docs/api.md).

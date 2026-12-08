@@ -297,17 +297,31 @@ impl Controller {
             msg.data,
             payload
         );
-        if let Some(elapsed) = self.elapsed(ieee) {
+        if let Some(elapsed) = self.elapsed(ieee, &def, &msg, !payload.is_empty()) {
             payload.set("elapsed", elapsed);
         }
         payload.set("linkquality", json!(msg.linkquality));
         self.publish_state(ieee, payload);
     }
 
-    /// zigbee2mqtt `advanced.elapsed`: milliseconds since the device's previous message.
-    fn elapsed(&self, ieee: &str) -> Option<i64> {
+    /// zigbee2mqtt `advanced.elapsed`: milliseconds since the device's previous message that
+    /// zigbee2mqtt's receive extension publishes: one with a converted payload (`converted`), or,
+    /// with `last_seen`, one it has converters for (or of a cluster it doesn't log as
+    /// unconverted).
+    fn elapsed(
+        &self,
+        ieee: &str,
+        def: &Definition,
+        msg: &ZclMessage,
+        converted: bool,
+    ) -> Option<i64> {
+        const IGNORED_CLUSTERS: [&str; 4] = ["genOta", "genTime", "genBasic", "genPollCtrl"];
         let mut inner = self.lock();
-        if !inner.config.settings.advanced.elapsed {
+        let advanced = &inner.config.settings.advanced;
+        let handled = def.converters_of(msg).next().is_some()
+            || IGNORED_CLUSTERS.contains(&msg.cluster.as_str());
+        let published = converted || (handled && advanced.last_seen != "disable");
+        if !advanced.elapsed || !published {
             return None;
         }
         let now = now_ms();

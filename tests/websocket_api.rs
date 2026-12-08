@@ -489,6 +489,17 @@ async fn options_health_networkmap_and_bindings() {
     let info = wait_for(&mut ws, "bridge/info").await;
     assert_eq!(info["config"]["advanced"]["log_level"], "debug");
     assert_eq!(info["restart_required"], false);
+    // settings zigbee2mqtt applies without a restart (no `requiresRestart` in its schema)
+    let r = request(
+        &mut ws,
+        "options",
+        json!({"options": {"advanced": {"output": "attribute_and_json", "elapsed": true},
+                           "mqtt": {"include_device_information": true},
+                           "device_options": {"qos": 1}}}),
+    )
+    .await;
+    assert_eq!(r["data"], json!({"restart_required": false}));
+    wait_for(&mut ws, "bridge/info").await;
     let r = request(
         &mut ws,
         "options",

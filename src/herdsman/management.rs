@@ -211,12 +211,17 @@ impl Controller {
     }
 
     /// `bridge/request/options`: changes the settings in configuration.yaml. Returns the changed
-    /// settings (dotted paths); changes of settings outside `live` mark a restart as required.
+    /// settings (dotted paths); changes of settings outside `live` (a path, or a section whose
+    /// settings are all live) mark a restart as required.
     pub fn apply_options(&self, options: &Map<String, Json>, live: &[&str]) -> Result<Vec<String>> {
+        let is_live = |path: &str| {
+            live.iter()
+                .any(|l| path == *l || path.strip_prefix(l).is_some_and(|r| r.starts_with('.')))
+        };
         let changed = {
             let mut inner = self.lock();
             let changed = inner.config.apply_options(options)?;
-            if changed.iter().any(|c| !live.contains(&c.as_str())) {
+            if changed.iter().any(|c| !is_live(c)) {
                 inner.restart_required = true;
             }
             changed

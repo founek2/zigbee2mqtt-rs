@@ -234,11 +234,7 @@ impl Registry {
     /// Runs all matching `fromZigbee` converters and applies calibration / precision.
     pub fn convert_from_zigbee(&self, def: &Definition, msg: &ZclMessage, meta: &Meta) -> Payload {
         let mut payload = Payload::new();
-        for fz in def
-            .from_zigbee
-            .iter()
-            .filter(|f| f.cluster == msg.cluster && f.types.contains(&msg.msg_type))
-        {
+        for fz in def.converters_of(msg) {
             let result = match &fz.convert {
                 FzImpl::Native(f) => f(msg, meta),
                 FzImpl::Script(s) => match script::call_fz(&self.engine, s, msg, meta) {

@@ -151,6 +151,12 @@ pub trait Adapter: Send + Sync {
     /// Reads the network state for `coordinator_backup.json`.
     fn backup(&self) -> BoxFuture<'_, Result<CoordinatorBackup>>;
 
+    /// Frames handed to the coordinator at once without `advanced.adapter_concurrent`
+    /// (zigbee-herdsman's adapter default: 16 on EmberZNet).
+    fn default_concurrent(&self) -> u8 {
+        16
+    }
+
     /// Sets the transmit power (dBm) of the running network (`advanced.transmit_power`).
     fn set_transmit_power(&self, _dbm: i8) -> BoxFuture<'_, Result<()>> {
         Box::pin(async {
@@ -186,8 +192,8 @@ impl AdapterKind {
 pub struct AdapterOptions {
     /// `advanced.transmit_power` (dBm), set once the network is up
     pub transmit_power: Option<i8>,
-    /// `advanced.adapter_concurrent`: frames handed to the coordinator at once (unlimited
-    /// without it)
+    /// `advanced.adapter_concurrent`: frames handed to the coordinator at once (without it, or
+    /// with 0, the adapter's default, [`Adapter::default_concurrent`])
     pub concurrent: Option<u8>,
 }
 
@@ -207,11 +213,8 @@ pub async fn start(
             Err(e) => tracing::error!("Failed to set transmit power to {dbm}: {e:#}"),
         }
     }
-    let adapter: Box<dyn Adapter> = match options.concurrent {
-        Some(concurrent) => Box::new(queue::Queued::new(adapter, concurrent)),
-        None => adapter,
-    };
-    Ok((adapter, events))
+    let adapter = queue::Queued::new(adapter, options.concurrent);
+    Ok((Box::new(adapter), events))
 }
 
 async fn start_family(
