@@ -9,7 +9,7 @@ use serde_json::{Value as Json, json};
 use super::Controller;
 use super::request::ZclRequest;
 use crate::adapter::HA_PROFILE;
-use crate::database::{BindRecord, BindTarget, DeviceRecord, ReportingRecord};
+use crate::database::{BindRecord, BindTarget, Change, DeviceRecord, ReportingRecord};
 use crate::devices::{Action, Definition, Restore, ZclAction};
 use crate::protocol::zcl::{self, cmd};
 use crate::protocol::zdo;
@@ -61,7 +61,7 @@ impl Controller {
                 endpoint: target_endpoint,
             },
         };
-        self.update_device(ieee, |d| {
+        self.update_device(ieee, Change::Structural, |d| {
             d.endpoint_mut(endpoint).record_bind(record, unbind);
         });
         Ok(())
@@ -93,7 +93,7 @@ impl Controller {
             cluster,
             target: BindTarget::Group { id: group },
         };
-        self.update_device(ieee, |d| {
+        self.update_device(ieee, Change::Structural, |d| {
             d.endpoint_mut(endpoint).record_bind(record, unbind);
         });
         Ok(())
@@ -175,7 +175,7 @@ impl Controller {
             .await?;
         zdo::parse_status_rsp(&rsp).context("clear all bindings")?;
         let all = list.iter().any(|e| e.0 == u64::MAX);
-        self.update_device(ieee, |d| {
+        self.update_device(ieee, Change::Structural, |d| {
             for ep in d.endpoints.values_mut() {
                 ep.binds.retain(|b| {
                     let to_listed = matches!(&b.target, BindTarget::Endpoint { ieee, .. } if eui64s.contains(ieee));
@@ -268,7 +268,7 @@ impl Controller {
             );
         }
         let configs = zcl::parse_read_reporting_config_response(&f.payload);
-        self.update_device(ieee, |d| {
+        self.update_device(ieee, Change::Structural, |d| {
             let ep = d.endpoint_mut(endpoint);
             for c in configs.iter().filter(|c| c.status == 0 && c.direction == 0) {
                 ep.record_reporting(ReportingRecord::new(

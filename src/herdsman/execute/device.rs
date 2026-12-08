@@ -3,6 +3,7 @@
 use anyhow::{Result, anyhow};
 use serde_json::Value as Json;
 
+use crate::database::Change;
 use crate::devices::Definition;
 use crate::devices::{ClusterSide, DeviceField};
 use crate::herdsman::{Controller, ControllerEvent};
@@ -18,7 +19,7 @@ impl Controller {
         only_if: Option<&Json>,
     ) -> Result<()> {
         let applies = |current: Json| only_if.is_none_or(|o| *o == current);
-        self.update_device(ieee, |d| match field {
+        self.update_device(ieee, Change::Structural, |d| match field {
             DeviceField::SwBuildId => {
                 if applies(d.sw_build_id.clone().map_or(Json::Null, Json::String)) {
                     d.sw_build_id = value.as_str().map(String::from);
@@ -69,7 +70,7 @@ impl Controller {
         let id = clusters
             .resolve_cluster(cluster)
             .ok_or_else(|| anyhow!("unknown cluster '{cluster}'"))?;
-        self.update_device(ieee, |d| {
+        self.update_device(ieee, Change::Structural, |d| {
             if d.ep_list.contains(&endpoint) {
                 let ep = d.endpoint_mut(endpoint);
                 let list = match side {

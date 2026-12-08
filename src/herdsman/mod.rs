@@ -52,7 +52,7 @@ use timers::Timers;
 
 use crate::adapter::{Adapter, COORDINATOR_ENDPOINT, NetworkInfo};
 use crate::config::{Config, DeviceSettings};
-use crate::database::{Database, DeviceRecord, InterviewState};
+use crate::database::{Change, Database, DeviceRecord, InterviewState};
 use crate::devices::{Action, ConvertTarget, Definition, Fields, Meta, Payload, Registry, Routed};
 use crate::types::DeviceType;
 use crate::types::OnOff;
@@ -99,6 +99,8 @@ pub struct Controller {
     persisting: tokio::sync::Mutex<()>,
     /// Woken by every configuration change, so it is written right away.
     config_changed: Arc<tokio::sync::Notify>,
+    /// Woken by every structural change of the database, so it is written within a second.
+    db_changed: Arc<tokio::sync::Notify>,
 }
 
 impl Controller {
@@ -113,6 +115,8 @@ impl Controller {
     ) -> Self {
         let config_changed = Arc::new(tokio::sync::Notify::new());
         config.notify_changes(config_changed.clone());
+        let db_changed = Arc::new(tokio::sync::Notify::new());
+        db.notify_structural(db_changed.clone());
         if !db.devices().iter().any(DeviceRecord::is_coordinator) {
             db.add(DeviceRecord {
                 id: db.next_id(),
@@ -151,6 +155,7 @@ impl Controller {
             data_dir: data_dir.to_path_buf(),
             persisting: tokio::sync::Mutex::new(()),
             config_changed,
+            db_changed,
         }
     }
 
@@ -270,13 +275,15 @@ impl Controller {
 
     // --- changes ---------------------------------------------------------------------------
 
-    /// Changes a device in the database (which is then saved by the persistence task).
+    /// Changes a device in the database, which the persistence task writes as soon as `change`
+    /// asks for.
     pub fn update_device<R>(
         &self,
         ieee: &str,
+        change: Change,
         f: impl FnOnce(&mut DeviceRecord) -> R,
     ) -> Option<R> {
-        self.lock().db.by_ieee_mut(ieee).map(f)
+        self.lock().db.update(ieee, change, f)
     }
 
     /// Announces changed device records (bindings, reportings, ...): `bridge/devices` is

@@ -9,7 +9,7 @@ use serde_json::Value as Json;
 use super::incoming::IAS_ZONE;
 use super::{ConfigureTrigger, Controller, ControllerEvent, InterviewStatus};
 use crate::adapter::HA_PROFILE;
-use crate::database::{DeviceRecord, EndpointRecord, InterviewState};
+use crate::database::{Change, DeviceRecord, EndpointRecord, InterviewState};
 use crate::devices::{Definition, DeviceEvent, Fields, Payload, ZclAction};
 use crate::protocol::zdo;
 use crate::types::DeviceType;
@@ -60,9 +60,9 @@ impl Controller {
             if !inner.interviewing.insert(ieee.to_string()) {
                 return;
             }
-            if let Some(d) = inner.db.by_ieee_mut(ieee) {
+            inner.db.update(ieee, Change::Structural, |d| {
                 d.interview_state = Some(InterviewState::InProgress);
-            }
+            });
             inner.config.friendly_name(ieee)
         };
         tracing::info!("Starting interview of '{name}'");
@@ -83,20 +83,23 @@ impl Controller {
         let definition = {
             let mut inner = self.lock();
             inner.interviewing.remove(ieee);
-            let Some(d) = inner.db.by_ieee_mut(ieee) else {
+            let definition = inner.db.update(ieee, Change::Structural, |d| {
+                d.interview_completed = result.is_ok();
+                d.interview_state = Some(if result.is_ok() {
+                    InterviewState::Successful
+                } else {
+                    InterviewState::Failed
+                });
+                let def = self.definition_for(d);
+                if let Some(t) = def.as_ref().and_then(|def| def.device_type) {
+                    d.device_type = t;
+                }
+                def
+            });
+            let Some(definition) = definition else {
                 return;
             };
-            d.interview_completed = result.is_ok();
-            d.interview_state = Some(if result.is_ok() {
-                InterviewState::Successful
-            } else {
-                InterviewState::Failed
-            });
-            let def = self.definition_for(d);
-            if let Some(t) = def.as_ref().and_then(|def| def.device_type) {
-                d.device_type = t;
-            }
-            def
+            definition
         };
         self.persist().await;
         match result {
@@ -136,7 +139,7 @@ impl Controller {
     /// zigbee-herdsman `interviewQuirks`: Tuya and Xiaomi/Aqara end devices often fail parts of
     /// the interview but work once their modelID (reported by the device itself) is known.
     fn interview_quirks(&self, ieee: &str) -> bool {
-        self.update_device(ieee, |d| {
+        self.update_device(ieee, Change::Structural, |d| {
             let basic = |a: &str| {
                 d.endpoints
                     .values()
@@ -222,7 +225,7 @@ impl Controller {
                 .await?;
             endpoints.push(zdo::parse_simple_descriptor_rsp(&rsp)?);
         }
-        self.update_device(ieee, |d| {
+        self.update_device(ieee, Change::Structural, |d| {
             d.device_type = node.device_type();
             d.manuf_id = Some(node.manufacturer_code);
             d.ep_list.clone_from(&eps);
@@ -266,7 +269,7 @@ impl Controller {
             }
         }
         let has_model = self
-            .update_device(ieee, |d| {
+            .update_device(ieee, Change::Structural, |d| {
                 apply_gen_basic(d, &read);
                 d.model_id.is_some()
             })

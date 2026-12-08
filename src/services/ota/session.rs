@@ -10,7 +10,7 @@ use super::image::{BlockRequest, block, block_response, manufacturer};
 use super::{
     Check, Current, DataSettings, Image, Ota, Source, UpdateState, next_frame, ota_endpoint,
 };
-use crate::database::DeviceRecord;
+use crate::database::{Change, DeviceRecord};
 use crate::devices::OtaExtraMetas;
 use crate::herdsman::OtaFrame;
 use crate::protocol::ota::{CLUSTER, cmd, status};
@@ -375,7 +375,8 @@ impl<C: DeviceIo> Ota<C> {
         }
         self.announce.lock().remove(ieee);
         // only a successful update cancels a scheduled one
-        self.io.update_device(ieee, |d| d.scheduled_ota = None);
+        self.io
+            .update_device(ieee, Change::Volatile, |d| d.scheduled_ota = None);
         let to = Current {
             file_version: image.file_version,
             image_type: image.image_type,

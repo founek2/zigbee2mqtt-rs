@@ -1,4 +1,14 @@
 //! Writing `configuration.yaml`, `state-v2.json` and `database.db`.
+//!
+//! | Store | Written |
+//! |---|---|
+//! | `configuration.yaml` | right away |
+//! | `database.db`, structural change ([`Change::Structural`]) | [`STRUCTURAL_DELAY`] after the first change |
+//! | `database.db`, volatile change (`last_seen`, attribute cache) | every [`VOLATILE_INTERVAL`] (herdsman `databaseSave()`) |
+//! | `state-v2.json` | every `advanced.cache_state_save_interval` |
+//! | all | at shutdown ([`Controller::persist_all`]) |
+//!
+//! A failed write is tried again after [`RETRY_DELAY`].
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -8,24 +18,38 @@ use tokio::time::Instant;
 use anyhow::{Context, Result};
 
 use super::{Controller, Inner};
-use crate::util::FileWrite;
+use crate::database::Change;
+use crate::util::{FileWrite, until};
+
+/// How long structural changes of the database are collected before it is written. herdsman
+/// writes right away; this bounds the writes to one per second.
+const STRUCTURAL_DELAY: Duration = Duration::from_secs(1);
+
+/// herdsman's `databaseSave()` interval: volatile changes (`last_seen`, the attribute cache).
+const VOLATILE_INTERVAL: Duration = Duration::from_secs(300);
+
+/// A failed write is tried again after this long.
+const RETRY_DELAY: Duration = Duration::from_secs(10);
 
 /// What [`Controller::persist`] writes.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 enum Store {
     Config,
     State,
-    Database,
+    /// `database.db`, when a change at least this urgent is pending
+    Database(Change),
 }
 
 impl Store {
-    const ALL: [Self; 3] = [Self::Config, Self::State, Self::Database];
+    const ALL: [Self; 3] = [Self::Config, Self::State, Self::DATABASE];
+    /// `database.db` with any change pending
+    const DATABASE: Self = Self::Database(Change::Volatile);
 
     fn name(self) -> &'static str {
         match self {
             Self::Config => "configuration",
             Self::State => "state",
-            Self::Database => "database",
+            Self::Database(_) => "database",
         }
     }
 
@@ -38,7 +62,7 @@ impl Store {
                 let persistent = inner.config.settings.advanced.cache_state_persistent;
                 Ok(if persistent { files } else { vec![] })
             }
-            Self::Database => inner.db.take_dirty(),
+            Self::Database(at_least) => inner.db.take_dirty(at_least),
         }
     }
 
@@ -46,7 +70,7 @@ impl Store {
         match self {
             Self::Config => inner.config.mark_dirty(),
             Self::State => inner.states.mark_dirty(),
-            Self::Database => inner.db.mark_dirty(),
+            Self::Database(_) => inner.db.mark_dirty(),
         }
     }
 }
@@ -60,10 +84,10 @@ async fn next_tick(interval: Option<&mut tokio::time::Interval>) -> Instant {
 }
 
 impl Controller {
-    /// Persists the configuration and database every 10 s and right away when the
-    /// configuration changed, the state every `advanced.cache_state_save_interval` seconds
-    /// (5 minutes like zigbee2mqtt's `state.ts` `SAVE_INTERVAL` by default; read at start). With
-    /// an interval of 0 the state is written only at shutdown ([`Controller::persist_all`]).
+    /// Writes the stores as the table of the module says. The state interval
+    /// (`advanced.cache_state_save_interval`, 5 minutes like zigbee2mqtt's `state.ts`
+    /// `SAVE_INTERVAL` by default) is read at start; with 0 the state is written only at
+    /// shutdown.
     pub fn spawn_persistence(self: &Arc<Self>) {
         let this = self.clone();
         let seconds = self
@@ -74,25 +98,53 @@ impl Controller {
             .cache_state_save_interval;
         let state_interval = (seconds > 0).then(|| Duration::from_secs(seconds));
         tokio::spawn(async move {
-            let mut tick = tokio::time::interval(Duration::from_secs(10));
-            let mut state_tick =
-                state_interval.map(|i| tokio::time::interval_at(Instant::now() + i, i));
+            let every = |i| tokio::time::interval_at(Instant::now() + i, i);
+            let mut volatile_tick = every(VOLATILE_INTERVAL);
+            let mut state_tick = state_interval.map(every);
+            let mut database_due = None;
+            let (mut retry, mut retry_due) = (vec![], None);
+            // written once at startup, like zigbee2mqtt
+            let mut failed = this.persist_stores().await;
             loop {
-                tokio::select! {
-                    _ = tick.tick() => this.persist().await,
-                    () = this.config_changed.notified() => this.persist().await,
-                    _ = next_tick(state_tick.as_mut()) => {
-                        this.write_stores(&[Store::State]).await;
+                for store in failed {
+                    if !retry.contains(&store) {
+                        retry.push(store);
                     }
                 }
+                if !retry.is_empty() {
+                    retry_due.get_or_insert(Instant::now() + RETRY_DELAY);
+                }
+                failed = tokio::select! {
+                    () = this.config_changed.notified() => this.write_stores(&[Store::Config]).await,
+                    () = this.db_changed.notified() => {
+                        database_due.get_or_insert(Instant::now() + STRUCTURAL_DELAY);
+                        vec![]
+                    }
+                    // only while a structural change is pending (`persist` may have written it)
+                    () = until(database_due) => {
+                        database_due = None;
+                        this.write_stores(&[Store::Database(Change::Structural)]).await
+                    }
+                    // the configuration too: a failed write outside this task is retried here
+                    _ = volatile_tick.tick() => this.persist_stores().await,
+                    _ = next_tick(state_tick.as_mut()) => this.write_stores(&[Store::State]).await,
+                    () = until(retry_due) => {
+                        retry_due = None;
+                        this.write_stores(&std::mem::take(&mut retry)).await
+                    }
+                };
             }
         });
     }
 
-    /// Writes the configuration and database when they changed (the state has its own interval,
-    /// see [`Controller::spawn_persistence`]).
+    /// Writes the configuration and database now when they changed (the state has its own
+    /// interval, see [`Controller::spawn_persistence`]).
     pub async fn persist(&self) {
-        self.write_stores(&[Store::Config, Store::Database]).await;
+        self.persist_stores().await;
+    }
+
+    async fn persist_stores(&self) -> Vec<Store> {
+        self.write_stores(&[Store::Config, Store::DATABASE]).await
     }
 
     /// Writes everything that changed, the state included (at shutdown).
@@ -102,8 +154,8 @@ impl Controller {
 
     /// Writes the `stores` that changed. They are serialised under the lock, then written on
     /// Tokio's blocking pool: file I/O would stall the single runtime thread. A failed write
-    /// marks them dirty again, so the next call retries.
-    async fn write_stores(&self, stores: &[Store]) {
+    /// marks them dirty again, so the next call retries; returns them.
+    async fn write_stores(&self, stores: &[Store]) -> Vec<Store> {
         // two calls must not write the same files concurrently, or an older snapshot could
         // replace a newer one
         let _writing = self.persisting.lock().await;
@@ -117,7 +169,7 @@ impl Controller {
             .iter()
             .all(|(_, files)| files.as_ref().is_ok_and(Vec::is_empty))
         {
-            return;
+            return vec![];
         }
         let failed = tokio::task::spawn_blocking(move || {
             pending
@@ -133,10 +185,11 @@ impl Controller {
         });
         if !failed.is_empty() {
             let mut inner = self.lock();
-            for store in failed {
+            for &store in &failed {
                 store.mark_dirty(&mut inner);
             }
         }
+        failed
     }
 }
 
@@ -161,6 +214,9 @@ mod tests {
     use crate::config::Config;
     use crate::database::Database;
     use crate::devices::Registry;
+
+    /// The coordinator, the device every test database holds.
+    const COORDINATOR: &str = "0x00124b0011223344";
 
     fn controller(dir: &std::path::Path) -> Controller {
         controller_with(dir, "homeassistant: false\n")
@@ -198,14 +254,24 @@ mod tests {
         std::fs::remove_file(dir.join("database.db")).unwrap();
         std::fs::create_dir(dir.join("database.db")).unwrap();
         c.persist().await;
-        assert!(c.lock().db.take_dirty().is_ok_and(|f| !f.is_empty()));
+        assert!(
+            c.lock()
+                .db
+                .take_dirty(Change::Volatile)
+                .is_ok_and(|f| !f.is_empty())
+        );
         c.lock().db.mark_dirty();
 
         std::fs::remove_dir(dir.join("database.db")).unwrap();
         c.persist().await;
         let db = std::fs::read_to_string(dir.join("database.db")).unwrap();
         assert!(db.contains("\"type\":\"Coordinator\""), "{db}");
-        assert!(c.lock().db.take_dirty().is_ok_and(|f| f.is_empty()));
+        assert!(
+            c.lock()
+                .db
+                .take_dirty(Change::Volatile)
+                .is_ok_and(|f| f.is_empty())
+        );
         let _ = std::fs::remove_dir_all(dir);
     }
 
@@ -251,6 +317,66 @@ mod tests {
         c.persist_all().await;
         assert!(!dir.join("state-v2.json").exists());
         assert_eq!(c.state("0x01")["state"], "ON");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// herdsman: `save()` right after a structural change; `lastSeen` and the attribute cache
+    /// only with `databaseSave()` every 5 minutes, and at stop.
+    #[tokio::test(start_paused = true)]
+    async fn database_is_written_by_change_class() {
+        let dir = std::env::temp_dir().join(format!("z2m-rs-persist-cls-{}", std::process::id()));
+        let c = Arc::new(controller(&dir));
+        let pending = || c.lock().db.pending();
+        c.spawn_persistence();
+        tokio::time::sleep(Duration::from_millis(1)).await;
+        assert_eq!(pending(), None, "written at startup");
+
+        c.update_device(COORDINATOR, Change::Volatile, |d| d.last_seen = Some(1));
+        tokio::time::sleep(Duration::from_secs(290)).await;
+        assert_eq!(
+            pending(),
+            Some(Change::Volatile),
+            "not written within 290 s"
+        );
+        tokio::time::sleep(Duration::from_secs(11)).await;
+        assert_eq!(pending(), None, "written by the 5 minute interval");
+
+        c.update_device(COORDINATOR, Change::Structural, |d| {
+            d.sw_build_id = Some("1.0".into());
+        });
+        tokio::time::sleep(Duration::from_millis(900)).await;
+        assert_eq!(pending(), Some(Change::Structural));
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        assert_eq!(pending(), None, "written within a second");
+
+        c.update_device(COORDINATOR, Change::Volatile, |d| d.last_seen = Some(2));
+        c.persist_all().await;
+        let db = std::fs::read_to_string(dir.join("database.db")).unwrap();
+        assert!(db.contains(r#""swBuildId":"1.0""#), "{db}");
+        assert!(db.contains(r#""lastSeen":2"#), "written at shutdown: {db}");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_persistence_retries_a_failed_write() {
+        let dir = std::env::temp_dir().join(format!("z2m-rs-persist-rt-{}", std::process::id()));
+        let c = Arc::new(controller(&dir));
+        c.spawn_persistence();
+        tokio::time::sleep(Duration::from_millis(1)).await;
+        // a directory in place of database.db makes the rename fail
+        std::fs::remove_file(dir.join("database.db")).unwrap();
+        std::fs::create_dir(dir.join("database.db")).unwrap();
+        c.update_device(COORDINATOR, Change::Structural, |d| {
+            d.sw_build_id = Some("2.0".into());
+        });
+        tokio::time::sleep(Duration::from_millis(1100)).await;
+        assert_eq!(c.lock().db.pending(), Some(Change::Structural), "failed");
+
+        std::fs::remove_dir(dir.join("database.db")).unwrap();
+        tokio::time::sleep(RETRY_DELAY).await;
+        assert_eq!(c.lock().db.pending(), None);
+        let db = std::fs::read_to_string(dir.join("database.db")).unwrap();
+        assert!(db.contains(r#""swBuildId":"2.0""#), "{db}");
         let _ = std::fs::remove_dir_all(dir);
     }
 

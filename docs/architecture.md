@@ -152,9 +152,11 @@ runs them for devices and groups (`Target`).
 * `configuration.yaml`: the raw YAML document is the source of truth. Typed `Settings` are derived
   from it after every change, with `ZIGBEE2MQTT_CONFIG_*` applied on top. A change wakes the
   persistence task and is written right away.
-* `database.db` and `state-v2.json`: dirty flags. The persistence task builds the files under the
-  lock and writes them on the blocking pool through `<path>.tmp`. The database is checked every
-  10 s, the state every `cache_state_save_interval` seconds, and both at shutdown.
+* `database.db` and `state-v2.json`: dirty marks. The persistence task builds the files under the
+  lock and writes them on the blocking pool through `<path>.tmp`. The database is written by
+  change class (step 1 of the migration): within a second of a structural change, every 5
+  minutes for `last_seen` and the attribute cache. The state is written every
+  `cache_state_save_interval` seconds, and everything at shutdown.
 * Services receive their settings by value when they are spawned. Settings changed through
   `bridge/request/options` apply live only if they are listed in `LIVE_SETTINGS`
   ([z2m/requests/bridge.rs](../src/z2m/requests/bridge.rs)). Every other change sets
@@ -195,7 +197,8 @@ strings where zigbee2mqtt has a closed set (`last_seen: String` with `"disable"`
 `log_level: String`). Live settings are a list of dotted paths. This costs an allocation and a
 string compare on every lookup and every event, and a typo compiles.
 
-**3. The file format is the in-memory model.**
+**3. The file format is the in-memory model.** (The dirty marking is fixed by step 1 of the
+migration.)
 `DeviceRecord` is the serde struct of a `database.db` line. `Database` is a `Vec` searched linearly
 by IEEE and by network address. Cached attributes are JSON maps keyed by herdsman names. Duplicate
 fields survive from the file (`interview_completed` and `interview_state`). Most importantly,

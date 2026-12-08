@@ -25,6 +25,7 @@ use tokio::time::Instant;
 
 use super::Bridge;
 use crate::herdsman::ControllerEvent;
+use crate::util::until;
 
 /// How long changes are collected before the snapshots are published.
 const WINDOW: Duration = Duration::from_millis(100);
@@ -202,14 +203,6 @@ impl Bridge {
             }
         }
         self.publish_stale();
-    }
-}
-
-/// Completes at `deadline`, never without one.
-async fn until(deadline: Option<Instant>) {
-    match deadline {
-        Some(deadline) => tokio::time::sleep_until(deadline).await,
-        None => std::future::pending().await,
     }
 }
 

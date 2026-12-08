@@ -30,11 +30,11 @@ impl Controller {
         {
             let mut inner = self.lock();
             inner.db.add_group(id);
-            if let Some(g) = inner.db.group_mut(id)
-                && !g.members.contains(&member)
-            {
-                g.members.push(member);
-            }
+            inner.db.update_group(id, |g| {
+                if !g.members.contains(&member) {
+                    g.members.push(member);
+                }
+            });
         }
         self.emit(ControllerEvent::GroupsChanged);
         Ok(())
@@ -43,10 +43,10 @@ impl Controller {
     /// herdsman `endpoint.removeFromGroup`: genGroups `remove`, then the member is forgotten.
     pub async fn remove_group_member(&self, id: u16, ieee: &str, endpoint: u8) -> Result<()> {
         self.zcl_leave_group(ieee, endpoint, id).await?;
-        if let Some(g) = self.lock().db.group_mut(id) {
+        self.lock().db.update_group(id, |g| {
             g.members
                 .retain(|m| m.device_ieee_addr != ieee || m.endpoint_id != endpoint);
-        }
+        });
         self.emit(ControllerEvent::GroupsChanged);
         Ok(())
     }
@@ -60,10 +60,10 @@ impl Controller {
             let mut inner = self.lock();
             let left = inner.db.groups_of(ieee, Some(endpoint));
             for id in &left {
-                if let Some(g) = inner.db.group_mut(*id) {
+                inner.db.update_group(*id, |g| {
                     g.members
                         .retain(|m| m.device_ieee_addr != ieee || m.endpoint_id != endpoint);
-                }
+                });
             }
             left
         };
@@ -76,12 +76,12 @@ impl Controller {
     pub fn insert_group_member(&self, id: u16, ieee: &str, endpoint: u8) {
         let mut inner = self.lock();
         inner.db.add_group(id);
-        if let Some(g) = inner.db.group_mut(id) {
+        inner.db.update_group(id, |g| {
             g.members.push(GroupMember {
                 device_ieee_addr: ieee.to_string(),
                 endpoint_id: endpoint,
             });
-        }
+        });
     }
 
     pub(super) async fn zcl_leave_group(&self, ieee: &str, endpoint: u8, id: u16) -> Result<()> {

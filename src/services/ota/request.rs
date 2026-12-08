@@ -8,6 +8,7 @@ use anyhow::{Context, Result, anyhow, bail};
 use serde_json::{Value as Json, json};
 
 use super::{DataSettings, Ota, Source, UpdateState, ota_endpoint};
+use crate::database::Change;
 use crate::devices::{Action, Fields, ZclAction};
 use crate::services::DeviceIo;
 use crate::util::{FileWrite, now_ms};
@@ -168,9 +169,10 @@ impl<C: DeviceIo> Ota<C> {
     /// herdsman `scheduleOta`: the update runs on the device's next Query Next Image Request.
     fn schedule(&self, ieee: &str, source: Source) -> Result<()> {
         ota_endpoint(&self.device(ieee)?)?;
-        let replaced = self
-            .io
-            .update_device(ieee, |d| d.scheduled_ota.replace(source).is_some());
+        // herdsman `scheduleOta` doesn't `save()`
+        let replaced = self.io.update_device(ieee, Change::Volatile, |d| {
+            d.scheduled_ota.replace(source).is_some()
+        });
         if replaced == Some(true) {
             tracing::info!(
                 "Previously scheduled OTA update for '{ieee}' was cancelled in favor of new schedule request"
@@ -186,7 +188,7 @@ impl<C: DeviceIo> Ota<C> {
     async fn unschedule(&self, ieee: &str) {
         let scheduled = self
             .io
-            .update_device(ieee, |d| d.scheduled_ota.take())
+            .update_device(ieee, Change::Volatile, |d| d.scheduled_ota.take())
             .flatten();
         if let Some(source) = scheduled {
             let uploaded = source
@@ -266,8 +268,9 @@ impl<C: DeviceIo> Ota<C> {
         if self.io.execute(ieee, &read).await.is_err() {
             return json!({});
         }
+        // zigbee2mqtt `otaUpdate` saves the new build ID
         self.io
-            .update_device(ieee, |d| {
+            .update_device(ieee, Change::Structural, |d| {
                 let get = |a: &str| {
                     d.endpoints
                         .values()

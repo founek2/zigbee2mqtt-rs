@@ -4,17 +4,16 @@
 //! handed back to zigbee2mqtt.
 
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
 
-use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value as Json};
 
 use crate::types::{DeviceType, Ieee, InvalidIeee};
-use crate::util::FileWrite;
 
 mod scenes;
+mod store;
 pub use scenes::{SceneInfo, SceneKey, SceneRecord, scene_list};
+pub use store::{Change, Database};
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
@@ -351,198 +350,11 @@ pub enum GroupKind {
     Group,
 }
 
-/// The device database. Every mutable access marks it dirty, [`Database::take_dirty`]
-/// returns what to write back.
-pub struct Database {
-    path: PathBuf,
-    devices: Vec<DeviceRecord>,
-    groups: Vec<GroupRecord>,
-    /// Lines we do not model (Green Power devices, ...) are kept verbatim.
-    other: Vec<Json>,
-    dirty: bool,
-}
-
-impl Database {
-    pub fn load(path: &Path) -> Result<Self> {
-        let mut devices = vec![];
-        let mut groups = vec![];
-        let mut other = vec![];
-        if path.exists() {
-            let text = std::fs::read_to_string(path)
-                .with_context(|| format!("reading {}", path.display()))?;
-            for (n, line) in text
-                .lines()
-                .enumerate()
-                .filter(|(_, l)| !l.trim().is_empty())
-            {
-                let json: Json = serde_json::from_str(line)
-                    .with_context(|| format!("{}:{}", path.display(), n + 1))?;
-                // devices we model; groups, Green Power devices, ... are kept verbatim
-                let is_device = json
-                    .get("type")
-                    .and_then(Json::as_str)
-                    .is_some_and(|t| t.parse::<DeviceType>().is_ok());
-                let is_group = json.get("type").and_then(Json::as_str) == Some("Group");
-                if is_device {
-                    devices.push(
-                        serde_json::from_value(json)
-                            .with_context(|| format!("{}:{}", path.display(), n + 1))?,
-                    );
-                } else if is_group {
-                    groups.push(
-                        serde_json::from_value(json)
-                            .with_context(|| format!("{}:{}", path.display(), n + 1))?,
-                    );
-                } else {
-                    other.push(json);
-                }
-            }
-        }
-        Ok(Self {
-            path: path.to_path_buf(),
-            devices,
-            groups,
-            other,
-            dirty: false,
-        })
-    }
-
-    /// The whole database as `database.db` lines.
-    fn snapshot(&self) -> Result<FileWrite> {
-        let mut lines = vec![];
-        for d in &self.devices {
-            lines.push(serde_json::to_string(d)?);
-        }
-        for g in &self.groups {
-            lines.push(serde_json::to_string(g)?);
-        }
-        for o in &self.other {
-            lines.push(serde_json::to_string(o)?);
-        }
-        Ok(FileWrite::new(self.path.clone(), lines.join("\n")))
-    }
-
-    /// The file to write when the database changed since the last call, and clears the dirty
-    /// flag. Call [`Database::mark_dirty`] when writing it fails.
-    pub fn take_dirty(&mut self) -> Result<Vec<FileWrite>> {
-        if !std::mem::take(&mut self.dirty) {
-            return Ok(vec![]);
-        }
-        Ok(vec![self.snapshot()?])
-    }
-
-    pub fn mark_dirty(&mut self) {
-        self.dirty = true;
-    }
-
-    pub fn devices(&self) -> &[DeviceRecord] {
-        &self.devices
-    }
-
-    /// Adds a device; the coordinator goes first, like in herdsman's database.
-    pub fn add(&mut self, device: DeviceRecord) {
-        self.dirty = true;
-        if device.is_coordinator() {
-            self.devices.insert(0, device);
-        } else {
-            self.devices.push(device);
-        }
-    }
-
-    pub fn next_id(&self) -> u64 {
-        let max_dev = self.devices.iter().map(|d| d.id).max().unwrap_or(0);
-        let max_group = self.groups.iter().map(|g| g.id).max().unwrap_or(0);
-        let max_other = self
-            .other
-            .iter()
-            .filter_map(|o| o.get("id").and_then(Json::as_u64))
-            .max()
-            .unwrap_or(0);
-        max_dev.max(max_group).max(max_other) + 1
-    }
-
-    pub fn by_ieee(&self, ieee: &str) -> Option<&DeviceRecord> {
-        self.devices.iter().find(|d| d.ieee_addr == ieee)
-    }
-
-    pub fn by_ieee_mut(&mut self, ieee: &str) -> Option<&mut DeviceRecord> {
-        self.dirty = true;
-        self.devices.iter_mut().find(|d| d.ieee_addr == ieee)
-    }
-
-    pub fn by_nwk(&self, nwk: u16) -> Option<&DeviceRecord> {
-        self.devices.iter().find(|d| d.nwk_addr == nwk)
-    }
-
-    /// zigbee-herdsman `database.clear()` (after the network was reset).
-    pub fn clear(&mut self) {
-        self.dirty = true;
-        self.devices.clear();
-        self.groups.clear();
-        self.other.clear();
-    }
-
-    /// Removes a device and its group memberships.
-    pub fn remove(&mut self, ieee: &str) {
-        self.dirty = true;
-        self.devices.retain(|d| d.ieee_addr != ieee);
-        for g in &mut self.groups {
-            g.members.retain(|m| m.device_ieee_addr != ieee);
-        }
-    }
-
-    #[cfg(test)]
-    pub fn groups(&self) -> &[GroupRecord] {
-        &self.groups
-    }
-
-    pub fn group(&self, group_id: u16) -> Option<&GroupRecord> {
-        self.groups.iter().find(|g| g.group_id == group_id)
-    }
-
-    pub fn group_mut(&mut self, group_id: u16) -> Option<&mut GroupRecord> {
-        self.dirty = true;
-        self.groups.iter_mut().find(|g| g.group_id == group_id)
-    }
-
-    /// Adds an empty group (no-op when it exists).
-    pub fn add_group(&mut self, group_id: u16) {
-        if self.group(group_id).is_some() {
-            return;
-        }
-        let id = self.next_id();
-        self.dirty = true;
-        self.groups.push(GroupRecord {
-            id,
-            group_id,
-            ..Default::default()
-        });
-    }
-
-    pub fn remove_group(&mut self, group_id: u16) {
-        self.dirty = true;
-        self.groups.retain(|g| g.group_id != group_id);
-    }
-
-    /// Groups the endpoint of a device is a member of.
-    pub fn groups_of(&self, ieee: &str, endpoint: Option<u8>) -> Vec<u16> {
-        self.groups
-            .iter()
-            .filter(|g| {
-                g.members.iter().any(|m| {
-                    m.device_ieee_addr == ieee && endpoint.is_none_or(|e| e == m.endpoint_id)
-                })
-            })
-            .map(|g| g.group_id)
-            .collect()
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    const LINE: &str = r#"{"id":2,"type":"EndDevice","ieeeAddr":"0x00124b0012345678","nwkAddr":12345,"manufId":4742,"manufName":"eWeLink","powerSource":"Battery","modelId":"DS01","epList":[1],"endpoints":{"1":{"profId":260,"epId":1,"devId":1026,"inClusterList":[0,3,1280,1],"outClusterList":[3],"clusters":{"genBasic":{"attributes":{"modelId":"DS01"}}},"binds":[],"configuredReportings":[],"meta":{}}},"appVersion":0,"stackVersion":0,"hwVersion":1,"dateCode":"20201026","swBuildId":"2.0","zclVersion":1,"interviewCompleted":true,"interviewState":"SUCCESSFUL","meta":{"configured":332242049},"lastSeen":1700000000000,"checkinInterval":null,"futureField":42}"#;
+    pub(super) const LINE: &str = r#"{"id":2,"type":"EndDevice","ieeeAddr":"0x00124b0012345678","nwkAddr":12345,"manufId":4742,"manufName":"eWeLink","powerSource":"Battery","modelId":"DS01","epList":[1],"endpoints":{"1":{"profId":260,"epId":1,"devId":1026,"inClusterList":[0,3,1280,1],"outClusterList":[3],"clusters":{"genBasic":{"attributes":{"modelId":"DS01"}}},"binds":[],"configuredReportings":[],"meta":{}}},"appVersion":0,"stackVersion":0,"hwVersion":1,"dateCode":"20201026","swBuildId":"2.0","zclVersion":1,"interviewCompleted":true,"interviewState":"SUCCESSFUL","meta":{"configured":332242049},"lastSeen":1700000000000,"checkinInterval":null,"futureField":42}"#;
 
     /// zigbee2mqtt `Device.interviewed`: a failed (re-)interview keeps the definition, e.g. a
     /// sleeping sensor not answering the re-interview after an OTA update.
@@ -560,30 +372,6 @@ mod tests {
         assert!(!dev(InterviewState::InProgress, false).has_definition());
         assert!(!dev(InterviewState::Pending, false).has_definition());
         assert!(!dev(InterviewState::Failed, false).is_interviewed());
-    }
-
-    #[test]
-    fn groups_roundtrip() {
-        let line = r#"{"id":5,"type":"Group","groupID":3,"members":[{"deviceIeeeAddr":"0x00124b0012345678","endpointID":1}],"meta":{},"future":1}"#;
-        let g: GroupRecord = serde_json::from_str(line).unwrap();
-        assert_eq!((g.group_id, g.members.len()), (3, 1));
-        let back: Json = serde_json::to_value(&g).unwrap();
-        assert_eq!(back, serde_json::from_str::<Json>(line).unwrap());
-
-        let dir = std::env::temp_dir().join(format!("z2m-rs-db-groups-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("database.db");
-        std::fs::write(&path, format!("{LINE}\n{line}")).unwrap();
-        let mut db = Database::load(&path).unwrap();
-        assert_eq!(db.groups_of("0x00124b0012345678", Some(1)), [3]);
-        db.add_group(7);
-        assert_eq!(db.group(7).unwrap().id, 6);
-        db.remove("0x00124b0012345678");
-        assert!(db.group(3).unwrap().members.is_empty());
-        db.snapshot().unwrap().write().unwrap();
-        let db = Database::load(&path).unwrap();
-        assert_eq!(db.groups().len(), 2);
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     /// herdsman `toDatabaseEntry` writes `scheduledOta` last, `url` only when set.
@@ -626,34 +414,6 @@ mod tests {
         let back: Json = serde_json::to_value(&d).unwrap();
         let orig: Json = serde_json::from_str(LINE).unwrap();
         assert_eq!(back, orig);
-    }
-
-    #[test]
-    fn mutable_access_marks_dirty() {
-        let dir = std::env::temp_dir().join(format!("z2m-rs-db-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("database.db");
-        std::fs::write(&path, LINE).unwrap();
-        let mut db = Database::load(&path).unwrap();
-        assert!(!db.dirty);
-        let _ = db.by_ieee("0x00124b0012345678");
-        assert!(!db.dirty, "reading does not mark dirty");
-        db.by_ieee_mut("0x00124b0012345678").unwrap().sw_build_id = Some("3.0".into());
-        assert!(db.dirty);
-        for f in db.take_dirty().unwrap() {
-            f.write().unwrap();
-        }
-        assert!(!db.dirty);
-        assert_eq!(
-            Database::load(&path)
-                .unwrap()
-                .by_ieee("0x00124b0012345678")
-                .unwrap()
-                .sw_build_id
-                .as_deref(),
-            Some("3.0")
-        );
-        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

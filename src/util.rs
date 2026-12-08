@@ -42,6 +42,14 @@ impl FileWrite {
     }
 }
 
+/// Completes at `deadline`, never without one (a `select!` branch for an optional timer).
+pub async fn until(deadline: Option<tokio::time::Instant>) {
+    match deadline {
+        Some(deadline) => tokio::time::sleep_until(deadline).await,
+        None => std::future::pending().await,
+    }
+}
+
 /// Current time as milliseconds since the Unix epoch (the unit zigbee2mqtt uses everywhere).
 pub fn now_ms() -> i64 {
     chrono::Utc::now().timestamp_millis()

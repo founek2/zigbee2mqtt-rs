@@ -482,7 +482,7 @@ async fn recorded_bindings_and_reportings_are_restored() {
         s.bindings,
         s.reporting
     );
-    c.update_device(&ieee, |d| {
+    c.update_device(&ieee, crate::database::Change::Structural, |d| {
         let ep = d.endpoint_mut(1);
         let target = BindTarget::Endpoint {
             ieee: coordinator,

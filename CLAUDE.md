@@ -54,6 +54,7 @@ copied from the device executor silently ignored timers. **Extend the existing c
 | Timers | `herdsman/timers.rs`, keyed by `Target::timer_owner()` | |
 | Writing a file (atomically, through `<path>.tmp`) | `util::FileWrite`: `write_async` from async code, `write` at startup | |
 | Persisting `configuration.yaml`, state, database | `herdsman/persist.rs`: each store has `take_dirty` / `mark_dirty` | a `Store` variant |
+| Changing a device or group record in `database.db` | `Database::update(ieee, Change, ..)` / `update_group`, `Controller::update_device(ieee, Change, ..)`: `Change::Structural` where herdsman calls `save()`, `Change::Volatile` for `last_seen` and the attribute cache | |
 | The adapter's byte stream (serial or `tcp://`) | `adapter/port.rs`: `Port` | |
 | `/proc` readings | `sysinfo.rs` | |
 | JavaScript coercion, number formatting | `js/mod.rs`, `devices/number.rs` | |

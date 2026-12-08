@@ -2,7 +2,7 @@
 //! herdsman-converters `saveSceneState` / `deleteSceneState` on the endpoint a scene converter
 //! sent to, or on every member endpoint of a group.
 
-use crate::database::{EndpointRecord, SceneInfo, SceneRecord, scene_list};
+use crate::database::{Change, EndpointRecord, SceneInfo, SceneRecord, scene_list};
 use crate::devices::{Payload, SceneChange, SceneState};
 use crate::herdsman::execute::Target;
 use crate::herdsman::{Controller, ControllerEvent, SceneOwner};
@@ -42,7 +42,7 @@ impl Controller {
                 }
             )
             .then(|| self.state(&ieee));
-            self.update_device(&ieee, |d| {
+            self.update_device(&ieee, Change::Structural, |d| {
                 if let Some(record) = d.endpoints.get_mut(&ep.to_string()) {
                     apply(record, change, current.as_ref());
                 }

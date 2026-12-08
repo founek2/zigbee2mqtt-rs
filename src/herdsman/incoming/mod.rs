@@ -10,7 +10,7 @@ use super::ias::enroll_response;
 use super::request::ZclReply;
 use super::{Controller, ControllerEvent, OtaFrame};
 use crate::adapter::{AdapterEvent, COORDINATOR_ENDPOINT, HA_PROFILE};
-use crate::database::{DeviceRecord, InterviewState};
+use crate::database::{Change, DeviceRecord, InterviewState};
 use crate::devices::MessageType;
 use crate::devices::{Action, Definition, DeviceEvent, Meta, Payload, PayloadExt, ZclMessage};
 use crate::protocol::zcl::{self, Frame, cmd};
@@ -243,15 +243,17 @@ impl Controller {
     fn process_message(self: &Arc<Self>, ieee: &str, msg: ZclMessage) {
         let (dev, options, state) = {
             let mut inner = self.lock();
-            let Some(dev) = inner.db.by_ieee_mut(ieee) else {
+            let dev = inner.db.update(ieee, Change::Volatile, |dev| {
+                dev.last_seen = Some(now_ms());
+                if msg.msg_type.is_attribute_data() {
+                    dev.endpoint_mut(msg.endpoint)
+                        .cache_attributes(&msg.cluster, &msg.data);
+                }
+                dev.clone()
+            });
+            let Some(dev) = dev else {
                 return;
             };
-            dev.last_seen = Some(now_ms());
-            if msg.msg_type.is_attribute_data() {
-                dev.endpoint_mut(msg.endpoint)
-                    .cache_attributes(&msg.cluster, &msg.data);
-            }
-            let dev = dev.clone();
             (
                 dev,
                 inner.config.device(ieee).options,
@@ -384,10 +386,20 @@ impl Controller {
                 }
                 inner.last_joined = Some(ieee.to_string());
             }
-            let dev = inner.db.by_ieee_mut(ieee).expect("exists");
-            dev.nwk_addr = nwk;
-            dev.last_seen = Some(now_ms());
-            let needs = !dev.is_interviewed() && !inner.interviewing.contains(ieee);
+            // herdsman saves a new network address right away, not `lastSeen`
+            let moved = inner.db.by_ieee(ieee).is_some_and(|d| d.nwk_addr != nwk);
+            let change = if moved {
+                Change::Structural
+            } else {
+                Change::Volatile
+            };
+            let interviewing = inner.interviewing.contains(ieee);
+            let interviewed = inner.db.update(ieee, change, |dev| {
+                dev.nwk_addr = nwk;
+                dev.last_seen = Some(now_ms());
+                dev.is_interviewed()
+            });
+            let needs = interviewed == Some(false) && !interviewing;
             (is_new, needs, inner.config.friendly_name(ieee))
         };
         if is_new {

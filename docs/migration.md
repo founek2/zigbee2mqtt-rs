@@ -103,6 +103,21 @@ before its `bridge/response` (end to end in `tests/websocket_api.rs`).
 
 ### Step 1: persistence by change class
 
+**Status: done** (branch `feature/modularity`). How it differs from the sub-steps below:
+
+* The `Database` store moved to `database/store.rs` first (a move only), since
+  `database/mod.rs` was over 600 lines.
+* `update_group(id, f)` takes no `Change`: every group change is structural (herdsman
+  `group.save()`).
+* `Store::Database(Change)` carries the minimum class it writes. The structural timer writes only
+  while a structural change is pending, so it doesn't write volatile changes early (after an
+  explicit `persist()` at the end of an interview, for example).
+* Retries: a failed write is tried again after 10 s. The 5 minute interval writes the
+  configuration too, so a failed write outside the persistence task (`persist()`) is retried
+  there.
+* `scheduledOta` changes are volatile, because herdsman's `scheduleOta` / `unscheduleOta` don't
+  call `save()`. The build ID written after an update is structural (z2m `otaUpdate.js`).
+
 **Problem:** `by_ieee_mut` marks `database.db` dirty on any mutable access, and each incoming
 message updates `last_seen` through it. So with any traffic, the whole database is serialised
 under the lock and rewritten every 10 s.

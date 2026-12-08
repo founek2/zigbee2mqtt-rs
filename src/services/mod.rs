@@ -14,7 +14,7 @@ use std::sync::Arc;
 use anyhow::Result;
 
 use crate::config::DeviceSettings;
-use crate::database::{DeviceRecord, SceneInfo};
+use crate::database::{Change, DeviceRecord, SceneInfo};
 use crate::devices::{Action, Definition, Payload};
 use crate::herdsman::{Controller, GroupInfo};
 
@@ -41,7 +41,13 @@ pub trait DeviceIo: Clone + Send + Sync + 'static {
     fn edit_states(&self, f: impl FnMut(&mut Payload));
     /// Changes the state of one device in place, without publishing it.
     fn edit_state(&self, ieee: &str, f: impl FnOnce(&mut Payload));
-    fn update_device<R>(&self, ieee: &str, f: impl FnOnce(&mut DeviceRecord) -> R) -> Option<R>;
+    /// Changes a device in the database, written as soon as `change` asks for.
+    fn update_device<R>(
+        &self,
+        ieee: &str,
+        change: Change,
+        f: impl FnOnce(&mut DeviceRecord) -> R,
+    ) -> Option<R>;
     /// `convertGet` of the converter handling `key`.
     fn get_actions(&self, ieee: &str, key: &str) -> Result<Vec<Action>>;
     fn execute(&self, ieee: &str, action: &Action) -> impl Future<Output = Result<()>> + Send;
@@ -120,8 +126,13 @@ impl DeviceIo for Arc<Controller> {
         Controller::edit_state(self, ieee, f);
     }
 
-    fn update_device<R>(&self, ieee: &str, f: impl FnOnce(&mut DeviceRecord) -> R) -> Option<R> {
-        Controller::update_device(self, ieee, f)
+    fn update_device<R>(
+        &self,
+        ieee: &str,
+        change: Change,
+        f: impl FnOnce(&mut DeviceRecord) -> R,
+    ) -> Option<R> {
+        Controller::update_device(self, ieee, change, f)
     }
 
     fn get_actions(&self, ieee: &str, key: &str) -> Result<Vec<Action>> {

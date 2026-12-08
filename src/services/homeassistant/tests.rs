@@ -651,7 +651,9 @@ async fn group_availability_follows_members() {
     );
     // PLUG was just seen, PLUG2 never
     s.controller
-        .update_device(PLUG, |d| d.last_seen = Some(crate::util::now_ms()));
+        .update_device(PLUG, crate::database::Change::Volatile, |d| {
+            d.last_seen = Some(crate::util::now_ms());
+        });
     let settings = s
         .controller
         .read(|v| v.config.settings.availability.clone());

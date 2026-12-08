@@ -8,6 +8,7 @@ use anyhow::Result;
 use serde_json::json;
 
 use super::{Controller, ControllerEvent};
+use crate::database::Change;
 use crate::devices::Definition;
 use crate::types::DeviceType;
 
@@ -56,9 +57,9 @@ impl Controller {
         inner.configuring.running.remove(ieee);
         match &result {
             Ok(()) => {
-                if let Some(d) = inner.db.by_ieee_mut(ieee) {
-                    d.meta.insert("configured".into(), json!(1));
-                }
+                inner.db.update(ieee, Change::Structural, |d| {
+                    d.meta.insert("configured".into(), json!(1))
+                });
                 drop(inner);
                 tracing::info!("Successfully configured '{name}'");
                 self.emit(ControllerEvent::DevicesChanged);
@@ -91,7 +92,7 @@ impl Controller {
     /// zigbee2mqtt `eventBus.emitReconfigure`: forgets `configured` and configures again (end
     /// devices on their next message).
     pub fn reconfigure(self: &Arc<Self>, ieee: &str) {
-        self.update_device(ieee, |d| d.meta.remove("configured"));
+        self.update_device(ieee, Change::Structural, |d| d.meta.remove("configured"));
         self.spawn_configure(ieee, ConfigureTrigger::Reconfigure);
     }
 

@@ -7,7 +7,7 @@ use serde_json::{Map, Value as Json};
 
 use super::Target;
 use crate::adapter::{COORDINATOR_ENDPOINT, HA_PROFILE};
-use crate::database::{DeviceRecord, ReportingRecord};
+use crate::database::{Change, DeviceRecord, ReportingRecord};
 use crate::devices::{Definition, ZclAction, ZclCommand};
 use crate::herdsman::Controller;
 use crate::herdsman::request::ZclRequest;
@@ -144,7 +144,8 @@ impl Controller {
                 self.zcl_request(t.command_request(c)).await?;
             }
             ZclAction::SaveAttributes { data, .. } => {
-                self.update_device(ieee, |d| {
+                // herdsman-converters `saveClusterAttributeKeyValue`: no `save()`
+                self.update_device(ieee, Change::Volatile, |d| {
                     d.endpoint_mut(t.endpoint)
                         .cache_attributes(t.cluster_name, data);
                 });
@@ -368,7 +369,7 @@ impl Controller {
         }
         let cluster = t.cluster;
         let record = ReportingRecord::new(cluster, id, min, max, change.clone());
-        self.update_device(t.ieee, |d| {
+        self.update_device(t.ieee, Change::Structural, |d| {
             d.endpoint_mut(t.endpoint).record_reporting(record);
         });
         Ok(())
