@@ -290,7 +290,7 @@ impl Running {
         if adapter_alive && self.controller.adapter().is_some() {
             self.controller.write_coordinator_backup().await;
         }
-        self.controller.persist().await;
+        self.controller.persist_all().await;
         // let the transports send what was published
         tokio::time::sleep(Duration::from_millis(300)).await;
     }

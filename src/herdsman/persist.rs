@@ -3,10 +3,15 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use tokio::time::Instant;
+
 use anyhow::{Context, Result};
 
 use super::{Controller, Inner};
 use crate::util::FileWrite;
+
+/// zigbee2mqtt `state.ts` `SAVE_INTERVAL`.
+const STATE_INTERVAL: Duration = Duration::from_secs(5 * 60);
 
 /// What [`Controller::persist`] writes.
 #[derive(Clone, Copy)]
@@ -50,31 +55,48 @@ impl Store {
 }
 
 impl Controller {
-    /// Persists every 10 s, and right away when the configuration changed.
+    /// Persists the configuration and database every 10 s and right away when the
+    /// configuration changed, the state every 5 minutes (zigbee2mqtt `state.ts`
+    /// `SAVE_INTERVAL`).
     pub fn spawn_persistence(self: &Arc<Self>) {
         let this = self.clone();
         tokio::spawn(async move {
             let mut tick = tokio::time::interval(Duration::from_secs(10));
+            let mut state_tick =
+                tokio::time::interval_at(Instant::now() + STATE_INTERVAL, STATE_INTERVAL);
             loop {
                 tokio::select! {
-                    _ = tick.tick() => {}
-                    () = this.config_changed.notified() => {}
+                    _ = tick.tick() => this.persist().await,
+                    () = this.config_changed.notified() => this.persist().await,
+                    _ = state_tick.tick() => this.write_stores(&[Store::State]).await,
                 }
-                this.persist().await;
             }
         });
     }
 
-    /// Writes the configuration, state and database when they changed. They are serialised under
-    /// the lock, then written on Tokio's blocking pool: file I/O would stall the single runtime
-    /// thread. A failed write marks them dirty again, so the next call retries.
+    /// Writes the configuration and database when they changed (the state has its own interval,
+    /// see [`Controller::spawn_persistence`]).
     pub async fn persist(&self) {
+        self.write_stores(&[Store::Config, Store::Database]).await;
+    }
+
+    /// Writes everything that changed, the state included (at shutdown).
+    pub async fn persist_all(&self) {
+        self.write_stores(&Store::ALL).await;
+    }
+
+    /// Writes the `stores` that changed. They are serialised under the lock, then written on
+    /// Tokio's blocking pool: file I/O would stall the single runtime thread. A failed write
+    /// marks them dirty again, so the next call retries.
+    async fn write_stores(&self, stores: &[Store]) {
         // two calls must not write the same files concurrently, or an older snapshot could
         // replace a newer one
         let _writing = self.persisting.lock().await;
-        let pending = {
+        let pending: Vec<_> = {
             let mut inner = self.lock();
-            Store::ALL.map(|store| (store, store.take_dirty(&mut inner)))
+            (stores.iter())
+                .map(|&store| (store, store.take_dirty(&mut inner)))
+                .collect()
         };
         if pending
             .iter()
@@ -92,7 +114,7 @@ impl Controller {
         .await
         .unwrap_or_else(|e| {
             tracing::error!("Failed to write configuration, state and database: {e}");
-            Store::ALL.to_vec()
+            stores.to_vec()
         });
         if !failed.is_empty() {
             let mut inner = self.lock();
@@ -191,23 +213,29 @@ mod tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    /// zigbee2mqtt `state.save()`: nothing written without `cache_state_persistent`, the state
-    /// is still cached.
+    /// zigbee2mqtt `state.save()`: the state is written on its own interval and at shutdown,
+    /// not with the configuration / database; never without `cache_state_persistent` (still
+    /// cached).
     #[tokio::test]
-    async fn state_is_written_only_when_persistent() {
+    async fn state_is_written_on_its_own_and_only_when_persistent() {
         let dir = std::env::temp_dir().join(format!("z2m-rs-persist-st-{}", std::process::id()));
-        let yaml = "homeassistant: false\nadvanced:\n  cache_state_persistent: false\n";
-        let c = controller_with(&dir, yaml);
         let update = serde_json::json!({"state": "ON"});
-        c.publish_state("0x01", update.as_object().unwrap().clone());
-        c.persist().await;
-        assert!(!dir.join("state.json").exists());
-        assert_eq!(c.state("0x01")["state"], "ON");
-
         let c = controller(&dir);
         c.publish_state("0x01", update.as_object().unwrap().clone());
         c.persist().await;
+        assert!(dir.join("database.db").exists());
+        assert!(!dir.join("state.json").exists());
+        c.persist_all().await;
         assert!(dir.join("state.json").exists());
+        assert!(dir.join("state-v2.json").exists());
+        let _ = std::fs::remove_dir_all(&dir);
+
+        let yaml = "homeassistant: false\nadvanced:\n  cache_state_persistent: false\n";
+        let c = controller_with(&dir, yaml);
+        c.publish_state("0x01", update.as_object().unwrap().clone());
+        c.persist_all().await;
+        assert!(!dir.join("state.json").exists());
+        assert_eq!(c.state("0x01")["state"], "ON");
         let _ = std::fs::remove_dir_all(dir);
     }
 }

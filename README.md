@@ -97,7 +97,8 @@ cargo run --release -- --data data
   zigbee2mqtt) and `state-v2.json` with the time each property was last updated:
   `{"<ieee>": {"<property>": {"value": ..., "timestamp": <epoch ms>}}}`. On start `state-v2.json` is used; if
   `state.json` is newer (zigbee2mqtt ran in between) or the only file, its values win and properties without a known
-  timestamp get the file's modification time.
+  timestamp get the file's modification time. Like zigbee2mqtt, both are written every 5 minutes (when the state
+  changed) and at shutdown, never with `advanced.cache_state_persistent: false`.
 
 ### Docker
 
