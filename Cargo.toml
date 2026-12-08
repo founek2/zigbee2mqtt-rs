@@ -3,7 +3,7 @@ members = [".", "crates/*"]
 
 [package]
 name = "zigbee2mqtt-rs"
-version = "0.8.1"
+version = "0.8.2"
 edition = "2024"
 default-run = "zigbee2mqtt-rs"
 build = "build/main.rs"
@@ -39,7 +39,7 @@ hex = "0.4.3"
 indexmap = { version = "2.14.2", features = ["serde"] }
 rand = "0.10.4"
 rhai = { version = "1.27.0", features = ["sync", "serde", "no_custom_syntax"] }
-zigbee2mqtt-rs-ezsp = { version = "0.2.2", path = "crates/ezsp" }
+zigbee2mqtt-rs-ezsp = { version = "0.2.3", path = "crates/ezsp" }
 # TLS (mqtts://) with rustls and its `ring` provider: aws-lc-rs would need cmake / a C toolchain
 rumqttc = { version = "0.25.1", default-features = false, features = [
     "use-rustls-no-provider",
