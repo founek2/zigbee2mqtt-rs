@@ -65,10 +65,16 @@ async fn run_mqtt(
         loop {
             match published.recv().await {
                 Ok(p) if p.scope == Scope::Frontend => {}
-                Ok(p) => match publisher.publish(message(&base_out, p)).await {
-                    Ok(()) => stats_bus.mqtt_stats().count_published(),
-                    Err(e) => tracing::debug!("MQTT publish failed: {e}"),
-                },
+                Ok(p) => {
+                    // a failed `bridge/logging` isn't logged: with
+                    // `log_debug_to_mqtt_frontend` that line would be published again
+                    let logging = p.topic == "bridge/logging";
+                    match publisher.publish(message(&base_out, p)).await {
+                        Ok(()) => stats_bus.mqtt_stats().count_published(),
+                        Err(_) if logging => {}
+                        Err(e) => tracing::debug!("MQTT publish failed: {e}"),
+                    }
+                }
                 Err(broadcast::error::RecvError::Lagged(n)) => {
                     tracing::warn!("MQTT publisher lagged, {n} messages dropped");
                 }

@@ -361,7 +361,14 @@ fn init_logging(config: &Config, bus: &Arc<Bus>) {
     log_layer::set_reload_handle(reload);
     tracing_subscriber::registry()
         .with(tracing_subscriber::fmt::layer().with_filter(filter))
-        .with(log_layer::BusLogLayer { tx: log_tx })
+        .with(
+            log_layer::BusLogLayer::new(
+                log_tx,
+                &config.settings.advanced.log_level,
+                config.settings.advanced.log_debug_to_mqtt_frontend,
+            )
+            .follow_log_level(),
+        )
         .init();
     log_layer::spawn_log_forwarder(bus.clone(), log_rx);
 }

@@ -107,6 +107,8 @@ pub struct AdvancedSettings {
     pub channel: u8,
     pub last_seen: String,
     pub log_level: String,
+    /// `bridge/logging` carries debug lines too (when `log_level` is `debug`); read at start
+    pub log_debug_to_mqtt_frontend: bool,
     /// adapter requests in flight at most (default: unlimited)
     pub adapter_concurrent: Option<u8>,
     /// dBm, set on the adapter at start
@@ -157,6 +159,7 @@ impl Default for AdvancedSettings {
             channel: 11,
             last_seen: "disable".into(),
             log_level: "info".into(),
+            log_debug_to_mqtt_frontend: false,
             adapter_concurrent: None,
             transmit_power: None,
             cache_state: true,

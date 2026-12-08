@@ -89,7 +89,9 @@ cargo run --release -- --data data
 * `--external-devices DIR` (optional, the directory may be missing): your own `*.rhai` definitions (directly or in subfolders, e.g. one per brand), same API as `devices/`. They take precedence over
   the built-in definitions for the same device (like zigbee2mqtt's external converters) and are published with
   `"source": "external"` in `bridge/devices`, so the frontend shows them as external.
-* Logging: `advanced.log_level` or `RUST_LOG=zigbee2mqtt_rs=debug`.
+* Logging: `advanced.log_level` or `RUST_LOG=zigbee2mqtt_rs=debug`. `bridge/logging` (MQTT and the web UI) carries
+  the lines at `advanced.log_level` and above, debug lines only with `advanced.log_debug_to_mqtt_frontend: true`
+  (read at start, like zigbee2mqtt).
 * Stop zigbee2mqtt first, only one process can open the serial port.
 * An existing zigbee2mqtt `data/` directory (configuration.yaml, database.db, state.json, coordinator_backup.json)
   can be used directly. **Make a backup first.**

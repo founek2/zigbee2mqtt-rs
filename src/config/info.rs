@@ -66,7 +66,8 @@ fn defaults(s: &Settings) -> Json {
             "cache_state_persistent": a.cache_state_persistent,
             "cache_state_save_interval": a.cache_state_save_interval,
             "cache_state_send_on_startup": a.cache_state_send_on_startup, "output": a.output,
-            "timestamp_format": "YYYY-MM-DD HH:mm:ss", "log_debug_to_mqtt_frontend": false,
+            "timestamp_format": "YYYY-MM-DD HH:mm:ss",
+            "log_debug_to_mqtt_frontend": a.log_debug_to_mqtt_frontend,
         },
         "ota": s.ota,
         "health": s.health,
@@ -91,12 +92,11 @@ fn defaults(s: &Settings) -> Json {
 }
 
 /// Settings zigbee2mqtt-rs doesn't support, shown in `bridge/info` as they are in effect whatever
-/// the file says (logs go to the console only, in text, info and above to the frontend).
+/// the file says (logs go to the console only, in text).
 fn unsupported_in_effect(config: &mut Json) {
     for (path, value) in [
         (&["advanced", "log_output"][..], json!(["console"])),
         (&["advanced", "log_console_json"], json!(false)),
-        (&["advanced", "log_debug_to_mqtt_frontend"], json!(false)),
         (&["advanced", "log_namespaced_levels"], json!({})),
         (&["serial", "disable_led"], json!(false)),
     ] {
