@@ -12,10 +12,14 @@ use tokio::sync::Notify;
 
 use crate::util::FileWrite;
 
+mod env;
 mod map_options;
 mod network;
 mod settings;
 
+use env::Applied;
+pub use env::EnvVars;
+pub(crate) use env::{EnvField, EnvOverrides};
 pub use map_options::{GraphvizColors, MapOptions};
 pub use network::NetworkSettings;
 use network::settings_of;
@@ -53,12 +57,29 @@ pub struct Config {
     path: PathBuf,
     raw: serde_yaml::Value,
     pub settings: Settings,
+    /// `ZIGBEE2MQTT_CONFIG_*` variables, applied over the file's settings
+    env: EnvVars,
+    /// the settings taken from `env`
+    applied: Vec<Applied>,
     dirty: bool,
     on_change: Option<Arc<Notify>>,
 }
 
 impl Config {
     pub fn load(path: &Path) -> Result<Self> {
+        let config = Self::load_with_env(path, EnvVars::from_process())?;
+        let names: Vec<&str> = config.applied.iter().map(|a| a.var.as_str()).collect();
+        if !names.is_empty() {
+            tracing::info!("Settings from environment variables: {}", names.join(", "));
+        }
+        for name in config.env.unused(&config.applied) {
+            tracing::warn!("{name} is not a setting zigbee2mqtt-rs uses, ignored");
+        }
+        Ok(config)
+    }
+
+    /// [`Config::load`] with the given `ZIGBEE2MQTT_CONFIG_*` variables.
+    pub fn load_with_env(path: &Path, env: EnvVars) -> Result<Self> {
         let text =
             std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
         let raw: serde_yaml::Value =
@@ -68,12 +89,14 @@ impl Config {
         } else {
             raw
         };
-        let settings = settings_of(&raw, path)
+        let (settings, applied) = settings_of(&raw, path, &env)
             .with_context(|| format!("invalid settings in {}", path.display()))?;
         Ok(Self {
             path: path.to_path_buf(),
             raw,
             settings,
+            env,
+            applied,
             dirty: false,
             on_change: None,
         })
@@ -81,7 +104,7 @@ impl Config {
 
     /// Re-derives the settings from the changed document and marks it to be written.
     fn changed(&mut self) -> Result<()> {
-        self.settings = settings_of(&self.raw, &self.path)?;
+        (self.settings, self.applied) = settings_of(&self.raw, &self.path, &self.env)?;
         self.dirty = true;
         if let Some(n) = &self.on_change {
             n.notify_one();
@@ -324,7 +347,7 @@ impl Config {
         }
         if let Err(e) = self.changed() {
             self.raw = before;
-            self.settings = settings_of(&self.raw, &self.path)?;
+            (self.settings, self.applied) = settings_of(&self.raw, &self.path, &self.env)?;
             return Err(e.context("invalid options"));
         }
         Ok(changed)
@@ -335,6 +358,9 @@ impl Config {
         let mut config = defaults(&self.settings);
         let raw: Json = serde_json::to_value(&self.raw).unwrap_or_default();
         merge(&mut config, &raw);
+        for a in &self.applied {
+            env::set_path(&mut config, &a.path, a.value.clone());
+        }
         if let Some(m) = config.get_mut("advanced").and_then(Json::as_object_mut) {
             m.remove("network_key");
         }

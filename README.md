@@ -31,6 +31,10 @@ Just replace docker image `koenkk/zigbee2mqtt` with `docker-registry.iotdomu.cz/
 - MQTT 100% compatible
 - websocket 100% compatible to re-use original web-UI (implemented topics and requests: [docs/api.md](docs/api.md))
 - configuration.yaml - supports subset of the features
+- `ZIGBEE2MQTT_CONFIG_*` environment variables override settings with zigbee2mqtt's names
+  (`ZIGBEE2MQTT_CONFIG_SERIAL_PORT`, `ZIGBEE2MQTT_CONFIG_MQTT_BASE_TOPIC`, ...). Unlike zigbee2mqtt they are never
+  written to configuration.yaml (removing a variable brings back the file's value), an invalid number is an error
+  instead of `NaN`, and only settings zigbee2mqtt-rs uses can be set (others are logged and ignored)
 - database.db - supports subset of the features
 
 ## Features

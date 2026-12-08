@@ -6,8 +6,9 @@ use std::path::PathBuf;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value as Json, json};
+use zigbee2mqtt_rs_derive::EnvOverride;
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, EnvOverride)]
 #[serde(default)]
 pub struct MqttSettings {
     pub base_topic: String,
@@ -32,7 +33,7 @@ impl Default for MqttSettings {
     }
 }
 
-#[derive(Debug, Clone, Deserialize, Default)]
+#[derive(Debug, Clone, Deserialize, Default, EnvOverride)]
 #[serde(default)]
 pub struct SerialSettings {
     pub port: Option<String>,
@@ -41,7 +42,7 @@ pub struct SerialSettings {
     pub rtscts: Option<bool>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, EnvOverride)]
 #[serde(default)]
 pub struct FrontendSettings {
     pub enabled: bool,
@@ -69,7 +70,7 @@ impl Default for FrontendSettings {
     }
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, EnvOverride)]
 #[serde(default)]
 pub struct AdvancedSettings {
     pub pan_id: Json,
@@ -106,7 +107,7 @@ pub struct DeviceSettings {
     pub options: Map<String, Json>,
 }
 
-#[derive(Debug, Clone, Deserialize, Default)]
+#[derive(Debug, Clone, Deserialize, Default, EnvOverride)]
 #[serde(default)]
 pub struct Settings {
     pub mqtt: MqttSettings,
@@ -120,8 +121,10 @@ pub struct Settings {
     #[serde(deserialize_with = "bool_or_object")]
     pub homeassistant: HomeAssistantSettings,
     pub health: HealthSettings,
+    #[env(skip)]
     pub devices: BTreeMap<String, DeviceSettings>,
     /// group ID (as text) -> settings
+    #[env(skip)]
     pub groups: BTreeMap<String, GroupSettings>,
     /// IEEE addresses of devices that may not join (removed from the network at start)
     pub blocklist: Vec<String>,
@@ -182,7 +185,7 @@ impl GroupSettings {
 }
 
 /// `health` (zigbee2mqtt settings): how often `bridge/health` is published.
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, EnvOverride)]
 #[serde(default)]
 pub struct HealthSettings {
     /// minutes
@@ -196,7 +199,7 @@ impl Default for HealthSettings {
 }
 
 /// `homeassistant` (zigbee2mqtt settings): MQTT discovery for Home Assistant.
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, EnvOverride)]
 #[serde(default)]
 pub struct HomeAssistantSettings {
     pub enabled: bool,
@@ -220,7 +223,7 @@ impl Default for HomeAssistantSettings {
 
 /// `ota` (zigbee2mqtt settings). Updates only run on request; the automatic update *check* when
 /// a device asks for an image is off by default here (zigbee2mqtt: on).
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, EnvOverride)]
 #[serde(default)]
 pub struct OtaSettings {
     /// minutes between automatic checks of one device
@@ -251,7 +254,7 @@ impl Default for OtaSettings {
 }
 
 /// `availability` (zigbee2mqtt defaults; `availability: true` enables it with the defaults).
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Default)]
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Default, EnvOverride)]
 #[serde(default)]
 pub struct AvailabilitySettings {
     pub enabled: bool,
@@ -260,7 +263,7 @@ pub struct AvailabilitySettings {
 }
 
 /// Routers / mains powered devices: pinged after `timeout` minutes without a message.
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, EnvOverride)]
 #[serde(default)]
 pub struct ActiveAvailability {
     /// minutes
@@ -283,7 +286,7 @@ impl Default for ActiveAvailability {
 }
 
 /// End devices: offline after `timeout` minutes without a message.
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, EnvOverride)]
 #[serde(default)]
 pub struct PassiveAvailability {
     /// minutes

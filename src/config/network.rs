@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result, bail};
 use serde_json::Value as Json;
 
+use super::env::{Applied, EnvOverrides, EnvVars, var_name};
 use super::{Config, Settings};
 use crate::util::FileWrite;
 
@@ -112,27 +113,60 @@ fn data_dir(config: &Path) -> &Path {
 }
 
 /// Typed settings of the raw document, with `!secret`-style references resolved (the raw document
-/// keeps the references, so write-backs never copy secrets into configuration.yaml).
-pub(super) fn settings_of(raw: &serde_yaml::Value, config: &Path) -> Result<Settings> {
+/// keeps the references, so write-backs never copy secrets into configuration.yaml), and the
+/// `ZIGBEE2MQTT_CONFIG_*` variables applied over them (also only to the typed settings).
+pub(super) fn settings_of(
+    raw: &serde_yaml::Value,
+    config: &Path,
+    env: &EnvVars,
+) -> Result<(Settings, Vec<Applied>)> {
     let mut resolved = raw.clone();
+    let mut env = env.clone();
     for (section, key) in VALUE_REFS {
-        let Some(value) = resolved.get_mut(section).and_then(|s| s.get_mut(key)) else {
-            continue;
-        };
-        let Some((file, ref_key)) = value.as_str().and_then(parse_value_ref) else {
-            continue;
-        };
-        let path = data_dir(config).join(&file);
-        let text = std::fs::read_to_string(&path)
-            .with_context(|| format!("{section}.{key}: reading {}", path.display()))?;
-        let doc: serde_yaml::Value = serde_yaml::from_str(&text)
-            .with_context(|| format!("{section}.{key}: parsing {}", path.display()))?;
-        *value = doc
-            .get(ref_key.as_str())
-            .cloned()
-            .with_context(|| format!("{section}.{key}: no '{ref_key}' in {}", path.display()))?;
+        if let Some(value) = resolved.get_mut(section).and_then(|s| s.get_mut(key))
+            && let Some(referenced) = value
+                .as_str()
+                .map(|text| resolve_ref(text, &format!("{section}.{key}"), config))
+                .transpose()?
+                .flatten()
+        {
+            *value = referenced;
+        }
+        // a variable can be a reference too (zigbee2mqtt writes it to the file, then reads it)
+        let var = var_name(&[section, key]);
+        if let Some(referenced) = env
+            .get(&var)
+            .map(|text| resolve_ref(text, &var, config))
+            .transpose()?
+            .flatten()
+        {
+            let text = match referenced {
+                serde_yaml::Value::String(s) => s,
+                other => serde_json::to_string(&other)?,
+            };
+            env.set(&var, text);
+        }
     }
-    Ok(serde_yaml::from_value(resolved)?)
+    let mut settings: Settings = serde_yaml::from_value(resolved)?;
+    let applied = EnvOverrides::apply(&env, &mut settings)?;
+    Ok((settings, applied))
+}
+
+/// The value `text` refers to (`'!secret network_key'`), `None` when it is no reference; `label`
+/// names the setting in errors.
+fn resolve_ref(text: &str, label: &str, config: &Path) -> Result<Option<serde_yaml::Value>> {
+    let Some((file, ref_key)) = parse_value_ref(text) else {
+        return Ok(None);
+    };
+    let path = data_dir(config).join(&file);
+    let content = std::fs::read_to_string(&path)
+        .with_context(|| format!("{label}: reading {}", path.display()))?;
+    let doc: serde_yaml::Value = serde_yaml::from_str(&content)
+        .with_context(|| format!("{label}: parsing {}", path.display()))?;
+    doc.get(ref_key.as_str())
+        .cloned()
+        .map(Some)
+        .with_context(|| format!("{label}: no '{ref_key}' in {}", path.display()))
 }
 
 /// Writes `key` of a referenced YAML file (zigbee2mqtt `yaml.updateIfChanged`).

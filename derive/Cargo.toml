@@ -1,0 +1,19 @@
+[package]
+name = "zigbee2mqtt-rs-derive"
+version = "0.1.0"
+edition = "2024"
+authors = ["Martin Skalický"]
+description = "Derive macros of zigbee2mqtt-rs (settings overridden by ZIGBEE2MQTT_CONFIG_* variables)"
+license = "MIT"
+repository = "https://github.com/founek2/zigbee2mqtt-rs"
+
+[lib]
+proc-macro = true
+
+[dependencies]
+proc-macro2 = "1.0.107"
+quote = "1.0.47"
+syn = { version = "2.0.119", features = ["full"] }
+
+[lints]
+workspace = true

@@ -2238,7 +2238,17 @@ dependencies = [
  "zigbee-sim",
  "zigbee-zcl",
  "zigbee-znp",
+ "zigbee2mqtt-rs-derive",
  "zigbee2mqtt-rs-ezsp",
+]
+
+[[package]]
+name = "zigbee2mqtt-rs-derive"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
 ]
 
 [[package]]

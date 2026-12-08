@@ -150,3 +150,149 @@ fn map_colors_default_per_color() {
     assert_eq!(colors.font.enddevice, "#000000");
     assert_eq!(colors.line.inactive, "#994444");
 }
+
+fn config_env(name: &str, yaml: &str, vars: &[(&str, &str)]) -> Config {
+    let dir = std::env::temp_dir().join(format!("z2m-rs-env-{name}-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("configuration.yaml");
+    std::fs::write(&path, yaml).unwrap();
+    Config::load_with_env(&path, EnvVars::from_vars(vars.iter().copied())).unwrap()
+}
+
+/// zigbee2mqtt `applyEnvironmentVariables`: the setting's path, upper case, joined by `_` (keys
+/// with `_` included); values parsed by the type of the setting.
+#[test]
+fn environment_variables_override_settings() {
+    let c = config_env(
+        "override",
+        "serial:\n  port: /dev/ttyUSB0\nmqtt:\n  base_topic: z2m\n",
+        &[
+            ("ZIGBEE2MQTT_CONFIG_SERIAL_PORT", "/dev/ttyACM0"),
+            ("ZIGBEE2MQTT_CONFIG_MQTT_BASE_TOPIC", "zigbee"),
+            ("ZIGBEE2MQTT_CONFIG_ADVANCED_LOG_LEVEL", "debug"),
+            // JavaScript `value * 1`
+            ("ZIGBEE2MQTT_CONFIG_FRONTEND_PORT", "0x1f91"),
+            ("ZIGBEE2MQTT_CONFIG_SERIAL_BAUDRATE", " 115200 "),
+            ("ZIGBEE2MQTT_CONFIG_HEALTH_INTERVAL", "2.5"),
+            // `value.toLowerCase() === "true"`
+            ("ZIGBEE2MQTT_CONFIG_HOMEASSISTANT_ENABLED", "TRUE"),
+            ("ZIGBEE2MQTT_CONFIG_SERIAL_RTSCTS", "yes"),
+            // several types: `JSON.parse`, else the text
+            ("ZIGBEE2MQTT_CONFIG_ADVANCED_PAN_ID", "6755"),
+            ("ZIGBEE2MQTT_CONFIG_ADVANCED_EXT_PAN_ID", "GENERATE"),
+            ("ZIGBEE2MQTT_CONFIG_BLOCKLIST", r#"["0x0017880104e45517"]"#),
+            (
+                "ZIGBEE2MQTT_CONFIG_MAP_OPTIONS_GRAPHVIZ_COLORS_FILL_ROUTER",
+                "#000000",
+            ),
+            // empty: ignored, like zigbee2mqtt
+            ("ZIGBEE2MQTT_CONFIG_MQTT_SERVER", ""),
+        ],
+    );
+    let s = &c.settings;
+    assert_eq!(s.serial.port.as_deref(), Some("/dev/ttyACM0"));
+    assert_eq!(s.mqtt.base_topic, "zigbee");
+    assert_eq!(s.advanced.log_level, "debug");
+    assert_eq!(s.frontend.port, 8081);
+    assert_eq!(s.serial.baudrate, Some(115_200));
+    assert_eq!(s.health.interval, 2.5);
+    assert!(s.homeassistant.enabled);
+    assert_eq!(s.serial.rtscts, Some(false));
+    assert_eq!(s.advanced.pan_id, json!(6755));
+    assert_eq!(s.advanced.ext_pan_id, json!("GENERATE"));
+    assert_eq!(s.blocklist, ["0x0017880104e45517"]);
+    assert_eq!(s.map_options.graphviz.colors.fill.router, "#000000");
+    assert_eq!(s.mqtt.server, "mqtt://localhost:1883");
+    // a section missing from the file: the variable sets the port, the frontend stays disabled
+    assert!(!s.frontend.enabled);
+}
+
+#[test]
+fn environment_variables_are_not_written() {
+    let mut c = config_env(
+        "not-written",
+        "mqtt:\n  server: mqtt://a\n",
+        &[("ZIGBEE2MQTT_CONFIG_MQTT_SERVER", "mqtt://b")],
+    );
+    assert_eq!(c.settings.mqtt.server, "mqtt://b");
+    let options = json!({"advanced": {"log_level": "debug"}, "mqtt": {"server": "mqtt://c"}});
+    c.apply_options(options.as_object().unwrap()).unwrap();
+    assert_eq!(
+        c.settings.mqtt.server, "mqtt://b",
+        "the variable still wins"
+    );
+    assert_eq!(c.settings.advanced.log_level, "debug");
+    c.write_now().unwrap();
+    let written = std::fs::read_to_string(&c.path).unwrap();
+    assert!(written.contains("mqtt://c"), "{written}");
+    assert!(!written.contains("mqtt://b"), "{written}");
+    // bridge/info shows the values in effect, secrets still removed
+    let c = config_env(
+        "info",
+        "mqtt:\n  server: mqtt://a\n  password: file\n",
+        &[
+            ("ZIGBEE2MQTT_CONFIG_MQTT_SERVER", "mqtt://b"),
+            ("ZIGBEE2MQTT_CONFIG_MQTT_PASSWORD", "env"),
+            ("ZIGBEE2MQTT_CONFIG_FRONTEND_PORT", "8081"),
+        ],
+    );
+    let info = c.info_json();
+    assert_eq!(info["mqtt"]["server"], "mqtt://b");
+    assert!(info["mqtt"].get("password").is_none());
+    assert_eq!(info["frontend"]["port"], 8081);
+}
+
+#[test]
+fn environment_variable_errors_and_unused() {
+    let dir = std::env::temp_dir().join(format!("z2m-rs-env-errors-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("configuration.yaml");
+    std::fs::write(&path, "").unwrap();
+    let env = EnvVars::from_vars([("ZIGBEE2MQTT_CONFIG_FRONTEND_PORT", "abc")]);
+    let err = format!("{:#}", Config::load_with_env(&path, env).err().unwrap());
+    assert!(
+        err.ends_with("ZIGBEE2MQTT_CONFIG_FRONTEND_PORT: 'abc' is not a number"),
+        "{err}"
+    );
+    let env = EnvVars::from_vars([("ZIGBEE2MQTT_CONFIG_FRONTEND_PORT", "70000")]);
+    let err = format!("{:#}", Config::load_with_env(&path, env).err().unwrap());
+    assert!(err.ends_with("'70000' is not a valid u16"), "{err}");
+
+    let c = config_env(
+        "unused",
+        "",
+        &[
+            ("ZIGBEE2MQTT_CONFIG_ADVANCED_LOG_ROTATION", "false"),
+            ("ZIGBEE2MQTT_CONFIG_SERIAL_PORT", "/dev/x"),
+            ("OTHER_VARIABLE", "x"),
+        ],
+    );
+    assert_eq!(
+        c.env.unused(&c.applied).collect::<Vec<_>>(),
+        ["ZIGBEE2MQTT_CONFIG_ADVANCED_LOG_ROTATION"]
+    );
+}
+
+/// A variable can be a `!secret` reference, like a value in the file.
+#[test]
+fn environment_variable_secret_references() {
+    let dir = std::env::temp_dir().join(format!("z2m-rs-env-secret-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("secret.yaml"),
+        "password: s3cret\nkey: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]\n",
+    )
+    .unwrap();
+    let path = dir.join("configuration.yaml");
+    std::fs::write(&path, "mqtt:\n  password: plain\n").unwrap();
+    let env = EnvVars::from_vars([
+        ("ZIGBEE2MQTT_CONFIG_MQTT_PASSWORD", "!secret password"),
+        ("ZIGBEE2MQTT_CONFIG_ADVANCED_NETWORK_KEY", "!secret key"),
+    ]);
+    let c = Config::load_with_env(&path, env).unwrap();
+    assert_eq!(c.settings.mqtt.password.as_deref(), Some("s3cret"));
+    assert_eq!(
+        c.settings.advanced.network_key,
+        json!([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16])
+    );
+}
