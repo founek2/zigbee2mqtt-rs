@@ -39,7 +39,7 @@ hex = "0.4.3"
 indexmap = { version = "2.14.2", features = ["serde"] }
 rand = "0.10.4"
 rhai = { version = "1.27.0", features = ["sync", "serde", "no_custom_syntax"] }
-zigbee2mqtt-rs-ezsp = { version = "0.2.1" }
+zigbee2mqtt-rs-ezsp = { version = "0.2.1", path = "crates/ezsp" }
 rumqttc = { version = "0.25.1", default-features = false }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = { version = "1.0.154", features = ["preserve_order", "raw_value"] }

@@ -2254,13 +2254,12 @@ dependencies = [
 [[package]]
 name = "zigbee2mqtt-rs-ezsp"
 version = "0.2.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "45ca7122c4ef7d94705f8168cfeffc1fe62e42b48afb05b13c8ee7fa410a971b"
 dependencies = [
  "thiserror",
  "tokio",
  "tokio-serial",
  "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]

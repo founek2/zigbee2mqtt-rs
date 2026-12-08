@@ -297,7 +297,7 @@ relayed by a device reaches these decoders.
 - **Bounded reads.** Length prefixes are checked against what is actually
   present rather than trusted.
 
-Fuzzing is part of the build rather than an occasional exercise. See
+See
 [SECURITY.md](SECURITY.md) for what counts as a security issue and how to
 report one.
 
@@ -310,19 +310,13 @@ report one.
 | fuzz executions to date | ~89.2M, no crashes |
 | hardware-confirmed paths | bringup end to end, a real device join, and a command that actuated it |
 
-Fuzzing is part of the build rather than an occasional exercise. CI compiles
-every target and runs a 30-second smoke campaign on each; long campaigns are a
-separate, deliberate activity. **Everything runs on stable** -- `--sanitizer
-none` is what makes that possible, and it costs little, because this crate
-forbids `unsafe` and so AddressSanitizer has almost nothing to find. The
-fuzzer is here for panics and hangs on malformed input, which the lints forbid
-and libFuzzer finds either way. Any crashing input worth keeping goes into
-`tests/hardware_regression.rs`, where it runs on stable forever instead of only
-during a campaign.
+The fuzz targets are not part of this copy (in the zigbee2mqtt-rs workspace); the
+fuzzing figures above were collected on the standalone crate, whose parsers are
+unchanged. Any crashing input worth keeping goes into
+`tests/hardware_regression.rs`, where it runs on stable forever.
 
 ```bash
 ./scripts/verify.sh              # everything CI runs, in CI's order
-cargo fuzz run ash_frame_decode --sanitizer none -- -max_total_time=300
 ```
 
 ## Hardware validation
