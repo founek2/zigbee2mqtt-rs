@@ -2,7 +2,7 @@
 edition = "2024"
 rust-version = "1.90"
 name = "zigbee2mqtt-rs-ezsp"
-version = "0.2.1"
+version = "0.2.2"
 authors = ["Li Zhou <ervingzhou@gmail.com>"]
 build = false
 exclude = ["/.github", "/scripts"]
