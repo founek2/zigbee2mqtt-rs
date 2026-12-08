@@ -80,7 +80,6 @@ fn defaults(s: &Settings) -> Json {
     // zigbee2mqtt leaves these out unless set
     for (key, value) in [
         ("adapter_concurrent", a.adapter_concurrent.map(Json::from)),
-        ("adapter_delay", a.adapter_delay.map(Json::from)),
         ("transmit_power", a.transmit_power.map(Json::from)),
     ] {
         if let Some(value) = value {

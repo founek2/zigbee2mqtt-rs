@@ -54,18 +54,18 @@ pub(super) fn connect(options: Options, cap: usize) -> (Client, EventLoop) {
 }
 
 fn qos4(q: u8) -> rumqttc::QoS {
-    if q >= 1 {
-        rumqttc::QoS::AtLeastOnce
-    } else {
-        rumqttc::QoS::AtMostOnce
+    match q {
+        0 => rumqttc::QoS::AtMostOnce,
+        1 => rumqttc::QoS::AtLeastOnce,
+        _ => rumqttc::QoS::ExactlyOnce,
     }
 }
 
 fn qos5(q: u8) -> v5::mqttbytes::QoS {
-    if q >= 1 {
-        v5::mqttbytes::QoS::AtLeastOnce
-    } else {
-        v5::mqttbytes::QoS::AtMostOnce
+    match q {
+        0 => v5::mqttbytes::QoS::AtMostOnce,
+        1 => v5::mqttbytes::QoS::AtLeastOnce,
+        _ => v5::mqttbytes::QoS::ExactlyOnce,
     }
 }
 

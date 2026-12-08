@@ -10,13 +10,15 @@ use indexmap::IndexMap;
 use serde_json::{Value as Json, json};
 use tokio::sync::broadcast;
 
+use crate::config::Delivery;
+
 /// A message published by the bridge (topic without `base_topic`).
 #[derive(Debug, Clone)]
 pub struct Published {
     pub topic: String,
     pub payload: String,
     pub retain: bool,
-    /// MQTT QoS (0 or 1)
+    /// MQTT QoS (0, 1 or 2)
     pub qos: u8,
     /// MQTT 5 message expiry interval in seconds (zigbee2mqtt device / group `retention`)
     pub expiry: Option<u32>,
@@ -150,15 +152,15 @@ impl Bus {
         self.send(topic, payload, retain, qos, None, Scope::All);
     }
 
-    /// A device / group state: like [`Self::publish`], expiring after `expiry` seconds on an
-    /// MQTT 5 broker (zigbee2mqtt `retention`).
-    pub fn publish_state(&self, topic: &str, payload: String, retain: bool, expiry: Option<u32>) {
-        self.send(topic, payload, retain, 0, expiry, Scope::All);
+    /// A device / group state, published as its settings say (QoS, MQTT 5 expiry).
+    pub fn publish_state(&self, topic: &str, payload: String, d: Delivery) {
+        self.send(topic, payload, d.retain, d.qos, d.expiry, Scope::All);
     }
 
-    /// Publishes under `base_topic` to MQTT only (not to the frontend), never cached.
-    pub fn publish_mqtt(&self, topic: &str, payload: String, retain: bool, expiry: Option<u32>) {
-        self.send(topic, payload, retain, 0, expiry, Scope::Mqtt);
+    /// Like [`Self::publish_state`] under `base_topic` to MQTT only (not to the frontend),
+    /// never cached (zigbee2mqtt's `output: attribute` topics).
+    pub fn publish_mqtt(&self, topic: &str, payload: String, d: Delivery) {
+        self.send(topic, payload, d.retain, d.qos, d.expiry, Scope::Mqtt);
     }
 
     /// Publishes to the frontend only, never cached.
@@ -386,10 +388,17 @@ mod tests {
     fn retained_state_keeps_its_expiry() {
         let bus = Bus::new();
         let mut rx = bus.subscribe();
-        bus.publish_state("door", "{}".into(), true, Some(37));
-        assert_eq!(rx.try_recv().unwrap().expiry, Some(37));
-        assert_eq!(bus.retained_messages()[0].expiry, Some(37));
-        bus.publish_state("door", String::new(), true, Some(37));
+        let d = Delivery {
+            retain: true,
+            qos: 2,
+            expiry: Some(37),
+        };
+        bus.publish_state("door", "{}".into(), d);
+        let p = rx.try_recv().unwrap();
+        assert_eq!((p.qos, p.expiry), (2, Some(37)));
+        let p = &bus.retained_messages()[0];
+        assert_eq!((p.qos, p.expiry), (2, Some(37)));
+        bus.publish_state("door", String::new(), d);
         assert!(bus.retained_messages().is_empty());
     }
 

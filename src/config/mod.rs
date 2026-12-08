@@ -25,8 +25,8 @@ pub use map_options::{GraphvizColors, MapOptions};
 pub use network::NetworkSettings;
 use network::settings_of;
 pub use settings::{
-    AvailabilitySettings, DeviceSettings, FrontendSettings, GroupSettings, HomeAssistantSettings,
-    MqttSettings, OtaSettings, Output, SerialSettings, Settings,
+    AvailabilitySettings, Delivery, DeviceSettings, FrontendSettings, GroupSettings,
+    HomeAssistantSettings, MqttSettings, OtaSettings, Output, SerialSettings, Settings,
 };
 
 /// zigbee2mqtt `validateFriendlyName`.
@@ -166,7 +166,7 @@ impl Config {
         if self.settings.mqtt.version == Some(5) {
             return Ok(());
         }
-        let retention = |ieee: &String| self.device(ieee).retention().is_some_and(|r| r != 0);
+        let retention = |ieee: &String| self.device(ieee).delivery().expiry.is_some_and(|r| r != 0);
         if self.settings.devices.keys().any(retention) {
             bail!("MQTT retention requires protocol version 5");
         }

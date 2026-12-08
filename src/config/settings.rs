@@ -109,8 +109,6 @@ pub struct AdvancedSettings {
     pub log_level: String,
     /// adapter requests in flight at most (default: unlimited)
     pub adapter_concurrent: Option<u8>,
-    /// ms between two adapter requests
-    pub adapter_delay: Option<u16>,
     /// dBm, set on the adapter at start
     pub transmit_power: Option<i8>,
     /// `false`: a state message holds only what changed (the state is still cached)
@@ -157,7 +155,6 @@ impl Default for AdvancedSettings {
             last_seen: "disable".into(),
             log_level: "info".into(),
             adapter_concurrent: None,
-            adapter_delay: None,
             transmit_power: None,
             cache_state: true,
             cache_state_persistent: true,
@@ -208,17 +205,37 @@ pub struct Settings {
     pub map_options: super::MapOptions,
 }
 
-/// zigbee2mqtt `retention`: the MQTT 5 message expiry (seconds) of the entity's state messages.
-fn retention(options: &Map<String, Json>) -> Option<u32> {
-    options
-        .get("retention")
-        .and_then(Json::as_u64)
-        .map(|r| u32::try_from(r).unwrap_or(u32::MAX))
+/// How a device / group state is published (zigbee2mqtt entity options `retain`, `qos`,
+/// `retention`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Delivery {
+    pub retain: bool,
+    /// MQTT QoS (0, 1 or 2)
+    pub qos: u8,
+    /// MQTT 5 message expiry interval in seconds
+    pub expiry: Option<u32>,
+}
+
+/// zigbee2mqtt `publishEntityState`: an entity's state messages are published with its
+/// `retain`, `qos` (0, 1 or 2; 0 by default) and `retention` (MQTT 5 message expiry, seconds).
+fn delivery(retain: Option<bool>, options: &Map<String, Json>) -> Delivery {
+    let qos = options.get("qos").and_then(Json::as_u64);
+    Delivery {
+        retain: retain.unwrap_or(false),
+        qos: qos
+            .and_then(|q| u8::try_from(q).ok())
+            .filter(|q| *q <= 2)
+            .unwrap_or(0),
+        expiry: options
+            .get("retention")
+            .and_then(Json::as_u64)
+            .map(|r| u32::try_from(r).unwrap_or(u32::MAX)),
+    }
 }
 
 impl DeviceSettings {
-    pub fn retention(&self) -> Option<u32> {
-        retention(&self.options)
+    pub fn delivery(&self) -> Delivery {
+        delivery(self.retain, &self.options)
     }
 
     /// Adds `defaults` (`device_options`) under the device's own options (zigbee2mqtt
@@ -280,8 +297,8 @@ pub struct GroupSettings {
 }
 
 impl GroupSettings {
-    pub fn retention(&self) -> Option<u32> {
-        retention(&self.options)
+    pub fn delivery(&self) -> Delivery {
+        delivery(self.retain, &self.options)
     }
 
     /// `optimistic` (default true): the group state follows its members and the other way round.

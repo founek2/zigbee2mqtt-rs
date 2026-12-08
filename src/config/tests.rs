@@ -367,7 +367,7 @@ fn retention_requires_mqtt_5() {
     let devices = "devices:\n  '0x01':\n    friendly_name: lamp\n";
     let yaml = format!("{devices}device_options:\n  retention: 60\n");
     let c = config("retention4", &yaml);
-    assert_eq!(c.device("0x01").retention(), Some(60));
+    assert_eq!(c.device("0x01").delivery().expiry, Some(60));
     assert_eq!(
         c.check_mqtt_retention().unwrap_err().to_string(),
         "MQTT retention requires protocol version 5"
@@ -379,4 +379,23 @@ fn retention_requires_mqtt_5() {
             .check_mqtt_retention()
             .is_ok()
     );
+}
+
+/// zigbee2mqtt entity options `retain` / `qos` / `retention` (`getObjectProperty(entity.options,
+/// "qos", 0)`); `qos` from `device_options` too, a value outside 0..=2 is ignored.
+#[test]
+fn delivery_of_entity_states() {
+    let yaml = "device_options:\n  qos: 1\ndevices:\n  '0x01':\n    retain: true\n    qos: 2\n  \
+                '0x02':\n    retention: 60\n  '0x03':\n    qos: 7\n";
+    let c = config("delivery", yaml);
+    let d = |ieee: &str| c.device(ieee).delivery();
+    let expected = |retain, qos, expiry| Delivery {
+        retain,
+        qos,
+        expiry,
+    };
+    assert_eq!(d("0x01"), expected(true, 2, None));
+    assert_eq!(d("0x02"), expected(false, 1, Some(60)));
+    assert_eq!(d("0x03"), expected(false, 0, None));
+    assert_eq!(c.group(5).delivery(), Delivery::default());
 }
