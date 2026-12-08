@@ -18,6 +18,8 @@ pub struct Published {
     pub retain: bool,
     /// MQTT QoS (0 or 1)
     pub qos: u8,
+    /// MQTT 5 message expiry interval in seconds (zigbee2mqtt device / group `retention`)
+    pub expiry: Option<u32>,
     pub scope: Scope,
 }
 
@@ -64,8 +66,8 @@ pub struct Inbound {
 }
 
 pub struct Bus {
-    /// topic -> (payload, QoS)
-    retained: Mutex<IndexMap<String, (String, u8)>>,
+    /// topic -> the last retained message
+    retained: Mutex<IndexMap<String, Published>>,
     tx: broadcast::Sender<Published>,
     /// active subscriptions to topics outside `base_topic`
     external_filters: Mutex<BTreeSet<String>>,
@@ -145,54 +147,58 @@ impl Bus {
 
     /// Like [`Self::publish`] with an MQTT QoS (zigbee2mqtt uses QoS 1 for availability).
     pub fn publish_qos(&self, topic: &str, payload: String, retain: bool, qos: u8) {
-        {
-            let mut r = self.retained.lock();
-            if retain && !payload.is_empty() {
-                r.insert(topic.to_string(), (payload.clone(), qos));
-            } else if retain {
-                r.shift_remove(topic);
-            }
-        }
-        let _ = self.tx.send(Published {
-            topic: topic.to_string(),
-            payload,
-            retain,
-            qos,
-            scope: Scope::All,
-        });
+        self.send(topic, payload, retain, qos, None, Scope::All);
+    }
+
+    /// A device / group state: like [`Self::publish`], expiring after `expiry` seconds on an
+    /// MQTT 5 broker (zigbee2mqtt `retention`).
+    pub fn publish_state(&self, topic: &str, payload: String, retain: bool, expiry: Option<u32>) {
+        self.send(topic, payload, retain, 0, expiry, Scope::All);
     }
 
     /// Publishes under `base_topic` to MQTT only (not to the frontend), never cached.
-    pub fn publish_mqtt(&self, topic: &str, payload: String, retain: bool) {
-        let _ = self.tx.send(Published {
-            topic: topic.to_string(),
-            payload,
-            retain,
-            qos: 0,
-            scope: Scope::Mqtt,
-        });
+    pub fn publish_mqtt(&self, topic: &str, payload: String, retain: bool, expiry: Option<u32>) {
+        self.send(topic, payload, retain, 0, expiry, Scope::Mqtt);
     }
 
     /// Publishes to the frontend only, never cached.
     pub fn publish_frontend(&self, topic: &str, payload: String) {
-        let _ = self.tx.send(Published {
-            topic: topic.to_string(),
-            payload,
-            retain: false,
-            qos: 0,
-            scope: Scope::Frontend,
-        });
+        self.send(topic, payload, false, 0, None, Scope::Frontend);
     }
 
     /// Publishes to `topic` as is (not under `base_topic`): MQTT only, never cached.
     pub fn publish_external(&self, topic: &str, payload: String, retain: bool, qos: u8) {
-        let _ = self.tx.send(Published {
+        self.send(topic, payload, retain, qos, None, Scope::External);
+    }
+
+    /// Sends a message to the transports; retained messages to everyone are cached (an empty
+    /// payload clears the topic).
+    fn send(
+        &self,
+        topic: &str,
+        payload: String,
+        retain: bool,
+        qos: u8,
+        expiry: Option<u32>,
+        scope: Scope,
+    ) {
+        let p = Published {
             topic: topic.to_string(),
             payload,
             retain,
             qos,
-            scope: Scope::External,
-        });
+            expiry,
+            scope,
+        };
+        if retain && scope == Scope::All {
+            let mut r = self.retained.lock();
+            if p.payload.is_empty() {
+                r.shift_remove(topic);
+            } else {
+                r.insert(topic.to_string(), p.clone());
+            }
+        }
+        let _ = self.tx.send(p);
     }
 
     /// Subscribes to an MQTT topic filter outside `base_topic`; matching messages arrive on
@@ -246,17 +252,14 @@ impl Bus {
         self.retained
             .lock()
             .iter()
-            .map(|(k, (v, _))| (k.clone(), v.clone()))
+            .map(|(k, p)| (k.clone(), p.payload.clone()))
             .collect()
     }
 
-    /// Retained messages with their QoS (republished to MQTT after a reconnect).
-    pub fn retained_with_qos(&self) -> Vec<(String, String, u8)> {
-        self.retained
-            .lock()
-            .iter()
-            .map(|(k, (v, q))| (k.clone(), v.clone(), *q))
-            .collect()
+    /// The retained messages as published, QoS and expiry included (republished to MQTT
+    /// after a reconnect).
+    pub fn retained_messages(&self) -> Vec<Published> {
+        self.retained.lock().values().cloned().collect()
     }
 
     /// `bridge/event`
@@ -361,8 +364,11 @@ mod tests {
         bus.publish("door", "{}".into(), true);
         assert_eq!(rx.try_recv().unwrap().qos, 1);
         assert_eq!(rx.try_recv().unwrap().qos, 0);
+        let retained: Vec<_> = (bus.retained_messages().into_iter())
+            .map(|p| (p.topic, p.payload, p.qos))
+            .collect();
         assert_eq!(
-            bus.retained_with_qos(),
+            retained,
             vec![
                 (
                     "door/availability".to_string(),
@@ -372,6 +378,19 @@ mod tests {
                 ("door".to_string(), "{}".to_string(), 0)
             ]
         );
+    }
+
+    /// zigbee2mqtt `retainedMessages` keep the publish options: the expiry (`retention`) is
+    /// sent again with the retained state after a reconnect.
+    #[test]
+    fn retained_state_keeps_its_expiry() {
+        let bus = Bus::new();
+        let mut rx = bus.subscribe();
+        bus.publish_state("door", "{}".into(), true, Some(37));
+        assert_eq!(rx.try_recv().unwrap().expiry, Some(37));
+        assert_eq!(bus.retained_messages()[0].expiry, Some(37));
+        bus.publish_state("door", String::new(), true, Some(37));
+        assert!(bus.retained_messages().is_empty());
     }
 
     #[test]

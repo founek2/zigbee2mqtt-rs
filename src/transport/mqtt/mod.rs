@@ -1,5 +1,6 @@
-//! MQTT transport: publishes the bus under `base_topic`, forwards requests.
+//! MQTT transport (MQTT 3.1.1 or 5): publishes the bus under `base_topic`, forwards requests.
 
+mod client;
 mod options;
 mod tls;
 
@@ -7,17 +8,18 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::Result;
-use rumqttc::{AsyncClient, Event, MqttOptions, Packet, QoS};
 use tokio::sync::{broadcast, mpsc};
 
+use self::client::{Incoming, Message};
+use self::options::Options;
 use super::parse_payload;
-use crate::bus::{Bus, Inbound, Scope, SubscriptionChange};
+use crate::bus::{Bus, Inbound, Published, Scope, SubscriptionChange};
 use crate::config::MqttSettings;
 
 /// The MQTT connection of the settings, checked (and its TLS files read) at start.
 pub struct Mqtt {
     settings: MqttSettings,
-    options: MqttOptions,
+    options: Options,
 }
 
 impl Mqtt {
@@ -33,14 +35,26 @@ impl Mqtt {
 
 async fn run_mqtt(
     settings: MqttSettings,
-    options: MqttOptions,
+    options: Options,
     bus: Arc<Bus>,
     inbound: mpsc::Sender<Inbound>,
 ) -> Result<()> {
     let base = settings.base_topic.clone();
     // zigbee2mqtt `force_disable_retain`: nothing is published retained
     let retain = !settings.force_disable_retain;
-    let (client, mut eventloop) = AsyncClient::new(options, 256);
+    let (client, mut eventloop) = client::connect(options, 256);
+    // the message of a bus publish (topic under `base_topic` unless external)
+    let message = move |base: &str, p: Published| Message {
+        topic: if p.is_external() {
+            p.topic
+        } else {
+            format!("{base}/{}", p.topic)
+        },
+        payload: p.payload,
+        qos: p.qos,
+        retain: p.retain && retain,
+        expiry: p.expiry,
+    };
 
     // bus -> broker
     let mut published = bus.subscribe();
@@ -51,20 +65,10 @@ async fn run_mqtt(
         loop {
             match published.recv().await {
                 Ok(p) if p.scope == Scope::Frontend => {}
-                Ok(p) => {
-                    let topic = if p.is_external() {
-                        p.topic
-                    } else {
-                        format!("{base_out}/{}", p.topic)
-                    };
-                    match publisher
-                        .publish(topic, qos(p.qos), p.retain && retain, p.payload)
-                        .await
-                    {
-                        Ok(()) => stats_bus.mqtt_stats().count_published(),
-                        Err(e) => tracing::debug!("MQTT publish failed: {e}"),
-                    }
-                }
+                Ok(p) => match publisher.publish(message(&base_out, p)).await {
+                    Ok(()) => stats_bus.mqtt_stats().count_published(),
+                    Err(e) => tracing::debug!("MQTT publish failed: {e}"),
+                },
                 Err(broadcast::error::RecvError::Lagged(n)) => {
                     tracing::warn!("MQTT publisher lagged, {n} messages dropped");
                 }
@@ -79,9 +83,7 @@ async fn run_mqtt(
     tokio::spawn(async move {
         loop {
             let result = match changes.recv().await {
-                Ok(SubscriptionChange::Subscribe(f)) => {
-                    subscriber.subscribe(f, QoS::AtMostOnce).await
-                }
+                Ok(SubscriptionChange::Subscribe(f)) => subscriber.subscribe(f).await,
                 Ok(SubscriptionChange::Unsubscribe(f)) => subscriber.unsubscribe(f).await,
                 Err(broadcast::error::RecvError::Lagged(_)) => continue,
                 Err(broadcast::error::RecvError::Closed) => break,
@@ -95,28 +97,28 @@ async fn run_mqtt(
     let prefix = format!("{base}/");
     loop {
         match eventloop.poll().await {
-            Ok(Event::Incoming(Packet::ConnAck(_))) => {
+            Ok(Incoming::ConnAck) => {
                 tracing::info!("Connected to MQTT server {}", settings.server);
                 bus.mqtt_stats().set_connected(true);
                 // try_* : awaiting here would block the event loop that drains the request queue
-                client.try_subscribe(format!("{base}/#"), QoS::AtMostOnce)?;
+                client.try_subscribe(format!("{base}/#"))?;
                 for filter in bus.external_filters() {
-                    client.try_subscribe(filter, QoS::AtMostOnce)?;
+                    client.try_subscribe(filter)?;
                 }
-                // make sure the broker has our retained state after (re)connects
-                for (topic, payload, q) in bus.retained_with_qos() {
-                    if let Err(e) =
-                        client.try_publish(format!("{base}/{topic}"), qos(q), retain, payload)
-                    {
+                // make sure the broker has our retained state after (re)connects (with its
+                // expiry, like zigbee2mqtt's `retainedMessages`)
+                for p in bus.retained_messages() {
+                    let topic = p.topic.clone();
+                    if let Err(e) = client.try_publish(message(&base, p)) {
                         tracing::warn!("Failed to publish retained {topic}: {e}");
                     }
                 }
             }
-            Ok(Event::Incoming(Packet::Publish(p))) => {
+            Ok(Incoming::Publish { topic, payload }) => {
                 bus.mqtt_stats().count_received();
-                let Some(topic) = p.topic.strip_prefix(&prefix) else {
-                    if bus.is_external_subscribed(&p.topic) {
-                        bus.receive_external(&p.topic, String::from_utf8_lossy(&p.payload).into());
+                let Some(topic) = topic.strip_prefix(&prefix) else {
+                    if bus.is_external_subscribed(&topic) {
+                        bus.receive_external(&topic, payload);
                     }
                     continue;
                 };
@@ -126,7 +128,7 @@ async fn run_mqtt(
                     || topic.contains("/set/")
                     || topic.contains("/get/");
                 if is_request {
-                    let payload = parse_payload(&String::from_utf8_lossy(&p.payload));
+                    let payload = parse_payload(&payload);
                     let _ = inbound
                         .send(Inbound {
                             topic: topic.to_string(),
@@ -135,20 +137,17 @@ async fn run_mqtt(
                         .await;
                 }
             }
-            Ok(_) => {}
+            // zigbee2mqtt logs the broker's MQTT 5 DISCONNECT
+            Ok(Incoming::Disconnect { code, reason }) => {
+                let reason = reason.as_deref().unwrap_or("undefined");
+                tracing::error!("MQTT disconnect: reason {code} ({reason})");
+            }
+            Ok(Incoming::Other) => {}
             Err(e) => {
                 bus.mqtt_stats().set_connected(false);
                 tracing::error!("MQTT error: {e}, reconnecting in 5s");
                 tokio::time::sleep(Duration::from_secs(5)).await;
             }
         }
-    }
-}
-
-fn qos(q: u8) -> QoS {
-    if q >= 1 {
-        QoS::AtLeastOnce
-    } else {
-        QoS::AtMostOnce
     }
 }

@@ -1,4 +1,5 @@
 use super::*;
+use serde_json::json;
 
 fn settings(yaml: &str) -> Settings {
     serde_yaml::from_str(yaml).unwrap()
@@ -357,4 +358,25 @@ fn bridge_info_reports_the_settings_in_effect() {
     );
     assert_eq!(info["mqtt"]["force_disable_retain"], true);
     assert_eq!(info["device_options"], json!({"retain": true}));
+}
+
+/// zigbee2mqtt `settings.validate`: "MQTT retention requires protocol version 5", also for a
+/// `retention` from `device_options`.
+#[test]
+fn retention_requires_mqtt_5() {
+    let devices = "devices:\n  '0x01':\n    friendly_name: lamp\n";
+    let yaml = format!("{devices}device_options:\n  retention: 60\n");
+    let c = config("retention4", &yaml);
+    assert_eq!(c.device("0x01").retention(), Some(60));
+    assert_eq!(
+        c.check_mqtt_retention().unwrap_err().to_string(),
+        "MQTT retention requires protocol version 5"
+    );
+    let c = config("retention5", &format!("mqtt:\n  version: 5\n{yaml}"));
+    assert!(c.check_mqtt_retention().is_ok());
+    assert!(
+        config("noretention", devices)
+            .check_mqtt_retention()
+            .is_ok()
+    );
 }

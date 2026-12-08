@@ -208,7 +208,19 @@ pub struct Settings {
     pub map_options: super::MapOptions,
 }
 
+/// zigbee2mqtt `retention`: the MQTT 5 message expiry (seconds) of the entity's state messages.
+fn retention(options: &Map<String, Json>) -> Option<u32> {
+    options
+        .get("retention")
+        .and_then(Json::as_u64)
+        .map(|r| u32::try_from(r).unwrap_or(u32::MAX))
+}
+
 impl DeviceSettings {
+    pub fn retention(&self) -> Option<u32> {
+        retention(&self.options)
+    }
+
     /// Adds `defaults` (`device_options`) under the device's own options (zigbee2mqtt
     /// `{...device_options, ...deviceOptions}`). A device's name always comes from its own entry.
     pub(super) fn with_defaults(mut self, defaults: &Map<String, Json>) -> Self {
@@ -268,6 +280,10 @@ pub struct GroupSettings {
 }
 
 impl GroupSettings {
+    pub fn retention(&self) -> Option<u32> {
+        retention(&self.options)
+    }
+
     /// `optimistic` (default true): the group state follows its members and the other way round.
     pub fn optimistic(&self) -> bool {
         self.options

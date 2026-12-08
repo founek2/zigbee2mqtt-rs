@@ -75,12 +75,20 @@ fn attribute_messages(root: &str, payload: &Map<String, Json>, out: &mut Vec<(St
     }
 }
 
+/// How an entity's state messages are published: its `retain` and `retention` settings.
+#[derive(Debug, Clone, Copy)]
+struct Delivery {
+    retain: bool,
+    /// MQTT 5 message expiry (seconds)
+    expiry: Option<u32>,
+}
+
 impl Bridge {
     /// `<friendly_name>`: the device state with `last_seen`, retained if configured.
     pub(super) fn publish_device_state(&self, ieee: &str, mut message: Map<String, Json>) {
         let dev = self.controller.device(ieee);
         let definition = dev.as_ref().and_then(|d| self.controller.definition_for(d));
-        let (topic, retain, homeassistant, output) = self.controller.read(|v| {
+        let (topic, delivery, homeassistant, output) = self.controller.read(|v| {
             let settings = &v.config.settings;
             let name = v.config.friendly_name(ieee);
             if settings.mqtt.include_device_information
@@ -95,9 +103,13 @@ impl Bridge {
             {
                 message.set("last_seen", value);
             }
+            let device = v.config.device(ieee);
             (
                 name,
-                v.config.device(ieee).retain.unwrap_or(false),
+                Delivery {
+                    retain: device.retain.unwrap_or(false),
+                    expiry: device.retention(),
+                },
                 settings.homeassistant.enabled,
                 settings.advanced.output,
             )
@@ -106,7 +118,7 @@ impl Bridge {
             let supports_ota = definition.as_ref().is_some_and(|def| def.ota.is_some());
             crate::services::homeassistant::adjust_message(&mut message, supports_ota);
         }
-        self.publish_entity_state(&topic, message, retain, output);
+        self.publish_entity_state(&topic, message, delivery, output);
     }
 
     /// `<group friendly_name>`: the group state, retained if configured.
@@ -123,7 +135,11 @@ impl Bridge {
             .friendly_name
             .clone()
             .unwrap_or_else(|| id.to_string());
-        self.publish_entity_state(&topic, message, settings.retain.unwrap_or(false), output);
+        let delivery = Delivery {
+            retain: settings.retain.unwrap_or(false),
+            expiry: settings.retention(),
+        };
+        self.publish_entity_state(&topic, message, delivery, output);
     }
 
     /// The JSON state (to MQTT and the frontend) and / or the attribute messages (MQTT only,
@@ -132,7 +148,7 @@ impl Bridge {
         &self,
         topic: &str,
         message: Map<String, Json>,
-        retain: bool,
+        Delivery { retain, expiry }: Delivery,
         output: Output,
     ) {
         if message.is_empty() {
@@ -142,12 +158,13 @@ impl Bridge {
             let mut messages = vec![];
             attribute_messages(&format!("{topic}/"), &message, &mut messages);
             for (attribute_topic, payload) in messages {
-                self.bus.publish_mqtt(&attribute_topic, payload, retain);
+                self.bus
+                    .publish_mqtt(&attribute_topic, payload, retain, expiry);
             }
         }
         if output.json() {
-            self.bus
-                .publish(topic, Json::Object(message).to_string(), retain);
+            let payload = Json::Object(message).to_string();
+            self.bus.publish_state(topic, payload, retain, expiry);
         } else {
             // the frontend still gets the state (zigbee2mqtt frontend `onPublishEntityState`)
             self.bus
@@ -268,5 +285,64 @@ mod tests {
         assert_eq!(info["networkAddress"], 1234);
         assert_eq!(info["type"], "Router");
         assert_eq!(info["model"], "LED1545G12");
+    }
+
+    /// zigbee2mqtt `publishEntityState`: a device's or group's `retention` is the
+    /// `messageExpiryInterval` of its JSON state and of its attribute messages.
+    #[tokio::test]
+    async fn retention_is_the_message_expiry() {
+        use crate::adapter::NetworkInfo;
+        use crate::bus::{Bus, Scope};
+        use crate::config::Config;
+        use crate::database::Database;
+        use crate::devices::Registry;
+        use crate::herdsman::Controller;
+        use std::sync::Arc;
+
+        let dir = std::env::temp_dir().join(format!("z2m-rs-retention-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let yaml = "homeassistant: false\nmqtt:\n  version: 5\nadvanced:\n  output: attribute_and_json\n\
+                    devices:\n  '0x01':\n    friendly_name: lamp\n    retention: 37\n\
+                    groups:\n  '5':\n    friendly_name: room\n    retain: true\n    retention: 10\n";
+        std::fs::write(dir.join("configuration.yaml"), yaml).unwrap();
+        std::fs::write(dir.join("database.db"), "").unwrap();
+        let network = NetworkInfo {
+            pan_id: 0x1a62,
+            extended_pan_id: "0xdddddddddddddddd".into(),
+            channel: 11,
+            ieee: "0x00124b0011223344".into(),
+            firmware: "test".into(),
+            coordinator_type: "zStack3x0",
+        };
+        let config = Config::load(&dir.join("configuration.yaml")).unwrap();
+        let db = Database::load(&dir.join("database.db")).unwrap();
+        let registry = Registry::bundled_for_tests();
+        let controller = Arc::new(Controller::new(None, network, registry, config, db, &dir));
+        let ota = crate::services::ota::Ota::spawn(
+            controller.clone(),
+            Default::default(),
+            &dir,
+            controller.subscribe(),
+        );
+        let bus = Arc::new(Bus::new());
+        let bridge = Bridge::new(controller, bus.clone(), ota);
+        let mut rx = bus.subscribe();
+
+        let state = |v: Json| v.as_object().unwrap().clone();
+        bridge.publish_device_state("0x01", state(json!({"state": "ON"})));
+        bridge.publish_group_state(5, state(json!({"state": "OFF"})));
+        let published: Vec<_> = std::iter::from_fn(|| rx.try_recv().ok())
+            .map(|p| (p.topic, p.scope, p.retain, p.expiry))
+            .collect();
+        assert_eq!(
+            published,
+            [
+                ("lamp/state".to_string(), Scope::Mqtt, false, Some(37)),
+                ("lamp".to_string(), Scope::All, false, Some(37)),
+                ("room/state".to_string(), Scope::Mqtt, true, Some(10)),
+                ("room".to_string(), Scope::All, true, Some(10)),
+            ]
+        );
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

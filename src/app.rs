@@ -142,6 +142,7 @@ impl App {
         let mqtt = (config.settings.mqtt.enabled)
             .then(|| mqtt::Mqtt::new(config.settings.mqtt.clone()))
             .transpose()?;
+        config.check_mqtt_retention()?;
         // zigbee2mqtt's homeassistant extension constructor
         if config.settings.homeassistant.enabled
             && config.settings.advanced.output == crate::config::Output::Attribute

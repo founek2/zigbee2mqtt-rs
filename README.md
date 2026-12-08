@@ -336,10 +336,10 @@ device(#{
 * Interview: herdsman's quirks (Lumi end devices, Tuya `TS*` / `_TZ*`) mark a partly failed interview as successful.
 * Configure steps are best effort (failures logged, device still marked configured).
 * MQTT: `mqtt://` and `mqtts://` (TLS with rustls: `ca`, `cert` / `key`, `reject_unauthorized`, `server_name`),
-  `keepalive`, `include_device_information`, `force_disable_retain`. Only MQTT 3.1.1 (`version: 4`): `version: 5` is
-  a startup error, so per device `retention` is not supported. `server_name` changes the name the certificate is
-  verified against, not the SNI (always the host). `maximum_packet_size` is an MQTT 5 property, so it has no effect
-  (as in zigbee2mqtt with version 4).
+  `keepalive`, `include_device_information`, `force_disable_retain`. MQTT 3.1.1 (`version: 4`, the default) and
+  MQTT 5 (`version: 5`: `maximum_packet_size`, per device / group `retention` as the message expiry of state
+  messages, the broker's disconnect reason logged). MQTT 3.1 (`version: 3`) is not supported (rumqttc has no 3.1).
+  `server_name` changes the name the certificate is verified against, not the SNI (always the host).
 * `advanced`: `cache_state`, `cache_state_persistent`, `cache_state_send_on_startup`, `elapsed`, `output` (`json`,
   `attribute`, `attribute_and_json`), `transmit_power`, `adapter_concurrent` (limits frames handed to the coordinator,
   herdsman limits whole requests) are supported; `adapter_delay` is reported only (herdsman's EmberZNet and Z-Stack

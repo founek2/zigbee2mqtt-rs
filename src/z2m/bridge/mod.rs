@@ -179,7 +179,10 @@ impl Bridge {
         let mut payload = self.controller.read(|v| {
             json!({
                 "os": { "version": std::env::consts::OS, "node_version": env!("RUSTC_VERSION"), "cpus": self.cpus, "memory_mb": self.memory_mb },
-                "mqtt": { "server": v.config.settings.mqtt.server, "version": 4 },
+                "mqtt": {
+                    "server": v.config.settings.mqtt.server,
+                    "version": v.config.settings.mqtt.version.unwrap_or(4),
+                },
                 "version": Z2M_VERSION,
                 "commit": format!("zigbee2mqtt-rs {}", env!("CARGO_PKG_VERSION")),
                 "zigbee_herdsman_converters": { "version": "rhai" },
