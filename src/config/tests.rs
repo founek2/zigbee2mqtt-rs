@@ -296,3 +296,65 @@ fn environment_variable_secret_references() {
         json!([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16])
     );
 }
+
+/// zigbee2mqtt `model/device.ts`: `{...settings.device_options, ...deviceOptions}`.
+#[test]
+fn device_options_are_defaults_of_every_device() {
+    let c = config(
+        "device-options",
+        "device_options:\n  retain: true\n  debounce: 1\n  qos: 1\n  friendly_name: x\n\
+         devices:\n  '0x01':\n    friendly_name: lamp\n    qos: 2\n    retain: false\n",
+    );
+    let lamp = c.device("0x01");
+    assert_eq!(lamp.friendly_name.as_deref(), Some("lamp"));
+    assert_eq!(lamp.retain, Some(false), "the device's own option wins");
+    assert_eq!(lamp.options["qos"], json!(2));
+    assert_eq!(lamp.options["debounce"], json!(1));
+    let other = c.device("0x02");
+    assert_eq!(other.retain, Some(true));
+    assert_eq!(
+        other.friendly_name, None,
+        "names only come from the device's entry"
+    );
+    assert_eq!(other.options["qos"], json!(1));
+}
+
+#[test]
+fn bridge_info_reports_the_settings_in_effect() {
+    let c = config("info-defaults", "");
+    let info = c.info_json();
+    let a = &info["advanced"];
+    assert_eq!(
+        (&a["cache_state"], &a["elapsed"], &a["output"]),
+        (&json!(true), &json!(false), &json!("json"))
+    );
+    assert!(
+        a.get("adapter_concurrent").is_none(),
+        "zigbee2mqtt: undefined"
+    );
+    assert_eq!(info["mqtt"]["keepalive"], 60);
+    assert_eq!(info["mqtt"]["maximum_packet_size"], 1_048_576);
+    let c = config(
+        "info-set",
+        "advanced:\n  cache_state: false\n  output: attribute_and_json\n  elapsed: true\n  \
+         adapter_concurrent: 4\n  transmit_power: -3\n  log_output: [console, file]\n\
+         mqtt:\n  force_disable_retain: true\n  include_device_information: true\n\
+         device_options:\n  retain: true\n",
+    );
+    assert!(!c.settings.advanced.cache_state);
+    assert_eq!(c.settings.advanced.output, Output::AttributeAndJson);
+    let info = c.info_json();
+    let a = &info["advanced"];
+    assert_eq!(a["cache_state"], false);
+    assert_eq!(a["output"], "attribute_and_json");
+    assert_eq!(a["elapsed"], true);
+    assert_eq!(a["adapter_concurrent"], 4);
+    assert_eq!(a["transmit_power"], -3);
+    assert_eq!(
+        a["log_output"],
+        json!(["console"]),
+        "file logging isn't supported"
+    );
+    assert_eq!(info["mqtt"]["force_disable_retain"], true);
+    assert_eq!(info["device_options"], json!({"retain": true}));
+}

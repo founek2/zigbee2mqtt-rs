@@ -7,7 +7,6 @@ use serde_json::Value as Json;
 use crate::devices::Payload;
 use crate::herdsman::{Controller, ControllerEvent};
 use crate::types::OnOff;
-use crate::util::now_ms;
 
 /// Properties shared between a group and its members (zigbee2mqtt `STATE_PROPERTIES`).
 const GROUP_PROPERTIES: &[&str] = &["state", "brightness", "color_temp", "color", "color_mode"];
@@ -53,7 +52,7 @@ fn is_on(v: Option<&Json>) -> bool {
 impl Controller {
     /// Merges `update` into the cached group state and publishes the full state.
     pub fn publish_group_state(&self, id: u16, update: Payload) {
-        let state = self.lock().states.merge(&id.to_string(), update, now_ms());
+        let state = self.cache_state(&id.to_string(), update);
         self.emit(ControllerEvent::GroupStateChanged { id, state });
     }
 

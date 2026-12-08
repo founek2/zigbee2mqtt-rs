@@ -144,9 +144,12 @@ value_fields!(
     u16,
     u32,
     u64,
+    i8,
     f64,
     Json,
-    Vec<String>
+    Vec<String>,
+    serde_json::Map<String, Json>,
+    super::Output,
 );
 
 impl<T: FromEnv> EnvField for Option<T> {
@@ -208,13 +211,26 @@ macro_rules! integers {
     )*};
 }
 
-integers!(u8, u16, u32, u64);
+integers!(u8, u16, u32, u64, i8);
 
 /// A setting of several types or an object / array (`pan_id`, `network_key`): zigbee2mqtt
 /// `JSON.parse`, the text itself when that fails (`GENERATE`).
 impl FromEnv for Json {
     fn from_env(text: &str) -> Result<Self, String> {
         Ok(serde_json::from_str(text).unwrap_or_else(|_| Json::String(text.to_string())))
+    }
+}
+
+impl FromEnv for serde_json::Map<String, Json> {
+    fn from_env(text: &str) -> Result<Self, String> {
+        json(text)
+    }
+}
+
+/// An enum setting (`advanced.output`): its value as text.
+impl FromEnv for super::Output {
+    fn from_env(text: &str) -> Result<Self, String> {
+        serde_json::from_value(Json::String(text.to_string())).map_err(|e| e.to_string())
     }
 }
 

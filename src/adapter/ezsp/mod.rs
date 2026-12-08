@@ -73,6 +73,10 @@ enum Request {
     Backup {
         reply: oneshot::Sender<Result<CoordinatorBackup>>,
     },
+    SetRadioPower {
+        dbm: i8,
+        reply: oneshot::Sender<Result<()>>,
+    },
 }
 
 pub struct EzspAdapter {
@@ -371,6 +375,10 @@ impl Adapter for EzspAdapter {
 
     fn backup(&self) -> BoxFuture<'_, Result<CoordinatorBackup>> {
         Box::pin(EzspAdapter::backup(self))
+    }
+
+    fn set_transmit_power(&self, dbm: i8) -> BoxFuture<'_, Result<()>> {
+        Box::pin(self.request(move |reply| Request::SetRadioPower { dbm, reply }))
     }
 }
 

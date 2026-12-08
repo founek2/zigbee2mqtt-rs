@@ -13,7 +13,7 @@ use serde_json::{Value as Json, json};
 use tokio::sync::{broadcast, mpsc};
 
 use super::parse_payload;
-use crate::bus::{Bus, Inbound};
+use crate::bus::{Bus, Inbound, Scope};
 use crate::config::FrontendSettings;
 use crate::z2m::Bridge;
 
@@ -127,7 +127,7 @@ async fn ws_session(socket: WebSocket, state: WsState) {
     loop {
         tokio::select! {
             update = updates.recv() => match update {
-                Ok(p) if p.external => {}
+                Ok(p) if !matches!(p.scope, Scope::All | Scope::Frontend) => {}
                 Ok(p) => {
                     let text = json!({"topic": p.topic, "payload": parse_payload(&p.payload)}).to_string();
                     if sink.send(Message::Text(text.into())).await.is_err() {

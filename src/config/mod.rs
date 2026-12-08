@@ -25,7 +25,7 @@ pub use network::NetworkSettings;
 use network::settings_of;
 pub use settings::{
     AvailabilitySettings, DeviceSettings, FrontendSettings, GroupSettings, HomeAssistantSettings,
-    MqttSettings, OtaSettings, SerialSettings, Settings,
+    MqttSettings, OtaSettings, Output, SerialSettings, Settings,
 };
 
 /// zigbee2mqtt `validateFriendlyName`.
@@ -160,7 +160,8 @@ impl Config {
     }
 
     pub fn device(&self, ieee: &str) -> DeviceSettings {
-        self.settings.devices.get(ieee).cloned().unwrap_or_default()
+        let device = self.settings.devices.get(ieee).cloned().unwrap_or_default();
+        device.with_defaults(&self.settings.device_options)
     }
 
     /// Resolves a friendly name or IEEE address to an IEEE address of a configured device.
@@ -361,6 +362,7 @@ impl Config {
         for a in &self.applied {
             env::set_path(&mut config, &a.path, a.value.clone());
         }
+        unsupported_in_effect(&mut config);
         if let Some(m) = config.get_mut("advanced").and_then(Json::as_object_mut) {
             m.remove("network_key");
         }
@@ -435,28 +437,60 @@ fn merge(base: &mut Json, over: &Json) {
 }
 
 fn defaults(s: &Settings) -> Json {
-    json!({
+    let m = &s.mqtt;
+    let a = &s.advanced;
+    let mut config = json!({
         "homeassistant": s.homeassistant,
         "availability": s.availability,
-        "mqtt": { "base_topic": s.mqtt.base_topic, "include_device_information": false, "force_disable_retain": false },
+        "mqtt": {
+            "base_topic": m.base_topic, "include_device_information": m.include_device_information,
+            "force_disable_retain": m.force_disable_retain, "maximum_packet_size": m.maximum_packet_size,
+            "keepalive": m.keepalive, "reject_unauthorized": m.reject_unauthorized, "version": m.version,
+        },
         "serial": { "adapter": s.serial.adapter.as_deref().unwrap_or("ember"), "disable_led": false },
         "frontend": { "enabled": s.frontend.enabled, "port": s.frontend.port, "base_url": s.frontend.base_url },
         "advanced": {
-            "log_level": s.advanced.log_level, "log_output": ["console"], "last_seen": s.advanced.last_seen,
-            "elapsed": false, "channel": s.advanced.channel, "cache_state": true, "cache_state_persistent": true,
-            "cache_state_send_on_startup": true, "output": "json", "timestamp_format": "YYYY-MM-DD HH:mm:ss",
-            "log_debug_to_mqtt_frontend": false,
+            "log_level": a.log_level, "log_output": ["console"], "last_seen": a.last_seen,
+            "elapsed": a.elapsed, "channel": a.channel, "cache_state": a.cache_state,
+            "cache_state_persistent": a.cache_state_persistent,
+            "cache_state_send_on_startup": a.cache_state_send_on_startup, "output": a.output,
+            "timestamp_format": "YYYY-MM-DD HH:mm:ss", "log_debug_to_mqtt_frontend": false,
         },
         "ota": s.ota,
         "health": s.health,
-        "device_options": {},
+        "device_options": s.device_options,
         "devices": {},
         "groups": {},
         "blocklist": [],
         "passlist": [],
         "map_options": s.map_options,
         "version": 4,
-    })
+    });
+    // zigbee2mqtt leaves these out unless set
+    for (key, value) in [
+        ("adapter_concurrent", a.adapter_concurrent.map(Json::from)),
+        ("adapter_delay", a.adapter_delay.map(Json::from)),
+        ("transmit_power", a.transmit_power.map(Json::from)),
+    ] {
+        if let Some(value) = value {
+            config["advanced"][key] = value;
+        }
+    }
+    config
+}
+
+/// Settings zigbee2mqtt-rs doesn't support, shown in `bridge/info` as they are in effect whatever
+/// the file says (logs go to the console only, in text, info and above to the frontend).
+fn unsupported_in_effect(config: &mut Json) {
+    for (path, value) in [
+        (&["advanced", "log_output"][..], json!(["console"])),
+        (&["advanced", "log_console_json"], json!(false)),
+        (&["advanced", "log_debug_to_mqtt_frontend"], json!(false)),
+        (&["advanced", "log_namespaced_levels"], json!({})),
+        (&["serial", "disable_led"], json!(false)),
+    ] {
+        env::set_path(config, path, value);
+    }
 }
 
 #[cfg(test)]

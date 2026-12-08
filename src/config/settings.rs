@@ -18,6 +18,24 @@ pub struct MqttSettings {
     pub client_id: Option<String>,
     /// Extension of this PoC: run with the WebSocket API only.
     pub enabled: bool,
+    /// seconds
+    pub keepalive: u64,
+    /// MQTT protocol version: only 4 (MQTT 3.1.1) here
+    pub version: Option<u8>,
+    /// MQTT 5 CONNECT property (kept for `bridge/info`, MQTT 5 is not supported)
+    pub maximum_packet_size: u64,
+    /// paths of the TLS CA certificate, client key and certificate
+    pub ca: Option<String>,
+    pub key: Option<String>,
+    pub cert: Option<String>,
+    /// `false`: any server certificate is accepted
+    pub reject_unauthorized: bool,
+    /// the name the server certificate is checked against (default: the host of `server`)
+    pub server_name: Option<String>,
+    /// adds a `device` object to the state payloads
+    pub include_device_information: bool,
+    /// publishes everything with `retain: false`
+    pub force_disable_retain: bool,
 }
 
 impl Default for MqttSettings {
@@ -29,6 +47,16 @@ impl Default for MqttSettings {
             password: None,
             client_id: None,
             enabled: true,
+            keepalive: 60,
+            version: Some(4),
+            maximum_packet_size: 1_048_576,
+            ca: None,
+            key: None,
+            cert: None,
+            reject_unauthorized: true,
+            server_name: None,
+            include_device_information: false,
+            force_disable_retain: false,
         }
     }
 }
@@ -79,6 +107,43 @@ pub struct AdvancedSettings {
     pub channel: u8,
     pub last_seen: String,
     pub log_level: String,
+    /// adapter requests in flight at most (default: unlimited)
+    pub adapter_concurrent: Option<u8>,
+    /// ms between two adapter requests
+    pub adapter_delay: Option<u16>,
+    /// dBm, set on the adapter at start
+    pub transmit_power: Option<i8>,
+    /// `false`: a state message holds only what changed (the state is still cached)
+    pub cache_state: bool,
+    /// keeps the cached state in state.json
+    pub cache_state_persistent: bool,
+    /// publishes the cached states at start
+    pub cache_state_send_on_startup: bool,
+    /// adds `elapsed` (ms since the device's previous message) to its messages
+    pub elapsed: bool,
+    pub output: Output,
+}
+
+/// `advanced.output`: how the state of a device is published.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Output {
+    /// `<name>` with the JSON state
+    #[default]
+    Json,
+    /// `<name>/<attribute>` per attribute
+    Attribute,
+    AttributeAndJson,
+}
+
+impl Output {
+    pub fn json(self) -> bool {
+        matches!(self, Self::Json | Self::AttributeAndJson)
+    }
+
+    pub fn attributes(self) -> bool {
+        matches!(self, Self::Attribute | Self::AttributeAndJson)
+    }
 }
 
 impl Default for AdvancedSettings {
@@ -91,6 +156,14 @@ impl Default for AdvancedSettings {
             channel: 11,
             last_seen: "disable".into(),
             log_level: "info".into(),
+            adapter_concurrent: None,
+            adapter_delay: None,
+            transmit_power: None,
+            cache_state: true,
+            cache_state_persistent: true,
+            cache_state_send_on_startup: true,
+            elapsed: false,
+            output: Output::Json,
         }
     }
 }
@@ -130,7 +203,32 @@ pub struct Settings {
     pub blocklist: Vec<String>,
     /// When not empty, the IEEE addresses of the only devices that may join
     pub passlist: Vec<String>,
+    /// options of every device, under the device's own (zigbee2mqtt `device_options`)
+    pub device_options: Map<String, Json>,
     pub map_options: super::MapOptions,
+}
+
+impl DeviceSettings {
+    /// Adds `defaults` (`device_options`) under the device's own options (zigbee2mqtt
+    /// `{...device_options, ...deviceOptions}`). A device's name always comes from its own entry.
+    pub(super) fn with_defaults(mut self, defaults: &Map<String, Json>) -> Self {
+        for (key, value) in defaults {
+            match key.as_str() {
+                "friendly_name" => {}
+                "retain" => self.retain = self.retain.or(value.as_bool()),
+                "disabled" => self.disabled = self.disabled.or(value.as_bool()),
+                "description" => {
+                    if self.description.is_none() {
+                        self.description = value.as_str().map(str::to_string);
+                    }
+                }
+                _ => {
+                    self.options.entry(key).or_insert_with(|| value.clone());
+                }
+            }
+        }
+        self
+    }
 }
 
 impl Settings {

@@ -8,7 +8,7 @@ use anyhow::{Context, Result, bail};
 use rsezsp::ezsp::callback::Callback;
 use rsezsp::ezsp::command::{
     ClearTransientLinkKeys, GetEui64, GetNetworkKeyInfo, GetNetworkParameters, ImportTransientKey,
-    PermitJoining, SendBroadcast, SendMulticast, SendUnicast,
+    PermitJoining, SendBroadcast, SendMulticast, SendUnicast, SetRadioPower,
 };
 use rsezsp::transport::Transport;
 use rsezsp::types::aps::UnicastType;
@@ -164,6 +164,14 @@ async fn handle<T: Transport>(ncp: &mut Ncp<T>, req: Request) {
         }
         Request::Backup { reply } => {
             let _ = reply.send(backup(ncp).await);
+        }
+        Request::SetRadioPower { dbm, reply } => {
+            let set = SetRadioPower { power: dbm };
+            let _ = reply.send(
+                cmd(ncp, set, "set radio power")
+                    .await
+                    .and_then(|r| check(r.status, "set radio power")),
+            );
         }
     }
 }

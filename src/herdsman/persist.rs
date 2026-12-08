@@ -30,7 +30,12 @@ impl Store {
     fn take_dirty(self, inner: &mut Inner) -> Result<Vec<FileWrite>> {
         match self {
             Self::Config => inner.config.take_dirty(),
-            Self::State => inner.states.take_dirty(),
+            // zigbee2mqtt `state.save()`: written only with `cache_state_persistent`
+            Self::State => {
+                let files = inner.states.take_dirty()?;
+                let persistent = inner.config.settings.advanced.cache_state_persistent;
+                Ok(if persistent { files } else { vec![] })
+            }
             Self::Database => inner.db.take_dirty(),
         }
     }
@@ -121,8 +126,12 @@ mod tests {
     use crate::devices::Registry;
 
     fn controller(dir: &std::path::Path) -> Controller {
+        controller_with(dir, "homeassistant: false\n")
+    }
+
+    fn controller_with(dir: &std::path::Path, yaml: &str) -> Controller {
         std::fs::create_dir_all(dir).unwrap();
-        std::fs::write(dir.join("configuration.yaml"), "homeassistant: false\n").unwrap();
+        std::fs::write(dir.join("configuration.yaml"), yaml).unwrap();
         std::fs::write(dir.join("database.db"), "").unwrap();
         let network = NetworkInfo {
             pan_id: 0x1a62,
@@ -179,6 +188,26 @@ mod tests {
         let yaml = std::fs::read_to_string(dir.join("configuration.yaml")).unwrap();
         assert!(yaml.contains("log_level: debug"), "{yaml}");
         assert!(!dir.join("configuration.yaml.tmp").exists());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// zigbee2mqtt `state.save()`: nothing written without `cache_state_persistent`, the state
+    /// is still cached.
+    #[tokio::test]
+    async fn state_is_written_only_when_persistent() {
+        let dir = std::env::temp_dir().join(format!("z2m-rs-persist-st-{}", std::process::id()));
+        let yaml = "homeassistant: false\nadvanced:\n  cache_state_persistent: false\n";
+        let c = controller_with(&dir, yaml);
+        let update = serde_json::json!({"state": "ON"});
+        c.publish_state("0x01", update.as_object().unwrap().clone());
+        c.persist().await;
+        assert!(!dir.join("state.json").exists());
+        assert_eq!(c.state("0x01")["state"], "ON");
+
+        let c = controller(&dir);
+        c.publish_state("0x01", update.as_object().unwrap().clone());
+        c.persist().await;
+        assert!(dir.join("state.json").exists());
         let _ = std::fs::remove_dir_all(dir);
     }
 }

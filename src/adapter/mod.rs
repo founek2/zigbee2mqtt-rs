@@ -13,6 +13,7 @@
 pub mod backup;
 pub mod ezsp;
 pub mod port;
+mod queue;
 pub mod znp;
 
 #[cfg(test)]
@@ -149,6 +150,13 @@ pub trait Adapter: Send + Sync {
 
     /// Reads the network state for `coordinator_backup.json`.
     fn backup(&self) -> BoxFuture<'_, Result<CoordinatorBackup>>;
+
+    /// Sets the transmit power (dBm) of the running network (`advanced.transmit_power`).
+    fn set_transmit_power(&self, _dbm: i8) -> BoxFuture<'_, Result<()>> {
+        Box::pin(async {
+            anyhow::bail!("setting the transmit power is not supported by this adapter")
+        })
+    }
 }
 
 /// Coordinator family (`serial.adapter`).
@@ -173,8 +181,40 @@ impl AdapterKind {
     }
 }
 
-/// Opens the serial port and brings the network up with the adapter `serial.adapter` names.
+/// Coordinator options from `advanced` (zigbee2mqtt passes them to herdsman's `adapter`).
+#[derive(Debug, Clone, Copy, Default)]
+pub struct AdapterOptions {
+    /// `advanced.transmit_power` (dBm), set once the network is up
+    pub transmit_power: Option<i8>,
+    /// `advanced.adapter_concurrent`: frames handed to the coordinator at once (unlimited
+    /// without it)
+    pub concurrent: Option<u8>,
+}
+
+/// Opens the serial port and brings the network up with the adapter `serial.adapter` names,
+/// then applies `options`.
 pub async fn start(
+    serial: &SerialSettings,
+    network: NetworkSettings,
+    options: AdapterOptions,
+    backup_path: &Path,
+) -> Result<(Box<dyn Adapter>, mpsc::Receiver<AdapterEvent>)> {
+    let (adapter, events) = start_family(serial, network, backup_path).await?;
+    if let Some(dbm) = options.transmit_power {
+        // herdsman ember soft-fails (z-stack doesn't): log, don't prevent the start
+        match adapter.set_transmit_power(dbm).await {
+            Ok(()) => tracing::info!("Transmit power set to {dbm} dBm"),
+            Err(e) => tracing::error!("Failed to set transmit power to {dbm}: {e:#}"),
+        }
+    }
+    let adapter: Box<dyn Adapter> = match options.concurrent {
+        Some(concurrent) => Box::new(queue::Queued::new(adapter, concurrent)),
+        None => adapter,
+    };
+    Ok((adapter, events))
+}
+
+async fn start_family(
     serial: &SerialSettings,
     network: NetworkSettings,
     backup_path: &Path,

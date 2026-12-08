@@ -18,8 +18,28 @@ pub struct Published {
     pub retain: bool,
     /// MQTT QoS (0 or 1)
     pub qos: u8,
-    /// `topic` is not under `base_topic` (MQTT only, not cached, not sent to the frontend).
-    pub external: bool,
+    pub scope: Scope,
+}
+
+/// Where a published message goes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Scope {
+    /// under `base_topic`, to MQTT and the frontend
+    All,
+    /// under `base_topic`, MQTT only (zigbee2mqtt's `output: attribute` topics, which its
+    /// frontend never receives); not cached
+    Mqtt,
+    /// `topic` as is, not under `base_topic` (Home Assistant discovery, ...): MQTT only, not cached
+    External,
+    /// to the frontend only (the JSON entity state when `advanced.output` is `attribute`); not
+    /// cached
+    Frontend,
+}
+
+impl Published {
+    pub fn is_external(&self) -> bool {
+        self.scope == Scope::External
+    }
 }
 
 /// A message received from MQTT on a topic outside `base_topic` (see [`Bus::subscribe_external`]).
@@ -138,7 +158,29 @@ impl Bus {
             payload,
             retain,
             qos,
-            external: false,
+            scope: Scope::All,
+        });
+    }
+
+    /// Publishes under `base_topic` to MQTT only (not to the frontend), never cached.
+    pub fn publish_mqtt(&self, topic: &str, payload: String, retain: bool) {
+        let _ = self.tx.send(Published {
+            topic: topic.to_string(),
+            payload,
+            retain,
+            qos: 0,
+            scope: Scope::Mqtt,
+        });
+    }
+
+    /// Publishes to the frontend only, never cached.
+    pub fn publish_frontend(&self, topic: &str, payload: String) {
+        let _ = self.tx.send(Published {
+            topic: topic.to_string(),
+            payload,
+            retain: false,
+            qos: 0,
+            scope: Scope::Frontend,
         });
     }
 
@@ -149,7 +191,7 @@ impl Bus {
             payload,
             retain,
             qos,
-            external: true,
+            scope: Scope::External,
         });
     }
 
@@ -291,7 +333,7 @@ mod tests {
         let mut rx = bus.subscribe();
         bus.publish_external("homeassistant/sensor/x/config", "{}".into(), true, 1);
         let p = rx.try_recv().unwrap();
-        assert!(p.external && p.retain && p.qos == 1);
+        assert!(p.is_external() && p.retain && p.qos == 1);
         assert!(bus.retained().is_empty());
     }
 

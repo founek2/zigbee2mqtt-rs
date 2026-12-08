@@ -12,7 +12,7 @@ use tracing_subscriber::util::SubscriberInitExt;
 
 use crate::adapter::{self, Adapter, NetworkInfo, StartResult};
 use crate::bus::Bus;
-use crate::config::{Config, FrontendSettings, MqttSettings, SerialSettings};
+use crate::config::{Config, FrontendSettings, SerialSettings};
 use crate::database::Database;
 use crate::devices::{self, Registry};
 use crate::herdsman::{Controller, ControllerEvent};
@@ -120,7 +120,7 @@ struct App {
     availability: Arc<Availability>,
     homeassistant: Option<Arc<HomeAssistant>>,
     adapter_events: Option<mpsc::Receiver<adapter::AdapterEvent>>,
-    mqtt: MqttSettings,
+    mqtt: Option<mqtt::Mqtt>,
     frontend: FrontendSettings,
     need_backup: bool,
 }
@@ -138,6 +138,16 @@ impl App {
         let bus = Arc::new(Bus::new());
         init_logging(&config, &bus);
         tracing::info!("Starting zigbee2mqtt-rs {}", env!("CARGO_PKG_VERSION"));
+        // checked (TLS files read) before the adapter runs: invalid settings stop the start
+        let mqtt = (config.settings.mqtt.enabled)
+            .then(|| mqtt::Mqtt::new(config.settings.mqtt.clone()))
+            .transpose()?;
+        // zigbee2mqtt's homeassistant extension constructor
+        if config.settings.homeassistant.enabled
+            && config.settings.advanced.output == crate::config::Output::Attribute
+        {
+            anyhow::bail!("Home Assistant integration requires 'output: json' under 'advanced'");
+        }
 
         let registry = load_registry(&options)?;
         let mut db = Database::load(&options.data.join("database.db"))?;
@@ -201,7 +211,7 @@ impl App {
             availability,
             homeassistant,
             adapter_events: network.events,
-            mqtt: settings.mqtt,
+            mqtt,
             frontend: settings.frontend,
             need_backup,
         })
@@ -245,10 +255,10 @@ impl App {
             controller.registry().loaded_files()
         );
 
-        if mqtt.enabled {
+        if let Some(mqtt) = mqtt {
             let (bus, tx) = (bus.clone(), inbound_tx.clone());
             tokio::spawn(async move {
-                if let Err(e) = mqtt::run_mqtt(mqtt, bus, tx).await {
+                if let Err(e) = mqtt.run(bus, tx).await {
                     tracing::error!("MQTT stopped: {e:#}");
                 }
             });
@@ -378,7 +388,12 @@ async fn start_adapter(
 ) -> Result<(Box<dyn Adapter>, mpsc::Receiver<adapter::AdapterEvent>)> {
     let serial: SerialSettings = config.settings.serial.clone();
     let network = config.network()?;
-    adapter::start(&serial, network, backup_file).await
+    let advanced = &config.settings.advanced;
+    let options = adapter::AdapterOptions {
+        transmit_power: advanced.transmit_power,
+        concurrent: advanced.adapter_concurrent,
+    };
+    adapter::start(&serial, network, options, backup_file).await
 }
 
 /// Ctrl+C (SIGINT) or SIGTERM (`docker stop`, systemd).

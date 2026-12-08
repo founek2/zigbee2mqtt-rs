@@ -1,4 +1,5 @@
-//! Incoming messages: linkquality of unconverted messages, global writes of the device.
+//! Incoming messages: linkquality of unconverted messages, global writes of the device,
+//! `advanced.elapsed` and `advanced.cache_state`.
 
 use std::sync::Arc;
 
@@ -18,9 +19,13 @@ const REMOTE: &str = "0x0017880100c0ffee";
 const REMOTE_NWK: u16 = 0x2b2b;
 
 fn controller() -> Arc<Controller> {
-    let dir = std::env::temp_dir().join(format!("z2m-rs-incoming-{}", std::process::id()));
+    controller_with("incoming", "homeassistant: false\n")
+}
+
+fn controller_with(name: &str, yaml: &str) -> Arc<Controller> {
+    let dir = std::env::temp_dir().join(format!("z2m-rs-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join("configuration.yaml"), "homeassistant: false\n").unwrap();
+    std::fs::write(dir.join("configuration.yaml"), yaml).unwrap();
     let record = json!({
         "id": 2, "type": "EndDevice", "ieeeAddr": IEEE, "nwkAddr": 59453,
         "manufName": "_TZE284_0zaf1cr8", "modelId": "TS0601", "epList": [1],
@@ -125,4 +130,50 @@ fn no_default_response_to_a_broadcast() {
     assert!(!super::wants_default_response(
         &disabled, 0x0006, false, false
     ));
+}
+
+fn published(events: &mut tokio::sync::mpsc::UnboundedReceiver<ControllerEvent>) -> Vec<Payload> {
+    std::iter::from_fn(|| events.try_recv().ok())
+        .filter_map(|e| match e {
+            ControllerEvent::StateChanged { ieee, state } if ieee == IEEE => Some(state),
+            _ => None,
+        })
+        .collect()
+}
+
+/// zigbee2mqtt receive.ts: `elapsed` is the time since the device's previous message.
+#[tokio::test]
+async fn elapsed_since_the_previous_message() {
+    let c = controller_with(
+        "elapsed",
+        "homeassistant: false\nadvanced:\n  elapsed: true\n",
+    );
+    let mut events = c.subscribe();
+    c.process_message(IEEE, heartbeat(216));
+    c.process_message(IEEE, heartbeat(216));
+    let states = published(&mut events);
+    assert!(!states[0].contains_key("elapsed"), "{:?}", states[0]);
+    assert!(states[1]["elapsed"].as_i64().is_some_and(|ms| ms >= 0));
+    // never cached (zigbee2mqtt `CACHE_IGNORE_PROPERTIES`)
+    assert!(!c.state(IEEE).contains_key("elapsed"));
+}
+
+/// zigbee2mqtt `publishEntityState`: without `cache_state` the message is the update alone, the
+/// state is still cached.
+#[tokio::test]
+async fn without_cache_state_only_the_update_is_published() {
+    let yaml = "homeassistant: false\nadvanced:\n  cache_state: false\n";
+    let c = controller_with("nocache", yaml);
+    let mut events = c.subscribe();
+    c.publish_state(
+        IEEE,
+        Payload::from_iter([("smoke".to_string(), json!(false))]),
+    );
+    c.publish_state(
+        IEEE,
+        Payload::from_iter([("battery".to_string(), json!(90))]),
+    );
+    let states = published(&mut events);
+    assert_eq!(json!(states[1]), json!({"battery": 90}));
+    assert_eq!(json!(c.state(IEEE)), json!({"smoke": false, "battery": 90}));
 }

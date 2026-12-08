@@ -1,6 +1,8 @@
 //! Published bridge topics (`bridge/state`, `bridge/info`, `bridge/devices`, ...), device state
 //! messages and `bridge/event`s, driven by the controller's events.
 
+mod state;
+
 use std::sync::Arc;
 
 use serde_json::{Map, Value as Json, json};
@@ -39,22 +41,6 @@ fn device_ref(friendly_name: &str, ieee: &str) -> Json {
     json!({"friendly_name": friendly_name, "ieee_address": ieee})
 }
 
-/// `advanced.last_seen` formatting of a device's last seen time.
-fn format_last_seen(ts: i64, mode: &str) -> Option<Json> {
-    let dt = chrono::DateTime::from_timestamp_millis(ts)?;
-    match mode {
-        "ISO_8601" => Some(json!(
-            dt.to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
-        )),
-        "ISO_8601_local" => Some(json!(
-            dt.with_timezone(&chrono::Local)
-                .to_rfc3339_opts(chrono::SecondsFormat::Millis, false)
-        )),
-        "epoch" => Some(json!(ts)),
-        _ => None,
-    }
-}
-
 impl Bridge {
     pub fn new(controller: Arc<Controller>, bus: Arc<Bus>, ota: Arc<Ota>) -> Arc<Self> {
         let schema = std::fs::read_to_string("assets/settings.schema.json")
@@ -87,6 +73,7 @@ impl Bridge {
         mut inbound: mpsc::Receiver<Inbound>,
     ) {
         self.publish_all();
+        self.publish_cached_states();
         self.spawn_health();
         let this = self.clone();
         tokio::spawn(async move {
@@ -177,57 +164,6 @@ impl Bridge {
             data["definition"] = definition.map_or(Json::Null, |def| def.payload(dev.as_ref()));
         }
         self.bus.event("device_interview", data);
-    }
-
-    /// `<friendly_name>`: the device state with `last_seen`, retained if configured.
-    fn publish_device_state(&self, ieee: &str, mut message: Map<String, Json>) {
-        let (topic, retain, homeassistant) = self.controller.read(|v| {
-            let last_seen = &v.config.settings.advanced.last_seen;
-            if let Some(ts) = v.db.by_ieee(ieee).and_then(|d| d.last_seen)
-                && let Some(value) = format_last_seen(ts, last_seen)
-            {
-                message.set("last_seen", value);
-            }
-            (
-                v.config.friendly_name(ieee),
-                v.config.device(ieee).retain.unwrap_or(false),
-                v.config.settings.homeassistant.enabled,
-            )
-        });
-        if homeassistant {
-            let supports_ota = self
-                .controller
-                .device(ieee)
-                .and_then(|d| self.controller.definition_for(&d))
-                .is_some_and(|def| def.ota.is_some());
-            crate::services::homeassistant::adjust_message(&mut message, supports_ota);
-        }
-        self.bus
-            .publish(&topic, Json::Object(message).to_string(), retain);
-    }
-
-    /// Device states sent to a newly connected WebSocket client.
-    pub fn all_states(&self) -> Vec<(String, Json)> {
-        self.controller.read(|v| {
-            let last_seen = &v.config.settings.advanced.last_seen;
-            v.db.devices()
-                .iter()
-                .filter(|d| !d.is_coordinator())
-                .map(|d| {
-                    let mut s = v.states.get(&d.ieee_addr).cloned().unwrap_or_default();
-                    if let Some(value) = d.last_seen.and_then(|ts| format_last_seen(ts, last_seen))
-                    {
-                        s.set("last_seen", value);
-                    }
-                    (v.config.friendly_name(&d.ieee_addr), Json::Object(s))
-                })
-                .chain(v.config.settings.groups.iter().filter_map(|(id, g)| {
-                    let state = v.states.get(id)?;
-                    let name = g.friendly_name.clone().unwrap_or_else(|| id.clone());
-                    Some((name, Json::Object(state.clone())))
-                }))
-                .collect()
-        })
     }
 
     pub fn publish_state(&self, online: bool) {
@@ -420,26 +356,6 @@ impl Bridge {
             .publish("bridge/groups", self.groups_json().to_string(), true);
     }
 
-    /// `<group friendly_name>`: the group state, retained if configured.
-    fn publish_group_state(&self, id: u16, mut message: Map<String, Json>) {
-        let settings = self.controller.group_settings(id);
-        if self
-            .controller
-            .read(|v| v.config.settings.homeassistant.enabled)
-        {
-            crate::services::homeassistant::adjust_message(&mut message, false);
-        }
-        let topic = settings
-            .friendly_name
-            .clone()
-            .unwrap_or_else(|| id.to_string());
-        self.bus.publish(
-            &topic,
-            Json::Object(message).to_string(),
-            settings.retain.unwrap_or(false),
-        );
-    }
-
     /// herdsman's cluster table, the custom clusters of the devices (by IEEE address) and the
     /// action names, as zigbee2mqtt publishes them.
     pub fn publish_definitions(&self) {
@@ -520,7 +436,7 @@ mod definitions_tests {
     #[test]
     fn definitions_payload_matches_serialized_table() {
         let table: Json =
-            serde_json::from_str(include_str!("../protocol/zcl/herdsman_clusters.json"))
+            serde_json::from_str(include_str!("../../protocol/zcl/herdsman_clusters.json"))
                 .expect("table");
         let mut custom = Map::new();
         custom.set("0x00158d0001", json!({"manuSpecificX": {"name": "manuSpecificX", "ID": 64704,

@@ -297,8 +297,22 @@ impl Controller {
             msg.data,
             payload
         );
+        if let Some(elapsed) = self.elapsed(ieee) {
+            payload.set("elapsed", elapsed);
+        }
         payload.set("linkquality", json!(msg.linkquality));
         self.publish_state(ieee, payload);
+    }
+
+    /// zigbee2mqtt `advanced.elapsed`: milliseconds since the device's previous message.
+    fn elapsed(&self, ieee: &str) -> Option<i64> {
+        let mut inner = self.lock();
+        if !inner.config.settings.advanced.elapsed {
+            return None;
+        }
+        let now = now_ms();
+        let previous = inner.last_message.insert(ieee.to_string(), now)?;
+        Some(now - previous)
     }
 
     /// The definition's `onEvent` actions for `event` (e.g. a Tuya `dataQuery` on

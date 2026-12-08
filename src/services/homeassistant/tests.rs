@@ -105,7 +105,7 @@ impl Setup {
     fn external(&mut self) -> Vec<(String, String)> {
         self.drain()
             .into_iter()
-            .filter(|p| p.external)
+            .filter(Published::is_external)
             .map(|p| (p.topic, p.payload))
             .collect()
     }
@@ -314,7 +314,7 @@ async fn actions_become_device_triggers() {
     let topic = format!("homeassistant/device_automation/{PLUG}/action_single/config");
     let trigger = published
         .iter()
-        .find(|p| p.external && p.topic == topic)
+        .find(|p| p.is_external() && p.topic == topic)
         .expect("trigger discovered");
     let trigger: Json = serde_json::from_str(&trigger.payload).unwrap();
     assert_eq!(trigger["automation_type"], "trigger");
@@ -324,15 +324,15 @@ async fn actions_become_device_triggers() {
     );
     assert_eq!(trigger["topic"], format!("zigbee2mqtt/{PLUG}/action"));
     assert!(
-        published
-            .iter()
-            .any(|p| !p.external && p.topic == format!("{PLUG}/action") && p.payload == "single"),
+        published.iter().any(|p| !p.is_external()
+            && p.topic == format!("{PLUG}/action")
+            && p.payload == "single"),
         "raw action republished"
     );
     // the same value again: no new discovery
     s.controller.publish_state(PLUG, action());
     tokio::time::sleep(Duration::from_millis(50)).await;
-    assert!(!s.drain().iter().any(|p| p.external));
+    assert!(!s.drain().iter().any(Published::is_external));
     assert!(
         !s.controller.state(PLUG).contains_key("action"),
         "actions are not cached"

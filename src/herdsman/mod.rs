@@ -30,7 +30,7 @@ mod time_service;
 mod timers;
 
 use parking_lot::{Mutex, MutexGuard};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::Arc;
 
@@ -69,6 +69,8 @@ struct Inner {
     last_joined: Option<String>,
     /// A changed setting takes effect only after a restart.
     restart_required: bool,
+    /// Time (epoch ms) of each device's last converted message (`advanced.elapsed`).
+    last_message: HashMap<String, i64>,
 }
 
 /// Read-only access to the controller's state, see [`Controller::read`].
@@ -135,6 +137,7 @@ impl Controller {
             permit_join_end: None,
             last_joined: None,
             restart_required: false,
+            last_message: HashMap::new(),
         };
         Self::ensure_database_groups(&mut inner);
         Self {
@@ -301,11 +304,24 @@ impl Controller {
 
     /// [`Self::publish_state`] without updating the device's groups (the update comes from one).
     fn publish_member_state(&self, ieee: &str, update: Payload) {
-        let state = self.lock().states.merge(ieee, update, now_ms());
+        let state = self.cache_state(ieee, update);
         self.emit(ControllerEvent::StateChanged {
             ieee: ieee.to_string(),
             state,
         });
+    }
+
+    /// zigbee2mqtt `publishEntityState`: `update` is merged into the cached state of `key` (a
+    /// device's IEEE address or a group ID), and the message is the merged state with
+    /// `advanced.cache_state`, otherwise `update` alone.
+    fn cache_state(&self, key: &str, update: Payload) -> Payload {
+        let mut inner = self.lock();
+        if inner.config.settings.advanced.cache_state {
+            inner.states.merge(key, update, now_ms())
+        } else {
+            inner.states.merge(key, update.clone(), now_ms());
+            update
+        }
     }
 
     /// Drops everything kept about a device that left or was removed: database record, cached
@@ -316,6 +332,7 @@ impl Controller {
         }
         inner.db.remove(ieee);
         inner.states.remove(ieee);
+        inner.last_message.remove(ieee);
         inner.configuring.forget(ieee);
         self.registry.store().clear(ieee);
         self.timers.clear(ieee);

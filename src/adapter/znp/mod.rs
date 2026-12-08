@@ -331,6 +331,18 @@ impl Adapter for ZnpAdapter {
     fn backup(&self) -> BoxFuture<'_, Result<CoordinatorBackup>> {
         Box::pin(startup::create_backup(&self.znp, self.product))
     }
+
+    /// herdsman z-stack `start`: the transmit power (herdsman sends `SYS_STACK_TUNE` operation 0,
+    /// which sets the same power as `SYS_SET_TX_POWER`).
+    fn set_transmit_power(&self, dbm: i8) -> BoxFuture<'_, Result<()>> {
+        Box::pin(async move {
+            self.znp
+                .request(Request::SetTxPower { dbm })
+                .await
+                .context("set transmit power")?;
+            Ok(())
+        })
+    }
 }
 
 async fn event_loop(

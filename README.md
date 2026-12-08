@@ -36,6 +36,8 @@ Just replace docker image `koenkk/zigbee2mqtt` with `docker-registry.iotdomu.cz/
   written to configuration.yaml (removing a variable brings back the file's value), an invalid number is an error
   instead of `NaN`, and only settings zigbee2mqtt-rs uses can be set (others are logged and ignored)
 - database.db - supports subset of the features
+- Settings in effect are reported in `bridge/info` (env overrides included); settings that are not implemented are
+  reported with the value zigbee2mqtt-rs actually uses (e.g. `advanced.log_output: ["console"]`)
 
 ## Features
 - ✅ Device join (tested on a Dongle-E with EmberZNet 7.4.1: Nous DZ, Tuya - TS0205_smoke_2)
@@ -333,7 +335,16 @@ device(#{
   availability is enabled for all members). Not covered: applying changed settings without a restart.
 * Interview: herdsman's quirks (Lumi end devices, Tuya `TS*` / `_TZ*`) mark a partly failed interview as successful.
 * Configure steps are best effort (failures logged, device still marked configured).
-* Not implemented: MQTT over TLS.
+* MQTT: `mqtt://` and `mqtts://` (TLS with rustls: `ca`, `cert` / `key`, `reject_unauthorized`, `server_name`),
+  `keepalive`, `include_device_information`, `force_disable_retain`. Only MQTT 3.1.1 (`version: 4`): `version: 5` is
+  a startup error, so per device `retention` is not supported. `server_name` changes the name the certificate is
+  verified against, not the SNI (always the host). `maximum_packet_size` is an MQTT 5 property, so it has no effect
+  (as in zigbee2mqtt with version 4).
+* `advanced`: `cache_state`, `cache_state_persistent`, `cache_state_send_on_startup`, `elapsed`, `output` (`json`,
+  `attribute`, `attribute_and_json`), `transmit_power`, `adapter_concurrent` (limits frames handed to the coordinator,
+  herdsman limits whole requests) are supported; `adapter_delay` is reported only (herdsman's EmberZNet and Z-Stack
+  adapters ignore it too). Not implemented: logging options (`log_*`, `timestamp_format`), `serial.disable_led`,
+  `enable_external_js` (reported only).
 * MQTT / WebSocket API coverage (requests, `bridge/*` topics, groups, ...): [docs/api.md](docs/api.md).
 * `bridge/info.version` reports `2.14.3` (the emulated zigbee2mqtt API version).
 
