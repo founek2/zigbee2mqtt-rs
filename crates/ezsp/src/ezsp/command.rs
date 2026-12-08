@@ -1276,6 +1276,33 @@ impl Command for ClearKeyTable {
     const ID: FrameId = FrameId::CLEAR_KEY_TABLE;
 }
 
+/// `setRadioPower` — set the transmit power (dBm) of the running network. Frame id `0x0099`.
+///
+/// Reference: UG100; `zigbee-herdsman` `ezspSetRadioPower`.
+/// Hardware: not yet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SetRadioPower {
+    /// Transmit power in dBm.
+    pub power: i8,
+}
+
+status_response!(
+    /// Whether the power was set.
+    SetRadioPowerResponse
+);
+
+impl EzspEncode for SetRadioPower {
+    fn encode(&self, out: &mut Writer) -> Result<(), EzspError> {
+        out.u8(self.power.to_le_bytes()[0]);
+        Ok(())
+    }
+}
+
+impl Command for SetRadioPower {
+    type Response = SetRadioPowerResponse;
+    const ID: FrameId = FrameId::SET_RADIO_POWER;
+}
+
 /// `setConcentrator` — configure many-to-one route requests. Frame id `0x0010`.
 ///
 /// Reference: UG100; `zigbee-herdsman` `ezspSetConcentrator`.

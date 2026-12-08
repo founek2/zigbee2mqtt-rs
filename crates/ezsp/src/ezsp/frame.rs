@@ -81,6 +81,8 @@ impl FrameId {
     pub const SET_VALUE: Self = Self(0x00ab);
     /// `clearKeyTable`.
     pub const CLEAR_KEY_TABLE: Self = Self(0x00b1);
+    /// `setRadioPower`.
+    pub const SET_RADIO_POWER: Self = Self(0x0099);
 
     /// `stackStatusHandler` callback.
     pub const STACK_STATUS_HANDLER: Self = Self(0x0019);
@@ -128,6 +130,7 @@ impl FrameId {
             Self::SET_SOURCE_ROUTE_DISCOVERY_MODE => "setSourceRouteDiscoveryMode",
             Self::SET_VALUE => "setValue",
             Self::CLEAR_KEY_TABLE => "clearKeyTable",
+            Self::SET_RADIO_POWER => "setRadioPower",
             Self::STACK_STATUS_HANDLER => "stackStatusHandler",
             Self::MESSAGE_SENT_HANDLER => "messageSentHandler",
             Self::INCOMING_MESSAGE_HANDLER => "incomingMessageHandler",
