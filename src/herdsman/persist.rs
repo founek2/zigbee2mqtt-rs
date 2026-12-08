@@ -51,10 +51,19 @@ impl Store {
     }
 }
 
+/// The next tick of `interval`, never without one.
+async fn next_tick(interval: Option<&mut tokio::time::Interval>) -> Instant {
+    match interval {
+        Some(i) => i.tick().await,
+        None => std::future::pending().await,
+    }
+}
+
 impl Controller {
     /// Persists the configuration and database every 10 s and right away when the
     /// configuration changed, the state every `advanced.cache_state_save_interval` seconds
-    /// (5 minutes like zigbee2mqtt's `state.ts` `SAVE_INTERVAL` by default; read at start).
+    /// (5 minutes like zigbee2mqtt's `state.ts` `SAVE_INTERVAL` by default; read at start). With
+    /// an interval of 0 the state is written only at shutdown ([`Controller::persist_all`]).
     pub fn spawn_persistence(self: &Arc<Self>) {
         let this = self.clone();
         let seconds = self
@@ -63,17 +72,18 @@ impl Controller {
             .settings
             .advanced
             .cache_state_save_interval;
-        // an interval of 0 would panic
-        let state_interval = Duration::from_secs(seconds.max(1));
+        let state_interval = (seconds > 0).then(|| Duration::from_secs(seconds));
         tokio::spawn(async move {
             let mut tick = tokio::time::interval(Duration::from_secs(10));
             let mut state_tick =
-                tokio::time::interval_at(Instant::now() + state_interval, state_interval);
+                state_interval.map(|i| tokio::time::interval_at(Instant::now() + i, i));
             loop {
                 tokio::select! {
                     _ = tick.tick() => this.persist().await,
                     () = this.config_changed.notified() => this.persist().await,
-                    _ = state_tick.tick() => this.write_stores(&[Store::State]).await,
+                    _ = next_tick(state_tick.as_mut()) => {
+                        this.write_stores(&[Store::State]).await;
+                    }
                 }
             }
         });
@@ -242,5 +252,32 @@ mod tests {
         assert!(!dir.join("state-v2.json").exists());
         assert_eq!(c.state("0x01")["state"], "ON");
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// `advanced.cache_state_save_interval`: the state is written on that interval, never by
+    /// the persistence task with 0 (only at shutdown).
+    #[tokio::test(start_paused = true)]
+    async fn state_save_interval_and_zero_for_shutdown_only() {
+        for (seconds, written) in [(60, true), (0, false)] {
+            let dir = std::env::temp_dir()
+                .join(format!("z2m-rs-persist-iv{seconds}-{}", std::process::id()));
+            let yaml = format!(
+                "homeassistant: false\nadvanced:\n  cache_state_save_interval: {seconds}\n"
+            );
+            let c = Arc::new(controller_with(&dir, &yaml));
+            let update = serde_json::json!({"state": "ON"});
+            c.publish_state("0x01", update.as_object().unwrap().clone());
+            c.spawn_persistence();
+            tokio::time::sleep(Duration::from_secs(3600)).await;
+            // the write itself runs on the blocking pool, in real time
+            for _ in 0..200 {
+                if dir.join("state-v2.json").exists() {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+            assert_eq!(dir.join("state-v2.json").exists(), written, "{seconds}");
+            let _ = std::fs::remove_dir_all(dir);
+        }
     }
 }

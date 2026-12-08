@@ -101,7 +101,7 @@ cargo run --release -- --data data
   zigbee2mqtt run on the same data directory later starts from its own, older state. Like zigbee2mqtt, the state is
   written every 5 minutes (when it changed) and at shutdown, never with `advanced.cache_state_persistent: false`.
   `advanced.cache_state_save_interval` (seconds, zigbee2mqtt-rs only; env
-  `ZIGBEE2MQTT_CONFIG_ADVANCED_CACHE_STATE_SAVE_INTERVAL`) changes the interval; it is read at start.
+  `ZIGBEE2MQTT_CONFIG_ADVANCED_CACHE_STATE_SAVE_INTERVAL`) changes the interval (0: only at shutdown); it is read at start.
 
 ### Docker
 

@@ -85,7 +85,7 @@ pub struct DeviceExpose {
 
 /// The device field an [`DeviceExpose`] condition compares.
 #[derive(Clone, Copy)]
-pub(crate) enum DeviceField {
+enum DeviceField {
     /// herdsman `device.manufacturerName`
     Manufacturer,
     /// herdsman `device.softwareBuildID`
@@ -95,7 +95,7 @@ pub(crate) enum DeviceField {
 /// `e::if_manufacturer` / `e::if_sw_build` (and their `unless_*`): the device's `field` is
 /// (`negate == false`) / isn't one of `values`.
 #[derive(Clone)]
-pub(crate) struct Listed {
+struct Listed {
     field: DeviceField,
     values: Vec<String>,
     negate: bool,

@@ -118,7 +118,7 @@ pub struct AdvancedSettings {
     /// keeps the cached state in state-v2.json
     pub cache_state_persistent: bool,
     /// seconds between two writes of state-v2.json (zigbee2mqtt-rs only; zigbee2mqtt saves its
-    /// state every 5 minutes)
+    /// state every 5 minutes); 0: only at shutdown
     pub cache_state_save_interval: u64,
     /// publishes the cached states at start
     pub cache_state_send_on_startup: bool,

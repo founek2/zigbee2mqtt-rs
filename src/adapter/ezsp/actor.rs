@@ -24,6 +24,9 @@ use crate::adapter::AdapterEvent;
 use crate::adapter::backup::{CoordinatorBackup, channels_from_mask};
 use crate::types::Ieee;
 
+/// zigbee-herdsman `ezsp.ts` `ZA_MAX_HOPS`.
+const ZA_MAX_HOPS: u8 = 12;
+
 pub(super) async fn actor<T: Transport + 'static>(
     mut ncp: Ncp<T>,
     mut requests: mpsc::Receiver<Request>,
@@ -141,11 +144,12 @@ async fn handle<T: Transport>(ncp: &mut Ncp<T>, req: Request) {
             payload,
             reply,
         } => {
-            // zigbee-herdsman: maximum hops, non-member radius 3
+            // zigbee-herdsman `ezsp.send(MULTICAST, ..)`: `ZA_MAX_HOPS` hops, and (below EZSP 14)
+            // `ZA_MAX_HOPS` through routers that aren't group members
             let send = SendMulticast {
                 aps_frame: frame,
-                hops: 0,
-                nonmember_radius: 3,
+                hops: ZA_MAX_HOPS,
+                nonmember_radius: ZA_MAX_HOPS,
                 // EZSP 14+: herdsman's broadcast address 0, no alias
                 broadcast_addr: NodeId(0),
                 alias: NodeId::NULL,

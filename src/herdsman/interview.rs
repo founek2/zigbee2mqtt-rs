@@ -8,8 +8,9 @@ use serde_json::Value as Json;
 
 use super::incoming::IAS_ZONE;
 use super::{ConfigureTrigger, Controller, ControllerEvent, InterviewStatus};
+use crate::adapter::HA_PROFILE;
 use crate::database::{DeviceRecord, EndpointRecord, InterviewState};
-use crate::devices::{Action, Definition, DeviceEvent, ZclAction};
+use crate::devices::{Definition, DeviceEvent, Fields, Payload, ZclAction};
 use crate::protocol::zdo;
 use crate::types::DeviceType;
 
@@ -25,25 +26,23 @@ fn power_source(v: u64) -> &'static str {
     }
 }
 
-/// herdsman `updateGenBasic`: the genBasic attributes the interview read (cached on `endpoint`)
-/// replace the device's; one the device didn't return keeps its value (e.g. a Tuya
-/// `swBuildId` decoded from `appVersion` by the configure).
-fn apply_gen_basic(d: &mut DeviceRecord, endpoint: u8) {
-    let cache = d.endpoint(endpoint).cloned().unwrap_or_default();
-    let get = |a: &str| cache.cached_attribute("genBasic", a);
+/// herdsman `updateGenBasic(result)`: the genBasic attributes the interview `read` replace the
+/// device's; one the device didn't return keeps its value (e.g. a Tuya `swBuildId` decoded from
+/// `appVersion` by the configure), whatever the endpoint's attribute cache holds.
+fn apply_gen_basic(d: &mut DeviceRecord, read: &Payload) {
     let text = |slot: &mut Option<String>, a: &str| {
-        if let Some(v) = get(a).and_then(Json::as_str) {
+        if let Some(v) = read.get_str(a) {
             *slot = Some(v.to_string());
         }
     };
     let number = |slot: &mut Option<u64>, a: &str| {
-        if let Some(v) = get(a).and_then(Json::as_u64) {
+        if let Some(v) = read.get_u64(a) {
             *slot = Some(v);
         }
     };
     text(&mut d.model_id, "modelId");
     text(&mut d.manuf_name, "manufacturerName");
-    if let Some(v) = get("powerSource").and_then(Json::as_u64) {
+    if let Some(v) = read.get_u64("powerSource") {
         d.power_source = Some(power_source(v).to_string());
     }
     number(&mut d.zcl_version, "zclVersion");
@@ -242,6 +241,7 @@ impl Controller {
         .ok_or_else(|| anyhow!("device removed during interview"))?;
 
         // Basic cluster
+        let mut read = Payload::new();
         let basic_ep = endpoints
             .iter()
             .find(|e| e.input_clusters.contains(&0x0000))
@@ -258,17 +258,16 @@ impl Controller {
                 "swBuildId",
             ][..],
         ] {
-            let action = Action::Zcl(
-                ZclAction::read("genBasic", attrs.iter().map(|a| (*a).to_string()))
-                    .endpoint(basic_ep),
-            );
-            if let Err(e) = self.execute(ieee, &action).await {
-                tracing::debug!("{ieee}: reading {attrs:?} failed: {e}");
+            let action = ZclAction::read("genBasic", attrs.iter().map(|a| (*a).to_string()))
+                .endpoint(basic_ep);
+            match self.execute_zcl(ieee, &action, HA_PROFILE).await {
+                Ok(values) => read.extend(values),
+                Err(e) => tracing::debug!("{ieee}: reading {attrs:?} failed: {e}"),
             }
         }
         let has_model = self
             .update_device(ieee, |d| {
-                apply_gen_basic(d, basic_ep);
+                apply_gen_basic(d, &read);
                 d.model_id.is_some()
             })
             .ok_or_else(|| anyhow!("device removed during interview"))?;
@@ -336,7 +335,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::devices::{Payload, PayloadExt};
+    use crate::devices::PayloadExt;
 
     /// herdsman `updateGenBasic` sets only what the read returned: a Tuya TS0001 fingerbot has no
     /// `swBuildId` (its "1.3.3" is decoded from `appVersion` 115 by `tuyaFirmwareId`), so an
@@ -354,8 +353,11 @@ mod tests {
         read.set("powerSource", json!(3));
         read.set("appVersion", json!(115));
         read.set("dateCode", json!(""));
-        d.endpoint_mut(1).cache_attributes("genBasic", &read);
-        apply_gen_basic(&mut d, 1);
+        // an older value in the attribute cache isn't used
+        let mut cached = Payload::new();
+        cached.set("swBuildId", json!("0122052017"));
+        d.endpoint_mut(1).cache_attributes("genBasic", &cached);
+        apply_gen_basic(&mut d, &read);
         assert_eq!(d.sw_build_id.as_deref(), Some("1.3.3"));
         assert_eq!(d.date_code.as_deref(), Some(""));
         assert_eq!(d.model_id.as_deref(), Some("TS0001"));

@@ -78,6 +78,10 @@ pub struct Bus {
     subscription_tx: broadcast::Sender<SubscriptionChange>,
     external_tx: broadcast::Sender<ExternalMessage>,
     mqtt: MqttStats,
+    /// how many messages `tx` keeps for slow subscribers
+    capacity: usize,
+    /// the last `bridge/logging` payload (zigbee2mqtt `lastBridgeLoggingPayload`)
+    last_log: Mutex<String>,
 }
 
 /// MQTT connection figures for `bridge/health`, updated by the MQTT transport.
@@ -134,6 +138,8 @@ impl Bus {
             subscription_tx,
             external_tx,
             mqtt: MqttStats::default(),
+            capacity,
+            last_log: Mutex::default(),
         }
     }
 
@@ -278,15 +284,24 @@ impl Bus {
         );
     }
 
-    /// `bridge/logging`
+    /// `bridge/logging`. Like zigbee2mqtt, a payload equal to the previous one isn't published
+    /// again. A line is dropped while the bus is more than half full, so a flood of log lines
+    /// (`log_debug_to_mqtt_frontend`) can't make slow subscribers lose device messages.
     pub fn log(&self, level: &str, message: &str) {
-        self.publish(
-            "bridge/logging",
-            // zigbee2mqtt's `{message, level, namespace}` with `namespace` undefined (winston
-            // records carry it only in the message), so JSON.stringify drops it
-            json!({"message": message, "level": level}).to_string(),
-            false,
-        );
+        // zigbee2mqtt's `{message, level, namespace}` with `namespace` undefined (winston
+        // records carry it only in the message), so JSON.stringify drops it
+        let payload = json!({"message": message, "level": level}).to_string();
+        if self.tx.len() > self.capacity / 2 {
+            return;
+        }
+        {
+            let mut last = self.last_log.lock();
+            if *last == payload {
+                return;
+            }
+            last.clone_from(&payload);
+        }
+        self.publish("bridge/logging", payload, false);
     }
 }
 
@@ -386,6 +401,36 @@ mod tests {
             2,
             "an empty payload clears it"
         );
+    }
+
+    /// zigbee2mqtt `bridge.ts` skips a `bridge/logging` payload equal to the previous one;
+    /// log lines give way to other messages when the bus fills up.
+    #[test]
+    fn repeated_and_overflowing_log_lines_are_dropped() {
+        let bus = Bus::with_capacity(8);
+        let mut rx = bus.subscribe();
+        bus.log("debug", "z2m: a");
+        bus.log("debug", "z2m: a");
+        bus.log("info", "z2m: a");
+        let logged = |rx: &mut broadcast::Receiver<Published>| {
+            std::iter::from_fn(|| rx.try_recv().ok())
+                .map(|p| p.payload)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            logged(&mut rx),
+            [
+                r#"{"message":"z2m: a","level":"debug"}"#,
+                r#"{"message":"z2m: a","level":"info"}"#
+            ]
+        );
+        for i in 0..5 {
+            bus.publish(&format!("lamp{i}"), "{}".into(), false);
+        }
+        bus.log("info", "z2m: b");
+        assert_eq!(logged(&mut rx).len(), 5, "the log line was dropped");
+        bus.log("info", "z2m: b");
+        assert_eq!(logged(&mut rx).len(), 1, "room again");
     }
 
     #[test]
