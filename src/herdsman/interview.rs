@@ -12,7 +12,7 @@ use crate::adapter::HA_PROFILE;
 use crate::database::{Change, DeviceRecord, EndpointRecord, InterviewState};
 use crate::devices::{Definition, DeviceEvent, Fields, Payload, ZclAction};
 use crate::protocol::zdo;
-use crate::types::{DeviceType, Ieee};
+use crate::types::{DeviceType, EntityId, Ieee};
 
 fn power_source(v: u64) -> &'static str {
     match v & 0x7f {
@@ -289,17 +289,21 @@ impl Controller {
         Ok(())
     }
 
-    /// herdsman `m.poll()`; the interval option is read when the polls start.
+    /// herdsman-converters `m.poll()`: (re)starts the device's polls with the interval of its
+    /// options now (on `start`, an interview and `deviceOptionsChanged`); a poll already running
+    /// is stopped first.
     pub fn start_polls(self: &Arc<Self>, ieee: Ieee, def: &Definition) {
         let options = self.device_settings(ieee).options;
-        for poll in &def.poll {
+        for (i, poll) in def.poll.iter().enumerate() {
+            let key = format!("#poll{i}");
+            self.timers.cancel(EntityId::Device(ieee), &key);
             let Some(secs) = poll.interval(&options) else {
                 tracing::debug!("Not polling {ieee}, poll interval is <= 0");
                 continue;
             };
             let this = self.clone();
             let poll = poll.clone();
-            tokio::spawn(async move {
+            let task = tokio::spawn(async move {
                 let mut tick = tokio::time::interval(Duration::from_secs(secs));
                 tick.tick().await; // first tick is immediate
                 loop {
@@ -314,6 +318,8 @@ impl Controller {
                     }
                 }
             });
+            self.timers
+                .add(EntityId::Device(ieee), &key, task.abort_handle());
         }
     }
 
@@ -338,6 +344,40 @@ mod tests {
 
     use super::*;
     use crate::devices::PayloadExt;
+
+    /// herdsman-converters `poll`: `deviceOptionsChanged` restarts the poll with the new
+    /// `measurement_poll_interval`, `-1` stops it; a second start replaces the running poll.
+    #[tokio::test]
+    async fn changed_poll_interval_restarts_the_poll() {
+        // a Nous DZ plug (TS011F `_TZ3000_2iiimqs9`), polled every 60 s by default
+        let ieee = Ieee(0xa4c1_3800_0000_0001);
+        let record = json!({
+            "id": 2, "type": "Router", "ieeeAddr": ieee, "nwkAddr": 0x1234,
+            "manufName": "_TZ3000_2iiimqs9", "modelId": "TS011F", "epList": [1],
+            "endpoints": {}, "interviewCompleted": true, "meta": {}
+        });
+        let c = super::super::test_support::controller_with(
+            "polls",
+            "homeassistant: false\n",
+            &[record],
+        );
+        let polls = || c.timers.pending(EntityId::Device(ieee));
+        c.start_devices();
+        assert_eq!(polls(), 1);
+        c.start_devices();
+        assert_eq!(polls(), 1, "the running poll was replaced");
+        let options = |v: Json| {
+            json!({"measurement_poll_interval": v})
+                .as_object()
+                .unwrap()
+                .clone()
+        };
+        c.set_device_options(ieee, &options(json!(-1))).unwrap();
+        assert_eq!(polls(), 0, "-1 disables the poll");
+        let change = c.set_device_options(ieee, &options(json!(10))).unwrap();
+        assert_eq!(polls(), 1);
+        assert!(!change.restart, "measurement_poll_interval is live");
+    }
 
     /// herdsman `updateGenBasic` sets only what the read returned: a Tuya TS0001 fingerbot has no
     /// `swBuildId` (its "1.3.3" is decoded from `appVersion` 115 by `tuyaFirmwareId`), so an

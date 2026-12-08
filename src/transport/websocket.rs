@@ -42,12 +42,7 @@ pub async fn serve_frontend(
         .route("/api", get(ws_handler))
         .with_state(state);
     let mut app = Router::new();
-    // without `package_dir`, the web UI fetched by scripts/fetch-assets.sh is used when present
-    let package_dir = settings.package_dir.clone().or_else(|| {
-        let default = std::path::PathBuf::from("assets/frontend");
-        default.join("index.html").exists().then_some(default)
-    });
-    if let Some(dir) = &package_dir {
+    if let Some(dir) = &settings.package_dir {
         let index = dir.join("index.html");
         let files = tower_http::services::ServeDir::new(dir)
             .fallback(tower_http::services::ServeFile::new(index));

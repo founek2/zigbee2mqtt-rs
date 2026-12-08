@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use anyhow::{Context, Result, bail};
 use serde_json::{Map, Value as Json};
-use tokio::sync::Notify;
+use tokio::sync::{Notify, watch};
 
 use crate::types::Ieee;
 use crate::util::FileWrite;
@@ -17,18 +17,22 @@ mod env;
 mod info;
 mod map_options;
 mod network;
+mod restart;
 mod settings;
+mod values;
 
 use env::Applied;
 pub use env::EnvVars;
 pub(crate) use env::{EnvField, EnvOverrides};
 pub use map_options::{GraphvizColors, MapOptions};
-pub use network::NetworkSettings;
-use network::settings_of;
+pub use network::{NetworkSettings, read_ref_files};
+use network::{RefFiles, settings_of};
+pub(crate) use restart::RequiresRestart;
 pub use settings::{
-    AvailabilitySettings, Delivery, DeviceSettings, FrontendSettings, GroupSettings,
-    HomeAssistantSettings, MqttSettings, OtaSettings, Output, SerialSettings, Settings,
+    Delivery, DeviceSettings, FrontendSettings, GroupSettings, HomeAssistantSettings, MqttSettings,
+    SerialSettings, Settings,
 };
+pub use values::{LastSeen, LogLevel, Output};
 
 /// zigbee2mqtt `validateFriendlyName`.
 pub fn validate_friendly_name(name: &str) -> Result<()> {
@@ -55,14 +59,18 @@ pub fn validate_friendly_name(name: &str) -> Result<()> {
 
 /// `configuration.yaml`. Changes are written back by the controller's persistence
 /// ([`Config::take_dirty`]); `on_change` wakes it, so a change is written right away.
+/// Every change also sends the new settings to [`Config::subscribe`]rs.
 pub struct Config {
     path: PathBuf,
     raw: serde_yaml::Value,
-    pub settings: Settings,
+    pub settings: Arc<Settings>,
+    watch: watch::Sender<Arc<Settings>>,
     /// `ZIGBEE2MQTT_CONFIG_*` variables, applied over the file's settings
     env: EnvVars,
     /// the settings taken from `env`
     applied: Vec<Applied>,
+    /// the files `!secret`-style references point to
+    refs: RefFiles,
     dirty: bool,
     on_change: Option<Arc<Notify>>,
 }
@@ -91,27 +99,49 @@ impl Config {
         } else {
             raw
         };
-        let (settings, applied) = settings_of(&raw, path, &env)
-            .with_context(|| format!("invalid settings in {}", path.display()))?;
+        let invalid = || format!("invalid settings in {}", path.display());
+        let refs = RefFiles::load(&raw, &env, path).with_context(invalid)?;
+        let (settings, applied) = settings_of(&raw, path, &env, &refs).with_context(invalid)?;
+        let settings = Arc::new(settings);
         Ok(Self {
             path: path.to_path_buf(),
             raw,
+            watch: watch::Sender::new(settings.clone()),
             settings,
             env,
             applied,
+            refs,
             dirty: false,
             on_change: None,
         })
     }
 
-    /// Re-derives the settings from the changed document and marks it to be written.
+    /// The settings from now on: the receiver sees every change.
+    pub fn subscribe(&self) -> watch::Receiver<Arc<Settings>> {
+        self.watch.subscribe()
+    }
+
+    /// Re-derives the settings from the changed document, marks it to be written and sends the
+    /// new settings. Changes nothing when the document isn't valid settings.
     fn changed(&mut self) -> Result<()> {
-        (self.settings, self.applied) = settings_of(&self.raw, &self.path, &self.env)?;
+        let (settings, applied) = settings_of(&self.raw, &self.path, &self.env, &self.refs)?;
+        self.settings = Arc::new(settings);
+        self.applied = applied;
+        self.watch.send_replace(self.settings.clone());
         self.dirty = true;
         if let Some(n) = &self.on_change {
             n.notify_one();
         }
         Ok(())
+    }
+
+    /// [`Config::changed`], or `before` restored when the changed document isn't valid settings.
+    fn commit(&mut self, before: serde_yaml::Value) -> Result<()> {
+        let result = self.changed();
+        if result.is_err() {
+            self.raw = before;
+        }
+        result
     }
 
     /// Wakes `notify` on every change (the controller's persistence).
@@ -234,31 +264,57 @@ impl Config {
         if self.name_in_use(to, &key) {
             bail!("friendly_name '{to}' is already in use");
         }
-        let devices = self.section("devices");
-        let entry = devices
+        self.set_friendly_name("devices", key, to)
+    }
+
+    /// zigbee2mqtt `changeEntityOptions` of a device, see [`Config::set_entity_options`].
+    pub fn set_device_options(
+        &mut self,
+        ieee: Ieee,
+        options: &Map<String, Json>,
+    ) -> Result<Vec<String>> {
+        self.set_entity_options("devices", ieee.to_string(), options)
+    }
+
+    /// The entry `key` of `section` (`devices` / `groups`), created when missing.
+    fn entity(&mut self, section: &str, key: String) -> &mut serde_yaml::Value {
+        self.section(section)
             .entry(key.into())
-            .or_insert_with(|| serde_yaml::Value::Mapping(Default::default()));
-        if let Some(m) = entry.as_mapping_mut() {
+            .or_insert_with(|| serde_yaml::Value::Mapping(Default::default()))
+    }
+
+    fn set_friendly_name(&mut self, section: &str, key: String, to: &str) -> Result<()> {
+        if let Some(m) = self.entity(section, key).as_mapping_mut() {
             m.insert("friendly_name".into(), to.into());
         }
         self.changed()
     }
 
-    pub fn set_device_options(&mut self, ieee: Ieee, options: &Map<String, Json>) -> Result<()> {
-        let devices = self.section("devices");
-        let entry = devices
-            .entry(ieee.to_string().into())
-            .or_insert_with(|| serde_yaml::Value::Mapping(Default::default()));
-        if let Some(m) = entry.as_mapping_mut() {
-            for (k, v) in options {
-                if v.is_null() {
-                    m.remove(k.as_str());
-                } else {
-                    m.insert(k.as_str().into(), serde_yaml::to_value(v)?);
-                }
-            }
+    /// zigbee2mqtt `settings.changeEntityOptions`: merges `options` into the settings of a
+    /// device or group like `objectAssignDeep` (`null` removes a key), ignoring
+    /// `friendly_name` and `devices`. Returns the changed options (dotted paths); nothing is
+    /// changed when the result would not be valid settings.
+    fn set_entity_options(
+        &mut self,
+        section: &str,
+        key: String,
+        options: &Map<String, Json>,
+    ) -> Result<Vec<String>> {
+        let before = self.raw.clone();
+        let mut options = options.clone();
+        options.remove("friendly_name");
+        options.remove("devices");
+        let mut changed = vec![];
+        merge_yaml(
+            self.entity(section, key),
+            &Json::Object(options),
+            "",
+            &mut changed,
+        )?;
+        if !changed.is_empty() {
+            self.commit(before)?;
         }
-        self.changed()
+        Ok(changed)
     }
 
     pub fn group(&self, id: u16) -> GroupSettings {
@@ -313,27 +369,16 @@ impl Config {
         if self.name_in_use(to, &id.to_string()) {
             bail!("friendly_name '{to}' is already in use");
         }
-        self.set_group_options(
-            id,
-            &Map::from_iter([("friendly_name".to_string(), Json::from(to))]),
-        )
+        self.set_friendly_name("groups", id.to_string(), to)
     }
 
-    pub fn set_group_options(&mut self, id: u16, options: &Map<String, Json>) -> Result<()> {
-        let groups = self.section("groups");
-        let entry = groups
-            .entry(id.to_string().into())
-            .or_insert_with(|| serde_yaml::Value::Mapping(Default::default()));
-        if let Some(m) = entry.as_mapping_mut() {
-            for (k, v) in options {
-                if v.is_null() {
-                    m.remove(k.as_str());
-                } else {
-                    m.insert(k.as_str().into(), serde_yaml::to_value(v)?);
-                }
-            }
-        }
-        self.changed()
+    /// zigbee2mqtt `changeEntityOptions` of a group, see [`Config::set_entity_options`].
+    pub fn set_group_options(
+        &mut self,
+        id: u16,
+        options: &Map<String, Json>,
+    ) -> Result<Vec<String>> {
+        self.set_entity_options("groups", id.to_string(), options)
     }
 
     pub fn remove_group(&mut self, id: u16) -> Result<()> {
@@ -385,11 +430,7 @@ impl Config {
             self.raw = before;
             bail!(message);
         }
-        if let Err(e) = self.changed() {
-            self.raw = before;
-            (self.settings, self.applied) = settings_of(&self.raw, &self.path, &self.env)?;
-            return Err(e.context("invalid options"));
-        }
+        self.commit(before)?;
         Ok(changed)
     }
 }

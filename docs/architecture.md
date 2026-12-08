@@ -157,10 +157,18 @@ runs them for devices and groups (`Target`).
   change class (step 1 of the migration): within a second of a structural change, every 5
   minutes for `last_seen` and the attribute cache. The state is written every
   `cache_state_save_interval` seconds, and everything at shutdown.
-* Services receive their settings by value when they are spawned. Settings changed through
-  `bridge/request/options` apply live only if they are listed in `LIVE_SETTINGS`
-  ([z2m/requests/bridge.rs](../src/z2m/requests/bridge.rs)). Every other change sets
-  `restart_required`.
+* Settings are an `Arc<Settings>` that `Config` sends on a `watch` channel after every change
+  (`Config::subscribe`, `Controller::settings`, `DeviceIo::settings` for services). Consumers read
+  a value where they use it (OTA, availability, health) or react to a change (the log level). Poll
+  intervals restart on `device/options`.
+* A changed setting sets `restart_required` (sticky until the next start) when its restart flag is
+  set. The flags come from `#[derive(RequiresRestart)]` (`crates/derive/`, `#[restart]` on a
+  field or struct, a flag on an object covers its fields) and are checked against zigbee2mqtt's
+  schema in [config/restart.rs](../src/config/restart.rs). Only changed values count (D1 of the
+  migration).
+* Files referenced by `!secret`-style values are read when the configuration loads, and before a
+  `bridge/request/options` that names a new one, so deriving the settings under the lock reads no
+  file.
 
 ## 3. Evaluation
 
@@ -196,7 +204,7 @@ migration.)
 `types::Ieee(u64)` exists, but 163 functions take `ieee: &str` and events carry `String`s. Endpoints
 are keyed by `"1"` strings (`BTreeMap<String, EndpointRecord>`, mirroring the JSON). Settings are
 strings where zigbee2mqtt has a closed set (`last_seen: String` with `"disable"`,
-`log_level: String`). Live settings are a list of dotted paths. This costs an allocation and a
+`log_level: String`; enums since step 4). Live settings are a list of dotted paths. This costs an allocation and a
 string compare on every lookup and every event, and a typo compiles.
 
 **3. The file format is the in-memory model.** (The dirty marking is fixed by step 1 of the
@@ -224,7 +232,9 @@ For one incoming frame:
 None of this matters at 20 devices. It shows at 200 devices on a Pi Zero, and it works against the
 footprint goal.
 
-**5. Settings are snapshots, and liveness is a hand-kept list.**
+**5. Settings are snapshots, and liveness is a hand-kept list.** (Fixed by step 4 of the
+migration, apart from `log_namespaced_levels` / `log_debug_namespace_ignore`, which are not
+implemented.)
 Services copy their settings when they are spawned. `LIVE_SETTINGS` duplicates knowledge that
 zigbee2mqtt keeps in its schema (`requiresRestart`), and it lists 9 paths where zigbee2mqtt leaves
 about 30 live: the OTA settings, `map_options`, `health.reset_on_check` and the namespaced log
@@ -273,9 +283,11 @@ there, `Arc<Controller>` in `z2m/`). Each service repeats the same pattern by ha
 
 **12. Smaller Rust hygiene points.**
 * Public fields on core types: `Config::settings`, `Registry::index`, every `DeviceRecord` field.
-* Global state: the log layer's `OnceLock`s.
-* `assets/settings.schema.json` read relative to the working directory.
-* `settings_of` reads secret files with `std::fs` while holding the controller lock.
+* Global state: the log layer's `OnceLock`s. (Fixed by step 4: `LogLevelControl`.)
+* `assets/settings.schema.json` read relative to the working directory. (Fixed by step 4:
+  `--assets`, shared with the web UI.)
+* `settings_of` reads secret files with `std::fs` while holding the controller lock. (Fixed by
+  step 4.)
 * One 97k-line crate: a change in `herdsman/` recompiles the 64k lines of `devices/`, and the
   layering can't be checked by the compiler.
 
@@ -410,11 +422,11 @@ A store is marked dirty only by an explicit `Change`, never by taking a mutable 
 #### Settings as a watched value (problem 5)
 
 ```rust
-#[derive(Settings)]                      // extends today's EnvOverride derive
+#[derive(EnvOverride, RequiresRestart)]  // step 4: a second derive next to EnvOverride
 pub struct AdvancedSettings {
     pub log_level: LogLevel,                // live: no flag, as in zigbee2mqtt's schema
     pub last_seen: LastSeen,                // Disable | Iso8601 | Iso8601Local | Epoch
-    #[setting(restart)] pub channel: u8,
+    #[restart] pub channel: u8,
     // ..
 }
 
@@ -426,7 +438,7 @@ pub struct SettingsHandle { tx: watch::Sender<Arc<Settings>> }
   covers its fields ([migration.md](migration.md), step 4 and D1). `LIVE_SETTINGS` goes away.
 * Consumers hold a `watch::Receiver` and read `borrow()` where they use a value, or react to
   `changed()` (availability timers, poll intervals, the log filter).
-* A test checks the `#[setting]` attributes against `requiresRestart` in zigbee2mqtt's
+* A test checks the `#[restart]` attributes against `requiresRestart` in zigbee2mqtt's
   `settings.schema.json`. The schema itself can't be embedded: it is GPL-3.0 and fetched at deploy
   time, so the flags are declared in Rust.
 
@@ -588,7 +600,7 @@ call sites, risks and tests per step, and the decisions still needed, is in
 | 1 | **Persistence by change class.** `Change::{Structural, Volatile}`, no dirty flag on mutable access, volatile writes every 5 minutes | an idle network with reporting devices writes `database.db` at most every 5 minutes; a join is written within seconds |
 | 2 | **`Ieee` / `Nwk` / `GroupId` newtypes end to end**, `HashMap` indexes in `Database`, numeric endpoint keys in memory (string keys only in the DTO) | no `ieee: &str` outside parsing and serialisation; the `database.db` round-trip test passes |
 | 3 | **Typed errors.** `CoreError` in `herdsman/`, `ApiError` in `z2m/`; zigbee2mqtt wording only in `ApiError` | `grep "does not exist" src/herdsman` is empty |
-| 4 | **Settings watch + `#[setting(restart)]`**; enums for `last_seen`, `log_level` | `LIVE_SETTINGS` deleted; every setting zigbee2mqtt leaves live applies without restart; restart flags match its schema |
+| 4 | **Settings watch + `#[restart]`**; enums for `last_seen`, `log_level` | `LIVE_SETTINGS` deleted; every setting zigbee2mqtt leaves live applies without restart; restart flags match its schema |
 | 5 | **Split the controller's state.** `Network`, `Entities` (names, options, from `Config`), `StateCache` as separate types; device snapshots as `Arc<Device>` | `Controller::inner` no longer holds `Config`; the incoming hot path clones no `DeviceRecord` |
 | 6 | **Bounded, coalescing events and `Arc<Published>` with `RawValue`** | no unbounded channel outside the log layer; one `bridge/devices` publish per interview |
 | 7 | **`Extension` host**; port availability, OTA, HA and group sync one at a time | no service holds `Arc<Controller>` or a mutex for its own state |

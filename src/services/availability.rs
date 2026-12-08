@@ -22,7 +22,6 @@ use tokio::task::AbortHandle;
 
 use super::DeviceIo;
 use crate::bus::Bus;
-use crate::config::AvailabilitySettings;
 use crate::database::DeviceRecord;
 use crate::devices::{Action, Fields, ZclAction};
 use crate::herdsman::{Controller, ControllerEvent, GroupInfo};
@@ -59,8 +58,6 @@ struct State {
 pub struct Availability<C: DeviceIo = Arc<Controller>> {
     io: C,
     bus: Arc<Bus>,
-    /// global `availability` settings
-    settings: AvailabilitySettings,
     state: Mutex<State>,
     ping_wakeup: Notify,
 }
@@ -114,13 +111,11 @@ impl<C: DeviceIo> Availability<C> {
     pub fn spawn(
         io: C,
         bus: Arc<Bus>,
-        settings: AvailabilitySettings,
         mut events: mpsc::UnboundedReceiver<ControllerEvent>,
     ) -> Arc<Self> {
         let this = Arc::new(Self {
             io,
             bus,
-            settings,
             state: Mutex::default(),
             ping_wakeup: Notify::new(),
         });
@@ -158,7 +153,9 @@ impl<C: DeviceIo> Availability<C> {
     }
 
     fn device_settings(&self, dev: &DeviceRecord) -> DeviceAvailability {
-        let global = &self.settings;
+        // read here, like zigbee2mqtt's `settings.get()`: a change applies to the next check
+        let settings = self.io.settings();
+        let global = &settings.availability;
         let device = self.io.device_settings(dev.ieee_addr);
         let opt = device.options.defined("availability");
         // isAvailabilityEnabledForEntity

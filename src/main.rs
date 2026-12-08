@@ -9,7 +9,8 @@ fn print_help() {
 }
 
 const HELP: &str = "\
-Usage: zigbee2mqtt-rs [--data DIR] [--devices DIR] [--external-devices DIR] [--no-adapter]
+Usage: zigbee2mqtt-rs [--data DIR] [--devices DIR] [--external-devices DIR] [--assets DIR]
+                      [--no-adapter]
 
   --data DIR      directory with configuration.yaml, database.db, state-v2.json
                   (default: data; $ZIGBEE2MQTT_DATA overrides both)
@@ -17,6 +18,8 @@ Usage: zigbee2mqtt-rs [--data DIR] [--devices DIR] [--external-devices DIR] [--n
   --external-devices DIR
                   optional directory with your own *.rhai definitions (may be missing); they take precedence
                   over the built-in ones and show up as \"external\" in the frontend
+  --assets DIR    the web UI (DIR/frontend) and settings schema fetched by scripts/fetch-assets.sh
+                  (default: assets next to the executable, else assets in the working directory)
   --no-adapter    run without a coordinator (API / frontend only)";
 
 /// The options of the command line `args` (without the program name). The data directory is
@@ -41,6 +44,7 @@ fn parse_args(
                         .into(),
                 );
             }
+            "--assets" => options.assets = it.next().context("--assets needs a directory")?.into(),
             "--no-adapter" => options.no_adapter = true,
             "-h" | "--help" => {
                 print_help();

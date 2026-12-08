@@ -102,8 +102,8 @@ impl Bridge {
             "device/options" => {
                 let r: Options = parse(p)?;
                 let ieee = self.device_by_name(&r.id)?;
-                let (from, to) = c.set_device_options(ieee, &r.options)?;
-                Ok(json!({"from": from, "to": to, "restart_required": false, "id": r.id}))
+                let change = c.set_device_options(ieee, &r.options)?;
+                Ok(self.entity_options_response("device", &r.id, change))
             }
             "device/generate_external_definition" => {
                 // zigbee2mqtt: an object with `id`; the source is a zigbee2mqtt-rs device script

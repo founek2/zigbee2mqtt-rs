@@ -51,6 +51,10 @@ copied from the device executor silently ignored timers. **Extend the existing c
 | Device / group `set` / `get` | `z2m/requests/mod.rs`: `set_get` → `Controller::set_on` / `get_on` / `set_group` / `get_group` | |
 | `ZIGBEE2MQTT_CONFIG_*` overrides of settings | `config/env.rs` (`EnvField`), `#[derive(EnvOverride)]` from `crates/derive/` | the derive on a new settings struct, an `EnvField` impl for a new value type |
 | Settings that are `true` / `false` or an object | `config/settings.rs`: `bool_or_object` + `Toggle` | implementing `Toggle` |
+| Settings whose value is one of the schema's names (`log_level`, `last_seen`, `output`) | `config/values.rs`: an enum plus a `names!` line (`as_str`, `FromStr`, serde, ajv's `must be equal to one of the allowed values`) | |
+| Settings liveness: read a setting where it is used, so a change applies right away | `Controller::settings()` (a `watch` of `Arc<Settings>`, `changed()` to react), `DeviceIo::settings()` in services, `config.settings` under the lock; never a copy taken at spawn | |
+| `restart_required` of `bridge/request/options`, `device/options`, `group/options` | `#[derive(RequiresRestart)]` (`crates/derive/`), checked against zigbee2mqtt's schema in `config/restart.rs` | `#[restart]` on a field or struct that is read only at start (a flag on a struct covers its fields), a line in that test |
+| A controller or bridge for tests | `herdsman/test_support.rs`: `controller_with`, `controller_in`; `z2m/bridge/test_support.rs`: `test_bridge` | |
 | Converter context | `Meta::new(..).with_endpoint(..)` | |
 | Bindings and configured reportings in the database | `EndpointRecord::record_bind` / `record_reporting` | |
 | Device or group key (cached state, timers, scene owners) | `types::EntityId` | |

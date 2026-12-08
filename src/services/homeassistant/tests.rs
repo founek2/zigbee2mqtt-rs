@@ -664,13 +664,9 @@ async fn group_availability_follows_members() {
         .update_device(ieee(PLUG), crate::database::Change::Volatile, |d| {
             d.last_seen = Some(crate::util::now_ms());
         });
-    let settings = s
-        .controller
-        .read(|v| v.config.settings.availability.clone());
     let availability = Availability::spawn(
         s.controller.clone(),
         s.bus.clone(),
-        settings,
         s.controller.subscribe(),
     );
     availability.start();

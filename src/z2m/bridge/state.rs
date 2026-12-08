@@ -5,24 +5,24 @@
 use serde_json::{Map, Value as Json, json};
 
 use super::Bridge;
-use crate::config::{Delivery, Output};
+use crate::config::{Delivery, LastSeen, Output};
 use crate::database::DeviceRecord;
 use crate::devices::PayloadExt;
 use crate::types::{EntityId, Ieee};
 
 /// `advanced.last_seen` formatting of a device's last seen time.
-fn format_last_seen(ts: i64, mode: &str) -> Option<Json> {
+fn format_last_seen(ts: i64, mode: LastSeen) -> Option<Json> {
     let dt = chrono::DateTime::from_timestamp_millis(ts)?;
     match mode {
-        "ISO_8601" => Some(json!(
+        LastSeen::Iso8601 => Some(json!(
             dt.to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
         )),
-        "ISO_8601_local" => Some(json!(
+        LastSeen::Iso8601Local => Some(json!(
             dt.with_timezone(&chrono::Local)
                 .to_rfc3339_opts(chrono::SecondsFormat::Millis, false)
         )),
-        "epoch" => Some(json!(ts)),
-        _ => None,
+        LastSeen::Epoch => Some(json!(ts)),
+        LastSeen::Disable => None,
     }
 }
 
@@ -90,7 +90,7 @@ impl Bridge {
                 let model = definition.as_ref().map(|def| def.model.as_str());
                 message.set("device", device_information(&name, model, d));
             }
-            let last_seen = &settings.advanced.last_seen;
+            let last_seen = settings.advanced.last_seen;
             if let Some(ts) = v.db.by_ieee(ieee).and_then(|d| d.last_seen)
                 && let Some(value) = format_last_seen(ts, last_seen)
             {
@@ -192,7 +192,7 @@ impl Bridge {
     /// Device states sent to a newly connected WebSocket client.
     pub fn all_states(&self) -> Vec<(String, Json)> {
         self.controller.read(|v| {
-            let last_seen = &v.config.settings.advanced.last_seen;
+            let last_seen = v.config.settings.advanced.last_seen;
             v.db.devices()
                 .filter(|d| !d.is_coordinator())
                 .map(|d| {

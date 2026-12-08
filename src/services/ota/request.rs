@@ -258,7 +258,8 @@ impl<C: DeviceIo> Ota<C> {
 
     /// Transfer settings: the request's values over the `ota` settings.
     pub(super) fn data_settings(&self, payload: &Json) -> DataSettings {
-        let s = &self.settings;
+        let settings = self.io.settings();
+        let s = &settings.ota;
         let ms = |k: &str, default: u64| {
             Duration::from_millis(
                 payload

@@ -72,13 +72,14 @@ them.
 
 | # | Question | Recommendation | Needed by |
 |---|---|---|---|
-| D1 | `restart_required`: zigbee2mqtt flags a restart whenever the request **contains** a key marked `requiresRestart`, even if its value is unchanged. windfront sends a whole settings tab (`{[tab]: options}`), so saving the Advanced tab in zigbee2mqtt always asks for a restart. Today's code flags only values that **changed** | keep "changed values", but take the flags from z2m's schema (a flag on an object covers its fields) | 4 |
+| D1 | `restart_required`: zigbee2mqtt flags a restart whenever the request **contains** a key marked `requiresRestart`, even if its value is unchanged. windfront sends a whole settings tab (`{[tab]: options}`), so saving the Advanced tab in zigbee2mqtt always asks for a restart. Today's code flags only values that **changed** | **decided (step 4):** keep "changed values", but take the flags from z2m's schema (a flag on an object covers its fields) | 4 |
 | D2 | Where the device records live. `devices` uses `DeviceRecord` / `EndpointRecord` / `SceneRecord` in 33 files, so the records must sit **below** `devices`. Architecture 4.2 puts them in `storage` next to the write scheduling | a `model` crate below `devices` with the records (typed, private fields, serde doing the file format: no second domain `Device` type to keep in step); persistence scheduling and `configuration.yaml` go to `app` | 5, 9 |
 | D3 | Where the `devices` crate lives. crates.io packages only files inside the crate's directory, and the 3,868 scripts are in `devices/` at the root | the crate **is** `devices/`: `devices/Cargo.toml`, `devices/build.rs`, Rust code in `devices/src/`, scripts stay at `devices/<brand>/*.rhai` (no brand is called `src`), so script paths in skills and docs don't change | 9 |
 | D4 | May `z2m-api` call `zigbee-core` directly, or only through `app`? | directly for pure Zigbee operations (bind, raw ZCL, network scan, interview); `app` only for names, state, settings and extensions. Otherwise `app` grows one pass-through method per operation | 5 |
 | D5 | How extensions run. Architecture 4.3 has one host task calling synchronous `on_event`. Availability pings and OTA transfers await responses, so each would become a state machine | one task per extension (`async fn run(self, cx)`) that owns its state; the host starts, stops and restarts them | 7 |
 | D6 | Versions of the new crates | lockstep with the root package (`version.workspace = true`), published together, bottom up | 9 |
 | D7 | New dependency `tokio-util` (`TaskTracker`, `CancellationToken`) | accept; it's part of the Tokio project and small | 6 |
+| D8 | New dependency `serde_path_to_error`, for ajv's wording of an invalid setting (`advanced/last_seen must be equal to one of the allowed values`). `serde_yaml::from_value` reports no path, only `unknown variant 'nope', expected one of ..` | **decided (step 4):** accept; it's small (by serde's author, no other dependencies, already in `Cargo.lock` through axum) and gives every typed setting its path | 4 |
 
 ## 4. Steps
 
@@ -355,6 +356,50 @@ src/services` finds nothing; handlers match on variants, not text.
 
 ### Step 4: settings as a watched value
 
+**Status: done** (branch `feature/modularity`, sub-steps 4.1 to 4.5). How it differs from the
+sub-steps below:
+
+* **4.1:** the enums are in `config/values.rs`. One `names!` macro gives each `as_str`, `FromStr`
+  and serde, so an unknown name fails with ajv's message itself (no matching on serde's text).
+  `warn` is read as `warning` (zigbee2mqtt migrates it). The settings are parsed through
+  `serde_path_to_error` (D8), and an invalid one is worded `${path} ${message}` with the path
+  `/`-separated, as zigbee2mqtt answers. serde's messages for other errors (a wrong type) aren't
+  ajv's (`must be boolean`); they follow the path after a colon. The response no longer starts
+  with `invalid options: `.
+* **4.2:** a second derive, `RequiresRestart` with `#[restart]`, instead of `#[setting(restart)]`
+  in `EnvOverride`. The two walk the settings for different reasons (`env(skip)` there), and
+  each stays small. `#[restart(keys(..))]` on a struct flags zigbee2mqtt settings the struct
+  doesn't model (kept in the raw YAML), such as `advanced.log_rotation`, `device.throttle` and
+  `group.off_state`. The fixture in `config/restart.rs` lists the 58 flagged paths of the schema
+  (not 60), plus `devices.*.disabled` / `throttle` / `debounce` and `groups.*.off_state`, and 25
+  live paths. Rust-only settings flagged: `mqtt.enabled`, `frontend.package_dir`,
+  `advanced.cache_state_save_interval` (read once, by the persistence task).
+* **4.3:** no `SettingsHandle` type: `Config` owns the `watch::Sender`, its `settings` field is
+  the `Arc<Settings>` it sends, and every change (renames, groups, options) sends it.
+  `Controller::settings()` returns the receiver. Services get `DeviceIo::settings()`, the
+  current `Arc<Settings>`, so they no longer take settings when they are spawned.
+* **4.4:**
+  * OTA, availability and `health.reset_on_check` (a new setting; the counters are cleared,
+    the known network addresses kept) read their values when they use them.
+    `z2m/networkmap` already read `map_options` live.
+  * The log level is applied by `LogLevelControl::follow`, which replaces the log layer's
+    `OnceLock` globals.
+  * Polls run under `Timers` with the key `#poll<n>`. `start_polls` replaces a running poll,
+    which also stops the second loop that a re-interview used to start.
+  * **Not done:** `log_namespaced_levels` and `log_debug_namespace_ignore`. zigbee2mqtt-rs
+    doesn't implement them at all (only two records carry a namespace), so they are reported in
+    `bridge/info` only, like the other `log_*` settings. The README lists them.
+* **4.5:**
+  * `device/options` and `group/options` answer with the sticky flag (it was always `false`) and
+    log zigbee2mqtt's `New config for device <id> requires restart to take effect` /
+    `Successfully changed config for device <id>`.
+  * They now merge like `changeEntityOptions` (`objectAssignDeep` through `merge_yaml`,
+    `friendly_name` and `devices` ignored), and an invalid result is rolled back.
+  * Secret files are read when the configuration loads. `Controller::apply_options` (now async)
+    reads a file that a request names for the first time with `tokio::fs`, before locking.
+  * `--assets DIR` (default: `assets` next to the executable, else in the working directory)
+    holds the schema and the web UI.
+
 **zigbee2mqtt, for reference** (`util/settings.js`, `extension/bridge.js`):
 
 * **How restart is decided:** `restart_required` comes from validating the request's `options`
@@ -376,7 +421,7 @@ src/services` finds nothing; handlers match on variants, not text.
   * `ota.`: `default_maximum_data_size`, `disable_automatic_update_check`,
     `image_block_request_timeout`, `image_block_response_delay`, `update_check_interval`.
 
-  Everything else is flagged (60 entries), including all of `availability`, `mqtt`, `serial`,
+  Everything else is flagged (58 entries), including all of `availability`, `mqtt`, `serial`,
   `homeassistant`, `health.interval`, `adapter_concurrent` and `transmit_power`.
 * **Applied right away** in `bridgeOptions`:
   * the Home Assistant extension is enabled or disabled when the request contains

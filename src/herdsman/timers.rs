@@ -1,4 +1,5 @@
-//! Pending [`crate::devices::Action::Timer`]s, per device or group and key.
+//! Pending [`crate::devices::Action::Timer`]s and running polls (key `#poll<n>`), per device or
+//! group and key.
 
 use parking_lot::{Mutex, MutexGuard};
 use std::collections::HashMap;
@@ -52,7 +53,7 @@ impl Timers {
     }
 
     #[cfg(test)]
-    fn pending(&self, owner: EntityId) -> usize {
+    pub(super) fn pending(&self, owner: EntityId) -> usize {
         self.lock()
             .get(&owner)
             .map_or(0, |keys| keys.values().map(Vec::len).sum())

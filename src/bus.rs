@@ -105,6 +105,12 @@ impl MqttStats {
         self.received.fetch_add(1, Ordering::Relaxed);
     }
 
+    /// zigbee2mqtt `health.reset_on_check`: the counts start from 0.
+    pub fn reset_counts(&self) {
+        self.published.store(0, Ordering::Relaxed);
+        self.received.store(0, Ordering::Relaxed);
+    }
+
     /// `(connected, published, received)`
     pub fn snapshot(&self) -> (bool, u64, u64) {
         (

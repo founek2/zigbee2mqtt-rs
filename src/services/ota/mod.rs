@@ -32,7 +32,6 @@ pub use index::{Current, ImageMeta, Source, find_image};
 pub use request::OtaError;
 
 use super::DeviceIo;
-use crate::config::OtaSettings;
 use crate::database::DeviceRecord;
 use crate::devices::{Fields, OtaExtraMetas, Payload, PayloadExt};
 use crate::herdsman::{Controller, ControllerEvent, OtaFrame};
@@ -66,7 +65,6 @@ enum UpdateState<'a> {
 
 pub struct Ota<C: DeviceIo = Arc<Controller>> {
     io: C,
-    settings: OtaSettings,
     data_dir: PathBuf,
     /// devices with a check / update in progress
     in_progress: Mutex<HashSet<Ieee>>,
@@ -129,7 +127,6 @@ impl<C: DeviceIo> Ota<C> {
     /// updating any more: progress is dropped from the device states, `updating` -> `idle`.
     pub fn spawn(
         io: C,
-        settings: OtaSettings,
         data_dir: &Path,
         mut events: mpsc::UnboundedReceiver<ControllerEvent>,
     ) -> Arc<Self> {
@@ -144,7 +141,6 @@ impl<C: DeviceIo> Ota<C> {
         });
         let this = Arc::new(Self {
             io,
-            settings,
             data_dir: data_dir.to_path_buf(),
             in_progress: Mutex::default(),
             waiters: Mutex::default(),
@@ -243,42 +239,29 @@ impl<C: DeviceIo> Ota<C> {
                 .await;
             return Ok(());
         }
-        if let Some(extra) = &def.ota {
-            let device_disabled = self
-                .io
-                .device_settings(ieee)
-                .options
-                .get_bool("disable_automatic_update_check");
-            if !self.settings.disable_automatic_update_check && !device_disabled.unwrap_or(false) {
-                let interval_ms = self.settings.update_check_interval * 60_000.0;
-                let due = self
-                    .last_checked
-                    .lock()
-                    .get(&ieee)
-                    .is_none_or(|t| (now_ms() - t) as f64 > interval_ms);
-                if due {
-                    self.last_checked.lock().insert(ieee, now_ms());
-                    match Current::parse(&frame.payload) {
-                        Ok(current) => match self
-                            .check_current(&Source::default(), &current, &dev, extra)
-                            .await
-                        {
-                            Ok(check) => {
-                                if check.available {
-                                    tracing::info!("OTA update available for '{name}'");
-                                }
-                                self.publish_update(ieee, UpdateState::Checked(&check), None, None);
-                            }
-                            Err(e) => {
-                                tracing::debug!(
-                                    "Failed to check if OTA update available for '{name}' ({e:#})"
-                                );
-                                self.publish_update(ieee, UpdateState::Idle, None, None);
-                            }
-                        },
-                        Err(e) => tracing::debug!("Invalid OTA query of '{name}': {e:#}"),
+        if let Some(extra) = &def.ota
+            && self.automatic_check_due(ieee)
+        {
+            self.last_checked.lock().insert(ieee, now_ms());
+            match Current::parse(&frame.payload) {
+                Ok(current) => match self
+                    .check_current(&Source::default(), &current, &dev, extra)
+                    .await
+                {
+                    Ok(check) => {
+                        if check.available {
+                            tracing::info!("OTA update available for '{name}'");
+                        }
+                        self.publish_update(ieee, UpdateState::Checked(&check), None, None);
                     }
-                }
+                    Err(e) => {
+                        tracing::debug!(
+                            "Failed to check if OTA update available for '{name}' ({e:#})"
+                        );
+                        self.publish_update(ieee, UpdateState::Idle, None, None);
+                    }
+                },
+                Err(e) => tracing::debug!("Invalid OTA query of '{name}': {e:#}"),
             }
         }
         // stops the device from requesting OTAs
@@ -292,6 +275,26 @@ impl<C: DeviceIo> Ota<C> {
         .await?;
         tracing::debug!("Responded to OTA request of '{name}' with 'NO_IMAGE_AVAILABLE'");
         Ok(())
+    }
+
+    /// zigbee2mqtt `onZigbeeEvent`: a query starts a check unless automatic checks are disabled
+    /// (`ota.disable_automatic_update_check`, also per device) or the last one is less than
+    /// `ota.update_check_interval` minutes ago. The settings are read now.
+    fn automatic_check_due(&self, ieee: Ieee) -> bool {
+        let device_disabled = self
+            .io
+            .device_settings(ieee)
+            .options
+            .get_bool("disable_automatic_update_check");
+        let ota = &self.io.settings().ota;
+        if ota.disable_automatic_update_check || device_disabled.unwrap_or(false) {
+            return false;
+        }
+        let interval_ms = ota.update_check_interval * 60_000.0;
+        self.last_checked
+            .lock()
+            .get(&ieee)
+            .is_none_or(|t| (now_ms() - t) as f64 > interval_ms)
     }
 
     /// The scheduled update, answering the device's query `frame`. It stays scheduled until an
@@ -357,12 +360,13 @@ impl<C: DeviceIo> Ota<C> {
                 "upgrade"
             }
         );
-        let images = index::get_index(
-            &self.data_dir,
-            self.settings.zigbee_ota_override_index_location.as_deref(),
-            source,
-        )
-        .await?;
+        let override_index = self
+            .io
+            .settings()
+            .ota
+            .zigbee_ota_override_index_location
+            .clone();
+        let images = index::get_index(&self.data_dir, override_index.as_deref(), source).await?;
         let Some(meta) = find_image(&images, current, dev, extra).cloned() else {
             return Ok(Check {
                 available: false,
@@ -469,5 +473,37 @@ impl<C: DeviceIo> Ota<C> {
     async fn load_image(&self, location: &str, sha512: Option<&str>) -> Result<Image> {
         let bytes = index::fetch(&self.data_dir, location).await?;
         parse_image(validate_firmware(&bytes, sha512)?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::herdsman::test_support::controller_with;
+
+    /// zigbee2mqtt reads `ota.update_check_interval` on each query: a changed interval applies
+    /// to the next one, and the schema doesn't mark it `requiresRestart`.
+    #[tokio::test]
+    async fn automatic_checks_follow_a_changed_interval() {
+        // automatic checks are off by default here
+        let yaml = "homeassistant: false\nota:\n  disable_automatic_update_check: false\n";
+        let c = controller_with("ota-interval", yaml, &[]);
+        let ota = Ota::spawn(c.clone(), &std::env::temp_dir(), c.subscribe());
+        let ieee = Ieee(0x0012_4b00_0000_0001);
+        assert!(ota.automatic_check_due(ieee), "never checked");
+        ota.last_checked.lock().insert(ieee, now_ms() - 5 * 60_000);
+        assert!(
+            !ota.automatic_check_due(ieee),
+            "checked 5 minutes ago, every 1440 minutes"
+        );
+        let options = json!({"ota": {"update_check_interval": 1}});
+        let restart = c.apply_options(options.as_object().unwrap()).await.unwrap();
+        assert!(!restart);
+        assert!(ota.automatic_check_due(ieee));
+        let options = json!({"ota": {"disable_automatic_update_check": true}});
+        c.apply_options(options.as_object().unwrap()).await.unwrap();
+        assert!(!ota.automatic_check_due(ieee));
     }
 }

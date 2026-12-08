@@ -20,6 +20,7 @@ use super::entity::Entity;
 use super::error::ApiError;
 use crate::bus::Inbound;
 use crate::devices::Verb;
+use crate::herdsman::EntityOptions;
 
 type Result<T, E = ApiError> = std::result::Result<T, E>;
 
@@ -129,6 +130,18 @@ impl Bridge {
             n if n.starts_with("device/") => self.device_request(n, p).await,
             n => self.bridge_request(n, p).await,
         }
+    }
+
+    /// zigbee2mqtt `changeEntityOptions`: logs the change and answers with the options before
+    /// and after; `kind` is `device` or `group`, `id` the request's.
+    fn entity_options_response(&self, kind: &str, id: &str, change: EntityOptions) -> Json {
+        if change.restart {
+            tracing::info!("New config for {kind} {id} requires restart to take effect");
+        } else {
+            tracing::info!("Successfully changed config for {kind} {id}");
+        }
+        let restart_required = self.controller.read(|v| v.restart_required);
+        json!({"from": change.from, "to": change.to, "restart_required": restart_required, "id": id})
     }
 }
 

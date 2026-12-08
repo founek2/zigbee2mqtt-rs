@@ -28,7 +28,7 @@ fn apply_options_merges_and_saves() {
         json!({"advanced": {"log_level": "debug", "channel": 15}, "health": {"interval": 5}});
     let changed = c.apply_options(options.as_object().unwrap()).unwrap();
     assert_eq!(changed, ["advanced.log_level", "health.interval"]);
-    assert_eq!(c.settings.advanced.log_level, "debug");
+    assert_eq!(c.settings.advanced.log_level, LogLevel::Debug);
     assert_eq!(c.settings.health.interval, 5.0);
     assert_eq!(
         c.settings.mqtt.server, "mqtt://a",
@@ -37,7 +37,7 @@ fn apply_options_merges_and_saves() {
     assert!(c.dirty, "written by the controller's persistence");
     c.write_now().unwrap();
     let saved = Config::load(&c.path).unwrap();
-    assert_eq!(saved.settings.advanced.log_level, "debug");
+    assert_eq!(saved.settings.advanced.log_level, LogLevel::Debug);
     // null removes a key
     let changed = c
         .apply_options(json!({"health": null}).as_object().unwrap())
@@ -74,11 +74,46 @@ fn groups() {
     assert_eq!(saved.group_name(5), "cooking");
 }
 
+/// zigbee2mqtt `settings.apply`: the first ajv error, `${instancePath} ${message}` (the path
+/// `/`-separated); serde's messages for other errors follow the path after a colon.
 #[test]
 fn invalid_options_are_rejected() {
     let mut c = config("invalid", "advanced:\n  channel: 15\n");
-    let options = json!({"advanced": {"channel": "eleven"}});
-    assert!(c.apply_options(options.as_object().unwrap()).is_err());
+    let error = |c: &mut Config, options: Json| {
+        c.apply_options(options.as_object().unwrap())
+            .unwrap_err()
+            .to_string()
+    };
+    assert_eq!(
+        error(&mut c, json!({"advanced": {"last_seen": "nope"}})),
+        "advanced/last_seen must be equal to one of the allowed values"
+    );
+    assert_eq!(
+        error(&mut c, json!({"advanced": {"log_level": "verbose"}})),
+        "advanced/log_level must be equal to one of the allowed values"
+    );
+    let text = error(&mut c, json!({"advanced": {"channel": "eleven"}}));
+    assert!(text.starts_with("advanced/channel: invalid type"), "{text}");
+    let text = error(
+        &mut c,
+        json!({"devices": {"0x00124b0000000001": {"disabled": "yes"}}}),
+    );
+    assert!(
+        text.starts_with("devices/0x00124b0000000001/disabled: invalid type"),
+        "{text}"
+    );
+    // device options: the same check, and nothing changed
+    let ieee = Ieee(0x0012_4b00_0000_0001);
+    let options = json!({"disabled": "yes"});
+    let text = c
+        .set_device_options(ieee, options.as_object().unwrap())
+        .unwrap_err()
+        .to_string();
+    assert!(
+        text.starts_with("devices/0x00124b0000000001/disabled: "),
+        "{text}"
+    );
+    assert_eq!(c.device(ieee).disabled, None);
     assert_eq!(c.settings.advanced.channel, 15);
     assert!(!c.dirty, "nothing to write");
     assert_eq!(Config::load(&c.path).unwrap().settings.advanced.channel, 15);
@@ -207,7 +242,7 @@ fn environment_variables_override_settings() {
     let s = &c.settings;
     assert_eq!(s.serial.port.as_deref(), Some("/dev/ttyACM0"));
     assert_eq!(s.mqtt.base_topic, "zigbee");
-    assert_eq!(s.advanced.log_level, "debug");
+    assert_eq!(s.advanced.log_level, LogLevel::Debug);
     assert_eq!(s.frontend.port, 8081);
     assert_eq!(s.serial.baudrate, Some(115_200));
     assert_eq!(s.health.interval, 2.5);
@@ -236,7 +271,7 @@ fn environment_variables_are_not_written() {
         c.settings.mqtt.server, "mqtt://b",
         "the variable still wins"
     );
-    assert_eq!(c.settings.advanced.log_level, "debug");
+    assert_eq!(c.settings.advanced.log_level, LogLevel::Debug);
     c.write_now().unwrap();
     let written = std::fs::read_to_string(&c.path).unwrap();
     assert!(written.contains("mqtt://a"), "{written}");
@@ -440,7 +475,11 @@ fn options_set_by_environment_variables_are_rejected() {
                  ZIGBEE2MQTT_CONFIG_MQTT_BASE_TOPIC, it can't be changed"
             )
         );
-        assert_eq!(c.settings.advanced.log_level, "info", "nothing changed");
+        assert_eq!(
+            c.settings.advanced.log_level,
+            LogLevel::Info,
+            "nothing changed"
+        );
         assert!(!c.dirty);
     }
     assert_eq!(c.settings.mqtt.base_topic, "from_env");

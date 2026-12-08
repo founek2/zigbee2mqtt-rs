@@ -210,41 +210,18 @@ fn write_files(what: &str, files: &Result<Vec<FileWrite>>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::adapter::NetworkInfo;
-    use crate::config::Config;
-    use crate::database::Database;
-    use crate::devices::Registry;
     use crate::types::Ieee;
 
     /// The coordinator, the device every test database holds.
     const COORDINATOR: Ieee = Ieee(0x0012_4b00_1122_3344);
 
-    fn controller(dir: &std::path::Path) -> Controller {
+    fn controller(dir: &std::path::Path) -> Arc<Controller> {
         controller_with(dir, "homeassistant: false\n")
     }
 
-    fn controller_with(dir: &std::path::Path, yaml: &str) -> Controller {
+    fn controller_with(dir: &std::path::Path, yaml: &str) -> Arc<Controller> {
         std::fs::create_dir_all(dir).unwrap();
-        std::fs::write(dir.join("configuration.yaml"), yaml).unwrap();
-        std::fs::write(dir.join("database.db"), "").unwrap();
-        let network = NetworkInfo {
-            pan_id: 0x1a62,
-            extended_pan_id: "0xdddddddddddddddd".into(),
-            channel: 11,
-            ieee: Ieee(0x0012_4b00_1122_3344),
-            firmware: "test".into(),
-            coordinator_type: "zStack3x0",
-        };
-        let config = Config::load(&dir.join("configuration.yaml")).unwrap();
-        let db = Database::load(&dir.join("database.db")).unwrap();
-        Controller::new(
-            None,
-            network,
-            Registry::bundled_for_tests(),
-            config,
-            db,
-            dir,
-        )
+        super::super::test_support::controller_in(dir, yaml, &[])
     }
 
     #[tokio::test]
@@ -391,7 +368,7 @@ mod tests {
             let yaml = format!(
                 "homeassistant: false\nadvanced:\n  cache_state_save_interval: {seconds}\n"
             );
-            let c = Arc::new(controller_with(&dir, &yaml));
+            let c = controller_with(&dir, &yaml);
             let update = serde_json::json!({"state": "ON"});
             c.publish_state(Ieee(1), update.as_object().unwrap().clone());
             c.spawn_persistence();

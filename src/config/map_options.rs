@@ -1,23 +1,29 @@
 //! `map_options` (zigbee2mqtt settings): the colors of the graphviz network map.
 
 use serde::{Deserialize, Serialize};
-use zigbee2mqtt_rs_derive::EnvOverride;
+use zigbee2mqtt_rs_derive::{EnvOverride, RequiresRestart};
 
 use crate::types::DeviceType;
 
-#[derive(Debug, Clone, Default, PartialEq, Deserialize, Serialize, EnvOverride)]
+#[derive(
+    Debug, Clone, Default, PartialEq, Deserialize, Serialize, EnvOverride, RequiresRestart,
+)]
 #[serde(default)]
 pub struct MapOptions {
     pub graphviz: GraphvizOptions,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Deserialize, Serialize, EnvOverride)]
+#[derive(
+    Debug, Clone, Default, PartialEq, Deserialize, Serialize, EnvOverride, RequiresRestart,
+)]
 #[serde(default)]
 pub struct GraphvizOptions {
     pub colors: GraphvizColors,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Deserialize, Serialize, EnvOverride)]
+#[derive(
+    Debug, Clone, Default, PartialEq, Deserialize, Serialize, EnvOverride, RequiresRestart,
+)]
 #[serde(default)]
 pub struct GraphvizColors {
     pub fill: FillColors,
@@ -26,7 +32,7 @@ pub struct GraphvizColors {
 }
 
 /// `map_options.graphviz.colors.fill`
-#[derive(Debug, Clone, PartialEq, Deserialize, Serialize, EnvOverride)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize, EnvOverride, RequiresRestart)]
 #[serde(default)]
 pub struct FillColors {
     pub enddevice: String,
@@ -45,7 +51,7 @@ impl Default for FillColors {
 }
 
 /// `map_options.graphviz.colors.font`
-#[derive(Debug, Clone, PartialEq, Deserialize, Serialize, EnvOverride)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize, EnvOverride, RequiresRestart)]
 #[serde(default)]
 pub struct FontColors {
     pub coordinator: String,
@@ -64,7 +70,7 @@ impl Default for FontColors {
 }
 
 /// `map_options.graphviz.colors.line`
-#[derive(Debug, Clone, PartialEq, Deserialize, Serialize, EnvOverride)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize, EnvOverride, RequiresRestart)]
 #[serde(default)]
 pub struct LineColors {
     pub active: String,

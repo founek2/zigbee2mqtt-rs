@@ -385,22 +385,53 @@ async fn request_and(
     payload: Json,
     snapshots: &[&str],
 ) -> (Json, HashMap<String, Json>) {
+    let (response, seen, _) = request_logged(ws, name, payload, snapshots, None).await;
+    (response, seen)
+}
+
+/// [`request_and`], also waiting for the first `bridge/logging` message containing `log`
+/// (log lines are forwarded by their own task: they may come before or after the response).
+async fn request_logged(
+    ws: &mut Ws,
+    name: &str,
+    payload: Json,
+    snapshots: &[&str],
+    log: Option<&str>,
+) -> (Json, HashMap<String, Json>, Option<String>) {
     let msg = json!({"topic": format!("bridge/request/{name}"), "payload": payload});
     ws.send(Message::Text(msg.to_string().into()))
         .await
         .unwrap();
-    let response = format!("bridge/response/{name}");
+    let response_topic = format!("bridge/response/{name}");
     let mut seen = HashMap::new();
-    while let Some((topic, payload)) = next(ws).await {
-        if topic == response {
-            for s in snapshots {
-                assert!(seen.contains_key(*s), "{s} not published before {response}");
-            }
-            return (payload, seen);
+    let (mut response, mut line) = (None, None);
+    while response.is_none() || (log.is_some() && line.is_none()) {
+        let Some((topic, payload)) = next(ws).await else {
+            panic!("no {response_topic} / {log:?}, got {:?}", seen.keys());
+        };
+        if topic == "bridge/logging"
+            && line.is_none()
+            && let (Some(text), Some(message)) = (log, payload["message"].as_str())
+            && message.contains(text)
+        {
+            line = Some(message.to_string());
         }
-        seen.insert(topic, payload);
+        if response.is_some() {
+            continue;
+        }
+        if topic == response_topic {
+            for s in snapshots {
+                assert!(
+                    seen.contains_key(*s),
+                    "{s} not published before {response_topic}"
+                );
+            }
+            response = Some(payload);
+        } else {
+            seen.insert(topic, payload);
+        }
     }
-    panic!("no {response}, got {:?}", seen.keys());
+    (response.expect("loop ends with it"), seen, line)
 }
 
 #[tokio::test]
@@ -522,12 +553,14 @@ async fn options_health_networkmap_and_bindings() {
     assert_eq!(health["mqtt"]["connected"], false);
     assert_eq!(initial["bridge/info"]["restart_required"], false);
 
-    // options: the log level applies immediately, other settings need a restart
-    let (r, got) = request_and(
+    // options: settings without zigbee2mqtt's `requiresRestart` apply immediately, others need a
+    // restart (a flag on an object covers its fields)
+    let (r, got, log) = request_logged(
         &mut ws,
         "options",
         json!({"options": {"advanced": {"log_level": "debug"}}, "transaction": "t1"}),
         &["bridge/info"],
+        Some("changed options"),
     )
     .await;
     assert_eq!(
@@ -537,17 +570,43 @@ async fn options_health_networkmap_and_bindings() {
     let info = &got["bridge/info"];
     assert_eq!(info["config"]["advanced"]["log_level"], "debug");
     assert_eq!(info["restart_required"], false);
+    assert_eq!(log.unwrap(), "z2m: Successfully changed options");
+    // an invalid value is answered like zigbee2mqtt (ajv's first error) and changes nothing
+    let r = request(
+        &mut ws,
+        "options",
+        json!({"options": {"advanced": {"last_seen": "nope"}}}),
+    )
+    .await;
+    assert_eq!(
+        r,
+        json!({"data": {}, "status": "error",
+               "error": "advanced/last_seen must be equal to one of the allowed values"})
+    );
     // settings zigbee2mqtt applies without a restart (no `requiresRestart` in its schema)
     let (r, _) = request_and(
         &mut ws,
         "options",
         json!({"options": {"advanced": {"output": "attribute_and_json", "elapsed": true},
                            "mqtt": {"include_device_information": true},
-                           "device_options": {"qos": 1}}}),
+                           "device_options": {"qos": 1},
+                           "ota": {"update_check_interval": 10},
+                           "health": {"reset_on_check": true}}}),
         &["bridge/info"],
     )
     .await;
     assert_eq!(r["data"], json!({"restart_required": false}));
+    // `availability.active` is flagged, so its `backoff` needs a restart
+    let (r, _, log) = request_logged(
+        &mut ws,
+        "options",
+        json!({"options": {"availability": {"active": {"backoff": false}}}}),
+        &["bridge/info"],
+        Some("restart"),
+    )
+    .await;
+    assert_eq!(r["data"], json!({"restart_required": true}));
+    assert_eq!(log.unwrap(), "z2m: Changes require restart to take effect");
     let (r, got) = request_and(
         &mut ws,
         "options",
@@ -564,20 +623,51 @@ async fn options_health_networkmap_and_bindings() {
         ),
         (&json!(true), &json!(5))
     );
+    // the flag stays until a restart, also after a change that needs none
+    let (r, _, log) = request_logged(
+        &mut ws,
+        "options",
+        json!({"options": {"advanced": {"log_level": "info"}}}),
+        &[],
+        Some("changed options"),
+    )
+    .await;
+    assert_eq!(r["data"], json!({"restart_required": true}));
+    assert_eq!(log.unwrap(), "z2m: Successfully changed options");
     let yaml = std::fs::read_to_string(dir.join("configuration.yaml")).unwrap();
     assert!(
-        yaml.contains("log_level: debug") && yaml.contains("interval: 5"),
+        yaml.contains("log_level: info") && yaml.contains("interval: 5"),
         "{yaml}"
     );
     // like zigbee2mqtt, the changed device list is published before the response
-    let (r, got) = request_and(
+    let (r, got, log) = request_logged(
         &mut ws,
         "device/options",
         json!({"id": "plug", "options": {"description": "Kitchen plug"}}),
         &["bridge/devices"],
+        Some("config for device"),
     )
     .await;
     assert_eq!(r["status"], "ok", "{r}");
+    assert_eq!(r["data"]["restart_required"], true, "sticky: {r}");
+    assert_eq!(
+        log.unwrap(),
+        "z2m: Successfully changed config for device plug"
+    );
+    // `debounce` is flagged in the schema's `definitions.device`
+    let (r, _, log) = request_logged(
+        &mut ws,
+        "device/options",
+        json!({"id": "plug", "options": {"debounce": 1}}),
+        &[],
+        Some("config for device"),
+    )
+    .await;
+    assert_eq!(r["data"]["to"]["debounce"], 1, "{r}");
+    assert_eq!(
+        log.unwrap(),
+        "z2m: New config for device plug requires restart to take effect"
+    );
     let plug = got["bridge/devices"]
         .as_array()
         .unwrap()

@@ -10,6 +10,7 @@ use super::ias::enroll_response;
 use super::request::ZclReply;
 use super::{Controller, ControllerEvent, OtaFrame};
 use crate::adapter::{AdapterEvent, COORDINATOR_ENDPOINT, HA_PROFILE};
+use crate::config::LastSeen;
 use crate::database::{Change, DeviceRecord, InterviewState};
 use crate::devices::MessageType;
 use crate::devices::{Action, Definition, DeviceEvent, Meta, Payload, PayloadExt, ZclMessage};
@@ -319,7 +320,7 @@ impl Controller {
         let advanced = &inner.config.settings.advanced;
         let handled = def.converters_of(msg).next().is_some()
             || IGNORED_CLUSTERS.contains(&msg.cluster.as_str());
-        let published = converted || (handled && advanced.last_seen != "disable");
+        let published = converted || (handled && advanced.last_seen != LastSeen::Disable);
         if !advanced.elapsed || !published {
             return None;
         }

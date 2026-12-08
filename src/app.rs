@@ -33,6 +33,9 @@ pub struct Options {
     pub external_devices: Option<PathBuf>,
     /// Run without a coordinator (API / frontend only).
     pub no_adapter: bool,
+    /// The web UI (`frontend/`) and zigbee2mqtt's `settings.schema.json`, as
+    /// scripts/fetch-assets.sh leaves them; both are optional.
+    pub assets: PathBuf,
 }
 
 impl Default for Options {
@@ -42,8 +45,37 @@ impl Default for Options {
             devices: None,
             external_devices: None,
             no_adapter: false,
+            assets: default_assets(),
         }
     }
+}
+
+/// `assets` next to the executable (the Docker image's `/app/assets`), else in the working
+/// directory.
+fn default_assets() -> PathBuf {
+    std::env::current_exe()
+        .ok()
+        .and_then(|exe| Some(exe.parent()?.join("assets")))
+        .filter(|dir| dir.is_dir())
+        .unwrap_or_else(|| "assets".into())
+}
+
+/// zigbee2mqtt's settings schema (`config_schema` of `bridge/info`, `{}` when missing) from the
+/// `assets` directory; the web UI in it is served when `frontend.package_dir` isn't set.
+async fn load_assets(assets: &Path, frontend: &mut FrontendSettings) -> serde_json::Value {
+    let ui = assets.join("frontend");
+    if frontend.package_dir.is_none()
+        && tokio::fs::try_exists(ui.join("index.html"))
+            .await
+            .unwrap_or(false)
+    {
+        frontend.package_dir = Some(ui);
+    }
+    tokio::fs::read_to_string(assets.join("settings.schema.json"))
+        .await
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_else(|| serde_json::json!({}))
 }
 
 /// Why the program stops.
@@ -136,7 +168,7 @@ impl App {
     async fn build(options: Options) -> Result<Self> {
         let mut config = Config::load(&options.data.join("configuration.yaml"))?;
         let bus = Arc::new(Bus::new());
-        init_logging(&config, &bus);
+        let log_level = init_logging(&config, &bus);
         tracing::info!("Starting zigbee2mqtt-rs {}", env!("CARGO_PKG_VERSION"));
         // checked (TLS files read) before the adapter runs: invalid settings stop the start
         let mqtt = (config.settings.mqtt.enabled)
@@ -172,20 +204,12 @@ impl App {
             db,
             &options.data,
         ));
+        log_level.follow(controller.settings());
 
         // subscribe before anything can emit events
-        let ota = Ota::spawn(
-            controller.clone(),
-            settings.ota.clone(),
-            &options.data,
-            controller.subscribe(),
-        );
-        let availability = Availability::spawn(
-            controller.clone(),
-            bus.clone(),
-            settings.availability.clone(),
-            controller.subscribe(),
-        );
+        let ota = Ota::spawn(controller.clone(), &options.data, controller.subscribe());
+        let availability =
+            Availability::spawn(controller.clone(), bus.clone(), controller.subscribe());
         let homeassistant = match homeassistant {
             Some(_) if !settings.mqtt.enabled => {
                 tracing::warn!(
@@ -202,7 +226,9 @@ impl App {
             ),
             None => None,
         };
-        let bridge = Bridge::new(controller.clone(), bus.clone(), ota);
+        let mut frontend = settings.frontend.clone();
+        let schema = load_assets(&options.assets, &mut frontend).await;
+        let bridge = Bridge::new(controller.clone(), bus.clone(), ota, schema);
         let bridge_events = controller.subscribe();
         Ok(Self {
             bus,
@@ -213,7 +239,7 @@ impl App {
             homeassistant,
             adapter_events: network.events,
             mqtt,
-            frontend: settings.frontend,
+            frontend,
             need_backup,
         })
     }
@@ -354,24 +380,24 @@ fn spawn_daily_backup(controller: Arc<Controller>) {
     });
 }
 
-fn init_logging(config: &Config, bus: &Arc<Bus>) {
+/// Installs the console log and `bridge/logging`; the returned control changes their level.
+fn init_logging(config: &Config, bus: &Arc<Bus>) -> log_layer::LogLevelControl {
     let (log_tx, log_rx) = mpsc::unbounded_channel();
     let filter = tracing_subscriber::EnvFilter::try_from_default_env()
-        .unwrap_or_else(|_| log_layer::level_filter(&config.settings.advanced.log_level));
+        .unwrap_or_else(|_| log_layer::level_filter(config.settings.advanced.log_level));
     let (filter, reload) = tracing_subscriber::reload::Layer::new(filter);
-    log_layer::set_reload_handle(reload);
+    let bus_layer = log_layer::BusLogLayer::new(
+        log_tx,
+        config.settings.advanced.log_level,
+        config.settings.advanced.log_debug_to_mqtt_frontend,
+    );
+    let control = log_layer::LogLevelControl::new(Some(reload), &bus_layer);
     tracing_subscriber::registry()
         .with(tracing_subscriber::fmt::layer().with_filter(filter))
-        .with(
-            log_layer::BusLogLayer::new(
-                log_tx,
-                &config.settings.advanced.log_level,
-                config.settings.advanced.log_debug_to_mqtt_frontend,
-            )
-            .follow_log_level(),
-        )
+        .with(bus_layer)
         .init();
     log_layer::spawn_log_forwarder(bus.clone(), log_rx);
+    control
 }
 
 fn load_registry(options: &Options) -> Result<Registry> {

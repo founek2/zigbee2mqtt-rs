@@ -9,7 +9,8 @@ mod sync;
 
 use serde_json::{Map, Value as Json};
 
-use super::{Controller, ControllerEvent, CoreResult};
+use super::management::restart_needed;
+use super::{Controller, ControllerEvent, CoreResult, EntityOptions};
 use crate::config::GroupSettings;
 use crate::database::GroupMember;
 use crate::devices::{Payload, PayloadExt};
@@ -151,12 +152,12 @@ impl Controller {
         Ok(from)
     }
 
-    /// Changes group options in configuration.yaml, returns the settings `(before, after)`.
+    /// Changes group options in configuration.yaml (zigbee2mqtt `group/options`).
     pub fn set_group_options(
         &self,
         id: u16,
         options: &Map<String, Json>,
-    ) -> CoreResult<(Json, Json)> {
+    ) -> CoreResult<EntityOptions> {
         let settings_json = |g: GroupSettings| {
             let mut m = g.options;
             if let Some(n) = g.friendly_name {
@@ -170,13 +171,16 @@ impl Controller {
             }
             Json::Object(m)
         };
-        let changed = {
+        let change = {
             let mut inner = self.lock();
             let from = settings_json(inner.config.group(id));
-            inner.config.set_group_options(id, options)?;
-            (from, settings_json(inner.config.group(id)))
+            let changed = inner.config.set_group_options(id, options)?;
+            let restart = restart_needed::<GroupSettings>(&changed);
+            inner.restart_required |= restart;
+            let to = settings_json(inner.config.group(id));
+            EntityOptions { from, to, restart }
         };
         self.emit(ControllerEvent::GroupsChanged);
-        Ok(changed)
+        Ok(change)
     }
 }

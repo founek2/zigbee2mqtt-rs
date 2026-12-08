@@ -105,8 +105,8 @@ impl Bridge {
             "group/options" => {
                 let r: Options = parse(p)?;
                 let id = self.group_by_name(r.id.as_str().trim())?;
-                let (from, to) = c.set_group_options(id, &r.options)?;
-                Ok(json!({"from": from, "to": to, "restart_required": false, "id": r.id.0}))
+                let change = c.set_group_options(id, &r.options)?;
+                Ok(self.entity_options_response("group", r.id.as_str(), change))
             }
             "group/members/add" | "group/members/remove" => {
                 let r: Member = parse(p)?;

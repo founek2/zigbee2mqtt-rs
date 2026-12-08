@@ -89,11 +89,7 @@ async fn setup(name: &str) -> Setup {
     let sim = znp(vec![device.clone()]);
     let (adapter, events) = start(&sim, config(), &dir.join("coordinator_backup.json")).await;
     let c = controller(Box::new(adapter), events, &dir);
-    let ota_settings = crate::config::Config::load(&dir.join("configuration.yaml"))
-        .unwrap()
-        .settings
-        .ota;
-    let ota = Ota::spawn(c.clone(), ota_settings, &dir, c.subscribe());
+    let ota = Ota::spawn(c.clone(), &dir, c.subscribe());
     c.permit_join(60, None).await.unwrap();
     let record = interviewed(&c, IEEE).await;
     assert_eq!(record.model_id.as_deref(), Some("ZBMINIR2"));

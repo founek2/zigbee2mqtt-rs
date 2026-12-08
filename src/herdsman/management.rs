@@ -8,6 +8,7 @@ use serde_json::{Map, Value as Json};
 
 use super::{Controller, ControllerEvent, CoreResult};
 use crate::adapter::JoinScope;
+use crate::config::{DeviceSettings, RequiresRestart, Settings};
 use crate::protocol::{install_code, zdo};
 use crate::types::Ieee;
 use crate::util::now_ms;
@@ -209,47 +210,64 @@ impl Controller {
         Ok(from)
     }
 
-    /// `bridge/request/options`: changes the settings in configuration.yaml. Returns the changed
-    /// settings (dotted paths); changes of settings outside `live` (a path, or a section whose
-    /// settings are all live) mark a restart as required.
-    pub fn apply_options(
-        &self,
-        options: &Map<String, Json>,
-        live: &[&str],
-    ) -> CoreResult<Vec<String>> {
-        let is_live = |path: &str| {
-            live.iter()
-                .any(|l| path == *l || path.strip_prefix(l).is_some_and(|r| r.starts_with('.')))
-        };
-        let changed = {
+    /// `bridge/request/options`: changes the settings in configuration.yaml. Returns whether a
+    /// changed setting takes effect only after a restart (zigbee2mqtt's `requiresRestart`, for
+    /// changed values only); [`View::restart_required`] stays set until the restart.
+    pub async fn apply_options(&self, options: &Map<String, Json>) -> CoreResult<bool> {
+        // referenced files (`'!secret mqtt_password'`) are read before locking
+        let unread = self.read(|v| v.config.unread_refs(options));
+        let files = crate::config::read_ref_files(unread).await?;
+        let (changed, restart) = {
             let mut inner = self.lock();
+            inner.config.add_ref_files(files);
             let changed = inner.config.apply_options(options)?;
-            if changed.iter().any(|c| !is_live(c)) {
-                inner.restart_required = true;
-            }
-            changed
+            let restart = restart_needed::<Settings>(&changed);
+            inner.restart_required |= restart;
+            (changed, restart)
         };
         self.emit(ControllerEvent::InfoChanged);
         if changed.iter().any(|c| c.starts_with("devices")) {
             self.emit(ControllerEvent::DevicesChanged);
         }
-        Ok(changed)
+        Ok(restart)
     }
 
-    /// Changes device options in configuration.yaml, returns the options `(before, after)`.
+    /// Changes device options in configuration.yaml (zigbee2mqtt `device/options`) and restarts
+    /// the device's polls with them (herdsman-converters' `deviceOptionsChanged`).
     pub fn set_device_options(
-        &self,
+        self: &Arc<Self>,
         ieee: Ieee,
         options: &Map<String, Json>,
-    ) -> CoreResult<(Json, Json)> {
-        let changed = {
+    ) -> CoreResult<EntityOptions> {
+        let change = {
             let mut inner = self.lock();
             let from = Json::Object(inner.config.device(ieee).options);
-            inner.config.set_device_options(ieee, options)?;
-            (from, Json::Object(inner.config.device(ieee).options))
+            let changed = inner.config.set_device_options(ieee, options)?;
+            let restart = restart_needed::<DeviceSettings>(&changed);
+            inner.restart_required |= restart;
+            let to = Json::Object(inner.config.device(ieee).options);
+            EntityOptions { from, to, restart }
         };
         self.emit(ControllerEvent::InfoChanged);
         self.emit(ControllerEvent::DevicesChanged);
-        Ok(changed)
+        if let Some(def) = self.device(ieee).and_then(|d| self.definition_for(&d)) {
+            self.start_polls(ieee, &def);
+        }
+        Ok(change)
     }
+}
+
+/// Options of a device or group before and after `device/options` / `group/options`.
+pub struct EntityOptions {
+    pub from: Json,
+    pub to: Json,
+    /// a changed option takes effect only after a restart
+    pub restart: bool,
+}
+
+/// Whether one of the `changed` settings (dotted paths below `S`) needs a restart.
+pub(super) fn restart_needed<S: RequiresRestart>(changed: &[String]) -> bool {
+    changed
+        .iter()
+        .any(|path| S::requires_restart(&path.split('.').collect::<Vec<_>>()))
 }

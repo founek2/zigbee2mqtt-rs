@@ -5,7 +5,7 @@
 mod coalesce;
 mod state;
 #[cfg(test)]
-mod test_support;
+pub(super) mod test_support;
 
 use std::sync::Arc;
 
@@ -52,11 +52,13 @@ fn device_ref(friendly_name: &str, ieee: Ieee) -> Json {
 }
 
 impl Bridge {
-    pub fn new(controller: Arc<Controller>, bus: Arc<Bus>, ota: Arc<Ota>) -> Arc<Self> {
-        let schema = std::fs::read_to_string("assets/settings.schema.json")
-            .ok()
-            .and_then(|s| serde_json::from_str::<Json>(&s).ok())
-            .unwrap_or_else(|| json!({}));
+    /// `schema`: zigbee2mqtt's settings schema, published as `config_schema` in `bridge/info`.
+    pub fn new(
+        controller: Arc<Controller>,
+        bus: Arc<Bus>,
+        ota: Arc<Ota>,
+        schema: Json,
+    ) -> Arc<Self> {
         Arc::new(Self {
             controller,
             bus,

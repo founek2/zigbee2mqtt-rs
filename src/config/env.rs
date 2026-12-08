@@ -150,6 +150,8 @@ value_fields!(
     Vec<String>,
     serde_json::Map<String, Json>,
     super::Output,
+    super::LogLevel,
+    super::LastSeen,
 );
 
 impl<T: FromEnv> EnvField for Option<T> {
@@ -227,12 +229,18 @@ impl FromEnv for serde_json::Map<String, Json> {
     }
 }
 
-/// An enum setting (`advanced.output`): its value as text.
-impl FromEnv for super::Output {
-    fn from_env(text: &str) -> Result<Self, String> {
-        serde_json::from_value(Json::String(text.to_string())).map_err(|e| e.to_string())
-    }
+/// Enum settings (`advanced.output`, ...): their value as text.
+macro_rules! names {
+    ($($t:ty),*) => {$(
+        impl FromEnv for $t {
+            fn from_env(text: &str) -> Result<Self, String> {
+                text.parse().map_err(|e| format!("'{text}' {e}"))
+            }
+        }
+    )*};
 }
+
+names!(super::Output, super::LogLevel, super::LastSeen);
 
 impl FromEnv for Vec<String> {
     fn from_env(text: &str) -> Result<Self, String> {

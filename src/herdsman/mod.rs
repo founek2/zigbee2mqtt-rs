@@ -27,6 +27,8 @@ mod read_request;
 mod request;
 mod scenes;
 pub mod state;
+#[cfg(test)]
+pub(crate) mod test_support;
 mod time_service;
 mod timers;
 
@@ -37,14 +39,14 @@ use std::sync::Arc;
 
 use anyhow::{Result, anyhow};
 use serde_json::{Map, Value as Json};
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, watch};
 
 pub use configure::ConfigureTrigger;
 pub use error::{CoreError, CoreResult, KeyError};
 use events::EventHub;
 pub use events::{ControllerEvent, InterviewStatus, OtaFrame};
 pub use groups::GroupInfo;
-pub use management::RemoveDevice;
+pub use management::{EntityOptions, RemoveDevice};
 pub use network_scan::Scan;
 pub use raw::{RawDestination, RawZcl};
 pub use request::ZclReply;
@@ -53,7 +55,7 @@ use request::Requests;
 use timers::Timers;
 
 use crate::adapter::{Adapter, COORDINATOR_ENDPOINT, NetworkInfo};
-use crate::config::{Config, DeviceSettings};
+use crate::config::{Config, DeviceSettings, Settings};
 use crate::database::{Change, Database, DeviceRecord, InterviewState};
 use crate::devices::{
     Action, ConvertError, ConvertTarget, Definition, Fields, Meta, Payload, Registry, Routed,
@@ -94,8 +96,10 @@ pub struct Controller {
     inner: Mutex<Inner>,
     requests: Requests,
     events: EventHub,
-    /// Pending [`Action::Timer`]s.
+    /// Pending [`Action::Timer`]s and polls.
     timers: Timers,
+    /// The settings, also readable without the lock.
+    settings: watch::Receiver<Arc<Settings>>,
     /// configuration.yaml, database.db, state-v2.json, coordinator_backup.json
     data_dir: std::path::PathBuf,
     /// Held while [`Controller::persist`] writes.
@@ -118,6 +122,7 @@ impl Controller {
     ) -> Self {
         let config_changed = Arc::new(tokio::sync::Notify::new());
         config.notify_changes(config_changed.clone());
+        let settings = config.subscribe();
         let db_changed = Arc::new(tokio::sync::Notify::new());
         db.notify_structural(db_changed.clone());
         if !db.devices().any(DeviceRecord::is_coordinator) {
@@ -155,6 +160,7 @@ impl Controller {
             requests: Requests::default(),
             events: EventHub::default(),
             timers: Timers::default(),
+            settings,
             data_dir: data_dir.to_path_buf(),
             persisting: tokio::sync::Mutex::new(()),
             config_changed,
@@ -181,6 +187,11 @@ impl Controller {
     /// Events from now on; every subscriber gets all of them, in order.
     pub fn subscribe(&self) -> mpsc::UnboundedReceiver<ControllerEvent> {
         self.events.subscribe()
+    }
+
+    /// The settings now and after every change (`bridge/request/options`, renames, ...).
+    pub fn settings(&self) -> watch::Receiver<Arc<Settings>> {
+        self.settings.clone()
     }
 
     /// Runs `f` with read-only access to configuration, database and state (under the lock: do

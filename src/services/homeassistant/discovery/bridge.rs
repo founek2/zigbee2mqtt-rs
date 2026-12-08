@@ -4,6 +4,7 @@ use serde_json::json;
 
 use super::{Config, state_value_template};
 
+use crate::config::LastSeen;
 use crate::types::Ieee;
 
 /// `settings.LOG_LEVELS`
@@ -126,7 +127,7 @@ pub fn bridge_configs(bridge_topic: &str) -> Vec<Config> {
 }
 
 /// The `last_seen` diagnostic sensor (when `advanced.last_seen` is not `disable`).
-pub fn last_seen_config(last_seen: &str) -> Config {
+pub fn last_seen_config(last_seen: LastSeen) -> Config {
     let mut c = Config::new(
         "sensor",
         "last_seen",
@@ -138,7 +139,7 @@ pub fn last_seen_config(last_seen: &str) -> Config {
             "entity_category": "diagnostic",
         }),
     );
-    if last_seen.starts_with("ISO_8601") {
+    if matches!(last_seen, LastSeen::Iso8601 | LastSeen::Iso8601Local) {
         c.set("device_class", "timestamp");
     }
     c

@@ -6,37 +6,53 @@ use std::path::PathBuf;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value as Json, json};
-use zigbee2mqtt_rs_derive::EnvOverride;
+use zigbee2mqtt_rs_derive::{EnvOverride, RequiresRestart};
 
+use super::{LastSeen, LogLevel, Output};
 use crate::types::Ieee;
 
-#[derive(Debug, Clone, Deserialize, EnvOverride)]
+#[derive(Debug, Clone, Deserialize, EnvOverride, RequiresRestart)]
 #[serde(default)]
 pub struct MqttSettings {
+    #[restart]
     pub base_topic: String,
+    #[restart]
     pub server: String,
+    #[restart]
     pub user: Option<String>,
+    #[restart]
     pub password: Option<String>,
+    #[restart]
     pub client_id: Option<String>,
     /// Extension of this PoC: run with the WebSocket API only.
+    #[restart]
     pub enabled: bool,
     /// seconds
+    #[restart]
     pub keepalive: u64,
     /// MQTT protocol version: only 4 (MQTT 3.1.1) here
+    #[restart]
     pub version: Option<u8>,
     /// MQTT 5 CONNECT property (kept for `bridge/info`, MQTT 5 is not supported)
+    #[restart]
     pub maximum_packet_size: u64,
     /// paths of the TLS CA certificate, client key and certificate
+    #[restart]
     pub ca: Option<String>,
+    #[restart]
     pub key: Option<String>,
+    #[restart]
     pub cert: Option<String>,
     /// `false`: any server certificate is accepted
+    #[restart]
     pub reject_unauthorized: bool,
     /// the name the server certificate is checked against (default: the host of `server`)
+    #[restart]
     pub server_name: Option<String>,
     /// adds a `device` object to the state payloads
     pub include_device_information: bool,
     /// publishes everything with `retain: false`
+    #[restart]
     pub force_disable_retain: bool,
 }
 
@@ -63,8 +79,9 @@ impl Default for MqttSettings {
     }
 }
 
-#[derive(Debug, Clone, Deserialize, Default, EnvOverride)]
+#[derive(Debug, Clone, Deserialize, Default, EnvOverride, RequiresRestart)]
 #[serde(default)]
+#[restart]
 pub struct SerialSettings {
     pub port: Option<String>,
     pub adapter: Option<String>,
@@ -72,17 +89,25 @@ pub struct SerialSettings {
     pub rtscts: Option<bool>,
 }
 
-#[derive(Debug, Clone, Deserialize, EnvOverride)]
+#[derive(Debug, Clone, Deserialize, EnvOverride, RequiresRestart)]
 #[serde(default)]
+#[restart(keys("package", "ssl_cert", "ssl_key", "disable_ui_serving"))]
 pub struct FrontendSettings {
+    #[restart]
     pub enabled: bool,
+    #[restart]
     pub port: u16,
+    #[restart]
     pub host: Option<String>,
+    #[restart]
     pub auth_token: Option<String>,
+    #[restart]
     pub base_url: String,
     /// public URL of the frontend (Home Assistant `configuration_url`)
+    #[restart]
     pub url: Option<String>,
     /// Extension of this PoC: directory with the built frontend (e.g. zigbee2mqtt-windfront `dist`).
+    #[restart]
     pub package_dir: Option<PathBuf>,
 }
 
@@ -100,55 +125,53 @@ impl Default for FrontendSettings {
     }
 }
 
-#[derive(Debug, Clone, Deserialize, EnvOverride)]
+#[derive(Debug, Clone, Deserialize, EnvOverride, RequiresRestart)]
 #[serde(default)]
+#[restart(keys(
+    "log_rotation",
+    "log_console_json",
+    "log_symlink_current",
+    "log_output",
+    "log_directory",
+    "log_file",
+    "log_syslog",
+    "adapter_delay",
+    "timestamp_format",
+    "enable_external_js"
+))]
 pub struct AdvancedSettings {
+    #[restart]
     pub pan_id: Json,
+    #[restart]
     pub ext_pan_id: Json,
+    #[restart]
     pub network_key: Json,
+    #[restart]
     pub channel: u8,
-    pub last_seen: String,
-    pub log_level: String,
+    pub last_seen: LastSeen,
+    pub log_level: LogLevel,
     /// `bridge/logging` carries debug lines too (when `log_level` is `debug`); read at start
+    #[restart]
     pub log_debug_to_mqtt_frontend: bool,
     /// adapter requests in flight at most (default: unlimited)
+    #[restart]
     pub adapter_concurrent: Option<u8>,
     /// dBm, set on the adapter at start
+    #[restart]
     pub transmit_power: Option<i8>,
     /// `false`: a state message holds only what changed (the state is still cached)
     pub cache_state: bool,
     /// keeps the cached state in state-v2.json
     pub cache_state_persistent: bool,
     /// seconds between two writes of state-v2.json (zigbee2mqtt-rs only; zigbee2mqtt saves its
-    /// state every 5 minutes); 0: only at shutdown
+    /// state every 5 minutes); 0: only at shutdown. Read at start.
+    #[restart]
     pub cache_state_save_interval: u64,
     /// publishes the cached states at start
     pub cache_state_send_on_startup: bool,
     /// adds `elapsed` (ms since the device's previous message) to its messages
     pub elapsed: bool,
     pub output: Output,
-}
-
-/// `advanced.output`: how the state of a device is published.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Output {
-    /// `<name>` with the JSON state
-    #[default]
-    Json,
-    /// `<name>/<attribute>` per attribute
-    Attribute,
-    AttributeAndJson,
-}
-
-impl Output {
-    pub fn json(self) -> bool {
-        matches!(self, Self::Json | Self::AttributeAndJson)
-    }
-
-    pub fn attributes(self) -> bool {
-        matches!(self, Self::Attribute | Self::AttributeAndJson)
-    }
 }
 
 impl Default for AdvancedSettings {
@@ -159,8 +182,8 @@ impl Default for AdvancedSettings {
             ext_pan_id: json!([0xdd_u8; 8].to_vec()),
             network_key: json!([1, 3, 5, 7, 9, 11, 13, 15, 0, 2, 4, 6, 8, 10, 12, 13]),
             channel: 11,
-            last_seen: "disable".into(),
-            log_level: "info".into(),
+            last_seen: LastSeen::Disable,
+            log_level: LogLevel::Info,
             log_debug_to_mqtt_frontend: false,
             adapter_concurrent: None,
             transmit_power: None,
@@ -174,19 +197,21 @@ impl Default for AdvancedSettings {
     }
 }
 
-#[derive(Debug, Clone, Deserialize, Default)]
+#[derive(Debug, Clone, Deserialize, Default, RequiresRestart)]
 #[serde(default)]
+#[restart(keys("throttle", "debounce"))]
 pub struct DeviceSettings {
     pub friendly_name: Option<String>,
     pub retain: Option<bool>,
     pub description: Option<String>,
+    #[restart]
     pub disabled: Option<bool>,
     /// Everything else are device options (calibration, precision, ...).
     #[serde(flatten)]
     pub options: Map<String, Json>,
 }
 
-#[derive(Debug, Clone, Deserialize, Default, EnvOverride)]
+#[derive(Debug, Clone, Deserialize, Default, EnvOverride, RequiresRestart)]
 #[serde(default)]
 pub struct Settings {
     pub mqtt: MqttSettings,
@@ -206,8 +231,10 @@ pub struct Settings {
     #[env(skip)]
     pub groups: BTreeMap<String, GroupSettings>,
     /// IEEE addresses of devices that may not join (removed from the network at start)
+    #[restart]
     pub blocklist: Vec<String>,
     /// When not empty, the IEEE addresses of the only devices that may join
+    #[restart]
     pub passlist: Vec<String>,
     /// options of every device, under the device's own (zigbee2mqtt `device_options`)
     pub device_options: Map<String, Json>,
@@ -296,8 +323,9 @@ impl Settings {
 }
 
 /// `groups.<id>` (zigbee2mqtt settings).
-#[derive(Debug, Clone, Deserialize, Default)]
+#[derive(Debug, Clone, Deserialize, Default, RequiresRestart)]
 #[serde(default)]
+#[restart(keys("off_state"))]
 pub struct GroupSettings {
     pub friendly_name: Option<String>,
     pub retain: Option<bool>,
@@ -327,22 +355,29 @@ impl GroupSettings {
 }
 
 /// `health` (zigbee2mqtt settings): how often `bridge/health` is published.
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, EnvOverride)]
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, EnvOverride, RequiresRestart)]
 #[serde(default)]
 pub struct HealthSettings {
     /// minutes
+    #[restart]
     pub interval: f64,
+    /// the message and MQTT counters start from 0 after each `bridge/health`
+    pub reset_on_check: bool,
 }
 
 impl Default for HealthSettings {
     fn default() -> Self {
-        Self { interval: 10.0 }
+        Self {
+            interval: 10.0,
+            reset_on_check: false,
+        }
     }
 }
 
 /// `homeassistant` (zigbee2mqtt settings): MQTT discovery for Home Assistant.
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, EnvOverride)]
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, EnvOverride, RequiresRestart)]
 #[serde(default)]
+#[restart]
 pub struct HomeAssistantSettings {
     pub enabled: bool,
     pub discovery_topic: String,
@@ -365,7 +400,7 @@ impl Default for HomeAssistantSettings {
 
 /// `ota` (zigbee2mqtt settings). Updates only run on request; the automatic update *check* when
 /// a device asks for an image is off by default here (zigbee2mqtt: on).
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, EnvOverride)]
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, EnvOverride, RequiresRestart)]
 #[serde(default)]
 pub struct OtaSettings {
     /// minutes between automatic checks of one device
@@ -374,6 +409,7 @@ pub struct OtaSettings {
     /// own index (URL, absolute path or path relative to the data directory), its entries take
     /// precedence over the zigbee-OTA index
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[restart]
     pub zigbee_ota_override_index_location: Option<String>,
     /// ms
     pub image_block_request_timeout: u64,
@@ -396,8 +432,11 @@ impl Default for OtaSettings {
 }
 
 /// `availability` (zigbee2mqtt defaults; `availability: true` enables it with the defaults).
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Default, EnvOverride)]
+#[derive(
+    Debug, Clone, Deserialize, Serialize, PartialEq, Default, EnvOverride, RequiresRestart,
+)]
 #[serde(default)]
+#[restart]
 pub struct AvailabilitySettings {
     pub enabled: bool,
     pub active: ActiveAvailability,
@@ -405,7 +444,7 @@ pub struct AvailabilitySettings {
 }
 
 /// Routers / mains powered devices: pinged after `timeout` minutes without a message.
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, EnvOverride)]
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, EnvOverride, RequiresRestart)]
 #[serde(default)]
 pub struct ActiveAvailability {
     /// minutes
@@ -428,7 +467,7 @@ impl Default for ActiveAvailability {
 }
 
 /// End devices: offline after `timeout` minutes without a message.
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, EnvOverride)]
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, EnvOverride, RequiresRestart)]
 #[serde(default)]
 pub struct PassiveAvailability {
     /// minutes

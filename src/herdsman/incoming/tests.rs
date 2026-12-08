@@ -5,11 +5,8 @@ use std::sync::Arc;
 
 use serde_json::json;
 
-use crate::adapter::NetworkInfo;
-use crate::config::Config;
-use crate::database::Database;
-use crate::devices::{MessageType, Payload, Registry, ZclMessage};
-use crate::herdsman::{Controller, ControllerEvent};
+use crate::devices::{MessageType, Payload, ZclMessage};
+use crate::herdsman::{Controller, ControllerEvent, test_support};
 use crate::types::Ieee;
 
 /// A Nous E8 smoke sensor (Tuya TS0601)
@@ -24,9 +21,6 @@ fn controller() -> Arc<Controller> {
 }
 
 fn controller_with(name: &str, yaml: &str) -> Arc<Controller> {
-    let dir = std::env::temp_dir().join(format!("z2m-rs-{name}-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join("configuration.yaml"), yaml).unwrap();
     let record = json!({
         "id": 2, "type": "EndDevice", "ieeeAddr": IEEE, "nwkAddr": 59453,
         "manufName": "_TZE284_0zaf1cr8", "modelId": "TS0601", "epList": [1],
@@ -37,19 +31,7 @@ fn controller_with(name: &str, yaml: &str) -> Arc<Controller> {
         "modelId": "RemoteControl", "epList": [1],
         "endpoints": {}, "interviewCompleted": true, "meta": {}
     });
-    std::fs::write(dir.join("database.db"), format!("{record}\n{remote}")).unwrap();
-    let network = NetworkInfo {
-        pan_id: 0x1a62,
-        extended_pan_id: "0xdddddddddddddddd".into(),
-        channel: 11,
-        ieee: Ieee(0x0012_4b00_1122_3344),
-        firmware: "test".into(),
-        coordinator_type: "zStack3x0",
-    };
-    let registry = Registry::bundled_for_tests();
-    let config = Config::load(&dir.join("configuration.yaml")).unwrap();
-    let db = Database::load(&dir.join("database.db")).unwrap();
-    Arc::new(Controller::new(None, network, registry, config, db, &dir))
+    test_support::controller_with(name, yaml, &[record, remote])
 }
 
 /// The genBasic heartbeat the E8 sends every ~4 hours: no converter handles it.

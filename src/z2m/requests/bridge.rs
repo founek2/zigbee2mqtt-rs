@@ -9,21 +9,6 @@ use super::{Result, unsupported};
 use crate::z2m::Bridge;
 use crate::z2m::networkmap::MapType;
 
-/// Settings `bridge/request/options` applies without a restart (read where they are used): those
-/// zigbee2mqtt's settings schema doesn't mark `requiresRestart` and that are read live here too.
-/// A section stands for all its settings.
-const LIVE_SETTINGS: &[&str] = &[
-    "advanced.log_level",
-    "advanced.last_seen",
-    "advanced.output",
-    "advanced.cache_state",
-    "advanced.cache_state_persistent",
-    "advanced.cache_state_send_on_startup",
-    "advanced.elapsed",
-    "mqtt.include_device_information",
-    "device_options",
-];
-
 #[derive(Deserialize)]
 struct PermitJoin {
     time: Loose<u64>,
@@ -79,12 +64,12 @@ impl Bridge {
             "action" => self.action_request(p).await,
             "options" => {
                 let Options { options } = parse(p)?;
-                let changed = c.apply_options(&options, LIVE_SETTINGS)?;
-                if changed.iter().any(|c| c == "advanced.log_level") {
-                    let level = c.read(|v| v.config.settings.advanced.log_level.clone());
-                    crate::transport::log_layer::set_log_level(&level);
+                // settings take effect where they are read (the log level: `log_layer`)
+                if c.apply_options(&options).await? {
+                    tracing::info!("Changes require restart to take effect");
+                } else {
+                    tracing::info!("Successfully changed options");
                 }
-                tracing::info!("Successfully changed options");
                 let restart_required = c.read(|v| v.restart_required);
                 Ok(json!({"restart_required": restart_required}))
             }

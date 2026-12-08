@@ -1,12 +1,16 @@
 //! Network parameters (`advanced.pan_id` / `ext_pan_id` / `network_key`) and zigbee2mqtt's
 //! `!secret`-style value references.
 
+use std::collections::BTreeMap;
+use std::collections::btree_map::Entry;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
 use serde_json::Value as Json;
+use serde_path_to_error::Segment;
 
 use super::env::{Applied, EnvOverrides, EnvVars, var_name};
+use super::values::NOT_ALLOWED;
 use super::{Config, Settings};
 use crate::util::FileWrite;
 
@@ -54,7 +58,10 @@ impl Config {
             let names: Vec<&str> = generated.iter().map(|(k, _)| *k).collect();
             for (key, value) in generated {
                 match self.value_ref("advanced", key) {
-                    Some((file, ref_key)) => write_ref(&file, &ref_key, value)?,
+                    Some((file, ref_key)) => {
+                        let doc = write_ref(&file, &ref_key, value)?;
+                        self.refs.0.insert(file, doc);
+                    }
                     None => {
                         self.section("advanced").insert(key.into(), value);
                     }
@@ -112,21 +119,119 @@ fn data_dir(config: &Path) -> &Path {
     config.parent().unwrap_or(Path::new("."))
 }
 
-/// Typed settings of the raw document, with `!secret`-style references resolved (the raw document
-/// keeps the references, so write-backs never copy secrets into configuration.yaml), and the
-/// `ZIGBEE2MQTT_CONFIG_*` variables applied over them (also only to the typed settings).
+/// The YAML files that `!secret`-style references point to, by path. They are read when the
+/// configuration is loaded, and before a change that names a new one
+/// ([`Config::unread_refs`]), so deriving the settings under the controller's lock never reads
+/// a file.
+#[derive(Default)]
+pub(super) struct RefFiles(BTreeMap<PathBuf, serde_yaml::Value>);
+
+impl RefFiles {
+    /// Reads the files the references of `raw` and `env` point to (at load, before the runtime
+    /// does anything else).
+    pub(super) fn load(raw: &serde_yaml::Value, env: &EnvVars, config: &Path) -> Result<Self> {
+        let mut files = Self::default();
+        for (label, path) in referenced_files(raw, Some(env), config) {
+            if let Entry::Vacant(entry) = files.0.entry(path) {
+                let path = entry.key();
+                let doc = parse_ref_file(&label, path, std::fs::read_to_string(path))?;
+                entry.insert(doc);
+            }
+        }
+        Ok(files)
+    }
+
+    pub(super) fn extend(&mut self, files: Vec<(PathBuf, serde_yaml::Value)>) {
+        self.0.extend(files);
+    }
+}
+
+/// The files the references in `raw` (and in `env`) point to, with the setting or variable
+/// naming each.
+fn referenced_files(
+    raw: &serde_yaml::Value,
+    env: Option<&EnvVars>,
+    config: &Path,
+) -> Vec<(String, PathBuf)> {
+    let mut files = vec![];
+    for (section, key) in VALUE_REFS {
+        let in_raw = raw
+            .get(section)
+            .and_then(|s| s.get(key))
+            .and_then(serde_yaml::Value::as_str)
+            .map(|text| (format!("{section}.{key}"), text));
+        let var = var_name(&[section, key]);
+        let in_env = env
+            .and_then(|e| e.get(&var))
+            .map(|text| (var.clone(), text));
+        for (label, text) in in_raw.into_iter().chain(in_env) {
+            if let Some((file, _)) = parse_value_ref(text) {
+                files.push((label, data_dir(config).join(file)));
+            }
+        }
+    }
+    files
+}
+
+fn parse_ref_file(
+    label: &str,
+    path: &Path,
+    text: std::io::Result<String>,
+) -> Result<serde_yaml::Value> {
+    let text = text.with_context(|| format!("{label}: reading {}", path.display()))?;
+    serde_yaml::from_str(&text).with_context(|| format!("{label}: parsing {}", path.display()))
+}
+
+impl Config {
+    /// The referenced files that the references in `options` (a `bridge/request/options`
+    /// payload) point to and that weren't read yet: read them with [`read_ref_files`] before
+    /// applying the options.
+    pub fn unread_refs(&self, options: &serde_json::Map<String, Json>) -> Vec<(String, PathBuf)> {
+        let Ok(options) = serde_yaml::to_value(options) else {
+            return vec![];
+        };
+        referenced_files(&options, None, &self.path)
+            .into_iter()
+            .filter(|(_, path)| !self.refs.0.contains_key(path))
+            .collect()
+    }
+
+    /// Adds files read by [`read_ref_files`].
+    pub fn add_ref_files(&mut self, files: Vec<(PathBuf, serde_yaml::Value)>) {
+        self.refs.extend(files);
+    }
+}
+
+/// Reads the files [`Config::unread_refs`] returned, without blocking the runtime.
+pub async fn read_ref_files(
+    files: Vec<(String, PathBuf)>,
+) -> Result<Vec<(PathBuf, serde_yaml::Value)>> {
+    let mut docs = Vec::with_capacity(files.len());
+    for (label, path) in files {
+        let doc = parse_ref_file(&label, &path, tokio::fs::read_to_string(&path).await)?;
+        docs.push((path, doc));
+    }
+    Ok(docs)
+}
+
+/// Typed settings of the raw document, with `!secret`-style references resolved from `files`
+/// (the raw document keeps the references, so write-backs never copy secrets into
+/// configuration.yaml), and the `ZIGBEE2MQTT_CONFIG_*` variables applied over them (also only to
+/// the typed settings).
 pub(super) fn settings_of(
     raw: &serde_yaml::Value,
     config: &Path,
     env: &EnvVars,
+    files: &RefFiles,
 ) -> Result<(Settings, Vec<Applied>)> {
+    let resolve = |text: &str, label: &str| resolve_ref(text, label, config, files);
     let mut resolved = raw.clone();
     let mut env = env.clone();
     for (section, key) in VALUE_REFS {
         if let Some(value) = resolved.get_mut(section).and_then(|s| s.get_mut(key))
             && let Some(referenced) = value
                 .as_str()
-                .map(|text| resolve_ref(text, &format!("{section}.{key}"), config))
+                .map(|text| resolve(text, &format!("{section}.{key}")))
                 .transpose()?
                 .flatten()
         {
@@ -136,7 +241,7 @@ pub(super) fn settings_of(
         let var = var_name(&[section, key]);
         if let Some(referenced) = env
             .get(&var)
-            .map(|text| resolve_ref(text, &var, config))
+            .map(|text| resolve(text, &var))
             .transpose()?
             .flatten()
         {
@@ -147,30 +252,60 @@ pub(super) fn settings_of(
             env.set(&var, text);
         }
     }
-    let mut settings: Settings = serde_yaml::from_value(resolved)?;
+    let mut settings: Settings = serde_path_to_error::deserialize(resolved)
+        .map_err(|e| anyhow::anyhow!(invalid_setting(&e)))?;
     let applied = EnvOverrides::apply(&env, &mut settings)?;
     Ok((settings, applied))
 }
 
+/// An invalid setting worded like zigbee2mqtt (`${instancePath} ${message}` of ajv): the path
+/// `/`-separated, `advanced/last_seen must be equal to one of the allowed values`. serde's
+/// messages (wrong types) follow the path after a colon.
+fn invalid_setting(e: &serde_path_to_error::Error<serde_yaml::Error>) -> String {
+    let path: Vec<String> = e
+        .path()
+        .iter()
+        .map(|segment| match segment {
+            Segment::Seq { index } => index.to_string(),
+            Segment::Map { key } => key.clone(),
+            Segment::Enum { variant } => variant.clone(),
+            Segment::Unknown => "?".into(),
+        })
+        .collect();
+    let path = path.join("/");
+    let message = e.inner().to_string();
+    match (path.is_empty(), message == NOT_ALLOWED) {
+        (true, _) => message,
+        (false, true) => format!("{path} {message}"),
+        (false, false) => format!("{path}: {message}"),
+    }
+}
+
 /// The value `text` refers to (`'!secret network_key'`), `None` when it is no reference; `label`
 /// names the setting in errors.
-fn resolve_ref(text: &str, label: &str, config: &Path) -> Result<Option<serde_yaml::Value>> {
+fn resolve_ref(
+    text: &str,
+    label: &str,
+    config: &Path,
+    files: &RefFiles,
+) -> Result<Option<serde_yaml::Value>> {
     let Some((file, ref_key)) = parse_value_ref(text) else {
         return Ok(None);
     };
     let path = data_dir(config).join(&file);
-    let content = std::fs::read_to_string(&path)
-        .with_context(|| format!("{label}: reading {}", path.display()))?;
-    let doc: serde_yaml::Value = serde_yaml::from_str(&content)
-        .with_context(|| format!("{label}: parsing {}", path.display()))?;
+    let doc = files
+        .0
+        .get(&path)
+        .with_context(|| format!("{label}: {} was not read", path.display()))?;
     doc.get(ref_key.as_str())
         .cloned()
         .map(Some)
         .with_context(|| format!("{label}: no '{ref_key}' in {}", path.display()))
 }
 
-/// Writes `key` of a referenced YAML file (zigbee2mqtt `yaml.updateIfChanged`).
-fn write_ref(file: &Path, key: &str, value: serde_yaml::Value) -> Result<()> {
+/// Writes `key` of a referenced YAML file (zigbee2mqtt `yaml.updateIfChanged`), returns the
+/// written document. At startup only: it reads and writes with `std::fs`.
+fn write_ref(file: &Path, key: &str, value: serde_yaml::Value) -> Result<serde_yaml::Value> {
     let mut doc: serde_yaml::Value = match std::fs::read_to_string(file) {
         Ok(text) => {
             serde_yaml::from_str(&text).with_context(|| format!("parsing {}", file.display()))?
@@ -186,7 +321,8 @@ fn write_ref(file: &Path, key: &str, value: serde_yaml::Value) -> Result<()> {
     map.insert(key.into(), value);
     FileWrite::new(file.to_path_buf(), serde_yaml::to_string(&doc)?)
         .write()
-        .with_context(|| format!("writing {}", file.display()))
+        .with_context(|| format!("writing {}", file.display()))?;
+    Ok(doc)
 }
 
 /// A network parameter: `None` for `GENERATE`, an error for anything `parse` rejects (the value

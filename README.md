@@ -39,6 +39,12 @@ Just replace docker image `koenkk/zigbee2mqtt` with `docker-registry.iotdomu.cz/
 - database.db - supports subset of the features
 - Settings in effect are reported in `bridge/info` (env overrides included); settings that are not implemented are
   reported with the value zigbee2mqtt-rs actually uses (e.g. `advanced.log_output: ["console"]`)
+- Changed settings (`bridge/request/options`, `device/options`, `group/options`) take effect right away unless
+  zigbee2mqtt's settings schema marks them `requiresRestart` (a flag on an object covers its fields: all of
+  `availability`, `mqtt`, `serial`, `homeassistant`, `health.interval`, ...). Then `restart_required` is set until the
+  next start. Unlike zigbee2mqtt, a flagged setting asks for a restart only when its value changed: the web UI sends a
+  whole settings tab, and zigbee2mqtt asks for a restart on every save of the Advanced tab. Settings of zigbee2mqtt-rs
+  only (`mqtt.enabled`, `advanced.cache_state_save_interval`, ...) declare their own flag
 
 ## Features
 - ✅ Device join (tested on a Dongle-E with EmberZNet 7.4.1: Nous DZ, Tuya - TS0205_smoke_2)
@@ -86,6 +92,9 @@ cargo run --release -- --data data
 * `--data DIR` is the data directory (configuration.yaml, database.db, ...), `data` by default. `ZIGBEE2MQTT_DATA`
   (like zigbee2mqtt) overrides both, also the Docker image's `--data /app/data`.
 * `--no-adapter` runs without a dongle (API + web UI only).
+* `--assets DIR` holds the web UI (`DIR/frontend`, served when `frontend.package_dir` isn't set) and the settings schema
+  that `scripts/fetch-assets.sh` downloads; by default `assets` next to the executable, else `assets` in the working
+  directory.
 * `--external-devices DIR` (optional, the directory may be missing): your own `*.rhai` definitions (directly or in subfolders, e.g. one per brand), same API as `devices/`. They take precedence over
   the built-in definitions for the same device (like zigbee2mqtt's external converters) and are published with
   `"source": "external"` in `bridge/devices`, so the frontend shows them as external.
@@ -328,8 +337,6 @@ device(#{
   must implement it (current Z-Stack 3.x.0 builds do; older firmware has not been checked).
 * Per-device link keys are not part of the backup (zigbee-herdsman does not include them either by default).
 * Green Power: endpoint 242 is registered on Z-Stack only; Green Power devices are not supported.
-* Poll intervals (`measurement_poll_interval`) are read when polling starts; zigbee2mqtt also applies a changed option
-  immediately, here it needs a restart.
 * Lights: where herdsman awaits a read inside a converter
   (`onLevel` on a transition to on, state after `brightness_move: stop`) the cached value is used / the read result
   arrives as a normal report.
@@ -337,7 +344,8 @@ device(#{
   `availability: false | {timeout, ...}`), ping (genBasic `zclVersion` read) queue with retry, jitter and backoff /
   pause, offline timer for battery devices, state read after a reconnect / announce, rename moves the retained topic.
   Published retained with QoS 1 like zigbee2mqtt. Groups are online while one of their members is (when
-  availability is enabled for all members). Not covered: applying changed settings without a restart.
+  availability is enabled for all members). Changed settings apply to the next check (zigbee2mqtt reads them the same
+  way, yet asks for a restart).
 * Interview: herdsman's quirks (Lumi end devices, Tuya `TS*` / `_TZ*`) mark a partly failed interview as successful.
 * Configure steps are best effort (failures logged, device still marked configured).
 * MQTT: `mqtt://` and `mqtts://` (TLS with rustls: `ca`, `cert` / `key`, `reject_unauthorized`, `server_name`),
@@ -349,8 +357,9 @@ device(#{
 * `advanced`: `cache_state`, `cache_state_persistent`, `cache_state_send_on_startup`, `elapsed`, `output` (`json`,
   `attribute`, `attribute_and_json`), `transmit_power`, `adapter_concurrent` (limits frames handed to the coordinator,
   herdsman limits whole requests; without it herdsman's defaults: 16, 2 on Z-Stack older than 3.x.0) are supported. `adapter_delay` is not (herdsman's EmberZNet and Z-Stack adapters
-  ignore it). Not implemented: logging options (`log_*`, `timestamp_format`), `serial.disable_led`,
-  `enable_external_js` (reported only).
+  ignore it). `log_level` and `log_debug_to_mqtt_frontend` are supported, other logging options are not
+  (`log_namespaced_levels`, `log_debug_namespace_ignore`, log files, `timestamp_format`; reported only), nor are
+  `serial.disable_led` and `enable_external_js`.
 * MQTT / WebSocket API coverage (requests, `bridge/*` topics, groups, ...): [docs/api.md](docs/api.md).
 * `bridge/info.version` reports `2.14.3` (the emulated zigbee2mqtt API version).
 

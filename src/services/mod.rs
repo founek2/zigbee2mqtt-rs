@@ -13,7 +13,7 @@ use std::sync::Arc;
 
 use anyhow::Result;
 
-use crate::config::DeviceSettings;
+use crate::config::{DeviceSettings, Settings};
 use crate::database::{Change, DeviceRecord, SceneInfo};
 use crate::devices::{Action, Definition, Payload};
 use crate::herdsman::{Controller, GroupInfo};
@@ -21,6 +21,8 @@ use crate::types::Ieee;
 
 /// What the services need from the controller.
 pub trait DeviceIo: Clone + Send + Sync + 'static {
+    /// The settings now: read them where they are used, so a change applies right away.
+    fn settings(&self) -> Arc<Settings>;
     fn device(&self, ieee: Ieee) -> Option<DeviceRecord>;
     fn devices(&self) -> Vec<DeviceRecord>;
     fn friendly_name(&self, ieee: Ieee) -> String;
@@ -75,6 +77,10 @@ pub trait DeviceIo: Clone + Send + Sync + 'static {
 }
 
 impl DeviceIo for Arc<Controller> {
+    fn settings(&self) -> Arc<Settings> {
+        Controller::settings(self).borrow().clone()
+    }
+
     fn device(&self, ieee: Ieee) -> Option<DeviceRecord> {
         Controller::device(self, ieee)
     }

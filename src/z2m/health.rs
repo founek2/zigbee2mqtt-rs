@@ -45,6 +45,17 @@ impl HealthStats {
         s.nwk = Some(nwk);
     }
 
+    /// zigbee2mqtt `clearStats`: the counters start from 0. The known network addresses stay,
+    /// so a change is still noticed.
+    fn reset(&mut self) {
+        for s in self.devices.values_mut() {
+            *s = DeviceStats {
+                nwk: s.nwk,
+                ..DeviceStats::default()
+            };
+        }
+    }
+
     fn devices_json(&self, uptime_sec: f64) -> Map<String, Json> {
         self.devices
             .iter()
@@ -128,6 +139,17 @@ impl Bridge {
         })
     }
 
+    /// zigbee2mqtt `checkHealth`: the `bridge/health` payload; with `health.reset_on_check` (read
+    /// now) the counters start from 0 afterwards.
+    fn check_health(&self) -> Json {
+        let health = self.health_json();
+        if self.controller.settings().borrow().health.reset_on_check {
+            self.health.lock().reset();
+            self.bus.mqtt_stats().reset_counts();
+        }
+        health
+    }
+
     /// Publishes `bridge/health` now and then every `health.interval` minutes.
     pub(super) fn spawn_health(self: &Arc<Self>) {
         let minutes = self
@@ -141,7 +163,7 @@ impl Bridge {
                 tick.tick().await;
                 // retained with QoS 1, like zigbee2mqtt
                 this.bus
-                    .publish_qos("bridge/health", this.health_json().to_string(), true, 1);
+                    .publish_qos("bridge/health", this.check_health().to_string(), true, 1);
             }
         });
     }
@@ -171,5 +193,39 @@ mod tests {
             !d.contains_key("0x00124b0000000002"),
             "devices without activity are left out"
         );
+    }
+
+    /// zigbee2mqtt `health.ts`: `if (settings.get().health.reset_on_check) this.clearStats()`
+    /// after each check, read when checking.
+    #[tokio::test]
+    async fn reset_on_check_clears_the_counters_after_a_check() {
+        let (bridge, bus, dir) = super::super::bridge::test_support::test_bridge(
+            "health-reset",
+            "homeassistant: false\n",
+        );
+        let a = Ieee(0x0012_4b00_0000_0001);
+        let messages = |health: &Json| health["devices"]["0x00124b0000000001"]["messages"].clone();
+        bridge.health.lock().message(a);
+        bus.mqtt_stats().count_published();
+        assert_eq!(messages(&bridge.check_health()), 1);
+        assert_eq!(
+            messages(&bridge.check_health()),
+            1,
+            "kept without reset_on_check"
+        );
+        let options = json!({"health": {"reset_on_check": true}});
+        let restart = bridge
+            .controller
+            .apply_options(options.as_object().unwrap())
+            .await
+            .unwrap();
+        assert!(!restart, "health.reset_on_check is live");
+        let health = bridge.check_health();
+        assert_eq!(messages(&health), 1);
+        assert_eq!(health["mqtt"]["published"], 1);
+        let health = bridge.check_health();
+        assert_eq!(health["devices"], json!({}), "counted again from 0");
+        assert_eq!(health["mqtt"]["published"], 0);
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

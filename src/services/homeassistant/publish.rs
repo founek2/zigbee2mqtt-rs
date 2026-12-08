@@ -7,6 +7,7 @@ use serde_json::{Map, Value as Json, json};
 
 use super::discovery::{self, Config};
 use super::{Entity, HomeAssistant, hash};
+use crate::config::LastSeen;
 use crate::database::{SceneInfo, scene_list};
 use crate::services::DeviceIo;
 use crate::types::Ieee;
@@ -167,8 +168,8 @@ impl<C: DeviceIo> HomeAssistant<C> {
                     .iter()
                     .flat_map(|e| discovery::expose_to_config(e, &exposes, &ctx))
                     .collect();
-                if self.options.last_seen != "disable" {
-                    configs.push(discovery::last_seen_config(&self.options.last_seen));
+                if self.options.last_seen != LastSeen::Disable {
+                    configs.push(discovery::last_seen_config(self.options.last_seen));
                 }
                 if def.ota.is_some() {
                     configs.push(discovery::update_config(&self.options.base_topic, *ieee));

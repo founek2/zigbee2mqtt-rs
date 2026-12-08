@@ -40,6 +40,7 @@ use tokio::sync::{broadcast, mpsc};
 use super::DeviceIo;
 use crate::adapter::NetworkInfo;
 use crate::bus::Bus;
+use crate::config::LastSeen;
 use crate::config::{HomeAssistantSettings, Settings};
 use crate::herdsman::{Controller, ControllerEvent, InterviewStatus};
 use crate::types::{EntityId, Ieee};
@@ -98,7 +99,7 @@ pub struct Options {
     pub homeassistant: HomeAssistantSettings,
     pub base_topic: String,
     /// `advanced.last_seen`
-    pub last_seen: String,
+    pub last_seen: LastSeen,
     /// `availability.enabled`
     pub availability: bool,
     /// `frontend.url`
@@ -113,7 +114,7 @@ impl Options {
         Self {
             homeassistant: s.homeassistant.clone(),
             base_topic: s.mqtt.base_topic.clone(),
-            last_seen: s.advanced.last_seen.clone(),
+            last_seen: s.advanced.last_seen,
             availability: s.availability.enabled,
             frontend_url: s.frontend.url.clone(),
             version,

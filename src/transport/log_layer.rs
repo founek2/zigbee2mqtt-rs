@@ -1,48 +1,70 @@
 //! `bridge/logging`: a tracing layer forwarding log records to the bus.
 
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU8, Ordering};
-use std::sync::{Arc, OnceLock};
 
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, watch};
 use tracing_subscriber::{EnvFilter, Registry, reload};
 
 use crate::bus::Bus;
-
-static RELOAD: OnceLock<reload::Handle<EnvFilter, Registry>> = OnceLock::new();
-/// The level of the [`BusLogLayer`] in use, so [`set_log_level`] changes it too.
-static BUS_LEVEL: OnceLock<Arc<AtomicU8>> = OnceLock::new();
+use crate::config::{LogLevel, Settings};
 
 /// Verbosity of a zigbee2mqtt log level: `error` 0, `warning` 1, `info` 2, `debug` 3.
-fn rank(level: &str) -> u8 {
+fn rank(level: LogLevel) -> u8 {
     match level {
-        "error" => 0,
-        "warning" | "warn" => 1,
-        "debug" => 3,
-        _ => 2,
+        LogLevel::Error => 0,
+        LogLevel::Warning => 1,
+        LogLevel::Info => 2,
+        LogLevel::Debug => 3,
     }
 }
 
-/// The console filter for a zigbee2mqtt `advanced.log_level` (`error`, `warning`, `info`, `debug`).
-pub fn level_filter(level: &str) -> EnvFilter {
-    let level = if level == "warning" { "warn" } else { level };
+/// The console filter for a zigbee2mqtt `advanced.log_level`.
+pub fn level_filter(level: LogLevel) -> EnvFilter {
+    let level = match level {
+        LogLevel::Error => "error",
+        LogLevel::Warning => "warn",
+        LogLevel::Info => "info",
+        LogLevel::Debug => "debug",
+    };
     EnvFilter::new(format!("zigbee2mqtt_rs={level}"))
 }
 
-/// Remembers the handle that changes the console filter (see [`set_log_level`]).
-pub fn set_reload_handle(handle: reload::Handle<EnvFilter, Registry>) {
-    let _ = RELOAD.set(handle);
+/// Changes the level of the console log and of `bridge/logging` while running (zigbee2mqtt
+/// `logger.setLevel`).
+pub struct LogLevelControl {
+    /// the console's filter (`None` in tests)
+    console: Option<reload::Handle<EnvFilter, Registry>>,
+    bus: Arc<AtomicU8>,
 }
 
-/// Applies a changed `advanced.log_level` to the console log and `bridge/logging` without a
-/// restart.
-pub fn set_log_level(level: &str) {
-    if let Some(bus_level) = BUS_LEVEL.get() {
-        bus_level.store(rank(level), Ordering::Relaxed);
+impl LogLevelControl {
+    pub fn new(console: Option<reload::Handle<EnvFilter, Registry>>, bus: &BusLogLayer) -> Self {
+        let bus = bus.level.clone();
+        Self { console, bus }
     }
-    if let Some(handle) = RELOAD.get()
-        && let Err(e) = handle.reload(level_filter(level))
-    {
-        tracing::warn!("Changing the log level failed: {e}");
+
+    fn set(&self, level: LogLevel) {
+        self.bus.store(rank(level), Ordering::Relaxed);
+        if let Some(handle) = &self.console
+            && let Err(e) = handle.reload(level_filter(level))
+        {
+            tracing::warn!("Changing the log level failed: {e}");
+        }
+    }
+
+    /// Applies every change of `advanced.log_level` (`bridge/request/options`) right away.
+    pub fn follow(self, mut settings: watch::Receiver<Arc<Settings>>) {
+        let mut level = settings.borrow_and_update().advanced.log_level;
+        tokio::spawn(async move {
+            while settings.changed().await.is_ok() {
+                let changed = settings.borrow_and_update().advanced.log_level;
+                if changed != level {
+                    level = changed;
+                    self.set(level);
+                }
+            }
+        });
     }
 }
 
@@ -60,15 +82,13 @@ pub struct BusLogLayer {
 
 impl BusLogLayer {
     /// `log_level` and `debug` (`log_debug_to_mqtt_frontend`) from the settings.
-    pub fn new(tx: mpsc::UnboundedSender<(String, String)>, log_level: &str, debug: bool) -> Self {
+    pub fn new(
+        tx: mpsc::UnboundedSender<(String, String)>,
+        log_level: LogLevel,
+        debug: bool,
+    ) -> Self {
         let level = Arc::new(AtomicU8::new(rank(log_level)));
         Self { tx, level, debug }
-    }
-
-    /// Makes [`set_log_level`] change this layer's level (the one installed at start).
-    pub fn follow_log_level(self) -> Self {
-        let _ = BUS_LEVEL.set(self.level.clone());
-        self
     }
 
     fn forwards(&self, level: tracing::Level) -> bool {
@@ -158,7 +178,8 @@ mod tests {
     #[test]
     fn messages_carry_the_namespace() {
         let (tx, mut rx) = mpsc::unbounded_channel();
-        let subscriber = tracing_subscriber::registry().with(BusLogLayer::new(tx, "info", false));
+        let subscriber =
+            tracing_subscriber::registry().with(BusLogLayer::new(tx, LogLevel::Info, false));
         tracing::subscriber::with_default(subscriber, || {
             tracing::info!("Successfully renamed");
             tracing::info!(ns = "zhc:tz", "Read result of 'genBasic': {{}}");
@@ -178,7 +199,7 @@ mod tests {
         assert!(rx.try_recv().is_err());
     }
 
-    fn forwarded(log_level: &str, debug: bool) -> Vec<String> {
+    fn forwarded(log_level: LogLevel, debug: bool) -> Vec<String> {
         let (tx, mut rx) = mpsc::unbounded_channel();
         let subscriber =
             tracing_subscriber::registry().with(BusLogLayer::new(tx, log_level, debug));
@@ -194,17 +215,46 @@ mod tests {
             .collect()
     }
 
+    /// zigbee2mqtt `bridge.ts` `bridgeOptions`: `logger.setLevel` with the new `log_level`.
+    #[tokio::test]
+    async fn a_changed_log_level_applies_right_away() {
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let layer = BusLogLayer::new(tx, LogLevel::Info, true);
+        let (settings, follow) = watch::channel(Arc::new(Settings::default()));
+        LogLevelControl::new(None, &layer).follow(follow);
+        let _default = tracing::subscriber::set_default(tracing_subscriber::registry().with(layer));
+        tracing::debug!("before");
+        let mut changed = Settings::default();
+        changed.advanced.log_level = LogLevel::Debug;
+        settings.send_replace(Arc::new(changed));
+        tokio::task::yield_now().await;
+        tracing::debug!("after");
+        let lines: Vec<String> = std::iter::from_fn(|| rx.try_recv().ok())
+            .map(|(_, line)| line)
+            .collect();
+        assert_eq!(lines, ["z2m: after"]);
+    }
+
     /// zigbee2mqtt `bridge.ts`: the transport hangs off the logger, so records above
     /// `log_level` never reach `bridge/logging`, and debug ones only with
     /// `log_debug_to_mqtt_frontend`.
     #[test]
     fn follows_log_level_and_debug_to_frontend() {
-        assert_eq!(forwarded("info", false), ["error", "warning", "info"]);
-        assert_eq!(forwarded("warning", false), ["error", "warning"]);
-        assert_eq!(forwarded("debug", false), ["error", "warning", "info"]);
-        assert_eq!(forwarded("info", true), ["error", "warning", "info"]);
         assert_eq!(
-            forwarded("debug", true),
+            forwarded(LogLevel::Info, false),
+            ["error", "warning", "info"]
+        );
+        assert_eq!(forwarded(LogLevel::Warning, false), ["error", "warning"]);
+        assert_eq!(
+            forwarded(LogLevel::Debug, false),
+            ["error", "warning", "info"]
+        );
+        assert_eq!(
+            forwarded(LogLevel::Info, true),
+            ["error", "warning", "info"]
+        );
+        assert_eq!(
+            forwarded(LogLevel::Debug, true),
             ["error", "warning", "info", "debug"]
         );
     }
