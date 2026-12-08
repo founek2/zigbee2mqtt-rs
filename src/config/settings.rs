@@ -113,7 +113,7 @@ pub struct AdvancedSettings {
     pub transmit_power: Option<i8>,
     /// `false`: a state message holds only what changed (the state is still cached)
     pub cache_state: bool,
-    /// keeps the cached state in state.json
+    /// keeps the cached state in state-v2.json
     pub cache_state_persistent: bool,
     /// publishes the cached states at start
     pub cache_state_send_on_startup: bool,

@@ -1,4 +1,4 @@
-//! Writing `configuration.yaml`, `state.json`, `state-v2.json` and `database.db`.
+//! Writing `configuration.yaml`, `state-v2.json` and `database.db`.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -224,17 +224,17 @@ mod tests {
         c.publish_state("0x01", update.as_object().unwrap().clone());
         c.persist().await;
         assert!(dir.join("database.db").exists());
-        assert!(!dir.join("state.json").exists());
+        assert!(!dir.join("state-v2.json").exists());
         c.persist_all().await;
-        assert!(dir.join("state.json").exists());
         assert!(dir.join("state-v2.json").exists());
+        assert!(!dir.join("state.json").exists(), "never written");
         let _ = std::fs::remove_dir_all(&dir);
 
         let yaml = "homeassistant: false\nadvanced:\n  cache_state_persistent: false\n";
         let c = controller_with(&dir, yaml);
         c.publish_state("0x01", update.as_object().unwrap().clone());
         c.persist_all().await;
-        assert!(!dir.join("state.json").exists());
+        assert!(!dir.join("state-v2.json").exists());
         assert_eq!(c.state("0x01")["state"], "ON");
         let _ = std::fs::remove_dir_all(dir);
     }

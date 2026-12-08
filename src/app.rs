@@ -25,7 +25,7 @@ use crate::z2m::{Bridge, Z2M_VERSION};
 /// Command line options.
 #[derive(Debug, Clone)]
 pub struct Options {
-    /// Directory with configuration.yaml, database.db, state.json / state-v2.json.
+    /// Directory with configuration.yaml, database.db, state-v2.json.
     pub data: PathBuf,
     /// Use the device definitions of this directory instead of the bundled ones.
     pub devices: Option<PathBuf>,

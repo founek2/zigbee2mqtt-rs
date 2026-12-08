@@ -1,13 +1,10 @@
-//! Persistent device state.
+//! Persistent device state in `state-v2.json`: `{ieee: {property: {"value": value, "timestamp":
+//! epoch_ms}}}`, the time each property was last updated (reported by the device or set
+//! optimistically).
 //!
-//! * `state.json`: zigbee2mqtt's format `{ieee: {property: value}}`, kept for compatibility (the
-//!   data directory can be used by zigbee2mqtt again).
-//! * `state-v2.json`: `{ieee: {property: {"value": value, "timestamp": epoch_ms}}}`, the time each
-//!   property was last updated (reported by the device or set optimistically).
-//!
-//! On load `state-v2.json` is used; when `state.json` is newer (e.g. zigbee2mqtt ran on the data
-//! directory in between) or `state-v2.json` is missing, the values of `state.json` win and
-//! properties without a known timestamp get the modification time of `state.json`.
+//! zigbee2mqtt's `state.json` (`{ieee: {property: value}}`) is only read, when there is no
+//! `state-v2.json` yet (a zigbee2mqtt data directory): its properties get the file's
+//! modification time. It is never written.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -67,51 +64,30 @@ fn parse_v2(m: Map<String, Json>) -> (Values, Timestamps) {
     (values, timestamps)
 }
 
-/// Loads the state from `state.json` / `state-v2.json` (see the module documentation).
+/// Loads `state-v2.json`, or zigbee2mqtt's `state.json` when there is no `state-v2.json` (see
+/// the module documentation).
 pub fn load(state_path: &Path) -> (Values, Timestamps) {
     let v2 = v2_path(state_path);
-    let (v1_time, v2_time) = (modified_ms(state_path), modified_ms(&v2));
-    let (v2_values, mut timestamps) = read_json(&v2).map(parse_v2).unwrap_or_default();
-    let v1_is_newer = match (v1_time, v2_time) {
-        (Some(a), Some(b)) => a > b,
-        (Some(_), None) => true,
-        _ => false,
+    if v2.exists() {
+        return read_json(&v2).map(parse_v2).unwrap_or_default();
+    }
+    let Some(v1) = read_json(state_path) else {
+        return Default::default();
     };
-    let v1 = if v1_is_newer || v2_time.is_none() {
-        read_json(state_path)
-    } else {
-        None
-    };
-    let Some(v1) = v1 else {
-        return (v2_values, timestamps);
-    };
-
-    // state.json wins: keep a timestamp only where the value did not change
-    let fallback = v1_time.unwrap_or_else(crate::util::now_ms);
+    let time = modified_ms(state_path).unwrap_or_else(crate::util::now_ms);
     let mut values = Values::new();
-    let mut merged = Timestamps::new();
+    let mut timestamps = Timestamps::new();
     for (ieee, props) in v1 {
         let Json::Object(props) = props else { continue };
-        let old_values = v2_values.get(&ieee);
-        let old_ts = timestamps.remove(&ieee).unwrap_or_default();
-        let ts = merged.entry(ieee.clone()).or_default();
-        for (prop, value) in &props {
-            let unchanged = old_values.and_then(|o| o.get(prop)) == Some(value);
-            let t = if unchanged {
-                old_ts.get(prop).copied()
-            } else {
-                None
-            };
-            ts.insert(prop.clone(), t.unwrap_or(fallback));
-        }
+        let ts = props.keys().map(|prop| (prop.clone(), time)).collect();
+        timestamps.insert(ieee.clone(), ts);
         values.insert(ieee, props);
     }
-    (values, merged)
+    (values, timestamps)
 }
 
-/// `state.json` (zigbee2mqtt format) and `state-v2.json` (values with timestamps).
+/// `state-v2.json` (values with timestamps).
 fn files(state_path: &Path, values: &Values, timestamps: &Timestamps) -> Result<Vec<FileWrite>> {
-    let v1 = serde_json::to_string_pretty(values)?;
     let v2: Map<String, Json> = values
         .iter()
         .map(|(ieee, props)| {
@@ -126,13 +102,13 @@ fn files(state_path: &Path, values: &Values, timestamps: &Timestamps) -> Result<
             (ieee.clone(), Json::Object(entries))
         })
         .collect();
-    Ok(vec![
-        FileWrite::new(state_path.to_path_buf(), v1),
-        FileWrite::new(v2_path(state_path), serde_json::to_string_pretty(&v2)?),
-    ])
+    Ok(vec![FileWrite::new(
+        v2_path(state_path),
+        serde_json::to_string_pretty(&v2)?,
+    )])
 }
 
-/// The cached device state with its update times, persisted to `state.json` / `state-v2.json`.
+/// The cached device state with its update times, persisted to `state-v2.json`.
 pub struct StateStore {
     path: PathBuf,
     values: Values,
@@ -141,7 +117,8 @@ pub struct StateStore {
 }
 
 impl StateStore {
-    /// Loads `state.json` / `state-v2.json` (missing or invalid files give an empty state).
+    /// Loads `state-v2.json`, or `state.json` without one (missing or invalid files give an
+    /// empty state).
     pub fn load(state_path: &Path) -> Self {
         let (mut values, mut timestamps) = load(state_path);
         // files written before transient properties were filtered may still hold them
@@ -318,7 +295,7 @@ mod tests {
     }
 
     #[test]
-    fn saves_both_formats_and_roundtrips() {
+    fn saves_only_state_v2_and_roundtrips() {
         let d = dir("roundtrip");
         let path = d.join("state.json");
         let values = Values::from([(
@@ -332,8 +309,7 @@ mod tests {
         for f in files(&path, &values, &ts).unwrap() {
             f.write().unwrap();
         }
-        let v1: Json = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-        assert_eq!(v1, json!({"0x01": {"state": "ON", "power": 12.5}}));
+        assert!(!path.exists(), "state.json is never written");
         let v2: Json =
             serde_json::from_str(&std::fs::read_to_string(d.join("state-v2.json")).unwrap())
                 .unwrap();
@@ -357,21 +333,26 @@ mod tests {
     }
 
     #[test]
-    fn newer_state_json_wins_and_keeps_timestamps_of_unchanged_values() {
-        let d = dir("newer");
+    fn state_json_is_ignored_when_state_v2_exists() {
+        let d = dir("v2wins");
         let path = d.join("state.json");
         std::fs::write(
             v2_path(&path),
-            r#"{"0x01": {"state": {"value": "ON", "timestamp": 1000}, "power": {"value": 5, "timestamp": 2000}}}"#,
+            r#"{"0x01": {"state": {"value": "ON", "timestamp": 1000}}}"#,
         )
         .unwrap();
-        std::thread::sleep(std::time::Duration::from_millis(20));
         // e.g. zigbee2mqtt ran on the data directory afterwards
-        std::fs::write(&path, r#"{"0x01": {"state": "ON", "power": 7}}"#).unwrap();
+        std::fs::write(
+            &path,
+            r#"{"0x01": {"state": "OFF", "power": 7}, "0x02": {}}"#,
+        )
+        .unwrap();
         let (values, ts) = load(&path);
-        assert_eq!(values["0x01"], map(json!({"state": "ON", "power": 7})));
+        assert_eq!(
+            values,
+            Values::from([("0x01".into(), map(json!({"state": "ON"})))])
+        );
         assert_eq!(ts["0x01"]["state"], 1000);
-        assert_eq!(ts["0x01"]["power"], modified_ms(&path).unwrap());
         let _ = std::fs::remove_dir_all(d);
     }
 }

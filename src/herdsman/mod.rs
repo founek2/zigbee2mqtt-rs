@@ -93,7 +93,7 @@ pub struct Controller {
     events: EventHub,
     /// Pending [`Action::Timer`]s.
     timers: Timers,
-    /// configuration.yaml, database.db, state.json, coordinator_backup.json
+    /// configuration.yaml, database.db, state-v2.json, coordinator_backup.json
     data_dir: std::path::PathBuf,
     /// Held while [`Controller::persist`] writes.
     persisting: tokio::sync::Mutex<()>,
@@ -102,7 +102,7 @@ pub struct Controller {
 }
 
 impl Controller {
-    /// `data_dir` holds `state.json` / `state-v2.json` and OTA files.
+    /// `data_dir` holds `state-v2.json` (or zigbee2mqtt's `state.json` to start from) and OTA files.
     pub fn new(
         adapter: Option<Box<dyn Adapter>>,
         network: NetworkInfo,

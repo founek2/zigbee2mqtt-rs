@@ -93,12 +93,11 @@ cargo run --release -- --data data
 * Stop zigbee2mqtt first, only one process can open the serial port.
 * An existing zigbee2mqtt `data/` directory (configuration.yaml, database.db, state.json, coordinator_backup.json)
   can be used directly. **Make a backup first.**
-* Device state is written twice: `state.json` in zigbee2mqtt's format (so the data directory still works with
-  zigbee2mqtt) and `state-v2.json` with the time each property was last updated:
-  `{"<ieee>": {"<property>": {"value": ..., "timestamp": <epoch ms>}}}`. On start `state-v2.json` is used; if
-  `state.json` is newer (zigbee2mqtt ran in between) or the only file, its values win and properties without a known
-  timestamp get the file's modification time. Like zigbee2mqtt, both are written every 5 minutes (when the state
-  changed) and at shutdown, never with `advanced.cache_state_persistent: false`.
+* Device state is kept in `state-v2.json` with the time each property was last updated:
+  `{"<ieee>": {"<property>": {"value": ..., "timestamp": <epoch ms>}}}`. zigbee2mqtt's `state.json` is only read
+  when there is no `state-v2.json` yet (its properties get the file's modification time) and is never written, so
+  zigbee2mqtt run on the same data directory later starts from its own, older state. Like zigbee2mqtt, the state is
+  written every 5 minutes (when it changed) and at shutdown, never with `advanced.cache_state_persistent: false`.
 
 ### Docker
 

@@ -11,7 +11,7 @@ fn print_help() {
 const HELP: &str = "\
 Usage: zigbee2mqtt-rs [--data DIR] [--devices DIR] [--external-devices DIR] [--no-adapter]
 
-  --data DIR      directory with configuration.yaml, database.db, state.json / state-v2.json
+  --data DIR      directory with configuration.yaml, database.db, state-v2.json
                   (default: data; $ZIGBEE2MQTT_DATA overrides both)
   --devices DIR   use the *.rhai device definitions below DIR instead of the ones built into the binary
   --external-devices DIR
