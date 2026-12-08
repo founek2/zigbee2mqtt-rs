@@ -51,7 +51,8 @@ Just replace docker image `koenkk/zigbee2mqtt` with `docker-registry.iotdomu.cz/
 - Touchlink
 
 ## Rust Stack
-- zigbee2mqtt-rs-ezsp (patched rsezsp)
+- zigbee2mqtt-rs-ezsp (patched rsezsp, in this workspace: `crates/ezsp/`)
+- zigbee2mqtt-rs-derive (`#[derive(EnvOverride)]` for the settings, `crates/derive/`)
 - zigbee-znp
 
 ## Supported devices
