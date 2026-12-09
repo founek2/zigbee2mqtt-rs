@@ -21,7 +21,7 @@ Dependencies only point down the list (`src/lib.rs` documents the same order):
 | `devices/` | definitions, converters, `Action`s (data describing work) | executing actions, I/O |
 | `core/` | `Zigbee` (zigbee-herdsman's part): the device database, interview, configure, requests, incoming frames and their converters, executing actions, group membership, timers, network scan, the coordinator backup | `crate::app`, `crate::config` or anything above (a test checks it): names, options and state come through the `Host` trait; MQTT topics, zigbee2mqtt payload shapes |
 | `app/` | `App` (zigbee2mqtt's part below the API): names, options, settings, device and group state, groups, `set` / `get`, remove / rename, join policy, persistence, the events and the extensions' host (`Extension`, availability, OTA); it implements `Host` | Zigbee frames, `bridge/*` names, topics (an extension emits an `AppEvent`, `z2m/` publishes it) |
-| `z2m/` | the zigbee2mqtt `bridge/*` API and device / group topics: parse the request, call `App` (names, options, state) or `app.zigbee()` (Zigbee work), shape the response; Home Assistant discovery (`homeassistant/`, zigbee2mqtt topics) | Zigbee logic (frames, retries, scans, ZCL encoding) |
+| `z2m/` | the zigbee2mqtt `bridge/*` API and device / group topics: parse the request, call `App` (names, options, state) or `app.zigbee()` (Zigbee work), shape the response; Home Assistant discovery (`homeassistant/`, zigbee2mqtt topics; an `Extension` the host runs like those in `app/`) | Zigbee logic (frames, retries, scans, ZCL encoding) |
 | `transport/` | MQTT and WebSocket, carrying bus messages | anything topic specific beyond `base_topic` |
 
 **Rule of thumb:** if code would be the same with a different API on top (a REST API instead of

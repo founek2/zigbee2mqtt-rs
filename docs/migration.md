@@ -57,7 +57,7 @@ Every PR:
 | 4 settings | | 4 | medium | more settings apply live; `restart_required` per z2m's schema |
 | 5 split controller | 1–4 | 4 | **high** (pivot) | none |
 | 6 events, lifecycle | 0, 5 | 4 | medium | ordered shutdown; WebSocket frames unchanged |
-| 7 extensions | 4, 6 | 5 | medium | Home Assistant toggled without restart |
+| 7 extensions | 4, 6 | 5 | medium | none (Home Assistant and availability keep `restart_required`, like z2m) |
 | 8 typed API | 3, 6 | 4 | low | none (snapshot tests) |
 | 9 crates | 5, 7, 8 | 10 | medium (packaging) | none; crate layout for `cargo install` / Docker |
 | 10 request engine | 5 | 5 | **high** (timing) | per-device ordering; sleepy devices get queued commands |
@@ -475,7 +475,8 @@ Rust-only settings such as `advanced.cache_state_save_interval` aren't in z2m's 
   * `assets/settings.schema.json` is resolved from the same assets directory as the frontend,
     not the working directory.
 
-Live Home Assistant toggling needs the extension host and is in step 7.
+Live Home Assistant toggling was dropped in step 7: zigbee2mqtt 2.14.3 marks
+`homeassistant.*` `requiresRestart` too.
 
 **Tests:**
 
@@ -731,8 +732,7 @@ the WebSocket doesn't parse payloads.
 
 ### Step 7: extensions
 
-**Status: 7.1 to 7.4 done, 7.5 moved** (branch `feature/modularity`); switching Home
-Assistant to the extension host to do. Decided: Home
+**Status: done** (branch `feature/modularity`). Decided: Home
 Assistant and availability keep `restart_required` like zigbee2mqtt 2.14.3, whose schema marks
 `homeassistant.*` and `availability.*` `requiresRestart` (no live toggle; the "done when" below
 drops it); OTA becomes a task owning its sessions, which bridge requests reach through a handle
@@ -789,6 +789,20 @@ drops it); OTA becomes a task owning its sessions, which bridge requests reach t
 * **7.5, the move:** `services/homeassistant/` is `z2m/homeassistant/` unchanged (its fixture
   and `lookup.json` with it); `services/` is gone, and so is `crate::services` from the core's
   layering test. The `ha-discovery` skill names the new paths.
+* **7.5, the switch:**
+  * `HomeAssistant::new(bus, options, network)` checks the settings and subscribes the bus
+    (Home Assistant's status topic, the retained configs) when created, so nothing is missed
+    before its task runs. The runtime spawns it with `Extensions::spawn` like the others; it
+    no longer keeps an `Arc<HomeAssistant>`.
+  * Its task (`Discovery`) owns what was behind two mutexes: what is discovered of each entity
+    and `groupMemberLookup`. One `select!` takes the events, the bus's external messages and
+    the delayed work: the end of the startup read-back, a scene change's and a rename's
+    rediscovery come back as a `Later` over a bounded channel after their sleep. Republishing
+    the states when Home Assistant comes online needs none of that state and stays a task of
+    its own.
+  * The tests that called into the extension now go through the bus (`receive_external`), and
+    the check that a removed group is forgotten became behavioural: the same group created
+    again is discovered again.
 * **7.3** needs nothing more: step 5 put group sync in `app/groups/sync.rs`, and polls run on
   the core's timers (`Zigbee::start_polls`), which herdsman-converters' `onEvent` maps to.
 

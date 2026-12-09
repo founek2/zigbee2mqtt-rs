@@ -1,12 +1,11 @@
 //! Publishing (and clearing) discovery configs, renames.
 
 use std::collections::HashSet;
-use std::sync::Arc;
 
 use serde_json::{Map, Value as Json, json};
 
 use super::discovery::{self, Config};
-use super::{Entity, HomeAssistant, hash};
+use super::{Discovery, Entity, Later, hash};
 use crate::config::LastSeen;
 use crate::database::{SceneInfo, scene_list};
 use crate::types::Ieee;
@@ -15,8 +14,8 @@ use super::mqtt::parse_discovery_topic;
 use crate::devices::{Fields, PayloadExt};
 use crate::js;
 
-impl HomeAssistant {
-    pub(super) fn on_renamed(self: &Arc<Self>, entity: &Entity, homeassistant_rename: bool) {
+impl Discovery {
+    pub(super) fn on_renamed(&mut self, entity: &Entity, homeassistant_rename: bool) {
         tracing::debug!(
             "Refreshing Home Assistant discovery topic for '{}'",
             self.name(entity)
@@ -28,7 +27,7 @@ impl HomeAssistant {
         // clear first so Home Assistant uses the new friendly name, and give it time to delete
         // the old entities (otherwise it creates `_2` ones); no discovery meanwhile
         let topics: Vec<String> = {
-            let mut all = self.lock();
+            let all = &mut self.discovered;
             let d = all.entry(*entity).or_default();
             d.renaming = true;
             d.messages.drain().map(|(t, _)| t).collect()
@@ -36,23 +35,16 @@ impl HomeAssistant {
         for topic in &topics {
             self.clear(topic);
         }
-        let (this, entity) = (self.clone(), *entity);
-        self.cx.spawn(async move {
-            tokio::time::sleep(this.options.timings.clear_wait).await;
-            if let Some(d) = this.lock().get_mut(&entity) {
-                d.renaming = false;
-            }
-            this.rediscover_renamed(&entity);
-        });
+        self.after(self.options.timings.clear_wait, Later::Renamed(*entity));
     }
 
-    pub(super) fn rediscover_renamed(&self, entity: &Entity) {
+    pub(super) fn rediscover_renamed(&mut self, entity: &Entity) {
         self.discover(entity, true);
         let Entity::Device(ieee) = *entity else {
             return;
         };
         let triggers: Vec<String> = self
-            .lock()
+            .discovered
             .get(entity)
             .map(|d| d.triggers.iter().cloned().collect())
             .unwrap_or_default();
@@ -203,7 +195,7 @@ impl HomeAssistant {
 
     /// `discover`: publishes the entity's configs (`publish`) or only records them, and clears
     /// configs it no longer has.
-    pub(super) fn discover(&self, entity: &Entity, publish: bool) {
+    pub(super) fn discover(&mut self, entity: &Entity, publish: bool) {
         let options = self.entity_options(entity);
         if let Entity::Device(ieee) = *entity {
             let Some(dev) = self.cx.device(ieee) else {
@@ -226,7 +218,7 @@ impl HomeAssistant {
                 return;
             }
         }
-        if *entity != Entity::Bridge && self.lock().get(entity).is_some_and(|d| d.renaming) {
+        if *entity != Entity::Bridge && self.discovered.get(entity).is_some_and(|d| d.renaming) {
             return;
         }
         let Some(device_payload) = self.device_payload(entity, &options) else {
@@ -248,8 +240,7 @@ impl HomeAssistant {
         let mut to_publish = vec![];
         let mut to_clear = vec![];
         {
-            let mut all = self.lock();
-            let d = all.entry(*entity).or_default();
+            let d = self.discovered.entry(*entity).or_default();
             d.discovered = true;
             let new: HashSet<&str> = payloads.iter().map(|(t, _)| t.as_str()).collect();
             let stale: Vec<String> = d
@@ -293,18 +284,18 @@ impl HomeAssistant {
     /// zigbee2mqtt, the last entity of a component on an endpoint wins (e.g. a config switch
     /// after the `state` switch).
     fn group_member_ids(
-        &self,
+        &mut self,
         entity: &Entity,
         options: &Map<String, Json>,
         config: &Config,
     ) -> Option<Vec<String>> {
         let unique_id = unique_id(options, config, &self.options.base_topic);
-        let mut lookup = self.group_members.lock();
         match entity {
             Entity::Device(ieee) => {
                 let endpoint = config.endpoint.as_ref()?;
                 let ep = self.endpoint_id(*ieee, endpoint.as_deref())?;
-                lookup.insert(format!("{ieee}_{ep}_{}", config.kind), unique_id);
+                let key = format!("{ieee}_{ep}_{}", config.kind);
+                self.group_members.insert(key, unique_id);
                 None
             }
             Entity::Group(id) => {
@@ -315,7 +306,7 @@ impl HomeAssistant {
                     .filter_map(|m| {
                         let key =
                             format!("{}_{}_{}", m.device_ieee_addr, m.endpoint_id, config.kind);
-                        lookup.get(&key).cloned()
+                        self.group_members.get(&key).cloned()
                     })
                     .collect();
                 (!members.is_empty()).then_some(members)
@@ -325,9 +316,9 @@ impl HomeAssistant {
     }
 
     /// Clears all configs of an entity.
-    fn clear_discovered(&self, entity: &Entity) {
+    fn clear_discovered(&mut self, entity: &Entity) {
         let topics: Vec<String> = self
-            .lock()
+            .discovered
             .get_mut(entity)
             .map(|d| d.messages.drain().map(|(t, _)| t).collect())
             .unwrap_or_default();

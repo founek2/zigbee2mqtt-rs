@@ -28,19 +28,18 @@ mod state;
 
 pub use state::adjust_message;
 
-use parking_lot::{Mutex, MutexGuard};
 use std::collections::hash_map::DefaultHasher;
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 use std::time::Duration;
 
-use tokio::sync::broadcast;
+use tokio::sync::{broadcast, mpsc};
 
 use crate::adapter::NetworkInfo;
 use crate::app::ExtensionCx;
-use crate::app::{AppEvent, Event, Events};
-use crate::bus::Bus;
+use crate::app::{AppEvent, Event, Events, Extension};
+use crate::bus::{Bus, ExternalMessage};
 use crate::config::LastSeen;
 use crate::config::{HomeAssistantSettings, Settings};
 use crate::core::{Changed, CoreEvent, InterviewStatus};
@@ -124,14 +123,86 @@ impl Options {
     }
 }
 
+/// zigbee2mqtt's Home Assistant extension, before it runs ([`Discovery`] then).
 pub struct HomeAssistant {
+    bus: Arc<Bus>,
+    options: Options,
+    bridge: BridgeEntity,
+    /// Subscribed when created: the retained configs are read back from the start
+    mqtt: broadcast::Receiver<ExternalMessage>,
+}
+
+impl HomeAssistant {
+    /// The extension, subscribed to Home Assistant's status and the retained discovery
+    /// configs; `None` (with an error logged) when the settings do not allow it.
+    pub fn new(bus: Arc<Bus>, options: Options, network: &NetworkInfo) -> Option<Self> {
+        if options.homeassistant.discovery_topic == options.base_topic {
+            tracing::error!(
+                "'homeassistant.discovery_topic' cannot not be equal to the 'mqtt.base_topic' (got '{}'), Home Assistant integration disabled",
+                options.base_topic
+            );
+            return None;
+        }
+        let mqtt = bus.external_messages();
+        bus.subscribe_external(&options.homeassistant.status_topic);
+        bus.subscribe_external(&discovery_filter(&options));
+        Some(Self {
+            bus,
+            options,
+            bridge: BridgeEntity {
+                ieee: network.ieee,
+                coordinator_type: network.coordinator_type.to_string(),
+                firmware: network.firmware.clone(),
+            },
+            mqtt,
+        })
+    }
+}
+
+/// The retained discovery configs, read back for [`Timings::discover_wait`] at startup.
+fn discovery_filter(options: &Options) -> String {
+    format!("{}/#", options.homeassistant.discovery_topic)
+}
+
+impl Extension for HomeAssistant {
+    const NAME: &'static str = "homeassistant";
+
+    async fn run(self, cx: ExtensionCx, events: Events) {
+        let (later, delayed) = mpsc::channel(16);
+        let mut discovery = Discovery {
+            cx,
+            bus: self.bus,
+            options: self.options,
+            bridge: self.bridge,
+            discovered: HashMap::new(),
+            group_members: HashMap::new(),
+            later,
+        };
+        discovery.start();
+        discovery.run(events, self.mqtt, delayed).await;
+    }
+}
+
+/// Work that waits for a delay, done by the task afterwards.
+enum Later {
+    /// The retained configs are read back: discover everything
+    DiscoverAll,
+    /// The scene configs of an entity were cleared: discover it again
+    Rediscover(Entity),
+    /// The configs of a renamed entity were cleared: discover it under its new name
+    Renamed(Entity),
+}
+
+/// The running extension: one task owning what is discovered.
+struct Discovery {
     cx: ExtensionCx,
     bus: Arc<Bus>,
     options: Options,
     bridge: BridgeEntity,
-    discovered: Mutex<HashMap<Entity, Discovered>>,
+    discovered: HashMap<Entity, Discovered>,
     /// `groupMemberLookup`: `<ieee>_<endpoint>_<component>` -> unique_id of the device entity
-    group_members: Mutex<HashMap<String, String>>,
+    group_members: HashMap<String, String>,
+    later: mpsc::Sender<Later>,
 }
 
 fn hash(s: &str) -> u64 {
@@ -140,43 +211,10 @@ fn hash(s: &str) -> u64 {
     h.finish()
 }
 
-impl HomeAssistant {
-    /// Starts the service; `None` (with an error logged) when the settings do not allow it.
-    pub fn spawn(
-        cx: ExtensionCx,
-        bus: Arc<Bus>,
-        options: Options,
-        network: &NetworkInfo,
-        events: Events,
-    ) -> Option<Arc<Self>> {
-        if options.homeassistant.discovery_topic == options.base_topic {
-            tracing::error!(
-                "'homeassistant.discovery_topic' cannot not be equal to the 'mqtt.base_topic' (got '{}'), Home Assistant integration disabled",
-                options.base_topic
-            );
-            return None;
-        }
-        let this = Arc::new(Self {
-            cx,
-            bus,
-            options,
-            bridge: BridgeEntity {
-                ieee: network.ieee,
-                coordinator_type: network.coordinator_type.to_string(),
-                firmware: network.firmware.clone(),
-            },
-            discovered: Mutex::default(),
-            group_members: Mutex::default(),
-        });
-        this.clone().start(events);
-        Some(this)
-    }
-
-    fn start(self: Arc<Self>, mut events: Events) {
-        let ha = &self.options.homeassistant;
-        let mut mqtt = self.bus.external_messages();
-        self.bus.subscribe_external(&ha.status_topic);
-        // learn what is already discovered without publishing, then read the retained configs
+impl Discovery {
+    /// Learns what is already discovered without publishing; everything is discovered once
+    /// the retained configs are read back.
+    fn start(&mut self) {
         self.discover(&Entity::Bridge, false);
         // devices before groups: group configs list the members' entities
         for ieee in self.device_ids() {
@@ -189,54 +227,71 @@ impl HomeAssistant {
             "Discovering entities to Home Assistant in {}s",
             self.options.timings.discover_wait.as_secs()
         );
-        let filter = format!("{}/#", ha.discovery_topic);
-        self.bus.subscribe_external(&filter);
+        self.after(self.options.timings.discover_wait, Later::DiscoverAll);
+    }
 
-        let this = self.clone();
-        self.cx.spawn(async move {
-            loop {
-                match mqtt.recv().await {
-                    Ok(m) => this.on_mqtt_message(&m.topic, &m.payload),
+    async fn run(
+        mut self,
+        mut events: Events,
+        mut mqtt: broadcast::Receiver<ExternalMessage>,
+        mut delayed: mpsc::Receiver<Later>,
+    ) {
+        loop {
+            tokio::select! {
+                event = events.recv() => match event {
+                    Some(event) => self.on_event(event),
+                    None => return,
+                },
+                message = mqtt.recv() => match message {
+                    Ok(m) => self.on_mqtt_message(&m.topic, &m.payload),
                     Err(broadcast::error::RecvError::Lagged(n)) => {
                         tracing::warn!("Home Assistant: {n} MQTT messages dropped");
                     }
-                    Err(broadcast::error::RecvError::Closed) => break,
+                    Err(broadcast::error::RecvError::Closed) => return,
+                },
+                Some(later) = delayed.recv() => self.on_later(later),
+            }
+        }
+    }
+
+    /// `later` after `delay`.
+    fn after(&self, delay: Duration, later: Later) {
+        let tx = self.later.clone();
+        self.cx.after(delay.as_secs_f64() * 1000.0, async move {
+            let _ = tx.send(later).await;
+        });
+    }
+
+    fn on_later(&mut self, later: Later) {
+        match later {
+            Later::DiscoverAll => {
+                self.bus
+                    .unsubscribe_external(&discovery_filter(&self.options));
+                tracing::debug!("Discovering entities to Home Assistant");
+                self.discover(&Entity::Bridge, true);
+                for ieee in self.device_ids() {
+                    self.discover(&Entity::Device(ieee), true);
                 }
+                self.discover_groups();
             }
-        });
-        let this = self.clone();
-        self.cx.spawn(async move {
-            while let Some(event) = events.recv().await {
-                this.on_event(event);
+            Later::Rediscover(entity) => self.discover(&entity, true),
+            Later::Renamed(entity) => {
+                if let Some(d) = self.discovered.get_mut(&entity) {
+                    d.renaming = false;
+                }
+                self.rediscover_renamed(&entity);
             }
-        });
-        let this = self.clone();
-        self.cx.spawn(async move {
-            tokio::time::sleep(this.options.timings.discover_wait).await;
-            this.bus.unsubscribe_external(&filter);
-            tracing::debug!("Discovering entities to Home Assistant");
-            this.discover(&Entity::Bridge, true);
-            for ieee in this.device_ids() {
-                this.discover(&Entity::Device(ieee), true);
-            }
-            for id in this.group_ids() {
-                this.discover(&Entity::Group(id), true);
-            }
-        });
+        }
     }
 
-    fn lock(&self) -> MutexGuard<'_, HashMap<Entity, Discovered>> {
-        self.discovered.lock()
-    }
-
-    fn on_event(self: &Arc<Self>, event: Event) {
+    fn on_event(&mut self, event: Event) {
         match event {
             Event::App(AppEvent::DeviceRemoved {
                 ieee,
                 friendly_name,
             }) => {
                 tracing::debug!("Clearing Home Assistant discovery for '{friendly_name}'");
-                if let Some(d) = self.lock().remove(&Entity::Device(ieee)) {
+                if let Some(d) = self.discovered.remove(&Entity::Device(ieee)) {
                     for topic in d.messages.keys() {
                         self.clear(topic);
                     }
@@ -249,7 +304,7 @@ impl HomeAssistant {
             }) => self.on_renamed(&Entity::Device(ieee), homeassistant_rename),
             Event::App(AppEvent::GroupRemoved { id, friendly_name }) => {
                 tracing::debug!("Clearing Home Assistant discovery for '{friendly_name}'");
-                if let Some(d) = self.lock().remove(&Entity::Group(id)) {
+                if let Some(d) = self.discovered.remove(&Entity::Group(id)) {
                     for topic in d.messages.keys() {
                         self.clear(topic);
                     }
@@ -277,11 +332,11 @@ impl HomeAssistant {
                 status: InterviewStatus::Successful,
             }) => {
                 let entity = Entity::Device(ieee);
-                let discovered = self.lock().get(&entity).is_some_and(|d| d.discovered);
+                let discovered = self.discovered.get(&entity).is_some_and(|d| d.discovered);
                 if !discovered {
                     self.discover(&entity, true);
                     // the groups it is a member of may get entities now
-                    let now = self.lock().get(&entity).is_some_and(|d| d.discovered);
+                    let now = self.discovered.get(&entity).is_some_and(|d| d.discovered);
                     if now {
                         self.discover_groups();
                     }
@@ -300,14 +355,13 @@ impl HomeAssistant {
 
     /// `onScenesChanged`: the scene configs are cleared, and once Home Assistant deleted the
     /// entities (otherwise it creates `_2` ones), the entity is discovered with its scenes.
-    fn on_scenes_changed(self: &Arc<Self>, entity: Entity) {
+    fn on_scenes_changed(&mut self, entity: Entity) {
         tracing::debug!(
             "Clearing Home Assistant scene discovery for '{}'",
             self.name(&entity)
         );
         let topics: Vec<String> = {
-            let mut all = self.lock();
-            let Some(d) = all.get_mut(&entity) else {
+            let Some(d) = self.discovered.get_mut(&entity) else {
                 return;
             };
             let topics: Vec<String> = d
@@ -324,14 +378,10 @@ impl HomeAssistant {
         for topic in &topics {
             self.clear(topic);
         }
-        let this = self.clone();
-        self.cx.spawn(async move {
-            tokio::time::sleep(this.options.timings.clear_wait).await;
-            this.discover(&entity, true);
-        });
+        self.after(self.options.timings.clear_wait, Later::Rediscover(entity));
     }
 
-    fn discover_groups(&self) {
+    fn discover_groups(&mut self) {
         for id in self.group_ids() {
             self.discover(&Entity::Group(id), true);
         }

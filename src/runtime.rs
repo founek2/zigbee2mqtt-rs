@@ -153,7 +153,6 @@ struct Built {
     bridge: Arc<Bridge>,
     bridge_events: Events,
     extensions: Extensions,
-    homeassistant: Option<Arc<HomeAssistant>>,
     adapter_events: Option<mpsc::Receiver<adapter::AdapterEvent>>,
     mqtt: Option<mqtt::Mqtt>,
     frontend: FrontendSettings,
@@ -192,7 +191,6 @@ struct Running {
     bridge: Arc<Bridge>,
     extensions: Extensions,
     tasks: Components,
-    _homeassistant: Option<Arc<HomeAssistant>>,
 }
 
 impl Built {
@@ -244,19 +242,20 @@ impl Built {
         let (ota_extension, ota) = Ota::new(&options.data);
         extensions.spawn(ota_extension);
         extensions.spawn(Availability);
-        let homeassistant = match homeassistant {
+        match homeassistant {
             Some(_) if !settings.mqtt.enabled => {
                 tracing::warn!(
                     "Home Assistant integration needs MQTT (mqtt.enabled: false), disabled"
                 );
-                None
             }
             Some(options) => {
-                let (cx, events) = extensions.context("homeassistant");
-                HomeAssistant::spawn(cx, bus.clone(), options, app.zigbee().network(), events)
+                let network = app.zigbee().network();
+                if let Some(ha) = HomeAssistant::new(bus.clone(), options, network) {
+                    extensions.spawn(ha);
+                }
             }
-            None => None,
-        };
+            None => {}
+        }
         let mut frontend = settings.frontend.clone();
         let schema = load_assets(&options.assets, &mut frontend).await;
         let bridge = Bridge::new(app.clone(), bus.clone(), ota, schema, tasks.bridge.clone());
@@ -267,7 +266,6 @@ impl Built {
             bridge,
             bridge_events,
             extensions,
-            homeassistant,
             adapter_events: network.events,
             mqtt,
             frontend,
@@ -284,7 +282,6 @@ impl Built {
             bridge,
             bridge_events,
             extensions,
-            homeassistant,
             adapter_events,
             mqtt,
             frontend,
@@ -341,7 +338,6 @@ impl Built {
             bridge,
             extensions,
             tasks,
-            _homeassistant: homeassistant,
         }
     }
 }

@@ -2,13 +2,13 @@
 
 use serde_json::{Map, Value as Json, json};
 
-use super::{Entity, HomeAssistant};
+use super::{Discovery, Entity};
 use crate::app::GroupInfo;
 use crate::devices::PayloadExt;
 use crate::js;
 use crate::types::Ieee;
 
-impl HomeAssistant {
+impl Discovery {
     pub(super) fn device_ids(&self) -> Vec<Ieee> {
         self.cx
             .devices()

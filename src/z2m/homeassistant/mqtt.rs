@@ -1,37 +1,34 @@
 //! Messages from MQTT: Home Assistant status and the retained discovery configs.
 
-use std::sync::Arc;
-
 use serde_json::{Map, Value as Json, json};
 
-use super::{Entity, HomeAssistant, hash};
+use super::{Discovery, Entity, hash};
 use crate::devices::Fields;
 use crate::js;
 use crate::types::Ieee;
 
-impl HomeAssistant {
+impl Discovery {
     /// `onMQTTMessage`: retained discovery configs (at startup) and Home Assistant's status.
-    pub(super) fn on_mqtt_message(self: &Arc<Self>, topic: &str, payload: &str) {
+    pub(super) fn on_mqtt_message(&mut self, topic: &str, payload: &str) {
         let ha = &self.options.homeassistant;
         if topic == ha.status_topic {
             if payload.eq_ignore_ascii_case("online") {
-                let this = self.clone();
+                // no state of the extension: a task of its own
+                let (cx, bus) = (self.cx.clone(), self.bus.clone());
+                let delay = self.options.timings.online_republish_delay;
+                let (devices, groups) = (self.device_ids(), self.group_ids());
                 self.cx.spawn(async move {
-                    tokio::time::sleep(this.options.timings.online_republish_delay).await;
-                    this.bus.publish_qos(
-                        "bridge/state",
-                        json!({"state": "online"}).to_string(),
-                        true,
-                        1,
-                    );
-                    for ieee in this.device_ids() {
-                        if !this.cx.state(ieee).is_empty() {
-                            this.cx.publish_state(ieee, Map::new());
+                    tokio::time::sleep(delay).await;
+                    let online = json!({"state": "online"}).to_string();
+                    bus.publish_qos("bridge/state", online, true, 1);
+                    for ieee in devices {
+                        if !cx.state(ieee).is_empty() {
+                            cx.publish_state(ieee, Map::new());
                         }
                     }
-                    for id in this.group_ids() {
-                        if !this.cx.group_state(id).is_empty() {
-                            this.cx.publish_group_state(id, Map::new());
+                    for id in groups {
+                        if !cx.group_state(id).is_empty() {
+                            cx.publish_group_state(id, Map::new());
                         }
                     }
                 });
@@ -98,7 +95,7 @@ impl HomeAssistant {
             let key = object_id.split_once('_').map_or("", |(k, _)| k);
             let trigger_topic = format!("{}/{}/{key}", self.options.base_topic, self.name(entity));
             if message.get_str("topic") == Some(trigger_topic.as_str()) {
-                self.lock()
+                self.discovered
                     .entry(*entity)
                     .or_default()
                     .triggers
@@ -107,7 +104,7 @@ impl HomeAssistant {
         }
         if let Some(entity) = &entity {
             let known = self
-                .lock()
+                .discovered
                 .get(entity)
                 .is_some_and(|d| d.messages.contains_key(relative));
             if !clear && !is_automation && !known {
@@ -126,7 +123,7 @@ impl HomeAssistant {
             tracing::debug!("Clearing outdated Home Assistant config '{topic}'");
             self.clear(relative);
         } else if let Some(entity) = entity {
-            self.lock()
+            self.discovered
                 .entry(entity)
                 .or_default()
                 .messages

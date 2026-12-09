@@ -4,7 +4,7 @@ use serde_json::{Map, Value as Json, json};
 
 use super::*;
 use crate::app::App;
-use crate::app::test_support::extension;
+use crate::app::test_support::spawn_extension;
 use crate::bus::Published;
 use crate::config::Config;
 use crate::database::Database;
@@ -87,13 +87,13 @@ fn setup_with_bus(name: &str, config: &str, records: &[String], bus: Bus) -> Set
 }
 
 impl Setup {
-    fn spawn(&self) -> Arc<HomeAssistant> {
+    fn spawn(&self) {
         let options = self.app.read(|v| Options {
             timings: TIMINGS,
             ..Options::from_settings(v.config.settings(), "2.14.3")
         });
-        let (cx, events) = extension(&self.app, "test");
-        HomeAssistant::spawn(cx, self.bus.clone(), options, &network(), events).expect("enabled")
+        let ha = HomeAssistant::new(self.bus.clone(), options, &network()).expect("enabled");
+        spawn_extension(&self.app, ha);
     }
 
     /// Everything published so far: (topic, payload, retain, external).
@@ -135,7 +135,7 @@ async fn devices_and_bridge_are_discovered_after_the_wait() {
         "homeassistant: true\nmqtt:\n  enabled: false\navailability: true\nadvanced:\n  last_seen: ISO_8601\ndevices:\n  '0x00158d0001234567':\n    friendly_name: Living room plug\n",
         &[record(PLUG, SP_EUC01, "LUMI")],
     );
-    let _ha = s.spawn();
+    s.spawn();
     assert!(
         s.external().is_empty(),
         "nothing is published while existing configs are read back"
@@ -251,7 +251,7 @@ async fn retained_configs_are_kept_or_cleared_at_startup() {
         &[record(PLUG, SP_EUC01, "LUMI")],
     );
     // a first run publishes everything
-    let ha = s.spawn();
+    s.spawn();
     wait().await;
     let first = s.external();
     let switch_topic = format!("homeassistant/switch/{PLUG}/switch/config");
@@ -261,14 +261,13 @@ async fn retained_configs_are_kept_or_cleared_at_startup() {
         .unwrap()
         .1
         .clone();
-    drop(ha);
 
     // second run: the broker hands back the switch config and a config of a removed entity
     let mut s2 = Setup {
         published: s.bus.subscribe(),
         ..s
     };
-    let _ha = s2.spawn();
+    s2.spawn();
     let stale = format!("homeassistant/sensor/{PLUG}/old_entity/config");
     let foreign = "homeassistant/sensor/other/thing/config";
     s2.bus.receive_external(&switch_topic, switch.clone());
@@ -307,7 +306,7 @@ async fn actions_become_device_triggers() {
         "homeassistant: true\nmqtt:\n  enabled: false\n",
         &[record(PLUG, SP_EUC01, "LUMI")],
     );
-    let _ha = s.spawn();
+    s.spawn();
     wait().await;
     s.drain();
     let action = || Map::from_iter([("action".to_string(), json!("single"))]);
@@ -349,7 +348,7 @@ async fn legacy_action_sensor_resets_the_action() {
         "homeassistant:\n  legacy_action_sensor: true\nmqtt:\n  enabled: false\n",
         &[record(PLUG, SP_EUC01, "LUMI")],
     );
-    let _ha = s.spawn();
+    s.spawn();
     wait().await;
     s.drain();
     let mut events = s.app.subscribe("test");
@@ -380,7 +379,7 @@ async fn removed_devices_are_cleared_and_excluded_devices_skipped() {
             record(other, SP_EUC01, "LUMI"),
         ],
     );
-    let _ha = s.spawn();
+    s.spawn();
     wait().await;
     let published = s.external();
     assert!(published.iter().any(|(t, _)| t.contains(PLUG)));
@@ -416,7 +415,7 @@ async fn home_assistant_coming_online_republishes_states() {
         Map::from_iter([("state".to_string(), json!("ON"))]),
     );
     let mut events = s.app.subscribe("test");
-    let _ha = s.spawn();
+    s.spawn();
     wait().await;
     s.drain();
     while events.try_recv().is_ok() {}
@@ -445,7 +444,7 @@ async fn rename_with_homeassistant_rename_clears_first() {
         "homeassistant: true\nmqtt:\n  enabled: false\n",
         &[record(PLUG, SP_EUC01, "LUMI")],
     );
-    let _ha = s.spawn();
+    s.spawn();
     wait().await;
     s.drain();
     s.app.rename_device(ieee(PLUG), "kitchen", true).unwrap();
@@ -477,7 +476,7 @@ async fn scenes_are_discovered_and_rediscovered_when_changed() {
         "homeassistant: true\nmqtt:\n  enabled: false\n",
         &[plug.to_string()],
     );
-    let _ha = s.spawn();
+    s.spawn();
     wait().await;
     let published = s.external();
     let topic = format!("homeassistant/scene/{PLUG}/scene_5/config");
@@ -531,7 +530,7 @@ fn group_setup(name: &str, extra: &str, members: &[&str]) -> Setup {
 #[tokio::test]
 async fn groups_with_members_are_discovered() {
     let mut s = group_setup("groups", "availability: true\n", &[PLUG, PLUG2]);
-    let _ha = s.spawn();
+    s.spawn();
     wait().await;
     let published = s.external();
     let switch = find(
@@ -576,7 +575,7 @@ async fn groups_with_members_are_discovered() {
 #[tokio::test]
 async fn group_members_changes_rename_and_removal() {
     let mut s = group_setup("groups-change", "", &[PLUG]);
-    let ha = s.spawn();
+    s.spawn();
     wait().await;
     let topic = format!("homeassistant/switch/{GROUP1}/switch/config");
     let switch = find(&s.external(), &topic).unwrap();
@@ -617,20 +616,28 @@ async fn group_members_changes_rename_and_removal() {
     tokio::time::sleep(Duration::from_millis(50)).await;
     let published = s.external();
     assert!(published.iter().any(|(t, p)| *t == topic && p.is_empty()));
-    assert!(!ha.lock().contains_key(&Entity::Group(1)));
+
+    // forgotten: the same group again is discovered again
+    s.app.add_group("Sockets", Some(1)).unwrap();
+    s.app.zigbee().insert_group_member(1, ieee(PLUG), 1);
+    s.app.zigbee().insert_group_member(1, ieee(PLUG2), 1);
+    s.app.zigbee().notify_devices_changed();
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    let switch = find(&s.external(), &topic).expect("discovered again");
+    assert_eq!(switch["state_topic"], "zigbee2mqtt/Sockets");
     let _ = std::fs::remove_dir_all(&s.dir);
 }
 
 #[tokio::test]
 async fn retained_group_configs_are_kept_or_cleared_at_startup() {
     let mut s = group_setup("groups-retained", "", &[PLUG]);
-    let ha = s.spawn();
+    s.spawn();
     let current = format!("homeassistant/switch/{GROUP1}/switch/config");
     let stale = format!("homeassistant/light/{GROUP1}/light/config");
     let foreign_avail =
         json!({"availability": [{"topic": "zigbee2mqtt/bridge/state"}]}).to_string();
-    ha.on_mqtt_message(&current, &foreign_avail);
-    ha.on_mqtt_message(&stale, &foreign_avail);
+    s.bus.receive_external(&current, foreign_avail.clone());
+    s.bus.receive_external(&stale, foreign_avail);
     wait().await;
     let published = s.external();
     assert!(
@@ -708,7 +715,7 @@ async fn dump_discovery_for_comparison() {
     });
     // every message of all devices has to fit
     let mut s = setup_with_bus("dump", &config, &records, Bus::with_capacity(1 << 16));
-    let _ha = s.spawn();
+    s.spawn();
     wait().await;
     let published = s.external();
     assert!(!published.is_empty());
@@ -821,7 +828,7 @@ async fn groups_match_zigbee2mqtt() {
         );
     }
     let mut s = setup_with_bus("groups-z2m", &config, &records, Bus::with_capacity(1 << 12));
-    let _ha = s.spawn();
+    s.spawn();
     wait().await;
     let ours: Map<String, Json> = s
         .external()

@@ -2,20 +2,20 @@
 
 use serde_json::{Map, Value as Json, json};
 
-use super::{Entity, HomeAssistant};
+use super::{Discovery, Entity};
 use crate::types::Ieee;
 
 use super::mqtt::parse_discovery_topic;
 use crate::devices::PayloadExt;
 use crate::js;
 
-impl HomeAssistant {
+impl Discovery {
     /// `onPublishEntityState`
-    pub(super) fn on_publish_entity_state(&self, ieee: Ieee, message: &Map<String, Json>) {
+    pub(super) fn on_publish_entity_state(&mut self, ieee: Ieee, message: &Map<String, Json>) {
         let name = self.cx.friendly_name(ieee);
         // endpoint lights / covers: republish `<attr>_<endpoint>` as `<attr>` on `<name>/<endpoint>`
         let endpoints: Vec<String> = self
-            .lock()
+            .discovered
             .get(&Entity::Device(ieee))
             .map(|d| {
                 d.messages
@@ -70,7 +70,13 @@ impl HomeAssistant {
     }
 
     /// `publishDeviceTriggerDiscover`
-    pub(super) fn publish_device_trigger(&self, ieee: Ieee, key: &str, value: &str, force: bool) {
+    pub(super) fn publish_device_trigger(
+        &mut self,
+        ieee: Ieee,
+        key: &str,
+        value: &str,
+        force: bool,
+    ) {
         let entity = Entity::Device(ieee);
         let options = self.entity_options(&entity);
         if let Some(ha) = options.get("homeassistant") {
@@ -85,7 +91,7 @@ impl HomeAssistant {
         let trigger = format!("{key}_{value}");
         if !force
             && self
-                .lock()
+                .discovered
                 .get(&entity)
                 .is_some_and(|d| d.triggers.contains(&trigger))
         {
@@ -105,7 +111,7 @@ impl HomeAssistant {
             "origin": self.origin(),
         });
         self.publish(&topic, payload.to_string());
-        self.lock()
+        self.discovered
             .entry(entity)
             .or_default()
             .triggers
