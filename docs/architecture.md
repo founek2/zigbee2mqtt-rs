@@ -140,6 +140,7 @@ or `app.zigbee()`, a response built with `json!`.
 | devices, groups (`database.db`) | `Zigbee::inner.db` | core mutex |
 | interview / configure progress, permit join, last joined device | `Zigbee::inner.session` | core mutex |
 | pending requests, sequence numbers | `Zigbee::requests` | own mutexes, atomics |
+| requests waiting for or holding a place (herdsman's adapter queue) | `Zigbee::link` (`Link`) | own mutex |
 | timers | `Zigbee::timers` | own mutex |
 | converter store (`globalStore`) | `App::inner.states`, shared with the scripts' engine | own mutex, type-erased values |
 | compiled definitions, white labels, generated definitions | `Registry` | three mutexes |
@@ -287,7 +288,9 @@ instead.
 zigbee-herdsman queues requests for sleeping end devices and sends them on their next check-in
 (`sendPolicy`, `implicitCheckin`). Here the concurrency limit is per frame for the whole adapter
 (`adapter/queue.rs`), and nothing is per device. Sleepy devices miss commands, and nothing in the
-architecture says where that feature would go.
+architecture says where that feature would go. *(Step 10.1 moved the queue into the core
+(`Link`): whole requests count against the limit and frames to one device go in order. The
+pending queue for sleepy devices is 10.4.)*
 
 **11. "Services" are zigbee2mqtt extensions split across two layers.**
 Availability publishes `<name>/availability` and HA publishes `<name>/action` and discovery topics.

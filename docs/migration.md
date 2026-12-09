@@ -1188,6 +1188,28 @@ image builds.
 
 ### Step 10: request engine
 
+**Status: 10.1 done** (branch `feature/modularity`). How it differs from the plan below:
+
+* **10.1:** the queue is `RequestQueue` (`crates/zigbee/src/request/queue.rs`), a port of
+  herdsman's `Queue`: the oldest waiting job whose key isn't running starts next, so a busy
+  device holds up no other. `Link` (`request/link.rs`) owns the adapter and the queue and is the
+  only way to it:
+  * `request` (a frame and the wait for its response in one job, keyed by the network address),
+    `send` (keyed, no response), and `multicast`, `permit_join`, `add_install_code`, `backup`
+    (no key). `set_transmit_power` stays outside the queue, as before.
+  * The adapter crate lost `Queued` and `AdapterOptions::concurrent`. `App::new` builds the `Link`
+    from `advanced.adapter_concurrent` (0 or none: `Adapter::default_concurrent`).
+    `Zigbee::adapter()` became `has_adapter()`.
+  * A dropped future (a cancelled request) gives its place away. A request registered for a
+    response is forgotten when its `Waiter` drops, so a failed send no longer leaves it
+    registered.
+  * The default response, the read response and `send_default_response` share
+    `Zigbee::send_frame` instead of three hand-built frames.
+  * The OTA simulator tests showed the ordering: the simulated ZBMINIR2 lacked SONOFF's
+    `0xfc11` cluster, so configure's read of `externalTriggerMode` timed out after 10 s and the
+    OTA answers waited behind it, as they would in herdsman. The simulated device now has the
+    attribute, as the real one does.
+
 **herdsman, for reference:**
 
 * **Adapter queue** (`utils/queue.js`): `Queue(concurrent).execute(fn, key)`.

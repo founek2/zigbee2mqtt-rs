@@ -46,14 +46,14 @@ pub use execute::{GroupMember as TargetMember, Target};
 pub use host::{ConverterContext, DeviceOptions, Host};
 pub use network_scan::Scan;
 pub use raw::{RawDestination, RawZcl};
-pub use request::ZclReply;
+pub use request::{Link, ZclReply};
 
 use host::Detached;
 use request::Requests;
 use session::Session;
 use timers::Timers;
 
-use adapter::{Adapter, COORDINATOR_ENDPOINT, NetworkInfo};
+use adapter::{COORDINATOR_ENDPOINT, NetworkInfo};
 use devices::{Definition, Registry};
 use model::database::{Change, Database, DeviceRecord, GroupMember, InterviewState};
 use model::tasks::Tasks;
@@ -73,7 +73,8 @@ pub struct View<'a> {
 }
 
 pub struct Zigbee {
-    adapter: Option<Box<dyn Adapter>>,
+    /// The coordinator behind the request queue (none in tests without an adapter)
+    link: Option<Link>,
     network: NetworkInfo,
     registry: Registry,
     inner: Mutex<Inner>,
@@ -92,7 +93,7 @@ pub struct Zigbee {
 
 impl Zigbee {
     pub fn new(
-        adapter: Option<Box<dyn Adapter>>,
+        link: Option<Link>,
         network: NetworkInfo,
         registry: Registry,
         mut db: Database,
@@ -114,7 +115,7 @@ impl Zigbee {
         // written once at startup, like zigbee2mqtt
         db.mark_dirty();
         Self {
-            adapter,
+            link,
             network,
             registry,
             inner: Mutex::new(Inner {
@@ -148,10 +149,9 @@ impl Zigbee {
         self.inner.lock()
     }
 
-    fn require_adapter(&self) -> Result<&dyn Adapter> {
-        self.adapter
-            .as_deref()
-            .ok_or_else(|| anyhow!("no coordinator adapter connected"))
+    /// The coordinator, through the request queue.
+    fn link(&self) -> Result<&Link> {
+        (self.link.as_ref()).ok_or_else(|| anyhow!("no coordinator adapter connected"))
     }
 
     /// Reports `event` to the host, which only queues it: this may be called under the lock.
@@ -206,8 +206,9 @@ impl Zigbee {
         })
     }
 
-    pub fn adapter(&self) -> Option<&dyn Adapter> {
-        self.adapter.as_deref()
+    /// Whether a coordinator is connected (else the core runs without one, in tests).
+    pub fn has_adapter(&self) -> bool {
+        self.link.is_some()
     }
 
     pub fn network(&self) -> &NetworkInfo {

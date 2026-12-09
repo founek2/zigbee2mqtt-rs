@@ -47,7 +47,7 @@ use model::tasks::Tasks;
 use model::util::now_ms;
 use protocol::types::{EntityId, Ieee};
 use state::StateCache;
-use zigbee::{ConverterContext, Host, Zigbee};
+use zigbee::{ConverterContext, Host, Link, Zigbee};
 
 struct Inner {
     config: Config,
@@ -91,8 +91,11 @@ impl App {
         data_dir: &Path,
         tasks: Tasks,
     ) -> Arc<Self> {
+        // `advanced.adapter_concurrent` requires a restart: read once
+        let concurrent = config.settings().advanced.adapter_concurrent;
+        let link = adapter.map(|adapter| Link::new(adapter, concurrent));
         let zigbee = Arc::new(Zigbee::new(
-            adapter,
+            link,
             network,
             registry,
             db,

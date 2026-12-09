@@ -355,8 +355,9 @@ device(#{
   messages, the broker's disconnect reason logged). MQTT 3.1 (`version: 3`) is not supported (rumqttc has no 3.1).
   `server_name` changes the name the certificate is verified against, not the SNI (always the host).
 * `advanced`: `cache_state`, `cache_state_persistent`, `cache_state_send_on_startup`, `elapsed`, `output` (`json`,
-  `attribute`, `attribute_and_json`), `transmit_power`, `adapter_concurrent` (limits frames handed to the coordinator,
-  herdsman limits whole requests; without it herdsman's defaults: 16, 2 on Z-Stack older than 3.x.0) are supported. `adapter_delay` is not (herdsman's EmberZNet and Z-Stack adapters
+  `attribute`, `attribute_and_json`), `transmit_power`, `adapter_concurrent` (requests running at once, as in
+  herdsman: a request keeps its place until its response, and requests to one device run one at a time, in order;
+  without it herdsman's defaults: 16, 2 on Z-Stack older than 3.x.0) are supported. `adapter_delay` is not (herdsman's EmberZNet and Z-Stack adapters
   ignore it). `log_level` and `log_debug_to_mqtt_frontend` are supported, other logging options are not
   (`log_namespaced_levels`, `log_debug_namespace_ignore`, log files, `timestamp_format`; reported only), nor are
   `serial.disable_led` and `enable_external_js`.

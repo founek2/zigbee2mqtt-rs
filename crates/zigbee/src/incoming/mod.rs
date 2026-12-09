@@ -9,7 +9,7 @@ use super::cluster_commands::parse_cluster_command;
 use super::ias::enroll_response;
 use super::request::ZclReply;
 use super::{Changed, CoreEvent, OtaFrame, Zigbee};
-use adapter::{AdapterEvent, COORDINATOR_ENDPOINT, HA_PROFILE};
+use adapter::AdapterEvent;
 use devices::MessageType;
 use devices::{Action, Definition, DeviceEvent, Payload, PayloadExt, ZclMessage};
 use model::database::{Change, DeviceRecord, InterviewState};
@@ -192,18 +192,7 @@ impl Zigbee {
                     },
                     payload: vec![h.command, 0x00],
                 };
-                if let Ok(a) = this.require_adapter() {
-                    let _ = a
-                        .send_unicast(
-                            sender,
-                            HA_PROFILE,
-                            cluster,
-                            COORDINATOR_ENDPOINT,
-                            endpoint,
-                            &f.encode(),
-                        )
-                        .await;
-                }
+                let _ = this.send_frame(sender, endpoint, cluster, &f).await;
             });
         }
 

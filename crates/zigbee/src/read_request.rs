@@ -8,7 +8,6 @@ use serde_json::{Value as Json, json};
 
 use super::Zigbee;
 use super::time_service::time_attributes;
-use adapter::{COORDINATOR_ENDPOINT, HA_PROFILE};
 use devices::TimeResponse;
 use protocol::zcl::{self, Frame, cmd, dt};
 
@@ -151,20 +150,7 @@ impl Zigbee {
         };
         let this = self.clone();
         self.tasks.spawn(async move {
-            let Ok(adapter) = this.require_adapter() else {
-                return;
-            };
-            if let Err(e) = adapter
-                .send_unicast(
-                    nwk,
-                    HA_PROFILE,
-                    cluster,
-                    COORDINATOR_ENDPOINT,
-                    endpoint,
-                    &response.encode(),
-                )
-                .await
-            {
+            if let Err(e) = this.send_frame(nwk, endpoint, cluster, &response).await {
                 tracing::error!("Read response to {nwk:#06x} failed ({e})");
             }
         });

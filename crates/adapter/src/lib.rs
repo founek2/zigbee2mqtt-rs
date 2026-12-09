@@ -13,7 +13,6 @@
 pub mod backup;
 pub mod ezsp;
 pub mod port;
-mod queue;
 pub mod znp;
 
 #[cfg(any(test, feature = "test-support"))]
@@ -150,8 +149,8 @@ pub trait Adapter: Send + Sync {
     /// Reads the network state for `coordinator_backup.json`.
     fn backup(&self) -> BoxFuture<'_, Result<CoordinatorBackup>>;
 
-    /// Frames handed to the coordinator at once without `advanced.adapter_concurrent`
-    /// (zigbee-herdsman's adapter default: 16 on EmberZNet).
+    /// Requests running at once without `advanced.adapter_concurrent` (zigbee-herdsman's
+    /// adapter queue default: 16 on EmberZNet). The core's request queue reads it.
     fn default_concurrent(&self) -> u8 {
         16
     }
@@ -211,9 +210,6 @@ pub struct SerialConfig {
 pub struct AdapterOptions {
     /// `advanced.transmit_power` (dBm), set once the network is up
     pub transmit_power: Option<i8>,
-    /// `advanced.adapter_concurrent`: frames handed to the coordinator at once (without it, or
-    /// with 0, the adapter's default, [`Adapter::default_concurrent`])
-    pub concurrent: Option<u8>,
 }
 
 /// Opens the serial port and brings the network up with the adapter `serial.adapter` names,
@@ -232,8 +228,7 @@ pub async fn start(
             Err(e) => tracing::error!("Failed to set transmit power to {dbm}: {e:#}"),
         }
     }
-    let adapter = queue::Queued::new(adapter, options.concurrent);
-    Ok((Box::new(adapter), events))
+    Ok((adapter, events))
 }
 
 async fn start_family(

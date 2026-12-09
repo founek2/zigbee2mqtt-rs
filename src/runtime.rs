@@ -293,7 +293,7 @@ impl Built {
         if need_backup {
             zigbee.write_coordinator_backup().await;
         }
-        if zigbee.adapter().is_some() {
+        if zigbee.has_adapter() {
             spawn_daily_backup(zigbee.clone(), &tasks.core);
         }
         let (inbound_tx, inbound_rx) = mpsc::channel(256);
@@ -303,7 +303,7 @@ impl Built {
             zigbee.spawn_event_loop(events);
         }
         zigbee.start_devices();
-        if zigbee.adapter().is_some() {
+        if zigbee.has_adapter() {
             let app = app.clone();
             (tasks.core).spawn(async move { app.remove_unwelcome_devices().await });
         }
@@ -475,7 +475,6 @@ async fn start_adapter(
     let advanced = &config.settings().advanced;
     let options = adapter::AdapterOptions {
         transmit_power: advanced.transmit_power,
-        concurrent: advanced.adapter_concurrent,
     };
     adapter::start(&serial, network, options, backup_file).await
 }

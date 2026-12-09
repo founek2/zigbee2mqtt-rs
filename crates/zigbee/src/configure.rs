@@ -83,7 +83,7 @@ impl Zigbee {
     /// Startup: configures the routers that are not configured yet, one every 10 seconds so
     /// the coordinator is not flooded.
     pub(super) fn configure_on_start(self: &Arc<Self>) {
-        if self.adapter.is_none() {
+        if !self.has_adapter() {
             return;
         }
         let pending: Vec<Ieee> = self

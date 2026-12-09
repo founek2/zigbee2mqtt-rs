@@ -1,5 +1,12 @@
 //! Request / response correlation: ZDO and ZCL requests are matched to their responses by
-//! (network address, [cluster,] sequence number).
+//! (network address, [cluster,] sequence number). Frames go out through the request queue
+//! ([`Link`]).
+
+mod link;
+mod queue;
+
+pub use link::Link;
+use link::Unicast;
 
 use parking_lot::Mutex;
 use std::collections::HashMap;
@@ -51,6 +58,20 @@ struct Pending<K, V, E = ()> {
     waiters: Mutex<HashMap<K, (oneshot::Sender<V>, E)>>,
 }
 
+/// A request waiting for its response; dropping it (answered, timed out or cancelled) forgets
+/// the request.
+struct Waiter<'a, K: Eq + Hash, V, E> {
+    pending: &'a Pending<K, V, E>,
+    key: K,
+    rx: oneshot::Receiver<V>,
+}
+
+impl<K: Eq + Hash, V, E> Drop for Waiter<'_, K, V, E> {
+    fn drop(&mut self) {
+        self.pending.forget(&self.key);
+    }
+}
+
 impl<K, V, E> Default for Pending<K, V, E> {
     fn default() -> Self {
         Self {
@@ -59,13 +80,19 @@ impl<K, V, E> Default for Pending<K, V, E> {
     }
 }
 
-impl<K: Eq + Hash, V, E> Pending<K, V, E> {
-    fn register(&self, key: K, expects: E) -> oneshot::Receiver<V> {
+impl<K: Eq + Hash + Clone, V, E> Pending<K, V, E> {
+    fn register(&self, key: K, expects: E) -> Waiter<'_, K, V, E> {
         let (tx, rx) = oneshot::channel();
-        self.waiters.lock().insert(key, (tx, expects));
-        rx
+        self.waiters.lock().insert(key.clone(), (tx, expects));
+        Waiter {
+            pending: self,
+            key,
+            rx,
+        }
     }
+}
 
+impl<K: Eq + Hash, V, E> Pending<K, V, E> {
     fn forget(&self, key: &K) {
         self.waiters.lock().remove(key);
     }
@@ -123,17 +150,14 @@ impl Requests {
         self.zdo_seq.fetch_add(1, Ordering::Relaxed)
     }
 
-    /// The response of the request `key` registered in `pending`, or a timeout.
+    /// The response `waiter` waits for, or a timeout (counted from the first poll: after the
+    /// request was sent).
     async fn wait<K: Eq + Hash, V, E>(
         &self,
-        pending: &Pending<K, V, E>,
-        key: K,
-        rx: oneshot::Receiver<V>,
+        mut waiter: Waiter<'_, K, V, E>,
         what: &str,
     ) -> Result<V> {
-        let result = tokio::time::timeout(self.timeout, rx).await;
-        pending.forget(&key);
-        match result {
+        match tokio::time::timeout(self.timeout, &mut waiter.rx).await {
             Ok(Ok(r)) => Ok(r),
             Ok(Err(_)) => bail!("{what}: request cancelled"),
             Err(_) => bail!("{what}: timeout after {}s", self.timeout.as_secs()),
@@ -283,12 +307,19 @@ impl Zigbee {
             cluster: cluster | 0x8000,
             seq,
         };
-        let rx = self.requests.zdo.register(key.clone(), ());
-        self.require_adapter()?
-            .send_unicast(nwk, zdo::PROFILE, cluster, 0, 0, &build(seq))
-            .await?;
+        let link = self.link()?;
+        let payload = build(seq);
+        let frame = Unicast {
+            nwk,
+            profile: zdo::PROFILE,
+            cluster,
+            src_endpoint: 0,
+            dst_endpoint: 0,
+            payload: &payload,
+        };
+        let waiter = self.requests.zdo.register(key, ());
         let what = format!("ZDO {cluster:#06x} to {nwk:#06x}");
-        self.requests.wait(&self.requests.zdo, key, rx, &what).await
+        link.request(frame, self.requests.wait(waiter, &what)).await
     }
 
     /// The frame of a request, with a new sequence number unless it answers one.
@@ -340,30 +371,31 @@ impl Zigbee {
             src_endpoint,
             ..
         } = req;
+        let link = self.link()?;
+        let payload = frame.encode();
+        let unicast = Unicast {
+            nwk,
+            profile,
+            cluster,
+            src_endpoint,
+            dst_endpoint: endpoint,
+            payload: &payload,
+        };
+        if !wait {
+            link.send(unicast).await?;
+            return Ok(None);
+        }
         let key = ZclKey {
             nwk,
             seq: frame.header.seq,
         };
-        let rx = wait.then(|| {
-            self.requests
-                .zcl
-                .register(key.clone(), response.map(|c| (cluster, c)))
-        });
-        self.require_adapter()?
-            .send_unicast(
-                nwk,
-                profile,
-                cluster,
-                src_endpoint,
-                endpoint,
-                &frame.encode(),
-            )
-            .await?;
-        let Some(rx) = rx else { return Ok(None) };
-        let what = format!("ZCL {} to {nwk:#06x}", zcl::cluster_name(cluster));
-        let reply = self
+        let waiter = self
             .requests
-            .wait(&self.requests.zcl, key, rx, &what)
+            .zcl
+            .register(key, response.map(|c| (cluster, c)));
+        let what = format!("ZCL {} to {nwk:#06x}", zcl::cluster_name(cluster));
+        let reply = link
+            .request(unicast, self.requests.wait(waiter, &what))
             .await?;
         Ok(Some(reply))
     }
@@ -371,8 +403,8 @@ impl Zigbee {
     /// Sends a request to the group `group` (destination endpoint 0xff, no response).
     pub(super) async fn zcl_multicast(&self, group: u16, req: &ZclRequest) -> Result<()> {
         let frame = self.zcl_frame(req);
-        self.require_adapter()?
-            .send_multicast(
+        self.link()?
+            .multicast(
                 group,
                 req.profile,
                 req.cluster,
@@ -420,19 +452,30 @@ impl Zigbee {
             },
             payload: vec![command, 0x00],
         };
-        let adapter = self.require_adapter()?;
-        let frame = f.encode();
-        adapter
-            .send_unicast(
-                nwk,
-                HA_PROFILE,
-                cluster,
-                COORDINATOR_ENDPOINT,
-                endpoint,
-                &frame,
-            )
-            .await?;
+        self.send_frame(nwk, endpoint, cluster, &f).await?;
         Ok(())
+    }
+
+    /// Sends a ready-made frame (an answer to the device: default or read response) from the
+    /// coordinator endpoint, after the requests to the device that came before.
+    pub(super) async fn send_frame(
+        &self,
+        nwk: u16,
+        endpoint: u8,
+        cluster: u16,
+        frame: &Frame,
+    ) -> Result<()> {
+        let payload = frame.encode();
+        self.link()?
+            .send(Unicast {
+                nwk,
+                profile: HA_PROFILE,
+                cluster,
+                src_endpoint: COORDINATOR_ENDPOINT,
+                dst_endpoint: endpoint,
+                payload: &payload,
+            })
+            .await
     }
 }
 

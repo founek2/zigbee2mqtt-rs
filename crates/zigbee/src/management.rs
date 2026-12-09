@@ -17,7 +17,7 @@ impl Zigbee {
     /// (unless its port is gone), then the core's tasks are cancelled. The application writes
     /// the database afterwards (herdsman's `backup` saves it).
     pub async fn stop(self: &Arc<Self>, adapter_alive: bool) {
-        if adapter_alive && self.adapter.is_some() {
+        if adapter_alive && self.has_adapter() {
             if let Err(e) = self.permit_join(0, None).await {
                 tracing::error!("Failed to disable join on stop: {e}");
             }
@@ -49,10 +49,10 @@ impl Zigbee {
         } else {
             tracing::info!("Zigbee: disabling joining new devices.");
         }
-        let adapter = self.require_adapter()?;
+        let link = self.link()?;
         match router {
             Some((nwk, _)) => {
-                adapter.permit_join(secs, JoinScope::Router).await?;
+                link.permit_join(secs, JoinScope::Router).await?;
                 let rsp = self
                     .zdo_request(nwk, zdo::cluster::MGMT_PERMIT_JOIN_REQ, |s| {
                         zdo::mgmt_permit_join_req(s, secs)
@@ -60,7 +60,7 @@ impl Zigbee {
                     .await?;
                 zdo::parse_status_rsp(&rsp).context("permit join")?;
             }
-            None => adapter.permit_join(secs, JoinScope::Network).await?,
+            None => link.permit_join(secs, JoinScope::Network).await?,
         }
         let end = (secs > 0).then(|| now_ms() + i64::from(secs) * 1000);
         self.lock().session.permit_join_until(end);
@@ -71,8 +71,8 @@ impl Zigbee {
                 tokio::time::sleep(Duration::from_secs(secs.into())).await;
                 let expired = this.lock().session.expire_permit_join(now_ms());
                 if expired {
-                    if let Ok(a) = this.require_adapter() {
-                        let _ = a.permit_join(0, JoinScope::Network).await;
+                    if let Ok(link) = this.link() {
+                        let _ = link.permit_join(0, JoinScope::Network).await;
                     }
                     this.changed(Changed::Info);
                 }
@@ -94,10 +94,10 @@ impl Zigbee {
             );
         }
         tracing::info!("Adding install code for {ieee}.");
-        let adapter = self.require_adapter()?;
-        adapter.add_install_code(ieee, adjusted_key, false).await?;
+        let link = self.link()?;
+        link.add_install_code(ieee, adjusted_key, false).await?;
         if adjusted == Some(install_code::Adjusted::MissingCrc) {
-            adapter.add_install_code(ieee, key, true).await?;
+            link.add_install_code(ieee, key, true).await?;
         }
         Ok(())
     }

@@ -32,7 +32,7 @@ async fn responses_are_matched_by_address_and_sequence() {
         nwk: 0x1234,
         seq: 7,
     };
-    let rx = r.zcl.register(key.clone(), None);
+    let waiter = r.zcl.register(key, None);
     assert!(
         !r.resolve_zcl(&reply(0x1234, 6, &read_rsp(8))),
         "other sequence number"
@@ -42,7 +42,7 @@ async fn responses_are_matched_by_address_and_sequence() {
         "other device"
     );
     assert!(r.resolve_zcl(&reply(0x1234, 6, &read_rsp(7))));
-    assert!(matches!(r.wait(&r.zcl, key, rx, "read").await, Ok(f) if f.frame.header.seq == 7));
+    assert!(matches!(r.wait(waiter, "read").await, Ok(f) if f.frame.header.seq == 7));
     assert!(r.zcl.is_empty());
 
     let key = ZdoKey {
@@ -50,13 +50,13 @@ async fn responses_are_matched_by_address_and_sequence() {
         cluster: 0x8005,
         seq: 3,
     };
-    let rx = r.zdo.register(key.clone(), ());
+    let waiter = r.zdo.register(key, ());
     assert!(
         !r.resolve_zdo(0x1234, 0x0005, vec![3, 0]),
         "request cluster, not a response"
     );
     assert!(r.resolve_zdo(0x1234, 0x8005, vec![3, 0]));
-    assert!(matches!(r.wait(&r.zdo, key, rx, "active ep").await, Ok(d) if d == [3, 0]));
+    assert!(matches!(r.wait(waiter, "active ep").await, Ok(d) if d == [3, 0]));
     assert!(r.zdo.is_empty());
 }
 
@@ -64,11 +64,8 @@ async fn responses_are_matched_by_address_and_sequence() {
 async fn unanswered_requests_time_out_and_are_forgotten() {
     let r = Requests::with_timeout(Duration::from_millis(10));
     let key = ZclKey { nwk: 1, seq: 1 };
-    let rx = r.zcl.register(key.clone(), None);
-    let e = r
-        .wait(&r.zcl, key, rx, "ZCL genBasic to 0x0001")
-        .await
-        .unwrap_err();
+    let waiter = r.zcl.register(key, None);
+    let e = r.wait(waiter, "ZCL genBasic to 0x0001").await.unwrap_err();
     assert!(e.to_string().contains("timeout"), "{e}");
     assert!(r.zcl.is_empty());
     assert!(
@@ -89,8 +86,18 @@ async fn cluster_specific_responses_only_when_expected() {
         !r.resolve_zcl(&reply(1, 0x0004, &add_rsp)),
         "not waited for"
     );
-    let rx = r.zcl.register(key.clone(), Some((0x0004, 0x00)));
+    let waiter = r.zcl.register(key, Some((0x0004, 0x00)));
     assert!(!r.resolve_zcl(&reply(1, 0x0006, &add_rsp)), "other cluster");
     assert!(r.resolve_zcl(&reply(1, 0x0004, &add_rsp)));
-    assert!(r.wait(&r.zcl, key, rx, "add").await.is_ok());
+    assert!(r.wait(waiter, "add").await.is_ok());
+}
+
+/// A request dropped before its response (cancelled, or its send failed) is forgotten: a late
+/// response finds no one waiting.
+#[tokio::test]
+async fn a_dropped_request_is_forgotten() {
+    let r = Requests::default();
+    drop(r.zcl.register(ZclKey { nwk: 1, seq: 4 }, None));
+    assert!(r.zcl.is_empty());
+    assert!(!r.resolve_zcl(&reply(1, 6, &read_rsp(4))));
 }

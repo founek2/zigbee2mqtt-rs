@@ -28,6 +28,11 @@ fn zbminir2(ieee: u64) -> SimDevice {
     let basic = d.endpoints[0].servers.get_mut(&0x0000).unwrap();
     basic.insert(0x0004, Value::string("SONOFF"));
     basic.insert(0x0005, Value::string("ZBMINIR2"));
+    // customClusterEwelink: configure reads externalTriggerMode (a real device answers it;
+    // the simulator answers nothing for a cluster it lacks when no default response is asked)
+    d.endpoints[0]
+        .servers
+        .insert(0xfc11, [(0x0016, Value::u8(0))].into_iter().collect());
     d.firmware = Some(SimFirmware {
         image_type: 8199,
         file_version: 0x1000,

@@ -18,11 +18,11 @@ impl Zigbee {
 
     /// Writes the coordinator backup (when a coordinator is connected); errors are logged.
     pub async fn write_coordinator_backup(&self) {
-        let Some(adapter) = self.adapter() else {
+        let Ok(link) = self.link() else {
             return;
         };
         let path = self.backup_file();
-        let written = match adapter.backup().await.and_then(|b| b.file(&path)) {
+        let written = match link.backup().await.and_then(|b| b.file(&path)) {
             Ok(file) => file.write_async().await.map_err(anyhow::Error::from),
             Err(e) => Err(e),
         };
@@ -35,7 +35,7 @@ impl Zigbee {
     /// herdsman `coordinatorCheck()`: the routers of the database the coordinator doesn't know
     /// (missing from its backup), as `(IEEE address, friendly name)`.
     pub async fn coordinator_check(&self) -> CoreResult<Vec<(Ieee, String)>> {
-        let backup = self.require_adapter()?.backup().await?;
+        let backup = self.link()?.backup().await?;
         let known: HashSet<Ieee> = backup
             .devices
             .iter()
