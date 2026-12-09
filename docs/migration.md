@@ -957,7 +957,7 @@ cover `bridge/devices`, `bridge/info`, `bridge/groups` and `bridge/definitions`.
 
 ### Step 9: workspace crates
 
-**Status: 9.0 to 9.2 done** (branch `feature/modularity`). How it differs from the plan below:
+**Status: 9.0 to 9.3 done** (branch `feature/modularity`). How it differs from the plan below:
 
 * **a:** the adapter's types are `adapter::NetworkConfig` and `adapter::SerialConfig`, because
   `znp::NetworkOptions` already names herdsman's `Models.NetworkOptions`. `NetworkSettings` is
@@ -1010,6 +1010,17 @@ cover `bridge/devices`, `bridge/info`, `bridge/groups` and `bridge/definitions`.
   * `futures` is a dev-dependency of `model`, for one store test.
   * A crate whose dependencies aren't on crates.io yet packages together with them:
     `cargo package -p zigbee2mqtt-rs-protocol -p zigbee2mqtt-rs-model` packs and verifies both.
+* **9.3:** `crates/adapter` (`zigbee2mqtt-rs-adapter`, 0.8.2) is the former `adapter/`, with
+  `mod.rs` as `lib.rs`. It is used under the key `adapter`.
+  * `test_support` is `cfg(any(test, feature = "test-support"))`, and the feature turns on the
+    optional `zigbee-sim` dependency. The root package enables it in `[dev-dependencies]`.
+  * Built as library code, `test_support` uses `expect` with a reason instead of `unwrap`.
+  * `BROADCAST_ROUTERS` and `BROADCAST_RX_ON_WHEN_IDLE` are `pub` now.
+  * The root package no longer depends on `zigbee2mqtt-rs-ezsp`, `zigbee-znp`, `tokio-serial` or
+    `socket2`, so naming EZSP or ZNP types outside the adapter is a compile error.
+    `zigbee-primitives` is a dev-dependency (the simulator tests).
+  * `cargo package` of `protocol`, `model` and `adapter` together packs and verifies all three,
+    with `-ezsp` 0.2.3 from crates.io.
 * **New risk (9.5):** `core`'s own tests (interview, configure, incoming, execute) build an
   `App` through `app::test_support`, and a crate can't depend on the one above it. Before
   extracting `core`, those tests move to `app`, or `core` gets a minimal test `Host`.

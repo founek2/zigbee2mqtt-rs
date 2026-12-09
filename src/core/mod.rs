@@ -51,9 +51,9 @@ use request::Requests;
 use session::Session;
 use timers::Timers;
 
-use crate::adapter::{Adapter, COORDINATOR_ENDPOINT, NetworkInfo};
 use crate::devices::{Definition, Registry};
 use crate::tasks::Tasks;
+use adapter::{Adapter, COORDINATOR_ENDPOINT, NetworkInfo};
 use model::database::{Change, Database, DeviceRecord, GroupMember, InterviewState};
 use model::util::FileWrite;
 use protocol::types::{DeviceType, EntityId, Ieee};

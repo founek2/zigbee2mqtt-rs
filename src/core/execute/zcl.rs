@@ -6,10 +6,10 @@ use anyhow::{Result, anyhow, bail};
 use serde_json::{Map, Value as Json};
 
 use super::Target;
-use crate::adapter::{COORDINATOR_ENDPOINT, HA_PROFILE};
 use crate::core::Zigbee;
 use crate::core::request::ZclRequest;
 use crate::devices::{Definition, ZclAction, ZclCommand};
+use adapter::{COORDINATOR_ENDPOINT, HA_PROFILE};
 use model::database::{Change, DeviceRecord, ReportingRecord};
 use protocol::types::Ieee;
 use protocol::zcl::{self, Clusters, cmd};

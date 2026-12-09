@@ -12,7 +12,7 @@ use serde_path_to_error::Segment;
 use super::env::{Applied, EnvOverrides, EnvVars, var_name};
 use super::values::NOT_ALLOWED;
 use super::{Config, Settings};
-use crate::adapter::NetworkConfig;
+use adapter::NetworkConfig;
 use model::util::FileWrite;
 
 impl Config {

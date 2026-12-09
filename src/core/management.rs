@@ -7,7 +7,7 @@ use std::time::Duration;
 use anyhow::{Context, Result};
 
 use super::{Changed, CoreResult, Zigbee};
-use crate::adapter::JoinScope;
+use adapter::JoinScope;
 use model::util::now_ms;
 use protocol::types::Ieee;
 use protocol::{install_code, zdo};

@@ -5,9 +5,9 @@
 use zigbee_sim::SimNcp;
 
 use super::*;
-use crate::adapter::StackBackup;
-use crate::adapter::test_support::temp_dir;
-use crate::adapter::test_support::znp::{network, simulator, start};
+use crate::StackBackup;
+use crate::test_support::temp_dir;
+use crate::test_support::znp::{network, simulator, start};
 
 #[tokio::test]
 async fn commissions_a_new_network_and_backs_it_up() {
@@ -82,11 +82,8 @@ async fn restores_the_network_from_the_backup() {
         .unwrap();
     let old_network = old.snapshot().network.unwrap();
 
-    let new = crate::adapter::test_support::simulator(
-        SimNcp::Znp { product: 1 },
-        0x0012_4b00_9999_0000,
-        vec![],
-    );
+    let new =
+        crate::test_support::simulator(SimNcp::Znp { product: 1 }, 0x0012_4b00_9999_0000, vec![]);
     let (adapter, _events) = start(&new, network(), &backup_path).await;
     assert_eq!(adapter.start_result(), StartResult::Restored);
     // zigbee-sim keeps no NIB, so PAN id / channel / extended PAN id (restored through the NIB,

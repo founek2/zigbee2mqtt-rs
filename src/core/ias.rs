@@ -11,8 +11,8 @@ use serde_json::{Map, Value as Json, json};
 use super::Zigbee;
 use super::incoming::IAS_ZONE_ID;
 use super::request::ZclRequest;
-use crate::adapter::HA_PROFILE;
 use crate::devices::{Fields, ZclAction};
+use adapter::HA_PROFILE;
 use protocol::types::Ieee;
 use protocol::zcl::specific::ss_ias_zone;
 

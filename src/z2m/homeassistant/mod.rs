@@ -36,13 +36,13 @@ use std::time::Duration;
 
 use tokio::sync::{broadcast, mpsc};
 
-use crate::adapter::NetworkInfo;
 use crate::app::ExtensionCx;
 use crate::app::{AppEvent, Event, Events, Extension};
 use crate::bus::{Bus, ExternalMessage};
 use crate::config::LastSeen;
 use crate::config::{HomeAssistantSettings, Settings};
 use crate::core::{Changed, CoreEvent, InterviewStatus};
+use adapter::NetworkInfo;
 use protocol::types::{EntityId, Ieee};
 
 /// Delays of the extension (zigbee2mqtt's values by default; tests use short ones).

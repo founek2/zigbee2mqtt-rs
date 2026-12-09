@@ -17,7 +17,7 @@ Dependencies only point down the list (`src/lib.rs` documents the same order). F
 |---|---|---|
 | `crates/protocol` (`protocol::`) | pure ZCL / ZDO / OTA codecs, install codes, shared types (`protocol::types`), JavaScript semantics (`protocol::js`) | I/O, async, state |
 | `crates/model` (`model::`) | typed `database.db` records (`model::database`, unknown fields kept in `extra`), shared helpers (`model::util`) | logic beyond record access |
-| `adapter/` | the `Adapter` trait, EZSP and ZNP, `coordinator_backup.json` | Zigbee device logic, zigbee2mqtt names |
+| `crates/adapter` (`adapter::`) | the `Adapter` trait, EZSP and ZNP, `coordinator_backup.json` | Zigbee device logic, zigbee2mqtt names |
 | `devices/` | definitions, converters, `Action`s (data describing work) | executing actions, I/O |
 | `core/` | `Zigbee` (zigbee-herdsman's part): the device database, interview, configure, requests, incoming frames and their converters, executing actions, group membership, timers, network scan, the coordinator backup | `crate::app`, `crate::config` or anything above (a test checks it): names, options and state come through the `Host` trait; MQTT topics, zigbee2mqtt payload shapes |
 | `app/` | `App` (zigbee2mqtt's part below the API): names, options, settings, device and group state, groups, `set` / `get`, remove / rename, join policy, persistence, the events and the extensions' host (`Extension`, availability, OTA); it implements `Host` | Zigbee frames, `bridge/*` names, topics (an extension emits an `AppEvent`, `z2m/` publishes it) |
@@ -55,7 +55,7 @@ copied from the device executor silently ignored timers. **Extend the existing c
 | Settings whose value is one of the schema's names (`log_level`, `last_seen`, `output`) | `config/values.rs`: an enum plus a `names!` line (`as_str`, `FromStr`, serde, ajv's `must be equal to one of the allowed values`) | |
 | Settings liveness: read a setting where it is used, so a change applies right away | `App::settings()` (a `watch` of `Arc<Settings>`, `changed()` to react), `ExtensionCx::settings()` in extensions, `config.settings()` under the lock; never a copy taken at spawn | |
 | `restart_required` of `bridge/request/options`, `device/options`, `group/options` | `#[derive(RequiresRestart)]` (`crates/derive/`), checked against zigbee2mqtt's schema in `config/restart.rs` | `#[restart]` on a field or struct that is read only at start (a flag on a struct covers its fields), a line in that test. `Config` returns the flag in `Changed { paths, restart }` and keeps it in `restart_required()` |
-| An application (with its core) or a bridge for tests | `app/test_support.rs`: `controller_with`, `controller_in` (core tests use it too: `App` is the host), `on_adapter` on a simulated coordinator from `adapter/test_support.rs` (`znp::start`, `ezsp::start`; end-to-end tests in `app/sim_tests/`); `z2m/bridge/test_support.rs`: `test_bridge` | |
+| An application (with its core) or a bridge for tests | `app/test_support.rs`: `controller_with`, `controller_in` (core tests use it too: `App` is the host), `on_adapter` on a simulated coordinator from `adapter::test_support` (the adapter's `test-support` feature: `znp::start`, `ezsp::start`; end-to-end tests in `app/sim_tests/`); `z2m/bridge/test_support.rs`: `test_bridge` | |
 | Converter context | `Meta::new(..).with_endpoint(..)`; in `core/`, `self.host().converter_context(ieee).meta(def, dev)` (options, state and the converters' store, which `App` reads under one lock) | |
 | Bindings and configured reportings in the database | `EndpointRecord::record_bind` / `record_reporting` | |
 | Device or group key (cached state, timers, scene owners) | `types::EntityId` | |
@@ -63,7 +63,7 @@ copied from the device executor silently ignored timers. **Extend the existing c
 | Writing a file (atomically, through `<path>.tmp`) | `model::util::FileWrite`: `write_async` from async code, `write` at startup | |
 | Persisting `configuration.yaml`, state, database | `app/persist.rs`: each store has `take_dirty` / `mark_dirty` (the database's through `Zigbee::take_dirty` / `mark_dirty`) | a `Store` variant |
 | Changing a device or group record in `database.db` | `Database::update(ieee, Change, ..)` / `update_group`, `Zigbee::update_device(ieee, Change, ..)`: `Change::Structural` where herdsman calls `save()`, `Change::Volatile` for `last_seen` and the attribute cache. Readers get `Arc<DeviceRecord>` snapshots (`Zigbee::device`); `DeviceRecord` isn't `Clone`, and `update` copies a record only while a snapshot of it is held | |
-| The adapter's byte stream (serial or `tcp://`) | `adapter/port.rs`: `Port` | |
+| The adapter's byte stream (serial or `tcp://`) | `crates/adapter/src/port.rs`: `Port` | |
 | `/proc` readings | `sysinfo.rs` | |
 | JavaScript coercion, number formatting | `crates/protocol/src/js/mod.rs`, `devices/number.rs` | |
 | Serializing a published payload as zigbee2mqtt does (`stringify`: keys sorted, JavaScript numbers) | `bus.rs`: `Bus::publish` sorts JSON through `js::stable_stringify`; `publish_verbatim` for the topics zigbee2mqtt writes with `JSON.stringify` (`bridge/state`, `bridge/health`, availability) | |
@@ -207,17 +207,17 @@ A new `bridge/request/<area>/<name>`:
    A change to `bridge/info`, `bridge/devices`, `bridge/groups` or `bridge/definitions` must
    keep `bridge_snapshots_match_zigbee2mqtt` passing (the `bridge-snapshots` skill).
 
-## 7. Adapters (`adapter/`)
+## 7. Adapters (`crates/adapter`)
 
 * Everything the rest of the program needs from a coordinator goes through the `Adapter` trait.
-  Incoming traffic arrives as `AdapterEvent`s. Nothing outside `adapter/` may name EZSP or ZNP
-  types.
+  Incoming traffic arrives as `AdapterEvent`s. Nothing outside the `adapter` crate may name EZSP
+  or ZNP types (the root package doesn't depend on `rsezsp` or `zigbee-znp`).
 * A lost port (serial device unplugged, TCP connection closed) is `AdapterEvent::Disconnected`,
   sent once before the adapter stops. The app then stops with an error, like zigbee2mqtt, and
   its supervisor restarts it. `NetworkDown` is for a stack that reports its network down while
   the port still works. Don't add reconnect loops inside an adapter.
 * Each family mirrors its zigbee-herdsman adapter: `ezsp/` (`startup.rs`, `actor.rs`,
-  `commands.rs`) and `znp/` (`startup/`, `nv.rs`). Shared behaviour goes in `adapter/mod.rs` or
+  `commands.rs`) and `znp/` (`startup/`, `nv.rs`). Shared behaviour goes in the crate's `lib.rs` or
   `backup.rs`, not into one family for the other to copy.
 * Startup decisions that can destroy a network (form, restore) follow herdsman's strategy
   exactly and are covered by the `sim_tests.rs` of the family.

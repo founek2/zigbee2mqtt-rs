@@ -12,7 +12,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::time::Duration;
 
-use crate::adapter::port::Port;
+use crate::port::Port;
 use anyhow::{Context, Result, bail};
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::sync::mpsc;
@@ -24,7 +24,7 @@ use super::{
     Adapter, AdapterEvent, BROADCAST_ROUTERS, BoxFuture, CoordinatorBackup, HA_PROFILE, JoinScope,
     NetworkInfo, StartResult,
 };
-use crate::adapter::NetworkConfig;
+use crate::NetworkConfig;
 use protocol::types::Ieee;
 use protocol::zdo;
 

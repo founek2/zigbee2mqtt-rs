@@ -11,7 +11,7 @@ use anyhow::{Result, bail};
 use tokio::sync::oneshot;
 
 use super::{CoreResult, Zigbee};
-use crate::adapter::{COORDINATOR_ENDPOINT, HA_PROFILE};
+use adapter::{COORDINATOR_ENDPOINT, HA_PROFILE};
 use protocol::zcl::specific::ClusterCommand;
 use protocol::zcl::{self, Frame, cmd};
 use protocol::zdo;

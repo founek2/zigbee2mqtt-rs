@@ -9,7 +9,7 @@ use serde_json::{Map, Value as Json, json};
 use zigbee2mqtt_rs_derive::{EnvOverride, RequiresRestart};
 
 use super::{LastSeen, LogLevel, Output};
-use crate::adapter::{AdapterKind, SerialConfig};
+use adapter::{AdapterKind, SerialConfig};
 use protocol::types::Ieee;
 
 #[derive(Debug, Clone, Deserialize, EnvOverride, RequiresRestart)]

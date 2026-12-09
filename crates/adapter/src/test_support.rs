@@ -38,7 +38,7 @@ pub fn temp_dir(name: &str) -> PathBuf {
     let n = NEXT.fetch_add(1, Ordering::Relaxed);
     let dir = std::env::temp_dir().join(format!("z2m-rs-sim-{}-{n}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::create_dir_all(&dir).expect("a test directory in the temporary directory");
     dir
 }
 
@@ -62,8 +62,8 @@ pub mod znp {
     use zigbee_sim::{SimDevice, SimNcp, Simulator};
     use zigbee_znp::client::ClientConfig;
 
-    use crate::adapter::znp::{StartOptions, ZnpAdapter};
-    use crate::adapter::{AdapterEvent, NetworkConfig};
+    use crate::znp::{StartOptions, ZnpAdapter};
+    use crate::{AdapterEvent, NetworkConfig};
 
     /// The simulated coordinator's IEEE address.
     pub const COORDINATOR: u64 = 0x0012_4b00_1122_3344;
@@ -101,7 +101,7 @@ pub mod znp {
         };
         ZnpAdapter::start_with(super::connect(sim), "sim", options, network, backup)
             .await
-            .unwrap()
+            .expect("adapter starts")
     }
 }
 
@@ -112,8 +112,8 @@ pub mod ezsp {
     use tokio::sync::mpsc;
     use zigbee_sim::{SimDevice, SimNcp, Simulator};
 
-    use crate::adapter::ezsp::{EzspAdapter, StreamTransport};
-    use crate::adapter::{AdapterEvent, NetworkConfig};
+    use crate::ezsp::{EzspAdapter, StreamTransport};
+    use crate::{AdapterEvent, NetworkConfig};
 
     /// The NCP's factory EUI64.
     pub const NCP_IEEE: u64 = 0x0102_0304_0506_0708;

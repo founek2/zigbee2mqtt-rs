@@ -3,7 +3,7 @@
 use anyhow::{Result, bail};
 
 use super::nv::Nib;
-use crate::adapter::backup::{CoordinatorBackup, channels_from_mask, mask_from_channels};
+use crate::backup::{CoordinatorBackup, channels_from_mask, mask_from_channels};
 
 /// Network options in herdsman's form (`Models.NetworkOptions`).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -141,7 +141,7 @@ pub fn determine_strategy(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::adapter::backup::StackBackup;
+    use crate::backup::StackBackup;
 
     fn config() -> NetworkOptions {
         NetworkOptions {

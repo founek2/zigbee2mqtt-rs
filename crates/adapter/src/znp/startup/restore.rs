@@ -7,7 +7,7 @@ use zigbee_znp::client::Znp;
 use zigbee_znp::ids::product;
 
 use super::nv::{self, Nib, item};
-use crate::adapter::backup::{
+use crate::backup::{
     BackupDevice, CoordinatorBackup, StackBackup, channels_from_mask, mask_from_channels,
 };
 

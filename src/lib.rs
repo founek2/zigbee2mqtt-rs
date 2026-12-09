@@ -6,7 +6,8 @@
 //!   domain types (`protocol::types`), JavaScript semantics (`protocol::js`)
 //! * `model` (the `zigbee2mqtt-rs-model` crate) — the zigbee-herdsman `database.db` records
 //!   (`model::database`) and shared helpers (`model::util`)
-//! * [`adapter`] — the coordinator: the `Adapter` trait, EmberZNet (EZSP) and Z-Stack (ZNP)
+//! * `adapter` (the `zigbee2mqtt-rs-adapter` crate) — the coordinator: the `Adapter` trait,
+//!   EmberZNet (EZSP) and Z-Stack (ZNP)
 //! * [`devices`] — device definitions and converters (Rhai scripts + native converters)
 //! * [`core`] — the Zigbee core (`Zigbee`): the device database, interview, requests,
 //!   converter dispatch, groups, timers; it emits [`core::CoreEvent`]s through its host
@@ -16,7 +17,6 @@
 //! * [`transport`] — MQTT and the frontend WebSocket
 //! * [`runtime`] — wiring it all together
 
-pub(crate) mod adapter;
 pub(crate) mod app;
 pub(crate) mod bus;
 pub(crate) mod config;

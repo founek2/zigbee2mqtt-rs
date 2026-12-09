@@ -11,11 +11,11 @@ use zigbee_sim::{Outgoing, SimDevice, SimFirmware, Simulator};
 use zigbee_zcl::Value;
 
 use super::ota_test_request;
-use crate::adapter::test_support::znp::{network, simulator, start};
-use crate::adapter::test_support::{temp_dir, wait_for};
 use crate::app::App;
 use crate::app::ota::{Ota, OtaHandle};
 use crate::app::test_support::{interviewed, on_adapter};
+use adapter::test_support::znp::{network, simulator, start};
+use adapter::test_support::{temp_dir, wait_for};
 use protocol::types::Ieee;
 
 const DEVICE: u64 = 0x0012_4b00_aaaa_0001;

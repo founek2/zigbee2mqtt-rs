@@ -5,9 +5,9 @@ use std::time::Duration;
 use zigbee_primitives::Ieee as SimIeee;
 use zigbee_sim::SimDevice;
 
-use crate::adapter::test_support::ezsp::{network, simulator, start};
-use crate::adapter::test_support::temp_dir;
 use crate::app::test_support::{interviewed, on_adapter};
+use adapter::test_support::ezsp::{network, simulator, start};
+use adapter::test_support::temp_dir;
 use protocol::types::Ieee;
 
 /// Permit join imports the well-known transient key and allows joins (the simulator refuses

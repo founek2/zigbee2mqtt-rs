@@ -10,7 +10,6 @@ use tracing_subscriber::Layer;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 
-use crate::adapter::{self, Adapter, NetworkInfo, StartResult};
 use crate::app::availability::Availability;
 use crate::app::ota::Ota;
 use crate::app::{App, Extensions};
@@ -23,6 +22,7 @@ use crate::tasks::Tasks;
 use crate::transport::{log_layer, mqtt, websocket};
 use crate::z2m::homeassistant::{self, HomeAssistant};
 use crate::z2m::{Bridge, Z2M_VERSION};
+use adapter::{self, Adapter, NetworkInfo, StartResult};
 use model::database::Database;
 
 /// Command line options.

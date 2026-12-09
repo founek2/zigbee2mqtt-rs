@@ -20,8 +20,8 @@ use tokio::sync::mpsc;
 use super::Request;
 use super::commands::{check, cmd, export_key};
 use super::startup::{export_network_key, set_join_policy};
-use crate::adapter::AdapterEvent;
-use crate::adapter::backup::{CoordinatorBackup, channels_from_mask};
+use crate::AdapterEvent;
+use crate::backup::{CoordinatorBackup, channels_from_mask};
 use protocol::types::Ieee;
 
 /// zigbee-herdsman `ezsp.ts` `ZA_MAX_HOPS`.
@@ -253,7 +253,7 @@ async fn backup<T: Transport>(ncp: &mut Ncp<T>) -> Result<CoordinatorBackup> {
         network_key_frame_counter: key_info.network_key_frame_counter,
         security_level: 5,
         coordinator_ieee: eui64.to_wire(),
-        stack: crate::adapter::StackBackup::Ezsp {
+        stack: crate::StackBackup::Ezsp {
             version: ncp.version().raw(),
             hashed_tclk: *tclk.key.expose(),
         },

@@ -5,7 +5,7 @@ use anyhow::Result;
 use rsezsp::transport::{Transport, TransportError};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
-use crate::adapter::port::Port;
+use crate::port::Port;
 
 /// ASH bytes over any async byte stream.
 pub struct StreamTransport<S> {

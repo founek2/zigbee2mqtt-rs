@@ -36,11 +36,11 @@ pub use extension::{Extension, ExtensionCx, Extensions};
 pub use groups::GroupInfo;
 pub use management::{EntityOptions, RemoveDevice};
 
-use crate::adapter::{Adapter, NetworkInfo};
 use crate::config::{Config, DeviceSettings, Settings};
 use crate::core::{ConverterContext, Host, Zigbee};
 use crate::devices::{Payload, Registry};
 use crate::tasks::Tasks;
+use adapter::{Adapter, NetworkInfo};
 use model::database::{Database, DeviceRecord};
 use model::util::now_ms;
 use protocol::types::{EntityId, Ieee};

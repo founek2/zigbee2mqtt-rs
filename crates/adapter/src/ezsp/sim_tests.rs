@@ -9,11 +9,11 @@ use std::path::PathBuf;
 use zigbee_sim::{SimDevice, Simulator};
 
 use super::*;
-use crate::adapter::NetworkConfig;
-use crate::adapter::StackBackup;
-use crate::adapter::backup::CoordinatorBackup;
-use crate::adapter::test_support::ezsp::{network, simulator, start};
-use crate::adapter::test_support::temp_dir;
+use crate::NetworkConfig;
+use crate::StackBackup;
+use crate::backup::CoordinatorBackup;
+use crate::test_support::ezsp::{network, simulator, start};
+use crate::test_support::temp_dir;
 
 /// The NCP's factory EUI64 in wire (little-endian) order.
 const NCP_EUI64: [u8; 8] = [0x08, 0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01];

@@ -16,8 +16,8 @@ pub mod port;
 mod queue;
 pub mod znp;
 
-#[cfg(test)]
-pub(crate) mod test_support;
+#[cfg(any(test, feature = "test-support"))]
+pub mod test_support;
 
 use std::future::Future;
 use std::path::Path;
@@ -32,8 +32,8 @@ use protocol::types::Ieee;
 
 pub const HA_PROFILE: u16 = 0x0104;
 pub const COORDINATOR_ENDPOINT: u8 = 1;
-pub(crate) const BROADCAST_ROUTERS: u16 = 0xfffc;
-pub(crate) const BROADCAST_RX_ON_WHEN_IDLE: u16 = 0xfffd;
+pub const BROADCAST_ROUTERS: u16 = 0xfffc;
+pub const BROADCAST_RX_ON_WHEN_IDLE: u16 = 0xfffd;
 
 /// A boxed future, so [`Adapter`] can be used as a trait object.
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;

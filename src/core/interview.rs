@@ -8,8 +8,8 @@ use serde_json::Value as Json;
 
 use super::incoming::IAS_ZONE;
 use super::{Changed, ConfigureTrigger, CoreEvent, InterviewStatus, Zigbee};
-use crate::adapter::HA_PROFILE;
 use crate::devices::{Definition, DeviceEvent, Fields, Payload, ZclAction};
+use adapter::HA_PROFILE;
 use model::database::{Change, DeviceRecord, EndpointRecord, InterviewState};
 use protocol::types::{DeviceType, EntityId, Ieee};
 use protocol::zdo;

@@ -8,8 +8,8 @@ use zigbee_sim::{SimDevice, Simulator};
 use zigbee_zcl::Value;
 
 use super::test_support::{interviewed, on_adapter};
-use crate::adapter::test_support::znp::{COORDINATOR, network, simulator, start};
-use crate::adapter::test_support::{temp_dir, wait_for};
+use adapter::test_support::znp::{COORDINATOR, network, simulator, start};
+use adapter::test_support::{temp_dir, wait_for};
 use protocol::types::Ieee;
 
 mod ezsp;

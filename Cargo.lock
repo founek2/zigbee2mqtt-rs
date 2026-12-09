@@ -2311,10 +2311,8 @@ dependencies = [
  "serde_path_to_error",
  "serde_yaml",
  "sha2",
- "socket2",
  "thiserror",
  "tokio",
- "tokio-serial",
  "tokio-tungstenite",
  "tokio-util",
  "tower-http",
@@ -2325,8 +2323,31 @@ dependencies = [
  "zigbee-primitives",
  "zigbee-sim",
  "zigbee-zcl",
- "zigbee-znp",
+ "zigbee2mqtt-rs-adapter",
  "zigbee2mqtt-rs-derive",
+ "zigbee2mqtt-rs-model",
+ "zigbee2mqtt-rs-protocol",
+]
+
+[[package]]
+name = "zigbee2mqtt-rs-adapter"
+version = "0.8.2"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "futures",
+ "hex",
+ "parking_lot",
+ "rand 0.10.4",
+ "serde",
+ "serde_json",
+ "socket2",
+ "tokio",
+ "tokio-serial",
+ "tracing",
+ "zigbee-primitives",
+ "zigbee-sim",
+ "zigbee-znp",
  "zigbee2mqtt-rs-ezsp",
  "zigbee2mqtt-rs-model",
  "zigbee2mqtt-rs-protocol",

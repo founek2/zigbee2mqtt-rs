@@ -23,9 +23,9 @@ use zigbee_znp::ids::{addr_mode, state, status};
 use zigbee_znp::{Indication, Request};
 
 use super::nv::{self, Nib, item};
-use crate::adapter::NetworkConfig;
-use crate::adapter::backup::CoordinatorBackup;
-use crate::adapter::{BROADCAST_RX_ON_WHEN_IDLE, StartResult};
+use crate::NetworkConfig;
+use crate::backup::CoordinatorBackup;
+use crate::{BROADCAST_RX_ON_WHEN_IDLE, StartResult};
 
 pub use restore::create_backup;
 pub use strategy::{AdapterState, NetworkOptions, Strategy, determine_strategy};

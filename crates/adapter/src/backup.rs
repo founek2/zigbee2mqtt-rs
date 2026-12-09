@@ -278,7 +278,7 @@ impl CoordinatorBackup {
     }
 
     /// herdsman ember: the backup is used for restoring only if it matches the configuration.
-    pub fn matches(&self, network: &crate::adapter::NetworkConfig) -> bool {
+    pub fn matches(&self, network: &crate::NetworkConfig) -> bool {
         self.pan_id == network.pan_id
             && self.extended_pan_id == network.ext_pan_id
             && network.channel == self.channel
@@ -333,14 +333,14 @@ mod tests {
         assert_eq!(b.extended_pan_id, [0xdd; 8]);
         assert_eq!(b.network_key_frame_counter, 12345);
         assert_eq!(b.coordinator_ieee[0], 0xef);
-        let network = crate::adapter::NetworkConfig {
+        let network = crate::NetworkConfig {
             pan_id: 0x1a62,
             ext_pan_id: [0xdd; 8],
             network_key: [1, 3, 5, 7, 9, 11, 13, 15, 0, 2, 4, 6, 8, 10, 12, 13],
             channel: 11,
         };
         assert!(b.matches(&network));
-        assert!(!b.matches(&crate::adapter::NetworkConfig {
+        assert!(!b.matches(&crate::NetworkConfig {
             channel: 15,
             ..network.clone()
         }));

@@ -31,7 +31,7 @@ use super::{
     Adapter, AdapterEvent, BROADCAST_ROUTERS, BROADCAST_RX_ON_WHEN_IDLE, BoxFuture,
     CoordinatorBackup, JoinScope, NetworkInfo, StartResult,
 };
-use crate::adapter::NetworkConfig;
+use crate::NetworkConfig;
 use protocol::types::Ieee;
 use protocol::zdo;
 /// zigbee-herdsman `DEFAULT_APS_OPTIONS`

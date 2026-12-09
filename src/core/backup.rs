@@ -9,7 +9,7 @@ use protocol::types::{DeviceType, Ieee};
 impl Zigbee {
     /// `coordinator_backup.json` in the data directory.
     pub fn backup_file(&self) -> PathBuf {
-        crate::adapter::backup_path(&self.data_dir)
+        adapter::backup_path(&self.data_dir)
     }
 
     pub fn data_dir(&self) -> &std::path::Path {
@@ -39,7 +39,7 @@ impl Zigbee {
         let known: HashSet<Ieee> = backup
             .devices
             .iter()
-            .map(crate::adapter::backup::BackupDevice::ieee_addr)
+            .map(adapter::backup::BackupDevice::ieee_addr)
             .collect();
         let host = self.host();
         Ok(self

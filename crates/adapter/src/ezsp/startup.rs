@@ -25,9 +25,9 @@ use rsezsp::{Eui64, Ncp, SlStatus};
 use super::commands::{
     check, cmd, export_key, set_value, try_set_value, wait_stack_status, wire_to_hex,
 };
-use crate::adapter::NetworkConfig;
-use crate::adapter::backup::CoordinatorBackup;
-use crate::adapter::{COORDINATOR_ENDPOINT, HA_PROFILE, StartResult};
+use crate::NetworkConfig;
+use crate::backup::CoordinatorBackup;
+use crate::{COORDINATOR_ENDPOINT, HA_PROFILE, StartResult};
 
 const SILICON_LABS_MANUFACTURER_CODE: u16 = 0x1049;
 const ALL_CHANNELS_MASK: u32 = 0x07ff_f800;

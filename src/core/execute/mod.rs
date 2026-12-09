@@ -19,8 +19,8 @@ use anyhow::Result;
 use futures::future::BoxFuture;
 
 use super::{CoreResult, Zigbee};
-use crate::adapter::HA_PROFILE;
 use crate::devices::{Action, Definition, ZclAction};
+use adapter::HA_PROFILE;
 use model::database::DeviceRecord;
 use protocol::types::{EntityId, Ieee};
 
