@@ -210,6 +210,7 @@ impl Worker {
             cmd::QUERY_NEXT_IMAGE_RESPONSE,
             Some(frame.tsn),
             vec![status::NO_IMAGE_AVAILABLE],
+            None,
         )
         .await?;
         tracing::debug!("Responded to OTA request of '{name}' with 'NO_IMAGE_AVAILABLE'");

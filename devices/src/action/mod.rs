@@ -26,8 +26,9 @@ pub enum DeviceField {
     PowerSource,
     /// `meta.<key>`: a key of the device's `meta`.
     Meta(String),
-    /// Another field of the record, kept verbatim (`checkinInterval`, ...).
-    Extra(String),
+    /// `checkinInterval` (seconds): also the expiry of requests waiting for the sleeping device
+    /// (herdsman `pendingRequestTimeout`).
+    CheckinInterval,
 }
 
 /// The cluster list of an endpoint that [`Action::AttachCluster`] adds to.

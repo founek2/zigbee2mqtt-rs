@@ -22,6 +22,7 @@ mod incoming;
 mod interview;
 mod management;
 mod network_scan;
+mod poll_control;
 mod raw;
 mod read_request;
 mod request;
@@ -49,7 +50,7 @@ pub use raw::{RawDestination, RawZcl};
 pub use request::{Link, ZclReply};
 
 use host::Detached;
-use request::Requests;
+use request::{PendingRequests, Requests};
 use session::Session;
 use timers::Timers;
 
@@ -63,6 +64,8 @@ use protocol::types::{DeviceType, EntityId, Ieee};
 struct Inner {
     db: Database,
     session: Session,
+    /// Requests waiting for sleeping devices (herdsman's `pendingRequests`).
+    pending: PendingRequests,
 }
 
 /// Read-only access to the core's state, see [`Zigbee::read`].
@@ -119,6 +122,7 @@ impl Zigbee {
             network,
             registry,
             inner: Mutex::new(Inner {
+                pending: PendingRequests::load(db.devices().map(AsRef::as_ref)),
                 db,
                 session: Session::default(),
             }),
@@ -293,8 +297,8 @@ impl Zigbee {
     }
 
     /// Drops what the core keeps about a device that left or was removed: its database record
-    /// and group memberships, interview / configure progress, pending timers and its generated
-    /// definition. The application calls it after dropping its own part (state, converter
+    /// and group memberships, interview / configure progress, requests waiting for it, pending
+    /// timers and its generated definition. The application calls it after dropping its own part (state, converter
     /// store), which is the one place a device is forgotten.
     pub fn forget(&self, ieee: Ieee) {
         let in_groups = {
@@ -302,6 +306,7 @@ impl Zigbee {
             let in_groups = !inner.db.groups_of(ieee, None).is_empty();
             inner.db.remove(ieee);
             inner.session.forget(ieee);
+            inner.pending.forget(ieee);
             in_groups
         };
         self.timers.clear(EntityId::Device(ieee));
@@ -316,12 +321,14 @@ impl Zigbee {
 mod tests {
     use serde_json::json;
 
+    use super::request::ZclRequest;
     use super::test_support::test_core;
     use devices::{Action, Payload};
     use protocol::types::{EntityId, Ieee};
 
     /// [`super::Zigbee::forget`] (the core's part of the application's `forget`, which also
-    /// clears its state cache): the record, group memberships, the session and timers go.
+    /// clears its state cache): the record, group memberships, the session, the requests waiting
+    /// for the device and timers go.
     #[tokio::test(start_paused = true)]
     async fn forget_leaves_nothing_behind() {
         let ieee = Ieee(0x0015_8d00_0123_4567);
@@ -340,11 +347,26 @@ mod tests {
         };
         zigbee.execute(ieee, &timer).await.unwrap();
         assert_eq!(zigbee.timers.pending(EntityId::Device(ieee)), 1);
+        // a sleeping device: the read that can't be sent (no adapter) waits for it
+        zigbee.lock().pending.reset_timeout(ieee, Some(60.0));
+        let read = ZclRequest::global(4660, 1, 0x0006, 0x00, vec![0, 0]);
+        let request = tokio::spawn({
+            let zigbee = zigbee.clone();
+            async move { zigbee.zcl_exchange(read).await }
+        });
+        tokio::task::yield_now().await;
+        assert!(zigbee.lock().pending.has_pending(ieee));
 
         zigbee.forget(ieee);
         assert!(zigbee.device(ieee).is_none());
         assert!(zigbee.group_members(5).is_empty());
         assert!(!zigbee.lock().session.knows(ieee));
         assert_eq!(zigbee.timers.pending(EntityId::Device(ieee)), 0);
+        assert!(!zigbee.lock().pending.has_pending(ieee));
+        assert_eq!(zigbee.lock().pending.timeout(ieee), 0);
+        assert!(
+            request.await.unwrap().is_err(),
+            "the caller isn't left waiting"
+        );
     }
 }

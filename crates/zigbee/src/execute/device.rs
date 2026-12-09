@@ -7,6 +7,7 @@ use crate::{Changed, Zigbee};
 use devices::Definition;
 use devices::{ClusterSide, DeviceField};
 use model::database::Change;
+use protocol::js;
 use protocol::types::Ieee;
 
 impl Zigbee {
@@ -42,13 +43,17 @@ impl Zigbee {
                     d.meta.insert(key.clone(), value.clone());
                 }
             }
-            DeviceField::Extra(name) => {
-                if applies(d.extra.get(name).cloned().unwrap_or(Json::Null)) {
-                    d.extra.insert(name.clone(), value.clone());
+            DeviceField::CheckinInterval => {
+                if applies(d.checkin_interval().map_or(Json::Null, js::number_json)) {
+                    d.set_checkin_interval(value.as_f64());
                 }
             }
         })
         .ok_or_else(|| anyhow!("device {ieee} not found"))?;
+        // herdsman's `checkinInterval` setter resets `pendingRequestTimeout`
+        if *field == DeviceField::CheckinInterval {
+            self.reset_pending_timeout(ieee);
+        }
         // bridge/devices shows the software build ID
         if *field == DeviceField::SwBuildId {
             self.changed(Changed::Devices);

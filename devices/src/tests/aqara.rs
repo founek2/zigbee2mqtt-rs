@@ -254,7 +254,7 @@ fn mccgq11lm_definition_and_lumi_struct() {
         "Battery"
     )));
     assert!(def.configure.contains(&Action::set_device_field(
-        DeviceField::Extra("checkinInterval".into()),
+        DeviceField::CheckinInterval,
         3600
     )));
     let dev = &Arc::new(dev.test_copy());

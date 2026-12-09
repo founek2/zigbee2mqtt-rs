@@ -95,7 +95,7 @@ pub fn force_power_source(power_source: &str) -> Extend {
 /// `m.quirkCheckinInterval()`
 pub fn quirk_checkin_interval(seconds: u64) -> Extend {
     let configure = vec![Action::set_device_field(
-        DeviceField::Extra("checkinInterval".into()),
+        DeviceField::CheckinInterval,
         seconds,
     )];
     Extend {

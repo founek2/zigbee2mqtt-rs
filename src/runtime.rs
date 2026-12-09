@@ -356,6 +356,8 @@ impl Running {
             tasks,
             ..
         } = self;
+        // requests waiting for a sleeping device would keep the requests in flight waiting
+        app.zigbee().reject_pending_requests();
         bridge.stop_requests(Duration::from_secs(5)).await;
         (tasks.frontend)
             .stop("frontend tasks", Duration::from_secs(1))

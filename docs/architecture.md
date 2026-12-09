@@ -289,8 +289,10 @@ zigbee-herdsman queues requests for sleeping end devices and sends them on their
 (`sendPolicy`, `implicitCheckin`). Here the concurrency limit is per frame for the whole adapter
 (`adapter/queue.rs`), and nothing is per device. Sleepy devices miss commands, and nothing in the
 architecture says where that feature would go. *(Step 10.1 moved the queue into the core
-(`Link`): whole requests count against the limit and frames to one device go in order. The
-pending queue for sleepy devices is 10.4.)*
+(`Link`): whole requests count against the limit and frames to one device go in order. Step
+10.4 added herdsman's pending queue (`request/pending/`): requests to a sleeping device that
+fail wait for it and go out when it is heard from; 10.5 answers the genPollCtrl check-in and
+sends them while the device polls fast.)*
 
 **11. "Services" are zigbee2mqtt extensions split across two layers.**
 Availability publishes `<name>/availability` and HA publishes `<name>/action` and discovery topics.

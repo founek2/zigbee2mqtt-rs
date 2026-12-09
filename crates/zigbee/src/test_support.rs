@@ -7,8 +7,10 @@ use std::sync::{Arc, Weak};
 use parking_lot::Mutex;
 use serde_json::Value as Json;
 
-use super::{Changed, ConverterContext, CoreEvent, DeviceOptions, Host, Zigbee};
-use adapter::NetworkInfo;
+use super::{Changed, ConverterContext, CoreEvent, DeviceOptions, Host, Link, Zigbee};
+use adapter::{
+    Adapter, BoxFuture, CoordinatorBackup, JoinScope, NetworkInfo, StartResult, Unicast,
+};
 use devices::{DeviceStore, Payload, Registry};
 use model::database::Database;
 use model::tasks::Tasks;
@@ -30,13 +32,22 @@ pub(crate) fn network() -> NetworkInfo {
 /// database of the device `records` (`database.db` lines) in a new directory, and its host.
 /// Keep the host: the core holds it weakly.
 pub(crate) fn test_core(name: &str, records: &[Json]) -> (Arc<Zigbee>, Arc<TestHost>) {
+    test_core_on(name, records, None)
+}
+
+/// A [`test_core`] on the coordinator behind `link`.
+pub(crate) fn test_core_on(
+    name: &str,
+    records: &[Json],
+    link: Option<Link>,
+) -> (Arc<Zigbee>, Arc<TestHost>) {
     let dir = adapter::test_support::temp_dir(&format!("core-{name}"));
     let lines: Vec<String> = records.iter().map(Json::to_string).collect();
     std::fs::write(dir.join("database.db"), lines.join("\n")).unwrap();
     let db = Database::load(&dir.join("database.db")).unwrap();
     let registry = Registry::bundled_for_tests();
     let zigbee = Arc::new(Zigbee::new(
-        None,
+        link,
         network(),
         registry,
         db,
@@ -46,6 +57,58 @@ pub(crate) fn test_core(name: &str, records: &[Json]) -> (Arc<Zigbee>, Arc<TestH
     let host = Arc::new(TestHost::new(zigbee.registry().shared_store()));
     zigbee.set_host(Arc::downgrade(&host) as Weak<dyn Host>);
     (zigbee, host)
+}
+
+/// A coordinator in front of a sleeping device: a frame can't be delivered while the device
+/// sleeps ([`Sleepy::wake`]); the frames delivered are kept.
+#[derive(Clone, Default)]
+pub(crate) struct Sleepy {
+    awake: Arc<Mutex<bool>>,
+    delivered: Arc<Mutex<Vec<Vec<u8>>>>,
+}
+
+impl Sleepy {
+    pub(crate) fn link(&self) -> Link {
+        Link::new(Box::new(self.clone()), None)
+    }
+
+    pub(crate) fn wake(&self, awake: bool) {
+        *self.awake.lock() = awake;
+    }
+
+    /// The ZCL frames delivered so far.
+    pub(crate) fn take_delivered(&self) -> Vec<Vec<u8>> {
+        std::mem::take(&mut self.delivered.lock())
+    }
+}
+
+impl Adapter for Sleepy {
+    fn info(&self) -> &NetworkInfo {
+        static INFO: std::sync::OnceLock<NetworkInfo> = std::sync::OnceLock::new();
+        INFO.get_or_init(network)
+    }
+    fn start_result(&self) -> StartResult {
+        StartResult::Resumed
+    }
+    fn send_unicast<'a>(&'a self, frame: Unicast<'a>) -> BoxFuture<'a, anyhow::Result<()>> {
+        let awake = *self.awake.lock();
+        if awake {
+            self.delivered.lock().push(frame.payload.to_vec());
+        }
+        Box::pin(async move {
+            anyhow::ensure!(awake, "Data request failed with error: 'MAC_NO_ACK' (0xe9)");
+            Ok(())
+        })
+    }
+    fn permit_join(&self, _: u8, _: JoinScope) -> BoxFuture<'_, anyhow::Result<()>> {
+        Box::pin(async { Ok(()) })
+    }
+    fn add_install_code(&self, _: Ieee, _: Vec<u8>, _: bool) -> BoxFuture<'_, anyhow::Result<()>> {
+        Box::pin(async { Ok(()) })
+    }
+    fn backup(&self) -> BoxFuture<'_, anyhow::Result<CoordinatorBackup>> {
+        Box::pin(async { anyhow::bail!("no backup") })
+    }
 }
 
 /// The host of a [`test_core`]: devices are named by their address, a published update is

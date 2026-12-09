@@ -201,6 +201,7 @@ impl Worker {
             cmd::QUERY_NEXT_IMAGE_RESPONSE,
             Some(query.tsn),
             response,
+            None,
         )
         .await
     }
@@ -262,6 +263,7 @@ impl Worker {
                             cmd::IMAGE_BLOCK_RESPONSE,
                             Some(frame.tsn),
                             abort,
+                            None,
                         )
                         .await;
                     bail!("OTA for device {ieee} was aborted");
@@ -275,6 +277,7 @@ impl Worker {
                         cmd::IMAGE_BLOCK_RESPONSE,
                         Some(frame.tsn),
                         response,
+                        None,
                     )
                     .await
                 {
@@ -340,6 +343,7 @@ impl Worker {
                     CLUSTER,
                     cmd::UPGRADE_END_REQUEST,
                     end.tsn,
+                    protocol::zcl::status::SUCCESS,
                 )
                 .await;
             bail!("OTA update of {ieee} failed with reason: {end_status:#04x}");
@@ -354,6 +358,7 @@ impl Worker {
             cmd::UPGRADE_END_RESPONSE,
             Some(end.tsn),
             upgrade_end_response(image),
+            None,
         )
         .await
         .context("OTA upgrade end response failed")?;

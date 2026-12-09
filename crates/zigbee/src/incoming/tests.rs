@@ -118,4 +118,75 @@ fn no_default_response_to_a_broadcast() {
     assert!(!super::wants_default_response(
         &disabled, 0x0006, false, false
     ));
+    // the poll control check-in is answered with `checkinRsp`
+    let check_in = Header {
+        server_to_client: true,
+        command: 0x00,
+        ..toggle.clone()
+    };
+    assert!(!super::wants_default_response(
+        &check_in, 0x0020, false, false
+    ));
+}
+
+/// herdsman `implicitCheckin`: a write that a sleeping device (genPollCtrl, so its requests wait
+/// a day) couldn't take waits for it, and goes out when the device sends something: not a
+/// genPollCtrl frame (its check-in has its own answer, see `poll_control`), but any other.
+#[tokio::test(start_paused = true)]
+async fn a_sleeping_device_gets_its_requests_when_heard_from() {
+    use crate::request::ZclRequest;
+    use crate::test_support::{Sleepy, test_core_on};
+    use protocol::zcl::cmd;
+
+    const SENSOR: Ieee = Ieee(0x0015_8d00_0aaa_bbbb);
+    let record = json!({
+        "id": 2, "type": "EndDevice", "ieeeAddr": SENSOR, "nwkAddr": 0x1234,
+        "modelId": "RemoteControl", "epList": [1], "interviewCompleted": true, "meta": {},
+        "endpoints": {"1": {"epId": 1, "inClusterList": [0, 32], "outClusterList": []}}
+    });
+    let sleepy = Sleepy::default();
+    let (c, _host) = test_core_on("sleepy", &[record], Some(sleepy.link()));
+    assert_eq!(c.lock().pending.timeout(SENSOR), 86_400_000);
+    let settle = || async {
+        for _ in 0..20 {
+            tokio::task::yield_now().await;
+        }
+    };
+    // genOnOff write `onTime` (0x4001, uint16 10), no response waited for
+    let payload = vec![0x01, 0x40, 0x21, 0x0a, 0x00];
+    let write = ZclRequest::global(0x1234, 1, 0x0006, cmd::WRITE, payload).wait(false);
+    let request = tokio::spawn({
+        let c = c.clone();
+        async move { c.zcl_exchange(write).await }
+    });
+    settle().await;
+    assert!(c.lock().pending.has_pending(SENSOR));
+    sleepy.wake(true);
+    let from = super::Source {
+        nwk: 0x1234,
+        endpoint: 1,
+        lqi: 100,
+        group: 0,
+        broadcast: false,
+    };
+    // genPollCtrl report: checkinInterval (uint32) 14400
+    c.handle_zcl(
+        from,
+        0x0020,
+        &[0x18, 0x05, 0x0a, 0x00, 0x00, 0x23, 0x40, 0x38, 0x00, 0x00],
+    );
+    settle().await;
+    assert!(sleepy.take_delivered().is_empty());
+    assert!(!request.is_finished());
+    // genBasic report: appVersion (uint8) 3
+    c.handle_zcl(from, 0x0000, &[0x18, 0x06, 0x0a, 0x01, 0x00, 0x20, 0x03]);
+    settle().await;
+    let delivered = sleepy.take_delivered();
+    assert_eq!(delivered.len(), 1);
+    assert_eq!(
+        delivered[0][2..],
+        [cmd::WRITE, 0x01, 0x40, 0x21, 0x0a, 0x00]
+    );
+    assert!(matches!(request.await.unwrap(), Ok(None)));
+    assert!(!c.lock().pending.has_pending(SENSOR));
 }

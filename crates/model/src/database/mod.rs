@@ -245,6 +245,9 @@ pub enum InterviewState {
     Failed,
 }
 
+/// herdsman's name of the device's poll control check-in interval.
+const CHECKIN_INTERVAL: &str = "checkinInterval";
+
 impl DeviceRecord {
     /// A deep copy, for the database's copy-on-write. Every field is listed, so a new one
     /// can't be forgotten.
@@ -300,6 +303,30 @@ impl DeviceRecord {
             ep_id: id,
             ..Default::default()
         })
+    }
+
+    /// Whether an endpoint has `cluster` as input cluster (herdsman `supportsInputCluster`).
+    pub fn has_input_cluster(&self, cluster: u16) -> bool {
+        (self.endpoints.values()).any(|e| e.in_cluster_list.contains(&cluster))
+    }
+
+    /// herdsman `checkinInterval` in seconds, kept verbatim in [`Self::extra`] (a stored `null`
+    /// counts, as 0).
+    pub fn checkin_interval(&self) -> Option<f64> {
+        self.extra.get(CHECKIN_INTERVAL).map(protocol::js::number)
+    }
+
+    /// Sets herdsman `checkinInterval` (`None`: removed, herdsman's `undefined`).
+    pub fn set_checkin_interval(&mut self, seconds: Option<f64>) {
+        match seconds {
+            Some(s) => {
+                let value = protocol::js::number_json(s);
+                self.extra.insert(CHECKIN_INTERVAL.into(), value);
+            }
+            None => {
+                self.extra.remove(CHECKIN_INTERVAL);
+            }
+        }
     }
 
     pub fn is_coordinator(&self) -> bool {
@@ -407,6 +434,21 @@ mod tests {
     use super::*;
 
     pub(super) const LINE: &str = r#"{"id":2,"type":"EndDevice","ieeeAddr":"0x00124b0012345678","nwkAddr":12345,"manufId":4742,"manufName":"eWeLink","powerSource":"Battery","modelId":"DS01","epList":[1],"endpoints":{"1":{"profId":260,"epId":1,"devId":1026,"inClusterList":[0,3,1280,1],"outClusterList":[3],"clusters":{"genBasic":{"attributes":{"modelId":"DS01"}}},"binds":[],"configuredReportings":[],"meta":{}}},"appVersion":0,"stackVersion":0,"hwVersion":1,"dateCode":"20201026","swBuildId":"2.0","zclVersion":1,"interviewCompleted":true,"interviewState":"SUCCESSFUL","meta":{"configured":332242049},"lastSeen":1700000000000,"checkinInterval":null,"futureField":42}"#;
+
+    /// herdsman reads a stored `null` as present (`null * 1000` is 0) and writes integral
+    /// intervals without a fraction.
+    #[test]
+    fn checkin_interval_is_kept_like_herdsman() {
+        let mut dev: DeviceRecord = serde_json::from_str(LINE).unwrap();
+        assert_eq!(dev.checkin_interval(), Some(0.0));
+        dev.set_checkin_interval(Some(900.0));
+        assert_eq!(dev.extra["checkinInterval"].to_string(), "900");
+        dev.set_checkin_interval(Some(7.5));
+        assert_eq!(dev.checkin_interval(), Some(7.5));
+        dev.set_checkin_interval(None);
+        assert!(!dev.extra.contains_key("checkinInterval"));
+        assert_eq!(dev.checkin_interval(), None);
+    }
 
     /// zigbee2mqtt `Device.interviewed`: a failed (re-)interview keeps the definition, e.g. a
     /// sleeping sensor not answering the re-interview after an OTA update.

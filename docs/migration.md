@@ -1188,7 +1188,7 @@ image builds.
 
 ### Step 10: request engine
 
-**Status: 10.1 to 10.3 done** (10.2 without three Z-Stack steps, see 10.2b; branch
+**Status: 10.1 to 10.5 done** (10.2 without three Z-Stack steps, see 10.2b; branch
 `feature/modularity`). How it differs from the plan below:
 
 * **10.1:** the queue is `RequestQueue` (`crates/zigbee/src/request/queue.rs`), a port of
@@ -1250,6 +1250,46 @@ image builds.
     only, profalux's battery poll MAI-ZTP20*, the Bosch, Danfoss, Lumi FP300 / W600 and
     `writeTimeDaily` users aren't ported; `generateDefinition` reads only the cache here).
   * No behaviour changes yet: `ZclRequest::send_policy` is read by 10.4's queue.
+* **10.4:** `request/pending/`: `PendingRequests`, an aggregate under the core's lock (herdsman's
+  `RequestQueue` per endpoint and `pendingRequestTimeout` per device), cleared by `forget`.
+  * `Zigbee::zcl_exchange` is herdsman's `endpoint.sendRequest`: `filter` (unless `bulk`), then
+    `immediate` or no timeout is sent, `bulk` queued, anything else sent and queued when that
+    fails. The caller waits for the queued request; callers merged by `filter` get the same
+    reply or error. A queued request keeps its sequence number and goes to the device's network
+    address at the time it is sent.
+  * `filter` works on the encoded payload: `keep-payload` compares bytes, `keep-command` /
+    `keep-cmd-undiv` split read and write payloads into attribute records
+    (`zcl::write_records`). Unlike herdsman, a global and a cluster specific command with the
+    same ID are told apart (herdsman throws a TypeError on one such case).
+  * The flush (`send_pending`, herdsman `RequestQueue.send`): expired requests fail with their
+    last error (`Request rejected before first send` if never sent), `bulk` ones only when fast
+    polling, one flush per endpoint at a time unless fast polling. Expiry is checked only then,
+    as in herdsman: a request waits until the device is heard from.
+  * The implicit check-in (moved here from 10.5, or nothing would flush the queue): any ZCL
+    frame of the device but genPollCtrl's, its announce and its join (`poll_control.rs`).
+  * `pendingRequestTimeout` at load from `database.db`; `DeviceField::CheckinInterval` (the
+    quirk, which replaces `Extra("checkinInterval")`) and the interview reset it. The value
+    stays in the record's `extra` (`DeviceRecord::checkin_interval`), so a stored `null`
+    round-trips; `js::number_json` (moved from `devices::number`) writes it.
+  * The interview binds genPollCtrl to the coordinator and reads `checkinInterval`
+    (`immediate`, divided by 4) on each endpoint with it; a failure is only logged.
+  * When stopping, requests still queued fail (`reject_pending_requests`), so the requests in
+    flight that wait for them don't hold up the stop; herdsman's process just exits.
+* **10.5:** `Zigbee::check_in` (`poll_control.rs`), herdsman's `Device.onZclData` for a
+  genPollCtrl `checkin`, spawned after the converters got the message:
+  * with requests waiting or the interval unknown: `checkinRsp {startFastPolling: 1,
+    fastPollTimeout: 0}` with the check-in's sequence number (`immediate`, no default response),
+    the interval read if unknown, `send_pending(ieee, true)` (`bulk` too), then `fastPollStop`
+    (also after a failed read); otherwise `checkinRsp {startFastPolling: 0}`.
+  * The check-in gets no generic default response (`wants_default_response`, like the IAS
+    enroll request); a failed one is logged and answered with a FAILURE default response, even
+    when the check-in disabled default responses, as herdsman's `sendDefaultResponse` does.
+  * The default response frame is built in one place (`request::default_response`);
+    `send_default_response` takes the status. `protocol::zcl::status::{SUCCESS, FAILURE}`.
+  * An interval read at check-in is stored as `Change::Volatile`: herdsman keeps it in memory
+    and writes it with the device's next `save()`.
+  * Converters still get the check-in, so Legrand's `stop_poll_on_checkin` sends its own
+    `fastPollStop`, as in zigbee2mqtt.
 * **10.2b (open):** zigbee-znp 0.4.0 has no `UTIL_ASSOC_GET_WITH_ADDRESS` / `REMOVE` / `ADD`,
   `ZDO_EXT_ROUTE_DISC` or `ZDO_NWK_ADDR_REQ` (and no raw MT requests). Until it does, a route
   discovery is only its 3 s settling pause, the network address check does nothing, and the
@@ -1316,8 +1356,9 @@ image builds.
 * **10.4 Pending queue** per endpoint:
   * expiry and `filter` semantics;
   * `pendingRequestTimeout` from the database at load;
-  * the interview binds `genPollCtrl` and stores `checkinInterval`.
-* **10.5 Check-in handling** as above, plus the implicit check-in on any incoming message.
+  * the interview binds `genPollCtrl` and stores `checkinInterval`;
+  * the implicit check-in on any incoming message (moved from 10.5).
+* **10.5 Check-in handling** as above.
 
 **Risks:** per-device ordering changes timing everywhere (configure, OTA, availability pings).
 The permit held through the response wait lowers throughput on Z-Stack < 3.x.0 (2 permits), as

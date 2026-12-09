@@ -98,6 +98,20 @@ pub fn number_to_string(v: f64) -> String {
     }
 }
 
+/// A number as JavaScript writes it in JSON: integers without a fractional part, NaN as `null`
+/// (`JSON.stringify(NaN)`).
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "only integral values below 2^53 are converted"
+)]
+pub fn number_json(v: f64) -> Json {
+    if v.fract() == 0.0 && v.abs() < 9.0e15 {
+        Json::from(v as i64)
+    } else {
+        Json::from(v)
+    }
+}
+
 /// `Number(value)`: `null`, `""` and `[]` are 0, booleans 1 / 0, strings must be a whole
 /// number literal (decimal, `0x` / `0o` / `0b`, `Infinity`), anything else is NaN.
 pub fn number(v: &Json) -> f64 {
@@ -255,6 +269,14 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn integers_have_no_fraction() {
+        assert_eq!(number_json(21.0).to_string(), "21");
+        assert_eq!(number_json(21.5).to_string(), "21.5");
+        // a missing value computed as NaN is published as null (`JSON.stringify(NaN)`)
+        assert_eq!(number_json(f64::NAN), Json::Null);
+    }
 
     /// Node: `Number.parseInt(x, 10)`
     #[test]

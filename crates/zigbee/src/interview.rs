@@ -7,6 +7,7 @@ use anyhow::{Result, anyhow, bail};
 use serde_json::Value as Json;
 
 use super::incoming::IAS_ZONE;
+use super::request::POLL_CTRL;
 use super::{Changed, ConfigureTrigger, CoreEvent, InterviewStatus, Zigbee};
 use devices::{Definition, DeviceEvent, Fields, Payload, ZclAction, ZclOptions};
 use model::database::{Change, DeviceRecord, EndpointRecord, InterviewState};
@@ -287,6 +288,12 @@ impl Zigbee {
         {
             self.enroll_ias_zone(ieee, ep).await?;
         }
+
+        let poll_control: Vec<u8> = (endpoints.iter())
+            .filter(|e| e.input_clusters.contains(&POLL_CTRL))
+            .map(|e| e.endpoint)
+            .collect();
+        self.bind_poll_control(ieee, &poll_control).await;
         Ok(())
     }
 

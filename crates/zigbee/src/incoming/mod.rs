@@ -7,7 +7,7 @@ use tokio::sync::mpsc;
 
 use super::cluster_commands::parse_cluster_command;
 use super::ias::enroll_response;
-use super::request::ZclReply;
+use super::request::{POLL_CTRL, ZclReply, default_response};
 use super::{Changed, CoreEvent, OtaFrame, Zigbee};
 use adapter::AdapterEvent;
 use devices::MessageType;
@@ -15,7 +15,7 @@ use devices::{Action, Definition, DeviceEvent, Payload, PayloadExt, ZclMessage};
 use model::database::{Change, DeviceRecord, InterviewState};
 use model::util::now_ms;
 use protocol::types::{DeviceType, EntityId, Ieee};
-use protocol::zcl::{self, Frame, cmd};
+use protocol::zcl::{self, Frame, cmd, status};
 use protocol::{ota, zdo};
 
 pub(super) const IAS_ZONE: u16 = 0x0500;
@@ -118,6 +118,10 @@ impl Zigbee {
             return tracing::debug!("ZCL message from unknown device {sender:#06x}");
         };
         let ieee = dev.ieee_addr;
+        // not for genPollCtrl, whose check-in has its own answer (herdsman `onZclOrRawData`)
+        if cluster != POLL_CTRL {
+            self.implicit_checkin(ieee);
+        }
         let def = self.definition_for(&dev);
         let clusters = def.as_deref().map(Definition::clusters).unwrap_or_default();
         let h = frame.header.clone();
@@ -175,23 +179,16 @@ impl Zigbee {
         }
 
         let ias_enroll_request = is_ias_enroll_request(&h, cluster);
+        let check_in = is_check_in(&h, cluster).then(|| h.clone());
         let skip_default_response = def.as_deref().is_some_and(|d| d.skip_default_response);
         if !skip_default_response
             && wants_default_response(&h, cluster, broadcast, msg_type == MessageType::Raw)
         {
             let this = self.clone();
+            let (command, seq) = (h.command, h.seq);
+            let (direction, manufacturer) = (!h.server_to_client, h.manufacturer_code);
             self.tasks.spawn(async move {
-                let f = Frame {
-                    header: zcl::Header {
-                        cluster_specific: false,
-                        manufacturer_code: h.manufacturer_code,
-                        server_to_client: !h.server_to_client,
-                        disable_default_response: true,
-                        seq: h.seq,
-                        command: cmd::DEFAULT_RSP,
-                    },
-                    payload: vec![h.command, 0x00],
-                };
+                let f = default_response(command, status::SUCCESS, seq, direction, manufacturer);
                 let _ = this.send_frame(sender, endpoint, cluster, &f).await;
             });
         }
@@ -217,6 +214,12 @@ impl Zigbee {
             group_id: group,
         };
         self.process_message(ieee, msg);
+        // answered after the converters got it, as herdsman's `onZclData` follows the message
+        if let Some(h) = check_in {
+            let this = self.clone();
+            self.tasks
+                .spawn(async move { this.check_in(ieee, endpoint, h).await });
+        }
         self.configure_when_seen(ieee);
         self.emit(CoreEvent::DeviceSeen { ieee });
     }
@@ -377,6 +380,7 @@ impl Zigbee {
             let needs = interviewed == Some(false) && !interviewing;
             (is_new, needs)
         };
+        self.implicit_checkin(ieee);
         let host = self.host();
         if is_new {
             host.device_joined(ieee);
@@ -434,15 +438,22 @@ fn is_ias_enroll_request(h: &zcl::Header, cluster: u16) -> bool {
     h.cluster_specific && cluster == IAS_ZONE && h.command == 0x01
 }
 
+/// A genPollCtrl `checkin` of a sleeping device (answered with `checkinRsp`).
+fn is_check_in(h: &zcl::Header, cluster: u16) -> bool {
+    h.cluster_specific && h.server_to_client && cluster == POLL_CTRL && h.command == 0x00
+}
+
 /// Whether zigbee-herdsman answers a frame with a default response (`Device.onZclData`): not a
 /// broadcast (`wasBroadcast`), not with `disableDefaultResponse`, and not a command that has its
-/// own response (OTA requests, the IAS enroll request, which the enroll response acknowledges).
+/// own response (OTA requests, the IAS enroll request, which the enroll response acknowledges,
+/// and the poll control check-in).
 fn wants_default_response(h: &zcl::Header, cluster: u16, broadcast: bool, raw: bool) -> bool {
     if broadcast || h.disable_default_response || raw {
         return false;
     }
     let has_response = (is_ota_request(h, cluster) && ota::cmd::has_response(h.command))
-        || is_ias_enroll_request(h, cluster);
+        || is_ias_enroll_request(h, cluster)
+        || is_check_in(h, cluster);
     (h.cluster_specific || h.command == cmd::REPORT) && !has_response
 }
 

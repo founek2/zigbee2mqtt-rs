@@ -10,6 +10,10 @@ impl<'a> Reader<'a> {
     pub fn new(buf: &'a [u8]) -> Self {
         Self { buf, pos: 0 }
     }
+    /// The bytes read so far.
+    pub fn position(&self) -> usize {
+        self.pos
+    }
     pub fn remaining(&self) -> usize {
         self.buf.len().saturating_sub(self.pos)
     }

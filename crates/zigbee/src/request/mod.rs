@@ -3,9 +3,11 @@
 //! ([`Link`]).
 
 mod link;
+mod pending;
 mod queue;
 
 pub use link::Link;
+pub(super) use pending::{POLL_CTRL, PendingRequests};
 
 use parking_lot::Mutex;
 use std::collections::HashMap;
@@ -244,13 +246,6 @@ pub(super) struct ZclRequest {
     /// herdsman `disableRecovery`: no second attempt, no recovery of a missing response.
     pub disable_recovery: bool,
     /// herdsman `sendPolicy` (`None`: [`SendPolicy::default_for`] the command).
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "read by the pending queue of sleepy devices (step 10.4)"
-        )
-    )]
     pub send_policy: Option<SendPolicy>,
 }
 
@@ -338,6 +333,28 @@ impl ZclRequest {
     }
 }
 
+/// The default response with `status` to the command `command` with sequence number `seq`, sent
+/// `server_to_client` (the other direction than the command), asking for no response.
+pub(super) fn default_response(
+    command: u8,
+    status: u8,
+    seq: u8,
+    server_to_client: bool,
+    manufacturer_code: Option<u16>,
+) -> Frame {
+    Frame {
+        header: zcl::Header {
+            cluster_specific: false,
+            manufacturer_code,
+            server_to_client,
+            disable_default_response: true,
+            seq,
+            command: cmd::DEFAULT_RSP,
+        },
+        payload: vec![command, status],
+    }
+}
+
 impl Zigbee {
     pub(super) async fn zdo_request(
         &self,
@@ -407,8 +424,9 @@ impl Zigbee {
         Ok(Some(f))
     }
 
-    /// Sends a ZCL frame and, when `req.wait`, returns the response as it came.
-    pub(super) async fn zcl_exchange(&self, req: ZclRequest) -> Result<Option<ZclReply>> {
+    /// Sends a ZCL frame now and, when `req.wait`, returns the response as it came: one attempt
+    /// of [`Self::zcl_exchange`].
+    async fn zcl_transmit(&self, req: ZclRequest) -> Result<Option<ZclReply>> {
         let frame = self.zcl_frame(&req);
         let ZclRequest {
             nwk,
@@ -489,7 +507,8 @@ impl Zigbee {
         Ok(())
     }
 
-    /// A default response (success) to a client -> server command.
+    /// A default response with `status` (herdsman `endpoint.defaultResponse`) to a client ->
+    /// server command.
     pub async fn send_default_response(
         &self,
         nwk: u16,
@@ -497,18 +516,9 @@ impl Zigbee {
         cluster: u16,
         command: u8,
         tsn: u8,
+        status: u8,
     ) -> CoreResult<()> {
-        let f = Frame {
-            header: zcl::Header {
-                cluster_specific: false,
-                manufacturer_code: None,
-                server_to_client: true,
-                disable_default_response: true,
-                seq: tsn,
-                command: cmd::DEFAULT_RSP,
-            },
-            payload: vec![command, 0x00],
-        };
+        let f = default_response(command, status, tsn, true, None);
         self.send_frame(nwk, endpoint, cluster, &f).await?;
         Ok(())
     }

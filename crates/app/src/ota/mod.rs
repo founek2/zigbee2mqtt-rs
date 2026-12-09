@@ -256,6 +256,8 @@ async fn next_frame(session: &mut Session, commands: &[u8], timeout: Duration) -
 }
 
 impl Worker {
+    /// An OTA cluster command to the device (herdsman `commandResponse`), with herdsman's
+    /// `sendPolicy` (`None`: the default for the command).
     async fn send(
         &self,
         dev: &DeviceRecord,
@@ -263,9 +265,11 @@ impl Worker {
         command: u8,
         tsn: Option<u8>,
         payload: Vec<u8>,
+        send_policy: Option<SendPolicy>,
     ) -> Result<()> {
-        self.cx
-            .send_zcl_response(dev.nwk_addr, endpoint, CLUSTER, command, tsn, payload, None)
+        let nwk = dev.nwk_addr;
+        (self.cx)
+            .send_zcl_response(nwk, endpoint, CLUSTER, command, tsn, payload, send_policy)
             .await
     }
 
@@ -282,18 +286,9 @@ impl Worker {
         endpoint: u8,
         session: &mut Session,
     ) -> Result<(Current, OtaFrame)> {
-        let immediate = Some(SendPolicy::Immediate);
         let payload = vec![0x00, 100];
-        (self.cx)
-            .send_zcl_response(
-                dev.nwk_addr,
-                endpoint,
-                CLUSTER,
-                cmd::IMAGE_NOTIFY,
-                None,
-                payload,
-                immediate,
-            )
+        let immediate = Some(SendPolicy::Immediate);
+        self.send(dev, endpoint, cmd::IMAGE_NOTIFY, None, payload, immediate)
             .await
             .context("Device didn't respond to OTA request")?;
         let frame = next_frame(
@@ -422,6 +417,7 @@ impl Worker {
             cmd::QUERY_NEXT_IMAGE_RESPONSE,
             Some(query.tsn),
             vec![status::NO_IMAGE_AVAILABLE],
+            None,
         )
         .await?;
         self.check_current(source, &current, &dev, &extra).await

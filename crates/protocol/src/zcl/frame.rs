@@ -10,6 +10,7 @@ pub mod cmd {
     pub const READ: u8 = 0x00;
     pub const READ_RSP: u8 = 0x01;
     pub const WRITE: u8 = 0x02;
+    pub const WRITE_UNDIVIDED: u8 = 0x03;
     pub const WRITE_RSP: u8 = 0x04;
     pub const WRITE_NO_RSP: u8 = 0x05;
     pub const CONFIGURE_REPORTING: u8 = 0x06;
@@ -162,6 +163,24 @@ pub fn parse_read_response(payload: &[u8]) -> Vec<(u16, Result<Json, u8>)> {
             Some(v) => out.push((id, Ok(v))),
             None => break,
         }
+    }
+    out
+}
+
+/// The records of a write attributes payload (`[attrId u16][type u8][value]...`), each with its
+/// bytes: herdsman's pending queue drops the attributes a newer write sets again.
+pub fn write_records(payload: &[u8]) -> Vec<(u16, &[u8])> {
+    let mut r = Reader::new(payload);
+    let mut out = vec![];
+    while r.remaining() >= 3 {
+        let start = r.position();
+        let (Some(id), Some(data_type)) = (r.u16(), r.u8()) else {
+            break;
+        };
+        if read_value(&mut r, data_type).is_none() {
+            break;
+        }
+        out.push((id, &payload[start..r.position()]));
     }
     out
 }
@@ -345,5 +364,21 @@ mod tests {
             p,
             vec![0x00, 0x21, 0x00, dt::UINT8, 0x10, 0x0e, 0x20, 0x1c, 0x02]
         );
+    }
+
+    #[test]
+    fn splits_write_records() {
+        use super::*;
+        let p = encode_write(&[
+            (0x0000, dt::UINT8, json!(5)),
+            (0x0010, dt::CHAR_STR, json!("ab")),
+            (0x4001, dt::UINT16, json!(300)),
+        ])
+        .unwrap();
+        let records = write_records(&p);
+        let ids: Vec<u16> = records.iter().map(|(id, _)| *id).collect();
+        assert_eq!(ids, [0x0000, 0x0010, 0x4001]);
+        assert_eq!(records[1].1, [0x10, 0x00, dt::CHAR_STR, 2, b'a', b'b']);
+        assert_eq!(records.iter().map(|(_, b)| b.len()).sum::<usize>(), p.len());
     }
 }

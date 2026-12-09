@@ -276,9 +276,10 @@ impl ExtensionCx {
         cluster: u16,
         command: u8,
         tsn: u8,
+        status: u8,
     ) -> Result<()> {
         (self.app.zigbee())
-            .send_default_response(nwk, endpoint, cluster, command, tsn)
+            .send_default_response(nwk, endpoint, cluster, command, tsn, status)
             .await?;
         Ok(())
     }

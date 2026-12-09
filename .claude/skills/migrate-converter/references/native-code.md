@@ -63,7 +63,7 @@ These already exist:
 | `"ON"` / `"OFF"` (`value.toLowerCase() === 'on'`, `state ? 'ON' : 'OFF'`) | `types::OnOff` (`s.parse()`, `OnOff::from(bool)`, `.into()` for JSON) |
 | `"OPEN"` / `"CLOSE"` (`closed ? 'CLOSE' : 'OPEN'`) | `types::OpenClose` (`OpenClose::closed(bool)`, `.into()` for JSON) |
 | `if (Array.isArray(meta.mapped)) throw new Error("Not supported for groups")` | `set.not_for_groups()?` |
-| `device.powerSource = ..`, `device.meta.x = ..`, `device.softwareBuildID = ..; device.save()` | `Action::set_device_field(DeviceField::PowerSource, value)` (`SwBuildId`, `HwVersion`, `Meta(key)`, `Extra(name)`) |
+| `device.powerSource = ..`, `device.meta.x = ..`, `device.softwareBuildID = ..; device.save()` | `Action::set_device_field(DeviceField::PowerSource, value)` (`SwBuildId`, `HwVersion`, `Meta(key)`, `CheckinInterval`) |
 | Lumi `manuSpecificLumi` reads / writes with `manufacturerOptions.lumi` | `vendors::lumi::helpers::{lumi, lumi_write, lumi_write_to, lumi_read}` |
 | herdsman `utils.toCamelCase` | `devices::utils::to_camel_case` |
 | `/set` / `/get` converter context (`meta.message`, `meta.endpoint_name`, `entity`, `meta.mapped.meta.*` flags) | `SetMeta` (`set.message`, `set.endpoint_name`, `set.target`, `set.definition_flag(..)`: herdsman `getMetaValue(.., "allEqual")`, so groups need every member to agree) |
