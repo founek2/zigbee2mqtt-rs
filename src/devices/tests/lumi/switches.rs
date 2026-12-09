@@ -113,7 +113,8 @@ fn lumi_opple_hold_assumes_a_release_after_5_s() {
     let reg = registry();
     let (def, dev) = lumi(&reg, "lumi.remote.b286acn03");
     let empty = Payload::new();
-    let m = meta(&reg, &def, &dev, &empty, &empty);
+    let dev = &Arc::new(dev.test_copy());
+    let m = meta(&reg, &def, dev, &empty, &empty);
     let hold = cmd(
         "genMultistateInput",
         "attributeReport",
@@ -122,7 +123,7 @@ fn lumi_opple_hold_assumes_a_release_after_5_s() {
         json!({"presentValue": 0}),
     );
     assert_eq!(
-        convert(&reg, &def, &dev, hold.clone()),
+        convert(&reg, &def, dev, hold.clone()),
         json!({"action": "button_2_hold"})
     );
     assert_eq!(
@@ -230,12 +231,13 @@ fn lumi_action_release_publishes_the_extra_action_first() {
     let reg = registry();
     let (def, dev) = lumi(&reg, "lumi.ctrl_neutral2");
     let empty = Payload::new();
-    let m = meta(&reg, &def, &dev, &empty, &empty);
+    let dev = &Arc::new(dev.test_copy());
+    let m = meta(&reg, &def, dev, &empty, &empty);
     let press = |v: i64| cmd("genOnOff", "attributeReport", 4, 1, json!({"onOff": v}));
     let before = |a: &str| vec![Action::PublishBefore(data(json!({"action": a})))];
     // hold, then release: hold_release before release
     assert_eq!(
-        convert(&reg, &def, &dev, press(0)),
+        convert(&reg, &def, dev, press(0)),
         json!({"action": "hold_left"})
     );
     assert!(reg.respond(&def, &press(0), &m).is_empty());
@@ -271,7 +273,8 @@ fn lumi_basic_operation_mode() {
     // control_relay of the right button
     let message = data(json!({"operation_mode": "control_relay"}));
     let empty = Payload::new();
-    let m = meta(&reg, &def, &dev, &empty, &empty)
+    let dev = &Arc::new(dev.test_copy());
+    let m = meta(&reg, &def, dev, &empty, &empty)
         .for_set(&message)
         .with_endpoint(Some("right"));
     let r = reg
@@ -302,15 +305,16 @@ fn wxkg01lm_click_hold_release() {
     let (def, dev) = lumi(&reg, "lumi.sensor_switch");
     let empty = Payload::new();
     let on_off = |tsn: u8, v: i64| cmd("genOnOff", "attributeReport", 1, tsn, json!({"onOff": v}));
-    let m = meta(&reg, &def, &dev, &empty, &empty);
+    let dev = &Arc::new(dev.test_copy());
+    let m = meta(&reg, &def, dev, &empty, &empty);
 
-    assert_eq!(convert(&reg, &def, &dev, on_off(1, 0)), json!({}));
+    assert_eq!(convert(&reg, &def, dev, on_off(1, 0)), json!({}));
     assert_eq!(
         timer_ms(&reg.respond(&def, &on_off(1, 0), &m), "lumi_wxkg01lm_1"),
         [1000]
     );
     assert_eq!(
-        convert(&reg, &def, &dev, on_off(2, 1)),
+        convert(&reg, &def, dev, on_off(2, 1)),
         json!({"action": "single"})
     );
     assert!(matches!(
@@ -320,8 +324,9 @@ fn wxkg01lm_click_hold_release() {
 
     // held: the timer publishes `hold`, the release then `release`
     let options = data(json!({"hold_timeout": 2000, "hold_timeout_expire": 6000}));
-    let m = meta(&reg, &def, &dev, &options, &empty);
-    assert_eq!(convert(&reg, &def, &dev, on_off(3, 0)), json!({}));
+    let dev = &Arc::new(dev.test_copy());
+    let m = meta(&reg, &def, dev, &options, &empty);
+    assert_eq!(convert(&reg, &def, dev, on_off(3, 0)), json!({}));
     let actions = reg.respond(&def, &on_off(3, 0), &m);
     assert_eq!(timer_ms(&actions, "lumi_wxkg01lm_1"), [2000]);
     let Some(Action::Timer { action, .. }) = actions.first() else {
@@ -330,29 +335,29 @@ fn wxkg01lm_click_hold_release() {
     let Action::ForDevice(f) = action.as_ref() else {
         panic!("{action:?}")
     };
-    let fired = (f.0)(&dev, reg.store(), &Payload::new());
+    let fired = (f.0)(dev, reg.store(), &Payload::new());
     assert_eq!(
         fired[0],
         Action::PublishState(data(json!({"action": "hold"})))
     );
     assert_eq!(timer_ms(&fired, "lumi_wxkg01lm_expire_1"), [6000]);
-    let released = convert(&reg, &def, &dev, on_off(4, 1));
+    let released = convert(&reg, &def, dev, on_off(4, 1));
     assert_eq!(released["action"], "release");
     assert!(released["action_duration"].as_f64().unwrap() >= 0.0);
     // the hold is over: another release publishes nothing
-    assert_eq!(convert(&reg, &def, &dev, on_off(5, 1)), json!({}));
+    assert_eq!(convert(&reg, &def, dev, on_off(5, 1)), json!({}));
 
     let clicks = |tsn: u8, n: i64| cmd("genOnOff", "attributeReport", 1, tsn, json!({"32768": n}));
     assert_eq!(
-        convert(&reg, &def, &dev, clicks(6, 2)),
+        convert(&reg, &def, dev, clicks(6, 2)),
         json!({"action": "double"})
     );
     assert_eq!(
-        convert(&reg, &def, &dev, clicks(7, 4)),
+        convert(&reg, &def, dev, clicks(7, 4)),
         json!({"action": "quadruple"})
     );
     assert_eq!(
-        convert(&reg, &def, &dev, clicks(8, 7)),
+        convert(&reg, &def, dev, clicks(8, 7)),
         json!({"action": "many"})
     );
 }

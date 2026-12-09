@@ -359,6 +359,7 @@ fn sonoff_basic_zb1gsp_firmware_gates_and_electricity_records() {
         }
     );
     let empty = Payload::new();
+    let new = Arc::new(new);
     let m = meta(&reg, &def, &new, &empty);
     let packet0 = [
         24, 7, 13, 0, 0, 11, 2, 0, 0, 0, 100, 0, 0, 0, 1, 0, 0, 0, 200, 0, 0, 0, 2, 0, 0, 0, 208,

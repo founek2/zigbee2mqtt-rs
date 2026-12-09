@@ -19,7 +19,8 @@ fn ts0726_scenes_and_on_off_options() {
         json!({"action": "scene_2"})
     );
     let message = data(json!({"switch_mode": "scene"}));
-    let m = tuya_meta(&reg, &def, &dev, &message, Some("l1"));
+    let dev = &Arc::new(dev.test_copy());
+    let m = tuya_meta(&reg, &def, dev, &message, Some("l1"));
     let r = reg
         .convert_set(&def, "switch_mode", &json!("scene"), &m)
         .unwrap();
@@ -49,7 +50,8 @@ fn ts0726_scenes_and_on_off_options() {
     // powerOnBehavior3: manuSpecificTuya 0x4002 per endpoint
     let (def, dev) = tdev("TS0004", "_TZ3210_iymfxdis");
     let message = data(json!({"power_on_behavior": "previous"}));
-    let m = tuya_meta(&reg, &def, &dev, &message, Some("l1"));
+    let dev = &Arc::new(dev.test_copy());
+    let m = tuya_meta(&reg, &def, dev, &message, Some("l1"));
     let r = reg
         .convert_set(&def, "power_on_behavior", &json!("previous"), &m)
         .unwrap();
@@ -89,7 +91,8 @@ fn tuya_light_min_brightness_power_on_behavior_and_move_condition() {
         );
     }
     let message = data(json!({"min_brightness": 10}));
-    let m = tuya_meta(&reg, &def, &dev, &message, None);
+    let dev = &Arc::new(dev.test_copy());
+    let m = tuya_meta(&reg, &def, dev, &message, None);
     let r = reg
         .convert_set(&def, "min_brightness", &json!(10), &m)
         .unwrap();
@@ -116,6 +119,7 @@ fn tuya_light_min_brightness_power_on_behavior_and_move_condition() {
         let (def, dev) = tdev("TS0505B", man);
         let message = data(json!({"brightness": 100}));
         let state = data(json!({"state": "ON"}));
+        let dev = Arc::new(dev.test_copy());
         let m = Meta::new(&def, &dev, reg.store(), &message, &state).for_set(&message);
         let r = reg
             .convert_set(&def, "brightness", &json!(100), &m)
@@ -151,6 +155,7 @@ fn ts110e_dimmer_converters() {
     let set = |message: Json, state: Json| {
         let message = data(message);
         let state = data(state);
+        let dev = Arc::new(dev.test_copy());
         let m = Meta::new(&def, &dev, reg.store(), &message, &state).for_set(&message);
         let key = message.keys().next().unwrap().clone();
         reg.convert_set(&def, &key, &message[&key], &m).unwrap()
@@ -205,7 +210,8 @@ fn tuya_led_controllers() {
     let def = reg.find(Some("TS0504B"), None).expect("TS0504B");
     let dev = tuya_device("TS0504B", "_TZ3000_unknown");
     let message = data(json!({"color": {"r": 255, "g": 255, "b": 255}}));
-    let m = tuya_meta(&reg, &def, &dev, &message, None);
+    let dev = &Arc::new(dev.test_copy());
+    let m = tuya_meta(&reg, &def, dev, &message, None);
     let r = reg
         .convert_set(&def, "color", &message["color"], &m)
         .unwrap();
@@ -246,6 +252,7 @@ fn tuya_dimmer_datapoints_scale_and_skip() {
     // tuya.skip.stateOnAndBrightnessPresent: already ON, only the brightness is sent
     let message = data(json!({"state": "ON", "brightness": 127}));
     let state = data(json!({"state": "ON"}));
+    let dev = Arc::new(dev.test_copy());
     let m = Meta::new(&def, &dev, reg.store(), &message, &state).for_set(&message);
     let r = reg.convert_set(&def, "state", &json!("ON"), &m).unwrap();
     let sent: Vec<(u8, Vec<u8>)> = r

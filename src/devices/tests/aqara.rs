@@ -162,6 +162,7 @@ fn sp_euc01_to_zigbee() {
     let def = reg.find(Some("lumi.plug.maeu01"), None).unwrap();
     let dev = device("lumi.plug.maeu01");
     let state = Payload::new();
+    let dev = Arc::new(dev);
     let meta = Meta::new(&def, &dev, reg.store(), &EMPTY, &state).for_set(&EMPTY);
 
     let r = reg.convert_set(&def, "state", &json!("ON"), &meta).unwrap();
@@ -256,6 +257,7 @@ fn mccgq11lm_definition_and_lumi_struct() {
         DeviceField::Extra("checkinInterval".into()),
         3600
     )));
+    let dev = &Arc::new(dev.test_copy());
     let r = reg
         .convert_set(
             &def,
@@ -263,7 +265,7 @@ fn mccgq11lm_definition_and_lumi_struct() {
             &json!("identify"),
             &Meta::new(
                 &def,
-                &dev,
+                dev,
                 reg.store(),
                 &data(json!({"identify_timeout": 10})),
                 &EMPTY,

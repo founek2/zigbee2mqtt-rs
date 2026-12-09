@@ -73,6 +73,7 @@ pub(super) fn msg(cluster: &str, msg_type: &str, data: Json) -> ZclMessage {
 }
 
 pub(super) fn convert(reg: &Registry, def: &Definition, dev: &DeviceRecord, m: ZclMessage) -> Json {
+    let dev = &Arc::new(dev.test_copy());
     let meta = Meta::new(def, dev, reg.store(), &EMPTY, &EMPTY);
     Json::Object(reg.convert_from_zigbee(def, &m, &meta))
 }
@@ -118,6 +119,7 @@ pub(super) fn set_with(
     key: &str,
 ) -> anyhow::Result<SetResult> {
     let (state, message) = (data(state), data(message));
+    let dev = &Arc::new(dev.test_copy());
     let meta = Meta::new(def, dev, reg.store(), &EMPTY, &state).for_set(&message);
     let value = message[key].clone();
     let index = reg.find_converter(def, key).expect("converter");
@@ -281,6 +283,7 @@ fn set_routed_with(
         .converter
         .ok_or_else(|| anyhow::anyhow!("no converter handles '{}'", routed.key))?;
     let message = Registry::strip_endpoint(message, routed.endpoint_name.as_deref());
+    let dev = &Arc::new(dev.test_copy());
     let meta = Meta::new(def, dev, reg.store(), &EMPTY, state)
         .for_set(&message)
         .with_endpoint(routed.endpoint_name.as_deref());

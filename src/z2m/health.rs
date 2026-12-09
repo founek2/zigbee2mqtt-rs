@@ -154,7 +154,7 @@ impl Bridge {
     pub(super) fn spawn_health(self: &Arc<Self>) {
         let minutes = self
             .controller
-            .read(|v| v.config.settings.health.interval)
+            .read(|v| v.config.settings().health.interval)
             .max(1.0);
         let this = self.clone();
         tokio::spawn(async move {

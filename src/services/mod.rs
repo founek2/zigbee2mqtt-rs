@@ -23,21 +23,21 @@ use crate::types::Ieee;
 pub trait DeviceIo: Clone + Send + Sync + 'static {
     /// The settings now: read them where they are used, so a change applies right away.
     fn settings(&self) -> Arc<Settings>;
-    fn device(&self, ieee: Ieee) -> Option<DeviceRecord>;
-    fn devices(&self) -> Vec<DeviceRecord>;
+    fn device(&self, ieee: Ieee) -> Option<Arc<DeviceRecord>>;
+    fn devices(&self) -> Vec<Arc<DeviceRecord>>;
     fn friendly_name(&self, ieee: Ieee) -> String;
-    fn device_settings(&self, ieee: Ieee) -> DeviceSettings;
+    fn device_settings(&self, ieee: Ieee) -> Arc<DeviceSettings>;
     fn definition_for(&self, dev: &DeviceRecord) -> Option<Arc<Definition>>;
     /// Configured groups with their members.
     fn groups(&self) -> Vec<GroupInfo>;
     /// The scenes of a group stored with its member endpoints.
     fn group_scenes(&self, id: u16) -> Vec<SceneInfo>;
     /// Cached state of a group.
-    fn group_state(&self, id: u16) -> Payload;
+    fn group_state(&self, id: u16) -> Arc<Payload>;
     /// Merges `update` into the group state and publishes it.
     fn publish_group_state(&self, id: u16, update: Payload);
     /// Cached state of a device.
-    fn state(&self, ieee: Ieee) -> Payload;
+    fn state(&self, ieee: Ieee) -> Arc<Payload>;
     /// Merges `update` into the device state and publishes it.
     fn publish_state(&self, ieee: Ieee, update: Payload);
     /// Changes the state of every device in place, without publishing it.
@@ -81,11 +81,11 @@ impl DeviceIo for Arc<Controller> {
         Controller::settings(self).borrow().clone()
     }
 
-    fn device(&self, ieee: Ieee) -> Option<DeviceRecord> {
+    fn device(&self, ieee: Ieee) -> Option<Arc<DeviceRecord>> {
         Controller::device(self, ieee)
     }
 
-    fn devices(&self) -> Vec<DeviceRecord> {
+    fn devices(&self) -> Vec<Arc<DeviceRecord>> {
         Controller::devices(self)
     }
 
@@ -93,7 +93,7 @@ impl DeviceIo for Arc<Controller> {
         Controller::friendly_name(self, ieee)
     }
 
-    fn device_settings(&self, ieee: Ieee) -> DeviceSettings {
+    fn device_settings(&self, ieee: Ieee) -> Arc<DeviceSettings> {
         Controller::device_settings(self, ieee)
     }
 
@@ -109,7 +109,7 @@ impl DeviceIo for Arc<Controller> {
         Controller::group_scenes(self, id)
     }
 
-    fn group_state(&self, id: u16) -> Payload {
+    fn group_state(&self, id: u16) -> Arc<Payload> {
         Controller::group_state(self, id)
     }
 
@@ -117,7 +117,7 @@ impl DeviceIo for Arc<Controller> {
         Controller::publish_group_state(self, id, update);
     }
 
-    fn state(&self, ieee: Ieee) -> Payload {
+    fn state(&self, ieee: Ieee) -> Arc<Payload> {
         Controller::state(self, ieee)
     }
 

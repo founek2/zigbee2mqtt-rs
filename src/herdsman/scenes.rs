@@ -45,7 +45,7 @@ impl Controller {
             .then(|| self.state(ieee));
             self.update_device(ieee, Change::Structural, |d| {
                 if let Some(record) = d.endpoints.get_mut(&ep) {
-                    apply(record, change, current.as_ref());
+                    apply(record, change, current.as_deref());
                 }
             });
         }

@@ -7,7 +7,7 @@ use serde_json::{Map, Value as Json, json};
 use super::Bridge;
 use crate::config::{Delivery, LastSeen, Output};
 use crate::database::DeviceRecord;
-use crate::devices::PayloadExt;
+use crate::devices::{Payload, PayloadExt};
 use crate::types::{EntityId, Ieee};
 
 /// `advanced.last_seen` formatting of a device's last seen time.
@@ -82,7 +82,7 @@ impl Bridge {
         let dev = self.controller.device(ieee);
         let definition = dev.as_ref().and_then(|d| self.controller.definition_for(d));
         let (topic, delivery, homeassistant, output) = self.controller.read(|v| {
-            let settings = &v.config.settings;
+            let settings = &v.config.settings();
             let name = v.config.friendly_name(ieee);
             if settings.mqtt.include_device_information
                 && let Some(d) = &dev
@@ -115,7 +115,7 @@ impl Bridge {
     pub(super) fn publish_group_state(&self, id: u16, mut message: Map<String, Json>) {
         let settings = self.controller.group_settings(id);
         let (homeassistant, output) = self.controller.read(|v| {
-            let s = &v.config.settings;
+            let s = &v.config.settings();
             (s.homeassistant.enabled, s.advanced.output)
         });
         if homeassistant {
@@ -161,15 +161,15 @@ impl Bridge {
     /// group, published at start.
     pub(super) fn publish_cached_states(&self) {
         let (send, devices, groups) = self.controller.read(|v| {
-            let a = &v.config.settings.advanced;
+            let a = &v.config.settings().advanced;
             let devices: Vec<_> = (v.db.devices())
                 .filter(|d| !d.is_coordinator())
-                .filter_map(|d| Some((d.ieee_addr, v.states.get(d.ieee_addr)?.clone())))
+                .filter_map(|d| Some((d.ieee_addr, Payload::clone(v.states.get(d.ieee_addr)?))))
                 .collect();
-            let groups: Vec<_> = (v.config.settings.groups.keys())
+            let groups: Vec<_> = (v.config.settings().groups.keys())
                 .filter_map(|id| {
                     let id = id.parse::<u16>().ok()?;
-                    Some((id, v.states.get(EntityId::Group(id))?.clone()))
+                    Some((id, Payload::clone(v.states.get(EntityId::Group(id))?)))
                 })
                 .collect();
             (
@@ -192,21 +192,25 @@ impl Bridge {
     /// Device states sent to a newly connected WebSocket client.
     pub fn all_states(&self) -> Vec<(String, Json)> {
         self.controller.read(|v| {
-            let last_seen = v.config.settings.advanced.last_seen;
+            let last_seen = v.config.settings().advanced.last_seen;
             v.db.devices()
                 .filter(|d| !d.is_coordinator())
                 .map(|d| {
-                    let mut s = v.states.get(d.ieee_addr).cloned().unwrap_or_default();
+                    let mut s = v
+                        .states
+                        .get(d.ieee_addr)
+                        .map(|s| Payload::clone(s))
+                        .unwrap_or_default();
                     if let Some(value) = d.last_seen.and_then(|ts| format_last_seen(ts, last_seen))
                     {
                         s.set("last_seen", value);
                     }
                     (v.config.friendly_name(d.ieee_addr), Json::Object(s))
                 })
-                .chain(v.config.settings.groups.iter().filter_map(|(id, g)| {
+                .chain(v.config.settings().groups.iter().filter_map(|(id, g)| {
                     let state = v.states.get(EntityId::Group(id.parse().ok()?))?;
                     let name = g.friendly_name.clone().unwrap_or_else(|| id.clone());
-                    Some((name, Json::Object(state.clone())))
+                    Some((name, Json::Object(Payload::clone(state))))
                 }))
                 .collect()
         })

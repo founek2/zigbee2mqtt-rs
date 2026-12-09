@@ -37,6 +37,7 @@ fn set_on(
     endpoint: Option<&str>,
 ) -> anyhow::Result<SetResult> {
     let message = data(json!({ key: value.clone() }));
+    let dev = &Arc::new(dev.test_copy());
     let meta = tuya_meta(reg, def, dev, &message, endpoint);
     let index = reg.find_converter(def, key).expect("converter");
     Ok(reg.run_set(def, index, key, &value, &meta)?)

@@ -140,7 +140,7 @@ impl Bridge {
         } else {
             tracing::info!("Successfully changed config for {kind} {id}");
         }
-        let restart_required = self.controller.read(|v| v.restart_required);
+        let restart_required = self.controller.read(|v| v.config.restart_required());
         json!({"from": change.from, "to": change.to, "restart_required": restart_required, "id": id})
     }
 }

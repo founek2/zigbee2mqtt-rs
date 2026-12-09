@@ -40,6 +40,7 @@ fn shelly_wifi_setup_cluster() {
     );
     // a shortened SSID is completed from the shelly_wifi_ssid option
     let options = data(json!({"shelly_wifi_ssid": "HomeNetwork5G"}));
+    let dev = Arc::new(dev);
     let meta = Meta::new(&def, &dev, reg.store(), &options, &EMPTY);
     let out = reg.convert_from_zigbee(
         &def,
@@ -105,6 +106,7 @@ fn shelly_wifi_setup_cluster() {
         "the password is not published"
     );
     // get: actionCode 0, then the three reads on the Shelly endpoint
+    let dev = Arc::new(dev);
     let meta = Meta::new(&def, &dev, reg.store(), &EMPTY, &EMPTY).for_set(&EMPTY);
     let reads = reg.convert_get(&def, "wifi_status", &meta).unwrap();
     assert_eq!(reads.len(), 4);

@@ -467,7 +467,7 @@ async fn recorded_bindings_and_reportings_are_restored() {
     let coordinator = c
         .devices()
         .into_iter()
-        .find(crate::database::DeviceRecord::is_coordinator)
+        .find(|d| d.is_coordinator())
         .unwrap()
         .ieee_addr;
     let plug = SimIeee(PLUG);

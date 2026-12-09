@@ -3,6 +3,7 @@
 //! The raw YAML document is the source of truth (so unknown settings survive a write-back,
 //! e.g. after a device rename); typed settings are derived from it.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -57,13 +58,42 @@ pub fn validate_friendly_name(name: &str) -> Result<()> {
     Ok(())
 }
 
+/// Each device's settings merged with `device_options`, derived once per change of the
+/// settings instead of once per message.
+struct MergedDevices {
+    /// keyed like zigbee2mqtt looks them up: entries named exactly as herdsman writes addresses
+    listed: HashMap<Ieee, Arc<DeviceSettings>>,
+    /// a device without an entry: `device_options` alone
+    unlisted: Arc<DeviceSettings>,
+}
+
+impl MergedDevices {
+    fn of(settings: &Settings) -> Self {
+        let merge =
+            |d: &DeviceSettings| Arc::new(d.clone().with_defaults(&settings.device_options));
+        let listed = (settings.devices.iter())
+            .filter_map(|(key, d)| Some((Ieee::parse_exact(key)?, merge(d))))
+            .collect();
+        Self {
+            listed,
+            unlisted: merge(&DeviceSettings::default()),
+        }
+    }
+
+    fn get(&self, ieee: Ieee) -> Arc<DeviceSettings> {
+        self.listed.get(&ieee).unwrap_or(&self.unlisted).clone()
+    }
+}
+
 /// `configuration.yaml`. Changes are written back by the controller's persistence
 /// ([`Config::take_dirty`]); `on_change` wakes it, so a change is written right away.
 /// Every change also sends the new settings to [`Config::subscribe`]rs.
 pub struct Config {
     path: PathBuf,
     raw: serde_yaml::Value,
-    pub settings: Arc<Settings>,
+    settings: Arc<Settings>,
+    /// derived from `settings`
+    devices: MergedDevices,
     watch: watch::Sender<Arc<Settings>>,
     /// `ZIGBEE2MQTT_CONFIG_*` variables, applied over the file's settings
     env: EnvVars,
@@ -71,6 +101,8 @@ pub struct Config {
     applied: Vec<Applied>,
     /// the files `!secret`-style references point to
     refs: RefFiles,
+    /// a changed setting takes effect only after a restart
+    restart_required: bool,
     dirty: bool,
     on_change: Option<Arc<Notify>>,
 }
@@ -107,13 +139,20 @@ impl Config {
             path: path.to_path_buf(),
             raw,
             watch: watch::Sender::new(settings.clone()),
+            devices: MergedDevices::of(&settings),
             settings,
             env,
             applied,
             refs,
+            restart_required: false,
             dirty: false,
             on_change: None,
         })
+    }
+
+    /// The current settings.
+    pub fn settings(&self) -> &Arc<Settings> {
+        &self.settings
     }
 
     /// The settings from now on: the receiver sees every change.
@@ -126,6 +165,7 @@ impl Config {
     fn changed(&mut self) -> Result<()> {
         let (settings, applied) = settings_of(&self.raw, &self.path, &self.env, &self.refs)?;
         self.settings = Arc::new(settings);
+        self.devices = MergedDevices::of(&self.settings);
         self.applied = applied;
         self.watch.send_replace(self.settings.clone());
         self.dirty = true;
@@ -211,14 +251,9 @@ impl Config {
         Ok(())
     }
 
-    pub fn device(&self, ieee: Ieee) -> DeviceSettings {
-        let device = self
-            .settings
-            .devices
-            .get(&ieee.to_string())
-            .cloned()
-            .unwrap_or_default();
-        device.with_defaults(&self.settings.device_options)
+    /// A device's settings over `device_options` (zigbee2mqtt `settings.getDevice`).
+    pub fn device(&self, ieee: Ieee) -> Arc<DeviceSettings> {
+        self.devices.get(ieee)
     }
 
     /// Resolves a friendly name or IEEE address to the IEEE address of a configured device
@@ -272,8 +307,8 @@ impl Config {
         &mut self,
         ieee: Ieee,
         options: &Map<String, Json>,
-    ) -> Result<Vec<String>> {
-        self.set_entity_options("devices", ieee.to_string(), options)
+    ) -> Result<Changed> {
+        self.set_entity_options::<DeviceSettings>("devices", ieee.to_string(), options)
     }
 
     /// The entry `key` of `section` (`devices` / `groups`), created when missing.
@@ -291,15 +326,15 @@ impl Config {
     }
 
     /// zigbee2mqtt `settings.changeEntityOptions`: merges `options` into the settings of a
-    /// device or group like `objectAssignDeep` (`null` removes a key), ignoring
-    /// `friendly_name` and `devices`. Returns the changed options (dotted paths); nothing is
-    /// changed when the result would not be valid settings.
-    fn set_entity_options(
+    /// device or group (`S`) like `objectAssignDeep` (`null` removes a key), ignoring
+    /// `friendly_name` and `devices`. Nothing is changed when the result would not be valid
+    /// settings.
+    fn set_entity_options<S: RequiresRestart>(
         &mut self,
         section: &str,
         key: String,
         options: &Map<String, Json>,
-    ) -> Result<Vec<String>> {
+    ) -> Result<Changed> {
         let before = self.raw.clone();
         let mut options = options.clone();
         options.remove("friendly_name");
@@ -314,7 +349,7 @@ impl Config {
         if !changed.is_empty() {
             self.commit(before)?;
         }
-        Ok(changed)
+        Ok(self.restart_if_needed::<S>(changed))
     }
 
     pub fn group(&self, id: u16) -> GroupSettings {
@@ -373,12 +408,8 @@ impl Config {
     }
 
     /// zigbee2mqtt `changeEntityOptions` of a group, see [`Config::set_entity_options`].
-    pub fn set_group_options(
-        &mut self,
-        id: u16,
-        options: &Map<String, Json>,
-    ) -> Result<Vec<String>> {
-        self.set_entity_options("groups", id.to_string(), options)
+    pub fn set_group_options(&mut self, id: u16, options: &Map<String, Json>) -> Result<Changed> {
+        self.set_entity_options::<GroupSettings>("groups", id.to_string(), options)
     }
 
     pub fn remove_group(&mut self, id: u16) -> Result<()> {
@@ -407,9 +438,8 @@ impl Config {
     }
 
     /// `bridge/request/options`: merges `options` into the settings (`null` removes a key) and
-    /// saves them. Returns the dotted paths of the changed settings. Nothing is changed when the
-    /// result would not be valid settings.
-    pub fn apply_options(&mut self, options: &Map<String, Json>) -> Result<Vec<String>> {
+    /// saves them. Nothing is changed when the result would not be valid settings.
+    pub fn apply_options(&mut self, options: &Map<String, Json>) -> Result<Changed> {
         let before = self.raw.clone();
         let mut changed = vec![];
         merge_yaml(
@@ -419,7 +449,7 @@ impl Config {
             &mut changed,
         )?;
         if changed.is_empty() {
-            return Ok(changed);
+            return Ok(Changed::default());
         }
         // a variable would win over the new value as soon as the settings are derived again
         if let Some(message) = self.env_overridden(&changed).map(|(path, var)| {
@@ -431,8 +461,36 @@ impl Config {
             bail!(message);
         }
         self.commit(before)?;
-        Ok(changed)
+        Ok(self.restart_if_needed::<Settings>(changed))
     }
+
+    /// Settings were changed that take effect only after a restart (zigbee2mqtt's
+    /// `restartRequired`, set until the restart).
+    pub fn restart_required(&self) -> bool {
+        self.restart_required
+    }
+
+    /// The `changed` settings (dotted paths below `S`), noting whether one needs a restart.
+    fn restart_if_needed<S: RequiresRestart>(&mut self, changed: Vec<String>) -> Changed {
+        let restart = changed
+            .iter()
+            .any(|path| S::requires_restart(&path.split('.').collect::<Vec<_>>()));
+        self.restart_required |= restart;
+        Changed {
+            paths: changed,
+            restart,
+        }
+    }
+}
+
+/// What a change of the settings changed.
+#[derive(Debug, Default)]
+pub struct Changed {
+    /// the changed settings, dotted paths
+    pub paths: Vec<String>,
+    /// one of them takes effect only after a restart (zigbee2mqtt's `requiresRestart`; only
+    /// changed values count)
+    pub restart: bool,
 }
 
 impl Config {

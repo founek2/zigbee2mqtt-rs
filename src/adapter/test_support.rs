@@ -79,7 +79,7 @@ pub fn controller(
 }
 
 /// Waits (up to 5 s) until the controller finished interviewing `ieee`.
-pub async fn interviewed(c: &Controller, ieee: Ieee) -> crate::database::DeviceRecord {
+pub async fn interviewed(c: &Controller, ieee: Ieee) -> Arc<crate::database::DeviceRecord> {
     wait_for(5, || c.device(ieee).filter(|d| d.interview_completed))
         .await
         .unwrap_or_else(|| panic!("{ieee} interviewed"))

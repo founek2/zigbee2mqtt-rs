@@ -47,7 +47,7 @@ pub(super) struct Context {
     /// The message of a `fromZigbee` converter or responder.
     msg: Option<ZclMessage>,
     model: String,
-    device: DeviceRecord,
+    device: Arc<DeviceRecord>,
     options: Payload,
     state: Payload,
     endpoints: EndpointNames,

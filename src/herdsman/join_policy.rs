@@ -13,7 +13,7 @@ impl Controller {
     /// Whether a new device (joined or announced) is accepted; a rejected one is asked to leave
     /// without rejoining (in the background) and is not added.
     pub(super) fn accept_joining(self: &Arc<Self>, nwk: u16, ieee: Ieee) -> bool {
-        if self.read(|v| v.config.settings.accepts_joining(ieee)) {
+        if self.read(|v| v.config.settings().accepts_joining(ieee)) {
             return true;
         }
         tracing::debug!("Device '{ieee}' rejected by handler, removing it");
@@ -30,7 +30,7 @@ impl Controller {
     /// network, else every device on the blocklist (their settings are kept).
     pub async fn remove_unwelcome_devices(&self) {
         let (passlist, blocklist) = self.read(|v| {
-            let s = &v.config.settings;
+            let s = &v.config.settings();
             (s.passlist.clone(), s.blocklist.clone())
         });
         let mut unwelcome = vec![];

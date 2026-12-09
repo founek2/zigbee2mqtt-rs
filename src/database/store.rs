@@ -30,8 +30,9 @@ pub enum Change {
 /// returns what to write back.
 pub struct Database {
     path: PathBuf,
-    /// In `database.db` order, the coordinator first
-    devices: IndexMap<Ieee, DeviceRecord>,
+    /// In `database.db` order, the coordinator first. Shared with readers as snapshots, copied
+    /// on write when one is still held.
+    devices: IndexMap<Ieee, Arc<DeviceRecord>>,
     /// herdsman `nwkToIeeeCache`: the device that last took a network address
     by_nwk: HashMap<u16, Ieee>,
     groups: Vec<GroupRecord>,
@@ -70,7 +71,7 @@ impl Database {
                         .with_context(|| format!("{}:{}", path.display(), n + 1))?;
                     // like herdsman, the last line of a device (or network address) wins
                     by_nwk.insert(device.nwk_addr, device.ieee_addr);
-                    if let Some(old) = devices.insert(device.ieee_addr, device) {
+                    if let Some(old) = devices.insert(device.ieee_addr, Arc::new(device)) {
                         tracing::warn!("Device {} is in the database twice", old.ieee_addr);
                     }
                 } else if is_group {
@@ -118,7 +119,7 @@ impl Database {
     fn snapshot(&self) -> Result<FileWrite> {
         let mut lines = vec![];
         for d in self.devices.values() {
-            lines.push(serde_json::to_string(d)?);
+            lines.push(serde_json::to_string(d.as_ref())?);
         }
         for g in &self.groups {
             lines.push(serde_json::to_string(g)?);
@@ -146,7 +147,7 @@ impl Database {
     }
 
     /// The devices in `database.db` order.
-    pub fn devices(&self) -> indexmap::map::Values<'_, Ieee, DeviceRecord> {
+    pub fn devices(&self) -> indexmap::map::Values<'_, Ieee, Arc<DeviceRecord>> {
         self.devices.values()
     }
 
@@ -154,6 +155,7 @@ impl Database {
     pub fn add(&mut self, device: DeviceRecord) {
         self.changed(Change::Structural);
         self.by_nwk.insert(device.nwk_addr, device.ieee_addr);
+        let device = Arc::new(device);
         if device.is_coordinator() {
             self.devices.shift_insert(0, device.ieee_addr, device);
         } else {
@@ -173,19 +175,19 @@ impl Database {
         max_dev.max(max_group).max(max_other) + 1
     }
 
-    pub fn by_ieee(&self, ieee: Ieee) -> Option<&DeviceRecord> {
+    pub fn by_ieee(&self, ieee: Ieee) -> Option<&Arc<DeviceRecord>> {
         self.devices.get(&ieee)
     }
 
     /// Changes a device; `change` says how soon it must be written. Nothing is marked when
-    /// the device doesn't exist.
+    /// the device doesn't exist. Snapshots taken before keep the old record.
     pub fn update<R>(
         &mut self,
         ieee: Ieee,
         change: Change,
         f: impl FnOnce(&mut DeviceRecord) -> R,
     ) -> Option<R> {
-        let device = self.devices.get_mut(&ieee)?;
+        let device = unique(self.devices.get_mut(&ieee)?);
         let nwk = device.nwk_addr;
         let result = f(device);
         if device.nwk_addr != nwk {
@@ -198,7 +200,7 @@ impl Database {
     }
 
     /// The device that last took the network address (herdsman `Device.byNetworkAddress`).
-    pub fn by_nwk(&self, nwk: u16) -> Option<&DeviceRecord> {
+    pub fn by_nwk(&self, nwk: u16) -> Option<&Arc<DeviceRecord>> {
         self.devices.get(self.by_nwk.get(&nwk)?)
     }
 
@@ -275,6 +277,15 @@ impl Database {
             .map(|g| g.group_id)
             .collect()
     }
+}
+
+/// The record to change in place: copied first when a snapshot of it is still held
+/// (`Arc::make_mut` without `Clone`).
+fn unique(device: &mut Arc<DeviceRecord>) -> &mut DeviceRecord {
+    if Arc::get_mut(device).is_none() {
+        *device = Arc::new(device.duplicate());
+    }
+    Arc::get_mut(device).expect("the record was just made unique")
 }
 
 #[cfg(test)]
@@ -357,6 +368,35 @@ mod tests {
             (Some("3.0"), Some(2))
         );
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// A snapshot keeps the record it was taken of; a change copies the record only while a
+    /// snapshot of it is held.
+    #[test]
+    fn snapshots_are_copied_on_write() {
+        const IEEE: Ieee = Ieee(0x0012_4b00_1234_5678);
+        let mut db = Database::load(Path::new("/nonexistent/database.db")).unwrap();
+        db.add(DeviceRecord {
+            ieee_addr: IEEE,
+            ..Default::default()
+        });
+        let before = db.by_ieee(IEEE).unwrap().clone();
+        db.update(IEEE, Change::Volatile, |d| d.last_seen = Some(1));
+        assert_eq!(before.last_seen, None, "the snapshot doesn't change");
+        let after = db.by_ieee(IEEE).unwrap();
+        assert_eq!(after.last_seen, Some(1));
+        assert!(!Arc::ptr_eq(&before, after));
+
+        drop(before);
+        let unshared = Arc::as_ptr(db.by_ieee(IEEE).unwrap());
+        db.update(IEEE, Change::Volatile, |d| d.last_seen = Some(2));
+        let record = db.by_ieee(IEEE).unwrap();
+        assert_eq!(
+            Arc::as_ptr(record),
+            unshared,
+            "no snapshot held: changed in place"
+        );
+        assert_eq!(record.last_seen, Some(2));
     }
 
     /// herdsman `nwkToIeeeCache`: the device that last took a network address is found by it.

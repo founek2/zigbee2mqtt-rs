@@ -59,7 +59,7 @@ fn page_name(model: &str) -> String {
 /// then model, ignoring case.
 fn rows(registry: &Registry) -> Result<Vec<Row>> {
     let mut rows: Vec<Row> = registry
-        .index
+        .index()
         .iter()
         .enumerate()
         .map(|(i, e)| {

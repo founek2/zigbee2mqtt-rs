@@ -48,7 +48,8 @@ fn legacy_cover_running_timer() {
     let reg = registry();
     let (def, dev) = cover(&reg, "_TZE200_5zbp6j0u");
     let empty = Payload::new();
-    let meta = tuya_meta(&reg, &def, &dev, &empty, None);
+    let dev = &Arc::new(dev.test_copy());
+    let meta = tuya_meta(&reg, &def, dev, &empty, None);
     let cancel = Action::CancelTimers {
         key: "running_timer_1".into(),
     };

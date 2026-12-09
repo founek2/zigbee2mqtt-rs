@@ -35,6 +35,7 @@ fn lumi_wall_switch_settings() {
     let mut dev = dev;
     dev.ep_list = vec![1, 2, 21];
     dev.endpoint_mut(21).in_cluster_list = vec![0x000c];
+    let dev = Arc::new(dev);
     let meta = Meta::new(&def, &dev, reg.store(), &EMPTY, &EMPTY).for_set(&EMPTY);
     assert_eq!(
         reg.convert_get(&def, "power", &meta).unwrap(),
@@ -82,7 +83,8 @@ fn lumi_modern_switch_extends() {
     let empty = Payload::new();
     let set = |key: &str, value: Json, endpoint: Option<&str>| {
         let message = data(json!({key: value}));
-        let m = meta(&reg, &def, &dev, &empty, &empty)
+        let dev = &Arc::new(dev.test_copy());
+        let m = meta(&reg, &def, dev, &empty, &empty)
             .for_set(&message)
             .with_endpoint(endpoint);
         reg.convert_set(&def, key, &value, &m).unwrap()
@@ -125,7 +127,8 @@ fn lumi_slider_knob_and_prevent_leave() {
     );
     let (def, dev) = lumi(&reg, "lumi.switch.agl009");
     let empty = Payload::new();
-    let m = meta(&reg, &def, &dev, &empty, &empty);
+    let dev = &Arc::new(dev.test_copy());
+    let m = meta(&reg, &def, dev, &empty, &empty);
     let leave = msg("manuSpecificLumi", "attributeReport", json!({"252": false}));
     assert_eq!(
         reg.respond(&def, &leave, &m),

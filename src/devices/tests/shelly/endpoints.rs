@@ -44,6 +44,7 @@ fn shelly_2pm_endpoint_names_route_set_and_postfix_reports() {
     let routed = reg.route(&def, &dev, None, "state_l1").unwrap();
     let cached = data(json!({"state": "OFF", "state_l1": "ON"}));
     let message = data(json!({"state": "TOGGLE"}));
+    let dev = Arc::new(dev);
     let meta = Meta::new(&def, &dev, reg.store(), &EMPTY, &cached)
         .for_set(&message)
         .with_endpoint(routed.endpoint_name.as_deref());
@@ -167,6 +168,7 @@ fn shelly_switch_inputs_by_endpoint_name() {
     assert_eq!(Json::Object(state), json!({"switch_mode_sw1": "detached"}));
     // reading the input type reads the addressed endpoint
     let routed = reg.route(&def, &dev, None, "switch_type_sw2").unwrap();
+    let dev = Arc::new(dev);
     let meta = Meta::new(&def, &dev, reg.store(), &EMPTY, &EMPTY)
         .for_set(&EMPTY)
         .with_endpoint(routed.endpoint_name.as_deref());

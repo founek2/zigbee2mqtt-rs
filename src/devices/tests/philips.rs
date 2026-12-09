@@ -32,6 +32,7 @@ fn set(
     key: &str,
 ) -> anyhow::Result<SetResult> {
     let (options, state, message) = (data(options), data(state), data(message));
+    let dev = &Arc::new(dev.test_copy());
     let meta = Meta::new(def, dev, reg.store(), &options, &state).for_set(&message);
     let index = reg.find_converter(def, key).expect("converter");
     Ok(reg.run_set(def, index, key, &message[key], &meta)?)

@@ -1,5 +1,7 @@
 //! `bridge/request/device/bind`, `unbind` and `binds/clear` (zigbee2mqtt's bind extension).
 
+use std::sync::Arc;
+
 use serde_json::{Value as Json, json};
 
 use serde::Deserialize;
@@ -34,7 +36,7 @@ const DEFAULT_BIND_GROUP_ID: u16 = 901;
 enum Target {
     Device {
         ieee: Ieee,
-        record: Box<DeviceRecord>,
+        record: Arc<DeviceRecord>,
         name: String,
         endpoint: u8,
     },
@@ -218,7 +220,7 @@ impl Bridge {
         let ieee = if to_text.eq_ignore_ascii_case("coordinator") {
             c.devices()
                 .into_iter()
-                .find(DeviceRecord::is_coordinator)
+                .find(|d| d.is_coordinator())
                 .map(|d| d.ieee_addr)
         } else {
             c.resolve_device(to_text)
@@ -235,7 +237,7 @@ impl Bridge {
         let endpoint = self.resolve_endpoint(&record, &name, to_endpoint)?;
         Ok(Target::Device {
             ieee,
-            record: Box::new(record),
+            record,
             name,
             endpoint,
         })

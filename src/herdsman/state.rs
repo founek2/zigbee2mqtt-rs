@@ -1,20 +1,25 @@
-//! Persistent device and group state in `state-v2.json`: `{id: {property: {"value": value,
+//! The state cache: device and group state, persisted in `state-v2.json`: `{id: {property: {"value": value,
 //! "timestamp": epoch_ms}}}` (`id` is a device's IEEE address or a group ID), the time each
 //! property was last updated (reported by the device or set optimistically).
 //!
 //! zigbee2mqtt's `state.json` (`{ieee: {property: value}}`) is only read, when there is no
 //! `state-v2.json` yet (a zigbee2mqtt data directory): its properties get the file's
 //! modification time. It is never written.
+//!
+//! [`StateCache`] also holds what else is kept per device between messages: the converters'
+//! store (herdsman-converters `globalStore`) and the time of the last message (`elapsed`).
 
+use std::borrow::Borrow;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::SystemTime;
 
 use anyhow::Result;
 use serde_json::{Map, Value as Json, json};
 
-use crate::devices::{Fields, Payload};
-use crate::types::EntityId;
+use crate::devices::{DeviceStore, Fields, Payload};
+use crate::types::{EntityId, Ieee};
 use crate::util::FileWrite;
 
 /// Property values per device or group.
@@ -103,12 +108,17 @@ fn load(state_path: &Path) -> (Values, Timestamps) {
 }
 
 /// `state-v2.json` (values with timestamps).
-fn files(state_path: &Path, values: &Values, timestamps: &Timestamps) -> Result<Vec<FileWrite>> {
+fn files<P: Borrow<Payload>>(
+    state_path: &Path,
+    values: &HashMap<EntityId, P>,
+    timestamps: &Timestamps,
+) -> Result<Vec<FileWrite>> {
     let v2: Map<String, Json> = values
         .iter()
         .map(|(id, props)| {
             let ts = timestamps.get(id);
             let entries: Map<String, Json> = props
+                .borrow()
                 .iter()
                 .map(|(prop, value)| {
                     let t = ts.and_then(|t| t.get(prop)).copied();
@@ -124,18 +134,25 @@ fn files(state_path: &Path, values: &Values, timestamps: &Timestamps) -> Result<
     )])
 }
 
-/// The cached device state with its update times, persisted to `state-v2.json`.
-pub struct StateStore {
+/// The cached device and group state with its update times (persisted to `state-v2.json`), the
+/// converters' store and the time of each device's last message.
+pub struct StateCache {
     path: PathBuf,
-    values: Values,
+    /// snapshots: readers clone the `Arc`, a change copies a state only while one is held
+    values: HashMap<EntityId, Arc<Payload>>,
     timestamps: Timestamps,
+    /// converter state per device (herdsman-converters `globalStore`), shared with the
+    /// converters' script engine
+    store: Arc<DeviceStore>,
+    /// time (epoch ms) of each device's last converted message (`advanced.elapsed`)
+    last_message: HashMap<Ieee, i64>,
     dirty: bool,
 }
 
-impl StateStore {
+impl StateCache {
     /// Loads `state-v2.json`, or `state.json` without one (missing or invalid files give an
-    /// empty state).
-    pub fn load(state_path: &Path) -> Self {
+    /// empty state). `store` is the converters' store (the registry's).
+    pub fn load(state_path: &Path, store: Arc<DeviceStore>) -> Self {
         let (mut values, mut timestamps) = load(state_path);
         // files written before transient properties were filtered may still hold them
         for state in values.values_mut() {
@@ -146,14 +163,31 @@ impl StateStore {
         }
         Self {
             path: state_path.to_path_buf(),
-            values,
+            values: values
+                .into_iter()
+                .map(|(id, v)| (id, Arc::new(v)))
+                .collect(),
             timestamps,
+            store,
+            last_message: HashMap::new(),
             dirty: false,
         }
     }
 
-    pub fn get(&self, id: impl Into<EntityId>) -> Option<&Payload> {
+    pub fn get(&self, id: impl Into<EntityId>) -> Option<&Arc<Payload>> {
         self.values.get(&id.into())
+    }
+
+    /// The converters' store.
+    pub fn store(&self) -> &Arc<DeviceStore> {
+        &self.store
+    }
+
+    /// Notes a converted message of `ieee` at `now`: the time since the previous one
+    /// (zigbee2mqtt `elapsed`), `None` for the first.
+    pub(super) fn elapsed(&mut self, ieee: Ieee, now: i64) -> Option<i64> {
+        let previous = self.last_message.insert(ieee, now)?;
+        Some(now - previous)
     }
 
     /// Merges `update` into the state of `id` (zigbee2mqtt `cache_state`) and returns the
@@ -163,7 +197,7 @@ impl StateStore {
         let id = id.into();
         self.dirty = true;
         let timestamps = self.timestamps.entry(id).or_default();
-        let state = self.values.entry(id).or_default();
+        let state = Arc::make_mut(self.values.entry(id).or_default());
         let mut message = state.clone();
         for (key, value) in update {
             merge_value(&mut message, &key, value.clone());
@@ -175,29 +209,37 @@ impl StateStore {
         message
     }
 
-    pub fn remove(&mut self, id: impl Into<EntityId>) {
+    /// Forgets a device or group that left or was removed: its state, and for a device its
+    /// converters' store and last message.
+    pub fn forget(&mut self, id: impl Into<EntityId>) {
         let id = id.into();
         self.dirty = true;
         self.values.remove(&id);
         self.timestamps.remove(&id);
+        if let EntityId::Device(ieee) = id {
+            self.store.clear(ieee);
+            self.last_message.remove(&ieee);
+        }
     }
 
     /// Changes the state of one device or group in place.
     pub fn edit(&mut self, id: impl Into<EntityId>, f: impl FnOnce(&mut Payload)) {
         if let Some(state) = self.values.get_mut(&id.into()) {
             self.dirty = true;
-            f(state);
+            f(Arc::make_mut(state));
         }
     }
 
     /// Changes the state of every device and group in place.
     pub fn edit_all(&mut self, mut f: impl FnMut(&mut Payload)) {
         self.dirty = true;
-        self.values.values_mut().for_each(&mut f);
+        for state in self.values.values_mut() {
+            f(Arc::make_mut(state));
+        }
     }
 
     /// The files to write when the state changed since the last call, and clears the dirty
-    /// flag. Call [`StateStore::mark_dirty`] when writing them fails.
+    /// flag. Call [`StateCache::mark_dirty`] when writing them fails.
     pub fn take_dirty(&mut self) -> Result<Vec<FileWrite>> {
         if !std::mem::take(&mut self.dirty) {
             return Ok(vec![]);
@@ -259,7 +301,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("z2m-rs-state-deep-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let mut states = StateStore::load(&dir.join("state.json"));
+        let mut states = StateCache::load(&dir.join("state.json"), Arc::default());
         let p = |j: serde_json::Value| j.as_object().unwrap().clone();
         states.merge(DEVICE, p(serde_json::json!({"wifi_config": {"ssid": "home", "enabled": true}, "list": [1, 2]})), 1);
         let m = states.merge(
@@ -279,7 +321,7 @@ mod tests {
             std::env::temp_dir().join(format!("z2m-rs-state-transient-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let mut states = StateStore::load(&dir.join("state.json"));
+        let mut states = StateCache::load(&dir.join("state.json"), Arc::default());
         let update = |pairs: &[(&str, serde_json::Value)]| {
             pairs
                 .iter()
@@ -298,8 +340,8 @@ mod tests {
         assert_eq!(m["action"], "single");
         assert_eq!(m["action_group"], 1);
         assert_eq!(
-            states.get(DEVICE).unwrap(),
-            &update(&[("battery", 90.into())])
+            **states.get(DEVICE).unwrap(),
+            update(&[("battery", 90.into())])
         );
         let m = states.merge(DEVICE, update(&[("linkquality", 100.into())]), 2);
         assert!(!m.contains_key("action"), "{m:?}");
@@ -349,6 +391,31 @@ mod tests {
             })
         );
         assert_eq!(load(&path), (values, ts));
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    /// A device that left or was removed leaves nothing behind: state, converter store, last
+    /// message.
+    #[test]
+    fn forget_drops_everything_kept_about_a_device() {
+        let d = dir("forget");
+        let mut states = StateCache::load(&d.join("state.json"), Arc::default());
+        let EntityId::Device(ieee) = DEVICE else {
+            unreachable!()
+        };
+        states.merge(DEVICE, map(json!({"state": "ON"})), 1);
+        states.store().with(ieee, "key", |v: &mut u8| *v = 7);
+        assert_eq!(states.elapsed(ieee, 1000), None);
+        assert_eq!(states.elapsed(ieee, 1500), Some(500));
+        let snapshot = states.get(DEVICE).unwrap().clone();
+        states.edit(DEVICE, |s| {
+            s.insert("state".into(), json!("OFF"));
+        });
+        assert_eq!(snapshot["state"], "ON", "a snapshot doesn't change");
+        states.forget(DEVICE);
+        assert!(states.get(DEVICE).is_none());
+        assert_eq!(states.store().with(ieee, "key", |v: &mut u8| *v), 0);
+        assert_eq!(states.elapsed(ieee, 2000), None);
         let _ = std::fs::remove_dir_all(d);
     }
 

@@ -17,7 +17,7 @@ use crate::types::Ieee;
 /// The device, cluster and endpoint a [`ZclAction`] addresses.
 struct ZclTarget<'a> {
     ieee: Ieee,
-    dev: DeviceRecord,
+    dev: Arc<DeviceRecord>,
     def: Option<Arc<Definition>>,
     cluster: u16,
     cluster_name: &'a str,

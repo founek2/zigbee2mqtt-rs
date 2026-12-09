@@ -87,7 +87,7 @@ impl Setup {
     fn spawn(&self) -> Arc<HomeAssistant> {
         let options = self.controller.read(|v| Options {
             timings: TIMINGS,
-            ..Options::from_settings(&v.config.settings, "2.14.3")
+            ..Options::from_settings(v.config.settings(), "2.14.3")
         });
         HomeAssistant::spawn(
             self.controller.clone(),
@@ -744,7 +744,7 @@ async fn dump_discovery_for_comparison() {
     let registry = Registry::bundled_for_tests();
     let mut records = vec![];
     let mut devices = vec![];
-    for (i, entry) in registry.index.iter().enumerate() {
+    for (i, entry) in registry.index().iter().enumerate() {
         let (model_id, manufacturer) = match (entry.zigbee_model.first(), entry.fingerprint.first())
         {
             (Some(m), _) => (

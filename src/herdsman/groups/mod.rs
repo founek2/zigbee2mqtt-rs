@@ -7,9 +7,10 @@ mod members;
 mod set_get;
 mod sync;
 
+use std::sync::Arc;
+
 use serde_json::{Map, Value as Json};
 
-use super::management::restart_needed;
 use super::{Controller, ControllerEvent, CoreResult, EntityOptions};
 use crate::config::GroupSettings;
 use crate::database::GroupMember;
@@ -39,7 +40,7 @@ impl Controller {
         let inner = self.lock();
         inner
             .config
-            .settings
+            .settings()
             .groups
             .iter()
             .filter_map(|(id, settings)| {
@@ -71,7 +72,7 @@ impl Controller {
     }
 
     /// Cached state of a group.
-    pub fn group_state(&self, id: u16) -> Payload {
+    pub fn group_state(&self, id: u16) -> Arc<Payload> {
         self.lock()
             .states
             .get(EntityId::Group(id))
@@ -83,7 +84,7 @@ impl Controller {
     pub(in crate::herdsman) fn ensure_database_groups(inner: &mut super::Inner) {
         let ids: Vec<u16> = inner
             .config
-            .settings
+            .settings()
             .groups
             .keys()
             .filter_map(|id| id.parse().ok())
@@ -119,7 +120,7 @@ impl Controller {
             let name = inner.config.group_name(id);
             inner.config.remove_group(id)?;
             inner.db.remove_group(id);
-            inner.states.remove(EntityId::Group(id));
+            inner.states.forget(EntityId::Group(id));
             name
         };
         self.timers.clear(EntityId::Group(id));
@@ -174,9 +175,7 @@ impl Controller {
         let change = {
             let mut inner = self.lock();
             let from = settings_json(inner.config.group(id));
-            let changed = inner.config.set_group_options(id, options)?;
-            let restart = restart_needed::<GroupSettings>(&changed);
-            inner.restart_required |= restart;
+            let restart = inner.config.set_group_options(id, options)?.restart;
             let to = settings_json(inner.config.group(id));
             EntityOptions { from, to, restart }
         };

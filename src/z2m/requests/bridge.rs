@@ -70,7 +70,7 @@ impl Bridge {
                 } else {
                     tracing::info!("Successfully changed options");
                 }
-                let restart_required = c.read(|v| v.restart_required);
+                let restart_required = c.read(|v| v.config.restart_required());
                 Ok(json!({"restart_required": restart_required}))
             }
             "restart" => {

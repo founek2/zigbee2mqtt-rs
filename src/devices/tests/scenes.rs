@@ -23,6 +23,7 @@ fn convert(
     let def = reg.find_device(dev).expect("definition");
     let (state, message) = (data(state), data(json!({ key: value.clone() })));
     let options = Payload::new();
+    let dev = &Arc::new(dev.test_copy());
     let meta = Meta::new(&def, dev, reg.store(), &options, &state)
         .for_set(&message)
         .with_target(target);
@@ -307,10 +308,10 @@ fn recalled_state_gets_color_mode_and_synced_colors() {
 #[test]
 fn group_scenes_go_to_the_group_and_its_members() {
     let member = |ieee: &str, scenes: Json, enhanced: bool| GroupMemberMeta {
-        device: DeviceRecord {
+        device: Arc::new(DeviceRecord {
             ieee_addr: ieee.parse().unwrap(),
             ..with_endpoint(device("ZBEK-37"), json!({"scenes": scenes}))
-        },
+        }),
         endpoint: 1,
         flags: DefinitionFlags {
             supports_enhanced_hue: enhanced,
@@ -366,7 +367,7 @@ fn group_scenes_go_to_the_group_and_its_members() {
 /// `tz.light_color`: a group uses the enhanced hue commands only when every member supports them.
 #[test]
 fn group_light_color_uses_enhanced_hue_only_when_all_members_support_it() {
-    let dev = with_endpoint(device("ZBEK-37"), json!({}));
+    let dev = Arc::new(with_endpoint(device("ZBEK-37"), json!({})));
     let member = |enhanced: bool| GroupMemberMeta {
         device: dev.clone(),
         endpoint: 1,
@@ -405,7 +406,7 @@ fn group_light_color_uses_enhanced_hue_only_when_all_members_support_it() {
 /// when every member's definition does.
 #[test]
 fn group_light_commands_omit_options_only_when_all_members_do() {
-    let dev = with_endpoint(device("NLG-CCT light"), json!({}));
+    let dev = Arc::new(with_endpoint(device("NLG-CCT light"), json!({})));
     let member = |omit: bool| GroupMemberMeta {
         device: dev.clone(),
         endpoint: 1,

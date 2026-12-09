@@ -119,13 +119,15 @@ fn snzb_02ul_weather() {
     // the device asks (command 0x14, 9 byte payload): answered with the cached weather
     let request = raw(&[0x1d, 0x86, 0x12, 0x2a, 0x14, 0, 1, 2, 3, 4, 5, 6, 7, 8]);
     let snow = data(json!({"weather": "snow"}));
-    let actions = reg.respond(&def, &request, &meta(&reg, &def, &dev, &snow));
+    let dev = &Arc::new(dev.test_copy());
+    let actions = reg.respond(&def, &request, &meta(&reg, &def, dev, &snow));
     assert_eq!(
         command_of(&actions[0]),
         ("customClusterEwelink", 0x14, &[0, 1, 4][..])
     );
     let none = Payload::new();
-    let actions = reg.respond(&def, &request, &meta(&reg, &def, &dev, &none));
+    let dev = &Arc::new(dev.test_copy());
+    let actions = reg.respond(&def, &request, &meta(&reg, &def, dev, &none));
     assert_eq!(
         command_of(&actions[0]),
         ("customClusterEwelink", 0x14, &[0, 1, 0][..])
@@ -136,8 +138,9 @@ fn snzb_02ul_weather() {
         &[0x1d, 0x86, 0x12, 0x2a, 0x14, 0, 1, 2][..],
         &[0x1d, 0x86, 0x12, 0x2a, 0x14, 1, 1, 2, 3, 4, 5, 6, 7, 8][..],
     ] {
+        let dev = &Arc::new(dev.test_copy());
         assert!(
-            reg.respond(&def, &raw(frame), &meta(&reg, &def, &dev, &snow))
+            reg.respond(&def, &raw(frame), &meta(&reg, &def, dev, &snow))
                 .is_empty()
         );
     }

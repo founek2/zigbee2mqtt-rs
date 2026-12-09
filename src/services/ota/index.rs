@@ -232,7 +232,7 @@ mod tests {
         );
         let other = DeviceRecord {
             manuf_name: Some("x".into()),
-            ..dev.clone()
+            ..dev.test_copy()
         };
         assert_eq!(
             find_image(&index, &current, &other, &OtaExtraMetas::default())

@@ -320,6 +320,7 @@ fn pushok_extends() {
         convert(&reg, &def, &dev, m),
         json!({"pulse_frequency": 1.5, "pulse_count": 42})
     );
+    let dev = Arc::new(dev);
     let meta = Meta::new(&def, &dev, reg.store(), &EMPTY, &EMPTY).for_set(&EMPTY);
     assert_eq!(
         reg.convert_get(&def, "pulse_count", &meta).unwrap(),

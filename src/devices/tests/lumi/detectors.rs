@@ -14,6 +14,7 @@ fn convert_with(
     m: ZclMessage,
 ) -> Json {
     let (options, state) = (data(options), Payload::new());
+    let dev = &Arc::new(dev.test_copy());
     let meta = meta(reg, def, dev, &options, &state);
     Json::Object(reg.convert_from_zigbee(def, &m, &meta))
 }
@@ -148,7 +149,8 @@ fn vibration_analog_axes_and_timer() {
     );
     // `vibration: false` after the default 90 s, restarted by each vibration
     let (empty, state) = (Payload::new(), Payload::new());
-    let actions = reg.respond(&def, &m, &meta(&reg, &def, &dev, &empty, &state));
+    let dev = &Arc::new(dev.test_copy());
+    let actions = reg.respond(&def, &m, &meta(&reg, &def, dev, &empty, &state));
     assert_eq!(timer_ms(&actions, "vibration_timer_1"), [90_000]);
     assert!(matches!(&actions[0], Action::CancelTimers { key } if key == "vibration_timer_1"));
 }
@@ -258,7 +260,8 @@ fn outage_count_restores_bindings() {
         json!({"247": [5, 0x21, 3, 0]}),
     );
     let (empty, state) = (Payload::new(), Payload::new());
-    let actions = reg.respond(&def, &report, &meta(&reg, &def, &dev, &empty, &state));
+    let snapshot = Arc::new(dev.test_copy());
+    let actions = reg.respond(&def, &report, &meta(&reg, &def, &snapshot, &empty, &state));
     let [Action::ForDevice(f)] = actions.as_slice() else {
         panic!("{actions:?}")
     };

@@ -11,7 +11,7 @@ use serde_json::Value as Json;
 
 use super::*;
 
-fn plain_meta<'a>(reg: &'a Registry, def: &'a Definition, dev: &'a DeviceRecord) -> Meta<'a> {
+fn plain_meta<'a>(reg: &'a Registry, def: &'a Definition, dev: &'a Arc<DeviceRecord>) -> Meta<'a> {
     Meta::new(def, dev, reg.store(), &EMPTY, &EMPTY)
 }
 

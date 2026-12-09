@@ -175,6 +175,7 @@ fn m3tyw_position_percent_fix() {
     let def = find(&reg, &dev, "M3TYW-2.0-13");
     let set = |options: Json| {
         let (options, message) = (data(options), data(json!({"position": 30})));
+        let dev = Arc::new(dev.test_copy());
         let meta = Meta::new(&def, &dev, reg.store(), &options, &EMPTY).for_set(&message);
         let index = reg.find_converter(&def, "position").expect("converter");
         reg.run_set(&def, index, "position", &json!(30), &meta)

@@ -36,7 +36,7 @@ pub enum Target {
 
 /// The member device a group's actions come from.
 pub struct GroupMember {
-    pub device: DeviceRecord,
+    pub device: Arc<DeviceRecord>,
     pub definition: Arc<Definition>,
 }
 
@@ -152,14 +152,15 @@ impl Controller {
                     actions,
                     otherwise,
                 } => {
-                    let matches = condition.matches(&self.target_device(target)?);
+                    let dev = self.target_device(target)?;
+                    let matches = condition.matches(&dev);
                     self.execute_all(target, if matches { actions } else { otherwise })
                         .await
                 }
                 Action::ForDevice(f) => {
                     let dev = self.target_device(target)?;
-                    let state = self.state(dev.ieee_addr);
-                    let actions = (f.0)(&dev, self.registry.store(), &state);
+                    let cx = self.converter_context(dev.ieee_addr);
+                    let actions = (f.0)(&dev, &cx.store, &cx.state);
                     self.execute_all(target, &actions).await
                 }
                 Action::Try { actions, fallback } => {
@@ -252,7 +253,7 @@ impl Controller {
     }
 
     /// The device record conditions are evaluated on: the device, or the group's member.
-    fn target_device(&self, target: &Target) -> Result<DeviceRecord> {
+    fn target_device(&self, target: &Target) -> Result<Arc<DeviceRecord>> {
         match target {
             Target::Device(ieee) => Ok(self.device_snapshot(*ieee)?),
             Target::Group { member, .. } => Ok(member.device.clone()),

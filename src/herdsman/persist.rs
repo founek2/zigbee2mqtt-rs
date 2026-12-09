@@ -59,7 +59,7 @@ impl Store {
             // zigbee2mqtt `state.save()`: written only with `cache_state_persistent`
             Self::State => {
                 let files = inner.states.take_dirty()?;
-                let persistent = inner.config.settings.advanced.cache_state_persistent;
+                let persistent = inner.config.settings().advanced.cache_state_persistent;
                 Ok(if persistent { files } else { vec![] })
             }
             Self::Database(at_least) => inner.db.take_dirty(at_least),
@@ -93,7 +93,7 @@ impl Controller {
         let seconds = self
             .lock()
             .config
-            .settings
+            .settings()
             .advanced
             .cache_state_save_interval;
         let state_interval = (seconds > 0).then(|| Duration::from_secs(seconds));

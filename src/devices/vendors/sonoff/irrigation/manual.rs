@@ -105,7 +105,7 @@ fn parse(has_flow_meter: bool, array: &[u8], meta: &Meta) -> Option<Payload> {
     }
     let be16 = |i: usize| f64::from(u16::from_be_bytes([array[i], array[i + 1]]));
     let (total, duration, volume, safety) = (be16(1), be16(3), be16(8), be16(10));
-    let device = Some(meta.device);
+    let device = Some(meta.device.as_ref());
     let mut s = Payload::new();
     s.set(
         "irrigation_duration",
@@ -156,7 +156,7 @@ fn cached(meta: &Meta) -> Payload {
             .cloned()
             .unwrap_or(default)
     };
-    let unit_key = if unified(Some(meta.device)) {
+    let unit_key = if unified(Some(meta.device.as_ref())) {
         "water_flow_unit"
     } else {
         "irrigation_amount_unit"
@@ -180,7 +180,7 @@ fn cached(meta: &Meta) -> Payload {
 }
 
 fn set_defaults(has_flow_meter: bool, key: &str, value: &Json, meta: &Meta) -> Option<SetResult> {
-    let device = Some(meta.device);
+    let device = Some(meta.device.as_ref());
     let mut next = cached(meta);
     next.insert(key.into(), value.clone());
     let mode = next
@@ -311,7 +311,7 @@ pub fn water_flow_unit() -> Extend {
         }),
     );
     let set = Arc::new(|_: &str, value: &Json, set: &SetMeta| {
-        if !unified(Some(set.meta.device)) {
+        if !unified(Some(set.meta.device.as_ref())) {
             let version = unified_version(set.meta.device);
             tracing::warn!(
                 "water_flow_unit is only supported by SWV firmware >= {version}, skip writing unitOfWaterFlow."
@@ -334,7 +334,7 @@ pub fn water_flow_unit() -> Extend {
         })
     });
     let get = Arc::new(|_: &str, set: &SetMeta| {
-        Ok(if unified(Some(set.meta.device)) {
+        Ok(if unified(Some(set.meta.device.as_ref())) {
             vec![Action::Zcl(ZclAction::read(CLUSTER, ["unitOfWaterFlow"]))]
         } else {
             vec![]

@@ -8,7 +8,7 @@
 
 use serde_json::{Value as Json, json};
 
-use crate::database::{DeviceRecord, EndpointRecord};
+use crate::database::DeviceRecord;
 use crate::protocol::zcl::cluster_name;
 
 /// `Zcl.ManufacturerCode.SIGNIFY_NETHERLANDS_B_V`
@@ -83,14 +83,85 @@ impl Generated {
     }
 }
 
-struct Device<'a> {
-    dev: &'a DeviceRecord,
-    endpoints: Vec<&'a EndpointRecord>,
+/// Everything the generator reads from a device: devices with equal inputs get the same
+/// definition, so a generated definition is kept while the inputs stay the same.
+#[derive(PartialEq)]
+pub struct Inputs {
+    model_id: Option<String>,
+    manuf_name: Option<String>,
+    manuf_id: Option<u16>,
+    /// in `epList` order
+    endpoints: Vec<Endpoint>,
 }
 
-impl Device<'_> {
+/// The attributes herdsman reads from the device when they aren't cached, taken from the
+/// attribute cache here.
+#[derive(Clone, Copy)]
+enum Cached {
+    ColorCapabilities,
+    ColorTempPhysicalMin,
+    ColorTempPhysicalMax,
+    MeasurementType,
+}
+
+impl Cached {
+    const ALL: [Self; 4] = [
+        Self::ColorCapabilities,
+        Self::ColorTempPhysicalMin,
+        Self::ColorTempPhysicalMax,
+        Self::MeasurementType,
+    ];
+
+    fn key(self) -> (&'static str, &'static str) {
+        match self {
+            Self::ColorCapabilities => ("lightingColorCtrl", "colorCapabilities"),
+            Self::ColorTempPhysicalMin => ("lightingColorCtrl", "colorTempPhysicalMin"),
+            Self::ColorTempPhysicalMax => ("lightingColorCtrl", "colorTempPhysicalMax"),
+            Self::MeasurementType => ("haElectricalMeasurement", "measurementType"),
+        }
+    }
+}
+
+/// An endpoint as the generator sees it.
+#[derive(PartialEq)]
+struct Endpoint {
+    ep_id: u8,
+    in_cluster_list: Vec<u16>,
+    out_cluster_list: Vec<u16>,
+    /// indexed by [`Cached`]
+    cached: [Option<Json>; Cached::ALL.len()],
+}
+
+impl Endpoint {
+    fn cached(&self, attribute: Cached) -> Option<&Json> {
+        self.cached[attribute as usize].as_ref()
+    }
+}
+
+impl Inputs {
+    pub fn of(dev: &DeviceRecord) -> Self {
+        let endpoint = |ep: &crate::database::EndpointRecord| Endpoint {
+            ep_id: ep.ep_id,
+            in_cluster_list: ep.in_cluster_list.clone(),
+            out_cluster_list: ep.out_cluster_list.clone(),
+            cached: Cached::ALL.map(|c| {
+                let (cluster, attribute) = c.key();
+                ep.cached_attribute(cluster, attribute).cloned()
+            }),
+        };
+        Self {
+            model_id: dev.model_id.clone(),
+            manuf_name: dev.manuf_name.clone(),
+            manuf_id: dev.manuf_id,
+            endpoints: (dev.ep_list.iter())
+                .filter_map(|e| dev.endpoint(*e))
+                .map(endpoint)
+                .collect(),
+        }
+    }
+
     /// `onlyFirstDeviceEnpoint`
-    fn only_first(&self, eps: &[&EndpointRecord]) -> bool {
+    fn only_first(&self, eps: &[&Endpoint]) -> bool {
         eps.len() == 1
             && self
                 .endpoints
@@ -99,7 +170,7 @@ impl Device<'_> {
     }
 
     /// `maybeEndpointArgs`: `endpoint_names` unless only the first endpoint has the cluster
-    fn endpoint_args(&self, eps: &[&EndpointRecord]) -> Json {
+    fn endpoint_args(&self, eps: &[&Endpoint]) -> Json {
         if self.only_first(eps) {
             json!({})
         } else {
@@ -108,32 +179,32 @@ impl Device<'_> {
     }
 }
 
-fn names(eps: &[&EndpointRecord]) -> Vec<String> {
+fn names(eps: &[&Endpoint]) -> Vec<String> {
     eps.iter().map(|e| e.ep_id.to_string()).collect()
 }
 
-fn supports(ep: &EndpointRecord, cluster: &str) -> bool {
+fn supports(ep: &Endpoint, cluster: &str) -> bool {
     ep.in_cluster_list
         .iter()
         .any(|c| cluster_name(*c) == cluster)
 }
 
 /// `getClusterAttributeValue` from the cache, else the fallback
-fn cached_bits(ep: &EndpointRecord, cluster: &str, attribute: &str, fallback: u32) -> u32 {
-    ep.cached_attribute(cluster, attribute)
+fn cached_bits(ep: &Endpoint, attribute: Cached, fallback: u32) -> u32 {
+    ep.cached(attribute)
         .and_then(Json::as_u64)
         .and_then(|v| u32::try_from(v).ok())
         .unwrap_or(fallback)
 }
 
 /// [`cached_bits`] for a number
-fn cached(ep: &EndpointRecord, cluster: &str, attribute: &str, fallback: f64) -> f64 {
-    ep.cached_attribute(cluster, attribute)
+fn cached(ep: &Endpoint, attribute: Cached, fallback: f64) -> f64 {
+    ep.cached(attribute)
         .and_then(Json::as_f64)
         .unwrap_or(fallback)
 }
 
-fn generate(d: &Device, kind: Gen, eps: &[&EndpointRecord]) -> Vec<Generated> {
+fn generate(d: &Inputs, kind: Gen, eps: &[&Endpoint]) -> Vec<Generated> {
     let one = |s: String| vec![Generated::new(s)];
     match kind {
         Gen::Numeric(preset) => {
@@ -190,7 +261,7 @@ fn generate(d: &Device, kind: Gen, eps: &[&EndpointRecord]) -> Vec<Generated> {
     }
 }
 
-fn commands(d: &Device, eps: &[&EndpointRecord], f: &str, actions: &[&str]) -> Vec<Generated> {
+fn commands(d: &Inputs, eps: &[&Endpoint], f: &str, actions: &[&str]) -> Vec<Generated> {
     let source = call(f, &d.endpoint_args(eps));
     let skip: &[&str] = if d.only_first(eps) { actions } else { &[] };
     vec![Generated::skipping(source, skip)]
@@ -198,11 +269,10 @@ fn commands(d: &Device, eps: &[&EndpointRecord], f: &str, actions: &[&str]) -> V
 
 /// `extenderOnOffLight`: `onOff` for the endpoints without level / color control, a light per
 /// light endpoint (Philips lights as `philips.m.light`).
-fn on_off_light(d: &Device, eps: &[&EndpointRecord]) -> Vec<Generated> {
-    let is_light =
-        |e: &&EndpointRecord| supports(e, "lightingColorCtrl") || supports(e, "genLevelCtrl");
-    let lights: Vec<&EndpointRecord> = eps.iter().copied().filter(is_light).collect();
-    let on_off: Vec<&EndpointRecord> = eps.iter().copied().filter(|e| !is_light(e)).collect();
+fn on_off_light(d: &Inputs, eps: &[&Endpoint]) -> Vec<Generated> {
+    let is_light = |e: &&Endpoint| supports(e, "lightingColorCtrl") || supports(e, "genLevelCtrl");
+    let lights: Vec<&Endpoint> = eps.iter().copied().filter(is_light).collect();
+    let on_off: Vec<&Endpoint> = eps.iter().copied().filter(|e| !is_light(e)).collect();
     let mut out = vec![];
     if !on_off.is_empty() {
         let first = d.only_first(&on_off);
@@ -224,7 +294,7 @@ fn on_off_light(d: &Device, eps: &[&EndpointRecord]) -> Vec<Generated> {
     out
 }
 
-fn light(d: &Device, ep: &EndpointRecord, lights: &[&EndpointRecord]) -> Generated {
+fn light(d: &Inputs, ep: &Endpoint, lights: &[&Endpoint]) -> Generated {
     let first = d.only_first(lights);
     let mut skip: Vec<&str> = if first {
         vec![
@@ -239,12 +309,12 @@ fn light(d: &Device, ep: &EndpointRecord, lights: &[&EndpointRecord]) -> Generat
         vec![]
     };
     let caps = if supports(ep, "lightingColorCtrl") {
-        cached_bits(ep, "lightingColorCtrl", "colorCapabilities", 31)
+        cached_bits(ep, Cached::ColorCapabilities, 31)
     } else {
         0
     };
     let (hs, enhanced, xy, temp) = (caps & 1 != 0, caps & 2 != 0, caps & 8 != 0, caps & 16 != 0);
-    let philips = d.dev.manuf_id == Some(SIGNIFY);
+    let philips = d.manuf_id == Some(SIGNIFY);
     let mut args = serde_json::Map::new();
     if philips {
         // philips.m.light defaults (the arguments m.light gets)
@@ -254,8 +324,8 @@ fn light(d: &Device, ep: &EndpointRecord, lights: &[&EndpointRecord]) -> Generat
         args.set("endpoint_names", json!(names(lights)));
     }
     if temp {
-        let min = cached(ep, "lightingColorCtrl", "colorTempPhysicalMin", 150.0);
-        let max = cached(ep, "lightingColorCtrl", "colorTempPhysicalMax", 500.0);
+        let min = cached(ep, Cached::ColorTempPhysicalMin, 150.0);
+        let max = cached(ep, Cached::ColorTempPhysicalMax, 500.0);
         args.set(
             "color_temp",
             json!({"range": [crate::devices::number_json(min), crate::devices::number_json(max)]}),
@@ -297,7 +367,7 @@ fn light(d: &Device, ep: &EndpointRecord, lights: &[&EndpointRecord]) -> Generat
 }
 
 /// `extenderElectricityMeter` (first endpoint)
-fn meter(eps: &[&EndpointRecord]) -> Vec<Generated> {
+fn meter(eps: &[&Endpoint]) -> Vec<Generated> {
     let ep = eps[0];
     let (metering, electrical) = (
         supports(ep, "seMetering"),
@@ -310,7 +380,7 @@ fn meter(eps: &[&EndpointRecord]) -> Vec<Generated> {
                 "// m.electricityMeter({cluster: \"metering\"}): not supported by zigbee2mqtt-rs yet".into(),
             )];
         }
-        let kind = cached_bits(ep, "haElectricalMeasurement", "measurementType", 0);
+        let kind = cached_bits(ep, Cached::MeasurementType, 0);
         if (kind >> 6) & 1 == 1 {
             return vec![Generated::new(
                 "// m.electricityMeter({cluster: \"electrical\", electricalMeasurementType: \"dc\"}): not supported by zigbee2mqtt-rs yet".into(),
@@ -330,11 +400,11 @@ fn meter(eps: &[&EndpointRecord]) -> Vec<Generated> {
 /// The clusters of `select` (input / output) mapped to the endpoints having them, in the order
 /// they are first seen; only clusters an extender handles.
 fn cluster_map<'a>(
-    endpoints: &[&'a EndpointRecord],
+    endpoints: &'a [Endpoint],
     table: &[(&[&str], Gen)],
-    select: impl Fn(&EndpointRecord) -> &[u16],
-) -> Vec<(String, Vec<&'a EndpointRecord>)> {
-    let mut map: Vec<(String, Vec<&EndpointRecord>)> = vec![];
+    select: impl Fn(&Endpoint) -> &[u16],
+) -> Vec<(String, Vec<&'a Endpoint>)> {
+    let mut map: Vec<(String, Vec<&Endpoint>)> = vec![];
     for ep in endpoints {
         for id in select(ep) {
             let name = cluster_name(*id);
@@ -355,73 +425,75 @@ fn cluster_map<'a>(
 
 /// `generateDefinition(device).externalDefinitionSource`, as a Rhai script.
 pub fn generate_source(dev: &DeviceRecord) -> String {
-    let endpoints: Vec<&EndpointRecord> = dev
-        .ep_list
-        .iter()
-        .filter_map(|e| dev.endpoint(*e))
-        .collect();
-    let d = Device { dev, endpoints };
-    let mut generated: Vec<Generated> = vec![];
-    let mut used: Vec<Gen> = vec![];
-    for (table, map) in [
-        (
-            INPUT,
-            cluster_map(&d.endpoints, INPUT, |e| &e.in_cluster_list),
-        ),
-        (
-            OUTPUT,
-            cluster_map(&d.endpoints, OUTPUT, |e| &e.out_cluster_list),
-        ),
-    ] {
-        for (cluster, eps) in map {
-            let Some((_, kind)) = table.iter().find(|(c, _)| c.contains(&cluster.as_str())) else {
-                continue;
-            };
-            // each extender once (with the endpoints of the first of its clusters)
-            if used.contains(kind) {
-                continue;
+    Inputs::of(dev).source()
+}
+
+impl Inputs {
+    /// [`generate_source`] of a device with these inputs.
+    pub fn source(&self) -> String {
+        let mut generated: Vec<Generated> = vec![];
+        let mut used: Vec<Gen> = vec![];
+        for (table, map) in [
+            (
+                INPUT,
+                cluster_map(&self.endpoints, INPUT, |e| &e.in_cluster_list),
+            ),
+            (
+                OUTPUT,
+                cluster_map(&self.endpoints, OUTPUT, |e| &e.out_cluster_list),
+            ),
+        ] {
+            for (cluster, eps) in map {
+                let Some((_, kind)) = table.iter().find(|(c, _)| c.contains(&cluster.as_str()))
+                else {
+                    continue;
+                };
+                // each extender once (with the endpoints of the first of its clusters)
+                if used.contains(kind) {
+                    continue;
+                }
+                used.push(*kind);
+                generated.extend(generate(self, *kind, &eps));
             }
-            used.push(*kind);
-            generated.extend(generate(&d, *kind, &eps));
         }
-    }
-    // more than one endpoint (Green Power aside): named endpoints
-    let mut ids: Vec<u8> = d
-        .endpoints
-        .iter()
-        .map(|e| e.ep_id)
-        .filter(|id| *id != GREEN_POWER_ENDPOINT)
-        .collect();
-    if ids.len() > 1 {
-        // JavaScript object keys: integer keys in ascending order
-        ids.sort_unstable();
-        let endpoints: Vec<Json> = ids.iter().map(|id| json!([id.to_string(), id])).collect();
-        let skip: Vec<&String> = generated.iter().flat_map(|g| &g.skip).collect();
-        let mut args = json!({"endpoints": endpoints});
-        if !skip.is_empty() {
-            args["multi_endpoint_skip"] = json!(skip);
-        }
-        generated.insert(0, Generated::new(call("device_endpoints", &args)));
-    }
-    let model = dev.model_id.clone().unwrap_or_default();
-    let vendor = dev.manuf_name.clone().unwrap_or_default();
-    let extends: String = generated
-        .iter()
-        .map(|g| {
-            if g.source.starts_with("//") {
-                format!("        {}\n", g.source)
-            } else {
-                format!("        {},\n", g.source)
+        // more than one endpoint (Green Power aside): named endpoints
+        let mut ids: Vec<u8> = self
+            .endpoints
+            .iter()
+            .map(|e| e.ep_id)
+            .filter(|id| *id != GREEN_POWER_ENDPOINT)
+            .collect();
+        if ids.len() > 1 {
+            // JavaScript object keys: integer keys in ascending order
+            ids.sort_unstable();
+            let endpoints: Vec<Json> = ids.iter().map(|id| json!([id.to_string(), id])).collect();
+            let skip: Vec<&String> = generated.iter().flat_map(|g| &g.skip).collect();
+            let mut args = json!({"endpoints": endpoints});
+            if !skip.is_empty() {
+                args["multi_endpoint_skip"] = json!(skip);
             }
-        })
-        .collect();
-    format!(
-        "// Automatically generated definition (herdsman-converters `generateDefinition`), a\n\
+            generated.insert(0, Generated::new(call("device_endpoints", &args)));
+        }
+        let model = self.model_id.clone().unwrap_or_default();
+        let vendor = self.manuf_name.clone().unwrap_or_default();
+        let extends: String = generated
+            .iter()
+            .map(|g| {
+                if g.source.starts_with("//") {
+                    format!("        {}\n", g.source)
+                } else {
+                    format!("        {},\n", g.source)
+                }
+            })
+            .collect();
+        format!(
+            "// Automatically generated definition (herdsman-converters `generateDefinition`), a\n\
          // zigbee2mqtt-rs device script: save it in the `--external-devices` directory and adjust it.\n\
          \n\
          device(#{{\n    zigbee_model: [{model}],\n    model: {model},\n    vendor: {vendor},\n    \
          description: \"Automatically generated definition\",\n\n    extend: [\n{extends}    ],\n}});\n",
-        model = json!(model),
-        vendor = json!(vendor),
-    )
+            model = json!(model),
+            vendor = json!(vendor),
+        )
+    }
 }

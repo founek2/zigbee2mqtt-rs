@@ -162,6 +162,7 @@ fn nous_dz_converters() {
     );
 
     let state = Payload::new();
+    let dev = Arc::new(dev);
     let meta = Meta::new(&def, &dev, reg.store(), &EMPTY, &state).for_set(&EMPTY);
     let r = reg
         .convert_set(&def, "power_outage_memory", &json!("restore"), &meta)

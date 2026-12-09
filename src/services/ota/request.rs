@@ -105,7 +105,11 @@ impl<C: DeviceIo> Ota<C> {
                 };
                 self.schedule(ieee, source)?;
                 let mut response = json!({"id": id});
-                if let Some(url) = self.io.device(ieee).and_then(|d| d.scheduled_ota?.url) {
+                if let Some(url) = self
+                    .io
+                    .device(ieee)
+                    .and_then(|d| d.scheduled_ota.clone()?.url)
+                {
                     response["url"] = json!(url);
                 }
                 Ok(response)
@@ -184,7 +188,8 @@ impl<C: DeviceIo> Ota<C> {
 
     /// herdsman `scheduleOta`: the update runs on the device's next Query Next Image Request.
     fn schedule(&self, ieee: Ieee, source: Source) -> Result<()> {
-        ota_endpoint(&self.device(ieee)?)?;
+        let dev = self.device(ieee)?;
+        ota_endpoint(&dev)?;
         // herdsman `scheduleOta` doesn't `save()`
         let replaced = self.io.update_device(ieee, Change::Volatile, |d| {
             d.scheduled_ota.replace(source).is_some()

@@ -46,7 +46,7 @@ fn frames(actions: &[Action]) -> Vec<Vec<u8>> {
 fn tuya_meta<'a>(
     reg: &'a Registry,
     def: &'a Definition,
-    dev: &'a DeviceRecord,
+    dev: &'a Arc<DeviceRecord>,
     message: &'a Payload,
     endpoint: Option<&'a str>,
 ) -> SetMeta<'a> {

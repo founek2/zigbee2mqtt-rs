@@ -1,6 +1,7 @@
 //! An OTA update of one device (herdsman `updateOta` / `OtaSession`): choose the image, answer
 //! the device's query, serve the image blocks, finish the upgrade.
 
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, anyhow, bail};
@@ -27,7 +28,7 @@ const ANNOUNCE_TIMEOUT: Duration = Duration::from_secs(120);
 struct Target {
     ieee: Ieee,
     name: String,
-    dev: DeviceRecord,
+    dev: Arc<DeviceRecord>,
 }
 
 /// `OtaSession`: vendor specific timeouts and the defaults of unset values.

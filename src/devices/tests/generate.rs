@@ -273,4 +273,9 @@ fn unknown_devices_get_a_cached_generated_definition() {
         Some(&"linkquality")
     );
     assert!(names(&again.payload(Some(&dev))["exposes"]).contains(&"temperature"));
+    // what the generator doesn't read doesn't count
+    dev.last_seen = Some(1);
+    dev.endpoint_mut(1)
+        .cache_attributes("genOnOff", &data(json!({"onOff": 1})));
+    assert!(Arc::ptr_eq(&again, &reg.find_or_generate(&dev).unwrap()));
 }

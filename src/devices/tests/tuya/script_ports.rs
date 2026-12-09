@@ -83,6 +83,7 @@ fn script_value_converters_from_device() {
         let dev = tuya_device("TS0601", manufacturer);
         let def = def_of(&reg, &dev, model);
         let state = data(state);
+        let dev = Arc::new(dev);
         let meta = Meta::new(&def, &dev, reg.store(), &EMPTY, &state);
         let msg = ZclMessage {
             tsn,
@@ -101,6 +102,7 @@ fn script_value_converters_to_device() {
         let def = def_of(&reg, &dev, model);
         let state = data(state);
         let message = data(json!({ key: value }));
+        let dev = Arc::new(dev);
         let meta = Meta::new(&def, &dev, reg.store(), &EMPTY, &state).for_set(&message);
         let index = reg.find_converter(&def, key).expect("converter");
         let result = reg.run_set(&def, index, key, &message[key], &meta);

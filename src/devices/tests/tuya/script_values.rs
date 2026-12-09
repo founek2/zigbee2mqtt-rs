@@ -56,6 +56,7 @@ fn set(
     message: Json,
 ) -> anyhow::Result<SetResult> {
     let message = data(message);
+    let dev = &Arc::new(dev.test_copy());
     let meta = tuya_meta(reg, def, dev, &message, None);
     let key = message.keys().next().expect("key").clone();
     let index = reg.find_converter(def, &key).expect("converter");
@@ -91,6 +92,7 @@ fn script_from() {
         json!({})
     );
     let state = data(json!({"preset": "manual"}));
+    let dev = Arc::new(dev);
     let meta = Meta::new(&def, &dev, reg.store(), &EMPTY, &state);
     assert_eq!(
         Json::Object(reg.convert_from_zigbee(&def, &report_tsn(3, json!([value_dp(5, 1)])), &meta)),

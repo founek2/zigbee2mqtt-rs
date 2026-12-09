@@ -162,6 +162,7 @@ fn nous_c2_fingerbot_and_e12_warm_up_timer() {
         convert(&reg, &def, &dev, report.clone()),
         json!({"warming_up": true, "fault": false, "end_of_life": true})
     );
+    let dev = Arc::new(dev);
     let meta = Meta::new(&def, &dev, reg.store(), &EMPTY, &EMPTY);
     assert_eq!(
         reg.respond(&def, &report, &meta),

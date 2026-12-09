@@ -9,6 +9,7 @@ fn develco_primary_versions() {
     let reg = registry();
     let def = reg.find(Some("SMSZB-120"), None).expect("SMSZB-120");
     let dev = device("SMSZB-120");
+    let dev = Arc::new(dev);
     let meta = Meta::new(&def, &dev, reg.store(), &EMPTY, &EMPTY);
     let response = msg(
         "genBasic",

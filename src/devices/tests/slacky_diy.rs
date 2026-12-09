@@ -184,6 +184,7 @@ fn el_meter_to_zigbee() {
     let reg = registry();
     let dev = device(model.0);
     let def = def_of(&reg, &dev, model.1);
+    let dev = Arc::new(dev);
     let meta = Meta::new(&def, &dev, reg.store(), &EMPTY, &EMPTY).for_set(&EMPTY);
     assert_eq!(
         reg.convert_get(&def, "energy_tier_3", &meta).unwrap(),

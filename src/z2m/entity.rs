@@ -1,6 +1,8 @@
 //! Resolution of the devices, endpoints and groups that topics and requests name (zigbee2mqtt
 //! `resolveEntity` / `resolveEntityAndEndpoint`).
 
+use std::sync::Arc;
+
 use serde_json::Value as Json;
 
 use super::Bridge;
@@ -21,7 +23,7 @@ pub(super) enum Entity<'a> {
 /// A device a request names, with the endpoint it addresses.
 pub(super) struct DeviceRef {
     pub ieee: Ieee,
-    pub record: DeviceRecord,
+    pub record: Arc<DeviceRecord>,
     /// The friendly name ("Coordinator" for the coordinator).
     pub name: String,
     pub endpoint: u8,
@@ -69,7 +71,7 @@ impl Bridge {
     }
 
     /// The record of the device `name` (friendly name or IEEE address).
-    pub(super) fn device_record(&self, name: &str) -> Result<DeviceRecord, ApiError> {
+    pub(super) fn device_record(&self, name: &str) -> Result<Arc<DeviceRecord>, ApiError> {
         let ieee = self.device_by_name(name)?;
         self.controller
             .device(ieee)

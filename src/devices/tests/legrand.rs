@@ -99,6 +99,7 @@ fn legrand_identify() {
     let identify = |options: Json| {
         let options = data(options);
         let message = data(json!({"identify": "identify"}));
+        let dev = Arc::new(dev.test_copy());
         let meta = Meta::new(&def, &dev, reg.store(), &options, &EMPTY).for_set(&message);
         let index = reg.find_converter(&def, "identify").expect("converter");
         reg.run_set(&def, index, "identify", &json!("identify"), &meta)
@@ -151,6 +152,7 @@ fn legrand_remote() {
     let (reg, def, dev) = legrand("Remote switch", 17);
     assert!(def.flags.publish_duplicate_transaction);
     let on = || {
+        let dev = Arc::new(dev.test_copy());
         let meta = Meta::new(&def, &dev, reg.store(), &EMPTY, &EMPTY);
         Json::Object(reg.convert_from_zigbee(
             &def,

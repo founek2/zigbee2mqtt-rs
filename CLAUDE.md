@@ -52,16 +52,16 @@ copied from the device executor silently ignored timers. **Extend the existing c
 | `ZIGBEE2MQTT_CONFIG_*` overrides of settings | `config/env.rs` (`EnvField`), `#[derive(EnvOverride)]` from `crates/derive/` | the derive on a new settings struct, an `EnvField` impl for a new value type |
 | Settings that are `true` / `false` or an object | `config/settings.rs`: `bool_or_object` + `Toggle` | implementing `Toggle` |
 | Settings whose value is one of the schema's names (`log_level`, `last_seen`, `output`) | `config/values.rs`: an enum plus a `names!` line (`as_str`, `FromStr`, serde, ajv's `must be equal to one of the allowed values`) | |
-| Settings liveness: read a setting where it is used, so a change applies right away | `Controller::settings()` (a `watch` of `Arc<Settings>`, `changed()` to react), `DeviceIo::settings()` in services, `config.settings` under the lock; never a copy taken at spawn | |
-| `restart_required` of `bridge/request/options`, `device/options`, `group/options` | `#[derive(RequiresRestart)]` (`crates/derive/`), checked against zigbee2mqtt's schema in `config/restart.rs` | `#[restart]` on a field or struct that is read only at start (a flag on a struct covers its fields), a line in that test |
+| Settings liveness: read a setting where it is used, so a change applies right away | `Controller::settings()` (a `watch` of `Arc<Settings>`, `changed()` to react), `DeviceIo::settings()` in services, `config.settings()` under the lock; never a copy taken at spawn | |
+| `restart_required` of `bridge/request/options`, `device/options`, `group/options` | `#[derive(RequiresRestart)]` (`crates/derive/`), checked against zigbee2mqtt's schema in `config/restart.rs` | `#[restart]` on a field or struct that is read only at start (a flag on a struct covers its fields), a line in that test. `Config` returns the flag in `Changed { paths, restart }` and keeps it in `restart_required()` |
 | A controller or bridge for tests | `herdsman/test_support.rs`: `controller_with`, `controller_in`; `z2m/bridge/test_support.rs`: `test_bridge` | |
-| Converter context | `Meta::new(..).with_endpoint(..)` | |
+| Converter context | `Meta::new(..).with_endpoint(..)`; in `herdsman/`, `ConverterContext::of(&inner, ieee).meta(def, dev)` (options, state and the converters' store read under one lock) | |
 | Bindings and configured reportings in the database | `EndpointRecord::record_bind` / `record_reporting` | |
 | Device or group key (cached state, timers, scene owners) | `types::EntityId` | |
 | Timers | `herdsman/timers.rs`, keyed by `Target::timer_owner()` (an `EntityId`) | |
 | Writing a file (atomically, through `<path>.tmp`) | `util::FileWrite`: `write_async` from async code, `write` at startup | |
 | Persisting `configuration.yaml`, state, database | `herdsman/persist.rs`: each store has `take_dirty` / `mark_dirty` | a `Store` variant |
-| Changing a device or group record in `database.db` | `Database::update(ieee, Change, ..)` / `update_group`, `Controller::update_device(ieee, Change, ..)`: `Change::Structural` where herdsman calls `save()`, `Change::Volatile` for `last_seen` and the attribute cache | |
+| Changing a device or group record in `database.db` | `Database::update(ieee, Change, ..)` / `update_group`, `Controller::update_device(ieee, Change, ..)`: `Change::Structural` where herdsman calls `save()`, `Change::Volatile` for `last_seen` and the attribute cache. Readers get `Arc<DeviceRecord>` snapshots (`Controller::device`); `DeviceRecord` isn't `Clone`, and `update` copies a record only while a snapshot of it is held | |
 | The adapter's byte stream (serial or `tcp://`) | `adapter/port.rs`: `Port` | |
 | `/proc` readings | `sysinfo.rs` | |
 | JavaScript coercion, number formatting | `js/mod.rs`, `devices/number.rs` | |
@@ -113,6 +113,11 @@ update its callers in the same change.
   (the only mutex type; `clippy.toml` rejects `std::sync::Mutex`). Read through
   `controller.read(|v| ..)`. Change state only through intent-level methods (`rename`,
   `set_group_option`, ...): they set the dirty flags and emit `ControllerEvent`s.
+* The state under the lock is split into aggregates whose methods are synchronous and take no
+  lock: `config` (`Config`: names, options, settings), `db` (`Database`), `states`
+  (`StateCache`: device and group state, the converters' store, `elapsed`) and `session`
+  (`Session`: interview and configure progress, permit join, the last joined device). New state
+  goes into the aggregate it belongs to, with a unit test there, not into a loose field.
 * Never call a `Controller` method from inside a `read` closure, or while holding the lock in
   `herdsman/`. It deadlocks. Collect the values you need first, then call.
 * Never hold the lock across an `.await`.
@@ -121,8 +126,9 @@ update its callers in the same change.
   herdsman's text, `anyhow` context included. No zigbee2mqtt wording here: lookups by name
   (`resolve_device`, `resolve_group`) return `Option`, and `z2m/` words the error with the name
   the request gave.
-* New per-device state in the controller must be cleared in `Controller::forget_device`. New
-  per-group state, timers included, must be cleared in `remove_group`.
+* New per-device state in the controller must be cleared in `Controller::forget_device`, through
+  its aggregate's `forget` (`StateCache::forget`, `Session::forget`). New per-group state,
+  timers included, must be cleared in `remove_group`.
 * The controller doesn't know about topics. To make the bridge republish something, emit an
   event or call `notify_devices_changed`, never the bus.
 * Services and `z2m/` get notified through `Controller::subscribe`. Don't add callbacks into

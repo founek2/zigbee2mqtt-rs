@@ -139,6 +139,7 @@ fn metering_getters_read_from_the_cluster_endpoint() {
         &[(1, &[0x0006], &[]), (2, &[0x0702, 0x0b04], &[])],
     );
     let def = def_of(&reg, &dev, "552-80698");
+    let dev = Arc::new(dev);
     let meta = Meta::new(&def, &dev, reg.store(), &EMPTY, &EMPTY).for_set(&EMPTY);
     let get = |key: &str| reg.convert_get(&def, key, &meta).expect("get");
     assert_eq!(

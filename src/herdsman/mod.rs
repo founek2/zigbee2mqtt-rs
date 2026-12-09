@@ -26,6 +26,7 @@ mod raw;
 mod read_request;
 mod request;
 mod scenes;
+mod session;
 pub mod state;
 #[cfg(test)]
 pub(crate) mod test_support;
@@ -33,7 +34,6 @@ mod time_service;
 mod timers;
 
 use parking_lot::{Mutex, MutexGuard};
-use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::Arc;
 
@@ -52,41 +52,56 @@ pub use raw::{RawDestination, RawZcl};
 pub use request::ZclReply;
 
 use request::Requests;
+use session::Session;
 use timers::Timers;
 
 use crate::adapter::{Adapter, COORDINATOR_ENDPOINT, NetworkInfo};
 use crate::config::{Config, DeviceSettings, Settings};
 use crate::database::{Change, Database, DeviceRecord, InterviewState};
 use crate::devices::{
-    Action, ConvertError, ConvertTarget, Definition, Fields, Meta, Payload, Registry, Routed,
+    Action, ConvertError, ConvertTarget, Definition, DeviceStore, Fields, Meta, Payload, Registry,
+    Routed,
 };
 use crate::types::{DeviceType, EntityId, Ieee, OnOff};
 use crate::util::now_ms;
-use state::StateStore;
+use state::StateCache;
 
 struct Inner {
     config: Config,
     db: Database,
-    states: StateStore,
-    interviewing: HashSet<Ieee>,
-    configuring: configure::Configuring,
-    permit_join_end: Option<i64>,
-    last_joined: Option<Ieee>,
-    /// A changed setting takes effect only after a restart.
-    restart_required: bool,
-    /// Time (epoch ms) of each device's last converted message (`advanced.elapsed`).
-    last_message: HashMap<Ieee, i64>,
+    states: StateCache,
+    session: Session,
+}
+
+/// What a device's converters see besides the message (`Meta`): its options, its cached state
+/// and the converters' store, read under one lock.
+struct ConverterContext {
+    settings: Arc<DeviceSettings>,
+    state: Arc<Payload>,
+    store: Arc<DeviceStore>,
+}
+
+impl ConverterContext {
+    fn of(inner: &Inner, ieee: Ieee) -> Self {
+        Self {
+            settings: inner.config.device(ieee),
+            state: inner.states.get(ieee).cloned().unwrap_or_default(),
+            store: inner.states.store().clone(),
+        }
+    }
+
+    fn meta<'a>(&'a self, def: &'a Definition, dev: &'a Arc<DeviceRecord>) -> Meta<'a> {
+        Meta::new(def, dev, &self.store, &self.settings.options, &self.state)
+    }
 }
 
 /// Read-only access to the controller's state, see [`Controller::read`].
 pub struct View<'a> {
     pub config: &'a Config,
     pub db: &'a Database,
-    pub states: &'a StateStore,
+    pub states: &'a StateCache,
     /// End of the current permit join (epoch ms).
     pub permit_join_end: Option<i64>,
-    /// Settings were changed that take effect only after a restart.
-    pub restart_required: bool,
 }
 
 pub struct Controller {
@@ -125,7 +140,7 @@ impl Controller {
         let settings = config.subscribe();
         let db_changed = Arc::new(tokio::sync::Notify::new());
         db.notify_structural(db_changed.clone());
-        if !db.devices().any(DeviceRecord::is_coordinator) {
+        if !db.devices().any(|d| d.is_coordinator()) {
             db.add(DeviceRecord {
                 id: db.next_id(),
                 device_type: DeviceType::Coordinator,
@@ -139,17 +154,12 @@ impl Controller {
         }
         // written once at startup, like zigbee2mqtt
         db.mark_dirty();
-        let states = StateStore::load(&data_dir.join("state.json"));
+        let states = StateCache::load(&data_dir.join("state.json"), registry.shared_store());
         let mut inner = Inner {
             config,
             db,
             states,
-            interviewing: HashSet::new(),
-            configuring: configure::Configuring::default(),
-            permit_join_end: None,
-            last_joined: None,
-            restart_required: false,
-            last_message: HashMap::new(),
+            session: Session::default(),
         };
         Self::ensure_database_groups(&mut inner);
         Self {
@@ -202,8 +212,7 @@ impl Controller {
             config: &inner.config,
             db: &inner.db,
             states: &inner.states,
-            permit_join_end: inner.permit_join_end,
-            restart_required: inner.restart_required,
+            permit_join_end: inner.session.permit_join_end(),
         })
     }
 
@@ -219,11 +228,12 @@ impl Controller {
         &self.registry
     }
 
-    pub fn device(&self, ieee: Ieee) -> Option<DeviceRecord> {
+    /// A snapshot of a device's record: later changes don't reach it.
+    pub fn device(&self, ieee: Ieee) -> Option<Arc<DeviceRecord>> {
         self.lock().db.by_ieee(ieee).cloned()
     }
 
-    pub fn devices(&self) -> Vec<DeviceRecord> {
+    pub fn devices(&self) -> Vec<Arc<DeviceRecord>> {
         self.lock().db.devices().cloned().collect()
     }
 
@@ -242,17 +252,17 @@ impl Controller {
     }
 
     /// `devices.<ieee>` of configuration.yaml.
-    pub fn device_settings(&self, ieee: Ieee) -> DeviceSettings {
+    pub fn device_settings(&self, ieee: Ieee) -> Arc<DeviceSettings> {
         self.lock().config.device(ieee)
     }
 
     /// Cached state of a device.
-    pub fn state(&self, ieee: Ieee) -> Payload {
+    pub fn state(&self, ieee: Ieee) -> Arc<Payload> {
         self.lock().states.get(ieee).cloned().unwrap_or_default()
     }
 
     pub fn last_joined(&self) -> Option<Ieee> {
-        self.lock().last_joined
+        self.lock().session.last_joined()
     }
 
     /// Resolves a friendly name or IEEE address to the IEEE address of a known device.
@@ -272,17 +282,18 @@ impl Controller {
         self.registry.find_or_generate(dev)
     }
 
-    fn device_snapshot(&self, ieee: Ieee) -> CoreResult<DeviceRecord> {
+    fn device_snapshot(&self, ieee: Ieee) -> CoreResult<Arc<DeviceRecord>> {
         self.device(ieee).ok_or(CoreError::DeviceNotFound(ieee))
     }
 
-    /// Device options and cached state, the context of converters.
-    fn options_and_state(&self, ieee: Ieee) -> (Payload, Payload) {
-        let inner = self.lock();
-        (
-            inner.config.device(ieee).options,
-            inner.states.get(ieee).cloned().unwrap_or_default(),
-        )
+    /// What the converters of a device see besides the message.
+    fn converter_context(&self, ieee: Ieee) -> ConverterContext {
+        ConverterContext::of(&self.lock(), ieee)
+    }
+
+    /// The converters' store (herdsman-converters `globalStore`).
+    fn converter_store(&self) -> Arc<DeviceStore> {
+        self.lock().states.store().clone()
     }
 
     // --- changes ---------------------------------------------------------------------------
@@ -332,7 +343,7 @@ impl Controller {
     /// `advanced.cache_state`, otherwise `update` alone.
     fn cache_state(&self, key: impl Into<EntityId>, update: Payload) -> Payload {
         let mut inner = self.lock();
-        if inner.config.settings.advanced.cache_state {
+        if inner.config.settings().advanced.cache_state {
             inner.states.merge(key, update, now_ms())
         } else {
             inner.states.merge(key, update.clone(), now_ms());
@@ -347,10 +358,8 @@ impl Controller {
             self.emit(ControllerEvent::GroupsChanged);
         }
         inner.db.remove(ieee);
-        inner.states.remove(ieee);
-        inner.last_message.remove(&ieee);
-        inner.configuring.forget(ieee);
-        self.registry.store().clear(ieee);
+        inner.states.forget(ieee);
+        inner.session.forget(ieee);
         self.timers.clear(EntityId::Device(ieee));
     }
 
@@ -376,7 +385,7 @@ impl Controller {
             .ok_or(CoreError::Unsupported(ieee))?;
         // zigbee2mqtt: `Device '<name>' has no endpoint '<endpoint>'`
         self.registry.route(&def, &dev, endpoint, "")?;
-        let (options, state) = self.options_and_state(ieee);
+        let cx = self.converter_context(ieee);
         let off = values.get_on_off("state") == Some(OnOff::Off);
         let is_state = |k: &str| ["state", "brightness", "brightness_percent"].contains(&k);
         let mut entries: Vec<(&String, &Json)> = values.iter().collect();
@@ -403,7 +412,8 @@ impl Controller {
             }
             used.push((routed.target, index));
             let message = Registry::strip_endpoint(&values, routed.endpoint_name.as_deref());
-            let meta = Meta::new(&def, &dev, self.registry.store(), &options, &state)
+            let meta = cx
+                .meta(&def, &dev)
                 .for_set(&message)
                 .with_endpoint(routed.endpoint_name.as_deref())
                 .with_target(ConvertTarget::Endpoint(Some(routed.target)));
@@ -426,7 +436,7 @@ impl Controller {
                     break;
                 }
             }
-            if !failed && options.get_bool("optimistic").unwrap_or(true) {
+            if !failed && cx.settings.options.get_bool("optimistic").unwrap_or(true) {
                 match &routed.endpoint_name {
                     Some(name) => to_publish.extend(
                         result
@@ -500,20 +510,21 @@ impl Controller {
         let def = self
             .definition_for(&dev)
             .ok_or(CoreError::Unsupported(ieee))?;
-        let (_, state) = self.options_and_state(ieee);
+        let state = self.state(ieee);
         let routed = self.registry.route(&def, &dev, None, key)?;
         Ok(self.get_actions_with(&dev, &def, &routed, &state)?)
     }
 
     fn get_actions_with(
         &self,
-        dev: &DeviceRecord,
+        dev: &Arc<DeviceRecord>,
         def: &Definition,
         routed: &Routed,
         message: &Payload,
     ) -> Result<Vec<Action>, ConvertError> {
-        let (options, state) = self.options_and_state(dev.ieee_addr);
-        let meta = Meta::new(def, dev, self.registry.store(), &options, &state)
+        let cx = self.converter_context(dev.ieee_addr);
+        let meta = cx
+            .meta(def, dev)
             .for_set(message)
             .with_endpoint(routed.endpoint_name.as_deref());
         let actions = self.registry.convert_get(def, &routed.key, &meta)?;

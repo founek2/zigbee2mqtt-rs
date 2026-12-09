@@ -52,7 +52,7 @@ pub fn print_definitions(
         // a definition matching only by fingerprint endpoints is found by its model
         let by_model = || {
             let model = options.model.as_deref()?;
-            let i = registry.index.iter().position(|e| &*e.model == model)?;
+            let i = registry.index().iter().position(|e| &*e.model == model)?;
             registry.definition(i)
         };
         let line = match registry.find_device(&dev).or_else(by_model) {

@@ -27,7 +27,9 @@ fn apply_options_merges_and_saves() {
     let options =
         json!({"advanced": {"log_level": "debug", "channel": 15}, "health": {"interval": 5}});
     let changed = c.apply_options(options.as_object().unwrap()).unwrap();
-    assert_eq!(changed, ["advanced.log_level", "health.interval"]);
+    assert_eq!(changed.paths, ["advanced.log_level", "health.interval"]);
+    // zigbee2mqtt's schema flags `health.interval`; the unchanged `channel` doesn't count (D1)
+    assert!(changed.restart && c.restart_required());
     assert_eq!(c.settings.advanced.log_level, LogLevel::Debug);
     assert_eq!(c.settings.health.interval, 5.0);
     assert_eq!(
@@ -42,8 +44,17 @@ fn apply_options_merges_and_saves() {
     let changed = c
         .apply_options(json!({"health": null}).as_object().unwrap())
         .unwrap();
-    assert_eq!(changed, ["health"]);
+    assert_eq!(changed.paths, ["health"]);
     assert_eq!(c.settings.health.interval, 10.0);
+    let changed = c
+        .apply_options(
+            json!({"advanced": {"log_level": "info"}})
+                .as_object()
+                .unwrap(),
+        )
+        .unwrap();
+    assert!(!changed.restart, "log_level is live");
+    assert!(c.restart_required(), "the flag stays until a restart");
 }
 
 #[test]
@@ -369,6 +380,38 @@ fn device_options_are_defaults_of_every_device() {
     assert_eq!(other.options["qos"], json!(1));
 }
 
+/// The merged settings are derived once per change: a change of a device's options or of
+/// `device_options` reaches the next lookup, a lookup taken before keeps its values.
+#[test]
+fn merged_device_settings_follow_changes() {
+    let mut c = config(
+        "device-options-change",
+        "device_options:\n  qos: 1\ndevices:\n  '0x00124b0000000001':\n    debounce: 1\n",
+    );
+    let before = c.device(ieee(1));
+    assert!(
+        Arc::ptr_eq(&before, &c.device(ieee(1))),
+        "not rebuilt per lookup"
+    );
+    c.set_device_options(ieee(1), json!({"debounce": 2}).as_object().unwrap())
+        .unwrap();
+    assert_eq!(c.device(ieee(1)).options["debounce"], json!(2));
+    assert_eq!(before.options["debounce"], json!(1));
+    c.apply_options(json!({"device_options": {"qos": 2}}).as_object().unwrap())
+        .unwrap();
+    assert_eq!(c.device(ieee(1)).options["qos"], json!(2));
+    assert_eq!(c.device(ieee(2)).options["qos"], json!(2));
+    // only an entry written exactly as herdsman writes the address names a device
+    let mut c = config(
+        "device-options-key",
+        "devices:\n  '0X00124B0000000001':\n    debounce: 1\n",
+    );
+    assert!(c.device(ieee(1)).options.is_empty());
+    c.set_device_options(ieee(1), json!({"debounce": 3}).as_object().unwrap())
+        .unwrap();
+    assert_eq!(c.device(ieee(1)).options["debounce"], json!(3));
+}
+
 #[test]
 fn bridge_info_reports_the_settings_in_effect() {
     let c = config("info-defaults", "");
@@ -487,7 +530,7 @@ fn options_set_by_environment_variables_are_rejected() {
     let changed = c
         .apply_options(json!({"mqtt": {"keepalive": 30}}).as_object().unwrap())
         .unwrap();
-    assert_eq!(changed, ["mqtt.keepalive"]);
+    assert_eq!(changed.paths, ["mqtt.keepalive"]);
 }
 
 /// zigbee2mqtt-rs `advanced.cache_state_save_interval`: from the file or its environment

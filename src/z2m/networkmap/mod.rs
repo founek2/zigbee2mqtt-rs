@@ -193,8 +193,8 @@ impl Bridge {
                     ieee: d.ieee_addr,
                     nwk: d.nwk_addr,
                     device_type: d.device_type,
-                    manufacturer: d.manuf_name,
-                    model_id: d.model_id,
+                    manufacturer: d.manuf_name.clone(),
+                    model_id: d.model_id.clone(),
                     last_seen: d.last_seen,
                     definition,
                 })
@@ -208,7 +208,7 @@ impl Bridge {
                 "links": links,
             }),
             MapType::Graphviz => {
-                let colors = c.read(|v| v.config.settings.map_options.graphviz.colors.clone());
+                let colors = c.read(|v| v.config.settings().map_options.graphviz.colors.clone());
                 json!(render::graphviz(&nodes, &links, &colors, now_ms()))
             }
             MapType::Plantuml => json!(render::plantuml(&nodes, &links, now_ms())),

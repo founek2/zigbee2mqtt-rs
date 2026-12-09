@@ -15,7 +15,7 @@ use super::*;
 fn meta<'a>(
     reg: &'a Registry,
     def: &'a Definition,
-    dev: &'a DeviceRecord,
+    dev: &'a Arc<DeviceRecord>,
     options: &'a Payload,
     state: &'a Payload,
 ) -> Meta<'a> {

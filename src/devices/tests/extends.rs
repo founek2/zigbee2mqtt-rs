@@ -8,7 +8,7 @@ fn electricity_meter_like_herdsman() {
     let reg = registry();
     let def = reg.find(Some("EM Mini"), None).expect("S4EM-001PXCEU16");
     let dev = shelly_device("EM Mini", "0x8c65a3fffe000011");
-    let mut with_divisors = dev.clone();
+    let mut with_divisors = dev.test_copy();
     with_divisors.endpoint_mut(1).cache_attributes(
         "haElectricalMeasurement",
         &data(json!({"acPowerMultiplier": 1, "acPowerDivisor": 10, "acFrequencyMultiplier": 1, "acFrequencyDivisor": 100})),

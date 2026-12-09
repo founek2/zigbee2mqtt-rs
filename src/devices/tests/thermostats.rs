@@ -30,6 +30,7 @@ fn get(model_id: &str, key: &str) -> Vec<Action> {
     let reg = registry();
     let (def, dev) = find(&reg, model_id);
     let message = data(json!({ key: "" }));
+    let dev = Arc::new(dev.test_copy());
     let meta = Meta::new(&def, &dev, reg.store(), &EMPTY, &EMPTY).for_set(&message);
     reg.convert_get(&def, key, &meta).unwrap()
 }
@@ -288,6 +289,7 @@ fn programming_operation_mode() {
     let convert_set = tz.native_set().expect("native convertSet");
     let run = |value: Json| {
         let message = data(json!({ "programming_operation_mode": value.clone() }));
+        let dev = Arc::new(dev.test_copy());
         let meta = Meta::new(&def, &dev, reg.store(), &EMPTY, &EMPTY).for_set(&message);
         convert_set("programming_operation_mode", &value, &meta)
     };

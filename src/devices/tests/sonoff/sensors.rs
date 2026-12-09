@@ -290,7 +290,7 @@ fn snzb02_converters_and_white_labels() {
 fn meta_with<'a>(
     reg: &'a Registry,
     def: &'a Definition,
-    dev: &'a DeviceRecord,
+    dev: &'a Arc<DeviceRecord>,
     options: &'a Payload,
 ) -> Meta<'a> {
     Meta::new(def, dev, reg.store(), options, &EMPTY)
@@ -314,7 +314,8 @@ fn sonoff_occupancy_and_no_occupancy_since() {
     );
     // no_occupancy_since: timers after occupancy cleared, cancelled when occupied again
     let options = data(json!({"no_occupancy_since": [10, 60]}));
-    let meta = meta_with(&reg, &def, &dev, &options);
+    let dev = &Arc::new(dev.test_copy());
+    let meta = meta_with(&reg, &def, dev, &options);
     let actions = reg.respond(&def, &report(0), &meta);
     assert_eq!(
         actions[0],
@@ -335,8 +336,9 @@ fn sonoff_occupancy_and_no_occupancy_since() {
     assert_eq!(reg.respond(&def, &report(1), &meta).len(), 1);
     // without the option nothing is scheduled
     let none = Payload::new();
+    let dev = &Arc::new(dev.test_copy());
     assert!(
-        reg.respond(&def, &report(0), &meta_with(&reg, &def, &dev, &none))
+        reg.respond(&def, &report(0), &meta_with(&reg, &def, dev, &none))
             .is_empty()
     );
     // the illumination attribute of the unnamed 0xfc11 cluster, by ID
@@ -344,7 +346,7 @@ fn sonoff_occupancy_and_no_occupancy_since() {
         convert(
             &reg,
             &def,
-            &dev,
+            dev,
             msg("64529", "attributeReport", json!({"8193": 1}))
         ),
         json!({"illumination": "bright"})
@@ -363,9 +365,10 @@ fn sonoff_calculated_values_illuminance_and_faults() {
     let def = reg.find(Some("SNZB-02B"), None).expect("SNZB-02B");
     let dev = sonoff_device("SNZB-02B", "0x00124b0000000a11");
     let state = data(json!({"humidity": 50}));
+    let dev = &Arc::new(dev.test_copy());
     let meta = Meta {
         state: &state,
-        ..meta_with(&reg, &def, &dev, &EMPTY)
+        ..meta_with(&reg, &def, dev, &EMPTY)
     };
     let p = reg.convert_from_zigbee(
         &def,
@@ -387,19 +390,20 @@ fn sonoff_calculated_values_illuminance_and_faults() {
         json!({"measuredValue": 20001}),
     );
     assert_eq!(
-        convert(&reg, &def, &dev, report.clone()),
+        convert(&reg, &def, dev, report.clone()),
         json!({"illuminance": 100})
     );
     let options = data(json!({"illuminance_raw": true}));
-    let p = reg.convert_from_zigbee(&def, &report, &meta_with(&reg, &def, &dev, &options));
+    let dev = &Arc::new(dev.test_copy());
+    let p = reg.convert_from_zigbee(&def, &report, &meta_with(&reg, &def, dev, &options));
     assert_eq!(p.get("illuminance_raw"), Some(&json!(20001)));
     assert!(
-        def.exposes_for_with(Some(&dev), &options)
+        def.exposes_for_with(Some(dev), &options)
             .iter()
             .any(|e| e.name.as_deref() == Some("illuminance_raw"))
     );
     assert!(
-        !def.exposes_for(Some(&dev))
+        !def.exposes_for(Some(dev))
             .iter()
             .any(|e| e.name.as_deref() == Some("illuminance_raw"))
     );
@@ -408,7 +412,7 @@ fn sonoff_calculated_values_illuminance_and_faults() {
         convert(
             &reg,
             &def,
-            &dev,
+            dev,
             msg(
                 "msOccupancySensing",
                 "attributeReport",
@@ -423,7 +427,7 @@ fn sonoff_calculated_values_illuminance_and_faults() {
         convert(
             &reg,
             &def,
-            &dev,
+            dev,
             msg(
                 "customClusterEwelink",
                 "attributeReport",
@@ -436,7 +440,7 @@ fn sonoff_calculated_values_illuminance_and_faults() {
         convert(
             &reg,
             &def,
-            &dev,
+            dev,
             msg(
                 "customClusterEwelink",
                 "attributeReport",
@@ -478,9 +482,10 @@ fn sonoff_radar_zones_and_spatial_learning() {
     assert_eq!(labels[1], "Zone 2 (1m-1.5m)");
     let state = data(json!({"enable_occupancy_zone_1": true}));
     let message = data(json!({"enable_occupancy_zone_3": true}));
+    let dev = &Arc::new(dev.test_copy());
     let meta = Meta {
         state: &state,
-        ..meta_with(&reg, &def, &dev, &EMPTY)
+        ..meta_with(&reg, &def, dev, &EMPTY)
     }
     .for_set(&message);
     let r = reg
@@ -501,11 +506,11 @@ fn sonoff_radar_zones_and_spatial_learning() {
         }
     };
     assert_eq!(
-        convert(&reg, &def, &dev, raw(0x02, 0)),
+        convert(&reg, &def, dev, raw(0x02, 0)),
         json!({"spatial_learning_state": "Clear"})
     );
     assert_eq!(
-        convert(&reg, &def, &dev, raw(0x02, 1)),
+        convert(&reg, &def, dev, raw(0x02, 1)),
         json!({"spatial_learning_state": "Failed"})
     );
 }

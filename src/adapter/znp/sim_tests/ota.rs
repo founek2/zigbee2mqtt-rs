@@ -232,7 +232,7 @@ async fn ota_check_and_update_end_to_end() {
 async fn ota_scheduled_update_end_to_end() {
     let s = setup("znp-ota-schedule").await;
     let (sim, c, ota) = (&s.sim, &s.c, &s.ota);
-    let scheduled = || c.device(IEEE).unwrap().scheduled_ota;
+    let scheduled = || c.device(IEEE).unwrap().scheduled_ota.clone();
 
     // an uploaded image is saved below <data>/ota, and deleted when unscheduled
     let upload = json!({"id": IEEE, "hex": {"data": hex::encode(&s.file), "file_name": "up.ota"}});
@@ -295,7 +295,7 @@ async fn ota_scheduled_update_end_to_end() {
         .await
         .unwrap();
     assert_eq!(r, json!({"id": IEEE, "url": "ota/index.json"}));
-    let record = serde_json::to_value(c.device(IEEE).unwrap()).unwrap();
+    let record = serde_json::to_value(&*c.device(IEEE).unwrap()).unwrap();
     assert_eq!(
         record["scheduledOta"],
         json!({"downgrade": false, "url": "ota/index.json"})

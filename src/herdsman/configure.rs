@@ -29,20 +29,6 @@ pub enum ConfigureTrigger {
     Request,
 }
 
-/// Book-keeping of the configure extension (`configuring`, `attempts`).
-#[derive(Default)]
-pub(super) struct Configuring {
-    running: std::collections::HashSet<Ieee>,
-    attempts: std::collections::HashMap<Ieee, u8>,
-}
-
-impl Configuring {
-    pub(super) fn forget(&mut self, ieee: Ieee) {
-        self.running.remove(&ieee);
-        self.attempts.remove(&ieee);
-    }
-}
-
 impl Controller {
     /// Runs the definition's configure steps if `trigger` calls for it, stopping at the first
     /// failure. `configured` is recorded only when every step succeeded; a failure counts as
@@ -58,7 +44,7 @@ impl Controller {
         tracing::info!("Configuring '{name}'");
         let result = self.run_configure(ieee, &def).await;
         let mut inner = self.lock();
-        inner.configuring.running.remove(&ieee);
+        let attempts = inner.session.end_configure(ieee, result.is_ok());
         match &result {
             Ok(()) => {
                 inner.db.update(ieee, Change::Structural, |d| {
@@ -69,9 +55,7 @@ impl Controller {
                 self.emit(ControllerEvent::DevicesChanged);
             }
             Err(e) => {
-                let attempt = inner.configuring.attempts.entry(ieee).or_default();
-                *attempt = attempt.saturating_add(1);
-                tracing::error!("Failed to configure '{name}', attempt {attempt} ({e:#})");
+                tracing::error!("Failed to configure '{name}', attempt {attempts} ({e:#})");
             }
         }
         Ok(result?)
@@ -151,11 +135,9 @@ impl Controller {
                 return None;
             }
         }
-        let attempts = inner.configuring.attempts.get(&ieee).copied().unwrap_or(0);
-        if inner.configuring.running.contains(&ieee) || (attempts >= MAX_ATTEMPTS && !force) {
+        if !inner.session.start_configure(ieee, MAX_ATTEMPTS, force) {
             return None;
         }
-        inner.configuring.running.insert(ieee);
         Some((def, inner.config.friendly_name(ieee)))
     }
 
@@ -212,12 +194,7 @@ mod tests {
     }
 
     fn attempts(c: &Controller) -> u8 {
-        c.lock()
-            .configuring
-            .attempts
-            .get(&IEEE)
-            .copied()
-            .unwrap_or(0)
+        c.lock().session.configure_attempts(IEEE)
     }
 
     fn configured(c: &Controller) -> bool {
@@ -247,7 +224,7 @@ mod tests {
 
         let mut inner = c.lock();
         c.forget_device(&mut inner, IEEE);
-        assert!(inner.configuring.attempts.is_empty());
+        assert!(!inner.session.knows(IEEE));
     }
 
     /// zigbee2mqtt: end devices are configured only on a Zigbee event (they are awake), not

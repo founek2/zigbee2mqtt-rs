@@ -11,7 +11,8 @@ fn tuya_value_converters_from_herdsman() {
     let def = reg.find(Some("TS011F"), Some("_TZ3000_2iiimqs9")).unwrap();
     let dev = tuya_device("TS011F", "_TZ3000_2iiimqs9");
     let empty = Payload::new();
-    let m = tuya_meta(&reg, &def, &dev, &empty, None);
+    let dev = &Arc::new(dev.test_copy());
+    let m = tuya_meta(&reg, &def, dev, &empty, None);
     let from = |name: &str, v: Json| {
         ValueConverter::named(name)
             .unwrap()
@@ -47,7 +48,8 @@ fn tuya_name_converters() {
     let def = reg.find(Some("TS011F"), Some("_TZ3000_2iiimqs9")).unwrap();
     let dev = tuya_device("TS011F", "_TZ3000_2iiimqs9");
     let empty = Payload::new();
-    let m = tuya_meta(&reg, &def, &dev, &empty, None);
+    let dev = &Arc::new(dev.test_copy());
+    let m = tuya_meta(&reg, &def, dev, &empty, None);
     // utf16BEHexString: "Ab" <-> "00410062"
     let c = ValueConverter::named("utf16BEHexString").unwrap();
     assert_eq!(
@@ -83,7 +85,8 @@ fn tuya_lookup_fallback_mode_map_and_inverse() {
     let def = reg.find(Some("TS011F"), Some("_TZ3000_2iiimqs9")).unwrap();
     let dev = tuya_device("TS011F", "_TZ3000_2iiimqs9");
     let empty = Payload::new();
-    let m = tuya_meta(&reg, &def, &dev, &empty, None);
+    let dev = &Arc::new(dev.test_copy());
+    let m = tuya_meta(&reg, &def, dev, &empty, None);
     let table = vec![("RGB".to_string(), LookupValue::Enum(0))];
     let lookup = |fallback| ValueConverter::Lookup {
         table: table.clone(),

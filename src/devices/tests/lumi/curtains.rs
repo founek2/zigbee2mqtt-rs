@@ -31,7 +31,8 @@ fn lumi_curtain_position() {
     let (def, dev) = lumi(&reg, ZNCLDJ12LM);
     let position = |msg_type: &str, value: f64, options: Json| {
         let options = data(options);
-        let m = meta(&reg, &def, &dev, &options, &EMPTY);
+        let dev = &Arc::new(dev.test_copy());
+        let m = meta(&reg, &def, dev, &options, &EMPTY);
         let message = msg("genAnalogOutput", msg_type, json!({"presentValue": value}));
         Json::Object(reg.convert_from_zigbee(&def, &message, &m))
     };
@@ -198,7 +199,8 @@ fn lumi_curtain_read_position_on_report() {
     let respond = |model_id: &str, message: ZclMessage| {
         let (def, mut dev) = lumi(&reg, model_id);
         dev.ep_list = vec![1];
-        let m = meta(&reg, &def, &dev, &EMPTY, &EMPTY);
+        let dev = &Arc::new(dev.test_copy());
+        let m = meta(&reg, &def, dev, &EMPTY, &EMPTY);
         reg.respond(&def, &message, &m)
     };
     let read = Action::Optional(Box::new(Action::Zcl(

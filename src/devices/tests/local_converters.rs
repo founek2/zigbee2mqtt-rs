@@ -55,6 +55,7 @@ fn waxman_alerts_split_water_and_battery() {
     );
 
     // the get sends getAlerts (command 0, no payload)
+    let dev = Arc::new(dev);
     let meta = Meta::new(&def, &dev, reg.store(), &EMPTY, &EMPTY).for_set(&EMPTY);
     let actions = reg.convert_get(&def, "water_leak", &meta).unwrap();
     assert_eq!(

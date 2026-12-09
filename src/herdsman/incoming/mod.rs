@@ -8,12 +8,12 @@ use tokio::sync::mpsc;
 use super::cluster_commands::parse_cluster_command;
 use super::ias::enroll_response;
 use super::request::ZclReply;
-use super::{Controller, ControllerEvent, OtaFrame};
+use super::{Controller, ControllerEvent, ConverterContext, OtaFrame};
 use crate::adapter::{AdapterEvent, COORDINATOR_ENDPOINT, HA_PROFILE};
 use crate::config::LastSeen;
 use crate::database::{Change, DeviceRecord, InterviewState};
 use crate::devices::MessageType;
-use crate::devices::{Action, Definition, DeviceEvent, Meta, Payload, PayloadExt, ZclMessage};
+use crate::devices::{Action, Definition, DeviceEvent, Payload, PayloadExt, ZclMessage};
 use crate::protocol::zcl::{self, Frame, cmd};
 use crate::protocol::{ota, zdo};
 use crate::types::{DeviceType, Ieee};
@@ -233,30 +233,25 @@ impl Controller {
         self.emit(ControllerEvent::DeviceSeen { ieee });
     }
 
-    fn device_by_nwk(&self, nwk: u16) -> Option<DeviceRecord> {
+    fn device_by_nwk(&self, nwk: u16) -> Option<Arc<DeviceRecord>> {
         self.lock().db.by_nwk(nwk).cloned()
     }
 
     /// Caches attributes, runs `fromZigbee` converters and publishes the new state.
     fn process_message(self: &Arc<Self>, ieee: Ieee, msg: ZclMessage) {
-        let (dev, options, state) = {
+        let (dev, cx) = {
             let mut inner = self.lock();
-            let dev = inner.db.update(ieee, Change::Volatile, |dev| {
+            inner.db.update(ieee, Change::Volatile, |dev| {
                 dev.last_seen = Some(now_ms());
                 if msg.msg_type.is_attribute_data() {
                     dev.endpoint_mut(msg.endpoint)
                         .cache_attributes(&msg.cluster, &msg.data);
                 }
-                dev.clone()
             });
-            let Some(dev) = dev else {
+            let Some(dev) = inner.db.by_ieee(ieee).cloned() else {
                 return;
             };
-            (
-                dev,
-                inner.config.device(ieee).options,
-                inner.states.get(ieee).cloned().unwrap_or_default(),
-            )
+            (dev, ConverterContext::of(&inner, ieee))
         };
         let Some(def) = self.definition_for(&dev) else {
             tracing::debug!(
@@ -267,7 +262,7 @@ impl Controller {
             );
             return;
         };
-        let meta = Meta::new(&def, &dev, self.registry.store(), &options, &state);
+        let meta = cx.meta(&def, &dev);
         let mut payload = self.registry.convert_from_zigbee(&def, &msg, &meta);
         let (before, responses): (Vec<Action>, Vec<Action>) = self
             .registry
@@ -317,7 +312,7 @@ impl Controller {
     ) -> Option<i64> {
         const IGNORED_CLUSTERS: [&str; 4] = ["genOta", "genTime", "genBasic", "genPollCtrl"];
         let mut inner = self.lock();
-        let advanced = &inner.config.settings.advanced;
+        let advanced = &inner.config.settings().advanced;
         let handled = def.converters_of(msg).next().is_some()
             || IGNORED_CLUSTERS.contains(&msg.cluster.as_str());
         let published = converted || (handled && advanced.last_seen != LastSeen::Disable);
@@ -325,8 +320,7 @@ impl Controller {
             return None;
         }
         let now = now_ms();
-        let previous = inner.last_message.insert(ieee, now)?;
-        Some(now - previous)
+        inner.states.elapsed(ieee, now)
     }
 
     /// The definition's `onEvent` actions for `event` (e.g. a Tuya `dataQuery` on
@@ -382,7 +376,7 @@ impl Controller {
                 if let Err(e) = inner.config.ensure_device(ieee) {
                     tracing::error!("Failed to add {ieee} to configuration.yaml: {e}");
                 }
-                inner.last_joined = Some(ieee);
+                inner.session.joined(ieee);
             }
             // herdsman saves a new network address right away, not `lastSeen`
             let moved = inner.db.by_ieee(ieee).is_some_and(|d| d.nwk_addr != nwk);
@@ -391,7 +385,7 @@ impl Controller {
             } else {
                 Change::Volatile
             };
-            let interviewing = inner.interviewing.contains(&ieee);
+            let interviewing = inner.session.is_interviewing(ieee);
             let interviewed = inner.db.update(ieee, change, |dev| {
                 dev.nwk_addr = nwk;
                 dev.last_seen = Some(now_ms());

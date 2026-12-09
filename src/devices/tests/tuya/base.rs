@@ -12,6 +12,7 @@ fn tuya_base_answers_time_sync_and_gateway_status() {
     let state = Payload::new();
     let respond = |options: Json, msg_type: &str| {
         let options = options.as_object().cloned().unwrap();
+        let dev = Arc::new(dev.test_copy());
         let meta = Meta::new(&def, &dev, reg.store(), &options, &state);
         reg.respond(&def, &msg("manuSpecificTuya", msg_type, json!({})), &meta)
     };
@@ -112,7 +113,8 @@ fn tuya_query_on_device_announce_and_disable_default_response() {
     let def = reg.find_device(&dev).expect("TS0003");
     assert!(def.disable_default_response);
     let message = data(json!({"state": "ON"}));
-    let m = tuya_meta(&reg, &def, &dev, &message, Some("left"));
+    let dev = &Arc::new(dev.test_copy());
+    let m = tuya_meta(&reg, &def, dev, &message, Some("left"));
     let r = reg.convert_set(&def, "state", &json!("ON"), &m).unwrap();
     assert!(
         matches!(
@@ -185,7 +187,8 @@ fn tuya_firmware_id_from_app_version_and_mcu_version() {
         [Action::Zcl(ZclAction::Command(ZclCommand { cluster, command: 0x10, payload, .. }))] if cluster == "manuSpecificTuya" && payload == &[2, 0]
     ));
     let state = Payload::new();
-    let m = tuya_meta(&reg, &l14, &dev, &state, None);
+    let dev = &Arc::new(dev.test_copy());
+    let m = tuya_meta(&reg, &l14, dev, &state, None);
     let reply = msg(
         "manuSpecificTuya",
         "commandMcuVersionResponse",

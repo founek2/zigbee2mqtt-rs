@@ -49,7 +49,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
             }
             Entity::Device(ieee) => {
                 let s = self.io.device_settings(*ieee);
-                let mut o = s.options;
+                let mut o = s.options.clone();
                 o.set("ID", json!(ieee));
                 if let Some(d) = s.disabled {
                     o.set("disabled", d);

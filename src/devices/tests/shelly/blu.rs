@@ -238,9 +238,10 @@ fn shelly_blu_remote_commands() {
 
     // simulated_brightness: a move starts a timer stepping brightness, a stop cancels it
     let options = data(json!({"simulated_brightness": {"delta": 30, "interval": 100}}));
+    let dev = &Arc::new(dev.test_copy());
     let meta = Meta {
         options: &options,
-        ..plain_meta(&reg, &def, &dev)
+        ..plain_meta(&reg, &def, dev)
     };
     let mv = cmd(
         "genLevelCtrl",
@@ -263,7 +264,7 @@ fn shelly_blu_remote_commands() {
         a => panic!("{a:?}"),
     };
     // a step moves the stored brightness (255 at first) down, publishes it, schedules the next
-    match &(step.0)(&dev, reg.store(), &Payload::new())[..] {
+    match &(step.0)(dev, reg.store(), &Payload::new())[..] {
         [Action::PublishState(p), Action::Timer { key, ms: 100, .. }]
             if key == "simulated_brightness_1" =>
         {

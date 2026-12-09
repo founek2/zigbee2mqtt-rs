@@ -78,9 +78,9 @@ impl<C: DeviceIo> HomeAssistant<C> {
             let Some(def) = self.io.definition_for(&dev) else {
                 continue;
             };
-            let options = self.io.device_settings(dev.ieee_addr).options;
+            let settings = self.io.device_settings(dev.ieee_addr);
             let exposes: Vec<Json> = def
-                .exposes_with_linkquality(Some(&dev), &options)
+                .exposes_with_linkquality(Some(&dev), &settings.options)
                 .iter()
                 .filter_map(|e| serde_json::to_value(e).ok())
                 .collect();

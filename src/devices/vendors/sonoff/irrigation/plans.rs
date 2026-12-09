@@ -347,7 +347,7 @@ fn encode(has_flow_meter: bool, v: &Map<String, Json>, meta: &Meta) -> Option<Ve
     p.extend(be16(int(v, "irrigation_total_duration", 10.0, 0.0, 719.0)?));
     p.extend(be16(int(v, "irrigation_duration", 2.0, 1.0, 60.0)?));
     p.extend(be16(int(v, "interval_duration", 3.0, 1.0, 60.0)?));
-    let device = Some(meta.device);
+    let device = Some(meta.device.as_ref());
     let mut unit = if has_flow_meter {
         v.get("irrigation_amount_unit").cloned()
     } else {
@@ -452,7 +452,7 @@ pub fn irrigation_plan_settings_and_report(
                         return Ok(SetResult::default());
                     };
                     let mut plan = object.clone();
-                    if unified(Some(set.meta.device)) {
+                    if unified(Some(set.meta.device.as_ref())) {
                         plan.remove("irrigation_amount_unit");
                     }
                     Ok(SetResult {

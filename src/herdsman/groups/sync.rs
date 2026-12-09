@@ -126,8 +126,9 @@ impl Controller {
             let Some(def) = self.definition_for(&dev) else {
                 continue;
             };
-            let options = self.device_settings(dev.ieee_addr).options;
-            let exposed = exposed_properties(&def.payload_with(Some(&dev), &options)["exposes"]);
+            let settings = self.device_settings(dev.ieee_addr);
+            let exposed =
+                exposed_properties(&def.payload_with(Some(&dev), &settings.options)["exposes"]);
             let payload = member_update(update, &exposed);
             if !payload.is_empty() {
                 self.publish_member_state(dev.ieee_addr, payload);

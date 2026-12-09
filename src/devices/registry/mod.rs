@@ -30,6 +30,7 @@ use crate::devices::ZclMessage;
 use crate::devices::action::Action;
 use crate::devices::definition::Definition;
 use crate::devices::exposes::{self};
+use crate::devices::generate;
 use crate::devices::number::number_json;
 use crate::devices::script;
 use crate::devices::{Meta, SetMeta};
@@ -46,7 +47,7 @@ pub struct Registry {
     collector: script::Collector,
     /// The definition directories (where their scripts' imports are looked up)
     dirs: Vec<std::path::PathBuf>,
-    pub index: Vec<IndexEntry>,
+    index: Vec<IndexEntry>,
     /// Vendor and description per index entry, when loaded with details
     details: Option<Vec<EntryDetails>>,
     /// `(lower case modelID, index entry listing it)` (zigbee model or fingerprint), sorted
@@ -54,8 +55,9 @@ pub struct Registry {
     loaded: Mutex<HashMap<ScriptRef, LoadedFile>>,
     /// `(entry, white label)` -> definition with the white label's model / vendor / description
     white_labels: Mutex<HashMap<(usize, usize), Arc<Definition>>>,
-    /// IEEE address -> generated source and definition of a device without a definition
-    generated: Mutex<HashMap<Ieee, (String, Arc<Definition>)>>,
+    /// IEEE address -> definition generated for a device without one, and the generator's
+    /// inputs it was generated from
+    generated: Mutex<HashMap<Ieee, (generate::Inputs, Arc<Definition>)>>,
 }
 
 /// Test registries. Every test gets its own registry (and so its own converter store), but the
@@ -104,9 +106,21 @@ impl Registry {
             .map(|(_, i)| *i as usize)
     }
 
-    /// Converter state per device (herdsman `globalStore`).
+    /// The index of the definitions: one entry per definition, in load order.
+    pub fn index(&self) -> &[IndexEntry] {
+        &self.index
+    }
+
+    /// Converter state per device (herdsman `globalStore`), for converter contexts in tests.
+    #[cfg(test)]
     pub fn store(&self) -> &DeviceStore {
         &self.store
+    }
+
+    /// The converters' store, which the scripts use too: the controller's state cache holds
+    /// it (and forgets a device's entry with the device).
+    pub fn shared_store(&self) -> Arc<DeviceStore> {
+        self.store.clone()
     }
 
     /// herdsman `findByDevice`: candidates are the definitions listing the modelID (as zigbee
@@ -156,7 +170,7 @@ impl Registry {
 
     /// herdsman `findByDevice(device, generateForUnknown = true)`: the definition of the device,
     /// else one generated from its clusters ([`crate::devices::generate`]). The generated
-    /// definition is kept until the generated script changes (other clusters, model, cached
+    /// definition is kept while the generator's inputs stay the same (clusters, model, cached
     /// color capabilities, ...).
     pub fn find_or_generate(&self, dev: &DeviceRecord) -> Option<Arc<Definition>> {
         self.find_device(dev)
@@ -164,12 +178,13 @@ impl Registry {
     }
 
     fn generated_definition(&self, dev: &DeviceRecord) -> Option<Arc<Definition>> {
-        let source = crate::devices::generate::generate_source(dev);
-        if let Some((s, def)) = self.generated.lock().get(&dev.ieee_addr)
-            && *s == source
+        let inputs = generate::Inputs::of(dev);
+        if let Some((used, def)) = self.generated.lock().get(&dev.ieee_addr)
+            && *used == inputs
         {
             return Some(def.clone());
         }
+        let source = inputs.source();
         // the collector is shared with the lazily compiled scripts: compile under their lock
         let compiled = {
             let _loaded = self.loaded.lock();
@@ -193,7 +208,7 @@ impl Registry {
         let def = Arc::new(def);
         self.generated
             .lock()
-            .insert(dev.ieee_addr, (source, def.clone()));
+            .insert(dev.ieee_addr, (inputs, def.clone()));
         Some(def)
     }
 

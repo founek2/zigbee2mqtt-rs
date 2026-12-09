@@ -134,29 +134,31 @@ fn snzb_09p_power_supply_and_battery() {
     );
     // the battery is read on external power
     let state = Payload::new();
-    let actions = reg.respond(&def, &mode(1), &meta(&reg, &def, &dev, &state));
+    let dev = &Arc::new(dev.test_copy());
+    let actions = reg.respond(&def, &mode(1), &meta(&reg, &def, dev, &state));
     assert!(
         matches!(&actions[..], [Action::Optional(a)]
             if **a == native_read("genPowerCfg", &["batteryPercentageRemaining"])),
         "{actions:?}"
     );
+    let dev = &Arc::new(dev.test_copy());
     assert!(
-        reg.respond(&def, &mode(0), &meta(&reg, &def, &dev, &state))
+        reg.respond(&def, &mode(0), &meta(&reg, &def, dev, &state))
             .is_empty()
     );
 
     assert_eq!(
-        convert(&reg, &def, &dev, battery(171)),
+        convert(&reg, &def, dev, battery(171)),
         json!({"battery": 85.5})
     );
-    assert_eq!(convert(&reg, &def, &dev, battery(255)), json!({}));
+    assert_eq!(convert(&reg, &def, dev, battery(255)), json!({}));
     let external = json!({"power_supply_mode": "external"});
     assert_eq!(
-        convert_in(&reg, &def, &dev, external.clone(), battery(171)),
+        convert_in(&reg, &def, dev, external.clone(), battery(171)),
         json!({})
     );
     assert_eq!(
-        convert_in(&reg, &def, &dev, external, battery(200)),
+        convert_in(&reg, &def, dev, external, battery(200)),
         json!({"battery": 100})
     );
 }

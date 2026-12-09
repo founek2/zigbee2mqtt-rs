@@ -171,13 +171,13 @@ impl App {
         let log_level = init_logging(&config, &bus);
         tracing::info!("Starting zigbee2mqtt-rs {}", env!("CARGO_PKG_VERSION"));
         // checked (TLS files read) before the adapter runs: invalid settings stop the start
-        let mqtt = (config.settings.mqtt.enabled)
-            .then(|| mqtt::Mqtt::new(config.settings.mqtt.clone()))
+        let mqtt = (config.settings().mqtt.enabled)
+            .then(|| mqtt::Mqtt::new(config.settings().mqtt.clone()))
             .transpose()?;
         config.check_mqtt_retention()?;
         // zigbee2mqtt's homeassistant extension constructor
-        if config.settings.homeassistant.enabled
-            && config.settings.advanced.output == crate::config::Output::Attribute
+        if config.settings().homeassistant.enabled
+            && config.settings().advanced.output == crate::config::Output::Attribute
         {
             anyhow::bail!("Home Assistant integration requires 'output: json' under 'advanced'");
         }
@@ -187,7 +187,7 @@ impl App {
         let backup_file = adapter::backup_path(&options.data);
         let network = open_network(&options, &mut config, &mut db, &backup_file).await?;
 
-        let settings = config.settings.clone();
+        let settings = config.settings().clone();
         let homeassistant = settings
             .homeassistant
             .enabled
@@ -278,7 +278,7 @@ impl App {
         availability.start();
         tracing::info!(
             "Device definitions: {} indexed, scripts compiled for paired devices: {}",
-            controller.registry().index.len(),
+            controller.registry().index().len(),
             controller.registry().loaded_files()
         );
 
@@ -336,7 +336,7 @@ async fn open_network(
         let info = NetworkInfo {
             pan_id: 0,
             extended_pan_id: "0x0000000000000000".into(),
-            channel: config.settings.advanced.channel,
+            channel: config.settings().advanced.channel,
             ieee: crate::types::Ieee::default(),
             firmware: "none".into(),
             coordinator_type: "none",
@@ -384,12 +384,12 @@ fn spawn_daily_backup(controller: Arc<Controller>) {
 fn init_logging(config: &Config, bus: &Arc<Bus>) -> log_layer::LogLevelControl {
     let (log_tx, log_rx) = mpsc::unbounded_channel();
     let filter = tracing_subscriber::EnvFilter::try_from_default_env()
-        .unwrap_or_else(|_| log_layer::level_filter(config.settings.advanced.log_level));
+        .unwrap_or_else(|_| log_layer::level_filter(config.settings().advanced.log_level));
     let (filter, reload) = tracing_subscriber::reload::Layer::new(filter);
     let bus_layer = log_layer::BusLogLayer::new(
         log_tx,
-        config.settings.advanced.log_level,
-        config.settings.advanced.log_debug_to_mqtt_frontend,
+        config.settings().advanced.log_level,
+        config.settings().advanced.log_debug_to_mqtt_frontend,
     );
     let control = log_layer::LogLevelControl::new(Some(reload), &bus_layer);
     tracing_subscriber::registry()
@@ -421,9 +421,9 @@ async fn start_adapter(
     config: &mut Config,
     backup_file: &Path,
 ) -> Result<(Box<dyn Adapter>, mpsc::Receiver<adapter::AdapterEvent>)> {
-    let serial: SerialSettings = config.settings.serial.clone();
+    let serial: SerialSettings = config.settings().serial.clone();
     let network = config.network()?;
-    let advanced = &config.settings.advanced;
+    let advanced = &config.settings().advanced;
     let options = adapter::AdapterOptions {
         transmit_power: advanced.transmit_power,
         concurrent: advanced.adapter_concurrent,

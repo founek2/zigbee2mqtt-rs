@@ -22,7 +22,7 @@ fn scripts_in_brand_folders_are_found() {
         ],
     );
     let reg = Registry::load_dir(&dir).unwrap();
-    assert_eq!(reg.index.len(), 2);
+    assert_eq!(reg.index().len(), 2);
     assert_eq!(reg.find(Some("01MINIZB"), None).unwrap().model, "ZBMINI");
     let _ = std::fs::remove_dir_all(dir);
 }
@@ -64,7 +64,7 @@ fn definitions_are_compiled_lazily_and_indexed_from_cache() {
     );
     let cache = dir.join("index.json");
     let reg = Registry::load_dirs(&[(Location::Dir(&dir), Source::Native)], Some(&cache)).unwrap();
-    assert_eq!(reg.index.len(), 3);
+    assert_eq!(reg.index().len(), 3);
     assert_eq!(
         reg.loaded_files(),
         0,
@@ -90,7 +90,7 @@ fn definitions_are_compiled_lazily_and_indexed_from_cache() {
 
     // second start: the index comes from the cache, a changed script is re-indexed
     let reg2 = Registry::load_dirs(&[(Location::Dir(&dir), Source::Native)], Some(&cache)).unwrap();
-    assert_eq!(reg2.index, reg.index);
+    assert_eq!(reg2.index(), reg.index());
     std::fs::write(
         dir.join("zbmini.rhai"),
         devices_file("sonoff/zbmini.rhai").replace("\"01MINIZB\"", "\"01MINIZB\", \"ZBMINI-X\""),
@@ -176,7 +176,7 @@ fn bundled_definitions_match_the_devices_directory() {
     );
     let bundled = Registry::load_dirs(&[(Location::Bundled, Source::Native)], None).unwrap();
     let from_dir = registry();
-    assert_eq!(bundled.index.len(), from_dir.index.len());
+    assert_eq!(bundled.index().len(), from_dir.index().len());
     assert_eq!(bundled.loaded_files(), 0);
     let def = bundled
         .find(Some("TS011F"), Some("_TZ3000_2iiimqs9"))
@@ -269,7 +269,7 @@ fn fingerprint_manufacturer_id_and_date_code() {
 fn bundled_fingerprints_are_unique() {
     let reg = Registry::load_dirs(&[(Location::Bundled, Source::Native)], None).unwrap();
     let mut owners: std::collections::BTreeMap<String, Vec<String>> = Default::default();
-    for entry in &reg.index {
+    for entry in reg.index() {
         let owner = format!("{} ({})", entry.model, entry.script.name());
         for fp in &entry.fingerprint {
             let key = serde_json::to_string(fp).unwrap();

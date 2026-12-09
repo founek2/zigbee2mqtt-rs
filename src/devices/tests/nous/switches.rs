@@ -172,6 +172,7 @@ fn nous_a1z_zero_measurements_are_delayed() {
         json!({"voltage": 230, "power": 0})
     );
     let state = Payload::new();
+    let dev = Arc::new(dev);
     let meta = Meta::new(&def, &dev, reg.store(), &EMPTY, &state);
     assert_eq!(
         reg.respond(&def, &report, &meta),

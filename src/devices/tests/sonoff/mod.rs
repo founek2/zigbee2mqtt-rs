@@ -26,7 +26,7 @@ fn sonoff_device(model_id: &str, ieee: &str) -> DeviceRecord {
 pub(super) fn meta<'a>(
     reg: &'a Registry,
     def: &'a Definition,
-    dev: &'a DeviceRecord,
+    dev: &'a Arc<DeviceRecord>,
     state: &'a Payload,
 ) -> Meta<'a> {
     Meta::new(def, dev, reg.store(), &EMPTY, state)
@@ -41,6 +41,7 @@ pub(super) fn convert_in(
     m: ZclMessage,
 ) -> Json {
     let state = data(state);
+    let dev = &Arc::new(dev.test_copy());
     Json::Object(reg.convert_from_zigbee(def, &m, &meta(reg, def, dev, &state)))
 }
 

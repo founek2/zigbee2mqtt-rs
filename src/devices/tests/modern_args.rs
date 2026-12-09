@@ -47,6 +47,7 @@ fn ias_alarm_timeout() {
     let (reg, def, dev) = find("ZP1-EN");
     let respond = |options: Json| {
         let options = data(options);
+        let dev = Arc::new(dev.test_copy());
         let m = Meta::new(&def, &dev, reg.store(), &options, &EMPTY);
         reg.respond(&def, &zone_status(1), &m)
     };

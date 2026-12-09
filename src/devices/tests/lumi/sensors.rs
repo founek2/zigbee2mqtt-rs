@@ -19,7 +19,8 @@ fn lumi_basic_struct_of_door_and_leak_sensors() {
     // options.battery_voltage_range overrides the definition's range
     let options = data(json!({"battery_voltage_range": {"min": 2500, "max": 3200}}));
     let empty = Payload::new();
-    let m = meta(&reg, &def, &dev, &options, &empty);
+    let dev = &Arc::new(dev.test_copy());
+    let m = meta(&reg, &def, dev, &options, &empty);
     let report = msg("genBasic", "attributeReport", json!({"65281": {"1": 3100}}));
     assert_eq!(
         Json::Object(reg.convert_from_zigbee(&def, &report, &m)),
@@ -28,7 +29,7 @@ fn lumi_basic_struct_of_door_and_leak_sensors() {
     // a lookup miss throws in herdsman ("Key '5' not found in: [0, 1]"): nothing is published
     let report = json!({"65281": {"512": 5}});
     assert_eq!(
-        convert(&reg, &def, &dev, msg("genBasic", "attributeReport", report)),
+        convert(&reg, &def, dev, msg("genBasic", "attributeReport", report)),
         json!({})
     );
 
@@ -46,7 +47,8 @@ fn lumi_prevent_reset_answers_the_reset_question() {
     let reg = registry();
     let (def, dev) = lumi(&reg, "lumi.sensor_86sw1");
     let empty = Payload::new();
-    let m = meta(&reg, &def, &dev, &empty, &empty);
+    let dev = &Arc::new(dev.test_copy());
+    let m = meta(&reg, &def, dev, &empty, &empty);
     let ask = msg(
         "genBasic",
         "attributeReport",
@@ -91,32 +93,37 @@ fn lumi_occupancy_timers_follow_detection_interval_and_options() {
         convert(&reg, &def, &dev, report(65636)),
         json!({"occupancy": true, "illuminance": 100})
     );
-    let m = meta(&reg, &def, &dev, &empty, &empty);
+    let dev = &Arc::new(dev.test_copy());
+    let m = meta(&reg, &def, dev, &empty, &empty);
     let actions = reg.respond(&def, &report(65636), &m);
     assert_eq!(timer_ms(&actions, "occupancy_timer_1"), [62_000]);
     // occupancy_timeout counts when at least the detection interval; no_occupancy_since restarts
     let options = data(json!({"occupancy_timeout": 45, "no_occupancy_since": [10, 60]}));
     let state = data(json!({"detection_interval": 30}));
-    let m = meta(&reg, &def, &dev, &options, &state);
+    let dev = &Arc::new(dev.test_copy());
+    let m = meta(&reg, &def, dev, &options, &state);
     let actions = reg.respond(&def, &report(200_000), &m);
     assert_eq!(timer_ms(&actions, "occupancy_timer_1"), [45_000]);
     assert_eq!(timer_ms(&actions, "no_occupancy_since_1"), [10_000, 60_000]);
     let options = data(json!({"occupancy_timeout": 20}));
-    let m = meta(&reg, &def, &dev, &options, &state);
+    let dev = &Arc::new(dev.test_copy());
+    let m = meta(&reg, &def, dev, &options, &state);
     assert_eq!(
         timer_ms(&reg.respond(&def, &report(65600), &m), "occupancy_timer_1"),
         [32_000]
     );
     // P1 defaults to 30 s
     let (def, dev) = lumi(&reg, "lumi.motion.ac02");
-    let m = meta(&reg, &def, &dev, &empty, &empty);
+    let dev = &Arc::new(dev.test_copy());
+    let m = meta(&reg, &def, dev, &empty, &empty);
     assert_eq!(
         timer_ms(&reg.respond(&def, &report(65536), &m), "occupancy_timer_1"),
         [32_000]
     );
     // high precision sensor: msOccupancySensing, nothing for 0
     let (def, dev) = lumi(&reg, "lumi.motion.agl04");
-    let m = meta(&reg, &def, &dev, &empty, &empty);
+    let dev = &Arc::new(dev.test_copy());
+    let m = meta(&reg, &def, dev, &empty, &empty);
     let occ = |v: i64| {
         msg(
             "msOccupancySensing",
@@ -124,26 +131,24 @@ fn lumi_occupancy_timers_follow_detection_interval_and_options() {
             json!({"occupancy": v}),
         )
     };
-    assert_eq!(
-        convert(&reg, &def, &dev, occ(1)),
-        json!({"occupancy": true})
-    );
+    assert_eq!(convert(&reg, &def, dev, occ(1)), json!({"occupancy": true}));
     assert_eq!(
         timer_ms(&reg.respond(&def, &occ(1), &m), "occupancy_timer_1"),
         [62_000]
     );
-    assert_eq!(convert(&reg, &def, &dev, occ(0)), json!({}));
+    assert_eq!(convert(&reg, &def, dev, occ(0)), json!({}));
     assert!(reg.respond(&def, &occ(0), &m).is_empty());
     // RTCGQ11LM: illuminance counts as motion, 90 s
     let (def, dev) = lumi(&reg, "lumi.sensor_motion.aq2");
-    let m = meta(&reg, &def, &dev, &empty, &empty);
+    let dev = &Arc::new(dev.test_copy());
+    let m = meta(&reg, &def, dev, &empty, &empty);
     let lux = msg(
         "msIlluminanceMeasurement",
         "attributeReport",
         json!({"measuredValue": 20}),
     );
     assert_eq!(
-        convert(&reg, &def, &dev, lux.clone()),
+        convert(&reg, &def, dev, lux.clone()),
         json!({"occupancy": true, "illuminance": 20})
     );
     assert_eq!(

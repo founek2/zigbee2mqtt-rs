@@ -17,6 +17,7 @@ fn run(
     for (cluster, data) in reports {
         let m = msg(cluster, "attributeReport", data.clone());
         let options = Payload::new();
+        let dev = &Arc::new(dev.test_copy());
         let meta = Meta {
             state: &state,
             options: &options,

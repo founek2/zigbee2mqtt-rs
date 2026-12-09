@@ -125,11 +125,11 @@ response built with `json!`.
 |---|---|---|
 | settings, raw YAML, env overrides | `Controller::inner.config` | controller mutex |
 | devices, groups (`database.db`) | `Controller::inner.db` | controller mutex |
-| cached device / group state | `Controller::inner.states` | controller mutex |
-| interview / configure progress, permit join, `elapsed` times | `Controller::inner` | controller mutex |
+| cached device / group state, `elapsed` times | `Controller::inner.states` | controller mutex |
+| interview / configure progress, permit join, last joined device | `Controller::inner.session` | controller mutex |
 | pending requests, sequence numbers | `Controller::requests` | own mutexes, atomics |
 | timers | `Controller::timers` | own mutex |
-| converter store (`globalStore`) | `Registry::store` | own mutex, type-erased values |
+| converter store (`globalStore`) | `Controller::inner.states`, shared with the scripts' engine | own mutex, type-erased values |
 | compiled definitions, white labels, generated definitions | `Registry` | three mutexes |
 | retained messages, external subscriptions, last log line | `Bus` | three mutexes |
 | availability, OTA sessions, HA discovery state | each service | one to five mutexes each |

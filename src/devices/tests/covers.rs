@@ -8,7 +8,7 @@ use crate::devices::TimeResponse;
 fn meta_with<'a>(
     reg: &'a Registry,
     def: &'a Definition,
-    dev: &'a DeviceRecord,
+    dev: &'a Arc<DeviceRecord>,
     message: &'a Payload,
     state: &'a Payload,
     options: &'a Payload,
@@ -25,6 +25,7 @@ fn convert_with(
     state: &Payload,
 ) -> Json {
     let empty = Payload::new();
+    let dev = &Arc::new(dev.test_copy());
     let meta = meta_with(reg, def, dev, &empty, state, options);
     Json::Object(reg.convert_from_zigbee(def, &m, &meta.meta))
 }
@@ -64,7 +65,8 @@ fn zcl_cover_position_and_inversion() {
 
     let set = |key: &str, value: Json, options: &Payload| {
         let message = data(json!({ key: value.clone() }));
-        let meta = meta_with(&reg, &def, &dev, &message, &none, options);
+        let dev = &Arc::new(dev.test_copy());
+        let meta = meta_with(&reg, &def, dev, &message, &none, options);
         reg.convert_set(&def, key, &value, &meta).unwrap()
     };
     // goToLiftPercentage 100 - 70 = 30
@@ -127,7 +129,8 @@ fn ts130f_stale_position_is_corrected() {
     // commanded from 20 to 60 (coverInverted: the device reports the position as it is)
     let state = data(json!({"position": 20}));
     let message = data(json!({"position": 60}));
-    let meta = meta_with(&reg, &def, &dev, &message, &state, &none);
+    let dev = &Arc::new(dev.test_copy());
+    let meta = meta_with(&reg, &def, dev, &message, &state, &none);
     let r = reg
         .convert_set(&def, "position", &json!(60), &meta)
         .unwrap();
@@ -143,10 +146,10 @@ fn ts130f_stale_position_is_corrected() {
         )
     };
     // moving (DOWN) and reaching the target, then a STOP report of the stale start position
-    let out = convert_with(&reg, &def, &dev, report(1, 60, 2), &none, &state);
+    let out = convert_with(&reg, &def, dev, report(1, 60, 2), &none, &state);
     assert_eq!(out["position"], 60);
     let stop = report(2, 20, 1);
-    let out = convert_with(&reg, &def, &dev, stop.clone(), &none, &state);
+    let out = convert_with(&reg, &def, dev, stop.clone(), &none, &state);
     assert_eq!(
         out["position"], 60,
         "corrected to the position reported while moving"
@@ -154,7 +157,8 @@ fn ts130f_stale_position_is_corrected() {
     assert_eq!(out["state"], "OPEN");
     // ... and the device is told the corrected position
     let empty = Payload::new();
-    let meta = meta_with(&reg, &def, &dev, &empty, &state, &none);
+    let dev = &Arc::new(dev.test_copy());
+    let meta = meta_with(&reg, &def, dev, &empty, &state, &none);
     assert!(matches!(
         &reg.respond(&def, &stop, &meta.meta)[..],
         [Action::Optional(a)] if matches!(&**a, Action::Zcl(ZclAction::Write { attributes, .. }) if attributes[0].0 == "currentPositionLiftPercentage" && attributes[0].2 == json!(60))
@@ -172,7 +176,7 @@ fn ts130f_stale_position_is_corrected() {
 fn shelly_cover_tilt_option() {
     let reg = registry();
     let def = reg
-        .index
+        .index()
         .iter()
         .position(|e| &*e.model == "S4SW-002P16EU-COVER")
         .and_then(|i| reg.definition(i))
@@ -218,7 +222,8 @@ fn zcl_thermostat_trvzb() {
     );
     let set = |key: &str, value: Json, message: Json| {
         let message = data(message);
-        let meta = meta_with(&reg, &def, &dev, &message, &none, &none);
+        let dev = &Arc::new(dev.test_copy());
+        let meta = meta_with(&reg, &def, dev, &message, &none, &none);
         reg.convert_set(&def, key, &value, &meta).unwrap()
     };
     let written = |r: &SetResult| match &r.actions[0] {
@@ -320,7 +325,8 @@ fn nous_h1z_saswell_datapoints() {
         json!({"local_temperature_calibration": -2})
     );
     let message = data(json!({"system_mode": "auto"}));
-    let meta = meta_with(&reg, &def, &dev, &message, &none, &none);
+    let dev = &Arc::new(dev.test_copy());
+    let meta = meta_with(&reg, &def, dev, &message, &none, &none);
     let r = reg
         .convert_set(&def, "system_mode", &json!("auto"), &meta)
         .unwrap();

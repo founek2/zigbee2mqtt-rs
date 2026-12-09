@@ -138,7 +138,8 @@ impl ZclMessage {
 #[derive(Clone, Copy)]
 pub struct Meta<'a> {
     pub model: &'a str,
-    pub device: &'a DeviceRecord,
+    /// The database's snapshot of the device: a converter that keeps it clones the `Arc`.
+    pub device: &'a Arc<DeviceRecord>,
     /// Device options from `configuration.yaml` (calibration, precision, ...).
     pub options: &'a Payload,
     /// Current (cached) state of the device.
@@ -183,7 +184,7 @@ pub struct GroupMeta {
 /// A member endpoint of a group with its device.
 #[derive(Clone, Debug)]
 pub struct GroupMemberMeta {
-    pub device: DeviceRecord,
+    pub device: Arc<DeviceRecord>,
     pub endpoint: u8,
     /// The member's definition meta (herdsman `getMetaValue(.., "allEqual")` of a group).
     pub flags: DefinitionFlags,
@@ -193,7 +194,7 @@ impl<'a> Meta<'a> {
     /// The meta of `def`'s converters for `device`.
     pub fn new(
         def: &'a Definition,
-        device: &'a DeviceRecord,
+        device: &'a Arc<DeviceRecord>,
         store: &'a DeviceStore,
         options: &'a Payload,
         state: &'a Payload,

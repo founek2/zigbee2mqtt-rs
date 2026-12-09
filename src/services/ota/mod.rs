@@ -189,7 +189,7 @@ impl<C: DeviceIo> Ota<C> {
             .await
     }
 
-    fn device(&self, ieee: Ieee) -> Result<DeviceRecord> {
+    fn device(&self, ieee: Ieee) -> Result<Arc<DeviceRecord>> {
         self.io
             .device(ieee)
             .ok_or_else(|| anyhow!("device {ieee} not found"))

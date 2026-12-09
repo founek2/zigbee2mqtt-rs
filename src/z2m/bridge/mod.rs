@@ -177,7 +177,7 @@ impl Bridge {
             let dev = self.controller.device(ieee);
             let definition = dev.as_ref().and_then(|d| self.controller.definition_for(d));
             data["supported"] = json!(definition.as_ref().is_some_and(|d| d.is_supported()));
-            data["definition"] = definition.map_or(Json::Null, |def| def.payload(dev.as_ref()));
+            data["definition"] = definition.map_or(Json::Null, |def| def.payload(dev.as_deref()));
         }
         self.publish_event(Snapshots::DEVICES, "device_interview", data);
     }
@@ -196,8 +196,8 @@ impl Bridge {
             json!({
                 "os": { "version": std::env::consts::OS, "node_version": env!("RUSTC_VERSION"), "cpus": self.cpus, "memory_mb": self.memory_mb },
                 "mqtt": {
-                    "server": v.config.settings.mqtt.server,
-                    "version": v.config.settings.mqtt.version.unwrap_or(4),
+                    "server": v.config.settings().mqtt.server,
+                    "version": v.config.settings().mqtt.version.unwrap_or(4),
                 },
                 "version": Z2M_VERSION,
                 "commit": format!("zigbee2mqtt-rs {}", env!("CARGO_PKG_VERSION")),
@@ -213,10 +213,10 @@ impl Bridge {
                     "extended_pan_id": network.extended_pan_id,
                     "channel": network.channel,
                 },
-                "log_level": v.config.settings.advanced.log_level,
+                "log_level": v.config.settings().advanced.log_level,
                 "permit_join": v.permit_join_end.is_some(),
                 "permit_join_end": v.permit_join_end,
-                "restart_required": v.restart_required,
+                "restart_required": v.config.restart_required(),
                 "config": v.config.info_json(),
                 "config_schema": self.schema,
             })
@@ -231,17 +231,18 @@ impl Bridge {
     }
 
     pub fn devices_json(&self) -> Json {
-        let devices: Vec<(DeviceRecord, DeviceSettings, String)> = self.controller.read(|v| {
-            v.db.devices()
-                .map(|d| {
-                    (
-                        d.clone(),
-                        v.config.device(d.ieee_addr),
-                        v.config.friendly_name(d.ieee_addr),
-                    )
-                })
-                .collect()
-        });
+        let devices: Vec<(Arc<DeviceRecord>, Arc<DeviceSettings>, String)> =
+            self.controller.read(|v| {
+                v.db.devices()
+                    .map(|d| {
+                        (
+                            d.clone(),
+                            v.config.device(d.ieee_addr),
+                            v.config.friendly_name(d.ieee_addr),
+                        )
+                    })
+                    .collect()
+            });
         Json::Array(
             devices
                 .iter()

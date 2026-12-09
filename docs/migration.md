@@ -73,9 +73,9 @@ them.
 | # | Question | Recommendation | Needed by |
 |---|---|---|---|
 | D1 | `restart_required`: zigbee2mqtt flags a restart whenever the request **contains** a key marked `requiresRestart`, even if its value is unchanged. windfront sends a whole settings tab (`{[tab]: options}`), so saving the Advanced tab in zigbee2mqtt always asks for a restart. Today's code flags only values that **changed** | **decided (step 4):** keep "changed values", but take the flags from z2m's schema (a flag on an object covers its fields) | 4 |
-| D2 | Where the device records live. `devices` uses `DeviceRecord` / `EndpointRecord` / `SceneRecord` in 33 files, so the records must sit **below** `devices`. Architecture 4.2 puts them in `storage` next to the write scheduling | a `model` crate below `devices` with the records (typed, private fields, serde doing the file format: no second domain `Device` type to keep in step); persistence scheduling and `configuration.yaml` go to `app` | 5, 9 |
+| D2 | Where the device records live. `devices` uses `DeviceRecord` / `EndpointRecord` / `SceneRecord` in 33 files, so the records must sit **below** `devices`. Architecture 4.2 puts them in `storage` next to the write scheduling | **decided (step 5):** the records stay in `database/` (the later `model` crate, below `devices`: typed, serde doing the file format, no second domain `Device` type to keep in step); persistence scheduling and `configuration.yaml` go to `app` | 5, 9 |
 | D3 | Where the `devices` crate lives. crates.io packages only files inside the crate's directory, and the 3,868 scripts are in `devices/` at the root | the crate **is** `devices/`: `devices/Cargo.toml`, `devices/build.rs`, Rust code in `devices/src/`, scripts stay at `devices/<brand>/*.rhai` (no brand is called `src`), so script paths in skills and docs don't change | 9 |
-| D4 | May `z2m-api` call `zigbee-core` directly, or only through `app`? | directly for pure Zigbee operations (bind, raw ZCL, network scan, interview); `app` only for names, state, settings and extensions. Otherwise `app` grows one pass-through method per operation | 5 |
+| D4 | May `z2m-api` call `zigbee-core` directly, or only through `app`? | **decided (step 5):** directly for pure Zigbee operations (bind, raw ZCL, network scan, interview); `app` only for names, state, settings and extensions. Otherwise `app` grows one pass-through method per operation | 5 |
 | D5 | How extensions run. Architecture 4.3 has one host task calling synchronous `on_event`. Availability pings and OTA transfers await responses, so each would become a state machine | one task per extension (`async fn run(self, cx)`) that owns its state; the host starts, stops and restarts them | 7 |
 | D6 | Versions of the new crates | lockstep with the root package (`version.workspace = true`), published together, bottom up | 9 |
 | D7 | New dependency `tokio-util` (`TaskTracker`, `CancellationToken`) | accept; it's part of the Tokio project and small | 6 |
@@ -496,6 +496,40 @@ Live Home Assistant toggling needs the extension host and is in step 7.
 without a restart; the flag fixture test passes.
 
 ### Step 5: split the controller
+
+**Status: 5.1 and 5.2 done** (branch `feature/modularity`); 5.3 and 5.4 to do. How it differs
+from the sub-steps below:
+
+* **5.1:**
+  * No `Entities` wrapper: `Config` already owns names, options and settings in one YAML
+    document, so it is the aggregate. The fields are `config`, `db` (`network` is the name of
+    `NetworkInfo`), `states` and `session`.
+  * `Session` (`herdsman/session.rs`) holds interview and configure progress (with the failed
+    attempts), the end of permit join and the last joined device. The last joined device
+    outlives `forget`, like zigbee2mqtt's `lastJoinedDeviceIeeeAddr`.
+  * `StateCache` (was `StateStore`) holds the states, the converters' store and the time of
+    each device's last message (`elapsed`). The store is an `Arc<DeviceStore>` shared with the
+    Rhai engine; `Registry::shared_store()` hands it over, `Registry::store()` is for tests.
+    `StateCache::forget` clears all three.
+  * `restart_required` moved into `Config`: `apply_options`, `set_device_options` and
+    `set_group_options` return `Changed { paths, restart }`, and the flag stays set.
+  * `ConverterContext` (options, state and store, read under one lock) replaces
+    `options_and_state` and the calls to `registry.store()`.
+* **5.2:**
+  * `DeviceRecord` isn't `Clone`. `Arc::make_mut` needs `Clone`, so `Database::update` copies
+    with a private `duplicate()` (every field listed) only when `Arc::get_mut` fails, that is
+    while a snapshot is held. Tests use `test_copy()`.
+  * `Meta::device` is an `&Arc<DeviceRecord>`, so a script converter that calls native ones
+    keeps the device by cloning the `Arc` (it copied the record before), and group members
+    (`GroupMemberMeta`, the executor's `GroupMember`) share the record too.
+  * `Config` keeps each device's settings merged with `device_options` (`Arc<DeviceSettings>`,
+    rebuilt on every change of the settings); `Controller::device_settings` and
+    `DeviceIo::device_settings` return the `Arc`.
+  * The generator reads only `generate::Inputs` (model, manufacturer, endpoints, clusters and
+    the four cached attributes it uses), and the registry keeps a generated definition while
+    the inputs stay equal. The source is no longer built on every lookup, and a `last_seen` or
+    attribute change the generator doesn't read keeps the definition.
+  * `Config::settings()` and `Registry::index()` are accessors.
 
 **Problem:** one `Inner` holds config (used 31×), database (27×) and states (10×), plus
 interview progress, permit join and `elapsed`. They are mutated together in places

@@ -13,8 +13,11 @@ use crate::herdsman::execute::{GroupMember as TargetMember, Target};
 use crate::herdsman::{Controller, CoreResult, KeyError};
 use crate::types::OnOff;
 
+/// A member device of a group with its definition.
+type Member = (Arc<DeviceRecord>, Arc<Definition>);
+
 /// The target of the actions a member's converter built for the group.
-fn group_target(id: u16, dev: &DeviceRecord, def: &Arc<Definition>) -> Target {
+fn group_target(id: u16, dev: &Arc<DeviceRecord>, def: &Arc<Definition>) -> Target {
     Target::Group {
         id,
         member: Arc::new(TargetMember {
@@ -27,8 +30,8 @@ fn group_target(id: u16, dev: &DeviceRecord, def: &Arc<Definition>) -> Target {
 impl Controller {
     /// A group as its members' converters see it: the member devices with a definition (each
     /// once), and herdsman's group entity (every member endpoint with its definition's meta).
-    fn group_entity(&self, id: u16) -> (Vec<(DeviceRecord, Arc<Definition>)>, GroupMeta) {
-        let mut devices: Vec<(DeviceRecord, Option<Arc<Definition>>)> = vec![];
+    fn group_entity(&self, id: u16) -> (Vec<Member>, GroupMeta) {
+        let mut devices: Vec<(Arc<DeviceRecord>, Option<Arc<Definition>>)> = vec![];
         let mut endpoints = vec![];
         for m in self.member_endpoints(id) {
             let known = devices
@@ -72,6 +75,7 @@ impl Controller {
         let (members, group) = self.group_entity(id);
         let settings = self.group_settings(id);
         let state = self.group_state(id);
+        let store = self.converter_store();
         let off = values.get_on_off("state") == Some(OnOff::Off);
         let is_state = |k: &str| ["state", "brightness", "brightness_percent"].contains(&k);
         let mut entries: Vec<(&String, &Json)> = values.iter().collect();
@@ -95,7 +99,7 @@ impl Controller {
             used.push((member, index));
             let (dev, def) = &members[member];
             let message = Registry::strip_endpoint(&values, routed.endpoint_name.as_deref());
-            let meta = Meta::new(def, dev, self.registry.store(), &settings.options, &state)
+            let meta = Meta::new(def, dev, &store, &settings.options, &state)
                 .for_set(&message)
                 .with_endpoint(routed.endpoint_name.as_deref())
                 .with_target(ConvertTarget::Group(&group));
@@ -132,6 +136,7 @@ impl Controller {
     pub async fn get_group(self: &Arc<Self>, id: u16, keys: Vec<String>) -> CoreResult<()> {
         let (members, group) = self.group_entity(id);
         let state = self.group_state(id);
+        let store = self.converter_store();
         let empty = Json::String(String::new());
         let message: Payload = keys.iter().map(|k| (k.clone(), empty.clone())).collect();
         let mut errors = vec![];
@@ -144,7 +149,7 @@ impl Controller {
                 continue;
             };
             let options = self.group_settings(id).options;
-            let meta = Meta::new(def, dev, self.registry.store(), &options, &state)
+            let meta = Meta::new(def, dev, &store, &options, &state)
                 .for_set(&message)
                 .with_endpoint(routed.endpoint_name.as_deref())
                 .with_target(ConvertTarget::Group(&group));

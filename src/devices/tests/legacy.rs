@@ -7,7 +7,7 @@ use super::*;
 fn meta<'a>(
     reg: &'a Registry,
     def: &'a Definition,
-    dev: &'a DeviceRecord,
+    dev: &'a Arc<DeviceRecord>,
     options: &'a Payload,
 ) -> Meta<'a> {
     Meta::new(def, dev, reg.store(), options, options)
@@ -85,7 +85,8 @@ fn occupancy_start_and_stop() {
     );
     // no_occupancy_since counts from the end of the motion ("start" on occupancy false)
     let options = data(json!({"no_occupancy_since": [10, 60]}));
-    let m = meta(&reg, &def, &dev, &options);
+    let dev = &Arc::new(dev.test_copy());
+    let m = meta(&reg, &def, dev, &options);
     assert_eq!(
         timers(&reg.respond(&def, &report(0), &m)),
         [
@@ -117,12 +118,14 @@ fn ias_occupancy_alarm_1_with_timeout_clears() {
         json!({"occupancy": true, "tamper": false, "battery_low": false})
     );
     let empty = Payload::new();
+    let dev = &Arc::new(dev.test_copy());
     assert_eq!(
-        timers(&reg.respond(&def, &notification, &meta(&reg, &def, &dev, &empty))),
+        timers(&reg.respond(&def, &notification, &meta(&reg, &def, dev, &empty))),
         [("occupancy_timer_1", 90_000)]
     );
     let off = data(json!({"occupancy_timeout": 0}));
-    assert!(timers(&reg.respond(&def, &notification, &meta(&reg, &def, &dev, &off))).is_empty());
+    let dev = &Arc::new(dev.test_copy());
+    assert!(timers(&reg.respond(&def, &notification, &meta(&reg, &def, dev, &off))).is_empty());
     // `options.occupancy_timeout != null ? Number(options.occupancy_timeout) : 90`
     for (option, ms) in [
         (json!(null), 90_000),
@@ -130,8 +133,9 @@ fn ias_occupancy_alarm_1_with_timeout_clears() {
         (json!("0x10"), 16_000),
     ] {
         let options = data(json!({ "occupancy_timeout": option }));
+        let dev = &Arc::new(dev.test_copy());
         assert_eq!(
-            timers(&reg.respond(&def, &notification, &meta(&reg, &def, &dev, &options))),
+            timers(&reg.respond(&def, &notification, &meta(&reg, &def, dev, &options))),
             [("occupancy_timer_1", ms)],
             "{option}"
         );

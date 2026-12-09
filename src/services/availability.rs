@@ -198,7 +198,7 @@ impl<C: DeviceIo> Availability<C> {
         }
     }
 
-    fn device(&self, ieee: Ieee) -> Option<DeviceRecord> {
+    fn device(&self, ieee: Ieee) -> Option<Arc<DeviceRecord>> {
         self.io.device(ieee).filter(|d| !d.is_coordinator())
     }
 
@@ -210,7 +210,7 @@ impl<C: DeviceIo> Availability<C> {
     /// Publishes the initial availability of all devices and starts the timers and the ping queue.
     pub fn start(self: &Arc<Self>) {
         self.lock().started = true;
-        let devices: Vec<DeviceRecord> = self
+        let devices: Vec<Arc<DeviceRecord>> = self
             .io
             .devices()
             .into_iter()

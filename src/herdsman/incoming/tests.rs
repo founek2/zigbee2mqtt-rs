@@ -178,5 +178,8 @@ async fn without_cache_state_only_the_update_is_published() {
     );
     let states = published(&mut events);
     assert_eq!(json!(states[1]), json!({"battery": 90}));
-    assert_eq!(json!(c.state(IEEE)), json!({"smoke": false, "battery": 90}));
+    assert_eq!(
+        json!(*c.state(IEEE)),
+        json!({"smoke": false, "battery": 90})
+    );
 }

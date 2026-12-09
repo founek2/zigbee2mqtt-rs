@@ -174,7 +174,10 @@ impl EndpointRecord {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+/// A device of `database.db`. Not `Clone`: the database shares its records as
+/// `Arc<DeviceRecord>` snapshots and copies one only when it changes a record someone still
+/// holds ([`DeviceRecord::duplicate`]).
+#[derive(Debug, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct DeviceRecord {
     pub id: u64,
@@ -243,6 +246,41 @@ pub enum InterviewState {
 }
 
 impl DeviceRecord {
+    /// A deep copy, for the database's copy-on-write. Every field is listed, so a new one
+    /// can't be forgotten.
+    fn duplicate(&self) -> Self {
+        Self {
+            id: self.id,
+            device_type: self.device_type,
+            ieee_addr: self.ieee_addr,
+            nwk_addr: self.nwk_addr,
+            manuf_id: self.manuf_id,
+            manuf_name: self.manuf_name.clone(),
+            power_source: self.power_source.clone(),
+            model_id: self.model_id.clone(),
+            ep_list: self.ep_list.clone(),
+            endpoints: self.endpoints.clone(),
+            app_version: self.app_version,
+            stack_version: self.stack_version,
+            hw_version: self.hw_version,
+            date_code: self.date_code.clone(),
+            sw_build_id: self.sw_build_id.clone(),
+            zcl_version: self.zcl_version,
+            interview_completed: self.interview_completed,
+            interview_state: self.interview_state,
+            meta: self.meta.clone(),
+            last_seen: self.last_seen,
+            extra: self.extra.clone(),
+            scheduled_ota: self.scheduled_ota.clone(),
+        }
+    }
+
+    /// A deep copy of a record in tests (a fixture changed per case).
+    #[cfg(test)]
+    pub fn test_copy(&self) -> Self {
+        self.duplicate()
+    }
+
     /// herdsman `device.endpoints[0]`: the first endpoint, if the device has any.
     pub fn first_endpoint(&self) -> Option<u8> {
         self.ep_list.first().copied()

@@ -57,7 +57,7 @@ impl Controller {
     pub async fn interview(self: &Arc<Self>, ieee: Ieee) {
         let name = {
             let mut inner = self.lock();
-            if !inner.interviewing.insert(ieee) {
+            if !inner.session.start_interview(ieee) {
                 return;
             }
             inner.db.update(ieee, Change::Structural, |d| {
@@ -82,7 +82,7 @@ impl Controller {
         };
         let definition = {
             let mut inner = self.lock();
-            inner.interviewing.remove(&ieee);
+            inner.session.end_interview(ieee);
             let definition = inner.db.update(ieee, Change::Structural, |d| {
                 d.interview_completed = result.is_ok();
                 d.interview_state = Some(if result.is_ok() {
@@ -293,11 +293,12 @@ impl Controller {
     /// options now (on `start`, an interview and `deviceOptionsChanged`); a poll already running
     /// is stopped first.
     pub fn start_polls(self: &Arc<Self>, ieee: Ieee, def: &Definition) {
-        let options = self.device_settings(ieee).options;
+        let settings = self.device_settings(ieee);
+        let options = &settings.options;
         for (i, poll) in def.poll.iter().enumerate() {
             let key = format!("#poll{i}");
             self.timers.cancel(EntityId::Device(ieee), &key);
-            let Some(secs) = poll.interval(&options) else {
+            let Some(secs) = poll.interval(options) else {
                 tracing::debug!("Not polling {ieee}, poll interval is <= 0");
                 continue;
             };
@@ -326,7 +327,7 @@ impl Controller {
     /// Starts polls, the `start` event hooks and pending configures (routers only) for devices loaded from the
     /// database.
     pub fn start_devices(self: &Arc<Self>) {
-        let devices: Vec<DeviceRecord> = self.devices();
+        let devices = self.devices();
         for d in devices {
             let Some(def) = self.definition_for(&d) else {
                 continue;

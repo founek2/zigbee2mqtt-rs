@@ -58,7 +58,7 @@ fn base_modules_are_scoped_and_their_closures_work() {
     );
     let reg = Registry::load_dir(&dir).unwrap();
     // the base modules are not definitions
-    assert_eq!(reg.index.len(), 1);
+    assert_eq!(reg.index().len(), 1);
     let def = definition(&reg, "ACME1");
     let dev = device("ACME1");
     let report = msg(
@@ -186,7 +186,7 @@ fn index_cache_follows_base_modules() {
     let load = || {
         let reg =
             Registry::load_dirs(&[(Location::Dir(&dir), Source::External)], Some(&cache)).unwrap();
-        reg.index[0].model.to_string()
+        reg.index()[0].model.to_string()
     };
     assert_eq!(load(), "A");
     std::fs::write(dir.join("acme/base/names.rhai"), r#"fn model() { "BB" }"#).unwrap();
