@@ -317,10 +317,9 @@ mod tests {
     /// application, its settings or the layers above.
     #[test]
     fn imports_nothing_from_the_layers_above() {
-        const ABOVE: [&str; 6] = [
+        const ABOVE: [&str; 5] = [
             "crate::app",
             "crate::config",
-            "crate::services",
             "crate::z2m",
             "crate::transport",
             "crate::runtime",

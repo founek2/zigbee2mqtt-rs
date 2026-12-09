@@ -40,10 +40,9 @@ zigbee2mqtt, but the frequency may differ.
 |---|---:|---:|---|
 | `devices/` | 63,900 | 66 % | definitions model, native converters, vendor code, Rhai API |
 | `core/` | 6,200 | 6 % | `Zigbee`: database, interview, requests, incoming frames, executor |
-| `app/` | 2,100 | 2 % | `App`: names, options, settings, state, groups, persistence |
-| `services/` | 6,700 | 7 % | availability, OTA, Home Assistant discovery |
+| `app/` | 5,900 | 6 % | `App`: names, options, settings, state, groups, persistence, events; the extensions availability and OTA |
 | `adapter/` | 5,700 | 6 % | `Adapter` trait, EZSP, ZNP, backup |
-| `z2m/` | 3,400 | 3 % | `bridge/*` API, device / group topics |
+| `z2m/` | 8,800 | 9 % | `bridge/*` API, device / group topics, Home Assistant discovery |
 | `protocol/` | 3,100 | 3 % | ZCL / ZDO / OTA codecs |
 | `config/`, `database/` | 3,100 | 3 % | `configuration.yaml`, `database.db` |
 | `bus.rs`, `transport/`, `runtime.rs` | 2,100 | 2 % | message bus, MQTT, WebSocket, wiring |
@@ -58,18 +57,18 @@ flowchart TB
     Transport["<b>transport</b><br/>MQTT · WebSocket + web UI"]
     Bus[("<b>Bus</b><br/>broadcast of Published · retained cache")]
     Bridge["<b>z2m</b>: Bridge<br/>bridge/* topics · requests · device state"]
-    Services["<b>services</b><br/>availability · OTA · Home Assistant"]
-    App["<b>app</b>: App<br/>config + state · groups · persistence<br/>its own mutex"]
+    HomeAssistant["<b>z2m</b>: Home Assistant<br/>discovery · device triggers"]
+    App["<b>app</b>: App<br/>config + state · groups · persistence<br/>its own mutex · extensions: availability, OTA"]
     Zigbee["<b>core</b>: Zigbee<br/>database + session + requests · executor<br/>its own mutex"]
     Devices["<b>devices</b><br/>Registry · Rhai → Definition · converters"]
     Adapter["<b>adapter</b><br/>EZSP · ZNP"]
 
     Transport <-->|"Inbound / Published"| Bus
     Bus <-->|"Inbound / publish"| Bridge
-    Bus <-->|"external topics / publish"| Services
+    Bus <-->|"external topics / publish"| HomeAssistant
     Bridge <-->|"method calls / Event"| App
     Bridge <-->|"Zigbee work"| Zigbee
-    Services <-->|"ExtensionCx / Event"| App
+    HomeAssistant <-->|"ExtensionCx / Event"| App
     App <-->|"method calls / Host (CoreEvent)"| Zigbee
     Zigbee --> Devices
     Zigbee <-->|"sends / AdapterEvent"| Adapter
@@ -84,7 +83,7 @@ core emits `CoreEvent`s through `Host::emit`, the application `AppEvent`s, and t
 ### 2.1 Layers
 
 Dependencies point down: `protocol` → `database` → `adapter` → `devices` → `core` → `app` →
-`services` → `z2m` → `transport`, wired by `runtime.rs` ([lib.rs](../src/lib.rs)). Rule of thumb:
+`z2m` → `transport`, wired by `runtime.rs` ([lib.rs](../src/lib.rs)). Rule of thumb:
 Zigbee logic goes to `core/`, names, options and state to `app/`, zigbee2mqtt topics and payload
 shapes to `z2m/`. What the core needs from the application (names, options, state, publishing,
 the join policy) goes through the `Host` trait, which `App` implements. The rules are enforced by

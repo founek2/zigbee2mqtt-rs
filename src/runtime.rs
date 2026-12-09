@@ -20,9 +20,9 @@ use crate::config::{Config, FrontendSettings, SerialSettings};
 use crate::core::{CoreEvent, Zigbee};
 use crate::database::Database;
 use crate::devices::{self, Registry};
-use crate::services::homeassistant::{self, HomeAssistant};
 use crate::tasks::Tasks;
 use crate::transport::{log_layer, mqtt, websocket};
+use crate::z2m::homeassistant::{self, HomeAssistant};
 use crate::z2m::{Bridge, Z2M_VERSION};
 
 /// Command line options.

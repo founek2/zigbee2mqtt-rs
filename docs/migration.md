@@ -731,7 +731,8 @@ the WebSocket doesn't parse payloads.
 
 ### Step 7: extensions
 
-**Status: 7.1 to 7.4 done** (branch `feature/modularity`); 7.5 to do. Decided: Home
+**Status: 7.1 to 7.4 done, 7.5 moved** (branch `feature/modularity`); switching Home
+Assistant to the extension host to do. Decided: Home
 Assistant and availability keep `restart_required` like zigbee2mqtt 2.14.3, whose schema marks
 `homeassistant.*` and `availability.*` `requiresRestart` (no live toggle; the "done when" below
 drops it); OTA becomes a task owning its sessions, which bridge requests reach through a handle
@@ -785,6 +786,9 @@ drops it); OTA becomes a task owning its sessions, which bridge requests reach t
     (`ImageSource::Upload { data: None }` fails in the extension); an unknown request
     (zigbee2mqtt-rs's own error) is now reported before it. The OTA sim tests go through the
     same parsing (`z2m::ota_test_request`).
+* **7.5, the move:** `services/homeassistant/` is `z2m/homeassistant/` unchanged (its fixture
+  and `lookup.json` with it); `services/` is gone, and so is `crate::services` from the core's
+  layering test. The `ha-discovery` skill names the new paths.
 * **7.3** needs nothing more: step 5 put group sync in `app/groups/sync.rs`, and polls run on
   the core's timers (`Zigbee::start_polls`), which herdsman-converters' `onEvent` maps to.
 

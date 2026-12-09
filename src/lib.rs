@@ -10,8 +10,7 @@
 //!   converter dispatch, groups, timers; it emits [`core::CoreEvent`]s through its host
 //! * [`app`] — the application (`App`): names, options, settings, state, persistence; it
 //!   implements the core's `Host`, emits the [`app::Event`]s and hosts the extensions
-//! * [`services`] — OTA and Home Assistant discovery, reacting to events
-//! * [`z2m`] — the zigbee2mqtt `bridge/*` API on the [`bus`]
+//! * [`z2m`] — the zigbee2mqtt `bridge/*` API and Home Assistant discovery on the [`bus`]
 //! * [`transport`] — MQTT and the frontend WebSocket
 //! * [`runtime`] — wiring it all together
 
@@ -25,7 +24,6 @@ pub(crate) mod devices;
 pub(crate) mod js;
 pub(crate) mod protocol;
 pub mod runtime;
-pub(crate) mod services;
 pub(crate) mod sysinfo;
 pub(crate) mod tasks;
 pub(crate) mod transport;

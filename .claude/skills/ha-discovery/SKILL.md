@@ -1,6 +1,6 @@
 ---
 name: ha-discovery
-description: Check that zigbee2mqtt-rs's Home Assistant MQTT discovery is identical to zigbee2mqtt's by running zigbee2mqtt's own homeassistant extension on the same devices and groups, and regenerate the group discovery fixture (src/services/homeassistant/fixtures/groups_zigbee2mqtt.json). Use this whenever the test groups_match_zigbee2mqtt fails, the fixture needs regenerating, Home Assistant discovery code (src/services/homeassistant/) or device exposes change, or the user asks whether discovery configs, entity ids or unique ids match zigbee2mqtt, even if they don't say "fixture" or "harness".
+description: Check that zigbee2mqtt-rs's Home Assistant MQTT discovery is identical to zigbee2mqtt's by running zigbee2mqtt's own homeassistant extension on the same devices and groups, and regenerate the group discovery fixture (src/z2m/homeassistant/fixtures/groups_zigbee2mqtt.json). Use this whenever the test groups_match_zigbee2mqtt fails, the fixture needs regenerating, Home Assistant discovery code (src/z2m/homeassistant/) or device exposes change, or the user asks whether discovery configs, entity ids or unique ids match zigbee2mqtt, even if they don't say "fixture" or "harness".
 ---
 
 # Compare Home Assistant discovery with zigbee2mqtt
@@ -23,7 +23,7 @@ HA_JS="$(.claude/skills/ha-discovery/scripts/z2m-setup.sh)"
 
 ## Groups: the fixture of `groups_match_zigbee2mqtt`
 
-The test in `src/services/homeassistant/tests.rs` runs on every `cargo test`. It discovers a
+The test in `src/z2m/homeassistant/tests.rs` runs on every `cargo test`. It discovers a
 fixed set of devices and groups:
 * two lights with different color support;
 * two endpoints of a multi gang switch;
@@ -32,7 +32,7 @@ fixed set of devices and groups:
 * a group mixing a light and a cover.
 
 It then compares every `homeassistant/` message, key order included, with
-`src/services/homeassistant/fixtures/groups_zigbee2mqtt.json`. That fixture is zigbee2mqtt's
+`src/z2m/homeassistant/fixtures/groups_zigbee2mqtt.json`. That fixture is zigbee2mqtt's
 output for the same input.
 
 Regenerate the fixture whenever the input changes legitimately, i.e. the test's devices or groups,
@@ -45,7 +45,7 @@ Z2M_HA_GROUP_DUMP=/tmp/group-input.json cargo test --lib groups_match_zigbee2mqt
 
 # 2. run zigbee2mqtt's extension on it, writing the fixture
 node .claude/skills/ha-discovery/scripts/groups.js "$HA_JS" /tmp/group-input.json \
-    src/services/homeassistant/fixtures/groups_zigbee2mqtt.json
+    src/z2m/homeassistant/fixtures/groups_zigbee2mqtt.json
 
 # 3. the test must pass now
 cargo test --lib groups_match_zigbee2mqtt

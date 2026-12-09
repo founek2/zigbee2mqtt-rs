@@ -6,9 +6,8 @@ read the TypeScript you are porting before you write the Rust.
 
 * **Device support** (definitions, converters, extends, vendor code): use the
   `migrate-converter` skill. Its `references/native-code.md` covers the Rust under `src/devices/`.
-* **Everything else** (adapters, the core and the application, the bridge API, services,
-  transports): follow this
-  file.
+* **Everything else** (adapters, the core and the application, the extensions, the bridge
+  API, transports): follow this file.
 
 ## 1. Layers
 
@@ -22,8 +21,7 @@ Dependencies only point down the list (`src/lib.rs` documents the same order):
 | `devices/` | definitions, converters, `Action`s (data describing work) | executing actions, I/O |
 | `core/` | `Zigbee` (zigbee-herdsman's part): the device database, interview, configure, requests, incoming frames and their converters, executing actions, group membership, timers, network scan, the coordinator backup | `crate::app`, `crate::config` or anything above (a test checks it): names, options and state come through the `Host` trait; MQTT topics, zigbee2mqtt payload shapes |
 | `app/` | `App` (zigbee2mqtt's part below the API): names, options, settings, device and group state, groups, `set` / `get`, remove / rename, join policy, persistence, the events and the extensions' host (`Extension`, availability, OTA); it implements `Host` | Zigbee frames, `bridge/*` names, topics (an extension emits an `AppEvent`, `z2m/` publishes it) |
-| `services/` | Home Assistant discovery (availability and OTA are already `app/availability/`, `app/ota/`), an extension started by `app::Extensions` | using `App` directly: go through the extension's `ExtensionCx` |
-| `z2m/` | the zigbee2mqtt `bridge/*` API and device / group topics: parse the request, call `App` (names, options, state) or `app.zigbee()` (Zigbee work), shape the response | Zigbee logic (frames, retries, scans, ZCL encoding) |
+| `z2m/` | the zigbee2mqtt `bridge/*` API and device / group topics: parse the request, call `App` (names, options, state) or `app.zigbee()` (Zigbee work), shape the response; Home Assistant discovery (`homeassistant/`, zigbee2mqtt topics) | Zigbee logic (frames, retries, scans, ZCL encoding) |
 | `transport/` | MQTT and WebSocket, carrying bus messages | anything topic specific beyond `base_topic` |
 
 **Rule of thumb:** if code would be the same with a different API on top (a REST API instead of
@@ -55,7 +53,7 @@ copied from the device executor silently ignored timers. **Extend the existing c
 | `ZIGBEE2MQTT_CONFIG_*` overrides of settings | `config/env.rs` (`EnvField`), `#[derive(EnvOverride)]` from `crates/derive/` | the derive on a new settings struct, an `EnvField` impl for a new value type |
 | Settings that are `true` / `false` or an object | `config/settings.rs`: `bool_or_object` + `Toggle` | implementing `Toggle` |
 | Settings whose value is one of the schema's names (`log_level`, `last_seen`, `output`) | `config/values.rs`: an enum plus a `names!` line (`as_str`, `FromStr`, serde, ajv's `must be equal to one of the allowed values`) | |
-| Settings liveness: read a setting where it is used, so a change applies right away | `App::settings()` (a `watch` of `Arc<Settings>`, `changed()` to react), `ExtensionCx::settings()` in services, `config.settings()` under the lock; never a copy taken at spawn | |
+| Settings liveness: read a setting where it is used, so a change applies right away | `App::settings()` (a `watch` of `Arc<Settings>`, `changed()` to react), `ExtensionCx::settings()` in extensions, `config.settings()` under the lock; never a copy taken at spawn | |
 | `restart_required` of `bridge/request/options`, `device/options`, `group/options` | `#[derive(RequiresRestart)]` (`crates/derive/`), checked against zigbee2mqtt's schema in `config/restart.rs` | `#[restart]` on a field or struct that is read only at start (a flag on a struct covers its fields), a line in that test. `Config` returns the flag in `Changed { paths, restart }` and keeps it in `restart_required()` |
 | An application (with its core) or a bridge for tests | `app/test_support.rs`: `controller_with`, `controller_in` (core tests use it too: `App` is the host); `z2m/bridge/test_support.rs`: `test_bridge` | |
 | Converter context | `Meta::new(..).with_endpoint(..)`; in `core/`, `self.host().converter_context(ieee).meta(def, dev)` (options, state and the converters' store, which `App` reads under one lock) | |
@@ -134,8 +132,8 @@ update its callers in the same change.
 * Never call a `Zigbee` or `App` method from inside a `read` closure, or while holding a lock.
   It deadlocks. Collect the values you need first, then call.
 * Never hold a lock across an `.await`.
-* Each component spawns through its `tasks::Tasks` (the core and `App` share one; services,
-  the bridge, its requests, the frontend and MQTT have their own), never a bare
+* Each component spawns through its `tasks::Tasks` (the core and `App` share one; each
+  extension, the bridge, its requests, the frontend and MQTT have their own), never a bare
   `tokio::spawn`, so `Running::stop` can cancel it and wait for it in zigbee2mqtt's order.
   `spawn` ends when the component is cancelled; `spawn_to_end` (a request in flight, a
   transport that disconnects on its own) is only waited for.
@@ -152,7 +150,7 @@ update its callers in the same change.
   cleared in `App::remove_group` (`Zigbee::forget_group` for the core's part).
 * Neither knows about topics. To make the bridge republish something, emit an event or call
   `notify_devices_changed`, never the bus.
-* Services and `z2m/` get notified through `App::subscribe(name)` (an extension through
+* Extensions and `z2m/` get notified through `App::subscribe(name)` (an extension through
   `Extensions::start`). Don't add callbacks into `core/` or `app/`. Each subscriber has a
   bounded queue (`app/events/queue.rs`), so emitting
   never waits and may happen under a lock. A subscriber that falls behind gets repeated

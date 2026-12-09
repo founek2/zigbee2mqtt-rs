@@ -108,7 +108,7 @@ impl Bridge {
         });
         if homeassistant {
             let supports_ota = definition.as_ref().is_some_and(|def| def.ota.is_some());
-            crate::services::homeassistant::adjust_message(&mut message, supports_ota);
+            crate::z2m::homeassistant::adjust_message(&mut message, supports_ota);
         }
         self.publish_entity_state(&topic, message, delivery, output);
     }
@@ -141,7 +141,7 @@ impl Bridge {
             (s.homeassistant.enabled, s.advanced.output)
         });
         if homeassistant {
-            crate::services::homeassistant::adjust_message(&mut message, false);
+            crate::z2m::homeassistant::adjust_message(&mut message, false);
         }
         let topic = settings
             .friendly_name

@@ -6,6 +6,7 @@ mod bridge;
 mod entity;
 mod error;
 mod health;
+pub(crate) mod homeassistant;
 mod networkmap;
 mod requests;
 
