@@ -348,7 +348,7 @@ fn group_scenes_go_to_the_group_and_its_members() {
     let Action::MembersState(states) = &r.actions[1] else {
         panic!("{:?}", r.actions);
     };
-    assert_eq!(states[0].0, crate::types::Ieee(1));
+    assert_eq!(states[0].0, protocol::types::Ieee(1));
     assert_eq!(states[0].1.get("state"), Some(&json!("ON")));
     assert!(states[1].1.is_empty());
     assert!(r.state.is_empty());

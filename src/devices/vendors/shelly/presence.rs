@@ -20,7 +20,7 @@ use crate::devices::{
     Action, EndpointSelector, Extend, MessageType, NativeExposes, Payload, SetResult, ToZigbee,
     number_json,
 };
-use crate::js;
+use protocol::js;
 
 /// `SHELLY_PRESENCE_TARGET_ENDPOINTS`: one endpoint per tracked person, 1 to 10
 const TARGETS: u8 = 10;

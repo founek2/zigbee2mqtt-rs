@@ -11,7 +11,7 @@ use crate::config::Config;
 use crate::database::Database;
 use crate::devices::Registry;
 use crate::tasks::Tasks;
-use crate::types::Ieee;
+use protocol::types::Ieee;
 
 /// A fresh directory for a test: `z2m-rs-<name>-<pid>` in the temporary directory.
 pub(crate) fn test_dir(name: &str) -> PathBuf {

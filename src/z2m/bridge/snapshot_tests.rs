@@ -16,8 +16,8 @@ use sha2::{Digest, Sha256};
 
 use super::test_support::test_bridge_with;
 use crate::bus::Published;
-use crate::js::stable_stringify;
-use crate::protocol::zcl;
+use protocol::js::stable_stringify;
+use protocol::zcl;
 
 /// Where our payloads differ from zigbee2mqtt's on purpose: `(payload, path, our value, why)`,
 /// applied to the fixture before the comparison. `None` is a key zigbee2mqtt-rs leaves out.

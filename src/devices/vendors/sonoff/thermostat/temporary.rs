@@ -11,7 +11,7 @@ use serde_json::{Value as Json, json};
 use crate::devices::converters::fz;
 use crate::devices::exposes::{Expose, access};
 use crate::devices::{Action, Extend, MessageType, Payload, REPORT, SetMeta, SetResult, ToZigbee};
-use crate::js;
+use protocol::js;
 
 use super::{Panel, command, parse_raw_command, write};
 

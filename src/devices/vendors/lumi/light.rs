@@ -11,8 +11,8 @@ use crate::devices::exposes::{Expose, access};
 use crate::devices::{
     Extend, Fields, FromZigbee, MessageType, Payload, SetResult, ToZigbee, ZclAction,
 };
-use crate::js;
-use crate::types::OnOff;
+use protocol::js;
+use protocol::types::OnOff;
 
 /// `lumi_bulb_interval`: state / brightness / color temperature from the `65281` struct
 /// (keys 100, 101, 102); missing values are left out like herdsman's `undefined`.

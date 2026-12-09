@@ -8,7 +8,7 @@ use super::{
     values,
 };
 use crate::devices::Fields;
-use crate::js;
+use protocol::js;
 
 pub(super) fn climate(
     expose: &Json,

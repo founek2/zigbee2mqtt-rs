@@ -22,7 +22,7 @@ mod switches;
 use crate::devices::converters::VoltageToPercentage;
 use crate::devices::utils::{assert_number, get_from_lookup};
 use crate::devices::{Meta, Payload, PayloadExt, ZclMessage, number_json};
-use crate::types::OnOff;
+use protocol::types::OnOff;
 
 /// What the conversion depends on besides the data.
 pub(super) struct Cx<'a> {

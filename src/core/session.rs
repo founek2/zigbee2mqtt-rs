@@ -3,7 +3,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use crate::types::Ieee;
+use protocol::types::Ieee;
 
 #[derive(Default)]
 pub(super) struct Session {

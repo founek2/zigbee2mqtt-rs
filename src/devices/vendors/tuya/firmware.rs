@@ -10,7 +10,7 @@ use crate::database::DeviceRecord;
 use crate::devices::{
     Action, DeviceActions, DeviceField, Fields, RespondImpl, Responder, command_types,
 };
-use crate::protocol::zcl::specific::manu_specific_tuya::McuVersionRequest;
+use protocol::zcl::specific::manu_specific_tuya::McuVersionRequest;
 
 /// `decodeTuyaVersion`: `major.minor.patch` from the bits `mmmmmmmm_mm|nn|pppp`.
 pub(super) fn decode_version(value: u64) -> String {

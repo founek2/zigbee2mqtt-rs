@@ -40,7 +40,7 @@ use crate::devices::exposes::Expose;
 use crate::devices::{
     Action, FromZigbee, FzImpl, Meta, NativeFz, Payload, PayloadExt, ZclAction, ZclMessage,
 };
-use crate::protocol::zcl::specific::ClusterCommand;
+use protocol::zcl::specific::ClusterCommand;
 
 pub(crate) fn fz(
     cluster: &str,

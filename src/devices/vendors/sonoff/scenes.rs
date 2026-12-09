@@ -10,12 +10,12 @@ use crate::devices::exposes::{Expose, access};
 use crate::devices::{
     Action, Extend, Payload, PayloadExt, REPORT, SetResult, ToZigbee, ZclAction, number_json,
 };
-use crate::protocol::zcl::dt;
+use protocol::zcl::dt;
 
 use super::CLUSTER;
 use super::helpers::{read, state, u32_le};
 use crate::devices::utils::assert_object;
-use crate::js;
+use protocol::js;
 
 /// `sonoffExtend.localFastSceneConfiguration({hasSwitch})`: the `power_protector` scene of
 /// attribute `localFastSceneConfiguration` (a ZCL array of bytes).

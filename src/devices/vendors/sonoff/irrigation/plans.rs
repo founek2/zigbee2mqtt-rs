@@ -14,7 +14,7 @@ use crate::devices::{
     Action, Extend, Fields, MessageType, Meta, Payload, PayloadExt, SetMeta, SetResult, ToZigbee,
     ZclAction,
 };
-use crate::js;
+use protocol::js;
 
 use super::super::CLUSTER;
 use super::super::helpers::{parse_raw_command, state};

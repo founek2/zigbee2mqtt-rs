@@ -6,7 +6,7 @@ use std::collections::HashMap;
 
 use tokio::task::AbortHandle;
 
-use crate::types::EntityId;
+use protocol::types::EntityId;
 
 /// device or group -> key -> pending timers
 #[derive(Default)]
@@ -65,7 +65,7 @@ mod tests {
     use std::time::Duration;
 
     use super::*;
-    use crate::types::Ieee;
+    use protocol::types::Ieee;
 
     const A: EntityId = EntityId::Device(Ieee(1));
     const B: EntityId = EntityId::Group(1);

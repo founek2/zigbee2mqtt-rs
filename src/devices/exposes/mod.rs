@@ -3,7 +3,7 @@
 //! The serialized JSON (field names, order and omitted `undefined`s) matches what
 //! zigbee2mqtt publishes in `bridge/devices`, which is what the frontend renders from.
 
-use crate::types::OnOff;
+use protocol::types::OnOff;
 use serde::Serialize;
 use serde_json::Value as Json;
 

@@ -12,7 +12,7 @@ use crate::devices::{
     Action, CustomCluster, DeviceField, EndpointSelector, Extend, Fields, Payload, REPORT,
     RespondImpl, Responder, ZclAction,
 };
-use crate::protocol::zcl::dt;
+use protocol::zcl::dt;
 
 /// `Zcl.ManufacturerCode.DEVELCO`
 pub const MANUFACTURER_CODE: u16 = 0x1015;

@@ -9,7 +9,7 @@ use crate::devices::utils::assert_number;
 use crate::devices::utils::assert_string;
 use crate::devices::utils::get_from_lookup;
 use crate::devices::{Action, Extend, Payload, SetResult, ToZigbee, ZclAction};
-use crate::js;
+use protocol::js;
 
 /// A Lumi setting: `set` turns the value into the written value and the published state.
 fn setting(

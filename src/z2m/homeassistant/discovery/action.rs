@@ -1,6 +1,6 @@
 //! `action` values as Home Assistant events / device triggers.
 
-use crate::js;
+use protocol::js;
 use serde_json::Value as Json;
 
 /// zigbee2mqtt `ACTION_PATTERNS` (JavaScript named groups).

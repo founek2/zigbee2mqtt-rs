@@ -46,7 +46,7 @@ fn zbminir2_ewelink_cluster_and_actions() {
     assert_eq!(c.cluster_name(0xfc11), "customClusterEwelink");
     assert_eq!(
         c.resolve_attribute(0xfc11, "radioPower"),
-        Some((0x12, Some(crate::protocol::zcl::dt::INT16), None))
+        Some((0x12, Some(protocol::zcl::dt::INT16), None))
     );
     assert_eq!(
         c.attribute_name(0xfc11, 0x12, Some(0x1286)),

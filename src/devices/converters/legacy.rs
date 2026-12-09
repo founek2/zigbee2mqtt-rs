@@ -7,7 +7,7 @@ use serde_json::json;
 
 use super::{fz, msg_processed, num, with_action_group};
 use crate::devices::{FromZigbee, MessageType, Payload, REPORT, command_types};
-use crate::js;
+use protocol::js;
 
 /// `fz.identify`: any genIdentify report is `action: identify` (postfixed).
 pub fn fz_identify() -> FromZigbee {

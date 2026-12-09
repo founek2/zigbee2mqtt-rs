@@ -54,7 +54,6 @@ use rhai::{Engine, EvalAltResult, FuncRegistration, Map, OptimizationLevel};
 use crate::devices::exposes::Expose;
 use crate::devices::extends::{self, BatteryArgs};
 use crate::devices::{Action, Extend, FromZigbee, ToZigbee};
-use crate::types::Ieee;
 use convert::{flag, strings};
 use extend_fns::{battery_args, register_extends};
 use modules::{
@@ -62,6 +61,7 @@ use modules::{
     legrand_module, lumi_module, register_expose_builders, register_utils, shelly_module,
     sonoff_module, sunricher_module, tuya_module, tz_module, zcl_module,
 };
+use protocol::types::Ieee;
 
 pub(crate) type RhaiResult<T> = Result<T, Box<EvalAltResult>>;
 

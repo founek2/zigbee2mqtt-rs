@@ -9,7 +9,7 @@ use super::Bridge;
 use crate::config::{Delivery, LastSeen, Output};
 use crate::database::DeviceRecord;
 use crate::devices::{Payload, PayloadExt};
-use crate::types::{DeviceType, EntityId, Ieee};
+use protocol::types::{DeviceType, EntityId, Ieee};
 
 /// `advanced.last_seen` formatting of a device's last seen time.
 fn format_last_seen(ts: i64, mode: LastSeen) -> Option<Json> {
@@ -95,7 +95,7 @@ fn attribute_messages(root: &str, payload: &Map<String, Json>, out: &mut Vec<(St
             Json::Null => String::new(),
             Json::Array(items) => items
                 .iter()
-                .map(crate::js::string)
+                .map(protocol::js::string)
                 .collect::<Vec<_>>()
                 .join(","),
             Json::Object(sub) => {

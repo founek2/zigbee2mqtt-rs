@@ -179,7 +179,7 @@ fn sp_euc01_to_zigbee() {
         vec![Action::Zcl(ZclAction::Write {
             endpoint: None,
             cluster: "manuSpecificLumi".into(),
-            attributes: vec![("513".into(), Some(crate::protocol::zcl::dt::BOOL), json!(1))],
+            attributes: vec![("513".into(), Some(protocol::zcl::dt::BOOL), json!(1))],
             manufacturer_code: Some(0x115f),
             disable_response: false,
         })]
@@ -197,7 +197,7 @@ fn sp_euc01_to_zigbee() {
         .convert_set(&def, "overload_protection", &json!(1500), &meta)
         .unwrap();
     assert!(
-        matches!(&r.actions[0], Action::Zcl(ZclAction::Write { attributes, .. }) if attributes[0].1 == Some(crate::protocol::zcl::dt::SINGLE))
+        matches!(&r.actions[0], Action::Zcl(ZclAction::Write { attributes, .. }) if attributes[0].1 == Some(protocol::zcl::dt::SINGLE))
     );
 
     assert_eq!(

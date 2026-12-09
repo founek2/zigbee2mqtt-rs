@@ -5,8 +5,8 @@ use serde_json::{Map, Value as Json, json};
 use super::{Discovery, Entity};
 use crate::app::GroupInfo;
 use crate::devices::PayloadExt;
-use crate::js;
-use crate::types::Ieee;
+use protocol::js;
+use protocol::types::Ieee;
 
 impl Discovery {
     pub(super) fn device_ids(&self) -> Vec<Ieee> {

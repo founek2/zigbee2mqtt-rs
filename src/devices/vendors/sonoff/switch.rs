@@ -12,7 +12,7 @@ use crate::devices::exposes::{Expose, access};
 use crate::devices::{
     Action, Extend, MessageType, Payload, PayloadExt, REPORT, SetResult, ToZigbee, ZclAction,
 };
-use crate::protocol::zcl::dt;
+use protocol::zcl::dt;
 
 use super::firmware_at_least;
 use super::{CLUSTER, MANUFACTURER_CODE};

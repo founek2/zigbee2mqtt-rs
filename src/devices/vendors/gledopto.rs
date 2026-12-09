@@ -11,7 +11,7 @@ use crate::devices::light::{LightArgs, light};
 use crate::devices::{
     Action, Extend, Fields, Payload, PayloadExt, SetMeta, SetResult, ToZigbee, number_json,
 };
-use crate::types::OnOff;
+use protocol::types::OnOff;
 
 type Inner = crate::devices::NativeSet;
 
@@ -22,7 +22,7 @@ fn patched_message(set: &SetMeta, key: &str) -> Payload {
         message.set("transition", number_json(t * 3.3));
     }
     // CCT to RGB doesn't work without a transition (the CCT LEDs stay on)
-    if key == "color" && !message.get("transition").is_some_and(crate::js::truthy) {
+    if key == "color" && !message.get("transition").is_some_and(protocol::js::truthy) {
         message.set("transition", 0.4);
     }
     message
@@ -64,7 +64,7 @@ fn color(inner: Inner, both: bool) -> Inner {
             let xy = color.and_then(|c| Some((c.get("x")?.as_f64()?, c.get("y")?.as_f64()?)));
             if let Some((x, y)) = xy {
                 // Math.round(ColorXY.toMireds())
-                let mireds = crate::js::math_round(Xy(x, y).to_mireds());
+                let mireds = protocol::js::math_round(Xy(x, y).to_mireds());
                 result.state.set("color_temp", number_json(mireds));
             }
         } else if both {

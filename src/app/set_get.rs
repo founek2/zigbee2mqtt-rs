@@ -11,7 +11,7 @@ use crate::database::DeviceRecord;
 use crate::devices::{
     Action, ConvertError, ConvertTarget, Definition, Fields, Payload, Registry, Routed,
 };
-use crate::types::{Ieee, OnOff};
+use protocol::types::{Ieee, OnOff};
 
 impl App {
     /// zigbee2mqtt `publish.ts` for `/set`: the whole message is given to the converters as

@@ -220,7 +220,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::protocol::zcl::{Frame, Header};
+    use protocol::zcl::{Frame, Header};
 
     #[test]
     fn raw_params_to_frame() {

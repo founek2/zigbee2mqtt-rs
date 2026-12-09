@@ -56,7 +56,6 @@ serde_json = { version = "1.0.154", features = ["preserve_order", "raw_value"] }
 serde_path_to_error = "0.1.20"
 serde_yaml = "0.9.34"
 sha2 = "0.11.2"
-aes = "0.8.4"
 thiserror = "2.0.21"
 tokio = { version = "1.54.1", features = [
     "rt",
@@ -84,10 +83,7 @@ zigbee-primitives = "0.4.0"
 parking_lot = "0.12.5"
 socket2 = "0.6.5"
 zigbee2mqtt-rs-derive = { version = "0.1.0", path = "crates/derive" }
-
-[build-dependencies]
-# reads src/protocol/zcl/herdsman_clusters.json to generate the typed cluster commands
-serde_json = { version = "1.0.154", features = ["preserve_order"] }
+protocol = { package = "zigbee2mqtt-rs-protocol", version = "0.8.2", path = "crates/protocol" }
 
 [dev-dependencies]
 # paused clock for timer tests

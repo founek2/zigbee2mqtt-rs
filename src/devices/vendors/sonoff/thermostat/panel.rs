@@ -11,9 +11,9 @@ use crate::devices::utils::assert_number;
 use crate::devices::{
     Action, Extend, NativeSet, Payload, SetResult, ToZigbee, ZclAction, number_json,
 };
-use crate::js;
-use crate::protocol::zcl::dt;
-use crate::protocol::zcl::specific::gen_basic;
+use protocol::js;
+use protocol::zcl::dt;
+use protocol::zcl::specific::gen_basic;
 
 use super::{fz_attribute, get_read, state, write};
 

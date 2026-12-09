@@ -11,11 +11,11 @@ read the TypeScript you are porting before you write the Rust.
 
 ## 1. Layers
 
-Dependencies only point down the list (`src/lib.rs` documents the same order):
+Dependencies only point down the list (`src/lib.rs` documents the same order). For a layer that is already a crate under `crates/`, the compiler enforces it:
 
 | Layer | Holds | Never |
 |---|---|---|
-| `protocol/`, `types.rs` | pure ZCL / ZDO / OTA codecs, shared enums | I/O, async, state |
+| `crates/protocol` (`protocol::`) | pure ZCL / ZDO / OTA codecs, install codes, shared types (`protocol::types`), JavaScript semantics (`protocol::js`) | I/O, async, state |
 | `database/` | typed `database.db` records (unknown fields kept in `extra`) | logic beyond record access |
 | `adapter/` | the `Adapter` trait, EZSP and ZNP, `coordinator_backup.json` | Zigbee device logic, zigbee2mqtt names |
 | `devices/` | definitions, converters, `Action`s (data describing work) | executing actions, I/O |
@@ -65,10 +65,10 @@ copied from the device executor silently ignored timers. **Extend the existing c
 | Changing a device or group record in `database.db` | `Database::update(ieee, Change, ..)` / `update_group`, `Zigbee::update_device(ieee, Change, ..)`: `Change::Structural` where herdsman calls `save()`, `Change::Volatile` for `last_seen` and the attribute cache. Readers get `Arc<DeviceRecord>` snapshots (`Zigbee::device`); `DeviceRecord` isn't `Clone`, and `update` copies a record only while a snapshot of it is held | |
 | The adapter's byte stream (serial or `tcp://`) | `adapter/port.rs`: `Port` | |
 | `/proc` readings | `sysinfo.rs` | |
-| JavaScript coercion, number formatting | `js/mod.rs`, `devices/number.rs` | |
+| JavaScript coercion, number formatting | `crates/protocol/src/js/mod.rs`, `devices/number.rs` | |
 | Serializing a published payload as zigbee2mqtt does (`stringify`: keys sorted, JavaScript numbers) | `bus.rs`: `Bus::publish` sorts JSON through `js::stable_stringify`; `publish_verbatim` for the topics zigbee2mqtt writes with `JSON.stringify` (`bridge/state`, `bridge/health`, availability) | |
 | Rendering `bridge/devices`, `bridge/groups`, `bridge/definitions` | `z2m/bridge/snapshots.rs`, compared with zigbee2mqtt's by `snapshot_tests.rs` (the `bridge-snapshots` skill) | |
-| Node `Buffer` reads / writes with its `RangeError`s (`writeUInt16BE`, ..) | `js/buffer.rs`: `read_int`, `write_int`, `int_bytes` (`number_bytes` for an `f64`), `checked_int`, `read_big_int64`; Rhai `buffer::*` | |
+| Node `Buffer` reads / writes with its `RangeError`s (`writeUInt16BE`, ..) | `crates/protocol/src/js/buffer.rs`: `read_int`, `write_int`, `int_bytes` (`number_bytes` for an `f64`), `checked_int`, `read_big_int64`; Rhai `buffer::*` | |
 | Typed reads / writes of converter payloads and JSON objects | `devices/payload.rs`: `Fields` (`get_f64`, `get_str`, `get_bool`, `get_on_off`, ..), `PayloadExt::set` | a `get_*` method on `Fields` |
 | Rhai code shared by a vendor's scripts (`fzLocal` / `tzLocal` used by several definitions) | `devices/<vendor>/base/<name>.rhai`, `import "<name>";` (`script/imports.rs`) | a function in the base module |
 | `"ON"` / `"OFF"` values | `types::OnOff` (`FromStr` in any case, `as_str`, `From<bool>`, `Into<Json>`) | |

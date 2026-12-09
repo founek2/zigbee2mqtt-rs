@@ -14,9 +14,9 @@ use super::{
 use crate::core::OtaFrame;
 use crate::database::{Change, DeviceRecord};
 use crate::devices::OtaExtraMetas;
-use crate::protocol::ota::{CLUSTER, cmd, status};
-use crate::protocol::zcl::Reader;
-use crate::types::Ieee;
+use protocol::ota::{CLUSTER, cmd, status};
+use protocol::types::Ieee;
+use protocol::zcl::Reader;
 
 /// How often progress is logged and published during a transfer.
 const PROGRESS_INTERVAL: Duration = Duration::from_secs(30);

@@ -22,7 +22,7 @@ use super::commands::{check, cmd, export_key};
 use super::startup::{export_network_key, set_join_policy};
 use crate::adapter::AdapterEvent;
 use crate::adapter::backup::{CoordinatorBackup, channels_from_mask};
-use crate::types::Ieee;
+use protocol::types::Ieee;
 
 /// zigbee-herdsman `ezsp.ts` `ZA_MAX_HOPS`.
 const ZA_MAX_HOPS: u8 = 12;

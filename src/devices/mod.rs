@@ -25,7 +25,6 @@ pub(crate) mod utils;
 pub mod validate;
 mod vendors;
 
-pub use crate::protocol::zcl::{CustomAttribute, CustomCluster};
 pub use action::{
     Action, BrightnessMove, ClusterSide, DeviceActions, DeviceCondition, DeviceField,
     EndpointSelector, Restore, SceneChange, SceneState, ZclAction, ZclCommand,
@@ -35,6 +34,7 @@ pub use definition::{
     Source, WhiteLabel,
 };
 pub use payload::{Fields, PayloadExt};
+pub use protocol::zcl::{CustomAttribute, CustomCluster};
 
 pub use model::{
     ConvertTarget, DefinitionFlags, DeviceEvent, DynamicExposes, EndpointNames, EventHook, Extend,

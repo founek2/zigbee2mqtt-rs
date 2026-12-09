@@ -7,7 +7,7 @@ use super::value_converters::LookupValue;
 use crate::devices::PayloadExt;
 use crate::devices::number::number_json;
 use crate::devices::utils::assert_number;
-use crate::js;
+use protocol::js;
 
 /// The state of a reported mode (`fromMap[v]`): undefined fields are left out.
 #[derive(Clone, Debug, Default, PartialEq)]

@@ -14,8 +14,8 @@ use crate::devices::converters::fz;
 use crate::devices::{
     FromZigbee, Meta, Payload, PayloadExt, SetMeta, SetResult, ToZigbee, ZclMessage, command_types,
 };
-use crate::js;
-use crate::types::OnOff;
+use protocol::js;
+use protocol::types::OnOff;
 
 /// `dataPoints.state`
 const STATE: u8 = 1;

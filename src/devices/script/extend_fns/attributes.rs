@@ -11,7 +11,7 @@ use crate::devices::script::RhaiResult;
 use crate::devices::script::convert::{
     attr_name, flag, lookup_table, opt_f64, opt_u16, pair, strings, to_json,
 };
-use crate::protocol::zcl;
+use protocol::zcl;
 
 pub(super) fn attribute_args(m: &Map, default_access: i64) -> RhaiResult<extends::AttributeArgs> {
     let s = |k: &str| {

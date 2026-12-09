@@ -21,7 +21,7 @@ use tokio::sync::Notify;
 
 use super::{AppEvent, Event};
 use crate::core::{Changed, CoreEvent};
-use crate::types::{EntityId, Ieee};
+use protocol::types::{EntityId, Ieee};
 
 /// Queued events from which a subscriber lags: an entity's newer state then replaces its queued
 /// one (below, every state message is delivered, `action` values included).

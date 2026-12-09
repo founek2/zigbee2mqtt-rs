@@ -12,7 +12,7 @@ use crate::devices::converters::{cluster_command, fz};
 use crate::devices::exposes::{Expose, access};
 use crate::devices::utils::assert_string;
 use crate::devices::{Extend, Payload, SetResult, ToZigbee, command_types};
-use crate::protocol::zcl::specific::{ThermoTransition, hvac_thermostat};
+use protocol::zcl::specific::{ThermoTransition, hvac_thermostat};
 
 /// `constants.thermostatDayOfWeek` without `away_or_vacation`
 const DAYS: &[&str] = DAYS_OF_WEEK.split_last().expect("eight days").1;

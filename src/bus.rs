@@ -61,12 +61,12 @@ pub struct Body {
 
 impl Body {
     /// A payload as zigbee2mqtt publishes almost all of them (its `stringify`): a JSON object or
-    /// array is written again with its keys sorted ([`crate::js::stable_stringify`]); any other
+    /// array is written again with its keys sorted ([`protocol::js::stable_stringify`]); any other
     /// payload (`ON`, `21.5`, `"text"`) is kept as it is.
     pub fn new(text: String) -> Self {
         match Self::document(&text) {
             Some(doc) => Self {
-                text: crate::js::stable_stringify(&doc).into(),
+                text: protocol::js::stable_stringify(&doc).into(),
                 json: true,
                 unsorted: false,
             },
@@ -98,7 +98,7 @@ impl Body {
     /// with it): keys sorted.
     pub fn sorted(&self) -> std::borrow::Cow<'_, str> {
         match self.unsorted.then(|| Self::document(&self.text)).flatten() {
-            Some(doc) => crate::js::stable_stringify(&doc).into(),
+            Some(doc) => protocol::js::stable_stringify(&doc).into(),
             None => (*self.text).into(),
         }
     }

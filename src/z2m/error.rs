@@ -68,14 +68,14 @@ pub(super) enum ApiError {
     PublishNoEndpoint { device: String, endpoint: String },
     #[error(
         "No converter available for '{key}' on '{name}': ({})",
-        crate::js::stable_stringify(value)
+        protocol::js::stable_stringify(value)
     )]
     NoConverter {
         key: String,
         name: String,
         value: Json,
     },
-    #[error("No converter available for '{}' '{key}' ({})", verb.as_str(), crate::js::string(value))]
+    #[error("No converter available for '{}' '{key}' ({})", verb.as_str(), protocol::js::string(value))]
     NoConvert {
         verb: Verb,
         key: String,
@@ -190,7 +190,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::types::Ieee;
+    use protocol::types::Ieee;
 
     fn text(e: &ApiError) -> String {
         format!("{e:#}")

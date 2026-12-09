@@ -3,8 +3,8 @@
 use serde_json::Value as Json;
 
 use crate::devices::Payload;
-use crate::protocol::zcl::specific::ClusterCommand;
-use crate::types::Ieee;
+use protocol::types::Ieee;
+use protocol::zcl::specific::ClusterCommand;
 
 mod condition;
 mod device;

@@ -2,8 +2,8 @@ use serde_json::json;
 
 use super::*;
 use crate::devices::DeviceEvent;
-use crate::protocol::zcl::dt;
-use crate::protocol::zcl::specific::{ClusterCommand, gen_identify};
+use protocol::zcl::dt;
+use protocol::zcl::specific::{ClusterCommand, gen_identify};
 
 const LEGRAND: u16 = 0x1021;
 

@@ -14,9 +14,9 @@ use crate::devices::{
     Action, Extend, Fields, FromZigbee, Meta, Payload, REPORT, SetResult, ToZigbee, ZclAction,
     ZclMessage,
 };
-use crate::js;
-use crate::protocol::zcl::specific::closures_window_covering;
-use crate::types::OpenClose;
+use protocol::js;
+use protocol::types::OpenClose;
+use protocol::zcl::specific::closures_window_covering;
 
 /// Definition meta of the cover converters.
 #[derive(Clone, Copy, Debug, Default)]

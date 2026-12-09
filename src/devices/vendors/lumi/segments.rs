@@ -13,8 +13,8 @@ use crate::devices::utils::assert_string;
 use crate::devices::{
     Extend, Meta, NativeSet, Payload, PayloadExt, SetResult, ToZigbee, ZclAction,
 };
-use crate::js;
-use crate::types::OnOff;
+use protocol::js;
+use protocol::types::OnOff;
 
 const STRIP: &str = "lumi.light.acn132";
 

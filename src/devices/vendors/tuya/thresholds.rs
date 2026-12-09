@@ -7,9 +7,9 @@ use serde_json::{Map, Value as Json, json};
 use crate::devices::number::number_json;
 use crate::devices::utils::get_from_lookup;
 use crate::devices::{Meta, PayloadExt};
-use crate::js;
-use crate::js::buffer::{self, Endian, IntFormat};
-use crate::types::OnOff;
+use protocol::js;
+use protocol::js::buffer::{self, Endian, IntFormat};
+use protocol::types::OnOff;
 
 /// `[id, enabled property, value property]` of a threshold set.
 type Definitions = &'static [(u8, &'static str, Option<&'static str>)];

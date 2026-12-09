@@ -120,7 +120,7 @@ impl Xy {
         reason = "float to integer conversion of converter math, saturating like JavaScript numbers"
     )]
     pub fn from_mireds(mireds: f64) -> Option<Xy> {
-        let kelvin = crate::js::math_round(1_000_000.0 / mireds);
+        let kelvin = protocol::js::math_round(1_000_000.0 / mireds);
         if !(1000.0..20010.0).contains(&kelvin) {
             return None;
         }
@@ -244,7 +244,7 @@ fn interpolate_hue(hue: f64, points: &[(f64, f64)]) -> f64 {
         .copied()
         .unwrap_or((359.0, 359.0));
     let ratio = 1.0 - (right.0 - hue) / (right.0 - left.0);
-    crate::js::math_round(left.1 + ratio * (right.1 - left.1))
+    protocol::js::math_round(left.1 + ratio * (right.1 - left.1))
 }
 
 /// A color given to `convertSet` (`Color.fromConverterArg`).

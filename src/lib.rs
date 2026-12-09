@@ -2,7 +2,8 @@
 //!
 //! Layers, from the wire up (each one only depends on the ones above it):
 //!
-//! * [`protocol`] — pure ZCL / ZDO / OTA codecs, [`types`] — shared domain types
+//! * `protocol` (the `zigbee2mqtt-rs-protocol` crate) — pure ZCL / ZDO / OTA codecs, shared
+//!   domain types (`protocol::types`), JavaScript semantics (`protocol::js`)
 //! * [`database`] — the zigbee-herdsman `database.db` records
 //! * [`adapter`] — the coordinator: the `Adapter` trait, EmberZNet (EZSP) and Z-Stack (ZNP)
 //! * [`devices`] — device definitions and converters (Rhai scripts + native converters)
@@ -21,13 +22,10 @@ pub(crate) mod config;
 pub(crate) mod core;
 pub(crate) mod database;
 pub(crate) mod devices;
-pub(crate) mod js;
-pub(crate) mod protocol;
 pub mod runtime;
 pub(crate) mod sysinfo;
 pub(crate) mod tasks;
 pub(crate) mod transport;
-pub(crate) mod types;
 pub(crate) mod util;
 pub(crate) mod z2m;
 

@@ -11,7 +11,7 @@ use crate::devices::utils::{assert_string, get_from_lookup, get_key};
 use crate::devices::{
     Action, FromZigbee, Payload, PayloadExt, REPORT, SetResult, ToZigbee, ZclAction,
 };
-use crate::types::OnOff;
+use protocol::types::OnOff;
 
 const USER_INTERFACE: &str = "hvacUserInterfaceCfg";
 const FAN: &str = "hvacFanCtrl";

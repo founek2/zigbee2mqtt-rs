@@ -42,8 +42,8 @@ use crate::core::{ConverterContext, Host, Zigbee};
 use crate::database::{Database, DeviceRecord};
 use crate::devices::{Payload, Registry};
 use crate::tasks::Tasks;
-use crate::types::{EntityId, Ieee};
 use crate::util::now_ms;
+use protocol::types::{EntityId, Ieee};
 use state::StateCache;
 
 struct Inner {

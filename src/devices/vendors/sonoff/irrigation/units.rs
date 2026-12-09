@@ -6,7 +6,7 @@ use serde_json::{Value as Json, json};
 
 use crate::database::DeviceRecord;
 use crate::devices::{Action, ZclAction};
-use crate::protocol::zcl::dt;
+use protocol::zcl::dt;
 
 use super::super::CLUSTER;
 
@@ -76,7 +76,7 @@ pub(super) fn amount_unit_code(unit: Option<&Json>, device: Option<&DeviceRecord
 
 /// An amount in `from` converted to `to`, rounded like herdsman (`Math.round(liters / per)`).
 pub(super) fn convert(liters: f64, to: &str) -> f64 {
-    crate::js::math_round(liters / liters_per(to))
+    protocol::js::math_round(liters / liters_per(to))
 }
 
 /// `entity.write(customClusterEwelink, {[id]: {value: {elementType: UINT8, elements}, type: ARRAY}})`
@@ -94,7 +94,9 @@ pub(super) fn bytes(value: &Json) -> Option<Vec<u8>> {
     Some(
         items
             .iter()
-            .map(|v| u8::try_from(crate::js::to_uint32(crate::js::number(v)) & 0xff).unwrap_or(0))
+            .map(|v| {
+                u8::try_from(protocol::js::to_uint32(protocol::js::number(v)) & 0xff).unwrap_or(0)
+            })
             .collect(),
     )
 }

@@ -43,7 +43,7 @@ use crate::bus::{Bus, ExternalMessage};
 use crate::config::LastSeen;
 use crate::config::{HomeAssistantSettings, Settings};
 use crate::core::{Changed, CoreEvent, InterviewStatus};
-use crate::types::{EntityId, Ieee};
+use protocol::types::{EntityId, Ieee};
 
 /// Delays of the extension (zigbee2mqtt's values by default; tests use short ones).
 #[derive(Debug, Clone, Copy)]

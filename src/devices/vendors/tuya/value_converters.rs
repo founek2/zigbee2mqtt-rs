@@ -16,8 +16,8 @@ use crate::devices::light::map_number_range;
 use crate::devices::number::number_json;
 use crate::devices::utils::get_from_lookup;
 use crate::devices::{Fields, Meta, ScriptClosure, SetMeta};
-use crate::js;
-use crate::types::{OnOff, OpenClose};
+use protocol::js;
+use protocol::types::{OnOff, OpenClose};
 
 /// A converted state value, as the type decides how `tuya.tz.datapoints` sends it.
 #[derive(Clone, Debug, PartialEq)]

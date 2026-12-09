@@ -9,8 +9,8 @@ use crate::devices::converters::{cluster_command, fz, read, write};
 use crate::devices::exposes::{Expose, access};
 use crate::devices::utils::get_from_lookup;
 use crate::devices::{Extend, Fields, Payload, REPORT, SetMeta, SetResult, ToZigbee};
-use crate::js;
-use crate::protocol::zcl::specific::ss_ias_wd::StartWarning;
+use protocol::js;
+use protocol::zcl::specific::ss_ias_wd::StartWarning;
 
 const MODES: [(&str, u8); 7] = [
     ("stop", 0),

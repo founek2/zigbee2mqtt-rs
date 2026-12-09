@@ -6,8 +6,8 @@ use serde_json::{Map, Value as Json, json};
 
 use crate::devices::SetMeta;
 use crate::devices::utils::{get_from_lookup, not_a_number, to_number};
-use crate::js::buffer::{Endian, IntFormat, write_int};
-use crate::types::OnOff;
+use protocol::js::buffer::{Endian, IntFormat, write_int};
+use protocol::types::OnOff;
 
 /// An alarm of a breaker datapoint: its id, its name (`<name>_breaker` / `<name>_threshold`)
 /// and its slot when written (bytes `4 * slot ..`).
@@ -104,7 +104,7 @@ impl Breakers {
         for a in self.alarms() {
             let breaker = format!("{}_breaker", a.name);
             let threshold = format!("{}_threshold", a.name);
-            let truthy = |k: &str| set.message.get(k).is_some_and(crate::js::truthy);
+            let truthy = |k: &str| set.message.get(k).is_some_and(protocol::js::truthy);
             // threshold_2 checks overload_breaker before overload_threshold, all others the
             // threshold first
             let breaker_first = self == Self::Threshold2 && a.slot == 0;
@@ -158,7 +158,7 @@ fn slot_bytes(a: &Alarm, flag: u8, value: f64) -> Result<Vec<u8>> {
             a.id,
             flag,
             0,
-            crate::js::to_uint32(value).to_le_bytes()[0],
+            protocol::js::to_uint32(value).to_le_bytes()[0],
         ]);
     }
     let offset = 4 * a.slot;

@@ -957,7 +957,7 @@ cover `bridge/devices`, `bridge/info`, `bridge/groups` and `bridge/definitions`.
 
 ### Step 9: workspace crates
 
-**Status: 9.0 done** (branch `feature/modularity`). How it differs from the plan below:
+**Status: 9.0 and 9.1 done** (branch `feature/modularity`). How it differs from the plan below:
 
 * **a:** the adapter's types are `adapter::NetworkConfig` and `adapter::SerialConfig`, because
   `znp::NetworkOptions` already names herdsman's `Models.NetworkOptions`. `NetworkSettings` is
@@ -988,6 +988,16 @@ cover `bridge/devices`, `bridge/info`, `bridge/groups` and `bridge/definitions`.
 * **f:** `build/main.rs` only calls the independent modules `devices.rs`, `zcl_commands.rs`
   and `rustc_version`. One package can't have three build scripts, so each moves with its
   crate (9.1, 9.4, 9.7), and `build/` is deleted with the last one.
+* **9.1:** `crates/protocol` (`zigbee2mqtt-rs-protocol`, 0.8.2) holds `protocol/` as its root
+  (`zcl`, `zdo`, `ota`, `install_code`), plus `types` and `js`.
+  * Its dependents use it under the key `protocol` (`package = "zigbee2mqtt-rs-protocol"`), so
+    the paths read `protocol::zcl`, `protocol::types::Ieee` and `protocol::js`.
+  * No item needed a wider visibility.
+  * `IntFormat::len` got an `#[expect(clippy::len_without_is_empty)]`, now that it is public.
+  * `build.rs` is the former `build/zcl_commands.rs`. Clippy skips `print_stdout` in files
+    named `build.rs`, so it has no `#[expect]`.
+  * `aes` and the `serde_json` build dependency left the root package.
+  * `cargo package -p zigbee2mqtt-rs-protocol` packs and verifies 23 files (73 KiB compressed).
 * **New risk (9.5):** `core`'s own tests (interview, configure, incoming, execute) build an
   `App` through `app::test_support`, and a crate can't depend on the one above it. Before
   extracting `core`, those tests move to `app`, or `core` gets a minimal test `Host`.

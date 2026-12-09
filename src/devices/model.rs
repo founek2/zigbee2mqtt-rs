@@ -9,7 +9,7 @@ use crate::database::DeviceRecord;
 use crate::devices::action::Action;
 use crate::devices::exposes::Expose;
 use crate::devices::{Definition, DeviceStore};
-use crate::protocol::zcl::CustomCluster;
+use protocol::zcl::CustomCluster;
 
 pub type Payload = Map<String, Json>;
 

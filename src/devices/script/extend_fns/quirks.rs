@@ -6,7 +6,7 @@ use crate::devices::Extend;
 use crate::devices::extends::{self};
 use crate::devices::script::RhaiResult;
 use crate::devices::script::convert::{opt_int, opt_u16, strings};
-use crate::protocol::zcl;
+use protocol::zcl;
 
 /// Power source, check-in interval and default response quirks.
 pub(super) fn register_quirks(engine: &mut Engine) {

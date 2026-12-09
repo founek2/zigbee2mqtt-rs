@@ -8,7 +8,7 @@ use std::any::Any;
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use crate::types::Ieee;
+use protocol::types::Ieee;
 
 type Values = HashMap<&'static str, Box<dyn Any + Send>>;
 

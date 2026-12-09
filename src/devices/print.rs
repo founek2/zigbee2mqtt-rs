@@ -8,7 +8,7 @@ use serde_json::json;
 
 use crate::database::DeviceRecord;
 use crate::devices::{Location, Registry, Source};
-use crate::types::DeviceType;
+use protocol::types::DeviceType;
 
 /// What the device looks like besides its model ID.
 #[derive(Debug, Default)]
@@ -41,7 +41,7 @@ pub fn print_definitions(
         let dev = DeviceRecord {
             id: 2,
             device_type: DeviceType::Router,
-            ieee_addr: crate::types::Ieee(0x0015_8d00_0123_4567),
+            ieee_addr: protocol::types::Ieee(0x0015_8d00_0123_4567),
             nwk_addr: 0x1234,
             model_id: Some(model_id.clone()),
             manuf_name: options.manufacturer.clone(),

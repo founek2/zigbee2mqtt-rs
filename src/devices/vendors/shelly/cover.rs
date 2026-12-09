@@ -25,7 +25,7 @@ fn check_option(
     }
     device
         .and_then(|d| d.meta.get(key))
-        .map_or(default, crate::js::truthy)
+        .map_or(default, protocol::js::truthy)
 }
 
 pub fn window_covering() -> Extend {

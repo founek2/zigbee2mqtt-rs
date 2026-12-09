@@ -14,7 +14,7 @@ temperatureCalibration: {name: "temperatureCalibration", ID: 0x2003, type: Zcl.D
 zigbee2mqtt publishes it in `bridge/definitions` (`custom_clusters`), where the frontend's Dev
 console reads it.
 
-`CustomAttribute` (`src/protocol/zcl/clusters.rs`) now has `write`, `min` and `max`, and the Rhai
+`CustomAttribute` (`crates/protocol/src/zcl/clusters.rs`) now has `write`, `min` and `max`, and the Rhai
 `custom_cluster(..)` reads them (`#{ id, type, write: true, min: -32768 }`). But the
 `custom_cluster(..)` calls in the device scripts (425 in 287 files under `devices/`) were ported
 without them. So `bridge/definitions` leaves these keys out for those devices. Only the devices of

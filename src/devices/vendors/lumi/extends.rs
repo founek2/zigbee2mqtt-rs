@@ -14,8 +14,8 @@ use crate::devices::{
     Extend, MessageType, Payload, PayloadExt, REPORT, RespondImpl, Responder, SetResult, ToZigbee,
     ZclAction,
 };
-use crate::js;
-use crate::protocol::zcl::dt;
+use protocol::js;
+use protocol::zcl::dt;
 
 /// `lumiSlider()`: the Z1 Pro switches' slider (the `slider_*` actions come from `lumiAction`'s
 /// `extraActions`).

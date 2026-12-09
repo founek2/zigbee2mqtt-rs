@@ -12,7 +12,7 @@ use crate::devices::utils::{assert_number, get_from_lookup, get_key};
 use crate::devices::{
     Action, FromZigbee, Meta, Payload, REPORT, SetResult, ToZigbee, ZclAction, number_json,
 };
-use crate::js;
+use protocol::js;
 
 mod attributes;
 mod schedule;

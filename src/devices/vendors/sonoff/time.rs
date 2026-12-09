@@ -4,7 +4,7 @@
 use chrono::{DateTime, Datelike, NaiveDate};
 
 /// `YEAR_2000_IN_UTC`
-pub(super) use crate::protocol::zcl::UTC_EPOCH;
+pub(super) use protocol::zcl::UTC_EPOCH;
 
 /// `formatUtcSecondsToIsoWithOffset(utcSeconds, offsetSeconds)`
 pub(super) fn format_utc(utc: i64, offset: i64) -> String {

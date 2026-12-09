@@ -115,7 +115,7 @@ fn array_bytes(value: &Json) -> Option<Vec<u8>> {
     Some(
         items
             .iter()
-            .map(|v| (crate::js::to_int32(crate::js::number(v)) & 0xff) as u8)
+            .map(|v| (protocol::js::to_int32(protocol::js::number(v)) & 0xff) as u8)
             .collect(),
     )
 }
@@ -132,7 +132,7 @@ const FAULTS: [&str; 6] = [
 
 /// `formatSonoffTrvzbtFaultCode`: the faults of the low 16 bits, "none" or "unknown".
 fn format_fault_code(value: &Json) -> String {
-    let code = crate::js::number(value);
+    let code = protocol::js::number(value);
     if code.fract() != 0.0 || !(0.0..=f64::from(u32::MAX)).contains(&code) {
         return "unknown".into();
     }
@@ -189,7 +189,7 @@ pub fn motor_travel_calibration_status() -> Extend {
             cluster,
             "motorTravelCalibrationStatus",
             move |v| {
-                let ok = crate::js::number(v) == 0.0;
+                let ok = protocol::js::number(v) == 0.0;
                 Some(state(key, json!(if ok { "success" } else { "fail" })))
             },
         )],

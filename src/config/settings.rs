@@ -10,7 +10,7 @@ use zigbee2mqtt_rs_derive::{EnvOverride, RequiresRestart};
 
 use super::{LastSeen, LogLevel, Output};
 use crate::adapter::{AdapterKind, SerialConfig};
-use crate::types::Ieee;
+use protocol::types::Ieee;
 
 #[derive(Debug, Clone, Deserialize, EnvOverride, RequiresRestart)]
 #[serde(default)]

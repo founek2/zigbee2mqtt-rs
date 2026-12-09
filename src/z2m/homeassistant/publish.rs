@@ -8,11 +8,11 @@ use super::discovery::{self, Config};
 use super::{Discovery, Entity, Later, hash};
 use crate::config::LastSeen;
 use crate::database::{SceneInfo, scene_list};
-use crate::types::Ieee;
+use protocol::types::Ieee;
 
 use super::mqtt::parse_discovery_topic;
 use crate::devices::{Fields, PayloadExt};
-use crate::js;
+use protocol::js;
 
 impl Discovery {
     pub(super) fn on_renamed(&mut self, entity: &Entity, homeassistant_rename: bool) {

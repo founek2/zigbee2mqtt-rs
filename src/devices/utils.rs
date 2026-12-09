@@ -6,7 +6,7 @@ use std::borrow::Cow;
 use anyhow::{Result, anyhow, bail};
 use serde_json::{Value as Json, json};
 
-use crate::js;
+use protocol::js;
 
 /// A key of a lookup table. JavaScript objects index by property name, so every key is compared
 /// by its string form (`1` and `"1"` are the same key).

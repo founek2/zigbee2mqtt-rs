@@ -8,7 +8,7 @@ use crate::app::App;
 use crate::app::AppEvent;
 use crate::database::GroupMember;
 use crate::devices::Payload;
-use crate::types::{EntityId, Ieee, OnOff};
+use protocol::types::{EntityId, Ieee, OnOff};
 
 /// Properties shared between a group and its members (zigbee2mqtt `STATE_PROPERTIES`).
 const GROUP_PROPERTIES: &[&str] = &["state", "brightness", "color_temp", "color", "color_mode"];

@@ -9,9 +9,9 @@ use super::action::Action;
 use super::payload::{Loose, lenient};
 use super::router::{Request, Routes, route};
 use super::{Empty, Result};
-use crate::types::Ieee;
 use crate::z2m::Bridge;
 use crate::z2m::networkmap::{MapType, NetworkMapResponse};
+use protocol::types::Ieee;
 
 /// The bridge's own requests (zigbee2mqtt's bridge extension and its networkmap extension).
 pub(super) const BRIDGE_REQUESTS: Routes = &[
@@ -186,7 +186,7 @@ impl Request for Backup {
             .await
             .map_err(anyhow::Error::from)??;
         Ok(BackupResponse {
-            zip: crate::js::buffer::base64(&zip),
+            zip: protocol::js::buffer::base64(&zip),
         })
     }
 }

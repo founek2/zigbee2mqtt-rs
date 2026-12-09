@@ -21,7 +21,7 @@ use crate::config::{DeviceSettings, Settings};
 use crate::database::{Change, DeviceRecord, SceneInfo};
 use crate::devices::{Action, Definition, Payload};
 use crate::tasks::Tasks;
-use crate::types::Ieee;
+use protocol::types::Ieee;
 
 /// `setTimeout`'s upper bound, which zigbee2mqtt's delays are clamped to.
 const MAX_TIMEOUT_MS: f64 = 2_147_483_647.0;

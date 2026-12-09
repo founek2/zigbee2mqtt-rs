@@ -11,8 +11,8 @@ use super::{Changed, ConfigureTrigger, CoreEvent, InterviewStatus, Zigbee};
 use crate::adapter::HA_PROFILE;
 use crate::database::{Change, DeviceRecord, EndpointRecord, InterviewState};
 use crate::devices::{Definition, DeviceEvent, Fields, Payload, ZclAction};
-use crate::protocol::zdo;
-use crate::types::{DeviceType, EntityId, Ieee};
+use protocol::types::{DeviceType, EntityId, Ieee};
+use protocol::zdo;
 
 fn power_source(v: u64) -> &'static str {
     match v & 0x7f {

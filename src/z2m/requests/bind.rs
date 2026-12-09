@@ -10,9 +10,9 @@ use super::Result;
 use super::payload::{Loose, lenient};
 use super::router::Request;
 use crate::database::DeviceRecord;
-use crate::types::{DEFAULT_BIND_GROUP_ID, DeviceType, Ieee};
 use crate::z2m::Bridge;
 use crate::z2m::error::ApiError;
+use protocol::types::{DEFAULT_BIND_GROUP_ID, DeviceType, Ieee};
 
 /// Clusters bound when a request names none (zigbee2mqtt `CLUSTER_CANDIDATES`).
 const CLUSTER_CANDIDATES: &[&str] = &[
@@ -331,7 +331,7 @@ impl Bridge {
                 .into_iter()
                 .flat_map(|e| &e.configured_reportings)
                 .filter(|r| r.cluster == cluster)
-                .map(|r| crate::protocol::zcl::attribute_name(cluster, r.attribute))
+                .map(|r| protocol::zcl::attribute_name(cluster, r.attribute))
                 .collect();
             for attribute in attributes {
                 let report = crate::devices::ZclAction::ConfigureReporting {

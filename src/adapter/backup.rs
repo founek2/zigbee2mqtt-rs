@@ -13,8 +13,8 @@ use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
 
-use crate::types::Ieee;
 use crate::util::FileWrite;
+use protocol::types::Ieee;
 
 /// herdsman's ember adapter ignores backups made by older EZSP versions.
 const OLDEST_SUPPORTED_EZSP_VERSION: u8 = 12;

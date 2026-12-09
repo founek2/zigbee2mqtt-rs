@@ -1,7 +1,7 @@
 use serde_json::json;
 
 use super::*;
-use crate::protocol::zcl::dt;
+use protocol::zcl::dt;
 
 /// A manufacturer specific uint8 write of Sunricher's to genBasic.
 fn sunricher_write(attribute: &str, value: f64) -> Action {

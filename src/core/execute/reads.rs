@@ -8,7 +8,7 @@ use serde_json::{Value as Json, json};
 use crate::adapter::HA_PROFILE;
 use crate::core::Zigbee;
 use crate::devices::ZclAction;
-use crate::types::Ieee;
+use protocol::types::Ieee;
 
 impl Zigbee {
     /// [`crate::devices::Action::ExpectRead`]: the read must answer `attribute` = `value`.
@@ -45,7 +45,7 @@ impl Zigbee {
             let state =
                 crate::devices::Payload::from_iter([(property.to_string(), Json::Object(values))]);
             self.host()
-                .publish_state(crate::types::EntityId::Device(ieee), state);
+                .publish_state(protocol::types::EntityId::Device(ieee), state);
         }
         Ok(())
     }

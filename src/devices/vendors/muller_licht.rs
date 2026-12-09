@@ -2,7 +2,7 @@
 
 use crate::devices::light::{LightArgs, light};
 use crate::devices::{Action, Extend, Payload, SetResult, ToZigbee, ZclAction};
-use crate::protocol::zcl::dt;
+use protocol::zcl::dt;
 
 /// `mullerLichtLight(args)` (devices/muller_licht.ts): `m.light` and `tint_scene` (genBasic
 /// `0x4005`, Müller Licht's manufacturer code; publishes no state).

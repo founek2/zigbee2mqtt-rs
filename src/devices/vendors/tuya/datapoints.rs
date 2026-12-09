@@ -15,9 +15,9 @@ use crate::devices::{
     Action, Extend, Meta, Payload, PayloadExt, SetMeta, SetResult, ToZigbee, ZclMessage,
     command_types,
 };
-use crate::js;
-use crate::protocol::zcl::specific::TuyaDatapointValue;
-use crate::protocol::zcl::specific::manu_specific_tuya::{DataRequest, SendData};
+use protocol::js;
+use protocol::zcl::specific::TuyaDatapointValue;
+use protocol::zcl::specific::manu_specific_tuya::{DataRequest, SendData};
 
 /// Parses the payload of `dataResponse` / `dataReport`: `seq` (uint16) + datapoints
 /// (`dp`, `datatype`, uint16 big endian length, data), like herdsman's

@@ -10,7 +10,7 @@ use crate::config::Config;
 use crate::database::Database;
 use crate::devices::Registry;
 use crate::tasks::Tasks;
-use crate::types::Ieee;
+use protocol::types::Ieee;
 
 const COORDINATOR: &str = "0x00124b0011223344";
 const PLUG: &str = "0x00158d0001234567";
@@ -868,7 +868,11 @@ async fn groups_match_zigbee2mqtt() {
     assert_eq!(ours.keys().collect::<Vec<_>>(), topics);
     for (topic, payload) in expected {
         // byte for byte: zigbee2mqtt published `stringify(payload)`
-        assert_eq!(ours[topic], crate::js::stable_stringify(payload), "{topic}");
+        assert_eq!(
+            ours[topic],
+            protocol::js::stable_stringify(payload),
+            "{topic}"
+        );
     }
     let _ = std::fs::remove_dir_all(&s.dir);
 }

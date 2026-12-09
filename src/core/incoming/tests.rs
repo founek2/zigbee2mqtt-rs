@@ -8,7 +8,7 @@ use serde_json::json;
 use crate::app::{App, test_support};
 use crate::app::{AppEvent, Event};
 use crate::devices::{MessageType, Payload, ZclMessage};
-use crate::types::Ieee;
+use protocol::types::Ieee;
 
 /// A Nous E8 smoke sensor (Tuya TS0601)
 const IEEE: Ieee = Ieee(0xc4d8_c8ff_fe12_1215);
@@ -96,7 +96,7 @@ async fn write_command_is_a_write_message() {
 /// group-addressed unicast still gets one (ember's `wasBroadcast` is only BROADCAST(_LOOPBACK)).
 #[test]
 fn no_default_response_to_a_broadcast() {
-    use crate::protocol::zcl::Header;
+    use protocol::zcl::Header;
     // genOnOff toggle of a remote, default response enabled
     let toggle = Header {
         cluster_specific: true,

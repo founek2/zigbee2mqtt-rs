@@ -32,8 +32,8 @@ use super::{
     CoordinatorBackup, JoinScope, NetworkInfo, StartResult,
 };
 use crate::adapter::NetworkConfig;
-use crate::protocol::zdo;
-use crate::types::Ieee;
+use protocol::types::Ieee;
+use protocol::zdo;
 /// zigbee-herdsman `DEFAULT_APS_OPTIONS`
 const APS_OPTIONS: ApsOptions = ApsOptions(
     ApsOptions::RETRY.0
@@ -366,7 +366,7 @@ impl Adapter for EzspAdapter {
                 key.try_into()
                     .map_err(|k: Vec<u8>| anyhow!("a link key has 16 bytes, got {}", k.len()))?
             } else {
-                crate::protocol::install_code::aes128_mmo_hash(&key)
+                protocol::install_code::aes128_mmo_hash(&key)
             };
             self.request(|reply| Request::AddInstallCode { ieee, key, reply })
                 .await

@@ -11,7 +11,7 @@ use crate::devices::exposes::{Expose, access};
 use crate::devices::{
     Action, EndpointSelector, Extend, Fields, MessageType, Payload, RespondImpl, Responder,
 };
-use crate::js;
+use protocol::js;
 
 /// `IAS_EXPOSE_LOOKUP` subset.
 fn ias_expose(name: &str) -> Result<Expose> {

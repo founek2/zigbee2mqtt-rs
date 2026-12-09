@@ -11,11 +11,11 @@ use crate::devices::exposes::{Expose, access};
 use crate::devices::{
     Action, Extend, Fields, NativeSet, Payload, SetResult, ToZigbee, ZclAction, precision_round,
 };
-use crate::js;
-use crate::protocol::zcl::dt;
+use protocol::js;
+use protocol::zcl::dt;
 
 use super::{Panel, array_bytes, fz_attribute, get_read, state};
-use crate::types::OnOff;
+use protocol::types::OnOff;
 
 const ATTRIBUTE: &str = "remoteAttributeLinkage";
 const LINKAGE_KEY: &str = "remote_temperature_linkage";

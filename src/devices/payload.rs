@@ -5,7 +5,7 @@
 use serde_json::Value as Json;
 
 use crate::devices::Payload;
-use crate::types::OnOff;
+use protocol::types::OnOff;
 
 /// Setting a payload property from anything convertible to JSON.
 pub trait PayloadExt {

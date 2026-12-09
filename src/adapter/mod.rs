@@ -28,7 +28,7 @@ use tokio::sync::mpsc;
 
 pub use backup::{CoordinatorBackup, StackBackup, backup_path};
 
-use crate::types::Ieee;
+use protocol::types::Ieee;
 
 pub const HA_PROFILE: u16 = 0x0104;
 pub const COORDINATOR_ENDPOINT: u8 = 1;

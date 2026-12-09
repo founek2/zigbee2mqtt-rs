@@ -13,7 +13,7 @@ use crate::devices::utils::get_from_lookup;
 use crate::devices::{
     Action, Extend, FromZigbee, Payload, SetMeta, SetResult, ToZigbee, ZclAction, number_json,
 };
-use crate::js;
+use protocol::js;
 
 /// Common arguments of `m.numeric()`, `m.binary()` and `m.enumLookup()`.
 #[derive(Clone, Debug)]

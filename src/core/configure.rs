@@ -10,7 +10,7 @@ use serde_json::json;
 use super::{Changed, CoreResult, Zigbee};
 use crate::database::Change;
 use crate::devices::Definition;
-use crate::types::{DeviceType, Ieee};
+use protocol::types::{DeviceType, Ieee};
 
 /// zigbee2mqtt gives up after this many failed configures of a device (until a restart).
 const MAX_ATTEMPTS: u8 = 3;
@@ -162,7 +162,7 @@ mod tests {
     use super::ConfigureTrigger::{self, Reconfigure, Request, Started, ZigbeeEvent};
     use crate::app::{App, test_support};
     use crate::core::Zigbee;
-    use crate::types::Ieee;
+    use protocol::types::Ieee;
 
     /// A SONOFF SNZB-02DR2: its configure binds and sets up reporting.
     const IEEE: Ieee = Ieee(0xa4c1_380f_2d12_ffff);

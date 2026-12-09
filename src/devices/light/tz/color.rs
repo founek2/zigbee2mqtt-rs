@@ -17,7 +17,7 @@ use crate::devices::light::color_state::ColorState;
 use crate::devices::light::{LightMeta, level_command, light_command, transition};
 use crate::devices::utils;
 use crate::devices::{Action, Fields, Payload, SetMeta, SetResult, ToZigbee};
-use crate::protocol::zcl::specific::lighting_color_ctrl;
+use protocol::zcl::specific::lighting_color_ctrl;
 
 fn move_to_color(set: &SetMeta, Xy(x, y): Xy, transtime: u16) -> Action {
     light_command(

@@ -19,7 +19,7 @@ use crate::devices::{
     Action, CustomCluster, Extend, FromZigbee, Payload, REPORT, SetResult, ToZigbee, ZclAction,
     number_json,
 };
-use crate::protocol::zcl::dt;
+use protocol::zcl::dt;
 
 /// `minBrightness`
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

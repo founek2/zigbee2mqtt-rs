@@ -9,8 +9,8 @@ use crate::devices::command_types;
 use crate::devices::converters::{cached, fz, num};
 use crate::devices::exposes::presets;
 use crate::devices::{Fields, FromZigbee, Meta, Payload, PayloadExt, ZclMessage, number_json};
-use crate::js;
-use crate::types::OnOff;
+use protocol::js;
+use protocol::types::OnOff;
 
 pub fn fz_on_off() -> FromZigbee {
     fz(

@@ -4,8 +4,8 @@ use serde_json::{Map, Value as Json};
 
 use super::{Discovery, Entity, hash};
 use crate::devices::Fields;
-use crate::js;
-use crate::types::Ieee;
+use protocol::js;
+use protocol::types::Ieee;
 
 impl Discovery {
     /// `onMQTTMessage`: retained discovery configs (at startup) and Home Assistant's status.

@@ -22,8 +22,8 @@ use crate::devices::{
     Action, CustomCluster, Fields, FromZigbee, Meta, NativeExposes, Payload, REPORT, RespondImpl,
     Responder, SetResult, ToZigbee, ZclAction, number_json,
 };
-use crate::protocol::zcl::dt;
-use crate::types::OpenClose;
+use protocol::types::OpenClose;
+use protocol::zcl::dt;
 
 const COVER: &str = "closuresWindowCovering";
 /// The B4Z (`_TZ3000_yruungrl`) reports a stale position after some movements.

@@ -148,7 +148,7 @@ fn ikea_brightness_without_transition_with_color_temp() {
     // another manufacturer keeps the brightness transition (another address: the color
     // temperature transition above froze this light)
     let other = DeviceRecord {
-        ieee_addr: crate::types::Ieee(0x00158d00ee000005),
+        ieee_addr: protocol::types::Ieee(0x00158d00ee000005),
         manuf_id: Some(0x100b),
         ..dev
     };

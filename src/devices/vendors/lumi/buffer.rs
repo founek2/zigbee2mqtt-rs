@@ -9,7 +9,7 @@
 use anyhow::Result;
 use serde_json::{Map, Value as Json, json};
 
-use crate::js::buffer::{Endian, IntFormat, read_big_int64, read_float, read_int};
+use protocol::js::buffer::{Endian, IntFormat, read_big_int64, read_float, read_int};
 
 /// The `[index] -> value` object. A value past the end fails the whole conversion with Node's
 /// `RangeError`, as herdsman's buffer reads throw.

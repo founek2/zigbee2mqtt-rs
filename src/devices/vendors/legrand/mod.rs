@@ -10,7 +10,7 @@ pub use converters::{
 };
 
 use crate::devices::{Action, CustomCluster, EventHook, Extend, ZclAction};
-use crate::protocol::zcl::dt;
+use protocol::zcl::dt;
 
 /// `Zcl.ManufacturerCode.LEGRAND_GROUP`
 pub const MANUFACTURER_CODE: u16 = 0x1021;

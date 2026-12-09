@@ -11,7 +11,7 @@ use crate::devices::script::RhaiResult;
 use crate::devices::script::convert::{strict_bytes, to_dyn};
 use crate::devices::vendors::lumi::{self, LumiOptions};
 use crate::devices::{Extend, FromZigbee, ToZigbee};
-use crate::protocol::zcl;
+use protocol::zcl;
 
 fn options(args: &Map) -> RhaiResult<LumiOptions> {
     Ok(LumiOptions {

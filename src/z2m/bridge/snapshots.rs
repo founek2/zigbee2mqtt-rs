@@ -14,8 +14,8 @@ use crate::database::{
     BindTarget, DeviceRecord, EndpointRecord, InterviewState, SceneInfo, scene_list,
 };
 use crate::devices::{Definition, DefinitionPayload};
-use crate::protocol::zcl::{self, CustomAttribute, CustomCluster};
-use crate::types::{DeviceType, Ieee};
+use protocol::types::{DeviceType, Ieee};
+use protocol::zcl::{self, CustomAttribute, CustomCluster};
 
 /// What a bind can point to: herdsman leaves out a bind whose target is not in the database.
 struct Targets {

@@ -385,7 +385,7 @@ async fn open_network(
             pan_id: 0,
             extended_pan_id: "0x0000000000000000".into(),
             channel: config.settings().advanced.channel,
-            ieee: crate::types::Ieee::default(),
+            ieee: protocol::types::Ieee::default(),
             firmware: "none".into(),
             coordinator_type: "none",
         };

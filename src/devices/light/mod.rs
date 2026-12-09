@@ -29,8 +29,8 @@ use crate::devices::converters::{
 use crate::devices::exposes::{Expose, presets};
 use crate::devices::extends::{ReportingConfig, expose_endpoints, set_power_source_when_unknown};
 use crate::devices::{Action, DeviceCondition, EndpointSelector, Extend, Fields, Meta, SetMeta};
-use crate::protocol::zcl::specific::{ClusterCommand, WithOptions, gen_level_ctrl};
 use fz::{fz_brightness, fz_color_colortemp};
+use protocol::zcl::specific::{ClusterCommand, WithOptions, gen_level_ctrl};
 use tz::{
     ignore, tz_brightness_step, tz_color_mode, tz_color_options, tz_colortemp_move,
     tz_colortemp_startup, tz_colortemp_step, tz_hue_saturation_move, tz_hue_saturation_step,

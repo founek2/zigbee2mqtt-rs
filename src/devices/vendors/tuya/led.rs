@@ -17,11 +17,9 @@ use crate::devices::{
     Action, Fields, FromZigbee, Meta, Payload, PayloadExt, REPORT, SetMeta, SetResult, ToZigbee,
     number_json,
 };
-use crate::js;
-use crate::protocol::zcl::specific::{
-    WithOptions, gen_level_ctrl, gen_on_off, lighting_color_ctrl,
-};
-use crate::types::OnOff;
+use protocol::js;
+use protocol::types::OnOff;
+use protocol::zcl::specific::{WithOptions, gen_level_ctrl, gen_on_off, lighting_color_ctrl};
 
 /// `constants.colorModeLookup`
 const HS: &str = "hs";

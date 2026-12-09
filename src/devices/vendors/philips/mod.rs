@@ -13,7 +13,7 @@ use crate::devices::exposes::{Expose, access};
 use crate::devices::extends::expose_endpoints;
 use crate::devices::light::{LightArgs, light};
 use crate::devices::{Action, Extend, Meta, ZclAction};
-use crate::protocol::zcl::{CustomCluster, dt};
+use protocol::zcl::{CustomCluster, dt};
 
 /// `Zcl.ManufacturerCode.SIGNIFY_NETHERLANDS_B_V`
 pub const MANUFACTURER: u16 = 0x100b;
@@ -21,8 +21,7 @@ pub const MANUFACTURER: u16 = 0x100b;
 /// Whether the endpoint the light's commands go to (the first with genOnOff) has `cluster`
 /// (herdsman `entity.supportsInputCluster`).
 fn supports(meta: &Meta, cluster: &str) -> bool {
-    let Some(id) =
-        crate::protocol::zcl::Clusters::new(&[philips2_cluster()]).resolve_cluster(cluster)
+    let Some(id) = protocol::zcl::Clusters::new(&[philips2_cluster()]).resolve_cluster(cluster)
     else {
         return false;
     };

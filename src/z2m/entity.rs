@@ -8,7 +8,7 @@ use serde_json::Value as Json;
 use super::Bridge;
 use super::error::ApiError;
 use crate::database::DeviceRecord;
-use crate::types::Ieee;
+use protocol::types::Ieee;
 
 /// What a `<name>/set` topic addresses.
 pub(super) enum Entity<'a> {

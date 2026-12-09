@@ -82,7 +82,7 @@ pub const MANUFACTURER_CODE: u16 = 0x115f;
 /// `lumiModernExtend.addManuSpecificLumiCluster()`: the named attributes of `manuSpecificLumi`
 /// (herdsman's cluster manufacturer code applies to all of them).
 pub fn manu_specific_cluster() -> Extend {
-    use crate::protocol::zcl::dt;
+    use protocol::zcl::dt;
     let a = CustomAttribute::new;
     Extend {
         custom_clusters: vec![CustomCluster {

@@ -5,7 +5,7 @@
 use anyhow::{Result, bail};
 
 use crate::devices::light::{Rgb, Xy};
-use crate::js;
+use protocol::js;
 
 /// `GRADIENT_COLORS_MAX_X` / `GRADIENT_COLORS_MAX_Y`
 const MAX_X: f64 = 0.7347;

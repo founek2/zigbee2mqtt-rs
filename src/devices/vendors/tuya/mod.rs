@@ -15,12 +15,10 @@ use crate::devices::{
     Action, CustomCluster, EventHook, Extend, Fields, FromZigbee, Meta, Payload, Poll, Responder,
     ZclAction, ZclMessage,
 };
-use crate::protocol::zcl::specific::ClusterCommand;
-use crate::protocol::zcl::specific::manu_specific_tuya::{
-    self, McuGatewayConnectionStatus, McuSyncTime,
-};
-use crate::protocol::zcl::{UTC_EPOCH, dt};
-use crate::types::Ieee;
+use protocol::types::Ieee;
+use protocol::zcl::specific::ClusterCommand;
+use protocol::zcl::specific::manu_specific_tuya::{self, McuGatewayConnectionStatus, McuSyncTime};
+use protocol::zcl::{UTC_EPOCH, dt};
 
 mod breakers;
 mod cover;

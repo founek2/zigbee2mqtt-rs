@@ -16,8 +16,8 @@ use crate::devices::light::{
 };
 use crate::devices::{Action, EventHook, Extend, Meta, NativeSet, Restore, ToZigbee, ZclAction};
 use crate::devices::{Fields, Payload, PayloadExt, REPORT, number_json, precision_round, semver};
-use crate::js;
-use crate::protocol::zcl::specific::{WithOptions, gen_level_ctrl};
+use protocol::js;
+use protocol::zcl::specific::{WithOptions, gen_level_ctrl};
 
 /// `ikeaLight`'s range for `colorTemp: true`.
 pub const DEFAULT_COLOR_TEMP_RANGE: [i64; 2] = [250, 454];

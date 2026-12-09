@@ -14,9 +14,9 @@ use super::Bridge;
 use super::error::ApiError;
 use crate::core::Scan;
 use crate::devices::Fields;
-use crate::protocol::zdo::Route;
-use crate::types::{DeviceType, Ieee};
 use crate::util::now_ms;
+use protocol::types::{DeviceType, Ieee};
+use protocol::zdo::Route;
 
 /// The format of a network map.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -282,8 +282,8 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::protocol::zdo::Neighbor;
-    use crate::types::Ieee;
+    use protocol::types::Ieee;
+    use protocol::zdo::Neighbor;
 
     fn neighbor(ieee: u64, nwk: u16, relationship: u8, lqi: u8) -> Neighbor {
         Neighbor {

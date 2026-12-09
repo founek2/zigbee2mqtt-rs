@@ -6,7 +6,7 @@ use crate::core::execute::Target;
 use crate::core::{Changed, Zigbee};
 use crate::database::{Change, EndpointRecord, SceneInfo, SceneRecord, scene_list};
 use crate::devices::{Payload, SceneChange, SceneState};
-use crate::types::EntityId;
+use protocol::types::EntityId;
 
 impl Zigbee {
     /// Applies `change` to the scenes of the device's `endpoint` or of every member endpoint of

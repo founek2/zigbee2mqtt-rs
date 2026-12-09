@@ -7,7 +7,7 @@ use super::{
     ACCESS_SET, ACCESS_STATE, Config, Context, access, drop_undefined, label_on, lookup, name, opt,
     property, state_value_template, values,
 };
-use crate::js;
+use protocol::js;
 
 pub(super) fn enumeration(
     expose: &Json,

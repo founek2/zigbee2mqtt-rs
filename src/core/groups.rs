@@ -5,8 +5,8 @@ use anyhow::Result;
 use crate::core::request::ZclRequest;
 use crate::core::{Changed, CoreResult, Zigbee};
 use crate::database::GroupMember;
-use crate::protocol::zcl::specific::gen_groups;
-use crate::types::Ieee;
+use protocol::types::Ieee;
+use protocol::zcl::specific::gen_groups;
 
 /// ZCL status DUPLICATE_EXISTS (already a member)
 const DUPLICATE_EXISTS: u8 = 0x8a;
@@ -106,7 +106,7 @@ impl Zigbee {
             && status != 0
             && status != tolerated
         {
-            return Err(crate::protocol::zcl::ZclStatusError::new(what, status).into());
+            return Err(protocol::zcl::ZclStatusError::new(what, status).into());
         }
         Ok(())
     }

@@ -14,10 +14,10 @@ use crate::devices::{
     Action, Extend, FromZigbee, MessageType, Payload, PayloadExt, REPORT, RespondImpl, Responder,
     SetResult, ToZigbee, ZclAction,
 };
-use crate::js;
-use crate::protocol::zcl::dt;
-use crate::protocol::zcl::specific::{gen_identify, gen_poll_ctrl};
-use crate::types::OnOff;
+use protocol::js;
+use protocol::types::OnOff;
+use protocol::zcl::dt;
+use protocol::zcl::specific::{gen_identify, gen_poll_ctrl};
 
 const DEVICES: &str = "manuSpecificLegrandDevices";
 

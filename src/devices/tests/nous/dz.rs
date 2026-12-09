@@ -174,7 +174,7 @@ fn nous_dz_converters() {
             cluster: "genOnOff".into(),
             attributes: vec![(
                 "moesStartUpOnOff".into(),
-                Some(crate::protocol::zcl::dt::ENUM8),
+                Some(protocol::zcl::dt::ENUM8),
                 json!(2)
             )],
             manufacturer_code: None,
@@ -189,7 +189,7 @@ fn nous_dz_converters() {
         .convert_set(&def, "indicator_mode", &json!("OFF_ON"), &meta)
         .unwrap();
     assert!(
-        matches!(&r.actions[0], Action::Zcl(ZclAction::Write { attributes, .. }) if attributes[0] == ("32769".into(), Some(crate::protocol::zcl::dt::ENUM8), json!(2)))
+        matches!(&r.actions[0], Action::Zcl(ZclAction::Write { attributes, .. }) if attributes[0] == ("32769".into(), Some(protocol::zcl::dt::ENUM8), json!(2)))
     );
     assert_eq!(Json::Object(r.state), json!({"indicator_mode": "off_on"}));
     assert!(

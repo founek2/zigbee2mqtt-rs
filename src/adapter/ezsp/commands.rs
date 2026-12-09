@@ -11,7 +11,7 @@ use rsezsp::types::network::{Eui64, ValueId};
 use rsezsp::types::security::{SecurityKeyType, SecurityManContext, SecurityManFlags};
 use rsezsp::{Command, Ncp, SlStatus};
 
-use crate::types::Ieee;
+use protocol::types::Ieee;
 
 const NETWORK_TIMEOUT: Duration = Duration::from_secs(10);
 

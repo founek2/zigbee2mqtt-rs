@@ -12,9 +12,9 @@ use crate::devices::light::{
 };
 use crate::devices::utils::{assert_number, assert_object, assert_string};
 use crate::devices::{Action, Payload, PayloadExt, SceneChange, SceneState, SetMeta, SetResult};
-use crate::protocol::zcl::specific::ExtensionFieldSet;
-use crate::protocol::zcl::specific::gen_scenes::{Add, EnhancedAdd, Remove};
-use crate::types::OnOff;
+use protocol::types::OnOff;
+use protocol::zcl::specific::ExtensionFieldSet;
+use protocol::zcl::specific::gen_scenes::{Add, EnhancedAdd, Remove};
 
 /// A value of an extension field set (herdsman writes it with the attribute's type).
 fn field(n: f64) -> u16 {
@@ -118,7 +118,7 @@ fn scene_fields(v: &Payload, set: &SetMeta) -> Result<(Vec<ExtensionFieldSet>, P
                     .meta
                     .options
                     .get("invert_cover")
-                    .is_some_and(crate::js::truthy);
+                    .is_some_and(protocol::js::truthy);
                 let invert = set.definition_flag(|f| f.cover_inverted) != option;
                 let position = if invert { 100.0 - position } else { position };
                 push(WINDOW_COVERING, vec![field(position)]);

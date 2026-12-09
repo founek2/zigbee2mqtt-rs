@@ -11,9 +11,9 @@ use crate::devices::converters::{cluster_command, fz};
 use crate::devices::number::number_json;
 use crate::devices::utils::assert_object;
 use crate::devices::{Fields, FromZigbee, Payload, SetResult, ToZigbee, command_types};
-use crate::js;
-use crate::protocol::zcl::specific::ThermoTransition;
-use crate::protocol::zcl::specific::hvac_thermostat::{GetWeeklySchedule, SetWeeklySchedule};
+use protocol::js;
+use protocol::zcl::specific::ThermoTransition;
+use protocol::zcl::specific::hvac_thermostat::{GetWeeklySchedule, SetWeeklySchedule};
 
 /// `constants.thermostatDayOfWeek`: the bit of each day in `dayofweek`.
 pub(crate) const DAYS_OF_WEEK: [&str; 8] = [

@@ -21,10 +21,10 @@ use crate::devices::{
     RespondImpl, Responder, SetMeta, SetResult, ToZigbee, ZclAction, ZclMessage, number_json,
     precision_round,
 };
-use crate::js;
-use crate::protocol::zcl::dt;
-use crate::protocol::zcl::specific::closures_window_covering::Stop;
-use crate::types::OpenClose;
+use protocol::js;
+use protocol::types::OpenClose;
+use protocol::zcl::dt;
+use protocol::zcl::specific::closures_window_covering::Stop;
 
 /// `entity.write(cluster, {attribute: value})`, the data type from the cluster.
 fn write(cluster: &str, attribute: &str, value: Json) -> ZclAction {

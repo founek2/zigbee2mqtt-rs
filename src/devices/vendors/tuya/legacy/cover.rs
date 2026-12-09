@@ -18,8 +18,8 @@ use crate::devices::{
     Action, Extend, Fields, Meta, Payload, PayloadExt, RespondImpl, Responder, SetResult, ToZigbee,
     ZclMessage, command_types,
 };
-use crate::js;
-use crate::types::OpenClose;
+use protocol::js;
+use protocol::types::OpenClose;
 
 const STATE: u8 = 1;
 const POSITION: u8 = 2;

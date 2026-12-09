@@ -3,7 +3,7 @@
 //! [`super::Host::emit`] and [`super::Host::changed`]; the application queues them for its subscribers, in order with its
 //! own events.
 
-use crate::types::{EntityId, Ieee};
+use protocol::types::{EntityId, Ieee};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InterviewStatus {

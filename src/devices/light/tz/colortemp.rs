@@ -14,7 +14,7 @@ use crate::devices::light::color::{clamp_color_temp, color_temp_range, map_numbe
 use crate::devices::light::{ColorState, light_command, transition};
 use crate::devices::utils;
 use crate::devices::{Action, Fields, Payload, SetMeta, SetResult, ToZigbee, number_json};
-use crate::protocol::zcl::specific::lighting_color_ctrl;
+use protocol::zcl::specific::lighting_color_ctrl;
 
 /// `tz.light_colortemp.convertSet`
 pub(super) fn colortemp_set(key: &str, value: &Json, set: &SetMeta) -> Result<SetResult> {

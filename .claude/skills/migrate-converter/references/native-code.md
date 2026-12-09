@@ -15,11 +15,11 @@ the existing structure: the code base is layered, and each kind of code has one 
 | Rhai binding of a vendor extend | `src/devices/script/modules/<brand>.rs` | `sonoff::` module |
 | Rhai binding of a generic extend | the matching `register_*` function in `src/devices/script/extend_fns/<topic>.rs` (`basic`, `attributes`, `metering`, `light`, `thermostat`, `quirks`; shared argument parsing in `args.rs` and `script/convert.rs`: `endpoint_names`, `flag`, `strings`, `opt_int` for an optional integer that must be valid when given), called from `extend_fns/mod.rs` | `attributes::register_attributes` |
 | A new kind of device request (`Action` variant) | `src/devices/action/mod.rs` + a handler in `src/core/execute/` (section 5) | `Action::Timer` |
-| ZCL wire format (data types, frames, cluster table) | `src/protocol/zcl/` | |
+| ZCL wire format (data types, frames, cluster table) | `crates/protocol/src/zcl/` | |
 | Tests of a device | `src/devices/tests/<brand>.rs` or `tests/<brand>/<area>.rs` (section 8) | `tests/sonoff/power.rs`, `tests/tuya/lights.rs` |
 
 Dependencies only point down: `protocol` ← `devices` ← `core`. Nothing in `core/`,
-`protocol/` or a generic module may call into `vendors/`. If generic code needs a vendor
+`crates/protocol` or a generic module may call into `vendors/`. If generic code needs a vendor
 helper, the helper isn't vendor specific: move it down (e.g. the firmware version comparison is
 `DeviceRecord::firmware_supports`, not a SONOFF function).
 
@@ -58,7 +58,7 @@ These already exist:
 | `setupConfigureForReporting` / `ForReading` / `ForBinding`, `setupAttributes` | `extends::{configure_for_reporting, configure_for_reading, configure_for_binding}` (with `endpointNames`), `extends::{setup_attributes, setup_reporting}` inside a `ForEachEndpoint`; `EndpointSelector::named_or_cluster`. Don't build the endpoint selection by hand |
 | herdsman `utils.assertNumber` / `assertString` / `toNumber`, `Number(v); assertNumber(v)` | `devices::utils::{assert_number, assert_string, to_number, number}` |
 | Duplicate message check | `converters::msg_processed` / `meta.store.already_processed` |
-| JavaScript coercion (`Number(v)`, `String(v)`, `${v}`, `typeof`, `parseFloat`, `!!v`, `===`, `x & 0xff` / `>>> 0`) | `crate::js::{number, string, type_of, parse_float, truthy, strict_eq, to_int32, to_uint32}` |
+| JavaScript coercion (`Number(v)`, `String(v)`, `${v}`, `typeof`, `parseFloat`, `!!v`, `===`, `x & 0xff` / `>>> 0`) | `protocol::js::{number, string, type_of, parse_float, truthy, strict_eq, to_int32, to_uint32}` |
 | Payload / JSON object access (`msg.data.x`, `meta.state.x`, `result.x = ..`) | `devices::{Fields, PayloadExt}`: `get_f64` / `get_u64` / `get_str` / `get_bool` / `get_on_off`, `defined(key)` for `value.key != null`, `p.set(key, value)` |
 | `"ON"` / `"OFF"` (`value.toLowerCase() === 'on'`, `state ? 'ON' : 'OFF'`) | `types::OnOff` (`s.parse()`, `OnOff::from(bool)`, `.into()` for JSON) |
 | `"OPEN"` / `"CLOSE"` (`closed ? 'CLOSE' : 'OPEN'`) | `types::OpenClose` (`OpenClose::closed(bool)`, `.into()` for JSON) |

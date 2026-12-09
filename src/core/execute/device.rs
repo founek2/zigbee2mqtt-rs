@@ -7,7 +7,7 @@ use crate::core::{Changed, Zigbee};
 use crate::database::Change;
 use crate::devices::Definition;
 use crate::devices::{ClusterSide, DeviceField};
-use crate::types::Ieee;
+use protocol::types::Ieee;
 
 impl Zigbee {
     /// [`crate::devices::Action::SetDeviceField`]: only when the field currently equals

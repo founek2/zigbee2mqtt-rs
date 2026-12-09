@@ -9,7 +9,7 @@ use serde_json::Value as Json;
 use super::Target;
 use crate::core::Zigbee;
 use crate::devices::{Action, Definition, EndpointSelector};
-use crate::types::Ieee;
+use protocol::types::Ieee;
 
 impl Zigbee {
     /// Executes `actions` in order, stopping at the first failure.
@@ -197,9 +197,7 @@ fn status_handler<'a>(
     e: &anyhow::Error,
     on_status: &'a [(u8, Vec<Action>)],
 ) -> Option<&'a [Action]> {
-    let status = e
-        .downcast_ref::<crate::protocol::zcl::ZclStatusError>()?
-        .status;
+    let status = e.downcast_ref::<protocol::zcl::ZclStatusError>()?.status;
     on_status
         .iter()
         .find(|(code, _)| *code == status)
@@ -234,7 +232,7 @@ mod tests {
 
     #[test]
     fn on_status_handlers_match_the_zcl_status_only() {
-        use crate::protocol::zcl::ZclStatusError;
+        use protocol::zcl::ZclStatusError;
         let on_status = vec![(0x87, vec![Action::Fail("retry".into())]), (0x86, vec![])];
         let status = |s: u8| {
             anyhow::Error::new(ZclStatusError {
@@ -278,7 +276,7 @@ mod tests {
         use crate::app::{App, test_support};
         use crate::app::{AppEvent, Event};
         use crate::devices::{Action, BrightnessMove};
-        use crate::types::Ieee;
+        use protocol::types::Ieee;
 
         pub(super) const IEEE: Ieee = Ieee(0x0015_8d00_0123_4567);
 

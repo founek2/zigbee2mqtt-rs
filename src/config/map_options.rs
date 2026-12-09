@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use zigbee2mqtt_rs_derive::{EnvOverride, RequiresRestart};
 
-use crate::types::DeviceType;
+use protocol::types::DeviceType;
 
 #[derive(
     Debug, Clone, Default, PartialEq, Deserialize, Serialize, EnvOverride, RequiresRestart,

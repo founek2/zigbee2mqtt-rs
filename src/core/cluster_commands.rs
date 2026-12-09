@@ -5,7 +5,7 @@ use serde_json::json;
 
 use super::incoming::IAS_ZONE;
 use crate::devices::{Payload, PayloadExt};
-use crate::protocol::zcl;
+use protocol::zcl;
 
 const TUYA: u16 = 0xef00;
 

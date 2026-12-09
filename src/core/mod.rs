@@ -55,8 +55,8 @@ use crate::adapter::{Adapter, COORDINATOR_ENDPOINT, NetworkInfo};
 use crate::database::{Change, Database, DeviceRecord, GroupMember, InterviewState};
 use crate::devices::{Definition, Registry};
 use crate::tasks::Tasks;
-use crate::types::{DeviceType, EntityId, Ieee};
 use crate::util::FileWrite;
+use protocol::types::{DeviceType, EntityId, Ieee};
 
 struct Inner {
     db: Database,
@@ -311,7 +311,7 @@ mod tests {
 
     use crate::app::test_support;
     use crate::devices::{Action, Payload};
-    use crate::types::{EntityId, Ieee};
+    use protocol::types::{EntityId, Ieee};
 
     /// The core sits below the application: none of its code (tests aside) names the
     /// application, its settings or the layers above.

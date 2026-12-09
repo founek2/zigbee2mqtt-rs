@@ -114,7 +114,7 @@ fn ias_zone_alarm_zone_status_reporting() {
 
 /// `startWarning` as herdsman encodes it.
 fn start_warning(info: u8, duration: u16, duty_cycle: u8, strobe_level: u8) -> Action {
-    converters::cluster_command(crate::protocol::zcl::specific::ss_ias_wd::StartWarning {
+    converters::cluster_command(protocol::zcl::specific::ss_ias_wd::StartWarning {
         startwarninginfo: info,
         warningduration: duration,
         strobedutycycle: duty_cycle,

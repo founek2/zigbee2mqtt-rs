@@ -11,7 +11,7 @@ use crate::devices::extends::{ReportingConfig, expose_endpoints, setup_reporting
 use crate::devices::{
     Action, ClusterSide, DeviceField, Extend, Fields, Payload, SetResult, ToZigbee, ZclAction,
 };
-use crate::protocol::zcl::specific::{gen_identify, gen_poll_ctrl};
+use protocol::zcl::specific::{gen_identify, gen_poll_ctrl};
 
 /// `m.onOff()`
 pub fn on_off(

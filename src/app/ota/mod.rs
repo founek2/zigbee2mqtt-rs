@@ -41,8 +41,8 @@ use super::{Events, Extension, ExtensionCx};
 use crate::core::OtaFrame;
 use crate::database::DeviceRecord;
 use crate::devices::{Fields, OtaExtraMetas, Payload, PayloadExt};
-use crate::protocol::ota::{CLUSTER, cmd, status};
-use crate::types::Ieee;
+use protocol::ota::{CLUSTER, cmd, status};
+use protocol::types::Ieee;
 
 /// Transfer parameters (`OtaDataSettings`).
 #[derive(Debug, Clone, Copy)]

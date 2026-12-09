@@ -18,8 +18,8 @@ use crate::devices::{
     Action, Extend, Fields, MessageType, Payload, PayloadExt, SetResult, ToZigbee, ZclAction,
     number_json, precision_round,
 };
-use crate::js;
-use crate::protocol::zcl::dt;
+use protocol::js;
+use protocol::zcl::dt;
 
 const CLUSTER: &str = "customSonoffSnzb02dr2";
 /// `temperatureSensorSelect`: the overall remote source status

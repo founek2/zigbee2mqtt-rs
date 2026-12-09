@@ -4,8 +4,8 @@
 use serde_json::{Value as Json, json};
 
 use super::*;
-use crate::protocol::zcl::specific::ThermoTransition;
-use crate::protocol::zcl::specific::hvac_thermostat::{
+use protocol::zcl::specific::ThermoTransition;
+use protocol::zcl::specific::hvac_thermostat::{
     ClearWeeklySchedule, GetRelayStatusLog, GetWeeklySchedule, SetWeeklySchedule,
     SetpointRaiseLower,
 };
@@ -42,7 +42,7 @@ fn write(cluster: &str, attribute: &str, value: Json) -> Action {
     ))
 }
 
-fn command<C: crate::protocol::zcl::specific::ClusterCommand>(c: C) -> Action {
+fn command<C: protocol::zcl::specific::ClusterCommand>(c: C) -> Action {
     Action::Zcl(ZclAction::cluster_command(&c))
 }
 

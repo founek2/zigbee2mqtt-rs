@@ -16,7 +16,7 @@ use crate::adapter::test_support::{temp_dir, wait_for};
 use crate::app::App;
 use crate::app::ota::{Ota, OtaHandle};
 use crate::app::test_support::{interviewed, on_adapter};
-use crate::types::Ieee;
+use protocol::types::Ieee;
 
 const DEVICE: u64 = 0x0012_4b00_aaaa_0001;
 const IEEE: Ieee = Ieee(0x0012_4b00_aaaa_0001);

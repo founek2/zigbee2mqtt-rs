@@ -10,11 +10,11 @@ use crate::devices::exposes::{Expose, access};
 use crate::devices::{
     Action, Extend, Payload, REPORT, SetResult, ToZigbee, ZclAction, number_json,
 };
-use crate::protocol::zcl::dt;
+use protocol::zcl::dt;
 
 use crate::devices::vendors::sonoff::CLUSTER;
 use crate::devices::vendors::sonoff::helpers::{read, state};
-use crate::js;
+use protocol::js;
 
 /// Attribute 0x7003 (`limitsOfThresholdValue`), unnamed in `addCustomClusterEwelink()`.
 const LIMITS_OF_THRESHOLD: &str = "28675";

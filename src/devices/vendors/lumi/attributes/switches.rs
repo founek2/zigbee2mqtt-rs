@@ -6,8 +6,8 @@ use serde_json::{Value as Json, json};
 use super::{Cx, names, one};
 use crate::devices::utils::{assert_number, get_from_lookup};
 use crate::devices::{Payload, PayloadExt, number_json, precision_round};
-use crate::js;
-use crate::types::OnOff;
+use protocol::js;
+use protocol::types::OnOff;
 
 pub(super) fn switch_keys(cx: &Cx, k: u32, v: &Json, p: &mut Payload) -> Result<()> {
     let flag = |p: &mut Payload, key: &str| {

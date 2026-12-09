@@ -6,7 +6,7 @@ use super::{
     ACCESS_STATE, Config, access, drop_undefined, endpoint_name_or_null, feature, kind, name,
     object_id_on, opt, property, property_without_endpoint, state_value_template, values,
 };
-use crate::js;
+use protocol::js;
 
 const COVER_OPENING_LOOKUP: [&str; 5] = ["opening", "open", "forward", "up", "rising"];
 

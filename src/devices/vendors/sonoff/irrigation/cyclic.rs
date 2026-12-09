@@ -10,8 +10,8 @@ use serde_json::{Value as Json, json};
 use crate::devices::converters::fz;
 use crate::devices::exposes::{Expose, access};
 use crate::devices::{Action, Extend, Payload, REPORT, SetResult, ToZigbee, ZclAction};
-use crate::js;
-use crate::protocol::zcl::dt;
+use protocol::js;
+use protocol::zcl::dt;
 
 use super::super::CLUSTER;
 

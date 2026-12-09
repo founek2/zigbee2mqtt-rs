@@ -19,9 +19,9 @@ use crate::devices::{
     Action, DeviceField, Extend, Fields, FromZigbee, MessageType, Meta, Payload, PayloadExt,
     RespondImpl, Responder, ZclMessage, number_json,
 };
-use crate::js::math_round;
 use crate::util::now_ms;
 use calc::Ws90Meta;
+use protocol::js::math_round;
 
 const TYPES: [MessageType; 2] = [MessageType::AttributeReport, MessageType::ReadResponse];
 const STORE: &str = "shelly_ws90";
@@ -121,7 +121,7 @@ fn rain(msg: &ZclMessage, meta: &Meta) -> Payload {
         16_777_215.0,
     ));
     if let Some(status) = msg.data.get("rainStatus") {
-        update.set("rain_status", json!(crate::js::truthy(status)));
+        update.set("rain_status", json!(protocol::js::truthy(status)));
     }
     let precipitation = update.get_f64("precipitation");
     let rate = with_meta(meta, |m, _| m.rain_rate(precipitation, now_ms())).unwrap_or(0.0);

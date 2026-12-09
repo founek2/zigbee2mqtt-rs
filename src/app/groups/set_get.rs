@@ -11,7 +11,7 @@ use crate::devices::{
     ConvertError, ConvertTarget, Definition, Fields, GroupMemberMeta, GroupMeta, Meta, Payload,
     Registry,
 };
-use crate::types::OnOff;
+use protocol::types::OnOff;
 
 /// A member device of a group with its definition.
 type Member = (Arc<DeviceRecord>, Arc<Definition>);

@@ -131,7 +131,7 @@ fn step(kind: &str, msg: &ZclMessage, meta: &Meta) -> Payload {
 }
 
 fn color_loop_set(msg: &ZclMessage, meta: &Meta) -> Option<Payload> {
-    let flags = num(&msg.data, "updateflags").map_or(0, crate::js::to_uint32);
+    let flags = num(&msg.data, "updateflags").map_or(0, protocol::js::to_uint32);
     let mut p = action_with(msg, meta, "color_loop_set", &[]);
     p.set(
         "action_update_flags",

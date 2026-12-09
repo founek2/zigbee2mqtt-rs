@@ -22,7 +22,7 @@ pub use wifi::wifi_setup;
 use serde_json::{Value as Json, json};
 
 use crate::devices::{Action, CustomCluster, Extend, ZclAction};
-use crate::protocol::zcl::dt;
+use protocol::zcl::dt;
 
 /// `ZSpec.CUSTOM_SHELLY_PROFILE_ID`
 pub const PROFILE: u16 = 0xc001;

@@ -4,7 +4,7 @@ use serde_json::{Value as Json, json};
 
 use super::*;
 use crate::core::{RawDestination, RawZcl};
-use crate::protocol::zcl;
+use protocol::zcl;
 
 fn raw(nwk: u16, cluster_specific: bool, cluster: &str, command: Json, payload: Json) -> RawZcl {
     RawZcl {

@@ -204,7 +204,7 @@ fn light_commands_carry_their_parameters() {
 /// commands without `optionsMask` / `optionsOverride`.
 #[test]
 fn omit_optional_level_and_color_params() {
-    use crate::protocol::zcl::specific::gen_level_ctrl::MoveToLevelWithOnOff;
+    use protocol::zcl::specific::gen_level_ctrl::MoveToLevelWithOnOff;
     let reg = registry();
     let def = reg
         .find(Some("NLG-CCT light"), None)

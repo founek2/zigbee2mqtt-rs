@@ -11,9 +11,9 @@ use super::{CoreResult, Zigbee};
 use crate::adapter::HA_PROFILE;
 use crate::database::{BindRecord, BindTarget, Change, DeviceRecord, ReportingRecord};
 use crate::devices::{Action, Definition, Restore, ZclAction};
-use crate::protocol::zcl::{self, cmd};
-use crate::protocol::zdo;
-use crate::types::Ieee;
+use protocol::types::Ieee;
+use protocol::zcl::{self, cmd};
+use protocol::zdo;
 
 impl Zigbee {
     /// Cluster id of a cluster name (or number) of a device, its custom clusters included.

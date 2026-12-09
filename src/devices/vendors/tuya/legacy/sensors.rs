@@ -11,8 +11,8 @@ use super::{dp_of, dp_values, first_dp_value};
 use crate::devices::converters::fz;
 use crate::devices::number::number_json;
 use crate::devices::{FromZigbee, Meta, Payload, PayloadExt, ZclMessage, command_types};
-use crate::js;
-use crate::types::OnOff;
+use protocol::js;
+use protocol::types::OnOff;
 
 /// `dataPoints.state`
 const STATE: u8 = 1;

@@ -5,7 +5,7 @@
 use anyhow::Context;
 
 use super::{App, RemoveDevice};
-use crate::types::Ieee;
+use protocol::types::Ieee;
 
 impl App {
     /// zigbee2mqtt `Zigbee.start`: with a passlist, every device not on it is removed from the

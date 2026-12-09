@@ -19,8 +19,8 @@ use crate::devices::{
     Action, DeviceCondition, Fields, Meta, Payload, PayloadExt, SetMeta, SetResult, ToZigbee,
     number_json,
 };
-use crate::protocol::zcl::specific::gen_level_ctrl;
-use crate::types::OnOff;
+use protocol::types::OnOff;
+use protocol::zcl::specific::gen_level_ctrl;
 
 /// `tz.light_onoff_brightness.convertSet`
 pub(crate) fn onoff_brightness_set(lm: LightMeta, set: &SetMeta) -> Result<SetResult> {

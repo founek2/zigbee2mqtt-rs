@@ -13,7 +13,7 @@ use crate::devices::{
     Action, Extend, MessageType, NativeSet, Payload, PayloadExt, REPORT, SetMeta, SetResult,
     ToZigbee, ZclAction, number_json,
 };
-use crate::js;
+use protocol::js;
 
 use super::super::CLUSTER;
 use super::super::helpers::{parse_raw_command, state};

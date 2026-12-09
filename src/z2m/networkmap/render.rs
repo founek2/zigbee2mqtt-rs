@@ -6,7 +6,7 @@ use std::fmt::Write;
 
 use super::{Link, Node, relative};
 use crate::config::GraphvizColors;
-use crate::types::{DeviceType, Ieee};
+use protocol::types::{DeviceType, Ieee};
 
 /// zigbee2mqtt `utils.toNetworkAddressHex`: `0x` and at least four lowercase digits.
 fn nwk_hex(nwk: u16) -> String {

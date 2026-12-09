@@ -16,7 +16,7 @@ use crate::config::GroupSettings;
 use crate::core::{Changed, CoreResult};
 use crate::database::GroupMember;
 use crate::devices::{Payload, PayloadExt};
-use crate::types::EntityId;
+use protocol::types::EntityId;
 
 /// A group as listed in `bridge/groups`.
 #[derive(Debug, Clone)]

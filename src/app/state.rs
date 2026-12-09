@@ -19,8 +19,8 @@ use anyhow::Result;
 use serde_json::{Map, Value as Json, json};
 
 use crate::devices::{DeviceStore, Fields, Payload};
-use crate::types::{EntityId, Ieee};
 use crate::util::FileWrite;
+use protocol::types::{EntityId, Ieee};
 
 /// Property values per device or group.
 type Values = HashMap<EntityId, Payload>;
@@ -292,7 +292,7 @@ fn is_cache_ignored(key: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::types::Ieee;
+    use protocol::types::Ieee;
 
     const DEVICE: EntityId = EntityId::Device(Ieee(0x0012_4b00_0000_0001));
 

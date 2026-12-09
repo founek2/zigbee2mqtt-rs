@@ -16,7 +16,7 @@ use crate::devices::{
     Action, Fields, Meta, NativeGet, NativeSet, Payload, PayloadExt, SetMeta, SetResult, ToZigbee,
     number_json,
 };
-use crate::types::OnOff;
+use protocol::types::OnOff;
 
 /// Keys sent atomically with `hue_native_control`
 pub const NATIVE_KEYS: [&str; 7] = [
@@ -145,7 +145,7 @@ fn color_mirek(message: &Payload, set: &SetMeta) -> Option<f64> {
     let value = match message.defined("color_temp_percent") {
         Some(p) => {
             let t = map_number_range(
-                crate::js::number(p),
+                protocol::js::number(p),
                 0.0,
                 100.0,
                 min.unwrap_or(154.0),
@@ -159,7 +159,7 @@ fn color_mirek(message: &Payload, set: &SetMeta) -> Option<f64> {
     match value.as_str().and_then(preset) {
         // a preset without a known range is undefined
         Some(p) => p,
-        None => Some(crate::js::number(value)),
+        None => Some(protocol::js::number(value)),
     }
 }
 
@@ -179,9 +179,9 @@ fn native_data(message: &Payload, set: &SetMeta) -> Result<(Philips2Data, Payloa
         }
     }
     if let Some(b) = message.defined("brightness") {
-        d.brightness = Some(clamp(crate::js::number(b), 1.0, 254.0));
+        d.brightness = Some(clamp(protocol::js::number(b), 1.0, 254.0));
     } else if let Some(p) = message.defined("brightness_percent") {
-        let b = map_number_range(crate::js::number(p), 0.0, 100.0, 0.0, 255.0, 0);
+        let b = map_number_range(protocol::js::number(p), 0.0, 100.0, 0.0, 255.0, 0);
         d.brightness = Some(clamp(b, 1.0, 254.0));
     }
     if let Some(b) = d.brightness {
@@ -200,9 +200,9 @@ fn native_data(message: &Payload, set: &SetMeta) -> Result<(Philips2Data, Payloa
             state.set("color_temp", number_json(m));
         }
     }
-    let fade = |t: f64| crate::js::math_round(t * 10.0);
+    let fade = |t: f64| protocol::js::math_round(t * 10.0);
     if let Some(t) = message.defined("transition") {
-        d.fade_speed = Some(fade(crate::js::number(t)));
+        d.fade_speed = Some(fade(protocol::js::number(t)));
     } else if let Some(t) = set
         .meta
         .options
@@ -212,18 +212,18 @@ fn native_data(message: &Payload, set: &SetMeta) -> Result<(Philips2Data, Payloa
         d.fade_speed = Some(fade(to_number(t, Some("transition"))?));
     }
     if let Some(s) = message.defined("effect_speed") {
-        d.effect_speed = Some(clamp(crate::js::number(s), 0.0, 1.0));
+        d.effect_speed = Some(clamp(protocol::js::number(s), 0.0, 1.0));
     }
     if let Some(s) = message.defined("gradient_scale") {
         let offset = d.gradient_params.map_or(0.0, |p| p.1);
-        d.gradient_params = Some((crate::js::number(s), offset));
+        d.gradient_params = Some((protocol::js::number(s), offset));
     }
     if let Some(o) = message.defined("gradient_offset") {
         let scale = d.gradient_params.map_or(1.0, |p| p.0);
-        d.gradient_params = Some((scale, crate::js::number(o)));
+        d.gradient_params = Some((scale, protocol::js::number(o)));
     }
     if let Some(style) = message.defined("gradient_style")
-        && codec::gradient_style(&crate::js::string(style)).is_some()
+        && codec::gradient_style(&protocol::js::string(style)).is_some()
     {
         state.set("gradient_style", style.clone());
     }

@@ -10,7 +10,7 @@ use crate::devices::converters::{fz, read, write};
 use crate::devices::{
     Action, FromZigbee, Payload, PayloadExt, REPORT, SetResult, ToZigbee, number_json,
 };
-use crate::js;
+use protocol::js;
 
 /// `fz.level_config`
 pub fn fz_level_config() -> FromZigbee {

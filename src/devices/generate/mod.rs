@@ -9,7 +9,7 @@
 use serde_json::{Value as Json, json};
 
 use crate::database::DeviceRecord;
-use crate::protocol::zcl::cluster_name;
+use protocol::zcl::cluster_name;
 
 /// `Zcl.ManufacturerCode.SIGNIFY_NETHERLANDS_B_V`
 const SIGNIFY: u16 = 0x100b;

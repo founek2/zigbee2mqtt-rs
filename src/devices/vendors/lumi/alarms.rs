@@ -13,7 +13,7 @@ use crate::devices::{
     Action, FromZigbee, MessageType, Payload, PayloadExt, SetResult, ToZigbee, ZclAction,
     command_types,
 };
-use crate::js;
+use protocol::js;
 
 const REPORT_TYPES: [MessageType; 2] = [MessageType::AttributeReport, MessageType::ReadResponse];
 

@@ -3,11 +3,11 @@
 use serde_json::{Map, Value as Json, json};
 
 use super::{Discovery, Entity};
-use crate::types::Ieee;
+use protocol::types::Ieee;
 
 use super::mqtt::parse_discovery_topic;
 use crate::devices::PayloadExt;
-use crate::js;
+use protocol::js;
 
 impl Discovery {
     /// `onPublishEntityState`

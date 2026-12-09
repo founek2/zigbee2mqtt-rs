@@ -6,7 +6,7 @@ use super::{
     Config, Context, drop_undefined, endpoint_name_or_null, feature_of, object_id_on, opt,
     property, state_value_template, values,
 };
-use crate::js;
+use protocol::js;
 
 pub(super) fn fan(
     expose: &Json,

@@ -3,7 +3,7 @@
 use anyhow::{Result, bail};
 use serde_json::Value as Json;
 
-use crate::js;
+use protocol::js;
 
 /// `String(v ?? "").slice(0, n)`: the first `n` UTF-16 code units (all without a limit).
 fn utf16_prefix(v: &Json, n: Option<usize>) -> String {

@@ -15,9 +15,9 @@ use crate::devices::{
     Action, ConvertTarget, Fields, GroupMeta, Payload, SceneChange, SceneState, SetMeta, SetResult,
     ToZigbee, ZclAction, ZclCommand,
 };
-use crate::protocol::zcl::specific::WithResponse;
-use crate::protocol::zcl::specific::gen_scenes::{Recall, Remove, RemoveAll, Store};
-use crate::types::Ieee;
+use protocol::types::Ieee;
+use protocol::zcl::specific::WithResponse;
+use protocol::zcl::specific::gen_scenes::{Recall, Remove, RemoveAll, Store};
 
 /// `Zcl.Status.SUCCESS`
 const SUCCESS: u8 = 0x00;

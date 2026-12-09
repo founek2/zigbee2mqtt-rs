@@ -9,8 +9,8 @@ use serde::Serialize;
 
 use super::Bridge;
 use crate::sysinfo;
-use crate::types::Ieee;
 use crate::util::now_ms;
+use protocol::types::Ieee;
 
 /// Message / leave counters per device, since the start or the last reset (zigbee2mqtt's
 /// `eventBus.stats.devices`).

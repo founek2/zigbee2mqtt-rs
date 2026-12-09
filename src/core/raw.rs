@@ -7,7 +7,7 @@ use serde_json::Value as Json;
 
 use super::request::{ZclReply, ZclRequest};
 use super::{CoreResult, Zigbee};
-use crate::protocol::zcl;
+use protocol::zcl;
 
 /// Where a raw frame goes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -13,8 +13,8 @@ use super::incoming::IAS_ZONE_ID;
 use super::request::ZclRequest;
 use crate::adapter::HA_PROFILE;
 use crate::devices::{Fields, ZclAction};
-use crate::protocol::zcl::specific::ss_ias_zone;
-use crate::types::Ieee;
+use protocol::types::Ieee;
+use protocol::zcl::specific::ss_ias_zone;
 
 /// ssIasZone `enrollRsp` (success, zone ID [`IAS_ZONE_ID`]), not waiting for an answer.
 pub(super) fn enroll_response(nwk: u16, endpoint: u8) -> ZclRequest {

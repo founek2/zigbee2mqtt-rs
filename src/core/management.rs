@@ -8,9 +8,9 @@ use anyhow::{Context, Result};
 
 use super::{Changed, CoreResult, Zigbee};
 use crate::adapter::JoinScope;
-use crate::protocol::{install_code, zdo};
-use crate::types::Ieee;
 use crate::util::now_ms;
+use protocol::types::Ieee;
+use protocol::{install_code, zdo};
 
 impl Zigbee {
     /// zigbee-herdsman `Controller.stop`: joining is closed and the coordinator backed up

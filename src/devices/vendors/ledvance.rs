@@ -9,7 +9,7 @@ use crate::devices::utils::assert_number;
 use crate::devices::{
     Action, CustomCluster, Extend, Payload, SetResult, ToZigbee, ZclAction, number_json,
 };
-use crate::protocol::zcl::dt;
+use protocol::zcl::dt;
 
 /// `Zcl.ManufacturerCode.OSRAM_SYLVANIA`
 const OSRAM: u16 = 0x110c;
@@ -22,7 +22,7 @@ fn fixed1(v: f64) -> f64 {
 fn ledvance_set(key: &str, value: &Json) -> Result<Vec<Action>> {
     Ok(match key {
         "osram_set_transition" | "set_transition" => {
-            if !crate::js::truthy(value) {
+            if !protocol::js::truthy(value) {
                 return Ok(vec![]);
             }
             let v = assert_number(value, Some(key))?;

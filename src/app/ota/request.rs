@@ -14,9 +14,9 @@ use super::{
 use crate::core::OtaFrame;
 use crate::database::Change;
 use crate::devices::{Action, ZclAction};
-use crate::protocol::ota::{cmd, status};
-use crate::types::Ieee;
 use crate::util::{FileWrite, now_ms};
+use protocol::ota::{cmd, status};
+use protocol::types::Ieee;
 
 fn merge(a: &mut Json, b: Json) {
     if let (Json::Object(a), Json::Object(b)) = (a, b) {

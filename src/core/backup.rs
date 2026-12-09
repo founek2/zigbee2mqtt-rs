@@ -4,7 +4,7 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 
 use super::{CoreResult, Zigbee};
-use crate::types::{DeviceType, Ieee};
+use protocol::types::{DeviceType, Ieee};
 
 impl Zigbee {
     /// `coordinator_backup.json` in the data directory.

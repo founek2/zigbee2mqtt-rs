@@ -4,8 +4,8 @@
 use anyhow::{Result, anyhow, ensure};
 use sha2::{Digest, Sha512};
 
-use crate::protocol::ota::{cmd, status};
-use crate::protocol::zcl::Reader;
+use protocol::ota::{cmd, status};
+use protocol::zcl::Reader;
 
 /// `UPGRADE_FILE_IDENTIFIER` (uint32 LE 0x0BEEF11E)
 const FILE_IDENTIFIER: [u8; 4] = [0x1e, 0xf1, 0xee, 0x0b];

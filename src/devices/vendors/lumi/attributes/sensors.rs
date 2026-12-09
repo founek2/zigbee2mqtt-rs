@@ -6,7 +6,7 @@ use serde_json::{Value as Json, json};
 use super::{Cx, key_247, names, on_off, one, sensitivity};
 use crate::devices::utils::{assert_number, get_from_lookup};
 use crate::devices::{Fields, Payload, PayloadExt, number_json, precision_round};
-use crate::js;
+use protocol::js;
 
 pub(super) fn key_100(cx: &Cx, v: &Json, p: &mut Payload) -> Result<()> {
     let mut set = |k: &str, value: Json| {

@@ -6,7 +6,7 @@ use crate::devices::exposes::climate::LOCAL_TEMPERATURE;
 use crate::devices::exposes::{Expose, access};
 use crate::devices::extends::ReportingConfig;
 use crate::devices::{ClusterSide, Extend, ToZigbee};
-use crate::protocol::zcl;
+use protocol::zcl;
 
 const CLUSTER: &str = "hvacThermostat";
 /// `repConfigChange0` / `repConfigChange10`

@@ -9,7 +9,7 @@ use super::helpers::lumi_write;
 use crate::devices::converters::fz;
 use crate::devices::utils::get_from_lookup;
 use crate::devices::{Fields, FromZigbee, Payload, PayloadExt, REPORT, SetResult, ToZigbee};
-use crate::js;
+use protocol::js;
 
 /// `(state key, attribute, lookup)`; `None` lookups are written / published as they are.
 type Setting = (&'static str, u16, Option<&'static [(&'static str, i64)]>);

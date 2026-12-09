@@ -84,7 +84,7 @@ and the others to `devices/<vendor>/`, naming the source file in the header.
 * `EXTEND_ARGS` in `emit.py` maps the modern extends with a native equivalent argument by
   argument; an argument it doesn't know skips the definition (`m.numeric fzConvert`).
 * `REPORTING` is generated from herdsman's `lib/reporting.js` for the attributes our cluster table
-  (`src/protocol/zcl/clusters.rs`) knows.
+  (`crates/protocol/src/zcl/clusters.rs`) knows.
 
 ### A batch over everything: `batch.py`
 

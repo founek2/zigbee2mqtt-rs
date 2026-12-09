@@ -9,8 +9,8 @@ use crate::devices::exposes::{Expose, access};
 use crate::devices::number::number_json;
 use crate::devices::utils::{assert_string, not_a_number};
 use crate::devices::{Action, Extend, NativeSet, Payload, REPORT, SetResult, ToZigbee, ZclAction};
-use crate::js;
-use crate::protocol::zcl::dt;
+use protocol::js;
+use protocol::zcl::dt;
 
 /// `sunricherManufacturerCode`
 pub const MANUFACTURER_CODE: u16 = 0x1224;

@@ -304,7 +304,7 @@ fn request(value: &Json) -> Option<(u8, i64, u32, u32)> {
     else {
         let t = value
             .get("type")
-            .map_or_else(|| "undefined".into(), crate::js::string);
+            .map_or_else(|| "undefined".into(), protocol::js::string);
         tracing::error!("read_swvzf_records invalid type: {t}");
         return None;
     };

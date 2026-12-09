@@ -14,7 +14,7 @@ use crate::devices::{
     Action, Fields, FromZigbee, Payload, PayloadExt, REPORT, SetMeta, SetResult, ToZigbee,
     ZclAction, number_json,
 };
-use crate::protocol::zcl::dt;
+use protocol::zcl::dt;
 
 const BRIGHTNESS: &str = "61440";
 const MIN_BRIGHTNESS: &str = "64515";

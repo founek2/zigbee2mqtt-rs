@@ -9,7 +9,7 @@ use crate::devices::utils::assert_number;
 use crate::devices::{
     Action, DeviceField, Extend, REPORT, RespondImpl, Responder, Restore, number_json,
 };
-use crate::js;
+use protocol::js;
 
 use super::attributes::struct_247;
 

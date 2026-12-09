@@ -11,9 +11,9 @@ use crate::devices::converters::cluster_command;
 use crate::devices::number::number_json;
 use crate::devices::utils::{assert_object, get_key};
 use crate::devices::{Fields, Payload, SetResult, ToZigbee};
-use crate::js;
-use crate::js::buffer::{self, Endian, IntFormat};
-use crate::protocol::zcl::specific::hvac_thermostat::{
+use protocol::js;
+use protocol::js::buffer::{self, Endian, IntFormat};
+use protocol::zcl::specific::hvac_thermostat::{
     ClearWeeklySchedule, GetRelayStatusLog, SetpointRaiseLower,
 };
 

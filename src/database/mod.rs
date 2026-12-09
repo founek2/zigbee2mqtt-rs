@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value as Json};
 
-use crate::types::{DeviceType, Ieee};
+use protocol::types::{DeviceType, Ieee};
 
 mod scenes;
 mod store;

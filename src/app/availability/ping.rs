@@ -8,7 +8,7 @@ use super::settings::ping_action;
 use crate::app::ExtensionCx;
 use crate::database::DeviceRecord;
 use crate::devices::Fields;
-use crate::types::Ieee;
+use protocol::types::Ieee;
 
 /// zigbee2mqtt `RETRIEVE_ON_RECONNECT`: keys read after a reconnect, the later ones only when on.
 const RETRIEVE_ON_RECONNECT: [(&[&str], bool); 3] = [

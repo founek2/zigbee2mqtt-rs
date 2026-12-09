@@ -188,7 +188,7 @@ impl FromEnv for bool {
 /// zigbee2mqtt `value * 1` (JavaScript `Number`: `0x1f90`, ` 12 `, `1e3`); what would be `NaN`
 /// there is an error here.
 fn number(text: &str) -> Result<f64, String> {
-    let n = crate::js::number(&Json::String(text.to_string()));
+    let n = protocol::js::number(&Json::String(text.to_string()));
     if n.is_nan() {
         return Err(format!("'{text}' is not a number"));
     }
@@ -205,7 +205,7 @@ macro_rules! integers {
     ($($t:ty),*) => {$(
         impl FromEnv for $t {
             fn from_env(text: &str) -> Result<Self, String> {
-                crate::js::number_to_string(number(text)?)
+                protocol::js::number_to_string(number(text)?)
                     .parse()
                     .map_err(|_| format!("'{text}' is not a valid {}", stringify!($t)))
             }

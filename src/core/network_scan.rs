@@ -7,8 +7,8 @@ use std::time::Duration;
 use anyhow::Result;
 
 use super::Zigbee;
-use crate::protocol::zdo::{Neighbor, Route};
-use crate::types::{DeviceType, Ieee};
+use protocol::types::{DeviceType, Ieee};
+use protocol::zdo::{Neighbor, Route};
 
 /// The tables read from one router / the coordinator.
 pub struct Scan {

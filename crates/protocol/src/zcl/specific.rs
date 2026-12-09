@@ -3,7 +3,7 @@
 //! command or parameter name is a compile error.
 //!
 //! ```ignore
-//! use crate::protocol::zcl::specific::{gen_level_ctrl, gen_on_off};
+//! use crate::zcl::specific::{gen_level_ctrl, gen_on_off};
 //! let toggle = gen_on_off::Toggle;
 //! let level = gen_level_ctrl::MoveToLevel { level: 254, transtime: 10, ..Default::default() };
 //! ```
@@ -245,7 +245,7 @@ mod tests {
     use serde_json::{Value as Json, json};
 
     use super::*;
-    use crate::protocol::zcl::{encode_command, lookup_command};
+    use crate::zcl::{encode_command, lookup_command};
 
     fn same_as_table<C: ClusterCommand + serde::Serialize>(c: C) -> Vec<u8> {
         let (cluster, name, typed, params, _) = sample(c);

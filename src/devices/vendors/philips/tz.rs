@@ -17,7 +17,7 @@ use crate::devices::{
     Action, Fields, FromZigbee, Meta, Payload, PayloadExt, REPORT, SetMeta, SetResult, ToZigbee,
     ZclAction,
 };
-use crate::types::OnOff;
+use protocol::types::OnOff;
 
 fn write(cluster: &str, id: u16, data_type: u8, value: Json, manufacturer: bool) -> Action {
     let w = ZclAction::write(cluster, vec![(id.to_string(), Some(data_type), value)]);
@@ -101,7 +101,7 @@ fn power_on_set(value: &Json, set: &SetMeta) -> Result<SetResult> {
                         }
                     }
                     (None, Some(c)) => {
-                        let c = Rgb::from_hex(&crate::js::string(c)).to_xy();
+                        let c = Rgb::from_hex(&protocol::js::string(c)).to_xy();
                         let x = map_number_range(c.0, 0.0, 1.0, 0.0, 65535.0, 0);
                         let y = map_number_range(c.1, 0.0, 1.0, 0.0, 65535.0, 0);
                         // the published state becomes the xy value (herdsman)
@@ -187,7 +187,7 @@ pub fn effect() -> ToZigbee {
             d.color_xy = Some(color_xy(c)?);
         }
         if let Some(s) = set.message.get("effect_speed") {
-            d.effect_speed = Some(clamp(crate::js::number(s), 0.0, 1.0));
+            d.effect_speed = Some(clamp(protocol::js::number(s), 0.0, 1.0));
         }
         let mut state = Payload::from_iter([("effect".into(), json!(lower))]);
         if let Some(s) = d.effect_speed {
@@ -225,14 +225,14 @@ fn gradient_set(key: &str, value: &Json, set: &SetMeta) -> Result<SetResult> {
         .or_else(|| options.get("transition"))
         .filter(|t| !t.is_null() && t.as_str() != Some(""));
     let fade = match transition {
-        Some(t) => Some(crate::js::math_round(
+        Some(t) => Some(protocol::js::math_round(
             to_number(t, Some("transition"))? * 10.0,
         )),
         None => None,
     };
     let style_value = message.get("gradient_style").filter(|s| !s.is_null());
     let style = style_value
-        .and_then(|s| codec::gradient_style(&crate::js::string(s)))
+        .and_then(|s| codec::gradient_style(&protocol::js::string(s)))
         .unwrap_or(0);
     let colors = if key == "gradient" {
         Some(value)
@@ -248,7 +248,7 @@ fn gradient_set(key: &str, value: &Json, set: &SetMeta) -> Result<SetResult> {
         .as_array()
         .ok_or_else(|| anyhow!("'gradient' must be a list of colors, got {colors}"))?
         .iter()
-        .map(crate::js::string)
+        .map(protocol::js::string)
         .collect();
     let scene = codec::encode_gradient(&colors, style, fade)?;
     let mut state = Payload::new();

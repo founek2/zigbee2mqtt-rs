@@ -11,8 +11,8 @@ use serde_json::Value as Json;
 use tokio::sync::Notify;
 
 use super::{DeviceRecord, GroupRecord};
-use crate::types::{DeviceType, Ieee};
 use crate::util::FileWrite;
+use protocol::types::{DeviceType, Ieee};
 
 /// How soon a change must reach `database.db`. zigbee-herdsman writes the file right away
 /// (`save()`) after a structural change, and `lastSeen` and the attribute cache only with its

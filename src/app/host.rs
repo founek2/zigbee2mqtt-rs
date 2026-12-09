@@ -6,8 +6,8 @@ use super::App;
 use crate::config::{DeviceSettings, LastSeen};
 use crate::core::{Changed, ConverterContext, CoreEvent, DeviceOptions, Host};
 use crate::devices::Payload;
-use crate::types::{EntityId, Ieee};
 use crate::util::now_ms;
+use protocol::types::{EntityId, Ieee};
 
 impl DeviceOptions for DeviceSettings {
     fn options(&self) -> &Payload {

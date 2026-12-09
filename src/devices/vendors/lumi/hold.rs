@@ -13,8 +13,8 @@ use crate::devices::exposes::{Expose, access};
 use crate::devices::{
     Action, Extend, MessageType, Payload, PayloadExt, RespondImpl, Responder, number_json,
 };
-use crate::types::Ieee;
 use crate::util::now_ms;
+use protocol::types::Ieee;
 
 const TYPES: [MessageType; 2] = [MessageType::AttributeReport, MessageType::ReadResponse];
 const STORE: &str = "lumi_wxkg01lm";

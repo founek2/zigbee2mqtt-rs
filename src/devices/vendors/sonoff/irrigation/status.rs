@@ -11,8 +11,8 @@ use crate::devices::exposes::{Expose, access};
 use crate::devices::{
     Action, Extend, Payload, PayloadExt, REPORT, ToZigbee, ZclAction, number_json,
 };
-use crate::js;
 use crate::util::local_utc_offset_secs;
+use protocol::js;
 
 use super::super::CLUSTER;
 use super::super::time::format_device_time;

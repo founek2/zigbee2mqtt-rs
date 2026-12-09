@@ -13,10 +13,10 @@ use crate::adapter::{AdapterEvent, COORDINATOR_ENDPOINT, HA_PROFILE};
 use crate::database::{Change, DeviceRecord, InterviewState};
 use crate::devices::MessageType;
 use crate::devices::{Action, Definition, DeviceEvent, Payload, PayloadExt, ZclMessage};
-use crate::protocol::zcl::{self, Frame, cmd};
-use crate::protocol::{ota, zdo};
-use crate::types::{DeviceType, EntityId, Ieee};
 use crate::util::now_ms;
+use protocol::types::{DeviceType, EntityId, Ieee};
+use protocol::zcl::{self, Frame, cmd};
+use protocol::{ota, zdo};
 
 pub(super) const IAS_ZONE: u16 = 0x0500;
 pub(super) const IAS_ZONE_ID: u8 = 23;

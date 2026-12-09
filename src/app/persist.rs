@@ -207,7 +207,7 @@ fn write_files(what: &str, files: &Result<Vec<FileWrite>>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::types::Ieee;
+    use protocol::types::Ieee;
 
     /// The coordinator, the device every test database holds.
     const COORDINATOR: Ieee = Ieee(0x0012_4b00_1122_3344);

@@ -14,7 +14,7 @@ use crate::devices::script::convert::{
 };
 use crate::devices::script::extend_fns::{access_value, reporting_config};
 use crate::devices::{Action, DeviceField, ZclAction, ZclCommand};
-use crate::protocol::zcl;
+use protocol::zcl;
 
 /// `zcl::command(cluster, command, payload)`: herdsman's `endpoint.command(..)`. The command is
 /// a name of herdsman's cluster table or a numeric ID; the payload is a map of the command's

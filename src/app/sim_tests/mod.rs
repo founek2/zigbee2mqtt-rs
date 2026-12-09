@@ -10,7 +10,7 @@ use zigbee_zcl::Value;
 use super::test_support::{interviewed, on_adapter};
 use crate::adapter::test_support::znp::{COORDINATOR, network, simulator, start};
 use crate::adapter::test_support::{temp_dir, wait_for};
-use crate::types::Ieee;
+use protocol::types::Ieee;
 
 mod ezsp;
 mod join;
@@ -54,7 +54,7 @@ async fn device_joins_and_is_interviewed() {
 
     let record = interviewed(&c, Ieee(PLUG)).await;
     assert_eq!(record.model_id.as_deref(), Some("SIM-PLUG1"));
-    assert_eq!(record.device_type, crate::types::DeviceType::Router);
+    assert_eq!(record.device_type, protocol::types::DeviceType::Router);
     assert_eq!(record.ep_list, vec![1]);
     assert!(sim.snapshot().joined.iter().any(|(i, _)| i.0 == PLUG));
     // the interview is followed by the configure (bind + reporting of genOnOff); with every

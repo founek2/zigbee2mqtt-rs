@@ -149,7 +149,7 @@ fn poll_control() {
     let apply = Action::Optional(Box::new(Action::ForEachEndpoint {
         endpoints: EndpointSelector::Ids(vec![1]),
         actions: vec![Action::Zcl(ZclAction::cluster_command(
-            &crate::protocol::zcl::specific::gen_poll_ctrl::SetLongPollInterval {
+            &protocol::zcl::specific::gen_poll_ctrl::SetLongPollInterval {
                 new_long_poll_interval: 1200,
             },
         ))],

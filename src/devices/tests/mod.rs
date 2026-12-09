@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use super::*;
 use crate::database::DeviceRecord;
-use crate::types::DeviceType;
+use protocol::types::DeviceType;
 
 mod aqara;
 mod covers;
@@ -52,7 +52,7 @@ pub(super) fn device(model_id: &str) -> DeviceRecord {
     DeviceRecord {
         id: 2,
         device_type: DeviceType::Router,
-        ieee_addr: crate::types::Ieee(0x00158d0001234567),
+        ieee_addr: protocol::types::Ieee(0x00158d0001234567),
         nwk_addr: 0x1234,
         model_id: Some(model_id.into()),
         ..Default::default()

@@ -8,7 +8,7 @@ use rhai::{Array, Dynamic, FuncRegistration, Module};
 
 use super::super::RhaiResult;
 use super::super::convert::{to_json, wrapped_bytes};
-use crate::js::buffer::{self, Endian, IntFormat};
+use protocol::js::buffer::{self, Endian, IntFormat};
 
 /// The integer fields with a method of their own: Node's name in snake case and the field.
 const INT_FIELDS: [(&str, IntFormat); 10] = [

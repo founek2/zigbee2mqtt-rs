@@ -5,7 +5,7 @@ use serde_json::json;
 use super::{Config, state_value_template};
 
 use crate::config::LastSeen;
-use crate::types::Ieee;
+use protocol::types::Ieee;
 
 /// `settings.LOG_LEVELS`
 const LOG_LEVELS: [&str; 4] = ["error", "warning", "info", "debug"];

@@ -55,6 +55,10 @@ impl IntFormat {
     }
 
     /// The bytes of the field.
+    #[expect(
+        clippy::len_without_is_empty,
+        reason = "a byte width, 1 to 6 (checked in `new`), never empty"
+    )]
     pub const fn len(self) -> usize {
         self.len
     }

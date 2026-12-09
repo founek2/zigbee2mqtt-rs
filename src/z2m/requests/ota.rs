@@ -80,7 +80,7 @@ fn number(p: &Json, key: &str) -> Option<u64> {
 #[cfg(test)]
 pub(super) async fn ota_test_request(
     ota: &crate::app::ota::OtaHandle,
-    ieee: crate::types::Ieee,
+    ieee: protocol::types::Ieee,
     name: &str,
     p: &Json,
 ) -> std::result::Result<Json, OtaError> {

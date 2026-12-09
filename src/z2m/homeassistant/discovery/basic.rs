@@ -8,7 +8,7 @@ use super::{
     property_without_endpoint, state_value_template, text, values,
 };
 use crate::devices::Fields;
-use crate::js;
+use protocol::js;
 
 /// `light`: one light entity with the supported color modes. `exposes` holds one expose of a
 /// device, or the light exposes of all members of a group.

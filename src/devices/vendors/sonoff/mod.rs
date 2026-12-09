@@ -35,7 +35,7 @@ use serde_json::json;
 
 use crate::database::DeviceRecord;
 use crate::devices::{Action, CustomAttribute, CustomCluster, Extend, ZclAction};
-use crate::protocol::zcl::dt;
+use protocol::zcl::dt;
 
 pub const CLUSTER: &str = "customClusterEwelink";
 

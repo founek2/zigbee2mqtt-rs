@@ -9,7 +9,7 @@ use super::image::{parse_image, validate_firmware};
 use crate::database::DeviceRecord;
 pub use crate::database::OtaSource as Source;
 use crate::devices::OtaExtraMetas;
-use crate::protocol::zcl::Reader;
+use protocol::zcl::Reader;
 
 const ZIGBEE_OTA_LATEST_URL: &str =
     "https://raw.githubusercontent.com/Koenkk/zigbee-OTA/master/index.json";

@@ -14,9 +14,9 @@ use tokio::sync::{broadcast, mpsc};
 
 use crate::bus::{Body, Bus, Inbound, Scope};
 use crate::config::FrontendSettings;
-use crate::js::stable_stringify;
 use crate::tasks::Tasks;
 use crate::z2m::Bridge;
+use protocol::js::stable_stringify;
 
 #[derive(Clone)]
 struct WsState {

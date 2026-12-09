@@ -8,7 +8,7 @@ use zigbee_sim::SimDevice;
 use crate::adapter::test_support::ezsp::{network, simulator, start};
 use crate::adapter::test_support::temp_dir;
 use crate::app::test_support::{interviewed, on_adapter};
-use crate::types::Ieee;
+use protocol::types::Ieee;
 
 /// Permit join imports the well-known transient key and allows joins (the simulator refuses
 /// the join otherwise); the plug is interviewed. Closing removes the key again.
@@ -31,7 +31,7 @@ async fn device_joins_and_is_interviewed() {
     assert!(sim.snapshot().permit_join);
     let record = interviewed(&c, Ieee(PLUG)).await;
     assert_eq!(record.model_id.as_deref(), Some("SIM-PLUG1"));
-    assert_eq!(record.device_type, crate::types::DeviceType::Router);
+    assert_eq!(record.device_type, protocol::types::DeviceType::Router);
 
     c.zigbee().permit_join(0, None).await.unwrap();
     assert!(!sim.snapshot().permit_join);
@@ -51,7 +51,7 @@ async fn device_with_install_code_joins() {
     const PLUG: u64 = 0x0012_4b00_0000_0003;
     const CODE: &str = "83FED3407A939723A5C639B26916D505C3B5";
     let dir = temp_dir("install-code");
-    let key = crate::protocol::install_code::aes128_mmo_hash(&hex::decode(CODE).unwrap());
+    let key = protocol::install_code::aes128_mmo_hash(&hex::decode(CODE).unwrap());
     let mut plug = SimDevice::plug(SimIeee(PLUG));
     plug.install_code_key = Some(zigbee_primitives::Key(key));
     let sim = simulator(vec![plug]);

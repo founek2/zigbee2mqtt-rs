@@ -16,8 +16,8 @@ use crate::devices::{
     Action, DeviceActions, DeviceStore, Extend, FromZigbee, MessageType, NativeGet, Payload,
     REPORT, SetMeta, SetResult, ToZigbee,
 };
-use crate::js;
-use crate::types::Ieee;
+use protocol::js;
+use protocol::types::Ieee;
 
 use super::{Panel, command, parse_raw_command, read, write};
 

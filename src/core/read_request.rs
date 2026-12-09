@@ -10,7 +10,7 @@ use super::Zigbee;
 use super::time_service::time_attributes;
 use crate::adapter::{COORDINATOR_ENDPOINT, HA_PROFILE};
 use crate::devices::TimeResponse;
-use crate::protocol::zcl::{self, Frame, cmd, dt};
+use protocol::zcl::{self, Frame, cmd, dt};
 
 const GEN_BASIC: u16 = 0x0000;
 const GEN_TIME: u16 = 0x000a;

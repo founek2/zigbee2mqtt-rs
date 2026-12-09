@@ -10,7 +10,7 @@ use crate::devices::exposes::{Expose, presets};
 use crate::devices::{
     Extend, Fields, FromZigbee, MessageType, Payload, REPORT, RespondImpl, Responder, command_types,
 };
-use crate::js;
+use protocol::js;
 
 /// Where a converter reads the zone status from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

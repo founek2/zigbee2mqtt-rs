@@ -12,9 +12,9 @@ use tokio::sync::oneshot;
 
 use super::{CoreResult, Zigbee};
 use crate::adapter::{COORDINATOR_ENDPOINT, HA_PROFILE};
-use crate::protocol::zcl::specific::ClusterCommand;
-use crate::protocol::zcl::{self, Frame, cmd};
-use crate::protocol::zdo;
+use protocol::zcl::specific::ClusterCommand;
+use protocol::zcl::{self, Frame, cmd};
+use protocol::zdo;
 
 const RESPONSE_TIMEOUT: Duration = Duration::from_secs(10);
 

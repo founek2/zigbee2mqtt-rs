@@ -12,10 +12,10 @@ use crate::devices::{
     Action, Fields, FromZigbee, Payload, PayloadExt, REPORT, SetMeta, SetResult, ToZigbee,
     ZclAction,
 };
-use crate::js;
-use crate::protocol::zcl::dt;
-use crate::protocol::zcl::specific::gen_on_off;
-use crate::types::OnOff;
+use protocol::js;
+use protocol::types::OnOff;
+use protocol::zcl::dt;
+use protocol::zcl::specific::gen_on_off;
 
 /// `tuya.fz.power_outage_memory` (genOnOff `moesStartUpOnOff`)
 pub fn fz_power_outage_memory() -> FromZigbee {

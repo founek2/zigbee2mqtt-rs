@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value as Json, json};
 
 use crate::devices::{Payload, PayloadExt, number_json};
-use crate::js::math_round;
+use protocol::js::math_round;
 
 /// A reading of a cumulative value at a time (`precipHistory` / `pressureHistory`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]

@@ -11,8 +11,8 @@ use anyhow::{Context, Result, bail};
 use serde_json::{Map, Value as Json};
 use tokio::sync::{Notify, watch};
 
-use crate::types::Ieee;
 use crate::util::FileWrite;
+use protocol::types::Ieee;
 
 mod env;
 mod info;
@@ -379,7 +379,7 @@ impl Config {
     /// zigbee2mqtt `group.ensureInSettings`: a group of the database missing from the settings is
     /// added under its ID as name.
     pub fn ensure_group(&mut self, id: u16) -> Result<()> {
-        if id == crate::types::DEFAULT_BIND_GROUP_ID
+        if id == protocol::types::DEFAULT_BIND_GROUP_ID
             || self.settings.groups.contains_key(&id.to_string())
         {
             return Ok(());

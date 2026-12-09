@@ -7,8 +7,8 @@ use serde_json::{Map, Value as Json, json};
 use super::value_converters::Converted;
 use crate::devices::number::number_json;
 use crate::devices::{Fields, Meta, PayloadExt};
-use crate::js;
-use crate::types::OnOff;
+use protocol::js;
+use protocol::types::OnOff;
 
 /// `phaseVariant2WithPhase(phase)`: voltage (2), current (3), power (3), big endian.
 pub(super) fn phase_variant2(b: &[u8], phase: &str) -> Json {

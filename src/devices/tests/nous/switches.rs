@@ -12,7 +12,7 @@ fn find(
     model: &str,
 ) -> (Arc<Definition>, DeviceRecord) {
     let dev = DeviceRecord {
-        ieee_addr: crate::types::Ieee(
+        ieee_addr: protocol::types::Ieee(
             0x0012_4b00_0000_0000 + (model.len() * 31 + manufacturer.len()) as u64,
         ),
         ..tuya_device(model_id, manufacturer)

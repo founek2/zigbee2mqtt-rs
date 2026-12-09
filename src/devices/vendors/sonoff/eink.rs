@@ -13,9 +13,9 @@ use crate::devices::{
     Action, Extend, MessageType, Payload, RespondImpl, Responder, SetResult, ToZigbee, ZclAction,
     ZclMessage,
 };
-use crate::js;
-use crate::js::buffer::{self, Endian, IntFormat};
-use crate::protocol::zcl::dt;
+use protocol::js;
+use protocol::js::buffer::{self, Endian, IntFormat};
+use protocol::zcl::dt;
 
 use super::helpers::{parse_raw_command, remote_sensor_elements, state};
 use super::{CLUSTER, MANUFACTURER_CODE};

@@ -16,9 +16,9 @@ use super::{
 use crate::app::{Event, Events, ExtensionCx};
 use crate::core::{CoreEvent, OtaFrame};
 use crate::devices::Fields;
-use crate::protocol::ota::cmd;
-use crate::types::Ieee;
 use crate::util::now_ms;
+use protocol::ota::cmd;
+use protocol::types::Ieee;
 
 /// The server's side of a [`Session`].
 struct Link {

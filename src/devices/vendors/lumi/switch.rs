@@ -9,8 +9,8 @@ use crate::devices::utils::assert_number;
 use crate::devices::utils::assert_string;
 use crate::devices::utils::get_from_lookup;
 use crate::devices::{Action, Payload, SetResult, ToZigbee, ZclAction};
-use crate::js;
-use crate::protocol::zcl::dt;
+use protocol::js;
+use protocol::zcl::dt;
 
 /// `isObject(value) && value.state != null ? value.state : value`
 fn state_or_value(value: &Json) -> &Json {

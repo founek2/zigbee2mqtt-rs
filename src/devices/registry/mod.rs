@@ -34,7 +34,7 @@ use crate::devices::generate;
 use crate::devices::number::number_json;
 use crate::devices::script;
 use crate::devices::{Meta, SetMeta};
-use crate::types::{DeviceType, Ieee};
+use protocol::types::{DeviceType, Ieee};
 
 /// Compiled definitions of one script file (`None`: the script failed to load).
 type LoadedFile = Option<Arc<Vec<Arc<Definition>>>>;

@@ -9,8 +9,8 @@ use super::write;
 use crate::devices::converters::{cluster_command, read};
 use crate::devices::utils::assert_string;
 use crate::devices::utils::{get_from_lookup, table};
-use crate::protocol::zcl::specific::gen_on_off;
-use crate::types::OnOff;
+use protocol::types::OnOff;
+use protocol::zcl::specific::gen_on_off;
 
 /// herdsman `tz.on_off` (state from `meta.message`, `on_time` / `off_wait_time` via onWithTimedOff).
 pub fn tz_on_off() -> ToZigbee {

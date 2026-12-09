@@ -12,8 +12,8 @@ use crate::devices::exposes::{self, Expose};
 use crate::devices::{
     DynamicExposes, EndpointNames, FromZigbee, Payload, Poll, Responder, ToZigbee, ZclMessage,
 };
-use crate::protocol::zcl::CustomCluster;
-use crate::types::DeviceType;
+use protocol::types::DeviceType;
+use protocol::zcl::CustomCluster;
 
 /// herdsman-converters `Fingerprint` (the fields used by the supported devices).
 #[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
@@ -361,8 +361,8 @@ impl Definition {
     }
 
     /// Cluster / attribute names for devices of this definition.
-    pub fn clusters(&self) -> crate::protocol::zcl::Clusters<'_> {
-        crate::protocol::zcl::Clusters::new(&self.custom_clusters)
+    pub fn clusters(&self) -> protocol::zcl::Clusters<'_> {
+        protocol::zcl::Clusters::new(&self.custom_clusters)
     }
 
     /// Exposes of a device; device dependent exposes are evaluated for `device` (`None`: like

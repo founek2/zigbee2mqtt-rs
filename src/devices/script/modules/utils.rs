@@ -8,8 +8,8 @@ use rhai::{Dynamic, Engine, Map};
 use super::super::RhaiResult;
 use super::super::convert::{strings, to_json};
 use crate::devices::utils;
-use crate::js;
-use crate::types::OnOff;
+use protocol::js;
+use protocol::types::OnOff;
 
 /// A lookup of a script: `#{ off: 0, on: 1 }` (keys sorted) or `[["on", 1], ["off", 0]]`
 /// (herdsman's order, for the keys listed in the error).

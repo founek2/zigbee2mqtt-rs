@@ -4,7 +4,7 @@
 use serde_json::{Value as Json, json};
 
 use super::*;
-use crate::protocol::zcl::specific::closures_window_covering::Stop;
+use protocol::zcl::specific::closures_window_covering::Stop;
 
 const ZNCLDJ11LM: &str = "lumi.curtain";
 const ZNCLDJ12LM: &str = "lumi.curtain.hagl04";

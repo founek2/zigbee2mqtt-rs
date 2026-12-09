@@ -1143,7 +1143,7 @@ def statement_end(s, start):
     return end + 1
 
 
-with open(os.path.join(ROOT, "src/protocol/zcl/herdsman_clusters.json")) as f:
+with open(os.path.join(ROOT, "crates/protocol/src/zcl/herdsman_clusters.json")) as f:
     CLUSTERS = json.load(f)["clusters"]
 REP_INTERVAL = {"HOUR": 3600, "MAX": 65000, "MINUTE": 60, "MINUTES_5": 300, "MINUTES_10": 600, "MINUTES_15": 900,
                 "MINUTES_30": 1800, "SECONDS_10": 10, "SECONDS_5": 5}

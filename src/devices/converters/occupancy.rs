@@ -8,7 +8,7 @@ use serde_json::json;
 use crate::devices::converters::{fz, num};
 use crate::devices::exposes::presets;
 use crate::devices::{Action, Extend, Meta, Payload, REPORT, RespondImpl, Responder};
-use crate::js;
+use protocol::js;
 
 /// `options[key] != null ? Number(options[key]) : ..`: `None` when unset or `null`, otherwise
 /// JavaScript's `Number` (NaN for a value that isn't numeric).

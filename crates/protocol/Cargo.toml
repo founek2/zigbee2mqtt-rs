@@ -1,0 +1,26 @@
+[package]
+name = "zigbee2mqtt-rs-protocol"
+version = "0.8.2"
+edition = "2024"
+authors = ["Martin Skalický"]
+description = "Zigbee wire formats (ZCL, ZDO, OTA), shared types and JavaScript semantics of zigbee2mqtt-rs"
+license = "MIT"
+repository = "https://github.com/founek2/zigbee2mqtt-rs"
+keywords = ["zigbee", "zigbee2mqtt", "zcl"]
+categories = ["network-programming", "embedded"]
+
+[dependencies]
+aes = "0.8.4"
+anyhow = "1.0.105"
+hex = "0.4.3"
+indexmap = { version = "2.14.2", features = ["serde"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = { version = "1.0.154", features = ["preserve_order", "raw_value"] }
+thiserror = "2.0.21"
+
+[build-dependencies]
+# reads src/zcl/herdsman_clusters.json to generate the typed cluster commands
+serde_json = { version = "1.0.154", features = ["preserve_order"] }
+
+[lints]
+workspace = true

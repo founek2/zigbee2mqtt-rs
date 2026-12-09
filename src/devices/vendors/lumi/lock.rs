@@ -10,7 +10,7 @@ use serde_json::{Value as Json, json};
 
 use crate::devices::converters::fz;
 use crate::devices::{FromZigbee, MessageType, Payload, number_json};
-use crate::js;
+use protocol::js;
 
 const TYPES: [MessageType; 2] = [MessageType::AttributeReport, MessageType::ReadResponse];
 

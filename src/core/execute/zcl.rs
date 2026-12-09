@@ -11,8 +11,8 @@ use crate::core::Zigbee;
 use crate::core::request::ZclRequest;
 use crate::database::{Change, DeviceRecord, ReportingRecord};
 use crate::devices::{Definition, ZclAction, ZclCommand};
-use crate::protocol::zcl::{self, Clusters, cmd};
-use crate::types::Ieee;
+use protocol::types::Ieee;
+use protocol::zcl::{self, Clusters, cmd};
 
 /// The device, cluster and endpoint a [`ZclAction`] addresses.
 struct ZclTarget<'a> {
@@ -438,7 +438,7 @@ mod tests {
 
     use super::{resolve_read, resolve_write};
     use crate::devices::CustomCluster;
-    use crate::protocol::zcl::{Clusters, dt};
+    use protocol::zcl::{Clusters, dt};
 
     /// herdsman's `manuSpecificLumi` (lib/lumi.ts): `manufacturerCode` on the cluster only.
     fn lumi() -> CustomCluster {

@@ -25,8 +25,8 @@ use super::{
     NetworkInfo, StartResult,
 };
 use crate::adapter::NetworkConfig;
-use crate::protocol::zdo;
-use crate::types::Ieee;
+use protocol::types::Ieee;
+use protocol::zdo;
 
 /// `AF_DEFAULT_RADIUS` (`DEF_NWK_RADIUS`)
 const DEFAULT_RADIUS: u8 = 30;

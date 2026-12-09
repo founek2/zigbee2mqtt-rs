@@ -8,8 +8,8 @@ use serde_json::Value as Json;
 
 use crate::devices::utils::assert_object;
 use crate::devices::{Action, Fields, Meta, Payload, SetResult, ToZigbee, ZclAction};
-use crate::protocol::zcl::specific::gen_basic;
-use crate::protocol::zcl::{Clusters, encode_command, status_name};
+use protocol::zcl::specific::gen_basic;
+use protocol::zcl::{Clusters, encode_command, status_name};
 
 /// `Zcl.Status.UNSUPPORTED_CLUSTER`
 const UNSUPPORTED_CLUSTER: u8 = 0xc3;

@@ -10,7 +10,7 @@ use crate::devices::{
     Action, Extend, FromZigbee, MessageType, Payload, PayloadExt, REPORT, RespondImpl, Responder,
     ZclMessage, number_json,
 };
-use crate::js;
+use protocol::js;
 
 fn action(a: impl Into<String>) -> Payload {
     let mut p = Payload::new();

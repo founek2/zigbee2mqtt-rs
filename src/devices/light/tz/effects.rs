@@ -9,7 +9,7 @@ use crate::devices::utils;
 use crate::devices::utils::assert_string;
 use crate::devices::utils::get_from_lookup;
 use crate::devices::{Payload, SetMeta, SetResult, ToZigbee};
-use crate::protocol::zcl::specific::gen_identify;
+use protocol::zcl::specific::gen_identify;
 
 /// `tz.effect`
 pub(crate) fn tz_effect() -> ToZigbee {

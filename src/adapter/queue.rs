@@ -6,7 +6,7 @@ use anyhow::{Context, Result};
 use tokio::sync::Semaphore;
 
 use super::{Adapter, BoxFuture, CoordinatorBackup, JoinScope, NetworkInfo, StartResult};
-use crate::types::Ieee;
+use protocol::types::Ieee;
 
 /// An adapter whose sends wait for one of `concurrent` permits.
 pub(super) struct Queued {

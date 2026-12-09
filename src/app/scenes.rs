@@ -2,7 +2,7 @@
 
 use super::App;
 use crate::devices::Payload;
-use crate::types::Ieee;
+use protocol::types::Ieee;
 
 impl App {
     /// zigbee2mqtt `result.membersState`: the members' optimistic states, when the group is
