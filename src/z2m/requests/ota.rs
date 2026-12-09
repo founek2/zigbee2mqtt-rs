@@ -1,11 +1,13 @@
 //! `bridge/request/device/ota_update/{check,update,schedule,unschedule}[/downgrade|/abort]`
 //! (zigbee2mqtt `otaUpdate`): the request is parsed here, the work is the OTA extension's.
 
-use serde_json::{Value as Json, json};
+use serde::Serialize;
+use serde_json::Value as Json;
 
 use super::Result;
 use super::device::Id;
 use super::payload::parse_or;
+use super::router::to_json;
 use crate::app::ota::{ImageSource, OtaError, OtaReply, OtaRequest, Transfer};
 use crate::devices::Fields;
 use crate::z2m::Bridge;
@@ -22,7 +24,7 @@ impl Bridge {
             Err(e) => Err(e),
         };
         let reply = reply.map_err(|e| ApiError::ota(e, id, self.app.friendly_name(ieee)))?;
-        Ok(ota_response(id, reply))
+        to_json(&ota_response(id, reply))
     }
 }
 
@@ -88,29 +90,68 @@ pub(crate) async fn ota_test_request(
             ota_request(name.trim_start_matches("device/ota_update/"), p)?,
         )
         .await?;
-    Ok(ota_response(&ieee.to_string(), reply))
+    let response = ota_response(&ieee.to_string(), reply);
+    Ok(serde_json::to_value(response).expect("an OTA response serializes"))
 }
 
-fn ota_response(id: &str, reply: OtaReply) -> Json {
+/// The OTA responses (zigbee2mqtt `otaUpdate`); `source` and `release_notes` are `null` when
+/// unknown.
+#[derive(Serialize)]
+#[serde(untagged)]
+enum OtaResponse {
+    Checked {
+        id: String,
+        update_available: bool,
+        downgrade: bool,
+        source: Option<String>,
+        release_notes: Option<String>,
+    },
+    Updated {
+        id: String,
+        from: Json,
+        to: Json,
+    },
+    Scheduled {
+        id: String,
+        url: String,
+    },
+    Done {
+        id: String,
+    },
+}
+
+fn ota_response(id: &str, reply: OtaReply) -> OtaResponse {
+    let id = id.to_string();
     match reply {
         OtaReply::Checked {
             available,
             downgrade,
             source,
             release_notes,
-        } => json!({"id": id, "update_available": available, "downgrade": downgrade,
-                    "source": source, "release_notes": release_notes}),
-        OtaReply::Updated { from, to } => json!({"id": id, "from": from, "to": to}),
-        OtaReply::Scheduled { url: Some(url) } => json!({"id": id, "url": url}),
+        } => OtaResponse::Checked {
+            id,
+            update_available: available,
+            downgrade,
+            source,
+            release_notes,
+        },
+        OtaReply::Updated { from, to } => OtaResponse::Updated { id, from, to },
+        OtaReply::Scheduled { url: Some(url) } => OtaResponse::Scheduled { id, url },
         OtaReply::Aborted | OtaReply::Scheduled { url: None } | OtaReply::Unscheduled => {
-            json!({"id": id})
+            OtaResponse::Done { id }
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
+
+    fn ota_response(id: &str, reply: OtaReply) -> Json {
+        serde_json::to_value(super::ota_response(id, reply)).unwrap()
+    }
 
     #[test]
     fn requests_are_parsed_like_zigbee2mqtt() {

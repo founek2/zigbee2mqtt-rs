@@ -4,11 +4,8 @@
 use std::cmp::Ordering;
 use std::fmt::Write;
 
-use serde_json::Value as Json;
-
-use super::{Node, relative};
+use super::{Link, Node, relative};
 use crate::config::GraphvizColors;
-use crate::devices::Fields;
 use crate::types::{DeviceType, Ieee};
 
 /// zigbee2mqtt `utils.toNetworkAddressHex`: `0x` and at least four lowercase digits.
@@ -19,17 +16,13 @@ fn nwk_hex(nwk: u16) -> String {
 /// `${definition?.vendor} ${definition?.description} (${definition?.model})`, where a missing
 /// definition prints JavaScript's `undefined`.
 fn model_label(n: &Node) -> String {
-    let field = |key| {
-        n.definition
-            .as_ref()
-            .and_then(|d| d.get_str(key))
-            .unwrap_or("undefined")
-    };
+    let field =
+        |get: fn(&super::NodeDefinition) -> &str| n.definition.as_ref().map_or("undefined", get);
     format!(
         "{} {} ({})",
-        field("vendor"),
-        field("description"),
-        field("model")
+        field(|d| &d.vendor),
+        field(|d| &d.description),
+        field(|d| &d.model)
     )
 }
 
@@ -50,17 +43,14 @@ fn failed_note(n: &Node) -> Option<String> {
         .map(|f| f.join(","))
 }
 
-fn links_from(links: &[Json], ieee: Ieee) -> impl Iterator<Item = &Json> {
-    let ieee = ieee.to_string();
-    links
-        .iter()
-        .filter(move |l| l["source"].get_str("ieeeAddr") == Some(ieee.as_str()))
+fn links_from(links: &[Link], ieee: Ieee) -> impl Iterator<Item = &Link> {
+    links.iter().filter(move |l| l.source.ieee_addr == ieee)
 }
 
 /// zigbee2mqtt networkMap `graphviz`.
 pub(super) fn graphviz(
     nodes: &[Node],
-    links: &[Json],
+    links: &[Link],
     colors: &GraphvizColors,
     now: i64,
 ) -> String {
@@ -98,13 +88,8 @@ pub(super) fn graphviz(
             labels.join("|")
         );
         for link in links_from(links, n.ieee) {
-            let routes: Vec<String> = link["routes"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(|r| r["destinationAddress"].as_u64())
-                .filter_map(|a| u16::try_from(a).ok())
-                .map(nwk_hex)
+            let routes: Vec<String> = (link.routes.iter())
+                .map(|r| nwk_hex(r.destination_address))
                 .collect();
             let width = if n.device_type == DeviceType::EndDevice {
                 "1"
@@ -118,7 +103,7 @@ pub(super) fn graphviz(
             } else {
                 (1, &colors.line.active)
             };
-            let lqi = &link["linkquality"];
+            let lqi = link.linkquality;
             let label = if routes.is_empty() {
                 format!("{lqi}")
             } else {
@@ -127,8 +112,7 @@ pub(super) fn graphviz(
             let _ = writeln!(
                 text,
                 "  \"{}\" -> \"{}\" [penwidth={width}, weight={weight}, color=\"{color}\", label=\"{label}\"]",
-                n.ieee,
-                link["target"].get_str("ieeeAddr").unwrap_or_default()
+                n.ieee, link.target.ieee_addr
             );
         }
     }
@@ -144,7 +128,7 @@ fn locale_compare(a: &str, b: &str) -> Ordering {
 }
 
 /// zigbee2mqtt networkMap `plantuml`: nodes by friendly name.
-pub(super) fn plantuml(nodes: &[Node], links: &[Json], now: i64) -> String {
+pub(super) fn plantuml(nodes: &[Node], links: &[Link], now: i64) -> String {
     let mut sorted: Vec<&Node> = nodes.iter().collect();
     sorted.sort_by(|a, b| locale_compare(&a.friendly_name, &b.friendly_name));
     let mut text: Vec<String> = vec![
@@ -176,9 +160,7 @@ pub(super) fn plantuml(nodes: &[Node], links: &[Json], now: i64) -> String {
     for l in links {
         text.push(format!(
             "{} --> {}: {}",
-            l.get_str("sourceIeeeAddr").unwrap_or_default(),
-            l.get_str("targetIeeeAddr").unwrap_or_default(),
-            l["lqi"]
+            l.source_ieee_addr, l.target_ieee_addr, l.lqi
         ));
     }
     text.push(String::new());

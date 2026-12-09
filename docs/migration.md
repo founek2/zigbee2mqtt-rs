@@ -842,7 +842,7 @@ state.
 
 ### Step 8: typed API
 
-**Status: 8.1, 8.4 and 8.2 done** (branch `feature/modularity`). Decided: the snapshot tests come before
+**Status: done** (8.1, 8.4, 8.2, 8.3) (branch `feature/modularity`). Decided: the snapshot tests come before
 the snapshot types (order 8.1, 8.4, 8.2, 8.3), so the switch to structs is checked against
 zigbee2mqtt byte for byte; "done when" covers the bridge API (requests, snapshots, events,
 health, networkmap), not Home Assistant discovery, whose configs are open (user overrides are
@@ -914,7 +914,25 @@ the sub-steps below:
     * `device_interview` leaves `definition` out when there is none (was `null`);
     * the `device` object of a state message leaves out values the device record lacks (was
       `null`).
-  * The network map's payload (a request response) is typed in 8.3.
+* **8.3:**
+  * Every request's `type Response` is a `#[derive(Serialize)]` struct, next to its handler.
+    Shapes several requests answer with are in `requests/mod.rs`: `Empty`, `IdResponse`,
+    `Renamed`, `EntityOptionsResponse`. The envelope is a struct (`Envelope`). The tables
+    still hold `Json` at their boundary (`router::to_json`), where the handler types are
+    erased.
+  * The network map: `Node`, `Link` and `RouteEntry` serialize as zigbee2mqtt's raw map, and
+    `render.rs` reads them instead of JSON. The response is `NetworkMapResponse`
+    (`{type, routes, value}`, where `value` is the raw map or a text). The raw action's reply is
+    `ZclPayload`, and the OTA responses are `OtaResponse`.
+  * Fixed on the way, from zigbee2mqtt 2.14.3's source:
+    * `device/bind` / `unbind` echo the request's `from` (was the resolved friendly name) and
+      leave out `to_endpoint` when not given (was `null`);
+    * `device/reporting/configure` leaves out `endpoint` and `reportable_change` when not
+      given (were `null` and `0`);
+    * `device/reporting/read` takes `manufacturer_code`, zigbee2mqtt's key (was
+      `manufacturerCode`), echoes it when given, and leaves out a missing `endpoint`.
+  * The only `json!` left in `z2m/` outside tests is in Home Assistant discovery, which "done
+    when" leaves out.
 
 **Base:** zigbee2mqtt ships `dist/types/api.d.ts` (`Zigbee2MQTTAPI`), with the request and
 response payload per topic. [api.md](api.md) lists 54 requests.

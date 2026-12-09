@@ -3,8 +3,8 @@
 //! adapters don't support.
 
 use anyhow::{anyhow, bail};
-use serde::Deserialize;
-use serde_json::{Value as Json, json};
+use serde::{Deserialize, Serialize};
+use serde_json::Value as Json;
 
 use super::Result;
 use super::payload::parse;
@@ -121,45 +121,91 @@ impl RawParams {
 
 /// The response as herdsman's adapters hand it over (`ZclPayload`, the EmberZNet adapter's key
 /// order), with Node's JSON of a `Buffer` as `data`.
-fn zcl_payload_json(reply: &ZclReply) -> Json {
-    let h = &reply.frame.header;
-    let mut header = json!({
-        "frameControl": {
-            "frameType": u8::from(h.cluster_specific),
-            "manufacturerSpecific": h.manufacturer_code.is_some(),
-            "direction": u8::from(h.server_to_client),
-            "disableDefaultResponse": h.disable_default_response,
-            "reservedBits": 0,
-        },
-    });
-    if let Some(code) = h.manufacturer_code {
-        header["manufacturerCode"] = json!(code);
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct ZclPayload {
+    #[serde(rename = "clusterID")]
+    cluster_id: u16,
+    header: ZclHeader,
+    address: u16,
+    data: NodeBuffer,
+    endpoint: u8,
+    linkquality: u8,
+    #[serde(rename = "groupID")]
+    group_id: u16,
+    was_broadcast: bool,
+    destination_endpoint: u8,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ZclHeader {
+    frame_control: FrameControl,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    manufacturer_code: Option<u16>,
+    transaction_sequence_number: u8,
+    command_identifier: u8,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct FrameControl {
+    frame_type: u8,
+    manufacturer_specific: bool,
+    direction: u8,
+    disable_default_response: bool,
+    reserved_bits: u8,
+}
+
+/// Node's `Buffer.toJSON()`: `{"type": "Buffer", "data": [..]}`.
+#[derive(Serialize)]
+struct NodeBuffer {
+    #[serde(rename = "type")]
+    kind: &'static str,
+    data: Vec<u8>,
+}
+
+impl From<&ZclReply> for ZclPayload {
+    fn from(reply: &ZclReply) -> Self {
+        let h = &reply.frame.header;
+        Self {
+            cluster_id: reply.cluster,
+            header: ZclHeader {
+                frame_control: FrameControl {
+                    frame_type: u8::from(h.cluster_specific),
+                    manufacturer_specific: h.manufacturer_code.is_some(),
+                    direction: u8::from(h.server_to_client),
+                    disable_default_response: h.disable_default_response,
+                    reserved_bits: 0,
+                },
+                manufacturer_code: h.manufacturer_code,
+                transaction_sequence_number: h.seq,
+                command_identifier: h.command,
+            },
+            address: reply.nwk,
+            data: NodeBuffer {
+                kind: "Buffer",
+                data: reply.frame.encode(),
+            },
+            endpoint: reply.endpoint,
+            linkquality: reply.lqi,
+            group_id: reply.group,
+            was_broadcast: false,
+            destination_endpoint: HA_ENDPOINT,
+        }
     }
-    header["transactionSequenceNumber"] = json!(h.seq);
-    header["commandIdentifier"] = json!(h.command);
-    json!({
-        "clusterID": reply.cluster,
-        "header": header,
-        "address": reply.nwk,
-        "data": {"type": "Buffer", "data": reply.frame.encode()},
-        "endpoint": reply.endpoint,
-        "linkquality": reply.lqi,
-        "groupID": reply.group,
-        "wasBroadcast": false,
-        "destinationEndpoint": HA_ENDPOINT,
-    })
 }
 
 /// The action's result is the response data (none for a frame without a response).
 impl Request for Action {
-    type Response = Json;
+    type Response = Option<ZclPayload>;
 
-    async fn handle(self, b: &Bridge) -> Result<Json> {
+    async fn handle(self, b: &Bridge) -> Result<Option<ZclPayload>> {
         match self.action.as_str() {
             "raw" => {
                 let raw: RawParams = parse(&self.params)?;
                 let reply = b.app.zigbee().send_raw_zcl(&raw.into_raw()?).await?;
-                Ok(reply.as_ref().map_or(Json::Null, zcl_payload_json))
+                Ok(reply.as_ref().map(ZclPayload::from))
             }
             "philips_hue_factory_reset" => {
                 Err(ApiError::NeedsTouchlink("philips_hue_factory_reset"))
@@ -242,7 +288,7 @@ mod tests {
             group: 0,
         };
         assert_eq!(
-            zcl_payload_json(&reply).to_string(),
+            serde_json::to_string(&ZclPayload::from(&reply)).unwrap(),
             r#"{"clusterID":6,"header":{"frameControl":{"frameType":0,"manufacturerSpecific":false,"direction":1,"disableDefaultResponse":true,"reservedBits":0},"transactionSequenceNumber":5,"commandIdentifier":11},"address":4660,"data":{"type":"Buffer","data":[24,5,11,2,0]},"endpoint":1,"linkquality":120,"groupID":0,"wasBroadcast":false,"destinationEndpoint":1}"#
         );
     }

@@ -2,9 +2,9 @@
 
 use std::sync::Arc;
 
-use serde_json::{Value as Json, json};
+use serde_json::Value as Json;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use super::Result;
 use super::payload::{Loose, lenient};
@@ -75,6 +75,39 @@ pub(super) struct ClearBinds {
     ieee_list: Option<Vec<Json>>,
 }
 
+/// `device/bind`, `device/unbind`: the request's source and target as it named them, the clusters
+/// bound and those that failed.
+#[derive(Serialize)]
+pub(super) struct BindResponse {
+    from: String,
+    from_endpoint: Json,
+    to: Json,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    to_endpoint: Option<Json>,
+    clusters: Vec<String>,
+    failed: Vec<String>,
+}
+
+impl BindResponse {
+    /// zigbee2mqtt answers with the request's keys, `from_endpoint` `default` when not given.
+    fn new(r: BindRequest, clusters: Vec<String>, failed: Vec<String>) -> Self {
+        Self {
+            from: r.from.0,
+            from_endpoint: r.from_endpoint.unwrap_or_else(|| Json::from("default")),
+            to: r.to,
+            to_endpoint: r.to_endpoint,
+            clusters,
+            failed,
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub(super) struct ClearedBinds {
+    target: String,
+    ieee_list: Vec<String>,
+}
+
 /// A string or number as text (cluster names, a bind target).
 fn text(v: &Json) -> Option<String> {
     match v {
@@ -116,25 +149,25 @@ fn should_bind(
 }
 
 impl Request for BindRequest {
-    type Response = Json;
+    type Response = BindResponse;
 
-    async fn handle(self, b: &Bridge) -> Result<Json> {
+    async fn handle(self, b: &Bridge) -> Result<BindResponse> {
         b.bind_request(self, false).await
     }
 }
 
 impl Request for Unbind {
-    type Response = Json;
+    type Response = BindResponse;
 
-    async fn handle(self, b: &Bridge) -> Result<Json> {
+    async fn handle(self, b: &Bridge) -> Result<BindResponse> {
         b.bind_request(self.0, true).await
     }
 }
 
 impl Request for ClearBinds {
-    type Response = Json;
+    type Response = ClearedBinds;
 
-    async fn handle(self, b: &Bridge) -> Result<Json> {
+    async fn handle(self, b: &Bridge) -> Result<ClearedBinds> {
         let ieee = b.device_by_name(&self.target)?;
         let list: Vec<String> = match self.ieee_list.as_deref() {
             Some(l) if !l.is_empty() => l
@@ -145,13 +178,16 @@ impl Request for ClearBinds {
         };
         b.app.zigbee().clear_binds(ieee, &list).await?;
         b.app.zigbee().notify_devices_changed();
-        Ok(json!({"target": self.target, "ieee_list": list}))
+        Ok(ClearedBinds {
+            target: self.target,
+            ieee_list: list,
+        })
     }
 }
 
 impl Bridge {
     /// `device/bind` / `device/unbind`.
-    async fn bind_request(&self, r: BindRequest, unbind: bool) -> Result<Json> {
+    async fn bind_request(&self, r: BindRequest, unbind: bool) -> Result<BindResponse> {
         let c = &self.app;
         let verb = if unbind { "unbind" } else { "bind" };
         let from = r.from.as_str();
@@ -230,14 +266,7 @@ impl Bridge {
             }
             return Err(ApiError::BindFailed(verb));
         }
-        Ok(json!({
-            "from": source_name,
-            "from_endpoint": r.from_endpoint.unwrap_or(json!("default")),
-            "to": r.to,
-            "to_endpoint": r.to_endpoint.unwrap_or(Json::Null),
-            "clusters": bound,
-            "failed": failed,
-        }))
+        Ok(BindResponse::new(r, bound, failed))
     }
 
     /// The target of a bind request: a group (its ID, name, or `default_bind_group`), the
@@ -311,7 +340,7 @@ impl Bridge {
                     attribute: attribute.clone(),
                     min: 0,
                     max: 0xffff,
-                    change: json!(0),
+                    change: Json::from(0),
                 };
                 if let Err(e) = c
                     .zigbee()
@@ -327,8 +356,24 @@ impl Bridge {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
     use crate::database::EndpointRecord;
+    use crate::z2m::requests::payload::parse;
+
+    /// zigbee2mqtt bind.ts: `from` / `to` as the request gave them, `to_endpoint` left out when
+    /// not given.
+    #[test]
+    fn bind_response_echoes_the_request() {
+        let r: BindRequest = parse(&json!({"from": "0x00124b0000000001", "to": 5})).unwrap();
+        let response = BindResponse::new(r, vec!["genOnOff".into()], vec!["genLevelCtrl".into()]);
+        assert_eq!(
+            serde_json::to_value(response).unwrap(),
+            json!({"from": "0x00124b0000000001", "from_endpoint": "default", "to": 5,
+                   "clusters": ["genOnOff"], "failed": ["genLevelCtrl"]})
+        );
+    }
 
     fn device(device_type: DeviceType, input: &[u16], output: &[u16]) -> DeviceRecord {
         let mut d = DeviceRecord {

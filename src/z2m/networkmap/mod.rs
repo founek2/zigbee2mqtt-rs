@@ -4,7 +4,8 @@
 use std::collections::HashMap;
 
 use anyhow::Result;
-use serde_json::{Value as Json, json};
+use serde::Serialize;
+use serde_json::Value as Json;
 
 mod relative;
 mod render;
@@ -48,27 +49,102 @@ impl std::str::FromStr for MapType {
     }
 }
 
-/// A device of the map.
+/// A device of the map, as the raw map lists it (values zigbee2mqtt leaves `undefined` are left
+/// out).
+#[derive(Serialize)]
 pub(super) struct Node {
+    #[serde(rename = "ieeeAddr")]
     pub(super) ieee: Ieee,
-    pub(super) nwk: u16,
+    #[serde(rename = "friendlyName")]
     pub(super) friendly_name: String,
+    #[serde(rename = "type")]
     pub(super) device_type: DeviceType,
+    #[serde(rename = "networkAddress")]
+    pub(super) nwk: u16,
+    #[serde(rename = "manufacturerName", skip_serializing_if = "Option::is_none")]
     pub(super) manufacturer: Option<String>,
+    #[serde(rename = "modelID", skip_serializing_if = "Option::is_none")]
     pub(super) model_id: Option<String>,
+    #[serde(rename = "lastSeen", skip_serializing_if = "Option::is_none")]
     pub(super) last_seen: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) failed: Option<Vec<&'static str>>,
-    pub(super) definition: Option<Json>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) definition: Option<NodeDefinition>,
+}
+
+/// What the map shows of a device's definition.
+#[derive(Serialize)]
+pub(super) struct NodeDefinition {
+    pub(super) model: String,
+    pub(super) vendor: String,
+    pub(super) description: String,
+    pub(super) supports: String,
+}
+
+/// A link of the raw topology (zigbee2mqtt `networkScan`).
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct Link {
+    pub(super) source: LinkEnd,
+    pub(super) target: LinkEnd,
+    pub(super) linkquality: u8,
+    pub(super) depth: u8,
+    pub(super) routes: Vec<RouteEntry>,
+    // deprecated by zigbee2mqtt, still sent
+    pub(super) source_ieee_addr: Ieee,
+    pub(super) target_ieee_addr: Ieee,
+    pub(super) source_nwk_addr: u16,
+    pub(super) lqi: u8,
+    pub(super) relationship: u8,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct LinkEnd {
+    pub(super) ieee_addr: Ieee,
+    pub(super) network_address: u16,
 }
 
 /// zigbee-herdsman's routing table entry.
-fn route_json(r: &Route) -> Json {
-    json!({"destinationAddress": r.destination, "status": r.status_name(), "nextHop": r.next_hop})
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct RouteEntry {
+    pub(super) destination_address: u16,
+    status: &'static str,
+    next_hop: u16,
+}
+
+impl From<&Route> for RouteEntry {
+    fn from(r: &Route) -> Self {
+        Self {
+            destination_address: r.destination,
+            status: r.status_name(),
+            next_hop: r.next_hop,
+        }
+    }
+}
+
+/// `bridge/response/networkmap`: `{type, routes, value}`.
+#[derive(Serialize)]
+pub(in crate::z2m) struct NetworkMapResponse {
+    #[serde(rename = "type")]
+    map_type: &'static str,
+    routes: bool,
+    value: MapValue,
+}
+
+/// The raw topology, or the graphviz / plantuml text.
+#[derive(Serialize)]
+#[serde(untagged)]
+enum MapValue {
+    Raw { nodes: Vec<Node>, links: Vec<Link> },
+    Text(String),
 }
 
 /// The links of the raw topology: one per active neighbor relationship, with the active routes
 /// going through that neighbor (zigbee2mqtt `networkScan`).
-fn links(scans: &[Scan], ieee_by_nwk: &HashMap<u16, Ieee>) -> Vec<Json> {
+fn links(scans: &[Scan], ieee_by_nwk: &HashMap<u16, Ieee>) -> Vec<Link> {
     let mut links = vec![];
     for scan in scans {
         let Some(neighbors) = &scan.neighbors else {
@@ -86,51 +162,31 @@ fn links(scans: &[Scan], ieee_by_nwk: &HashMap<u16, Ieee>) -> Vec<Json> {
             {
                 ieee = *known;
             }
-            let routes: Vec<Json> = scan
-                .routes
-                .iter()
-                .flatten()
+            let routes = (scan.routes.iter().flatten())
                 .filter(|r| r.status == 0 && r.next_hop == n.nwk)
-                .map(route_json)
+                .map(RouteEntry::from)
                 .collect();
-            links.push(json!({
-                "source": {"ieeeAddr": ieee, "networkAddress": n.nwk},
-                "target": {"ieeeAddr": scan.ieee, "networkAddress": scan.nwk},
-                "linkquality": n.lqi,
-                "depth": n.depth,
-                "routes": routes,
-                // deprecated by zigbee2mqtt, still sent
-                "sourceIeeeAddr": ieee,
-                "targetIeeeAddr": scan.ieee,
-                "sourceNwkAddr": n.nwk,
-                "lqi": n.lqi,
-                "relationship": n.relationship,
-            }));
+            links.push(Link {
+                source: LinkEnd {
+                    ieee_addr: ieee,
+                    network_address: n.nwk,
+                },
+                target: LinkEnd {
+                    ieee_addr: scan.ieee,
+                    network_address: scan.nwk,
+                },
+                linkquality: n.lqi,
+                depth: n.depth,
+                routes,
+                source_ieee_addr: ieee,
+                target_ieee_addr: scan.ieee,
+                source_nwk_addr: n.nwk,
+                lqi: n.lqi,
+                relationship: n.relationship,
+            });
         }
     }
     links
-}
-
-fn node_json(n: &Node) -> Json {
-    let mut v = json!({
-        "ieeeAddr": n.ieee,
-        "friendlyName": n.friendly_name,
-        "type": n.device_type.as_str(),
-        "networkAddress": n.nwk,
-        "manufacturerName": n.manufacturer,
-        "modelID": n.model_id,
-        "lastSeen": n.last_seen,
-    });
-    if let Some(failed) = &n.failed {
-        v["failed"] = json!(failed);
-    }
-    if let Some(d) = &n.definition {
-        v["definition"] = d.clone();
-    }
-    if let Some(m) = v.as_object_mut() {
-        m.retain(|_, v| !v.is_null());
-    }
-    v
 }
 
 /// `supports` of a node's definition: the expose names (`<type> (<features>)` for composites).
@@ -167,7 +223,7 @@ impl Bridge {
         &self,
         map_type: MapType,
         with_routes: bool,
-    ) -> Result<Json> {
+    ) -> Result<NetworkMapResponse> {
         let c = &self.app;
         let scan = c.zigbee().scan_network(with_routes).await;
         let nodes: Vec<Node> = c
@@ -182,12 +238,12 @@ impl Bridge {
                 let definition = c.zigbee().definition_for(&d).map(|def| {
                     let payload = def.payload_with(Some(&d), &settings.options);
                     let exposes = serde_json::to_value(&payload.exposes).unwrap_or_default();
-                    json!({
-                        "model": payload.model,
-                        "vendor": payload.vendor,
-                        "description": payload.description,
-                        "supports": supports(&exposes),
-                    })
+                    NodeDefinition {
+                        model: payload.model.into(),
+                        vendor: payload.vendor.into(),
+                        description: payload.description.into(),
+                        supports: supports(&exposes),
+                    }
                 });
                 Some(Node {
                     friendly_name: c.display_name(&d),
@@ -205,23 +261,26 @@ impl Bridge {
         let ieee_by_nwk: HashMap<u16, Ieee> = nodes.iter().map(|n| (n.nwk, n.ieee)).collect();
         let links = links(&scan.scans, &ieee_by_nwk);
         let value = match map_type {
-            MapType::Raw => json!({
-                "nodes": nodes.iter().map(node_json).collect::<Vec<_>>(),
-                "links": links,
-            }),
+            MapType::Raw => MapValue::Raw { nodes, links },
             MapType::Graphviz => {
                 let colors = c.read(|v| v.config.settings().map_options.graphviz.colors.clone());
-                json!(render::graphviz(&nodes, &links, &colors, now_ms()))
+                MapValue::Text(render::graphviz(&nodes, &links, &colors, now_ms()))
             }
-            MapType::Plantuml => json!(render::plantuml(&nodes, &links, now_ms())),
+            MapType::Plantuml => MapValue::Text(render::plantuml(&nodes, &links, now_ms())),
         };
-        Ok(json!({"type": map_type.as_str(), "routes": with_routes, "value": value}))
+        Ok(NetworkMapResponse {
+            map_type: map_type.as_str(),
+            routes: with_routes,
+            value,
+        })
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::render::{graphviz, plantuml};
+    use serde_json::json;
+
     use super::*;
     use crate::protocol::zdo::Neighbor;
     use crate::types::Ieee;
@@ -268,6 +327,10 @@ mod tests {
         let by_nwk = HashMap::from([(0x2222, Ieee(0xcc))]);
         let links = links(&scans, &by_nwk);
         assert_eq!(links.len(), 2);
+        let links: Vec<Json> = links
+            .iter()
+            .map(|l| serde_json::to_value(l).unwrap())
+            .collect();
         assert_eq!(
             links[0],
             json!({
@@ -319,8 +382,12 @@ mod tests {
             0x1234,
         );
         plug.last_seen = Some(1_699_999_938_000);
-        plug.definition =
-            Some(json!({"model": "SP-1", "vendor": "Acme", "description": "Smart \"plug\""}));
+        plug.definition = Some(NodeDefinition {
+            model: "SP-1".into(),
+            vendor: "Acme".into(),
+            description: "Smart \"plug\"".into(),
+            supports: String::new(),
+        });
         let mut door = node(
             Ieee(0x0012_4b00_0000_0003),
             "Door",
@@ -339,19 +406,38 @@ mod tests {
             plug,
             door,
         ];
-        let link = |source: &str, target: &str, lqi: u8, routes: Json| {
-            json!({"source": {"ieeeAddr": source}, "target": {"ieeeAddr": target}, "linkquality": lqi,
-                "routes": routes, "sourceIeeeAddr": source, "targetIeeeAddr": target, "lqi": lqi})
+        let link = |source: u64, target: u64, lqi: u8, routes: Vec<RouteEntry>| {
+            let end = |ieee| LinkEnd {
+                ieee_addr: Ieee(ieee),
+                network_address: 0,
+            };
+            Link {
+                source: end(source),
+                target: end(target),
+                linkquality: lqi,
+                depth: 1,
+                routes,
+                source_ieee_addr: Ieee(source),
+                target_ieee_addr: Ieee(target),
+                source_nwk_addr: 0,
+                lqi,
+                relationship: 1,
+            }
         };
+        let route = RouteEntry::from(&Route {
+            destination: 0xabcd,
+            status: 0,
+            next_hop: 0,
+        });
         let links = [
             link(
-                "0x00124b0000000002",
-                "0x00124b0000000001",
+                0x0012_4b00_0000_0002,
+                0x0012_4b00_0000_0001,
                 200,
-                json!([{"destinationAddress": 0xabcd}]),
+                vec![route],
             ),
-            link("0x00124b0000000003", "0x00124b0000000002", 90, json!([])),
-            link("0x00124b0000000001", "0x00124b0000000002", 180, json!([])),
+            link(0x0012_4b00_0000_0003, 0x0012_4b00_0000_0002, 90, vec![]),
+            link(0x0012_4b00_0000_0001, 0x0012_4b00_0000_0002, 180, vec![]),
         ];
         let colors = crate::config::GraphvizColors::default();
         assert_eq!(

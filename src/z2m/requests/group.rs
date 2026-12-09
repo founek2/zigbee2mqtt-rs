@@ -1,11 +1,11 @@
 //! `bridge/request/group/*`: add, remove, rename, options and members.
 
-use serde::Deserialize;
-use serde_json::{Map, Value as Json, json};
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value as Json};
 
-use super::Result;
 use super::payload::{Loose, lenient};
 use super::router::{Request, Routes, route};
+use super::{EntityOptionsResponse, Renamed, Result};
 use crate::z2m::Bridge;
 use crate::z2m::entity::DeviceRef;
 use crate::z2m::error::ApiError;
@@ -71,17 +71,35 @@ struct RemoveMember(Member);
 #[serde(transparent)]
 struct RemoveFromAll(Member);
 
-impl Member {
-    /// The response data: the request's group, device and endpoint.
-    fn data(&self) -> Json {
-        let mut data = match &self.group {
-            Some(g) => json!({"group": g.0, "device": self.device}),
-            None => json!({"device": self.device}),
-        };
-        if let Some(ep) = self.endpoint.as_ref().filter(|e| !e.is_null()) {
-            data["endpoint"] = ep.clone();
+#[derive(Serialize)]
+struct Added {
+    friendly_name: String,
+    id: u16,
+}
+
+#[derive(Serialize)]
+struct Removed {
+    id: String,
+    force: bool,
+}
+
+/// The response of the member requests: the request's group, device and endpoint.
+#[derive(Serialize)]
+struct MemberResponse {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    group: Option<String>,
+    device: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    endpoint: Option<Json>,
+}
+
+impl From<Member> for MemberResponse {
+    fn from(m: Member) -> Self {
+        Self {
+            group: m.group.map(|g| g.0),
+            device: m.device,
+            endpoint: m.endpoint.filter(|e| !e.is_null()),
         }
-        data
     }
 }
 
@@ -102,47 +120,57 @@ fn new_group_id(id: Option<&Json>) -> Result<Option<u16>> {
 
 impl Request for Add {
     const BARE: Option<&'static str> = Some("friendly_name");
-    type Response = Json;
+    type Response = Added;
 
-    async fn handle(self, b: &Bridge) -> Result<Json> {
+    async fn handle(self, b: &Bridge) -> Result<Added> {
         let friendly_name = self.friendly_name.trim();
         let id = b
             .app
             .add_group(friendly_name, new_group_id(self.id.as_ref())?)?;
         tracing::info!("Successfully added group '{friendly_name}'");
-        Ok(json!({"friendly_name": friendly_name, "id": id}))
+        Ok(Added {
+            friendly_name: friendly_name.into(),
+            id,
+        })
     }
 }
 
 impl Request for Remove {
     const BARE: Option<&'static str> = Some("id");
-    type Response = Json;
+    type Response = Removed;
 
-    async fn handle(self, b: &Bridge) -> Result<Json> {
+    async fn handle(self, b: &Bridge) -> Result<Removed> {
         let key = self.id.as_str().trim();
         let id = b.group_by_name(key)?;
         let name = b.app.group_name(id);
         b.app.remove_group(id, self.force).await?;
         tracing::info!("Successfully removed group '{name}'");
-        Ok(json!({"id": key, "force": self.force}))
+        Ok(Removed {
+            id: key.into(),
+            force: self.force,
+        })
     }
 }
 
 impl Request for Rename {
-    type Response = Json;
+    type Response = Renamed;
 
-    async fn handle(self, b: &Bridge) -> Result<Json> {
+    async fn handle(self, b: &Bridge) -> Result<Renamed> {
         let id = b.group_by_name(self.from.as_str().trim())?;
         let to = self.to.trim();
         let from = b.app.rename_group(id, to, self.homeassistant_rename)?;
-        Ok(json!({"from": from, "to": to, "homeassistant_rename": self.homeassistant_rename}))
+        Ok(Renamed {
+            from,
+            to: to.into(),
+            homeassistant_rename: self.homeassistant_rename,
+        })
     }
 }
 
 impl Request for Options {
-    type Response = Json;
+    type Response = EntityOptionsResponse;
 
-    async fn handle(self, b: &Bridge) -> Result<Json> {
+    async fn handle(self, b: &Bridge) -> Result<EntityOptionsResponse> {
         let id = b.group_by_name(self.id.as_str().trim())?;
         let change = b.app.set_group_options(id, &self.options)?;
         Ok(b.entity_options_response("group", self.id.as_str(), change))
@@ -150,9 +178,9 @@ impl Request for Options {
 }
 
 impl Request for AddMember {
-    type Response = Json;
+    type Response = MemberResponse;
 
-    async fn handle(self, b: &Bridge) -> Result<Json> {
+    async fn handle(self, b: &Bridge) -> Result<MemberResponse> {
         let r = self.0;
         let (id, member) = b.group_member(&r)?;
         let group_name = b.app.group_name(id);
@@ -161,14 +189,14 @@ impl Request for AddMember {
             .add_group_member(id, member.ieee, member.endpoint)
             .await?;
         tracing::info!("Successfully added '{}' to '{group_name}'", member.name);
-        Ok(r.data())
+        Ok(r.into())
     }
 }
 
 impl Request for RemoveMember {
-    type Response = Json;
+    type Response = MemberResponse;
 
-    async fn handle(self, b: &Bridge) -> Result<Json> {
+    async fn handle(self, b: &Bridge) -> Result<MemberResponse> {
         let r = self.0;
         let (id, member) = b.group_member(&r)?;
         let group_name = b.app.group_name(id);
@@ -177,14 +205,14 @@ impl Request for RemoveMember {
             .remove_group_member(id, member.ieee, member.endpoint)
             .await?;
         tracing::info!("Successfully removed '{}' from '{group_name}'", member.name);
-        Ok(r.data())
+        Ok(r.into())
     }
 }
 
 impl Request for RemoveFromAll {
-    type Response = Json;
+    type Response = MemberResponse;
 
-    async fn handle(self, b: &Bridge) -> Result<Json> {
+    async fn handle(self, b: &Bridge) -> Result<MemberResponse> {
         let r = self.0;
         let member = b.device_ref(&r.device, r.endpoint.as_ref())?;
         b.app
@@ -192,7 +220,7 @@ impl Request for RemoveFromAll {
             .remove_from_all_groups(member.ieee, member.endpoint)
             .await?;
         tracing::info!("Successfully removed '{}' from all groups", member.name);
-        Ok(r.data())
+        Ok(r.into())
     }
 }
 
@@ -207,6 +235,8 @@ impl Bridge {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
 
     #[test]

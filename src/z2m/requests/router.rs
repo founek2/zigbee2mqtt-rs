@@ -41,8 +41,7 @@ pub(super) fn route<'a, R: Request>(bridge: &'a Bridge, payload: &'a Json) -> Re
             Some(key) => parse_or(payload, key)?,
             None => parse(payload)?,
         };
-        let response = request.handle(bridge).await?;
-        Ok(serde_json::to_value(response).map_err(anyhow::Error::from)?)
+        to_json(&request.handle(bridge).await?)
     })
 }
 
@@ -53,4 +52,9 @@ pub(super) fn find(tables: &[Routes], name: &str) -> Option<Handler> {
         .flat_map(|t| t.iter())
         .find(|(n, _)| *n == name)
         .map(|(_, h)| *h)
+}
+
+/// A response's data as JSON (the tables hold handlers of every response type).
+pub(super) fn to_json(response: &impl Serialize) -> Result<Json> {
+    Ok(serde_json::to_value(response).map_err(anyhow::Error::from)?)
 }

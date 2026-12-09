@@ -45,7 +45,7 @@ copied from the device executor silently ignored timers. **Extend the existing c
 | Name → device / group / endpoint | `z2m/entity.rs`: `resolve_entity`, `device_by_name`, `group_by_name`, `device_ref`, `resolve_endpoint` | a new `Entity` variant |
 | Display name of a device ("Coordinator" or its friendly name) | `Zigbee::display_name` (`App::display_name` calls it) | |
 | Request routing and payload parsing | `z2m/requests/router.rs`: the `Request` trait, `route::<R>` in the area's table (`BRIDGE_REQUESTS`, `DEVICE_REQUESTS`, `GROUP_REQUESTS`); `payload.rs`: `Loose<T>`, `lenient` | a `#[derive(Deserialize)]` struct per request (a `#[serde(transparent)]` newtype when two requests share a payload) |
-| Response envelope (`status`, `error`, `transaction`) | `z2m/requests/mod.rs`: `response` | |
+| Response envelope (`status`, `error`, `transaction`) and the shared response shapes | `z2m/requests/mod.rs`: `response`; `Empty` (`{}`), `IdResponse` (`{id}`), `Renamed`, `EntityOptionsResponse` | a `#[derive(Serialize)]` struct next to the handler for a response of its own |
 | zigbee2mqtt's error texts (responses and the `set` / `get` log lines) | `z2m/error.rs`: `ApiError`, the core's and the application's errors mapped by `From<CoreError>` and `ApiError::publish`, the OTA extension's by `ApiError::ota` | a variant, and a line in its test |
 | Errors of the public methods of `Zigbee` and `App` | `core/error.rs`: `CoreError` / `CoreResult`; a key of a `set` / `get` that failed is a `KeyError` with the registry's `ConvertError` | a variant, for a failure a caller must tell apart |
 | Publishing `bridge/devices`, `bridge/groups`, `bridge/definitions`, `bridge/info` (coalesced), and the `bridge/event`s / `bridge/response`s that must follow them | `z2m/bridge/coalesce.rs`: `mark` + `Snapshots`, `publish_event`, `publish_response` | |
@@ -190,7 +190,9 @@ A new `bridge/request/<area>/<name>`:
    string or number fills, where zigbee2mqtt allows one); `async fn handle(self, b: &Bridge)
    -> Result<Self::Response>` (`requests::Result`, whose error is `ApiError`) resolves entities
    through `entity.rs`, makes one or two calls to `App` or `app.zigbee()`, and returns the
-   response data.
+   response data: a `#[derive(Serialize)]` struct, or a shared one from `requests/mod.rs`.
+   Values zigbee2mqtt leaves `undefined` (an echoed key the request didn't give) are `Option`s
+   with `skip_serializing_if`.
 3. Keep error messages exactly as zigbee2mqtt words them (`Device '{x}' does not exist`,
    `Invalid payload`), as `ApiError` variants in `z2m/error.rs`, grouped by the zigbee2mqtt
    file they come from. The frontend and users' scripts match on them. The one intended

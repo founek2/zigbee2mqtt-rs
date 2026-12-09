@@ -18,7 +18,8 @@ mod payload;
 mod reporting;
 mod router;
 
-use serde_json::{Map, Value as Json, json};
+use serde::Serialize;
+use serde_json::{Map, Value as Json};
 
 use super::Bridge;
 use super::entity::Entity;
@@ -32,17 +33,65 @@ use group::GROUP_REQUESTS;
 
 type Result<T, E = ApiError> = std::result::Result<T, E>;
 
-fn response(request: &Json, result: Result<Json>) -> Json {
-    let mut r = match result {
+/// `bridge/response/*` (zigbee2mqtt `getResponse`): the data (`{}` on an error), the status, the
+/// error and the request's `transaction`.
+#[derive(Serialize)]
+struct Envelope<'a> {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    data: Option<Json>,
+    status: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    error: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    transaction: Option<&'a Json>,
+}
+
+fn response(request: &Json, result: Result<Json>) -> String {
+    let transaction = request.get("transaction");
+    let envelope = match result {
         // no data (JavaScript's `undefined`) is left out
-        Ok(Json::Null) => json!({"status": "ok"}),
-        Ok(data) => json!({"data": data, "status": "ok"}),
-        Err(e) => json!({"data": {}, "status": "error", "error": format!("{e:#}")}),
+        Ok(data) => Envelope {
+            data: (!data.is_null()).then_some(data),
+            status: "ok",
+            error: None,
+            transaction,
+        },
+        Err(e) => Envelope {
+            data: Some(Json::Object(Map::new())),
+            status: "error",
+            error: Some(format!("{e:#}")),
+            transaction,
+        },
     };
-    if let Some(t) = request.get("transaction") {
-        r["transaction"] = t.clone();
-    }
-    r
+    serde_json::to_string(&envelope).expect("a response serializes")
+}
+
+/// `{}`
+#[derive(Serialize)]
+struct Empty {}
+
+/// `{id}`: the device of the request, as the request named it.
+#[derive(Serialize)]
+struct IdResponse {
+    id: String,
+}
+
+/// `device/rename`, `group/rename`.
+#[derive(Serialize)]
+struct Renamed {
+    from: String,
+    to: String,
+    homeassistant_rename: bool,
+}
+
+/// `device/options`, `group/options` (zigbee2mqtt `changeEntityOptions`): the options before and
+/// after.
+#[derive(Serialize)]
+struct EntityOptionsResponse {
+    from: Json,
+    to: Json,
+    restart_required: bool,
+    id: String,
 }
 
 /// Splits `<friendly_name>/set`, `<friendly_name>/set/<attr>` (and `get`); friendly names may contain `/`.
@@ -67,9 +116,10 @@ fn set_get_values(verb: Verb, attr: Option<&str>, payload: &Json) -> Option<Map<
     match (attr, payload) {
         (Some(a), v) => Some(Map::from_iter([(a.to_string(), v.clone())])),
         (None, Json::Object(m)) => Some(m.clone()),
-        (None, Json::String(s)) if verb == Verb::Set => {
-            Some(Map::from_iter([("state".to_string(), json!(s))]))
-        }
+        (None, Json::String(s)) if verb == Verb::Set => Some(Map::from_iter([(
+            "state".to_string(),
+            Json::from(s.as_str()),
+        )])),
         (None, _) => None,
     }
 }
@@ -84,7 +134,7 @@ impl Bridge {
             // after the snapshots the request changed, like zigbee2mqtt
             self.publish_response(
                 format!("bridge/response/{name}"),
-                response(&msg.payload, result).to_string(),
+                response(&msg.payload, result),
             )
             .await;
             return;
@@ -146,14 +196,23 @@ impl Bridge {
 
     /// zigbee2mqtt `changeEntityOptions`: logs the change and answers with the options before
     /// and after; `kind` is `device` or `group`, `id` the request's.
-    fn entity_options_response(&self, kind: &str, id: &str, change: EntityOptions) -> Json {
+    fn entity_options_response(
+        &self,
+        kind: &str,
+        id: &str,
+        change: EntityOptions,
+    ) -> EntityOptionsResponse {
         if change.restart {
             tracing::info!("New config for {kind} {id} requires restart to take effect");
         } else {
             tracing::info!("Successfully changed config for {kind} {id}");
         }
-        let restart_required = self.app.read(|v| v.config.restart_required());
-        json!({"from": change.from, "to": change.to, "restart_required": restart_required, "id": id})
+        EntityOptionsResponse {
+            from: change.from,
+            to: change.to,
+            restart_required: self.app.read(|v| v.config.restart_required()),
+            id: id.into(),
+        }
     }
 }
 
@@ -165,18 +224,28 @@ fn unsupported(name: &str) -> ApiError {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
 
     #[test]
     fn response_envelope_matches_zigbee2mqtt() {
+        fn envelope(request: &Json, result: Result<Json>) -> Json {
+            serde_json::from_str(&response(request, result)).unwrap()
+        }
         let req = json!({"time": 254, "transaction": "abc-1"});
         assert_eq!(
-            response(&req, Ok(json!({"time": 254}))),
+            envelope(&req, Ok(json!({"time": 254}))),
             json!({"data": {"time": 254}, "status": "ok", "transaction": "abc-1"})
         );
         assert_eq!(
-            response(&json!(10), Err(anyhow::anyhow!("boom").into())),
+            envelope(&json!(10), Err(anyhow::anyhow!("boom").into())),
             json!({"data": {}, "status": "error", "error": "boom"})
+        );
+        // no data
+        assert_eq!(
+            envelope(&req, Ok(Json::Null)),
+            json!({"status": "ok", "transaction": "abc-1"})
         );
     }
 
