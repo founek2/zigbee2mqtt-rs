@@ -78,20 +78,20 @@ impl From<AppEvent> for Event {
 
 /// The subscribers' queues.
 #[derive(Default)]
-pub(crate) struct EventHub {
+pub struct EventHub {
     subscribers: Mutex<Vec<std::sync::Arc<queue::Queue>>>,
 }
 
 impl EventHub {
     /// A new subscriber; `name` appears in the warnings when it falls behind.
-    pub(crate) fn subscribe(&self, name: &'static str) -> Events {
+    pub fn subscribe(&self, name: &'static str) -> Events {
         let (queue, events) = queue::Queue::new(name);
         self.subscribers.lock().push(queue);
         events
     }
 
     /// Queues `event` for every subscriber, without waiting (it may be called under a lock).
-    pub(crate) fn emit(&self, event: impl Into<Event>) {
+    pub fn emit(&self, event: impl Into<Event>) {
         let event = event.into();
         // subscribers that went away are dropped
         self.subscribers.lock().retain(|q| q.push(&event));

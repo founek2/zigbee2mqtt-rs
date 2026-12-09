@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use serde_json::{Map, Value as Json};
 
-use crate::app::App;
+use crate::App;
 use devices::{
     ConvertError, ConvertTarget, Definition, Fields, GroupMemberMeta, GroupMeta, Meta, Payload,
     Registry,

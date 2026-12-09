@@ -191,7 +191,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::app::ota::image::manufacturer;
+    use crate::ota::image::manufacturer;
 
     #[test]
     fn finds_matching_index_entry() {

@@ -5,7 +5,7 @@ use std::cmp::Ordering;
 use std::fmt::Write;
 
 use super::{Link, Node, relative};
-use crate::config::GraphvizColors;
+use app::config::GraphvizColors;
 use protocol::types::{DeviceType, Ieee};
 
 /// zigbee2mqtt `utils.toNetworkAddressHex`: `0x` and at least four lowercase digits.

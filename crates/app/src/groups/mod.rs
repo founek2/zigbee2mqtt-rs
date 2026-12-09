@@ -11,7 +11,7 @@ use std::sync::Arc;
 use serde_json::{Map, Value as Json};
 
 use super::{App, EntityOptions};
-use crate::app::AppEvent;
+use crate::AppEvent;
 use crate::config::GroupSettings;
 use devices::{Payload, PayloadExt};
 use model::database::GroupMember;

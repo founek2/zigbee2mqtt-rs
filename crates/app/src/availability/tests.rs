@@ -6,8 +6,8 @@ use std::time::Duration;
 use serde_json::{Value as Json, json};
 
 use super::Availability;
-use crate::app::test_support::controller_with;
-use crate::app::{App, AppEvent, Event, Events, Extensions};
+use crate::test_support::controller_with;
+use crate::{App, AppEvent, Event, Events, Extensions};
 use model::database::Change;
 use model::tasks::Tasks;
 use model::util::now_ms;

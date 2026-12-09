@@ -8,9 +8,9 @@ use super::Result;
 use super::device::Id;
 use super::payload::parse_or;
 use super::router::to_json;
-use crate::app::ota::{ImageSource, OtaError, OtaReply, OtaRequest, Transfer};
 use crate::z2m::Bridge;
 use crate::z2m::error::ApiError;
+use app::ota::{ImageSource, OtaError, OtaReply, OtaRequest, Transfer};
 use devices::Fields;
 
 impl Bridge {
@@ -79,7 +79,7 @@ fn number(p: &Json, key: &str) -> Option<u64> {
 /// A request through the parsing and response of the bridge, for tests of the extension.
 #[cfg(test)]
 pub(super) async fn ota_test_request(
-    ota: &crate::app::ota::OtaHandle,
+    ota: &app::ota::OtaHandle,
     ieee: protocol::types::Ieee,
     name: &str,
     p: &Json,

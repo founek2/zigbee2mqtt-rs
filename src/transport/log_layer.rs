@@ -7,7 +7,7 @@ use tokio::sync::{mpsc, watch};
 use tracing_subscriber::{EnvFilter, Registry, reload};
 
 use crate::bus::Bus;
-use crate::config::{LogLevel, Settings};
+use app::config::{LogLevel, Settings};
 
 /// Verbosity of a zigbee2mqtt log level: `error` 0, `warning` 1, `info` 2, `debug` 3.
 fn rank(level: LogLevel) -> u8 {

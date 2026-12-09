@@ -4,7 +4,7 @@ use serde_json::json;
 
 use super::{Config, state_value_template};
 
-use crate::config::LastSeen;
+use app::config::LastSeen;
 use protocol::types::Ieee;
 
 /// `settings.LOG_LEVELS`

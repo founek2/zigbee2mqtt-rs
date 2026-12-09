@@ -6,7 +6,7 @@ use serde_json::{Map, Value as Json, json};
 
 use super::discovery::{self, Config};
 use super::{Discovery, Entity, Later, hash};
-use crate::config::LastSeen;
+use app::config::LastSeen;
 use model::database::{SceneInfo, scene_list};
 use protocol::types::Ieee;
 

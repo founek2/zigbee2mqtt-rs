@@ -8,7 +8,7 @@ use rumqttc::{LastWill, MqttOptions, QoS, TlsConfiguration, Transport};
 use serde_json::json;
 
 use super::tls;
-use crate::config::MqttSettings;
+use app::config::MqttSettings;
 
 /// `mqtt.server`: `mqtt://` / `tcp://` or, with TLS, `mqtts://` / `ssl://` / `tls://`.
 #[derive(Debug, PartialEq, Eq)]

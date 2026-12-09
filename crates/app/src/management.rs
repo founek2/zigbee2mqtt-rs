@@ -4,7 +4,7 @@ use anyhow::Context;
 use serde_json::{Map, Value as Json};
 
 use super::App;
-use crate::app::AppEvent;
+use crate::AppEvent;
 use protocol::types::Ieee;
 use zigbee::{Changed, CoreResult};
 

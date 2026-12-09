@@ -6,7 +6,7 @@ use serde::Serialize;
 use serde_json::{Map, Value as Json};
 
 use super::Bridge;
-use crate::config::{Delivery, LastSeen, Output};
+use app::config::{Delivery, LastSeen, Output};
 use devices::{Payload, PayloadExt};
 use model::database::DeviceRecord;
 use protocol::types::{DeviceType, EntityId, Ieee};
@@ -403,11 +403,11 @@ mod tests {
     async fn websocket_frames_are_unchanged() {
         use std::sync::Arc;
 
-        use crate::app::ota::Ota;
-        use crate::app::test_support::{controller_in, test_dir};
-        use crate::app::{AppEvent, Event};
         use crate::bus::Bus;
         use crate::transport::websocket::{frame, tests::reference_frame};
+        use app::ota::Ota;
+        use app::test_support::{controller_in, test_dir};
+        use app::{AppEvent, Event};
         use model::tasks::Tasks;
         use zigbee::CoreEvent;
 
@@ -433,7 +433,7 @@ mod tests {
         let dir = test_dir("frames");
         let app = controller_in(&dir, yaml, &records);
         let (ota_extension, ota) = Ota::new(&dir);
-        crate::app::test_support::spawn_extension(&app, ota_extension);
+        app::test_support::spawn_extension(&app, ota_extension);
         let bus = Arc::new(Bus::new());
         let bridge = Bridge::new(
             app,

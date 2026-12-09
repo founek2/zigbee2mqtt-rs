@@ -4,8 +4,8 @@
 use serde::Serialize;
 use serde_json::Value as Json;
 
-use crate::config::LogLevel;
 use adapter::NetworkInfo;
+use app::config::LogLevel;
 use devices::DefinitionPayload;
 use protocol::types::Ieee;
 

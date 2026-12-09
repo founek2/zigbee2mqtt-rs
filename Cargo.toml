@@ -49,9 +49,6 @@ rustls = { version = "0.23.48", default-features = false, features = [
 webpki-roots = "1.0.12"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = { version = "1.0.154", features = ["preserve_order", "raw_value"] }
-# the path of an invalid setting, for zigbee2mqtt's (ajv's) wording
-serde_path_to_error = "0.1.20"
-serde_yaml = "0.9.34"
 sha2 = "0.11.2"
 thiserror = "2.0.21"
 tokio = { version = "1.54.1", features = [
@@ -65,24 +62,24 @@ tokio = { version = "1.54.1", features = [
     "fs",
     "parking_lot",
 ] }
-# tracked tasks and cancellation for an ordered shutdown
-tokio-util = { version = "0.7.20", features = ["rt"] }
 tower-http = { version = "0.7.1", features = ["fs"] }
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = [
     "env-filter",
     "parking_lot",
 ] }
-ureq = "3.5.2"
 parking_lot = "0.12.5"
-zigbee2mqtt-rs-derive = { version = "0.1.0", path = "crates/derive" }
 protocol = { package = "zigbee2mqtt-rs-protocol", version = "0.8.2", path = "crates/protocol" }
 model = { package = "zigbee2mqtt-rs-model", version = "0.8.2", path = "crates/model" }
 adapter = { package = "zigbee2mqtt-rs-adapter", version = "0.8.2", path = "crates/adapter" }
 devices = { package = "zigbee2mqtt-rs-devices", version = "0.8.2", path = "devices" }
 zigbee = { package = "zigbee2mqtt-rs-zigbee", version = "0.8.2", path = "crates/zigbee" }
+app = { package = "zigbee2mqtt-rs-app", version = "0.8.2", path = "crates/app" }
 
 [dev-dependencies]
+app = { package = "zigbee2mqtt-rs-app", version = "0.8.2", path = "crates/app", features = [
+    "test-support",
+] }
 zigbee = { package = "zigbee2mqtt-rs-zigbee", version = "0.8.2", path = "crates/zigbee", features = [
     "test-support",
 ] }

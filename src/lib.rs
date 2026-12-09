@@ -13,15 +13,14 @@
 //! * `zigbee` (the `zigbee2mqtt-rs-zigbee` crate) — the Zigbee core (`Zigbee`): the device
 //!   database, interview, requests, converter dispatch, groups, timers; it emits
 //!   `zigbee::CoreEvent`s through its host
-//! * [`app`] — the application (`App`): names, options, settings, state, persistence; it
-//!   implements the core's `Host`, emits the [`app::Event`]s and hosts the extensions
+//! * `app` (the `zigbee2mqtt-rs-app` crate) — the application (`App`): names, options,
+//!   settings (`app::config`), state, persistence; it implements the core's `Host`, emits the
+//!   `app::Event`s and hosts the extensions
 //! * [`z2m`] — the zigbee2mqtt `bridge/*` API and Home Assistant discovery on the [`bus`]
 //! * [`transport`] — MQTT and the frontend WebSocket
 //! * [`runtime`] — wiring it all together
 
-pub(crate) mod app;
 pub(crate) mod bus;
-pub(crate) mod config;
 pub mod runtime;
 pub(crate) mod sysinfo;
 pub(crate) mod transport;

@@ -11,11 +11,11 @@ use zigbee_sim::{Outgoing, SimDevice, SimFirmware, Simulator};
 use zigbee_zcl::Value;
 
 use super::ota_test_request;
-use crate::app::App;
-use crate::app::ota::{Ota, OtaHandle};
-use crate::app::test_support::{interviewed, on_adapter};
 use adapter::test_support::znp::{network, simulator, start};
 use adapter::test_support::{temp_dir, wait_for};
+use app::App;
+use app::ota::{Ota, OtaHandle};
+use app::test_support::{interviewed, on_adapter};
 use protocol::types::Ieee;
 
 const DEVICE: u64 = 0x0012_4b00_aaaa_0001;
@@ -92,7 +92,7 @@ async fn setup(name: &str) -> Setup {
     let (adapter, events) = start(&sim, network(), &dir.join("coordinator_backup.json")).await;
     let c = on_adapter(Box::new(adapter), events, &dir);
     let (ota_extension, ota) = Ota::new(&dir);
-    crate::app::test_support::spawn_extension(&c, ota_extension);
+    app::test_support::spawn_extension(&c, ota_extension);
     c.zigbee().permit_join(60, None).await.unwrap();
     let record = interviewed(&c, IEEE).await;
     assert_eq!(record.model_id.as_deref(), Some("ZBMINIR2"));

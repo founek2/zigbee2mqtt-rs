@@ -10,16 +10,16 @@ use tracing_subscriber::Layer;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 
-use crate::app::availability::Availability;
-use crate::app::ota::Ota;
-use crate::app::{App, Extensions};
-use crate::app::{Event, Events};
 use crate::bus::Bus;
-use crate::config::{Config, FrontendSettings};
 use crate::transport::{log_layer, mqtt, websocket};
 use crate::z2m::homeassistant::{self, HomeAssistant};
 use crate::z2m::{Bridge, Z2M_VERSION};
 use adapter::{self, Adapter, NetworkInfo, StartResult};
+use app::availability::Availability;
+use app::config::{Config, FrontendSettings};
+use app::ota::Ota;
+use app::{App, Extensions};
+use app::{Event, Events};
 use devices::{self, Registry};
 use model::database::Database;
 use model::tasks::Tasks;
@@ -207,7 +207,7 @@ impl Built {
         config.check_mqtt_retention()?;
         // zigbee2mqtt's homeassistant extension constructor
         if config.settings().homeassistant.enabled
-            && config.settings().advanced.output == crate::config::Output::Attribute
+            && config.settings().advanced.output == app::config::Output::Attribute
         {
             anyhow::bail!("Home Assistant integration requires 'output: json' under 'advanced'");
         }

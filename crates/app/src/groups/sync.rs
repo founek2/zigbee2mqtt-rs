@@ -4,8 +4,8 @@ use std::collections::HashSet;
 
 use serde_json::Value as Json;
 
-use crate::app::App;
-use crate::app::AppEvent;
+use crate::App;
+use crate::AppEvent;
 use devices::Payload;
 use model::database::GroupMember;
 use protocol::types::{EntityId, Ieee, OnOff};
@@ -61,7 +61,7 @@ impl App {
     /// zigbee2mqtt groups extension, device -> group: a member's change of a group property
     /// updates the optimistic groups it is in. Turning off turns the group off only when all
     /// members are off (unless `off_state: last_member_state`).
-    pub(in crate::app) fn sync_groups_from_member(&self, ieee: Ieee, update: &Payload) {
+    pub(crate) fn sync_groups_from_member(&self, ieee: Ieee, update: &Payload) {
         let shared: Payload = update
             .iter()
             .filter(|(k, _)| GROUP_PROPERTIES.contains(&k.as_str()))

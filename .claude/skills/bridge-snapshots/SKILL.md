@@ -1,6 +1,6 @@
 ---
 name: bridge-snapshots
-description: Check that zigbee2mqtt-rs's bridge/info, bridge/devices, bridge/groups and bridge/definitions are identical to zigbee2mqtt's by running zigbee2mqtt's own bridge extension (with real zigbee-herdsman and zigbee-herdsman-converters) on the same configuration.yaml and database.db, and regenerate the fixtures in src/z2m/bridge/fixtures/. Use this whenever the test bridge_snapshots_match_zigbee2mqtt fails, its fixtures need regenerating, the code that renders these payloads (src/z2m/bridge/snapshots.rs, config/info.rs, definition payloads, custom clusters) changes, or the user asks whether the bridge payloads, the frontend's device list or definitions match zigbee2mqtt, even if they don't say "snapshot" or "fixture".
+description: Check that zigbee2mqtt-rs's bridge/info, bridge/devices, bridge/groups and bridge/definitions are identical to zigbee2mqtt's by running zigbee2mqtt's own bridge extension (with real zigbee-herdsman and zigbee-herdsman-converters) on the same configuration.yaml and database.db, and regenerate the fixtures in src/z2m/bridge/fixtures/. Use this whenever the test bridge_snapshots_match_zigbee2mqtt fails, its fixtures need regenerating, the code that renders these payloads (src/z2m/bridge/snapshots.rs, crates/app/src/config/info.rs, definition payloads, custom clusters) changes, or the user asks whether the bridge payloads, the frontend's device list or definitions match zigbee2mqtt, even if they don't say "snapshot" or "fixture".
 ---
 
 # Compare the bridge snapshots with zigbee2mqtt

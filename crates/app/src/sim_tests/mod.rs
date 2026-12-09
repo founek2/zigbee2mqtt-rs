@@ -32,7 +32,7 @@ fn configurable_plug() -> Simulator {
 /// Waits (up to 5 s) until the configure that follows the interview is recorded. The interview
 /// completes before the configure runs, so the configure's binds and reports may still be on
 /// their way when `interviewed` returns.
-async fn configured(c: &crate::app::App, ieee: Ieee) {
+async fn configured(c: &crate::App, ieee: Ieee) {
     wait_for(5, || {
         c.zigbee()
             .device(ieee)
@@ -161,7 +161,7 @@ async fn bindings_reporting_and_network_tables() {
     // the configure binds genOnOff to the coordinator: count the binds only once it is done
     // (and successful, so it is not retried in the background)
     configured(&c, ieee).await;
-    let bound = |c: &crate::app::App| {
+    let bound = |c: &crate::App| {
         c.zigbee().device(ieee).unwrap().endpoints[&1]
             .binds
             .iter()

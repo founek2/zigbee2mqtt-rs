@@ -439,7 +439,7 @@ mod tests {
             link(0x0012_4b00_0000_0003, 0x0012_4b00_0000_0002, 90, vec![]),
             link(0x0012_4b00_0000_0001, 0x0012_4b00_0000_0002, 180, vec![]),
         ];
-        let colors = crate::config::GraphvizColors::default();
+        let colors = app::config::GraphvizColors::default();
         assert_eq!(
             graphviz(&nodes, &links, &colors, NOW),
             [

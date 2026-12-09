@@ -11,7 +11,7 @@ use indexmap::IndexMap;
 use serde_json::{Value as Json, json};
 use tokio::sync::broadcast;
 
-use crate::config::Delivery;
+use app::config::Delivery;
 
 /// A message published by the bridge (topic without `base_topic`). Subscribers and the
 /// retained cache share one copy (`Arc<Published>`).

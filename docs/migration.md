@@ -957,7 +957,7 @@ cover `bridge/devices`, `bridge/info`, `bridge/groups` and `bridge/definitions`.
 
 ### Step 9: workspace crates
 
-**Status: 9.0 to 9.5 done** (branch `feature/modularity`). How it differs from the plan below:
+**Status: 9.0 to 9.6 done** (branch `feature/modularity`). How it differs from the plan below:
 
 * **a:** the adapter's types are `adapter::NetworkConfig` and `adapter::SerialConfig`, because
   `znp::NetworkOptions` already names herdsman's `Models.NetworkOptions`. `NetworkSettings` is
@@ -1101,6 +1101,19 @@ step 1:
   * script bundling goes to `devices`' `build.rs` (skipping `devices/src/`);
   * `RUSTC_VERSION` goes to `api`'s `build.rs`, for `bridge/info`;
   * `build/` is deleted.
+* **9.6:** `crates/app` (`zigbee2mqtt-rs-app`, 0.8.2) holds `app/` (`mod.rs` as `lib.rs`) with
+  `config/` as `app::config`. The `#[derive(EnvOverride, RequiresRestart)]` code still names
+  `crate::config::…`, which resolves inside the crate.
+  * `app::test_support` is behind `test-support` (the bridge's tests use it). The feature turns
+    on the adapter's and devices' `test-support`. Built as library code, it uses `expect` instead
+    of `unwrap`.
+  * `EventHub` and its `subscribe` / `emit` are `pub`: the coalescing tests build their own.
+    Nothing else needed a wider visibility.
+  * The root package dropped `serde_yaml`, `serde_path_to_error`, `ureq`, `tokio-util` and
+    `zigbee2mqtt-rs-derive`.
+  * Packaging verifies with `-p zigbee2mqtt-rs-derive` in the set: crates.io's `-derive` 0.1.0
+    predates `RequiresRestart`, so **`-derive` needs a new version before publishing** (it is
+    still 0.1.0 locally).
 
 **9.1–9.8 Extraction**, one crate per PR, bottom up: protocol → model → adapter → devices →
 core → app → api → transport. Each PR:

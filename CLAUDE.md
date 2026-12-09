@@ -20,13 +20,13 @@ Dependencies only point down the list (`src/lib.rs` documents the same order). F
 | `crates/adapter` (`adapter::`) | the `Adapter` trait, EZSP and ZNP, `coordinator_backup.json` | Zigbee device logic, zigbee2mqtt names |
 | `devices/` (`devices::`, Rust in `devices/src/`, scripts in the brand folders) | definitions, converters, `Action`s (data describing work) | executing actions, I/O |
 | `crates/zigbee` (`zigbee::`) | `Zigbee` (zigbee-herdsman's part): the device database, interview, configure, requests, incoming frames and their converters, executing actions, group membership, timers, network scan, the coordinator backup | the application or anything above (a crate of its own, so it can't): names, options and state come through the `Host` trait; MQTT topics, zigbee2mqtt payload shapes |
-| `app/` | `App` (zigbee2mqtt's part below the API): names, options, settings, device and group state, groups, `set` / `get`, remove / rename, join policy, persistence, the events and the extensions' host (`Extension`, availability, OTA); it implements `Host` | Zigbee frames, `bridge/*` names, topics (an extension emits an `AppEvent`, `z2m/` publishes it) |
-| `z2m/` | the zigbee2mqtt `bridge/*` API and device / group topics: parse the request, call `App` (names, options, state) or `app.zigbee()` (Zigbee work), shape the response; Home Assistant discovery (`homeassistant/`, zigbee2mqtt topics; an `Extension` the host runs like those in `app/`) | Zigbee logic (frames, retries, scans, ZCL encoding) |
+| `crates/app` (`app::`, settings in `app::config`) | `App` (zigbee2mqtt's part below the API): names, options, settings, device and group state, groups, `set` / `get`, remove / rename, join policy, persistence, the events and the extensions' host (`Extension`, availability, OTA); it implements `Host` | Zigbee frames, `bridge/*` names, topics (an extension emits an `AppEvent`, `z2m/` publishes it) |
+| `z2m/` | the zigbee2mqtt `bridge/*` API and device / group topics: parse the request, call `App` (names, options, state) or `app.zigbee()` (Zigbee work), shape the response; Home Assistant discovery (`homeassistant/`, zigbee2mqtt topics; an `Extension` the host runs like those in `crates/app`) | Zigbee logic (frames, retries, scans, ZCL encoding) |
 | `transport/` | MQTT and WebSocket, carrying bus messages | anything topic specific beyond `base_topic` |
 
 **Rule of thumb:** if code would be the same with a different API on top (a REST API instead of
-zigbee2mqtt topics), it belongs in `crates/zigbee` or `app/`, not `z2m/`; Zigbee work goes in `crates/zigbee`,
-what needs names, options or state in `app/`. Examples: the network scan is
+zigbee2mqtt topics), it belongs in `crates/zigbee` or `crates/app`, not `z2m/`; Zigbee work goes in `crates/zigbee`,
+what needs names, options or state in `crates/app`. Examples: the network scan is
 `Zigbee::scan_network`, and `z2m/networkmap/` only renders it. Bind and unbind are
 `Zigbee::bind_endpoint` / `bind_group`, and `z2m/requests/bind.rs` only picks clusters and
 names.
@@ -50,18 +50,18 @@ copied from the device executor silently ignored timers. **Extend the existing c
 | Errors of the public methods of `Zigbee` and `App` | `crates/zigbee/src/error.rs`: `CoreError` / `CoreResult`; a key of a `set` / `get` that failed is a `KeyError` with the registry's `ConvertError` | a variant, for a failure a caller must tell apart |
 | Publishing `bridge/devices`, `bridge/groups`, `bridge/definitions`, `bridge/info` (coalesced), and the `bridge/event`s / `bridge/response`s that must follow them | `z2m/bridge/coalesce.rs`: `mark` + `Snapshots`, `publish_event`, `publish_response` | |
 | Device / group `set` / `get` | `z2m/requests/mod.rs`: `set_get` → `App::set_on` / `get_on` / `set_group` / `get_group` | |
-| `ZIGBEE2MQTT_CONFIG_*` overrides of settings | `config/env.rs` (`EnvField`), `#[derive(EnvOverride)]` from `crates/derive/` | the derive on a new settings struct, an `EnvField` impl for a new value type |
-| Settings that are `true` / `false` or an object | `config/settings.rs`: `bool_or_object` + `Toggle` | implementing `Toggle` |
-| Settings whose value is one of the schema's names (`log_level`, `last_seen`, `output`) | `config/values.rs`: an enum plus a `names!` line (`as_str`, `FromStr`, serde, ajv's `must be equal to one of the allowed values`) | |
+| `ZIGBEE2MQTT_CONFIG_*` overrides of settings | `crates/app/src/config/env.rs` (`EnvField`), `#[derive(EnvOverride)]` from `crates/derive/` | the derive on a new settings struct, an `EnvField` impl for a new value type |
+| Settings that are `true` / `false` or an object | `crates/app/src/config/settings.rs`: `bool_or_object` + `Toggle` | implementing `Toggle` |
+| Settings whose value is one of the schema's names (`log_level`, `last_seen`, `output`) | `crates/app/src/config/values.rs`: an enum plus a `names!` line (`as_str`, `FromStr`, serde, ajv's `must be equal to one of the allowed values`) | |
 | Settings liveness: read a setting where it is used, so a change applies right away | `App::settings()` (a `watch` of `Arc<Settings>`, `changed()` to react), `ExtensionCx::settings()` in extensions, `config.settings()` under the lock; never a copy taken at spawn | |
-| `restart_required` of `bridge/request/options`, `device/options`, `group/options` | `#[derive(RequiresRestart)]` (`crates/derive/`), checked against zigbee2mqtt's schema in `config/restart.rs` | `#[restart]` on a field or struct that is read only at start (a flag on a struct covers its fields), a line in that test. `Config` returns the flag in `Changed { paths, restart }` and keeps it in `restart_required()` |
-| An application (with its core) or a bridge for tests | `crates/zigbee/src/test_support.rs`: `test_core` (a core with a `TestHost`, which keeps what the core publishes; the core's tests use it), `app/test_support.rs`: `controller_with`, `controller_in`, `on_adapter` on a simulated coordinator from `adapter::test_support` (the adapter's `test-support` feature: `znp::start`, `ezsp::start`; end-to-end tests in `app/sim_tests/`); `z2m/bridge/test_support.rs`: `test_bridge` | |
+| `restart_required` of `bridge/request/options`, `device/options`, `group/options` | `#[derive(RequiresRestart)]` (`crates/derive/`), checked against zigbee2mqtt's schema in `crates/app/src/config/restart.rs` | `#[restart]` on a field or struct that is read only at start (a flag on a struct covers its fields), a line in that test. `Config` returns the flag in `Changed { paths, restart }` and keeps it in `restart_required()` |
+| An application (with its core) or a bridge for tests | `crates/zigbee/src/test_support.rs`: `test_core` (a core with a `TestHost`, which keeps what the core publishes; the core's tests use it), `crates/app/src/test_support.rs`: `controller_with`, `controller_in`, `on_adapter` on a simulated coordinator from `adapter::test_support` (the adapter's `test-support` feature: `znp::start`, `ezsp::start`; end-to-end tests in `crates/app/src/sim_tests/`); `z2m/bridge/test_support.rs`: `test_bridge` | |
 | Converter context | `Meta::new(..).with_endpoint(..)`; in the core, `self.host().converter_context(ieee).meta(def, dev)` (options, state and the converters' store, which `App` reads under one lock) | |
 | Bindings and configured reportings in the database | `EndpointRecord::record_bind` / `record_reporting` | |
 | Device or group key (cached state, timers, scene owners) | `types::EntityId` | |
 | Timers | `crates/zigbee/src/timers.rs`, keyed by `Target::entity()` (an `EntityId`) | |
 | Writing a file (atomically, through `<path>.tmp`) | `model::util::FileWrite`: `write_async` from async code, `write` at startup | |
-| Persisting `configuration.yaml`, state, database | `app/persist.rs`: each store has `take_dirty` / `mark_dirty` (the database's through `Zigbee::take_dirty` / `mark_dirty`) | a `Store` variant |
+| Persisting `configuration.yaml`, state, database | `crates/app/src/persist.rs`: each store has `take_dirty` / `mark_dirty` (the database's through `Zigbee::take_dirty` / `mark_dirty`) | a `Store` variant |
 | Changing a device or group record in `database.db` | `Database::update(ieee, Change, ..)` / `update_group`, `Zigbee::update_device(ieee, Change, ..)`: `Change::Structural` where herdsman calls `save()`, `Change::Volatile` for `last_seen` and the attribute cache. Readers get `Arc<DeviceRecord>` snapshots (`Zigbee::device`); `DeviceRecord` isn't `Clone`, and `update` copies a record only while a snapshot of it is held | |
 | The adapter's byte stream (serial or `tcp://`) | `crates/adapter/src/port.rs`: `Port` | |
 | `/proc` readings | `sysinfo.rs` | |
@@ -76,7 +76,7 @@ copied from the device executor silently ignored timers. **Extend the existing c
 Before writing a helper, search for it:
 
 ```bash
-grep -rn "pub fn\|pub(crate) fn\|pub(super) fn" crates/zigbee/src src/app src/z2m src/config crates/model/src/util.rs
+grep -rn "pub fn\|pub(crate) fn\|pub(super) fn" crates/zigbee/src crates/app/src src/z2m crates/model/src/util.rs
 ```
 
 If what you need exists but is private to another module, move it to the nearest common parent
@@ -112,7 +112,7 @@ update its callers in the same change.
 
 ## 4. The core and the application
 
-* `Zigbee` (`crates/zigbee`) and `App` (`app/`) each own their mutable state behind one private,
+* `Zigbee` (`crates/zigbee`) and `App` (`crates/app`) each own their mutable state behind one private,
   non-reentrant `parking_lot` mutex (the only mutex type; `clippy.toml` rejects
   `std::sync::Mutex`). The two locks are never held together. Read through
   `app.read(|v| ..)` (config, states) and `app.zigbee().read(|v| ..)` (database, permit join);
@@ -153,8 +153,8 @@ update its callers in the same change.
 * Neither knows about topics. To make the bridge republish something, emit an event or call
   `notify_devices_changed`, never the bus.
 * Extensions and `z2m/` get notified through `App::subscribe(name)` (an extension through
-  `Extensions::start`). Don't add callbacks into the core or `app/`. Each subscriber has a
-  bounded queue (`app/events/queue.rs`), so emitting
+  `Extensions::start`). Don't add callbacks into the core or `crates/app`. Each subscriber has a
+  bounded queue (`crates/app/src/events/queue.rs`), so emitting
   never waits and may happen under a lock. A subscriber that falls behind gets repeated
   notifications once and, beyond 256 queued events, only an entity's latest state; a new event
   variant must be placed in one of those classes (`Kind::of`). No unbounded channel outside
@@ -200,7 +200,7 @@ A new `bridge/request/<area>/<name>`:
    (`Runtime error: <message> @ '<file>' (line …)`), which points to the script. Pass it on as
    it is; don't strip it.
 4. If the handler needs Zigbee work that doesn't exist yet, add a `Zigbee` method in
-   `crates/zigbee` (or an `App` method in `app/` when it needs names, options or state). Handlers
+   `crates/zigbee` (or an `App` method in `crates/app` when it needs names, options or state). Handlers
    stay short (under ~60 lines). A long one usually hides core logic.
 5. Add a test: unit tests next to pure helpers, and an end-to-end case in
    `tests/websocket_api.rs` for new request / response shapes.

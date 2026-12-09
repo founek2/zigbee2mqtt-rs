@@ -3,10 +3,10 @@ use std::path::{Path, PathBuf};
 use serde_json::{Map, Value as Json, json};
 
 use super::*;
-use crate::app::App;
-use crate::app::test_support::spawn_extension;
 use crate::bus::Published;
-use crate::config::Config;
+use app::App;
+use app::config::Config;
+use app::test_support::spawn_extension;
 use devices::Registry;
 use model::database::Database;
 use model::tasks::Tasks;
@@ -387,7 +387,7 @@ async fn removed_devices_are_cleared_and_excluded_devices_skipped() {
         !published.iter().any(|(t, _)| t.contains(other)),
         "homeassistant: false excludes the device"
     );
-    let force = crate::app::RemoveDevice {
+    let force = app::RemoveDevice {
         force: true,
         ..Default::default()
     };

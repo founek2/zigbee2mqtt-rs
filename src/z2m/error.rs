@@ -5,7 +5,7 @@
 
 use serde_json::Value as Json;
 
-use crate::app::ota::OtaError;
+use app::ota::OtaError;
 use devices::{ConvertError, Verb};
 use zigbee::{CoreError, KeyError};
 

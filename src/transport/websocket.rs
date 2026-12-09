@@ -13,8 +13,8 @@ use serde_json::{Value as Json, json};
 use tokio::sync::{broadcast, mpsc};
 
 use crate::bus::{Body, Bus, Inbound, Scope};
-use crate::config::FrontendSettings;
 use crate::z2m::Bridge;
+use app::config::FrontendSettings;
 use model::tasks::Tasks;
 use protocol::js::stable_stringify;
 

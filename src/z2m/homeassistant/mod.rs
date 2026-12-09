@@ -36,12 +36,12 @@ use std::time::Duration;
 
 use tokio::sync::{broadcast, mpsc};
 
-use crate::app::ExtensionCx;
-use crate::app::{AppEvent, Event, Events, Extension};
 use crate::bus::{Bus, ExternalMessage};
-use crate::config::LastSeen;
-use crate::config::{HomeAssistantSettings, Settings};
 use adapter::NetworkInfo;
+use app::ExtensionCx;
+use app::config::LastSeen;
+use app::config::{HomeAssistantSettings, Settings};
+use app::{AppEvent, Event, Events, Extension};
 use protocol::types::{EntityId, Ieee};
 use zigbee::{Changed, CoreEvent, InterviewStatus};
 

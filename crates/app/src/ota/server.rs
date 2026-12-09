@@ -13,7 +13,7 @@ use super::request::QueryAnswer;
 use super::{
     Command, FRAMES_QUEUED, OtaError, OtaReply, OtaRequest, Session, Source, UpdateState, Worker,
 };
-use crate::app::{Event, Events, ExtensionCx};
+use crate::{Event, Events, ExtensionCx};
 use devices::Fields;
 use model::util::now_ms;
 use protocol::ota::cmd;
@@ -246,7 +246,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::app::test_support::{controller_with, extension};
+    use crate::test_support::{controller_with, extension};
 
     /// A request while a device has a session: `update/abort` aborts it, anything else is
     /// refused; the device's genOta commands and announce go to the session, and once its task

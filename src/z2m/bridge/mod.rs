@@ -19,10 +19,10 @@ use std::time::Duration;
 use serde_json::Value as Json;
 use tokio::sync::mpsc;
 
-use crate::app::App;
-use crate::app::ota::OtaHandle;
-use crate::app::{AppEvent, Event, Events};
 use crate::bus::{Bus, Inbound};
+use app::App;
+use app::ota::OtaHandle;
+use app::{AppEvent, Event, Events};
 use coalesce::Snapshots;
 use model::tasks::Tasks;
 pub(super) use payloads::online_payload;

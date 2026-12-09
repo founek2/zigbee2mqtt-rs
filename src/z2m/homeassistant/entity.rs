@@ -3,7 +3,7 @@
 use serde_json::{Map, Value as Json, json};
 
 use super::{Discovery, Entity};
-use crate::app::GroupInfo;
+use app::GroupInfo;
 use devices::PayloadExt;
 use protocol::js;
 use protocol::types::Ieee;

@@ -278,7 +278,7 @@ mod tests {
     use std::sync::atomic::{AtomicBool, Ordering};
 
     use super::*;
-    use crate::app::test_support::controller_with;
+    use crate::test_support::controller_with;
 
     /// `stop` ends every extension's tasks, its pending `setTimeout`s included.
     #[tokio::test(start_paused = true)]

@@ -9,9 +9,9 @@ use super::payload::{Loose, lenient};
 use super::reporting::{Configure, Read};
 use super::router::{Request, Routes, route};
 use super::{EntityOptionsResponse, IdResponse, Renamed, Result};
-use crate::app::RemoveDevice;
 use crate::z2m::Bridge;
 use crate::z2m::error::ApiError;
+use app::RemoveDevice;
 use zigbee::ConfigureTrigger;
 
 /// `bridge/request/device/*` (zigbee2mqtt's bridge and bind extensions; OTA updates are

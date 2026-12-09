@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::settings::ping_action;
-use crate::app::ExtensionCx;
+use crate::ExtensionCx;
 use devices::Fields;
 use model::database::DeviceRecord;
 use protocol::types::Ieee;

@@ -8,6 +8,7 @@
 
 pub mod availability;
 mod backup;
+pub mod config;
 pub mod events;
 mod extension;
 mod groups;
@@ -21,8 +22,8 @@ mod set_get;
 #[cfg(test)]
 mod sim_tests;
 pub mod state;
-#[cfg(test)]
-pub(crate) mod test_support;
+#[cfg(any(test, feature = "test-support"))]
+pub mod test_support;
 #[cfg(test)]
 mod tests;
 
@@ -32,7 +33,7 @@ use std::sync::{Arc, Weak};
 use parking_lot::{Mutex, MutexGuard};
 use tokio::sync::{Notify, watch};
 
-pub(crate) use events::EventHub;
+pub use events::EventHub;
 pub use events::{AppEvent, Event, Events};
 pub use extension::{Extension, ExtensionCx, Extensions};
 pub use groups::GroupInfo;

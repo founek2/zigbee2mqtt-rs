@@ -23,7 +23,7 @@ use tokio::sync::{mpsc, oneshot};
 use tokio::time::Instant;
 
 use super::Bridge;
-use crate::app::Events;
+use app::Events;
 use model::util::until;
 
 /// How long changes are collected before the snapshots are published.
@@ -205,8 +205,8 @@ impl Bridge {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::app::{Event, EventHub};
     use crate::bus::{Bus, Published};
+    use app::{Event, EventHub};
     use tokio::sync::broadcast;
     use zigbee::{Changed, CoreEvent, InterviewStatus};
 
