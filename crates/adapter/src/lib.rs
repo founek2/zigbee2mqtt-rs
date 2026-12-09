@@ -93,6 +93,28 @@ pub struct NetworkInfo {
     pub coordinator_type: &'static str,
 }
 
+/// An APS frame to one device (zigbee-herdsman `sendZclFrameToEndpoint` / `sendZdo`).
+#[derive(Debug, Clone, Copy)]
+pub struct Unicast<'a> {
+    pub nwk: u16,
+    /// 0 for a ZDO frame, whose first byte is the ZDO sequence number
+    pub profile: u16,
+    pub cluster: u16,
+    pub src_endpoint: u8,
+    pub dst_endpoint: u8,
+    pub payload: &'a [u8],
+    /// The frame asks for a response (a cluster specific one or the default response).
+    /// EmberZNet sends a frame that doesn't without APS retries.
+    pub expects_response: bool,
+    /// herdsman `disableRecovery`: one attempt, no recovery of a failed delivery or of a
+    /// missing response.
+    pub disable_recovery: bool,
+}
+
+/// zigbee-herdsman `Zcl.Clusters.zigbeeDirectConfiguration`: its frames are sent with APS
+/// encryption.
+pub const ZIGBEE_DIRECT_CLUSTER: u16 = 0x003d;
+
 /// Where [`Adapter::permit_join`] opens joining.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum JoinScope {
@@ -112,20 +134,22 @@ pub trait Adapter: Send + Sync {
     /// How the network was brought up.
     fn start_result(&self) -> StartResult;
 
-    /// Sends an APS frame to one device. Profile 0 sends a ZDO frame, whose first byte is the
-    /// ZDO sequence number. Resolves when the coordinator accepted the frame.
-    fn send_unicast<'a>(
-        &'a self,
-        nwk: u16,
-        profile: u16,
-        cluster: u16,
-        src_endpoint: u8,
-        dst_endpoint: u8,
-        payload: &'a [u8],
-    ) -> BoxFuture<'a, Result<()>>;
+    /// Sends an APS frame to one device, with the family's retries and recovery of a failed
+    /// delivery (zigbee-herdsman's `sendZclFrameToEndpoint` / `sendZdo` up to the response
+    /// wait). Resolves when the coordinator accepted the frame (EmberZNet) or confirmed its
+    /// delivery (Z-Stack).
+    fn send_unicast<'a>(&'a self, frame: Unicast<'a>) -> BoxFuture<'a, Result<()>>;
+
+    /// The device didn't answer `frame` in time: recovers (Z-Stack: rewrites the association
+    /// table entry, discovers the route) and returns whether the frame should be sent again
+    /// and its response waited for once more. Not called with `disable_recovery`.
+    fn recover_unanswered<'a>(&'a self, _frame: Unicast<'a>) -> BoxFuture<'a, Result<bool>> {
+        Box::pin(async { Ok(false) })
+    }
 
     /// Sends an APS frame to a group (destination endpoint 0xff). Resolves when the coordinator
-    /// accepted the frame.
+    /// accepted the frame, after a pause that lets it settle in the network (herdsman holds
+    /// its place in the queue meanwhile).
     fn send_multicast<'a>(
         &'a self,
         _group: u16,

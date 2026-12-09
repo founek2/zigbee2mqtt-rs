@@ -4,7 +4,6 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::settings::ping_action;
 use crate::ExtensionCx;
 use devices::Fields;
 use model::database::DeviceRecord;
@@ -26,14 +25,15 @@ pub(super) struct Pinged {
 }
 
 /// `pingQueueExecuteNext` without the queue: two attempts 3 s apart for a device that was
-/// available, one otherwise.
+/// available, one otherwise. Only the second attempt may recover (`ping(!available || i !==
+/// 2)`).
 pub(super) async fn ping(cx: ExtensionCx, dev: Arc<DeviceRecord>, available: bool) -> Pinged {
     let ieee = dev.ieee_addr;
     let name = cx.friendly_name(ieee);
     let attempts = if available { 2 } else { 1 };
     let mut success = false;
     for i in 1..=attempts {
-        match cx.execute(ieee, &ping_action(&dev)).await {
+        match cx.ping(ieee, !available || i != 2).await {
             Ok(()) => {
                 success = true;
                 tracing::debug!("Successfully pinged '{name}' (attempt {i}/{attempts})");

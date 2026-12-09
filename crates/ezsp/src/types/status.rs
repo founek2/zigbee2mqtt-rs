@@ -44,6 +44,15 @@ impl SlStatus {
     pub const NETWORK_DOWN: Self = Self(0x0016);
     /// `SL_STATUS_NOT_JOINED`: not on a network (EZSP 14 and above).
     pub const NOT_JOINED: Self = Self(0x0017);
+    /// `SL_STATUS_BUSY`: the stack can't take the request now (EZSP 14 and above).
+    pub const BUSY: Self = Self(0x0004);
+    /// `SL_STATUS_ALLOCATION_FAILED`: no buffers (EZSP 14 and above).
+    pub const ALLOCATION_FAILED: Self = Self(0x0019);
+    /// `SL_STATUS_ZIGBEE_DELIVERY_FAILED` (EZSP 14 and above).
+    pub const ZIGBEE_DELIVERY_FAILED: Self = Self(0x0c02);
+    /// `SL_STATUS_ZIGBEE_MAX_MESSAGE_LIMIT_REACHED`: too many messages in flight (EZSP 14 and
+    /// above).
+    pub const ZIGBEE_MAX_MESSAGE_LIMIT_REACHED: Self = Self(0x0c03);
 
     /// `EMBER_NETWORK_UP`, the narrow `EmberStatus` below EZSP 14. Carried raw,
     /// see [`SlStatus::decode`].
@@ -52,6 +61,15 @@ impl SlStatus {
     pub const EMBER_NETWORK_DOWN: Self = Self(0x91);
     /// `EMBER_NOT_JOINED`, the narrow `EmberStatus` below EZSP 14.
     pub const EMBER_NOT_JOINED: Self = Self(0x93);
+    /// `EMBER_NO_BUFFERS`, the narrow `EmberStatus` below EZSP 14.
+    pub const EMBER_NO_BUFFERS: Self = Self(0x18);
+    /// `EMBER_DELIVERY_FAILED`, the narrow `EmberStatus` below EZSP 14.
+    pub const EMBER_DELIVERY_FAILED: Self = Self(0x66);
+    /// `EMBER_MAX_MESSAGE_LIMIT_REACHED`, the narrow `EmberStatus` below EZSP 14.
+    pub const EMBER_MAX_MESSAGE_LIMIT_REACHED: Self = Self(0x72);
+    /// `EMBER_NETWORK_BUSY`, the narrow `EmberStatus` below EZSP 14 (`SL_STATUS_BUSY` in
+    /// `zigbee-herdsman`'s mapping).
+    pub const EMBER_NETWORK_BUSY: Self = Self(0xa1);
 
     /// Network up, in either encoding.
     ///
@@ -73,6 +91,19 @@ impl SlStatus {
     #[must_use]
     pub const fn is_not_joined(self) -> bool {
         self.0 == Self::NOT_JOINED.0 || self.0 == Self::EMBER_NOT_JOINED.0
+    }
+
+    /// Busy, in either encoding (see [`SlStatus::is_network_up`]).
+    #[must_use]
+    pub const fn is_busy(self) -> bool {
+        self.0 == Self::BUSY.0 || self.0 == Self::EMBER_NETWORK_BUSY.0
+    }
+
+    /// Too many messages in flight, in either encoding (see [`SlStatus::is_network_up`]).
+    #[must_use]
+    pub const fn is_max_message_limit_reached(self) -> bool {
+        self.0 == Self::ZIGBEE_MAX_MESSAGE_LIMIT_REACHED.0
+            || self.0 == Self::EMBER_MAX_MESSAGE_LIMIT_REACHED.0
     }
 
     /// Whether the NCP reported success.
@@ -130,6 +161,14 @@ impl core::fmt::Display for SlStatus {
             Self::EMBER_NETWORK_UP => "EMBER_NETWORK_UP",
             Self::EMBER_NETWORK_DOWN => "EMBER_NETWORK_DOWN",
             Self::EMBER_NOT_JOINED => "EMBER_NOT_JOINED",
+            Self::BUSY => "BUSY",
+            Self::ALLOCATION_FAILED => "ALLOCATION_FAILED",
+            Self::ZIGBEE_DELIVERY_FAILED => "ZIGBEE_DELIVERY_FAILED",
+            Self::ZIGBEE_MAX_MESSAGE_LIMIT_REACHED => "ZIGBEE_MAX_MESSAGE_LIMIT_REACHED",
+            Self::EMBER_NO_BUFFERS => "EMBER_NO_BUFFERS",
+            Self::EMBER_DELIVERY_FAILED => "EMBER_DELIVERY_FAILED",
+            Self::EMBER_MAX_MESSAGE_LIMIT_REACHED => "EMBER_MAX_MESSAGE_LIMIT_REACHED",
+            Self::EMBER_NETWORK_BUSY => "EMBER_NETWORK_BUSY",
             _ => return write!(f, "status {:#06x}", self.0),
         };
         write!(f, "{name} ({:#06x})", self.0)
@@ -187,6 +226,11 @@ mod tests {
         assert!(SlStatus(0x91).is_network_down() && SlStatus(0x16).is_network_down());
         assert!(SlStatus(0x93).is_not_joined() && SlStatus(0x17).is_not_joined());
         assert!(!SlStatus(0x0b13).is_network_up());
+        // `zigbee-herdsman`'s EMBER_TO_SL_STATUS_MAP: NETWORK_BUSY is BUSY
+        assert!(SlStatus(0xa1).is_busy() && SlStatus(0x04).is_busy());
+        assert!(SlStatus(0x72).is_max_message_limit_reached());
+        assert!(SlStatus(0x0c03).is_max_message_limit_reached());
+        assert!(!SlStatus(0x0c02).is_busy() && !SlStatus(0x66).is_max_message_limit_reached());
     }
 
     #[test]

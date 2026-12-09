@@ -332,8 +332,9 @@ device(#{
 * Tested on Dongle-E hardware (EmberZNet 7.4.1 to 9.1.X, EZSP v13 to v19): network resume, backup, pairing (Nous DZ,
   TS0205_smoke_2).
 * Z-Stack is tested against a simulator only. Not verified: CC2531 / Z-Stack 1.2 (not supported), the simulator
-  keeps no NIB (the NIB rewrite on restore is covered by unit tests only), outgoing AF frames are not retried on a
-  failed `AF_DATA_CONFIRM` (logged only), and ZDO requests use the generic `ZDO_SEND_DATA` command, so the firmware
+  keeps no NIB (the NIB rewrite on restore is covered by unit tests only), the recovery of a failed
+  `AF_DATA_CONFIRM` or a missing response leaves out herdsman's route discovery, network address check and
+  association table rewrite (zigbee-znp lacks the commands; the retries and pauses are there), and ZDO requests use the generic `ZDO_SEND_DATA` command, so the firmware
   must implement it (current Z-Stack 3.x.0 builds do; older firmware has not been checked).
 * Per-device link keys are not part of the backup (zigbee-herdsman does not include them either by default).
 * Green Power: endpoint 242 is registered on Z-Stack only; Green Power devices are not supported.

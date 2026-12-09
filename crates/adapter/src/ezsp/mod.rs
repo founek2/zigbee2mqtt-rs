@@ -10,6 +10,7 @@
 
 mod actor;
 mod commands;
+mod send;
 mod serial;
 mod startup;
 
@@ -19,6 +20,7 @@ use std::time::Duration;
 
 use anyhow::{Context, Result, anyhow};
 use rsezsp::Ncp;
+use rsezsp::SlStatus;
 use rsezsp::ezsp::command::{GetEui64, GetNetworkParameters};
 use rsezsp::transport::Transport;
 use rsezsp::types::aps::{ApsFrame, ApsOptions};
@@ -29,7 +31,7 @@ pub use serial::StreamTransport;
 
 use super::{
     Adapter, AdapterEvent, BROADCAST_ROUTERS, BROADCAST_RX_ON_WHEN_IDLE, BoxFuture,
-    CoordinatorBackup, JoinScope, NetworkInfo, StartResult,
+    CoordinatorBackup, JoinScope, NetworkInfo, StartResult, Unicast, ZIGBEE_DIRECT_CLUSTER,
 };
 use crate::NetworkConfig;
 use protocol::types::Ieee;
@@ -42,11 +44,12 @@ const APS_OPTIONS: ApsOptions = ApsOptions(
 );
 
 enum Request {
+    /// answered with the NCP's status, see [`send::send_status`]
     Unicast {
         nwk: u16,
         frame: ApsFrame,
         payload: Vec<u8>,
-        reply: oneshot::Sender<Result<()>>,
+        reply: oneshot::Sender<Result<SlStatus>>,
     },
     Broadcast {
         destination: u16,
@@ -200,24 +203,39 @@ impl EzspAdapter {
         }
     }
 
-    pub async fn send_unicast(
-        &self,
-        nwk: u16,
-        profile: u16,
-        cluster: u16,
-        src_ep: u8,
-        dst_ep: u8,
-        payload: &[u8],
-    ) -> Result<()> {
-        let frame = Self::frame(profile, cluster, src_ep, dst_ep, APS_OPTIONS);
-        self.request(|reply| Request::Unicast {
-            nwk,
-            frame,
-            payload: payload.to_vec(),
-            reply,
-        })
-        .await
-        .with_context(|| format!("unicast to {nwk:#06x} failed"))
+    /// zigbee-herdsman `sendZclFrameToEndpoint` (up to the response wait) and `sendZdo`: a ZCL
+    /// frame is sent again while the NCP is busy or the network is down, without APS retries
+    /// when it asks for no response; a ZDO frame is sent once.
+    pub async fn send_unicast(&self, f: Unicast<'_>) -> Result<()> {
+        let Unicast { nwk, payload, .. } = f;
+        let mut options = APS_OPTIONS;
+        if f.profile != zdo::PROFILE && !f.expects_response {
+            options = ApsOptions(options.0 & !ApsOptions::RETRY.0);
+        }
+        if f.cluster == ZIGBEE_DIRECT_CLUSTER {
+            options = ApsOptions(options.0 | ApsOptions::ENCRYPTION.0);
+        }
+        let frame = Self::frame(
+            f.profile,
+            f.cluster,
+            f.src_endpoint,
+            f.dst_endpoint,
+            options,
+        );
+        let send = || {
+            self.request(|reply| Request::Unicast {
+                nwk,
+                frame,
+                payload: payload.to_vec(),
+                reply,
+            })
+        };
+        if f.profile == zdo::PROFILE {
+            let status = send().await?;
+            return check(status, "send unicast")
+                .with_context(|| format!("ZDO {:#06x} to {nwk:#06x} failed", f.cluster));
+        }
+        send::with_retries(nwk, f.disable_recovery, send).await
     }
 
     /// zigbee-herdsman `sendZclFrameToGroup`: destination endpoint 0xff, default APS options.
@@ -237,7 +255,10 @@ impl EzspAdapter {
             reply,
         })
         .await
-        .with_context(|| format!("multicast to group {group} failed"))
+        .with_context(|| format!("multicast to group {group} failed"))?;
+        // the delivery isn't confirmed: give the frame time to settle in the network
+        tokio::time::sleep(send::MULTICAST_HOLD).await;
+        Ok(())
     }
 
     pub async fn send_zdo_broadcast(
@@ -311,24 +332,8 @@ impl Adapter for EzspAdapter {
         self.start_result
     }
 
-    fn send_unicast<'a>(
-        &'a self,
-        nwk: u16,
-        profile: u16,
-        cluster: u16,
-        src_endpoint: u8,
-        dst_endpoint: u8,
-        payload: &'a [u8],
-    ) -> BoxFuture<'a, Result<()>> {
-        Box::pin(EzspAdapter::send_unicast(
-            self,
-            nwk,
-            profile,
-            cluster,
-            src_endpoint,
-            dst_endpoint,
-            payload,
-        ))
+    fn send_unicast<'a>(&'a self, frame: Unicast<'a>) -> BoxFuture<'a, Result<()>> {
+        Box::pin(EzspAdapter::send_unicast(self, frame))
     }
 
     fn send_multicast<'a>(

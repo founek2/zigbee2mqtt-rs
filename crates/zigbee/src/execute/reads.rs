@@ -5,12 +5,26 @@ use std::sync::Arc;
 use anyhow::{Result, anyhow, bail};
 use serde_json::{Value as Json, json};
 
-use crate::Zigbee;
+use crate::{CoreResult, Zigbee};
 use adapter::HA_PROFILE;
 use devices::ZclAction;
 use protocol::types::Ieee;
 
 impl Zigbee {
+    /// herdsman `Device.ping(disableRecovery)`: reads genBasic `zclVersion` from the endpoint
+    /// with genBasic (else the first one).
+    pub async fn ping(self: &Arc<Self>, ieee: Ieee, disable_recovery: bool) -> CoreResult<()> {
+        let dev = self.device_snapshot(ieee)?;
+        let endpoint = dev
+            .endpoint_with_input_cluster(0x0000)
+            .or_else(|| dev.first_endpoint());
+        let t = self.zcl_target(ieee, ("genBasic", endpoint), HA_PROFILE)?;
+        let attributes = ["zclVersion".to_string()];
+        self.zcl_read(&t, &attributes, None, disable_recovery)
+            .await?;
+        Ok(())
+    }
+
     /// [`devices::Action::ExpectRead`]: the read must answer `attribute` = `value`.
     pub(super) async fn expect_read(
         self: &Arc<Self>,

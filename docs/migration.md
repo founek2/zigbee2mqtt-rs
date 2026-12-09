@@ -1188,7 +1188,8 @@ image builds.
 
 ### Step 10: request engine
 
-**Status: 10.1 done** (branch `feature/modularity`). How it differs from the plan below:
+**Status: 10.1 and 10.2 done** (10.2 without three Z-Stack steps, see 10.2b; branch
+`feature/modularity`). How it differs from the plan below:
 
 * **10.1:** the queue is `RequestQueue` (`crates/zigbee/src/request/queue.rs`), a port of
   herdsman's `Queue`: the oldest waiting job whose key isn't running starts next, so a busy
@@ -1209,6 +1210,37 @@ image builds.
     `0xfc11` cluster, so configure's read of `externalTriggerMode` timed out after 10 s and the
     OTA answers waited behind it, as they would in herdsman. The simulated device now has the
     attribute, as the real one does.
+* **10.2:** the retries stay in each adapter's send future (herdsman runs them inside its queue
+  job too), not in a shared `RequestEngine` policy: the two families retry on different
+  signals (Ember on the NCP's send status, Z-Stack on `AF_DATA_CONFIRM`).
+  * `Adapter::send_unicast` takes an `adapter::Unicast` (moved down from the core) with
+    `expects_response` and `disable_recovery`.
+  * **Ember** (`ezsp/send.rs`): a ZCL frame gets 3 attempts, 500 ms after `BUSY` /
+    `MAX_MESSAGE_LIMIT_REACHED`, 1500 ms after `NETWORK_DOWN` (an ASH send window that is full
+    counts as `NO_TX_SPACE`, `NotConnected` as `NOT_CONNECTED`); other statuses fail at once.
+    `RETRY` is cleared when no response is asked for; ZDO frames get one attempt. A group frame
+    holds its place for 500 ms. The EZSP crate got the statuses (both widths).
+  * **Z-Stack** (`znp/send.rs`): a ZCL frame waits for its `AF_DATA_CONFIRM` (10 s) and is sent
+    again up to 5 times on the recoverable statuses (2 s pauses, route discovery, network
+    address check, as herdsman orders them). The error is herdsman's `Data request failed with
+    error: 'MAC_NO_ACK' (0xe9)`. Group frames wait for their confirm (3 s), retry on a busy
+    channel or full buffers, then hold 200 ms. A failed node descriptor request is sent again
+    after a route discovery.
+  * **Response timeout recovery** stays in the core: `Link::request` takes a closure that
+    registers the response wait, and after a `ResponseTimeout` (without `disable_recovery`) it
+    calls `Adapter::recover_unanswered` and, if that returns true (Z-Stack, ZCL), sends and
+    waits once more in the same job. Unlike herdsman, the resend starts the data confirm
+    attempts afresh.
+  * `ZclRequest::disable_recovery`; herdsman's `Device.ping(disableRecovery)` is
+    `Zigbee::ping`, and the availability ping recovers only on its second attempt, like
+    zigbee2mqtt's `ping(!available || i !== 2)`. Rhai gets the option with `sendPolicy` (10.3).
+  * Frames of the Zigbee Direct cluster (`0x003d`) are sent with APS encryption on both
+    families, as in herdsman.
+* **10.2b (open):** zigbee-znp 0.4.0 has no `UTIL_ASSOC_GET_WITH_ADDRESS` / `REMOVE` / `ADD`,
+  `ZDO_EXT_ROUTE_DISC` or `ZDO_NWK_ADDR_REQ` (and no raw MT requests). Until it does, a route
+  discovery is only its 3 s settling pause, the network address check does nothing, and the
+  association table rewrite (`MAC_TRANSACTION_EXPIRED`, response timeout) is left out. `Unicast`
+  then needs the device's IEEE address.
 
 **herdsman, for reference:**
 

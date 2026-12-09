@@ -12,6 +12,17 @@ project "implemented" and "seen to work on a device" are different claims.
 [Keep a Changelog]: https://keepachangelog.com/en/1.1.0/
 [Semantic Versioning]: https://semver.org/spec/v2.0.0.html
 
+## [Unreleased]
+
+### Added
+
+- `SlStatus::BUSY`, `ALLOCATION_FAILED`, `ZIGBEE_DELIVERY_FAILED`,
+  `ZIGBEE_MAX_MESSAGE_LIMIT_REACHED` and the narrow `EMBER_NO_BUFFERS`,
+  `EMBER_DELIVERY_FAILED`, `EMBER_MAX_MESSAGE_LIMIT_REACHED`, `EMBER_NETWORK_BUSY`,
+  with `is_busy` and `is_max_message_limit_reached` matching either width (as
+  `zigbee-herdsman` maps `NETWORK_BUSY` to `BUSY`). For send retries; **not yet
+  verified on hardware.**
+
 ## [0.2.1]
 
 ### Added

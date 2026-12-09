@@ -3,7 +3,7 @@
 use serde_json::Value as Json;
 
 use crate::ExtensionCx;
-use devices::{Action, Fields, ZclAction};
+use devices::Fields;
 use model::database::DeviceRecord;
 use model::util::now_ms;
 use protocol::types::DeviceType;
@@ -80,14 +80,6 @@ pub(super) fn is_active(dev: &DeviceRecord) -> bool {
 /// `isAvailable`: a message within the timeout.
 pub(super) fn is_available(dev: &DeviceRecord, s: &DeviceAvailability) -> bool {
     ((now_ms() - dev.last_seen.unwrap_or(0)) as f64) < s.timeout_ms
-}
-
-/// `zh.Device.ping()`: read genBasic `zclVersion` from the endpoint with genBasic.
-pub(super) fn ping_action(dev: &DeviceRecord) -> Action {
-    let endpoint = dev
-        .endpoint_with_input_cluster(0x0000)
-        .or_else(|| dev.first_endpoint());
-    Action::Zcl(ZclAction::read("genBasic", ["zclVersion"]).endpoint(endpoint))
 }
 
 #[cfg(test)]

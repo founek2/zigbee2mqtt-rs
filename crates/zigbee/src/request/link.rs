@@ -3,30 +3,22 @@
 //!
 //! As in herdsman's EmberZNet and Z-Stack adapters, a frame to a device is a job keyed by the
 //! device's network address, and a request holds its place through the wait for its
-//! response. Group frames, permit join, install codes and backups are jobs without a key.
+//! response (and, on Z-Stack, through the recovery when none came). Group frames, permit
+//! join, install codes and backups are jobs without a key.
 
 use std::future::Future;
 
 use anyhow::Result;
 
+use super::ResponseTimeout;
 use super::queue::RequestQueue;
-use adapter::{Adapter, CoordinatorBackup, JoinScope};
+use adapter::{Adapter, CoordinatorBackup, JoinScope, Unicast};
 use protocol::types::Ieee;
 
 /// The coordinator adapter and its request queue.
 pub struct Link {
     adapter: Box<dyn Adapter>,
     queue: RequestQueue,
-}
-
-/// An APS frame to one device.
-pub(crate) struct Unicast<'a> {
-    pub nwk: u16,
-    pub profile: u16,
-    pub cluster: u16,
-    pub src_endpoint: u8,
-    pub dst_endpoint: u8,
-    pub payload: &'a [u8],
 }
 
 impl Link {
@@ -47,33 +39,40 @@ impl Link {
     /// Sends a frame to a device, after the requests to it that came before.
     pub(crate) async fn send(&self, frame: Unicast<'_>) -> Result<()> {
         let key = Some(frame.nwk);
-        self.queue.execute(key, self.send_unicast(&frame)).await
+        self.queue
+            .execute(key, self.adapter.send_unicast(frame))
+            .await
     }
 
-    /// Sends a frame to a device and waits for `response`, holding the device's place in the
-    /// queue until the response came (or `response` failed).
-    pub(crate) async fn request<T>(
+    /// Sends a frame to a device and waits for the response `response()` waits for (it is
+    /// called before the frame goes out, so it may register the request first), holding the
+    /// device's place in the queue until the response came or the wait failed. When the
+    /// response times out, the adapter may recover ([`Adapter::recover_unanswered`]) and the
+    /// frame is sent and waited for once more (herdsman's `responseAttempt`).
+    pub(crate) async fn request<T, F: Future<Output = Result<T>>>(
         &self,
         frame: Unicast<'_>,
-        response: impl Future<Output = Result<T>>,
+        mut response: impl FnMut() -> F,
     ) -> Result<T> {
         let job = async {
-            self.send_unicast(&frame).await?;
-            response.await
+            let mut recovered = false;
+            loop {
+                let answer = response();
+                self.adapter.send_unicast(frame).await?;
+                match answer.await {
+                    Err(e)
+                        if e.is::<ResponseTimeout>() && !recovered && !frame.disable_recovery =>
+                    {
+                        recovered = true;
+                        if !self.adapter.recover_unanswered(frame).await? {
+                            return Err(e);
+                        }
+                    }
+                    answer => return answer,
+                }
+            }
         };
         self.queue.execute(Some(frame.nwk), job).await
-    }
-
-    fn send_unicast<'a>(&'a self, f: &'a Unicast<'a>) -> impl Future<Output = Result<()>> + 'a {
-        let Unicast {
-            nwk,
-            profile,
-            cluster,
-            src_endpoint,
-            dst_endpoint,
-            payload,
-        } = *f;
-        (self.adapter).send_unicast(nwk, profile, cluster, src_endpoint, dst_endpoint, payload)
     }
 
     /// Sends a frame to a group (destination endpoint 0xff).

@@ -241,6 +241,11 @@ impl ExtensionCx {
         Ok(self.app.zigbee().execute(ieee, action).await?)
     }
 
+    /// See [`zigbee::Zigbee::ping`].
+    pub async fn ping(&self, ieee: Ieee, disable_recovery: bool) -> Result<()> {
+        Ok(self.app.zigbee().ping(ieee, disable_recovery).await?)
+    }
+
     /// A cluster specific server -> client command, see
     /// [`zigbee::Zigbee::send_zcl_response`].
     pub async fn send_zcl_response(

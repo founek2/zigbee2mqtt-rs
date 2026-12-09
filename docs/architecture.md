@@ -600,7 +600,7 @@ use the same variants.
 | `log_namespaced_levels`, `log_debug_namespace_ignore` | the log layer, configured from the `Settings` watch (tracing targets per namespace) |
 | Converters that await a read | `Action::ReadThen` |
 | `meta.overrideHaDiscoveryPayload` | a definition hook returning a JSON patch, applied in `z2m-api` discovery |
-| Retries of failed Z-Stack AF frames | `RequestEngine` retry policy, the same for both adapter families |
+| Route discovery, network address check and association table rewrite in the Z-Stack recovery | `adapter::znp::send`, once zigbee-znp has the MT commands (the retries themselves are in each adapter's send, step 10.2) |
 | Green Power devices | `zigbee-core`: a `GreenPower` device kind and frame path; `devices` converters as for ZCL |
 | A second API (REST, Matter bridge) | a crate next to `z2m-api`; `app` and below unchanged |
 | More devices | unchanged: Rhai scripts, `migrate-converter` skill |
@@ -655,6 +655,10 @@ the current design has no place for.
 * **Request concurrency follows herdsman.** `adapter_concurrent` (and the family defaults: 16, or
   2 on Z-Stack older than 3.x.0) limits whole requests in flight, as herdsman's adapter queue does,
   not frames. The `RequestEngine`'s `AdapterLimit` implements that.
+* **Send retries stay in the adapters.** Each family retries the way its herdsman adapter does
+  (Ember on the NCP's send status, Z-Stack on `AF_DATA_CONFIRM`), inside its send future and so
+  inside the request's place in the queue. Only the recovery after a missing response needs
+  the core's response wait; `Link` asks the adapter (`Adapter::recover_unanswered`).
 * **The converter store is keyed by `Ieee`.** herdsman's `globalStore` moves out of the `Registry`
   and lives next to the `StateCache` in `app`, as `HashMap<Ieee, ..>`. Forgetting a device then
   clears its record, state, converter store and timers in one place.

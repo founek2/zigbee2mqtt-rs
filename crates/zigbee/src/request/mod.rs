@@ -6,7 +6,6 @@ mod link;
 mod queue;
 
 pub use link::Link;
-use link::Unicast;
 
 use parking_lot::Mutex;
 use std::collections::HashMap;
@@ -18,12 +17,21 @@ use anyhow::{Result, bail};
 use tokio::sync::oneshot;
 
 use super::{CoreResult, Zigbee};
-use adapter::{COORDINATOR_ENDPOINT, HA_PROFILE};
+use adapter::{COORDINATOR_ENDPOINT, HA_PROFILE, Unicast};
 use protocol::zcl::specific::ClusterCommand;
 use protocol::zcl::{self, Frame, cmd};
 use protocol::zdo;
 
 const RESPONSE_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// No response came in time (herdsman's response timeout); [`Link::request`] may recover and
+/// ask once more.
+#[derive(Debug, thiserror::Error)]
+#[error("{what}: timeout after {}s", timeout.as_secs())]
+struct ResponseTimeout {
+    what: String,
+    timeout: Duration,
+}
 
 /// A ZDO request waiting for its response (the response cluster has bit 15 set).
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -160,7 +168,11 @@ impl Requests {
         match tokio::time::timeout(self.timeout, &mut waiter.rx).await {
             Ok(Ok(r)) => Ok(r),
             Ok(Err(_)) => bail!("{what}: request cancelled"),
-            Err(_) => bail!("{what}: timeout after {}s", self.timeout.as_secs()),
+            Err(_) => Err(ResponseTimeout {
+                what: what.to_string(),
+                timeout: self.timeout,
+            }
+            .into()),
         }
     }
 
@@ -228,6 +240,8 @@ pub(super) struct ZclRequest {
     /// The frame's disable default response flag (`None`: a default response is asked for
     /// when waiting for a cluster specific command).
     pub disable_default_response: Option<bool>,
+    /// herdsman `disableRecovery`: no second attempt, no recovery of a missing response.
+    pub disable_recovery: bool,
 }
 
 impl ZclRequest {
@@ -248,6 +262,7 @@ impl ZclRequest {
             tsn: None,
             src_endpoint: COORDINATOR_ENDPOINT,
             disable_default_response: None,
+            disable_recovery: false,
         }
     }
 
@@ -283,6 +298,13 @@ impl ZclRequest {
         Self { profile, ..self }
     }
 
+    pub fn disable_recovery(self, disable_recovery: bool) -> Self {
+        Self {
+            disable_recovery,
+            ..self
+        }
+    }
+
     /// An answer to a request of the device (herdsman `endpoint.commandResponse`): sent in this
     /// direction with the request's sequence number (`None`: a new one).
     pub fn reply(self, server_to_client: bool, tsn: Option<u8>) -> Self {
@@ -316,10 +338,15 @@ impl Zigbee {
             src_endpoint: 0,
             dst_endpoint: 0,
             payload: &payload,
+            expects_response: true,
+            disable_recovery: false,
         };
-        let waiter = self.requests.zdo.register(key, ());
         let what = format!("ZDO {cluster:#06x} to {nwk:#06x}");
-        link.request(frame, self.requests.wait(waiter, &what)).await
+        let response = || {
+            let waiter = self.requests.zdo.register(key.clone(), ());
+            self.requests.wait(waiter, &what)
+        };
+        link.request(frame, response).await
     }
 
     /// The frame of a request, with a new sequence number unless it answers one.
@@ -369,6 +396,7 @@ impl Zigbee {
             profile,
             response,
             src_endpoint,
+            disable_recovery,
             ..
         } = req;
         let link = self.link()?;
@@ -380,6 +408,8 @@ impl Zigbee {
             src_endpoint,
             dst_endpoint: endpoint,
             payload: &payload,
+            expects_response: wait || !frame.header.disable_default_response,
+            disable_recovery,
         };
         if !wait {
             link.send(unicast).await?;
@@ -389,14 +419,13 @@ impl Zigbee {
             nwk,
             seq: frame.header.seq,
         };
-        let waiter = self
-            .requests
-            .zcl
-            .register(key, response.map(|c| (cluster, c)));
         let what = format!("ZCL {} to {nwk:#06x}", zcl::cluster_name(cluster));
-        let reply = link
-            .request(unicast, self.requests.wait(waiter, &what))
-            .await?;
+        let expects = response.map(|c| (cluster, c));
+        let response = || {
+            let waiter = self.requests.zcl.register(key.clone(), expects);
+            self.requests.wait(waiter, &what)
+        };
+        let reply = link.request(unicast, response).await?;
         Ok(Some(reply))
     }
 
@@ -474,6 +503,8 @@ impl Zigbee {
                 src_endpoint: COORDINATOR_ENDPOINT,
                 dst_endpoint: endpoint,
                 payload: &payload,
+                expects_response: !frame.header.disable_default_response,
+                disable_recovery: false,
             })
             .await
     }

@@ -15,7 +15,7 @@ use protocol::types::Ieee;
 use protocol::zcl::{self, Clusters, cmd};
 
 /// The device, cluster and endpoint a [`ZclAction`] addresses.
-struct ZclTarget<'a> {
+pub(super) struct ZclTarget<'a> {
     ieee: Ieee,
     dev: Arc<DeviceRecord>,
     def: Option<Arc<Definition>>,
@@ -156,7 +156,9 @@ impl Zigbee {
                 manufacturer_code,
                 ..
             } => {
-                return self.zcl_read(&t, attributes, *manufacturer_code).await;
+                return self
+                    .zcl_read(&t, attributes, *manufacturer_code, false)
+                    .await;
             }
             ZclAction::Write {
                 attributes,
@@ -223,7 +225,7 @@ impl Zigbee {
 
     /// Resolves the device, cluster and endpoint of a request to `cluster_name` (on `endpoint`,
     /// else the first endpoint with the cluster).
-    fn zcl_target<'a>(
+    pub(super) fn zcl_target<'a>(
         &self,
         ieee: Ieee,
         (cluster_name, endpoint): (&'a str, Option<u8>),
@@ -252,11 +254,13 @@ impl Zigbee {
     }
 
     /// Reads attributes; returns the values read (failures are reported only when all failed).
-    async fn zcl_read(
+    /// Reads `attributes`; `disable_recovery` is herdsman's option of the read.
+    pub(super) async fn zcl_read(
         &self,
         t: &ZclTarget<'_>,
         attributes: &[String],
         manufacturer_code: Option<u16>,
+        disable_recovery: bool,
     ) -> Result<Map<String, Json>> {
         let clusters = t.clusters();
         let (ids, manufacturer_code) =
@@ -269,7 +273,8 @@ impl Zigbee {
             zcl::encode_read(&ids),
         )
         .manufacturer(manufacturer_code)
-        .profile(t.profile);
+        .profile(t.profile)
+        .disable_recovery(disable_recovery);
         let mut values = Map::new();
         let Some(f) = self.zcl_request(req).await? else {
             return Ok(values);

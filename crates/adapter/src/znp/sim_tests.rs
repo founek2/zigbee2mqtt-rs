@@ -97,3 +97,34 @@ async fn restores_the_network_from_the_backup() {
     // the coordinator takes over the old adapter's IEEE address
     assert_eq!(adapter.info().ieee.to_string(), "0x00124b0011223344");
 }
+
+/// A frame to a device that doesn't answer fails with herdsman's `DataConfirmError` once the
+/// data confirm reports MAC_NO_ACK (here without recovery, so it doesn't take 7 s); a group
+/// frame is confirmed and then holds its place for 200 ms.
+#[tokio::test]
+async fn data_confirms_are_awaited() {
+    let dir = temp_dir("znp-confirm");
+    let sim = simulator(vec![]);
+    let (adapter, _events) = start(&sim, network(), &dir.join("coordinator_backup.json")).await;
+    let frame = Unicast {
+        nwk: 0x4321,
+        profile: HA_PROFILE,
+        cluster: 6,
+        src_endpoint: 1,
+        dst_endpoint: 1,
+        payload: &[0x10, 1, 0x02],
+        expects_response: true,
+        disable_recovery: true,
+    };
+    let e = adapter.send_unicast(frame).await.unwrap_err();
+    assert_eq!(
+        format!("{e:#}"),
+        "unicast to 0x4321 failed: Data request failed with error: 'MAC_NO_ACK' (0xe9)"
+    );
+    let start = tokio::time::Instant::now();
+    adapter
+        .send_multicast(5, HA_PROFILE, 6, 1, &[0x11, 2, 0x02])
+        .await
+        .unwrap();
+    assert!(start.elapsed() >= Duration::from_millis(200));
+}

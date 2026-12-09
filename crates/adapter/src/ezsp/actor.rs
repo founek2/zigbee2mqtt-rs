@@ -111,11 +111,8 @@ async fn handle<T: Transport>(ncp: &mut Ncp<T>, req: Request) {
                 message_tag: next_tag(),
                 message: payload,
             };
-            let _ = reply.send(
-                cmd(ncp, send, "send unicast")
-                    .await
-                    .and_then(|r| check(r.status, "send unicast")),
-            );
+            let sent = ncp.command(send).await.map(|r| r.status);
+            let _ = reply.send(Ok(super::send::send_status(sent)));
         }
         Request::Broadcast {
             destination,

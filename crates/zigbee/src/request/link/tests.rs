@@ -20,6 +20,10 @@ struct Recorder {
     sends: Sends,
     start: Instant,
     in_flight: Arc<Mutex<(usize, usize)>>,
+    /// what [`Adapter::recover_unanswered`] answers
+    recovers: bool,
+    /// the frames `recover_unanswered` was called with (their network addresses)
+    recovered: Arc<Mutex<Vec<u16>>>,
 }
 
 impl Recorder {
@@ -38,6 +42,8 @@ impl Recorder {
             sends: Arc::default(),
             start: Instant::now(),
             in_flight: Arc::default(),
+            recovers: false,
+            recovered: Arc::default(),
         }
     }
 }
@@ -49,17 +55,9 @@ impl Adapter for Recorder {
     fn start_result(&self) -> StartResult {
         StartResult::Resumed
     }
-    fn send_unicast<'a>(
-        &'a self,
-        nwk: u16,
-        _: u16,
-        _: u16,
-        _: u8,
-        _: u8,
-        _: &'a [u8],
-    ) -> BoxFuture<'a, Result<()>> {
+    fn send_unicast<'a>(&'a self, frame: Unicast<'a>) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
-            self.sends.lock().push((nwk, self.start.elapsed()));
+            self.sends.lock().push((frame.nwk, self.start.elapsed()));
             {
                 let mut n = self.in_flight.lock();
                 n.0 += 1;
@@ -69,6 +67,11 @@ impl Adapter for Recorder {
             self.in_flight.lock().0 -= 1;
             Ok(())
         })
+    }
+    fn recover_unanswered<'a>(&'a self, frame: Unicast<'a>) -> BoxFuture<'a, Result<bool>> {
+        self.recovered.lock().push(frame.nwk);
+        let recovers = self.recovers;
+        Box::pin(async move { Ok(recovers) })
     }
     fn permit_join(&self, _: u8, _: JoinScope) -> BoxFuture<'_, Result<()>> {
         Box::pin(async { Ok(()) })
@@ -99,6 +102,8 @@ fn frame(nwk: u16) -> Unicast<'static> {
         src_endpoint: 1,
         dst_endpoint: 1,
         payload: &[],
+        expects_response: true,
+        disable_recovery: false,
     }
 }
 
@@ -141,7 +146,7 @@ async fn concurrent_falls_back_to_the_adapters_default() {
 async fn a_request_holds_the_devices_place_until_its_response() {
     let (link, sends) = link(None, 1);
     let (read, answer) = tokio::join!(
-        link.request(frame(1), response_after(50)),
+        link.request(frame(1), || response_after(50)),
         link.send(frame(1)),
     );
     read.unwrap();
@@ -153,8 +158,8 @@ async fn a_request_holds_the_devices_place_until_its_response() {
 async fn requests_to_other_devices_go_out_meanwhile() {
     let (link, sends) = link(None, 1);
     let (a, b) = tokio::join!(
-        link.request(frame(1), response_after(50)),
-        link.request(frame(2), response_after(50)),
+        link.request(frame(1), || response_after(50)),
+        link.request(frame(2), || response_after(50)),
     );
     a.unwrap();
     b.unwrap();
@@ -167,7 +172,7 @@ async fn requests_to_other_devices_go_out_meanwhile() {
 async fn the_response_wait_takes_a_place() {
     let (link, sends) = link(Some(1), 1);
     let (a, b) = tokio::join!(
-        link.request(frame(1), response_after(50)),
+        link.request(frame(1), || response_after(50)),
         link.send(frame(2)),
     );
     a.unwrap();
@@ -180,9 +185,89 @@ async fn the_response_wait_takes_a_place() {
 #[tokio::test(start_paused = true)]
 async fn a_failed_request_frees_the_device() {
     let (link, sends) = link(None, 1);
-    let failed = async { anyhow::bail!("no response") };
-    let (a, b) = tokio::join!(link.request::<()>(frame(1), failed), link.send(frame(1)));
+    let failed = || async { anyhow::bail!("no response") };
+    let (a, b) = tokio::join!(link.request::<(), _>(frame(1), failed), link.send(frame(1)));
     assert!(a.is_err());
     b.unwrap();
     assert_eq!(sent(&sends), [(1, 0), (1, 1)]);
+}
+
+/// A response wait that times out after `ms`, as [`Requests::wait`] does.
+async fn timeout_after(ms: u64) -> Result<()> {
+    tokio::time::sleep(Duration::from_millis(ms)).await;
+    Err(ResponseTimeout {
+        what: "ZCL genOnOff to 0x0001".into(),
+        timeout: Duration::from_millis(ms),
+    }
+    .into())
+}
+
+/// A recorder that recovers or not, with its log of sends and recoveries.
+fn recovering(recovers: bool) -> (Link, Sends, Arc<Mutex<Vec<u16>>>) {
+    let mut recorder = Recorder::new(1, 3);
+    recorder.recovers = recovers;
+    let (sends, recovered) = (recorder.sends.clone(), recorder.recovered.clone());
+    (Link::new(Box::new(recorder), None), sends, recovered)
+}
+
+/// herdsman zstack's `responseAttempt`: after a response timeout the adapter recovers and
+/// the frame is sent and waited for once more, still in the device's place in the queue.
+#[tokio::test(start_paused = true)]
+async fn an_unanswered_request_is_sent_again_once_the_adapter_recovered() {
+    let (link, sends, recovered) = recovering(true);
+    let mut waits = 0;
+    let response = || {
+        waits += 1;
+        let first = waits == 1;
+        async move {
+            if first {
+                timeout_after(50).await
+            } else {
+                response_after(20).await
+            }
+        }
+    };
+    let (read, next) = tokio::join!(link.request(frame(1), response), link.send(frame(1)));
+    read.unwrap();
+    next.unwrap();
+    assert_eq!(*recovered.lock(), [1]);
+    assert_eq!(sent(&sends), [(1, 0), (1, 51), (1, 72)]);
+}
+
+/// One recovery at most; without one (EmberZNet, a ZDO frame) or with `disable_recovery`
+/// the timeout is the request's error.
+#[tokio::test(start_paused = true)]
+async fn a_request_is_recovered_once_at_most() {
+    let (link, sends, recovered) = recovering(true);
+    let r = link.request(frame(1), || timeout_after(50)).await;
+    assert!(r.unwrap_err().is::<ResponseTimeout>());
+    assert_eq!(*recovered.lock(), [1]);
+    assert_eq!(sent(&sends), [(1, 0), (1, 51)]);
+
+    let (link, sends, recovered) = recovering(false);
+    let r = link.request(frame(1), || timeout_after(50)).await;
+    assert!(r.is_err());
+    assert_eq!(*recovered.lock(), [1]);
+    assert_eq!(sent(&sends).len(), 1);
+
+    let (link, sends, recovered) = recovering(true);
+    let no_recovery = Unicast {
+        disable_recovery: true,
+        ..frame(1)
+    };
+    let r = link.request(no_recovery, || timeout_after(50)).await;
+    assert!(r.is_err());
+    assert!(recovered.lock().is_empty());
+    assert_eq!(sent(&sends).len(), 1);
+}
+
+/// Only a timeout is recovered from, not another failure of the wait.
+#[tokio::test(start_paused = true)]
+async fn other_failures_are_not_recovered() {
+    let (link, _, recovered) = recovering(true);
+    let r = link
+        .request::<(), _>(frame(1), || async { anyhow::bail!("cancelled") })
+        .await;
+    assert!(r.is_err());
+    assert!(recovered.lock().is_empty());
 }

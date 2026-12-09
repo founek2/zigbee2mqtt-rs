@@ -2,27 +2,32 @@
 //! with Z-Stack 3.0.x), built on `zigbee-znp`.
 //!
 //! Startup mirrors zigbee-herdsman's zstack adapter (see [`startup`]); afterwards ZCL frames go
-//! out as `AF_DATA_REQUEST`, ZDO frames as `ZDO_SEND_DATA`, and incoming traffic arrives as
-//! `AF_INCOMING_MSG`, raw `ZDO_MSG_CB_INCOMING` frames and join / leave / announce indications.
+//! out as `AF_DATA_REQUEST`, confirmed and sent again on failure (see [`send`]), ZDO frames as
+//! `ZDO_SEND_DATA`, and incoming traffic arrives as `AF_INCOMING_MSG`, raw
+//! `ZDO_MSG_CB_INCOMING` frames and join / leave / announce indications.
 
 mod nv;
+mod send;
 mod startup;
+mod status;
 
 use std::path::Path;
-use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::atomic::AtomicU8;
 use std::time::Duration;
 
 use crate::port::Port;
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result};
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::sync::mpsc;
 use zigbee_znp::client::{ClientConfig, Znp, ZnpEvent};
 use zigbee_znp::ids::{addr_mode, product};
+
+use send::Confirms;
 use zigbee_znp::{Indication, Request};
 
 use super::{
     Adapter, AdapterEvent, BROADCAST_ROUTERS, BoxFuture, CoordinatorBackup, HA_PROFILE, JoinScope,
-    NetworkInfo, StartResult,
+    NetworkInfo, StartResult, Unicast,
 };
 use crate::NetworkConfig;
 use protocol::types::Ieee;
@@ -38,6 +43,7 @@ pub struct ZnpAdapter {
     znp: Znp,
     product: u8,
     trans_id: AtomicU8,
+    confirms: Confirms,
     info: NetworkInfo,
     start_result: StartResult,
 }
@@ -142,111 +148,22 @@ impl ZnpAdapter {
         );
 
         let (events_tx, events_rx) = mpsc::channel(256);
+        let confirms = Confirms::default();
         for indication in pending {
-            forward(indication, &events_tx).await;
+            forward(indication, &events_tx, &confirms).await;
         }
-        tokio::spawn(event_loop(znp_events, events_tx));
+        tokio::spawn(event_loop(znp_events, events_tx, confirms.clone()));
         Ok((
             Self {
                 znp,
                 product: version.product,
                 trans_id: AtomicU8::new(1),
+                confirms,
                 info,
                 start_result,
             },
             events_rx,
         ))
-    }
-
-    fn next_trans_id(&self) -> u8 {
-        self.trans_id.fetch_add(1, Ordering::Relaxed)
-    }
-
-    async fn unicast(
-        &self,
-        nwk: u16,
-        profile: u16,
-        cluster: u16,
-        src_endpoint: u8,
-        dst_endpoint: u8,
-        payload: &[u8],
-    ) -> Result<()> {
-        if profile == zdo::PROFILE {
-            let Some((&tsn, data)) = payload.split_first() else {
-                bail!("empty ZDO frame")
-            };
-            self.znp
-                .request_ok(Request::ZdoSendData {
-                    destination: nwk,
-                    tsn,
-                    cluster,
-                    data: data.to_vec(),
-                })
-                .await
-                .with_context(|| format!("ZDO {cluster:#06x} to {nwk:#06x} failed"))?;
-            return Ok(());
-        }
-        // AF_DATA_REQUEST has no profile: the frame carries the profile of the registered source
-        // endpoint (zigbee-herdsman `selectSourceEndpoint`)
-        let src_endpoint = startup::source_endpoint(src_endpoint, profile)?;
-        let request = if payload.len() <= MAX_AF_DATA {
-            Request::AfDataRequest {
-                destination: nwk,
-                destination_endpoint: dst_endpoint,
-                source_endpoint: src_endpoint,
-                cluster,
-                trans_id: self.next_trans_id(),
-                options: 0,
-                radius: DEFAULT_RADIUS,
-                data: payload.to_vec(),
-            }
-        } else {
-            Request::AfDataRequestExt {
-                addr_mode: addr_mode::SHORT,
-                destination: u64::from(nwk),
-                destination_endpoint: dst_endpoint,
-                destination_pan: 0,
-                source_endpoint: src_endpoint,
-                cluster,
-                trans_id: self.next_trans_id(),
-                options: 0,
-                radius: DEFAULT_RADIUS,
-                data: payload.to_vec(),
-            }
-        };
-        self.znp
-            .request_ok(request)
-            .await
-            .with_context(|| format!("unicast to {nwk:#06x} failed"))?;
-        Ok(())
-    }
-
-    /// zigbee-herdsman `sendZclFrameToGroup`: AF_DATA_REQUEST_EXT with group addressing.
-    async fn multicast(
-        &self,
-        group: u16,
-        profile: u16,
-        cluster: u16,
-        src_endpoint: u8,
-        payload: &[u8],
-    ) -> Result<()> {
-        let src_endpoint = startup::source_endpoint(src_endpoint, profile)?;
-        self.znp
-            .request_ok(Request::AfDataRequestExt {
-                addr_mode: addr_mode::GROUP,
-                destination: u64::from(group),
-                destination_endpoint: 0xff,
-                destination_pan: 0,
-                source_endpoint: src_endpoint,
-                cluster,
-                trans_id: self.next_trans_id(),
-                options: 0,
-                radius: DEFAULT_RADIUS,
-                data: payload.to_vec(),
-            })
-            .await
-            .with_context(|| format!("multicast to group {group} failed"))?;
-        Ok(())
     }
 
     /// zigbee-herdsman `permitJoin`: Mgmt_Permit_Joining_req broadcast to every router (the
@@ -283,16 +200,12 @@ impl Adapter for ZnpAdapter {
         self.start_result
     }
 
-    fn send_unicast<'a>(
-        &'a self,
-        nwk: u16,
-        profile: u16,
-        cluster: u16,
-        src_endpoint: u8,
-        dst_endpoint: u8,
-        payload: &'a [u8],
-    ) -> BoxFuture<'a, Result<()>> {
-        Box::pin(self.unicast(nwk, profile, cluster, src_endpoint, dst_endpoint, payload))
+    fn send_unicast<'a>(&'a self, frame: Unicast<'a>) -> BoxFuture<'a, Result<()>> {
+        Box::pin(self.unicast(frame))
+    }
+
+    fn recover_unanswered<'a>(&'a self, frame: Unicast<'a>) -> BoxFuture<'a, Result<bool>> {
+        Box::pin(ZnpAdapter::recover_unanswered(self, frame))
     }
 
     fn send_multicast<'a>(
@@ -357,10 +270,11 @@ impl Adapter for ZnpAdapter {
 async fn event_loop(
     mut znp_events: mpsc::UnboundedReceiver<ZnpEvent>,
     events: mpsc::Sender<AdapterEvent>,
+    confirms: Confirms,
 ) {
     while let Some(event) = znp_events.recv().await {
         match event {
-            ZnpEvent::Indication(i) => forward(i, &events).await,
+            ZnpEvent::Indication(i) => forward(i, &events, &confirms).await,
             // the port is down for good: every later request fails
             ZnpEvent::Down(reason) => {
                 let _ = events.send(AdapterEvent::Disconnected { reason }).await;
@@ -370,8 +284,9 @@ async fn event_loop(
     }
 }
 
-/// Turns a Z-Stack indication into an [`AdapterEvent`] (zigbee-herdsman `onZnpRecieved`).
-async fn forward(indication: Indication, events: &mpsc::Sender<AdapterEvent>) {
+/// Turns a Z-Stack indication into an [`AdapterEvent`] (zigbee-herdsman `onZnpRecieved`), or
+/// hands a data confirm to the request waiting for it.
+async fn forward(indication: Indication, events: &mpsc::Sender<AdapterEvent>, confirms: &Confirms) {
     let event = match indication {
         Indication::Incoming(m) => {
             if m.source == 0xfffe {
@@ -454,8 +369,8 @@ async fn forward(indication: Indication, events: &mpsc::Sender<AdapterEvent>) {
         Indication::DataConfirm {
             status, trans_id, ..
         } => {
-            if status != 0 {
-                tracing::debug!("Data request {trans_id} failed with status {status:#04x}");
+            if !confirms.resolve(trans_id, status) {
+                tracing::debug!("Data confirm {trans_id} ({status:#04x}) nobody waits for");
             }
             return;
         }
