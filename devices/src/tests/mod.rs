@@ -206,8 +206,8 @@ pub(super) fn shelly_zcl(a: &Action) -> &ZclAction {
         other => other,
     };
     match a {
-        Action::WithProfile { profile, action } => {
-            assert_eq!(*profile, 0xc001);
+        Action::WithOptions { options, action } => {
+            assert_eq!(options.profile, Some(0xc001));
             action
         }
         other => panic!("not a Shelly profile action: {other:?}"),

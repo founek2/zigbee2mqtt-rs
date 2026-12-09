@@ -1188,7 +1188,7 @@ image builds.
 
 ### Step 10: request engine
 
-**Status: 10.1 and 10.2 done** (10.2 without three Z-Stack steps, see 10.2b; branch
+**Status: 10.1 to 10.3 done** (10.2 without three Z-Stack steps, see 10.2b; branch
 `feature/modularity`). How it differs from the plan below:
 
 * **10.1:** the queue is `RequestQueue` (`crates/zigbee/src/request/queue.rs`), a port of
@@ -1236,6 +1236,20 @@ image builds.
     zigbee2mqtt's `ping(!available || i !== 2)`. Rhai gets the option with `sendPolicy` (10.3).
   * Frames of the Zigbee Direct cluster (`0x003d`) are sent with APS encryption on both
     families, as in herdsman.
+* **10.3:** `protocol::zcl::SendPolicy` with herdsman's names and `SendPolicy::default_for`
+  (herdsman's `defaultSendPolicy`, by command ID alone, so genOnOff `on` is `immediate`).
+  * The options a `ZclAction` doesn't carry go into `Action::WithOptions { options: ZclOptions
+    { profile, send_policy, disable_recovery }, action }`, which replaces `WithProfile`;
+    execution passes `&ZclOptions` down (`zcl_for`, `execute_zcl`), and `ZclRequest::options`
+    applies them. Rhai: `#{ send_policy: "queue", disable_recovery: true }` next to `profile`.
+  * herdsman's own `immediate` call sites: the interview's genBasic reads, IAS enrollment
+    (also herdsman-converters' `ensureLumiIasEnrollment`, our native `EnsureIasEnrollment`),
+    the ping, OTA `imageNotify` (`send_zcl_response` takes the policy), and zigbee2mqtt's
+    OTA read of `swBuildId` before the update.
+  * herdsman-converters call sites: none of our ports has one (NYCE's enrollment is NCZ-3011
+    only, profalux's battery poll MAI-ZTP20*, the Bosch, Danfoss, Lumi FP300 / W600 and
+    `writeTimeDaily` users aren't ported; `generateDefinition` reads only the cache here).
+  * No behaviour changes yet: `ZclRequest::send_policy` is read by 10.4's queue.
 * **10.2b (open):** zigbee-znp 0.4.0 has no `UTIL_ASSOC_GET_WITH_ADDRESS` / `REMOVE` / `ADD`,
   `ZDO_EXT_ROUTE_DISC` or `ZDO_NWK_ADDR_REQ` (and no raw MT requests). Until it does, a route
   discovery is only its 3 s settling pause, the network address check does nothing, and the

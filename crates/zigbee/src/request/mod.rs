@@ -18,8 +18,9 @@ use tokio::sync::oneshot;
 
 use super::{CoreResult, Zigbee};
 use adapter::{COORDINATOR_ENDPOINT, HA_PROFILE, Unicast};
+use devices::ZclOptions;
 use protocol::zcl::specific::ClusterCommand;
-use protocol::zcl::{self, Frame, cmd};
+use protocol::zcl::{self, Frame, SendPolicy, cmd};
 use protocol::zdo;
 
 const RESPONSE_TIMEOUT: Duration = Duration::from_secs(10);
@@ -242,6 +243,15 @@ pub(super) struct ZclRequest {
     pub disable_default_response: Option<bool>,
     /// herdsman `disableRecovery`: no second attempt, no recovery of a missing response.
     pub disable_recovery: bool,
+    /// herdsman `sendPolicy` (`None`: [`SendPolicy::default_for`] the command).
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "read by the pending queue of sleepy devices (step 10.4)"
+        )
+    )]
+    pub send_policy: Option<SendPolicy>,
 }
 
 impl ZclRequest {
@@ -263,6 +273,7 @@ impl ZclRequest {
             src_endpoint: COORDINATOR_ENDPOINT,
             disable_default_response: None,
             disable_recovery: false,
+            send_policy: None,
         }
     }
 
@@ -298,9 +309,20 @@ impl ZclRequest {
         Self { profile, ..self }
     }
 
-    pub fn disable_recovery(self, disable_recovery: bool) -> Self {
+    pub fn send_policy(self, send_policy: Option<SendPolicy>) -> Self {
         Self {
-            disable_recovery,
+            send_policy,
+            ..self
+        }
+    }
+
+    /// herdsman's options of the request: profile (else Home Automation), send policy,
+    /// `disableRecovery`.
+    pub fn options(self, options: &ZclOptions) -> Self {
+        Self {
+            profile: options.profile.unwrap_or(HA_PROFILE),
+            send_policy: options.send_policy,
+            disable_recovery: options.disable_recovery,
             ..self
         }
     }
@@ -445,6 +467,10 @@ impl Zigbee {
 
     /// herdsman `endpoint.commandResponse`: a cluster specific server -> client command (with the
     /// sequence number of the request it answers), no default response requested.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "herdsman's commandResponse(cluster, command, payload, {sendPolicy}, tsn) and the address"
+    )]
     pub async fn send_zcl_response(
         &self,
         nwk: u16,
@@ -453,10 +479,12 @@ impl Zigbee {
         command: u8,
         tsn: Option<u8>,
         payload: Vec<u8>,
+        send_policy: Option<SendPolicy>,
     ) -> CoreResult<()> {
         let req = ZclRequest::specific(nwk, endpoint, cluster, command, payload)
             .wait(false)
-            .reply(true, tsn);
+            .reply(true, tsn)
+            .send_policy(send_policy);
         self.zcl_request(req).await?;
         Ok(())
     }

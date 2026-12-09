@@ -59,7 +59,7 @@ fn electricity_meter_like_herdsman() {
     );
     // the Wi-Fi refresh is part of configure too
     assert!(flat_configure(&def).iter().any(
-        |a| matches!(a, Action::Optional(inner) if matches!(&**inner, Action::WithProfile { .. }))
+        |a| matches!(a, Action::Optional(inner) if matches!(&**inner, Action::WithOptions { .. }))
     ));
 }
 

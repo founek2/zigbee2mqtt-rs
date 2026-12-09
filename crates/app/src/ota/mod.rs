@@ -42,6 +42,7 @@ use devices::{Fields, OtaExtraMetas, Payload, PayloadExt};
 use model::database::DeviceRecord;
 use protocol::ota::{CLUSTER, cmd, status};
 use protocol::types::Ieee;
+use protocol::zcl::SendPolicy;
 use zigbee::OtaFrame;
 
 /// Transfer parameters (`OtaDataSettings`).
@@ -264,7 +265,7 @@ impl Worker {
         payload: Vec<u8>,
     ) -> Result<()> {
         self.cx
-            .send_zcl_response(dev.nwk_addr, endpoint, CLUSTER, command, tsn, payload)
+            .send_zcl_response(dev.nwk_addr, endpoint, CLUSTER, command, tsn, payload, None)
             .await
     }
 
@@ -281,7 +282,18 @@ impl Worker {
         endpoint: u8,
         session: &mut Session,
     ) -> Result<(Current, OtaFrame)> {
-        self.send(dev, endpoint, cmd::IMAGE_NOTIFY, None, vec![0x00, 100])
+        let immediate = Some(SendPolicy::Immediate);
+        let payload = vec![0x00, 100];
+        (self.cx)
+            .send_zcl_response(
+                dev.nwk_addr,
+                endpoint,
+                CLUSTER,
+                cmd::IMAGE_NOTIFY,
+                None,
+                payload,
+                immediate,
+            )
             .await
             .context("Device didn't respond to OTA request")?;
         let frame = next_frame(

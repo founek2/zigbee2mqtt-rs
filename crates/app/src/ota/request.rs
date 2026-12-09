@@ -11,11 +11,12 @@ use super::{
     Current, DataSettings, ImageSource, OtaReply, Session, Source, Transfer, UpdateState, Worker,
     ota_endpoint,
 };
-use devices::{Action, ZclAction};
+use devices::{Action, ZclAction, ZclOptions};
 use model::database::Change;
 use model::util::{FileWrite, now_ms};
 use protocol::ota::{cmd, status};
 use protocol::types::Ieee;
+use protocol::zcl::SendPolicy;
 use zigbee::OtaFrame;
 
 fn merge(a: &mut Json, b: Json) {
@@ -106,7 +107,7 @@ impl Worker {
             "OTA updating '{device_name}' to {} firmware",
             if downgrade { "previous" } else { "latest" }
         );
-        let from_build = self.read_build_id(ieee).await;
+        let from_build = self.read_build_id(ieee, Some(SendPolicy::Immediate)).await;
         let settings = self.data_settings(transfer);
         match self
             .update(ieee, &source, settings, &mut session, None)
@@ -117,7 +118,7 @@ impl Worker {
                 let mut from_json = json!({"file_version": from});
                 let mut to_json = json!({"file_version": to});
                 merge(&mut from_json, from_build);
-                merge(&mut to_json, self.read_build_id(ieee).await);
+                merge(&mut to_json, self.read_build_id(ieee, None).await);
                 Ok(OtaReply::Updated {
                     from: from_json,
                     to: to_json,
@@ -320,9 +321,16 @@ impl Worker {
         }
     }
 
-    /// `swBuildId` / `dateCode` (read from the device, cached in the database).
-    async fn read_build_id(&self, ieee: Ieee) -> Json {
-        let read = Action::Zcl(ZclAction::read("genBasic", ["dateCode", "swBuildId"]));
+    /// `#readSoftwareBuildIDAndDateCode`: `swBuildId` / `dateCode` (read from the device with
+    /// `send_policy`, cached in the database).
+    async fn read_build_id(&self, ieee: Ieee, send_policy: Option<SendPolicy>) -> Json {
+        let read = Action::WithOptions {
+            options: ZclOptions {
+                send_policy,
+                ..ZclOptions::default()
+            },
+            action: Box::new(ZclAction::read("genBasic", ["dateCode", "swBuildId"])),
+        };
         if self.cx.execute(ieee, &read).await.is_err() {
             return json!({});
         }

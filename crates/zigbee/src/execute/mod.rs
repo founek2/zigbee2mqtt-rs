@@ -19,8 +19,7 @@ use anyhow::Result;
 use futures::future::BoxFuture;
 
 use super::{CoreResult, Zigbee};
-use adapter::HA_PROFILE;
-use devices::{Action, Definition, ZclAction};
+use devices::{Action, Definition, ZclAction, ZclOptions};
 use model::database::DeviceRecord;
 use protocol::types::{EntityId, Ieee};
 
@@ -79,9 +78,9 @@ impl Zigbee {
     ) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
             match action {
-                Action::Zcl(zcl) => self.zcl_for(target, zcl, HA_PROFILE).await,
-                Action::WithProfile { profile, action } => {
-                    self.zcl_for(target, action, *profile).await
+                Action::Zcl(zcl) => self.zcl_for(target, zcl, &ZclOptions::default()).await,
+                Action::WithOptions { options, action } => {
+                    self.zcl_for(target, action, options).await
                 }
                 Action::ExpectRead {
                     action: read,
@@ -101,7 +100,9 @@ impl Zigbee {
                             .await
                     }
                     // a group read gets no answer to publish
-                    Target::Group { .. } => self.zcl_for(target, read, HA_PROFILE).await,
+                    Target::Group { .. } => {
+                        self.zcl_for(target, read, &ZclOptions::default()).await
+                    }
                 },
                 Action::ScaledReporting {
                     divisor,
@@ -229,7 +230,7 @@ impl Zigbee {
                     // a group answers nothing
                     Target::Group { .. } => {
                         let action = ZclAction::Command(command.as_ref().clone());
-                        self.zcl_for(target, &action, HA_PROFILE).await
+                        self.zcl_for(target, &action, &ZclOptions::default()).await
                     }
                 },
                 Action::Scene { endpoint, change } => {

@@ -21,7 +21,7 @@ pub use wifi::wifi_setup;
 
 use serde_json::{Value as Json, json};
 
-use crate::{Action, CustomCluster, Extend, ZclAction};
+use crate::{Action, CustomCluster, Extend, ZclAction, ZclOptions};
 use protocol::zcl::dt;
 
 /// `ZSpec.CUSTOM_SHELLY_PROFILE_ID`
@@ -79,8 +79,8 @@ pub fn custom_clusters() -> Extend {
 
 /// An action on Shelly's endpoint with Shelly's profile (`SHELLY_OPTIONS`).
 fn shelly(action: ZclAction) -> Action {
-    Action::WithProfile {
-        profile: PROFILE,
+    Action::WithOptions {
+        options: ZclOptions::profile(PROFILE),
         action: Box::new(action),
     }
 }

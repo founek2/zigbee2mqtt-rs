@@ -11,10 +11,18 @@ use serde_json::{Map, Value as Json, json};
 use super::Zigbee;
 use super::incoming::IAS_ZONE_ID;
 use super::request::ZclRequest;
-use adapter::HA_PROFILE;
-use devices::{Fields, ZclAction};
+use devices::{Fields, ZclAction, ZclOptions};
 use protocol::types::Ieee;
+use protocol::zcl::SendPolicy;
 use protocol::zcl::specific::ss_ias_zone;
+
+/// herdsman's IAS enrollment (interview and herdsman-converters' `ensureLumiIasEnrollment`)
+/// sends with `sendPolicy: "immediate"`.
+const IMMEDIATE: ZclOptions = ZclOptions {
+    profile: None,
+    send_policy: Some(SendPolicy::Immediate),
+    disable_recovery: false,
+};
 
 /// ssIasZone `enrollRsp` (success, zone ID [`IAS_ZONE_ID`]), not waiting for an answer.
 pub(super) fn enroll_response(nwk: u16, endpoint: u8) -> ZclRequest {
@@ -33,13 +41,12 @@ impl Zigbee {
             vec![("iasCieAddr".into(), None, json!(self.network.ieee))],
         )
         .endpoint(endpoint);
-        self.execute_zcl(ieee, &write, HA_PROFILE)
+        self.execute_zcl(ieee, &write, &IMMEDIATE)
             .await
             .context("IAS CIE address")?;
         let nwk = self.device_snapshot(ieee)?.nwk_addr;
-        self.zcl_request(enroll_response(nwk, endpoint))
-            .await
-            .context("IAS enroll")?;
+        let enroll = enroll_response(nwk, endpoint).send_policy(IMMEDIATE.send_policy);
+        self.zcl_request(enroll).await.context("IAS enroll")?;
         Ok(())
     }
 
@@ -72,7 +79,7 @@ impl Zigbee {
         endpoint: u8,
     ) -> Result<Map<String, Json>> {
         let read = ZclAction::read("ssIasZone", ["zoneState", "iasCieAddr"]).endpoint(endpoint);
-        self.execute_zcl(ieee, &read, HA_PROFILE).await
+        self.execute_zcl(ieee, &read, &IMMEDIATE).await
     }
 
     fn ias_enrolled(&self, state: &Map<String, Json>) -> bool {

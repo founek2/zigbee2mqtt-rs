@@ -60,7 +60,7 @@ fn rpc_message(actions: &[Action]) -> Json {
 fn zcl_endpoint(a: &Action) -> Option<u8> {
     match a {
         Action::Zcl(z) => z.target().1,
-        Action::ExpectRead { action, .. } | Action::WithProfile { action, .. } => action.target().1,
+        Action::ExpectRead { action, .. } | Action::WithOptions { action, .. } => action.target().1,
         Action::Optional(a) => zcl_endpoint(a),
         other => panic!("{other:?}"),
     }

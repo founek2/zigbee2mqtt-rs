@@ -8,24 +8,36 @@ use serde_json::{Map, Value as Json};
 use super::Target;
 use crate::Zigbee;
 use crate::request::ZclRequest;
-use adapter::{COORDINATOR_ENDPOINT, HA_PROFILE};
-use devices::{Definition, ZclAction, ZclCommand};
+use adapter::COORDINATOR_ENDPOINT;
+use devices::{Definition, ZclAction, ZclCommand, ZclOptions};
 use model::database::{Change, DeviceRecord, ReportingRecord};
 use protocol::types::Ieee;
 use protocol::zcl::{self, Clusters, cmd};
 
 /// The device, cluster and endpoint a [`ZclAction`] addresses.
-pub(super) struct ZclTarget<'a> {
+struct ZclTarget<'a> {
     ieee: Ieee,
     dev: Arc<DeviceRecord>,
     def: Option<Arc<Definition>>,
     cluster: u16,
     cluster_name: &'a str,
     endpoint: u8,
-    profile: u16,
+    options: ZclOptions,
 }
 
 impl ZclTarget<'_> {
+    /// A global request to this target, with the request's options.
+    fn global(&self, command: u8, payload: Vec<u8>) -> ZclRequest {
+        ZclRequest::global(
+            self.dev.nwk_addr,
+            self.endpoint,
+            self.cluster,
+            command,
+            payload,
+        )
+        .options(&self.options)
+    }
+
     /// Cluster / attribute names known to the device (its custom clusters first).
     fn clusters(&self) -> Clusters<'_> {
         self.def
@@ -49,7 +61,7 @@ impl ZclTarget<'_> {
                 .request_manufacturer(self.cluster, c.manufacturer_code),
         )
         .wait(!c.disable_response)
-        .profile(self.profile)
+        .options(&self.options)
     }
 }
 
@@ -59,12 +71,12 @@ impl Zigbee {
         self: &Arc<Self>,
         target: &Target,
         action: &ZclAction,
-        profile: u16,
+        options: &ZclOptions,
     ) -> Result<()> {
         match target {
-            Target::Device(ieee) => self.execute_zcl(*ieee, action, profile).await.map(drop),
+            Target::Device(ieee) => self.execute_zcl(*ieee, action, options).await.map(drop),
             Target::Group { id, member } => {
-                self.group_zcl(*id, &member.definition, action, profile)
+                self.group_zcl(*id, &member.definition, action, options)
                     .await
             }
         }
@@ -72,13 +84,14 @@ impl Zigbee {
 
     /// One ZCL request to a group (destination endpoint 0xff, no response); cluster and
     /// attribute names are resolved with the definition of the member that built it. Requests
-    /// for one device (bind, reporting, cached attributes) are skipped.
+    /// for one device (bind, reporting, cached attributes) are skipped. Of the options only the
+    /// profile applies (herdsman sends group frames without its request queue).
     async fn group_zcl(
         &self,
         id: u16,
         def: &Definition,
         action: &ZclAction,
-        profile: u16,
+        options: &ZclOptions,
     ) -> Result<()> {
         let clusters = def.clusters();
         let (cluster_name, _) = action.target();
@@ -128,18 +141,19 @@ impl Zigbee {
             ..ZclRequest::global(0, 0xff, cluster, command, payload)
         }
         .manufacturer(manufacturer_code)
-        .profile(profile)
+        .options(options)
         .wait(false);
         self.zcl_multicast(id, &req).await
     }
-    /// Sends one request; a read returns the values it got (by attribute name).
+    /// Sends one request with herdsman's `options`; a read returns the values it got (by
+    /// attribute name).
     pub(crate) async fn execute_zcl(
         self: &Arc<Self>,
         ieee: Ieee,
         action: &ZclAction,
-        profile: u16,
+        options: &ZclOptions,
     ) -> Result<Map<String, Json>> {
-        let t = self.zcl_target(ieee, action.target(), profile)?;
+        let t = self.zcl_target(ieee, action.target(), options)?;
         match action {
             ZclAction::Command(c) => {
                 self.zcl_request(t.command_request(c)).await?;
@@ -156,9 +170,7 @@ impl Zigbee {
                 manufacturer_code,
                 ..
             } => {
-                return self
-                    .zcl_read(&t, attributes, *manufacturer_code, false)
-                    .await;
+                return self.zcl_read(&t, attributes, *manufacturer_code).await;
             }
             ZclAction::Write {
                 attributes,
@@ -205,7 +217,8 @@ impl Zigbee {
         accept: &[u8],
         error: &str,
     ) -> Result<()> {
-        let t = self.zcl_target(ieee, (&command.cluster, command.endpoint), HA_PROFILE)?;
+        let options = ZclOptions::default();
+        let t = self.zcl_target(ieee, (&command.cluster, command.endpoint), &options)?;
         let req = ZclRequest {
             wait: true,
             response: Some(response),
@@ -225,11 +238,11 @@ impl Zigbee {
 
     /// Resolves the device, cluster and endpoint of a request to `cluster_name` (on `endpoint`,
     /// else the first endpoint with the cluster).
-    pub(super) fn zcl_target<'a>(
+    fn zcl_target<'a>(
         &self,
         ieee: Ieee,
         (cluster_name, endpoint): (&'a str, Option<u8>),
-        profile: u16,
+        options: &ZclOptions,
     ) -> Result<ZclTarget<'a>> {
         let dev = self.device_snapshot(ieee)?;
         let def = self.definition_for(&dev);
@@ -249,32 +262,23 @@ impl Zigbee {
             cluster,
             cluster_name,
             endpoint,
-            profile,
+            options: *options,
         })
     }
 
     /// Reads attributes; returns the values read (failures are reported only when all failed).
-    /// Reads `attributes`; `disable_recovery` is herdsman's option of the read.
-    pub(super) async fn zcl_read(
+    async fn zcl_read(
         &self,
         t: &ZclTarget<'_>,
         attributes: &[String],
         manufacturer_code: Option<u16>,
-        disable_recovery: bool,
     ) -> Result<Map<String, Json>> {
         let clusters = t.clusters();
         let (ids, manufacturer_code) =
             resolve_read(&clusters, t.cluster, attributes, manufacturer_code)?;
-        let req = ZclRequest::global(
-            t.dev.nwk_addr,
-            t.endpoint,
-            t.cluster,
-            cmd::READ,
-            zcl::encode_read(&ids),
-        )
-        .manufacturer(manufacturer_code)
-        .profile(t.profile)
-        .disable_recovery(disable_recovery);
+        let req = t
+            .global(cmd::READ, zcl::encode_read(&ids))
+            .manufacturer(manufacturer_code);
         let mut values = Map::new();
         let Some(f) = self.zcl_request(req).await? else {
             return Ok(values);
@@ -310,16 +314,10 @@ impl Zigbee {
         } else {
             cmd::WRITE
         };
-        let req = ZclRequest::global(
-            t.dev.nwk_addr,
-            t.endpoint,
-            t.cluster,
-            command,
-            zcl::encode_write(&attrs)?,
-        )
-        .manufacturer(manufacturer_code)
-        .wait(!disable_response)
-        .profile(t.profile);
+        let req = t
+            .global(command, zcl::encode_write(&attrs)?)
+            .manufacturer(manufacturer_code)
+            .wait(!disable_response);
         if let Some(f) = self.zcl_request(req).await?
             && f.header.command == cmd::WRITE_RSP
         {
@@ -361,15 +359,9 @@ impl Zigbee {
             .ok_or_else(|| anyhow!("unknown attribute '{attribute}'"))?;
         let dt = dt.ok_or_else(|| anyhow!("data type of attribute '{attribute}' unknown"))?;
         let payload = zcl::encode_configure_reporting(id, dt, min, max, change)?;
-        let req = ZclRequest::global(
-            t.dev.nwk_addr,
-            t.endpoint,
-            t.cluster,
-            cmd::CONFIGURE_REPORTING,
-            payload,
-        )
-        .manufacturer(clusters.request_manufacturer(t.cluster, manuf))
-        .profile(t.profile);
+        let req = t
+            .global(cmd::CONFIGURE_REPORTING, payload)
+            .manufacturer(clusters.request_manufacturer(t.cluster, manuf));
         if let Some(f) = self.zcl_request(req).await? {
             zcl::ZclStatusError::check(zcl::parse_status_records(&f.payload), || {
                 format!("configure reporting {}/{attribute}", t.cluster_name)

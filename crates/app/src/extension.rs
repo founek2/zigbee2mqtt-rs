@@ -22,6 +22,7 @@ use devices::{Action, Definition, Payload};
 use model::database::{Change, DeviceRecord, SceneInfo};
 use model::tasks::Tasks;
 use protocol::types::Ieee;
+use protocol::zcl::SendPolicy;
 
 /// `setTimeout`'s upper bound, which zigbee2mqtt's delays are clamped to.
 const MAX_TIMEOUT_MS: f64 = 2_147_483_647.0;
@@ -248,6 +249,10 @@ impl ExtensionCx {
 
     /// A cluster specific server -> client command, see
     /// [`zigbee::Zigbee::send_zcl_response`].
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the arguments of zigbee::Zigbee::send_zcl_response"
+    )]
     pub async fn send_zcl_response(
         &self,
         nwk: u16,
@@ -256,9 +261,10 @@ impl ExtensionCx {
         command: u8,
         tsn: Option<u8>,
         payload: Vec<u8>,
+        send_policy: Option<SendPolicy>,
     ) -> Result<()> {
         (self.app.zigbee())
-            .send_zcl_response(nwk, endpoint, cluster, command, tsn, payload)
+            .send_zcl_response(nwk, endpoint, cluster, command, tsn, payload, send_policy)
             .await?;
         Ok(())
     }

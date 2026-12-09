@@ -101,3 +101,26 @@ async fn a_dropped_request_is_forgotten() {
     assert!(r.zcl.is_empty());
     assert!(!r.resolve_zcl(&reply(1, 6, &read_rsp(4))));
 }
+
+/// herdsman's request options: the profile (Home Automation without one), `sendPolicy` and
+/// `disableRecovery` go into the request.
+#[test]
+fn request_options_go_into_the_request() {
+    use devices::ZclOptions;
+    let read = || ZclRequest::global(0x1234, 1, 0, cmd::READ, vec![]);
+    let plain = read().options(&ZclOptions::default());
+    assert_eq!(
+        (plain.profile, plain.send_policy, plain.disable_recovery),
+        (HA_PROFILE, None, false)
+    );
+    let options = ZclOptions {
+        profile: Some(0xc001),
+        send_policy: Some(SendPolicy::Queue),
+        disable_recovery: true,
+    };
+    let req = read().options(&options);
+    assert_eq!(
+        (req.profile, req.send_policy, req.disable_recovery),
+        (0xc001, Some(SendPolicy::Queue), true)
+    );
+}

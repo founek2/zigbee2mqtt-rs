@@ -11,8 +11,8 @@ use crate::script::convert::{
     attr_name, cast_all, err, opt_endpoint, opt_u16, strict_bytes, to_json,
 };
 use crate::script::extend_fns::{access_value, reporting_config};
-use crate::{Action, DeviceField, ZclAction, ZclCommand};
-use protocol::zcl;
+use crate::{Action, DeviceField, ZclAction, ZclCommand, ZclOptions};
+use protocol::zcl::{self, SendPolicy};
 
 /// `zcl::command(cluster, command, payload)`: herdsman's `endpoint.command(..)`. The command is
 /// a name of herdsman's cluster table or a numeric ID; the payload is a map of the command's
@@ -43,21 +43,40 @@ fn command_payload(
     Ok((id, bytes))
 }
 
-/// `#{ profile: 0xc001 }` (herdsman `{profileId}`) sends the action with that profile.
-fn with_profile(action: ZclAction, opts: &Map) -> Action {
-    match opt_u16(opts, "profile") {
-        Some(profile) => Action::WithProfile {
-            profile,
-            action: Box::new(action),
-        },
-        None => Action::Zcl(action),
+/// herdsman's request options in the options map: `profile: 0xc001` (`{profileId}`),
+/// `send_policy: "immediate"` (`{sendPolicy}`), `disable_recovery: true`
+/// (`{disableRecovery}`). With none of them the action goes as it is.
+fn with_options(action: ZclAction, opts: &Map) -> RhaiResult<Action> {
+    let send_policy = match opts.get("send_policy") {
+        None => None,
+        Some(p) => Some(
+            p.clone()
+                .into_immutable_string()
+                .map_err(|t| format!("send_policy must be a string, got {t}"))?
+                .parse::<SendPolicy>()?,
+        ),
+    };
+    let options = ZclOptions {
+        profile: opt_u16(opts, "profile"),
+        send_policy,
+        disable_recovery: opts
+            .get("disable_recovery")
+            .and_then(|v| v.as_bool().ok())
+            .unwrap_or(false),
+    };
+    if options == ZclOptions::default() {
+        return Ok(Action::Zcl(action));
     }
+    Ok(Action::WithOptions {
+        options,
+        action: Box::new(action),
+    })
 }
 
 pub(in crate::script) fn zcl_module() -> Module {
     let mut m = Module::new();
-    fn read(cluster: &str, attrs: Array, opts: &Map) -> Action {
-        with_profile(
+    fn read(cluster: &str, attrs: Array, opts: &Map) -> RhaiResult<Action> {
+        with_options(
             ZclAction::read(cluster, attrs.iter().map(attr_name))
                 .endpoint(opt_endpoint(opts))
                 .manufacturer(opt_u16(opts, "manufacturer_code")),
@@ -73,7 +92,7 @@ pub(in crate::script) fn zcl_module() -> Module {
     ) -> RhaiResult<Action> {
         let dt = zcl::data_type_from_name(data_type)
             .ok_or_else(|| format!("unknown data type '{data_type}'"))?;
-        Ok(with_profile(
+        with_options(
             ZclAction::write(cluster, vec![(attr_name(&attr), Some(dt), to_json(&value))])
                 .endpoint(opt_endpoint(opts))
                 .manufacturer(opt_u16(opts, "manufacturer_code"))
@@ -83,11 +102,11 @@ pub(in crate::script) fn zcl_module() -> Module {
                         .unwrap_or(false),
                 ),
             opts,
-        ))
+        )
     }
     fn command(cluster: &str, cmd: Dynamic, payload: Dynamic, opts: &Map) -> RhaiResult<Action> {
         let (command, payload) = command_payload(cluster, &cmd, &payload)?;
-        Ok(with_profile(
+        with_options(
             ZclAction::Command(ZclCommand {
                 endpoint: opt_endpoint(opts),
                 cluster: cluster.into(),
@@ -100,7 +119,7 @@ pub(in crate::script) fn zcl_module() -> Module {
                     .unwrap_or(false),
             }),
             opts,
-        ))
+        )
     }
     fn save_attributes(cluster: &str, data: &Dynamic, opts: &Map) -> RhaiResult<Action> {
         let Json::Object(data) = to_json(data) else {
@@ -466,6 +485,54 @@ mod tests {
                 .unwrap_err()
                 .contains("Parameter 'transtime' is missing"),
             "herdsman's error"
+        );
+    }
+    /// herdsman's `{sendPolicy}`, `{disableRecovery}` and `{profileId}` options: attached to the
+    /// action; without them the action goes as it is.
+    #[test]
+    fn request_options_wrap_the_action() {
+        let read = ZclAction::read("genPowerCfg", ["batteryVoltage"]);
+        assert_eq!(
+            eval(r#"zcl::read("genPowerCfg", ["batteryVoltage"], #{ send_policy: "queue" })"#)
+                .unwrap(),
+            Action::WithOptions {
+                options: ZclOptions::send_policy(SendPolicy::Queue),
+                action: Box::new(read.clone()),
+            }
+        );
+        let script = r#"zcl::read("genPowerCfg", ["batteryVoltage"],
+            #{ send_policy: "immediate", disable_recovery: true, profile: 0xc001 })"#;
+        assert_eq!(
+            eval(script).unwrap(),
+            Action::WithOptions {
+                options: ZclOptions {
+                    profile: Some(0xc001),
+                    send_policy: Some(SendPolicy::Immediate),
+                    disable_recovery: true,
+                },
+                action: Box::new(read.clone()),
+            }
+        );
+        let write =
+            r#"zcl::write("genTime", "time", "UINT32", 1, #{ send_policy: "keep-command" })"#;
+        assert!(matches!(
+            eval(write).unwrap(),
+            Action::WithOptions { options, .. } if options.send_policy == Some(SendPolicy::KeepCommand)
+        ));
+        assert_eq!(
+            eval(r#"zcl::read("genPowerCfg", ["batteryVoltage"], #{ endpoint: 1 })"#).unwrap(),
+            Action::Zcl(read.endpoint(1))
+        );
+        let unknown = eval(r#"zcl::read("genBasic", ["zclVersion"], #{ send_policy: "later" })"#);
+        assert!(
+            unknown.unwrap_err().contains("unknown send policy 'later'"),
+            "an unknown policy is an error"
+        );
+        let not_text = eval(r#"zcl::command("genOnOff", "on", #{}, #{ send_policy: 1 })"#);
+        assert!(
+            not_text
+                .unwrap_err()
+                .contains("send_policy must be a string")
         );
     }
 }

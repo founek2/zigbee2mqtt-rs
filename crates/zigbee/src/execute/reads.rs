@@ -6,22 +6,24 @@ use anyhow::{Result, anyhow, bail};
 use serde_json::{Value as Json, json};
 
 use crate::{CoreResult, Zigbee};
-use adapter::HA_PROFILE;
-use devices::ZclAction;
+use devices::{ZclAction, ZclOptions};
 use protocol::types::Ieee;
+use protocol::zcl::SendPolicy;
 
 impl Zigbee {
     /// herdsman `Device.ping(disableRecovery)`: reads genBasic `zclVersion` from the endpoint
-    /// with genBasic (else the first one).
+    /// with genBasic (else the first one), `sendPolicy: "immediate"`.
     pub async fn ping(self: &Arc<Self>, ieee: Ieee, disable_recovery: bool) -> CoreResult<()> {
         let dev = self.device_snapshot(ieee)?;
         let endpoint = dev
             .endpoint_with_input_cluster(0x0000)
             .or_else(|| dev.first_endpoint());
-        let t = self.zcl_target(ieee, ("genBasic", endpoint), HA_PROFILE)?;
-        let attributes = ["zclVersion".to_string()];
-        self.zcl_read(&t, &attributes, None, disable_recovery)
-            .await?;
+        let read = ZclAction::read("genBasic", ["zclVersion"]).endpoint(endpoint);
+        let options = ZclOptions {
+            disable_recovery,
+            ..ZclOptions::send_policy(SendPolicy::Immediate)
+        };
+        self.execute_zcl(ieee, &read, &options).await?;
         Ok(())
     }
 
@@ -34,7 +36,9 @@ impl Zigbee {
         value: &Json,
         error: &str,
     ) -> Result<()> {
-        let values = self.execute_zcl(ieee, action, HA_PROFILE).await?;
+        let values = self
+            .execute_zcl(ieee, action, &ZclOptions::default())
+            .await?;
         if values.get(attribute) != Some(value) {
             bail!("{error}");
         }
@@ -49,7 +53,9 @@ impl Zigbee {
         action: &ZclAction,
         state_property: Option<&str>,
     ) -> Result<()> {
-        let values = self.execute_zcl(ieee, action, HA_PROFILE).await?;
+        let values = self
+            .execute_zcl(ieee, action, &ZclOptions::default())
+            .await?;
         let (cluster, _) = action.target();
         tracing::info!(
             "Read result of '{cluster}': {}",
@@ -101,7 +107,9 @@ impl Zigbee {
             max: *max,
             change,
         };
-        self.execute_zcl(ieee, &scaled, HA_PROFILE).await.map(drop)
+        self.execute_zcl(ieee, &scaled, &ZclOptions::default())
+            .await
+            .map(drop)
     }
 
     /// [`devices::Action::ReadInBatches`]: four attributes at a time; a failed batch is
@@ -118,14 +126,16 @@ impl Zigbee {
         };
         for batch in attributes.chunks(4) {
             let ok = self
-                .execute_zcl(ieee, &read(batch), HA_PROFILE)
+                .execute_zcl(ieee, &read(batch), &ZclOptions::default())
                 .await
                 .is_ok_and(|values| values.len() == batch.len());
             if ok {
                 continue;
             }
             for single in batch.chunks(1) {
-                let r = self.execute_zcl(ieee, &read(single), HA_PROFILE).await;
+                let r = self
+                    .execute_zcl(ieee, &read(single), &ZclOptions::default())
+                    .await;
                 if !r.as_ref().is_ok_and(|v| v.len() == 1) {
                     let e = r
                         .err()

@@ -8,10 +8,10 @@ use serde_json::Value as Json;
 
 use super::incoming::IAS_ZONE;
 use super::{Changed, ConfigureTrigger, CoreEvent, InterviewStatus, Zigbee};
-use adapter::HA_PROFILE;
-use devices::{Definition, DeviceEvent, Fields, Payload, ZclAction};
+use devices::{Definition, DeviceEvent, Fields, Payload, ZclAction, ZclOptions};
 use model::database::{Change, DeviceRecord, EndpointRecord, InterviewState};
 use protocol::types::{DeviceType, EntityId, Ieee};
+use protocol::zcl::SendPolicy;
 use protocol::zdo;
 
 fn power_source(v: u64) -> &'static str {
@@ -262,7 +262,9 @@ impl Zigbee {
         ] {
             let action = ZclAction::read("genBasic", attrs.iter().map(|a| (*a).to_string()))
                 .endpoint(basic_ep);
-            match self.execute_zcl(ieee, &action, HA_PROFILE).await {
+            // herdsman's interview reads with `sendPolicy: "immediate"`
+            let immediate = ZclOptions::send_policy(SendPolicy::Immediate);
+            match self.execute_zcl(ieee, &action, &immediate).await {
                 Ok(values) => read.extend(values),
                 Err(e) => tracing::debug!("{ieee}: reading {attrs:?} failed: {e}"),
             }

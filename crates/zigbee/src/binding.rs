@@ -8,8 +8,7 @@ use serde_json::{Value as Json, json};
 
 use super::request::ZclRequest;
 use super::{CoreResult, Zigbee};
-use adapter::HA_PROFILE;
-use devices::{Action, Definition, Restore, ZclAction};
+use devices::{Action, Definition, Restore, ZclAction, ZclOptions};
 use model::database::{BindRecord, BindTarget, Change, DeviceRecord, ReportingRecord};
 use protocol::types::Ieee;
 use protocol::zcl::{self, cmd};
@@ -144,7 +143,10 @@ impl Zigbee {
                     max: c.max,
                     change: c.change.clone(),
                 };
-                if let Err(e) = self.execute_zcl(ieee, &report, HA_PROFILE).await {
+                if let Err(e) = self
+                    .execute_zcl(ieee, &report, &ZclOptions::default())
+                    .await
+                {
                     tracing::debug!(
                         "Failed to re-setup reporting of {cluster}/{attribute} for {ieee} ({e:#})"
                     );

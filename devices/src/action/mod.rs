@@ -4,6 +4,7 @@ use serde_json::Value as Json;
 
 use crate::Payload;
 use protocol::types::Ieee;
+use protocol::zcl::SendPolicy;
 use protocol::zcl::specific::ClusterCommand;
 
 mod condition;
@@ -61,10 +62,10 @@ pub enum Action {
     Delayed { ms: u64, action: Box<Action> },
     /// Executes `action`, a failure is only logged (herdsman `try { .. } catch { }`).
     Optional(Box<Action>),
-    /// `action` sent with another application profile (herdsman `{profileId}` option, e.g.
-    /// Shelly's 0xC001 clusters).
-    WithProfile {
-        profile: u16,
+    /// `action` sent with herdsman options the action doesn't carry (`{profileId}`, e.g.
+    /// Shelly's 0xC001 clusters; `{sendPolicy}`, `{disableRecovery}`).
+    WithOptions {
+        options: ZclOptions,
         action: Box<ZclAction>,
     },
     /// A `ConfigureReporting` whose reportable change is scaled by the cached
@@ -199,6 +200,36 @@ impl From<ZclAction> for Action {
     }
 }
 
+/// herdsman's options of a ZCL request (`endpoint.read(.., options)`, ..) that a [`ZclAction`]
+/// doesn't carry itself; [`Action::WithOptions`] attaches them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct ZclOptions {
+    /// `{profileId}` (`None`: Home Automation)
+    pub profile: Option<u16>,
+    /// `{sendPolicy}` (`None`: herdsman's default for the command)
+    pub send_policy: Option<SendPolicy>,
+    /// `{disableRecovery}`
+    pub disable_recovery: bool,
+}
+
+impl ZclOptions {
+    /// `{profileId}` alone.
+    pub fn profile(profile: u16) -> Self {
+        Self {
+            profile: Some(profile),
+            ..Self::default()
+        }
+    }
+
+    /// `{sendPolicy}` alone.
+    pub fn send_policy(policy: SendPolicy) -> Self {
+        Self {
+            send_policy: Some(policy),
+            ..Self::default()
+        }
+    }
+}
+
 /// A cluster specific ZCL command (herdsman `endpoint.command(..)`); global commands are
 /// `ZclAction::Read` / `Write` / ...
 #[derive(Debug, Clone, PartialEq)]
@@ -309,8 +340,8 @@ impl Action {
     pub fn with_default_endpoint(self, endpoint: u8) -> Action {
         match self {
             Action::Zcl(z) => Action::Zcl(z.with_default_endpoint(endpoint)),
-            Action::WithProfile { profile, action } => Action::WithProfile {
-                profile,
+            Action::WithOptions { options, action } => Action::WithOptions {
+                options,
                 action: Box::new(action.with_default_endpoint(endpoint)),
             },
             Action::ScaledReporting {
@@ -437,7 +468,7 @@ impl Action {
             },
             leaf @ (Action::Zcl(_)
             | Action::SetDeviceField { .. }
-            | Action::WithProfile { .. }
+            | Action::WithOptions { .. }
             | Action::ScaledReporting { .. }
             | Action::ExpectRead { .. }
             | Action::ExpectStatus { .. }

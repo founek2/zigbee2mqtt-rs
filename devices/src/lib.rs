@@ -27,7 +27,7 @@ mod vendors;
 
 pub use action::{
     Action, BrightnessMove, ClusterSide, DeviceActions, DeviceCondition, DeviceField,
-    EndpointSelector, Restore, SceneChange, SceneState, ZclAction, ZclCommand,
+    EndpointSelector, Restore, SceneChange, SceneState, ZclAction, ZclCommand, ZclOptions,
 };
 pub use definition::{
     Definition, DefinitionBody, DefinitionPayload, Fingerprint, FingerprintEndpoint, OtaExtraMetas,
