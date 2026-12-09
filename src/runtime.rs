@@ -11,6 +11,7 @@ use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 
 use crate::adapter::{self, Adapter, NetworkInfo, StartResult};
+use crate::app::availability::Availability;
 use crate::app::{App, Extensions};
 use crate::app::{Event, Events};
 use crate::bus::Bus;
@@ -18,7 +19,6 @@ use crate::config::{Config, FrontendSettings, SerialSettings};
 use crate::core::{CoreEvent, Zigbee};
 use crate::database::Database;
 use crate::devices::{self, Registry};
-use crate::services::availability::Availability;
 use crate::services::homeassistant::{self, HomeAssistant};
 use crate::services::ota::Ota;
 use crate::tasks::Tasks;
@@ -152,7 +152,6 @@ struct Built {
     app: Arc<App>,
     bridge: Arc<Bridge>,
     bridge_events: Events,
-    availability: Arc<Availability>,
     extensions: Extensions,
     homeassistant: Option<Arc<HomeAssistant>>,
     adapter_events: Option<mpsc::Receiver<adapter::AdapterEvent>>,
@@ -242,10 +241,9 @@ impl Built {
 
         // subscribe before anything can emit events
         let extensions = Extensions::new(app.clone(), tasks.services.clone());
-        let (cx, events) = extensions.start("ota");
+        let (cx, events) = extensions.context("ota");
         let ota = Ota::spawn(cx, &options.data, events);
-        let (cx, events) = extensions.start("availability");
-        let availability = Availability::spawn(cx, bus.clone(), events);
+        extensions.spawn(Availability);
         let homeassistant = match homeassistant {
             Some(_) if !settings.mqtt.enabled => {
                 tracing::warn!(
@@ -254,7 +252,7 @@ impl Built {
                 None
             }
             Some(options) => {
-                let (cx, events) = extensions.start("homeassistant");
+                let (cx, events) = extensions.context("homeassistant");
                 HomeAssistant::spawn(cx, bus.clone(), options, app.zigbee().network(), events)
             }
             None => None,
@@ -268,7 +266,6 @@ impl Built {
             app,
             bridge,
             bridge_events,
-            availability,
             extensions,
             homeassistant,
             adapter_events: network.events,
@@ -286,7 +283,6 @@ impl Built {
             app,
             bridge,
             bridge_events,
-            availability,
             extensions,
             homeassistant,
             adapter_events,
@@ -313,7 +309,7 @@ impl Built {
             let app = app.clone();
             (tasks.core).spawn(async move { app.remove_unwelcome_devices().await });
         }
-        availability.start();
+        extensions.start();
         tracing::info!(
             "Device definitions: {} indexed, scripts compiled for paired devices: {}",
             zigbee.registry().index().len(),

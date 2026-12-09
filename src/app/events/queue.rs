@@ -225,7 +225,8 @@ impl Kind {
                 AppEvent::DeviceRemoved { .. }
                 | AppEvent::DeviceRenamed { .. }
                 | AppEvent::GroupRemoved { .. }
-                | AppEvent::GroupRenamed { .. },
+                | AppEvent::GroupRenamed { .. }
+                | AppEvent::Availability { .. },
             ) => Self::Discrete,
         }
     }

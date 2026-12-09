@@ -731,7 +731,7 @@ the WebSocket doesn't parse payloads.
 
 ### Step 7: extensions
 
-**Status: 7.1 done** (branch `feature/modularity`); 7.2, 7.4, 7.5 to do. Decided: Home
+**Status: 7.1 to 7.3 done** (branch `feature/modularity`); 7.4, 7.5 to do. Decided: Home
 Assistant and availability keep `restart_required` like zigbee2mqtt 2.14.3, whose schema marks
 `homeassistant.*` and `availability.*` `requiresRestart` (no live toggle; the "done when" below
 drops it); OTA becomes a task owning its sessions, which bridge requests reach through a handle
@@ -751,6 +751,20 @@ drops it); OTA becomes a task owning its sessions, which bridge requests reach t
     `ExtensionCx` has what `DeviceIo` had (its only implementation was `Arc<App>`, so the
     trait and the services' type parameter are gone), plus `spawn` and `after` (`setTimeout`).
     The services still keep `Arc<Self>` and a mutex until their own sub-step.
+* **7.2:**
+  * The `Extension` trait (`NAME`, `async fn run(self, cx, events)`) and `Extensions::spawn`.
+    Extensions are spawned before anything emits; `Extensions::start` (after the devices are
+    started) is zigbee2mqtt's extension start, which `ExtensionCx::started` waits for. Events
+    before it are dropped, as the old service ignored them.
+  * Availability is `app/availability/` (`mod.rs` the task, `settings.rs`, `ping.rs`). Its
+    timers send a numbered `Timeout` back to the task over a bounded channel (a replaced timer
+    that had fired already is ignored); the ping in flight is a branch of the task's
+    `select!`, and the 2 s between pings a `sleep_until`. Reading the state after a reconnect
+    runs as a task of its own.
+  * `AppEvent::Availability { entity, online, renamed_from }` (discrete); the bridge
+    publishes `<name>/availability` (retained, QoS 1) and clears `<renamed_from>/availability`
+    first. The group availability test moved from the Home Assistant tests to
+    `app/availability/tests.rs`, with tests for the passive timeout and a failed ping.
 * **7.3** needs nothing more: step 5 put group sync in `app/groups/sync.rs`, and polls run on
   the core's timers (`Zigbee::start_polls`), which herdsman-converters' `onEvent` maps to.
 

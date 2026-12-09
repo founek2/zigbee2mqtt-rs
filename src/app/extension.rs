@@ -1,19 +1,22 @@
 //! The extensions' host (zigbee2mqtt's `lib/extension/*`, the ones above the bridge API):
 //! availability, OTA updates, Home Assistant discovery.
 //!
-//! An extension gets an [`ExtensionCx`] and its [`Events`] from [`Extensions::start`]. The
-//! context is all it sees of the application: snapshots of devices, groups and state, the
-//! settings, executing actions, and spawning tasks of its own, which [`Extensions::stop`]
-//! cancels and waits for at shutdown.
+//! An [`Extension`] is one task that owns its state ([`Extensions::spawn`] runs it). Its
+//! [`ExtensionCx`] is all it sees of the application: snapshots of devices, groups and state,
+//! the settings, executing actions, emitting [`AppEvent`]s, and spawning tasks of its own,
+//! which [`Extensions::stop`] cancels and waits for at shutdown. Extensions are spawned early,
+//! so they miss no event, and wait for [`Extensions::start`] (zigbee2mqtt starts them once the
+//! network is up) through [`ExtensionCx::started`].
 
 use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::Result;
 use parking_lot::Mutex;
+use tokio::sync::watch;
 use tokio::task::{AbortHandle, JoinHandle};
 
-use super::{App, Events, GroupInfo};
+use super::{App, AppEvent, Events, GroupInfo};
 use crate::config::{DeviceSettings, Settings};
 use crate::database::{Change, DeviceRecord, SceneInfo};
 use crate::devices::{Action, Definition, Payload};
@@ -23,11 +26,21 @@ use crate::types::Ieee;
 /// `setTimeout`'s upper bound, which zigbee2mqtt's delays are clamped to.
 const MAX_TIMEOUT_MS: f64 = 2_147_483_647.0;
 
+/// A zigbee2mqtt extension: one task owning its state (see [`super::availability`]).
+pub trait Extension: Send + 'static {
+    /// For the logs (a lagging subscriber, tasks that did not end).
+    const NAME: &'static str;
+
+    /// Runs until the extension's tasks are cancelled (or its events end).
+    fn run(self, cx: ExtensionCx, events: Events) -> impl Future<Output = ()> + Send;
+}
+
 /// Starts the extensions and stops them at shutdown.
 pub struct Extensions {
     app: Arc<App>,
     tasks: Tasks,
-    started: Mutex<Vec<(&'static str, Tasks)>>,
+    running: Mutex<Vec<(&'static str, Tasks)>>,
+    started: watch::Sender<bool>,
 }
 
 impl Extensions {
@@ -36,24 +49,39 @@ impl Extensions {
         Self {
             app,
             tasks,
-            started: Mutex::default(),
+            running: Mutex::default(),
+            started: watch::Sender::new(false),
         }
     }
 
-    /// The context of a new extension, and its events from now on.
-    pub fn start(&self, name: &'static str) -> (ExtensionCx, Events) {
+    /// Runs `extension`; it gets every event from now on.
+    pub fn spawn<E: Extension>(&self, extension: E) {
+        let (cx, events) = self.context(E::NAME);
+        cx.spawn(extension.run(cx.clone(), events));
+    }
+
+    /// The context of an extension `name` that runs as tasks of its own, and its events from
+    /// now on.
+    pub fn context(&self, name: &'static str) -> (ExtensionCx, Events) {
         let tasks = self.tasks.child();
-        self.started.lock().push((name, tasks.clone()));
+        self.running.lock().push((name, tasks.clone()));
         let cx = ExtensionCx {
             app: self.app.clone(),
             tasks,
+            started: self.started.subscribe(),
         };
         (cx, self.app.subscribe(name))
     }
 
+    /// The network is up and the devices are started: the extensions start (zigbee2mqtt
+    /// `startExtension`), see [`ExtensionCx::started`].
+    pub fn start(&self) {
+        self.started.send_replace(true);
+    }
+
     /// Cancels every extension, then waits up to `deadline` for each one's tasks.
     pub async fn stop(&self, deadline: Duration) {
-        let started = std::mem::take(&mut *self.started.lock());
+        let started = std::mem::take(&mut *self.running.lock());
         for (_, tasks) in &started {
             tasks.cancel();
         }
@@ -70,9 +98,24 @@ impl Extensions {
 pub struct ExtensionCx {
     app: Arc<App>,
     tasks: Tasks,
+    started: watch::Receiver<bool>,
 }
 
 impl ExtensionCx {
+    /// Returns once the extensions are started ([`Extensions::start`]).
+    pub async fn started(&self) {
+        let mut started = self.started.clone();
+        // the sender lives as long as the extensions: an error means shutdown
+        if started.wait_for(|s| *s).await.is_err() {
+            std::future::pending::<()>().await;
+        }
+    }
+
+    /// Emits an event of the application (for the bridge, the other extensions).
+    pub fn emit(&self, event: AppEvent) {
+        self.app.emit(event);
+    }
+
     // --- tasks ------------------------------------------------------------------------------
 
     /// Spawns a task of the extension, cancelled when it stops.
@@ -238,8 +281,8 @@ mod tests {
         let app = controller_with("extensions", "homeassistant: false\n", &[]);
         let extensions = Extensions::new(app, Tasks::new());
         let fired = Arc::new(AtomicBool::new(false));
-        let (a, _) = extensions.start("a");
-        let (b, _) = extensions.start("b");
+        let (a, _) = extensions.context("a");
+        let (b, _) = extensions.context("b");
         let looping = a.spawn(std::future::pending());
         let flag = fired.clone();
         b.after(60_000.0, async move { flag.store(true, Ordering::SeqCst) });

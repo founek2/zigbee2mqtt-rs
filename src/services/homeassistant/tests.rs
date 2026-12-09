@@ -646,57 +646,6 @@ async fn retained_group_configs_are_kept_or_cleared_at_startup() {
     let _ = std::fs::remove_dir_all(&s.dir);
 }
 
-#[tokio::test]
-async fn group_availability_follows_members() {
-    use crate::services::availability::Availability;
-    let mut s = group_setup(
-        "groups-availability",
-        "availability: true\n",
-        &[PLUG, PLUG2],
-    );
-    // PLUG was just seen, PLUG2 never
-    s.app
-        .zigbee()
-        .update_device(ieee(PLUG), crate::database::Change::Volatile, |d| {
-            d.last_seen = Some(crate::util::now_ms());
-        });
-    let (cx, events) = extension(&s.app, "test");
-    let availability = Availability::spawn(cx, s.bus.clone(), events);
-    availability.start();
-    let published: Vec<(String, String)> = s
-        .drain()
-        .into_iter()
-        .map(|p| (p.topic.clone(), p.payload.to_string()))
-        .collect();
-    assert_eq!(
-        find(&published, "Plugs/availability"),
-        Some(json!({"state": "online"}))
-    );
-    assert_eq!(
-        find(&published, "Empty/availability"),
-        Some(json!({"state": "offline"})),
-        "zigbee2mqtt publishes it for empty groups too"
-    );
-    // renamed: old topic cleared, published under the new name
-    s.app.rename_group(1, "Sockets", false).unwrap();
-    tokio::time::sleep(Duration::from_millis(50)).await;
-    let published: Vec<(String, String)> = s
-        .drain()
-        .into_iter()
-        .map(|p| (p.topic.clone(), p.payload.to_string()))
-        .collect();
-    assert!(
-        published
-            .iter()
-            .any(|(t, p)| t == "Plugs/availability" && p.is_empty())
-    );
-    assert_eq!(
-        find(&published, "Sockets/availability"),
-        Some(json!({"state": "online"}))
-    );
-    let _ = std::fs::remove_dir_all(&s.dir);
-}
-
 #[test]
 fn adjust_message_like_zigbee2mqtt() {
     let mut m = Map::new();

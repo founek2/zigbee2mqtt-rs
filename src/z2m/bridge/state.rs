@@ -113,6 +113,26 @@ impl Bridge {
         self.publish_entity_state(&topic, message, delivery, output);
     }
 
+    /// `<friendly_name>/availability` (zigbee2mqtt availability `publishAvailability`):
+    /// retained, QoS 1; the topic of a renamed entity's old name is cleared first.
+    pub(super) fn publish_availability(
+        &self,
+        entity: EntityId,
+        online: bool,
+        renamed_from: Option<&str>,
+    ) {
+        if let Some(from) = renamed_from {
+            (self.bus).publish_qos(&format!("{from}/availability"), String::new(), true, 1);
+        }
+        let name = match entity {
+            EntityId::Device(ieee) => self.app.friendly_name(ieee),
+            EntityId::Group(id) => self.app.group_name(id),
+        };
+        let state = if online { "online" } else { "offline" };
+        let payload = json!({ "state": state }).to_string();
+        (self.bus).publish_qos(&format!("{name}/availability"), payload, true, 1);
+    }
+
     /// `<group friendly_name>`: the group state, retained if configured.
     pub(super) fn publish_group_state(&self, id: u16, mut message: Map<String, Json>) {
         let settings = self.app.group_settings(id);
@@ -224,6 +244,32 @@ impl Bridge {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `<name>/availability` like zigbee2mqtt's availability extension: retained, QoS 1, and
+    /// a renamed group's old topic cleared first.
+    #[tokio::test]
+    async fn availability_topics_like_zigbee2mqtt() {
+        let yaml = "homeassistant: false\ngroups:\n  '5':\n    friendly_name: room\n";
+        let (bridge, bus, dir) = super::super::test_support::test_bridge("availability", yaml);
+        let mut rx = bus.subscribe();
+        let lamp = Ieee(0x0012_4b00_0000_0001);
+        bridge.publish_availability(EntityId::Device(lamp), true, None);
+        bridge.publish_availability(EntityId::Group(5), false, Some("old room"));
+        let published: Vec<_> = std::iter::from_fn(|| rx.try_recv().ok())
+            .map(|p| (p.topic.clone(), p.payload.to_string(), p.retain, p.qos))
+            .collect();
+        let message =
+            |topic: &str, payload: &str| (topic.to_string(), payload.to_string(), true, 1);
+        assert_eq!(
+            published,
+            [
+                message("0x00124b0000000001/availability", r#"{"state":"online"}"#),
+                message("old room/availability", ""),
+                message("room/availability", r#"{"state":"offline"}"#),
+            ]
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
 
     fn attributes(payload: Json) -> Vec<(String, String)> {
         let mut out = vec![];

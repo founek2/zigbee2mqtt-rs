@@ -21,8 +21,8 @@ Dependencies only point down the list (`src/lib.rs` documents the same order):
 | `adapter/` | the `Adapter` trait, EZSP and ZNP, `coordinator_backup.json` | Zigbee device logic, zigbee2mqtt names |
 | `devices/` | definitions, converters, `Action`s (data describing work) | executing actions, I/O |
 | `core/` | `Zigbee` (zigbee-herdsman's part): the device database, interview, configure, requests, incoming frames and their converters, executing actions, group membership, timers, network scan, the coordinator backup | `crate::app`, `crate::config` or anything above (a test checks it): names, options and state come through the `Host` trait; MQTT topics, zigbee2mqtt payload shapes |
-| `app/` | `App` (zigbee2mqtt's part below the API): names, options, settings, device and group state, groups, `set` / `get`, remove / rename, join policy, persistence; it implements `Host` | Zigbee frames, `bridge/*` names |
-| `services/` | availability, OTA, Home Assistant discovery, each an extension started by `app::Extensions` | using `App` directly: go through the extension's `ExtensionCx` |
+| `app/` | `App` (zigbee2mqtt's part below the API): names, options, settings, device and group state, groups, `set` / `get`, remove / rename, join policy, persistence, the events and the extensions' host (`Extension`, availability); it implements `Host` | Zigbee frames, `bridge/*` names, topics (an extension emits an `AppEvent`, `z2m/` publishes it) |
+| `services/` | OTA, Home Assistant discovery (availability is already `app/availability/`), each an extension started by `app::Extensions` | using `App` directly: go through the extension's `ExtensionCx` |
 | `z2m/` | the zigbee2mqtt `bridge/*` API and device / group topics: parse the request, call `App` (names, options, state) or `app.zigbee()` (Zigbee work), shape the response | Zigbee logic (frames, retries, scans, ZCL encoding) |
 | `transport/` | MQTT and WebSocket, carrying bus messages | anything topic specific beyond `base_topic` |
 

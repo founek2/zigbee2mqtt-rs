@@ -14,9 +14,10 @@ pub use queue::Events;
 
 use crate::core::{Changed, CoreEvent};
 use crate::devices::Payload;
-use crate::types::Ieee;
+use crate::types::{EntityId, Ieee};
 
-/// What the application reports: state, and devices and groups renamed or removed on request.
+/// What the application reports: state, availability, and devices and groups renamed or
+/// removed on request.
 #[derive(Debug, Clone)]
 pub enum AppEvent {
     /// The cached state of a device changed; `state` is the full merged state.
@@ -37,6 +38,14 @@ pub enum AppEvent {
         id: u16,
         from: String,
         homeassistant_rename: bool,
+    },
+    /// A device or group became available or not (zigbee2mqtt availability
+    /// `publishAvailability`), or is published again (start, rename); `renamed_from` is the
+    /// name whose topic is cleared first.
+    Availability {
+        entity: EntityId,
+        online: bool,
+        renamed_from: Option<String>,
     },
 }
 

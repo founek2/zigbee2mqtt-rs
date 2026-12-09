@@ -6,6 +6,7 @@
 //! locks are never nested: the application never holds its lock while it calls the core, and
 //! the core asks the application ([`crate::core::Host`]) only without holding its lock.
 
+pub mod availability;
 mod backup;
 pub mod events;
 mod extension;
@@ -28,7 +29,7 @@ use tokio::sync::{Notify, watch};
 
 pub(crate) use events::EventHub;
 pub use events::{AppEvent, Event, Events};
-pub use extension::{ExtensionCx, Extensions};
+pub use extension::{Extension, ExtensionCx, Extensions};
 pub use groups::GroupInfo;
 pub use management::{EntityOptions, RemoveDevice};
 

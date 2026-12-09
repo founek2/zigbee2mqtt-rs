@@ -1,0 +1,88 @@
+//! The two Zigbee exchanges of the extension, run outside its task: a ping (`pingQueue`) and
+//! reading the state again after a reconnect (`retrieveState`).
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use super::settings::ping_action;
+use crate::app::ExtensionCx;
+use crate::database::DeviceRecord;
+use crate::devices::Fields;
+use crate::types::Ieee;
+
+/// zigbee2mqtt `RETRIEVE_ON_RECONNECT`: keys read after a reconnect, the later ones only when on.
+const RETRIEVE_ON_RECONNECT: [(&[&str], bool); 3] = [
+    (&["state"], false),
+    (&["brightness"], true),
+    (&["color", "color_temp"], true),
+];
+
+/// How a ping went.
+pub(super) struct Pinged {
+    pub(super) ieee: Ieee,
+    pub(super) success: bool,
+    /// The device was available when the ping started (it got two attempts)
+    pub(super) available: bool,
+}
+
+/// `pingQueueExecuteNext` without the queue: two attempts 3 s apart for a device that was
+/// available, one otherwise.
+pub(super) async fn ping(cx: ExtensionCx, dev: Arc<DeviceRecord>, available: bool) -> Pinged {
+    let ieee = dev.ieee_addr;
+    let name = cx.friendly_name(ieee);
+    let attempts = if available { 2 } else { 1 };
+    let mut success = false;
+    for i in 1..=attempts {
+        match cx.execute(ieee, &ping_action(&dev)).await {
+            Ok(()) => {
+                success = true;
+                tracing::debug!("Successfully pinged '{name}' (attempt {i}/{attempts})");
+                break;
+            }
+            Err(e) => {
+                tracing::warn!("Failed to ping '{name}' (attempt {i}/{attempts}, {e:#})");
+                if i != attempts {
+                    tokio::time::sleep(Duration::from_secs(3)).await;
+                }
+            }
+        }
+    }
+    Pinged {
+        ieee,
+        success,
+        available,
+    }
+}
+
+/// `retrieveState`: reads state / brightness / color through the device's converters.
+pub(super) async fn read_state(cx: ExtensionCx, ieee: Ieee) {
+    let Some(dev) = cx.device(ieee) else { return };
+    let Some(def) = cx.definition_for(&dev) else {
+        return;
+    };
+    let name = cx.friendly_name(ieee);
+    tracing::debug!("Retrieving state of '{name}' after reconnect");
+    for (keys, only_when_on) in RETRIEVE_ON_RECONNECT {
+        if only_when_on && cx.state(ieee).get_str("state") != Some("ON") {
+            continue;
+        }
+        // the first converter handling one of the keys, `convertGet` with the first key
+        if !def
+            .to_zigbee
+            .iter()
+            .any(|t| t.keys.iter().any(|k| keys.contains(&k.as_str())))
+        {
+            continue;
+        }
+        let Ok(actions) = cx.get_actions(ieee, keys[0]) else {
+            continue;
+        };
+        for a in &actions {
+            if let Err(e) = cx.execute(ieee, a).await {
+                tracing::error!("Failed to read state of '{name}' after reconnect ({e:#})");
+                break;
+            }
+        }
+        tokio::time::sleep(Duration::from_millis(500)).await;
+    }
+}

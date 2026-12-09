@@ -187,6 +187,11 @@ impl Bridge {
                 self.bus.publish(&from, String::new(), true);
                 self.mark(Snapshots::INFO);
             }
+            Event::App(AppEvent::Availability {
+                entity,
+                online,
+                renamed_from,
+            }) => self.publish_availability(entity, online, renamed_from.as_deref()),
             // the app stops on it
             Event::Core(CoreEvent::DeviceAnnounced { .. })
             | Event::Core(CoreEvent::OtaCommand { .. })
