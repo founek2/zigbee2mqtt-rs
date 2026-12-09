@@ -36,7 +36,7 @@ fn apply_options_merges_and_saves() {
         c.settings.mqtt.server, "mqtt://a",
         "untouched settings survive"
     );
-    assert!(c.dirty, "written by the controller's persistence");
+    assert!(c.dirty, "written by the application's persistence");
     c.write_now().unwrap();
     let saved = Config::load(&c.path).unwrap();
     assert_eq!(saved.settings.advanced.log_level, LogLevel::Debug);

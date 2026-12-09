@@ -12,11 +12,12 @@ use std::sync::Arc;
 use serde_json::{Map, Value as Json, json};
 use tokio::sync::mpsc;
 
+use crate::app::App;
 use crate::bus::{Bus, Inbound};
 use crate::config::DeviceSettings;
+use crate::core::{ControllerEvent, InterviewStatus};
 use crate::database::{BindTarget, DeviceRecord, InterviewState, scene_list};
 use crate::devices::PayloadExt;
-use crate::herdsman::{Controller, ControllerEvent, InterviewStatus};
 use crate::protocol::zcl;
 use crate::services::ota::Ota;
 use crate::types::Ieee;
@@ -28,7 +29,7 @@ pub const Z2M_VERSION: &str = "2.14.3";
 /// The zigbee2mqtt `bridge/*` API on top of the controller, transport independent: everything
 /// goes through the [`Bus`].
 pub struct Bridge {
-    pub(super) controller: Arc<Controller>,
+    pub(super) app: Arc<App>,
     pub(super) bus: Arc<Bus>,
     pub(super) ota: Arc<Ota>,
     /// `config_schema` of `bridge/info`
@@ -53,14 +54,9 @@ fn device_ref(friendly_name: &str, ieee: Ieee) -> Json {
 
 impl Bridge {
     /// `schema`: zigbee2mqtt's settings schema, published as `config_schema` in `bridge/info`.
-    pub fn new(
-        controller: Arc<Controller>,
-        bus: Arc<Bus>,
-        ota: Arc<Ota>,
-        schema: Json,
-    ) -> Arc<Self> {
+    pub fn new(app: Arc<App>, bus: Arc<Bus>, ota: Arc<Ota>, schema: Json) -> Arc<Self> {
         Arc::new(Self {
-            controller,
+            app,
             bus,
             ota,
             schema,
@@ -113,7 +109,7 @@ impl Bridge {
             ControllerEvent::DeviceJoined { ieee } => self.publish_event(
                 Snapshots::DEVICES,
                 "device_joined",
-                device_ref(&self.controller.friendly_name(ieee), ieee),
+                device_ref(&self.app.friendly_name(ieee), ieee),
             ),
             ControllerEvent::DeviceAnnounced {
                 ieee,
@@ -121,7 +117,7 @@ impl Bridge {
             } => self.publish_event(
                 Snapshots::DEVICES,
                 "device_announce",
-                device_ref(&self.controller.friendly_name(ieee), ieee),
+                device_ref(&self.app.friendly_name(ieee), ieee),
             ),
             ControllerEvent::DeviceLeft {
                 ieee,
@@ -167,15 +163,17 @@ impl Bridge {
     }
 
     fn publish_interview(&self, ieee: Ieee, status: InterviewStatus) {
-        let mut data = device_ref(&self.controller.friendly_name(ieee), ieee);
+        let mut data = device_ref(&self.app.friendly_name(ieee), ieee);
         data["status"] = json!(match status {
             InterviewStatus::Started => "started",
             InterviewStatus::Successful => "successful",
             InterviewStatus::Failed => "failed",
         });
         if status == InterviewStatus::Successful {
-            let dev = self.controller.device(ieee);
-            let definition = dev.as_ref().and_then(|d| self.controller.definition_for(d));
+            let dev = self.app.zigbee().device(ieee);
+            let definition = dev
+                .as_ref()
+                .and_then(|d| self.app.zigbee().definition_for(d));
             data["supported"] = json!(definition.as_ref().is_some_and(|d| d.is_supported()));
             data["definition"] = definition.map_or(Json::Null, |def| def.payload(dev.as_deref()));
         }
@@ -191,8 +189,9 @@ impl Bridge {
     }
 
     fn publish_info(&self) {
-        let network = self.controller.network();
-        let mut payload = self.controller.read(|v| {
+        let network = self.app.zigbee().network();
+        let permit_join_end = self.app.zigbee().read(|v| v.permit_join_end);
+        let mut payload = self.app.read(|v| {
             json!({
                 "os": { "version": std::env::consts::OS, "node_version": env!("RUSTC_VERSION"), "cpus": self.cpus, "memory_mb": self.memory_mb },
                 "mqtt": {
@@ -214,8 +213,8 @@ impl Bridge {
                     "channel": network.channel,
                 },
                 "log_level": v.config.settings().advanced.log_level,
-                "permit_join": v.permit_join_end.is_some(),
-                "permit_join_end": v.permit_join_end,
+                "permit_join": permit_join_end.is_some(),
+                "permit_join_end": permit_join_end,
                 "restart_required": v.config.restart_required(),
                 "config": v.config.info_json(),
                 "config_schema": self.schema,
@@ -231,18 +230,16 @@ impl Bridge {
     }
 
     pub fn devices_json(&self) -> Json {
-        let devices: Vec<(Arc<DeviceRecord>, Arc<DeviceSettings>, String)> =
-            self.controller.read(|v| {
-                v.db.devices()
-                    .map(|d| {
-                        (
-                            d.clone(),
-                            v.config.device(d.ieee_addr),
-                            v.config.friendly_name(d.ieee_addr),
-                        )
-                    })
-                    .collect()
-            });
+        let records = self.app.zigbee().devices();
+        let devices: Vec<(Arc<DeviceRecord>, Arc<DeviceSettings>, String)> = self.app.read(|v| {
+            records
+                .into_iter()
+                .map(|d| {
+                    let ieee = d.ieee_addr;
+                    (d, v.config.device(ieee), v.config.friendly_name(ieee))
+                })
+                .collect()
+        });
         Json::Array(
             devices
                 .iter()
@@ -257,7 +254,7 @@ impl Bridge {
         settings: &DeviceSettings,
         friendly_name: &str,
     ) -> Json {
-        let definition = self.controller.definition_for(d);
+        let definition = self.app.zigbee().definition_for(d);
         let endpoints: Map<String, Json> = d
             .endpoints
             .iter()
@@ -349,7 +346,7 @@ impl Bridge {
 
     /// `bridge/groups`: `[{id, friendly_name, description?, scenes, members: [{ieee_address, endpoint}]}]`.
     pub fn groups_json(&self) -> Json {
-        let groups = self.controller.groups();
+        let groups = self.app.groups();
         Json::Array(
             groups
                 .into_iter()
@@ -358,7 +355,7 @@ impl Bridge {
                         "id": g.id,
                         "friendly_name": g.settings.friendly_name.unwrap_or_else(|| g.id.to_string()),
                         "description": g.settings.description,
-                        "scenes": self.controller.group_scenes(g.id),
+                        "scenes": self.app.zigbee().group_scenes(g.id),
                         "members": g.members.iter().map(|m| json!({"ieee_address": m.device_ieee_addr, "endpoint": m.endpoint_id})).collect::<Vec<_>>(),
                     });
                     if let Some(m) = entry.as_object_mut() {
@@ -379,8 +376,8 @@ impl Bridge {
     /// action names, as zigbee2mqtt publishes them.
     fn publish_definitions(&self) {
         let mut custom = Map::new();
-        for d in self.controller.devices() {
-            let Some(def) = self.controller.definition_for(&d) else {
+        for d in self.app.zigbee().devices() {
+            let Some(def) = self.app.zigbee().definition_for(&d) else {
                 continue;
             };
             if def.custom_clusters.is_empty() {

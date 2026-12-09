@@ -24,7 +24,7 @@ use tokio::sync::{mpsc, oneshot};
 use tokio::time::Instant;
 
 use super::Bridge;
-use crate::herdsman::ControllerEvent;
+use crate::core::ControllerEvent;
 use crate::util::until;
 
 /// How long changes are collected before the snapshots are published.
@@ -210,7 +210,7 @@ impl Bridge {
 mod tests {
     use super::*;
     use crate::bus::{Bus, Published};
-    use crate::herdsman::InterviewStatus;
+    use crate::core::InterviewStatus;
     use tokio::sync::broadcast;
 
     struct Harness {

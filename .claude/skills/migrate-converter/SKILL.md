@@ -112,8 +112,8 @@ ports broke:
 * Reuse the shared helpers (`converters::{read, write, command, fz, ...}`, `devices::number`,
   `util`, `zcl::Reader`, `ZclMessage::frame()`); don't re-implement them per vendor.
 * Per-device state goes to `meta.store`, delays to `Action::Timer`. No statics, no new
-  `Controller` fields, no `tokio::spawn` in converters.
-* Generic code (`herdsman/`, `protocol/`, `Action` variants) never depends on `vendors/`.
+  `Zigbee` / `App` fields, no `tokio::spawn` in converters.
+* Generic code (`core/`, `protocol/`, `Action` variants) never depends on `vendors/`.
 * Functions under ~80 lines, files under ~500 lines; every `#[expect]` has a `reason`.
 
 **What is left to port:** `scripts/coverage.js` (needs the same `NODE_PATH`) counts the

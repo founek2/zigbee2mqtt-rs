@@ -32,9 +32,10 @@ pub use index::{Current, ImageMeta, Source, find_image};
 pub use request::OtaError;
 
 use super::DeviceIo;
+use crate::app::App;
+use crate::core::{ControllerEvent, OtaFrame};
 use crate::database::DeviceRecord;
 use crate::devices::{Fields, OtaExtraMetas, Payload, PayloadExt};
-use crate::herdsman::{Controller, ControllerEvent, OtaFrame};
 use crate::protocol::ota::{CLUSTER, cmd, status};
 use crate::types::Ieee;
 use crate::util::now_ms;
@@ -63,7 +64,7 @@ enum UpdateState<'a> {
     Checked(&'a Check),
 }
 
-pub struct Ota<C: DeviceIo = Arc<Controller>> {
+pub struct Ota<C: DeviceIo = Arc<App>> {
     io: C,
     data_dir: PathBuf,
     /// devices with a check / update in progress
@@ -481,7 +482,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::herdsman::test_support::controller_with;
+    use crate::app::test_support::controller_with;
 
     /// zigbee2mqtt reads `ota.update_check_interval` on each query: a changed interval applies
     /// to the next one, and the schema doesn't mark it `requiresRestart`.

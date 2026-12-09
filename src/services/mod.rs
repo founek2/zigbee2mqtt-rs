@@ -1,7 +1,7 @@
-//! zigbee2mqtt extensions built on top of the controller: availability, Home Assistant
+//! zigbee2mqtt extensions built on top of the application: availability, Home Assistant
 //! discovery and OTA updates.
 //!
-//! Services react to [`crate::herdsman::ControllerEvent`]s and talk back to the devices through
+//! Services react to [`crate::app::AppEvent`]s and talk back to the devices through
 //! the narrow [`DeviceIo`] trait instead of the concrete controller.
 
 pub mod availability;
@@ -13,13 +13,13 @@ use std::sync::Arc;
 
 use anyhow::Result;
 
+use crate::app::{App, GroupInfo};
 use crate::config::{DeviceSettings, Settings};
 use crate::database::{Change, DeviceRecord, SceneInfo};
 use crate::devices::{Action, Definition, Payload};
-use crate::herdsman::{Controller, GroupInfo};
 use crate::types::Ieee;
 
-/// What the services need from the controller.
+/// What the services need from the application.
 pub trait DeviceIo: Clone + Send + Sync + 'static {
     /// The settings now: read them where they are used, so a change applies right away.
     fn settings(&self) -> Arc<Settings>;
@@ -54,7 +54,7 @@ pub trait DeviceIo: Clone + Send + Sync + 'static {
     /// `convertGet` of the converter handling `key`.
     fn get_actions(&self, ieee: Ieee, key: &str) -> Result<Vec<Action>>;
     fn execute(&self, ieee: Ieee, action: &Action) -> impl Future<Output = Result<()>> + Send;
-    /// A cluster specific server -> client command, see [`Controller::send_zcl_response`].
+    /// A cluster specific server -> client command, see [`App::send_zcl_response`].
     fn send_zcl_response(
         &self,
         nwk: u16,
@@ -72,65 +72,65 @@ pub trait DeviceIo: Clone + Send + Sync + 'static {
         command: u8,
         tsn: u8,
     ) -> impl Future<Output = Result<()>> + Send;
-    /// zigbee2mqtt `eventBus.emitReconfigure`, see [`Controller::reconfigure`].
+    /// zigbee2mqtt `eventBus.emitReconfigure`, see [`App::reconfigure`].
     fn reconfigure(&self, ieee: Ieee);
 }
 
-impl DeviceIo for Arc<Controller> {
+impl DeviceIo for Arc<App> {
     fn settings(&self) -> Arc<Settings> {
-        Controller::settings(self).borrow().clone()
+        App::settings(self).borrow().clone()
     }
 
     fn device(&self, ieee: Ieee) -> Option<Arc<DeviceRecord>> {
-        Controller::device(self, ieee)
+        self.zigbee().device(ieee)
     }
 
     fn devices(&self) -> Vec<Arc<DeviceRecord>> {
-        Controller::devices(self)
+        self.zigbee().devices()
     }
 
     fn friendly_name(&self, ieee: Ieee) -> String {
-        Controller::friendly_name(self, ieee)
+        App::friendly_name(self, ieee)
     }
 
     fn device_settings(&self, ieee: Ieee) -> Arc<DeviceSettings> {
-        Controller::device_settings(self, ieee)
+        App::device_settings(self, ieee)
     }
 
     fn definition_for(&self, dev: &DeviceRecord) -> Option<Arc<Definition>> {
-        Controller::definition_for(self, dev)
+        self.zigbee().definition_for(dev)
     }
 
     fn groups(&self) -> Vec<GroupInfo> {
-        Controller::groups(self)
+        App::groups(self)
     }
 
     fn group_scenes(&self, id: u16) -> Vec<SceneInfo> {
-        Controller::group_scenes(self, id)
+        self.zigbee().group_scenes(id)
     }
 
     fn group_state(&self, id: u16) -> Arc<Payload> {
-        Controller::group_state(self, id)
+        App::group_state(self, id)
     }
 
     fn publish_group_state(&self, id: u16, update: Payload) {
-        Controller::publish_group_state(self, id, update);
+        App::publish_group_state(self, id, update);
     }
 
     fn state(&self, ieee: Ieee) -> Arc<Payload> {
-        Controller::state(self, ieee)
+        App::state(self, ieee)
     }
 
     fn publish_state(&self, ieee: Ieee, update: Payload) {
-        Controller::publish_state(self, ieee, update);
+        App::publish_state(self, ieee, update);
     }
 
     fn edit_states(&self, f: impl FnMut(&mut Payload)) {
-        Controller::edit_states(self, f);
+        App::edit_states(self, f);
     }
 
     fn edit_state(&self, ieee: Ieee, f: impl FnOnce(&mut Payload)) {
-        Controller::edit_state(self, ieee, f);
+        App::edit_state(self, ieee, f);
     }
 
     fn update_device<R>(
@@ -139,15 +139,15 @@ impl DeviceIo for Arc<Controller> {
         change: Change,
         f: impl FnOnce(&mut DeviceRecord) -> R,
     ) -> Option<R> {
-        Controller::update_device(self, ieee, change, f)
+        self.zigbee().update_device(ieee, change, f)
     }
 
     fn get_actions(&self, ieee: Ieee, key: &str) -> Result<Vec<Action>> {
-        Ok(Controller::get_actions(self, ieee, key)?)
+        Ok(App::get_actions(self, ieee, key)?)
     }
 
     async fn execute(&self, ieee: Ieee, action: &Action) -> Result<()> {
-        Ok(Controller::execute(self, ieee, action).await?)
+        Ok(self.zigbee().execute(ieee, action).await?)
     }
 
     async fn send_zcl_response(
@@ -159,7 +159,9 @@ impl DeviceIo for Arc<Controller> {
         tsn: Option<u8>,
         payload: Vec<u8>,
     ) -> Result<()> {
-        Controller::send_zcl_response(self, nwk, endpoint, cluster, command, tsn, payload).await?;
+        self.zigbee()
+            .send_zcl_response(nwk, endpoint, cluster, command, tsn, payload)
+            .await?;
         Ok(())
     }
 
@@ -171,11 +173,13 @@ impl DeviceIo for Arc<Controller> {
         command: u8,
         tsn: u8,
     ) -> Result<()> {
-        Controller::send_default_response(self, nwk, endpoint, cluster, command, tsn).await?;
+        self.zigbee()
+            .send_default_response(nwk, endpoint, cluster, command, tsn)
+            .await?;
         Ok(())
     }
 
     fn reconfigure(&self, ieee: Ieee) {
-        Controller::reconfigure(self, ieee);
+        self.zigbee().reconfigure(ieee);
     }
 }

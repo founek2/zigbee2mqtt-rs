@@ -103,7 +103,7 @@ impl Bridge {
         };
         let (connected, published, received) = self.bus.mqtt_stats().snapshot();
         // network address changes are noticed here, from the database
-        let addresses: Vec<(Ieee, u16)> = self.controller.read(|v| {
+        let addresses: Vec<(Ieee, u16)> = self.app.zigbee().read(|v| {
             v.db.devices()
                 .filter(|d| !d.is_coordinator())
                 .map(|d| (d.ieee_addr, d.nwk_addr))
@@ -143,7 +143,7 @@ impl Bridge {
     /// now) the counters start from 0 afterwards.
     fn check_health(&self) -> Json {
         let health = self.health_json();
-        if self.controller.settings().borrow().health.reset_on_check {
+        if self.app.settings().borrow().health.reset_on_check {
             self.health.lock().reset();
             self.bus.mqtt_stats().reset_counts();
         }
@@ -153,7 +153,7 @@ impl Bridge {
     /// Publishes `bridge/health` now and then every `health.interval` minutes.
     pub(super) fn spawn_health(self: &Arc<Self>) {
         let minutes = self
-            .controller
+            .app
             .read(|v| v.config.settings().health.interval)
             .max(1.0);
         let this = self.clone();
@@ -215,7 +215,7 @@ mod tests {
         );
         let options = json!({"health": {"reset_on_check": true}});
         let restart = bridge
-            .controller
+            .app
             .apply_options(options.as_object().unwrap())
             .await
             .unwrap();

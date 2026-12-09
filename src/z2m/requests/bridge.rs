@@ -37,7 +37,7 @@ struct NetworkMap {
 
 impl Bridge {
     pub(super) async fn bridge_request(&self, name: &str, p: &Json) -> Result<Json> {
-        let c = &self.controller;
+        let c = &self.app;
         match name {
             "permit_join" => {
                 let r: PermitJoin = parse_or(p, "time")?;
@@ -47,16 +47,16 @@ impl Bridge {
                     Some(id) if !id.is_empty() => Some(self.device_by_name(id)?),
                     _ => None,
                 };
-                c.permit_join(time, device).await?;
+                c.zigbee().permit_join(time, device).await?;
                 let mut response = json!({"time": time});
-                if let Some(dev) = device.and_then(|ieee| c.device(ieee)) {
+                if let Some(dev) = device.and_then(|ieee| c.zigbee().device(ieee)) {
                     response["device"] = json!(c.display_name(&dev));
                 }
                 Ok(response)
             }
             "install_code/add" => {
                 let InstallCode { value } = parse_or(p, "value")?;
-                c.add_install_code(&value).await?;
+                c.zigbee().add_install_code(&value).await?;
                 tracing::info!("Successfully added new install code");
                 Ok(json!({"value": value}))
             }
@@ -85,7 +85,7 @@ impl Bridge {
             }
             "backup" => {
                 c.backup().await;
-                let dir = c.data_dir().to_path_buf();
+                let dir = c.zigbee().data_dir().to_path_buf();
                 let zip = tokio::task::spawn_blocking(move || crate::z2m::backup::data_zip(&dir))
                     .await
                     .map_err(anyhow::Error::from)??;
@@ -98,6 +98,7 @@ impl Bridge {
             }
             "coordinator_check" => {
                 let missing: Vec<Json> = c
+                    .zigbee()
                     .coordinator_check()
                     .await?
                     .into_iter()

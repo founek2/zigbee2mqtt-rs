@@ -11,7 +11,7 @@ use zigbee_primitives::Ieee as SimIeee;
 use zigbee_sim::{SimConfig, SimDevice, SimNcp, Simulator};
 
 use super::{Adapter, AdapterEvent};
-use crate::herdsman::Controller;
+use crate::app::App;
 use crate::types::Ieee;
 
 /// A simulator playing `ncp` with the coordinator address `ieee` and `devices` in range.
@@ -60,11 +60,11 @@ pub async fn wait_for<T>(seconds: u64, mut f: impl FnMut() -> Option<T>) -> Opti
 
 /// A running controller on `adapter`, with `dir/configuration.yaml` (written with MQTT
 /// disabled when missing) and an empty database.
-pub fn controller(
+pub fn app(
     adapter: Box<dyn Adapter>,
     events: mpsc::Receiver<AdapterEvent>,
     dir: &Path,
-) -> Arc<Controller> {
+) -> Arc<App> {
     let config = dir.join("configuration.yaml");
     if !config.exists() {
         std::fs::write(&config, "mqtt:\n  enabled: false\n").unwrap();
@@ -73,14 +73,16 @@ pub fn controller(
     let cfg = crate::config::Config::load(&config).unwrap();
     let db = crate::database::Database::load(&dir.join("database.db")).unwrap();
     let info = adapter.info().clone();
-    let c = Arc::new(Controller::new(Some(adapter), info, registry, cfg, db, dir));
-    c.spawn_event_loop(events);
+    let c = App::new(Some(adapter), info, registry, cfg, db, dir);
+    c.zigbee().spawn_event_loop(events);
     c
 }
 
 /// Waits (up to 5 s) until the controller finished interviewing `ieee`.
-pub async fn interviewed(c: &Controller, ieee: Ieee) -> Arc<crate::database::DeviceRecord> {
-    wait_for(5, || c.device(ieee).filter(|d| d.interview_completed))
-        .await
-        .unwrap_or_else(|| panic!("{ieee} interviewed"))
+pub async fn interviewed(c: &App, ieee: Ieee) -> Arc<crate::database::DeviceRecord> {
+    wait_for(5, || {
+        c.zigbee().device(ieee).filter(|d| d.interview_completed)
+    })
+    .await
+    .unwrap_or_else(|| panic!("{ieee} interviewed"))
 }

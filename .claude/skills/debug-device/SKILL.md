@@ -59,7 +59,7 @@ user for the container log instead:
 docker compose logs --since 30m zigbee2mqtt | grep '<ieee>'     # needs advanced.log_level: debug
 ```
 
-The debug log has these lines (from `src/herdsman/incoming/mod.rs`):
+The debug log has these lines (from `src/core/incoming/mod.rs`):
 
 ```
 <ieee>: <cluster> <type> <data> -> <published payload>

@@ -11,7 +11,7 @@ use zigbee_sim::{SimDevice, SimNcp, Simulator};
 use super::*;
 use crate::adapter::StackBackup;
 use crate::adapter::backup::CoordinatorBackup;
-use crate::adapter::test_support::{connect, controller, interviewed, simulator, temp_dir};
+use crate::adapter::test_support::{app, connect, interviewed, simulator, temp_dir};
 use crate::config::NetworkSettings;
 
 /// The NCP's factory EUI64 and its wire (little-endian) order.
@@ -208,15 +208,15 @@ async fn device_joins_and_is_interviewed() {
     let dir = temp_dir("join");
     let sim = ncp(vec![SimDevice::plug(SimIeee(PLUG))]);
     let (adapter, events) = start(&sim, config(), &backup_path(&dir)).await;
-    let c = controller(Box::new(adapter), events, &dir);
+    let c = app(Box::new(adapter), events, &dir);
 
-    c.permit_join(60, None).await.unwrap();
+    c.zigbee().permit_join(60, None).await.unwrap();
     assert!(sim.snapshot().permit_join);
     let record = interviewed(&c, Ieee(PLUG)).await;
     assert_eq!(record.model_id.as_deref(), Some("SIM-PLUG1"));
     assert_eq!(record.device_type, crate::types::DeviceType::Router);
 
-    c.permit_join(0, None).await.unwrap();
+    c.zigbee().permit_join(0, None).await.unwrap();
     assert!(!sim.snapshot().permit_join);
     sim.add_device(SimDevice::plug(SimIeee(LATE)));
     tokio::time::sleep(Duration::from_millis(200)).await;
@@ -239,12 +239,13 @@ async fn device_with_install_code_joins() {
     plug.install_code_key = Some(zigbee_primitives::Key(key));
     let sim = ncp(vec![plug]);
     let (adapter, events) = start(&sim, config(), &backup_path(&dir)).await;
-    let c = controller(Box::new(adapter), events, &dir);
+    let c = app(Box::new(adapter), events, &dir);
 
-    c.add_install_code(&format!("Z:{PLUG:016X}$I:{CODE}"))
+    c.zigbee()
+        .add_install_code(&format!("Z:{PLUG:016X}$I:{CODE}"))
         .await
         .unwrap();
-    c.permit_join(60, None).await.unwrap();
+    c.zigbee().permit_join(60, None).await.unwrap();
     let record = interviewed(&c, Ieee(PLUG)).await;
     assert_eq!(record.model_id.as_deref(), Some("SIM-PLUG1"));
     let _ = std::fs::remove_dir_all(dir);

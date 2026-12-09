@@ -111,7 +111,7 @@ fn should_bind(
 impl Bridge {
     /// `device/bind` / `device/unbind`.
     pub(super) async fn bind_request(&self, p: &Json, unbind: bool) -> Result<Json> {
-        let c = &self.controller;
+        let c = &self.app;
         let verb = if unbind { "unbind" } else { "bind" };
         let r: BindRequest = parse(p)?;
         let from = r.from.as_str();
@@ -134,7 +134,7 @@ impl Bridge {
         };
         let (mut bound, mut failed) = (vec![], vec![]);
         for name in &requested {
-            let Some(cluster) = c.resolve_cluster_of(source, name) else {
+            let Some(cluster) = c.zigbee().resolve_cluster_of(source, name) else {
                 failed.push(name.clone());
                 continue;
             };
@@ -148,14 +148,16 @@ impl Bridge {
                     if !should_bind(source, source_ep, Some((record, *endpoint)), cluster) {
                         continue;
                     }
-                    c.bind_endpoint(source_ieee, source_ep, cluster, *ieee, *endpoint, unbind)
+                    c.zigbee()
+                        .bind_endpoint(source_ieee, source_ep, cluster, *ieee, *endpoint, unbind)
                         .await
                 }
                 Target::Group { id, .. } => {
                     if !should_bind(source, source_ep, None, cluster) {
                         continue;
                     }
-                    c.bind_group(source_ieee, source_ep, cluster, *id, unbind)
+                    c.zigbee()
+                        .bind_group(source_ieee, source_ep, cluster, *id, unbind)
                         .await
                 }
             };
@@ -181,7 +183,7 @@ impl Bridge {
             self.disable_reportings(source_ieee, source_ep, &bound)
                 .await;
         }
-        c.notify_devices_changed();
+        c.zigbee().notify_devices_changed();
         if bound.is_empty() {
             if failed.is_empty() {
                 return Err(ApiError::NothingToBind(verb));
@@ -201,7 +203,7 @@ impl Bridge {
     /// The target of a bind request: a group (its ID, name, or `default_bind_group`), the
     /// coordinator or a device endpoint.
     fn bind_target(&self, to: &Json, to_text: &str, to_endpoint: Option<&Json>) -> Result<Target> {
-        let c = &self.controller;
+        let c = &self.app;
         let missing = || ApiError::TargetNotFound(to_text.into());
         if to_text == DEFAULT_BIND_GROUP {
             return Ok(Target::Group {
@@ -218,7 +220,8 @@ impl Bridge {
             });
         }
         let ieee = if to_text.eq_ignore_ascii_case("coordinator") {
-            c.devices()
+            c.zigbee()
+                .devices()
                 .into_iter()
                 .find(|d| d.is_coordinator())
                 .map(|d| d.ieee_addr)
@@ -232,7 +235,7 @@ impl Bridge {
                 name: c.group_name(id),
             });
         };
-        let record = c.device(ieee).ok_or_else(missing)?;
+        let record = c.zigbee().device(ieee).ok_or_else(missing)?;
         let name = c.display_name(&record);
         let endpoint = self.resolve_endpoint(&record, &name, to_endpoint)?;
         Ok(Target::Device {
@@ -246,10 +249,12 @@ impl Bridge {
     /// After unbinding from the coordinator: reports of the unbound clusters are not needed any
     /// more (maximum interval 0xffff disables them).
     async fn disable_reportings(&self, ieee: Ieee, endpoint: u8, clusters: &[String]) {
-        let c = &self.controller;
-        let Some(dev) = c.device(ieee) else { return };
+        let c = &self.app;
+        let Some(dev) = c.zigbee().device(ieee) else {
+            return;
+        };
         for name in clusters {
-            let Some(cluster) = c.resolve_cluster_of(&dev, name) else {
+            let Some(cluster) = c.zigbee().resolve_cluster_of(&dev, name) else {
                 continue;
             };
             let attributes: Vec<String> = dev
@@ -268,7 +273,11 @@ impl Bridge {
                     max: 0xffff,
                     change: json!(0),
                 };
-                if let Err(e) = c.execute(ieee, &crate::devices::Action::Zcl(report)).await {
+                if let Err(e) = c
+                    .zigbee()
+                    .execute(ieee, &crate::devices::Action::Zcl(report))
+                    .await
+                {
                     tracing::warn!("Failed to disable reporting of '{name}/{attribute}': {e:#}");
                 }
             }
@@ -277,7 +286,7 @@ impl Bridge {
 
     /// `device/binds/clear`: `{target, ieee_list?}`.
     pub(super) async fn clear_binds_request(&self, p: &Json) -> Result<Json> {
-        let c = &self.controller;
+        let c = &self.app;
         let r: ClearBinds = parse(p)?;
         let ieee = self.device_by_name(&r.target)?;
         let list: Vec<String> = match r.ieee_list.as_deref() {
@@ -287,8 +296,8 @@ impl Bridge {
                 .collect(),
             _ => vec!["0xffffffffffffffff".into()],
         };
-        c.clear_binds(ieee, &list).await?;
-        c.notify_devices_changed();
+        c.zigbee().clear_binds(ieee, &list).await?;
+        c.zigbee().notify_devices_changed();
         Ok(json!({"target": r.target, "ieee_list": list}))
     }
 }

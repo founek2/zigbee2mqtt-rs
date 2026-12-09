@@ -1,7 +1,7 @@
-//! zigbee2mqtt-rs binary: command line parsing, then [`zigbee2mqtt_rs::app::run`].
+//! zigbee2mqtt-rs binary: command line parsing, then [`zigbee2mqtt_rs::runtime::run`].
 
 use anyhow::{Context, Result, bail};
-use zigbee2mqtt_rs::app::{self, Options};
+use zigbee2mqtt_rs::runtime::{self, Options};
 
 #[expect(clippy::print_stdout, reason = "--help output goes to stdout")]
 fn print_help() {
@@ -67,7 +67,7 @@ async fn main() -> Result<()> {
         std::env::args().skip(1),
         std::env::var_os("ZIGBEE2MQTT_DATA"),
     )?;
-    app::run(options).await
+    runtime::run(options).await
 }
 
 #[cfg(test)]

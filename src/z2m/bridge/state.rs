@@ -79,9 +79,11 @@ fn attribute_messages(root: &str, payload: &Map<String, Json>, out: &mut Vec<(St
 impl Bridge {
     /// `<friendly_name>`: the device state with `last_seen`, retained if configured.
     pub(super) fn publish_device_state(&self, ieee: Ieee, mut message: Map<String, Json>) {
-        let dev = self.controller.device(ieee);
-        let definition = dev.as_ref().and_then(|d| self.controller.definition_for(d));
-        let (topic, delivery, homeassistant, output) = self.controller.read(|v| {
+        let dev = self.app.zigbee().device(ieee);
+        let definition = dev
+            .as_ref()
+            .and_then(|d| self.app.zigbee().definition_for(d));
+        let (topic, delivery, homeassistant, output) = self.app.read(|v| {
             let settings = &v.config.settings();
             let name = v.config.friendly_name(ieee);
             if settings.mqtt.include_device_information
@@ -91,7 +93,7 @@ impl Bridge {
                 message.set("device", device_information(&name, model, d));
             }
             let last_seen = settings.advanced.last_seen;
-            if let Some(ts) = v.db.by_ieee(ieee).and_then(|d| d.last_seen)
+            if let Some(ts) = dev.as_ref().and_then(|d| d.last_seen)
                 && let Some(value) = format_last_seen(ts, last_seen)
             {
                 message.set("last_seen", value);
@@ -113,8 +115,8 @@ impl Bridge {
 
     /// `<group friendly_name>`: the group state, retained if configured.
     pub(super) fn publish_group_state(&self, id: u16, mut message: Map<String, Json>) {
-        let settings = self.controller.group_settings(id);
-        let (homeassistant, output) = self.controller.read(|v| {
+        let settings = self.app.group_settings(id);
+        let (homeassistant, output) = self.app.read(|v| {
             let s = &v.config.settings();
             (s.homeassistant.enabled, s.advanced.output)
         });
@@ -160,9 +162,10 @@ impl Bridge {
     /// zigbee2mqtt `advanced.cache_state_send_on_startup`: the cached state of every device and
     /// group, published at start.
     pub(super) fn publish_cached_states(&self) {
-        let (send, devices, groups) = self.controller.read(|v| {
+        let records = self.app.zigbee().devices();
+        let (send, devices, groups) = self.app.read(|v| {
             let a = &v.config.settings().advanced;
-            let devices: Vec<_> = (v.db.devices())
+            let devices: Vec<_> = (records.iter())
                 .filter(|d| !d.is_coordinator())
                 .filter_map(|d| Some((d.ieee_addr, Payload::clone(v.states.get(d.ieee_addr)?))))
                 .collect();
@@ -191,9 +194,10 @@ impl Bridge {
 
     /// Device states sent to a newly connected WebSocket client.
     pub fn all_states(&self) -> Vec<(String, Json)> {
-        self.controller.read(|v| {
+        let records = self.app.zigbee().devices();
+        self.app.read(|v| {
             let last_seen = v.config.settings().advanced.last_seen;
-            v.db.devices()
+            (records.iter())
                 .filter(|d| !d.is_coordinator())
                 .map(|d| {
                     let mut s = v

@@ -468,7 +468,7 @@ Script fromZigbee: herdsman `convert: (model, msg, publish, options, meta) => {.
   `commandGetAlertsRsp/AlertsNotification` (`alertscount`, `aalert` list). Commands zigbee-herdsman
   can't parse arrive as `type: "raw"` with the whole ZCL frame in `data.raw` (herdsman's
   `msg.data` buffer: `frame[2]` is the command id without manufacturer code); add a decoder to
-  `parse_cluster_command` (src/herdsman/cluster_commands.rs) when herdsman knows the command.
+  `parse_cluster_command` (src/core/cluster_commands.rs) when herdsman knows the command.
   Commands of a `custom_cluster` (herdsman's `commandsResponse` of a custom cluster) aren't
   decoded: read them from `data.raw` with `types: ["raw"]` (frame control bit 0x04 adds a 2 byte
   manufacturer code before the sequence number; `devices/namron/4512797.rhai`). Attributes the

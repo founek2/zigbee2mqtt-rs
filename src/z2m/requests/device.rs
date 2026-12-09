@@ -6,7 +6,8 @@ use serde_json::{Map, Value as Json, json};
 
 use super::payload::{Loose, lenient, parse, parse_or};
 use super::{Result, unsupported};
-use crate::herdsman::{ConfigureTrigger, RemoveDevice};
+use crate::app::RemoveDevice;
+use crate::core::ConfigureTrigger;
 use crate::z2m::Bridge;
 use crate::z2m::error::ApiError;
 
@@ -47,7 +48,7 @@ struct Options {
 
 impl Bridge {
     pub(super) async fn device_request(&self, name: &str, p: &Json) -> Result<Json> {
-        let c = &self.controller;
+        let c = &self.app;
         match name {
             "device/bind" => self.bind_request(p, false).await,
             "device/unbind" => self.bind_request(p, true).await,
@@ -61,7 +62,7 @@ impl Bridge {
                 let r: Rename = parse(p)?;
                 let to = r.to.trim();
                 let ieee = if r.last {
-                    c.last_joined().ok_or(ApiError::NoneJoined)?
+                    c.zigbee().last_joined().ok_or(ApiError::NoneJoined)?
                 } else {
                     self.device_by_name(&r.from.ok_or(ApiError::InvalidPayload)?)?
                 };
@@ -115,8 +116,8 @@ impl Bridge {
             "device/interview" => {
                 let Id { id } = parse(p)?;
                 let ieee = self.device_by_name(id.as_str())?;
-                c.interview(ieee).await;
-                if c.device(ieee).is_none_or(|d| !d.is_interviewed()) {
+                c.zigbee().interview(ieee).await;
+                if c.zigbee().device(ieee).is_none_or(|d| !d.is_interviewed()) {
                     return Err(ApiError::InterviewFailed(id.0));
                 }
                 Ok(json!({"id": id.0}))
@@ -125,12 +126,14 @@ impl Bridge {
                 let Id { id } = parse_or(p, "id")?;
                 let id = id.as_str().trim();
                 let dev = self.device_record(id)?;
-                if c.definition_for(&dev)
+                if c.zigbee()
+                    .definition_for(&dev)
                     .is_none_or(|d| d.configure.is_empty())
                 {
                     return Err(ApiError::CannotConfigure(c.display_name(&dev)));
                 }
-                c.configure(dev.ieee_addr, ConfigureTrigger::Request)
+                c.zigbee()
+                    .configure(dev.ieee_addr, ConfigureTrigger::Request)
                     .await
                     .map_err(ApiError::ConfigureFailed)?;
                 Ok(json!({"id": id}))

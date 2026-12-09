@@ -43,27 +43,28 @@ struct ReadConfig {
 impl Bridge {
     /// `device/reporting/configure`.
     pub(super) async fn configure_reporting_request(&self, p: &Json) -> Result<Json> {
-        let c = &self.controller;
+        let c = &self.app;
         let r: Configure = parse(p)?;
         let device = self.device_ref(r.id.as_str(), r.endpoint.as_ref())?;
         let (cluster, attribute) = (r.cluster.as_str(), r.attribute.as_str());
         let (min, max) = (r.minimum_report_interval, r.maximum_report_interval);
         let change = r.reportable_change.unwrap_or(json!(0));
-        c.configure_reporting(
-            device.ieee,
-            device.endpoint,
-            cluster,
-            attribute,
-            min,
-            max,
-            change.clone(),
-        )
-        .await?;
+        c.zigbee()
+            .configure_reporting(
+                device.ieee,
+                device.endpoint,
+                cluster,
+                attribute,
+                min,
+                max,
+                change.clone(),
+            )
+            .await?;
         tracing::info!(
             "Configured reporting for '{}', '{cluster}.{attribute}'",
             device.name
         );
-        c.notify_devices_changed();
+        c.zigbee().notify_devices_changed();
         Ok(json!({
             "id": r.id.0,
             "endpoint": r.endpoint.unwrap_or(Json::Null),
@@ -77,7 +78,7 @@ impl Bridge {
 
     /// `device/reporting/read`.
     pub(super) async fn read_reporting_request(&self, p: &Json) -> Result<Json> {
-        let c = &self.controller;
+        let c = &self.app;
         let r: Read = parse(p)?;
         let device = self.device_ref(r.id.as_str(), r.endpoint.as_ref())?;
         let attributes: Vec<(String, u8)> = r
@@ -86,6 +87,7 @@ impl Bridge {
             .map(|cfg| (cfg.attribute.0.clone(), cfg.direction))
             .collect();
         let configs = c
+            .zigbee()
             .read_reporting_config(
                 device.ieee,
                 device.endpoint,
@@ -94,7 +96,7 @@ impl Bridge {
                 r.manufacturer_code,
             )
             .await?;
-        c.notify_devices_changed();
+        c.zigbee().notify_devices_changed();
         Ok(json!({
             "id": r.id.0,
             "endpoint": r.endpoint.unwrap_or(Json::Null),

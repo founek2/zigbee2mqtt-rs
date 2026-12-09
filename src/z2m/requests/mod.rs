@@ -18,9 +18,9 @@ use serde_json::{Map, Value as Json, json};
 use super::Bridge;
 use super::entity::Entity;
 use super::error::ApiError;
+use crate::app::EntityOptions;
 use crate::bus::Inbound;
 use crate::devices::Verb;
-use crate::herdsman::EntityOptions;
 
 type Result<T, E = ApiError> = std::result::Result<T, E>;
 
@@ -100,7 +100,7 @@ impl Bridge {
             tracing::error!("Invalid message '{payload}' for '{name}'");
             return;
         };
-        let c = &self.controller;
+        let c = &self.app;
         let keys = || values.keys().cloned().collect();
         let result = match (&entity, verb) {
             (Entity::Device { ieee, endpoint }, Verb::Set) => {
@@ -115,7 +115,7 @@ impl Bridge {
         let Err(e) = result else { return };
         // zigbee2mqtt's `re.name`
         let entity_name = match entity {
-            Entity::Device { ieee, .. } => c.device(ieee).map(|d| c.display_name(&d)),
+            Entity::Device { ieee, .. } => c.zigbee().device(ieee).map(|d| c.display_name(&d)),
             Entity::Group(id) => Some(c.group_name(id)),
         };
         for e in ApiError::publish(e, verb, entity_name.as_deref().unwrap_or(name)) {
@@ -140,7 +140,7 @@ impl Bridge {
         } else {
             tracing::info!("Successfully changed config for {kind} {id}");
         }
-        let restart_required = self.controller.read(|v| v.config.restart_required());
+        let restart_required = self.app.read(|v| v.config.restart_required());
         json!({"from": change.from, "to": change.to, "restart_required": restart_required, "id": id})
     }
 }

@@ -39,10 +39,11 @@ use tokio::sync::{broadcast, mpsc};
 
 use super::DeviceIo;
 use crate::adapter::NetworkInfo;
+use crate::app::App;
 use crate::bus::Bus;
 use crate::config::LastSeen;
 use crate::config::{HomeAssistantSettings, Settings};
-use crate::herdsman::{Controller, ControllerEvent, InterviewStatus};
+use crate::core::{ControllerEvent, InterviewStatus};
 use crate::types::{EntityId, Ieee};
 
 /// Delays of the extension (zigbee2mqtt's values by default; tests use short ones).
@@ -123,7 +124,7 @@ impl Options {
     }
 }
 
-pub struct HomeAssistant<C: DeviceIo = Arc<Controller>> {
+pub struct HomeAssistant<C: DeviceIo = Arc<App>> {
     io: C,
     bus: Arc<Bus>,
     options: Options,

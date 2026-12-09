@@ -1,7 +1,7 @@
 //! Converter state kept between messages, per device (herdsman-converters `globalStore`).
 //!
 //! The registry owns one [`DeviceStore`]; converters reach it through [`super::Meta::store`],
-//! and the controller clears a device's entry when the device leaves or is removed.
+//! and the application clears a device's entry when the device leaves or is removed.
 
 use parking_lot::Mutex;
 use std::any::Any;

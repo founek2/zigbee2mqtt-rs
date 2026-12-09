@@ -21,8 +21,8 @@ async fn blocklisted_device_is_removed_when_it_joins() {
         SimDevice::plug(SimIeee(OTHER)),
     ]);
     let (adapter, events) = start(&sim, config(), &dir.join("coordinator_backup.json")).await;
-    let c = controller(Box::new(adapter), events, &dir);
-    c.permit_join(60, None).await.unwrap();
+    let c = app(Box::new(adapter), events, &dir);
+    c.zigbee().permit_join(60, None).await.unwrap();
 
     interviewed(&c, Ieee(PLUG)).await;
     let left = wait_for(5, || {
@@ -31,7 +31,7 @@ async fn blocklisted_device_is_removed_when_it_joins() {
     })
     .await;
     assert!(left.is_some(), "the blocklisted plug was asked to leave");
-    assert!(c.device(blocked).is_none());
+    assert!(c.zigbee().device(blocked).is_none());
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -42,14 +42,14 @@ async fn permit_join_via_a_router_leaves_the_coordinator_closed() {
     let dir = temp_dir("znp-permit-router");
     let sim = znp(vec![SimDevice::plug(SimIeee(PLUG))]);
     let (adapter, events) = start(&sim, config(), &dir.join("coordinator_backup.json")).await;
-    let c = controller(Box::new(adapter), events, &dir);
-    c.permit_join(60, None).await.unwrap();
+    let c = app(Box::new(adapter), events, &dir);
+    c.zigbee().permit_join(60, None).await.unwrap();
     let plug = Ieee(PLUG);
     interviewed(&c, plug).await;
-    c.permit_join(0, None).await.unwrap();
+    c.zigbee().permit_join(0, None).await.unwrap();
 
-    c.permit_join(60, Some(plug)).await.unwrap();
+    c.zigbee().permit_join(60, Some(plug)).await.unwrap();
     assert!(!sim.snapshot().permit_join);
-    c.permit_join(0, None).await.unwrap();
+    c.zigbee().permit_join(0, None).await.unwrap();
     let _ = std::fs::remove_dir_all(dir);
 }

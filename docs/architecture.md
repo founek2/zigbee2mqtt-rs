@@ -39,13 +39,14 @@ zigbee2mqtt, but the frequency may differ.
 | Part | Rust lines | Share | Role |
 |---|---:|---:|---|
 | `devices/` | 63,900 | 66 % | definitions model, native converters, vendor code, Rhai API |
-| `herdsman/` | 7,400 | 8 % | the `Controller` |
+| `core/` | 6,200 | 6 % | `Zigbee`: database, interview, requests, incoming frames, executor |
+| `app/` | 2,100 | 2 % | `App`: names, options, settings, state, groups, persistence |
 | `services/` | 6,700 | 7 % | availability, OTA, Home Assistant discovery |
 | `adapter/` | 5,700 | 6 % | `Adapter` trait, EZSP, ZNP, backup |
 | `z2m/` | 3,400 | 3 % | `bridge/*` API, device / group topics |
 | `protocol/` | 3,100 | 3 % | ZCL / ZDO / OTA codecs |
 | `config/`, `database/` | 3,100 | 3 % | `configuration.yaml`, `database.db` |
-| `bus.rs`, `transport/`, `app.rs` | 2,000 | 2 % | message bus, MQTT, WebSocket, wiring |
+| `bus.rs`, `transport/`, `runtime.rs` | 2,100 | 2 % | message bus, MQTT, WebSocket, wiring |
 | `devices/*.rhai` | 91,000 Rhai | | 3,868 device definition scripts |
 
 Around 650 tests pin zigbee2mqtt's behaviour, plus end-to-end WebSocket tests and adapter
@@ -58,28 +59,35 @@ flowchart TB
     Bus[("<b>Bus</b><br/>broadcast of Published · retained cache")]
     Bridge["<b>z2m</b>: Bridge<br/>bridge/* topics · requests · device state"]
     Services["<b>services</b><br/>availability · OTA · Home Assistant"]
-    Controller["<b>herdsman</b>: Controller<br/>config + database + state + requests<br/>one mutex"]
+    App["<b>app</b>: App<br/>config + state · groups · persistence<br/>its own mutex"]
+    Zigbee["<b>core</b>: Zigbee<br/>database + session + requests · executor<br/>its own mutex"]
     Devices["<b>devices</b><br/>Registry · Rhai → Definition · converters"]
     Adapter["<b>adapter</b><br/>EZSP · ZNP"]
 
     Transport <-->|"Inbound / Published"| Bus
     Bus <-->|"Inbound / publish"| Bridge
     Bus <-->|"external topics / publish"| Services
-    Bridge <-->|"method calls / ControllerEvent"| Controller
-    Services <-->|"DeviceIo / ControllerEvent"| Controller
-    Controller --> Devices
-    Controller <-->|"sends / AdapterEvent"| Adapter
+    Bridge <-->|"method calls / ControllerEvent"| App
+    Bridge <-->|"Zigbee work / ControllerEvent"| Zigbee
+    Services <-->|"DeviceIo / ControllerEvent"| App
+    App <-->|"method calls / Host"| Zigbee
+    Zigbee --> Devices
+    Zigbee <-->|"sends / AdapterEvent"| Adapter
 ```
 
 Each two-way arrow is labelled `down / up`: what the upper side sends down, then what comes back
-up. `ControllerEvent`s go to every subscriber over its own unbounded channel.
+up. `ControllerEvent`s go to every subscriber over its own unbounded channel; `Zigbee` and `App`
+emit into one shared `EventHub`.
 
 ### 2.1 Layers
 
-Dependencies point down: `protocol` → `database` → `adapter` → `devices` → `herdsman` →
-`services` → `z2m` → `transport`, wired by `app.rs` ([lib.rs](../src/lib.rs)). Rule of thumb: Zigbee
-logic goes to `herdsman/`, zigbee2mqtt names and payload shapes go to `z2m/`. The rules are enforced
-by review and by [CLAUDE.md](../CLAUDE.md), not by the compiler: all modules are in one crate.
+Dependencies point down: `protocol` → `database` → `adapter` → `devices` → `core` → `app` →
+`services` → `z2m` → `transport`, wired by `runtime.rs` ([lib.rs](../src/lib.rs)). Rule of thumb:
+Zigbee logic goes to `core/`, names, options and state to `app/`, zigbee2mqtt topics and payload
+shapes to `z2m/`. What the core needs from the application (names, options, state, publishing,
+the join policy) goes through the `Host` trait, which `App` implements. The rules are enforced by
+review and by [CLAUDE.md](../CLAUDE.md); the compiler doesn't check them (one crate), but a test
+checks that `core/` names nothing above it (`core::tests::imports_nothing_from_the_layers_above`).
 
 ### 2.2 Runtime
 
@@ -95,41 +103,42 @@ by review and by [CLAUDE.md](../CLAUDE.md), not by the compiler: all modules are
 
 ### 2.3 Main flows
 
-**Incoming frame** ([incoming/mod.rs](../src/herdsman/incoming/mod.rs)):
+**Incoming frame** ([incoming/mod.rs](../src/core/incoming/mod.rs)):
 
 1. The adapter task sends `AdapterEvent::Message` over a bounded channel.
-2. The controller event loop parses the ZCL frame and hands it to a waiting request, if any.
+2. The core's event loop parses the ZCL frame and hands it to a waiting request, if any.
 3. It looks the device up by network address and resolves its definition.
 4. It names the attributes and builds a `ZclMessage`.
-5. Under the lock, it updates `last_seen` and the attribute cache, then clones the device record,
-   its settings and its state.
-6. Without the lock, it runs the `fromZigbee` converters, executes responder actions in a spawned
-   task, and merges the payload into the state cache.
-7. It emits `ControllerEvent::StateChanged`.
+5. Under the core's lock, it updates `last_seen` and the attribute cache and takes a snapshot
+   (`Arc`) of the device record. From the host (`App`) it gets the device's options, state and
+   the converters' store.
+6. Without a lock, it runs the `fromZigbee` converters, executes responder actions in a spawned
+   task, and hands the payload to the host, which merges it into the state cache.
+7. The application emits `ControllerEvent::StateChanged`.
 8. The bridge serialises the state into a `String` and publishes it on the bus.
 9. MQTT sends it. The WebSocket parses the payload back into JSON to wrap it in
    `{topic, payload}`.
 
 **`<device>/set`**: the transport sends an `Inbound` message to the bridge, which spawns a task per
-message. `Controller::set_on` routes each key to its converter. The converter returns `Action`s
-(data, no I/O). `execute_on` interprets them: ZCL requests through the adapter, timers, reads,
-conditions. Finally the optimistic state is published.
+message. `App::set_on` routes each key to its converter. The converter returns `Action`s
+(data, no I/O). `Zigbee::execute_on` interprets them: ZCL requests through the adapter, timers,
+reads, conditions. Finally the optimistic state is published.
 
 **`bridge/request/*`**: string match in
-[z2m/requests/](../src/z2m/requests/mod.rs), a typed payload struct, one or two controller calls, a
-response built with `json!`.
+[z2m/requests/](../src/z2m/requests/mod.rs), a typed payload struct, one or two calls to `App`
+or `app.zigbee()`, a response built with `json!`.
 
 ### 2.4 Where state lives
 
 | State | Owner | Guarded by |
 |---|---|---|
-| settings, raw YAML, env overrides | `Controller::inner.config` | controller mutex |
-| devices, groups (`database.db`) | `Controller::inner.db` | controller mutex |
-| cached device / group state, `elapsed` times | `Controller::inner.states` | controller mutex |
-| interview / configure progress, permit join, last joined device | `Controller::inner.session` | controller mutex |
-| pending requests, sequence numbers | `Controller::requests` | own mutexes, atomics |
-| timers | `Controller::timers` | own mutex |
-| converter store (`globalStore`) | `Controller::inner.states`, shared with the scripts' engine | own mutex, type-erased values |
+| settings, raw YAML, env overrides | `App::inner.config` | application mutex |
+| cached device / group state, `elapsed` times | `App::inner.states` | application mutex |
+| devices, groups (`database.db`) | `Zigbee::inner.db` | core mutex |
+| interview / configure progress, permit join, last joined device | `Zigbee::inner.session` | core mutex |
+| pending requests, sequence numbers | `Zigbee::requests` | own mutexes, atomics |
+| timers | `Zigbee::timers` | own mutex |
+| converter store (`globalStore`) | `App::inner.states`, shared with the scripts' engine | own mutex, type-erased values |
 | compiled definitions, white labels, generated definitions | `Registry` | three mutexes |
 | retained messages, external subscriptions, last log line | `Bus` | three mutexes |
 | availability, OTA sessions, HA discovery state | each service | one to five mutexes each |
@@ -144,7 +153,7 @@ This keeps the binary at one file and the memory at a few MB.
 
 Converters are pure functions: `(message, Meta) → payload + Vec<Action>`. `Action` is a data type
 for side effects. It has 27 variants, from `Zcl` and `Timer` to `Try`, `Retry`, `OnStatus`,
-`IfFirmware` and `ForDevice`. One executor ([herdsman/execute/](../src/herdsman/execute/mod.rs))
+`IfFirmware` and `ForDevice`. One executor ([core/execute/](../src/core/execute/mod.rs))
 runs them for devices and groups (`Target`).
 
 ### 2.6 Persistence and configuration
@@ -158,7 +167,7 @@ runs them for devices and groups (`Target`).
   minutes for `last_seen` and the attribute cache. The state is written every
   `cache_state_save_interval` seconds, and everything at shutdown.
 * Settings are an `Arc<Settings>` that `Config` sends on a `watch` channel after every change
-  (`Config::subscribe`, `Controller::settings`, `DeviceIo::settings` for services). Consumers read
+  (`Config::subscribe`, `App::settings`, `DeviceIo::settings` for services). Consumers read
   a value where they use it (OTA, availability, health) or react to a change (the log level). Poll
   intervals restart on `device/options`.
 * A changed setting sets `restart_required` (sticky until the next start) when its restart flag is
@@ -194,7 +203,8 @@ Each problem lists the evidence in the code and what it costs. They are ordered 
 `configuration.yaml`, friendly names, device options, the state cache, groups' optimistic state and
 the zigbee2mqtt groups extension. The Zigbee layer also returns zigbee2mqtt wording:
 `Device '{id}' does not exist` (`resolve_device`) and `Publish 'set' '{key}' to '{name}' failed`
-(`set_on`). (The wording is out of `herdsman/` since step 3 of the migration.) This breaks the
+(`set_on`). (The wording is out of `herdsman/` since step 3 of the migration, and step 5
+split the controller into `core::Zigbee` and `app::App`.) This breaks the
 documented rule that `herdsman/` holds no zigbee2mqtt names. As a
 result, a second API (REST, Matter bridge) would inherit zigbee2mqtt strings, and every feature
 touches the same type and the same lock.
@@ -568,7 +578,7 @@ it. The retained cache stores the same `Arc`s.
 #### Errors in general
 
 `thiserror` enums per crate (`AdapterError`, `CoreError`, `DefinitionError`, `ConfigError`), with
-`anyhow` only in `app.rs` / `main.rs` and for context on startup failures. A timeout, an unknown
+`anyhow` only in `runtime.rs` / `main.rs` and for context on startup failures. A timeout, an unknown
 device or a ZCL status becomes a variant that code can match on. The `OnStatus` / `Retry` actions
 use the same variants.
 

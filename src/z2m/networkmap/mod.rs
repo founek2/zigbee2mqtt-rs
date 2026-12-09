@@ -11,8 +11,8 @@ mod render;
 
 use super::Bridge;
 use super::error::ApiError;
+use crate::core::Scan;
 use crate::devices::Fields;
-use crate::herdsman::Scan;
 use crate::protocol::zdo::Route;
 use crate::types::{DeviceType, Ieee};
 use crate::util::now_ms;
@@ -168,9 +168,10 @@ impl Bridge {
         map_type: MapType,
         with_routes: bool,
     ) -> Result<Json> {
-        let c = &self.controller;
-        let scan = c.scan_network(with_routes).await;
+        let c = &self.app;
+        let scan = c.zigbee().scan_network(with_routes).await;
         let nodes: Vec<Node> = c
+            .zigbee()
             .devices()
             .into_iter()
             .filter_map(|d| {
@@ -178,7 +179,7 @@ impl Bridge {
                 if settings.disabled == Some(true) {
                     return None;
                 }
-                let definition = c.definition_for(&d).map(|def| {
+                let definition = c.zigbee().definition_for(&d).map(|def| {
                     let payload = def.payload_with(Some(&d), &settings.options);
                     json!({
                         "model": payload["model"],

@@ -11,9 +11,9 @@ use super::image::{BlockRequest, block, block_response, manufacturer};
 use super::{
     Check, Current, DataSettings, Image, Ota, Source, UpdateState, next_frame, ota_endpoint,
 };
+use crate::core::OtaFrame;
 use crate::database::{Change, DeviceRecord};
 use crate::devices::OtaExtraMetas;
-use crate::herdsman::OtaFrame;
 use crate::protocol::ota::{CLUSTER, cmd, status};
 use crate::protocol::zcl::Reader;
 use crate::services::DeviceIo;

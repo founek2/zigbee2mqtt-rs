@@ -77,7 +77,7 @@ fn new_group_id(id: Option<&Json>) -> Result<Option<u16>> {
 
 impl Bridge {
     pub(super) async fn group_request(&self, name: &str, p: &Json) -> Result<Json> {
-        let c = &self.controller;
+        let c = &self.app;
         match name {
             "group/add" => {
                 let r: Add = parse_or(p, "friendly_name")?;
@@ -115,10 +115,13 @@ impl Bridge {
                 let member = self.device_ref(&r.device, r.endpoint.as_ref())?;
                 let group_name = c.group_name(id);
                 if name == "group/members/add" {
-                    c.add_group_member(id, member.ieee, member.endpoint).await?;
+                    c.zigbee()
+                        .add_group_member(id, member.ieee, member.endpoint)
+                        .await?;
                     tracing::info!("Successfully added '{}' to '{group_name}'", member.name);
                 } else {
-                    c.remove_group_member(id, member.ieee, member.endpoint)
+                    c.zigbee()
+                        .remove_group_member(id, member.ieee, member.endpoint)
                         .await?;
                     tracing::info!("Successfully removed '{}' from '{group_name}'", member.name);
                 }
@@ -127,7 +130,8 @@ impl Bridge {
             "group/members/remove_all" => {
                 let r: Member = parse(p)?;
                 let member = self.device_ref(&r.device, r.endpoint.as_ref())?;
-                c.remove_from_all_groups(member.ieee, member.endpoint)
+                c.zigbee()
+                    .remove_from_all_groups(member.ieee, member.endpoint)
                     .await?;
                 tracing::info!("Successfully removed '{}' from all groups", member.name);
                 Ok(r.data())

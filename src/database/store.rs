@@ -40,7 +40,7 @@ pub struct Database {
     other: Vec<Json>,
     /// The most urgent change not written yet
     dirty: Option<Change>,
-    /// Woken by a structural change (the controller's persistence)
+    /// Woken by a structural change (the application's persistence)
     on_structural: Option<Arc<Notify>>,
 }
 
@@ -95,7 +95,7 @@ impl Database {
         })
     }
 
-    /// Wakes `notify` on every structural change (the controller's persistence).
+    /// Wakes `notify` on every structural change (the application's persistence).
     pub fn notify_structural(&mut self, notify: Arc<Notify>) {
         self.on_structural = Some(notify);
     }

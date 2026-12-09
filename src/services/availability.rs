@@ -21,10 +21,11 @@ use tokio::sync::{Notify, mpsc};
 use tokio::task::AbortHandle;
 
 use super::DeviceIo;
+use crate::app::{App, GroupInfo};
 use crate::bus::Bus;
+use crate::core::ControllerEvent;
 use crate::database::DeviceRecord;
 use crate::devices::{Action, Fields, ZclAction};
-use crate::herdsman::{Controller, ControllerEvent, GroupInfo};
 use crate::types::{DeviceType, Ieee};
 use crate::util::now_ms;
 
@@ -55,7 +56,7 @@ struct State {
     started: bool,
 }
 
-pub struct Availability<C: DeviceIo = Arc<Controller>> {
+pub struct Availability<C: DeviceIo = Arc<App>> {
     io: C,
     bus: Arc<Bus>,
     state: Mutex<State>,

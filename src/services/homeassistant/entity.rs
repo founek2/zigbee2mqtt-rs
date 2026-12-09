@@ -3,8 +3,8 @@
 use serde_json::{Map, Value as Json, json};
 
 use super::{Entity, HomeAssistant};
+use crate::app::GroupInfo;
 use crate::devices::PayloadExt;
-use crate::herdsman::GroupInfo;
 use crate::js;
 use crate::services::DeviceIo;
 use crate::types::Ieee;

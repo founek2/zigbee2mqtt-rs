@@ -8,9 +8,7 @@ use zigbee_zcl::Value;
 
 use super::*;
 use crate::adapter::StackBackup;
-use crate::adapter::test_support::{
-    connect, controller, interviewed, simulator, temp_dir, wait_for,
-};
+use crate::adapter::test_support::{app, connect, interviewed, simulator, temp_dir, wait_for};
 
 mod join;
 mod ota;
@@ -66,9 +64,11 @@ fn configurable_plug() -> Simulator {
 /// Waits (up to 5 s) until the configure that follows the interview is recorded. The interview
 /// completes before the configure runs, so the configure's binds and reports may still be on
 /// their way when `interviewed` returns.
-async fn configured(c: &crate::herdsman::Controller, ieee: Ieee) {
+async fn configured(c: &crate::app::App, ieee: Ieee) {
     wait_for(5, || {
-        c.device(ieee).filter(|d| d.meta.contains_key("configured"))
+        c.zigbee()
+            .device(ieee)
+            .filter(|d| d.meta.contains_key("configured"))
     })
     .await
     .expect("configured recorded");
@@ -136,8 +136,8 @@ async fn device_joins_and_is_interviewed() {
     let dir = temp_dir("znp-join");
     let sim = configurable_plug();
     let (adapter, events) = start(&sim, config(), &dir.join("coordinator_backup.json")).await;
-    let c = controller(Box::new(adapter), events, &dir);
-    c.permit_join(60, None).await.unwrap();
+    let c = app(Box::new(adapter), events, &dir);
+    c.zigbee().permit_join(60, None).await.unwrap();
 
     let record = interviewed(&c, Ieee(PLUG)).await;
     assert_eq!(record.model_id.as_deref(), Some("SIM-PLUG1"));
@@ -206,11 +206,11 @@ async fn multi_endpoint_set_and_reports_end_to_end() {
     let dir = temp_dir("znp-multi-endpoint");
     let sim = znp(vec![power_strip(DEVICE)]);
     let (adapter, events) = start(&sim, config(), &dir.join("coordinator_backup.json")).await;
-    let c = controller(Box::new(adapter), events, &dir);
-    c.permit_join(60, None).await.unwrap();
+    let c = app(Box::new(adapter), events, &dir);
+    c.zigbee().permit_join(60, None).await.unwrap();
     let record = interviewed(&c, IEEE).await;
     assert_eq!(record.ep_list, vec![1, 2, 3]);
-    let def = c.definition_for(&record).expect("S4PL-00416EU");
+    let def = c.zigbee().definition_for(&record).expect("S4PL-00416EU");
     assert_eq!(def.model, "S4PL-00416EU");
 
     // m.onOff configure: bind + reporting of onOff on each endpoint with genOnOff
@@ -274,15 +274,15 @@ async fn bindings_reporting_and_network_tables() {
     let dir = temp_dir("znp-bindings");
     let sim = configurable_plug();
     let (adapter, events) = start(&sim, config(), &dir.join("coordinator_backup.json")).await;
-    let c = controller(Box::new(adapter), events, &dir);
-    c.permit_join(60, None).await.unwrap();
+    let c = app(Box::new(adapter), events, &dir);
+    c.zigbee().permit_join(60, None).await.unwrap();
     let ieee = Ieee(PLUG);
     let record = interviewed(&c, ieee).await;
     // the configure binds genOnOff to the coordinator: count the binds only once it is done
     // (and successful, so it is not retried in the background)
     configured(&c, ieee).await;
-    let bound = |c: &crate::herdsman::Controller| {
-        c.device(ieee).unwrap().endpoints[&1]
+    let bound = |c: &crate::app::App| {
+        c.zigbee().device(ieee).unwrap().endpoints[&1]
             .binds
             .iter()
             .any(|b| {
@@ -300,24 +300,28 @@ async fn bindings_reporting_and_network_tables() {
             .count()
     };
     let before = on_off_binds();
-    c.bind_endpoint(ieee, 1, 0x0006, TARGET, 1, false)
+    c.zigbee()
+        .bind_endpoint(ieee, 1, 0x0006, TARGET, 1, false)
         .await
         .unwrap();
     assert_eq!(on_off_binds(), before + 1);
     assert!(bound(&c));
-    c.bind_endpoint(ieee, 1, 0x0006, TARGET, 1, true)
+    c.zigbee()
+        .bind_endpoint(ieee, 1, 0x0006, TARGET, 1, true)
         .await
         .unwrap();
     assert_eq!(on_off_binds(), before);
     assert!(!bound(&c));
     // unbinding again: the device has no such entry
     assert!(
-        c.bind_endpoint(ieee, 1, 0x0006, TARGET, 1, true)
+        c.zigbee()
+            .bind_endpoint(ieee, 1, 0x0006, TARGET, 1, true)
             .await
             .is_err()
     );
 
-    c.configure_reporting(ieee, 1, "genOnOff", "onOff", 1, 300, serde_json::json!(0))
+    c.zigbee()
+        .configure_reporting(ieee, 1, "genOnOff", "onOff", 1, 300, serde_json::json!(0))
         .await
         .unwrap();
     assert!(
@@ -325,7 +329,7 @@ async fn bindings_reporting_and_network_tables() {
             .reporting
             .contains(&(SimIeee(PLUG), 1, 0x0006, 0x0000))
     );
-    let reportings = c.device(ieee).unwrap().endpoints[&1]
+    let reportings = c.zigbee().device(ieee).unwrap().endpoints[&1]
         .configured_reportings
         .clone();
     assert!(
@@ -335,13 +339,13 @@ async fn bindings_reporting_and_network_tables() {
         "{reportings:?}"
     );
 
-    let neighbors = c.lqi_table(record.nwk_addr).await.unwrap();
+    let neighbors = c.zigbee().lqi_table(record.nwk_addr).await.unwrap();
     assert_eq!(neighbors.len(), 1);
     assert_eq!(
         (neighbors[0].ieee, neighbors[0].nwk),
         (Ieee(COORDINATOR), 0)
     );
-    let routes = c.routing_table(record.nwk_addr).await.unwrap();
+    let routes = c.zigbee().routing_table(record.nwk_addr).await.unwrap();
     assert_eq!(routes.len(), 1);
     assert_eq!(
         (routes[0].destination, routes[0].status_name()),
@@ -358,21 +362,21 @@ async fn group_commands_and_state() {
     let dir = temp_dir("znp-groups");
     let sim = znp(vec![SimDevice::plug(SimIeee(PLUG))]);
     let (adapter, events) = start(&sim, config(), &dir.join("coordinator_backup.json")).await;
-    let c = controller(Box::new(adapter), events, &dir);
-    c.permit_join(60, None).await.unwrap();
+    let c = app(Box::new(adapter), events, &dir);
+    c.zigbee().permit_join(60, None).await.unwrap();
     let ieee = Ieee(PLUG);
     interviewed(&c, ieee).await;
 
     let id = c.add_group("living", None).unwrap();
     assert_eq!(id, 1);
-    let e = c.add_group_member(id, ieee, 1).await.unwrap_err();
+    let e = c.zigbee().add_group_member(id, ieee, 1).await.unwrap_err();
     assert!(format!("{e:#}").contains("Status 'UNSUP_COMMAND'"), "{e:#}");
     assert!(
         c.groups()[0].members.is_empty(),
         "not recorded after a failure"
     );
 
-    c.insert_group_member(id, ieee, 1);
+    c.zigbee().insert_group_member(id, ieee, 1);
     let on = serde_json::Map::from_iter([("state".to_string(), serde_json::json!("ON"))]);
     c.set_group(id, on).await.unwrap();
     assert_eq!(
@@ -396,8 +400,11 @@ async fn group_commands_and_state() {
     );
 
     // a remote would be bound to the group like this (ZDO bind, group address mode)
-    c.bind_group(ieee, 1, 0x0006, id, false).await.unwrap();
-    let binds = c.device(ieee).unwrap().endpoints[&1].binds.clone();
+    c.zigbee()
+        .bind_group(ieee, 1, 0x0006, id, false)
+        .await
+        .unwrap();
+    let binds = c.zigbee().device(ieee).unwrap().endpoints[&1].binds.clone();
     assert!(
         binds.contains(&crate::database::BindRecord {
             cluster: 6,
@@ -405,7 +412,10 @@ async fn group_commands_and_state() {
         }),
         "{binds:?}"
     );
-    c.bind_group(ieee, 1, 0x0006, id, true).await.unwrap();
+    c.zigbee()
+        .bind_group(ieee, 1, 0x0006, id, true)
+        .await
+        .unwrap();
 
     // without members there is no converter
     c.remove_group(id, true).await.unwrap();
@@ -424,14 +434,14 @@ async fn ias_enrollment_is_checked_and_repaired() {
     let dir = temp_dir("znp-ias");
     let sim = znp(vec![SimDevice::contact_sensor(SimIeee(SENSOR))]);
     let (adapter, events) = start(&sim, config(), &dir.join("coordinator_backup.json")).await;
-    let c = controller(Box::new(adapter), events, &dir);
-    c.permit_join(60, None).await.unwrap();
+    let c = app(Box::new(adapter), events, &dir);
+    c.zigbee().permit_join(60, None).await.unwrap();
     let ieee = Ieee(SENSOR);
     interviewed(&c, ieee).await;
     let c = std::sync::Arc::new(c);
     let ensure = crate::devices::Action::EnsureIasEnrollment { endpoint: 1 };
     // the interview enrolled it
-    c.execute(ieee, &ensure).await.unwrap();
+    c.zigbee().execute(ieee, &ensure).await.unwrap();
 
     // zoneState / iasCieAddr lost (e.g. after a factory reset of the zone)
     sim.set_attribute(SimIeee(SENSOR), 1, 0x0500, 0x0000, Value::enum8(0));
@@ -443,7 +453,7 @@ async fn ias_enrollment_is_checked_and_repaired() {
         Value::Ieee(SimIeee::ZERO),
     );
     // succeeds only when the read after the repair shows zoneState 1 and the coordinator
-    c.execute(ieee, &ensure).await.unwrap();
+    c.zigbee().execute(ieee, &ensure).await.unwrap();
     assert!(sim.snapshot().ias_enrolled.contains(&SimIeee(SENSOR)));
     let _ = std::fs::remove_dir_all(dir);
 }
@@ -460,11 +470,12 @@ async fn recorded_bindings_and_reportings_are_restored() {
     let dir = temp_dir("znp-restore-binds");
     let sim = znp(vec![SimDevice::plug(SimIeee(PLUG))]);
     let (adapter, events) = start(&sim, config(), &dir.join("coordinator_backup.json")).await;
-    let c = controller(Box::new(adapter), events, &dir);
-    c.permit_join(60, None).await.unwrap();
+    let c = app(Box::new(adapter), events, &dir);
+    c.zigbee().permit_join(60, None).await.unwrap();
     let ieee = Ieee(PLUG);
     interviewed(&c, ieee).await;
     let coordinator = c
+        .zigbee()
         .devices()
         .into_iter()
         .find(|d| d.is_coordinator())
@@ -482,35 +493,37 @@ async fn recorded_bindings_and_reportings_are_restored() {
         s.bindings,
         s.reporting
     );
-    c.update_device(ieee, crate::database::Change::Structural, |d| {
-        let ep = d.endpoint_mut(1);
-        let target = BindTarget::Endpoint {
-            ieee: coordinator,
-            endpoint: 1,
-        };
-        ep.record_bind(
-            BindRecord {
-                cluster: IDENTIFY,
-                target,
-            },
-            false,
-        );
-        ep.record_reporting(ReportingRecord::new(
-            ELECTRICAL,
-            RMS_VOLTAGE,
-            5,
-            300,
-            serde_json::json!(10),
-        ));
-    });
+    c.zigbee()
+        .update_device(ieee, crate::database::Change::Structural, |d| {
+            let ep = d.endpoint_mut(1);
+            let target = BindTarget::Endpoint {
+                ieee: coordinator,
+                endpoint: 1,
+            };
+            ep.record_bind(
+                BindRecord {
+                    cluster: IDENTIFY,
+                    target,
+                },
+                false,
+            );
+            ep.record_reporting(ReportingRecord::new(
+                ELECTRICAL,
+                RMS_VOLTAGE,
+                5,
+                300,
+                serde_json::json!(10),
+            ));
+        });
 
     let c = std::sync::Arc::new(c);
-    c.execute(
-        ieee,
-        &crate::devices::Action::Restore(crate::devices::Restore::BindingsAndReporting),
-    )
-    .await
-    .unwrap();
+    c.zigbee()
+        .execute(
+            ieee,
+            &crate::devices::Action::Restore(crate::devices::Restore::BindingsAndReporting),
+        )
+        .await
+        .unwrap();
     let snapshot = sim.snapshot();
     assert!(bound(&snapshot), "{:?}", snapshot.bindings);
     assert!(reports(&snapshot), "{:?}", snapshot.reporting);

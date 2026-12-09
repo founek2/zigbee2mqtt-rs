@@ -497,14 +497,13 @@ without a restart; the flag fixture test passes.
 
 ### Step 5: split the controller
 
-**Status: 5.1 and 5.2 done** (branch `feature/modularity`); 5.3 and 5.4 to do. How it differs
-from the sub-steps below:
+**Status: done** (branch `feature/modularity`). How it differs from the sub-steps below:
 
 * **5.1:**
   * No `Entities` wrapper: `Config` already owns names, options and settings in one YAML
     document, so it is the aggregate. The fields are `config`, `db` (`network` is the name of
     `NetworkInfo`), `states` and `session`.
-  * `Session` (`herdsman/session.rs`) holds interview and configure progress (with the failed
+  * `Session` (`core/session.rs`) holds interview and configure progress (with the failed
     attempts), the end of permit join and the last joined device. The last joined device
     outlives `forget`, like zigbee2mqtt's `lastJoinedDeviceIeeeAddr`.
   * `StateCache` (was `StateStore`) holds the states, the converters' store and the time of
@@ -523,13 +522,48 @@ from the sub-steps below:
     keeps the device by cloning the `Arc` (it copied the record before), and group members
     (`GroupMemberMeta`, the executor's `GroupMember`) share the record too.
   * `Config` keeps each device's settings merged with `device_options` (`Arc<DeviceSettings>`,
-    rebuilt on every change of the settings); `Controller::device_settings` and
+    rebuilt on every change of the settings); `App::device_settings` and
     `DeviceIo::device_settings` return the `Arc`.
   * The generator reads only `generate::Inputs` (model, manufacturer, endpoints, clusters and
     the four cached attributes it uses), and the registry keeps a generated definition while
     the inputs stay equal. The source is no longer built on every lookup, and a `last_seen` or
     attribute change the generator doesn't read keeps the definition.
   * `Config::settings()` and `Registry::index()` are accessors.
+* **5.3:**
+  * `Session` stays in the core (`Zigbee` locks `{db, session}`): interview and configure
+    progress and permit join are herdsman's state. `App` locks `{config, states}`.
+  * The core reaches the application through the `Host` trait (`core/host.rs`), not only for
+    the executor's effects: friendly names, device options (`Arc<dyn DeviceOptions>`, which
+    `DeviceSettings` implements, so nothing is copied), the converter context, state,
+    publishing a device's, group's or group members' state, `elapsed`, the join policy, and a
+    device that joined or left. The core calls it only outside its lock. `App::new` builds the
+    `Zigbee` and attaches itself (a `Weak`); without a host (shutdown) the core uses `Detached`
+    (names are IEEE addresses, no options or state, nothing published, every join accepted).
+  * One `EventHub` shared by both; `ControllerEvent` moved unchanged into `core` (split in
+    step 6).
+  * No re-exports from the old paths: `herdsman/` is gone in the same change, its callers
+    updated. `z2m/` holds `Arc<App>` and calls `app.zigbee()` for Zigbee work (D4);
+    `DeviceIo` is implemented for `Arc<App>`. A read that needs the database and the
+    configuration (`bridge/devices`, cached states) reads them in two steps.
+  * The application schedules the persistence; `database.db` goes through
+    `Zigbee::take_dirty` / `mark_dirty` / `notify_structural`. The interview no longer awaits a
+    `persist()`: its structural change wakes the persistence, which writes within a second.
+  * `Target::timer_owner()` is `Target::entity()` (timers and publishing use it).
+  * `src/app.rs` is `src/runtime.rs`; its `App` (everything built, nothing running) is `Built`.
+  * Core tests that need a host (configure, the poll interval, incoming messages, the
+    executor's state) build an `App` with `app::test_support`. The layering test
+    (`core::tests::imports_nothing_from_the_layers_above`) checks the code outside the tests.
+* **5.4:**
+  * `App::forget(ieee)` clears `StateCache` (state, converter store, `elapsed`), then calls
+    `Zigbee::forget` (record and group memberships, `Session::forget`, timers, the generated
+    definition via `Registry::forget_generated`; `GroupsChanged` if it was a member). The
+    settings stay, as before: a removal drops them unless `keep_config`, a leave keeps them,
+    like zigbee2mqtt.
+  * A leave comes up through `Host::device_left`; `bridge/request/device/remove` calls
+    `App::forget` directly. `core::tests::forget_leaves_nothing_behind` checks every
+    aggregate.
+  * Groups: `App::remove_group` clears the group's configuration and state, then
+    `Zigbee::forget_group` (database group and timers).
 
 **Problem:** one `Inner` holds config (used 31×), database (27×) and states (10×), plus
 interview progress, permit join and `elapsed`. They are mutated together in places

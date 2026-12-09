@@ -55,7 +55,7 @@ const TIMINGS: Timings = Timings {
 };
 
 struct Setup {
-    controller: Arc<Controller>,
+    app: Arc<App>,
     bus: Arc<Bus>,
     published: broadcast::Receiver<Published>,
     dir: PathBuf,
@@ -72,11 +72,11 @@ fn setup_with_bus(name: &str, config: &str, records: &[String], bus: Bus) -> Set
     let registry = Registry::bundled_for_tests();
     let cfg = Config::load(&dir.join("configuration.yaml")).unwrap();
     let db = Database::load(&dir.join("database.db")).unwrap();
-    let controller = Arc::new(Controller::new(None, network(), registry, cfg, db, &dir));
+    let app = App::new(None, network(), registry, cfg, db, &dir);
     let bus = Arc::new(bus);
     let published = bus.subscribe();
     Setup {
-        controller,
+        app,
         bus,
         published,
         dir,
@@ -85,16 +85,16 @@ fn setup_with_bus(name: &str, config: &str, records: &[String], bus: Bus) -> Set
 
 impl Setup {
     fn spawn(&self) -> Arc<HomeAssistant> {
-        let options = self.controller.read(|v| Options {
+        let options = self.app.read(|v| Options {
             timings: TIMINGS,
             ..Options::from_settings(v.config.settings(), "2.14.3")
         });
         HomeAssistant::spawn(
-            self.controller.clone(),
+            self.app.clone(),
             self.bus.clone(),
             options,
             &network(),
-            self.controller.subscribe(),
+            self.app.subscribe(),
         )
         .expect("enabled")
     }
@@ -314,7 +314,7 @@ async fn actions_become_device_triggers() {
     wait().await;
     s.drain();
     let action = || Map::from_iter([("action".to_string(), json!("single"))]);
-    s.controller.publish_state(ieee(PLUG), action());
+    s.app.publish_state(ieee(PLUG), action());
     tokio::time::sleep(Duration::from_millis(50)).await;
     let published = s.drain();
     let topic = format!("homeassistant/device_automation/{PLUG}/action_single/config");
@@ -336,11 +336,11 @@ async fn actions_become_device_triggers() {
         "raw action republished"
     );
     // the same value again: no new discovery
-    s.controller.publish_state(ieee(PLUG), action());
+    s.app.publish_state(ieee(PLUG), action());
     tokio::time::sleep(Duration::from_millis(50)).await;
     assert!(!s.drain().iter().any(Published::is_external));
     assert!(
-        !s.controller.state(ieee(PLUG)).contains_key("action"),
+        !s.app.state(ieee(PLUG)).contains_key("action"),
         "actions are not cached"
     );
 }
@@ -355,8 +355,8 @@ async fn legacy_action_sensor_resets_the_action() {
     let _ha = s.spawn();
     wait().await;
     s.drain();
-    let mut events = s.controller.subscribe();
-    s.controller.publish_state(
+    let mut events = s.app.subscribe();
+    s.app.publish_state(
         ieee(PLUG),
         Map::from_iter([("action".to_string(), json!("double"))]),
     );
@@ -391,11 +391,11 @@ async fn removed_devices_are_cleared_and_excluded_devices_skipped() {
         !published.iter().any(|(t, _)| t.contains(other)),
         "homeassistant: false excludes the device"
     );
-    let force = crate::herdsman::RemoveDevice {
+    let force = crate::app::RemoveDevice {
         force: true,
         ..Default::default()
     };
-    s.controller.remove_device(ieee(PLUG), force).await.unwrap();
+    s.app.remove_device(ieee(PLUG), force).await.unwrap();
     tokio::time::sleep(Duration::from_millis(50)).await;
     let cleared = s.external();
     assert!(!cleared.is_empty());
@@ -414,11 +414,11 @@ async fn home_assistant_coming_online_republishes_states() {
         "homeassistant: true\nmqtt:\n  enabled: false\n",
         &[record(PLUG, SP_EUC01, "LUMI")],
     );
-    s.controller.publish_state(
+    s.app.publish_state(
         ieee(PLUG),
         Map::from_iter([("state".to_string(), json!("ON"))]),
     );
-    let mut events = s.controller.subscribe();
+    let mut events = s.app.subscribe();
     let _ha = s.spawn();
     wait().await;
     s.drain();
@@ -451,9 +451,7 @@ async fn rename_with_homeassistant_rename_clears_first() {
     let _ha = s.spawn();
     wait().await;
     s.drain();
-    s.controller
-        .rename_device(ieee(PLUG), "kitchen", true)
-        .unwrap();
+    s.app.rename_device(ieee(PLUG), "kitchen", true).unwrap();
     tokio::time::sleep(TIMINGS.clear_wait + Duration::from_millis(100)).await;
     let published = s.external();
     let topic = format!("homeassistant/switch/{PLUG}/switch/config");
@@ -502,7 +500,7 @@ async fn scenes_are_discovered_and_rediscovered_when_changed() {
         endpoint: Some(1),
         change: crate::devices::SceneChange::Delete(None),
     };
-    s.controller.execute(ieee(PLUG), &change).await.unwrap();
+    s.app.zigbee().execute(ieee(PLUG), &change).await.unwrap();
     tokio::time::sleep(TIMINGS.clear_wait + Duration::from_millis(100)).await;
     let published = s.external();
     assert_eq!(published, [(topic, String::new())]);
@@ -592,18 +590,18 @@ async fn group_members_changes_rename_and_removal() {
     );
 
     // a new member: rediscovered with both member entities
-    s.controller.insert_group_member(1, ieee(PLUG2), 1);
-    s.controller.notify_devices_changed();
+    s.app.zigbee().insert_group_member(1, ieee(PLUG2), 1);
+    s.app.zigbee().notify_devices_changed();
     tokio::time::sleep(Duration::from_millis(50)).await;
     let switch = find(&s.external(), &topic).expect("rediscovered");
     assert_eq!(switch["group"].as_array().unwrap().len(), 2);
     // nothing changed: nothing republished
-    s.controller.notify_devices_changed();
+    s.app.zigbee().notify_devices_changed();
     tokio::time::sleep(Duration::from_millis(50)).await;
     assert!(find(&s.external(), &topic).is_none());
 
     // renamed with homeassistant_rename: cleared, then rediscovered under the new name
-    s.controller.rename_group(1, "Sockets", true).unwrap();
+    s.app.rename_group(1, "Sockets", true).unwrap();
     tokio::time::sleep(TIMINGS.clear_wait + Duration::from_millis(100)).await;
     let published = s.external();
     let cleared = published
@@ -618,7 +616,7 @@ async fn group_members_changes_rename_and_removal() {
     assert_eq!(switch["object_id"], "sockets");
 
     // removed: cleared
-    s.controller.remove_group(1, true).await.unwrap();
+    s.app.remove_group(1, true).await.unwrap();
     tokio::time::sleep(Duration::from_millis(50)).await;
     let published = s.external();
     assert!(published.iter().any(|(t, p)| *t == topic && p.is_empty()));
@@ -660,15 +658,12 @@ async fn group_availability_follows_members() {
         &[PLUG, PLUG2],
     );
     // PLUG was just seen, PLUG2 never
-    s.controller
+    s.app
+        .zigbee()
         .update_device(ieee(PLUG), crate::database::Change::Volatile, |d| {
             d.last_seen = Some(crate::util::now_ms());
         });
-    let availability = Availability::spawn(
-        s.controller.clone(),
-        s.bus.clone(),
-        s.controller.subscribe(),
-    );
+    let availability = Availability::spawn(s.app.clone(), s.bus.clone(), s.app.subscribe());
     availability.start();
     let published: Vec<(String, String)> = s
         .drain()
@@ -685,7 +680,7 @@ async fn group_availability_follows_members() {
         "zigbee2mqtt publishes it for empty groups too"
     );
     // renamed: old topic cleared, published under the new name
-    s.controller.rename_group(1, "Sockets", false).unwrap();
+    s.app.rename_group(1, "Sockets", false).unwrap();
     tokio::time::sleep(Duration::from_millis(50)).await;
     let published: Vec<(String, String)> = s
         .drain()
@@ -772,10 +767,10 @@ async fn dump_discovery_for_comparison() {
     assert!(!published.is_empty());
     let mut dump = vec![];
     for addr in &devices {
-        let Some(dev) = s.controller.device(ieee(addr)) else {
+        let Some(dev) = s.app.zigbee().device(ieee(addr)) else {
             continue;
         };
-        let Some(def) = s.controller.definition_for(&dev) else {
+        let Some(def) = s.app.zigbee().definition_for(&dev) else {
             eprintln!("{addr}: no definition for {:?}", dev.model_id);
             continue;
         };
@@ -786,7 +781,7 @@ async fn dump_discovery_for_comparison() {
             .collect();
         dump.push(json!({
             "ieee": addr,
-            "friendly_name": s.controller.friendly_name(ieee(addr)),
+            "friendly_name": s.app.friendly_name(ieee(addr)),
             "model": def.model,
             "vendor": def.vendor,
             "description": def.description,
@@ -891,11 +886,11 @@ async fn groups_match_zigbee2mqtt() {
         let devices: Vec<Json> = members
             .iter()
             .map(|(addr, ..)| {
-                let dev = s.controller.device(ieee(addr)).unwrap();
-                let def = s.controller.definition_for(&dev).unwrap();
+                let dev = s.app.zigbee().device(ieee(addr)).unwrap();
+                let def = s.app.zigbee().definition_for(&dev).unwrap();
                 json!({
                     "ieee": addr,
-                    "friendly_name": s.controller.friendly_name(ieee(addr)),
+                    "friendly_name": s.app.friendly_name(ieee(addr)),
                     "model": def.model, "vendor": def.vendor, "description": def.description,
                     "ota": def.ota.is_some(), "sw_build_id": dev.sw_build_id,
                     "ep_list": dev.ep_list,

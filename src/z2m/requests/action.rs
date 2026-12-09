@@ -8,7 +8,7 @@ use serde_json::{Value as Json, json};
 
 use super::Result;
 use super::payload::parse;
-use crate::herdsman::{RawDestination, RawZcl, ZclReply};
+use crate::core::{RawDestination, RawZcl, ZclReply};
 use crate::z2m::Bridge;
 use crate::z2m::error::ApiError;
 
@@ -156,7 +156,7 @@ impl Bridge {
         match action.as_str() {
             "raw" => {
                 let raw: RawParams = parse(&params)?;
-                let reply = self.controller.send_raw_zcl(&raw.into_raw()?).await?;
+                let reply = self.app.zigbee().send_raw_zcl(&raw.into_raw()?).await?;
                 Ok(reply.as_ref().map_or(Json::Null, zcl_payload_json))
             }
             "philips_hue_factory_reset" => {

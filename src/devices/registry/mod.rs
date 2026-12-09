@@ -117,7 +117,7 @@ impl Registry {
         &self.store
     }
 
-    /// The converters' store, which the scripts use too: the controller's state cache holds
+    /// The converters' store, which the scripts use too: the application's state cache holds
     /// it (and forgets a device's entry with the device).
     pub fn shared_store(&self) -> Arc<DeviceStore> {
         self.store.clone()
@@ -210,6 +210,11 @@ impl Registry {
             .lock()
             .insert(dev.ieee_addr, (inputs, def.clone()));
         Some(def)
+    }
+
+    /// Drops the definition generated for a device that is gone.
+    pub fn forget_generated(&self, ieee: Ieee) {
+        self.generated.lock().remove(&ieee);
     }
 
     /// [`Self::find_device`] for a device known only by modelID and manufacturer name.

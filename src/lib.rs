@@ -6,22 +6,25 @@
 //! * [`database`] — the zigbee-herdsman `database.db` records
 //! * [`adapter`] — the coordinator: the `Adapter` trait, EmberZNet (EZSP) and Z-Stack (ZNP)
 //! * [`devices`] — device definitions and converters (Rhai scripts + native converters)
-//! * [`herdsman`] — the controller: database, interview, requests, converter dispatch, state;
-//!   it emits [`herdsman::ControllerEvent`]s
-//! * [`services`] — availability and OTA, reacting to controller events
+//! * [`core`] — the Zigbee core (`Zigbee`): the device database, interview, requests,
+//!   converter dispatch, groups, timers; it emits [`core::ControllerEvent`]s
+//! * [`app`] — the application (`App`): names, options, settings, state, persistence; it
+//!   implements the core's `Host`
+//! * [`services`] — availability, OTA and Home Assistant discovery, reacting to events
 //! * [`z2m`] — the zigbee2mqtt `bridge/*` API on the [`bus`]
 //! * [`transport`] — MQTT and the frontend WebSocket
-//! * [`app`] — wiring it all together
+//! * [`runtime`] — wiring it all together
 
 pub(crate) mod adapter;
-pub mod app;
+pub(crate) mod app;
 pub(crate) mod bus;
 pub(crate) mod config;
+pub(crate) mod core;
 pub(crate) mod database;
 pub(crate) mod devices;
-pub(crate) mod herdsman;
 pub(crate) mod js;
 pub(crate) mod protocol;
+pub mod runtime;
 pub(crate) mod services;
 pub(crate) mod sysinfo;
 pub(crate) mod transport;

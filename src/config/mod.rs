@@ -85,7 +85,7 @@ impl MergedDevices {
     }
 }
 
-/// `configuration.yaml`. Changes are written back by the controller's persistence
+/// `configuration.yaml`. Changes are written back by the application's persistence
 /// ([`Config::take_dirty`]); `on_change` wakes it, so a change is written right away.
 /// Every change also sends the new settings to [`Config::subscribe`]rs.
 pub struct Config {
@@ -184,7 +184,7 @@ impl Config {
         result
     }
 
-    /// Wakes `notify` on every change (the controller's persistence).
+    /// Wakes `notify` on every change (the application's persistence).
     pub fn notify_changes(&mut self, notify: Arc<Notify>) {
         self.on_change = Some(notify);
     }

@@ -11,8 +11,8 @@ use zigbee_sim::{Outgoing, SimDevice, SimFirmware, Simulator};
 use zigbee_zcl::Value;
 
 use super::{config, start, znp};
-use crate::adapter::test_support::{controller, interviewed, temp_dir, wait_for};
-use crate::herdsman::Controller;
+use crate::adapter::test_support::{app, interviewed, temp_dir, wait_for};
+use crate::app::App;
 use crate::services::ota::Ota;
 use crate::types::Ieee;
 
@@ -60,7 +60,7 @@ struct Setup {
     dir: PathBuf,
     sim: Simulator,
     device: SimDevice,
-    c: Arc<Controller>,
+    c: Arc<App>,
     ota: Arc<Ota>,
     file: Vec<u8>,
 }
@@ -88,12 +88,12 @@ async fn setup(name: &str) -> Setup {
     let device = zbminir2(DEVICE);
     let sim = znp(vec![device.clone()]);
     let (adapter, events) = start(&sim, config(), &dir.join("coordinator_backup.json")).await;
-    let c = controller(Box::new(adapter), events, &dir);
+    let c = app(Box::new(adapter), events, &dir);
     let ota = Ota::spawn(c.clone(), &dir, c.subscribe());
-    c.permit_join(60, None).await.unwrap();
+    c.zigbee().permit_join(60, None).await.unwrap();
     let record = interviewed(&c, IEEE).await;
     assert_eq!(record.model_id.as_deref(), Some("ZBMINIR2"));
-    c.permit_join(0, None).await.unwrap();
+    c.zigbee().permit_join(0, None).await.unwrap();
     Setup {
         dir,
         sim,
@@ -232,7 +232,7 @@ async fn ota_check_and_update_end_to_end() {
 async fn ota_scheduled_update_end_to_end() {
     let s = setup("znp-ota-schedule").await;
     let (sim, c, ota) = (&s.sim, &s.c, &s.ota);
-    let scheduled = || c.device(IEEE).unwrap().scheduled_ota.clone();
+    let scheduled = || c.zigbee().device(IEEE).unwrap().scheduled_ota.clone();
 
     // an uploaded image is saved below <data>/ota, and deleted when unscheduled
     let upload = json!({"id": IEEE, "hex": {"data": hex::encode(&s.file), "file_name": "up.ota"}});
@@ -295,7 +295,7 @@ async fn ota_scheduled_update_end_to_end() {
         .await
         .unwrap();
     assert_eq!(r, json!({"id": IEEE, "url": "ota/index.json"}));
-    let record = serde_json::to_value(&*c.device(IEEE).unwrap()).unwrap();
+    let record = serde_json::to_value(&*c.zigbee().device(IEEE).unwrap()).unwrap();
     assert_eq!(
         record["scheduledOta"],
         json!({"downgrade": false, "url": "ota/index.json"})

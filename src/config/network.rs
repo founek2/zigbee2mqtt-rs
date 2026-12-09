@@ -121,7 +121,7 @@ fn data_dir(config: &Path) -> &Path {
 
 /// The YAML files that `!secret`-style references point to, by path. They are read when the
 /// configuration is loaded, and before a change that names a new one
-/// ([`Config::unread_refs`]), so deriving the settings under the controller's lock never reads
+/// ([`Config::unread_refs`]), so deriving the settings under the application's lock never reads
 /// a file.
 #[derive(Default)]
 pub(super) struct RefFiles(BTreeMap<PathBuf, serde_yaml::Value>);

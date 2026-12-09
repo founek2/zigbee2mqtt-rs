@@ -14,11 +14,11 @@ the existing structure: the code base is layered, and each kind of code has one 
 | Vendor logic (`lib/<vendor>.ts`, `<vendor>Extend`, `<vendor>Light`) | `src/devices/vendors/<brand>.rs` or `vendors/<brand>/` (section 2), one per brand | `vendors/gledopto.rs`, `vendors/sonoff/`, `vendors/shelly/` |
 | Rhai binding of a vendor extend | `src/devices/script/modules/<brand>.rs` | `sonoff::` module |
 | Rhai binding of a generic extend | the matching `register_*` function in `src/devices/script/extend_fns/<topic>.rs` (`basic`, `attributes`, `metering`, `light`, `thermostat`, `quirks`; shared argument parsing in `args.rs` and `script/convert.rs`: `endpoint_names`, `flag`, `strings`, `opt_int` for an optional integer that must be valid when given), called from `extend_fns/mod.rs` | `attributes::register_attributes` |
-| A new kind of device request (`Action` variant) | `src/devices/action/mod.rs` + a handler in `src/herdsman/execute/` (section 5) | `Action::Timer` |
+| A new kind of device request (`Action` variant) | `src/devices/action/mod.rs` + a handler in `src/core/execute/` (section 5) | `Action::Timer` |
 | ZCL wire format (data types, frames, cluster table) | `src/protocol/zcl/` | |
 | Tests of a device | `src/devices/tests/<brand>.rs` or `tests/<brand>/<area>.rs` (section 8) | `tests/sonoff/power.rs`, `tests/tuya/lights.rs` |
 
-Dependencies only point down: `protocol` ← `devices` ← `herdsman`. Nothing in `herdsman/`,
+Dependencies only point down: `protocol` ← `devices` ← `core`. Nothing in `core/`,
 `protocol/` or a generic module may call into `vendors/`. If generic code needs a vendor
 helper, the helper isn't vendor specific: move it down (e.g. the firmware version comparison is
 `DeviceRecord::firmware_supports`, not a SONOFF function).
@@ -100,7 +100,7 @@ cluster helpers belong in its `helpers.rs`, not in every file that uses them.
   `meta.store.with(meta.device.ieee_addr, "<key>", |v: &mut T| ...)` (herdsman `globalStore`;
   `ieee_addr` is a `types::Ieee`, which is `Copy`).
   It is cleared when the device leaves or is removed. Never use a `static`, and never add
-  per-device fields to `Controller`.
+  per-device fields to `Zigbee` or `App`.
 * Delayed or repeated work is an `Action::Timer { key, ms, action }` / `Action::CancelTimers`
   returned by the converter. Converters never `tokio::spawn`.
 * Work that needs the device record or the store at the time it runs (a timer step that reads
@@ -108,8 +108,8 @@ cluster helpers belong in its `helpers.rs`, not in every file that uses them.
   `|dev: &DeviceRecord, store: &DeviceStore| -> Vec<Action>`, which can return a `Timer` with
   itself again (see `BrightnessMove::step` in `devices/action/device.rs`). The logic stays in
   `devices/`; never add an `Action` variant whose executor contains converter logic.
-* If something per device really must live in the controller, clear it in
-  `Controller::forget_device`.
+* If something per device really must live in the core or the application, clear it in
+  `App::forget` (through its aggregate's `forget`).
 
 ## 5. Actions
 
@@ -123,8 +123,8 @@ A new variant is justified only when it is vendor neutral (a herdsman API, not a
 and it needs all of:
 
 1. a doc comment naming the herdsman equivalent;
-2. a one-line arm in `Controller::execute_boxed` (`herdsman/execute/mod.rs`) calling a handler
-   method in the matching file of `herdsman/execute/` (`zcl.rs`, `reads.rs`, `control.rs`,
+2. a one-line arm in `Zigbee::execute_boxed` (`core/execute/mod.rs`) calling a handler
+   method in the matching file of `core/execute/` (`zcl.rs`, `reads.rs`, `control.rs`,
    `device.rs`). The executor runs actions for a device or a group (`Target`): decide what the
    variant does for a group too, either the same control flow or `device_only(..)` to skip a step
    that only makes sense for one device (binding, reporting, the device record). Never add a
