@@ -1,10 +1,10 @@
-//! The scenes stored with endpoints ([`Action::Scene`](crate::devices::Action::Scene)):
+//! The scenes stored with endpoints ([`Action::Scene`](devices::Action::Scene)):
 //! herdsman-converters `saveSceneState` / `deleteSceneState` on the endpoint a scene converter
 //! sent to, or on every member endpoint of a group.
 
 use crate::core::execute::Target;
 use crate::core::{Changed, Zigbee};
-use crate::devices::{Payload, SceneChange, SceneState};
+use devices::{Payload, SceneChange, SceneState};
 use model::database::{Change, EndpointRecord, SceneInfo, SceneRecord, scene_list};
 use protocol::types::EntityId;
 

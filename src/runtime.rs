@@ -17,12 +17,12 @@ use crate::app::{Event, Events};
 use crate::bus::Bus;
 use crate::config::{Config, FrontendSettings};
 use crate::core::{CoreEvent, Zigbee};
-use crate::devices::{self, Registry};
 use crate::tasks::Tasks;
 use crate::transport::{log_layer, mqtt, websocket};
 use crate::z2m::homeassistant::{self, HomeAssistant};
 use crate::z2m::{Bridge, Z2M_VERSION};
 use adapter::{self, Adapter, NetworkInfo, StartResult};
+use devices::{self, Registry};
 use model::database::Database;
 
 /// Command line options.

@@ -6,7 +6,7 @@ use serde_json::{Map, Value as Json};
 
 use crate::app::App;
 use crate::core::{CoreResult, KeyError, Target, TargetMember};
-use crate::devices::{
+use devices::{
     ConvertError, ConvertTarget, Definition, Fields, GroupMemberMeta, GroupMeta, Meta, Payload,
     Registry,
 };

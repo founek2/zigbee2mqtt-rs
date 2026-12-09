@@ -8,15 +8,15 @@ the existing structure: the code base is layered, and each kind of code has one 
 
 | What | Where | Example |
 |---|---|---|
-| Generic herdsman `fz.*` / `tz.*` converter | `src/devices/converters/{fz,tz}.rs`, re-exported in `converters/mod.rs` | `fz_on_off`, `tz_power_on_behavior` |
-| Generic modern extend (`m.*` of `modernExtend.ts`) | `src/devices/extends/<feature>.rs`, re-exported in `extends/mod.rs` | `extends/occupancy.rs`, `extends/measurement.rs` |
-| Light / color logic | `src/devices/light/` | |
-| Vendor logic (`lib/<vendor>.ts`, `<vendor>Extend`, `<vendor>Light`) | `src/devices/vendors/<brand>.rs` or `vendors/<brand>/` (section 2), one per brand | `vendors/gledopto.rs`, `vendors/sonoff/`, `vendors/shelly/` |
-| Rhai binding of a vendor extend | `src/devices/script/modules/<brand>.rs` | `sonoff::` module |
-| Rhai binding of a generic extend | the matching `register_*` function in `src/devices/script/extend_fns/<topic>.rs` (`basic`, `attributes`, `metering`, `light`, `thermostat`, `quirks`; shared argument parsing in `args.rs` and `script/convert.rs`: `endpoint_names`, `flag`, `strings`, `opt_int` for an optional integer that must be valid when given), called from `extend_fns/mod.rs` | `attributes::register_attributes` |
-| A new kind of device request (`Action` variant) | `src/devices/action/mod.rs` + a handler in `src/core/execute/` (section 5) | `Action::Timer` |
+| Generic herdsman `fz.*` / `tz.*` converter | `devices/src/converters/{fz,tz}.rs`, re-exported in `converters/mod.rs` | `fz_on_off`, `tz_power_on_behavior` |
+| Generic modern extend (`m.*` of `modernExtend.ts`) | `devices/src/extends/<feature>.rs`, re-exported in `extends/mod.rs` | `extends/occupancy.rs`, `extends/measurement.rs` |
+| Light / color logic | `devices/src/light/` | |
+| Vendor logic (`lib/<vendor>.ts`, `<vendor>Extend`, `<vendor>Light`) | `devices/src/vendors/<brand>.rs` or `vendors/<brand>/` (section 2), one per brand | `vendors/gledopto.rs`, `vendors/sonoff/`, `vendors/shelly/` |
+| Rhai binding of a vendor extend | `devices/src/script/modules/<brand>.rs` | `sonoff::` module |
+| Rhai binding of a generic extend | the matching `register_*` function in `devices/src/script/extend_fns/<topic>.rs` (`basic`, `attributes`, `metering`, `light`, `thermostat`, `quirks`; shared argument parsing in `args.rs` and `script/convert.rs`: `endpoint_names`, `flag`, `strings`, `opt_int` for an optional integer that must be valid when given), called from `extend_fns/mod.rs` | `attributes::register_attributes` |
+| A new kind of device request (`Action` variant) | `devices/src/action/mod.rs` + a handler in `src/core/execute/` (section 5) | `Action::Timer` |
 | ZCL wire format (data types, frames, cluster table) | `crates/protocol/src/zcl/` | |
-| Tests of a device | `src/devices/tests/<brand>.rs` or `tests/<brand>/<area>.rs` (section 8) | `tests/sonoff/power.rs`, `tests/tuya/lights.rs` |
+| Tests of a device | `devices/src/tests/<brand>.rs` or `tests/<brand>/<area>.rs` (section 8) | `tests/sonoff/power.rs`, `tests/tuya/lights.rs` |
 
 Dependencies only point down: `protocol` ← `devices` ← `core`. Nothing in `core/`,
 `crates/protocol` or a generic module may call into `vendors/`. If generic code needs a vendor
@@ -43,7 +43,7 @@ helper, the helper isn't vendor specific: move it down (e.g. the firmware versio
 
 ## 3. Reuse before writing
 
-Search before adding a helper (`grep -rn "pub fn\|pub(crate) fn\|pub(super) fn" src/devices crates/protocol/src/js crates/model/src/util.rs`).
+Search before adding a helper (`grep -rn "pub fn\|pub(crate) fn\|pub(super) fn" devices/src crates/protocol/src/js crates/model/src/util.rs`).
 These already exist:
 
 | Need | Use |
@@ -162,7 +162,7 @@ Read the frame with `msg.frame()`. Don't copy bytes into `msg.data`.
 
 ## 8. Tests
 
-* Device tests go in `src/devices/tests/<brand>.rs`. Once that passes ~500 lines, make it a
+* Device tests go in `devices/src/tests/<brand>.rs`. Once that passes ~500 lines, make it a
   directory `tests/<brand>/` with one file per area (like `tests/sonoff/{sensors,switch,power}.rs`)
   and shared helpers in its `mod.rs`.
 * Use the shared helpers of `tests/mod.rs` (`registry`, `device`, `msg`, `convert`, `set_with`,

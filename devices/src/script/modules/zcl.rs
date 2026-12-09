@@ -1,0 +1,471 @@
+//! `zcl::*`: device actions (read / write / command / bind / report / save_attributes / ...).
+
+use rhai::{Array, Dynamic, FuncRegistration, Map, Module};
+use serde_json::Value as Json;
+
+use crate::ClusterSide;
+use crate::extends::{MEASUREMENT_REPORTING, configure_for_reading, configure_for_reporting};
+use crate::script::RhaiResult;
+use crate::script::convert::endpoint_names;
+use crate::script::convert::{
+    attr_name, cast_all, err, opt_endpoint, opt_u16, strict_bytes, to_json,
+};
+use crate::script::extend_fns::{access_value, reporting_config};
+use crate::{Action, DeviceField, ZclAction, ZclCommand};
+use protocol::zcl;
+
+/// `zcl::command(cluster, command, payload)`: herdsman's `endpoint.command(..)`. The command is
+/// a name of herdsman's cluster table or a numeric ID; the payload is a map of the command's
+/// parameters (encoded like herdsman does) or the encoded bytes (clusters the table doesn't
+/// know, raw frames).
+fn command_payload(
+    cluster: &str,
+    command: &Dynamic,
+    payload: &Dynamic,
+) -> RhaiResult<(u8, Vec<u8>)> {
+    let id = command.as_int();
+    let key = id.map_or_else(|_| Json::from(command.to_string()), Json::from);
+    // parameters: encoded like herdsman, the command must be in its table
+    if payload.is_map() {
+        let (_, id, bytes) =
+            zcl::encode_command(cluster, key, &to_json(payload)).map_err(|e| e.to_string())?;
+        return Ok((id, bytes));
+    }
+    // encoded bytes: any command ID, also of clusters herdsman's table doesn't know
+    let Some(array) = payload.read_lock::<Array>() else {
+        return err("payload must be a map of parameters or an array of bytes");
+    };
+    let bytes = strict_bytes(&array, "payload")?;
+    let id = match id {
+        Ok(id) => u8::try_from(id).map_err(|_| "command id out of range")?,
+        Err(_) => zcl::command_id(cluster, key).map_err(|e| e.to_string())?,
+    };
+    Ok((id, bytes))
+}
+
+/// `#{ profile: 0xc001 }` (herdsman `{profileId}`) sends the action with that profile.
+fn with_profile(action: ZclAction, opts: &Map) -> Action {
+    match opt_u16(opts, "profile") {
+        Some(profile) => Action::WithProfile {
+            profile,
+            action: Box::new(action),
+        },
+        None => Action::Zcl(action),
+    }
+}
+
+pub(in crate::script) fn zcl_module() -> Module {
+    let mut m = Module::new();
+    fn read(cluster: &str, attrs: Array, opts: &Map) -> Action {
+        with_profile(
+            ZclAction::read(cluster, attrs.iter().map(attr_name))
+                .endpoint(opt_endpoint(opts))
+                .manufacturer(opt_u16(opts, "manufacturer_code")),
+            opts,
+        )
+    }
+    fn write(
+        cluster: &str,
+        attr: Dynamic,
+        data_type: &str,
+        value: Dynamic,
+        opts: &Map,
+    ) -> RhaiResult<Action> {
+        let dt = zcl::data_type_from_name(data_type)
+            .ok_or_else(|| format!("unknown data type '{data_type}'"))?;
+        Ok(with_profile(
+            ZclAction::write(cluster, vec![(attr_name(&attr), Some(dt), to_json(&value))])
+                .endpoint(opt_endpoint(opts))
+                .manufacturer(opt_u16(opts, "manufacturer_code"))
+                .disable_response(
+                    opts.get("disable_response")
+                        .and_then(|v| v.as_bool().ok())
+                        .unwrap_or(false),
+                ),
+            opts,
+        ))
+    }
+    fn command(cluster: &str, cmd: Dynamic, payload: Dynamic, opts: &Map) -> RhaiResult<Action> {
+        let (command, payload) = command_payload(cluster, &cmd, &payload)?;
+        Ok(with_profile(
+            ZclAction::Command(ZclCommand {
+                endpoint: opt_endpoint(opts),
+                cluster: cluster.into(),
+                command,
+                payload,
+                manufacturer_code: opt_u16(opts, "manufacturer_code"),
+                disable_response: opts
+                    .get("disable_response")
+                    .and_then(|v| v.as_bool().ok())
+                    .unwrap_or(false),
+            }),
+            opts,
+        ))
+    }
+    fn save_attributes(cluster: &str, data: &Dynamic, opts: &Map) -> RhaiResult<Action> {
+        let Json::Object(data) = to_json(data) else {
+            return err("save_attributes: data must be a map");
+        };
+        Ok(Action::Zcl(ZclAction::SaveAttributes {
+            endpoint: opt_endpoint(opts),
+            cluster: cluster.into(),
+            data,
+        }))
+    }
+    FuncRegistration::new("read")
+        .set_into_module(&mut m, |c: &str, a: Array| read(c, a, &Map::new()));
+    FuncRegistration::new("read")
+        .set_into_module(&mut m, |c: &str, a: Array, o: Map| read(c, a, &o));
+    FuncRegistration::new("write")
+        .set_into_module(&mut m, |c: &str, a: Dynamic, t: &str, v: Dynamic| {
+            write(c, a, t, v, &Map::new())
+        });
+    FuncRegistration::new("write").set_into_module(
+        &mut m,
+        |c: &str, a: Dynamic, t: &str, v: Dynamic, o: Map| write(c, a, t, v, &o),
+    );
+    FuncRegistration::new("command").set_into_module(&mut m, |c: &str, cmd: Dynamic| {
+        command(c, cmd, Dynamic::from_map(Map::new()), &Map::new())
+    });
+    FuncRegistration::new("command")
+        .set_into_module(&mut m, |c: &str, cmd: Dynamic, p: Dynamic| {
+            command(c, cmd, p, &Map::new())
+        });
+    FuncRegistration::new("command")
+        .set_into_module(&mut m, |c: &str, cmd: Dynamic, p: Dynamic, o: Map| {
+            command(c, cmd, p, &o)
+        });
+    // m.setupConfigureForReporting(cluster, attribute, {config, access, endpointNames}): bind +
+    // report (+ read with GET) on the named endpoints, else on every endpoint with the cluster;
+    // without a config or GET herdsman has no configure step: a step doing nothing
+    FuncRegistration::new("setup_reporting").set_into_module(
+        &mut m,
+        |args: Map| -> RhaiResult<Action> {
+            let text = |k: &str| {
+                args.get(k)
+                    .map(ToString::to_string)
+                    .ok_or(format!("setup_reporting: missing '{k}'"))
+            };
+            let (cluster, attribute) = (text("cluster")?, text("attribute")?);
+            let config = match args.get("config") {
+                Some(c) if c.is_map() => Some(reporting_config(Some(c), MEASUREMENT_REPORTING)?),
+                _ => None,
+            };
+            let access = access_value(args.get("access"), 0)?;
+            Ok(configure_for_reporting(
+                &cluster,
+                &attribute,
+                config,
+                access,
+                endpoint_names(&args).as_deref(),
+            )
+            .unwrap_or(Action::ForEachEndpoint {
+                endpoints: crate::EndpointSelector::Ids(vec![]),
+                actions: vec![],
+            }))
+        },
+    );
+    // m.setupConfigureForReading(cluster, attributes, endpointNames, {manufacturerCode}): a read
+    // on the named endpoints, else on every endpoint with the input cluster
+    fn setup_reading(cluster: &str, attributes: Array, opts: &Map) -> Action {
+        let names: Vec<String> = attributes.iter().map(attr_name).collect();
+        let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        configure_for_reading(
+            cluster,
+            &names,
+            endpoint_names(opts).as_deref(),
+            opt_u16(opts, "manufacturer_code"),
+        )
+    }
+    FuncRegistration::new("setup_reading")
+        .set_into_module(&mut m, |cluster: &str, attributes: Array| {
+            setup_reading(cluster, attributes, &Map::new())
+        });
+    FuncRegistration::new("setup_reading")
+        .set_into_module(&mut m, |cluster: &str, attributes: Array, opts: Map| {
+            setup_reading(cluster, attributes, &opts)
+        });
+    // `for (const id of ids) { const ep = device.getEndpoint(id); if (ep) { ...actions } }`
+    FuncRegistration::new("for_endpoints").set_into_module(
+        &mut m,
+        |ids: Array, actions: Array| -> RhaiResult<Action> {
+            let ids = ids
+                .iter()
+                .map(|i| {
+                    i.as_int()
+                        .ok()
+                        .and_then(|i| u8::try_from(i).ok())
+                        .ok_or("for_endpoints: endpoint IDs must be numbers")
+                })
+                .collect::<Result<_, _>>()?;
+            let actions = cast_all(actions, "Action").map_err(|e| e.to_string())?;
+            Ok(Action::ForEachEndpoint {
+                endpoints: crate::EndpointSelector::Ids(ids),
+                actions,
+            })
+        },
+    );
+    // a read that fails with `error` unless the device answers `attribute` = `value`
+    FuncRegistration::new("expect_read").set_into_module(
+        &mut m,
+        |read: Action, attribute: &str, value: Dynamic, error: &str| -> RhaiResult<Action> {
+            let Action::Zcl(action @ ZclAction::Read { .. }) = read else {
+                return err("expect_read: the first argument must be zcl::read(..)");
+            };
+            Ok(Action::ExpectRead {
+                action: Box::new(action),
+                attribute: attribute.into(),
+                value: to_json(&value),
+                error: error.into(),
+            })
+        },
+    );
+    // `try { await ... } catch { }`: a failure is only logged
+    // herdsman `setTimeout(() => publish(..))` / timers kept in `globalStore`
+    FuncRegistration::new("timer").set_into_module(
+        &mut m,
+        |key: &str, ms: i64, a: Action| -> RhaiResult<Action> {
+            Ok(Action::Timer {
+                key: key.into(),
+                ms: u64::try_from(ms).map_err(|_| "timer: ms must not be negative")?,
+                action: Box::new(a),
+            })
+        },
+    );
+    // `if (<device predicate>) { ...actions } else { ...otherwise }`
+    FuncRegistration::new("if_device").set_into_module(&mut m, |c: Map, actions: Array| {
+        if_device(&c, actions, Array::new())
+    });
+    FuncRegistration::new("if_device")
+        .set_into_module(&mut m, |c: Map, actions: Array, otherwise: Array| {
+            if_device(&c, actions, otherwise)
+        });
+    // `try { ...actions } catch { }`: the first failure skips the rest
+    FuncRegistration::new("attempt").set_into_module(
+        &mut m,
+        |actions: Array| -> RhaiResult<Action> {
+            Ok(Action::Try {
+                actions: cast_all(actions, "Action").map_err(|e| e.to_string())?,
+                fallback: vec![],
+            })
+        },
+    );
+    FuncRegistration::new("cancel_timers")
+        .set_into_module(&mut m, |key: &str| Action::CancelTimers { key: key.into() });
+    FuncRegistration::new("publish_state").set_into_module(
+        &mut m,
+        |p: Map| -> RhaiResult<Action> {
+            match to_json(&Dynamic::from_map(p)) {
+                serde_json::Value::Object(map) => Ok(Action::PublishState(map)),
+                _ => Err("publish_state: expected a map".into()),
+            }
+        },
+    );
+    FuncRegistration::new("optional")
+        .set_into_module(&mut m, |a: Action| Action::Optional(Box::new(a)));
+    // `await utils.sleep(ms)` before a request (not waited for)
+    FuncRegistration::new("delayed").set_into_module(&mut m, |ms: i64, a: Action| {
+        Action::Delayed {
+            ms: u64::try_from(ms).unwrap_or(0),
+            action: Box::new(a),
+        }
+    });
+    for (name, side) in [
+        ("attach_input_cluster", ClusterSide::Input),
+        ("attach_output_cluster", ClusterSide::Output),
+    ] {
+        FuncRegistration::new(name).set_into_module(
+            &mut m,
+            move |c: &str, o: Map| -> RhaiResult<Action> {
+                Ok(Action::AttachCluster {
+                    endpoint: opt_endpoint(&o).ok_or(format!("{name}: missing endpoint"))?,
+                    cluster: c.into(),
+                    side,
+                })
+            },
+        );
+    }
+    FuncRegistration::new("ensure_ias_enrollment").set_into_module(
+        &mut m,
+        |endpoint: i64| -> RhaiResult<Action> {
+            u8::try_from(endpoint)
+                .map(|endpoint| Action::EnsureIasEnrollment { endpoint })
+                .map_err(|_| format!("invalid endpoint {endpoint}").into())
+        },
+    );
+    FuncRegistration::new("set_power_source").set_into_module(&mut m, |p: &str| {
+        Action::set_device_field(DeviceField::PowerSource, p)
+    });
+    FuncRegistration::new("save_attributes").set_into_module(&mut m, |c: &str, d: Dynamic| {
+        save_attributes(c, &d, &Map::new())
+    });
+    FuncRegistration::new("save_attributes")
+        .set_into_module(&mut m, |c: &str, d: Dynamic, o: Map| {
+            save_attributes(c, &d, &o)
+        });
+    FuncRegistration::new("bind").set_into_module(&mut m, |c: &str| {
+        Action::Zcl(ZclAction::Bind {
+            endpoint: None,
+            cluster: c.into(),
+        })
+    });
+    FuncRegistration::new("bind").set_into_module(&mut m, |c: &str, o: Map| {
+        Action::Zcl(ZclAction::Bind {
+            endpoint: opt_endpoint(&o),
+            cluster: c.into(),
+        })
+    });
+    FuncRegistration::new("unbind_if_bound").set_into_module(&mut m, |c: &str, o: Map| {
+        Action::Zcl(ZclAction::Unbind {
+            endpoint: opt_endpoint(&o),
+            cluster: c.into(),
+        })
+    });
+    fn report(
+        c: &str,
+        a: &str,
+        min: i64,
+        max: i64,
+        change: &Dynamic,
+        o: &Map,
+    ) -> RhaiResult<Action> {
+        Ok(Action::Zcl(ZclAction::ConfigureReporting {
+            endpoint: opt_endpoint(o),
+            cluster: c.into(),
+            attribute: a.into(),
+            min: u16::try_from(min).map_err(|_| "min out of range")?,
+            max: u16::try_from(max).map_err(|_| "max out of range")?,
+            change: to_json(change),
+        }))
+    }
+    FuncRegistration::new("report").set_into_module(
+        &mut m,
+        |c: &str, a: &str, min: i64, max: i64, change: Dynamic| {
+            report(c, a, min, max, &change, &Map::new())
+        },
+    );
+    FuncRegistration::new("report").set_into_module(
+        &mut m,
+        |c: &str, a: &str, min: i64, max: i64, change: Dynamic, o: Map| {
+            report(c, a, min, max, &change, &o)
+        },
+    );
+    m
+}
+
+/// `#{ manufacturer_name: [..], app_version: [..], sw_build_id: [..] }` of `zcl::if_device`.
+pub(in crate::script) fn device_condition(c: &Map) -> RhaiResult<crate::DeviceCondition> {
+    const KEYS: [&str; 5] = [
+        "manufacturer_name",
+        "app_version",
+        "sw_build_id",
+        "all",
+        "any",
+    ];
+    if let Some(k) = c.keys().find(|k| !KEYS.contains(&k.as_str())) {
+        return Err(format!("device condition: unknown key '{k}' (expected {KEYS:?})").into());
+    }
+    let list = |k: &str| -> Vec<Dynamic> {
+        c.get(k)
+            .and_then(|v| v.clone().into_array().ok())
+            .unwrap_or_default()
+    };
+    let app_versions = list("app_version")
+        .iter()
+        .map(|v| {
+            v.as_int()
+                .ok()
+                .and_then(|v| u64::try_from(v).ok())
+                .ok_or("if_device: app_version must be numbers")
+        })
+        .collect::<Result<_, _>>()?;
+    let any = list("any")
+        .into_iter()
+        .map(|v| {
+            let m = v
+                .try_cast::<Map>()
+                .ok_or("device condition: 'any' must hold condition maps")?;
+            device_condition(&m)
+        })
+        .collect::<RhaiResult<_>>()?;
+    Ok(crate::DeviceCondition {
+        manufacturer_names: list("manufacturer_name")
+            .iter()
+            .map(ToString::to_string)
+            .collect(),
+        app_versions,
+        sw_build_ids: list("sw_build_id")
+            .iter()
+            .map(ToString::to_string)
+            .collect(),
+        all: c.get("all").and_then(|v| v.as_bool().ok()).unwrap_or(false),
+        any,
+    })
+}
+
+fn if_device(c: &Map, actions: Array, otherwise: Array) -> RhaiResult<Action> {
+    Ok(Action::IfDevice {
+        condition: device_condition(c)?,
+        actions: cast_all(actions, "Action").map_err(|e| e.to_string())?,
+        otherwise: cast_all(otherwise, "Action").map_err(|e| e.to_string())?,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use super::*;
+    use crate::DeviceStore;
+
+    fn eval(script: &str) -> Result<Action, String> {
+        let (engine, _) = crate::script::engine(Arc::new(DeviceStore::default()));
+        engine.eval::<Action>(script).map_err(|e| e.to_string())
+    }
+
+    /// herdsman's `setupConfigureForReporting` without `config` or GET returns no configure
+    /// step: a step that runs on no endpoint.
+    #[test]
+    fn setup_reporting_without_config_or_get_does_nothing() {
+        assert_eq!(
+            eval(r#"zcl::setup_reporting(#{ cluster: "genOnOff", attribute: "onOff", access: "STATE" })"#)
+                .unwrap(),
+            Action::ForEachEndpoint {
+                endpoints: crate::EndpointSelector::Ids(vec![]),
+                actions: vec![],
+            }
+        );
+    }
+
+    #[test]
+    fn commands_by_name_take_their_parameters() {
+        assert_eq!(
+            eval(r#"zcl::command("genLevelCtrl", "moveToLevel", #{ level: 100, transtime: 5 })"#)
+                .unwrap(),
+            Action::Zcl(ZclAction::command("genLevelCtrl", 0, vec![100, 5, 0]))
+        );
+        assert_eq!(
+            eval(r#"zcl::command("genOnOff", "toggle")"#).unwrap(),
+            Action::Zcl(ZclAction::command("genOnOff", 2, vec![]))
+        );
+        // encoded bytes: by name, or by ID for clusters herdsman's table doesn't know
+        assert_eq!(
+            eval(r#"zcl::command("genOnOff", "onWithTimedOff", [0, 1, 0, 0, 0], #{ disable_response: true })"#)
+                .unwrap(),
+            Action::Zcl(
+                ZclAction::command("genOnOff", 0x42, vec![0, 1, 0, 0, 0]).disable_response(true)
+            )
+        );
+        assert_eq!(
+            eval(r#"zcl::command("customClusterSonoff", 0x0f, [1])"#).unwrap(),
+            Action::Zcl(ZclAction::command("customClusterSonoff", 0x0f, vec![1]))
+        );
+        let missing = eval(r#"zcl::command("genLevelCtrl", "moveToLevel", #{ level: 1 })"#);
+        assert!(
+            missing
+                .unwrap_err()
+                .contains("Parameter 'transtime' is missing"),
+            "herdsman's error"
+        );
+    }
+}

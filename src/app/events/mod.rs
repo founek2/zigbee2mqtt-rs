@@ -13,7 +13,7 @@ use parking_lot::Mutex;
 pub use queue::Events;
 
 use crate::core::{Changed, CoreEvent};
-use crate::devices::Payload;
+use devices::Payload;
 use protocol::types::{EntityId, Ieee};
 
 /// What the application reports: state, availability, and devices and groups renamed or

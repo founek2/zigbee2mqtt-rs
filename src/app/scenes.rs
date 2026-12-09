@@ -1,7 +1,7 @@
 //! zigbee2mqtt `result.membersState` of a group scene command.
 
 use super::App;
-use crate::devices::Payload;
+use devices::Payload;
 use protocol::types::Ieee;
 
 impl App {

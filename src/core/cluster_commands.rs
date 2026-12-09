@@ -4,7 +4,7 @@
 use serde_json::json;
 
 use super::incoming::IAS_ZONE;
-use crate::devices::{Payload, PayloadExt};
+use devices::{Payload, PayloadExt};
 use protocol::zcl;
 
 const TUYA: u16 = 0xef00;
@@ -162,7 +162,7 @@ pub(super) fn parse_cluster_command(
         }
         // manuSpecificTuya (commands sent by the device are herdsman `commandsResponse`)
         (TUYA, true, id @ (0x01 | 0x02 | 0x05 | 0x06 | 0x0a)) => {
-            data = crate::devices::tuya::parse_datapoints(payload);
+            data = devices::tuya::parse_datapoints(payload);
             match id {
                 0x01 => "dataResponse",
                 0x02 => "dataReport",

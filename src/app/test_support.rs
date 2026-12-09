@@ -7,9 +7,9 @@ use serde_json::Value as Json;
 
 use super::App;
 use crate::config::Config;
-use crate::devices::Registry;
 use crate::tasks::Tasks;
 use adapter::{Adapter, AdapterEvent, NetworkInfo};
+use devices::Registry;
 use model::database::Database;
 use protocol::types::Ieee;
 

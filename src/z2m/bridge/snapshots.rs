@@ -10,7 +10,7 @@ use serde_json::value::RawValue;
 
 use super::Bridge;
 use crate::config::DeviceSettings;
-use crate::devices::{Definition, DefinitionPayload};
+use devices::{Definition, DefinitionPayload};
 use model::database::{
     BindTarget, DeviceRecord, EndpointRecord, InterviewState, SceneInfo, scene_list,
 };

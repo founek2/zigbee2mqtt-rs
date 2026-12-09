@@ -15,7 +15,7 @@ use super::{
 };
 use crate::app::{Event, Events, ExtensionCx};
 use crate::core::{CoreEvent, OtaFrame};
-use crate::devices::Fields;
+use devices::Fields;
 use model::util::now_ms;
 use protocol::ota::cmd;
 use protocol::types::Ieee;

@@ -7,7 +7,7 @@ use super::{
     feature_of, kind, label_on, name, object_id_on, opt, property, state_value_template, text,
     values,
 };
-use crate::devices::Fields;
+use devices::Fields;
 use protocol::js;
 
 pub(super) fn climate(

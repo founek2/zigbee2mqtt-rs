@@ -38,9 +38,9 @@ pub use management::{EntityOptions, RemoveDevice};
 
 use crate::config::{Config, DeviceSettings, Settings};
 use crate::core::{ConverterContext, Host, Zigbee};
-use crate::devices::{Payload, Registry};
 use crate::tasks::Tasks;
 use adapter::{Adapter, NetworkInfo};
+use devices::{Payload, Registry};
 use model::database::{Database, DeviceRecord};
 use model::util::now_ms;
 use protocol::types::{EntityId, Ieee};

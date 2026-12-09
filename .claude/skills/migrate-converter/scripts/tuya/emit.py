@@ -24,8 +24,8 @@ class Unsupported(Exception):
 
 
 def supported_value_converters():
-    """The names `ValueConverter::named` knows (src/devices/vendors/tuya/value_converters.rs)."""
-    src = open(os.path.join(ROOT, "src/devices/vendors/tuya/value_converters.rs")).read()
+    """The names `ValueConverter::named` knows (devices/src/vendors/tuya/value_converters.rs)."""
+    src = open(os.path.join(ROOT, "devices/src/vendors/tuya/value_converters.rs")).read()
     body = src[src.index("pub fn named(name: &str)"):]
     body = body[:body.index("\n    }\n")]
     return set(re.findall(r'^\s+((?:"[A-Za-z0-9_]+"\s*\|?\s*)+)=>', body, re.M) and
@@ -33,7 +33,7 @@ def supported_value_converters():
 
 
 VALUE_CONVERTERS = supported_value_converters() | set(re.findall(
-    r'^\s+"([A-Za-z0-9_]+)" =>', open(os.path.join(ROOT, "src/devices/vendors/tuya/value_lookups.rs")).read(), re.M))
+    r'^\s+"([A-Za-z0-9_]+)" =>', open(os.path.join(ROOT, "devices/src/vendors/tuya/value_lookups.rs")).read(), re.M))
 
 
 def dp_value(v):

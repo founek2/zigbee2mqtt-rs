@@ -1,5 +1,5 @@
 """Rhai for a herdsman expose (JSON as published): an `e::<preset>()` when the expose is one of
-the presets `src/devices/script/modules/expose.rs` maps, `e::numeric/binary/enum_/text/composite`
+the presets `devices/src/script/modules/expose.rs` maps, `e::numeric/binary/enum_/text/composite`
 with modifiers otherwise."""
 import json, os, re, subprocess
 
@@ -17,7 +17,7 @@ def num(v):
 
 def _presets():
     """{rhai preset name: herdsman expose JSON} for the argument-less presets (needs NODE_PATH)."""
-    rs = open(os.path.join(REPO, "src/devices/script/modules/expose.rs")).read()
+    rs = open(os.path.join(REPO, "devices/src/script/modules/expose.rs")).read()
     names = re.findall(r'"(\w+)" => presets::', rs)
     names = [n + "_" if n == "switch" else n for n in names]
     out = subprocess.check_output(["node", os.path.join(HERE, "presets.js"), *names])

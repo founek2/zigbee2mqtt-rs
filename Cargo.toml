@@ -1,5 +1,5 @@
 [workspace]
-members = [".", "crates/*"]
+members = [".", "crates/*", "devices"]
 
 [package]
 name = "zigbee2mqtt-rs"
@@ -19,7 +19,6 @@ categories = ["command-line-utilities", "network-programming", "embedded"]
 include = [
     "/build",
     "/src",
-    "/devices",
     "/examples",
     "/scripts",
     "/tests",
@@ -38,7 +37,6 @@ futures = "0.3.34"
 hex = "0.4.3"
 indexmap = { version = "2.14.2", features = ["serde"] }
 rand = "0.10.4"
-rhai = { version = "1.27.0", features = ["sync", "serde", "no_custom_syntax"] }
 # TLS (mqtts://) with rustls and its `ring` provider: aws-lc-rs would need cmake / a C toolchain
 rumqttc = { version = "0.25.1", default-features = false, features = [
     "use-rustls-no-provider",
@@ -81,8 +79,12 @@ zigbee2mqtt-rs-derive = { version = "0.1.0", path = "crates/derive" }
 protocol = { package = "zigbee2mqtt-rs-protocol", version = "0.8.2", path = "crates/protocol" }
 model = { package = "zigbee2mqtt-rs-model", version = "0.8.2", path = "crates/model" }
 adapter = { package = "zigbee2mqtt-rs-adapter", version = "0.8.2", path = "crates/adapter" }
+devices = { package = "zigbee2mqtt-rs-devices", version = "0.8.2", path = "devices" }
 
 [dev-dependencies]
+devices = { package = "zigbee2mqtt-rs-devices", version = "0.8.2", path = "devices", features = [
+    "test-support",
+] }
 adapter = { package = "zigbee2mqtt-rs-adapter", version = "0.8.2", path = "crates/adapter", features = [
     "test-support",
 ] }

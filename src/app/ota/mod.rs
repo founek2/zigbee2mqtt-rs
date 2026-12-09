@@ -39,7 +39,7 @@ pub use request::OtaError;
 
 use super::{Events, Extension, ExtensionCx};
 use crate::core::OtaFrame;
-use crate::devices::{Fields, OtaExtraMetas, Payload, PayloadExt};
+use devices::{Fields, OtaExtraMetas, Payload, PayloadExt};
 use model::database::DeviceRecord;
 use protocol::ota::{CLUSTER, cmd, status};
 use protocol::types::Ieee;
@@ -385,7 +385,7 @@ impl Worker {
             });
         }
         if let Some(p) = progress {
-            update["progress"] = crate::devices::number_json(p);
+            update["progress"] = devices::number_json(p);
         }
         if let Some(r) = remaining {
             update["remaining"] = json!(r.round() as i64);

@@ -334,7 +334,7 @@ impl Bridge {
                 .map(|r| protocol::zcl::attribute_name(cluster, r.attribute))
                 .collect();
             for attribute in attributes {
-                let report = crate::devices::ZclAction::ConfigureReporting {
+                let report = devices::ZclAction::ConfigureReporting {
                     endpoint: Some(endpoint),
                     cluster: name.clone(),
                     attribute: attribute.clone(),
@@ -344,7 +344,7 @@ impl Bridge {
                 };
                 if let Err(e) = c
                     .zigbee()
-                    .execute(ieee, &crate::devices::Action::Zcl(report))
+                    .execute(ieee, &devices::Action::Zcl(report))
                     .await
                 {
                     tracing::warn!("Failed to disable reporting of '{name}/{attribute}': {e:#}");

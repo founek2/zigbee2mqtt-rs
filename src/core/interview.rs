@@ -8,8 +8,8 @@ use serde_json::Value as Json;
 
 use super::incoming::IAS_ZONE;
 use super::{Changed, ConfigureTrigger, CoreEvent, InterviewStatus, Zigbee};
-use crate::devices::{Definition, DeviceEvent, Fields, Payload, ZclAction};
 use adapter::HA_PROFILE;
+use devices::{Definition, DeviceEvent, Fields, Payload, ZclAction};
 use model::database::{Change, DeviceRecord, EndpointRecord, InterviewState};
 use protocol::types::{DeviceType, EntityId, Ieee};
 use protocol::zdo;
@@ -343,7 +343,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::devices::PayloadExt;
+    use devices::PayloadExt;
 
     /// herdsman-converters `poll`: `deviceOptionsChanged` restarts the poll with the new
     /// `measurement_poll_interval`, `-1` stops it; a second start replaces the running poll.

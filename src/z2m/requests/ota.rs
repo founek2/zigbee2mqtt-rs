@@ -9,9 +9,9 @@ use super::device::Id;
 use super::payload::parse_or;
 use super::router::to_json;
 use crate::app::ota::{ImageSource, OtaError, OtaReply, OtaRequest, Transfer};
-use crate::devices::Fields;
 use crate::z2m::Bridge;
 use crate::z2m::error::ApiError;
+use devices::Fields;
 
 impl Bridge {
     /// `kind` is the request below `bridge/request/device/ota_update/`, the device is `id`.

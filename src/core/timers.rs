@@ -1,4 +1,4 @@
-//! Pending [`crate::devices::Action::Timer`]s and running polls (key `#poll<n>`), per device or
+//! Pending [`devices::Action::Timer`]s and running polls (key `#poll<n>`), per device or
 //! group and key.
 
 use parking_lot::{Mutex, MutexGuard};

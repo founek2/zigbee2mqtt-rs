@@ -2303,7 +2303,6 @@ dependencies = [
  "indexmap",
  "parking_lot",
  "rand 0.10.4",
- "rhai",
  "rumqttc",
  "rustls",
  "serde",
@@ -2325,6 +2324,7 @@ dependencies = [
  "zigbee-zcl",
  "zigbee2mqtt-rs-adapter",
  "zigbee2mqtt-rs-derive",
+ "zigbee2mqtt-rs-devices",
  "zigbee2mqtt-rs-model",
  "zigbee2mqtt-rs-protocol",
 ]
@@ -2360,6 +2360,24 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "zigbee2mqtt-rs-devices"
+version = "0.8.2"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "indexmap",
+ "parking_lot",
+ "rhai",
+ "serde",
+ "serde_json",
+ "serde_yaml",
+ "thiserror",
+ "tracing",
+ "zigbee2mqtt-rs-model",
+ "zigbee2mqtt-rs-protocol",
 ]
 
 [[package]]

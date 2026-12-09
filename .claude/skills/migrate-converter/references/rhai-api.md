@@ -1,8 +1,8 @@
 # zigbee-herdsman-converters → Rhai mapping
 
-The source of truth for what exists is `src/devices/script/` (registrations: `modules/` for
+The source of truth for what exists is `devices/src/script/` (registrations: `modules/` for
 `e::` / `fz::` / `tz::` / `zcl::` / vendor modules, `extend_fns/` for modern extends) and
-`src/devices/converters/`, `extends/`, `light/`, `vendors/`, `exposes.rs` (implementations). If
+`devices/src/converters/`, `extends/`, `light/`, `vendors/`, `exposes.rs` (implementations). If
 something below disagrees with the code, the code wins. Grep `devices/` (`devices/<brand>/<device>.rhai`) for real examples.
 
 ## Contents
@@ -94,7 +94,7 @@ device has) is `shelly::device_endpoints(...)`. With endpoint names:
 | `.withUnit/.withDescription/.withLabel/.withCategory/.withAccess/.withProperty/.withEndpoint/.withValueMin/.withValueMax/.withValueStep` | `.with_unit(...)` etc. (snake_case) |
 | `ea.STATE, SET, GET, STATE_SET, STATE_GET, ALL` | `access::STATE` ... |
 
-Presets missing from `e::` (check `expose_module()` in `src/devices/script/modules/expose.rs`) can be built with
+Presets missing from `e::` (check `expose_module()` in `devices/src/script/modules/expose.rs`) can be built with
 `e::numeric/binary/enum_/text` + `with_*` so the JSON matches. Add a Rust preset only if it is
 needed often. Composite exposes can be built with `e::composite(...)`. Light / climate / cover exposes come from
 native extends only (e.g. `light(...)`).
@@ -202,7 +202,7 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
   in `extend` (native `tuya.fz.datapoints` / `tuya.tz.datapoints`). Converters: herdsman's
   `tuya.valueConverter.<name>` as a string (`"raw"`, `"divideBy10"`, `"trueFalseEnum0"`, `"onOff"`,
   `"batteryState"`, `"threshold"` .. `"threshold_8"`, `"phaseVariant4"`, `"inchingSwitch2"`, ...; see
-  `ValueConverter::named` in `src/devices/vendors/tuya/value_converters.rs`),
+  `ValueConverter::named` in `devices/src/vendors/tuya/value_converters.rs`),
   `valueConverterBasic.lookup({a: tuya.enum(0), b: true, c: 1})` → `#{ lookup: #{ a: tuya::enum_(0), b: true, c: 1 } }`
   (`lookup(map, "unknown")` → `#{ lookup: #{..}, fallback: "unknown" }`),
   `thermostatSystemModeAndPresetMap({fromMap, toMap})` → `#{ mode_map: #{ from: #{ "0": #{ running_mode,
@@ -359,7 +359,7 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
   `fz_switch_inputs_scene_events()`, `fz_one_switch_input_events()`,
   `fz_one_switch_input_scene_events()`, `fz_switch_input_type()`, `fz_momentary_toggle_binding()`;
   `tzLocal`: `shelly::tz_switch_input_type()`, `tz_momentary_toggle_binding()`.
-* **Lumi / Aqara** (native, `src/devices/vendors/lumi/`): `lumi.numericAttributes2Payload` is
+* **Lumi / Aqara** (native, `devices/src/vendors/lumi/`): `lumi.numericAttributes2Payload` is
   ported natively, with herdsman's model checks, so use these instead of Rhai converters:
   * `lumi::fz_basic(#{ voltage_to_percentage: #{ min, max } })` (`lumi_basic`),
     `lumi::fz_specific(..)` (`lumi_specific`), `lumi::fz_basic_raw(..)` (`lumi_basic_raw`). The map
@@ -625,14 +625,14 @@ Clusters added with `custom_cluster` can be named.
 * `msg.meta.rawData` of attribute reports in script converters (native converters get it as
   `ZclMessage::frame()`; script converters see the frame of `raw` messages as `msg.data.raw`), and answering requests the device sends (weather, irrigation records).
   Responses that arrive as `raw` frames and need follow-up requests or timeouts (SONOFF
-  `readRecordWithMultiConsumption`) need a native responder; see `src/devices/vendors/sonoff/energy/records.rs`.
+  `readRecordWithMultiConsumption`) need a native responder; see `devices/src/vendors/sonoff/energy/records.rs`.
 * Modern extends not in section 3 (e.g. `m.windowCovering`, `m.co2`,
   `m.actionEnumLookup`, `m.ota`-only details): look for a
-  native equivalent first (`grep -rn "pub fn" src/devices/converters src/devices/extends src/devices/vendors`). Otherwise compose it from
+  native equivalent first (`grep -rn "pub fn" devices/src/converters devices/src/extends devices/src/vendors`). Otherwise compose it from
   `fz::`/`tz::`/script converters and `zcl::` actions so the exposes match, or add a native extend
-  in Rust following `native-code.md` (generic: `src/devices/extends/<feature>.rs` registered in
-  a `register_*` function of `src/devices/script/extend_fns/<topic>.rs`; vendor: `src/devices/vendors/<brand>`
-  bound in `src/devices/script/modules/<brand>.rs`; with a test in `src/devices/tests/`).
+  in Rust following `native-code.md` (generic: `devices/src/extends/<feature>.rs` registered in
+  a `register_*` function of `devices/src/script/extend_fns/<topic>.rs`; vendor: `devices/src/vendors/<brand>`
+  bound in `devices/src/script/modules/<brand>.rs`; with a test in `devices/src/tests/`).
 
 ## 8. Rhai pitfalls
 

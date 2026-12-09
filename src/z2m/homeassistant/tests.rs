@@ -7,8 +7,8 @@ use crate::app::App;
 use crate::app::test_support::spawn_extension;
 use crate::bus::Published;
 use crate::config::Config;
-use crate::devices::Registry;
 use crate::tasks::Tasks;
+use devices::Registry;
 use model::database::Database;
 use protocol::types::Ieee;
 
@@ -492,9 +492,9 @@ async fn scenes_are_discovered_and_rediscovered_when_changed() {
     assert!(!published.iter().any(|(t, _)| t.contains("scene_1")));
 
     // the scenes change: their configs are cleared, the rest is not republished
-    let change = crate::devices::Action::Scene {
+    let change = devices::Action::Scene {
         endpoint: Some(1),
-        change: crate::devices::SceneChange::Delete(None),
+        change: devices::SceneChange::Delete(None),
     };
     s.app.zigbee().execute(ieee(PLUG), &change).await.unwrap();
     tokio::time::sleep(TIMINGS.clear_wait + Duration::from_millis(100)).await;

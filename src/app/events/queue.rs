@@ -237,7 +237,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::devices::Payload;
+    use devices::Payload;
 
     const LAMP: Ieee = Ieee(0x0017_8801_0000_0001);
 

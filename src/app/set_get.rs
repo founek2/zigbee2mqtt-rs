@@ -7,9 +7,7 @@ use serde_json::{Map, Value as Json};
 
 use super::App;
 use crate::core::{CoreError, CoreResult, KeyError};
-use crate::devices::{
-    Action, ConvertError, ConvertTarget, Definition, Fields, Payload, Registry, Routed,
-};
+use devices::{Action, ConvertError, ConvertTarget, Definition, Fields, Payload, Registry, Routed};
 use model::database::DeviceRecord;
 use protocol::types::{Ieee, OnOff};
 

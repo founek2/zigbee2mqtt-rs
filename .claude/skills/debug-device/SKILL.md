@@ -142,7 +142,7 @@ zigbee2mqtt-rs yet`.
 ## 5. Fix and confirm
 
 * A definition fix goes through the migrate-converter skill: the script in `devices/`, a test in
-  `src/devices/tests/` built from the frames you saw (bytes from the debug log), `compare.py`,
+  `devices/src/tests/` built from the frames you saw (bytes from the debug log), `compare.py`,
   and `docs/verified.yaml`.
 * A fix in Rust follows `CLAUDE.md`. Add a test with the frame or sequence that triggered the
   bug.

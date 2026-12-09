@@ -28,9 +28,9 @@ use super::entity::Entity;
 use super::error::ApiError;
 use crate::app::EntityOptions;
 use crate::bus::Inbound;
-use crate::devices::Verb;
 use bridge::BRIDGE_REQUESTS;
 use device::DEVICE_REQUESTS;
+use devices::Verb;
 use group::GROUP_REQUESTS;
 
 type Result<T, E = ApiError> = std::result::Result<T, E>;

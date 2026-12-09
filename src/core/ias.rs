@@ -11,8 +11,8 @@ use serde_json::{Map, Value as Json, json};
 use super::Zigbee;
 use super::incoming::IAS_ZONE_ID;
 use super::request::ZclRequest;
-use crate::devices::{Fields, ZclAction};
 use adapter::HA_PROFILE;
+use devices::{Fields, ZclAction};
 use protocol::types::Ieee;
 use protocol::zcl::specific::ss_ias_zone;
 
@@ -43,7 +43,7 @@ impl Zigbee {
         Ok(())
     }
 
-    /// [`crate::devices::Action::EnsureIasEnrollment`]: nothing when the zone is enrolled with
+    /// [`devices::Action::EnsureIasEnrollment`]: nothing when the zone is enrolled with
     /// the coordinator, else enrolls it and checks the result after 500 ms.
     pub(super) async fn ensure_ias_enrollment(
         self: &Arc<Self>,

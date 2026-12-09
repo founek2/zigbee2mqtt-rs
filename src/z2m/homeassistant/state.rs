@@ -6,7 +6,7 @@ use super::{Discovery, Entity};
 use protocol::types::Ieee;
 
 use super::mqtt::parse_discovery_topic;
-use crate::devices::PayloadExt;
+use devices::PayloadExt;
 use protocol::js;
 
 impl Discovery {

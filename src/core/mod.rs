@@ -1,6 +1,6 @@
 //! The Zigbee core (zigbee-herdsman's part): the device database, interview, configure,
 //! request / response correlation, incoming frames with their converters, and executing
-//! [`crate::devices::Action`]s.
+//! [`devices::Action`]s.
 //!
 //! [`Zigbee`] owns its state (database, interview / configure progress, permit join) behind a
 //! private mutex. Other layers read through [`Zigbee::read`] (a read-only [`View`]) and change
@@ -51,9 +51,9 @@ use request::Requests;
 use session::Session;
 use timers::Timers;
 
-use crate::devices::{Definition, Registry};
 use crate::tasks::Tasks;
 use adapter::{Adapter, COORDINATOR_ENDPOINT, NetworkInfo};
+use devices::{Definition, Registry};
 use model::database::{Change, Database, DeviceRecord, GroupMember, InterviewState};
 use model::util::FileWrite;
 use protocol::types::{DeviceType, EntityId, Ieee};
@@ -77,7 +77,7 @@ pub struct Zigbee {
     inner: Mutex<Inner>,
     requests: Requests,
     /// Shared with the application: subscribers get both in one stream.
-    /// Pending [`crate::devices::Action::Timer`]s and polls.
+    /// Pending [`devices::Action::Timer`]s and polls.
     timers: Timers,
     /// The application, see [`Host`].
     host: OnceLock<Weak<dyn Host>>,
@@ -310,7 +310,7 @@ mod tests {
     use serde_json::json;
 
     use crate::app::test_support;
-    use crate::devices::{Action, Payload};
+    use devices::{Action, Payload};
     use protocol::types::{EntityId, Ieee};
 
     /// The core sits below the application: none of its code (tests aside) names the

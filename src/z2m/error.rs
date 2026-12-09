@@ -7,7 +7,7 @@ use serde_json::Value as Json;
 
 use crate::app::ota::OtaError;
 use crate::core::{CoreError, KeyError};
-use crate::devices::{ConvertError, Verb};
+use devices::{ConvertError, Verb};
 
 #[derive(Debug, thiserror::Error)]
 pub(super) enum ApiError {

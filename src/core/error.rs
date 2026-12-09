@@ -6,7 +6,7 @@
 
 use serde_json::Value as Json;
 
-use crate::devices::ConvertError;
+use devices::ConvertError;
 use protocol::types::Ieee;
 
 pub type CoreResult<T> = Result<T, CoreError>;

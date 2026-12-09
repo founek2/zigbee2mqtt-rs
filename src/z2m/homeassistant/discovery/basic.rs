@@ -7,7 +7,7 @@ use super::{
     feature_of, features, is_truthy, kind, label, label_on, name, object_id_on, opt, property,
     property_without_endpoint, state_value_template, text, values,
 };
-use crate::devices::Fields;
+use devices::Fields;
 use protocol::js;
 
 /// `light`: one light entity with the supported color modes. `exposes` holds one expose of a

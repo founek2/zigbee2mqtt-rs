@@ -12,7 +12,7 @@ use super::{
     ota_endpoint,
 };
 use crate::core::OtaFrame;
-use crate::devices::OtaExtraMetas;
+use devices::OtaExtraMetas;
 use model::database::{Change, DeviceRecord};
 use protocol::ota::{CLUSTER, cmd, status};
 use protocol::types::Ieee;

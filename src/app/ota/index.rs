@@ -6,7 +6,7 @@ use anyhow::{Context, Result, anyhow};
 use serde::Deserialize;
 
 use super::image::{parse_image, validate_firmware};
-use crate::devices::OtaExtraMetas;
+use devices::OtaExtraMetas;
 use model::database::DeviceRecord;
 pub use model::database::OtaSource as Source;
 use protocol::zcl::Reader;

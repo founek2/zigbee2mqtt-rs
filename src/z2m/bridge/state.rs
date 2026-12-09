@@ -7,7 +7,7 @@ use serde_json::{Map, Value as Json};
 
 use super::Bridge;
 use crate::config::{Delivery, LastSeen, Output};
-use crate::devices::{Payload, PayloadExt};
+use devices::{Payload, PayloadExt};
 use model::database::DeviceRecord;
 use protocol::types::{DeviceType, EntityId, Ieee};
 

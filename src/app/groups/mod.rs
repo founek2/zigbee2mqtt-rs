@@ -14,7 +14,7 @@ use super::{App, EntityOptions};
 use crate::app::AppEvent;
 use crate::config::GroupSettings;
 use crate::core::{Changed, CoreResult};
-use crate::devices::{Payload, PayloadExt};
+use devices::{Payload, PayloadExt};
 use model::database::GroupMember;
 use protocol::types::EntityId;
 

@@ -8,8 +8,8 @@ use serde_json::{Value as Json, json};
 
 use super::Zigbee;
 use super::time_service::time_attributes;
-use crate::devices::TimeResponse;
 use adapter::{COORDINATOR_ENDPOINT, HA_PROFILE};
+use devices::TimeResponse;
 use protocol::zcl::{self, Frame, cmd, dt};
 
 const GEN_BASIC: u16 = 0x0000;

@@ -3,7 +3,7 @@
 use serde_json::{Map, Value as Json};
 
 use super::{Discovery, Entity, hash};
-use crate::devices::Fields;
+use devices::Fields;
 use protocol::js;
 use protocol::types::Ieee;
 

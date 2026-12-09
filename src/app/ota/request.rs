@@ -12,7 +12,7 @@ use super::{
     ota_endpoint,
 };
 use crate::core::OtaFrame;
-use crate::devices::{Action, ZclAction};
+use devices::{Action, ZclAction};
 use model::database::Change;
 use model::util::{FileWrite, now_ms};
 use protocol::ota::{cmd, status};

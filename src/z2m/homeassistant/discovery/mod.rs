@@ -27,7 +27,7 @@ use std::sync::OnceLock;
 
 use serde_json::{Map, Value as Json, json};
 
-use crate::devices::Fields;
+use devices::Fields;
 use model::util::capitalize;
 use protocol::js;
 

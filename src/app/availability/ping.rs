@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use super::settings::ping_action;
 use crate::app::ExtensionCx;
-use crate::devices::Fields;
+use devices::Fields;
 use model::database::DeviceRecord;
 use protocol::types::Ieee;
 

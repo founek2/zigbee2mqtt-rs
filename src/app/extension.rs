@@ -18,8 +18,8 @@ use tokio::task::{AbortHandle, JoinHandle};
 
 use super::{App, AppEvent, Events, GroupInfo};
 use crate::config::{DeviceSettings, Settings};
-use crate::devices::{Action, Definition, Payload};
 use crate::tasks::Tasks;
+use devices::{Action, Definition, Payload};
 use model::database::{Change, DeviceRecord, SceneInfo};
 use protocol::types::Ieee;
 

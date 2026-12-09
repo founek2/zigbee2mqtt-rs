@@ -7,7 +7,7 @@ use serde_json::json;
 
 use crate::app::{App, test_support};
 use crate::app::{AppEvent, Event};
-use crate::devices::{MessageType, Payload, ZclMessage};
+use devices::{MessageType, Payload, ZclMessage};
 use protocol::types::Ieee;
 
 /// A Nous E8 smoke sensor (Tuya TS0601)

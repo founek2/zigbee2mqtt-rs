@@ -11,7 +11,7 @@ use model::database::{SceneInfo, scene_list};
 use protocol::types::Ieee;
 
 use super::mqtt::parse_discovery_topic;
-use crate::devices::{Fields, PayloadExt};
+use devices::{Fields, PayloadExt};
 use protocol::js;
 
 impl Discovery {

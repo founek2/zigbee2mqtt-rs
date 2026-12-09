@@ -168,7 +168,7 @@ impl Request for GenerateExternalDefinition {
     async fn handle(self, b: &Bridge) -> Result<ExternalDefinition> {
         let Id { id } = self.0;
         let dev = b.device_record(id.as_str())?;
-        let source = crate::devices::generate::generate_source(&dev);
+        let source = devices::generate::generate_source(&dev);
         Ok(ExternalDefinition { id: id.0, source })
     }
 }

@@ -18,7 +18,7 @@ use std::time::SystemTime;
 use anyhow::Result;
 use serde_json::{Map, Value as Json, json};
 
-use crate::devices::{DeviceStore, Fields, Payload};
+use devices::{DeviceStore, Fields, Payload};
 use model::util::FileWrite;
 use protocol::types::{EntityId, Ieee};
 

@@ -1,0 +1,396 @@
+//! Port of zigbee-herdsman-converters `lib/utils.ts` helpers that converters share, with
+//! herdsman's exact behaviour and error messages (they reach users as `/set` errors).
+
+use std::borrow::Cow;
+
+use anyhow::{Result, anyhow, bail};
+use serde_json::{Value as Json, json};
+
+use protocol::js;
+
+/// A key of a lookup table. JavaScript objects index by property name, so every key is compared
+/// by its string form (`1` and `"1"` are the same key).
+pub trait LookupKey {
+    fn property(&self) -> Cow<'_, str>;
+}
+
+impl LookupKey for String {
+    fn property(&self) -> Cow<'_, str> {
+        Cow::Borrowed(self)
+    }
+}
+
+impl LookupKey for &str {
+    fn property(&self) -> Cow<'_, str> {
+        Cow::Borrowed(self)
+    }
+}
+
+impl LookupKey for i64 {
+    fn property(&self) -> Cow<'_, str> {
+        Cow::Owned(self.to_string())
+    }
+}
+
+/// `Object.keys(lookup).join(", ")`: integer keys first (ascending), then the others in order.
+fn keys<K: LookupKey, V>(lookup: &[(K, V)]) -> String {
+    let props: Vec<Cow<str>> = lookup.iter().map(|(k, _)| k.property()).collect();
+    let index = |p: &str| {
+        (p == "0" || !p.starts_with('0'))
+            .then(|| p.parse::<u32>().ok())
+            .flatten()
+            .filter(|i| *i < u32::MAX)
+    };
+    let mut integers: Vec<(u32, &str)> = props
+        .iter()
+        .filter_map(|p| index(p).map(|i| (i, p.as_ref())))
+        .collect();
+    integers.sort_unstable_by_key(|(i, _)| *i);
+    integers
+        .into_iter()
+        .map(|(_, p)| p)
+        .chain(
+            props
+                .iter()
+                .map(AsRef::as_ref)
+                .filter(|p| index(p).is_none()),
+        )
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// `utils.getFromLookup(key, lookup)`: a string key also matches in lower / upper case, a
+/// number key by its JavaScript string form.
+pub fn get_from_lookup<'a, K: LookupKey, V>(key: &Json, lookup: &'a [(K, V)]) -> Result<&'a V> {
+    let find = |p: &str| {
+        lookup
+            .iter()
+            .find(|(k, _)| k.property() == p)
+            .map(|(_, v)| v)
+    };
+    let found = match key {
+        Json::String(s) => [s.clone(), s.to_lowercase(), s.to_uppercase()]
+            .iter()
+            .find_map(|k| find(k)),
+        Json::Number(_) => find(&js::string(key)),
+        other => bail!("Expected string or number, got: {}", js::type_of(other)),
+    };
+    found.ok_or_else(|| not_found(&js::string(key), &keys(lookup)))
+}
+
+/// The error of [`get_from_lookup`] for a lookup written as a `match` over its `keys` (in the
+/// order of herdsman's object): `match s { "on" => .., _ => return Err(lookup_error(s, &[..])) }`.
+pub fn lookup_error(key: &str, keys_in_order: &[&str]) -> anyhow::Error {
+    let lookup: Vec<(&str, ())> = keys_in_order.iter().map(|k| (*k, ())).collect();
+    not_found(key, &keys(&lookup))
+}
+
+fn not_found(key: &str, keys: &str) -> anyhow::Error {
+    anyhow!("Key '{key}' not found in: [{keys}]")
+}
+
+/// `utils.getFromLookupByValue(value, lookup, default)`: the first key whose value is `===`
+/// `value` (`None` where herdsman returns the default).
+pub fn get_from_lookup_by_value<'a, K>(value: &Json, lookup: &'a [(K, Json)]) -> Option<&'a K> {
+    lookup
+        .iter()
+        .find(|(_, v)| js::strict_eq(v, value))
+        .map(|(k, _)| k)
+}
+
+/// `utils.getKey(object, value)` of a table of names: the first key (integer keys ascending, as
+/// the table is written) whose name is `=== value` (`None` where herdsman returns the fallback).
+pub fn get_key<'a, K>(lookup: &'a [(K, &str)], value: &Json) -> Option<&'a K> {
+    let value = value.as_str()?;
+    lookup.iter().find(|(_, n)| *n == value).map(|(k, _)| k)
+}
+
+/// A lookup table with string keys and number values (`{off: 0, on: 1}`).
+pub fn table(pairs: &[(&str, i64)]) -> Vec<(String, Json)> {
+    pairs
+        .iter()
+        .map(|(k, v)| ((*k).to_string(), json!(v)))
+        .collect()
+}
+
+/// The error of `assertNumber` / `toNumber` for a value of `type_of`, shown as `shown`.
+pub fn not_a_number(type_of: &str, shown: &str, property: Option<&str>) -> anyhow::Error {
+    let subject = property.map_or_else(|| "Value".to_string(), |p| format!("'{p}'"));
+    anyhow!("{subject} is not a number, got {type_of} ({shown})")
+}
+
+/// [`not_a_number`] for a JSON value (`value?.toString()`: `null` shows as `undefined`).
+fn value_not_a_number(value: &Json, property: Option<&str>) -> anyhow::Error {
+    let shown = if value.is_null() {
+        "undefined".to_string()
+    } else {
+        js::string(value)
+    };
+    not_a_number(js::type_of(value), &shown, property)
+}
+
+/// `utils.assertNumber(value, property)`: the value must already be a number.
+pub fn assert_number(value: &Json, property: Option<&str>) -> Result<f64> {
+    value
+        .as_f64()
+        .ok_or_else(|| value_not_a_number(value, property))
+}
+
+/// `utils.assertString(value, property)`: the value must be a string.
+pub fn assert_string<'a>(value: &'a Json, property: Option<&str>) -> Result<&'a str> {
+    value.as_str().ok_or_else(|| {
+        let subject = property.map_or_else(|| "Value".to_string(), |p| format!("'{p}'"));
+        anyhow!(
+            "{subject} is not a string, got {} ({})",
+            js::type_of(value),
+            js::string(value)
+        )
+    })
+}
+
+/// `utils.validateValue(value, allowed)`: `value` must be one of `allowed` (`includes`, so
+/// strict equality).
+pub fn validate_value(value: &Json, allowed: &[&str]) -> Result<()> {
+    if value.as_str().is_some_and(|v| allowed.contains(&v)) {
+        return Ok(());
+    }
+    bail!(
+        "'{}' not allowed, choose between: {}",
+        js::string(value),
+        allowed.join(",")
+    )
+}
+
+/// `utils.assertObject(value, property)`: the value must be an object (not null, not an array).
+/// Without a property herdsman's message starts with `undefined`.
+pub fn assert_object<'a>(
+    value: &'a Json,
+    property: Option<&str>,
+) -> Result<&'a serde_json::Map<String, Json>> {
+    value.as_object().ok_or_else(|| {
+        anyhow!(
+            "{} is not a object, got {} ({value})",
+            property.unwrap_or("undefined"),
+            js::type_of(value)
+        )
+    })
+}
+
+/// `utils.toNumber(value, property)`: `Number.parseFloat(value)`, which must not be NaN.
+pub fn to_number(value: &Json, property: Option<&str>) -> Result<f64> {
+    let n = js::parse_float(value);
+    if n.is_nan() {
+        return Err(value_not_a_number(value, property));
+    }
+    Ok(n)
+}
+
+/// `utils.calibrateAndPrecisionRoundOptions(number, options, type)`: adds the
+/// `<type>_calibration` option (a percentage for the percentual types) and rounds to
+/// `<type>_precision` decimals (default from `calibrateAndPrecisionRoundOptionsDefaultPrecision`,
+/// else 0) with `Math.round`. Unset, `null` and `""` options take the default; anything
+/// `parseFloat` can't read is an error.
+pub fn calibrate_and_precision_round(
+    number: f64,
+    options: &serde_json::Map<String, Json>,
+    kind: &str,
+) -> Result<f64> {
+    let option = |key: &str| {
+        options
+            .get(key)
+            .filter(|v| !v.is_null() && v.as_str() != Some(""))
+    };
+    let calibration_key = format!("{kind}_calibration");
+    let mut offset = match option(&calibration_key) {
+        Some(v) => to_number(v, Some(&calibration_key))?,
+        None => 0.0,
+    };
+    if crate::exposes::is_percentual(kind) {
+        offset = number * offset / 100.0;
+    }
+    let precision_key = format!("{kind}_precision");
+    let precision = match option(&precision_key) {
+        Some(v) => to_number(v, Some(&precision_key))?,
+        None => f64::from(crate::exposes::default_precision(kind).unwrap_or(0)),
+    };
+    Ok(crate::number::js_precision_round(
+        number + offset,
+        precision,
+    ))
+}
+
+/// `value = Number(value); utils.assertNumber(value, property)` (light converters).
+pub fn number(value: &Json, property: Option<&str>) -> Result<f64> {
+    let n = js::number(value);
+    if n.is_nan() {
+        // `Number(value)` turned it into NaN
+        return Err(not_a_number("number", "NaN", property));
+    }
+    Ok(n)
+}
+
+/// herdsman `utils.toCamelCase` of a key: `min_level` -> `minLevel`.
+pub fn to_camel_case(key: &str) -> String {
+    let mut out = String::with_capacity(key.len());
+    let mut upper = false;
+    for c in key.chars() {
+        if c == '_' {
+            upper = true;
+        } else if upper {
+            out.extend(c.to_uppercase());
+            upper = false;
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `utils.getKey(object, value)`: the key of a `===` value, `undefined` (`None`) otherwise.
+    #[test]
+    fn get_key_like_herdsman() {
+        let modes: &[(i64, &str)] = &[(0, "setpoint"), (1, "schedule"), (3, "eco")];
+        assert_eq!(get_key(modes, &json!("eco")), Some(&3));
+        assert_eq!(get_key(modes, &json!("ECO")), None);
+        assert_eq!(get_key(modes, &json!(3)), None);
+        // getFromLookup finds the name of a number key by its string form
+        assert_eq!(get_from_lookup(&json!(3), modes).unwrap(), &"eco");
+    }
+
+    /// Values from herdsman-converters' `calibrateAndPrecisionRoundOptions` (utils.ts).
+    #[test]
+    fn calibration_and_precision_like_herdsman() {
+        let round = |n: f64, options: Json, kind: &str| {
+            calibrate_and_precision_round(n, options.as_object().unwrap(), kind)
+        };
+        // default precision of the type (2 for temperature, 0 for device_temperature)
+        assert_eq!(round(21.456, json!({}), "temperature").unwrap(), 21.46);
+        // options may be strings (`parseFloat`); null and "" take the defaults
+        let options = json!({"temperature_calibration": "-1.5", "temperature_precision": ""});
+        assert_eq!(round(21.456, options, "temperature").unwrap(), 19.96);
+        let options = json!({"temperature_calibration": null, "temperature_precision": 0});
+        assert_eq!(round(21.5, options, "temperature").unwrap(), 22.0);
+        // Math.round: halves towards +infinity
+        assert_eq!(round(-2.5, json!({}), "device_temperature").unwrap(), -2.0);
+        // percentual types calibrate by a percentage
+        let options = json!({"power_calibration": 10});
+        assert_eq!(round(200.0, options, "power").unwrap(), 220.0);
+        let err = round(
+            1.0,
+            json!({"temperature_calibration": "abc"}),
+            "temperature",
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(
+            err.contains("'temperature_calibration' is not a number"),
+            "{err}"
+        );
+    }
+
+    #[test]
+    fn lookups_like_herdsman() {
+        let names = table(&[("off", 0), ("on", 1)]);
+        assert_eq!(get_from_lookup(&json!("ON"), &names).unwrap(), &json!(1));
+        assert_eq!(
+            get_from_lookup(&json!("dim"), &names)
+                .unwrap_err()
+                .to_string(),
+            "Key 'dim' not found in: [off, on]"
+        );
+        assert_eq!(
+            get_from_lookup(&json!(true), &names)
+                .unwrap_err()
+                .to_string(),
+            "Expected string or number, got: boolean"
+        );
+        let numbers: Vec<(i64, Json)> = vec![(2, json!("b")), (1, json!("a"))];
+        assert_eq!(get_from_lookup(&json!(1.0), &numbers).unwrap(), &json!("a"));
+        assert_eq!(get_from_lookup(&json!("2"), &numbers).unwrap(), &json!("b"));
+        assert_eq!(
+            get_from_lookup(&json!(3), &numbers)
+                .unwrap_err()
+                .to_string(),
+            "Key '3' not found in: [1, 2]",
+            "Object.keys orders integer keys"
+        );
+        let modes: &[(&str, i64)] = &[("single", 1), ("double", 2)];
+        assert_eq!(
+            get_from_lookup(&json!("Double"), modes).unwrap(),
+            &2,
+            "lower case variant"
+        );
+        assert_eq!(
+            lookup_error("half", &["open", "close", "stop", "on", "off"]).to_string(),
+            "Key 'half' not found in: [open, close, stop, on, off]"
+        );
+    }
+
+    #[test]
+    fn lookup_by_value_is_strict() {
+        let names = table(&[("off", 0), ("on", 1)]);
+        assert_eq!(
+            get_from_lookup_by_value(&json!(1.0), &names).map(String::as_str),
+            Some("on")
+        );
+        assert_eq!(get_from_lookup_by_value(&json!("1"), &names), None);
+    }
+
+    #[test]
+    fn string_assertion_like_herdsman() {
+        assert_eq!(assert_string(&json!("edge"), Some("mode")).unwrap(), "edge");
+        assert_eq!(
+            assert_string(&json!(1), Some("mode"))
+                .unwrap_err()
+                .to_string(),
+            "'mode' is not a string, got number (1)"
+        );
+        assert_eq!(
+            assert_string(&json!(true), None).unwrap_err().to_string(),
+            "Value is not a string, got boolean (true)"
+        );
+    }
+
+    #[test]
+    fn number_assertions_like_herdsman() {
+        assert_eq!(assert_number(&json!(5), Some("delay")).unwrap(), 5.0);
+        assert_eq!(
+            assert_number(&json!("5"), Some("delay"))
+                .unwrap_err()
+                .to_string(),
+            "'delay' is not a number, got string (5)"
+        );
+        assert_eq!(
+            assert_number(&json!(null), None).unwrap_err().to_string(),
+            "Value is not a number, got object (undefined)"
+        );
+        assert_eq!(to_number(&json!("12.5 °C"), None).unwrap(), 12.5);
+        assert_eq!(
+            to_number(&json!("warm"), Some("temperature_threshold"))
+                .unwrap_err()
+                .to_string(),
+            "'temperature_threshold' is not a number, got string (warm)"
+        );
+        assert_eq!(number(&json!("0x10"), Some("rate")).unwrap(), 16.0);
+        assert_eq!(
+            number(&json!("fast"), Some("rate"))
+                .unwrap_err()
+                .to_string(),
+            "'rate' is not a number, got number (NaN)"
+        );
+    }
+
+    #[test]
+    fn camel_case_like_herdsman() {
+        assert_eq!(to_camel_case("min_level"), "minLevel");
+        assert_eq!(
+            to_camel_case("lamp_burn_hours_trip_point"),
+            "lampBurnHoursTripPoint"
+        );
+        assert_eq!(to_camel_case("minLevel"), "minLevel");
+    }
+}

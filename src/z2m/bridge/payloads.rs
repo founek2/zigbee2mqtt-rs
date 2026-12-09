@@ -5,8 +5,8 @@ use serde::Serialize;
 use serde_json::Value as Json;
 
 use crate::config::LogLevel;
-use crate::devices::DefinitionPayload;
 use adapter::NetworkInfo;
+use devices::DefinitionPayload;
 use protocol::types::Ieee;
 
 /// `bridge/event`: `{"type": .., "data": ..}`.

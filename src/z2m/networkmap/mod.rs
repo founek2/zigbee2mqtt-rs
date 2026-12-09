@@ -13,7 +13,7 @@ mod render;
 use super::Bridge;
 use super::error::ApiError;
 use crate::core::Scan;
-use crate::devices::Fields;
+use devices::Fields;
 use model::util::now_ms;
 use protocol::types::{DeviceType, Ieee};
 use protocol::zdo::Route;

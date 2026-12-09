@@ -86,7 +86,7 @@ mkdir -p data && cp examples/configuration.yaml data/
 cargo run --release -- --data data
 ```
 
-* The device definitions (`devices/<brand>/<device>.rhai`) are compiled into the binary (build script `build/main.rs`), so the binary is all that is
+* The device definitions (`devices/<brand>/<device>.rhai`) are compiled into the binary (build script `devices/build.rs`), so the binary is all that is
   needed (plus the optional web UI in `assets/`, the frontend API works without it). `--devices DIR` uses the scripts
   of a directory instead, e.g. `--devices devices` while editing them without rebuilding.
 * `--data DIR` is the data directory (configuration.yaml, database.db, ...), `data` by default. `ZIGBEE2MQTT_DATA`
@@ -235,8 +235,8 @@ the existing network on the dongle.
 | `crates/protocol/`              | Pure codecs: ZCL (frame, data types, Lumi struct, cluster table subset), ZDO, genOta ids                                                                                                             |
 | `src/core/`                     | `Zigbee`: request/response correlation, join/announce/leave, interview, IAS enrollment, configure, polls, converter dispatch, executing actions; emits `CoreEvent`s through its host                 |
 | `src/app/`                      | `App`: names, options, settings, device / group state, groups, `set` / `get`, remove / rename, persistence, events, extensions (`availability/`, `ota/`: index, image, update session, requests); the core's `Host`                                                   |
-| `src/devices/`                  | `Definition` model and registry; building blocks: `converters/` (fz / tz), `extends/` (modern extends), `light/` (lights + color), `vendors/` (Tuya, SONOFF, Shelly), exposes; Rhai API in `script/` |
-| `devices/<brand>/<device>.rhai` | Device definitions, one folder per brand, one file per device, bundled into the binary by `build/main.rs`                                                                                            |
+| `devices/src/`                  | `Definition` model and registry; building blocks: `converters/` (fz / tz), `extends/` (modern extends), `light/` (lights + color), `vendors/` (Tuya, SONOFF, Shelly), exposes; Rhai API in `script/` |
+| `devices/<brand>/<device>.rhai` | Device definitions, one folder per brand, one file per device, bundled into the binary by `devices/build.rs`                                                                                            |
 | `src/z2m/`                      | zigbee2mqtt topics: `bridge/info`, `bridge/devices`, `bridge/event`, `bridge/response/*`, …, device state, `<name>/set` / `get`; Home Assistant discovery (`homeassistant/discovery/`: exposes → configs, zigbee2mqtt lookup tables in `lookup.json`) |
 | `src/transport/`                | WebSocket (`/api`, `?token=`) and static web UI, MQTT (rumqttc), log forwarding                                                                                                                      |
 | `crates/model/`, `src/config/`  | herdsman `database.db` (unknown fields preserved), `configuration.yaml` (write-back on rename / generated keys)                                                                                      |

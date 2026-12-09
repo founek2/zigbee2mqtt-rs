@@ -957,7 +957,7 @@ cover `bridge/devices`, `bridge/info`, `bridge/groups` and `bridge/definitions`.
 
 ### Step 9: workspace crates
 
-**Status: 9.0 to 9.3 done** (branch `feature/modularity`). How it differs from the plan below:
+**Status: 9.0 to 9.4 done** (branch `feature/modularity`). How it differs from the plan below:
 
 * **a:** the adapter's types are `adapter::NetworkConfig` and `adapter::SerialConfig`, because
   `znp::NetworkOptions` already names herdsman's `Models.NetworkOptions`. `NetworkSettings` is
@@ -1021,6 +1021,21 @@ cover `bridge/devices`, `bridge/info`, `bridge/groups` and `bridge/definitions`.
     `zigbee-primitives` is a dev-dependency (the simulator tests).
   * `cargo package` of `protocol`, `model` and `adapter` together packs and verifies all three,
     with `-ezsp` 0.2.3 from crates.io.
+* **9.4:** `devices/` is the crate `zigbee2mqtt-rs-devices` (0.8.2), a workspace member next to
+  `crates/*`. Its Rust is in `devices/src/` (the former `src/devices/`, `mod.rs` as `lib.rs`), and
+  the scripts stay in the brand folders. It is used under the key `devices`.
+  * `devices/build.rs` is the former `build/devices.rs`. It scans the crate's own directory and
+    skips the top-level `src/` and `target/`. `build/main.rs` only records `RUSTC_VERSION`
+    (until 9.7).
+  * Paths that came from `CARGO_MANIFEST_DIR` now use the crate's directory itself. The
+    `docs/devices.md` check reads `../docs`.
+  * The registry's test helpers (`bundled_for_tests`, `devices_dir_for_tests`) and
+    `Registry::store` are behind the `test-support` feature (9.0e).
+  * `include = ["/build.rs", "/src", "/**/*.rhai"]`: the package holds 4,144 files, 1.1 MiB
+    compressed (6.8 MiB raw), and verifies together with `protocol` and `model`.
+  * The root package dropped `rhai` and `/devices` from its `include`.
+  * The scripts' `src/devices/*.ts` comments name herdsman-converters' files, so they stay as
+    they are.
 * **New risk (9.5):** `core`'s own tests (interview, configure, incoming, execute) build an
   `App` through `app::test_support`, and a crate can't depend on the one above it. Before
   extracting `core`, those tests move to `app`, or `core` gets a minimal test `Host`.

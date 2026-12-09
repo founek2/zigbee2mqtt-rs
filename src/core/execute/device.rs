@@ -4,13 +4,13 @@ use anyhow::{Result, anyhow};
 use serde_json::Value as Json;
 
 use crate::core::{Changed, Zigbee};
-use crate::devices::Definition;
-use crate::devices::{ClusterSide, DeviceField};
+use devices::Definition;
+use devices::{ClusterSide, DeviceField};
 use model::database::Change;
 use protocol::types::Ieee;
 
 impl Zigbee {
-    /// [`crate::devices::Action::SetDeviceField`]: only when the field currently equals
+    /// [`devices::Action::SetDeviceField`]: only when the field currently equals
     /// `only_if`.
     pub(super) fn set_device_field(
         &self,
@@ -56,7 +56,7 @@ impl Zigbee {
         Ok(())
     }
 
-    /// [`crate::devices::Action::AttachCluster`]: records an input or output cluster of an
+    /// [`devices::Action::AttachCluster`]: records an input or output cluster of an
     /// endpoint.
     pub(super) fn attach_cluster(
         &self,

@@ -319,7 +319,7 @@ async fn ias_enrollment_is_checked_and_repaired() {
     let ieee = Ieee(SENSOR);
     interviewed(&c, ieee).await;
     let c = std::sync::Arc::new(c);
-    let ensure = crate::devices::Action::EnsureIasEnrollment { endpoint: 1 };
+    let ensure = devices::Action::EnsureIasEnrollment { endpoint: 1 };
     // the interview enrolled it
     c.zigbee().execute(ieee, &ensure).await.unwrap();
 
@@ -400,7 +400,7 @@ async fn recorded_bindings_and_reportings_are_restored() {
     c.zigbee()
         .execute(
             ieee,
-            &crate::devices::Action::Restore(crate::devices::Restore::BindingsAndReporting),
+            &devices::Action::Restore(devices::Restore::BindingsAndReporting),
         )
         .await
         .unwrap();

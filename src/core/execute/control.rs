@@ -8,7 +8,7 @@ use serde_json::Value as Json;
 
 use super::Target;
 use crate::core::Zigbee;
-use crate::devices::{Action, Definition, EndpointSelector};
+use devices::{Action, Definition, EndpointSelector};
 use protocol::types::Ieee;
 
 impl Zigbee {
@@ -205,7 +205,7 @@ fn status_handler<'a>(
 }
 
 /// The `{error}` placeholders of a [`Action::Try`] fallback payload replaced by `error`.
-fn substitute_error(payload: &crate::devices::Payload, error: &str) -> crate::devices::Payload {
+fn substitute_error(payload: &devices::Payload, error: &str) -> devices::Payload {
     let quoted = serde_json::to_string(error).unwrap_or_default();
     // without the surrounding quotes (only those: the error may end in an escaped quote)
     let escaped = quoted
@@ -258,7 +258,7 @@ mod tests {
 
     #[test]
     fn try_fallback_gets_the_error_json_escaped() {
-        let p = crate::devices::Payload::from_iter([(
+        let p = devices::Payload::from_iter([(
             "electricity_records".to_string(),
             json!(r#"{"type":"hour","status":"failed","error":"{error}"}"#),
         )]);
@@ -268,14 +268,14 @@ mod tests {
     }
 
     mod brightness_move {
-        //! [`crate::devices::BrightnessMove`] steps driven by [`Action::Timer`] / [`Action::ForDevice`].
+        //! [`devices::BrightnessMove`] steps driven by [`Action::Timer`] / [`Action::ForDevice`].
 
         use std::sync::Arc;
         use std::time::Duration;
 
         use crate::app::{App, test_support};
         use crate::app::{AppEvent, Event};
-        use crate::devices::{Action, BrightnessMove};
+        use devices::{Action, BrightnessMove};
         use protocol::types::Ieee;
 
         pub(super) const IEEE: Ieee = Ieee(0x0015_8d00_0123_4567);
@@ -368,7 +368,7 @@ mod tests {
         use std::sync::atomic::{AtomicU32, Ordering};
 
         use super::brightness_move::{IEEE, controller};
-        use crate::devices::{Action, DeviceActions, ZclAction};
+        use devices::{Action, DeviceActions, ZclAction};
 
         /// Counts its runs, then fails (a request without an adapter) unless `ok`.
         fn counted(runs: &Arc<AtomicU32>, ok: bool) -> Action {
@@ -413,7 +413,7 @@ mod tests {
 
         use super::brightness_move::{IEEE, controller};
         use crate::core::execute::{GroupMember, Target};
-        use crate::devices::{Action, DeviceCondition, Payload};
+        use devices::{Action, DeviceCondition, Payload};
 
         fn publish(key: &str, value: serde_json::Value) -> Action {
             Action::PublishState(Payload::from_iter([(key.to_string(), value)]))
@@ -482,7 +482,7 @@ mod tests {
             assert_eq!(c.group_state(5)["color_mode"], json!("xy"));
             // device specific steps are skipped without touching the member
             run(Action::AttachCluster {
-                side: crate::devices::ClusterSide::Output,
+                side: devices::ClusterSide::Output,
                 endpoint: 1,
                 cluster: "genOnOff".into(),
             })

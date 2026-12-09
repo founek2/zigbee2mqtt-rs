@@ -1,0 +1,103 @@
+//! `gledoptoLight()` (devices/gledopto.ts): `m.light` whose converters stretch transitions
+//! (×3.3), always give a color change a transition, and report the light ON after a color /
+//! color temperature change.
+
+use std::sync::Arc;
+
+use serde_json::{Value as Json, json};
+
+use crate::converters::on_off_command;
+use crate::light::{LightArgs, light};
+use crate::{
+    Action, Extend, Fields, Payload, PayloadExt, SetMeta, SetResult, ToZigbee, number_json,
+};
+use protocol::types::OnOff;
+
+type Inner = crate::NativeSet;
+
+/// The message with `transition` stretched (and a default for colors).
+fn patched_message(set: &SetMeta, key: &str) -> Payload {
+    let mut message = set.message.clone();
+    if let Some(t) = message.get_f64("transition") {
+        message.set("transition", number_json(t * 3.3));
+    }
+    // CCT to RGB doesn't work without a transition (the CCT LEDs stay on)
+    if key == "color" && !message.get("transition").is_some_and(protocol::js::truthy) {
+        message.set("transition", 0.4);
+    }
+    message
+}
+
+fn call(inner: &Inner, key: &str, value: &Json, set: &SetMeta) -> anyhow::Result<SetResult> {
+    let message = patched_message(set, key);
+    inner(key, value, &set.with_message(&message))
+}
+
+/// `gledopto_light_onoff_brightness`: GL-S-007ZS / GL-C-009 don't turn on with
+/// moveToLevelWithOnOff: an On (and a second) first.
+fn onoff_brightness(inner: Inner) -> Inner {
+    Arc::new(move |key, value, set| {
+        let mut result = call(&inner, key, value, set)?;
+        let on = set.message.get_on_off("state") == Some(OnOff::On);
+        if on && matches!(set.meta.model, "GL-S-007ZS" | "GL-C-009") {
+            let later = std::mem::take(&mut result.actions);
+            result.actions.push(on_off_command(Some(true)));
+            result
+                .actions
+                .extend(later.into_iter().map(|a| Action::Delayed {
+                    ms: 1000,
+                    action: Box::new(a),
+                }));
+        }
+        Ok(result)
+    })
+}
+
+/// `gledopto_light_color` / `gledopto_light_colortemp` / `gledopto_light_color_colortemp`.
+fn color(inner: Inner, both: bool) -> Inner {
+    use crate::light::Xy;
+    Arc::new(move |key, value, set| {
+        let mut result = call(&inner, key, value, set)?;
+        result.state.set("state", OnOff::On);
+        if both && key == "color" {
+            let color = result.state.get("color");
+            let xy = color.and_then(|c| Some((c.get("x")?.as_f64()?, c.get("y")?.as_f64()?)));
+            if let Some((x, y)) = xy {
+                // Math.round(ColorXY.toMireds())
+                let mireds = protocol::js::math_round(Xy(x, y).to_mireds());
+                result.state.set("color_temp", number_json(mireds));
+            }
+        } else if both {
+            let mireds = result.state.get_f64("color_temp");
+            if let Some(xy) = mireds.and_then(Xy::from_mireds) {
+                let xy = xy.rounded(4);
+                result.state.set("color", json!({"x": xy.0, "y": xy.1}));
+            }
+        }
+        Ok(result)
+    })
+}
+
+/// `gledoptoLight(args)`: `powerOnBehavior` off by default, colors in xy and hs.
+pub fn gledopto_light(args: &LightArgs) -> Extend {
+    let mut ext = light(args);
+    let both = args.color.is_some() && args.color_temp.is_some();
+    for tz in &mut ext.to_zigbee {
+        replace(tz, both);
+    }
+    ext
+}
+
+fn replace(tz: &mut ToZigbee, both: bool) {
+    let Some(inner) = tz.native_set().cloned() else {
+        return;
+    };
+    let has = |k: &str| tz.keys.iter().any(|x| x == k);
+    if has("state") && has("brightness") {
+        tz.keys
+            .retain(|k| matches!(k.as_str(), "state" | "brightness" | "brightness_percent"));
+        *tz = std::mem::take(tz).with_set(onoff_brightness(inner));
+    } else if has("color") || (has("color_temp") && !has("color_temp_move")) {
+        *tz = std::mem::take(tz).with_set(color(inner, both));
+    }
+}

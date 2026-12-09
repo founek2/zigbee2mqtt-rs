@@ -8,8 +8,8 @@ use serde_json::{Map, Value as Json};
 use super::Target;
 use crate::core::Zigbee;
 use crate::core::request::ZclRequest;
-use crate::devices::{Definition, ZclAction, ZclCommand};
 use adapter::{COORDINATOR_ENDPOINT, HA_PROFILE};
+use devices::{Definition, ZclAction, ZclCommand};
 use model::database::{Change, DeviceRecord, ReportingRecord};
 use protocol::types::Ieee;
 use protocol::zcl::{self, Clusters, cmd};
@@ -192,7 +192,7 @@ impl Zigbee {
         Ok(Map::new())
     }
 
-    /// [`crate::devices::Action::ExpectStatus`]: sends the command, waits for its `response`
+    /// [`devices::Action::ExpectStatus`]: sends the command, waits for its `response`
     /// command and fails with `{error} ('{status}')` unless its status (the first byte) is one of
     /// `accept`.
     pub(super) async fn expect_status(
@@ -437,7 +437,7 @@ mod tests {
     use serde_json::json;
 
     use super::{resolve_read, resolve_write};
-    use crate::devices::CustomCluster;
+    use devices::CustomCluster;
     use protocol::zcl::{Clusters, dt};
 
     /// herdsman's `manuSpecificLumi` (lib/lumi.ts): `manufacturerCode` on the cluster only.

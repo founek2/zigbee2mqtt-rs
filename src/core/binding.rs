@@ -8,8 +8,8 @@ use serde_json::{Value as Json, json};
 
 use super::request::ZclRequest;
 use super::{CoreResult, Zigbee};
-use crate::devices::{Action, Definition, Restore, ZclAction};
 use adapter::HA_PROFILE;
+use devices::{Action, Definition, Restore, ZclAction};
 use model::database::{BindRecord, BindTarget, Change, DeviceRecord, ReportingRecord};
 use protocol::types::Ieee;
 use protocol::zcl::{self, cmd};

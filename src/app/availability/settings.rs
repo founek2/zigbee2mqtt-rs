@@ -3,7 +3,7 @@
 use serde_json::Value as Json;
 
 use crate::app::ExtensionCx;
-use crate::devices::{Action, Fields, ZclAction};
+use devices::{Action, Fields, ZclAction};
 use model::database::DeviceRecord;
 use model::util::now_ms;
 use protocol::types::DeviceType;

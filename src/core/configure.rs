@@ -8,7 +8,7 @@ use anyhow::Result;
 use serde_json::json;
 
 use super::{Changed, CoreResult, Zigbee};
-use crate::devices::Definition;
+use devices::Definition;
 use model::database::Change;
 use protocol::types::{DeviceType, Ieee};
 

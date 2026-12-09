@@ -6,7 +6,7 @@ use serde_json::Value as Json;
 
 use crate::app::App;
 use crate::app::AppEvent;
-use crate::devices::Payload;
+use devices::Payload;
 use model::database::GroupMember;
 use protocol::types::{EntityId, Ieee, OnOff};
 

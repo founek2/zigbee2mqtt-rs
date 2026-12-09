@@ -6,12 +6,12 @@ use anyhow::{Result, anyhow, bail};
 use serde_json::{Value as Json, json};
 
 use crate::core::Zigbee;
-use crate::devices::ZclAction;
 use adapter::HA_PROFILE;
+use devices::ZclAction;
 use protocol::types::Ieee;
 
 impl Zigbee {
-    /// [`crate::devices::Action::ExpectRead`]: the read must answer `attribute` = `value`.
+    /// [`devices::Action::ExpectRead`]: the read must answer `attribute` = `value`.
     pub(super) async fn expect_read(
         self: &Arc<Self>,
         ieee: Ieee,
@@ -27,7 +27,7 @@ impl Zigbee {
         Ok(())
     }
 
-    /// [`crate::devices::Action::ReadResult`]: logs the values read, publishes them as
+    /// [`devices::Action::ReadResult`]: logs the values read, publishes them as
     /// `state_property`.
     pub(super) async fn read_result(
         self: &Arc<Self>,
@@ -42,15 +42,14 @@ impl Zigbee {
             Json::Object(values.clone())
         );
         if let Some(property) = state_property {
-            let state =
-                crate::devices::Payload::from_iter([(property.to_string(), Json::Object(values))]);
+            let state = devices::Payload::from_iter([(property.to_string(), Json::Object(values))]);
             self.host()
                 .publish_state(protocol::types::EntityId::Device(ieee), state);
         }
         Ok(())
     }
 
-    /// [`crate::devices::Action::ScaledReporting`]: the reportable change scaled by the cached
+    /// [`devices::Action::ScaledReporting`]: the reportable change scaled by the cached
     /// divisor / multiplier attributes of the cluster.
     pub(super) async fn scaled_reporting(
         self: &Arc<Self>,
@@ -91,7 +90,7 @@ impl Zigbee {
         self.execute_zcl(ieee, &scaled, HA_PROFILE).await.map(drop)
     }
 
-    /// [`crate::devices::Action::ReadInBatches`]: four attributes at a time; a failed batch is
+    /// [`devices::Action::ReadInBatches`]: four attributes at a time; a failed batch is
     /// read again attribute by attribute, failures are only logged.
     pub(super) async fn read_in_batches(
         self: &Arc<Self>,
