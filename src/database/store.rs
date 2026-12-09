@@ -226,7 +226,6 @@ impl Database {
         }
     }
 
-    #[cfg(test)]
     pub fn groups(&self) -> &[GroupRecord] {
         &self.groups
     }

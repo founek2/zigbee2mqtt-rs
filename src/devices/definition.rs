@@ -412,9 +412,10 @@ impl Definition {
         self.payload_with(device, &Payload::new())
     }
 
-    /// The `definition` object of `bridge/devices` for a device with these options.
+    /// The `definition` object of `bridge/devices` for a device with these options (zigbee2mqtt
+    /// `getDefinitionPayload`).
     pub fn payload_with(&self, device: Option<&DeviceRecord>, options: &Payload) -> Json {
-        json!({
+        let mut payload = json!({
             "source": self.source.as_str(),
             "model": self.model,
             "vendor": self.vendor,
@@ -422,6 +423,33 @@ impl Definition {
             "exposes": self.exposes_with_linkquality(device, options),
             "supports_ota": self.ota.is_some(),
             "options": self.options,
-        })
+            // herdsman-converters' default; no bundled definition has a version of its own
+            "version": "0.0.0",
+        });
+        // the device option `icon` (definitions have none), with `$zigbeeModel` and `$model`
+        if let Some(icon) = options.get("icon").and_then(Json::as_str) {
+            let model_id = device
+                .and_then(|d| d.model_id.as_deref())
+                .unwrap_or_default();
+            let icon = icon
+                .replace("$zigbeeModel", &sanitize_image_parameter(model_id))
+                .replace("$model", &sanitize_image_parameter(&self.model));
+            payload["icon"] = json!(icon);
+        }
+        payload
     }
+}
+
+/// zigbee2mqtt `sanitizeImageParameter`: `/\?|&|[^a-z\d\- _./:]/gi` replaced by `-`, per UTF-16
+/// code unit as the regular expression has no `u` flag.
+fn sanitize_image_parameter(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        if c.is_ascii_alphanumeric() || matches!(c, '-' | ' ' | '_' | '.' | '/' | ':') {
+            out.push(c);
+        } else {
+            out.extend(std::iter::repeat_n('-', c.len_utf16()));
+        }
+    }
+    out
 }

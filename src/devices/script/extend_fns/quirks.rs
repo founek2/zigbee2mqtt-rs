@@ -54,7 +54,7 @@ pub(super) fn register_quirks(engine: &mut Engine) {
 
 /// Custom clusters (`deviceAddCustomCluster`).
 pub(super) fn register_custom_clusters(engine: &mut Engine) {
-    // deviceAddCustomCluster(name, id, #{ attr: #{ id, type, manufacturer_code } })
+    // deviceAddCustomCluster(name, id, #{ attr: #{ id, type, manufacturer_code, write, min, max } })
     engine.register_fn(
         "custom_cluster",
         |name: &str, id: i64, attrs: Map| -> RhaiResult<Extend> {
@@ -88,6 +88,12 @@ fn custom_cluster(name: &str, id: i64, attrs: Map, options: &Map) -> RhaiResult<
             name: attr.to_string(),
             data_type,
             manufacturer_code: opt_u16(&def, "manufacturer_code"),
+            write: def
+                .get("write")
+                .and_then(|w| w.as_bool().ok())
+                .unwrap_or(false),
+            min: def.get("min").and_then(|v| v.as_int().ok()),
+            max: def.get("max").and_then(|v| v.as_int().ok()),
         });
     }
     let id = u16::try_from(id).map_err(|_| "cluster id out of range")?;

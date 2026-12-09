@@ -20,7 +20,7 @@ impl Discovery {
                 self.cx.spawn(async move {
                     tokio::time::sleep(delay).await;
                     let online = json!({"state": "online"}).to_string();
-                    bus.publish_qos("bridge/state", online, true, 1);
+                    bus.publish_verbatim("bridge/state", online, true, 1);
                     for ieee in devices {
                         if !cx.state(ieee).is_empty() {
                             cx.publish_state(ieee, Map::new());
@@ -123,11 +123,10 @@ impl Discovery {
             tracing::debug!("Clearing outdated Home Assistant config '{topic}'");
             self.clear(relative);
         } else if let Some(entity) = entity {
-            self.discovered
-                .entry(entity)
-                .or_default()
-                .messages
-                .insert(relative.to_string(), (hash(&message.to_string()), true));
+            self.discovered.entry(entity).or_default().messages.insert(
+                relative.to_string(),
+                (hash(&js::stable_stringify(&message)), true),
+            );
         }
     }
 }

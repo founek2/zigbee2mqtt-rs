@@ -157,7 +157,8 @@ impl Bridge {
     }
 }
 
-/// zigbee2mqtt's answer to a request it doesn't know.
+/// zigbee2mqtt-rs's answer to a request in none of the tables. zigbee2mqtt answers nothing to
+/// a name it doesn't know: see `docs/notes/unsupported-request.md`.
 fn unsupported(name: &str) -> ApiError {
     ApiError::UnsupportedRequest(name.into())
 }

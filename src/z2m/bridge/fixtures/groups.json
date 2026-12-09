@@ -1,0 +1,40 @@
+[
+  {
+    "description": "Every plug",
+    "friendly_name": "Plugs",
+    "id": 1,
+    "members": [
+      {
+        "endpoint": 1,
+        "ieee_address": "0x00158d0001234567"
+      },
+      {
+        "endpoint": 2,
+        "ieee_address": "0x00158d0000000102"
+      }
+    ],
+    "scenes": [
+      {
+        "id": 3,
+        "name": "Movie"
+      }
+    ]
+  },
+  {
+    "friendly_name": "Empty",
+    "id": 2,
+    "members": [],
+    "scenes": []
+  },
+  {
+    "friendly_name": "3",
+    "id": 3,
+    "members": [
+      {
+        "endpoint": 3,
+        "ieee_address": "0x00158d0000000102"
+      }
+    ],
+    "scenes": []
+  }
+]

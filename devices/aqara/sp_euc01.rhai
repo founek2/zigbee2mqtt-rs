@@ -59,6 +59,7 @@ device(#{
     description: "Smart plug EU",
     ota: true,
     device_type: "Router",
+    extend: [lumi::manu_specific_cluster()],
 
     exposes: [
         e::switch_(),

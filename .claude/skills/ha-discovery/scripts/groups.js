@@ -43,7 +43,8 @@ const named = {
 const stubs = {
     "../util/logger": { __esModule: true, default: { debug() {}, info() {}, warning() {}, error() {} } },
     "../util/settings": { get: () => settings, LOG_LEVELS: ["error", "warning", "info", "debug"] },
-    "../util/stringify": { stringify: JSON.stringify },
+    // zigbee2mqtt publishes with its own stringify (keys sorted)
+    "../util/stringify": require(require("path").join(haPath, "../../util/stringify.js")),
     "../util/utils": { __esModule: true, default: utils, ...named },
     "./extension": { __esModule: true, default: class { constructor(zigbee, mqtt, state, publishEntityState, eventBus) { Object.assign(this, { zigbee, mqtt, state, publishEntityState, eventBus }); } } },
     "bind-decorator": { __esModule: true, default: (t, k, d) => d },

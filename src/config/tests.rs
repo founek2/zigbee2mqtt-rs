@@ -85,6 +85,31 @@ fn groups() {
     assert_eq!(saved.group_name(5), "cooking");
 }
 
+/// zigbee2mqtt `ensureInSettings`: a device or group of the database missing from the settings
+/// is added under its address or ID as name; the default bind group never is.
+#[test]
+fn database_entities_are_ensured_in_settings() {
+    let mut c = config(
+        "ensure",
+        "devices:\n  '0x00124b0000000001':\n    friendly_name: lamp\ngroups:\n  '1':\n    friendly_name: living\n",
+    );
+    for id in [1, 3, 901] {
+        c.ensure_group(id).unwrap();
+    }
+    c.ensure_device(ieee(1)).unwrap();
+    c.ensure_device(ieee(2)).unwrap();
+    assert_eq!(c.group_name(1), "living");
+    assert!(c.settings.groups.contains_key("3"));
+    assert_eq!(c.group_name(3), "3");
+    assert!(!c.settings.groups.contains_key("901"));
+    assert_eq!(c.friendly_name(ieee(1)), "lamp");
+    assert!(c.settings.devices.contains_key("0x00124b0000000002"));
+    c.write_now().unwrap();
+    let saved = Config::load(&c.path).unwrap();
+    assert!(saved.settings.groups.contains_key("3"));
+    assert_eq!(saved.friendly_name(ieee(2)), "0x00124b0000000002");
+}
+
 /// zigbee2mqtt `settings.apply`: the first ajv error, `${instancePath} ${message}` (the path
 /// `/`-separated); serde's messages for other errors follow the path after a colon.
 #[test]

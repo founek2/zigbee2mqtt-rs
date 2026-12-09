@@ -376,6 +376,17 @@ impl Config {
             .and_then(|(gid, _)| gid.parse().ok())
     }
 
+    /// zigbee2mqtt `group.ensureInSettings`: a group of the database missing from the settings is
+    /// added under its ID as name.
+    pub fn ensure_group(&mut self, id: u16) -> Result<()> {
+        if id == crate::types::DEFAULT_BIND_GROUP_ID
+            || self.settings.groups.contains_key(&id.to_string())
+        {
+            return Ok(());
+        }
+        self.add_group(&id.to_string(), Some(id)).map(|_| ())
+    }
+
     /// zigbee2mqtt `settings.addGroup`: the lowest free ID unless one is given.
     pub fn add_group(&mut self, name: &str, id: Option<u16>) -> Result<u16> {
         validate_friendly_name(name)?;

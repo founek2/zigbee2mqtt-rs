@@ -71,8 +71,8 @@ pub use vibration::{tz_vibration_sensitivity, vibration_analog};
 
 use crate::devices::converters::{VoltageToPercentage, fz, num};
 use crate::devices::{
-    CustomCluster, Extend, Fields, FromZigbee, MessageType, Meta, Payload, REPORT, RespondImpl,
-    Responder, ZclAction, ZclMessage, number_json,
+    CustomAttribute, CustomCluster, Extend, Fields, FromZigbee, MessageType, Meta, Payload, REPORT,
+    RespondImpl, Responder, ZclAction, ZclMessage, number_json,
 };
 use helpers::lumi;
 
@@ -83,25 +83,23 @@ pub const MANUFACTURER_CODE: u16 = 0x115f;
 /// (herdsman's cluster manufacturer code applies to all of them).
 pub fn manu_specific_cluster() -> Extend {
     use crate::protocol::zcl::dt;
+    let a = CustomAttribute::new;
     Extend {
-        custom_clusters: vec![
-            CustomCluster::new(
-                0xfcc0,
-                "manuSpecificLumi",
-                &[
-                    (0x0009, "mode", dt::UINT8),
-                    (0x0112, "illuminance", dt::UINT32),
-                    (0x0114, "displayUnit", dt::UINT8),
-                    (0x0118, "movement", dt::UINT8),
-                    (0x0129, "airQuality", dt::UINT8),
-                    (0x0400, "curtainReverse", dt::BOOL),
-                    (0x0401, "curtainHandOpen", dt::BOOL),
-                    (0x0402, "curtainCalibrated", dt::BOOL),
-                ],
-                None,
-            )
-            .manufacturer(MANUFACTURER_CODE),
-        ],
+        custom_clusters: vec![CustomCluster {
+            id: 0xfcc0,
+            name: "manuSpecificLumi".into(),
+            attributes: vec![
+                a(0x0009, "mode", dt::UINT8).writable(Some(0xff)),
+                a(0x0112, "illuminance", dt::UINT32).writable(Some(0xffff_ffff)),
+                a(0x0114, "displayUnit", dt::UINT8).writable(Some(0xff)),
+                a(0x0118, "movement", dt::UINT8),
+                a(0x0129, "airQuality", dt::UINT8).writable(Some(0xff)),
+                a(0x0400, "curtainReverse", dt::BOOL).writable(None),
+                a(0x0401, "curtainHandOpen", dt::BOOL).writable(None),
+                a(0x0402, "curtainCalibrated", dt::BOOL).writable(None),
+            ],
+            manufacturer_code: Some(MANUFACTURER_CODE),
+        }],
         ..Default::default()
     }
 }

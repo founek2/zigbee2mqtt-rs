@@ -1,0 +1,174 @@
+{
+  "commit": "zigbee2mqtt-rs 0.8.2",
+  "config": {
+    "advanced": {
+      "cache_state": true,
+      "cache_state_persistent": true,
+      "cache_state_send_on_startup": true,
+      "channel": 11,
+      "elapsed": false,
+      "enable_external_js": true,
+      "ext_pan_id": [
+        221,
+        221,
+        221,
+        221,
+        221,
+        221,
+        221,
+        221
+      ],
+      "last_seen": "disable",
+      "log_console_json": false,
+      "log_debug_namespace_ignore": "",
+      "log_debug_to_mqtt_frontend": false,
+      "log_directories_to_keep": 10,
+      "log_directory": "<data>/log/%TIMESTAMP%",
+      "log_file": "log.log",
+      "log_level": "info",
+      "log_namespaced_levels": {},
+      "log_output": [
+        "console",
+        "file"
+      ],
+      "log_rotation": true,
+      "log_symlink_current": false,
+      "log_syslog": {},
+      "output": "json",
+      "pan_id": 6754,
+      "timestamp_format": "YYYY-MM-DD HH:mm:ss"
+    },
+    "availability": {
+      "active": {
+        "backoff": true,
+        "max_jitter": 30000,
+        "pause_on_backoff_gt": 0,
+        "timeout": 10
+      },
+      "enabled": false,
+      "passive": {
+        "timeout": 1500
+      }
+    },
+    "blocklist": [],
+    "device_options": {},
+    "devices": {
+      "0x00124b0029aabbcc": {
+        "friendly_name": "Bedroom sensor",
+        "icon": "device_icons/$model.png"
+      },
+      "0x00124b00aabbccdd": {
+        "friendly_name": "Mystery"
+      },
+      "0x00158d0000000102": {
+        "disabled": true,
+        "friendly_name": "Hall switch"
+      },
+      "0x00158d0001234567": {
+        "description": "Under the counter",
+        "friendly_name": "Kitchen plug"
+      },
+      "0x00158d000fedcba9": {
+        "friendly_name": "0x00158d000fedcba9"
+      }
+    },
+    "frontend": {
+      "base_url": "/",
+      "enabled": true,
+      "package": "zigbee2mqtt-windfront",
+      "port": 8080
+    },
+    "groups": {
+      "1": {
+        "description": "Every plug",
+        "friendly_name": "Plugs"
+      },
+      "2": {
+        "friendly_name": "Empty"
+      }
+    },
+    "health": {
+      "interval": 10,
+      "reset_on_check": false
+    },
+    "homeassistant": false,
+    "map_options": {
+      "graphviz": {
+        "colors": {
+          "fill": {
+            "coordinator": "#e04e5d",
+            "enddevice": "#fff8ce",
+            "router": "#4ea3e0"
+          },
+          "font": {
+            "coordinator": "#ffffff",
+            "enddevice": "#000000",
+            "router": "#ffffff"
+          },
+          "line": {
+            "active": "#009900",
+            "inactive": "#994444"
+          }
+        }
+      }
+    },
+    "mqtt": {
+      "base_topic": "zigbee2mqtt",
+      "force_disable_retain": false,
+      "include_device_information": false,
+      "keepalive": 60,
+      "maximum_packet_size": 1048576,
+      "reject_unauthorized": true,
+      "server": "mqtt://localhost:1883",
+      "user": "z2m",
+      "version": 4
+    },
+    "ota": {
+      "default_maximum_data_size": 50,
+      "disable_automatic_update_check": false,
+      "image_block_request_timeout": 150000,
+      "image_block_response_delay": 250,
+      "update_check_interval": 1440
+    },
+    "passlist": [],
+    "serial": {
+      "adapter": "zstack",
+      "disable_led": false,
+      "port": "/dev/ttyACM0"
+    },
+    "version": 4
+  },
+  "config_schema": {},
+  "coordinator": {
+    "ieee_address": "0x00124b0011223344",
+    "meta": {
+      "revision": "test"
+    },
+    "type": "zStack3x0"
+  },
+  "log_level": "info",
+  "mqtt": {
+    "server": "mqtt://localhost:1883",
+    "version": 4
+  },
+  "network": {
+    "channel": 11,
+    "extended_pan_id": "0xdddddddddddddddd",
+    "pan_id": 6754
+  },
+  "os": {
+    "cpus": "AMD Ryzen 9 5950X 16-Core Processor (x12)",
+    "memory_mb": 29355,
+    "node_version": "rustc 1.96.0",
+    "version": "linux"
+  },
+  "permit_join": false,
+  "restart_required": false,
+  "version": "2.14.3",
+  "zigbee_herdsman": {
+    "version": "rust"
+  },
+  "zigbee_herdsman_converters": {
+    "version": "rhai"
+  }
+}

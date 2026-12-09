@@ -14,6 +14,7 @@ use tokio::sync::{broadcast, mpsc};
 
 use crate::bus::{Body, Bus, Inbound, Scope};
 use crate::config::FrontendSettings;
+use crate::js::stable_stringify;
 use crate::tasks::Tasks;
 use crate::z2m::Bridge;
 
@@ -117,7 +118,7 @@ async fn ws_session(socket: WebSocket, state: WsState) {
         tokio::select! {
             () = state.stop.cancelled() => {
                 let offline = json!({"topic": "bridge/state", "payload": {"state": "offline"}});
-                let _ = sink.send(Message::Text(offline.to_string().into())).await;
+                let _ = sink.send(Message::Text(stable_stringify(&offline).into())).await;
                 let _ = sink.send(Message::Close(None)).await;
                 break;
             }
@@ -166,21 +167,22 @@ fn initial_frames(state: &WsState) -> Vec<String> {
         .collect();
     frames.extend(
         (state.bridge.all_states().into_iter())
-            .map(|(topic, payload)| json!({"topic": topic, "payload": payload}).to_string()),
+            .map(|(topic, payload)| stable_stringify(&json!({"topic": topic, "payload": payload}))),
     );
     frames
 }
 
-/// A published message as zigbee2mqtt's frontend sends it, `{"topic":..,"payload":..}`: a JSON
-/// payload as it is (`parseJSON(payload, payload)`), anything else as a string. The payload is
-/// embedded without parsing it again.
+/// A published message as zigbee2mqtt's frontend sends it, `stringify({topic, payload})` (so
+/// `{"payload":..,"topic":..}`): a JSON payload with its keys sorted (`parseJSON(payload,
+/// payload)`), anything else as a string. A payload published sorted is embedded without
+/// parsing it again.
 pub(crate) fn frame(topic: &str, payload: &Body) -> String {
     let topic = Json::from(topic);
     if payload.is_json() {
-        format!(r#"{{"topic":{topic},"payload":{}}}"#, payload.as_str())
+        format!(r#"{{"payload":{},"topic":{topic}}}"#, payload.sorted())
     } else {
         let text = Json::from(payload.as_str());
-        format!(r#"{{"topic":{topic},"payload":{text}}}"#)
+        format!(r#"{{"payload":{text},"topic":{topic}}}"#)
     }
 }
 
@@ -189,10 +191,10 @@ pub(crate) mod tests {
     use super::*;
     use crate::transport::parse_payload;
 
-    /// The frames zigbee2mqtt-rs sent before payloads were embedded: parsed and serialised
-    /// again.
+    /// zigbee2mqtt's frontend message: `stringify({topic, payload: parseJSON(payload,
+    /// payload)})`.
     pub(crate) fn reference_frame(topic: &str, payload: &str) -> String {
-        json!({"topic": topic, "payload": parse_payload(payload)}).to_string()
+        stable_stringify(&json!({"topic": topic, "payload": parse_payload(payload)}))
     }
 
     #[test]
@@ -216,12 +218,14 @@ pub(crate) mod tests {
             "not {json",
         ];
         for payload in payloads {
-            let body = Body::new(payload.to_string());
-            assert_eq!(
-                frame("dev/a\"b", &body),
-                reference_frame("dev/a\"b", payload),
-                "{payload}"
-            );
+            // published sorted or as it is (`JSON.stringify` topics): the frontend sorts both
+            for body in [Body::new(payload.into()), Body::verbatim(payload.into())] {
+                assert_eq!(
+                    frame("dev/a\"b", &body),
+                    reference_frame("dev/a\"b", payload),
+                    "{payload}"
+                );
+            }
         }
     }
 }

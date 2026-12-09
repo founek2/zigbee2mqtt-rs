@@ -9,8 +9,8 @@ device(#{
     ota: true,
     extend: [
         custom_cluster("customSonoffSnzb02p", 0xfc11, #{
-            temperatureCalibration: #{ id: 0x2003, type: "int16" },
-            humidityCalibration: #{ id: 0x2004, type: "int16" },
+            temperatureCalibration: #{ id: 0x2003, type: "int16", write: true, min: -32768 },
+            humidityCalibration: #{ id: 0x2004, type: "int16", write: true, min: -32768 },
         }),
         battery(#{ percentage: true }),
         temperature(),

@@ -353,10 +353,11 @@ async fn availability_like_zigbee2mqtt() {
     .await;
     assert_eq!(got["door/availability"], json!({"state": "online"}));
     assert_eq!(got["plug/availability"], json!({"state": "offline"}));
-    // `availability: true` is reported with zigbee2mqtt's defaults
+    // `availability: true` is reported with zigbee2mqtt's defaults (numbers formatted as
+    // JavaScript does)
     assert_eq!(
         got["bridge/info"]["config"]["availability"],
-        json!({"enabled": true, "active": {"timeout": 10.0, "max_jitter": 30000.0, "backoff": true, "pause_on_backoff_gt": 0.0}, "passive": {"timeout": 1500.0}})
+        json!({"enabled": true, "active": {"timeout": 10, "max_jitter": 30000, "backoff": true, "pause_on_backoff_gt": 0}, "passive": {"timeout": 1500}})
     );
 
     // rename: the retained availability moves to the new name

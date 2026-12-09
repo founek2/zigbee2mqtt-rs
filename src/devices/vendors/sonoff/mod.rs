@@ -44,12 +44,7 @@ pub const MANUFACTURER_CODE: u16 = 0x1286;
 
 /// `sonoffExtend.addCustomClusterEwelink()`
 pub fn ewelink_cluster() -> Extend {
-    let a = |id: u16, name: &str, data_type: u8| CustomAttribute {
-        id,
-        name: name.into(),
-        data_type,
-        manufacturer_code: None,
-    };
+    let a = CustomAttribute::new;
     let mut attributes = vec![
         a(0x0001, "networkLed", dt::BOOL),
         a(0x0002, "backLight", dt::BOOL),

@@ -108,6 +108,24 @@ impl App {
         {
             zigbee.add_group(id);
         }
+        // zigbee2mqtt `ensureInSettings`: a device or group of the database missing from
+        // configuration.yaml is added to it when first resolved, which happens to all of them
+        // at startup
+        let (devices, groups): (Vec<Ieee>, Vec<u16>) = zigbee.read(|v| {
+            let devices = v.db.devices().filter(|d| !d.is_coordinator());
+            let groups = v.db.groups().iter().map(|g| g.group_id);
+            (devices.map(|d| d.ieee_addr).collect(), groups.collect())
+        });
+        for ieee in devices {
+            if let Err(e) = config.ensure_device(ieee) {
+                tracing::error!("Failed to add {ieee} to configuration.yaml: {e}");
+            }
+        }
+        for id in groups {
+            if let Err(e) = config.ensure_group(id) {
+                tracing::error!("Failed to add group {id} to configuration.yaml: {e}");
+            }
+        }
         let states = StateCache::load(
             &data_dir.join("state.json"),
             zigbee.registry().shared_store(),

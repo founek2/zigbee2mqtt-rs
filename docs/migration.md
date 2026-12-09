@@ -842,7 +842,7 @@ state.
 
 ### Step 8: typed API
 
-**Status: 8.1 done** (branch `feature/modularity`). Decided: the snapshot tests come before
+**Status: 8.1 and 8.4 done** (branch `feature/modularity`). Decided: the snapshot tests come before
 the snapshot types (order 8.1, 8.4, 8.2, 8.3), so the switch to structs is checked against
 zigbee2mqtt byte for byte; "done when" covers the bridge API (requests, snapshots, events,
 health, networkmap), not Home Assistant discovery, whose configs are open (user overrides are
@@ -862,6 +862,35 @@ the sub-steps below:
   * OTA stays a prefix route (`device/ota_update/`): zigbee2mqtt's OTA extension matches its
     topics with a pattern of its own, not the bridge's table.
   * Responses are still `Json` (`type Response = Json`) until 8.3.
+* **8.4:**
+  * `z2m/bridge/snapshot_tests.rs` compares `bridge/info`, `bridge/devices`, `bridge/groups`
+    and `bridge/definitions`, as published, byte for byte with fixtures made by zigbee2mqtt's
+    own bridge extension, with real herdsman models and herdsman-converters definitions, on the
+    same `configuration.yaml` and `database.db` (the `bridge-snapshots` skill). Deliberate
+    differences are listed in the test with their reasons, and an entry that no longer differs
+    fails.
+  * Finding: zigbee2mqtt serializes almost every publish, and every frontend WebSocket message,
+    with its `stringify` (keys sorted recursively, JavaScript numbers); only `bridge/state`,
+    `bridge/health` and availability use `JSON.stringify`. So the bus sorts: `Body::new`
+    re-serializes JSON through `js::stable_stringify` (now `js/stringify.rs`, checked against
+    zigbee2mqtt's output), `Bus::publish_verbatim` covers the exceptions, and WebSocket frames
+    are `{"payload":..,"topic":..}`. Home Assistant discovery is serialized the same way. Its
+    harness uses zigbee2mqtt's real `stringify`, and its fixture test compares bytes. **8.2
+    therefore doesn't need field order**: any `Serialize` struct comes out sorted.
+  * Fixed on the way:
+    * zigbee2mqtt's `ensureInSettings`: a database device or group missing from
+      `configuration.yaml` is added at startup (`Config::ensure_group`), group 901 excepted
+      (`types::DEFAULT_BIND_GROUP_ID`);
+    * binds to a group or endpoint missing from the database are left out, as herdsman drops
+      them;
+    * unknown attributes of a reporting are named `attr<id>`;
+    * a disabled device gets no custom clusters (herdsman-converters' `start` event skips it);
+    * definitions carry `version: "0.0.0"` and the `icon` option, with `$zigbeeModel` /
+      `$model` filled in;
+    * custom clusters carry their `manufacturerCode` and their attributes' `write` / `min` /
+      `max`. The device scripts still lack the attributes' metadata:
+      [notes/custom-attribute-metadata.md](notes/custom-attribute-metadata.md).
+  * The rendering moved from `z2m/bridge/mod.rs` to `z2m/bridge/snapshots.rs`.
 
 **Base:** zigbee2mqtt ships `dist/types/api.d.ts` (`Zigbee2MQTTAPI`), with the request and
 response payload per topic. [api.md](api.md) lists 54 requests.
@@ -871,7 +900,7 @@ response payload per topic. [api.md](api.md) lists 54 requests.
 * **8.1 Router tables:** `BRIDGE_REQUESTS`, `DEVICE_REQUESTS` and `GROUP_REQUESTS` replace the
   string matches. `handler(fn)` adapts `async fn(&Api, Req) -> Result<Resp, ApiError>` and does
   the parsing (`payload::parse`), the envelope and the transaction.
-* **8.2 Snapshot DTOs**, `#[derive(Serialize)]` with field order as in z2m:
+* **8.2 Snapshot DTOs**, `#[derive(Serialize)]` (field order doesn't matter, see 8.4):
   * `bridge/devices` (device, definition, endpoints; exposes stay as `devices` renders them);
   * `bridge/groups`, `bridge/info`, `bridge/definitions`, `bridge/state`;
   * `bridge/event` variants and the availability payload.

@@ -31,9 +31,10 @@ fixed set of devices and groups:
 * an empty group;
 * a group mixing a light and a cover.
 
-It then compares every `homeassistant/` message, key order included, with
-`src/z2m/homeassistant/fixtures/groups_zigbee2mqtt.json`. That fixture is zigbee2mqtt's
-output for the same input.
+It then compares every `homeassistant/` message, byte for byte as published, with zigbee2mqtt's
+`stringify` (keys sorted) of its entry in
+`src/z2m/homeassistant/fixtures/groups_zigbee2mqtt.json`. That fixture is zigbee2mqtt's output for
+the same input. The scripts serialize with zigbee2mqtt's own `dist/util/stringify.js`.
 
 Regenerate the fixture whenever the input changes legitimately, i.e. the test's devices or groups,
 or the definitions or exposes of those devices:
@@ -79,7 +80,8 @@ Run the comparison again with other settings, passing them to both sides:
 
 For example `homeassistant: {legacy_action_sensor: true, experimental_event_entities: true}`.
 
-`compare.py` compares parsed JSON. It doesn't see key order; the group fixture test does.
+`compare.py` compares parsed JSON. It doesn't see key order or number formatting; the group
+fixture test does.
 
 ## When a harness lags behind
 

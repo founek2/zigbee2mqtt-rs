@@ -1,0 +1,44 @@
+# Requests zigbee2mqtt doesn't know get an error response
+
+Status: **open**, found on 2026-12-09 while moving the request dispatch to router tables
+(migration step 8.1). Not changed by that step, so it kept the old behaviour.
+
+## Problem
+
+A `bridge/request/<name>` that is in none of the request tables (`BRIDGE_REQUESTS`,
+`DEVICE_REQUESTS`, `GROUP_REQUESTS`) and isn't an OTA update is answered on
+`bridge/response/<name>` with `{"data": {}, "status": "error", "error": "Request '<name>' is
+not supported by zigbee2mqtt-rs yet"}`: `unsupported` in
+[src/z2m/requests/mod.rs](../../src/z2m/requests/mod.rs), `ApiError::UnsupportedRequest` in
+[src/z2m/error.rs](../../src/z2m/error.rs).
+
+zigbee2mqtt 2.14.3 (`dist/extension/bridge.js`, `onMQTTMessage`) answers only names in its
+`requestLookup`:
+
+```js
+const key = match[1].toLowerCase();
+if (key in this.requestLookup) {
+    ...
+}
+```
+
+Any other name gets no response and no log line from the bridge extension. Other extensions
+(bind, groups, networkmap, OTA, frontend) subscribe to their own names.
+
+## Two cases to tell apart
+
+* **Names zigbee2mqtt doesn't know at all** (`device/nope`): zigbee2mqtt sends nothing. Our
+  error response is a difference.
+* **Names zigbee2mqtt handles that zigbee2mqtt-rs doesn't** (`touchlink/*`,
+  `extension/save`, `converter/save`, ..): zigbee2mqtt answers. Our error tells the frontend
+  why nothing happens, which is likely worth keeping.
+
+## To do
+
+1. List zigbee2mqtt 2.14.3's request names across its extensions (`requestLookup` of
+   `bridge.js`, and the topics of `bind.js`, `groups.js`, `networkMap.js`, `otaUpdate.js`,
+   `frontend.js`, `externalExtensions.js`, `externalConverters.js`).
+2. Decide with the user: no response for names outside that list (zigbee2mqtt's behaviour),
+   and the "not supported by zigbee2mqtt-rs yet" error only for names in it.
+3. Pin it in `requests_are_routed_by_name` (`src/z2m/requests/mod.rs`) and, for the
+   response, in `tests/websocket_api.rs`.

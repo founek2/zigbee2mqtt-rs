@@ -482,7 +482,8 @@ impl Discovery {
                 override_payload(&mut p, o, false);
             }
         }
-        Json::Object(p).to_string()
+        // as zigbee2mqtt publishes and compares it (`stringify`)
+        js::stable_stringify(&Json::Object(p))
     }
 }
 

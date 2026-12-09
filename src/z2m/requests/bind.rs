@@ -10,7 +10,7 @@ use super::Result;
 use super::payload::{Loose, lenient};
 use super::router::Request;
 use crate::database::DeviceRecord;
-use crate::types::{DeviceType, Ieee};
+use crate::types::{DEFAULT_BIND_GROUP_ID, DeviceType, Ieee};
 use crate::z2m::Bridge;
 use crate::z2m::error::ApiError;
 
@@ -31,7 +31,6 @@ const CLUSTER_CANDIDATES: &[&str] = &[
 
 /// zigbee2mqtt's default bind group (a group number, not a configured group).
 const DEFAULT_BIND_GROUP: &str = "default_bind_group";
-const DEFAULT_BIND_GROUP_ID: u16 = 901;
 
 /// What a cluster is bound to.
 enum Target {

@@ -55,14 +55,51 @@ impl Published {
 pub struct Body {
     text: Arc<str>,
     json: bool,
+    /// a JSON object or array whose keys are in the order it was built in ([`Body::verbatim`])
+    unsorted: bool,
 }
 
 impl Body {
+    /// A payload as zigbee2mqtt publishes almost all of them (its `stringify`): a JSON object or
+    /// array is written again with its keys sorted ([`crate::js::stable_stringify`]); any other
+    /// payload (`ON`, `21.5`, `"text"`) is kept as it is.
     pub fn new(text: String) -> Self {
+        match Self::document(&text) {
+            Some(doc) => Self {
+                text: crate::js::stable_stringify(&doc).into(),
+                json: true,
+                unsorted: false,
+            },
+            None => Self::verbatim(text),
+        }
+    }
+
+    /// A payload kept as it is, keys in the order they were written: what zigbee2mqtt publishes
+    /// with `JSON.stringify` (`bridge/state`, `bridge/health`, `<name>/availability`).
+    pub fn verbatim(text: String) -> Self {
         let json = serde_json::from_str::<serde::de::IgnoredAny>(&text).is_ok();
+        let unsorted = json && Self::document(&text).is_some();
         Self {
             text: text.into(),
             json,
+            unsorted,
+        }
+    }
+
+    /// The payload parsed, when it is a JSON object or array.
+    fn document(text: &str) -> Option<Json> {
+        if !text.starts_with(['{', '[']) {
+            return None;
+        }
+        serde_json::from_str(text).ok()
+    }
+
+    /// The payload as zigbee2mqtt's `stringify` writes it (its frontend writes every message
+    /// with it): keys sorted.
+    pub fn sorted(&self) -> std::borrow::Cow<'_, str> {
+        match self.unsorted.then(|| Self::document(&self.text)).flatten() {
+            Some(doc) => crate::js::stable_stringify(&doc).into(),
+            None => (*self.text).into(),
         }
     }
 
@@ -213,28 +250,62 @@ impl Bus {
 
     /// Like [`Self::publish`] with an MQTT QoS (zigbee2mqtt uses QoS 1 for availability).
     pub fn publish_qos(&self, topic: &str, payload: String, retain: bool, qos: u8) {
-        self.send(topic, payload, retain, qos, None, Scope::All);
+        self.send(topic, Body::new(payload), retain, qos, None, Scope::All);
+    }
+
+    /// Like [`Self::publish_qos`], the payload kept as it is ([`Body::verbatim`]): the topics
+    /// zigbee2mqtt publishes with `JSON.stringify`.
+    pub fn publish_verbatim(&self, topic: &str, payload: String, retain: bool, qos: u8) {
+        self.send(
+            topic,
+            Body::verbatim(payload),
+            retain,
+            qos,
+            None,
+            Scope::All,
+        );
     }
 
     /// A device / group state, published as its settings say (QoS, MQTT 5 expiry).
     pub fn publish_state(&self, topic: &str, payload: String, d: Delivery) {
-        self.send(topic, payload, d.retain, d.qos, d.expiry, Scope::All);
+        self.send(
+            topic,
+            Body::new(payload),
+            d.retain,
+            d.qos,
+            d.expiry,
+            Scope::All,
+        );
     }
 
     /// Like [`Self::publish_state`] under `base_topic` to MQTT only (not to the frontend)
     /// (zigbee2mqtt's `output: attribute` topics).
     pub fn publish_mqtt(&self, topic: &str, payload: String, d: Delivery) {
-        self.send(topic, payload, d.retain, d.qos, d.expiry, Scope::Mqtt);
+        self.send(
+            topic,
+            Body::new(payload),
+            d.retain,
+            d.qos,
+            d.expiry,
+            Scope::Mqtt,
+        );
     }
 
     /// Publishes to the frontend only, never cached.
     pub fn publish_frontend(&self, topic: &str, payload: String) {
-        self.send(topic, payload, false, 0, None, Scope::Frontend);
+        self.send(topic, Body::new(payload), false, 0, None, Scope::Frontend);
     }
 
     /// Publishes to `topic` as is (not under `base_topic`): MQTT only.
     pub fn publish_external(&self, topic: &str, payload: String, retain: bool, qos: u8) {
-        self.send(topic, payload, retain, qos, None, Scope::External);
+        self.send(
+            topic,
+            Body::new(payload),
+            retain,
+            qos,
+            None,
+            Scope::External,
+        );
     }
 
     /// Sends a message to the transports; retained messages are cached for MQTT reconnects (an
@@ -242,7 +313,7 @@ impl Bus {
     fn send(
         &self,
         topic: &str,
-        payload: String,
+        payload: Body,
         retain: bool,
         qos: u8,
         expiry: Option<u32>,
@@ -250,7 +321,7 @@ impl Bus {
     ) {
         let p = Arc::new(Published {
             topic: topic.to_string(),
-            payload: Body::new(payload),
+            payload,
             retain,
             qos,
             expiry,
@@ -476,8 +547,8 @@ mod tests {
         assert_eq!(
             logged(&mut rx),
             [
-                r#"{"message":"z2m: a","level":"debug"}"#,
-                r#"{"message":"z2m: a","level":"info"}"#
+                r#"{"level":"debug","message":"z2m: a"}"#,
+                r#"{"level":"info","message":"z2m: a"}"#
             ]
         );
         for i in 0..5 {
@@ -585,5 +656,27 @@ mod tests {
         for text in ["", "ON", "online", "{", "1 2"] {
             assert!(!Body::new(text.into()).is_json(), "{text}");
         }
+    }
+
+    /// zigbee2mqtt publishes with `stringify` (keys sorted, numbers as JavaScript writes them),
+    /// except the topics it writes with `JSON.stringify`; scalars are published as they are.
+    #[test]
+    fn json_payloads_are_published_sorted_unless_verbatim() {
+        let sorted =
+            Body::new(r#"{"state":"ON","brightness":254.0,"color":{"y":0.3,"x":0.1}}"#.into());
+        assert_eq!(
+            sorted,
+            r#"{"brightness":254,"color":{"x":0.1,"y":0.3},"state":"ON"}"#
+        );
+        assert_eq!(
+            Body::new("[{\"b\":1,\"a\":2}]".into()),
+            r#"[{"a":2,"b":1}]"#
+        );
+        for scalar in ["21.50", "1e3", r#""ON""#, "ON", ""] {
+            assert_eq!(Body::new(scalar.into()), scalar);
+        }
+        let verbatim = Body::verbatim(r#"{"state":"online","since":1}"#.into());
+        assert_eq!(verbatim, r#"{"state":"online","since":1}"#);
+        assert_eq!(verbatim.sorted(), r#"{"since":1,"state":"online"}"#);
     }
 }

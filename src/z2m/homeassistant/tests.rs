@@ -830,11 +830,8 @@ async fn groups_match_zigbee2mqtt() {
     let mut s = setup_with_bus("groups-z2m", &config, &records, Bus::with_capacity(1 << 12));
     s.spawn();
     wait().await;
-    let ours: Map<String, Json> = s
-        .external()
-        .into_iter()
-        .map(|(t, p)| (t, serde_json::from_str(&p).unwrap()))
-        .collect();
+    // the payloads as published
+    let ours: std::collections::BTreeMap<String, String> = s.external().into_iter().collect();
 
     if let Ok(out) = std::env::var("Z2M_HA_GROUP_DUMP") {
         let devices: Vec<Json> = members
@@ -866,15 +863,12 @@ async fn groups_match_zigbee2mqtt() {
 
     let fixture: Json = serde_json::from_str(GROUPS_FIXTURE).unwrap();
     let expected = fixture["messages"].as_object().unwrap();
-    let topics = |m: &Map<String, Json>| -> Vec<String> {
-        let mut t: Vec<String> = m.keys().cloned().collect();
-        t.sort();
-        t
-    };
-    assert_eq!(topics(&ours), topics(expected));
+    let mut topics: Vec<&String> = expected.keys().collect();
+    topics.sort();
+    assert_eq!(ours.keys().collect::<Vec<_>>(), topics);
     for (topic, payload) in expected {
-        // compared as text: the key order has to match too
-        assert_eq!(ours[topic].to_string(), payload.to_string(), "{topic}");
+        // byte for byte: zigbee2mqtt published `stringify(payload)`
+        assert_eq!(ours[topic], crate::js::stable_stringify(payload), "{topic}");
     }
     let _ = std::fs::remove_dir_all(&s.dir);
 }

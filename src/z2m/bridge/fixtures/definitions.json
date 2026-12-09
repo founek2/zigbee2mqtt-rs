@@ -1,0 +1,95 @@
+{
+  "actions": [
+    "raw",
+    "philips_hue_factory_reset"
+  ],
+  "clusters": "sha256:e2e578f5d2bdaa411ab06eb714e25cb19acdd4db37ad10fcd98f373bd06e8e3a",
+  "custom_clusters": {
+    "0x00124b0029aabbcc": {
+      "customSonoffSnzb02p": {
+        "ID": 64529,
+        "attributes": {
+          "humidityCalibration": {
+            "ID": 8196,
+            "min": -32768,
+            "name": "humidityCalibration",
+            "type": 41,
+            "write": true
+          },
+          "temperatureCalibration": {
+            "ID": 8195,
+            "min": -32768,
+            "name": "temperatureCalibration",
+            "type": 41,
+            "write": true
+          }
+        },
+        "commands": {},
+        "commandsResponse": {},
+        "name": "customSonoffSnzb02p"
+      }
+    },
+    "0x00158d0001234567": {
+      "manuSpecificLumi": {
+        "ID": 64704,
+        "attributes": {
+          "airQuality": {
+            "ID": 297,
+            "max": 255,
+            "name": "airQuality",
+            "type": 32,
+            "write": true
+          },
+          "curtainCalibrated": {
+            "ID": 1026,
+            "name": "curtainCalibrated",
+            "type": 16,
+            "write": true
+          },
+          "curtainHandOpen": {
+            "ID": 1025,
+            "name": "curtainHandOpen",
+            "type": 16,
+            "write": true
+          },
+          "curtainReverse": {
+            "ID": 1024,
+            "name": "curtainReverse",
+            "type": 16,
+            "write": true
+          },
+          "displayUnit": {
+            "ID": 276,
+            "max": 255,
+            "name": "displayUnit",
+            "type": 32,
+            "write": true
+          },
+          "illuminance": {
+            "ID": 274,
+            "max": 4294967295,
+            "name": "illuminance",
+            "type": 35,
+            "write": true
+          },
+          "mode": {
+            "ID": 9,
+            "max": 255,
+            "name": "mode",
+            "type": 32,
+            "write": true
+          },
+          "movement": {
+            "ID": 280,
+            "name": "movement",
+            "type": 32
+          }
+        },
+        "commands": {},
+        "commandsResponse": {},
+        "manufacturerCode": 4447,
+        "name": "manuSpecificLumi"
+      }
+    }
+  }
+}

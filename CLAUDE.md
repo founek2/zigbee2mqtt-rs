@@ -66,6 +66,8 @@ copied from the device executor silently ignored timers. **Extend the existing c
 | The adapter's byte stream (serial or `tcp://`) | `adapter/port.rs`: `Port` | |
 | `/proc` readings | `sysinfo.rs` | |
 | JavaScript coercion, number formatting | `js/mod.rs`, `devices/number.rs` | |
+| Serializing a published payload as zigbee2mqtt does (`stringify`: keys sorted, JavaScript numbers) | `bus.rs`: `Bus::publish` sorts JSON through `js::stable_stringify`; `publish_verbatim` for the topics zigbee2mqtt writes with `JSON.stringify` (`bridge/state`, `bridge/health`, availability) | |
+| Rendering `bridge/devices`, `bridge/groups`, `bridge/definitions` | `z2m/bridge/snapshots.rs`, compared with zigbee2mqtt's by `snapshot_tests.rs` (the `bridge-snapshots` skill) | |
 | Node `Buffer` reads / writes with its `RangeError`s (`writeUInt16BE`, ..) | `js/buffer.rs`: `read_int`, `write_int`, `int_bytes` (`number_bytes` for an `f64`), `checked_int`, `read_big_int64`; Rhai `buffer::*` | |
 | Typed reads / writes of converter payloads and JSON objects | `devices/payload.rs`: `Fields` (`get_f64`, `get_str`, `get_bool`, `get_on_off`, ..), `PayloadExt::set` | a `get_*` method on `Fields` |
 | Rhai code shared by a vendor's scripts (`fzLocal` / `tzLocal` used by several definitions) | `devices/<vendor>/base/<name>.rhai`, `import "<name>";` (`script/imports.rs`) | a function in the base module |
@@ -200,6 +202,8 @@ A new `bridge/request/<area>/<name>`:
    stay short (under ~60 lines). A long one usually hides core logic.
 5. Add a test: unit tests next to pure helpers, and an end-to-end case in
    `tests/websocket_api.rs` for new request / response shapes.
+   A change to `bridge/info`, `bridge/devices`, `bridge/groups` or `bridge/definitions` must
+   keep `bridge_snapshots_match_zigbee2mqtt` passing (the `bridge-snapshots` skill).
 
 ## 7. Adapters (`adapter/`)
 

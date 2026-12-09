@@ -122,15 +122,16 @@ impl Bridge {
         renamed_from: Option<&str>,
     ) {
         if let Some(from) = renamed_from {
-            (self.bus).publish_qos(&format!("{from}/availability"), String::new(), true, 1);
+            (self.bus).publish_verbatim(&format!("{from}/availability"), String::new(), true, 1);
         }
         let name = match entity {
             EntityId::Device(ieee) => self.app.friendly_name(ieee),
             EntityId::Group(id) => self.app.group_name(id),
         };
         let state = if online { "online" } else { "offline" };
+        // written with `JSON.stringify` by zigbee2mqtt
         let payload = json!({ "state": state }).to_string();
-        (self.bus).publish_qos(&format!("{name}/availability"), payload, true, 1);
+        (self.bus).publish_verbatim(&format!("{name}/availability"), payload, true, 1);
     }
 
     /// `<group friendly_name>`: the group state, retained if configured.

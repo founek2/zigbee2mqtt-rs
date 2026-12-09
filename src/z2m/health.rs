@@ -161,9 +161,9 @@ impl Bridge {
             let mut tick = tokio::time::interval(Duration::from_secs_f64(minutes * 60.0));
             loop {
                 tick.tick().await;
-                // retained with QoS 1, like zigbee2mqtt
-                this.bus
-                    .publish_qos("bridge/health", this.check_health().to_string(), true, 1);
+                // retained with QoS 1 and written with `JSON.stringify`, like zigbee2mqtt
+                let health = this.check_health().to_string();
+                this.bus.publish_verbatim("bridge/health", health, true, 1);
             }
         });
     }

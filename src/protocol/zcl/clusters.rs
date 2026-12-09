@@ -108,12 +108,37 @@ pub static CLUSTERS: LazyLock<Vec<Cluster>> = LazyLock::new(|| {
 });
 
 /// An attribute added by herdsman-converters `deviceAddCustomCluster`.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct CustomAttribute {
     pub id: u16,
     pub name: String,
     pub data_type: u8,
     pub manufacturer_code: Option<u16>,
+    /// herdsman's `write`: the attribute may be written (shown in `bridge/definitions`)
+    pub write: bool,
+    /// herdsman's `min` / `max` of the value (shown in `bridge/definitions`)
+    pub min: Option<i64>,
+    pub max: Option<i64>,
+}
+
+impl CustomAttribute {
+    /// A read only attribute without a manufacturer code or bounds.
+    pub fn new(id: u16, name: &str, data_type: u8) -> Self {
+        Self {
+            id,
+            name: name.into(),
+            data_type,
+            ..Self::default()
+        }
+    }
+
+    /// herdsman's `write: true`, with its `max` when given.
+    #[must_use]
+    pub fn writable(mut self, max: Option<i64>) -> Self {
+        self.write = true;
+        self.max = max;
+        self
+    }
 }
 
 /// herdsman-converters `deviceAddCustomCluster`: a manufacturer cluster, or extra attributes of a
@@ -142,10 +167,8 @@ impl CustomCluster {
             attributes: attributes
                 .iter()
                 .map(|(id, name, data_type)| CustomAttribute {
-                    id: *id,
-                    name: (*name).into(),
-                    data_type: *data_type,
                     manufacturer_code,
+                    ..CustomAttribute::new(*id, name, *data_type)
                 })
                 .collect(),
             manufacturer_code: None,
@@ -209,6 +232,18 @@ impl<'a> Clusters<'a> {
         attr: u16,
         manufacturer_code: Option<u16>,
     ) -> String {
+        self.find_attribute_name(cluster, attr, manufacturer_code)
+            .unwrap_or_else(|| attr.to_string())
+    }
+
+    /// The name of a known attribute (herdsman `getClusterAttribute` with the device's custom
+    /// clusters); `None` for an attribute neither knows.
+    pub fn find_attribute_name(
+        &self,
+        cluster: u16,
+        attr: u16,
+        manufacturer_code: Option<u16>,
+    ) -> Option<String> {
         let custom: Vec<&CustomAttribute> = self
             .custom_by_id(cluster)
             .flat_map(|c| &c.attributes)
@@ -218,10 +253,8 @@ impl<'a> Clusters<'a> {
             .iter()
             .find(|a| a.manufacturer_code == manufacturer_code)
             .or_else(|| custom.iter().find(|a| a.manufacturer_code.is_none()))
-            .map_or_else(
-                || attribute_name_for(cluster, attr, manufacturer_code),
-                |a| a.name.clone(),
-            )
+            .map(|a| a.name.clone())
+            .or_else(|| find_attribute_name_for(cluster, attr, manufacturer_code))
     }
 
     /// `(id, data type, manufacturer code)` of an attribute given by name or number.
@@ -286,6 +319,15 @@ pub fn attribute_name(cluster: u16, attr: u16) -> String {
 /// herdsman `getClusterAttribute` by ID: the attribute of the frame's manufacturer, else the
 /// standard one (manufacturer specific attributes need their manufacturer code).
 pub fn attribute_name_for(cluster: u16, attr: u16, manufacturer_code: Option<u16>) -> String {
+    find_attribute_name_for(cluster, attr, manufacturer_code).unwrap_or_else(|| attr.to_string())
+}
+
+/// [`attribute_name_for`] of a known attribute; `None` for one the table doesn't have.
+fn find_attribute_name_for(
+    cluster: u16,
+    attr: u16,
+    manufacturer_code: Option<u16>,
+) -> Option<String> {
     let candidates = || {
         cluster_by_id(cluster)
             .into_iter()
@@ -294,7 +336,7 @@ pub fn attribute_name_for(cluster: u16, attr: u16, manufacturer_code: Option<u16
     candidates()
         .find(|a| manufacturer_code.is_some() && a.manufacturer_code == manufacturer_code)
         .or_else(|| candidates().find(|a| a.manufacturer_code.is_none()))
-        .map_or_else(|| attr.to_string(), |a| a.name.clone())
+        .map(|a| a.name.clone())
 }
 
 /// Resolve an attribute given either by name or as a number, with its data type if known.

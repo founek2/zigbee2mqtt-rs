@@ -249,6 +249,10 @@ impl From<OpenClose> for serde_json::Value {
     }
 }
 
+/// zigbee2mqtt `DEFAULT_BIND_GROUP_ID`: the group number of `default_bind_group`, never a
+/// configured group.
+pub const DEFAULT_BIND_GROUP_ID: u16 = 901;
+
 #[cfg(test)]
 mod tests {
     use super::*;
