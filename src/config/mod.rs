@@ -26,12 +26,12 @@ use env::Applied;
 pub use env::EnvVars;
 pub(crate) use env::{EnvField, EnvOverrides};
 pub use map_options::{GraphvizColors, MapOptions};
-pub use network::{NetworkSettings, read_ref_files};
+pub use network::read_ref_files;
 use network::{RefFiles, settings_of};
 pub(crate) use restart::RequiresRestart;
 pub use settings::{
     Delivery, DeviceSettings, FrontendSettings, GroupSettings, HomeAssistantSettings, MqttSettings,
-    SerialSettings, Settings,
+    Settings,
 };
 pub use values::{LastSeen, LogLevel, Output};
 

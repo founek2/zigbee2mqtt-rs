@@ -28,7 +28,6 @@ use tokio::sync::mpsc;
 
 pub use backup::{CoordinatorBackup, StackBackup, backup_path};
 
-use crate::config::{NetworkSettings, SerialSettings};
 use crate::types::Ieee;
 
 pub const HA_PROFILE: u16 = 0x0104;
@@ -187,6 +186,26 @@ impl AdapterKind {
     }
 }
 
+/// Network parameters (zigbee2mqtt's `advanced.pan_id`, `ext_pan_id`, `network_key` and
+/// `channel`), with generated values already filled in.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NetworkConfig {
+    pub pan_id: u16,
+    pub ext_pan_id: [u8; 8],
+    pub network_key: [u8; 16],
+    pub channel: u8,
+}
+
+/// The coordinator's port and family (zigbee2mqtt's `serial`), defaults applied.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SerialConfig {
+    /// a serial device or `tcp://host:port`
+    pub port: String,
+    pub adapter: AdapterKind,
+    pub baudrate: u32,
+    pub rtscts: bool,
+}
+
 /// Coordinator options from `advanced` (zigbee2mqtt passes them to herdsman's `adapter`).
 #[derive(Debug, Clone, Copy, Default)]
 pub struct AdapterOptions {
@@ -200,8 +219,8 @@ pub struct AdapterOptions {
 /// Opens the serial port and brings the network up with the adapter `serial.adapter` names,
 /// then applies `options`.
 pub async fn start(
-    serial: &SerialSettings,
-    network: NetworkSettings,
+    serial: &SerialConfig,
+    network: NetworkConfig,
     options: AdapterOptions,
     backup_path: &Path,
 ) -> Result<(Box<dyn Adapter>, mpsc::Receiver<AdapterEvent>)> {
@@ -218,16 +237,12 @@ pub async fn start(
 }
 
 async fn start_family(
-    serial: &SerialSettings,
-    network: NetworkSettings,
+    serial: &SerialConfig,
+    network: NetworkConfig,
     backup_path: &Path,
 ) -> Result<(Box<dyn Adapter>, mpsc::Receiver<AdapterEvent>)> {
-    let Some(port) = serial.port.as_deref() else {
-        bail!("serial.port is not set in configuration.yaml");
-    };
-    let baudrate = serial.baudrate.unwrap_or(115_200);
-    let rtscts = serial.rtscts.unwrap_or(false);
-    match AdapterKind::from_setting(serial.adapter.as_deref())? {
+    let (port, baudrate, rtscts) = (serial.port.as_str(), serial.baudrate, serial.rtscts);
+    match serial.adapter {
         AdapterKind::Ember => {
             let (adapter, events) =
                 ezsp::EzspAdapter::start(port, baudrate, rtscts, network, backup_path).await?;

@@ -24,7 +24,7 @@ use super::{
     Adapter, AdapterEvent, BROADCAST_ROUTERS, BoxFuture, CoordinatorBackup, HA_PROFILE, JoinScope,
     NetworkInfo, StartResult,
 };
-use crate::config::NetworkSettings;
+use crate::adapter::NetworkConfig;
 use crate::protocol::zdo;
 use crate::types::Ieee;
 
@@ -66,7 +66,7 @@ impl ZnpAdapter {
         port: &str,
         baudrate: u32,
         rtscts: bool,
-        network: NetworkSettings,
+        network: NetworkConfig,
         backup_path: &Path,
     ) -> Result<(Self, mpsc::Receiver<AdapterEvent>)> {
         let flow = if rtscts {
@@ -83,7 +83,7 @@ impl ZnpAdapter {
         io: T,
         port: &str,
         options: StartOptions,
-        network: NetworkSettings,
+        network: NetworkConfig,
         backup_path: &Path,
     ) -> Result<(Self, mpsc::Receiver<AdapterEvent>)>
     where

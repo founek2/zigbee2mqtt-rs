@@ -785,7 +785,7 @@ drops it); OTA becomes a task owning its sessions, which bridge requests reach t
     shapes the `OtaReply`. An upload without `data` is still reported after "in progress"
     (`ImageSource::Upload { data: None }` fails in the extension); an unknown request
     (zigbee2mqtt-rs's own error) is now reported before it. The OTA sim tests go through the
-    same parsing (`z2m::ota_test_request`).
+    same parsing (`requests::ota_test_request`, used by `requests/ota_sim_tests.rs`).
 * **7.5, the move:** `services/homeassistant/` is `z2m/homeassistant/` unchanged (its fixture
   and `lookup.json` with it); `services/` is gone, and so is `crate::services` from the core's
   layering test. The `ha-discovery` skill names the new paths.
@@ -956,6 +956,41 @@ response payload per topic. [api.md](api.md) lists 54 requests.
 cover `bridge/devices`, `bridge/info`, `bridge/groups` and `bridge/definitions`.
 
 ### Step 9: workspace crates
+
+**Status: 9.0 done** (branch `feature/modularity`). How it differs from the plan below:
+
+* **a:** the adapter's types are `adapter::NetworkConfig` and `adapter::SerialConfig`, because
+  `znp::NetworkOptions` already names herdsman's `Models.NetworkOptions`. `NetworkSettings` is
+  gone (it had no derives): `Config::network()` returns a `NetworkConfig`.
+  `SerialSettings::adapter_config()` resolves the defaults, checks `serial.port` and parses
+  `serial.adapter`. The error texts are unchanged.
+* **b: dropped.** In the crate map, `bus.rs` goes to `api` and `config` to `app`, so
+  `bus → config` already points down. Moving `Delivery` into `bus.rs` would make `config`
+  (`DeviceSettings::delivery`) depend on `api`, a cycle.
+* **c:** done before step 9. `z2m/` no longer calls `transport/`, and the log level follows the
+  settings. `log_layer.rs` moves with `api` in 9.7.
+* **d:**
+  * Every simulator test that builds an `App` is now in `app/sim_tests/`: interview, configure,
+    multi endpoint, binds / reporting / tables, groups, IAS, restored bindings, raw, join
+    policy, and the EZSP install code. The plan put them in `core`'s tests, but they need an
+    `App` as host, which `core` can't build once it is a crate of its own.
+  * The OTA tests go through the bridge's request parsing, so they are in
+    `z2m/requests/ota_sim_tests.rs`.
+  * The startup and backup tests stay in `adapter/{znp,ezsp}/sim_tests.rs`.
+  * `adapter/test_support.rs` holds only the simulators: `simulator`, `connect`, `temp_dir`,
+    `wait_for`, plus `znp::{COORDINATOR, network, simulator, start}` and
+    `ezsp::{NCP_IEEE, network, simulator, start}`.
+  * `on_adapter` and `interviewed` moved to `app/test_support.rs`.
+  * The `test-support` features come with the extraction (9.3 `adapter`, 9.4 `devices`, 9.6
+    `app`), because in one package they would do nothing.
+* **e:** deferred to 9.4, for the same reason. Also at 9.4, `devices_dir_for_tests` reads
+  `CARGO_MANIFEST_DIR` itself, since the crate is `devices/`.
+* **f:** `build/main.rs` only calls the independent modules `devices.rs`, `zcl_commands.rs`
+  and `rustc_version`. One package can't have three build scripts, so each moves with its
+  crate (9.1, 9.4, 9.7), and `build/` is deleted with the last one.
+* **New risk (9.5):** `core`'s own tests (interview, configure, incoming, execute) build an
+  `App` through `app::test_support`, and a crate can't depend on the one above it. Before
+  extracting `core`, those tests move to `app`, or `core` gets a minimal test `Host`.
 
 **Crate map** (D2, D3, D6):
 

@@ -16,12 +16,12 @@ async fn blocklisted_device_is_removed_when_it_joins() {
         format!("mqtt:\n  enabled: false\nblocklist:\n  - '{blocked}'\n"),
     )
     .unwrap();
-    let sim = znp(vec![
+    let sim = simulator(vec![
         SimDevice::plug(SimIeee(PLUG)),
         SimDevice::plug(SimIeee(OTHER)),
     ]);
-    let (adapter, events) = start(&sim, config(), &dir.join("coordinator_backup.json")).await;
-    let c = app(Box::new(adapter), events, &dir);
+    let (adapter, events) = start(&sim, network(), &dir.join("coordinator_backup.json")).await;
+    let c = on_adapter(Box::new(adapter), events, &dir);
     c.zigbee().permit_join(60, None).await.unwrap();
 
     interviewed(&c, Ieee(PLUG)).await;
@@ -40,9 +40,9 @@ async fn blocklisted_device_is_removed_when_it_joins() {
 #[tokio::test]
 async fn permit_join_via_a_router_leaves_the_coordinator_closed() {
     let dir = temp_dir("znp-permit-router");
-    let sim = znp(vec![SimDevice::plug(SimIeee(PLUG))]);
-    let (adapter, events) = start(&sim, config(), &dir.join("coordinator_backup.json")).await;
-    let c = app(Box::new(adapter), events, &dir);
+    let sim = simulator(vec![SimDevice::plug(SimIeee(PLUG))]);
+    let (adapter, events) = start(&sim, network(), &dir.join("coordinator_backup.json")).await;
+    let c = on_adapter(Box::new(adapter), events, &dir);
     c.zigbee().permit_join(60, None).await.unwrap();
     let plug = Ieee(PLUG);
     interviewed(&c, plug).await;

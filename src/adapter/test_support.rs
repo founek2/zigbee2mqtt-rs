@@ -1,19 +1,13 @@
-//! Helpers shared by the adapter tests against `zigbee-sim`.
+//! Simulated coordinators (`zigbee-sim`) for the adapter's tests and the end-to-end tests of
+//! the layers above.
 
-use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use tokio::io::DuplexStream;
-use tokio::sync::mpsc;
 use zigbee_primitives::Ieee as SimIeee;
 use zigbee_sim::{SimConfig, SimDevice, SimNcp, Simulator};
-
-use super::{Adapter, AdapterEvent};
-use crate::app::App;
-use crate::tasks::Tasks;
-use crate::types::Ieee;
 
 /// A simulator playing `ncp` with the coordinator address `ieee` and `devices` in range.
 pub fn simulator(ncp: SimNcp, ieee: u64, devices: Vec<SimDevice>) -> Simulator {
@@ -59,31 +53,99 @@ pub async fn wait_for<T>(seconds: u64, mut f: impl FnMut() -> Option<T>) -> Opti
     None
 }
 
-/// A running controller on `adapter`, with `dir/configuration.yaml` (written with MQTT
-/// disabled when missing) and an empty database.
-pub fn app(
-    adapter: Box<dyn Adapter>,
-    events: mpsc::Receiver<AdapterEvent>,
-    dir: &Path,
-) -> Arc<App> {
-    let config = dir.join("configuration.yaml");
-    if !config.exists() {
-        std::fs::write(&config, "mqtt:\n  enabled: false\n").unwrap();
+/// A Z-Stack 3.x.0 coordinator.
+pub mod znp {
+    use std::path::Path;
+    use std::time::Duration;
+
+    use tokio::sync::mpsc;
+    use zigbee_sim::{SimDevice, SimNcp, Simulator};
+    use zigbee_znp::client::ClientConfig;
+
+    use crate::adapter::znp::{StartOptions, ZnpAdapter};
+    use crate::adapter::{AdapterEvent, NetworkConfig};
+
+    /// The simulated coordinator's IEEE address.
+    pub const COORDINATOR: u64 = 0x0012_4b00_1122_3344;
+
+    /// The network the tests configure.
+    pub fn network() -> NetworkConfig {
+        NetworkConfig {
+            pan_id: 0x1a62,
+            ext_pan_id: [1, 2, 3, 4, 5, 6, 7, 8],
+            network_key: [7; 16],
+            channel: 15,
+        }
     }
-    let registry = crate::devices::Registry::bundled_for_tests();
-    let cfg = crate::config::Config::load(&config).unwrap();
-    let db = crate::database::Database::load(&dir.join("database.db")).unwrap();
-    let info = adapter.info().clone();
-    let c = App::new(Some(adapter), info, registry, cfg, db, dir, Tasks::new());
-    c.zigbee().spawn_event_loop(events);
-    c
+
+    /// A coordinator with `devices` in range.
+    pub fn simulator(devices: Vec<SimDevice>) -> Simulator {
+        super::simulator(SimNcp::Znp { product: 1 }, COORDINATOR, devices)
+    }
+
+    /// The adapter started on `sim` with short timeouts.
+    pub async fn start(
+        sim: &Simulator,
+        network: NetworkConfig,
+        backup: &Path,
+    ) -> (ZnpAdapter, mpsc::Receiver<AdapterEvent>) {
+        let client = ClientConfig {
+            response_timeout: Duration::from_secs(2),
+            skip_bootloader: false,
+            bootloader_delay: Duration::ZERO,
+            ..Default::default()
+        };
+        let options = StartOptions {
+            client,
+            nib_settle_delay: Duration::from_millis(50),
+        };
+        ZnpAdapter::start_with(super::connect(sim), "sim", options, network, backup)
+            .await
+            .unwrap()
+    }
 }
 
-/// Waits (up to 5 s) until the controller finished interviewing `ieee`.
-pub async fn interviewed(c: &App, ieee: Ieee) -> Arc<crate::database::DeviceRecord> {
-    wait_for(5, || {
-        c.zigbee().device(ieee).filter(|d| d.interview_completed)
-    })
-    .await
-    .unwrap_or_else(|| panic!("{ieee} interviewed"))
+/// An EmberZNet 7.4.4 NCP (EZSP v13).
+pub mod ezsp {
+    use std::path::Path;
+
+    use tokio::sync::mpsc;
+    use zigbee_sim::{SimDevice, SimNcp, Simulator};
+
+    use crate::adapter::ezsp::{EzspAdapter, StreamTransport};
+    use crate::adapter::{AdapterEvent, NetworkConfig};
+
+    /// The NCP's factory EUI64.
+    pub const NCP_IEEE: u64 = 0x0102_0304_0506_0708;
+
+    /// The network the tests configure.
+    pub fn network() -> NetworkConfig {
+        NetworkConfig {
+            pan_id: 0x1a62,
+            ext_pan_id: [0xdd; 8],
+            network_key: [7; 16],
+            channel: 11,
+        }
+    }
+
+    /// An NCP with `devices` in range.
+    pub fn simulator(devices: Vec<SimDevice>) -> Simulator {
+        super::simulator(SimNcp::Ezsp { protocol: 13 }, NCP_IEEE, devices)
+    }
+
+    /// The adapter started on `sim`.
+    pub async fn start(
+        sim: &Simulator,
+        network: NetworkConfig,
+        backup: &Path,
+    ) -> (EzspAdapter, mpsc::Receiver<AdapterEvent>) {
+        EzspAdapter::start_with(
+            StreamTransport::new(super::connect(sim)),
+            "sim",
+            network,
+            backup,
+        )
+        .await
+        .expect("adapter starts")
+    }
 }

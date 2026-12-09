@@ -28,9 +28,9 @@ fn raw(nwk: u16, cluster_specific: bool, cluster: &str, command: Json, payload: 
 #[tokio::test]
 async fn raw_frames_return_the_response() {
     let dir = temp_dir("znp-raw");
-    let sim = znp(vec![SimDevice::plug(SimIeee(PLUG))]);
-    let (adapter, events) = start(&sim, config(), &dir.join("coordinator_backup.json")).await;
-    let c = app(Box::new(adapter), events, &dir);
+    let sim = simulator(vec![SimDevice::plug(SimIeee(PLUG))]);
+    let (adapter, events) = start(&sim, network(), &dir.join("coordinator_backup.json")).await;
+    let c = on_adapter(Box::new(adapter), events, &dir);
     c.zigbee().permit_join(60, None).await.unwrap();
     let nwk = interviewed(&c, Ieee(PLUG)).await.nwk_addr;
 

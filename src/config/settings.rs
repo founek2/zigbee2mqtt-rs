@@ -9,6 +9,7 @@ use serde_json::{Map, Value as Json, json};
 use zigbee2mqtt_rs_derive::{EnvOverride, RequiresRestart};
 
 use super::{LastSeen, LogLevel, Output};
+use crate::adapter::{AdapterKind, SerialConfig};
 use crate::types::Ieee;
 
 #[derive(Debug, Clone, Deserialize, EnvOverride, RequiresRestart)]
@@ -87,6 +88,22 @@ pub struct SerialSettings {
     pub adapter: Option<String>,
     pub baudrate: Option<u32>,
     pub rtscts: Option<bool>,
+}
+
+impl SerialSettings {
+    /// What the adapter is started with: `port` is required, `adapter` must name a supported
+    /// family, the others default to 115200 baud without flow control.
+    pub fn adapter_config(&self) -> anyhow::Result<SerialConfig> {
+        let Some(port) = self.port.clone() else {
+            anyhow::bail!("serial.port is not set in configuration.yaml");
+        };
+        Ok(SerialConfig {
+            port,
+            adapter: AdapterKind::from_setting(self.adapter.as_deref())?,
+            baudrate: self.baudrate.unwrap_or(115_200),
+            rtscts: self.rtscts.unwrap_or(false),
+        })
+    }
 }
 
 #[derive(Debug, Clone, Deserialize, EnvOverride, RequiresRestart)]

@@ -10,12 +10,13 @@ use zigbee_primitives::Ieee as SimIeee;
 use zigbee_sim::{Outgoing, SimDevice, SimFirmware, Simulator};
 use zigbee_zcl::Value;
 
-use super::{config, start, znp};
-use crate::adapter::test_support::{app, interviewed, temp_dir, wait_for};
+use super::ota_test_request;
+use crate::adapter::test_support::znp::{network, simulator, start};
+use crate::adapter::test_support::{temp_dir, wait_for};
 use crate::app::App;
 use crate::app::ota::{Ota, OtaHandle};
+use crate::app::test_support::{interviewed, on_adapter};
 use crate::types::Ieee;
-use crate::z2m::ota_test_request;
 
 const DEVICE: u64 = 0x0012_4b00_aaaa_0001;
 const IEEE: Ieee = Ieee(0x0012_4b00_aaaa_0001);
@@ -87,9 +88,9 @@ async fn setup(name: &str) -> Setup {
     .unwrap();
 
     let device = zbminir2(DEVICE);
-    let sim = znp(vec![device.clone()]);
-    let (adapter, events) = start(&sim, config(), &dir.join("coordinator_backup.json")).await;
-    let c = app(Box::new(adapter), events, &dir);
+    let sim = simulator(vec![device.clone()]);
+    let (adapter, events) = start(&sim, network(), &dir.join("coordinator_backup.json")).await;
+    let c = on_adapter(Box::new(adapter), events, &dir);
     let (ota_extension, ota) = Ota::new(&dir);
     crate::app::test_support::spawn_extension(&c, ota_extension);
     c.zigbee().permit_join(60, None).await.unwrap();

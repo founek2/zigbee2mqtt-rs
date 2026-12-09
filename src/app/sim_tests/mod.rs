@@ -1,60 +1,28 @@
-//! Tests against a simulated Z-Stack 3.x.0 coordinator (`zigbee-sim`), which speaks real ZNP
-//! frames over a byte stream: commissioning, backup, restore, a device joining and being
-//! interviewed through the controller, and OTA end to end.
+//! End to end through the application, its core and a simulated coordinator (`zigbee-sim`,
+//! real ZNP / EZSP frames): interview and configure, multi endpoint set / reports, binds,
+//! reporting and network tables, groups, IAS enrollment, restored bindings, raw frames, the join
+//! policy and install codes.
 
 use zigbee_primitives::Ieee as SimIeee;
-use zigbee_sim::{SimDevice, SimNcp, Simulator};
+use zigbee_sim::{SimDevice, Simulator};
 use zigbee_zcl::Value;
 
-use super::*;
-use crate::adapter::StackBackup;
-use crate::adapter::test_support::{app, connect, interviewed, simulator, temp_dir, wait_for};
+use super::test_support::{interviewed, on_adapter};
+use crate::adapter::test_support::znp::{COORDINATOR, network, simulator, start};
+use crate::adapter::test_support::{temp_dir, wait_for};
+use crate::types::Ieee;
 
+mod ezsp;
 mod join;
-mod ota;
 mod raw;
 
 const PLUG: u64 = 0x0012_4b00_0000_0001;
-const COORDINATOR: u64 = 0x0012_4b00_1122_3344;
-
-fn config() -> NetworkSettings {
-    NetworkSettings {
-        pan_id: 0x1a62,
-        ext_pan_id: [1, 2, 3, 4, 5, 6, 7, 8],
-        network_key: [7; 16],
-        channel: 15,
-    }
-}
-
-fn znp(devices: Vec<SimDevice>) -> Simulator {
-    simulator(SimNcp::Znp { product: 1 }, COORDINATOR, devices)
-}
-
-async fn start(
-    sim: &Simulator,
-    network: NetworkSettings,
-    backup: &Path,
-) -> (ZnpAdapter, mpsc::Receiver<AdapterEvent>) {
-    let client = ClientConfig {
-        response_timeout: Duration::from_secs(2),
-        skip_bootloader: false,
-        bootloader_delay: Duration::ZERO,
-        ..Default::default()
-    };
-    let options = StartOptions {
-        client,
-        nib_settle_delay: Duration::from_millis(50),
-    };
-    ZnpAdapter::start_with(connect(sim), "sim", options, network, backup)
-        .await
-        .unwrap()
-}
 
 /// A simulator with the plug, which the generated definition's configure can complete: it
 /// reads the AC current and voltage divisors and reports rmsCurrent, which the simulated plug
 /// lacks (a read of an unsupported attribute fails, as in herdsman).
 fn configurable_plug() -> Simulator {
-    let sim = znp(vec![SimDevice::plug(SimIeee(PLUG))]);
+    let sim = simulator(vec![SimDevice::plug(SimIeee(PLUG))]);
     for attribute in [0x0508, 0x0600, 0x0601, 0x0602, 0x0603] {
         sim.set_attribute(SimIeee(PLUG), 1, 0x0b04, attribute, Value::u16(1));
     }
@@ -74,69 +42,14 @@ async fn configured(c: &crate::app::App, ieee: Ieee) {
     .expect("configured recorded");
 }
 
-#[tokio::test]
-async fn commissions_a_new_network_and_backs_it_up() {
-    let dir = temp_dir("znp-commission");
-    let backup_path = dir.join("coordinator_backup.json");
-    let sim = znp(vec![]);
-    let (adapter, _events) = start(&sim, config(), &backup_path).await;
-
-    assert_eq!(adapter.start_result(), StartResult::Reset);
-    let info = adapter.info();
-    assert_eq!((info.pan_id, info.channel), (0x1a62, 15));
-    assert_eq!(info.extended_pan_id, "0x0102030405060708");
-    assert_eq!(info.ieee.to_string(), "0x00124b0011223344");
-    assert!(
-        info.firmware.starts_with("Z-Stack 3.x.0"),
-        "{}",
-        info.firmware
-    );
-    assert_eq!(info.coordinator_type, "zStack3x0");
-
-    let network = sim.snapshot().network.expect("network formed");
-    assert_eq!((network.pan_id, network.channel), (0x1a62, 15));
-    assert_eq!(network.network_key.0, [7; 16]);
-
-    let backup = adapter.backup().await.unwrap();
-    assert_eq!((backup.pan_id, backup.channel), (0x1a62, 15));
-    assert_eq!(backup.extended_pan_id, [1, 2, 3, 4, 5, 6, 7, 8]);
-    assert_eq!(backup.network_key, [7; 16]);
-    assert_eq!(
-        backup.coordinator_ieee,
-        0x0012_4b00_1122_3344_u64.to_be_bytes()
-    );
-    assert!(
-        matches!(backup.stack, StackBackup::Zstack { .. }),
-        "{:?}",
-        backup.stack
-    );
-
-    // the backup written after forming round-trips through the file format
-    backup.file(&backup_path).unwrap().write().unwrap();
-    let loaded = CoordinatorBackup::load(&backup_path).unwrap().unwrap();
-    assert_eq!(loaded.network_key, backup.network_key);
-    assert_eq!(loaded.extended_pan_id, backup.extended_pan_id);
-}
-
-#[tokio::test]
-async fn permit_join_opens_the_network() {
-    let dir = temp_dir("znp-permit");
-    let sim = znp(vec![]);
-    let (adapter, _events) = start(&sim, config(), &dir.join("coordinator_backup.json")).await;
-    adapter.permit_join(60, JoinScope::Network).await.unwrap();
-    assert!(sim.snapshot().permit_join);
-    adapter.permit_join(0, JoinScope::Network).await.unwrap();
-    assert!(!sim.snapshot().permit_join);
-}
-
 /// A plug in pairing mode joins after permit join and the controller interviews it over
 /// `ZDO_SEND_DATA` / `ZDO_MSG_CB_INCOMING` (descriptors) and `AF_DATA_REQUEST` (genBasic reads).
 #[tokio::test]
 async fn device_joins_and_is_interviewed() {
     let dir = temp_dir("znp-join");
     let sim = configurable_plug();
-    let (adapter, events) = start(&sim, config(), &dir.join("coordinator_backup.json")).await;
-    let c = app(Box::new(adapter), events, &dir);
+    let (adapter, events) = start(&sim, network(), &dir.join("coordinator_backup.json")).await;
+    let c = on_adapter(Box::new(adapter), events, &dir);
     c.zigbee().permit_join(60, None).await.unwrap();
 
     let record = interviewed(&c, Ieee(PLUG)).await;
@@ -147,39 +60,6 @@ async fn device_joins_and_is_interviewed() {
     // the interview is followed by the configure (bind + reporting of genOnOff); with every
     // step successful it is recorded, so the plug's next messages do not configure it again
     configured(&c, Ieee(PLUG)).await;
-}
-
-/// A new adapter (fresh simulator) with the same configuration and a matching
-/// `coordinator_backup.json` gets the network back instead of forming a new one.
-#[tokio::test]
-async fn restores_the_network_from_the_backup() {
-    let dir = temp_dir("znp-restore");
-    let backup_path = dir.join("coordinator_backup.json");
-    let old = znp(vec![]);
-    let (adapter, _events) = start(&old, config(), &backup_path).await;
-    adapter
-        .backup()
-        .await
-        .unwrap()
-        .file(&backup_path)
-        .unwrap()
-        .write()
-        .unwrap();
-    let old_network = old.snapshot().network.unwrap();
-
-    let new = simulator(SimNcp::Znp { product: 1 }, 0x0012_4b00_9999_0000, vec![]);
-    let (adapter, _events) = start(&new, config(), &backup_path).await;
-    assert_eq!(adapter.start_result(), StartResult::Restored);
-    // zigbee-sim keeps no NIB, so PAN id / channel / extended PAN id (restored through the NIB,
-    // see the nv tests) stay those of the provisioning network; the key material is restored
-    let network = new.snapshot().network.expect("network restored");
-    assert_eq!(network.network_key, old_network.network_key);
-    assert!(
-        network.frame_counter >= old_network.frame_counter + 2500,
-        "frame counter bumped"
-    );
-    // the coordinator takes over the old adapter's IEEE address
-    assert_eq!(adapter.info().ieee.to_string(), "0x00124b0011223344");
 }
 
 /// A Shelly Power strip 4 Gen4 with sockets on endpoints 1-3 (each with genOnOff).
@@ -204,9 +84,9 @@ async fn multi_endpoint_set_and_reports_end_to_end() {
     const DEVICE: u64 = 0x0012_4b00_bbbb_0001;
     const IEEE: Ieee = Ieee(0x0012_4b00_bbbb_0001);
     let dir = temp_dir("znp-multi-endpoint");
-    let sim = znp(vec![power_strip(DEVICE)]);
-    let (adapter, events) = start(&sim, config(), &dir.join("coordinator_backup.json")).await;
-    let c = app(Box::new(adapter), events, &dir);
+    let sim = simulator(vec![power_strip(DEVICE)]);
+    let (adapter, events) = start(&sim, network(), &dir.join("coordinator_backup.json")).await;
+    let c = on_adapter(Box::new(adapter), events, &dir);
     c.zigbee().permit_join(60, None).await.unwrap();
     let record = interviewed(&c, IEEE).await;
     assert_eq!(record.ep_list, vec![1, 2, 3]);
@@ -273,8 +153,8 @@ async fn bindings_reporting_and_network_tables() {
     const TARGET: Ieee = Ieee(0x0012_4b00_0000_00ff);
     let dir = temp_dir("znp-bindings");
     let sim = configurable_plug();
-    let (adapter, events) = start(&sim, config(), &dir.join("coordinator_backup.json")).await;
-    let c = app(Box::new(adapter), events, &dir);
+    let (adapter, events) = start(&sim, network(), &dir.join("coordinator_backup.json")).await;
+    let c = on_adapter(Box::new(adapter), events, &dir);
     c.zigbee().permit_join(60, None).await.unwrap();
     let ieee = Ieee(PLUG);
     let record = interviewed(&c, ieee).await;
@@ -360,9 +240,9 @@ async fn bindings_reporting_and_network_tables() {
 #[tokio::test]
 async fn group_commands_and_state() {
     let dir = temp_dir("znp-groups");
-    let sim = znp(vec![SimDevice::plug(SimIeee(PLUG))]);
-    let (adapter, events) = start(&sim, config(), &dir.join("coordinator_backup.json")).await;
-    let c = app(Box::new(adapter), events, &dir);
+    let sim = simulator(vec![SimDevice::plug(SimIeee(PLUG))]);
+    let (adapter, events) = start(&sim, network(), &dir.join("coordinator_backup.json")).await;
+    let c = on_adapter(Box::new(adapter), events, &dir);
     c.zigbee().permit_join(60, None).await.unwrap();
     let ieee = Ieee(PLUG);
     interviewed(&c, ieee).await;
@@ -432,9 +312,9 @@ async fn group_commands_and_state() {
 async fn ias_enrollment_is_checked_and_repaired() {
     const SENSOR: u64 = 0x0012_4b00_0000_00d0;
     let dir = temp_dir("znp-ias");
-    let sim = znp(vec![SimDevice::contact_sensor(SimIeee(SENSOR))]);
-    let (adapter, events) = start(&sim, config(), &dir.join("coordinator_backup.json")).await;
-    let c = app(Box::new(adapter), events, &dir);
+    let sim = simulator(vec![SimDevice::contact_sensor(SimIeee(SENSOR))]);
+    let (adapter, events) = start(&sim, network(), &dir.join("coordinator_backup.json")).await;
+    let c = on_adapter(Box::new(adapter), events, &dir);
     c.zigbee().permit_join(60, None).await.unwrap();
     let ieee = Ieee(SENSOR);
     interviewed(&c, ieee).await;
@@ -468,9 +348,9 @@ async fn recorded_bindings_and_reportings_are_restored() {
     // not configured by the interview (that binds / reports genOnOff)
     const IDENTIFY: u16 = 0x0003;
     let dir = temp_dir("znp-restore-binds");
-    let sim = znp(vec![SimDevice::plug(SimIeee(PLUG))]);
-    let (adapter, events) = start(&sim, config(), &dir.join("coordinator_backup.json")).await;
-    let c = app(Box::new(adapter), events, &dir);
+    let sim = simulator(vec![SimDevice::plug(SimIeee(PLUG))]);
+    let (adapter, events) = start(&sim, network(), &dir.join("coordinator_backup.json")).await;
+    let c = on_adapter(Box::new(adapter), events, &dir);
     c.zigbee().permit_join(60, None).await.unwrap();
     let ieee = Ieee(PLUG);
     interviewed(&c, ieee).await;

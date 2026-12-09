@@ -31,7 +31,7 @@ use super::{
     Adapter, AdapterEvent, BROADCAST_ROUTERS, BROADCAST_RX_ON_WHEN_IDLE, BoxFuture,
     CoordinatorBackup, JoinScope, NetworkInfo, StartResult,
 };
-use crate::config::NetworkSettings;
+use crate::adapter::NetworkConfig;
 use crate::protocol::zdo;
 use crate::types::Ieee;
 /// zigbee-herdsman `DEFAULT_APS_OPTIONS`
@@ -92,7 +92,7 @@ impl EzspAdapter {
         port: &str,
         baudrate: u32,
         rtscts: bool,
-        network: NetworkSettings,
+        network: NetworkConfig,
         backup_path: &Path,
     ) -> Result<(Self, mpsc::Receiver<AdapterEvent>)> {
         let transport = StreamTransport::open(port, baudrate, rtscts).await?;
@@ -103,7 +103,7 @@ impl EzspAdapter {
     pub async fn start_with<T: Transport + 'static>(
         transport: T,
         port: &str,
-        network: NetworkSettings,
+        network: NetworkConfig,
         backup_path: &Path,
     ) -> Result<(Self, mpsc::Receiver<AdapterEvent>)> {
         let mut ncp = tokio::time::timeout(Duration::from_secs(20), Ncp::connect(transport))

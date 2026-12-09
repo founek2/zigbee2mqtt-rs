@@ -90,7 +90,7 @@ before `bridge/state` goes offline at shutdown.
   WebSocket: responses with `transaction`, `options` (immediate log level, `restart_required`, invalid
   settings rejected), `bridge/health`, `networkmap` (nodes, failed scans, graphviz), and the validation of the
   bind / reporting requests.
-* `src/adapter/znp/sim_tests.rs` sends bind / unbind (to devices and groups), configure reporting, the LQI /
+* `src/app/sim_tests/` sends bind / unbind (to devices and groups), configure reporting, the LQI /
   routing table requests and group commands (multicast, optimistic state both ways) as real ZNP frames to
   [`zigbee-sim`](https://crates.io/crates/zigbee-sim). The simulator does not implement genGroups, so joining a
   group is checked only up to the device's (error) answer.

@@ -18,6 +18,8 @@ pub mod ota;
 mod persist;
 mod scenes;
 mod set_get;
+#[cfg(test)]
+mod sim_tests;
 pub mod state;
 #[cfg(test)]
 pub(crate) mod test_support;

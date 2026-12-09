@@ -78,7 +78,7 @@ fn number(p: &Json, key: &str) -> Option<u64> {
 
 /// A request through the parsing and response of the bridge, for tests of the extension.
 #[cfg(test)]
-pub(crate) async fn ota_test_request(
+pub(super) async fn ota_test_request(
     ota: &crate::app::ota::OtaHandle,
     ieee: crate::types::Ieee,
     name: &str,

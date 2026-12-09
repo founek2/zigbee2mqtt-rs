@@ -12,22 +12,14 @@ use serde_path_to_error::Segment;
 use super::env::{Applied, EnvOverrides, EnvVars, var_name};
 use super::values::NOT_ALLOWED;
 use super::{Config, Settings};
+use crate::adapter::NetworkConfig;
 use crate::util::FileWrite;
-
-/// Network parameters taken from `advanced`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NetworkSettings {
-    pub pan_id: u16,
-    pub ext_pan_id: [u8; 8],
-    pub network_key: [u8; 16],
-    pub channel: u8,
-}
 
 impl Config {
     /// Network parameters like zigbee2mqtt: missing values are its defaults, `GENERATE` values are
     /// generated and written back (a generated `network_key` given as `!secret` reference to the
     /// referenced file), anything else invalid is an error (never silently replaced).
-    pub fn network(&mut self) -> Result<NetworkSettings> {
+    pub fn network(&mut self) -> Result<NetworkConfig> {
         let a = self.settings.advanced.clone();
         let pan_id = network_value(&a.pan_id, "pan_id", |v| {
             v.as_u64().and_then(|v| u16::try_from(v).ok())
@@ -75,7 +67,7 @@ impl Config {
                 names.join(", ")
             );
         }
-        Ok(NetworkSettings {
+        Ok(NetworkConfig {
             pan_id,
             ext_pan_id,
             network_key,

@@ -13,7 +13,9 @@ mod device;
 mod group;
 mod ota;
 #[cfg(test)]
-pub(crate) use ota::ota_test_request;
+mod ota_sim_tests;
+#[cfg(test)]
+use ota::ota_test_request;
 mod payload;
 mod reporting;
 mod router;

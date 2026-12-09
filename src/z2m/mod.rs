@@ -11,5 +11,3 @@ mod networkmap;
 mod requests;
 
 pub use bridge::{Bridge, Z2M_VERSION};
-#[cfg(test)]
-pub(crate) use requests::ota_test_request;

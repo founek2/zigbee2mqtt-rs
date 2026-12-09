@@ -23,9 +23,9 @@ use zigbee_znp::ids::{addr_mode, state, status};
 use zigbee_znp::{Indication, Request};
 
 use super::nv::{self, Nib, item};
+use crate::adapter::NetworkConfig;
 use crate::adapter::backup::CoordinatorBackup;
 use crate::adapter::{BROADCAST_RX_ON_WHEN_IDLE, StartResult};
-use crate::config::NetworkSettings;
 
 pub use restore::create_backup;
 pub use strategy::{AdapterState, NetworkOptions, Strategy, determine_strategy};
@@ -250,7 +250,7 @@ impl Manager<'_> {
     }
 
     /// herdsman `parseConfigNetworkOptions`.
-    pub async fn network_options(&self, network: &NetworkSettings) -> Result<NetworkOptions> {
+    pub async fn network_options(&self, network: &NetworkConfig) -> Result<NetworkOptions> {
         let mut options = NetworkOptions {
             pan_id: network.pan_id,
             extended_pan_id: network.ext_pan_id,
@@ -277,7 +277,7 @@ impl Manager<'_> {
     /// herdsman `ZnpAdapterManager.start`.
     pub async fn start(
         &mut self,
-        network: &NetworkSettings,
+        network: &NetworkConfig,
         backup_path: &Path,
     ) -> Result<StartResult> {
         let config = self.network_options(network).await?;

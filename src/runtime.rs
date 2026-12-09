@@ -16,7 +16,7 @@ use crate::app::ota::Ota;
 use crate::app::{App, Extensions};
 use crate::app::{Event, Events};
 use crate::bus::Bus;
-use crate::config::{Config, FrontendSettings, SerialSettings};
+use crate::config::{Config, FrontendSettings};
 use crate::core::{CoreEvent, Zigbee};
 use crate::database::Database;
 use crate::devices::{self, Registry};
@@ -469,8 +469,8 @@ async fn start_adapter(
     config: &mut Config,
     backup_file: &Path,
 ) -> Result<(Box<dyn Adapter>, mpsc::Receiver<adapter::AdapterEvent>)> {
-    let serial: SerialSettings = config.settings().serial.clone();
     let network = config.network()?;
+    let serial = config.settings().serial.adapter_config()?;
     let advanced = &config.settings().advanced;
     let options = adapter::AdapterOptions {
         transmit_power: advanced.transmit_power,
