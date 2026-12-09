@@ -4,6 +4,7 @@
 
 use parking_lot::Mutex;
 use std::collections::BTreeSet;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use indexmap::IndexMap;
@@ -12,11 +13,12 @@ use tokio::sync::broadcast;
 
 use crate::config::Delivery;
 
-/// A message published by the bridge (topic without `base_topic`).
-#[derive(Debug, Clone)]
+/// A message published by the bridge (topic without `base_topic`). Subscribers and the
+/// retained cache share one copy (`Arc<Published>`).
+#[derive(Debug)]
 pub struct Published {
     pub topic: String,
-    pub payload: String,
+    pub payload: Body,
     pub retain: bool,
     /// MQTT QoS (0, 1 or 2)
     pub qos: u8,
@@ -46,6 +48,54 @@ impl Published {
     }
 }
 
+/// The payload of a published message as it was published. Whether it is JSON is checked once,
+/// on publishing, so the frontend embeds it without parsing it again (zigbee2mqtt's
+/// `parseJSON(payload, payload)`: anything else is sent as a string).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Body {
+    text: Arc<str>,
+    json: bool,
+}
+
+impl Body {
+    pub fn new(text: String) -> Self {
+        let json = serde_json::from_str::<serde::de::IgnoredAny>(&text).is_ok();
+        Self {
+            text: text.into(),
+            json,
+        }
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.text
+    }
+
+    /// Whether the payload is a JSON document.
+    pub fn is_json(&self) -> bool {
+        self.json
+    }
+}
+
+impl std::ops::Deref for Body {
+    type Target = str;
+
+    fn deref(&self) -> &str {
+        &self.text
+    }
+}
+
+impl PartialEq<str> for Body {
+    fn eq(&self, other: &str) -> bool {
+        *self.text == *other
+    }
+}
+
+impl PartialEq<&str> for Body {
+    fn eq(&self, other: &&str) -> bool {
+        *self.text == **other
+    }
+}
+
 /// A message received from MQTT on a topic outside `base_topic` (see [`Bus::subscribe_external`]).
 #[derive(Debug, Clone)]
 pub struct ExternalMessage {
@@ -71,8 +121,8 @@ pub struct Bus {
     /// (external, topic) -> the last retained message, republished to MQTT after a reconnect
     /// (zigbee2mqtt `retainedMessages`: every retained publish, attribute and external topics
     /// included)
-    retained: Mutex<IndexMap<(bool, String), Published>>,
-    tx: broadcast::Sender<Published>,
+    retained: Mutex<IndexMap<(bool, String), Arc<Published>>>,
+    tx: broadcast::Sender<Arc<Published>>,
     /// active subscriptions to topics outside `base_topic`
     external_filters: Mutex<BTreeSet<String>>,
     subscription_tx: broadcast::Sender<SubscriptionChange>,
@@ -153,7 +203,7 @@ impl Bus {
         &self.mqtt
     }
 
-    pub fn subscribe(&self) -> broadcast::Receiver<Published> {
+    pub fn subscribe(&self) -> broadcast::Receiver<Arc<Published>> {
         self.tx.subscribe()
     }
 
@@ -198,14 +248,14 @@ impl Bus {
         expiry: Option<u32>,
         scope: Scope,
     ) {
-        let p = Published {
+        let p = Arc::new(Published {
             topic: topic.to_string(),
-            payload,
+            payload: Body::new(payload),
             retain,
             qos,
             expiry,
             scope,
-        };
+        });
         if retain && scope != Scope::Frontend {
             let mut r = self.retained.lock();
             let key = (p.is_external(), p.topic.clone());
@@ -265,19 +315,19 @@ impl Bus {
         self.external_tx.subscribe()
     }
 
-    /// The retained messages under `base_topic` that the frontend gets too (`topic, payload`).
-    pub fn retained(&self) -> Vec<(String, String)> {
+    /// The retained messages under `base_topic` that the frontend gets too.
+    pub fn retained(&self) -> Vec<Arc<Published>> {
         self.retained
             .lock()
             .values()
             .filter(|p| p.scope == Scope::All)
-            .map(|p| (p.topic.clone(), p.payload.clone()))
+            .cloned()
             .collect()
     }
 
     /// The retained messages as published, QoS and expiry included (republished to MQTT
     /// after a reconnect).
-    pub fn retained_messages(&self) -> Vec<Published> {
+    pub fn retained_messages(&self) -> Vec<Arc<Published>> {
         self.retained.lock().values().cloned().collect()
     }
 
@@ -376,14 +426,14 @@ mod tests {
         // an external topic and one under `base_topic` with the same name are kept apart
         bus.publish("homeassistant/sensor/x/config", "base".into(), true);
         assert_eq!(
-            bus.retained(),
+            topics(bus.retained()),
             vec![(
                 "homeassistant/sensor/x/config".to_string(),
                 "base".to_string()
             )]
         );
         let mqtt: Vec<_> = (bus.retained_messages().into_iter())
-            .map(|p| (p.scope, p.topic, p.payload))
+            .map(|p| (p.scope, p.topic.clone(), p.payload.to_string()))
             .collect();
         assert_eq!(
             mqtt,
@@ -418,9 +468,9 @@ mod tests {
         bus.log("debug", "z2m: a");
         bus.log("debug", "z2m: a");
         bus.log("info", "z2m: a");
-        let logged = |rx: &mut broadcast::Receiver<Published>| {
+        let logged = |rx: &mut broadcast::Receiver<Arc<Published>>| {
             std::iter::from_fn(|| rx.try_recv().ok())
-                .map(|p| p.payload)
+                .map(|p| p.payload.to_string())
                 .collect::<Vec<_>>()
         };
         assert_eq!(
@@ -464,7 +514,7 @@ mod tests {
         assert_eq!(rx.try_recv().unwrap().qos, 1);
         assert_eq!(rx.try_recv().unwrap().qos, 0);
         let retained: Vec<_> = (bus.retained_messages().into_iter())
-            .map(|p| (p.topic, p.payload, p.qos))
+            .map(|p| (p.topic.clone(), p.payload.to_string(), p.qos))
             .collect();
         assert_eq!(
             retained,
@@ -507,8 +557,33 @@ mod tests {
         bus.publish("dev", String::new(), true);
         bus.publish("transient", "x".into(), false);
         assert_eq!(
-            bus.retained(),
+            topics(bus.retained()),
             vec![("bridge/state".to_string(), "{}".to_string())]
         );
+    }
+
+    fn topics(messages: Vec<Arc<Published>>) -> Vec<(String, String)> {
+        (messages.iter())
+            .map(|p| (p.topic.clone(), p.payload.to_string()))
+            .collect()
+    }
+
+    /// zigbee2mqtt's frontend sends a payload that parses as JSON as JSON, anything else (an
+    /// empty payload clearing a topic, `output: attribute` values) as a string.
+    #[test]
+    fn payloads_know_whether_they_are_json() {
+        for json in [
+            r#"{"state":"ON"}"#,
+            "[1,2]",
+            "12.5",
+            "true",
+            "null",
+            r#""ON""#,
+        ] {
+            assert!(Body::new(json.into()).is_json(), "{json}");
+        }
+        for text in ["", "ON", "online", "{", "1 2"] {
+            assert!(!Body::new(text.into()).is_json(), "{text}");
+        }
     }
 }

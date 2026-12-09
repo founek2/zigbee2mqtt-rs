@@ -80,7 +80,7 @@ fn properties(expiry: u32) -> PublishProperties {
 /// A publish request; `expiry` is dropped on MQTT 3.1.1.
 pub(super) struct Message {
     pub topic: String,
-    pub payload: String,
+    pub payload: Vec<u8>,
     pub qos: u8,
     pub retain: bool,
     pub expiry: Option<u32>,

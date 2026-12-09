@@ -12,8 +12,7 @@ use futures::{SinkExt, StreamExt};
 use serde_json::{Value as Json, json};
 use tokio::sync::{broadcast, mpsc};
 
-use super::parse_payload;
-use crate::bus::{Bus, Inbound, Scope};
+use crate::bus::{Body, Bus, Inbound, Scope};
 use crate::config::FrontendSettings;
 use crate::z2m::Bridge;
 
@@ -99,22 +98,7 @@ async fn ws_session(socket: WebSocket, state: WsState) {
     let (mut sink, mut stream) = socket.split();
     // subscribe before the initial dump so nothing published in between is lost
     let mut updates = state.bus.subscribe();
-    let mut initial: Vec<String> = state
-        .bus
-        .retained()
-        .into_iter()
-        .map(|(topic, payload)| {
-            json!({"topic": topic, "payload": parse_payload(&payload)}).to_string()
-        })
-        .collect();
-    initial.extend(
-        state
-            .bridge
-            .all_states()
-            .into_iter()
-            .map(|(topic, payload)| json!({"topic": topic, "payload": payload}).to_string()),
-    );
-    for m in initial {
+    for m in initial_frames(&state) {
         if sink.send(Message::Text(m.into())).await.is_err() {
             return;
         }
@@ -124,12 +108,21 @@ async fn ws_session(socket: WebSocket, state: WsState) {
             update = updates.recv() => match update {
                 Ok(p) if !matches!(p.scope, Scope::All | Scope::Frontend) => {}
                 Ok(p) => {
-                    let text = json!({"topic": p.topic, "payload": parse_payload(&p.payload)}).to_string();
+                    let text = frame(&p.topic, &p.payload);
                     if sink.send(Message::Text(text.into())).await.is_err() {
                         break;
                     }
                 }
-                Err(broadcast::error::RecvError::Lagged(n)) => tracing::warn!("WebSocket client lagged, {n} messages dropped"),
+                Err(broadcast::error::RecvError::Lagged(n)) => {
+                    // the bridge topics and device states are retained: sent again, the client
+                    // ends up consistent
+                    tracing::warn!("WebSocket client lagged, {n} messages dropped, sending the retained state again");
+                    for m in initial_frames(&state) {
+                        if sink.send(Message::Text(m.into())).await.is_err() {
+                            return;
+                        }
+                    }
+                }
                 Err(broadcast::error::RecvError::Closed) => break,
             },
             incoming = stream.next() => match incoming {
@@ -144,6 +137,75 @@ async fn ws_session(socket: WebSocket, state: WsState) {
                 Some(Ok(Message::Close(_))) | None | Some(Err(_)) => break,
                 Some(Ok(_)) => {}
             },
+        }
+    }
+}
+
+/// What a client gets when it connects (zigbee2mqtt frontend `onWebSocketConnection`): the
+/// retained messages, then every device state.
+fn initial_frames(state: &WsState) -> Vec<String> {
+    let retained = state.bus.retained();
+    let mut frames: Vec<String> = (retained.iter())
+        .map(|p| frame(&p.topic, &p.payload))
+        .collect();
+    frames.extend(
+        (state.bridge.all_states().into_iter())
+            .map(|(topic, payload)| json!({"topic": topic, "payload": payload}).to_string()),
+    );
+    frames
+}
+
+/// A published message as zigbee2mqtt's frontend sends it, `{"topic":..,"payload":..}`: a JSON
+/// payload as it is (`parseJSON(payload, payload)`), anything else as a string. The payload is
+/// embedded without parsing it again.
+pub(crate) fn frame(topic: &str, payload: &Body) -> String {
+    let topic = Json::from(topic);
+    if payload.is_json() {
+        format!(r#"{{"topic":{topic},"payload":{}}}"#, payload.as_str())
+    } else {
+        let text = Json::from(payload.as_str());
+        format!(r#"{{"topic":{topic},"payload":{text}}}"#)
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+    use crate::transport::parse_payload;
+
+    /// The frames zigbee2mqtt-rs sent before payloads were embedded: parsed and serialised
+    /// again.
+    pub(crate) fn reference_frame(topic: &str, payload: &str) -> String {
+        json!({"topic": topic, "payload": parse_payload(payload)}).to_string()
+    }
+
+    #[test]
+    fn frames_embed_the_payload_byte_for_byte() {
+        let payloads = [
+            r#"{"state":"ON","brightness":254,"color":{"x":0.3127,"y":0.329},"linkquality":96}"#,
+            r#"{"temperature":21.37,"humidity":48.1,"battery":100,"voltage":3005}"#,
+            r#"{"message":"z2m: \"quoted\" \\ back\nslash","level":"info"}"#,
+            r#"{"type":"device_joined","data":{"friendly_name":"Kuchyň ☀","ieee_address":"0x00124b0022334455"}}"#,
+            r#"{"data":{},"status":"error","error":"Device 'x' does not exist","transaction":"a1"}"#,
+            r#"[{"id":1,"members":[],"scenes":[]}]"#,
+            r#"{"state":"online"}"#,
+            r#"{"value":-1.5e-7,"big":18446744073709551615,"neg":-9007199254740993}"#,
+            "online",
+            "",
+            "ON",
+            "21.5",
+            "true",
+            "null",
+            r#""quoted""#,
+            "not {json",
+        ];
+        for payload in payloads {
+            let body = Body::new(payload.to_string());
+            assert_eq!(
+                frame("dev/a\"b", &body),
+                reference_frame("dev/a\"b", payload),
+                "{payload}"
+            );
         }
     }
 }

@@ -294,7 +294,7 @@ mod tests {
         #[tokio::test(start_paused = true)]
         async fn steps_until_stopped_and_follows_the_direction() {
             let c = controller();
-            let mut events = c.subscribe();
+            let mut events = c.subscribe("test");
             let mut last_delta = move || {
                 let mut delta = None;
                 while let Ok(e) = events.try_recv() {

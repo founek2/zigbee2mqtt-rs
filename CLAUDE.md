@@ -145,8 +145,12 @@ update its callers in the same change.
   cleared in `App::remove_group` (`Zigbee::forget_group` for the core's part).
 * Neither knows about topics. To make the bridge republish something, emit an event or call
   `notify_devices_changed`, never the bus.
-* Services and `z2m/` get notified through `App::subscribe`. Don't add callbacks into `core/`
-  or `app/`.
+* Services and `z2m/` get notified through `App::subscribe(name)`. Don't add callbacks into
+  `core/` or `app/`. Each subscriber has a bounded queue (`core/events/queue.rs`), so emitting
+  never waits and may happen under a lock. A subscriber that falls behind gets repeated
+  notifications once and, beyond 256 queued events, only an entity's latest state; a new event
+  variant must be placed in one of those classes (`Kind::of`). No unbounded channel outside
+  the log path and the adapter.
 * Files are never written under a lock. A store builds its `FileWrite`s in `take_dirty`, and
   `App::persist` writes them after releasing the locks. A `Config` change or a structural
   database change wakes the persistence, so it is written right away.

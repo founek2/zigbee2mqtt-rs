@@ -22,14 +22,14 @@ use std::path::Path;
 use std::sync::{Arc, Weak};
 
 use parking_lot::{Mutex, MutexGuard};
-use tokio::sync::{Notify, mpsc, watch};
+use tokio::sync::{Notify, watch};
 
 pub use groups::GroupInfo;
 pub use management::{EntityOptions, RemoveDevice};
 
 use crate::adapter::{Adapter, NetworkInfo};
 use crate::config::{Config, DeviceSettings, Settings};
-use crate::core::{ControllerEvent, ConverterContext, EventHub, Host, Zigbee};
+use crate::core::{ControllerEvent, ConverterContext, EventHub, Events, Host, Zigbee};
 use crate::database::{Database, DeviceRecord};
 use crate::devices::{Payload, Registry};
 use crate::types::{EntityId, Ieee};
@@ -124,8 +124,8 @@ impl App {
 
     /// Events of the application and the core from now on; every subscriber gets all of them,
     /// in order.
-    pub fn subscribe(&self) -> mpsc::UnboundedReceiver<ControllerEvent> {
-        self.events.subscribe()
+    pub fn subscribe(&self, name: &'static str) -> Events {
+        self.events.subscribe(name)
     }
 
     /// The settings now and after every change (`bridge/request/options`, renames, ...).

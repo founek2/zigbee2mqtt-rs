@@ -83,7 +83,7 @@ impl<C: DeviceIo> Ota<C> {
         ieee: Ieee,
         source: &Source,
         settings: DataSettings,
-        rx: &mut mpsc::UnboundedReceiver<OtaFrame>,
+        rx: &mut mpsc::Receiver<OtaFrame>,
         query: Option<OtaFrame>,
     ) -> Result<(u32, Option<u32>)> {
         let target = Target {
@@ -213,7 +213,7 @@ impl<C: DeviceIo> Ota<C> {
         target: &Target,
         image: &Image,
         settings: DataSettings,
-        rx: &mut mpsc::UnboundedReceiver<OtaFrame>,
+        rx: &mut mpsc::Receiver<OtaFrame>,
     ) -> Result<OtaFrame> {
         let ieee = target.ieee;
         let blocks = image.total_size.div_ceil(u32::from(settings.base_size));

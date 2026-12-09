@@ -76,8 +76,9 @@ flowchart TB
 ```
 
 Each two-way arrow is labelled `down / up`: what the upper side sends down, then what comes back
-up. `ControllerEvent`s go to every subscriber over its own unbounded channel; `Zigbee` and `App`
-emit into one shared `EventHub`.
+up. `ControllerEvent`s go to every subscriber through its own bounded queue (step 6 of the
+migration); `Zigbee` and `App` emit into one shared `EventHub`. A bus message is one
+`Arc<Published>` shared by the subscribers and the retained cache.
 
 ### 2.1 Layers
 
@@ -115,9 +116,9 @@ checks that `core/` names nothing above it (`core::tests::imports_nothing_from_t
 6. Without a lock, it runs the `fromZigbee` converters, executes responder actions in a spawned
    task, and hands the payload to the host, which merges it into the state cache.
 7. The application emits `ControllerEvent::StateChanged`.
-8. The bridge serialises the state into a `String` and publishes it on the bus.
-9. MQTT sends it. The WebSocket parses the payload back into JSON to wrap it in
-   `{topic, payload}`.
+8. The bridge serialises the state into a `String` and publishes it on the bus, which checks
+   once whether it is JSON.
+9. MQTT sends it. The WebSocket embeds it as it is in `{"topic":..,"payload":..}`.
 
 **`<device>/set`**: the transport sends an `Inbound` message to the bridge, which spawns a task per
 message. `App::set_on` routes each key to its converter. The converter returns `Action`s

@@ -35,7 +35,7 @@ use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 use std::time::Duration;
 
-use tokio::sync::{broadcast, mpsc};
+use tokio::sync::broadcast;
 
 use super::DeviceIo;
 use crate::adapter::NetworkInfo;
@@ -43,7 +43,7 @@ use crate::app::App;
 use crate::bus::Bus;
 use crate::config::LastSeen;
 use crate::config::{HomeAssistantSettings, Settings};
-use crate::core::{ControllerEvent, InterviewStatus};
+use crate::core::{ControllerEvent, Events, InterviewStatus};
 use crate::types::{EntityId, Ieee};
 
 /// Delays of the extension (zigbee2mqtt's values by default; tests use short ones).
@@ -147,7 +147,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
         bus: Arc<Bus>,
         options: Options,
         network: &NetworkInfo,
-        events: mpsc::UnboundedReceiver<ControllerEvent>,
+        events: Events,
     ) -> Option<Arc<Self>> {
         if options.homeassistant.discovery_topic == options.base_topic {
             tracing::error!(
@@ -172,7 +172,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
         Some(this)
     }
 
-    fn start(self: Arc<Self>, mut events: mpsc::UnboundedReceiver<ControllerEvent>) {
+    fn start(self: Arc<Self>, mut events: Events) {
         let ha = &self.options.homeassistant;
         let mut mqtt = self.bus.external_messages();
         self.bus.subscribe_external(&ha.status_topic);

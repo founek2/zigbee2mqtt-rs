@@ -15,7 +15,7 @@ use tokio::sync::mpsc;
 use crate::app::App;
 use crate::bus::{Bus, Inbound};
 use crate::config::DeviceSettings;
-use crate::core::{ControllerEvent, InterviewStatus};
+use crate::core::{ControllerEvent, Events, InterviewStatus};
 use crate::database::{BindTarget, DeviceRecord, InterviewState, scene_list};
 use crate::devices::PayloadExt;
 use crate::protocol::zcl;
@@ -77,11 +77,7 @@ impl Bridge {
 
     /// Publishes everything retained, then follows the controller `events` and handles the
     /// requests arriving on `inbound` (MQTT / WebSocket).
-    pub fn start(
-        self: &Arc<Self>,
-        events: mpsc::UnboundedReceiver<ControllerEvent>,
-        mut inbound: mpsc::Receiver<Inbound>,
-    ) {
+    pub fn start(self: &Arc<Self>, events: Events, mut inbound: mpsc::Receiver<Inbound>) {
         self.publish_all();
         self.publish_cached_states();
         self.spawn_health();

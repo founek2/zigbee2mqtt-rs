@@ -56,7 +56,7 @@ fn heartbeat(linkquality: u8) -> ZclMessage {
 #[tokio::test]
 async fn message_without_converted_payload_still_records_linkquality() {
     let c = controller();
-    let mut events = c.subscribe();
+    let mut events = c.subscribe("test");
     c.zigbee().process_message(IEEE, heartbeat(216));
     assert_eq!(c.state(IEEE)["linkquality"], 216);
     let published = std::iter::from_fn(|| events.try_recv().ok()).find_map(|e| match e {
@@ -74,7 +74,7 @@ async fn message_without_converted_payload_still_records_linkquality() {
 #[tokio::test]
 async fn write_command_is_a_write_message() {
     let c = controller();
-    let mut events = c.subscribe();
+    let mut events = c.subscribe("test");
     let from = super::Source {
         nwk: REMOTE_NWK,
         endpoint: 1,
@@ -117,7 +117,7 @@ fn no_default_response_to_a_broadcast() {
     ));
 }
 
-fn published(events: &mut tokio::sync::mpsc::UnboundedReceiver<ControllerEvent>) -> Vec<Payload> {
+fn published(events: &mut crate::core::Events) -> Vec<Payload> {
     std::iter::from_fn(|| events.try_recv().ok())
         .filter_map(|e| match e {
             ControllerEvent::StateChanged { ieee, state } if ieee == IEEE => Some(state),
@@ -135,7 +135,7 @@ async fn elapsed_since_the_previous_message() {
         "elapsed",
         "homeassistant: false\nadvanced:\n  elapsed: true\n  last_seen: epoch\n",
     );
-    let mut events = c.subscribe();
+    let mut events = c.subscribe("test");
     c.zigbee().process_message(IEEE, heartbeat(216));
     c.zigbee().process_message(IEEE, heartbeat(216));
     let states = published(&mut events);
@@ -153,7 +153,7 @@ async fn no_elapsed_for_unpublished_messages() {
         "elapsed-unpublished",
         "homeassistant: false\nadvanced:\n  elapsed: true\n",
     );
-    let mut events = c.subscribe();
+    let mut events = c.subscribe("test");
     c.zigbee().process_message(IEEE, heartbeat(216));
     c.zigbee().process_message(IEEE, heartbeat(216));
     let states = published(&mut events);
@@ -169,7 +169,7 @@ async fn no_elapsed_for_unpublished_messages() {
 async fn without_cache_state_only_the_update_is_published() {
     let yaml = "homeassistant: false\nadvanced:\n  cache_state: false\n";
     let c = controller_with("nocache", yaml);
-    let mut events = c.subscribe();
+    let mut events = c.subscribe("test");
     c.publish_state(
         IEEE,
         Payload::from_iter([("smoke".to_string(), json!(false))]),

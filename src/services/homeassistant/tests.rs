@@ -57,7 +57,7 @@ const TIMINGS: Timings = Timings {
 struct Setup {
     app: Arc<App>,
     bus: Arc<Bus>,
-    published: broadcast::Receiver<Published>,
+    published: broadcast::Receiver<Arc<Published>>,
     dir: PathBuf,
 }
 
@@ -94,13 +94,13 @@ impl Setup {
             self.bus.clone(),
             options,
             &network(),
-            self.app.subscribe(),
+            self.app.subscribe("test"),
         )
         .expect("enabled")
     }
 
     /// Everything published so far: (topic, payload, retain, external).
-    fn drain(&mut self) -> Vec<Published> {
+    fn drain(&mut self) -> Vec<Arc<Published>> {
         let mut out = vec![];
         while let Ok(p) = self.published.try_recv() {
             out.push(p);
@@ -111,8 +111,8 @@ impl Setup {
     fn external(&mut self) -> Vec<(String, String)> {
         self.drain()
             .into_iter()
-            .filter(Published::is_external)
-            .map(|p| (p.topic, p.payload))
+            .filter(|p| p.is_external())
+            .map(|p| (p.topic.clone(), p.payload.to_string()))
             .collect()
     }
 }
@@ -338,7 +338,7 @@ async fn actions_become_device_triggers() {
     // the same value again: no new discovery
     s.app.publish_state(ieee(PLUG), action());
     tokio::time::sleep(Duration::from_millis(50)).await;
-    assert!(!s.drain().iter().any(Published::is_external));
+    assert!(!s.drain().iter().any(|p| p.is_external()));
     assert!(
         !s.app.state(ieee(PLUG)).contains_key("action"),
         "actions are not cached"
@@ -355,7 +355,7 @@ async fn legacy_action_sensor_resets_the_action() {
     let _ha = s.spawn();
     wait().await;
     s.drain();
-    let mut events = s.app.subscribe();
+    let mut events = s.app.subscribe("test");
     s.app.publish_state(
         ieee(PLUG),
         Map::from_iter([("action".to_string(), json!("double"))]),
@@ -418,7 +418,7 @@ async fn home_assistant_coming_online_republishes_states() {
         ieee(PLUG),
         Map::from_iter([("state".to_string(), json!("ON"))]),
     );
-    let mut events = s.app.subscribe();
+    let mut events = s.app.subscribe("test");
     let _ha = s.spawn();
     wait().await;
     s.drain();
@@ -663,12 +663,12 @@ async fn group_availability_follows_members() {
         .update_device(ieee(PLUG), crate::database::Change::Volatile, |d| {
             d.last_seen = Some(crate::util::now_ms());
         });
-    let availability = Availability::spawn(s.app.clone(), s.bus.clone(), s.app.subscribe());
+    let availability = Availability::spawn(s.app.clone(), s.bus.clone(), s.app.subscribe("test"));
     availability.start();
     let published: Vec<(String, String)> = s
         .drain()
         .into_iter()
-        .map(|p| (p.topic, p.payload))
+        .map(|p| (p.topic.clone(), p.payload.to_string()))
         .collect();
     assert_eq!(
         find(&published, "Plugs/availability"),
@@ -685,7 +685,7 @@ async fn group_availability_follows_members() {
     let published: Vec<(String, String)> = s
         .drain()
         .into_iter()
-        .map(|p| (p.topic, p.payload))
+        .map(|p| (p.topic.clone(), p.payload.to_string()))
         .collect();
     assert!(
         published

@@ -24,7 +24,7 @@ use tokio::sync::{mpsc, oneshot};
 use tokio::time::Instant;
 
 use super::Bridge;
-use crate::core::ControllerEvent;
+use crate::core::Events;
 use crate::util::until;
 
 /// How long changes are collected before the snapshots are published.
@@ -167,10 +167,7 @@ impl Bridge {
     }
 
     /// Starts the publisher task on the controller's `events`.
-    pub(super) fn spawn_publisher(
-        self: &Arc<Self>,
-        events: mpsc::UnboundedReceiver<ControllerEvent>,
-    ) {
+    pub(super) fn spawn_publisher(self: &Arc<Self>, events: Events) {
         let (tx, rx) = mpsc::channel(OUTGOING_CAPACITY);
         if self.outgoing.set(tx).is_err() {
             tracing::warn!("The bridge publisher is already running");
@@ -181,7 +178,7 @@ impl Bridge {
 
     async fn publisher(
         self: Arc<Self>,
-        mut events: mpsc::UnboundedReceiver<ControllerEvent>,
+        mut events: Events,
         mut outgoing: mpsc::Receiver<Outgoing>,
     ) {
         loop {
@@ -210,13 +207,13 @@ impl Bridge {
 mod tests {
     use super::*;
     use crate::bus::{Bus, Published};
-    use crate::core::InterviewStatus;
+    use crate::core::{ControllerEvent, EventHub, InterviewStatus};
     use tokio::sync::broadcast;
 
     struct Harness {
         bridge: Arc<Bridge>,
-        events: mpsc::UnboundedSender<ControllerEvent>,
-        rx: broadcast::Receiver<Published>,
+        events: EventHub,
+        rx: broadcast::Receiver<Arc<Published>>,
         dir: std::path::PathBuf,
         _bus: Arc<Bus>,
     }
@@ -227,8 +224,8 @@ mod tests {
             let (bridge, bus, dir) =
                 super::super::test_support::test_bridge(name, "homeassistant: false\n");
             let rx = bus.subscribe();
-            let (events, events_rx) = mpsc::unbounded_channel();
-            bridge.spawn_publisher(events_rx);
+            let events = EventHub::default();
+            bridge.spawn_publisher(events.subscribe("bridge"));
             Self {
                 bridge,
                 events,
@@ -239,13 +236,13 @@ mod tests {
         }
 
         fn emit(&self, event: ControllerEvent) {
-            self.events.send(event).unwrap();
+            self.events.emit(event);
         }
 
         /// The topics published since the last call, in order (only bridge topics).
         fn published(&mut self) -> Vec<String> {
             std::iter::from_fn(|| self.rx.try_recv().ok())
-                .map(|p| p.topic)
+                .map(|p| p.topic.clone())
                 .filter(|t| t.starts_with("bridge/"))
                 .collect()
         }
@@ -406,7 +403,7 @@ mod tests {
         bridge.mark(Snapshots::INFO);
         bridge.flush().await;
         let topics: Vec<String> = std::iter::from_fn(|| rx.try_recv().ok())
-            .map(|p| p.topic)
+            .map(|p| p.topic.clone())
             .collect();
         assert_eq!(
             topics,

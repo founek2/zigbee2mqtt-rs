@@ -298,7 +298,7 @@ mod tests {
         bridge.publish_device_state(Ieee(0x0012_4b00_0000_0001), state(json!({"state": "ON"})));
         bridge.publish_group_state(5, state(json!({"state": "OFF"})));
         let published: Vec<_> = std::iter::from_fn(|| rx.try_recv().ok())
-            .map(|p| (p.topic, p.scope, p.retain, p.qos, p.expiry))
+            .map(|p| (p.topic.clone(), p.scope, p.retain, p.qos, p.expiry))
             .collect();
         assert_eq!(
             published,
@@ -310,5 +310,80 @@ mod tests {
             ]
         );
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// The WebSocket embeds a payload as it was published. For everything the bridge publishes
+    /// that is byte for byte the frame it sent before, when it parsed the payload and
+    /// serialised it again.
+    #[tokio::test]
+    async fn websocket_frames_are_unchanged() {
+        use std::sync::Arc;
+
+        use crate::app::test_support::{controller_in, test_dir};
+        use crate::bus::Bus;
+        use crate::core::ControllerEvent;
+        use crate::services::ota::Ota;
+        use crate::transport::websocket::{frame, tests::reference_frame};
+
+        let smoke = Ieee(0xc4d8_c8ff_fe12_1215);
+        let records = [
+            json!({
+                "id": 2, "type": "EndDevice", "ieeeAddr": smoke, "nwkAddr": 59453,
+                "manufName": "_TZE284_0zaf1cr8", "modelId": "TS0601", "epList": [1],
+                "endpoints": {}, "interviewCompleted": true, "meta": {}, "lastSeen": 1_700_000_000_000_i64
+            }),
+            json!({
+                "id": 3, "type": "EndDevice", "ieeeAddr": "0xa4c1380f2d12ffff", "nwkAddr": 27563,
+                "manufName": "SONOFF", "modelId": "SNZB-02DR2", "epList": [1],
+                "endpoints": {}, "interviewCompleted": true, "meta": {"configured": 1}
+            }),
+            json!({
+                "id": 4, "type": "EndDevice", "ieeeAddr": "0x00158d0001234567", "nwkAddr": 4660,
+                "manufName": "Shelly", "modelId": "BLU Remote Control ZB", "epList": [1],
+                "endpoints": {}, "interviewCompleted": true, "meta": {}
+            }),
+        ];
+        let yaml = "homeassistant: false\ndevices:\n  '0xc4d8c8fffe121215':\n    friendly_name: Kuchyň \"kouř\"\ngroups:\n  '5':\n    friendly_name: room\n";
+        let dir = test_dir("frames");
+        let app = controller_in(&dir, yaml, &records);
+        let ota = Ota::spawn(app.clone(), &dir, app.subscribe("test"));
+        let bus = Arc::new(Bus::new());
+        let bridge = Bridge::new(app, bus.clone(), ota, json!({"type": "object"}));
+        let mut rx = bus.subscribe();
+
+        let state = |v: Json| v.as_object().unwrap().clone();
+        bridge.publish_all();
+        bridge.publish_device_state(
+            smoke,
+            state(json!({"smoke": false, "battery": 100, "temperature": 21.37, "humidity": 48.1})),
+        );
+        bridge.publish_group_state(5, state(json!({"state": "ON", "brightness": 254})));
+        bridge.on_event(ControllerEvent::DeviceJoined { ieee: smoke });
+        bridge.on_event(ControllerEvent::DeviceRemoved {
+            ieee: smoke,
+            friendly_name: "Kuchyň \"kouř\"".into(),
+        });
+        bridge.bus.log("info", "z2m: \"quoted\" \\ line\nbreak");
+        bridge.flush().await;
+
+        let messages: Vec<_> = std::iter::from_fn(|| rx.try_recv().ok()).collect();
+        let topics: Vec<&str> = messages.iter().map(|p| p.topic.as_str()).collect();
+        for topic in [
+            "bridge/info",
+            "bridge/devices",
+            "bridge/groups",
+            "bridge/definitions",
+        ] {
+            assert!(topics.contains(&topic), "{topic} in {topics:?}");
+        }
+        for p in &messages {
+            assert_eq!(
+                frame(&p.topic, &p.payload),
+                reference_frame(&p.topic, &p.payload),
+                "{}",
+                p.topic
+            );
+        }
+        std::fs::remove_dir_all(dir).ok();
     }
 }

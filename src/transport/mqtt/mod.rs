@@ -44,13 +44,13 @@ async fn run_mqtt(
     let retain = !settings.force_disable_retain;
     let (client, mut eventloop) = client::connect(options, 256);
     // the message of a bus publish (topic under `base_topic` unless external)
-    let message = move |base: &str, p: Published| Message {
+    let message = move |base: &str, p: Arc<Published>| Message {
         topic: if p.is_external() {
-            p.topic
+            p.topic.clone()
         } else {
             format!("{base}/{}", p.topic)
         },
-        payload: p.payload,
+        payload: p.payload.as_bytes().to_vec(),
         qos: p.qos,
         retain: p.retain && retain,
         expiry: p.expiry,

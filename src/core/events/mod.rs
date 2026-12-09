@@ -1,13 +1,17 @@
-//! Domain events emitted by the [`super::Zigbee`].
+//! Domain events emitted by the [`super::Zigbee`] and the application.
 //!
-//! The controller does not know who consumes them: the zigbee2mqtt bridge turns them into
-//! `bridge/*` topics and device state messages, the availability and OTA services react to
-//! device activity. Every subscriber gets every event, in order, over its own unbounded
-//! channel (nothing is dropped when a subscriber is slow).
+//! They don't know who consumes them: the zigbee2mqtt bridge turns them into `bridge/*` topics
+//! and device state messages, the services react to device activity. Every subscriber has its
+//! own bounded queue ([`Events`]); emitting never waits, see [`queue`] for what a subscriber
+//! that falls behind gets.
+
+mod queue;
+
+use std::sync::Arc;
 
 use parking_lot::Mutex;
 
-use tokio::sync::mpsc;
+pub use queue::Events;
 
 use crate::devices::Payload;
 use crate::types::{EntityId, Ieee};
@@ -102,23 +106,33 @@ pub enum ControllerEvent {
     },
 }
 
+/// The subscribers' queues. Both the core and the application emit into the one hub.
 #[derive(Default)]
 pub(crate) struct EventHub {
-    subscribers: Mutex<Vec<mpsc::UnboundedSender<ControllerEvent>>>,
+    subscribers: Mutex<Vec<Arc<queue::Queue>>>,
 }
 
 impl EventHub {
-    pub(crate) fn subscribe(&self) -> mpsc::UnboundedReceiver<ControllerEvent> {
-        let (tx, rx) = mpsc::unbounded_channel();
-        self.subscribers.lock().push(tx);
-        rx
+    /// A new subscriber; `name` appears in the warnings when it falls behind.
+    pub(crate) fn subscribe(&self, name: &'static str) -> Events {
+        let (queue, events) = queue::Queue::new(name);
+        self.subscribers.lock().push(queue);
+        events
     }
 
+    /// Queues `event` for every subscriber, without waiting (it may be called under a lock).
     pub(crate) fn emit(&self, event: ControllerEvent) {
         // subscribers that went away are dropped
-        self.subscribers
-            .lock()
-            .retain(|tx| tx.send(event.clone()).is_ok());
+        self.subscribers.lock().retain(|q| q.push(&event));
+    }
+}
+
+impl Drop for EventHub {
+    /// The subscribers' `recv` returns `None` once their queue is empty.
+    fn drop(&mut self) {
+        for q in self.subscribers.get_mut().iter() {
+            q.close();
+        }
     }
 }
 
@@ -129,7 +143,7 @@ mod tests {
     #[test]
     fn every_subscriber_gets_every_event_in_order() {
         let hub = EventHub::default();
-        let (mut a, mut b) = (hub.subscribe(), hub.subscribe());
+        let (mut a, mut b) = (hub.subscribe("a"), hub.subscribe("b"));
         hub.emit(ControllerEvent::DevicesChanged);
         hub.emit(ControllerEvent::DeviceSeen { ieee: Ieee(1) });
         for rx in [&mut a, &mut b] {
@@ -142,5 +156,22 @@ mod tests {
         hub.emit(ControllerEvent::InfoChanged);
         assert_eq!(hub.subscribers.lock().len(), 1);
         assert!(matches!(b.try_recv(), Ok(ControllerEvent::InfoChanged)));
+    }
+
+    #[tokio::test]
+    async fn receivers_end_when_the_hub_is_gone() {
+        let hub = EventHub::default();
+        let mut rx = hub.subscribe("a");
+        hub.emit(ControllerEvent::InfoChanged);
+        drop(hub);
+        assert!(matches!(
+            rx.recv().await,
+            Some(ControllerEvent::InfoChanged)
+        ));
+        assert!(rx.recv().await.is_none());
+        assert!(matches!(
+            rx.try_recv(),
+            Err(queue::TryRecvError::Disconnected)
+        ));
     }
 }

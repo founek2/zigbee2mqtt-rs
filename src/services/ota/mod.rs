@@ -33,7 +33,7 @@ pub use request::OtaError;
 
 use super::DeviceIo;
 use crate::app::App;
-use crate::core::{ControllerEvent, OtaFrame};
+use crate::core::{ControllerEvent, Events, OtaFrame};
 use crate::database::DeviceRecord;
 use crate::devices::{Fields, OtaExtraMetas, Payload, PayloadExt};
 use crate::protocol::ota::{CLUSTER, cmd, status};
@@ -64,13 +64,17 @@ enum UpdateState<'a> {
     Checked(&'a Check),
 }
 
+/// genOta commands of a device in a check / update waiting to be handled: a device sends one
+/// request and waits for the answer, so a few are plenty.
+const FRAMES_QUEUED: usize = 16;
+
 pub struct Ota<C: DeviceIo = Arc<App>> {
     io: C,
     data_dir: PathBuf,
     /// devices with a check / update in progress
     in_progress: Mutex<HashSet<Ieee>>,
     /// receivers of genOta commands of devices in a check / update
-    waiters: Mutex<HashMap<Ieee, mpsc::UnboundedSender<OtaFrame>>>,
+    waiters: Mutex<HashMap<Ieee, mpsc::Sender<OtaFrame>>>,
     abort: Mutex<HashSet<Ieee>>,
     announce: Mutex<HashMap<Ieee, oneshot::Sender<()>>>,
     last_checked: Mutex<HashMap<Ieee, i64>>,
@@ -105,7 +109,7 @@ pub(super) fn ota_endpoint(dev: &DeviceRecord) -> Result<u8> {
 }
 
 pub(super) async fn next_frame(
-    rx: &mut mpsc::UnboundedReceiver<OtaFrame>,
+    rx: &mut mpsc::Receiver<OtaFrame>,
     commands: &[u8],
     timeout: Duration,
 ) -> Result<OtaFrame> {
@@ -126,11 +130,7 @@ pub(super) async fn next_frame(
 impl<C: DeviceIo> Ota<C> {
     /// Creates the service and follows the controller `events`. After a restart nothing is
     /// updating any more: progress is dropped from the device states, `updating` -> `idle`.
-    pub fn spawn(
-        io: C,
-        data_dir: &Path,
-        mut events: mpsc::UnboundedReceiver<ControllerEvent>,
-    ) -> Arc<Self> {
+    pub fn spawn(io: C, data_dir: &Path, mut events: Events) -> Arc<Self> {
         io.edit_states(|state| {
             if let Some(Json::Object(update)) = state.get_mut("update") {
                 update.remove("progress");
@@ -164,11 +164,11 @@ impl<C: DeviceIo> Ota<C> {
         this
     }
 
-    fn busy(&self, ieee: Ieee) -> Option<(Busy<'_, C>, mpsc::UnboundedReceiver<OtaFrame>)> {
+    fn busy(&self, ieee: Ieee) -> Option<(Busy<'_, C>, mpsc::Receiver<OtaFrame>)> {
         if !self.in_progress.lock().insert(ieee) {
             return None;
         }
-        let (tx, rx) = mpsc::unbounded_channel();
+        let (tx, rx) = mpsc::channel(FRAMES_QUEUED);
         self.waiters.lock().insert(ieee, tx);
         Some((Busy { ota: self, ieee }, rx))
     }
@@ -199,7 +199,10 @@ impl<C: DeviceIo> Ota<C> {
     /// Called for every genOta command a device sends (client -> server).
     fn on_device_command(self: &Arc<Self>, ieee: Ieee, frame: OtaFrame) {
         if let Some(tx) = self.waiters.lock().get(&ieee) {
-            let _ = tx.send(frame);
+            // the device repeats a request that gets no answer
+            if let Err(mpsc::error::TrySendError::Full(_)) = tx.try_send(frame) {
+                tracing::warn!("OTA of {ieee}: a request is dropped, the update falls behind");
+            }
             return;
         }
         if frame.command == cmd::QUERY_NEXT_IMAGE_REQUEST {
@@ -306,7 +309,7 @@ impl<C: DeviceIo> Ota<C> {
         name: &str,
         source: &Source,
         frame: OtaFrame,
-        rx: &mut mpsc::UnboundedReceiver<OtaFrame>,
+        rx: &mut mpsc::Receiver<OtaFrame>,
     ) {
         tracing::info!("Updating '{name}' to latest firmware");
         let settings = self.data_settings(&Json::Null);
@@ -329,7 +332,7 @@ impl<C: DeviceIo> Ota<C> {
         &self,
         dev: &DeviceRecord,
         endpoint: u8,
-        rx: &mut mpsc::UnboundedReceiver<OtaFrame>,
+        rx: &mut mpsc::Receiver<OtaFrame>,
     ) -> Result<(Current, OtaFrame)> {
         self.send(dev, endpoint, cmd::IMAGE_NOTIFY, None, vec![0x00, 100])
             .await
@@ -449,7 +452,7 @@ impl<C: DeviceIo> Ota<C> {
         &self,
         ieee: Ieee,
         source: &Source,
-        rx: &mut mpsc::UnboundedReceiver<OtaFrame>,
+        rx: &mut mpsc::Receiver<OtaFrame>,
     ) -> Result<Check> {
         let dev = self.device(ieee)?;
         let extra = self
@@ -491,7 +494,7 @@ mod tests {
         // automatic checks are off by default here
         let yaml = "homeassistant: false\nota:\n  disable_automatic_update_check: false\n";
         let c = controller_with("ota-interval", yaml, &[]);
-        let ota = Ota::spawn(c.clone(), &std::env::temp_dir(), c.subscribe());
+        let ota = Ota::spawn(c.clone(), &std::env::temp_dir(), c.subscribe("test"));
         let ieee = Ieee(0x0012_4b00_0000_0001);
         assert!(ota.automatic_check_due(ieee), "never checked");
         ota.last_checked.lock().insert(ieee, now_ms() - 5 * 60_000);

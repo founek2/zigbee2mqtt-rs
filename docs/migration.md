@@ -78,7 +78,7 @@ them.
 | D4 | May `z2m-api` call `zigbee-core` directly, or only through `app`? | **decided (step 5):** directly for pure Zigbee operations (bind, raw ZCL, network scan, interview); `app` only for names, state, settings and extensions. Otherwise `app` grows one pass-through method per operation | 5 |
 | D5 | How extensions run. Architecture 4.3 has one host task calling synchronous `on_event`. Availability pings and OTA transfers await responses, so each would become a state machine | one task per extension (`async fn run(self, cx)`) that owns its state; the host starts, stops and restarts them | 7 |
 | D6 | Versions of the new crates | lockstep with the root package (`version.workspace = true`), published together, bottom up | 9 |
-| D7 | New dependency `tokio-util` (`TaskTracker`, `CancellationToken`) | accept; it's part of the Tokio project and small | 6 |
+| D7 | New dependency `tokio-util` (`TaskTracker`, `CancellationToken`) | **decided (step 6):** accept; it's part of the Tokio project and small (already in `Cargo.lock` through axum) | 6 |
 | D8 | New dependency `serde_path_to_error`, for ajv's wording of an invalid setting (`advanced/last_seen must be equal to one of the allowed values`). `serde_yaml::from_value` reports no path, only `unknown variant 'nope', expected one of ..` | **decided (step 4):** accept; it's small (by serde's author, no other dependencies, already in `Cargo.lock` through axum) and gives every typed setting its path | 4 |
 
 ## 4. Steps
@@ -631,6 +631,33 @@ architecture.md 2.
 * `herdsman/` is gone.
 
 ### Step 6: bounded events, shared payloads, lifecycle
+
+**Status: 6.1 to 6.3 done** (branch `feature/modularity`); 6.4 to do. Decided: D7 accepted;
+6.4 follows zigbee2mqtt 2.14.3's shutdown order (state files, `bridge/state` offline and the
+MQTT disconnect, then herdsman's stop: permit join off, coordinator backup, database);
+`ControllerEvent` is split in step 7. How it differs from the sub-steps below:
+
+* **6.1:**
+  * A waiting `StateChanged` / `GroupStateChanged` is replaced by the entity's newer one only
+    while the subscriber lags (256 queued events, `LAG`). The core handles a burst of frames
+    before the bridge runs, so replacing always would drop state messages zigbee2mqtt publishes,
+    with their `action` values.
+  * `DeviceSeen` is a notification too (per device), so is `ScenesChanged` (per entity).
+  * Nothing merges with an event queued before a discrete event: a device seen, gone and seen
+    again is still there in the end.
+  * Beyond 1024 queued events (`CAPACITY`) the oldest discrete event is dropped; notifications
+    and states are bounded by the number of entities.
+  * `EventHub::subscribe(name)`; a lagging subscriber is logged once when it starts falling
+    behind and once when it has caught up, with what it missed.
+  * The OTA service's per-device frame channel is bounded (16, `try_send`).
+* **6.2:** the payload is `bus::Body` (an `Arc<str>` and whether it is JSON, checked once on
+  publishing), not `Arc<RawValue>`: empty payloads (clearing a retained topic) and `output:
+  attribute` values aren't JSON, and zigbee2mqtt's frontend sends those as strings.
+  `websocket::frame` embeds a JSON payload as it is. Its test compares it with the old frame
+  (parsed and serialised again) for a fixed set of payloads and for everything a bridge with
+  devices publishes, `bridge/definitions` included.
+* **6.3:** as planned (the WebSocket client gets the retained messages and device states
+  again).
 
 **Problem:** controller events go to each subscriber over an unbounded channel, and they are
 emitted under the lock, so `emit` must never wait. Unbounded channels today:

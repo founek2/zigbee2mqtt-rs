@@ -17,13 +17,13 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use serde_json::{Value as Json, json};
-use tokio::sync::{Notify, mpsc};
+use tokio::sync::Notify;
 use tokio::task::AbortHandle;
 
 use super::DeviceIo;
 use crate::app::{App, GroupInfo};
 use crate::bus::Bus;
-use crate::core::ControllerEvent;
+use crate::core::{ControllerEvent, Events};
 use crate::database::DeviceRecord;
 use crate::devices::{Action, Fields, ZclAction};
 use crate::types::{DeviceType, Ieee};
@@ -109,11 +109,7 @@ fn ping_action(dev: &DeviceRecord) -> Action {
 impl<C: DeviceIo> Availability<C> {
     /// Creates the service and follows the controller `events`; nothing is tracked before
     /// [`Self::start`].
-    pub fn spawn(
-        io: C,
-        bus: Arc<Bus>,
-        mut events: mpsc::UnboundedReceiver<ControllerEvent>,
-    ) -> Arc<Self> {
+    pub fn spawn(io: C, bus: Arc<Bus>, mut events: Events) -> Arc<Self> {
         let this = Arc::new(Self {
             io,
             bus,

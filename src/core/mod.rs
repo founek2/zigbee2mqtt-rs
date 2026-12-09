@@ -40,7 +40,7 @@ use tokio::sync::Notify;
 pub use configure::ConfigureTrigger;
 pub use error::{CoreError, CoreResult, KeyError};
 pub(crate) use events::EventHub;
-pub use events::{ControllerEvent, InterviewStatus, OtaFrame};
+pub use events::{ControllerEvent, Events, InterviewStatus, OtaFrame};
 pub use execute::{GroupMember as TargetMember, Target};
 pub use host::{ConverterContext, DeviceOptions, Host};
 pub use network_scan::Scan;

@@ -14,7 +14,7 @@ use crate::adapter::{self, Adapter, NetworkInfo, StartResult};
 use crate::app::App;
 use crate::bus::Bus;
 use crate::config::{Config, FrontendSettings, SerialSettings};
-use crate::core::{ControllerEvent, Zigbee};
+use crate::core::{ControllerEvent, Events, Zigbee};
 use crate::database::Database;
 use crate::devices::{self, Registry};
 use crate::services::availability::Availability;
@@ -95,7 +95,7 @@ enum Stop {
 pub async fn run(options: Options) -> Result<()> {
     let built = Built::new(options).await?;
     let restart = built.bridge.restart_requested();
-    let mut events = built.app.subscribe();
+    let mut events = built.app.subscribe("runtime");
     let running = built.start().await;
     let stop = tokio::select! {
         r = shutdown_signal() => {
@@ -115,7 +115,7 @@ pub async fn run(options: Options) -> Result<()> {
 }
 
 /// Waits for [`ControllerEvent::AdapterDisconnected`].
-async fn adapter_disconnected(events: &mut mpsc::UnboundedReceiver<ControllerEvent>) -> String {
+async fn adapter_disconnected(events: &mut Events) -> String {
     while let Some(event) = events.recv().await {
         if let ControllerEvent::AdapterDisconnected { reason } = event {
             return reason;
@@ -149,7 +149,7 @@ struct Built {
     bus: Arc<Bus>,
     app: Arc<App>,
     bridge: Arc<Bridge>,
-    bridge_events: mpsc::UnboundedReceiver<ControllerEvent>,
+    bridge_events: Events,
     availability: Arc<Availability>,
     homeassistant: Option<Arc<HomeAssistant>>,
     adapter_events: Option<mpsc::Receiver<adapter::AdapterEvent>>,
@@ -208,8 +208,9 @@ impl Built {
         log_level.follow(app.settings());
 
         // subscribe before anything can emit events
-        let ota = Ota::spawn(app.clone(), &options.data, app.subscribe());
-        let availability = Availability::spawn(app.clone(), bus.clone(), app.subscribe());
+        let ota = Ota::spawn(app.clone(), &options.data, app.subscribe("ota"));
+        let availability =
+            Availability::spawn(app.clone(), bus.clone(), app.subscribe("availability"));
         let homeassistant = match homeassistant {
             Some(_) if !settings.mqtt.enabled => {
                 tracing::warn!(
@@ -222,14 +223,14 @@ impl Built {
                 bus.clone(),
                 options,
                 app.zigbee().network(),
-                app.subscribe(),
+                app.subscribe("homeassistant"),
             ),
             None => None,
         };
         let mut frontend = settings.frontend.clone();
         let schema = load_assets(&options.assets, &mut frontend).await;
         let bridge = Bridge::new(app.clone(), bus.clone(), ota, schema);
-        let bridge_events = app.subscribe();
+        let bridge_events = app.subscribe("bridge");
         Ok(Self {
             bus,
             app,
