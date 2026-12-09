@@ -5,7 +5,7 @@ use std::sync::Arc;
 use anyhow::{Result, anyhow, bail};
 use serde_json::{Value as Json, json};
 
-use crate::core::Zigbee;
+use crate::Zigbee;
 use adapter::HA_PROFILE;
 use devices::ZclAction;
 use protocol::types::Ieee;

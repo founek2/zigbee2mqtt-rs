@@ -4,7 +4,7 @@
 //!
 //! [`App`] owns its state behind a private mutex, the core ([`Zigbee`]) has its own. The two
 //! locks are never nested: the application never holds its lock while it calls the core, and
-//! the core asks the application ([`crate::core::Host`]) only without holding its lock.
+//! the core asks the application ([`zigbee::Host`]) only without holding its lock.
 
 pub mod availability;
 mod backup;
@@ -23,6 +23,8 @@ mod sim_tests;
 pub mod state;
 #[cfg(test)]
 pub(crate) mod test_support;
+#[cfg(test)]
+mod tests;
 
 use std::path::Path;
 use std::sync::{Arc, Weak};
@@ -37,14 +39,14 @@ pub use groups::GroupInfo;
 pub use management::{EntityOptions, RemoveDevice};
 
 use crate::config::{Config, DeviceSettings, Settings};
-use crate::core::{ConverterContext, Host, Zigbee};
-use crate::tasks::Tasks;
 use adapter::{Adapter, NetworkInfo};
 use devices::{Payload, Registry};
 use model::database::{Database, DeviceRecord};
+use model::tasks::Tasks;
 use model::util::now_ms;
 use protocol::types::{EntityId, Ieee};
 use state::StateCache;
+use zigbee::{ConverterContext, Host, Zigbee};
 
 struct Inner {
     config: Config,

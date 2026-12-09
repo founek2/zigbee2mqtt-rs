@@ -14,11 +14,11 @@ the existing structure: the code base is layered, and each kind of code has one 
 | Vendor logic (`lib/<vendor>.ts`, `<vendor>Extend`, `<vendor>Light`) | `devices/src/vendors/<brand>.rs` or `vendors/<brand>/` (section 2), one per brand | `vendors/gledopto.rs`, `vendors/sonoff/`, `vendors/shelly/` |
 | Rhai binding of a vendor extend | `devices/src/script/modules/<brand>.rs` | `sonoff::` module |
 | Rhai binding of a generic extend | the matching `register_*` function in `devices/src/script/extend_fns/<topic>.rs` (`basic`, `attributes`, `metering`, `light`, `thermostat`, `quirks`; shared argument parsing in `args.rs` and `script/convert.rs`: `endpoint_names`, `flag`, `strings`, `opt_int` for an optional integer that must be valid when given), called from `extend_fns/mod.rs` | `attributes::register_attributes` |
-| A new kind of device request (`Action` variant) | `devices/src/action/mod.rs` + a handler in `src/core/execute/` (section 5) | `Action::Timer` |
+| A new kind of device request (`Action` variant) | `devices/src/action/mod.rs` + a handler in `crates/zigbee/src/execute/` (section 5) | `Action::Timer` |
 | ZCL wire format (data types, frames, cluster table) | `crates/protocol/src/zcl/` | |
 | Tests of a device | `devices/src/tests/<brand>.rs` or `tests/<brand>/<area>.rs` (section 8) | `tests/sonoff/power.rs`, `tests/tuya/lights.rs` |
 
-Dependencies only point down: `protocol` ← `devices` ← `core`. Nothing in `core/`,
+Dependencies only point down: `protocol` ← `devices` ← `zigbee` (crates, so the compiler checks it). Nothing in `crates/zigbee`,
 `crates/protocol` or a generic module may call into `vendors/`. If generic code needs a vendor
 helper, the helper isn't vendor specific: move it down (e.g. the firmware version comparison is
 `DeviceRecord::firmware_supports`, not a SONOFF function).
@@ -123,8 +123,8 @@ A new variant is justified only when it is vendor neutral (a herdsman API, not a
 and it needs all of:
 
 1. a doc comment naming the herdsman equivalent;
-2. a one-line arm in `Zigbee::execute_boxed` (`core/execute/mod.rs`) calling a handler
-   method in the matching file of `core/execute/` (`zcl.rs`, `reads.rs`, `control.rs`,
+2. a one-line arm in `Zigbee::execute_boxed` (`crates/zigbee/src/execute/mod.rs`) calling a handler
+   method in the matching file of `crates/zigbee/src/execute/` (`zcl.rs`, `reads.rs`, `control.rs`,
    `device.rs`). The executor runs actions for a device or a group (`Target`): decide what the
    variant does for a group too, either the same control flow or `device_only(..)` to skip a step
    that only makes sense for one device (binding, reporting, the device record). Never add a

@@ -6,8 +6,8 @@
 use serde_json::Value as Json;
 
 use crate::app::ota::OtaError;
-use crate::core::{CoreError, KeyError};
 use devices::{ConvertError, Verb};
+use zigbee::{CoreError, KeyError};
 
 #[derive(Debug, thiserror::Error)]
 pub(super) enum ApiError {

@@ -7,10 +7,10 @@ use serde_json::Value as Json;
 
 use super::App;
 use crate::config::Config;
-use crate::tasks::Tasks;
 use adapter::{Adapter, AdapterEvent, NetworkInfo};
 use devices::Registry;
 use model::database::Database;
+use model::tasks::Tasks;
 use protocol::types::Ieee;
 
 /// A fresh directory for a test: `z2m-rs-<name>-<pid>` in the temporary directory.

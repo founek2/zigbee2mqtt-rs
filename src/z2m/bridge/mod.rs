@@ -23,12 +23,12 @@ use crate::app::App;
 use crate::app::ota::OtaHandle;
 use crate::app::{AppEvent, Event, Events};
 use crate::bus::{Bus, Inbound};
-use crate::core::{Changed, CoreEvent, InterviewStatus};
-use crate::tasks::Tasks;
 use coalesce::Snapshots;
+use model::tasks::Tasks;
 pub(super) use payloads::online_payload;
 use payloads::{BridgeEvent, DeviceRef, Interview};
 use protocol::types::Ieee;
+use zigbee::{Changed, CoreEvent, InterviewStatus};
 
 /// Emulated zigbee2mqtt version (the frontend uses it to enable features).
 pub const Z2M_VERSION: &str = "2.14.3";

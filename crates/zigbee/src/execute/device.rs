@@ -3,7 +3,7 @@
 use anyhow::{Result, anyhow};
 use serde_json::Value as Json;
 
-use crate::core::{Changed, Zigbee};
+use crate::{Changed, Zigbee};
 use devices::Definition;
 use devices::{ClusterSide, DeviceField};
 use model::database::Change;

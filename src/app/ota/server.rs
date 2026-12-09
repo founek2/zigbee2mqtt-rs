@@ -14,11 +14,11 @@ use super::{
     Command, FRAMES_QUEUED, OtaError, OtaReply, OtaRequest, Session, Source, UpdateState, Worker,
 };
 use crate::app::{Event, Events, ExtensionCx};
-use crate::core::{CoreEvent, OtaFrame};
 use devices::Fields;
 use model::util::now_ms;
 use protocol::ota::cmd;
 use protocol::types::Ieee;
+use zigbee::{CoreEvent, OtaFrame};
 
 /// The server's side of a [`Session`].
 struct Link {

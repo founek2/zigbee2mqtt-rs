@@ -6,8 +6,8 @@ use anyhow::{Result, anyhow, bail};
 use serde_json::{Map, Value as Json};
 
 use super::Target;
-use crate::core::Zigbee;
-use crate::core::request::ZclRequest;
+use crate::Zigbee;
+use crate::request::ZclRequest;
 use adapter::{COORDINATOR_ENDPOINT, HA_PROFILE};
 use devices::{Definition, ZclAction, ZclCommand};
 use model::database::{Change, DeviceRecord, ReportingRecord};
@@ -133,7 +133,7 @@ impl Zigbee {
         self.zcl_multicast(id, &req).await
     }
     /// Sends one request; a read returns the values it got (by attribute name).
-    pub(in crate::core) async fn execute_zcl(
+    pub(crate) async fn execute_zcl(
         self: &Arc<Self>,
         ieee: Ieee,
         action: &ZclAction,

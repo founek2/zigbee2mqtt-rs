@@ -407,9 +407,9 @@ mod tests {
         use crate::app::test_support::{controller_in, test_dir};
         use crate::app::{AppEvent, Event};
         use crate::bus::Bus;
-        use crate::core::CoreEvent;
-        use crate::tasks::Tasks;
         use crate::transport::websocket::{frame, tests::reference_frame};
+        use model::tasks::Tasks;
+        use zigbee::CoreEvent;
 
         let smoke = Ieee(0xc4d8_c8ff_fe12_1215);
         let records = [

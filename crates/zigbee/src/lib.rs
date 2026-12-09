@@ -27,6 +27,8 @@ mod read_request;
 mod request;
 mod scenes;
 mod session;
+#[cfg(test)]
+pub(crate) mod test_support;
 mod time_service;
 mod timers;
 
@@ -51,10 +53,10 @@ use request::Requests;
 use session::Session;
 use timers::Timers;
 
-use crate::tasks::Tasks;
 use adapter::{Adapter, COORDINATOR_ENDPOINT, NetworkInfo};
 use devices::{Definition, Registry};
 use model::database::{Change, Database, DeviceRecord, GroupMember, InterviewState};
+use model::tasks::Tasks;
 use model::util::FileWrite;
 use protocol::types::{DeviceType, EntityId, Ieee};
 
@@ -180,9 +182,15 @@ impl Zigbee {
         self.lock().db.mark_dirty();
     }
 
+    /// The timers of a device or group waiting to fire.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn pending_timers(&self, id: EntityId) -> usize {
+        self.timers.pending(id)
+    }
+
     /// The most urgent change of the database not written yet.
-    #[cfg(test)]
-    pub(crate) fn pending(&self) -> Option<Change> {
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn pending(&self) -> Option<Change> {
         self.lock().db.pending()
     }
 
@@ -240,7 +248,7 @@ impl Zigbee {
         self.registry.find_or_generate(dev)
     }
 
-    pub(crate) fn device_snapshot(&self, ieee: Ieee) -> CoreResult<Arc<DeviceRecord>> {
+    pub fn device_snapshot(&self, ieee: Ieee) -> CoreResult<Arc<DeviceRecord>> {
         self.device(ieee).ok_or(CoreError::DeviceNotFound(ieee))
     }
 
@@ -305,59 +313,14 @@ impl Zigbee {
 
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
-
     use serde_json::json;
 
-    use crate::app::test_support;
+    use super::test_support::test_core;
     use devices::{Action, Payload};
     use protocol::types::{EntityId, Ieee};
 
-    /// The core sits below the application: none of its code (tests aside) names the
-    /// application, its settings or the layers above.
-    #[test]
-    fn imports_nothing_from_the_layers_above() {
-        const ABOVE: [&str; 5] = [
-            "crate::app",
-            "crate::config",
-            "crate::z2m",
-            "crate::transport",
-            "crate::runtime",
-        ];
-        fn check(dir: &Path, found: &mut Vec<String>) {
-            for entry in std::fs::read_dir(dir).unwrap() {
-                let path = entry.unwrap().path();
-                if path.is_dir() {
-                    check(&path, found);
-                    continue;
-                }
-                if path.file_name().is_some_and(|n| n == "tests.rs") {
-                    continue;
-                }
-                let text = std::fs::read_to_string(&path).unwrap();
-                let lines: Vec<&str> = text.lines().collect();
-                // the code ends where its `#[cfg(test)] mod tests` starts
-                let end = (lines.windows(2))
-                    .position(|w| w[0] == "#[cfg(test)]" && w[1].starts_with("mod tests"))
-                    .unwrap_or(lines.len());
-                for (n, line) in lines[..end].iter().enumerate() {
-                    let code = line.trim_start();
-                    if !code.starts_with("//") && ABOVE.iter().any(|a| code.contains(a)) {
-                        found.push(format!("{}:{}: {code}", path.display(), n + 1));
-                    }
-                }
-            }
-        }
-        let mut found = vec![];
-        check(
-            &Path::new(env!("CARGO_MANIFEST_DIR")).join("src/core"),
-            &mut found,
-        );
-        assert!(found.is_empty(), "{found:#?}");
-    }
-
-    /// A device that leaves or is removed is forgotten in one place ([`crate::app::App::forget`]):
-    /// nothing about it stays in the core or the application, except its settings.
+    /// [`super::Zigbee::forget`] (the core's part of the application's `forget`, which also
+    /// clears its state cache): the record, group memberships, the session and timers go.
     #[tokio::test(start_paused = true)]
     async fn forget_leaves_nothing_behind() {
         let ieee = Ieee(0x0015_8d00_0123_4567);
@@ -366,17 +329,8 @@ mod tests {
             "manufName": "Shelly", "modelId": "BLU Remote Control ZB", "epList": [1],
             "endpoints": {}, "interviewCompleted": true, "meta": {}
         });
-        let yaml =
-            format!("homeassistant: false\ndevices:\n  '{ieee}':\n    friendly_name: remote\n");
-        let app = test_support::controller_with("forget", &yaml, &[record]);
-        let zigbee = app.zigbee();
+        let (zigbee, _host) = test_core("forget", &[record]);
         zigbee.insert_group_member(5, ieee, 1);
-        app.publish_state(
-            ieee,
-            Payload::from_iter([("battery".to_string(), json!(90))]),
-        );
-        let store = zigbee.registry().store();
-        store.with(ieee, "test", |v: &mut u32| *v = 7);
         assert!(zigbee.lock().session.start_interview(ieee));
         let timer = Action::Timer {
             key: "t".into(),
@@ -386,13 +340,10 @@ mod tests {
         zigbee.execute(ieee, &timer).await.unwrap();
         assert_eq!(zigbee.timers.pending(EntityId::Device(ieee)), 1);
 
-        app.forget(ieee);
+        zigbee.forget(ieee);
         assert!(zigbee.device(ieee).is_none());
         assert!(zigbee.group_members(5).is_empty());
         assert!(!zigbee.lock().session.knows(ieee));
         assert_eq!(zigbee.timers.pending(EntityId::Device(ieee)), 0);
-        assert!(app.read(|v| v.states.get(ieee).is_none()));
-        assert_eq!(store.with(ieee, "test", |v: &mut u32| *v), 0);
-        assert_eq!(app.friendly_name(ieee), "remote", "the settings stay");
     }
 }

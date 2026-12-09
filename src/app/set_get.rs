@@ -6,10 +6,10 @@ use std::sync::Arc;
 use serde_json::{Map, Value as Json};
 
 use super::App;
-use crate::core::{CoreError, CoreResult, KeyError};
 use devices::{Action, ConvertError, ConvertTarget, Definition, Fields, Payload, Registry, Routed};
 use model::database::DeviceRecord;
 use protocol::types::{Ieee, OnOff};
+use zigbee::{CoreError, CoreResult, KeyError};
 
 impl App {
     /// zigbee2mqtt `publish.ts` for `/set`: the whole message is given to the converters as

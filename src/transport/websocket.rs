@@ -14,8 +14,8 @@ use tokio::sync::{broadcast, mpsc};
 
 use crate::bus::{Body, Bus, Inbound, Scope};
 use crate::config::FrontendSettings;
-use crate::tasks::Tasks;
 use crate::z2m::Bridge;
+use model::tasks::Tasks;
 use protocol::js::stable_stringify;
 
 #[derive(Clone)]

@@ -11,12 +11,12 @@ use super::{
     Current, DataSettings, ImageSource, OtaReply, Session, Source, Transfer, UpdateState, Worker,
     ota_endpoint,
 };
-use crate::core::OtaFrame;
 use devices::{Action, ZclAction};
 use model::database::Change;
 use model::util::{FileWrite, now_ms};
 use protocol::ota::{cmd, status};
 use protocol::types::Ieee;
+use zigbee::OtaFrame;
 
 fn merge(a: &mut Json, b: Json) {
     if let (Json::Object(a), Json::Object(b)) = (a, b) {

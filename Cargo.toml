@@ -80,8 +80,12 @@ protocol = { package = "zigbee2mqtt-rs-protocol", version = "0.8.2", path = "cra
 model = { package = "zigbee2mqtt-rs-model", version = "0.8.2", path = "crates/model" }
 adapter = { package = "zigbee2mqtt-rs-adapter", version = "0.8.2", path = "crates/adapter" }
 devices = { package = "zigbee2mqtt-rs-devices", version = "0.8.2", path = "devices" }
+zigbee = { package = "zigbee2mqtt-rs-zigbee", version = "0.8.2", path = "crates/zigbee" }
 
 [dev-dependencies]
+zigbee = { package = "zigbee2mqtt-rs-zigbee", version = "0.8.2", path = "crates/zigbee", features = [
+    "test-support",
+] }
 devices = { package = "zigbee2mqtt-rs-devices", version = "0.8.2", path = "devices", features = [
     "test-support",
 ] }

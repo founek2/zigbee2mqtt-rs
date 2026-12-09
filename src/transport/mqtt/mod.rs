@@ -15,7 +15,7 @@ use self::options::Options;
 use super::parse_payload;
 use crate::bus::{Bus, Inbound, Published, Scope, SubscriptionChange};
 use crate::config::MqttSettings;
-use crate::tasks::Tasks;
+use model::tasks::Tasks;
 
 /// The MQTT connection of the settings, checked (and its TLS files read) at start.
 pub struct Mqtt {

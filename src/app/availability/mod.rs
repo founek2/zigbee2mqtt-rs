@@ -31,10 +31,10 @@ use tokio::time::Instant;
 use self::ping::Pinged;
 use self::settings::{DeviceAvailability, MINUTE_MS, is_available};
 use super::{AppEvent, Event, Events, Extension, ExtensionCx, GroupInfo};
-use crate::core::{Changed, CoreEvent};
 use model::database::DeviceRecord;
 use model::util::now_ms;
 use protocol::types::{EntityId, Ieee};
+use zigbee::{Changed, CoreEvent};
 
 /// zigbee2mqtt's availability extension.
 pub struct Availability;

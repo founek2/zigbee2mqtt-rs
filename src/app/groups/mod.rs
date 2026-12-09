@@ -1,7 +1,7 @@
 //! Groups (zigbee2mqtt's groups extension): the groups of the configuration (`mod.rs`), the
 //! optimistic group state kept in sync with the members' states (`sync.rs`) and commands to a
 //! group as one multicast frame built by a member's converters (`set_get.rs`). Membership
-//! through the genGroups cluster is the core's ([`crate::core::Zigbee::add_group_member`]).
+//! through the genGroups cluster is the core's ([`zigbee::Zigbee::add_group_member`]).
 
 mod set_get;
 mod sync;
@@ -13,10 +13,10 @@ use serde_json::{Map, Value as Json};
 use super::{App, EntityOptions};
 use crate::app::AppEvent;
 use crate::config::GroupSettings;
-use crate::core::{Changed, CoreResult};
 use devices::{Payload, PayloadExt};
 use model::database::GroupMember;
 use protocol::types::EntityId;
+use zigbee::{Changed, CoreResult};
 
 /// A group as listed in `bridge/groups`.
 #[derive(Debug, Clone)]

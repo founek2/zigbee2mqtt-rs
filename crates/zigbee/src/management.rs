@@ -142,7 +142,7 @@ impl Zigbee {
 
     /// Asks a device to leave the network without rejoining (Mgmt_Leave_req) and checks the
     /// status it answers with.
-    pub(crate) async fn request_leave(&self, nwk: u16, ieee: Ieee) -> Result<()> {
+    pub async fn request_leave(&self, nwk: u16, ieee: Ieee) -> Result<()> {
         let rsp = self
             .zdo_request(nwk, zdo::cluster::MGMT_LEAVE_REQ, |s| {
                 zdo::mgmt_leave_req(s, ieee, false)

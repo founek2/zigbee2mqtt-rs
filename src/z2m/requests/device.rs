@@ -10,9 +10,9 @@ use super::reporting::{Configure, Read};
 use super::router::{Request, Routes, route};
 use super::{EntityOptionsResponse, IdResponse, Renamed, Result};
 use crate::app::RemoveDevice;
-use crate::core::ConfigureTrigger;
 use crate::z2m::Bridge;
 use crate::z2m::error::ApiError;
+use zigbee::ConfigureTrigger;
 
 /// `bridge/request/device/*` (zigbee2mqtt's bridge and bind extensions; OTA updates are
 /// routed by their own prefix, see `ota.rs`).

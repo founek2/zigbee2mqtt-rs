@@ -12,11 +12,11 @@ mod render;
 
 use super::Bridge;
 use super::error::ApiError;
-use crate::core::Scan;
 use devices::Fields;
 use model::util::now_ms;
 use protocol::types::{DeviceType, Ieee};
 use protocol::zdo::Route;
+use zigbee::Scan;
 
 /// The format of a network map.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

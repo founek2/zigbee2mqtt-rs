@@ -52,7 +52,7 @@ impl Timers {
         }
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     pub(super) fn pending(&self, owner: EntityId) -> usize {
         self.lock()
             .get(&owner)

@@ -6,7 +6,7 @@ use super::Bridge;
 use crate::app::ota::Ota;
 use crate::app::test_support::{controller_in, test_dir};
 use crate::bus::Bus;
-use crate::tasks::Tasks;
+use model::tasks::Tasks;
 
 /// A bridge on a controller without an adapter, in a fresh directory (`z2m-rs-<name>-<pid>`,
 /// removed by the caller) holding `configuration.yaml` = `yaml` and an empty database.

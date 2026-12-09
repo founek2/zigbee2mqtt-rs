@@ -1,4 +1,4 @@
-//! Domain events of the core ([`CoreEvent`], through [`crate::core::Host::emit`]) and of the
+//! Domain events of the core ([`CoreEvent`], through [`zigbee::Host::emit`]) and of the
 //! application ([`AppEvent`]), in the order they were emitted.
 //!
 //! They don't know who consumes them: the zigbee2mqtt bridge turns them into `bridge/*` topics
@@ -12,9 +12,9 @@ use parking_lot::Mutex;
 
 pub use queue::Events;
 
-use crate::core::{Changed, CoreEvent};
 use devices::Payload;
 use protocol::types::{EntityId, Ieee};
+use zigbee::{Changed, CoreEvent};
 
 /// What the application reports: state, availability, and devices and groups renamed or
 /// removed on request.

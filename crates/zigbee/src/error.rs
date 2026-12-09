@@ -40,7 +40,7 @@ pub struct KeyError {
 }
 
 impl KeyError {
-    pub(crate) fn new(key: &str, value: &Json, error: impl Into<ConvertError>) -> Self {
+    pub fn new(key: &str, value: &Json, error: impl Into<ConvertError>) -> Self {
         Self {
             key: key.to_string(),
             value: value.clone(),
@@ -49,7 +49,7 @@ impl KeyError {
     }
 
     /// The end of a `set` / `get`: `Ok` when every key was sent.
-    pub(crate) fn result(errors: Vec<Self>) -> CoreResult<()> {
+    pub fn result(errors: Vec<Self>) -> CoreResult<()> {
         if errors.is_empty() {
             Ok(())
         } else {

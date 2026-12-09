@@ -957,7 +957,7 @@ cover `bridge/devices`, `bridge/info`, `bridge/groups` and `bridge/definitions`.
 
 ### Step 9: workspace crates
 
-**Status: 9.0 to 9.4 done** (branch `feature/modularity`). How it differs from the plan below:
+**Status: 9.0 to 9.5 done** (branch `feature/modularity`). How it differs from the plan below:
 
 * **a:** the adapter's types are `adapter::NetworkConfig` and `adapter::SerialConfig`, because
   `znp::NetworkOptions` already names herdsman's `Models.NetworkOptions`. `NetworkSettings` is
@@ -1036,9 +1036,30 @@ cover `bridge/devices`, `bridge/info`, `bridge/groups` and `bridge/definitions`.
   * The root package dropped `rhai` and `/devices` from its `include`.
   * The scripts' `src/devices/*.ts` comments name herdsman-converters' files, so they stay as
     they are.
-* **New risk (9.5):** `core`'s own tests (interview, configure, incoming, execute) build an
-  `App` through `app::test_support`, and a crate can't depend on the one above it. Before
-  extracting `core`, those tests move to `app`, or `core` gets a minimal test `Host`.
+* **9.5:** `crates/zigbee` (`zigbee2mqtt-rs-zigbee`, 0.8.2) is the former `core/`. It is named
+  `zigbee` everywhere (folder, package, dependency key), because `core::` names Rust's own `core`
+  library (`zigbee::Zigbee`, `zigbee::Host`). "The core" stays the name of the layer in prose
+  and in its types (`CoreEvent`, `CoreError`).
+  * **The core's tests keep running in the core**, on a test host: `zigbee::test_support::test_core`
+    builds a core and a `TestHost`. The host merges and records what the core publishes, answers
+    with the options a test sets, and records the `elapsed` questions.
+    * What tested `App`'s side moved to `app/tests.rs`: the `elapsed` / `last_seen` policy,
+      `cache_state`, an option change restarting the poll, and `App::forget` as a whole.
+    * The core keeps its half of each: which arguments the core passes to `Host::elapsed`,
+      `start_polls` following the options, and `Zigbee::forget`.
+  * `tasks.rs` moved to `model::tasks`. Every layer from the core up spawns through it, and the
+    crate map hadn't placed it. `model` now uses `tokio-util` and needs tokio's `macros` feature
+    (`select!`). The workspace build had hidden that through feature unification; `cargo package`
+    caught it.
+  * The layering test `imports_nothing_from_the_layers_above` is gone: the crate boundary
+    enforces it.
+  * Now `pub`: `KeyError::new` / `result`, `Zigbee::device_snapshot` / `request_leave` /
+    `zcl_leave_group`.
+  * Behind `test-support`: `Zigbee::pending_timers` / `pending` / `insert_group_member`.
+  * Packaging: `cargo package` verifies unpublished dependencies through a temporary registry. In
+    the shared `target/` it reuses a dependency compiled in an earlier run with the same version
+    (registry crates count as immutable). So verify with a separate `CARGO_TARGET_DIR`. The five
+    crates pack and verify together.
 
 **Crate map** (D2, D3, D6):
 
@@ -1048,7 +1069,7 @@ cover `bridge/devices`, `bridge/info`, `bridge/groups` and `bridge/definitions`.
 | `zigbee2mqtt-rs-model` | `crates/model` | `database/`, `util.rs` | protocol |
 | `zigbee2mqtt-rs-adapter` | `crates/adapter` | `adapter/` | protocol, `-ezsp`, `zigbee-znp` |
 | `zigbee2mqtt-rs-devices` | `devices/` | `src/devices/`, `build/devices.rs` | protocol, model |
-| `zigbee2mqtt-rs-core` | `crates/core` | `core/` (step 5) | protocol, model, adapter, devices |
+| `zigbee2mqtt-rs-zigbee` | `crates/zigbee` | `core/` (step 5) | protocol, model, adapter, devices |
 | `zigbee2mqtt-rs-app` | `crates/app` | `app/`, `config/`, persistence, extensions | core and below |
 | `zigbee2mqtt-rs-api` | `crates/api` | `z2m/`, `bus.rs`, `log_layer.rs`, `sysinfo.rs` | app and below |
 | `zigbee2mqtt-rs-transport` | `crates/transport` | `transport/` (MQTT, WebSocket) | api |

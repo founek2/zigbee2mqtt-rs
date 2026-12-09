@@ -20,8 +20,8 @@ use parking_lot::Mutex;
 use tokio::sync::Notify;
 
 use super::{AppEvent, Event};
-use crate::core::{Changed, CoreEvent};
 use protocol::types::{EntityId, Ieee};
+use zigbee::{Changed, CoreEvent};
 
 /// Queued events from which a subscriber lags: an entity's newer state then replaces its queued
 /// one (below, every state message is delivered, `action` values included).

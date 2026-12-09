@@ -11,12 +11,12 @@ use super::{
     Check, Current, DataSettings, Image, Session, Source, UpdateState, Worker, next_frame,
     ota_endpoint,
 };
-use crate::core::OtaFrame;
 use devices::OtaExtraMetas;
 use model::database::{Change, DeviceRecord};
 use protocol::ota::{CLUSTER, cmd, status};
 use protocol::types::Ieee;
 use protocol::zcl::Reader;
+use zigbee::OtaFrame;
 
 /// How often progress is logged and published during a transfer.
 const PROGRESS_INTERVAL: Duration = Duration::from_secs(30);

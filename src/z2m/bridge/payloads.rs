@@ -47,9 +47,9 @@ pub(super) enum InterviewStatus {
     Failed,
 }
 
-impl From<crate::core::InterviewStatus> for InterviewStatus {
-    fn from(status: crate::core::InterviewStatus) -> Self {
-        use crate::core::InterviewStatus as S;
+impl From<zigbee::InterviewStatus> for InterviewStatus {
+    fn from(status: zigbee::InterviewStatus) -> Self {
+        use zigbee::InterviewStatus as S;
         match status {
             S::Started => Self::Started,
             S::Successful => Self::Successful,

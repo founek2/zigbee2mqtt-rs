@@ -1,6 +1,6 @@
 //! `passlist` / `blocklist`: devices that may not join are removed from the network at start
 //! (zigbee2mqtt `Zigbee.start`). The core asks a joining one to leave
-//! ([`crate::core::Host::accepts_joining`]).
+//! ([`zigbee::Host::accepts_joining`]).
 
 use anyhow::Context;
 

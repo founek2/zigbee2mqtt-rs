@@ -345,10 +345,10 @@ mod tests {
     use super::*;
     use devices::PayloadExt;
 
-    /// herdsman-converters `poll`: `deviceOptionsChanged` restarts the poll with the new
+    /// herdsman-converters `poll`: a restart takes the device's current
     /// `measurement_poll_interval`, `-1` stops it; a second start replaces the running poll.
     #[tokio::test]
-    async fn changed_poll_interval_restarts_the_poll() {
+    async fn poll_follows_the_poll_interval_option() {
         // a Nous DZ plug (TS011F `_TZ3000_2iiimqs9`), polled every 60 s by default
         let ieee = Ieee(0xa4c1_3800_0000_0001);
         let record = json!({
@@ -356,24 +356,25 @@ mod tests {
             "manufName": "_TZ3000_2iiimqs9", "modelId": "TS011F", "epList": [1],
             "endpoints": {}, "interviewCompleted": true, "meta": {}
         });
-        let c =
-            crate::app::test_support::controller_with("polls", "homeassistant: false\n", &[record]);
-        let polls = || c.zigbee().timers.pending(EntityId::Device(ieee));
-        c.zigbee().start_devices();
+        let (z, host) = crate::test_support::test_core("polls", &[record]);
+        let polls = || z.timers.pending(EntityId::Device(ieee));
+        z.start_devices();
         assert_eq!(polls(), 1);
-        c.zigbee().start_devices();
+        z.start_devices();
         assert_eq!(polls(), 1, "the running poll was replaced");
+        let def = z.device(ieee).and_then(|d| z.definition_for(&d)).unwrap();
         let options = |v: Json| {
             json!({"measurement_poll_interval": v})
                 .as_object()
                 .unwrap()
                 .clone()
         };
-        c.set_device_options(ieee, &options(json!(-1))).unwrap();
+        host.set_options(ieee, options(json!(-1)), false);
+        z.start_polls(ieee, &def);
         assert_eq!(polls(), 0, "-1 disables the poll");
-        let change = c.set_device_options(ieee, &options(json!(10))).unwrap();
+        host.set_options(ieee, options(json!(10)), false);
+        z.start_polls(ieee, &def);
         assert_eq!(polls(), 1);
-        assert!(!change.restart, "measurement_poll_interval is live");
     }
 
     /// herdsman `updateGenBasic` sets only what the read returned: a Tuya TS0001 fingerbot has no

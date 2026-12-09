@@ -38,11 +38,11 @@ pub use index::{Current, ImageMeta, Source, find_image};
 pub use request::OtaError;
 
 use super::{Events, Extension, ExtensionCx};
-use crate::core::OtaFrame;
 use devices::{Fields, OtaExtraMetas, Payload, PayloadExt};
 use model::database::DeviceRecord;
 use protocol::ota::{CLUSTER, cmd, status};
 use protocol::types::Ieee;
+use zigbee::OtaFrame;
 
 /// Transfer parameters (`OtaDataSettings`).
 #[derive(Debug, Clone, Copy)]

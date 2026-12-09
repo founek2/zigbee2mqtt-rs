@@ -7,7 +7,7 @@ use anyhow::{Result, anyhow, bail};
 use serde_json::Value as Json;
 
 use super::Target;
-use crate::core::Zigbee;
+use crate::Zigbee;
 use devices::{Action, Definition, EndpointSelector};
 use protocol::types::Ieee;
 
@@ -273,36 +273,33 @@ mod tests {
         use std::sync::Arc;
         use std::time::Duration;
 
-        use crate::app::{App, test_support};
-        use crate::app::{AppEvent, Event};
+        use crate::test_support::{TestHost, test_core};
+        use crate::{Host, Zigbee};
         use devices::{Action, BrightnessMove};
-        use protocol::types::Ieee;
+        use protocol::types::{EntityId, Ieee};
 
         pub(super) const IEEE: Ieee = Ieee(0x0015_8d00_0123_4567);
 
-        pub(super) fn controller() -> Arc<App> {
+        /// A Shelly BLU Remote Control ZB in a core without the application.
+        pub(super) fn core() -> (Arc<Zigbee>, Arc<TestHost>) {
             let record = serde_json::json!({
                 "id": 2, "type": "EndDevice", "ieeeAddr": IEEE, "nwkAddr": 4660,
                 "manufName": "Shelly", "modelId": "BLU Remote Control ZB", "epList": [1],
                 "endpoints": {}, "interviewCompleted": true, "meta": {}
             });
-            test_support::controller_with("move", "homeassistant: false\n", &[record])
+            test_core("move", &[record])
         }
 
         #[tokio::test(start_paused = true)]
         async fn steps_until_stopped_and_follows_the_direction() {
-            let c = controller();
-            let mut events = c.subscribe("test");
-            let mut last_delta = move || {
-                let mut delta = None;
-                while let Ok(e) = events.try_recv() {
-                    if let Event::App(AppEvent::StateChanged { state, .. }) = e {
-                        delta = state.get("action_brightness_delta").cloned();
-                    }
-                }
-                delta
+            let (c, host) = core();
+            let brightness = || host.state(EntityId::Device(IEEE))["brightness"].clone();
+            let last_delta = || {
+                (host.take_published().into_iter())
+                    .rev()
+                    .find_map(|(_, state)| state.get("action_brightness_delta").cloned())
             };
-            let store = c.zigbee().registry.store();
+            let store = c.registry.store();
             let step = BrightnessMove {
                 endpoint: 1,
                 delta: 100.0,
@@ -311,7 +308,7 @@ mod tests {
                 delta_key: "action_brightness_delta".into(),
                 timer_key: "simulated_brightness_1".into(),
             };
-            let start = |c: &Arc<App>| {
+            let start = |c: &Arc<Zigbee>| {
                 let c = c.clone();
                 let step = step.clone();
                 async move {
@@ -320,7 +317,7 @@ mod tests {
                         ms: 200,
                         action: Box::new(step.step()),
                     };
-                    c.zigbee().execute(IEEE, &timer).await.unwrap();
+                    c.execute(IEEE, &timer).await.unwrap();
                 }
             };
             let tick = || async {
@@ -333,31 +330,30 @@ mod tests {
             assert!(store.start_brightness_move(IEEE, 1, false));
             start(&c).await;
             tick().await;
-            assert_eq!(c.state(IEEE)["brightness"], 155);
+            assert_eq!(brightness(), 155);
             assert_eq!(last_delta(), Some(serde_json::json!(-100)));
             tick().await;
-            assert_eq!(c.state(IEEE)["brightness"], 55);
+            assert_eq!(brightness(), 55);
             tick().await;
-            assert_eq!(c.state(IEEE)["brightness"], 0, "clamped");
+            assert_eq!(brightness(), 0, "clamped");
             // the direction changes while the timer runs
             assert!(!store.start_brightness_move(IEEE, 1, true));
             tick().await;
-            assert_eq!(c.state(IEEE)["brightness"], 100);
+            assert_eq!(brightness(), 100);
             assert_eq!(last_delta(), Some(serde_json::json!(100)));
             // stopped: no further steps
             store.stop_brightness_move(IEEE, 1);
-            c.zigbee()
-                .execute(
-                    IEEE,
-                    &Action::CancelTimers {
-                        key: "simulated_brightness_1".into(),
-                    },
-                )
-                .await
-                .unwrap();
+            c.execute(
+                IEEE,
+                &Action::CancelTimers {
+                    key: "simulated_brightness_1".into(),
+                },
+            )
+            .await
+            .unwrap();
             tick().await;
             tick().await;
-            assert_eq!(c.state(IEEE)["brightness"], 100);
+            assert_eq!(brightness(), 100);
         }
     }
 
@@ -367,7 +363,7 @@ mod tests {
         use std::sync::Arc;
         use std::sync::atomic::{AtomicU32, Ordering};
 
-        use super::brightness_move::{IEEE, controller};
+        use super::brightness_move::{IEEE, core};
         use devices::{Action, DeviceActions, ZclAction};
 
         /// Counts its runs, then fails (a request without an adapter) unless `ok`.
@@ -385,7 +381,7 @@ mod tests {
 
         #[tokio::test(start_paused = true)]
         async fn retries_with_pauses_and_returns_the_last_error() {
-            let c = controller();
+            let (c, _host) = core();
             let runs = Arc::new(AtomicU32::new(0));
             let retry = |ok| Action::Retry {
                 attempts: 3,
@@ -393,12 +389,12 @@ mod tests {
                 actions: vec![counted(&runs, ok)],
             };
             let start = tokio::time::Instant::now();
-            assert!(c.zigbee().execute(IEEE, &retry(false)).await.is_err());
+            assert!(c.execute(IEEE, &retry(false)).await.is_err());
             assert_eq!(runs.load(Ordering::SeqCst), 3);
             assert_eq!(start.elapsed().as_millis(), 3000, "two pauses");
 
             runs.store(0, Ordering::SeqCst);
-            c.zigbee().execute(IEEE, &retry(true)).await.unwrap();
+            c.execute(IEEE, &retry(true)).await.unwrap();
             assert_eq!(runs.load(Ordering::SeqCst), 1, "no retry after a success");
         }
     }
@@ -411,9 +407,11 @@ mod tests {
 
         use serde_json::json;
 
-        use super::brightness_move::{IEEE, controller};
-        use crate::core::execute::{GroupMember, Target};
+        use super::brightness_move::{IEEE, core};
+        use crate::Host;
+        use crate::execute::{GroupMember, Target};
         use devices::{Action, DeviceCondition, Payload};
+        use protocol::types::EntityId;
 
         fn publish(key: &str, value: serde_json::Value) -> Action {
             Action::PublishState(Payload::from_iter([(key.to_string(), value)]))
@@ -428,16 +426,17 @@ mod tests {
 
         #[tokio::test(start_paused = true)]
         async fn timers_delays_and_conditions_work_device_steps_are_skipped() {
-            let c = controller();
-            let device = c.zigbee().device(IEEE).unwrap();
-            let definition = c.zigbee().definition_for(&device).unwrap();
+            let (c, host) = core();
+            let group = || host.state(EntityId::Group(5));
+            let device = c.device(IEEE).unwrap();
+            let definition = c.definition_for(&device).unwrap();
             let target = Target::Group {
                 id: 5,
                 member: Arc::new(GroupMember { device, definition }),
             };
             let run = |a: Action| {
                 let (c, t) = (c.clone(), target.clone());
-                async move { c.zigbee().execute_on(&t, &a).await }
+                async move { c.execute_on(&t, &a).await }
             };
             // a timer and a delayed step publish the group state later
             run(Action::Timer {
@@ -453,10 +452,10 @@ mod tests {
             })
             .await
             .unwrap();
-            assert!(c.group_state(5).is_empty());
+            assert!(group().is_empty());
             tick(100).await;
-            assert_eq!(c.group_state(5)["state"], json!("ON"));
-            assert_eq!(c.group_state(5)["brightness"], json!(10));
+            assert_eq!(group()["state"], json!("ON"));
+            assert_eq!(group()["brightness"], json!(10));
             // a cancelled group timer doesn't fire
             run(Action::Timer {
                 key: "t".into(),
@@ -467,7 +466,7 @@ mod tests {
             .unwrap();
             run(Action::CancelTimers { key: "t".into() }).await.unwrap();
             tick(200).await;
-            assert_eq!(c.group_state(5)["state"], json!("ON"));
+            assert_eq!(group()["state"], json!("ON"));
             // conditions are answered by the member
             run(Action::IfDevice {
                 condition: DeviceCondition {
@@ -479,7 +478,7 @@ mod tests {
             })
             .await
             .unwrap();
-            assert_eq!(c.group_state(5)["color_mode"], json!("xy"));
+            assert_eq!(group()["color_mode"], json!("xy"));
             // device specific steps are skipped without touching the member
             run(Action::AttachCluster {
                 side: devices::ClusterSide::Output,
@@ -488,8 +487,11 @@ mod tests {
             })
             .await
             .unwrap();
-            assert!(c.zigbee().device(IEEE).unwrap().endpoint(1).is_none());
-            assert!(c.state(IEEE).is_empty(), "the member's state is untouched");
+            assert!(c.device(IEEE).unwrap().endpoint(1).is_none());
+            assert!(
+                host.state(EntityId::Device(IEEE)).is_empty(),
+                "the member's state is untouched"
+            );
         }
     }
 }

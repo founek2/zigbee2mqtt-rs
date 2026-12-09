@@ -207,8 +207,8 @@ mod tests {
     use super::*;
     use crate::app::{Event, EventHub};
     use crate::bus::{Bus, Published};
-    use crate::core::{Changed, CoreEvent, InterviewStatus};
     use tokio::sync::broadcast;
+    use zigbee::{Changed, CoreEvent, InterviewStatus};
 
     struct Harness {
         bridge: Arc<Bridge>,

@@ -2327,6 +2327,7 @@ dependencies = [
  "zigbee2mqtt-rs-devices",
  "zigbee2mqtt-rs-model",
  "zigbee2mqtt-rs-protocol",
+ "zigbee2mqtt-rs-zigbee",
 ]
 
 [[package]]
@@ -2402,6 +2403,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tokio",
+ "tokio-util",
  "tracing",
  "zigbee2mqtt-rs-protocol",
 ]
@@ -2417,6 +2419,25 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror",
+]
+
+[[package]]
+name = "zigbee2mqtt-rs-zigbee"
+version = "0.8.2"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "futures",
+ "hex",
+ "parking_lot",
+ "serde_json",
+ "thiserror",
+ "tokio",
+ "tracing",
+ "zigbee2mqtt-rs-adapter",
+ "zigbee2mqtt-rs-devices",
+ "zigbee2mqtt-rs-model",
+ "zigbee2mqtt-rs-protocol",
 ]
 
 [[package]]

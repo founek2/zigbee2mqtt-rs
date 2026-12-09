@@ -8,8 +8,8 @@ use serde_json::{Value as Json, json};
 use super::Availability;
 use crate::app::test_support::controller_with;
 use crate::app::{App, AppEvent, Event, Events, Extensions};
-use crate::tasks::Tasks;
 use model::database::Change;
+use model::tasks::Tasks;
 use model::util::now_ms;
 use protocol::types::{EntityId, Ieee};
 

@@ -160,8 +160,9 @@ mod tests {
     use std::sync::Arc;
 
     use super::ConfigureTrigger::{self, Reconfigure, Request, Started, ZigbeeEvent};
-    use crate::app::{App, test_support};
-    use crate::core::Zigbee;
+    use crate::Zigbee;
+    use crate::test_support::{TestHost, test_core};
+    use devices::Payload;
     use protocol::types::Ieee;
 
     /// A SONOFF SNZB-02DR2: its configure binds and sets up reporting.
@@ -169,37 +170,40 @@ mod tests {
 
     /// Without an adapter every configure step fails, like a sleeping device that does not
     /// answer.
-    fn controller(name: &str, device_type: &str, meta: &str, disabled: bool) -> Arc<App> {
-        let yaml = format!(
-            "homeassistant: false\ndevices:\n  '{IEEE}':\n    friendly_name: sensor\n    disabled: {disabled}\n"
-        );
+    fn core(
+        name: &str,
+        device_type: &str,
+        meta: &str,
+        disabled: bool,
+    ) -> (Arc<Zigbee>, Arc<TestHost>) {
         let record: serde_json::Value = serde_json::from_str(&format!(
             r#"{{"id":2,"type":"{device_type}","ieeeAddr":"{IEEE}","nwkAddr":27563,"manufName":"SONOFF","modelId":"SNZB-02DR2","epList":[1],"endpoints":{{}},"interviewCompleted":true,"interviewState":"SUCCESSFUL","meta":{meta}}}"#
         ))
         .unwrap();
-        test_support::controller_with(&format!("configure-{name}"), &yaml, &[record])
+        let (z, host) = test_core(&format!("configure-{name}"), &[record]);
+        host.set_options(IEEE, Payload::new(), disabled);
+        (z, host)
     }
 
-    fn attempts(c: &App) -> u8 {
-        c.zigbee().lock().session.configure_attempts(IEEE)
+    fn attempts(z: &Zigbee) -> u8 {
+        z.lock().session.configure_attempts(IEEE)
     }
 
-    fn configured(c: &App) -> bool {
-        c.zigbee()
-            .device(IEEE)
+    fn configured(z: &Zigbee) -> bool {
+        z.device(IEEE)
             .is_some_and(|d| d.meta.contains_key("configured"))
     }
 
     /// Whether the configure ran (and so failed, without an adapter).
-    async fn ran(c: &Arc<App>, trigger: ConfigureTrigger) -> bool {
-        Zigbee::configure(c.zigbee(), IEEE, trigger).await.is_err()
+    async fn ran(z: &Arc<Zigbee>, trigger: ConfigureTrigger) -> bool {
+        Zigbee::configure(z, IEEE, trigger).await.is_err()
     }
 
     /// zigbee2mqtt: a failed configure is not recorded as `configured` and counts as an
     /// attempt; after 3 attempts only a forced (request) configure runs.
     #[tokio::test]
     async fn failures_count_attempts_up_to_three() {
-        let c = controller("attempts", "EndDevice", "{}", false);
+        let (c, _host) = core("attempts", "EndDevice", "{}", false);
         for n in 1..=3 {
             assert!(ran(&c, ZigbeeEvent).await, "attempt {n} runs");
             assert_eq!(attempts(&c), n);
@@ -211,20 +215,20 @@ mod tests {
         assert!(!configured(&c));
 
         c.forget(IEEE);
-        assert!(!c.zigbee().lock().session.knows(IEEE));
+        assert!(!c.lock().session.knows(IEEE));
     }
 
     /// zigbee2mqtt: end devices are configured only on a Zigbee event (they are awake), not
     /// on startup or a reconfigure.
     #[tokio::test]
     async fn end_devices_wait_for_a_zigbee_event() {
-        let c = controller("end-device", "EndDevice", "{}", false);
+        let (c, _host) = core("end-device", "EndDevice", "{}", false);
         assert!(!ran(&c, Started).await);
         assert!(!ran(&c, Reconfigure).await);
         assert_eq!(attempts(&c), 0);
         assert!(ran(&c, ZigbeeEvent).await);
 
-        let c = controller("router", "Router", "{}", false);
+        let (c, _host) = core("router", "Router", "{}", false);
         assert!(ran(&c, Started).await);
         assert!(ran(&c, Reconfigure).await);
         assert_eq!(attempts(&c), 2);
@@ -234,7 +238,7 @@ mod tests {
     /// forgets `configured`.
     #[tokio::test]
     async fn configured_and_disabled_devices_are_skipped() {
-        let c = controller("configured", "EndDevice", r#"{"configured":1}"#, false);
+        let (c, _host) = core("configured", "EndDevice", r#"{"configured":1}"#, false);
         assert!(!ran(&c, ZigbeeEvent).await);
         assert_eq!(attempts(&c), 0);
         assert!(ran(&c, Request).await);
@@ -242,10 +246,10 @@ mod tests {
             configured(&c),
             "a failed request keeps the old `configured`"
         );
-        c.zigbee().reconfigure(IEEE);
+        c.reconfigure(IEEE);
         assert!(!configured(&c));
 
-        let c = controller("disabled", "EndDevice", "{}", true);
+        let (c, _host) = core("disabled", "EndDevice", "{}", true);
         assert!(!ran(&c, ZigbeeEvent).await);
         assert_eq!(attempts(&c), 0);
         assert!(ran(&c, Request).await);

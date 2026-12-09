@@ -10,8 +10,9 @@
 //!   EmberZNet (EZSP) and Z-Stack (ZNP)
 //! * `devices` (the `zigbee2mqtt-rs-devices` crate in `devices/`) — device definitions and
 //!   converters (Rhai scripts + native converters)
-//! * [`core`] — the Zigbee core (`Zigbee`): the device database, interview, requests,
-//!   converter dispatch, groups, timers; it emits [`core::CoreEvent`]s through its host
+//! * `zigbee` (the `zigbee2mqtt-rs-zigbee` crate) — the Zigbee core (`Zigbee`): the device
+//!   database, interview, requests, converter dispatch, groups, timers; it emits
+//!   `zigbee::CoreEvent`s through its host
 //! * [`app`] — the application (`App`): names, options, settings, state, persistence; it
 //!   implements the core's `Host`, emits the [`app::Event`]s and hosts the extensions
 //! * [`z2m`] — the zigbee2mqtt `bridge/*` API and Home Assistant discovery on the [`bus`]
@@ -21,10 +22,8 @@
 pub(crate) mod app;
 pub(crate) mod bus;
 pub(crate) mod config;
-pub(crate) mod core;
 pub mod runtime;
 pub(crate) mod sysinfo;
-pub(crate) mod tasks;
 pub(crate) mod transport;
 pub(crate) mod z2m;
 

@@ -4,10 +4,10 @@ use std::sync::Arc;
 
 use super::App;
 use crate::config::{DeviceSettings, LastSeen};
-use crate::core::{Changed, ConverterContext, CoreEvent, DeviceOptions, Host};
 use devices::Payload;
 use model::util::now_ms;
 use protocol::types::{EntityId, Ieee};
+use zigbee::{Changed, ConverterContext, CoreEvent, DeviceOptions, Host};
 
 impl DeviceOptions for DeviceSettings {
     fn options(&self) -> &Payload {

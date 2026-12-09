@@ -5,13 +5,13 @@ use std::sync::Arc;
 use serde_json::{Map, Value as Json};
 
 use crate::app::App;
-use crate::core::{CoreResult, KeyError, Target, TargetMember};
 use devices::{
     ConvertError, ConvertTarget, Definition, Fields, GroupMemberMeta, GroupMeta, Meta, Payload,
     Registry,
 };
 use model::database::DeviceRecord;
 use protocol::types::OnOff;
+use zigbee::{CoreResult, KeyError, Target, TargetMember};
 
 /// A member device of a group with its definition.
 type Member = (Arc<DeviceRecord>, Arc<Definition>);

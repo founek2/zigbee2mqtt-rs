@@ -18,9 +18,9 @@ use tokio::task::{AbortHandle, JoinHandle};
 
 use super::{App, AppEvent, Events, GroupInfo};
 use crate::config::{DeviceSettings, Settings};
-use crate::tasks::Tasks;
 use devices::{Action, Definition, Payload};
 use model::database::{Change, DeviceRecord, SceneInfo};
+use model::tasks::Tasks;
 use protocol::types::Ieee;
 
 /// `setTimeout`'s upper bound, which zigbee2mqtt's delays are clamped to.
@@ -225,7 +225,7 @@ impl ExtensionCx {
         self.app.zigbee().update_device(ieee, change, f)
     }
 
-    /// zigbee2mqtt `eventBus.emitReconfigure`, see [`crate::core::Zigbee::reconfigure`].
+    /// zigbee2mqtt `eventBus.emitReconfigure`, see [`zigbee::Zigbee::reconfigure`].
     pub fn reconfigure(&self, ieee: Ieee) {
         self.app.zigbee().reconfigure(ieee);
     }
@@ -242,7 +242,7 @@ impl ExtensionCx {
     }
 
     /// A cluster specific server -> client command, see
-    /// [`crate::core::Zigbee::send_zcl_response`].
+    /// [`zigbee::Zigbee::send_zcl_response`].
     pub async fn send_zcl_response(
         &self,
         nwk: u16,

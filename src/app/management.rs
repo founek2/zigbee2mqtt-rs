@@ -5,8 +5,8 @@ use serde_json::{Map, Value as Json};
 
 use super::App;
 use crate::app::AppEvent;
-use crate::core::{Changed, CoreResult};
 use protocol::types::Ieee;
+use zigbee::{Changed, CoreResult};
 
 /// How [`App::remove_device`] removes a device.
 #[derive(Debug, Clone, Copy, Default)]

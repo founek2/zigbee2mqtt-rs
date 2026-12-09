@@ -2,8 +2,8 @@
 
 use anyhow::Result;
 
-use crate::core::request::ZclRequest;
-use crate::core::{Changed, CoreResult, Zigbee};
+use crate::request::ZclRequest;
+use crate::{Changed, CoreResult, Zigbee};
 use model::database::GroupMember;
 use protocol::types::Ieee;
 use protocol::zcl::specific::gen_groups;
@@ -73,7 +73,7 @@ impl Zigbee {
     }
 
     /// Records a member without asking the device (tests: the simulator has no genGroups).
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     pub fn insert_group_member(&self, id: u16, ieee: Ieee, endpoint: u8) {
         let mut inner = self.lock();
         inner.db.add_group(id);
@@ -85,7 +85,7 @@ impl Zigbee {
         });
     }
 
-    pub(crate) async fn zcl_leave_group(&self, ieee: Ieee, endpoint: u8, id: u16) -> Result<()> {
+    pub async fn zcl_leave_group(&self, ieee: Ieee, endpoint: u8, id: u16) -> Result<()> {
         let dev = self.device_snapshot(ieee)?;
         let remove = gen_groups::Remove { groupid: id };
         let req = ZclRequest::command(dev.nwk_addr, endpoint, &remove);
