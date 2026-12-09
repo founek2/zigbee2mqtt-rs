@@ -31,6 +31,10 @@ pub trait Extension: Send + 'static {
     /// For the logs (a lagging subscriber, tasks that did not end).
     const NAME: &'static str;
 
+    /// Called when it is spawned, before any event and before the bridge publishes the cached
+    /// states (zigbee2mqtt `start` work that must come first).
+    fn init(&mut self, _cx: &ExtensionCx) {}
+
     /// Runs until the extension's tasks are cancelled (or its events end).
     fn run(self, cx: ExtensionCx, events: Events) -> impl Future<Output = ()> + Send;
 }
@@ -55,8 +59,9 @@ impl Extensions {
     }
 
     /// Runs `extension`; it gets every event from now on.
-    pub fn spawn<E: Extension>(&self, extension: E) {
+    pub fn spawn<E: Extension>(&self, mut extension: E) {
         let (cx, events) = self.context(E::NAME);
+        extension.init(&cx);
         cx.spawn(extension.run(cx.clone(), events));
     }
 

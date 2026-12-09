@@ -12,6 +12,7 @@ use tracing_subscriber::util::SubscriberInitExt;
 
 use crate::adapter::{self, Adapter, NetworkInfo, StartResult};
 use crate::app::availability::Availability;
+use crate::app::ota::Ota;
 use crate::app::{App, Extensions};
 use crate::app::{Event, Events};
 use crate::bus::Bus;
@@ -20,7 +21,6 @@ use crate::core::{CoreEvent, Zigbee};
 use crate::database::Database;
 use crate::devices::{self, Registry};
 use crate::services::homeassistant::{self, HomeAssistant};
-use crate::services::ota::Ota;
 use crate::tasks::Tasks;
 use crate::transport::{log_layer, mqtt, websocket};
 use crate::z2m::{Bridge, Z2M_VERSION};
@@ -241,8 +241,8 @@ impl Built {
 
         // subscribe before anything can emit events
         let extensions = Extensions::new(app.clone(), tasks.services.clone());
-        let (cx, events) = extensions.context("ota");
-        let ota = Ota::spawn(cx, &options.data, events);
+        let (ota_extension, ota) = Ota::new(&options.data);
+        extensions.spawn(ota_extension);
         extensions.spawn(Availability);
         let homeassistant = match homeassistant {
             Some(_) if !settings.mqtt.enabled => {

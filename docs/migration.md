@@ -731,7 +731,7 @@ the WebSocket doesn't parse payloads.
 
 ### Step 7: extensions
 
-**Status: 7.1 to 7.3 done** (branch `feature/modularity`); 7.4, 7.5 to do. Decided: Home
+**Status: 7.1 to 7.4 done** (branch `feature/modularity`); 7.5 to do. Decided: Home
 Assistant and availability keep `restart_required` like zigbee2mqtt 2.14.3, whose schema marks
 `homeassistant.*` and `availability.*` `requiresRestart` (no live toggle; the "done when" below
 drops it); OTA becomes a task owning its sessions, which bridge requests reach through a handle
@@ -765,6 +765,26 @@ drops it); OTA becomes a task owning its sessions, which bridge requests reach t
     publishes `<name>/availability` (retained, QoS 1) and clears `<renamed_from>/availability`
     first. The group availability test moved from the Home Assistant tests to
     `app/availability/tests.rs`, with tests for the passive timeout and a failed ping.
+* **7.4:**
+  * OTA is `app/ota/`. `Ota::new(data_dir)` gives the extension and its `OtaHandle`, which the
+    bridge holds: `request(ieee, OtaRequest) -> Result<OtaReply, OtaError>`, over a bounded
+    channel with a `oneshot` reply.
+  * The extension's task (`server.rs`) owns what was behind five mutexes: the sessions in
+    progress (per device: the sender of its genOta commands, a `CancellationToken` for
+    `update/abort`, a `Notify` for its announce) and `last_checked`. It decides synchronously
+    what needs them (in progress, abort, an automatic check due) and runs the work (check,
+    update, schedule, unschedule, a device's own query) as tasks on a stateless `Worker` with
+    the device's `Session`. A session ends when its task drops its receiver; no message needed.
+    A check on request reports back for `last_checked` over a channel.
+  * The announce at the end of an update is `Notify::notify_waiters` to a `Notified` enabled
+    before the Upgrade End Response, so an announce earlier in the session doesn't count.
+  * `Extension::init` (synchronous, when spawned): OTA drops leftover progress from the states
+    there, before the bridge publishes them, as before.
+  * As planned, `z2m/requests/ota.rs` parses `device/ota_update/*` into an `OtaRequest` and
+    shapes the `OtaReply`. An upload without `data` is still reported after "in progress"
+    (`ImageSource::Upload { data: None }` fails in the extension); an unknown request
+    (zigbee2mqtt-rs's own error) is now reported before it. The OTA sim tests go through the
+    same parsing (`z2m::ota_test_request`).
 * **7.3** needs nothing more: step 5 put group sync in `app/groups/sync.rs`, and polls run on
   the core's timers (`Zigbee::start_polls`), which herdsman-converters' `onEvent` maps to.
 

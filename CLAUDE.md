@@ -21,8 +21,8 @@ Dependencies only point down the list (`src/lib.rs` documents the same order):
 | `adapter/` | the `Adapter` trait, EZSP and ZNP, `coordinator_backup.json` | Zigbee device logic, zigbee2mqtt names |
 | `devices/` | definitions, converters, `Action`s (data describing work) | executing actions, I/O |
 | `core/` | `Zigbee` (zigbee-herdsman's part): the device database, interview, configure, requests, incoming frames and their converters, executing actions, group membership, timers, network scan, the coordinator backup | `crate::app`, `crate::config` or anything above (a test checks it): names, options and state come through the `Host` trait; MQTT topics, zigbee2mqtt payload shapes |
-| `app/` | `App` (zigbee2mqtt's part below the API): names, options, settings, device and group state, groups, `set` / `get`, remove / rename, join policy, persistence, the events and the extensions' host (`Extension`, availability); it implements `Host` | Zigbee frames, `bridge/*` names, topics (an extension emits an `AppEvent`, `z2m/` publishes it) |
-| `services/` | OTA, Home Assistant discovery (availability is already `app/availability/`), each an extension started by `app::Extensions` | using `App` directly: go through the extension's `ExtensionCx` |
+| `app/` | `App` (zigbee2mqtt's part below the API): names, options, settings, device and group state, groups, `set` / `get`, remove / rename, join policy, persistence, the events and the extensions' host (`Extension`, availability, OTA); it implements `Host` | Zigbee frames, `bridge/*` names, topics (an extension emits an `AppEvent`, `z2m/` publishes it) |
+| `services/` | Home Assistant discovery (availability and OTA are already `app/availability/`, `app/ota/`), an extension started by `app::Extensions` | using `App` directly: go through the extension's `ExtensionCx` |
 | `z2m/` | the zigbee2mqtt `bridge/*` API and device / group topics: parse the request, call `App` (names, options, state) or `app.zigbee()` (Zigbee work), shape the response | Zigbee logic (frames, retries, scans, ZCL encoding) |
 | `transport/` | MQTT and WebSocket, carrying bus messages | anything topic specific beyond `base_topic` |
 
@@ -48,7 +48,7 @@ copied from the device executor silently ignored timers. **Extend the existing c
 | Display name of a device ("Coordinator" or its friendly name) | `Zigbee::display_name` (`App::display_name` calls it) | |
 | Request payload parsing | `z2m/requests/payload.rs`: `parse`, `parse_or`, `Loose<T>`, `lenient` | a `#[derive(Deserialize)]` struct per request |
 | Response envelope (`status`, `error`, `transaction`) | `z2m/requests/mod.rs`: `response` | |
-| zigbee2mqtt's error texts (responses and the `set` / `get` log lines) | `z2m/error.rs`: `ApiError`, the core's and the application's errors mapped by `From<CoreError>` and `ApiError::publish`, the OTA service's by `ApiError::ota` | a variant, and a line in its test |
+| zigbee2mqtt's error texts (responses and the `set` / `get` log lines) | `z2m/error.rs`: `ApiError`, the core's and the application's errors mapped by `From<CoreError>` and `ApiError::publish`, the OTA extension's by `ApiError::ota` | a variant, and a line in its test |
 | Errors of the public methods of `Zigbee` and `App` | `core/error.rs`: `CoreError` / `CoreResult`; a key of a `set` / `get` that failed is a `KeyError` with the registry's `ConvertError` | a variant, for a failure a caller must tell apart |
 | Publishing `bridge/devices`, `bridge/groups`, `bridge/definitions`, `bridge/info` (coalesced), and the `bridge/event`s / `bridge/response`s that must follow them | `z2m/bridge/coalesce.rs`: `mark` + `Snapshots`, `publish_event`, `publish_response` | |
 | Device / group `set` / `get` | `z2m/requests/mod.rs`: `set_get` → `App::set_on` / `get_on` / `set_group` / `get_group` | |

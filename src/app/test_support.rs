@@ -49,3 +49,8 @@ pub(crate) fn controller_in(dir: &Path, yaml: &str, records: &[Json]) -> Arc<App
 pub(crate) fn extension(app: &Arc<App>, name: &'static str) -> (super::ExtensionCx, super::Events) {
     super::Extensions::new(app.clone(), Tasks::new()).context(name)
 }
+
+/// Runs `extension` on `app`, its tasks on their own.
+pub(crate) fn spawn_extension<E: super::Extension>(app: &Arc<App>, extension: E) {
+    super::Extensions::new(app.clone(), Tasks::new()).spawn(extension);
+}

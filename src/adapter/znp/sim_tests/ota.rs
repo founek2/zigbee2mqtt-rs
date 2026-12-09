@@ -1,5 +1,5 @@
 //! OTA end to end against a simulated device: check, update, and an update scheduled for the
-//! device's next query. The OTA service is adapter independent; it runs on Z-Stack here because
+//! device's next query. The OTA extension is adapter independent; it runs on Z-Stack here because
 //! zigbee-sim's EZSP front refuses herdsman's joins (see the ignored EZSP join test).
 
 use std::path::PathBuf;
@@ -13,8 +13,9 @@ use zigbee_zcl::Value;
 use super::{config, start, znp};
 use crate::adapter::test_support::{app, interviewed, temp_dir, wait_for};
 use crate::app::App;
-use crate::services::ota::Ota;
+use crate::app::ota::{Ota, OtaHandle};
 use crate::types::Ieee;
+use crate::z2m::ota_test_request;
 
 const DEVICE: u64 = 0x0012_4b00_aaaa_0001;
 const IEEE: Ieee = Ieee(0x0012_4b00_aaaa_0001);
@@ -61,7 +62,7 @@ struct Setup {
     sim: Simulator,
     device: SimDevice,
     c: Arc<App>,
-    ota: Arc<Ota>,
+    ota: OtaHandle,
     file: Vec<u8>,
 }
 
@@ -89,8 +90,8 @@ async fn setup(name: &str) -> Setup {
     let sim = znp(vec![device.clone()]);
     let (adapter, events) = start(&sim, config(), &dir.join("coordinator_backup.json")).await;
     let c = app(Box::new(adapter), events, &dir);
-    let (cx, events) = crate::app::test_support::extension(&c, "test");
-    let ota = Ota::spawn(cx, &dir, events);
+    let (ota_extension, ota) = Ota::new(&dir);
+    crate::app::test_support::spawn_extension(&c, ota_extension);
     c.zigbee().permit_join(60, None).await.unwrap();
     let record = interviewed(&c, IEEE).await;
     assert_eq!(record.model_id.as_deref(), Some("ZBMINIR2"));
@@ -157,8 +158,7 @@ async fn ota_check_and_update_end_to_end() {
 
     // check: version 0x1000 installed (from the device's query), 0x2000 in the own index
     let check = json!({"id": IEEE, "url": "ota/index.json"});
-    let r = ota
-        .handle_request("device/ota_update/check", IEEE, &IEEE.to_string(), &check)
+    let r = ota_test_request(ota, IEEE, "device/ota_update/check", &check)
         .await
         .unwrap();
     assert_eq!(r["update_available"], true, "{r}");
@@ -192,13 +192,7 @@ async fn ota_check_and_update_end_to_end() {
     // new firmware (its basic cluster then reports the new build)
     let rebooted = reboot_after_install(&s);
     let payload = json!({"id": IEEE, "url": "ota/index.json", "image_block_response_delay": 1});
-    let r = ota
-        .handle_request(
-            "device/ota_update/update",
-            IEEE,
-            &IEEE.to_string(),
-            &payload,
-        )
+    let r = ota_test_request(ota, IEEE, "device/ota_update/update", &payload)
         .await
         .unwrap();
     rebooted.await.unwrap();
@@ -237,26 +231,14 @@ async fn ota_scheduled_update_end_to_end() {
 
     // an uploaded image is saved below <data>/ota, and deleted when unscheduled
     let upload = json!({"id": IEEE, "hex": {"data": hex::encode(&s.file), "file_name": "up.ota"}});
-    let r = ota
-        .handle_request(
-            "device/ota_update/schedule",
-            IEEE,
-            &IEEE.to_string(),
-            &upload,
-        )
+    let r = ota_test_request(ota, IEEE, "device/ota_update/schedule", &upload)
         .await
         .unwrap();
     let uploaded = s.dir.join("ota/up.ota");
     assert_eq!(r, json!({"id": IEEE, "url": uploaded.to_str().unwrap()}));
     assert_eq!(std::fs::read(&uploaded).unwrap(), s.file);
     assert_eq!(c.state(IEEE)["update"]["state"], "scheduled");
-    let r = ota
-        .handle_request(
-            "device/ota_update/unschedule",
-            IEEE,
-            &IEEE.to_string(),
-            &json!(IEEE),
-        )
+    let r = ota_test_request(ota, IEEE, "device/ota_update/unschedule", &json!(IEEE))
         .await
         .unwrap();
     assert_eq!(r, json!({"id": IEEE}));
@@ -265,15 +247,14 @@ async fn ota_scheduled_update_end_to_end() {
     assert_eq!(c.state(IEEE)["update"]["state"], "idle");
 
     // a scheduled downgrade without a url falls back to the definition's zigbee-OTA
-    let r = ota
-        .handle_request(
-            "device/ota_update/schedule/downgrade",
-            IEEE,
-            &IEEE.to_string(),
-            &json!({"id": IEEE}),
-        )
-        .await
-        .unwrap();
+    let r = ota_test_request(
+        ota,
+        IEEE,
+        "device/ota_update/schedule/downgrade",
+        &json!({"id": IEEE}),
+    )
+    .await
+    .unwrap();
     assert_eq!(
         r,
         json!({"id": IEEE}),
@@ -286,13 +267,7 @@ async fn ota_scheduled_update_end_to_end() {
 
     // rescheduling replaces it; nothing happens before the device asks
     let index = json!({"id": IEEE, "url": "ota/index.json"});
-    let r = ota
-        .handle_request(
-            "device/ota_update/schedule",
-            IEEE,
-            &IEEE.to_string(),
-            &index,
-        )
+    let r = ota_test_request(ota, IEEE, "device/ota_update/schedule", &index)
         .await
         .unwrap();
     assert_eq!(r, json!({"id": IEEE, "url": "ota/index.json"}));

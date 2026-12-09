@@ -93,12 +93,7 @@ impl Bridge {
             }
             n if n.starts_with("device/ota_update/") => {
                 let Id { id } = parse_or(p, "id")?;
-                let id = id.as_str().trim();
-                let ieee = self.device_by_name(id)?;
-                self.ota
-                    .handle_request(n, ieee, id, p)
-                    .await
-                    .map_err(|e| ApiError::ota(e, id, c.friendly_name(ieee)))
+                self.ota_update_request(n, id.as_str().trim(), p).await
             }
             "device/options" => {
                 let r: Options = parse(p)?;

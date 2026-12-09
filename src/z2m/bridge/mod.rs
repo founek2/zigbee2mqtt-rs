@@ -16,6 +16,7 @@ use serde_json::{Map, Value as Json, json};
 use tokio::sync::mpsc;
 
 use crate::app::App;
+use crate::app::ota::OtaHandle;
 use crate::app::{AppEvent, Event, Events};
 use crate::bus::{Bus, Inbound};
 use crate::config::DeviceSettings;
@@ -23,7 +24,6 @@ use crate::core::{Changed, CoreEvent, InterviewStatus};
 use crate::database::{BindTarget, DeviceRecord, InterviewState, scene_list};
 use crate::devices::PayloadExt;
 use crate::protocol::zcl;
-use crate::services::ota::Ota;
 use crate::tasks::Tasks;
 use crate::types::Ieee;
 use coalesce::Snapshots;
@@ -36,7 +36,7 @@ pub const Z2M_VERSION: &str = "2.14.3";
 pub struct Bridge {
     pub(super) app: Arc<App>,
     pub(super) bus: Arc<Bus>,
-    pub(super) ota: Arc<Ota>,
+    pub(super) ota: OtaHandle,
     /// `config_schema` of `bridge/info`
     schema: Json,
     /// Signalled by `bridge/request/restart`
@@ -66,7 +66,7 @@ impl Bridge {
     pub fn new(
         app: Arc<App>,
         bus: Arc<Bus>,
-        ota: Arc<Ota>,
+        ota: OtaHandle,
         schema: Json,
         tasks: Tasks,
     ) -> Arc<Self> {

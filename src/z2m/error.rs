@@ -1,13 +1,13 @@
 //! The errors of the zigbee2mqtt API, worded exactly as zigbee2mqtt words them: the frontend and
 //! users' scripts match on the text. Every zigbee2mqtt text is here, grouped by the file it
-//! comes from. The errors of the core and the application ([`CoreError`]) and the OTA service's
+//! comes from. The errors of the core and the application ([`CoreError`]) and the OTA extension's
 //! ([`OtaError`]) are worded only here.
 
 use serde_json::Value as Json;
 
+use crate::app::ota::OtaError;
 use crate::core::{CoreError, KeyError};
 use crate::devices::{ConvertError, Verb};
-use crate::services::ota::OtaError;
 
 #[derive(Debug, thiserror::Error)]
 pub(super) enum ApiError {

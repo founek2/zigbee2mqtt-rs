@@ -10,6 +10,9 @@ mod bind;
 mod bridge;
 mod device;
 mod group;
+mod ota;
+#[cfg(test)]
+pub(crate) use ota::ota_test_request;
 mod payload;
 mod reporting;
 

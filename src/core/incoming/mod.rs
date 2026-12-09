@@ -162,7 +162,7 @@ impl Zigbee {
             }
         };
 
-        // OTA requests are answered with their response commands by the OTA service
+        // OTA requests are answered with their response commands by the OTA extension
         // (zigbee-herdsman sends no default response for commands that have a response)
         if is_ota_request(&h, cluster) {
             let frame = OtaFrame {
@@ -435,7 +435,7 @@ impl Zigbee {
     }
 }
 
-/// A request of the device to the OTA server (answered by the OTA service).
+/// A request of the device to the OTA server (answered by the OTA extension).
 fn is_ota_request(h: &zcl::Header, cluster: u16) -> bool {
     h.cluster_specific && !h.server_to_client && cluster == ota::CLUSTER
 }

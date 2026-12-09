@@ -14,6 +14,7 @@ mod groups;
 mod host;
 mod join_policy;
 mod management;
+pub mod ota;
 mod persist;
 mod scenes;
 mod set_get;

@@ -5,11 +5,11 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, anyhow, bail};
-use tokio::sync::{mpsc, oneshot};
 
 use super::image::{BlockRequest, block, block_response, manufacturer};
 use super::{
-    Check, Current, DataSettings, Image, Ota, Source, UpdateState, next_frame, ota_endpoint,
+    Check, Current, DataSettings, Image, Session, Source, UpdateState, Worker, next_frame,
+    ota_endpoint,
 };
 use crate::core::OtaFrame;
 use crate::database::{Change, DeviceRecord};
@@ -73,7 +73,7 @@ fn upgrade_end_response(image: &Image) -> Vec<u8> {
     p
 }
 
-impl Ota {
+impl Worker {
     /// `updateOta` + zigbee2mqtt `#update`: returns `(from, to)` file versions, `to` is `None` when
     /// no image is available. `query` is the device's Query Next Image Request when it asked
     /// (scheduled update), otherwise it is asked with an Image Notify.
@@ -82,7 +82,7 @@ impl Ota {
         ieee: Ieee,
         source: &Source,
         settings: DataSettings,
-        rx: &mut mpsc::Receiver<OtaFrame>,
+        session: &mut Session,
         query: Option<OtaFrame>,
     ) -> Result<(u32, Option<u32>)> {
         let target = Target {
@@ -99,7 +99,7 @@ impl Ota {
             Some(query) => (Current::parse(&query.payload)?, query),
             None => {
                 let endpoint = ota_endpoint(&target.dev)?;
-                self.notify(&target.dev, endpoint, rx).await?
+                self.notify(&target.dev, endpoint, session).await?
             }
         };
 
@@ -124,8 +124,8 @@ impl Ota {
 
         let settings = session_settings(settings, &image);
         let started = Instant::now();
-        let end = self.transfer_blocks(&target, &image, settings, rx).await?;
-        self.finish_upgrade(&target, &image, current, end, started)
+        let end = (self.transfer_blocks(&target, &image, settings, session)).await?;
+        self.finish_upgrade(&target, &image, current, end, started, session)
             .await?;
         Ok((current.file_version, Some(image.file_version)))
     }
@@ -212,7 +212,7 @@ impl Ota {
         target: &Target,
         image: &Image,
         settings: DataSettings,
-        rx: &mut mpsc::Receiver<OtaFrame>,
+        session: &mut Session,
     ) -> Result<OtaFrame> {
         let ieee = target.ieee;
         let blocks = image.total_size.div_ceil(u32::from(settings.base_size));
@@ -237,7 +237,7 @@ impl Ota {
                 cmd::IMAGE_PAGE_REQUEST,
                 cmd::UPGRADE_END_REQUEST,
             ];
-            let frame = next_frame(rx, &commands, settings.request_timeout).await.map_err(|e| {
+            let frame = next_frame(session, &commands, settings.request_timeout).await.map_err(|e| {
                 anyhow!("Device {ieee} did not start/finish firmware download after being notified. ({e})")
             })?;
             if frame.command == cmd::UPGRADE_END_REQUEST {
@@ -253,7 +253,7 @@ impl Ota {
                     tokio::time::sleep(wait).await;
                 }
                 last_block = Instant::now();
-                if self.abort.lock().contains(&ieee) {
+                if session.abort.is_cancelled() {
                     let abort = vec![status::ABORT];
                     let _ = self
                         .send(
@@ -326,6 +326,7 @@ impl Ota {
         current: Current,
         end: OtaFrame,
         started: Instant,
+        session: &Session,
     ) -> Result<()> {
         let ieee = target.ieee;
         let end_status = Reader::new(&end.payload).u8().unwrap_or(0xff);
@@ -343,8 +344,10 @@ impl Ota {
                 .await;
             bail!("OTA update of {ieee} failed with reason: {end_status:#04x}");
         }
-        let (tx, announced) = oneshot::channel();
-        self.announce.lock().insert(ieee, tx);
+        // listening before the response: the device may announce right after it
+        let announced = session.announce.notified();
+        tokio::pin!(announced);
+        announced.as_mut().enable();
         self.send(
             &target.dev,
             end.endpoint,
@@ -368,7 +371,6 @@ impl Ota {
                 "Timed out waiting for device announce for {ieee}, OTA update considered finished."
             );
         }
-        self.announce.lock().remove(&ieee);
         // only a successful update cancels a scheduled one
         self.cx
             .update_device(ieee, Change::Volatile, |d| d.scheduled_ota = None);
