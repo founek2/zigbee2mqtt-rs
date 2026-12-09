@@ -20,6 +20,7 @@ use crate::devices::{self, Registry};
 use crate::services::availability::Availability;
 use crate::services::homeassistant::{self, HomeAssistant};
 use crate::services::ota::Ota;
+use crate::tasks::Tasks;
 use crate::transport::{log_layer, mqtt, websocket};
 use crate::z2m::{Bridge, Z2M_VERSION};
 
@@ -156,18 +157,46 @@ struct Built {
     mqtt: Option<mqtt::Mqtt>,
     frontend: FrontendSettings,
     need_backup: bool,
+    tasks: Components,
+}
+
+/// The tasks of each component, stopped in zigbee2mqtt's order by [`Running::stop`].
+struct Components {
+    /// The core and the application (event loop, timers, persistence, backups)
+    core: Tasks,
+    /// Availability, OTA, Home Assistant
+    services: Tasks,
+    /// The bridge's publisher and `bridge/health` (its requests are a child of these)
+    bridge: Tasks,
+    frontend: Tasks,
+    mqtt: Tasks,
+}
+
+impl Components {
+    fn new() -> Self {
+        let root = Tasks::new();
+        Self {
+            core: root.child(),
+            services: root.child(),
+            bridge: root.child(),
+            frontend: root.child(),
+            mqtt: root.child(),
+        }
+    }
 }
 
 /// The running application, see [`Built::start`].
 struct Running {
     app: Arc<App>,
     bridge: Arc<Bridge>,
+    tasks: Components,
     _homeassistant: Option<Arc<HomeAssistant>>,
 }
 
 impl Built {
     async fn new(options: Options) -> Result<Self> {
         let mut config = Config::load(&options.data.join("configuration.yaml"))?;
+        let tasks = Components::new();
         let bus = Arc::new(Bus::new());
         let log_level = init_logging(&config, &bus);
         tracing::info!("Starting zigbee2mqtt-rs {}", env!("CARGO_PKG_VERSION"));
@@ -204,13 +233,23 @@ impl Built {
             config,
             db,
             &options.data,
+            tasks.core.clone(),
         );
         log_level.follow(app.settings());
 
         // subscribe before anything can emit events
-        let ota = Ota::spawn(app.clone(), &options.data, app.subscribe("ota"));
-        let availability =
-            Availability::spawn(app.clone(), bus.clone(), app.subscribe("availability"));
+        let ota = Ota::spawn(
+            app.clone(),
+            &options.data,
+            app.subscribe("ota"),
+            tasks.services.clone(),
+        );
+        let availability = Availability::spawn(
+            app.clone(),
+            bus.clone(),
+            app.subscribe("availability"),
+            tasks.services.clone(),
+        );
         let homeassistant = match homeassistant {
             Some(_) if !settings.mqtt.enabled => {
                 tracing::warn!(
@@ -224,12 +263,13 @@ impl Built {
                 options,
                 app.zigbee().network(),
                 app.subscribe("homeassistant"),
+                tasks.services.clone(),
             ),
             None => None,
         };
         let mut frontend = settings.frontend.clone();
         let schema = load_assets(&options.assets, &mut frontend).await;
-        let bridge = Bridge::new(app.clone(), bus.clone(), ota, schema);
+        let bridge = Bridge::new(app.clone(), bus.clone(), ota, schema, tasks.bridge.clone());
         let bridge_events = app.subscribe("bridge");
         Ok(Self {
             bus,
@@ -242,6 +282,7 @@ impl Built {
             mqtt,
             frontend,
             need_backup,
+            tasks,
         })
     }
 
@@ -258,13 +299,14 @@ impl Built {
             mqtt,
             frontend,
             need_backup,
+            tasks,
         } = self;
         let zigbee = app.zigbee().clone();
         if need_backup {
             zigbee.write_coordinator_backup().await;
         }
         if zigbee.adapter().is_some() {
-            spawn_daily_backup(zigbee.clone());
+            spawn_daily_backup(zigbee.clone(), &tasks.core);
         }
         let (inbound_tx, inbound_rx) = mpsc::channel(256);
         bridge.start(bridge_events, inbound_rx);
@@ -275,7 +317,7 @@ impl Built {
         zigbee.start_devices();
         if zigbee.adapter().is_some() {
             let app = app.clone();
-            tokio::spawn(async move { app.remove_unwelcome_devices().await });
+            (tasks.core).spawn(async move { app.remove_unwelcome_devices().await });
         }
         availability.start();
         tracing::info!(
@@ -285,17 +327,20 @@ impl Built {
         );
 
         if let Some(mqtt) = mqtt {
-            let (bus, tx) = (bus.clone(), inbound_tx.clone());
-            tokio::spawn(async move {
-                if let Err(e) = mqtt.run(bus, tx).await {
+            let (bus, tx, stop) = (bus.clone(), inbound_tx.clone(), tasks.mqtt.clone());
+            // not cancelled: it ends after sending what is on the bus and DISCONNECT
+            (tasks.mqtt).spawn_to_end(async move {
+                if let Err(e) = mqtt.run(bus, tx, stop).await {
                     tracing::error!("MQTT stopped: {e:#}");
                 }
             });
         }
         if frontend.enabled {
             let (bus, bridge, tx) = (bus.clone(), bridge.clone(), inbound_tx);
-            tokio::spawn(async move {
-                if let Err(e) = websocket::serve_frontend(frontend, bus, bridge, tx).await {
+            let stop = tasks.frontend.clone();
+            // not cancelled: it ends after telling the clients that the bridge is offline
+            (tasks.frontend).spawn_to_end(async move {
+                if let Err(e) = websocket::serve_frontend(frontend, bus, bridge, tx, stop).await {
                     tracing::error!("Frontend stopped: {e:#}");
                 }
             });
@@ -304,24 +349,36 @@ impl Built {
         Running {
             app,
             bridge,
+            tasks,
             _homeassistant: homeassistant,
         }
     }
 }
 
 impl Running {
-    /// Publishes the pending bridge snapshots and the bridge offline, backs up the coordinator
-    /// (unless its port is gone) and persists the state.
+    /// Stops in zigbee2mqtt's order (`Controller.stop`): requests and the frontend, the
+    /// services, the state saved, the bridge offline, MQTT disconnected, then the core
+    /// (join disabled, coordinator backup unless its port is gone) and the database saved.
     async fn stop(self, adapter_alive: bool) {
         tracing::info!("Stopping zigbee2mqtt-rs");
-        self.bridge.flush().await;
-        self.bridge.publish_state(false);
-        if adapter_alive && self.app.zigbee().adapter().is_some() {
-            self.app.zigbee().write_coordinator_backup().await;
-        }
-        self.app.persist_all().await;
-        // let the transports send what was published
-        tokio::time::sleep(Duration::from_millis(300)).await;
+        let Self {
+            app, bridge, tasks, ..
+        } = self;
+        bridge.stop_requests(Duration::from_secs(5)).await;
+        (tasks.frontend)
+            .stop("frontend tasks", Duration::from_secs(1))
+            .await;
+        (tasks.services)
+            .stop("service tasks", Duration::from_secs(1))
+            .await;
+        app.persist_all().await;
+        bridge.stop().await;
+        (tasks.mqtt)
+            .stop("MQTT tasks", Duration::from_secs(3))
+            .await;
+        app.zigbee().stop(adapter_alive).await;
+        // zigbee-herdsman's stop saves the database after the backup
+        app.persist_all().await;
     }
 }
 
@@ -371,8 +428,8 @@ async fn open_network(
 }
 
 /// zigbee-herdsman backs up the coordinator once a day.
-fn spawn_daily_backup(zigbee: Arc<Zigbee>) {
-    tokio::spawn(async move {
+fn spawn_daily_backup(zigbee: Arc<Zigbee>, tasks: &Tasks) {
+    tasks.spawn(async move {
         let mut tick = tokio::time::interval(Duration::from_secs(24 * 3600));
         tick.tick().await;
         loop {

@@ -95,10 +95,12 @@ checks that `core/` names nothing above it (`core::tests::imports_nothing_from_t
 * Tokio `current_thread`, chosen for memory and determinism. The adapter's ASH / ZNP
   acknowledgements share the thread, so nothing may block it: file writes go to `spawn_blocking`
   and no lock is held across an `.await`.
-* About 44 `tokio::spawn` sites: the adapter actor, the controller event loop, one loop per
-  service, the bridge, one task per inbound request, timers, default responses, persistence and
-  backups. Spawned tasks are not tracked. Shutdown publishes `bridge/state` offline, writes the
-  files, sleeps 300 ms and exits.
+* Tasks are spawned through `tasks::Tasks`, one per component (core and application, services,
+  bridge with its requests, frontend, MQTT), so the shutdown can cancel and wait for them. Only
+  the adapter's own tasks, the log forwarder and `spawn_blocking` writes are untracked.
+  `Running::stop` follows zigbee2mqtt's order: requests, frontend, services, state file,
+  snapshots and `bridge/state` offline, MQTT DISCONNECT, then the core (permit join off,
+  coordinator backup) and the database.
 * `parking_lot` mutexes only (26 mutex fields). Mutexes are cheap here because the runtime has one
   thread, so they are never contended.
 
@@ -261,6 +263,7 @@ README.
   included. An interview emits several of them in a row.
 * Requests are spawned one task each, with no limit.
 * No task is supervised or cancelled: shutdown relies on a 300 ms sleep and process exit.
+  (Fixed in step 6: tracked tasks and an ordered shutdown.)
 
 **7. Errors are strings.** (Fixed for the controller's public methods and zigbee2mqtt's wording
 by step 3 of the migration: `CoreError`, `ApiError`.)
@@ -567,13 +570,14 @@ it. The retained cache stores the same `Arc`s.
 
 * A `TaskTracker` and a `CancellationToken` (`tokio-util`) at the root, a child token per
   component.
-* Shutdown order:
-  1. stop accepting MQTT / WebSocket requests;
+* Shutdown order (zigbee2mqtt's `Controller.stop`, as built in step 6):
+  1. stop accepting requests and wait for those in flight (5 s); the WebSocket clients get
+     `bridge/state` offline and are closed;
   2. cancel the extensions;
-  3. wait for in-flight requests, with a deadline;
-  4. write the coordinator backup and the files;
-  5. publish `bridge/state` offline;
-  6. flush and disconnect MQTT.
+  3. write the state file;
+  4. flush the snapshots and publish `bridge/state` offline;
+  5. send what is on the bus and disconnect MQTT;
+  6. permit join off, coordinator backup, the core's tasks cancelled, the database written.
 * A restart (`bridge/request/restart`) runs the same sequence before `exec`.
 
 #### Errors in general

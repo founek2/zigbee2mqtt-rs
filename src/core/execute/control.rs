@@ -113,7 +113,7 @@ impl Zigbee {
         action: &Action,
     ) {
         let (this, t, action) = (self.clone(), target.clone(), action.clone());
-        let handle = tokio::spawn(async move {
+        let handle = self.tasks.spawn(async move {
             tokio::time::sleep(Duration::from_millis(ms)).await;
             if let Err(e) = this.execute_boxed(&t, &action).await {
                 tracing::warn!("{t}: timer failed: {e:#}");
@@ -125,7 +125,7 @@ impl Zigbee {
     /// [`Action::Delayed`]: runs `action` after `ms` without waiting for it.
     pub(super) fn delayed(self: &Arc<Self>, target: &Target, ms: u64, action: &Action) {
         let (this, t, action) = (self.clone(), target.clone(), action.clone());
-        tokio::spawn(async move {
+        self.tasks.spawn(async move {
             tokio::time::sleep(Duration::from_millis(ms)).await;
             if let Err(e) = this.execute_boxed(&t, &action).await {
                 tracing::warn!("{t}: delayed step failed: {e:#}");

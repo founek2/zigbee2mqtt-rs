@@ -99,7 +99,7 @@ impl App {
             .advanced
             .cache_state_save_interval;
         let state_interval = (seconds > 0).then(|| Duration::from_secs(seconds));
-        tokio::spawn(async move {
+        self.tasks.spawn(async move {
             let every = |i| tokio::time::interval_at(Instant::now() + i, i);
             let mut volatile_tick = every(VOLATILE_INTERVAL);
             let mut state_tick = state_interval.map(every);
@@ -159,8 +159,8 @@ impl App {
     /// marks them dirty again, so the next call retries; returns them.
     async fn write_stores(&self, stores: &[Store]) -> Vec<Store> {
         // two calls must not write the same files concurrently, or an older snapshot could
-        // replace a newer one
-        let _writing = self.persisting.lock().await;
+        // replace a newer one; the write keeps the lock even when this task is cancelled
+        let writing = self.persisting.clone().lock_owned().await;
         let pending: Vec<_> = (stores.iter())
             .map(|&store| (store, store.take_dirty(self)))
             .collect();
@@ -171,6 +171,7 @@ impl App {
             return vec![];
         }
         let failed = tokio::task::spawn_blocking(move || {
+            let _writing = writing;
             pending
                 .into_iter()
                 .filter(|(store, files)| !write_files(store.name(), files))

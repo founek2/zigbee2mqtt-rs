@@ -150,7 +150,7 @@ impl Zigbee {
             payload: encode(&records(cluster, &attributes, custom)),
         };
         let this = self.clone();
-        tokio::spawn(async move {
+        self.tasks.spawn(async move {
             let Ok(adapter) = this.require_adapter() else {
                 return;
             };

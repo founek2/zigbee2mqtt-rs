@@ -1,5 +1,5 @@
 //! Network management: permit join, install codes, the neighbor and routing tables, asking a
-//! device to leave.
+//! device to leave, stopping.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -13,6 +13,21 @@ use crate::types::Ieee;
 use crate::util::now_ms;
 
 impl Zigbee {
+    /// zigbee-herdsman `Controller.stop`: joining is closed and the coordinator backed up
+    /// (unless its port is gone), then the core's tasks are cancelled. The application writes
+    /// the database afterwards (herdsman's `backup` saves it).
+    pub async fn stop(self: &Arc<Self>, adapter_alive: bool) {
+        if adapter_alive && self.adapter.is_some() {
+            if let Err(e) = self.permit_join(0, None).await {
+                tracing::error!("Failed to disable join on stop: {e}");
+            }
+            self.write_coordinator_backup().await;
+        }
+        (self.tasks)
+            .stop("tasks of the Zigbee core", Duration::from_secs(1))
+            .await;
+    }
+
     /// zigbee-herdsman `permitJoin(time, device)`: opens joining for `seconds` (at most 254) on
     /// the whole network, or only through the router `via` (IEEE address; the coordinator opens
     /// the whole network, as with herdsman's EmberZNet adapter). `0` closes joining.
@@ -52,7 +67,7 @@ impl Zigbee {
         self.emit(ControllerEvent::InfoChanged);
         if secs > 0 {
             let this = self.clone();
-            tokio::spawn(async move {
+            self.tasks.spawn(async move {
                 tokio::time::sleep(Duration::from_secs(secs.into())).await;
                 let expired = this.lock().session.expire_permit_join(now_ms());
                 if expired {

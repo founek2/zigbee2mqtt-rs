@@ -7,6 +7,7 @@ use crate::bus::Published;
 use crate::config::Config;
 use crate::database::Database;
 use crate::devices::Registry;
+use crate::tasks::Tasks;
 use crate::types::Ieee;
 
 const COORDINATOR: &str = "0x00124b0011223344";
@@ -72,7 +73,7 @@ fn setup_with_bus(name: &str, config: &str, records: &[String], bus: Bus) -> Set
     let registry = Registry::bundled_for_tests();
     let cfg = Config::load(&dir.join("configuration.yaml")).unwrap();
     let db = Database::load(&dir.join("database.db")).unwrap();
-    let app = App::new(None, network(), registry, cfg, db, &dir);
+    let app = App::new(None, network(), registry, cfg, db, &dir, Tasks::new());
     let bus = Arc::new(bus);
     let published = bus.subscribe();
     Setup {
@@ -95,6 +96,7 @@ impl Setup {
             options,
             &network(),
             self.app.subscribe("test"),
+            Tasks::new(),
         )
         .expect("enabled")
     }
@@ -663,7 +665,12 @@ async fn group_availability_follows_members() {
         .update_device(ieee(PLUG), crate::database::Change::Volatile, |d| {
             d.last_seen = Some(crate::util::now_ms());
         });
-    let availability = Availability::spawn(s.app.clone(), s.bus.clone(), s.app.subscribe("test"));
+    let availability = Availability::spawn(
+        s.app.clone(),
+        s.bus.clone(),
+        s.app.subscribe("test"),
+        Tasks::new(),
+    );
     availability.start();
     let published: Vec<(String, String)> = s
         .drain()

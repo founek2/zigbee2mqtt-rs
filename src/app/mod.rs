@@ -32,6 +32,7 @@ use crate::config::{Config, DeviceSettings, Settings};
 use crate::core::{ControllerEvent, ConverterContext, EventHub, Events, Host, Zigbee};
 use crate::database::{Database, DeviceRecord};
 use crate::devices::{Payload, Registry};
+use crate::tasks::Tasks;
 use crate::types::{EntityId, Ieee};
 use crate::util::now_ms;
 use state::StateCache;
@@ -56,7 +57,10 @@ pub struct App {
     settings: watch::Receiver<Arc<Settings>>,
     /// configuration.yaml, state-v2.json
     /// Held while [`App::persist`] writes.
-    persisting: tokio::sync::Mutex<()>,
+    persisting: Arc<tokio::sync::Mutex<()>>,
+    /// Shared with the core: the persistence task ends with the core's tasks, after the
+    /// coordinator backup.
+    tasks: Tasks,
     /// Woken by every configuration change, so it is written right away.
     config_changed: Arc<Notify>,
     /// Woken by every structural change of the database, so it is written within a second.
@@ -73,8 +77,16 @@ impl App {
         mut config: Config,
         db: Database,
         data_dir: &Path,
+        tasks: Tasks,
     ) -> Arc<Self> {
-        let zigbee = Arc::new(Zigbee::new(adapter, network, registry, db, data_dir));
+        let zigbee = Arc::new(Zigbee::new(
+            adapter,
+            network,
+            registry,
+            db,
+            data_dir,
+            tasks.clone(),
+        ));
         let config_changed = Arc::new(Notify::new());
         config.notify_changes(config_changed.clone());
         let settings = config.subscribe();
@@ -98,7 +110,8 @@ impl App {
             zigbee,
             inner: Mutex::new(Inner { config, states }),
             settings,
-            persisting: tokio::sync::Mutex::new(()),
+            persisting: Arc::default(),
+            tasks,
             config_changed,
             db_changed,
         });

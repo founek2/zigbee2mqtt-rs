@@ -157,7 +157,7 @@ impl Bridge {
             .read(|v| v.config.settings().health.interval)
             .max(1.0);
         let this = self.clone();
-        tokio::spawn(async move {
+        self.tasks.spawn(async move {
             let mut tick = tokio::time::interval(Duration::from_secs_f64(minutes * 60.0));
             loop {
                 tick.tick().await;

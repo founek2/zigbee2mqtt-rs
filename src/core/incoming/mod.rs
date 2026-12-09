@@ -36,7 +36,7 @@ struct Source {
 impl Zigbee {
     pub fn spawn_event_loop(self: &Arc<Self>, mut events: mpsc::Receiver<AdapterEvent>) {
         let this = self.clone();
-        tokio::spawn(async move {
+        self.tasks.spawn(async move {
             while let Some(event) = events.recv().await {
                 this.handle_event(event);
             }
@@ -180,7 +180,7 @@ impl Zigbee {
             && wants_default_response(&h, cluster, broadcast, msg_type == MessageType::Raw)
         {
             let this = self.clone();
-            tokio::spawn(async move {
+            self.tasks.spawn(async move {
                 let f = Frame {
                     header: zcl::Header {
                         cluster_specific: false,
@@ -210,7 +210,7 @@ impl Zigbee {
         // IAS zone enroll request -> enroll response
         if ias_enroll_request {
             let this = self.clone();
-            tokio::spawn(async move {
+            self.tasks.spawn(async move {
                 if let Err(e) = this.zcl_request(enroll_response(sender, endpoint)).await {
                     tracing::warn!("IAS enroll response failed: {e}");
                 }
@@ -278,7 +278,7 @@ impl Zigbee {
         }
         if !responses.is_empty() {
             let (this, ieee) = (self.clone(), ieee);
-            tokio::spawn(async move {
+            self.tasks.spawn(async move {
                 for a in &responses {
                     if let Err(e) = this.execute(ieee, a).await {
                         tracing::error!("Failed to respond to '{ieee}': {e:#}");
@@ -326,7 +326,7 @@ impl Zigbee {
             return;
         }
         let (this, ieee) = (self.clone(), ieee);
-        tokio::spawn(async move {
+        self.tasks.spawn(async move {
             for a in &actions {
                 if let Err(e) = this.execute(ieee, a).await {
                     tracing::error!("Failed to run {event:?} step of '{ieee}': {e:#}");
@@ -344,7 +344,7 @@ impl Zigbee {
         }
         tracing::debug!("Device '{ieee}' rejected by handler, removing it");
         let this = self.clone();
-        tokio::spawn(async move {
+        self.tasks.spawn(async move {
             if let Err(e) = this.request_leave(nwk, ieee).await {
                 tracing::error!("Failed to remove rejected device: {e:#}");
             }
@@ -414,7 +414,7 @@ impl Zigbee {
         self.emit(ControllerEvent::DeviceSeen { ieee });
         if needs_interview {
             let this = self.clone();
-            tokio::spawn(async move { this.interview(ieee).await });
+            self.tasks.spawn(async move { this.interview(ieee).await });
         }
     }
 

@@ -17,7 +17,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
         if topic == ha.status_topic {
             if payload.eq_ignore_ascii_case("online") {
                 let this = self.clone();
-                tokio::spawn(async move {
+                self.tasks.spawn(async move {
                     tokio::time::sleep(this.options.timings.online_republish_delay).await;
                     this.bus.publish_qos(
                         "bridge/state",

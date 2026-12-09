@@ -27,6 +27,7 @@ pub(crate) mod protocol;
 pub mod runtime;
 pub(crate) mod services;
 pub(crate) mod sysinfo;
+pub(crate) mod tasks;
 pub(crate) mod transport;
 pub(crate) mod types;
 pub(crate) mod util;

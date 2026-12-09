@@ -632,7 +632,7 @@ architecture.md 2.
 
 ### Step 6: bounded events, shared payloads, lifecycle
 
-**Status: 6.1 to 6.3 done** (branch `feature/modularity`); 6.4 to do. Decided: D7 accepted;
+**Status: done** (branch `feature/modularity`). Decided: D7 accepted;
 6.4 follows zigbee2mqtt 2.14.3's shutdown order (state files, `bridge/state` offline and the
 MQTT disconnect, then herdsman's stop: permit join off, coordinator backup, database);
 `ControllerEvent` is split in step 7. How it differs from the sub-steps below:
@@ -658,6 +658,22 @@ MQTT disconnect, then herdsman's stop: permit join off, coordinator backup, data
   devices publishes, `bridge/definitions` included.
 * **6.3:** as planned (the WebSocket client gets the retained messages and device states
   again).
+* **6.4:**
+  * `tasks::Tasks` wraps a `TaskTracker` and a `CancellationToken`; `child()` per component:
+    core (shared with the application: event loop, timers, polls, configures, persistence,
+    daily backup), services, bridge (publisher, `bridge/health`; its requests are a child),
+    frontend, MQTT. `spawn` is cancelled with the component; `spawn_to_end` is not (requests
+    in flight, the transports, which end on their own after cancellation).
+  * Not tracked: the adapter's own tasks (they live as long as the port), the log forwarder and
+    level follower, `spawn_blocking` writes (awaited by their caller).
+  * The order is zigbee2mqtt's, not the one planned below: requests stop (in-flight ones get 5
+    s), the frontend tells each client `bridge/state` offline and closes it, the services are
+    cancelled, the state is written, the bridge flushes its snapshots and publishes
+    `bridge/state` offline, MQTT sends what is on the bus and DISCONNECT (and waits for it to
+    be written, up to 3 s), then `Zigbee::stop`: permit join off (`Failed to disable join on
+    stop: ..` on error), coordinator backup, core tasks cancelled; the database is written last.
+  * Persistence is cancel safe: the write holds an owned guard inside `spawn_blocking`, so the
+    final `persist_all` waits for a write the cancelled persistence task started.
 
 **Problem:** controller events go to each subscriber over an unbounded channel, and they are
 emitted under the lock, so `emit` must never wait. Unbounded channels today:

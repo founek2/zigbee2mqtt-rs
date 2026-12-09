@@ -173,7 +173,7 @@ impl Bridge {
             tracing::warn!("The bridge publisher is already running");
             return;
         }
-        tokio::spawn(self.clone().publisher(events, rx));
+        self.tasks.spawn(self.clone().publisher(events, rx));
     }
 
     async fn publisher(

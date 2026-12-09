@@ -26,6 +26,7 @@ use crate::bus::Bus;
 use crate::core::{ControllerEvent, Events};
 use crate::database::DeviceRecord;
 use crate::devices::{Action, Fields, ZclAction};
+use crate::tasks::Tasks;
 use crate::types::{DeviceType, Ieee};
 use crate::util::now_ms;
 
@@ -61,6 +62,8 @@ pub struct Availability<C: DeviceIo = Arc<App>> {
     bus: Arc<Bus>,
     state: Mutex<State>,
     ping_wakeup: Notify,
+    /// The service's tasks (its event loop, the ping queue, the timers), cancelled at shutdown
+    tasks: Tasks,
 }
 
 /// Per device settings: `devices.<ieee>.availability` (false / true / object) over `availability`.
@@ -85,19 +88,6 @@ fn is_available(dev: &DeviceRecord, s: &DeviceAvailability) -> bool {
     ((now_ms() - dev.last_seen.unwrap_or(0)) as f64) < s.timeout_ms
 }
 
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "the delay is clamped to the setTimeout maximum first"
-)]
-fn spawn_after(ms: f64, f: impl Future<Output = ()> + Send + 'static) -> AbortHandle {
-    let ms = ms.clamp(0.0, MAX_TIMEOUT_MS) as u64;
-    tokio::spawn(async move {
-        tokio::time::sleep(Duration::from_millis(ms)).await;
-        f.await;
-    })
-    .abort_handle()
-}
-
 /// `zh.Device.ping()`: read genBasic `zclVersion` from the endpoint with genBasic.
 fn ping_action(dev: &DeviceRecord) -> Action {
     let endpoint = dev
@@ -109,15 +99,16 @@ fn ping_action(dev: &DeviceRecord) -> Action {
 impl<C: DeviceIo> Availability<C> {
     /// Creates the service and follows the controller `events`; nothing is tracked before
     /// [`Self::start`].
-    pub fn spawn(io: C, bus: Arc<Bus>, mut events: Events) -> Arc<Self> {
+    pub fn spawn(io: C, bus: Arc<Bus>, mut events: Events, tasks: Tasks) -> Arc<Self> {
         let this = Arc::new(Self {
             io,
             bus,
             state: Mutex::default(),
             ping_wakeup: Notify::new(),
+            tasks,
         });
         let service = this.clone();
-        tokio::spawn(async move {
+        this.tasks.spawn(async move {
             while let Some(event) = events.recv().await {
                 service.on_event(event);
             }
@@ -127,6 +118,21 @@ impl<C: DeviceIo> Availability<C> {
 
     fn lock(&self) -> MutexGuard<'_, State> {
         self.state.lock()
+    }
+
+    /// `setTimeout`
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "the delay is clamped to the setTimeout maximum first"
+    )]
+    fn spawn_after(&self, ms: f64, f: impl Future<Output = ()> + Send + 'static) -> AbortHandle {
+        let ms = ms.clamp(0.0, MAX_TIMEOUT_MS) as u64;
+        (self.tasks)
+            .spawn(async move {
+                tokio::time::sleep(Duration::from_millis(ms)).await;
+                f.await;
+            })
+            .abort_handle()
     }
 
     fn on_event(self: &Arc<Self>, event: ControllerEvent) {
@@ -224,7 +230,8 @@ impl<C: DeviceIo> Availability<C> {
             }
         }
         let worker = self.clone();
-        tokio::spawn(async move { worker.ping_queue_worker().await });
+        self.tasks
+            .spawn(async move { worker.ping_queue_worker().await });
         for dev in &devices {
             let s = self.device_settings(dev);
             if s.enabled {
@@ -259,14 +266,14 @@ impl<C: DeviceIo> Availability<C> {
                 let delay = (s.timeout_ms + 1000.0 + jitter) * backoff;
                 st.timers.insert(
                     ieee,
-                    spawn_after(delay, async move { this.add_to_ping_queue(id) }),
+                    self.spawn_after(delay, async move { this.add_to_ping_queue(id) }),
                 );
             }
         } else {
             let (this, id) = (self.clone(), ieee);
             st.timers.insert(
                 ieee,
-                spawn_after(s.timeout_ms + 1000.0, async move {
+                self.spawn_after(s.timeout_ms + 1000.0, async move {
                     this.publish(id, false, true);
                 }),
             );
@@ -479,7 +486,7 @@ impl<C: DeviceIo> Availability<C> {
             return;
         }
         let (this, id) = (self.clone(), ieee);
-        let task = spawn_after(2000.0, async move { this.read_state(id).await });
+        let task = self.spawn_after(2000.0, async move { this.read_state(id).await });
         if let Some(old) = self.lock().retrieve.insert(ieee, task) {
             old.abort();
         }

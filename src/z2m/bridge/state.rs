@@ -323,6 +323,7 @@ mod tests {
         use crate::bus::Bus;
         use crate::core::ControllerEvent;
         use crate::services::ota::Ota;
+        use crate::tasks::Tasks;
         use crate::transport::websocket::{frame, tests::reference_frame};
 
         let smoke = Ieee(0xc4d8_c8ff_fe12_1215);
@@ -346,9 +347,15 @@ mod tests {
         let yaml = "homeassistant: false\ndevices:\n  '0xc4d8c8fffe121215':\n    friendly_name: Kuchyň \"kouř\"\ngroups:\n  '5':\n    friendly_name: room\n";
         let dir = test_dir("frames");
         let app = controller_in(&dir, yaml, &records);
-        let ota = Ota::spawn(app.clone(), &dir, app.subscribe("test"));
+        let ota = Ota::spawn(app.clone(), &dir, app.subscribe("test"), Tasks::new());
         let bus = Arc::new(Bus::new());
-        let bridge = Bridge::new(app, bus.clone(), ota, json!({"type": "object"}));
+        let bridge = Bridge::new(
+            app,
+            bus.clone(),
+            ota,
+            json!({"type": "object"}),
+            Tasks::new(),
+        );
         let mut rx = bus.subscribe();
 
         let state = |v: Json| v.as_object().unwrap().clone();

@@ -37,6 +37,7 @@ use crate::core::{ControllerEvent, Events, OtaFrame};
 use crate::database::DeviceRecord;
 use crate::devices::{Fields, OtaExtraMetas, Payload, PayloadExt};
 use crate::protocol::ota::{CLUSTER, cmd, status};
+use crate::tasks::Tasks;
 use crate::types::Ieee;
 use crate::util::now_ms;
 
@@ -78,6 +79,8 @@ pub struct Ota<C: DeviceIo = Arc<App>> {
     abort: Mutex<HashSet<Ieee>>,
     announce: Mutex<HashMap<Ieee, oneshot::Sender<()>>>,
     last_checked: Mutex<HashMap<Ieee, i64>>,
+    /// The service's tasks, cancelled at shutdown
+    tasks: Tasks,
 }
 
 /// Marks a device busy; released on drop.
@@ -130,7 +133,7 @@ pub(super) async fn next_frame(
 impl<C: DeviceIo> Ota<C> {
     /// Creates the service and follows the controller `events`. After a restart nothing is
     /// updating any more: progress is dropped from the device states, `updating` -> `idle`.
-    pub fn spawn(io: C, data_dir: &Path, mut events: Events) -> Arc<Self> {
+    pub fn spawn(io: C, data_dir: &Path, mut events: Events, tasks: Tasks) -> Arc<Self> {
         io.edit_states(|state| {
             if let Some(Json::Object(update)) = state.get_mut("update") {
                 update.remove("progress");
@@ -148,9 +151,10 @@ impl<C: DeviceIo> Ota<C> {
             abort: Mutex::default(),
             announce: Mutex::default(),
             last_checked: Mutex::default(),
+            tasks,
         });
         let service = this.clone();
-        tokio::spawn(async move {
+        this.tasks.spawn(async move {
             while let Some(event) = events.recv().await {
                 match event {
                     ControllerEvent::OtaCommand { ieee, frame } => {
@@ -207,7 +211,7 @@ impl<C: DeviceIo> Ota<C> {
         }
         if frame.command == cmd::QUERY_NEXT_IMAGE_REQUEST {
             let (this, ieee) = (self.clone(), ieee);
-            tokio::spawn(async move {
+            self.tasks.spawn(async move {
                 if let Err(e) = this.on_query(ieee, frame).await {
                     tracing::debug!("OTA query of {ieee}: {e:#}");
                 }
@@ -494,7 +498,12 @@ mod tests {
         // automatic checks are off by default here
         let yaml = "homeassistant: false\nota:\n  disable_automatic_update_check: false\n";
         let c = controller_with("ota-interval", yaml, &[]);
-        let ota = Ota::spawn(c.clone(), &std::env::temp_dir(), c.subscribe("test"));
+        let ota = Ota::spawn(
+            c.clone(),
+            &std::env::temp_dir(),
+            c.subscribe("test"),
+            Tasks::new(),
+        );
         let ieee = Ieee(0x0012_4b00_0000_0001);
         assert!(ota.automatic_check_due(ieee), "never checked");
         ota.last_checked.lock().insert(ieee, now_ms() - 5 * 60_000);

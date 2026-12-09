@@ -132,6 +132,11 @@ update its callers in the same change.
 * Never call a `Zigbee` or `App` method from inside a `read` closure, or while holding a lock.
   It deadlocks. Collect the values you need first, then call.
 * Never hold a lock across an `.await`.
+* Each component spawns through its `tasks::Tasks` (the core and `App` share one; services,
+  the bridge, its requests, the frontend and MQTT have their own), never a bare
+  `tokio::spawn`, so `Running::stop` can cancel it and wait for it in zigbee2mqtt's order.
+  `spawn` ends when the component is cancelled; `spawn_to_end` (a request in flight, a
+  transport that disconnects on its own) is only waited for.
 * Public methods return `CoreResult<T>`. A failure a caller must tell apart is a `CoreError`
   variant (`DeviceNotFound`, `Unsupported`, `Keys`); anything else is `CoreError::Other` with
   herdsman's text, `anyhow` context included. No zigbee2mqtt wording here: lookups by name
@@ -167,6 +172,8 @@ adapter's ASH / ZNP acknowledgements, which time out within about a second. So o
   `spawn_blocking`.
 * Never `block_in_place` or `Handle::block_on`; they panic on this runtime.
 * Tests use `#[tokio::test]` (also single threaded), never `flavor = "multi_thread"`.
+* Spawn through the component's `Tasks` (section 4), not `tokio::spawn`; only the adapter's
+  own tasks and the log path are untracked.
 
 ## 6. The bridge API (`z2m/`)
 

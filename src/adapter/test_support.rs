@@ -12,6 +12,7 @@ use zigbee_sim::{SimConfig, SimDevice, SimNcp, Simulator};
 
 use super::{Adapter, AdapterEvent};
 use crate::app::App;
+use crate::tasks::Tasks;
 use crate::types::Ieee;
 
 /// A simulator playing `ncp` with the coordinator address `ieee` and `devices` in range.
@@ -73,7 +74,7 @@ pub fn app(
     let cfg = crate::config::Config::load(&config).unwrap();
     let db = crate::database::Database::load(&dir.join("database.db")).unwrap();
     let info = adapter.info().clone();
-    let c = App::new(Some(adapter), info, registry, cfg, db, dir);
+    let c = App::new(Some(adapter), info, registry, cfg, db, dir, Tasks::new());
     c.zigbee().spawn_event_loop(events);
     c
 }

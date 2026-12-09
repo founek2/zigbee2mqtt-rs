@@ -38,7 +38,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
             self.clear(topic);
         }
         let (this, entity) = (self.clone(), *entity);
-        tokio::spawn(async move {
+        self.tasks.spawn(async move {
             tokio::time::sleep(this.options.timings.clear_wait).await;
             if let Some(d) = this.lock().get_mut(&entity) {
                 d.renaming = false;

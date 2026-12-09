@@ -76,7 +76,7 @@ impl Bridge {
             "restart" => {
                 // after 500 ms, so the response can be sent
                 let restart = self.restart_requested();
-                tokio::spawn(async move {
+                self.requests.spawn(async move {
                     tokio::time::sleep(std::time::Duration::from_millis(500)).await;
                     restart.notify_one();
                 });

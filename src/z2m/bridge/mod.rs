@@ -5,9 +5,12 @@
 mod coalesce;
 mod state;
 #[cfg(test)]
+mod stop_tests;
+#[cfg(test)]
 pub(super) mod test_support;
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use serde_json::{Map, Value as Json, json};
 use tokio::sync::mpsc;
@@ -20,6 +23,7 @@ use crate::database::{BindTarget, DeviceRecord, InterviewState, scene_list};
 use crate::devices::PayloadExt;
 use crate::protocol::zcl;
 use crate::services::ota::Ota;
+use crate::tasks::Tasks;
 use crate::types::Ieee;
 use coalesce::Snapshots;
 
@@ -46,6 +50,10 @@ pub struct Bridge {
     pending: parking_lot::Mutex<coalesce::Pending>,
     /// The publisher task's queue ([`coalesce`]), set when it starts
     outgoing: std::sync::OnceLock<mpsc::Sender<coalesce::Outgoing>>,
+    /// The publisher and `bridge/health`, stopped by [`Bridge::stop`]
+    pub(super) tasks: Tasks,
+    /// Taking requests and the requests in flight, stopped by [`Bridge::stop_requests`]
+    pub(super) requests: Tasks,
 }
 
 fn device_ref(friendly_name: &str, ieee: Ieee) -> Json {
@@ -54,7 +62,13 @@ fn device_ref(friendly_name: &str, ieee: Ieee) -> Json {
 
 impl Bridge {
     /// `schema`: zigbee2mqtt's settings schema, published as `config_schema` in `bridge/info`.
-    pub fn new(app: Arc<App>, bus: Arc<Bus>, ota: Arc<Ota>, schema: Json) -> Arc<Self> {
+    pub fn new(
+        app: Arc<App>,
+        bus: Arc<Bus>,
+        ota: Arc<Ota>,
+        schema: Json,
+        tasks: Tasks,
+    ) -> Arc<Self> {
         Arc::new(Self {
             app,
             bus,
@@ -67,6 +81,8 @@ impl Bridge {
             memory_mb: crate::sysinfo::total_memory_mb(),
             pending: parking_lot::Mutex::default(),
             outgoing: std::sync::OnceLock::new(),
+            requests: tasks.child(),
+            tasks,
         })
     }
 
@@ -83,12 +99,29 @@ impl Bridge {
         self.spawn_health();
         self.spawn_publisher(events);
         let this = self.clone();
-        tokio::spawn(async move {
+        self.requests.spawn(async move {
             while let Some(msg) = inbound.recv().await {
-                let this = this.clone();
-                tokio::spawn(async move { this.handle_inbound(msg).await });
+                let bridge = this.clone();
+                // a request in flight is finished at shutdown
+                (this.requests).spawn_to_end(async move { bridge.handle_inbound(msg).await });
             }
         });
+    }
+
+    /// Stops taking requests (zigbee2mqtt stops its extensions) and waits up to `deadline` for
+    /// those in flight.
+    pub async fn stop_requests(&self, deadline: Duration) {
+        self.requests.stop("requests in flight", deadline).await;
+    }
+
+    /// Publishes the stale snapshots, stops the publisher and `bridge/health`, then publishes
+    /// `bridge/state` offline (zigbee2mqtt `mqtt.disconnect`).
+    pub async fn stop(&self) {
+        self.flush().await;
+        self.tasks
+            .stop("bridge tasks", Duration::from_secs(1))
+            .await;
+        self.publish_state(false);
     }
 
     /// The topics follow zigbee2mqtt's bridge extension (`onDevicesChanged`, `onDeviceJoined`,

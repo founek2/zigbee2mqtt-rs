@@ -44,6 +44,7 @@ use crate::bus::Bus;
 use crate::config::LastSeen;
 use crate::config::{HomeAssistantSettings, Settings};
 use crate::core::{ControllerEvent, Events, InterviewStatus};
+use crate::tasks::Tasks;
 use crate::types::{EntityId, Ieee};
 
 /// Delays of the extension (zigbee2mqtt's values by default; tests use short ones).
@@ -132,6 +133,8 @@ pub struct HomeAssistant<C: DeviceIo = Arc<App>> {
     discovered: Mutex<HashMap<Entity, Discovered>>,
     /// `groupMemberLookup`: `<ieee>_<endpoint>_<component>` -> unique_id of the device entity
     group_members: Mutex<HashMap<String, String>>,
+    /// The service's tasks, cancelled at shutdown
+    tasks: Tasks,
 }
 
 fn hash(s: &str) -> u64 {
@@ -148,6 +151,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
         options: Options,
         network: &NetworkInfo,
         events: Events,
+        tasks: Tasks,
     ) -> Option<Arc<Self>> {
         if options.homeassistant.discovery_topic == options.base_topic {
             tracing::error!(
@@ -167,6 +171,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
             },
             discovered: Mutex::default(),
             group_members: Mutex::default(),
+            tasks,
         });
         this.clone().start(events);
         Some(this)
@@ -193,7 +198,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
         self.bus.subscribe_external(&filter);
 
         let this = self.clone();
-        tokio::spawn(async move {
+        self.tasks.spawn(async move {
             loop {
                 match mqtt.recv().await {
                     Ok(m) => this.on_mqtt_message(&m.topic, &m.payload),
@@ -205,13 +210,13 @@ impl<C: DeviceIo> HomeAssistant<C> {
             }
         });
         let this = self.clone();
-        tokio::spawn(async move {
+        self.tasks.spawn(async move {
             while let Some(event) = events.recv().await {
                 this.on_event(event);
             }
         });
         let this = self.clone();
-        tokio::spawn(async move {
+        self.tasks.spawn(async move {
             tokio::time::sleep(this.options.timings.discover_wait).await;
             this.bus.unsubscribe_external(&filter);
             tracing::debug!("Discovering entities to Home Assistant");
@@ -325,7 +330,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
             self.clear(topic);
         }
         let this = self.clone();
-        tokio::spawn(async move {
+        self.tasks.spawn(async move {
             tokio::time::sleep(this.options.timings.clear_wait).await;
             this.discover(&entity, true);
         });

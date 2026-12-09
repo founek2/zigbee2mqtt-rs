@@ -303,7 +303,7 @@ impl Zigbee {
             };
             let this = self.clone();
             let poll = poll.clone();
-            let task = tokio::spawn(async move {
+            let task = self.tasks.spawn(async move {
                 let mut tick = tokio::time::interval(Duration::from_secs(secs));
                 tick.tick().await; // first tick is immediate
                 loop {

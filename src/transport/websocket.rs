@@ -14,6 +14,7 @@ use tokio::sync::{broadcast, mpsc};
 
 use crate::bus::{Body, Bus, Inbound, Scope};
 use crate::config::FrontendSettings;
+use crate::tasks::Tasks;
 use crate::z2m::Bridge;
 
 #[derive(Clone)]
@@ -22,19 +23,25 @@ struct WsState {
     bridge: Arc<Bridge>,
     inbound: mpsc::Sender<Inbound>,
     auth_token: Option<String>,
+    /// Cancelled at shutdown; also tracks the sessions
+    stop: Tasks,
 }
 
+/// Serves the frontend until `stop` is cancelled; then every client gets `bridge/state`
+/// offline and is closed (zigbee2mqtt frontend `stop`).
 pub async fn serve_frontend(
     settings: FrontendSettings,
     bus: Arc<Bus>,
     bridge: Arc<Bridge>,
     inbound: mpsc::Sender<Inbound>,
+    stop: Tasks,
 ) -> Result<()> {
     let state = WsState {
         bus,
         bridge,
         inbound,
         auth_token: settings.auth_token.clone(),
+        stop: stop.clone(),
     };
     let base = settings.base_url.trim_end_matches('/').to_string();
     let api = Router::new()
@@ -60,7 +67,9 @@ pub async fn serve_frontend(
         "Started frontend on {host}:{} (WebSocket at {base}/api)",
         settings.port
     );
-    axum::serve(listener, app).await?;
+    axum::serve(listener, app)
+        .with_graceful_shutdown(async move { stop.cancelled().await })
+        .await?;
     Ok(())
 }
 
@@ -95,6 +104,7 @@ async fn ws_handler(
 }
 
 async fn ws_session(socket: WebSocket, state: WsState) {
+    let _tracked = state.stop.track();
     let (mut sink, mut stream) = socket.split();
     // subscribe before the initial dump so nothing published in between is lost
     let mut updates = state.bus.subscribe();
@@ -105,6 +115,12 @@ async fn ws_session(socket: WebSocket, state: WsState) {
     }
     loop {
         tokio::select! {
+            () = state.stop.cancelled() => {
+                let offline = json!({"topic": "bridge/state", "payload": {"state": "offline"}});
+                let _ = sink.send(Message::Text(offline.to_string().into())).await;
+                let _ = sink.send(Message::Close(None)).await;
+                break;
+            }
             update = updates.recv() => match update {
                 Ok(p) if !matches!(p.scope, Scope::All | Scope::Frontend) => {}
                 Ok(p) => {

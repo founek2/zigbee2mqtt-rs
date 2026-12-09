@@ -70,6 +70,8 @@ tokio = { version = "1.54.1", features = [
     "parking_lot",
 ] }
 tokio-serial = "5.5.0"
+# tracked tasks and cancellation for an ordered shutdown
+tokio-util = { version = "0.7.20", features = ["rt"] }
 tower-http = { version = "0.7.1", features = ["fs"] }
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = [

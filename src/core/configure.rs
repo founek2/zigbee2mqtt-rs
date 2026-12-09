@@ -98,7 +98,7 @@ impl Zigbee {
             return;
         }
         let this = self.clone();
-        tokio::spawn(async move {
+        self.tasks.spawn(async move {
             for ieee in pending {
                 tokio::time::sleep(Duration::from_secs(10)).await;
                 // failures are logged and counted as attempts
@@ -109,7 +109,7 @@ impl Zigbee {
 
     pub(super) fn spawn_configure(self: &Arc<Self>, ieee: Ieee, trigger: ConfigureTrigger) {
         let this = self.clone();
-        tokio::spawn(async move {
+        self.tasks.spawn(async move {
             // failures are logged and counted as attempts
             let _ = this.configure(ieee, trigger).await;
         });

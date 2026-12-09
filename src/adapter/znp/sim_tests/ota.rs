@@ -14,6 +14,7 @@ use super::{config, start, znp};
 use crate::adapter::test_support::{app, interviewed, temp_dir, wait_for};
 use crate::app::App;
 use crate::services::ota::Ota;
+use crate::tasks::Tasks;
 use crate::types::Ieee;
 
 const DEVICE: u64 = 0x0012_4b00_aaaa_0001;
@@ -89,7 +90,7 @@ async fn setup(name: &str) -> Setup {
     let sim = znp(vec![device.clone()]);
     let (adapter, events) = start(&sim, config(), &dir.join("coordinator_backup.json")).await;
     let c = app(Box::new(adapter), events, &dir);
-    let ota = Ota::spawn(c.clone(), &dir, c.subscribe("test"));
+    let ota = Ota::spawn(c.clone(), &dir, c.subscribe("test"), Tasks::new());
     c.zigbee().permit_join(60, None).await.unwrap();
     let record = interviewed(&c, IEEE).await;
     assert_eq!(record.model_id.as_deref(), Some("ZBMINIR2"));

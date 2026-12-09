@@ -21,6 +21,8 @@ pub(super) enum Incoming {
         code: u8,
         reason: Option<String>,
     },
+    /// Our `DISCONNECT` was sent ([`Client::disconnect`]).
+    Closed,
     Other,
 }
 
@@ -136,6 +138,15 @@ impl Client {
         Ok(())
     }
 
+    /// Sends `DISCONNECT` after the requests queued before it.
+    pub(super) async fn disconnect(&self) -> Result<()> {
+        match self {
+            Self::V4(c) => c.disconnect().await?,
+            Self::V5(c) => c.disconnect().await?,
+        }
+        Ok(())
+    }
+
     pub(super) async fn unsubscribe(&self, filter: String) -> Result<()> {
         match self {
             Self::V4(c) => c.unsubscribe(filter).await?,
@@ -155,6 +166,7 @@ impl EventLoop {
                     topic: p.topic,
                     payload: String::from_utf8_lossy(&p.payload).into(),
                 },
+                rumqttc::Event::Outgoing(rumqttc::Outgoing::Disconnect) => Incoming::Closed,
                 _ => Incoming::Other,
             },
             Self::V5(e) => match e.poll().await? {
@@ -167,6 +179,7 @@ impl EventLoop {
                     code: d.reason_code as u8,
                     reason: d.properties.and_then(|p| p.reason_string),
                 },
+                v5::Event::Outgoing(rumqttc::Outgoing::Disconnect) => Incoming::Closed,
                 _ => Incoming::Other,
             },
         })

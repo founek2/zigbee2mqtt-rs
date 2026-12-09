@@ -55,6 +55,7 @@ use timers::Timers;
 use crate::adapter::{Adapter, COORDINATOR_ENDPOINT, NetworkInfo};
 use crate::database::{Change, Database, DeviceRecord, GroupMember, InterviewState};
 use crate::devices::{Definition, Registry};
+use crate::tasks::Tasks;
 use crate::types::{DeviceType, EntityId, Ieee};
 use crate::util::FileWrite;
 
@@ -82,6 +83,9 @@ pub struct Zigbee {
     timers: Timers,
     /// The application, see [`Host`].
     host: OnceLock<Weak<dyn Host>>,
+    /// The core's tasks (event loop, timers, polls, configures, responses), cancelled by
+    /// [`Zigbee::stop`]
+    tasks: Tasks,
     /// Where `coordinator_backup.json` is written
     data_dir: std::path::PathBuf,
 }
@@ -93,6 +97,7 @@ impl Zigbee {
         registry: Registry,
         mut db: Database,
         data_dir: &Path,
+        tasks: Tasks,
     ) -> Self {
         if !db.devices().any(|d| d.is_coordinator()) {
             db.add(DeviceRecord {
@@ -120,6 +125,7 @@ impl Zigbee {
             events: Arc::default(),
             timers: Timers::default(),
             host: OnceLock::new(),
+            tasks,
             data_dir: data_dir.to_path_buf(),
         }
     }

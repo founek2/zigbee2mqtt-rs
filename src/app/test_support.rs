@@ -10,6 +10,7 @@ use crate::adapter::NetworkInfo;
 use crate::config::Config;
 use crate::database::Database;
 use crate::devices::Registry;
+use crate::tasks::Tasks;
 use crate::types::Ieee;
 
 /// A fresh directory for a test: `z2m-rs-<name>-<pid>` in the temporary directory.
@@ -41,5 +42,5 @@ pub(crate) fn controller_in(dir: &Path, yaml: &str, records: &[Json]) -> Arc<App
     let registry = Registry::bundled_for_tests();
     let config = Config::load(&dir.join("configuration.yaml")).unwrap();
     let db = Database::load(&dir.join("database.db")).unwrap();
-    App::new(None, network, registry, config, db, dir)
+    App::new(None, network, registry, config, db, dir, Tasks::new())
 }
