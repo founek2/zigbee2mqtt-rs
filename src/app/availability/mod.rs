@@ -32,8 +32,8 @@ use self::ping::Pinged;
 use self::settings::{DeviceAvailability, MINUTE_MS, is_available};
 use super::{AppEvent, Event, Events, Extension, ExtensionCx, GroupInfo};
 use crate::core::{Changed, CoreEvent};
-use crate::database::DeviceRecord;
-use crate::util::now_ms;
+use model::database::DeviceRecord;
+use model::util::now_ms;
 use protocol::types::{EntityId, Ieee};
 
 /// zigbee2mqtt's availability extension.

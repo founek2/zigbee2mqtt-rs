@@ -15,7 +15,7 @@ use crate::devices::utils::assert_object;
 use crate::devices::{
     Action, Extend, Fields, MessageType, Meta, Payload, PayloadExt, SetResult, ToZigbee, ZclAction,
 };
-use crate::util::local_utc_offset_secs;
+use model::util::local_utc_offset_secs;
 
 use super::super::CLUSTER;
 use super::super::helpers::{parse_raw_command, state};

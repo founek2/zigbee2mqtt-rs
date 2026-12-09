@@ -5,11 +5,11 @@
 use serde_json::json;
 
 use super::*;
-use crate::database::{EndpointRecord, SceneKey};
 use crate::devices::{
     Action, ConvertTarget, DefinitionFlags, GroupMemberMeta, GroupMeta, SceneChange, SceneState,
     ZclAction,
 };
+use model::database::{EndpointRecord, SceneKey};
 
 /// `convertSet` of `key` for `dev` addressed to `target`.
 fn convert(

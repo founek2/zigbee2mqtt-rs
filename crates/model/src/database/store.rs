@@ -110,7 +110,7 @@ impl Database {
     }
 
     /// The most urgent change not written yet.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     pub fn pending(&self) -> Option<Change> {
         self.dirty
     }

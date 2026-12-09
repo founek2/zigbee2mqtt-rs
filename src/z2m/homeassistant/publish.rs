@@ -7,7 +7,7 @@ use serde_json::{Map, Value as Json, json};
 use super::discovery::{self, Config};
 use super::{Discovery, Entity, Later, hash};
 use crate::config::LastSeen;
-use crate::database::{SceneInfo, scene_list};
+use model::database::{SceneInfo, scene_list};
 use protocol::types::Ieee;
 
 use super::mqtt::parse_discovery_topic;

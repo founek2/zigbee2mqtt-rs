@@ -4,7 +4,7 @@ use anyhow::Result;
 
 use crate::core::request::ZclRequest;
 use crate::core::{Changed, CoreResult, Zigbee};
-use crate::database::GroupMember;
+use model::database::GroupMember;
 use protocol::types::Ieee;
 use protocol::zcl::specific::gen_groups;
 

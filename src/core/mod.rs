@@ -52,10 +52,10 @@ use session::Session;
 use timers::Timers;
 
 use crate::adapter::{Adapter, COORDINATOR_ENDPOINT, NetworkInfo};
-use crate::database::{Change, Database, DeviceRecord, GroupMember, InterviewState};
 use crate::devices::{Definition, Registry};
 use crate::tasks::Tasks;
-use crate::util::FileWrite;
+use model::database::{Change, Database, DeviceRecord, GroupMember, InterviewState};
+use model::util::FileWrite;
 use protocol::types::{DeviceType, EntityId, Ieee};
 
 struct Inner {

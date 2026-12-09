@@ -11,7 +11,7 @@ use anyhow::{Context, Result, bail};
 use serde_json::{Map, Value as Json};
 use tokio::sync::{Notify, watch};
 
-use crate::util::FileWrite;
+use model::util::FileWrite;
 use protocol::types::Ieee;
 
 mod env;

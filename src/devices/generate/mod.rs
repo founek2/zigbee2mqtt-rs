@@ -8,7 +8,7 @@
 
 use serde_json::{Value as Json, json};
 
-use crate::database::DeviceRecord;
+use model::database::DeviceRecord;
 use protocol::zcl::cluster_name;
 
 /// `Zcl.ManufacturerCode.SIGNIFY_NETHERLANDS_B_V`
@@ -140,7 +140,7 @@ impl Endpoint {
 
 impl Inputs {
     pub fn of(dev: &DeviceRecord) -> Self {
-        let endpoint = |ep: &crate::database::EndpointRecord| Endpoint {
+        let endpoint = |ep: &model::database::EndpointRecord| Endpoint {
             ep_id: ep.ep_id,
             in_cluster_list: ep.in_cluster_list.clone(),
             out_cluster_list: ep.out_cluster_list.clone(),

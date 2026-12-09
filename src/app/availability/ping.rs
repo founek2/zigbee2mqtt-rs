@@ -6,8 +6,8 @@ use std::time::Duration;
 
 use super::settings::ping_action;
 use crate::app::ExtensionCx;
-use crate::database::DeviceRecord;
 use crate::devices::Fields;
+use model::database::DeviceRecord;
 use protocol::types::Ieee;
 
 /// zigbee2mqtt `RETRIEVE_ON_RECONNECT`: keys read after a reconnect, the later ones only when on.

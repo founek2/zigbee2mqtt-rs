@@ -1,20 +1,20 @@
 //! herdsman-converters' scene converters (`scene_store`, `scene_recall`, `scene_add`,
 //! `scene_remove`, `scene_remove_all`, `scene_rename`), which `prepareDefinition` puts ahead of
 //! every definition's own. The scenes are kept with the endpoint (`meta.scenes`, see
-//! [`crate::database::SceneRecord`]) or with every member endpoint of a group.
+//! [`model::database::SceneRecord`]) or with every member endpoint of a group.
 
 mod add;
 
 use anyhow::{Result, anyhow, bail};
 use serde_json::Value as Json;
 
-use crate::database::SceneKey;
 use crate::devices::light::{ColorMode, ColorState, color_temp_range};
 use crate::devices::utils::{assert_number, assert_object};
 use crate::devices::{
     Action, ConvertTarget, Fields, GroupMeta, Payload, SceneChange, SceneState, SetMeta, SetResult,
     ToZigbee, ZclAction, ZclCommand,
 };
+use model::database::SceneKey;
 use protocol::types::Ieee;
 use protocol::zcl::specific::WithResponse;
 use protocol::zcl::specific::gen_scenes::{Recall, Remove, RemoveAll, Store};
@@ -180,7 +180,7 @@ fn recall(value: &Json, set: &SetMeta) -> Result<SetResult> {
         transition_time: Some(0xffff),
     };
     let mut actions = vec![ZclAction::cluster_command(&recall).into()];
-    let recalled = |device: &crate::database::DeviceRecord, ep: u8| {
+    let recalled = |device: &model::database::DeviceRecord, ep: u8| {
         let scene = device.endpoints.get(&ep)?.scene(key)?;
         Some(recalled_state(scene.state, set))
     };

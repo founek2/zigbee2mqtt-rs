@@ -168,7 +168,7 @@ pub(super) fn register_basic(engine: &mut Engine) {
                 return Err(format!("when_sw_build: Invalid Version: {version}").into());
             }
             let version = version.to_string();
-            let predicate = std::sync::Arc::new(move |d: &crate::database::DeviceRecord| {
+            let predicate = std::sync::Arc::new(move |d: &model::database::DeviceRecord| {
                 d.sw_build_id
                     .as_deref()
                     .and_then(|sw| crate::devices::semver::compare_versions(sw, &version, loose))

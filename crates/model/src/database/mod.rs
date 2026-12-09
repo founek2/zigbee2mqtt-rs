@@ -276,7 +276,7 @@ impl DeviceRecord {
     }
 
     /// A deep copy of a record in tests (a fixture changed per case).
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     pub fn test_copy(&self) -> Self {
         self.duplicate()
     }

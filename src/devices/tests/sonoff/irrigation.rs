@@ -7,7 +7,7 @@
 use serde_json::{Value as Json, json};
 
 use super::*;
-use crate::util::with_utc_offset;
+use model::util::with_utc_offset;
 
 fn swv(model: &str, fw: &str) -> DeviceRecord {
     let mut dev = with_endpoints(

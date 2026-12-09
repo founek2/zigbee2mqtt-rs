@@ -84,8 +84,12 @@ parking_lot = "0.12.5"
 socket2 = "0.6.5"
 zigbee2mqtt-rs-derive = { version = "0.1.0", path = "crates/derive" }
 protocol = { package = "zigbee2mqtt-rs-protocol", version = "0.8.2", path = "crates/protocol" }
+model = { package = "zigbee2mqtt-rs-model", version = "0.8.2", path = "crates/model" }
 
 [dev-dependencies]
+model = { package = "zigbee2mqtt-rs-model", version = "0.8.2", path = "crates/model", features = [
+    "test-support",
+] }
 # paused clock for timer tests
 tokio = { version = "1.54.1", features = ["test-util"] }
 tokio-tungstenite = "0.29"

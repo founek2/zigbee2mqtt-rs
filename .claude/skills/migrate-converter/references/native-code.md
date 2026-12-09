@@ -43,7 +43,7 @@ helper, the helper isn't vendor specific: move it down (e.g. the firmware versio
 
 ## 3. Reuse before writing
 
-Search before adding a helper (`grep -rn "pub fn\|pub(crate) fn\|pub(super) fn" src/devices src/js.rs src/util.rs`).
+Search before adding a helper (`grep -rn "pub fn\|pub(crate) fn\|pub(super) fn" src/devices crates/protocol/src/js crates/model/src/util.rs`).
 These already exist:
 
 | Need | Use |
@@ -91,7 +91,7 @@ goes into `devices/utils.rs`, a missing JavaScript rule into `src/js.rs`, each w
 herdsman's behaviour.
 
 If what you need exists privately in another module, make it shared (move it to the closest
-common parent, or to `util.rs` / `devices/number.rs`) instead of copying it. A vendor's own
+common parent, or to `model::util` / `devices/number.rs`) instead of copying it. A vendor's own
 cluster helpers belong in its `helpers.rs`, not in every file that uses them.
 
 ## 4. State and time

@@ -3,8 +3,8 @@
 use std::sync::Arc;
 
 use super::Action;
-use crate::database::DeviceRecord;
 use crate::devices::{DeviceStore, Payload, number_json};
+use model::database::DeviceRecord;
 
 /// A simulated brightness move: every `interval_ms` the stored brightness of `endpoint` changes
 /// by `delta` in the stored direction (up / down, changed by later move commands) and is

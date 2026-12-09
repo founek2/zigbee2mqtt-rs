@@ -16,7 +16,7 @@ use crate::devices::utils::{assert_object, assert_string};
 use crate::devices::vendors::sonoff::CLUSTER;
 use crate::devices::vendors::sonoff::helpers::{command, parse_raw_command, state, u32_le};
 use crate::devices::vendors::sonoff::time::month_start;
-use crate::util::local_utc_offset_secs;
+use model::util::local_utc_offset_secs;
 use protocol::js;
 
 /// `sonoffExtend.clearConsumptionHistory()`

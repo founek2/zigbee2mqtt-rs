@@ -113,8 +113,8 @@ pub fn sync_time_command(time_start: &str, utc_now: i64, local_offset_secs: i64)
 fn sync_time(time_start: &str) -> Action {
     let command = sync_time_command(
         time_start,
-        crate::util::now_ms() / 1000,
-        crate::util::local_utc_offset_secs(),
+        model::util::now_ms() / 1000,
+        model::util::local_utc_offset_secs(),
     );
     tuya_command(command, false)
 }

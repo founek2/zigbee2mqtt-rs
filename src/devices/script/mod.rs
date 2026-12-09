@@ -103,7 +103,7 @@ struct Listed {
 }
 
 impl Listed {
-    fn matches(&self, d: &crate::database::DeviceRecord) -> bool {
+    fn matches(&self, d: &model::database::DeviceRecord) -> bool {
         let value = match self.field {
             DeviceField::Manufacturer => d.manuf_name.as_deref(),
             DeviceField::SwBuildId => d.sw_build_id.as_deref(),
@@ -113,7 +113,7 @@ impl Listed {
 }
 
 impl DeviceExpose {
-    fn applies(&self, device: Option<&crate::database::DeviceRecord>) -> bool {
+    fn applies(&self, device: Option<&model::database::DeviceRecord>) -> bool {
         match device {
             None => self.dummy,
             Some(d) => {

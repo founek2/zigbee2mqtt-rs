@@ -16,7 +16,7 @@ Dependencies only point down the list (`src/lib.rs` documents the same order). F
 | Layer | Holds | Never |
 |---|---|---|
 | `crates/protocol` (`protocol::`) | pure ZCL / ZDO / OTA codecs, install codes, shared types (`protocol::types`), JavaScript semantics (`protocol::js`) | I/O, async, state |
-| `database/` | typed `database.db` records (unknown fields kept in `extra`) | logic beyond record access |
+| `crates/model` (`model::`) | typed `database.db` records (`model::database`, unknown fields kept in `extra`), shared helpers (`model::util`) | logic beyond record access |
 | `adapter/` | the `Adapter` trait, EZSP and ZNP, `coordinator_backup.json` | Zigbee device logic, zigbee2mqtt names |
 | `devices/` | definitions, converters, `Action`s (data describing work) | executing actions, I/O |
 | `core/` | `Zigbee` (zigbee-herdsman's part): the device database, interview, configure, requests, incoming frames and their converters, executing actions, group membership, timers, network scan, the coordinator backup | `crate::app`, `crate::config` or anything above (a test checks it): names, options and state come through the `Host` trait; MQTT topics, zigbee2mqtt payload shapes |
@@ -60,7 +60,7 @@ copied from the device executor silently ignored timers. **Extend the existing c
 | Bindings and configured reportings in the database | `EndpointRecord::record_bind` / `record_reporting` | |
 | Device or group key (cached state, timers, scene owners) | `types::EntityId` | |
 | Timers | `core/timers.rs`, keyed by `Target::entity()` (an `EntityId`) | |
-| Writing a file (atomically, through `<path>.tmp`) | `util::FileWrite`: `write_async` from async code, `write` at startup | |
+| Writing a file (atomically, through `<path>.tmp`) | `model::util::FileWrite`: `write_async` from async code, `write` at startup | |
 | Persisting `configuration.yaml`, state, database | `app/persist.rs`: each store has `take_dirty` / `mark_dirty` (the database's through `Zigbee::take_dirty` / `mark_dirty`) | a `Store` variant |
 | Changing a device or group record in `database.db` | `Database::update(ieee, Change, ..)` / `update_group`, `Zigbee::update_device(ieee, Change, ..)`: `Change::Structural` where herdsman calls `save()`, `Change::Volatile` for `last_seen` and the attribute cache. Readers get `Arc<DeviceRecord>` snapshots (`Zigbee::device`); `DeviceRecord` isn't `Clone`, and `update` copies a record only while a snapshot of it is held | |
 | The adapter's byte stream (serial or `tcp://`) | `adapter/port.rs`: `Port` | |
@@ -76,7 +76,7 @@ copied from the device executor silently ignored timers. **Extend the existing c
 Before writing a helper, search for it:
 
 ```bash
-grep -rn "pub fn\|pub(crate) fn\|pub(super) fn" src/core src/app src/z2m src/config src/util.rs
+grep -rn "pub fn\|pub(crate) fn\|pub(super) fn" src/core src/app src/z2m src/config crates/model/src/util.rs
 ```
 
 If what you need exists but is private to another module, move it to the nearest common parent
@@ -106,7 +106,7 @@ update its callers in the same change.
 * **Closed sets are enums, not strings or bools:** `Verb`, `MapType`, `Target`, `Entity`,
   `BindTarget`, `OnOff`. Implement `FromStr` / `as_str` when the value comes from or goes to text.
 * **Database:** a new field on a herdsman record needs its exact JSON name (`#[serde(rename)]`),
-  and the round-trip test in `database/mod.rs` must keep passing. A list that could hold a
+  and the round-trip test in `crates/model/src/database/mod.rs` must keep passing. A list that could hold a
   malformed entry is read with `known_records`: drop the entry and log a warning instead of
   failing the whole device.
 

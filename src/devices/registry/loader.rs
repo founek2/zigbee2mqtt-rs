@@ -13,7 +13,7 @@ use crate::devices::registry::index::{
     CachedEntry, CachedFile, IndexCache, ScriptRef, build_id, file_stamp,
 };
 use crate::devices::{DeviceStore, script};
-use crate::util::FileWrite;
+use model::util::FileWrite;
 
 /// Device definitions compiled into the binary from `devices/` (see `build.rs`).
 pub mod bundled {

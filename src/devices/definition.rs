@@ -5,13 +5,13 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value as Json, json};
 
-use crate::database::DeviceRecord;
 use crate::devices::Extend;
 use crate::devices::action::Action;
 use crate::devices::exposes::{self, Expose};
 use crate::devices::{
     DynamicExposes, EndpointNames, FromZigbee, Payload, Poll, Responder, ToZigbee, ZclMessage,
 };
+use model::database::DeviceRecord;
 use protocol::types::DeviceType;
 use protocol::zcl::CustomCluster;
 

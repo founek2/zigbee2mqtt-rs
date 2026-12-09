@@ -8,8 +8,8 @@
 use std::sync::Arc;
 
 use super::{Changed, CoreEvent};
-use crate::database::DeviceRecord;
 use crate::devices::{Definition, DeviceStore, Meta, Payload};
+use model::database::DeviceRecord;
 use protocol::types::{EntityId, Ieee};
 
 /// A device's options (`devices.<ieee>` over `device_options`).

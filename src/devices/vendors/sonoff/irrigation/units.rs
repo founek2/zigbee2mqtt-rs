@@ -4,8 +4,8 @@
 
 use serde_json::{Value as Json, json};
 
-use crate::database::DeviceRecord;
 use crate::devices::{Action, ZclAction};
+use model::database::DeviceRecord;
 use protocol::zcl::dt;
 
 use super::super::CLUSTER;

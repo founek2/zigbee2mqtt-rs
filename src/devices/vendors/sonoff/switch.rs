@@ -6,12 +6,12 @@ use std::sync::Arc;
 use anyhow::anyhow;
 use serde_json::{Value as Json, json};
 
-use crate::database::DeviceRecord;
 use crate::devices::converters::{fz, fz_command_toggle};
 use crate::devices::exposes::{Expose, access};
 use crate::devices::{
     Action, Extend, MessageType, Payload, PayloadExt, REPORT, SetResult, ToZigbee, ZclAction,
 };
+use model::database::DeviceRecord;
 use protocol::zcl::dt;
 
 use super::firmware_at_least;

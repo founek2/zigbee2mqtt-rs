@@ -21,7 +21,6 @@ pub use tz::{tz_brightness_move, tz_light_onoff_brightness, tz_light_onoff_brigh
 use anyhow::{Result, anyhow};
 use serde_json::{Value as Json, json};
 
-use crate::database::DeviceRecord;
 use crate::devices::DefinitionFlags;
 use crate::devices::converters::{
     cluster_command, fz_on_off, fz_power_on_behavior, read, tz_power_on_behavior,
@@ -30,6 +29,7 @@ use crate::devices::exposes::{Expose, presets};
 use crate::devices::extends::{ReportingConfig, expose_endpoints, set_power_source_when_unknown};
 use crate::devices::{Action, DeviceCondition, EndpointSelector, Extend, Fields, Meta, SetMeta};
 use fz::{fz_brightness, fz_color_colortemp};
+use model::database::DeviceRecord;
 use protocol::zcl::specific::{ClusterCommand, WithOptions, gen_level_ctrl};
 use tz::{
     ignore, tz_brightness_step, tz_color_mode, tz_color_options, tz_colortemp_move,

@@ -6,7 +6,6 @@ use std::sync::Arc;
 
 use serde_json::{Map, Value as Json, json};
 
-use crate::database::DeviceRecord;
 use crate::devices::converters::fz;
 use crate::devices::exposes::{Expose, access};
 use crate::devices::utils::assert_object;
@@ -14,6 +13,7 @@ use crate::devices::{
     Action, Extend, Fields, MessageType, Meta, Payload, PayloadExt, SetMeta, SetResult, ToZigbee,
     ZclAction,
 };
+use model::database::DeviceRecord;
 use protocol::js;
 
 use super::super::CLUSTER;
@@ -204,7 +204,7 @@ fn parse_report(has_flow_meter: bool, p: &[u8], device: &DeviceRecord) -> Option
     let be32 = |i: usize| i64::from(u32::from_be_bytes([p[i], p[i + 1], p[i + 2], p[i + 3]]));
     let (loop_mode, loop_value) = (p[2], p[3]);
     let enable_device = be32(4);
-    let offset = crate::util::local_utc_offset_at(enable_device + UTC_EPOCH);
+    let offset = model::util::local_utc_offset_at(enable_device + UTC_EPOCH);
     let enable_date = format_utc(enable_device - offset + UTC_EPOCH, offset)[..10].to_string();
     let start = be32(9);
     let start_time = format!("{:02}:{:02}", start / 3600, (start % 3600) / 60);

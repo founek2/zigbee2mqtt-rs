@@ -4,8 +4,8 @@
 
 use crate::core::execute::Target;
 use crate::core::{Changed, Zigbee};
-use crate::database::{Change, EndpointRecord, SceneInfo, SceneRecord, scene_list};
 use crate::devices::{Payload, SceneChange, SceneState};
+use model::database::{Change, EndpointRecord, SceneInfo, SceneRecord, scene_list};
 use protocol::types::EntityId;
 
 impl Zigbee {

@@ -18,8 +18,8 @@ use tokio::time::Instant;
 use anyhow::{Context, Result};
 
 use super::App;
-use crate::database::Change;
-use crate::util::{FileWrite, until};
+use model::database::Change;
+use model::util::{FileWrite, until};
 
 /// How long structural changes of the database are collected before it is written. herdsman
 /// writes right away; this bounds the writes to one per second.

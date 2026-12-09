@@ -19,7 +19,7 @@ use anyhow::Result;
 use serde_json::{Map, Value as Json, json};
 
 use crate::devices::{DeviceStore, Fields, Payload};
-use crate::util::FileWrite;
+use model::util::FileWrite;
 use protocol::types::{EntityId, Ieee};
 
 /// Property values per device or group.
@@ -92,7 +92,7 @@ fn load(state_path: &Path) -> (Values, Timestamps) {
     let Some(v1) = read_json(state_path) else {
         return Default::default();
     };
-    let time = modified_ms(state_path).unwrap_or_else(crate::util::now_ms);
+    let time = modified_ms(state_path).unwrap_or_else(model::util::now_ms);
     let mut values = Values::new();
     let mut timestamps = Timestamps::new();
     for (key, props) in v1 {

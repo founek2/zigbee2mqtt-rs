@@ -1,0 +1,31 @@
+[package]
+name = "zigbee2mqtt-rs-model"
+version = "0.8.2"
+edition = "2024"
+authors = ["Martin Skalický"]
+description = "zigbee-herdsman's database.db records and the shared helpers of zigbee2mqtt-rs"
+license = "MIT"
+repository = "https://github.com/founek2/zigbee2mqtt-rs"
+keywords = ["zigbee", "zigbee2mqtt", "zigbee-herdsman"]
+categories = ["network-programming", "embedded"]
+
+[features]
+# helpers for the tests of the crates above (a fixed local time zone)
+test-support = []
+
+[dependencies]
+anyhow = "1.0.105"
+chrono = "0.4.45"
+indexmap = { version = "2.14.2", features = ["serde"] }
+protocol = { package = "zigbee2mqtt-rs-protocol", version = "0.8.2", path = "../protocol" }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = { version = "1.0.154", features = ["preserve_order", "raw_value"] }
+tokio = { version = "1.54.1", features = ["rt", "sync", "time", "parking_lot"] }
+tracing = "0.1.44"
+
+[dev-dependencies]
+futures = "0.3.34"
+tokio = { version = "1.54.1", features = ["macros"] }
+
+[lints]
+workspace = true

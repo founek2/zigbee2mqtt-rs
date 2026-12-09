@@ -5,10 +5,10 @@ use std::sync::Arc;
 
 use serde_json::json;
 
-use crate::database::DeviceRecord;
 use crate::devices::exposes::{Expose, access};
 use crate::devices::extends::{WindowCoveringArgs, window_covering as m_window_covering};
 use crate::devices::{Extend, Payload};
+use model::database::DeviceRecord;
 
 /// herdsman's `checkOption(device, options, key, defaultValue)`: the option "true" / "false",
 /// else the device's `meta[key]`, else the default.

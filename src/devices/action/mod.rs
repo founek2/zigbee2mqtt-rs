@@ -601,7 +601,7 @@ impl ZclAction {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::database::DeviceRecord;
+    use model::database::DeviceRecord;
 
     #[test]
     fn device_condition_matches_any_listed_value() {

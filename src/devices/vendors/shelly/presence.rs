@@ -11,7 +11,6 @@ use serde_json::{Map, Value as Json, json};
 use super::ENDPOINT;
 use super::inputs::require_rpc_endpoint;
 use super::rpc::rpc_send;
-use crate::database::DeviceRecord;
 use crate::devices::converters::{fz, read};
 use crate::devices::exposes::{Expose, access};
 use crate::devices::extends::{ReportingConfig, setup_reporting};
@@ -20,6 +19,7 @@ use crate::devices::{
     Action, EndpointSelector, Extend, MessageType, NativeExposes, Payload, SetResult, ToZigbee,
     number_json,
 };
+use model::database::DeviceRecord;
 use protocol::js;
 
 /// `SHELLY_PRESENCE_TARGET_ENDPOINTS`: one endpoint per tracked person, 1 to 10

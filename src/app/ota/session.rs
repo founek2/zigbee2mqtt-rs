@@ -12,8 +12,8 @@ use super::{
     ota_endpoint,
 };
 use crate::core::OtaFrame;
-use crate::database::{Change, DeviceRecord};
 use crate::devices::OtaExtraMetas;
+use model::database::{Change, DeviceRecord};
 use protocol::ota::{CLUSTER, cmd, status};
 use protocol::types::Ieee;
 use protocol::zcl::Reader;

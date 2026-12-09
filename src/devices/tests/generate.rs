@@ -5,8 +5,8 @@
 use serde_json::{Value as Json, json};
 
 use super::*;
-use crate::database::EndpointRecord;
 use crate::devices::generate::generate_source;
+use model::database::EndpointRecord;
 
 fn mock(
     model: &str,

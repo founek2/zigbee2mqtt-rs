@@ -7,9 +7,9 @@ use crate::app::App;
 use crate::app::test_support::spawn_extension;
 use crate::bus::Published;
 use crate::config::Config;
-use crate::database::Database;
 use crate::devices::Registry;
 use crate::tasks::Tasks;
+use model::database::Database;
 use protocol::types::Ieee;
 
 const COORDINATOR: &str = "0x00124b0011223344";

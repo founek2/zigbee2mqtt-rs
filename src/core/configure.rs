@@ -8,8 +8,8 @@ use anyhow::Result;
 use serde_json::json;
 
 use super::{Changed, CoreResult, Zigbee};
-use crate::database::Change;
 use crate::devices::Definition;
+use model::database::Change;
 use protocol::types::{DeviceType, Ieee};
 
 /// zigbee2mqtt gives up after this many failed configures of a device (until a restart).

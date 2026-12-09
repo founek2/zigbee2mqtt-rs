@@ -9,8 +9,8 @@ use super::Target;
 use crate::adapter::{COORDINATOR_ENDPOINT, HA_PROFILE};
 use crate::core::Zigbee;
 use crate::core::request::ZclRequest;
-use crate::database::{Change, DeviceRecord, ReportingRecord};
 use crate::devices::{Definition, ZclAction, ZclCommand};
+use model::database::{Change, DeviceRecord, ReportingRecord};
 use protocol::types::Ieee;
 use protocol::zcl::{self, Clusters, cmd};
 

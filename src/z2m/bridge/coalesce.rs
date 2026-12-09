@@ -24,7 +24,7 @@ use tokio::time::Instant;
 
 use super::Bridge;
 use crate::app::Events;
-use crate::util::until;
+use model::util::until;
 
 /// How long changes are collected before the snapshots are published.
 const WINDOW: Duration = Duration::from_millis(100);

@@ -13,7 +13,7 @@ use super::env::{Applied, EnvOverrides, EnvVars, var_name};
 use super::values::NOT_ALLOWED;
 use super::{Config, Settings};
 use crate::adapter::NetworkConfig;
-use crate::util::FileWrite;
+use model::util::FileWrite;
 
 impl Config {
     /// Network parameters like zigbee2mqtt: missing values are its defaults, `GENERATE` values are

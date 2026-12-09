@@ -17,7 +17,6 @@ use std::sync::Arc;
 use anyhow::Result;
 use serde_json::Value as Json;
 
-use crate::database::DeviceRecord;
 use crate::devices::DeviceStore;
 use crate::devices::FzImpl;
 use crate::devices::GetImpl;
@@ -34,6 +33,7 @@ use crate::devices::generate;
 use crate::devices::number::number_json;
 use crate::devices::script;
 use crate::devices::{Meta, SetMeta};
+use model::database::DeviceRecord;
 use protocol::types::{DeviceType, Ieee};
 
 /// Compiled definitions of one script file (`None`: the script failed to load).

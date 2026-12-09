@@ -239,7 +239,7 @@ the existing network on the dongle.
 | `devices/<brand>/<device>.rhai` | Device definitions, one folder per brand, one file per device, bundled into the binary by `build/main.rs`                                                                                            |
 | `src/z2m/`                      | zigbee2mqtt topics: `bridge/info`, `bridge/devices`, `bridge/event`, `bridge/response/*`, …, device state, `<name>/set` / `get`; Home Assistant discovery (`homeassistant/discovery/`: exposes → configs, zigbee2mqtt lookup tables in `lookup.json`) |
 | `src/transport/`                | WebSocket (`/api`, `?token=`) and static web UI, MQTT (rumqttc), log forwarding                                                                                                                      |
-| `src/database/`, `src/config/`  | herdsman `database.db` (unknown fields preserved), `configuration.yaml` (write-back on rename / generated keys)                                                                                      |
+| `crates/model/`, `src/config/`  | herdsman `database.db` (unknown fields preserved), `configuration.yaml` (write-back on rename / generated keys)                                                                                      |
 
 ### Device script API
 

@@ -1,8 +1,8 @@
 //! Scene actions: the stored scenes of herdsman-converters' `scene_*` converters
 //! (`saveSceneState` / `deleteSceneState` on the endpoint, or on every member of a group).
 
-use crate::database::SceneKey;
 use crate::devices::Payload;
+use model::database::SceneKey;
 
 /// A change of the scenes stored with an endpoint ([`super::Action::Scene`]).
 #[derive(Debug, Clone, PartialEq)]

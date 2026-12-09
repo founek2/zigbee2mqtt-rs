@@ -6,6 +6,7 @@
 //! into a native [`Definition`]; only script converters are interpreted afterwards.
 
 mod action;
+mod converter_model;
 mod converters;
 mod definition;
 mod docs;
@@ -13,7 +14,6 @@ pub mod exposes;
 mod extends;
 pub mod generate;
 mod light;
-mod model;
 mod number;
 mod payload;
 pub mod print;
@@ -36,7 +36,7 @@ pub use definition::{
 pub use payload::{Fields, PayloadExt};
 pub use protocol::zcl::{CustomAttribute, CustomCluster};
 
-pub use model::{
+pub use converter_model::{
     ConvertTarget, DefinitionFlags, DeviceEvent, DynamicExposes, EndpointNames, EventHook, Extend,
     FromZigbee, FzImpl, GetImpl, GroupMemberMeta, GroupMeta, MessageType, Meta, NativeExposes,
     NativeFz, NativeGet, NativeSet, Payload, Poll, REPORT, RespondImpl, Responder, Routed,

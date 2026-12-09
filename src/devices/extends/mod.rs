@@ -90,7 +90,7 @@ pub fn expose_endpoints(expose: Expose, endpoint_names: Option<&[String]>) -> Ve
 /// become device dependent, shown only for devices matching `predicate` (converters stay).
 pub fn with_conditional_expose(
     mut ext: crate::devices::Extend,
-    predicate: std::sync::Arc<dyn Fn(&crate::database::DeviceRecord) -> bool + Send + Sync>,
+    predicate: std::sync::Arc<dyn Fn(&model::database::DeviceRecord) -> bool + Send + Sync>,
     expose_on_dummy: bool,
 ) -> crate::devices::Extend {
     let statics = std::mem::take(&mut ext.exposes);
@@ -117,7 +117,7 @@ pub fn with_conditional_expose(
 pub fn with_conditional_enum_values(
     mut ext: crate::devices::Extend,
     gated: Vec<serde_json::Value>,
-    supported: std::sync::Arc<dyn Fn(&crate::database::DeviceRecord) -> bool + Send + Sync>,
+    supported: std::sync::Arc<dyn Fn(&model::database::DeviceRecord) -> bool + Send + Sync>,
 ) -> crate::devices::Extend {
     let statics = std::mem::take(&mut ext.exposes);
     let dynamics = std::mem::take(&mut ext.dynamic_exposes);

@@ -92,7 +92,7 @@ pub(in crate::devices::script) fn sonoff_module() -> Module {
             let (higher, model) = firmware_gate(&o)?;
             let negate = o.get("not").and_then(|v| v.as_bool().ok()).unwrap_or(false);
             let version = version.to_string();
-            let predicate = Arc::new(move |d: &crate::database::DeviceRecord| {
+            let predicate = Arc::new(move |d: &model::database::DeviceRecord| {
                 d.firmware_supports(&version, higher, model.as_deref()) != negate
             });
             Ok(extends::with_conditional_expose(
@@ -122,7 +122,7 @@ pub(in crate::devices::script) fn sonoff_module() -> Module {
         |ext: Extend, gated: Array, version: &str, o: Map| -> RhaiResult<Extend> {
             let (higher, model) = firmware_gate(&o)?;
             let version = version.to_string();
-            let predicate = Arc::new(move |d: &crate::database::DeviceRecord| {
+            let predicate = Arc::new(move |d: &model::database::DeviceRecord| {
                 d.firmware_supports(&version, higher, model.as_deref())
             });
             Ok(extends::with_conditional_enum_values(

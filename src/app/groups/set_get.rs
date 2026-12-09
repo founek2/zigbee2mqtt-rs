@@ -6,11 +6,11 @@ use serde_json::{Map, Value as Json};
 
 use crate::app::App;
 use crate::core::{CoreResult, KeyError, Target, TargetMember};
-use crate::database::DeviceRecord;
 use crate::devices::{
     ConvertError, ConvertTarget, Definition, Fields, GroupMemberMeta, GroupMeta, Meta, Payload,
     Registry,
 };
+use model::database::DeviceRecord;
 use protocol::types::OnOff;
 
 /// A member device of a group with its definition.

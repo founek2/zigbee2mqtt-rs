@@ -167,7 +167,7 @@ async fn bindings_reporting_and_network_tables() {
             .iter()
             .any(|b| {
                 b.cluster == 0x0006
-                    && matches!(&b.target, crate::database::BindTarget::Endpoint { ieee, .. } if *ieee == TARGET)
+                    && matches!(&b.target, model::database::BindTarget::Endpoint { ieee, .. } if *ieee == TARGET)
             })
     };
 
@@ -286,9 +286,9 @@ async fn group_commands_and_state() {
         .unwrap();
     let binds = c.zigbee().device(ieee).unwrap().endpoints[&1].binds.clone();
     assert!(
-        binds.contains(&crate::database::BindRecord {
+        binds.contains(&model::database::BindRecord {
             cluster: 6,
-            target: crate::database::BindTarget::Group { id },
+            target: model::database::BindTarget::Group { id },
         }),
         "{binds:?}"
     );
@@ -342,7 +342,7 @@ async fn ias_enrollment_is_checked_and_repaired() {
 /// and reportings recorded in the database are set up on the device again.
 #[tokio::test]
 async fn recorded_bindings_and_reportings_are_restored() {
-    use crate::database::{BindRecord, BindTarget, ReportingRecord};
+    use model::database::{BindRecord, BindTarget, ReportingRecord};
     const ELECTRICAL: u16 = 0x0b04;
     const RMS_VOLTAGE: u16 = 0x0505;
     // not configured by the interview (that binds / reports genOnOff)
@@ -374,7 +374,7 @@ async fn recorded_bindings_and_reportings_are_restored() {
         s.reporting
     );
     c.zigbee()
-        .update_device(ieee, crate::database::Change::Structural, |d| {
+        .update_device(ieee, model::database::Change::Structural, |d| {
             let ep = d.endpoint_mut(1);
             let target = BindTarget::Endpoint {
                 ieee: coordinator,

@@ -4,7 +4,8 @@
 //!
 //! * `protocol` (the `zigbee2mqtt-rs-protocol` crate) — pure ZCL / ZDO / OTA codecs, shared
 //!   domain types (`protocol::types`), JavaScript semantics (`protocol::js`)
-//! * [`database`] — the zigbee-herdsman `database.db` records
+//! * `model` (the `zigbee2mqtt-rs-model` crate) — the zigbee-herdsman `database.db` records
+//!   (`model::database`) and shared helpers (`model::util`)
 //! * [`adapter`] — the coordinator: the `Adapter` trait, EmberZNet (EZSP) and Z-Stack (ZNP)
 //! * [`devices`] — device definitions and converters (Rhai scripts + native converters)
 //! * [`core`] — the Zigbee core (`Zigbee`): the device database, interview, requests,
@@ -20,13 +21,11 @@ pub(crate) mod app;
 pub(crate) mod bus;
 pub(crate) mod config;
 pub(crate) mod core;
-pub(crate) mod database;
 pub(crate) mod devices;
 pub mod runtime;
 pub(crate) mod sysinfo;
 pub(crate) mod tasks;
 pub(crate) mod transport;
-pub(crate) mod util;
 pub(crate) mod z2m;
 
 /// Validating device definition scripts (the `validate-converters` binary).

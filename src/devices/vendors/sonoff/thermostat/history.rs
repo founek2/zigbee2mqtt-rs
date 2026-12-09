@@ -18,7 +18,7 @@ use crate::devices::utils::assert_object;
 use crate::devices::{
     Extend, FromZigbee, MessageType, NativeSet, SetMeta, SetResult, ToZigbee, number_json,
 };
-use crate::util::local_utc_offset_secs;
+use model::util::local_utc_offset_secs;
 use protocol::js;
 
 use super::super::time::{UTC_EPOCH, format_utc, iso_offset, parse_iso_with_offset, shift_months};

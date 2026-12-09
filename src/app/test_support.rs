@@ -8,9 +8,9 @@ use serde_json::Value as Json;
 use super::App;
 use crate::adapter::{Adapter, AdapterEvent, NetworkInfo};
 use crate::config::Config;
-use crate::database::Database;
 use crate::devices::Registry;
 use crate::tasks::Tasks;
+use model::database::Database;
 use protocol::types::Ieee;
 
 /// A fresh directory for a test: `z2m-rs-<name>-<pid>` in the temporary directory.
@@ -76,7 +76,7 @@ pub(crate) fn on_adapter(
 }
 
 /// Waits (up to 5 s) until the core finished interviewing `ieee`.
-pub(crate) async fn interviewed(app: &App, ieee: Ieee) -> Arc<crate::database::DeviceRecord> {
+pub(crate) async fn interviewed(app: &App, ieee: Ieee) -> Arc<model::database::DeviceRecord> {
     crate::adapter::test_support::wait_for(5, || {
         app.zigbee().device(ieee).filter(|d| d.interview_completed)
     })

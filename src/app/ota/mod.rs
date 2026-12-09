@@ -39,8 +39,8 @@ pub use request::OtaError;
 
 use super::{Events, Extension, ExtensionCx};
 use crate::core::OtaFrame;
-use crate::database::DeviceRecord;
 use crate::devices::{Fields, OtaExtraMetas, Payload, PayloadExt};
+use model::database::DeviceRecord;
 use protocol::ota::{CLUSTER, cmd, status};
 use protocol::types::Ieee;
 

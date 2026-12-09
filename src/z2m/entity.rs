@@ -7,7 +7,7 @@ use serde_json::Value as Json;
 
 use super::Bridge;
 use super::error::ApiError;
-use crate::database::DeviceRecord;
+use model::database::DeviceRecord;
 use protocol::types::Ieee;
 
 /// What a `<name>/set` topic addresses.

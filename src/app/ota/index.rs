@@ -6,9 +6,9 @@ use anyhow::{Context, Result, anyhow};
 use serde::Deserialize;
 
 use super::image::{parse_image, validate_firmware};
-use crate::database::DeviceRecord;
-pub use crate::database::OtaSource as Source;
 use crate::devices::OtaExtraMetas;
+use model::database::DeviceRecord;
+pub use model::database::OtaSource as Source;
 use protocol::zcl::Reader;
 
 const ZIGBEE_OTA_LATEST_URL: &str =

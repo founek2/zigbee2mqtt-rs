@@ -248,7 +248,7 @@ fn snzb02_converters_and_white_labels() {
         ep_list: vec![1],
         ..device("WB01")
     };
-    *wb01.endpoint_mut(1) = crate::database::EndpointRecord {
+    *wb01.endpoint_mut(1) = model::database::EndpointRecord {
         ep_id: 1,
         prof_id: Some(260),
         dev_id: Some(770),

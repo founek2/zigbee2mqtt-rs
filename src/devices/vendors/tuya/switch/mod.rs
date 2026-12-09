@@ -22,11 +22,11 @@ pub(super) use converters::{fz_lookup, tz_lookup};
 
 use super::inching;
 use super::metering::fz_ts011f_electrical_measurement;
-use crate::database::DeviceRecord;
 use crate::devices::converters::{fz_electrical_measurement, fz_metering, fz_on_off, tz_on_off};
 use crate::devices::exposes::{Expose, access, presets};
 use crate::devices::extends::set_power_source_when_unknown;
 use crate::devices::{Extend, FromZigbee, ToZigbee};
+use model::database::DeviceRecord;
 
 /// A `tuyaOnOff` feature: off, on, or for some manufacturers only (herdsman's
 /// `(manufacturerName) => ...` predicates; the converters are always registered, the predicate

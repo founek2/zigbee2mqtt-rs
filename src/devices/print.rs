@@ -6,8 +6,8 @@ use std::path::PathBuf;
 use anyhow::Result;
 use serde_json::json;
 
-use crate::database::DeviceRecord;
 use crate::devices::{Location, Registry, Source};
+use model::database::DeviceRecord;
 use protocol::types::DeviceType;
 
 /// What the device looks like besides its model ID.

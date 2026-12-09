@@ -14,7 +14,7 @@ pub struct DeviceCondition {
 }
 
 impl DeviceCondition {
-    pub fn matches(&self, d: &crate::database::DeviceRecord) -> bool {
+    pub fn matches(&self, d: &model::database::DeviceRecord) -> bool {
         let listed = |list: &[String], v: Option<&String>| v.is_some_and(|v| list.contains(v));
         let checks = [
             (

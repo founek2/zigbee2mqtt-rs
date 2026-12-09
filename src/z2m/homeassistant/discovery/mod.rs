@@ -28,7 +28,7 @@ use std::sync::OnceLock;
 use serde_json::{Map, Value as Json, json};
 
 use crate::devices::Fields;
-use crate::util::capitalize;
+use model::util::capitalize;
 use protocol::js;
 
 pub(crate) const ACCESS_STATE: i64 = 0b001;

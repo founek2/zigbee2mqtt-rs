@@ -19,8 +19,8 @@ use crate::devices::{
     Action, DeviceField, Extend, Fields, FromZigbee, MessageType, Meta, Payload, PayloadExt,
     RespondImpl, Responder, ZclMessage, number_json,
 };
-use crate::util::now_ms;
 use calc::Ws90Meta;
+use model::util::now_ms;
 use protocol::js::math_round;
 
 const TYPES: [MessageType; 2] = [MessageType::AttributeReport, MessageType::ReadResponse];

@@ -3,9 +3,9 @@
 use serde_json::Value as Json;
 
 use crate::app::ExtensionCx;
-use crate::database::DeviceRecord;
 use crate::devices::{Action, Fields, ZclAction};
-use crate::util::now_ms;
+use model::database::DeviceRecord;
+use model::util::now_ms;
 use protocol::types::DeviceType;
 
 pub(super) const MINUTE_MS: f64 = 60_000.0;

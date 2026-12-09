@@ -164,7 +164,7 @@ pub fn update_config(base_topic: &str, ieee: Ieee) -> Config {
 }
 
 /// A scene of a device endpoint or a group, recalled by its button.
-pub fn scene_config(scene: &crate::database::SceneInfo) -> Config {
+pub fn scene_config(scene: &model::database::SceneInfo) -> Config {
     let postfix = super::super::publish::whitespace_to_underscore(&scene.name).to_lowercase();
     Config::new(
         "scene",

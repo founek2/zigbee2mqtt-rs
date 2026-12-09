@@ -6,10 +6,10 @@ use std::sync::Arc;
 use serde_json::json;
 
 use super::{CLUSTER, tuya_command};
-use crate::database::DeviceRecord;
 use crate::devices::{
     Action, DeviceActions, DeviceField, Fields, RespondImpl, Responder, command_types,
 };
+use model::database::DeviceRecord;
 use protocol::zcl::specific::manu_specific_tuya::McuVersionRequest;
 
 /// `decodeTuyaVersion`: `major.minor.patch` from the bits `mmmmmmmm_mm|nn|pppp`.

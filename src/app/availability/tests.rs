@@ -8,9 +8,9 @@ use serde_json::{Value as Json, json};
 use super::Availability;
 use crate::app::test_support::controller_with;
 use crate::app::{App, AppEvent, Event, Events, Extensions};
-use crate::database::Change;
 use crate::tasks::Tasks;
-use crate::util::now_ms;
+use model::database::Change;
+use model::util::now_ms;
 use protocol::types::{EntityId, Ieee};
 
 const PLUG: Ieee = Ieee(0x0015_8d00_0123_4567);

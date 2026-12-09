@@ -5,10 +5,10 @@ use std::sync::Arc;
 use anyhow::Result;
 use serde_json::{Map, Value as Json};
 
-use crate::database::DeviceRecord;
 use crate::devices::action::Action;
 use crate::devices::exposes::Expose;
 use crate::devices::{Definition, DeviceStore};
+use model::database::DeviceRecord;
 use protocol::zcl::CustomCluster;
 
 pub type Payload = Map<String, Json>;
@@ -63,7 +63,7 @@ impl std::fmt::Display for MessageType {
         match self {
             Self::AttributeReport => f.write_str("attributeReport"),
             Self::ReadResponse => f.write_str("readResponse"),
-            Self::Command(name) => write!(f, "command{}", crate::util::capitalize(name)),
+            Self::Command(name) => write!(f, "command{}", model::util::capitalize(name)),
             Self::Raw => f.write_str("raw"),
             Self::Write => f.write_str("write"),
         }

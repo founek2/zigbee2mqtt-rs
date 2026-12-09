@@ -957,7 +957,7 @@ cover `bridge/devices`, `bridge/info`, `bridge/groups` and `bridge/definitions`.
 
 ### Step 9: workspace crates
 
-**Status: 9.0 and 9.1 done** (branch `feature/modularity`). How it differs from the plan below:
+**Status: 9.0 to 9.2 done** (branch `feature/modularity`). How it differs from the plan below:
 
 * **a:** the adapter's types are `adapter::NetworkConfig` and `adapter::SerialConfig`, because
   `znp::NetworkOptions` already names herdsman's `Models.NetworkOptions`. `NetworkSettings` is
@@ -998,6 +998,18 @@ cover `bridge/devices`, `bridge/info`, `bridge/groups` and `bridge/definitions`.
     named `build.rs`, so it has no `#[expect]`.
   * `aes` and the `serde_json` build dependency left the root package.
   * `cargo package -p zigbee2mqtt-rs-protocol` packs and verifies 23 files (73 KiB compressed).
+* **9.2:** `crates/model` (`zigbee2mqtt-rs-model`, 0.8.2) holds `database` and `util`. It is
+  used under the key `model` (`model::database::DeviceRecord`, `model::util::FileWrite`).
+  * `devices/model.rs` is now `devices/converter_model.rs`. A local `model` module made `model::`
+    ambiguous in the modules that glob-import `devices::*`, and it would clash again when
+    `devices` becomes a crate.
+  * The first `test-support` feature: `DeviceRecord::test_copy`, `Database::pending` and
+    `util::with_utc_offset` (with the time zone override in `local_utc_offset_at`) are
+    `cfg(any(test, feature = "test-support"))`. The root package turns the feature on in its
+    `[dev-dependencies]` only, so normal builds leave it off (`cargo tree -e features`).
+  * `futures` is a dev-dependency of `model`, for one store test.
+  * A crate whose dependencies aren't on crates.io yet packages together with them:
+    `cargo package -p zigbee2mqtt-rs-protocol -p zigbee2mqtt-rs-model` packs and verifies both.
 * **New risk (9.5):** `core`'s own tests (interview, configure, incoming, execute) build an
   `App` through `app::test_support`, and a crate can't depend on the one above it. Before
   extracting `core`, those tests move to `app`, or `core` gets a minimal test `Host`.

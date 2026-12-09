@@ -7,8 +7,8 @@ use serde_json::{Map, Value as Json};
 
 use super::Bridge;
 use crate::config::{Delivery, LastSeen, Output};
-use crate::database::DeviceRecord;
 use crate::devices::{Payload, PayloadExt};
+use model::database::DeviceRecord;
 use protocol::types::{DeviceType, EntityId, Ieee};
 
 /// `advanced.last_seen` formatting of a device's last seen time.

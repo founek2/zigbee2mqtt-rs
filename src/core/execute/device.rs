@@ -4,9 +4,9 @@ use anyhow::{Result, anyhow};
 use serde_json::Value as Json;
 
 use crate::core::{Changed, Zigbee};
-use crate::database::Change;
 use crate::devices::Definition;
 use crate::devices::{ClusterSide, DeviceField};
+use model::database::Change;
 use protocol::types::Ieee;
 
 impl Zigbee {

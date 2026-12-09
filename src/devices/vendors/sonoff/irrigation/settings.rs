@@ -42,7 +42,7 @@ pub fn rain_delay_end_datetime() -> Extend {
             }
             #[expect(clippy::cast_possible_truncation, reason = "a UINT32 attribute")]
             let device = value as i64;
-            let offset = crate::util::local_utc_offset_at(device + UTC_EPOCH);
+            let offset = model::util::local_utc_offset_at(device + UTC_EPOCH);
             let text = format_utc(device - offset + UTC_EPOCH, offset);
             Some(state("rain_delay_end_datetime", json!(text)))
         }),
@@ -323,7 +323,7 @@ fn rain_delay_request(value: &Json) -> Option<(u32, String)> {
         tracing::error!("{INVALID}");
         return None;
     };
-    let offset = crate::util::local_utc_offset_secs();
+    let offset = model::util::local_utc_offset_secs();
     let Ok(device) = u32::try_from(utc + offset - UTC_EPOCH) else {
         tracing::error!(
             "Invalid rain_delay, converted device 2000-local value out of uint32 range."

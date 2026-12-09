@@ -65,7 +65,7 @@ pub fn local_utc_offset_secs() -> i64 {
 /// `getRuntimeLocalOffsetSeconds`); 0 when the local time doesn't exist.
 pub fn local_utc_offset_at(utc: i64) -> i64 {
     use chrono::{Local, Offset, TimeZone};
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     if let Some(offset) = TEST_UTC_OFFSET.get() {
         return offset;
     }
@@ -75,14 +75,14 @@ pub fn local_utc_offset_at(utc: i64) -> i64 {
         .map_or(0, |t| i64::from(t.offset().fix().local_minus_utc()))
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 thread_local! {
     static TEST_UTC_OFFSET: std::cell::Cell<Option<i64>> = const { std::cell::Cell::new(None) };
 }
 
 /// Runs `f` with the local time zone offset fixed to `secs` on this thread, so tests of time
 /// formatting don't depend on the machine's zone.
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 pub fn with_utc_offset<R>(secs: i64, f: impl FnOnce() -> R) -> R {
     let previous = TEST_UTC_OFFSET.replace(Some(secs));
     let r = f();

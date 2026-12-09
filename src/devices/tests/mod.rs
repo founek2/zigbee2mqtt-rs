@@ -5,7 +5,7 @@ use serde_json::Value as Json;
 use std::sync::Arc;
 
 use super::*;
-use crate::database::DeviceRecord;
+use model::database::DeviceRecord;
 use protocol::types::DeviceType;
 
 mod aqara;

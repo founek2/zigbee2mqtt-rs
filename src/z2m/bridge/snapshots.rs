@@ -10,10 +10,10 @@ use serde_json::value::RawValue;
 
 use super::Bridge;
 use crate::config::DeviceSettings;
-use crate::database::{
+use crate::devices::{Definition, DefinitionPayload};
+use model::database::{
     BindTarget, DeviceRecord, EndpointRecord, InterviewState, SceneInfo, scene_list,
 };
-use crate::devices::{Definition, DefinitionPayload};
 use protocol::types::{DeviceType, Ieee};
 use protocol::zcl::{self, CustomAttribute, CustomCluster};
 

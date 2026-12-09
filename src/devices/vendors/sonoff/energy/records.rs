@@ -20,7 +20,7 @@ use crate::devices::vendors::sonoff::helpers::{command, parse_raw_command, state
 use crate::devices::vendors::sonoff::time::{
     UTC_EPOCH, format_device_time, month_start_utc, parse_iso_with_offset,
 };
-use crate::util::local_utc_offset_secs;
+use model::util::local_utc_offset_secs;
 
 const RECORD_TYPES: [&str; 4] = ["hour", "day", "month", "year"];
 

@@ -6,9 +6,9 @@ use std::path::Path;
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
 
-use crate::database::DeviceRecord;
 use crate::devices::definition::{Definition, Fingerprint, Source, WhiteLabel};
 use crate::devices::registry::loader::bundled;
+use model::database::DeviceRecord;
 
 /// Index-entry prefix of bundled scripts (`bundled:<path below devices/>`).
 pub(super) const BUNDLED_PREFIX: &str = "bundled:";

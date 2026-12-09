@@ -19,11 +19,11 @@ use serde_json::Value as Json;
 
 use super::RhaiResult;
 use super::convert::{strict_bytes, to_dyn, to_json};
-use crate::database::DeviceRecord;
 use crate::devices::{
     ConvertTarget, DefinitionFlags, DeviceStore, EndpointNames, FromZigbee, GroupMeta, MessageType,
     Meta, Payload, SetMeta, ToZigbee, ZclMessage,
 };
+use model::database::DeviceRecord;
 
 /// Names of the functions calling a native converter.
 const CALLS: [&str; 3] = ["convert", "convert_set", "convert_get"];

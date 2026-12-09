@@ -2328,6 +2328,7 @@ dependencies = [
  "zigbee-znp",
  "zigbee2mqtt-rs-derive",
  "zigbee2mqtt-rs-ezsp",
+ "zigbee2mqtt-rs-model",
  "zigbee2mqtt-rs-protocol",
 ]
 
@@ -2349,6 +2350,21 @@ dependencies = [
  "tokio-serial",
  "tracing",
  "tracing-subscriber",
+]
+
+[[package]]
+name = "zigbee2mqtt-rs-model"
+version = "0.8.2"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "futures",
+ "indexmap",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "zigbee2mqtt-rs-protocol",
 ]
 
 [[package]]

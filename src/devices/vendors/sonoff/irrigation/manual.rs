@@ -6,13 +6,13 @@ use std::sync::Arc;
 
 use serde_json::{Value as Json, json};
 
-use crate::database::DeviceRecord;
 use crate::devices::converters::fz;
 use crate::devices::exposes::{Expose, access};
 use crate::devices::{
     Action, Extend, Fields, Meta, Payload, PayloadExt, REPORT, SetMeta, SetResult, ToZigbee,
     ZclAction, number_json,
 };
+use model::database::DeviceRecord;
 use protocol::js;
 
 use super::super::CLUSTER;

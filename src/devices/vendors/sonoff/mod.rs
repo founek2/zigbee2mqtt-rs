@@ -33,8 +33,8 @@ pub use switch::{
 
 use serde_json::json;
 
-use crate::database::DeviceRecord;
 use crate::devices::{Action, CustomAttribute, CustomCluster, Extend, ZclAction};
+use model::database::DeviceRecord;
 use protocol::zcl::dt;
 
 pub const CLUSTER: &str = "customClusterEwelink";

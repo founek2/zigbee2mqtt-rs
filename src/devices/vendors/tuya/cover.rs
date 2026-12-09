@@ -10,7 +10,6 @@ use anyhow::Result;
 use serde_json::{Value as Json, json};
 
 use super::switch::{fz_lookup, tz_lookup};
-use crate::database::DeviceRecord;
 use crate::devices::converters::{fz, read};
 use crate::devices::exposes::{Expose, access};
 use crate::devices::extends::{
@@ -22,6 +21,7 @@ use crate::devices::{
     Action, CustomCluster, Fields, FromZigbee, Meta, NativeExposes, Payload, REPORT, RespondImpl,
     Responder, SetResult, ToZigbee, ZclAction, number_json,
 };
+use model::database::DeviceRecord;
 use protocol::types::OpenClose;
 use protocol::zcl::dt;
 
