@@ -37,14 +37,13 @@ use std::time::Duration;
 
 use tokio::sync::broadcast;
 
-use super::DeviceIo;
 use crate::adapter::NetworkInfo;
-use crate::app::App;
+use crate::app::ExtensionCx;
+use crate::app::{AppEvent, Event, Events};
 use crate::bus::Bus;
 use crate::config::LastSeen;
 use crate::config::{HomeAssistantSettings, Settings};
-use crate::core::{ControllerEvent, Events, InterviewStatus};
-use crate::tasks::Tasks;
+use crate::core::{Changed, CoreEvent, InterviewStatus};
 use crate::types::{EntityId, Ieee};
 
 /// Delays of the extension (zigbee2mqtt's values by default; tests use short ones).
@@ -125,16 +124,14 @@ impl Options {
     }
 }
 
-pub struct HomeAssistant<C: DeviceIo = Arc<App>> {
-    io: C,
+pub struct HomeAssistant {
+    cx: ExtensionCx,
     bus: Arc<Bus>,
     options: Options,
     bridge: BridgeEntity,
     discovered: Mutex<HashMap<Entity, Discovered>>,
     /// `groupMemberLookup`: `<ieee>_<endpoint>_<component>` -> unique_id of the device entity
     group_members: Mutex<HashMap<String, String>>,
-    /// The service's tasks, cancelled at shutdown
-    tasks: Tasks,
 }
 
 fn hash(s: &str) -> u64 {
@@ -143,15 +140,14 @@ fn hash(s: &str) -> u64 {
     h.finish()
 }
 
-impl<C: DeviceIo> HomeAssistant<C> {
+impl HomeAssistant {
     /// Starts the service; `None` (with an error logged) when the settings do not allow it.
     pub fn spawn(
-        io: C,
+        cx: ExtensionCx,
         bus: Arc<Bus>,
         options: Options,
         network: &NetworkInfo,
         events: Events,
-        tasks: Tasks,
     ) -> Option<Arc<Self>> {
         if options.homeassistant.discovery_topic == options.base_topic {
             tracing::error!(
@@ -161,7 +157,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
             return None;
         }
         let this = Arc::new(Self {
-            io,
+            cx,
             bus,
             options,
             bridge: BridgeEntity {
@@ -171,7 +167,6 @@ impl<C: DeviceIo> HomeAssistant<C> {
             },
             discovered: Mutex::default(),
             group_members: Mutex::default(),
-            tasks,
         });
         this.clone().start(events);
         Some(this)
@@ -198,7 +193,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
         self.bus.subscribe_external(&filter);
 
         let this = self.clone();
-        self.tasks.spawn(async move {
+        self.cx.spawn(async move {
             loop {
                 match mqtt.recv().await {
                     Ok(m) => this.on_mqtt_message(&m.topic, &m.payload),
@@ -210,13 +205,13 @@ impl<C: DeviceIo> HomeAssistant<C> {
             }
         });
         let this = self.clone();
-        self.tasks.spawn(async move {
+        self.cx.spawn(async move {
             while let Some(event) = events.recv().await {
                 this.on_event(event);
             }
         });
         let this = self.clone();
-        self.tasks.spawn(async move {
+        self.cx.spawn(async move {
             tokio::time::sleep(this.options.timings.discover_wait).await;
             this.bus.unsubscribe_external(&filter);
             tracing::debug!("Discovering entities to Home Assistant");
@@ -234,12 +229,12 @@ impl<C: DeviceIo> HomeAssistant<C> {
         self.discovered.lock()
     }
 
-    fn on_event(self: &Arc<Self>, event: ControllerEvent) {
+    fn on_event(self: &Arc<Self>, event: Event) {
         match event {
-            ControllerEvent::DeviceRemoved {
+            Event::App(AppEvent::DeviceRemoved {
                 ieee,
                 friendly_name,
-            } => {
+            }) => {
                 tracing::debug!("Clearing Home Assistant discovery for '{friendly_name}'");
                 if let Some(d) = self.lock().remove(&Entity::Device(ieee)) {
                     for topic in d.messages.keys() {
@@ -247,12 +242,12 @@ impl<C: DeviceIo> HomeAssistant<C> {
                     }
                 }
             }
-            ControllerEvent::DeviceRenamed {
+            Event::App(AppEvent::DeviceRenamed {
                 ieee,
                 homeassistant_rename,
                 ..
-            } => self.on_renamed(&Entity::Device(ieee), homeassistant_rename),
-            ControllerEvent::GroupRemoved { id, friendly_name } => {
+            }) => self.on_renamed(&Entity::Device(ieee), homeassistant_rename),
+            Event::App(AppEvent::GroupRemoved { id, friendly_name }) => {
                 tracing::debug!("Clearing Home Assistant discovery for '{friendly_name}'");
                 if let Some(d) = self.lock().remove(&Entity::Group(id)) {
                     for topic in d.messages.keys() {
@@ -260,27 +255,27 @@ impl<C: DeviceIo> HomeAssistant<C> {
                     }
                 }
             }
-            ControllerEvent::GroupRenamed {
+            Event::App(AppEvent::GroupRenamed {
                 id,
                 homeassistant_rename,
                 ..
-            } => self.on_renamed(&Entity::Group(id), homeassistant_rename),
-            ControllerEvent::ScenesChanged(owner) => self.on_scenes_changed(match owner {
+            }) => self.on_renamed(&Entity::Group(id), homeassistant_rename),
+            Event::Changed(Changed::Scenes(owner)) => self.on_scenes_changed(match owner {
                 EntityId::Device(ieee) => Entity::Device(ieee),
                 EntityId::Group(id) => Entity::Group(id),
             }),
             // members or options changed: unchanged configs are not republished
-            ControllerEvent::GroupsChanged => self.discover_groups(),
-            ControllerEvent::StateChanged { ieee, state } => {
+            Event::Changed(Changed::Groups) => self.discover_groups(),
+            Event::App(AppEvent::StateChanged { ieee, state }) => {
                 self.on_publish_entity_state(ieee, &state);
             }
-            ControllerEvent::DeviceJoined { ieee }
-            | ControllerEvent::DeviceAnnounced { ieee, .. }
-            | ControllerEvent::DeviceSeen { ieee }
-            | ControllerEvent::Interview {
+            Event::Core(CoreEvent::DeviceJoined { ieee })
+            | Event::Core(CoreEvent::DeviceAnnounced { ieee, .. })
+            | Event::Core(CoreEvent::DeviceSeen { ieee })
+            | Event::Core(CoreEvent::Interview {
                 ieee,
                 status: InterviewStatus::Successful,
-            } => {
+            }) => {
                 let entity = Entity::Device(ieee);
                 let discovered = self.lock().get(&entity).is_some_and(|d| d.discovered);
                 if !discovered {
@@ -293,7 +288,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
                 }
             }
             // device options or exposes may have changed: unchanged configs are not republished
-            ControllerEvent::DevicesChanged => {
+            Event::Changed(Changed::Devices) => {
                 for ieee in self.device_ids() {
                     self.discover(&Entity::Device(ieee), true);
                 }
@@ -330,7 +325,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
             self.clear(topic);
         }
         let this = self.clone();
-        self.tasks.spawn(async move {
+        self.cx.spawn(async move {
             tokio::time::sleep(this.options.timings.clear_wait).await;
             this.discover(&entity, true);
         });

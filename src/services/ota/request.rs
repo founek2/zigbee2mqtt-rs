@@ -10,7 +10,6 @@ use serde_json::{Value as Json, json};
 use super::{DataSettings, Ota, Source, UpdateState, ota_endpoint};
 use crate::database::Change;
 use crate::devices::{Action, Fields, ZclAction};
-use crate::services::DeviceIo;
 use crate::types::Ieee;
 use crate::util::{FileWrite, now_ms};
 
@@ -47,7 +46,7 @@ pub enum OtaError {
     Other(#[from] anyhow::Error),
 }
 
-impl<C: DeviceIo> Ota<C> {
+impl Ota {
     /// Handles the request `name` for the device `ieee` (`id` as given in the request).
     pub async fn handle_request(
         &self,
@@ -60,10 +59,10 @@ impl<C: DeviceIo> Ota<C> {
         let kind = parts.next().unwrap_or_default();
         let modifier = parts.next();
         let (downgrade, abort) = (modifier == Some("downgrade"), modifier == Some("abort"));
-        let dev = self.io.device(ieee).ok_or(OtaError::DeviceNotFound)?;
-        let device_name = self.io.friendly_name(ieee);
+        let dev = self.cx.device(ieee).ok_or(OtaError::DeviceNotFound)?;
+        let device_name = self.cx.friendly_name(ieee);
         let supports_ota = self
-            .io
+            .cx
             .definition_for(&dev)
             .is_some_and(|d| d.ota.is_some());
 
@@ -106,7 +105,7 @@ impl<C: DeviceIo> Ota<C> {
                 self.schedule(ieee, source)?;
                 let mut response = json!({"id": id});
                 if let Some(url) = self
-                    .io
+                    .cx
                     .device(ieee)
                     .and_then(|d| d.scheduled_ota.clone()?.url)
                 {
@@ -191,7 +190,7 @@ impl<C: DeviceIo> Ota<C> {
         let dev = self.device(ieee)?;
         ota_endpoint(&dev)?;
         // herdsman `scheduleOta` doesn't `save()`
-        let replaced = self.io.update_device(ieee, Change::Volatile, |d| {
+        let replaced = self.cx.update_device(ieee, Change::Volatile, |d| {
             d.scheduled_ota.replace(source).is_some()
         });
         if replaced == Some(true) {
@@ -208,7 +207,7 @@ impl<C: DeviceIo> Ota<C> {
     /// deleted.
     async fn unschedule(&self, ieee: Ieee) {
         let scheduled = self
-            .io
+            .cx
             .update_device(ieee, Change::Volatile, |d| d.scheduled_ota.take())
             .flatten();
         if let Some(source) = scheduled {
@@ -263,7 +262,7 @@ impl<C: DeviceIo> Ota<C> {
 
     /// Transfer settings: the request's values over the `ota` settings.
     pub(super) fn data_settings(&self, payload: &Json) -> DataSettings {
-        let settings = self.io.settings();
+        let settings = self.cx.settings();
         let s = &settings.ota;
         let ms = |k: &str, default: u64| {
             Duration::from_millis(
@@ -288,11 +287,11 @@ impl<C: DeviceIo> Ota<C> {
     /// `swBuildId` / `dateCode` (read from the device, cached in the database).
     async fn read_build_id(&self, ieee: Ieee) -> Json {
         let read = Action::Zcl(ZclAction::read("genBasic", ["dateCode", "swBuildId"]));
-        if self.io.execute(ieee, &read).await.is_err() {
+        if self.cx.execute(ieee, &read).await.is_err() {
             return json!({});
         }
         // zigbee2mqtt `otaUpdate` saves the new build ID
-        self.io
+        self.cx
             .update_device(ieee, Change::Structural, |d| {
                 let get = |a: &str| {
                     d.endpoints

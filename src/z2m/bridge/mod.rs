@@ -16,9 +16,10 @@ use serde_json::{Map, Value as Json, json};
 use tokio::sync::mpsc;
 
 use crate::app::App;
+use crate::app::{AppEvent, Event, Events};
 use crate::bus::{Bus, Inbound};
 use crate::config::DeviceSettings;
-use crate::core::{ControllerEvent, Events, InterviewStatus};
+use crate::core::{Changed, CoreEvent, InterviewStatus};
 use crate::database::{BindTarget, DeviceRecord, InterviewState, scene_list};
 use crate::devices::PayloadExt;
 use crate::protocol::zcl;
@@ -126,32 +127,32 @@ impl Bridge {
 
     /// The topics follow zigbee2mqtt's bridge extension (`onDevicesChanged`, `onDeviceJoined`,
     /// ...); the snapshots are coalesced.
-    fn on_event(&self, event: ControllerEvent) {
+    fn on_event(&self, event: Event) {
         match event {
-            ControllerEvent::DevicesChanged => {
+            Event::Changed(Changed::Devices) => {
                 self.mark(Snapshots::DEVICES | Snapshots::INFO | Snapshots::DEFINITIONS);
             }
-            ControllerEvent::InfoChanged => self.mark(Snapshots::INFO),
-            ControllerEvent::StateChanged { ieee, state } => {
+            Event::Changed(Changed::Info) => self.mark(Snapshots::INFO),
+            Event::App(AppEvent::StateChanged { ieee, state }) => {
                 self.publish_device_state(ieee, state);
             }
-            ControllerEvent::DeviceJoined { ieee } => self.publish_event(
+            Event::Core(CoreEvent::DeviceJoined { ieee }) => self.publish_event(
                 Snapshots::DEVICES,
                 "device_joined",
                 device_ref(&self.app.friendly_name(ieee), ieee),
             ),
-            ControllerEvent::DeviceAnnounced {
+            Event::Core(CoreEvent::DeviceAnnounced {
                 ieee,
                 joined: false,
-            } => self.publish_event(
+            }) => self.publish_event(
                 Snapshots::DEVICES,
                 "device_announce",
                 device_ref(&self.app.friendly_name(ieee), ieee),
             ),
-            ControllerEvent::DeviceLeft {
+            Event::Core(CoreEvent::DeviceLeft {
                 ieee,
                 friendly_name,
-            } => {
+            }) => {
                 self.health.lock().left(ieee);
                 self.publish_event(
                     Snapshots::GROUPS | Snapshots::DEVICES | Snapshots::DEFINITIONS,
@@ -159,35 +160,37 @@ impl Bridge {
                     device_ref(&friendly_name, ieee),
                 );
             }
-            ControllerEvent::DeviceSeen { ieee } => {
+            Event::Core(CoreEvent::DeviceSeen { ieee }) => {
                 self.health.lock().message(ieee);
             }
             // clear the retained state of the old topic
-            ControllerEvent::DeviceRemoved { friendly_name, .. } => {
+            Event::App(AppEvent::DeviceRemoved { friendly_name, .. }) => {
                 self.bus.publish(&friendly_name, String::new(), true);
             }
             // zigbee2mqtt bridge `onEntityRenamed` republishes `bridge/info`
-            ControllerEvent::DeviceRenamed { from, .. } => {
+            Event::App(AppEvent::DeviceRenamed { from, .. }) => {
                 self.bus.publish(&from, String::new(), true);
                 self.mark(Snapshots::INFO);
             }
-            ControllerEvent::Interview { ieee, status } => self.publish_interview(ieee, status),
-            ControllerEvent::GroupsChanged => self.mark(Snapshots::GROUPS),
-            ControllerEvent::ScenesChanged(_) => self.mark(Snapshots::DEVICES | Snapshots::GROUPS),
-            ControllerEvent::GroupStateChanged { id, state } => {
+            Event::Core(CoreEvent::Interview { ieee, status }) => {
+                self.publish_interview(ieee, status);
+            }
+            Event::Changed(Changed::Groups) => self.mark(Snapshots::GROUPS),
+            Event::Changed(Changed::Scenes(_)) => self.mark(Snapshots::DEVICES | Snapshots::GROUPS),
+            Event::App(AppEvent::GroupStateChanged { id, state }) => {
                 self.publish_group_state(id, state);
             }
-            ControllerEvent::GroupRemoved { friendly_name, .. } => {
+            Event::App(AppEvent::GroupRemoved { friendly_name, .. }) => {
                 self.bus.publish(&friendly_name, String::new(), true);
             }
-            ControllerEvent::GroupRenamed { from, .. } => {
+            Event::App(AppEvent::GroupRenamed { from, .. }) => {
                 self.bus.publish(&from, String::new(), true);
                 self.mark(Snapshots::INFO);
             }
             // the app stops on it
-            ControllerEvent::DeviceAnnounced { .. }
-            | ControllerEvent::OtaCommand { .. }
-            | ControllerEvent::AdapterDisconnected { .. } => {}
+            Event::Core(CoreEvent::DeviceAnnounced { .. })
+            | Event::Core(CoreEvent::OtaCommand { .. })
+            | Event::Core(CoreEvent::AdapterDisconnected { .. }) => {}
         }
     }
 

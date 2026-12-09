@@ -20,18 +20,16 @@ use serde_json::{Value as Json, json};
 use tokio::sync::Notify;
 use tokio::task::AbortHandle;
 
-use super::DeviceIo;
-use crate::app::{App, GroupInfo};
+use crate::app::ExtensionCx;
+use crate::app::GroupInfo;
+use crate::app::{AppEvent, Event, Events};
 use crate::bus::Bus;
-use crate::core::{ControllerEvent, Events};
+use crate::core::{Changed, CoreEvent};
 use crate::database::DeviceRecord;
 use crate::devices::{Action, Fields, ZclAction};
-use crate::tasks::Tasks;
 use crate::types::{DeviceType, Ieee};
 use crate::util::now_ms;
 
-/// `setTimeout` upper bound used by zigbee2mqtt.
-const MAX_TIMEOUT_MS: f64 = 2_147_483_647.0;
 const MINUTE_MS: f64 = 60_000.0;
 
 /// zigbee2mqtt `RETRIEVE_ON_RECONNECT`: keys read after a reconnect, the later ones only when on.
@@ -57,13 +55,11 @@ struct State {
     started: bool,
 }
 
-pub struct Availability<C: DeviceIo = Arc<App>> {
-    io: C,
+pub struct Availability {
+    cx: ExtensionCx,
     bus: Arc<Bus>,
     state: Mutex<State>,
     ping_wakeup: Notify,
-    /// The service's tasks (its event loop, the ping queue, the timers), cancelled at shutdown
-    tasks: Tasks,
 }
 
 /// Per device settings: `devices.<ieee>.availability` (false / true / object) over `availability`.
@@ -96,19 +92,18 @@ fn ping_action(dev: &DeviceRecord) -> Action {
     Action::Zcl(ZclAction::read("genBasic", ["zclVersion"]).endpoint(endpoint))
 }
 
-impl<C: DeviceIo> Availability<C> {
+impl Availability {
     /// Creates the service and follows the controller `events`; nothing is tracked before
     /// [`Self::start`].
-    pub fn spawn(io: C, bus: Arc<Bus>, mut events: Events, tasks: Tasks) -> Arc<Self> {
+    pub fn spawn(cx: ExtensionCx, bus: Arc<Bus>, mut events: Events) -> Arc<Self> {
         let this = Arc::new(Self {
-            io,
+            cx,
             bus,
             state: Mutex::default(),
             ping_wakeup: Notify::new(),
-            tasks,
         });
         let service = this.clone();
-        this.tasks.spawn(async move {
+        this.cx.spawn(async move {
             while let Some(event) = events.recv().await {
                 service.on_event(event);
             }
@@ -119,33 +114,17 @@ impl<C: DeviceIo> Availability<C> {
     fn lock(&self) -> MutexGuard<'_, State> {
         self.state.lock()
     }
-
-    /// `setTimeout`
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "the delay is clamped to the setTimeout maximum first"
-    )]
-    fn spawn_after(&self, ms: f64, f: impl Future<Output = ()> + Send + 'static) -> AbortHandle {
-        let ms = ms.clamp(0.0, MAX_TIMEOUT_MS) as u64;
-        (self.tasks)
-            .spawn(async move {
-                tokio::time::sleep(Duration::from_millis(ms)).await;
-                f.await;
-            })
-            .abort_handle()
-    }
-
-    fn on_event(self: &Arc<Self>, event: ControllerEvent) {
+    fn on_event(self: &Arc<Self>, event: Event) {
         match event {
-            ControllerEvent::DeviceSeen { ieee } => self.on_last_seen(ieee),
-            ControllerEvent::DeviceAnnounced { ieee, .. } => self.on_announce(ieee),
-            ControllerEvent::DeviceRenamed { ieee, from, .. } => self.on_renamed(&from, ieee),
-            ControllerEvent::DeviceLeft { ieee, .. }
-            | ControllerEvent::DeviceRemoved { ieee, .. } => self.clear_timer(ieee),
-            ControllerEvent::GroupRenamed { id, from, .. } => self.on_group_renamed(id, &from),
+            Event::Core(CoreEvent::DeviceSeen { ieee }) => self.on_last_seen(ieee),
+            Event::Core(CoreEvent::DeviceAnnounced { ieee, .. }) => self.on_announce(ieee),
+            Event::App(AppEvent::DeviceRenamed { ieee, from, .. }) => self.on_renamed(&from, ieee),
+            Event::Core(CoreEvent::DeviceLeft { ieee, .. })
+            | Event::App(AppEvent::DeviceRemoved { ieee, .. }) => self.clear_timer(ieee),
+            Event::App(AppEvent::GroupRenamed { id, from, .. }) => self.on_group_renamed(id, &from),
             // `onGroupMembersChanged`
-            ControllerEvent::GroupsChanged if self.lock().started => {
-                for g in self.io.groups() {
+            Event::Changed(Changed::Groups) if self.lock().started => {
+                for g in self.cx.groups() {
                     if self.group_enabled(&g) {
                         self.publish_group(&g, false);
                     }
@@ -157,9 +136,9 @@ impl<C: DeviceIo> Availability<C> {
 
     fn device_settings(&self, dev: &DeviceRecord) -> DeviceAvailability {
         // read here, like zigbee2mqtt's `settings.get()`: a change applies to the next check
-        let settings = self.io.settings();
+        let settings = self.cx.settings();
         let global = &settings.availability;
-        let device = self.io.device_settings(dev.ieee_addr);
+        let device = self.cx.device_settings(dev.ieee_addr);
         let opt = device.options.defined("availability");
         // isAvailabilityEnabledForEntity
         let enabled = if device.disabled == Some(true) {
@@ -202,7 +181,7 @@ impl<C: DeviceIo> Availability<C> {
     }
 
     fn device(&self, ieee: Ieee) -> Option<Arc<DeviceRecord>> {
-        self.io.device(ieee).filter(|d| !d.is_coordinator())
+        self.cx.device(ieee).filter(|d| !d.is_coordinator())
     }
 
     /// The availability last published for a device.
@@ -214,7 +193,7 @@ impl<C: DeviceIo> Availability<C> {
     pub fn start(self: &Arc<Self>) {
         self.lock().started = true;
         let devices: Vec<Arc<DeviceRecord>> = self
-            .io
+            .cx
             .devices()
             .into_iter()
             .filter(|d| !d.is_coordinator())
@@ -224,13 +203,13 @@ impl<C: DeviceIo> Availability<C> {
                 self.publish_device(dev.ieee_addr, true, true, true);
             }
         }
-        for g in self.io.groups() {
+        for g in self.cx.groups() {
             if self.group_enabled(&g) {
                 self.publish_group(&g, true);
             }
         }
         let worker = self.clone();
-        self.tasks
+        self.cx
             .spawn(async move { worker.ping_queue_worker().await });
         for dev in &devices {
             let s = self.device_settings(dev);
@@ -266,14 +245,15 @@ impl<C: DeviceIo> Availability<C> {
                 let delay = (s.timeout_ms + 1000.0 + jitter) * backoff;
                 st.timers.insert(
                     ieee,
-                    self.spawn_after(delay, async move { this.add_to_ping_queue(id) }),
+                    self.cx
+                        .after(delay, async move { this.add_to_ping_queue(id) }),
                 );
             }
         } else {
             let (this, id) = (self.clone(), ieee);
             st.timers.insert(
                 ieee,
-                self.spawn_after(s.timeout_ms + 1000.0, async move {
+                self.cx.after(s.timeout_ms + 1000.0, async move {
                     this.publish(id, false, true);
                 }),
             );
@@ -307,12 +287,12 @@ impl<C: DeviceIo> Availability<C> {
                 continue;
             };
             let s = self.device_settings(&dev);
-            let name = self.io.friendly_name(ieee);
+            let name = self.cx.friendly_name(ieee);
             let available = self.last_published(ieee).unwrap_or(false) || is_available(&dev, &s);
             let attempts = if available { 2 } else { 1 };
             let mut success = false;
             for i in 1..=attempts {
-                match self.io.execute(ieee, &ping_action(&dev)).await {
+                match self.cx.execute(ieee, &ping_action(&dev)).await {
                     Ok(()) => {
                         success = true;
                         tracing::debug!("Successfully pinged '{name}' (attempt {i}/{attempts})");
@@ -360,7 +340,7 @@ impl<C: DeviceIo> Availability<C> {
     ) {
         let Some(dev) = self.device(ieee) else { return };
         let s = self.device_settings(&dev);
-        let name = self.io.friendly_name(ieee);
+        let name = self.cx.friendly_name(ieee);
         if log_last_seen {
             let ago = (now_ms() - dev.last_seen.unwrap_or(0)) as f64;
             if s.active {
@@ -393,7 +373,7 @@ impl<C: DeviceIo> Availability<C> {
             1,
         );
         if !skip_groups {
-            for g in self.io.groups() {
+            for g in self.cx.groups() {
                 if g.members.iter().any(|m| m.device_ieee_addr == ieee) && self.group_enabled(&g) {
                     self.publish_group(&g, force);
                 }
@@ -439,7 +419,7 @@ impl<C: DeviceIo> Availability<C> {
 
     /// `onEntityRenamed` of a group.
     fn on_group_renamed(&self, id: u16, from: &str) {
-        let Some(g) = self.io.groups().into_iter().find(|g| g.id == id) else {
+        let Some(g) = self.cx.groups().into_iter().find(|g| g.id == id) else {
             return;
         };
         if self.group_enabled(&g) {
@@ -482,11 +462,13 @@ impl<C: DeviceIo> Availability<C> {
     /// `retrieveState`: debounced (2 s) read of state / brightness / color after a reconnect.
     fn retrieve_state(self: &Arc<Self>, ieee: Ieee) {
         let Some(dev) = self.device(ieee) else { return };
-        if self.io.definition_for(&dev).is_none() {
+        if self.cx.definition_for(&dev).is_none() {
             return;
         }
         let (this, id) = (self.clone(), ieee);
-        let task = self.spawn_after(2000.0, async move { this.read_state(id).await });
+        let task = self
+            .cx
+            .after(2000.0, async move { this.read_state(id).await });
         if let Some(old) = self.lock().retrieve.insert(ieee, task) {
             old.abort();
         }
@@ -495,13 +477,13 @@ impl<C: DeviceIo> Availability<C> {
     async fn read_state(&self, ieee: Ieee) {
         self.lock().retrieve.remove(&ieee);
         let Some(dev) = self.device(ieee) else { return };
-        let Some(def) = self.io.definition_for(&dev) else {
+        let Some(def) = self.cx.definition_for(&dev) else {
             return;
         };
-        let name = self.io.friendly_name(ieee);
+        let name = self.cx.friendly_name(ieee);
         tracing::debug!("Retrieving state of '{name}' after reconnect");
         for (keys, only_when_on) in RETRIEVE_ON_RECONNECT {
-            if only_when_on && self.io.state(ieee).get_str("state") != Some("ON") {
+            if only_when_on && self.cx.state(ieee).get_str("state") != Some("ON") {
                 continue;
             }
             // the first converter handling one of the keys, `convertGet` with the first key
@@ -512,11 +494,11 @@ impl<C: DeviceIo> Availability<C> {
             {
                 continue;
             }
-            let Ok(actions) = self.io.get_actions(ieee, keys[0]) else {
+            let Ok(actions) = self.cx.get_actions(ieee, keys[0]) else {
                 continue;
             };
             for a in &actions {
-                if let Err(e) = self.io.execute(ieee, a).await {
+                if let Err(e) = self.cx.execute(ieee, a).await {
                     tracing::error!("Failed to read state of '{name}' after reconnect ({e:#})");
                     break;
                 }

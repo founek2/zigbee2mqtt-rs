@@ -8,7 +8,7 @@ use tokio::sync::mpsc;
 use super::cluster_commands::parse_cluster_command;
 use super::ias::enroll_response;
 use super::request::ZclReply;
-use super::{ControllerEvent, OtaFrame, Zigbee};
+use super::{Changed, CoreEvent, OtaFrame, Zigbee};
 use crate::adapter::{AdapterEvent, COORDINATOR_ENDPOINT, HA_PROFILE};
 use crate::database::{Change, DeviceRecord, InterviewState};
 use crate::devices::MessageType;
@@ -77,7 +77,7 @@ impl Zigbee {
             AdapterEvent::NetworkDown => tracing::error!("Adapter reports network down"),
             AdapterEvent::Disconnected { reason } => {
                 tracing::error!("Adapter disconnected: {reason}");
-                self.emit(ControllerEvent::AdapterDisconnected { reason });
+                self.emit(CoreEvent::AdapterDisconnected { reason });
             }
         }
     }
@@ -171,7 +171,7 @@ impl Zigbee {
                 command: h.command,
                 payload: frame.payload.clone(),
             };
-            self.emit(ControllerEvent::OtaCommand { ieee, frame });
+            self.emit(CoreEvent::OtaCommand { ieee, frame });
         }
 
         let ias_enroll_request = is_ias_enroll_request(&h, cluster);
@@ -229,7 +229,7 @@ impl Zigbee {
         };
         self.process_message(ieee, msg);
         self.configure_when_seen(ieee);
-        self.emit(ControllerEvent::DeviceSeen { ieee });
+        self.emit(CoreEvent::DeviceSeen { ieee });
     }
 
     fn device_by_nwk(&self, nwk: u16) -> Option<Arc<DeviceRecord>> {
@@ -395,7 +395,7 @@ impl Zigbee {
         let name = host.friendly_name(ieee);
         if is_new {
             tracing::info!("Device '{name}' joined");
-            self.emit(ControllerEvent::DeviceJoined { ieee });
+            self.emit(CoreEvent::DeviceJoined { ieee });
         } else if announce {
             tracing::debug!("Device '{name}' announced itself");
         }
@@ -405,13 +405,13 @@ impl Zigbee {
             self.run_on_event(ieee, DeviceEvent::Announce);
         }
         if announce {
-            self.emit(ControllerEvent::DeviceAnnounced {
+            self.emit(CoreEvent::DeviceAnnounced {
                 ieee,
                 joined: is_new,
             });
         }
-        self.emit(ControllerEvent::DevicesChanged);
-        self.emit(ControllerEvent::DeviceSeen { ieee });
+        self.changed(Changed::Devices);
+        self.emit(CoreEvent::DeviceSeen { ieee });
         if needs_interview {
             let this = self.clone();
             self.tasks.spawn(async move { this.interview(ieee).await });
@@ -427,11 +427,11 @@ impl Zigbee {
         // the application forgets it, the core's part included
         host.device_left(ieee);
         tracing::info!("Device '{friendly_name}' left the network");
-        self.emit(ControllerEvent::DeviceLeft {
+        self.emit(CoreEvent::DeviceLeft {
             ieee,
             friendly_name,
         });
-        self.emit(ControllerEvent::DevicesChanged);
+        self.changed(Changed::Devices);
     }
 }
 

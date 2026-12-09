@@ -31,13 +31,12 @@ pub use image::{Image, parse_image, validate_firmware};
 pub use index::{Current, ImageMeta, Source, find_image};
 pub use request::OtaError;
 
-use super::DeviceIo;
-use crate::app::App;
-use crate::core::{ControllerEvent, Events, OtaFrame};
+use crate::app::ExtensionCx;
+use crate::app::{Event, Events};
+use crate::core::{CoreEvent, OtaFrame};
 use crate::database::DeviceRecord;
 use crate::devices::{Fields, OtaExtraMetas, Payload, PayloadExt};
 use crate::protocol::ota::{CLUSTER, cmd, status};
-use crate::tasks::Tasks;
 use crate::types::Ieee;
 use crate::util::now_ms;
 
@@ -69,8 +68,8 @@ enum UpdateState<'a> {
 /// request and waits for the answer, so a few are plenty.
 const FRAMES_QUEUED: usize = 16;
 
-pub struct Ota<C: DeviceIo = Arc<App>> {
-    io: C,
+pub struct Ota {
+    cx: ExtensionCx,
     data_dir: PathBuf,
     /// devices with a check / update in progress
     in_progress: Mutex<HashSet<Ieee>>,
@@ -79,17 +78,15 @@ pub struct Ota<C: DeviceIo = Arc<App>> {
     abort: Mutex<HashSet<Ieee>>,
     announce: Mutex<HashMap<Ieee, oneshot::Sender<()>>>,
     last_checked: Mutex<HashMap<Ieee, i64>>,
-    /// The service's tasks, cancelled at shutdown
-    tasks: Tasks,
 }
 
 /// Marks a device busy; released on drop.
-struct Busy<'a, C: DeviceIo> {
-    ota: &'a Ota<C>,
+struct Busy<'a> {
+    ota: &'a Ota,
     ieee: Ieee,
 }
 
-impl<C: DeviceIo> Drop for Busy<'_, C> {
+impl Drop for Busy<'_> {
     fn drop(&mut self) {
         self.ota.in_progress.lock().remove(&self.ieee);
         self.ota.waiters.lock().remove(&self.ieee);
@@ -130,11 +127,11 @@ pub(super) async fn next_frame(
         .map_err(|_| anyhow!("timeout"))?
 }
 
-impl<C: DeviceIo> Ota<C> {
+impl Ota {
     /// Creates the service and follows the controller `events`. After a restart nothing is
     /// updating any more: progress is dropped from the device states, `updating` -> `idle`.
-    pub fn spawn(io: C, data_dir: &Path, mut events: Events, tasks: Tasks) -> Arc<Self> {
-        io.edit_states(|state| {
+    pub fn spawn(cx: ExtensionCx, data_dir: &Path, mut events: Events) -> Arc<Self> {
+        cx.edit_states(|state| {
             if let Some(Json::Object(update)) = state.get_mut("update") {
                 update.remove("progress");
                 update.remove("remaining");
@@ -144,23 +141,24 @@ impl<C: DeviceIo> Ota<C> {
             }
         });
         let this = Arc::new(Self {
-            io,
+            cx,
             data_dir: data_dir.to_path_buf(),
             in_progress: Mutex::default(),
             waiters: Mutex::default(),
             abort: Mutex::default(),
             announce: Mutex::default(),
             last_checked: Mutex::default(),
-            tasks,
         });
         let service = this.clone();
-        this.tasks.spawn(async move {
+        this.cx.spawn(async move {
             while let Some(event) = events.recv().await {
                 match event {
-                    ControllerEvent::OtaCommand { ieee, frame } => {
+                    Event::Core(CoreEvent::OtaCommand { ieee, frame }) => {
                         service.on_device_command(ieee, frame);
                     }
-                    ControllerEvent::DeviceAnnounced { ieee, .. } => service.on_announce(ieee),
+                    Event::Core(CoreEvent::DeviceAnnounced { ieee, .. }) => {
+                        service.on_announce(ieee);
+                    }
                     _ => {}
                 }
             }
@@ -168,7 +166,7 @@ impl<C: DeviceIo> Ota<C> {
         this
     }
 
-    fn busy(&self, ieee: Ieee) -> Option<(Busy<'_, C>, mpsc::Receiver<OtaFrame>)> {
+    fn busy(&self, ieee: Ieee) -> Option<(Busy<'_>, mpsc::Receiver<OtaFrame>)> {
         if !self.in_progress.lock().insert(ieee) {
             return None;
         }
@@ -189,13 +187,13 @@ impl<C: DeviceIo> Ota<C> {
         tsn: Option<u8>,
         payload: Vec<u8>,
     ) -> Result<()> {
-        self.io
+        self.cx
             .send_zcl_response(dev.nwk_addr, endpoint, CLUSTER, command, tsn, payload)
             .await
     }
 
     fn device(&self, ieee: Ieee) -> Result<Arc<DeviceRecord>> {
-        self.io
+        self.cx
             .device(ieee)
             .ok_or_else(|| anyhow!("device {ieee} not found"))
     }
@@ -211,7 +209,7 @@ impl<C: DeviceIo> Ota<C> {
         }
         if frame.command == cmd::QUERY_NEXT_IMAGE_REQUEST {
             let (this, ieee) = (self.clone(), ieee);
-            self.tasks.spawn(async move {
+            self.cx.spawn(async move {
                 if let Err(e) = this.on_query(ieee, frame).await {
                     tracing::debug!("OTA query of {ieee}: {e:#}");
                 }
@@ -229,13 +227,13 @@ impl<C: DeviceIo> Ota<C> {
     /// A Query Next Image Request outside of a check / update (zigbee2mqtt `onZigbeeEvent`).
     async fn on_query(&self, ieee: Ieee, frame: OtaFrame) -> Result<()> {
         let dev = self.device(ieee)?;
-        let Some(def) = self.io.definition_for(&dev) else {
+        let Some(def) = self.cx.definition_for(&dev) else {
             return Ok(());
         };
         let Some((_busy, mut rx)) = self.busy(ieee) else {
             return Ok(());
         };
-        let name = self.io.friendly_name(ieee);
+        let name = self.cx.friendly_name(ieee);
         tracing::debug!("Device '{name}' requested OTA");
         // a custom source overrides the definition's `ota`
         if let Some(source) = dev
@@ -290,11 +288,11 @@ impl<C: DeviceIo> Ota<C> {
     /// `ota.update_check_interval` minutes ago. The settings are read now.
     fn automatic_check_due(&self, ieee: Ieee) -> bool {
         let device_disabled = self
-            .io
+            .cx
             .device_settings(ieee)
             .options
             .get_bool("disable_automatic_update_check");
-        let ota = &self.io.settings().ota;
+        let ota = &self.cx.settings().ota;
         if ota.disable_automatic_update_check || device_disabled.unwrap_or(false) {
             return false;
         }
@@ -369,7 +367,7 @@ impl<C: DeviceIo> Ota<C> {
             }
         );
         let override_index = self
-            .io
+            .cx
             .settings()
             .ota
             .zigbee_ota_override_index_location
@@ -409,7 +407,7 @@ impl<C: DeviceIo> Ota<C> {
         remaining: Option<f64>,
     ) {
         let previous = self
-            .io
+            .cx
             .state(ieee)
             .get("update")
             .cloned()
@@ -434,7 +432,7 @@ impl<C: DeviceIo> Ota<C> {
         // `#removeProgressAndRemainingFromState`: the cached state is merged deeply, so a
         // finished / checked / aborted update must drop the progress explicitly
         if progress.is_none() {
-            self.io.edit_state(ieee, |s| {
+            self.cx.edit_state(ieee, |s| {
                 if let Some(Json::Object(u)) = s.get_mut("update") {
                     u.remove("progress");
                     u.remove("remaining");
@@ -447,7 +445,7 @@ impl<C: DeviceIo> Ota<C> {
         if let Some(r) = remaining {
             update["remaining"] = json!(r.round() as i64);
         }
-        self.io
+        self.cx
             .publish_state(ieee, Payload::from_iter([("update".to_string(), update)]));
     }
 
@@ -460,7 +458,7 @@ impl<C: DeviceIo> Ota<C> {
     ) -> Result<Check> {
         let dev = self.device(ieee)?;
         let extra = self
-            .io
+            .cx
             .definition_for(&dev)
             .and_then(|d| d.ota.clone())
             .unwrap_or_default();
@@ -498,12 +496,8 @@ mod tests {
         // automatic checks are off by default here
         let yaml = "homeassistant: false\nota:\n  disable_automatic_update_check: false\n";
         let c = controller_with("ota-interval", yaml, &[]);
-        let ota = Ota::spawn(
-            c.clone(),
-            &std::env::temp_dir(),
-            c.subscribe("test"),
-            Tasks::new(),
-        );
+        let (cx, events) = crate::app::test_support::extension(&c, "test");
+        let ota = Ota::spawn(cx, &std::env::temp_dir(), events);
         let ieee = Ieee(0x0012_4b00_0000_0001);
         assert!(ota.automatic_check_due(ieee), "never checked");
         ota.last_checked.lock().insert(ieee, now_ms() - 5 * 60_000);

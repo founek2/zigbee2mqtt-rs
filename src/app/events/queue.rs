@@ -1,11 +1,11 @@
-//! A subscriber's queue of [`ControllerEvent`]s: bounded, and emitting never waits.
+//! A subscriber's queue of [`Event`]s: bounded, and emitting never waits.
 //!
 //! A subscriber that keeps up gets every event, in order. One that falls behind gets less,
 //! depending on the class of the event:
 //!
 //! | Class | Events | Queued |
 //! |---|---|---|
-//! | notification | `DevicesChanged`, `InfoChanged`, `GroupsChanged`, `ScenesChanged`, `DeviceSeen` | once: while an equal one is queued, a new one is dropped |
+//! | notification | `Event::Changed`, `DeviceSeen` | once: while an equal one is queued, a new one is dropped |
 //! | state | `StateChanged`, `GroupStateChanged` | every one until [`LAG`] events are queued; from then on an entity's newer state replaces its queued one |
 //! | discrete | everything else | every one; beyond [`CAPACITY`] queued events the oldest discrete one is dropped |
 //!
@@ -19,7 +19,8 @@ use std::sync::Arc;
 use parking_lot::Mutex;
 use tokio::sync::Notify;
 
-use super::ControllerEvent;
+use super::{AppEvent, Event};
+use crate::core::{Changed, CoreEvent};
 use crate::types::{EntityId, Ieee};
 
 /// Queued events from which a subscriber lags: an entity's newer state then replaces its queued
@@ -44,7 +45,7 @@ pub struct Events {
 
 impl Events {
     /// The next event; `None` once the hub is gone and the queue is empty. Cancel safe.
-    pub async fn recv(&mut self) -> Option<ControllerEvent> {
+    pub async fn recv(&mut self) -> Option<Event> {
         loop {
             match self.try_recv() {
                 Ok(event) => return Some(event),
@@ -55,7 +56,7 @@ impl Events {
         }
     }
 
-    pub fn try_recv(&mut self) -> Result<ControllerEvent, TryRecvError> {
+    pub fn try_recv(&mut self) -> Result<Event, TryRecvError> {
         let mut state = self.queue.state.lock();
         match state.pop(self.queue.name) {
             Some(event) => Ok(event),
@@ -92,7 +93,7 @@ impl Queue {
     }
 
     /// Queues a copy of `event`; `false` when the receiver is gone.
-    pub(super) fn push(&self, event: &ControllerEvent) -> bool {
+    pub(super) fn push(&self, event: &Event) -> bool {
         {
             let mut state = self.state.lock();
             if state.abandoned {
@@ -113,7 +114,7 @@ impl Queue {
 
 #[derive(Default)]
 struct State {
-    events: VecDeque<ControllerEvent>,
+    events: VecDeque<Event>,
     /// The hub is gone.
     closed: bool,
     /// The receiver is gone: the hub drops the queue.
@@ -130,7 +131,7 @@ struct Lag {
 }
 
 impl State {
-    fn push(&mut self, name: &str, event: &ControllerEvent) {
+    fn push(&mut self, name: &str, event: &Event) {
         let kind = Kind::of(event);
         match kind {
             Kind::Notice(_) if self.queued(&kind).is_some() => return,
@@ -177,7 +178,7 @@ impl State {
         None
     }
 
-    fn pop(&mut self, name: &str) -> Option<ControllerEvent> {
+    fn pop(&mut self, name: &str) -> Option<Event> {
         let event = self.events.pop_front();
         if self.events.is_empty() && self.lag.lagging {
             let Lag {
@@ -201,34 +202,31 @@ enum Kind {
 
 #[derive(Debug, PartialEq, Eq)]
 enum Notice {
-    Devices,
-    Info,
-    Groups,
-    Scenes(EntityId),
+    Changed(Changed),
     Seen(Ieee),
 }
 
 impl Kind {
-    fn of(event: &ControllerEvent) -> Self {
-        use ControllerEvent as E;
+    fn of(event: &Event) -> Self {
         match event {
-            E::DevicesChanged => Self::Notice(Notice::Devices),
-            E::InfoChanged => Self::Notice(Notice::Info),
-            E::GroupsChanged => Self::Notice(Notice::Groups),
-            E::ScenesChanged(id) => Self::Notice(Notice::Scenes(*id)),
-            E::DeviceSeen { ieee } => Self::Notice(Notice::Seen(*ieee)),
-            E::StateChanged { ieee, .. } => Self::State(EntityId::Device(*ieee)),
-            E::GroupStateChanged { id, .. } => Self::State(EntityId::Group(*id)),
-            E::DeviceJoined { .. }
-            | E::DeviceAnnounced { .. }
-            | E::DeviceLeft { .. }
-            | E::DeviceRemoved { .. }
-            | E::DeviceRenamed { .. }
-            | E::Interview { .. }
-            | E::OtaCommand { .. }
-            | E::GroupRemoved { .. }
-            | E::GroupRenamed { .. }
-            | E::AdapterDisconnected { .. } => Self::Discrete,
+            Event::Changed(changed) => Self::Notice(Notice::Changed(*changed)),
+            Event::Core(CoreEvent::DeviceSeen { ieee }) => Self::Notice(Notice::Seen(*ieee)),
+            Event::App(AppEvent::StateChanged { ieee, .. }) => Self::State(EntityId::Device(*ieee)),
+            Event::App(AppEvent::GroupStateChanged { id, .. }) => Self::State(EntityId::Group(*id)),
+            Event::Core(
+                CoreEvent::DeviceJoined { .. }
+                | CoreEvent::DeviceAnnounced { .. }
+                | CoreEvent::DeviceLeft { .. }
+                | CoreEvent::Interview { .. }
+                | CoreEvent::OtaCommand { .. }
+                | CoreEvent::AdapterDisconnected { .. },
+            )
+            | Event::App(
+                AppEvent::DeviceRemoved { .. }
+                | AppEvent::DeviceRenamed { .. }
+                | AppEvent::GroupRemoved { .. }
+                | AppEvent::GroupRenamed { .. },
+            ) => Self::Discrete,
         }
     }
 }
@@ -242,18 +240,18 @@ mod tests {
 
     const LAMP: Ieee = Ieee(0x0017_8801_0000_0001);
 
-    fn state(n: usize) -> ControllerEvent {
-        ControllerEvent::StateChanged {
+    fn state(n: usize) -> Event {
+        Event::App(AppEvent::StateChanged {
             ieee: LAMP,
             state: Payload::from_iter([("brightness".to_string(), json!(n))]),
-        }
+        })
     }
 
-    fn joined(n: u64) -> ControllerEvent {
-        ControllerEvent::DeviceJoined { ieee: Ieee(n) }
+    fn joined(n: u64) -> Event {
+        Event::Core(CoreEvent::DeviceJoined { ieee: Ieee(n) })
     }
 
-    fn drain(events: &mut Events) -> Vec<ControllerEvent> {
+    fn drain(events: &mut Events) -> Vec<Event> {
         std::iter::from_fn(|| events.try_recv().ok()).collect()
     }
 
@@ -307,7 +305,7 @@ mod tests {
         );
         let queued = drain(&mut events);
         assert_eq!(queued.len(), LAG);
-        let ControllerEvent::StateChanged { state, .. } = queued.last().unwrap() else {
+        let Event::App(AppEvent::StateChanged { state, .. }) = queued.last().unwrap() else {
             panic!("a state");
         };
         assert_eq!(state["brightness"], 9_999);
@@ -317,16 +315,16 @@ mod tests {
     fn notifications_collapse_but_never_across_a_discrete_event() {
         let (queue, mut events) = Queue::new("homeassistant");
         for _ in 0..3 {
-            queue.push(&ControllerEvent::DevicesChanged);
-            queue.push(&ControllerEvent::DeviceSeen { ieee: LAMP });
+            queue.push(&Event::Changed(Changed::Devices));
+            queue.push(&Event::Core(CoreEvent::DeviceSeen { ieee: LAMP }));
             queue.push(&state(1));
         }
-        queue.push(&ControllerEvent::DeviceSeen { ieee: Ieee(2) });
+        queue.push(&Event::Core(CoreEvent::DeviceSeen { ieee: Ieee(2) }));
         let kinds: Vec<Kind> = drain(&mut events).iter().map(Kind::of).collect();
         assert_eq!(
             kinds,
             [
-                Kind::Notice(Notice::Devices),
+                Kind::Notice(Notice::Changed(Changed::Devices)),
                 Kind::Notice(Notice::Seen(LAMP)),
                 Kind::State(EntityId::Device(LAMP)),
                 Kind::State(EntityId::Device(LAMP)),
@@ -336,12 +334,12 @@ mod tests {
         );
 
         // a device seen, gone and seen again is still there in the end
-        queue.push(&ControllerEvent::DeviceSeen { ieee: LAMP });
-        queue.push(&ControllerEvent::DeviceLeft {
+        queue.push(&Event::Core(CoreEvent::DeviceSeen { ieee: LAMP }));
+        queue.push(&Event::Core(CoreEvent::DeviceLeft {
             ieee: LAMP,
             friendly_name: "lamp".into(),
-        });
-        queue.push(&ControllerEvent::DeviceSeen { ieee: LAMP });
+        }));
+        queue.push(&Event::Core(CoreEvent::DeviceSeen { ieee: LAMP }));
         assert_eq!(drain(&mut events).len(), 3);
     }
 
@@ -359,7 +357,9 @@ mod tests {
         );
         let queued = drain(&mut events);
         assert_eq!(queued.len(), CAPACITY);
-        assert!(matches!(queued[0], ControllerEvent::DeviceJoined { ieee } if ieee == Ieee(10)));
+        assert!(
+            matches!(queued[0], Event::Core(CoreEvent::DeviceJoined { ieee }) if ieee == Ieee(10))
+        );
     }
 
     #[test]

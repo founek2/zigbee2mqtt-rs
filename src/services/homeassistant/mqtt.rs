@@ -7,17 +7,16 @@ use serde_json::{Map, Value as Json, json};
 use super::{Entity, HomeAssistant, hash};
 use crate::devices::Fields;
 use crate::js;
-use crate::services::DeviceIo;
 use crate::types::Ieee;
 
-impl<C: DeviceIo> HomeAssistant<C> {
+impl HomeAssistant {
     /// `onMQTTMessage`: retained discovery configs (at startup) and Home Assistant's status.
     pub(super) fn on_mqtt_message(self: &Arc<Self>, topic: &str, payload: &str) {
         let ha = &self.options.homeassistant;
         if topic == ha.status_topic {
             if payload.eq_ignore_ascii_case("online") {
                 let this = self.clone();
-                self.tasks.spawn(async move {
+                self.cx.spawn(async move {
                     tokio::time::sleep(this.options.timings.online_republish_delay).await;
                     this.bus.publish_qos(
                         "bridge/state",
@@ -26,13 +25,13 @@ impl<C: DeviceIo> HomeAssistant<C> {
                         1,
                     );
                     for ieee in this.device_ids() {
-                        if !this.io.state(ieee).is_empty() {
-                            this.io.publish_state(ieee, Map::new());
+                        if !this.cx.state(ieee).is_empty() {
+                            this.cx.publish_state(ieee, Map::new());
                         }
                     }
                     for id in this.group_ids() {
-                        if !this.io.group_state(id).is_empty() {
-                            this.io.publish_group_state(id, Map::new());
+                        if !this.cx.group_state(id).is_empty() {
+                            this.cx.publish_group_state(id, Map::new());
                         }
                     }
                 });
@@ -77,7 +76,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
         let entity = if ieee == Some(self.bridge.ieee) {
             Some(Entity::Bridge)
         } else {
-            ieee.and_then(|ieee| self.io.device(ieee))
+            ieee.and_then(|ieee| self.cx.device(ieee))
                 .filter(|d| !d.is_coordinator())
                 .map(|d| Entity::Device(d.ieee_addr))
                 .or_else(|| {
@@ -88,9 +87,9 @@ impl<C: DeviceIo> HomeAssistant<C> {
         let mut clear = match &entity {
             None => true,
             Some(Entity::Device(ieee)) => self
-                .io
+                .cx
                 .device(*ieee)
-                .is_none_or(|d| self.io.definition_for(&d).is_none()),
+                .is_none_or(|d| self.cx.definition_for(&d).is_none()),
             Some(Entity::Bridge | Entity::Group(_)) => false,
         };
         if let Some(entity) = &entity

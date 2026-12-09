@@ -7,7 +7,7 @@ use std::time::Duration;
 use anyhow::Result;
 use serde_json::json;
 
-use super::{ControllerEvent, CoreResult, Zigbee};
+use super::{Changed, CoreResult, Zigbee};
 use crate::database::Change;
 use crate::devices::Definition;
 use crate::types::{DeviceType, Ieee};
@@ -52,7 +52,7 @@ impl Zigbee {
                 });
                 drop(inner);
                 tracing::info!("Successfully configured '{name}'");
-                self.emit(ControllerEvent::DevicesChanged);
+                self.changed(Changed::Devices);
             }
             Err(e) => {
                 tracing::error!("Failed to configure '{name}', attempt {attempts} ({e:#})");

@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use serde_json::Value as Json;
 
 use crate::app::App;
-use crate::core::ControllerEvent;
+use crate::app::AppEvent;
 use crate::database::GroupMember;
 use crate::devices::Payload;
 use crate::types::{EntityId, Ieee, OnOff};
@@ -55,7 +55,7 @@ impl App {
     /// Merges `update` into the cached group state and publishes the full state.
     pub fn publish_group_state(&self, id: u16, update: Payload) {
         let state = self.cache_state(EntityId::Group(id), update);
-        self.emit(ControllerEvent::GroupStateChanged { id, state });
+        self.emit(AppEvent::GroupStateChanged { id, state });
     }
 
     /// zigbee2mqtt groups extension, device -> group: a member's change of a group property

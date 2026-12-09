@@ -7,6 +7,8 @@
 //! the core asks the application ([`crate::core::Host`]) only without holding its lock.
 
 mod backup;
+pub mod events;
+mod extension;
 mod groups;
 mod host;
 mod join_policy;
@@ -24,12 +26,15 @@ use std::sync::{Arc, Weak};
 use parking_lot::{Mutex, MutexGuard};
 use tokio::sync::{Notify, watch};
 
+pub(crate) use events::EventHub;
+pub use events::{AppEvent, Event, Events};
+pub use extension::{ExtensionCx, Extensions};
 pub use groups::GroupInfo;
 pub use management::{EntityOptions, RemoveDevice};
 
 use crate::adapter::{Adapter, NetworkInfo};
 use crate::config::{Config, DeviceSettings, Settings};
-use crate::core::{ControllerEvent, ConverterContext, EventHub, Events, Host, Zigbee};
+use crate::core::{ConverterContext, Host, Zigbee};
 use crate::database::{Database, DeviceRecord};
 use crate::devices::{Payload, Registry};
 use crate::tasks::Tasks;
@@ -106,7 +111,7 @@ impl App {
             zigbee.registry().shared_store(),
         );
         let app = Arc::new(Self {
-            events: zigbee.events().clone(),
+            events: Arc::default(),
             zigbee,
             inner: Mutex::new(Inner { config, states }),
             settings,
@@ -129,7 +134,7 @@ impl App {
         self.inner.lock()
     }
 
-    fn emit(&self, event: ControllerEvent) {
+    fn emit(&self, event: impl Into<Event>) {
         self.events.emit(event);
     }
 
@@ -214,7 +219,7 @@ impl App {
     /// [`Self::publish_state`] without updating the device's groups (the update comes from one).
     fn publish_member_state(&self, ieee: Ieee, update: Payload) {
         let state = self.cache_state(ieee, update);
-        self.emit(ControllerEvent::StateChanged { ieee, state });
+        self.emit(AppEvent::StateChanged { ieee, state });
     }
 
     /// zigbee2mqtt `publishEntityState`: `update` is merged into the cached state of `key` (a

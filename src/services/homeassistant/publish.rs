@@ -9,14 +9,13 @@ use super::discovery::{self, Config};
 use super::{Entity, HomeAssistant, hash};
 use crate::config::LastSeen;
 use crate::database::{SceneInfo, scene_list};
-use crate::services::DeviceIo;
 use crate::types::Ieee;
 
 use super::mqtt::parse_discovery_topic;
 use crate::devices::{Fields, PayloadExt};
 use crate::js;
 
-impl<C: DeviceIo> HomeAssistant<C> {
+impl HomeAssistant {
     pub(super) fn on_renamed(self: &Arc<Self>, entity: &Entity, homeassistant_rename: bool) {
         tracing::debug!(
             "Refreshing Home Assistant discovery topic for '{}'",
@@ -38,7 +37,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
             self.clear(topic);
         }
         let (this, entity) = (self.clone(), *entity);
-        self.tasks.spawn(async move {
+        self.cx.spawn(async move {
             tokio::time::sleep(this.options.timings.clear_wait).await;
             if let Some(d) = this.lock().get_mut(&entity) {
                 d.renaming = false;
@@ -72,13 +71,13 @@ impl<C: DeviceIo> HomeAssistant<C> {
         let mut by_key: Vec<(String, Vec<Json>)> = vec![];
         let mut all_exposes: Vec<Json> = vec![];
         for member in &group.members {
-            let Some(dev) = self.io.device(member.device_ieee_addr) else {
+            let Some(dev) = self.cx.device(member.device_ieee_addr) else {
                 continue;
             };
-            let Some(def) = self.io.definition_for(&dev) else {
+            let Some(def) = self.cx.definition_for(&dev) else {
                 continue;
             };
-            let settings = self.io.device_settings(dev.ieee_addr);
+            let settings = self.cx.device_settings(dev.ieee_addr);
             let exposes: Vec<Json> = def
                 .exposes_with_linkquality(Some(&dev), &settings.options)
                 .iter()
@@ -106,7 +105,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
         match entity {
             Entity::Bridge => vec![],
             Entity::Device(ieee) => self
-                .io
+                .cx
                 .device(*ieee)
                 .map(|dev| {
                     dev.endpoints
@@ -115,18 +114,18 @@ impl<C: DeviceIo> HomeAssistant<C> {
                         .collect()
                 })
                 .unwrap_or_default(),
-            Entity::Group(id) => self.io.group_scenes(*id),
+            Entity::Group(id) => self.cx.group_scenes(*id),
         }
     }
 
     /// `entity.endpoint(name)` of a device: endpoint number, name from the definition, or the
     /// default endpoint.
     fn endpoint_id(&self, ieee: Ieee, name: Option<&str>) -> Option<u8> {
-        let dev = self.io.device(ieee)?;
+        let dev = self.cx.device(ieee)?;
         if let Some(n) = name.and_then(|n| n.parse::<u8>().ok()) {
             return dev.ep_list.contains(&n).then_some(n);
         }
-        let def = self.io.definition_for(&dev);
+        let def = self.cx.definition_for(&dev);
         let key = name.unwrap_or("default");
         if let Some(id) = def.and_then(|d| d.endpoints.id_of(Some(&dev), key)) {
             return dev.ep_list.contains(&id).then_some(id);
@@ -145,10 +144,10 @@ impl<C: DeviceIo> HomeAssistant<C> {
                 discovery::bridge_configs(&format!("{}/bridge", self.options.base_topic))
             }
             Entity::Device(ieee) => {
-                let Some(dev) = self.io.device(*ieee) else {
+                let Some(dev) = self.cx.device(*ieee) else {
                     return vec![];
                 };
-                let Some(def) = self.io.definition_for(&dev) else {
+                let Some(def) = self.cx.definition_for(&dev) else {
                     return vec![];
                 };
                 let exposes: Vec<Json> = def
@@ -207,10 +206,10 @@ impl<C: DeviceIo> HomeAssistant<C> {
     pub(super) fn discover(&self, entity: &Entity, publish: bool) {
         let options = self.entity_options(entity);
         if let Entity::Device(ieee) = *entity {
-            let Some(dev) = self.io.device(ieee) else {
+            let Some(dev) = self.cx.device(ieee) else {
                 return;
             };
-            if self.io.definition_for(&dev).is_none() || !dev.interview_completed {
+            if self.cx.definition_for(&dev).is_none() || !dev.interview_completed {
                 return;
             }
             if options.get("homeassistant").is_some_and(|h| !js::truthy(h)) {

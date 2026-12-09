@@ -320,8 +320,9 @@ mod tests {
         use std::sync::Arc;
 
         use crate::app::test_support::{controller_in, test_dir};
+        use crate::app::{AppEvent, Event};
         use crate::bus::Bus;
-        use crate::core::ControllerEvent;
+        use crate::core::CoreEvent;
         use crate::services::ota::Ota;
         use crate::tasks::Tasks;
         use crate::transport::websocket::{frame, tests::reference_frame};
@@ -347,7 +348,8 @@ mod tests {
         let yaml = "homeassistant: false\ndevices:\n  '0xc4d8c8fffe121215':\n    friendly_name: Kuchyň \"kouř\"\ngroups:\n  '5':\n    friendly_name: room\n";
         let dir = test_dir("frames");
         let app = controller_in(&dir, yaml, &records);
-        let ota = Ota::spawn(app.clone(), &dir, app.subscribe("test"), Tasks::new());
+        let (cx, events) = crate::app::test_support::extension(&app, "test");
+        let ota = Ota::spawn(cx, &dir, events);
         let bus = Arc::new(Bus::new());
         let bridge = Bridge::new(
             app,
@@ -365,11 +367,11 @@ mod tests {
             state(json!({"smoke": false, "battery": 100, "temperature": 21.37, "humidity": 48.1})),
         );
         bridge.publish_group_state(5, state(json!({"state": "ON", "brightness": 254})));
-        bridge.on_event(ControllerEvent::DeviceJoined { ieee: smoke });
-        bridge.on_event(ControllerEvent::DeviceRemoved {
+        bridge.on_event(Event::Core(CoreEvent::DeviceJoined { ieee: smoke }));
+        bridge.on_event(Event::App(AppEvent::DeviceRemoved {
             ieee: smoke,
             friendly_name: "Kuchyň \"kouř\"".into(),
-        });
+        }));
         bridge.bus.log("info", "z2m: \"quoted\" \\ line\nbreak");
         bridge.flush().await;
 

@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use super::App;
 use crate::config::{DeviceSettings, LastSeen};
-use crate::core::{ConverterContext, DeviceOptions, Host};
+use crate::core::{Changed, ConverterContext, CoreEvent, DeviceOptions, Host};
 use crate::devices::Payload;
 use crate::types::{EntityId, Ieee};
 use crate::util::now_ms;
@@ -20,6 +20,14 @@ impl DeviceOptions for DeviceSettings {
 }
 
 impl Host for App {
+    fn emit(&self, event: CoreEvent) {
+        self.events.emit(event);
+    }
+
+    fn changed(&self, changed: Changed) {
+        self.events.emit(changed);
+    }
+
     fn friendly_name(&self, ieee: Ieee) -> String {
         App::friendly_name(self, ieee)
     }

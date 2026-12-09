@@ -4,7 +4,8 @@ use anyhow::Context;
 use serde_json::{Map, Value as Json};
 
 use super::App;
-use crate::core::{ControllerEvent, CoreResult};
+use crate::app::AppEvent;
+use crate::core::{Changed, CoreResult};
 use crate::types::Ieee;
 
 /// How [`App::remove_device`] removes a device.
@@ -39,13 +40,13 @@ impl App {
         if !how.keep_config {
             self.lock().config.remove_device(ieee)?;
         }
-        self.emit(ControllerEvent::DeviceRemoved {
+        self.emit(AppEvent::DeviceRemoved {
             ieee,
             friendly_name,
         });
-        self.emit(ControllerEvent::DevicesChanged);
+        self.emit(Changed::Devices);
         // the settings in `bridge/info` (`devices`, `blocklist`) changed
-        self.emit(ControllerEvent::InfoChanged);
+        self.emit(Changed::Info);
         Ok(())
     }
 
@@ -62,12 +63,12 @@ impl App {
             inner.config.rename_device(ieee, to)?;
             from
         };
-        self.emit(ControllerEvent::DeviceRenamed {
+        self.emit(AppEvent::DeviceRenamed {
             ieee,
             from: from.clone(),
             homeassistant_rename,
         });
-        self.emit(ControllerEvent::DevicesChanged);
+        self.emit(Changed::Devices);
         // republish the state under the new name
         self.publish_state(ieee, Map::new());
         Ok(from)
@@ -85,9 +86,9 @@ impl App {
             inner.config.add_ref_files(files);
             inner.config.apply_options(options)?
         };
-        self.emit(ControllerEvent::InfoChanged);
+        self.emit(Changed::Info);
         if changed.paths.iter().any(|c| c.starts_with("devices")) {
-            self.emit(ControllerEvent::DevicesChanged);
+            self.emit(Changed::Devices);
         }
         Ok(changed.restart)
     }
@@ -106,8 +107,8 @@ impl App {
             let to = Json::Object(inner.config.device(ieee).options.clone());
             EntityOptions { from, to, restart }
         };
-        self.emit(ControllerEvent::InfoChanged);
-        self.emit(ControllerEvent::DevicesChanged);
+        self.emit(Changed::Info);
+        self.emit(Changed::Devices);
         let z = &self.zigbee;
         if let Some(def) = z.device(ieee).and_then(|d| z.definition_for(&d)) {
             z.start_polls(ieee, &def);

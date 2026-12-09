@@ -3,6 +3,8 @@ use std::path::{Path, PathBuf};
 use serde_json::{Map, Value as Json, json};
 
 use super::*;
+use crate::app::App;
+use crate::app::test_support::extension;
 use crate::bus::Published;
 use crate::config::Config;
 use crate::database::Database;
@@ -90,15 +92,8 @@ impl Setup {
             timings: TIMINGS,
             ..Options::from_settings(v.config.settings(), "2.14.3")
         });
-        HomeAssistant::spawn(
-            self.app.clone(),
-            self.bus.clone(),
-            options,
-            &network(),
-            self.app.subscribe("test"),
-            Tasks::new(),
-        )
-        .expect("enabled")
+        let (cx, events) = extension(&self.app, "test");
+        HomeAssistant::spawn(cx, self.bus.clone(), options, &network(), events).expect("enabled")
     }
 
     /// Everything published so far: (topic, payload, retain, external).
@@ -365,7 +360,7 @@ async fn legacy_action_sensor_resets_the_action() {
     tokio::time::sleep(Duration::from_millis(50)).await;
     let mut actions = vec![];
     while let Ok(e) = events.try_recv() {
-        if let ControllerEvent::StateChanged { state, .. } = e {
+        if let Event::App(AppEvent::StateChanged { state, .. }) = e {
             actions.push(state.get("action").cloned());
         }
     }
@@ -436,7 +431,7 @@ async fn home_assistant_coming_online_republishes_states() {
     assert_eq!((bridge_state.retain, bridge_state.qos), (true, 1));
     let mut republished = false;
     while let Ok(e) = events.try_recv() {
-        if let ControllerEvent::StateChanged { ieee, state } = e {
+        if let Event::App(AppEvent::StateChanged { ieee, state }) = e {
             republished |= ieee.to_string() == PLUG && state["state"] == "ON";
         }
     }
@@ -665,12 +660,8 @@ async fn group_availability_follows_members() {
         .update_device(ieee(PLUG), crate::database::Change::Volatile, |d| {
             d.last_seen = Some(crate::util::now_ms());
         });
-    let availability = Availability::spawn(
-        s.app.clone(),
-        s.bus.clone(),
-        s.app.subscribe("test"),
-        Tasks::new(),
-    );
+    let (cx, events) = extension(&s.app, "test");
+    let availability = Availability::spawn(cx, s.bus.clone(), events);
     availability.start();
     let published: Vec<(String, String)> = s
         .drain()

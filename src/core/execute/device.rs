@@ -3,7 +3,7 @@
 use anyhow::{Result, anyhow};
 use serde_json::Value as Json;
 
-use crate::core::{ControllerEvent, Zigbee};
+use crate::core::{Changed, Zigbee};
 use crate::database::Change;
 use crate::devices::Definition;
 use crate::devices::{ClusterSide, DeviceField};
@@ -51,7 +51,7 @@ impl Zigbee {
         .ok_or_else(|| anyhow!("device {ieee} not found"))?;
         // bridge/devices shows the software build ID
         if *field == DeviceField::SwBuildId {
-            self.emit(ControllerEvent::DevicesChanged);
+            self.changed(Changed::Devices);
         }
         Ok(())
     }

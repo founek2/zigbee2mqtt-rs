@@ -3,7 +3,7 @@
 //! sent to, or on every member endpoint of a group.
 
 use crate::core::execute::Target;
-use crate::core::{ControllerEvent, Zigbee};
+use crate::core::{Changed, Zigbee};
 use crate::database::{Change, EndpointRecord, SceneInfo, SceneRecord, scene_list};
 use crate::devices::{Payload, SceneChange, SceneState};
 use crate::types::EntityId;
@@ -49,7 +49,7 @@ impl Zigbee {
                 }
             });
         }
-        self.emit(ControllerEvent::ScenesChanged(owner));
+        self.changed(Changed::Scenes(owner));
     }
 
     /// The scenes of a group stored with its member endpoints (zigbee2mqtt `getScenes(group)`).

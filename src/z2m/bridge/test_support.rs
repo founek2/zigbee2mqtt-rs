@@ -16,7 +16,8 @@ pub(in crate::z2m) fn test_bridge(
 ) -> (Arc<Bridge>, Arc<Bus>, std::path::PathBuf) {
     let dir = test_dir(name);
     let app = controller_in(&dir, yaml, &[]);
-    let ota = Ota::spawn(app.clone(), &dir, app.subscribe("ota"), Tasks::new());
+    let (cx, events) = crate::app::test_support::extension(&app, "ota");
+    let ota = Ota::spawn(cx, &dir, events);
     let bus = Arc::new(Bus::new());
     let schema = serde_json::json!({});
     let bridge = Bridge::new(app, bus.clone(), ota, schema, Tasks::new());

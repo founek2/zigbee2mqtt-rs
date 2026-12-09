@@ -6,7 +6,7 @@ use std::sync::Arc;
 use serde_json::json;
 
 use crate::app::{App, test_support};
-use crate::core::ControllerEvent;
+use crate::app::{AppEvent, Event};
 use crate::devices::{MessageType, Payload, ZclMessage};
 use crate::types::Ieee;
 
@@ -60,7 +60,7 @@ async fn message_without_converted_payload_still_records_linkquality() {
     c.zigbee().process_message(IEEE, heartbeat(216));
     assert_eq!(c.state(IEEE)["linkquality"], 216);
     let published = std::iter::from_fn(|| events.try_recv().ok()).find_map(|e| match e {
-        ControllerEvent::StateChanged { ieee, state } if ieee == IEEE => Some(state),
+        Event::App(AppEvent::StateChanged { ieee, state }) if ieee == IEEE => Some(state),
         _ => None,
     });
     assert_eq!(published.unwrap()["linkquality"], 216);
@@ -86,7 +86,7 @@ async fn write_command_is_a_write_message() {
     c.zigbee()
         .handle_zcl(from, 0x0000, &[0x10, 0x01, 0x02, 0x05, 0x40, 0x20, 0x03]);
     let published = std::iter::from_fn(|| events.try_recv().ok()).find_map(|e| match e {
-        ControllerEvent::StateChanged { ieee, state } if ieee == REMOTE => Some(state),
+        Event::App(AppEvent::StateChanged { ieee, state }) if ieee == REMOTE => Some(state),
         _ => None,
     });
     assert_eq!(published.unwrap()["action"], "scene_3");
@@ -117,10 +117,10 @@ fn no_default_response_to_a_broadcast() {
     ));
 }
 
-fn published(events: &mut crate::core::Events) -> Vec<Payload> {
+fn published(events: &mut crate::app::Events) -> Vec<Payload> {
     std::iter::from_fn(|| events.try_recv().ok())
         .filter_map(|e| match e {
-            ControllerEvent::StateChanged { ieee, state } if ieee == IEEE => Some(state),
+            Event::App(AppEvent::StateChanged { ieee, state }) if ieee == IEEE => Some(state),
             _ => None,
         })
         .collect()

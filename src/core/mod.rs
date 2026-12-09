@@ -4,7 +4,7 @@
 //!
 //! [`Zigbee`] owns its state (database, interview / configure progress, permit join) behind a
 //! private mutex. Other layers read through [`Zigbee::read`] (a read-only [`View`]) and change
-//! things only through intent-level methods, which emit [`ControllerEvent`]s. What it needs
+//! things only through intent-level methods, which emit [`CoreEvent`]s. What it needs
 //! from the application above (names, options, state) comes through the [`Host`] trait; it
 //! imports nothing from `app` or `config`.
 
@@ -39,8 +39,7 @@ use tokio::sync::Notify;
 
 pub use configure::ConfigureTrigger;
 pub use error::{CoreError, CoreResult, KeyError};
-pub(crate) use events::EventHub;
-pub use events::{ControllerEvent, Events, InterviewStatus, OtaFrame};
+pub use events::{Changed, CoreEvent, InterviewStatus, OtaFrame};
 pub use execute::{GroupMember as TargetMember, Target};
 pub use host::{ConverterContext, DeviceOptions, Host};
 pub use network_scan::Scan;
@@ -78,7 +77,6 @@ pub struct Zigbee {
     inner: Mutex<Inner>,
     requests: Requests,
     /// Shared with the application: subscribers get both in one stream.
-    events: Arc<EventHub>,
     /// Pending [`crate::devices::Action::Timer`]s and polls.
     timers: Timers,
     /// The application, see [`Host`].
@@ -122,7 +120,6 @@ impl Zigbee {
                 session: Session::default(),
             }),
             requests: Requests::default(),
-            events: Arc::default(),
             timers: Timers::default(),
             host: OnceLock::new(),
             tasks,
@@ -155,13 +152,14 @@ impl Zigbee {
             .ok_or_else(|| anyhow!("no coordinator adapter connected"))
     }
 
-    fn emit(&self, event: ControllerEvent) {
-        self.events.emit(event);
+    /// Reports `event` to the host, which only queues it: this may be called under the lock.
+    fn emit(&self, event: CoreEvent) {
+        self.host().emit(event);
     }
 
-    /// The event hub the application emits into too.
-    pub(crate) fn events(&self) -> &Arc<EventHub> {
-        &self.events
+    /// Reports a snapshot to read again, like [`Self::emit`].
+    fn changed(&self, changed: Changed) {
+        self.host().changed(changed);
     }
 
     // --- persistence of database.db (scheduled by the application) -------------------------
@@ -271,7 +269,7 @@ impl Zigbee {
     /// Announces changed device records (bindings, reportings, ...): `bridge/devices` is
     /// published again.
     pub fn notify_devices_changed(&self) {
-        self.emit(ControllerEvent::DevicesChanged);
+        self.changed(Changed::Devices);
     }
 
     /// Adds a database group (no-op when it exists).
@@ -300,7 +298,7 @@ impl Zigbee {
         self.timers.clear(EntityId::Device(ieee));
         self.registry.forget_generated(ieee);
         if in_groups {
-            self.emit(ControllerEvent::GroupsChanged);
+            self.changed(Changed::Groups);
         }
     }
 }

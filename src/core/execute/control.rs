@@ -276,7 +276,7 @@ mod tests {
         use std::time::Duration;
 
         use crate::app::{App, test_support};
-        use crate::core::ControllerEvent;
+        use crate::app::{AppEvent, Event};
         use crate::devices::{Action, BrightnessMove};
         use crate::types::Ieee;
 
@@ -298,7 +298,7 @@ mod tests {
             let mut last_delta = move || {
                 let mut delta = None;
                 while let Ok(e) = events.try_recv() {
-                    if let ControllerEvent::StateChanged { state, .. } = e {
+                    if let Event::App(AppEvent::StateChanged { state, .. }) = e {
                         delta = state.get("action_brightness_delta").cloned();
                     }
                 }

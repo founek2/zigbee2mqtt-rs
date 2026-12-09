@@ -11,10 +11,11 @@ use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 
 use crate::adapter::{self, Adapter, NetworkInfo, StartResult};
-use crate::app::App;
+use crate::app::{App, Extensions};
+use crate::app::{Event, Events};
 use crate::bus::Bus;
 use crate::config::{Config, FrontendSettings, SerialSettings};
-use crate::core::{ControllerEvent, Events, Zigbee};
+use crate::core::{CoreEvent, Zigbee};
 use crate::database::Database;
 use crate::devices::{self, Registry};
 use crate::services::availability::Availability;
@@ -115,10 +116,10 @@ pub async fn run(options: Options) -> Result<()> {
     }
 }
 
-/// Waits for [`ControllerEvent::AdapterDisconnected`].
+/// Waits for [`Event::Core(CoreEvent::AdapterDisconnected)`].
 async fn adapter_disconnected(events: &mut Events) -> String {
     while let Some(event) = events.recv().await {
-        if let ControllerEvent::AdapterDisconnected { reason } = event {
+        if let Event::Core(CoreEvent::AdapterDisconnected { reason }) = event {
             return reason;
         }
     }
@@ -152,6 +153,7 @@ struct Built {
     bridge: Arc<Bridge>,
     bridge_events: Events,
     availability: Arc<Availability>,
+    extensions: Extensions,
     homeassistant: Option<Arc<HomeAssistant>>,
     adapter_events: Option<mpsc::Receiver<adapter::AdapterEvent>>,
     mqtt: Option<mqtt::Mqtt>,
@@ -164,7 +166,7 @@ struct Built {
 struct Components {
     /// The core and the application (event loop, timers, persistence, backups)
     core: Tasks,
-    /// Availability, OTA, Home Assistant
+    /// The extensions (availability, OTA, Home Assistant), see [`Extensions`]
     services: Tasks,
     /// The bridge's publisher and `bridge/health` (its requests are a child of these)
     bridge: Tasks,
@@ -189,6 +191,7 @@ impl Components {
 struct Running {
     app: Arc<App>,
     bridge: Arc<Bridge>,
+    extensions: Extensions,
     tasks: Components,
     _homeassistant: Option<Arc<HomeAssistant>>,
 }
@@ -238,18 +241,11 @@ impl Built {
         log_level.follow(app.settings());
 
         // subscribe before anything can emit events
-        let ota = Ota::spawn(
-            app.clone(),
-            &options.data,
-            app.subscribe("ota"),
-            tasks.services.clone(),
-        );
-        let availability = Availability::spawn(
-            app.clone(),
-            bus.clone(),
-            app.subscribe("availability"),
-            tasks.services.clone(),
-        );
+        let extensions = Extensions::new(app.clone(), tasks.services.clone());
+        let (cx, events) = extensions.start("ota");
+        let ota = Ota::spawn(cx, &options.data, events);
+        let (cx, events) = extensions.start("availability");
+        let availability = Availability::spawn(cx, bus.clone(), events);
         let homeassistant = match homeassistant {
             Some(_) if !settings.mqtt.enabled => {
                 tracing::warn!(
@@ -257,14 +253,10 @@ impl Built {
                 );
                 None
             }
-            Some(options) => HomeAssistant::spawn(
-                app.clone(),
-                bus.clone(),
-                options,
-                app.zigbee().network(),
-                app.subscribe("homeassistant"),
-                tasks.services.clone(),
-            ),
+            Some(options) => {
+                let (cx, events) = extensions.start("homeassistant");
+                HomeAssistant::spawn(cx, bus.clone(), options, app.zigbee().network(), events)
+            }
             None => None,
         };
         let mut frontend = settings.frontend.clone();
@@ -277,6 +269,7 @@ impl Built {
             bridge,
             bridge_events,
             availability,
+            extensions,
             homeassistant,
             adapter_events: network.events,
             mqtt,
@@ -294,6 +287,7 @@ impl Built {
             bridge,
             bridge_events,
             availability,
+            extensions,
             homeassistant,
             adapter_events,
             mqtt,
@@ -349,6 +343,7 @@ impl Built {
         Running {
             app,
             bridge,
+            extensions,
             tasks,
             _homeassistant: homeassistant,
         }
@@ -362,15 +357,17 @@ impl Running {
     async fn stop(self, adapter_alive: bool) {
         tracing::info!("Stopping zigbee2mqtt-rs");
         let Self {
-            app, bridge, tasks, ..
+            app,
+            bridge,
+            extensions,
+            tasks,
+            ..
         } = self;
         bridge.stop_requests(Duration::from_secs(5)).await;
         (tasks.frontend)
             .stop("frontend tasks", Duration::from_secs(1))
             .await;
-        (tasks.services)
-            .stop("service tasks", Duration::from_secs(1))
-            .await;
+        extensions.stop(Duration::from_secs(1)).await;
         app.persist_all().await;
         bridge.stop().await;
         (tasks.mqtt)

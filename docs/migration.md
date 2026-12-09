@@ -731,6 +731,29 @@ the WebSocket doesn't parse payloads.
 
 ### Step 7: extensions
 
+**Status: 7.1 done** (branch `feature/modularity`); 7.2, 7.4, 7.5 to do. Decided: Home
+Assistant and availability keep `restart_required` like zigbee2mqtt 2.14.3, whose schema marks
+`homeassistant.*` and `availability.*` `requiresRestart` (no live toggle; the "done when" below
+drops it); OTA becomes a task owning its sessions, which bridge requests reach through a handle
+(commands over a channel). How it differs from the sub-steps below:
+
+* **7.1:**
+  * The `ControllerEvent` split deferred from step 6 is done here. `core::CoreEvent` (seen,
+    joined, announced, left, interview, genOta command, adapter lost) and `core::Changed` (the
+    devices / info / groups / scenes notices, emitted by both layers) are reported through
+    `Host::emit` / `Host::changed`, the only host methods the core calls under its lock (they
+    only queue). `app::AppEvent` holds state and renames / removals on request. Subscribers get
+    one `app::Event { Changed, Core, App }` from the application's `EventHub`, so core and
+    application events keep the order they were emitted in (a request's snapshots before its
+    response). The hub and its queues moved to `app/events/`.
+  * `app::Extensions` starts each extension with an `ExtensionCx` and its events, and stops
+    them at shutdown (a child `Tasks` each, cancelled together, waited for one by one).
+    `ExtensionCx` has what `DeviceIo` had (its only implementation was `Arc<App>`, so the
+    trait and the services' type parameter are gone), plus `spawn` and `after` (`setTimeout`).
+    The services still keep `Arc<Self>` and a mutex until their own sub-step.
+* **7.3** needs nothing more: step 5 put group sync in `app/groups/sync.rs`, and polls run on
+  the core's timers (`Zigbee::start_polls`), which herdsman-converters' `onEvent` maps to.
+
 **Problem:** each service repeats `Arc<Self>` + mutexes + a spawned loop, and reaches the
 controller through `DeviceIo`. Two of them emit zigbee2mqtt topics from outside `z2m/`.
 
@@ -763,8 +786,7 @@ controller through `DeviceIo`. Two of them emit zigbee2mqtt topics from outside 
 layout.
 
 **Done when:** `services/` is gone; no extension holds `Arc<Controller>` or a mutex for its own
-state; `{homeassistant: ...}` in `bridge/request/options` starts or stops discovery without a
-restart.
+state.
 
 ### Step 8: typed API
 

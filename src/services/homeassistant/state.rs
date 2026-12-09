@@ -3,17 +3,16 @@
 use serde_json::{Map, Value as Json, json};
 
 use super::{Entity, HomeAssistant};
-use crate::services::DeviceIo;
 use crate::types::Ieee;
 
 use super::mqtt::parse_discovery_topic;
 use crate::devices::PayloadExt;
 use crate::js;
 
-impl<C: DeviceIo> HomeAssistant<C> {
+impl HomeAssistant {
     /// `onPublishEntityState`
     pub(super) fn on_publish_entity_state(&self, ieee: Ieee, message: &Map<String, Json>) {
-        let name = self.io.friendly_name(ieee);
+        let name = self.cx.friendly_name(ieee);
         // endpoint lights / covers: republish `<attr>_<endpoint>` as `<attr>` on `<name>/<endpoint>`
         let endpoints: Vec<String> = self
             .lock()
@@ -56,13 +55,13 @@ impl<C: DeviceIo> HomeAssistant<C> {
         };
         // an empty action afterwards lets Home Assistant automations use the legacy sensor
         if self.options.homeassistant.legacy_action_sensor {
-            self.io
+            self.cx
                 .publish_state(ieee, Map::from_iter([("action".into(), json!(""))]));
         }
         let has_definition = self
-            .io
+            .cx
             .device(ieee)
-            .is_some_and(|d| self.io.definition_for(&d).is_some());
+            .is_some_and(|d| self.cx.definition_for(&d).is_some());
         if has_definition {
             let value = js::string(action);
             self.publish_device_trigger(ieee, "action", &value, false);

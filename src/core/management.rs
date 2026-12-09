@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use anyhow::{Context, Result};
 
-use super::{ControllerEvent, CoreResult, Zigbee};
+use super::{Changed, CoreResult, Zigbee};
 use crate::adapter::JoinScope;
 use crate::protocol::{install_code, zdo};
 use crate::types::Ieee;
@@ -64,7 +64,7 @@ impl Zigbee {
         }
         let end = (secs > 0).then(|| now_ms() + i64::from(secs) * 1000);
         self.lock().session.permit_join_until(end);
-        self.emit(ControllerEvent::InfoChanged);
+        self.changed(Changed::Info);
         if secs > 0 {
             let this = self.clone();
             self.tasks.spawn(async move {
@@ -74,7 +74,7 @@ impl Zigbee {
                     if let Ok(a) = this.require_adapter() {
                         let _ = a.permit_join(0, JoinScope::Network).await;
                     }
-                    this.emit(ControllerEvent::InfoChanged);
+                    this.changed(Changed::Info);
                 }
             });
         }

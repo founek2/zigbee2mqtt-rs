@@ -11,8 +11,9 @@ use std::sync::Arc;
 use serde_json::{Map, Value as Json};
 
 use super::{App, EntityOptions};
+use crate::app::AppEvent;
 use crate::config::GroupSettings;
-use crate::core::{ControllerEvent, CoreResult};
+use crate::core::{Changed, CoreResult};
 use crate::database::GroupMember;
 use crate::devices::{Payload, PayloadExt};
 use crate::types::EntityId;
@@ -63,7 +64,7 @@ impl App {
     pub fn add_group(&self, name: &str, id: Option<u16>) -> CoreResult<u16> {
         let id = self.lock().config.add_group(name, id)?;
         self.zigbee.add_group(id);
-        self.emit(ControllerEvent::GroupsChanged);
+        self.emit(Changed::Groups);
         Ok(id)
     }
 
@@ -84,8 +85,8 @@ impl App {
             name
         };
         self.zigbee.forget_group(id);
-        self.emit(ControllerEvent::GroupRemoved { id, friendly_name });
-        self.emit(ControllerEvent::GroupsChanged);
+        self.emit(AppEvent::GroupRemoved { id, friendly_name });
+        self.emit(Changed::Groups);
         Ok(())
     }
 
@@ -102,12 +103,12 @@ impl App {
             inner.config.rename_group(id, to)?;
             from
         };
-        self.emit(ControllerEvent::GroupRenamed {
+        self.emit(AppEvent::GroupRenamed {
             id,
             from: from.clone(),
             homeassistant_rename,
         });
-        self.emit(ControllerEvent::GroupsChanged);
+        self.emit(Changed::Groups);
         // republish the state under the new name
         self.publish_group_state(id, Payload::new());
         Ok(from)
@@ -139,7 +140,7 @@ impl App {
             let to = settings_json(inner.config.group(id));
             EntityOptions { from, to, restart }
         };
-        self.emit(ControllerEvent::GroupsChanged);
+        self.emit(Changed::Groups);
         Ok(change)
     }
 }

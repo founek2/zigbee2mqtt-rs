@@ -7,7 +7,7 @@ use anyhow::{Result, anyhow, bail};
 use serde_json::Value as Json;
 
 use super::incoming::IAS_ZONE;
-use super::{ConfigureTrigger, ControllerEvent, InterviewStatus, Zigbee};
+use super::{Changed, ConfigureTrigger, CoreEvent, InterviewStatus, Zigbee};
 use crate::adapter::HA_PROFILE;
 use crate::database::{Change, DeviceRecord, EndpointRecord, InterviewState};
 use crate::devices::{Definition, DeviceEvent, Fields, Payload, ZclAction};
@@ -66,12 +66,12 @@ impl Zigbee {
         }
         let name = self.host().friendly_name(ieee);
         tracing::info!("Starting interview of '{name}'");
-        self.emit(ControllerEvent::Interview {
+        self.emit(CoreEvent::Interview {
             ieee,
             status: InterviewStatus::Started,
         });
         self.run_on_event(ieee, DeviceEvent::Interview);
-        self.emit(ControllerEvent::DevicesChanged);
+        self.changed(Changed::Devices);
 
         let result = match self.do_interview(ieee).await {
             Err(e) if self.interview_quirks(ieee) => {
@@ -111,12 +111,12 @@ impl Zigbee {
                         None => "no definition (not supported)".into(),
                     }
                 );
-                self.emit(ControllerEvent::Interview {
+                self.emit(CoreEvent::Interview {
                     ieee,
                     status: InterviewStatus::Successful,
                 });
                 self.run_on_event(ieee, DeviceEvent::Interview);
-                self.emit(ControllerEvent::DevicesChanged);
+                self.changed(Changed::Devices);
                 if let Some(def) = definition {
                     // zigbee2mqtt configures on `deviceInterview` without waiting for it
                     self.spawn_configure(ieee, ConfigureTrigger::ZigbeeEvent);
@@ -125,12 +125,12 @@ impl Zigbee {
             }
             Err(e) => {
                 tracing::error!("Failed to interview '{name}': {e:#}");
-                self.emit(ControllerEvent::Interview {
+                self.emit(CoreEvent::Interview {
                     ieee,
                     status: InterviewStatus::Failed,
                 });
                 self.run_on_event(ieee, DeviceEvent::Interview);
-                self.emit(ControllerEvent::DevicesChanged);
+                self.changed(Changed::Devices);
             }
         }
     }

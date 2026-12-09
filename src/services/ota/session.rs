@@ -16,7 +16,6 @@ use crate::database::{Change, DeviceRecord};
 use crate::devices::OtaExtraMetas;
 use crate::protocol::ota::{CLUSTER, cmd, status};
 use crate::protocol::zcl::Reader;
-use crate::services::DeviceIo;
 use crate::types::Ieee;
 
 /// How often progress is logged and published during a transfer.
@@ -74,7 +73,7 @@ fn upgrade_end_response(image: &Image) -> Vec<u8> {
     p
 }
 
-impl<C: DeviceIo> Ota<C> {
+impl Ota {
     /// `updateOta` + zigbee2mqtt `#update`: returns `(from, to)` file versions, `to` is `None` when
     /// no image is available. `query` is the device's Query Next Image Request when it asked
     /// (scheduled update), otherwise it is asked with an Image Notify.
@@ -88,11 +87,11 @@ impl<C: DeviceIo> Ota<C> {
     ) -> Result<(u32, Option<u32>)> {
         let target = Target {
             ieee,
-            name: self.io.friendly_name(ieee),
+            name: self.cx.friendly_name(ieee),
             dev: self.device(ieee)?,
         };
         let extra = self
-            .io
+            .cx
             .definition_for(&target.dev)
             .and_then(|d| d.ota.clone())
             .unwrap_or_default();
@@ -333,7 +332,7 @@ impl<C: DeviceIo> Ota<C> {
         if end_status != status::SUCCESS {
             // the server sends a default response (success) and waits for the client to restart
             let _ = self
-                .io
+                .cx
                 .send_default_response(
                     target.dev.nwk_addr,
                     end.endpoint,
@@ -371,7 +370,7 @@ impl<C: DeviceIo> Ota<C> {
         }
         self.announce.lock().remove(&ieee);
         // only a successful update cancels a scheduled one
-        self.io
+        self.cx
             .update_device(ieee, Change::Volatile, |d| d.scheduled_ota = None);
         let to = Current {
             file_version: image.file_version,
@@ -394,7 +393,7 @@ impl<C: DeviceIo> Ota<C> {
 
         // zigbee2mqtt re-configures (it does not re-interview) after an update: a sleeping end
         // device would fail the interview and be left with `interview_state: FAILED`
-        self.io.reconfigure(ieee);
+        self.cx.reconfigure(ieee);
         Ok(())
     }
 }

@@ -24,7 +24,7 @@ use tokio::sync::{mpsc, oneshot};
 use tokio::time::Instant;
 
 use super::Bridge;
-use crate::core::Events;
+use crate::app::Events;
 use crate::util::until;
 
 /// How long changes are collected before the snapshots are published.
@@ -206,8 +206,9 @@ impl Bridge {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::app::{Event, EventHub};
     use crate::bus::{Bus, Published};
-    use crate::core::{ControllerEvent, EventHub, InterviewStatus};
+    use crate::core::{Changed, CoreEvent, InterviewStatus};
     use tokio::sync::broadcast;
 
     struct Harness {
@@ -235,7 +236,7 @@ mod tests {
             }
         }
 
-        fn emit(&self, event: ControllerEvent) {
+        fn emit(&self, event: impl Into<Event>) {
             self.events.emit(event);
         }
 
@@ -281,7 +282,7 @@ mod tests {
     async fn changes_within_the_window_give_one_snapshot() {
         let mut h = Harness::new("coalesce-window");
         for _ in 0..3 {
-            h.emit(ControllerEvent::DevicesChanged);
+            h.emit(Event::Changed(Changed::Devices));
         }
         sleep_ms(50).await;
         assert!(
@@ -301,7 +302,7 @@ mod tests {
     async fn a_steady_stream_publishes_every_window() {
         let mut h = Harness::new("coalesce-stream");
         for _ in 0..13 {
-            h.emit(ControllerEvent::GroupsChanged);
+            h.emit(Event::Changed(Changed::Groups));
             sleep_ms(20).await;
         }
         let published = h.published();
@@ -316,14 +317,14 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn events_follow_fresh_snapshots() {
         let mut h = Harness::new("coalesce-events");
-        h.emit(ControllerEvent::GroupsChanged);
-        h.emit(ControllerEvent::DeviceJoined {
+        h.emit(Event::Changed(Changed::Groups));
+        h.emit(Event::Core(CoreEvent::DeviceJoined {
             ieee: crate::types::Ieee(1),
-        });
-        h.emit(ControllerEvent::Interview {
+        }));
+        h.emit(Event::Core(CoreEvent::Interview {
             ieee: crate::types::Ieee(1),
             status: InterviewStatus::Started,
-        });
+        }));
         sleep_ms(1).await;
         assert_eq!(
             h.published(),
@@ -342,10 +343,10 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn device_leave_republishes_groups_devices_and_definitions() {
         let mut h = Harness::new("coalesce-leave");
-        h.emit(ControllerEvent::DeviceLeft {
+        h.emit(Event::Core(CoreEvent::DeviceLeft {
             ieee: crate::types::Ieee(1),
             friendly_name: "plug".into(),
-        });
+        }));
         sleep_ms(1).await;
         assert_eq!(
             h.published(),
@@ -363,7 +364,7 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn responses_follow_the_snapshots_they_changed() {
         let mut h = Harness::new("coalesce-response");
-        h.emit(ControllerEvent::DevicesChanged);
+        h.emit(Event::Changed(Changed::Devices));
         h.bridge
             .publish_response("bridge/response/device/options".into(), "{}".into())
             .await;
@@ -382,7 +383,7 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn flush_publishes_queued_changes() {
         let mut h = Harness::new("coalesce-flush");
-        h.emit(ControllerEvent::InfoChanged);
+        h.emit(Event::Changed(Changed::Info));
         h.bridge.flush().await;
         assert_eq!(h.published(), ["bridge/info"]);
         sleep_ms(200).await;

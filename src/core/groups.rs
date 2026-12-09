@@ -3,7 +3,7 @@
 use anyhow::Result;
 
 use crate::core::request::ZclRequest;
-use crate::core::{ControllerEvent, CoreResult, Zigbee};
+use crate::core::{Changed, CoreResult, Zigbee};
 use crate::database::GroupMember;
 use crate::protocol::zcl::specific::gen_groups;
 use crate::types::Ieee;
@@ -37,7 +37,7 @@ impl Zigbee {
                 }
             });
         }
-        self.emit(ControllerEvent::GroupsChanged);
+        self.changed(Changed::Groups);
         Ok(())
     }
 
@@ -48,7 +48,7 @@ impl Zigbee {
             g.members
                 .retain(|m| m.device_ieee_addr != ieee || m.endpoint_id != endpoint);
         });
-        self.emit(ControllerEvent::GroupsChanged);
+        self.changed(Changed::Groups);
         Ok(())
     }
 
@@ -68,7 +68,7 @@ impl Zigbee {
             }
             left
         };
-        self.emit(ControllerEvent::GroupsChanged);
+        self.changed(Changed::Groups);
         Ok(left)
     }
 

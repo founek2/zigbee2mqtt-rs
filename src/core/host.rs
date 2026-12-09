@@ -2,11 +2,12 @@
 //! lines, device options, the cached state the converters see, and publishing state. The core
 //! defines the trait, the application implements it ([`super::Zigbee::set_host`]).
 //!
-//! The core never calls the host while it holds its own lock, and the host may call the core
-//! (it holds no lock of its own while doing so).
+//! The core never calls the host while it holds its own lock, except [`Host::emit`], which
+//! and [`Host::changed`], which only queue; the host may call the core (it holds no lock of its own while doing so).
 
 use std::sync::Arc;
 
+use super::{Changed, CoreEvent};
 use crate::database::DeviceRecord;
 use crate::devices::{Definition, DeviceStore, Meta, Payload};
 use crate::types::{EntityId, Ieee};
@@ -44,6 +45,11 @@ pub trait Host: Send + Sync {
     /// A device left the network on its own: the application forgets it
     /// ([`super::Zigbee::forget`] included).
     fn device_left(&self, ieee: Ieee);
+    /// Queues `event` for the subscribers, in order with the application's own events. It
+    /// takes no lock of the application and never waits: the core may call it under its lock.
+    fn emit(&self, event: CoreEvent);
+    /// Queues a snapshot to read again, like [`Self::emit`].
+    fn changed(&self, changed: Changed);
 }
 
 /// What a device's converters see besides the message (`Meta`): its options, its cached state
@@ -113,4 +119,8 @@ impl Host for Detached {
     fn device_joined(&self, _: Ieee) {}
 
     fn device_left(&self, _: Ieee) {}
+
+    fn emit(&self, _: CoreEvent) {}
+
+    fn changed(&self, _: Changed) {}
 }

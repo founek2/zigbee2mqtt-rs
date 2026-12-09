@@ -6,12 +6,11 @@ use super::{Entity, HomeAssistant};
 use crate::app::GroupInfo;
 use crate::devices::PayloadExt;
 use crate::js;
-use crate::services::DeviceIo;
 use crate::types::Ieee;
 
-impl<C: DeviceIo> HomeAssistant<C> {
+impl HomeAssistant {
     pub(super) fn device_ids(&self) -> Vec<Ieee> {
-        self.io
+        self.cx
             .devices()
             .into_iter()
             .filter(|d| !d.is_coordinator())
@@ -20,17 +19,17 @@ impl<C: DeviceIo> HomeAssistant<C> {
     }
 
     pub(super) fn group_ids(&self) -> Vec<u16> {
-        self.io.groups().into_iter().map(|g| g.id).collect()
+        self.cx.groups().into_iter().map(|g| g.id).collect()
     }
 
     pub(super) fn group(&self, id: u16) -> Option<GroupInfo> {
-        self.io.groups().into_iter().find(|g| g.id == id)
+        self.cx.groups().into_iter().find(|g| g.id == id)
     }
 
     pub(super) fn name(&self, entity: &Entity) -> String {
         match entity {
             Entity::Bridge => "bridge".into(),
-            Entity::Device(ieee) => self.io.friendly_name(*ieee),
+            Entity::Device(ieee) => self.cx.friendly_name(*ieee),
             Entity::Group(id) => self
                 .group(*id)
                 .and_then(|g| g.settings.friendly_name)
@@ -48,7 +47,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
                 o
             }
             Entity::Device(ieee) => {
-                let s = self.io.device_settings(*ieee);
+                let s = self.cx.device_settings(*ieee);
                 let mut o = s.options.clone();
                 o.set("ID", json!(ieee));
                 if let Some(d) = s.disabled {
@@ -104,8 +103,8 @@ impl<C: DeviceIo> HomeAssistant<C> {
         let url = self.options.frontend_url.clone().unwrap_or_default();
         match entity {
             Entity::Device(ieee) => {
-                let dev = self.io.device(*ieee)?;
-                let def = self.io.definition_for(&dev)?;
+                let dev = self.cx.device(*ieee)?;
+                let def = self.cx.definition_for(&dev)?;
                 p.set("model", json!(def.description));
                 p.set("model_id", json!(def.model));
                 p.set("manufacturer", json!(def.vendor));
@@ -154,7 +153,7 @@ impl<C: DeviceIo> HomeAssistant<C> {
         self.group(id).is_none_or(|g| {
             g.members
                 .iter()
-                .filter(|m| self.io.device(m.device_ieee_addr).is_some())
+                .filter(|m| self.cx.device(m.device_ieee_addr).is_some())
                 .all(|m| {
                     let entity = Entity::Device(m.device_ieee_addr);
                     self.availability_enabled(&self.entity_options(&entity))

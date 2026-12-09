@@ -67,17 +67,18 @@ flowchart TB
     Transport <-->|"Inbound / Published"| Bus
     Bus <-->|"Inbound / publish"| Bridge
     Bus <-->|"external topics / publish"| Services
-    Bridge <-->|"method calls / ControllerEvent"| App
-    Bridge <-->|"Zigbee work / ControllerEvent"| Zigbee
-    Services <-->|"DeviceIo / ControllerEvent"| App
-    App <-->|"method calls / Host"| Zigbee
+    Bridge <-->|"method calls / Event"| App
+    Bridge <-->|"Zigbee work"| Zigbee
+    Services <-->|"ExtensionCx / Event"| App
+    App <-->|"method calls / Host (CoreEvent)"| Zigbee
     Zigbee --> Devices
     Zigbee <-->|"sends / AdapterEvent"| Adapter
 ```
 
 Each two-way arrow is labelled `down / up`: what the upper side sends down, then what comes back
-up. `ControllerEvent`s go to every subscriber through its own bounded queue (step 6 of the
-migration); `Zigbee` and `App` emit into one shared `EventHub`. A bus message is one
+up. Events go to every subscriber through its own bounded queue (step 6 of the migration): the
+core emits `CoreEvent`s through `Host::emit`, the application `AppEvent`s, and the application's
+`EventHub` delivers both, in order, as one `Event`. A bus message is one
 `Arc<Published>` shared by the subscribers and the retained cache.
 
 ### 2.1 Layers
@@ -117,7 +118,7 @@ checks that `core/` names nothing above it (`core::tests::imports_nothing_from_t
    the converters' store.
 6. Without a lock, it runs the `fromZigbee` converters, executes responder actions in a spawned
    task, and hands the payload to the host, which merges it into the state cache.
-7. The application emits `ControllerEvent::StateChanged`.
+7. The application emits `AppEvent::StateChanged`.
 8. The bridge serialises the state into a `String` and publishes it on the bus, which checks
    once whether it is JSON.
 9. MQTT sends it. The WebSocket embeds it as it is in `{"topic":..,"payload":..}`.
@@ -170,7 +171,7 @@ runs them for devices and groups (`Target`).
   minutes for `last_seen` and the attribute cache. The state is written every
   `cache_state_save_interval` seconds, and everything at shutdown.
 * Settings are an `Arc<Settings>` that `Config` sends on a `watch` channel after every change
-  (`Config::subscribe`, `App::settings`, `DeviceIo::settings` for services). Consumers read
+  (`Config::subscribe`, `App::settings`, `ExtensionCx::settings` for services). Consumers read
   a value where they use it (OTA, availability, health) or react to a change (the log level). Poll
   intervals restart on `device/options`.
 * A changed setting sets `restart_required` (sticky until the next start) when its restart flag is
