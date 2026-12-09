@@ -2295,25 +2295,19 @@ name = "zigbee2mqtt-rs"
 version = "0.8.2"
 dependencies = [
  "anyhow",
- "axum",
  "futures",
- "rand 0.10.4",
- "rumqttc",
- "rustls",
- "serde",
  "serde_json",
  "tokio",
  "tokio-tungstenite",
- "tower-http",
  "tracing",
  "tracing-subscriber",
- "webpki-roots",
  "zigbee2mqtt-rs-adapter",
  "zigbee2mqtt-rs-api",
  "zigbee2mqtt-rs-app",
  "zigbee2mqtt-rs-devices",
  "zigbee2mqtt-rs-model",
  "zigbee2mqtt-rs-protocol",
+ "zigbee2mqtt-rs-transport",
  "zigbee2mqtt-rs-zigbee",
 ]
 
@@ -2464,6 +2458,28 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror",
+]
+
+[[package]]
+name = "zigbee2mqtt-rs-transport"
+version = "0.8.2"
+dependencies = [
+ "anyhow",
+ "axum",
+ "futures",
+ "rand 0.10.4",
+ "rumqttc",
+ "rustls",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tower-http",
+ "tracing",
+ "webpki-roots",
+ "zigbee2mqtt-rs-api",
+ "zigbee2mqtt-rs-app",
+ "zigbee2mqtt-rs-model",
+ "zigbee2mqtt-rs-protocol",
 ]
 
 [[package]]

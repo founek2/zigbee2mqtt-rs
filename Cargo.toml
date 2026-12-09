@@ -28,20 +28,6 @@ include = [
 
 [dependencies]
 anyhow = "1.0.105"
-axum = { version = "0.8.9", features = ["ws"] }
-futures = "0.3.34"
-rand = "0.10.4"
-# TLS (mqtts://) with rustls and its `ring` provider: aws-lc-rs would need cmake / a C toolchain
-rumqttc = { version = "0.25.1", default-features = false, features = [
-    "use-rustls-no-provider",
-] }
-rustls = { version = "0.23.48", default-features = false, features = [
-    "ring",
-    "std",
-    "tls12",
-] }
-webpki-roots = "1.0.12"
-serde = { version = "1.0.229", features = ["derive"] }
 serde_json = { version = "1.0.154", features = ["preserve_order", "raw_value"] }
 tokio = { version = "1.54.1", features = [
     "rt",
@@ -49,12 +35,9 @@ tokio = { version = "1.54.1", features = [
     "sync",
     "time",
     "signal",
-    "net",
-    "io-util",
     "fs",
     "parking_lot",
 ] }
-tower-http = { version = "0.7.1", features = ["fs"] }
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = [
     "env-filter",
@@ -67,8 +50,10 @@ devices = { package = "zigbee2mqtt-rs-devices", version = "0.8.2", path = "devic
 zigbee = { package = "zigbee2mqtt-rs-zigbee", version = "0.8.2", path = "crates/zigbee" }
 app = { package = "zigbee2mqtt-rs-app", version = "0.8.2", path = "crates/app" }
 api = { package = "zigbee2mqtt-rs-api", version = "0.8.2", path = "crates/api" }
+transport = { package = "zigbee2mqtt-rs-transport", version = "0.8.2", path = "crates/transport" }
 
 [dev-dependencies]
+futures = "0.3.34"
 tokio-tungstenite = "0.29"
 
 [lints]

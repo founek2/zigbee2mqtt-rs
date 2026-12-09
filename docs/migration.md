@@ -957,7 +957,7 @@ cover `bridge/devices`, `bridge/info`, `bridge/groups` and `bridge/definitions`.
 
 ### Step 9: workspace crates
 
-**Status: 9.0 to 9.7 done** (branch `feature/modularity`). How it differs from the plan below:
+**Status: 9.0 to 9.8 done** (branch `feature/modularity`). How it differs from the plan below:
 
 * **a:** the adapter's types are `adapter::NetworkConfig` and `adapter::SerialConfig`, because
   `znp::NetworkOptions` already names herdsman's `Models.NetworkOptions`. `NetworkSettings` is
@@ -1136,6 +1136,18 @@ step 1:
   * `touch crates/api/src/lib.rs && cargo build` recompiles only `api` and the root.
   * `cargo package` verifies the eight crates together (derive included); `api` is 56 files,
     126 KiB compressed.
+* **9.8:** `crates/transport` (`zigbee2mqtt-rs-transport`, 0.8.2) is the former `transport/`
+  (`mod.rs` as `lib.rs`): `mqtt` and `websocket`. No item needed a wider visibility, and its
+  tests need no `test-support` helpers.
+  * The root package holds only `main.rs`, `runtime.rs` (the wiring), `lib.rs` and the binaries.
+    It dropped `axum`, `rand`, `rumqttc`, `rustls`, `webpki-roots`, `serde`, `tower-http` and
+    tokio's `net` / `io-util`; `futures` became a dev-dependency (`tests/websocket_api.rs`).
+  * Done-when checks: touching `crates/api/src/lib.rs` recompiles `api`, `transport` and the root
+    (`transport` alone: `transport` and the root); `cargo package` verifies all ten packages
+    together, the root included (`transport` is 10 files, 26 KiB compressed; the root 14 files,
+    48 KiB).
+  * The Docker image builds (static binary, release with LTO) without `build/`.
+  * With that, step 9's "done when" holds.
 
 **9.1–9.8 Extraction**, one crate per PR, bottom up: protocol → model → adapter → devices →
 core → app → api → transport. Each PR:

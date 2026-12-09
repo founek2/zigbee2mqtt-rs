@@ -238,7 +238,7 @@ the existing network on the dongle.
 | `devices/src/`                  | `Definition` model and registry; building blocks: `converters/` (fz / tz), `extends/` (modern extends), `light/` (lights + color), `vendors/` (Tuya, SONOFF, Shelly), exposes; Rhai API in `script/` |
 | `devices/<brand>/<device>.rhai` | Device definitions, one folder per brand, one file per device, bundled into the binary by `devices/build.rs`                                                                                            |
 | `crates/api/`                   | zigbee2mqtt topics: `bridge/info`, `bridge/devices`, `bridge/event`, `bridge/response/*`, …, device state, `<name>/set` / `get`; Home Assistant discovery (`homeassistant/discovery/`: exposes → configs, zigbee2mqtt lookup tables in `lookup.json`); the message bus, log forwarding |
-| `src/transport/`                | WebSocket (`/api`, `?token=`) and static web UI, MQTT (rumqttc)                                                                                                                      |
+| `crates/transport/`             | WebSocket (`/api`, `?token=`) and static web UI, MQTT (rumqttc)                                                                                                                      |
 | `crates/model/`, `crates/app/src/config/` | herdsman `database.db` (unknown fields preserved), `configuration.yaml` (write-back on rename / generated keys)                                                                                      |
 
 ### Device script API

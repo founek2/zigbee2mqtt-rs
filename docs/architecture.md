@@ -45,7 +45,7 @@ zigbee2mqtt, but the frequency may differ.
 | `crates/api` | 8,800 | 9 % | `bridge/*` API, device / group topics, Home Assistant discovery, message bus |
 | `crates/protocol` | 3,100 | 3 % | ZCL / ZDO / OTA codecs |
 | `crates/app/src/config`, `crates/model` | 3,100 | 3 % | `configuration.yaml`, `database.db` |
-| `src/transport/`, `src/runtime.rs` | 2,100 | 2 % | MQTT, WebSocket, wiring |
+| `crates/transport`, `src/runtime.rs` | 2,100 | 2 % | MQTT, WebSocket, wiring |
 | `devices/*.rhai` | 91,000 Rhai | | 3,868 device definition scripts |
 
 Around 650 tests pin zigbee2mqtt's behaviour, plus end-to-end WebSocket tests and adapter
@@ -82,13 +82,13 @@ core emits `CoreEvent`s through `Host::emit`, the application `AppEvent`s, and t
 
 ### 2.1 Layers
 
-Dependencies point down: `protocol` → `database` → `adapter` → `devices` → `core` → `app` →
-`z2m` → `transport`, wired by `runtime.rs` ([lib.rs](../src/lib.rs)). Rule of thumb:
-Zigbee logic goes to `core/`, names, options and state to `app/`, zigbee2mqtt topics and payload
-shapes to `z2m/`. What the core needs from the application (names, options, state, publishing,
-the join policy) goes through the `Host` trait, which `App` implements. The rules are enforced by
-review and by [CLAUDE.md](../CLAUDE.md); the compiler doesn't check them (one crate), but a test
-checks that `core/` names nothing above it (`core::tests::imports_nothing_from_the_layers_above`).
+Dependencies point down: `protocol` → `model` → `adapter` → `devices` → `zigbee` → `app` →
+`api` → `transport`, wired by `runtime.rs` ([lib.rs](../src/lib.rs)). Rule of thumb:
+Zigbee logic goes to `crates/zigbee`, names, options and state to `crates/app`, zigbee2mqtt topics
+and payload shapes to `crates/api`. What the core needs from the application (names, options,
+state, publishing, the join policy) goes through the `Host` trait, which `App` implements. Each
+layer is a crate of the workspace (step 9), so the compiler rejects a dependency that points up;
+[CLAUDE.md](../CLAUDE.md) holds the rest of the rules.
 
 ### 2.2 Runtime
 

@@ -11,7 +11,7 @@ read the TypeScript you are porting before you write the Rust.
 
 ## 1. Layers
 
-Dependencies only point down the list (`src/lib.rs` documents the same order). For a layer that is already a crate under `crates/`, the compiler enforces it:
+Dependencies only point down the list (`src/lib.rs` documents the same order). Each layer is a crate of the workspace, so the compiler enforces it; the root package only wires them together (`src/runtime.rs`, `main.rs`) and holds the binaries:
 
 | Layer | Holds | Never |
 |---|---|---|
@@ -22,7 +22,7 @@ Dependencies only point down the list (`src/lib.rs` documents the same order). F
 | `crates/zigbee` (`zigbee::`) | `Zigbee` (zigbee-herdsman's part): the device database, interview, configure, requests, incoming frames and their converters, executing actions, group membership, timers, network scan, the coordinator backup | the application or anything above (a crate of its own, so it can't): names, options and state come through the `Host` trait; MQTT topics, zigbee2mqtt payload shapes |
 | `crates/app` (`app::`, settings in `app::config`) | `App` (zigbee2mqtt's part below the API): names, options, settings, device and group state, groups, `set` / `get`, remove / rename, join policy, persistence, the events and the extensions' host (`Extension`, availability, OTA); it implements `Host` | Zigbee frames, `bridge/*` names, topics (an extension emits an `AppEvent`, `crates/api` publishes it) |
 | `crates/api` (`api::`) | the zigbee2mqtt `bridge/*` API and device / group topics: parse the request, call `App` (names, options, state) or `app.zigbee()` (Zigbee work), shape the response; Home Assistant discovery (`homeassistant/`, zigbee2mqtt topics; an `Extension` the host runs like those in `crates/app`); the message bus (`api::bus`) and the log forwarding (`api::log_layer`) | Zigbee logic (frames, retries, scans, ZCL encoding) |
-| `src/transport/` | MQTT and WebSocket, carrying bus messages | anything topic specific beyond `base_topic` |
+| `crates/transport` (`transport::`) | MQTT and WebSocket, carrying bus messages | anything topic specific beyond `base_topic` |
 
 **Rule of thumb:** if code would be the same with a different API on top (a REST API instead of
 zigbee2mqtt topics), it belongs in `crates/zigbee` or `crates/app`, not `crates/api`; Zigbee work goes in `crates/zigbee`,

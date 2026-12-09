@@ -10,7 +10,6 @@ use tracing_subscriber::Layer;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 
-use crate::transport::{mqtt, websocket};
 use adapter::{self, Adapter, NetworkInfo, StartResult};
 use api::bus::Bus;
 use api::homeassistant::{self, HomeAssistant};
@@ -24,6 +23,7 @@ use app::{Event, Events};
 use devices::{self, Registry};
 use model::database::Database;
 use model::tasks::Tasks;
+use transport::{mqtt, websocket};
 use zigbee::{CoreEvent, Zigbee};
 
 /// Command line options.

@@ -18,11 +18,10 @@
 //!   `app::Event`s and hosts the extensions
 //! * `api` (the `zigbee2mqtt-rs-api` crate) — the zigbee2mqtt `bridge/*` API and Home Assistant
 //!   discovery on the message bus (`api::bus`)
-//! * [`transport`] — MQTT and the frontend WebSocket
+//! * `transport` (the `zigbee2mqtt-rs-transport` crate) — MQTT and the frontend WebSocket
 //! * [`runtime`] — wiring it all together
 
 pub mod runtime;
-pub(crate) mod transport;
 
 /// Validating device definition scripts (the `validate-converters` binary).
 pub use devices::validate;
