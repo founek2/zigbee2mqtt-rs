@@ -125,7 +125,7 @@ impl Bridge {
 
     /// Publishes a `bridge/response/*` after the snapshots that the request changed, like
     /// zigbee2mqtt, whose handlers publish them before they return.
-    pub(in crate::z2m) async fn publish_response(&self, topic: String, payload: String) {
+    pub(crate) async fn publish_response(&self, topic: String, payload: String) {
         self.send_outgoing(Outgoing::Response { topic, payload })
             .await;
     }

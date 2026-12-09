@@ -39,13 +39,13 @@ zigbee2mqtt, but the frequency may differ.
 | Part | Rust lines | Share | Role |
 |---|---:|---:|---|
 | `devices/` | 63,900 | 66 % | definitions model, native converters, vendor code, Rhai API |
-| `core/` | 6,200 | 6 % | `Zigbee`: database, interview, requests, incoming frames, executor |
-| `app/` | 5,900 | 6 % | `App`: names, options, settings, state, groups, persistence, events; the extensions availability and OTA |
-| `adapter/` | 5,700 | 6 % | `Adapter` trait, EZSP, ZNP, backup |
-| `z2m/` | 8,800 | 9 % | `bridge/*` API, device / group topics, Home Assistant discovery |
-| `protocol/` | 3,100 | 3 % | ZCL / ZDO / OTA codecs |
-| `config/`, `database/` | 3,100 | 3 % | `configuration.yaml`, `database.db` |
-| `bus.rs`, `transport/`, `runtime.rs` | 2,100 | 2 % | message bus, MQTT, WebSocket, wiring |
+| `crates/zigbee` | 6,200 | 6 % | `Zigbee`: database, interview, requests, incoming frames, executor |
+| `crates/app` | 5,900 | 6 % | `App`: names, options, settings, state, groups, persistence, events; the extensions availability and OTA |
+| `crates/adapter` | 5,700 | 6 % | `Adapter` trait, EZSP, ZNP, backup |
+| `crates/api` | 8,800 | 9 % | `bridge/*` API, device / group topics, Home Assistant discovery, message bus |
+| `crates/protocol` | 3,100 | 3 % | ZCL / ZDO / OTA codecs |
+| `crates/app/src/config`, `crates/model` | 3,100 | 3 % | `configuration.yaml`, `database.db` |
+| `src/transport/`, `src/runtime.rs` | 2,100 | 2 % | MQTT, WebSocket, wiring |
 | `devices/*.rhai` | 91,000 Rhai | | 3,868 device definition scripts |
 
 Around 650 tests pin zigbee2mqtt's behaviour, plus end-to-end WebSocket tests and adapter
@@ -128,7 +128,7 @@ message. `App::set_on` routes each key to its converter. The converter returns `
 reads, conditions. Finally the optimistic state is published.
 
 **`bridge/request/*`**: string match in
-[z2m/requests/](../src/z2m/requests/mod.rs), a typed payload struct, one or two calls to `App`
+[crates/api/src/requests/](../crates/api/src/requests/mod.rs), a typed payload struct, one or two calls to `App`
 or `app.zigbee()`, a response built with `json!`.
 
 ### 2.4 Where state lives
@@ -145,7 +145,7 @@ or `app.zigbee()`, a response built with `json!`.
 | compiled definitions, white labels, generated definitions | `Registry` | three mutexes |
 | retained messages, external subscriptions, last log line | `Bus` | three mutexes |
 | availability, OTA sessions, HA discovery state | each service | one to five mutexes each |
-| log level of `bridge/logging` | `log_layer` | global `OnceLock` |
+| log level of `bridge/logging` | `api::log_layer::LogLevelControl` | an atomic and the console filter's reload handle |
 
 ### 2.5 Device logic
 

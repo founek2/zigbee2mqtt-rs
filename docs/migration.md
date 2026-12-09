@@ -957,7 +957,7 @@ cover `bridge/devices`, `bridge/info`, `bridge/groups` and `bridge/definitions`.
 
 ### Step 9: workspace crates
 
-**Status: 9.0 to 9.6 done** (branch `feature/modularity`). How it differs from the plan below:
+**Status: 9.0 to 9.7 done** (branch `feature/modularity`). How it differs from the plan below:
 
 * **a:** the adapter's types are `adapter::NetworkConfig` and `adapter::SerialConfig`, because
   `znp::NetworkOptions` already names herdsman's `Models.NetworkOptions`. `NetworkSettings` is
@@ -1114,6 +1114,28 @@ step 1:
   * Packaging verifies with `-p zigbee2mqtt-rs-derive` in the set: crates.io's `-derive` 0.1.0
     predates `RequiresRestart`, so **`-derive` needs a new version before publishing** (it is
     still 0.1.0 locally).
+* **9.7:** `crates/api` (`zigbee2mqtt-rs-api`, 0.8.2) holds `z2m/` (`mod.rs` as `lib.rs`), with
+  `bus`, `sysinfo` and `log_layer` as modules of the crate. `crate::z2m::` became `crate::`, and
+  `pub(in crate::z2m)` became `pub(crate)`.
+  * The one upward edge was a test: `websocket_frames_are_unchanged` (the bridge's messages framed
+    as the WebSocket sends them) called `transport::websocket::frame`. `frame` and
+    `parse_payload` work on bus types only, so they moved to `api::bus`, with the test of
+    `frame` and its `reference_frame`. MQTT and the WebSocket import them from there.
+  * Public for the root package: the modules `bus`, `homeassistant` and `log_layer`. Nothing else
+    needed a wider visibility.
+  * `build.rs` is the former `rustc_version` of `build/main.rs` (`RUSTC_VERSION` for
+    `bridge/info`), with `rerun-if-changed=build.rs`, so it doesn't run again on every source
+    change. `build/` is gone: the root's `build` and `include` lines, and `COPY build build` in
+    the Dockerfile. `ci/build.sh` only calls `docker build`.
+  * The root package dropped `chrono`, `flate2`, `hex`, `indexmap`, `sha2`, `thiserror`,
+    `parking_lot` and its dev-dependencies except `tokio-tungstenite`: none of its tests use the
+    `test-support` helpers any more.
+  * The bridge-snapshot and ha-discovery tests now run with `-p zigbee2mqtt-rs-api`: a plain
+    `cargo test` in the root covers only the root package (CLAUDE.md section 9 says
+    `--workspace`).
+  * `touch crates/api/src/lib.rs && cargo build` recompiles only `api` and the root.
+  * `cargo package` verifies the eight crates together (derive included); `api` is 56 files,
+    126 KiB compressed.
 
 **9.1–9.8 Extraction**, one crate per PR, bottom up: protocol → model → adapter → devices →
 core → app → api → transport. Each PR:

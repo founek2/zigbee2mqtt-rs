@@ -1,4 +1,4 @@
-// Generates src/z2m/bridge/fixtures/{info,devices,groups,definitions}.json: runs zigbee2mqtt's own
+// Generates crates/api/src/bridge/fixtures/{info,devices,groups,definitions}.json: runs zigbee2mqtt's own
 // bridge extension (dist/extension/bridge.js of the zigbee2mqtt npm package) on the
 // configuration.yaml and database.db dumped by the Rust test `bridge_snapshots_match_zigbee2mqtt`,
 // and writes what it publishes.

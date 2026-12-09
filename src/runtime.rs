@@ -10,11 +10,12 @@ use tracing_subscriber::Layer;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 
-use crate::bus::Bus;
-use crate::transport::{log_layer, mqtt, websocket};
-use crate::z2m::homeassistant::{self, HomeAssistant};
-use crate::z2m::{Bridge, Z2M_VERSION};
+use crate::transport::{mqtt, websocket};
 use adapter::{self, Adapter, NetworkInfo, StartResult};
+use api::bus::Bus;
+use api::homeassistant::{self, HomeAssistant};
+use api::log_layer;
+use api::{Bridge, Z2M_VERSION};
 use app::availability::Availability;
 use app::config::{Config, FrontendSettings};
 use app::ota::Ota;

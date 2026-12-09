@@ -9,8 +9,8 @@ A `bridge/request/<name>` that is in none of the request tables (`BRIDGE_REQUEST
 `DEVICE_REQUESTS`, `GROUP_REQUESTS`) and isn't an OTA update is answered on
 `bridge/response/<name>` with `{"data": {}, "status": "error", "error": "Request '<name>' is
 not supported by zigbee2mqtt-rs yet"}`: `unsupported` in
-[src/z2m/requests/mod.rs](../../src/z2m/requests/mod.rs), `ApiError::UnsupportedRequest` in
-[src/z2m/error.rs](../../src/z2m/error.rs).
+[crates/api/src/requests/mod.rs](../../crates/api/src/requests/mod.rs), `ApiError::UnsupportedRequest` in
+[crates/api/src/error.rs](../../crates/api/src/error.rs).
 
 zigbee2mqtt 2.14.3 (`dist/extension/bridge.js`, `onMQTTMessage`) answers only names in its
 `requestLookup`:
@@ -40,5 +40,5 @@ Any other name gets no response and no log line from the bridge extension. Other
    `frontend.js`, `externalExtensions.js`, `externalConverters.js`).
 2. Decide with the user: no response for names outside that list (zigbee2mqtt's behaviour),
    and the "not supported by zigbee2mqtt-rs yet" error only for names in it.
-3. Pin it in `requests_are_routed_by_name` (`src/z2m/requests/mod.rs`) and, for the
+3. Pin it in `requests_are_routed_by_name` (`crates/api/src/requests/mod.rs`) and, for the
    response, in `tests/websocket_api.rs`.

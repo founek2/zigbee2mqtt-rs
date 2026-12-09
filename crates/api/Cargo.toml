@@ -1,0 +1,55 @@
+[package]
+name = "zigbee2mqtt-rs-api"
+version = "0.8.2"
+edition = "2024"
+authors = ["Martin Skalický"]
+description = "The zigbee2mqtt API of zigbee2mqtt-rs: the bridge/* requests, device and group topics, Home Assistant discovery and the transport independent message bus"
+license = "MIT"
+repository = "https://github.com/founek2/zigbee2mqtt-rs"
+keywords = ["zigbee", "zigbee2mqtt", "mqtt", "home-assistant"]
+categories = ["network-programming", "embedded"]
+
+[dependencies]
+adapter = { package = "zigbee2mqtt-rs-adapter", version = "0.8.2", path = "../adapter" }
+anyhow = "1.0.105"
+app = { package = "zigbee2mqtt-rs-app", version = "0.8.2", path = "../app" }
+chrono = "0.4.45"
+devices = { package = "zigbee2mqtt-rs-devices", version = "0.8.2", path = "../../devices" }
+flate2 = "1.1.11"
+hex = "0.4.3"
+indexmap = { version = "2.14.2", features = ["serde"] }
+model = { package = "zigbee2mqtt-rs-model", version = "0.8.2", path = "../model" }
+parking_lot = "0.12.5"
+protocol = { package = "zigbee2mqtt-rs-protocol", version = "0.8.2", path = "../protocol" }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = { version = "1.0.154", features = ["preserve_order", "raw_value"] }
+sha2 = "0.11.2"
+thiserror = "2.0.21"
+tokio = { version = "1.54.1", features = ["rt", "macros", "sync", "time", "parking_lot"] }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter", "parking_lot"] }
+zigbee = { package = "zigbee2mqtt-rs-zigbee", version = "0.8.2", path = "../zigbee" }
+
+[dev-dependencies]
+adapter = { package = "zigbee2mqtt-rs-adapter", version = "0.8.2", path = "../adapter", features = [
+    "test-support",
+] }
+app = { package = "zigbee2mqtt-rs-app", version = "0.8.2", path = "../app", features = [
+    "test-support",
+] }
+devices = { package = "zigbee2mqtt-rs-devices", version = "0.8.2", path = "../../devices", features = [
+    "test-support",
+] }
+model = { package = "zigbee2mqtt-rs-model", version = "0.8.2", path = "../model", features = [
+    "test-support",
+] }
+tokio = { version = "1.54.1", features = ["test-util"] }
+zigbee = { package = "zigbee2mqtt-rs-zigbee", version = "0.8.2", path = "../zigbee", features = [
+    "test-support",
+] }
+zigbee-primitives = "0.4.0"
+zigbee-sim = "0.4.0"
+zigbee-zcl = "0.4.0"
+
+[lints]
+workspace = true

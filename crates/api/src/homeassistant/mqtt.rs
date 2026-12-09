@@ -19,7 +19,7 @@ impl Discovery {
                 let (devices, groups) = (self.device_ids(), self.group_ids());
                 self.cx.spawn(async move {
                     tokio::time::sleep(delay).await;
-                    let online = crate::z2m::bridge::online_payload(true);
+                    let online = crate::bridge::online_payload(true);
                     bus.publish_verbatim("bridge/state", online, true, 1);
                     for ieee in devices {
                         if !cx.state(ieee).is_empty() {

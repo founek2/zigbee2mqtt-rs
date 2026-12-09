@@ -8,7 +8,7 @@ use serde::{Deserialize, Deserializer};
 use serde_json::Value as Json;
 
 use super::Result;
-use crate::z2m::error::ApiError;
+use crate::error::ApiError;
 
 /// The payload as `T`; anything that doesn't fit is zigbee2mqtt's `Invalid payload`.
 pub(super) fn parse<T: DeserializeOwned>(payload: &Json) -> Result<T> {

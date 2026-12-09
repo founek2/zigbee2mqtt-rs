@@ -9,8 +9,8 @@ use super::action::Action;
 use super::payload::{Loose, lenient};
 use super::router::{Request, Routes, route};
 use super::{Empty, Result};
-use crate::z2m::Bridge;
-use crate::z2m::networkmap::{MapType, NetworkMapResponse};
+use crate::Bridge;
+use crate::networkmap::{MapType, NetworkMapResponse};
 use protocol::types::Ieee;
 
 /// The bridge's own requests (zigbee2mqtt's bridge extension and its networkmap extension).
@@ -182,7 +182,7 @@ impl Request for Backup {
     async fn handle(self, b: &Bridge) -> Result<BackupResponse> {
         b.app.backup().await;
         let dir = b.app.zigbee().data_dir().to_path_buf();
-        let zip = tokio::task::spawn_blocking(move || crate::z2m::backup::data_zip(&dir))
+        let zip = tokio::task::spawn_blocking(move || crate::backup::data_zip(&dir))
             .await
             .map_err(anyhow::Error::from)??;
         Ok(BackupResponse {

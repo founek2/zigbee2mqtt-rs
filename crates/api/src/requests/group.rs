@@ -6,9 +6,9 @@ use serde_json::{Map, Value as Json};
 use super::payload::{Loose, lenient};
 use super::router::{Request, Routes, route};
 use super::{EntityOptionsResponse, Renamed, Result};
-use crate::z2m::Bridge;
-use crate::z2m::entity::DeviceRef;
-use crate::z2m::error::ApiError;
+use crate::Bridge;
+use crate::entity::DeviceRef;
+use crate::error::ApiError;
 
 /// `bridge/request/group/*` (zigbee2mqtt's bridge and groups extensions).
 pub(super) const GROUP_REQUESTS: Routes = &[

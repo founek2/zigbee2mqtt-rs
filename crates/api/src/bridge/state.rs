@@ -141,7 +141,7 @@ impl Bridge {
         });
         if homeassistant {
             let supports_ota = definition.as_ref().is_some_and(|def| def.ota.is_some());
-            crate::z2m::homeassistant::adjust_message(&mut message, supports_ota);
+            crate::homeassistant::adjust_message(&mut message, supports_ota);
         }
         self.publish_entity_state(&topic, message, delivery, output);
     }
@@ -174,7 +174,7 @@ impl Bridge {
             (s.homeassistant.enabled, s.advanced.output)
         });
         if homeassistant {
-            crate::z2m::homeassistant::adjust_message(&mut message, false);
+            crate::homeassistant::adjust_message(&mut message, false);
         }
         let topic = settings
             .friendly_name
@@ -403,8 +403,7 @@ mod tests {
     async fn websocket_frames_are_unchanged() {
         use std::sync::Arc;
 
-        use crate::bus::Bus;
-        use crate::transport::websocket::{frame, tests::reference_frame};
+        use crate::bus::{Bus, frame, tests::reference_frame};
         use app::ota::Ota;
         use app::test_support::{controller_in, test_dir};
         use app::{AppEvent, Event};

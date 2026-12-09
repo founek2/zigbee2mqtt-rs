@@ -8,8 +8,8 @@ use super::Result;
 use super::device::Id;
 use super::payload::parse_or;
 use super::router::to_json;
-use crate::z2m::Bridge;
-use crate::z2m::error::ApiError;
+use crate::Bridge;
+use crate::error::ApiError;
 use app::ota::{ImageSource, OtaError, OtaReply, OtaRequest, Transfer};
 use devices::Fields;
 

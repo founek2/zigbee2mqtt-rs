@@ -16,15 +16,13 @@
 //! * `app` (the `zigbee2mqtt-rs-app` crate) — the application (`App`): names, options,
 //!   settings (`app::config`), state, persistence; it implements the core's `Host`, emits the
 //!   `app::Event`s and hosts the extensions
-//! * [`z2m`] — the zigbee2mqtt `bridge/*` API and Home Assistant discovery on the [`bus`]
+//! * `api` (the `zigbee2mqtt-rs-api` crate) — the zigbee2mqtt `bridge/*` API and Home Assistant
+//!   discovery on the message bus (`api::bus`)
 //! * [`transport`] — MQTT and the frontend WebSocket
 //! * [`runtime`] — wiring it all together
 
-pub(crate) mod bus;
 pub mod runtime;
-pub(crate) mod sysinfo;
 pub(crate) mod transport;
-pub(crate) mod z2m;
 
 /// Validating device definition scripts (the `validate-converters` binary).
 pub use devices::validate;

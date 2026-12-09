@@ -9,8 +9,8 @@ use serde_json::Value as Json;
 use super::Result;
 use super::payload::parse;
 use super::router::Request;
-use crate::z2m::Bridge;
-use crate::z2m::error::ApiError;
+use crate::Bridge;
+use crate::error::ApiError;
 use zigbee::{RawDestination, RawZcl, ZclReply};
 
 /// herdsman `ZSpec.HA_ENDPOINT` / `HA_PROFILE_ID`, the defaults of `sendRaw`.

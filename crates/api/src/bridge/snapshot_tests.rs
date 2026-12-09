@@ -335,7 +335,7 @@ async fn bridge_snapshots_match_zigbee2mqtt() {
     let _ = std::fs::remove_dir_all(&dir);
     for (name, payload) in ours {
         let fixture = std::fs::read_to_string(format!(
-            "{}/src/z2m/bridge/fixtures/{name}.json",
+            "{}/src/bridge/fixtures/{name}.json",
             env!("CARGO_MANIFEST_DIR")
         ))
         .unwrap_or_else(|e| panic!("fixture {name}.json: {e} (see the bridge-snapshots skill)"));

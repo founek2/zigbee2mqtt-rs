@@ -17,9 +17,8 @@ ENV CARGO_PROFILE_RELEASE_LTO=true \
 # Cargo.toml / Cargo.lock change rebuilds only the crates that changed instead of all of them.
 # target/ is a cache mount, so the binary is copied out of it in the same step.
 COPY Cargo.toml Cargo.lock ./
-# the build script (build/main.rs) bundles the device definitions (devices/<brand>/<device>.rhai)
-# and generates the ZCL commands from src/protocol/zcl/herdsman_clusters.json
-COPY build build
+# the workspace crates; devices/build.rs bundles the device definitions
+# (devices/<brand>/<device>.rhai), crates/protocol/build.rs generates the ZCL commands
 COPY crates crates
 COPY devices devices
 COPY src src

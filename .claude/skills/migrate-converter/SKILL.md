@@ -194,7 +194,7 @@ Then run:
 
 ```bash
 cargo run -q --bin validate-converters -- devices   # every script loads, no duplicate models
-cargo test --lib devices     # all definitions load, bundling test, your new test
+cargo test -p zigbee2mqtt-rs-devices --lib     # all definitions load, bundling test, your new test
 cargo fmt --check
 cargo clippy --all-targets   # must report 0 warnings
 ```
@@ -206,7 +206,7 @@ If you wrote Rust, review it against section 9 of `references/native-code.md` be
 * Add the device to `docs/verified.yaml` (the hand-curated columns of the device table, by
   model), then regenerate the table with `cargo run --bin print-definition -- --docs`. Never edit
   the table in `docs/devices.md` by hand: vendor, model, link and description come from the
-  definitions, and `cargo test` fails when the table is stale.
+  definitions, and `cargo test --workspace` fails when the table is stale.
   ```yaml
   "SNZB-02LD": {date: 2026-11-27}                                # ✅, not verified on hardware
   "H1Z": {date: 2026-11-30, state: "🟡"}                         # something is left out

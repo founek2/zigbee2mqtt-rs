@@ -11,7 +11,7 @@ use serde_json::Value as Json;
 
 use super::Result;
 use super::payload::{parse, parse_or};
-use crate::z2m::Bridge;
+use crate::Bridge;
 
 /// A request payload, parsed before [`Request::handle`] runs; a payload that doesn't parse is
 /// zigbee2mqtt's `Invalid payload`.

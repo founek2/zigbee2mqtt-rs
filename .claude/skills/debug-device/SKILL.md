@@ -42,7 +42,7 @@ Each call opens a new connection, reads the retained topics the server sends on 
 
 **Debug lines:** `bridge/logging` carries the lines at `advanced.log_level` and above. The debug
 lines, one per received Zigbee frame with its decoded payload, are forwarded only when the
-instance runs with both of these (`src/transport/log_layer.rs`, like zigbee2mqtt):
+instance runs with both of these (`crates/api/src/log_layer.rs`, like zigbee2mqtt):
 
 ```yaml
 advanced:
@@ -135,7 +135,7 @@ when it would answer the question quickly:
 * `request permit_join`, `options` (changes `configuration.yaml`, e.g. `advanced.log_level`),
   `restart`, `backup`, `networkmap` (a network scan floods routers with requests).
 
-Supported bridge requests are routed in `src/z2m/requests/` (`bridge_request`,
+Supported bridge requests are routed in `crates/api/src/requests/` (`bridge_request`,
 `device_request`, `group_request`). Others answer `Request '<x>' is not supported by
 zigbee2mqtt-rs yet`.
 

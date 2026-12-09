@@ -6,7 +6,7 @@ use serde_json::Value as Json;
 use super::Result;
 use super::payload::{Loose, lenient};
 use super::router::Request;
-use crate::z2m::Bridge;
+use crate::Bridge;
 
 /// `device/reporting/configure`.
 #[derive(Deserialize)]
@@ -150,7 +150,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::z2m::requests::payload::parse;
+    use crate::requests::payload::parse;
 
     /// zigbee2mqtt bridge.ts `deviceReportingConfigure`: the request's values, `undefined` ones
     /// left out.

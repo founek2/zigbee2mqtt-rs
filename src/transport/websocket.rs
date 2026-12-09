@@ -12,8 +12,8 @@ use futures::{SinkExt, StreamExt};
 use serde_json::{Value as Json, json};
 use tokio::sync::{broadcast, mpsc};
 
-use crate::bus::{Body, Bus, Inbound, Scope};
-use crate::z2m::Bridge;
+use api::Bridge;
+use api::bus::{Bus, Inbound, Scope, frame};
 use app::config::FrontendSettings;
 use model::tasks::Tasks;
 use protocol::js::stable_stringify;
@@ -170,62 +170,4 @@ fn initial_frames(state: &WsState) -> Vec<String> {
             .map(|(topic, payload)| stable_stringify(&json!({"topic": topic, "payload": payload}))),
     );
     frames
-}
-
-/// A published message as zigbee2mqtt's frontend sends it, `stringify({topic, payload})` (so
-/// `{"payload":..,"topic":..}`): a JSON payload with its keys sorted (`parseJSON(payload,
-/// payload)`), anything else as a string. A payload published sorted is embedded without
-/// parsing it again.
-pub(crate) fn frame(topic: &str, payload: &Body) -> String {
-    let topic = Json::from(topic);
-    if payload.is_json() {
-        format!(r#"{{"payload":{},"topic":{topic}}}"#, payload.sorted())
-    } else {
-        let text = Json::from(payload.as_str());
-        format!(r#"{{"payload":{text},"topic":{topic}}}"#)
-    }
-}
-
-#[cfg(test)]
-pub(crate) mod tests {
-    use super::*;
-    use crate::transport::parse_payload;
-
-    /// zigbee2mqtt's frontend message: `stringify({topic, payload: parseJSON(payload,
-    /// payload)})`.
-    pub(crate) fn reference_frame(topic: &str, payload: &str) -> String {
-        stable_stringify(&json!({"topic": topic, "payload": parse_payload(payload)}))
-    }
-
-    #[test]
-    fn frames_embed_the_payload_byte_for_byte() {
-        let payloads = [
-            r#"{"state":"ON","brightness":254,"color":{"x":0.3127,"y":0.329},"linkquality":96}"#,
-            r#"{"temperature":21.37,"humidity":48.1,"battery":100,"voltage":3005}"#,
-            r#"{"message":"z2m: \"quoted\" \\ back\nslash","level":"info"}"#,
-            r#"{"type":"device_joined","data":{"friendly_name":"Kuchyň ☀","ieee_address":"0x00124b0022334455"}}"#,
-            r#"{"data":{},"status":"error","error":"Device 'x' does not exist","transaction":"a1"}"#,
-            r#"[{"id":1,"members":[],"scenes":[]}]"#,
-            r#"{"state":"online"}"#,
-            r#"{"value":-1.5e-7,"big":18446744073709551615,"neg":-9007199254740993}"#,
-            "online",
-            "",
-            "ON",
-            "21.5",
-            "true",
-            "null",
-            r#""quoted""#,
-            "not {json",
-        ];
-        for payload in payloads {
-            // published sorted or as it is (`JSON.stringify` topics): the frontend sorts both
-            for body in [Body::new(payload.into()), Body::verbatim(payload.into())] {
-                assert_eq!(
-                    frame("dev/a\"b", &body),
-                    reference_frame("dev/a\"b", payload),
-                    "{payload}"
-                );
-            }
-        }
-    }
 }

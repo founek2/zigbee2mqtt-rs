@@ -9,8 +9,8 @@ use super::payload::{Loose, lenient};
 use super::reporting::{Configure, Read};
 use super::router::{Request, Routes, route};
 use super::{EntityOptionsResponse, IdResponse, Renamed, Result};
-use crate::z2m::Bridge;
-use crate::z2m::error::ApiError;
+use crate::Bridge;
+use crate::error::ApiError;
 use app::RemoveDevice;
 use zigbee::ConfigureTrigger;
 

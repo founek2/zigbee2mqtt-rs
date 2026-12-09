@@ -1,6 +1,6 @@
 ---
 name: bridge-snapshots
-description: Check that zigbee2mqtt-rs's bridge/info, bridge/devices, bridge/groups and bridge/definitions are identical to zigbee2mqtt's by running zigbee2mqtt's own bridge extension (with real zigbee-herdsman and zigbee-herdsman-converters) on the same configuration.yaml and database.db, and regenerate the fixtures in src/z2m/bridge/fixtures/. Use this whenever the test bridge_snapshots_match_zigbee2mqtt fails, its fixtures need regenerating, the code that renders these payloads (src/z2m/bridge/snapshots.rs, crates/app/src/config/info.rs, definition payloads, custom clusters) changes, or the user asks whether the bridge payloads, the frontend's device list or definitions match zigbee2mqtt, even if they don't say "snapshot" or "fixture".
+description: Check that zigbee2mqtt-rs's bridge/info, bridge/devices, bridge/groups and bridge/definitions are identical to zigbee2mqtt's by running zigbee2mqtt's own bridge extension (with real zigbee-herdsman and zigbee-herdsman-converters) on the same configuration.yaml and database.db, and regenerate the fixtures in crates/api/src/bridge/fixtures/. Use this whenever the test bridge_snapshots_match_zigbee2mqtt fails, its fixtures need regenerating, the code that renders these payloads (crates/api/src/bridge/snapshots.rs, crates/app/src/config/info.rs, definition payloads, custom clusters) changes, or the user asks whether the bridge payloads, the frontend's device list or definitions match zigbee2mqtt, even if they don't say "snapshot" or "fixture".
 ---
 
 # Compare the bridge snapshots with zigbee2mqtt
@@ -10,12 +10,12 @@ zigbee2mqtt-rs publishes the same `bridge/info`, `bridge/devices`, `bridge/group
 read them. Don't trust a reading of the TypeScript for this: run zigbee2mqtt's own extension on
 the same input and compare.
 
-The test `bridge_snapshots_match_zigbee2mqtt` (`src/z2m/bridge/snapshot_tests.rs`) runs on
-every `cargo test`. It builds a bridge from a fixed `configuration.yaml` and `database.db`
+The test `bridge_snapshots_match_zigbee2mqtt` (`crates/api/src/bridge/snapshot_tests.rs`) runs on
+every `cargo test --workspace`. It builds a bridge from a fixed `configuration.yaml` and `database.db`
 (a coordinator, a Lumi plug with binds and reportings, a disabled switch, a SONOFF sensor with a
 custom cluster, an unsupported device, a device still interviewing, three groups), publishes
 the four payloads through the bus, and compares each, as published, with `stringify` of its
-fixture in `src/z2m/bridge/fixtures/`.
+fixture in `crates/api/src/bridge/fixtures/`.
 
 `scripts/snapshots.js` makes the fixtures. It loads zigbee2mqtt's real settings, `Zigbee`, models,
 bridge and onEvent extensions, with real zigbee-herdsman models and ZCL tables and real
@@ -40,14 +40,14 @@ export NODE_PATH
 DUMP=<scratch dir>/bridge-dump
 # 1. dump the test's input (configuration.yaml, database.db, our info.json) and our payloads
 #    (ours_<name>.json); written before the comparison, so this works while the test fails
-Z2M_BRIDGE_DUMP=$DUMP cargo test --lib bridge_snapshots
+Z2M_BRIDGE_DUMP=$DUMP cargo test -p zigbee2mqtt-rs-api --lib bridge_snapshots
 
 # 2. run zigbee2mqtt's bridge on that input, writing the fixtures
-node .claude/skills/bridge-snapshots/scripts/snapshots.js "$Z2M" $DUMP src/z2m/bridge/fixtures
+node .claude/skills/bridge-snapshots/scripts/snapshots.js "$Z2M" $DUMP crates/api/src/bridge/fixtures
 
 # 3. list the differences by JSON path, then run the test
-python3 .claude/skills/bridge-snapshots/scripts/compare.py $DUMP src/z2m/bridge/fixtures
-cargo test --lib bridge_snapshots
+python3 .claude/skills/bridge-snapshots/scripts/compare.py $DUMP crates/api/src/bridge/fixtures
+cargo test -p zigbee2mqtt-rs-api --lib bridge_snapshots
 ```
 
 `compare.py` compares parsed values. The test also compares bytes: key order (zigbee2mqtt

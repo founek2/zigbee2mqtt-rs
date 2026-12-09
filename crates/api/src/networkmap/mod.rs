@@ -20,7 +20,7 @@ use zigbee::Scan;
 
 /// The format of a network map.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::z2m) enum MapType {
+pub(crate) enum MapType {
     Raw,
     Graphviz,
     Plantuml,
@@ -127,7 +127,7 @@ impl From<&Route> for RouteEntry {
 
 /// `bridge/response/networkmap`: `{type, routes, value}`.
 #[derive(Serialize)]
-pub(in crate::z2m) struct NetworkMapResponse {
+pub(crate) struct NetworkMapResponse {
     #[serde(rename = "type")]
     map_type: &'static str,
     routes: bool,
@@ -219,7 +219,7 @@ fn supports(exposes: &Json) -> String {
 
 impl Bridge {
     /// `bridge/request/networkmap`: scans the network and returns `{type, routes, value}`.
-    pub(in crate::z2m) async fn networkmap(
+    pub(crate) async fn networkmap(
         &self,
         map_type: MapType,
         with_routes: bool,

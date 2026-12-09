@@ -263,7 +263,7 @@ mod tests {
     #[tokio::test]
     async fn requests_are_routed_by_name() {
         let (bridge, _bus, dir) =
-            crate::z2m::bridge::test_support::test_bridge("routes", "homeassistant: false\n");
+            crate::bridge::test_support::test_bridge("routes", "homeassistant: false\n");
         // any payload, names matched in any case
         let r = bridge.handle_request("Health_Check", &json!("")).await;
         assert_eq!(r.unwrap(), json!({"healthy": true}));

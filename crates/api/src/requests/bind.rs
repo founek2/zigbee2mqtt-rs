@@ -9,8 +9,8 @@ use serde::{Deserialize, Serialize};
 use super::Result;
 use super::payload::{Loose, lenient};
 use super::router::Request;
-use crate::z2m::Bridge;
-use crate::z2m::error::ApiError;
+use crate::Bridge;
+use crate::error::ApiError;
 use model::database::DeviceRecord;
 use protocol::types::{DEFAULT_BIND_GROUP_ID, DeviceType, Ieee};
 
@@ -359,7 +359,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::z2m::requests::payload::parse;
+    use crate::requests::payload::parse;
     use model::database::EndpointRecord;
 
     /// zigbee2mqtt bind.ts: `from` / `to` as the request gave them, `to_endpoint` left out when
