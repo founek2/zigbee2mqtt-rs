@@ -3,10 +3,23 @@
 use serde::Deserialize;
 use serde_json::{Map, Value as Json, json};
 
-use super::payload::{Loose, lenient, parse, parse_or};
-use super::{Result, unsupported};
+use super::Result;
+use super::payload::{Loose, lenient};
+use super::router::{Request, Routes, route};
 use crate::z2m::Bridge;
+use crate::z2m::entity::DeviceRef;
 use crate::z2m::error::ApiError;
+
+/// `bridge/request/group/*` (zigbee2mqtt's bridge and groups extensions).
+pub(super) const GROUP_REQUESTS: Routes = &[
+    ("group/add", route::<Add>),
+    ("group/remove", route::<Remove>),
+    ("group/rename", route::<Rename>),
+    ("group/options", route::<Options>),
+    ("group/members/add", route::<AddMember>),
+    ("group/members/remove", route::<RemoveMember>),
+    ("group/members/remove_all", route::<RemoveFromAll>),
+];
 
 #[derive(Deserialize)]
 struct Add {
@@ -46,6 +59,18 @@ struct Member {
     endpoint: Option<Json>,
 }
 
+#[derive(Deserialize)]
+#[serde(transparent)]
+struct AddMember(Member);
+
+#[derive(Deserialize)]
+#[serde(transparent)]
+struct RemoveMember(Member);
+
+#[derive(Deserialize)]
+#[serde(transparent)]
+struct RemoveFromAll(Member);
+
 impl Member {
     /// The response data: the request's group, device and endpoint.
     fn data(&self) -> Json {
@@ -75,69 +100,108 @@ fn new_group_id(id: Option<&Json>) -> Result<Option<u16>> {
     }
 }
 
+impl Request for Add {
+    const BARE: Option<&'static str> = Some("friendly_name");
+    type Response = Json;
+
+    async fn handle(self, b: &Bridge) -> Result<Json> {
+        let friendly_name = self.friendly_name.trim();
+        let id = b
+            .app
+            .add_group(friendly_name, new_group_id(self.id.as_ref())?)?;
+        tracing::info!("Successfully added group '{friendly_name}'");
+        Ok(json!({"friendly_name": friendly_name, "id": id}))
+    }
+}
+
+impl Request for Remove {
+    const BARE: Option<&'static str> = Some("id");
+    type Response = Json;
+
+    async fn handle(self, b: &Bridge) -> Result<Json> {
+        let key = self.id.as_str().trim();
+        let id = b.group_by_name(key)?;
+        let name = b.app.group_name(id);
+        b.app.remove_group(id, self.force).await?;
+        tracing::info!("Successfully removed group '{name}'");
+        Ok(json!({"id": key, "force": self.force}))
+    }
+}
+
+impl Request for Rename {
+    type Response = Json;
+
+    async fn handle(self, b: &Bridge) -> Result<Json> {
+        let id = b.group_by_name(self.from.as_str().trim())?;
+        let to = self.to.trim();
+        let from = b.app.rename_group(id, to, self.homeassistant_rename)?;
+        Ok(json!({"from": from, "to": to, "homeassistant_rename": self.homeassistant_rename}))
+    }
+}
+
+impl Request for Options {
+    type Response = Json;
+
+    async fn handle(self, b: &Bridge) -> Result<Json> {
+        let id = b.group_by_name(self.id.as_str().trim())?;
+        let change = b.app.set_group_options(id, &self.options)?;
+        Ok(b.entity_options_response("group", self.id.as_str(), change))
+    }
+}
+
+impl Request for AddMember {
+    type Response = Json;
+
+    async fn handle(self, b: &Bridge) -> Result<Json> {
+        let r = self.0;
+        let (id, member) = b.group_member(&r)?;
+        let group_name = b.app.group_name(id);
+        b.app
+            .zigbee()
+            .add_group_member(id, member.ieee, member.endpoint)
+            .await?;
+        tracing::info!("Successfully added '{}' to '{group_name}'", member.name);
+        Ok(r.data())
+    }
+}
+
+impl Request for RemoveMember {
+    type Response = Json;
+
+    async fn handle(self, b: &Bridge) -> Result<Json> {
+        let r = self.0;
+        let (id, member) = b.group_member(&r)?;
+        let group_name = b.app.group_name(id);
+        b.app
+            .zigbee()
+            .remove_group_member(id, member.ieee, member.endpoint)
+            .await?;
+        tracing::info!("Successfully removed '{}' from '{group_name}'", member.name);
+        Ok(r.data())
+    }
+}
+
+impl Request for RemoveFromAll {
+    type Response = Json;
+
+    async fn handle(self, b: &Bridge) -> Result<Json> {
+        let r = self.0;
+        let member = b.device_ref(&r.device, r.endpoint.as_ref())?;
+        b.app
+            .zigbee()
+            .remove_from_all_groups(member.ieee, member.endpoint)
+            .await?;
+        tracing::info!("Successfully removed '{}' from all groups", member.name);
+        Ok(r.data())
+    }
+}
+
 impl Bridge {
-    pub(super) async fn group_request(&self, name: &str, p: &Json) -> Result<Json> {
-        let c = &self.app;
-        match name {
-            "group/add" => {
-                let r: Add = parse_or(p, "friendly_name")?;
-                let friendly_name = r.friendly_name.trim();
-                let id = c.add_group(friendly_name, new_group_id(r.id.as_ref())?)?;
-                tracing::info!("Successfully added group '{friendly_name}'");
-                Ok(json!({"friendly_name": friendly_name, "id": id}))
-            }
-            "group/remove" => {
-                let r: Remove = parse_or(p, "id")?;
-                let key = r.id.as_str().trim();
-                let id = self.group_by_name(key)?;
-                let name = c.group_name(id);
-                c.remove_group(id, r.force).await?;
-                tracing::info!("Successfully removed group '{name}'");
-                Ok(json!({"id": key, "force": r.force}))
-            }
-            "group/rename" => {
-                let r: Rename = parse(p)?;
-                let id = self.group_by_name(r.from.as_str().trim())?;
-                let to = r.to.trim();
-                let from = c.rename_group(id, to, r.homeassistant_rename)?;
-                Ok(json!({"from": from, "to": to, "homeassistant_rename": r.homeassistant_rename}))
-            }
-            "group/options" => {
-                let r: Options = parse(p)?;
-                let id = self.group_by_name(r.id.as_str().trim())?;
-                let change = c.set_group_options(id, &r.options)?;
-                Ok(self.entity_options_response("group", r.id.as_str(), change))
-            }
-            "group/members/add" | "group/members/remove" => {
-                let r: Member = parse(p)?;
-                let group = r.group.as_ref().ok_or(ApiError::InvalidPayload)?;
-                let id = self.group_by_name(group.as_str().trim())?;
-                let member = self.device_ref(&r.device, r.endpoint.as_ref())?;
-                let group_name = c.group_name(id);
-                if name == "group/members/add" {
-                    c.zigbee()
-                        .add_group_member(id, member.ieee, member.endpoint)
-                        .await?;
-                    tracing::info!("Successfully added '{}' to '{group_name}'", member.name);
-                } else {
-                    c.zigbee()
-                        .remove_group_member(id, member.ieee, member.endpoint)
-                        .await?;
-                    tracing::info!("Successfully removed '{}' from '{group_name}'", member.name);
-                }
-                Ok(r.data())
-            }
-            "group/members/remove_all" => {
-                let r: Member = parse(p)?;
-                let member = self.device_ref(&r.device, r.endpoint.as_ref())?;
-                c.zigbee()
-                    .remove_from_all_groups(member.ieee, member.endpoint)
-                    .await?;
-                tracing::info!("Successfully removed '{}' from all groups", member.name);
-                Ok(r.data())
-            }
-            other => Err(unsupported(other)),
-        }
+    /// The group and the member of `group/members/add` / `remove`.
+    fn group_member(&self, r: &Member) -> Result<(u16, DeviceRef)> {
+        let group = r.group.as_ref().ok_or(ApiError::InvalidPayload)?;
+        let id = self.group_by_name(group.as_str().trim())?;
+        Ok((id, self.device_ref(&r.device, r.endpoint.as_ref())?))
     }
 }
 

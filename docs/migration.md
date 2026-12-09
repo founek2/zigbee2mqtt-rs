@@ -842,6 +842,27 @@ state.
 
 ### Step 8: typed API
 
+**Status: 8.1 done** (branch `feature/modularity`). Decided: the snapshot tests come before
+the snapshot types (order 8.1, 8.4, 8.2, 8.3), so the switch to structs is checked against
+zigbee2mqtt byte for byte; "done when" covers the bridge API (requests, snapshots, events,
+health, networkmap), not Home Assistant discovery, whose configs are open (user overrides are
+merged into them, keys come from `lookup.json`); the fixtures come from running zigbee2mqtt
+2.14.3's own bridge extension with stubs, like the `ha-discovery` harness. How it differs from
+the sub-steps below:
+
+* **8.1:**
+  * `requests/router.rs`: the `Request` trait (a `Deserialize` payload; `BARE`, the field a
+    bare string or number fills; `type Response: Serialize`; `handle(self, &Bridge)`) and
+    `route::<R>`, a function pointer that parses, handles and serializes. `bridge.rs`,
+    `device.rs` and `group.rs` hold `BRIDGE_REQUESTS`, `DEVICE_REQUESTS` and
+    `GROUP_REQUESTS`; the bind, reporting and action payloads are listed there.
+  * Requests sharing a payload get a `#[serde(transparent)]` newtype each (`Unbind`,
+    `AddMember` / `RemoveMember` / `RemoveFromAll`, `Interview`, ..), so a handler never
+    compares its name. Requests that don't read their payload take `IgnoredAny`.
+  * OTA stays a prefix route (`device/ota_update/`): zigbee2mqtt's OTA extension matches its
+    topics with a pattern of its own, not the bridge's table.
+  * Responses are still `Json` (`type Response = Json`) until 8.3.
+
 **Base:** zigbee2mqtt ships `dist/types/api.d.ts` (`Zigbee2MQTTAPI`), with the request and
 response payload per topic. [api.md](api.md) lists 54 requests.
 

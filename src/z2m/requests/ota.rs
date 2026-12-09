@@ -4,16 +4,20 @@
 use serde_json::{Value as Json, json};
 
 use super::Result;
+use super::device::Id;
+use super::payload::parse_or;
 use crate::app::ota::{ImageSource, OtaError, OtaReply, OtaRequest, Transfer};
 use crate::devices::Fields;
 use crate::z2m::Bridge;
 use crate::z2m::error::ApiError;
 
 impl Bridge {
-    /// `name` is the request below `bridge/request/`, the device is `id`.
-    pub(super) async fn ota_update_request(&self, name: &str, id: &str, p: &Json) -> Result<Json> {
+    /// `kind` is the request below `bridge/request/device/ota_update/`, the device is `id`.
+    pub(super) async fn ota_update_request(&self, kind: &str, p: &Json) -> Result<Json> {
+        let Id { id } = parse_or(p, "id")?;
+        let id = id.as_str().trim();
         let ieee = self.device_by_name(id)?;
-        let reply = match ota_request(name, p) {
+        let reply = match ota_request(kind, p) {
             Ok(request) => self.ota.request(ieee, request).await,
             Err(e) => Err(e),
         };
@@ -22,9 +26,9 @@ impl Bridge {
     }
 }
 
-/// The request named `device/ota_update/<kind>[/<modifier>]`.
-fn ota_request(name: &str, p: &Json) -> std::result::Result<OtaRequest, OtaError> {
-    let mut parts = name.trim_start_matches("device/ota_update/").split('/');
+/// The request `<kind>[/<modifier>]` below `device/ota_update/`.
+fn ota_request(kind: &str, p: &Json) -> std::result::Result<OtaRequest, OtaError> {
+    let mut parts = kind.split('/');
     let kind = parts.next().unwrap_or_default();
     let modifier = parts.next();
     let downgrade = modifier == Some("downgrade");
@@ -78,7 +82,12 @@ pub(crate) async fn ota_test_request(
     name: &str,
     p: &Json,
 ) -> std::result::Result<Json, OtaError> {
-    let reply = ota.request(ieee, ota_request(name, p)?).await?;
+    let reply = ota
+        .request(
+            ieee,
+            ota_request(name.trim_start_matches("device/ota_update/"), p)?,
+        )
+        .await?;
     Ok(ota_response(&ieee.to_string(), reply))
 }
 
@@ -107,7 +116,7 @@ mod tests {
     fn requests_are_parsed_like_zigbee2mqtt() {
         let p = json!({"id": "plug", "url": "https://x/index.json"});
         assert!(matches!(
-            ota_request("device/ota_update/check/downgrade", &p),
+            ota_request("check/downgrade", &p),
             Ok(OtaRequest::Check { url: Some(u), downgrade: true }) if u == "https://x/index.json"
         ));
         let p = json!({"id": "plug", "hex": {"file_name": "a.ota"}, "url": "ignored",
@@ -116,7 +125,7 @@ mod tests {
             image: ImageSource::Upload { data, file_name },
             downgrade: false,
             transfer,
-        }) = ota_request("device/ota_update/update", &p)
+        }) = ota_request("update", &p)
         else {
             panic!("an update of an upload");
         };
@@ -124,18 +133,18 @@ mod tests {
         assert_eq!(transfer.image_block_response_delay, Some(50));
         assert_eq!(transfer.default_maximum_data_size, Some(0));
         assert!(matches!(
-            ota_request("device/ota_update/update/abort", &p),
+            ota_request("update/abort", &p),
             Ok(OtaRequest::Abort)
         ));
         assert!(matches!(
-            ota_request("device/ota_update/schedule", &json!({"id": "plug"})),
+            ota_request("schedule", &json!({"id": "plug"})),
             Ok(OtaRequest::Schedule {
                 image: ImageSource::Index,
                 downgrade: false
             })
         ));
         assert!(matches!(
-            ota_request("device/ota_update/nope", &p),
+            ota_request("nope", &p),
             Err(OtaError::UnknownRequest(k)) if k == "nope"
         ));
     }

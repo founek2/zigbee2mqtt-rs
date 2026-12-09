@@ -4,18 +4,55 @@
 use serde::Deserialize;
 use serde_json::{Map, Value as Json, json};
 
-use super::payload::{Loose, lenient, parse, parse_or};
-use super::{Result, unsupported};
+use super::Result;
+use super::bind::{BindRequest, ClearBinds, Unbind};
+use super::payload::{Loose, lenient};
+use super::reporting::{Configure, Read};
+use super::router::{Request, Routes, route};
 use crate::app::RemoveDevice;
 use crate::core::ConfigureTrigger;
 use crate::z2m::Bridge;
 use crate::z2m::error::ApiError;
 
+/// `bridge/request/device/*` (zigbee2mqtt's bridge and bind extensions; OTA updates are
+/// routed by their own prefix, see `ota.rs`).
+pub(super) const DEVICE_REQUESTS: Routes = &[
+    ("device/bind", route::<BindRequest>),
+    ("device/unbind", route::<Unbind>),
+    ("device/binds/clear", route::<ClearBinds>),
+    ("device/reporting/configure", route::<Configure>),
+    // zigbee2mqtt's older name
+    ("device/configure_reporting", route::<Configure>),
+    ("device/reporting/read", route::<Read>),
+    ("device/rename", route::<Rename>),
+    ("device/remove", route::<Remove>),
+    ("device/options", route::<Options>),
+    (
+        "device/generate_external_definition",
+        route::<GenerateExternalDefinition>,
+    ),
+    ("device/interview", route::<Interview>),
+    ("device/configure", route::<ConfigureDevice>),
+];
+
 /// Requests naming just a device: `{id}` (or the ID alone, where zigbee2mqtt allows it).
 #[derive(Deserialize)]
-struct Id {
-    id: Loose<String>,
+pub(super) struct Id {
+    pub(super) id: Loose<String>,
 }
+
+/// zigbee2mqtt: an object with `id`; the source is a zigbee2mqtt-rs device script.
+#[derive(Deserialize)]
+#[serde(transparent)]
+struct GenerateExternalDefinition(Id);
+
+#[derive(Deserialize)]
+#[serde(transparent)]
+struct Interview(Id);
+
+#[derive(Deserialize)]
+#[serde(transparent)]
+struct ConfigureDevice(Id);
 
 #[derive(Deserialize)]
 struct Rename {
@@ -46,94 +83,104 @@ struct Options {
     options: Map<String, Json>,
 }
 
-impl Bridge {
-    pub(super) async fn device_request(&self, name: &str, p: &Json) -> Result<Json> {
-        let c = &self.app;
-        match name {
-            "device/bind" => self.bind_request(p, false).await,
-            "device/unbind" => self.bind_request(p, true).await,
-            "device/binds/clear" => self.clear_binds_request(p).await,
-            // `device/configure_reporting`: zigbee2mqtt's older name
-            "device/reporting/configure" | "device/configure_reporting" => {
-                self.configure_reporting_request(p).await
-            }
-            "device/reporting/read" => self.read_reporting_request(p).await,
-            "device/rename" => {
-                let r: Rename = parse(p)?;
-                let to = r.to.trim();
-                let ieee = if r.last {
-                    c.zigbee().last_joined().ok_or(ApiError::NoneJoined)?
-                } else {
-                    self.device_by_name(&r.from.ok_or(ApiError::InvalidPayload)?)?
-                };
-                let old = c.rename_device(ieee, to, r.homeassistant_rename)?;
-                Ok(json!({"from": old, "to": to, "homeassistant_rename": r.homeassistant_rename}))
-            }
-            "device/remove" => {
-                let r: Remove = parse_or(p, "id")?;
-                let id = r.id.as_str().trim();
-                let ieee = self.device_by_name(id)?;
-                let name = c.friendly_name(ieee);
-                let flags = format!(
-                    " (block: {}, force: {}, keep config: {}, clear cache: {})",
-                    r.block, r.force, r.keep_config, r.clear_cache
-                );
-                tracing::info!("Removing device '{name}'{flags}");
-                let how = RemoveDevice {
-                    force: r.force,
-                    block: r.block,
-                    keep_config: r.keep_config,
-                };
-                if let Err(error) = c.remove_device(ieee, how).await {
-                    return Err(ApiError::RemoveFailed { name, flags, error });
-                }
-                tracing::info!("Successfully removed device '{name}'{flags}");
-                Ok(json!({"id": id, "block": r.block, "force": r.force,
-                          "keep_config": r.keep_config, "clear_cache": r.clear_cache}))
-            }
-            n if n.starts_with("device/ota_update/") => {
-                let Id { id } = parse_or(p, "id")?;
-                self.ota_update_request(n, id.as_str().trim(), p).await
-            }
-            "device/options" => {
-                let r: Options = parse(p)?;
-                let ieee = self.device_by_name(&r.id)?;
-                let change = c.set_device_options(ieee, &r.options)?;
-                Ok(self.entity_options_response("device", &r.id, change))
-            }
-            "device/generate_external_definition" => {
-                // zigbee2mqtt: an object with `id`; the source is a zigbee2mqtt-rs device script
-                let Id { id } = parse(p)?;
-                let dev = self.device_record(id.as_str())?;
-                let source = crate::devices::generate::generate_source(&dev);
-                Ok(json!({"id": id.0, "source": source}))
-            }
-            "device/interview" => {
-                let Id { id } = parse(p)?;
-                let ieee = self.device_by_name(id.as_str())?;
-                c.zigbee().interview(ieee).await;
-                if c.zigbee().device(ieee).is_none_or(|d| !d.is_interviewed()) {
-                    return Err(ApiError::InterviewFailed(id.0));
-                }
-                Ok(json!({"id": id.0}))
-            }
-            "device/configure" => {
-                let Id { id } = parse_or(p, "id")?;
-                let id = id.as_str().trim();
-                let dev = self.device_record(id)?;
-                if c.zigbee()
-                    .definition_for(&dev)
-                    .is_none_or(|d| d.configure.is_empty())
-                {
-                    return Err(ApiError::CannotConfigure(c.display_name(&dev)));
-                }
-                c.zigbee()
-                    .configure(dev.ieee_addr, ConfigureTrigger::Request)
-                    .await
-                    .map_err(ApiError::ConfigureFailed)?;
-                Ok(json!({"id": id}))
-            }
-            other => Err(unsupported(other)),
+impl Request for Rename {
+    type Response = Json;
+
+    async fn handle(self, b: &Bridge) -> Result<Json> {
+        let c = &b.app;
+        let to = self.to.trim();
+        let ieee = if self.last {
+            c.zigbee().last_joined().ok_or(ApiError::NoneJoined)?
+        } else {
+            b.device_by_name(&self.from.ok_or(ApiError::InvalidPayload)?)?
+        };
+        let old = c.rename_device(ieee, to, self.homeassistant_rename)?;
+        Ok(json!({"from": old, "to": to, "homeassistant_rename": self.homeassistant_rename}))
+    }
+}
+
+impl Request for Remove {
+    const BARE: Option<&'static str> = Some("id");
+    type Response = Json;
+
+    async fn handle(self, b: &Bridge) -> Result<Json> {
+        let (c, r) = (&b.app, self);
+        let id = r.id.as_str().trim();
+        let ieee = b.device_by_name(id)?;
+        let name = c.friendly_name(ieee);
+        let flags = format!(
+            " (block: {}, force: {}, keep config: {}, clear cache: {})",
+            r.block, r.force, r.keep_config, r.clear_cache
+        );
+        tracing::info!("Removing device '{name}'{flags}");
+        let how = RemoveDevice {
+            force: r.force,
+            block: r.block,
+            keep_config: r.keep_config,
+        };
+        if let Err(error) = c.remove_device(ieee, how).await {
+            return Err(ApiError::RemoveFailed { name, flags, error });
         }
+        tracing::info!("Successfully removed device '{name}'{flags}");
+        Ok(json!({"id": id, "block": r.block, "force": r.force,
+                  "keep_config": r.keep_config, "clear_cache": r.clear_cache}))
+    }
+}
+
+impl Request for Options {
+    type Response = Json;
+
+    async fn handle(self, b: &Bridge) -> Result<Json> {
+        let ieee = b.device_by_name(&self.id)?;
+        let change = b.app.set_device_options(ieee, &self.options)?;
+        Ok(b.entity_options_response("device", &self.id, change))
+    }
+}
+
+impl Request for GenerateExternalDefinition {
+    type Response = Json;
+
+    async fn handle(self, b: &Bridge) -> Result<Json> {
+        let Id { id } = self.0;
+        let dev = b.device_record(id.as_str())?;
+        let source = crate::devices::generate::generate_source(&dev);
+        Ok(json!({"id": id.0, "source": source}))
+    }
+}
+
+impl Request for Interview {
+    type Response = Json;
+
+    async fn handle(self, b: &Bridge) -> Result<Json> {
+        let Id { id } = self.0;
+        let c = &b.app;
+        let ieee = b.device_by_name(id.as_str())?;
+        c.zigbee().interview(ieee).await;
+        if c.zigbee().device(ieee).is_none_or(|d| !d.is_interviewed()) {
+            return Err(ApiError::InterviewFailed(id.0));
+        }
+        Ok(json!({"id": id.0}))
+    }
+}
+
+impl Request for ConfigureDevice {
+    const BARE: Option<&'static str> = Some("id");
+    type Response = Json;
+
+    async fn handle(self, b: &Bridge) -> Result<Json> {
+        let c = &b.app;
+        let id = self.0.id.as_str().trim();
+        let dev = b.device_record(id)?;
+        if c.zigbee()
+            .definition_for(&dev)
+            .is_none_or(|d| d.configure.is_empty())
+        {
+            return Err(ApiError::CannotConfigure(c.display_name(&dev)));
+        }
+        c.zigbee()
+            .configure(dev.ieee_addr, ConfigureTrigger::Request)
+            .await
+            .map_err(ApiError::ConfigureFailed)?;
+        Ok(json!({"id": id}))
     }
 }

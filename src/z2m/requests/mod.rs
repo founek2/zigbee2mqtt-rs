@@ -2,8 +2,9 @@
 //! topics.
 //!
 //! Requests are handled by area: the bridge itself (`bridge.rs`), devices (`device.rs`),
-//! bindings (`bind.rs`), reporting (`reporting.rs`) and groups (`group.rs`). Payloads are parsed
-//! into typed structs (`payload.rs`).
+//! bindings (`bind.rs`), reporting (`reporting.rs`), groups (`group.rs`) and OTA updates
+//! (`ota.rs`). Each area lists its requests in a table (`router.rs`) with the type their payload
+//! is parsed into (`payload.rs`).
 
 mod action;
 mod bind;
@@ -15,6 +16,7 @@ mod ota;
 pub(crate) use ota::ota_test_request;
 mod payload;
 mod reporting;
+mod router;
 
 use serde_json::{Map, Value as Json, json};
 
@@ -24,6 +26,9 @@ use super::error::ApiError;
 use crate::app::EntityOptions;
 use crate::bus::Inbound;
 use crate::devices::Verb;
+use bridge::BRIDGE_REQUESTS;
+use device::DEVICE_REQUESTS;
+use group::GROUP_REQUESTS;
 
 type Result<T, E = ApiError> = std::result::Result<T, E>;
 
@@ -128,10 +133,14 @@ impl Bridge {
 
     async fn handle_request(&self, name: &str, p: &Json) -> Result<Json> {
         let name = name.to_lowercase();
-        match name.as_str() {
-            n if n.starts_with("group/") => self.group_request(n, p).await,
-            n if n.starts_with("device/") => self.device_request(n, p).await,
-            n => self.bridge_request(n, p).await,
+        // zigbee2mqtt's OTA extension matches its topics by a pattern of its own
+        if let Some(kind) = name.strip_prefix("device/ota_update/") {
+            return self.ota_update_request(kind, p).await;
+        }
+        let tables = [BRIDGE_REQUESTS, DEVICE_REQUESTS, GROUP_REQUESTS];
+        match router::find(&tables, &name) {
+            Some(handler) => handler(self, p).await,
+            None => Err(unsupported(&name)),
         }
     }
 
@@ -168,6 +177,35 @@ mod tests {
             response(&json!(10), Err(anyhow::anyhow!("boom").into())),
             json!({"data": {}, "status": "error", "error": "boom"})
         );
+    }
+
+    #[test]
+    fn request_tables_have_unique_lower_case_names() {
+        let mut seen = std::collections::HashSet::new();
+        for (name, _) in [BRIDGE_REQUESTS, DEVICE_REQUESTS, GROUP_REQUESTS].concat() {
+            assert_eq!(name, name.to_lowercase());
+            assert!(seen.insert(name), "{name} routed twice");
+        }
+    }
+
+    #[tokio::test]
+    async fn requests_are_routed_by_name() {
+        let (bridge, _bus, dir) =
+            crate::z2m::bridge::test_support::test_bridge("routes", "homeassistant: false\n");
+        // any payload, names matched in any case
+        let r = bridge.handle_request("Health_Check", &json!("")).await;
+        assert_eq!(r.unwrap(), json!({"healthy": true}));
+        // a bare payload where zigbee2mqtt allows one, and an older name
+        let r = bridge.handle_request("device/remove", &json!("nope")).await;
+        assert_eq!(r.unwrap_err().to_string(), "Device 'nope' does not exist");
+        let r = bridge
+            .handle_request("device/configure_reporting", &json!({"id": 1}))
+            .await;
+        assert_eq!(r.unwrap_err().to_string(), "Invalid payload");
+        // not in a table
+        let r = bridge.handle_request("device/nope", &json!({})).await;
+        assert!(matches!(r, Err(ApiError::UnsupportedRequest(n)) if n == "device/nope"));
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

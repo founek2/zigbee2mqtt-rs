@@ -7,7 +7,8 @@ use serde_json::{Value as Json, json};
 use serde::Deserialize;
 
 use super::Result;
-use super::payload::{Loose, lenient, parse};
+use super::payload::{Loose, lenient};
+use super::router::Request;
 use crate::database::DeviceRecord;
 use crate::types::{DeviceType, Ieee};
 use crate::z2m::Bridge;
@@ -46,8 +47,9 @@ enum Target {
     },
 }
 
+/// `device/bind`.
 #[derive(Deserialize)]
-struct BindRequest {
+pub(super) struct BindRequest {
     from: Loose<String>,
     /// a device, the coordinator, a group name, or a group ID (a number)
     to: Json,
@@ -61,8 +63,14 @@ struct BindRequest {
     skip_disable_reporting: bool,
 }
 
+/// `device/unbind`: the payload of `device/bind`.
 #[derive(Deserialize)]
-struct ClearBinds {
+#[serde(transparent)]
+pub(super) struct Unbind(BindRequest);
+
+/// `device/binds/clear`: `{target, ieee_list?}`.
+#[derive(Deserialize)]
+pub(super) struct ClearBinds {
     target: String,
     #[serde(default)]
     ieee_list: Option<Vec<Json>>,
@@ -108,12 +116,45 @@ fn should_bind(
     source_valid && (any_cluster_valid || matching)
 }
 
+impl Request for BindRequest {
+    type Response = Json;
+
+    async fn handle(self, b: &Bridge) -> Result<Json> {
+        b.bind_request(self, false).await
+    }
+}
+
+impl Request for Unbind {
+    type Response = Json;
+
+    async fn handle(self, b: &Bridge) -> Result<Json> {
+        b.bind_request(self.0, true).await
+    }
+}
+
+impl Request for ClearBinds {
+    type Response = Json;
+
+    async fn handle(self, b: &Bridge) -> Result<Json> {
+        let ieee = b.device_by_name(&self.target)?;
+        let list: Vec<String> = match self.ieee_list.as_deref() {
+            Some(l) if !l.is_empty() => l
+                .iter()
+                .filter_map(|e| e.as_str().map(String::from))
+                .collect(),
+            _ => vec!["0xffffffffffffffff".into()],
+        };
+        b.app.zigbee().clear_binds(ieee, &list).await?;
+        b.app.zigbee().notify_devices_changed();
+        Ok(json!({"target": self.target, "ieee_list": list}))
+    }
+}
+
 impl Bridge {
     /// `device/bind` / `device/unbind`.
-    pub(super) async fn bind_request(&self, p: &Json, unbind: bool) -> Result<Json> {
+    async fn bind_request(&self, r: BindRequest, unbind: bool) -> Result<Json> {
         let c = &self.app;
         let verb = if unbind { "unbind" } else { "bind" };
-        let r: BindRequest = parse(p)?;
         let from = r.from.as_str();
         let to_text = text(&r.to).ok_or(ApiError::InvalidPayload)?;
         let source = self
@@ -282,23 +323,6 @@ impl Bridge {
                 }
             }
         }
-    }
-
-    /// `device/binds/clear`: `{target, ieee_list?}`.
-    pub(super) async fn clear_binds_request(&self, p: &Json) -> Result<Json> {
-        let c = &self.app;
-        let r: ClearBinds = parse(p)?;
-        let ieee = self.device_by_name(&r.target)?;
-        let list: Vec<String> = match r.ieee_list.as_deref() {
-            Some(l) if !l.is_empty() => l
-                .iter()
-                .filter_map(|e| e.as_str().map(String::from))
-                .collect(),
-            _ => vec!["0xffffffffffffffff".into()],
-        };
-        c.zigbee().clear_binds(ieee, &list).await?;
-        c.zigbee().notify_devices_changed();
-        Ok(json!({"target": r.target, "ieee_list": list}))
     }
 }
 

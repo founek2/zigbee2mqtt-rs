@@ -8,6 +8,7 @@ use serde_json::{Value as Json, json};
 
 use super::Result;
 use super::payload::parse;
+use super::router::Request;
 use crate::core::{RawDestination, RawZcl, ZclReply};
 use crate::z2m::Bridge;
 use crate::z2m::error::ApiError;
@@ -18,8 +19,9 @@ const HA_PROFILE_ID: u16 = 0x0104;
 /// herdsman `ZSpec.BROADCAST_MIN`: network addresses from here on are broadcasts.
 const BROADCAST_MIN: u16 = 0xfff8;
 
+/// `bridge/request/action`: `{action, params}`.
 #[derive(Deserialize)]
-struct Action {
+pub(super) struct Action {
     action: String,
     #[serde(default)]
     params: Json,
@@ -148,15 +150,15 @@ fn zcl_payload_json(reply: &ZclReply) -> Json {
     })
 }
 
-impl Bridge {
-    /// `bridge/request/action`: `{action, params}`; the action's result is the response data
-    /// (none for a frame without a response).
-    pub(super) async fn action_request(&self, p: &Json) -> Result<Json> {
-        let Action { action, params } = parse(p)?;
-        match action.as_str() {
+/// The action's result is the response data (none for a frame without a response).
+impl Request for Action {
+    type Response = Json;
+
+    async fn handle(self, b: &Bridge) -> Result<Json> {
+        match self.action.as_str() {
             "raw" => {
-                let raw: RawParams = parse(&params)?;
-                let reply = self.app.zigbee().send_raw_zcl(&raw.into_raw()?).await?;
+                let raw: RawParams = parse(&self.params)?;
+                let reply = b.app.zigbee().send_raw_zcl(&raw.into_raw()?).await?;
                 Ok(reply.as_ref().map_or(Json::Null, zcl_payload_json))
             }
             "philips_hue_factory_reset" => {

@@ -4,11 +4,13 @@ use serde::Deserialize;
 use serde_json::{Value as Json, json};
 
 use super::Result;
-use super::payload::{Loose, lenient, parse};
+use super::payload::{Loose, lenient};
+use super::router::Request;
 use crate::z2m::Bridge;
 
+/// `device/reporting/configure`.
 #[derive(Deserialize)]
-struct Configure {
+pub(super) struct Configure {
     id: Loose<String>,
     #[serde(default)]
     endpoint: Option<Json>,
@@ -23,7 +25,7 @@ struct Configure {
 /// `device/reporting/read`: `{id, endpoint, cluster, configs: [{attribute, direction?}],
 /// manufacturerCode?}`.
 #[derive(Deserialize)]
-struct Read {
+pub(super) struct Read {
     id: Loose<String>,
     #[serde(default)]
     endpoint: Option<Json>,
@@ -40,12 +42,12 @@ struct ReadConfig {
     direction: u8,
 }
 
-impl Bridge {
-    /// `device/reporting/configure`.
-    pub(super) async fn configure_reporting_request(&self, p: &Json) -> Result<Json> {
-        let c = &self.app;
-        let r: Configure = parse(p)?;
-        let device = self.device_ref(r.id.as_str(), r.endpoint.as_ref())?;
+impl Request for Configure {
+    type Response = Json;
+
+    async fn handle(self, b: &Bridge) -> Result<Json> {
+        let (c, r) = (&b.app, self);
+        let device = b.device_ref(r.id.as_str(), r.endpoint.as_ref())?;
         let (cluster, attribute) = (r.cluster.as_str(), r.attribute.as_str());
         let (min, max) = (r.minimum_report_interval, r.maximum_report_interval);
         let change = r.reportable_change.unwrap_or(json!(0));
@@ -75,12 +77,14 @@ impl Bridge {
             "reportable_change": change,
         }))
     }
+}
 
-    /// `device/reporting/read`.
-    pub(super) async fn read_reporting_request(&self, p: &Json) -> Result<Json> {
-        let c = &self.app;
-        let r: Read = parse(p)?;
-        let device = self.device_ref(r.id.as_str(), r.endpoint.as_ref())?;
+impl Request for Read {
+    type Response = Json;
+
+    async fn handle(self, b: &Bridge) -> Result<Json> {
+        let (c, r) = (&b.app, self);
+        let device = b.device_ref(r.id.as_str(), r.endpoint.as_ref())?;
         let attributes: Vec<(String, u8)> = r
             .configs
             .iter()
