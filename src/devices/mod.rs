@@ -31,7 +31,8 @@ pub use action::{
     EndpointSelector, Restore, SceneChange, SceneState, ZclAction, ZclCommand,
 };
 pub use definition::{
-    Definition, DefinitionBody, Fingerprint, FingerprintEndpoint, OtaExtraMetas, Source, WhiteLabel,
+    Definition, DefinitionBody, DefinitionPayload, Fingerprint, FingerprintEndpoint, OtaExtraMetas,
+    Source, WhiteLabel,
 };
 pub use payload::{Fields, PayloadExt};
 

@@ -1,18 +1,19 @@
 //! `bridge/health` (zigbee2mqtt's health extension): process, OS, MQTT and per device figures,
 //! published every `health.interval` minutes. Process and OS figures come from [`crate::sysinfo`].
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use serde_json::{Map, Value as Json, json};
+use serde::Serialize;
 
 use super::Bridge;
 use crate::sysinfo;
 use crate::types::Ieee;
 use crate::util::now_ms;
 
-/// Message / leave counters per device, since the start.
+/// Message / leave counters per device, since the start or the last reset (zigbee2mqtt's
+/// `eventBus.stats.devices`).
 #[derive(Default)]
 pub(super) struct HealthStats {
     devices: HashMap<Ieee, DeviceStats>,
@@ -21,15 +22,59 @@ pub(super) struct HealthStats {
 #[derive(Default)]
 struct DeviceStats {
     messages: u64,
+    /// the first message counted (`lastSeenChanges.first`)
+    first: Option<Instant>,
     leave_count: u64,
     network_address_changes: u64,
     /// last known network address
     nwk: Option<u16>,
 }
 
+/// `bridge/health`, in zigbee2mqtt's key order (it writes it with `JSON.stringify`).
+#[derive(Debug, Serialize)]
+pub(super) struct Health {
+    response_time: i64,
+    os: OsHealth,
+    process: ProcessHealth,
+    mqtt: MqttHealth,
+    devices: BTreeMap<String, DeviceHealth>,
+}
+
+#[derive(Debug, Serialize)]
+struct OsHealth {
+    load_average: Vec<f64>,
+    memory_used_mb: f64,
+    memory_percent: f64,
+}
+
+#[derive(Debug, Serialize)]
+struct ProcessHealth {
+    uptime_sec: f64,
+    memory_used_mb: f64,
+    memory_percent: f64,
+}
+
+#[derive(Debug, Serialize)]
+struct MqttHealth {
+    connected: bool,
+    queued: u64,
+    published: u64,
+    received: u64,
+}
+
+#[derive(Debug, PartialEq, Serialize)]
+struct DeviceHealth {
+    messages: u64,
+    messages_per_sec: f64,
+    leave_count: u64,
+    network_address_changes: u64,
+}
+
 impl HealthStats {
     pub(super) fn message(&mut self, ieee: Ieee) {
-        self.devices.entry(ieee).or_default().messages += 1;
+        let s = self.devices.entry(ieee).or_default();
+        s.messages += 1;
+        s.first.get_or_insert_with(Instant::now);
     }
 
     pub(super) fn left(&mut self, ieee: Ieee) {
@@ -56,29 +101,28 @@ impl HealthStats {
         }
     }
 
-    fn devices_json(&self, uptime_sec: f64) -> Map<String, Json> {
+    /// The devices with something counted; messages per second since the first message.
+    fn devices(&self, now: Instant) -> BTreeMap<String, DeviceHealth> {
         self.devices
             .iter()
             .filter(|(_, s)| s.messages > 0 || s.leave_count > 0 || s.network_address_changes > 0)
             .map(|(ieee, s)| {
+                let elapsed = s.first.map(|first| now.duration_since(first).as_secs_f64());
                 #[expect(
                     clippy::cast_precision_loss,
                     reason = "message counts are far below 2^52"
                 )]
-                let per_sec = if uptime_sec > 0.0 {
-                    round2(s.messages as f64 / uptime_sec)
-                } else {
-                    0.0
+                let per_sec = match elapsed {
+                    Some(secs) if secs > 0.0 => round4(s.messages as f64 / secs),
+                    _ => 0.0,
                 };
-                (
-                    ieee.to_string(),
-                    json!({
-                        "messages": s.messages,
-                        "messages_per_sec": per_sec,
-                        "leave_count": s.leave_count,
-                        "network_address_changes": s.network_address_changes,
-                    }),
-                )
+                let health = DeviceHealth {
+                    messages: s.messages,
+                    messages_per_sec: per_sec,
+                    leave_count: s.leave_count,
+                    network_address_changes: s.network_address_changes,
+                };
+                (ieee.to_string(), health)
             })
             .collect()
     }
@@ -88,15 +132,19 @@ fn round2(v: f64) -> f64 {
     (v * 100.0).round() / 100.0
 }
 
+fn round4(v: f64) -> f64 {
+    (v * 10_000.0).round() / 10_000.0
+}
+
 impl Bridge {
-    /// The `bridge/health` payload.
-    pub fn health_json(&self) -> Json {
+    /// The `bridge/health` payload (zigbee2mqtt `checkHealth`).
+    fn health(&self) -> Health {
         let uptime = self.started.elapsed().as_secs_f64();
         let rss_kb = sysinfo::process_rss_kb().unwrap_or_default();
         let (total_kb, available_kb) = sysinfo::system_memory_kb().unwrap_or_default();
         let percent = |kb: f64| {
             if total_kb > 0.0 {
-                round2(kb / total_kb * 100.0)
+                round4(kb / total_kb * 100.0)
             } else {
                 0.0
             }
@@ -114,35 +162,34 @@ impl Bridge {
             for (ieee, nwk) in &addresses {
                 stats.network_address(*ieee, *nwk);
             }
-            stats.devices_json(uptime)
+            stats.devices(Instant::now())
         };
-        json!({
-            "healthy": true,
-            "response_time": now_ms(),
-            "process": {
-                "uptime_sec": uptime.round(),
-                "memory_used_mb": round2(rss_kb / 1024.0),
-                "memory_percent": percent(rss_kb),
+        Health {
+            response_time: now_ms(),
+            os: OsHealth {
+                load_average: sysinfo::load_average(),
+                memory_used_mb: round2((total_kb - available_kb) / 1024.0),
+                memory_percent: percent(total_kb - available_kb),
             },
-            "os": {
-                "load_average": sysinfo::load_average(),
-                "memory_used_mb": round2((total_kb - available_kb) / 1024.0),
-                "memory_percent": percent(total_kb - available_kb),
+            process: ProcessHealth {
+                uptime_sec: uptime.floor(),
+                memory_used_mb: round2(rss_kb / 1024.0),
+                memory_percent: percent(rss_kb),
             },
-            "mqtt": {
-                "connected": connected,
-                "queued": 0,
-                "published": published,
-                "received": received,
+            mqtt: MqttHealth {
+                connected,
+                queued: 0,
+                published,
+                received,
             },
-            "devices": devices,
-        })
+            devices,
+        }
     }
 
     /// zigbee2mqtt `checkHealth`: the `bridge/health` payload; with `health.reset_on_check` (read
     /// now) the counters start from 0 afterwards.
-    fn check_health(&self) -> Json {
-        let health = self.health_json();
+    fn check_health(&self) -> Health {
+        let health = self.health();
         if self.app.settings().borrow().health.reset_on_check {
             self.health.lock().reset();
             self.bus.mqtt_stats().reset_counts();
@@ -162,7 +209,8 @@ impl Bridge {
             loop {
                 tick.tick().await;
                 // retained with QoS 1 and written with `JSON.stringify`, like zigbee2mqtt
-                let health = this.check_health().to_string();
+                let health = serde_json::to_string(&this.check_health());
+                let health = health.expect("bridge/health serializes");
                 this.bus.publish_verbatim("bridge/health", health, true, 1);
             }
         });
@@ -171,6 +219,8 @@ impl Bridge {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::{Value as Json, json};
+
     use super::*;
 
     #[test]
@@ -184,15 +234,48 @@ mod tests {
         s.network_address(a, 0x1234);
         s.network_address(a, 0x4321);
         s.network_address(b, 0x0001);
-        let d = s.devices_json(4.0);
+        // messages per second since the first message (zigbee2mqtt `lastSeenChanges.first`)
+        let first = Instant::now();
+        s.devices.get_mut(&a).unwrap().first = Some(first);
+        let d = s.devices(first + Duration::from_secs(3));
         assert_eq!(
-            d["0x00124b0000000001"],
-            json!({"messages": 2, "messages_per_sec": 0.5, "leave_count": 1, "network_address_changes": 1})
+            serde_json::to_value(&d["0x00124b0000000001"]).unwrap(),
+            json!({"messages": 2, "messages_per_sec": 0.6667, "leave_count": 1, "network_address_changes": 1})
         );
         assert!(
             !d.contains_key("0x00124b0000000002"),
             "devices without activity are left out"
         );
+    }
+
+    /// zigbee2mqtt health.ts `checkHealth`: written with `JSON.stringify`, so in its key order,
+    /// without a `healthy` key.
+    #[tokio::test]
+    async fn health_keys_in_zigbee2mqtts_order() {
+        let (bridge, _bus, dir) = super::super::bridge::test_support::test_bridge(
+            "health-order",
+            "homeassistant: false\n",
+        );
+        let text = serde_json::to_string(&bridge.health()).unwrap();
+        let health: Json = serde_json::from_str(&text).unwrap();
+        let keys = |v: &Json| v.as_object().unwrap().keys().cloned().collect::<Vec<_>>();
+        assert_eq!(
+            keys(&health),
+            ["response_time", "os", "process", "mqtt", "devices"]
+        );
+        assert_eq!(
+            keys(&health["os"]),
+            ["load_average", "memory_used_mb", "memory_percent"]
+        );
+        assert_eq!(
+            keys(&health["process"]),
+            ["uptime_sec", "memory_used_mb", "memory_percent"]
+        );
+        assert_eq!(
+            keys(&health["mqtt"]),
+            ["connected", "queued", "published", "received"]
+        );
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     /// zigbee2mqtt `health.ts`: `if (settings.get().health.reset_on_check) this.clearStats()`
@@ -204,15 +287,12 @@ mod tests {
             "homeassistant: false\n",
         );
         let a = Ieee(0x0012_4b00_0000_0001);
+        let check = || serde_json::to_value(bridge.check_health()).unwrap();
         let messages = |health: &Json| health["devices"]["0x00124b0000000001"]["messages"].clone();
         bridge.health.lock().message(a);
         bus.mqtt_stats().count_published();
-        assert_eq!(messages(&bridge.check_health()), 1);
-        assert_eq!(
-            messages(&bridge.check_health()),
-            1,
-            "kept without reset_on_check"
-        );
+        assert_eq!(messages(&check()), 1);
+        assert_eq!(messages(&check()), 1, "kept without reset_on_check");
         let options = json!({"health": {"reset_on_check": true}});
         let restart = bridge
             .app
@@ -220,10 +300,10 @@ mod tests {
             .await
             .unwrap();
         assert!(!restart, "health.reset_on_check is live");
-        let health = bridge.check_health();
+        let health = check();
         assert_eq!(messages(&health), 1);
         assert_eq!(health["mqtt"]["published"], 1);
-        let health = bridge.check_health();
+        let health = check();
         assert_eq!(health["devices"], json!({}), "counted again from 0");
         assert_eq!(health["mqtt"]["published"], 0);
         let _ = std::fs::remove_dir_all(dir);

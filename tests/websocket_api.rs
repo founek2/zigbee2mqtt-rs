@@ -545,7 +545,8 @@ async fn options_health_networkmap_and_bindings() {
     // bridge/health is published at startup (retained)
     let initial = wait_all(&mut ws, &["bridge/health", "bridge/info"]).await;
     let health = &initial["bridge/health"];
-    assert_eq!(health["healthy"], true);
+    // zigbee2mqtt 2.14.3 `checkHealth` has no `healthy` key (only the health_check response)
+    assert!(health.get("healthy").is_none(), "{health}");
     assert!(health["response_time"].as_i64().unwrap() > 0);
     for key in ["process", "os", "mqtt", "devices"] {
         assert!(health[key].is_object(), "{key} in {health}");

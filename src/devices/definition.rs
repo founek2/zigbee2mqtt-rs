@@ -407,37 +407,56 @@ impl Definition {
         e
     }
 
-    /// The `definition` object of `bridge/devices` (without device options).
+    /// The `definition` object of `bridge/devices` (without device options), as JSON.
     pub fn payload(&self, device: Option<&DeviceRecord>) -> Json {
-        self.payload_with(device, &Payload::new())
+        serde_json::to_value(self.payload_with(device, &Payload::new()))
+            .expect("a definition payload serializes")
     }
 
     /// The `definition` object of `bridge/devices` for a device with these options (zigbee2mqtt
     /// `getDefinitionPayload`).
-    pub fn payload_with(&self, device: Option<&DeviceRecord>, options: &Payload) -> Json {
-        let mut payload = json!({
-            "source": self.source.as_str(),
-            "model": self.model,
-            "vendor": self.vendor,
-            "description": self.description,
-            "exposes": self.exposes_with_linkquality(device, options),
-            "supports_ota": self.ota.is_some(),
-            "options": self.options,
-            // herdsman-converters' default; no bundled definition has a version of its own
-            "version": "0.0.0",
-        });
+    pub fn payload_with(
+        &self,
+        device: Option<&DeviceRecord>,
+        options: &Payload,
+    ) -> DefinitionPayload<'_> {
         // the device option `icon` (definitions have none), with `$zigbeeModel` and `$model`
-        if let Some(icon) = options.get("icon").and_then(Json::as_str) {
+        let icon = options.get("icon").and_then(Json::as_str).map(|icon| {
             let model_id = device
                 .and_then(|d| d.model_id.as_deref())
                 .unwrap_or_default();
-            let icon = icon
-                .replace("$zigbeeModel", &sanitize_image_parameter(model_id))
-                .replace("$model", &sanitize_image_parameter(&self.model));
-            payload["icon"] = json!(icon);
+            icon.replace("$zigbeeModel", &sanitize_image_parameter(model_id))
+                .replace("$model", &sanitize_image_parameter(&self.model))
+        });
+        DefinitionPayload {
+            source: self.source,
+            model: &self.model,
+            vendor: &self.vendor,
+            description: &self.description,
+            exposes: self.exposes_with_linkquality(device, options),
+            supports_ota: self.ota.is_some(),
+            options: &self.options,
+            version: "0.0.0",
+            icon,
         }
-        payload
     }
+}
+
+/// The `definition` object of `bridge/devices` and of the `device_interview` event (zigbee2mqtt
+/// `getDefinitionPayload`).
+#[derive(Debug, Serialize)]
+pub struct DefinitionPayload<'a> {
+    pub source: Source,
+    pub model: &'a str,
+    pub vendor: &'a str,
+    pub description: &'a str,
+    pub exposes: Vec<Expose>,
+    pub supports_ota: bool,
+    pub options: &'a [Expose],
+    /// herdsman-converters' default; no bundled definition has a version of its own
+    pub version: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
 }
 
 /// zigbee2mqtt `sanitizeImageParameter`: `/\?|&|[^a-z\d\- _./:]/gi` replaced by `-`, per UTF-16

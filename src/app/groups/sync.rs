@@ -138,8 +138,8 @@ impl App {
                 continue;
             };
             let settings = self.device_settings(dev.ieee_addr);
-            let exposed =
-                exposed_properties(&def.payload_with(Some(&dev), &settings.options)["exposes"]);
+            let exposes = def.exposes_with_linkquality(Some(&dev), &settings.options);
+            let exposed = exposed_properties(&serde_json::to_value(exposes).unwrap_or_default());
             let payload = member_update(update, &exposed);
             if !payload.is_empty() {
                 self.publish_member_state(dev.ieee_addr, payload);

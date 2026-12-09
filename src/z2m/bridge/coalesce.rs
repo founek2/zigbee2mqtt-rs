@@ -19,7 +19,6 @@ use std::ops::BitOr;
 use std::sync::Arc;
 use std::time::Duration;
 
-use serde_json::Value as Json;
 use tokio::sync::{mpsc, oneshot};
 use tokio::time::Instant;
 
@@ -118,10 +117,10 @@ impl Bridge {
 
     /// A `bridge/event` that zigbee2mqtt precedes with fresh snapshots (`publishDevices()`
     /// before `device_joined`, ...): `stale` and every other stale snapshot go out first.
-    pub(super) fn publish_event(&self, stale: Snapshots, kind: &str, data: Json) {
+    pub(super) fn publish_event(&self, stale: Snapshots, event: &super::BridgeEvent<'_>) {
         self.mark(stale);
         self.publish_stale();
-        self.bus.event(kind, data);
+        self.bus.event(event);
     }
 
     /// Publishes a `bridge/response/*` after the snapshots that the request changed, like

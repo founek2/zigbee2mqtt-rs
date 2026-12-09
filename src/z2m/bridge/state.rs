@@ -2,49 +2,82 @@
 //! `device` (`mqtt.include_device_information`), and `advanced.output` (`<name>` with the JSON
 //! state and / or `<name>/<attribute>` per attribute).
 
-use serde_json::{Map, Value as Json, json};
+use serde::Serialize;
+use serde_json::{Map, Value as Json};
 
 use super::Bridge;
 use crate::config::{Delivery, LastSeen, Output};
 use crate::database::DeviceRecord;
 use crate::devices::{Payload, PayloadExt};
-use crate::types::{EntityId, Ieee};
+use crate::types::{DeviceType, EntityId, Ieee};
 
 /// `advanced.last_seen` formatting of a device's last seen time.
 fn format_last_seen(ts: i64, mode: LastSeen) -> Option<Json> {
     let dt = chrono::DateTime::from_timestamp_millis(ts)?;
     match mode {
-        LastSeen::Iso8601 => Some(json!(
-            dt.to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
+        LastSeen::Iso8601 => Some(Json::from(
+            dt.to_rfc3339_opts(chrono::SecondsFormat::Millis, true),
         )),
-        LastSeen::Iso8601Local => Some(json!(
+        LastSeen::Iso8601Local => Some(Json::from(
             dt.with_timezone(&chrono::Local)
-                .to_rfc3339_opts(chrono::SecondsFormat::Millis, false)
+                .to_rfc3339_opts(chrono::SecondsFormat::Millis, false),
         )),
-        LastSeen::Epoch => Some(json!(ts)),
+        LastSeen::Epoch => Some(Json::from(ts)),
         LastSeen::Disable => None,
     }
 }
 
-/// zigbee2mqtt `mqtt.include_device_information`: the `device` object of a state message.
+/// zigbee2mqtt `mqtt.include_device_information`: the `device` object of a state message
+/// (values herdsman leaves `undefined` are left out).
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DeviceInformation<'a> {
+    friendly_name: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    model: Option<&'a str>,
+    ieee_addr: Ieee,
+    network_address: u16,
+    #[serde(rename = "type")]
+    device_type: DeviceType,
+    #[serde(rename = "manufacturerID", skip_serializing_if = "Option::is_none")]
+    manufacturer_id: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    power_source: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    application_version: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    stack_version: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    zcl_version: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    hardware_version: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    date_code: Option<&'a str>,
+    #[serde(rename = "softwareBuildID", skip_serializing_if = "Option::is_none")]
+    software_build_id: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    manufacturer_name: Option<&'a str>,
+}
+
 fn device_information(friendly_name: &str, model: Option<&str>, d: &DeviceRecord) -> Json {
-    json!({
-        "friendlyName": friendly_name,
-        "model": model,
-        "ieeeAddr": d.ieee_addr,
-        "networkAddress": d.nwk_addr,
-        "type": d.device_type,
-        "manufacturerID": d.manuf_id,
-        "powerSource": d.power_source,
-        "applicationVersion": d.app_version,
-        "stackVersion": d.stack_version,
-        "zclVersion": d.zcl_version,
-        "hardwareVersion": d.hw_version,
-        "dateCode": d.date_code,
-        "softwareBuildID": d.sw_build_id,
+    let info = DeviceInformation {
+        friendly_name,
+        model,
+        ieee_addr: d.ieee_addr,
+        network_address: d.nwk_addr,
+        device_type: d.device_type,
+        manufacturer_id: d.manuf_id,
+        power_source: d.power_source.as_deref(),
+        application_version: d.app_version,
+        stack_version: d.stack_version,
+        zcl_version: d.zcl_version,
+        hardware_version: d.hw_version,
+        date_code: d.date_code.as_deref(),
+        software_build_id: d.sw_build_id.as_deref(),
         // the manufacturer name can contain \u0000 (home-assistant/core#85691)
-        "manufacturerName": d.manuf_name.as_deref().map(|n| n.split('\0').next().unwrap_or(n)),
-    })
+        manufacturer_name: (d.manuf_name.as_deref()).map(|n| n.split('\0').next().unwrap_or(n)),
+    };
+    serde_json::to_value(info).expect("device information serializes")
 }
 
 /// zigbee2mqtt `iteratePayloadAttributeOutput`: the `<topic>/<attribute>` messages of a state.
@@ -56,7 +89,7 @@ fn attribute_messages(root: &str, payload: &Map<String, Json>, out: &mut Vec<(St
             .then(|| value.as_object())
             .flatten()
             .filter(|c| ["r", "g", "b"].iter().all(|k| c.contains_key(*k)))
-            .map(|c| json!([c["r"], c["g"], c["b"]]));
+            .map(|c| Json::Array(vec![c["r"].clone(), c["g"].clone(), c["b"].clone()]));
         let value = rgb.as_ref().unwrap_or(value);
         let message = match value {
             Json::Null => String::new(),
@@ -128,9 +161,8 @@ impl Bridge {
             EntityId::Device(ieee) => self.app.friendly_name(ieee),
             EntityId::Group(id) => self.app.group_name(id),
         };
-        let state = if online { "online" } else { "offline" };
         // written with `JSON.stringify` by zigbee2mqtt
-        let payload = json!({ "state": state }).to_string();
+        let payload = super::payloads::online_payload(online);
         (self.bus).publish_verbatim(&format!("{name}/availability"), payload, true, 1);
     }
 
@@ -244,6 +276,8 @@ impl Bridge {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
 
     /// `<name>/availability` like zigbee2mqtt's availability extension: retained, QoS 1, and
@@ -327,6 +361,9 @@ mod tests {
         assert_eq!(info["networkAddress"], 1234);
         assert_eq!(info["type"], "Router");
         assert_eq!(info["model"], "LED1545G12");
+        // `undefined` in herdsman: left out
+        assert!(info.get("applicationVersion").is_none());
+        assert!(info.get("dateCode").is_none());
     }
 
     /// zigbee2mqtt `publishEntityState`: a device's or group's `qos` and `retention`

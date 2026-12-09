@@ -842,7 +842,7 @@ state.
 
 ### Step 8: typed API
 
-**Status: 8.1 and 8.4 done** (branch `feature/modularity`). Decided: the snapshot tests come before
+**Status: 8.1, 8.4 and 8.2 done** (branch `feature/modularity`). Decided: the snapshot tests come before
 the snapshot types (order 8.1, 8.4, 8.2, 8.3), so the switch to structs is checked against
 zigbee2mqtt byte for byte; "done when" covers the bridge API (requests, snapshots, events,
 health, networkmap), not Home Assistant discovery, whose configs are open (user overrides are
@@ -891,6 +891,30 @@ the sub-steps below:
       `max`. The device scripts still lack the attributes' metadata:
       [notes/custom-attribute-metadata.md](notes/custom-attribute-metadata.md).
   * The rendering moved from `z2m/bridge/mod.rs` to `z2m/bridge/snapshots.rs`.
+* **8.2:**
+  * `#[derive(Serialize)]` structs, next to the code that builds them: `bridge/devices`,
+    `bridge/groups`, `bridge/definitions` in `snapshots.rs` (herdsman's cluster table and action
+    names stay embedded as `RawValue`); `bridge/event` (`BridgeEvent`, tagged
+    `{"type", "data"}`), `bridge/info`, and the online / offline payload of `bridge/state` and
+    availability (`online_payload`, also used by Home Assistant discovery) in `payloads.rs`;
+    `bridge/health` in `health.rs`; the `device` object of `include_device_information` in
+    `state.rs`. Values zigbee2mqtt leaves `undefined` are `Option`s skipped when `None`.
+  * `Definition::payload_with` returns a typed `DefinitionPayload` (zigbee2mqtt
+    `getDefinitionPayload`); `payload()` still gives JSON for the device tests and `--print`.
+    `Bus::event` takes any `Serialize`.
+  * Open values stay `Json`: exposes inside a definition are `Expose`s, the settings in
+    `bridge/info` (`config`) and `config_schema`, a reporting's `reportable_change`.
+  * Fixed on the way, from zigbee2mqtt 2.14.3's source:
+    * `bridge/health` (written with `JSON.stringify`, so its key order counts) has no
+      `healthy` key, comes in zigbee2mqtt's order (`response_time, os, process, mqtt,
+      devices`), rounds percentages and messages per second to 4 places, takes `uptime_sec`
+      rounded down, and counts messages per second from a device's first message since the
+      last reset. Still different: zigbee2mqtt publishes it first after one interval, we at
+      startup;
+    * `device_interview` leaves `definition` out when there is none (was `null`);
+    * the `device` object of a state message leaves out values the device record lacks (was
+      `null`).
+  * The network map's payload (a request response) is typed in 8.3.
 
 **Base:** zigbee2mqtt ships `dist/types/api.d.ts` (`Zigbee2MQTTAPI`), with the request and
 response payload per topic. [api.md](api.md) lists 54 requests.

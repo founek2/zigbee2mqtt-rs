@@ -3,6 +3,7 @@
 //! coalesced ([`coalesce`]).
 
 mod coalesce;
+mod payloads;
 #[cfg(test)]
 mod snapshot_tests;
 mod snapshots;
@@ -15,7 +16,7 @@ pub(super) mod test_support;
 use std::sync::Arc;
 use std::time::Duration;
 
-use serde_json::{Value as Json, json};
+use serde_json::Value as Json;
 use tokio::sync::mpsc;
 
 use crate::app::App;
@@ -26,6 +27,8 @@ use crate::core::{Changed, CoreEvent, InterviewStatus};
 use crate::tasks::Tasks;
 use crate::types::Ieee;
 use coalesce::Snapshots;
+pub(super) use payloads::online_payload;
+use payloads::{BridgeEvent, DeviceRef, Interview};
 
 /// Emulated zigbee2mqtt version (the frontend uses it to enable features).
 pub const Z2M_VERSION: &str = "2.14.3";
@@ -54,10 +57,6 @@ pub struct Bridge {
     pub(super) tasks: Tasks,
     /// Taking requests and the requests in flight, stopped by [`Bridge::stop_requests`]
     pub(super) requests: Tasks,
-}
-
-fn device_ref(friendly_name: &str, ieee: Ieee) -> Json {
-    json!({"friendly_name": friendly_name, "ieee_address": ieee})
 }
 
 impl Bridge {
@@ -135,28 +134,30 @@ impl Bridge {
             Event::App(AppEvent::StateChanged { ieee, state }) => {
                 self.publish_device_state(ieee, state);
             }
-            Event::Core(CoreEvent::DeviceJoined { ieee }) => self.publish_event(
-                Snapshots::DEVICES,
-                "device_joined",
-                device_ref(&self.app.friendly_name(ieee), ieee),
-            ),
+            Event::Core(CoreEvent::DeviceJoined { ieee }) => {
+                let device = self.event_device(ieee);
+                self.publish_event(Snapshots::DEVICES, &BridgeEvent::DeviceJoined(device));
+            }
             Event::Core(CoreEvent::DeviceAnnounced {
                 ieee,
                 joined: false,
-            }) => self.publish_event(
-                Snapshots::DEVICES,
-                "device_announce",
-                device_ref(&self.app.friendly_name(ieee), ieee),
-            ),
+            }) => {
+                let device = self.event_device(ieee);
+                self.publish_event(Snapshots::DEVICES, &BridgeEvent::DeviceAnnounce(device));
+            }
             Event::Core(CoreEvent::DeviceLeft {
                 ieee,
                 friendly_name,
             }) => {
                 self.health.lock().left(ieee);
+                // the device is gone: its name as it was
+                let device = DeviceRef {
+                    friendly_name,
+                    ieee_address: ieee,
+                };
                 self.publish_event(
                     Snapshots::GROUPS | Snapshots::DEVICES | Snapshots::DEFINITIONS,
-                    "device_leave",
-                    device_ref(&friendly_name, ieee),
+                    &BridgeEvent::DeviceLeave(device),
                 );
             }
             Event::Core(CoreEvent::DeviceSeen { ieee }) => {
@@ -198,77 +199,73 @@ impl Bridge {
         }
     }
 
-    fn publish_interview(&self, ieee: Ieee, status: InterviewStatus) {
-        let mut data = device_ref(&self.app.friendly_name(ieee), ieee);
-        data["status"] = json!(match status {
-            InterviewStatus::Started => "started",
-            InterviewStatus::Successful => "successful",
-            InterviewStatus::Failed => "failed",
-        });
-        if status == InterviewStatus::Successful {
-            let dev = self.app.zigbee().device(ieee);
-            let definition = dev
-                .as_ref()
-                .and_then(|d| self.app.zigbee().definition_for(d));
-            data["supported"] = json!(definition.as_ref().is_some_and(|d| d.is_supported()));
-            // zigbee2mqtt `getDefinitionPayload`, as in `bridge/devices`
-            let settings = self.app.read(|v| v.config.device(ieee));
-            data["definition"] = definition.map_or(Json::Null, |def| {
-                def.payload_with(dev.as_deref(), &settings.options)
-            });
+    /// The device of a `bridge/event`.
+    fn event_device(&self, ieee: Ieee) -> DeviceRef {
+        DeviceRef {
+            friendly_name: self.app.friendly_name(ieee),
+            ieee_address: ieee,
         }
-        self.publish_event(Snapshots::DEVICES, "device_interview", data);
+    }
+
+    fn publish_interview(&self, ieee: Ieee, status: InterviewStatus) {
+        let successful = status == InterviewStatus::Successful;
+        let dev = successful.then(|| self.app.zigbee().device(ieee)).flatten();
+        let definition = (dev.as_ref()).and_then(|d| self.app.zigbee().definition_for(d));
+        let settings = successful.then(|| self.app.read(|v| v.config.device(ieee)));
+        let interview = Interview {
+            device: self.event_device(ieee),
+            status: status.into(),
+            supported: successful.then(|| definition.as_ref().is_some_and(|d| d.is_supported())),
+            // zigbee2mqtt `getDefinitionPayload`, as in `bridge/devices`
+            definition: (definition.as_ref().zip(settings.as_ref()))
+                .map(|(def, settings)| def.payload_with(dev.as_deref(), &settings.options)),
+        };
+        self.publish_event(Snapshots::DEVICES, &BridgeEvent::DeviceInterview(interview));
     }
 
     /// `bridge/state`, which zigbee2mqtt writes with `JSON.stringify`.
     pub fn publish_state(&self, online: bool) {
-        self.bus.publish_verbatim(
-            "bridge/state",
-            json!({"state": if online { "online" } else { "offline" }}).to_string(),
-            true,
-            0,
-        );
+        (self.bus).publish_verbatim("bridge/state", online_payload(online), true, 0);
     }
 
     fn publish_info(&self) {
         let network = self.app.zigbee().network();
         let permit_join_end = self.app.zigbee().read(|v| v.permit_join_end);
-        let mut payload = self.app.read(|v| {
-            json!({
-                "os": { "version": std::env::consts::OS, "node_version": env!("RUSTC_VERSION"), "cpus": self.cpus, "memory_mb": self.memory_mb },
-                "mqtt": {
-                    "server": v.config.settings().mqtt.server,
-                    "version": v.config.settings().mqtt.version.unwrap_or(4),
+        let payload = self.app.read(|v| {
+            let settings = v.config.settings();
+            let info = payloads::Info {
+                os: payloads::Os {
+                    version: std::env::consts::OS,
+                    node_version: env!("RUSTC_VERSION"),
+                    cpus: &self.cpus,
+                    memory_mb: self.memory_mb,
                 },
-                "version": Z2M_VERSION,
-                "commit": format!("zigbee2mqtt-rs {}", env!("CARGO_PKG_VERSION")),
-                "zigbee_herdsman_converters": { "version": "rhai" },
-                "zigbee_herdsman": { "version": "rust" },
-                "coordinator": {
-                    "ieee_address": network.ieee,
-                    "type": network.coordinator_type,
-                    "meta": { "revision": network.firmware },
+                mqtt: payloads::Mqtt {
+                    server: &settings.mqtt.server,
+                    version: settings.mqtt.version.unwrap_or(4),
                 },
-                "network": {
-                    "pan_id": network.pan_id,
-                    "extended_pan_id": network.extended_pan_id,
-                    "channel": network.channel,
+                version: Z2M_VERSION,
+                commit: format!("zigbee2mqtt-rs {}", env!("CARGO_PKG_VERSION")),
+                zigbee_herdsman_converters: payloads::Version { version: "rhai" },
+                zigbee_herdsman: payloads::Version { version: "rust" },
+                coordinator: payloads::Coordinator {
+                    ieee_address: network.ieee,
+                    coordinator_type: network.coordinator_type,
+                    meta: payloads::CoordinatorMeta {
+                        revision: &network.firmware,
+                    },
                 },
-                "log_level": v.config.settings().advanced.log_level,
-                "permit_join": permit_join_end.is_some(),
-                "permit_join_end": permit_join_end,
-                "restart_required": v.config.restart_required(),
-                "config": v.config.info_json(),
-                "config_schema": self.schema,
-            })
+                network: payloads::Network::of(network),
+                log_level: settings.advanced.log_level,
+                permit_join: permit_join_end.is_some(),
+                permit_join_end,
+                restart_required: v.config.restart_required(),
+                config: v.config.info_json(),
+                config_schema: &self.schema,
+            };
+            serde_json::to_string(&info).expect("bridge/info serializes")
         });
-        if payload["permit_join_end"].is_null() {
-            payload
-                .as_object_mut()
-                .expect("object")
-                .remove("permit_join_end");
-        }
-        self.bus.publish("bridge/info", payload.to_string(), true);
+        self.bus.publish("bridge/info", payload, true);
     }
 
     fn publish_extensions(&self) {

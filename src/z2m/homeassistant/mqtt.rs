@@ -1,6 +1,6 @@
 //! Messages from MQTT: Home Assistant status and the retained discovery configs.
 
-use serde_json::{Map, Value as Json, json};
+use serde_json::{Map, Value as Json};
 
 use super::{Discovery, Entity, hash};
 use crate::devices::Fields;
@@ -19,7 +19,7 @@ impl Discovery {
                 let (devices, groups) = (self.device_ids(), self.group_ids());
                 self.cx.spawn(async move {
                     tokio::time::sleep(delay).await;
-                    let online = json!({"state": "online"}).to_string();
+                    let online = crate::z2m::bridge::online_payload(true);
                     bus.publish_verbatim("bridge/state", online, true, 1);
                     for ieee in devices {
                         if !cx.state(ieee).is_empty() {

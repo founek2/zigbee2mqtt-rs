@@ -402,13 +402,12 @@ impl Bus {
         self.retained.lock().values().cloned().collect()
     }
 
-    /// `bridge/event`
-    pub fn event(&self, kind: &str, data: Json) {
-        self.publish(
-            "bridge/event",
-            json!({"type": kind, "data": data}).to_string(),
-            false,
-        );
+    /// `bridge/event`: `{"type": .., "data": ..}`.
+    pub fn event(&self, event: &impl serde::Serialize) {
+        match serde_json::to_string(event) {
+            Ok(payload) => self.publish("bridge/event", payload, false),
+            Err(e) => tracing::error!("Failed to serialize a bridge event: {e}"),
+        }
     }
 
     /// `bridge/logging`. Like zigbee2mqtt, a payload equal to the previous one isn't published

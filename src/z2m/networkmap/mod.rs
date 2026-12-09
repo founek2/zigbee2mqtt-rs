@@ -181,11 +181,12 @@ impl Bridge {
                 }
                 let definition = c.zigbee().definition_for(&d).map(|def| {
                     let payload = def.payload_with(Some(&d), &settings.options);
+                    let exposes = serde_json::to_value(&payload.exposes).unwrap_or_default();
                     json!({
-                        "model": payload["model"],
-                        "vendor": payload["vendor"],
-                        "description": payload["description"],
-                        "supports": supports(&payload["exposes"]),
+                        "model": payload.model,
+                        "vendor": payload.vendor,
+                        "description": payload.description,
+                        "supports": supports(&exposes),
                     })
                 });
                 Some(Node {
