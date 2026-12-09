@@ -57,12 +57,20 @@ impl Events {
     }
 
     pub fn try_recv(&mut self) -> Result<Event, TryRecvError> {
-        let mut state = self.queue.state.lock();
-        match state.pop(self.queue.name) {
-            Some(event) => Ok(event),
-            None if state.closed => Err(TryRecvError::Disconnected),
-            None => Err(TryRecvError::Empty),
+        let (event, report) = {
+            let mut state = self.queue.state.lock();
+            let (event, report) = state.pop();
+            let event = match event {
+                Some(event) => Ok(event),
+                None if state.closed => Err(TryRecvError::Disconnected),
+                None => Err(TryRecvError::Empty),
+            };
+            (event, report)
+        };
+        if let Some(report) = report {
+            report.log(self.queue.name);
         }
+        event
     }
 }
 
@@ -94,14 +102,17 @@ impl Queue {
 
     /// Queues a copy of `event`; `false` when the receiver is gone.
     pub(super) fn push(&self, event: &Event) -> bool {
-        {
+        let report = {
             let mut state = self.state.lock();
             if state.abandoned {
                 return false;
             }
-            state.push(self.name, event);
-        }
+            state.push(event)
+        };
         self.notify.notify_one();
+        if let Some(report) = report {
+            report.log(self.name);
+        }
         true
     }
 
@@ -130,16 +141,49 @@ struct Lag {
     dropped: u64,
 }
 
+/// A change in how a subscriber keeps up. [`State`] returns it and the queue logs it after
+/// releasing its lock.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Report {
+    /// It started lagging, with this many events queued ([`LAG`]).
+    FallingBehind(usize),
+    /// Its first discrete event was dropped.
+    Full,
+    /// Its queue is empty again, after it lagged.
+    CaughtUp { replaced: u64, dropped: u64 },
+}
+
+impl Report {
+    fn message(self, name: &str) -> String {
+        match self {
+            Self::FallingBehind(queued) => {
+                format!("Event subscriber '{name}' is falling behind ({queued} events queued)")
+            }
+            Self::Full => format!("Event subscriber '{name}' is full, dropping its oldest events"),
+            Self::CaughtUp { replaced, dropped } => format!(
+                "Event subscriber '{name}' caught up ({replaced} state updates replaced by newer ones, {dropped} events dropped)"
+            ),
+        }
+    }
+
+    fn log(self, name: &str) {
+        match self {
+            Self::FallingBehind(_) | Self::Full => tracing::warn!("{}", self.message(name)),
+            Self::CaughtUp { .. } => tracing::info!("{}", self.message(name)),
+        }
+    }
+}
+
 impl State {
-    fn push(&mut self, name: &str, event: &Event) {
+    fn push(&mut self, event: &Event) -> Option<Report> {
         let kind = Kind::of(event);
         match kind {
-            Kind::Notice(_) if self.queued(&kind).is_some() => return,
+            Kind::Notice(_) if self.queued(&kind).is_some() => return None,
             Kind::State(_) if self.events.len() >= LAG => {
                 if let Some(i) = self.queued(&kind) {
                     self.events[i] = event.clone();
                     self.lag.replaced += 1;
-                    return;
+                    return None;
                 }
             }
             _ => {}
@@ -147,10 +191,8 @@ impl State {
         self.events.push_back(event.clone());
         if self.events.len() >= LAG && !self.lag.lagging {
             self.lag.lagging = true;
-            tracing::warn!(
-                "Event subscriber '{name}' is falling behind ({} events queued)",
-                self.events.len()
-            );
+            // the queue grows by one event at a time, so it can't be full yet
+            return Some(Report::FallingBehind(self.events.len()));
         }
         if self.events.len() > CAPACITY
             && let Some(i) = self
@@ -159,11 +201,10 @@ impl State {
                 .position(|e| Kind::of(e) == Kind::Discrete)
         {
             self.events.remove(i);
-            if self.lag.dropped == 0 {
-                tracing::warn!("Event subscriber '{name}' is full, dropping its oldest events");
-            }
             self.lag.dropped += 1;
+            return (self.lag.dropped == 1).then_some(Report::Full);
         }
+        None
     }
 
     /// The position of the last queued event of `kind`, unless a discrete event follows it.
@@ -178,17 +219,15 @@ impl State {
         None
     }
 
-    fn pop(&mut self, name: &str) -> Option<Event> {
+    fn pop(&mut self) -> (Option<Event>, Option<Report>) {
         let event = self.events.pop_front();
         if self.events.is_empty() && self.lag.lagging {
             let Lag {
                 replaced, dropped, ..
             } = std::mem::take(&mut self.lag);
-            tracing::info!(
-                "Event subscriber '{name}' caught up ({replaced} state updates replaced by newer ones, {dropped} events dropped)"
-            );
+            return (event, Some(Report::CaughtUp { replaced, dropped }));
         }
-        event
+        (event, None)
     }
 }
 
@@ -256,27 +295,19 @@ mod tests {
         std::iter::from_fn(|| events.try_recv().ok()).collect()
     }
 
-    /// What `f` logs.
-    fn logged(f: impl FnOnce()) -> String {
-        #[derive(Clone, Default)]
-        struct Buffer(Arc<Mutex<Vec<u8>>>);
-        impl std::io::Write for Buffer {
-            fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-                self.0.lock().extend_from_slice(bytes);
-                Ok(bytes.len())
-            }
-            fn flush(&mut self) -> std::io::Result<()> {
-                Ok(())
-            }
+    /// Pushes `events`; what the queue reported.
+    fn push_all(queue: &mut State, events: impl IntoIterator<Item = Event>) -> Vec<Report> {
+        events.into_iter().filter_map(|e| queue.push(&e)).collect()
+    }
+
+    /// Pops every queued event; the events and what the queue reported.
+    fn pop_all(queue: &mut State) -> (Vec<Event>, Vec<Report>) {
+        let (mut events, mut reports) = (vec![], vec![]);
+        while let (Some(event), report) = queue.pop() {
+            events.push(event);
+            reports.extend(report);
         }
-        let buffer = Buffer::default();
-        let writer = buffer.clone();
-        let subscriber = tracing_subscriber::fmt()
-            .with_ansi(false)
-            .with_writer(move || writer.clone())
-            .finish();
-        tracing::subscriber::with_default(subscriber, f);
-        String::from_utf8(buffer.0.lock().clone()).unwrap()
+        (events, reports)
     }
 
     /// A subscriber that keeps up gets every state message: bursts of one device's messages
@@ -294,17 +325,14 @@ mod tests {
     /// queued when it started lagging, the newest state last.
     #[test]
     fn a_stalled_subscriber_keeps_the_latest_state() {
-        let (queue, mut events) = Queue::new("bridge");
-        let log = logged(|| {
-            for n in 0..10_000 {
-                queue.push(&state(n));
-            }
-        });
-        assert!(
-            log.contains("Event subscriber 'bridge' is falling behind"),
-            "{log}"
+        let mut queue = State::default();
+        let reports = push_all(&mut queue, (0..10_000).map(state));
+        assert_eq!(reports, [Report::FallingBehind(LAG)]);
+        assert_eq!(
+            reports[0].message("bridge"),
+            "Event subscriber 'bridge' is falling behind (256 events queued)"
         );
-        let queued = drain(&mut events);
+        let (queued, _) = pop_all(&mut queue);
         assert_eq!(queued.len(), LAG);
         let Event::App(AppEvent::StateChanged { state, .. }) = queued.last().unwrap() else {
             panic!("a state");
@@ -346,17 +374,14 @@ mod tests {
 
     #[test]
     fn discrete_overflow_drops_the_oldest_and_names_the_subscriber() {
-        let (queue, mut events) = Queue::new("availability");
-        let log = logged(|| {
-            for n in 0..(CAPACITY as u64 + 10) {
-                queue.push(&joined(n));
-            }
-        });
-        assert!(
-            log.contains("Event subscriber 'availability' is full"),
-            "{log}"
+        let mut queue = State::default();
+        let reports = push_all(&mut queue, (0..(CAPACITY as u64 + 10)).map(joined));
+        assert_eq!(reports, [Report::FallingBehind(LAG), Report::Full]);
+        assert_eq!(
+            reports[1].message("availability"),
+            "Event subscriber 'availability' is full, dropping its oldest events"
         );
-        let queued = drain(&mut events);
+        let (queued, _) = pop_all(&mut queue);
         assert_eq!(queued.len(), CAPACITY);
         assert!(
             matches!(queued[0], Event::Core(CoreEvent::DeviceJoined { ieee }) if ieee == Ieee(10))
@@ -365,14 +390,25 @@ mod tests {
 
     #[test]
     fn catching_up_is_logged_with_what_was_missed() {
-        let (queue, mut events) = Queue::new("bridge");
-        for n in 0..(LAG + 5) {
-            queue.push(&state(n));
-        }
-        let log = logged(|| drop(drain(&mut events)));
-        assert!(
-            log.contains("Event subscriber 'bridge' caught up (5 state updates replaced"),
-            "{log}"
+        let mut queue = State::default();
+        push_all(&mut queue, (0..(LAG + 5)).map(state));
+        let (queued, reports) = pop_all(&mut queue);
+        assert_eq!(queued.len(), LAG);
+        assert_eq!(
+            reports,
+            [Report::CaughtUp {
+                replaced: 5,
+                dropped: 0
+            }]
+        );
+        assert_eq!(
+            reports[0].message("bridge"),
+            "Event subscriber 'bridge' caught up (5 state updates replaced by newer ones, 0 events dropped)"
+        );
+        // the next lag is counted from zero
+        assert_eq!(
+            push_all(&mut queue, (0..LAG).map(state)),
+            [Report::FallingBehind(LAG)]
         );
     }
 }

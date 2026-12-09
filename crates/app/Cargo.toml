@@ -50,7 +50,6 @@ model = { package = "zigbee2mqtt-rs-model", version = "0.8.2", path = "../model"
     "test-support",
 ] }
 tokio = { version = "1.54.1", features = ["test-util"] }
-tracing-subscriber = { version = "0.3.23", features = ["env-filter", "parking_lot"] }
 zigbee = { package = "zigbee2mqtt-rs-zigbee", version = "0.8.2", path = "../zigbee", features = [
     "test-support",
 ] }
