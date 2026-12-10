@@ -128,7 +128,7 @@ await getEntityOrFirstGroupMember(entity).read(..)`), `Wait` (`await utils.sleep
 `CancelTimers`, `AttachCluster`, `IfFirmware`, `IfDevice`, `ReadInBatches`, `Try`,
 `Retry`, `OnStatus`, `Fail`.
 
-Derived variants (`Optional`, `IfDevice`, `IfFirmware`, `ForEachEndpoint`, `ExpectRead`, `ReadResult`, `ScaledReporting`, ...) are data that `Action::lower` (`devices/src/action/lower/`)
+Derived variants (`Optional`, `IfDevice`, `IfFirmware`, `ForEachEndpoint`, `ExpectRead`, `ReadResult`, `ScaledReporting`, `ReadInBatches`, `EnsureIasEnrollment`, ...) are data that `Action::lower` (`devices/src/action/lower/`)
 turns into core actions; the executor implements only the core set. A new composite is a
 variant plus a `lower` arm, never an executor arm.
 

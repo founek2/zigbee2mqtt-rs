@@ -119,17 +119,6 @@ impl Zigbee {
         match action {
             Action::Zcl(zcl) => self.zcl_for(target, zcl, &ZclOptions::default()).await,
             Action::WithOptions { options, action } => self.zcl_for(target, action, options).await,
-            Action::ReadInBatches {
-                endpoint,
-                cluster,
-                attributes,
-            } => {
-                if let Some(ieee) = device_only(target, action) {
-                    self.read_in_batches(ieee, *endpoint, cluster, attributes)
-                        .await;
-                }
-                Ok(())
-            }
             Action::Fail(message) => Err(anyhow::anyhow!("{message}")),
             Action::Timer { key, ms, action } => {
                 self.start_timer(target, key, *ms, action);
@@ -160,10 +149,6 @@ impl Zigbee {
                     Some(ieee) => self.set_device_field(ieee, field, value, only_if.as_ref()),
                     None => Ok(()),
                 },
-            },
-            Action::EnsureIasEnrollment { endpoint } => match device_only(target, action) {
-                Some(ieee) => self.ensure_ias_enrollment(ieee, *endpoint).await,
-                None => Ok(()),
             },
             Action::Restore(what) => match device_only(target, action) {
                 Some(ieee) => self.restore_bindings(ieee, *what).await,
@@ -212,6 +197,8 @@ impl Zigbee {
             | Action::ExpectRead { .. }
             | Action::ReadResult { .. }
             | Action::ScaledReporting { .. }
+            | Action::ReadInBatches { .. }
+            | Action::EnsureIasEnrollment { .. }
             | Action::Optional(_)
             | Action::IfFirmware { .. }
             | Action::IfDevice { .. }

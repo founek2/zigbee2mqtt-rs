@@ -1,17 +1,16 @@
 //! IAS zone enrollment: the coordinator writes itself as the zone's CIE address and sends an
-//! enroll response (zigbee-herdsman's interview, and herdsman-converters' configure check
-//! `ensureLumiIasEnrollment`).
+//! enroll response (zigbee-herdsman's interview and its answer to a `zoneEnrollReq`;
+//! herdsman-converters' configure check `ensureLumiIasEnrollment` is
+//! `devices::Action::EnsureIasEnrollment`, lowered in `devices`).
 
 use std::sync::Arc;
-use std::time::Duration;
 
-use anyhow::{Context, Result, bail};
-use serde_json::{Map, Value as Json, json};
+use anyhow::{Context, Result};
+use serde_json::json;
 
 use super::Zigbee;
-use super::incoming::IAS_ZONE_ID;
 use super::request::ZclRequest;
-use devices::{Fields, ZclAction, ZclOptions};
+use devices::{ZclAction, ZclOptions};
 use protocol::types::Ieee;
 use protocol::zcl::SendPolicy;
 use protocol::zcl::specific::ss_ias_zone;
@@ -24,13 +23,9 @@ const IMMEDIATE: ZclOptions = ZclOptions {
     disable_recovery: false,
 };
 
-/// ssIasZone `enrollRsp` (success, zone ID [`IAS_ZONE_ID`]), not waiting for an answer.
+/// ssIasZone `enrollRsp` ([`ss_ias_zone::EnrollRsp::accept`]), not waiting for an answer.
 pub(super) fn enroll_response(nwk: u16, endpoint: u8) -> ZclRequest {
-    let enroll = ss_ias_zone::EnrollRsp {
-        enrollrspcode: 0,
-        zoneid: IAS_ZONE_ID,
-    };
-    ZclRequest::command(nwk, endpoint, &enroll).wait(false)
+    ZclRequest::command(nwk, endpoint, &ss_ias_zone::EnrollRsp::accept()).wait(false)
 }
 
 impl Zigbee {
@@ -48,44 +43,5 @@ impl Zigbee {
         let enroll = enroll_response(nwk, endpoint).send_policy(IMMEDIATE.send_policy);
         self.zcl_request(enroll).await.context("IAS enroll")?;
         Ok(())
-    }
-
-    /// [`devices::Action::EnsureIasEnrollment`]: nothing when the zone is enrolled with
-    /// the coordinator, else enrolls it and checks the result after 500 ms.
-    pub(super) async fn ensure_ias_enrollment(
-        self: &Arc<Self>,
-        ieee: Ieee,
-        endpoint: u8,
-    ) -> Result<()> {
-        if self.ias_enrolled(&self.read_ias_state(ieee, endpoint).await?) {
-            return Ok(());
-        }
-        self.enroll_ias_zone(ieee, endpoint).await?;
-        tokio::time::sleep(Duration::from_millis(500)).await;
-        let state = self.read_ias_state(ieee, endpoint).await?;
-        if !self.ias_enrolled(&state) {
-            bail!(
-                "IAS enrollment failed; expected zoneState=1 and iasCieAddr={}, got {}",
-                self.network.ieee,
-                Json::Object(state)
-            );
-        }
-        Ok(())
-    }
-
-    async fn read_ias_state(
-        self: &Arc<Self>,
-        ieee: Ieee,
-        endpoint: u8,
-    ) -> Result<Map<String, Json>> {
-        let read = ZclAction::read("ssIasZone", ["zoneState", "iasCieAddr"]).endpoint(endpoint);
-        self.execute_zcl(ieee, &read, &IMMEDIATE).await
-    }
-
-    fn ias_enrolled(&self, state: &Map<String, Json>) -> bool {
-        state.get_u64("zoneState") == Some(1)
-            && state
-                .get_str("iasCieAddr")
-                .is_some_and(|a| a.parse::<Ieee>() == Ok(self.network.ieee))
     }
 }

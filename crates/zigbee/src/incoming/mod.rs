@@ -19,7 +19,6 @@ use protocol::zcl::{self, Frame, cmd, status};
 use protocol::{ota, zdo};
 
 pub(super) const IAS_ZONE: u16 = 0x0500;
-pub(super) const IAS_ZONE_ID: u8 = 23;
 
 /// Where a ZCL frame came from.
 #[derive(Clone, Copy)]

@@ -99,6 +99,54 @@ pub(super) fn scaled_reporting(
     })
 }
 
+/// [`Action::ReadInBatches`]: four attributes at a time; a batch that doesn't answer them all
+/// is read again attribute by attribute, failures only logged. Device only.
+pub(super) fn read_in_batches(
+    action: &Action,
+    endpoint: Option<u8>,
+    cluster: &str,
+    attributes: &[String],
+) -> Action {
+    let read = {
+        let cluster = cluster.to_owned();
+        move |attributes: &[String]| {
+            ZclAction::read(&cluster, attributes.iter().cloned()).endpoint(endpoint)
+        }
+    };
+    let steps: Vec<Action> = (attributes.chunks(4))
+        .map(|batch| {
+            let count = batch.len();
+            let all = ReadThen::with_cx(Some(read(batch)), move |cx| {
+                if cx.values.len() != count {
+                    return Err(anyhow!("not all attributes read"));
+                }
+                Ok(SetResult::default())
+            });
+            let singles = batch.iter().map(|attribute| {
+                single_read(read(std::slice::from_ref(attribute)), cluster, attribute)
+            });
+            Action::Try {
+                actions: vec![all.into()],
+                fallback: singles.collect(),
+            }
+        })
+        .collect();
+    device_step(action, move |_| steps.clone())
+}
+
+/// A read of one attribute of a batch read again; a failure is logged.
+fn single_read(read: ZclAction, cluster: &str, attribute: &str) -> Action {
+    let (cluster, attribute) = (cluster.to_owned(), attribute.to_owned());
+    let then = ReadThen::with_cx(Some(read), move |cx| {
+        if cx.values.len() != 1 {
+            let e = cx.error.unwrap_or("not read");
+            tracing::error!("Failed to read cluster {cluster} attribute {attribute}: {e}");
+        }
+        Ok(SetResult::default())
+    });
+    then.optional().into()
+}
+
 #[expect(
     clippy::cast_possible_truncation,
     reason = "the reportable change is sent as an integer of the attribute type"

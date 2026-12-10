@@ -5,6 +5,7 @@
 use super::then::computed;
 use super::{Action, ContinuationCx, EndpointSelector};
 
+mod ias;
 mod reads;
 
 impl Action {
@@ -58,6 +59,14 @@ impl Action {
                 multiplier,
                 action: report,
             } => Some(reads::scaled_reporting(self, divisor, multiplier, report)),
+            Action::ReadInBatches {
+                endpoint,
+                cluster,
+                attributes,
+            } => Some(reads::read_in_batches(self, *endpoint, cluster, attributes)),
+            Action::EnsureIasEnrollment { endpoint } => {
+                Some(ias::ensure_enrollment(self, *endpoint))
+            }
             _ => None,
         }
     }

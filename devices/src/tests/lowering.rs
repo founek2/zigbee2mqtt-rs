@@ -298,3 +298,147 @@ fn scaled_reporting_uses_the_cached_divisor() {
             .is_empty()
     );
 }
+
+/// herdsman `readAttributesInBatches`: four at a time, a batch that doesn't answer them all
+/// read again attribute by attribute, whose failures are only logged. A group skips it.
+#[test]
+fn read_in_batches_falls_back_to_single_reads() {
+    let reg = registry();
+    let def = definition(&reg);
+    let dev = device("LLC020");
+    let names = ["a", "b", "c", "d", "e"];
+    let action = Action::ReadInBatches {
+        endpoint: Some(1),
+        cluster: "customClusterEwelink".into(),
+        attributes: names.iter().map(ToString::to_string).collect(),
+    };
+    let read = |attrs: &[&str]| {
+        Some(ZclAction::read("customClusterEwelink", attrs.iter().copied()).endpoint(Some(1)))
+    };
+    let actions = lowered_for(&reg, &dev, &action);
+    let batches: Vec<(&Action, &[Action])> = (actions.iter())
+        .map(|a| match a {
+            Action::Try { actions, fallback } => (the_read(actions), &fallback[..]),
+            other => panic!("not a batch: {other:?}"),
+        })
+        .collect();
+    let [(first, singles), (second, rest)] = batches[..] else {
+        panic!("not two batches: {actions:?}");
+    };
+    let Action::ReadThen(r) = first else {
+        unreachable!()
+    };
+    assert_eq!(r.read, read(&names[..4]));
+    let Action::ReadThen(r) = second else {
+        unreachable!()
+    };
+    assert_eq!(r.read, read(&names[4..]));
+    let run = |a: &Action, values: Json| continue_with(&reg, &def, &dev, json!({}), a, values);
+    assert!(run(first, json!({"a": 1, "b": 2, "c": 3, "d": 4})).is_ok());
+    assert!(
+        run(first, json!({"a": 1, "b": 2, "c": 3})).is_err(),
+        "one missing"
+    );
+
+    let singles: Vec<_> = (singles.iter().chain(rest))
+        .map(|a| match a {
+            Action::ReadThen(r) => {
+                assert_eq!(r.on_failure, ReadFailure::Continue, "only logged");
+                r.read.clone()
+            }
+            other => panic!("not a read: {other:?}"),
+        })
+        .collect();
+    let expected: Vec<_> = names.iter().map(|n| read(&[n])).collect();
+    assert_eq!(singles, expected);
+    let single = &rest[0];
+    assert!(
+        run(single, json!({})).is_ok(),
+        "a failure doesn't fail the step"
+    );
+
+    let core = action.lower().expect("derived");
+    assert!(
+        for_group(&reg, &dev, &core, &Payload::new())
+            .actions
+            .is_empty()
+    );
+}
+
+/// herdsman-converters `ensureLumiIasEnrollment`: nothing when enrolled with the coordinator;
+/// else the coordinator written as CIE address, the enroll response (success, zone 23), and
+/// after 500 ms the zone must be enrolled. A group skips it.
+#[test]
+fn ias_enrollment_enrolls_and_checks() {
+    let reg = registry();
+    let def = definition(&reg);
+    let dev = device("LLC020");
+    let action = Action::EnsureIasEnrollment { endpoint: 1 };
+    let immediate = ZclOptions::send_policy(protocol::zcl::SendPolicy::Immediate);
+    let actions = lowered_for(&reg, &dev, &action);
+    let first = the_read(&actions);
+    let Action::ReadThen(r) = first else {
+        unreachable!()
+    };
+    let state_read = ZclAction::read("ssIasZone", ["zoneState", "iasCieAddr"]).endpoint(Some(1));
+    assert_eq!(r.read.as_ref(), Some(&state_read));
+    assert_eq!(r.options, immediate);
+    let run = |a: &Action, values: Json| continue_with(&reg, &def, &dev, json!({}), a, values);
+
+    let coordinator = "0x00124b0011223344";
+    let enrolled = json!({"zoneState": 1, "iasCieAddr": coordinator});
+    assert!(run(first, enrolled.clone()).unwrap().actions.is_empty());
+
+    let other = json!({"zoneState": 0, "iasCieAddr": "0x0000000000000000"});
+    let steps = run(first, other.clone()).unwrap().actions;
+    let [write, response, wait, check] = &steps[..] else {
+        panic!("not an enrollment: {steps:?}");
+    };
+    let write_cie = ZclAction::write(
+        "ssIasZone",
+        vec![("iasCieAddr".into(), None, json!(coordinator))],
+    );
+    assert_eq!(
+        write,
+        &Action::WithOptions {
+            options: immediate,
+            action: Box::new(write_cie.endpoint(Some(1))),
+        }
+    );
+    let Action::WithOptions {
+        options,
+        action: command,
+    } = response
+    else {
+        panic!("not a command: {response:?}");
+    };
+    assert_eq!(options, &immediate);
+    let ZclAction::Command(c) = &**command else {
+        panic!("not a command: {command:?}");
+    };
+    assert_eq!(
+        (
+            c.endpoint,
+            c.cluster.as_str(),
+            c.command,
+            &c.payload[..],
+            c.disable_response
+        ),
+        (Some(1), "ssIasZone", 0, &[0, 23][..], true)
+    );
+    assert_eq!(wait, &Action::Wait { ms: 500 });
+    assert!(run(check, enrolled).is_ok());
+    let e = run(check, other).expect_err("not enrolled");
+    assert_eq!(
+        e.to_string(),
+        "IAS enrollment failed; expected zoneState=1 and iasCieAddr=0x00124b0011223344, \
+         got {\"zoneState\":0,\"iasCieAddr\":\"0x0000000000000000\"}"
+    );
+
+    let core = action.lower().expect("derived");
+    assert!(
+        for_group(&reg, &dev, &core, &Payload::new())
+            .actions
+            .is_empty()
+    );
+}

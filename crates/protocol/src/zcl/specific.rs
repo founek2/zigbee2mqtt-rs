@@ -240,6 +240,21 @@ fn sample<C: ClusterCommand + serde::Serialize>(c: C) -> Sample {
 
 include!(concat!(env!("OUT_DIR"), "/zcl_commands.rs"));
 
+impl ss_ias_zone::EnrollRsp {
+    /// The zone ID herdsman gives every zone it enrolls.
+    pub const ZONE_ID: u8 = 23;
+
+    /// herdsman's enrollment: success, zone [`Self::ZONE_ID`] (the interview, the answer to a
+    /// `zoneEnrollReq`, herdsman-converters' `ensureLumiIasEnrollment`).
+    #[must_use]
+    pub fn accept() -> Self {
+        Self {
+            enrollrspcode: 0,
+            zoneid: Self::ZONE_ID,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::{Value as Json, json};

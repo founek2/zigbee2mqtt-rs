@@ -1379,7 +1379,7 @@ in herdsman. Run the full simulator suite and test on real hardware before relea
 
 ### Step 11: `Action` core and continuations
 
-**Status: 11.1 to 11.3 done, 11.4 in parts (a to d)** (the inventory below). How 11.2 differs from the plan below:
+**Status: 11.1 to 11.3 done, 11.4 in parts (a to e)** (the inventory below). How 11.2 differs from the plan below:
 
 * The continuation returns what a `/set` converter returns (`SetResult`: actions and state), not
   only actions: herdsman's converters return their state after the awaited read. `execute` /
@@ -1460,6 +1460,15 @@ top of `execute_boxed`), implementing only the core set. A new derived action is
   `ConfigureReporting` from the cached divisor / multiplier (`Fail` when not cached). The
   device-only ones go through `lower::device_step`, which skips a group with the executor's
   debug line (`devices/src/action/lower/reads.rs`).
+* **e.** `ReadInBatches` lowers to one `Try` per batch of four: a `ReadThen` failing unless all
+  attributes came back, falling back to one `optional()` `ReadThen` per attribute that logs
+  `Failed to read cluster {cluster} attribute {attr}: {error}` (`cx.error`, else `not read`).
+  `EnsureIasEnrollment` (`lower/ias.rs`) lowers to an immediate read of `zoneState` /
+  `iasCieAddr` whose continuation, unless enrolled with `cx.coordinator`, writes the CIE
+  address, sends the enroll response, `Wait`s 500 ms and reads again, failing unless enrolled.
+  herdsman's response (success, zone 23) is `ss_ias_zone::EnrollRsp::accept()` in `protocol`,
+  which the core's interview and its `zoneEnrollReq` answer use too. The error no longer carries
+  the core's `IAS CIE address:` / `IAS enroll:` context (ours, not herdsman's).
 
 **11.1 inventory** of today's 27 variants (files: non-test files of `devices/src` that name it,
 the definition included). The plan's draft core list named `Sequence`, `If`, `Delay` and
