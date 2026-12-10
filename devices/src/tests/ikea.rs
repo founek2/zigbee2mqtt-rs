@@ -198,14 +198,14 @@ fn ikea_light_restores_options_on_announce() {
     let dev = with_endpoints(dev, &[(1, &[0x0008, 0x0300], &[]), (242, &[], &[0x0021])]);
     let hook = &def.on_event[0];
     assert_eq!(hook.events, [DeviceEvent::Announce]);
-    let [Action::ForDevice(f)] = &hook.actions[..] else {
+    let [step] = &hook.actions[..] else {
         panic!("one device step expected: {:?}", hook.actions);
     };
     let state = data(json!({
         "color_options": {"execute_if_off": true},
         "level_config": {"execute_if_off": false, "on_level": "previous"},
     }));
-    let actions = (f.0)(&dev, registry().store(), &state);
+    let actions = device_actions(&registry(), &def, &dev, &state, step);
     let writes: Vec<_> = actions[1..]
         .iter()
         .map(|a| match a {
@@ -232,7 +232,7 @@ fn ikea_light_restores_options_on_announce() {
         ]
     );
     assert_eq!(
-        (f.0)(&dev, registry().store(), &Payload::new()),
+        device_actions(&registry(), &def, &dev, &Payload::new(), step),
         [Action::Restore(Restore::Reporting)]
     );
 }
@@ -279,11 +279,8 @@ fn ikea_configure_gen_poll_ctrl() {
         };
         def.configure
             .iter()
-            .filter_map(|a| match a {
-                Action::ForDevice(f) => Some((f.0)(&dev, reg.store(), &EMPTY)),
-                _ => None,
-            })
-            .flatten()
+            .filter(|a| is_for_device(a))
+            .flat_map(|a| device_actions(&reg, &def, &dev, &EMPTY, a))
             .collect()
     };
     let write = ZclAction::write(

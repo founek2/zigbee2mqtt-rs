@@ -262,16 +262,16 @@ fn outage_count_restores_bindings() {
     let (empty, state) = (Payload::new(), Payload::new());
     let snapshot = Arc::new(dev.test_copy());
     let actions = reg.respond(&def, &report, &meta(&reg, &def, &snapshot, &empty, &state));
-    let [Action::ForDevice(f)] = actions.as_slice() else {
+    let [step] = actions.as_slice() else {
         panic!("{actions:?}")
     };
     assert_eq!(
-        (f.0)(&dev, reg.store(), &Payload::new()),
+        device_actions(&reg, &def, &dev, &Payload::new(), step),
         [
             Action::set_device_field(DeviceField::Meta("outageCount".into()), 2),
             Action::Restore(Restore::BindingsAndReporting)
         ]
     );
     dev.meta.insert("outageCount".into(), json!(2));
-    assert!((f.0)(&dev, reg.store(), &Payload::new()).is_empty());
+    assert!(device_actions(&reg, &def, &dev, &Payload::new(), step).is_empty());
 }

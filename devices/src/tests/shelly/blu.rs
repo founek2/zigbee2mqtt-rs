@@ -257,14 +257,11 @@ fn shelly_blu_remote_commands() {
                 ms: 100,
                 action,
             },
-        ] if key == "simulated_brightness_1" => match &**action {
-            Action::ForDevice(step) => step.clone(),
-            a => panic!("{a:?}"),
-        },
+        ] if key == "simulated_brightness_1" => (**action).clone(),
         a => panic!("{a:?}"),
     };
     // a step moves the stored brightness (255 at first) down, publishes it, schedules the next
-    match &(step.0)(dev, reg.store(), &Payload::new())[..] {
+    match &device_actions(&reg, &def, dev, &Payload::new(), &step)[..] {
         [Action::PublishState(p), Action::Timer { key, ms: 100, .. }]
             if key == "simulated_brightness_1" =>
         {

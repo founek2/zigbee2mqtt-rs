@@ -1,18 +1,35 @@
 //! [`Action::ReadThen`]: herdsman's `await entity.read(..)` inside a converter, and the rest of
-//! the converter, which decides from the values read.
+//! the converter, which decides from the values read; without a read, actions computed when
+//! they run (from the device record, the converters' store, the state).
 
 use std::sync::Arc;
 
 use anyhow::Result;
 
 use super::{Action, ZclAction, ZclOptions};
-use crate::{ConvertTarget, GroupMeta, Meta, Payload, SetMeta, SetResult};
+use crate::{ConvertTarget, DeviceStore, GroupMeta, Meta, Payload, SetMeta, SetResult};
+use model::database::DeviceRecord;
+use protocol::types::Ieee;
 
-/// The rest of a converter after a read: called with the values read (attribute name → value;
-/// empty when the read failed with [`ReadFailure::Continue`] or went to a group with
-/// [`GroupRead::Multicast`]) and the device's converter meta, it returns more actions and the
-/// state the converter would return (published as the result of a `/set`).
-pub type ContinuationFn = Arc<dyn Fn(&Payload, &Meta) -> Result<SetResult> + Send + Sync>;
+/// What a continuation is called with.
+pub struct ContinuationCx<'a> {
+    /// The values read (attribute name → value); empty without a read, when the read failed
+    /// with [`ReadFailure::Continue`], or went to a group with [`GroupRead::Multicast`].
+    pub values: &'a Payload,
+    /// The device's converter meta (for a group, its member's, with the group's options and
+    /// state), as it is after the read.
+    pub meta: &'a Meta<'a>,
+    /// The group the actions are for; `None` for a device.
+    pub group: Option<u16>,
+    /// The error of a read that failed with [`ReadFailure::Continue`].
+    pub error: Option<&'a str>,
+    /// The coordinator's IEEE address (herdsman `coordinatorEndpoint.deviceIeeeAddress`).
+    pub coordinator: Ieee,
+}
+
+/// The rest of a converter after a read: it returns more actions and the state the converter
+/// would return (published as the result of a `/set`).
+pub type ContinuationFn = Arc<dyn Fn(&ContinuationCx) -> Result<SetResult> + Send + Sync>;
 
 /// The function of an [`Action::ReadThen`]. Equal only to itself.
 #[derive(Clone)]
@@ -53,8 +70,8 @@ pub enum GroupRead {
 /// A read and the rest of the converter ([`Action::ReadThen`]).
 #[derive(Debug, Clone, PartialEq)]
 pub struct ReadThen {
-    /// A [`ZclAction::Read`].
-    pub read: ZclAction,
+    /// A [`ZclAction::Read`]; without one the continuation runs right away.
+    pub read: Option<ZclAction>,
     pub options: ZclOptions,
     pub then: Continuation,
     pub on_failure: ReadFailure,
@@ -70,6 +87,14 @@ impl ReadThen {
     pub fn new(
         read: ZclAction,
         then: impl Fn(&Payload, &Meta) -> Result<SetResult> + Send + Sync + 'static,
+    ) -> Self {
+        Self::with_cx(Some(read), move |cx| then(cx.values, cx.meta))
+    }
+
+    /// `read` (if any), then `then` with the whole [`ContinuationCx`].
+    pub fn with_cx(
+        read: Option<ZclAction>,
+        then: impl Fn(&ContinuationCx) -> Result<SetResult> + Send + Sync + 'static,
     ) -> Self {
         Self {
             read,
@@ -89,8 +114,10 @@ impl ReadThen {
         read: ZclAction,
         then: impl Fn(&Payload, &SetMeta) -> Result<SetResult> + Send + Sync + 'static,
     ) -> Self {
-        let cx = SetContext::of(set);
-        Self::new(read, move |values, meta| then(values, &cx.set_meta(*meta)))
+        let set = SetContext::of(set);
+        Self::with_cx(Some(read), move |cx| {
+            then(cx.values, &set.set_meta(*cx.meta))
+        })
     }
 
     /// The read is sent with herdsman's request `options`.
@@ -122,7 +149,7 @@ impl ReadThen {
     #[must_use]
     pub(super) fn with_default_endpoint(self, endpoint: u8) -> Self {
         Self {
-            read: self.read.with_default_endpoint(endpoint),
+            read: self.read.map(|r| r.with_default_endpoint(endpoint)),
             endpoint: self.endpoint.or(Some(endpoint)),
             ..self
         }
@@ -162,6 +189,25 @@ impl SetContext {
         meta.for_set(&self.message)
             .with_endpoint(self.endpoint_name.as_deref())
             .with_target(target)
+    }
+}
+
+impl Action {
+    /// Actions computed when they run from the device record, the converters' store and the
+    /// state (herdsman configure functions reading `device.*`, e.g. Tuya's `tuyaFirmwareId`;
+    /// timers reading `globalStore`, e.g. [`crate::BrightnessMove::step`]): a [`ReadThen`]
+    /// without a read.
+    pub fn for_device(
+        f: impl Fn(&DeviceRecord, &DeviceStore, &Payload) -> Vec<Action> + Send + Sync + 'static,
+    ) -> Action {
+        let then = ReadThen::with_cx(None, move |cx| {
+            let actions = f(cx.meta.device, cx.meta.store, cx.meta.state);
+            Ok(SetResult {
+                actions,
+                state: Payload::new(),
+            })
+        });
+        then.into()
     }
 }
 

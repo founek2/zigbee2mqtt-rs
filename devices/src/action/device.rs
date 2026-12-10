@@ -1,10 +1,7 @@
-//! Actions computed per device: [`DeviceActions`] and simulated brightness moves.
-
-use std::sync::Arc;
+//! Simulated brightness moves.
 
 use super::Action;
-use crate::{DeviceStore, Payload, number_json};
-use model::database::DeviceRecord;
+use crate::{Payload, number_json};
 
 /// A simulated brightness move: every `interval_ms` the stored brightness of `endpoint` changes
 /// by `delta` in the stored direction (up / down, changed by later move commands) and is
@@ -22,12 +19,12 @@ pub struct BrightnessMove {
 }
 
 impl BrightnessMove {
-    /// The next step, an [`Action::ForDevice`]: the stored brightness changes by `delta` in the
+    /// The next step, an [`Action::for_device`]: the stored brightness changes by `delta` in the
     /// stored direction and is published, and the step after it is scheduled. A stopped move
     /// does nothing.
     pub fn step(&self) -> Action {
         let step = self.clone();
-        Action::ForDevice(DeviceActions(Arc::new(move |dev, store, _| {
+        Action::for_device(move |dev, store, _| {
             let ieee = dev.ieee_addr;
             let Some(up) = store.brightness_move(ieee, step.endpoint) else {
                 return vec![];
@@ -46,26 +43,6 @@ impl BrightnessMove {
                     action: Box::new(step.step()),
                 },
             ]
-        })))
-    }
-}
-
-/// The function of an [`Action::ForDevice`]. Equal only to itself.
-#[derive(Clone)]
-pub struct DeviceActions(pub DeviceActionsFn);
-
-/// `|device, converter store, device state| actions`, evaluated when the action is executed.
-pub type DeviceActionsFn =
-    Arc<dyn Fn(&DeviceRecord, &DeviceStore, &Payload) -> Vec<Action> + Send + Sync>;
-
-impl std::fmt::Debug for DeviceActions {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("DeviceActions(..)")
-    }
-}
-
-impl PartialEq for DeviceActions {
-    fn eq(&self, other: &Self) -> bool {
-        Arc::ptr_eq(&self.0, &other.0)
+        })
     }
 }

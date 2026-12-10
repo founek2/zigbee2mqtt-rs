@@ -46,7 +46,7 @@ fn on_level_read(
     };
     assert_eq!(
         read.read,
-        ZclAction::read("genLevelCtrl", ["onLevel"]),
+        Some(ZclAction::read("genLevelCtrl", ["onLevel"])),
         "on the endpoint the /set goes to"
     );
     assert_eq!(read.on_failure, ReadFailure::Continue);
@@ -279,7 +279,7 @@ fn brightness_move_stop_reads_the_state() {
     let Action::ReadThen(on_off) = &r.actions[2] else {
         panic!("{:?}", r.actions);
     };
-    assert_eq!(on_off.read, ZclAction::read("genOnOff", ["onOff"]));
+    assert_eq!(on_off.read, Some(ZclAction::read("genOnOff", ["onOff"])));
     assert_eq!(
         (on_off.group, on_off.on_failure),
         (GroupRead::Member, ReadFailure::Fail)
@@ -298,7 +298,7 @@ fn brightness_move_stop_reads_the_state() {
     };
     assert_eq!(
         level.read,
-        ZclAction::read("genLevelCtrl", ["currentLevel"])
+        Some(ZclAction::read("genLevelCtrl", ["currentLevel"]))
     );
     assert_eq!(level.group, GroupRead::Member);
     let r3 = continue_with(
@@ -356,7 +356,7 @@ fn color_moves_and_steps_wait_and_read() {
         };
         assert_eq!(
             read.read,
-            ZclAction::read("lightingColorCtrl", attributes),
+            Some(ZclAction::read("lightingColorCtrl", attributes)),
             "{key}"
         );
         assert_eq!(

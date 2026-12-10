@@ -26,7 +26,7 @@ pub mod validate;
 mod vendors;
 
 pub use action::{
-    Action, BrightnessMove, ClusterSide, Continuation, ContinuationFn, DeviceActions,
+    Action, BrightnessMove, ClusterSide, Continuation, ContinuationCx, ContinuationFn,
     DeviceCondition, DeviceField, EndpointSelector, GroupRead, ReadFailure, ReadThen, Restore,
     SceneChange, SceneState, ZclAction, ZclCommand, ZclOptions,
 };

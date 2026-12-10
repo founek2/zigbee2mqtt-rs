@@ -6,7 +6,7 @@ use anyhow::{Result, anyhow};
 
 use super::Target;
 use crate::Zigbee;
-use devices::{GroupRead, Payload, ReadFailure, ReadThen};
+use devices::{ContinuationCx, GroupRead, Payload, ReadFailure, ReadThen};
 use protocol::types::Ieee;
 
 impl Zigbee {
@@ -18,11 +18,11 @@ impl Zigbee {
         target: &Target,
         r: &ReadThen,
     ) -> Result<Payload> {
-        let values = match self.continuation_read(target, r).await {
-            Ok(values) => values,
+        let (values, error) = match self.continuation_read(target, r).await {
+            Ok(values) => (values, None),
             Err(e) if r.on_failure == ReadFailure::Continue => {
                 tracing::debug!("{target}: read failed, continuing without its values: {e:#}");
-                Payload::new()
+                (Payload::new(), Some(format!("{e:#}")))
             }
             Err(e) => return Err(e),
         };
@@ -34,7 +34,17 @@ impl Zigbee {
         let def = def.ok_or_else(|| anyhow!("{target}: no definition to continue with"))?;
         let result = {
             let cx = self.host().converter_context(target.entity());
-            (r.then.0)(&values, &cx.meta(&def, &dev))?
+            let group = match target {
+                Target::Device(_) => None,
+                Target::Group { id, .. } => Some(*id),
+            };
+            (r.then.0)(&ContinuationCx {
+                values: &values,
+                meta: &cx.meta(&def, &dev),
+                group,
+                error: error.as_deref(),
+                coordinator: self.network.ieee,
+            })?
         };
         let mut state = result.state;
         for action in result.actions {
@@ -50,18 +60,21 @@ impl Zigbee {
     /// The values the continuation gets: read from the device (with [`GroupRead::Member`], from
     /// the group's first member endpoint); none from a group, whose read answers nothing.
     async fn continuation_read(self: &Arc<Self>, target: &Target, r: &ReadThen) -> Result<Payload> {
+        let Some(read) = &r.read else {
+            return Ok(Payload::new());
+        };
         match (target, r.group) {
-            (Target::Device(ieee), _) => self.execute_zcl(*ieee, &r.read, &r.options).await,
+            (Target::Device(ieee), _) => self.execute_zcl(*ieee, read, &r.options).await,
             (Target::Group { id, .. }, GroupRead::Member) => {
                 // herdsman reads `null` when the group has no member
                 let (ieee, endpoint) = self
                     .first_group_member(*id)
                     .ok_or_else(|| anyhow!("Cannot read properties of null (reading 'read')"))?;
-                let read = r.read.clone().endpoint(endpoint);
+                let read = read.clone().endpoint(endpoint);
                 self.execute_zcl(ieee, &read, &r.options).await
             }
             (Target::Group { .. }, GroupRead::Multicast) => {
-                self.zcl_for(target, &r.read, &r.options).await?;
+                self.zcl_for(target, read, &r.options).await?;
                 Ok(Payload::new())
             }
         }
@@ -92,7 +105,9 @@ mod tests {
     use crate::request::ZclReply;
     use crate::test_support::{Sleepy, TestHost, test_core, test_core_on};
     use crate::{Host, Zigbee};
-    use devices::{Action, DeviceField, Meta, Payload, ReadThen, SetResult, ZclAction};
+    use devices::{
+        Action, ContinuationCx, DeviceField, Meta, Payload, ReadThen, SetResult, ZclAction,
+    };
     use protocol::types::{EntityId, Ieee};
     use protocol::zcl::{self, Frame, cmd};
 
@@ -321,5 +336,38 @@ mod tests {
             .read(|v| v.db.group(GROUP).map(|g| g.meta.clone()))
             .unwrap();
         assert_eq!(meta.get("onLevelSupported"), Some(&json!(false)));
+    }
+
+    /// The context names the group, the error of a failed read that continues, and the
+    /// coordinator; a step without a read runs right away.
+    #[tokio::test(start_paused = true)]
+    async fn the_context_names_group_error_and_coordinator() {
+        let seen = Arc::new(parking_lot::Mutex::new(vec![]));
+        let keep = |seen: &Arc<parking_lot::Mutex<Vec<String>>>| {
+            let seen = seen.clone();
+            move |cx: &ContinuationCx| {
+                seen.lock().push(format!(
+                    "{:?} {} {}",
+                    cx.group,
+                    cx.error.is_some(),
+                    cx.coordinator
+                ));
+                Ok(SetResult::default())
+            }
+        };
+        let (c, _host) = test_core("read-then-cx", &[record()]);
+        let read = ZclAction::read("genOnOff", ["onOff"]);
+        let failing = ReadThen::with_cx(Some(read), keep(&seen)).optional();
+        c.execute(IEEE, &failing.into()).await.unwrap();
+        let (c, _host, _sleepy) = core();
+        let no_read = ReadThen::with_cx(None, keep(&seen));
+        c.execute_on(&group_of(&c), &no_read.into()).await.unwrap();
+        assert_eq!(
+            *seen.lock(),
+            [
+                "None true 0x00124b0011223344",
+                "Some(5) false 0x00124b0011223344"
+            ]
+        );
     }
 }

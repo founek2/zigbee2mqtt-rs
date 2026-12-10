@@ -7,7 +7,6 @@ use std::sync::Arc;
 
 use serde_json::json;
 
-use crate::action::DeviceActions;
 use crate::converters::{fz, msg_processed, num, option_number};
 use crate::exposes::{Expose, access};
 use crate::{
@@ -84,7 +83,7 @@ fn release(meta: &crate::Meta) -> Option<Payload> {
 
 /// The hold timer fired: publish `hold`, remember when, and forget it after `expire_ms`.
 fn hold_fired(ieee: Ieee, endpoint: u8, expire_ms: u64) -> Action {
-    Action::ForDevice(DeviceActions(Arc::new(move |_, store, _| {
+    Action::for_device(move |_, store, _| {
         store.with(ieee, STORE, |s: &mut Press| {
             s.timer = false;
             s.hold = Some(now_ms());
@@ -94,15 +93,13 @@ fn hold_fired(ieee: Ieee, endpoint: u8, expire_ms: u64) -> Action {
             Action::Timer {
                 key: expire_key(endpoint),
                 ms: expire_ms,
-                action: Box::new(Action::ForDevice(DeviceActions(Arc::new(
-                    move |_, store, _| {
-                        store.with(ieee, STORE, |s: &mut Press| s.hold = None);
-                        vec![]
-                    },
-                )))),
+                action: Box::new(Action::for_device(move |_, store, _| {
+                    store.with(ieee, STORE, |s: &mut Press| s.hold = None);
+                    vec![]
+                })),
             },
         ]
-    })))
+    })
 }
 
 pub fn fz_action_wxkg01lm() -> Extend {

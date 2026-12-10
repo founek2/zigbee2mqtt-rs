@@ -9,13 +9,14 @@ use protocol::zcl::specific::ClusterCommand;
 
 mod condition;
 mod device;
+mod lower;
 mod scene;
 mod then;
 
 pub use condition::DeviceCondition;
-pub use device::{BrightnessMove, DeviceActions};
+pub use device::BrightnessMove;
 pub use scene::{SceneChange, SceneState};
-pub use then::{Continuation, ContinuationFn, GroupRead, ReadFailure, ReadThen};
+pub use then::{Continuation, ContinuationCx, ContinuationFn, GroupRead, ReadFailure, ReadThen};
 
 /// A field of the device record that [`Action::SetDeviceField`] sets (`database.db` names).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -140,10 +141,6 @@ pub enum Action {
         ms: u64,
         action: Box<Action>,
     },
-    /// Actions computed from the device record and the converter store when executed (herdsman
-    /// configure functions reading `device.*`, e.g. Tuya's `tuyaFirmwareId`; timers reading
-    /// `globalStore`, e.g. [`BrightnessMove::step`]).
-    ForDevice(DeviceActions),
     /// Cancels the pending [`Action::Timer`]s of the device with this key.
     CancelTimers { key: String },
     /// herdsman `utils.attachInputCluster` / `attachOutputCluster(device, endpoint, cluster)`:
@@ -490,7 +487,6 @@ impl Action {
             | Action::ReadResult { .. }
             | Action::PublishState(_)
             | Action::PublishBefore(_)
-            | Action::ForDevice(_)
             | Action::ReadThen(_)
             | Action::Wait { .. }
             | Action::CancelTimers { .. }

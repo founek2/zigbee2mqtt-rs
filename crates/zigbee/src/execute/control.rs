@@ -61,6 +61,10 @@ impl Zigbee {
                 Err(e) => e,
             };
             let error = format!("{e:#}");
+            if fallback.is_empty() {
+                // herdsman `try { .. } catch { }`
+                tracing::debug!("{target}: optional step failed: {error}");
+            }
             for f in fallback {
                 let f = match f {
                     Action::PublishState(p) => Action::PublishState(substitute_error(p, &error)),
@@ -375,19 +379,19 @@ mod tests {
         use std::sync::atomic::{AtomicU32, Ordering};
 
         use super::brightness_move::{IEEE, core};
-        use devices::{Action, DeviceActions, ZclAction};
+        use devices::{Action, ZclAction};
 
         /// Counts its runs, then fails (a request without an adapter) unless `ok`.
         fn counted(runs: &Arc<AtomicU32>, ok: bool) -> Action {
             let runs = runs.clone();
-            Action::ForDevice(DeviceActions(Arc::new(move |_, _, _| {
+            Action::for_device(move |_, _, _| {
                 runs.fetch_add(1, Ordering::SeqCst);
                 if ok {
                     vec![]
                 } else {
                     vec![Action::Zcl(ZclAction::read("genBasic", ["modelId"]))]
                 }
-            })))
+            })
         }
 
         #[tokio::test(start_paused = true)]

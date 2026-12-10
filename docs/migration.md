@@ -1379,7 +1379,7 @@ in herdsman. Run the full simulator suite and test on real hardware before relea
 
 ### Step 11: `Action` core and continuations
 
-**Status: 11.1 to 11.3 done** (the inventory below). How 11.2 differs from the plan below:
+**Status: 11.1 to 11.3 done, 11.4 in parts (a)** (the inventory below). How 11.2 differs from the plan below:
 
 * The continuation returns what a `/set` converter returns (`SetResult`: actions and state), not
   only actions: herdsman's converters return their state after the awaited read. `execute` /
@@ -1431,6 +1431,21 @@ How 11.3 went:
   herdsman-converters 26.125.0's `test/toZigbee.test.ts` (`devices/src/tests/light_reads.rs`).
 * Open: the light memory (`turnedOffWithTransition`, the remembered brightness) is keyed by the
   member device for a group `/set`; herdsman keys it by the group.
+
+How 11.4 goes (decided: lowering instead of deleting the variants). Definitions keep the
+derived variants as data, so configure steps stay inspectable and the tests that compare them
+unchanged; `Action::lower` (`devices/src/action/lower.rs`, pure) gives the core actions a derived
+variant stands for, and the executor runs that (one `if let Some(core) = action.lower()` at the
+top of `execute_boxed`), implementing only the core set. A new derived action is a variant and a
+`lower` arm, never an executor arm. In parts, each a commit:
+
+* **a.** Continuations get a `ContinuationCx` (`values`, `meta`, `group`: the target group,
+  `error`: the read error under `ReadFailure::Continue`, `coordinator`: its IEEE address) instead
+  of `(values, &Meta)` (`ReadThen::new` and `for_set` keep their closures' arguments,
+  `ReadThen::with_cx` takes the context). `ReadThen.read` is optional: without one the
+  continuation runs right away. `ForDevice` is deleted: `Action::for_device(|dev, store, state|
+  ..)` is such a `ReadThen` (its tests run it through `device_actions`). `Optional` lowers to
+  `Try { [action], [] }`; `Try` logs a failure at debug when its fallback is empty.
 
 **11.1 inventory** of today's 27 variants (files: non-test files of `devices/src` that name it,
 the definition included). The plan's draft core list named `Sequence`, `If`, `Delay` and

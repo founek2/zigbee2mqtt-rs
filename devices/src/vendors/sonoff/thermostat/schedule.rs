@@ -13,8 +13,8 @@ use crate::converters::fz;
 use crate::exposes::{Expose, access};
 use crate::utils::assert_string;
 use crate::{
-    Action, DeviceActions, DeviceStore, Extend, FromZigbee, MessageType, NativeGet, Payload,
-    REPORT, SetMeta, SetResult, ToZigbee,
+    Action, DeviceStore, Extend, FromZigbee, MessageType, NativeGet, Payload, REPORT, SetMeta,
+    SetResult, ToZigbee,
 };
 use protocol::js;
 use protocol::types::Ieee;
@@ -435,10 +435,10 @@ pub fn read_schedule_on_configure(panel: Panel) -> Extend {
         panel.cluster(),
         &["weeklyScheduleActiveNum"],
     )));
-    let read_group = Action::ForDevice(DeviceActions(Arc::new(move |dev, store, _| {
+    let read_group = Action::for_device(move |dev, store, _| {
         let group = with_groups(store, dev.ieee_addr, |g| g.active.unwrap_or(0));
         vec![read_command(panel, group)]
-    })));
+    });
     Extend {
         configure: vec![Action::ForEachEndpoint {
             endpoints: crate::EndpointSelector::Ids(vec![1]),

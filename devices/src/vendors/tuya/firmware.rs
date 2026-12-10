@@ -6,7 +6,7 @@ use std::sync::Arc;
 use serde_json::json;
 
 use super::{CLUSTER, tuya_command};
-use crate::{Action, DeviceActions, DeviceField, Fields, RespondImpl, Responder, command_types};
+use crate::{Action, DeviceField, Fields, RespondImpl, Responder, command_types};
 use model::database::DeviceRecord;
 use protocol::zcl::specific::manu_specific_tuya::McuVersionRequest;
 
@@ -35,7 +35,7 @@ fn set_build_id(id: String) -> Vec<Action> {
 /// The `tuyaFirmwareId` configure step: TS0601 devices are asked for their MCU version (the
 /// reply is handled by [`mcu_version_responder`]), others get the decoded `appVersion`.
 pub(super) fn firmware_id() -> Action {
-    Action::ForDevice(DeviceActions(Arc::new(|dev, _, _| {
+    Action::for_device(|dev, _, _| {
         if keeps_own_id(dev) {
             return vec![];
         }
@@ -48,7 +48,7 @@ pub(super) fn firmware_id() -> Action {
             Some(z) => set_build_id(decode_version(z)),
             None => vec![],
         }
-    })))
+    })
 }
 
 /// `tuya.fz.mcu_version`: `Zigbee module: <appVersion>, MCU module: <version>`.

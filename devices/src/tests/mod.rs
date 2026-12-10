@@ -138,12 +138,49 @@ pub(super) fn continue_with(
     action: &Action,
     values: Json,
 ) -> anyhow::Result<SetResult> {
+    resume(reg, def, dev, &data(state), action, &data(values))
+}
+
+/// [`continue_with`] for a device (not a group) with typed values.
+pub(super) fn resume(
+    reg: &Registry,
+    def: &Definition,
+    dev: &DeviceRecord,
+    state: &Payload,
+    action: &Action,
+    values: &Payload,
+) -> anyhow::Result<SetResult> {
     let Action::ReadThen(r) = action else {
         panic!("not a ReadThen: {action:?}");
     };
-    let (state, dev) = (data(state), Arc::new(dev.test_copy()));
-    let meta = Meta::new(def, &dev, reg.store(), &EMPTY, &state);
-    (r.then.0)(&data(values), &meta)
+    let dev = Arc::new(dev.test_copy());
+    let meta = Meta::new(def, &dev, reg.store(), &EMPTY, state);
+    (r.then.0)(&ContinuationCx {
+        values,
+        meta: &meta,
+        group: None,
+        error: None,
+        coordinator: protocol::types::Ieee(0x0012_4b00_1122_3344),
+    })
+}
+
+/// Whether `action` is computed when it runs ([`Action::for_device`]).
+pub(super) fn is_for_device(action: &Action) -> bool {
+    matches!(action, Action::ReadThen(r) if r.read.is_none())
+}
+
+/// The actions an [`Action::for_device`] computes for `dev` in `state`.
+pub(super) fn device_actions(
+    reg: &Registry,
+    def: &Definition,
+    dev: &DeviceRecord,
+    state: &Payload,
+    action: &Action,
+) -> Vec<Action> {
+    assert!(is_for_device(action), "not a device step: {action:?}");
+    resume(reg, def, dev, state, action, &Payload::new())
+        .expect("device step")
+        .actions
 }
 
 /// Configure steps with the per endpoint loops (`ForEachEndpoint`) unrolled.

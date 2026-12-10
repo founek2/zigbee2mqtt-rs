@@ -138,11 +138,9 @@ fn tuya_firmware_id_from_app_version_and_mcu_version() {
     let step = def
         .configure
         .iter()
-        .find_map(|a| match a {
-            Action::ForDevice(f) => Some(f.clone()),
-            _ => None,
-        })
+        .find(|a| is_for_device(a))
         .expect("tuyaFirmwareId configure step");
+    let run = |dev: &DeviceRecord| device_actions(&reg, &def, dev, &Payload::new(), step);
     let field = |actions: &[Action]| -> Vec<(DeviceField, Json)> {
         actions
             .iter()
@@ -156,7 +154,7 @@ fn tuya_firmware_id_from_app_version_and_mcu_version() {
     let mut dev = tuya_device("TS011F", "_TZ3000_2iiimqs9");
     dev.app_version = Some(70);
     assert_eq!(
-        field(&(step.0)(&dev, &DeviceStore::default(), &Payload::new())),
+        field(&run(&dev)),
         vec![
             (DeviceField::SwBuildId, json!("1.0.6")),
             (DeviceField::Meta("hasCustomFirmwareId".into()), json!(true))
@@ -164,28 +162,18 @@ fn tuya_firmware_id_from_app_version_and_mcu_version() {
     );
     // a build ID of the device itself stays
     dev.sw_build_id = Some("0122052017".into());
-    assert!((step.0)(&dev, &DeviceStore::default(), &Payload::new()).is_empty());
+    assert!(run(&dev).is_empty());
     // ... unless it was set by tuyaFirmwareId before
     dev.meta.insert("hasCustomFirmwareId".into(), json!(true));
-    assert_eq!(
-        field(&(step.0)(&dev, &DeviceStore::default(), &Payload::new()))[0].1,
-        json!("1.0.6")
-    );
+    assert_eq!(field(&run(&dev))[0].1, json!("1.0.6"));
 
     // TS0601: asks the MCU version, the reply sets both
     let l14 = reg.find(Some("TS0601"), Some("_TZE284_nnhwcvbk")).unwrap();
     let mut dev = tuya_device("TS0601", "_TZE284_nnhwcvbk");
     dev.app_version = Some(70);
-    let step = l14
-        .configure
-        .iter()
-        .find_map(|a| match a {
-            Action::ForDevice(f) => Some(f.clone()),
-            _ => None,
-        })
-        .unwrap();
+    let step = l14.configure.iter().find(|a| is_for_device(a)).unwrap();
     assert!(matches!(
-        &(step.0)(&dev, &DeviceStore::default(), &Payload::new())[..],
+        &device_actions(&reg, &l14, &dev, &Payload::new(), step)[..],
         [Action::Zcl(ZclAction::Command(ZclCommand { cluster, command: 0x10, payload, .. }))] if cluster == "manuSpecificTuya" && payload == &[2, 0]
     ));
     let state = Payload::new();

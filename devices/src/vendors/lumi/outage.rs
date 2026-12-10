@@ -4,7 +4,6 @@
 
 use std::sync::Arc;
 
-use crate::action::DeviceActions;
 use crate::utils::assert_number;
 use crate::{Action, DeviceField, Extend, REPORT, RespondImpl, Responder, Restore, number_json};
 use protocol::js;
@@ -24,7 +23,7 @@ fn outage_count(data: &crate::Payload) -> anyhow::Result<Option<f64>> {
 
 /// A count above `meta.outageCount`: record it, then bind and configure reporting again.
 fn restore_after(count: f64) -> Action {
-    Action::ForDevice(DeviceActions(Arc::new(move |dev, _, _| {
+    Action::for_device(move |dev, _, _| {
         let previous = dev
             .meta
             .get("outageCount")
@@ -41,7 +40,7 @@ fn restore_after(count: f64) -> Action {
             Action::set_device_field(DeviceField::Meta("outageCount".into()), number_json(count)),
             Action::Restore(Restore::BindingsAndReporting),
         ]
-    })))
+    })
 }
 
 pub fn outage_count_restore_bind_reporting() -> Extend {

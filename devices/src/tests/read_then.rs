@@ -48,10 +48,9 @@ fn read_then_of(
 }
 
 fn call(r: &ReadThen, reg: &Registry, def: &Definition, values: Json) -> anyhow::Result<SetResult> {
-    let dev = Arc::new(device("ACME1"));
-    let state = data(json!({"brightness": 7}));
-    let meta = Meta::new(def, &dev, reg.store(), &EMPTY, &state);
-    (r.then.0)(&data(values), &meta)
+    let action = Action::ReadThen(Box::new(r.clone()));
+    let state = json!({"brightness": 7});
+    continue_with(reg, def, &device("ACME1"), state, &action, values)
 }
 
 /// The read, its options, and the closure: it sees the values, the meta and what it captured,
@@ -72,12 +71,12 @@ fn the_closure_gets_the_values_and_its_captures() {
     .unwrap();
     assert_eq!(
         r.read,
-        ZclAction::Read {
+        Some(ZclAction::Read {
             endpoint: Some(2),
             cluster: "genOnOff".into(),
             attributes: vec!["onOff".into()],
             manufacturer_code: Some(0x1234),
-        }
+        })
     );
     assert_eq!(
         (r.on_failure, r.group, r.endpoint),

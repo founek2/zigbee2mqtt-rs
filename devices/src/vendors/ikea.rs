@@ -7,7 +7,6 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value as Json, json};
 
-use crate::action::DeviceActions;
 use crate::converters::{cluster_command, fz, read};
 use crate::exposes::{Expose, access, presets};
 use crate::extends::set_power_source_when_unknown;
@@ -146,7 +145,7 @@ fn frozen_until<T>(meta: &Meta, f: impl FnOnce(&mut FrozenUntil) -> T) -> T {
 /// binds) and some options on a power loss. Reporting is configured again, `execute_if_off` of
 /// `color_options` / `level_config` written when the state has it `true`, and `on_level`.
 fn bulb_on_announce() -> Action {
-    Action::ForDevice(DeviceActions(Arc::new(|dev, _, state| {
+    Action::for_device(|dev, _, state| {
         let mut actions = vec![Action::Restore(Restore::Reporting)];
         // `device.endpoints[0]`: the first endpoint of the interview, the lowest ID
         let Some(endpoint) = dev.endpoints.values().map(|e| e.ep_id).min() else {
@@ -173,7 +172,7 @@ fn bulb_on_announce() -> Action {
             ));
         }
         actions
-    })))
+    })
 }
 
 /// `on_level` as written: [`on_level`]'s clamping, a NaN written as 0 and a fraction truncated
@@ -221,7 +220,7 @@ fn reports_full_as_100(model: &str, sw_build_id: Option<&str>) -> bool {
 
 /// `ikeaConfigureGenPollCtrl({endpointId})`: firmware 24 and above checks in every 48 hours.
 pub fn ikea_configure_gen_poll_ctrl(endpoint: u8) -> Extend {
-    let configure = Action::ForDevice(DeviceActions(Arc::new(move |dev, _, _| {
+    let configure = Action::for_device(move |dev, _, _| {
         // `Number(device.softwareBuildID.split(".")[0]) >= 24`
         let major = dev
             .sw_build_id
@@ -237,7 +236,7 @@ pub fn ikea_configure_gen_poll_ctrl(endpoint: u8) -> Extend {
         } else {
             vec![]
         }
-    })));
+    });
     Extend {
         configure: vec![configure],
         ..Default::default()

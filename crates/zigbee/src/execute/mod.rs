@@ -85,19 +85,16 @@ impl Zigbee {
         action: &'a Action,
     ) -> BoxFuture<'a, Result<Payload>> {
         Box::pin(async move {
+            // a derived action runs as the core actions it stands for
+            if let Some(core) = action.lower() {
+                return self.execute_boxed(target, &core).await;
+            }
             match action {
                 Action::ReadThen(read_then) => self.read_then(target, read_then).await,
                 Action::ForEachEndpoint { endpoints, actions } => match target {
                     Target::Device(ieee) => self.for_each_endpoint(*ieee, endpoints, actions).await,
                     // a group has no endpoints: the actions are sent once
                     Target::Group { .. } => self.execute_all(target, actions).await,
-                },
-                Action::Optional(inner) => match self.execute_boxed(target, inner).await {
-                    Ok(state) => Ok(state),
-                    Err(e) => {
-                        tracing::debug!("{target}: optional step failed: {e:#}");
-                        Ok(Payload::new())
-                    }
                 },
                 Action::IfFirmware {
                     version,
@@ -120,12 +117,6 @@ impl Zigbee {
                     let matches = condition.matches(&dev);
                     self.execute_all(target, if matches { actions } else { otherwise })
                         .await
-                }
-                Action::ForDevice(f) => {
-                    let dev = self.target_device(target)?;
-                    let cx = self.host().converter_context(target.entity());
-                    let actions = (f.0)(&dev, &cx.store, &cx.state);
-                    self.execute_all(target, &actions).await
                 }
                 Action::Try { actions, fallback } => {
                     Ok(self.execute_try(target, actions, fallback).await)
@@ -279,7 +270,6 @@ impl Zigbee {
             | Action::Optional(_)
             | Action::IfFirmware { .. }
             | Action::IfDevice { .. }
-            | Action::ForDevice(_)
             | Action::Try { .. }
             | Action::Retry { .. }
             | Action::OnStatus { .. } => self.execute_boxed(target, action).await.map(drop),

@@ -104,9 +104,10 @@ cluster helpers belong in its `helpers.rs`, not in every file that uses them.
 * Delayed or repeated work is an `Action::Timer { key, ms, action }` / `Action::CancelTimers`
   returned by the converter. Converters never `tokio::spawn`.
 * Work that needs the device record or the store at the time it runs (a timer step that reads
-  state another message changed) is an `Action::ForDevice` callback:
-  `|dev: &DeviceRecord, store: &DeviceStore| -> Vec<Action>`, which can return a `Timer` with
-  itself again (see `BrightnessMove::step` in `devices/action/device.rs`). The logic stays in
+  state another message changed) is `Action::for_device(|dev, store, state| -> Vec<Action>)` (a
+  `ReadThen` without a read), which can return a `Timer` with itself again (see
+  `BrightnessMove::step` in `devices/action/device.rs`); `ReadThen::with_cx(None, |cx| ..)` when
+  it needs the whole `ContinuationCx` (the group, the coordinator's address). The logic stays in
   `devices/`; never add an `Action` variant whose executor contains converter logic.
 * If something per device really must live in the core or the application, clear it in
   `App::forget` (through its aggregate's `forget`).
@@ -124,8 +125,12 @@ await getEntityOrFirstGroupMember(entity).read(..)`), `Wait` (`await utils.sleep
 `Delayed`'s `setTimeout`), `SetDeviceField` with `DeviceField::EntityMeta` (herdsman
 `entity.meta[key]` of the endpoint or group, read with `SetMeta::entity_meta`), `Delayed`, `Optional`, `WithOptions` (profile, send policy, `disable_recovery`), `ScaledReporting`, `ForEachEndpoint`, `ExpectRead`,
 `ExpectStatus`, `Scene`, `MembersState`, `ReadResult`, `PublishState`, `PublishBefore`, `Timer`,
-`ForDevice`, `CancelTimers`, `AttachCluster`, `IfFirmware`, `IfDevice`, `ReadInBatches`, `Try`,
+`CancelTimers`, `AttachCluster`, `IfFirmware`, `IfDevice`, `ReadInBatches`, `Try`,
 `Retry`, `OnStatus`, `Fail`.
+
+Derived variants (`Optional`, ...) are data that `Action::lower` (`devices/action/lower.rs`)
+turns into core actions; the executor implements only the core set. A new composite is a
+variant plus a `lower` arm, never an executor arm.
 
 A new variant is justified only when it is vendor neutral (a herdsman API, not a device quirk),
 and it needs all of:
