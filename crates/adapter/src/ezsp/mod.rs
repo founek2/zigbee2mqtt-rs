@@ -33,7 +33,7 @@ use super::{
     Adapter, AdapterEvent, BROADCAST_ROUTERS, BROADCAST_RX_ON_WHEN_IDLE, BoxFuture,
     CoordinatorBackup, JoinScope, NetworkInfo, StartResult, Unicast, ZIGBEE_DIRECT_CLUSTER,
 };
-use crate::NetworkConfig;
+use crate::{AdapterResult, NetworkConfig};
 use protocol::types::Ieee;
 use protocol::zdo;
 /// zigbee-herdsman `DEFAULT_APS_OPTIONS`
@@ -332,8 +332,8 @@ impl Adapter for EzspAdapter {
         self.start_result
     }
 
-    fn send_unicast<'a>(&'a self, frame: Unicast<'a>) -> BoxFuture<'a, Result<()>> {
-        Box::pin(EzspAdapter::send_unicast(self, frame))
+    fn send_unicast<'a>(&'a self, frame: Unicast<'a>) -> BoxFuture<'a, AdapterResult<()>> {
+        crate::boxed(EzspAdapter::send_unicast(self, frame))
     }
 
     fn send_multicast<'a>(
@@ -343,8 +343,8 @@ impl Adapter for EzspAdapter {
         cluster: u16,
         src_endpoint: u8,
         payload: &'a [u8],
-    ) -> BoxFuture<'a, Result<()>> {
-        Box::pin(EzspAdapter::send_multicast(
+    ) -> BoxFuture<'a, AdapterResult<()>> {
+        crate::boxed(EzspAdapter::send_multicast(
             self,
             group,
             profile,
@@ -354,8 +354,8 @@ impl Adapter for EzspAdapter {
         ))
     }
 
-    fn permit_join(&self, seconds: u8, scope: JoinScope) -> BoxFuture<'_, Result<()>> {
-        Box::pin(EzspAdapter::permit_join(self, seconds, scope))
+    fn permit_join(&self, seconds: u8, scope: JoinScope) -> BoxFuture<'_, AdapterResult<()>> {
+        crate::boxed(EzspAdapter::permit_join(self, seconds, scope))
     }
 
     /// The key goes into the transient key table (`ezspImportTransientKey`), hashed from the
@@ -365,8 +365,8 @@ impl Adapter for EzspAdapter {
         ieee: Ieee,
         key: Vec<u8>,
         hashed: bool,
-    ) -> BoxFuture<'_, Result<()>> {
-        Box::pin(async move {
+    ) -> BoxFuture<'_, AdapterResult<()>> {
+        crate::boxed(async move {
             let key: [u8; 16] = if hashed {
                 key.try_into()
                     .map_err(|k: Vec<u8>| anyhow!("a link key has 16 bytes, got {}", k.len()))?
@@ -378,12 +378,12 @@ impl Adapter for EzspAdapter {
         })
     }
 
-    fn backup(&self) -> BoxFuture<'_, Result<CoordinatorBackup>> {
-        Box::pin(EzspAdapter::backup(self))
+    fn backup(&self) -> BoxFuture<'_, AdapterResult<CoordinatorBackup>> {
+        crate::boxed(EzspAdapter::backup(self))
     }
 
-    fn set_transmit_power(&self, dbm: i8) -> BoxFuture<'_, Result<()>> {
-        Box::pin(self.request(move |reply| Request::SetRadioPower { dbm, reply }))
+    fn set_transmit_power(&self, dbm: i8) -> BoxFuture<'_, AdapterResult<()>> {
+        crate::boxed(self.request(move |reply| Request::SetRadioPower { dbm, reply }))
     }
 }
 

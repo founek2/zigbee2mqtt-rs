@@ -21,6 +21,7 @@
 //! * `transport` (the `zigbee2mqtt-rs-transport` crate) — MQTT and the frontend WebSocket
 //! * [`runtime`] — wiring it all together
 
+pub mod failure;
 pub mod runtime;
 
 /// Validating device definition scripts (the `validate-converters` binary).

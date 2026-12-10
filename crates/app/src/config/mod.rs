@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use anyhow::{Context, Result, bail};
+use anyhow::Result;
 use serde_json::{Map, Value as Json};
 use tokio::sync::{Notify, watch};
 
@@ -15,6 +15,7 @@ use model::util::FileWrite;
 use protocol::types::Ieee;
 
 mod env;
+mod error;
 mod info;
 mod map_options;
 mod network;
@@ -25,6 +26,7 @@ mod values;
 use env::Applied;
 pub use env::EnvVars;
 pub(crate) use env::{EnvField, EnvOverrides};
+pub use error::{ConfigError, ConfigResult, FileOp};
 pub use map_options::{GraphvizColors, MapOptions};
 pub use network::read_ref_files;
 use network::{RefFiles, settings_of};
@@ -36,24 +38,34 @@ pub use settings::{
 pub use values::{LastSeen, LogLevel, Output};
 
 /// zigbee2mqtt `validateFriendlyName`.
-pub fn validate_friendly_name(name: &str) -> Result<()> {
+pub fn validate_friendly_name(name: &str) -> ConfigResult<()> {
     if name.is_empty() {
-        bail!("friendly_name must be at least 1 char long");
+        return Err(ConfigError::invalid(
+            "friendly_name must be at least 1 char long",
+        ));
     }
     if name.starts_with('/') || name.ends_with('/') {
-        bail!("friendly_name is not allowed to end or start with /");
+        return Err(ConfigError::invalid(
+            "friendly_name is not allowed to end or start with /",
+        ));
     }
     if name.chars().any(char::is_control) {
-        bail!("friendly_name is not allowed to contain control char");
+        return Err(ConfigError::invalid(
+            "friendly_name is not allowed to contain control char",
+        ));
     }
     if name
         .rsplit_once('/')
         .is_some_and(|(_, last)| last.chars().all(|c| c.is_ascii_digit()))
     {
-        bail!("Friendly name cannot end with a \"/DIGIT\" ('{name}')");
+        return Err(ConfigError::invalid(format!(
+            "Friendly name cannot end with a \"/DIGIT\" ('{name}')"
+        )));
     }
     if name.contains(['#', '+']) {
-        bail!("MQTT wildcard (+ and #) not allowed in friendly_name ('{name}')");
+        return Err(ConfigError::invalid(format!(
+            "MQTT wildcard (+ and #) not allowed in friendly_name ('{name}')"
+        )));
     }
     Ok(())
 }
@@ -108,7 +120,7 @@ pub struct Config {
 }
 
 impl Config {
-    pub fn load(path: &Path) -> Result<Self> {
+    pub fn load(path: &Path) -> ConfigResult<Self> {
         let config = Self::load_with_env(path, EnvVars::from_process())?;
         let names: Vec<&str> = config.applied.iter().map(|a| a.var.as_str()).collect();
         if !names.is_empty() {
@@ -121,19 +133,18 @@ impl Config {
     }
 
     /// [`Config::load`] with the given `ZIGBEE2MQTT_CONFIG_*` variables.
-    pub fn load_with_env(path: &Path, env: EnvVars) -> Result<Self> {
+    pub fn load_with_env(path: &Path, env: EnvVars) -> ConfigResult<Self> {
         let text =
-            std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
+            std::fs::read_to_string(path).map_err(|e| ConfigError::file(FileOp::Read, path, e))?;
         let raw: serde_yaml::Value =
-            serde_yaml::from_str(&text).with_context(|| format!("parsing {}", path.display()))?;
+            serde_yaml::from_str(&text).map_err(|e| ConfigError::file(FileOp::Parse, path, e))?;
         let raw = if raw.is_null() {
             serde_yaml::Value::Mapping(Default::default())
         } else {
             raw
         };
-        let invalid = || format!("invalid settings in {}", path.display());
-        let refs = RefFiles::load(&raw, &env, path).with_context(invalid)?;
-        let (settings, applied) = settings_of(&raw, path, &env, &refs).with_context(invalid)?;
+        let refs = RefFiles::load(&raw, &env, path)?;
+        let (settings, applied) = settings_of(&raw, path, &env, &refs)?;
         let settings = Arc::new(settings);
         Ok(Self {
             path: path.to_path_buf(),
@@ -162,7 +173,7 @@ impl Config {
 
     /// Re-derives the settings from the changed document, marks it to be written and sends the
     /// new settings. Changes nothing when the document isn't valid settings.
-    fn changed(&mut self) -> Result<()> {
+    fn changed(&mut self) -> ConfigResult<()> {
         let (settings, applied) = settings_of(&self.raw, &self.path, &self.env, &self.refs)?;
         self.settings = Arc::new(settings);
         self.devices = MergedDevices::of(&self.settings);
@@ -176,7 +187,7 @@ impl Config {
     }
 
     /// [`Config::changed`], or `before` restored when the changed document isn't valid settings.
-    fn commit(&mut self, before: serde_yaml::Value) -> Result<()> {
+    fn commit(&mut self, before: serde_yaml::Value) -> ConfigResult<()> {
         let result = self.changed();
         if result.is_err() {
             self.raw = before;
@@ -191,11 +202,11 @@ impl Config {
 
     /// The file to write when the configuration changed since the last call, and clears the
     /// dirty flag. Call [`Config::mark_dirty`] when writing it fails.
-    pub fn take_dirty(&mut self) -> Result<Vec<FileWrite>> {
+    pub fn take_dirty(&mut self) -> ConfigResult<Vec<FileWrite>> {
         if !std::mem::take(&mut self.dirty) {
             return Ok(vec![]);
         }
-        let yaml = serde_yaml::to_string(&self.raw)?;
+        let yaml = serde_yaml::to_string(&self.raw).map_err(anyhow::Error::from)?;
         Ok(vec![FileWrite::new(self.path.clone(), yaml)])
     }
 
@@ -204,10 +215,10 @@ impl Config {
     }
 
     /// Writes pending changes now (startup, tests).
-    pub fn write_now(&mut self) -> Result<()> {
+    pub fn write_now(&mut self) -> ConfigResult<()> {
         for f in self.take_dirty()? {
             f.write()
-                .with_context(|| format!("writing {}", f.path().display()))?;
+                .map_err(|e| ConfigError::file(FileOp::Write, f.path(), e))?;
         }
         Ok(())
     }
@@ -234,7 +245,7 @@ impl Config {
 
     /// zigbee2mqtt `settings.validate`: a device's `retention` (MQTT message expiry) needs
     /// MQTT 5.
-    pub fn check_mqtt_retention(&self) -> Result<()> {
+    pub fn check_mqtt_retention(&self) -> ConfigResult<()> {
         if self.settings.mqtt.version == Some(5) {
             return Ok(());
         }
@@ -246,7 +257,9 @@ impl Config {
                 .is_some_and(|r| r != 0)
         };
         if self.settings.devices.values().any(retention) {
-            bail!("MQTT retention requires protocol version 5");
+            return Err(ConfigError::invalid(
+                "MQTT retention requires protocol version 5",
+            ));
         }
         Ok(())
     }
@@ -269,7 +282,7 @@ impl Config {
             .and_then(|(ieee, _)| Ieee::parse_exact(ieee))
     }
 
-    pub fn ensure_device(&mut self, ieee: Ieee) -> Result<()> {
+    pub fn ensure_device(&mut self, ieee: Ieee) -> ConfigResult<()> {
         let key = ieee.to_string();
         if self.settings.devices.contains_key(&key) {
             return Ok(());
@@ -294,10 +307,10 @@ impl Config {
                 .any(|(id, g)| id != except && g.friendly_name.as_deref() == Some(name))
     }
 
-    pub fn rename_device(&mut self, ieee: Ieee, to: &str) -> Result<()> {
+    pub fn rename_device(&mut self, ieee: Ieee, to: &str) -> ConfigResult<()> {
         let key = ieee.to_string();
         if self.name_in_use(to, &key) {
-            bail!("friendly_name '{to}' is already in use");
+            return Err(ConfigError::NameInUse(to.into()));
         }
         self.set_friendly_name("devices", key, to)
     }
@@ -307,7 +320,7 @@ impl Config {
         &mut self,
         ieee: Ieee,
         options: &Map<String, Json>,
-    ) -> Result<Changed> {
+    ) -> ConfigResult<Changed> {
         self.set_entity_options::<DeviceSettings>("devices", ieee.to_string(), options)
     }
 
@@ -318,7 +331,7 @@ impl Config {
             .or_insert_with(|| serde_yaml::Value::Mapping(Default::default()))
     }
 
-    fn set_friendly_name(&mut self, section: &str, key: String, to: &str) -> Result<()> {
+    fn set_friendly_name(&mut self, section: &str, key: String, to: &str) -> ConfigResult<()> {
         if let Some(m) = self.entity(section, key).as_mapping_mut() {
             m.insert("friendly_name".into(), to.into());
         }
@@ -334,7 +347,7 @@ impl Config {
         section: &str,
         key: String,
         options: &Map<String, Json>,
-    ) -> Result<Changed> {
+    ) -> ConfigResult<Changed> {
         let before = self.raw.clone();
         let mut options = options.clone();
         options.remove("friendly_name");
@@ -378,7 +391,7 @@ impl Config {
 
     /// zigbee2mqtt `group.ensureInSettings`: a group of the database missing from the settings is
     /// added under its ID as name.
-    pub fn ensure_group(&mut self, id: u16) -> Result<()> {
+    pub fn ensure_group(&mut self, id: u16) -> ConfigResult<()> {
         if id == protocol::types::DEFAULT_BIND_GROUP_ID
             || self.settings.groups.contains_key(&id.to_string())
         {
@@ -388,19 +401,19 @@ impl Config {
     }
 
     /// zigbee2mqtt `settings.addGroup`: the lowest free ID unless one is given.
-    pub fn add_group(&mut self, name: &str, id: Option<u16>) -> Result<u16> {
+    pub fn add_group(&mut self, name: &str, id: Option<u16>) -> ConfigResult<u16> {
         validate_friendly_name(name)?;
         if self.name_in_use(name, "") {
-            bail!("friendly_name '{name}' is already in use");
+            return Err(ConfigError::NameInUse(name.into()));
         }
         let id = match id {
             Some(id) if self.settings.groups.contains_key(&id.to_string()) => {
-                bail!("Group ID '{id}' is already in use")
+                return Err(ConfigError::GroupIdInUse(id));
             }
             Some(id) => id,
             None => (1..=u16::MAX)
                 .find(|i| !self.settings.groups.contains_key(&i.to_string()))
-                .ok_or_else(|| anyhow::anyhow!("no free group ID"))?,
+                .ok_or_else(|| ConfigError::Other(anyhow::anyhow!("no free group ID")))?,
         };
         let mut entry = serde_yaml::Mapping::new();
         entry.insert("friendly_name".into(), name.into());
@@ -410,31 +423,35 @@ impl Config {
         Ok(id)
     }
 
-    pub fn rename_group(&mut self, id: u16, to: &str) -> Result<()> {
+    pub fn rename_group(&mut self, id: u16, to: &str) -> ConfigResult<()> {
         validate_friendly_name(to)?;
         if self.name_in_use(to, &id.to_string()) {
-            bail!("friendly_name '{to}' is already in use");
+            return Err(ConfigError::NameInUse(to.into()));
         }
         self.set_friendly_name("groups", id.to_string(), to)
     }
 
     /// zigbee2mqtt `changeEntityOptions` of a group, see [`Config::set_entity_options`].
-    pub fn set_group_options(&mut self, id: u16, options: &Map<String, Json>) -> Result<Changed> {
+    pub fn set_group_options(
+        &mut self,
+        id: u16,
+        options: &Map<String, Json>,
+    ) -> ConfigResult<Changed> {
         self.set_entity_options::<GroupSettings>("groups", id.to_string(), options)
     }
 
-    pub fn remove_group(&mut self, id: u16) -> Result<()> {
+    pub fn remove_group(&mut self, id: u16) -> ConfigResult<()> {
         self.section("groups").remove(id.to_string());
         self.changed()
     }
 
-    pub fn remove_device(&mut self, ieee: Ieee) -> Result<()> {
+    pub fn remove_device(&mut self, ieee: Ieee) -> ConfigResult<()> {
         self.section("devices").remove(ieee.to_string());
         self.changed()
     }
 
     /// zigbee2mqtt `settings.blockDevice`: appends the device to `blocklist`.
-    pub fn block_device(&mut self, ieee: Ieee) -> Result<()> {
+    pub fn block_device(&mut self, ieee: Ieee) -> ConfigResult<()> {
         let root = self.raw.as_mapping_mut().expect("root is a mapping");
         let list = root
             .entry("blocklist".into())
@@ -450,7 +467,7 @@ impl Config {
 
     /// `bridge/request/options`: merges `options` into the settings (`null` removes a key) and
     /// saves them. Nothing is changed when the result would not be valid settings.
-    pub fn apply_options(&mut self, options: &Map<String, Json>) -> Result<Changed> {
+    pub fn apply_options(&mut self, options: &Map<String, Json>) -> ConfigResult<Changed> {
         let before = self.raw.clone();
         let mut changed = vec![];
         merge_yaml(
@@ -469,7 +486,7 @@ impl Config {
             )
         }) {
             self.raw = before;
-            bail!(message);
+            return Err(ConfigError::invalid(message));
         }
         self.commit(before)?;
         Ok(self.restart_if_needed::<Settings>(changed))

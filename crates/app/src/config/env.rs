@@ -11,7 +11,7 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use anyhow::{Result, anyhow};
+use anyhow::Result;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value as Json;
@@ -99,7 +99,8 @@ impl EnvOverrides {
         let Some(text) = self.vars.get(&var) else {
             return Ok(());
         };
-        *field = T::from_env(text).map_err(|e| anyhow!("{var}: {e}"))?;
+        *field = T::from_env(text)
+            .map_err(|e| anyhow::Error::new(super::ConfigError::invalid(format!("{var}: {e}"))))?;
         let value = serde_json::to_value(&*field)?;
         self.applied.push(Applied {
             path: path.to_vec(),

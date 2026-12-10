@@ -29,7 +29,7 @@ use super::{
     Adapter, AdapterEvent, BROADCAST_ROUTERS, BoxFuture, CoordinatorBackup, HA_PROFILE, JoinScope,
     NetworkInfo, StartResult, Unicast,
 };
-use crate::NetworkConfig;
+use crate::{AdapterResult, NetworkConfig};
 use protocol::types::Ieee;
 use protocol::zdo;
 
@@ -200,12 +200,12 @@ impl Adapter for ZnpAdapter {
         self.start_result
     }
 
-    fn send_unicast<'a>(&'a self, frame: Unicast<'a>) -> BoxFuture<'a, Result<()>> {
-        Box::pin(self.unicast(frame))
+    fn send_unicast<'a>(&'a self, frame: Unicast<'a>) -> BoxFuture<'a, AdapterResult<()>> {
+        crate::boxed(self.unicast(frame))
     }
 
-    fn recover_unanswered<'a>(&'a self, frame: Unicast<'a>) -> BoxFuture<'a, Result<bool>> {
-        Box::pin(ZnpAdapter::recover_unanswered(self, frame))
+    fn recover_unanswered<'a>(&'a self, frame: Unicast<'a>) -> BoxFuture<'a, AdapterResult<bool>> {
+        crate::boxed(ZnpAdapter::recover_unanswered(self, frame))
     }
 
     fn send_multicast<'a>(
@@ -215,13 +215,13 @@ impl Adapter for ZnpAdapter {
         cluster: u16,
         src_endpoint: u8,
         payload: &'a [u8],
-    ) -> BoxFuture<'a, Result<()>> {
-        Box::pin(self.multicast(group, profile, cluster, src_endpoint, payload))
+    ) -> BoxFuture<'a, AdapterResult<()>> {
+        crate::boxed(self.multicast(group, profile, cluster, src_endpoint, payload))
     }
 
     /// For one router there is nothing to prepare: the controller asks the router.
-    fn permit_join(&self, seconds: u8, scope: JoinScope) -> BoxFuture<'_, Result<()>> {
-        Box::pin(async move {
+    fn permit_join(&self, seconds: u8, scope: JoinScope) -> BoxFuture<'_, AdapterResult<()>> {
+        crate::boxed(async move {
             match scope {
                 JoinScope::Network => self.permit(seconds).await,
                 JoinScope::Router => Ok(()),
@@ -236,8 +236,8 @@ impl Adapter for ZnpAdapter {
         ieee: Ieee,
         key: Vec<u8>,
         hashed: bool,
-    ) -> BoxFuture<'_, Result<()>> {
-        Box::pin(async move {
+    ) -> BoxFuture<'_, AdapterResult<()>> {
+        crate::boxed(async move {
             self.znp
                 .request_ok(Request::BdbAddInstallCode {
                     format: if hashed { 2 } else { 1 },
@@ -250,14 +250,14 @@ impl Adapter for ZnpAdapter {
         })
     }
 
-    fn backup(&self) -> BoxFuture<'_, Result<CoordinatorBackup>> {
-        Box::pin(startup::create_backup(&self.znp, self.product))
+    fn backup(&self) -> BoxFuture<'_, AdapterResult<CoordinatorBackup>> {
+        crate::boxed(startup::create_backup(&self.znp, self.product))
     }
 
     /// herdsman z-stack `start`: the transmit power (herdsman sends `SYS_STACK_TUNE` operation 0,
     /// which sets the same power as `SYS_SET_TX_POWER`).
-    fn set_transmit_power(&self, dbm: i8) -> BoxFuture<'_, Result<()>> {
-        Box::pin(async move {
+    fn set_transmit_power(&self, dbm: i8) -> BoxFuture<'_, AdapterResult<()>> {
+        crate::boxed(async move {
             self.znp
                 .request(Request::SetTxPower { dbm })
                 .await

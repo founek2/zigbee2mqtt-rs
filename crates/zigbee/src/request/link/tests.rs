@@ -6,7 +6,7 @@ use parking_lot::Mutex;
 use tokio::time::Instant;
 
 use super::*;
-use adapter::{BoxFuture, NetworkInfo, StartResult};
+use adapter::{AdapterResult, BoxFuture, NetworkInfo, StartResult};
 
 /// When each send to a device started, from the adapter's start.
 type Sends = Arc<Mutex<Vec<(u16, Duration)>>>;
@@ -55,7 +55,7 @@ impl Adapter for Recorder {
     fn start_result(&self) -> StartResult {
         StartResult::Resumed
     }
-    fn send_unicast<'a>(&'a self, frame: Unicast<'a>) -> BoxFuture<'a, Result<()>> {
+    fn send_unicast<'a>(&'a self, frame: Unicast<'a>) -> BoxFuture<'a, AdapterResult<()>> {
         Box::pin(async move {
             self.sends.lock().push((frame.nwk, self.start.elapsed()));
             {
@@ -68,19 +68,19 @@ impl Adapter for Recorder {
             Ok(())
         })
     }
-    fn recover_unanswered<'a>(&'a self, frame: Unicast<'a>) -> BoxFuture<'a, Result<bool>> {
+    fn recover_unanswered<'a>(&'a self, frame: Unicast<'a>) -> BoxFuture<'a, AdapterResult<bool>> {
         self.recovered.lock().push(frame.nwk);
         let recovers = self.recovers;
         Box::pin(async move { Ok(recovers) })
     }
-    fn permit_join(&self, _: u8, _: JoinScope) -> BoxFuture<'_, Result<()>> {
+    fn permit_join(&self, _: u8, _: JoinScope) -> BoxFuture<'_, AdapterResult<()>> {
         Box::pin(async { Ok(()) })
     }
-    fn add_install_code(&self, _: Ieee, _: Vec<u8>, _: bool) -> BoxFuture<'_, Result<()>> {
+    fn add_install_code(&self, _: Ieee, _: Vec<u8>, _: bool) -> BoxFuture<'_, AdapterResult<()>> {
         Box::pin(async { Ok(()) })
     }
-    fn backup(&self) -> BoxFuture<'_, Result<CoordinatorBackup>> {
-        Box::pin(async { anyhow::bail!("no backup") })
+    fn backup(&self) -> BoxFuture<'_, AdapterResult<CoordinatorBackup>> {
+        Box::pin(async { Err(anyhow::anyhow!("no backup").into()) })
     }
     fn default_concurrent(&self) -> u8 {
         self.default

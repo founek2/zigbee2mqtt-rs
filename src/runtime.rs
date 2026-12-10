@@ -478,7 +478,13 @@ async fn start_adapter(
     let options = adapter::AdapterOptions {
         transmit_power: advanced.transmit_power,
     };
-    adapter::start(&serial, network, options, backup_file).await
+    let started = adapter::start(&serial, network, options, backup_file).await;
+    started.map_err(|e| {
+        for line in crate::failure::ADAPTER_START_FAILURE {
+            tracing::error!("{line}");
+        }
+        e.into_anyhow()
+    })
 }
 
 /// Ctrl+C (SIGINT) or SIGTERM (`docker stop`, systemd).

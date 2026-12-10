@@ -11,6 +11,7 @@
 //! Incoming traffic arrives as [`AdapterEvent`]s on the channel returned by [`start`].
 
 pub mod backup;
+mod error;
 pub mod ezsp;
 pub mod port;
 pub mod znp;
@@ -22,10 +23,10 @@ use std::future::Future;
 use std::path::Path;
 use std::pin::Pin;
 
-use anyhow::{Result, bail};
 use tokio::sync::mpsc;
 
 pub use backup::{CoordinatorBackup, StackBackup, backup_path};
+pub use error::{AdapterError, AdapterResult};
 
 use protocol::types::Ieee;
 
@@ -36,6 +37,13 @@ pub const BROADCAST_RX_ON_WHEN_IDLE: u16 = 0xfffd;
 
 /// A boxed future, so [`Adapter`] can be used as a trait object.
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
+
+/// A family's work (`anyhow` inside the crate) as an [`Adapter`] method's future.
+pub(crate) fn boxed<'a, T>(
+    work: impl Future<Output = anyhow::Result<T>> + Send + 'a,
+) -> BoxFuture<'a, AdapterResult<T>> {
+    Box::pin(async move { Ok(work.await?) })
+}
 
 /// How the network was brought up (zigbee-herdsman `start` result).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -138,12 +146,12 @@ pub trait Adapter: Send + Sync {
     /// delivery (zigbee-herdsman's `sendZclFrameToEndpoint` / `sendZdo` up to the response
     /// wait). Resolves when the coordinator accepted the frame (EmberZNet) or confirmed its
     /// delivery (Z-Stack).
-    fn send_unicast<'a>(&'a self, frame: Unicast<'a>) -> BoxFuture<'a, Result<()>>;
+    fn send_unicast<'a>(&'a self, frame: Unicast<'a>) -> BoxFuture<'a, AdapterResult<()>>;
 
     /// The device didn't answer `frame` in time: recovers (Z-Stack: rewrites the association
     /// table entry, discovers the route) and returns whether the frame should be sent again
     /// and its response waited for once more. Not called with `disable_recovery`.
-    fn recover_unanswered<'a>(&'a self, _frame: Unicast<'a>) -> BoxFuture<'a, Result<bool>> {
+    fn recover_unanswered<'a>(&'a self, _frame: Unicast<'a>) -> BoxFuture<'a, AdapterResult<bool>> {
         Box::pin(async { Ok(false) })
     }
 
@@ -157,21 +165,25 @@ pub trait Adapter: Send + Sync {
         _cluster: u16,
         _src_endpoint: u8,
         _payload: &'a [u8],
-    ) -> BoxFuture<'a, Result<()>> {
-        Box::pin(async { anyhow::bail!("group messages are not supported by this adapter") })
+    ) -> BoxFuture<'a, AdapterResult<()>> {
+        Box::pin(async { Err(AdapterError::Unsupported("group messages are".into())) })
     }
 
     /// Opens (seconds > 0) or closes joining (zigbee-herdsman `permitJoin(seconds,
     /// networkAddress)`), see [`JoinScope`].
-    fn permit_join(&self, seconds: u8, scope: JoinScope) -> BoxFuture<'_, Result<()>>;
+    fn permit_join(&self, seconds: u8, scope: JoinScope) -> BoxFuture<'_, AdapterResult<()>>;
 
     /// zigbee-herdsman `addInstallCode`: the device `ieee` may join with the link key derived
     /// from its install code `key` (CRC included), or with `key` itself when `hashed`.
-    fn add_install_code(&self, ieee: Ieee, key: Vec<u8>, hashed: bool)
-    -> BoxFuture<'_, Result<()>>;
+    fn add_install_code(
+        &self,
+        ieee: Ieee,
+        key: Vec<u8>,
+        hashed: bool,
+    ) -> BoxFuture<'_, AdapterResult<()>>;
 
     /// Reads the network state for `coordinator_backup.json`.
-    fn backup(&self) -> BoxFuture<'_, Result<CoordinatorBackup>>;
+    fn backup(&self) -> BoxFuture<'_, AdapterResult<CoordinatorBackup>>;
 
     /// Requests running at once without `advanced.adapter_concurrent` (zigbee-herdsman's
     /// adapter queue default: 16 on EmberZNet). The core's request queue reads it.
@@ -180,9 +192,11 @@ pub trait Adapter: Send + Sync {
     }
 
     /// Sets the transmit power (dBm) of the running network (`advanced.transmit_power`).
-    fn set_transmit_power(&self, _dbm: i8) -> BoxFuture<'_, Result<()>> {
+    fn set_transmit_power(&self, _dbm: i8) -> BoxFuture<'_, AdapterResult<()>> {
         Box::pin(async {
-            anyhow::bail!("setting the transmit power is not supported by this adapter")
+            Err(AdapterError::Unsupported(
+                "setting the transmit power is".into(),
+            ))
         })
     }
 }
@@ -198,11 +212,11 @@ pub enum AdapterKind {
 
 impl AdapterKind {
     /// From `serial.adapter`; without one, EmberZNet (this program's original adapter).
-    pub fn from_setting(setting: Option<&str>) -> Result<Self> {
+    pub fn from_setting(setting: Option<&str>) -> anyhow::Result<Self> {
         Ok(match setting {
             None | Some("ember") => Self::Ember,
             Some("zstack") => Self::Zstack,
-            Some(other) => bail!(
+            Some(other) => anyhow::bail!(
                 "serial.adapter '{other}' is not supported, use 'ember' (EmberZNet, e.g. Sonoff ZBDongle-E) or 'zstack' (Z-Stack, e.g. Sonoff ZBDongle-P / CC2652P)"
             ),
         })
@@ -243,7 +257,7 @@ pub async fn start(
     network: NetworkConfig,
     options: AdapterOptions,
     backup_path: &Path,
-) -> Result<(Box<dyn Adapter>, mpsc::Receiver<AdapterEvent>)> {
+) -> AdapterResult<(Box<dyn Adapter>, mpsc::Receiver<AdapterEvent>)> {
     let (adapter, events) = start_family(serial, network, backup_path).await?;
     if let Some(dbm) = options.transmit_power {
         // herdsman ember soft-fails (z-stack doesn't): log, don't prevent the start
@@ -259,7 +273,7 @@ async fn start_family(
     serial: &SerialConfig,
     network: NetworkConfig,
     backup_path: &Path,
-) -> Result<(Box<dyn Adapter>, mpsc::Receiver<AdapterEvent>)> {
+) -> AdapterResult<(Box<dyn Adapter>, mpsc::Receiver<AdapterEvent>)> {
     let (port, baudrate, rtscts) = (serial.port.as_str(), serial.baudrate, serial.rtscts);
     match serial.adapter {
         AdapterKind::Ember => {
@@ -291,5 +305,34 @@ mod tests {
             AdapterKind::Zstack
         );
         assert!(AdapterKind::from_setting(Some("deconz")).is_err());
+    }
+
+    /// A serial port that isn't there is [`AdapterError::Port`] (zigbee2mqtt then logs its start
+    /// failure).
+    #[tokio::test]
+    async fn a_missing_port_is_a_port_error() {
+        let serial = SerialConfig {
+            port: "/dev/zigbee2mqtt-rs-missing".into(),
+            adapter: AdapterKind::Zstack,
+            baudrate: 115_200,
+            rtscts: false,
+        };
+        let network = NetworkConfig {
+            pan_id: 1,
+            ext_pan_id: [0; 8],
+            network_key: [0; 16],
+            channel: 11,
+        };
+        let backup = std::env::temp_dir().join("zigbee2mqtt-rs-missing-port-backup.json");
+        let Err(e) = start(&serial, network, AdapterOptions::default(), &backup).await else {
+            panic!("started without a port");
+        };
+        let AdapterError::Port { what, port, .. } = &e else {
+            panic!("not a port error: {e:?}");
+        };
+        assert_eq!(
+            (*what, port.as_str()),
+            ("opening serial port", "/dev/zigbee2mqtt-rs-missing")
+        );
     }
 }

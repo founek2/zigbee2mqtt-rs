@@ -5,13 +5,13 @@ use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result};
 use serde_json::Value as Json;
 use serde_path_to_error::Segment;
 
 use super::env::{Applied, EnvOverrides, EnvVars, var_name};
 use super::values::NOT_ALLOWED;
-use super::{Config, Settings};
+use super::{Config, ConfigError, ConfigResult, FileOp, Settings};
 use adapter::NetworkConfig;
 use model::util::FileWrite;
 
@@ -19,7 +19,7 @@ impl Config {
     /// Network parameters like zigbee2mqtt: missing values are its defaults, `GENERATE` values are
     /// generated and written back (a generated `network_key` given as `!secret` reference to the
     /// referenced file), anything else invalid is an error (never silently replaced).
-    pub fn network(&mut self) -> Result<NetworkConfig> {
+    pub fn network(&mut self) -> ConfigResult<NetworkConfig> {
         let a = self.settings.advanced.clone();
         let pan_id = network_value(&a.pan_id, "pan_id", |v| {
             v.as_u64().and_then(|v| u16::try_from(v).ok())
@@ -121,7 +121,11 @@ pub(super) struct RefFiles(BTreeMap<PathBuf, serde_yaml::Value>);
 impl RefFiles {
     /// Reads the files the references of `raw` and `env` point to (at load, before the runtime
     /// does anything else).
-    pub(super) fn load(raw: &serde_yaml::Value, env: &EnvVars, config: &Path) -> Result<Self> {
+    pub(super) fn load(
+        raw: &serde_yaml::Value,
+        env: &EnvVars,
+        config: &Path,
+    ) -> ConfigResult<Self> {
         let mut files = Self::default();
         for (label, path) in referenced_files(raw, Some(env), config) {
             if let Entry::Vacant(entry) = files.0.entry(path) {
@@ -169,9 +173,15 @@ fn parse_ref_file(
     label: &str,
     path: &Path,
     text: std::io::Result<String>,
-) -> Result<serde_yaml::Value> {
-    let text = text.with_context(|| format!("{label}: reading {}", path.display()))?;
-    serde_yaml::from_str(&text).with_context(|| format!("{label}: parsing {}", path.display()))
+) -> ConfigResult<serde_yaml::Value> {
+    let error = |op, source: Box<dyn std::error::Error + Send + Sync>| ConfigError::File {
+        op,
+        path: path.to_path_buf(),
+        label: Some(label.to_owned()),
+        source,
+    };
+    let text = text.map_err(|e| error(FileOp::Read, Box::new(e)))?;
+    serde_yaml::from_str(&text).map_err(|e| error(FileOp::Parse, Box::new(e)))
 }
 
 impl Config {
@@ -197,7 +207,7 @@ impl Config {
 /// Reads the files [`Config::unread_refs`] returned, without blocking the runtime.
 pub async fn read_ref_files(
     files: Vec<(String, PathBuf)>,
-) -> Result<Vec<(PathBuf, serde_yaml::Value)>> {
+) -> ConfigResult<Vec<(PathBuf, serde_yaml::Value)>> {
     let mut docs = Vec::with_capacity(files.len());
     for (label, path) in files {
         let doc = parse_ref_file(&label, &path, tokio::fs::read_to_string(&path).await)?;
@@ -245,7 +255,7 @@ pub(super) fn settings_of(
         }
     }
     let mut settings: Settings = serde_path_to_error::deserialize(resolved)
-        .map_err(|e| anyhow::anyhow!(invalid_setting(&e)))?;
+        .map_err(|e| ConfigError::invalid(invalid_setting(&e)))?;
     let applied = EnvOverrides::apply(&env, &mut settings)?;
     Ok((settings, applied))
 }
@@ -289,10 +299,10 @@ fn resolve_ref(
         .0
         .get(&path)
         .with_context(|| format!("{label}: {} was not read", path.display()))?;
-    doc.get(ref_key.as_str())
-        .cloned()
-        .map(Some)
-        .with_context(|| format!("{label}: no '{ref_key}' in {}", path.display()))
+    doc.get(ref_key.as_str()).cloned().map(Some).ok_or_else(|| {
+        let message = format!("{label}: no '{ref_key}' in {}", path.display());
+        ConfigError::invalid(message).into()
+    })
 }
 
 /// Writes `key` of a referenced YAML file (zigbee2mqtt `yaml.updateIfChanged`), returns the
@@ -300,7 +310,7 @@ fn resolve_ref(
 fn write_ref(file: &Path, key: &str, value: serde_yaml::Value) -> Result<serde_yaml::Value> {
     let mut doc: serde_yaml::Value = match std::fs::read_to_string(file) {
         Ok(text) => {
-            serde_yaml::from_str(&text).with_context(|| format!("parsing {}", file.display()))?
+            serde_yaml::from_str(&text).map_err(|e| ConfigError::file(FileOp::Parse, file, e))?
         }
         Err(_) => serde_yaml::Value::Mapping(Default::default()),
     };
@@ -313,26 +323,30 @@ fn write_ref(file: &Path, key: &str, value: serde_yaml::Value) -> Result<serde_y
     map.insert(key.into(), value);
     FileWrite::new(file.to_path_buf(), serde_yaml::to_string(&doc)?)
         .write()
-        .with_context(|| format!("writing {}", file.display()))?;
+        .map_err(|e| ConfigError::file(FileOp::Write, file, e))?;
     Ok(doc)
 }
 
 /// A network parameter: `None` for `GENERATE`, an error for anything `parse` rejects (the value
 /// is not printed, it may be the network key).
-fn network_value<T>(v: &Json, key: &str, parse: impl Fn(&Json) -> Option<T>) -> Result<Option<T>> {
+fn network_value<T>(
+    v: &Json,
+    key: &str,
+    parse: impl Fn(&Json) -> Option<T>,
+) -> ConfigResult<Option<T>> {
     if v.as_str() == Some("GENERATE") {
         return Ok(None);
     }
     match parse(v) {
         Some(v) => Ok(Some(v)),
-        None => bail!(
+        None => Err(ConfigError::invalid(format!(
             "invalid advanced.{key} in configuration.yaml: expected {} or 'GENERATE'",
             match key {
                 "pan_id" => "a number (0 - 65535)",
                 "ext_pan_id" => "a list of 8 bytes",
                 _ => "a list of 16 bytes",
             }
-        ),
+        ))),
     }
 }
 

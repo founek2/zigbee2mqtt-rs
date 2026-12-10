@@ -56,7 +56,7 @@ impl Store {
     /// The files to write, taken under the application's or the core's lock (one at a time).
     fn take_dirty(self, app: &App) -> Result<Vec<FileWrite>> {
         match self {
-            Self::Config => app.lock().config.take_dirty(),
+            Self::Config => Ok(app.lock().config.take_dirty()?),
             // zigbee2mqtt `state.save()`: written only with `cache_state_persistent`
             Self::State => {
                 let mut inner = app.lock();

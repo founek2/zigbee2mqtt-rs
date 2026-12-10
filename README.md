@@ -55,6 +55,7 @@ Just replace docker image `koenkk/zigbee2mqtt` with `docker-registry.iotdomu.cz/
 - ✅ Home Assistant MQTT discovery (zigbee2mqtt `homeassistant`, identical discovery messages)
 - ✅ Groups and scenes (`scene_store` / `scene_recall` / `scene_add` / `scene_remove`, device endpoints and groups)
 - ✅ Autogenerate definition for unknown device
+- ⬜ Green Power devices (battery-less switches such as Philips Hue Tap or EnOcean PTM 215Z)
 
 ## Not planned features
 - Touchlink

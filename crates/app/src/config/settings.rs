@@ -93,13 +93,16 @@ pub struct SerialSettings {
 impl SerialSettings {
     /// What the adapter is started with: `port` is required, `adapter` must name a supported
     /// family, the others default to 115200 baud without flow control.
-    pub fn adapter_config(&self) -> anyhow::Result<SerialConfig> {
+    pub fn adapter_config(&self) -> super::ConfigResult<SerialConfig> {
         let Some(port) = self.port.clone() else {
-            anyhow::bail!("serial.port is not set in configuration.yaml");
+            let message = "serial.port is not set in configuration.yaml";
+            return Err(super::ConfigError::invalid(message));
         };
+        let adapter = AdapterKind::from_setting(self.adapter.as_deref())
+            .map_err(|e| super::ConfigError::invalid(e.to_string()))?;
         Ok(SerialConfig {
             port,
-            adapter: AdapterKind::from_setting(self.adapter.as_deref())?,
+            adapter,
             baudrate: self.baudrate.unwrap_or(115_200),
             rtscts: self.rtscts.unwrap_or(false),
         })

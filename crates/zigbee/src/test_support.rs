@@ -110,14 +110,17 @@ impl Adapter for Sleepy {
     fn start_result(&self) -> StartResult {
         StartResult::Resumed
     }
-    fn send_unicast<'a>(&'a self, frame: Unicast<'a>) -> BoxFuture<'a, anyhow::Result<()>> {
+    fn send_unicast<'a>(&'a self, frame: Unicast<'a>) -> BoxFuture<'a, adapter::AdapterResult<()>> {
         let awake = *self.awake.lock();
         if awake {
             let delivered = (frame.dst_endpoint, frame.payload.to_vec());
             self.frames.lock().delivered.push(delivered);
         }
         Box::pin(async move {
-            anyhow::ensure!(awake, "Data request failed with error: 'MAC_NO_ACK' (0xe9)");
+            if !awake {
+                let e = anyhow::anyhow!("Data request failed with error: 'MAC_NO_ACK' (0xe9)");
+                return Err(e.into());
+            }
             Ok(())
         })
     }
@@ -128,18 +131,23 @@ impl Adapter for Sleepy {
         _cluster: u16,
         _src_endpoint: u8,
         payload: &'a [u8],
-    ) -> BoxFuture<'a, anyhow::Result<()>> {
+    ) -> BoxFuture<'a, adapter::AdapterResult<()>> {
         self.frames.lock().multicast.push((group, payload.to_vec()));
         Box::pin(async { Ok(()) })
     }
-    fn permit_join(&self, _: u8, _: JoinScope) -> BoxFuture<'_, anyhow::Result<()>> {
+    fn permit_join(&self, _: u8, _: JoinScope) -> BoxFuture<'_, adapter::AdapterResult<()>> {
         Box::pin(async { Ok(()) })
     }
-    fn add_install_code(&self, _: Ieee, _: Vec<u8>, _: bool) -> BoxFuture<'_, anyhow::Result<()>> {
+    fn add_install_code(
+        &self,
+        _: Ieee,
+        _: Vec<u8>,
+        _: bool,
+    ) -> BoxFuture<'_, adapter::AdapterResult<()>> {
         Box::pin(async { Ok(()) })
     }
-    fn backup(&self) -> BoxFuture<'_, anyhow::Result<CoordinatorBackup>> {
-        Box::pin(async { anyhow::bail!("no backup") })
+    fn backup(&self) -> BoxFuture<'_, adapter::AdapterResult<CoordinatorBackup>> {
+        Box::pin(async { Err(anyhow::anyhow!("no backup").into()) })
     }
 }
 

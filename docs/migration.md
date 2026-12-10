@@ -271,7 +271,7 @@ string-keyed timer owner remains; the round-trip test passes.
 
 ### Step 3: typed errors
 
-**Status: done** (branch `feature/modularity`, sub-steps 3.1 to 3.3). How it differs from the
+**Status: done** (branch `feature/modularity`, sub-steps 3.1 to 3.4). How it differs from the
 sub-steps below:
 
 * `CoreError` (`herdsman/error.rs`) has the variants a caller tells apart today:
@@ -297,7 +297,24 @@ sub-steps below:
 * Our own texts (`Request '..' is not supported by zigbee2mqtt-rs yet`, a failed interview,
   `Invalid group ID`, Touchlink actions) are `ApiError` variants in a section of their own. The
   checks of the raw `action` parameters stay `anyhow` in their parser.
-* 3.4 (`AdapterError`, `ConfigError`) is not done.
+* **3.4** came after step 11. No caller tells adapter or configuration errors apart, so the
+  variants are few; what zigbee2mqtt does with them at startup is the observable part.
+  * `AdapterError` (`crates/adapter/src/error.rs`): `Port` (the serial port or `tcp://`
+    connection couldn't be opened), `Unsupported`, `Other` (herdsman's texts with their context).
+    `adapter::start` and the `Adapter` methods return it; the family modules keep `anyhow`
+    (internal, CLAUDE.md section 7), and `From<anyhow::Error>` recovers a typed error that
+    travelled inside one. The core unwraps it with `AdapterError::into_anyhow`, so the request
+    errors read as before.
+  * `ConfigError` (`crates/app/src/config/error.rs`): `Invalid(Vec<String>)` (ajv's wording,
+    retention, friendly names, network parameters, `serial`, an environment variable),
+    `NameInUse`, `GroupIdInUse`, `File { op, path, label }` (configuration.yaml or a `!secret`
+    file), `Other`. `Config`'s public methods return it; `App` keeps `CoreResult`
+    (`From<ConfigError> for CoreError`), so the API's responses are unchanged.
+  * Observable changes (`src/failure.rs`): a configuration zigbee2mqtt refuses to start with is
+    listed on stderr like its `onboarding.ts` (without the failure web page), exit code 1; it
+    was `Error: invalid settings in <path>: <message>`. An adapter that doesn't start logs
+    `zigbee.ts` / `controller.ts`'s four lines (`Error while starting zigbee-herdsman`, `Failed to
+    start zigbee-herdsman`, the link, `Exiting...`) before the error.
 
 Observable changes, each pinned by a test (`z2m/error.rs`, `tests/websocket_api.rs`):
 
@@ -346,7 +363,7 @@ zigbee2mqtt's: a missing file in `devices/validate.rs` and a log line in `regist
 * **3.3 OTA:** `OtaError` (not supported, no update, in progress, ...), mapped by `ApiError`. The
   wording moves out of `services/ota/request.rs`.
 * **3.4** (later, optional) `AdapterError` and `ConfigError` replace `anyhow` at those crates'
-  boundaries, before step 9.
+  boundaries (done after step 11, see above).
 
 **Compatibility:** the wording is identical. One test lists every `ApiError` text next to the
 z2m file it comes from (`extension/publish.js`, `extension/bridge.js`, `extension/otaUpdate.js`).

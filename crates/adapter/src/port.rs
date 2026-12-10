@@ -6,10 +6,11 @@ use std::pin::Pin;
 use std::task::{Context, Poll};
 use std::time::Duration;
 
-use anyhow::{Context as _, Result};
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::net::TcpStream;
 use tokio_serial::{FlowControl, SerialPortBuilderExt, SerialStream};
+
+use crate::{AdapterError, AdapterResult};
 
 /// A serial port or a TCP connection, read and written the same way.
 pub(crate) enum Port {
@@ -31,24 +32,38 @@ fn tcp_address(port: &str) -> Option<&str> {
     port.strip_prefix("tcp://").map(|a| a.trim_end_matches('/'))
 }
 
+/// [`AdapterError::Port`]
+fn port_error(
+    what: &'static str,
+    port: &str,
+    source: impl std::error::Error + Send + Sync + 'static,
+) -> AdapterError {
+    AdapterError::Port {
+        what,
+        port: port.to_owned(),
+        source: Box::new(source),
+    }
+}
+
 impl Port {
     /// Connects to `tcp://<host>:<port>`, otherwise opens the serial port with `baudrate` and
     /// `flow` control (both ignored for TCP).
-    pub(crate) async fn open(port: &str, baudrate: u32, flow: FlowControl) -> Result<Self> {
+    pub(crate) async fn open(port: &str, baudrate: u32, flow: FlowControl) -> AdapterResult<Self> {
         if let Some(address) = tcp_address(port) {
             let stream = TcpStream::connect(address)
                 .await
-                .with_context(|| format!("connecting to {port}"))?;
+                .map_err(|e| port_error("connecting to", port, e))?;
             // frames are small and latency sensitive (ASH / ZNP acknowledgements)
-            stream.set_nodelay(true)?;
+            stream.set_nodelay(true).map_err(anyhow::Error::from)?;
             // notice an adapter that lost power or network without closing the connection
-            socket2::SockRef::from(&stream).set_tcp_keepalive(&keepalive())?;
+            (socket2::SockRef::from(&stream).set_tcp_keepalive(&keepalive()))
+                .map_err(anyhow::Error::from)?;
             return Ok(Self::Tcp(stream));
         }
         let serial = tokio_serial::new(port, baudrate)
             .flow_control(flow)
             .open_native_async()
-            .with_context(|| format!("opening serial port {port}"))?;
+            .map_err(|e| port_error("opening serial port", port, e))?;
         Ok(Self::Serial(serial))
     }
 }
@@ -147,5 +162,6 @@ mod tests {
             .err()
             .unwrap();
         assert!(err.to_string().contains("connecting to tcp://"), "{err}");
+        assert!(matches!(err, AdapterError::Port { .. }), "{err:?}");
     }
 }

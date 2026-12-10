@@ -66,15 +66,34 @@ fn groups() {
     assert_eq!(c.add_group("living", None).unwrap(), 1);
     assert_eq!(c.add_group("kitchen", Some(5)).unwrap(), 5);
     assert_eq!(c.add_group("hall", None).unwrap(), 2);
-    assert!(c.add_group("lamp", None).is_err(), "device name");
-    assert!(c.add_group("living", None).is_err(), "group name");
-    assert!(c.add_group("x", Some(5)).is_err(), "ID in use");
-    assert!(c.add_group("bad/1", None).is_err());
+    let in_use = |e: ConfigError| matches!(e, ConfigError::NameInUse(name) if name == "lamp" || name == "living");
+    assert!(
+        in_use(c.add_group("lamp", None).unwrap_err()),
+        "device name"
+    );
+    assert!(
+        in_use(c.add_group("living", None).unwrap_err()),
+        "group name"
+    );
+    let e = c.add_group("x", Some(5)).unwrap_err();
+    assert!(matches!(e, ConfigError::GroupIdInUse(5)), "{e:?}");
+    let e = c.add_group("bad/1", None).unwrap_err();
+    assert_eq!(
+        e.to_string(),
+        "Friendly name cannot end with a \"/DIGIT\" ('bad/1')"
+    );
+    assert!(matches!(e, ConfigError::Invalid(_)));
+    let e = c.add_group("a+b", None).unwrap_err();
+    assert_eq!(
+        e.to_string(),
+        "MQTT wildcard (+ and #) not allowed in friendly_name ('a+b')"
+    );
     assert_eq!(c.resolve_group("kitchen"), Some(5));
     assert_eq!(c.resolve_group("5"), Some(5));
     c.rename_group(5, "cooking").unwrap();
     assert_eq!(c.group_name(5), "cooking");
-    assert!(c.rename_device(ieee(1), "living").is_err(), "group name");
+    let e = c.rename_device(ieee(1), "living").unwrap_err();
+    assert!(in_use(e), "group name");
     c.set_group_options(1, json!({"optimistic": false}).as_object().unwrap())
         .unwrap();
     assert!(!c.group(1).optimistic());
@@ -326,6 +345,68 @@ fn environment_variables_are_not_written() {
     assert_eq!(info["mqtt"]["server"], "mqtt://b");
     assert!(info["mqtt"].get("password").is_none());
     assert_eq!(info["frontend"]["port"], 8081);
+}
+
+/// What zigbee2mqtt refuses to start with is [`ConfigError::Invalid`] (its `onboarding.ts`
+/// lists them); a file that can't be read or parsed names the file.
+#[test]
+fn load_errors_are_typed() {
+    let dir = std::env::temp_dir().join(format!("z2m-rs-load-errors-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("configuration.yaml");
+    let load = |yaml: &str| {
+        std::fs::write(&path, yaml).unwrap();
+        Config::load_with_env(&path, EnvVars::default())
+            .err()
+            .unwrap()
+    };
+    let e = load("advanced:\n  last_seen: nope\n");
+    let ConfigError::Invalid(errors) = &e else {
+        panic!("not invalid: {e:?}");
+    };
+    assert_eq!(
+        errors,
+        &["advanced/last_seen must be equal to one of the allowed values"]
+    );
+    let e = load("advanced: [\n");
+    assert!(
+        matches!(
+            e,
+            ConfigError::File {
+                op: FileOp::Parse,
+                ..
+            }
+        ),
+        "{e:?}"
+    );
+    let e = load("mqtt:\n  password: '!secret password'\n");
+    let ConfigError::File { op, label, .. } = &e else {
+        panic!("not a file: {e:?}");
+    };
+    assert_eq!(
+        (*op, label.as_deref()),
+        (FileOp::Read, Some("mqtt.password"))
+    );
+    std::fs::remove_file(&path).unwrap();
+    let e = Config::load_with_env(&path, EnvVars::default())
+        .err()
+        .unwrap();
+    assert!(
+        matches!(
+            e,
+            ConfigError::File {
+                op: FileOp::Read,
+                label: None,
+                ..
+            }
+        ),
+        "{e:?}"
+    );
+    let env = EnvVars::from_vars([("ZIGBEE2MQTT_CONFIG_FRONTEND_PORT", "abc")]);
+    std::fs::write(&path, "").unwrap();
+    let e = Config::load_with_env(&path, env).err().unwrap();
+    assert!(matches!(e, ConfigError::Invalid(_)), "a variable: {e:?}");
+    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]

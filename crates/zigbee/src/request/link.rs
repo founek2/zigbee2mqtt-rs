@@ -12,7 +12,7 @@ use anyhow::Result;
 
 use super::ResponseTimeout;
 use super::queue::RequestQueue;
-use adapter::{Adapter, CoordinatorBackup, JoinScope, Unicast};
+use adapter::{Adapter, AdapterError, CoordinatorBackup, JoinScope, Unicast};
 use protocol::types::Ieee;
 
 /// The coordinator adapter and its request queue.
@@ -42,6 +42,7 @@ impl Link {
         self.queue
             .execute(key, self.adapter.send_unicast(frame))
             .await
+            .map_err(AdapterError::into_anyhow)
     }
 
     /// Sends a frame to a device and waits for the response `response()` waits for (it is
@@ -58,13 +59,14 @@ impl Link {
             let mut recovered = false;
             loop {
                 let answer = response();
-                self.adapter.send_unicast(frame).await?;
+                (self.adapter.send_unicast(frame).await).map_err(AdapterError::into_anyhow)?;
                 match answer.await {
                     Err(e)
                         if e.is::<ResponseTimeout>() && !recovered && !frame.disable_recovery =>
                     {
                         recovered = true;
-                        if !self.adapter.recover_unanswered(frame).await? {
+                        let recover = self.adapter.recover_unanswered(frame).await;
+                        if !recover.map_err(AdapterError::into_anyhow)? {
                             return Err(e);
                         }
                     }
@@ -85,12 +87,18 @@ impl Link {
         payload: &[u8],
     ) -> Result<()> {
         let send = (self.adapter).send_multicast(group, profile, cluster, src_endpoint, payload);
-        self.queue.execute(None, send).await
+        self.queue
+            .execute(None, send)
+            .await
+            .map_err(AdapterError::into_anyhow)
     }
 
     pub(crate) async fn permit_join(&self, seconds: u8, scope: JoinScope) -> Result<()> {
         let open = self.adapter.permit_join(seconds, scope);
-        self.queue.execute(None, open).await
+        self.queue
+            .execute(None, open)
+            .await
+            .map_err(AdapterError::into_anyhow)
     }
 
     pub(crate) async fn add_install_code(
@@ -100,11 +108,17 @@ impl Link {
         hashed: bool,
     ) -> Result<()> {
         let add = self.adapter.add_install_code(ieee, key, hashed);
-        self.queue.execute(None, add).await
+        self.queue
+            .execute(None, add)
+            .await
+            .map_err(AdapterError::into_anyhow)
     }
 
     pub(crate) async fn backup(&self) -> Result<CoordinatorBackup> {
-        self.queue.execute(None, self.adapter.backup()).await
+        self.queue
+            .execute(None, self.adapter.backup())
+            .await
+            .map_err(AdapterError::into_anyhow)
     }
 }
 

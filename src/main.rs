@@ -1,6 +1,7 @@
 //! zigbee2mqtt-rs binary: command line parsing, then [`zigbee2mqtt_rs::runtime::run`].
 
 use anyhow::{Context, Result, bail};
+use app::config::ConfigError;
 use zigbee2mqtt_rs::runtime::{self, Options};
 
 #[expect(clippy::print_stdout, reason = "--help output goes to stdout")]
@@ -67,7 +68,23 @@ async fn main() -> Result<()> {
         std::env::args().skip(1),
         std::env::var_os("ZIGBEE2MQTT_DATA"),
     )?;
-    runtime::run(options).await
+    let result = runtime::run(options).await;
+    if let Err(e) = &result
+        && let Some(ConfigError::Invalid(errors)) = e.downcast_ref::<ConfigError>()
+    {
+        print_settings_errors(errors);
+        std::process::exit(1);
+    }
+    result
+}
+
+/// zigbee2mqtt lists invalid settings on stderr (`console.error`), its logger may not run yet.
+#[expect(
+    clippy::print_stderr,
+    reason = "zigbee2mqtt writes the list with console.error, before or without its logger"
+)]
+fn print_settings_errors(errors: &[String]) {
+    eprint!("{}", zigbee2mqtt_rs::failure::settings_errors(errors));
 }
 
 #[cfg(test)]
