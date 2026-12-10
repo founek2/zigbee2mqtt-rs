@@ -96,28 +96,6 @@ impl Zigbee {
                     // a group has no endpoints: the actions are sent once
                     Target::Group { .. } => self.execute_all(target, actions).await,
                 },
-                Action::IfFirmware {
-                    version,
-                    higher,
-                    model_id,
-                    actions,
-                    otherwise,
-                } => {
-                    let dev = self.target_device(target)?;
-                    let supported = dev.firmware_supports(version, *higher, model_id.as_deref());
-                    self.execute_all(target, if supported { actions } else { otherwise })
-                        .await
-                }
-                Action::IfDevice {
-                    condition,
-                    actions,
-                    otherwise,
-                } => {
-                    let dev = self.target_device(target)?;
-                    let matches = condition.matches(&dev);
-                    self.execute_all(target, if matches { actions } else { otherwise })
-                        .await
-                }
                 Action::Try { actions, fallback } => {
                     Ok(self.execute_try(target, actions, fallback).await)
                 }

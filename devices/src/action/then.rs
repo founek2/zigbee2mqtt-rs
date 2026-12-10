@@ -200,15 +200,21 @@ impl Action {
     pub fn for_device(
         f: impl Fn(&DeviceRecord, &DeviceStore, &Payload) -> Vec<Action> + Send + Sync + 'static,
     ) -> Action {
-        let then = ReadThen::with_cx(None, move |cx| {
-            let actions = f(cx.meta.device, cx.meta.store, cx.meta.state);
-            Ok(SetResult {
-                actions,
-                state: Payload::new(),
-            })
-        });
-        then.into()
+        computed(move |cx| f(cx.meta.device, cx.meta.store, cx.meta.state))
     }
+}
+
+/// Actions computed from the [`ContinuationCx`] when they run: a [`ReadThen`] without a read.
+pub(super) fn computed(
+    f: impl Fn(&ContinuationCx) -> Vec<Action> + Send + Sync + 'static,
+) -> Action {
+    let then = ReadThen::with_cx(None, move |cx| {
+        Ok(SetResult {
+            actions: f(cx),
+            state: Payload::new(),
+        })
+    });
+    then.into()
 }
 
 impl From<ReadThen> for Action {
