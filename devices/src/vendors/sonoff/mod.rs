@@ -91,6 +91,8 @@ pub fn ewelink_cluster() -> Extend {
             name: CLUSTER.into(),
             attributes,
             manufacturer_code: None,
+            commands: vec![],
+            commands_response: vec![],
         }],
         ..Default::default()
     }

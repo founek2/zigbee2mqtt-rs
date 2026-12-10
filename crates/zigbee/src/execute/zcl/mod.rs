@@ -13,6 +13,9 @@ use devices::{Answer, Definition, ZclAction, ZclCommand, ZclOptions};
 use model::database::{BindTarget, Change, DeviceRecord, ReportingRecord};
 use protocol::types::Ieee;
 use protocol::zcl::{self, Clusters, cmd};
+use resolve::{resolve_command, resolve_read, resolve_write};
+
+mod resolve;
 
 /// The device, cluster and endpoint a [`ZclAction`] addresses.
 struct ZclTarget<'a> {
@@ -46,22 +49,25 @@ impl ZclTarget<'_> {
             .unwrap_or_default()
     }
 
-    /// The unicast request of `c` to this target (waiting for the default response unless
-    /// `disable_response`).
-    fn command_request(&self, c: &ZclCommand) -> ZclRequest {
-        ZclRequest::specific(
+    /// The unicast request of `c` to this target: it waits for the command's response command,
+    /// else for the default response unless the frame asks for none ([`resolve_command`]).
+    fn command_request(&self, c: &ZclCommand) -> Result<ZclRequest> {
+        let r = resolve_command(&self.clusters(), self.cluster, c)?;
+        let req = ZclRequest::specific(
             self.dev.nwk_addr,
             self.endpoint,
             self.cluster,
-            c.command,
-            c.payload.clone(),
-        )
-        .manufacturer(
-            self.clusters()
-                .request_manufacturer(self.cluster, c.manufacturer_code),
-        )
-        .wait(!c.disable_response)
-        .options(&self.options)
+            r.id,
+            r.payload,
+        );
+        Ok(ZclRequest {
+            response: r.response,
+            disable_default_response: Some(r.disable_default_response),
+            ..req
+                .manufacturer(r.manufacturer_code)
+                .wait(r.wait)
+                .options(&self.options)
+        })
     }
 }
 
@@ -97,14 +103,12 @@ impl Zigbee {
         let (cluster_name, _) = action.target();
         let cluster = clusters
             .resolve_cluster(cluster_name)
-            .ok_or_else(|| anyhow!("unknown cluster '{cluster_name}'"))?;
+            .ok_or_else(|| unsupported_cluster(cluster_name))?;
         let (cluster_specific, command, manufacturer_code, payload) = match action {
-            ZclAction::Command(c) => (
-                true,
-                c.command,
-                clusters.request_manufacturer(cluster, c.manufacturer_code),
-                c.payload.clone(),
-            ),
+            ZclAction::Command(c) => {
+                let r = resolve_command(&clusters, cluster, c)?;
+                (true, r.id, r.manufacturer_code, r.payload)
+            }
             ZclAction::Write {
                 attributes,
                 manufacturer_code,
@@ -157,7 +161,7 @@ impl Zigbee {
         let t = self.zcl_target(ieee, action.target(), options)?;
         match action {
             ZclAction::Command(c) => {
-                self.zcl_request(t.command_request(c)).await?;
+                self.zcl_request(t.command_request(c)?).await?;
             }
             ZclAction::SaveAttributes { data, .. } => {
                 // herdsman-converters `saveClusterAttributeKeyValue`: no `save()`
@@ -251,7 +255,7 @@ impl Zigbee {
         let req = ZclRequest {
             wait: true,
             response: Some(response),
-            ..t.command_request(command)
+            ..t.command_request(command)?
         };
         let answer = self.zcl_request(req).await?;
         // a default response (without an error) carries no status of the command
@@ -280,7 +284,7 @@ impl Zigbee {
             .map(Definition::clusters)
             .unwrap_or_default()
             .resolve_cluster(cluster_name)
-            .ok_or_else(|| anyhow!("unknown cluster '{cluster_name}'"))?;
+            .ok_or_else(|| unsupported_cluster(cluster_name))?;
         let endpoint = endpoint
             .or_else(|| dev.endpoint_with_input_cluster(cluster))
             .unwrap_or_else(|| dev.default_endpoint());
@@ -410,175 +414,13 @@ impl Zigbee {
     }
 }
 
-/// The attribute IDs of a read and its manufacturer code: given, that of a manufacturer
-/// specific attribute, or the cluster's (herdsman's `getOptionsWithDefaults(..,
-/// cluster.manufacturerCode)`).
-fn resolve_read(
-    clusters: &Clusters<'_>,
-    cluster: u16,
-    attributes: &[String],
-    manufacturer_code: Option<u16>,
-) -> Result<(Vec<u16>, Option<u16>)> {
-    let resolved = attributes
-        .iter()
-        .map(|a| {
-            clusters
-                .resolve_attribute(cluster, a)
-                .ok_or_else(|| anyhow!("unknown attribute '{a}'"))
-        })
-        .collect::<Result<Vec<_>>>()?;
-    let manufacturer_code = clusters.request_manufacturer(
-        cluster,
-        manufacturer_code.or_else(|| resolved.iter().find_map(|r| r.2)),
-    );
-    Ok((resolved.iter().map(|r| r.0).collect(), manufacturer_code))
+/// herdsman `getCluster(name)`'s error for a cluster neither the device nor the table knows.
+fn unsupported_cluster(name: &str) -> anyhow::Error {
+    anyhow!("Status '{}' {name}", zcl::status_name(UNSUPPORTED_CLUSTER))
 }
 
-/// One attribute of a write: `(id, data type, value)`.
-type WriteRecord = (u16, u8, Json);
-
-/// The records of a write and its manufacturer code (like [`resolve_read`]).
-fn resolve_write(
-    clusters: &Clusters<'_>,
-    cluster: u16,
-    attributes: &[(String, Option<u8>, Json)],
-    manufacturer_code: Option<u16>,
-) -> Result<(Vec<WriteRecord>, Option<u16>)> {
-    let mut attribute_manufacturer = None;
-    let attrs = attributes
-        .iter()
-        .map(|(name, dt, value)| {
-            let (id, known_type, manuf) = clusters
-                .resolve_attribute(cluster, name)
-                .ok_or_else(|| anyhow!("unknown attribute '{name}'"))?;
-            attribute_manufacturer = attribute_manufacturer.or(manuf);
-            let dt = dt
-                .or(known_type)
-                .ok_or_else(|| anyhow!("data type of attribute '{name}' unknown"))?;
-            Ok((id, dt, value.clone()))
-        })
-        .collect::<Result<Vec<_>>>()?;
-    let manufacturer_code =
-        clusters.request_manufacturer(cluster, manufacturer_code.or(attribute_manufacturer));
-    Ok((attrs, manufacturer_code))
-}
+/// `Zcl.Status.UNSUPPORTED_CLUSTER`
+const UNSUPPORTED_CLUSTER: u8 = 0xc3;
 
 #[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::{resolve_read, resolve_write};
-    use crate::test_support::{Sleepy, test_core_on};
-    use devices::{Answer, CustomCluster, ZclAction, ZclOptions};
-    use protocol::types::Ieee;
-    use protocol::zcl::{Clusters, cmd, dt};
-
-    /// herdsman's `write(.., {disableResponse: true})` sends a Write (`writeUndiv` aside, never a
-    /// Write No Response) and doesn't wait for its response; `disableDefaultResponse` changes
-    /// nothing in a write (the frame asks for no default response anyway).
-    #[tokio::test]
-    async fn a_write_without_response_is_still_a_write() {
-        const IEEE: Ieee = Ieee(0x0015_8d00_0123_4567);
-        let record = json!({
-            "id": 2, "type": "Router", "ieeeAddr": IEEE, "nwkAddr": 0x1234, "epList": [1],
-            "endpoints": {"1": {"epId": 1, "inClusterList": [0, 6], "outClusterList": []}},
-            "interviewCompleted": true, "meta": {}
-        });
-        let sleepy = Sleepy::default();
-        let (c, _host) = test_core_on("write-no-response", &[record], Some(sleepy.link()));
-        sleepy.wake(true);
-        let on_time = || ZclAction::write("genOnOff", vec![("onTime".into(), None, json!(10))]);
-        let options = ZclOptions::default();
-        // returns without an answer from the device
-        c.execute_zcl(IEEE, &on_time().disable_response(true), &options)
-            .await
-            .unwrap();
-        let without_ddr = on_time().disable_default_response(true);
-        assert_eq!(without_ddr, on_time(), "a no-op for a write");
-        let frames = sleepy.take_delivered();
-        assert_eq!(frames.len(), 1);
-        // global, client to server, disable default response; Write; onTime (0x4001) uint16 10
-        assert_eq!(frames[0][0], 0x10);
-        assert_eq!(frames[0][2..], [cmd::WRITE, 0x01, 0x40, dt::UINT16, 10, 0]);
-    }
-
-    /// herdsman's `commandResponse(cluster, command, payload, {}, tsn)` and
-    /// `defaultResponse(command, status, cluster, tsn)`: server to client, no default response
-    /// asked for, the device's transaction number, not waited for.
-    #[tokio::test]
-    async fn responses_answer_with_the_devices_transaction() {
-        const IEEE: Ieee = Ieee(0x0015_8d00_0123_4567);
-        let record = json!({
-            "id": 2, "type": "EndDevice", "ieeeAddr": IEEE, "nwkAddr": 0x1234, "epList": [1],
-            "endpoints": {"1": {"epId": 1, "inClusterList": [0, 0x0501], "outClusterList": []}},
-            "interviewCompleted": true, "meta": {}
-        });
-        let sleepy = Sleepy::default();
-        let (c, _host) = test_core_on("responses", &[record], Some(sleepy.link()));
-        sleepy.wake(true);
-        let response = |answer| ZclAction::Response {
-            endpoint: None,
-            cluster: "ssIasAce".into(),
-            answer,
-        };
-        let options = ZclOptions::default();
-        // getPanelStatusRsp: exit delay, 30 s left, audible notification 1
-        let panel = Answer::Command {
-            command: 0x05,
-            payload: vec![4, 30, 1, 0],
-            tsn: Some(42),
-        };
-        c.execute_zcl(IEEE, &response(panel), &options)
-            .await
-            .unwrap();
-        let arm = Answer::Default {
-            command: 0x00,
-            status: 0,
-            tsn: 7,
-        };
-        c.execute_zcl(IEEE, &response(arm), &options).await.unwrap();
-        assert_eq!(
-            sleepy.take_delivered_to(),
-            [
-                // cluster specific, server to client, disable default response
-                (1, vec![0x19, 42, 0x05, 4, 30, 1, 0]),
-                // global defaultRsp to command 0 with SUCCESS
-                (1, vec![0x18, 7, cmd::DEFAULT_RSP, 0x00, 0]),
-            ]
-        );
-    }
-
-    /// herdsman's `manuSpecificLumi` (lib/lumi.ts): `manufacturerCode` on the cluster only.
-    fn lumi() -> CustomCluster {
-        CustomCluster::new(
-            0xfcc0,
-            "manuSpecificLumi",
-            &[(0x0009, "mode", dt::UINT8)],
-            None,
-        )
-        .manufacturer(0x115f)
-    }
-
-    /// herdsman's `Endpoint.read` / `write`: the attribute's `manufacturerCode`, else the
-    /// caller's, else the cluster's (also for attribute IDs the cluster doesn't name).
-    #[test]
-    fn manufacturer_code_falls_back_to_the_cluster() {
-        let custom = [lumi()];
-        let clusters = Clusters::new(&custom);
-        let read = |attribute: &str, code| {
-            resolve_read(&clusters, 0xfcc0, &[attribute.into()], code).unwrap()
-        };
-        assert_eq!(read("mode", None), (vec![0x0009], Some(0x115f)));
-        assert_eq!(read("322", None), (vec![322], Some(0x115f)));
-        assert_eq!(read("322", Some(0x1234)), (vec![322], Some(0x1234)));
-
-        let write = vec![("322".to_string(), Some(dt::BOOL), json!(true))];
-        let (_, code) = resolve_write(&clusters, 0xfcc0, &write, None).unwrap();
-        assert_eq!(code, Some(0x115f));
-
-        // a standard cluster of a device without custom clusters has none
-        let none = Clusters::new(&[]);
-        let (_, code) = resolve_read(&none, 0x0006, &["onOff".into()], None).unwrap();
-        assert_eq!(code, None);
-    }
-}
+mod tests;

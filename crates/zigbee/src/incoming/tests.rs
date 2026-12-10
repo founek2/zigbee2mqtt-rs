@@ -9,6 +9,7 @@ use crate::test_support::{TestHost, test_core};
 use crate::{Host, Zigbee};
 use devices::{MessageType, Payload, ZclMessage};
 use protocol::types::{EntityId, Ieee};
+use protocol::zcl::Clusters;
 
 /// A Nous E8 smoke sensor (Tuya TS0601)
 const IEEE: Ieee = Ieee(0xc4d8_c8ff_fe12_1215);
@@ -109,14 +110,30 @@ fn no_default_response_to_a_broadcast() {
         seq: 7,
         command: 0x02,
     };
-    assert!(super::wants_default_response(&toggle, 0x0006, false, false));
-    assert!(!super::wants_default_response(&toggle, 0x0006, true, false));
+    assert!(super::wants_default_response(
+        &Clusters::default(),
+        &toggle,
+        0x0006,
+        false,
+        false
+    ));
+    assert!(!super::wants_default_response(
+        &Clusters::default(),
+        &toggle,
+        0x0006,
+        true,
+        false
+    ));
     let disabled = Header {
         disable_default_response: true,
         ..toggle.clone()
     };
     assert!(!super::wants_default_response(
-        &disabled, 0x0006, false, false
+        &Clusters::default(),
+        &disabled,
+        0x0006,
+        false,
+        false
     ));
     // the poll control check-in is answered with `checkinRsp`
     let check_in = Header {
@@ -125,7 +142,11 @@ fn no_default_response_to_a_broadcast() {
         ..toggle.clone()
     };
     assert!(!super::wants_default_response(
-        &check_in, 0x0020, false, false
+        &Clusters::default(),
+        &check_in,
+        0x0020,
+        false,
+        false
     ));
 }
 
@@ -145,7 +166,9 @@ fn no_default_response_to_a_command_with_a_response() {
         seq: 7,
         command,
     };
-    let wants = |h: &Header, cluster: u16| super::wants_default_response(h, cluster, false, false);
+    let wants = |h: &Header, cluster: u16| {
+        super::wants_default_response(&Clusters::default(), h, cluster, false, false)
+    };
     // arm, getPanelStatus
     assert!(!wants(&command(0x00), IAS_ACE));
     assert!(!wants(&command(0x07), IAS_ACE));
@@ -221,4 +244,73 @@ async fn a_sleeping_device_gets_its_requests_when_heard_from() {
     );
     assert!(matches!(request.await.unwrap(), Ok(None)));
     assert!(!c.lock().pending.has_pending(SENSOR));
+}
+
+/// A Tuya TS0043 button press is genOnOff `tuyaAction` (0xfd), a command of the genOnOff its
+/// definition extends (`tuyaBase()` adds `addTuyaGenOnOffCluster()`): decoded with the device's
+/// custom clusters. A device whose definition lacks the cluster gets it as `raw`, as
+/// zigbee-herdsman can't parse it.
+#[tokio::test]
+async fn custom_cluster_commands_are_decoded_with_the_devices_clusters() {
+    const BUTTONS: Ieee = Ieee(0xa4c1_3800_0000_0043);
+    let record = |ieee: Ieee, nwk: u16, model: &str| {
+        json!({
+            "id": nwk, "type": "EndDevice", "ieeeAddr": ieee, "nwkAddr": nwk,
+            "manufName": "_TZ3000_bi6lpsew", "modelId": model, "epList": [1, 2, 3],
+            "endpoints": {}, "interviewCompleted": true, "meta": {}
+        })
+    };
+    let (c, host) = test_core("tuya-action", &[record(BUTTONS, 0x4343, "TS0043")]);
+    let from = |endpoint| super::Source {
+        nwk: 0x4343,
+        endpoint,
+        lqi: 90,
+        group: 0,
+        broadcast: false,
+    };
+    // cluster specific, client to server, no default response; tuyaAction value 1 (double)
+    c.handle_zcl(from(2), 0x0006, &[0x11, 0x05, 0xfd, 0x01, 0x00]);
+    assert_eq!(published(&host, BUTTONS)[0]["action"], "2_double");
+
+    let without = super::super::cluster_commands::parse_cluster_command(
+        &Clusters::default(),
+        0x0006,
+        &protocol::zcl::Frame::parse(&[0x11, 0x05, 0xfd, 0x01, 0x00])
+            .unwrap()
+            .header,
+        &[0x01, 0x00],
+    );
+    assert!(without.is_none(), "raw without the custom cluster");
+}
+
+/// A command of a custom cluster with a `response` gets that response, no default response.
+#[test]
+fn no_default_response_to_a_custom_command_with_a_response() {
+    use protocol::zcl::{CustomCluster, Header};
+    let custom = [
+        CustomCluster::new(0xed00, "zosungIRTransmit", &[], None).with_commands(
+            json!({"zosungSendIRCode00": {"name": "zosungSendIRCode00", "ID": 0, "response": 1,
+                                          "parameters": []}}),
+            json!({}),
+        ),
+    ];
+    let start = Header {
+        cluster_specific: true,
+        manufacturer_code: None,
+        server_to_client: false,
+        disable_default_response: false,
+        seq: 7,
+        command: 0,
+    };
+    let clusters = Clusters::new(&custom);
+    assert!(!super::wants_default_response(
+        &clusters, &start, 0xed00, false, false
+    ));
+    assert!(super::wants_default_response(
+        &Clusters::default(),
+        &start,
+        0xed00,
+        false,
+        false
+    ));
 }

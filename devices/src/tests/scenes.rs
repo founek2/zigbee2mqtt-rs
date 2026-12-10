@@ -62,7 +62,8 @@ fn frame(a: &Action) -> (u8, Vec<u8>, Vec<u8>) {
         other => panic!("not a command: {other:?}"),
     };
     assert_eq!(c.cluster, "genScenes");
-    (c.command, c.payload.clone(), accept)
+    let id = c.id().expect("by ID");
+    (id, c.bytes().expect("encoded").to_vec(), accept)
 }
 
 fn saved(a: &Action) -> (Option<u8>, SceneKey, Option<String>, Json) {
@@ -422,7 +423,7 @@ fn group_light_commands_omit_options_only_when_all_members_do() {
     let payload_len = |target: ConvertTarget| {
         let r = convert(&dev, target, json!({}), "brightness", json!(100)).unwrap();
         match &r.actions[0] {
-            Action::Zcl(ZclAction::Command(c)) => c.payload.len(),
+            Action::Zcl(ZclAction::Command(c)) => c.bytes().expect("encoded").len(),
             other => panic!("not a command: {other:?}"),
         }
     };

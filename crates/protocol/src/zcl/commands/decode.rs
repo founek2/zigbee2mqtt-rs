@@ -6,26 +6,21 @@
 
 use serde_json::{Map, Value as Json, json};
 
-use super::{COMMANDS, Command, Parameter, buffalo};
+use super::{Command, Parameter, buffalo};
+use crate::zcl::Clusters;
 use crate::zcl::reader::Reader;
 use crate::zcl::types::{dt, read_value};
 
-/// The command `command` of the cluster `cluster_id` with its parameters (`server_to_client`:
-/// one of herdsman's `commandsResponse`), or `None` when herdsman can't parse it.
+/// The command `command` of the cluster `cluster_id` of herdsman's table with its parameters
+/// (`server_to_client`: one of herdsman's `commandsResponse`), or `None` when herdsman can't parse
+/// it; [`Clusters::decode_command`] for a device with custom clusters.
 pub fn decode_command(
     cluster_id: u16,
     server_to_client: bool,
     command: u8,
     payload: &[u8],
 ) -> Option<(&'static str, Map<String, Json>)> {
-    let cluster = COMMANDS.iter().find(|c| c.id == cluster_id)?;
-    let list = if server_to_client {
-        &cluster.responses
-    } else {
-        &cluster.commands
-    };
-    let command = list.iter().find(|c| c.id == command)?;
-    Some((command.name.as_str(), command.decode(payload)?))
+    Clusters::default().decode_command(cluster_id, None, server_to_client, command, payload)
 }
 
 /// herdsman `LIST_TYPES`: lists whose length is the parameter before them.
@@ -39,7 +34,7 @@ const LIST_TYPES: [u16; 5] = [
 
 impl Command {
     /// The parameters in order; one whose conditions don't hold is left out.
-    fn decode(&self, payload: &[u8]) -> Option<Map<String, Json>> {
+    pub(super) fn decode(&self, payload: &[u8]) -> Option<Map<String, Json>> {
         let mut r = Reader::new(payload);
         let mut out = Map::new();
         for (i, p) in self.parameters.iter().enumerate() {

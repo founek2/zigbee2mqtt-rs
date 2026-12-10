@@ -92,8 +92,8 @@ fn ledvance_light_commands() {
             panic!("command expected: {:?}", r.actions);
         };
         assert_eq!(
-            (cluster.as_str(), *command, *manufacturer_code),
-            ("manuSpecificOsram", id, Some(0x110c))
+            (cluster.as_str(), command, *manufacturer_code),
+            ("manuSpecificOsram", &CommandKey::Id(id), Some(0x110c))
         );
     }
 }

@@ -119,18 +119,41 @@ struct DefinitionsPayload<'a> {
     actions: &'a RawValue,
 }
 
-/// A custom cluster as herdsman defines it (`ClusterDefinition`).
+/// A custom cluster as herdsman defines it (`ClusterDefinition`); one named like a cluster of
+/// herdsman's table holds that cluster's attributes and commands too (herdsman's
+/// `addCustomCluster` merges them).
 #[derive(Serialize)]
 struct ClusterPayload<'a> {
     name: &'a str,
     #[serde(rename = "ID")]
     id: u16,
-    attributes: BTreeMap<&'a str, AttributePayload<'a>>,
-    commands: Empty,
+    attributes: BTreeMap<&'a str, Entry<'a, AttributePayload<'a>>>,
+    commands: BTreeMap<&'a str, Entry<'a, &'a zcl::Command>>,
     #[serde(rename = "commandsResponse")]
-    commands_response: Empty,
+    commands_response: BTreeMap<&'a str, Entry<'a, &'a zcl::Command>>,
     #[serde(rename = "manufacturerCode", skip_serializing_if = "Option::is_none")]
     manufacturer_code: Option<u16>,
+}
+
+/// An attribute or command of a custom cluster: of herdsman's table as it writes it, or the
+/// definition's own.
+#[derive(Serialize)]
+#[serde(untagged)]
+enum Entry<'a, T> {
+    Table(&'a RawValue),
+    Own(T),
+}
+
+/// herdsman's `{...existing, ...added}`: the table's entries, those of the custom cluster
+/// replacing the ones with their names.
+fn merged<'a, T>(
+    table: Option<&'a indexmap::IndexMap<&'static str, &'static RawValue>>,
+    own: impl IntoIterator<Item = (&'a str, T)>,
+) -> BTreeMap<&'a str, Entry<'a, T>> {
+    let table = table.into_iter().flatten();
+    let mut out: BTreeMap<_, _> = table.map(|(k, v)| (*k, Entry::Table(v))).collect();
+    out.extend(own.into_iter().map(|(k, v)| (k, Entry::Own(v))));
+    out
 }
 
 #[derive(Serialize)]
@@ -150,10 +173,6 @@ struct AttributePayload<'a> {
     max: Option<i64>,
 }
 
-/// `{}`
-#[derive(Serialize)]
-struct Empty {}
-
 impl<'a> ClusterPayload<'a> {
     fn of(c: &'a CustomCluster) -> Self {
         let attribute = |a: &'a CustomAttribute| AttributePayload {
@@ -165,14 +184,20 @@ impl<'a> ClusterPayload<'a> {
             min: a.min,
             max: a.max,
         };
+        let table = zcl::herdsman_cluster_raw(&c.name);
+        let commands = |list: &'a [zcl::Command]| list.iter().map(|c| (&*c.name, c));
         Self {
             name: &c.name,
             id: c.id,
-            attributes: (c.attributes.iter())
-                .map(|a| (&*a.name, attribute(a)))
-                .collect(),
-            commands: Empty {},
-            commands_response: Empty {},
+            attributes: merged(
+                table.map(|t| &t.attributes),
+                (c.attributes.iter()).map(|a| (&*a.name, attribute(a))),
+            ),
+            commands: merged(table.map(|t| &t.commands), commands(&c.commands)),
+            commands_response: merged(
+                table.map(|t| &t.commands_response),
+                commands(&c.commands_response),
+            ),
             manufacturer_code: c.manufacturer_code,
         }
     }

@@ -27,12 +27,9 @@ fn command(
     no_response: bool,
 ) -> Action {
     Action::Zcl(ZclAction::Command(ZclCommand {
-        endpoint: None,
-        cluster: cluster.into(),
-        command,
-        payload: payload.to_vec(),
         manufacturer_code: mfr,
         disable_response: no_response,
+        ..ZclCommand::new(cluster, command, payload.to_vec())
     }))
 }
 
@@ -265,13 +262,8 @@ fn bacchus_extends() {
         )
     };
     let r = pump(json!("ON")).unwrap();
-    assert_eq!(
-        r.actions,
-        vec![
-            command("genOnOff", 1, &[], None, false),
-            native_read("genOnOff", &["onOff"])
-        ]
-    );
+    assert_eq!(command_of(&r.actions[0]), ("genOnOff", 1, &[][..]));
+    assert_eq!(r.actions[1..], [native_read("genOnOff", &["onOff"])]);
     assert_eq!(Json::Object(r.state), json!({"pump_1": "ON"}));
     assert_eq!(
         error_of(pump(json!("maybe"))),

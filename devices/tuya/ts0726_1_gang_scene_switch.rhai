@@ -1,6 +1,5 @@
 // Tuya TS0726_1_gang_scene_switch — 1 gang switch with scene and backlight
 // Port of the zigbee-herdsman-converters definition (src/devices/tuya.ts, "TS0726_1_gang_scene_switch").
-// The commands of the custom cluster manuSpecificTuya4 (setRandomTiming, setCycleTiming, setInchingSwitch) are left out: nothing in the definition uses them.
 
 import "local";
 
@@ -29,7 +28,7 @@ device(#{
     extend: [
         tuya::base(),
         tuya::on_off(#{ switch_mode: true, power_on_behavior2: true, backlight_mode_off_on: true, indicator_mode_none_relay_pos: true, on_off_countdown: true, inching_switch: #{ if_manufacturer: ["_TZ300A_rncj86af"] } }),
-        custom_cluster("manuSpecificTuya4", 57344, #{ "random_timing": #{ id: 53249, type: 66 }, "cycle_timing": #{ id: 53250, type: 66 }, "inching": #{ id: 53251, type: 66 } }),
+        custom_cluster("manuSpecificTuya4", 57344, #{ "random_timing": #{ id: 53249, type: 66 }, "cycle_timing": #{ id: 53250, type: 66 }, "inching": #{ id: 53251, type: 66 } }, #{ commands: #{ "setRandomTiming": #{ id: 247, parameters: [#{ "name": "payload", "type": 1008 }] }, "setCycleTiming": #{ id: 248, parameters: [#{ "name": "payload", "type": 1008 }] }, "setInchingSwitch": #{ id: 251, parameters: [#{ "name": "payload", "type": 1008 }] } } }),
     ],
 
     configure: [

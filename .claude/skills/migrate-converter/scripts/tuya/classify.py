@@ -50,6 +50,7 @@ GENERIC = [
     ("B5", {"MUTATED"}),
     ("B6", {"POLL"}),
     ("B7", {"DYN_EXPOSES"}),
+    ("B8", {"CUSTOM_CMDS"}),
     ("B9", {"ONEVENT"}),
 ]
 
@@ -149,8 +150,6 @@ def main():
             ms = batches[b]
             fam = collections.Counter(f for m in ms for f in families(r[m]))
             print(f"{b:4} {len(ms):4}  {dict(fam.most_common(5))}")
-        print("B8 (custom cluster commands) also unblocks",
-              sum("CUSTOM_CMDS" in families(v) for v in r.values()), "definitions of vendor batches")
 
 
 if __name__ == "__main__":

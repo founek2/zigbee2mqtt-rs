@@ -82,6 +82,9 @@ const SWITCH: &str = "0x00158d0000000102";
 const SENSOR: &str = "0x00124b0029aabbcc";
 const UNKNOWN: &str = "0x00124b00aabbccdd";
 const JOINING: &str = "0x00158d000fedcba9";
+/// Custom clusters with commands: one extending herdsman's seMetering, one replacing genBasic.
+const METER: &str = "0xa4c1380000000a11";
+const WALL_SWITCH: &str = "0x00124b0000005a11";
 
 const CONFIG: &str = "\
 version: 4
@@ -228,6 +231,23 @@ fn records() -> Vec<Json> {
     joining["interviewCompleted"] = json!(false);
     joining["interviewState"] = json!("IN_PROGRESS");
 
+    let meter = device(
+        10,
+        "Router",
+        METER,
+        "TS011F-SlD",
+        "Slacky-DIY",
+        vec![endpoint(1, &[0, 6, 0x0702, 0x0b04], &[])],
+    );
+    let wall_switch = device(
+        11,
+        "Router",
+        WALL_SWITCH,
+        "HS-SWL100ZB-VNM",
+        "VSmart",
+        vec![endpoint(1, &[0, 3, 6], &[])],
+    );
+
     let group = |db: u32, id: u16, members: Json| json!({"id": db, "type": "Group", "groupID": id, "members": members, "meta": {}});
     vec![
         coordinator,
@@ -236,6 +256,8 @@ fn records() -> Vec<Json> {
         sensor,
         unknown,
         joining,
+        meter,
+        wall_switch,
         group(
             7,
             1,

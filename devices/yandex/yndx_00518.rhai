@@ -1,7 +1,5 @@
 // Yandex YNDX-00518 — Thermostatic radiator valve
 // Port of the zigbee-herdsman-converters definition (src/devices/yandex.ts, "YNDX-00518").
-// The commands of the custom cluster manuSpecificYandex (switchMode, switchType, powerType, ledIndicator, interlock, buttonMode, displayFlip, windowDetection) are left out: nothing in the definition uses them.
-// The commands of the custom cluster hvacThermostat (calibrate) are left out: nothing in the definition uses them.
 
 import "local";
 
@@ -13,8 +11,8 @@ device(#{
     ota: true,
 
     extend: [
-        custom_cluster("manuSpecificYandex", 64515, #{ "switchMode": #{ id: 1, type: 48 }, "switchType": #{ id: 2, type: 48 }, "powerType": #{ id: 3, type: 48 }, "ledIndicator": #{ id: 5, type: 16 }, "interlock": #{ id: 7, type: 16 }, "buttonMode": #{ id: 8, type: 48 }, "displayFlip": #{ id: 9, type: 16 }, "windowDetection": #{ id: 10, type: 16 }, "frostProtection": #{ id: 13, type: 16 }, "scaleProtection": #{ id: 14, type: 16 }, "autoCalibration": #{ id: 15, type: 16 } }, #{ manufacturer_code: 4911 }),
-        custom_cluster("hvacThermostat", 513, #{ "calibrated": #{ id: 61440, type: 16, manufacturer_code: 4911 } }),
+        custom_cluster("manuSpecificYandex", 64515, #{ "switchMode": #{ id: 1, type: 48 }, "switchType": #{ id: 2, type: 48 }, "powerType": #{ id: 3, type: 48 }, "ledIndicator": #{ id: 5, type: 16 }, "interlock": #{ id: 7, type: 16 }, "buttonMode": #{ id: 8, type: 48 }, "displayFlip": #{ id: 9, type: 16 }, "windowDetection": #{ id: 10, type: 16 }, "frostProtection": #{ id: 13, type: 16 }, "scaleProtection": #{ id: 14, type: 16 }, "autoCalibration": #{ id: 15, type: 16 } }, #{ manufacturer_code: 4911, commands: #{ "switchMode": #{ id: 1, parameters: [#{ "name": "value", "type": 32, "max": 255 }] }, "switchType": #{ id: 2, parameters: [#{ "name": "value", "type": 32, "max": 255 }] }, "powerType": #{ id: 3, parameters: [#{ "name": "value", "type": 32, "max": 255 }] }, "ledIndicator": #{ id: 5, parameters: [#{ "name": "value", "type": 16 }] }, "interlock": #{ id: 7, parameters: [#{ "name": "value", "type": 32, "max": 255 }] }, "buttonMode": #{ id: 8, parameters: [#{ "name": "value", "type": 32, "max": 255 }] }, "displayFlip": #{ id: 9, parameters: [#{ "name": "value", "type": 16 }] }, "windowDetection": #{ id: 10, parameters: [#{ "name": "value", "type": 16 }] } } }),
+        custom_cluster("hvacThermostat", 513, #{ "calibrated": #{ id: 61440, type: 16, manufacturer_code: 4911 } }, #{ commands: #{ "calibrate": #{ id: 0, parameters: [#{ "name": "value", "type": 32, "max": 255 }] } } }),
         on_off(#{ power_on_behavior: false }),
         thermostat(#{ local_temperature: #{ configure: #{ reporting: #{ "min": "1_MINUTE", "max": "2_MINUTES", "change": 50 } } }, setpoints: #{ values: #{ "occupiedHeatingSetpoint": #{ "min": 5, "max": 30, "step": 0.5 } }, configure: #{ reporting: #{ "min": "1_SECOND", "max": "2_MINUTES", "change": 50 } } }, local_temperature_calibration: #{ values: true } }),
         local::binary_with_set_command(#{ name: "display_flip", value_on: ["ON", 1], value_off: ["OFF", 0], cluster: "manuSpecificYandex", attribute: "displayFlip", set_command: 0x09, manufacturer_code: 4911, description: "Flip display orientation", entity_category: "config" }),

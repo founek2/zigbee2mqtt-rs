@@ -3,6 +3,7 @@
 use serde_json::{Value as Json, json};
 
 use super::*;
+use crate::CommandKey;
 
 #[test]
 fn ts0726_scenes_and_on_off_options() {
@@ -126,9 +127,7 @@ fn tuya_light_min_brightness_power_on_behavior_and_move_condition() {
             .convert_set(&def, "brightness", &json!(100), &m)
             .unwrap();
         match &r.actions[0] {
-            Action::Zcl(ZclAction::Command(ZclCommand {
-                cluster, command, ..
-            })) if cluster == "genLevelCtrl" => *command,
+            Action::Zcl(ZclAction::Command(c)) if c.cluster == "genLevelCtrl" => wire(c).0,
             a => panic!("{a:?}"),
         }
     };
@@ -167,7 +166,7 @@ fn ts110e_dimmer_converters() {
         json!({"state": "OFF", "brightness": 100}),
     );
     assert!(
-        matches!(&r.actions[..], [Action::Zcl(ZclAction::Command(ZclCommand { cluster, command: 0x01, .. }))] if cluster == "genOnOff")
+        matches!(&r.actions[..], [Action::Zcl(ZclAction::Command(ZclCommand { cluster, command: CommandKey::Id(0x01), .. }))] if cluster == "genOnOff")
     );
     // moveToLevelTuya: 200 / 254 * 1000 = 787, transtime 100
     let r = set(
@@ -175,7 +174,7 @@ fn ts110e_dimmer_converters() {
         json!({"state": "ON", "brightness": 100}),
     );
     assert!(
-        matches!(&r.actions[..], [Action::Zcl(ZclAction::Command(ZclCommand { cluster, command: 0xf0, payload, .. }))]
+        matches!(&r.actions[..], [Action::Zcl(ZclAction::Command(ZclCommand { cluster, command: CommandKey::Id(0xf0), payload, .. }))]
             if cluster == "genLevelCtrl" && payload == &[0x13, 0x03, 100, 0]),
         "{:?}",
         r.actions
@@ -217,7 +216,7 @@ fn tuya_led_controllers() {
         .convert_set(&def, "color", &message["color"], &m)
         .unwrap();
     assert!(
-        matches!(&r.actions[..], [Action::Zcl(ZclAction::Command(ZclCommand { cluster, command: 0xf0, payload, .. }))] if cluster == "lightingColorCtrl" && payload == &[0])
+        matches!(&r.actions[..], [Action::Zcl(ZclAction::Command(ZclCommand { cluster, command: CommandKey::Id(0xf0), payload, .. }))] if cluster == "lightingColorCtrl" && payload == &[0])
     );
     assert_eq!(r.state["color_mode"], json!("xy"));
 }
@@ -261,10 +260,13 @@ fn tuya_dimmer_datapoints_scale_and_skip() {
         .iter()
         .map(|a| match a {
             Action::Zcl(ZclAction::Command(ZclCommand {
-                command: 0x00,
+                command: CommandKey::Id(0x00),
                 payload,
                 ..
-            })) => (payload[2], payload[6..].to_vec()),
+            })) => {
+                let payload = payload.as_bytes().expect("encoded");
+                (payload[2], payload[6..].to_vec())
+            }
             a => panic!("{a:?}"),
         })
         .collect();

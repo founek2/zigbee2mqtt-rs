@@ -420,11 +420,11 @@ fn ias_enrollment_enrolls_and_checks() {
         (
             c.endpoint,
             c.cluster.as_str(),
-            c.command,
-            &c.payload[..],
+            c.id(),
+            c.bytes(),
             c.disable_response
         ),
-        (Some(1), "ssIasZone", 0, &[0, 23][..], true)
+        (Some(1), "ssIasZone", Some(0), Some(&[0, 23][..]), true)
     );
     assert_eq!(wait, &Action::Wait { ms: 500 });
     assert!(run(check, enrolled).is_ok());

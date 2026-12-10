@@ -1,6 +1,5 @@
 // Slacky-DIY TS0001_power-SlD — Switch with power monitoring
 // Port of the zigbee-herdsman-converters definition (src/devices/slacky_diy.ts, "TS0001_power-SlD").
-// The commands of the custom cluster seMetering (resetEnergyMeters) are left out: nothing in the definition uses them.
 
 import "local";
 
@@ -19,7 +18,7 @@ device(#{
         enum_lookup(#{ name: "switch_type", lookup: [["toggle", 0], ["momentary", 1], ["multifunction", 2]], cluster: "genOnOffSwitchCfg", attribute: #{ id: 61440, type: 48 }, description: "Switch 1 type" }),
         enum_lookup(#{ name: "operation_mode", lookup: [["control_relay", 0], ["decoupled", 1]], cluster: "genOnOffSwitchCfg", attribute: #{ id: 61441, type: 48 }, reporting: #{ min: 0, max: 65000, change: 0 }, description: "Relay decoupled" }),
         electricity_meter(#{ current: #{ divisor: 100 }, voltage: #{ divisor: 100 }, power: #{ divisor: 1 }, energy: #{ divisor: 100 }, ac_frequency: #{ divisor: 100 } }),
-        custom_cluster("seMetering", 1794, #{  }),
+        custom_cluster("seMetering", 1794, #{  }, #{ commands: #{ "resetEnergyMeters": #{ id: 128, parameters: [] } } }),
         local::energy_reset(),
         binary(#{ name: "protect_control", value_on: ["ON", 1], value_off: ["OFF", 0], cluster: "haElectricalMeasurement", attribute: #{ id: 61445, type: 16 }, description: "Protection control enable/disable" }),
         binary(#{ name: "automatic_restart", value_on: ["ON", 1], value_off: ["OFF", 0], cluster: "haElectricalMeasurement", attribute: #{ id: 61446, type: 16 }, description: "Automatic restart enable/disable for voltage only" }),

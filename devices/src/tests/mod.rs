@@ -304,16 +304,25 @@ pub(super) fn write_of(a: &Action) -> (&str, &(String, Option<u8>, Json), Option
     }
 }
 
-pub(super) fn command_of(a: &Action) -> (&str, u8, &[u8]) {
+/// `(cluster, command ID, payload)` of a command as it is sent ([`wire`]); the payload is leaked,
+/// so the tests compare it with slices (a test process is short lived).
+pub(super) fn command_of(a: &Action) -> (&str, u8, &'static [u8]) {
     match a {
-        Action::Zcl(ZclAction::Command(ZclCommand {
-            cluster,
-            command,
-            payload,
-            ..
-        })) => (cluster.as_str(), *command, payload.as_slice()),
+        Action::Zcl(ZclAction::Command(c)) => {
+            let (id, payload) = wire(c);
+            (c.cluster.as_str(), id, payload.leak())
+        }
         other => panic!("not a command: {other:?}"),
     }
+}
+
+/// The command's ID and payload as they are sent ([`ZclCommand::encode`] with herdsman's
+/// table: a command by name is encoded).
+pub(super) fn wire(c: &ZclCommand) -> (u8, Vec<u8>) {
+    let clusters = protocol::zcl::Clusters::default();
+    let cluster = clusters.resolve_cluster(&c.cluster).unwrap_or_default();
+    let (id, payload, _) = c.encode(&clusters, cluster).expect("encodes");
+    (id, payload)
 }
 
 /// A Shelly device with its own IEEE address (the duplicate-message store is process wide).

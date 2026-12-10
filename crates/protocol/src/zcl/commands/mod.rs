@@ -1,63 +1,72 @@
-//! Cluster specific commands by name (zigbee-herdsman's `commands` of `Zcl.Clusters`) and the
-//! encoding of their parameters (`ZclFrame.writePayloadCluster`, `BuffaloZcl.write`), for the
-//! generic `command` / `zclcommand` converters; the decoding of the commands devices send is in
-//! [`decode`].
+//! Cluster specific commands (zigbee-herdsman's `commands` / `commandsResponse` of a cluster)
+//! and the encoding of their parameters (`ZclFrame.writePayloadCluster`, `BuffaloZcl.write`);
+//! which commands a device's cluster has is in [`table`], the decoding of the commands devices
+//! send in [`decode`].
 
 mod decode;
+mod table;
 
 pub use decode::decode_command;
-
-use std::sync::LazyLock;
+pub use table::{CommandSet, command_id, encode_command, has_response, lookup};
 
 use anyhow::{Result, anyhow, bail};
-use indexmap::IndexMap;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value as Json};
 
-use super::clusters::HERDSMAN;
 use super::status::status_name;
+use super::types::{dt, write_value};
 
 /// ZCL statuses of herdsman's `ZclStatusError`s thrown here.
 const UNSUP_COMMAND: u8 = 0x81;
 const INVALID_VALUE: u8 = 0x87;
 const UNSUPPORTED_CLUSTER: u8 = 0xc3;
-use super::types::{dt, write_value};
 
 /// A cluster specific command (client to server, or a response of the server: herdsman's
-/// `commandsResponse`).
-#[derive(Debug, Deserialize)]
+/// `commandsResponse`), in herdsman's `Command` shape: read from its cluster table and from the
+/// custom clusters of herdsman-converters, and published in `bridge/definitions` as it is.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct Command {
     #[serde(rename = "ID")]
     pub id: u8,
     pub name: String,
     /// The cluster specific command the device answers with (herdsman `command.response`).
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub response: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    required: Option<bool>,
     #[serde(default)]
     parameters: Vec<Parameter>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Parameter {
     name: String,
     #[serde(rename = "type")]
     data_type: u16,
+    #[serde(skip_serializing_if = "Option::is_none")]
     min: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     max: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     min_excl: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     max_excl: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     length: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     min_len: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     max_len: Option<usize>,
     /// Values outside the restrictions with a special meaning (keys of herdsman's `special`)
+    #[serde(skip_serializing_if = "Option::is_none")]
     special: Option<Map<String, Json>>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     conditions: Vec<Condition>,
 }
 
 /// herdsman `ParameterCondition`.
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 enum Condition {
     /// Read only when this many bytes are left (an optional trailing parameter).
@@ -68,7 +77,7 @@ enum Condition {
     BitMaskSet {
         param: String,
         mask: u64,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         reversed: bool,
     },
     BitFieldEnum {
@@ -81,15 +90,70 @@ enum Condition {
     FieldEqual {
         field: String,
         value: Json,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         reversed: bool,
     },
     #[serde(rename = "fieldGT")]
     FieldGt { field: String, value: f64 },
 }
 
+impl Command {
+    /// A command without parameters (herdsman `{name, ID, parameters: []}`).
+    pub fn new(id: u8, name: &str) -> Self {
+        Self {
+            id,
+            name: name.into(),
+            response: None,
+            required: None,
+            parameters: vec![],
+        }
+    }
+
+    /// The next parameter, of a ZCL data type or one of herdsman's `BuffaloZclDataType`s.
+    #[must_use]
+    pub fn param(mut self, name: &str, data_type: u16) -> Self {
+        self.parameters.push(Parameter {
+            name: name.into(),
+            data_type,
+            min: None,
+            max: None,
+            min_excl: None,
+            max_excl: None,
+            length: None,
+            min_len: None,
+            max_len: None,
+            special: None,
+            conditions: vec![],
+        });
+        self
+    }
+
+    /// The parameter just added has herdsman's `max`.
+    #[must_use]
+    pub fn max(mut self, max: f64) -> Self {
+        if let Some(p) = self.parameters.last_mut() {
+            p.max = Some(max);
+        }
+        self
+    }
+
+    /// herdsman's `response`: the command the device answers with.
+    #[must_use]
+    pub fn with_response(mut self, response: u8) -> Self {
+        self.response = Some(response);
+        self
+    }
+
+    /// Commands keyed by name as herdsman-converters' custom clusters give them
+    /// (`{name: {name, ID, parameters, response?}}`).
+    pub fn parse_all(commands: Json) -> Result<Vec<Self>> {
+        let commands: indexmap::IndexMap<String, Self> = serde_json::from_value(commands)?;
+        Ok(commands.into_values().collect())
+    }
+}
+
 /// herdsman `BuffaloZclDataType`: the encodings beyond the ZCL data types.
-mod buffalo {
+pub mod buffalo {
     pub const USE_DATA_TYPE: u16 = 1000;
     pub const LIST_UINT8: u16 = 1001;
     pub const LIST_UINT16: u16 = 1002;
@@ -103,99 +167,6 @@ mod buffalo {
     pub const LIST_TUYA_DATAPOINT_VALUES: u16 = 1011;
     pub const LIST_MIBOXER_ZONES: u16 = 1012;
     pub const BIG_ENDIAN_UINT24: u16 = 1013;
-}
-
-#[derive(Deserialize)]
-struct RawCluster {
-    #[serde(rename = "ID")]
-    id: Option<u16>,
-    #[serde(default)]
-    commands: IndexMap<String, Command>,
-    #[serde(default, rename = "commandsResponse")]
-    commands_response: IndexMap<String, Command>,
-}
-
-/// The commands of a cluster of herdsman's table.
-struct ClusterCommands {
-    name: String,
-    id: u16,
-    /// client to server
-    commands: Vec<Command>,
-    /// server to client (herdsman `commandsResponse`)
-    responses: Vec<Command>,
-}
-
-/// The clusters of herdsman's table in file order.
-static COMMANDS: LazyLock<Vec<ClusterCommands>> = LazyLock::new(|| {
-    let raw: IndexMap<String, RawCluster> =
-        serde_json::from_str(HERDSMAN.clusters.get()).expect("herdsman_clusters.json clusters");
-    raw.into_iter()
-        .filter_map(|(name, c)| {
-            Some(ClusterCommands {
-                name,
-                id: c.id?,
-                commands: c.commands.into_values().collect(),
-                responses: c.commands_response.into_values().collect(),
-            })
-        })
-        .collect()
-});
-
-/// herdsman `Zcl.Utils.getClusterCommand`: the command `key` (a name, or the command ID) of the
-/// cluster `cluster_name` (the cluster with `cluster_id` when the name isn't a known cluster).
-pub fn find_command(cluster_name: &str, cluster_id: u16, key: &Json) -> Result<&'static Command> {
-    let cluster = COMMANDS
-        .iter()
-        .find(|c| c.name == cluster_name)
-        .or_else(|| COMMANDS.iter().find(|c| c.id == cluster_id));
-    let found = cluster.map(|c| &c.commands).and_then(|commands| match key {
-        Json::Number(n) => n
-            .as_u64()
-            .and_then(|id| commands.iter().find(|c| u64::from(c.id) == id)),
-        Json::String(name) => commands.iter().find(|c| &c.name == name),
-        _ => None,
-    });
-    found.ok_or_else(|| {
-        let name = cluster.map_or(cluster_name, |c| c.name.as_str());
-        let key = key.as_str().map_or_else(|| key.to_string(), String::from);
-        anyhow!("Status '{}' {name}:{key}", status_name(UNSUP_COMMAND))
-    })
-}
-
-/// Whether herdsman's table gives the client to server command `command` of the cluster
-/// `cluster_id` a response command (herdsman `command.response`): zigbee-herdsman sends no
-/// default response to such a command (`Device.onZclData`).
-pub fn has_response(cluster_id: u16, command: u8) -> bool {
-    COMMANDS
-        .iter()
-        .find(|c| c.id == cluster_id)
-        .and_then(|c| c.commands.iter().find(|c| c.id == command))
-        .is_some_and(|c| c.response.is_some())
-}
-
-/// The cluster ID and the command `command` (a name or an ID) of `cluster` (a name or a numeric
-/// ID).
-pub fn lookup(cluster: &str, command: Json) -> Result<(u16, &'static Command)> {
-    let id = super::clusters::resolve_cluster(cluster)
-        .ok_or_else(|| anyhow!("Status '{}' {cluster}", status_name(UNSUPPORTED_CLUSTER)))?;
-    Ok((id, find_command(cluster, id, &command)?))
-}
-
-/// The ID of the command `command` (a name or an ID) of `cluster`.
-pub fn command_id(cluster: &str, command: impl Into<Json>) -> Result<u8> {
-    lookup(cluster, command.into()).map(|(_, c)| c.id)
-}
-
-/// herdsman `endpoint.command(cluster, command, payload)` for a cluster of herdsman's table:
-/// `(cluster ID, command ID, encoded parameters)`. The cluster is a name (or a numeric ID), the
-/// command a name (or its ID), `payload` an object of parameters (or `null` for none).
-pub fn encode_command(
-    cluster: &str,
-    command: impl Into<Json>,
-    payload: &Json,
-) -> Result<(u16, u8, Vec<u8>)> {
-    let (id, command) = lookup(cluster, command.into())?;
-    Ok((id, command.id, command.encode_payload(payload)?))
 }
 
 impl Command {
@@ -449,6 +420,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::zcl::Clusters;
 
     fn encode(cluster: &str, command: Json, payload: Json) -> Result<Vec<u8>> {
         encode_command(cluster, command, &payload).map(|(_, _, p)| p)
@@ -518,7 +490,9 @@ mod tests {
     #[test]
     fn conditional_parameters_follow_their_conditions() {
         // genOta `queryNextImageRequest`: `hardwareVersion` only with bit 0 of `fieldControl`
-        let c = find_command("genOta", 25, &json!("queryNextImageRequest")).unwrap();
+        let c = Clusters::default()
+            .find_command("genOta", 25, &json!("queryNextImageRequest"))
+            .unwrap();
         let payload = |field_control: u8| {
             json!({"fieldControl": field_control, "manufacturerCode": 0x1286, "imageType": 1,
                    "fileVersion": 2, "hardwareVersion": 3})
@@ -527,7 +501,9 @@ mod tests {
         assert_eq!(encode(payload(0)), [0, 0x86, 0x12, 1, 0, 2, 0, 0, 0]);
         assert_eq!(encode(payload(1)), [1, 0x86, 0x12, 1, 0, 2, 0, 0, 0, 3, 0]);
         // `reversed`: genRssiLocation `targetAddr` only while bit 2 of `info` is clear
-        let c = find_command("genRssiLocation", 11, &json!("getLocationData")).unwrap();
+        let c = Clusters::default()
+            .find_command("genRssiLocation", 11, &json!("getLocationData"))
+            .unwrap();
         let p = json!({"info": 4, "numResponses": 1, "targetAddr": "0x0000000000000001"});
         assert_eq!(c.encode(p.as_object().unwrap()).unwrap(), [4, 1]);
     }

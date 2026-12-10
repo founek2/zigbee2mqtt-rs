@@ -168,7 +168,7 @@ fn sonoff_s61_total_energy_and_consumption_records() {
     assert!(matches!(
         &r.actions[0],
         Action::Zcl(ZclAction::Command(ZclCommand {
-            disable_response: true,
+            disable_default_response: true,
             ..
         }))
     ));

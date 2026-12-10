@@ -5,6 +5,118 @@
   ],
   "clusters": "sha256:e2e578f5d2bdaa411ab06eb714e25cb19acdd4db37ad10fcd98f373bd06e8e3a",
   "custom_clusters": {
+    "0x00124b0000005a11": {
+      "vsmartSwitchControl": {
+        "ID": 0,
+        "attributes": {},
+        "commands": {
+          "setLedBrightnessLevel": {
+            "ID": 244,
+            "name": "setLedBrightnessLevel",
+            "parameters": [
+              {
+                "name": "data",
+                "type": 1001
+              }
+            ]
+          },
+          "setLedColor": {
+            "ID": 243,
+            "name": "setLedColor",
+            "parameters": [
+              {
+                "name": "data",
+                "type": 1001
+              }
+            ]
+          },
+          "setLedIntensity": {
+            "ID": 242,
+            "name": "setLedIntensity",
+            "parameters": [
+              {
+                "name": "data",
+                "type": 1001
+              }
+            ]
+          },
+          "setTimePeriod": {
+            "ID": 245,
+            "name": "setTimePeriod",
+            "parameters": [
+              {
+                "name": "data",
+                "type": 1001
+              }
+            ]
+          },
+          "setVibrationIntensity": {
+            "ID": 240,
+            "name": "setVibrationIntensity",
+            "parameters": [
+              {
+                "name": "data",
+                "type": 1001
+              }
+            ]
+          }
+        },
+        "commandsResponse": {
+          "setLedBrightnessLevel": {
+            "ID": 244,
+            "name": "setLedBrightnessLevel",
+            "parameters": [
+              {
+                "name": "data",
+                "type": 1001
+              }
+            ]
+          },
+          "setLedColor": {
+            "ID": 243,
+            "name": "setLedColor",
+            "parameters": [
+              {
+                "name": "data",
+                "type": 1001
+              }
+            ]
+          },
+          "setLedIntensity": {
+            "ID": 242,
+            "name": "setLedIntensity",
+            "parameters": [
+              {
+                "name": "data",
+                "type": 1001
+              }
+            ]
+          },
+          "setTimePeriod": {
+            "ID": 245,
+            "name": "setTimePeriod",
+            "parameters": [
+              {
+                "name": "data",
+                "type": 1001
+              }
+            ]
+          },
+          "setVibrationIntensity": {
+            "ID": 240,
+            "name": "setVibrationIntensity",
+            "parameters": [
+              {
+                "name": "data",
+                "type": 1001
+              }
+            ]
+          }
+        },
+        "manufacturerCode": 4985,
+        "name": "vsmartSwitchControl"
+      }
+    },
     "0x00124b0029aabbcc": {
       "customSonoffSnzb02p": {
         "ID": 64529,
@@ -89,6 +201,1834 @@
         "commandsResponse": {},
         "manufacturerCode": 4447,
         "name": "manuSpecificLumi"
+      }
+    },
+    "0xa4c1380000000a11": {
+      "seMetering": {
+        "ID": 1794,
+        "attributes": {
+          "DFTSummationReceived": {
+            "ID": 31,
+            "max": 281474976710655,
+            "name": "DFTSummationReceived",
+            "type": 37
+          },
+          "activeRegisterTierDelivered": {
+            "ID": 32,
+            "max": 48,
+            "name": "activeRegisterTierDelivered",
+            "type": 48
+          },
+          "activeRegisterTierReceived": {
+            "ID": 33,
+            "max": 48,
+            "name": "activeRegisterTierReceived",
+            "type": 48
+          },
+          "alternativeConsumptionFormatting": {
+            "ID": 786,
+            "max": 255,
+            "name": "alternativeConsumptionFormatting",
+            "type": 24
+          },
+          "alternativeDemandFormatting": {
+            "ID": 786,
+            "max": 255,
+            "name": "alternativeDemandFormatting",
+            "type": 24
+          },
+          "alternativeUnitOfMeasure": {
+            "ID": 786,
+            "default": 0,
+            "name": "alternativeUnitOfMeasure",
+            "type": 48
+          },
+          "ambientConsumptionIndicator": {
+            "ID": 519,
+            "max": 2,
+            "name": "ambientConsumptionIndicator",
+            "type": 48
+          },
+          "billDeliveredTrailingDigit": {
+            "ID": 2564,
+            "name": "billDeliveredTrailingDigit",
+            "type": 24
+          },
+          "billReceivedTrailingDigit": {
+            "ID": 2580,
+            "name": "billReceivedTrailingDigit",
+            "type": 24
+          },
+          "billToDateDelivered": {
+            "ID": 2560,
+            "default": 0,
+            "max": 4294967295,
+            "name": "billToDateDelivered",
+            "type": 35
+          },
+          "billToDateReceived": {
+            "ID": 2576,
+            "default": 0,
+            "max": 4294967295,
+            "name": "billToDateReceived",
+            "type": 35
+          },
+          "billToDateTimeStampDelivered": {
+            "ID": 2561,
+            "default": 0,
+            "name": "billToDateTimeStampDelivered",
+            "type": 226
+          },
+          "billToDateTimeStampReceived": {
+            "ID": 2577,
+            "default": 0,
+            "name": "billToDateTimeStampReceived",
+            "type": 226
+          },
+          "controlTempreature": {
+            "ID": 25,
+            "max": 8388607,
+            "min": -8388607,
+            "name": "controlTempreature",
+            "type": 42
+          },
+          "cpp1SummationDelivered": {
+            "ID": 508,
+            "max": 281474976710655,
+            "name": "cpp1SummationDelivered",
+            "type": 37
+          },
+          "cpp2SummationDelivered": {
+            "ID": 510,
+            "max": 281474976710655,
+            "name": "cpp2SummationDelivered",
+            "type": 37
+          },
+          "curMonthMaxEnergyCarrDemand": {
+            "ID": 1043,
+            "max": 8388607,
+            "min": -8388607,
+            "name": "curMonthMaxEnergyCarrDemand",
+            "type": 42
+          },
+          "curMonthMinEnergyCarrDemand": {
+            "ID": 1044,
+            "max": 8388607,
+            "min": -8388607,
+            "name": "curMonthMinEnergyCarrDemand",
+            "type": 42
+          },
+          "curPartProfileIntStartTimeDelivered": {
+            "ID": 1029,
+            "name": "curPartProfileIntStartTimeDelivered",
+            "type": 226
+          },
+          "curPartProfileIntStartTimeReceived": {
+            "ID": 1030,
+            "name": "curPartProfileIntStartTimeReceived",
+            "type": 226
+          },
+          "curPartProfileIntValueDelivered": {
+            "ID": 1031,
+            "max": 16777215,
+            "name": "curPartProfileIntValueDelivered",
+            "type": 34
+          },
+          "curPartProfileIntValueReceived": {
+            "ID": 1032,
+            "max": 16777215,
+            "name": "curPartProfileIntValueReceived",
+            "type": 34
+          },
+          "curYearMaxEnergyCarrDemand": {
+            "ID": 1045,
+            "max": 8388607,
+            "min": -8388607,
+            "name": "curYearMaxEnergyCarrDemand",
+            "type": 42
+          },
+          "curYearMinEnergyCarrDemand": {
+            "ID": 1046,
+            "max": 8388607,
+            "min": -8388607,
+            "name": "curYearMinEnergyCarrDemand",
+            "type": 42
+          },
+          "currentBlock": {
+            "ID": 14,
+            "max": 16,
+            "name": "currentBlock",
+            "type": 48
+          },
+          "currentBlockPeriodConsumpDelivered": {
+            "ID": 12,
+            "max": 281474976710655,
+            "name": "currentBlockPeriodConsumpDelivered",
+            "type": 37
+          },
+          "currentBlockPeriodConsumpReceived": {
+            "ID": 29,
+            "max": 281474976710655,
+            "name": "currentBlockPeriodConsumpReceived",
+            "type": 37
+          },
+          "currentBlockReceived": {
+            "ID": 30,
+            "max": 255,
+            "name": "currentBlockReceived",
+            "type": 48
+          },
+          "currentDayConsumpDelivered": {
+            "ID": 1025,
+            "max": 16777215,
+            "name": "currentDayConsumpDelivered",
+            "type": 34
+          },
+          "currentDayConsumpReceived": {
+            "ID": 1026,
+            "max": 16777215,
+            "name": "currentDayConsumpReceived",
+            "type": 34
+          },
+          "currentDayMaxDemand": {
+            "ID": 1037,
+            "max": 8388607,
+            "min": -8388607,
+            "name": "currentDayMaxDemand",
+            "type": 42
+          },
+          "currentDayMaxEnergyCarrDemand": {
+            "ID": 1041,
+            "max": 8388607,
+            "min": -8388607,
+            "name": "currentDayMaxEnergyCarrDemand",
+            "type": 42
+          },
+          "currentDayMaxPressure": {
+            "ID": 1033,
+            "max": 281474976710655,
+            "name": "currentDayMaxPressure",
+            "type": 37
+          },
+          "currentDayMinPressure": {
+            "ID": 1034,
+            "max": 281474976710655,
+            "name": "currentDayMinPressure",
+            "type": 37
+          },
+          "currentDemandDelivered": {
+            "ID": 1536,
+            "max": 16777215,
+            "name": "currentDemandDelivered",
+            "type": 34
+          },
+          "currentInEnergyCarrierDemand": {
+            "ID": 26,
+            "max": 8388607,
+            "min": -8388607,
+            "name": "currentInEnergyCarrierDemand",
+            "type": 42
+          },
+          "currentInEnergyCarrierSumm": {
+            "ID": 21,
+            "max": 281474976710655,
+            "name": "currentInEnergyCarrierSumm",
+            "type": 37
+          },
+          "currentMaxDemandDeliverdTime": {
+            "ID": 8,
+            "name": "currentMaxDemandDeliverdTime",
+            "type": 226
+          },
+          "currentMaxDemandDelivered": {
+            "ID": 2,
+            "max": 281474976710655,
+            "name": "currentMaxDemandDelivered",
+            "type": 37
+          },
+          "currentMaxDemandReceived": {
+            "ID": 3,
+            "max": 281474976710655,
+            "name": "currentMaxDemandReceived",
+            "type": 37
+          },
+          "currentMaxDemandReceivedTime": {
+            "ID": 9,
+            "name": "currentMaxDemandReceivedTime",
+            "type": 226
+          },
+          "currentMeterId": {
+            "ID": 518,
+            "name": "currentMeterId",
+            "type": 65
+          },
+          "currentMonthConsumptionDelivered": {
+            "ID": 1088,
+            "max": 4294967295,
+            "name": "currentMonthConsumptionDelivered",
+            "type": 35
+          },
+          "currentMonthConsumptionReceived": {
+            "ID": 1089,
+            "max": 4294967295,
+            "name": "currentMonthConsumptionReceived",
+            "type": 35
+          },
+          "currentMonthMaxDemand": {
+            "ID": 1039,
+            "max": 8388607,
+            "min": -8388607,
+            "name": "currentMonthMaxDemand",
+            "type": 42
+          },
+          "currentOutEnergyCarrierDemand": {
+            "ID": 27,
+            "max": 8388607,
+            "min": -8388607,
+            "name": "currentOutEnergyCarrierDemand",
+            "type": 42
+          },
+          "currentOutEnergyCarrierSumm": {
+            "ID": 22,
+            "max": 281474976710655,
+            "name": "currentOutEnergyCarrierSumm",
+            "type": 37
+          },
+          "currentSummDelivered": {
+            "ID": 0,
+            "max": 281474976710655,
+            "name": "currentSummDelivered",
+            "required": true,
+            "type": 37
+          },
+          "currentSummReceived": {
+            "ID": 1,
+            "max": 281474976710655,
+            "name": "currentSummReceived",
+            "type": 37
+          },
+          "currentTier10SummDelivered": {
+            "ID": 274,
+            "max": 281474976710655,
+            "name": "currentTier10SummDelivered",
+            "type": 37
+          },
+          "currentTier10SummReceived": {
+            "ID": 275,
+            "max": 281474976710655,
+            "name": "currentTier10SummReceived",
+            "type": 37
+          },
+          "currentTier11SummDelivered": {
+            "ID": 276,
+            "max": 281474976710655,
+            "name": "currentTier11SummDelivered",
+            "type": 37
+          },
+          "currentTier11SummReceived": {
+            "ID": 277,
+            "max": 281474976710655,
+            "name": "currentTier11SummReceived",
+            "type": 37
+          },
+          "currentTier12SummDelivered": {
+            "ID": 278,
+            "max": 281474976710655,
+            "name": "currentTier12SummDelivered",
+            "type": 37
+          },
+          "currentTier12SummReceived": {
+            "ID": 279,
+            "max": 281474976710655,
+            "name": "currentTier12SummReceived",
+            "type": 37
+          },
+          "currentTier13SummDelivered": {
+            "ID": 280,
+            "max": 281474976710655,
+            "name": "currentTier13SummDelivered",
+            "type": 37
+          },
+          "currentTier13SummReceived": {
+            "ID": 281,
+            "max": 281474976710655,
+            "name": "currentTier13SummReceived",
+            "type": 37
+          },
+          "currentTier14SummDelivered": {
+            "ID": 282,
+            "max": 281474976710655,
+            "name": "currentTier14SummDelivered",
+            "type": 37
+          },
+          "currentTier14SummReceived": {
+            "ID": 283,
+            "max": 281474976710655,
+            "name": "currentTier14SummReceived",
+            "type": 37
+          },
+          "currentTier15SummDelivered": {
+            "ID": 284,
+            "max": 281474976710655,
+            "name": "currentTier15SummDelivered",
+            "type": 37
+          },
+          "currentTier15SummReceived": {
+            "ID": 285,
+            "max": 281474976710655,
+            "name": "currentTier15SummReceived",
+            "type": 37
+          },
+          "currentTier1SummDelivered": {
+            "ID": 256,
+            "max": 281474976710655,
+            "name": "currentTier1SummDelivered",
+            "type": 37
+          },
+          "currentTier1SummReceived": {
+            "ID": 257,
+            "max": 281474976710655,
+            "name": "currentTier1SummReceived",
+            "type": 37
+          },
+          "currentTier2SummDelivered": {
+            "ID": 258,
+            "max": 281474976710655,
+            "name": "currentTier2SummDelivered",
+            "type": 37
+          },
+          "currentTier2SummReceived": {
+            "ID": 259,
+            "max": 281474976710655,
+            "name": "currentTier2SummReceived",
+            "type": 37
+          },
+          "currentTier3SummDelivered": {
+            "ID": 260,
+            "max": 281474976710655,
+            "name": "currentTier3SummDelivered",
+            "type": 37
+          },
+          "currentTier3SummReceived": {
+            "ID": 261,
+            "max": 281474976710655,
+            "name": "currentTier3SummReceived",
+            "type": 37
+          },
+          "currentTier4SummDelivered": {
+            "ID": 262,
+            "max": 281474976710655,
+            "name": "currentTier4SummDelivered",
+            "type": 37
+          },
+          "currentTier4SummReceived": {
+            "ID": 263,
+            "max": 281474976710655,
+            "name": "currentTier4SummReceived",
+            "type": 37
+          },
+          "currentTier5SummDelivered": {
+            "ID": 264,
+            "max": 281474976710655,
+            "name": "currentTier5SummDelivered",
+            "type": 37
+          },
+          "currentTier5SummReceived": {
+            "ID": 265,
+            "max": 281474976710655,
+            "name": "currentTier5SummReceived",
+            "type": 37
+          },
+          "currentTier6SummDelivered": {
+            "ID": 266,
+            "max": 281474976710655,
+            "name": "currentTier6SummDelivered",
+            "type": 37
+          },
+          "currentTier6SummReceived": {
+            "ID": 267,
+            "max": 281474976710655,
+            "name": "currentTier6SummReceived",
+            "type": 37
+          },
+          "currentTier7SummDelivered": {
+            "ID": 268,
+            "max": 281474976710655,
+            "name": "currentTier7SummDelivered",
+            "type": 37
+          },
+          "currentTier7SummReceived": {
+            "ID": 269,
+            "max": 281474976710655,
+            "name": "currentTier7SummReceived",
+            "type": 37
+          },
+          "currentTier8SummDelivered": {
+            "ID": 270,
+            "max": 281474976710655,
+            "name": "currentTier8SummDelivered",
+            "type": 37
+          },
+          "currentTier8SummReceived": {
+            "ID": 271,
+            "max": 281474976710655,
+            "name": "currentTier8SummReceived",
+            "type": 37
+          },
+          "currentTier9SummDelivered": {
+            "ID": 272,
+            "max": 281474976710655,
+            "name": "currentTier9SummDelivered",
+            "type": 37
+          },
+          "currentTier9SummReceived": {
+            "ID": 273,
+            "max": 281474976710655,
+            "name": "currentTier9SummReceived",
+            "type": 37
+          },
+          "currentWeekConsumptionDelivered": {
+            "ID": 1072,
+            "max": 16777215,
+            "name": "currentWeekConsumptionDelivered",
+            "type": 34
+          },
+          "currentWeekConsumptionReceived": {
+            "ID": 1073,
+            "max": 16777215,
+            "name": "currentWeekConsumptionReceived",
+            "type": 34
+          },
+          "currentYearMaxDemand": {
+            "ID": 1040,
+            "max": 8388607,
+            "min": -8388607,
+            "name": "currentYearMaxDemand",
+            "type": 42
+          },
+          "customIdNumber": {
+            "ID": 785,
+            "maxLen": 25,
+            "minLen": 1,
+            "name": "customIdNumber",
+            "type": 65
+          },
+          "dailyConsumpTarget": {
+            "ID": 13,
+            "max": 16777215,
+            "name": "dailyConsumpTarget",
+            "type": 34
+          },
+          "dailyFreezeTime": {
+            "ID": 5,
+            "default": 0,
+            "max": 5947,
+            "name": "dailyFreezeTime",
+            "type": 33
+          },
+          "defaultUpdatePeriod": {
+            "ID": 10,
+            "default": 30,
+            "max": 255,
+            "name": "defaultUpdatePeriod",
+            "type": 32
+          },
+          "demandFormatting": {
+            "ID": 772,
+            "max": 255,
+            "name": "demandFormatting",
+            "type": 24
+          },
+          "demandIntegrationPeriod": {
+            "ID": 1538,
+            "max": 255,
+            "min": 1,
+            "name": "demandIntegrationPeriod",
+            "type": 32
+          },
+          "demandLimit": {
+            "ID": 1537,
+            "max": 16777215,
+            "name": "demandLimit",
+            "type": 34
+          },
+          "demandLimitArmDuration": {
+            "ID": 1540,
+            "default": 60,
+            "max": 65535,
+            "name": "demandLimitArmDuration",
+            "type": 33
+          },
+          "dftSumm": {
+            "ID": 4,
+            "max": 281474976710655,
+            "name": "dftSumm",
+            "type": 37
+          },
+          "divisor": {
+            "ID": 770,
+            "max": 16777215,
+            "name": "divisor",
+            "type": 34
+          },
+          "electricityAlarmMask": {
+            "ID": 2049,
+            "default": 4294967295,
+            "max": 4294967295,
+            "name": "electricityAlarmMask",
+            "type": 27
+          },
+          "energyCarrierDemandFormatting": {
+            "ID": 779,
+            "max": 255,
+            "name": "energyCarrierDemandFormatting",
+            "type": 24
+          },
+          "energyCarrierSummFormatting": {
+            "ID": 778,
+            "max": 255,
+            "name": "energyCarrierSummFormatting",
+            "type": 24
+          },
+          "energyCarrierUnitOfMeas": {
+            "ID": 777,
+            "max": 255,
+            "name": "energyCarrierUnitOfMeas",
+            "type": 48
+          },
+          "extendedGenericAlarmMask": {
+            "ID": 2054,
+            "default": 281474976710655,
+            "max": 281474976710655,
+            "name": "extendedGenericAlarmMask",
+            "type": 29
+          },
+          "extendedStatus": {
+            "ID": 516,
+            "name": "extendedStatus",
+            "type": 31
+          },
+          "fastPollUpdatePeriod": {
+            "ID": 11,
+            "default": 5,
+            "max": 255,
+            "name": "fastPollUpdatePeriod",
+            "type": 32
+          },
+          "flowRestriction": {
+            "ID": 19,
+            "max": 255,
+            "name": "flowRestriction",
+            "type": 32
+          },
+          "gasSpecificAlarmMask": {
+            "ID": 2053,
+            "default": 65535,
+            "max": 65535,
+            "name": "gasSpecificAlarmMask",
+            "type": 25
+          },
+          "genFlowPressureAlarmMask": {
+            "ID": 2050,
+            "default": 65535,
+            "max": 65535,
+            "name": "genFlowPressureAlarmMask",
+            "type": 25
+          },
+          "genericAlarmMask": {
+            "ID": 2048,
+            "default": 65535,
+            "max": 65535,
+            "name": "genericAlarmMask",
+            "type": 25
+          },
+          "heatCoolSpecificAlarmMASK": {
+            "ID": 2052,
+            "default": 65535,
+            "max": 65535,
+            "name": "heatCoolSpecificAlarmMASK",
+            "type": 25
+          },
+          "historicalConsumpFormatting": {
+            "ID": 773,
+            "max": 255,
+            "name": "historicalConsumpFormatting",
+            "type": 24
+          },
+          "historicalFreezeTime": {
+            "ID": 1116,
+            "default": 0,
+            "max": 5947,
+            "name": "historicalFreezeTime",
+            "type": 33
+          },
+          "hoursInFault": {
+            "ID": 515,
+            "max": 16777215,
+            "name": "hoursInFault",
+            "type": 34
+          },
+          "hoursInOperation": {
+            "ID": 514,
+            "max": 16777215,
+            "name": "hoursInOperation",
+            "type": 34
+          },
+          "inletTempreature": {
+            "ID": 23,
+            "max": 8388607,
+            "min": -8388607,
+            "name": "inletTempreature",
+            "type": 42
+          },
+          "instantaneousDemand": {
+            "ID": 1024,
+            "default": 0,
+            "max": 8388607,
+            "min": -8388607,
+            "name": "instantaneousDemand",
+            "type": 42
+          },
+          "lastBlockSwitchTime": {
+            "ID": 34,
+            "name": "lastBlockSwitchTime",
+            "type": 226
+          },
+          "loadLimitCounter": {
+            "ID": 1542,
+            "default": 1,
+            "max": 255,
+            "name": "loadLimitCounter",
+            "type": 32
+          },
+          "loadLimitSupplyState": {
+            "ID": 1541,
+            "default": 0,
+            "max": 255,
+            "name": "loadLimitSupplyState",
+            "type": 48
+          },
+          "manufactureAlarmMask": {
+            "ID": 2055,
+            "default": 65535,
+            "max": 65535,
+            "name": "manufactureAlarmMask",
+            "type": 25
+          },
+          "maxNumberOfPeriodsDelivered": {
+            "ID": 1280,
+            "default": 24,
+            "max": 255,
+            "name": "maxNumberOfPeriodsDelivered",
+            "type": 32
+          },
+          "meterSerialNumber": {
+            "ID": 776,
+            "maxLen": 25,
+            "minLen": 1,
+            "name": "meterSerialNumber",
+            "type": 65
+          },
+          "meteringDeviceType": {
+            "ID": 774,
+            "max": 255,
+            "name": "meteringDeviceType",
+            "type": 24
+          },
+          "moduleSerialNumber": {
+            "ID": 782,
+            "maxLen": 25,
+            "minLen": 1,
+            "name": "moduleSerialNumber",
+            "type": 65
+          },
+          "multiplier": {
+            "ID": 769,
+            "max": 16777215,
+            "name": "multiplier",
+            "type": 34
+          },
+          "numberOfDemandSubintervals": {
+            "ID": 1539,
+            "max": 255,
+            "min": 1,
+            "name": "numberOfDemandSubintervals",
+            "type": 32
+          },
+          "operatingTariffLevelDelivered": {
+            "ID": 783,
+            "maxLen": 25,
+            "minLen": 1,
+            "name": "operatingTariffLevelDelivered",
+            "type": 65
+          },
+          "operatingTariffLevelReceived": {
+            "ID": 784,
+            "maxLen": 25,
+            "minLen": 1,
+            "name": "operatingTariffLevelReceived",
+            "type": 65
+          },
+          "outletTempreature": {
+            "ID": 24,
+            "max": 8388607,
+            "min": -8388607,
+            "name": "outletTempreature",
+            "type": 42
+          },
+          "powerFactor": {
+            "ID": 6,
+            "default": 0,
+            "max": 100,
+            "min": -100,
+            "name": "powerFactor",
+            "type": 40
+          },
+          "presetReadingTime": {
+            "ID": 17,
+            "default": 0,
+            "max": 5947,
+            "name": "presetReadingTime",
+            "type": 33
+          },
+          "previousBlockPeriodConsumpReceived": {
+            "ID": 28,
+            "max": 281474976710655,
+            "name": "previousBlockPeriodConsumpReceived",
+            "type": 37
+          },
+          "previousDay2ConsumptionDelivered": {
+            "ID": 1056,
+            "max": 16777215,
+            "name": "previousDay2ConsumptionDelivered",
+            "type": 34
+          },
+          "previousDay2ConsumptionReceived": {
+            "ID": 1057,
+            "max": 16777215,
+            "name": "previousDay2ConsumptionReceived",
+            "type": 34
+          },
+          "previousDay3ConsumptionDelivered": {
+            "ID": 1058,
+            "max": 16777215,
+            "name": "previousDay3ConsumptionDelivered",
+            "type": 34
+          },
+          "previousDay3ConsumptionReceived": {
+            "ID": 1059,
+            "max": 16777215,
+            "name": "previousDay3ConsumptionReceived",
+            "type": 34
+          },
+          "previousDay4ConsumptionDelivered": {
+            "ID": 1060,
+            "max": 16777215,
+            "name": "previousDay4ConsumptionDelivered",
+            "type": 34
+          },
+          "previousDay4ConsumptionReceived": {
+            "ID": 1061,
+            "max": 16777215,
+            "name": "previousDay4ConsumptionReceived",
+            "type": 34
+          },
+          "previousDay5ConsumptionDelivered": {
+            "ID": 1062,
+            "max": 16777215,
+            "name": "previousDay5ConsumptionDelivered",
+            "type": 34
+          },
+          "previousDay5ConsumptionReceived": {
+            "ID": 1063,
+            "max": 16777215,
+            "name": "previousDay5ConsumptionReceived",
+            "type": 34
+          },
+          "previousDay6ConsumptionDelivered": {
+            "ID": 1064,
+            "max": 16777215,
+            "name": "previousDay6ConsumptionDelivered",
+            "type": 34
+          },
+          "previousDay6ConsumptionReceived": {
+            "ID": 1056,
+            "max": 16777215,
+            "name": "previousDay6ConsumptionReceived",
+            "type": 34
+          },
+          "previousDay7ConsumptionDelivered": {
+            "ID": 1066,
+            "max": 16777215,
+            "name": "previousDay7ConsumptionDelivered",
+            "type": 34
+          },
+          "previousDay7ConsumptionReceived": {
+            "ID": 1067,
+            "max": 16777215,
+            "name": "previousDay7ConsumptionReceived",
+            "type": 34
+          },
+          "previousDay8ConsumptionDelivered": {
+            "ID": 1068,
+            "max": 16777215,
+            "name": "previousDay8ConsumptionDelivered",
+            "type": 34
+          },
+          "previousDay8ConsumptionReceived": {
+            "ID": 1069,
+            "max": 16777215,
+            "name": "previousDay8ConsumptionReceived",
+            "type": 34
+          },
+          "previousDayConsumpDelivered": {
+            "ID": 1027,
+            "max": 16777215,
+            "name": "previousDayConsumpDelivered",
+            "type": 34
+          },
+          "previousDayConsumpReceived": {
+            "ID": 1028,
+            "max": 16777215,
+            "name": "previousDayConsumpReceived",
+            "type": 34
+          },
+          "previousDayMaxDemand": {
+            "ID": 1038,
+            "max": 8388607,
+            "min": -8388607,
+            "name": "previousDayMaxDemand",
+            "type": 42
+          },
+          "previousDayMaxEnergyCarrDemand": {
+            "ID": 1042,
+            "max": 8388607,
+            "min": -8388607,
+            "name": "previousDayMaxEnergyCarrDemand",
+            "type": 42
+          },
+          "previousDayMaxPressure": {
+            "ID": 1035,
+            "max": 281474976710655,
+            "name": "previousDayMaxPressure",
+            "type": 37
+          },
+          "previousDayMinPressure": {
+            "ID": 1036,
+            "max": 281474976710655,
+            "name": "previousDayMinPressure",
+            "type": 37
+          },
+          "previousMonth10ConsumptionDelivered": {
+            "ID": 1108,
+            "max": 4294967295,
+            "name": "previousMonth10ConsumptionDelivered",
+            "type": 35
+          },
+          "previousMonth10ConsumptionReceived": {
+            "ID": 1109,
+            "max": 4294967295,
+            "name": "previousMonth10ConsumptionReceived",
+            "type": 35
+          },
+          "previousMonth11ConsumptionDelivered": {
+            "ID": 1110,
+            "max": 4294967295,
+            "name": "previousMonth11ConsumptionDelivered",
+            "type": 35
+          },
+          "previousMonth11ConsumptionReceived": {
+            "ID": 1111,
+            "max": 4294967295,
+            "name": "previousMonth11ConsumptionReceived",
+            "type": 35
+          },
+          "previousMonth12ConsumptionDelivered": {
+            "ID": 1112,
+            "max": 4294967295,
+            "name": "previousMonth12ConsumptionDelivered",
+            "type": 35
+          },
+          "previousMonth12ConsumptionReceived": {
+            "ID": 1113,
+            "max": 4294967295,
+            "name": "previousMonth12ConsumptionReceived",
+            "type": 35
+          },
+          "previousMonth13ConsumptionDelivered": {
+            "ID": 1114,
+            "max": 4294967295,
+            "name": "previousMonth13ConsumptionDelivered",
+            "type": 35
+          },
+          "previousMonth13ConsumptionReceived": {
+            "ID": 1115,
+            "max": 4294967295,
+            "name": "previousMonth13ConsumptionReceived",
+            "type": 35
+          },
+          "previousMonth2ConsumptionDelivered": {
+            "ID": 1092,
+            "max": 4294967295,
+            "name": "previousMonth2ConsumptionDelivered",
+            "type": 35
+          },
+          "previousMonth2ConsumptionReceived": {
+            "ID": 1093,
+            "max": 4294967295,
+            "name": "previousMonth2ConsumptionReceived",
+            "type": 35
+          },
+          "previousMonth3ConsumptionDelivered": {
+            "ID": 1094,
+            "max": 4294967295,
+            "name": "previousMonth3ConsumptionDelivered",
+            "type": 35
+          },
+          "previousMonth3ConsumptionReceived": {
+            "ID": 1095,
+            "max": 4294967295,
+            "name": "previousMonth3ConsumptionReceived",
+            "type": 35
+          },
+          "previousMonth4ConsumptionDelivered": {
+            "ID": 1096,
+            "max": 4294967295,
+            "name": "previousMonth4ConsumptionDelivered",
+            "type": 35
+          },
+          "previousMonth4ConsumptionReceived": {
+            "ID": 1097,
+            "max": 4294967295,
+            "name": "previousMonth4ConsumptionReceived",
+            "type": 35
+          },
+          "previousMonth5ConsumptionDelivered": {
+            "ID": 1098,
+            "max": 4294967295,
+            "name": "previousMonth5ConsumptionDelivered",
+            "type": 35
+          },
+          "previousMonth5ConsumptionReceived": {
+            "ID": 1099,
+            "max": 4294967295,
+            "name": "previousMonth5ConsumptionReceived",
+            "type": 35
+          },
+          "previousMonth6ConsumptionDelivered": {
+            "ID": 1100,
+            "max": 4294967295,
+            "name": "previousMonth6ConsumptionDelivered",
+            "type": 35
+          },
+          "previousMonth6ConsumptionReceived": {
+            "ID": 1101,
+            "max": 4294967295,
+            "name": "previousMonth6ConsumptionReceived",
+            "type": 35
+          },
+          "previousMonth7ConsumptionDelivered": {
+            "ID": 1102,
+            "max": 4294967295,
+            "name": "previousMonth7ConsumptionDelivered",
+            "type": 35
+          },
+          "previousMonth7ConsumptionReceived": {
+            "ID": 1103,
+            "max": 4294967295,
+            "name": "previousMonth7ConsumptionReceived",
+            "type": 35
+          },
+          "previousMonth8ConsumptionDelivered": {
+            "ID": 1104,
+            "max": 4294967295,
+            "name": "previousMonth8ConsumptionDelivered",
+            "type": 35
+          },
+          "previousMonth8ConsumptionReceived": {
+            "ID": 1105,
+            "max": 4294967295,
+            "name": "previousMonth8ConsumptionReceived",
+            "type": 35
+          },
+          "previousMonth9ConsumptionDelivered": {
+            "ID": 1106,
+            "max": 4294967295,
+            "name": "previousMonth9ConsumptionDelivered",
+            "type": 35
+          },
+          "previousMonth9ConsumptionReceived": {
+            "ID": 1107,
+            "max": 4294967295,
+            "name": "previousMonth9ConsumptionReceived",
+            "type": 35
+          },
+          "previousMonthConsumptionDelivered": {
+            "ID": 1090,
+            "max": 4294967295,
+            "name": "previousMonthConsumptionDelivered",
+            "type": 35
+          },
+          "previousMonthConsumptionReceived": {
+            "ID": 1091,
+            "max": 4294967295,
+            "name": "previousMonthConsumptionReceived",
+            "type": 35
+          },
+          "previousWeek2ConsumptionDelivered": {
+            "ID": 1076,
+            "max": 16777215,
+            "name": "previousWeek2ConsumptionDelivered",
+            "type": 34
+          },
+          "previousWeek2ConsumptionReceived": {
+            "ID": 1077,
+            "max": 16777215,
+            "name": "previousWeek2ConsumptionReceived",
+            "type": 34
+          },
+          "previousWeek3ConsumptionDelivered": {
+            "ID": 1078,
+            "max": 16777215,
+            "name": "previousWeek3ConsumptionDelivered",
+            "type": 34
+          },
+          "previousWeek3ConsumptionReceived": {
+            "ID": 1079,
+            "max": 16777215,
+            "name": "previousWeek3ConsumptionReceived",
+            "type": 34
+          },
+          "previousWeek4ConsumptionDelivered": {
+            "ID": 1080,
+            "max": 16777215,
+            "name": "previousWeek4ConsumptionDelivered",
+            "type": 34
+          },
+          "previousWeek4ConsumptionReceived": {
+            "ID": 1081,
+            "max": 16777215,
+            "name": "previousWeek4ConsumptionReceived",
+            "type": 34
+          },
+          "previousWeek5ConsumptionDelivered": {
+            "ID": 1082,
+            "max": 16777215,
+            "name": "previousWeek5ConsumptionDelivered",
+            "type": 34
+          },
+          "previousWeek5ConsumptionReceived": {
+            "ID": 1083,
+            "max": 16777215,
+            "name": "previousWeek5ConsumptionReceived",
+            "type": 34
+          },
+          "previousWeekConsumptionDelivered": {
+            "ID": 1074,
+            "max": 16777215,
+            "name": "previousWeekConsumptionDelivered",
+            "type": 34
+          },
+          "previousWeekConsumptionReceived": {
+            "ID": 1075,
+            "max": 16777215,
+            "name": "previousWeekConsumptionReceived",
+            "type": 34
+          },
+          "profileIntervalPeriod": {
+            "ID": 15,
+            "max": 255,
+            "name": "profileIntervalPeriod",
+            "type": 48
+          },
+          "projectedBillDelivered": {
+            "ID": 2562,
+            "default": 0,
+            "max": 4294967295,
+            "name": "projectedBillDelivered",
+            "type": 35
+          },
+          "projectedBillReceived": {
+            "ID": 2578,
+            "default": 0,
+            "max": 4294967295,
+            "name": "projectedBillReceived",
+            "type": 35
+          },
+          "projectedBillTimeStampDelivered": {
+            "ID": 2563,
+            "default": 0,
+            "name": "projectedBillTimeStampDelivered",
+            "type": 226
+          },
+          "projectedBillTimeStampReceived": {
+            "ID": 2579,
+            "default": 0,
+            "name": "projectedBillTimeStampReceived",
+            "type": 226
+          },
+          "readingSnapshotTime": {
+            "ID": 7,
+            "name": "readingSnapshotTime",
+            "type": 226
+          },
+          "remainingBattLife": {
+            "ID": 513,
+            "max": 255,
+            "name": "remainingBattLife",
+            "type": 32
+          },
+          "remainingBattLifeInDays": {
+            "ID": 517,
+            "max": 65535,
+            "name": "remainingBattLifeInDays",
+            "type": 33
+          },
+          "siteId": {
+            "ID": 775,
+            "maxLen": 33,
+            "minLen": 1,
+            "name": "siteId",
+            "type": 65
+          },
+          "status": {
+            "ID": 512,
+            "default": 0,
+            "max": 255,
+            "name": "status",
+            "required": true,
+            "type": 24
+          },
+          "summaFormatting": {
+            "ID": 771,
+            "max": 255,
+            "name": "summaFormatting",
+            "required": true,
+            "type": 24
+          },
+          "supplyDepletionState": {
+            "ID": 1544,
+            "default": 0,
+            "max": 255,
+            "name": "supplyDepletionState",
+            "type": 48
+          },
+          "supplyStatus": {
+            "ID": 20,
+            "max": 255,
+            "name": "supplyStatus",
+            "type": 48
+          },
+          "supplyTamperState": {
+            "ID": 1543,
+            "default": 0,
+            "max": 255,
+            "name": "supplyTamperState",
+            "type": 48
+          },
+          "supplyUncontrolledFlowState": {
+            "ID": 1545,
+            "default": 0,
+            "max": 255,
+            "name": "supplyUncontrolledFlowState",
+            "type": 48
+          },
+          "temperatureFormatting": {
+            "ID": 781,
+            "max": 255,
+            "name": "temperatureFormatting",
+            "type": 24
+          },
+          "temperatureUnitOfMeas": {
+            "ID": 780,
+            "max": 255,
+            "name": "temperatureUnitOfMeas",
+            "type": 48
+          },
+          "unitOfMeasure": {
+            "ID": 768,
+            "default": 0,
+            "max": 255,
+            "name": "unitOfMeasure",
+            "required": true,
+            "type": 48
+          },
+          "volumePerReport": {
+            "ID": 18,
+            "max": 65535,
+            "name": "volumePerReport",
+            "type": 33
+          },
+          "waterSpecificAlarmMask": {
+            "ID": 2051,
+            "default": 65535,
+            "max": 65535,
+            "name": "waterSpecificAlarmMask",
+            "type": 25
+          }
+        },
+        "commands": {
+          "changeSupply": {
+            "ID": 11,
+            "name": "changeSupply",
+            "parameters": [
+              {
+                "name": "providerId",
+                "type": 35
+              },
+              {
+                "name": "issuerEventId",
+                "type": 35
+              },
+              {
+                "name": "requestDateTime",
+                "type": 226
+              },
+              {
+                "name": "implDateTime",
+                "type": 226
+              },
+              {
+                "name": "proposedSupplyStatusAfterImpl",
+                "type": 48
+              },
+              {
+                "name": "SupplyControlBits",
+                "type": 24
+              }
+            ]
+          },
+          "getProfile": {
+            "ID": 0,
+            "name": "getProfile",
+            "parameters": [
+              {
+                "name": "intervalChannel",
+                "type": 48
+              },
+              {
+                "name": "endTime",
+                "type": 226
+              },
+              {
+                "name": "numberOfPeriods",
+                "type": 32
+              }
+            ],
+            "response": 0
+          },
+          "getSampledData": {
+            "ID": 8,
+            "name": "getSampledData",
+            "parameters": [
+              {
+                "name": "sampleId",
+                "type": 33
+              },
+              {
+                "name": "earliestSampleTime",
+                "type": 226
+              },
+              {
+                "name": "type",
+                "type": 48
+              },
+              {
+                "name": "numberOfSamples",
+                "type": 33
+              }
+            ],
+            "response": 7
+          },
+          "getSnapshot": {
+            "ID": 6,
+            "name": "getSnapshot",
+            "parameters": [
+              {
+                "name": "earliestStartTime",
+                "type": 226
+              },
+              {
+                "name": "latestEndTime",
+                "type": 226
+              },
+              {
+                "name": "offset",
+                "type": 32
+              },
+              {
+                "name": "cause",
+                "type": 27
+              }
+            ]
+          },
+          "localChangeSupply": {
+            "ID": 12,
+            "name": "localChangeSupply",
+            "parameters": [
+              {
+                "name": "proposedSupplyStatus",
+                "type": 48
+              }
+            ]
+          },
+          "mirrorRemoved": {
+            "ID": 2,
+            "name": "mirrorRemoved",
+            "parameters": [
+              {
+                "name": "removedEndpointId",
+                "type": 33
+              }
+            ],
+            "response": 2
+          },
+          "mirrorReportAttributeRsp": {
+            "ID": 9,
+            "name": "mirrorReportAttributeRsp",
+            "parameters": [
+              {
+                "name": "notificationScheme",
+                "type": 32
+              },
+              {
+                "name": "notificationFlags",
+                "type": 27
+              }
+            ]
+          },
+          "requestFastPollMode": {
+            "ID": 3,
+            "name": "requestFastPollMode",
+            "parameters": [
+              {
+                "name": "fastPollUpdatePeriod",
+                "type": 32
+              },
+              {
+                "name": "duration",
+                "type": 32
+              }
+            ],
+            "response": 3
+          },
+          "requestMirrorRsp": {
+            "ID": 1,
+            "name": "requestMirrorRsp",
+            "parameters": [
+              {
+                "name": "endpointId",
+                "type": 33
+              }
+            ],
+            "response": 1
+          },
+          "resetEnergyMeters": {
+            "ID": 128,
+            "name": "resetEnergyMeters",
+            "parameters": []
+          },
+          "resetLoadLimitCounter": {
+            "ID": 10,
+            "name": "resetLoadLimitCounter",
+            "parameters": [
+              {
+                "name": "providerId",
+                "type": 35
+              },
+              {
+                "name": "issuerEventId",
+                "type": 35
+              }
+            ]
+          },
+          "schneduleSnapshot": {
+            "ID": 4,
+            "name": "schneduleSnapshot",
+            "parameters": [
+              {
+                "name": "issuerEventId",
+                "type": 35
+              },
+              {
+                "name": "commandIndex",
+                "type": 32
+              },
+              {
+                "name": "totalNumberOfCommands",
+                "type": 32
+              }
+            ],
+            "response": 4
+          },
+          "setSupplyStatus": {
+            "ID": 13,
+            "name": "setSupplyStatus",
+            "parameters": [
+              {
+                "name": "issuerEventId",
+                "type": 35
+              },
+              {
+                "name": "tamperState",
+                "type": 48
+              },
+              {
+                "name": "depletionState",
+                "type": 48
+              },
+              {
+                "name": "uncontrolledFlowState",
+                "type": 48
+              },
+              {
+                "name": "loadLimitSupplyState",
+                "type": 48
+              }
+            ]
+          },
+          "setUncontrolledFlowThreshold": {
+            "ID": 14,
+            "name": "setUncontrolledFlowThreshold",
+            "parameters": [
+              {
+                "name": "providerId",
+                "type": 35
+              },
+              {
+                "name": "issuerEventId",
+                "type": 35
+              },
+              {
+                "name": "uncontrolledFlowThreshold",
+                "type": 33
+              },
+              {
+                "name": "unitOfMeasure",
+                "type": 48
+              },
+              {
+                "name": "multiplier",
+                "type": 33
+              },
+              {
+                "name": "divisor",
+                "type": 33
+              },
+              {
+                "name": "stabilisationPeriod",
+                "type": 32
+              },
+              {
+                "name": "measurementPeriod",
+                "type": 33
+              }
+            ]
+          },
+          "startSampling": {
+            "ID": 7,
+            "name": "startSampling",
+            "parameters": [
+              {
+                "name": "issuerEventId",
+                "type": 35
+              },
+              {
+                "name": "startTime",
+                "type": 226
+              },
+              {
+                "name": "type",
+                "type": 48
+              },
+              {
+                "name": "requestInterval",
+                "type": 33
+              },
+              {
+                "name": "maxNumberOfSamples",
+                "type": 33
+              }
+            ],
+            "response": 13
+          },
+          "takeSnapshot": {
+            "ID": 5,
+            "name": "takeSnapshot",
+            "parameters": [
+              {
+                "name": "cause",
+                "type": 27
+              }
+            ],
+            "response": 5
+          }
+        },
+        "commandsResponse": {
+          "configureMirror": {
+            "ID": 8,
+            "name": "configureMirror",
+            "parameters": [
+              {
+                "name": "issuerEventId",
+                "type": 35
+              },
+              {
+                "name": "reportingInterval",
+                "type": 34
+              },
+              {
+                "name": "mirrorNotificationReporting",
+                "type": 16
+              },
+              {
+                "name": "notificationScheme",
+                "type": 32
+              }
+            ]
+          },
+          "configureNotificationFlag": {
+            "ID": 10,
+            "name": "configureNotificationFlag",
+            "parameters": [
+              {
+                "name": "issuerEventId",
+                "type": 35
+              },
+              {
+                "name": "notificationScheme",
+                "type": 32
+              },
+              {
+                "name": "notificationFlagAttributeId",
+                "type": 33
+              },
+              {
+                "name": "clusterId",
+                "type": 232
+              },
+              {
+                "name": "manufacturerCode",
+                "type": 33
+              },
+              {
+                "name": "numberOfCommands",
+                "type": 32
+              },
+              {
+                "name": "commandIds",
+                "type": 1001
+              }
+            ]
+          },
+          "configureNotificationScheme": {
+            "ID": 9,
+            "name": "configureNotificationScheme",
+            "parameters": [
+              {
+                "name": "issuerEventId",
+                "type": 35
+              },
+              {
+                "name": "notificationScheme",
+                "type": 32
+              },
+              {
+                "name": "notificationFlagOrder",
+                "type": 27
+              }
+            ]
+          },
+          "getNotifiedMessage": {
+            "ID": 11,
+            "name": "getNotifiedMessage",
+            "parameters": [
+              {
+                "name": "notificationScheme",
+                "type": 32
+              },
+              {
+                "name": "notificationFlagAttributeId",
+                "type": 33
+              },
+              {
+                "name": "notificationFlags",
+                "type": 27
+              }
+            ]
+          },
+          "getProfileRsp": {
+            "ID": 0,
+            "name": "getProfileRsp",
+            "parameters": [
+              {
+                "name": "endTime",
+                "type": 226
+              },
+              {
+                "name": "status",
+                "type": 48
+              },
+              {
+                "name": "profileIntervalPeriod",
+                "type": 48
+              },
+              {
+                "name": "numberOfPeriodsDelivered",
+                "type": 32
+              },
+              {
+                "name": "intervals",
+                "type": 1003
+              }
+            ]
+          },
+          "getSampledDataRsp": {
+            "ID": 7,
+            "name": "getSampledDataRsp",
+            "parameters": [
+              {
+                "name": "id",
+                "type": 33
+              },
+              {
+                "name": "startTime",
+                "type": 226
+              },
+              {
+                "name": "type",
+                "type": 48
+              },
+              {
+                "name": "requestInterval",
+                "type": 33
+              },
+              {
+                "name": "numberOfSamples",
+                "type": 33
+              },
+              {
+                "name": "samples",
+                "type": 1003
+              }
+            ]
+          },
+          "publishSnapshot": {
+            "ID": 6,
+            "name": "publishSnapshot",
+            "parameters": [
+              {
+                "name": "id",
+                "type": 35
+              },
+              {
+                "name": "time",
+                "type": 226
+              },
+              {
+                "name": "totalSnapshotsFound",
+                "type": 32
+              },
+              {
+                "name": "commandIndex",
+                "type": 32
+              },
+              {
+                "name": "totalNumberOfCommands",
+                "type": 32
+              },
+              {
+                "name": "cause",
+                "type": 27
+              },
+              {
+                "name": "payloadType",
+                "type": 48
+              }
+            ]
+          },
+          "removeMirror": {
+            "ID": 2,
+            "name": "removeMirror",
+            "parameters": []
+          },
+          "requestFastPollModeRsp": {
+            "ID": 3,
+            "name": "requestFastPollModeRsp",
+            "parameters": [
+              {
+                "name": "appliedUpdatePeriod",
+                "type": 32
+              },
+              {
+                "name": "fastPollModeEndTime",
+                "type": 226
+              }
+            ]
+          },
+          "requestMirror": {
+            "ID": 1,
+            "name": "requestMirror",
+            "parameters": []
+          },
+          "scheduleSnapshotRsp": {
+            "ID": 4,
+            "name": "scheduleSnapshotRsp",
+            "parameters": [
+              {
+                "name": "issuerEventId",
+                "type": 35
+              }
+            ]
+          },
+          "startSamplingRsp": {
+            "ID": 13,
+            "name": "startSamplingRsp",
+            "parameters": [
+              {
+                "name": "sampleId",
+                "type": 33
+              }
+            ]
+          },
+          "supplyStatusRsp": {
+            "ID": 12,
+            "name": "supplyStatusRsp",
+            "parameters": [
+              {
+                "name": "providerId",
+                "type": 35
+              },
+              {
+                "name": "issuerEventId",
+                "type": 35
+              },
+              {
+                "name": "implDateTime",
+                "type": 226
+              },
+              {
+                "name": "supplyStatusAfterImpl",
+                "type": 48
+              }
+            ]
+          },
+          "takeSnapshotRsp": {
+            "ID": 5,
+            "name": "takeSnapshotRsp",
+            "parameters": [
+              {
+                "name": "id",
+                "type": 35
+              },
+              {
+                "name": "confirmation",
+                "type": 32
+              }
+            ]
+          }
+        },
+        "name": "seMetering"
       }
     }
   }

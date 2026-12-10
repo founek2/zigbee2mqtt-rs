@@ -99,6 +99,8 @@ pub fn manu_specific_cluster() -> Extend {
                 a(0x0402, "curtainCalibrated", dt::BOOL).writable(None),
             ],
             manufacturer_code: Some(MANUFACTURER_CODE),
+            commands: vec![],
+            commands_response: vec![],
         }],
         ..Default::default()
     }

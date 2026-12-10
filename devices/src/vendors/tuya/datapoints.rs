@@ -352,6 +352,7 @@ mod tests {
         let dps = d["dpValues"].as_array().unwrap();
         assert_eq!(data_value(&dps[0]), json!(600));
         assert_eq!(data_value(&dps[1]), json!("12:00:00"));
+        use crate::CommandKey;
         let Action::Zcl(ZclAction::Command(ZclCommand {
             command,
             payload,
@@ -361,7 +362,10 @@ mod tests {
         else {
             panic!()
         };
-        assert_eq!((command, disable_response), (0, true));
-        assert_eq!(payload[2..], [104, 2, 0, 4, 0, 0, 0x02, 0x58]);
+        assert_eq!((command, disable_response), (CommandKey::Id(0), true));
+        assert_eq!(
+            payload.as_bytes().unwrap()[2..],
+            [104, 2, 0, 4, 0, 0, 0x02, 0x58]
+        );
     }
 }

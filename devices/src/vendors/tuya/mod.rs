@@ -18,7 +18,7 @@ use crate::{
 use protocol::types::Ieee;
 use protocol::zcl::specific::ClusterCommand;
 use protocol::zcl::specific::manu_specific_tuya::{self, McuGatewayConnectionStatus, McuSyncTime};
-use protocol::zcl::{UTC_EPOCH, dt};
+use protocol::zcl::{UTC_EPOCH, buffalo, dt};
 
 mod breakers;
 mod cover;
@@ -196,6 +196,17 @@ fn manu_specific_tuya_3() -> CustomCluster {
         ],
         None,
     )
+    .with_commands(
+        json!({
+            "setOptions1": {"name": "setOptions1", "ID": 0xe5,
+                            "parameters": [{"name": "data", "type": buffalo::BUFFER}]},
+            "setOptions2": {"name": "setOptions2", "ID": 0xe6,
+                            "parameters": [{"name": "data", "type": buffalo::BUFFER}]},
+            "setOptions3": {"name": "setOptions3", "ID": 0xe7,
+                            "parameters": [{"name": "data", "type": buffalo::BUFFER}]},
+        }),
+        json!({}),
+    )
 }
 
 /// `addTuyaCommonPrivateCluster` (`tuya::common_private_cluster()`)
@@ -210,6 +221,17 @@ pub fn common_private_cluster() -> Extend {
                 (0xd003, "inching", dt::CHAR_STR),
             ],
             None,
+        )
+        .with_commands(
+            json!({
+                "setRandomTiming": {"name": "setRandomTiming", "ID": 0xf7,
+                                    "parameters": [{"name": "payload", "type": buffalo::BUFFER}]},
+                "setCycleTiming": {"name": "setCycleTiming", "ID": 0xf8,
+                                   "parameters": [{"name": "payload", "type": buffalo::BUFFER}]},
+                "setInchingSwitch": {"name": "setInchingSwitch", "ID": 0xfb,
+                                     "parameters": [{"name": "payload", "type": buffalo::BUFFER}]},
+            }),
+            json!({}),
         )],
         ..Default::default()
     }
@@ -227,6 +249,18 @@ fn gen_on_off_cluster() -> CustomCluster {
             (0x8004, "tuyaOperationMode", dt::ENUM8),
         ],
         None,
+    )
+    .with_commands(
+        json!({
+            "tuyaCountdown": {"name": "tuyaCountdown", "ID": 0xf0,
+                              "parameters": [{"name": "data", "type": buffalo::BUFFER}]},
+            "tuyaAction2": {"name": "tuyaAction2", "ID": 0xfc,
+                            "parameters": [{"name": "value", "type": dt::UINT8, "max": 0xff}]},
+            "tuyaAction": {"name": "tuyaAction", "ID": 0xfd, "parameters": [
+                {"name": "value", "type": dt::UINT8, "max": 0xff},
+                {"name": "data", "type": buffalo::BUFFER}]},
+        }),
+        json!({}),
     )
 }
 

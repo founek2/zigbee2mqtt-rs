@@ -15,7 +15,7 @@ use devices::{Action, Definition, DeviceEvent, Payload, PayloadExt, ZclMessage};
 use model::database::{Change, DeviceRecord, InterviewState};
 use model::util::now_ms;
 use protocol::types::{DeviceType, EntityId, Ieee};
-use protocol::zcl::{self, Frame, cmd, status};
+use protocol::zcl::{self, Clusters, Frame, cmd, status};
 use protocol::{ota, zdo};
 
 pub(super) const IAS_ZONE: u16 = 0x0500;
@@ -133,7 +133,7 @@ impl Zigbee {
             return;
         }
         let (msg_type, msg_data): (MessageType, Payload) = if h.cluster_specific {
-            match parse_cluster_command(cluster, &h, &frame.payload) {
+            match parse_cluster_command(&clusters, cluster, &h, &frame.payload) {
                 Some((name, data)) => (MessageType::Command(name), data),
                 // zigbee-herdsman cannot parse the frame: a `raw` message, converters read the
                 // frame itself (`ZclMessage::frame`)
@@ -181,7 +181,13 @@ impl Zigbee {
         let check_in = is_check_in(&h, cluster).then(|| h.clone());
         let skip_default_response = def.as_deref().is_some_and(|d| d.skip_default_response);
         if !skip_default_response
-            && wants_default_response(&h, cluster, broadcast, msg_type == MessageType::Raw)
+            && wants_default_response(
+                &clusters,
+                &h,
+                cluster,
+                broadcast,
+                msg_type == MessageType::Raw,
+            )
         {
             let this = self.clone();
             let (command, seq) = (h.command, h.seq);
@@ -445,16 +451,24 @@ fn is_check_in(h: &zcl::Header, cluster: u16) -> bool {
 /// Whether zigbee-herdsman answers a frame with a default response (`Device.onZclData`): not a
 /// broadcast (`wasBroadcast`), not with `disableDefaultResponse`, and not a command that has its
 /// own response (OTA requests, the IAS enroll request, which the enroll response acknowledges,
-/// and the poll control check-in).
-fn wants_default_response(h: &zcl::Header, cluster: u16, broadcast: bool, raw: bool) -> bool {
+/// and the poll control check-in). `clusters`: the device's (a command of a custom cluster may
+/// have a response).
+fn wants_default_response(
+    clusters: &Clusters<'_>,
+    h: &zcl::Header,
+    cluster: u16,
+    broadcast: bool,
+    raw: bool,
+) -> bool {
     if broadcast || h.disable_default_response || raw {
         return false;
     }
     // herdsman `command.response` (OTA requests, IAS ACE `arm` / `getPanelStatus`, ..)
-    let has_response =
-        (h.cluster_specific && !h.server_to_client && zcl::has_response(cluster, h.command))
-            || is_ias_enroll_request(h, cluster)
-            || is_check_in(h, cluster);
+    let has_response = (h.cluster_specific
+        && !h.server_to_client
+        && clusters.has_response(cluster, h.manufacturer_code, h.command))
+        || is_ias_enroll_request(h, cluster)
+        || is_check_in(h, cluster);
     (h.cluster_specific || h.command == cmd::REPORT) && !has_response
 }
 

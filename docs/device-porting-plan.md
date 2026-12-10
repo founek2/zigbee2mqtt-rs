@@ -77,7 +77,7 @@ it agreed before writing them.
 | **B5** | Mutated modern extends | 5 | S–M | | done |
 | **B6** | Polling (`m.poll`) | 7 | M | | done |
 | **B7** | Exposes computed from options and device | 29 | M, design first | | done (25 in the final list) |
-| **B8** | Custom cluster commands | 0 (unblocks 62) | L, design first | | todo |
+| **B8** | Custom cluster commands | 0 (unblocks 62) | L, design first | | done |
 | **B9** | `onEvent` handlers | 4 | S | | partly: 3 done, PSBZS A1 moved to C4 |
 | **C1** | Tuya datapoint extends and converters | 41 | M | A1 | todo |
 | **C2a** | Legacy Tuya thermostats | 14 | L | | todo |
@@ -227,6 +227,17 @@ Each definition's function is then translated by hand. Tuya has 12 of them.
 * **Who needs it:** Bosch (11), Terncy (9), IKEA (6), Heiman (4), Yokis (4), the Zosung IR
   blasters (4), and about 25 more. None of them is ported by this batch alone, so it has no count
   of its own.
+* **Done:** `CustomCluster` carries `commands` / `commands_response` (herdsman's `Command`
+  shape; Rhai `custom_cluster(.., #{ commands, commands_response })`, native `.with_commands`).
+  A cluster named like a standard one merges with it, any other replaces the cluster with its
+  ID, and the custom cluster for an ID is picked by herdsman's manufacturer preference.
+  `ZclCommand` keeps the command as a name or ID and its payload as parameters or bytes; the
+  core looks it up and encodes it when it is sent (`resolve_command`), so a group gets the
+  definition of the member that built the action. A command with a response is sent with
+  disable-default-response and waits for the response; incoming ones get no default response.
+  Incoming custom commands decode with the device's clusters, which replaces the hand-written
+  Tuya `tuyaAction` decoding. `bridge/definitions` publishes the commands (fixtures: TS011F-SlD
+  and HS-SWL100ZB-VNM). `emit.py` emits the commands: 55 scripts regenerated, all identical.
 
 **B9. `onEvent` handlers** (4, S; 18 more in other batches). The generic pieces exist:
 `on_device_announce`, `responders`, timers. This batch ports the four definitions that need

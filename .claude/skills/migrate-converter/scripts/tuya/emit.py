@@ -1003,19 +1003,24 @@ def generic_extend(name, args):
     return f"{fn}(#{{ {', '.join(parts)} }})" if parts else f"{fn}()"
 
 
+def custom_commands(commands):
+    """herdsman's `commands` / `commandsResponse` of a custom cluster as `custom_cluster`'s
+    option: `#{ name: #{ id, parameters: [..], response } }`, the parameters with herdsman's
+    keys."""
+    out = []
+    for name, c in commands.items():
+        if not isinstance(c, dict) or "ID" not in c:
+            raise Unsupported("custom cluster command")
+        parts = [f"id: {c['ID']}", f"parameters: {rhai_map(c.get('parameters') or [])}"]
+        parts += [f"{k}: {json.dumps(c[k])}" for k in ("response", "required") if k in c]
+        out.append(f"{q(name)}: #{{ {', '.join(parts)} }}")
+    return "#{ " + ", ".join(out) + " }"
+
+
 def custom_cluster(args):
-    """m.deviceAddCustomCluster(name, {ID, attributes, manufacturerCode}). Commands aren't
-    supported: they are left out when nothing else in the definition names them (then only the
-    Dev console could send them)."""
+    """m.deviceAddCustomCluster(name, {ID, attributes, manufacturerCode, commands,
+    commandsResponse})."""
     name, c = args[0], args[1]
-    commands = [*(c.get("commands") or {}), *(c.get("commandsResponse") or {})]
-    if commands:
-        rest = json.dumps({k: v for k, v in CURRENT.items() if k != "extend"}) + json.dumps(
-            [e for e in CURRENT.get("extend", []) if e.get("name") != "m.deviceAddCustomCluster"])
-        if any(re.search(rf"\b{re.escape(cmd)}\b", rest) for cmd in commands):
-            raise Unsupported("custom cluster commands")
-        NOTES.append(f"The commands of the custom cluster {name} ({', '.join(commands)}) are left out: "
-                     "nothing in the definition uses them.")
     attrs = []
     for key, a in c.get("attributes", {}).items():
         if not isinstance(a, dict) or "ID" not in a or "type" not in a:
@@ -1024,8 +1029,14 @@ def custom_cluster(args):
         extra = f", manufacturer_code: {code}" if code is not None else ""
         attrs.append(f"{q(key)}: #{{ id: {a['ID']}, type: {a['type']}{extra} }}")
     # the cluster's own code: the default of reads, writes and commands without one
+    options = []
     code = c.get("manufacturerCode")
-    options = f", #{{ manufacturer_code: {code} }}" if code is not None else ""
+    if code is not None:
+        options.append(f"manufacturer_code: {code}")
+    for key, rhai_key in (("commands", "commands"), ("commandsResponse", "commands_response")):
+        if c.get(key):
+            options.append(f"{rhai_key}: {custom_commands(c[key])}")
+    options = f", #{{ {', '.join(options)} }}" if options else ""
     return f"custom_cluster({q(name)}, {c['ID']}, #{{ {', '.join(attrs)} }}{options})"
 
 

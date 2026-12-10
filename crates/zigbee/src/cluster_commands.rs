@@ -4,14 +4,16 @@
 use serde_json::json;
 
 use devices::{Payload, PayloadExt};
-use protocol::zcl;
+use protocol::zcl::{self, Clusters};
 
 const TUYA: u16 = 0xef00;
 
-/// The cluster specific commands devices send: herdsman's table ([`zcl::decode_command`]), and
-/// the Tuya commands herdsman decodes with encodings of its own. `None`: zigbee-herdsman can't
-/// parse the frame, which reaches the converters as a `raw` message.
+/// The cluster specific commands devices send: herdsman's table and the device's custom clusters
+/// ([`Clusters::decode_command`]), and the Tuya commands herdsman decodes with encodings of its
+/// own. `None`: zigbee-herdsman can't parse the frame, which reaches the converters as a `raw`
+/// message.
 pub(super) fn parse_cluster_command(
+    clusters: &Clusters<'_>,
     cluster: u16,
     h: &zcl::Header,
     payload: &[u8],
@@ -37,15 +39,14 @@ pub(super) fn parse_cluster_command(
         }
         (TUYA, true, 0x24) => "mcuSyncTime",
         (TUYA, true, 0x25) => "mcuGatewayConnectionStatus",
-        // Tuya genOnOff extension (`tuya.clusters.addTuyaGenOnOffCluster`): button events
-        (0x0006, false, 0xfd) => {
-            data.set("value", json!(payload.first().copied().unwrap_or_default()));
-            data.set("data", json!(payload.get(1..).unwrap_or_default()));
-            "tuyaAction"
-        }
         _ => {
-            let (name, data) =
-                zcl::decode_command(cluster, h.server_to_client, h.command, payload)?;
+            let (name, data) = clusters.decode_command(
+                cluster,
+                h.manufacturer_code,
+                h.server_to_client,
+                h.command,
+                payload,
+            )?;
             return Some((name.to_string(), data));
         }
     };
@@ -75,7 +76,9 @@ mod tests {
     #[test]
     fn tuya_alt_reports_are_datapoint_reports() {
         let frame = zcl::Frame::parse(&hex::decode("09a60500076902000400000001").unwrap()).unwrap();
-        let (name, data) = parse_cluster_command(TUYA, &frame.header, &frame.payload).unwrap();
+        let (name, data) =
+            parse_cluster_command(&Clusters::default(), TUYA, &frame.header, &frame.payload)
+                .unwrap();
         assert_eq!(
             (name.as_str(), Json::Object(data)),
             (
@@ -85,20 +88,31 @@ mod tests {
         );
         let mut h = frame.header;
         h.command = 0x0a;
-        let (name, _) = parse_cluster_command(TUYA, &h, &frame.payload).unwrap();
+        let (name, _) =
+            parse_cluster_command(&Clusters::default(), TUYA, &h, &frame.payload).unwrap();
         assert_eq!(name, "dataReportAlt");
     }
 
     #[test]
     fn scene_and_level_commands_use_herdsman_names() {
-        let (name, data) =
-            parse_cluster_command(0x0005, &header(0x05), &[0x01, 0x00, 0x0b]).unwrap();
+        let (name, data) = parse_cluster_command(
+            &Clusters::default(),
+            0x0005,
+            &header(0x05),
+            &[0x01, 0x00, 0x0b],
+        )
+        .unwrap();
         assert_eq!(
             (name.as_str(), Json::Object(data)),
             ("recall", json!({"groupid": 1, "sceneid": 11}))
         );
-        let (name, data) =
-            parse_cluster_command(0x0008, &header(0x06), &[0x01, 0x1e, 0x05, 0x00]).unwrap();
+        let (name, data) = parse_cluster_command(
+            &Clusters::default(),
+            0x0008,
+            &header(0x06),
+            &[0x01, 0x1e, 0x05, 0x00],
+        )
+        .unwrap();
         assert_eq!(
             (name.as_str(), Json::Object(data)),
             (
@@ -106,8 +120,13 @@ mod tests {
                 json!({"stepmode": 1, "stepsize": 30, "transtime": 5})
             )
         );
-        let (name, data) =
-            parse_cluster_command(0x0008, &header(0x01), &[0x00, 0x32, 0x00, 0x00]).unwrap();
+        let (name, data) = parse_cluster_command(
+            &Clusters::default(),
+            0x0008,
+            &header(0x01),
+            &[0x00, 0x32, 0x00, 0x00],
+        )
+        .unwrap();
         assert_eq!(
             (name.as_str(), Json::Object(data)),
             (
@@ -116,20 +135,28 @@ mod tests {
             )
         );
         assert_eq!(
-            parse_cluster_command(0x0008, &header(0x03), &[]).unwrap().0,
+            parse_cluster_command(&Clusters::default(), 0x0008, &header(0x03), &[])
+                .unwrap()
+                .0,
             "stop"
         );
     }
 
     #[test]
     fn color_and_on_off_effect_commands_use_herdsman_names() {
-        let (name, data) =
-            parse_cluster_command(0x0300, &header(0x0a), &[0x2c, 0x01, 0x05, 0x00]).unwrap();
+        let (name, data) = parse_cluster_command(
+            &Clusters::default(),
+            0x0300,
+            &header(0x0a),
+            &[0x2c, 0x01, 0x05, 0x00],
+        )
+        .unwrap();
         assert_eq!(
             (name.as_str(), Json::Object(data)),
             ("moveToColorTemp", json!({"colortemp": 300, "transtime": 5}))
         );
         let (name, data) = parse_cluster_command(
+            &Clusters::default(),
             0x0300,
             &header(0x4b),
             &[0x01, 0x32, 0x00, 0x99, 0x00, 0x72, 0x01, 0x00, 0x00],
@@ -143,18 +170,21 @@ mod tests {
                        "optionsMask": 0, "optionsOverride": 0})
             )
         );
-        let (name, data) = parse_cluster_command(0x0006, &header(0x40), &[0x00, 0x00]).unwrap();
+        let (name, data) =
+            parse_cluster_command(&Clusters::default(), 0x0006, &header(0x40), &[0x00, 0x00])
+                .unwrap();
         assert_eq!(
             (name.as_str(), Json::Object(data)),
             ("offWithEffect", json!({"effectid": 0, "effectvariant": 0}))
         );
-        assert!(parse_cluster_command(0x0300, &header(0x30), &[]).is_none());
+        assert!(parse_cluster_command(&Clusters::default(), 0x0300, &header(0x30), &[]).is_none());
     }
 
     #[test]
     fn keypad_and_lock_commands_come_from_herdsmans_table() {
         // ssIasAce arm from a keypad (client to server)
         let (name, data) = parse_cluster_command(
+            &Clusters::default(),
             0x0501,
             &header(0x00),
             &[0x00, 0x04, b'1', b'2', b'3', b'4', 0x00],
@@ -167,14 +197,15 @@ mod tests {
         // closuresDoorLock setPinCodeRsp (server to client)
         let mut h = header(0x05);
         h.server_to_client = true;
-        let (name, data) = parse_cluster_command(0x0101, &h, &[0x00]).unwrap();
+        let (name, data) =
+            parse_cluster_command(&Clusters::default(), 0x0101, &h, &[0x00]).unwrap();
         assert_eq!(
             (name.as_str(), Json::Object(data)),
             ("setPinCodeRsp", json!({"status": 0}))
         );
         // a truncated operation event notification is `raw`, as zigbee-herdsman can't parse it
         h.command = 0x20;
-        assert!(parse_cluster_command(0x0101, &h, &[0x00, 0x02]).is_none());
+        assert!(parse_cluster_command(&Clusters::default(), 0x0101, &h, &[0x00, 0x02]).is_none());
     }
 
     #[test]
@@ -183,7 +214,8 @@ mod tests {
         h.server_to_client = true;
         // two alerts: 0x001181 (water leak present) and 0x000082 (battery, not present)
         let payload = [0x02, 0x81, 0x11, 0x00, 0x82, 0x00, 0x00];
-        let (name, data) = parse_cluster_command(0x0b02, &h, &payload).unwrap();
+        let (name, data) =
+            parse_cluster_command(&Clusters::default(), 0x0b02, &h, &payload).unwrap();
         assert_eq!(
             (name.as_str(), Json::Object(data)),
             (
@@ -193,7 +225,9 @@ mod tests {
         );
         h.command = 0x00;
         assert_eq!(
-            parse_cluster_command(0x0b02, &h, &payload).unwrap().0,
+            parse_cluster_command(&Clusters::default(), 0x0b02, &h, &payload)
+                .unwrap()
+                .0,
             "getAlertsRsp"
         );
     }

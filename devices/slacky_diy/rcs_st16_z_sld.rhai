@@ -1,6 +1,5 @@
 // Slacky-DIY RCS-ST16-z-SlD — Socket EKF with power monitoring with custom firmware
 // Port of the zigbee-herdsman-converters definition (src/devices/slacky_diy.ts, "RCS-ST16-z-SlD").
-// The commands of the custom cluster seMetering (resetEnergyMeters) are left out: nothing in the definition uses them.
 
 import "local";
 
@@ -12,7 +11,7 @@ device(#{
     ota: true,
 
     extend: [
-        custom_cluster("seMetering", 1794, #{  }),
+        custom_cluster("seMetering", 1794, #{  }, #{ commands: #{ "resetEnergyMeters": #{ id: 128, parameters: [] } } }),
         custom_cluster("haElectricalMeasurement", 2820, #{ "customAdjustCurrent": #{ id: 61447, type: 57 }, "customAdjustVoltage": #{ id: 61448, type: 57 }, "customAdjustPower": #{ id: 61449, type: 57 } }),
         on_off(#{ power_on_behavior: true }),
         binary(#{ name: "key_lock", value_on: ["LOCK", 1], value_off: ["UNLOCK", 0], cluster: "genOnOff", attribute: #{ id: 61440, type: 16 }, description: "Key lock enable/disable" }),

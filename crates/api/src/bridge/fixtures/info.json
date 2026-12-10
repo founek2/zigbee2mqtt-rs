@@ -53,6 +53,9 @@
     "blocklist": [],
     "device_options": {},
     "devices": {
+      "0x00124b0000005a11": {
+        "friendly_name": "0x00124b0000005a11"
+      },
       "0x00124b0029aabbcc": {
         "friendly_name": "Bedroom sensor",
         "icon": "device_icons/$model.png"
@@ -70,6 +73,9 @@
       },
       "0x00158d000fedcba9": {
         "friendly_name": "0x00158d000fedcba9"
+      },
+      "0xa4c1380000000a11": {
+        "friendly_name": "0xa4c1380000000a11"
       }
     },
     "frontend": {

@@ -92,7 +92,7 @@ fn the_closure_gets_the_values_and_its_captures() {
 
     let off = call(&r, &reg, &def, json!({"onOff": 0})).unwrap();
     assert_eq!(off.actions.len(), 1);
-    assert!(matches!(&off.actions[0], Action::Zcl(ZclAction::Command(c)) if c.command == 1));
+    assert_eq!(command_of(&off.actions[0]).1, 1);
     assert_eq!(off.state["was"], json!(0));
 }
 

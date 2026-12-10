@@ -57,11 +57,12 @@ fn state_from_on_off() {
     assert_eq!(on_off(json!({"globalSceneCtrl": 1})), json!({}));
 }
 
-fn command(r: &SetResult) -> (u8, &[u8]) {
+fn command(r: &SetResult) -> (u8, &'static [u8]) {
     match &r.actions[..] {
-        [Action::Zcl(ZclAction::Command(c))] => {
-            assert_eq!(c.cluster, "genLevelCtrl");
-            (c.command, &c.payload)
+        [a] => {
+            let (cluster, id, payload) = command_of(a);
+            assert_eq!(cluster, "genLevelCtrl");
+            (id, payload)
         }
         other => panic!("{other:?}"),
     }

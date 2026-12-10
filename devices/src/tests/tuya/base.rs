@@ -3,6 +3,7 @@
 use serde_json::{Value as Json, json};
 
 use super::*;
+use crate::CommandKey;
 
 #[test]
 fn tuya_base_answers_time_sync_and_gateway_status() {
@@ -20,11 +21,11 @@ fn tuya_base_answers_time_sync_and_gateway_status() {
     assert!(respond(json!({}), "commandMcuSyncTime").is_empty());
     let r = respond(json!({"time_start": "1970"}), "commandMcuSyncTime");
     assert!(
-        matches!(&r[..], [Action::Zcl(ZclAction::Command(ZclCommand { command: 0x24, payload, .. }))] if payload.len() == 10 && payload[..2] == [8, 0])
+        matches!(&r[..], [Action::Zcl(ZclAction::Command(ZclCommand { command: CommandKey::Id(0x24), payload, .. }))] if payload.as_bytes().is_some_and(|p| p.len() == 10 && p[..2] == [8, 0]))
     );
     let r = respond(json!({}), "commandMcuGatewayConnectionStatus");
     assert!(
-        matches!(&r[..], [Action::Zcl(ZclAction::Command(ZclCommand { command: 0x25, payload, disable_response: true, .. }))] if payload == &[1, 0, 1])
+        matches!(&r[..], [Action::Zcl(ZclAction::Command(ZclCommand { command: CommandKey::Id(0x25), payload, disable_response: true, .. }))] if payload == &[1, 0, 1])
     );
 
     // 2024-01-01T00:00:00Z, UTC+1
@@ -103,7 +104,7 @@ fn tuya_query_on_device_announce_and_disable_default_response() {
         .expect("L14");
     assert!(
         matches!(&l14.on_event[..], [hook] if hook.events == [DeviceEvent::Announce]
-            && matches!(&hook.actions[..], [Action::Zcl(ZclAction::Command(ZclCommand { cluster, command: 0x03, .. }))] if cluster == "manuSpecificTuya")),
+            && matches!(&hook.actions[..], [Action::Zcl(ZclAction::Command(ZclCommand { cluster, command: CommandKey::Id(0x03), .. }))] if cluster == "manuSpecificTuya")),
         "{:?}",
         l14.on_event
     );
@@ -122,7 +123,7 @@ fn tuya_query_on_device_announce_and_disable_default_response() {
         matches!(
             &r.actions[..],
             [Action::Zcl(ZclAction::Command(ZclCommand {
-                disable_response: true,
+                disable_default_response: true,
                 ..
             }))]
         ),
@@ -174,7 +175,7 @@ fn tuya_firmware_id_from_app_version_and_mcu_version() {
     let step = l14.configure.iter().find(|a| is_for_device(a)).unwrap();
     assert!(matches!(
         &device_actions(&reg, &l14, &dev, &Payload::new(), step)[..],
-        [Action::Zcl(ZclAction::Command(ZclCommand { cluster, command: 0x10, payload, .. }))] if cluster == "manuSpecificTuya" && payload == &[2, 0]
+        [Action::Zcl(ZclAction::Command(ZclCommand { cluster, command: CommandKey::Id(0x10), payload, .. }))] if cluster == "manuSpecificTuya" && payload == &[2, 0]
     ));
     let state = Payload::new();
     let dev = &Arc::new(dev.test_copy());

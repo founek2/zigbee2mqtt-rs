@@ -73,36 +73,47 @@ fn read_and_write() {
     );
 }
 
+/// The command goes by name with its parameters, encoded when it is sent (with the device's
+/// custom clusters, so the Dev console can send theirs).
 #[test]
 fn commands_are_encoded_from_the_herdsman_table() {
+    let level = set(
+        "command",
+        json!({"cluster": "genLevelCtrl", "command": "moveToLevel",
+               "payload": {"level": 100, "transtime": 5}}),
+    )
+    .unwrap();
     assert_eq!(
-        set(
-            "command",
-            json!({"cluster": "genLevelCtrl", "command": "moveToLevel",
-                   "payload": {"level": 100, "transtime": 5}})
+        level,
+        [ZclAction::named_command(
+            "genLevelCtrl",
+            "moveToLevel",
+            json!({"level": 100, "transtime": 5})
         )
-        .unwrap(),
-        [ZclAction::command("genLevelCtrl", 0, vec![100, 5, 0]).into()]
+        .into()]
     );
+    assert_eq!(command_of(&level[0]), ("genLevelCtrl", 0, &[100, 5, 0][..]));
+    let toggle = set(
+        "command",
+        json!({"cluster": "genOnOff", "command": "toggle"}),
+    )
+    .unwrap();
+    assert_eq!(command_of(&toggle[0]), ("genOnOff", 2, &[][..]));
+    let identify = set(
+        "zclcommand",
+        json!({"cluster": "genIdentify", "command": "identify", "payload": {"identifytime": 3},
+               "options": {"disableDefaultResponse": true}}),
+    )
+    .unwrap();
     assert_eq!(
-        set(
-            "command",
-            json!({"cluster": "genOnOff", "command": "toggle"})
-        )
-        .unwrap(),
-        [ZclAction::command("genOnOff", 2, vec![]).into()]
+        identify,
+        [
+            ZclAction::named_command("genIdentify", "identify", json!({"identifytime": 3}))
+                .disable_default_response(true)
+                .into()
+        ]
     );
-    assert_eq!(
-        set(
-            "zclcommand",
-            json!({"cluster": "genIdentify", "command": "identify", "payload": {"identifytime": 3},
-                   "options": {"disableDefaultResponse": true}})
-        )
-        .unwrap(),
-        [ZclAction::command("genIdentify", 0, vec![3, 0])
-            .disable_response(true)
-            .into()]
-    );
+    assert_eq!(command_of(&identify[0]), ("genIdentify", 0, &[3, 0][..]));
     assert_eq!(
         set("reset", json!("")).unwrap(),
         [ZclAction::command("genBasic", 0, vec![]).into()]
@@ -116,15 +127,20 @@ fn errors_like_herdsman() {
         err("read", json!("genBasic")),
         r#"read is not a object, got string ("genBasic")"#
     );
+    // a command's cluster and name are resolved when it is sent (`zigbee::execute`'s tests)
+    let dance = set(
+        "command",
+        json!({"cluster": "genOnOff", "command": "dance"}),
+    )
+    .unwrap();
+    let Action::Zcl(ZclAction::Command(dance)) = &dance[0] else {
+        panic!("a command: {dance:?}")
+    };
     assert_eq!(
-        err("command", json!({"cluster": "genNothing", "command": "on"})),
-        "Status 'UNSUPPORTED_CLUSTER' genNothing"
-    );
-    assert_eq!(
-        err(
-            "command",
-            json!({"cluster": "genOnOff", "command": "dance"})
-        ),
+        dance
+            .encode(&protocol::zcl::Clusters::default(), 6)
+            .unwrap_err()
+            .to_string(),
         "Status 'UNSUP_COMMAND' genOnOff:dance"
     );
 }

@@ -16,11 +16,12 @@ pub mod status;
 mod types;
 
 pub use clusters::{
-    Clusters, CustomAttribute, CustomCluster, HERDSMAN, attribute_name, cluster_name,
-    resolve_cluster,
+    Clusters, CustomAttribute, CustomCluster, HERDSMAN, HerdsmanClusterRaw, attribute_name,
+    cluster_name, herdsman_cluster_raw, resolve_cluster,
 };
 pub use commands::{
-    command_id, decode_command, encode_command, has_response, lookup as lookup_command,
+    Command, CommandSet, buffalo, command_id, decode_command, encode_command, has_response,
+    lookup as lookup_command,
 };
 pub use foundation::encode_foundation;
 pub use frame::{

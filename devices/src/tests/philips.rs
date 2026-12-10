@@ -43,18 +43,11 @@ fn commands(actions: &[Action]) -> Vec<(String, u8, String, Option<u16>)> {
     actions
         .iter()
         .filter_map(|a| match a {
-            Action::Zcl(ZclAction::Command(ZclCommand {
-                cluster,
-                command,
-                payload,
-                manufacturer_code,
-                ..
-            })) => Some((
-                cluster.clone(),
-                *command,
-                payload.iter().map(|b| format!("{b:02x}")).collect(),
-                *manufacturer_code,
-            )),
+            Action::Zcl(ZclAction::Command(c)) => {
+                let (id, payload) = wire(c);
+                let hex = payload.iter().map(|b| format!("{b:02x}")).collect();
+                Some((c.cluster.clone(), id, hex, c.manufacturer_code))
+            }
             _ => None,
         })
         .collect()
@@ -368,7 +361,11 @@ fn identify_per_endpoint_name() {
     };
     // identifytime: identify_timeout (default 3)
     assert_eq!(
-        (*endpoint, cluster.as_str(), payload.as_slice()),
+        (
+            *endpoint,
+            cluster.as_str(),
+            payload.as_bytes().expect("encoded")
+        ),
         (Some(12), "genIdentify", &[3u8, 0][..])
     );
 }

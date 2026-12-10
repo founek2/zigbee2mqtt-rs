@@ -398,8 +398,10 @@ impl Registry {
         if set.definition_flag(|f| f.disable_default_response) {
             for a in &mut result.actions {
                 match a {
-                    Action::Zcl(crate::ZclAction::Command(c)) => c.disable_response = true,
-                    Action::ExpectStatus { command, .. } => command.disable_response = true,
+                    Action::Zcl(crate::ZclAction::Command(c)) => c.disable_default_response = true,
+                    Action::ExpectStatus { command, .. } => {
+                        command.disable_default_response = true;
+                    }
                     _ => {}
                 }
             }

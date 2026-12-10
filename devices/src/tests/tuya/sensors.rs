@@ -3,6 +3,7 @@
 use serde_json::{Value as Json, json};
 
 use super::*;
+use crate::CommandKey;
 
 #[test]
 fn ts0205_smoke_2_definition_matches_zigbee2mqtt() {
@@ -207,7 +208,7 @@ fn qt06_2_tuya_datapoints() {
     assert!(matches!(
         &r[..],
         [Action::Zcl(ZclAction::Command(ZclCommand {
-            command: 0x24,
+            command: CommandKey::Id(0x24),
             ..
         }))]
     ));
@@ -219,7 +220,7 @@ fn qt06_2_tuya_datapoints() {
             &meta
         )[..],
         [Action::Zcl(ZclAction::Command(ZclCommand {
-            command: 0x24,
+            command: CommandKey::Id(0x24),
             ..
         }))]
     ));

@@ -5,8 +5,9 @@ use rhai::{Engine, Map};
 use crate::Extend;
 use crate::extends::{self};
 use crate::script::RhaiResult;
-use crate::script::convert::{opt_int, opt_u16, strings};
+use crate::script::convert::{opt_int, opt_u16, strings, to_json};
 use protocol::zcl;
+use serde_json::Value as Json;
 
 /// Power source, check-in interval and default response quirks.
 pub(super) fn register_quirks(engine: &mut Engine) {
@@ -96,7 +97,8 @@ pub(super) fn register_custom_clusters(engine: &mut Engine) {
             custom_cluster(name, id, attrs, &Map::new())
         },
     );
-    // .., #{ manufacturer_code }: the cluster's own `manufacturerCode`
+    // .., #{ manufacturer_code, commands, commands_response }: the cluster's own
+    // `manufacturerCode`, and its commands (`commands_from`)
     engine.register_fn(
         "custom_cluster",
         |name: &str, id: i64, attrs: Map, options: Map| -> RhaiResult<Extend> {
@@ -137,6 +139,44 @@ fn custom_cluster(name: &str, id: i64, attrs: Map, options: &Map) -> RhaiResult<
         name: name.into(),
         attributes,
         manufacturer_code: opt_u16(options, "manufacturer_code"),
+        commands: commands_from(options, "commands")?,
+        commands_response: commands_from(options, "commands_response")?,
     }
     .into())
+}
+
+/// herdsman's `commands` / `commandsResponse` of a custom cluster:
+/// `#{ name: #{ id, parameters: [#{ name, type, max, .. }], response } }`, the parameters with
+/// herdsman's keys (`min`, `max`, `minLen`, `conditions`, ..) and a type number or ZCL type
+/// name.
+fn commands_from(options: &Map, key: &str) -> RhaiResult<Vec<zcl::Command>> {
+    let Some(commands) = options.get(key) else {
+        return Ok(vec![]);
+    };
+    let Json::Object(commands) = to_json(commands) else {
+        return Err(format!("custom_cluster: {key} must be a map").into());
+    };
+    let mut out = vec![];
+    for (name, mut c) in commands {
+        let Some(command) = c.as_object_mut() else {
+            return Err(format!("custom_cluster: command {name} must be a map").into());
+        };
+        if let Some(id) = command.remove("id") {
+            command.insert("ID".into(), id);
+        }
+        command.insert("name".into(), Json::from(name.as_str()));
+        let params = command.get_mut("parameters").and_then(Json::as_array_mut);
+        for p in params.into_iter().flatten() {
+            if let Some(t) = p.get("type").and_then(Json::as_str) {
+                let data_type = zcl::data_type_from_name(t)
+                    .ok_or_else(|| format!("custom_cluster: unknown data type '{t}'"))?;
+                p["type"] = Json::from(data_type);
+            }
+        }
+        out.push(
+            serde_json::from_value(c)
+                .map_err(|e| format!("custom_cluster: command {name}: {e}"))?,
+        );
+    }
+    Ok(out)
 }

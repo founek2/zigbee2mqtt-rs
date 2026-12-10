@@ -239,9 +239,14 @@ impl DefinitionBody {
                     .map(|exposes| DynamicExposes { index, exposes }),
             );
             for c in ext.custom_clusters {
-                // deviceAddCustomCluster: a cluster with the same name gets the attributes added
+                // deviceAddCustomCluster: a cluster with the same name gets the attributes and
+                // commands added (a command replaces the one with its name)
                 match self.custom_clusters.iter_mut().find(|e| e.name == c.name) {
-                    Some(e) => e.attributes.extend(c.attributes),
+                    Some(e) => {
+                        e.attributes.extend(c.attributes);
+                        merge_commands(&mut e.commands, c.commands);
+                        merge_commands(&mut e.commands_response, c.commands_response);
+                    }
                     None => self.custom_clusters.push(c),
                 }
             }
@@ -482,4 +487,15 @@ fn sanitize_image_parameter(s: &str) -> String {
         }
     }
     out
+}
+
+/// herdsman's `{...existing.commands, ...cluster.commands}`: a command replaces the one with its
+/// name in its place, the others are added.
+fn merge_commands(into: &mut Vec<protocol::zcl::Command>, added: Vec<protocol::zcl::Command>) {
+    for c in added {
+        match into.iter_mut().find(|e| e.name == c.name) {
+            Some(e) => *e = c,
+            None => into.push(c),
+        }
+    }
 }

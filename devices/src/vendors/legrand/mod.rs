@@ -10,7 +10,8 @@ pub use converters::{
 };
 
 use crate::{Action, CustomCluster, EventHook, Extend, ZclAction};
-use protocol::zcl::dt;
+use protocol::zcl::{buffalo, dt};
+use serde_json::{Value as Json, json};
 
 /// `Zcl.ManufacturerCode.LEGRAND_GROUP`
 pub const MANUFACTURER_CODE: u16 = 0x1021;
@@ -50,6 +51,7 @@ pub fn devices2_cluster() -> Extend {
         None,
     )
     .manufacturer(MANUFACTURER_CODE)
+    .with_commands(command0(), json!({}))
     .into()
 }
 
@@ -58,7 +60,14 @@ pub fn devices2_cluster() -> Extend {
 pub fn devices3_cluster() -> Extend {
     CustomCluster::new(0xfc41, "manuSpecificLegrandDevices3", &[], None)
         .manufacturer(MANUFACTURER_CODE)
+        .with_commands(command0(), json!({}))
         .into()
+}
+
+/// The `command0` of `manuSpecificLegrandDevices2` / `3`.
+fn command0() -> Json {
+    json!({"command0": {"name": "command0", "ID": 0, "parameters": [
+        {"name": "data", "type": buffalo::BUFFER}]}})
 }
 
 /// `legrandExtend.addLegrandClosuresWindowCovering()`

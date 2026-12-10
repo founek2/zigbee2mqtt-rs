@@ -7,6 +7,7 @@ use indexmap::IndexMap;
 use serde_json::value::RawValue;
 use serde_json::{Map, Value as Json};
 
+use super::commands::Command;
 use super::dt;
 
 pub struct Attribute {
@@ -41,6 +42,29 @@ pub struct HerdsmanRaw {
 
 pub static HERDSMAN: LazyLock<HerdsmanRaw> =
     LazyLock::new(|| serde_json::from_str(HERDSMAN_JSON).expect("herdsman_clusters.json"));
+
+/// The attributes and commands of a cluster of herdsman's table as the table writes them, by
+/// name: a custom cluster named like it extends it (herdsman's `addCustomCluster`), and
+/// `bridge/definitions` publishes the two merged.
+#[derive(serde::Deserialize)]
+pub struct HerdsmanClusterRaw {
+    #[serde(borrow, default)]
+    pub attributes: IndexMap<&'static str, &'static RawValue>,
+    #[serde(borrow, default)]
+    pub commands: IndexMap<&'static str, &'static RawValue>,
+    #[serde(borrow, default, rename = "commandsResponse")]
+    pub commands_response: IndexMap<&'static str, &'static RawValue>,
+}
+
+static HERDSMAN_RAW_CLUSTERS: LazyLock<IndexMap<&'static str, HerdsmanClusterRaw>> =
+    LazyLock::new(|| {
+        serde_json::from_str(HERDSMAN.clusters.get()).expect("herdsman_clusters.json clusters")
+    });
+
+/// The cluster of herdsman's table named `name`, as the table writes it.
+pub fn herdsman_cluster_raw(name: &str) -> Option<&'static HerdsmanClusterRaw> {
+    HERDSMAN_RAW_CLUSTERS.get(name)
+}
 
 /// The fields of a herdsman cluster the codec needs (commands etc. are skipped).
 #[derive(serde::Deserialize)]
@@ -151,6 +175,11 @@ pub struct CustomCluster {
     /// The cluster's `manufacturerCode`: the default of requests to it whose attributes carry
     /// none (and of its commands).
     pub manufacturer_code: Option<u16>,
+    /// Client to server commands (herdsman `commands`); a cluster named like one of herdsman's
+    /// table adds them to the table's.
+    pub commands: Vec<Command>,
+    /// Server to client commands (herdsman `commandsResponse`).
+    pub commands_response: Vec<Command>,
 }
 
 impl CustomCluster {
@@ -172,7 +201,22 @@ impl CustomCluster {
                 })
                 .collect(),
             manufacturer_code: None,
+            commands: vec![],
+            commands_response: vec![],
         }
+    }
+
+    /// herdsman's `commands` and `commandsResponse`, as herdsman-converters writes them
+    /// (`{name: {name, ID, parameters, response?}}`).
+    ///
+    /// # Panics
+    /// When they aren't in herdsman's shape: they are copied from herdsman-converters' source.
+    #[must_use]
+    pub fn with_commands(mut self, commands: Json, commands_response: Json) -> Self {
+        self.commands = Command::parse_all(commands).expect("herdsman's commands");
+        self.commands_response =
+            Command::parse_all(commands_response).expect("herdsman's commandsResponse");
+        self
     }
 
     /// The cluster's own `manufacturerCode`.
@@ -199,6 +243,25 @@ impl<'a> Clusters<'a> {
         self.custom.iter().filter(move |c| c.id == id)
     }
 
+    /// herdsman `getCluster(id, manufacturerCode, customClusters)` among the custom clusters:
+    /// the first with the ID, unless a later one has the frame's manufacturer code or none.
+    pub(super) fn custom_for_id(
+        &self,
+        id: u16,
+        manufacturer_code: Option<u16>,
+    ) -> Option<&'a CustomCluster> {
+        let mut first = None;
+        for c in self.custom_by_id(id) {
+            if (manufacturer_code.is_some() && c.manufacturer_code == manufacturer_code)
+                || c.manufacturer_code.is_none()
+            {
+                return Some(c);
+            }
+            first.get_or_insert(c);
+        }
+        first
+    }
+
     /// The manufacturer code of a request to cluster `id`: `code` (given, or that of a
     /// manufacturer specific attribute), else the custom cluster's `manufacturerCode` (that of
     /// its last definition, like herdsman's `addCustomCluster`, which replaces the earlier one).
@@ -211,8 +274,7 @@ impl<'a> Clusters<'a> {
     }
 
     pub fn cluster_name(&self, id: u16) -> String {
-        self.custom_by_id(id)
-            .next()
+        self.custom_for_id(id, None)
             .map_or_else(|| cluster_name(id), |c| c.name.clone())
     }
 

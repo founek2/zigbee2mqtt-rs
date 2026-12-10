@@ -11,36 +11,31 @@ use crate::script::convert::{
     attr_name, cast_all, err, flag, opt_endpoint, opt_u16, strict_bytes, to_json,
 };
 use crate::script::extend_fns::{access_value, reporting_config};
-use crate::{Action, DeviceField, ZclAction, ZclCommand, ZclOptions};
+use crate::{Action, CommandKey, CommandPayload, DeviceField, ZclAction, ZclCommand, ZclOptions};
 use protocol::zcl::{self, SendPolicy};
 
 /// `zcl::command(cluster, command, payload)`: herdsman's `endpoint.command(..)`. The command is
-/// a name of herdsman's cluster table or a numeric ID; the payload is a map of the command's
-/// parameters (encoded like herdsman does) or the encoded bytes (clusters the table doesn't
-/// know, raw frames).
+/// a name or a numeric ID, of herdsman's cluster table or of a custom cluster of the device; the
+/// payload is a map of the command's parameters (encoded like herdsman does when it is sent) or
+/// the encoded bytes (clusters the table doesn't know, raw frames).
 fn command_payload(
-    cluster: &str,
     command: &Dynamic,
     payload: &Dynamic,
-) -> RhaiResult<(u8, Vec<u8>)> {
-    let id = command.as_int();
-    let key = id.map_or_else(|_| Json::from(command.to_string()), Json::from);
-    // parameters: encoded like herdsman, the command must be in its table
+) -> RhaiResult<(CommandKey, CommandPayload)> {
+    let key = match command.as_int() {
+        Ok(id) => CommandKey::Id(u8::try_from(id).map_err(|_| "command id out of range")?),
+        Err(_) => CommandKey::Name(command.to_string()),
+    };
     if payload.is_map() {
-        let (_, id, bytes) =
-            zcl::encode_command(cluster, key, &to_json(payload)).map_err(|e| e.to_string())?;
-        return Ok((id, bytes));
+        let Json::Object(params) = to_json(payload) else {
+            return err("payload must be a map of parameters or an array of bytes");
+        };
+        return Ok((key, CommandPayload::Params(params)));
     }
-    // encoded bytes: any command ID, also of clusters herdsman's table doesn't know
     let Some(array) = payload.read_lock::<Array>() else {
         return err("payload must be a map of parameters or an array of bytes");
     };
-    let bytes = strict_bytes(&array, "payload")?;
-    let id = match id {
-        Ok(id) => u8::try_from(id).map_err(|_| "command id out of range")?,
-        Err(_) => zcl::command_id(cluster, key).map_err(|e| e.to_string())?,
-    };
-    Ok((id, bytes))
+    Ok((key, CommandPayload::Bytes(strict_bytes(&array, "payload")?)))
 }
 
 /// herdsman's request options in the options map: `profile: 0xc001` (`{profileId}`),
@@ -103,17 +98,15 @@ pub(in crate::script) fn zcl_module() -> Module {
         )
     }
     fn command(cluster: &str, cmd: Dynamic, payload: Dynamic, opts: &Map) -> RhaiResult<Action> {
-        let (command, payload) = command_payload(cluster, &cmd, &payload)?;
+        let (command, payload) = command_payload(&cmd, &payload)?;
         with_options(
             ZclAction::Command(ZclCommand {
                 endpoint: opt_endpoint(opts),
-                cluster: cluster.into(),
-                command,
-                payload,
                 manufacturer_code: opt_u16(opts, "manufacturer_code"),
                 disable_response: flag(opts, "disable_response", false),
-            })
-            .disable_default_response(flag(opts, "disable_default_response", false)),
+                disable_default_response: flag(opts, "disable_default_response", false),
+                ..ZclCommand::with(cluster, command, payload)
+            }),
             opts,
         )
     }
@@ -535,34 +528,55 @@ mod tests {
         );
     }
 
+    /// A command by name keeps its parameters; they are encoded with the device's clusters when
+    /// it is sent ([`ZclCommand::encode`]).
     #[test]
     fn commands_by_name_take_their_parameters() {
-        assert_eq!(
-            eval(r#"zcl::command("genLevelCtrl", "moveToLevel", #{ level: 100, transtime: 5 })"#)
-                .unwrap(),
-            Action::Zcl(ZclAction::command("genLevelCtrl", 0, vec![100, 5, 0]))
+        let command = |script: &str| match eval(script) {
+            Ok(Action::Zcl(ZclAction::Command(c))) => c,
+            other => panic!("not a command: {other:?}"),
+        };
+        let encoded = |c: &ZclCommand| {
+            let clusters = zcl::Clusters::default();
+            let id = clusters.resolve_cluster(&c.cluster).unwrap_or_default();
+            c.encode(&clusters, id)
+                .map(|(id, payload, _)| (id, payload))
+        };
+        let level = command(
+            r#"zcl::command("genLevelCtrl", "moveToLevel", #{ level: 100, transtime: 5 })"#,
         );
         assert_eq!(
-            eval(r#"zcl::command("genOnOff", "toggle")"#).unwrap(),
-            Action::Zcl(ZclAction::command("genOnOff", 2, vec![]))
+            Action::Zcl(ZclAction::Command(level.clone())),
+            Action::Zcl(ZclAction::named_command(
+                "genLevelCtrl",
+                "moveToLevel",
+                serde_json::json!({"level": 100, "transtime": 5})
+            ))
         );
+        assert_eq!(encoded(&level).unwrap(), (0, vec![100, 5, 0]));
+        let toggle = command(r#"zcl::command("genOnOff", "toggle")"#);
+        assert_eq!(encoded(&toggle).unwrap(), (2, vec![]));
         // encoded bytes: by name, or by ID for clusters herdsman's table doesn't know
         assert_eq!(
             eval(r#"zcl::command("genOnOff", "onWithTimedOff", [0, 1, 0, 0, 0], #{ disable_response: true })"#)
                 .unwrap(),
-            Action::Zcl(
-                ZclAction::command("genOnOff", 0x42, vec![0, 1, 0, 0, 0]).disable_response(true)
-            )
+            Action::Zcl(ZclAction::Command(ZclCommand {
+                disable_response: true,
+                ..ZclCommand::with(
+                    "genOnOff",
+                    CommandKey::Name("onWithTimedOff".into()),
+                    CommandPayload::Bytes(vec![0, 1, 0, 0, 0])
+                )
+            }))
         );
         assert_eq!(
             eval(r#"zcl::command("customClusterSonoff", 0x0f, [1])"#).unwrap(),
             Action::Zcl(ZclAction::command("customClusterSonoff", 0x0f, vec![1]))
         );
-        let missing = eval(r#"zcl::command("genLevelCtrl", "moveToLevel", #{ level: 1 })"#);
-        assert!(
-            missing
-                .unwrap_err()
-                .contains("Parameter 'transtime' is missing"),
+        let missing = command(r#"zcl::command("genLevelCtrl", "moveToLevel", #{ level: 1 })"#);
+        assert_eq!(
+            encoded(&missing).unwrap_err().to_string(),
+            "Parameter 'transtime' is missing",
             "herdsman's error"
         );
     }

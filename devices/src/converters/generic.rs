@@ -4,12 +4,14 @@
 //! ZCL through `<device>/set`).
 
 use anyhow::{Result, anyhow, bail};
-use serde_json::Value as Json;
+use serde_json::{Map, Value as Json};
 
 use crate::utils::assert_object;
-use crate::{Action, Fields, Meta, Payload, SetResult, ToZigbee, ZclAction};
+use crate::{
+    Action, CommandKey, Fields, Meta, Payload, SetResult, ToZigbee, ZclAction, ZclCommand,
+};
 use protocol::zcl::specific::gen_basic;
-use protocol::zcl::{Clusters, encode_command, status_name};
+use protocol::zcl::{Clusters, status_name};
 
 /// `Zcl.Status.UNSUPPORTED_CLUSTER`
 const UNSUPPORTED_CLUSTER: u8 = 0xc3;
@@ -145,18 +147,26 @@ fn write(value: &Json, _: &Meta) -> Result<Vec<Action>> {
     Ok(vec![write.into()])
 }
 
-/// A cluster specific command with its parameters encoded from `payload`.
+/// A cluster specific command with its parameters from `payload`, encoded when it is sent (the
+/// cluster and the command may be a custom cluster's: herdsman's `entity.command(cluster,
+/// command, payload)` resolves them with the device's custom clusters).
 fn specific_command(value: &Json, options: &Options) -> Result<Action> {
-    let cluster = cluster_key(value)?;
-    let command = value.get("command").cloned().unwrap_or(Json::Null);
-    let payload = match value.get("payload") {
-        None | Some(Json::Null) => Json::Null,
-        Some(p) => Json::Object(assert_object(p, Some("payload"))?.clone()),
+    let cluster = match value.get("cluster") {
+        Some(Json::String(name)) => name.clone(),
+        Some(Json::Number(id)) => id.to_string(),
+        _ => cluster_key(value)?,
     };
-    let (_, id, payload) = encode_command(&cluster, command, &payload)?;
-    Ok(options
-        .apply(ZclAction::command(cluster, id, payload))
-        .into())
+    let command = value.get("command").map_or_else(
+        // herdsman's `${cluster.name}:${undefined}` in its error
+        || CommandKey::Name("undefined".into()),
+        CommandKey::of_json,
+    );
+    let params = match value.get("payload") {
+        None | Some(Json::Null) => Map::new(),
+        Some(p) => assert_object(p, Some("payload"))?.clone(),
+    };
+    let command = ZclAction::Command(ZclCommand::named(cluster, command, params));
+    Ok(options.apply(command).into())
 }
 
 /// `tz.command`: `{cluster, command, payload?}`; the message's `options` are not used.

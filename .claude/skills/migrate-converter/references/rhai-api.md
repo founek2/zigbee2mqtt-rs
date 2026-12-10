@@ -201,7 +201,7 @@ numeric exposes are added automatically, and `linkquality` is appended. Don't ad
 | `fzConvert: (model, msg, ...) => {...}` of `m.numeric` & co | herdsman's `fzConvert` replaces the extend's converter: `without_from_zigbee(numeric(...))` keeps exposes / toZigbee / configure, then a local `extend(#{ from_zigbee: [#{ cluster, types: ["attributeReport", "readResponse"], convert: |msg, meta| .. }] })` after it (the Tuya translator writes this from the hand translations in `scripts/tuya/inline.py`); `fzConvert: () => {}` → `without_from_zigbee(numeric(...))`; `without_to_zigbee(ext)` drops an extend's toZigbee (`fromZigbee: [tuya.fz.datapoints]` without `tuya.tz.datapoints`) |
 | `m.numeric({name, cluster, attribute, unit, valueMin, valueMax, valueStep, scale, precision, ...})` | `numeric(#{ name, cluster, attribute, description, unit, value_min, value_max, value_step, scale, precision, access, entity_category, reporting, manufacturer_code })` (a `scale` function of a read-only numeric is a closure `scale: |v, meta| ..`, herdsman's `scale(value, "from")`) |
 | `m.enumLookup({name, cluster, attribute, lookup: {celsius: 0, fahrenheit: 1}, ...})` | `enum_lookup(#{ name, cluster, attribute, description, lookup: [["celsius", 0], ["fahrenheit", 1]], ... })`. Use the array form to keep herdsman's order (a map is sorted by name) |
-| `m.deviceAddCustomCluster("name", {ID: 0xfc11, attributes: {x: {ID: 0x0007, type: Zcl.DataType.UINT16, manufacturerCode}}})` | `custom_cluster("name", 0xfc11, #{ x: #{ id: 0x0007, type: "uint16", manufacturer_code: 0x1286 } })`; the cluster's own `manufacturerCode` goes in a 4th argument, `#{ manufacturer_code: 0x115f }`: reads, writes, reportings and commands to the cluster without a code of their own get it (also attribute IDs the cluster doesn't name). Commands aren't supported, see 7 |
+| `m.deviceAddCustomCluster("name", {ID: 0xfc11, attributes: {x: {ID: 0x0007, type: Zcl.DataType.UINT16, manufacturerCode}}})` | `custom_cluster("name", 0xfc11, #{ x: #{ id: 0x0007, type: "uint16", manufacturer_code: 0x1286 } })`; the cluster's own `manufacturerCode` goes in a 4th argument, `#{ manufacturer_code: 0x115f }`: reads, writes, reportings and commands to the cluster without a code of their own get it (also attribute IDs the cluster doesn't name). Commands go in the same options: `commands: #{ press: #{ id: 0x01, parameters: [#{ name: "button", type: "uint8" }], response: 0x02 } }`, `commands_response: #{ ack: #{ id: 0x02, parameters: [..] } }` (herdsman's shape, `ID` written `id`, type names or numbers; `buffer`, `list_uint8` and `list_miboxer_zones` too). A cluster named like one of herdsman's (`genOnOff`) adds to it, as in herdsman |
 | `m.onOff({endpointNames: ["l1", "l2"]})` | `on_off(#{ endpoint_names: ["l1", "l2"] })` (switch per endpoint, `tz.on_off` limited to them; configure covers every endpoint with genOnOff) |
 | `m.commandsOnOff({commands: ["on", "off"], bind, endpointNames})` | `commands_on_off(#{ commands: ["on", "off"], bind: true, endpoint_names: [...] })` (commands sent to a group set `action_group`, unless the definition has `disable_action_group: true`, herdsman's meta `disableActionGroup`) |
 | `m.commandsScenes({commands, bind, endpointNames})` | `commands_scenes(#{ commands: [...], bind: true, endpoint_names: [...] })` (`recall_<scene>`, `store_<scene>`, `add`, `remove`, `remove_all`) |
@@ -568,9 +568,9 @@ Script fromZigbee: herdsman `convert: (model, msg, publish, options, meta) => {.
   can't parse arrive as `type: "raw"` with the whole ZCL frame in `data.raw` (herdsman's
   `msg.data` buffer: `frame[2]` is the command id without manufacturer code); add a decoder to
   `parse_cluster_command` (crates/zigbee/src/cluster_commands.rs) when herdsman knows the command.
-  Commands of a `custom_cluster` (herdsman's `commandsResponse` of a custom cluster) aren't
-  decoded: read them from `data.raw` with `types: ["raw"]` (frame control bit 0x04 adds a 2 byte
-  manufacturer code before the sequence number; `devices/namron/4512797.rhai`). Attributes the
+  Commands declared in a `custom_cluster`'s `commands` / `commands_response` are decoded like
+  herdsman's (`type: "command<Name>"`, with their parameter names), using the device's custom
+  clusters. Attributes the
   device writes to the coordinator (a global write) arrive as `type: "write"`, the data keyed like
   a report (`devices/paulmann/500_67.rhai`).
 * A converter's `options` (herdsman's `options: [exposes.options.x()]`) are exposes:
@@ -731,7 +731,10 @@ for (its failure is only logged).
 | `utils.saveClusterAttributeKeyValue` / `ep.saveClusterAttributeKeyValue(cluster, {...})` | `zcl::save_attributes(cluster, #{ colorCapabilities: 29 })` |
 
 Attribute names follow zigbee-herdsman. Unknown attributes can be given by numeric id.
-Clusters added with `custom_cluster` can be named.
+Clusters added with `custom_cluster` can be named, and their declared commands sent by name
+(`zcl::command("manuSpecificX", "press", #{ button: 1 })`): the command is looked up and
+encoded with the device's custom clusters when it is sent. A command with a `response` is sent
+with disable-default-response set and waits for that response, as in herdsman.
 
 ## 7. Not supported from scripts (needs native Rust)
 
@@ -748,8 +751,6 @@ Clusters added with `custom_cluster` can be named.
   is an example): the `device` of an exposes function has neither.
 * Postfixing in the native light color converter (`fz.color_colortemp`) for multi-endpoint color
   lights (brightness, state and power on behavior are postfixed).
-* Custom cluster commands (`commands` / `commandsResponse` in `deviceAddCustomCluster`) and
-  frames that need cluster-specific payload encoding beyond raw bytes.
 * The deprecated `withWeeklySchedule` composite, groups,
   scenes, `meta.overrideHaDiscoveryPayload`.
 * `msg.meta.rawData` of attribute reports in script converters (native converters get it as
