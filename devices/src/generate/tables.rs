@@ -17,7 +17,7 @@ pub(super) const INPUT: &[(&[&str], Gen)] = &[
         Gen::OnOffLight,
     ),
     (&["seMetering", "haElectricalMeasurement"], Gen::Meter),
-    (&["closuresDoorLock"], Gen::Unsupported("lock")),
+    (&["closuresDoorLock"], Gen::Lock),
     (&["msIlluminanceMeasurement"], Gen::Illuminance),
     (&["msOccupancySensing"], Gen::Occupancy),
     (&["ssIasZone"], Gen::IasZone),

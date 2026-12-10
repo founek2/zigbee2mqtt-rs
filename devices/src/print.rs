@@ -23,6 +23,8 @@ pub struct PrintOptions {
     pub model: Option<String>,
     /// Scripts below this directory instead of the definitions built into the binary
     pub devices: Option<PathBuf>,
+    /// Exposes for herdsman's dummy device (`{isDummyDevice: true}`, as in `bridge/definitions`)
+    pub dummy: bool,
 }
 
 /// Prints `{"model_id": .., "definition": <payload with zigbee_model>}` per model ID, one per line;
@@ -57,7 +59,7 @@ pub fn print_definitions(
         };
         let line = match registry.find_device(&dev).or_else(by_model) {
             Some(def) => {
-                let mut payload = def.payload(Some(&dev));
+                let mut payload = def.payload((!options.dummy).then_some(&dev));
                 payload["zigbee_model"] = json!(def.zigbee_model);
                 json!({"model_id": model_id, "definition": payload})
             }

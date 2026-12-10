@@ -8,6 +8,7 @@ mod commands;
 mod commands_color;
 mod cover;
 mod ias;
+mod lock;
 mod measurement;
 mod metering;
 mod occupancy;
@@ -35,6 +36,12 @@ pub use cover::{
     window_covering,
 };
 pub use ias::{IasZoneArgs, ManufacturerZoneAttribute, ias_zone_alarm};
+pub use lock::{
+    LockArgs, fz_lock, fz_lock_operation_event, fz_lock_pin_code_response,
+    fz_lock_programming_event, fz_lock_set_pin_code_response, fz_lock_user_status_response, lock,
+    lock_programming_event_read_pincode, tz_lock, tz_lock_auto_relock_time, tz_lock_sound_volume,
+    tz_lock_userstatus, tz_pincode_lock,
+};
 pub use measurement::{
     IlluminanceArgs, MEASUREMENT_REPORTING, PRESSURE_REPORTING, humidity, illuminance, pressure,
     temperature,

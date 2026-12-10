@@ -246,6 +246,46 @@ fn generated_hue_and_sensor_match_herdsman() {
 }
 
 #[test]
+fn generated_lock_matches_herdsman() {
+    let lock = mock(
+        "LOCK1",
+        "Acme",
+        0x1234,
+        &[(
+            1,
+            &[0, 1, 3, 0x0101],
+            &[3],
+            json!({"closuresDoorLock": {"numOfPinUsersSupported": 30}}),
+        )],
+    );
+    let source = generate_source(&lock);
+    assert_eq!(
+        extends(&source),
+        ["battery()", "identify()", "lock(#{ pin_code_count: 30 })"]
+    );
+    assert_eq!(
+        exposes_of(&lock, &source),
+        [
+            "battery",
+            "identify",
+            "lock",
+            "state",
+            "lock_state",
+            "pin_code",
+            "user",
+            "user_type",
+            "user_enabled",
+            "pin_code",
+            "action_source_name",
+            "action_user",
+            "auto_relock_time",
+            "sound_volume",
+            "action",
+        ]
+    );
+}
+
+#[test]
 fn unknown_devices_get_a_cached_generated_definition() {
     let reg = registry();
     let mut dev = mock(

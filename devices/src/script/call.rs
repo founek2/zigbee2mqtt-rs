@@ -7,12 +7,47 @@ use anyhow::{Result, anyhow, bail};
 use rhai::{AST, Dynamic, Engine, FnPtr, ImmutableString, Map};
 use serde_json::Value as Json;
 
-use super::convert::{cast_all, to_dyn, to_json};
+use super::convert::{cast_all, endpoint_map, to_dyn, to_json};
 use super::native::{self, Context};
+use crate::exposes::Expose;
 use crate::{
     Action, MessageType, Meta, Payload, PayloadExt, ScriptClosure, ScriptEnv, ScriptFn, SetMeta,
     SetResult, ZclMessage,
 };
+use model::database::DeviceRecord;
+
+/// The `device` map of scripts (`meta.device`, the `device` of an exposes function): herdsman's
+/// device fields; `None` is herdsman's dummy device (`{isDummyDevice: true}`, every other field
+/// `undefined`), which `bridge/definitions` documents.
+fn device_json(device: Option<&DeviceRecord>) -> Json {
+    let Some(d) = device else {
+        return serde_json::json!({"is_dummy_device": true});
+    };
+    serde_json::json!({
+        "ieee_address": d.ieee_addr,
+        "type": d.device_type,
+        "model_id": d.model_id,
+        "manufacturer_name": d.manuf_name,
+        "manufacturer_id": d.manuf_id,
+        "power_source": d.power_source,
+        "app_version": d.app_version,
+        "stack_version": d.stack_version,
+        "hw_version": d.hw_version,
+        "zcl_version": d.zcl_version,
+        "date_code": d.date_code,
+        "sw_build_id": d.sw_build_id,
+        "endpoints": d.ep_list.iter().map(|&id| {
+            let ep = d.endpoint(id);
+            serde_json::json!({
+                "id": id,
+                "profile_id": ep.and_then(|e| e.prof_id),
+                "device_id": ep.and_then(|e| e.dev_id),
+                "input_clusters": ep.map(|e| e.in_cluster_list.as_slice()).unwrap_or_default(),
+                "output_clusters": ep.map(|e| e.out_cluster_list.as_slice()).unwrap_or_default(),
+            })
+        }).collect::<Vec<_>>(),
+    })
+}
 
 /// The `meta` map of a `fromZigbee` converter or responder.
 fn meta_dyn(meta: &Meta) -> Dynamic {
@@ -34,13 +69,7 @@ fn meta_map(meta: &Meta) -> serde_json::Map<String, Json> {
         .into_iter()
         .map(|(n, id)| (n, Json::from(id)))
         .collect();
-    let device = serde_json::json!({
-        "ieee_address": meta.device.ieee_addr,
-        "model_id": meta.device.model_id,
-        "manufacturer_name": meta.device.manuf_name,
-        "sw_build_id": meta.device.sw_build_id,
-        "date_code": meta.device.date_code,
-    });
+    let device = device_json(Some(meta.device));
     serde_json::Map::from_iter([
         ("model".into(), Json::from(meta.model)),
         ("options".into(), Json::Object(meta.options.clone())),
@@ -225,6 +254,30 @@ impl ScriptClosure {
     pub fn call_value(&self, value: &Json, meta: &Meta) -> Result<Option<Json>> {
         let out = self.call(vec![to_dyn(value), meta_dyn(meta)])?;
         Ok((!out.is_unit()).then(|| to_json(&out)))
+    }
+
+    /// Calls an exposes function, `|device, options|`, which returns a list of exposes.
+    pub fn call_exposes(
+        &self,
+        device: Option<&DeviceRecord>,
+        options: &Payload,
+    ) -> Result<Vec<Expose>> {
+        let args = vec![
+            to_dyn(&device_json(device)),
+            to_dyn(&Json::Object(options.clone())),
+        ];
+        let out = self.call(args)?;
+        let list = out
+            .into_array()
+            .map_err(|t| anyhow!("an exposes function must return an array, got {t}"))?;
+        cast_all(list, "Expose")
+    }
+
+    /// Calls an endpoint function, `|device|`, which returns the names of the device's endpoints
+    /// (`#{ name: id }`, or `[[name, id], ..]` to keep their order).
+    pub fn call_endpoints(&self, device: &DeviceRecord) -> Result<Vec<(String, u8)>> {
+        let out = self.call(vec![to_dyn(&device_json(Some(device)))])?;
+        endpoint_map(Some(&out)).map_err(|e| anyhow!("{e}"))
     }
 
     /// Calls the continuation of a `zcl::read_then`, `|values, meta|`, which returns like a

@@ -132,6 +132,24 @@ pub(in crate::script) fn fz_module() -> Module {
     );
     FuncRegistration::new("power_on_behavior")
         .set_into_module(&mut m, converters::fz_power_on_behavior);
+    FuncRegistration::new("lock").set_into_module(&mut m, crate::extends::fz_lock);
+    FuncRegistration::new("lock_operation_event")
+        .set_into_module(&mut m, crate::extends::fz_lock_operation_event);
+    FuncRegistration::new("lock_programming_event")
+        .set_into_module(&mut m, crate::extends::fz_lock_programming_event);
+    // a converter that sends `getPinCode`: a responder, in `from_zigbee` as an extend
+    FuncRegistration::new("lock_programming_event_read_pincode").set_into_module(&mut m, || {
+        crate::Extend {
+            responders: vec![crate::extends::lock_programming_event_read_pincode()],
+            ..Default::default()
+        }
+    });
+    FuncRegistration::new("lock_set_pin_code_response")
+        .set_into_module(&mut m, crate::extends::fz_lock_set_pin_code_response);
+    FuncRegistration::new("lock_pin_code_response")
+        .set_into_module(&mut m, crate::extends::fz_lock_pin_code_response);
+    FuncRegistration::new("lock_user_status_response")
+        .set_into_module(&mut m, crate::extends::fz_lock_user_status_response);
     // legacy IAS zone converters
     for (name, property, invert, postfix) in [
         ("ias_occupancy_alarm_1", "occupancy", false, false),
@@ -212,6 +230,14 @@ pub(in crate::script) fn tz_module() -> Module {
     FuncRegistration::new("level_config").set_into_module(&mut m, light::tz_level_config);
     FuncRegistration::new("ballast_config").set_into_module(&mut m, converters::tz_ballast_config);
     FuncRegistration::new("arm_mode").set_into_module(&mut m, converters::tz_arm_mode);
+    FuncRegistration::new("lock").set_into_module(&mut m, crate::extends::tz_lock);
+    FuncRegistration::new("pincode_lock").set_into_module(&mut m, crate::extends::tz_pincode_lock);
+    FuncRegistration::new("lock_userstatus")
+        .set_into_module(&mut m, crate::extends::tz_lock_userstatus);
+    FuncRegistration::new("lock_auto_relock_time")
+        .set_into_module(&mut m, crate::extends::tz_lock_auto_relock_time);
+    FuncRegistration::new("lock_sound_volume")
+        .set_into_module(&mut m, crate::extends::tz_lock_sound_volume);
     FuncRegistration::new("electrical_measurement_power")
         .set_into_module(&mut m, converters::tz_electrical_measurement_power);
     FuncRegistration::new("metering_power").set_into_module(&mut m, converters::tz_metering_power);

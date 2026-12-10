@@ -176,6 +176,13 @@ pub fn assert_object<'a>(
     })
 }
 
+/// JavaScript `Date.now()`: milliseconds since the Unix epoch.
+pub fn date_now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
+}
+
 /// `utils.toNumber(value, property)`: `Number.parseFloat(value)`, which must not be NaN.
 pub fn to_number(value: &Json, property: Option<&str>) -> Result<f64> {
     let n = js::parse_float(value);

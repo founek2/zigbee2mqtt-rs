@@ -3,143 +3,14 @@
 
 use serde_json::json;
 
-use super::incoming::IAS_ZONE;
 use devices::{Payload, PayloadExt};
 use protocol::zcl;
 
 const TUYA: u16 = 0xef00;
 
-#[derive(Clone, Copy)]
-enum Field {
-    U8(&'static str),
-    U16(&'static str),
-    I16(&'static str),
-}
-
-use Field::{I16, U8, U16};
-
-/// genOnOff `offWithEffect`, `onWithRecallGlobalScene`, `onWithTimedOff`
-const ON_OFF_COMMANDS: [(&str, &[Field]); 3] = [
-    ("offWithEffect", &[U8("effectid"), U8("effectvariant")]),
-    ("onWithRecallGlobalScene", &[]),
-    (
-        "onWithTimedOff",
-        &[U8("ctrlbits"), U16("ontime"), U16("offwaittime")],
-    ),
-];
-
-/// lightingColorCtrl commands (each followed by the optional `optionsMask` / `optionsOverride`).
-const COLOR_COMMANDS: &[(u8, &str, &[Field])] = &[
-    (
-        0x00,
-        "moveToHue",
-        &[U8("hue"), U8("direction"), U16("transtime")],
-    ),
-    (0x01, "moveHue", &[U8("movemode"), U8("rate")]),
-    (
-        0x02,
-        "stepHue",
-        &[U8("stepmode"), U8("stepsize"), U8("transtime")],
-    ),
-    (
-        0x03,
-        "moveToSaturation",
-        &[U8("saturation"), U16("transtime")],
-    ),
-    (0x04, "moveSaturation", &[U8("movemode"), U8("rate")]),
-    (
-        0x05,
-        "stepSaturation",
-        &[U8("stepmode"), U8("stepsize"), U8("transtime")],
-    ),
-    (
-        0x06,
-        "moveToHueAndSaturation",
-        &[U8("hue"), U8("saturation"), U16("transtime")],
-    ),
-    (
-        0x07,
-        "moveToColor",
-        &[U16("colorx"), U16("colory"), U16("transtime")],
-    ),
-    (0x08, "moveColor", &[I16("ratex"), I16("ratey")]),
-    (
-        0x09,
-        "stepColor",
-        &[I16("stepx"), I16("stepy"), U16("transtime")],
-    ),
-    (
-        0x0a,
-        "moveToColorTemp",
-        &[U16("colortemp"), U16("transtime")],
-    ),
-    (
-        0x40,
-        "enhancedMoveToHue",
-        &[U16("enhancehue"), U8("direction"), U16("transtime")],
-    ),
-    (0x41, "enhancedMoveHue", &[U8("movemode"), U16("rate")]),
-    (
-        0x42,
-        "enhancedStepHue",
-        &[U8("stepmode"), U16("stepsize"), U16("transtime")],
-    ),
-    (
-        0x43,
-        "enhancedMoveToHueAndSaturation",
-        &[U16("enhancehue"), U8("saturation"), U16("transtime")],
-    ),
-    (
-        0x44,
-        "colorLoopSet",
-        &[
-            U8("updateflags"),
-            U8("action"),
-            U8("direction"),
-            U16("time"),
-            U16("starthue"),
-        ],
-    ),
-    (0x47, "stopMoveStep", &[]),
-    (
-        0x4b,
-        "moveColorTemp",
-        &[U8("movemode"), U16("rate"), U16("minimum"), U16("maximum")],
-    ),
-    (
-        0x4c,
-        "stepColorTemp",
-        &[
-            U8("stepmode"),
-            U16("stepsize"),
-            U16("transtime"),
-            U16("minimum"),
-            U16("maximum"),
-        ],
-    ),
-];
-
-/// The parameters in order (0 for a payload too short, like herdsman's buffer reads).
-fn read_fields(r: &mut zcl::Reader, fields: &[Field], data: &mut Payload) {
-    for f in fields {
-        let (name, value) = match *f {
-            U8(n) => (n, json!(r.u8().unwrap_or_default())),
-            U16(n) => (n, json!(r.u16().unwrap_or_default())),
-            I16(n) => (n, json!(r.i16().unwrap_or_default())),
-        };
-        data.insert(name.into(), value);
-    }
-}
-
-/// The optional `optionsMask` / `optionsOverride` (ZCL 7).
-fn read_options(r: &mut zcl::Reader, data: &mut Payload) {
-    if let (Some(mask), Some(over)) = (r.u8(), r.u8()) {
-        data.set("optionsMask", mask);
-        data.set("optionsOverride", over);
-    }
-}
-
-/// Decodes the cluster specific commands the supported devices send.
+/// The cluster specific commands devices send: herdsman's table ([`zcl::decode_command`]), and
+/// the Tuya commands herdsman decodes with encodings of its own. `None`: zigbee-herdsman can't
+/// parse the frame, which reaches the converters as a `raw` message.
 pub(super) fn parse_cluster_command(
     cluster: u16,
     h: &zcl::Header,
@@ -148,18 +19,6 @@ pub(super) fn parse_cluster_command(
     let mut r = zcl::Reader::new(payload);
     let mut data = Payload::new();
     let name = match (cluster, h.server_to_client, h.command) {
-        (IAS_ZONE, true, 0x00) => {
-            data.set("zonestatus", json!(r.u16().unwrap_or_default()));
-            data.set("extendedstatus", json!(r.u8().unwrap_or_default()));
-            data.set("zoneID", json!(r.u8().unwrap_or_default()));
-            data.set("delay", json!(r.u16().unwrap_or_default()));
-            "statusChangeNotification".to_string()
-        }
-        (IAS_ZONE, true, 0x01) => {
-            data.set("zonetype", json!(r.u16().unwrap_or_default()));
-            data.set("manucode", json!(r.u16().unwrap_or_default()));
-            "enrollReq".to_string()
-        }
         // manuSpecificTuya (commands sent by the device are herdsman `commandsResponse`)
         (TUYA, true, id @ (0x01 | 0x02 | 0x05 | 0x06 | 0x0a)) => {
             data = devices::tuya::parse_datapoints(payload);
@@ -170,147 +29,27 @@ pub(super) fn parse_cluster_command(
                 0x06 => "activeStatusReport",
                 _ => "dataReportAlt",
             }
-            .into()
-        }
-        // hvacThermostat getWeeklyScheduleRsp: numoftrans, dayofweek, mode (bit 0 heat, bit 1
-        // cool), transitions of transitionTime (+ heatSetpoint, + coolSetpoint)
-        (0x0201, true, 0x00) => {
-            let count = r.u8().unwrap_or_default();
-            let dayofweek = r.u8().unwrap_or_default();
-            let mode = r.u8().unwrap_or_default();
-            let mut transitions = vec![];
-            for _ in 0..count {
-                let mut t = serde_json::Map::new();
-                t.set("transitionTime", json!(r.u16().unwrap_or_default()));
-                if mode & 1 != 0 {
-                    t.set("heatSetpoint", json!(r.i16().unwrap_or_default()));
-                }
-                if mode & 2 != 0 {
-                    t.set("coolSetpoint", json!(r.i16().unwrap_or_default()));
-                }
-                transitions.push(serde_json::Value::Object(t));
-            }
-            data.set("numoftrans", count);
-            data.set("dayofweek", dayofweek);
-            data.set("mode", mode);
-            data.set("transitions", serde_json::Value::Array(transitions));
-            "getWeeklyScheduleRsp".into()
-        }
-        // haApplianceEventsAlerts getAlertsRsp / alertsNotification: alertscount, then
-        // `aalert` as alertscount uint24 values
-        (0x0b02, true, id @ (0x00 | 0x01)) => {
-            let count = r.u8().unwrap_or_default();
-            let alerts: Vec<u64> = (0..count).map_while(|_| r.uint_n(3)).collect();
-            data.set("alertscount", count);
-            data.set("aalert", json!(alerts));
-            if id == 0 {
-                "getAlertsRsp"
-            } else {
-                "alertsNotification"
-            }
-            .into()
         }
         (TUYA, true, 0x11) => {
             data.set("seq", json!(r.u16().unwrap_or_default()));
             data.set("version", json!(r.u8().unwrap_or_default()));
-            "mcuVersionResponse".into()
+            "mcuVersionResponse"
         }
-        (TUYA, true, 0x24) => "mcuSyncTime".into(),
-        (TUYA, true, 0x25) => "mcuGatewayConnectionStatus".into(),
-        _ => return parse_control_command(cluster, h, payload),
-    };
-    Some((name, data))
-}
-
-/// genOnOff, closuresWindowCovering, genScenes, genLevelCtrl and lightingColorCtrl commands
-/// sent by remotes.
-fn parse_control_command(
-    cluster: u16,
-    h: &zcl::Header,
-    payload: &[u8],
-) -> Option<(String, Payload)> {
-    let mut r = zcl::Reader::new(payload);
-    let mut data = Payload::new();
-    let name = match (cluster, h.server_to_client, h.command) {
-        (0x0006, false, 0x00) => "off".into(),
-        (0x0006, false, 0x01) => "on".into(),
-        (0x0006, false, 0x02) => "toggle".into(),
-        (0x0006, false, id @ 0x40..=0x42) => {
-            let (name, fields) = ON_OFF_COMMANDS[usize::from(id - 0x40)];
-            read_fields(&mut r, fields, &mut data);
-            name.into()
-        }
-        (0x0300, false, id) => {
-            let (name, fields) = COLOR_COMMANDS
-                .iter()
-                .find(|(i, _, _)| *i == id)
-                .map(|(_, n, f)| (*n, *f))?;
-            read_fields(&mut r, fields, &mut data);
-            read_options(&mut r, &mut data);
-            name.into()
-        }
+        (TUYA, true, 0x24) => "mcuSyncTime",
+        (TUYA, true, 0x25) => "mcuGatewayConnectionStatus",
         // Tuya genOnOff extension (`tuya.clusters.addTuyaGenOnOffCluster`): button events
         (0x0006, false, 0xfd) => {
             data.set("value", json!(payload.first().copied().unwrap_or_default()));
             data.set("data", json!(payload.get(1..).unwrap_or_default()));
-            "tuyaAction".into()
+            "tuyaAction"
         }
-        // closuresWindowCovering
-        (0x0102, false, 0x00) => "upOpen".into(),
-        (0x0102, false, 0x01) => "downClose".into(),
-        (0x0102, false, 0x02) => "stop".into(),
-        // genScenes (zigbee-herdsman field names)
-        (0x0005, false, id @ 0x02..=0x05) => {
-            data.set("groupid", json!(r.u16().unwrap_or_default()));
-            if id != 0x03 || payload.len() > 2 {
-                data.set("sceneid", json!(r.u8().unwrap_or_default()));
-            }
-            if id == 0x05
-                && let Some(t) = r.u16()
-            {
-                data.set("transtime", t);
-            }
-            match id {
-                0x05 => "recall",
-                0x04 => "store",
-                0x02 => "remove",
-                _ => "removeAll",
-            }
-            .into()
+        _ => {
+            let (name, data) =
+                zcl::decode_command(cluster, h.server_to_client, h.command, payload)?;
+            return Some((name.to_string(), data));
         }
-        // genLevelCtrl
-        (0x0008, false, id @ 0x00..=0x07) => level_command(id, &mut r, &mut data),
-        // unknown to zigbee-herdsman: delivered as a `raw` message
-        _ => return None,
     };
-    Some((name, data))
-}
-
-/// genLevelCtrl `moveToLevel` / `move` / `step` / `stop` (and their `WithOnOff` variants).
-fn level_command(id: u8, r: &mut zcl::Reader, data: &mut Payload) -> String {
-    match id & 0x03 {
-        0x00 => {
-            data.set("level", json!(r.u8().unwrap_or_default()));
-            data.set("transtime", json!(r.u16().unwrap_or_default()));
-        }
-        0x01 => {
-            data.set("movemode", json!(r.u8().unwrap_or_default()));
-            data.set("rate", json!(r.u8().unwrap_or_default()));
-        }
-        0x02 => {
-            data.set("stepmode", json!(r.u8().unwrap_or_default()));
-            data.set("stepsize", json!(r.u8().unwrap_or_default()));
-            data.set("transtime", json!(r.u16().unwrap_or_default()));
-        }
-        _ => {}
-    }
-    read_options(r, data);
-    let base = ["moveToLevel", "move", "step", "stop"][usize::from(id & 0x03)];
-    if id >= 0x04 {
-        format!("{base}WithOnOff")
-    } else {
-        base.to_string()
-    }
+    Some((name.to_string(), data))
 }
 
 #[cfg(test)]
@@ -410,6 +149,32 @@ mod tests {
             ("offWithEffect", json!({"effectid": 0, "effectvariant": 0}))
         );
         assert!(parse_cluster_command(0x0300, &header(0x30), &[]).is_none());
+    }
+
+    #[test]
+    fn keypad_and_lock_commands_come_from_herdsmans_table() {
+        // ssIasAce arm from a keypad (client to server)
+        let (name, data) = parse_cluster_command(
+            0x0501,
+            &header(0x00),
+            &[0x00, 0x04, b'1', b'2', b'3', b'4', 0x00],
+        )
+        .unwrap();
+        assert_eq!(
+            (name.as_str(), Json::Object(data)),
+            ("arm", json!({"armmode": 0, "code": "1234", "zoneid": 0}))
+        );
+        // closuresDoorLock setPinCodeRsp (server to client)
+        let mut h = header(0x05);
+        h.server_to_client = true;
+        let (name, data) = parse_cluster_command(0x0101, &h, &[0x00]).unwrap();
+        assert_eq!(
+            (name.as_str(), Json::Object(data)),
+            ("setPinCodeRsp", json!({"status": 0}))
+        );
+        // a truncated operation event notification is `raw`, as zigbee-herdsman can't parse it
+        h.command = 0x20;
+        assert!(parse_cluster_command(0x0101, &h, &[0x00, 0x02]).is_none());
     }
 
     #[test]

@@ -15,6 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from expose import expose  # noqa: E402
 import inline  # noqa: E402
+import exposes_fn  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(HERE, *[".."] * 5))
 DEFS = os.environ.get("TUYA_DEFS", "tuya_defs.json")
@@ -271,7 +272,10 @@ FZ = {**{f"fz.{k}": f"fz::{k}()" for k in (
           "curtain_position_analog_output", "on_off_force_multiendpoint", "ewelink_action",
           "cover_position_via_brightness", "fan_speed", "command_arm", "command_arm_with_transaction",
           "command_emergency", "command_panic", "cover_state_via_onoff", "command_cover_open", "command_cover_close",
-          "command_cover_stop")},
+          "command_cover_stop", "lock", "lock_operation_event", "lock_programming_event",
+          "lock_set_pin_code_response", "lock_pin_code_response", "lock_user_status_response",
+          # a responder (an extend of converters only, allowed in from_zigbee)
+          "lock_programming_event_read_pincode")},
 
       "tuya.fz.power_outage_memory": "tuya::fz_power_outage_memory()",
       "tuya.fz.cover_options": "tuya::fz_cover_options()", "tuya.fz.cover_options_2": "tuya::fz_cover_options_2()",
@@ -314,7 +318,9 @@ FZ = {**{f"fz.{k}": f"fz::{k}()" for k in (
       # a responder (an extend of converters only, allowed in from_zigbee)
       "legrand.fzLegrand.stop_poll_on_checkin": "legrand::stop_poll_on_checkin()"}
 TZ = {**{f"tz.{k}": f"tz::{k}()" for k in ("identify", "squawk", "TYZB01_on_off", "thermostat_ac_louver_position",
-                                               "cover_via_brightness", "fan_speed", "arm_mode")},
+                                               "cover_via_brightness", "fan_speed", "arm_mode", "lock",
+                                               "pincode_lock", "lock_userstatus", "lock_auto_relock_time",
+                                               "lock_sound_volume")},
       # herdsman's generic tz.factory_reset (prepareDefinition) comes first and takes `reset`
       "tz.factory_reset": None,
       "tz.on_off": "tz::on_off()", "tz.battery_percentage_remaining": "tz::battery_percentage_remaining()", "tuya.tz.power_on_behavior_1": "tuya::tz_power_on_behavior_1()",
@@ -374,6 +380,22 @@ TZ = {**{f"tz.{k}": f"tz::{k}()" for k in ("identify", "squawk", "TYZB01_on_off"
 # local converters of devices/tuya.ts, recognised by their source; `local::` ones are in the base
 # module devices/tuya/base/local.rhai (the script gets `import "local";`)
 LOCAL = [("scene_${msg.endpoint.ID}", "fz::", "local::fz_ts0726_action()"),
+         # yale.ts fzLocal.ymc_action / solis_action / lia_action, YAYRD256HA2619's alarms
+         # (devices/yale/base/local.rhai)
+         ("action_source_user: msg.data[5]", "fz::", "local::fz_ymc_action()"),
+         ('4: "indeterminate"', "fz::", "local::fz_solis_action()"),
+         ("exercising all 4 unlock methods", "fz::", "local::fz_lia_action()"),
+         ('9: { action: "error_jammed", state: "UNLOCK"', "fz::", "local::fz_yayrd256_alarm()"),
+         # easyaccess.ts EasyCode903G2.1: actions from raw closuresDoorLock frames, `auto_relock`
+         ('14: "zigbee_unlock",', "fz::",
+          '#{ cluster: "closuresDoorLock", types: ["raw"], convert: |msg, meta| { '
+          'let b = msg.data.raw; let names = #{ "13": "lock", "14": "zigbee_unlock", "3": "rfid_unlock", "0": "keypad_unlock" }; '
+          'let at = |i| if i < b.len() { names.get(`${b[i]}`) } else { () }; '
+          'let v = at.call(4); if v == "lock" || v == "zigbee_unlock" { return #{ action: v }; } '
+          'let v = at.call(3); if v == () { #{} } else { #{ action: v } } } }'),
+         ("{ autoRelockTime: value ? 1 : 0 }", "tz::",
+          '#{ key: ["auto_relock"], convert_set: |key, value, meta| #{ actions: [zcl::write("closuresDoorLock", '
+          '"autoRelockTime", "uint32", if js_truthy(value) { 1 } else { 0 })], state: #{ auto_relock: value } } }'),
          # TS0201, WSD500A, IH-K009: no 200 % battery reports below 3 V
          ("zigbee-herdsman-converters/pull/8246", "fz::", "local::fz_ts0201_battery()"),
          # ZM-35H-Q, IH012-RT01 / RT02: PIR sensitivity and keep time
@@ -455,7 +477,15 @@ def split_top(s, sep):
     return out + [cur]
 
 
+DEVICE_FIELDS = {"manufacturerName": "manufacturer_name", "applicationVersion": "app_version",
+                 "softwareBuildID": "sw_build_id"}
+
+
 def includes_clause(term):
+    """`[..].includes(device.x)` / `device.x === v` -> (key, values)"""
+    m = re.fullmatch(r'device\??\.(manufacturerName|applicationVersion|softwareBuildID) === ("(?:[^"\\]|\\.)*"|\d+)', term.strip())
+    if m:
+        return DEVICE_FIELDS[m.group(1)], [json.loads(m.group(2))]
     m = re.fullmatch(r"\[([^\]]*)\]\.includes\(device\.(manufacturerName|applicationVersion|softwareBuildID)\)", term.strip())
     if not m:
         raise Unsupported(f"device predicate term {term[:60]}")
@@ -470,12 +500,19 @@ def device_condition(fn):
     body = re.sub(r"^\(?device\)? => ", "", src).strip()
     if body.startswith("(") and body.endswith(")") and len(split_top(body, " || ")) == 1 and body.count("(") == 1:
         body = body[1:-1]
+    # `device.x !== v && device.x !== w`: none of them
+    terms = [re.fullmatch(r'device\??\.(manufacturerName|applicationVersion|softwareBuildID) !== ("(?:[^"\\]|\\.)*"|\d+)', t.strip())
+             for t in split_top(body, " && ")]
+    if all(terms) and len({t.group(1) for t in terms}) == 1:
+        values = [json.loads(t.group(2)) for t in terms]
+        return f"#{{ {DEVICE_FIELDS[terms[0].group(1)]}: {json.dumps(values)}, not: true }}"
     maps = []
     for term in split_top(body, " || "):
         t = term.strip()
         if t.startswith("(") and t.endswith(")"):
             t = t[1:-1]
-        parts = [includes_clause(p) for p in split_top(t, " && ")]
+        # `device && ..`: herdsman always passes a device
+        parts = [includes_clause(p) for p in split_top(t, " && ") if p.strip() != "device"]
         fields = {}
         for k, v in parts:
             fields.setdefault(k, []).extend(v)
@@ -1128,6 +1165,36 @@ def wrapped_light(e):
     raise Unsupported(f"MUTATED m.light {sorted(diff)}")
 
 
+def yale_lock_extend(args):
+    """yale.ts `lockExtend(meta, lockStateOptions, binds)` -> `local::lock_extend(..)`
+    (devices/yale/base/local.rhai)."""
+    if len(args) > 3:
+        raise Unsupported("yale.lockExtend arguments")
+    out = []
+    if args:
+        meta = args[0] or {}
+        battery = meta.get("battery", {})
+        if set(meta) - {"battery", "pinCodeCount"} or set(battery) - {"dontDividePercentage"}:
+            raise Unsupported(f"yale.lockExtend meta {meta}")
+        parts = []
+        if "dontDividePercentage" in battery:
+            parts.append(f"battery: #{{ dont_divide_percentage: {json.dumps(battery['dontDividePercentage'])} }}")
+        if "pinCodeCount" in meta:
+            parts.append(f"pin_code_count: {meta['pinCodeCount']}")
+        out.append("#{ " + ", ".join(parts) + " }" if parts else "#{}")
+    if len(args) > 1:
+        options = args[1]
+        if options is False or options is None:
+            out.append("false" if options is False else "()")
+        elif isinstance(options, dict) and set(options) <= {"max"}:
+            out.append(f"#{{ max: {options['max']} }}" if options else "#{}")
+        else:
+            raise Unsupported(f"yale.lockExtend lockStateOptions {options}")
+    if len(args) > 2:
+        out.append("[" + ", ".join(q(c) for c in args[2]) + "]")
+    return f"local::lock_extend({', '.join(out)})"
+
+
 # vendor extends without arguments -> their native / inline equivalent
 VENDOR_EXTENDS = {
     "sunricher.externalSwitchType": "sunricher::external_switch_type()",
@@ -1314,6 +1381,15 @@ def known_extend(e):
         return []
     if n == "tuya.tuyaCoverSwitchType" and not args:
         return ["tuya::cover_switch_type()"]
+    if n == "m.lock":
+        a = args[0]
+        keys = {"endpointNames": "endpoint_names", "pinCodeCount": "pin_code_count",
+                "readPinCodeOnProgrammingEvent": "read_pin_code_on_programming_event"}
+        if set(a) - set(keys):
+            raise Unsupported(f"m.lock {sorted(set(a) - set(keys))}")
+        return ["lock(#{ " + ", ".join(f"{keys[k]}: {json.dumps(v)}" for k, v in a.items()) + " })"]
+    if n == "yale.lockExtend":
+        return [yale_lock_extend(args)]
     if n == "m.windowCovering":
         a = args[0]
         keys = {"controls": "controls", "stateSource": "state_source", "configureReporting": "configure_reporting",
@@ -1595,6 +1671,28 @@ class Configure:
             return None if env[expr] is None else int(env[expr])
         raise Unsupported(f"endpoint {expr}")
 
+    def if_chain_end(self, s):
+        """The length of `if (..) {..} else if (..) {..} .. else {..}` at the start of `s`."""
+        i = 0
+        while True:
+            depth, j = 0, i + 3
+            while True:
+                depth += {"(": 1, ")": -1}.get(s[j], 0)
+                if depth == 0:
+                    break
+                j += 1
+            after = s[j + 1:].lstrip()
+            _, end = self.block(after, 0)
+            i = len(s) - len(after) + end
+            tail = s[i:].lstrip()
+            if re.match(r"else if \(", tail):
+                i = len(s) - len(tail) + 5
+            elif re.match(r"else \{", tail):
+                _, end = self.block(tail, 5)
+                return len(s) - len(tail) + end
+            else:
+                return i
+
     def stmts(self, body, env, optional=False):
         i = 0
         body = re.sub(r"/\*.*?\*/", "", body, flags=re.S)
@@ -1635,6 +1733,11 @@ class Configure:
                     self.add(nested("zcl::attempt(", [steps.lines]), optional)
                 i += end + (len(rest[end:]) - len(after)) + cend
                 continue
+            m = re.match(r'if \(device\.powerSource === "Unknown"\) \{\s*device\.powerSource = "([^"]+)";\s*device\.save\(\);\s*\}', rest)
+            if m:
+                self.lines.append(f"zcl::set_power_source_when_unknown({q(m.group(1))})")
+                i += m.end()
+                continue
             m = re.match(r"if \((?!device\.getEndpoint)", rest)
             if m:
                 # if (<device predicate>) { .. } else { .. }
@@ -1657,6 +1760,11 @@ class Configure:
                     einner, eend = self.block(tail, em.end() - 1)
                     no.stmts(einner, dict(env), optional)
                     consumed = (len(rest) - len(tail)) + eend
+                elif re.match(r"else if \(", tail):
+                    # `else if (..) {..}`: the else branch is the rest of the chain
+                    chain = 5 + self.if_chain_end(tail[5:])
+                    no.stmts(tail[5:chain], dict(env), optional)
+                    consumed = (len(rest) - len(tail)) + chain
                 self.lines.append(nested(f"zcl::if_device({device_condition('(device) => ' + cond)}, ", [yes.lines, no.lines]))
                 i += consumed
                 continue
@@ -1980,7 +2088,10 @@ def emit(d):
         enhanced_hue = entity_condition(enhanced_hue["fn"])
     elif enhanced_hue is not None and not isinstance(enhanced_hue, bool):
         raise Unsupported("meta supportsEnhancedHue")
-    if set(meta) - {"multiEndpoint", "multiEndpointSkip", "disableDefaultResponse", "disableActionGroup", "tuyaDatapoints", "tuyaSendCommand", "thermostat", "battery", "omitOptionalLevelAndColorParams", "publishDuplicateTransaction", "supportsEnhancedHue"} - set(light_meta) - set(cover_meta):
+    pin_code_count = meta.get("pinCodeCount")
+    if pin_code_count is not None and not isinstance(pin_code_count, int):
+        raise Unsupported("meta pinCodeCount")
+    if set(meta) - {"multiEndpoint", "multiEndpointSkip", "disableDefaultResponse", "disableActionGroup", "tuyaDatapoints", "tuyaSendCommand", "thermostat", "battery", "omitOptionalLevelAndColorParams", "publishDuplicateTransaction", "supportsEnhancedHue", "pinCodeCount"} - set(light_meta) - set(cover_meta):
         raise Unsupported(f"meta {sorted(set(meta))}")
     if light_meta:
         for k, v in list(light_meta.items()):
@@ -2053,8 +2164,12 @@ def emit(d):
                    for k, v in light_meta.items() if v)
     tz = [t.replace("{LIGHT_ARGS}", f"#{{ {la} }}" if la else "") for t in tz]
     cfg = configure(d["configure"])
+    exposes_fn_lines = None
     if isinstance(d["exposes"], dict):
-        raise Unsupported("exposes function")
+        try:
+            exposes_fn_lines = exposes_fn.closure(d)
+        except exposes_fn.Unsupported as err:
+            raise Unsupported(str(err)) from err
     L = [f"// {d['vendor']} {d['model']} — {d['description']}",
          f"// Port of the zigbee-herdsman-converters definition (src/devices/{d.get('file', 'tuya.js')[:-3]}.ts, {q(d['model'])})."]
     L += [f"// {n}" for n in notes + NOTES] + ["", "device(#{"]
@@ -2067,6 +2182,8 @@ def emit(d):
         L.append(f"    disable_default_response: {ddr if isinstance(ddr, str) else 'true'},")
     if omit_optional:
         L.append("    omit_optional_level_and_color_params: true,")
+    if pin_code_count is not None:
+        L.append(f"    pin_code_count: {pin_code_count},")
     if enhanced_hue:
         L.append(f"    supports_enhanced_hue: {enhanced_hue if isinstance(enhanced_hue, str) else 'true'},")
     publish_duplicate = meta.get("publishDuplicateTransaction")
@@ -2095,7 +2212,9 @@ def emit(d):
     dt = cfg.device_type or (device_types[-1] if device_types else None)
     if dt:
         L.append(f"    device_type: {q(dt)},")
-    if d["endpoint"]:
+    if d["endpoint"] and inline.endpoints(d["endpoint"]):
+        L.append(f"    endpoints: {inline.endpoints(d['endpoint'])},")
+    elif d["endpoint"]:
         eps = endpoint_fn(d["endpoint"])
         L.append(f"    endpoints: #{{ {', '.join(f'{q(k) if not k.isidentifier() or k in ('default',) else k}: {v}' for k, v in eps.items())} }},")
     if meta.get("multiEndpoint"):
@@ -2104,7 +2223,9 @@ def emit(d):
         L.append(f"    multi_endpoint_skip: {json.dumps(meta['multiEndpointSkip'])},")
     if options:
         L += ["", "    options: ["] + [f"        {o}," for o in options] + ["    ],"]
-    if d["exposes"]:
+    if exposes_fn_lines:
+        L += [""] + exposes_fn_lines
+    elif d["exposes"]:
         try:
             lines = [f"        {expose(x)}," for x in d["exposes"]]
         except (ValueError, KeyError, SystemExit) as err:

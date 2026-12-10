@@ -5,7 +5,7 @@
 //! `js_truthy`, `math_round`, `parse_json`, `json_stringify`, `to_fixed`; `logger.warning(text)` as
 //! `log_warning(text)`.
 
-use rhai::{Dynamic, Engine, Map};
+use rhai::{Array, Dynamic, Engine, Map};
 
 use super::super::RhaiResult;
 use super::super::convert::{strings, to_json};
@@ -86,6 +86,27 @@ pub(in crate::script) fn register_utils(engine: &mut Engine) {
             utils::to_number(&to_json(&value), Some(property)).map_err(|e| e.to_string().into())
         },
     );
+    // utils.isDummyDevice(device): the device of an exposes function is herdsman's dummy device
+    engine.register_fn("is_dummy_device", |device: Map| {
+        device.contains_key("is_dummy_device")
+    });
+    // device.getEndpoint(id): the endpoint of `device.endpoints` with this ID, else ()
+    engine.register_fn("get_endpoint", |device: Map, id: i64| {
+        let endpoints = device
+            .get("endpoints")
+            .and_then(Dynamic::read_lock::<Array>);
+        endpoints
+            .and_then(|eps| {
+                eps.iter()
+                    .find(|ep| {
+                        ep.read_lock::<Map>()
+                            .and_then(|m| m.get("id").and_then(|i| i.as_int().ok()))
+                            == Some(id)
+                    })
+                    .cloned()
+            })
+            .unwrap_or(Dynamic::UNIT)
+    });
     // utils.assertString(value, property) / utils.assertNumber(value, property)
     engine.register_fn(
         "assert_string",

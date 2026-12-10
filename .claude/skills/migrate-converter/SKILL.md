@@ -173,8 +173,10 @@ deliberately kept), say so in the script's header comment and in your summary.
 `--model-id` / `--manufacturer` / `--app-version` / `--sw-build-id` pick the device to match when the defaults (first
 zigbee model / fingerprint) aren't the one you ported. `--dir <path>` compares a script outside `devices/`.
 Definitions with `exposes_are_dynamic` are compared for a device without endpoints (and without
-firmware unless `--sw-build-id` gives one to both sides), so check the device-dependent parts by
-reasoning (and with a test on a device with endpoints). A definition matching only by fingerprint
+firmware unless `--sw-build-id` gives one to both sides); `--dummy` compares zigbee2mqtt's dummy
+device instead, and `--exposes-only` compares only exposes and options (another device of the
+definition, whose manufacturer may be a white label's). Check what depends on the endpoints by
+reasoning and with a test on a device with endpoints; compare.py never resolves endpoint names. A definition matching only by fingerprint
 endpoints is looked up by its model; when another definition shares its model ID and manufacturer,
 compare it with `--dir` pointing at a directory that holds only its script.
 
@@ -182,7 +184,7 @@ To see what a script publishes without herdsman, run the binary directly. It pri
 per model ID: the matched definition's `bridge/devices` payload, or an error.
 
 ```bash
-cargo run -q --bin print-definition -- <modelID>... [--manufacturer NAME] [--app-version N] [--sw-build-id ID] [--model MODEL] [--devices DIR]
+cargo run -q --bin print-definition -- <modelID>... [--manufacturer NAME] [--app-version N] [--sw-build-id ID] [--model MODEL] [--devices DIR] [--dummy]
 ```
 
 Matching exposes don't prove the converters right. Add a test to `devices/src/tests/<brand>.rs`

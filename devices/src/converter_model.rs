@@ -312,6 +312,17 @@ impl<'a> SetMeta<'a> {
         }
     }
 
+    /// `utils.getMetaValue(entity, meta.mapped, "pinCodeCount")`: of a group, the first member's
+    /// with one.
+    pub fn pin_code_count(&self) -> Option<u16> {
+        match self.target {
+            ConvertTarget::Group(group) => {
+                group.members.iter().find_map(|m| m.flags.pin_code_count)
+            }
+            ConvertTarget::Endpoint(_) => self.meta.flags.pin_code_count,
+        }
+    }
+
     /// herdsman `entity.ID` of a request to an endpoint: the target endpoint, else the one
     /// `endpoint_name` names, else the device's first.
     pub fn endpoint_id(&self) -> u8 {
@@ -370,16 +381,41 @@ pub struct EndpointNames {
     pub multi_endpoint: bool,
     /// `meta.multiEndpointSkip`: properties published without the endpoint name.
     pub skip: Vec<String>,
+    /// `endpoint: (device) => ({..})` computed from the device (its endpoints), instead of `map`.
+    pub function: Option<EndpointsFn>,
+}
+
+/// The names of a device's endpoints computed from the device (a script's `endpoints: |device|`).
+pub type NativeEndpoints = Arc<dyn Fn(&DeviceRecord) -> Vec<(String, u8)> + Send + Sync>;
+
+/// [`NativeEndpoints`] of [`EndpointNames`] (equal when it is the same function).
+#[derive(Clone)]
+pub struct EndpointsFn(pub NativeEndpoints);
+
+impl std::fmt::Debug for EndpointsFn {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("EndpointsFn")
+    }
+}
+
+impl PartialEq for EndpointsFn {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
 }
 
 impl EndpointNames {
     /// Whether the definition names endpoints at all (`definition.endpoint` is set).
     pub fn is_defined(&self) -> bool {
-        !self.map.is_empty() || self.existing_only
+        !self.map.is_empty() || self.existing_only || self.function.is_some()
     }
 
-    /// `definition.endpoint(device)`; without a device (herdsman's dummy device) all names.
+    /// `definition.endpoint(device)`; without a device (herdsman's dummy device) all names (none
+    /// for a function, which needs the device's endpoints).
     pub fn resolve(&self, device: Option<&DeviceRecord>) -> Vec<(String, u8)> {
+        if let Some(EndpointsFn(f)) = &self.function {
+            return device.map(|d| f(d)).unwrap_or_default();
+        }
         match device {
             Some(d) if self.existing_only => self
                 .map
@@ -726,6 +762,8 @@ pub struct DefinitionFlags {
     /// `meta.disableDefaultResponse`: cluster commands of `/set` are sent with the frame's
     /// disable default response bit, without waiting for one (herdsman `utils.getOptions`).
     pub disable_default_response: bool,
+    /// `meta.pinCodeCount`: the number of pincode users of a lock (`tz.pincode_lock`, ..)
+    pub pin_code_count: Option<u16>,
 }
 
 /// A [`DefinitionFlags`] flag that a definition sets for the devices matching a condition
@@ -737,7 +775,7 @@ pub enum DefinitionFlag {
 }
 
 impl DefinitionFlags {
-    /// Both flags of either (`Object.assign` of extend metas only ever sets them).
+    /// The flags of either (`Object.assign` of extend metas only ever sets them).
     #[must_use]
     pub fn or(self, other: Self) -> Self {
         Self {
@@ -750,6 +788,8 @@ impl DefinitionFlags {
             disable_action_group: self.disable_action_group || other.disable_action_group,
             disable_default_response: self.disable_default_response
                 || other.disable_default_response,
+            // the first extend's value wins (`{...ext.meta, ...meta}`)
+            pin_code_count: self.pin_code_count.or(other.pin_code_count),
         }
     }
 

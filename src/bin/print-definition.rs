@@ -18,6 +18,7 @@ Options:
   --sw-build-id ID      softwareBuildID of the device (fingerprints)
   --model MODEL         definition to use when no device matches (fingerprints with endpoints)
   --devices DIR         *.rhai definitions below DIR instead of the ones built into the binary
+  --dummy               exposes for herdsman's dummy device (as in bridge/definitions)
   --docs                regenerate the device table of docs/devices.md (run in the repository
                         root) from the bundled definitions and docs/verified.yaml";
 
@@ -37,6 +38,7 @@ fn parse(args: &[String]) -> Result<(PrintOptions, Vec<String>), String> {
             "--sw-build-id" => options.sw_build_id = Some(value(a)?),
             "--model" => options.model = Some(value(a)?),
             "--devices" => options.devices = Some(value(a)?.into()),
+            "--dummy" => options.dummy = true,
             o if o.starts_with("--") => return Err(format!("unknown option {o}")),
             id => ids.push(id.to_string()),
         }

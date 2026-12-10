@@ -261,6 +261,7 @@ pub(super) fn register_endpoints(engine: &mut Engine) {
                     .get("multi_endpoint_skip")
                     .map(strings)
                     .unwrap_or_default(),
+                ..Default::default()
             }),
             ..Default::default()
         })

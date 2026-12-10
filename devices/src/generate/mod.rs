@@ -32,6 +32,7 @@ enum Gen {
     Occupancy,
     IasZone,
     Covering,
+    Lock,
     Identify,
     /// herdsman generates an extend zigbee2mqtt-rs has no equivalent of
     Unsupported(&'static str),
@@ -102,14 +103,16 @@ enum Cached {
     ColorTempPhysicalMin,
     ColorTempPhysicalMax,
     MeasurementType,
+    NumOfPinUsersSupported,
 }
 
 impl Cached {
-    const ALL: [Self; 4] = [
+    const ALL: [Self; 5] = [
         Self::ColorCapabilities,
         Self::ColorTempPhysicalMin,
         Self::ColorTempPhysicalMax,
         Self::MeasurementType,
+        Self::NumOfPinUsersSupported,
     ];
 
     fn key(self) -> (&'static str, &'static str) {
@@ -118,6 +121,7 @@ impl Cached {
             Self::ColorTempPhysicalMin => ("lightingColorCtrl", "colorTempPhysicalMin"),
             Self::ColorTempPhysicalMax => ("lightingColorCtrl", "colorTempPhysicalMax"),
             Self::MeasurementType => ("haElectricalMeasurement", "measurementType"),
+            Self::NumOfPinUsersSupported => ("closuresDoorLock", "numOfPinUsersSupported"),
         }
     }
 }
@@ -233,6 +237,13 @@ fn generate(d: &Inputs, kind: Gen, eps: &[&Endpoint]) -> Vec<Generated> {
             call("window_covering", &json!({"controls": ["lift", "tilt"]})),
             &["state", "position", "tilt", "cover_mode"],
         )],
+        // `extenderLock`: the first endpoint only (herdsman warns about the others)
+        Gen::Lock => {
+            let count = eps
+                .first()
+                .map_or(50, |ep| cached_bits(ep, Cached::NumOfPinUsersSupported, 50));
+            one(call("lock", &json!({"pin_code_count": count})))
+        }
         Gen::Identify => one("identify()".into()),
         Gen::Unsupported(extend) => one(format!(
             "// m.{extend}(): not supported by zigbee2mqtt-rs yet"

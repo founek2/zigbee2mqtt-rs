@@ -73,10 +73,10 @@ it agreed before writing them.
 | **B1** | Covers driven by level or on/off | 12 | S | | done |
 | **B2** | Fans | 2 | S–M | | done (7 with the fans of other batches) |
 | **B3** | IAS ACE keypads and alarm panels | 18 | M | | done |
-| **B4** | Door locks (Yale, Kwikset, ...) | 51 | L, design first | | todo |
+| **B4** | Door locks (Yale, Kwikset, ...) | 51 | L, design first | | partly: 44 done, 7 left (see its outcome) |
 | **B5** | Mutated modern extends | 5 | S–M | | done |
 | **B6** | Polling (`m.poll`) | 7 | M | | done |
-| **B7** | Exposes computed from options and device | 29 | M, design first | | todo |
+| **B7** | Exposes computed from options and device | 29 | M, design first | | done (25 in the final list) |
 | **B8** | Custom cluster commands | 0 (unblocks 62) | L, design first | | todo |
 | **B9** | `onEvent` handlers | 4 | S | | partly: 3 done, PSBZS A1 moved to C4 |
 | **C1** | Tuya datapoint extends and converters | 41 | M | A1 | todo |
@@ -108,7 +108,7 @@ Totals and coverage after each phase:
 
 Phase A needs no design and goes first. Within phase B the order can follow the payoff:
 
-1. B4 (51 definitions).
+1. B4 (51 definitions; 44 done).
 2. B8, which C3, D2a, D2d, D2e, D2g and D3 need (62 definitions).
 3. B7, then the rest.
 
@@ -248,6 +248,40 @@ added on the way, which later batches can use:
 * reporting configs with `change: null` (a null reportable change, recorded as herdsman does);
 * `m.text`'s `validate`, `without_exposes(ext)` for wrappers that change an extend's exposes,
   `reconfigure_reportings_on_device_announce()`, and `deviceInterview:successful` hooks.
+
+**Outcome of B7** (2026-12-10). 25 definitions ported, with exposes and options identical to
+zigbee2mqtt's for every device of each definition (each fingerprint and zigbee model) and for
+the dummy device. Added on the way:
+
+* `exposes: |device, options| [..]` closures, with herdsman's `device` fields, `is_dummy_device`
+  and `device.get_endpoint(id)`; the tuya scripts generate them from herdsman's results for each
+  device (`exposes_fn.py`), and `compare.py --dummy` / `--exposes-only` compare the variants;
+* `endpoints: |device| #{..}` closures for `endpoint` functions that read the device's endpoints
+  (4 here, 6 more in herdsman: FLS-M, A319463, LD6, Cigol Connect, ptvo.switch, ACW02-ZB);
+* `zcl::set_power_source_when_unknown(..)`, and `else if` chains, `device && ..`, `===` and `!==`
+  in configure and device conditions.
+
+**Outcome of B4** (2026-12-10). 44 of the 51 definitions ported, all with exposes and options
+identical to zigbee2mqtt's, and their converters checked against herdsman's in
+`devices/src/tests/locks.rs`. Added on the way:
+
+* the lock converters (`fz.lock`, the operation / programming events, the pincode and user status
+  responses, `fz.lock_programming_event_read_pincode` as a responder, `tz.lock`,
+  `tz.pincode_lock`, `tz.lock_userstatus`, the auto relock time and sound volume) and presets
+  natively in `devices/src/extends/lock.rs`, `m.lock()`, and the `pin_code_count` meta (also in a
+  local `extend(#{..})`); generated definitions get `m.lock` for closuresDoorLock;
+* incoming cluster commands decoded from herdsman's table (`zcl::decode_command`, a port of
+  `parsePayloadCluster` with its conditions, list lengths and non-values) instead of a hand list.
+  This also fixes B3's keypads, whose `arm` and `getPanelStatus` arrived as `raw`;
+* Yale's `lockExtend` and four local converters in `devices/yale/base/local.rhai`; `dump.js`
+  names extends a device file defines for itself (`yale.lockExtend`);
+* an `extend(#{ from_zigbee, responders })` in `from_zigbee`, for converters that also read.
+
+Left, each a hand port: Datek 0402946 (manufacturer attributes of closuresDoorLock and genBasic,
+five setters), the three Onesti locks (Nimly, NimlyCodePRO, easyCodeTouch_v1: PIN code decoding
+and their own attributes), Heimgard HT-SLM-2 (`heimgard.fzLocal` / `tzLocal`), Wyze WLCKG1 (raw
+frames of cluster 0xFC00 with a sequence check that needs state kept between messages, which
+scripts can't keep yet) and Yale ZYA-C4-MOD-S (`manuSpecificAssaDoorLock`, after B8).
 
 ## 6. Phase C: Tuya
 

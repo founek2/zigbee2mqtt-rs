@@ -317,6 +317,15 @@ pub(in crate::script) fn expose_module() -> Module {
         "trigger_indicator" => presets::trigger_indicator,
         "switch_type" => presets::switch_type,
         "light_color_options" => presets::light_color_options,
+        "lock" => presets::lock,
+        "pincode" => presets::pincode,
+        "lock_action" => presets::lock_action,
+        "lock_action_source_name" => presets::lock_action_source_name,
+        "lock_action_user" => presets::lock_action_user,
+        "auto_relock_time" => presets::auto_relock_time,
+        "sound_volume" => presets::sound_volume,
+        "door_state" => presets::door_state,
+        "expose_pin" => presets::expose_pin,
     }
     FuncRegistration::new("angle").set_into_module(&mut m, |name: &str| presets::angle(name));
     FuncRegistration::new("cube_side")

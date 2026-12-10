@@ -201,9 +201,7 @@ pub fn spatial_learning() -> Extend {
         let mut actions = vec![];
         if value == &json!("start_learning") {
             // sub command 0, then the sequence: the time in ms (uint64 LE)
-            let now = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX));
+            let now = crate::utils::date_now();
             let mut payload = vec![0x00];
             payload.extend_from_slice(&now.to_le_bytes());
             actions.push(Action::Zcl(ZclAction::command(CLUSTER, 0x04, payload)));

@@ -71,6 +71,7 @@ pub fn load_source(
     let script = Compiled {
         ast: Arc::new(AST::new_from_module(module)),
         calls_native: native::calls_native(text) || imported.calls_native,
+        env: env.clone(),
     };
     // the closures kept by native code ([`closure`]) are called with the same AST
     let _ = env.set(ScriptEnv {
@@ -99,6 +100,8 @@ pub(super) fn closure(ptr: FnPtr) -> Result<ScriptClosure, String> {
 struct Compiled {
     ast: Arc<AST>,
     calls_native: bool,
+    /// The environment of the script's closures kept by native code (set once it is loaded).
+    env: Arc<OnceLock<ScriptEnv>>,
 }
 
 fn script_fn(d: Option<&Dynamic>, script: &Compiled) -> Option<ScriptFn> {
@@ -193,7 +196,12 @@ fn parse_extend(m: &Map, script: &Compiled) -> Result<Extend> {
             from_zigbee.push(native);
             continue;
         }
-        if let Some(pair) = item.clone().try_cast::<Extend>() {
+        // a native pair, or a script's `extend(#{ from_zigbee, responders })`
+        let pair = match item.clone().try_cast::<ScriptExtend>() {
+            Some(ScriptExtend(map)) => Some(parse_extend(&map, script)?),
+            None => item.clone().try_cast::<Extend>(),
+        };
+        if let Some(pair) = pair {
             if !(pair.exposes.is_empty()
                 && pair.to_zigbee.is_empty()
                 && pair.configure.is_empty()
@@ -262,7 +270,7 @@ fn parse_extend(m: &Map, script: &Compiled) -> Result<Extend> {
         });
     }
 
-    let dynamic_exposes = match m.get("device_exposes") {
+    let mut dynamic_exposes = match m.get("device_exposes") {
         Some(d) => {
             vec![device_exposes(d.clone().into_array().map_err(|t| {
                 anyhow!("device_exposes must be an array, got {t}")
@@ -270,29 +278,52 @@ fn parse_extend(m: &Map, script: &Compiled) -> Result<Extend> {
         }
         None => vec![],
     };
+    // `exposes: |device, options| [..]` (herdsman `exposes: (device, options) => [..]`)
+    let exposes = match m.get("exposes") {
+        Some(f) if f.is_fnptr() => {
+            if !dynamic_exposes.is_empty() {
+                bail!("exposes: a function can't be combined with device_exposes");
+            }
+            dynamic_exposes.push(exposes_fn(ScriptClosure {
+                ptr: f.clone().cast::<FnPtr>(),
+                env: script.env.clone(),
+            }));
+            vec![]
+        }
+        _ => cast_all(get_array(m, "exposes"), "Expose")?,
+    };
     // `endpoint: (device) => ({..})` + `meta: {multiEndpoint, multiEndpointSkip}`
+    let multi_endpoint = flag(m, "multi_endpoint", false);
+    let skip = m
+        .get("multi_endpoint_skip")
+        .map(strings)
+        .unwrap_or_default();
     let endpoints = match m.get("endpoints") {
+        // `endpoints: |device| #{..}`: computed from the device's endpoints
+        Some(f) if f.is_fnptr() => Some(crate::EndpointNames {
+            function: Some(crate::EndpointsFn(endpoints_fn(ScriptClosure {
+                ptr: f.clone().cast::<FnPtr>(),
+                env: script.env.clone(),
+            }))),
+            multi_endpoint,
+            skip,
+            ..Default::default()
+        }),
         Some(e) => Some(crate::EndpointNames {
             map: endpoint_map(Some(e)).map_err(|e| anyhow!("{e}"))?,
-            existing_only: false,
-            multi_endpoint: flag(m, "multi_endpoint", false),
-            skip: m
-                .get("multi_endpoint_skip")
-                .map(strings)
-                .unwrap_or_default(),
+            multi_endpoint,
+            skip,
+            ..Default::default()
         }),
-        None if flag(m, "multi_endpoint", false) => Some(crate::EndpointNames {
-            multi_endpoint: true,
-            skip: m
-                .get("multi_endpoint_skip")
-                .map(strings)
-                .unwrap_or_default(),
+        None if multi_endpoint => Some(crate::EndpointNames {
+            multi_endpoint,
+            skip,
             ..Default::default()
         }),
         None => None,
     };
     Ok(Extend {
-        exposes: cast_all(get_array(m, "exposes"), "Expose")?,
+        exposes,
         options: cast_all(get_array(m, "options"), "Expose")?,
         from_zigbee,
         to_zigbee,
@@ -302,8 +333,27 @@ fn parse_extend(m: &Map, script: &Compiled) -> Result<Extend> {
         endpoints,
         on_event: event_hooks(m)?,
         poll: polls(m)?,
+        flags: definition_flags(m),
         ..Default::default()
     })
+}
+
+/// The `meta` flags of a definition or an extend (`supports_enhanced_hue: true`,
+/// `pin_code_count: 250`, ..).
+fn definition_flags(m: &Map) -> crate::DefinitionFlags {
+    crate::DefinitionFlags {
+        supports_enhanced_hue: flag(m, "supports_enhanced_hue", false),
+        disable_default_response: flag(m, "disable_default_response", false),
+        cover_inverted: flag(m, "cover_inverted", false),
+        omit_optional_level_and_color_params: flag(
+            m,
+            "omit_optional_level_and_color_params",
+            false,
+        ),
+        publish_duplicate_transaction: flag(m, "publish_duplicate_transaction", false),
+        disable_action_group: flag(m, "disable_action_group", false),
+        pin_code_count: opt_u16(m, "pin_code_count"),
+    }
 }
 
 /// `poll: #{ interval, option, actions }` (or a list of them): herdsman `m.poll`.
@@ -396,6 +446,34 @@ fn device_exposes(items: Array) -> Result<crate::NativeExposes> {
     }))
 }
 
+/// An exposes function of the script: the exposes of a device (or of herdsman's dummy device)
+/// with its options. A failing function is logged and exposes nothing.
+fn exposes_fn(f: ScriptClosure) -> crate::NativeExposes {
+    Arc::new(move |device, options| {
+        f.call_exposes(device, options).unwrap_or_else(|e| {
+            // herdsman `processExtensions`
+            let ieee =
+                device.map_or_else(|| "dummy-device".to_string(), |d| d.ieee_addr.to_string());
+            tracing::error!("Failed to process exposes for '{ieee}' ({e:#})");
+            vec![]
+        })
+    })
+}
+
+/// An endpoint function of the script: the names of the device's endpoints. A failing function
+/// is logged and names none.
+fn endpoints_fn(f: ScriptClosure) -> crate::NativeEndpoints {
+    Arc::new(move |device| {
+        f.call_endpoints(device).unwrap_or_else(|e| {
+            tracing::error!(
+                "Failed to get the endpoints of '{}' ({e:#})",
+                device.ieee_addr
+            );
+            vec![]
+        })
+    })
+}
+
 fn parse_definition(m: Map, script: &Compiled) -> Result<Definition> {
     let fingerprint = fingerprints(get_array(&m, "fingerprint"))?;
     let white_label = get_array(&m, "white_label")
@@ -453,18 +531,7 @@ fn parse_definition(m: Map, script: &Compiled) -> Result<Definition> {
         on_event: parts.on_event,
         time_response: None,
         skip_default_response: false,
-        flags: crate::DefinitionFlags {
-            supports_enhanced_hue: flag(&m, "supports_enhanced_hue", false),
-            disable_default_response: flag(&m, "disable_default_response", false),
-            cover_inverted: flag(&m, "cover_inverted", false),
-            omit_optional_level_and_color_params: flag(
-                &m,
-                "omit_optional_level_and_color_params",
-                false,
-            ),
-            publish_duplicate_transaction: flag(&m, "publish_duplicate_transaction", false),
-            disable_action_group: flag(&m, "disable_action_group", false),
-        },
+        flags: definition_flags(&m),
         flag_conditions,
         device_type: m
             .get("device_type")

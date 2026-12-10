@@ -324,6 +324,10 @@ pub(in crate::script) fn zcl_module() -> Module {
     FuncRegistration::new("set_power_source").set_into_module(&mut m, |p: &str| {
         Action::set_device_field(DeviceField::PowerSource, p)
     });
+    // `if (device.powerSource === "Unknown") { device.powerSource = ..; device.save(); }`
+    FuncRegistration::new("set_power_source_when_unknown").set_into_module(&mut m, |p: &str| {
+        crate::extends::set_power_source_when_unknown(p)
+    });
     FuncRegistration::new("save_attributes").set_into_module(&mut m, |c: &str, d: Dynamic| {
         save_attributes(c, &d, &Map::new())
     });

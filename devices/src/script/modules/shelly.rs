@@ -110,7 +110,7 @@ pub(in crate::script) fn shelly_module() -> Module {
                     map: endpoint_map(Some(&e))?,
                     existing_only: true,
                     multi_endpoint: true,
-                    skip: vec![],
+                    ..Default::default()
                 }),
                 ..Default::default()
             })

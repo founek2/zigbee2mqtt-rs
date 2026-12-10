@@ -176,6 +176,7 @@ fn nous_c2_fingerbot_and_e12_warm_up_timer() {
 
 #[test]
 fn nous_l14_units_depend_on_the_manufacturer() {
+    // a white label of neo.ts NAS-WV03B
     let (_reg, def, dev) = nous_tuya("L14", "_TZE204_nnhwcvbk", "0x00124b0000000114");
     let unit = |device: Option<&DeviceRecord>| {
         def.exposes_for(device)
@@ -183,9 +184,12 @@ fn nous_l14_units_depend_on_the_manufacturer() {
             .find(|e| e.name.as_deref() == Some("water_total"))
             .and_then(|e| e.unit)
     };
-    // gallons on the L14, liters for herdsman's dummy device (documentation)
+    // gallons on the L14 and for herdsman's dummy device (`!device` never holds for it), liters
+    // on the NAS-WV05B2-L
     assert_eq!(unit(Some(&dev)).as_deref(), Some("gal"));
-    assert_eq!(unit(None).as_deref(), Some("L"));
+    assert_eq!(unit(None).as_deref(), Some("gal"));
+    let liters = tuya_device("TS0601", "_TZE284_z7a2jmyy");
+    assert_eq!(unit(Some(&liters)).as_deref(), Some("L"));
     let names = |device: Option<&DeviceRecord>| -> Vec<String> {
         def.exposes_for(device)
             .into_iter()

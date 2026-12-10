@@ -2,7 +2,11 @@
 // Prints a zigbee-herdsman-converters definition the way zigbee2mqtt publishes it in
 // `bridge/devices` (exposes incl. linkquality, options), plus what is needed to port it.
 //
-//   node hc-definition.js <model> [--model-id <zigbee modelID>] [--manufacturer <name>] [--sw-build-id <version>]
+//   node hc-definition.js <model> [--model-id <zigbee modelID>] [--manufacturer <name>] [--app-version <n>]
+//                         [--sw-build-id <version>] [--dummy]
+//
+// --dummy computes function exposes for zigbee2mqtt's dummy device (`{isDummyDevice: true}`, as in
+// `bridge/definitions`) instead of a device built from the other options.
 //
 // <model> is the zigbee2mqtt model ("SNZB-02LD") or a white label model ("HG08007").
 // Needs zigbee-herdsman-converters resolvable from NODE_PATH (see hc-setup.sh).
@@ -49,10 +53,12 @@ if (!found) {
 const { def: raw, file, whiteLabel } = found;
 const def = hc.prepareDefinition(raw);
 // a stand-in for the zigbee-herdsman device that function exposes may inspect
-const device = {
+const appVersion = opt("--app-version");
+const device = args.includes("--dummy") ? { isDummyDevice: true } : {
     ieeeAddr: "0x00158d0001234567",
     modelID: opt("--model-id") ?? whiteLabel?.fingerprint?.[0]?.modelID ?? raw.zigbeeModel?.[0] ?? raw.fingerprint?.[0]?.modelID,
     manufacturerName: opt("--manufacturer") ?? whiteLabel?.fingerprint?.[0]?.manufacturerName ?? raw.fingerprint?.[0]?.manufacturerName,
+    applicationVersion: appVersion === undefined ? undefined : Number(appVersion),
     softwareBuildID: opt("--sw-build-id"),
     endpoints: [],
     getEndpoint: () => undefined,

@@ -4,7 +4,9 @@ use super::{Expose, Json, access};
 use serde_json::json;
 
 mod electrical;
+mod lock;
 pub use electrical::*;
+pub use lock::*;
 
 pub fn switch() -> Expose {
     Expose::switch("On/off state of the switch")

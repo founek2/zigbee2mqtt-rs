@@ -175,6 +175,12 @@ def expose(e):
         return cover(e)
     if t == "fan":
         return fan(e)
+    if t == "lock":
+        # e.lock() (features as herdsman's preset; with an endpoint unsupported)
+        preset = from_preset(e) if not e.get("endpoint") else None
+        if not preset:
+            raise ValueError(f"lock features {[f.get('property') for f in e['features']]}")
+        return preset
     if t == "switch":
         feats = e["features"]
         state = feats[0]

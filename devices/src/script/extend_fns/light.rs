@@ -1,4 +1,4 @@
-//! `light(#{..})`, its vendor variants, window covering and time response.
+//! `light(#{..})`, its vendor variants, window covering, lock and time response.
 
 use rhai::{Engine, Map};
 
@@ -175,6 +175,18 @@ pub(super) fn register_light(engine: &mut Engine) {
             cover_mode: flag(&m, "cover_mode", false),
             endpoint_names: m.get("endpoint_names").map(strings),
         }))
+    });
+    // m.lock({endpointNames, pinCodeCount, readPinCodeOnProgrammingEvent})
+    engine.register_fn("lock", |m: Map| {
+        extends::lock(&extends::LockArgs {
+            endpoint_names: m.get("endpoint_names").map(strings),
+            pin_code_count: crate::script::convert::opt_u16(&m, "pin_code_count"),
+            read_pin_code_on_programming_event: flag(
+                &m,
+                "read_pin_code_on_programming_event",
+                false,
+            ),
+        })
     });
 }
 

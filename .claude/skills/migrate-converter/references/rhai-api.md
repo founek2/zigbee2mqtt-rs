@@ -28,7 +28,8 @@ device(#{
     device_type: "Router",                              // m.forceDeviceType({type})
     ota: true,                                          // ota: true, or #{ manufacturer_name, model_id, ota_header_string, hardware_version_min, hardware_version_max }
     exposes: [ ... ],                                   // exposes (static list)
-    device_exposes: [ ... ],                            // exposes: (device, options) => [...] (see 2.)
+    exposes: |device, options| [ ... ],                 // exposes: (device, options) => [...] (see 2.)
+    device_exposes: [ ... ],                            // the same from per-entry conditions (see 2.)
     options: [ ... ],                                   // options (Expose list)
     extend: [ ... ],                                    // modern extends (native, see 3.)
     from_zigbee: [ ... ],                               // fromZigbee
@@ -37,6 +38,7 @@ device(#{
     poll: #{ interval: 1800, option: "x_poll_interval", actions: [ ... ] },   // m.poll / onEvent polling (also in extend(#{..}))
     on_event: [#{ events: ["deviceAnnounce"], actions: [ ... ] }],  // onEvent that only sends requests (see 3.)
     endpoints: [["l1", 1], ["l2", 2]],                  // endpoint: (device) => ({l1: 1, l2: 2})
+    endpoints: |device| #{ "default": 11 },             // endpoint: (device) => {..} reading the device (see below)
     multi_endpoint: true, multi_endpoint_skip: ["power"], // meta.multiEndpoint / multiEndpointSkip
 });
 ```
@@ -45,7 +47,14 @@ device(#{
 `device_endpoints(#{ endpoints: [["l1", 1], ["l2", 2]], multi_endpoint_skip: [...] })` in `extend`
 (or the `endpoints` / `multi_endpoint` keys above for a definition-level `endpoint` + `meta`). Use
 the array form: a map is sorted by name. Shelly's `shellyDeviceEndpoints` (only the endpoints the
-device has) is `shelly::device_endpoints(...)`. With endpoint names:
+device has) is `shelly::device_endpoints(...)`. An `endpoint` function that reads the device's
+endpoints is a closure `endpoints: |device| ..` returning the map (or the `[[name, id]]` array):
+`device.getEndpoint(12)` → `device.get_endpoint(12)` (`()` when missing, so test `!= ()`),
+`device.endpoints.find((e) => e.inputClusters.includes(6))?.ID ?? 1` →
+`let on = device.endpoints.filter(|e| 6 in e.input_clusters); if on.is_empty() { 1 } else { on[0].id }`
+(`devices/gledopto/gl_c_007_2id.rhai`). Quote `"default"`: it is a reserved word in Rhai. It is
+called whenever a name is resolved, like herdsman's; a failing one is logged and names nothing.
+With endpoint names:
 
 * fromZigbee: native converters postfix like herdsman (`state_l1`, `power_l2`, `action: "on_3"`);
   script converters call `postfix_with_endpoint_name("state", msg, meta)` (`msg.endpoint_name` is
@@ -108,15 +117,33 @@ keeps the extend's converters and shows its exposes only when the device's softw
 compares so (strict node-semver; `loose: true` for `semver.*(.., true)`). Check both sides with
 `compare.py MODEL --sw-build-id 3.5.0`.
 
-**Device dependent exposes** (`exposes: (device, options) => [...]`): `device_exposes: [...]`,
+**Exposes functions** (`exposes: (device, options) => [...]`): `exposes: |device, options| [...]`,
+called for each device (and for herdsman's dummy device, which `bridge/definitions` and the
+options use) and placed where herdsman puts the function (before the extends' exposes). `device`
+has herdsman's fields in snake case: `ieee_address`, `type`, `model_id`, `manufacturer_name`,
+`manufacturer_id`, `power_source`, `app_version`, `stack_version`, `hw_version`, `zcl_version`,
+`date_code`, `sw_build_id`, and `endpoints` (`[#{ id, profile_id, device_id, input_clusters,
+output_clusters }]`, read with `device.get_endpoint(id)`); a missing field is `()`. The dummy
+device has only `is_dummy_device` (`utils.isDummyDevice(device)` → `is_dummy_device(device)`), so
+`device?.manufacturerName === ".."` is false for it, as in herdsman (`!device` is always false:
+herdsman always passes a device). `device.manufacturerName === ".."` →
+`device.manufacturer_name == ".."`, `[..].includes(device.manufacturerName)` →
+`device.manufacturer_name in [..]`; build the list with `let exposes = [..]; exposes += [..];
+exposes`. `options` is the device's options. A failing function is logged (`Failed to process
+exposes for '<ieee>'`) and exposes nothing, like herdsman. The tuya batch scripts generate these
+closures from herdsman's results for every device of the definition (`scripts/tuya/exposes_fn.py`),
+see `devices/neo/nas_wv03b.rhai`; `compare.py --dummy` compares the dummy device.
+
+**Per-entry conditions** (an older form of the same): `device_exposes: [...]`,
 evaluated per device and placed where herdsman puts the function (before the extends' exposes).
 Entries are exposes or `e::if_endpoints(expose_or_array, [ids])`: included when the device has all
 these endpoints (`device.getEndpoint(id) !== undefined`). `#{ dummy: false }` as third argument
 leaves them out for herdsman's dummy device (`if (utils.isDummyDevice(device)) return []`).
 Manufacturer conditions (`[...].includes(device.manufacturerName)`) are
 `e::if_manufacturer(expose_or_array, [names])` / `e::unless_manufacturer(expose_or_array, [names])`,
-with the same `#{ dummy }` option for herdsman's dummy device (`!device || ...` is `dummy: true`, the
-default); `devices/nous/l14.rhai` is an example. Exact firmware conditions
+with the same `#{ dummy }` option for herdsman's dummy device (it is `{isDummyDevice: true}`, so
+`!device || ..` never holds for it: `[..].includes(device.manufacturerName)` is `dummy: false`, its
+negation the default `dummy: true`); `devices/nous/l14.rhai` is an example. Exact firmware conditions
 (`device.softwareBuildID === ".."`) are `e::if_sw_build(expose_or_array, [ids])` /
 `e::unless_sw_build(expose_or_array, [ids])`, with the same `#{ dummy }` option; for semver
 comparisons of an extend use `when_sw_build`.
@@ -190,6 +217,7 @@ numeric exposes are added automatically, and `linkquality` is appended. Don't ad
 | `m.quirkAddEndpointCluster({endpointID, inputClusters, outputClusters})` | `quirk_add_endpoint_cluster(#{ endpoint_id: 1, input_clusters: [..], output_clusters: [..] })` |
 | `m.poll({key, defaultIntervalSeconds, poll, option, optionKey})` | without `option`: `poll: #{ interval: 5, actions: [..] }` (fixed interval); with one: `extend(#{ options: [<option expose>], poll: #{ interval: 60, option: "<optionKey or key_poll_interval>", actions: [..] } })`. The `poll` function's requests are the actions (`try { } catch { }` → `zcl::optional(..)`). A poll stops at its first failed action (the next tick runs again) and never runs for a disabled device |
 | `m.reconfigureReportingsOnDeviceAnnounce()` (or the same loop written in a definition's `onEvent`) | `reconfigure_reportings_on_device_announce()`: on every announce the recorded reportings are configured again, stopping at the first failure |
+| `m.lock({pinCodeCount, endpointNames, readPinCodeOnProgrammingEvent})` | `lock(#{ pin_code_count: 30, endpoint_names: [..], read_pin_code_on_programming_event: true })`: the lock converters below, the lock / pincode / action exposes, lockState reporting; `read_pin_code_on_programming_event` asks for the pincode of a programming event's user (`fz.lock_programming_event_read_pincode`, a responder). Generated definitions get it for closuresDoorLock (`numOfPinUsersSupported` from the cache, else 50) |
 | `m.iasArmCommandDefaultResponse()` / `m.iasGetPanelStatusResponse()` | `ias_arm_command_default_response()` / `ias_get_panel_status_response()` (the panel status `tz::arm_mode()` stored) |
 | `m.pollControl({longPollInterval, checkinInterval, endpointId})` | `poll_control(#{ long_poll_interval: 1200, checkin_interval: 13200, endpoint_id: 1 })` (at configure and on every announce, failures ignored) |
 | `m.lightingBallast()` | `lighting_ballast()` |
@@ -287,6 +315,10 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
   (the light converters send level / color commands without `optionsMask` / `optionsOverride`).
   `meta: {publishDuplicateTransaction: true}` → `publish_duplicate_transaction: true` (converters and
   `already_processed(msg, meta)` never drop a repeated transaction number).
+  `meta: {pinCodeCount: 30}` → `pin_code_count: 30` (the users `tz::pincode_lock()` /
+  `tz::lock_userstatus()` accept, and how many a get without a user asks for). These meta keys also
+  work in a local `extend(#{..})`; the first extend setting one wins, the definition's own value
+  over all.
   `tuya::light(#{ color_temp: #{ range }, color: true, do_not_disturb: true, color_power_on_behavior: true,
   power_on_behavior: false, switch_type: false, min_brightness: "none" | "attribute" | "command" })`
   (`tuyaLight`; `endpoint_names` and `homeassistant` as for `light`), `tuya::tz_do_not_disturb()`.
@@ -380,6 +412,12 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
 * **IKEA** (`lib/ikea.ts`): `ikea::battery()` (`ikeaBattery()`: percentage halved except firmware that reports 100 %), `ikea::configure_gen_poll_ctrl()` / `configure_gen_poll_ctrl(endpoint)` (`ikeaConfigureGenPollCtrl`: check-in interval 172800 on firmware 24+). Not ported: `ikeaConfigureRemote` (binds to group 901), `tradfriOccupancy`, `ikeaDotsClick`
 * **Legrand / BTicino** (`lib/legrand.ts`): clusters `legrand::devices_cluster()`, `devices2_cluster()`, `devices3_cluster()`, `closures_window_covering_cluster()`, `ha_electrical_measurement_cluster()` (`legrandExtend.*`); `legrand::fz_cluster_fc01()`, `fz_binary_input_on_off()`, `fz_binary_input_moving()`, `fz_scenes()`, `fz_master_switch_center()`, `fz_power_alarm()`, `fz_pilot_wire_mode()` (`fzLegrand.*`), `legrand::stop_poll_on_checkin()` (a responder, allowed in `from_zigbee`); `legrand::tz_led_mode()`, `tz_identify()`, `tz_legrand_device_mode()`, `tz_auto_mode()`, `tz_pilot_wire_mode()`, `tz_power_alarm()` (`tzLegrand.*`); `legrand::read_initial_battery_state()` (the `readInitialBatteryState` onEvent, an extend); `legrand::MANUFACTURER_CODE`. Not ported: covers, Green Power, `light_state_device_mode_aware`
 * **Develco / frient**: `develco::gen_basic_cluster()`, `ias_zone_cluster()`, `air_quality_cluster()`, `se_metering_cluster()` (`addCustomCluster*` / `addCustomDevelco*Cluster`), `develco::read_gen_basic_primary_versions()` (versions into the device's software build ID / hardware version), `develco::fault_status()`, `develco::battery_low_aa()`, `develco::fz_metering()` (`develco.fz.metering`: `fz.metering` that drops messages with `currentSummDelivered === 0`; `electricity_meter(#{ fz_metering: develco::fz_metering() })`), `develco::MANUFACTURER_CODE`. `develco.temperature` / `deviceTemperature` / `currentSummation` / `pulseConfiguration` are `temperature` / `device_temperature` / `numeric` with Develco's defaults (emit.py `DEVELCO_PRESETS`)
+* **Yale** (base module `devices/yale/base/local.rhai`, `import "local";`):
+  `local::lock_extend(meta, lock_state_options, binds)` (`lockExtend`, arguments optional:
+  `#{ battery: #{ dont_divide_percentage: true }, pin_code_count }`, `#{ max: 900 }` or `false`,
+  the clusters to bind), `local::fz_ymc_action()`, `fz_solis_action()`, `fz_lia_action()`
+  (`fzLocal.*`), `local::fz_yayrd256_alarm()` (YAYRD256HA2619's alarm converter, with the read of
+  an unknown code). Not ported: the `manuSpecificAssaDoorLock` converters (ZYA-C4-MOD-S, needs B8)
 * **Somfy**: `somfy::glydea_window_covering()` (`glydeaWindowCovering`: `m.windowCovering({controls:
   ["lift"]})` whose converters drop the Glydea motor's spurious position 0 after a stop)
 * **Sunricher**: `sunricher::external_switch_type()`, `sunricher::minimum_pwm()` (`sunricher.extend.*`), `sunricher::MANUFACTURER_CODE`
@@ -479,7 +517,15 @@ Covers: `fz::cover_position_tilt(#{ cover_inverted, state_from_tilt })` (`meta.c
 `fz::command_cover_open()` / `close` / `stop`. Fans: `fz::fan_speed()` / `tz::fan_speed()` (genLevelCtrl
 `speed`). IAS ACE keypads: `fz::command_arm()`, `fz::command_arm_with_transaction()`,
 `fz::command_emergency()`, `fz::command_panic()`, `tz::arm_mode()` (answers with the transaction of
-the keypad's `arm`, else `panelStatusChanged`; stores the panel status per endpoint). Thermostats (hvacThermostat): `fz::thermostat(#{ dont_map_pi_heating_demand })`
+the keypad's `arm`, else `panelStatusChanged`; stores the panel status per endpoint). Door locks
+(closuresDoorLock): `fz::lock()`, `fz::lock_operation_event()`, `fz::lock_programming_event()`,
+`fz::lock_programming_event_read_pincode()` (a responder, allowed in `from_zigbee`),
+`fz::lock_set_pin_code_response()`, `fz::lock_pin_code_response()` (with the `expose_pin` option),
+`fz::lock_user_status_response()`, `tz::lock()`, `tz::pincode_lock()`, `tz::lock_userstatus()`
+(both need `pin_code_count`), `tz::lock_auto_relock_time()`, `tz::lock_sound_volume()`; exposes
+`e::lock()`, `e::pincode()`, `e::lock_action()`, `e::lock_action_source_name()`,
+`e::lock_action_user()`, `e::auto_relock_time()`, `e::sound_volume()`, `e::door_state()`,
+option `e::expose_pin()`. Thermostats (hvacThermostat): `fz::thermostat(#{ dont_map_pi_heating_demand })`
 (`meta.thermostat.dontMapPIHeatingDemand`), `tz::thermostat_local_temperature()`,
 `tz::thermostat_local_temperature_calibration()`, `tz::thermostat_occupied_heating_setpoint()` (and
 `unoccupied_heating` / `occupied_cooling` / `unoccupied_cooling`), `tz::thermostat_system_mode()`,
@@ -613,6 +659,11 @@ Reuse logic with plain functions, and build converter maps in functions when sev
 a shape (`lumi_bool_setting` in `devices/aqara/sp_euc01.rhai`). Closures may call script
 functions.
 
+A converter that also has to send something (herdsman's `await msg.endpoint.read(..)` inside a
+`convert`) is `extend(#{ from_zigbee: [..], responders: [..] })`; an extend of converters and
+responders only may stand in `from_zigbee`, where its converters keep their position
+(`local::fz_yayrd256_alarm()` in `devices/yale/base/local.rhai`).
+
 ### Shared code of a vendor (base modules)
 
 Code several scripts of one vendor share (herdsman's `fzLocal` / `tzLocal` used by several
@@ -663,6 +714,7 @@ for (its failure is only logged).
 | `ep.write(..)` / `ep.command(..)` with `{disableResponse}` / `{disableDefaultResponse}` | `disable_response: true` / `disable_default_response: true`. Keep herdsman's name: `disableResponse` doesn't wait for the response (a write is still a Write, never a Write No Response); `disableDefaultResponse` changes nothing in a read or write (herdsman's default for them) and makes a command not waited for |
 | `ep.command("genLevelCtrl", "moveToLevel", {level, transtime}, opts)` | `zcl::command("genLevelCtrl", "moveToLevel", #{ level: 254, transtime: 0 }, #{ manufacturer_code, disable_response })`: any command of herdsman's cluster table by name, the parameters encoded like herdsman (missing parameter / out of range errors as herdsman words them). Clusters the table doesn't know: `zcl::command(cluster, 0x42, [payload bytes], opts)` |
 | `device.powerSource = "Battery"; device.save()` | `zcl::set_power_source("Battery")` |
+| `if (device.powerSource === "Unknown") { device.powerSource = "Mains (single phase)"; device.save(); }` | `zcl::set_power_source_when_unknown("Mains (single phase)")` |
 | `try { await ep.read(...) } catch {}` / `.catch(...)` | `zcl::optional(zcl::read(...))` |
 | `try { ...several steps } catch {}` (the first failure skips the rest) | `zcl::attempt([...])` |
 | `try { ...steps } catch { ...fallback }` | `zcl::attempt([...], [fallback])`: the first failure skips the remaining steps and runs the fallback (a catch that only logs is empty) |
@@ -692,14 +744,13 @@ Clusters added with `custom_cluster` can be named.
   Converters that answer the device or schedule work are `responders: [#{ cluster, types,
   respond: |msg, meta| [actions] }]` (definition or local extend key); they run after the
   `fromZigbee` converters and return actions, not state.
-* Device dependent exposes beyond endpoint checks (`device_exposes` / `e::if_endpoints`): device
-  options, firmware versions or `device.meta` need a native extend
-  (`sonoff::external_switch_actions` is an example).
+* Exposes depending on `device.meta` or on cached attributes (`sonoff::external_switch_actions`
+  is an example): the `device` of an exposes function has neither.
 * Postfixing in the native light color converter (`fz.color_colortemp`) for multi-endpoint color
   lights (brightness, state and power on behavior are postfixed).
 * Custom cluster commands (`commands` / `commandsResponse` in `deviceAddCustomCluster`) and
   frames that need cluster-specific payload encoding beyond raw bytes.
-* Lock / fan exposes and their converters, the deprecated `withWeeklySchedule` composite, groups,
+* The deprecated `withWeeklySchedule` composite, groups,
   scenes, `meta.overrideHaDiscoveryPayload`.
 * `msg.meta.rawData` of attribute reports in script converters (native converters get it as
   `ZclMessage::frame()`; script converters see the frame of `raw` messages as `msg.data.raw`), and answering requests the device sends (weather, irrigation records).

@@ -99,6 +99,32 @@ for (const f of fs.readdirSync(path.join(pkg, "dist/lib")).filter((f) => f.endsW
   }
 }
 
+// extends a device file defines for itself (`const lockExtend = (meta = {}, ..) => ({..})` in
+// yale.js): their call sites are rewritten to go through wrapAll, named `<file>.<function>`
+// (`yale.lockExtend`), so they record their arguments like the exported ones
+const Module = require("module");
+global.__dumpLocalExtend = (prefix, k, f) => {
+  const o = { [k]: f };
+  wrapAll(o, prefix);
+  return o[k];
+};
+function requireDeviceFile(file) {
+  const full = path.join(pkg, "dist/devices", file);
+  const src = fs.readFileSync(full, "utf8");
+  const locals = [...src.matchAll(/^(?:const|function) (\w*Extend)\b/gm)].map((m) => m[1]);
+  if (!locals.length) return require(full);
+  let out = src;
+  const prefix = file.replace(/\.js$/, "") + ".";
+  for (const k of locals) {
+    out = out.replace(new RegExp(`(?<![\\w.$])(?<!function\\s+)${k}\\(`, "g"), `__dumpLocalExtend(${JSON.stringify(prefix)}, ${JSON.stringify(k)}, ${k})(`);
+  }
+  const mod = new Module(full, module);
+  mod.filename = full;
+  mod.paths = Module._nodeModulePaths(path.dirname(full));
+  mod._compile(out, full);
+  return mod.exports;
+}
+
 // DUMP_FILES=all: every device file (each definition gets its `file`); default devices/tuya.js
 const files = process.env.DUMP_FILES === "all"
   ? fs.readdirSync(path.join(pkg, "dist/devices")).filter((f) => f.endsWith(".js") && f !== "index.js")
@@ -106,7 +132,7 @@ const files = process.env.DUMP_FILES === "all"
 const defs = [];
 for (const f of files) {
   let ds;
-  try { ds = require(path.join(pkg, "dist/devices", f)).definitions || []; } catch (e) { continue; }
+  try { ds = requireDeviceFile(f).definitions || []; } catch (e) { continue; }
   for (const d of ds) defs.push([f, d]);
 }
 /// Whether an extend was changed after its recorded call returned.

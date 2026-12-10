@@ -1,6 +1,11 @@
 //! Cluster specific commands by name (zigbee-herdsman's `commands` of `Zcl.Clusters`) and the
 //! encoding of their parameters (`ZclFrame.writePayloadCluster`, `BuffaloZcl.write`), for the
-//! generic `command` / `zclcommand` converters.
+//! generic `command` / `zclcommand` converters; the decoding of the commands devices send is in
+//! [`decode`].
+
+mod decode;
+
+pub use decode::decode_command;
 
 use std::sync::LazyLock;
 
@@ -18,7 +23,8 @@ const INVALID_VALUE: u8 = 0x87;
 const UNSUPPORTED_CLUSTER: u8 = 0xc3;
 use super::types::{dt, write_value};
 
-/// A cluster specific command (client to server).
+/// A cluster specific command (client to server, or a response of the server: herdsman's
+/// `commandsResponse`).
 #[derive(Debug, Deserialize)]
 pub struct Command {
     #[serde(rename = "ID")]
@@ -54,7 +60,11 @@ struct Parameter {
 #[derive(Debug, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 enum Condition {
-    MinimumRemainingBufferBytes,
+    /// Read only when this many bytes are left (an optional trailing parameter).
+    MinimumRemainingBufferBytes {
+        #[serde(default)]
+        value: usize,
+    },
     BitMaskSet {
         param: String,
         mask: u64,
@@ -75,10 +85,7 @@ enum Condition {
         reversed: bool,
     },
     #[serde(rename = "fieldGT")]
-    FieldGt {
-        field: String,
-        value: f64,
-    },
+    FieldGt { field: String, value: f64 },
 }
 
 /// herdsman `BuffaloZclDataType`: the encodings beyond the ZCL data types.
@@ -104,25 +111,44 @@ struct RawCluster {
     id: Option<u16>,
     #[serde(default)]
     commands: IndexMap<String, Command>,
+    #[serde(default, rename = "commandsResponse")]
+    commands_response: IndexMap<String, Command>,
 }
 
-/// `(cluster name, cluster ID, commands)` in file order.
-static COMMANDS: LazyLock<Vec<(String, u16, Vec<Command>)>> = LazyLock::new(|| {
+/// The commands of a cluster of herdsman's table.
+struct ClusterCommands {
+    name: String,
+    id: u16,
+    /// client to server
+    commands: Vec<Command>,
+    /// server to client (herdsman `commandsResponse`)
+    responses: Vec<Command>,
+}
+
+/// The clusters of herdsman's table in file order.
+static COMMANDS: LazyLock<Vec<ClusterCommands>> = LazyLock::new(|| {
     let raw: IndexMap<String, RawCluster> =
         serde_json::from_str(HERDSMAN.clusters.get()).expect("herdsman_clusters.json clusters");
     raw.into_iter()
-        .filter_map(|(name, c)| Some((name, c.id?, c.commands.into_values().collect())))
+        .filter_map(|(name, c)| {
+            Some(ClusterCommands {
+                name,
+                id: c.id?,
+                commands: c.commands.into_values().collect(),
+                responses: c.commands_response.into_values().collect(),
+            })
+        })
         .collect()
 });
 
 /// herdsman `Zcl.Utils.getClusterCommand`: the command `key` (a name, or the command ID) of the
 /// cluster `cluster_name` (the cluster with `cluster_id` when the name isn't a known cluster).
 pub fn find_command(cluster_name: &str, cluster_id: u16, key: &Json) -> Result<&'static Command> {
-    let commands = COMMANDS
+    let cluster = COMMANDS
         .iter()
-        .find(|(name, ..)| name == cluster_name)
-        .or_else(|| COMMANDS.iter().find(|(_, id, _)| *id == cluster_id));
-    let found = commands.and_then(|(_, _, commands)| match key {
+        .find(|c| c.name == cluster_name)
+        .or_else(|| COMMANDS.iter().find(|c| c.id == cluster_id));
+    let found = cluster.map(|c| &c.commands).and_then(|commands| match key {
         Json::Number(n) => n
             .as_u64()
             .and_then(|id| commands.iter().find(|c| u64::from(c.id) == id)),
@@ -130,7 +156,7 @@ pub fn find_command(cluster_name: &str, cluster_id: u16, key: &Json) -> Result<&
         _ => None,
     });
     found.ok_or_else(|| {
-        let name = commands.map_or(cluster_name, |(name, ..)| name.as_str());
+        let name = cluster.map_or(cluster_name, |c| c.name.as_str());
         let key = key.as_str().map_or_else(|| key.to_string(), String::from);
         anyhow!("Status '{}' {name}:{key}", status_name(UNSUP_COMMAND))
     })
@@ -142,8 +168,8 @@ pub fn find_command(cluster_name: &str, cluster_id: u16, key: &Json) -> Result<&
 pub fn has_response(cluster_id: u16, command: u8) -> bool {
     COMMANDS
         .iter()
-        .find(|(_, id, _)| *id == cluster_id)
-        .and_then(|(_, _, commands)| commands.iter().find(|c| c.id == command))
+        .find(|c| c.id == cluster_id)
+        .and_then(|c| c.commands.iter().find(|c| c.id == command))
         .is_some_and(|c| c.response.is_some())
 }
 
@@ -187,13 +213,13 @@ impl Command {
     pub fn encode(&self, payload: &Map<String, Json>) -> Result<Vec<u8>> {
         let mut out = vec![];
         for p in &self.parameters {
-            if !p.conditions.iter().all(|c| c.holds(payload)) {
+            if !p.conditions.iter().all(|c| c.holds(payload, None)) {
                 continue;
             }
             let Some(value) = payload.get(&p.name).filter(|v| !v.is_null()) else {
                 if p.conditions
                     .iter()
-                    .any(|c| matches!(c, Condition::MinimumRemainingBufferBytes))
+                    .any(|c| matches!(c, Condition::MinimumRemainingBufferBytes { .. }))
                 {
                     continue;
                 }
@@ -207,10 +233,12 @@ impl Command {
 }
 
 impl Condition {
-    fn holds(&self, payload: &Map<String, Json>) -> bool {
+    /// herdsman `ZclFrame.conditionsValid` on the parameters so far; `remaining`: the bytes
+    /// left to read (`None` when writing, where a minimum is always met).
+    fn holds(&self, payload: &Map<String, Json>, remaining: Option<usize>) -> bool {
         let int = |k: &str| payload.get(k).and_then(Json::as_u64).unwrap_or(0);
         match self {
-            Self::MinimumRemainingBufferBytes => true,
+            Self::MinimumRemainingBufferBytes { value } => remaining.is_none_or(|r| r >= *value),
             Self::BitMaskSet {
                 param,
                 mask,

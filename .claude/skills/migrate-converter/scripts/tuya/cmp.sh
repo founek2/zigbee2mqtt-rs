@@ -33,5 +33,13 @@ else:
   [ "$man" != "-" ] && args+=(--manufacturer "$man")
   [ "$sw" != "-" ] && args+=(--sw-build-id "$sw")
   r=$(python3 .claude/skills/migrate-converter/scripts/compare.py "$m" "${args[@]}" "${DIR[@]}" 2>&1 | tail -8)
+  # exposes functions: every device the definition matches and the dummy device (exposes_fn.py)
+  if echo "$r" | grep -q "^identical"; then
+    while IFS=$'\t' read -r -a v; do
+      [ ${#v[@]} -eq 0 ] && continue
+      r=$(python3 .claude/skills/migrate-converter/scripts/compare.py "$m" "${v[@]}" --exposes-only "${DIR[@]}" 2>&1 | tail -8)
+      echo "$r" | grep -q "^identical" || { r="variant ${v[*]}:"$'\n'"$r"; break; }
+    done < <(TUYA_DEFS="$DEFS" python3 .claude/skills/migrate-converter/scripts/tuya/exposes_fn.py samples "$m")
+  fi
   if echo "$r" | grep -q "^identical"; then echo "$m: identical"; else echo "== $m"; echo "$r"; fi
 done
