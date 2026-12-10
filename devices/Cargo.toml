@@ -6,7 +6,7 @@ authors = ["Martin Skalický"]
 description = "Device definitions and converters of zigbee2mqtt-rs: zigbee-herdsman-converters ported to Rust and Rhai scripts"
 license = "MIT"
 repository = "https://github.com/founek2/zigbee2mqtt-rs"
-keywords = ["zigbee", "zigbee2mqtt", "rhai", "zigbee-herdsman-converters"]
+keywords = ["zigbee", "zigbee2mqtt", "rhai", "herdsman-converters"]
 categories = ["network-programming", "embedded"]
 # the Rust code and the definitions (`<brand>/<device>.rhai`), which the build script bundles
 include = ["/build.rs", "/src", "/**/*.rhai"]
