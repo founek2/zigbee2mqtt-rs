@@ -76,7 +76,7 @@ Layout: one folder per brand, one file per device: `devices/<brand>/<device>.rha
 
 ---
 
-## PoC status
+## Documentation
 
 ### Running
 
