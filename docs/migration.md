@@ -1379,7 +1379,7 @@ in herdsman. Run the full simulator suite and test on real hardware before relea
 
 ### Step 11: `Action` core and continuations
 
-**Status: 11.1 to 11.3 done, 11.4 in parts (a, b)** (the inventory below). How 11.2 differs from the plan below:
+**Status: 11.1 to 11.3 done, 11.4 in parts (a, b, c)** (the inventory below). How 11.2 differs from the plan below:
 
 * The continuation returns what a `/set` converter returns (`SetResult`: actions and state), not
   only actions: herdsman's converters return their state after the awaited read. `execute` /
@@ -1449,6 +1449,11 @@ top of `execute_boxed`), implementing only the core set. A new derived action is
 * **b.** `IfDevice` / `IfFirmware` lower to a computed step (`then::computed`, which
   `Action::for_device` uses too) choosing the branch from the device record (a group's member),
   as the executor did (`devices/src/tests/lowering.rs`).
+* **c.** `ForEachEndpoint` lowers to a computed step: `EndpointSelector::select`
+  (`devices/src/action/endpoints.rs`, moved from the executor, with herdsman's `Device {ieee} has
+  no {kind} cluster {cluster}`) picks the device's endpoints, and the actions are repeated for
+  each with `with_default_endpoint`; a failed selection is a `Fail`, a group gets the actions
+  once. `ContinuationCx.clusters` resolves the definition's custom clusters.
 
 **11.1 inventory** of today's 27 variants (files: non-test files of `devices/src` that name it,
 the definition included). The plan's draft core list named `Sequence`, `If`, `Delay` and

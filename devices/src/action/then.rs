@@ -11,6 +11,7 @@ use crate::converter_model::SetRequest;
 use crate::{DeviceStore, Meta, Payload, SetMeta, SetResult};
 use model::database::DeviceRecord;
 use protocol::types::Ieee;
+use protocol::zcl::Clusters;
 
 /// What a continuation is called with.
 pub struct ContinuationCx<'a> {
@@ -20,6 +21,8 @@ pub struct ContinuationCx<'a> {
     /// The device's converter meta (for a group, its member's, with the group's options and
     /// state), as it is after the read.
     pub meta: &'a Meta<'a>,
+    /// The definition's clusters (standard ones and its custom clusters).
+    pub clusters: Clusters<'a>,
     /// The group the actions are for; `None` for a device.
     pub group: Option<u16>,
     /// The error of a read that failed with [`ReadFailure::Continue`].

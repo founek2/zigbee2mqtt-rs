@@ -3,7 +3,7 @@
 //! the core set and runs a derived action as [`Action::lower`] gives it.
 
 use super::then::computed;
-use super::{Action, ContinuationCx};
+use super::{Action, ContinuationCx, EndpointSelector};
 
 impl Action {
     /// The core actions a derived action stands for; `None` for an action of the core set.
@@ -38,9 +38,30 @@ impl Action {
                     device.firmware_supports(&version, higher, model_id.as_deref())
                 }))
             }
+            Action::ForEachEndpoint { endpoints, actions } => {
+                Some(for_each_endpoint(endpoints.clone(), actions.clone()))
+            }
             _ => None,
         }
     }
+}
+
+/// [`Action::ForEachEndpoint`]: `actions` for each selected endpoint of the device, in endpoint
+/// order, requests without an endpoint sent to it; a selection that fails (herdsman
+/// `getEndpointsWithCluster` throwing) fails the step. A group has no endpoints: it gets the
+/// actions once.
+fn for_each_endpoint(selector: EndpointSelector, actions: Vec<Action>) -> Action {
+    computed(move |cx| {
+        if cx.group.is_some() {
+            return actions.clone();
+        }
+        match selector.select(cx.meta.device, cx.meta.endpoints, cx.clusters) {
+            Ok(endpoints) => (endpoints.into_iter())
+                .flat_map(|ep| (actions.iter()).map(move |a| a.clone().with_default_endpoint(ep)))
+                .collect(),
+            Err(e) => vec![Action::Fail(e)],
+        }
+    })
 }
 
 /// `actions` when `test` holds for the device (a group's member) when they run, else

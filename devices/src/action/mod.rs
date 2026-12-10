@@ -9,12 +9,14 @@ use protocol::zcl::specific::ClusterCommand;
 
 mod condition;
 mod device;
+mod endpoints;
 mod lower;
 mod scene;
 mod then;
 
 pub use condition::DeviceCondition;
 pub use device::BrightnessMove;
+pub use endpoints::EndpointSelector;
 pub use scene::{SceneChange, SceneState};
 pub use then::{Continuation, ContinuationCx, ContinuationFn, GroupRead, ReadFailure, ReadThen};
 
@@ -316,22 +318,6 @@ pub enum ZclAction {
         cluster: String,
         data: Payload,
     },
-}
-
-/// Which endpoints an [`Action::ForEachEndpoint`] runs on.
-#[derive(Debug, Clone, PartialEq)]
-pub enum EndpointSelector {
-    /// herdsman `getEndpointsWithCluster(device, cluster, "input")` (fails when there is none)
-    InputCluster(String),
-    /// `getEndpointsWithCluster(device, cluster, "output")`
-    OutputCluster(String),
-    /// The first endpoint with the input cluster, none when there is none (herdsman loops over
-    /// `device.endpoints` with `supportsInputCluster(..)` and `break`)
-    FirstInputCluster(String),
-    /// The device's endpoints among the named ones (`endpointNames` of `setupConfigureFor*`).
-    Names(Vec<String>),
-    /// The device's endpoints among these IDs (`device.getEndpoint(id)` when it exists).
-    Ids(Vec<u8>),
 }
 
 impl Action {

@@ -70,3 +70,114 @@ fn if_firmware_compares_the_build_id() {
         assert_eq!(actions, [publish(expected)], "{sw:?} {model}");
     }
 }
+
+/// herdsman `for (const ep of getEndpointsWithCluster(device, cluster, "input"))`: the
+/// endpoints in order, requests without an endpoint sent to each; custom clusters by name.
+#[test]
+fn for_each_endpoint_runs_on_the_selected_endpoints() {
+    let reg = registry();
+    let def = reg
+        .find(Some("GWA1201_TWO_WAY_SWITCH"), None)
+        .expect("GWA1201");
+    let dev = with_endpoints(
+        device("GWA1201_TWO_WAY_SWITCH"),
+        &[
+            (1, &[0x0006], &[]),
+            (2, &[0xfd79], &[0x0006]),
+            (3, &[0x0006, 0xfd79], &[]),
+        ],
+    );
+    let read = |cluster: &str| Action::Zcl(ZclAction::read(cluster, ["a"]));
+    let lowered = |selector: EndpointSelector, actions: Vec<Action>| {
+        let core = Action::ForEachEndpoint {
+            endpoints: selector,
+            actions,
+        }
+        .lower()
+        .expect("derived");
+        device_actions(&reg, &def, &dev, &Payload::new(), &core)
+    };
+    let on = |cluster: &str, ep: u8| read(cluster).with_default_endpoint(ep);
+    assert_eq!(
+        lowered(
+            EndpointSelector::InputCluster("genOnOff".into()),
+            vec![read("genOnOff"), read("genBasic").with_default_endpoint(9)]
+        ),
+        [
+            on("genOnOff", 1),
+            on("genBasic", 9),
+            on("genOnOff", 3),
+            on("genBasic", 9)
+        ],
+        "an endpoint given stays"
+    );
+    assert_eq!(
+        lowered(
+            EndpointSelector::InputCluster("gewissLed".into()),
+            vec![read("gewissLed")]
+        ),
+        [on("gewissLed", 2), on("gewissLed", 3)]
+    );
+    assert_eq!(
+        lowered(
+            EndpointSelector::OutputCluster("genOnOff".into()),
+            vec![read("genOnOff")]
+        ),
+        [on("genOnOff", 2)]
+    );
+    assert_eq!(
+        lowered(
+            EndpointSelector::FirstInputCluster("gewissLed".into()),
+            vec![read("gewissLed")]
+        ),
+        [on("gewissLed", 2)]
+    );
+    assert_eq!(
+        lowered(EndpointSelector::Ids(vec![3, 1, 7]), vec![read("genOnOff")]),
+        [on("genOnOff", 1), on("genOnOff", 3)],
+        "the device's endpoints, in its order"
+    );
+    // none: herdsman `getEndpointsWithCluster` throws; the first-endpoint loop runs nothing
+    assert_eq!(
+        lowered(
+            EndpointSelector::InputCluster("seMetering".into()),
+            vec![read("seMetering")]
+        ),
+        [Action::Fail(
+            "Device 0x00158d0001234567 has no input cluster seMetering".into()
+        )]
+    );
+    assert_eq!(
+        lowered(
+            EndpointSelector::FirstInputCluster("seMetering".into()),
+            vec![read("seMetering")]
+        ),
+        []
+    );
+}
+
+/// A group has no endpoints: it gets the actions once, as they are.
+#[test]
+fn for_each_endpoint_of_a_group_runs_once() {
+    let reg = registry();
+    let action = Action::ForEachEndpoint {
+        endpoints: EndpointSelector::InputCluster("genOnOff".into()),
+        actions: vec![publish("once")],
+    };
+    let core = action.lower().expect("derived");
+    let situation = Situation {
+        group: Some(5),
+        ..Situation::default()
+    };
+    let def = definition(&reg);
+    let result = resume_in(
+        &reg,
+        &def,
+        &device("LLC020"),
+        &Payload::new(),
+        &core,
+        &Payload::new(),
+        situation,
+    );
+    assert_eq!(result.expect("group step").actions, [publish("once")]);
+}

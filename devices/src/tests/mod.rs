@@ -151,6 +151,27 @@ pub(super) fn resume(
     action: &Action,
     values: &Payload,
 ) -> anyhow::Result<SetResult> {
+    resume_in(reg, def, dev, state, action, values, Situation::default())
+}
+
+/// What a continuation runs for besides the device: a group (with `dev` its member), after a
+/// read that failed.
+#[derive(Clone, Copy, Default)]
+pub(super) struct Situation<'a> {
+    pub(super) group: Option<u16>,
+    pub(super) error: Option<&'a str>,
+}
+
+/// [`resume`] in a [`Situation`].
+pub(super) fn resume_in(
+    reg: &Registry,
+    def: &Definition,
+    dev: &DeviceRecord,
+    state: &Payload,
+    action: &Action,
+    values: &Payload,
+    situation: Situation,
+) -> anyhow::Result<SetResult> {
     let Action::ReadThen(r) = action else {
         panic!("not a ReadThen: {action:?}");
     };
@@ -159,8 +180,9 @@ pub(super) fn resume(
     (r.then.0)(&ContinuationCx {
         values,
         meta: &meta,
-        group: None,
-        error: None,
+        clusters: def.clusters(),
+        group: situation.group,
+        error: situation.error,
         coordinator: protocol::types::Ieee(0x0012_4b00_1122_3344),
     })
 }

@@ -91,11 +91,6 @@ impl Zigbee {
             }
             match action {
                 Action::ReadThen(read_then) => self.read_then(target, read_then).await,
-                Action::ForEachEndpoint { endpoints, actions } => match target {
-                    Target::Device(ieee) => self.for_each_endpoint(*ieee, endpoints, actions).await,
-                    // a group has no endpoints: the actions are sent once
-                    Target::Group { .. } => self.execute_all(target, actions).await,
-                },
                 Action::Try { actions, fallback } => {
                     Ok(self.execute_try(target, actions, fallback).await)
                 }

@@ -41,6 +41,7 @@ impl Zigbee {
             (r.then.0)(&ContinuationCx {
                 values: &values,
                 meta: &cx.meta(&def, &dev),
+                clusters: def.clusters(),
                 group,
                 error: error.as_deref(),
                 coordinator: self.network.ieee,

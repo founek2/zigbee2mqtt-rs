@@ -1,15 +1,14 @@
-//! Control flow of actions: branches, loops over endpoints, timers, `try` / fallbacks.
+//! Control flow of actions: timers, `try` / fallbacks, retries.
 
 use std::sync::Arc;
 use std::time::Duration;
 
-use anyhow::{Result, anyhow, bail};
+use anyhow::Result;
 use serde_json::Value as Json;
 
 use super::Target;
 use crate::Zigbee;
-use devices::{Action, Definition, EndpointSelector, Payload};
-use protocol::types::Ieee;
+use devices::{Action, Payload};
 
 impl Zigbee {
     /// Executes `actions` in order, stopping at the first failure; the state their
@@ -22,24 +21,6 @@ impl Zigbee {
         let mut state = Payload::new();
         for a in actions {
             state.extend(self.execute_boxed(target, a).await?);
-        }
-        Ok(state)
-    }
-
-    /// [`Action::ForEachEndpoint`]
-    pub(super) async fn for_each_endpoint(
-        self: &Arc<Self>,
-        ieee: Ieee,
-        endpoints: &EndpointSelector,
-        actions: &[Action],
-    ) -> Result<Payload> {
-        let target = Target::Device(ieee);
-        let mut state = Payload::new();
-        for ep in self.select_endpoints(ieee, endpoints)? {
-            for a in actions {
-                let a = a.clone().with_default_endpoint(ep);
-                state.extend(self.execute_boxed(&target, &a).await?);
-            }
         }
         Ok(state)
     }
@@ -147,64 +128,6 @@ impl Zigbee {
             }
         });
     }
-
-    /// The endpoints of the device an [`Action::ForEachEndpoint`] runs on, in endpoint order.
-    fn select_endpoints(&self, ieee: Ieee, selector: &EndpointSelector) -> Result<Vec<u8>> {
-        let dev = self.device_snapshot(ieee)?;
-        let def = self.definition_for(&dev);
-        let clusters = def.as_deref().map(Definition::clusters).unwrap_or_default();
-        let with_cluster = |cluster: &str, input: bool| -> Result<Vec<u8>> {
-            let id = clusters
-                .resolve_cluster(cluster)
-                .ok_or_else(|| anyhow!("unknown cluster '{cluster}'"))?;
-            let eps: Vec<u8> = dev
-                .ep_list
-                .iter()
-                .copied()
-                .filter(|ep| {
-                    dev.endpoint(*ep).is_some_and(|e| {
-                        if input {
-                            e.in_cluster_list.contains(&id)
-                        } else {
-                            e.out_cluster_list.contains(&id)
-                        }
-                    })
-                })
-                .collect();
-            if eps.is_empty() {
-                // herdsman `getEndpointsWithCluster`
-                let kind = if input { "input" } else { "output" };
-                bail!("Device {ieee} has no {kind} cluster {cluster}");
-            }
-            Ok(eps)
-        };
-        Ok(match selector {
-            EndpointSelector::InputCluster(c) => with_cluster(c, true)?,
-            EndpointSelector::FirstInputCluster(c) => with_cluster(c, true)
-                .map_or_else(|_| vec![], |eps| eps.into_iter().take(1).collect()),
-            EndpointSelector::OutputCluster(c) => with_cluster(c, false)?,
-            EndpointSelector::Names(names) => {
-                let ids: Vec<u8> = names
-                    .iter()
-                    .filter_map(|n| {
-                        def.as_deref()
-                            .and_then(|d| d.endpoints.id_of(Some(&dev), n))
-                    })
-                    .collect();
-                dev.ep_list
-                    .iter()
-                    .copied()
-                    .filter(|ep| ids.contains(ep))
-                    .collect()
-            }
-            EndpointSelector::Ids(ids) => dev
-                .ep_list
-                .iter()
-                .copied()
-                .filter(|ep| ids.contains(ep))
-                .collect(),
-        })
-    }
 }
 
 /// The actions of [`Action::OnStatus`] for `e`: the handler of its ZCL status, if listed.
@@ -283,7 +206,7 @@ mod tests {
     }
 
     mod brightness_move {
-        //! [`devices::BrightnessMove`] steps driven by [`Action::Timer`] / [`Action::ForDevice`].
+        //! [`devices::BrightnessMove`] steps driven by [`Action::Timer`] / [`Action::for_device`].
 
         use std::sync::Arc;
         use std::time::Duration;
