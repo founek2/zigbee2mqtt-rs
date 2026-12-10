@@ -115,16 +115,21 @@ impl App {
                 }
             };
             let target = group_target(id, dev, def);
+            // the converter's state, then what its continuations returned
+            let mut state = result.state;
             let mut failed = false;
             for action in &result.actions {
-                if let Err(e) = self.zigbee.execute_on(&target, action).await {
-                    errors.push(KeyError::new(key, value, anyhow::Error::from(e)));
-                    failed = true;
-                    break;
+                match self.zigbee.execute_on(&target, action).await {
+                    Ok(continued) => state.extend(continued),
+                    Err(e) => {
+                        errors.push(KeyError::new(key, value, anyhow::Error::from(e)));
+                        failed = true;
+                        break;
+                    }
                 }
             }
             if !failed {
-                to_publish.extend(result.state);
+                to_publish.extend(state);
             }
         }
         if !to_publish.is_empty() && settings.optimistic() {

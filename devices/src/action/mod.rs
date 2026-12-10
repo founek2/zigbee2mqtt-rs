@@ -10,10 +10,12 @@ use protocol::zcl::specific::ClusterCommand;
 mod condition;
 mod device;
 mod scene;
+mod then;
 
 pub use condition::DeviceCondition;
 pub use device::{BrightnessMove, DeviceActions};
 pub use scene::{SceneChange, SceneState};
+pub use then::{Continuation, ContinuationFn, GroupRead, ReadFailure, ReadThen};
 
 /// A field of the device record that [`Action::SetDeviceField`] sets (`database.db` names).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -43,6 +45,9 @@ pub enum ClusterSide {
 pub enum Action {
     /// A request to a cluster of the device (or its cached attributes).
     Zcl(ZclAction),
+    /// A read and the rest of the converter, which decides from the values read (herdsman's
+    /// `await entity.read(..)` inside a converter), see [`ReadThen`].
+    ReadThen(Box<ReadThen>),
     /// Sets a field of the device in `database.db` (`powerSource`, `checkinInterval`, ...), like
     /// herdsman-converters' `device.powerSource = ...; device.save()`. With `only_if` the field
     /// is changed only when its current value equals it (e.g. `"Unknown"`).
@@ -395,6 +400,7 @@ impl Action {
                 accept,
                 error,
             },
+            Action::ReadThen(r) => Action::ReadThen(Box::new(r.with_default_endpoint(endpoint))),
             // the loop picks the endpoints of its actions itself
             each @ Action::ForEachEndpoint { .. } => each,
             other => other.map_children(|a| a.with_default_endpoint(endpoint)),
@@ -479,6 +485,7 @@ impl Action {
             | Action::PublishState(_)
             | Action::PublishBefore(_)
             | Action::ForDevice(_)
+            | Action::ReadThen(_)
             | Action::CancelTimers { .. }
             | Action::AttachCluster { .. }
             | Action::EnsureIasEnrollment { .. }

@@ -30,6 +30,7 @@ mod nodon;
 mod nous;
 mod philips;
 mod pushok;
+mod read_then;
 mod registry;
 mod scenes;
 mod schneider;

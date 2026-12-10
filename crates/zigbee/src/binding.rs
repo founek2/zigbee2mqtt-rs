@@ -211,7 +211,8 @@ impl Zigbee {
             max,
             change,
         };
-        self.execute(ieee, &Action::Zcl(report)).await
+        self.execute(ieee, &Action::Zcl(report)).await?;
+        Ok(())
     }
 
     /// `device/reporting/read`: reads the reporting configuration of attributes and updates the

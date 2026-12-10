@@ -114,7 +114,10 @@ cluster helpers belong in its `helpers.rs`, not in every file that uses them.
 ## 5. Actions
 
 Compose the existing variants first: `Zcl`, `SetDeviceField`, `EnsureIasEnrollment`, `Restore`,
-`Delayed`, `Optional`, `WithOptions` (profile, send policy, `disable_recovery`), `ScaledReporting`, `ForEachEndpoint`, `ExpectRead`,
+`ReadThen` (a read, then a continuation `(values, &Meta) -> Result<SetResult>`:
+`ReadThen::new(ZclAction::read(..), |values, meta| ..)`, `.optional()` to continue without values
+when the read fails, `.from_member()` to read a group's member, `.options(..)`; `.into()` gives the
+`Action`), `Delayed`, `Optional`, `WithOptions` (profile, send policy, `disable_recovery`), `ScaledReporting`, `ForEachEndpoint`, `ExpectRead`,
 `ExpectStatus`, `Scene`, `MembersState`, `ReadResult`, `PublishState`, `PublishBefore`, `Timer`,
 `ForDevice`, `CancelTimers`, `AttachCluster`, `IfFirmware`, `IfDevice`, `ReadInBatches`, `Try`,
 `Retry`, `OnStatus`, `Fail`.

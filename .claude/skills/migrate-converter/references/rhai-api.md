@@ -536,6 +536,15 @@ becomes
   Actions run in order after the converter returns, so a converter can't await a response; a
   check of a read result (`if ((await entity.read(...)).x !== 1) throw`) is
   `zcl::expect_read(zcl::read(...), "x", 1, "error message")`, which fails the remaining actions.
+* A converter that decides from what it read (`const values = await entity.read(...); if (..)
+  ..; return {state}`) returns `zcl::read_then(zcl::read(...), |values, meta| #{ actions, state })`:
+  the closure runs after the read with the values (attribute name → value) and returns like
+  `convert_set`; its state is published as the converter's. Options (third argument):
+  `on_failure: "continue"` runs it without values when the read fails (`try { await read } catch
+  {}`; default `"fail"`, the error fails the `/set`), `group: "member"` reads the group's member
+  device (`utils.getEntityOrFirstGroupMember`; default `"multicast"`: the group gets the read
+  and the closure no values). Use it only where herdsman awaits a read; a read whose result
+  nothing in the converter uses stays a plain `zcl::read`.
 * `meta.state` / `meta.options` / `meta.message` (the whole `/set` payload, endpoint names
   stripped) / `meta.endpoint_name` as above.
 * A key handled by a converter with several keys runs once per message, like zigbee2mqtt.

@@ -8,6 +8,7 @@ mod ikea;
 mod legrand;
 mod lumi;
 mod lumi_extends;
+mod read_then;
 mod shelly;
 mod sonoff;
 mod sunricher;

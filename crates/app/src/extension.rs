@@ -239,7 +239,8 @@ impl ExtensionCx {
     }
 
     pub async fn execute(&self, ieee: Ieee, action: &Action) -> Result<()> {
-        Ok(self.app.zigbee().execute(ieee, action).await?)
+        self.app.zigbee().execute(ieee, action).await?;
+        Ok(())
     }
 
     /// See [`zigbee::Zigbee::ping`].

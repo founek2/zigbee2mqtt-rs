@@ -1,14 +1,17 @@
 //! Calling script converters (`fromZigbee` / `toZigbee` closures).
 
+use std::cell::RefCell;
+use std::sync::{Arc, OnceLock};
+
 use anyhow::{Result, anyhow, bail};
-use rhai::{Dynamic, Engine, ImmutableString, Map};
+use rhai::{AST, Dynamic, Engine, FnPtr, ImmutableString, Map};
 use serde_json::Value as Json;
 
 use super::convert::{cast_all, to_dyn, to_json};
 use super::native::{self, Context};
 use crate::{
-    Action, MessageType, Meta, Payload, PayloadExt, ScriptClosure, ScriptFn, SetMeta, SetResult,
-    ZclMessage,
+    Action, MessageType, Meta, Payload, PayloadExt, ScriptClosure, ScriptEnv, ScriptFn, SetMeta,
+    SetResult, ZclMessage,
 };
 
 /// The `meta` map of a `fromZigbee` converter or responder.
@@ -81,21 +84,57 @@ fn msg_dyn(msg: &ZclMessage, meta: &Meta) -> Dynamic {
     }))
 }
 
+thread_local! {
+    /// The engine and script of the converters running on this thread, innermost last: a
+    /// closure the script hands to native code (`zcl::read_then`) is called with them later.
+    static RUNNING: RefCell<Vec<(Arc<Engine>, Arc<AST>)>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Pops [`RUNNING`] when the call ends, also by a panic.
+struct Running;
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        RUNNING.with_borrow_mut(Vec::pop);
+    }
+}
+
+/// Runs `f` with `engine` / `ast` as the running script.
+fn running<T>(engine: &Arc<Engine>, ast: &Arc<AST>, f: impl FnOnce() -> T) -> T {
+    RUNNING.with_borrow_mut(|r| r.push((engine.clone(), ast.clone())));
+    let _running = Running;
+    f()
+}
+
+/// A closure of the running converter (or, while a script loads, of that script), for native
+/// code to call later.
+pub(super) fn closure_of(ptr: FnPtr) -> Result<ScriptClosure, String> {
+    match RUNNING.with_borrow(|r| r.last().cloned()) {
+        Some((engine, ast)) => Ok(ScriptClosure {
+            ptr,
+            env: Arc::new(OnceLock::from(ScriptEnv { engine, ast })),
+        }),
+        None => super::load::closure(ptr),
+    }
+}
+
 /// Calls `f`; `context` is built only when the script calls native converters.
 fn call(
-    engine: &Engine,
+    engine: &Arc<Engine>,
     f: &ScriptFn,
     args: Vec<Dynamic>,
     context: impl FnOnce() -> Context,
 ) -> Result<Dynamic> {
-    native::within(f.calls_native.then(context), || {
-        f.ptr.call::<Dynamic>(engine, &f.ast, args)
+    running(engine, &f.ast, || {
+        native::within(f.calls_native.then(context), || {
+            f.ptr.call::<Dynamic>(engine, &f.ast, args)
+        })
     })
     .map_err(|e| anyhow!("{e}"))
 }
 
 pub fn call_fz(
-    engine: &Engine,
+    engine: &Arc<Engine>,
     f: &ScriptFn,
     msg: &ZclMessage,
     meta: &Meta,
@@ -126,7 +165,7 @@ fn actions(d: Dynamic) -> Result<Vec<Action>> {
 }
 
 pub fn call_set(
-    engine: &Engine,
+    engine: &Arc<Engine>,
     f: &ScriptFn,
     key: &str,
     value: &Json,
@@ -137,7 +176,11 @@ pub fn call_set(
         to_dyn(value),
         set_meta_dyn(set),
     ];
-    let out = call(engine, f, args, || Context::of_set(set))?;
+    set_result(call(engine, f, args, || Context::of_set(set))?)
+}
+
+/// What a `/set` converter or a continuation returns: `#{ actions, state }`, actions or `()`.
+fn set_result(out: Dynamic) -> Result<SetResult> {
     if let Some(map) = out.clone().try_cast::<Map>() {
         let state = match map.get("state").map(to_json) {
             Some(Json::Object(s)) => s,
@@ -154,14 +197,19 @@ pub fn call_set(
     })
 }
 
-pub fn call_get(engine: &Engine, f: &ScriptFn, key: &str, set: &SetMeta) -> Result<Vec<Action>> {
+pub fn call_get(
+    engine: &Arc<Engine>,
+    f: &ScriptFn,
+    key: &str,
+    set: &SetMeta,
+) -> Result<Vec<Action>> {
     let args = vec![ImmutableString::from(key).into(), set_meta_dyn(set)];
     actions(call(engine, f, args, || Context::of_set(set))?)
 }
 
 /// A script responder: `|msg, meta|` returning an action, actions or `()`.
 pub fn call_respond(
-    engine: &Engine,
+    engine: &Arc<Engine>,
     f: &ScriptFn,
     msg: &ZclMessage,
     meta: &Meta,
@@ -174,14 +222,25 @@ impl ScriptClosure {
     /// Calls `|value, meta|` (a Tuya value converter side); `()`, JavaScript's `undefined`, is
     /// `None`. Native converters can't be called from it: there is no message or entity.
     pub fn call_value(&self, value: &Json, meta: &Meta) -> Result<Option<Json>> {
+        let out = self.call(vec![to_dyn(value), meta_dyn(meta)])?;
+        Ok((!out.is_unit()).then(|| to_json(&out)))
+    }
+
+    /// Calls the continuation of a `zcl::read_then`, `|values, meta|`, which returns like a
+    /// `/set` converter. Native converters can't be called from it either.
+    pub fn call_then(&self, values: &Payload, meta: &Meta) -> Result<SetResult> {
+        let values = to_dyn(&Json::Object(values.clone()));
+        set_result(self.call(vec![values, meta_dyn(meta)])?)
+    }
+
+    fn call(&self, args: Vec<Dynamic>) -> Result<Dynamic> {
         let env = self
             .env
             .get()
             .ok_or_else(|| anyhow!("a script closure was called while its script loads"))?;
-        let out = self
-            .ptr
-            .call::<Dynamic>(&env.engine, &env.ast, (to_dyn(value), meta_dyn(meta)))
-            .map_err(|e| anyhow!("{e}"))?;
-        Ok((!out.is_unit()).then(|| to_json(&out)))
+        running(&env.engine, &env.ast, || {
+            self.ptr.call::<Dynamic>(&env.engine, &env.ast, args)
+        })
+        .map_err(|e| anyhow!("{e}"))
     }
 }

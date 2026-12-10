@@ -60,11 +60,20 @@ pub(crate) fn test_core_on(
 }
 
 /// A coordinator in front of a sleeping device: a frame can't be delivered while the device
-/// sleeps ([`Sleepy::wake`]); the frames delivered are kept.
+/// sleeps ([`Sleepy::wake`]); the frames delivered, and those sent to groups, are kept.
 #[derive(Clone, Default)]
 pub(crate) struct Sleepy {
     awake: Arc<Mutex<bool>>,
-    delivered: Arc<Mutex<Vec<Vec<u8>>>>,
+    frames: Arc<Mutex<Frames>>,
+}
+
+/// The frames a [`Sleepy`] coordinator sent.
+#[derive(Default)]
+struct Frames {
+    /// (destination endpoint, ZCL frame)
+    delivered: Vec<(u8, Vec<u8>)>,
+    /// (group, ZCL frame)
+    multicast: Vec<(u16, Vec<u8>)>,
 }
 
 impl Sleepy {
@@ -78,7 +87,18 @@ impl Sleepy {
 
     /// The ZCL frames delivered so far.
     pub(crate) fn take_delivered(&self) -> Vec<Vec<u8>> {
-        std::mem::take(&mut self.delivered.lock())
+        let delivered = self.take_delivered_to().into_iter();
+        delivered.map(|(_, frame)| frame).collect()
+    }
+
+    /// The ZCL frames delivered so far, with their destination endpoints.
+    pub(crate) fn take_delivered_to(&self) -> Vec<(u8, Vec<u8>)> {
+        std::mem::take(&mut self.frames.lock().delivered)
+    }
+
+    /// The ZCL frames sent to groups so far, with their groups.
+    pub(crate) fn take_multicast(&self) -> Vec<(u16, Vec<u8>)> {
+        std::mem::take(&mut self.frames.lock().multicast)
     }
 }
 
@@ -93,12 +113,24 @@ impl Adapter for Sleepy {
     fn send_unicast<'a>(&'a self, frame: Unicast<'a>) -> BoxFuture<'a, anyhow::Result<()>> {
         let awake = *self.awake.lock();
         if awake {
-            self.delivered.lock().push(frame.payload.to_vec());
+            let delivered = (frame.dst_endpoint, frame.payload.to_vec());
+            self.frames.lock().delivered.push(delivered);
         }
         Box::pin(async move {
             anyhow::ensure!(awake, "Data request failed with error: 'MAC_NO_ACK' (0xe9)");
             Ok(())
         })
+    }
+    fn send_multicast<'a>(
+        &'a self,
+        group: u16,
+        _profile: u16,
+        _cluster: u16,
+        _src_endpoint: u8,
+        payload: &'a [u8],
+    ) -> BoxFuture<'a, anyhow::Result<()>> {
+        self.frames.lock().multicast.push((group, payload.to_vec()));
+        Box::pin(async { Ok(()) })
     }
     fn permit_join(&self, _: u8, _: JoinScope) -> BoxFuture<'_, anyhow::Result<()>> {
         Box::pin(async { Ok(()) })

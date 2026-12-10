@@ -75,6 +75,7 @@ fn with_options(action: ZclAction, opts: &Map) -> RhaiResult<Action> {
 
 pub(in crate::script) fn zcl_module() -> Module {
     let mut m = Module::new();
+    super::read_then::register(&mut m);
     fn read(cluster: &str, attrs: Array, opts: &Map) -> RhaiResult<Action> {
         with_options(
             ZclAction::read(cluster, attrs.iter().map(attr_name))

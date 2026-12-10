@@ -505,14 +505,20 @@ become typed policies instead of literals.
 * Add a **continuation** for data-dependent flows, keeping converters pure:
 
   ```rust
-  Action::ReadThen {
-      read: ZclAction,
-      then: Continuation,   // native fn or Rhai closure: (values, &Meta) -> Vec<Action>
+  Action::ReadThen(Box<ReadThen>)  // devices/src/action/then.rs (step 11.2, done)
+  pub struct ReadThen {
+      read: ZclAction, options: ZclOptions,
+      then: Continuation,   // native fn or Rhai closure: (values, &Meta) -> Result<SetResult>
+      on_failure: ReadFailure, // Fail | Continue (no values)
+      group: GroupRead,        // Multicast (no values) | Member
+      endpoint: Option<u8>,    // the default endpoint of the continuation's actions
   }
   ```
 
   This covers herdsman converters that `await endpoint.read(..)` before deciding (`onLevel`,
   state after `brightness_move: stop`). It replaces the cached-value workarounds the README lists.
+  The continuation returns state as well as actions, and `execute` / `execute_on` return that
+  state so the `/set` publishes it like the converter's own.
 
 #### Extensions instead of services (problem 11)
 

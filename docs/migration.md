@@ -1379,6 +1379,66 @@ in herdsman. Run the full simulator suite and test on real hardware before relea
 
 ### Step 11: `Action` core and continuations
 
+**Status: 11.1 and 11.2 done** (the inventory below). How 11.2 differs from the plan below:
+
+* The continuation returns what a `/set` converter returns (`SetResult`: actions and state), not
+  only actions: herdsman's converters return their state after the awaited read. `execute` /
+  `execute_on` return the state the continuations produced (`CoreResult<Payload>`; a `Vec` of
+  actions merges it, later wins); `App::set_on` / `set_group` add it to the converter's state, so
+  the `optimistic` option and the endpoint postfix apply. Other callers ignore it.
+* `ReadFailure::{Fail, Continue}`: `Continue` (`.optional()`, Rhai `on_failure: "continue"`) runs
+  the continuation without values, herdsman's `try { await read } catch { }`.
+* `GroupRead::{Multicast, Member}`: a group's read is multicast and the continuation gets no
+  values (herdsman `group.read`), or goes to the member device the actions came from
+  (`.from_member()`, Rhai `group: "member"`, herdsman `getEntityOrFirstGroupMember`). The
+  continuation's actions go to the target either way.
+* `with_default_endpoint` reaches the read and the continuation's actions.
+* Rhai: `zcl::read_then(zcl::read(..), |values, meta| #{ actions, state }, #{ on_failure, group })`.
+  The closure is called after the script returned; the engine and AST of the running script
+  (`script::call::RUNNING`) keep its captures and functions. A `throw` in it keeps Rhai's wrapper.
+* No converter uses it yet: the end-to-end `/set` test comes with its first user (11.3 / 11.4).
+
+**11.1 inventory** of today's 27 variants (files: non-test files of `devices/src` that name it,
+the definition included). The plan's draft core list named `Sequence`, `If`, `Delay` and
+`Publish`, which don't exist: a sequence is a `Vec<Action>`, `If` is `IfDevice` / `IfFirmware`,
+`Delay` is `Delayed`, `Publish` is `PublishState`.
+
+| Variant | Files | Class | After step 11 |
+|---|---:|---|---|
+| `Zcl` | 52 | core | `Zcl` with its options |
+| `WithOptions` | 3 | merged | the options of `Zcl` (`ZclOptions` travels with the action) |
+| `SetDeviceField` | 2 | core | device record (device only) |
+| `AttachCluster` | 4 | core | device record (device only) |
+| `Scene` | 4 | core | the scene store (devices and groups) |
+| `PublishState` | 10 | core | publishing |
+| `PublishBefore` | 2 | core | publishing, before a responder's message payload |
+| `MembersState` | 2 | core | publishing (groups) |
+| `Timer` | 11 | core | time, keyed |
+| `CancelTimers` | 10 | core | time |
+| `Delayed` | 8 | core | time, not awaited (herdsman `setTimeout`) |
+| `Try` | 4 | core | control flow |
+| `Retry` | 2 | core | control flow |
+| `OnStatus` | 2 | core | control flow |
+| `Fail` | 2 | core | control flow |
+| `ExpectStatus` | 3 | core for now | a continuation on a command's response would replace it; `ReadThen` covers reads only |
+| `Optional` | 21 | expandable | `Try` with an empty fallback (the debug log kept) |
+| `ForDevice` | 7 | expandable | `ReadThen` without a read: one continuation type |
+| `IfDevice` | 4 | expandable | a continuation choosing `actions` / `otherwise` from the record |
+| `IfFirmware` | 2 | expandable | the same, on `softwareBuildID` |
+| `ForEachEndpoint` | 12 | expandable | a continuation giving the actions once per endpoint (`with_default_endpoint`), once for a group |
+| `Restore` | 3 | expandable | a continuation over the record's binds and reportings, each step optional |
+| `ScaledReporting` | 2 | expandable | a continuation reading the cached divisor / multiplier |
+| `ExpectRead` | 3 | needs `ReadThen` | `ReadThen` + `Fail` |
+| `ReadResult` | 2 | needs `ReadThen` | `ReadThen` (a group's read is multicast, no values) + log + `PublishState` |
+| `ReadInBatches` | 2 | needs `ReadThen` | per batch `Try { ReadThen(check all read) }`, fallback: single reads, each optional |
+| `EnsureIasEnrollment` | 2 | needs `ReadThen` | `ReadThen`, write, enroll response, `Wait(500)`, `ReadThen` + `Fail` |
+
+Two variants are missing from the core set: `ReadThen` (11.2) and `Wait(ms)`, an awaited pause
+(herdsman `await utils.sleep(ms)`, unlike `Delayed`), which `brightness_move: stop` (11.3) and
+`EnsureIasEnrollment` need. The core set after 11.4 is then 17: `Zcl`, `ReadThen`, `Wait`,
+`SetDeviceField`, `AttachCluster`, `Scene`, `PublishState`, `PublishBefore`, `MembersState`,
+`Timer`, `CancelTimers`, `Delayed`, `Try`, `Retry`, `OnStatus`, `Fail`, `ExpectStatus`.
+
 **Sub-steps:**
 
 * **11.1 Inventory** of the 27 variants. Each is classified as core (`Zcl`, `Sequence`, `Try`,

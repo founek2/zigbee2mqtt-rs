@@ -70,27 +70,28 @@ impl App {
                     continue;
                 }
             };
+            // the converter's state, then what its continuations returned
+            let mut state = result.state;
             let mut failed = false;
             for action in result.actions {
                 let action = match routed.endpoint {
                     Some(ep) => action.with_default_endpoint(ep),
                     None => action,
                 };
-                if let Err(e) = z.execute(ieee, &action).await {
-                    errors.push(KeyError::new(key, value, anyhow::Error::from(e)));
-                    failed = true;
-                    break;
+                match z.execute(ieee, &action).await {
+                    Ok(continued) => state.extend(continued),
+                    Err(e) => {
+                        errors.push(KeyError::new(key, value, anyhow::Error::from(e)));
+                        failed = true;
+                        break;
+                    }
                 }
             }
             if !failed && cx.options.options().get_bool("optimistic").unwrap_or(true) {
                 match &routed.endpoint_name {
-                    Some(name) => to_publish.extend(
-                        result
-                            .state
-                            .into_iter()
-                            .map(|(k, v)| (format!("{k}_{name}"), v)),
-                    ),
-                    None => to_publish.extend(result.state),
+                    Some(name) => to_publish
+                        .extend(state.into_iter().map(|(k, v)| (format!("{k}_{name}"), v))),
+                    None => to_publish.extend(state),
                 }
             }
         }

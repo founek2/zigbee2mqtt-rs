@@ -26,8 +26,9 @@ pub mod validate;
 mod vendors;
 
 pub use action::{
-    Action, BrightnessMove, ClusterSide, DeviceActions, DeviceCondition, DeviceField,
-    EndpointSelector, Restore, SceneChange, SceneState, ZclAction, ZclCommand, ZclOptions,
+    Action, BrightnessMove, ClusterSide, Continuation, ContinuationFn, DeviceActions,
+    DeviceCondition, DeviceField, EndpointSelector, GroupRead, ReadFailure, ReadThen, Restore,
+    SceneChange, SceneState, ZclAction, ZclCommand, ZclOptions,
 };
 pub use definition::{
     Definition, DefinitionBody, DefinitionPayload, Fingerprint, FingerprintEndpoint, OtaExtraMetas,

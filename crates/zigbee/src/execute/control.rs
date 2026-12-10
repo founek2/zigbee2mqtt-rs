@@ -8,20 +8,22 @@ use serde_json::Value as Json;
 
 use super::Target;
 use crate::Zigbee;
-use devices::{Action, Definition, EndpointSelector};
+use devices::{Action, Definition, EndpointSelector, Payload};
 use protocol::types::Ieee;
 
 impl Zigbee {
-    /// Executes `actions` in order, stopping at the first failure.
+    /// Executes `actions` in order, stopping at the first failure; the state their
+    /// continuations returned, later ones winning.
     pub(super) async fn execute_all(
         self: &Arc<Self>,
         target: &Target,
         actions: &[Action],
-    ) -> Result<()> {
+    ) -> Result<Payload> {
+        let mut state = Payload::new();
         for a in actions {
-            self.execute_boxed(target, a).await?;
+            state.extend(self.execute_boxed(target, a).await?);
         }
-        Ok(())
+        Ok(state)
     }
 
     /// [`Action::ForEachEndpoint`]
@@ -30,15 +32,16 @@ impl Zigbee {
         ieee: Ieee,
         endpoints: &EndpointSelector,
         actions: &[Action],
-    ) -> Result<()> {
+    ) -> Result<Payload> {
         let target = Target::Device(ieee);
+        let mut state = Payload::new();
         for ep in self.select_endpoints(ieee, endpoints)? {
             for a in actions {
-                self.execute_boxed(&target, &a.clone().with_default_endpoint(ep))
-                    .await?;
+                let a = a.clone().with_default_endpoint(ep);
+                state.extend(self.execute_boxed(&target, &a).await?);
             }
         }
-        Ok(())
+        Ok(state)
     }
 
     /// [`Action::Try`]: when an action fails, the fallback runs instead of the rest.
@@ -47,10 +50,15 @@ impl Zigbee {
         target: &Target,
         actions: &[Action],
         fallback: &[Action],
-    ) {
+    ) -> Payload {
+        let mut state = Payload::new();
         for a in actions {
-            let Err(e) = self.execute_boxed(target, a).await else {
-                continue;
+            let e = match self.execute_boxed(target, a).await {
+                Ok(s) => {
+                    state.extend(s);
+                    continue;
+                }
+                Err(e) => e,
             };
             let error = format!("{e:#}");
             for f in fallback {
@@ -58,12 +66,14 @@ impl Zigbee {
                     Action::PublishState(p) => Action::PublishState(substitute_error(p, &error)),
                     other => other.clone(),
                 };
-                if let Err(e) = self.execute_boxed(target, &f).await {
-                    tracing::warn!("{target}: fallback failed: {e:#}");
+                match self.execute_boxed(target, &f).await {
+                    Ok(s) => state.extend(s),
+                    Err(e) => tracing::warn!("{target}: fallback failed: {e:#}"),
                 }
             }
-            return;
+            break;
         }
+        state
     }
 
     /// [`Action::Retry`]: `actions` again after a pause when one fails; the last error is
@@ -74,8 +84,8 @@ impl Zigbee {
         attempts: u32,
         pause_ms: u64,
         actions: &[Action],
-    ) -> Result<()> {
-        let mut result = Ok(());
+    ) -> Result<Payload> {
+        let mut result = Ok(Payload::new());
         for attempt in 0..attempts.max(1) {
             if attempt > 0 {
                 tokio::time::sleep(Duration::from_millis(pause_ms)).await;
@@ -94,9 +104,10 @@ impl Zigbee {
         target: &Target,
         actions: &[Action],
         on_status: &[(u8, Vec<Action>)],
-    ) -> Result<()> {
-        let Err(e) = self.execute_all(target, actions).await else {
-            return Ok(());
+    ) -> Result<Payload> {
+        let e = match self.execute_all(target, actions).await {
+            Ok(state) => return Ok(state),
+            Err(e) => e,
         };
         match status_handler(&e, on_status) {
             Some(handler) => self.execute_all(target, handler).await,
@@ -205,7 +216,7 @@ fn status_handler<'a>(
 }
 
 /// The `{error}` placeholders of a [`Action::Try`] fallback payload replaced by `error`.
-fn substitute_error(payload: &devices::Payload, error: &str) -> devices::Payload {
+fn substitute_error(payload: &Payload, error: &str) -> Payload {
     let quoted = serde_json::to_string(error).unwrap_or_default();
     // without the surrounding quotes (only those: the error may end in an escaped quote)
     let escaped = quoted
@@ -258,7 +269,7 @@ mod tests {
 
     #[test]
     fn try_fallback_gets_the_error_json_escaped() {
-        let p = devices::Payload::from_iter([(
+        let p = Payload::from_iter([(
             "electricity_records".to_string(),
             json!(r#"{"type":"hour","status":"failed","error":"{error}"}"#),
         )]);

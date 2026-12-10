@@ -1,0 +1,236 @@
+//! [`devices::Action::ReadThen`]: a read, then the rest of the converter with the values read.
+
+use std::sync::Arc;
+
+use anyhow::{Result, anyhow};
+
+use super::Target;
+use crate::Zigbee;
+use devices::{GroupRead, Payload, ReadFailure, ReadThen};
+
+impl Zigbee {
+    /// [`devices::Action::ReadThen`]: the continuation is called with the values read and the device's
+    /// converter meta as they are after the read (no lock held), and its actions run for the
+    /// same target. The state it returns, and that of its own continuations, is the result.
+    pub(super) async fn read_then(
+        self: &Arc<Self>,
+        target: &Target,
+        r: &ReadThen,
+    ) -> Result<Payload> {
+        let values = match self.continuation_read(target, r).await {
+            Ok(values) => values,
+            Err(e) if r.on_failure == ReadFailure::Continue => {
+                tracing::debug!("{target}: read failed, continuing without its values: {e:#}");
+                Payload::new()
+            }
+            Err(e) => return Err(e),
+        };
+        let dev = self.target_device(target)?;
+        let def = match target {
+            Target::Device(_) => self.definition_for(&dev),
+            Target::Group { member, .. } => Some(member.definition.clone()),
+        };
+        let def = def.ok_or_else(|| anyhow!("{target}: no definition to continue with"))?;
+        let result = {
+            let cx = self.host().converter_context(dev.ieee_addr);
+            (r.then.0)(&values, &cx.meta(&def, &dev))?
+        };
+        let mut state = result.state;
+        for action in result.actions {
+            let action = match r.endpoint {
+                Some(endpoint) => action.with_default_endpoint(endpoint),
+                None => action,
+            };
+            state.extend(self.execute_boxed(target, &action).await?);
+        }
+        Ok(state)
+    }
+
+    /// The values the continuation gets: read from the device (a group's member with
+    /// [`GroupRead::Member`]); none from a group, whose read answers nothing.
+    async fn continuation_read(self: &Arc<Self>, target: &Target, r: &ReadThen) -> Result<Payload> {
+        match (target, r.group) {
+            (Target::Device(ieee), _) => self.execute_zcl(*ieee, &r.read, &r.options).await,
+            (Target::Group { member, .. }, GroupRead::Member) => {
+                let ieee = member.device.ieee_addr;
+                self.execute_zcl(ieee, &r.read, &r.options).await
+            }
+            (Target::Group { .. }, GroupRead::Multicast) => {
+                self.zcl_for(target, &r.read, &r.options).await?;
+                Ok(Payload::new())
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use serde_json::{Value as Json, json};
+
+    use super::super::{GroupMember, Target};
+    use crate::Zigbee;
+    use crate::request::ZclReply;
+    use crate::test_support::{Sleepy, TestHost, test_core, test_core_on};
+    use devices::{Action, Meta, Payload, ReadThen, SetResult, ZclAction};
+    use protocol::types::Ieee;
+    use protocol::zcl::{self, Frame, cmd};
+
+    const IEEE: Ieee = Ieee(0x0015_8d00_0123_4567);
+    const NWK: u16 = 0x1234;
+    const GROUP: u16 = 5;
+
+    /// A Shelly BLU Remote Control ZB with genOnOff on endpoints 1 and 2.
+    fn record() -> Json {
+        let ep = |id: u8| json!({"epId": id, "inClusterList": [0, 6], "outClusterList": []});
+        json!({
+            "id": 2, "type": "Router", "ieeeAddr": IEEE, "nwkAddr": NWK,
+            "manufName": "Shelly", "modelId": "BLU Remote Control ZB", "epList": [1, 2],
+            "endpoints": {"1": ep(1), "2": ep(2)}, "interviewCompleted": true, "meta": {}
+        })
+    }
+
+    fn core() -> (Arc<Zigbee>, Arc<TestHost>, Sleepy) {
+        let sleepy = Sleepy::default();
+        let (c, host) = test_core_on("read-then", &[record()], Some(sleepy.link()));
+        sleepy.wake(true);
+        (c, host, sleepy)
+    }
+
+    fn group_of(c: &Zigbee) -> Target {
+        let device = c.device(IEEE).unwrap();
+        let definition = c.definition_for(&device).unwrap();
+        Target::Group {
+            id: GROUP,
+            member: Arc::new(GroupMember { device, definition }),
+        }
+    }
+
+    /// `genOnOff` `on`, without waiting for a default response.
+    fn on() -> Action {
+        Action::Zcl(ZclAction::command("genOnOff", 1, vec![]).disable_response(true))
+    }
+
+    /// A read of `onOff`; the continuation (calls counted) publishes the value read as `was`
+    /// and sends `on`.
+    fn read_then(calls: &Arc<AtomicUsize>) -> ReadThen {
+        let calls = calls.clone();
+        let read = ZclAction::read("genOnOff", ["onOff"]);
+        ReadThen::new(read, move |values: &Payload, _: &Meta| {
+            calls.fetch_add(1, Ordering::SeqCst);
+            let was = values.get("onOff").cloned().unwrap_or(Json::Null);
+            Ok(SetResult {
+                actions: vec![on()],
+                state: Payload::from_iter([("was".to_string(), was)]),
+            })
+        })
+    }
+
+    async fn settle() {
+        for _ in 0..20 {
+            tokio::task::yield_now().await;
+        }
+    }
+
+    /// The device answers the read `request` on `endpoint`: `onOff` = `value` (uint8).
+    fn answer(c: &Zigbee, request: &[u8], endpoint: u8, value: u8) {
+        assert_eq!(request[2..], [cmd::READ, 0x00, 0x00]);
+        let header = zcl::Header {
+            cluster_specific: false,
+            manufacturer_code: None,
+            server_to_client: true,
+            disable_default_response: true,
+            seq: request[1],
+            command: cmd::READ_RSP,
+        };
+        let payload = vec![0x00, 0x00, 0x00, 0x20, value];
+        let frame = Frame { header, payload };
+        let reply = ZclReply {
+            frame,
+            nwk: NWK,
+            cluster: 0x0006,
+            endpoint,
+            lqi: 100,
+            group: 0,
+        };
+        assert!(c.requests.resolve_zcl(&reply));
+    }
+
+    /// The read, the continuation with its values, its action to the same endpoint (the
+    /// definition's default reached both), its state as the result.
+    #[tokio::test(start_paused = true)]
+    async fn the_continuation_gets_the_values_and_its_actions_follow() {
+        let (c, _host, sleepy) = core();
+        let calls = Arc::new(AtomicUsize::new(0));
+        let action = Action::from(read_then(&calls)).with_default_endpoint(2);
+        let task = tokio::spawn({
+            let c = c.clone();
+            async move { c.execute(IEEE, &action).await }
+        });
+        settle().await;
+        let delivered = sleepy.take_delivered_to();
+        assert_eq!(delivered.len(), 1, "{delivered:x?}");
+        assert_eq!(delivered[0].0, 2);
+        assert_eq!(calls.load(Ordering::SeqCst), 0, "not before the answer");
+        answer(&c, &delivered[0].1, 2, 0);
+        let state = task.await.unwrap().unwrap();
+        assert_eq!(Json::Object(state), json!({"was": 0}));
+        let delivered = sleepy.take_delivered_to();
+        assert_eq!(delivered.len(), 1, "{delivered:x?}");
+        assert_eq!(
+            (delivered[0].0, delivered[0].1[2]),
+            (2, 1),
+            "on, to endpoint 2"
+        );
+    }
+
+    /// A failed read fails the action unless it continues without values.
+    #[tokio::test(start_paused = true)]
+    async fn a_failed_read_fails_or_continues_without_values() {
+        let (c, _host) = test_core("read-then-fail", &[record()]);
+        let calls = Arc::new(AtomicUsize::new(0));
+        let failing = Action::from(read_then(&calls));
+        assert!(c.execute(IEEE, &failing).await.is_err());
+        assert_eq!(calls.load(Ordering::SeqCst), 0);
+        // the continuation runs, its action fails like the read did
+        let optional = Action::from(read_then(&calls).optional());
+        assert!(c.execute(IEEE, &optional).await.is_err());
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+    }
+
+    /// For a group, the read goes to the group (no values) or to the member device; the
+    /// continuation's actions go to the group either way.
+    #[tokio::test(start_paused = true)]
+    async fn a_group_reads_by_multicast_or_from_its_member() {
+        let (c, _host, sleepy) = core();
+        let calls = Arc::new(AtomicUsize::new(0));
+        let group = group_of(&c);
+
+        let multicast = Action::from(read_then(&calls));
+        let state = c.execute_on(&group, &multicast).await.unwrap();
+        assert_eq!(Json::Object(state), json!({"was": null}));
+        let sent = sleepy.take_multicast();
+        assert_eq!(sent.len(), 2, "{sent:x?}");
+        assert_eq!((sent[0].0, sent[0].1[2]), (GROUP, cmd::READ));
+        assert_eq!((sent[1].0, sent[1].1[2]), (GROUP, 1));
+        assert!(sleepy.take_delivered().is_empty());
+
+        let member = Action::from(read_then(&calls).from_member());
+        let task = tokio::spawn({
+            let (c, group) = (c.clone(), group.clone());
+            async move { c.execute_on(&group, &member).await }
+        });
+        settle().await;
+        let delivered = sleepy.take_delivered_to();
+        assert_eq!(delivered.len(), 1, "{delivered:x?}");
+        answer(&c, &delivered[0].1, delivered[0].0, 1);
+        let state = task.await.unwrap().unwrap();
+        assert_eq!(Json::Object(state), json!({"was": 1}));
+        let sent = sleepy.take_multicast();
+        assert_eq!(sent.len(), 1, "{sent:x?}");
+        assert_eq!((sent[0].0, sent[0].1[2]), (GROUP, 1));
+        assert_eq!(calls.load(Ordering::SeqCst), 2);
+    }
+}

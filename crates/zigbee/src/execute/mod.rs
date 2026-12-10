@@ -9,6 +9,7 @@
 
 mod control;
 mod device;
+mod read_then;
 mod reads;
 mod zcl;
 
@@ -19,7 +20,7 @@ use anyhow::Result;
 use futures::future::BoxFuture;
 
 use super::{CoreResult, Zigbee};
-use devices::{Action, Definition, ZclAction, ZclOptions};
+use devices::{Action, Definition, Payload, ZclAction, ZclOptions};
 use model::database::DeviceRecord;
 use protocol::types::{EntityId, Ieee};
 
@@ -60,83 +61,44 @@ impl fmt::Display for Target {
 }
 
 impl Zigbee {
-    /// Executes one action produced by a converter / configure / poll for a device.
-    pub async fn execute(self: &Arc<Self>, ieee: Ieee, action: &Action) -> CoreResult<()> {
+    /// Executes one action produced by a converter / configure / poll for a device; the state
+    /// its continuations returned ([`Action::ReadThen`]), for the result of a `/set`.
+    pub async fn execute(self: &Arc<Self>, ieee: Ieee, action: &Action) -> CoreResult<Payload> {
         self.execute_on(&Target::Device(ieee), action).await
     }
 
-    /// Executes one action for a device or a group.
-    pub async fn execute_on(self: &Arc<Self>, target: &Target, action: &Action) -> CoreResult<()> {
+    /// Executes one action for a device or a group, see [`Self::execute`].
+    pub async fn execute_on(
+        self: &Arc<Self>,
+        target: &Target,
+        action: &Action,
+    ) -> CoreResult<Payload> {
         Ok(self.execute_boxed(target, action).await?)
     }
 
-    /// [`Self::execute_on`] as a named boxed future: composite actions recurse.
+    /// [`Self::execute_on`] as a named boxed future: composite actions recurse. Control flow
+    /// is handled here and passes on the state of the continuations it ran; the rest are
+    /// [`Self::execute_leaf`]s.
     fn execute_boxed<'a>(
         self: &'a Arc<Self>,
         target: &'a Target,
         action: &'a Action,
-    ) -> BoxFuture<'a, Result<()>> {
+    ) -> BoxFuture<'a, Result<Payload>> {
         Box::pin(async move {
             match action {
-                Action::Zcl(zcl) => self.zcl_for(target, zcl, &ZclOptions::default()).await,
-                Action::WithOptions { options, action } => {
-                    self.zcl_for(target, action, options).await
-                }
-                Action::ExpectRead {
-                    action: read,
-                    attribute,
-                    value,
-                    error,
-                } => match device_only(target, action) {
-                    Some(ieee) => self.expect_read(ieee, read, attribute, value, error).await,
-                    None => Ok(()),
-                },
-                Action::ReadResult {
-                    action: read,
-                    state_property,
-                } => match target {
-                    Target::Device(ieee) => {
-                        self.read_result(*ieee, read, state_property.as_deref())
-                            .await
-                    }
-                    // a group read gets no answer to publish
-                    Target::Group { .. } => {
-                        self.zcl_for(target, read, &ZclOptions::default()).await
-                    }
-                },
-                Action::ScaledReporting {
-                    divisor,
-                    multiplier,
-                    action: report,
-                } => match device_only(target, action) {
-                    Some(ieee) => {
-                        self.scaled_reporting(ieee, divisor, multiplier, report)
-                            .await
-                    }
-                    None => Ok(()),
-                },
-                Action::ReadInBatches {
-                    endpoint,
-                    cluster,
-                    attributes,
-                } => {
-                    if let Some(ieee) = device_only(target, action) {
-                        self.read_in_batches(ieee, *endpoint, cluster, attributes)
-                            .await;
-                    }
-                    Ok(())
-                }
+                Action::ReadThen(read_then) => self.read_then(target, read_then).await,
                 Action::ForEachEndpoint { endpoints, actions } => match target {
                     Target::Device(ieee) => self.for_each_endpoint(*ieee, endpoints, actions).await,
                     // a group has no endpoints: the actions are sent once
                     Target::Group { .. } => self.execute_all(target, actions).await,
                 },
-                Action::Optional(inner) => {
-                    if let Err(e) = self.execute_boxed(target, inner).await {
+                Action::Optional(inner) => match self.execute_boxed(target, inner).await {
+                    Ok(state) => Ok(state),
+                    Err(e) => {
                         tracing::debug!("{target}: optional step failed: {e:#}");
+                        Ok(Payload::new())
                     }
-                    Ok(())
-                }
+                },
                 Action::IfFirmware {
                     version,
                     higher,
@@ -166,8 +128,7 @@ impl Zigbee {
                     self.execute_all(target, &actions).await
                 }
                 Action::Try { actions, fallback } => {
-                    self.execute_try(target, actions, fallback).await;
-                    Ok(())
+                    Ok(self.execute_try(target, actions, fallback).await)
                 }
                 Action::Retry {
                     attempts,
@@ -180,75 +141,139 @@ impl Zigbee {
                 Action::OnStatus { actions, on_status } => {
                     self.execute_on_status(target, actions, on_status).await
                 }
-                Action::Fail(message) => Err(anyhow::anyhow!("{message}")),
-                Action::Timer { key, ms, action } => {
-                    self.start_timer(target, key, *ms, action);
-                    Ok(())
-                }
-                Action::CancelTimers { key } => {
-                    self.timers.cancel(target.entity(), key);
-                    Ok(())
-                }
-                Action::Delayed { ms, action } => {
-                    self.delayed(target, *ms, action);
-                    Ok(())
-                }
-                Action::SetDeviceField {
-                    field,
-                    value,
-                    only_if,
-                } => match device_only(target, action) {
-                    Some(ieee) => self.set_device_field(ieee, field, value, only_if.as_ref()),
-                    None => Ok(()),
-                },
-                Action::EnsureIasEnrollment { endpoint } => match device_only(target, action) {
-                    Some(ieee) => self.ensure_ias_enrollment(ieee, *endpoint).await,
-                    None => Ok(()),
-                },
-                Action::Restore(what) => match device_only(target, action) {
-                    Some(ieee) => self.restore_bindings(ieee, *what).await,
-                    None => Ok(()),
-                },
-                Action::AttachCluster {
-                    endpoint,
-                    cluster,
-                    side,
-                } => match device_only(target, action) {
-                    Some(ieee) => self.attach_cluster(ieee, *endpoint, cluster, *side),
-                    None => Ok(()),
-                },
-                Action::ExpectStatus {
-                    command,
-                    response,
-                    accept,
-                    error,
-                } => match target {
-                    Target::Device(ieee) => {
-                        self.expect_status(*ieee, command, *response, accept, error)
-                            .await
-                    }
-                    // a group answers nothing
-                    Target::Group { .. } => {
-                        let action = ZclAction::Command(command.as_ref().clone());
-                        self.zcl_for(target, &action, &ZclOptions::default()).await
-                    }
-                },
-                Action::Scene { endpoint, change } => {
-                    self.change_scenes(target, *endpoint, change);
-                    Ok(())
-                }
-                Action::MembersState(states) => {
-                    if let Target::Group { id, .. } = target {
-                        self.host().publish_members_state(*id, states);
-                    }
-                    Ok(())
-                }
-                Action::PublishState(payload) | Action::PublishBefore(payload) => {
-                    self.host().publish_state(target.entity(), payload.clone());
-                    Ok(())
-                }
+                leaf => self
+                    .execute_leaf(target, leaf)
+                    .await
+                    .map(|()| Payload::new()),
             }
         })
+    }
+
+    /// The actions that run nothing else in their place (requests, reads with checks, the
+    /// device record, timers, publishing).
+    async fn execute_leaf(self: &Arc<Self>, target: &Target, action: &Action) -> Result<()> {
+        match action {
+            Action::Zcl(zcl) => self.zcl_for(target, zcl, &ZclOptions::default()).await,
+            Action::WithOptions { options, action } => self.zcl_for(target, action, options).await,
+            Action::ExpectRead {
+                action: read,
+                attribute,
+                value,
+                error,
+            } => match device_only(target, action) {
+                Some(ieee) => self.expect_read(ieee, read, attribute, value, error).await,
+                None => Ok(()),
+            },
+            Action::ReadResult {
+                action: read,
+                state_property,
+            } => match target {
+                Target::Device(ieee) => {
+                    self.read_result(*ieee, read, state_property.as_deref())
+                        .await
+                }
+                // a group read gets no answer to publish
+                Target::Group { .. } => self.zcl_for(target, read, &ZclOptions::default()).await,
+            },
+            Action::ScaledReporting {
+                divisor,
+                multiplier,
+                action: report,
+            } => match device_only(target, action) {
+                Some(ieee) => {
+                    self.scaled_reporting(ieee, divisor, multiplier, report)
+                        .await
+                }
+                None => Ok(()),
+            },
+            Action::ReadInBatches {
+                endpoint,
+                cluster,
+                attributes,
+            } => {
+                if let Some(ieee) = device_only(target, action) {
+                    self.read_in_batches(ieee, *endpoint, cluster, attributes)
+                        .await;
+                }
+                Ok(())
+            }
+            Action::Fail(message) => Err(anyhow::anyhow!("{message}")),
+            Action::Timer { key, ms, action } => {
+                self.start_timer(target, key, *ms, action);
+                Ok(())
+            }
+            Action::CancelTimers { key } => {
+                self.timers.cancel(target.entity(), key);
+                Ok(())
+            }
+            Action::Delayed { ms, action } => {
+                self.delayed(target, *ms, action);
+                Ok(())
+            }
+            Action::SetDeviceField {
+                field,
+                value,
+                only_if,
+            } => match device_only(target, action) {
+                Some(ieee) => self.set_device_field(ieee, field, value, only_if.as_ref()),
+                None => Ok(()),
+            },
+            Action::EnsureIasEnrollment { endpoint } => match device_only(target, action) {
+                Some(ieee) => self.ensure_ias_enrollment(ieee, *endpoint).await,
+                None => Ok(()),
+            },
+            Action::Restore(what) => match device_only(target, action) {
+                Some(ieee) => self.restore_bindings(ieee, *what).await,
+                None => Ok(()),
+            },
+            Action::AttachCluster {
+                endpoint,
+                cluster,
+                side,
+            } => match device_only(target, action) {
+                Some(ieee) => self.attach_cluster(ieee, *endpoint, cluster, *side),
+                None => Ok(()),
+            },
+            Action::ExpectStatus {
+                command,
+                response,
+                accept,
+                error,
+            } => match target {
+                Target::Device(ieee) => {
+                    self.expect_status(*ieee, command, *response, accept, error)
+                        .await
+                }
+                // a group answers nothing
+                Target::Group { .. } => {
+                    let action = ZclAction::Command(command.as_ref().clone());
+                    self.zcl_for(target, &action, &ZclOptions::default()).await
+                }
+            },
+            Action::Scene { endpoint, change } => {
+                self.change_scenes(target, *endpoint, change);
+                Ok(())
+            }
+            Action::MembersState(states) => {
+                if let Target::Group { id, .. } = target {
+                    self.host().publish_members_state(*id, states);
+                }
+                Ok(())
+            }
+            Action::PublishState(payload) | Action::PublishBefore(payload) => {
+                self.host().publish_state(target.entity(), payload.clone());
+                Ok(())
+            }
+            Action::ReadThen(_)
+            | Action::ForEachEndpoint { .. }
+            | Action::Optional(_)
+            | Action::IfFirmware { .. }
+            | Action::IfDevice { .. }
+            | Action::ForDevice(_)
+            | Action::Try { .. }
+            | Action::Retry { .. }
+            | Action::OnStatus { .. } => self.execute_boxed(target, action).await.map(drop),
+        }
     }
 
     /// The device record conditions are evaluated on: the device, or the group's member.
