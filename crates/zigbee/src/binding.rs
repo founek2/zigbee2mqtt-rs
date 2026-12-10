@@ -1,5 +1,5 @@
 //! Bindings and reporting requested through the bridge API (`device/bind`, `device/unbind`,
-//! `device/binds/clear`, `device/reporting/*`), and restoring them after a power loss.
+//! `device/binds/clear`, `device/reporting/*`).
 
 use std::sync::Arc;
 
@@ -8,7 +8,7 @@ use serde_json::{Value as Json, json};
 
 use super::request::ZclRequest;
 use super::{CoreResult, Zigbee};
-use devices::{Action, Definition, Restore, ZclAction, ZclOptions};
+use devices::{Action, Definition, ZclAction};
 use model::database::{BindRecord, BindTarget, Change, DeviceRecord, ReportingRecord};
 use protocol::types::Ieee;
 use protocol::zcl::{self, cmd};
@@ -95,67 +95,6 @@ impl Zigbee {
         Ok(())
     }
 
-    /// [`Action::Restore`]: binds (unless only reporting) and configures reporting again as
-    /// recorded.
-    pub(super) async fn restore_bindings(
-        self: &Arc<Self>,
-        ieee: Ieee,
-        what: Restore,
-    ) -> Result<()> {
-        let dev = self.device_snapshot(ieee)?;
-        for record in dev.endpoints.values() {
-            let endpoint = record.ep_id;
-            let binds = match what {
-                Restore::BindingsAndReporting => record.binds.as_slice(),
-                Restore::Reporting => &[],
-            };
-            for b in binds {
-                let r = match &b.target {
-                    BindTarget::Endpoint {
-                        ieee: target,
-                        endpoint: target_ep,
-                    } => {
-                        self.bind_endpoint(ieee, endpoint, b.cluster, *target, *target_ep, false)
-                            .await
-                    }
-                    BindTarget::Group { id } => {
-                        self.bind_group(ieee, endpoint, b.cluster, *id, false).await
-                    }
-                };
-                if let Err(e) = r {
-                    tracing::debug!(
-                        "Failed to re-bind {} from {:?} for {ieee} ({e:#})",
-                        zcl::cluster_name(b.cluster),
-                        b.target
-                    );
-                }
-            }
-            for c in &record.configured_reportings {
-                let (cluster, attribute) = (
-                    zcl::cluster_name(c.cluster),
-                    zcl::attribute_name(c.cluster, c.attribute),
-                );
-                let report = ZclAction::ConfigureReporting {
-                    endpoint: Some(endpoint),
-                    cluster: cluster.clone(),
-                    attribute: attribute.clone(),
-                    min: c.min,
-                    max: c.max,
-                    change: c.change.clone(),
-                };
-                if let Err(e) = self
-                    .execute_zcl(ieee, &report, &ZclOptions::default())
-                    .await
-                {
-                    tracing::debug!(
-                        "Failed to re-setup reporting of {cluster}/{attribute} for {ieee} ({e:#})"
-                    );
-                }
-            }
-        }
-        Ok(())
-    }
-
     /// Clear_All_Bindings_req: removes the bindings of a device to `eui64s`
     /// (`0xffffffffffffffff` = all) and forgets them in the database.
     pub async fn clear_binds(&self, ieee: Ieee, eui64s: &[String]) -> CoreResult<()> {
@@ -201,6 +140,7 @@ impl Zigbee {
         let bind = ZclAction::Bind {
             endpoint: Some(endpoint),
             cluster: cluster.to_string(),
+            to: None,
         };
         self.execute(ieee, &Action::Zcl(bind)).await?;
         let report = ZclAction::ConfigureReporting {

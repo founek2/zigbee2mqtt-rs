@@ -113,8 +113,8 @@ impl Zigbee {
         })
     }
 
-    /// The actions that run nothing else in their place (requests, reads with checks, the
-    /// device record, timers, publishing).
+    /// The core actions that run nothing else in their place (requests, the device record,
+    /// timers, publishing).
     async fn execute_leaf(self: &Arc<Self>, target: &Target, action: &Action) -> Result<()> {
         match action {
             Action::Zcl(zcl) => self.zcl_for(target, zcl, &ZclOptions::default()).await,
@@ -149,10 +149,6 @@ impl Zigbee {
                     Some(ieee) => self.set_device_field(ieee, field, value, only_if.as_ref()),
                     None => Ok(()),
                 },
-            },
-            Action::Restore(what) => match device_only(target, action) {
-                Some(ieee) => self.restore_bindings(ieee, *what).await,
-                None => Ok(()),
             },
             Action::AttachCluster {
                 endpoint,
@@ -192,6 +188,7 @@ impl Zigbee {
                 self.host().publish_state(target.entity(), payload.clone());
                 Ok(())
             }
+            // not reached: `execute_boxed` runs control flow itself and lowers derived actions
             Action::ReadThen(_)
             | Action::ForEachEndpoint { .. }
             | Action::ExpectRead { .. }
@@ -199,6 +196,7 @@ impl Zigbee {
             | Action::ScaledReporting { .. }
             | Action::ReadInBatches { .. }
             | Action::EnsureIasEnrollment { .. }
+            | Action::Restore(_)
             | Action::Optional(_)
             | Action::IfFirmware { .. }
             | Action::IfDevice { .. }

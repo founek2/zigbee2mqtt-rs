@@ -348,6 +348,7 @@ async fn recorded_bindings_and_reportings_are_restored() {
     const RMS_VOLTAGE: u16 = 0x0505;
     // not configured by the interview (that binds / reports genOnOff)
     const IDENTIFY: u16 = 0x0003;
+    const SCENES: u16 = 0x0005;
     let dir = temp_dir("znp-restore-binds");
     let sim = simulator(vec![SimDevice::plug(SimIeee(PLUG))]);
     let (adapter, events) = start(&sim, network(), &dir.join("coordinator_backup.json")).await;
@@ -363,7 +364,10 @@ async fn recorded_bindings_and_reportings_are_restored() {
         .unwrap()
         .ieee_addr;
     let plug = SimIeee(PLUG);
-    let bound = |s: &zigbee_sim::SimSnapshot| s.bindings.contains(&(plug, 1, IDENTIFY));
+    // to the coordinator, and to a group
+    let bound = |s: &zigbee_sim::SimSnapshot| {
+        s.bindings.contains(&(plug, 1, IDENTIFY)) && s.bindings.contains(&(plug, 1, SCENES))
+    };
     let reports =
         |s: &zigbee_sim::SimSnapshot| s.reporting.contains(&(plug, 1, ELECTRICAL, RMS_VOLTAGE));
     // the plug forgot them (power loss), the database still has them
@@ -388,6 +392,12 @@ async fn recorded_bindings_and_reportings_are_restored() {
                 },
                 false,
             );
+            let group = BindTarget::Group { id: 7 };
+            let scenes = BindRecord {
+                cluster: SCENES,
+                target: group,
+            };
+            ep.record_bind(scenes, false);
             ep.record_reporting(ReportingRecord::new(
                 ELECTRICAL,
                 RMS_VOLTAGE,

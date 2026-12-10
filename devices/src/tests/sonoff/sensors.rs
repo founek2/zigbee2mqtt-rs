@@ -185,7 +185,8 @@ fn snzb02ld_custom_cluster_numeric_and_enum() {
         endpoints: EndpointSelector::InputCluster("genPollCtrl".into()),
         actions: vec![Action::Zcl(ZclAction::Bind {
             endpoint: None,
-            cluster: "genPollCtrl".into()
+            cluster: "genPollCtrl".into(),
+            to: None,
         })],
     }));
     let configure = flat_configure(&def);

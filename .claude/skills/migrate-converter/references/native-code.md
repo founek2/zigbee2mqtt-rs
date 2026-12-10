@@ -128,20 +128,22 @@ await getEntityOrFirstGroupMember(entity).read(..)`), `Wait` (`await utils.sleep
 `CancelTimers`, `AttachCluster`, `IfFirmware`, `IfDevice`, `ReadInBatches`, `Try`,
 `Retry`, `OnStatus`, `Fail`.
 
-Derived variants (`Optional`, `IfDevice`, `IfFirmware`, `ForEachEndpoint`, `ExpectRead`, `ReadResult`, `ScaledReporting`, `ReadInBatches`, `EnsureIasEnrollment`, ...) are data that `Action::lower` (`devices/src/action/lower/`)
-turns into core actions; the executor implements only the core set. A new composite is a
-variant plus a `lower` arm, never an executor arm.
+Derived variants (`Optional`, `IfDevice`, `IfFirmware`, `ForEachEndpoint`, `Restore`, `ExpectRead`, `ReadResult`, `ScaledReporting`, `ReadInBatches`, `EnsureIasEnrollment`) are data that `Action::lower` (`devices/src/action/lower/`)
+turns into core actions (`then::computed` for a step decided when it runs, `device_step` for one
+a group skips); the executor implements only the core set. A new composite is a variant plus a
+`lower` arm, never an executor arm.
 
 A new variant is justified only when it is vendor neutral (a herdsman API, not a device quirk),
 and it needs all of:
 
 1. a doc comment naming the herdsman equivalent;
-2. a one-line arm in `Zigbee::execute_boxed` (`crates/zigbee/src/execute/mod.rs`) calling a handler
-   method in the matching file of `crates/zigbee/src/execute/` (`zcl.rs`, `reads.rs`, `control.rs`,
-   `device.rs`). The executor runs actions for a device or a group (`Target`): decide what the
-   variant does for a group too, either the same control flow or `device_only(..)` to skip a step
-   that only makes sense for one device (binding, reporting, the device record). Never add a
-   second executor;
+2. preferably an arm in `Action::lower` (`devices/src/action/lower/`) building it from core
+   actions; only a new primitive gets a one-line arm in `Zigbee::execute_boxed`
+   (`crates/zigbee/src/execute/mod.rs`) calling a handler in the matching file of
+   `crates/zigbee/src/execute/` (`zcl.rs`, `control.rs`, `device.rs`). Actions run for a device or
+   a group (`Target`): decide what the variant does for a group too, the same steps or skipped
+   (`device_step` when lowered, `device_only(..)` in the executor) when it only makes sense for
+   one device (binding, reporting, the device record). Never add a second executor;
 3. when it contains other actions: an arm in `Action::map_children`, which every traversal of
    the action tree (`with_default_endpoint`, ...) uses;
 4. a Rhai builder in `script/modules/zcl.rs` if scripts need it;

@@ -333,6 +333,7 @@ fn base_configure(o: &BaseOptions) -> Vec<Action> {
         configure.push(Action::Zcl(ZclAction::Bind {
             endpoint: Some(1),
             cluster: "genBasic".into(),
+            to: None,
         }));
     }
     configure

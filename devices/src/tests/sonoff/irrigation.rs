@@ -133,7 +133,9 @@ fn step(a: &Action) -> Json {
                 actions.iter().map(step).collect::<Vec<_>>()
             ])
         }
-        Action::Zcl(ZclAction::Bind { endpoint, cluster }) => json!(["bind", endpoint, cluster]),
+        Action::Zcl(ZclAction::Bind {
+            endpoint, cluster, ..
+        }) => json!(["bind", endpoint, cluster]),
         Action::Zcl(ZclAction::Read {
             endpoint,
             cluster,

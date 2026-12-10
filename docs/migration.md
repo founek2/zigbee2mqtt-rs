@@ -1379,7 +1379,7 @@ in herdsman. Run the full simulator suite and test on real hardware before relea
 
 ### Step 11: `Action` core and continuations
 
-**Status: 11.1 to 11.3 done, 11.4 in parts (a to e)** (the inventory below). How 11.2 differs from the plan below:
+**Status: done** (11.4 in parts a to f) (the inventory below). How 11.2 differs from the plan below:
 
 * The continuation returns what a `/set` converter returns (`SetResult`: actions and state), not
   only actions: herdsman's converters return their state after the awaited read. `execute` /
@@ -1469,6 +1469,19 @@ top of `execute_boxed`), implementing only the core set. A new derived action is
   herdsman's response (success, zone 23) is `ss_ias_zone::EnrollRsp::accept()` in `protocol`,
   which the core's interview and its `zoneEnrollReq` answer use too. The error no longer carries
   the core's `IAS CIE address:` / `IAS enroll:` context (ours, not herdsman's).
+* **f.** `ZclAction::Bind` gets `to: Option<BindTarget>` (`None`: the coordinator endpoint; an
+  endpoint or a group otherwise, as herdsman's `endpoint.bind(cluster, target)`). `Restore`
+  (`lower/restore.rs`) lowers to a computed step giving, per endpoint of the record, an
+  `Optional` `Bind` for each recorded binding (unless `Restore::Reporting`) and an `Optional`
+  `ConfigureReporting` for each configured reporting, names from `ContinuationCx.clusters` (custom
+  clusters included). A failure is logged by `Try`'s generic debug line instead of the core's
+  `Failed to re-bind ..` / `Failed to re-setup reporting ..` (ours, at debug).
+
+After 11.4 the executor implements the core set of 18, the 17 below plus `WithOptions` (kept as
+"`Zcl` with options": merging it into `Zcl` would touch every `Zcl` site for no behaviour);
+the other 10 variants are derived (`Optional`, `IfDevice`, `IfFirmware`, `ForEachEndpoint`,
+`Restore`, `ScaledReporting`, `ExpectRead`, `ReadResult`, `ReadInBatches`,
+`EnsureIasEnrollment`), `ForDevice` is gone.
 
 **11.1 inventory** of today's 27 variants (files: non-test files of `devices/src` that name it,
 the definition included). The plan's draft core list named `Sequence`, `If`, `Delay` and

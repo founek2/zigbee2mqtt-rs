@@ -10,7 +10,7 @@ use crate::Zigbee;
 use crate::request::ZclRequest;
 use adapter::COORDINATOR_ENDPOINT;
 use devices::{Definition, ZclAction, ZclCommand, ZclOptions};
-use model::database::{Change, DeviceRecord, ReportingRecord};
+use model::database::{BindTarget, Change, DeviceRecord, ReportingRecord};
 use protocol::types::Ieee;
 use protocol::zcl::{self, Clusters, cmd};
 
@@ -181,7 +181,7 @@ impl Zigbee {
                 self.zcl_write(&t, attributes, *manufacturer_code, *disable_response)
                     .await?;
             }
-            ZclAction::Bind { .. } => self.zcl_bind(&t, false).await?,
+            ZclAction::Bind { to, .. } => self.zcl_bind(&t, to.as_ref(), false).await?,
             ZclAction::Unbind { .. } => {
                 let bound = t
                     .dev
@@ -189,7 +189,7 @@ impl Zigbee {
                     .get(&t.endpoint)
                     .is_some_and(|ep| ep.is_bound(t.cluster));
                 if bound {
-                    self.zcl_bind(&t, true).await?;
+                    self.zcl_bind(&t, None, true).await?;
                 }
             }
             ZclAction::ConfigureReporting {
@@ -328,19 +328,28 @@ impl Zigbee {
         Ok(())
     }
 
-    /// Binds (or unbinds) the cluster to the coordinator and records it in the database.
-    async fn zcl_bind(&self, t: &ZclTarget<'_>, unbind: bool) -> Result<()> {
-        let coordinator = self.network.ieee;
+    /// Binds (or unbinds) the cluster to `to` (`None`: the coordinator) and records it in the
+    /// database.
+    async fn zcl_bind(
+        &self,
+        t: &ZclTarget<'_>,
+        to: Option<&BindTarget>,
+        unbind: bool,
+    ) -> Result<()> {
         let (endpoint, cluster) = (t.endpoint, t.cluster);
-        self.bind_endpoint(
-            t.ieee,
-            endpoint,
-            cluster,
-            coordinator,
-            COORDINATOR_ENDPOINT,
-            unbind,
-        )
-        .await?;
+        match to {
+            None => {
+                let coordinator = self.network.ieee;
+                let ep = COORDINATOR_ENDPOINT;
+                (self.bind_endpoint(t.ieee, endpoint, cluster, coordinator, ep, unbind)).await?;
+            }
+            Some(BindTarget::Endpoint { ieee, endpoint: ep }) => {
+                (self.bind_endpoint(t.ieee, endpoint, cluster, *ieee, *ep, unbind)).await?;
+            }
+            Some(BindTarget::Group { id }) => {
+                (self.bind_group(t.ieee, endpoint, cluster, *id, unbind)).await?;
+            }
+        }
         Ok(())
     }
 

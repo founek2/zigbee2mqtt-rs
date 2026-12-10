@@ -237,6 +237,7 @@ pub(crate) fn bind_action(cluster: &str) -> Action {
     Action::Zcl(ZclAction::Bind {
         endpoint: None,
         cluster: cluster.into(),
+        to: None,
     })
 }
 

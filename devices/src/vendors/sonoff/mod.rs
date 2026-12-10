@@ -135,6 +135,7 @@ pub fn ewelink_action() -> Extend {
             actions: vec![Action::Zcl(ZclAction::Bind {
                 endpoint: None,
                 cluster: "genOnOff".into(),
+                to: None,
             })],
         }],
         ..Default::default()

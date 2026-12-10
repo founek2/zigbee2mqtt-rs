@@ -33,7 +33,8 @@ fn ts0205_smoke_2_definition_matches_zigbee2mqtt() {
         vec![
             Action::Zcl(ZclAction::Bind {
                 endpoint: None,
-                cluster: "genPowerCfg".into()
+                cluster: "genPowerCfg".into(),
+                to: None,
             }),
             Action::Zcl(ZclAction::ConfigureReporting {
                 endpoint: None,

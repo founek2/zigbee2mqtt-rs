@@ -442,3 +442,60 @@ fn ias_enrollment_enrolls_and_checks() {
             .is_empty()
     );
 }
+
+/// herdsman-converters `lumiOutageCountRestoreBindReporting` / `ikeaLight`'s `bulbOnEvent`:
+/// the binds (unless only reporting) and reportings the database records, requested again
+/// each on its own. A group skips it.
+#[test]
+fn restore_requests_the_recorded_binds_and_reportings() {
+    use model::database::{BindRecord, BindTarget, ReportingRecord};
+    let reg = registry();
+    let coordinator = BindTarget::Endpoint {
+        ieee: protocol::types::Ieee(0x0012_4b00_1122_3344),
+        endpoint: 1,
+    };
+    let group = BindTarget::Group { id: 7 };
+    let mut dev = with_endpoints(
+        device("LLC020"),
+        &[(1, &[0x0006, 0x0b04], &[]), (2, &[], &[])],
+    );
+    let ep = dev.endpoint_mut(1);
+    for (cluster, target) in [(0x0006, &coordinator), (0x0005, &group)] {
+        let target = target.clone();
+        ep.record_bind(BindRecord { cluster, target }, false);
+    }
+    ep.record_reporting(ReportingRecord::new(0x0b04, 0x0505, 5, 300, json!(10)));
+    let bind = |cluster: &str, to: &BindTarget| {
+        Action::Optional(Box::new(Action::Zcl(ZclAction::Bind {
+            endpoint: Some(1),
+            cluster: cluster.into(),
+            to: Some(to.clone()),
+        })))
+    };
+    let report = Action::Optional(Box::new(Action::Zcl(ZclAction::ConfigureReporting {
+        endpoint: Some(1),
+        cluster: "haElectricalMeasurement".into(),
+        attribute: "rmsVoltage".into(),
+        min: 5,
+        max: 300,
+        change: json!(10),
+    })));
+    let all = Action::Restore(Restore::BindingsAndReporting);
+    assert_eq!(
+        lowered_for(&reg, &dev, &all),
+        [
+            bind("genOnOff", &coordinator),
+            bind("genScenes", &group),
+            report.clone()
+        ]
+    );
+    let reporting = Action::Restore(Restore::Reporting);
+    assert_eq!(lowered_for(&reg, &dev, &reporting), [report]);
+
+    let core = all.lower().expect("derived");
+    assert!(
+        for_group(&reg, &dev, &core, &Payload::new())
+            .actions
+            .is_empty()
+    );
+}

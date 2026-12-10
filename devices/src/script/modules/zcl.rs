@@ -331,12 +331,14 @@ pub(in crate::script) fn zcl_module() -> Module {
         Action::Zcl(ZclAction::Bind {
             endpoint: None,
             cluster: c.into(),
+            to: None,
         })
     });
     FuncRegistration::new("bind").set_into_module(&mut m, |c: &str, o: Map| {
         Action::Zcl(ZclAction::Bind {
             endpoint: opt_endpoint(&o),
             cluster: c.into(),
+            to: None,
         })
     });
     FuncRegistration::new("unbind_if_bound").set_into_module(&mut m, |c: &str, o: Map| {

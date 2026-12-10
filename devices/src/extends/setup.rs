@@ -28,6 +28,7 @@ pub(crate) fn setup_attributes(
     let mut actions = vec![Action::Zcl(ZclAction::Bind {
         endpoint: None,
         cluster: cluster.into(),
+        to: None,
     })];
     actions.extend(attributes.iter().map(|(attribute, cfg)| {
         Action::Zcl(ZclAction::ConfigureReporting {
@@ -117,6 +118,7 @@ pub(crate) fn configure_for_binding(
         actions: vec![Action::Zcl(ZclAction::Bind {
             endpoint: None,
             cluster: cluster.into(),
+            to: None,
         })],
     }
 }
@@ -198,7 +200,8 @@ mod tests {
                 endpoints: EndpointSelector::OutputCluster("genOnOff".into()),
                 actions: vec![Action::Zcl(ZclAction::Bind {
                     endpoint: None,
-                    cluster: "genOnOff".into()
+                    cluster: "genOnOff".into(),
+                    to: None,
                 })],
             }
         );

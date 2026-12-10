@@ -3,6 +3,7 @@
 use serde_json::Value as Json;
 
 use crate::Payload;
+use model::database::BindTarget;
 use protocol::types::Ieee;
 use protocol::zcl::SendPolicy;
 use protocol::zcl::specific::ClusterCommand;
@@ -292,9 +293,12 @@ pub enum ZclAction {
         manufacturer_code: Option<u16>,
         disable_response: bool,
     },
+    /// herdsman `endpoint.bind(cluster, target)`, recorded in the database.
     Bind {
         endpoint: Option<u8>,
         cluster: String,
+        /// Where it binds to; `None`: the coordinator endpoint (herdsman `coordinatorEndpoint`).
+        to: Option<BindTarget>,
     },
     /// herdsman `if (endpoint.binds.some((b) => b.cluster.name === cluster))
     /// endpoint.unbind(cluster, coordinatorEndpoint)`: skipped when the database records no
@@ -614,7 +618,9 @@ impl ZclAction {
             | Self::Write {
                 cluster, endpoint, ..
             }
-            | Self::Bind { cluster, endpoint }
+            | Self::Bind {
+                cluster, endpoint, ..
+            }
             | Self::Unbind { cluster, endpoint }
             | Self::ConfigureReporting {
                 cluster, endpoint, ..

@@ -7,6 +7,7 @@ use super::{Action, ContinuationCx, EndpointSelector};
 
 mod ias;
 mod reads;
+mod restore;
 
 impl Action {
     /// The core actions a derived action stands for; `None` for an action of the core set.
@@ -67,6 +68,7 @@ impl Action {
             Action::EnsureIasEnrollment { endpoint } => {
                 Some(ias::ensure_enrollment(self, *endpoint))
             }
+            Action::Restore(what) => Some(restore::restore(self, *what)),
             _ => None,
         }
     }
