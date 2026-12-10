@@ -136,6 +136,48 @@ pub(in crate::script) fn register_expose_builders(engine: &mut Engine) {
         .register_fn("with_tilt", |e: &mut Expose| {
             e.clone().with_cover_feature("tilt")
         })
+        // Fan (e::fan()): withState(name = "state", access = ALL), withModes(modes, access = ALL),
+        // withSpeed(min = 1, max = 254, access = ALL)
+        .register_fn("with_state", |e: &mut Expose| {
+            e.clone().with_fan_state("state", access::ALL)
+        })
+        .register_fn("with_state", |e: &mut Expose, property: &str| {
+            e.clone().with_fan_state(property, access::ALL)
+        })
+        .register_fn("with_state", |e: &mut Expose, property: &str, a: i64| {
+            e.clone().with_fan_state(property, a)
+        })
+        .register_fn(
+            "with_modes",
+            |e: &mut Expose, modes: Array| -> RhaiResult<Expose> {
+                let modes = modes.iter().map(to_json).collect();
+                Ok(e.clone().with_fan_modes(modes, access::ALL)?)
+            },
+        )
+        .register_fn(
+            "with_modes",
+            |e: &mut Expose, modes: Array, a: i64| -> RhaiResult<Expose> {
+                let modes = modes.iter().map(to_json).collect();
+                Ok(e.clone().with_fan_modes(modes, a)?)
+            },
+        )
+        .register_fn("with_speed", |e: &mut Expose| -> RhaiResult<Expose> {
+            Ok(e.clone()
+                .with_fan_speed(1.into(), 254.into(), access::ALL)?)
+        })
+        .register_fn(
+            "with_speed",
+            |e: &mut Expose, min: Dynamic, max: Dynamic| -> RhaiResult<Expose> {
+                Ok(e.clone()
+                    .with_fan_speed(to_json(&min), to_json(&max), access::ALL)?)
+            },
+        )
+        .register_fn(
+            "with_speed",
+            |e: &mut Expose, min: Dynamic, max: Dynamic, a: i64| -> RhaiResult<Expose> {
+                Ok(e.clone().with_fan_speed(to_json(&min), to_json(&max), a)?)
+            },
+        )
         // Light (e::light())
         .register_fn("with_brightness", |e: &mut Expose| {
             e.clone().with_brightness()
@@ -294,6 +336,7 @@ pub(in crate::script) fn expose_module() -> Module {
     FuncRegistration::new("warning").set_into_module(&mut m, crate::extends::warning_expose);
     FuncRegistration::new("light").set_into_module(&mut m, Expose::light);
     FuncRegistration::new("cover").set_into_module(&mut m, Expose::cover);
+    FuncRegistration::new("fan").set_into_module(&mut m, Expose::fan);
     FuncRegistration::new("climate").set_into_module(&mut m, Expose::climate);
     FuncRegistration::new("cover_position")
         .set_into_module(&mut m, || Expose::cover().with_cover_feature("position"));

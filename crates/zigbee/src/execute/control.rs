@@ -25,13 +25,14 @@ impl Zigbee {
         Ok(state)
     }
 
-    /// [`Action::Try`]: when an action fails, the fallback runs instead of the rest.
+    /// [`Action::Try`]: when an action fails, the fallback runs instead of the rest. A
+    /// fallback's [`Action::Fail`] ends it with that error (`{error}`: the one caught).
     pub(super) async fn execute_try(
         self: &Arc<Self>,
         target: &Target,
         actions: &[Action],
         fallback: &[Action],
-    ) -> Payload {
+    ) -> Result<Payload> {
         let mut state = Payload::new();
         for a in actions {
             let e = match self.execute_boxed(target, a).await {
@@ -48,6 +49,9 @@ impl Zigbee {
             }
             for f in fallback {
                 let f = match f {
+                    // herdsman `catch (error) { ..; throw error; }`
+                    Action::Fail(m) if m == Action::CAUGHT_ERROR => return Err(e),
+                    Action::Fail(m) => anyhow::bail!("{}", m.replace(Action::CAUGHT_ERROR, &error)),
                     Action::PublishState(p) => Action::PublishState(substitute_error(p, &error)),
                     other => other.clone(),
                 };
@@ -58,7 +62,7 @@ impl Zigbee {
             }
             break;
         }
-        state
+        Ok(state)
     }
 
     /// [`Action::Retry`]: `actions` again after a pause when one fails; the last error is
@@ -154,7 +158,7 @@ fn substitute_error(payload: &Payload, error: &str) -> Payload {
         .iter()
         .map(|(k, v)| {
             let v = match v {
-                Json::String(s) => Json::String(s.replace("{error}", escaped)),
+                Json::String(s) => Json::String(s.replace(Action::CAUGHT_ERROR, escaped)),
                 other => other.clone(),
             };
             (k.clone(), v)
@@ -203,6 +207,36 @@ mod tests {
         let out = substitute_error(&p, r#"no "route""#);
         let v: Json = serde_json::from_str(out["electricity_records"].as_str().unwrap()).unwrap();
         assert_eq!(v["error"], json!(r#"no "route""#));
+    }
+
+    /// herdsman `catch (error) { cleanup; throw error; }`: the fallback runs, then the `Try`
+    /// fails with the error caught, or with the fallback's own message.
+    #[tokio::test]
+    async fn try_fallback_can_fail() {
+        use crate::Host;
+        use protocol::types::EntityId;
+        let (c, host) = brightness_move::core();
+        let ieee = brightness_move::IEEE;
+        let attempt = |fallback: Action| Action::Try {
+            actions: vec![Action::Fail("Timeout".into())],
+            fallback: vec![
+                Action::PublishState(Payload::from_iter([("cleaned".into(), json!(true))])),
+                fallback,
+            ],
+        };
+        let e = c
+            .execute(ieee, &attempt(Action::rethrow()))
+            .await
+            .unwrap_err();
+        assert_eq!(e.to_string(), "Timeout");
+        assert_eq!(host.state(EntityId::Device(ieee))["cleaned"], json!(true));
+        let e = c
+            .execute(ieee, &attempt(Action::Fail("Failed ({error})".into())))
+            .await
+            .unwrap_err();
+        assert_eq!(e.to_string(), "Failed (Timeout)");
+        let wait = Action::Wait { ms: 0 };
+        assert!(c.execute(ieee, &attempt(wait)).await.is_ok(), "caught");
     }
 
     mod brightness_move {

@@ -158,7 +158,7 @@ pub fn fault_status() -> Extend {
     let cfg = ReportingConfig {
         min: 0,
         max: 65000,
-        change: 0.0,
+        change: Some(0.0),
     };
     Extend {
         exposes: vec![reliability, fault],

@@ -183,7 +183,9 @@ pub enum Action {
     /// `actions` in order; when one fails, `fallback` runs instead of the rest (herdsman
     /// `try { .. } catch (error) { .. }`). In the string values of a fallback
     /// [`Action::PublishState`], `{error}` is replaced by the error (JSON escaped, for payloads
-    /// holding stringified JSON).
+    /// holding stringified JSON). A fallback's [`Action::Fail`] ends the `Try` with its message
+    /// (`{error}` replaced the same way), [`Action::rethrow`] with the error caught; a failure
+    /// of any other fallback action is only logged.
     Try {
         actions: Vec<Action>,
         fallback: Vec<Action>,
@@ -329,9 +331,42 @@ pub enum ZclAction {
         cluster: String,
         data: Payload,
     },
+    /// An answer to the device, sent server to client and not waited for: herdsman
+    /// `endpoint.commandResponse(..)` / `endpoint.defaultResponse(..)` (responders answering a
+    /// command, `tz.arm_mode`). Groups skip it.
+    Response {
+        endpoint: Option<u8>,
+        cluster: String,
+        answer: Answer,
+    },
+}
+
+/// What a [`ZclAction::Response`] sends.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Answer {
+    /// herdsman `commandResponse(cluster, command, payload, {}, tsn)`: a response command of
+    /// herdsman's `commandsResponse` with its encoded payload, with the transaction sequence
+    /// number of the command it answers (`None`: a new one).
+    Command {
+        command: u8,
+        payload: Vec<u8>,
+        tsn: Option<u8>,
+    },
+    /// herdsman `defaultResponse(command, status, cluster, tsn)`.
+    Default { command: u8, status: u8, tsn: u8 },
 }
 
 impl Action {
+    /// In a [`Action::Try`] fallback, the error caught (in an [`Action::Fail`] message and the
+    /// strings of an [`Action::PublishState`]).
+    pub const CAUGHT_ERROR: &str = "{error}";
+
+    /// In a [`Action::Try`] fallback: fails with the error caught, as it is (herdsman's
+    /// `throw error` in a `catch`).
+    pub fn rethrow() -> Action {
+        Action::Fail(Self::CAUGHT_ERROR.into())
+    }
+
     /// [`Action::SetDeviceField`] without a condition.
     pub fn set_device_field(field: impl Into<DeviceField>, value: impl Into<Json>) -> Action {
         Action::SetDeviceField {
@@ -503,7 +538,8 @@ pub enum Restore {
     /// binds and reporting (herdsman-converters `lumiOutageCountRestoreBindReporting`, for devices
     /// that lose both without announcing themselves)
     BindingsAndReporting,
-    /// reporting only (`ikeaLight`'s `bulbOnEvent`: the binds survive a power loss)
+    /// reporting only, stopping at the first failure (`ikeaLight`'s `bulbOnEvent`: the binds
+    /// survive a power loss; `m.reconfigureReportingsOnDeviceAnnounce`)
     Reporting,
 }
 
@@ -549,17 +585,22 @@ impl ZclAction {
     /// Sends to this endpoint (`None`: the first endpoint with the cluster).
     #[must_use]
     pub fn endpoint(mut self, ep: impl Into<Option<u8>>) -> Self {
-        let ep = ep.into();
-        match &mut self {
+        *self.endpoint_mut() = ep.into();
+        self
+    }
+
+    /// The endpoint the action is sent to (`None`: the first endpoint with the cluster).
+    fn endpoint_mut(&mut self) -> &mut Option<u8> {
+        match self {
             Self::Command(ZclCommand { endpoint, .. })
             | Self::Read { endpoint, .. }
             | Self::Write { endpoint, .. }
             | Self::Bind { endpoint, .. }
             | Self::Unbind { endpoint, .. }
             | Self::ConfigureReporting { endpoint, .. }
-            | Self::SaveAttributes { endpoint, .. } => *endpoint = ep,
+            | Self::SaveAttributes { endpoint, .. }
+            | Self::Response { endpoint, .. } => endpoint,
         }
-        self
     }
 
     /// `{manufacturerCode}` of a read / write / command.
@@ -611,16 +652,7 @@ impl ZclAction {
 
 impl ZclAction {
     pub fn with_default_endpoint(mut self, ep: u8) -> ZclAction {
-        let endpoint = match &mut self {
-            Self::Command(ZclCommand { endpoint, .. })
-            | Self::Read { endpoint, .. }
-            | Self::Write { endpoint, .. }
-            | Self::Bind { endpoint, .. }
-            | Self::Unbind { endpoint, .. }
-            | Self::ConfigureReporting { endpoint, .. }
-            | Self::SaveAttributes { endpoint, .. } => endpoint,
-        };
-        endpoint.get_or_insert(ep);
+        self.endpoint_mut().get_or_insert(ep);
         self
     }
 }
@@ -646,6 +678,9 @@ impl ZclAction {
                 cluster, endpoint, ..
             }
             | Self::SaveAttributes {
+                cluster, endpoint, ..
+            }
+            | Self::Response {
                 cluster, endpoint, ..
             } => (cluster, *endpoint),
         }

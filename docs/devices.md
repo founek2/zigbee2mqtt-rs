@@ -13,6 +13,7 @@ hardware verification per model): edit that file and run
 | --- | :---: | --- | --- |
 | ACMELEC [AE-669K](https://www.zigbee2mqtt.io/devices/AE-669K.html) — Compatible with Mitsubishi Electric vrf system | ✅ | no | 2026-11-30 |
 | ACMELEC [AE-940K](https://www.zigbee2mqtt.io/devices/AE-940K.html) — Compatible with Daikin vrv system | ✅ | no | 2026-11-30 |
+| Acova [ALCANTARA3](https://www.zigbee2mqtt.io/devices/ALCANTARA3.html) — Alcantara 3 heater | ✅ | no | 2026-12-10 |
 | Acova [IHC-Enki](https://www.zigbee2mqtt.io/devices/IHC-Enki.html) — Acova Madras IHC towel radiator (Zigbee thermostat) | ✅ | no | 2026-12-04 |
 | Acuity Brands Lighting (ABL) [RB56AC](https://www.zigbee2mqtt.io/devices/RB56AC.html) — Juno Retrobasics 4" and 6" LED smart adjustable downlight | ✅ | no | 2026-11-30 |
 | Acuity Brands Lighting (ABL) [RB56SC](https://www.zigbee2mqtt.io/devices/RB56SC.html) — Juno Retrobasics 4" and 6" LED smart downlight | ✅ | no | 2026-11-30 |
@@ -51,6 +52,7 @@ hardware verification per model): edit that file and run
 | ADEO [LDSENK02S](https://www.zigbee2mqtt.io/devices/LDSENK02S.html) — ENKI LEXMAN 16A EU smart plug | ✅ | no | 2026-11-30 |
 | ADEO [LDSENK06](https://www.zigbee2mqtt.io/devices/LDSENK06.html) — ENKI LEXMAN indoor siren 85db | ✅ | no | 2026-12-06 |
 | ADEO [LDSENK08](https://www.zigbee2mqtt.io/devices/LDSENK08.html) — ENKI LEXMAN wireless smart door window sensor with vibration | ✅ | no | 2026-12-07 |
+| ADEO [LDSENK09](https://www.zigbee2mqtt.io/devices/LDSENK09.html) — Security system key fob | ✅ | no | 2026-12-10 |
 | ADEO [LDSENK10](https://www.zigbee2mqtt.io/devices/LDSENK10.html) — ENKI LEXMAN motion sensor | ✅ | no | 2026-11-30 |
 | ADEO [PEZ1-042-1020-C1D1](https://www.zigbee2mqtt.io/devices/PEZ1-042-1020-C1D1.html) — ENKI LEXMAN Gdansk | ✅ | no | 2026-11-30 |
 | ADEO [SIN-4-1-20_EQU](https://www.zigbee2mqtt.io/devices/SIN-4-1-20_EQU.html) — Dry contact switch for central heating boilers | ✅ | no | 2026-11-30 |
@@ -357,6 +359,7 @@ hardware verification per model): edit that file and run
 | BITUO TECHNIK [SPM01-U00](https://www.zigbee2mqtt.io/devices/SPM01-U00.html) — Smart energy monitor for 1P+N system | ✅ | no | 2026-12-10 |
 | BITUO TECHNIK [SPM01-U01](https://www.zigbee2mqtt.io/devices/SPM01-U01.html) — Smart energy monitor for 1P+N system | ✅ | no | 2026-12-10 |
 | BITUO TECHNIK [SPM01-U02](https://www.zigbee2mqtt.io/devices/SPM01-U02.html) — Smart energy monitor for 1P+N system | ✅ | no | 2026-12-10 |
+| Blaupunkt [SCM-S1](https://www.zigbee2mqtt.io/devices/SCM-S1.html) — Roller shutter | ✅ | no | 2026-12-10 |
 | BlitzWolf [BW-IS9](https://www.zigbee2mqtt.io/devices/BW-IS9.html) — ZigBee Water Leak Sensor | ✅ | no | 2026-11-30 |
 | BlitzWolf [BW-SS7_1gang](https://www.zigbee2mqtt.io/devices/BW-SS7_1gang.html) — Zigbee 3.0 smart light switch module 1 gang | ✅ | no | 2026-12-10 |
 | BlitzWolf [BW-SS7_2gang](https://www.zigbee2mqtt.io/devices/BW-SS7_2gang.html) — Zigbee 3.0 smart light switch module 2 gang | ✅ | no | 2026-12-10 |
@@ -404,6 +407,7 @@ hardware verification per model): edit that file and run
 | Centralite [3315-Geu](https://www.zigbee2mqtt.io/devices/3315-Geu.html) — Water sensor | ✅ | no | 2026-11-30 |
 | Centralite [3323-G](https://www.zigbee2mqtt.io/devices/3323-G.html) — Micro-door sensor | ✅ | no | 2026-11-30 |
 | Centralite [3328-G](https://www.zigbee2mqtt.io/devices/3328-G.html) — 3-Series micro motion sensor | ✅ | no | 2026-12-04 |
+| Centralite [3400-D](https://www.zigbee2mqtt.io/devices/3400-D.html) — 3-Series security keypad | ✅ | no | 2026-12-10 |
 | Centralite [3420-G](https://www.zigbee2mqtt.io/devices/3420-G.html) — 3-Series night light repeater | ✅ | no | 2026-11-30 |
 | Centralite [4200-C](https://www.zigbee2mqtt.io/devices/4200-C.html) — Smart outlet | ✅ | no | 2026-11-30 |
 | Centralite [4256050-RZHAC](https://www.zigbee2mqtt.io/devices/4256050-RZHAC.html) — 3-Series smart outlet appliance module | ✅ | no | 2026-11-30 |
@@ -425,6 +429,7 @@ hardware verification per model): edit that file and run
 | Climax [PSM-29ZBSR](https://www.zigbee2mqtt.io/devices/PSM-29ZBSR.html) — Power plug | ✅ | no | 2026-11-30 |
 | Climax [PSS-23ZBS](https://www.zigbee2mqtt.io/devices/PSS-23ZBS.html) — Power plug | ✅ | no | 2026-11-30 |
 | Climax [RS-23ZBS](https://www.zigbee2mqtt.io/devices/RS-23ZBS.html) — Temperature & humidity sensor | ✅ | no | 2026-11-30 |
+| Climax [SCM-5ZBS](https://www.zigbee2mqtt.io/devices/SCM-5ZBS.html) — Roller shutter | ✅ | no | 2026-12-10 |
 | Climax [SD-8SCZBS](https://www.zigbee2mqtt.io/devices/SD-8SCZBS.html) — Smoke detector | ✅ | no | 2026-12-06 |
 | Climax [WLS-15ZBS](https://www.zigbee2mqtt.io/devices/WLS-15ZBS.html) — Water leakage sensor | ✅ | no | 2026-11-30 |
 | Climax [WS-15ZBS](https://www.zigbee2mqtt.io/devices/WS-15ZBS.html) — Water leak sensor | ✅ | no | 2026-11-30 |
@@ -662,6 +667,7 @@ hardware verification per model): edit that file and run
 | Ekaza [TS0225_EKAZA](https://www.zigbee2mqtt.io/devices/TS0225_EKAZA.html) — 24 GHz presence sensor | ✅ | no | 2026-11-30 |
 | ElectSmart [PRO-900Z](https://www.zigbee2mqtt.io/devices/PRO-900Z.html) — Thermostat for electric floor | ✅ | no | 2026-11-30 |
 | ELKO [316GLEDRF](https://www.zigbee2mqtt.io/devices/316GLEDRF.html) — Zigbee in-wall smart dimmer | ✅ | no | 2026-11-30 |
+| ELKO [4523430](https://www.zigbee2mqtt.io/devices/4523430.html) — ESH Plus Super TR RF PH | ✅ | no | 2026-12-10 |
 | ELKO [EKO05806](https://www.zigbee2mqtt.io/devices/EKO05806.html) — ELKO ESH 316 Endevender RF | ✅ | no | 2026-11-30 |
 | Enbrighten [43076](https://www.zigbee2mqtt.io/devices/43076.html) — Zigbee in-wall smart switch | ✅ | no | 2026-11-30 |
 | Enbrighten [43078](https://www.zigbee2mqtt.io/devices/43078.html) — Zigbee in-wall smart switch with energy monitoring | ✅ | no | 2026-12-04 |
@@ -740,6 +746,7 @@ hardware verification per model): edit that file and run
 | Feibit [FMRC209W](https://www.zigbee2mqtt.io/devices/FMRC209W.html) — 2-Button Dimmer Switch | ✅ | no | 2026-11-30 |
 | Feibit [FZCWD2HW-YH](https://www.zigbee2mqtt.io/devices/FZCWD2HW-YH.html) — Smart LED Recessed Light | ✅ | no | 2026-11-30 |
 | Feibit [FZCWF2LW-BW](https://www.zigbee2mqtt.io/devices/FZCWF2LW-BW.html) — Smart LED Retrofit Light | ✅ | no | 2026-11-30 |
+| Feibit [NZRC106W-M2](https://www.zigbee2mqtt.io/devices/NZRC106W-M2.html) — Security Remote | ✅ | no | 2026-12-10 |
 | Feibit [NZSN421W-Q](https://www.zigbee2mqtt.io/devices/NZSN421W-Q.html) — Four-Gang Battery-Powered Scene Switch | ✅ | no | 2026-11-30 |
 | Feibit [SBM01ZB](https://www.zigbee2mqtt.io/devices/SBM01ZB.html) — Human body movement sensor | ✅ | no | 2026-11-30 |
 | Feibit [SCA01ZB](https://www.zigbee2mqtt.io/devices/SCA01ZB.html) — Smart carbon monoxide sensor | ✅ | no | 2026-11-30 |
@@ -883,8 +890,10 @@ hardware verification per model): edit that file and run
 | Gledopto [GL-S-014P](https://www.zigbee2mqtt.io/devices/GL-S-014P.html) — Zigbee 5W MR16 bulb RGB+CCT (pro) | ✅ | no | 2026-11-30 |
 | Gledopto [GL-SD-001](https://www.zigbee2mqtt.io/devices/GL-SD-001.html) — Zigbee triac AC dimmer | ✅ | no | 2026-11-30 |
 | Gledopto [GL-SD-001P](https://www.zigbee2mqtt.io/devices/GL-SD-001P.html) — Triac-dimmer | ✅ | no | 2026-11-30 |
+| Gledopto [GL-SD-002](https://www.zigbee2mqtt.io/devices/GL-SD-002.html) — Zigbee 3.0 smart home switch | ✅ | no | 2026-12-10 |
 | Gledopto [GL-SD-003P](https://www.zigbee2mqtt.io/devices/GL-SD-003P.html) — Zigbee DIN Rail triac AC dimmer | ✅ | no | 2026-11-30 |
 | Gledopto [GL-SD-301P](https://www.zigbee2mqtt.io/devices/GL-SD-301P.html) — Zigbee triac AC dimmer | ✅ | no | 2026-11-30 |
+| Gledopto [GL-W-001Z](https://www.zigbee2mqtt.io/devices/GL-W-001Z.html) — Zigbee on/off wall switch | ✅ | no | 2026-12-10 |
 | GMY Smart Bulb [B07KG5KF5R](https://www.zigbee2mqtt.io/devices/B07KG5KF5R.html) — GMY Smart bulb, 470lm, vintage dimmable, 2700-6500k, E27 | ✅ | no | 2026-11-30 |
 | GS [BDHM8E27W70-I1](https://www.zigbee2mqtt.io/devices/BDHM8E27W70-I1.html) — Smart light bulb | ✅ | no | 2026-11-30 |
 | GS [BRHM8E27W70-I1](https://www.zigbee2mqtt.io/devices/BRHM8E27W70-I1.html) — Smart color light bulb | ✅ | no | 2026-11-30 |
@@ -907,6 +916,7 @@ hardware verification per model): edit that file and run
 | Halemeier [HA-ZSM-MW2](https://www.zigbee2mqtt.io/devices/HA-ZSM-MW2.html) — S-Mitter MultiWhite2 smart remote control | ✅ | no | 2026-12-04 |
 | Halemeier [HA-ZX1](https://www.zigbee2mqtt.io/devices/HA-ZX1.html) — X-Mitter smart remote control | ✅ | no | 2026-11-30 |
 | Hampton Bay [54668161](https://www.zigbee2mqtt.io/devices/54668161.html) — 12 in. LED smart puff | ✅ | no | 2026-11-30 |
+| Hampton Bay [99432](https://www.zigbee2mqtt.io/devices/99432.html) — Universal wink enabled white ceiling fan premier remote control | ✅ | no | 2026-12-10 |
 | Handshake Finland [2619839](https://www.zigbee2mqtt.io/devices/2619839.html) — 2 gang smart push dimmer | ✅ | no | 2026-11-30 |
 | Heat Decor [HD-T1000](https://www.zigbee2mqtt.io/devices/HD-T1000.html) — Floor thermostat | ✅ | no | 2026-11-30 |
 | HeatHUB [HHST001](https://www.zigbee2mqtt.io/devices/HHST001.html) — Fan coil thermostat | ✅ | no | 2026-11-30 |
@@ -917,6 +927,7 @@ hardware verification per model): edit that file and run
 | Heiman [HM-5HA-E](https://www.zigbee2mqtt.io/devices/HM-5HA-E.html) — Smart heat alarm | ✅ | no | 2026-12-07 |
 | Heiman [HM-636THV-AC-M](https://www.zigbee2mqtt.io/devices/HM-636THV-AC-M.html) — Smart smoke&CO alarm | ✅ | no | 2026-12-07 |
 | Heiman [HM-722ESY-E Plus](https://www.zigbee2mqtt.io/devices/HM-722ESY-E_Plus.html) — Smart carbon monoxide alarm | ✅ | no | 2026-12-07 |
+| Heiman [HM1RC-2-E](https://www.zigbee2mqtt.io/devices/HM1RC-2-E.html) — Smart remote controller | ✅ | no | 2026-12-10 |
 | Heiman [HS15A-M](https://www.zigbee2mqtt.io/devices/HS15A-M.html) — Smart smoke alarm relabeled for zipato | ✅ | no | 2026-12-06 |
 | Heiman [HS1CA-E](https://www.zigbee2mqtt.io/devices/HS1CA-E.html) — Smart carbon monoxide alarm | ✅ | no | 2026-11-30 |
 | Heiman [HS1CA-E-PLUS](https://www.zigbee2mqtt.io/devices/HS1CA-E-PLUS.html) — Smart carbon monoxide alarm | ✅ | no | 2026-12-07 |
@@ -933,6 +944,8 @@ hardware verification per model): edit that file and run
 | Heiman [HS1HT-N](https://www.zigbee2mqtt.io/devices/HS1HT-N.html) — Smart temperature & humidity Sensor | ✅ | no | 2026-11-30 |
 | Heiman [HS1MS-EF](https://www.zigbee2mqtt.io/devices/HS1MS-EF.html) — Smart motion sensor | ✅ | no | 2026-11-30 |
 | Heiman [HS1MS-M](https://www.zigbee2mqtt.io/devices/HS1MS-M.html) — Smart motion sensor | ✅ | no | 2026-11-30 |
+| Heiman [HS1RC-EM](https://www.zigbee2mqtt.io/devices/HS1RC-EM.html) — Smart remote controller | ✅ | no | 2026-12-10 |
+| Heiman [HS1RC-N](https://www.zigbee2mqtt.io/devices/HS1RC-N.html) — Smart remote controller | ✅ | no | 2026-12-10 |
 | Heiman [HS1RGB](https://www.zigbee2mqtt.io/devices/HS1RGB.html) — Bulb E26/E27, RGB+WW 2700K, globe, opal, 400lm | ✅ | no | 2026-12-10 |
 | Heiman [HS1RM-E](https://www.zigbee2mqtt.io/devices/HS1RM-E.html) — Smart relay module - 2 gang with neutral wire | ✅ | no | 2026-12-06 |
 | Heiman [HS1SA-E](https://www.zigbee2mqtt.io/devices/HS1SA-E.html) — Smart smoke alarm | ✅ | no | 2026-11-30 |
@@ -941,6 +954,7 @@ hardware verification per model): edit that file and run
 | Heiman [HS1VS-EF](https://www.zigbee2mqtt.io/devices/HS1VS-EF.html) — Vibration sensor | ✅ | no | 2026-11-30 |
 | Heiman [HS1VS-N](https://www.zigbee2mqtt.io/devices/HS1VS-N.html) — Vibration sensor | ✅ | no | 2026-11-30 |
 | Heiman [HS1WL/HS3WL](https://www.zigbee2mqtt.io/devices/HS1WL_HS3WL.html) — Water leakage sensor | ✅ | no | 2026-11-30 |
+| Heiman [HS2CM-N-DC](https://www.zigbee2mqtt.io/devices/HS2CM-N-DC.html) — Gear window shade motor | ✅ | no | 2026-12-10 |
 | Heiman [HS2DB](https://www.zigbee2mqtt.io/devices/HS2DB.html) — Smart doorbell button | ✅ | no | 2026-12-07 |
 | Heiman [HS2ESK-E](https://www.zigbee2mqtt.io/devices/HS2ESK-E.html) — Smart in wall plug | ✅ | no | 2026-11-30 |
 | Heiman [HS2HT](https://www.zigbee2mqtt.io/devices/HS2HT.html) — Smart temperature & humidity sensor | ✅ | no | 2026-12-07 |
@@ -1005,8 +1019,10 @@ hardware verification per model): edit that file and run
 | Hive [HV-GSCXZB269](https://www.zigbee2mqtt.io/devices/HV-GSCXZB269.html) — Active light cool to warm white (E26)  | ✅ | no | 2026-11-30 |
 | Hive [HV-GSCXZB279_HV-GSCXZB229_HV-GSCXZB229K](https://www.zigbee2mqtt.io/devices/HV-GSCXZB279_HV-GSCXZB229_HV-GSCXZB229K.html) — Active light, warm to cool white (E27 & B22) | ✅ | no | 2026-11-30 |
 | Hive [HV-GUCXZB5](https://www.zigbee2mqtt.io/devices/HV-GUCXZB5.html) — Active light, warm to cool white (GU10) | ✅ | no | 2026-11-30 |
+| Hive [KEYPAD001](https://www.zigbee2mqtt.io/devices/KEYPAD001.html) — Alarm security keypad | ✅ | no | 2026-12-10 |
 | Hive [MOT003](https://www.zigbee2mqtt.io/devices/MOT003.html) — Motion sensor | ✅ | no | 2026-12-06 |
 | Hive [OTR1](https://www.zigbee2mqtt.io/devices/OTR1.html) — Single channel heating receiver | ✅ | no | 2026-12-06 |
+| Hive [SLB2](https://www.zigbee2mqtt.io/devices/SLB2.html) — Signal booster | ✅ | no | 2026-12-10 |
 | Hive [SLR1](https://www.zigbee2mqtt.io/devices/SLR1.html) — Heating thermostat | ✅ | no | 2026-12-06 |
 | Hive [SLR1b](https://www.zigbee2mqtt.io/devices/SLR1b.html) — Heating thermostat | ✅ | no | 2026-12-06 |
 | Hive [SLR1c](https://www.zigbee2mqtt.io/devices/SLR1c.html) — Heating thermostat | ✅ | no | 2026-12-06 |
@@ -1225,6 +1241,7 @@ hardware verification per model): edit that file and run
 | Iluminize [5120.2210](https://www.zigbee2mqtt.io/devices/5120.2210.html) — Zigbee 3.0 actuator mini 1x 230V | ✅ | no | 2026-11-30 |
 | Iluminize [5121.10](https://www.zigbee2mqtt.io/devices/5121.10.html) — Rotary dimmer with integrated Zigbee 3.0 dimming actuator | ✅ | no | 2026-11-30 |
 | Iluminize [5123.1110](https://www.zigbee2mqtt.io/devices/5123.1110.html) — Zigbee 3.0 controller with adjustable current 250-1500mA, max. 50W / 48V SELV | ✅ | no | 2026-11-30 |
+| Iluminize [5128.10](https://www.zigbee2mqtt.io/devices/5128.10.html) — Zigbee 3.0 switch shutter SW with level control | ✅ | no | 2026-12-10 |
 | Iluminize [5144.01](https://www.zigbee2mqtt.io/devices/5144.01.html) — RGB CCT 3 in 1 Remote Controller | ✅ | no | 2026-11-30 |
 | Iluminize [5144.11](https://www.zigbee2mqtt.io/devices/5144.11.html) — Zigbee 3.0 wall dimmer with switches | ✅ | no | 2026-11-30 |
 | Iluminize [5144.21](https://www.zigbee2mqtt.io/devices/5144.21.html) — Single color wall mounted push button remote | ✅ | no | 2026-11-30 |
@@ -1237,6 +1254,7 @@ hardware verification per model): edit that file and run
 | Immax [07042L](https://www.zigbee2mqtt.io/devices/07042L.html) — Neo RECUADRO SMART, color temp, dimmable, Zigbee 3.0 | ✅ | no | 2026-11-30 |
 | Immax [07043M](https://www.zigbee2mqtt.io/devices/07043M.html) — Motion sensor | ✅ | no | 2026-11-30 |
 | Immax [07045L](https://www.zigbee2mqtt.io/devices/07045L.html) — Magnetic contact sensor | ✅ | no | 2026-11-30 |
+| Immax [07046L](https://www.zigbee2mqtt.io/devices/07046L.html) — 4-Touch single click buttons | ✅ | no | 2026-12-10 |
 | Immax [07047L](https://www.zigbee2mqtt.io/devices/07047L.html) — Intelligent motion sensor | ✅ | no | 2026-12-06 |
 | Immax [07048L](https://www.zigbee2mqtt.io/devices/07048L.html) — NEO SMART plug | ✅ | no | 2026-11-30 |
 | Immax [07073L](https://www.zigbee2mqtt.io/devices/07073L.html) — Neo CANTO/HIPODROMO SMART, color temp, dimmable, Zigbee 3.0 | ✅ | no | 2026-11-30 |
@@ -1373,7 +1391,9 @@ hardware verification per model): edit that file and run
 | Innr [SP 240](https://www.zigbee2mqtt.io/devices/SP_240.html) — Smart plug (EU) | ✅ | no | 2026-11-30 |
 | Innr [ST 110](https://www.zigbee2mqtt.io/devices/ST_110.html) — Strip Light | ✅ | no | 2026-11-30 |
 | Innr [UC 110](https://www.zigbee2mqtt.io/devices/UC_110.html) — Under cabinet light | ✅ | no | 2026-11-30 |
+| Insta [57004000](https://www.zigbee2mqtt.io/devices/57004000.html) — Pushbutton Interface 2-gang 230V | ✅ | no | 2026-12-10 |
 | Insta [57005000](https://www.zigbee2mqtt.io/devices/57005000.html) — Switching Actuator Mini with input for wall switch | ✅ | no | 2026-12-04 |
+| Insta [57008000](https://www.zigbee2mqtt.io/devices/57008000.html) — Blinds actor with lift/tilt calibration & with with inputs for wall switches | ✅ | no | 2026-12-10 |
 | Insta [InstaRemote](https://www.zigbee2mqtt.io/devices/InstaRemote.html) — Zigbee Light Link wall/handheld transmitter | ✅ | no | 2026-11-30 |
 | Intuis [intuisradiator](https://www.zigbee2mqtt.io/devices/intuisradiator.html) — Radiator with nativ and intuis 3.0 | ✅ | no | 2026-12-10 |
 | Iolloi [ID-UK21FW09](https://www.zigbee2mqtt.io/devices/ID-UK21FW09.html) — Zigbee LED smart dimmer switch | ✅ | no | 2026-11-30 |
@@ -1505,6 +1525,7 @@ hardware verification per model): edit that file and run
 | Legrand [064873](https://www.zigbee2mqtt.io/devices/064873.html) — Home & away switch / master switch | ✅ | no | 2026-12-06 |
 | Legrand [064882](https://www.zigbee2mqtt.io/devices/064882.html) — Cable outlet with pilot wire and consumption measurement | ✅ | no | 2026-12-10 |
 | Legrand [064888](https://www.zigbee2mqtt.io/devices/064888.html) — Wired micromodule switch | ✅ | no | 2026-12-06 |
+| Legrand [067646](https://www.zigbee2mqtt.io/devices/067646.html) — Wireless shutter switch | ✅ | no | 2026-12-10 |
 | Legrand [067694](https://www.zigbee2mqtt.io/devices/067694.html) — Remote toggle switch | ✅ | no | 2026-12-06 |
 | Legrand [067755](https://www.zigbee2mqtt.io/devices/067755.html) — Wireless 4 scenes control | ✅ | no | 2026-12-06 |
 | Legrand [067766](https://www.zigbee2mqtt.io/devices/067766.html) — Centralized ventilation switch | ✅ | no | 2026-12-06 |
@@ -1517,8 +1538,10 @@ hardware verification per model): edit that file and run
 | Legrand [067776_inverted](https://www.zigbee2mqtt.io/devices/067776_inverted.html) — Netatmo wired shutter switch | ✅ | no | 2026-12-06 |
 | Legrand [199182](https://www.zigbee2mqtt.io/devices/199182.html) — Wired switch without neutral | ✅ | no | 2026-12-06 |
 | Legrand [281506](https://www.zigbee2mqtt.io/devices/281506.html) — Triple light switch | ✅ | no | 2026-12-06 |
+| Legrand [412015](https://www.zigbee2mqtt.io/devices/412015.html) — DIN power consumption module | ✅ | no | 2026-12-10 |
 | Legrand [412171](https://www.zigbee2mqtt.io/devices/412171.html) — DIN contactor module | ✅ | no | 2026-12-06 |
 | Legrand [412173](https://www.zigbee2mqtt.io/devices/412173.html) — DIN dry contactor module | ✅ | no | 2026-12-06 |
+| Legrand [412175](https://www.zigbee2mqtt.io/devices/412175.html) — DIN 3 Phases power consumption module | ✅ | no | 2026-12-10 |
 | Legrand [752189](https://www.zigbee2mqtt.io/devices/752189.html) — Night/day wireless switch | ✅ | no | 2026-12-06 |
 | Legrand [WNAL10/WNRL10](https://www.zigbee2mqtt.io/devices/WNAL10_WNRL10.html) — Smart switch with Netatmo | ✅ | no | 2026-12-06 |
 | Legrand [WNAL50/WNRL50](https://www.zigbee2mqtt.io/devices/WNAL50_WNRL50.html) — Smart dimmer switch with Netatmo | ✅ | no | 2026-12-06 |
@@ -1557,6 +1580,7 @@ hardware verification per model): edit that file and run
 | Lidl [HG06668](https://www.zigbee2mqtt.io/devices/HG06668.html) — Silvercrest smart wireless door bell button | ✅ | no | 2026-12-07 |
 | Lidl [HG08007](https://www.zigbee2mqtt.io/devices/HG08007.html) — Livarno Home outdoor LED band | ✅ | no | 2026-11-29 |
 | Lidl [HG08633](https://www.zigbee2mqtt.io/devices/HG08633.html) — Livarno gardenspot RGB | ✅ | no | 2026-11-30 |
+| Lidl [HG08673](https://www.zigbee2mqtt.io/devices/HG08673.html) — Silvercrest smart plug with power monitoring (EU, FR) | ✅ | no | 2026-12-10 |
 | LifeControl [MCLH-02](https://www.zigbee2mqtt.io/devices/MCLH-02.html) — Smart light bulb | ✅ | no | 2026-11-30 |
 | LifeControl [MCLH-03](https://www.zigbee2mqtt.io/devices/MCLH-03.html) — Smart socket | ✅ | no | 2026-12-07 |
 | LifeControl [MCLH-04](https://www.zigbee2mqtt.io/devices/MCLH-04.html) — Open and close sensor | ✅ | no | 2026-11-30 |
@@ -1605,6 +1629,8 @@ hardware verification per model): edit that file and run
 | Linkind [ZL13100314](https://www.zigbee2mqtt.io/devices/ZL13100314.html) — Ceiling light 28W, 3000 lm, Ø40CM CCT | ✅ | no | 2026-11-30 |
 | Linkind [ZS1100400-IN-V1A02](https://www.zigbee2mqtt.io/devices/ZS1100400-IN-V1A02.html) — PIR motion sensor, wireless motion detector | ✅ | no | 2026-11-30 |
 | Linkind [ZS110050078](https://www.zigbee2mqtt.io/devices/ZS110050078.html) — Door/window Sensor | ✅ | no | 2026-11-30 |
+| Linkind [ZS130000078](https://www.zigbee2mqtt.io/devices/ZS130000078.html) — Security keypad battery | ✅ | no | 2026-12-10 |
+| Linkind [ZS130000178](https://www.zigbee2mqtt.io/devices/ZS130000178.html) — Security system key fob | ✅ | no | 2026-12-10 |
 | Linkind [ZS190000118](https://www.zigbee2mqtt.io/devices/ZS190000118.html) — Control outlet | ✅ | no | 2026-11-30 |
 | Linkind [ZS230002](https://www.zigbee2mqtt.io/devices/ZS230002.html) — 5-key smart bulb dimmer switch light remote control | ✅ | no | 2026-11-30 |
 | Linkind [ZS232000178](https://www.zigbee2mqtt.io/devices/ZS232000178.html) — 1-key remote control | ✅ | no | 2026-11-30 |
@@ -1632,10 +1658,13 @@ hardware verification per model): edit that file and run
 | Lonsonho [X712A](https://www.zigbee2mqtt.io/devices/X712A.html) — 2 gang switch | ✅ | no | 2026-12-06 |
 | Lonsonho [X713A](https://www.zigbee2mqtt.io/devices/X713A.html) — 3 gang switch | ✅ | no | 2026-12-06 |
 | Lonsonho [ZB-RGBCW](https://www.zigbee2mqtt.io/devices/ZB-RGBCW.html) — Zigbee 3.0 LED-bulb, RGBW LED | ✅ | no | 2026-11-30 |
+| Lorenz Brun [FanBee](https://www.zigbee2mqtt.io/devices/FanBee.html) — Fan with valve | ✅ | no | 2026-12-10 |
 | Lubeez [12AB](https://www.zigbee2mqtt.io/devices/12AB.html) — zigbee 3.0 AC dimmer | ✅ | no | 2026-11-30 |
+| Lupus [12031](https://www.zigbee2mqtt.io/devices/12031.html) — Roller shutter | ✅ | no | 2026-12-10 |
 | Lupus [12050](https://www.zigbee2mqtt.io/devices/12050.html) — LUPUSEC mains socket with power meter | ✅ | no | 2026-11-30 |
 | Lupus [12126](https://www.zigbee2mqtt.io/devices/12126.html) — 1 channel relay | ✅ | no | 2026-11-30 |
 | Lupus [12127](https://www.zigbee2mqtt.io/devices/12127.html) — 2 channel relay | ✅ | no | 2026-11-30 |
+| Lupus [LS12128](https://www.zigbee2mqtt.io/devices/LS12128.html) — Roller shutter | ✅ | no | 2026-12-10 |
 | Lutron [LZL4BWHL01](https://www.zigbee2mqtt.io/devices/LZL4BWHL01.html) — Connected bulb remote control | ✅ | no | 2026-12-07 |
 | Lutron [Z3-1BRL](https://www.zigbee2mqtt.io/devices/Z3-1BRL.html) — Aurora smart bulb dimmer | ✅ | no | 2026-12-07 |
 | Lytko [L101Ze-DBN](https://www.zigbee2mqtt.io/devices/L101Ze-DBN.html) — Dual channel thermostat with big display | ✅ | no | 2026-12-06 |
@@ -1678,6 +1707,7 @@ hardware verification per model): edit that file and run
 | Mercator Ikuü [SPP04G](https://www.zigbee2mqtt.io/devices/SPP04G.html) — Quad power point | ✅ | no | 2026-11-30 |
 | Mercator Ikuü [SPPUSB02](https://www.zigbee2mqtt.io/devices/SPPUSB02.html) — Double power point with USB | ✅ | no | 2026-11-30 |
 | Mercator Ikuü [SSW03G](https://www.zigbee2mqtt.io/devices/SSW03G.html) — Triple switch | ✅ | no | 2026-11-30 |
+| Mercator Ikuü [SSWF01G](https://www.zigbee2mqtt.io/devices/SSWF01G.html) — AC fan controller | ✅ | no | 2026-12-10 |
 | Merrytek [MSA201Z](https://www.zigbee2mqtt.io/devices/MSA201Z.html) — 24 GHz human presence sensor | ✅ | no | 2026-12-07 |
 | MiaoMiaoCe [MHO-C122](https://www.zigbee2mqtt.io/devices/MHO-C122.html) — Temperature and Humidity Monitor (pvvx/ZigbeeTLc) | ✅ | no | 2026-11-30 |
 | MiaoMiaoCe [MHO-C401](https://www.zigbee2mqtt.io/devices/MHO-C401.html) — Temperature and Humidity Monitor (pvvx/ZigbeeTLc) | ✅ | no | 2026-11-30 |
@@ -1811,6 +1841,7 @@ hardware verification per model): edit that file and run
 | Namron [4512768](https://www.zigbee2mqtt.io/devices/4512768.html) — Zigbee 2 channel switch | ✅ | no | 2026-11-30 |
 | Namron [4512770](https://www.zigbee2mqtt.io/devices/4512770.html) — Zigbee multisensor (white) | ✅ | no | 2026-11-30 |
 | Namron [4512773](https://www.zigbee2mqtt.io/devices/4512773.html) — Zigbee 8 channel switch black | ✅ | no | 2026-12-04 |
+| Namron [4512785](https://www.zigbee2mqtt.io/devices/4512785.html) — Zigbee 30A relay with NTC temperature sensors and water leak detection | ✅ | no | 2026-12-10 |
 | Namron [4512788](https://www.zigbee2mqtt.io/devices/4512788.html) — Zigbee smart plug dimmer 150W | ✅ | no | 2026-11-30 |
 | Namron [4512789](https://www.zigbee2mqtt.io/devices/4512789.html) — Zigbee smart plug 16A IP44 | ✅ | no | 2026-11-30 |
 | Namron [4512792](https://www.zigbee2mqtt.io/devices/4512792.html) — Simplify 1-2p relay (Zigbee / BT) | ✅ | no | 2026-11-30 |
@@ -1844,6 +1875,7 @@ hardware verification per model): edit that file and run
 | NodOn [SDC-4-1-00](https://www.zigbee2mqtt.io/devices/SDC-4-1-00.html) — Dry contact sensor | ✅ | no | 2026-11-30 |
 | NodOn [SDO-4-1-00](https://www.zigbee2mqtt.io/devices/SDO-4-1-00.html) — Door & window opening sensor | ✅ | no | 2026-12-04 |
 | NodOn [SEM-4-1-00](https://www.zigbee2mqtt.io/devices/SEM-4-1-00.html) — Energy monitoring sensor | ✅ | no | 2026-12-07 |
+| NodOn [SIN-4-1-20_PRO](https://www.zigbee2mqtt.io/devices/SIN-4-1-20_PRO.html) — Multifunction relay switch | ✅ | no | 2026-12-10 |
 | NodOn [SIN-4-2-20_PRO](https://www.zigbee2mqtt.io/devices/SIN-4-2-20_PRO.html) — Lighting relay switch | ✅ | no | 2026-12-07 |
 | NodOn [SIN-4-FP-20](https://www.zigbee2mqtt.io/devices/SIN-4-FP-20.html) — Pilot wire heating module | ✅ | no | 2026-12-07 |
 | NodOn [SIN-4-FP-21](https://www.zigbee2mqtt.io/devices/SIN-4-FP-21.html) — Pilot wire heating module | ✅ | no | 2026-12-07 |
@@ -2061,10 +2093,12 @@ hardware verification per model): edit that file and run
 | OSRAM [ST8AU-CON](https://www.zigbee2mqtt.io/devices/ST8AU-CON.html) — OSRAM SubstiTUBE T8 Advanced UO Connected | ✅ | no | 2026-11-30 |
 | Oujiabao [CR701-YZ](https://www.zigbee2mqtt.io/devices/CR701-YZ.html) — Gas and carbon monoxide alarm | ✅ | no | 2026-12-04 |
 | Ourtop [ATMS10013Z3](https://www.zigbee2mqtt.io/devices/ATMS10013Z3.html) — Zigbee 3 Phase Meter | ✅ | no | 2026-11-30 |
+| OWON [AC201](https://www.zigbee2mqtt.io/devices/AC201.html) — HVAC controller/IR blaster | ✅ | no | 2026-12-10 |
 | OWON [CB432](https://www.zigbee2mqtt.io/devices/CB432.html) — 32A/63A power circuit breaker | ✅ | no | 2026-12-04 |
 | OWON [DWS312](https://www.zigbee2mqtt.io/devices/DWS312.html) — Door/window sensor | ✅ | no | 2026-11-30 |
 | OWON [OPS305](https://www.zigbee2mqtt.io/devices/OPS305.html) — Ceiling mounted Zigbee presence sensor | ✅ | no | 2026-11-30 |
 | OWON [PB206](https://www.zigbee2mqtt.io/devices/PB206.html) — Panic button | ✅ | no | 2026-11-30 |
+| OWON [PCT504](https://www.zigbee2mqtt.io/devices/PCT504.html) — HVAC fan coil | ✅ | no | 2026-12-10 |
 | OWON [PCT512](https://www.zigbee2mqtt.io/devices/PCT512.html) — Thermostat | ✅ | no | 2026-12-06 |
 | OWON [PIR313-L](https://www.zigbee2mqtt.io/devices/PIR313-L.html) — Light sensor | ✅ | no | 2026-12-04 |
 | OWON [PIR313-P](https://www.zigbee2mqtt.io/devices/PIR313-P.html) — Motion sensor | ✅ | no | 2026-11-30 |
@@ -2732,7 +2766,9 @@ hardware verification per model): edit that file and run
 | Plugwise [158-01](https://www.zigbee2mqtt.io/devices/158-01.html) — Lisa zone thermostat | ✅ | no | 2026-12-04 |
 | Plugwise [160-01](https://www.zigbee2mqtt.io/devices/160-01.html) — Plug power socket on/off with power consumption monitoring | ✅ | no | 2026-11-30 |
 | Powernity [PO-THCO-EAU](https://www.zigbee2mqtt.io/devices/PO-THCO-EAU.html) — Thermostat radiator valve | ✅ | no | 2026-11-30 |
+| Profalux [MAI-ZTP20](https://www.zigbee2mqtt.io/devices/MAI-ZTP20.html) — Cover remote | ✅ | no | 2026-12-10 |
 | Profalux [NB102](https://www.zigbee2mqtt.io/devices/NB102.html) — Cover remote | ✅ | no | 2026-12-04 |
+| Profalux [NSAV061](https://www.zigbee2mqtt.io/devices/NSAV061.html) — Cover | ✅ | no | 2026-12-10 |
 | Prolight [5412748727364](https://www.zigbee2mqtt.io/devices/5412748727364.html) — E27 bulb dimmable | ✅ | no | 2026-11-30 |
 | Prolight [5412748727371](https://www.zigbee2mqtt.io/devices/5412748727371.html) — E27 white and colour bulb | ✅ | no | 2026-11-30 |
 | Prolight [5412748727388](https://www.zigbee2mqtt.io/devices/5412748727388.html) — Remote control | ✅ | no | 2026-11-30 |
@@ -2969,6 +3005,7 @@ hardware verification per model): edit that file and run
 | Sercomm [SZ-ESW02N-CZ3](https://www.zigbee2mqtt.io/devices/SZ-ESW02N-CZ3.html) — Telstra smart plug | ✅ | no | 2026-12-04 |
 | Sercomm [SZ-PIR04N](https://www.zigbee2mqtt.io/devices/SZ-PIR04N.html) — PIR motion & temperature sensor | ✅ | no | 2026-11-30 |
 | Sercomm [SZ-WTD03](https://www.zigbee2mqtt.io/devices/SZ-WTD03.html) — Water leak detector | ✅ | no | 2026-11-30 |
+| Sercomm [XHS2-SE](https://www.zigbee2mqtt.io/devices/XHS2-SE.html) — Magnetic door & window contact sensor | ✅ | no | 2026-12-10 |
 | Shada [0190015](https://www.zigbee2mqtt.io/devices/0190015.html) — LED dimmer | ✅ | no | 2026-11-30 |
 | Shade Control [MC-02](https://www.zigbee2mqtt.io/devices/MC-02.html) — Automate shades and blinds with beaded chains | ✅ | no | 2026-11-30 |
 | Shelly [S4DM-0010WW](https://www.zigbee2mqtt.io/devices/S4DM-0010WW.html) — Dimmer 0/1-10V PM Gen4 | ✅ | no | 2026-11-30 |
@@ -3055,6 +3092,9 @@ hardware verification per model): edit that file and run
 | Sinopé [RM3250ZB](https://www.zigbee2mqtt.io/devices/RM3250ZB.html) — 50A Smart electrical load controller | ✅ | no | 2026-11-30 |
 | Sinopé [SP2600ZB](https://www.zigbee2mqtt.io/devices/SP2600ZB.html) — Zigbee smart plug | ✅ | no | 2026-12-06 |
 | Sinopé [SP2610ZB](https://www.zigbee2mqtt.io/devices/SP2610ZB.html) — Zigbee smart plug | ✅ | no | 2026-11-30 |
+| Sinopé [VA4200WZ](https://www.zigbee2mqtt.io/devices/VA4200WZ.html) — Zigbee smart water valve (3/4") | ✅ | no | 2026-12-10 |
+| Sinopé [VA4201WZ](https://www.zigbee2mqtt.io/devices/VA4201WZ.html) — Zigbee smart water valve (1") | ✅ | no | 2026-12-10 |
+| Sinopé [VA4220ZB](https://www.zigbee2mqtt.io/devices/VA4220ZB.html) — Sedna smart water valve | ✅ | no | 2026-12-10 |
 | Sinopé [WL4200](https://www.zigbee2mqtt.io/devices/WL4200.html) — Zigbee smart water leak detector | ✅ | no | 2026-12-06 |
 | Sinopé [WL4200S](https://www.zigbee2mqtt.io/devices/WL4200S.html) — Zigbee smart water leak detector with external sensor | ✅ | no | 2026-12-06 |
 | Sinopé [WL4210](https://www.zigbee2mqtt.io/devices/WL4210.html) — Zigbee smart water leak detector with external sensor | ✅ | no | 2026-12-06 |
@@ -3110,6 +3150,7 @@ hardware verification per model): edit that file and run
 | smarli. [S-ZB-PDM1-R251](https://www.zigbee2mqtt.io/devices/S-ZB-PDM1-R251.html) — phase dimmer | ✅ | no | 2026-12-06 |
 | Smart Home Pty [HGZB-07A](https://www.zigbee2mqtt.io/devices/HGZB-07A.html) — RGBW Downlight | ✅ | no | 2026-11-30 |
 | Smart Home Pty [HGZB-20-DE](https://www.zigbee2mqtt.io/devices/HGZB-20-DE.html) — Power plug | ✅ | no | 2026-11-30 |
+| Smart9 [S9ZGBRC01](https://www.zigbee2mqtt.io/devices/S9ZGBRC01.html) — Smart remote controller | ✅ | no | 2026-12-10 |
 | Smartenit [4040B](https://www.zigbee2mqtt.io/devices/4040B.html) — Wireless metering 30A dual-load switch/controller | ✅ | no | 2026-11-30 |
 | Smartenit [ZBHT-1](https://www.zigbee2mqtt.io/devices/ZBHT-1.html) — Temperature & humidity sensor  | ✅ | no | 2026-11-30 |
 | SMARTERCURRY [TZE284_aaeasoll](https://www.zigbee2mqtt.io/devices/TZE284_aaeasoll.html) — Illuminance sensor | ✅ | no | 2026-11-30 |
@@ -3162,6 +3203,7 @@ hardware verification per model): edit that file and run
 | Somfy [1871154](https://www.zigbee2mqtt.io/devices/1871154.html) — Ysia 5 channel blinds remote | ✅ | no | 2026-11-30 |
 | Somfy [1871157](https://www.zigbee2mqtt.io/devices/1871157.html) — Ysia 1 channel blinds remote | ✅ | no | 2026-11-30 |
 | Somfy [1871215B](https://www.zigbee2mqtt.io/devices/1871215B.html) — Connected plug E type with power monitoring | ✅ | no | 2026-11-30 |
+| Somfy [9028412A](https://www.zigbee2mqtt.io/devices/9028412A.html) — Glydea Curtain motor Zigbee module | ✅ | no | 2026-12-10 |
 | Somfy [SOMFY-1241752](https://www.zigbee2mqtt.io/devices/SOMFY-1241752.html) — Blinds | ✅ | no | 2026-11-30 |
 | Somgoms [SM-1CTW-EU](https://www.zigbee2mqtt.io/devices/SM-1CTW-EU.html) — Curtain switch | ✅ | no | 2026-12-06 |
 | Somgoms [ZSTY-SM-11ZG-US-W](https://www.zigbee2mqtt.io/devices/ZSTY-SM-11ZG-US-W.html) — 1 gang switch | ✅ | no | 2026-12-06 |
@@ -3314,6 +3356,7 @@ hardware verification per model): edit that file and run
 | Svetomaniya [LF101W2-Mod](https://www.zigbee2mqtt.io/devices/LF101W2-Mod.html) — Smart light RGBW Ledron LF101W2 with new firmware | ✅ | no | 2026-12-07 |
 | Svetomaniya [QS-Zigbee-SEC01-Mod](https://www.zigbee2mqtt.io/devices/QS-Zigbee-SEC01-Mod.html) — Smart light switch module 1 gang | ✅ | no | 2026-12-07 |
 | Svetomaniya [QS-Zigbee-SEC02-Mod](https://www.zigbee2mqtt.io/devices/QS-Zigbee-SEC02-Mod.html) — Smart light switch module 2 gang | ✅ | no | 2026-12-07 |
+| Swann [SWO-KEF1PA](https://www.zigbee2mqtt.io/devices/SWO-KEF1PA.html) — Key fob remote | ✅ | no | 2026-12-10 |
 | Swann [SWO-MOS1PA](https://www.zigbee2mqtt.io/devices/SWO-MOS1PA.html) — Motion and temperature sensor | ✅ | no | 2026-11-30 |
 | Swann [SWO-WDS1PA](https://www.zigbee2mqtt.io/devices/SWO-WDS1PA.html) — Window/door sensor | ✅ | no | 2026-11-30 |
 | Sylvania [484719](https://www.zigbee2mqtt.io/devices/484719.html) — Dimmable soft white BR30 LED flood light bulb | ✅ | no | 2026-11-30 |
@@ -3348,6 +3391,7 @@ hardware verification per model): edit that file and run
 | TCL [P2-WT](https://www.zigbee2mqtt.io/devices/P2-WT.html) — Water leak detector | ✅ | no | 2026-11-30 |
 | TECH [VNTH-T2_v1](https://www.zigbee2mqtt.io/devices/VNTH-T2_v1.html) — Smart radiator valve | ✅ | no | 2026-12-04 |
 | TECH [VNTH-T2_v2](https://www.zigbee2mqtt.io/devices/VNTH-T2_v2.html) — Smart radiator valve | ✅ | no | 2026-12-04 |
+| Technicolor [XHK1-TC](https://www.zigbee2mqtt.io/devices/XHK1-TC.html) — Xfinity security keypad | ✅ | no | 2026-12-10 |
 | teelicht [teelicht](https://www.zigbee2mqtt.io/devices/teelicht.html) — Rechargeable tealight that flickers like a real candle | ✅ | no | 2026-11-30 |
 | Telink [TLSR82xx_2btn_remote](https://www.zigbee2mqtt.io/devices/TLSR82xx_2btn_remote.html) — 2 button remote | ✅ | no | 2026-12-07 |
 | TERNCY [CL001](https://www.zigbee2mqtt.io/devices/CL001.html) — Beevon ceiling light | ✅ | no | 2026-11-30 |
@@ -3435,6 +3479,7 @@ hardware verification per model): edit that file and run
 | Tuya [_TZE204_q9xty0ad](https://www.zigbee2mqtt.io/devices/_TZE204_q9xty0ad.html) — Ayvolt Blinds | ✅ | no | 2026-12-10 |
 | Tuya [_TZE204_w2vunxzm](https://www.zigbee2mqtt.io/devices/_TZE204_w2vunxzm.html) — Air pressure sensor | ✅ | no | 2026-11-30 |
 | Tuya [_TZE284_grxx6qek](https://www.zigbee2mqtt.io/devices/_TZE284_grxx6qek.html) — Temperature & humidity smart switch 16A | ✅ | no | 2026-12-07 |
+| Tuya [_TZE284_z5jz7wpo](https://www.zigbee2mqtt.io/devices/_TZE284_z5jz7wpo.html) — Ceiling fan control module | ✅ | no | 2026-12-10 |
 | Tuya [_TZE28C1000000_jaunkx9g](https://www.zigbee2mqtt.io/devices/_TZE28C1000000_jaunkx9g.html) — Human presence sensor 2-gang smart switch | ✅ | no | 2026-11-30 |
 | Tuya [_TZE28C1000000_jlbsptkl](https://www.zigbee2mqtt.io/devices/_TZE28C1000000_jlbsptkl.html) — Human sresence sensor 1-gang smart switch | ✅ | no | 2026-11-30 |
 | Tuya [_TZE28C1000000_usmqzgdm](https://www.zigbee2mqtt.io/devices/_TZE28C1000000_usmqzgdm.html) — Human presence sensor 3-gang smart switch | ✅ | no | 2026-11-30 |
@@ -3601,6 +3646,9 @@ hardware verification per model): edit that file and run
 | Tuya [TS0207_water_leak_detector](https://www.zigbee2mqtt.io/devices/TS0207_water_leak_detector.html) — Water leak detector | ✅ | no | 2026-12-04 |
 | Tuya [TS020C](https://www.zigbee2mqtt.io/devices/TS020C.html) — PIR sensor | ✅ | no | 2026-12-07 |
 | Tuya [TS0210](https://www.zigbee2mqtt.io/devices/TS0210.html) — Vibration sensor | ✅ | no | 2026-12-07 |
+| Tuya [TS0215A_remote](https://www.zigbee2mqtt.io/devices/TS0215A_remote.html) — Security remote control | ✅ | no | 2026-12-10 |
+| Tuya [TS0215A_sos](https://www.zigbee2mqtt.io/devices/TS0215A_sos.html) — SOS button | ✅ | no | 2026-12-10 |
+| Tuya [TS0218](https://www.zigbee2mqtt.io/devices/TS0218.html) — Button | ✅ | no | 2026-12-10 |
 | Tuya [TS0222](https://www.zigbee2mqtt.io/devices/TS0222.html) — Light intensity sensor | ✅ | no | 2026-12-06 |
 | Tuya [TS0222_light](https://www.zigbee2mqtt.io/devices/TS0222_light.html) — Light sensor | ✅ | no | 2026-11-30 |
 | Tuya [TS0222_solar_light](https://www.zigbee2mqtt.io/devices/TS0222_solar_light.html) — Solar light sensor | ✅ | no | 2026-11-30 |
@@ -3670,6 +3718,7 @@ hardware verification per model): edit that file and run
 | Tuya [TS0601_din_2](https://www.zigbee2mqtt.io/devices/TS0601_din_2.html) — Zigbee DIN energy meter | ✅ | no | 2026-12-07 |
 | Tuya [TS0601_din_3](https://www.zigbee2mqtt.io/devices/TS0601_din_3.html) — Zigbee DIN energy meter | ✅ | no | 2026-12-07 |
 | Tuya [TS0601_fan_5_levels_and_light_5_levels](https://www.zigbee2mqtt.io/devices/TS0601_fan_5_levels_and_light_5_levels.html) — Fan with 5 levels and light with 5 levels | ✅ | no | 2026-12-07 |
+| Tuya [TS0601_fan_5_levels_and_light_switch](https://www.zigbee2mqtt.io/devices/TS0601_fan_5_levels_and_light_switch.html) — Fan with 5 levels & light switch | ✅ | no | 2026-12-10 |
 | Tuya [TS0601_fan_and_light_switch](https://www.zigbee2mqtt.io/devices/TS0601_fan_and_light_switch.html) — Fan & light switch | ✅ | no | 2026-11-30 |
 | Tuya [TS0601_fan_dimmer_and_light_switch](https://www.zigbee2mqtt.io/devices/TS0601_fan_dimmer_and_light_switch.html) — Fan Dimmer and 1 Gang Light Switch | ✅ | no | 2026-11-30 |
 | Tuya [TS0601_fan_switch](https://www.zigbee2mqtt.io/devices/TS0601_fan_switch.html) — Fan switch | ✅ | no | 2026-11-30 |
@@ -3788,9 +3837,12 @@ hardware verification per model): edit that file and run
 | Tuya [ZY-M100-S_2](https://www.zigbee2mqtt.io/devices/ZY-M100-S_2.html) — Mini human breathe sensor | ✅ | no | 2026-12-07 |
 | Tuya [ZY-M100-S_3](https://www.zigbee2mqtt.io/devices/ZY-M100-S_3.html) — Human presence detector | ✅ | no | 2026-11-30 |
 | Tuya [ZY-N1](https://www.zigbee2mqtt.io/devices/ZY-N1.html) — Sound level sensor | ✅ | no | 2026-12-07 |
+| Tuya [ZY-ZHPS01-24G](https://www.zigbee2mqtt.io/devices/ZY-ZHPS01-24G.html) — 24GHz mmWave human presence sensor | ✅ | no | 2026-12-10 |
 | Tuya [ZY_HPS01](https://www.zigbee2mqtt.io/devices/ZY_HPS01.html) — mmWave radar 5.8GHz | ✅ | no | 2026-11-30 |
 | Ubisys [R0](https://www.zigbee2mqtt.io/devices/R0.html) — Zigbee Router | ✅ | no | 2026-11-30 |
 | UHome [TWV](https://www.zigbee2mqtt.io/devices/TWV.html) — Smart valve | ✅ | no | 2026-11-30 |
+| Universal Electronics Inc [UEHK2AZ0](https://www.zigbee2mqtt.io/devices/UEHK2AZ0.html) — Xfinity security keypad | ✅ | no | 2026-12-10 |
+| Universal Electronics Inc [XHK1-UE](https://www.zigbee2mqtt.io/devices/XHK1-UE.html) — Xfinity security keypad | ✅ | no | 2026-12-10 |
 | Universal Electronics Inc [XHS1-UE](https://www.zigbee2mqtt.io/devices/XHS1-UE.html) — Wireless digital pet resistant PIR detector | ✅ | no | 2026-11-30 |
 | Universal Electronics Inc [XHS2-UE](https://www.zigbee2mqtt.io/devices/XHS2-UE.html) — Magnetic door & window contact sensor | ✅ | no | 2026-12-06 |
 | Vareo [HYT001ZB](https://www.zigbee2mqtt.io/devices/HYT001ZB.html) — Smart thermostat for electric floor heating or boilers | ✅ | no | 2026-11-30 |

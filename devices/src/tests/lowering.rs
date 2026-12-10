@@ -489,8 +489,12 @@ fn restore_requests_the_recorded_binds_and_reportings() {
             report.clone()
         ]
     );
+    // without Lumi's `try`: a failure ends it
     let reporting = Action::Restore(Restore::Reporting);
-    assert_eq!(lowered_for(&reg, &dev, &reporting), [report]);
+    let Action::Optional(request) = report else {
+        unreachable!("an optional request");
+    };
+    assert_eq!(lowered_for(&reg, &dev, &reporting), [*request]);
 
     let core = all.lower().expect("derived");
     assert!(

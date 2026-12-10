@@ -15,6 +15,18 @@ pub(super) fn register_quirks(engine: &mut Engine) {
         skip_default_response: true,
         ..Default::default()
     });
+    // m.iasGetPanelStatusResponse({audiblenotif}): the option never applies (see the extend)
+    engine.register_fn("ias_get_panel_status_response", || {
+        crate::converters::ias_get_panel_status_response()
+    });
+    engine.register_fn("ias_get_panel_status_response", |_: Map| {
+        crate::converters::ias_get_panel_status_response()
+    });
+    // m.iasArmCommandDefaultResponse()
+    engine.register_fn(
+        "ias_arm_command_default_response",
+        crate::converters::ias_arm_command_default_response,
+    );
     engine.register_fn("force_power_source", |p: &str| {
         extends::force_power_source(p)
     });
@@ -32,7 +44,7 @@ pub(super) fn register_quirks(engine: &mut Engine) {
             extends::ReportingConfig {
                 min: 3600,
                 max: 14400,
-                change: 0.0,
+                change: Some(0.0),
             },
         )?;
         Ok(extends::link_quality(Some((&attribute, cfg))))
@@ -57,6 +69,10 @@ pub(super) fn register_quirks(engine: &mut Engine) {
                 &list("output_clusters"),
             ))
         },
+    );
+    engine.register_fn(
+        "reconfigure_reportings_on_device_announce",
+        extends::reconfigure_reportings_on_device_announce,
     );
     // m.pollControl({longPollInterval, checkinInterval, endpointId = 1})
     engine.register_fn("poll_control", |m: Map| -> RhaiResult<Extend> {

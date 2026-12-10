@@ -81,6 +81,30 @@ _SIDES = [
         logger_1.logger.debug(JSON.stringify({ "send to tuya": output, "value was": value }), NS);
     }""",
      "|v, meta| ()"),
+    # _TZE284_z5jz7wpo: countdown in seconds, published in hours
+    ("(seconds) => +(seconds / 3600).toFixed(2)", "|v, meta| js_number(to_fixed(v / 3600.0, 2))"),
+    ("(hours) => Math.min(43200, Math.round(hours * 3600))",
+     "|v, meta| { let s = math_round(v * 3600); if s > 43200 { 43200 } else { s } }"),
+    # _TZE284_z5jz7wpo: speed steps 0..4 as 51..255, set to the nearest step
+    ("(value) => (value + 1) * 51", "|v, meta| (v + 1) * 51"),
+    ("""(value) => {
+        const snappedStep = Math.max(0, Math.min(4, Math.round(value / 51) - 1));
+        return tuya.enum(snappedStep);
+    }""",
+     """|v, meta| {
+                let step = math_round(v / 51.0) - 1;
+                tuya::enum_((if step > 4 { 4.0 } else if step < 0 { 0.0 } else { step }).to_int())
+            }"""),
+    # ZY-ZHPS01-24G: presence inverted (a raw datapoint is a byte array; `===` of other types is
+    # false, as Rhai's `==` across types)
+    ("""(v) => {
+        if (Buffer.isBuffer(v))
+            return v[0] === 0;
+        return v === 0;
+    }""",
+     """|v, meta| if type_of(v) == "array" { v[0] == 0 } else { v == 0 }"""),
+    ("(v) => (Buffer.isBuffer(v) ? v.readUInt32BE(0) : v)",
+     """|v, meta| if type_of(v) == "array" { v.read_uint32_be(0) } else { v }"""),
 ]
 
 SIDES = {normalize(js): rhai for js, rhai in _SIDES}
@@ -117,6 +141,58 @@ _FZ_CONVERTS = [
                 }
                 #{ soil_moisture: msg.data.measuredValue / 100.0 }
             }"""),
+    # namron.ts 4512785: temperatures, an invalid reading (0x8000) publishes nothing
+    ("""(model, msg) => {
+                    if (msg.data.currentTemperature !== undefined) {
+                        const raw = msg.data.currentTemperature;
+                        if (raw !== -32768 && raw !== 0x8000) {
+                            return { device_temperature: utils.precisionRound(raw, 2) / 10 };
+                        }
+                    }
+                }""",
+     """|msg, meta| {
+                if "currentTemperature" in msg.data {
+                    let raw = msg.data.currentTemperature;
+                    if raw != -32768 && raw != 0x8000 {
+                        return #{ device_temperature: precision_round(raw, 2) / 10.0 };
+                    }
+                }
+                ()
+            }"""),
+    ("""(model, msg) => {
+                    if (msg.data.measuredValue !== undefined) {
+                        const raw = msg.data.measuredValue;
+                        if (raw !== -32768 && raw !== 0x8000) {
+                            return { ntc1_temperature: utils.precisionRound(raw, 2) / 100 };
+                        }
+                    }
+                }""",
+     """|msg, meta| {
+                if "measuredValue" in msg.data {
+                    let raw = msg.data.measuredValue;
+                    if raw != -32768 && raw != 0x8000 {
+                        return #{ ntc1_temperature: precision_round(raw, 2) / 100.0 };
+                    }
+                }
+                ()
+            }"""),
+    ("""(model, msg) => {
+                    if (msg.data.ntc2Temperature !== undefined) {
+                        const raw = msg.data.ntc2Temperature;
+                        if (raw !== -32768 && raw !== 0x8000) {
+                            return { ntc2_temperature: utils.precisionRound(raw, 2) / 100 };
+                        }
+                    }
+                }""",
+     """|msg, meta| {
+                if "ntc2Temperature" in msg.data {
+                    let raw = msg.data.ntc2Temperature;
+                    if raw != -32768 && raw != 0x8000 {
+                        return #{ ntc2_temperature: precision_round(raw, 2) / 100.0 };
+                    }
+                }
+                ()
+            }"""),
     # lib/ikea.ts ikeaMotionSensorTriggerMode: published for any report of the cluster
     ("""fzConvert(model, msg, publish, options, meta) {
         return { lux_value: msg.data.onOnlyWhenDark ? "only_when_dark" : "always" };
@@ -125,6 +201,31 @@ _FZ_CONVERTS = [
 ]
 
 FZ_CONVERTS = {normalize(js): rhai for js, rhai in _FZ_CONVERTS}
+
+
+# `validate` functions of `m.text`, which throw when a value can't be written: a closure
+# `|value, meta| ..` (Rhai's `len()` counts characters, JavaScript's `length` UTF-16 units).
+_VALIDATES = [
+    # elko.ts 4523430 display_text
+    ("""(value) => {
+                    (0, utils_1.assertString)(value);
+                    if (value.length > 14)
+                        throw new Error("Length of text is greater than 14");
+                }""",
+     """|value, meta| {
+                assert_string(value);
+                if value.len() > 14 {
+                    throw "Length of text is greater than 14";
+                }
+            }"""),
+]
+
+VALIDATES = {normalize(js): rhai for js, rhai in _VALIDATES}
+
+
+def validate(src):
+    """The Rhai closure of a `validate` function, or None."""
+    return VALIDATES.get(normalize(src))
 
 
 def fz_convert(src):

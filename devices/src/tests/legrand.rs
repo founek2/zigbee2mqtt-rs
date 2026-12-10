@@ -179,6 +179,27 @@ fn legrand_remote() {
     assert_eq!(announce, [&read]);
 }
 
+/// legrand.ts 412015: the DIN power consumption module loses its reporting with its power, so
+/// every announce configures the recorded reportings again (`m.reconfigureReportingsOnDeviceAnnounce`
+/// written out in the definition).
+#[test]
+fn din_power_module_reconfigures_reporting_on_announce() {
+    let (_, def, _) = legrand("DIN power consumption module", 0);
+    assert_eq!(def.model, "412015");
+    let hooks: Vec<_> = def
+        .on_event
+        .iter()
+        .map(|h| (&h.events, &h.actions))
+        .collect();
+    assert_eq!(
+        hooks,
+        [(
+            &vec![DeviceEvent::Announce],
+            &vec![Action::Restore(Restore::Reporting)]
+        )]
+    );
+}
+
 /// `fz.lighting_ballast_configuration` (converters/fromZigbee.ts)
 #[test]
 fn ballast_configuration() {

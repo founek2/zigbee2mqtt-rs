@@ -49,7 +49,9 @@ pub(in crate::script) fn reporting_config(
         min: get("min", default.min)?,
         max: get("max", default.max)?,
         change: match map.get("change") {
-            Some(v) => crate::script::convert::number(v).ok_or("change must be a number")?,
+            // herdsman's `change: null`
+            Some(v) if v.is_unit() => None,
+            Some(v) => Some(crate::script::convert::number(v).ok_or("change must be a number")?),
             None => default.change,
         },
     })

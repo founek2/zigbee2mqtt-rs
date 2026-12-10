@@ -20,17 +20,19 @@ pub use attribute::{AttributeArgs, NumericArgs, Scale, binary, enum_lookup, nume
 pub use basic::{
     bind_cluster, force_power_source, identify, lighting_ballast, link_quality, on_off,
     poll_control, quirk_add_endpoint_cluster, quirk_checkin_interval,
-    set_power_source_when_unknown,
+    reconfigure_reportings_on_device_announce, set_power_source_when_unknown,
 };
 pub use battery::{BatteryArgs, battery};
 pub use commands::{
     brightness_move_responder, commands_level_ctrl, commands_on_off, commands_scenes,
-    commands_window_covering, fz_command_action, fz_command_scene, level_ctrl_converters,
+    commands_window_covering, fz_command_action, fz_command_cover, fz_command_ias_ace,
+    fz_command_scene, level_ctrl_converters,
 };
 pub use commands_color::{commands_color_ctrl, fz_color_commands};
 pub use cover::{
-    CoverMeta, WindowCoveringArgs, cover_position_set, cover_position_tilt, fz_cover_position_tilt,
-    invert_cover, tz_cover_mode, tz_cover_position_tilt, tz_cover_state, window_covering,
+    CoverMeta, WindowCoveringArgs, cover_position_set, cover_position_tilt, cover_state_set,
+    fz_cover_position_tilt, invert_cover, tz_cover_mode, tz_cover_position_tilt, tz_cover_state,
+    window_covering,
 };
 pub use ias::{IasZoneArgs, ManufacturerZoneAttribute, ias_zone_alarm};
 pub use measurement::{
@@ -54,11 +56,21 @@ pub(crate) use setup::{
 
 use crate::exposes::Expose;
 
+/// herdsman-converters' reporting config `{min, max, change}`.
 #[derive(Clone, Copy, Debug)]
 pub struct ReportingConfig {
     pub min: u16,
     pub max: u16,
-    pub change: f64,
+    /// `None`: `change: null`, sent and recorded as herdsman does (`repChange: null`)
+    pub change: Option<f64>,
+}
+
+impl ReportingConfig {
+    /// The reportable change of a `configureReporting` request.
+    pub fn change_json(&self) -> serde_json::Value {
+        self.change
+            .map_or(serde_json::Value::Null, crate::number_json)
+    }
 }
 
 /// `TIME_LOOKUP` of herdsman-converters' modernExtend.

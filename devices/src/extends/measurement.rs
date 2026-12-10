@@ -87,14 +87,14 @@ pub fn pressure(
 pub const PRESSURE_REPORTING: ReportingConfig = ReportingConfig {
     min: 10,
     max: 3600,
-    change: 5.0,
+    change: Some(5.0),
 };
 
 /// Default reporting of `m.temperature()` / `m.humidity()`: 10 s, 1 h, 100.
 pub const MEASUREMENT_REPORTING: ReportingConfig = ReportingConfig {
     min: 10,
     max: 3600,
-    change: 100.0,
+    change: Some(100.0),
 };
 
 /// `m.illuminance(args)`

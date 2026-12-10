@@ -315,9 +315,10 @@ pub fn enum_lookup(a: AttributeArgs, lookup_table: Vec<(String, Json)>) -> Exten
     a.finish(e, from_zigbee, to_zigbee)
 }
 
-/// `m.text()`: a string attribute. herdsman's setter calls `validate(value)`, which only text
-/// extends with a `validate` function can do; without one the set fails, as in herdsman.
-pub fn text(a: AttributeArgs) -> Extend {
+/// `m.text()`: a string attribute. herdsman's setter calls `validate(value)` (a script closure
+/// `|value, meta|` that throws when the value is invalid), then writes the value; without a
+/// `validate` the set fails, as in herdsman.
+pub fn text(a: AttributeArgs, validate: Option<crate::ScriptClosure>) -> Extend {
     let e = a.decorate(Expose::text(&a.name, a.access));
     let (name, attribute) = (a.name.clone(), a.attribute.clone());
     let from_zigbee = vec![fz(
@@ -329,6 +330,16 @@ pub fn text(a: AttributeArgs) -> Extend {
             Some(Payload::from_iter([(name.clone(), v.clone())]))
         }),
     )];
-    let to_zigbee = a.to_zigbee(|_, _, _| anyhow::bail!("validate is not a function"));
+    let w = a.clone();
+    let to_zigbee = a.to_zigbee(move |key, value, set| {
+        let Some(validate) = &validate else {
+            anyhow::bail!("validate is not a function");
+        };
+        validate.call_value(value, &set.meta)?;
+        Ok(SetResult {
+            actions: vec![w.write(value.clone())],
+            state: Payload::from_iter([(key.to_string(), value.clone())]),
+        })
+    });
     a.finish(e, from_zigbee, to_zigbee)
 }

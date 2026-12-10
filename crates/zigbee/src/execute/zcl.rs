@@ -9,7 +9,7 @@ use super::Target;
 use crate::Zigbee;
 use crate::request::ZclRequest;
 use adapter::COORDINATOR_ENDPOINT;
-use devices::{Definition, ZclAction, ZclCommand, ZclOptions};
+use devices::{Answer, Definition, ZclAction, ZclCommand, ZclOptions};
 use model::database::{BindTarget, Change, DeviceRecord, ReportingRecord};
 use protocol::types::Ieee;
 use protocol::zcl::{self, Clusters, cmd};
@@ -131,7 +131,8 @@ impl Zigbee {
             ZclAction::Bind { .. }
             | ZclAction::Unbind { .. }
             | ZclAction::ConfigureReporting { .. }
-            | ZclAction::SaveAttributes { .. } => {
+            | ZclAction::SaveAttributes { .. }
+            | ZclAction::Response { .. } => {
                 tracing::debug!("group {id}: skipping device specific request {action:?}");
                 return Ok(());
             }
@@ -202,8 +203,36 @@ impl Zigbee {
                 self.zcl_configure_reporting(&t, attribute, *min, *max, change)
                     .await?;
             }
+            ZclAction::Response { answer, .. } => self.zcl_respond(&t, answer).await?,
         }
         Ok(Map::new())
+    }
+
+    /// [`ZclAction::Response`]: a response command or a default response to the device, not
+    /// waited for.
+    async fn zcl_respond(&self, t: &ZclTarget<'_>, answer: &Answer) -> Result<()> {
+        let (nwk, endpoint, cluster) = (t.dev.nwk_addr, t.endpoint, t.cluster);
+        match answer {
+            Answer::Command {
+                command,
+                payload,
+                tsn,
+            } => {
+                let payload = payload.clone();
+                let policy = t.options.send_policy;
+                self.send_zcl_response(nwk, endpoint, cluster, *command, *tsn, payload, policy)
+                    .await?;
+            }
+            Answer::Default {
+                command,
+                status,
+                tsn,
+            } => {
+                self.send_default_response(nwk, endpoint, cluster, *command, *tsn, *status)
+                    .await?;
+            }
+        }
+        Ok(())
     }
 
     /// [`devices::Action::ExpectStatus`]: sends the command, waits for its `response`
@@ -440,7 +469,7 @@ mod tests {
 
     use super::{resolve_read, resolve_write};
     use crate::test_support::{Sleepy, test_core_on};
-    use devices::{CustomCluster, ZclAction, ZclOptions};
+    use devices::{Answer, CustomCluster, ZclAction, ZclOptions};
     use protocol::types::Ieee;
     use protocol::zcl::{Clusters, cmd, dt};
 
@@ -471,6 +500,52 @@ mod tests {
         // global, client to server, disable default response; Write; onTime (0x4001) uint16 10
         assert_eq!(frames[0][0], 0x10);
         assert_eq!(frames[0][2..], [cmd::WRITE, 0x01, 0x40, dt::UINT16, 10, 0]);
+    }
+
+    /// herdsman's `commandResponse(cluster, command, payload, {}, tsn)` and
+    /// `defaultResponse(command, status, cluster, tsn)`: server to client, no default response
+    /// asked for, the device's transaction number, not waited for.
+    #[tokio::test]
+    async fn responses_answer_with_the_devices_transaction() {
+        const IEEE: Ieee = Ieee(0x0015_8d00_0123_4567);
+        let record = json!({
+            "id": 2, "type": "EndDevice", "ieeeAddr": IEEE, "nwkAddr": 0x1234, "epList": [1],
+            "endpoints": {"1": {"epId": 1, "inClusterList": [0, 0x0501], "outClusterList": []}},
+            "interviewCompleted": true, "meta": {}
+        });
+        let sleepy = Sleepy::default();
+        let (c, _host) = test_core_on("responses", &[record], Some(sleepy.link()));
+        sleepy.wake(true);
+        let response = |answer| ZclAction::Response {
+            endpoint: None,
+            cluster: "ssIasAce".into(),
+            answer,
+        };
+        let options = ZclOptions::default();
+        // getPanelStatusRsp: exit delay, 30 s left, audible notification 1
+        let panel = Answer::Command {
+            command: 0x05,
+            payload: vec![4, 30, 1, 0],
+            tsn: Some(42),
+        };
+        c.execute_zcl(IEEE, &response(panel), &options)
+            .await
+            .unwrap();
+        let arm = Answer::Default {
+            command: 0x00,
+            status: 0,
+            tsn: 7,
+        };
+        c.execute_zcl(IEEE, &response(arm), &options).await.unwrap();
+        assert_eq!(
+            sleepy.take_delivered_to(),
+            [
+                // cluster specific, server to client, disable default response
+                (1, vec![0x19, 42, 0x05, 4, 30, 1, 0]),
+                // global defaultRsp to command 0 with SUCCESS
+                (1, vec![0x18, 7, cmd::DEFAULT_RSP, 0x00, 0]),
+            ]
+        );
     }
 
     /// herdsman's `manuSpecificLumi` (lib/lumi.ts): `manufacturerCode` on the cluster only.

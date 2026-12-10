@@ -51,10 +51,17 @@ pub(in crate::script) fn tuya_module() -> Module {
     FuncRegistration::new("electricity_measurement_poll").set_into_module(
         &mut m,
         |args: Map| -> RhaiResult<Extend> {
-            Ok(vendors::tuya::electricity_measurement_poll(
+            let mut ext = vendors::tuya::electricity_measurement_poll(
                 &poll_when(args.get("electrical_measurement"), true)?,
                 &poll_when(args.get("metering"), false)?,
-            ))
+            );
+            // `optionDescription`: the description of `measurement_poll_interval`
+            if let Some(d) = args.get("option_description") {
+                for option in &mut ext.options {
+                    option.description = Some(d.to_string());
+                }
+            }
+            Ok(ext)
         },
     );
     FuncRegistration::new("on_off").set_into_module(&mut m, |args: Map| on_off(&args));

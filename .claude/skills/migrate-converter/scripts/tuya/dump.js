@@ -32,6 +32,8 @@ function wrapAll(obj, prefix) {
       }
       return r;
     };
+    // the function's own source, for a definition using it as it is (`onEvent: readInitialBatteryState`)
+    Object.defineProperty(obj[k], "__source", { value: String(f), enumerable: false });
   }
 }
 wrapAll(tuya.modernExtend, "tuya.");
@@ -166,7 +168,7 @@ for (const [file, d] of defs) {
     to_zigbee: (d.toZigbee ?? []).map(conv),
     extend: (d.extend ?? []).map((e) => (e.__call ? (mutated(e) ? { name: `MUTATED ${e.__call.name}`, args: ser(e.__call.args), diff: changes(e) } : { name: e.__call.name, args: ser(e.__call.args), ...(e.__call.inner ? { inner: { name: e.__call.inner.name, args: ser(e.__call.inner.args) } } : {}) }) : { name: "UNKNOWN" })),
     configure: d.configure ? (Array.isArray(d.configure) ? d.configure.map(String) : d.configure.toString()) : null,
-    on_event: d.onEvent ? String(d.onEvent) : null,
+    on_event: d.onEvent ? (d.onEvent.__source ?? String(d.onEvent)) : null,
     options: d.options ? d.options.map((o) => JSON.parse(JSON.stringify(o))) : null,
   });
 }

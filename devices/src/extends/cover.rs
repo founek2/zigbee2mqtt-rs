@@ -95,21 +95,24 @@ fn position(v: f64, invert: bool) -> Json {
 
 /// `tz.cover_state`: open / close / stop (also on / off).
 pub fn tz_cover_state() -> ToZigbee {
+    ToZigbee::new(["state"]).on_set(|key, value, _| cover_state_set(key, value))
+}
+
+/// `tz.cover_state.convertSet`
+pub fn cover_state_set(key: &str, value: &Json) -> Result<SetResult> {
     use closures_window_covering::{DownClose, Stop, UpOpen};
-    ToZigbee::new(["state"]).on_set(|key, value, _| {
-        // `getFromLookup(value, {open: "upOpen", close: "downClose", stop: "stop", on:
-        // "upOpen", off: "downClose"})`
-        let s = assert_string(value, Some(key))?.to_lowercase();
-        let command = match s.as_str() {
-            "open" | "on" => cluster_command(UpOpen),
-            "close" | "off" => cluster_command(DownClose),
-            "stop" => cluster_command(Stop),
-            _ => return Err(lookup_error(&s, &["open", "close", "stop", "on", "off"])),
-        };
-        Ok(SetResult {
-            actions: vec![command],
-            state: Payload::new(),
-        })
+    // `getFromLookup(value, {open: "upOpen", close: "downClose", stop: "stop", on: "upOpen",
+    // off: "downClose"})`
+    let s = assert_string(value, Some(key))?.to_lowercase();
+    let command = match s.as_str() {
+        "open" | "on" => cluster_command(UpOpen),
+        "close" | "off" => cluster_command(DownClose),
+        "stop" => cluster_command(Stop),
+        _ => return Err(lookup_error(&s, &["open", "close", "stop", "on", "off"])),
+    };
+    Ok(SetResult {
+        actions: vec![command],
+        state: Payload::new(),
     })
 }
 
@@ -231,7 +234,7 @@ pub fn window_covering(args: &WindowCoveringArgs) -> Extend {
         let reporting = ReportingConfig {
             min: 1,
             max: 65000,
-            change: 1.0,
+            change: Some(1.0),
         };
         for (on, attribute) in [
             (lift, "currentPositionLiftPercentage"),

@@ -291,6 +291,14 @@ impl<'a> SetMeta<'a> {
         Ok(())
     }
 
+    /// herdsman `utils.assertEndpoint(entity)`: a group isn't an endpoint.
+    pub fn assert_endpoint(&self) -> Result<()> {
+        if matches!(self.target, ConvertTarget::Group(_)) {
+            anyhow::bail!("Not an endpoint");
+        }
+        Ok(())
+    }
+
     /// herdsman `getMetaValue(entity, meta.mapped, key, "allEqual", false)`: the definition's
     /// flag, for a group only when every member's definition has it.
     pub fn definition_flag(&self, get: fn(DefinitionFlags) -> bool) -> bool {
@@ -765,6 +773,16 @@ pub enum DeviceEvent {
     Announce,
     /// `deviceInterview`: any interview status (started, successful, failed)
     Interview,
+    /// `deviceInterview` with `status: "successful"` (`deviceInterview:successful`)
+    InterviewSuccessful,
+}
+
+impl DeviceEvent {
+    /// Whether a hook on `self` runs when `event` happens: a successful interview is also a
+    /// `deviceInterview`.
+    pub fn fires_on(self, event: DeviceEvent) -> bool {
+        self == event || (self == Self::Interview && event == Self::InterviewSuccessful)
+    }
 }
 
 impl std::str::FromStr for DeviceEvent {
@@ -776,6 +794,7 @@ impl std::str::FromStr for DeviceEvent {
             "deviceJoined" => Self::Joined,
             "deviceAnnounce" => Self::Announce,
             "deviceInterview" => Self::Interview,
+            "deviceInterview:successful" => Self::InterviewSuccessful,
             _ => anyhow::bail!("unknown device event '{s}'"),
         })
     }
@@ -844,6 +863,18 @@ impl Poll {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// herdsman's `deviceInterview` comes with a status; a hook on `deviceInterview:successful`
+    /// is a handler checking `event.data.status === "successful"`.
+    #[test]
+    fn a_successful_interview_is_also_an_interview() {
+        let successful: DeviceEvent = "deviceInterview:successful".parse().unwrap();
+        assert_eq!(successful, DeviceEvent::InterviewSuccessful);
+        assert!(DeviceEvent::Interview.fires_on(DeviceEvent::InterviewSuccessful));
+        assert!(DeviceEvent::Interview.fires_on(DeviceEvent::Interview));
+        assert!(!successful.fires_on(DeviceEvent::Interview));
+        assert!(!DeviceEvent::Announce.fires_on(DeviceEvent::InterviewSuccessful));
+    }
 
     /// zigbee2mqtt logs a message herdsman cannot parse with its frame buffer
     /// (`data '{"type":"Buffer","data":[..]}'`), a parsed one with its payload.

@@ -14,17 +14,6 @@ pub mod cmd {
     pub const QUERY_NEXT_IMAGE_RESPONSE: u8 = 0x02;
     pub const IMAGE_BLOCK_RESPONSE: u8 = 0x05;
     pub const UPGRADE_END_RESPONSE: u8 = 0x07;
-
-    /// Requests that have a response command (no default response is sent for them).
-    pub fn has_response(command: u8) -> bool {
-        matches!(
-            command,
-            QUERY_NEXT_IMAGE_REQUEST
-                | IMAGE_BLOCK_REQUEST
-                | IMAGE_PAGE_REQUEST
-                | UPGRADE_END_REQUEST
-        )
-    }
 }
 
 pub mod status {

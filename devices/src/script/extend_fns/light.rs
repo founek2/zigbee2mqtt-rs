@@ -87,7 +87,7 @@ pub(crate) fn light_args(
                 ReportingConfig {
                     min: 5,
                     max: 65000,
-                    change: 1.0,
+                    change: Some(1.0),
                 },
             )?),
             None => None,

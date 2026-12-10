@@ -129,6 +129,38 @@ fn no_default_response_to_a_broadcast() {
     ));
 }
 
+/// zigbee-herdsman sends no default response to a command that has a response in its table
+/// (`command.response === undefined` in `Device.onZclData`): a keypad's IAS ACE `arm` (answered
+/// with `armRsp`), `getPanelStatus`, an OTA `queryDeviceSpecificFileRequest`; `emergency` has
+/// none and gets one, and so does a response command (server to client) of the same ID.
+#[test]
+fn no_default_response_to_a_command_with_a_response() {
+    use protocol::zcl::Header;
+    const IAS_ACE: u16 = 0x0501;
+    let command = |command: u8| Header {
+        cluster_specific: true,
+        manufacturer_code: None,
+        server_to_client: false,
+        disable_default_response: false,
+        seq: 7,
+        command,
+    };
+    let wants = |h: &Header, cluster: u16| super::wants_default_response(h, cluster, false, false);
+    // arm, getPanelStatus
+    assert!(!wants(&command(0x00), IAS_ACE));
+    assert!(!wants(&command(0x07), IAS_ACE));
+    // emergency
+    assert!(wants(&command(0x02), IAS_ACE));
+    // queryNextImageRequest, queryDeviceSpecificFileRequest
+    assert!(!wants(&command(0x01), protocol::ota::CLUSTER));
+    assert!(!wants(&command(0x08), protocol::ota::CLUSTER));
+    let response = Header {
+        server_to_client: true,
+        ..command(0x00)
+    };
+    assert!(wants(&response, IAS_ACE));
+}
+
 /// herdsman `implicitCheckin`: a write that a sleeping device (genPollCtrl, so its requests wait
 /// a day) couldn't take waits for it, and goes out when the device sends something: not a
 /// genPollCtrl frame (its check-in has its own answer, see `poll_control`), but any other.

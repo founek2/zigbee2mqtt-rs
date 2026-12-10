@@ -136,8 +136,17 @@ pub fn find_command(cluster_name: &str, cluster_id: u16, key: &Json) -> Result<&
     })
 }
 
-/// The cluster ID and the command `command` (a name or an ID) of `cluster` (a name or a numeric
-/// ID).
+/// Whether herdsman's table gives the client to server command `command` of the cluster
+/// `cluster_id` a response command (herdsman `command.response`): zigbee-herdsman sends no
+/// default response to such a command (`Device.onZclData`).
+pub fn has_response(cluster_id: u16, command: u8) -> bool {
+    COMMANDS
+        .iter()
+        .find(|(_, id, _)| *id == cluster_id)
+        .and_then(|(_, _, commands)| commands.iter().find(|c| c.id == command))
+        .is_some_and(|c| c.response.is_some())
+}
+
 /// The cluster ID and the command `command` (a name or an ID) of `cluster` (a name or a numeric
 /// ID).
 pub fn lookup(cluster: &str, command: Json) -> Result<(u16, &'static Command)> {

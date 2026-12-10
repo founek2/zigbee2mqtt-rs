@@ -34,7 +34,8 @@ device(#{
     from_zigbee: [ ... ],                               // fromZigbee
     to_zigbee: [ ... ],                                 // toZigbee
     configure: [ ... ],                                 // configure: a list of zcl:: actions, run in order
-    poll: #{ interval: 1800, option: "x_poll_interval", actions: [ ... ] },   // m.poll / onEvent polling
+    poll: #{ interval: 1800, option: "x_poll_interval", actions: [ ... ] },   // m.poll / onEvent polling (also in extend(#{..}))
+    on_event: [#{ events: ["deviceAnnounce"], actions: [ ... ] }],  // onEvent that only sends requests (see 3.)
     endpoints: [["l1", 1], ["l2", 2]],                  // endpoint: (device) => ({l1: 1, l2: 2})
     multi_endpoint: true, multi_endpoint_skip: ["power"], // meta.multiEndpoint / multiEndpointSkip
 });
@@ -90,6 +91,7 @@ device has) is `shelly::device_endpoints(...)`. With endpoint names:
 | `e.cover_position()`, `e.cover_position_tilt()`, `e.cover_tilt()`, `e.cover().withPosition().withTilt()`, `e.cover_mode()` | same names under `e::` (`e::cover().with_position().with_tilt()`) |
 | `e.climate().withSetpoint(p, min, max, step, access).withLocalTemperature(access, description).withLocalTemperatureCalibration(min, max, step, access).withSystemMode(modes, access, description).withRunningState(modes, access).withRunningMode(..).withFanMode(..).withSwingMode(..).withPreset(modes, description).withPiHeatingDemand(access).withPiCoolingDemand(access).withControlSequenceOfOperation(modes, access).withSetpointChangeSource().withAcLouverPosition(..)` | `e::climate()` with the same builders in snake case (`with_setpoint`, `with_local_temperature`, ...; trailing arguments optional as in herdsman). `withWeeklySchedule` isn't available |
 | `e.away_mode()`, `e.window_detection()` | `e::away_mode()`, `e::window_detection()` |
+| `e.fan().withState(property, access).withModes(modes, access).withSpeed(min, max, access)` | `e::fan().with_state().with_modes([..]).with_speed(1, 5)` (trailing arguments optional; `withModes` and `withSpeed` exclude each other with herdsman's error) |
 | `e.action(["single", ...])` | `e::action(["single", ...])` (the static `action` exposes are merged into one, appended last, like herdsman; one in `device_exposes` stays in place) |
 | `.withUnit/.withDescription/.withLabel/.withCategory/.withAccess/.withProperty/.withEndpoint/.withValueMin/.withValueMax/.withValueStep` | `.with_unit(...)` etc. (snake_case) |
 | `ea.STATE, SET, GET, STATE_SET, STATE_GET, ALL` | `access::STATE` ... |
@@ -186,8 +188,14 @@ numeric exposes are added automatically, and `linkquality` is appended. Don't ad
 | `m.forcePowerSource({powerSource: "Battery"})` | `force_power_source("Battery")` |
 | `m.quirkCheckinInterval("1_HOUR")` | `quirk_checkin_interval("1_HOUR")` (or seconds) |
 | `m.quirkAddEndpointCluster({endpointID, inputClusters, outputClusters})` | `quirk_add_endpoint_cluster(#{ endpoint_id: 1, input_clusters: [..], output_clusters: [..] })` |
+| `m.poll({key, defaultIntervalSeconds, poll, option, optionKey})` | without `option`: `poll: #{ interval: 5, actions: [..] }` (fixed interval); with one: `extend(#{ options: [<option expose>], poll: #{ interval: 60, option: "<optionKey or key_poll_interval>", actions: [..] } })`. The `poll` function's requests are the actions (`try { } catch { }` → `zcl::optional(..)`). A poll stops at its first failed action (the next tick runs again) and never runs for a disabled device |
+| `m.reconfigureReportingsOnDeviceAnnounce()` (or the same loop written in a definition's `onEvent`) | `reconfigure_reportings_on_device_announce()`: on every announce the recorded reportings are configured again, stopping at the first failure |
+| `m.iasArmCommandDefaultResponse()` / `m.iasGetPanelStatusResponse()` | `ias_arm_command_default_response()` / `ias_get_panel_status_response()` (the panel status `tz::arm_mode()` stored) |
 | `m.pollControl({longPollInterval, checkinInterval, endpointId})` | `poll_control(#{ long_poll_interval: 1200, checkin_interval: 13200, endpoint_id: 1 })` (at configure and on every announce, failures ignored) |
 | `m.lightingBallast()` | `lighting_ballast()` |
+| `m.text({name, cluster, attribute, validate, ...})` | `text(#{ name, cluster, attribute, description, access, validate: |value, meta| { assert_string(value); if value.len() > 14 { throw "Length of text is greater than 14"; } } })`: herdsman calls `validate(value)` before the write and a set without one fails ("validate is not a function"). `assert_string(value)` without a property says "Value is not a string" |
+| `reporting: {min, max, change: null}` | `reporting: #{ min, max, change: () }`: a null reportable change, recorded as herdsman does |
+| A local wrapper changing the exposes of an `m.*` result (`climateExpose.withSystemMode(..)`, `extend.exposes.push(..)`) | `without_exposes(ext)` then `extend(#{ exposes: [..] })` with the changed list, in herdsman's order (`devices/elko/base/local.rhai`) |
 | `m.forceDeviceType({type: "Router"})` | `device_type: "Router"` (definition key) |
 
 `access` in extends takes a string (`"STATE"`, `"STATE_GET"`, `"ALL"`, ...) or `access::*`.
@@ -256,7 +264,8 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
   `tuya::fz_power_outage_memory()`, `tuya::fz_switch_type()`, `tuya::tz_power_on_behavior_1()`,
   `tuya::tz_switch_type()`; `tuya.clusters.addTuyaCommonPrivateCluster()` →
   `tuya::common_private_cluster()`. `electricityMeasurementPoll({metering: (device) => ...})` takes a
-  bool or a device condition: `tuya::electricity_measurement_poll(#{ metering: #{ app_version: [100], sw_build_id: [".."] } })`.
+  bool or a device condition: `tuya::electricity_measurement_poll(#{ metering: #{ app_version: [100], sw_build_id: [".."] } })`;
+  its `optionDescription` is `option_description: ".."`.
   `tuya::base()` adds the `manuSpecificTuya2` / `manuSpecificTuya3` clusters like herdsman.
   `tuyaBase({queryOnDeviceAnnounce, queryIntervalSeconds})` → `tuya::base(#{ query_on_device_announce: true
   (or a device condition), query_interval_seconds: N })`: a `dataQuery` when the device announces itself / periodically.
@@ -371,6 +380,8 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
 * **IKEA** (`lib/ikea.ts`): `ikea::battery()` (`ikeaBattery()`: percentage halved except firmware that reports 100 %), `ikea::configure_gen_poll_ctrl()` / `configure_gen_poll_ctrl(endpoint)` (`ikeaConfigureGenPollCtrl`: check-in interval 172800 on firmware 24+). Not ported: `ikeaConfigureRemote` (binds to group 901), `tradfriOccupancy`, `ikeaDotsClick`
 * **Legrand / BTicino** (`lib/legrand.ts`): clusters `legrand::devices_cluster()`, `devices2_cluster()`, `devices3_cluster()`, `closures_window_covering_cluster()`, `ha_electrical_measurement_cluster()` (`legrandExtend.*`); `legrand::fz_cluster_fc01()`, `fz_binary_input_on_off()`, `fz_binary_input_moving()`, `fz_scenes()`, `fz_master_switch_center()`, `fz_power_alarm()`, `fz_pilot_wire_mode()` (`fzLegrand.*`), `legrand::stop_poll_on_checkin()` (a responder, allowed in `from_zigbee`); `legrand::tz_led_mode()`, `tz_identify()`, `tz_legrand_device_mode()`, `tz_auto_mode()`, `tz_pilot_wire_mode()`, `tz_power_alarm()` (`tzLegrand.*`); `legrand::read_initial_battery_state()` (the `readInitialBatteryState` onEvent, an extend); `legrand::MANUFACTURER_CODE`. Not ported: covers, Green Power, `light_state_device_mode_aware`
 * **Develco / frient**: `develco::gen_basic_cluster()`, `ias_zone_cluster()`, `air_quality_cluster()`, `se_metering_cluster()` (`addCustomCluster*` / `addCustomDevelco*Cluster`), `develco::read_gen_basic_primary_versions()` (versions into the device's software build ID / hardware version), `develco::fault_status()`, `develco::battery_low_aa()`, `develco::fz_metering()` (`develco.fz.metering`: `fz.metering` that drops messages with `currentSummDelivered === 0`; `electricity_meter(#{ fz_metering: develco::fz_metering() })`), `develco::MANUFACTURER_CODE`. `develco.temperature` / `deviceTemperature` / `currentSummation` / `pulseConfiguration` are `temperature` / `device_temperature` / `numeric` with Develco's defaults (emit.py `DEVELCO_PRESETS`)
+* **Somfy**: `somfy::glydea_window_covering()` (`glydeaWindowCovering`: `m.windowCovering({controls:
+  ["lift"]})` whose converters drop the Glydea motor's spurious position 0 after a stop)
 * **Sunricher**: `sunricher::external_switch_type()`, `sunricher::minimum_pwm()` (`sunricher.extend.*`), `sunricher::MANUFACTURER_CODE`
 * **Shelly**: `shelly::custom_clusters()` (RPC 0xFC01 + Wi-Fi setup 0xFC02), `shelly::wifi_setup()`
   (`wifi_status` / `ip_address` / `dhcp_enabled` / `wifi_config`), `shelly::rpc(method, params)` →
@@ -463,7 +474,12 @@ recall/store/move_to_level/step/move/stop()` and the color commands `fz::command
 `command_move_to_saturation`, `command_move_to_hue`, `command_stop_move_step`. `tz::on_off()`, `tz::power_on_behavior()`,
 Covers: `fz::cover_position_tilt(#{ cover_inverted, state_from_tilt })` (`meta.coverInverted` /
 `coverStateFromTilt`), `tz::cover_state()`, `tz::cover_position_tilt(#{ cover_inverted, disable_report })`,
-`tz::cover_mode()`. Thermostats (hvacThermostat): `fz::thermostat(#{ dont_map_pi_heating_demand })`
+`tz::cover_mode()`; covers driven by level or on/off: `fz::cover_position_via_brightness()`,
+`fz::cover_state_via_onoff()`, `tz::cover_via_brightness()`, and the remote commands
+`fz::command_cover_open()` / `close` / `stop`. Fans: `fz::fan_speed()` / `tz::fan_speed()` (genLevelCtrl
+`speed`). IAS ACE keypads: `fz::command_arm()`, `fz::command_arm_with_transaction()`,
+`fz::command_emergency()`, `fz::command_panic()`, `tz::arm_mode()` (answers with the transaction of
+the keypad's `arm`, else `panelStatusChanged`; stores the panel status per endpoint). Thermostats (hvacThermostat): `fz::thermostat(#{ dont_map_pi_heating_demand })`
 (`meta.thermostat.dontMapPIHeatingDemand`), `tz::thermostat_local_temperature()`,
 `tz::thermostat_local_temperature_calibration()`, `tz::thermostat_occupied_heating_setpoint()` (and
 `unoccupied_heating` / `occupied_cooling` / `unoccupied_cooling`), `tz::thermostat_system_mode()`,
@@ -668,7 +684,11 @@ Clusters added with `custom_cluster` can be named.
 ## 7. Not supported from scripts (needs native Rust)
 
 * `onEvent` handlers beyond what native extends provide (Tuya time sync, polling, SONOFF). A
-  `deviceAnnounce` handler that only sends requests is `on_device_announce: [actions]`.
+  handler that only sends requests is `on_device_announce: [actions]` (`deviceAnnounce`) or
+  `on_event: [#{ events: ["start", "deviceJoined", "deviceAnnounce", "deviceInterview"], actions }]`
+  (definition or local extend key; `"deviceInterview:successful"` for `event.data.status ===
+  "successful"`; `await utils.sleep(ms)` → `zcl::wait(ms)`). A failing action is logged and the
+  next one runs.
   Converters that answer the device or schedule work are `responders: [#{ cluster, types,
   respond: |msg, meta| [actions] }]` (definition or local extend key); they run after the
   `fromZigbee` converters and return actions, not state.

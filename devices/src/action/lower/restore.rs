@@ -4,8 +4,10 @@ use super::device_step;
 use crate::{Action, Restore, ZclAction};
 
 /// [`Action::Restore`]: for each endpoint of the device, its recorded bindings (unless only
-/// reporting) and configured reportings requested again, each on its own: a failure is
-/// logged at debug and the rest go on. Device only.
+/// reporting) and configured reportings requested again. Restoring both, each request is on its
+/// own (a failure is logged at debug and the rest go on, as Lumi's `try` around each); restoring
+/// reporting, the first failure ends it (IKEA's and Legrand's loops, and
+/// `m.reconfigureReportingsOnDeviceAnnounce`, have no `try`). Device only.
 pub(super) fn restore(action: &Action, what: Restore) -> Action {
     device_step(action, move |cx| {
         let clusters = cx.clusters;
@@ -24,14 +26,18 @@ pub(super) fn restore(action: &Action, what: Restore) -> Action {
                 })
             }));
             steps.extend(record.configured_reportings.iter().map(|c| {
-                optional(ZclAction::ConfigureReporting {
+                let request = ZclAction::ConfigureReporting {
                     endpoint,
                     cluster: clusters.cluster_name(c.cluster),
                     attribute: clusters.attribute_name(c.cluster, c.attribute, None),
                     min: c.min,
                     max: c.max,
                     change: c.change.clone(),
-                })
+                };
+                match what {
+                    Restore::BindingsAndReporting => optional(request),
+                    Restore::Reporting => Action::Zcl(request),
+                }
             }));
         }
         steps

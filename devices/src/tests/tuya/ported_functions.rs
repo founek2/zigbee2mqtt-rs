@@ -213,3 +213,39 @@ fn device_lookup() {
     }
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// `_TZE284_z5jz7wpo`: the speed step 0..4 is published as `(v + 1) * 51` and set to the nearest
+/// step (`Math.round(v / 51) - 1`, kept within 0..4); the countdown is seconds, published as hours
+/// (`+toFixed(2)`) and set as `Math.min(43200, Math.round(hours * 3600))`.
+#[test]
+fn ceiling_fan_speed_steps_and_countdown() {
+    let reg = registry();
+    let dev = tuya_device("TS0601", "_TZE284_z5jz7wpo");
+    let def = reg.find_device(&dev).expect("definition");
+    assert_eq!(
+        convert(&reg, &def, &dev, report_tsn(1, json!([enum_dp(3, 2)]))),
+        json!({"speed": 153})
+    );
+    assert_eq!(
+        convert(&reg, &def, &dev, report_tsn(2, json!([value_dp(2, 5400)]))),
+        json!({"countdown_hours": 1.5})
+    );
+    assert_eq!(
+        convert(&reg, &def, &dev, report_tsn(3, json!([value_dp(2, 3700)]))),
+        json!({"countdown_hours": 1.03})
+    );
+    let sent = |message: Json| frames(&set(&reg, &def, &dev, json!({}), message).actions);
+    // 140 / 51 = 2.75 -> step 2; 300 -> 5, at most 4; 10 -> -1, at least 0
+    assert_eq!(sent(json!({"speed": 140})), [vec![3, 4, 0, 1, 2]]);
+    assert_eq!(sent(json!({"speed": 300})), [vec![3, 4, 0, 1, 4]]);
+    assert_eq!(sent(json!({"speed": 10})), [vec![3, 4, 0, 1, 0]]);
+    // 0.25 h = 900 s; 13 h is capped at 43200 s (0xa8c0)
+    assert_eq!(
+        sent(json!({"countdown_hours": 0.25})),
+        [vec![2, 2, 0, 4, 0, 0, 3, 132]]
+    );
+    assert_eq!(
+        sent(json!({"countdown_hours": 13})),
+        [vec![2, 2, 0, 4, 0, 0, 0xa8, 0xc0]]
+    );
+}

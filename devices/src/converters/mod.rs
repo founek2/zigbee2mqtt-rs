@@ -4,12 +4,14 @@ mod ballast;
 mod fz;
 mod generic;
 mod ias;
+mod ias_ace;
 mod legacy;
 mod legacy_tz;
 mod occupancy;
 mod scenes;
 pub mod thermostat;
 mod tz;
+mod via_level;
 
 pub use ballast::{fz_lighting_ballast_configuration, tz_ballast_config};
 pub use fz::{
@@ -26,6 +28,9 @@ pub use ias::{
     ias_ace_occupancy_with_timeout, ias_occupancy_alarm_1_with_timeout,
     ias_vibration_alarm_1_with_timeout,
 };
+pub use ias_ace::{
+    fz_command_arm, ias_arm_command_default_response, ias_get_panel_status_response, tz_arm_mode,
+};
 pub use legacy::{
     fz_co2, fz_command_move_to_color_temp, fz_command_state, fz_curtain_position_analog_output,
     fz_hw_version, fz_ias_smoke_alarm_1, fz_identify, fz_occupancy_timeout,
@@ -38,6 +43,10 @@ pub(crate) use tz::determine_endpoint;
 pub use tz::{
     on_off_command, on_off_set, tz_currentsummdelivered, tz_electrical_measurement_power,
     tz_metering_power, tz_on_off, tz_power_on_behavior, tz_read, tz_read_determined,
+};
+pub use via_level::{
+    fz_cover_position_via_brightness, fz_cover_state_via_onoff, fz_fan_speed,
+    tz_cover_via_brightness, tz_fan_speed,
 };
 
 use serde_json::Value as Json;

@@ -18,6 +18,7 @@
 //!   `battery_low_aa()` Develco / frient extends.
 //! * `legrand::*` Legrand / BTicino clusters (`devices_cluster()`, ..), converters
 //!   (`fz_cluster_fc01()`, `tz_led_mode()`, ..) and `read_initial_battery_state()` (`onEvent`).
+//! * `somfy::glydea_window_covering()` the Somfy Glydea curtain motor's cover.
 //! * `sunricher::external_switch_type()` / `minimum_pwm()` Sunricher genBasic settings.
 //! * `tuya::base()` / `tuya::electricity_measurement_poll()` Tuya extends.
 //! * `zcl::save_attributes(cluster, #{..})` caches attribute values (e.g. fixed divisors).
@@ -59,7 +60,7 @@ use extend_fns::{battery_args, register_extends};
 use modules::{
     access_module, buffer_module, develco_module, expose_module, fz_module, ikea_module,
     legrand_module, lumi_module, register_expose_builders, register_utils, shelly_module,
-    sonoff_module, sunricher_module, tuya_module, tz_module, zcl_module,
+    somfy_module, sonoff_module, sunricher_module, tuya_module, tz_module, zcl_module,
 };
 use protocol::types::Ieee;
 
@@ -163,6 +164,7 @@ pub fn engine_with_imports(store: Arc<DeviceStore>) -> (Engine, Collector, Impor
     engine.register_static_module("sonoff", sonoff_module().into());
     engine.register_static_module("shelly", shelly_module().into());
     engine.register_static_module("sunricher", sunricher_module().into());
+    engine.register_static_module("somfy", somfy_module().into());
     engine.register_static_module("develco", develco_module().into());
     engine.register_static_module("ikea", ikea_module().into());
     engine.register_static_module("legrand", legrand_module().into());

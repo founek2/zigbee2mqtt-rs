@@ -37,7 +37,7 @@ pub(crate) fn setup_attributes(
             attribute: (*attribute).into(),
             min: cfg.min,
             max: cfg.max,
-            change: crate::number_json(cfg.change),
+            change: cfg.change_json(),
         })
     }));
     if read_after {
@@ -130,7 +130,7 @@ mod tests {
     const CFG: ReportingConfig = ReportingConfig {
         min: 10,
         max: 3600,
-        change: 1.0,
+        change: Some(1.0),
     };
 
     /// herdsman `setupConfigureForReporting`: every endpoint with the input cluster (not only

@@ -32,7 +32,7 @@ impl Default for BatteryArgs {
         let cfg = ReportingConfig {
             min: 3600,
             max: 65000,
-            change: 10.0,
+            change: Some(10.0),
         };
         Self {
             percentage: true,

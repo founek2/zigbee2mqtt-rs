@@ -92,7 +92,7 @@ impl Zigbee {
             match action {
                 Action::ReadThen(read_then) => self.read_then(target, read_then).await,
                 Action::Try { actions, fallback } => {
-                    Ok(self.execute_try(target, actions, fallback).await)
+                    self.execute_try(target, actions, fallback).await
                 }
                 Action::Retry {
                     attempts,

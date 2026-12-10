@@ -95,6 +95,11 @@ pub(in crate::script) fn register_utils(engine: &mut Engine) {
                 .map_err(|e| e.to_string().into())
         },
     );
+    engine.register_fn("assert_string", |value: Dynamic| -> RhaiResult<()> {
+        utils::assert_string(&to_json(&value), None)
+            .map(|_| ())
+            .map_err(|e| e.to_string().into())
+    });
     engine.register_fn(
         "assert_number",
         |value: Dynamic, property: &str| -> RhaiResult<()> {

@@ -25,7 +25,7 @@ pub(super) fn attribute_args(m: &Map, default_access: i64) -> RhaiResult<extends
             ReportingConfig {
                 min: 0,
                 max: 65000,
-                change: 0.0,
+                change: Some(0.0),
             },
         )?),
         _ => None,
@@ -110,7 +110,10 @@ pub(crate) fn attribute_extend(kind: &str, m: &Map) -> RhaiResult<Extend> {
             }
             Ok(ext)
         }
-        "text" => Ok(extends::text(attribute_args(m, access::ALL)?)),
+        "text" => Ok(extends::text(
+            attribute_args(m, access::ALL)?,
+            script_closure(m, "validate")?,
+        )),
         _ => Ok(extends::enum_lookup(
             attribute_args(m, access::ALL)?,
             lookup_table(m.get("lookup"))?,
@@ -175,13 +178,23 @@ pub(super) fn with_value_range(mut ext: Extend, m: &Map) -> Extend {
 pub(super) fn scale_fn(m: &Map, extend: &str) -> RhaiResult<Option<extends::Scale>> {
     match m.get("scale") {
         None => Ok(None),
-        Some(s) if s.is_fnptr() => {
-            let f = crate::script::load::closure(s.clone().cast::<rhai::FnPtr>())?;
-            Ok(Some(extends::Scale::Script(f)))
-        }
+        Some(s) if s.is_fnptr() => Ok(script_closure(m, "scale")?.map(extends::Scale::Script)),
         Some(s) if s.is_string() && s.to_string() == "raw" => Ok(Some(extends::Scale::From(|v| v))),
         Some(s) => Err(format!("{extend}: unknown scale '{s}'").into()),
     }
+}
+
+/// An optional closure argument (`validate: |value, meta| ..`).
+fn script_closure(m: &Map, key: &str) -> RhaiResult<Option<crate::ScriptClosure>> {
+    m.get(key)
+        .map(|f| {
+            let ptr = f
+                .clone()
+                .try_cast::<rhai::FnPtr>()
+                .ok_or_else(|| format!("'{key}' must be a function"))?;
+            Ok(crate::script::load::closure(ptr)?)
+        })
+        .transpose()
 }
 
 /// A native `from_zigbee` replacing an extend's converter (herdsman `fzConvert`).

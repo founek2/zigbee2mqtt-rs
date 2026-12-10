@@ -9,6 +9,7 @@ pub mod lumi;
 pub mod muller_licht;
 pub mod philips;
 pub mod shelly;
+pub mod somfy;
 pub mod sonoff;
 pub mod sunricher;
 pub mod tuya;

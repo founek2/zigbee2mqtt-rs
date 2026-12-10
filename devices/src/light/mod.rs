@@ -262,7 +262,7 @@ fn setup_attributes(cluster: &str, attributes: &[(&str, u16)]) -> Action {
             let cfg = ReportingConfig {
                 min: *min,
                 max: 65000,
-                change: 1.0,
+                change: Some(1.0),
             };
             (*a, cfg)
         })
@@ -305,7 +305,7 @@ fn light_configure(args: &LightArgs) -> Vec<Action> {
         let level = args.level_reporting.unwrap_or(ReportingConfig {
             min: 5,
             max: 65000,
-            change: 1.0,
+            change: Some(1.0),
         });
         configure.push(setup_reporting_of(
             "genLevelCtrl",

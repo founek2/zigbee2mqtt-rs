@@ -268,7 +268,10 @@ FZ = {**{f"fz.{k}": f"fz::{k}()" for k in (
       "fz.metering": "fz::metering()", "fz.ignore_basic_report": None, "fz.ignore_temperature_report": None,
       **{f"fz.{k}": f"fz::{k}()" for k in (
           "co2", "soil_moisture", "occupancy_timeout", "hw_version", "command_on_state", "command_off_state",
-          "curtain_position_analog_output", "on_off_force_multiendpoint", "ewelink_action")},
+          "curtain_position_analog_output", "on_off_force_multiendpoint", "ewelink_action",
+          "cover_position_via_brightness", "fan_speed", "command_arm", "command_arm_with_transaction",
+          "command_emergency", "command_panic", "cover_state_via_onoff", "command_cover_open", "command_cover_close",
+          "command_cover_stop")},
 
       "tuya.fz.power_outage_memory": "tuya::fz_power_outage_memory()",
       "tuya.fz.cover_options": "tuya::fz_cover_options()", "tuya.fz.cover_options_2": "tuya::fz_cover_options_2()",
@@ -310,7 +313,8 @@ FZ = {**{f"fz.{k}": f"fz::{k}()" for k in (
       "lumi.fromZigbee.lumi_curtain_options": "lumi::fz_curtain_options()",
       # a responder (an extend of converters only, allowed in from_zigbee)
       "legrand.fzLegrand.stop_poll_on_checkin": "legrand::stop_poll_on_checkin()"}
-TZ = {**{f"tz.{k}": f"tz::{k}()" for k in ("identify", "squawk", "TYZB01_on_off", "thermostat_ac_louver_position")},
+TZ = {**{f"tz.{k}": f"tz::{k}()" for k in ("identify", "squawk", "TYZB01_on_off", "thermostat_ac_louver_position",
+                                               "cover_via_brightness", "fan_speed", "arm_mode")},
       # herdsman's generic tz.factory_reset (prepareDefinition) comes first and takes `reset`
       "tz.factory_reset": None,
       "tz.on_off": "tz::on_off()", "tz.battery_percentage_remaining": "tz::battery_percentage_remaining()", "tuya.tz.power_on_behavior_1": "tuya::tz_power_on_behavior_1()",
@@ -598,7 +602,8 @@ def reporting_value(v):
     if isinstance(v, dict):
         v = {k: x for k, x in v.items() if k != "attribute"}
     if isinstance(v, dict) and set(v) <= {"min", "max", "change"}:
-        return "#{ " + ", ".join(f"{k}: {json.dumps(x)}" for k, x in v.items()) + " }"
+        # `change: null` is kept: herdsman sends and records it as null
+        return "#{ " + ", ".join(f"{k}: {'()' if x is None else json.dumps(x)}" for k, x in v.items()) + " }"
     raise Unsupported(f"reporting {v}")
 
 
@@ -643,6 +648,14 @@ ATTRIBUTE_ARGS = {"name": ("name", q), "cluster": ("cluster", lambda v: q(str(v)
                   "label": ("label", q), "zigbeeCommandOptions": ("manufacturer_code", manufacturer_value),
                   "reporting": ("reporting", reporting_value), "endpointName": ("endpoint_name", q),
                   "endpointNames": ("endpoint_names", PLAIN), "homeassistant": ("homeassistant", lambda v: rhai_map(v))}
+def validate_value(v):
+    """`validate: (value) => {..}` of `m.text`: its hand translation in inline.py."""
+    rhai = inline.validate(v.get("fn", "")) if isinstance(v, dict) else None
+    if rhai is None:
+        raise Unsupported("m.text validate")
+    return rhai
+
+
 def manufacturer_zone_attributes(v):
     keys = {"name": "name", "bit": "bit", "valueOn": "value_on", "valueOff": "value_off",
             "description": "description", "entityCategory": "entity_category"}
@@ -667,7 +680,7 @@ EXTEND_ARGS = {
                               "precision": ("precision", PLAIN)}),
     "m.binary": ("binary", {**ATTRIBUTE_ARGS, "valueOn": ("value_on", PLAIN), "valueOff": ("value_off", PLAIN)}),
     "m.enumLookup": ("enum_lookup", {**ATTRIBUTE_ARGS, "lookup": ("lookup", lookup_value)}),
-    "m.text": ("text", ATTRIBUTE_ARGS),
+    "m.text": ("text", {**ATTRIBUTE_ARGS, "validate": ("validate", validate_value)}),
     "m.thermostatUi": ("thermostat_ui", {"endpointNames": ("endpoint_names", PLAIN)}),
     "m.battery": ("battery", {"voltage": ("voltage", PLAIN), "percentage": ("percentage", PLAIN),
                               "lowStatus": ("low_status", PLAIN), "percentageReporting": ("percentage_reporting", PLAIN),
@@ -1199,6 +1212,20 @@ def known_extend(e):
             and set(e.get("diff", {})) == {"configure_changed", "onEvent_changed", "ota"}:
         # philips.m.onOff: m.onOff({ota: true, ...args}) with addManuSpecificPhilips2Cluster
         return [m_on_off(e.get("args") or []), PHILIPS2_CLUSTER]
+    if e["name"] == "MUTATED m.windowCovering" and CURRENT.get("file") == "somfy.js" \
+            and e.get("args") == [{"controls": ["lift"]}] \
+            and "getGlydeaState" in json.dumps(e.get("diff", {})):
+        # glydeaWindowCovering: its converters drop the motor's spurious position 0 (native)
+        return ["somfy::glydea_window_covering()"]
+    if e["name"] == "MUTATED m.thermostat" and CURRENT.get("file") == "elko.js" \
+            and set(e.get("diff", {})) == {"fromZigbee_added", "toZigbee_added", "exposes_changed"} \
+            and "elkoPowerStatus" in json.dumps(e["diff"]):
+        # elkoExtend.elkoThermostat: ELKO's climate features, power and converters (base module)
+        return [m_thermostat(e["args"]).replace("thermostat(", "local::elko_thermostat(", 1)]
+    if e["name"] == "MUTATED m.onOff" and CURRENT.get("file") == "gledopto.js" \
+            and set(e.get("diff", {})) == {"onEvent_changed"}:
+        # gledoptoOnOff: its onEvent is a 5 s poll of genOnOff onOff
+        return ["local::" + m_on_off(e.get("args") or []).replace("on_off(", "on_off_with_poll(", 1)]
     if "args" not in e or e["name"].startswith("MUTATED"):
         raise Unsupported(f"extend {e['name']}")
     n, args = e["name"], e["args"]
@@ -1269,8 +1296,17 @@ def known_extend(e):
         return [tuya_on_off(args)]
     if n == "m.thermostat":
         return [m_thermostat(args)]
+    if n == "m.reconfigureReportingsOnDeviceAnnounce" and not args:
+        return ["reconfigure_reportings_on_device_announce()"]
     if n == "m.skipDefaultResponse" and not args:
         return ["skip_default_response()"]
+    if n == "m.iasArmCommandDefaultResponse" and not args:
+        return ["ias_arm_command_default_response()"]
+    if n == "m.iasGetPanelStatusResponse":
+        if not args:
+            return ["ias_get_panel_status_response()"]
+        if len(args) == 1 and set(args[0]) <= {"audiblenotif"}:
+            return [f"ias_get_panel_status_response(#{{ audiblenotif: {json.dumps(args[0]['audiblenotif'])} }})"]
     if n == "tuya.tuyaLedIndicator" and not args:
         return ["tuya::led_indicator()"]
     # an empty converter: herdsman only skips its "no converter" log
@@ -1296,17 +1332,7 @@ def known_extend(e):
         # a daily poll writing genTime `time`
         return ["__POLL__#{ interval: 86400, actions: [zcl::write_local_time(%d)] }" % args[0]["endpointId"]]
     if n == "m.poll":
-        a = args[0]
-        if set(a) - {"key", "defaultIntervalSeconds", "poll"} or not isinstance(a.get("poll"), dict):
-            raise Unsupported(f"m.poll {sorted(a)}")
-        m = re.match(r"async \(device\) => \{(.*)\}\s*$", a["poll"]["fn"], re.S)
-        if not m:
-            raise Unsupported("m.poll function")
-        c = Configure()
-        c.stmts(m.group(1), {})
-        if c.device_type:
-            raise Unsupported("m.poll body")
-        return ["__POLL__#{ interval: %d, actions: [%s] }" % (a["defaultIntervalSeconds"], ", ".join(c.lines))]
+        return [m_poll(args[0])]
     if n in ("tuya.tuyaLight", "m.light"):
         return [light_args(args[0] if args else {}, n == "tuya.tuyaLight")]
     if n == "m.deviceEndpoints":
@@ -1337,7 +1363,9 @@ def known_extend(e):
             if k in a:
                 v = a[k]
                 parts.append(f"{key}: {device_condition(v['fn']) if isinstance(v, dict) else json.dumps(v)}")
-        if set(a) - {"electricalMeasurement", "metering"}:
+        if "optionDescription" in a:
+            parts.append(f"option_description: {q(a['optionDescription'])}")
+        if set(a) - {"electricalMeasurement", "metering", "optionDescription"}:
             raise Unsupported("electricityMeasurementPoll args")
         return ["tuya::electricity_measurement_poll(#{ " + ", ".join(parts) + " })" if parts else "tuya::electricity_measurement_poll()"]
     if n == "tuya.tuyaMagicPacket":
@@ -1454,8 +1482,12 @@ def zcl_options(options, kind):
                 o.append("disable_recovery: true")
         elif k == "profileId" and isinstance(v, int) and kind != "report":
             o.append(f"profile: {v:#06x}")
-        elif k == "disableResponse" and isinstance(v, bool) and kind == "write":
+        elif k == "disableResponse" and isinstance(v, bool) and kind in ("write", "command"):
             o.append(f"disable_response: {str(v).lower()}")
+        elif k == "disableDefaultResponse" and isinstance(v, bool) and kind == "command":
+            # a cluster specific command asks for a default response unless told otherwise
+            if v:
+                o.append("disable_default_response: true")
         elif k == "disableDefaultResponse" and v is True:
             continue
         else:
@@ -1516,20 +1548,51 @@ def nested(head, lists):
     return head + ", ".join(parts) + ")"
 
 
+def m_poll(a):
+    """m.poll({key, defaultIntervalSeconds, poll, option, optionKey}): the poll function's steps
+    as actions; with an option, an extend with the option and the poll (interval from the option
+    `optionKey`, default `<key>_poll_interval`), else a poll of the definition."""
+    if set(a) - {"key", "defaultIntervalSeconds", "poll", "option", "optionKey"} \
+            or not isinstance(a.get("poll"), dict):
+        raise Unsupported(f"m.poll {sorted(a)}")
+    src = a["poll"]["fn"].strip()
+    m = re.match(r"(?:async )?\(device(?:, options)?\) => (\{.*\}|await .*|[^{].*)$", src, re.S)
+    if not m:
+        raise Unsupported("m.poll function")
+    body = m.group(1)
+    body = body[1:-1] if body.startswith("{") else body + ";"
+    # `if (!ep) return;` / `if (ep == null) { return; }`: a missing endpoint fails the request
+    body = re.sub(r"if \(!?\w+(?: == null)?\)\s*(?:\{\s*return;\s*\}|return;)", "", body)
+    c = Configure()
+    c.stmts(body, {})
+    if c.device_type or not c.lines:
+        raise Unsupported("m.poll body")
+    if "option" not in a:
+        return "__POLL__#{ interval: %d, actions: [%s] }" % (a["defaultIntervalSeconds"], ", ".join(c.lines))
+    option_key = a.get("optionKey", f"{a['key']}_poll_interval")
+    actions = "".join(f"\n                {x}," for x in c.lines)
+    return (f"extend(#{{\n            options: [{expose(a['option']['expose'])}],\n"
+            f"            poll: #{{ interval: {a['defaultIntervalSeconds']}, option: {q(option_key)}, actions: [{actions}\n"
+            f"            ] }},\n        }})")
+
+
 class Configure:
     def __init__(self):
         self.lines, self.device_type = [], None
 
     def ep(self, expr, env):
         expr = expr.strip()
-        if expr == "device.endpoints[0]":
+        # the first endpoint, or the one with an input cluster: what a request without an
+        # endpoint goes to
+        if expr == "device.endpoints[0]" or re.fullmatch(
+                r'device\.endpoints\.find\(\(e\) => e\.supportsInputCluster\("\w+"\)\)', expr):
             return None
         m = re.fullmatch(r"device\.getEndpoint\((\w+)\)", expr)
         if m:
             v = m.group(1)
             return int(env.get(v, v))
         if expr in env:
-            return int(env[expr])
+            return None if env[expr] is None else int(env[expr])
         raise Unsupported(f"endpoint {expr}")
 
     def stmts(self, body, env, optional=False):
@@ -1665,6 +1728,14 @@ class Configure:
         if m:
             env[m.group(1)] = env.get(m.group(2), m.group(2))
             return
+        m = re.fullmatch(r"const (\w+) = (device\.endpoints\b.*)", s)
+        if m:
+            env[m.group(1)] = self.ep(m.group(2), env)
+            return
+        # a request not awaited whose failure is only logged: `ep.read(..).catch((error) => ..)`
+        m = re.fullmatch(r"(\w+)\s*(\.(?:read|write|command)\(.*\))\s*\.catch\(\(\w*\) => .*\)", s)
+        if m:
+            return self.statement(f"await {m.group(1)}{m.group(2)}", env, True)
         m = re.fullmatch(r"const (\w+) = (\[.*\])", s)
         if m:
             # a list used by a later statement: `const binds = ["genBasic", ..]`, `const payload = [{..}]`
@@ -1725,7 +1796,7 @@ class Configure:
         m = re.fullmatch(r"await (.+?)\.read\(\"(\w+)\", \[([^\]]*)\]\)", s)
         if m:
             ep = self.ep(m.group(1), env)
-            attrs = ", ".join(a.strip() for a in m.group(3).split(","))
+            attrs = ", ".join(a.strip() for a in m.group(3).split(",") if a.strip())
             return self.add(f"zcl::read({q(m.group(2))}, [{attrs}]{opt(ep)})", optional)
         # devices/lumi.ts: `{ manufacturerCode: manufacturerCode }` (lumi.manufacturerCode)
         m = re.fullmatch(r"await (.+?)\.read\(\"(\w+)\", \[([^\]]*)\], \{ manufacturerCode: manufacturerCode \}\)", s)
@@ -1748,6 +1819,14 @@ class Configure:
             attrs = ", ".join(a.strip() for a in m.group(3).split(",") if a.strip())
             o = zcl_options(self.options(m.group(4), env), "read") + ([f"endpoint: {ep}"] if ep is not None else [])
             return self.add(f"zcl::read({q(m.group(2))}, [{attrs}]{f', #{{ {chr(44).join(o)} }}' if o else ''})", optional)
+        m = re.fullmatch(r"await (.+?)\.command\(\"(\w+)\", \"(\w+)\", (\{.*?\})(?:, (\w+|\{[^{}]*\}))?\)", s)
+        if m:
+            if m.group(2) not in CLUSTERS:
+                raise Unsupported(f"configure: cluster {m.group(2)} not in herdsman's table")
+            ep = self.ep(m.group(1), env)
+            o = zcl_options(self.options(m.group(5), env), "command") + ([f"endpoint: {ep}"] if ep is not None else [])
+            opts = f", #{{ {', '.join(o)} }}" if o else ""
+            return self.add(f"zcl::command({q(m.group(2))}, {q(m.group(3))}, {rhai_map(js_obj(m.group(4)))}{opts})", optional)
         m = re.fullmatch(r'device\.powerSource = "([^"]+)"', s)
         if m:
             return self.lines.append(f"zcl::set_power_source({q(m.group(1))})")
@@ -1823,6 +1902,15 @@ ON_EVENTS = {
     'async (event) => { if (event.type === "deviceAnnounce") { const endpoint = event.data.device.getEndpoint(1); '
     'await endpoint.read("genPowerCfg", ["batteryVoltage"], exports.legrandOptions); } }':
         "legrand::read_initial_battery_state()",
+    # legrand.ts 412015 / 412175: m.reconfigureReportingsOnDeviceAnnounce written out
+    "async (event) => { /** * The DIN power consumption module loses the configure reporting * after device restart/powerloss. * * We reconfigure the reporting at deviceAnnounce. */ if (event.type === \"deviceAnnounce\") { for (const endpoint of event.data.device.endpoints) { for (const c of endpoint.configuredReportings) { await endpoint.configureReporting(c.cluster.name, [ { // @ts-expect-error dynamic, expected correct since already applied attribute: c.attribute.name, minimumReportInterval: c.minimumReportInterval, maximumReportInterval: c.maximumReportInterval, reportableChange: c.reportableChange, }, ]); } } } }":
+        "reconfigure_reportings_on_device_announce()",
+    # lidl.ts PSBZS A1: after a successful interview, reset frost guard and frost alarm (a
+    # failure is ignored)
+    "async (event) => { if (event.type === \"deviceInterview\" && event.data.status === \"successful\") { // dirty hack: reset frost guard & frost alarm to get the initial state // wait 10 seconds to ensure configure is done await utils.sleep(10000); const endpoint = event.data.device.getEndpoint(1); try { await tuya.sendDataPointBool(endpoint, 109, false); await tuya.sendDataPointBool(endpoint, 108, false); } catch { // ignore, just prevent any crashes } } }":
+        "extend(#{ on_event: [#{ events: [\"deviceInterview:successful\"], actions: [zcl::wait(10000), "
+        "zcl::for_endpoints([1], [zcl::attempt([tuya::send_dp(109, tuya::DP_BOOL, false), "
+        "tuya::send_dp(108, tuya::DP_BOOL, false)])])] }] })",
 }
 
 CURRENT = {}  # the definition being emitted

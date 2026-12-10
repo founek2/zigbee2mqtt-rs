@@ -109,6 +109,23 @@ pub(in crate::script) fn fz_module() -> Module {
         .set_into_module(&mut m, converters::fz_curtain_position_analog_output);
     FuncRegistration::new("on_off_force_multiendpoint")
         .set_into_module(&mut m, converters::fz_on_off_force_multiendpoint);
+    FuncRegistration::new("fan_speed").set_into_module(&mut m, converters::fz_fan_speed);
+    FuncRegistration::new("cover_position_via_brightness")
+        .set_into_module(&mut m, converters::fz_cover_position_via_brightness);
+    FuncRegistration::new("cover_state_via_onoff")
+        .set_into_module(&mut m, converters::fz_cover_state_via_onoff);
+    for command in ["open", "close", "stop"] {
+        FuncRegistration::new(format!("command_cover_{command}"))
+            .set_into_module(&mut m, move || crate::extends::fz_command_cover(command));
+    }
+    for command in ["emergency", "panic"] {
+        FuncRegistration::new(format!("command_{command}"))
+            .set_into_module(&mut m, move || crate::extends::fz_command_ias_ace(command));
+    }
+    FuncRegistration::new("command_arm")
+        .set_into_module(&mut m, || converters::fz_command_arm(false));
+    FuncRegistration::new("command_arm_with_transaction")
+        .set_into_module(&mut m, || converters::fz_command_arm(true));
     FuncRegistration::new("command_status_change_notification_action").set_into_module(
         &mut m,
         converters::fz_command_status_change_notification_action,
@@ -189,8 +206,12 @@ pub(in crate::script) fn tz_module() -> Module {
     FuncRegistration::new("TYZB01_on_off").set_into_module(&mut m, converters::tz_tyzb01_on_off);
     FuncRegistration::new("thermostat_ac_louver_position")
         .set_into_module(&mut m, converters::tz_thermostat_ac_louver_position);
+    FuncRegistration::new("fan_speed").set_into_module(&mut m, converters::tz_fan_speed);
+    FuncRegistration::new("cover_via_brightness")
+        .set_into_module(&mut m, converters::tz_cover_via_brightness);
     FuncRegistration::new("level_config").set_into_module(&mut m, light::tz_level_config);
     FuncRegistration::new("ballast_config").set_into_module(&mut m, converters::tz_ballast_config);
+    FuncRegistration::new("arm_mode").set_into_module(&mut m, converters::tz_arm_mode);
     FuncRegistration::new("electrical_measurement_power")
         .set_into_module(&mut m, converters::tz_electrical_measurement_power);
     FuncRegistration::new("metering_power").set_into_module(&mut m, converters::tz_metering_power);

@@ -301,12 +301,37 @@ fn parse_extend(m: &Map, script: &Compiled) -> Result<Extend> {
         dynamic_exposes,
         endpoints,
         on_event: event_hooks(m)?,
+        poll: polls(m)?,
         ..Default::default()
     })
 }
 
+/// `poll: #{ interval, option, actions }` (or a list of them): herdsman `m.poll`.
+fn polls(m: &Map) -> Result<Vec<Poll>> {
+    let Some(p) = m.get("poll") else {
+        return Ok(vec![]);
+    };
+    let items = if p.is_array() {
+        p.clone().into_array().unwrap_or_default()
+    } else {
+        vec![p.clone()]
+    };
+    items
+        .into_iter()
+        .filter_map(Dynamic::try_cast::<Map>)
+        .map(|p| -> Result<Poll> {
+            Ok(Poll {
+                interval_secs: p.get("interval").and_then(|v| v.as_int().ok()).unwrap_or(0),
+                option: p.get("option").map(ToString::to_string),
+                actions: cast_all(get_array(&p, "actions"), "Action")?,
+            })
+        })
+        .collect()
+}
+
 /// `on_device_announce: [actions]` (a `deviceAnnounce` handler) and
-/// `on_event: [#{ events: ["start", "deviceJoined", "deviceAnnounce", "deviceInterview"], actions }]`.
+/// `on_event: [#{ events: ["start", "deviceJoined", "deviceAnnounce", "deviceInterview"], actions }]`
+/// (`"deviceInterview:successful"`: only after a successful interview).
 fn event_hooks(m: &Map) -> Result<Vec<crate::EventHook>> {
     let mut hooks = vec![];
     let announce: Vec<Action> = cast_all(get_array(m, "on_device_announce"), "Action")?;
@@ -388,27 +413,7 @@ fn parse_definition(m: Map, script: &Compiled) -> Result<Definition> {
 
     let parts = parse_extend(&m, script)?;
 
-    let poll = match m.get("poll") {
-        None => vec![],
-        Some(p) => {
-            let items = if p.is_array() {
-                p.clone().into_array().unwrap_or_default()
-            } else {
-                vec![p.clone()]
-            };
-            items
-                .into_iter()
-                .filter_map(Dynamic::try_cast::<Map>)
-                .map(|p| -> Result<Poll> {
-                    Ok(Poll {
-                        interval_secs: p.get("interval").and_then(|v| v.as_int().ok()).unwrap_or(0),
-                        option: p.get("option").map(ToString::to_string),
-                        actions: cast_all(get_array(&p, "actions"), "Action")?,
-                    })
-                })
-                .collect::<Result<_>>()?
-        }
-    };
+    let poll = polls(&m)?;
 
     // `supports_enhanced_hue: #{ not: true, input_cluster: [[1, 2821]] }`: a device condition
     let mut flag_conditions = vec![];

@@ -83,6 +83,29 @@ fn fz_remote(
     )
 }
 
+/// `fz.command_cover_open` / `close` / `stop`: the closuresWindowCovering command as the action.
+pub fn fz_command_cover(command: &'static str) -> FromZigbee {
+    let (msg_type, action): (&str, fn(&ZclMessage) -> Option<String>) = match command {
+        "open" => ("upOpen", |_| Some("open".into())),
+        "close" => ("downClose", |_| Some("close".into())),
+        _ => ("stop", |_| Some("stop".into())),
+    };
+    fz_remote(
+        "closuresWindowCovering",
+        command_types([msg_type]).to_vec(),
+        action,
+    )
+}
+
+/// `fz.command_emergency` / `fz.command_panic`: the IAS ACE command as the action.
+pub fn fz_command_ias_ace(command: &'static str) -> FromZigbee {
+    let action: fn(&ZclMessage) -> Option<String> = match command {
+        "emergency" => |_| Some("emergency".into()),
+        _ => |_| Some("panic".into()),
+    };
+    fz_remote("ssIasAce", command_types([command]).to_vec(), action)
+}
+
 /// A `m.commands*` extend: the action expose, the converter and the binding of its cluster
 /// (`bind`, on `endpoint_names`).
 fn remote_extend(

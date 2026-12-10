@@ -310,7 +310,7 @@ impl Zigbee {
         let actions: Vec<Action> = def
             .on_event
             .iter()
-            .filter(|h| h.events.contains(&event))
+            .filter(|h| h.events.iter().any(|e| e.fires_on(event)))
             .flat_map(|h| h.actions.iter().cloned())
             .collect();
         if actions.is_empty() {
@@ -450,9 +450,11 @@ fn wants_default_response(h: &zcl::Header, cluster: u16, broadcast: bool, raw: b
     if broadcast || h.disable_default_response || raw {
         return false;
     }
-    let has_response = (is_ota_request(h, cluster) && ota::cmd::has_response(h.command))
-        || is_ias_enroll_request(h, cluster)
-        || is_check_in(h, cluster);
+    // herdsman `command.response` (OTA requests, IAS ACE `arm` / `getPanelStatus`, ..)
+    let has_response =
+        (h.cluster_specific && !h.server_to_client && zcl::has_response(cluster, h.command))
+            || is_ias_enroll_request(h, cluster)
+            || is_check_in(h, cluster);
     (h.cluster_specific || h.command == cmd::REPORT) && !has_response
 }
 

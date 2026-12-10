@@ -70,15 +70,15 @@ it agreed before writing them.
 | **A1** | Translator gaps | 44 | S | | done |
 | **A2** | Generic legacy `fz.*` / `tz.*` converters | 22 | S | | done |
 | **A3** | Inline value converters (JS → Rhai closures) | 18 | S | | partly: 2 done, 16 moved to C4 |
-| **B1** | Covers driven by level or on/off | 12 | S | | todo |
-| **B2** | Fans | 2 | S–M | | todo |
-| **B3** | IAS ACE keypads and alarm panels | 18 | M | | todo |
+| **B1** | Covers driven by level or on/off | 12 | S | | done |
+| **B2** | Fans | 2 | S–M | | done (7 with the fans of other batches) |
+| **B3** | IAS ACE keypads and alarm panels | 18 | M | | done |
 | **B4** | Door locks (Yale, Kwikset, ...) | 51 | L, design first | | todo |
-| **B5** | Mutated modern extends | 5 | S–M | | todo |
-| **B6** | Polling (`m.poll`) | 7 | M | | todo |
+| **B5** | Mutated modern extends | 5 | S–M | | done |
+| **B6** | Polling (`m.poll`) | 7 | M | | done |
 | **B7** | Exposes computed from options and device | 29 | M, design first | | todo |
 | **B8** | Custom cluster commands | 0 (unblocks 62) | L, design first | | todo |
-| **B9** | `onEvent` handlers | 4 | S | | todo |
+| **B9** | `onEvent` handlers | 4 | S | | partly: 3 done, PSBZS A1 moved to C4 |
 | **C1** | Tuya datapoint extends and converters | 41 | M | A1 | todo |
 | **C2a** | Legacy Tuya thermostats | 14 | L | | todo |
 | **C2b** | Legacy Tuya dimmers and lights | 8 | M | | todo |
@@ -233,6 +233,22 @@ Each definition's function is then translated by hand. Tuya has 12 of them.
 nothing else. The vendor handlers (Ubisys, Legrand, Schneider, Aurora, OSRAM, ...) are ported
 with their vendors in phase D.
 
+**Outcome of B1, B2, B3, B5, B6 and B9** (2026-12-10). 52 definitions ported, all with exposes and
+options identical to zigbee2mqtt's (B2's fans also with identical Home Assistant discovery). Moved
+out: PSBZS A1 to C4 (its `onEvent` is ported, its Tuya value converters are not). Generic pieces
+added on the way, which later batches can use:
+
+* a default response only for commands without a response of their own (herdsman's
+  `sendDefaultResponse` rule, from the cluster table), and `ZclAction::Response` for answers with
+  the device's transaction number;
+* `poll` inside `extend(#{..})`, polls stopping at their first failure and skipping disabled
+  devices, `zcl::command(..)` in polls and configure;
+* a `Try` fallback can fail with the error it caught (`Action::rethrow()`, herdsman's `catch (e)
+  { ..; throw e; }`);
+* reporting configs with `change: null` (a null reportable change, recorded as herdsman does);
+* `m.text`'s `validate`, `without_exposes(ext)` for wrappers that change an extend's exposes,
+  `reconfigure_reportings_on_device_announce()`, and `deviceInterview:successful` hooks.
+
 ## 6. Phase C: Tuya
 
 Tuya is the largest single vendor left: 104 definitions of `tuya.js` aren't ported. Phase C holds
@@ -265,7 +281,8 @@ converters these definitions use, many of them for a single device. Split by kin
 exchange on a custom cluster, with state between the steps. Native responders.
 
 **C4. Local converters of Tuya, Moes and Hobeian** (23, M). Hand ports to Rhai. Nine of them also
-have inline value converters (the A3 technique).
+have inline value converters (the A3 technique). PSBZS A1 (Lidl, from B9) joins them: its watering
+timer and schedule slot value converters.
 
 ## 7. Phase D: vendors
 

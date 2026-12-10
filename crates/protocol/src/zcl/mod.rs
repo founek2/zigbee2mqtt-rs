@@ -19,7 +19,7 @@ pub use clusters::{
     Clusters, CustomAttribute, CustomCluster, HERDSMAN, attribute_name, cluster_name,
     resolve_cluster,
 };
-pub use commands::{command_id, encode_command, lookup as lookup_command};
+pub use commands::{command_id, encode_command, has_response, lookup as lookup_command};
 pub use foundation::encode_foundation;
 pub use frame::{
     Frame, Header, cmd, encode_configure_reporting, encode_read, encode_read_reporting_config,

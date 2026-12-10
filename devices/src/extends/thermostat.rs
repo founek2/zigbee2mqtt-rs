@@ -13,12 +13,12 @@ const CLUSTER: &str = "hvacThermostat";
 const CHANGE_0: ReportingConfig = ReportingConfig {
     min: 0,
     max: 3600,
-    change: 0.0,
+    change: Some(0.0),
 };
 const CHANGE_10: ReportingConfig = ReportingConfig {
     min: 0,
     max: 3600,
-    change: 10.0,
+    change: Some(10.0),
 };
 
 /// The `toZigbee` / `fromZigbee` / `configure` options every part of `m.thermostat` takes.
@@ -105,7 +105,7 @@ pub fn thermostat_ui(endpoint_names: Option<Vec<String>>) -> Extend {
     let reporting = ReportingConfig {
         min: 10,
         max: 3600,
-        change: 0.0,
+        change: Some(0.0),
     };
     let configure = [
         Some(super::configure_for_binding(UI, ClusterSide::Input, names)),

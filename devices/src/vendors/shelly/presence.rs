@@ -68,7 +68,7 @@ pub fn presence_occupancy() -> Extend {
     let reporting = ReportingConfig {
         min: 0,
         max: 3600,
-        change: 0.0,
+        change: Some(0.0),
     };
     let configure = (1..=TARGETS)
         .map(|ep| {

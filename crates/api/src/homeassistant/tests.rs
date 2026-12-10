@@ -99,10 +99,15 @@ impl Setup {
     /// Everything published so far: (topic, payload, retain, external).
     fn drain(&mut self) -> Vec<Arc<Published>> {
         let mut out = vec![];
-        while let Ok(p) = self.published.try_recv() {
-            out.push(p);
+        loop {
+            match self.published.try_recv() {
+                Ok(p) => out.push(p),
+                Err(broadcast::error::TryRecvError::Lagged(n)) => {
+                    panic!("{n} messages lost: raise the bus capacity")
+                }
+                Err(_) => return out,
+            }
         }
-        out
     }
 
     fn external(&mut self) -> Vec<(String, String)> {
@@ -706,7 +711,7 @@ async fn dump_discovery_for_comparison() {
             ),
             _ => continue,
         };
-        let ieee = format!("0x00158d00000000{i:02x}");
+        let ieee = format!("0x00158d{i:010x}");
         records.push(record(&ieee, &model_id, &manufacturer));
         devices.push(ieee);
     }
@@ -714,11 +719,18 @@ async fn dump_discovery_for_comparison() {
         "homeassistant: true\nmqtt:\n  enabled: false\navailability: true\nadvanced:\n  last_seen: ISO_8601\n".into()
     });
     // every message of all devices has to fit
-    let mut s = setup_with_bus("dump", &config, &records, Bus::with_capacity(1 << 16));
+    let mut s = setup_with_bus("dump", &config, &records, Bus::with_capacity(1 << 18));
     s.spawn();
-    wait().await;
-    let published = s.external();
-    assert!(!published.is_empty());
+    // thousands of devices: collect until two seconds pass without a message
+    let mut published = vec![];
+    loop {
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        let more = s.external();
+        if more.is_empty() && !published.is_empty() {
+            break;
+        }
+        published.extend(more);
+    }
     let mut dump = vec![];
     for addr in &devices {
         let Some(dev) = s.app.zigbee().device(ieee(addr)) else {

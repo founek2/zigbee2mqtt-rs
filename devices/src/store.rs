@@ -27,6 +27,30 @@ impl std::fmt::Debug for DeviceStore {
     }
 }
 
+/// What `tz.arm_mode` last set on a keypad's endpoint (herdsman `globalStore` `panelStatus`,
+/// `delayUntil`, `audibleNotif`), the answer to its `getPanelStatus`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PanelStatus {
+    pub status: u8,
+    /// The end of an exit / entry delay (`None`: no delay)
+    pub delay_until: Option<Instant>,
+    pub audible_notif: u8,
+}
+
+impl PanelStatus {
+    /// The seconds left of the delay at `now`: rounded, at most 255 (`iasMaxSecondsRemain`).
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "clamped to 0..=255 before the cast"
+    )]
+    pub fn seconds_remain(&self, now: Instant) -> u8 {
+        let left = self.delay_until.map_or(0.0, |until| {
+            until.saturating_duration_since(now).as_secs_f64()
+        });
+        protocol::js::math_round(left).clamp(0.0, 255.0) as u8
+    }
+}
+
 /// Transaction ids per endpoint with their expiry, see [`DeviceStore::already_processed`].
 type Processed = HashMap<i64, Vec<(i64, Instant)>>;
 
@@ -90,6 +114,20 @@ impl DeviceStore {
             }
             entries.push((id, now + Duration::from_secs(10)));
             false
+        })
+    }
+
+    /// Stores the panel status of a keypad endpoint, see [`PanelStatus`].
+    pub fn set_panel_status(&self, ieee: Ieee, endpoint: u8, status: PanelStatus) {
+        self.with(ieee, "panel_status", |m: &mut HashMap<u8, PanelStatus>| {
+            m.insert(endpoint, status);
+        });
+    }
+
+    /// The panel status `tz.arm_mode` stored for the endpoint, if any.
+    pub fn panel_status(&self, ieee: Ieee, endpoint: u8) -> Option<PanelStatus> {
+        self.with(ieee, "panel_status", |m: &mut HashMap<u8, PanelStatus>| {
+            m.get(&endpoint).copied()
         })
     }
 

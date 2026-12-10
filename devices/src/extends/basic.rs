@@ -46,7 +46,7 @@ pub fn on_off(
                 ReportingConfig {
                     min: 0,
                     max: 65000,
-                    change: 1.0,
+                    change: Some(1.0),
                 },
                 true,
             ),
@@ -196,6 +196,17 @@ pub fn poll_control(
     Extend {
         configure: vec![apply.clone()],
         on_event: vec![crate::EventHook::on_announce(vec![apply])],
+        ..Default::default()
+    }
+}
+
+/// `m.reconfigureReportingsOnDeviceAnnounce()`: on every announce, each configured reporting the
+/// database records is requested again (a device that loses them with its power).
+pub fn reconfigure_reportings_on_device_announce() -> Extend {
+    Extend {
+        on_event: vec![crate::EventHook::on_announce(vec![Action::Restore(
+            crate::Restore::Reporting,
+        )])],
         ..Default::default()
     }
 }

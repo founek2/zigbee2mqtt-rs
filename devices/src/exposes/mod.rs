@@ -191,6 +191,59 @@ impl Expose {
         }
     }
 
+    /// herdsman `Fan`: no features until `with_fan_state` / `with_fan_modes` / `with_fan_speed`.
+    pub fn fan() -> Self {
+        Self {
+            kind: "fan".into(),
+            features: Some(vec![]),
+            ..Default::default()
+        }
+    }
+
+    /// `Fan.withState(name, access)`: the ON / OFF `state` feature, published as `property`
+    /// (`fan_state` for the older fans).
+    #[must_use]
+    pub fn with_fan_state(self, property: &str, access: i64) -> Self {
+        self.with_feature(
+            Self::on_off("state", access)
+                .with_description("On/off state of this fan")
+                .with_property(property),
+        )
+    }
+
+    fn has_feature(&self, name: &str) -> bool {
+        self.features
+            .iter()
+            .flatten()
+            .any(|f| f.name.as_deref() == Some(name))
+    }
+
+    /// `Fan.withModes(modes, access)`: the `mode` feature (`fan_mode`); a fan has either modes or
+    /// a speed (herdsman's assertion).
+    pub fn with_fan_modes(self, modes: Vec<Json>, access: i64) -> Result<Self, String> {
+        if self.has_feature("speed") {
+            return Err("Fan can only be either mode or speed-controlled, not both".into());
+        }
+        Ok(self.with_feature(
+            Self::enumeration("mode", access, modes)
+                .with_property("fan_mode")
+                .with_description("Mode of this fan"),
+        ))
+    }
+
+    /// `Fan.withSpeed(min, max, access)`: the `speed` feature (herdsman's defaults 1..254).
+    pub fn with_fan_speed(self, min: Json, max: Json, access: i64) -> Result<Self, String> {
+        if self.has_feature("mode") {
+            return Err("Fan can only be either mode or speed-controlled, not both".into());
+        }
+        Ok(self.with_feature(
+            Self::numeric("speed", access)
+                .with_value_min(min)
+                .with_value_max(max)
+                .with_description("Speed of this fan"),
+        ))
+    }
+
     /// `Cover.withPosition()` / `withTilt()` (`which`: "position" / "tilt")
     pub fn with_cover_feature(self, which: &str) -> Self {
         let description = if which == "tilt" {

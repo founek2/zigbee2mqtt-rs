@@ -100,6 +100,28 @@ def cover(e):
     return out
 
 
+def fan(e):
+    """e::fan() with herdsman's withState / withModes / withSpeed, in feature order."""
+    out = "e::fan()"
+    for f in e["features"]:
+        n, acc = f["name"], f["access"]
+        a = f", {acc_name(acc)}" if acc != 7 else ""
+        if n == "state" and f["type"] == "binary" and f.get("description") == "On/off state of this fan" \
+                and (f["value_on"], f["value_off"]) == ("ON", "OFF") and "value_toggle" not in f:
+            prop = f["property"]
+            out += ".with_state()" if prop == "state" and not a else f".with_state({q(prop)}{a})"
+        elif n == "mode" and f["type"] == "enum" and f["property"] == "fan_mode":
+            out += f".with_modes([{', '.join(q(v) for v in f['values'])}]{a})"
+        elif n == "speed" and f["type"] == "numeric" and f["property"] == "speed":
+            lo, hi = f.get("value_min"), f.get("value_max")
+            out += ".with_speed()" if (lo, hi) == (1, 254) and not a else f".with_speed({num(lo)}, {num(hi)}{a})"
+        else:
+            raise ValueError(f"fan feature {n}")
+    if "description" in e: out += f".with_description({q(e['description'])})"
+    if e.get("endpoint"): out += f".with_endpoint({q(e['endpoint'])})"
+    return out
+
+
 SETPOINTS = ("occupied_heating_setpoint", "current_heating_setpoint", "occupied_cooling_setpoint",
              "unoccupied_heating_setpoint", "unoccupied_cooling_setpoint")
 CLIMATE_ENUMS = {"system_mode": "with_system_mode", "running_state": "with_running_state",
@@ -152,7 +174,7 @@ def expose(e):
     if t == "cover":
         return cover(e)
     if t == "fan":
-        raise ValueError("fan expose")
+        return fan(e)
     if t == "switch":
         feats = e["features"]
         state = feats[0]

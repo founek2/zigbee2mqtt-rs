@@ -27,7 +27,7 @@ pub(super) fn register_basic(engine: &mut Engine) {
                 ReportingConfig {
                     min: 0,
                     max: 65000,
-                    change: 0.0,
+                    change: Some(0.0),
                 },
             )?),
         };
@@ -142,6 +142,12 @@ pub(super) fn register_basic(engine: &mut Engine) {
         e.to_zigbee.clear();
         e
     });
+    // an extend without its exposes (a local wrapper changing the exposes of an `m.*` result:
+    // `without_exposes(ext)`, then an extend with the changed ones)
+    engine.register_fn("without_exposes", |mut e: Extend| {
+        e.exposes.clear();
+        e
+    });
     // an extend without its configure steps (`{...m.binary(args), configure}` replacing them)
     engine.register_fn("without_configure", |mut e: Extend| {
         e.configure.clear();
@@ -185,7 +191,7 @@ pub(super) fn register_basic(engine: &mut Engine) {
     const ILLUMINANCE_REPORTING: ReportingConfig = ReportingConfig {
         min: 10,
         max: 3600,
-        change: 5.0,
+        change: Some(5.0),
     };
     let illuminance = |reporting, access, endpoint_names, scale| {
         extends::illuminance(extends::IlluminanceArgs {
@@ -215,7 +221,7 @@ pub(super) fn register_basic(engine: &mut Engine) {
     const OCCUPANCY_REPORTING: ReportingConfig = ReportingConfig {
         min: 0,
         max: 3600,
-        change: 0.0,
+        change: Some(0.0),
     };
     engine.register_fn("occupancy", || {
         extends::occupancy(

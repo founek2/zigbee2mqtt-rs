@@ -116,7 +116,7 @@ impl Zigbee {
                     ieee,
                     status: InterviewStatus::Successful,
                 });
-                self.run_on_event(ieee, DeviceEvent::Interview);
+                self.run_on_event(ieee, DeviceEvent::InterviewSuccessful);
                 self.changed(Changed::Devices);
                 if let Some(def) = definition {
                     // zigbee2mqtt configures on `deviceInterview` without waiting for it
@@ -299,15 +299,17 @@ impl Zigbee {
 
     /// herdsman-converters `m.poll()`: (re)starts the device's polls with the interval of its
     /// options now (on `start`, an interview and `deviceOptionsChanged`); a poll already running
-    /// is stopped first.
+    /// is stopped first. A disabled device isn't polled; a poll ends at its first failed step
+    /// (herdsman's `poll` function throws).
     pub fn start_polls(self: &Arc<Self>, ieee: Ieee, def: &Definition) {
         let settings = self.host().device_options(ieee);
         let options = settings.options();
         for (i, poll) in def.poll.iter().enumerate() {
             let key = format!("#poll{i}");
             self.timers.cancel(EntityId::Device(ieee), &key);
-            let Some(secs) = poll.interval(options) else {
-                tracing::debug!("Not polling {ieee}, poll interval is <= 0");
+            let interval = poll.interval(options).filter(|_| !settings.disabled());
+            let Some(secs) = interval else {
+                tracing::debug!("Not polling {ieee}, poll interval is <= 0 or disabled");
                 continue;
             };
             let this = self.clone();
@@ -323,6 +325,7 @@ impl Zigbee {
                     for a in &poll.actions {
                         if let Err(e) = this.execute(ieee, a).await {
                             tracing::debug!("Poll of {ieee} failed: {e}");
+                            break;
                         }
                     }
                 }
@@ -355,7 +358,8 @@ mod tests {
     use devices::PayloadExt;
 
     /// herdsman-converters `poll`: a restart takes the device's current
-    /// `measurement_poll_interval`, `-1` stops it; a second start replaces the running poll.
+    /// `measurement_poll_interval`, `-1` stops it, and so does disabling the device; a second
+    /// start replaces the running poll.
     #[tokio::test]
     async fn poll_follows_the_poll_interval_option() {
         // a Nous DZ plug (TS011F `_TZ3000_2iiimqs9`), polled every 60 s by default
@@ -384,6 +388,10 @@ mod tests {
         host.set_options(ieee, options(json!(10)), false);
         z.start_polls(ieee, &def);
         assert_eq!(polls(), 1);
+        // herdsman: "Not polling .. since poll interval is <= 0 .. or disabled"
+        host.set_options(ieee, options(json!(10)), true);
+        z.start_polls(ieee, &def);
+        assert_eq!(polls(), 0, "a disabled device isn't polled");
     }
 
     /// herdsman `updateGenBasic` sets only what the read returned: a Tuya TS0001 fingerbot has no
