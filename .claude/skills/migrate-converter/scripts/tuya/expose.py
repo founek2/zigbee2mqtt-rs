@@ -36,10 +36,12 @@ def from_preset(e):
     for key, p in PRESETS.items():
         if p.get("name") != e.get("name") or p.get("type") != e.get("type"): continue
         diff = {k for k in set(strip(p)) | set(strip(e)) if strip(p).get(k) != strip(e).get(k)}
-        if not diff <= {"access", "description", "category"}: continue
+        if not diff <= {"access", "description", "category", "label"}: continue
+        if "label" in diff and "label" not in e: continue
         call = "e::" + (key if "(" in key else key + "()")
         if "access" in diff: call += f".with_access({acc_name(e['access'])})"
         if "description" in diff: call += f".with_description({q(e['description'])})"
+        if "label" in diff: call += f".with_label({q(e['label'])})"
         if "category" in diff:
             if "category" not in e: continue
             call += f".with_category({q(e['category'])})"
@@ -64,6 +66,12 @@ def light(e):
             out += f".with_{f}([{by[f]['value_min']}, {by[f]['value_max']}])"
         elif f in ("color_xy", "color_hs"):
             out += f".with_color([{q(f[-2:])}])"
+        elif f == "level_config":
+            names = [x["name"] for x in by[f]["features"]]
+            all_six = ["on_off_transition_time", "on_transition_time", "off_transition_time",
+                       "execute_if_off", "on_level", "current_level_startup"]
+            out += ".with_level_config()" if names == all_six else \
+                f".with_level_config([{', '.join(q(n) for n in names)}])"
         else:
             raise ValueError(f"light feature {f}")
     for f in e["features"]:
@@ -143,17 +151,35 @@ def expose(e):
         return light(e)
     if t == "cover":
         return cover(e)
+    if t == "fan":
+        raise ValueError("fan expose")
     if t == "switch":
-        out = "e::switch_()"
-        state = e["features"][0]
-        if [f["name"] for f in e["features"]] != ["state"] or state.get("description") != "On/off state of the switch":
+        feats = e["features"]
+        state = feats[0]
+        plain = [f["name"] for f in feats] == ["state"] and state.get("description") == "On/off state of the switch"
+        if not plain:
             # the other Switch presets (`window_detection()`, `away_mode()`)
             preset = from_preset(e)
             if preset and not preset.startswith("e::switch_("):
                 return preset
-            raise ValueError(f"switch features {[f.get('description') for f in e['features']]}")
-        if "description" in e: out += f".with_description({q(e['description'])})"
+        def on_off_state(f):
+            return f["name"] == "state" and f["type"] == "binary" and (f["value_on"], f["value_off"]) == ("ON", "OFF")
+        # e.switch(description).withState(property, toggle, description, access)...
+        # withEndpoint() postfixes the features' properties
+        suffix = f"_{e['endpoint']}" if e.get("endpoint") else ""
+        prop = lambda f: f["property"][:len(f["property"]) - len(suffix)] if f["property"].endswith(suffix) else None
+        if (not all(on_off_state(f) and prop(f) for f in feats) or prop(state) != "state"
+                or state.get("value_toggle") != "TOGGLE"):
+            raise ValueError(f"switch features {[f.get('description') for f in feats]}")
+        desc = state.get("description")
+        out = "e::switch_()" if desc == "On/off state of the switch" else f"e::switch_({q(desc)})"
         if state["access"] != 7: out += f".set_access(\"state\", {acc_name(state['access'])})"
+        for f in feats[1:]:
+            toggle = "true" if f.get("value_toggle") == "TOGGLE" else "false"
+            extra = f", {acc_name(f['access'])}" if f["access"] != 7 else ""
+            out += f".with_state({q(prop(f))}, {toggle}, {q(f.get('description', ''))}{extra})"
+        if "description" in e: out += f".with_description({q(e['description'])})"
+        if e.get("label") and e["label"] != "Switch": out += f".with_label({q(e['label'])})"
         if e.get("endpoint"): out += f".with_endpoint({q(e['endpoint'])})"
         return out
     name, acc = e["name"], e["access"]

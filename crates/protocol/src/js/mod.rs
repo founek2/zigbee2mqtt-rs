@@ -251,6 +251,45 @@ pub fn math_round(v: f64) -> f64 {
     if v - floor >= 0.5 { floor + 1.0 } else { floor }
 }
 
+/// `v.toFixed(digits)`: `digits` decimals of the exact binary value, an exact half rounded up in
+/// magnitude (`(1.25).toFixed(1)` is "1.3", `(1.005).toFixed(2)` "1.00"); from 1e21 on
+/// `String(v)`. `digits` above 100 (a `RangeError` in JavaScript) count as 100.
+pub fn to_fixed(v: f64, digits: usize) -> String {
+    if v.is_nan() || v.abs() >= 1e21 {
+        return number_to_string(v);
+    }
+    let digits = digits.min(100);
+    // the exact decimal expansion: a double has at most 1074 fractional digits
+    let exact = format!("{:.1074}", v.abs());
+    let (int, frac) = exact.split_once('.').expect("formatted with a fraction");
+    let mut kept: Vec<u8> = int.bytes().chain(frac.bytes().take(digits)).collect();
+    if frac.as_bytes()[digits] >= b'5' {
+        let mut i = kept.len();
+        loop {
+            if i == 0 {
+                kept.insert(0, b'1');
+                break;
+            }
+            i -= 1;
+            if kept[i] == b'9' {
+                kept[i] = b'0';
+            } else {
+                kept[i] += 1;
+                break;
+            }
+        }
+    }
+    let split = kept.len() - digits;
+    let (int, frac) = kept.split_at(split);
+    let sign = if v < 0.0 { "-" } else { "" };
+    let int = String::from_utf8_lossy(int);
+    if digits == 0 {
+        format!("{sign}{int}")
+    } else {
+        format!("{sign}{int}.{}", String::from_utf8_lossy(frac))
+    }
+}
+
 /// `Math.round(v).toString(16)` (NaN as "NaN")
 #[expect(clippy::cast_possible_truncation, reason = "a rounded coordinate")]
 pub fn round_hex(v: f64) -> String {
@@ -287,6 +326,30 @@ mod tests {
         assert_eq!(parse_int(&json!(7)), 7.0);
         assert!(parse_int(&json!("abc")).is_nan());
         assert!(parse_int(&json!("-")).is_nan());
+    }
+
+    /// Node: `v.toFixed(d)`
+    #[test]
+    fn to_fixed_like_javascript() {
+        for (v, d, expected) in [
+            (1.005, 2, "1.00"),
+            (1.25, 1, "1.3"),
+            (-1.25, 1, "-1.3"),
+            (2.5, 0, "3"),
+            (0.5, 0, "1"),
+            (1.45, 1, "1.4"),
+            (-0.04, 1, "-0.0"),
+            (-0.0, 1, "0.0"),
+            (51.0, 1, "51.0"),
+            (99.95, 1, "100.0"),
+            (9.95, 1, "9.9"),
+            (1e21, 2, "1e+21"),
+            (f64::NAN, 1, "NaN"),
+            (123.456, 0, "123"),
+            (0.000_001, 7, "0.0000010"),
+        ] {
+            assert_eq!(to_fixed(v, d), expected, "({v}).toFixed({d})");
+        }
     }
 
     #[test]

@@ -8,6 +8,7 @@ use super::{Action, ContinuationCx, EndpointSelector};
 mod ias;
 mod reads;
 mod restore;
+mod time;
 
 impl Action {
     /// The core actions a derived action stands for; `None` for an action of the core set.
@@ -69,6 +70,7 @@ impl Action {
                 Some(ias::ensure_enrollment(self, *endpoint))
             }
             Action::Restore(what) => Some(restore::restore(self, *what)),
+            Action::WriteLocalTime { endpoint } => Some(time::write_local_time(self, *endpoint)),
             _ => None,
         }
     }

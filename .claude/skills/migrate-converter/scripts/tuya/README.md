@@ -13,7 +13,8 @@ compare.py: the translator saves typing, it doesn't prove anything.
 | `expose.py` | Rhai for a published expose: an `e::<preset>()` where `expose.rs` maps one, the generic `e::*` builders otherwise. |
 | `presets.js` | herdsman's argument-less presets as JSON, for `expose.py`. |
 | `blockers.py` | Every blocker of each definition not ported yet (`emit.py` stops at the first): translates each converter, extend, datapoint table and configure body on its own. JSON `{model: {file, vendor, kind, blockers}}`. |
-| `classify.py` | Groups `blockers.py`'s output into batches by effort (tables `SMALL` / `MEDIUM` / `HIGH` at the top, by blocker prefix): definitions by hardest blocker, batches one building block unblocks, per-vendor batches. Update the tables when a building block lands. |
+| `classify.py` | Sorts `blockers.py`'s output into the batches of `docs/device-porting-plan.md` (tables `FAMILIES`, `GENERIC`, `VENDOR` at the top): each batch's count, `--models <batch>` its models, `--json` all. Change the tables when the plan changes. |
+| `inline.py` | Hand translations of JavaScript functions to Rhai, keyed by their normalized source: inline datapoint converter sides (`SIDES`), `fzConvert` functions (`FZ_CONVERTS`), numeric `scale` functions (`SCALES`). |
 | `regen.py` | Reruns an improved `emit.py` over the scripts it generated before (see below): replaces the ones nobody edited, lists the changes to hand-edited ones. |
 | `cmp.sh` | compare.py for each model (`COMPARE_DIR` compares a dry run's scripts), with a fingerprint that is no white label and not claimed by a script outside `devices/tuya/`. White labels have their own model, so comparing with their manufacturer reports a model difference. |
 
@@ -51,7 +52,8 @@ edits out of generated scripts, or take those models out of the batch.
 ```bash
 DUMP_FILES=all node $T/dump.js > /tmp/all_defs.json
 TUYA_DEFS=/tmp/all_defs.json python3 $T/blockers.py > /tmp/blockers.json
-python3 $T/classify.py /tmp/blockers.json
+python3 $T/classify.py /tmp/blockers.json                 # the plan's batches, with counts
+python3 $T/classify.py /tmp/blockers.json --models B4     # one batch's models
 ```
 
 ## Extending it
@@ -67,10 +69,16 @@ python3 $T/classify.py /tmp/blockers.json
   arguments; a definition with herdsman's legacy light converters (`tz.light_*`) gets them, and
   `turnsOffAtBrightness1` / `supportsHueAndSaturation`, as those converters' options
   (`{LIGHT_ARGS}` in `TZ`). `supportsEnhancedHue` is the definition key `supports_enhanced_hue`.
-  Function-valued meta is unsupported.
+  Function-valued `disableDefaultResponse` / `supportsEnhancedHue` of the forms
+  `entity_condition()` knows become device conditions; other function-valued meta is unsupported.
+* **A JavaScript function** (a batch reports `value converter function`, `<extend> fzConvert` or
+  `m.illuminance scale`): translate it by hand into `inline.py`, copying the function from the
+  dump. Only pure functions fit: one that calls `publish`, sends datapoints or writes
+  `meta.state` needs script converters instead. Rerun the batch, then test the result against
+  values computed by herdsman's JavaScript.
 
 Device conditions in generated scripts use the singular Rhai keys (`manufacturer_name`,
-`app_version`, `sw_build_id`, `all`, `any`). The loader rejects unknown keys, so a typo fails
+`app_version`, `sw_build_id`, `endpoint`, `input_cluster`, `all`, `any`, `not`). The loader rejects unknown keys, so a typo fails
 validate-converters instead of matching every device.
 
 ## Beyond Tuya
@@ -103,9 +111,10 @@ there and drops failing scripts (one script that doesn't load makes compare.py f
 directory), compares each model (`cmp.sh` with `COMPARE_DIR`), and with `--apply` copies the
 `identical` ones to `devices/<brand>/` (the brand folder as SKILL.md step 3 names it, never
 overwriting a script). Its JSON report lists `skipped` (emit's reasons), `invalid`, `different`
-(compare's diff), `identical`, `copied` and `exists`. Then add the new models to
-`docs/verified.yaml` and regenerate the device table (SKILL.md step 5). White-label-only models
-(`WL-ONLY`) need a white label's fingerprint and are left for a hand port.
+(compare's diff), `identical`, `uncompared`, `copied` and `exists`. Then add the new models to
+`docs/verified.yaml` and regenerate the device table (SKILL.md step 5). `uncompared` models
+(`WL-ONLY` in cmp.sh: only white labels' fingerprints, or fingerprints by endpoints that
+compare.py can't stand for) are never copied: check them by hand and copy them yourself.
 
 ### Rerunning over ported scripts: `regen.py`
 

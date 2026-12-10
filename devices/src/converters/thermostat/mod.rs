@@ -25,6 +25,7 @@ pub use attributes::{
 };
 pub(crate) use schedule::DAYS_OF_WEEK;
 pub use schedule::{fz_weekly_schedule, tz_weekly_schedule};
+pub(crate) use user_interface::{KEYPAD_LOCKOUT, TEMPERATURE_DISPLAY};
 pub use user_interface::{
     fz_fan, fz_hvac_user_interface, tz_fan_mode, tz_keypad_lockout, tz_temperature_display_mode,
 };
@@ -362,9 +363,8 @@ pub fn tz_local_temperature_calibration() -> ToZigbee {
 }
 
 /// `Number(x.toFixed(n))`
-fn to_fixed(v: f64, n: i32) -> f64 {
-    let f = 10f64.powi(n);
-    (v * f).round() / f
+fn to_fixed(v: f64, n: usize) -> f64 {
+    js::to_fixed(v, n).parse().unwrap_or(f64::NAN)
 }
 
 /// `utils.normalizeCelsiusVersionOfFahrenheit`: the Celsius value of the nearest half degree

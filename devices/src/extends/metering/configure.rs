@@ -1,7 +1,7 @@
 //! `genericMeter`'s `configureLookup` and its configure: read (or save) each divisor /
 //! multiplier, bind, then report every property with its change scaled by them.
 
-use super::{MeasurementType, MeterArgs, MeterCluster};
+use super::{MeasurementType, MeterArgs, MeterCluster, MeterType};
 use crate::converters::read;
 use crate::extends::commands::bind_action;
 use crate::{Action, EndpointSelector, Payload, ZclAction, number_json};
@@ -111,7 +111,7 @@ const ELECTRICAL: &[Reported] = &[
     ),
 ];
 
-/// seMetering in herdsman's order (electricity changes).
+/// seMetering in herdsman's order (electricity changes; gas power is 0.01, see `change`).
 const SE_METERING: &[Reported] = &[
     entry("power", "power", "instantaneousDemand", METERING, 0.005),
     entry("energy", "energy", "currentSummDelivered", METERING, 0.1),
@@ -121,6 +121,42 @@ const SE_METERING: &[Reported] = &[
         "currentSummReceived",
         METERING,
         0.1,
+    ),
+    entry(
+        "energy_tier_1",
+        "tariffs",
+        "currentTier1SummDelivered",
+        METERING,
+        0.1,
+    ),
+    entry(
+        "energy_tier_2",
+        "tariffs",
+        "currentTier2SummDelivered",
+        METERING,
+        0.1,
+    ),
+    entry(
+        "produced_energy_tier_1",
+        "tariffs",
+        "currentTier1SummReceived",
+        METERING,
+        0.1,
+    ),
+    entry(
+        "produced_energy_tier_2",
+        "tariffs",
+        "currentTier2SummReceived",
+        METERING,
+        0.1,
+    ),
+    entry("status", "status", "status", None, 1.0),
+    entry(
+        "extended_status",
+        "extended_status",
+        "extendedStatus",
+        None,
+        1.0,
     ),
 ];
 
@@ -149,6 +185,9 @@ impl MeterArgs {
             "produced_energy" => self.produced_energy,
             "power_factor" => self.power_factor,
             "apparent_power" => self.apparent_power,
+            "tariffs" => self.tariffs,
+            "status" => self.status,
+            "extended_status" => self.extended_status,
             arg => self.on(arg),
         };
         // power is reported from one cluster only (cluster both)
@@ -156,6 +195,15 @@ impl MeterArgs {
             && self.cluster == MeterCluster::Both
             && (cluster == "seMetering") != self.metering_power();
         enabled && kept_by_type && (!phase || self.three_phase) && !power_elsewhere
+    }
+
+    /// herdsman's `changeLookup[type]`: gas power reports every 0.01.
+    fn change(&self, r: &Reported) -> f64 {
+        if self.kind == MeterType::Gas && r.attribute == "instantaneousDemand" {
+            0.01
+        } else {
+            r.change
+        }
     }
 
     fn reported(&self) -> Vec<(&'static str, Vec<&'static Reported>)> {
@@ -213,7 +261,7 @@ pub(super) fn configure(args: &MeterArgs) -> Vec<Action> {
                 attribute: r.attribute.into(),
                 min: forced.min.unwrap_or(10),
                 max: forced.max.unwrap_or(65000),
-                change: number_json(forced.change.unwrap_or(r.change)),
+                change: number_json(forced.change.unwrap_or(args.change(r))),
             };
             actions.push(match (forced.change, r.scale) {
                 (None, Some((divisor, multiplier))) => Action::ScaledReporting {

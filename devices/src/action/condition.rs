@@ -1,16 +1,24 @@
 //! [`DeviceCondition`]: herdsman `(device) => ...` predicates.
 
-/// A device predicate of [`super::Action::IfDevice`]: true when any listed manufacturer name,
-/// application version or software build ID is the device's (nest them for "and").
+/// A device predicate of [`super::Action::IfDevice`] and of definition flags: true when any
+/// listed manufacturer name, application version, software build ID, endpoint or input cluster
+/// is the device's (nest them for "and").
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct DeviceCondition {
     pub manufacturer_names: Vec<String>,
     pub app_versions: Vec<u64>,
     pub sw_build_ids: Vec<String>,
+    /// The device has one of these endpoints (herdsman `!!device.getEndpoint(id)`).
+    pub endpoints: Vec<u8>,
+    /// `(endpoint, cluster)`: the endpoint has the input cluster
+    /// (`device.getEndpoint(id).inputClusters.includes(cluster)`).
+    pub input_clusters: Vec<(u8, u16)>,
     /// Every listed field must match (herdsman `a && b`), instead of any of them.
     pub all: bool,
     /// Alternatives: the condition also holds when one of them does (herdsman `||`).
     pub any: Vec<DeviceCondition>,
+    /// The opposite of the rest (herdsman `!(..)`).
+    pub not: bool,
 }
 
 impl DeviceCondition {
@@ -30,6 +38,17 @@ impl DeviceCondition {
                 self.sw_build_ids.is_empty(),
                 listed(&self.sw_build_ids, d.sw_build_id.as_ref()),
             ),
+            (
+                self.endpoints.is_empty(),
+                self.endpoints.iter().any(|id| d.endpoint(*id).is_some()),
+            ),
+            (
+                self.input_clusters.is_empty(),
+                self.input_clusters.iter().any(|(id, cluster)| {
+                    d.endpoint(*id)
+                        .is_some_and(|e| e.in_cluster_list.contains(cluster))
+                }),
+            ),
         ];
         let own = if self.all {
             checks.iter().any(|(empty, _)| !empty)
@@ -37,6 +56,6 @@ impl DeviceCondition {
         } else {
             checks.iter().any(|(_, hit)| *hit)
         };
-        own || self.any.iter().any(|c| c.matches(d))
+        (own || self.any.iter().any(|c| c.matches(d))) != self.not
     }
 }

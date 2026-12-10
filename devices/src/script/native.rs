@@ -4,6 +4,8 @@
 //! * `fz::battery().convert(msg, meta)`: the payload, or `()`.
 //! * `tz::on_off().convert_set(key, value, meta)`: `#{ actions, state }`.
 //! * `tz::on_off().convert_get(key, meta)`: the actions.
+//! * `cluster_attribute_value(msg, cluster, attribute)`: an attribute cached on the message's
+//!   endpoint (herdsman `msg.endpoint.getClusterAttributeValue(cluster, attribute)`), or `()`.
 //!
 //! A native converter needs the real message and `Meta`, which a script only sees as maps. While
 //! a script converter runs, an owned copy of its context is kept here, and a native converter it
@@ -26,20 +28,28 @@ use crate::{
 };
 use model::database::DeviceRecord;
 
-/// Names of the functions calling a native converter.
-const CALLS: [&str; 3] = ["convert", "convert_set", "convert_get"];
+/// Names of the functions that need the converter's context.
+const CALLS: [&str; 4] = [
+    "convert",
+    "convert_set",
+    "convert_get",
+    "cluster_attribute_value",
+];
 
-/// Whether script `text` may call a native converter: `convert`, `convert_set` or `convert_get`
+/// Whether script `text` may call a function that needs the converter's context (`CALLS`)
 /// followed by `(`, as a method (`fz::battery().convert(msg, meta)`) or a function. Map keys
 /// (`convert: |msg, meta| ..`) and fields (`c.convert.call(..)`) don't count. A false positive
 /// only costs a copy of the context.
 pub(super) fn calls_native(text: &str) -> bool {
     let ident = |c: char| c.is_ascii_alphanumeric() || c == '_';
-    text.match_indices("convert").any(|(at, _)| {
-        let before = text[..at].chars().next_back();
-        let rest = text[at + "convert".len()..].trim_start_matches(ident);
-        let name = &text[at..text.len() - rest.len()];
-        !before.is_some_and(ident) && CALLS.contains(&name) && rest.trim_start().starts_with('(')
+    CALLS.iter().any(|call| {
+        text.match_indices(call).any(|(at, _)| {
+            let before = text[..at].chars().next_back();
+            let rest = &text[at + call.len()..];
+            !before.is_some_and(ident)
+                && !rest.starts_with(ident)
+                && rest.trim_start().starts_with('(')
+        })
     })
 }
 
@@ -194,7 +204,21 @@ fn convert_get(store: &DeviceStore, tz: &ToZigbee, key: &str) -> RhaiResult<Arra
     Ok(actions.into_iter().map(Dynamic::from).collect())
 }
 
-/// Registers `convert`, `convert_set` and `convert_get`. Volatile: what they return depends on
+/// `cluster_attribute_value(msg, cluster, attribute)`: the attribute cached on the endpoint of
+/// the converter's message.
+fn cluster_attribute_value(cluster: &str, attribute: &str) -> RhaiResult<Dynamic> {
+    let context = current("cluster_attribute_value")?;
+    let Some(msg) = &context.msg else {
+        return Err("cluster_attribute_value: only inside a fromZigbee converter".into());
+    };
+    let value = context
+        .device
+        .endpoint(msg.endpoint)
+        .and_then(|e| e.cached_attribute(cluster, attribute));
+    Ok(value.map_or(Dynamic::UNIT, to_dyn))
+}
+
+/// Registers `convert`, `convert_set`, `convert_get` and `cluster_attribute_value`. Volatile: what they return depends on
 /// the converter's context, not only their arguments. The `meta` argument mirrors herdsman's
 /// call; the native converter gets the caller's own meta.
 pub(super) fn register(engine: &mut Engine, store: &Arc<DeviceStore>) {
@@ -219,6 +243,12 @@ pub(super) fn register(engine: &mut Engine, store: &Arc<DeviceStore>) {
         .register_into_engine(engine, move |tz: &mut ToZigbee, key: &str, _meta: Map| {
             convert_get(&s, tz, key)
         });
+    // the `msg` argument mirrors herdsman's `msg.endpoint`; the converter's own message is used
+    FuncRegistration::new("cluster_attribute_value")
+        .with_volatility(true)
+        .register_into_engine(engine, |_msg: Map, cluster: &str, attribute: &str| {
+            cluster_attribute_value(cluster, attribute)
+        });
 }
 
 #[cfg(test)]
@@ -232,6 +262,9 @@ mod tests {
             "tz::on_off()\n    .convert_set (key, value, meta)"
         ));
         assert!(calls_native("convert_get(tz::on_off(), key, meta)"));
+        assert!(calls_native(
+            r#"cluster_attribute_value(msg, "seMetering", "divisor")"#
+        ));
         // map keys, fields and other names
         assert!(!calls_native("#{ convert: |msg, meta| () }"));
         assert!(!calls_native("c.convert.call(msg, meta)"));

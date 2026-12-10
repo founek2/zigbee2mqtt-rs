@@ -30,6 +30,7 @@ mod led;
 mod legacy;
 mod light;
 mod local;
+mod lookups;
 mod metering;
 mod switch;
 mod text;
@@ -57,6 +58,7 @@ pub use legacy::{
 };
 pub use light::{MinBrightness, TuyaLightArgs, tuya_light, tz_do_not_disturb};
 pub use local::tz_ts0504b_color;
+pub use lookups::{ConditionalLookup, LookupCase, LookupTable};
 pub use metering::{PollWhen, electricity_measurement_poll, ts011f_electrical_measurement};
 pub use switch::{
     ElectricalMeasurements, Feature, OnOffOptions, fz_indicator_mode, fz_power_on_behavior_1,

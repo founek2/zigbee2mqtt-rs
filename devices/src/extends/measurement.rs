@@ -103,8 +103,8 @@ pub struct IlluminanceArgs {
     pub reporting: Option<ReportingConfig>,
     pub access: i64,
     pub endpoint_names: Option<Vec<String>>,
-    /// `scale: (v) => v`: the attribute is lux already; otherwise herdsman's `luxScale`
-    pub raw_lux: bool,
+    /// `scale` (`(v) => v` when the attribute is lux already); `None` is herdsman's `luxScale`
+    pub scale: Option<Scale>,
 }
 
 /// herdsman `luxScale(value, "from")`: lux from the logarithmic `measuredValue`.
@@ -141,7 +141,7 @@ pub fn illuminance(args: IlluminanceArgs) -> Extend {
         },
         NumericArgs {
             unit: Some("lx".into()),
-            scale: Some(Scale::From(if args.raw_lux { |v| v } else { lux_scale })),
+            scale: Some(args.scale.unwrap_or(Scale::From(lux_scale))),
             ..Default::default()
         },
     );

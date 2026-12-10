@@ -182,9 +182,6 @@ pub struct DefinitionBody {
     pub device_type: Option<DeviceType>,
     /// OTA support (`ota: true` or extra metadata for matching images)
     pub ota: Option<OtaExtraMetas>,
-    /// `meta.disableDefaultResponse`: cluster commands of `/set` are sent with the frame's
-    /// disable default response bit, without waiting for one (herdsman `utils.getOptions`).
-    pub disable_default_response: bool,
     /// Executed on device events (herdsman `onEvent`).
     pub on_event: Vec<crate::EventHook>,
     /// `m.customTimeResponse`
@@ -194,6 +191,8 @@ pub struct DefinitionBody {
     pub skip_default_response: bool,
     /// Definition meta the scene converters read.
     pub flags: crate::DefinitionFlags,
+    /// Flags set only for the devices matching a condition; [`Self::flags_for`] adds them.
+    pub flag_conditions: Vec<(crate::DefinitionFlag, crate::DeviceCondition)>,
 }
 
 /// herdsman `OtaExtraMetas`: extra matching data when a vendor does not follow the spec.
@@ -207,6 +206,18 @@ pub struct OtaExtraMetas {
 }
 
 impl DefinitionBody {
+    /// The definition's flags for `device`: [`Self::flags`] and those of the
+    /// [`Self::flag_conditions`] the device matches.
+    pub fn flags_for(&self, device: &DeviceRecord) -> crate::DefinitionFlags {
+        let mut flags = self.flags;
+        for (flag, condition) in &self.flag_conditions {
+            if condition.matches(device) {
+                flags.set(*flag);
+            }
+        }
+        flags
+    }
+
     /// The `fromZigbee` converters of `msg`: its cluster and message type.
     pub fn converters_of<'a>(
         &'a self,

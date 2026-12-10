@@ -23,7 +23,11 @@ c=[f for f in own if f.get('manufacturerName') not in other] or own
 # tab separated: models and manufacturers may contain spaces
 if c: print(c[0]['modelID'], c[0].get('manufacturerName') or '-', c[0].get('softwareBuildID') or '-', sep='\t')
 elif d['zigbee_model']: print(d['zigbee_model'][0], '-', '-', sep='\t')
-else: print('NONE', 'NONE', 'NONE', sep='\t')")
+else:
+  # fingerprints with endpoints only: compare.py finds the script by its model
+  ep=[f for f in d['fingerprint'] if f.get('modelID') and f.get('manufacturerName') not in wl]
+  if ep: print(ep[0]['modelID'], ep[0].get('manufacturerName') or '-', ep[0].get('softwareBuildID') or '-', sep='\t')
+  else: print('NONE', 'NONE', 'NONE', sep='\t')")
   if [ "$mid" = NONE ]; then echo "$m: WL-ONLY"; continue; fi
   args=(--model-id "$mid")
   [ "$man" != "-" ] && args+=(--manufacturer "$man")

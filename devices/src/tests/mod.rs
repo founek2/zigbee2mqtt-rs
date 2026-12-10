@@ -12,12 +12,14 @@ mod aqara;
 mod covers;
 mod develco;
 mod extends;
+mod function_args;
 mod generate;
 mod generic;
 mod ias;
 mod ikea;
 mod imports;
 mod legacy;
+mod legacy_converters;
 mod legrand;
 mod lidl;
 mod light_reads;
@@ -25,9 +27,11 @@ mod lights;
 mod local_buttons;
 mod local_converters;
 mod local_extends;
+mod local_meters;
 mod lowering;
 mod lumi;
 mod modern_args;
+mod modern_extras;
 mod nodon;
 mod nous;
 mod philips;
@@ -62,14 +66,21 @@ pub(super) fn device(model_id: &str) -> DeviceRecord {
     }
 }
 
+/// A report from endpoint 1, each with the next transaction number of the test (1, 2, ..; as a
+/// device sends them, so converters that skip repeated transactions see each as new).
 pub(super) fn msg(cluster: &str, msg_type: &str, data: Json) -> ZclMessage {
+    thread_local! {
+        // libtest runs each test on a thread of its own
+        static TSN: std::cell::Cell<u8> = const { std::cell::Cell::new(1) };
+    }
+    let tsn = TSN.with(|t| t.replace(t.get().wrapping_add(1)));
     ZclMessage {
         cluster: cluster.into(),
         msg_type: msg_type.parse().expect("message type"),
         endpoint: 1,
         data: data.as_object().cloned().unwrap_or_default(),
         linkquality: 100,
-        tsn: 1,
+        tsn,
         raw: vec![],
         group_id: 0,
     }
@@ -79,6 +90,42 @@ pub(super) fn convert(reg: &Registry, def: &Definition, dev: &DeviceRecord, m: Z
     let dev = &Arc::new(dev.test_copy());
     let meta = Meta::new(def, dev, reg.store(), &EMPTY, &EMPTY);
     Json::Object(reg.convert_from_zigbee(def, &m, &meta))
+}
+
+/// [`convert`] with these device options.
+pub(super) fn convert_with(
+    reg: &Registry,
+    def: &Definition,
+    dev: &DeviceRecord,
+    options: Json,
+    m: ZclMessage,
+) -> Json {
+    let options = data(options);
+    let dev = Arc::new(dev.test_copy());
+    let meta = Meta::new(def, &dev, reg.store(), &options, &EMPTY);
+    Json::Object(reg.convert_from_zigbee(def, &m, &meta))
+}
+
+/// [`convert`] in this device state.
+pub(super) fn convert_in(
+    reg: &Registry,
+    def: &Definition,
+    dev: &DeviceRecord,
+    state: Json,
+    m: ZclMessage,
+) -> Json {
+    let state = data(state);
+    let dev = Arc::new(dev.test_copy());
+    let meta = Meta::new(def, &dev, reg.store(), &EMPTY, &state);
+    Json::Object(reg.convert_from_zigbee(def, &m, &meta))
+}
+
+/// `dev` with endpoint 1 caching these attributes of `cluster` (divisors, multipliers).
+pub(super) fn cached(mut dev: DeviceRecord, cluster: &str, attributes: Json) -> DeviceRecord {
+    dev.ep_list = vec![1];
+    dev.endpoint_mut(1)
+        .cache_attributes(cluster, attributes.as_object().expect("attributes"));
+    dev
 }
 
 pub(super) fn tuya_device(model_id: &str, manufacturer: &str) -> DeviceRecord {

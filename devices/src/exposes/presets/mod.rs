@@ -385,6 +385,14 @@ pub fn co2() -> Expose {
         .with_description("The measured CO2 (carbon dioxide) value")
 }
 
+/// `options.identify_timeout()`
+pub fn identify_timeout() -> Expose {
+    Expose::numeric("identify_timeout", access::SET)
+        .with_description("Sets duration of identification procedure in seconds (i.e., how long device would flash). Value ranges from 1 to 30 seconds (default 3).")
+        .with_value_min(json!(1))
+        .with_value_max(json!(30))
+}
+
 /// `options.invert_cover()`
 pub fn invert_cover() -> Expose {
     Expose::binary("invert_cover", access::SET, json!(true), json!(false)).with_description(

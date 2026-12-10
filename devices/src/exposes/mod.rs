@@ -135,14 +135,25 @@ impl Expose {
 
     /// `new Switch().withState("state", true, description)`
     pub fn switch(description: &str) -> Self {
-        let state = Self::binary("state", access::ALL, "ON".into(), "OFF".into())
-            .with_description(description)
-            .with_value_toggle("TOGGLE".into());
         Self {
             kind: "switch".into(),
-            features: Some(vec![state]),
+            features: Some(vec![]),
             ..Default::default()
         }
+        .with_state("state", true, description, access::ALL)
+    }
+
+    /// `Switch.withState(property, toggle, description, access)`: a `state` feature (ON / OFF)
+    /// published as `property`.
+    #[must_use]
+    pub fn with_state(self, property: &str, toggle: bool, description: &str, access: i64) -> Self {
+        let mut state = Self::binary("state", access, "ON".into(), "OFF".into())
+            .with_property(property)
+            .with_description(description);
+        if toggle {
+            state = state.with_value_toggle("TOGGLE".into());
+        }
+        self.with_feature(state)
     }
 
     /// `new Composite(name, property, access)`
@@ -392,7 +403,7 @@ impl Expose {
 
 /// Ports of the `presets` used by the supported devices (plus a few common ones).
 pub mod climate;
-mod level_config;
+pub(crate) mod level_config;
 pub use level_config::ALL_LEVEL_CONFIG;
 pub mod presets;
 

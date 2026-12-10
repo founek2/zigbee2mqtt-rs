@@ -119,8 +119,9 @@ ports broke:
 **What is left to port:** `scripts/coverage.js` (needs the same `NODE_PATH`) counts the
 definitions that have a script in `devices/` (matched by model) and lists the vendor files with the
 biggest gaps; `--vendor <file>` lists one file's missing definitions with their zigbee models,
-`--missing` / `--json` all of them. Use it to pick what to port next and to update the device
-count in README.md.
+`--missing` / `--json` all of them. Use it to update the device count in README.md. What to port
+next, in which batch and what each batch must build first, is planned in
+`docs/device-porting-plan.md`.
 
 **Many definitions at once (any vendor):** `scripts/tuya/` dumps herdsman's definitions and
 translates the ones built from known extends / converters / configure statements to Rhai,

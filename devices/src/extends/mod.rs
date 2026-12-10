@@ -16,10 +16,11 @@ mod thermostat;
 mod warning;
 
 pub use action_lookup::{ActionLookupArgs, action_enum_lookup};
-pub use attribute::{AttributeArgs, NumericArgs, Scale, binary, enum_lookup, numeric};
+pub use attribute::{AttributeArgs, NumericArgs, Scale, binary, enum_lookup, numeric, text};
 pub use basic::{
-    bind_cluster, force_power_source, identify, lighting_ballast, on_off, poll_control,
-    quirk_add_endpoint_cluster, quirk_checkin_interval, set_power_source_when_unknown,
+    bind_cluster, force_power_source, identify, lighting_ballast, link_quality, on_off,
+    poll_control, quirk_add_endpoint_cluster, quirk_checkin_interval,
+    set_power_source_when_unknown,
 };
 pub use battery::{BatteryArgs, battery};
 pub use commands::{
@@ -36,10 +37,13 @@ pub use measurement::{
     IlluminanceArgs, MEASUREMENT_REPORTING, PRESSURE_REPORTING, humidity, illuminance, pressure,
     temperature,
 };
-pub use metering::{ForcedReporting, MeasurementType, MeterArgs, MeterCluster, electricity_meter};
+pub use metering::{
+    ForcedReporting, MeasurementType, MeterArgs, MeterCluster, MeterType, electricity_meter,
+};
 pub use occupancy::{OccupancyReporting, occupancy};
 pub use thermostat::{
     Range, ThermostatArgs, ThermostatPart, custom_local_temperature_calibration_range, thermostat,
+    thermostat_ui,
 };
 pub use warning::{ias_warning, tz_warning, warning_expose};
 

@@ -1,4 +1,4 @@
-//! `electricity_meter` and the `commands_*` extends of remotes.
+//! `electricity_meter`, `gas_meter` and the `commands_*` extends of remotes.
 
 use rhai::{Engine, Map};
 
@@ -30,6 +30,19 @@ pub(super) fn register_metering(engine: &mut Engine) {
     engine.register_fn("electricity_meter", |m: Map| -> RhaiResult<Extend> {
         Ok(extends::electricity_meter(meter_args(&m)?))
     });
+    // m.gasMeter(): genericMeter with gasMeter's defaults, overridden by the arguments
+    let gas = |m: Map| -> RhaiResult<Extend> {
+        let mut defaults = Map::new();
+        defaults.insert("cluster".into(), "metering".into());
+        defaults.insert("status".into(), true.into());
+        defaults.insert("extended_status".into(), true.into());
+        defaults.extend(m);
+        let mut args = meter_args(&defaults)?;
+        args.kind = extends::MeterType::Gas;
+        Ok(extends::electricity_meter(args))
+    };
+    engine.register_fn("gas_meter", move || gas(Map::new()));
+    engine.register_fn("gas_meter", gas);
 }
 
 /// The settings of one meter property given as a map (`current: #{ divisor: 1000 }`).
@@ -87,7 +100,11 @@ fn meter_args(m: &Map) -> RhaiResult<extends::MeterArgs> {
         Some(t) => t.to_string().parse()?,
         None => extends::MeasurementType::Ac,
     };
-    let custom = |k: &str| m.get(k).and_then(|e| e.clone().try_cast::<Extend>());
+    // `false`: no converter, the script has its own in `from_zigbee` (a local converter)
+    let custom = |k: &str| match m.get(k) {
+        Some(v) if v.as_bool() == Ok(false) => Some(Extend::default()),
+        v => v.and_then(|e| e.clone().try_cast::<Extend>()),
+    };
     Ok(extends::MeterArgs {
         cluster,
         measurement_type,
@@ -108,6 +125,10 @@ fn meter_args(m: &Map) -> RhaiResult<extends::MeterArgs> {
             .filter(|k| m.get(**k).is_some_and(|v| v.as_bool() == Ok(false)))
             .map(|k| (*k).to_string())
             .collect(),
+        tariffs: flag(m, "tariffs", false),
+        status: flag(m, "status", false),
+        extended_status: flag(m, "extended_status", false),
+        kind: extends::MeterType::Electricity,
     })
 }
 

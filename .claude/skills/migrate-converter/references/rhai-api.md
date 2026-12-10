@@ -136,7 +136,7 @@ numeric exposes are added automatically, and `linkquality` is appended. Don't ad
 |---|---|
 | `m.onOff({powerOnBehavior: false, configureReporting, description, skipDuplicateTransaction})` | `on_off(#{ power_on_behavior: false, configure_reporting: true, description: "...", skip_duplicate_transaction: false })` / `on_off()` |
 | `m.occupancy({reporting, reportingConfig, pirConfig, endpointNames})` | `occupancy(#{ reporting: false, reporting_config: #{min, max, change} or false, pir_config: ["otu_delay", ..], endpoint_names })` / `occupancy()` (incl. the `no_occupancy_since` option and its timers; `reporting: false` configures nothing, `reporting_config: false` only reads; `ultrasonicConfig` / `contactConfig` are not ported) |
-| `m.illuminance({reporting, access, endpointNames, scale})` | `illuminance(#{ reporting: false, access: "STATE", endpoint_names: [..], scale: "raw" })` / `illuminance()` (lux from the logarithmic value; `scale: "raw"` is herdsman's `scale: (v) => v`, other scale functions are not ported; `illuminance_raw` with the device option) |
+| `m.illuminance({reporting, access, endpointNames, scale})` | `illuminance(#{ reporting: false, access: "STATE", endpoint_names: [..], scale: "raw" })` / `illuminance()` (lux from the logarithmic value; `scale: "raw"` is herdsman's `scale: (v) => v`, another scale function a closure `scale: |v, meta| ..` returning the lux (herdsman's `scale(value, "from")`; the published value still gets herdsman's `illuminance` precision); `illuminance_raw` with the device option) |
 | `m.co2()`, `m.pm25()`, `m.soilMoisture()`, `m.deviceTemperature()` (and `m.temperature` / `m.humidity` / `m.pressure` with other arguments) | `numeric(#{..})` with herdsman's defaults merged in (emit.py `NUMERIC_PRESETS`); `reporting.change` may be fractional (CO2: `5e-05`) |
 | `m.light({colorTemp: {range: [153, 500], startup}, color: {modes: ["xy", "hs"], applyRedFix, enhancedHue}, effect, powerOnBehavior, configureReporting, turnsOffAtBrightness1})` | `light(#{ color_temp: #{ range: [153, 500], startup: true }, color: #{ modes: ["xy"], apply_red_fix: false, enhanced_hue: false }, effect: true, power_on_behavior: true, configure_reporting: false, turns_off_at_brightness1: false, endpoint_names: ["l1", "l2"], homeassistant: #{ "name": "..." }, level_config: #{ features: ["on_level", "current_level_startup"] }, level_reporting_config: #{ min: 1, max: 3600, change: 1 } })` (`endpointNames`: a light, effect and power on behavior per endpoint, `/set` of the light restricted to them; `configureReporting` binds / reports / reads every endpoint with the cluster); every light has `fz.level_config` / `tz.level_config`, `level_config: #{ features: [...] }` adds the expose (all features without a list), `level_reporting_config: #{ min, max, change }` the currentLevel reporting of `configure_reporting` |
 | `philips.m.light(args)` | `philips_light(#{ ..m.light args.., hue_effect: true, gradient: false })`: the args as `m.light` gets them (Philips defaults applied: `turns_off_at_brightness1`, `effect: false` with Hue effects, colors xy + hs, enhanced hue). The core light keys go through the standard converters, or with the `hue_native_control` option one `manuSpecificPhilips2` `multiColor` command; Hue power on behavior, Hue effects (`effect`, `effect_speed`, `effect_color`), gradients (`gradient_scene`, `gradient`, `gradient_style` / `_scale` / `_offset`), state reports of `manuSpecificPhilips2`. `hue_power_on_behavior` uses the cached `colorCapabilities` (herdsman reads it). emit.py maps the dumped `MUTATED m.light` with `philips.tz.hue_power_on_behavior` |
@@ -153,7 +153,11 @@ numeric exposes are added automatically, and `linkquality` is appended. Don't ad
 | `m.temperature({reporting: {min, max, change}, valueMin, valueMax})`, `m.humidity(...)` | `temperature(#{ reporting: #{ min: 5, max: 3600, change: 20 }, value_min, value_max })` (`reporting: false` disables), `humidity(...)` |
 | `m.actionEnumLookup({actionLookup, cluster, attribute, endpointNames, buttonLookup, extraActions})` | `action_enum_lookup(#{ action_lookup: [["single", 1], ...], cluster, attribute, endpoint_names, button_lookup: [[name, ep], ...], extra_actions })` (`commands: ["commandTuyaAction"]` replaces the attribute report types; `parse` not ported) |
 | `m.bindCluster({cluster, clusterType, endpointNames})` | `bind_cluster(#{ cluster, cluster_type: "input" / "output", endpoint_names })` (`bind_cluster("name")`: input side, every endpoint with the cluster) |
-| `m.electricityMeter({cluster: "electrical", voltage: false, ...})` | `electricity_meter(#{ cluster: "electrical", power: false, voltage: false, current: false, energy: false, ... })` (`cluster: "metering"`: seMetering only, power from `instantaneousDemand`; `power: #{ cluster: "metering" }` with cluster `both`; per property `#{ min, max, change, divisor, multiplier }`, `min` / `max` in seconds or `"1_HOUR"`-style names; `three_phase: true`, `power_factor`, `apparent_power`, `electrical_measurement_type: "dc" / "both"`, `fz_metering: <extend>`; tariffs, `status` and gas meters are not ported) |
+| `m.electricityMeter({cluster: "electrical", voltage: false, ...})` | `electricity_meter(#{ cluster: "electrical", power: false, voltage: false, current: false, energy: false, ... })` (`cluster: "metering"`: seMetering only, power from `instantaneousDemand`; `power: #{ cluster: "metering" }` with cluster `both`; per property `#{ min, max, change, divisor, multiplier }`, `min` / `max` in seconds or `"1_HOUR"`-style names; `three_phase: true`, `power_factor`, `apparent_power`, `electrical_measurement_type: "dc" / "both"`, `fz_metering: <extend>`, `tariffs: true` (the tier summations `energy_tier_1/2`, `produced_energy_tier_1/2`), `status` / `extended_status`; `fz_metering: false` / `fz_electrical_measurement: false` leave the extend's converter out, for a local converter in `from_zigbee` (herdsman's `fzMetering: fzLocal.x`)) |
+| `m.gasMeter({cluster: "metering", power: false, ...})` | `gas_meter(#{ cluster: "metering", power: false, ... })`: the `electricity_meter` arguments; `fz.gas_metering` (`volume_flow_rate`, `gas`, `status`, `extended_status`), status and extendedStatus reported |
+| `m.linkQuality({reporting, attribute, reportingConfig})` | `link_quality(#{ reporting: true, attribute: "zclVersion", reporting_config: #{ min, max, change } })` / `link_quality()`: genBasic reports publish `linkquality`; `reporting` binds genBasic and reports the attribute (1 to 4 hours) |
+| `m.thermostatUi({endpointNames})` | `thermostat_ui(#{ endpoint_names: [..] })` / `thermostat_ui()`: `temperature_display_mode` / `keypad_lockout`, keypadLockout reporting; its other arguments keep their defaults |
+| `m.writeTimeDaily({endpointId})` | `poll: [#{ interval: 86400, actions: [zcl::write_local_time(1)] }]` (genTime `time`: local seconds since 2000, sent when the device is awake) |
 | `tz.electrical_measurement_power` | `tz::electrical_measurement_power()` |
 | `tz.metering_power` / `tz.currentsummdelivered` | `tz::metering_power()` / `tz::currentsummdelivered()` |
 | `m.iasWarning({reversePayload, maxDuration})` | `ias_warning()` / `ias_warning(#{ reverse_payload: true, max_duration: true or #{ min, max } })` (the `warning` composite, ssIasWd `startWarning`) |
@@ -165,12 +169,12 @@ numeric exposes are added automatically, and `linkquality` is appended. Don't ad
 | `m.identify({isSleepy: true, endpointNames: ["l1"]})` | `identify(#{ is_sleepy: true, endpoint_names: ["l1"] })` |
 | `m.binary({name, cluster, attribute, valueOn: ["ON", 1], valueOff: ["OFF", 0], description, access, entityCategory, label, reporting, zigbeeCommandOptions: {manufacturerCode}})` | `binary(#{ name, cluster, attribute, value_on: ["ON", 1], value_off: ["OFF", 0], description, access: "ALL", entity_category: "config", label, reporting: #{min, max, change}, manufacturer_code: 0x1286 })`. `endpointName(s)` → `endpoint_name` (one or an array): an expose per endpoint (`<name>_<endpoint>`), reports only from those endpoints. The same `endpoint_names` exists for `numeric` / `enum_lookup` |
 | `cluster: 0xfc11, attribute: {ID: 0x2000, type: 0x20}` (an attribute by ID) | `cluster: 0xfc11, attribute: #{ id: 0x2000, type: 0x20 }` (`type` as number or name, used for writes); reports carry the ID as key (`"8192"`) |
-| `fzConvert: (model, msg, ...) => {...}` of `m.numeric` & co | keep the extend for exposes / toZigbee / configure and add the converter in a local `extend(#{ from_zigbee: [...] })` after it (both run, the later one wins); `fzConvert: () => {}` → `without_from_zigbee(numeric(...))`; `without_to_zigbee(ext)` drops an extend's toZigbee (`fromZigbee: [tuya.fz.datapoints]` without `tuya.tz.datapoints`) |
-| `m.numeric({name, cluster, attribute, unit, valueMin, valueMax, valueStep, scale, precision, ...})` | `numeric(#{ name, cluster, attribute, description, unit, value_min, value_max, value_step, scale, precision, access, entity_category, reporting, manufacturer_code })` |
+| `fzConvert: (model, msg, ...) => {...}` of `m.numeric` & co | herdsman's `fzConvert` replaces the extend's converter: `without_from_zigbee(numeric(...))` keeps exposes / toZigbee / configure, then a local `extend(#{ from_zigbee: [#{ cluster, types: ["attributeReport", "readResponse"], convert: |msg, meta| .. }] })` after it (the Tuya translator writes this from the hand translations in `scripts/tuya/inline.py`); `fzConvert: () => {}` → `without_from_zigbee(numeric(...))`; `without_to_zigbee(ext)` drops an extend's toZigbee (`fromZigbee: [tuya.fz.datapoints]` without `tuya.tz.datapoints`) |
+| `m.numeric({name, cluster, attribute, unit, valueMin, valueMax, valueStep, scale, precision, ...})` | `numeric(#{ name, cluster, attribute, description, unit, value_min, value_max, value_step, scale, precision, access, entity_category, reporting, manufacturer_code })` (a `scale` function of a read-only numeric is a closure `scale: |v, meta| ..`, herdsman's `scale(value, "from")`) |
 | `m.enumLookup({name, cluster, attribute, lookup: {celsius: 0, fahrenheit: 1}, ...})` | `enum_lookup(#{ name, cluster, attribute, description, lookup: [["celsius", 0], ["fahrenheit", 1]], ... })`. Use the array form to keep herdsman's order (a map is sorted by name) |
 | `m.deviceAddCustomCluster("name", {ID: 0xfc11, attributes: {x: {ID: 0x0007, type: Zcl.DataType.UINT16, manufacturerCode}}})` | `custom_cluster("name", 0xfc11, #{ x: #{ id: 0x0007, type: "uint16", manufacturer_code: 0x1286 } })`; the cluster's own `manufacturerCode` goes in a 4th argument, `#{ manufacturer_code: 0x115f }`: reads, writes, reportings and commands to the cluster without a code of their own get it (also attribute IDs the cluster doesn't name). Commands aren't supported, see 7 |
 | `m.onOff({endpointNames: ["l1", "l2"]})` | `on_off(#{ endpoint_names: ["l1", "l2"] })` (switch per endpoint, `tz.on_off` limited to them; configure covers every endpoint with genOnOff) |
-| `m.commandsOnOff({commands: ["on", "off"], bind, endpointNames})` | `commands_on_off(#{ commands: ["on", "off"], bind: true, endpoint_names: [...] })` (`action_group` isn't set) |
+| `m.commandsOnOff({commands: ["on", "off"], bind, endpointNames})` | `commands_on_off(#{ commands: ["on", "off"], bind: true, endpoint_names: [...] })` (commands sent to a group set `action_group`, unless the definition has `disable_action_group: true`, herdsman's meta `disableActionGroup`) |
 | `m.commandsScenes({commands, bind, endpointNames})` | `commands_scenes(#{ commands: [...], bind: true, endpoint_names: [...] })` (`recall_<scene>`, `store_<scene>`, `add`, `remove`, `remove_all`) |
 | `m.commandsColorCtrl({commands, bind, endpointNames})` | `commands_color_ctrl(#{ commands: [...], bind: true, endpoint_names: [...] })` (the 13 color command converters below) |
 | `m.commandsLevelCtrl({commands, bind, endpointNames})` | `commands_level_ctrl(#{ commands: ["brightness_step_up", ...], bind: true, endpoint_names: [...] })` (adds the `simulated_brightness` option, simulated for move to level, step and move; commands sent to a group set `action_group`) |
@@ -204,7 +208,12 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
   `"batteryState"`, `"threshold"` .. `"threshold_8"`, `"phaseVariant4"`, `"inchingSwitch2"`, ...; see
   `ValueConverter::named` in `devices/src/vendors/tuya/value_converters.rs`),
   `valueConverterBasic.lookup({a: tuya.enum(0), b: true, c: 1})` → `#{ lookup: #{ a: tuya::enum_(0), b: true, c: 1 } }`
-  (`lookup(map, "unknown")` → `#{ lookup: #{..}, fallback: "unknown" }`),
+  (`lookup(map, "unknown")` → `#{ lookup: #{..}, fallback: "unknown" }`; a lookup that is a function
+  picks its table by `when` cases, tried in order, `lookup` when none matches, in both directions:
+  `lookup((options) => options.invert_cover ? {a} : {b})` → `#{ lookup: b, when: [#{ option:
+  "invert_cover", lookup: a }] }`, `lookup((_, device) => device.manufacturerName === "x" ? {a} :
+  {b})` → `#{ lookup: b, when: [#{ device: #{ manufacturer_name: ["x"] }, lookup: a }] }` (a device
+  condition, see below)),
   `thermostatSystemModeAndPresetMap({fromMap, toMap})` → `#{ mode_map: #{ from: #{ "0": #{ running_mode,
   system_mode, preset } }, to: #{ eco: tuya::enum_(3) } } }`, `inverse` is `"trueFalseInvert"`,
   `valueConverterBasic.divideBy(n)` → `#{ divide_by: n }`, `multiplyBy(n)` → `#{ multiply_by: n }`,
@@ -221,7 +230,11 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
   the optimistic state still is). herdsman's `options` is `meta.options`, `meta.state` the device state;
   a `throw` fails the message or request. A closure can't call native converters (`fz::x().convert`), nor
   `publish` or send other datapoints (`await tuya.sendDataPoint*`): such a datapoint stays a script
-  `from_zigbee` / `to_zigbee` as below. The named lookups
+  `from_zigbee` / `to_zigbee` as below. A keyless `from` returning another converter's value under a
+  key, `(v, meta, options, publish) => ({position: tuya.valueConverter.coverPosition.from(v, ..)})`,
+  is `#{ from: "coverPosition", result_key: "position" }` (it publishes what the converter does, and
+  can't be set). The Tuya translator takes the closures from its hand translations,
+  `scripts/tuya/inline.py`. The named lookups
   (`switchMode`, `lightType`, `coverAction`, ...) are generated into `value_lookups.rs`; `phaseVariant2WithPhase("a")` →
   `#{ phase_variant2_with_phase: "a" }`, a `null` key / converter → `()`. A converter that isn't
   available natively: leave its datapoint out of the table and handle it in a script
@@ -250,6 +263,17 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
   A definition's own `onEvent` `deviceAnnounce` actions go to `on_device_announce: [actions]`.
   `meta: {disableDefaultResponse: true}` → `disable_default_response: true` (cluster commands of `/set`
   set the frame bit and don't wait for a default response; writes already do, as in herdsman).
+  When herdsman's `disableDefaultResponse` or `supportsEnhancedHue` is a function of the device, the
+  key takes a device condition: `(entity) => !!entity.getDevice().getEndpoint(12)` →
+  `disable_default_response: #{ endpoint: [12] }`, `(entity) =>
+  !entity.getDevice().getEndpoint(1).inputClusters.includes(2821)` → `supports_enhanced_hue: #{
+  not: true, input_cluster: [[1, 2821]] }` (a group uses it when all its members' definitions
+  agree, herdsman's `allEqual`). A **device condition** holds when any listed value is the device's:
+  `manufacturer_name: [..]`, `app_version: [..]`, `sw_build_id: [..]`, `endpoint: [ids]` (the
+  device has one of them), `input_cluster: [[endpoint, cluster]]`; `all: true` requires every listed
+  key, `any: [conditions]` adds alternatives, `not: true` negates the whole.
+  `meta: {disableActionGroup: true}` → `disable_action_group: true` (no `action_group` for commands
+  sent to a group).
   `meta: {omitOptionalLevelAndColorParams: true}` → `omit_optional_level_and_color_params: true`
   (the light converters send level / color commands without `optionsMask` / `optionsOverride`).
   `meta: {publishDuplicateTransaction: true}` → `publish_duplicate_transaction: true` (converters and
@@ -425,7 +449,11 @@ or `"3V_1500_2800"`), `fz::command_toggle()`, `fz::ias_occupancy_alarm_1()`, `fz
 status converters `fz::ias_no_alarm/siren/gas_alarm_2/occupancy_alarm_2/occupancy_only_alarm_2/
 sos_alarm_2/alarm_only_alarm_1/carbon_monoxide_alarm_1_gas_alarm_2/gas_alarm_1/carbon_monoxide_alarm_1/
 vibration_alarm_1()` (table in `converters/ias.rs`), `fz::ias_enroll()`,
-`fz::ias_vibration_alarm_1_with_timeout()` (`vibration_timeout`) and
+`fz::ias_vibration_alarm_1_with_timeout()` (`vibration_timeout`), `fz::co2()`, `fz::soil_moisture()`,
+`fz::occupancy_timeout()`, `fz::hw_version()`, `fz::command_on_state()` / `fz::command_off_state()`,
+`fz::curtain_position_analog_output()` (`invert_cover`), `fz::on_off_force_multiendpoint()`,
+`tz::identify()` (`identify_timeout` option), `tz::squawk()`, `tz::TYZB01_on_off()`,
+`tz::thermostat_ac_louver_position()` (`tz.factory_reset` needs no entry: every definition has it) and
 `fz::ias_ace_occupancy_with_timeout()` (keypad `getPanelStatus` as occupancy). Remote commands
 (postfixed actions, `action_group`, duplicate frames dropped): `fz::command_on/off/off_with_effect/
 recall/store/move_to_level/step/move/stop()` and the color commands `fz::command_move_color_temperature()`,
@@ -510,7 +538,14 @@ Script fromZigbee: herdsman `convert: (model, msg, publish, options, meta) => {.
   keys sorted in that error: when herdsman's string keys aren't in alphabetical order, pass
   `[["on", 1], ["off", 0]]` instead. A plain `lookup[value]` (undefined when missing) is a
   `switch` without `_` arm, which gives `()`.
-* `value ? "ON" : "OFF"` → `on_off(value)` (JavaScript truthiness: `0`, `""`, `()` are OFF).
+* `value ? "ON" : "OFF"` → `on_off(value)` (JavaScript truthiness: `0`, `""`, `()` are OFF); `!!v`
+  (any truthiness test) → `js_truthy(v)`.
+* `v.toFixed(n)` → `to_fixed(v, n)` (a string, rounded like JavaScript); `JSON.stringify(v)` →
+  `json_stringify(v)` (a Rhai map's keys come out sorted); `logger.warning(text, NS)` →
+  `log_warning(text)`.
+* `msg.endpoint.getClusterAttributeValue(cluster, attribute)` →
+  `cluster_attribute_value(msg, cluster, attribute)` (`()` when not cached); `device.dateCode` →
+  `meta.device.date_code`.
 * JavaScript's `Number(v)` → `js_number(v)` (NaN when not a number; `utils.toNumber` is `to_number`,
   which throws), `Math.round(v)` → `math_round(v)` (halves towards +infinity, for ints too),
   `JSON.parse(s)` → `parse_json(s)` (throws on invalid JSON), `String(v)` / `${v}` of a number →

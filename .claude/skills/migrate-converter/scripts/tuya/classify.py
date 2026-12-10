@@ -1,88 +1,156 @@
 #!/usr/bin/env python3
-"""Groups blockers.py's output into porting batches by effort.
+"""Sorts the definitions not ported yet into the batches of docs/device-porting-plan.md.
 
-    python3 classify.py blockers.json
+    python3 classify.py blockers.json                # each batch with its count
+    python3 classify.py blockers.json --models B4    # one batch's models (model, file, blockers)
+    python3 classify.py blockers.json --json         # {batch: [models]}
 
-Each blocker gets a tier by prefix: S (a translator mapping or a small native piece), M (one
-native extend unlocking a group), H (per-device work). Update the tables when a building block
-lands, so the next run shows what is left. Prints the definitions by their hardest blocker, the
-batches one building block unblocks, unclassified blockers and per-vendor batches.
+Each blocker of blockers.py belongs to a family (FAMILIES, first match wins). A definition goes to
+the first generic batch (GENERIC, in order) after which all its families are covered; one that
+needs a door lock goes to B4. Everything else needs vendor work and goes to the first vendor
+batch (VENDOR) that claims it; the rest is the long tail. When a building block lands, its
+blockers disappear from blockers.py's output and its batch shrinks; when the plan changes, change
+these tables with it.
 """
 import collections
 import json
+import re
 import sys
 
-SMALL=[ # translator mapping or a small native piece
- ('tuya.fz.on_off_action','converter tuya.fz.on_off_action'),
- ('thermostat mapping','extend m.thermostat'),
- ('light meta omitOptional','meta [\'omitOptionalLevelAndColorParams\']'),
- ('tuya value converters','value converter basic.lookup'),('tuya value converters','value converter thermostatSystemModeAndPresetMap'),
- ('tuya value converters','value converter threshold'),('tuya value converters','value converter inverse'),
- ('skipDefaultResponse','extend m.skipDefaultResponse'),('pm25','extend m.pm25'),('commandsScenes','extend m.commandsScenes'),
- ('IAS converters','converter fz.ias_'),('tuyaLedIndicator','extend tuya.tuyaLedIndicator'),
- ('window detection expose','expose switch features'),
- ('electricityMeter metering','electricityMeter cluster metering'),('electricityMeter args','electricityMeter value'),
- ('electricityMeter args','m.electricityMeter'),
- ('status change notification','converter fz.command_status_change_notification_action'),
- ('battery tz','converter tz.battery_percentage_remaining'),
- ('reporting None','reporting None'),('iasZoneAlarm zoneStatusReporting','m.iasZoneAlarm zoneStatusReporting'),
- ('vendor custom clusters','extend develco.addCustomCluster'),('vendor custom clusters','extend legrand.addLegrandDevicesCluster'),
- ('vendor custom clusters','extend lumi.addManuSpecificLumiCluster'),
- ('small m.* extends','extend m.forceDeviceType'),('small m.* extends','extend m.writeTimeDaily'),('small m.* extends','extend m.ignoreClusterReport'),
- ('small m.* extends','extend m.linkQuality'),
- ('legacy fz/tz','converter fz.level_config'),('legacy fz/tz','converter fz.occupancy_timeout'),('legacy fz/tz','converter tz.TYZB01_on_off'),
- ('legacy fz/tz','converter tz.metering_power'),('legacy fz/tz','converter tz.electrical_measurement_power'),
- ('legacy fz/tz','converter tz.thermostat_'),('legacy fz/tz','converter fz.hvac_user_interface'),
- ('fingerprint fields','fingerprint ['),
+# (family, regex on the blocker); first match wins.
+FAMILIES = [
+    ("LOCK", r"(fz|tz)\.(lock|pincode)|m\.lock\b"),
+    ("IAS_ACE", r"command_(arm|emergency|panic)|arm_mode|iasGetPanelStatus|iasArmCommand"),
+    ("COVER_VIA", r"cover_(via_brightness|position_via_brightness|state_via_onoff)|command_cover_(open|close|stop)"),
+    ("FAN", r"\bfan\b|fan_mode|fan_speed"),
+    ("CUSTOM_CMDS", r"custom cluster commands"),
+    ("ONEVENT", r"onEvent"),
+    ("POLL", r"m\.poll"),
+    ("DYN_EXPOSES", r"exposes function|endpoint function|expose 'name'|device predicate"),
+    ("MUTATED", r"extend MUTATED"),
+    ("VALUE_FN", r"value converter function"),
+    ("VALUE_LOOKUP", r"value converter basic\."),
+    ("TUYA", r"converter (legacy\.|tuya\.|zosung)|extend tuya\.|value converter "),
+    ("LEGACY_FZTZ", r"converter (fz|tz)\."),
+    ("VENDOR", r"converter \w+\.|extend (?!m\.)\w+\."),
+    ("CFG_SIMPLE", r"configure: (options manufacturerOptions|report option manufacturerCode"
+                   r"|write option disableDefaultResponse|reportableChange None|attribute )"),
+    ("HAND", r"local converter|extend UNKNOWN|object literal|configure"),
+    ("TRANSLATOR", r""),
 ]
-MEDIUM=[
- ('IKEA light','MUTATED m.light'),('IKEA/vendor UNKNOWN extend','extend UNKNOWN'),
- ('siren / warning','extend m.iasWarning'),('siren / warning','converter tz.warning'),
- ('fan','converter fz.fan'),('fan','converter tz.fan'),
- ('custom cluster commands','custom cluster commands'),('cover via brightness','converter fz.cover_position_via_brightness'),
- ('cover via brightness','converter tz.cover_via_brightness'),
- ('legacy tuya switch','converter legacy.fz.tuya_switch'),('legacy tuya switch','converter legacy.tz.tuya_switch'),
- ('legacy tuya air quality','converter legacy.fz.tuya_air_quality'),
- ('weekly schedule','converter fz.thermostat_weekly_schedule'),('weekly schedule','converter tz.thermostat_weekly_schedule'),
- ('onEvent','onEvent'),('MUTATED m.onOff','extend MUTATED'),
- ('IAS panel / arm','extend m.ias'),('IAS panel / arm','converter fz.command_arm'),
+
+# Generic batches, in the plan's order: (id, families the batch adds).
+GENERIC = [
+    ("A1", {"TRANSLATOR", "CFG_SIMPLE", "VALUE_LOOKUP"}),
+    ("A2", {"LEGACY_FZTZ"}),
+    ("A3", {"VALUE_FN"}),
+    ("B1", {"COVER_VIA"}),
+    ("B2", {"FAN"}),
+    ("B3", {"IAS_ACE"}),
+    ("B5", {"MUTATED"}),
+    ("B6", {"POLL"}),
+    ("B7", {"DYN_EXPOSES"}),
+    ("B9", {"ONEVENT"}),
 ]
-HIGH=[('locks','extend m.lock'),('locks','meta [\'pinCodeCount\']'),('locks','converter fz.lock'),('locks','converter tz.lock'),
-      ('local converters','local converter'),('inline value converters','value converter function'),('exposes function','exposes function')]
-def cls(b):
-    for tier, table in (("S", SMALL), ("M", MEDIUM), ("H", HIGH)):
-        for name, prefix in table:
-            if b.startswith(prefix):
-                return tier, name
-    return "H", "other: " + b[:50]
+
+THERMOSTATS = ["sinope", "stelpro", "lytko", "slacky_diy", "namron", "ctm", "eurotronic", "acova",
+               "danfoss", "owon"]
+REMOTES = ["terncy", "yokis", "heiman", "candeo", "livolo", "yandex", "third_reality"]
+DIY = ["custom_devices_diy", "diyruz", "easyiot", "xyzroe", "pushok", "bituo_technik", "smartthings",
+       "shinasystem", "nodon", "sber", "inovelli", "niko", "centralite", "enocean", "simon",
+       "imhotepcreation"]
+
+
+def files(*stems):
+    return lambda m, v, fam: v["file"] in {s + ".js" for s in stems}
+
+
+def tuya(m, v, fam):
+    return "TUYA" in fam
+
+
+def tuya_legacy(kind=None):
+    """A Tuya definition with herdsman's legacy converters, of this kind (None: any)."""
+    return lambda m, v, fam: tuya(m, v, fam) and "legacy." in " ".join(v["blockers"]) \
+        and kind in (None, v["kind"])
+
+
+# Vendor batches: (id, predicate). First match wins; the rest is D5.
+VENDOR = [
+    ("C3", lambda m, v, fam: tuya(m, v, fam) and "zosung" in " ".join(v["blockers"])),
+    ("C2a", tuya_legacy("climate")),
+    ("C2b", tuya_legacy("light")),
+    ("C2c", tuya_legacy()),
+    ("C1", tuya),
+    ("C4", files("tuya", "moes", "hobeian")),
+    ("D1", files(*THERMOSTATS)),
+    ("D2a", files("ikea")),
+    ("D2b", files("philips")),
+    ("D2c", files("lumi")),
+    ("D2d", files("bosch")),
+    ("D2e", files("schneider_electric")),
+    ("D2f", files("sunricher")),
+    ("D2g", files("legrand", "develco", "ubisys", "osram", "adurosmart", "ewelink")),
+    ("D3", files(*REMOTES)),
+    ("D4", files(*DIY)),
+]
+
+# The plan's order, for printing.
+ORDER = ["A1", "A2", "A3", "B1", "B2", "B3", "B4", "B5", "B6", "B7", "B8", "B9",
+         "C1", "C2a", "C2b", "C2c", "C3", "C4",
+         "D1", "D2a", "D2b", "D2c", "D2d", "D2e", "D2f", "D2g", "D3", "D4", "D5"]
+
+
+def family(blocker):
+    for name, rx in FAMILIES:
+        if re.search(rx, blocker):
+            return name
+    raise AssertionError("TRANSLATOR matches everything")
+
+
+def families(v):
+    fam = {family(b) for b in v["blockers"]}
+    if v["kind"] == "lock":
+        fam.add("LOCK")
+    if v["kind"] == "fan":
+        fam.add("FAN")
+    return fam
+
+
+def batch(m, v):
+    fam = families(v)
+    if "LOCK" in fam:
+        return "B4"
+    covered = set()
+    for name, adds in GENERIC:
+        covered |= adds
+        if fam <= covered:
+            return name
+    for name, pred in VENDOR:
+        if pred(m, v, fam):
+            return name
+    return "D5"
 
 
 def main():
-    r = json.load(open(sys.argv[1]))
-    tiers = collections.Counter()
-    batches = collections.defaultdict(set)
-    other = collections.Counter()
+    args = sys.argv[1:]
+    r = json.load(open(args[0]))
+    batches = collections.defaultdict(list)
     for m, v in r.items():
-        cs = [cls(b) for b in v["blockers"]]
-        tiers[max((c[0] for c in cs), key="SMH".index) if cs else "-"] += 1
-        if cs and len({c[1] for c in cs}) == 1:
-            batches[cs[0]].add(m)
-        other.update(n for _, n in cs if n.startswith("other"))
-    print("definitions by hardest blocker (- = translates now):", dict(tiers))
-    print("\nbatches where one building block unblocks the definition:")
-    for (t, n), ms in sorted(batches.items(), key=lambda kv: ("SMH".index(kv[0][0]), -len(kv[1]))):
-        if len(ms) >= 3:
-            print(f"  [{t}] {n}: {len(ms)}")
-    print("\nunclassified blockers:", other.most_common(25))
-    print("\nvendor batches (only small blockers or the vendor's own code):")
-    files = collections.Counter(v["file"] for v in r.values())
-    for f, total in files.most_common(40):
-        stem = f[:-3].split("_")[0]
-        ok = [m for m, v in r.items() if v["file"] == f
-              and all(cls(b)[0] == "S" or stem in b.lower() for b in v["blockers"])]
-        pieces = collections.Counter(b[:55] for m in ok for b in r[m]["blockers"] if stem in b.lower())
-        if pieces and len(ok) >= 4:
-            print(f"  {f}: {len(ok)}/{total} need {len(pieces)} vendor pieces: {[k for k, _ in pieces.most_common(6)]}")
+        batches[batch(m, v)].append(m)
+    if "--json" in args:
+        json.dump({b: sorted(batches[b]) for b in ORDER}, sys.stdout, indent=1)
+    elif "--models" in args:
+        for m in sorted(batches[args[args.index("--models") + 1]]):
+            print(m, r[m]["file"], "; ".join(b[:60] for b in r[m]["blockers"]), sep="\t")
+    else:
+        print(f"{len(r)} definitions not ported yet")
+        for b in ORDER:
+            ms = batches[b]
+            fam = collections.Counter(f for m in ms for f in families(r[m]))
+            print(f"{b:4} {len(ms):4}  {dict(fam.most_common(5))}")
+        print("B8 (custom cluster commands) also unblocks",
+              sum("CUSTOM_CMDS" in families(v) for v in r.values()), "definitions of vendor batches")
 
 
 if __name__ == "__main__":

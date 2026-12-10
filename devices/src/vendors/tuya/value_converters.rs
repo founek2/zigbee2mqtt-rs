@@ -8,6 +8,7 @@ use super::decoders::{
     circuit_breaker_faults, cycle_schedule, inching_from, inching_to, on_off_with_zeros,
     phase_variant2, phase_variant4,
 };
+use super::lookups::ConditionalLookup;
 use super::text;
 use super::thermostat_values::{ModeMap, schedule_from, schedule_to, system_mode_and_preset_from};
 use super::thresholds::Thresholds;
@@ -62,12 +63,14 @@ pub fn enum_of(v: &Json) -> Option<Result<u8>> {
     )
 }
 
-/// A value of a lookup table (`true`, `1` or `tuya.enum(1)`).
+/// A value of a lookup table (`true`, `1`, `tuya.enum(1)` or `"name"`).
 #[derive(Clone, Debug, PartialEq)]
 pub enum LookupValue {
     Bool(bool),
     Number(f64),
     Enum(u8),
+    /// A string datapoint value
+    Str(String),
 }
 
 impl LookupValue {
@@ -77,6 +80,7 @@ impl LookupValue {
             Self::Bool(b) => v.as_bool() == Some(*b),
             Self::Number(n) => v.as_f64() == Some(*n),
             Self::Enum(n) => v.as_f64() == Some(f64::from(*n)),
+            Self::Str(s) => v.as_str() == Some(s),
         }
     }
 
@@ -85,6 +89,7 @@ impl LookupValue {
             Self::Bool(b) => DpValue::Bool(*b),
             Self::Number(n) => DpValue::Number(*n),
             Self::Enum(n) => DpValue::Enum(*n),
+            Self::Str(s) => DpValue::Str(s.clone()),
         }
     }
 
@@ -93,6 +98,7 @@ impl LookupValue {
             Self::Bool(b) => b.to_string(),
             Self::Number(n) => number_json(*n).to_string(),
             Self::Enum(n) => n.to_string(),
+            Self::Str(s) => s.clone(),
         }
     }
 }
@@ -129,7 +135,16 @@ pub enum ValueConverter {
         table: Vec<(String, LookupValue)>,
         fallback: Option<Json>,
     },
+    /// `lookup((options, device) => map, fallbackValue)`: the table depends on the device
+    LookupWhen(Box<ConditionalLookup>),
     DivideBy(f64),
+    /// `divideByWithLimits(value, min, max)`: `divideBy(value)` with the state clamped to
+    /// `min..max` both ways
+    DivideByWithLimits {
+        value: f64,
+        min: f64,
+        max: f64,
+    },
     PhaseVariant2WithPhase(String),
     PhaseVariant4,
     /// `circuitBreakerFaults` / `circuitBreakerFaults1` (magnetism reported as negative power)
@@ -185,6 +200,12 @@ pub enum ValueConverter {
     Split {
         from: Option<Box<ValueConverter>>,
         to: Option<Box<ValueConverter>>,
+    },
+    /// An inline `from` of a keyless datapoint returning another converter's value under a key,
+    /// `(v, ..) => ({ position: tvc.coverPosition.from(v, ..) })`; it can't write
+    Keyed {
+        key: String,
+        from: Box<ValueConverter>,
     },
     /// A side written in the script (`from: |v, meta| ..`, `to: |v, meta| ..`); `()` is
     /// `undefined`: nothing is published, or nothing is sent
@@ -360,6 +381,7 @@ impl ValueConverter {
                 | Self::PhaseVariant(_)
                 | Self::Power
                 | Self::Breakers(Breakers::Threshold)
+                | Self::Keyed { .. }
         )
     }
 
@@ -374,7 +396,19 @@ impl ValueConverter {
                 (Err(_), Some(f)) => f.clone().into(),
                 (r, _) => r?.into(),
             },
+            Self::LookupWhen(l) => {
+                let table = l.table(meta.options, meta.device);
+                match (lookup_from(table, v), &l.fallback) {
+                    (Err(_), Some(f)) => f.clone().into(),
+                    (r, _) => r?.into(),
+                }
+            }
             Self::DivideBy(n) => number_json(js::number(v) / n).into(),
+            // `v / value > max ? max : Math.max(v / value, min)`
+            Self::DivideByWithLimits { value, min, max } => {
+                let d = js::number(v) / value;
+                number_json(if d > *max { *max } else { d.max(*min) }).into()
+            }
             Self::PhaseVariant2WithPhase(phase) => phase_variant2(&bytes(v), phase).into(),
             Self::PhaseVariant4 => phase_variant4(&bytes(v))?.into(),
             Self::CircuitBreakerFaults { negative_power } => {
@@ -428,6 +462,15 @@ impl ValueConverter {
                 from: Some(from), ..
             } => return from.decode(v, meta),
             Self::Split { from: None, .. } => bail!("No datapoint converter from the device"),
+            Self::Keyed { key, from } => {
+                let inner = from.decode(v, meta)?;
+                let mut value = Map::new();
+                value.extend(inner.value.map(|v| (key.clone(), v)));
+                Converted {
+                    value: Some(Json::Object(value)),
+                    extra: inner.extra,
+                }
+            }
             Self::Script(f) => Converted {
                 value: f.call_value(v, meta)?,
                 extra: Map::new(),
@@ -489,7 +532,20 @@ impl ValueConverter {
             Self::Raw => DpValue::from_json(v)?,
             Self::TrueFalseInvert => DpValue::Bool(!js::truthy(v)),
             Self::Lookup { table, .. } => get_from_lookup(v, table)?.encode(),
+            Self::LookupWhen(l) => get_from_lookup(v, l.table(meta.options, meta.device))?.encode(),
             Self::DivideBy(n) => DpValue::Number(js::number(v) * n),
+            // `v > max ? max * value : v < min ? min * value : v * value`
+            Self::DivideByWithLimits { value, min, max } => {
+                let n = js::number(v);
+                let limited = if n > *max {
+                    *max
+                } else if n < *min {
+                    *min
+                } else {
+                    n
+                };
+                DpValue::Number(limited * value)
+            }
             Self::Threshold(t) => DpValue::Raw(t.encode(v, meta)?),
             Self::Breakers(b) => match b.encode(set)? {
                 Some(raw) => DpValue::Raw(raw),

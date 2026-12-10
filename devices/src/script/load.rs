@@ -410,6 +410,25 @@ fn parse_definition(m: Map, script: &Compiled) -> Result<Definition> {
         }
     };
 
+    // `supports_enhanced_hue: #{ not: true, input_cluster: [[1, 2821]] }`: a device condition
+    let mut flag_conditions = vec![];
+    for (key, flag) in [
+        (
+            "supports_enhanced_hue",
+            crate::DefinitionFlag::SupportsEnhancedHue,
+        ),
+        (
+            "disable_default_response",
+            crate::DefinitionFlag::DisableDefaultResponse,
+        ),
+    ] {
+        if let Some(c) = m.get(key).and_then(|v| v.clone().try_cast::<Map>()) {
+            let condition = crate::script::modules::device_condition(&c)
+                .map_err(|e| anyhow::anyhow!("{key}: {e}"))?;
+            flag_conditions.push((flag, condition));
+        }
+    }
+
     let index = parts.exposes.len();
     let body = DefinitionBody {
         exposes: parts.exposes,
@@ -426,12 +445,12 @@ fn parse_definition(m: Map, script: &Compiled) -> Result<Definition> {
             .map(|exposes| crate::DynamicExposes { index, exposes })
             .collect(),
         endpoints: parts.endpoints.unwrap_or_default(),
-        disable_default_response: flag(&m, "disable_default_response", false),
         on_event: parts.on_event,
         time_response: None,
         skip_default_response: false,
         flags: crate::DefinitionFlags {
             supports_enhanced_hue: flag(&m, "supports_enhanced_hue", false),
+            disable_default_response: flag(&m, "disable_default_response", false),
             cover_inverted: flag(&m, "cover_inverted", false),
             omit_optional_level_and_color_params: flag(
                 &m,
@@ -439,7 +458,9 @@ fn parse_definition(m: Map, script: &Compiled) -> Result<Definition> {
                 false,
             ),
             publish_duplicate_transaction: flag(&m, "publish_duplicate_transaction", false),
+            disable_action_group: flag(&m, "disable_action_group", false),
         },
+        flag_conditions,
         device_type: m
             .get("device_type")
             .map(|t| t.to_string().parse())

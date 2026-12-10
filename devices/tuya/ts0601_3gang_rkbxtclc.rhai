@@ -11,7 +11,7 @@ device(#{
     multi_endpoint: true,
 
     exposes: [
-        e::switch_().with_description("All switches").set_access("state", access::STATE_SET),
+        e::switch_().set_access("state", access::STATE_SET).with_description("All switches"),
         e::switch_().set_access("state", access::STATE_SET).with_endpoint("l1"),
         e::switch_().set_access("state", access::STATE_SET).with_endpoint("l2"),
         e::switch_().set_access("state", access::STATE_SET).with_endpoint("l3"),

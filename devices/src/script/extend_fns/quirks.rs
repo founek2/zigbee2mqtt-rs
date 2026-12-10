@@ -1,4 +1,4 @@
-//! Power source, check-in and default response quirks, custom clusters.
+//! Power source, check-in and default response quirks, link quality, custom clusters.
 
 use rhai::{Engine, Map};
 
@@ -17,6 +17,25 @@ pub(super) fn register_quirks(engine: &mut Engine) {
     });
     engine.register_fn("force_power_source", |p: &str| {
         extends::force_power_source(p)
+    });
+    // m.linkQuality({reporting, attribute, reportingConfig})
+    engine.register_fn("link_quality", || extends::link_quality(None));
+    engine.register_fn("link_quality", |m: Map| -> RhaiResult<Extend> {
+        if !crate::script::convert::flag(&m, "reporting", false) {
+            return Ok(extends::link_quality(None));
+        }
+        let attribute = m
+            .get("attribute")
+            .map_or_else(|| "zclVersion".to_string(), ToString::to_string);
+        let cfg = super::args::reporting_config(
+            m.get("reporting_config"),
+            extends::ReportingConfig {
+                min: 3600,
+                max: 14400,
+                change: 0.0,
+            },
+        )?;
+        Ok(extends::link_quality(Some((&attribute, cfg))))
     });
     engine.register_fn("quirk_checkin_interval", |t: i64| {
         extends::quirk_checkin_interval(t.max(0) as u64)

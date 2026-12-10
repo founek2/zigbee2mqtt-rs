@@ -53,7 +53,10 @@ impl App {
             endpoints.push(GroupMemberMeta {
                 device: device.clone(),
                 endpoint: m.endpoint_id,
-                flags: def.as_ref().map(|d| d.flags).unwrap_or_default(),
+                flags: def
+                    .as_ref()
+                    .map(|d| d.flags_for(device))
+                    .unwrap_or_default(),
             });
         }
         let members = devices

@@ -113,7 +113,7 @@ fn tuya_query_on_device_announce_and_disable_default_response() {
     // TS0003: meta.disableDefaultResponse applies to the commands of /set
     let dev = tuya_device("TS0003", "_TZ3000_xxxxxxxx");
     let def = reg.find_device(&dev).expect("TS0003");
-    assert!(def.disable_default_response);
+    assert!(def.flags.disable_default_response);
     let message = data(json!({"state": "ON"}));
     let dev = &Arc::new(dev.test_copy());
     let m = tuya_meta(&reg, &def, dev, &message, Some("left"));

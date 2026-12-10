@@ -27,7 +27,7 @@ fn color_command(command: &'static str, build: Build) -> FromZigbee {
             if msg_processed(msg, meta) {
                 return None;
             }
-            Some(with_action_group(msg, build(msg, meta)?))
+            Some(with_action_group(msg, meta, build(msg, meta)?))
         }),
     )
 }

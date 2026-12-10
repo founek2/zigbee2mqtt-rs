@@ -46,15 +46,27 @@ def main(argv):
     defs_path = os.path.abspath(os.environ.get("TUYA_DEFS", "tuya_defs.json"))
     defs = {d["model"]: d for d in json.load(open(defs_path))}
     os.makedirs(out, exist_ok=True)
-    for f in os.listdir(out):
-        if f.endswith(".rhai"):
-            os.remove(os.path.join(out, f))
+    for dirpath, _, names in os.walk(out):
+        for f in names:
+            if f.endswith(".rhai"):
+                os.remove(os.path.join(dirpath, f))
 
     emitted = run([sys.executable, os.path.join(HERE, "emit.py"), "--models-file", os.path.abspath(models_file)],
                   {"TUYA_DEFS": defs_path, "TUYA_OUT": out})
     if emitted.returncode != 0:
         sys.exit(emitted.stderr)
     emitted = json.loads(emitted.stdout)
+    # into <out>/<brand>/ as under devices/, so `import "local";` finds the vendor's base module
+    files = {}
+    for f in os.listdir(out):
+        if f.endswith(".rhai"):
+            text = open(os.path.join(out, f)).read()
+            models = re.findall(r'^ {4}model: "([^"]+)"', text, re.M)
+            folder = brand_folder(defs[models[0]]["vendor"]) if models and models[0] in defs else "unknown"
+            os.makedirs(os.path.join(out, folder), exist_ok=True)
+            os.replace(os.path.join(out, f), os.path.join(out, folder, f))
+            for model in models:
+                files[model] = os.path.join(folder, f)
 
     # `ok   <path> [MODEL, ..]` / `FAIL <path>` + indented errors
     validated = run(["cargo", "run", "-q", "--bin", "validate-converters", "--", out])
@@ -70,15 +82,13 @@ def main(argv):
             invalid[current].append(line.strip())
     for path in invalid:
         os.remove(path)
-    files = {}
-    for f in os.listdir(out):
-        if f.endswith(".rhai"):
-            text = open(os.path.join(out, f)).read()
-            for model in re.findall(r'^ {4}model: "([^"]+)"', text, re.M):
-                files[model] = f
+    files = {m: f for m, f in files.items() if os.path.exists(os.path.join(out, f))}
 
     compared = run(["bash", os.path.join(HERE, "cmp.sh"), *files], {"TUYA_DEFS": defs_path, "COMPARE_DIR": out})
     identical = sorted(m.group(1) for m in re.finditer(r"^(.+): identical$", compared.stdout, re.M))
+    # no fingerprint compare.py can stand for (white labels only, endpoint fingerprints): check
+    # these by hand, they are never copied
+    uncompared = sorted(m.group(1) for m in re.finditer(r"^(.+): WL-ONLY$", compared.stdout, re.M))
     different = {}
     for block in re.split(r"^== ", compared.stdout, flags=re.M)[1:]:
         model, _, diff = block.partition("\n")
@@ -89,8 +99,8 @@ def main(argv):
     copied, exists = [], []
     if apply:
         for model in identical:
-            folder = os.path.join(DEVICES, brand_folder(defs[model]["vendor"]))
-            target = os.path.join(folder, files[model])
+            target = os.path.join(DEVICES, files[model])
+            folder = os.path.dirname(target)
             if os.path.exists(target):
                 exists.append(os.path.relpath(target, ROOT))
                 continue
@@ -99,7 +109,8 @@ def main(argv):
                 dst.write(src.read())
             copied.append(os.path.relpath(target, ROOT))
     print(json.dumps({"skipped": emitted["skipped"], "invalid": invalid, "different": different,
-                      "identical": identical, "copied": copied, "exists": exists}, indent=1))
+                      "identical": identical, "uncompared": uncompared, "copied": copied, "exists": exists},
+                     indent=1))
 
 
 if __name__ == "__main__":

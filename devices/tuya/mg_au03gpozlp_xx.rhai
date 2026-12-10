@@ -13,8 +13,8 @@ device(#{
     ],
 
     exposes: [
-        e::switch_().with_description("Left socket").set_access("state", access::STATE_SET).with_endpoint("left"),
-        e::switch_().with_description("Right socket").set_access("state", access::STATE_SET).with_endpoint("right"),
+        e::switch_().set_access("state", access::STATE_SET).with_description("Left socket").with_endpoint("left"),
+        e::switch_().set_access("state", access::STATE_SET).with_description("Right socket").with_endpoint("right"),
         e::voltage(),
         e::current(),
         e::power(),

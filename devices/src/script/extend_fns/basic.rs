@@ -187,31 +187,28 @@ pub(super) fn register_basic(engine: &mut Engine) {
         max: 3600,
         change: 5.0,
     };
-    let illuminance = |reporting, access, endpoint_names, raw_lux| {
+    let illuminance = |reporting, access, endpoint_names, scale| {
         extends::illuminance(extends::IlluminanceArgs {
             reporting,
             access,
             endpoint_names,
-            raw_lux,
+            scale,
         })
     };
     engine.register_fn("illuminance", move || {
-        illuminance(Some(ILLUMINANCE_REPORTING), access::STATE_GET, None, false)
+        illuminance(Some(ILLUMINANCE_REPORTING), access::STATE_GET, None, None)
     });
-    // `scale: "raw"`: herdsman's `scale: (v) => v`, the attribute is in lux already
+    // `scale: "raw"`: herdsman's `scale: (v) => v`, the attribute is in lux already; another
+    // scale function is a closure `|v, meta| ..`
     engine.register_fn("illuminance", move |m: Map| -> RhaiResult<Extend> {
         let reporting = match m.get("reporting") {
             Some(r) if r.is_map() => Some(reporting_config(Some(r), ILLUMINANCE_REPORTING)?),
             Some(r) if r.as_bool() == Ok(false) => None,
             _ => Some(ILLUMINANCE_REPORTING),
         };
-        let raw_lux = match m.get("scale").map(ToString::to_string).as_deref() {
-            None => false,
-            Some("raw") => true,
-            Some(s) => return Err(format!("illuminance: unknown scale '{s}'").into()),
-        };
+        let scale = super::attributes::scale_fn(&m, "illuminance")?;
         let access = access_value(m.get("access"), access::STATE_GET)?;
-        let ext = illuminance(reporting, access, endpoint_names(&m), raw_lux);
+        let ext = illuminance(reporting, access, endpoint_names(&m), scale);
         Ok(super::attributes::with_value_range(ext, &m))
     });
     // m.occupancy({reporting, reportingConfig, pirConfig, endpointNames})

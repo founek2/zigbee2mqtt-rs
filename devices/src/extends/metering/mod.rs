@@ -1,14 +1,16 @@
-//! `m.electricityMeter()` (herdsman `genericMeter` with `type: "electricity"`)
+//! `m.electricityMeter()` and `m.gasMeter()` (herdsman `genericMeter`)
 
 mod configure;
 
 use serde_json::json;
 
+use crate::converters::determine_endpoint;
 use crate::converters::{
-    fz_electrical_measurement, fz_metering, tz_currentsummdelivered,
-    tz_electrical_measurement_power, tz_metering_power, tz_read_determined,
+    fz_electrical_measurement, fz_gas_metering, fz_metering, tz_currentsummdelivered,
+    tz_electrical_measurement_power, tz_metering_power, tz_read, tz_read_determined, write,
 };
 use crate::exposes::{Expose, access, presets};
+use crate::utils::assert_number;
 use crate::{Extend, ToZigbee};
 
 /// `cluster`: where the measurements come from.
@@ -34,6 +36,15 @@ impl std::str::FromStr for MeterCluster {
             _ => Err(format!("unknown electricity meter cluster '{s}'")),
         }
     }
+}
+
+/// `type`: what the meter measures.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum MeterType {
+    #[default]
+    Electricity,
+    /// `m.gasMeter()`: flow rate and volume from seMetering
+    Gas,
 }
 
 /// `electricalMeasurementType`: which haElectricalMeasurement attributes are reported.
@@ -70,6 +81,7 @@ pub struct ForcedReporting {
 /// `m.electricityMeter(args)` arguments.
 #[derive(Clone, Default)]
 pub struct MeterArgs {
+    pub kind: MeterType,
     pub cluster: MeterCluster,
     pub measurement_type: MeasurementType,
     pub produced_energy: bool,
@@ -95,11 +107,21 @@ pub struct MeterArgs {
     pub metering: Option<Extend>,
     /// Properties set to `false` (`power`, `voltage`, `current`, `energy`): no expose, no reporting
     pub disabled: Vec<String>,
+    /// `tariffs`: energy of tariffs 1 and 2 (consumed and produced)
+    pub tariffs: bool,
+    /// `status` / `extendedStatus`: report seMetering's status attributes
+    pub status: bool,
+    pub extended_status: bool,
 }
 
 impl MeterArgs {
     fn on(&self, property: &str) -> bool {
         !self.disabled.iter().any(|d| d == property)
+    }
+
+    /// herdsman's gas branch: `cluster: "metering"` and `type: "gas"`.
+    fn gas(&self) -> bool {
+        self.kind == MeterType::Gas && self.cluster == MeterCluster::Metering
     }
 
     /// Power from seMetering (`instantaneousDemand`) instead of haElectricalMeasurement.
@@ -112,6 +134,7 @@ impl MeterArgs {
 /// herdsman `m.electricityMeter()`: power / voltage / current (+ AC frequency) from
 /// haElectricalMeasurement, energy (+ produced energy) from seMetering, or one of them by
 /// `cluster`. Configure reads each divisor / multiplier and scales the reportable change by it.
+/// With `kind: Gas` it is `m.gasMeter()`.
 pub fn electricity_meter(args: MeterArgs) -> Extend {
     let mut from_zigbee = vec![];
     let mut responders = vec![];
@@ -126,7 +149,14 @@ pub fn electricity_meter(args: MeterArgs) -> Extend {
         custom(&args.electrical_measurement, fz_electrical_measurement);
     }
     if args.cluster != MeterCluster::Electrical {
-        custom(&args.metering, fz_metering);
+        custom(
+            &args.metering,
+            if args.gas() {
+                fz_gas_metering
+            } else {
+                fz_metering
+            },
+        );
     }
     Extend {
         exposes: exposes(&args),
@@ -146,46 +176,67 @@ pub fn electricity_meter(args: MeterArgs) -> Extend {
 fn exposes(args: &MeterArgs) -> Vec<Expose> {
     let get = |e: Expose| e.with_access(access::STATE_GET);
     let diagnostic = |e: Expose| get(e).with_homeassistant(json!({"entityCategory": "diagnostic"}));
+    let plain = |e: Expose| e;
     let mut exposes = vec![];
-    let mut add = |enabled: bool, e: fn() -> Expose, wrap: &dyn Fn(Expose) -> Expose| {
+    let mut add = |enabled: bool, e: Expose, wrap: &dyn Fn(Expose) -> Expose| {
         if enabled {
-            exposes.push(wrap(e()));
+            exposes.push(wrap(e));
         }
     };
-    let plain = |e: Expose| e;
     let (power, voltage, current) = (args.on("power"), args.on("voltage"), args.on("current"));
+    let energy = args.on("energy");
     match args.cluster {
         MeterCluster::Both => {
-            add(power, presets::power, &get);
-            add(voltage, presets::voltage, &diagnostic);
-            add(args.ac_frequency, presets::ac_frequency, &diagnostic);
-            add(args.power_factor, presets::power_factor, &get);
-            add(args.apparent_power, presets::power_apparent, &plain);
-            add(current, presets::current, &get);
-            add(args.on("energy"), presets::energy, &get);
-            add(args.produced_energy, presets::produced_energy, &get);
+            add(power, presets::power(), &get);
+            add(voltage, presets::voltage(), &diagnostic);
+            add(args.ac_frequency, presets::ac_frequency(), &diagnostic);
+            add(args.power_factor, presets::power_factor(), &get);
+            add(args.apparent_power, presets::power_apparent(), &plain);
+            add(current, presets::current(), &get);
+            add(energy, presets::energy(), &get);
+            add(args.produced_energy, presets::produced_energy(), &get);
+            for e in tariff_exposes() {
+                add(args.tariffs, e, &plain);
+            }
+        }
+        MeterCluster::Metering if args.gas() => {
+            let numeric = |name: &str, unit: &str, description: &str| {
+                Expose::numeric(name, access::STATE_GET)
+                    .with_unit(unit)
+                    .with_description(description)
+            };
+            let flow = numeric("volume_flow_rate", "m³/h", "Instantaneous gas flow in m³/h");
+            add(power, flow, &plain);
+            add(
+                energy,
+                numeric("gas", "m³", "Total gas consumption in m³"),
+                &plain,
+            );
         }
         MeterCluster::Metering => {
-            add(power, presets::power, &get);
-            add(args.on("energy"), presets::energy, &get);
-            add(args.produced_energy, presets::produced_energy, &get);
+            add(power, presets::power(), &get);
+            add(energy, presets::energy(), &get);
+            add(args.produced_energy, presets::produced_energy(), &get);
+            for e in tariff_exposes() {
+                add(args.tariffs, e, &plain);
+            }
         }
         MeterCluster::Electrical => {
-            add(power, presets::power, &get);
-            add(voltage, presets::voltage, &diagnostic);
-            add(current, presets::current, &get);
-            add(args.ac_frequency, presets::ac_frequency, &diagnostic);
-            add(args.power_factor, presets::power_factor, &get);
-            add(args.apparent_power, presets::power_apparent, &plain);
+            add(power, presets::power(), &get);
+            add(voltage, presets::voltage(), &diagnostic);
+            add(current, presets::current(), &get);
+            add(args.ac_frequency, presets::ac_frequency(), &diagnostic);
+            add(args.power_factor, presets::power_factor(), &get);
+            add(args.apparent_power, presets::power_apparent(), &plain);
         }
     }
     if args.three_phase {
-        add(power, presets::power_phase_b, &get);
-        add(power, presets::power_phase_c, &get);
-        add(voltage, presets::voltage_phase_b, &diagnostic);
-        add(voltage, presets::voltage_phase_c, &diagnostic);
-        add(current, presets::current_phase_b, &get);
-        add(current, presets::current_phase_c, &get);
+        add(power, presets::power_phase_b(), &get);
+        add(power, presets::power_phase_c(), &get);
+        add(voltage, presets::voltage_phase_b(), &diagnostic);
+        add(voltage, presets::voltage_phase_c(), &diagnostic);
+        add(current, presets::current_phase_b(), &get);
+        add(current, presets::current_phase_c(), &get);
     }
     match &args.endpoint_names {
         Some(names) => exposes
@@ -196,7 +247,66 @@ fn exposes(args: &MeterArgs) -> Vec<Expose> {
     }
 }
 
+/// `tariffs: true`: energy consumed and produced in tariffs 1 and 2.
+fn tariff_exposes() -> Vec<Expose> {
+    [
+        (
+            "energy_tier_1",
+            "Energy consumed in tariff 1 (peak/high) - OBIS 1.8.1",
+        ),
+        (
+            "energy_tier_2",
+            "Energy consumed in tariff 2 (off-peak/low) - OBIS 1.8.2",
+        ),
+        (
+            "produced_energy_tier_1",
+            "Energy produced in tariff 1 (peak/high) - OBIS 2.8.1",
+        ),
+        (
+            "produced_energy_tier_2",
+            "Energy produced in tariff 2 (off-peak/low) - OBIS 2.8.2",
+        ),
+    ]
+    .map(|(name, description)| {
+        Expose::numeric(name, access::STATE_GET)
+            .with_unit("kWh")
+            .with_description(description)
+    })
+    .into()
+}
+
+/// The gas meter's `gas` key: reads `currentSummDelivered`, sets it in hundredths of m³ (and
+/// publishes the value as `energy`, as herdsman does).
+fn tz_gas() -> ToZigbee {
+    ToZigbee::new(["gas"])
+        .on_set(|_, value, _| {
+            let v = assert_number(value, None)?;
+            Ok(crate::SetResult {
+                actions: vec![write(
+                    "seMetering",
+                    "currentSummDelivered",
+                    crate::number_json((v * 100.0).round()),
+                )],
+                state: crate::Payload::from_iter([("energy".to_string(), value.clone())]),
+            })
+        })
+        .on_get(|_, set| {
+            let read = crate::ZclAction::read("seMetering", ["currentSummDelivered"]);
+            Ok(vec![crate::Action::Zcl(
+                read.endpoint(determine_endpoint(set, 0x0702)),
+            )])
+        })
+}
+
 fn to_zigbee(args: &MeterArgs) -> Vec<ToZigbee> {
+    if args.gas() {
+        return vec![
+            tz_gas(),
+            tz_metering_power(),
+            tz_read("status", "seMetering", &["status"]),
+            tz_read("extended_status", "seMetering", &["extendedStatus"]),
+        ];
+    }
     // herdsman's getters (tz.acvoltage, tz.currentsummdelivered, ...) read from
     // `determineEndpoint(entity, meta, cluster)`
     let electrical = |key: &str, attributes: &'static [&'static str]| {

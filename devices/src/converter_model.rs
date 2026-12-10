@@ -246,7 +246,7 @@ impl<'a> Meta<'a> {
             state,
             endpoints: &def.endpoints,
             store,
-            flags: def.flags,
+            flags: def.flags_for(device),
         }
     }
 
@@ -713,6 +713,19 @@ pub struct DefinitionFlags {
     pub omit_optional_level_and_color_params: bool,
     /// `meta.publishDuplicateTransaction`: converters never drop a repeated transaction number
     pub publish_duplicate_transaction: bool,
+    /// `meta.disableActionGroup`: command converters publish no `action_group`
+    pub disable_action_group: bool,
+    /// `meta.disableDefaultResponse`: cluster commands of `/set` are sent with the frame's
+    /// disable default response bit, without waiting for one (herdsman `utils.getOptions`).
+    pub disable_default_response: bool,
+}
+
+/// A [`DefinitionFlags`] flag that a definition sets for the devices matching a condition
+/// (herdsman meta given as a function of the entity, `(entity) => ..`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DefinitionFlag {
+    SupportsEnhancedHue,
+    DisableDefaultResponse,
 }
 
 impl DefinitionFlags {
@@ -726,6 +739,17 @@ impl DefinitionFlags {
                 || other.omit_optional_level_and_color_params,
             publish_duplicate_transaction: self.publish_duplicate_transaction
                 || other.publish_duplicate_transaction,
+            disable_action_group: self.disable_action_group || other.disable_action_group,
+            disable_default_response: self.disable_default_response
+                || other.disable_default_response,
+        }
+    }
+
+    /// Sets `flag`.
+    pub fn set(&mut self, flag: DefinitionFlag) {
+        match flag {
+            DefinitionFlag::SupportsEnhancedHue => self.supports_enhanced_hue = true,
+            DefinitionFlag::DisableDefaultResponse => self.disable_default_response = true,
         }
     }
 }

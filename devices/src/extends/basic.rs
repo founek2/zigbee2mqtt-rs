@@ -104,6 +104,23 @@ pub fn quirk_checkin_interval(seconds: u64) -> Extend {
     }
 }
 
+/// `m.linkQuality({reporting, attribute, reportingConfig})`: publishes the link quality of
+/// genBasic messages (no expose: the application adds `linkquality`); with `reporting`, configure
+/// reports `attribute` of genBasic so the device sends one regularly.
+pub fn link_quality(reporting: Option<(&str, ReportingConfig)>) -> Extend {
+    let configure = reporting
+        .and_then(|(attribute, cfg)| {
+            super::configure_for_reporting("genBasic", attribute, Some(cfg), access::GET, None)
+        })
+        .into_iter()
+        .collect();
+    Extend {
+        from_zigbee: vec![crate::converters::fz_linkquality_from_basic()],
+        configure,
+        ..Default::default()
+    }
+}
+
 /// `m.lightingBallast()`
 pub fn lighting_ballast() -> Extend {
     let level = |name: &str, description: &str| {

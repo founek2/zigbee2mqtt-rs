@@ -12,7 +12,7 @@ device(#{
     multi_endpoint: true,
 
     exposes: [
-        e::switch_().with_description("All Switches").set_access("state", access::STATE_SET),
+        e::switch_().set_access("state", access::STATE_SET).with_description("All Switches"),
         e::switch_().set_access("state", access::STATE_SET).with_endpoint("l1"),
         e::switch_().set_access("state", access::STATE_SET).with_endpoint("l2"),
         e::binary("backlight_mode", access::STATE_SET, "ON", "OFF").with_description("Mode of the backlight").with_category("config"),

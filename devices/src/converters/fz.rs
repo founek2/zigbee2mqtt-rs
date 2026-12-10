@@ -51,12 +51,18 @@ pub fn fz_device_temperature() -> FromZigbee {
     )
 }
 
+/// `fz.electrical_measurement`: [`electrical_measurement`] of a message not processed before.
 pub fn fz_electrical_measurement() -> FromZigbee {
     fz(
         "haElectricalMeasurement",
         REPORT,
         vec![],
-        Arc::new(electrical_measurement),
+        Arc::new(|msg, meta| {
+            if super::msg_processed(msg, meta) {
+                return None;
+            }
+            electrical_measurement(msg, meta)
+        }),
     )
 }
 
@@ -123,12 +129,57 @@ pub fn electrical_measurement(msg: &ZclMessage, meta: &Meta) -> Option<Payload> 
     Some(p)
 }
 
+/// `fz.gas_metering`: flow rate (`volume_flow_rate`) and volume (`gas`) scaled by the cached
+/// multiplier / divisor and rounded to 2 decimals, `status` and `extended_status` as they are.
+pub fn fz_gas_metering() -> FromZigbee {
+    fz(
+        "seMetering",
+        REPORT,
+        vec![],
+        Arc::new(|msg, meta| {
+            if super::msg_processed(msg, meta) {
+                return None;
+            }
+            let m = cached(meta, msg, "seMetering", "multiplier");
+            let d = cached(meta, msg, "seMetering", "divisor");
+            // `multiplier && divisor ? multiplier / divisor : null`
+            let factor = match (m, d) {
+                (Some(m), Some(d)) if m != 0.0 && d != 0.0 => m / d,
+                _ => 1.0,
+            };
+            let mut p = Payload::new();
+            for (attribute, property) in [
+                ("instantaneousDemand", "volume_flow_rate"),
+                ("currentSummDelivered", "gas"),
+            ] {
+                if let Some(v) = num(&msg.data, attribute) {
+                    let rounded = crate::number::precision_round(v * factor, 2);
+                    p.insert(meta.postfix(property, msg), number_json(rounded));
+                }
+            }
+            for (attribute, property) in
+                [("status", "status"), ("extendedStatus", "extended_status")]
+            {
+                if let Some(v) = msg.data.get(attribute) {
+                    p.insert(meta.postfix(property, msg), v.clone());
+                }
+            }
+            Some(p)
+        }),
+    )
+}
+
+/// `fz.metering`: power, energy and the tariffs' energy, scaled by the cached multiplier /
+/// divisor.
 pub fn fz_metering() -> FromZigbee {
     fz(
         "seMetering",
         REPORT,
         vec![],
         Arc::new(|msg, meta| {
+            if super::msg_processed(msg, meta) {
+                return None;
+            }
             let m = cached(meta, msg, "seMetering", "multiplier");
             let d = cached(meta, msg, "seMetering", "divisor");
             let factor = match (m, d) {
@@ -302,6 +353,7 @@ pub fn fz_command_toggle() -> FromZigbee {
             }
             Some(super::with_action_group(
                 msg,
+                meta,
                 Payload::from_iter([("action".to_string(), json!(meta.postfix("toggle", msg)))]),
             ))
         }),

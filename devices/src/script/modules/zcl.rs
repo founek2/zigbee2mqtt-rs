@@ -283,6 +283,14 @@ pub(in crate::script) fn zcl_module() -> Module {
     FuncRegistration::new("wait").set_into_module(&mut m, |ms: i64| Action::Wait {
         ms: u64::try_from(ms).unwrap_or(0),
     });
+    // `m.writeTimeDaily({endpointId})`'s poll: genTime `time` = the local time since 2000
+    FuncRegistration::new("write_local_time").set_into_module(
+        &mut m,
+        |endpoint: i64| -> RhaiResult<Action> {
+            let endpoint = u8::try_from(endpoint).map_err(|_| "write_local_time: bad endpoint")?;
+            Ok(Action::WriteLocalTime { endpoint })
+        },
+    );
     // `setTimeout(.., ms)`: `a` runs later, not waited for
     FuncRegistration::new("delayed").set_into_module(&mut m, |ms: i64, a: Action| {
         Action::Delayed {
@@ -377,12 +385,15 @@ pub(in crate::script) fn zcl_module() -> Module {
 
 /// `#{ manufacturer_name: [..], app_version: [..], sw_build_id: [..] }` of `zcl::if_device`.
 pub(in crate::script) fn device_condition(c: &Map) -> RhaiResult<crate::DeviceCondition> {
-    const KEYS: [&str; 5] = [
+    const KEYS: [&str; 8] = [
         "manufacturer_name",
         "app_version",
         "sw_build_id",
+        "endpoint",
+        "input_cluster",
         "all",
         "any",
+        "not",
     ];
     if let Some(k) = c.keys().find(|k| !KEYS.contains(&k.as_str())) {
         return Err(format!("device condition: unknown key '{k}' (expected {KEYS:?})").into());
@@ -410,6 +421,31 @@ pub(in crate::script) fn device_condition(c: &Map) -> RhaiResult<crate::DeviceCo
             device_condition(&m)
         })
         .collect::<RhaiResult<_>>()?;
+    let number = |v: &Dynamic, what: &str| -> RhaiResult<i64> {
+        v.as_int()
+            .map_err(|_| format!("device condition: {what} must be numbers").into())
+    };
+    let endpoints = list("endpoint")
+        .iter()
+        .map(|v| Ok(u8::try_from(number(v, "endpoint")?).map_err(|e| e.to_string())?))
+        .collect::<RhaiResult<_>>()?;
+    // `input_cluster: [[endpoint, cluster], ..]`
+    let input_clusters = list("input_cluster")
+        .into_iter()
+        .map(|pair| {
+            let pair = pair.into_array().unwrap_or_default();
+            let [ep, cluster] = pair.as_slice() else {
+                return Err(
+                    "device condition: input_cluster holds [endpoint, cluster] pairs".into(),
+                );
+            };
+            let ep = u8::try_from(number(ep, "input_cluster")?).map_err(|e| e.to_string())?;
+            let cluster =
+                u16::try_from(number(cluster, "input_cluster")?).map_err(|e| e.to_string())?;
+            Ok((ep, cluster))
+        })
+        .collect::<RhaiResult<_>>()?;
+    let flag = |k: &str| c.get(k).and_then(|v| v.as_bool().ok()).unwrap_or(false);
     Ok(crate::DeviceCondition {
         manufacturer_names: list("manufacturer_name")
             .iter()
@@ -420,8 +456,11 @@ pub(in crate::script) fn device_condition(c: &Map) -> RhaiResult<crate::DeviceCo
             .iter()
             .map(ToString::to_string)
             .collect(),
-        all: c.get("all").and_then(|v| v.as_bool().ok()).unwrap_or(false),
+        endpoints,
+        input_clusters,
+        all: flag("all"),
         any,
+        not: flag("not"),
     })
 }
 
@@ -451,6 +490,10 @@ mod tests {
         assert_eq!(eval("zcl::wait(500)"), Ok(Action::Wait { ms: 500 }));
         let delayed = eval(r#"zcl::delayed(100, zcl::read("genOnOff", ["onOff"]))"#).unwrap();
         assert!(matches!(delayed, Action::Delayed { ms: 100, .. }));
+        assert_eq!(
+            eval("zcl::write_local_time(1)"),
+            Ok(Action::WriteLocalTime { endpoint: 1 })
+        );
     }
 
     /// `try { .. } catch { .. }`: Centralite 4257050-RZHAC saves the divisors when reading them

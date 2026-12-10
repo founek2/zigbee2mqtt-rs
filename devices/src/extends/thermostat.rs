@@ -81,6 +81,51 @@ pub fn custom_local_temperature_calibration_range() -> Extend {
     }
 }
 
+/// `m.thermostatUi({endpointNames})` (its other arguments at their defaults): temperature
+/// display mode and keypad lockout of `hvacUserInterfaceCfg`; configure binds the cluster and
+/// reports `keypadLockout`.
+pub fn thermostat_ui(endpoint_names: Option<Vec<String>>) -> Extend {
+    const UI: &str = "hvacUserInterfaceCfg";
+    let names = endpoint_names.as_deref();
+    let values = |table: &[(i64, &str)]| table.iter().map(|(_, v)| (*v).into()).collect();
+    let mut exposes = super::expose_endpoints(
+        Expose::enumeration(
+            "temperature_display_mode",
+            access::ALL,
+            values(t::TEMPERATURE_DISPLAY),
+        )
+        .with_description("Temperature display mode"),
+        names,
+    );
+    exposes.extend(super::expose_endpoints(
+        Expose::enumeration("keypad_lockout", access::ALL, values(t::KEYPAD_LOCKOUT))
+            .with_description("Keypad lockout mode"),
+        names,
+    ));
+    let reporting = ReportingConfig {
+        min: 10,
+        max: 3600,
+        change: 0.0,
+    };
+    let configure = [
+        Some(super::configure_for_binding(UI, ClusterSide::Input, names)),
+        super::configure_for_reporting(
+            UI,
+            "keypadLockout",
+            Some(reporting),
+            access::STATE_GET,
+            names,
+        ),
+    ];
+    Extend {
+        exposes,
+        from_zigbee: vec![t::fz_hvac_user_interface()],
+        to_zigbee: vec![t::tz_temperature_display_mode(), t::tz_keypad_lockout()],
+        configure: configure.into_iter().flatten().collect(),
+        ..Default::default()
+    }
+}
+
 /// The converter and reporting of one part, unless skipped.
 fn part(
     args: &ThermostatArgs,

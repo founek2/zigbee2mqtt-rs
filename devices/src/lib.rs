@@ -38,11 +38,11 @@ pub use payload::{Fields, PayloadExt};
 pub use protocol::zcl::{CustomAttribute, CustomCluster};
 
 pub use converter_model::{
-    ConvertTarget, DefinitionFlags, DeviceEvent, DynamicExposes, EndpointNames, EventHook, Extend,
-    FromZigbee, FzImpl, GetImpl, GroupMemberMeta, GroupMeta, MessageType, Meta, NativeExposes,
-    NativeFz, NativeGet, NativeSet, Payload, Poll, REPORT, RespondImpl, Responder, Routed,
-    ScriptClosure, ScriptEnv, ScriptFn, SetImpl, SetMeta, SetResult, TimeResponse, ToZigbee,
-    ZclMessage, command_types,
+    ConvertTarget, DefinitionFlag, DefinitionFlags, DeviceEvent, DynamicExposes, EndpointNames,
+    EventHook, Extend, FromZigbee, FzImpl, GetImpl, GroupMemberMeta, GroupMeta, MessageType, Meta,
+    NativeExposes, NativeFz, NativeGet, NativeSet, Payload, Poll, REPORT, RespondImpl, Responder,
+    Routed, ScriptClosure, ScriptEnv, ScriptFn, SetImpl, SetMeta, SetResult, TimeResponse,
+    ToZigbee, ZclMessage, command_types,
 };
 pub use number::{number_json, precision_round};
 pub use registry::{ConvertError, Location, Registry, Verb};

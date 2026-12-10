@@ -10,7 +10,7 @@ device(#{
     description: "Smart circuit breaker",
 
     exposes: [
-        e::switch_().with_description("Circuit Breaker Switch").set_access("state", access::STATE_SET),
+        e::switch_().set_access("state", access::STATE_SET).with_description("Circuit Breaker Switch"),
         e::energy().with_description("Total Forward Energy (kWh)"),
         e::numeric("reverse_energy", access::STATE).with_unit("kWh").with_description("Total Reverse Energy (kWh)"),
         e::power().with_description("Active Power (W)"),

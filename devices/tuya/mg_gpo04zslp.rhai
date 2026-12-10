@@ -10,10 +10,10 @@ device(#{
     description: "2 x socket + 1 x light with master switch and metering",
 
     exposes: [
-        e::switch_().with_description("Master switch controlling all relays").set_access("state", access::STATE_SET).with_endpoint("master"),
-        e::switch_().with_description("Light relay").set_access("state", access::STATE_SET).with_endpoint("light"),
-        e::switch_().with_description("Left socket").set_access("state", access::STATE_SET).with_endpoint("left"),
-        e::switch_().with_description("Right socket").set_access("state", access::STATE_SET).with_endpoint("right"),
+        e::switch_().set_access("state", access::STATE_SET).with_description("Master switch controlling all relays").with_endpoint("master"),
+        e::switch_().set_access("state", access::STATE_SET).with_description("Light relay").with_endpoint("light"),
+        e::switch_().set_access("state", access::STATE_SET).with_description("Left socket").with_endpoint("left"),
+        e::switch_().set_access("state", access::STATE_SET).with_description("Right socket").with_endpoint("right"),
         e::voltage().with_description("Line voltage reported by the outlet"),
         e::current().with_description("Line current reported by the outlet"),
         e::numeric("energy_wh", access::STATE).with_unit("Wh").with_description("Accumulated energy (raw Wh counter)"),

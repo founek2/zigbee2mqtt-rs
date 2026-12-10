@@ -152,6 +152,29 @@ pub(in crate::script) fn register_expose_builders(engine: &mut Engine) {
         .register_fn("with_color_temp_startup", |e: &mut Expose, range: Array| {
             e.clone().with_color_temp_startup(mireds(&range))
         })
+        // Light.withLevelConfig(features): all features without them
+        .register_fn("with_level_config", |e: &mut Expose| {
+            let all = crate::exposes::level_config::ALL_LEVEL_CONFIG.map(String::from);
+            e.clone().with_level_config(&all)
+        })
+        .register_fn("with_level_config", |e: &mut Expose, features: Array| {
+            let features: Vec<String> = features.iter().map(ToString::to_string).collect();
+            e.clone().with_level_config(&features)
+        })
+        // Switch.withState(property, toggle, description, access = ALL)
+        .register_fn(
+            "with_state",
+            |e: &mut Expose, property: &str, toggle: bool, description: &str| {
+                e.clone()
+                    .with_state(property, toggle, description, access::ALL)
+            },
+        )
+        .register_fn(
+            "with_state",
+            |e: &mut Expose, property: &str, toggle: bool, description: &str, a: i64| {
+                e.clone().with_state(property, toggle, description, a)
+            },
+        )
         .register_fn("with_color", |e: &mut Expose, modes: Array| {
             let modes: Vec<String> = modes.iter().map(ToString::to_string).collect();
             let modes: Vec<&str> = modes.iter().map(String::as_str).collect();
@@ -208,6 +231,8 @@ pub(in crate::script) fn expose_module() -> Module {
             $( FuncRegistration::new($name).set_into_module(&mut m, $f); )*
         };
     }
+    // e.switch(description)
+    FuncRegistration::new("switch_").set_into_module(&mut m, |d: &str| Expose::switch(d));
     preset! {
         "switch_" => presets::switch,
         "power" => presets::power,

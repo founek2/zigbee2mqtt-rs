@@ -39,6 +39,7 @@ fn meta_map(meta: &Meta) -> serde_json::Map<String, Json> {
         "model_id": meta.device.model_id,
         "manufacturer_name": meta.device.manuf_name,
         "sw_build_id": meta.device.sw_build_id,
+        "date_code": meta.device.date_code,
     });
     serde_json::Map::from_iter([
         ("model".into(), Json::from(meta.model)),

@@ -6,19 +6,6 @@ use serde_json::json;
 
 use super::*;
 
-fn convert_with(
-    reg: &Registry,
-    def: &Definition,
-    dev: &DeviceRecord,
-    options: Json,
-    m: ZclMessage,
-) -> Json {
-    let (options, state) = (data(options), Payload::new());
-    let dev = &Arc::new(dev.test_copy());
-    let meta = meta(reg, def, dev, &options, &state);
-    Json::Object(reg.convert_from_zigbee(def, &m, &meta))
-}
-
 #[test]
 fn smoke_test_bit_and_gas_sensitivity() {
     let reg = registry();

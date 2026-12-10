@@ -1,7 +1,9 @@
 //! herdsman's `utils.*` helpers as global functions: `to_number`, `assert_string`,
 //! `assert_number`, `get_from_lookup`, `on_off`, `precision_round`, `add_action_group`,
-//! `postfix_with_endpoint_name`; JavaScript's `Number(v)` / `String(v)` / `Math.round(v)` /
-//! `JSON.parse(s)` as `js_number`, `js_string`, `math_round`, `parse_json`.
+//! `postfix_with_endpoint_name`; JavaScript's `Number(v)` / `String(v)` / `!!v` / `Math.round(v)`
+//! / `JSON.parse(s)` / `JSON.stringify(v)` / `v.toFixed(n)` as `js_number`, `js_string`,
+//! `js_truthy`, `math_round`, `parse_json`, `json_stringify`, `to_fixed`; `logger.warning(text)` as
+//! `log_warning(text)`.
 
 use rhai::{Dynamic, Engine, Map};
 
@@ -64,6 +66,14 @@ pub(in crate::script) fn register_utils(engine: &mut Engine) {
         js::math_round(js::number(&to_json(&value)))
     });
     // `JSON.parse(text)`, throwing on invalid JSON
+    // `!!v`
+    engine.register_fn("js_truthy", |value: Dynamic| js::truthy(&to_json(&value)));
+    // `JSON.stringify(v)`
+    engine.register_fn("json_stringify", |value: Dynamic| {
+        to_json(&value).to_string()
+    });
+    // herdsman's `logger.warning(text, NS)`
+    engine.register_fn("log_warning", |text: &str| tracing::warn!("{text}"));
     engine.register_fn("parse_json", |text: &str| -> RhaiResult<Dynamic> {
         serde_json::from_str::<serde_json::Value>(text)
             .map(|v| super::super::convert::to_dyn(&v))
@@ -131,6 +141,13 @@ pub(in crate::script) fn register_utils(engine: &mut Engine) {
     engine.register_fn("precision_round", |v: i64, n: i64| {
         crate::precision_round(v as f64, n.clamp(0, 10) as u32)
     });
+    // `v.toFixed(n)`, a string
+    engine.register_fn("to_fixed", |v: f64, n: i64| {
+        js::to_fixed(v, usize::try_from(n).unwrap_or(0))
+    });
+    engine.register_fn("to_fixed", |v: i64, n: i64| {
+        js::to_fixed(v as f64, usize::try_from(n).unwrap_or(0))
+    });
 }
 
 #[cfg(test)]
@@ -173,6 +190,26 @@ mod tests {
         assert_eq!(
             eval("[on_off(1), on_off(0), on_off(()), on_off(\"x\"), on_off(false)]"),
             Ok(json!(["ON", "OFF", "OFF", "ON", "OFF"]))
+        );
+    }
+
+    /// `v.toFixed(n)` is a string; `JSON.stringify` writes a Rhai map's keys sorted (its order);
+    /// `!!v`.
+    #[test]
+    fn to_fixed_stringify_truthy() {
+        assert_eq!(
+            eval("[to_fixed((75 - 70) * 1.7, 1), to_fixed(51, 1), to_fixed(1.25, 1)]"),
+            Ok(json!(["8.5", "51.0", "1.3"]))
+        );
+        assert_eq!(
+            eval(r#"json_stringify(#{ b: [1, 2.5], a: "x" })"#),
+            Ok(json!(r#"{"a":"x","b":[1,2.5]}"#))
+        );
+        assert_eq!(
+            eval(
+                r#"[js_truthy(()), js_truthy(0), js_truthy(""), js_truthy(1), js_truthy("0"), js_truthy(false)]"#
+            ),
+            Ok(json!([false, false, false, true, true, false]))
         );
     }
 

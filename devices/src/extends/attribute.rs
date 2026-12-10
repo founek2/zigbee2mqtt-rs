@@ -161,13 +161,16 @@ impl AttributeArgs {
 }
 
 /// `scale` of `m.numeric()`.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub enum Scale {
     /// A number: reports are divided by it, written values multiplied (and rounded).
     Factor(f64),
     /// A function, `scale(value, "from")` of reports; only for read-only numerics
     /// (`m.illuminance()`'s `luxScale`), its `"to"` side isn't ported.
     From(fn(f64) -> f64),
+    /// A function written in the script, `|v, meta| ..`, as [`From`](Self::From); `()` publishes
+    /// nothing.
+    Script(crate::ScriptClosure),
 }
 
 /// Numeric specifics of `m.numeric()`.
@@ -196,17 +199,24 @@ pub fn numeric(a: AttributeArgs, n: NumericArgs) -> Extend {
     if let Some(v) = &n.value_step {
         e = e.with_value_step(v.clone());
     }
-    let (name, attribute, scale, precision) =
-        (a.name.clone(), a.attribute.clone(), n.scale, n.precision);
+    let (name, attribute, precision) = (a.name.clone(), a.attribute.clone(), n.precision);
+    let scale = n.scale.clone();
     let from_zigbee = vec![fz(
         &a.cluster,
         REPORT,
         vec![],
-        Arc::new(move |msg, _| {
+        Arc::new(move |msg, meta| {
             let mut v = num(&msg.data, &attribute)?;
-            match scale {
+            match &scale {
                 Some(Scale::Factor(s)) => v /= s,
                 Some(Scale::From(f)) => v = f(v),
+                Some(Scale::Script(f)) => match f.call_value(&number_json(v), meta) {
+                    Ok(scaled) => v = js::number(&scaled?),
+                    Err(e) => {
+                        tracing::error!("{}: {name}: {e:#}", meta.device.ieee_addr);
+                        return None;
+                    }
+                },
                 None => {}
             }
             if let Some(p) = precision {
@@ -220,9 +230,9 @@ pub fn numeric(a: AttributeArgs, n: NumericArgs) -> Extend {
         let v = value
             .as_f64()
             .ok_or_else(|| anyhow::anyhow!("'{key}' must be a number, got {value}"))?;
-        let mut payload = match scale {
+        let mut payload = match n.scale {
             Some(Scale::Factor(s)) => (v * s).round(),
-            Some(Scale::From(_)) | None => v,
+            Some(Scale::From(_) | Scale::Script(_)) | None => v,
         };
         if let Some(p) = precision {
             payload = crate::precision_round(payload, p);
@@ -302,5 +312,23 @@ pub fn enum_lookup(a: AttributeArgs, lookup_table: Vec<(String, Json)>) -> Exten
             state: Payload::from_iter([(key.to_string(), value.clone())]),
         })
     });
+    a.finish(e, from_zigbee, to_zigbee)
+}
+
+/// `m.text()`: a string attribute. herdsman's setter calls `validate(value)`, which only text
+/// extends with a `validate` function can do; without one the set fails, as in herdsman.
+pub fn text(a: AttributeArgs) -> Extend {
+    let e = a.decorate(Expose::text(&a.name, a.access));
+    let (name, attribute) = (a.name.clone(), a.attribute.clone());
+    let from_zigbee = vec![fz(
+        &a.cluster,
+        REPORT,
+        vec![],
+        Arc::new(move |msg, _| {
+            let v = msg.data.get(&attribute)?;
+            Some(Payload::from_iter([(name.clone(), v.clone())]))
+        }),
+    )];
+    let to_zigbee = a.to_zigbee(|_, _, _| anyhow::bail!("validate is not a function"));
     a.finish(e, from_zigbee, to_zigbee)
 }

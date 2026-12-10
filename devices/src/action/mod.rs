@@ -204,6 +204,9 @@ pub enum Action {
     },
     /// Fails with `message` (herdsman converters throwing their own error).
     Fail(String),
+    /// herdsman-converters `m.writeTimeDaily({endpointId})`: writes genTime `time` of
+    /// `endpoint`, the local time in seconds since 2000 when it runs, with `sendPolicy: "queue"`.
+    WriteLocalTime { endpoint: u8 },
 }
 
 impl From<ZclAction> for Action {
@@ -488,6 +491,7 @@ impl Action {
             | Action::EnsureIasEnrollment { .. }
             | Action::Restore(_)
             | Action::Fail(_)
+            | Action::WriteLocalTime { .. }
             | Action::ReadInBatches { .. }) => leaf,
         }
     }

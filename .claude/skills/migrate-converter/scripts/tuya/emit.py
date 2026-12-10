@@ -14,6 +14,7 @@ import json, os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from expose import expose  # noqa: E402
+import inline  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(HERE, *[".."] * 5))
 DEFS = os.environ.get("TUYA_DEFS", "tuya_defs.json")
@@ -37,12 +38,61 @@ VALUE_CONVERTERS = supported_value_converters() | set(re.findall(
 
 
 def dp_value(v):
-    """A lookup value: bool, number or tuya::enum_(n)."""
+    """A lookup value: bool, number, string or tuya::enum_(n)."""
     if isinstance(v, dict) and "tuya_enum" in v:
         return f"tuya::enum_({v['tuya_enum']})"
     if isinstance(v, (bool, int, float)):
         return json.dumps(v)
+    if isinstance(v, str):
+        return q(v)
     raise Unsupported(f"lookup value {v}")
+
+
+def js_lookup_table(src):
+    """A JS lookup literal `{ OPEN: tuya.enum(0), "6-1": 2, on: true }` -> a Rhai map."""
+    body = src.strip()
+    if not (body.startswith("{") and body.endswith("}")):
+        raise Unsupported(f"lookup function table {body[:40]}")
+    parts = []
+    for entry in (e.strip() for e in body[1:-1].split(",")):
+        if not entry:
+            continue
+        m = re.fullmatch(r'(?:"([^"]+)"|(\w+)): (.+)', entry)
+        if not m:
+            raise Unsupported(f"lookup function entry {entry[:40]}")
+        key, value = m.group(1) or m.group(2), m.group(3).strip()
+        e = re.fullmatch(r"tuya\.enum\((\d+)\)", value)
+        if e:
+            value = f"tuya::enum_({e.group(1)})"
+        elif not re.fullmatch(r"-?\d+(\.\d+)?|true|false|\"[^\"]*\"", value):
+            raise Unsupported(f"lookup function value {value[:40]}")
+        parts.append(f"{q(key)}: {value}")
+    return "#{ " + ", ".join(parts) + " }"
+
+
+def lookup_function(fn, fallback):
+    """`basic.lookup((options, device) => ..)`: `options.invert_cover ? {a} : {b}`, or
+    `if (device.manufacturerName === "x" || ..) { return {a}; } return {b};` -> a lookup with
+    `when` cases."""
+    src = re.sub(r"//[^\n]*", "", fn)
+    src = re.sub(r"\s+", " ", src).strip()
+    tail = "" if fallback is None else f", fallback: {json.dumps(fallback)}"
+    m = re.fullmatch(r"\(?(\w+)\)? => \1\.(\w+) \? (\{[^{}]*\}) : (\{[^{}]*\})", src)
+    if m:
+        a, b = js_lookup_table(m.group(3)), js_lookup_table(m.group(4))
+        return f"#{{ lookup: {b}, when: [#{{ option: {q(m.group(2))}, lookup: {a} }}]{tail} }}"
+    m = re.fullmatch(r"\(\w+, (\w+)\) => \{ if \(([^{}]*)\) \{ return (\{[^{}]*\}); \} return (\{[^{}]*\}); \}", src)
+    if m:
+        names = []
+        for term in m.group(2).split(" || "):
+            t = re.fullmatch(m.group(1) + r'\.manufacturerName === "([^"]+)"', term.strip())
+            if not t:
+                raise Unsupported(f"lookup function condition {term[:50]}")
+            names.append(t.group(1))
+        a, b = js_lookup_table(m.group(3)), js_lookup_table(m.group(4))
+        when = f"#{{ device: #{{ manufacturer_name: {json.dumps(names)} }}, lookup: {a} }}"
+        return f"#{{ lookup: {b}, when: [{when}]{tail} }}"
+    raise Unsupported("value converter basic.lookup function")
 
 
 def value_converter(c):
@@ -64,6 +114,11 @@ def value_converter(c):
             if not isinstance(args[1], (str, bool, int, float)):
                 raise Unsupported(f"value converter basic.lookup fallback {args[1]!r}")
             return f"#{{ lookup: {table}, fallback: {json.dumps(args[1])} }}"
+        if name == "basic.lookup" and 1 <= len(args) <= 2 and isinstance(args[0], dict) and "fn" in args[0]:
+            fallback = args[1] if len(args) == 2 else None
+            if fallback is not None and not isinstance(fallback, (str, bool, int, float)):
+                raise Unsupported(f"value converter basic.lookup fallback {fallback!r}")
+            return lookup_function(args[0]["fn"], fallback)
         if name == "thermostatSystemModeAndPresetMap" and len(args) == 1 and set(args[0]) <= {"fromMap", "toMap"}:
             keys = {"deviceMode": "running_mode", "systemMode": "system_mode", "preset": "preset"}
             def state(s):
@@ -73,6 +128,10 @@ def value_converter(c):
             from_map = ", ".join(f"{q(k)}: {state(v)}" for k, v in args[0].get("fromMap", {}).items())
             to_map = ", ".join(f"{q(k)}: {dp_value(v)}" for k, v in args[0].get("toMap", {}).items())
             return f"#{{ mode_map: #{{ from: #{{ {from_map} }}, to: #{{ {to_map} }} }} }}"
+        if name == "basic.divideByWithLimits" and len(args) == 3:
+            return f"#{{ divide_by_with_limits: {json.dumps(args)} }}"
+        if name == "basic.raw" and not args:
+            return q("raw")
         if name == "basic.divideBy" and len(args) == 1:
             return f"#{{ divide_by: {json.dumps(args[0])} }}"
         if name == "basic.scale" and len(args) == 4:
@@ -108,8 +167,13 @@ def value_converter(c):
             return f"#{{ utf8_bytes: {limit.group(1)} }}"
         if "String.fromCharCode(code)" in srcs["from"] and "charCodeAt(0)" in srcs["to"]:
             return f"#{{ char_codes: {limit.group(1)} }}"
+    # a keyless `from` publishing another converter's value under a key
+    keyed = re.fullmatch(r"\(v, meta, options, publish\) => \{ return \{ (\w+): tuya\.valueConverter\.(\w+)"
+                         r"\.from\(v, meta, options, publish\), \}; \}", inline.normalize(srcs.get("from", "")))
+    if set(c) == {"from"} and keyed and keyed.group(2) in VALUE_CONVERTERS:
+        return f"#{{ from: {q(keyed.group(2))}, result_key: {q(keyed.group(1))} }}"
     if srcs and set(c) <= {"from", "to"} and set(srcs) == set(c):
-        sides = {side: inline_side(side, srcs[side]) for side in srcs}
+        sides = {side: inline_side(side, srcs[side]) or inline.side(srcs[side]) for side in srcs}
         if all(sides.values()):
             return "#{ " + ", ".join(f"{side}: {v}" for side, v in sides.items()) + " }"
     raise Unsupported("value converter function")
@@ -202,6 +266,9 @@ FZ = {**{f"fz.{k}": f"fz::{k}()" for k in (
           "ota_report")},
       "fz.on_off": "fz::on_off()", "fz.electrical_measurement": "fz::electrical_measurement()",
       "fz.metering": "fz::metering()", "fz.ignore_basic_report": None, "fz.ignore_temperature_report": None,
+      **{f"fz.{k}": f"fz::{k}()" for k in (
+          "co2", "soil_moisture", "occupancy_timeout", "hw_version", "command_on_state", "command_off_state",
+          "curtain_position_analog_output", "on_off_force_multiendpoint", "ewelink_action")},
 
       "tuya.fz.power_outage_memory": "tuya::fz_power_outage_memory()",
       "tuya.fz.cover_options": "tuya::fz_cover_options()", "tuya.fz.cover_options_2": "tuya::fz_cover_options_2()",
@@ -243,7 +310,10 @@ FZ = {**{f"fz.{k}": f"fz::{k}()" for k in (
       "lumi.fromZigbee.lumi_curtain_options": "lumi::fz_curtain_options()",
       # a responder (an extend of converters only, allowed in from_zigbee)
       "legrand.fzLegrand.stop_poll_on_checkin": "legrand::stop_poll_on_checkin()"}
-TZ = {"tz.on_off": "tz::on_off()", "tz.battery_percentage_remaining": "tz::battery_percentage_remaining()", "tuya.tz.power_on_behavior_1": "tuya::tz_power_on_behavior_1()",
+TZ = {**{f"tz.{k}": f"tz::{k}()" for k in ("identify", "squawk", "TYZB01_on_off", "thermostat_ac_louver_position")},
+      # herdsman's generic tz.factory_reset (prepareDefinition) comes first and takes `reset`
+      "tz.factory_reset": None,
+      "tz.on_off": "tz::on_off()", "tz.battery_percentage_remaining": "tz::battery_percentage_remaining()", "tuya.tz.power_on_behavior_1": "tuya::tz_power_on_behavior_1()",
       "tuya.tz.switch_type": "tuya::tz_switch_type()",
       "tuya.tz.power_on_behavior_2": "tuya::tz_power_on_behavior_2()",
       "tuya.tz.do_not_disturb": "tuya::tz_do_not_disturb()",
@@ -355,10 +425,14 @@ def predicate(fn):
         names = re.findall(r'"([^"]+)"', m.group(3))
         key = "unless_manufacturer" if m.group(2) else "if_manufacturer"
         return f"#{{ {key}: [{', '.join(q(n) for n in names)}] }}"
-    m = re.fullmatch(r'\(?(\w+)\)? => \1 (===|!==) "([^"]+)"', src)
+    # `m === "a" || m === "b"` / `m !== "a" && m !== "b"`
+    m = re.fullmatch(r'\(?(\w+)\)? => (.*)', src)
     if m:
-        key = "unless_manufacturer" if m.group(2) == "!==" else "if_manufacturer"
-        return f"#{{ {key}: [{q(m.group(3))}] }}"
+        arg, body = m.group(1), m.group(2)
+        for op, sep, key in (("===", " || ", "if_manufacturer"), ("!==", " && ", "unless_manufacturer")):
+            terms = [re.fullmatch(rf'{arg} {op} "([^"]+)"', t.strip()) for t in body.split(sep)]
+            if all(terms):
+                return f"#{{ {key}: [{', '.join(q(t.group(1)) for t in terms)}] }}"
     raise Unsupported(f"predicate {src[:80]}")
 
 
@@ -423,6 +497,21 @@ def entity_manufacturer_condition(fn):
             raise Unsupported(f"meta predicate term {term[:60]}")
         names.append(m.group(1))
     return "#{ manufacturer_name: " + json.dumps(names) + " }"
+
+
+def entity_condition(fn):
+    """A definition meta function of the entity's device -> a device condition map:
+    `(entity) => !!entity.getDevice().getEndpoint(12)`, and
+    `(entity) => !entity.getDevice().getEndpoint(1).inputClusters.includes(2821)`."""
+    src = re.sub(r"\s+", " ", fn).strip()
+    m = re.fullmatch(r"\(?(\w+)\)? => !!\1\.getDevice\(\)\.getEndpoint\((\d+)\)", src)
+    if m:
+        return f"#{{ endpoint: [{m.group(2)}] }}"
+    m = re.fullmatch(r"\(?(\w+)\)? => (!?)\1\.getDevice\(\)\.getEndpoint\((\d+)\)\.inputClusters\.includes\((\d+)\)", src)
+    if m:
+        neg = "not: true, " if m.group(2) else ""
+        return f"#{{ {neg}input_cluster: [[{m.group(3)}, {m.group(4)}]] }}"
+    raise Unsupported(f"meta function {src[:60]}")
 
 
 def rhai_map(v):
@@ -505,6 +594,9 @@ def reporting_value(v):
     # `reporting: null` overrides the default and is falsy like false (`if (reporting)`)
     if v is False or v is None:
         return "false"
+    # `{...config, attribute}`: an `attribute` in the config is overridden by the extend's
+    if isinstance(v, dict):
+        v = {k: x for k, x in v.items() if k != "attribute"}
     if isinstance(v, dict) and set(v) <= {"min", "max", "change"}:
         return "#{ " + ", ".join(f"{k}: {json.dumps(x)}" for k, x in v.items()) + " }"
     raise Unsupported(f"reporting {v}")
@@ -550,7 +642,7 @@ ATTRIBUTE_ARGS = {"name": ("name", q), "cluster": ("cluster", lambda v: q(str(v)
                   "access": ("access", access_value), "entityCategory": ("entity_category", q),
                   "label": ("label", q), "zigbeeCommandOptions": ("manufacturer_code", manufacturer_value),
                   "reporting": ("reporting", reporting_value), "endpointName": ("endpoint_name", q),
-                  "endpointNames": ("endpoint_names", PLAIN)}
+                  "endpointNames": ("endpoint_names", PLAIN), "homeassistant": ("homeassistant", lambda v: rhai_map(v))}
 def manufacturer_zone_attributes(v):
     keys = {"name": "name", "bit": "bit", "valueOn": "value_on", "valueOff": "value_off",
             "description": "description", "entityCategory": "entity_category"}
@@ -560,9 +652,12 @@ def manufacturer_zone_attributes(v):
 
 
 def illuminance_scale(v):
-    """`scale: (v) => v` (the attribute is lux already) → `scale: "raw"`."""
+    """`scale: (v) => v` (the attribute is lux already) → `scale: "raw"`; another function →
+    its closure from `inline.py`."""
     if isinstance(v, dict) and re.fullmatch(r"\((\w+)\)\s*=>\s*\1", v.get("fn", "").strip()):
         return q("raw")
+    if isinstance(v, dict) and inline.scale(v.get("fn", "")):
+        return inline.scale(v["fn"])
     raise Unsupported(f"m.illuminance scale {str(v)[:60]}")
 
 
@@ -572,6 +667,8 @@ EXTEND_ARGS = {
                               "precision": ("precision", PLAIN)}),
     "m.binary": ("binary", {**ATTRIBUTE_ARGS, "valueOn": ("value_on", PLAIN), "valueOff": ("value_off", PLAIN)}),
     "m.enumLookup": ("enum_lookup", {**ATTRIBUTE_ARGS, "lookup": ("lookup", lookup_value)}),
+    "m.text": ("text", ATTRIBUTE_ARGS),
+    "m.thermostatUi": ("thermostat_ui", {"endpointNames": ("endpoint_names", PLAIN)}),
     "m.battery": ("battery", {"voltage": ("voltage", PLAIN), "percentage": ("percentage", PLAIN),
                               "lowStatus": ("low_status", PLAIN), "percentageReporting": ("percentage_reporting", PLAIN),
                               "voltageReporting": ("voltage_reporting", PLAIN),
@@ -671,11 +768,70 @@ def _fz_source(v):
     return re.sub(r"\s+", " ", (v.get("convert") or {}).get("fn", "")) if isinstance(v, dict) else ""
 
 
+def _normalized_js(src):
+    """JavaScript without comments, whitespace and the module prefixes TypeScript adds
+    (`(0, utils_1.f)` / `utils.f` -> `f`), to tell copies of a converter apart from changes."""
+    src = re.sub(r"//[^\n]*", "", src)
+    src = re.sub(r"\(0, \w+\.(\w+)\)", r"\1", src)
+    src = re.sub(r"\butils(?:_1)?\.", "", src)
+    return re.sub(r"\s+", "", src)
+
+
+def _herdsman_fz_convert(name):
+    """The `convert` source of herdsman's `fz.<name>` (dist/converters/fromZigbee.js)."""
+    pkg = os.path.join(os.environ.get("NODE_PATH", ""), "zigbee-herdsman-converters")
+    src = open(os.path.join(pkg, "dist/converters/fromZigbee.js")).read()
+    m = re.search(r"^exports\." + name + r" = \{\n(.*?)^\};", src, re.S | re.M)
+    if not m or "convert: " not in m.group(1):
+        sys.exit(f"emit.py: fz.{name} not found in fromZigbee.js")
+    body = m.group(1)[m.group(1).index("convert: ") + len("convert: "):]
+    return body[:body.rindex("}") + 1]
+
+
+def copy_of_fz(v, name):
+    """Whether `v` (a dumped converter) is herdsman's `fz.<name>` copied verbatim."""
+    # the source as dumped, with its line breaks (`//` comments end at them)
+    src = (v.get("convert") or {}).get("fn", "") if isinstance(v, dict) else ""
+    return bool(src) and _normalized_js(src) == _normalized_js(_herdsman_fz_convert(name))
+
+
+# the `fzMetering` / `fzElectricalMeasurement` local to a herdsman file, recognised by their source
+# (herdsman file, needle, function of devices/<vendor>/base/local.rhai): the meter extend gets
+# `false` (no converter) and the script the local one in `from_zigbee`
+METER_LOCAL = [
+    ("bituo_technik.js", 'getClusterAttributeValue("haElectricalMeasurement", "acPowerDivisor") || 1',
+     "local::fz_electrical_measurement()"),
+    ("develco.js", 'const divisor = 1000; // msg.endpoint.getClusterAttributeValue("seMetering", "divisor")',
+     "local::fz_metering_emizb132()"),
+    ("develco.js", "Divisor for current depends on interface_mode", "local::fz_electrical_measurement_emizb132()"),
+    ("datek.js", "Filter incorrect 0 energy values reported by the device", "local::fz_metering_datek()"),
+    ("salus_controls.js", 'meta.device.dateCode === "20160120"', "local::fz_sp600_power()"),
+]
+LOCAL_FZ = []  # the local converters of the definition being emitted (METER_LOCAL)
+
+
+def meter_local(v):
+    """`false` and the local converter for the script's `from_zigbee`, when `v` is one of
+    METER_LOCAL's."""
+    src = (v.get("convert") or {}).get("fn", "") if isinstance(v, dict) else ""
+    for file, needle, rhai in METER_LOCAL:
+        if CURRENT.get("file") == file and needle in src:
+            LOCAL_FZ.append(rhai)
+            return "false"
+    return None
+
+
 def meter_fz_metering(v):
-    """`fzMetering`: develco.fz.metering (fz.metering unless currentSummDelivered is 0)."""
+    """`fzMetering`: develco.fz.metering (fz.metering unless currentSummDelivered is 0); a copy
+    of fz.metering is the default."""
     src = _fz_source(v)
     if "msg.data.currentSummDelivered !== 0" in src and "fz.metering.convert" in src:
         return "develco::fz_metering()"
+    if copy_of_fz(v, "metering"):
+        return None
+    local = meter_local(v)
+    if local:
+        return local
     raise Unsupported("m.electricityMeter fzMetering")
 
 
@@ -685,12 +841,17 @@ def meter_fz_default_electrical(v):
     src = _fz_source(v)
     if "Number.isNaN(msg.data.rmsVoltage)" in src and "fz.electrical_measurement.convert" in src:
         return None
+    if copy_of_fz(v, "electrical_measurement"):
+        return None
+    local = meter_local(v)
+    if local:
+        return local
     raise Unsupported("m.electricityMeter fzElectricalMeasurement")
 
 
 EXTEND_ARGS["m.electricityMeter"] = ("electricity_meter", {
     "fzMetering": ("fz_metering", meter_fz_metering),
-    "fzElectricalMeasurement": (None, meter_fz_default_electrical),
+    "fzElectricalMeasurement": ("fz_electrical_measurement", meter_fz_default_electrical),
     "cluster": ("cluster", lambda v: q(v) if v in ("electrical", "both", "metering") else (_ for _ in ()).throw(Unsupported(f"electricityMeter cluster {v}"))),
     "power": ("power", meter_power),
     **{k: (k, meter_part) for k in ("voltage", "current", "energy")},
@@ -700,7 +861,11 @@ EXTEND_ARGS["m.electricityMeter"] = ("electricity_meter", {
     "electricalMeasurementType": ("electrical_measurement_type",
                                   lambda v: q(v) if v in ("ac", "dc", "both") else (_ for _ in ()).throw(Unsupported(f"electricityMeter type {v}"))),
     "type": (None, lambda v: None if v == "electricity" else (_ for _ in ()).throw(Unsupported(f"electricityMeter type {v}"))),
-    "configureReporting": ("configure_reporting", PLAIN), "endpointNames": ("endpoint_names", PLAIN)})
+    "configureReporting": ("configure_reporting", PLAIN), "endpointNames": ("endpoint_names", PLAIN),
+    "tariffs": ("tariffs", PLAIN), "status": ("status", PLAIN), "extendedStatus": ("extended_status", PLAIN)})
+# m.gasMeter(): genericMeter with type gas (gas_meter applies gasMeter's defaults)
+EXTEND_ARGS["m.gasMeter"] = ("gas_meter", {k: v for k, v in EXTEND_ARGS["m.electricityMeter"][1].items()
+                                           if k not in ("fzMetering", "fzElectricalMeasurement", "type")})
 
 
 THERMOSTAT_PARTS = {"localTemperature": "local_temperature", "localTemperatureCalibration": "local_temperature_calibration",
@@ -781,7 +946,10 @@ def generic_extend(name, args):
             parts.append("disable_default_response: true")
             if not v:
                 continue
-        parts.append(f"{key}: {conv(v)}")
+        value = conv(v)
+        if value is None:  # the default after all (a copy of herdsman's converter)
+            continue
+        parts.append(f"{key}: {value}")
     return f"{fn}(#{{ {', '.join(parts)} }})" if parts else f"{fn}()"
 
 
@@ -1010,6 +1178,20 @@ def extend(e):
         return known_extend(inner)
 
 
+def fz_convert_extend(e):
+    """`m.numeric({.., fzConvert})` & co: the extend without its converter, then a local one with
+    the translated function (`inline.py`), as herdsman's `convert: fzConvert ?? ..`."""
+    n, (a, *rest) = e["name"], e["args"]
+    convert = inline.fz_convert(a["fzConvert"].get("fn", ""))
+    cluster = a.get("cluster") or NUMERIC_PRESETS.get(n, {}).get("cluster")
+    if convert is None or not cluster:
+        raise Unsupported(f"{n} fzConvert")
+    out = known_extend({**e, "args": [{k: v for k, v in a.items() if k != "fzConvert"}, *rest]})
+    local = (f"#{{ cluster: {q(cluster)}, types: [\"attributeReport\", \"readResponse\"], "
+             f"convert: {convert} }}")
+    return [f"without_from_zigbee({out[0]})", *out[1:], f"extend(#{{ from_zigbee: [{local}] }})"]
+
+
 def known_extend(e):
     if e["name"] == "MUTATED m.light":
         return [wrapped_light(e)]
@@ -1020,6 +1202,8 @@ def known_extend(e):
     if "args" not in e or e["name"].startswith("MUTATED"):
         raise Unsupported(f"extend {e['name']}")
     n, args = e["name"], e["args"]
+    if args and isinstance(args[0], dict) and isinstance(args[0].get("fzConvert"), dict):
+        return fz_convert_extend(e)
     # lib/develco.ts: m.* / m.numeric with Develco's defaults, overridden by the arguments
     if n in DEVELCO_PRESETS and len(args) <= 1 and all(isinstance(a, dict) for a in args):
         n, defaults = DEVELCO_PRESETS[n]
@@ -1062,6 +1246,21 @@ def known_extend(e):
             "power": {"multiplier": 1, "divisor": 10, "min": 0, "max": 300, "change": 0.1},
             "current": {"multiplier": 1, "divisor": 1000, "min": 0, "max": 300, "change": 0.01},
             "voltage": {"multiplier": 1, "divisor": 100, "min": 0, "max": 300, "change": 0.01}}])]
+    if n == "m.linkQuality":
+        a = args[0] if args else {}
+        if set(a) - {"reporting", "attribute", "reportingConfig"}:
+            raise Unsupported(f"m.linkQuality {sorted(a)}")
+        parts = []
+        if a.get("reporting"):
+            parts.append("reporting: true")
+            if "attribute" in a:
+                parts.append(f"attribute: {q(a['attribute'])}")
+            if "reportingConfig" in a:
+                parts.append(f"reporting_config: {reporting_value(a['reportingConfig'])}")
+        return ["link_quality(#{ " + ", ".join(parts) + " })" if parts else "link_quality()"]
+    # m.forceDeviceType({type}): the definition key `device_type`
+    if n == "m.forceDeviceType" and len(args) == 1 and set(args[0]) == {"type"}:
+        return [f"__DEVICE_TYPE__{args[0]['type']}"]
     if n == "m.quirkCheckinInterval" and len(args) == 1:
         return [f"quirk_checkin_interval({json.dumps(args[0])})"]
     if n == "tuya.tuyaBase":
@@ -1093,6 +1292,9 @@ def known_extend(e):
         if any(tuya_attrs.get(k) != v.get("ID") for k, v in attrs.items()) or args[1].get("commands"):
             raise Unsupported("closuresWindowCovering custom cluster")
         return ["tuya::cover_cluster()"]
+    if n == "m.writeTimeDaily" and len(args) == 1 and set(args[0]) == {"endpointId"}:
+        # a daily poll writing genTime `time`
+        return ["__POLL__#{ interval: 86400, actions: [zcl::write_local_time(%d)] }" % args[0]["endpointId"]]
     if n == "m.poll":
         a = args[0]
         if set(a) - {"key", "defaultIntervalSeconds", "poll"} or not isinstance(a.get("poll"), dict):
@@ -1222,6 +1424,8 @@ def configure_reporting(cluster, r, ep):
         raise Unsupported(f"configure: configureReporting record {r!r}"[:110])
     cluster_attribute(cluster, r["attribute"])
     change = r["reportableChange"]
+    if change is None:  # Node's Buffer writes `null` as 0
+        change = 0
     if not isinstance(change, (int, float)):
         raise Unsupported(f"configure: reportableChange {change!r}")
     return (f"zcl::report({q(cluster)}, {q(r['attribute'])}, {r['minimumReportInterval']}, "
@@ -1488,10 +1692,11 @@ class Configure:
             for line in write_attributes(m.group(2), js_obj(m.group(3)), self.options(m.group(4), env), ep):
                 self.add(line, optional)
             return
-        m = re.fullmatch(r"await reporting\.(\w+)\((.+?)(?:, (\{[^}]*\}))?\)", s)
+        m = re.fullmatch(r"await reporting\.(\w+)\((.+?)(?:, (\{[^}]*\}|\w+))?\)", s)
         if m and m.group(1) in REPORTING:
             cl, attr, mn, mx, ch, read = REPORTING[m.group(1)]
-            o = js_obj(m.group(3)) if m.group(3) else {}
+            # the overrides: a literal or a `const overrides = { min, max, change }` named before
+            o = self.options(m.group(3), env)
             mn, mx, ch = o.get("min", mn), o.get("max", mx), o.get("change", ch)
             ep = self.ep(m.group(2), env)
             self.add(f"zcl::report({q(cl)}, {q(attr)}, {mn}, {mx}, {ch}{opt(ep)})", optional)
@@ -1628,6 +1833,7 @@ def emit(d):
     CURRENT.clear()
     CURRENT.update(d)
     NOTES.clear()
+    LOCAL_FZ.clear()
     on_event = []
     if d["on_event"]:
         src = re.sub(r"\s+", " ", d["on_event"])
@@ -1641,14 +1847,17 @@ def emit(d):
     meta = d["meta"] or {}
     notes = []
     ddr = meta.get("disableDefaultResponse")
-    if ddr is not None and not isinstance(ddr, bool):
-        raise Unsupported("meta disableDefaultResponse function")
+    if isinstance(ddr, dict) and "fn" in ddr:
+        ddr = entity_condition(ddr["fn"])
+    elif ddr is not None and not isinstance(ddr, bool):
+        raise Unsupported("meta disableDefaultResponse")
     # herdsman's legacy light converters (tz.light_*) read the light meta themselves: it becomes
     # their options ({LIGHT_ARGS}) instead of the light extend's arguments
-    legacy_light = any("{LIGHT_ARGS}" in TZ.get(n, "") for n in d["to_zigbee"])
-    light_keys = ("applyRedFix", "moveToLevelWithOnOffDisable", "noOffTransitionWhenOff")
+    legacy_light = any("{LIGHT_ARGS}" in (TZ.get(n) or "") for n in d["to_zigbee"])
+    # m.light's turnsOffAtBrightness1 only sets the meta: the meta is the extend's argument
+    light_keys = ("applyRedFix", "moveToLevelWithOnOffDisable", "noOffTransitionWhenOff", "turnsOffAtBrightness1")
     if legacy_light:
-        light_keys += ("turnsOffAtBrightness1", "supportsHueAndSaturation")
+        light_keys += ("supportsHueAndSaturation",)
     light_meta = {k: meta[k] for k in light_keys if k in meta}
     send_command = meta.get("tuyaSendCommand")
     if send_command is not None and (not isinstance(send_command, str) or "tuyaDatapoints" not in meta):
@@ -1679,9 +1888,11 @@ def emit(d):
     if omit_optional is not None and not isinstance(omit_optional, bool):
         raise Unsupported("meta omitOptionalLevelAndColorParams function")
     enhanced_hue = meta.get("supportsEnhancedHue")
-    if enhanced_hue is not None and not isinstance(enhanced_hue, bool):
-        raise Unsupported("meta supportsEnhancedHue function")
-    if set(meta) - {"multiEndpoint", "multiEndpointSkip", "disableDefaultResponse", "tuyaDatapoints", "tuyaSendCommand", "thermostat", "battery", "omitOptionalLevelAndColorParams", "publishDuplicateTransaction", "supportsEnhancedHue"} - set(light_meta) - set(cover_meta):
+    if isinstance(enhanced_hue, dict) and "fn" in enhanced_hue:
+        enhanced_hue = entity_condition(enhanced_hue["fn"])
+    elif enhanced_hue is not None and not isinstance(enhanced_hue, bool):
+        raise Unsupported("meta supportsEnhancedHue")
+    if set(meta) - {"multiEndpoint", "multiEndpointSkip", "disableDefaultResponse", "disableActionGroup", "tuyaDatapoints", "tuyaSendCommand", "thermostat", "battery", "omitOptionalLevelAndColorParams", "publishDuplicateTransaction", "supportsEnhancedHue"} - set(light_meta) - set(cover_meta):
         raise Unsupported(f"meta {sorted(set(meta))}")
     if light_meta:
         for k, v in list(light_meta.items()):
@@ -1711,13 +1922,14 @@ def emit(d):
         if datapoints and dp_base and "tuya.fz.datapoints" not in d["from_zigbee"] and e["name"] == "tuya.tuyaBase":
             exts.append(datapoints)
     polls = [x[len("__POLL__"):] for x in exts if x.startswith("__POLL__")]
-    exts = [x for x in exts if not x.startswith("__POLL__")]
+    device_types = [x[len("__DEVICE_TYPE__"):] for x in exts if x.startswith("__DEVICE_TYPE__")]
+    exts = [x for x in exts if not x.startswith(("__POLL__", "__DEVICE_TYPE__"))]
     # tuya.fz.datapoints / tz.datapoints: the datapoints extend (an extend, so in `extend`; without
     # its toZigbee when the definition only lists tuya.fz.datapoints)
     if datapoints and "tuya.fz.datapoints" in d["from_zigbee"]:
         exts.append(datapoints if "tuya.tz.datapoints" in d["to_zigbee"] else f"without_to_zigbee({datapoints})")
-    fz = [x for x in (conv(n, FZ) for n in d["from_zigbee"] if n != "tuya.fz.datapoints") if x]
-    tz = [conv(n, TZ) for n in d["to_zigbee"] if n != "tuya.tz.datapoints"]
+    fz = [x for x in (conv(n, FZ) for n in d["from_zigbee"] if n != "tuya.fz.datapoints") if x] + LOCAL_FZ
+    tz = [x for x in (conv(n, TZ) for n in d["to_zigbee"] if n != "tuya.tz.datapoints") if x]
     keys = {"coverInverted": "cover_inverted", "coverStateFromTilt": "state_from_tilt",
             "coverPositionTiltDisableReport": "disable_report"}
     cm = ", ".join(f"{keys[k]}: true" for k, v in cover_meta.items() if v)
@@ -1764,16 +1976,21 @@ def emit(d):
         L += ["    fingerprint: ["] + [f"        {fingerprint(f)}," for f in d["fingerprint"]] + ["    ],"]
     L += [f"    model: {q(d['model'])},", f"    vendor: {q(d['vendor'])},", f"    description: {q(d['description'])},"]
     if ddr:
-        L.append("    disable_default_response: true,")
+        L.append(f"    disable_default_response: {ddr if isinstance(ddr, str) else 'true'},")
     if omit_optional:
         L.append("    omit_optional_level_and_color_params: true,")
     if enhanced_hue:
-        L.append("    supports_enhanced_hue: true,")
+        L.append(f"    supports_enhanced_hue: {enhanced_hue if isinstance(enhanced_hue, str) else 'true'},")
     publish_duplicate = meta.get("publishDuplicateTransaction")
     if publish_duplicate is not None and not isinstance(publish_duplicate, bool):
         raise Unsupported("meta publishDuplicateTransaction function")
     if publish_duplicate:
         L.append("    publish_duplicate_transaction: true,")
+    action_group = meta.get("disableActionGroup")
+    if action_group is not None and not isinstance(action_group, bool):
+        raise Unsupported("meta disableActionGroup function")
+    if action_group:
+        L.append("    disable_action_group: true,")
     if d["white_label"]:
         L.append("    white_label: [")
         for w in d["white_label"]:
@@ -1787,7 +2004,7 @@ def emit(d):
         L.append("    ],")
     if d["ota"]:
         L.append("    ota: true,")
-    dt = cfg.device_type
+    dt = cfg.device_type or (device_types[-1] if device_types else None)
     if dt:
         L.append(f"    device_type: {q(dt)},")
     if d["endpoint"]:

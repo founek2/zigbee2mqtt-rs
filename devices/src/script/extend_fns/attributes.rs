@@ -1,5 +1,5 @@
-//! Generic attribute extends: `binary`, `numeric`, `enum_lookup`, `action_enum_lookup` and the
-//! measurements.
+//! Generic attribute extends: `binary`, `numeric`, `enum_lookup`, `text`, `action_enum_lookup`
+//! and the measurements.
 
 use rhai::{Engine, Map};
 
@@ -67,8 +67,8 @@ pub(super) fn attribute_args(m: &Map, default_access: i64) -> RhaiResult<extends
     })
 }
 
-/// `binary(#{..})`, `numeric(#{..})` or `enum_lookup(#{..})` (herdsman `m.binary` / `m.numeric` /
-/// `m.enumLookup`); vendor extends with preset arguments use it too.
+/// `binary(#{..})`, `numeric(#{..})`, `enum_lookup(#{..})` or `text(#{..})` (herdsman `m.binary` /
+/// `m.numeric` / `m.enumLookup` / `m.text`); vendor extends with preset arguments use it too.
 pub(crate) fn attribute_extend(kind: &str, m: &Map) -> RhaiResult<Extend> {
     match kind {
         "binary" => Ok(extends::binary(
@@ -77,6 +77,16 @@ pub(crate) fn attribute_extend(kind: &str, m: &Map) -> RhaiResult<Extend> {
             pair(m, "value_off")?,
         )),
         "numeric" => {
+            let attribute = attribute_args(m, access::ALL)?;
+            let scale = match m.get("scale") {
+                Some(s) if s.is_fnptr() => {
+                    if attribute.access & access::SET != 0 {
+                        return Err("numeric: a scale function needs a read-only numeric".into());
+                    }
+                    scale_fn(m, "numeric")?
+                }
+                _ => opt_f64(m, "scale").map(extends::Scale::Factor),
+            };
             let num = |k: &str| m.get(k).map(to_json);
             let n = extends::NumericArgs {
                 // `if (unit) expose.withUnit(unit)`: an empty unit is left out
@@ -87,19 +97,20 @@ pub(crate) fn attribute_extend(kind: &str, m: &Map) -> RhaiResult<Extend> {
                 value_min: num("value_min"),
                 value_max: num("value_max"),
                 value_step: num("value_step"),
-                scale: opt_f64(m, "scale").map(extends::Scale::Factor),
+                scale,
                 precision: m
                     .get("precision")
                     .and_then(|v| v.as_int().ok())
                     .map(|p| p.clamp(0, 10) as u32),
             };
-            let mut ext = extends::numeric(attribute_args(m, access::ALL)?, n);
+            let mut ext = extends::numeric(attribute, n);
             // `fzConvert` replaces the converter
             if let Some(fz) = native_fz(m, "numeric")? {
                 ext.from_zigbee = vec![fz];
             }
             Ok(ext)
         }
+        "text" => Ok(extends::text(attribute_args(m, access::ALL)?)),
         _ => Ok(extends::enum_lookup(
             attribute_args(m, access::ALL)?,
             lookup_table(m.get("lookup"))?,
@@ -159,6 +170,20 @@ pub(super) fn with_value_range(mut ext: Extend, m: &Map) -> Extend {
     ext
 }
 
+/// A scale function of a read-only numeric (`scale(value, "from")`): `"raw"` for `(v) => v`, or
+/// a closure `|v, meta| ..` returning the published value.
+pub(super) fn scale_fn(m: &Map, extend: &str) -> RhaiResult<Option<extends::Scale>> {
+    match m.get("scale") {
+        None => Ok(None),
+        Some(s) if s.is_fnptr() => {
+            let f = crate::script::load::closure(s.clone().cast::<rhai::FnPtr>())?;
+            Ok(Some(extends::Scale::Script(f)))
+        }
+        Some(s) if s.is_string() && s.to_string() == "raw" => Ok(Some(extends::Scale::From(|v| v))),
+        Some(s) => Err(format!("{extend}: unknown scale '{s}'").into()),
+    }
+}
+
 /// A native `from_zigbee` replacing an extend's converter (herdsman `fzConvert`).
 fn native_fz(m: &Map, extend: &str) -> RhaiResult<Option<crate::FromZigbee>> {
     m.get("from_zigbee")
@@ -172,7 +197,7 @@ fn native_fz(m: &Map, extend: &str) -> RhaiResult<Option<crate::FromZigbee>> {
 
 /// Generic attribute extends: binary, numeric, enum lookup and measurements.
 pub(super) fn register_attributes(engine: &mut Engine) {
-    for kind in ["binary", "numeric", "enum_lookup"] {
+    for kind in ["binary", "numeric", "enum_lookup", "text"] {
         engine.register_fn(kind, move |m: Map| attribute_extend(kind, &m));
     }
     engine.register_fn("action_enum_lookup", |m: Map| action_enum_lookup(&m));

@@ -395,7 +395,7 @@ impl Registry {
             Some(SetImpl::Script(s)) => script::call_set(&self.engine, s, key, value, set),
             None => return Err(ConvertError::NoConvert(Verb::Set)),
         }?;
-        if def.disable_default_response {
+        if set.definition_flag(|f| f.disable_default_response) {
             for a in &mut result.actions {
                 match a {
                     Action::Zcl(crate::ZclAction::Command(c)) => c.disable_response = true,

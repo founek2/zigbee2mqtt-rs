@@ -8,6 +8,7 @@ mod legacy;
 mod lights;
 mod local;
 mod matching;
+mod ported_functions;
 mod rcbo;
 mod script_ports;
 mod script_values;

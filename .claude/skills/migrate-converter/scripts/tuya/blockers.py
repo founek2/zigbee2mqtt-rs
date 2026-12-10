@@ -32,6 +32,13 @@ def ported_models():
     return models
 
 
+def expose_one(x):
+    try:
+        emit.expose(x)
+    except (ValueError, KeyError, SystemExit) as err:
+        raise Unsupported(f"expose {err}") from err
+
+
 def blockers(d):
     out = []
     # the translators look at the whole definition (custom cluster commands used elsewhere)
@@ -61,6 +68,10 @@ def blockers(d):
         attempt("dp", lambda: emit.tuya_datapoints(meta["tuyaDatapoints"], meta.get("tuyaSendCommand")))
     if d.get("configure"):
         attempt("configure", lambda: emit.configure(d["configure"]))
+    # a list of exposes (a function, dynamic exposes, is a blocker of its own)
+    lists = [d.get(k) for k in ("exposes", "options")]
+    for x in [x for l in lists if isinstance(l, list) for x in l]:
+        attempt("expose", lambda x=x: expose_one(x))
     if not out:
         attempt("emit", lambda: emit.emit(copy.deepcopy(d)))
     return sorted(set(out))

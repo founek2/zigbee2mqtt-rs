@@ -96,6 +96,19 @@ pub(in crate::script) fn fz_module() -> Module {
     FuncRegistration::new("linkquality_from_basic")
         .set_into_module(&mut m, converters::fz_linkquality_from_basic);
     FuncRegistration::new("ewelink_action").set_into_module(&mut m, converters::fz_ewelink_action);
+    FuncRegistration::new("co2").set_into_module(&mut m, converters::fz_co2);
+    FuncRegistration::new("soil_moisture").set_into_module(&mut m, converters::fz_soil_moisture);
+    FuncRegistration::new("occupancy_timeout")
+        .set_into_module(&mut m, converters::fz_occupancy_timeout);
+    FuncRegistration::new("hw_version").set_into_module(&mut m, converters::fz_hw_version);
+    FuncRegistration::new("command_on_state")
+        .set_into_module(&mut m, || converters::fz_command_state(true));
+    FuncRegistration::new("command_off_state")
+        .set_into_module(&mut m, || converters::fz_command_state(false));
+    FuncRegistration::new("curtain_position_analog_output")
+        .set_into_module(&mut m, converters::fz_curtain_position_analog_output);
+    FuncRegistration::new("on_off_force_multiendpoint")
+        .set_into_module(&mut m, converters::fz_on_off_force_multiendpoint);
     FuncRegistration::new("command_status_change_notification_action").set_into_module(
         &mut m,
         converters::fz_command_status_change_notification_action,
@@ -171,6 +184,11 @@ pub(in crate::script) fn tz_module() -> Module {
     FuncRegistration::new("power_on_behavior")
         .set_into_module(&mut m, converters::tz_power_on_behavior);
     FuncRegistration::new("warning").set_into_module(&mut m, crate::extends::tz_warning);
+    FuncRegistration::new("identify").set_into_module(&mut m, converters::tz_identify);
+    FuncRegistration::new("squawk").set_into_module(&mut m, converters::tz_squawk);
+    FuncRegistration::new("TYZB01_on_off").set_into_module(&mut m, converters::tz_tyzb01_on_off);
+    FuncRegistration::new("thermostat_ac_louver_position")
+        .set_into_module(&mut m, converters::tz_thermostat_ac_louver_position);
     FuncRegistration::new("level_config").set_into_module(&mut m, light::tz_level_config);
     FuncRegistration::new("ballast_config").set_into_module(&mut m, converters::tz_ballast_config);
     FuncRegistration::new("electrical_measurement_power")

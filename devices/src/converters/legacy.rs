@@ -1,13 +1,20 @@
 //! Smaller legacy `fz.*` converters: `identify`, `ias_smoke_alarm_1`,
-//! `command_move_to_color_temp`.
+//! `command_move_to_color_temp`, the measurements and genBasic attributes without a modern
+//! extend in their definitions.
 
 use std::sync::Arc;
 
 use serde_json::json;
 
 use super::{fz, msg_processed, num, with_action_group};
-use crate::{FromZigbee, MessageType, Payload, REPORT, command_types};
+use crate::exposes::presets;
+use crate::extends::invert_cover;
+use crate::{
+    FromZigbee, MessageType, Payload, PayloadExt, REPORT, command_types, number_json,
+    precision_round,
+};
 use protocol::js;
+use protocol::types::OnOff;
 
 /// `fz.identify`: any genIdentify report is `action: identify` (postfixed).
 pub fn fz_identify() -> FromZigbee {
@@ -80,7 +87,141 @@ pub fn fz_command_move_to_color_temp() -> FromZigbee {
                     p.insert(key.into(), v.clone());
                 }
             }
-            Some(with_action_group(msg, p))
+            Some(with_action_group(msg, meta, p))
+        }),
+    )
+}
+
+/// `fz.co2`: `measuredValue` (a fraction) in ppm, `Math.floor(v * 1000000)`.
+pub fn fz_co2() -> FromZigbee {
+    fz(
+        "msCO2",
+        REPORT,
+        vec![],
+        Arc::new(|msg, _| {
+            let v = num(&msg.data, "measuredValue").unwrap_or(f64::NAN);
+            Some(Payload::from_iter([(
+                "co2".into(),
+                number_json((v * 1_000_000.0).floor()),
+            )]))
+        }),
+    )
+}
+
+/// `fz.soil_moisture`: `measuredValue / 100`.
+pub fn fz_soil_moisture() -> FromZigbee {
+    fz(
+        "msSoilMoisture",
+        REPORT,
+        vec![],
+        Arc::new(|msg, _| {
+            let v = num(&msg.data, "measuredValue").unwrap_or(f64::NAN);
+            Some(Payload::from_iter([(
+                "soil_moisture".into(),
+                number_json(v / 100.0),
+            )]))
+        }),
+    )
+}
+
+/// `fz.occupancy_timeout`: `pirOToUDelay` as `occupancy_timeout`.
+pub fn fz_occupancy_timeout() -> FromZigbee {
+    fz(
+        "msOccupancySensing",
+        REPORT,
+        vec![],
+        Arc::new(|msg, _| {
+            let v = msg.data.get("pirOToUDelay")?;
+            Some(Payload::from_iter([(
+                "occupancy_timeout".into(),
+                v.clone(),
+            )]))
+        }),
+    )
+}
+
+/// `fz.hw_version`: genBasic `hwVersion` as `hw_version` (an empty payload without it).
+pub fn fz_hw_version() -> FromZigbee {
+    fz(
+        "genBasic",
+        REPORT,
+        vec![],
+        Arc::new(|msg, _| {
+            let mut p = Payload::new();
+            if let Some(v) = msg.data.get("hwVersion") {
+                p.set("hw_version", v.clone());
+            }
+            Some(p)
+        }),
+    )
+}
+
+/// `fz.command_on_state` (`on`: true) / `fz.command_off_state`: the command as the (postfixed)
+/// `state`.
+pub fn fz_command_state(on: bool) -> FromZigbee {
+    let command = if on { "on" } else { "off" };
+    fz(
+        "genOnOff",
+        command_types([command]),
+        vec![],
+        Arc::new(move |msg, meta| {
+            if msg_processed(msg, meta) {
+                return None;
+            }
+            Some(Payload::from_iter([(
+                meta.postfix("state", msg),
+                json!(OnOff::from(on)),
+            )]))
+        }),
+    )
+}
+
+/// `fz.curtain_position_analog_output`: genAnalogOutput `presentValue` as `position` (rounded
+/// to 2 decimals), `100 - position` with the `invert_cover` option.
+pub fn fz_curtain_position_analog_output() -> FromZigbee {
+    fz(
+        "genAnalogOutput",
+        REPORT,
+        vec![presets::invert_cover()],
+        Arc::new(|msg, meta| {
+            let v = num(&msg.data, "presentValue").unwrap_or(f64::NAN);
+            let position = precision_round(v, 2);
+            let position = if invert_cover(meta) {
+                100.0 - position
+            } else {
+                position
+            };
+            Some(Payload::from_iter([(
+                "position".into(),
+                number_json(position),
+            )]))
+        }),
+    )
+}
+
+/// `fz.on_off_force_multiendpoint`: `state_<endpoint>` whether or not the definition is
+/// `multiEndpoint` (the endpoint's name, `undefined` when the definition's names miss it, else
+/// its ID), with `action: on_<endpoint>` / `off_<endpoint>` for the `state_action` option.
+pub fn fz_on_off_force_multiendpoint() -> FromZigbee {
+    fz(
+        "genOnOff",
+        REPORT,
+        vec![presets::state_action()],
+        Arc::new(|msg, meta| {
+            let on_off = num(&msg.data, "onOff")?;
+            let endpoint = if meta.endpoints.is_defined() {
+                meta.endpoint_name_of(msg)
+                    .unwrap_or_else(|| "undefined".into())
+            } else {
+                msg.endpoint.to_string()
+            };
+            let state = OnOff::from(on_off == 1.0);
+            let mut p = Payload::from_iter([(format!("state_{endpoint}"), json!(state))]);
+            if meta.options.get("state_action").is_some_and(js::truthy) {
+                let action = format!("{}_{endpoint}", state.as_str().to_lowercase());
+                p.set("action", json!(action));
+            }
+            Some(p)
         }),
     )
 }

@@ -76,6 +76,7 @@ fn fz_remote(
             let action = meta.postfix(&action(msg)?, msg);
             Some(with_action_group(
                 msg,
+                meta,
                 Payload::from_iter([("action".to_string(), json!(action))]),
             ))
         }),
@@ -287,7 +288,7 @@ pub fn level_ctrl_converters() -> Vec<FromZigbee> {
                     ),
                 ]);
                 simulate(msg, meta, &mut p, &|_| level);
-                Some(with_action_group(msg, p))
+                Some(with_action_group(msg, meta, p))
             }),
         ),
         fz(
@@ -305,6 +306,7 @@ pub fn level_ctrl_converters() -> Vec<FromZigbee> {
                 };
                 Some(with_action_group(
                     msg,
+                    meta,
                     Payload::from_iter([
                         (
                             "action".to_string(),
@@ -348,7 +350,7 @@ pub fn level_ctrl_converters() -> Vec<FromZigbee> {
                 ]);
                 let delta = if down { -size } else { size };
                 simulate(msg, meta, &mut p, &|b| (b + delta).clamp(0.0, 255.0));
-                Some(with_action_group(msg, p))
+                Some(with_action_group(msg, meta, p))
             }),
         ),
         fz(
@@ -361,6 +363,7 @@ pub fn level_ctrl_converters() -> Vec<FromZigbee> {
                 }
                 Some(with_action_group(
                     msg,
+                    meta,
                     Payload::from_iter([(
                         "action".to_string(),
                         json!(meta.postfix("brightness_stop", msg)),
@@ -384,6 +387,7 @@ pub fn fz_command_action(cluster: &str, command: &str, action: &'static str) -> 
             }
             Some(with_action_group(
                 msg,
+                meta,
                 Payload::from_iter([("action".to_string(), json!(meta.postfix(action, msg)))]),
             ))
         }),
@@ -411,6 +415,7 @@ pub fn fz_command_scene(command: &'static str) -> FromZigbee {
             );
             Some(with_action_group(
                 msg,
+                meta,
                 Payload::from_iter([("action".to_string(), json!(meta.postfix(&action, msg)))]),
             ))
         }),

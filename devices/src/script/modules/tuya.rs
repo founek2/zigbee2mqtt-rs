@@ -306,11 +306,13 @@ fn lookup_table(table: Map) -> RhaiResult<Vec<(String, vendors::tuya::LookupValu
         .map(|(k, v)| {
             let value = if let Ok(b) = v.as_bool() {
                 LookupValue::Bool(b)
+            } else if v.is_string() {
+                LookupValue::Str(v.to_string())
             } else if let Some(n) = vendors::tuya::enum_of(&to_json(&v)) {
                 LookupValue::Enum(n.map_err(|e| e.to_string())?)
             } else {
                 LookupValue::Number(to_json(&v).as_f64().ok_or(
-                    "tuya::datapoints: lookup value must be a bool, number or tuya::enum_",
+                    "tuya::datapoints: lookup value must be a bool, number, string or tuya::enum_",
                 )?)
             };
             Ok((k.to_string(), value))
@@ -348,10 +350,52 @@ fn mode_map(m: &Map) -> RhaiResult<vendors::tuya::ModeMap> {
     })
 }
 
+/// `#{ lookup: #{..}, when: [#{ option: "invert_cover", lookup: #{..} }, #{ device: #{..},
+/// lookup: #{..} }], fallback: v }`: herdsman's `lookup((options, device) => ..)`, the table of the
+/// first case that holds (a truthy device option, a device condition), else `lookup`.
+fn conditional_lookup(map: &Map, cases: &Dynamic) -> RhaiResult<vendors::tuya::ConditionalLookup> {
+    use vendors::tuya::LookupCase;
+    let table = |m: &Map| -> RhaiResult<vendors::tuya::LookupTable> {
+        let t = m.get("lookup").and_then(|t| t.clone().try_cast::<Map>());
+        lookup_table(t.ok_or("tuya::datapoints: lookup `when` needs a `lookup` table")?)
+    };
+    let cases = cases
+        .clone()
+        .into_array()
+        .map_err(|_| "tuya::datapoints: lookup `when` must be an array")?
+        .into_iter()
+        .map(|c| {
+            let c = c
+                .try_cast::<Map>()
+                .ok_or("tuya::datapoints: lookup `when` holds maps")?;
+            let case = match (c.get("option"), c.get("device")) {
+                (Some(o), None) => LookupCase::Option(o.to_string()),
+                (None, Some(d)) => {
+                    let d = d
+                        .clone()
+                        .try_cast::<Map>()
+                        .ok_or("lookup `when`: device must be a map")?;
+                    LookupCase::Device(super::device_condition(&d)?)
+                }
+                _ => {
+                    return Err("tuya::datapoints: lookup `when` takes `option` or `device`".into());
+                }
+            };
+            Ok((case, table(&c)?))
+        })
+        .collect::<RhaiResult<_>>()?;
+    Ok(vendors::tuya::ConditionalLookup {
+        cases,
+        otherwise: table(map)?,
+        fallback: map.get("fallback").map(to_json),
+    })
+}
+
 /// A converter: herdsman's name (`"divideBy10"`), or `#{ lookup: #{..} }`,
 /// `#{ divide_by: n }`, `#{ multiply_by: n }`, `#{ scale: [min1, max1, min2, max2] }`,
 /// `#{ true_false: n }`, `#{ static_value: v }`, `#{ phase_variant2_with_phase: "a" }`,
-/// `#{ lookup: #{..}, fallback: v }`, `#{ mode_map: #{ from, to } }`, `#{ utf8_bytes: n }`,
+/// `#{ divide_by_with_limits: [value, min, max] }`,
+/// `#{ lookup: #{..}, fallback: v }`, `#{ lookup: #{..}, when: [..] }`, `#{ mode_map: #{ from, to } }`, `#{ utf8_bytes: n }`,
 /// `#{ char_codes: n }` and `#{ from: converter, to: converter }` (the sides of inline functions;
 /// a side may be a closure, `from: |v, meta| ..` / `to: |v, meta| ..`).
 fn value_converter(c: &Dynamic) -> RhaiResult<vendors::tuya::ValueConverter> {
@@ -365,6 +409,9 @@ fn value_converter(c: &Dynamic) -> RhaiResult<vendors::tuya::ValueConverter> {
         .clone()
         .try_cast::<Map>()
         .ok_or("tuya::datapoints: converter must be a name or a map")?;
+    if let Some(cases) = map.get("when") {
+        return conditional_lookup(&map, cases).map(|l| ValueConverter::LookupWhen(Box::new(l)));
+    }
     if let Some(table) = map.get("lookup").and_then(|t| t.clone().try_cast::<Map>()) {
         return Ok(ValueConverter::Lookup {
             table: lookup_table(table)?,
@@ -381,6 +428,24 @@ fn value_converter(c: &Dynamic) -> RhaiResult<vendors::tuya::ValueConverter> {
         return Ok(ValueConverter::DivideBy(
             to_json(n).as_f64().ok_or("divide_by must be a number")?,
         ));
+    }
+    if let Some(l) = map.get("divide_by_with_limits") {
+        let l = l
+            .clone()
+            .into_array()
+            .map_err(|_| "divide_by_with_limits must be [value, min, max]")?;
+        let n: Vec<f64> = l
+            .iter()
+            .map(|x| {
+                to_json(x)
+                    .as_f64()
+                    .ok_or("divide_by_with_limits: not a number")
+            })
+            .collect::<Result<_, _>>()?;
+        let [value, min, max] = n[..] else {
+            return err("divide_by_with_limits must be [value, min, max]".to_string());
+        };
+        return Ok(ValueConverter::DivideByWithLimits { value, min, max });
     }
     if let Some(p) = map.get("phase_variant2_with_phase") {
         return Ok(ValueConverter::PhaseVariant2WithPhase(p.to_string()));
@@ -433,6 +498,13 @@ fn value_converter(c: &Dynamic) -> RhaiResult<vendors::tuya::ValueConverter> {
                 _ => Ok(None),
             }
         };
+        if let Some(key) = map.get("result_key") {
+            let from = side("from")?.ok_or("result_key needs a from converter")?;
+            return Ok(ValueConverter::Keyed {
+                key: key.to_string(),
+                from,
+            });
+        }
         return Ok(ValueConverter::Split {
             from: side("from")?,
             to: side("to")?,

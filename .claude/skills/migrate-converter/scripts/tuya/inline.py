@@ -1,0 +1,173 @@
+"""Hand translations of inline datapoint converter sides (`{from: (v, meta) => .., to: ..}`) to Rhai
+closures. The key is the JavaScript of one side as herdsman-converters' dist has it, compared by
+`normalize` (comments dropped, whitespace collapsed); the value is the Rhai side (references/
+rhai-api.md, section 4: `from: |v, meta| ..` / `to: |v, meta| ..`, `()` for `undefined`).
+
+Only pure sides belong here: a side that calls `publish`, sends other datapoints, or writes
+`meta.state` / `meta.device.meta` needs a script converter (the C4 technique). Add a translation
+when a batch reports `value converter function`, then rerun the batch.
+"""
+import re
+
+
+def normalize(src):
+    src = re.sub(r"//[^\n]*", "", src)
+    return re.sub(r"\s+", " ", src).strip()
+
+
+_SIDES = [
+    # ZY-M100-24GV3: presence state
+    ("""(v, meta) => {
+        if (v === 0) { return { state: "none", presence: false, }; }
+        if (v === 1) { return { state: "presence", presence: true, }; }
+        if (v === 2) { return { state: "move", presence: true, }; }
+        return { state: "none", presence: false, };
+    }""",
+     """|v, meta| if v == 1 {
+                #{ state: "presence", presence: true }
+            } else if v == 2 {
+                #{ state: "move", presence: true }
+            } else {
+                #{ state: "none", presence: false }
+            }"""),
+    # ZY-M100-24GV3: sensitivities, 0 not published
+    ("(v) => (v === 0 ? undefined : v)", "|v, meta| if v == 0 { () } else { v }"),
+    # _TZE200_i48qyn9s: battery percentage from the voltage, a string from toFixed
+    ("""(value, meta) => {
+        return value > 130 ? 100 : value < 70 ? 0 : ((value - 70) * 1.7).toFixed(1);
+    }""",
+     "|v, meta| if v > 130 { 100 } else if v < 70 { 0 } else { to_fixed((v - 70) * 1.7, 1) }"),
+    # _TZE200_i48qyn9s: fault code
+    ("""(value, meta) => {
+        logger_1.logger.warning(`ERROR CODE received: ${JSON.stringify(value)}`, NS);
+        return value;
+    }""",
+     """|v, meta| {
+                log_warning(`ERROR CODE received: ${json_stringify(v)}`);
+                v
+            }"""),
+    # _TZE200_i48qyn9s: away setting
+    ("""(value) => {
+        return {
+            year: value[0] + 2000,
+            month: value[1],
+            day: value[2],
+            hour: value[3],
+            minute: value[4],
+            away_preset_temperature: Number((value[5] / 2).toFixed(1)),
+            away_preset_days: (value[6] << 8) | value[7],
+        };
+    }""",
+     """|v, meta| #{
+                year: v[0] + 2000,
+                month: v[1],
+                day: v[2],
+                hour: v[3],
+                minute: v[4],
+                away_preset_temperature: js_number(to_fixed(v[5] / 2.0, 1)),
+                away_preset_days: (v[6] << 8) | v[7],
+            }"""),
+    # _TZE200_i48qyn9s: herdsman builds the bytes but returns nothing, so nothing is sent
+    ("""(value, meta) => {
+        const output = new Uint8Array(8);
+        output[0] = value.year > 2000 ? value.year - 2000 : value.year;
+        output[1] = value.month;
+        output[2] = value.day;
+        output[3] = value.hour;
+        output[4] = value.minute;
+        output[5] = Math.round(value.awayPresetTemperature * 2);
+        output[7] = value.awayPresetDays & 0xff;
+        output[6] = value.awayPresetDays >> 8;
+        logger_1.logger.debug(JSON.stringify({ "send to tuya": output, "value was": value }), NS);
+    }""",
+     "|v, meta| ()"),
+]
+
+SIDES = {normalize(js): rhai for js, rhai in _SIDES}
+
+
+def side(src):
+    """The Rhai translation of one inline side, or None."""
+    return SIDES.get(normalize(src))
+
+
+# `fzConvert` functions of `m.numeric` / `m.enumLookup` & co, which replace the extend's converter:
+# the `convert` closure of a script converter (`|msg, meta| ..`, `()` publishes nothing).
+_FZ_CONVERTS = [
+    # ZG-303Z-z (pvvx/ZigbeeTLc): air humidity on endpoint 1, soil moisture on endpoint 2
+    ("""(_model, msg) => {
+        if (msg.endpoint.ID !== 1 || msg.data.measuredValue === undefined)
+            return;
+        return { humidity: msg.data.measuredValue / 100 };
+    }""",
+     """|msg, meta| {
+                if msg.endpoint != 1 || !("measuredValue" in msg.data) {
+                    return ();
+                }
+                #{ humidity: msg.data.measuredValue / 100.0 }
+            }"""),
+    ("""(_model, msg) => {
+        if (msg.endpoint.ID !== 2 || msg.data.measuredValue === undefined)
+            return;
+        return { soil_moisture: msg.data.measuredValue / 100 };
+    }""",
+     """|msg, meta| {
+                if msg.endpoint != 2 || !("measuredValue" in msg.data) {
+                    return ();
+                }
+                #{ soil_moisture: msg.data.measuredValue / 100.0 }
+            }"""),
+    # lib/ikea.ts ikeaMotionSensorTriggerMode: published for any report of the cluster
+    ("""fzConvert(model, msg, publish, options, meta) {
+        return { lux_value: msg.data.onOnlyWhenDark ? "only_when_dark" : "always" };
+    }""",
+     """|msg, meta| #{ lux_value: if js_truthy(msg.data.onOnlyWhenDark) { "only_when_dark" } else { "always" } }"""),
+]
+
+FZ_CONVERTS = {normalize(js): rhai for js, rhai in _FZ_CONVERTS}
+
+
+def fz_convert(src):
+    """The Rhai `convert` closure of an `fzConvert` function, or None."""
+    return FZ_CONVERTS.get(normalize(src))
+
+
+# `scale` functions of read-only numerics (`scale(value, "from")`): a closure `|v, meta| ..`.
+_SCALES = [
+    # Candeo C-ZB-SEMO luxScale
+    ("""(value, type) => {
+        let result = value;
+        if (type === "from") {
+            result = 10 ** ((result - 1) / 10000);
+            if (result > 0 && result <= 2200) {
+                result = -7.969192 + 0.0151988 * result;
+            }
+            else if (result > 2200 && result <= 2500) {
+                result = -1069.189434 + 0.4950663 * result;
+            }
+            else if (result > 2500) {
+                result = 78029.21628 - 61.73575 * result + 0.01223567 * result ** 2;
+            }
+            result = Math.max(result, 1);
+        }
+        return result;
+    }""",
+     """|v, meta| {
+            let result = 10.0 ** ((v - 1) / 10000.0);
+            if result > 0.0 && result <= 2200.0 {
+                result = -7.969192 + 0.0151988 * result;
+            } else if result > 2200.0 && result <= 2500.0 {
+                result = -1069.189434 + 0.4950663 * result;
+            } else if result > 2500.0 {
+                result = 78029.21628 - 61.73575 * result + 0.01223567 * result ** 2;
+            }
+            max(result, 1.0)
+        }"""),
+]
+
+SCALES = {normalize(js): rhai for js, rhai in _SCALES}
+
+
+def scale(src):
+    """The Rhai closure of a numeric `scale` function, or None."""
+    return SCALES.get(normalize(src))
