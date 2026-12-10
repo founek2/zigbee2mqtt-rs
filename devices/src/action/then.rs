@@ -7,7 +7,8 @@ use std::sync::Arc;
 use anyhow::Result;
 
 use super::{Action, ZclAction, ZclOptions};
-use crate::{ConvertTarget, DeviceStore, GroupMeta, Meta, Payload, SetMeta, SetResult};
+use crate::converter_model::SetRequest;
+use crate::{DeviceStore, Meta, Payload, SetMeta, SetResult};
 use model::database::DeviceRecord;
 use protocol::types::Ieee;
 
@@ -114,7 +115,7 @@ impl ReadThen {
         read: ZclAction,
         then: impl Fn(&Payload, &SetMeta) -> Result<SetResult> + Send + Sync + 'static,
     ) -> Self {
-        let set = SetContext::of(set);
+        let set = SetRequest::of(set);
         Self::with_cx(Some(read), move |cx| {
             then(cx.values, &set.set_meta(*cx.meta))
         })
@@ -153,42 +154,6 @@ impl ReadThen {
             endpoint: self.endpoint.or(Some(endpoint)),
             ..self
         }
-    }
-}
-
-/// What a [`SetMeta`] holds besides the [`Meta`], kept for a continuation.
-struct SetContext {
-    message: Payload,
-    endpoint_name: Option<String>,
-    target: Target,
-}
-
-/// [`ConvertTarget`], owned.
-enum Target {
-    Endpoint(Option<u8>),
-    Group(GroupMeta),
-}
-
-impl SetContext {
-    fn of(set: &SetMeta) -> Self {
-        Self {
-            message: set.message.clone(),
-            endpoint_name: set.endpoint_name.map(String::from),
-            target: match set.target {
-                ConvertTarget::Endpoint(ep) => Target::Endpoint(ep),
-                ConvertTarget::Group(group) => Target::Group(group.clone()),
-            },
-        }
-    }
-
-    fn set_meta<'a>(&'a self, meta: Meta<'a>) -> SetMeta<'a> {
-        let target = match &self.target {
-            Target::Endpoint(ep) => ConvertTarget::Endpoint(*ep),
-            Target::Group(group) => ConvertTarget::Group(group),
-        };
-        meta.for_set(&self.message)
-            .with_endpoint(self.endpoint_name.as_deref())
-            .with_target(target)
     }
 }
 

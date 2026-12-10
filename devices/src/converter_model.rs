@@ -165,6 +165,44 @@ pub struct SetMeta<'a> {
     pub target: ConvertTarget<'a>,
 }
 
+/// What a [`SetMeta`] holds besides its [`Meta`], owned: kept by code that runs a converter's
+/// work later (a [`crate::ReadThen`] continuation, a native converter a script calls).
+pub(crate) struct SetRequest {
+    message: Payload,
+    endpoint_name: Option<String>,
+    target: OwnedTarget,
+}
+
+/// [`ConvertTarget`], owned.
+enum OwnedTarget {
+    Endpoint(Option<u8>),
+    Group(GroupMeta),
+}
+
+impl SetRequest {
+    pub(crate) fn of(set: &SetMeta) -> Self {
+        Self {
+            message: set.message.clone(),
+            endpoint_name: set.endpoint_name.map(String::from),
+            target: match set.target {
+                ConvertTarget::Endpoint(ep) => OwnedTarget::Endpoint(ep),
+                ConvertTarget::Group(group) => OwnedTarget::Group(group.clone()),
+            },
+        }
+    }
+
+    /// The request's [`SetMeta`] with `meta`.
+    pub(crate) fn set_meta<'a>(&'a self, meta: Meta<'a>) -> SetMeta<'a> {
+        let target = match &self.target {
+            OwnedTarget::Endpoint(ep) => ConvertTarget::Endpoint(*ep),
+            OwnedTarget::Group(group) => ConvertTarget::Group(group),
+        };
+        meta.for_set(&self.message)
+            .with_endpoint(self.endpoint_name.as_deref())
+            .with_target(target)
+    }
+}
+
 /// What a `/set` / `/get` converter sends to (herdsman's `entity`).
 #[derive(Clone, Copy, Debug)]
 pub enum ConvertTarget<'a> {

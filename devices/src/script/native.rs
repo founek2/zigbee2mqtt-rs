@@ -19,9 +19,10 @@ use serde_json::Value as Json;
 
 use super::RhaiResult;
 use super::convert::{strict_bytes, to_dyn, to_json};
+use crate::converter_model::SetRequest;
 use crate::{
-    ConvertTarget, DefinitionFlags, DeviceStore, EndpointNames, FromZigbee, GroupMeta, MessageType,
-    Meta, Payload, SetMeta, ToZigbee, ZclMessage,
+    DefinitionFlags, DeviceStore, EndpointNames, FromZigbee, MessageType, Meta, Payload, SetMeta,
+    ToZigbee, ZclMessage,
 };
 use model::database::DeviceRecord;
 
@@ -53,18 +54,7 @@ pub(super) struct Context {
     endpoints: EndpointNames,
     flags: DefinitionFlags,
     /// The request of a `/set` / `/get` converter.
-    set: Option<SetContext>,
-}
-
-struct SetContext {
-    message: Payload,
-    endpoint_name: Option<String>,
-    target: Target,
-}
-
-enum Target {
-    Endpoint(Option<u8>),
-    Group(GroupMeta),
+    set: Option<SetRequest>,
 }
 
 impl Context {
@@ -91,16 +81,8 @@ impl Context {
 
     /// The context of a `/set` / `/get` converter.
     pub(super) fn of_set(set: &SetMeta) -> Self {
-        let target = match set.target {
-            ConvertTarget::Endpoint(id) => Target::Endpoint(id),
-            ConvertTarget::Group(group) => Target::Group(group.clone()),
-        };
         Self {
-            set: Some(SetContext {
-                message: set.message.clone(),
-                endpoint_name: set.endpoint_name.map(str::to_string),
-                target,
-            }),
+            set: Some(SetRequest::of(set)),
             ..Self::of_meta(&set.meta)
         }
     }
@@ -121,16 +103,7 @@ impl Context {
         let Some(set) = &self.set else {
             return Err(format!("{caller}: only inside a toZigbee converter").into());
         };
-        let target = match &set.target {
-            Target::Endpoint(id) => ConvertTarget::Endpoint(*id),
-            Target::Group(group) => ConvertTarget::Group(group),
-        };
-        Ok(SetMeta {
-            meta: self.meta(store),
-            message: &set.message,
-            endpoint_name: set.endpoint_name.as_deref(),
-            target,
-        })
+        Ok(set.set_meta(self.meta(store)))
     }
 }
 
