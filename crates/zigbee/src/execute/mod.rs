@@ -119,37 +119,6 @@ impl Zigbee {
         match action {
             Action::Zcl(zcl) => self.zcl_for(target, zcl, &ZclOptions::default()).await,
             Action::WithOptions { options, action } => self.zcl_for(target, action, options).await,
-            Action::ExpectRead {
-                action: read,
-                attribute,
-                value,
-                error,
-            } => match device_only(target, action) {
-                Some(ieee) => self.expect_read(ieee, read, attribute, value, error).await,
-                None => Ok(()),
-            },
-            Action::ReadResult {
-                action: read,
-                state_property,
-            } => match target {
-                Target::Device(ieee) => {
-                    self.read_result(*ieee, read, state_property.as_deref())
-                        .await
-                }
-                // a group read gets no answer to publish
-                Target::Group { .. } => self.zcl_for(target, read, &ZclOptions::default()).await,
-            },
-            Action::ScaledReporting {
-                divisor,
-                multiplier,
-                action: report,
-            } => match device_only(target, action) {
-                Some(ieee) => {
-                    self.scaled_reporting(ieee, divisor, multiplier, report)
-                        .await
-                }
-                None => Ok(()),
-            },
             Action::ReadInBatches {
                 endpoint,
                 cluster,
@@ -240,6 +209,9 @@ impl Zigbee {
             }
             Action::ReadThen(_)
             | Action::ForEachEndpoint { .. }
+            | Action::ExpectRead { .. }
+            | Action::ReadResult { .. }
+            | Action::ScaledReporting { .. }
             | Action::Optional(_)
             | Action::IfFirmware { .. }
             | Action::IfDevice { .. }

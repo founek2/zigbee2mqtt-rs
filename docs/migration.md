@@ -1379,7 +1379,7 @@ in herdsman. Run the full simulator suite and test on real hardware before relea
 
 ### Step 11: `Action` core and continuations
 
-**Status: 11.1 to 11.3 done, 11.4 in parts (a, b, c)** (the inventory below). How 11.2 differs from the plan below:
+**Status: 11.1 to 11.3 done, 11.4 in parts (a to d)** (the inventory below). How 11.2 differs from the plan below:
 
 * The continuation returns what a `/set` converter returns (`SetResult`: actions and state), not
   only actions: herdsman's converters return their state after the awaited read. `execute` /
@@ -1434,7 +1434,7 @@ How 11.3 went:
 
 How 11.4 goes (decided: lowering instead of deleting the variants). Definitions keep the
 derived variants as data, so configure steps stay inspectable and the tests that compare them
-unchanged; `Action::lower` (`devices/src/action/lower.rs`, pure) gives the core actions a derived
+unchanged; `Action::lower` (`devices/src/action/lower/`, pure) gives the core actions a derived
 variant stands for, and the executor runs that (one `if let Some(core) = action.lower()` at the
 top of `execute_boxed`), implementing only the core set. A new derived action is a variant and a
 `lower` arm, never an executor arm. In parts, each a commit:
@@ -1454,6 +1454,12 @@ top of `execute_boxed`), implementing only the core set. A new derived action is
   no {kind} cluster {cluster}`) picks the device's endpoints, and the actions are repeated for
   each with `with_default_endpoint`; a failed selection is a `Fail`, a group gets the actions
   once. `ContinuationCx.clusters` resolves the definition's custom clusters.
+* **d.** `ExpectRead` lowers to a `ReadThen` whose continuation fails with the error unless the
+  value was read; `ReadResult` to a `ReadThen` that logs the values and publishes them (a
+  group's multicast read publishes nothing); `ScaledReporting` to a computed step building the
+  `ConfigureReporting` from the cached divisor / multiplier (`Fail` when not cached). The
+  device-only ones go through `lower::device_step`, which skips a group with the executor's
+  debug line (`devices/src/action/lower/reads.rs`).
 
 **11.1 inventory** of today's 27 variants (files: non-test files of `devices/src` that name it,
 the definition included). The plan's draft core list named `Sequence`, `If`, `Delay` and

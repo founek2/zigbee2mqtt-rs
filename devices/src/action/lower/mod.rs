@@ -5,6 +5,8 @@
 use super::then::computed;
 use super::{Action, ContinuationCx, EndpointSelector};
 
+mod reads;
+
 impl Action {
     /// The core actions a derived action stands for; `None` for an action of the core set.
     #[must_use]
@@ -41,9 +43,39 @@ impl Action {
             Action::ForEachEndpoint { endpoints, actions } => {
                 Some(for_each_endpoint(endpoints.clone(), actions.clone()))
             }
+            Action::ExpectRead {
+                action: read,
+                attribute,
+                value,
+                error,
+            } => Some(reads::expect_read(self, read, attribute, value, error)),
+            Action::ReadResult {
+                action: read,
+                state_property,
+            } => Some(reads::read_result(read, state_property.as_deref())),
+            Action::ScaledReporting {
+                divisor,
+                multiplier,
+                action: report,
+            } => Some(reads::scaled_reporting(self, divisor, multiplier, report)),
             _ => None,
         }
     }
+}
+
+/// The actions `f` computes for a device; a group skips `action`, which makes no sense for it.
+fn device_step(
+    action: &Action,
+    f: impl Fn(&ContinuationCx) -> Vec<Action> + Send + Sync + 'static,
+) -> Action {
+    let action = action.clone();
+    computed(move |cx| match cx.group {
+        Some(id) => {
+            tracing::debug!("group {id}: skipping device specific step {action:?}");
+            vec![]
+        }
+        None => f(cx),
+    })
 }
 
 /// [`Action::ForEachEndpoint`]: `actions` for each selected endpoint of the device, in endpoint

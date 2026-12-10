@@ -181,3 +181,120 @@ fn for_each_endpoint_of_a_group_runs_once() {
     );
     assert_eq!(result.expect("group step").actions, [publish("once")]);
 }
+
+/// Runs `core` (a lowered action) for a group with `dev` as its member.
+fn for_group(reg: &Registry, dev: &DeviceRecord, core: &Action, values: &Payload) -> SetResult {
+    let situation = Situation {
+        group: Some(5),
+        ..Situation::default()
+    };
+    let def = definition(reg);
+    resume_in(reg, &def, dev, &Payload::new(), core, values, situation).expect("group step")
+}
+
+/// The only action of `actions`, a [`ReadThen`] with a read.
+fn the_read(actions: &[Action]) -> &Action {
+    match actions {
+        [read @ Action::ReadThen(r)] if r.read.is_some() => read,
+        other => panic!("not one read: {other:?}"),
+    }
+}
+
+/// herdsman-converters checking `(await entity.read(...)).attribute`: the read, then the
+/// error unless the device answered the value. A group skips it.
+#[test]
+fn expect_read_fails_unless_the_value_was_read() {
+    let reg = registry();
+    let def = definition(&reg);
+    let dev = device("LLC020");
+    let action = Action::ExpectRead {
+        action: Box::new(ZclAction::read("genBasic", ["powerSource"]).endpoint(Some(1))),
+        attribute: "powerSource".into(),
+        value: json!(1),
+        error: "not mains powered".into(),
+    };
+    let actions = lowered_for(&reg, &dev, &action);
+    let read = the_read(&actions);
+    let check = |values: Json| continue_with(&reg, &def, &dev, json!({}), read, values);
+    assert!(check(json!({"powerSource": 1})).is_ok());
+    let e = check(json!({"powerSource": 3})).expect_err("another value");
+    assert_eq!(e.to_string(), "not mains powered");
+    assert!(check(json!({})).is_err(), "not answered");
+
+    let core = action.lower().expect("derived");
+    assert!(
+        for_group(&reg, &dev, &core, &Payload::new())
+            .actions
+            .is_empty()
+    );
+}
+
+/// The values read published as `state_property`; a group's read answers nothing to publish.
+#[test]
+fn read_result_publishes_the_values_read() {
+    let reg = registry();
+    let def = definition(&reg);
+    let dev = device("LLC020");
+    let action = |property: Option<&str>| Action::ReadResult {
+        action: Box::new(ZclAction::read("genBasic", ["swBuildId"])),
+        state_property: property.map(String::from),
+    };
+    let core = action(Some("build")).lower().expect("derived");
+    let Action::ReadThen(r) = &core else {
+        panic!("not a read: {core:?}");
+    };
+    assert_eq!(r.read, Some(ZclAction::read("genBasic", ["swBuildId"])));
+    let values = json!({"swBuildId": "1.2"});
+    let result = continue_with(&reg, &def, &dev, json!({}), &core, values.clone()).unwrap();
+    let expected = Action::PublishState(data(json!({ "build": values })));
+    assert_eq!(result.actions, [expected]);
+
+    let without = action(None).lower().expect("derived");
+    let result = continue_with(&reg, &def, &dev, json!({}), &without, values).unwrap();
+    assert!(result.actions.is_empty(), "only logged");
+
+    let grouped = for_group(&reg, &dev, &core, &Payload::new());
+    assert!(grouped.actions.is_empty());
+}
+
+/// The reportable change in units scaled by the divisor / multiplier cached for the cluster;
+/// unknown ones fail the step. A group skips it.
+#[test]
+fn scaled_reporting_uses_the_cached_divisor() {
+    let reg = registry();
+    let report = |change: Json| ZclAction::ConfigureReporting {
+        endpoint: Some(1),
+        cluster: "haElectricalMeasurement".into(),
+        attribute: "activePower".into(),
+        min: 5,
+        max: 3600,
+        change,
+    };
+    let action = Action::ScaledReporting {
+        divisor: "acPowerDivisor".into(),
+        multiplier: "acPowerMultiplier".into(),
+        action: Box::new(report(json!(5))),
+    };
+    let mut dev = with_endpoints(device("LLC020"), &[(1, &[0x0b04], &[])]);
+    assert_eq!(
+        lowered_for(&reg, &dev, &action),
+        [Action::Fail(
+            "haElectricalMeasurement/acPowerDivisor unknown, read it first".into()
+        )]
+    );
+    dev.endpoint_mut(1).cache_attributes(
+        "haElectricalMeasurement",
+        &data(json!({"acPowerDivisor": 10, "acPowerMultiplier": 1})),
+    );
+    assert_eq!(
+        lowered_for(&reg, &dev, &action),
+        [Action::Zcl(report(json!(50)))]
+    );
+
+    let core = action.lower().expect("derived");
+    assert!(
+        for_group(&reg, &dev, &core, &Payload::new())
+            .actions
+            .is_empty()
+    );
+}
