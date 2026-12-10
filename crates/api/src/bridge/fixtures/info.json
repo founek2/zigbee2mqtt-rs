@@ -1,5 +1,5 @@
 {
-  "commit": "zigbee2mqtt-rs 0.8.2",
+  "commit": "zigbee2mqtt-rs 0.9.0",
   "config": {
     "advanced": {
       "cache_state": true,

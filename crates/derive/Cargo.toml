@@ -1,6 +1,6 @@
 [package]
 name = "zigbee2mqtt-rs-derive"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 authors = ["Martin Skalický"]
 description = "Derive macros of zigbee2mqtt-rs (settings overridden by ZIGBEE2MQTT_CONFIG_* variables, settings that need a restart)"

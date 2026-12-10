@@ -200,7 +200,7 @@ impl Built {
         let tasks = Components::new();
         let bus = Arc::new(Bus::new());
         let log_level = init_logging(&config, &bus);
-        tracing::info!("Starting zigbee2mqtt-rs {}", env!("CARGO_PKG_VERSION"));
+        tracing::info!("Starting zigbee2mqtt-rs {}", model::VERSION);
         // checked (TLS files read) before the adapter runs: invalid settings stop the start
         let mqtt = (config.settings().mqtt.enabled)
             .then(|| mqtt::Mqtt::new(config.settings().mqtt.clone()))

@@ -253,7 +253,7 @@ impl CoordinatorBackup {
             metadata: serde_json::json!({
                 "format": "zigpy/open-coordinator-backup",
                 "version": 1,
-                "source": format!("zigbee2mqtt-rs@{}", env!("CARGO_PKG_VERSION")),
+                "source": format!("zigbee2mqtt-rs@{}", model::VERSION),
                 "internal": internal,
             }),
             stack_specific: specific,

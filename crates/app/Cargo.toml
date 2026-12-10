@@ -1,6 +1,6 @@
 [package]
 name = "zigbee2mqtt-rs-app"
-version = "0.8.2"
+version = "0.1.0"
 edition = "2024"
 authors = ["Martin Skalický"]
 description = "The application of zigbee2mqtt-rs (zigbee2mqtt's part below its API): settings, names, options, device and group state, persistence, extensions"
@@ -15,14 +15,14 @@ categories = ["network-programming", "embedded"]
 test-support = ["adapter/test-support", "devices/test-support"]
 
 [dependencies]
-adapter = { package = "zigbee2mqtt-rs-adapter", version = "0.8.2", path = "../adapter" }
+adapter = { package = "zigbee2mqtt-rs-adapter", version = "0.1.0", path = "../adapter" }
 anyhow = "1.0.105"
-devices = { package = "zigbee2mqtt-rs-devices", version = "0.8.2", path = "../../devices" }
+devices = { package = "zigbee2mqtt-rs-devices", version = "0.1.0", path = "../../devices" }
 futures = "0.3.34"
 hex = "0.4.3"
-model = { package = "zigbee2mqtt-rs-model", version = "0.8.2", path = "../model" }
+model = { package = "zigbee2mqtt-rs-model", version = "0.1.0", path = "../model" }
 parking_lot = "0.12.5"
-protocol = { package = "zigbee2mqtt-rs-protocol", version = "0.8.2", path = "../protocol" }
+protocol = { package = "zigbee2mqtt-rs-protocol", version = "0.1.0", path = "../protocol" }
 rand = "0.10.4"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = { version = "1.0.154", features = ["preserve_order", "raw_value"] }
@@ -31,26 +31,33 @@ serde_path_to_error = "0.1.20"
 serde_yaml = "0.9.34"
 sha2 = "0.11.2"
 thiserror = "2.0.21"
-tokio = { version = "1.54.1", features = ["rt", "macros", "sync", "time", "fs", "parking_lot"] }
+tokio = { version = "1.54.1", features = [
+    "rt",
+    "macros",
+    "sync",
+    "time",
+    "fs",
+    "parking_lot",
+] }
 # tracked tasks and cancellation for an ordered shutdown
 tokio-util = { version = "0.7.20", features = ["rt"] }
 tracing = "0.1.44"
 ureq = "3.5.2"
-zigbee = { package = "zigbee2mqtt-rs-zigbee", version = "0.8.2", path = "../zigbee" }
-zigbee2mqtt-rs-derive = { version = "0.1.0", path = "../derive" }
+zigbee = { package = "zigbee2mqtt-rs-zigbee", version = "0.1.0", path = "../zigbee" }
+zigbee2mqtt-rs-derive = { version = "0.2.0", path = "../derive" }
 
 [dev-dependencies]
-adapter = { package = "zigbee2mqtt-rs-adapter", version = "0.8.2", path = "../adapter", features = [
+adapter = { package = "zigbee2mqtt-rs-adapter", version = "0.1.0", path = "../adapter", features = [
     "test-support",
 ] }
-devices = { package = "zigbee2mqtt-rs-devices", version = "0.8.2", path = "../../devices", features = [
+devices = { package = "zigbee2mqtt-rs-devices", version = "0.1.0", path = "../../devices", features = [
     "test-support",
 ] }
-model = { package = "zigbee2mqtt-rs-model", version = "0.8.2", path = "../model", features = [
+model = { package = "zigbee2mqtt-rs-model", version = "0.1.0", path = "../model", features = [
     "test-support",
 ] }
 tokio = { version = "1.54.1", features = ["test-util"] }
-zigbee = { package = "zigbee2mqtt-rs-zigbee", version = "0.8.2", path = "../zigbee", features = [
+zigbee = { package = "zigbee2mqtt-rs-zigbee", version = "0.1.0", path = "../zigbee", features = [
     "test-support",
 ] }
 zigbee-primitives = "0.4.0"

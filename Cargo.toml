@@ -3,7 +3,7 @@ members = [".", "crates/*", "devices"]
 
 [package]
 name = "zigbee2mqtt-rs"
-version = "0.8.2"
+version = "0.9.0"
 edition = "2024"
 default-run = "zigbee2mqtt-rs"
 authors = ["Martin Skalický"]
@@ -43,14 +43,14 @@ tracing-subscriber = { version = "0.3.23", features = [
     "env-filter",
     "parking_lot",
 ] }
-protocol = { package = "zigbee2mqtt-rs-protocol", version = "0.8.2", path = "crates/protocol" }
-model = { package = "zigbee2mqtt-rs-model", version = "0.8.2", path = "crates/model" }
-adapter = { package = "zigbee2mqtt-rs-adapter", version = "0.8.2", path = "crates/adapter" }
-devices = { package = "zigbee2mqtt-rs-devices", version = "0.8.2", path = "devices" }
-zigbee = { package = "zigbee2mqtt-rs-zigbee", version = "0.8.2", path = "crates/zigbee" }
-app = { package = "zigbee2mqtt-rs-app", version = "0.8.2", path = "crates/app" }
-api = { package = "zigbee2mqtt-rs-api", version = "0.8.2", path = "crates/api" }
-transport = { package = "zigbee2mqtt-rs-transport", version = "0.8.2", path = "crates/transport" }
+protocol = { package = "zigbee2mqtt-rs-protocol", version = "0.1.0", path = "crates/protocol" }
+model = { package = "zigbee2mqtt-rs-model", version = "0.1.0", path = "crates/model" }
+adapter = { package = "zigbee2mqtt-rs-adapter", version = "0.1.0", path = "crates/adapter" }
+devices = { package = "zigbee2mqtt-rs-devices", version = "0.1.0", path = "devices" }
+zigbee = { package = "zigbee2mqtt-rs-zigbee", version = "0.1.0", path = "crates/zigbee" }
+app = { package = "zigbee2mqtt-rs-app", version = "0.1.0", path = "crates/app" }
+api = { package = "zigbee2mqtt-rs-api", version = "0.1.0", path = "crates/api" }
+transport = { package = "zigbee2mqtt-rs-transport", version = "0.1.0", path = "crates/transport" }
 
 [dev-dependencies]
 futures = "0.3.34"

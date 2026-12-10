@@ -1,6 +1,6 @@
 [package]
 name = "zigbee2mqtt-rs-model"
-version = "0.8.2"
+version = "0.1.0"
 edition = "2024"
 authors = ["Martin Skalický"]
 description = "zigbee-herdsman's database.db records and the shared helpers of zigbee2mqtt-rs"
@@ -17,10 +17,16 @@ test-support = []
 anyhow = "1.0.105"
 chrono = "0.4.45"
 indexmap = { version = "2.14.2", features = ["serde"] }
-protocol = { package = "zigbee2mqtt-rs-protocol", version = "0.8.2", path = "../protocol" }
+protocol = { package = "zigbee2mqtt-rs-protocol", version = "0.1.0", path = "../protocol" }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = { version = "1.0.154", features = ["preserve_order", "raw_value"] }
-tokio = { version = "1.54.1", features = ["rt", "macros", "sync", "time", "parking_lot"] }
+tokio = { version = "1.54.1", features = [
+    "rt",
+    "macros",
+    "sync",
+    "time",
+    "parking_lot",
+] }
 # tracked tasks and cancellation for an ordered shutdown
 tokio-util = { version = "0.7.20", features = ["rt"] }
 tracing = "0.1.44"

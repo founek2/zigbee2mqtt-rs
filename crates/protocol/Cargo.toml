@@ -1,6 +1,6 @@
 [package]
 name = "zigbee2mqtt-rs-protocol"
-version = "0.8.2"
+version = "0.1.0"
 edition = "2024"
 authors = ["Martin Skalický"]
 description = "Zigbee wire formats (ZCL, ZDO, OTA), shared types and JavaScript semantics of zigbee2mqtt-rs"

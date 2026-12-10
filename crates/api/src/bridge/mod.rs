@@ -245,7 +245,7 @@ impl Bridge {
                     version: settings.mqtt.version.unwrap_or(4),
                 },
                 version: Z2M_VERSION,
-                commit: format!("zigbee2mqtt-rs {}", env!("CARGO_PKG_VERSION")),
+                commit: format!("zigbee2mqtt-rs {}", model::VERSION),
                 zigbee_herdsman_converters: payloads::Version { version: "rhai" },
                 zigbee_herdsman: payloads::Version { version: "rust" },
                 coordinator: payloads::Coordinator {
