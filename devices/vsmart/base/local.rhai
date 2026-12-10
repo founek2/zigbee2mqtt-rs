@@ -136,9 +136,10 @@ fn led_brightness_levels_control() {
                 if medium >= high {
                     throw `Medium brightness (${js_string(medium)}%) must be lower than high brightness (${js_string(high)}%)`;
                 }
-                #{ actions: [command(0xf4, [0, to_byte(high)]),
-                             zcl::delayed(100, command(0xf4, [1, to_byte(medium)])),
-                             zcl::delayed(200, command(0xf4, [2, to_byte(low)]))],
+                // `await utils.sleep(COMMAND_DELAY_MS)` between the commands
+                #{ actions: [command(0xf4, [0, to_byte(high)]), zcl::wait(100),
+                             command(0xf4, [1, to_byte(medium)]), zcl::wait(100),
+                             command(0xf4, [2, to_byte(low)])],
                    state: #{ led_brightness_levels: levels } }
             } }],
     })

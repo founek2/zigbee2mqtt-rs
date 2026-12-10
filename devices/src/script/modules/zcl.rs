@@ -8,7 +8,7 @@ use crate::extends::{MEASUREMENT_REPORTING, configure_for_reading, configure_for
 use crate::script::RhaiResult;
 use crate::script::convert::endpoint_names;
 use crate::script::convert::{
-    attr_name, cast_all, err, opt_endpoint, opt_u16, strict_bytes, to_json,
+    attr_name, cast_all, err, flag, opt_endpoint, opt_u16, strict_bytes, to_json,
 };
 use crate::script::extend_fns::{access_value, reporting_config};
 use crate::{Action, DeviceField, ZclAction, ZclCommand, ZclOptions};
@@ -97,11 +97,8 @@ pub(in crate::script) fn zcl_module() -> Module {
             ZclAction::write(cluster, vec![(attr_name(&attr), Some(dt), to_json(&value))])
                 .endpoint(opt_endpoint(opts))
                 .manufacturer(opt_u16(opts, "manufacturer_code"))
-                .disable_response(
-                    opts.get("disable_response")
-                        .and_then(|v| v.as_bool().ok())
-                        .unwrap_or(false),
-                ),
+                .disable_response(flag(opts, "disable_response", false))
+                .disable_default_response(flag(opts, "disable_default_response", false)),
             opts,
         )
     }
@@ -114,11 +111,9 @@ pub(in crate::script) fn zcl_module() -> Module {
                 command,
                 payload,
                 manufacturer_code: opt_u16(opts, "manufacturer_code"),
-                disable_response: opts
-                    .get("disable_response")
-                    .and_then(|v| v.as_bool().ok())
-                    .unwrap_or(false),
-            }),
+                disable_response: flag(opts, "disable_response", false),
+            })
+            .disable_default_response(flag(opts, "disable_default_response", false)),
             opts,
         )
     }
@@ -260,16 +255,17 @@ pub(in crate::script) fn zcl_module() -> Module {
         .set_into_module(&mut m, |c: Map, actions: Array, otherwise: Array| {
             if_device(&c, actions, otherwise)
         });
-    // `try { ...actions } catch { }`: the first failure skips the rest
-    FuncRegistration::new("attempt").set_into_module(
-        &mut m,
-        |actions: Array| -> RhaiResult<Action> {
-            Ok(Action::Try {
-                actions: cast_all(actions, "Action").map_err(|e| e.to_string())?,
-                fallback: vec![],
-            })
-        },
-    );
+    // `try { ...actions } catch { ...fallback }`: the first failure skips the rest and runs
+    // the fallback
+    fn attempt(actions: Array, fallback: Array) -> RhaiResult<Action> {
+        Ok(Action::Try {
+            actions: cast_all(actions, "Action").map_err(|e| e.to_string())?,
+            fallback: cast_all(fallback, "Action").map_err(|e| e.to_string())?,
+        })
+    }
+    FuncRegistration::new("attempt")
+        .set_into_module(&mut m, |actions: Array| attempt(actions, Array::new()));
+    FuncRegistration::new("attempt").set_into_module(&mut m, attempt);
     FuncRegistration::new("cancel_timers")
         .set_into_module(&mut m, |key: &str| Action::CancelTimers { key: key.into() });
     FuncRegistration::new("publish_state").set_into_module(
@@ -449,8 +445,6 @@ mod tests {
         engine.eval::<Action>(script).map_err(|e| e.to_string())
     }
 
-    /// herdsman's `setupConfigureForReporting` without `config` or GET returns no configure
-    /// step: a step that runs on no endpoint.
     /// `await utils.sleep(ms)` is a pause the next action waits for; `setTimeout` isn't.
     #[test]
     fn wait_and_delayed() {
@@ -459,6 +453,29 @@ mod tests {
         assert!(matches!(delayed, Action::Delayed { ms: 100, .. }));
     }
 
+    /// `try { .. } catch { .. }`: Centralite 4257050-RZHAC saves the divisors when reading them
+    /// fails.
+    #[test]
+    fn attempt_with_fallback() {
+        let read = r#"zcl::read("haElectricalMeasurement", ["acPowerDivisor"])"#;
+        let save = r#"zcl::save_attributes("haElectricalMeasurement", #{ acPowerDivisor: 10 }, #{ endpoint: 1 })"#;
+        let Ok(Action::Try { actions, fallback }) =
+            eval(&format!("zcl::attempt([{read}], [{save}])"))
+        else {
+            panic!("expected a Try");
+        };
+        assert_eq!(
+            (actions, fallback),
+            (vec![eval(read).unwrap()], vec![eval(save).unwrap()])
+        );
+        assert!(matches!(
+            eval(&format!("zcl::attempt([{read}])")),
+            Ok(Action::Try { fallback, .. }) if fallback.is_empty()
+        ));
+    }
+
+    /// herdsman's `setupConfigureForReporting` without `config` or GET returns no configure
+    /// step: a step that runs on no endpoint.
     #[test]
     fn setup_reporting_without_config_or_get_does_nothing() {
         assert_eq!(

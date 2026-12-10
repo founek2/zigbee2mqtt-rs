@@ -25,7 +25,7 @@ fn ias_write(value: u32) -> Action {
             "ssIasZone",
             vec![("65521".into(), Some(0x23), json!(value))],
         )
-        .disable_response(true),
+        .disable_default_response(true),
     )
 }
 
@@ -127,7 +127,7 @@ pub fn tz_selftest() -> ToZigbee {
                     "manuSpecificLumi",
                     vec![("295".into(), Some(0x10), json!(true))],
                 )
-                .disable_response(true),
+                .disable_default_response(true),
             )
         };
         Ok(SetResult {

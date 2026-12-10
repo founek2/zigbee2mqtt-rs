@@ -128,7 +128,9 @@ skipping (with the reason) what it can't translate. `scripts/tuya/batch.py` runs
 pipeline over a list of models (e.g. `coverage.js --missing`): emit, validate, compare, and copy
 only the `identical` scripts into `devices/`. Read `scripts/tuya/README.md` before a batch. When
 a missing building block blocks many definitions, add it natively (a typed vendor extend, not
-shared Rhai code) plus its mapping in `emit.py`, then rerun the batch.
+shared Rhai code) plus its mapping in `emit.py`, then rerun the batch. After `emit.py` changes,
+`scripts/tuya/regen.py` regenerates the scripts it wrote before: it replaces those nobody edited
+and lists the changes to hand-edited ones for review.
 
 **White labels:** for a white label with a fingerprint (`tuya.whitelabel(...)`, `whiteLabel:
 [{..., fingerprint}]`), either add a `white_label` entry to the base definition's script (when

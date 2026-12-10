@@ -127,7 +127,7 @@ impl AttributeArgs {
                 vec![(self.attribute.clone(), self.data_type, value)],
             )
             .manufacturer(self.manufacturer_code)
-            .disable_response(self.disable_default_response),
+            .disable_default_response(self.disable_default_response),
         )
     }
 

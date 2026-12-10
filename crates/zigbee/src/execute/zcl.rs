@@ -309,13 +309,9 @@ impl Zigbee {
     ) -> Result<()> {
         let (attrs, manufacturer_code) =
             resolve_write(&t.clusters(), t.cluster, attributes, manufacturer_code)?;
-        let command = if disable_response {
-            cmd::WRITE_NO_RSP
-        } else {
-            cmd::WRITE
-        };
+        // herdsman's `disableResponse` still sends a Write: only its response isn't waited for
         let req = t
-            .global(command, zcl::encode_write(&attrs)?)
+            .global(cmd::WRITE, zcl::encode_write(&attrs)?)
             .manufacturer(manufacturer_code)
             .wait(!disable_response);
         if let Some(f) = self.zcl_request(req).await?
@@ -443,8 +439,39 @@ mod tests {
     use serde_json::json;
 
     use super::{resolve_read, resolve_write};
-    use devices::CustomCluster;
-    use protocol::zcl::{Clusters, dt};
+    use crate::test_support::{Sleepy, test_core_on};
+    use devices::{CustomCluster, ZclAction, ZclOptions};
+    use protocol::types::Ieee;
+    use protocol::zcl::{Clusters, cmd, dt};
+
+    /// herdsman's `write(.., {disableResponse: true})` sends a Write (`writeUndiv` aside, never a
+    /// Write No Response) and doesn't wait for its response; `disableDefaultResponse` changes
+    /// nothing in a write (the frame asks for no default response anyway).
+    #[tokio::test]
+    async fn a_write_without_response_is_still_a_write() {
+        const IEEE: Ieee = Ieee(0x0015_8d00_0123_4567);
+        let record = json!({
+            "id": 2, "type": "Router", "ieeeAddr": IEEE, "nwkAddr": 0x1234, "epList": [1],
+            "endpoints": {"1": {"epId": 1, "inClusterList": [0, 6], "outClusterList": []}},
+            "interviewCompleted": true, "meta": {}
+        });
+        let sleepy = Sleepy::default();
+        let (c, _host) = test_core_on("write-no-response", &[record], Some(sleepy.link()));
+        sleepy.wake(true);
+        let on_time = || ZclAction::write("genOnOff", vec![("onTime".into(), None, json!(10))]);
+        let options = ZclOptions::default();
+        // returns without an answer from the device
+        c.execute_zcl(IEEE, &on_time().disable_response(true), &options)
+            .await
+            .unwrap();
+        let without_ddr = on_time().disable_default_response(true);
+        assert_eq!(without_ddr, on_time(), "a no-op for a write");
+        let frames = sleepy.take_delivered();
+        assert_eq!(frames.len(), 1);
+        // global, client to server, disable default response; Write; onTime (0x4001) uint16 10
+        assert_eq!(frames[0][0], 0x10);
+        assert_eq!(frames[0][2..], [cmd::WRITE, 0x01, 0x40, dt::UINT16, 10, 0]);
+    }
 
     /// herdsman's `manuSpecificLumi` (lib/lumi.ts): `manufacturerCode` on the cluster only.
     fn lumi() -> CustomCluster {

@@ -9,11 +9,12 @@ compare.py: the translator saves typing, it doesn't prove anything.
 | File | What it does |
 |---|---|
 | `dump.js` | Loads herdsman with `tuya.modernExtend.*` and `m.*` wrapped, so each extend records its name and arguments (`__call`); a vendor extend that returns an `m.*` extend unchanged keeps it as `inner`, and emit.py falls back to the inner one when it doesn't know the vendor's. Converters are named by identity (`fz.on_off`, `tuya.fz.power_on_behavior_2`, ...); local converters are dumped with their source. Configure is dumped as source. Each definition also gets `kind` (by its exposes: light, switch, cover, climate, lock, fan, sensor/other) and `dp` (datapoint based: `tuya.fz.datapoints`, a `tuya.dp*` extend, `tuyaBase({dp: true})` or a TS0601 fingerprint). |
-| `emit.py` | Translates the dump to Rhai. The tables at the top (`FZ`, `TZ`) map converter names. `extend()` maps extends, `light_args()` maps `m.light` / `tuyaLight`. The `Configure` class parses configure bodies statement by statement: `reporting.*`, `bind`, `read`, `for` loops, `try` → optional, `if (device.getEndpoint(N))` → `zcl::for_endpoints`, predicates → `zcl::if_device`, and so on. |
+| `emit.py` | Translates the dump to Rhai. The tables at the top (`FZ`, `TZ`) map converter names. `extend()` maps extends, `light_args()` maps `m.light` / `tuyaLight`. The `Configure` class parses configure bodies statement by statement: `reporting.*`, `bind`, `read`, `for` loops, `try` → optional / `zcl::attempt` (with the `catch` as its fallback), `utils.sleep` → `zcl::wait`, `if (device.getEndpoint(N))` → `zcl::for_endpoints`, predicates → `zcl::if_device`, and so on. |
 | `expose.py` | Rhai for a published expose: an `e::<preset>()` where `expose.rs` maps one, the generic `e::*` builders otherwise. |
 | `presets.js` | herdsman's argument-less presets as JSON, for `expose.py`. |
 | `blockers.py` | Every blocker of each definition not ported yet (`emit.py` stops at the first): translates each converter, extend, datapoint table and configure body on its own. JSON `{model: {file, vendor, kind, blockers}}`. |
 | `classify.py` | Groups `blockers.py`'s output into batches by effort (tables `SMALL` / `MEDIUM` / `HIGH` at the top, by blocker prefix): definitions by hardest blocker, batches one building block unblocks, per-vendor batches. Update the tables when a building block lands. |
+| `regen.py` | Reruns an improved `emit.py` over the scripts it generated before (see below): replaces the ones nobody edited, lists the changes to hand-edited ones. |
 | `cmp.sh` | compare.py for each model (`COMPARE_DIR` compares a dry run's scripts), with a fingerprint that is no white label and not claimed by a script outside `devices/tuya/`. White labels have their own model, so comparing with their manufacturer reports a model difference. |
 
 Value converters are dumped by identity (`{"vc": "divideBy10"}`) or as factory calls
@@ -63,7 +64,10 @@ python3 $T/classify.py /tmp/blockers.json
   reporting values (`lib/reporting.ts`).
 * **Meta:** `emit()` whitelists meta keys. Light flags (`applyRedFix`,
   `moveToLevelWithOnOffDisable`, `noOffTransitionWhenOff`) are folded into the light extend's
-  arguments. Function-valued meta is unsupported.
+  arguments; a definition with herdsman's legacy light converters (`tz.light_*`) gets them, and
+  `turnsOffAtBrightness1` / `supportsHueAndSaturation`, as those converters' options
+  (`{LIGHT_ARGS}` in `TZ`). `supportsEnhancedHue` is the definition key `supports_enhanced_hue`.
+  Function-valued meta is unsupported.
 
 Device conditions in generated scripts use the singular Rhai keys (`manufacturer_name`,
 `app_version`, `sw_build_id`, `all`, `any`). The loader rejects unknown keys, so a typo fails
@@ -103,11 +107,32 @@ overwriting a script). Its JSON report lists `skipped` (emit's reasons), `invali
 `docs/verified.yaml` and regenerate the device table (SKILL.md step 5). White-label-only models
 (`WL-ONLY`) need a white label's fingerprint and are left for a hand port.
 
+### Rerunning over ported scripts: `regen.py`
+
+After `emit.py` learns something new, regenerate what it wrote before:
+
+```bash
+TUYA_DEFS=/tmp/all_defs.json python3 $T/regen.py --out /tmp/regen            # report only
+TUYA_DEFS=/tmp/all_defs.json python3 $T/regen.py --out /tmp/regen --apply    # + replace
+```
+
+It runs the committed `emit.py` (`--since REF`, default `HEAD`) and the working tree's over every
+script whose header names its herdsman definition. A script equal to the old output was never
+edited, so it is replaced by the new output (`replaced`); a hand-edited one is left alone and the
+old → new diff is listed under `review`, to apply by hand; `lost` lists models the new `emit.py`
+no longer translates (a regression in it). Then validate the scripts, `cmp.sh` the replaced
+models and run the tests; replaced configure steps can change what tests pin.
+
 Statements the translator handles beyond `reporting.*`: lists named first and used later (`const
 binds = [..]; reporting.bind(ep, coordinatorEndpoint, binds)`, `const payload = [{..}];
 ep.configureReporting(cluster, payload)`), `ep.configureReporting(cluster, [{attribute,
 minimumReportInterval, maximumReportInterval, reportableChange}])` and `ep.write(cluster, {attr:
 value | {value, type}}, {manufacturerCode, disableResponse})`, on clusters of herdsman's table.
+Request options, literal or named first (`const options = { manufacturerCode:
+Zcl.ManufacturerCode.X }`), map on reads and writes (`manufacturerCode`, `sendPolicy`,
+`disableRecovery`, `profileId`; `disableDefaultResponse: true` is herdsman's default for these
+global commands and is dropped). A `configureReporting` with options other than that is
+unsupported: `zcl::report` takes none (the core takes the manufacturer code from the attribute).
 Custom cluster commands nothing else in the definition names are left out (noted in the header).
 Vendor extends without arguments map through `VENDOR_EXTENDS` (`sunricher.externalSwitchType` →
 `sunricher::external_switch_type()`, `adurosmart.onOffReporting` → a local `extend(#{ configure })`).

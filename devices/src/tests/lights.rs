@@ -226,3 +226,67 @@ fn omit_optional_level_and_color_params() {
         })]
     );
 }
+
+/// herdsman's legacy light converters in a script: they read the definition's meta from their
+/// options (`supportsHueAndSaturation` sends hue and saturation, else the color goes as XY) and
+/// send what `m.light()` sends (the LCT015 frames above; hue and saturation without
+/// `supportsEnhancedHue` are herdsman's `moveToHueAndSaturation`, hue `round(120 * 254 / 360)`).
+#[test]
+fn legacy_light_converters_in_scripts() {
+    let script = r#"
+        device(#{ zigbee_model: ["HSV1"], model: "HSV1", vendor: "Acme", description: "Light",
+            from_zigbee: [fz::on_off(), fz::brightness(), fz::color_colortemp()],
+            to_zigbee: [tz::light_onoff_brightness(), tz::light_brightness_step(),
+                tz::light_color(#{ supports_hue_and_saturation: true }), tz::light_colortemp_step(),
+                tz::light_colortemp_move(), tz::light_color_mode(), tz::effect()],
+        });
+        device(#{ zigbee_model: ["XY1"], model: "XY1", vendor: "Acme", description: "Light",
+            to_zigbee: [tz::light_color_colortemp(), tz::light_hue_saturation_step(),
+                tz::light_hue_saturation_move(), tz::light_colortemp_startup(),
+                tz::light_color_options(), tz::light_colortemp()],
+        });
+    "#;
+    let dir = scripts_dir("legacy-lights", &[("acme/lights.rhai", script)]);
+    let reg = Registry::load_dir(&dir).unwrap();
+    let command = |model: &str, message: Json, key: &str| {
+        let def = reg.find(Some(model), None).expect(model);
+        let r = set_with(
+            &reg,
+            &def,
+            &device(model),
+            json!({"state": "ON"}),
+            message,
+            key,
+        )
+        .unwrap();
+        let (cluster, id, payload) = command_of(&r.actions[0]);
+        (cluster.to_string(), id, payload.to_vec())
+    };
+    let hsv = json!({"color": {"hue": 120, "saturation": 50}});
+    assert_eq!(
+        command("HSV1", hsv.clone(), "color"),
+        ("lightingColorCtrl".into(), 6, vec![85, 127, 0, 0, 0, 0])
+    );
+    assert_eq!(command("XY1", hsv, "color").1, 7, "moveToColor");
+    assert_eq!(
+        command(
+            "HSV1",
+            json!({"brightness_step_onoff": -20, "transition": 1}),
+            "brightness_step_onoff"
+        ),
+        ("genLevelCtrl".into(), 6, vec![1, 20, 10, 0, 0, 0])
+    );
+    assert_eq!(
+        command(
+            "HSV1",
+            json!({"color_temp_step": -40, "transition": 1}),
+            "color_temp_step"
+        ),
+        (
+            "lightingColorCtrl".into(),
+            76,
+            vec![3, 40, 0, 10, 0, 0, 0, 88, 2, 0, 0]
+        )
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

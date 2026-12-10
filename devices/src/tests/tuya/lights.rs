@@ -103,7 +103,8 @@ fn tuya_light_min_brightness_power_on_behavior_and_move_condition() {
             cluster: "genLevelCtrl".into(),
             attributes: vec![("64512".into(), Some(0x21), json!(0x0aff))],
             manufacturer_code: None,
-            disable_response: true,
+            // `{disableDefaultResponse: true}`: herdsman's default for a write, which it waits for
+            disable_response: false,
         })]
     );
     let r = reg

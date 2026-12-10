@@ -141,7 +141,7 @@ pub fn tz_vibration_sensitivity() -> ToZigbee {
             "genBasic",
             vec![("65293".into(), Some(0x20), value.clone())],
         )
-        .disable_response(true);
+        .disable_default_response(true);
         Ok(SetResult {
             actions: vec![lumi(write)],
             state: Payload::from_iter([("sensitivity".into(), value)]),

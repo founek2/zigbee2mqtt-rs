@@ -61,10 +61,11 @@ fn cluster_key(value: &Json) -> Result<String> {
 }
 
 /// The herdsman request options a converter takes from the message (`options`):
-/// `manufacturerCode` and `disableDefaultResponse`.
+/// `manufacturerCode`, `disableResponse` and `disableDefaultResponse`.
 struct Options {
     manufacturer_code: Option<u16>,
     disable_response: bool,
+    disable_default_response: bool,
 }
 
 impl Options {
@@ -75,10 +76,20 @@ impl Options {
             manufacturer_code: get("manufacturerCode")
                 .and_then(Json::as_u64)
                 .and_then(|c| u16::try_from(c).ok()),
-            disable_response: get("disableDefaultResponse")
+            disable_response: get("disableResponse")
+                .and_then(Json::as_bool)
+                .unwrap_or(false),
+            disable_default_response: get("disableDefaultResponse")
                 .and_then(Json::as_bool)
                 .unwrap_or(false),
         }
+    }
+
+    fn apply(&self, action: ZclAction) -> ZclAction {
+        action
+            .manufacturer(self.manufacturer_code)
+            .disable_response(self.disable_response)
+            .disable_default_response(self.disable_default_response)
     }
 }
 
@@ -130,10 +141,7 @@ fn write(value: &Json, _: &Meta) -> Result<Vec<Action>> {
             }
         })
         .collect::<Result<Vec<_>>>()?;
-    let options = Options::of(value);
-    let write = ZclAction::write(cluster, attributes)
-        .manufacturer(options.manufacturer_code)
-        .disable_response(options.disable_response);
+    let write = Options::of(value).apply(ZclAction::write(cluster, attributes));
     Ok(vec![write.into()])
 }
 
@@ -146,9 +154,8 @@ fn specific_command(value: &Json, options: &Options) -> Result<Action> {
         Some(p) => Json::Object(assert_object(p, Some("payload"))?.clone()),
     };
     let (_, id, payload) = encode_command(&cluster, command, &payload)?;
-    Ok(ZclAction::command(cluster, id, payload)
-        .manufacturer(options.manufacturer_code)
-        .disable_response(options.disable_response)
+    Ok(options
+        .apply(ZclAction::command(cluster, id, payload))
         .into())
 }
 
@@ -157,6 +164,7 @@ fn command(value: &Json, _: &Meta) -> Result<Vec<Action>> {
     let options = Options {
         manufacturer_code: None,
         disable_response: false,
+        disable_default_response: false,
     };
     Ok(vec![specific_command(value, &options)?])
 }

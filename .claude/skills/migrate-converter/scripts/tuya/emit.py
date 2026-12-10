@@ -220,6 +220,7 @@ FZ = {**{f"fz.{k}": f"fz::{k}()" for k in (
       "tuya.fz.TS110E": "tuya::fz_ts110e()", "tuya.fz.TS110E_light_type": "tuya::fz_ts110e_light_type()",
       "tuya.fz.TS110E_switch_type": "tuya::fz_ts110e_switch_type()",
       "tuya.fz.led_controller": "tuya::fz_led_controller()", "fz.brightness": "fz::brightness()",
+      "fz.color_colortemp": "fz::color_colortemp()",
       "tuya.fz.switch_type": "tuya::fz_switch_type()", "tuya.fz.on_off_action": "tuya::fz_on_off_action()",
       "fz.command_status_change_notification_action": "fz::command_status_change_notification_action()",
       "tuya.fz.power_on_behavior_1": "tuya::fz_power_on_behavior_1()",
@@ -268,6 +269,14 @@ TZ = {"tz.on_off": "tz::on_off()", "tz.battery_percentage_remaining": "tz::batte
       "tuya.tz.TS110E_options": "tuya::tz_ts110e_options()",
       "tuya.tz.TS110E_light_onoff_brightness": "tuya::tz_ts110e_light_onoff_brightness()",
       "tz.light_brightness_move": "tz::light_brightness_move()",
+      # herdsman's legacy light converters; {LIGHT_ARGS}: the definition's light meta as options
+      **{f"tz.{k}": f"tz::{k}({{LIGHT_ARGS}})" for k in (
+          "light_onoff_brightness", "light_brightness_step", "light_color", "light_colortemp",
+          "light_color_colortemp")},
+      **{f"tz.{k}": f"tz::{k}()" for k in (
+          "light_colortemp_move", "light_colortemp_step", "light_colortemp_startup",
+          "light_hue_saturation_move", "light_hue_saturation_step", "light_color_mode",
+          "light_color_options", "effect")},
       "tuya.tz.led_controller": "tuya::tz_led_controller()", "tuya.tz.led_control": "tuya::tz_led_control()",
       "tz.ignore_transition": "tz::ignore(\"transition\")", "tz.ignore_rate": "tz::ignore(\"rate\")",
       "tuya.tz.backlight_indicator_mode_1": "tuya::tz_backlight_indicator_mode_1()",
@@ -1219,18 +1228,42 @@ def configure_reporting(cluster, r, ep):
             f"{r['maximumReportInterval']}, {change}{opt(ep)})")
 
 
+def request_options(src):
+    """A JS literal of herdsman's request options (`{ manufacturerCode: Zcl.ManufacturerCode.X,
+    sendPolicy: "immediate" }`) as a dict, the manufacturer code as its number."""
+    src = re.sub(r"zigbee_herdsman_1\.Zcl\.ManufacturerCode\.(\w+)", lambda m: manufacturer_code(m.group(1)), src)
+    return js_obj(src)
+
+
+def zcl_options(options, kind):
+    """The Rhai options (`key: value` strings) of herdsman's request options for a `read`,
+    `write` or `report`. `disableDefaultResponse: true` is herdsman's default for these global
+    commands, so it changes nothing; anything without a Rhai form is unsupported."""
+    o = []
+    for k, v in options.items():
+        if k == "manufacturerCode" and isinstance(v, int) and kind != "report":
+            o.append(f"manufacturer_code: {v:#06x}")
+        elif k == "sendPolicy" and isinstance(v, str) and kind != "report":
+            o.append(f"send_policy: {q(v)}")
+        elif k == "disableRecovery" and isinstance(v, bool) and kind != "report":
+            if v:
+                o.append("disable_recovery: true")
+        elif k == "profileId" and isinstance(v, int) and kind != "report":
+            o.append(f"profile: {v:#06x}")
+        elif k == "disableResponse" and isinstance(v, bool) and kind == "write":
+            o.append(f"disable_response: {str(v).lower()}")
+        elif k == "disableDefaultResponse" and v is True:
+            continue
+        else:
+            raise Unsupported(f"configure: {kind} option {k}")
+    return o
+
+
 def write_attributes(cluster, attrs, options, ep):
     """`zcl::write`s of `endpoint.write(cluster, {attr: value | {value, type}}, options)`."""
     if cluster not in CLUSTERS:
         raise Unsupported(f"configure: cluster {cluster} not in herdsman's table")
-    o = []
-    for k, v in options.items():
-        if k == "manufacturerCode" and isinstance(v, int):
-            o.append(f"manufacturer_code: {v:#06x}")
-        elif k == "disableResponse" and isinstance(v, bool):
-            o.append(f"disable_response: {str(v).lower()}")
-        else:
-            raise Unsupported(f"configure: write option {k}")
+    o = zcl_options(options, "write")
     if ep is not None:
         o.append(f"endpoint: {ep}")
     opts = f", #{{ {', '.join(o)} }}" if o else ""
@@ -1254,6 +1287,29 @@ def write_attributes(cluster, attrs, options, ep):
 
 def opt(ep):
     return "" if ep is None else f", #{{ endpoint: {ep} }}"
+
+
+def indent(text, n):
+    """A (possibly multi-line) configure step indented for its place: lines after the first."""
+    return text.replace("\n", "\n" + " " * n)
+
+
+def nested(head, lists):
+    """`head` + step lists + `)`: on one line while each list has at most one step and the line
+    stays short, else one step per line like hand-written scripts:
+
+        zcl::attempt([
+            zcl::report(..),
+            zcl::read(..),
+        ], [
+            zcl::save_attributes(..),
+        ])
+    """
+    one = head + ", ".join(f"[{', '.join(l)}]" for l in lists) + ")"
+    if all(len(l) <= 1 for l in lists) and len(one) <= 100 and "\n" not in one:
+        return one
+    parts = ["[" + "".join(f"\n    {indent(x, 4)}," for x in l) + "\n]" if l else "[]" for l in lists]
+    return head + ", ".join(parts) + ")"
 
 
 class Configure:
@@ -1292,15 +1348,24 @@ class Configure:
                 continue
             m = re.match(r"try \{", rest)
             if m:
+                # `try { ..steps } catch { ..fallback }`: the first failure skips the remaining
+                # steps and runs the fallback (a catch that only logs or comments is empty)
                 inner, end = self.block(rest, m.end() - 1)
-                self.stmts(inner, env, True)
+                steps = Configure()
+                steps.stmts(inner, env)
                 after = rest[end:].lstrip()
                 cm = re.match(r"catch(?: \(\w+\))? \{", after)
                 if not cm:
                     raise Unsupported("try without catch")
                 cinner, cend = self.block(after, cm.end() - 1)
-                if cinner.strip() and not all(l.strip().startswith("//") for l in cinner.strip().split("\n")):
-                    raise Unsupported("non-empty catch")
+                fallback = Configure()
+                fallback.stmts(cinner, env)
+                if fallback.lines:
+                    self.add(nested("zcl::attempt(", [steps.lines, fallback.lines]), optional)
+                elif len(steps.lines) == 1:
+                    self.add(steps.lines[0], True)
+                elif steps.lines:
+                    self.add(nested("zcl::attempt(", [steps.lines]), optional)
                 i += end + (len(rest[end:]) - len(after)) + cend
                 continue
             m = re.match(r"if \((?!device\.getEndpoint)", rest)
@@ -1325,7 +1390,7 @@ class Configure:
                     einner, eend = self.block(tail, em.end() - 1)
                     no.stmts(einner, dict(env), optional)
                     consumed = (len(rest) - len(tail)) + eend
-                self.lines.append(f"zcl::if_device({device_condition('(device) => ' + cond)}, [{', '.join(yes.lines)}], [{', '.join(no.lines)}])")
+                self.lines.append(nested(f"zcl::if_device({device_condition('(device) => ' + cond)}, ", [yes.lines, no.lines]))
                 i += consumed
                 continue
             m = re.match(r"if \(device\.getEndpoint\((\d+)\)\) ?", rest)
@@ -1333,7 +1398,7 @@ class Configure:
                 stmt_end = statement_end(rest, m.end())
                 sub = Configure()
                 sub.stmts(rest[m.end():stmt_end], env, optional)
-                self.lines.append(f"zcl::for_endpoints([{m.group(1)}], [{', '.join(sub.lines)}])")
+                self.lines.append(nested(f"zcl::for_endpoints([{m.group(1)}], ", [sub.lines]))
                 i += stmt_end
                 continue
             end = statement_end(rest, 0)
@@ -1361,8 +1426,19 @@ class Configure:
             return env["@" + arg]
         raise Unsupported(f"configure: list {arg}")
 
+    def options(self, arg, env):
+        """herdsman's request options: a literal or a `const` named before."""
+        if not arg:
+            return {}
+        if arg.startswith("{"):
+            return request_options(arg)
+        if "%" + arg in env:
+            return env["%" + arg]
+        raise Unsupported(f"configure: options {arg}")
+
     def add(self, line, optional):
-        self.lines.append(f"zcl::optional({line})" if optional else line)
+        wrap = optional and not line.startswith("zcl::optional(")
+        self.lines.append(f"zcl::optional({line})" if wrap else line)
 
     def statement(self, s, env, optional):
         m = re.fullmatch(r'await utils\.ignoreUnsupportedAttribute\(async \(\) => \{ (.+?); \}, "[^"]*"\)', s)
@@ -1372,6 +1448,14 @@ class Configure:
         if s == "await tuya.configureMagicPacket(device, coordinatorEndpoint)":
             return self.lines.append(MAGIC)
         if s in ("device.save()", "") or s.startswith("logger_1.logger."):
+            return
+        m = re.fullmatch(r"await utils\.sleep\((\d+)\)", s)
+        if m:
+            return self.lines.append(f"zcl::wait({m.group(1)})")
+        m = re.fullmatch(r"const (\w+) = (\{[^{}]*\})", s)
+        if m:
+            # request options used by later statements: `const options = { manufacturerCode: .. }`
+            env["%" + m.group(1)] = request_options(m.group(2))
             return
         m = re.fullmatch(r"const (\w+) = device\.getEndpoint\((\w+)\)", s)
         if m:
@@ -1390,16 +1474,18 @@ class Configure:
                     raise Unsupported(f"configure: bind {c!r}")
                 self.add(f"zcl::bind({q(c)}{opt(ep)})", optional)
             return
-        m = re.fullmatch(r"await (.+?)\.configureReporting\(\"(\w+)\", (\[.*\]|\w+)\)", s)
+        m = re.fullmatch(r"await (.+?)\.configureReporting\(\"(\w+)\", (\[.*\]|\w+)(?:, (\w+|\{[^{}]*\}))?\)", s)
         if m:
+            if m.group(4) and zcl_options(self.options(m.group(4), env), "report"):
+                raise Unsupported("configure: configureReporting options")
             ep = self.ep(m.group(1), env)
             for r in self.list_arg(m.group(3), env):
                 self.add(configure_reporting(m.group(2), r, ep), optional)
             return
-        m = re.fullmatch(r"await (.+?)\.write\(\"(\w+)\", (\{.*?\})(?:, (\{[^{}]*\}))?\)", s)
+        m = re.fullmatch(r"await (.+?)\.write\(\"(\w+)\", (\{.*?\})(?:, (\{[^{}]*\}|\w+))?\)", s)
         if m:
             ep = self.ep(m.group(1), env)
-            for line in write_attributes(m.group(2), js_obj(m.group(3)), js_obj(m.group(4)) if m.group(4) else {}, ep):
+            for line in write_attributes(m.group(2), js_obj(m.group(3)), self.options(m.group(4), env), ep):
                 self.add(line, optional)
             return
         m = re.fullmatch(r"await reporting\.(\w+)\((.+?)(?:, (\{[^}]*\}))?\)", s)
@@ -1450,6 +1536,13 @@ class Configure:
             attrs = ", ".join(a.strip() for a in m.group(3).split(",") if a.strip())
             o = f"manufacturer_code: {manufacturer_code(m.group(4))}" + (f", endpoint: {ep}" if ep is not None else "")
             return self.add(f"zcl::read({q(m.group(2))}, [{attrs}], #{{ {o} }})", optional)
+        # a read with other request options (`const options = {..}`, `{ sendPolicy: "immediate" }`)
+        m = re.fullmatch(r"await (.+?)\.read\(\"(\w+)\", \[([^\]]*)\], (\w+|\{[^{}]*\})\)", s)
+        if m:
+            ep = self.ep(m.group(1), env)
+            attrs = ", ".join(a.strip() for a in m.group(3).split(",") if a.strip())
+            o = zcl_options(self.options(m.group(4), env), "read") + ([f"endpoint: {ep}"] if ep is not None else [])
+            return self.add(f"zcl::read({q(m.group(2))}, [{attrs}]{f', #{{ {chr(44).join(o)} }}' if o else ''})", optional)
         m = re.fullmatch(r'device\.powerSource = "([^"]+)"', s)
         if m:
             return self.lines.append(f"zcl::set_power_source({q(m.group(1))})")
@@ -1550,7 +1643,13 @@ def emit(d):
     ddr = meta.get("disableDefaultResponse")
     if ddr is not None and not isinstance(ddr, bool):
         raise Unsupported("meta disableDefaultResponse function")
-    light_meta = {k: meta[k] for k in ("applyRedFix", "moveToLevelWithOnOffDisable", "noOffTransitionWhenOff") if k in meta}
+    # herdsman's legacy light converters (tz.light_*) read the light meta themselves: it becomes
+    # their options ({LIGHT_ARGS}) instead of the light extend's arguments
+    legacy_light = any("{LIGHT_ARGS}" in TZ.get(n, "") for n in d["to_zigbee"])
+    light_keys = ("applyRedFix", "moveToLevelWithOnOffDisable", "noOffTransitionWhenOff")
+    if legacy_light:
+        light_keys += ("turnsOffAtBrightness1", "supportsHueAndSaturation")
+    light_meta = {k: meta[k] for k in light_keys if k in meta}
     send_command = meta.get("tuyaSendCommand")
     if send_command is not None and (not isinstance(send_command, str) or "tuyaDatapoints" not in meta):
         raise Unsupported("meta tuyaSendCommand")
@@ -1579,7 +1678,10 @@ def emit(d):
     omit_optional = meta.get("omitOptionalLevelAndColorParams")
     if omit_optional is not None and not isinstance(omit_optional, bool):
         raise Unsupported("meta omitOptionalLevelAndColorParams function")
-    if set(meta) - {"multiEndpoint", "multiEndpointSkip", "disableDefaultResponse", "tuyaDatapoints", "tuyaSendCommand", "thermostat", "battery", "omitOptionalLevelAndColorParams", "publishDuplicateTransaction"} - set(light_meta) - set(cover_meta):
+    enhanced_hue = meta.get("supportsEnhancedHue")
+    if enhanced_hue is not None and not isinstance(enhanced_hue, bool):
+        raise Unsupported("meta supportsEnhancedHue function")
+    if set(meta) - {"multiEndpoint", "multiEndpointSkip", "disableDefaultResponse", "tuyaDatapoints", "tuyaSendCommand", "thermostat", "battery", "omitOptionalLevelAndColorParams", "publishDuplicateTransaction", "supportsEnhancedHue"} - set(light_meta) - set(cover_meta):
         raise Unsupported(f"meta {sorted(set(meta))}")
     if light_meta:
         for k, v in list(light_meta.items()):
@@ -1588,8 +1690,11 @@ def emit(d):
             elif not isinstance(v, bool):
                 raise Unsupported(f"meta function {k}")
         lights = [e for e in d["extend"] if e["name"] in ("tuya.tuyaLight", "m.light")]
-        if len(lights) != 1:
+        if legacy_light and lights:
+            raise Unsupported("legacy light converters next to a light extend")
+        if not legacy_light and len(lights) != 1:
             raise Unsupported(f"meta {sorted(light_meta)} without one light extend")
+    if light_meta and not legacy_light:
         a = dict(lights[0]["args"][0]) if lights[0]["args"] else {}
         for k, v in light_meta.items():
             if k == "applyRedFix":
@@ -1641,6 +1746,12 @@ def emit(d):
         elif v:
             lm += f", {snake}: true"
     tz = [t.replace("{LIGHT_META}", lm) for t in tz]
+    snake = {"applyRedFix": "apply_red_fix", "moveToLevelWithOnOffDisable": "move_to_level_with_on_off_disable",
+             "noOffTransitionWhenOff": "no_off_transition_when_off", "turnsOffAtBrightness1": "turns_off_at_brightness1",
+             "supportsHueAndSaturation": "supports_hue_and_saturation"}
+    la = ", ".join(f"{snake[k]}: {v['condition'] if isinstance(v, dict) else 'true'}"
+                   for k, v in light_meta.items() if v)
+    tz = [t.replace("{LIGHT_ARGS}", f"#{{ {la} }}" if la else "") for t in tz]
     cfg = configure(d["configure"])
     if isinstance(d["exposes"], dict):
         raise Unsupported("exposes function")
@@ -1656,6 +1767,8 @@ def emit(d):
         L.append("    disable_default_response: true,")
     if omit_optional:
         L.append("    omit_optional_level_and_color_params: true,")
+    if enhanced_hue:
+        L.append("    supports_enhanced_hue: true,")
     publish_duplicate = meta.get("publishDuplicateTransaction")
     if publish_duplicate is not None and not isinstance(publish_duplicate, bool):
         raise Unsupported("meta publishDuplicateTransaction function")
@@ -1701,7 +1814,7 @@ def emit(d):
     if polls:
         L.append(f"    poll: [{', '.join(polls)}],")
     if cfg.lines:
-        L += ["", "    configure: ["] + [f"        {x}," for x in cfg.lines] + ["    ],"]
+        L += ["", "    configure: ["] + [f"        {indent(x, 8)}," for x in cfg.lines] + ["    ],"]
     L.append("});")
     # base modules of the vendor (devices/<vendor>/base/<name>.rhai) the converters use
     body = "\n".join(L)

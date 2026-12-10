@@ -135,7 +135,7 @@ fn tz_min_brightness_attribute() -> ToZigbee {
                         "genLevelCtrl",
                         vec![("64512".into(), Some(dt::UINT16), json!(min_max))],
                     )
-                    .disable_response(true),
+                    .disable_default_response(true),
                 )],
                 state: Payload::from_iter([("min_brightness".to_string(), json!(n))]),
             })

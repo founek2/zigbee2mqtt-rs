@@ -7,7 +7,9 @@ use crate::{Action, Payload, ZclAction};
 use super::CLUSTER;
 
 pub(super) fn command(id: u8, payload: Vec<u8>, disable_default_response: bool) -> Action {
-    Action::Zcl(ZclAction::command(CLUSTER, id, payload).disable_response(disable_default_response))
+    Action::Zcl(
+        ZclAction::command(CLUSTER, id, payload).disable_default_response(disable_default_response),
+    )
 }
 
 pub(super) fn read(attributes: &[&str]) -> Action {

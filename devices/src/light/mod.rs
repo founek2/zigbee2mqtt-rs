@@ -31,12 +31,14 @@ use crate::{
     Action, DeviceCondition, EndpointSelector, Extend, Fields, Meta, ReadThen, SetMeta, SetResult,
     ZclAction,
 };
-use fz::{fz_brightness, fz_color_colortemp};
+use fz::fz_brightness;
+pub(crate) use fz::fz_color_colortemp;
 use model::database::DeviceRecord;
 use protocol::zcl::specific::{ClusterCommand, WithOptions, gen_level_ctrl};
-use tz::{
-    ignore, tz_brightness_step, tz_color_mode, tz_color_options, tz_colortemp_move,
-    tz_colortemp_startup, tz_colortemp_step, tz_hue_saturation_move, tz_hue_saturation_step,
+use tz::ignore;
+pub(crate) use tz::{
+    tz_brightness_step, tz_color_mode, tz_color_options, tz_colortemp_move, tz_colortemp_startup,
+    tz_colortemp_step, tz_hue_saturation_move, tz_hue_saturation_step,
 };
 
 /// Definition meta flags used by the light converters.

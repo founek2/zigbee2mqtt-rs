@@ -398,6 +398,7 @@ hardware verification per model): edit that file and run
 | Centralite [4200-C](https://www.zigbee2mqtt.io/devices/4200-C.html) — Smart outlet | ✅ | no | 2026-11-30 |
 | Centralite [4256050-RZHAC](https://www.zigbee2mqtt.io/devices/4256050-RZHAC.html) — 3-Series smart outlet appliance module | ✅ | no | 2026-11-30 |
 | Centralite [4256251-RZHAC](https://www.zigbee2mqtt.io/devices/4256251-RZHAC.html) — White Swiss power outlet switch with power meter | ✅ | no | 2026-11-30 |
+| Centralite [4257050-RZHAC](https://www.zigbee2mqtt.io/devices/4257050-RZHAC.html) — 3-Series smart outlet | ✅ | no | 2026-12-10 |
 | Chacon [ZB-ERSM-01](https://www.zigbee2mqtt.io/devices/ZB-ERSM-01.html) — Roller shutter module | ✅ | no | 2026-11-30 |
 | Chacon [ZB-PM-01](https://www.zigbee2mqtt.io/devices/ZB-PM-01.html) — On/Off lighting module | ✅ | no | 2026-11-30 |
 | CLEODE [ZPLUG_Boost](https://www.zigbee2mqtt.io/devices/ZPLUG_Boost.html) — ZPlug boost | ✅ | no | 2026-12-04 |
@@ -949,6 +950,7 @@ hardware verification per model): edit that file and run
 | Heiman [S1-TL-AI](https://www.zigbee2mqtt.io/devices/S1-TL-AI.html) — Smart smoke alarm | ✅ | no | 2026-12-07 |
 | Heiman [S2-E](https://www.zigbee2mqtt.io/devices/S2-E.html) — Smart smoke alarm | ✅ | no | 2026-12-07 |
 | Heimgard Technologies [HC-BPW4-1](https://www.zigbee2mqtt.io/devices/HC-BPW4-1.html) — Wireless Switch 4 Chanel | ✅ | no | 2026-11-30 |
+| Heimgard Technologies [HC-IWDIM-1](https://www.zigbee2mqtt.io/devices/HC-IWDIM-1.html) — Dimmer | ✅ | no | 2026-12-10 |
 | Heimgard Technologies [HT-DWM-2](https://www.zigbee2mqtt.io/devices/HT-DWM-2.html) — Door sensor | ✅ | no | 2026-11-30 |
 | Heimgard Technologies [HT-INS-2](https://www.zigbee2mqtt.io/devices/HT-INS-2.html) — Indoor siren | ✅ | no | 2026-12-06 |
 | Heimgard Technologies [HT-SMO-2](https://www.zigbee2mqtt.io/devices/HT-SMO-2.html) — Smoke detector | ✅ | no | 2026-11-30 |
@@ -2847,6 +2849,7 @@ hardware verification per model): edit that file and run
 | Schneider Electric [E8333SRY800ZB](https://www.zigbee2mqtt.io/devices/E8333SRY800ZB.html) — Wiser AvatarOn 3G onoff switch | ✅ | no | 2026-11-30 |
 | Schneider Electric [E8333SRY800ZB_NEW](https://www.zigbee2mqtt.io/devices/E8333SRY800ZB_NEW.html) — Wiser AvatarOn 3G onoff switch | ✅ | no | 2026-11-30 |
 | Schneider Electric [E8334RWMZB](https://www.zigbee2mqtt.io/devices/E8334RWMZB.html) — Wiser AvatarOn 4K Freelocate | ✅ | no | 2026-12-07 |
+| Schneider Electric [EER40030](https://www.zigbee2mqtt.io/devices/EER40030.html) — Zigbee smart plug with power meter | ✅ | no | 2026-12-10 |
 | Schneider Electric [EER42000](https://www.zigbee2mqtt.io/devices/EER42000.html) — Zigbee load actuator with power meter | ✅ | no | 2026-11-30 |
 | Schneider Electric [EKO09716](https://www.zigbee2mqtt.io/devices/EKO09716.html) — Zigbee smart socket with power meter | ✅ | no | 2026-12-07 |
 | Schneider Electric [EKO09738](https://www.zigbee2mqtt.io/devices/EKO09738.html) — Zigbee smart socket with power meter | ✅ | no | 2026-12-07 |
@@ -3438,6 +3441,7 @@ hardware verification per model): edit that file and run
 | Tuya [SM0201](https://www.zigbee2mqtt.io/devices/SM0201.html) — Temperature & humidity sensor with LED screen | ✅ | no | 2026-11-30 |
 | Tuya [SM0202](https://www.zigbee2mqtt.io/devices/SM0202.html) — Motion sensor | ✅ | no | 2026-11-30 |
 | Tuya [SM0212](https://www.zigbee2mqtt.io/devices/SM0212.html) — Gas sensor | ✅ | no | 2026-11-30 |
+| Tuya [SMKG-2KNL-SD](https://www.zigbee2mqtt.io/devices/SMKG-2KNL-SD.html) — Smart leakage protector 63a with leakage monitoring | ✅ | no | 2026-12-10 |
 | Tuya [SNTZ007](https://www.zigbee2mqtt.io/devices/SNTZ007.html) — Rechargeable Zigbee contact sensor | ✅ | no | 2026-12-04 |
 | Tuya [SNTZ009](https://www.zigbee2mqtt.io/devices/SNTZ009.html) — Water leak sensor | ✅ | no | 2026-12-06 |
 | Tuya [SP107E-Zigbee](https://www.zigbee2mqtt.io/devices/SP107E-Zigbee.html) — LED music controller | ✅ | no | 2026-12-07 |
@@ -3603,6 +3607,7 @@ hardware verification per model): edit that file and run
 | Tuya [TS0601_dimmer_5](https://www.zigbee2mqtt.io/devices/TS0601_dimmer_5.html) — 1 gang smart dimmer module | ✅ | no | 2026-11-30 |
 | Tuya [TS0601_dimmer_knob](https://www.zigbee2mqtt.io/devices/TS0601_dimmer_knob.html) — Zigbee smart knob dimmer | ✅ | no | 2026-11-30 |
 | Tuya [TS0601_din](https://www.zigbee2mqtt.io/devices/TS0601_din.html) — Zigbee smart energy meter DDS238-2 Zigbee | ✅ | no | 2026-12-06 |
+| Tuya [TS0601_din_1](https://www.zigbee2mqtt.io/devices/TS0601_din_1.html) — Zigbee DIN energy meter | ✅ | no | 2026-12-10 |
 | Tuya [TS0601_din_2](https://www.zigbee2mqtt.io/devices/TS0601_din_2.html) — Zigbee DIN energy meter | ✅ | no | 2026-12-07 |
 | Tuya [TS0601_din_3](https://www.zigbee2mqtt.io/devices/TS0601_din_3.html) — Zigbee DIN energy meter | ✅ | no | 2026-12-07 |
 | Tuya [TS0601_fan_5_levels_and_light_5_levels](https://www.zigbee2mqtt.io/devices/TS0601_fan_5_levels_and_light_5_levels.html) — Fan with 5 levels and light with 5 levels | ✅ | no | 2026-12-07 |

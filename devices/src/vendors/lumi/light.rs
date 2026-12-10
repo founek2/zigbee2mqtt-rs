@@ -142,7 +142,7 @@ pub fn rgb_effect_colors() -> Extend {
             vec![("1315".into(), Some(0x41), json!(packet))],
         )
         .endpoint(1)
-        .disable_response(true);
+        .disable_default_response(true);
         Ok(SetResult {
             actions: vec![lumi(write)],
             state: Payload::from_iter([("effect_colors".into(), colors.clone())]),

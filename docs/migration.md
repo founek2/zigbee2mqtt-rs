@@ -1422,7 +1422,9 @@ How 11.3 went:
 
 * `Action::Wait { ms }` (herdsman `await utils.sleep(ms)`, Rhai `zcl::wait(ms)`), unlike
   `Delayed` (`setTimeout`). Rhai scripts that use `zcl::delayed` for an awaited sleep are not
-  changed here.
+  changed here; they were changed afterwards: Nous H1Z `system_mode` and vsmart
+  `led_brightness_levels` use `zcl::wait`, SLACKY-DIY's `readAfterWriteTime` stays `delayed`
+  (zigbee2mqtt's `setTimeout`). The port pipeline maps `utils.sleep` in configure to `zcl::wait`.
 * A continuation of a group's actions gets the group's options and state, as the group `/set`
   does: `Host::converter_context` takes an `EntityId` (`App::group_converter_context`), and the
   core passes `target.entity()` (`ForDevice` too, which had the same flaw).

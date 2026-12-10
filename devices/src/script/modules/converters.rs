@@ -11,6 +11,7 @@ pub(in crate::script) fn fz_module() -> Module {
     let mut m = Module::new();
     FuncRegistration::new("on_off").set_into_module(&mut m, converters::fz_on_off);
     FuncRegistration::new("brightness").set_into_module(&mut m, light::fz_level_brightness);
+    FuncRegistration::new("color_colortemp").set_into_module(&mut m, light::fz_color_colortemp);
     // legacy command converters (action, postfixed, action_group)
     {
         use crate::extends as x;
@@ -251,37 +252,72 @@ pub(in crate::script) fn tz_module() -> Module {
         crate::extends::tz_cover_position_tilt(cover_meta(&o))
     });
     FuncRegistration::new("ignore").set_into_module(&mut m, |key: &str| light::tz_ignore(key));
-    FuncRegistration::new("light_brightness_move")
-        .set_into_module(&mut m, light::tz_brightness_move);
-    FuncRegistration::new("light_onoff_brightness").set_into_module(&mut m, || {
-        light::tz_light_onoff_brightness(light::LightMeta::default(), false)
-    });
-    FuncRegistration::new("light_onoff_brightness").set_into_module(&mut m, tz_onoff_brightness);
+    register_light(&mut m);
     m
 }
 
-/// `tz.light_onoff_brightness` with definition meta; `move_to_level_with_on_off_disable` may be a
+/// herdsman's legacy light converters (`tz.light_*`, `tz.effect`), which read the definition's
+/// meta (`turnsOffAtBrightness1`, `supportsHueAndSaturation`, ..): here the options map.
+fn register_light(m: &mut Module) {
+    FuncRegistration::new("light_brightness_move").set_into_module(m, light::tz_brightness_move);
+    FuncRegistration::new("light_onoff_brightness")
+        .set_into_module(m, || tz_onoff_brightness(&Map::new()));
+    FuncRegistration::new("light_onoff_brightness")
+        .set_into_module(m, |args: Map| tz_onoff_brightness(&args));
+    type WithMeta = fn(light::LightMeta) -> crate::ToZigbee;
+    type Plain = fn() -> crate::ToZigbee;
+    let with_meta: [(&str, WithMeta); 4] = [
+        ("light_brightness_step", light::tz_brightness_step),
+        ("light_color", |lm| light::tz_color(lm, true, false)),
+        ("light_colortemp", |lm| light::tz_color(lm, false, true)),
+        ("light_color_colortemp", |lm| {
+            light::tz_color(lm, true, true)
+        }),
+    ];
+    for (name, f) in with_meta {
+        FuncRegistration::new(name).set_into_module(m, move || f(light::LightMeta::default()));
+        FuncRegistration::new(name).set_into_module(m, move |args: Map| -> RhaiResult<_> {
+            Ok(f(light_meta(&args)?.0))
+        });
+    }
+    let plain: [(&str, Plain); 8] = [
+        ("light_colortemp_move", light::tz_colortemp_move),
+        ("light_colortemp_step", light::tz_colortemp_step),
+        ("light_colortemp_startup", light::tz_colortemp_startup),
+        ("light_hue_saturation_move", light::tz_hue_saturation_move),
+        ("light_hue_saturation_step", light::tz_hue_saturation_step),
+        ("light_color_mode", light::tz_color_mode),
+        ("light_color_options", light::tz_color_options),
+        ("effect", light::tz_effect),
+    ];
+    for (name, f) in plain {
+        FuncRegistration::new(name).set_into_module(m, f);
+    }
+}
+
+/// The light flags of the definition meta, and `move_to_level_with_on_off_disable` when it is a
 /// device condition map (a function of the device in herdsman).
-fn tz_onoff_brightness(args: Map) -> RhaiResult<crate::ToZigbee> {
+fn light_meta(args: &Map) -> RhaiResult<(light::LightMeta, Option<crate::DeviceCondition>)> {
     let move_disable_when = match args.get("move_to_level_with_on_off_disable") {
         Some(c) if c.is_map() => Some(super::device_condition(&c.clone().cast::<Map>())?),
         _ => None,
     };
-    {
-        let lm = light::LightMeta {
-            turns_off_at_brightness1: flag(&args, "turns_off_at_brightness1", false),
-            move_to_level_with_on_off_disable: flag(
-                &args,
-                "move_to_level_with_on_off_disable",
-                false,
-            ),
-            no_off_transition_when_off: flag(&args, "no_off_transition_when_off", false).into(),
-            ..Default::default()
-        };
-        Ok(light::tz_light_onoff_brightness_when(
-            lm,
-            move_disable_when,
-            flag(&args, "transition_fix", false),
-        ))
-    }
+    let lm = light::LightMeta {
+        turns_off_at_brightness1: flag(args, "turns_off_at_brightness1", false),
+        move_to_level_with_on_off_disable: flag(args, "move_to_level_with_on_off_disable", false),
+        supports_hue_and_saturation: flag(args, "supports_hue_and_saturation", false),
+        apply_red_fix: flag(args, "apply_red_fix", false),
+        no_off_transition_when_off: flag(args, "no_off_transition_when_off", false).into(),
+    };
+    Ok((lm, move_disable_when))
+}
+
+/// `tz.light_onoff_brightness` with definition meta.
+fn tz_onoff_brightness(args: &Map) -> RhaiResult<crate::ToZigbee> {
+    let (lm, move_disable_when) = light_meta(args)?;
+    Ok(light::tz_light_onoff_brightness_when(
+        lm,
+        move_disable_when,
+        flag(args, "transition_fix", false),
+    ))
 }

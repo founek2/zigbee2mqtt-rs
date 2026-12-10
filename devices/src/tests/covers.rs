@@ -330,10 +330,11 @@ fn nous_h1z_saswell_datapoints() {
     let r = reg
         .convert_set(&def, "system_mode", &json!("auto"), &meta)
         .unwrap();
+    // `await utils.sleep(3000)` between the two datapoints
     assert!(
         matches!(
             &r.actions[..],
-            [Action::Zcl(_), Action::Delayed { ms: 3000, .. }]
+            [Action::Zcl(_), Action::Wait { ms: 3000 }, Action::Zcl(_)]
         ),
         "{:?}",
         r.actions

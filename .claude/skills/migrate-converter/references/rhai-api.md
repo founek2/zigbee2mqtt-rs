@@ -450,6 +450,15 @@ Covers: `fz::cover_position_tilt(#{ cover_inverted, state_from_tilt })` (`meta.c
 `tz::fan_mode()`.
 `tz::light_onoff_brightness(#{ transition_fix, turns_off_at_brightness1, move_to_level_with_on_off_disable, no_off_transition_when_off })`
 (`move_to_level_with_on_off_disable` takes a bool or a device condition).
+herdsman's other legacy light converters (definitions that list `tz.light_*` instead of
+`m.light()`) are the native ones of the light extend: `tz::light_brightness_step()`,
+`tz::light_color()`, `tz::light_colortemp()`, `tz::light_color_colortemp()` take the same options
+map (the definition's `meta`: `turns_off_at_brightness1`, `supports_hue_and_saturation`,
+`apply_red_fix`, ..), and `tz::light_colortemp_move()`, `tz::light_colortemp_step()`,
+`tz::light_colortemp_startup()`, `tz::light_hue_saturation_move()`,
+`tz::light_hue_saturation_step()`, `tz::light_color_mode()`, `tz::light_color_options()`,
+`tz::effect()`, `fz::color_colortemp()`. `meta.supportsEnhancedHue` is the definition key
+`supports_enhanced_hue: true`.
 
 Script fromZigbee: herdsman `convert: (model, msg, publish, options, meta) => {...}` becomes
 
@@ -600,10 +609,13 @@ for (its failure is only logged).
 | `ep.read(cluster, [...], {sendPolicy: "queue"})`, `{disableRecovery: true}` | add `send_policy: "queue"` (herdsman's names: `immediate`, `bulk`, `queue`, `keep-payload`, `keep-command`, `keep-cmd-undiv`) or `disable_recovery: true` to the options of `zcl::read/write/command`. Port them wherever herdsman passes them, `bosch.manufacturerOptions` (which carries `sendPolicy: "immediate"`) included. Without one the request gets herdsman's default for its command |
 | `ep.read("genBasic", ["modelId"], {manufacturerCode})` | `zcl::read("genBasic", ["modelId"], #{ manufacturer_code: 0x115f, endpoint: 1 })` |
 | `ep.write("manuSpecificLumi", {0x0201: {value: 1, type: 0x10}}, {manufacturerCode, disableResponse})` | `zcl::write("manuSpecificLumi", 0x0201, "bool", 1, #{ manufacturer_code: lumi::MANUFACTURER_CODE, disable_response: true })`. The data type is required: look it up in herdsman's cluster definition (zigbee-herdsman `src/zspec/zcl/definition/cluster.ts`) |
+| `ep.write(..)` / `ep.command(..)` with `{disableResponse}` / `{disableDefaultResponse}` | `disable_response: true` / `disable_default_response: true`. Keep herdsman's name: `disableResponse` doesn't wait for the response (a write is still a Write, never a Write No Response); `disableDefaultResponse` changes nothing in a read or write (herdsman's default for them) and makes a command not waited for |
 | `ep.command("genLevelCtrl", "moveToLevel", {level, transtime}, opts)` | `zcl::command("genLevelCtrl", "moveToLevel", #{ level: 254, transtime: 0 }, #{ manufacturer_code, disable_response })`: any command of herdsman's cluster table by name, the parameters encoded like herdsman (missing parameter / out of range errors as herdsman words them). Clusters the table doesn't know: `zcl::command(cluster, 0x42, [payload bytes], opts)` |
 | `device.powerSource = "Battery"; device.save()` | `zcl::set_power_source("Battery")` |
 | `try { await ep.read(...) } catch {}` / `.catch(...)` | `zcl::optional(zcl::read(...))` |
 | `try { ...several steps } catch {}` (the first failure skips the rest) | `zcl::attempt([...])` |
+| `try { ...steps } catch { ...fallback }` | `zcl::attempt([...], [fallback])`: the first failure skips the remaining steps and runs the fallback (a catch that only logs is empty) |
+| `await utils.sleep(ms)` in configure | `zcl::wait(ms)` |
 | `if ([..].includes(device.manufacturerName) \|\| [..].includes(device.applicationVersion)) {..} else {..}` | `zcl::if_device(#{ manufacturer_name: [..], app_version: [..], sw_build_id: [..] }, [actions], [otherwise])` (any listed value matches; nest for "and") |
 | `setTimeout(() => publish({...}), ms)` / timers in `globalStore` | `zcl::timer(key, ms, zcl::publish_state(#{...}))`, `zcl::cancel_timers(key)` (in responders) |
 | `if (endpoint.binds.some((b) => b.cluster.name === "genPollCtrl")) await endpoint.unbind("genPollCtrl", coordinatorEndpoint)` | `zcl::unbind_if_bound("genPollCtrl", #{ endpoint: 1 })` (skipped when the database records no binding of the cluster) |

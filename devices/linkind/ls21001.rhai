@@ -19,7 +19,7 @@ device(#{
            // manufacturer LEEDARSON_LIGHTING_CO_LTD
            convert_set: |key, value, meta| {
                let mode = get_from_lookup(value, [["siren_led", 3], ["siren", 2], ["led", 1], ["nothing", 0]]);
-               #{ actions: [zcl::write("genBasic", 16394, "uint8", mode, #{ manufacturer_code: 4456, disable_response: true })],
+               #{ actions: [zcl::write("genBasic", 16394, "uint8", mode, #{ manufacturer_code: 4456, disable_default_response: true })],
                   state: #{ alert_behaviour: value } }
            } }],
 

@@ -20,7 +20,7 @@ fn legrand_options(action: ZclAction) -> Action {
     Action::Zcl(
         action
             .manufacturer(MANUFACTURER_CODE)
-            .disable_response(true),
+            .disable_default_response(true),
     )
 }
 

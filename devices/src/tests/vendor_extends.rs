@@ -155,16 +155,15 @@ fn vsmart_led_and_periods() {
         "led_brightness_levels",
     )
     .unwrap();
-    let delayed = |ms, a| Action::Delayed {
-        ms,
-        action: Box::new(a),
-    };
+    // `await utils.sleep(COMMAND_DELAY_MS)` (100 ms) between the commands
     assert_eq!(
         r.actions,
         vec![
             vsmart(0xf4, &[0, 230]),
-            delayed(100, vsmart(0xf4, &[1, 128])),
-            delayed(200, vsmart(0xf4, &[2, 26])),
+            Action::Wait { ms: 100 },
+            vsmart(0xf4, &[1, 128]),
+            Action::Wait { ms: 100 },
+            vsmart(0xf4, &[2, 26]),
         ]
     );
 }

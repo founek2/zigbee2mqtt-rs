@@ -24,7 +24,9 @@ device(#{
         zcl::bind("genPowerCfg", #{ endpoint: 1 }),
         zcl::bind("closuresWindowCovering", #{ endpoint: 1 }),
         zcl::report("closuresWindowCovering", "currentPositionLiftPercentage", 1, 65000, 1, #{ endpoint: 1 }),
-        zcl::optional(zcl::report("genPowerCfg", "batteryPercentageRemaining", 3600, 65000, 0, #{ endpoint: 1 })),
-        zcl::optional(zcl::read("genPowerCfg", ["batteryPercentageRemaining"], #{ endpoint: 1 })),
+        zcl::attempt([
+            zcl::report("genPowerCfg", "batteryPercentageRemaining", 3600, 65000, 0, #{ endpoint: 1 }),
+            zcl::read("genPowerCfg", ["batteryPercentageRemaining"], #{ endpoint: 1 }),
+        ]),
     ],
 });

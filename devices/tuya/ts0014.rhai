@@ -24,10 +24,12 @@ device(#{
 
     configure: [
         zcl::optional(zcl::read("genBasic", ["manufacturerName", "zclVersion", "appVersion", "modelId", "powerSource", 0xfffe])),
-        zcl::optional(zcl::bind("genOnOff", #{ endpoint: 1 })),
-        zcl::optional(zcl::bind("genOnOff", #{ endpoint: 2 })),
-        zcl::optional(zcl::bind("genOnOff", #{ endpoint: 3 })),
-        zcl::optional(zcl::bind("genOnOff", #{ endpoint: 4 })),
+        zcl::attempt([
+            zcl::bind("genOnOff", #{ endpoint: 1 }),
+            zcl::bind("genOnOff", #{ endpoint: 2 }),
+            zcl::bind("genOnOff", #{ endpoint: 3 }),
+            zcl::bind("genOnOff", #{ endpoint: 4 }),
+        ]),
         zcl::set_power_source("Mains (single phase)"),
     ],
 });

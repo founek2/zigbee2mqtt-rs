@@ -283,7 +283,7 @@ pub fn t1m_effect() -> Extend {
             vec![("1311".into(), Some(0x23), json!(index))],
         )
         .endpoint(1)
-        .disable_response(true);
+        .disable_default_response(true);
         Ok(SetResult {
             actions: vec![lumi(write)],
             state: Payload::from_iter([("effect".into(), value.clone())]),

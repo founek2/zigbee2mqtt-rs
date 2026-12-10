@@ -21,14 +21,15 @@ fn legrand(name: &str, nuls: usize) -> (Registry, Arc<Definition>, DeviceRecord)
 }
 
 /// A write to `manuSpecificLegrandDevices` with `legrandOptions`.
+/// `legrandOptions` carry `disableDefaultResponse: true`, herdsman's default for a write: the
+/// write response is still waited for.
 fn legrand_write(attribute: &str, data_type: u8, value: Json) -> Action {
     Action::Zcl(
         ZclAction::write(
             "manuSpecificLegrandDevices",
             vec![(attribute.into(), Some(data_type), value)],
         )
-        .manufacturer(LEGRAND)
-        .disable_response(true),
+        .manufacturer(LEGRAND),
     )
 }
 

@@ -251,7 +251,9 @@ pub struct ZclCommand {
     pub command: u8,
     pub payload: Vec<u8>,
     pub manufacturer_code: Option<u16>,
-    /// Do not wait for (and ask the device not to send) a default response.
+    /// Not waited for (and the device asked not to send a default response): herdsman's
+    /// `disableResponse`, and its `disableDefaultResponse` on a command without a response
+    /// command.
     pub disable_response: bool,
 }
 
@@ -291,6 +293,8 @@ pub enum ZclAction {
         /// `(attribute name or id, explicit data type, value)`
         attributes: Vec<(String, Option<u8>, Json)>,
         manufacturer_code: Option<u16>,
+        /// herdsman `disableResponse`: a Write (not a Write No Response, which herdsman never
+        /// sends) whose write response isn't waited for or checked.
         disable_response: bool,
     },
     /// herdsman `endpoint.bind(cluster, target)`, recorded in the database.
@@ -573,7 +577,19 @@ impl ZclAction {
         self
     }
 
-    /// `{disableDefaultResponse}` / `{disableResponse}` of a write / command.
+    /// herdsman's `{disableDefaultResponse}`: a command isn't waited for (no default response
+    /// is asked for). Reads, writes and the other global commands are sent with the flag set
+    /// anyway (herdsman's default for them), so it changes nothing there.
+    #[must_use]
+    pub fn disable_default_response(self, disable: bool) -> Self {
+        match self {
+            Self::Command(_) if disable => self.disable_response(true),
+            _ => self,
+        }
+    }
+
+    /// herdsman's `{disableResponse}` of a write or command: sent without waiting for its
+    /// response.
     #[must_use]
     pub fn disable_response(mut self, disable: bool) -> Self {
         if let Self::Command(ZclCommand {

@@ -41,7 +41,8 @@ fn saswell_to_zigbee(key, value) {
         // older Saswell TRVs need the delay to work reliably
         "system_mode" => #{ actions: [
             tuya::send_dp(101, tuya::DP_BOOL, value != "off"),
-            zcl::delayed(3000, tuya::send_dp(108, tuya::DP_BOOL, value == "auto")),
+            zcl::wait(3000),
+            tuya::send_dp(108, tuya::DP_BOOL, value == "auto"),
         ] },
         "away_mode" => #{ actions: [tuya::send_dp(106, tuya::DP_BOOL, value == "ON")] },
         "child_lock" => #{ actions: [tuya::send_dp(40, tuya::DP_BOOL, value == "LOCK")] },
