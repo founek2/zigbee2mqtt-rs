@@ -72,14 +72,29 @@ fn hg08007_light() {
         command_of(&r.actions[0]),
         ("genLevelCtrl", 0x04, &[0u8, 20, 0, 0, 0][..])
     );
-    let r = set(
-        json!({"state": "OFF", "brightness": 0}),
-        json!({"state": "ON"}),
-        "state",
+    // ... after reading onLevel, here unsupported (the light's endpoint remembers that)
+    let state = json!({"state": "OFF", "brightness": 0});
+    let r = set(state.clone(), json!({"state": "ON"}), "state");
+    assert!(matches!(&r.actions[0], Action::ReadThen(r) if r.on_failure == ReadFailure::Continue));
+    assert!(matches!(&r.actions[1], Action::Delayed { ms: 200, .. }));
+    let r = continue_with(&reg, &def, &dev, state, &r.actions[0], json!({})).unwrap();
+    assert_eq!(
+        r.actions[0],
+        Action::set_device_field(
+            DeviceField::EntityMeta {
+                endpoint: 1,
+                key: "onLevelSupported".into()
+            },
+            false
+        )
     );
     assert_eq!(
-        command_of(&r.actions[0]),
+        command_of(&r.actions[1]),
         ("genLevelCtrl", 0x04, &[80u8, 1, 0, 0, 0][..])
+    );
+    assert_eq!(
+        Json::Object(r.state),
+        json!({"brightness": 80, "state": "ON"})
     );
 
     let r = set(json!({}), json!({"color": {"hex": "#FF0000"}}), "color");

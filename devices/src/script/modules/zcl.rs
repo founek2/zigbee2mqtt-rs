@@ -283,7 +283,11 @@ pub(in crate::script) fn zcl_module() -> Module {
     );
     FuncRegistration::new("optional")
         .set_into_module(&mut m, |a: Action| Action::Optional(Box::new(a)));
-    // `await utils.sleep(ms)` before a request (not waited for)
+    // `await utils.sleep(ms)`: the next action waits
+    FuncRegistration::new("wait").set_into_module(&mut m, |ms: i64| Action::Wait {
+        ms: u64::try_from(ms).unwrap_or(0),
+    });
+    // `setTimeout(.., ms)`: `a` runs later, not waited for
     FuncRegistration::new("delayed").set_into_module(&mut m, |ms: i64, a: Action| {
         Action::Delayed {
             ms: u64::try_from(ms).unwrap_or(0),
@@ -445,6 +449,14 @@ mod tests {
 
     /// herdsman's `setupConfigureForReporting` without `config` or GET returns no configure
     /// step: a step that runs on no endpoint.
+    /// `await utils.sleep(ms)` is a pause the next action waits for; `setTimeout` isn't.
+    #[test]
+    fn wait_and_delayed() {
+        assert_eq!(eval("zcl::wait(500)"), Ok(Action::Wait { ms: 500 }));
+        let delayed = eval(r#"zcl::delayed(100, zcl::read("genOnOff", ["onOff"]))"#).unwrap();
+        assert!(matches!(delayed, Action::Delayed { ms: 100, .. }));
+    }
+
     #[test]
     fn setup_reporting_without_config_or_get_does_nothing() {
         assert_eq!(

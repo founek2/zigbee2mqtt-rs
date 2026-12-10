@@ -17,18 +17,16 @@ fn gledopto_light_stretches_transitions_and_turns_on_first() {
         set_with(&reg, &def, &dev, state, message, key).unwrap()
     };
 
-    // gledopto_light_onoff_brightness: On, a second later moveToLevelWithOnOff with the
-    // transition ×3.3 (1 s → 33 tenths)
+    // gledopto_light_onoff_brightness: On, `await utils.sleep(1000)`, moveToLevelWithOnOff
+    // with the transition ×3.3 (1 s → 33 tenths)
     let r = set(
         json!({"state": "OFF"}),
         json!({"state": "ON", "brightness": 100, "transition": 1}),
         "state",
     );
     assert_eq!(command_of(&r.actions[0]), ("genOnOff", 0x01, &[][..]));
-    let Action::Delayed { ms: 1000, action } = &r.actions[1] else {
-        panic!("delayed level command expected: {:?}", r.actions[1]);
-    };
-    let (cluster, id, p) = command_of(action);
+    assert_eq!(r.actions[1], Action::Wait { ms: 1000 });
+    let (cluster, id, p) = command_of(&r.actions[2]);
     assert_eq!(
         (cluster, id, p[0], transtime(p, 1)),
         ("genLevelCtrl", 0x04, 100, 33)

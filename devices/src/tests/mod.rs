@@ -20,6 +20,7 @@ mod imports;
 mod legacy;
 mod legrand;
 mod lidl;
+mod light_reads;
 mod lights;
 mod local_buttons;
 mod local_converters;
@@ -125,6 +126,24 @@ pub(super) fn set_with(
     let value = message[key].clone();
     let index = reg.find_converter(def, key).expect("converter");
     Ok(reg.run_set(def, index, key, &value, &meta)?)
+}
+
+/// The result of the continuation of `action` (an [`Action::ReadThen`]) with `values` read
+/// (`{}`: the read failed), for `dev` in `state`.
+pub(super) fn continue_with(
+    reg: &Registry,
+    def: &Definition,
+    dev: &DeviceRecord,
+    state: Json,
+    action: &Action,
+    values: Json,
+) -> anyhow::Result<SetResult> {
+    let Action::ReadThen(r) = action else {
+        panic!("not a ReadThen: {action:?}");
+    };
+    let (state, dev) = (data(state), Arc::new(dev.test_copy()));
+    let meta = Meta::new(def, &dev, reg.store(), &EMPTY, &state);
+    (r.then.0)(&data(values), &meta)
 }
 
 /// Configure steps with the per endpoint loops (`ForEachEndpoint`) unrolled.

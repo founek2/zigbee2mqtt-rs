@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use super::App;
-use crate::config::{DeviceSettings, LastSeen};
+use crate::config::{DeviceSettings, GroupSettings, LastSeen};
 use devices::Payload;
 use model::util::now_ms;
 use protocol::types::{EntityId, Ieee};
@@ -16,6 +16,17 @@ impl DeviceOptions for DeviceSettings {
 
     fn disabled(&self) -> bool {
         self.disabled == Some(true)
+    }
+}
+
+/// A group's options, as its members' converters see them for the group.
+impl DeviceOptions for GroupSettings {
+    fn options(&self) -> &Payload {
+        &self.options
+    }
+
+    fn disabled(&self) -> bool {
+        false
     }
 }
 
@@ -36,8 +47,11 @@ impl Host for App {
         self.device_settings(ieee)
     }
 
-    fn converter_context(&self, ieee: Ieee) -> ConverterContext {
-        App::converter_context(self, ieee)
+    fn converter_context(&self, id: EntityId) -> ConverterContext {
+        match id {
+            EntityId::Device(ieee) => App::converter_context(self, ieee),
+            EntityId::Group(id) => App::group_converter_context(self, id),
+        }
     }
 
     fn state(&self, id: EntityId) -> Arc<Payload> {

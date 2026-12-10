@@ -207,10 +207,14 @@ impl Host for TestHost {
         options.unwrap_or_default()
     }
 
-    fn converter_context(&self, ieee: Ieee) -> ConverterContext {
+    fn converter_context(&self, id: EntityId) -> ConverterContext {
+        let options = match id {
+            EntityId::Device(ieee) => self.device_options(ieee),
+            EntityId::Group(_) => Arc::new(TestOptions::default()),
+        };
         ConverterContext {
-            options: self.device_options(ieee),
-            state: self.state(EntityId::Device(ieee)),
+            options,
+            state: self.state(id),
             store: self.store.clone(),
         }
     }

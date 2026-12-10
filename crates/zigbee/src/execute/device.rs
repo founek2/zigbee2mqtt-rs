@@ -48,6 +48,14 @@ impl Zigbee {
                     d.set_checkin_interval(value.as_f64());
                 }
             }
+            DeviceField::EntityMeta { endpoint, key } => match d.endpoints.get_mut(endpoint) {
+                Some(ep) => {
+                    if applies(ep.meta.get(key).cloned().unwrap_or(Json::Null)) {
+                        ep.meta.insert(key.clone(), value.clone());
+                    }
+                }
+                None => tracing::debug!("{ieee}: no endpoint {endpoint} for meta '{key}'"),
+            },
         })
         .ok_or_else(|| anyhow!("device {ieee} not found"))?;
         // herdsman's `checkinInterval` setter resets `pendingRequestTimeout`
@@ -59,6 +67,25 @@ impl Zigbee {
             self.changed(Changed::Devices);
         }
         Ok(())
+    }
+
+    /// [`DeviceField::EntityMeta`] of a group: a key of the group's `meta`.
+    pub(super) fn set_group_meta(
+        &self,
+        id: u16,
+        key: &str,
+        value: &Json,
+        only_if: Option<&Json>,
+    ) -> Result<()> {
+        let applies = |current: Json| only_if.is_none_or(|o| *o == current);
+        self.lock()
+            .db
+            .update_group(id, |g| {
+                if applies(g.meta.get(key).cloned().unwrap_or(Json::Null)) {
+                    g.meta.insert(key.to_string(), value.clone());
+                }
+            })
+            .ok_or_else(|| anyhow!("group {id} not found"))
     }
 
     /// [`devices::Action::AttachCluster`]: records an input or output cluster of an

@@ -1379,7 +1379,7 @@ in herdsman. Run the full simulator suite and test on real hardware before relea
 
 ### Step 11: `Action` core and continuations
 
-**Status: 11.1 and 11.2 done** (the inventory below). How 11.2 differs from the plan below:
+**Status: 11.1 to 11.3 done** (the inventory below). How 11.2 differs from the plan below:
 
 * The continuation returns what a `/set` converter returns (`SetResult`: actions and state), not
   only actions: herdsman's converters return their state after the awaited read. `execute` /
@@ -1389,14 +1389,48 @@ in herdsman. Run the full simulator suite and test on real hardware before relea
 * `ReadFailure::{Fail, Continue}`: `Continue` (`.optional()`, Rhai `on_failure: "continue"`) runs
   the continuation without values, herdsman's `try { await read } catch { }`.
 * `GroupRead::{Multicast, Member}`: a group's read is multicast and the continuation gets no
-  values (herdsman `group.read`), or goes to the member device the actions came from
-  (`.from_member()`, Rhai `group: "member"`, herdsman `getEntityOrFirstGroupMember`). The
-  continuation's actions go to the target either way.
+  values (herdsman `group.read`), or goes to the group's first member endpoint whose device is
+  known (`.from_member()`, Rhai `group: "member"`, herdsman `getEntityOrFirstGroupMember`;
+  corrected in 11.3, it first read the member whose converter was picked). The continuation's
+  actions go to the target either way.
 * `with_default_endpoint` reaches the read and the continuation's actions.
 * Rhai: `zcl::read_then(zcl::read(..), |values, meta| #{ actions, state }, #{ on_failure, group })`.
   The closure is called after the script returned; the engine and AST of the running script
   (`script::call::RUNNING`) keep its captures and functions. A `throw` in it keeps Rhai's wrapper.
-* No converter uses it yet: the end-to-end `/set` test comes with its first user (11.3 / 11.4).
+* The end-to-end `/set` test (`crates/app/src/sim_tests/read_then.rs`, real ZNP frames) loads
+  a Rhai definition for the simulated plug, as the simulator doesn't answer genLevelCtrl
+  commands (a light's flow fails there with `UNSUP_COMMAND`).
+
+How 11.3 went:
+
+* `Action::Wait { ms }` (herdsman `await utils.sleep(ms)`, Rhai `zcl::wait(ms)`), unlike
+  `Delayed` (`setTimeout`). Rhai scripts that use `zcl::delayed` for an awaited sleep are not
+  changed here.
+* A continuation of a group's actions gets the group's options and state, as the group `/set`
+  does: `Host::converter_context` takes an `EntityId` (`App::group_converter_context`), and the
+  core passes `target.entity()` (`ForDevice` too, which had the same flaw).
+  `ReadThen::for_set(set, read, |values, set| ..)` gives a `/set` converter's continuation its
+  `SetMeta` again (message, endpoint name, group).
+* `DeviceField::EntityMeta { endpoint, key }`: herdsman `entity.meta[key]` + `save()`, the
+  endpoint's `meta` in `database.db`, or the group's (`set_group_meta`, also for group targets,
+  where other `SetDeviceField`s are skipped). `SetMeta::entity_meta` reads it; `GroupMeta`
+  carries the group's `meta`.
+* `light_onoff_brightness`, turning on with a transition or after a transition to off: the
+  `onLevel` read (`.optional()`) unless `level_config.on_level` gives it or `onLevelSupported`
+  is false; 0 (or a failed read, or a group, whose read answers nothing) marks the entity and
+  uses the remembered brightness. The cached-attribute fallback is gone. A successful read
+  without `onLevel` (herdsman `{}` for a queued request: `brightness = undefined`, On / Off) is
+  treated like a failed one; lights don't queue.
+* `brightness_move: stop`: Stop, `Wait(500)`, `onOff` then `currentLevel` read from the light or
+  the group's first member; their state is the `/set`'s, a failed read fails it.
+* `light::read_after`: the stop of `hue_move` / `saturation_move` / `color_temp_move` and the
+  `hue_step` / `saturation_step` / `color_temp_step` wait and read (the light or the group's
+  first member) instead of a `Delayed` read; Gledopto's GL-S-007ZS / GL-C-009 wait a second
+  after the On. Philips' and TS0505B's `setTimeout` reads stay `Delayed`.
+* Expected values from zigbee2mqtt 2.14.3's `test/extensions/publish.test.ts` and
+  herdsman-converters 26.125.0's `test/toZigbee.test.ts` (`devices/src/tests/light_reads.rs`).
+* Open: the light memory (`turnedOffWithTransition`, the remembered brightness) is keyed by the
+  member device for a group `/set`; herdsman keys it by the group.
 
 **11.1 inventory** of today's 27 variants (files: non-test files of `devices/src` that name it,
 the definition included). The plan's draft core list named `Sequence`, `If`, `Delay` and
@@ -1449,7 +1483,7 @@ Two variants are missing from the core set: `ReadThen` (11.2) and `Wait(ms)`, an
   Rhai `FnPtr` compiled with the script, called as `(values, &Meta) -> Vec<Action>` outside any
   lock. A failed read fails the action, as an awaited read throws in herdsman.
 * **11.3 Lights:** `onLevel` on a transition to on, and the state after `brightness_move: stop`.
-  Values come from herdsman-converters' tests; this removes the README gap.
+  Values come from herdsman-converters' tests; this removes the README gap. (Done.)
 * **11.4 Expansion,** one variant per PR (`ScaledReporting`, `ReadInBatches`,
   `EnsureIasEnrollment`, `IfFirmware`, ...): add the constructor, delete the variant, keep the
   tests unchanged.

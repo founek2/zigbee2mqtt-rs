@@ -16,8 +16,8 @@ use crate::light::{
 };
 use crate::utils;
 use crate::{
-    Action, DeviceCondition, Fields, Meta, Payload, PayloadExt, SetMeta, SetResult, ToZigbee,
-    number_json,
+    Action, DeviceCondition, DeviceField, Fields, Meta, Payload, PayloadExt, ReadThen, SetMeta,
+    SetResult, ToZigbee, ZclAction, number_json,
 };
 use protocol::types::OnOff;
 use protocol::zcl::specific::gen_level_ctrl;
@@ -44,25 +44,24 @@ pub(crate) fn onoff_brightness_set(lm: LightMeta, set: &SetMeta) -> Result<SetRe
         }));
     }
     let state = state.expect("set above");
-    let mut publish_brightness = brightness.is_some();
     let target = match state.as_deref() {
         Some("toggle") => Some(if state_str(&set.meta) == Some("ON") {
             "off"
         } else {
             "on"
         }),
-        Some(s) => Some(if s == "off" {
-            "off"
-        } else if s == "on" {
-            "on"
-        } else {
-            s
-        }),
-        None => None,
+        other => other,
+    }
+    .map(String::from);
+    let request = Request {
+        state,
+        target,
+        transtime,
+        state_brightness: set.meta.state.get_f64("brightness"),
     };
-    let state_brightness = set.meta.state.get_f64("brightness");
+    let publish_brightness = brightness.is_some();
 
-    if target == Some("off") {
+    if request.target.as_deref() == Some("off") {
         brightness = if specified || brightness == Some(0.0) {
             Some(0.0)
         } else {
@@ -74,23 +73,103 @@ pub(crate) fn onoff_brightness_set(lm: LightMeta, set: &SetMeta) -> Result<SetRe
         {
             brightness = None;
         }
-        if state_brightness.is_some() && state_str(&set.meta) == Some("ON") {
+        if request.state_brightness.is_some() && state_str(&set.meta) == Some("ON") {
             memory(&set.meta, |m| {
-                m.brightness = state_brightness;
+                m.brightness = request.state_brightness;
                 m.turned_off_with_transition = Some(brightness.is_some());
             });
         }
-    } else if target == Some("on")
+    } else if request.target.as_deref() == Some("on")
         && brightness.is_none()
         && (specified || memory(&set.meta, |m| m.turned_off_with_transition == Some(true)))
     {
-        brightness = Some(on_level_brightness(&set.meta, state_brightness));
-        publish_brightness = true;
+        // the published state might have been clobbered by reporting
+        let on_level = configured_on_level(&set.meta);
+        if on_level == json!(0) && set.entity_meta("onLevelSupported") != Some(&json!(false)) {
+            // herdsman `try { await entity.read("genLevelCtrl", ["onLevel"]) } catch { }`: a
+            // failed read (or a group's, which answers nothing) leaves it 0
+            let read = ZclAction::read("genLevelCtrl", ["onLevel"]);
+            let then = ReadThen::for_set(set, read, move |values, set| {
+                let on_level = values.get("onLevel").cloned().unwrap_or(json!(0));
+                turn_on_at_level(lm, set, &request, on_level)
+            });
+            return Ok(Action::from(then.optional()).into());
+        }
+        return turn_on_at_level(lm, set, &request, on_level);
     }
+    finish_brightness(lm, set, &request, brightness, publish_brightness)
+}
 
+/// What `light_onoff_brightness` was asked for, as it continues after the `onLevel` read.
+#[derive(Clone)]
+struct Request {
+    /// The requested state, lower case; `None` for `null` (keep the state).
+    state: Option<String>,
+    /// The state the light goes to (`toggle` resolved).
+    target: Option<String>,
+    transtime: u16,
+    /// `meta.state.brightness` when the `/set` came.
+    state_brightness: Option<f64>,
+}
+
+/// `level_config.on_level` of the state (herdsman `getObjectProperty(levelConfig, "on_level",
+/// 0)`).
+fn configured_on_level(meta: &Meta) -> Json {
+    let level_config = meta.state.get("level_config");
+    let on_level = level_config.and_then(|l| l.get("on_level"));
+    on_level.cloned().unwrap_or(json!(0))
+}
+
+/// Turning on with a transition, or after a transition to off: at `on_level` (ZCL OnLevel,
+/// 255 or `previous` for the remembered brightness). 0 means unsupported: the entity's
+/// `onLevelSupported` becomes false and the remembered brightness is used.
+fn turn_on_at_level(
+    lm: LightMeta,
+    set: &SetMeta,
+    request: &Request,
+    on_level: Json,
+) -> Result<SetResult> {
+    let mut first = vec![];
+    let on_level = if on_level == json!(0) {
+        if set.entity_meta("onLevelSupported") != Some(&json!(false)) {
+            first.push(Action::set_device_field(
+                DeviceField::EntityMeta {
+                    endpoint: set.endpoint_id(),
+                    key: "onLevelSupported".into(),
+                },
+                false,
+            ));
+        }
+        json!("previous")
+    } else {
+        on_level
+    };
+    let brightness = if on_level == json!(255) || on_level == json!("previous") {
+        let current = request.state_brightness.unwrap_or(254.0);
+        memory(&set.meta, |m| m.brightness).unwrap_or(current)
+    } else {
+        on_level.as_f64().unwrap_or(f64::NAN)
+    };
+    let mut result = finish_brightness(lm, set, request, Some(brightness), true)?;
+    first.append(&mut result.actions);
+    result.actions = first;
+    Ok(result)
+}
+
+/// The rest of `light_onoff_brightness` once the brightness is known: On / Off without one,
+/// else the level command and the brightness remembered.
+fn finish_brightness(
+    lm: LightMeta,
+    set: &SetMeta,
+    request: &Request,
+    brightness: Option<f64>,
+    publish_brightness: bool,
+) -> Result<SetResult> {
+    let (state, target) = (request.state.as_deref(), request.target.as_deref());
     let Some(mut b) = brightness else {
-        let mut result = on_off_set(state.as_ref().map(|s| json!(s)).as_ref(), set)?;
-        if result.state.get("state") == Some(&json!("ON")) && state_brightness == Some(0.0) {
+        let mut result = on_off_set(state.map(|s| json!(s)).as_ref(), set)?;
+        if result.state.get("state") == Some(&json!("ON")) && request.state_brightness == Some(0.0)
+        {
             result.state.set("brightness", 1);
         }
         return Ok(result);
@@ -107,7 +186,7 @@ pub(crate) fn onoff_brightness_set(lm: LightMeta, set: &SetMeta) -> Result<SetRe
             m.turned_off_with_transition = None;
         });
     }
-    let actions = level_actions(lm, set, state.as_deref(), target, b, transtime)?;
+    let actions = level_actions(lm, set, state, target, b, request.transtime)?;
     let mut result = Payload::new();
     if publish_brightness {
         result.set("brightness", number_json(b));
@@ -166,30 +245,6 @@ pub(super) fn requested_state(message: &Payload) -> Result<Option<Option<String>
         );
     }
     Ok(state)
-}
-
-/// The brightness a light turns on with (ZCL OnLevel): `level_config.on_level` from the state,
-/// else the cached attribute; `previous` (or 0 / 255) restores the remembered brightness.
-pub(super) fn on_level_brightness(meta: &Meta, state_brightness: Option<f64>) -> f64 {
-    let on_level = meta
-        .state
-        .get("level_config")
-        .and_then(|l| l.get("on_level"))
-        .cloned()
-        .or_else(|| meta.cached("genLevelCtrl", "onLevel").cloned())
-        .unwrap_or(json!(0));
-    let on_level = if on_level == json!(0) {
-        json!("previous")
-    } else {
-        on_level
-    };
-    if on_level == json!(255) || on_level == json!("previous") {
-        memory(meta, |m| m.brightness)
-            .or(state_brightness)
-            .unwrap_or(254.0)
-    } else {
-        on_level.as_f64().unwrap_or(254.0)
-    }
 }
 
 /// The level commands for brightness `b`: Move to Level (with On/Off), or for lights with
@@ -286,6 +341,30 @@ pub fn tz_light_onoff_brightness_when(
     .with_options(vec![presets::transition()])
 }
 
+/// The state after `brightness_move: stop`, read: `onOff`, then `currentLevel`, from the
+/// light or a group's first member (herdsman `getEntityOrFirstGroupMember`).
+fn stopped_state() -> ReadThen {
+    let read_on_off = ZclAction::read("genOnOff", ["onOff"]);
+    ReadThen::new(read_on_off, |values, _| {
+        let on = values.get("onOff") == Some(&json!(1));
+        let read_level = ZclAction::read("genLevelCtrl", ["currentLevel"]);
+        let then = ReadThen::new(read_level, move |values, _| {
+            let mut state = Payload::new();
+            // herdsman publishes `brightness: undefined` as nothing
+            if let Some(level) = values.get("currentLevel") {
+                state.set("brightness", level.clone());
+            }
+            state.set("state", OnOff::from(on));
+            Ok(SetResult {
+                actions: vec![],
+                state,
+            })
+        });
+        Ok(Action::from(then.from_member()).into())
+    })
+    .from_member()
+}
+
 /// `tz.light_brightness_move`
 pub fn tz_brightness_move() -> ToZigbee {
     ToZigbee::new(["brightness_move", "brightness_move_onoff"]).on_set(|key, value, set| {
@@ -293,14 +372,10 @@ pub fn tz_brightness_move() -> ToZigbee {
             return Ok(SetResult {
                 actions: vec![
                     light_command(set, gen_level_ctrl::Stop::default()),
-                    Action::Delayed {
-                        ms: 500,
-                        action: Box::new(read("genOnOff", &["onOff"])),
-                    },
-                    Action::Delayed {
-                        ms: 500,
-                        action: Box::new(read("genLevelCtrl", &["currentLevel"])),
-                    },
+                    // the new brightness can't be known: read from the light (a group's first
+                    // member)
+                    Action::Wait { ms: 500 },
+                    stopped_state().into(),
                 ],
                 state: Payload::new(),
             });

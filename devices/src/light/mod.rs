@@ -27,7 +27,10 @@ use crate::converters::{
 };
 use crate::exposes::{Expose, presets};
 use crate::extends::{ReportingConfig, expose_endpoints, set_power_source_when_unknown};
-use crate::{Action, DeviceCondition, EndpointSelector, Extend, Fields, Meta, SetMeta};
+use crate::{
+    Action, DeviceCondition, EndpointSelector, Extend, Fields, Meta, ReadThen, SetMeta, SetResult,
+    ZclAction,
+};
 use fz::{fz_brightness, fz_color_colortemp};
 use model::database::DeviceRecord;
 use protocol::zcl::specific::{ClusterCommand, WithOptions, gen_level_ctrl};
@@ -166,6 +169,15 @@ pub(crate) fn level_command(set: &SetMeta, with_on_off: bool, level: u8, transti
             },
         )
     }
+}
+
+/// herdsman `await utils.sleep(ms); await getEntityOrFirstGroupMember(entity).read(..)`: the
+/// light, or a group's first member, is read `ms` later; the `/set` waits for the answer, which
+/// is published like a report.
+pub(crate) fn read_after(ms: u64, cluster: &str, attributes: &[&str]) -> [Action; 2] {
+    let read = ZclAction::read(cluster, attributes.iter().copied());
+    let read = ReadThen::new(read, |_, _| Ok(SetResult::default())).from_member();
+    [Action::Wait { ms }, read.into()]
 }
 
 fn state_str<'a>(meta: &Meta<'a>) -> Option<&'a str> {

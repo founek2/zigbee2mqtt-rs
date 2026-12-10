@@ -63,11 +63,20 @@ pub fn on_adapter(
     events: tokio::sync::mpsc::Receiver<AdapterEvent>,
     dir: &Path,
 ) -> Arc<App> {
+    on_adapter_with(adapter, events, dir, Registry::bundled_for_tests())
+}
+
+/// [`on_adapter`] with the definitions of `registry`.
+pub fn on_adapter_with(
+    adapter: Box<dyn Adapter>,
+    events: tokio::sync::mpsc::Receiver<AdapterEvent>,
+    dir: &Path,
+    registry: Registry,
+) -> Arc<App> {
     let config = dir.join("configuration.yaml");
     if !config.exists() {
         std::fs::write(&config, "mqtt:\n  enabled: false\n").expect("configuration.yaml written");
     }
-    let registry = Registry::bundled_for_tests();
     let cfg = Config::load(&config).expect("the test configuration loads");
     let db = Database::load(&dir.join("database.db")).expect("the test database loads");
     let info = adapter.info().clone();

@@ -14,7 +14,7 @@ use crate::converters::read;
 use crate::exposes::presets;
 use crate::light::color::{Color, Xy, color_temp_range, map_number_range};
 use crate::light::color_state::ColorState;
-use crate::light::{LightMeta, level_command, light_command, transition};
+use crate::light::{LightMeta, level_command, light_command, read_after, transition};
 use crate::utils;
 use crate::{Action, Fields, Payload, SetMeta, SetResult, ToZigbee};
 use protocol::zcl::specific::lighting_color_ctrl;
@@ -300,10 +300,7 @@ pub(super) fn hue_saturation_move(set: &SetMeta, key: &str, value: &Json) -> Res
         } else {
             "currentSaturation"
         };
-        actions.push(Action::Delayed {
-            ms: 100,
-            action: Box::new(read("lightingColorCtrl", &[attr, "colorMode"])),
-        });
+        actions.extend(read_after(100, "lightingColorCtrl", &[attr, "colorMode"]));
     }
     Ok(actions)
 }
@@ -354,14 +351,11 @@ pub(crate) fn tz_hue_saturation_step() -> ToZigbee {
             } else {
                 "currentSaturation"
             };
+            let ms = 100 + u64::from(transtime) * 100;
+            let mut actions = vec![step];
+            actions.extend(read_after(ms, "lightingColorCtrl", &[attr, "colorMode"]));
             Ok(SetResult {
-                actions: vec![
-                    step,
-                    Action::Delayed {
-                        ms: 100 + u64::from(transtime) * 100,
-                        action: Box::new(read("lightingColorCtrl", &[attr, "colorMode"])),
-                    },
-                ],
+                actions,
                 state: Payload::new(),
             })
         })

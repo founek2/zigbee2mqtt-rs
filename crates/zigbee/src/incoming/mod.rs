@@ -245,7 +245,7 @@ impl Zigbee {
             dev
         };
         let host = self.host();
-        let cx = host.converter_context(ieee);
+        let cx = host.converter_context(EntityId::Device(ieee));
         let Some(def) = self.definition_for(&dev) else {
             tracing::debug!(
                 "{ieee}: {} {} {} (no definition)",

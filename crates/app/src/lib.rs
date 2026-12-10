@@ -225,6 +225,21 @@ impl App {
         }
     }
 
+    /// What a member's converters see when they build a group's requests: the group's options
+    /// and state (zigbee2mqtt `meta.options` / `meta.state` of a group `/set`).
+    fn group_converter_context(&self, id: u16) -> ConverterContext {
+        let inner = self.lock();
+        ConverterContext {
+            options: Arc::new(inner.config.group(id)),
+            state: inner
+                .states
+                .get(EntityId::Group(id))
+                .cloned()
+                .unwrap_or_default(),
+            store: inner.states.store().clone(),
+        }
+    }
+
     // --- changes ---------------------------------------------------------------------------
 
     /// Changes the cached state of every device in place, without publishing it.

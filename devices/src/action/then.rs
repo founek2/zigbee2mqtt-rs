@@ -6,7 +6,7 @@ use std::sync::Arc;
 use anyhow::Result;
 
 use super::{Action, ZclAction, ZclOptions};
-use crate::{Meta, Payload, SetResult};
+use crate::{ConvertTarget, GroupMeta, Meta, Payload, SetMeta, SetResult};
 
 /// The rest of a converter after a read: called with the values read (attribute name → value;
 /// empty when the read failed with [`ReadFailure::Continue`] or went to a group with
@@ -81,6 +81,18 @@ impl ReadThen {
         }
     }
 
+    /// The read of a `/set` converter, and the rest of it: `then` gets the values read and the
+    /// converter's [`SetMeta`] again (its message, endpoint and group; the options and state
+    /// as they are after the read).
+    pub fn for_set(
+        set: &SetMeta,
+        read: ZclAction,
+        then: impl Fn(&Payload, &SetMeta) -> Result<SetResult> + Send + Sync + 'static,
+    ) -> Self {
+        let cx = SetContext::of(set);
+        Self::new(read, move |values, meta| then(values, &cx.set_meta(*meta)))
+    }
+
     /// The read is sent with herdsman's request `options`.
     #[must_use]
     pub fn options(self, options: ZclOptions) -> Self {
@@ -114,6 +126,42 @@ impl ReadThen {
             endpoint: self.endpoint.or(Some(endpoint)),
             ..self
         }
+    }
+}
+
+/// What a [`SetMeta`] holds besides the [`Meta`], kept for a continuation.
+struct SetContext {
+    message: Payload,
+    endpoint_name: Option<String>,
+    target: Target,
+}
+
+/// [`ConvertTarget`], owned.
+enum Target {
+    Endpoint(Option<u8>),
+    Group(GroupMeta),
+}
+
+impl SetContext {
+    fn of(set: &SetMeta) -> Self {
+        Self {
+            message: set.message.clone(),
+            endpoint_name: set.endpoint_name.map(String::from),
+            target: match set.target {
+                ConvertTarget::Endpoint(ep) => Target::Endpoint(ep),
+                ConvertTarget::Group(group) => Target::Group(group.clone()),
+            },
+        }
+    }
+
+    fn set_meta<'a>(&'a self, meta: Meta<'a>) -> SetMeta<'a> {
+        let target = match &self.target {
+            Target::Endpoint(ep) => ConvertTarget::Endpoint(*ep),
+            Target::Group(group) => ConvertTarget::Group(group),
+        };
+        meta.for_set(&self.message)
+            .with_endpoint(self.endpoint_name.as_deref())
+            .with_target(target)
     }
 }
 

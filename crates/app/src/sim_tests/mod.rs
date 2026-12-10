@@ -15,6 +15,7 @@ use protocol::types::Ieee;
 mod ezsp;
 mod join;
 mod raw;
+mod read_then;
 
 const PLUG: u64 = 0x0012_4b00_0000_0001;
 

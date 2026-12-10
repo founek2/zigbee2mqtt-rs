@@ -40,14 +40,9 @@ fn onoff_brightness(inner: Inner) -> Inner {
         let mut result = call(&inner, key, value, set)?;
         let on = set.message.get_on_off("state") == Some(OnOff::On);
         if on && matches!(set.meta.model, "GL-S-007ZS" | "GL-C-009") {
-            let later = std::mem::take(&mut result.actions);
-            result.actions.push(on_off_command(Some(true)));
-            result
-                .actions
-                .extend(later.into_iter().map(|a| Action::Delayed {
-                    ms: 1000,
-                    action: Box::new(a),
-                }));
+            // `await utils.sleep(1000)` between the On and the rest
+            let first = [on_off_command(Some(true)), Action::Wait { ms: 1000 }];
+            result.actions.splice(0..0, first);
         }
         Ok(result)
     })

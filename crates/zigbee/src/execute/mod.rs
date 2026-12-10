@@ -20,7 +20,7 @@ use anyhow::Result;
 use futures::future::BoxFuture;
 
 use super::{CoreResult, Zigbee};
-use devices::{Action, Definition, Payload, ZclAction, ZclOptions};
+use devices::{Action, Definition, DeviceField, Payload, ZclAction, ZclOptions};
 use model::database::DeviceRecord;
 use protocol::types::{EntityId, Ieee};
 
@@ -123,7 +123,7 @@ impl Zigbee {
                 }
                 Action::ForDevice(f) => {
                     let dev = self.target_device(target)?;
-                    let cx = self.host().converter_context(dev.ieee_addr);
+                    let cx = self.host().converter_context(target.entity());
                     let actions = (f.0)(&dev, &cx.store, &cx.state);
                     self.execute_all(target, &actions).await
                 }
@@ -210,13 +210,23 @@ impl Zigbee {
                 self.delayed(target, *ms, action);
                 Ok(())
             }
+            Action::Wait { ms } => {
+                tokio::time::sleep(std::time::Duration::from_millis(*ms)).await;
+                Ok(())
+            }
             Action::SetDeviceField {
                 field,
                 value,
                 only_if,
-            } => match device_only(target, action) {
-                Some(ieee) => self.set_device_field(ieee, field, value, only_if.as_ref()),
-                None => Ok(()),
+            } => match (target, field) {
+                // herdsman `entity.meta` of a group is the group's
+                (Target::Group { id, .. }, DeviceField::EntityMeta { key, .. }) => {
+                    self.set_group_meta(*id, key, value, only_if.as_ref())
+                }
+                _ => match device_only(target, action) {
+                    Some(ieee) => self.set_device_field(ieee, field, value, only_if.as_ref()),
+                    None => Ok(()),
+                },
             },
             Action::EnsureIasEnrollment { endpoint } => match device_only(target, action) {
                 Some(ieee) => self.ensure_ias_enrollment(ieee, *endpoint).await,

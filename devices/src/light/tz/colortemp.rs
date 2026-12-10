@@ -11,9 +11,9 @@ use serde_json::{Value as Json, json};
 use crate::converters::read;
 use crate::exposes::presets;
 use crate::light::color::{clamp_color_temp, color_temp_range, map_number_range};
-use crate::light::{ColorState, light_command, transition};
+use crate::light::{ColorState, light_command, read_after, transition};
 use crate::utils;
-use crate::{Action, Fields, Payload, SetMeta, SetResult, ToZigbee, number_json};
+use crate::{Fields, Payload, SetMeta, SetResult, ToZigbee, number_json};
 use protocol::zcl::specific::lighting_color_ctrl;
 
 /// `tz.light_colortemp.convertSet`
@@ -128,13 +128,8 @@ pub(crate) fn tz_colortemp_move() -> ToZigbee {
             },
         )];
         if movemode == 0 {
-            actions.push(Action::Delayed {
-                ms: 100,
-                action: Box::new(read(
-                    "lightingColorCtrl",
-                    &["colorTemperature", "colorMode"],
-                )),
-            });
+            let attributes = ["colorTemperature", "colorMode"];
+            actions.extend(read_after(100, "lightingColorCtrl", &attributes));
         }
         Ok(SetResult {
             actions,
@@ -162,14 +157,10 @@ pub(crate) fn tz_colortemp_step() -> ToZigbee {
                 },
             );
             let ms = 100 + u64::from(transtime) * 100;
+            let mut actions = vec![step];
+            actions.extend(read_after(ms, "lightingColorCtrl", &["colorTemperature"]));
             Ok(SetResult {
-                actions: vec![
-                    step,
-                    Action::Delayed {
-                        ms,
-                        action: Box::new(read("lightingColorCtrl", &["colorTemperature"])),
-                    },
-                ],
+                actions,
                 state: Payload::new(),
             })
         })

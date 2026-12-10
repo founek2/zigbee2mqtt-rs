@@ -324,6 +324,7 @@ fn group_scenes_go_to_the_group_and_its_members() {
             member("0x1", json!({"2_9": {"state": {"state": "ON"}}}), true),
             member("0x2", json!({}), false),
         ],
+        ..Default::default()
     };
     let dev = with_endpoint(device("ZBEK-37"), json!({}));
     let target = ConvertTarget::Group(&group);
@@ -392,11 +393,13 @@ fn group_light_color_uses_enhanced_hue_only_when_all_members_support_it() {
     let all = GroupMeta {
         id: 3,
         members: vec![member(true), member(true)],
+        ..Default::default()
     };
     assert_eq!(command(ConvertTarget::Group(&all)), 0x43);
     let mixed = GroupMeta {
         id: 3,
         members: vec![member(true), member(false)],
+        ..Default::default()
     };
     assert_eq!(command(ConvertTarget::Group(&mixed)), 0x06);
 }
@@ -427,11 +430,13 @@ fn group_light_commands_omit_options_only_when_all_members_do() {
     let all = GroupMeta {
         id: 3,
         members: vec![member(true), member(true)],
+        ..Default::default()
     };
     assert_eq!(payload_len(ConvertTarget::Group(&all)), 3);
     let mixed = GroupMeta {
         id: 3,
         members: vec![member(true), member(false)],
+        ..Default::default()
     };
     assert_eq!(payload_len(ConvertTarget::Group(&mixed)), 5);
 }

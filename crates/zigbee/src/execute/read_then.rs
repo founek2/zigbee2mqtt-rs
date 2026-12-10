@@ -7,6 +7,7 @@ use anyhow::{Result, anyhow};
 use super::Target;
 use crate::Zigbee;
 use devices::{GroupRead, Payload, ReadFailure, ReadThen};
+use protocol::types::Ieee;
 
 impl Zigbee {
     /// [`devices::Action::ReadThen`]: the continuation is called with the values read and the device's
@@ -32,7 +33,7 @@ impl Zigbee {
         };
         let def = def.ok_or_else(|| anyhow!("{target}: no definition to continue with"))?;
         let result = {
-            let cx = self.host().converter_context(dev.ieee_addr);
+            let cx = self.host().converter_context(target.entity());
             (r.then.0)(&values, &cx.meta(&def, &dev))?
         };
         let mut state = result.state;
@@ -46,14 +47,18 @@ impl Zigbee {
         Ok(state)
     }
 
-    /// The values the continuation gets: read from the device (a group's member with
-    /// [`GroupRead::Member`]); none from a group, whose read answers nothing.
+    /// The values the continuation gets: read from the device (with [`GroupRead::Member`], from
+    /// the group's first member endpoint); none from a group, whose read answers nothing.
     async fn continuation_read(self: &Arc<Self>, target: &Target, r: &ReadThen) -> Result<Payload> {
         match (target, r.group) {
             (Target::Device(ieee), _) => self.execute_zcl(*ieee, &r.read, &r.options).await,
-            (Target::Group { member, .. }, GroupRead::Member) => {
-                let ieee = member.device.ieee_addr;
-                self.execute_zcl(ieee, &r.read, &r.options).await
+            (Target::Group { id, .. }, GroupRead::Member) => {
+                // herdsman reads `null` when the group has no member
+                let (ieee, endpoint) = self
+                    .first_group_member(*id)
+                    .ok_or_else(|| anyhow!("Cannot read properties of null (reading 'read')"))?;
+                let read = r.read.clone().endpoint(endpoint);
+                self.execute_zcl(ieee, &read, &r.options).await
             }
             (Target::Group { .. }, GroupRead::Multicast) => {
                 self.zcl_for(target, &r.read, &r.options).await?;
@@ -61,21 +66,34 @@ impl Zigbee {
             }
         }
     }
+
+    /// herdsman-converters `getEntityOrFirstGroupMember` of a group: its first member endpoint
+    /// whose device is known.
+    fn first_group_member(&self, id: u16) -> Option<(Ieee, u8)> {
+        let inner = self.lock();
+        let group = inner.db.group(id)?;
+        let first = group
+            .members
+            .iter()
+            .find(|m| inner.db.by_ieee(m.device_ieee_addr).is_some());
+        first.map(|m| (m.device_ieee_addr, m.endpoint_id))
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::time::Duration;
 
     use serde_json::{Value as Json, json};
 
     use super::super::{GroupMember, Target};
-    use crate::Zigbee;
     use crate::request::ZclReply;
     use crate::test_support::{Sleepy, TestHost, test_core, test_core_on};
-    use devices::{Action, Meta, Payload, ReadThen, SetResult, ZclAction};
-    use protocol::types::Ieee;
+    use crate::{Host, Zigbee};
+    use devices::{Action, DeviceField, Meta, Payload, ReadThen, SetResult, ZclAction};
+    use protocol::types::{EntityId, Ieee};
     use protocol::zcl::{self, Frame, cmd};
 
     const IEEE: Ieee = Ieee(0x0015_8d00_0123_4567);
@@ -92,9 +110,17 @@ mod tests {
         })
     }
 
+    /// Group 5, whose first member is the device's endpoint 2.
+    fn group() -> Json {
+        json!({
+            "id": 1, "type": "Group", "groupID": GROUP, "meta": {},
+            "members": [{"deviceIeeeAddr": IEEE, "endpointID": 2}]
+        })
+    }
+
     fn core() -> (Arc<Zigbee>, Arc<TestHost>, Sleepy) {
         let sleepy = Sleepy::default();
-        let (c, host) = test_core_on("read-then", &[record()], Some(sleepy.link()));
+        let (c, host) = test_core_on("read-then", &[record(), group()], Some(sleepy.link()));
         sleepy.wake(true);
         (c, host, sleepy)
     }
@@ -200,8 +226,9 @@ mod tests {
         assert_eq!(calls.load(Ordering::SeqCst), 1);
     }
 
-    /// For a group, the read goes to the group (no values) or to the member device; the
-    /// continuation's actions go to the group either way.
+    /// For a group, the read goes to the group (no values) or to its first member endpoint
+    /// (endpoint 2, where the device's own default would be 1); the continuation's actions go
+    /// to the group either way.
     #[tokio::test(start_paused = true)]
     async fn a_group_reads_by_multicast_or_from_its_member() {
         let (c, _host, sleepy) = core();
@@ -225,12 +252,74 @@ mod tests {
         settle().await;
         let delivered = sleepy.take_delivered_to();
         assert_eq!(delivered.len(), 1, "{delivered:x?}");
-        answer(&c, &delivered[0].1, delivered[0].0, 1);
+        assert_eq!(delivered[0].0, 2);
+        answer(&c, &delivered[0].1, 2, 1);
         let state = task.await.unwrap().unwrap();
         assert_eq!(Json::Object(state), json!({"was": 1}));
         let sent = sleepy.take_multicast();
         assert_eq!(sent.len(), 1, "{sent:x?}");
         assert_eq!((sent[0].0, sent[0].1[2]), (GROUP, 1));
         assert_eq!(calls.load(Ordering::SeqCst), 2);
+    }
+
+    /// A group's continuation sees the group's state (zigbee2mqtt `meta.state` of a group
+    /// `/set`), not its member's.
+    #[tokio::test(start_paused = true)]
+    async fn a_group_continuation_sees_the_group_state() {
+        let (c, host, _sleepy) = core();
+        let key = |v: &str| Payload::from_iter([("brightness".to_string(), json!(v))]);
+        host.publish_state(EntityId::Device(IEEE), key("member"));
+        host.publish_state(EntityId::Group(GROUP), key("group"));
+        let read = ZclAction::read("genOnOff", ["onOff"]);
+        let then = ReadThen::new(read, |_: &Payload, meta: &Meta| {
+            Ok(SetResult {
+                actions: vec![],
+                state: Payload::from_iter([("seen".to_string(), meta.state["brightness"].clone())]),
+            })
+        });
+        let state = c.execute_on(&group_of(&c), &then.into()).await.unwrap();
+        assert_eq!(state["seen"], json!("group"));
+    }
+
+    /// `Wait` holds the next action back; `EntityMeta` is the endpoint's meta of a device, the
+    /// group's meta of a group.
+    #[tokio::test(start_paused = true)]
+    async fn wait_and_entity_meta() {
+        let (c, _host, sleepy) = core();
+        let wait_then_on = Action::Try {
+            actions: vec![Action::Wait { ms: 500 }, on().with_default_endpoint(1)],
+            fallback: vec![],
+        };
+        let task = tokio::spawn({
+            let c = c.clone();
+            async move { c.execute(IEEE, &wait_then_on).await }
+        });
+        tokio::time::sleep(Duration::from_millis(499)).await;
+        settle().await;
+        assert!(sleepy.take_delivered().is_empty());
+        tokio::time::sleep(Duration::from_millis(1)).await;
+        task.await.unwrap().unwrap();
+        assert_eq!(sleepy.take_delivered().len(), 1);
+
+        let unsupported = Action::set_device_field(
+            DeviceField::EntityMeta {
+                endpoint: 2,
+                key: "onLevelSupported".into(),
+            },
+            false,
+        );
+        c.execute(IEEE, &unsupported).await.unwrap();
+        let dev = c.device(IEEE).unwrap();
+        assert_eq!(
+            dev.endpoints[&2].meta.get("onLevelSupported"),
+            Some(&json!(false))
+        );
+        assert_eq!(dev.endpoints[&1].meta.get("onLevelSupported"), None);
+        assert_eq!(dev.meta.get("onLevelSupported"), None);
+        c.execute_on(&group_of(&c), &unsupported).await.unwrap();
+        let meta = c
+            .read(|v| v.db.group(GROUP).map(|g| g.meta.clone()))
+            .unwrap();
+        assert_eq!(meta.get("onLevelSupported"), Some(&json!(false)));
     }
 }

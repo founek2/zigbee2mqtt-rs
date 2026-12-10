@@ -179,6 +179,8 @@ pub enum ConvertTarget<'a> {
 pub struct GroupMeta {
     pub id: u16,
     pub members: Vec<GroupMemberMeta>,
+    /// herdsman `group.meta`, which converters read as `entity.meta`.
+    pub meta: Map<String, Json>,
 }
 
 /// A member endpoint of a group with its device.
@@ -273,6 +275,18 @@ impl<'a> SetMeta<'a> {
                 .endpoint_name
                 .and_then(|n| self.meta.endpoints.id_of(Some(self.meta.device), n))
                 .unwrap_or_else(|| self.meta.device.default_endpoint()),
+        }
+    }
+
+    /// herdsman `entity.meta[key]`: of the target endpoint (`endpoints.<id>.meta` in
+    /// `database.db`), or of the group. [`crate::DeviceField::EntityMeta`] sets it.
+    pub fn entity_meta(&self, key: &str) -> Option<&Json> {
+        match self.target {
+            ConvertTarget::Group(group) => group.meta.get(key),
+            ConvertTarget::Endpoint(_) => {
+                let endpoint = self.meta.device.endpoints.get(&self.endpoint_id())?;
+                endpoint.meta.get(key)
+            }
         }
     }
 
@@ -394,6 +408,16 @@ pub struct SetResult {
     pub actions: Vec<Action>,
     /// Optimistic state update published after the actions succeeded.
     pub state: Payload,
+}
+
+impl From<Action> for SetResult {
+    /// `action` and no state (yet: a [`crate::ReadThen`]'s continuation returns it).
+    fn from(action: Action) -> Self {
+        Self {
+            actions: vec![action],
+            state: Payload::new(),
+        }
+    }
 }
 
 pub type NativeFz = Arc<dyn Fn(&ZclMessage, &Meta) -> Option<Payload> + Send + Sync>;

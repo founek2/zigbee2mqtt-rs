@@ -338,9 +338,6 @@ device(#{
   must implement it (current Z-Stack 3.x.0 builds do; older firmware has not been checked).
 * Per-device link keys are not part of the backup (zigbee-herdsman does not include them either by default).
 * Green Power: endpoint 242 is registered on Z-Stack only; Green Power devices are not supported.
-* Lights: where herdsman awaits a read inside a converter
-  (`onLevel` on a transition to on, state after `brightness_move: stop`) the cached value is used / the read result
-  arrives as a normal report.
 * Availability follows zigbee2mqtt's extension: settings (`availability: true` or the object, per device
   `availability: false | {timeout, ...}`), ping (genBasic `zclVersion` read) queue with retry, jitter and backoff /
   pause, offline timer for battery devices, state read after a reconnect / announce, rename moves the retained topic.

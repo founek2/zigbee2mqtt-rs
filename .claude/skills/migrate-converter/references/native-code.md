@@ -115,9 +115,14 @@ cluster helpers belong in its `helpers.rs`, not in every file that uses them.
 
 Compose the existing variants first: `Zcl`, `SetDeviceField`, `EnsureIasEnrollment`, `Restore`,
 `ReadThen` (a read, then a continuation `(values, &Meta) -> Result<SetResult>`:
-`ReadThen::new(ZclAction::read(..), |values, meta| ..)`, `.optional()` to continue without values
+`ReadThen::new(ZclAction::read(..), |values, meta| ..)`; in a `/set` converter
+`ReadThen::for_set(set, read, |values, set| ..)`, whose continuation gets the converter's
+`SetMeta` again, so it can call the converter's own helpers; `.optional()` to continue without values
 when the read fails, `.from_member()` to read a group's member, `.options(..)`; `.into()` gives the
-`Action`), `Delayed`, `Optional`, `WithOptions` (profile, send policy, `disable_recovery`), `ScaledReporting`, `ForEachEndpoint`, `ExpectRead`,
+`Action`; `light::read_after(ms, cluster, attributes)` for herdsman's `await utils.sleep(ms);
+await getEntityOrFirstGroupMember(entity).read(..)`), `Wait` (`await utils.sleep(ms)`, unlike
+`Delayed`'s `setTimeout`), `SetDeviceField` with `DeviceField::EntityMeta` (herdsman
+`entity.meta[key]` of the endpoint or group, read with `SetMeta::entity_meta`), `Delayed`, `Optional`, `WithOptions` (profile, send policy, `disable_recovery`), `ScaledReporting`, `ForEachEndpoint`, `ExpectRead`,
 `ExpectStatus`, `Scene`, `MembersState`, `ReadResult`, `PublishState`, `PublishBefore`, `Timer`,
 `ForDevice`, `CancelTimers`, `AttachCluster`, `IfFirmware`, `IfDevice`, `ReadInBatches`, `Try`,
 `Retry`, `OnStatus`, `Fail`.

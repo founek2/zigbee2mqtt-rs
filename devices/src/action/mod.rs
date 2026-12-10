@@ -31,6 +31,10 @@ pub enum DeviceField {
     /// `checkinInterval` (seconds): also the expiry of requests waiting for the sleeping device
     /// (herdsman `pendingRequestTimeout`).
     CheckinInterval,
+    /// herdsman `entity.meta[key]` (and `entity.save()`): `endpoints.<endpoint>.meta.<key>` of
+    /// the device, or for a group the group's `meta.<key>` (any `endpoint`). Read with
+    /// [`crate::SetMeta::entity_meta`].
+    EntityMeta { endpoint: u8, key: String },
 }
 
 /// The cluster list of an endpoint that [`Action::AttachCluster`] adds to.
@@ -66,6 +70,8 @@ pub enum Action {
     Restore(Restore),
     /// Executes `action` after `ms` milliseconds without waiting for it (herdsman `setTimeout`).
     Delayed { ms: u64, action: Box<Action> },
+    /// Waits `ms` milliseconds before the next action (herdsman `await utils.sleep(ms)`).
+    Wait { ms: u64 },
     /// Executes `action`, a failure is only logged (herdsman `try { .. } catch { }`).
     Optional(Box<Action>),
     /// `action` sent with herdsman options the action doesn't carry (`{profileId}`, e.g.
@@ -486,6 +492,7 @@ impl Action {
             | Action::PublishBefore(_)
             | Action::ForDevice(_)
             | Action::ReadThen(_)
+            | Action::Wait { .. }
             | Action::CancelTimers { .. }
             | Action::AttachCluster { .. }
             | Action::EnsureIasEnrollment { .. }

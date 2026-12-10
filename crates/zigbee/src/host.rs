@@ -26,8 +26,9 @@ pub trait Host: Send + Sync {
     fn friendly_name(&self, ieee: Ieee) -> String;
     /// A device's options.
     fn device_options(&self, ieee: Ieee) -> Arc<dyn DeviceOptions>;
-    /// What a device's converters see besides the message, read at once.
-    fn converter_context(&self, ieee: Ieee) -> ConverterContext;
+    /// What converters see besides the message, read at once: a device's options and state,
+    /// or for a group's (a member's converters building the group's requests) the group's.
+    fn converter_context(&self, id: EntityId) -> ConverterContext;
     /// The cached state of a device or group.
     fn state(&self, id: EntityId) -> Arc<Payload>;
     /// Merges `update` into the cached state of a device or group and publishes it.
@@ -92,9 +93,9 @@ impl Host for Detached {
         Arc::new(NoOptions)
     }
 
-    fn converter_context(&self, ieee: Ieee) -> ConverterContext {
+    fn converter_context(&self, _: EntityId) -> ConverterContext {
         ConverterContext {
-            options: self.device_options(ieee),
+            options: Arc::new(NoOptions),
             state: Arc::default(),
             store: Arc::default(),
         }

@@ -29,7 +29,8 @@ fn group_target(id: u16, dev: &Arc<DeviceRecord>, def: &Arc<Definition>) -> Targ
 
 impl App {
     /// A group as its members' converters see it: the member devices with a definition (each
-    /// once), and herdsman's group entity (every member endpoint with its definition's meta).
+    /// once), and herdsman's group entity (every member endpoint with its definition's meta,
+    /// the group's `meta`).
     fn group_entity(&self, id: u16) -> (Vec<Member>, GroupMeta) {
         let mut devices: Vec<(Arc<DeviceRecord>, Option<Arc<Definition>>)> = vec![];
         let mut endpoints = vec![];
@@ -59,11 +60,13 @@ impl App {
             .into_iter()
             .filter_map(|(dev, def)| Some((dev, def?)))
             .collect();
+        let meta = (self.zigbee).read(|v| v.db.group(id).map(|g| g.meta.clone()));
         (
             members,
             GroupMeta {
                 id,
                 members: endpoints,
+                meta: meta.unwrap_or_default(),
             },
         )
     }
