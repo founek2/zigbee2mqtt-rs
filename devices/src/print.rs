@@ -1,5 +1,5 @@
 //! The `bridge/devices` definition payload of a device (`print-definition`), to compare a script
-//! with herdsman-converters (the migrate-converter skill's `compare.py`).
+//! with herdsman-converters (the migrate-converter skill's `rhaiport compare`).
 
 use std::path::PathBuf;
 

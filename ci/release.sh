@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Publishes to crates.io every workspace package whose version isn't there yet, in dependency
-# order, then deletes what the release built.
+# order, tags each published one `{crate}-{version}` (an annotated tag on HEAD, pushed to origin),
+# then deletes what the release built.
 #
 # crates.io limits how many crates one account publishes in a row (new crates especially) and
 # answers "429 Too Many Requests" beyond it. --max N publishes only the first N pending packages
@@ -61,6 +62,7 @@ target_dir=$(jq -r '.target_directory' <<<"$metadata")
 # don't order publishing (cargo ignores them too; they may form cycles). `publish = false`
 # packages are `"publish": []` and never published.
 declare -A deps_of=()
+declare -A version_of=()
 pending=()
 while read -r name version deps; do
     if is_published "$name" "$version"; then
@@ -69,6 +71,7 @@ while read -r name version deps; do
         echo "to publish:        $name $version"
         pending+=("$name")
         deps_of[$name]=$deps
+        version_of[$name]=$version
     fi
 done < <(jq -r '.packages[] | select(.publish != []) | [.name, .version,
     ([.dependencies[] | select(.path != null and .kind != "dev") | .name] | unique | join(","))]
@@ -112,6 +115,42 @@ echo "Publishing: ${order[*]}"
 release_dir="$target_dir/release-publish"
 trap 'echo "Removing $release_dir"; rm -rf "$release_dir"' EXIT
 
+dry_run=
+for arg in "${publish_args[@]}"; do
+    case $arg in -n|--dry-run) dry_run=1 ;; esac
+done
+
+# Tags `{crate}-{version}` for each package of this run that crates.io now has; also after a
+# failed `cargo publish`, which may have published the first packages before failing. Pushes
+# the tags it created to origin.
+tag_published() {
+    local name tag created=()
+    for name in "${order[@]}"; do
+        tag="$name-${version_of[$name]}"
+        if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            echo "tag exists:        $tag"
+        elif is_published "$name" "${version_of[$name]}"; then
+            git tag -a "$tag" -m "$name ${version_of[$name]}"
+            created+=("$tag")
+            echo "tagged:            $tag"
+        else
+            echo "not published, not tagged: $tag"
+        fi
+    done
+    if [ ${#created[@]} -gt 0 ]; then
+        echo "Pushing tags: ${created[*]}"
+        if ! git push origin "${created[@]}"; then
+            echo "pushing the tags failed; push them with: git push origin ${created[*]}" >&2
+            return 1
+        fi
+    fi
+}
+
 packages=()
 for name in "${order[@]}"; do packages+=(-p "$name"); done
-CARGO_TARGET_DIR="$release_dir" cargo publish "${packages[@]}" "${publish_args[@]}"
+status=0
+CARGO_TARGET_DIR="$release_dir" cargo publish "${packages[@]}" "${publish_args[@]}" || status=$?
+if [ -z "$dry_run" ]; then
+    tag_published || { [ "$status" -ne 0 ] || status=1; }
+fi
+exit $status

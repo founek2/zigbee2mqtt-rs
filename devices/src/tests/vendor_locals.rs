@@ -1,6 +1,6 @@
 //! Local converters of small vendor files (acova, bituo_technik, centralite, ctm, keen_home,
 //! climax, javis, leviton, miele, multir, slacky_diy, vesternet, smartthings, shinasystem, lixee,
-//! lytko, moes, profalux), translated in `hand_locals.py`: expected values from herdsman-converters 26.125.0, run in
+//! lytko, moes, profalux), translated in `rhaiport/translations/local_converters.py`: expected values from herdsman-converters 26.125.0, run in
 //! node on the same messages.
 
 use serde_json::json;

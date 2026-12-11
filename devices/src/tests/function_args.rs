@@ -1,4 +1,4 @@
-//! herdsman functions translated by hand (`inline.py` of the Tuya scripts) or into data: extend
+//! herdsman functions translated by hand (`rhaiport/translations/` of the migrate-converter skill) or into data: extend
 //! arguments (`fzConvert` replacing the extend's converter, a `scale` function of a read-only
 //! numeric) and definition meta that is a function of the device (a device condition). Expected
 //! values come from herdsman's JavaScript run in Node.

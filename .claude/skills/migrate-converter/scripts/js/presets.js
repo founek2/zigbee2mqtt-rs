@@ -1,8 +1,25 @@
-// prints {name: presetJSON} for herdsman presets taking no argument
-const path=require('path');
-const pkg=path.dirname(require.resolve('zigbee-herdsman-converters/package.json'));
-const ex=require(path.join(pkg,'dist/lib/exposes.js'));
-const names=process.argv.slice(2); const out={};
-for (const n of names){ const k=n.replace(/_$/,''); try{ const p=ex.presets[k]; if(p) out[n]=JSON.parse(JSON.stringify(p())); }catch(e){} }
-try{ out["power_outage_count(false)"]=JSON.parse(JSON.stringify(ex.presets.power_outage_count(false))); out["power_outage_count"]=JSON.parse(JSON.stringify(ex.presets.power_outage_count())); }catch(e){}
+#!/usr/bin/env node
+'use strict';
+// Prints {name: preset JSON} for herdsman's expose presets taking no argument (rhaiport's
+// sources.expose_presets): `node presets.js switch_ battery ...` (a trailing `_` is dropped from
+// the preset's name: `switch_` is `presets.switch`). Unknown names are left out.
+const { plain, requireDist } = require('./lib/herdsman');
+
+const { presets } = requireDist('lib/exposes.js');
+const out = {};
+for (const name of process.argv.slice(2)) {
+  try {
+    const preset = presets[name.replace(/_$/, '')];
+    if (preset) out[name] = plain(preset());
+  } catch {
+    // a preset that needs arguments
+  }
+}
+// the one preset rhaiport uses with an argument
+try {
+  out['power_outage_count(false)'] = plain(presets.power_outage_count(false));
+  out.power_outage_count = plain(presets.power_outage_count());
+} catch {
+  // not in this version
+}
 console.log(JSON.stringify(out));

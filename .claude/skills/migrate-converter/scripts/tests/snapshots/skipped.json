@@ -1,0 +1,17 @@
+{
+ "ITCMDR_Click": "local converter {\"cluster\":\"genMultistateInput\",\"type\":[\"readResponse\",\"attributeReport\"],\"src\":\"(mo",
+ "SIN-4-FP-21_EQU": "extend UNKNOWN",
+ "SMART-HEAT10": "meta ['tuyaThermostatPreset', 'tuyaThermostatPresetToSystemMode', 'tuyaThermostatSystemMode']",
+ "SMART-SMOKE10": "converter legacy.fz.tuya_alecto_smoke",
+ "AU-A1ZBR1GW": "onEvent",
+ "1443ZK": "value converter function",
+ "6735/6736/6737": "device predicate term endpoint10 != null",
+ "C-ZB-SM30-2G": "configure: await m.setupAttributes(device, coordinatorEndpoint, \"genOnOff\", [{ attribute: \"startUpOnOff\", min: ",
+ "ZG-204Z": "m.iasZoneAlarm keepAliveTimeout",
+ "WSDCGQ12LM": "m.pressure fzConvert",
+ "UT-A01E": "m.thermostat temperatureSetpointHold",
+ "4566700": "zigbeeCommandOptions {'disableDefaultResponse': False}",
+ "A11Z": "m.electricityMeter fzElectricalMeasurement",
+ "SLC631": "object literal { \"16\": { \"value\": coordinatorEndpoint.deviceIeeeAddress, \"t",
+ "MINI-ZB1GP": "m.numeric fzConvert"
+}

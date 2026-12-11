@@ -1,5 +1,5 @@
 //! More local converters of vendor files (yale ZYA-C4-MOD-S, owon PC321, plugwise, stelpro,
-//! perenio, devi, linptech, niko, xyzroe, atlantic), translated in `hand_locals.py`: expected values from
+//! perenio, devi, linptech, niko, xyzroe, atlantic), translated in `rhaiport/translations/local_converters.py`: expected values from
 //! herdsman-converters 26.125.0, run in node on the same messages.
 
 use serde_json::json;

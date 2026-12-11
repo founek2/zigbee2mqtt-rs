@@ -19,15 +19,15 @@ Contents:
 
 ## 1. How the batches are made
 
-`blockers.py` (in `.claude/skills/migrate-converter/scripts/tuya/`) lists every construct the
-translator (`emit.py`) can't translate yet, for each definition not ported.
-`classify.py` sorts the definitions into this plan's batches:
+`rhaiport blockers` (the translator in `.claude/skills/migrate-converter/scripts/rhaiport/`) lists
+every construct the translator can't translate yet, for each definition not ported.
+`rhaiport classify` sorts the definitions into this plan's batches:
 
 * Each blocker belongs to a **family**: a door lock converter, a custom cluster command, a local
-  converter that needs a hand port, and so on (`FAMILIES` in `classify.py`).
+  converter that needs a hand port, and so on (`FAMILIES` in `rhaiport/commands/classify.py`).
 * **Generic batches** (A, B) build something every vendor can use: a translator mapping, a
   native converter, a core feature. A definition belongs to the first generic batch after which
-  it has no blocker left, so it can be ported by `batch.py` once that batch has landed.
+  it has no blocker left, so it can be ported by `rhaiport batch` once that batch has landed.
   Exception: every definition that needs a door lock is in B4.
 * **Vendor batches** (C, D) take every other definition. These need the vendor's own code: vendor
   extends and converters (native in `devices/src/vendors/`), or local converters ported by hand
@@ -38,15 +38,16 @@ models:
 
 ```bash
 export NODE_PATH="$(.claude/skills/migrate-converter/scripts/hc-setup.sh)"
-T=.claude/skills/migrate-converter/scripts/tuya
-DUMP_FILES=all node $T/dump.js > /tmp/all_defs.json
-TUYA_DEFS=/tmp/all_defs.json python3 $T/blockers.py > /tmp/blockers.json
-python3 $T/classify.py /tmp/blockers.json                 # every batch with its count
-python3 $T/classify.py /tmp/blockers.json --models B4     # one batch: model, file, blockers
-node .claude/skills/migrate-converter/scripts/coverage.js # ported / total
+S=.claude/skills/migrate-converter/scripts
+rp() { PYTHONPATH=$S python3 -m rhaiport "$@"; }
+DUMP_FILES=all node $S/js/dump.js > /tmp/all_defs.json
+rp blockers --defs /tmp/all_defs.json > /tmp/blockers.json
+rp classify /tmp/blockers.json                 # every batch with its count
+rp classify /tmp/blockers.json --models B4     # one batch: model, file, blockers
+node $S/js/coverage.js                         # ported / total
 ```
 
-A change to this plan (a new batch, a vendor moved) goes into `classify.py` in the same change.
+A change to this plan (a new batch, a vendor moved) goes into `rhaiport/commands/classify.py` in the same change.
 
 ## 2. Sizes
 
@@ -56,7 +57,7 @@ reliable.
 | Size | What it means | Rough effort |
 |---|---|---|
 | **S** | Translator mappings or a few small native converters that follow existing ones | 1 to 3 days |
-| **M** | One new native building block (Rust, Rhai binding, `emit.py` mapping, tests), or 10 to 25 hand ports of simple converters | 3 to 5 days |
+| **M** | One new native building block (Rust, Rhai binding, rhaiport mapping, tests), or 10 to 25 hand ports of simple converters | 3 to 5 days |
 | **L** | A native subsystem (new cluster semantics, a core change, HA discovery of a new entity type), or many distinct vendor converters | 1 to 2 weeks |
 | **XL** | Mostly one-off hand ports, each device with its own logic | 2 weeks or more; split it further |
 
@@ -131,9 +132,9 @@ to zigbee2mqtt's. A2's definitions joined A1 once their converters existed. Move
   (`globalThis` in ZHT-S01, `device.meta` in TS0601_futurehome_thermostat).
 
 The hand translations of JavaScript functions (inline converter sides, `fzConvert`, `scale`) are
-kept in `.claude/skills/migrate-converter/scripts/tuya/inline.py`, so `regen.py` keeps them.
+kept in `.claude/skills/migrate-converter/scripts/rhaiport/translations/`, so `rhaiport regen` keeps them.
 
-**A1. Translator gaps** (44, S). The native pieces mostly exist, and `emit.py` doesn't map them
+**A1. Translator gaps** (44, S). The native pieces mostly exist, and rhaiport doesn't map them
 yet:
 
 * `m.electricityMeter` with `fzMetering` / `fzElectricalMeasurement`.
@@ -147,7 +148,7 @@ yet:
 * Attributes missing from the cluster table (`genOnOff.tuyaOperationMode`,
   `hvacThermostat.stelproSystemMode`).
 
-A few `fzConvert` arguments are functions and are ported by hand. Run `regen.py` afterwards, since
+A few `fzConvert` arguments are functions and are ported by hand. Run `rhaiport regen` afterwards, since
 the mappings also change scripts already generated.
 
 **A2. Generic legacy converters** (22, S). Native ports of herdsman's `fz.*` / `tz.*` that are
@@ -161,11 +162,11 @@ still missing:
 * the `firstEndpoint` / `overrides` endpoint form
 
 Each is a few lines next to its neighbours in `devices/src/converters/`, with an `FZ` / `TZ`
-line in `emit.py`.
+line in rhaiport.
 
 **A3. Inline value converters** (18, S). Tuya datapoint tables with inline `{from, to}`
 functions. Rhai already takes closures for them (`references/rhai-api.md`, section 4). The work
-is translating each JavaScript function by hand. `emit.py` could write the rest of the script
+is translating each JavaScript function by hand. rhaiport could write the rest of the script
 and leave the function as a marked gap, so the batch only edits the closures.
 
 ## 5. Phase B: generic building blocks
@@ -192,13 +193,13 @@ device goes through `responders`; the panel state lives in `meta.store`.
 * **Exposes and discovery:** the lock and PIN code exposes, and Home Assistant's lock discovery.
 * **Vendors:** Yale has 30 of them, and most share one local extend (`lockExtend`: the lock
   converters, battery and binds, with a few arguments). Once the lock converters exist, Yale is
-  one vendor extend plus `batch.py`. Kwikset (7), Onesti (3), Heimgard (3), Weiser (2), Schlage,
+  one vendor extend plus `rhaiport batch`. Kwikset (7), Onesti (3), Heimgard (3), Weiser (2), Schlage,
   Danalock and others make up the rest.
 
 **B5. Mutated modern extends** (5, S–M; 15 more in other batches). Local wrappers that change the
 exposes or converters of an `m.*` result after it is built (`MUTATED m.numeric`, `m.enumLookup`,
 `m.onOff`, ...). Translate them as the extend plus a local extend overriding what the wrapper
-changes. Mostly `emit.py` work; compare.py doesn't catch swapped converters, so each needs a
+changes. Mostly rhaiport work; `rhaiport compare` doesn't catch swapped converters, so each needs a
 converter test.
 
 **B6. Polling** (7, M; 13 more in other batches, e.g. Ubisys and Namron). A native `m.poll`:
@@ -237,7 +238,7 @@ Each definition's function is then translated by hand. Tuya has 12 of them.
   disable-default-response and waits for the response; incoming ones get no default response.
   Incoming custom commands decode with the device's clusters, which replaces the hand-written
   Tuya `tuyaAction` decoding. `bridge/definitions` publishes the commands (fixtures: TS011F-SlD
-  and HS-SWL100ZB-VNM). `emit.py` emits the commands: 55 scripts regenerated, all identical.
+  and HS-SWL100ZB-VNM). rhaiport emits the commands: 55 scripts regenerated, all identical.
 
 **B9. `onEvent` handlers** (4, S; 18 more in other batches). The generic pieces exist:
 `on_device_announce`, `responders`, timers. This batch ports the four definitions that need
@@ -266,7 +267,7 @@ the dummy device. Added on the way:
 
 * `exposes: |device, options| [..]` closures, with herdsman's `device` fields, `is_dummy_device`
   and `device.get_endpoint(id)`; the tuya scripts generate them from herdsman's results for each
-  device (`exposes_fn.py`), and `compare.py --dummy` / `--exposes-only` compare the variants;
+  device (`rhaiport/translate/exposes_fn.py`), and `rhaiport compare --dummy` / `--exposes-only` compare the variants;
 * `endpoints: |device| #{..}` closures for `endpoint` functions that read the device's endpoints
   (4 here, 6 more in herdsman: FLS-M, A319463, LD6, Cigol Connect, ptvo.switch, ACW02-ZB);
 * `zcl::set_power_source_when_unknown(..)`, and `else if` chains, `device && ..`, `===` and `!==`
@@ -308,7 +309,7 @@ BOX, Woox, Zemismart, ...). The other 38 of `tuya.js` are in phase A and B batch
 * `tuya.fz.operation_mode` / `tuya.tz.operation_mode` (with the `tuyaOperationMode` attribute
   from A1), `tuya.fz.multi_action`, and the TS0216 siren converters.
 
-Each with its `emit.py` mapping, then `batch.py`.
+Each with its rhaiport mapping, then `rhaiport batch`.
 
 **C2. Legacy Tuya converters** (56 in total). Herdsman's `legacy.ts` holds about 170 different
 converters these definitions use, many of them for a single device. Split by kind:
@@ -387,8 +388,8 @@ Niko (4), Centralite (4), and four more.
 * Bituo Technik needs the A1 mappings. Nodon and Sber need B5.
 
 **Local converters ported by hand, 2026-12-11.** Translations of local converters that
-emit.py can't derive live in `scripts/tuya/hand_locals.py` (a needle in the converter's source →
-Rhai, or a function of the vendor's base module); emit.py loads them, so the batch tools port
+rhaiport can't derive live in `scripts/rhaiport/translations/local_converters.py` (a needle in the converter's source →
+Rhai, or a function of the vendor's base module); rhaiport loads them, so the batch tools port
 these definitions like any other. Done this way: acova, BITUO TECHNIK, Centralite 3156105, CTM,
 Keen Home, climax, Javis, Leviton, Miele, MultIR, Slacky-DIY, Vesternet, SmartThings arrival
 sensors, ShinaSystem, LiXee, Lytko, Moes ADCBZI01, Profalux, Schneider Electric (9), Niko, Yale
@@ -410,7 +411,7 @@ manufacturer code in script converters together with changing `meta.state` in pl
 AC221), and GB2312 text (EasyIoT ZB-TTS01, iconv-lite).
 
 **Small building blocks, 2026-12-11.** Native extends and converters that each unblocked one to
-three definitions, with their emit.py mappings: IKEA `ikeaConfigureRemote`, `smartPlugLedEnable`,
+three definitions, with their rhaiport mappings: IKEA `ikeaConfigureRemote`, `smartPlugLedEnable`,
 `ikeaDotsClick` and the base module's `addIkeaGenScenesCluster` / `ikeaBilresaDouble` (E1743,
 E1841, E1766, E2489, E2490, E22x4, E22xx, E2213); `unbind` only of a binding to the coordinator
 (herdsman's `binds.some(..)` check), NO_ENTRY on an unbind counting as done, a bind to a group
@@ -434,16 +435,16 @@ building block from phase B wait for it.
 
 ## 8. Working a batch
 
-1. Refresh the counts (section 1) and list the batch: `classify.py /tmp/blockers.json --models <batch>`.
+1. Refresh the counts (section 1) and list the batch: `rhaiport classify /tmp/blockers.json --models <batch>`.
 2. For a batch marked "design first", propose the design and agree on it before writing code.
 3. Build the batch's building block:
    * Natively, following `references/native-code.md`, with its Rhai binding and a test pinned to
      herdsman's source or tests.
-   * Its `emit.py` mapping, so the translator uses it.
-   * Run `regen.py` when `emit.py` changed, so scripts generated earlier pick up the change.
+   * Its rhaiport mapping, so the translator uses it.
+   * Run `rhaiport regen` when rhaiport changed, so scripts generated earlier pick up the change.
 4. Port the batch's models:
-   * `batch.py` on the list ports what translates. Hand-port the rest following the skill.
-   * Every port ends with `compare.py` printing `identical`. If something is left out, mark the
+   * `rhaiport batch` on the list ports what translates. Hand-port the rest following the skill.
+   * Every port ends with `rhaiport compare` printing `identical`. If something is left out, mark the
      device 🟡 with a note in `docs/devices.md`; never drop a feature silently.
 5. Finish:
    * Run `validate-converters` on `devices`, then `cargo test --workspace`, `cargo fmt --check`
@@ -451,4 +452,4 @@ building block from phase B wait for it.
    * Add the new models to `docs/verified.yaml`, regenerate the device table, and update
      README.md's device count.
 6. Update the batch's status in [section 3](#3-overview), and any batch whose count changed. When
-   a batch splits or a vendor moves, change `classify.py` with it.
+   a batch splits or a vendor moves, change `rhaiport/commands/classify.py` with it.

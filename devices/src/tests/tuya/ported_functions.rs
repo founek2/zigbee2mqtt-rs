@@ -1,4 +1,4 @@
-//! Datapoint converters whose herdsman functions are translated by hand (`inline.py` of the
+//! Datapoint converters whose herdsman functions are translated by hand (`rhaiport/translations/` of the
 //! Tuya scripts): inline `from` / `to` closures, a keyless `from` publishing another converter's
 //! value under a key, and `basic.lookup` with a function of the options or the device.
 //! Expected values come from herdsman's JavaScript run in Node.

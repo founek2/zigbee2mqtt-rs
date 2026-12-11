@@ -159,3 +159,22 @@ uv run --no-project --with pytest pytest     # the snapshot tests need NODE_PATH
 converters, meta keys and configure statements the translators know; `tests/snapshots/` their
 scripts (or skip reasons). After an intended change of the output, check the changed scripts with
 `rp cmp` and rewrite the snapshots with `UPDATE_SNAPSHOTS=1 uv run --no-project --with pytest pytest`.
+
+### The JS helpers
+
+`js/*.js` are thin command lines (CommonJS, Node built-ins only) over `js/lib/`: `herdsman.js`
+(the installed herdsman-converters: its version, device files, definitions, `findByModel`, the stub
+device for exposes functions, source URLs), `args.js` (`node:util` parseArgs, usage and exit 2 on
+a mistake), `repo.js` (this repository's paths) and `dump/` (`dump.js`'s recording: `record.js`
+wraps the extends, `names.js` names converters by identity, `serialize.js` dumps values,
+`mutated.js` diffs a changed extend, `local.js` rewrites a device file's own extends,
+`definition.js` builds one record). Formatted and linted with the same tools as coruscant, from
+`js/`:
+
+```bash
+npx -y oxfmt@0.82.0 --check . && npx -y oxlint@1.97.0 .
+node --test 'test/*.test.js'                 # needs NODE_PATH
+```
+
+After a change to `js/lib/dump/`, check that `DUMP_FILES=all node js/dump.js` gives the same
+dump as before, unless the change is meant to alter it.
