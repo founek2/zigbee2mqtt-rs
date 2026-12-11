@@ -90,12 +90,12 @@ it agreed before writing them.
 | **D2b** | Philips | 14 | M | A2 | todo |
 | **D2c** | Lumi / Aqara | 16 | L | | todo |
 | **D2d** | Bosch | 17 | L | B8 | todo |
-| **D2e** | Schneider Electric | 23 | L | B5, B8, B9 | todo |
+| **D2e** | Schneider Electric | 23 | L | B5, B8, B9 | partly: 9 done |
 | **D2f** | Sunricher | 19 | M | D1 (Namron converters) | todo |
 | **D2g** | Legrand, Develco, Ubisys, OSRAM, AduroSmart, eWeLink | 36 | L | B6, B8, B9 | todo |
-| **D3** | Remotes and switches with own protocols (Terncy, Candeo, Heiman, Livolo, ...) | 61 | L | B8 | partly: Terncy (13) done |
-| **D4** | DIY and small makers | 83 | L | B5, B7 | todo |
-| **D5** | Long tail: 75 vendor files with 1 to 3 definitions each | 98 | XL | | todo |
+| **D3** | Remotes and switches with own protocols (Terncy, Candeo, Heiman, Livolo, ...) | 61 | L | B8 | partly: Terncy (13), Heiman (8) done |
+| **D4** | DIY and small makers | 83 | L | B5, B7 | partly: Bituo Technik, Shinasystem, SmartThings, Niko, Centralite 3156105, ZigUSB_C6 done |
+| **D5** | Long tail: 75 vendor files with 1 to 3 definitions each | 98 | XL | | partly: 26 done |
 
 Totals and coverage after each phase:
 
@@ -385,6 +385,18 @@ Niko (4), Centralite (4), and four more.
 * Mostly self-contained local converters, ported by hand to Rhai. Low risk per device, but each
   is its own work.
 * Bituo Technik needs the A1 mappings. Nodon and Sber need B5.
+
+**Local converters ported by hand, 2026-12-11.** Translations of local converters that
+emit.py can't derive live in `scripts/tuya/hand_locals.py` (a needle in the converter's source →
+Rhai, or a function of the vendor's base module); emit.py loads them, so the batch tools port
+these definitions like any other. Done this way: acova, BITUO TECHNIK, Centralite 3156105, CTM,
+Keen Home, climax, Javis, Leviton, Miele, MultIR, Slacky-DIY, Vesternet, SmartThings arrival
+sensors, ShinaSystem, LiXee, Lytko, Moes ADCBZI01, Profalux, Schneider Electric (9), Niko, Yale
+ZYA-C4-MOD-S, OWON PC321, Plugwise, Stelpro, Perenio, DEVI, Linptech, xyzroe ZigUSB_C6. Left
+over because they need a design: Green Power devices (no GP notifications reach scripts), local
+converters keeping state between messages (herdsman's `globalStore`, `Date.now()`), answering a
+device's read request (`readResponse`), sending an attribute report (`entity.report`), and
+handing a changed `meta.message` to a native converter.
 
 **D5. Long tail** (98, XL). 75 vendor files with one to three definitions each, almost all local
 converters (sensors 53, switches 21, thermostats 11). Port in chunks of about 20 (one PR each),
