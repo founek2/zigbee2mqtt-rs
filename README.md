@@ -45,6 +45,9 @@ Just replace docker image `koenkk/zigbee2mqtt` with `docker-registry.iotdomu.cz/
   next start. Unlike zigbee2mqtt, a flagged setting asks for a restart only when its value changed: the web UI sends a
   whole settings tab, and zigbee2mqtt asks for a restart on every save of the Advanced tab. Settings of zigbee2mqtt-rs
   only (`mqtt.enabled`, `advanced.cache_state_save_interval`, ...) declare their own flag
+- `passlist` / `blocklist` also apply to Green Power devices. zigbee-herdsman creates a Green Power device on its
+  commissioning frame without asking zigbee2mqtt's join filter, so zigbee2mqtt lets a blocked or unlisted Green Power
+  device join; zigbee2mqtt-rs ignores its commissioning (no pairing is sent, no device is created)
 
 ## Features
 - ✅ Device join (tested on a Dongle-E with EmberZNet 7.4.1: Nous DZ, Tuya - TS0205_smoke_2)
@@ -55,7 +58,8 @@ Just replace docker image `koenkk/zigbee2mqtt` with `docker-registry.iotdomu.cz/
 - ✅ Home Assistant MQTT discovery (zigbee2mqtt `homeassistant`, identical discovery messages)
 - ✅ Groups and scenes (`scene_store` / `scene_recall` / `scene_add` / `scene_remove`, device endpoints and groups)
 - ✅ Autogenerate definition for unknown device
-- ⬜ Green Power devices (battery-less switches such as Philips Hue Tap or EnOcean PTM 215Z)
+- ✅ Green Power devices (commissioning, generic `GreenPower_<id>` definitions with `action` / `payload`; implemented,
+  not yet tested on hardware; vendor definitions such as Philips Hue Tap or EnOcean PTM 215Z come next)
 
 ## Not planned features
 - Touchlink
@@ -338,7 +342,11 @@ device(#{
   association table rewrite (zigbee-znp lacks the commands; the retries and pauses are there), and ZDO requests use the generic `ZDO_SEND_DATA` command, so the firmware
   must implement it (current Z-Stack 3.x.0 builds do; older firmware has not been checked).
 * Per-device link keys are not part of the backup (zigbee-herdsman does not include them either by default).
-* Green Power: endpoint 242 is registered on Z-Stack only; Green Power devices are not supported.
+* Green Power follows zigbee-herdsman's controller: the coordinator registers endpoint 242 (on EmberZNet with the
+  Green Power group in the multicast table; an NCP that refuses `setMulticastTableEntry` is warned about and keeps
+  running), commissioning (with a commissioning reply for devices that receive), decommissioning, channel requests,
+  decryption of fully encrypted frames with the device's key (the MIC is not checked, as in herdsman), commissioning
+  mode with `permit_join`, and removal by a pairing. Not tested on hardware.
 * Availability follows zigbee2mqtt's extension: settings (`availability: true` or the object, per device
   `availability: false | {timeout, ...}`), ping (genBasic `zclVersion` read) queue with retry, jitter and backoff /
   pause, offline timer for battery devices, state read after a reconnect / announce, rename moves the retained topic.

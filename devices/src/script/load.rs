@@ -15,8 +15,8 @@ use super::{Collector, DeviceExpose, ScriptExtend};
 use crate::exposes::Expose;
 use crate::{
     Action, Definition, DefinitionBody, Extend, Fingerprint, FingerprintEndpoint, FromZigbee,
-    FzImpl, GetImpl, Poll, RespondImpl, Responder, ScriptClosure, ScriptEnv, ScriptFn, SetImpl,
-    ToZigbee, WhiteLabel,
+    FzImpl, GetImpl, IeeePattern, Poll, RespondImpl, Responder, ScriptClosure, ScriptEnv, ScriptFn,
+    SetImpl, ToZigbee, WhiteLabel,
 };
 
 /// The definitions of a script, and the base module files it imported from a directory.
@@ -113,7 +113,7 @@ fn script_fn(d: Option<&Dynamic>, script: &Compiled) -> Option<ScriptFn> {
         })
 }
 
-const FINGERPRINT_KEYS: [&str; 13] = [
+const FINGERPRINT_KEYS: [&str; 14] = [
     "model_id",
     "manufacturer_name",
     "type",
@@ -125,6 +125,7 @@ const FINGERPRINT_KEYS: [&str; 13] = [
     "stack_version",
     "zcl_version",
     "power_source",
+    "ieee_addr",
     "endpoints",
     "priority",
 ];
@@ -177,6 +178,10 @@ fn fingerprints(items: Array) -> Result<Vec<Fingerprint>> {
                 stack_version: int("stack_version"),
                 zcl_version: int("zcl_version"),
                 power_source: f.get("power_source").map(ToString::to_string),
+                ieee_addr: (f.get("ieee_addr").map(ToString::to_string))
+                    .map(IeeePattern::try_from)
+                    .transpose()
+                    .map_err(|e| anyhow!(e))?,
                 endpoints,
                 priority: f.get("priority").and_then(|p| p.as_int().ok()).unwrap_or(0),
             })

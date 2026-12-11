@@ -99,7 +99,7 @@ impl From<Ieee> for EntityId {
     }
 }
 
-/// The logical type of a device (zigbee-herdsman `DeviceType`, without Green Power devices).
+/// The logical type of a device (zigbee-herdsman `DeviceType`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub enum DeviceType {
     Coordinator,
@@ -108,6 +108,8 @@ pub enum DeviceType {
     /// Not interviewed yet.
     #[default]
     Unknown,
+    /// A Green Power device (commissioned, never interviewed).
+    GreenPower,
 }
 
 impl DeviceType {
@@ -127,6 +129,7 @@ impl DeviceType {
             Self::Router => "Router",
             Self::EndDevice => "EndDevice",
             Self::Unknown => "Unknown",
+            Self::GreenPower => "GreenPower",
         }
     }
 }
@@ -139,7 +142,7 @@ impl fmt::Display for DeviceType {
 
 /// Error for a string that is not a [`DeviceType`].
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error("invalid device type '{0}' (Coordinator, Router, EndDevice or Unknown)")]
+#[error("invalid device type '{0}' (Coordinator, Router, EndDevice, Unknown or GreenPower)")]
 pub struct InvalidDeviceType(String);
 
 impl FromStr for DeviceType {
@@ -151,6 +154,7 @@ impl FromStr for DeviceType {
             Self::Router,
             Self::EndDevice,
             Self::Unknown,
+            Self::GreenPower,
         ]
         .into_iter()
         .find(|t| t.as_str() == s)
@@ -302,7 +306,8 @@ mod tests {
         assert_eq!(DeviceType::from_logical_type(1), DeviceType::Router);
         assert_eq!(DeviceType::from_logical_type(7), DeviceType::Unknown);
         assert_eq!("EndDevice".parse::<DeviceType>(), Ok(DeviceType::EndDevice));
-        assert!("GreenPower".parse::<DeviceType>().is_err());
+        assert_eq!("GreenPower".parse(), Ok(DeviceType::GreenPower));
+        assert!("Group".parse::<DeviceType>().is_err());
         assert_eq!(
             serde_json::to_string(&DeviceType::Coordinator).unwrap(),
             r#""Coordinator""#

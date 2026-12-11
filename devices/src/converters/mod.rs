@@ -54,7 +54,8 @@ use serde_json::Value as Json;
 use crate::MessageType;
 use crate::exposes::Expose;
 use crate::{
-    Action, FromZigbee, FzImpl, Meta, NativeFz, Payload, PayloadExt, ZclAction, ZclMessage,
+    Action, FromZigbee, FzImpl, Meta, NativeFz, Payload, PayloadExt, TransactionKey, ZclAction,
+    ZclMessage,
 };
 use protocol::zcl::specific::ClusterCommand;
 
@@ -116,10 +117,12 @@ pub(crate) fn with_action_group(msg: &ZclMessage, meta: &Meta, mut payload: Payl
 
 /// `hasAlreadyProcessedMessage(msg, model)` for a native converter.
 pub(crate) fn msg_processed(msg: &ZclMessage, meta: &Meta) -> bool {
-    meta.store.already_processed(
-        meta.flags.publish_duplicate_transaction,
-        meta.device.ieee_addr,
-        i64::from(msg.endpoint),
-        i64::from(msg.tsn),
-    )
+    let key = TransactionKey::Endpoint(i64::from(msg.endpoint));
+    msg_processed_as(meta, key, i64::from(msg.tsn))
+}
+
+/// `hasAlreadyProcessedMessage(msg, model, id, key)`: the transaction `id` under `key`.
+pub(crate) fn msg_processed_as(meta: &Meta, key: TransactionKey, id: i64) -> bool {
+    let publish_duplicates = meta.flags.publish_duplicate_transaction;
+    (meta.store).already_processed(publish_duplicates, meta.device.ieee_addr, key, id)
 }

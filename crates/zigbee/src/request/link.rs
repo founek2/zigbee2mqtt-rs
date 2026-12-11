@@ -12,7 +12,7 @@ use anyhow::Result;
 
 use super::ResponseTimeout;
 use super::queue::RequestQueue;
-use adapter::{Adapter, AdapterError, CoordinatorBackup, JoinScope, Unicast};
+use adapter::{Adapter, AdapterError, CoordinatorBackup, JoinScope, Multicast, Unicast};
 use protocol::types::Ieee;
 
 /// The coordinator adapter and its request queue.
@@ -77,16 +77,10 @@ impl Link {
         self.queue.execute(Some(frame.nwk), job).await
     }
 
-    /// Sends a frame to a group (destination endpoint 0xff).
-    pub(crate) async fn multicast(
-        &self,
-        group: u16,
-        profile: u16,
-        cluster: u16,
-        src_endpoint: u8,
-        payload: &[u8],
-    ) -> Result<()> {
-        let send = (self.adapter).send_multicast(group, profile, cluster, src_endpoint, payload);
+    /// Sends a frame to a group (destination endpoint 0xff) or a broadcast address
+    /// (herdsman `sendZclFrameToGroup` / `sendZclFrameToAll`).
+    pub(crate) async fn multicast(&self, frame: Multicast<'_>) -> Result<()> {
+        let send = self.adapter.send_multicast(frame);
         self.queue
             .execute(None, send)
             .await

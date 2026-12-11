@@ -24,6 +24,9 @@ pub trait ClusterCommand {
     const CLUSTER: &'static str;
     const CLUSTER_ID: u16;
     const ID: u8;
+    /// A server to client command (herdsman `commandsResponse`, in the cluster's `response`
+    /// module).
+    const SERVER_TO_CLIENT: bool = false;
     /// herdsman's command name (`moveToLevel`).
     #[cfg(test)]
     const NAME: &'static str;
@@ -89,10 +92,45 @@ pub struct TuyaDatapointValue {
     pub data: Vec<u8>,
 }
 
+/// herdsman `ZoneInfo` of ssIasAce `getZoneStatusRsp`.
+#[derive(Clone, Debug, Default, PartialEq)]
+#[cfg_attr(test, derive(serde::Serialize))]
+pub struct ZoneInfo {
+    #[cfg_attr(test, serde(rename = "zoneID"))]
+    pub zone_id: u8,
+    #[cfg_attr(test, serde(rename = "zoneStatus"))]
+    pub zone_status: u16,
+}
+
+/// herdsman's GPD command frame (`GPD_FRAME`) of greenPower `response`: the frame the proxy
+/// hands to the Green Power device (`BuffaloZcl.writeGpdFrame`).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub enum GpdFrame {
+    /// Nothing is written (herdsman has no writer for 0xf1, 0xf2, 0xf6).
+    #[default]
+    None,
+    /// 0xf0 Commissioning Reply: the options decide which of the values are written.
+    CommissioningReply {
+        options: u8,
+        pan_id: u16,
+        security_key: [u8; 16],
+        key_mic: u32,
+        frame_counter: u32,
+    },
+    /// 0xf3 Channel Configuration
+    ChannelConfiguration {
+        operational_channel: u8,
+        basic: bool,
+    },
+    /// 0xf4, 0xf5, 0xf7..=0xff: the payload as it is.
+    Other { command_id: u8, buffer: Vec<u8> },
+}
+
 /// `BuffaloZcl` writers of the generated `encode`s.
 mod put {
     use super::{
-        ExtensionFieldSet, ThermoTransition, TuyaDatapointValue, dt, extension_field_types,
+        ExtensionFieldSet, GpdFrame, ThermoTransition, TuyaDatapointValue, ZoneInfo, dt,
+        extension_field_types,
     };
 
     pub(super) fn bool(out: &mut Vec<u8>, v: &bool) {
@@ -154,6 +192,74 @@ mod put {
         v.iter().for_each(|v| u16(out, v));
     }
 
+    pub(super) fn list_u24(out: &mut Vec<u8>, v: &[u32]) {
+        v.iter().for_each(|v| u24(out, v));
+    }
+
+    pub(super) fn list_u32(out: &mut Vec<u8>, v: &[u32]) {
+        v.iter().for_each(|v| u32(out, v));
+    }
+
+    pub(super) fn zone_infos(out: &mut Vec<u8>, v: &[ZoneInfo]) {
+        for zone in v {
+            u8(out, &zone.zone_id);
+            u16(out, &zone.zone_status);
+        }
+    }
+
+    /// `writeGpdFrame`: the length, then the frame.
+    pub(super) fn gpd_frame(out: &mut Vec<u8>, v: &GpdFrame) {
+        match v {
+            GpdFrame::None => {}
+            GpdFrame::CommissioningReply {
+                options,
+                pan_id,
+                security_key,
+                key_mic,
+                frame_counter,
+            } => {
+                let has_pan_id = options & 0x1 != 0;
+                let has_key = options & 0x2 != 0;
+                let key_encryption = (options >> 2) & 0x1 != 0;
+                let security_level = (options >> 3) & 0x3;
+                let has_mic = key_encryption && has_key;
+                let has_counter =
+                    has_key && key_encryption && matches!(security_level, 0b10 | 0b11);
+                let len = 1
+                    + if has_pan_id { 2 } else { 0 }
+                    + if has_key { 16 } else { 0 }
+                    + if has_mic { 4 } else { 0 }
+                    + if has_counter { 4 } else { 0 };
+                out.push(len);
+                out.push(*options);
+                if has_pan_id {
+                    u16(out, pan_id);
+                }
+                if has_key {
+                    out.extend_from_slice(security_key);
+                }
+                if has_mic {
+                    u32(out, key_mic);
+                }
+                if has_counter {
+                    u32(out, frame_counter);
+                }
+            }
+            GpdFrame::ChannelConfiguration {
+                operational_channel,
+                basic,
+            } => {
+                out.push(1);
+                out.push((operational_channel & 0xf) | (u8::from(*basic) << 4));
+            }
+            GpdFrame::Other { buffer, .. } => {
+                let buffer = &buffer[..buffer.len().min(255)];
+                out.push(u8::try_from(buffer.len()).unwrap_or(u8::MAX));
+                out.extend_from_slice(buffer);
+            }
+        }
+    }
+
     pub(super) fn extension_field_sets(out: &mut Vec<u8>, sets: &[ExtensionFieldSet]) {
         for set in sets {
             let types = extension_field_types(set.cluster_id);
@@ -208,6 +314,34 @@ impl serde::Serialize for ExtensionFieldSet {
     }
 }
 
+/// herdsman's object of the frame (`{commandID, ..}`; `{}` for none).
+#[cfg(test)]
+impl serde::Serialize for GpdFrame {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        use serde_json::json;
+        match self {
+            Self::None => json!({}),
+            Self::CommissioningReply {
+                options,
+                pan_id,
+                security_key,
+                key_mic,
+                frame_counter,
+            } => json!({"commandID": 0xf0, "options": options, "panID": pan_id,
+                "securityKey": security_key, "keyMic": key_mic, "frameCounter": frame_counter}),
+            Self::ChannelConfiguration {
+                operational_channel,
+                basic,
+            } => json!({"commandID": 0xf3, "operationalChannel": operational_channel,
+                "basic": basic}),
+            Self::Other { command_id, buffer } => {
+                json!({"commandID": command_id, "buffer": buffer})
+            }
+        }
+        .serialize(s)
+    }
+}
+
 #[cfg(test)]
 fn ser_ieee<S: serde::Serializer>(v: &u64, s: S) -> Result<S::Ok, S::Error> {
     s.serialize_str(&format!("{v:#018x}"))
@@ -222,20 +356,27 @@ fn ser_opt_ieee<S: serde::Serializer>(v: &Option<u64>, s: S) -> Result<S::Ok, S:
     }
 }
 
-/// `(cluster, command, typed encoding, parameters as JSON, response)`
+/// A generated command with its typed encoding and its parameters as JSON.
 #[cfg(test)]
-type Sample = (
-    &'static str,
-    &'static str,
-    Vec<u8>,
-    serde_json::Value,
-    Option<u8>,
-);
+pub(super) struct Sample {
+    cluster: &'static str,
+    name: &'static str,
+    server_to_client: bool,
+    typed: Vec<u8>,
+    params: serde_json::Value,
+    response: Option<u8>,
+}
 
 #[cfg(test)]
 fn sample<C: ClusterCommand + serde::Serialize>(c: C) -> Sample {
-    let json = serde_json::to_value(&c).expect("serialisable");
-    (C::CLUSTER, C::NAME, c.payload(), json, C::response())
+    Sample {
+        cluster: C::CLUSTER,
+        name: C::NAME,
+        server_to_client: C::SERVER_TO_CLIENT,
+        typed: c.payload(),
+        params: serde_json::to_value(&c).expect("serialisable"),
+        response: C::response(),
+    }
 }
 
 include!(concat!(env!("OUT_DIR"), "/zcl_commands.rs"));
@@ -260,35 +401,59 @@ mod tests {
     use serde_json::{Value as Json, json};
 
     use super::*;
-    use crate::zcl::{encode_command, lookup_command};
+    use crate::zcl::Clusters;
+    use crate::zcl::commands::Command;
 
-    fn same_as_table<C: ClusterCommand + serde::Serialize>(c: C) -> Vec<u8> {
-        let (cluster, name, typed, params, _) = sample(c);
-        let (_, _, table) = encode_command(cluster, name, &params).expect("table encoding");
-        assert_eq!(typed, table, "{cluster}.{name} {params}");
-        typed
+    /// The command of the sample in herdsman's table.
+    fn table_command(s: &Sample) -> &'static Command {
+        let set = Clusters::default()
+            .commands_by_name(s.cluster)
+            .expect("cluster in the table");
+        let found = set.list(s.server_to_client).iter().copied();
+        found
+            .into_iter()
+            .find(|c| c.name == s.name)
+            .unwrap_or_else(|| panic!("{}.{} in the table", s.cluster, s.name))
     }
 
-    /// Every generated command with default values encodes like the table encoder (where the
-    /// table encoder accepts the defaults: some restrictions reject zeros), and has the table's
-    /// `response` (`WithResponse` exactly for the commands that list one).
+    /// The table encoding of the sample's parameters.
+    fn table_encoding(s: &Sample) -> anyhow::Result<Vec<u8>> {
+        let params = match &s.params {
+            Json::Null => json!({}),
+            p => p.clone(),
+        };
+        table_command(s).encode_payload(&params)
+    }
+
+    fn same_as_table<C: ClusterCommand + serde::Serialize>(c: C) -> Vec<u8> {
+        let s = sample(c);
+        let table = table_encoding(&s).expect("table encoding");
+        assert_eq!(s.typed, table, "{}.{} {}", s.cluster, s.name, s.params);
+        s.typed
+    }
+
+    /// Every generated command (both directions) with default values encodes like the table
+    /// encoder (where the table encoder accepts the defaults: some restrictions reject zeros),
+    /// and has the table's `response` (`WithResponse` exactly for the commands that list one).
     #[test]
     fn every_command_encodes_like_the_table() {
-        let (mut compared, mut total) = (0, 0);
-        for (cluster, name, typed, params, response) in samples() {
+        let (mut compared, mut total, mut responses) = (0, 0, 0);
+        for s in samples() {
             total += 1;
-            let (_, command) = lookup_command(cluster, json!(name)).expect("in the table");
-            assert_eq!(response, command.response, "{cluster}.{name} response");
-            let params = match params {
-                Json::Null => json!({}),
-                p => p,
-            };
-            if let Ok((_, _, table)) = encode_command(cluster, name, &params) {
-                assert_eq!(typed, table, "{cluster}.{name} {params}");
+            responses += usize::from(s.server_to_client);
+            let command = table_command(&s);
+            assert_eq!(
+                s.response, command.response,
+                "{}.{} response",
+                s.cluster, s.name
+            );
+            if let Ok(table) = table_encoding(&s) {
+                assert_eq!(s.typed, table, "{}.{} {}", s.cluster, s.name, s.params);
                 compared += 1;
             }
         }
-        assert!(total > 250, "{total} commands");
+        assert!(total > 400, "{total} commands");
+        assert!(responses > 150, "{responses} server to client commands");
         assert!(
             compared * 10 > total * 9,
             "only {compared} of {total} compared"

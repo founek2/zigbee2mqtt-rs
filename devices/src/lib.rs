@@ -31,8 +31,8 @@ pub use action::{
     ReadFailure, ReadThen, Restore, SceneChange, SceneState, ZclAction, ZclCommand, ZclOptions,
 };
 pub use definition::{
-    Definition, DefinitionBody, DefinitionPayload, Fingerprint, FingerprintEndpoint, OtaExtraMetas,
-    Source, WhiteLabel,
+    Definition, DefinitionBody, DefinitionPayload, Fingerprint, FingerprintEndpoint, IeeePattern,
+    OtaExtraMetas, Source, WhiteLabel,
 };
 pub use payload::{Fields, PayloadExt};
 pub use protocol::zcl::{CustomAttribute, CustomCluster};
@@ -48,7 +48,7 @@ pub use number::{number_json, precision_round};
 pub use registry::{ConvertError, Location, Registry, Verb};
 #[cfg(test)]
 pub use registry::{bundled, rhai_files};
-pub use store::{DeviceStore, PanelStatus};
+pub use store::{DeviceStore, PanelStatus, TransactionKey};
 pub use vendors::tuya;
 
 #[cfg(test)]

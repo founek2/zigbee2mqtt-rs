@@ -9,6 +9,7 @@
 use serde_json::{Value as Json, json};
 
 use model::database::DeviceRecord;
+use protocol::types::{DeviceType, Ieee};
 use protocol::zcl::cluster_name;
 
 /// `Zcl.ManufacturerCode.SIGNIFY_NETHERLANDS_B_V`
@@ -88,6 +89,9 @@ impl Generated {
 /// definition, so a generated definition is kept while the inputs stay the same.
 #[derive(PartialEq)]
 pub struct Inputs {
+    /// A Green Power device's address: its definition is herdsman-converters'
+    /// `generateGreenPowerDefinition`, for this device only
+    green_power: Option<Ieee>,
     model_id: Option<String>,
     manuf_name: Option<String>,
     manuf_id: Option<u16>,
@@ -154,6 +158,7 @@ impl Inputs {
             }),
         };
         Self {
+            green_power: (dev.device_type == DeviceType::GreenPower).then_some(dev.ieee_addr),
             model_id: dev.model_id.clone(),
             manuf_name: dev.manuf_name.clone(),
             manuf_id: dev.manuf_id,
@@ -442,6 +447,9 @@ pub fn generate_source(dev: &DeviceRecord) -> String {
 impl Inputs {
     /// [`generate_source`] of a device with these inputs.
     pub fn source(&self) -> String {
+        if let Some(ieee) = self.green_power {
+            return self.green_power_source(ieee);
+        }
         let mut generated: Vec<Generated> = vec![];
         let mut used: Vec<Gen> = vec![];
         for (table, map) in [
@@ -505,6 +513,23 @@ impl Inputs {
          description: \"Automatically generated definition\",\n\n    extend: [\n{extends}    ],\n}});\n",
             model = json!(model),
             vendor = json!(vendor),
+        )
+    }
+
+    /// herdsman-converters `generateGreenPowerDefinition`: the device's model and address as
+    /// fingerprint, `genericGreenPower()`.
+    fn green_power_source(&self, ieee: Ieee) -> String {
+        let model = json!(self.model_id.clone().unwrap_or_default());
+        let vendor = json!(self.manuf_name.clone().unwrap_or_default());
+        let pattern = json!(format!("^{ieee}$"));
+        format!(
+            "// Automatically generated definition (herdsman-converters `generateDefinition`), a\n\
+         // zigbee2mqtt-rs device script: save it in the `--external-devices` directory and adjust it.\n\
+         \n\
+         device(#{{\n    fingerprint: [#{{ model_id: {model}, ieee_addr: {pattern} }}],\n    \
+         model: {model},\n    vendor: {vendor},\n    \
+         description: \"Automatically generated definition for Green Power\",\n\n    \
+         extend: [\n        generic_green_power(),\n    ],\n}});\n"
         )
     }
 }

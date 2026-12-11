@@ -17,6 +17,10 @@ use crate::types::aps::ApsFrame;
 use crate::types::network::{DeviceUpdate, Eui64, NodeId};
 use crate::types::status::SlStatus;
 
+mod green_power;
+
+pub use green_power::GpAddress;
+
 /// A decoded callback.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
@@ -98,6 +102,43 @@ pub enum Callback {
         status: SlStatus,
         /// The message as sent.
         payload: Vec<u8>,
+    },
+
+    /// A Green Power device's frame, received by the NCP's Green Power endpoint. Frame id
+    /// `0x00c5`.
+    ///
+    /// Reference: `zigbee-herdsman` `GPEP_INCOMING_MESSAGE_HANDLER`, `readEmberGpAddress`.
+    /// Hardware: not captured.
+    GpepIncomingMessage {
+        /// `EmberGPStatus`
+        status: u8,
+        /// The link quality of the frame (RSSI and LQI).
+        gpd_link: u8,
+        /// The frame's sequence number.
+        sequence_number: u8,
+        /// Who sent it.
+        address: GpAddress,
+        /// `EmberGpSecurityLevel`
+        security_level: u8,
+        /// `EmberGpKeyType`
+        key_type: u8,
+        /// Whether the device commissions itself.
+        auto_commissioning: bool,
+        /// The proxy's bidirectional capability.
+        bidirectional_info: u8,
+        /// The device's security frame counter.
+        frame_counter: u32,
+        /// The GPD command.
+        command_id: u8,
+        /// The frame's MIC.
+        mic: u32,
+        /// The proxy table entry of the device.
+        proxy_table_index: u8,
+        /// The GPD command's payload.
+        payload: Vec<u8>,
+        /// The link quality of the last hop: the packet information's from EZSP 16 on,
+        /// `gpd_link` before (as zigbee-herdsman takes it).
+        last_hop_lqi: u8,
     },
 
     /// A callback this build does not decode.
@@ -215,6 +256,7 @@ impl Callback {
                 // that byte into the application message.
                 payload: input.length_prefixed()?.to_vec(),
             }),
+            FrameId::GPEP_INCOMING_MESSAGE_HANDLER => Self::decode_gpep(&mut input, version),
             _ => Ok(Self::Unknown {
                 frame_id,
                 parameters: parameters.to_vec(),
@@ -229,6 +271,7 @@ impl Callback {
             Self::TrustCenterJoin { .. } => FrameId::TRUST_CENTER_JOIN_HANDLER,
             Self::IncomingMessage { .. } => FrameId::INCOMING_MESSAGE_HANDLER,
             Self::MessageSent { .. } => FrameId::MESSAGE_SENT_HANDLER,
+            Self::GpepIncomingMessage { .. } => FrameId::GPEP_INCOMING_MESSAGE_HANDLER,
             Self::Unknown { frame_id, .. } => *frame_id,
         }
     }

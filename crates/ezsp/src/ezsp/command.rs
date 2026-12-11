@@ -1326,6 +1326,44 @@ impl Command for SetRadioPower {
     const ID: FrameId = FrameId::SET_RADIO_POWER;
 }
 
+/// `setMulticastTableEntry` — the NCP delivers frames sent to the group to the endpoint.
+/// Frame id `0x0064`.
+///
+/// Reference: UG100; `zigbee-herdsman` `ezspSetMulticastTableEntry` /
+/// `writeEmberMulticastTableEntry`.
+/// Hardware: not captured.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SetMulticastTableEntry {
+    /// The entry's index in the table.
+    pub index: u8,
+    /// The group.
+    pub multicast_id: u16,
+    /// The endpoint the group's frames are for.
+    pub endpoint: u8,
+    /// The network the entry applies to.
+    pub network_index: u8,
+}
+
+status_response!(
+    /// Whether the entry was set.
+    SetMulticastTableEntryResponse
+);
+
+impl EzspEncode for SetMulticastTableEntry {
+    fn encode(&self, out: &mut Writer) -> Result<(), EzspError> {
+        out.u8(self.index);
+        out.u16(self.multicast_id);
+        out.u8(self.endpoint);
+        out.u8(self.network_index);
+        Ok(())
+    }
+}
+
+impl Command for SetMulticastTableEntry {
+    type Response = SetMulticastTableEntryResponse;
+    const ID: FrameId = FrameId::SET_MULTICAST_TABLE_ENTRY;
+}
+
 /// `setConcentrator` — configure many-to-one route requests. Frame id `0x0010`.
 ///
 /// Reference: UG100; `zigbee-herdsman` `ezspSetConcentrator`.

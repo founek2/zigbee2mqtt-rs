@@ -6,10 +6,12 @@ use std::time::Duration;
 
 use anyhow::{Context, Result};
 
+use super::green_power::Proxies;
 use super::{Changed, CoreResult, Zigbee};
 use adapter::JoinScope;
+use model::database::DeviceRecord;
 use model::util::now_ms;
-use protocol::types::Ieee;
+use protocol::types::{DeviceType, Ieee};
 use protocol::{install_code, zdo};
 
 impl Zigbee {
@@ -33,13 +35,16 @@ impl Zigbee {
     /// the whole network, as with herdsman's EmberZNet adapter). `0` closes joining.
     pub async fn permit_join(self: &Arc<Self>, seconds: u64, via: Option<Ieee>) -> CoreResult<()> {
         let secs = u8::try_from(seconds.min(254)).expect("clamped");
-        let router = match via {
-            Some(ieee) if secs > 0 => {
-                let dev = self.device_snapshot(ieee)?;
-                (!dev.is_coordinator()).then(|| (dev.nwk_addr, self.display_name(&dev)))
-            }
+        let via = match via {
+            Some(ieee) if secs > 0 => Some(self.device_snapshot(ieee)?),
             _ => None,
         };
+        let router = (via.as_ref())
+            .filter(|dev| !dev.is_coordinator())
+            .map(|dev| (dev.nwk_addr, self.display_name(dev)));
+        // herdsman opens Green Power commissioning through the device given, the coordinator
+        // included
+        let proxies = via.map_or(Proxies::All, |dev| Proxies::One(dev.nwk_addr));
         let via_name = router
             .as_ref()
             .map(|(_, n)| format!(" via {n}"))
@@ -50,6 +55,10 @@ impl Zigbee {
             tracing::info!("Zigbee: disabling joining new devices.");
         }
         let link = self.link()?;
+        // herdsman closes Green Power commissioning first, and opens it after the network
+        if secs == 0 {
+            self.green_power_permit_join(0, Proxies::All).await?;
+        }
         match router {
             Some((nwk, _)) => {
                 link.permit_join(secs, JoinScope::Router).await?;
@@ -61,6 +70,9 @@ impl Zigbee {
                 zdo::parse_status_rsp(&rsp).context("permit join")?;
             }
             None => link.permit_join(secs, JoinScope::Network).await?,
+        }
+        if secs > 0 {
+            self.green_power_permit_join(secs, proxies).await?;
         }
         let end = (secs > 0).then(|| now_ms() + i64::from(secs) * 1000);
         self.lock().session.permit_join_until(end);
@@ -138,6 +150,16 @@ impl Zigbee {
                 return Ok(all);
             }
         }
+    }
+
+    /// herdsman `Device.removeFromNetwork` without the database part: a Green Power device's
+    /// pairing is removed from the proxies, any other device is asked to leave
+    /// ([`Self::request_leave`]).
+    pub async fn leave_network(&self, dev: &DeviceRecord) -> Result<()> {
+        if dev.device_type == DeviceType::GreenPower {
+            return self.remove_green_power(dev).await;
+        }
+        self.request_leave(dev.nwk_addr, dev.ieee_addr).await
     }
 
     /// Asks a device to leave the network without rejoining (Mgmt_Leave_req) and checks the

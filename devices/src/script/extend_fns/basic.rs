@@ -105,6 +105,7 @@ pub(super) fn register_basic(engine: &mut Engine) {
         responders: ext.responders,
         ..Default::default()
     });
+    engine.register_fn("generic_green_power", extends::generic_green_power);
     engine.register_fn("identify", || extends::identify(false, None));
     engine.register_fn("identify", |m: Map| {
         extends::identify(flag(&m, "is_sleepy", false), endpoint_names(&m))

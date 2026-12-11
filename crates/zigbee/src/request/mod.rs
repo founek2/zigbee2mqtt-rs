@@ -19,7 +19,7 @@ use anyhow::{Result, bail};
 use tokio::sync::oneshot;
 
 use super::{CoreResult, Zigbee};
-use adapter::{COORDINATOR_ENDPOINT, HA_PROFILE, Unicast};
+use adapter::{COORDINATOR_ENDPOINT, Destination, HA_PROFILE, Multicast, Unicast};
 use devices::ZclOptions;
 use protocol::zcl::specific::ClusterCommand;
 use protocol::zcl::{self, Frame, SendPolicy, cmd};
@@ -285,6 +285,7 @@ impl ZclRequest {
     pub fn command<C: ClusterCommand>(nwk: u16, endpoint: u8, command: &C) -> Self {
         Self {
             response: C::response(),
+            server_to_client: C::SERVER_TO_CLIENT,
             ..Self::specific(nwk, endpoint, C::CLUSTER_ID, C::ID, command.payload())
         }
     }
@@ -431,7 +432,7 @@ impl Zigbee {
 
     /// Sends a ZCL frame now and, when `req.wait`, returns the response as it came: one attempt
     /// of [`Self::zcl_exchange`].
-    async fn zcl_transmit(&self, req: ZclRequest) -> Result<Option<ZclReply>> {
+    pub(super) async fn zcl_transmit(&self, req: ZclRequest) -> Result<Option<ZclReply>> {
         let frame = self.zcl_frame(&req);
         let ZclRequest {
             nwk,
@@ -474,18 +475,22 @@ impl Zigbee {
         Ok(Some(reply))
     }
 
-    /// Sends a request to the group `group` (destination endpoint 0xff, no response).
-    pub(super) async fn zcl_multicast(&self, group: u16, req: &ZclRequest) -> Result<()> {
-        let frame = self.zcl_frame(req);
-        self.link()?
-            .multicast(
-                group,
-                req.profile,
-                req.cluster,
-                req.src_endpoint,
-                &frame.encode(),
-            )
-            .await
+    /// Sends a request to a group (destination endpoint 0xff) or a broadcast address, without
+    /// a response.
+    pub(super) async fn zcl_multicast(
+        &self,
+        destination: Destination,
+        req: &ZclRequest,
+    ) -> Result<()> {
+        let payload = self.zcl_frame(req).encode();
+        let frame = Multicast {
+            destination,
+            profile: req.profile,
+            cluster: req.cluster,
+            src_endpoint: req.src_endpoint,
+            payload: &payload,
+        };
+        self.link()?.multicast(frame).await
     }
 
     /// herdsman `endpoint.commandResponse`: a cluster specific server -> client command (with the

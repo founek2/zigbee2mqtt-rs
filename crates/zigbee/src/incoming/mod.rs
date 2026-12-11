@@ -16,20 +16,20 @@ use model::database::{Change, DeviceRecord, InterviewState};
 use model::util::now_ms;
 use protocol::types::{DeviceType, EntityId, Ieee};
 use protocol::zcl::{self, Clusters, Frame, cmd, status};
-use protocol::{ota, zdo};
+use protocol::{green_power, ota, zdo};
 
 pub(super) const IAS_ZONE: u16 = 0x0500;
 
 /// Where a ZCL frame came from.
 #[derive(Clone, Copy)]
-struct Source {
-    nwk: u16,
-    endpoint: u8,
-    lqi: u8,
+pub(super) struct Source {
+    pub nwk: u16,
+    pub endpoint: u8,
+    pub lqi: u8,
     /// APS group, 0 for none
-    group: u16,
+    pub group: u16,
     /// herdsman `wasBroadcast`
-    broadcast: bool,
+    pub broadcast: bool,
 }
 
 impl Zigbee {
@@ -43,7 +43,7 @@ impl Zigbee {
         });
     }
 
-    fn handle_event(self: &Arc<Self>, event: AdapterEvent) {
+    pub(super) fn handle_event(self: &Arc<Self>, event: AdapterEvent) {
         match event {
             AdapterEvent::Message {
                 sender,
@@ -98,7 +98,7 @@ impl Zigbee {
             endpoint,
             lqi,
             group,
-            broadcast,
+            ..
         } = from;
         let frame = match Frame::parse(data) {
             Ok(f) => f,
@@ -113,15 +113,41 @@ impl Zigbee {
             group,
         });
 
+        // herdsman reads the device of a Green Power frame from it (its source ID)
+        if cluster == green_power::CLUSTER && frame.header.cluster_specific {
+            return self.handle_green_power(from, frame, data);
+        }
         let Some(dev) = self.device_by_nwk(sender) else {
             return tracing::debug!("ZCL message from unknown device {sender:#06x}");
         };
+        self.deliver_zcl(&dev, from, cluster, &frame, data);
+    }
+
+    /// herdsman `onZclPayload` after the device is known: the message for the converters and
+    /// the answers herdsman's `Device.onZclData` sends. `data`: the frame as it came (a
+    /// decrypted Green Power frame differs from it).
+    pub(super) fn deliver_zcl(
+        self: &Arc<Self>,
+        dev: &DeviceRecord,
+        from: Source,
+        cluster: u16,
+        frame: &Frame,
+        data: &[u8],
+    ) {
+        let Source {
+            nwk: sender,
+            endpoint,
+            lqi,
+            group,
+            broadcast,
+        } = from;
         let ieee = dev.ieee_addr;
+        self.add_endpoint(ieee, endpoint);
         // not for genPollCtrl, whose check-in has its own answer (herdsman `onZclOrRawData`)
         if cluster != POLL_CTRL {
             self.implicit_checkin(ieee);
         }
-        let def = self.definition_for(&dev);
+        let def = self.definition_for(dev);
         let clusters = def.as_deref().map(Definition::clusters).unwrap_or_default();
         let h = frame.header.clone();
         let manuf = h.manufacturer_code;
@@ -129,7 +155,7 @@ impl Zigbee {
         // a read request of the device: answered like zigbee-herdsman does
         if !h.cluster_specific && h.command == cmd::READ && !h.server_to_client {
             let custom = def.as_deref().and_then(|d| d.time_response);
-            self.answer_read_request(sender, endpoint, cluster, &frame, custom);
+            self.answer_read_request(sender, endpoint, cluster, frame, custom);
             return;
         }
         let (msg_type, msg_data): (MessageType, Payload) = if h.cluster_specific {
@@ -179,7 +205,9 @@ impl Zigbee {
 
         let ias_enroll_request = is_ias_enroll_request(&h, cluster);
         let check_in = is_check_in(&h, cluster).then(|| h.clone());
-        let skip_default_response = def.as_deref().is_some_and(|d| d.skip_default_response);
+        // herdsman's `Device.onZclData` answers nothing for a Green Power device
+        let skip_default_response = def.as_deref().is_some_and(|d| d.skip_default_response)
+            || dev.device_type == DeviceType::GreenPower;
         if !skip_default_response
             && wants_default_response(
                 &clusters,
@@ -229,8 +257,25 @@ impl Zigbee {
         self.emit(CoreEvent::DeviceSeen { ieee });
     }
 
-    fn device_by_nwk(&self, nwk: u16) -> Option<Arc<DeviceRecord>> {
+    pub(super) fn device_by_nwk(&self, nwk: u16) -> Option<Arc<DeviceRecord>> {
         self.lock().db.by_nwk(nwk).cloned()
+    }
+
+    /// herdsman `createEndpoint` of an endpoint a message came from that the device doesn't
+    /// list (a Green Power device's 242 on its first frame), saved.
+    fn add_endpoint(&self, ieee: Ieee, endpoint: u8) {
+        let mut inner = self.lock();
+        if inner
+            .db
+            .by_ieee(ieee)
+            .is_none_or(|d| d.ep_list.contains(&endpoint))
+        {
+            return;
+        }
+        tracing::debug!("Data is from unknown endpoint '{endpoint}' of '{ieee}', creating it...");
+        inner
+            .db
+            .update(ieee, Change::Structural, |d| d.add_endpoint(endpoint));
     }
 
     /// Caches attributes, runs `fromZigbee` converters and publishes the new state.
@@ -416,7 +461,7 @@ impl Zigbee {
         }
     }
 
-    fn on_device_left(&self, ieee: Ieee) {
+    pub(super) fn on_device_left(&self, ieee: Ieee) {
         if self.device(ieee).is_none() {
             return;
         }

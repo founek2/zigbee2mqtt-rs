@@ -66,12 +66,12 @@ pub struct Ncp<T: Transport> {
     /// reproduce the connection to answer that.
     stack_version: u16,
     callbacks: Vec<Callback>,
-    /// The pending command's response parameters, once they arrive.
+    /// The pending command's answer, once it arrives.
     ///
     /// Parked here rather than returned from the read loop because the loop
     /// also handles callbacks and acknowledgements, and threading one
     /// optional result out of it would make every other case carry a `None`.
-    response: Option<Vec<u8>>,
+    response: Option<Answer>,
     /// Whether the bootstrap `version` command has been sent.
     ///
     /// The legacy header may be used exactly once, for the first `version`.
@@ -267,7 +267,8 @@ impl<T: Transport> Ncp<T> {
     /// # Errors
     ///
     /// [`EzspError::UnsupportedCommand`] when the negotiated version does not
-    /// have it, [`EzspError::Timeout`] naming the command, and
+    /// have it, [`EzspError::InvalidCommand`] when the NCP refuses it,
+    /// [`EzspError::Timeout`] naming the command, and
     /// [`EzspError::NcpReset`] if the NCP resets while it is in flight.
     pub async fn command<C: Command>(&mut self, command: C) -> Result<C::Response, EzspError> {
         if !C::is_available(self.version) {
@@ -323,7 +324,7 @@ impl<T: Transport> Ncp<T> {
 
         // Pumped until the correlator says the answer arrived. Callbacks and
         // stale frames are absorbed on the way, which is the whole point.
-        let mut response: Option<Vec<u8>> = None;
+        let mut response: Option<Answer> = None;
         let outcome = self
             .pump_until(COMMAND_TIMEOUT, |ncp| {
                 response = ncp.take_response();
@@ -331,7 +332,13 @@ impl<T: Transport> Ncp<T> {
             })
             .await;
 
-        if let Some(parameters) = response {
+        if let Some(Answer::Rejected(reason)) = response {
+            return Err(EzspError::InvalidCommand {
+                frame_id: C::ID,
+                reason,
+            });
+        }
+        if let Some(Answer::Parameters(parameters)) = response {
             let mut reader = crate::ezsp::codec::Reader::new(&parameters, self.version);
             let decoded = C::Response::decode(&mut reader)?;
             if !reader.is_empty() {
@@ -414,8 +421,8 @@ impl<T: Transport> Ncp<T> {
         Ok(())
     }
 
-    /// The pending response's parameters, if it has arrived.
-    fn take_response(&mut self) -> Option<Vec<u8>> {
+    /// The pending command's answer, if it has arrived.
+    fn take_response(&mut self) -> Option<Answer> {
         self.response.take()
     }
 
@@ -516,9 +523,13 @@ impl<T: Transport> Ncp<T> {
         };
         match self.correlator.classify(&parsed) {
             Classified::Response { parameters } => {
-                self.response = Some(parameters.to_vec());
+                self.response = Some(Answer::Parameters(parameters.to_vec()));
                 // Nothing is outstanding now, so a frame arriving next is a
                 // callback and must not be parsed as this command's format.
+                self.pending_format = None;
+            }
+            Classified::Rejected { reason } => {
+                self.response = Some(Answer::Rejected(reason));
                 self.pending_format = None;
             }
             Classified::Callback {
@@ -538,6 +549,15 @@ impl<T: Transport> Ncp<T> {
             }
         }
     }
+}
+
+/// How the NCP answered the pending command.
+#[derive(Debug)]
+enum Answer {
+    /// Its response, parameters still encoded.
+    Parameters(Vec<u8>),
+    /// `invalidCommand`, with the NCP's status.
+    Rejected(u8),
 }
 
 /// Maps a transport failure into the EZSP error type.

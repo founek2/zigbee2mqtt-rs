@@ -9,7 +9,8 @@ use serde_json::Value as Json;
 
 use super::{Changed, ConverterContext, CoreEvent, DeviceOptions, Host, Link, Zigbee};
 use adapter::{
-    Adapter, BoxFuture, CoordinatorBackup, JoinScope, NetworkInfo, StartResult, Unicast,
+    Adapter, BoxFuture, CoordinatorBackup, Destination, JoinScope, Multicast, NetworkInfo,
+    StartResult, Unicast,
 };
 use devices::{DeviceStore, Payload, Registry};
 use model::database::Database;
@@ -72,8 +73,8 @@ pub(crate) struct Sleepy {
 struct Frames {
     /// (destination endpoint, ZCL frame)
     delivered: Vec<(u8, Vec<u8>)>,
-    /// (group, ZCL frame)
-    multicast: Vec<(u16, Vec<u8>)>,
+    /// (destination, ZCL frame)
+    multicast: Vec<(Destination, Vec<u8>)>,
 }
 
 impl Sleepy {
@@ -96,8 +97,8 @@ impl Sleepy {
         std::mem::take(&mut self.frames.lock().delivered)
     }
 
-    /// The ZCL frames sent to groups so far, with their groups.
-    pub(crate) fn take_multicast(&self) -> Vec<(u16, Vec<u8>)> {
+    /// The ZCL frames sent to groups or broadcast so far, with their destinations.
+    pub(crate) fn take_multicast(&self) -> Vec<(Destination, Vec<u8>)> {
         std::mem::take(&mut self.frames.lock().multicast)
     }
 }
@@ -126,13 +127,10 @@ impl Adapter for Sleepy {
     }
     fn send_multicast<'a>(
         &'a self,
-        group: u16,
-        _profile: u16,
-        _cluster: u16,
-        _src_endpoint: u8,
-        payload: &'a [u8],
+        frame: Multicast<'a>,
     ) -> BoxFuture<'a, adapter::AdapterResult<()>> {
-        self.frames.lock().multicast.push((group, payload.to_vec()));
+        let sent = (frame.destination, frame.payload.to_vec());
+        self.frames.lock().multicast.push(sent);
         Box::pin(async { Ok(()) })
     }
     fn permit_join(&self, _: u8, _: JoinScope) -> BoxFuture<'_, adapter::AdapterResult<()>> {
@@ -159,6 +157,8 @@ pub(crate) struct TestHost {
     states: Mutex<HashMap<EntityId, Arc<Payload>>>,
     published: Mutex<Vec<(EntityId, Payload)>>,
     elapsed: Mutex<Vec<(Ieee, bool, bool)>>,
+    rejected: Mutex<Vec<Ieee>>,
+    left: Mutex<Vec<Ieee>>,
 }
 
 #[derive(Default)]
@@ -185,7 +185,19 @@ impl TestHost {
             states: Mutex::default(),
             published: Mutex::default(),
             elapsed: Mutex::default(),
+            rejected: Mutex::default(),
+            left: Mutex::default(),
         }
+    }
+
+    /// The devices that left (the application would forget them), in order.
+    pub(crate) fn left(&self) -> Vec<Ieee> {
+        self.left.lock().clone()
+    }
+
+    /// `passlist` / `blocklist` reject the device from now on.
+    pub(crate) fn reject(&self, ieee: Ieee) {
+        self.rejected.lock().push(ieee);
     }
 
     /// The device's options from now on (zigbee2mqtt `devices.<ieee>`).
@@ -249,13 +261,14 @@ impl Host for TestHost {
         None
     }
 
-    fn accepts_joining(&self, _: Ieee) -> bool {
-        true
+    fn accepts_joining(&self, ieee: Ieee) -> bool {
+        !self.rejected.lock().contains(&ieee)
     }
 
     fn device_joined(&self, _: Ieee) {}
 
     fn device_left(&self, ieee: Ieee) {
+        self.left.lock().push(ieee);
         self.states.lock().remove(&EntityId::Device(ieee));
     }
 

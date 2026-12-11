@@ -12,7 +12,7 @@ use crate::{
     DynamicExposes, EndpointNames, FromZigbee, Payload, Poll, Responder, ToZigbee, ZclMessage,
 };
 use model::database::DeviceRecord;
-use protocol::types::DeviceType;
+use protocol::types::{DeviceType, Ieee};
 use protocol::zcl::CustomCluster;
 
 /// herdsman-converters `Fingerprint` (the fields used by the supported devices).
@@ -45,6 +45,9 @@ pub struct Fingerprint {
     /// `powerSource` (`"Mains (single phase)"`, `"Battery"`, ...)
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub power_source: Option<String>,
+    /// `ieeeAddr`: Green Power devices are told apart by their source ID
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ieee_addr: Option<IeeePattern>,
     pub endpoints: Option<Vec<FingerprintEndpoint>>,
     pub priority: i64,
 }
@@ -77,7 +80,8 @@ impl Fingerprint {
             && self.hardware_version.is_none_or(|v| dev.hw_version == Some(v))
             && self.stack_version.is_none_or(|v| dev.stack_version == Some(v))
             && self.zcl_version.is_none_or(|v| dev.zcl_version == Some(v))
-            && eq(&self.power_source, &dev.power_source);
+            && eq(&self.power_source, &dev.power_source)
+            && (self.ieee_addr.as_ref()).is_none_or(|p| p.matches(dev.ieee_addr));
         let Some(endpoints) = &self.endpoints else {
             return basic;
         };
@@ -100,6 +104,45 @@ impl Fingerprint {
                     .as_ref()
                     .is_none_or(|v| d.is_some_and(|d| &d.out_cluster_list == v))
         })
+    }
+}
+
+/// The `ieeeAddr` regular expression of a fingerprint. herdsman-converters' are all an
+/// anchored address with `.` for any digit (`^0x00000000005.....$`), the only form accepted.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub struct IeeePattern(String);
+
+impl IeeePattern {
+    /// Whether the address matches, written as herdsman does (`0x` and 16 lowercase digits).
+    pub fn matches(&self, ieee: Ieee) -> bool {
+        let address = ieee.to_string();
+        let pattern = &self.0[1..self.0.len() - 1];
+        pattern.len() == address.len()
+            && (pattern.bytes().zip(address.bytes())).all(|(p, a)| p == b'.' || p == a)
+    }
+}
+
+impl TryFrom<String> for IeeePattern {
+    type Error = String;
+
+    fn try_from(pattern: String) -> Result<Self, String> {
+        let inner = pattern.strip_prefix('^').and_then(|p| p.strip_suffix('$'));
+        let simple = inner.is_some_and(|p| {
+            p.starts_with("0x") && p[2..].bytes().all(|b| b == b'.' || b.is_ascii_hexdigit())
+        });
+        if !simple {
+            return Err(format!(
+                "unsupported ieee_addr pattern '{pattern}' (only ^0x...$ with . wildcards)"
+            ));
+        }
+        Ok(Self(pattern.to_ascii_lowercase().replace("0X", "0x")))
+    }
+}
+
+impl From<IeeePattern> for String {
+    fn from(pattern: IeeePattern) -> Self {
+        pattern.0
     }
 }
 

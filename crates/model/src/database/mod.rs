@@ -18,8 +18,12 @@ pub use store::{Change, Database};
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct EndpointRecord {
+    /// herdsman leaves it `undefined` (out of the record) on an endpoint without a simple
+    /// descriptor, like one `createEndpoint` adds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prof_id: Option<u16>,
     pub ep_id: u8,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dev_id: Option<u16>,
     #[serde(default)]
     pub in_cluster_list: Vec<u16>,
@@ -218,6 +222,13 @@ pub struct DeviceRecord {
     pub meta: Map<String, Json>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_seen: Option<i64>,
+    /// herdsman `gpSecurityKey`: a Green Power device's key from its commissioning frame.
+    #[serde(
+        default,
+        rename = "gpSecurityKey",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub gp_security_key: Option<Vec<u8>>,
     #[serde(flatten)]
     pub extra: Map<String, Json>,
     /// herdsman `scheduledOta`: the update to run on the device's next Query Next Image Request.
@@ -273,6 +284,7 @@ impl DeviceRecord {
             interview_state: self.interview_state,
             meta: self.meta.clone(),
             last_seen: self.last_seen,
+            gp_security_key: self.gp_security_key.clone(),
             extra: self.extra.clone(),
             scheduled_ota: self.scheduled_ota.clone(),
         }
@@ -303,6 +315,15 @@ impl DeviceRecord {
             ep_id: id,
             ..Default::default()
         })
+    }
+
+    /// herdsman `createEndpoint`: adds the endpoint `id` to `epList` and the endpoints (if
+    /// missing).
+    pub fn add_endpoint(&mut self, id: u8) {
+        if !self.ep_list.contains(&id) {
+            self.ep_list.push(id);
+        }
+        self.endpoint_mut(id);
     }
 
     /// Whether an endpoint has `cluster` as input cluster (herdsman `supportsInputCluster`).
@@ -508,6 +529,18 @@ mod tests {
         let back: Json = serde_json::to_value(&d).unwrap();
         let orig: Json = serde_json::from_str(LINE).unwrap();
         assert_eq!(back, orig);
+    }
+
+    /// A Green Power device as herdsman's `Device.create("GreenPower", ..)` and its first
+    /// message (`createEndpoint(242)`) save it.
+    #[test]
+    fn green_power_devices_roundtrip() {
+        let line = r#"{"id":5,"type":"GreenPower","ieeeAddr":"0x000000000155a1b2","nwkAddr":41394,"modelId":"GreenPower_2","epList":[242],"endpoints":{"242":{"epId":242,"inClusterList":[],"outClusterList":[],"clusters":{},"binds":[],"configuredReportings":[],"meta":{}}},"interviewCompleted":true,"interviewState":"SUCCESSFUL","meta":{},"lastSeen":1700000000000,"gpSecurityKey":[33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48]}"#;
+        let d: DeviceRecord = serde_json::from_str(line).unwrap();
+        assert_eq!(d.device_type, DeviceType::GreenPower);
+        assert_eq!(d.gp_security_key.as_deref().map(<[u8]>::len), Some(16));
+        let back: Json = serde_json::to_value(&d).unwrap();
+        assert_eq!(back, serde_json::from_str::<Json>(line).unwrap());
     }
 
     /// `JSON.stringify` writes integer-like keys in ascending numeric order (herdsman's

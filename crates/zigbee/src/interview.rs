@@ -103,27 +103,7 @@ impl Zigbee {
             definition
         };
         match result {
-            Ok(()) => {
-                tracing::info!(
-                    "Successfully interviewed '{name}', device has {}",
-                    match definition.as_ref() {
-                        Some(d) if d.is_supported() => format!("model '{}'", d.model),
-                        Some(_) => "no definition (not supported), using a generated one".into(),
-                        None => "no definition (not supported)".into(),
-                    }
-                );
-                self.emit(CoreEvent::Interview {
-                    ieee,
-                    status: InterviewStatus::Successful,
-                });
-                self.run_on_event(ieee, DeviceEvent::InterviewSuccessful);
-                self.changed(Changed::Devices);
-                if let Some(def) = definition {
-                    // zigbee2mqtt configures on `deviceInterview` without waiting for it
-                    self.spawn_configure(ieee, ConfigureTrigger::ZigbeeEvent);
-                    self.start_polls(ieee, &def);
-                }
-            }
+            Ok(()) => self.interviewed(ieee, &name, definition),
             Err(e) => {
                 tracing::error!("Failed to interview '{name}': {e:#}");
                 self.emit(CoreEvent::Interview {
@@ -133,6 +113,35 @@ impl Zigbee {
                 self.run_on_event(ieee, DeviceEvent::Interview);
                 self.changed(Changed::Devices);
             }
+        }
+    }
+
+    /// herdsman's `deviceInterview` event with status `successful` (a Green Power device has it
+    /// when it is created) and what zigbee2mqtt does on it: configure, polls.
+    pub(super) fn interviewed(
+        self: &Arc<Self>,
+        ieee: Ieee,
+        name: &str,
+        definition: Option<Arc<Definition>>,
+    ) {
+        tracing::info!(
+            "Successfully interviewed '{name}', device has {}",
+            match definition.as_ref() {
+                Some(d) if d.is_supported() => format!("model '{}'", d.model),
+                Some(_) => "no definition (not supported), using a generated one".into(),
+                None => "no definition (not supported)".into(),
+            }
+        );
+        self.emit(CoreEvent::Interview {
+            ieee,
+            status: InterviewStatus::Successful,
+        });
+        self.run_on_event(ieee, DeviceEvent::InterviewSuccessful);
+        self.changed(Changed::Devices);
+        if let Some(def) = definition {
+            // zigbee2mqtt configures on `deviceInterview` without waiting for it
+            self.spawn_configure(ieee, ConfigureTrigger::ZigbeeEvent);
+            self.start_polls(ieee, &def);
         }
     }
 

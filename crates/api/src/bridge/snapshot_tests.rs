@@ -248,6 +248,15 @@ fn records() -> Vec<Json> {
         vec![endpoint(1, &[0, 3, 6], &[])],
     );
 
+    // as herdsman creates a Green Power device and its first frame adds endpoint 242 (a source
+    // ID no vendor definition claims)
+    let green_power = json!({"id": 12, "type": "GreenPower", "ieeeAddr": "0x000000000c0ffee1",
+        "nwkAddr": 65249, "modelId": "GreenPower_2", "epList": [242], "endpoints": {"242":
+        {"epId": 242, "inClusterList": [], "outClusterList": [], "clusters": {}, "binds": [],
+         "configuredReportings": [], "meta": {}}}, "interviewCompleted": true,
+        "interviewState": "SUCCESSFUL", "meta": {}, "gpSecurityKey": [33, 34, 35, 36, 37, 38,
+        39, 40, 41, 42, 43, 44, 45, 46, 47, 48]});
+
     let group = |db: u32, id: u16, members: Json| json!({"id": db, "type": "Group", "groupID": id, "members": members, "meta": {}});
     vec![
         coordinator,
@@ -258,6 +267,7 @@ fn records() -> Vec<Json> {
         joining,
         meter,
         wall_switch,
+        green_power,
         group(
             7,
             1,

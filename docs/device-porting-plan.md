@@ -399,7 +399,8 @@ switches, MySmartHouse AirQMon / pzem.dc and xyzroe ZigUSB / ZigDC (in the custo
 folder), Tuya TS0301_dual_rail_2, ZT08, TS110E_1gang_2, TS011F_with_threshold,
 TS0601_knob_dimmer_switch, TS0601_smart_scene_knob and Haozee HZ-WT02 (in the Tuya folder),
 EasyIoT ZB-IR01, ZB-SP1000, ZB-RS485, ZB-RS232, ZB-ZL01, ZB-24GMS02, Atlantic GW003-AS-IN-TE-FC. Left
-over because they need a design: Green Power devices (no GP notifications reach scripts), local
+over because they need a design: Green Power vendor definitions (the Green Power mechanism and
+the generated `GreenPower_<id>` definitions are done; vendor ones fingerprint by `ieee_addr`), local
 converters keeping state between messages (herdsman's `globalStore`, `Date.now()`), answering a
 device's read request (`readResponse`), sending an attribute report (`entity.report`),
 handing a changed `meta.message` to a native converter, Write Attributes Structured (Ubisys

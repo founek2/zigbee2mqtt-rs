@@ -8,7 +8,7 @@ use serde_json::{Map, Value as Json};
 use super::Target;
 use crate::Zigbee;
 use crate::request::ZclRequest;
-use adapter::COORDINATOR_ENDPOINT;
+use adapter::{COORDINATOR_ENDPOINT, Destination};
 use devices::{Answer, Definition, ZclAction, ZclCommand, ZclOptions};
 use model::database::{BindTarget, Change, DeviceRecord, ReportingRecord};
 use protocol::types::Ieee;
@@ -149,7 +149,7 @@ impl Zigbee {
         .manufacturer(manufacturer_code)
         .options(options)
         .wait(false);
-        self.zcl_multicast(id, &req).await
+        self.zcl_multicast(Destination::Group(id), &req).await
     }
     /// Sends one request with herdsman's `options`; a read returns the values it got (by
     /// attribute name).

@@ -53,6 +53,9 @@
     "blocklist": [],
     "device_options": {},
     "devices": {
+      "0x000000000c0ffee1": {
+        "friendly_name": "0x000000000c0ffee1"
+      },
       "0x00124b0000005a11": {
         "friendly_name": "0x00124b0000005a11"
       },

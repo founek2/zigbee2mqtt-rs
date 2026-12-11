@@ -35,8 +35,11 @@ impl Zigbee {
             failed: HashMap::new(),
         };
         for d in self.devices() {
-            if d.device_type == DeviceType::EndDevice
-                || self.host().device_options(d.ieee_addr).disabled()
+            // zigbee2mqtt `d.type !== "GreenPower" && d.type !== "EndDevice"`
+            if matches!(
+                d.device_type,
+                DeviceType::EndDevice | DeviceType::GreenPower
+            ) || self.host().device_options(d.ieee_addr).disabled()
             {
                 continue;
             }

@@ -58,6 +58,16 @@ pub enum Classified<'a> {
         /// The parameter bytes, still encoded.
         parameters: &'a [u8],
     },
+    /// The NCP refused the pending command: `invalidCommand` carrying its
+    /// sequence number, sent instead of the command's own response.
+    ///
+    /// Matched on the sequence alone, because the frame id is by definition
+    /// not the command's. Without this the refusal is a stale frame and the
+    /// caller waits out the timeout for an answer that will never come.
+    Rejected {
+        /// The `EzspStatus` the NCP gave as the reason.
+        reason: u8,
+    },
     /// An asynchronous callback, for the caller to dispatch.
     Callback {
         /// Which callback.
@@ -194,6 +204,15 @@ impl Correlator {
                     parameters: frame.parameters,
                 }
             }
+            Some(pending)
+                if pending.sequence == frame.sequence
+                    && frame.frame_id == FrameId::INVALID_COMMAND =>
+            {
+                self.pending = None;
+                Classified::Rejected {
+                    reason: frame.parameters.first().copied().unwrap_or_default(),
+                }
+            }
             _ => {
                 self.stale_frames = self.stale_frames.saturating_add(1);
                 Classified::Stale {
@@ -263,6 +282,29 @@ mod tests {
 
     fn frame_of(bytes: &[u8]) -> Frame<'_> {
         parse(bytes, HeaderFormat::Extended).expect("parses")
+    }
+
+    #[test]
+    fn invalid_command_with_the_pending_sequence_rejects_the_command() {
+        let mut correlator = Correlator::new();
+        let sequence = correlator
+            .begin(FrameId::SET_MULTICAST_TABLE_ENTRY)
+            .expect("begins");
+
+        // Another sequence is not this command's refusal.
+        let other = response(sequence.wrapping_add(1), FrameId::INVALID_COMMAND, &[0x31]);
+        assert!(matches!(
+            correlator.classify(&frame_of(&other)),
+            Classified::Stale { .. }
+        ));
+
+        let refusal = response(sequence, FrameId::INVALID_COMMAND, &[0x31]);
+        assert_eq!(
+            correlator.classify(&frame_of(&refusal)),
+            Classified::Rejected { reason: 0x31 }
+        );
+        // Nothing is outstanding afterwards.
+        assert!(correlator.time_out().is_ok());
     }
 
     #[test]

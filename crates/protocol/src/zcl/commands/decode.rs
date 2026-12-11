@@ -6,7 +6,7 @@
 
 use serde_json::{Map, Value as Json, json};
 
-use super::{Command, Parameter, buffalo};
+use super::{Command, Parameter, buffalo, gpd};
 use crate::zcl::Clusters;
 use crate::zcl::reader::Reader;
 use crate::zcl::types::{dt, read_value};
@@ -178,6 +178,7 @@ fn read(
             Json::Array(zones?)
         }
         buffalo::LIST_THERMO_TRANSITIONS => thermo_transitions(r, payload)?,
+        buffalo::GPD_FRAME => gpd::read(r, payload)?,
         // the rest of the frame (herdsman `readBuffer(options.length ?? buffer.length)`)
         buffalo::USE_DATA_TYPE | buffalo::BUFFER => {
             json!(take_up_to(r, length.unwrap_or(usize::MAX)))

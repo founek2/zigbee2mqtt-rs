@@ -9,7 +9,7 @@ use rsezsp::ezsp::callback::Callback;
 use rsezsp::ezsp::command::{
     AddEndpoint, ClearKeyTable, FormNetwork, GetNetworkParameters, LeaveNetwork, NetworkInit,
     SetConcentrator, SetConfigurationValue, SetInitialSecurityState, SetManufacturerCode,
-    SetPolicy, SetSourceRouteDiscoveryMode,
+    SetMulticastTableEntry, SetPolicy, SetSourceRouteDiscoveryMode,
 };
 use rsezsp::transport::Transport;
 use rsezsp::types::network::{
@@ -20,7 +20,7 @@ use rsezsp::types::security::{
     ExtendedSecurityBitmask, InitialSecurityBitmask, InitialSecurityState, SecurityKey,
     SecurityKeyType,
 };
-use rsezsp::{Eui64, Ncp, SlStatus};
+use rsezsp::{Eui64, EzspError, Ncp, SlStatus};
 
 use super::commands::{
     check, cmd, export_key, set_value, try_set_value, wait_stack_status, wire_to_hex,
@@ -28,6 +28,7 @@ use super::commands::{
 use crate::NetworkConfig;
 use crate::backup::CoordinatorBackup;
 use crate::{COORDINATOR_ENDPOINT, HA_PROFILE, StartResult};
+use protocol::green_power;
 
 const SILICON_LABS_MANUFACTURER_CODE: u16 = 0x1049;
 const ALL_CHANNELS_MASK: u32 = 0x07ff_f800;
@@ -83,26 +84,93 @@ pub(super) async fn init_ezsp<T: Transport>(ncp: &mut Ncp<T>) -> Result<()> {
     }
     try_set_value(ncp, ValueId::CCA_THRESHOLD, vec![0], "set CCA threshold").await?;
 
-    // herdsman FIXED_ENDPOINTS[0] (the Green Power endpoint is not registered by the PoC)
-    let added = cmd(
-        ncp,
-        AddEndpoint {
-            endpoint: COORDINATOR_ENDPOINT,
-            profile_id: HA_PROFILE,
-            device_id: 0x65,
+    register_fixed_endpoints(ncp).await
+}
+
+/// An endpoint of herdsman ember's `FIXED_ENDPOINTS`.
+struct FixedEndpoint {
+    endpoint: u8,
+    profile_id: u16,
+    device_id: u16,
+    input_clusters: &'static [u16],
+    output_clusters: &'static [u16],
+    /// Groups the endpoint receives (the NCP's multicast table).
+    groups: &'static [u16],
+}
+
+const FIXED_ENDPOINTS: [FixedEndpoint; 2] = [
+    FixedEndpoint {
+        endpoint: COORDINATOR_ENDPOINT,
+        profile_id: HA_PROFILE,
+        device_id: 0x65,
+        input_clusters: &[0x0000, 0x0003, 0x0006, 0x0008, 0x000a, 0x0019, 0x0300],
+        output_clusters: &[
+            0x0000, 0x0003, 0x0004, 0x0005, 0x0006, 0x0008, 0x0020, 0x0300, 0x0400, 0x0402, 0x0405,
+            0x0406, 0x0500, 0x0702, 0x0b01, 0x0b03, 0x0b04, 0x1000,
+        ],
+        groups: &[0, 901],
+    },
+    FixedEndpoint {
+        endpoint: green_power::ENDPOINT,
+        profile_id: green_power::PROFILE,
+        device_id: 0x66,
+        input_clusters: &[green_power::CLUSTER],
+        output_clusters: &[green_power::CLUSTER],
+        groups: &[green_power::GROUP],
+    },
+];
+
+/// herdsman ember `registerFixedEndpoints`: each endpoint (unless the NCP has it, after a host
+/// restart without an NCP reset), then its groups in the multicast table.
+async fn register_fixed_endpoints<T: Transport>(ncp: &mut Ncp<T>) -> Result<()> {
+    let mut index = 0u8;
+    for fixed in &FIXED_ENDPOINTS {
+        let endpoint = fixed.endpoint;
+        let add = AddEndpoint {
+            endpoint,
+            profile_id: fixed.profile_id,
+            device_id: fixed.device_id,
             app_flags: 1,
-            input_clusters: vec![0x0000, 0x0003, 0x0006, 0x0008, 0x000a, 0x0019, 0x0300],
-            output_clusters: vec![
-                0x0000, 0x0003, 0x0004, 0x0005, 0x0006, 0x0008, 0x0020, 0x0300, 0x0400, 0x0402,
-                0x0405, 0x0406, 0x0500, 0x0702, 0x0b01, 0x0b03, 0x0b04, 0x1000,
-            ],
-        },
-        "add endpoint",
-    )
-    .await?;
-    if !added.status.is_ok() {
-        // already registered (e.g. after a host restart without an NCP reset)
-        tracing::debug!("add endpoint: {}", added.status);
+            input_clusters: fixed.input_clusters.to_vec(),
+            output_clusters: fixed.output_clusters.to_vec(),
+        };
+        let added = cmd(ncp, add, "add endpoint").await?;
+        if added.status.is_ok() {
+            tracing::debug!("Registered endpoint '{endpoint}'.");
+        } else {
+            tracing::debug!(
+                "Endpoint '{endpoint}' already registered ({}).",
+                added.status
+            );
+        }
+        for multicast_id in fixed.groups {
+            let entry = SetMulticastTableEntry {
+                index,
+                multicast_id: *multicast_id,
+                endpoint,
+                network_index: 0,
+            };
+            let set = match ncp.command(entry).await {
+                Ok(set) => set,
+                // An NCP that doesn't know the command (a simulator) can't receive Green Power
+                // or group frames on this endpoint, but it still runs the network. herdsman
+                // never meets one: every EmberZNet it supports has the command.
+                Err(e @ EzspError::InvalidCommand { .. }) => {
+                    tracing::warn!(
+                        "Failed to register group '{multicast_id}' in multicast table: {e}"
+                    );
+                    continue;
+                }
+                Err(e) => bail!("set multicast table entry: {e}"),
+            };
+            if !set.status.is_ok() {
+                bail!(
+                    "Failed to register group '{multicast_id}' in multicast table with status={}.",
+                    set.status
+                );
+            }
+            index += 1;
+        }
     }
     Ok(())
 }

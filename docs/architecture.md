@@ -609,7 +609,7 @@ use the same variants.
 | Converters that await a read | `Action::ReadThen` |
 | `meta.overrideHaDiscoveryPayload` | a definition hook returning a JSON patch, applied in `z2m-api` discovery |
 | Route discovery, network address check and association table rewrite in the Z-Stack recovery | `adapter::znp::send`, once zigbee-znp has the MT commands (the retries themselves are in each adapter's send, step 10.2) |
-| Green Power devices | `zigbee-core`: a `GreenPower` device kind and frame path; `devices` converters as for ZCL |
+| Green Power devices (done) | `crates/zigbee/src/green_power/`: the frame path and the sink's commands; `protocol::green_power`: codecs and crypto; `devices`: `generic_green_power()`, `ieee_addr` fingerprints |
 | A second API (REST, Matter bridge) | a crate next to `z2m-api`; `app` and below unchanged |
 | More devices | unchanged: Rhai scripts, `migrate-converter` skill |
 

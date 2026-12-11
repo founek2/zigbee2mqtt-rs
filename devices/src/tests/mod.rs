@@ -19,6 +19,7 @@ mod extends;
 mod function_args;
 mod generate;
 mod generic;
+mod green_power;
 mod heiman;
 mod ias;
 mod ias_ace;

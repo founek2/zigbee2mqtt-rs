@@ -119,6 +119,26 @@ pub struct Unicast<'a> {
     pub disable_recovery: bool,
 }
 
+/// Where a [`Multicast`] goes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Destination {
+    /// A group, destination endpoint 0xff (zigbee-herdsman `sendZclFrameToGroup`).
+    Group(u16),
+    /// A broadcast address (0xfffd: every device with its receiver on when idle) and the
+    /// destination endpoint (zigbee-herdsman `sendZclFrameToAll`).
+    Broadcast { address: u16, endpoint: u8 },
+}
+
+/// An APS frame to many devices, which nobody answers.
+#[derive(Debug, Clone, Copy)]
+pub struct Multicast<'a> {
+    pub destination: Destination,
+    pub profile: u16,
+    pub cluster: u16,
+    pub src_endpoint: u8,
+    pub payload: &'a [u8],
+}
+
 /// zigbee-herdsman `Zcl.Clusters.zigbeeDirectConfiguration`: its frames are sent with APS
 /// encryption.
 pub const ZIGBEE_DIRECT_CLUSTER: u16 = 0x003d;
@@ -155,17 +175,10 @@ pub trait Adapter: Send + Sync {
         Box::pin(async { Ok(false) })
     }
 
-    /// Sends an APS frame to a group (destination endpoint 0xff). Resolves when the coordinator
+    /// Sends an APS frame to a group or a broadcast address. Resolves when the coordinator
     /// accepted the frame, after a pause that lets it settle in the network (herdsman holds
     /// its place in the queue meanwhile).
-    fn send_multicast<'a>(
-        &'a self,
-        _group: u16,
-        _profile: u16,
-        _cluster: u16,
-        _src_endpoint: u8,
-        _payload: &'a [u8],
-    ) -> BoxFuture<'a, AdapterResult<()>> {
+    fn send_multicast<'a>(&'a self, _frame: Multicast<'a>) -> BoxFuture<'a, AdapterResult<()>> {
         Box::pin(async { Err(AdapterError::Unsupported("group messages are".into())) })
     }
 

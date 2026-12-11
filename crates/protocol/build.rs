@@ -83,9 +83,13 @@ fn rust_type(data_type: u64, context: &str) -> Option<(&'static str, &'static st
         0xf0 => ("u64", "ieee"),
         0xf1 => ("[u8; 16]", "key"),
         0xff => return None,
-        // LIST_UINT8, BUFFER, GPD_FRAME: written as they are
-        1001 | 1008 | 1009 => ("Vec<u8>", "bytes"),
+        // LIST_UINT8, BUFFER: written as they are
+        1001 | 1008 => ("Vec<u8>", "bytes"),
         1002 => ("Vec<u16>", "list_u16"),
+        1003 => ("Vec<u32>", "list_u24"),
+        1004 => ("Vec<u32>", "list_u32"),
+        1005 => ("Vec<ZoneInfo>", "zone_infos"),
+        1009 => ("GpdFrame", "gpd_frame"),
         1006 => ("Vec<ExtensionFieldSet>", "extension_field_sets"),
         1007 => ("Vec<ThermoTransition>", "thermo_transitions"),
         1011 => ("Vec<TuyaDatapointValue>", "tuya_datapoint_values"),
@@ -115,6 +119,19 @@ fn fields(cluster: &str, command: &str, parameters: &[Json]) -> Vec<Field> {
             continue;
         };
         let name = field_name(&herdsman);
+        // herdsman lists a parameter twice, with the same type, when either of two conditions
+        // lets it in (greenPower `pairing` `sinkIEEEAddr`): one field, at its first place
+        if let Some(first) = out
+            .iter_mut()
+            .find(|f: &&mut Field| f.herdsman == herdsman && f.ty == ty)
+        {
+            let more = p.get("conditions").map(Json::to_string).unwrap_or_default();
+            if let Some(c) = &mut first.conditions {
+                c.push_str(" or ");
+                c.push_str(&more);
+            }
+            continue;
+        }
         let conditions = p
             .get("conditions")
             .and_then(Json::as_array)
@@ -129,11 +146,11 @@ fn fields(cluster: &str, command: &str, parameters: &[Json]) -> Vec<Field> {
         });
     }
     // herdsman lists a parameter twice when its type depends on a condition
-    // (piPartition `partitionIndicator`): the fields get the type as suffix
+    // (piPartition `partitionIndicator`): the fields get the writer as suffix
     let names: Vec<String> = out.iter().map(|f| f.name.clone()).collect();
     for f in &mut out {
         if names.iter().filter(|n| **n == f.name).count() > 1 {
-            f.name = format!("{}_{}", f.name, f.ty);
+            f.name = format!("{}_{}", f.name, f.writer);
         }
         assert!(
             seen.insert(f.name.clone()),
@@ -144,6 +161,14 @@ fn fields(cluster: &str, command: &str, parameters: &[Json]) -> Vec<Field> {
     out
 }
 
+/// Where a generated struct goes: a client to server command of the cluster's module, or a
+/// server to client one (herdsman `commandsResponse`) of its `response` submodule.
+#[derive(Clone, Copy, PartialEq)]
+enum Direction {
+    ClientToServer,
+    ServerToClient,
+}
+
 fn write_struct(
     out: &mut String,
     samples: &mut Vec<String>,
@@ -151,9 +176,9 @@ fn write_struct(
     cluster: &str,
     cluster_id: u64,
     command: &Json,
+    direction: Direction,
 ) {
     let name = command["name"].as_str().expect("command name");
-    let id = command["ID"].as_u64().expect("command ID");
     let ty = pascal(name);
     let params = command
         .get("parameters")
@@ -161,10 +186,46 @@ fn write_struct(
         .cloned()
         .unwrap_or_default();
     let fields = fields(cluster, name, &params);
+    let mut body = String::new();
+    write_struct_body(&mut body, cluster, cluster_id, command, &fields, direction);
+    let (indent, path) = match direction {
+        Direction::ClientToServer => ("", format!("{module}::{ty}")),
+        Direction::ServerToClient => ("    ", format!("{module}::response::{ty}")),
+    };
+    for line in body.lines() {
+        if !line.is_empty() {
+            out.push_str(indent);
+        }
+        out.push_str(line);
+        out.push('\n');
+    }
+    samples.push(if fields.is_empty() {
+        path
+    } else {
+        format!("{path}::default()")
+    });
+}
+
+/// One struct and its impls, as items of a cluster module.
+fn write_struct_body(
+    out: &mut String,
+    cluster: &str,
+    cluster_id: u64,
+    command: &Json,
+    fields: &[Field],
+    direction: Direction,
+) {
+    let name = command["name"].as_str().expect("command name");
+    let id = command["ID"].as_u64().expect("command ID");
+    let ty = pascal(name);
     let w = |out: &mut String, s: String| out.push_str(&s);
+    let what = match direction {
+        Direction::ClientToServer => "command",
+        Direction::ServerToClient => "server to client command",
+    };
     w(
         out,
-        format!("    /// herdsman `{cluster}.{name}` (command {id:#04x}).\n"),
+        format!("    /// herdsman `{cluster}.{name}` ({what} {id:#04x}).\n"),
     );
     w(
         out,
@@ -178,7 +239,7 @@ fn write_struct(
         w(out, format!("    pub struct {ty};\n"));
     } else {
         w(out, format!("    pub struct {ty} {{\n"));
-        for f in &fields {
+        for f in fields {
             let serde_name = f.name.trim_start_matches("r#");
             if serde_name != f.herdsman {
                 w(
@@ -238,6 +299,9 @@ fn write_struct(
         format!("        const CLUSTER_ID: u16 = {cluster_id:#06x};\n"),
     );
     w(out, format!("        const ID: u8 = {id:#04x};\n"));
+    if direction == Direction::ServerToClient {
+        w(out, "        const SERVER_TO_CLIENT: bool = true;\n".into());
+    }
     let response = command.get("response").and_then(Json::as_u64);
     if response.is_some() {
         w(
@@ -257,7 +321,7 @@ fn write_struct(
             out,
             "        fn encode(&self, out: &mut Vec<u8>) {\n".into(),
         );
-        for f in &fields {
+        for f in fields {
             if f.conditions.is_some() {
                 w(
                     out,
@@ -285,11 +349,6 @@ fn write_struct(
         );
     }
     w(out, "\n".into());
-    samples.push(if fields.is_empty() {
-        format!("{module}::{ty}")
-    } else {
-        format!("{module}::{ty}::default()")
-    });
 }
 
 /// Writes `$OUT_DIR/zcl_commands.rs`.
@@ -305,35 +364,56 @@ fn main() {
     let mut samples = vec![];
     let mut modules = BTreeSet::new();
     for (cluster, c) in clusters {
-        let Some(commands) = c
-            .get("commands")
-            .and_then(Json::as_object)
-            .filter(|c| !c.is_empty())
-        else {
-            continue;
+        let list = |key: &str| {
+            c.get(key)
+                .and_then(Json::as_object)
+                .map(|c| c.values().cloned().collect::<Vec<_>>())
+                .unwrap_or_default()
         };
+        let (commands, responses) = (list("commands"), list("commandsResponse"));
+        if commands.is_empty() && responses.is_empty() {
+            continue;
+        }
         let cluster_id = c["ID"].as_u64().expect("cluster ID");
         let module = field_name(cluster);
         assert!(
             modules.insert(module.clone()),
             "{cluster}: duplicate module {module}"
         );
-        writeln!(out, "/// herdsman `{cluster}` ({cluster_id:#06x}) commands.\n#[allow(dead_code, reason = \"the complete herdsman table, of which the code uses a few commands\")]\npub mod {module} {{\n    use super::*;\n").expect("write");
-        let mut types = BTreeSet::new();
-        for command in commands.values() {
-            let ty = pascal(command["name"].as_str().expect("command name"));
-            assert!(
-                types.insert(ty.clone()),
-                "{cluster}: duplicate command type {ty}"
-            );
-            write_struct(
-                &mut out,
-                &mut samples,
-                &module,
-                cluster,
-                cluster_id,
-                command,
-            );
+        writeln!(out, "/// herdsman `{cluster}` ({cluster_id:#06x}) commands.\n#[allow(dead_code, reason = \"the complete herdsman table, of which the code uses a few commands\")]\npub mod {module} {{").expect("write");
+        if !commands.is_empty() {
+            out.push_str("    use super::*;\n\n");
+        }
+        for (list, direction) in [
+            (&commands, Direction::ClientToServer),
+            (&responses, Direction::ServerToClient),
+        ] {
+            if list.is_empty() {
+                continue;
+            }
+            if direction == Direction::ServerToClient {
+                out.push_str("    /// The server to client commands (herdsman `commandsResponse`).\n    pub mod response {\n        use super::super::*;\n\n");
+            }
+            let mut types = BTreeSet::new();
+            for command in list {
+                let ty = pascal(command["name"].as_str().expect("command name"));
+                assert!(
+                    types.insert(ty.clone()),
+                    "{cluster}: duplicate command type {ty}"
+                );
+                write_struct(
+                    &mut out,
+                    &mut samples,
+                    &module,
+                    cluster,
+                    cluster_id,
+                    command,
+                    direction,
+                );
+            }
+            if direction == Direction::ServerToClient {
+                out.push_str("    }\n");
+            }
         }
         out.push_str("}\n\n");
     }

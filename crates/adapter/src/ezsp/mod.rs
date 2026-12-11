@@ -10,6 +10,7 @@
 
 mod actor;
 mod commands;
+mod green_power;
 mod send;
 mod serial;
 mod startup;
@@ -31,7 +32,8 @@ pub use serial::StreamTransport;
 
 use super::{
     Adapter, AdapterEvent, BROADCAST_ROUTERS, BROADCAST_RX_ON_WHEN_IDLE, BoxFuture,
-    CoordinatorBackup, JoinScope, NetworkInfo, StartResult, Unicast, ZIGBEE_DIRECT_CLUSTER,
+    CoordinatorBackup, Destination, JoinScope, Multicast, NetworkInfo, StartResult, Unicast,
+    ZIGBEE_DIRECT_CLUSTER,
 };
 use crate::{AdapterResult, NetworkConfig};
 use protocol::types::Ieee;
@@ -54,6 +56,8 @@ enum Request {
     Broadcast {
         destination: u16,
         frame: ApsFrame,
+        /// herdsman: `ZDO_REQUEST_RADIUS` (0xff) for ZDO, `ZA_MAX_HOPS` for ZCL
+        radius: u8,
         payload: Vec<u8>,
         reply: oneshot::Sender<Result<()>>,
     },
@@ -238,24 +242,38 @@ impl EzspAdapter {
         send::with_retries(nwk, f.disable_recovery, send).await
     }
 
-    /// zigbee-herdsman `sendZclFrameToGroup`: destination endpoint 0xff, default APS options.
-    pub async fn send_multicast(
-        &self,
-        group: u16,
-        profile: u16,
-        cluster: u16,
-        src_ep: u8,
-        payload: &[u8],
-    ) -> Result<()> {
-        let mut frame = Self::frame(profile, cluster, src_ep, 0xff, APS_OPTIONS);
-        frame.group_id = group;
-        self.request(|reply| Request::Multicast {
-            frame,
-            payload: payload.to_vec(),
-            reply,
-        })
-        .await
-        .with_context(|| format!("multicast to group {group} failed"))?;
+    /// zigbee-herdsman `sendZclFrameToGroup` (destination endpoint 0xff) and `sendZclFrameToAll`
+    /// (the APS frame's group is the broadcast address, as herdsman sets it), default APS options.
+    pub async fn send_multicast(&self, m: Multicast<'_>) -> Result<()> {
+        let payload = m.payload.to_vec();
+        match m.destination {
+            Destination::Group(group) => {
+                let mut frame =
+                    Self::frame(m.profile, m.cluster, m.src_endpoint, 0xff, APS_OPTIONS);
+                frame.group_id = group;
+                self.request(|reply| Request::Multicast {
+                    frame,
+                    payload,
+                    reply,
+                })
+                .await
+                .with_context(|| format!("multicast to group {group} failed"))?;
+            }
+            Destination::Broadcast { address, endpoint } => {
+                let mut frame =
+                    Self::frame(m.profile, m.cluster, m.src_endpoint, endpoint, APS_OPTIONS);
+                frame.group_id = address;
+                self.request(|reply| Request::Broadcast {
+                    destination: address,
+                    frame,
+                    radius: actor::ZA_MAX_HOPS,
+                    payload,
+                    reply,
+                })
+                .await
+                .with_context(|| format!("[ZCL BROADCAST destination={address}] failed"))?;
+            }
+        }
         // the delivery isn't confirmed: give the frame time to settle in the network
         tokio::time::sleep(send::MULTICAST_HOLD).await;
         Ok(())
@@ -271,6 +289,7 @@ impl EzspAdapter {
         self.request(|reply| Request::Broadcast {
             destination,
             frame,
+            radius: actor::ZDO_REQUEST_RADIUS,
             payload: payload.to_vec(),
             reply,
         })
@@ -336,22 +355,8 @@ impl Adapter for EzspAdapter {
         crate::boxed(EzspAdapter::send_unicast(self, frame))
     }
 
-    fn send_multicast<'a>(
-        &'a self,
-        group: u16,
-        profile: u16,
-        cluster: u16,
-        src_endpoint: u8,
-        payload: &'a [u8],
-    ) -> BoxFuture<'a, AdapterResult<()>> {
-        crate::boxed(EzspAdapter::send_multicast(
-            self,
-            group,
-            profile,
-            cluster,
-            src_endpoint,
-            payload,
-        ))
+    fn send_multicast<'a>(&'a self, frame: Multicast<'a>) -> BoxFuture<'a, AdapterResult<()>> {
+        crate::boxed(EzspAdapter::send_multicast(self, frame))
     }
 
     fn permit_join(&self, seconds: u8, scope: JoinScope) -> BoxFuture<'_, AdapterResult<()>> {

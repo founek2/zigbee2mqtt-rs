@@ -100,6 +100,7 @@ mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::time::Duration;
 
+    use adapter::Destination;
     use serde_json::{Value as Json, json};
 
     use super::super::{GroupMember, Target};
@@ -256,8 +257,11 @@ mod tests {
         assert_eq!(Json::Object(state), json!({"was": null}));
         let sent = sleepy.take_multicast();
         assert_eq!(sent.len(), 2, "{sent:x?}");
-        assert_eq!((sent[0].0, sent[0].1[2]), (GROUP, cmd::READ));
-        assert_eq!((sent[1].0, sent[1].1[2]), (GROUP, 1));
+        assert_eq!(
+            (sent[0].0, sent[0].1[2]),
+            (Destination::Group(GROUP), cmd::READ)
+        );
+        assert_eq!((sent[1].0, sent[1].1[2]), (Destination::Group(GROUP), 1));
         assert!(sleepy.take_delivered().is_empty());
 
         let member = Action::from(read_then(&calls).from_member());
@@ -274,7 +278,7 @@ mod tests {
         assert_eq!(Json::Object(state), json!({"was": 1}));
         let sent = sleepy.take_multicast();
         assert_eq!(sent.len(), 1, "{sent:x?}");
-        assert_eq!((sent[0].0, sent[0].1[2]), (GROUP, 1));
+        assert_eq!((sent[0].0, sent[0].1[2]), (Destination::Group(GROUP), 1));
         assert_eq!(calls.load(Ordering::SeqCst), 2);
     }
 

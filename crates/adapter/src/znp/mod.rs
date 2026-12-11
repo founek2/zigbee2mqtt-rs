@@ -27,7 +27,7 @@ use zigbee_znp::{Indication, Request};
 
 use super::{
     Adapter, AdapterEvent, BROADCAST_ROUTERS, BoxFuture, CoordinatorBackup, HA_PROFILE, JoinScope,
-    NetworkInfo, StartResult, Unicast,
+    Multicast, NetworkInfo, StartResult, Unicast,
 };
 use crate::{AdapterResult, NetworkConfig};
 use protocol::types::Ieee;
@@ -208,15 +208,8 @@ impl Adapter for ZnpAdapter {
         crate::boxed(ZnpAdapter::recover_unanswered(self, frame))
     }
 
-    fn send_multicast<'a>(
-        &'a self,
-        group: u16,
-        profile: u16,
-        cluster: u16,
-        src_endpoint: u8,
-        payload: &'a [u8],
-    ) -> BoxFuture<'a, AdapterResult<()>> {
-        crate::boxed(self.multicast(group, profile, cluster, src_endpoint, payload))
+    fn send_multicast<'a>(&'a self, frame: Multicast<'a>) -> BoxFuture<'a, AdapterResult<()>> {
+        crate::boxed(self.multicast(frame))
     }
 
     /// For one router there is nothing to prepare: the controller asks the router.

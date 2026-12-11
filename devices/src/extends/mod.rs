@@ -7,6 +7,7 @@ mod battery;
 mod commands;
 mod commands_color;
 mod cover;
+mod green_power;
 mod ias;
 mod lock;
 mod measurement;
@@ -35,6 +36,7 @@ pub use cover::{
     fz_cover_position_tilt, invert_cover, tz_cover_mode, tz_cover_position_tilt, tz_cover_state,
     window_covering,
 };
+pub use green_power::generic_green_power;
 pub use ias::{IasZoneArgs, ManufacturerZoneAttribute, ias_zone_alarm};
 pub use lock::{
     LockArgs, fz_lock, fz_lock_operation_event, fz_lock_pin_code_response,

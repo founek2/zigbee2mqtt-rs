@@ -232,7 +232,8 @@ impl Bridge {
             .into_iter()
             .filter_map(|d| {
                 let settings = c.device_settings(d.ieee_addr);
-                if settings.disabled == Some(true) {
+                // zigbee2mqtt leaves Green Power devices out of the map
+                if settings.disabled == Some(true) || d.device_type == DeviceType::GreenPower {
                     return None;
                 }
                 let definition = c.zigbee().definition_for(&d).map(|def| {

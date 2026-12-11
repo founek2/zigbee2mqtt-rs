@@ -2,6 +2,7 @@
 //! codes), the domain types shared by every layer ([`types`]) and JavaScript semantics on JSON
 //! values ([`js`]). No I/O, no async, no application state.
 
+pub mod green_power;
 pub mod install_code;
 pub mod js;
 pub mod ota;

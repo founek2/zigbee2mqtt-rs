@@ -28,12 +28,9 @@ impl App {
             self.lock().config.block_device(ieee)?;
         }
         if !how.force {
-            self.zigbee
-                .request_leave(dev.nwk_addr, ieee)
-                .await
-                .context(
-                    "device did not confirm leaving the network (use force to remove anyway)",
-                )?;
+            self.zigbee.leave_network(&dev).await.context(
+                "device did not confirm leaving the network (use force to remove anyway)",
+            )?;
         }
         let friendly_name = self.friendly_name(ieee);
         self.forget(ieee);

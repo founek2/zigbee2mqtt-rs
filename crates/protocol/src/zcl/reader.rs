@@ -14,6 +14,10 @@ impl<'a> Reader<'a> {
     pub fn position(&self) -> usize {
         self.pos
     }
+    /// Moves to byte `pos` (herdsman `setPosition`); past the end every read fails.
+    pub fn seek(&mut self, pos: usize) {
+        self.pos = pos;
+    }
     pub fn remaining(&self) -> usize {
         self.buf.len().saturating_sub(self.pos)
     }
@@ -21,7 +25,9 @@ impl<'a> Reader<'a> {
         if self.remaining() < n {
             return None;
         }
-        let s = &self.buf[self.pos..self.pos + n];
+        // after a seek past the end only `take(0)` gets here
+        let start = self.pos.min(self.buf.len());
+        let s = &self.buf[start..start + n];
         self.pos += n;
         Some(s)
     }

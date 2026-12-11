@@ -4,6 +4,7 @@
 //! send in [`decode`].
 
 mod decode;
+mod gpd;
 mod table;
 
 pub use decode::decode_command;
@@ -163,6 +164,7 @@ pub mod buffalo {
     pub const EXTENSION_FIELD_SETS: u16 = 1006;
     pub const LIST_THERMO_TRANSITIONS: u16 = 1007;
     pub const BUFFER: u16 = 1008;
+    pub const GPD_FRAME: u16 = 1009;
     pub const STRUCTURED_SELECTOR: u16 = 1010;
     pub const LIST_TUYA_DATAPOINT_VALUES: u16 = 1011;
     pub const LIST_MIBOXER_ZONES: u16 = 1012;
@@ -363,6 +365,7 @@ fn write(out: &mut Vec<u8>, data_type: u16, value: &Json) -> Result<()> {
                 write_value(out, dt::UINT8, field(e, "zoneNum"))?;
             }
         }
+        buffalo::GPD_FRAME => gpd::write(out, value)?,
         buffalo::BIG_ENDIAN_UINT24 => {
             let v = u32::try_from(
                 value

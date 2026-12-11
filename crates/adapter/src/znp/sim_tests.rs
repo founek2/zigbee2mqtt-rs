@@ -123,7 +123,13 @@ async fn data_confirms_are_awaited() {
     );
     let start = tokio::time::Instant::now();
     adapter
-        .send_multicast(5, HA_PROFILE, 6, 1, &[0x11, 2, 0x02])
+        .send_multicast(Multicast {
+            destination: crate::Destination::Group(5),
+            profile: HA_PROFILE,
+            cluster: 6,
+            src_endpoint: 1,
+            payload: &[0x11, 2, 0x02],
+        })
         .await
         .unwrap();
     assert!(start.elapsed() >= Duration::from_millis(200));

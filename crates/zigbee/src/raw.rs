@@ -2,6 +2,7 @@
 //! names (herdsman's tables), sent to an endpoint or a group, answered with the response as it
 //! came (no status check).
 
+use adapter::Destination;
 use anyhow::{Result, anyhow, bail};
 use serde_json::Value as Json;
 
@@ -86,7 +87,7 @@ impl Zigbee {
             }
             RawDestination::Group(group) => {
                 let req = raw.request(0, 0xff)?.wait(false);
-                self.zcl_multicast(group, &req).await?;
+                self.zcl_multicast(Destination::Group(group), &req).await?;
                 Ok(None)
             }
         }

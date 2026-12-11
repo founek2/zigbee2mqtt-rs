@@ -25,7 +25,11 @@ use crate::backup::{CoordinatorBackup, channels_from_mask};
 use protocol::types::Ieee;
 
 /// zigbee-herdsman `ezsp.ts` `ZA_MAX_HOPS`.
-const ZA_MAX_HOPS: u8 = 12;
+pub(super) const ZA_MAX_HOPS: u8 = 12;
+/// `EmberIncomingMessageType.BROADCAST_LOOPBACK`
+const BROADCAST_LOOPBACK: u8 = 5;
+/// zigbee-herdsman `ZDO_REQUEST_RADIUS`
+pub(super) const ZDO_REQUEST_RADIUS: u8 = 0xff;
 
 pub(super) async fn actor<T: Transport + 'static>(
     mut ncp: Ncp<T>,
@@ -117,16 +121,17 @@ async fn handle<T: Transport>(ncp: &mut Ncp<T>, req: Request) {
         Request::Broadcast {
             destination,
             frame,
+            radius,
             payload,
             reply,
         } => {
-            // zigbee-herdsman's ZDO broadcast: no alias, `ZDO_REQUEST_RADIUS`
+            // zigbee-herdsman `ezsp.send(BROADCAST, ..)`: no alias
             let send = SendBroadcast {
                 alias: NodeId::NULL,
                 destination: NodeId(destination),
                 nwk_sequence: 0,
                 aps_frame: frame,
-                radius: 0xff,
+                radius,
                 message_tag: next_tag(),
                 message: payload,
             };
@@ -261,6 +266,12 @@ async fn backup<T: Transport>(ncp: &mut Ncp<T>) -> Result<CoordinatorBackup> {
 
 pub(super) async fn forward(cb: Callback, events: &mpsc::Sender<AdapterEvent>) {
     let event = match cb {
+        // herdsman drops its own Green Power broadcasts coming back (`BROADCAST_LOOPBACK`)
+        Callback::IncomingMessage {
+            message_type: BROADCAST_LOOPBACK,
+            aps_frame,
+            ..
+        } if aps_frame.profile_id == protocol::green_power::PROFILE => return,
         Callback::IncomingMessage {
             message_type,
             aps_frame,
@@ -276,9 +287,37 @@ pub(super) async fn forward(cb: Callback, events: &mpsc::Sender<AdapterEvent>) {
             lqi: last_hop_lqi,
             group: aps_frame.group_id,
             // EmberIncomingMessageType BROADCAST (4) / BROADCAST_LOOPBACK (5)
-            broadcast: matches!(message_type, 4 | 5),
+            broadcast: matches!(message_type, 4 | BROADCAST_LOOPBACK),
             data: payload,
         },
+        Callback::GpepIncomingMessage {
+            sequence_number,
+            address,
+            security_level,
+            key_type,
+            bidirectional_info,
+            frame_counter,
+            command_id,
+            payload,
+            last_hop_lqi,
+            ..
+        } => {
+            let frame = super::green_power::GpdFrame {
+                sequence_number,
+                address,
+                security_level,
+                key_type,
+                bidirectional_info,
+                frame_counter,
+                command_id,
+                payload,
+                lqi: last_hop_lqi,
+            };
+            match super::green_power::incoming(frame) {
+                Some(event) => event,
+                None => return,
+            }
+        }
         Callback::TrustCenterJoin {
             node_id,
             eui64,

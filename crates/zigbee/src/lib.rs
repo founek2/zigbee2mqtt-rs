@@ -15,6 +15,7 @@ mod configure;
 mod error;
 mod events;
 mod execute;
+mod green_power;
 mod groups;
 mod host;
 mod ias;

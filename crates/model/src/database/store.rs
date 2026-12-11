@@ -36,7 +36,7 @@ pub struct Database {
     /// herdsman `nwkToIeeeCache`: the device that last took a network address
     by_nwk: HashMap<u16, Ieee>,
     groups: Vec<GroupRecord>,
-    /// Lines we do not model (Green Power devices, ...) are kept verbatim.
+    /// Lines we do not model (an unknown `type`) are kept verbatim.
     other: Vec<Json>,
     /// The most urgent change not written yet
     dirty: Option<Change>,
@@ -60,7 +60,7 @@ impl Database {
             {
                 let json: Json = serde_json::from_str(line)
                     .with_context(|| format!("{}:{}", path.display(), n + 1))?;
-                // devices we model; groups, Green Power devices, ... are kept verbatim
+                // devices and groups we model; other lines are kept verbatim
                 let is_device = json
                     .get("type")
                     .and_then(Json::as_str)

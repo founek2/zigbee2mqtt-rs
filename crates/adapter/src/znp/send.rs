@@ -20,7 +20,7 @@ use zigbee_znp::Request;
 use zigbee_znp::ids::addr_mode;
 
 use super::{DEFAULT_RADIUS, MAX_AF_DATA, ZnpAdapter, startup, status};
-use crate::{Unicast, ZIGBEE_DIRECT_CLUSTER};
+use crate::{Destination, Multicast, Unicast, ZIGBEE_DIRECT_CLUSTER};
 use protocol::zdo;
 
 /// The data confirm of a frame to a device: herdsman waits as long as for the response.
@@ -318,18 +318,47 @@ impl ZnpAdapter {
         Ok(true)
     }
 
-    /// herdsman `sendZclFrameToGroup`: `AF_DATA_REQUEST_EXT` with group addressing, sent
-    /// again while the confirm reports a busy channel or full buffers, then a pause for the
-    /// frame to settle in the network.
-    pub(super) async fn multicast(
+    /// herdsman `sendZclFrameToGroup` and `sendZclFrameToAll`, then a pause for the frame to
+    /// settle in the network.
+    pub(super) async fn multicast(&self, m: Multicast<'_>) -> Result<()> {
+        let src_endpoint = startup::source_endpoint(m.src_endpoint, m.profile)?;
+        match m.destination {
+            Destination::Group(group) => {
+                self.group_request(group, src_endpoint, m.cluster, m.payload)
+                    .await?;
+            }
+            // `AF_DATA_REQUEST_EXT` to the 16 bit broadcast address, its confirm not waited for
+            Destination::Broadcast { address, endpoint } => {
+                (self.znp)
+                    .request_ok(Request::AfDataRequestExt {
+                        addr_mode: addr_mode::SHORT,
+                        destination: u64::from(address),
+                        destination_endpoint: endpoint,
+                        destination_pan: 0,
+                        source_endpoint: src_endpoint,
+                        cluster: m.cluster,
+                        trans_id: self.next_trans_id(),
+                        options: 0,
+                        radius: DEFAULT_RADIUS,
+                        data: m.payload.to_vec(),
+                    })
+                    .await
+                    .with_context(|| format!("broadcast to {address:#06x} failed"))?;
+            }
+        }
+        tokio::time::sleep(MULTICAST_HOLD).await;
+        Ok(())
+    }
+
+    /// `AF_DATA_REQUEST_EXT` with group addressing, sent again while the confirm reports a
+    /// busy channel or full buffers.
+    async fn group_request(
         &self,
         group: u16,
-        profile: u16,
-        cluster: u16,
         src_endpoint: u8,
+        cluster: u16,
         payload: &[u8],
     ) -> Result<()> {
-        let src_endpoint = startup::source_endpoint(src_endpoint, profile)?;
         let mut retries = GROUP_RETRIES;
         loop {
             let trans_id = self.next_trans_id();
@@ -361,7 +390,6 @@ impl ZnpAdapter {
                 _ => return Err(DataConfirmError(Some(status)).into()),
             }
         }
-        tokio::time::sleep(MULTICAST_HOLD).await;
         Ok(())
     }
 }

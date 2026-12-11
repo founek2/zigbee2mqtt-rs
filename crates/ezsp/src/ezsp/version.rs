@@ -54,6 +54,10 @@ impl ProtocolVersion {
     /// site says nothing about why it matters.
     pub const WIDER_STATUS: Self = Self(0x0e);
 
+    /// The version from which `gpepIncomingMessageHandler` ends with the received packet's
+    /// information (`sl_zigbee_rx_packet_info_t`; zigbee-herdsman `version < 0x10`).
+    pub const GP_PACKET_INFO: Self = Self(0x10);
+
     /// Wraps a raw version number.
     pub const fn new(raw: u8) -> Self {
         Self(raw)
@@ -67,6 +71,11 @@ impl ProtocolVersion {
     /// Whether this crate knows how to speak it.
     pub const fn is_supported(self) -> bool {
         self.0 >= Self::MIN_SUPPORTED.0 && self.0 <= Self::MAX_SUPPORTED.0
+    }
+
+    /// Whether `gpepIncomingMessageHandler` carries the packet information.
+    pub const fn has_gp_packet_info(self) -> bool {
+        self.0 >= Self::GP_PACKET_INFO.0
     }
 
     /// Whether a status field is four bytes rather than one.

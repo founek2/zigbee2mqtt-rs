@@ -93,7 +93,7 @@ impl GraphvizColors {
         match device_type {
             DeviceType::Coordinator => (&self.fill.coordinator, &self.font.coordinator),
             DeviceType::Router => (&self.fill.router, &self.font.router),
-            DeviceType::EndDevice | DeviceType::Unknown => {
+            DeviceType::EndDevice | DeviceType::Unknown | DeviceType::GreenPower => {
                 (&self.fill.enddevice, &self.font.enddevice)
             }
         }

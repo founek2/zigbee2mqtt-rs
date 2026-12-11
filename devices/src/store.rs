@@ -51,8 +51,17 @@ impl PanelStatus {
     }
 }
 
-/// Transaction ids per endpoint with their expiry, see [`DeviceStore::already_processed`].
-type Processed = HashMap<i64, Vec<(i64, Instant)>>;
+/// What herdsman-converters' `hasAlreadyProcessedMessage` keeps transaction ids under, per
+/// device: the message's endpoint (its default `${ieee}-${endpoint}`) or a converter's own key.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum TransactionKey {
+    Endpoint(i64),
+    /// The `key` argument (`${ieee}_${commandID}` of `genericGreenPower`)
+    Named(String),
+}
+
+/// Transaction ids per key with their expiry, see [`DeviceStore::already_processed`].
+type Processed = HashMap<TransactionKey, Vec<(i64, Instant)>>;
 
 impl DeviceStore {
     /// Runs `f` on the value of `key` for `ieee` (created with `T::default()`). The store is
@@ -81,24 +90,24 @@ impl DeviceStore {
         self.devices.lock().remove(&ieee);
     }
 
-    /// zigbee-herdsman-converters `hasAlreadyProcessedMessage(msg, model)`: never for a
-    /// definition with `meta.publishDuplicateTransaction`, else [`Self::seen_transaction`].
+    /// zigbee-herdsman-converters `hasAlreadyProcessedMessage(msg, model, id, key)`: never for
+    /// a definition with `meta.publishDuplicateTransaction`, else [`Self::seen_transaction`].
     pub fn already_processed(
         &self,
         publish_duplicate_transaction: bool,
         ieee: Ieee,
-        endpoint: i64,
+        key: TransactionKey,
         id: i64,
     ) -> bool {
-        !publish_duplicate_transaction && self.seen_transaction(ieee, endpoint, id)
+        !publish_duplicate_transaction && self.seen_transaction(ieee, key, id)
     }
 
-    /// A transaction id seen in the last 10 s on the same device endpoint is a duplicate; the
-    /// last 5 ids are kept per endpoint.
-    fn seen_transaction(&self, ieee: Ieee, endpoint: i64, id: i64) -> bool {
+    /// A transaction id seen in the last 10 s under the same key is a duplicate; the last 5 ids
+    /// are kept per key.
+    fn seen_transaction(&self, ieee: Ieee, key: TransactionKey, id: i64) -> bool {
         let now = Instant::now();
         self.with(ieee, "processed", |processed: &mut Processed| {
-            let entries = processed.entry(endpoint).or_default();
+            let entries = processed.entry(key).or_default();
             if entries.iter().any(|(i, expiry)| *i == id && *expiry > now) {
                 return true;
             }
@@ -182,16 +191,26 @@ impl DeviceStore {
 mod tests {
     use super::*;
 
+    fn ep(endpoint: i64) -> TransactionKey {
+        TransactionKey::Endpoint(endpoint)
+    }
+
     #[test]
     fn duplicates_are_detected_per_device_endpoint() {
         let store = DeviceStore::default();
-        assert!(!store.seen_transaction(Ieee(1), 1, 7));
-        assert!(store.seen_transaction(Ieee(1), 1, 7));
-        assert!(!store.seen_transaction(Ieee(1), 2, 7), "other endpoint");
-        assert!(!store.seen_transaction(Ieee(2), 1, 7), "other device");
+        assert!(!store.seen_transaction(Ieee(1), ep(1), 7));
+        assert!(store.seen_transaction(Ieee(1), ep(1), 7));
+        assert!(!store.seen_transaction(Ieee(1), ep(2), 7), "other endpoint");
+        assert!(!store.seen_transaction(Ieee(2), ep(1), 7), "other device");
+        let named = || TransactionKey::Named("0x0000000000000001_34".into());
+        assert!(
+            !store.seen_transaction(Ieee(1), named(), 7),
+            "a key of its own"
+        );
+        assert!(store.seen_transaction(Ieee(1), named(), 7));
         store.clear(Ieee(1));
         assert!(
-            !store.seen_transaction(Ieee(1), 1, 7),
+            !store.seen_transaction(Ieee(1), ep(1), 7),
             "forgotten after clear"
         );
     }
@@ -200,13 +219,13 @@ mod tests {
     fn only_the_last_five_ids_are_kept() {
         let store = DeviceStore::default();
         for id in 0..6 {
-            assert!(!store.seen_transaction(Ieee(1), 1, id));
+            assert!(!store.seen_transaction(Ieee(1), ep(1), id));
         }
         assert!(
-            !store.seen_transaction(Ieee(1), 1, 0),
+            !store.seen_transaction(Ieee(1), ep(1), 0),
             "the oldest id was dropped"
         );
-        assert!(store.seen_transaction(Ieee(1), 1, 5));
+        assert!(store.seen_transaction(Ieee(1), ep(1), 5));
     }
 
     #[test]

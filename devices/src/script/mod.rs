@@ -48,9 +48,9 @@ pub use load::{Loaded, load_file, load_source};
 use parking_lot::Mutex;
 use std::sync::Arc;
 
-use crate::DeviceStore;
+use crate::{DeviceStore, TransactionKey};
 
-use rhai::{Engine, EvalAltResult, FuncRegistration, Map, OptimizationLevel};
+use rhai::{Dynamic, Engine, EvalAltResult, FuncRegistration, Map, OptimizationLevel};
 
 use crate::exposes::Expose;
 use crate::extends::{self, BatteryArgs};
@@ -185,30 +185,53 @@ pub fn engine_with_imports(store: Arc<DeviceStore>) -> (Engine, Collector, Impor
     engine.register_fn("battery", |args: Map| -> RhaiResult<Extend> {
         Ok(extends::battery(battery_args(&args)?))
     });
-    // utils.hasAlreadyProcessedMessage(msg, model)
+    // utils.hasAlreadyProcessedMessage(msg, model) / (msg, model, id, key)
     native::register(&mut engine, &store);
+    let processed = store.clone();
     FuncRegistration::new("already_processed")
         .with_volatility(true)
         .register_into_engine(&mut engine, move |msg: Map, meta: Map| -> bool {
             let tsn = msg.get("tsn").and_then(|v| v.as_int().ok());
-            let ieee = meta
-                .get("device")
-                .and_then(|d| d.clone().try_cast::<Map>())
-                .and_then(|d| d.get("ieee_address")?.to_string().parse::<Ieee>().ok());
             let endpoint = msg
                 .get("endpoint")
                 .and_then(|v| v.as_int().ok())
                 .unwrap_or(0);
-            let publish_duplicates = flag(&meta, "publish_duplicate_transaction", false);
-            match (ieee, tsn) {
-                (Some(ieee), Some(tsn)) => {
-                    store.already_processed(publish_duplicates, ieee, endpoint, tsn)
-                }
-                _ => false,
-            }
+            already_processed(&processed, &meta, TransactionKey::Endpoint(endpoint), tsn)
         });
+    FuncRegistration::new("already_processed")
+        .with_volatility(true)
+        .register_into_engine(
+            &mut engine,
+            move |msg: Map, meta: Map, id: Dynamic, key: &str| -> bool {
+                // herdsman `id ?? msg.meta.zclTransactionSequenceNumber`
+                let id = id
+                    .as_int()
+                    .ok()
+                    .or_else(|| msg.get("tsn").and_then(|v| v.as_int().ok()));
+                already_processed(&store, &meta, TransactionKey::Named(key.into()), id)
+            },
+        );
     register_utils(&mut engine);
     (engine, collector, import_cache)
+}
+
+/// [`DeviceStore::already_processed`] for a script: the device of `meta`, nothing without one
+/// or without a transaction id.
+fn already_processed(
+    store: &DeviceStore,
+    meta: &Map,
+    key: TransactionKey,
+    id: Option<i64>,
+) -> bool {
+    let ieee = meta
+        .get("device")
+        .and_then(|d| d.clone().try_cast::<Map>())
+        .and_then(|d| d.get("ieee_address")?.to_string().parse::<Ieee>().ok());
+    let publish_duplicates = flag(meta, "publish_duplicate_transaction", false);
+    match (ieee, id) {
+        (Some(ieee), Some(id)) => store.already_processed(publish_duplicates, ieee, key, id),
+        _ => false,
+    }
 }
 
 #[cfg(test)]
@@ -230,6 +253,12 @@ mod tests {
         let seen = || engine.eval_ast::<bool>(&ast).unwrap();
         // the second message with the same transaction number is a duplicate
         assert_eq!((seen(), seen()), (false, true));
+
+        // a key of its own (genericGreenPower's), the frame counter as id
+        let script = r#"already_processed(#{ tsn: 7, endpoint: 1 }, #{ device: #{ ieee_address: "0x01" } }, 10, "0x01_34")"#;
+        let ast = engine.compile(script).unwrap();
+        let seen = || engine.eval_ast::<bool>(&ast).unwrap();
+        assert_eq!((seen(), seen()), (false, true));
     }
 
     /// A script calls native converters only from inside a converter (they need its message
@@ -237,12 +266,7 @@ mod tests {
     #[test]
     fn native_converter_calls_need_a_converter() {
         let (engine, _) = engine(Arc::new(DeviceStore::default()));
-        let err = |script: &str| {
-            engine
-                .eval::<rhai::Dynamic>(script)
-                .unwrap_err()
-                .to_string()
-        };
+        let err = |script: &str| engine.eval::<Dynamic>(script).unwrap_err().to_string();
         let e = err("fz::humidity().convert(#{ data: #{} }, #{})");
         assert!(e.contains("convert: only inside a converter"), "{e}");
         let e = err(r#"tz::on_off().convert_set("state", "ON", #{})"#);

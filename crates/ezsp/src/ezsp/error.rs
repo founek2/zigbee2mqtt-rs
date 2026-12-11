@@ -121,6 +121,16 @@ pub enum EzspError {
         status: SlStatus,
     },
 
+    /// The NCP answered `invalidCommand`: it does not know the command, or
+    /// cannot run it in its current state.
+    #[error("{frame_id} rejected by the NCP (invalidCommand, status 0x{reason:02x})")]
+    InvalidCommand {
+        /// The command that was refused.
+        frame_id: FrameId,
+        /// The `EzspStatus` the NCP gave.
+        reason: u8,
+    },
+
     /// No response arrived in time.
     #[error("{frame_id} timed out")]
     Timeout {

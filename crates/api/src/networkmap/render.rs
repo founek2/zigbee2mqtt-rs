@@ -79,7 +79,9 @@ pub(super) fn graphviz(
         let shape = match n.device_type {
             DeviceType::Coordinator => "bold, filled",
             DeviceType::Router => "rounded, filled",
-            DeviceType::EndDevice | DeviceType::Unknown => "rounded, dashed, filled",
+            DeviceType::EndDevice | DeviceType::Unknown | DeviceType::GreenPower => {
+                "rounded, dashed, filled"
+            }
         };
         let _ = writeln!(
             text,
