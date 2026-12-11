@@ -8,7 +8,8 @@
 # executables, then each image is assembled from its binary by the Dockerfile's `prebuilt`
 # stage (BINARY=prebuilt). Nothing runs emulated: the image is `scratch` plus files, and the
 # assets stage runs on the build platform. Each image gets `<hash>-<arch>`, then `<hash>` and
-# `latest` are (re)created from all of them (ci/lib.sh). --no-push only builds the local images
+# `latest` are (re)created from all of them, and `<version>` (Cargo.toml's, e.g. `0.9.1`) unless
+# it already exists (ci/lib.sh). --no-push only builds the local images
 # (`<first image>:<hash>-<arch>`).
 #
 # Override the targets with IMAGES="registry/a registry/b" (or IMAGE=... for a single one) and the

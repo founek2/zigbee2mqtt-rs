@@ -1,6 +1,7 @@
 # Shared by ci/build.sh and ci/build_all.sh: publishing per-architecture images and the
-# multi-arch `<hash>` / `latest` manifests. Source it after `set -euo pipefail` and `cd` to the
-# repository root.
+# multi-arch `<hash>`, `latest` and `<version>` manifests (`<version>`: the root package's version
+# in Cargo.toml, e.g. `0.9.1`, created once and never overwritten). Source it after
+# `set -euo pipefail` and `cd` to the repository root. Needs cargo, jq and docker buildx.
 #
 # Settings (environment):
 #   IMAGES  the images to publish to, space separated (IMAGE=... for a single one)
@@ -11,6 +12,12 @@ ARCHES="${ARCHES:-amd64 arm64}"
 read -ra images <<<"${IMAGES}"
 
 GIT_HASH="$(git rev-parse --short HEAD)"
+VERSION="$(cargo metadata --no-deps --format-version 1 \
+    | jq -r '.packages[] | select(.name == "zigbee2mqtt-rs") | .version')"
+if [[ -z "${VERSION}" ]]; then
+    echo "error: no version of the zigbee2mqtt-rs package in Cargo.toml" >&2
+    exit 1
+fi
 if [[ -n "$(git status --porcelain)" ]]; then
     echo "warning: working tree is dirty, image ${GIT_HASH} will not match the commit" >&2
 fi
@@ -33,8 +40,23 @@ push_arch() {
     docker push "${tag}"
 }
 
+# Whether TAG ($1) is in the registry. Fails (exits) when the registry can't tell, so a tag that
+# must not be overwritten isn't taken as missing.
+tag_exists() {
+    local out
+    if out="$(docker buildx imagetools inspect "$1" 2>&1)"; then
+        return 0
+    elif grep -qi "not found" <<<"${out}"; then
+        return 1
+    fi
+    echo "error: can't tell whether $1 exists:" >&2
+    echo "${out}" >&2
+    exit 1
+}
+
 # (Re)creates IMAGE's ($1) `<hash>` manifest from every `<hash>-<arch>` of ARCHES in the
-# registry, and `latest` once all of them are there (so `latest` is always multi-arch).
+# registry; once all of them are there (so these are always multi-arch) also `latest`, and
+# `<version>` unless it already exists (a released version is never replaced).
 publish_manifest() {
     local image="$1"
     local sources=() arch tag
@@ -58,6 +80,12 @@ publish_manifest() {
     if [[ ${#sources[@]} -eq ${#all_arches[@]} ]]; then
         tags+=(-t "${image}:latest")
         echo "All architectures present, publishing ${image}:${GIT_HASH} and ${image}:latest"
+        if tag_exists "${image}:${VERSION}"; then
+            echo "${image}:${VERSION} already exists, left unchanged"
+        else
+            tags+=(-t "${image}:${VERSION}")
+            echo "Publishing ${image}:${VERSION}"
+        fi
     else
         echo "Not all architectures present (${ARCHES}), publishing ${image}:${GIT_HASH} only, latest unchanged"
     fi

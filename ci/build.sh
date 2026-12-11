@@ -6,7 +6,8 @@
 #
 # Each run pushes `<hash>-<arch>` (e.g. `abc1234-amd64`), then looks up which of the
 # architectures in ARCHES already have a `<hash>-<arch>` tag in the registry and (re)creates the
-# `<hash>` tag from all of them. `latest` is updated only when all ARCHES are present. Run it on
+# `<hash>` tag from all of them. `latest` is updated only when all ARCHES are present, and so is
+# `<version>` (Cargo.toml's), which is created once and never overwritten. Run it on
 # x86 first, then on arm64 (same commit): the second run merges both into one multi-arch image
 # and moves `latest` to it. Each image in IMAGES is handled on its own. ci/build_all.sh builds
 # both architectures on one machine instead.
