@@ -138,6 +138,16 @@ pub enum Action {
     /// converters calling `publish(..)` before returning their own payload). Elsewhere like
     /// [`Action::PublishState`].
     PublishBefore(Payload),
+    /// herdsman `endpoint.commandResponse("greenPower", "response", {options: 0, tempMaster,
+    /// tempMasterTx: channel - 11, srcID, gpdCmd, gpdPayload}, {srcEndpoint: 242,
+    /// disableDefaultResponse: true})` from a Green Power device's converter: `frame` (its
+    /// command ID is `gpdCmd`) for the device with `source_id`, through the proxy
+    /// `temp_master`, sent to the device's endpoint 242. The core fills in the channel.
+    GreenPowerResponse {
+        temp_master: u16,
+        source_id: u32,
+        frame: protocol::zcl::specific::GpdFrame,
+    },
     /// Executes `action` after `ms` milliseconds; [`Action::CancelTimers`] with the same `key`
     /// cancels it (herdsman timers kept in `globalStore`, e.g. `no_occupancy_since`).
     Timer {
@@ -667,6 +677,7 @@ impl Action {
             leaf @ (Action::Zcl(_)
             | Action::SetDeviceField { .. }
             | Action::WithOptions { .. }
+            | Action::GreenPowerResponse { .. }
             | Action::ScaledReporting { .. }
             | Action::ExpectRead { .. }
             | Action::ExpectStatus { .. }

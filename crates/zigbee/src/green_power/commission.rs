@@ -141,7 +141,7 @@ impl Zigbee {
     }
 
     /// herdsman `channel - 11`: the channel as Green Power frames number it.
-    fn operational_channel(&self) -> u8 {
+    pub(super) fn operational_channel(&self) -> u8 {
         self.network().channel.saturating_sub(11)
     }
 

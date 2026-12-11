@@ -17,7 +17,7 @@ use adapter::Destination;
 use model::database::DeviceRecord;
 use protocol::green_power::{self, Notification, gpd_command};
 use protocol::types::Ieee;
-use protocol::zcl::specific::ClusterCommand;
+use protocol::zcl::specific::{ClusterCommand, GpdFrame};
 use protocol::zcl::{Clusters, Frame};
 
 /// herdsman `BroadcastAddress.RX_ON_WHEN_IDLE`, where `sendZclFrameToAll` sends the sink's
@@ -29,7 +29,8 @@ const RX_ON_WHEN_IDLE: u16 = 0xfffd;
 pub(super) enum Proxies {
     /// Every proxy (herdsman `sendZclFrameToAll` to `RX_ON_WHEN_IDLE`).
     All,
-    /// One proxy (or the coordinator) by network address.
+    /// One proxy (or the coordinator, or a Green Power device's own address) by network
+    /// address.
     One(u16),
 }
 
@@ -133,6 +134,23 @@ impl Zigbee {
             }
             Proxies::One(_) => self.zcl_transmit(req).await.map(drop),
         }
+    }
+
+    /// [`Action::GreenPowerResponse`]: a greenPower `response` carrying `frame` for the device with `source_id`, through the proxy `temp_master`, on
+    /// the network's channel, unicast to the device's endpoint 242 at `nwk` (herdsman
+    /// `msg.endpoint.commandResponse(..)` of a converter).
+    ///
+    /// [`Action::GreenPowerResponse`]: devices::Action::GreenPowerResponse
+    pub(super) async fn answer_green_power(
+        &self,
+        nwk: u16,
+        temp_master: u16,
+        source_id: u32,
+        frame: GpdFrame,
+    ) -> Result<()> {
+        let channel = self.operational_channel();
+        let response = green_power::response(temp_master, channel, source_id, frame);
+        self.send_green_power(Proxies::One(nwk), &response).await
     }
 
     /// herdsman `GreenPower.permitJoin`: proxies enter (`seconds` > 0) or leave commissioning

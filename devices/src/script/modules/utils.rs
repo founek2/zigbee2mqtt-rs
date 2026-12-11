@@ -97,6 +97,8 @@ pub(in crate::script) fn register_utils(engine: &mut Engine) {
     });
     // herdsman's `logger.warning(text, NS)`
     engine.register_fn("log_warning", |text: &str| tracing::warn!("{text}"));
+    // herdsman's `logger.error(text, NS)`
+    engine.register_fn("log_error", |text: &str| tracing::error!("{text}"));
     engine.register_fn("parse_json", |text: &str| -> RhaiResult<Dynamic> {
         serde_json::from_str::<serde_json::Value>(text)
             .map(|v| super::super::convert::to_dyn(&v))

@@ -184,6 +184,17 @@ impl Zigbee {
                 }
                 Ok(())
             }
+            Action::GreenPowerResponse {
+                temp_master,
+                source_id,
+                frame,
+            } => match device_only(target, action) {
+                Some(ieee) => {
+                    let nwk = self.device_snapshot(ieee)?.nwk_addr;
+                    (self.answer_green_power(nwk, *temp_master, *source_id, frame.clone())).await
+                }
+                None => Ok(()),
+            },
             Action::PublishState(payload) | Action::PublishBefore(payload) => {
                 self.host().publish_state(target.entity(), payload.clone());
                 Ok(())

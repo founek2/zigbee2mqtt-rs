@@ -23,6 +23,8 @@ device(#{
     fingerprint: [#{ model_id: "TS0601", manufacturer_name: "_TZE200_x", type: "EndDevice",
                      endpoints: [#{ id: 1, profile_id: 260, device_id: 81, input_clusters: [0, 6], output_clusters: [25] }],
                      priority: 0 }],                    // fingerprint (modelID → model_id, ...)
+    // Green Power: #{ model_id: "GreenPower_2", ieee_addr: "^0x00000000017.....$" } (ieeeAddr:
+    // only an anchored address with `.` wildcards)
     white_label: [#{ vendor: "SONOFF", model: "MINI-ZBD", description: "...", fingerprint: [...] }],
     model: "SP-EUC01", vendor: "Aqara", description: "Smart plug EU",
     device_type: "Router",                              // m.forceDeviceType({type})
@@ -196,6 +198,7 @@ numeric exposes are added automatically, and `linkquality` is appended. Don't ad
 | `tz.battery_percentage_remaining` | `tz::battery_percentage_remaining()` |
 | `m.pressure({reporting, fzConvert})` | `pressure(#{ reporting: #{..} or false, from_zigbee: lumi::fz_pressure() })` (`from_zigbee` replaces the numeric's converter) |
 | `m.identify({isSleepy: true, endpointNames: ["l1"]})` | `identify(#{ is_sleepy: true, endpoint_names: ["l1"] })` |
+| `m.genericGreenPower()` | `generic_green_power()` (the commands of a Green Power device as `action` / `payload`) |
 | `m.binary({name, cluster, attribute, valueOn: ["ON", 1], valueOff: ["OFF", 0], description, access, entityCategory, label, reporting, zigbeeCommandOptions: {manufacturerCode}})` | `binary(#{ name, cluster, attribute, value_on: ["ON", 1], value_off: ["OFF", 0], description, access: "ALL", entity_category: "config", label, reporting: #{min, max, change}, manufacturer_code: 0x1286 })`. `endpointName(s)` → `endpoint_name` (one or an array): an expose per endpoint (`<name>_<endpoint>`), reports only from those endpoints. The same `endpoint_names` exists for `numeric` / `enum_lookup` |
 | `cluster: 0xfc11, attribute: {ID: 0x2000, type: 0x20}` (an attribute by ID) | `cluster: 0xfc11, attribute: #{ id: 0x2000, type: 0x20 }` (`type` as number or name, used for writes); reports carry the ID as key (`"8192"`) |
 | `fzConvert: (model, msg, ...) => {...}` of `m.numeric` & co | herdsman's `fzConvert` replaces the extend's converter: `without_from_zigbee(numeric(...))` keeps exposes / toZigbee / configure, then a local `extend(#{ from_zigbee: [#{ cluster, types: ["attributeReport", "readResponse"], convert: |msg, meta| .. }] })` after it (the Tuya translator writes this from the hand translations in `scripts/tuya/inline.py`); `fzConvert: () => {}` → `without_from_zigbee(numeric(...))`; `without_to_zigbee(ext)` drops an extend's toZigbee (`fromZigbee: [tuya.fz.datapoints]` without `tuya.tz.datapoints`) |
@@ -411,7 +414,7 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
   or `sonoff::if_firmware(version, #{..}, [actions], [otherwise])` (an unknown firmware fails both
   `higher` and `lower`, so `if (!gate(device))` needs the `otherwise` list).
 * **IKEA** (`lib/ikea.ts`): `ikea::battery()` (`ikeaBattery()`: percentage halved except firmware that reports 100 %), `ikea::configure_gen_poll_ctrl()` / `configure_gen_poll_ctrl(endpoint)` (`ikeaConfigureGenPollCtrl`: check-in interval 172800 on firmware 24+). Not ported: `ikeaConfigureRemote` (binds to group 901), `tradfriOccupancy`, `ikeaDotsClick`
-* **Legrand / BTicino** (`lib/legrand.ts`): clusters `legrand::devices_cluster()`, `devices2_cluster()`, `devices3_cluster()`, `closures_window_covering_cluster()`, `ha_electrical_measurement_cluster()` (`legrandExtend.*`); `legrand::fz_cluster_fc01()`, `fz_binary_input_on_off()`, `fz_binary_input_moving()`, `fz_scenes()`, `fz_master_switch_center()`, `fz_power_alarm()`, `fz_pilot_wire_mode()` (`fzLegrand.*`), `legrand::stop_poll_on_checkin()` (a responder, allowed in `from_zigbee`); `legrand::tz_led_mode()`, `tz_identify()`, `tz_legrand_device_mode()`, `tz_auto_mode()`, `tz_pilot_wire_mode()`, `tz_power_alarm()` (`tzLegrand.*`); `legrand::read_initial_battery_state()` (the `readInitialBatteryState` onEvent, an extend); `legrand::MANUFACTURER_CODE`. Not ported: covers, Green Power, `light_state_device_mode_aware`
+* **Legrand / BTicino** (`lib/legrand.ts`): clusters `legrand::devices_cluster()`, `devices2_cluster()`, `devices3_cluster()`, `closures_window_covering_cluster()`, `ha_electrical_measurement_cluster()` (`legrandExtend.*`); `legrand::fz_cluster_fc01()`, `fz_binary_input_on_off()`, `fz_binary_input_moving()`, `fz_scenes()`, `fz_master_switch_center()`, `fz_power_alarm()`, `fz_pilot_wire_mode()` (`fzLegrand.*`), `legrand::stop_poll_on_checkin()` (a responder, allowed in `from_zigbee`); `legrand::tz_led_mode()`, `tz_identify()`, `tz_legrand_device_mode()`, `tz_auto_mode()`, `tz_pilot_wire_mode()`, `tz_power_alarm()` (`tzLegrand.*`); `legrand::read_initial_battery_state()` (the `readInitialBatteryState` onEvent, an extend); `legrand::MANUFACTURER_CODE`; `fzLegrand.greenpower` is the base module `devices/legrand/base/green_power.rhai`. Not ported: covers, `light_state_device_mode_aware`
 * **Develco / frient**: `develco::gen_basic_cluster()`, `ias_zone_cluster()`, `air_quality_cluster()`, `se_metering_cluster()` (`addCustomCluster*` / `addCustomDevelco*Cluster`), `develco::read_gen_basic_primary_versions()` (versions into the device's software build ID / hardware version), `develco::fault_status()`, `develco::battery_low_aa()`, `develco::fz_metering()` (`develco.fz.metering`: `fz.metering` that drops messages with `currentSummDelivered === 0`; `electricity_meter(#{ fz_metering: develco::fz_metering() })`), `develco::MANUFACTURER_CODE`. `develco.temperature` / `deviceTemperature` / `currentSummation` / `pulseConfiguration` are `temperature` / `device_temperature` / `numeric` with Develco's defaults (emit.py `DEVELCO_PRESETS`)
 * **Yale** (base module `devices/yale/base/local.rhai`, `import "local";`):
   `local::lock_extend(meta, lock_state_options, binds)` (`lockExtend`, arguments optional:
@@ -421,7 +424,8 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
   an unknown code). Not ported: the `manuSpecificAssaDoorLock` converters (ZYA-C4-MOD-S, needs B8)
 * **Somfy**: `somfy::glydea_window_covering()` (`glydeaWindowCovering`: `m.windowCovering({controls:
   ["lift"]})` whose converters drop the Glydea motor's spurious position 0 after a stop)
-* **Sunricher**: `sunricher::external_switch_type()`, `sunricher::minimum_pwm()` (`sunricher.extend.*`), `sunricher::MANUFACTURER_CODE`
+* **Sunricher**: `sunricher::external_switch_type()`, `sunricher::minimum_pwm()` (`sunricher.extend.*`), `sunricher::MANUFACTURER_CODE`; the Green Power switches' converter is the base module `devices/sunricher/base/green_power.rhai`
+* **Schneider Electric**: `schneider_electric::powertag()` (`fzLocal.schneider_powertag`, an extend: the PowerTag's 0xa1 reports and, when the frame sets `rxAfterTx`, its greenPower `response` acknowledgement through `Action::GreenPowerResponse`, sent after the state is published)
 * **Shelly**: `shelly::custom_clusters()` (RPC 0xFC01 + Wi-Fi setup 0xFC02), `shelly::wifi_setup()`
   (`wifi_status` / `ip_address` / `dhcp_enabled` / `wifi_config`), `shelly::rpc(method, params)` →
   actions sending a JSON-RPC call (send only, the firmware can't answer over Zigbee),
@@ -580,7 +584,10 @@ Script fromZigbee: herdsman `convert: (model, msg, publish, options, meta) => {.
   `e::numeric(..)` etc.
 * `utils.addActionGroup(payload, msg, model)` → `add_action_group(payload, msg)` (sets `action_group`
   from `msg.group_id`, the APS group the command was sent to; 0 means none).
-* `utils.hasAlreadyProcessedMessage(msg, model)` → `if already_processed(msg, meta) { return (); }`. `data` keys are herdsman's
+* `utils.hasAlreadyProcessedMessage(msg, model)` → `if already_processed(msg, meta) { return (); }`;
+  `hasAlreadyProcessedMessage(msg, model, id, key)` → `already_processed(msg, meta, id, key)` (Green Power
+  converters: `already_processed(msg, meta, msg.data.frameCounter, `${meta.device.ieee_address}_${id}`)`,
+  then `if id >= 0xe0 { return (); }`; `devices/enocean/ptm_215z.rhai`). `logger.error(text, NS)` → `log_error(text)`. `data` keys are herdsman's
   attribute names, or the numeric id as a string for unknown attributes (`"65281"`).
 * `meta`: `#{ model, options (device options incl. calibration / precision), state (cached state), message, endpoint_name, endpoints (name -> id), multi_endpoint, multi_endpoint_skip, device: #{ ieee_address, model_id, manufacturer_name, sw_build_id } }`.
 * `utils.postfixWithEndpointName(value, msg, model, meta)` → `postfix_with_endpoint_name(value, msg, meta)`.

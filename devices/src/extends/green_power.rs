@@ -6,7 +6,7 @@ use serde_json::{Value as Json, json};
 
 use crate::converters::{fz, msg_processed_as};
 use crate::exposes::{Expose, access, presets};
-use crate::{Extend, Payload, PayloadExt, TransactionKey, command_types};
+use crate::{Extend, Meta, Payload, PayloadExt, TransactionKey, ZclMessage, command_types};
 
 /// herdsman-converters `GPDF_COMMANDS`: the GPD commands by ID (ascending, as `Object.values`
 /// lists them).
@@ -93,6 +93,22 @@ fn action(command_id: u8) -> String {
         )
 }
 
+/// The GPD command of a greenPower notification the converters of Green Power devices handle:
+/// none for a frame already processed (herdsman `hasAlreadyProcessedMessage(msg, model,
+/// msg.data.frameCounter, `${ieee}_${commandID}`)`: proxies repeat frames) or a commissioning
+/// command (`>= 0xe0`, the coordinator's).
+pub(crate) fn new_command(msg: &ZclMessage, meta: &Meta) -> Option<u8> {
+    let command_id = msg.data.get("commandID").and_then(Json::as_u64)?;
+    let command_id = u8::try_from(command_id).ok()?;
+    // herdsman `frameCounter ?? zclTransactionSequenceNumber`
+    let id = (msg.data.get("frameCounter").and_then(Json::as_i64)).unwrap_or(i64::from(msg.tsn));
+    let key = format!("{}_{command_id}", meta.device.ieee_addr);
+    if msg_processed_as(meta, TransactionKey::Named(key), id) {
+        return None;
+    }
+    (command_id < 0xe0).then_some(command_id)
+}
+
 /// `m.genericGreenPower()`
 pub fn generic_green_power() -> Extend {
     let names = GPDF_COMMANDS.iter().map(|(_, name)| json!(name)).collect();
@@ -107,19 +123,7 @@ pub fn generic_green_power() -> Extend {
         types,
         vec![],
         Arc::new(|msg, meta| {
-            let command_id = msg.data.get("commandID").and_then(Json::as_u64)?;
-            let command_id = u8::try_from(command_id).ok()?;
-            // herdsman `frameCounter ?? zclTransactionSequenceNumber`
-            let id =
-                (msg.data.get("frameCounter").and_then(Json::as_i64)).unwrap_or(i64::from(msg.tsn));
-            let key = format!("{}_{command_id}", meta.device.ieee_addr);
-            if msg_processed_as(meta, TransactionKey::Named(key), id) {
-                return None;
-            }
-            // the commissioning commands, handled by the coordinator
-            if command_id >= 0xe0 {
-                return None;
-            }
+            let command_id = new_command(msg, meta)?;
             let raw = msg.data.get("commandFrame").and_then(|f| f.get("raw"));
             let payload = raw.cloned().unwrap_or_else(|| json!([]));
             let mut out = Payload::new();

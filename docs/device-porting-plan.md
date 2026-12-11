@@ -398,10 +398,11 @@ ZYA-C4-MOD-S, OWON PC321, Plugwise, Stelpro, Perenio, DEVI, Linptech, xyzroe Zig
 switches, MySmartHouse AirQMon / pzem.dc and xyzroe ZigUSB / ZigDC (in the custom_devices_diy
 folder), Tuya TS0301_dual_rail_2, ZT08, TS110E_1gang_2, TS011F_with_threshold,
 TS0601_knob_dimmer_switch, TS0601_smart_scene_knob and Haozee HZ-WT02 (in the Tuya folder),
-EasyIoT ZB-IR01, ZB-SP1000, ZB-RS485, ZB-RS232, ZB-ZL01, ZB-24GMS02, Atlantic GW003-AS-IN-TE-FC. Left
-over because they need a design: Green Power vendor definitions (the Green Power mechanism and
-the generated `GreenPower_<id>` definitions are done; vendor ones fingerprint by `ieee_addr`), local
-converters keeping state between messages (herdsman's `globalStore`, `Date.now()`), answering a
+EasyIoT ZB-IR01, ZB-SP1000, ZB-RS485, ZB-RS232, ZB-ZL01, ZB-24GMS02, Atlantic GW003-AS-IN-TE-FC, and
+the 13 Green Power definitions (EnOcean PTM 215Z / 215ZE / 216Z, Philips Hue Tap, Legrand
+ZLGP14-18 and 600087L, Sunricher SR-ZGP2801K2 / K4 / K-5C, LED-Trading 9133, the PowerTags
+A9MEM1570 and EKO01825; the PowerTag's acknowledgement is `Action::GreenPowerResponse`). Left
+over because they need a design: local converters keeping state between messages (herdsman's `globalStore`, `Date.now()`), answering a
 device's read request (`readResponse`), sending an attribute report (`entity.report`),
 handing a changed `meta.message` to a native converter, Write Attributes Structured (Ubisys
 `configure_device_setup`: C4 and the other Ubisys devices), `msg.meta.rawData` / the frame's

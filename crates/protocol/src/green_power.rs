@@ -35,6 +35,7 @@ pub mod gpd_command {
     pub const SUCCESS: u8 = 0xe2;
     pub const CHANNEL_REQUEST: u8 = 0xe3;
     pub const APPLICATION_DESCRIPTION: u8 = 0xe4;
+    pub const MANUFACTURER_ATTRIBUTE_REPORTING: u8 = 0xa1;
     pub const COMMISSIONING_REPLY: u8 = 0xf0;
     pub const CHANNEL_CONFIGURATION: u8 = 0xf3;
 }

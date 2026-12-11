@@ -58,8 +58,9 @@ Just replace docker image `koenkk/zigbee2mqtt` with `docker-registry.iotdomu.cz/
 - ✅ Home Assistant MQTT discovery (zigbee2mqtt `homeassistant`, identical discovery messages)
 - ✅ Groups and scenes (`scene_store` / `scene_recall` / `scene_add` / `scene_remove`, device endpoints and groups)
 - ✅ Autogenerate definition for unknown device
-- ✅ Green Power devices (commissioning, generic `GreenPower_<id>` definitions with `action` / `payload`; implemented,
-  not yet tested on hardware; vendor definitions such as Philips Hue Tap or EnOcean PTM 215Z come next)
+- ✅ Green Power devices (commissioning, generic `GreenPower_<id>` definitions with `action` / `payload`, the vendor
+  definitions: EnOcean PTM 215Z / 215ZE / 216Z, Philips Hue Tap, Legrand, Sunricher, LED-Trading, Schneider
+  Electric / ELKO PowerTag; implemented, not yet tested on hardware)
 
 ## Not planned features
 - Touchlink
@@ -70,7 +71,7 @@ Just replace docker image `koenkk/zigbee2mqtt` with `docker-registry.iotdomu.cz/
 - zigbee-znp
 
 ## Supported devices
-4146 definitions from 379 brands (among them Philips Hue, Tuya, Innr, Aqara, Gledopto, SONOFF, LEDVANCE, Namron, ADEO, OSRAM, Nous, Paulmann, Heiman) are ported. The list, with porting state,
+4159 definitions from 380 brands (among them Philips Hue, Tuya, Innr, Aqara, Gledopto, SONOFF, LEDVANCE, Namron, ADEO, OSRAM, Nous, Paulmann, Heiman) are ported. The list, with porting state,
 hardware verification and dates, is in [docs/devices.md](docs/devices.md).
 
 ### Defining devices

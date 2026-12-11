@@ -20,6 +20,7 @@ mod function_args;
 mod generate;
 mod generic;
 mod green_power;
+mod green_power_devices;
 mod heiman;
 mod ias;
 mod ias_ace;

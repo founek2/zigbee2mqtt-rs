@@ -311,6 +311,7 @@ pub(in crate::script) fn expose_module() -> Module {
         "window_detection" => presets::window_detection,
         "co2" => presets::co2,
         "power_factor" => presets::power_factor,
+        "power_apparent" => presets::power_apparent,
         "occupancy" => presets::occupancy,
         "illuminance" => presets::illuminance,
         "pressure" => presets::pressure,

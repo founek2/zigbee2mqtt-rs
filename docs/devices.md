@@ -696,6 +696,7 @@ hardware verification per model): edit that file and run
 | ElectSmart [PRO-900Z](https://www.zigbee2mqtt.io/devices/PRO-900Z.html) — Thermostat for electric floor | ✅ | no | 2026-11-30 |
 | ELKO [316GLEDRF](https://www.zigbee2mqtt.io/devices/316GLEDRF.html) — Zigbee in-wall smart dimmer | ✅ | no | 2026-11-30 |
 | ELKO [4523430](https://www.zigbee2mqtt.io/devices/4523430.html) — ESH Plus Super TR RF PH | ✅ | no | 2026-12-10 |
+| ELKO [EKO01825](https://www.zigbee2mqtt.io/devices/EKO01825.html) — PowerTag power sensor | ✅ | no | 2026-12-11 |
 | ELKO [EKO05806](https://www.zigbee2mqtt.io/devices/EKO05806.html) — ELKO ESH 316 Endevender RF | ✅ | no | 2026-11-30 |
 | Enbrighten [43076](https://www.zigbee2mqtt.io/devices/43076.html) — Zigbee in-wall smart switch | ✅ | no | 2026-11-30 |
 | Enbrighten [43078](https://www.zigbee2mqtt.io/devices/43078.html) — Zigbee in-wall smart switch with energy monitoring | ✅ | no | 2026-12-04 |
@@ -706,6 +707,9 @@ hardware verification per model): edit that file and run
 | ENGO [EONE-230W](https://www.zigbee2mqtt.io/devices/EONE-230W.html) — Zigbee smart thermostat | ✅ | no | 2026-11-30 |
 | ENGO [EONE-BATB](https://www.zigbee2mqtt.io/devices/EONE-BATB.html) — Zigbee smart thermostat | ✅ | no | 2026-11-30 |
 | Enkin [ZDM150](https://www.zigbee2mqtt.io/devices/ZDM150.html) — 150W Dimmer module | ✅ | no | 2026-11-30 |
+| EnOcean [PTM 215Z](https://www.zigbee2mqtt.io/devices/PTM_215Z.html) — Pushbutton transmitter module | ✅ | no | 2026-12-11 |
+| EnOcean [PTM 215ZE](https://www.zigbee2mqtt.io/devices/PTM_215ZE.html) — Pushbutton transmitter module | ✅ | no | 2026-12-11 |
+| EnOcean [PTM 216Z](https://www.zigbee2mqtt.io/devices/PTM_216Z.html) — Pushbutton transmitter module | ✅ | no | 2026-12-11 |
 | Envilar [1CH-HP-RELAY-7853](https://www.zigbee2mqtt.io/devices/1CH-HP-RELAY-7853.html) — 1 channel high power box relay | ✅ | no | 2026-11-30 |
 | Envilar [2CH-ZG-BOX-RELAY](https://www.zigbee2mqtt.io/devices/2CH-ZG-BOX-RELAY.html) — 2 channel box relay | ✅ | no | 2026-11-30 |
 | Envilar [5463](https://www.zigbee2mqtt.io/devices/5463.html) — Zigbee CCT dimmable LED driver | ✅ | no | 2026-11-30 |
@@ -1508,6 +1512,7 @@ hardware verification per model): edit that file and run
 | LDS [PFMOT001](https://www.zigbee2mqtt.io/devices/PFMOT001.html) — Hive Pet Friendly Motion sensor | ✅ | no | 2026-11-30 |
 | LDS [ZBT-RGBWLight-A0000](https://www.zigbee2mqtt.io/devices/ZBT-RGBWLight-A0000.html) — Ynoa smart LED E27 | ✅ | no | 2026-11-30 |
 | LeapMMW [MTD085-ZB](https://www.zigbee2mqtt.io/devices/MTD085-ZB.html) — Human presence sensor | ✅ | no | 2026-11-30 |
+| LED-Trading [9133](https://www.zigbee2mqtt.io/devices/9133.html) — Pushbutton transmitter module | ✅ | no | 2026-12-11 |
 | LED-Trading [9134](https://www.zigbee2mqtt.io/devices/9134.html) — Powerstrip with 4 sockets and USB | ✅ | no | 2026-11-30 |
 | LED-Trading [9135](https://www.zigbee2mqtt.io/devices/9135.html) — Curtain motor controller | ✅ | no | 2026-11-30 |
 | LED-Trading [HK-LN-DIM-A](https://www.zigbee2mqtt.io/devices/HK-LN-DIM-A.html) — Zigbee AC phase-cut dimmer | ✅ | no | 2026-11-30 |
@@ -1596,6 +1601,7 @@ hardware verification per model): edit that file and run
 | Legrand [412171](https://www.zigbee2mqtt.io/devices/412171.html) — DIN contactor module | ✅ | no | 2026-12-06 |
 | Legrand [412173](https://www.zigbee2mqtt.io/devices/412173.html) — DIN dry contactor module | ✅ | no | 2026-12-06 |
 | Legrand [412175](https://www.zigbee2mqtt.io/devices/412175.html) — DIN 3 Phases power consumption module | ✅ | no | 2026-12-10 |
+| Legrand [600087L](https://www.zigbee2mqtt.io/devices/600087L.html) — Wireless and batteryless blind control switch | ✅ | no | 2026-12-11 |
 | Legrand [752189](https://www.zigbee2mqtt.io/devices/752189.html) — Night/day wireless switch | ✅ | no | 2026-12-06 |
 | Legrand [WNAL10/WNRL10](https://www.zigbee2mqtt.io/devices/WNAL10_WNRL10.html) — Smart switch with Netatmo | ✅ | no | 2026-12-06 |
 | Legrand [WNAL50/WNRL50](https://www.zigbee2mqtt.io/devices/WNAL50_WNRL50.html) — Smart dimmer switch with Netatmo | ✅ | no | 2026-12-06 |
@@ -1603,6 +1609,8 @@ hardware verification per model): edit that file and run
 | Legrand [WNP10](https://www.zigbee2mqtt.io/devices/WNP10.html) — Smart plug-in switch with Netatmo | ✅ | no | 2026-12-06 |
 | Legrand [WNRCB46WH](https://www.zigbee2mqtt.io/devices/WNRCB46WH.html) — Wired 4 scenes control | ✅ | no | 2026-12-06 |
 | Legrand [WNRR15/WNRR20](https://www.zigbee2mqtt.io/devices/WNRR15_WNRR20.html) — Outlet with power consumption monitoring | ✅ | no | 2026-12-06 |
+| Legrand [ZLGP14/ZLGP15/ZLGP16](https://www.zigbee2mqtt.io/devices/ZLGP14_ZLGP15_ZLGP16.html) — Wireless and batteryless scenario switch (home arrival/departure, 1-4 switches, daytime day/night) | ✅ | no | 2026-12-11 |
+| Legrand [ZLGP17/ZLGP18](https://www.zigbee2mqtt.io/devices/ZLGP17_ZLGP18.html) — Wireless and batteryless (double) lighting control | ✅ | no | 2026-12-11 |
 | LELLKI [CM001](https://www.zigbee2mqtt.io/devices/CM001.html) — Circuit switch | ✅ | no | 2026-11-30 |
 | LELLKI [JZ-ZB-001](https://www.zigbee2mqtt.io/devices/JZ-ZB-001.html) — Smart plug (without power monitoring) | ✅ | no | 2026-11-30 |
 | LELLKI [JZ-ZB-002](https://www.zigbee2mqtt.io/devices/JZ-ZB-002.html) — 2 gang touch switch | ✅ | no | 2026-11-30 |
@@ -2460,6 +2468,7 @@ hardware verification per model): edit that file and run
 | Philips [8718696548738](https://www.zigbee2mqtt.io/devices/8718696548738.html) — Hue white ambiance E26/E27 | ✅ | no | 2026-11-30 |
 | Philips [8718696598283](https://www.zigbee2mqtt.io/devices/8718696598283.html) — Hue white ambiance GU10 | ✅ | no | 2026-11-30 |
 | Philips [8718696695203](https://www.zigbee2mqtt.io/devices/8718696695203.html) — Hue white ambiance E14 | ✅ | no | 2026-11-30 |
+| Philips [8718696743133](https://www.zigbee2mqtt.io/devices/8718696743133.html) — Hue tap | ✅ | no | 2026-12-11 |
 | Philips [8718699673147](https://www.zigbee2mqtt.io/devices/8718699673147.html) — Hue white A60 bulb E27 bluetooth | ✅ | no | 2026-11-30 |
 | Philips [8718699688820](https://www.zigbee2mqtt.io/devices/8718699688820.html) — Hue Filament Standard A60/E27 bluetooth | ✅ | no | 2026-11-30 |
 | Philips [8718699688882](https://www.zigbee2mqtt.io/devices/8718699688882.html) — Hue white Filament bulb G93 E27 bluetooth | ✅ | no | 2026-11-30 |
@@ -2987,6 +2996,7 @@ hardware verification per model): edit that file and run
 | Schneider Electric [545D6115](https://www.zigbee2mqtt.io/devices/545D6115.html) — LK FUGA wiser wireless socket outlet | ✅ | no | 2026-12-07 |
 | Schneider Electric [550B1024](https://www.zigbee2mqtt.io/devices/550B1024.html) — Temperature & humidity sensor | ✅ | no | 2026-12-06 |
 | Schneider Electric [550D6001](https://www.zigbee2mqtt.io/devices/550D6001.html) — LK FUGA wiser wireless battery 4 button switch | ✅ | no | 2026-11-30 |
+| Schneider Electric [A9MEM1570](https://www.zigbee2mqtt.io/devices/A9MEM1570.html) — PowerTag power sensor | ✅ | no | 2026-12-11 |
 | Schneider Electric [CCT5010-0001](https://www.zigbee2mqtt.io/devices/CCT5010-0001.html) — Micro module dimmer | ✅ | no | 2026-12-07 |
 | Schneider Electric [CCT5010-0003](https://www.zigbee2mqtt.io/devices/CCT5010-0003.html) — Micro module dimmer with neutral lead | ✅ | no | 2026-12-07 |
 | Schneider Electric [CCT5011-0001/CCT5011-0002/MEG5011-0001](https://www.zigbee2mqtt.io/devices/CCT5011-0001_CCT5011-0002_MEG5011-0001.html) — Micro module switch | ✅ | no | 2026-11-30 |
@@ -3447,6 +3457,9 @@ hardware verification per model): edit that file and run
 | Sunricher [SR-ZG9101SAC-HP-CLN](https://www.zigbee2mqtt.io/devices/SR-ZG9101SAC-HP-CLN.html) — Zigbee micro smart dimmer | ✅ | no | 2026-12-06 |
 | Sunricher [SR-ZG9101SAC-HP-SWITCH-2CH](https://www.zigbee2mqtt.io/devices/SR-ZG9101SAC-HP-SWITCH-2CH.html) — Zigbee 2 channels switch | ✅ | no | 2026-12-06 |
 | Sunricher [SR-ZG9101SAC-HP2](https://www.zigbee2mqtt.io/devices/SR-ZG9101SAC-HP2.html) — Zigbee 2 channel AC phase-cut dimmer | ✅ | no | 2026-12-06 |
+| Sunricher [SR-ZGP2801K-5C](https://www.zigbee2mqtt.io/devices/SR-ZGP2801K-5C.html) — Pushbutton transmitter module | ✅ | no | 2026-12-11 |
+| Sunricher [SR-ZGP2801K2-DIM](https://www.zigbee2mqtt.io/devices/SR-ZGP2801K2-DIM.html) — Pushbutton transmitter module | ✅ | no | 2026-12-11 |
+| Sunricher [SR-ZGP2801K4-DIM](https://www.zigbee2mqtt.io/devices/SR-ZGP2801K4-DIM.html) — Pushbutton transmitter module | ✅ | no | 2026-12-11 |
 | Sunricher [SRP-ZG9105-CC](https://www.zigbee2mqtt.io/devices/SRP-ZG9105-CC.html) — Constant Current Zigbee LED dimmable driver | ✅ | no | 2026-12-06 |
 | Sunricher [SRP-ZG9105-CV](https://www.zigbee2mqtt.io/devices/SRP-ZG9105-CV.html) — Constant voltage Zigbee LED driver | ✅ | no | 2026-11-30 |
 | Sunricher [ZG192910-4](https://www.zigbee2mqtt.io/devices/ZG192910-4.html) — Zigbee LED-controller | ✅ | no | 2026-11-30 |

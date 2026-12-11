@@ -8,6 +8,7 @@ pub mod legrand;
 pub mod lumi;
 pub mod muller_licht;
 pub mod philips;
+pub mod schneider_electric;
 pub mod shelly;
 pub mod somfy;
 pub mod sonoff;

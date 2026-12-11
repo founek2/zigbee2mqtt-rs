@@ -37,6 +37,7 @@ pub use cover::{
     window_covering,
 };
 pub use green_power::generic_green_power;
+pub(crate) use green_power::new_command as new_green_power_command;
 pub use ias::{IasZoneArgs, ManufacturerZoneAttribute, ias_zone_alarm};
 pub use lock::{
     LockArgs, fz_lock, fz_lock_operation_event, fz_lock_pin_code_response,

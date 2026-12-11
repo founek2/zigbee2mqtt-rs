@@ -212,3 +212,33 @@ async fn a_removed_device_is_unpaired_by_every_proxy() {
     assert_eq!(sent.len(), 1);
     assert_eq!(sent[0].1[3..], hex("502500b2a15501"));
 }
+
+/// `Action::GreenPowerResponse` (a PowerTag's acknowledgement): herdsman's
+/// `msg.endpoint.commandResponse("greenPower", "response", {options: 0, tempMaster,
+/// tempMasterTx: channel - 11, srcID, gpdCmd: 0xfe, gpdPayload: {commandID: 0xfe, buffer:
+/// Buffer.alloc(1)}}, {srcEndpoint: 242, disableDefaultResponse: true})` to the device.
+#[tokio::test]
+async fn a_converters_response_goes_to_the_device_on_the_networks_channel() {
+    let (core, _host, sleepy) = core("gp-response");
+    receive(&core, COMMISSIONING);
+    until("the device", || core.device(DEVICE).is_some()).await;
+    sleepy.take_delivered();
+    let ack = devices::Action::GreenPowerResponse {
+        temp_master: 0x4a5b,
+        source_id: SOURCE,
+        frame: protocol::zcl::specific::GpdFrame::Other {
+            command_id: 0xfe,
+            buffer: vec![0],
+        },
+    };
+    core.execute(DEVICE, &ack).await.unwrap();
+    let sent = sleepy.take_delivered_to();
+    assert_eq!(sent.len(), 1, "{sent:?}");
+    let (endpoint, frame) = &sent[0];
+    assert_eq!(*endpoint, green_power::ENDPOINT);
+    // cluster specific, server -> client, no default response; `response` (0x06)
+    assert_eq!((frame[0], frame[2]), (0x19, 0x06));
+    // options, tempMaster 0x4a5b, channel 11 as 0, srcID, gpdCmd, a one byte payload
+    assert_eq!(frame[3..], hex("005b4a00b2a15501fe0100"));
+    assert!(sleepy.take_multicast().is_empty());
+}
