@@ -228,6 +228,8 @@ pub struct ZclOptions {
     pub send_policy: Option<SendPolicy>,
     /// `{disableRecovery}`
     pub disable_recovery: bool,
+    /// `{srcEndpoint}`: the coordinator endpoint it is sent from (`None`: endpoint 1)
+    pub src_endpoint: Option<u8>,
 }
 
 impl ZclOptions {

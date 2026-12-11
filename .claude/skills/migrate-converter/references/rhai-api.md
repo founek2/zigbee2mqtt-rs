@@ -590,7 +590,11 @@ Script fromZigbee: herdsman `convert: (model, msg, publish, options, meta) => {.
   meta)`, `legacy.toZigbee.tuya_cover_control.convertSet(entity, key, value, meta)`) calls it as a
   method: `fz::humidity().convert(msg, meta)` (a payload or `()`),
   `tz::x().convert_set(key, value, meta)` (`#{ actions, state }`, return it or add to it) and
-  `tz::x().convert_get(key, meta)` (actions). Changes the script made to `msg.data` reach the native
+  `tz::x().convert_get(key, meta)` (actions). A native extend of one converter and its
+  responders (`fz::occupancy_with_timeout()`) is called the same way, and a script responder gets
+  its timers with `fz::occupancy_with_timeout().respond(msg, meta)` (actions). herdsman's
+  `{...msg, type: "attributeReport", data: {occupancy: 1}}` is
+  `#{ type: "attributeReport", data: #{ occupancy: 1 } }` (`devices/terncy/base/local.rhai`). Changes the script made to `msg.data` reach the native
   converter (`msg.data.measuredValue *= 10` in `devices/tuya/ts0201.rhai`). Only inside a
   converter of the same direction, and only on native converters. Write the call out by name
   (`.convert(`, `convert_set(`): the loader looks for it in the script's and base modules' text to
@@ -708,6 +712,7 @@ for (its failure is only logged).
 | `for (const id of [2, 3]) { const ep = device.getEndpoint(id); if (ep) { await ep.bind(...); ... } }` | `zcl::for_endpoints([2, 3], [zcl::bind("genOnOff"), zcl::read(...)])` (actions without an endpoint run on each endpoint the device has) |
 | `reporting.onOff(ep)` / `ep.configureReporting("genOnOff", [{attribute: "onOff", minimumReportInterval: 0, maximumReportInterval: 3600, reportableChange: 0}])` | `zcl::report("genOnOff", "onOff", 0, 3600, 0)`. Take the numbers from herdsman's `lib/reporting.ts` for the `reporting.*` helpers |
 | `ep.write(cluster, {...}, {profileId: 0xC001})` | add `profile: 0xc001` to the options of `zcl::read/write/command` (Z-Stack then sends from the endpoint registered with that profile) |
+| `ep.write(cluster, {...}, {srcEndpoint: 110})` | add `src_endpoint: 110` to the options of `zcl::read/write/command` (the coordinator endpoint it is sent from) |
 | `ep.read(cluster, [...], {sendPolicy: "queue"})`, `{disableRecovery: true}` | add `send_policy: "queue"` (herdsman's names: `immediate`, `bulk`, `queue`, `keep-payload`, `keep-command`, `keep-cmd-undiv`) or `disable_recovery: true` to the options of `zcl::read/write/command`. Port them wherever herdsman passes them, `bosch.manufacturerOptions` (which carries `sendPolicy: "immediate"`) included. Without one the request gets herdsman's default for its command |
 | `ep.read("genBasic", ["modelId"], {manufacturerCode})` | `zcl::read("genBasic", ["modelId"], #{ manufacturer_code: 0x115f, endpoint: 1 })` |
 | `ep.write("manuSpecificLumi", {0x0201: {value: 1, type: 0x10}}, {manufacturerCode, disableResponse})` | `zcl::write("manuSpecificLumi", 0x0201, "bool", 1, #{ manufacturer_code: lumi::MANUFACTURER_CODE, disable_response: true })`. The data type is required: look it up in herdsman's cluster definition (zigbee-herdsman `src/zspec/zcl/definition/cluster.ts`) |

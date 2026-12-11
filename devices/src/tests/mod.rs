@@ -50,6 +50,7 @@ mod slacky_diy;
 mod somfy;
 mod sonoff;
 mod sunricher;
+mod terncy;
 mod thermostats;
 mod tuya;
 mod vendor_extends;

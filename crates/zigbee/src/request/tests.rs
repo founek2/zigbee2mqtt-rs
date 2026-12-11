@@ -117,10 +117,12 @@ fn request_options_go_into_the_request() {
         profile: Some(0xc001),
         send_policy: Some(SendPolicy::Queue),
         disable_recovery: true,
+        src_endpoint: Some(110),
     };
     let req = read().options(&options);
     assert_eq!(
         (req.profile, req.send_policy, req.disable_recovery),
         (0xc001, Some(SendPolicy::Queue), true)
     );
+    assert_eq!((plain.src_endpoint, req.src_endpoint), (1, 110));
 }

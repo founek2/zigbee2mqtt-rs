@@ -312,10 +312,11 @@ impl ZclRequest {
     }
 
     /// herdsman's options of the request: profile (else Home Automation), send policy,
-    /// `disableRecovery`.
+    /// `disableRecovery`, source endpoint (else the coordinator's endpoint 1).
     pub fn options(self, options: &ZclOptions) -> Self {
         Self {
             profile: options.profile.unwrap_or(HA_PROFILE),
+            src_endpoint: options.src_endpoint.unwrap_or(COORDINATOR_ENDPOINT),
             send_policy: options.send_policy,
             disable_recovery: options.disable_recovery,
             ..self

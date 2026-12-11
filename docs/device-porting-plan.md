@@ -93,7 +93,7 @@ it agreed before writing them.
 | **D2e** | Schneider Electric | 23 | L | B5, B8, B9 | todo |
 | **D2f** | Sunricher | 19 | M | D1 (Namron converters) | todo |
 | **D2g** | Legrand, Develco, Ubisys, OSRAM, AduroSmart, eWeLink | 36 | L | B6, B8, B9 | todo |
-| **D3** | Remotes and switches with own protocols (Terncy, Candeo, Heiman, Livolo, ...) | 61 | L | B8 | todo |
+| **D3** | Remotes and switches with own protocols (Terncy, Candeo, Heiman, Livolo, ...) | 61 | L | B8 | partly: Terncy (13) done |
 | **D4** | DIY and small makers | 83 | L | B5, B7 | todo |
 | **D5** | Long tail: 75 vendor files with 1 to 3 definitions each | 98 | XL | | todo |
 
@@ -368,6 +368,12 @@ batches extend it.
 **D3. Remotes and switches with own protocols** (61, L, needs B8). Terncy (13), Candeo (13),
 Heiman (12), Livolo (10), Yokis (6), Yandex (4), Third Reality (3).
 
+* **Terncy, done** (2026-12-11): the 13 definitions, exposes identical to zigbee2mqtt's. Rhai
+  in `devices/terncy/` with a base module (the AduroSmart and dimmer custom clusters with their
+  commands, the raw click / motion converters, the switch and DIM003 settings). Two generic
+  additions: the `src_endpoint` request option (herdsman `srcEndpoint`, the LED feedback write
+  from endpoint 110), and native extends callable from script converters and responders
+  (`fz::occupancy_with_timeout().convert(..)` / `.respond(..)`, for `terncy_raw`).
 * Livolo talks a non-standard protocol (local extends throughout).
 * Terncy, Yokis and Heiman send custom cluster commands.
 * Candeo has rotary remotes on a manufacturer cluster.

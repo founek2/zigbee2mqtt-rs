@@ -8,7 +8,7 @@ use crate::extends::{MEASUREMENT_REPORTING, configure_for_reading, configure_for
 use crate::script::RhaiResult;
 use crate::script::convert::endpoint_names;
 use crate::script::convert::{
-    attr_name, cast_all, err, flag, opt_endpoint, opt_u16, strict_bytes, to_json,
+    attr_name, cast_all, err, flag, opt_endpoint, opt_u8, opt_u16, strict_bytes, to_json,
 };
 use crate::script::extend_fns::{access_value, reporting_config};
 use crate::{Action, CommandKey, CommandPayload, DeviceField, ZclAction, ZclCommand, ZclOptions};
@@ -40,7 +40,7 @@ fn command_payload(
 
 /// herdsman's request options in the options map: `profile: 0xc001` (`{profileId}`),
 /// `send_policy: "immediate"` (`{sendPolicy}`), `disable_recovery: true`
-/// (`{disableRecovery}`). With none of them the action goes as it is.
+/// (`{disableRecovery}`), `src_endpoint: 110` (`{srcEndpoint}`). With none of them the action goes as it is.
 fn with_options(action: ZclAction, opts: &Map) -> RhaiResult<Action> {
     let send_policy = match opts.get("send_policy") {
         None => None,
@@ -58,6 +58,7 @@ fn with_options(action: ZclAction, opts: &Map) -> RhaiResult<Action> {
             .get("disable_recovery")
             .and_then(|v| v.as_bool().ok())
             .unwrap_or(false),
+        src_endpoint: opt_u8(opts, "src_endpoint"),
     };
     if options == ZclOptions::default() {
         return Ok(Action::Zcl(action));
@@ -594,7 +595,7 @@ mod tests {
             }
         );
         let script = r#"zcl::read("genPowerCfg", ["batteryVoltage"],
-            #{ send_policy: "immediate", disable_recovery: true, profile: 0xc001 })"#;
+            #{ send_policy: "immediate", disable_recovery: true, profile: 0xc001, src_endpoint: 110 })"#;
         assert_eq!(
             eval(script).unwrap(),
             Action::WithOptions {
@@ -602,6 +603,7 @@ mod tests {
                     profile: Some(0xc001),
                     send_policy: Some(SendPolicy::Immediate),
                     disable_recovery: true,
+                    src_endpoint: Some(110),
                 },
                 action: Box::new(read.clone()),
             }

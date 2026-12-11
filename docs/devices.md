@@ -3421,8 +3421,21 @@ hardware verification per model): edit that file and run
 | teelicht [teelicht](https://www.zigbee2mqtt.io/devices/teelicht.html) — Rechargeable tealight that flickers like a real candle | ✅ | no | 2026-11-30 |
 | Telink [TLSR82xx_2btn_remote](https://www.zigbee2mqtt.io/devices/TLSR82xx_2btn_remote.html) — 2 button remote | ✅ | no | 2026-12-07 |
 | TERNCY [CL001](https://www.zigbee2mqtt.io/devices/CL001.html) — Beevon ceiling light | ✅ | no | 2026-11-30 |
+| TERNCY [DIM003](https://www.zigbee2mqtt.io/devices/DIM003.html) — Color temperature dimmer | ✅ | no | 2026-12-11 |
 | TERNCY [DL001](https://www.zigbee2mqtt.io/devices/DL001.html) — Two color temperature intelligent downlight | ✅ | no | 2026-11-30 |
 | TERNCY [TERNCY-DC01](https://www.zigbee2mqtt.io/devices/TERNCY-DC01.html) — Temperature & contact sensor  | ✅ | no | 2026-11-30 |
+| TERNCY [TERNCY-LS01](https://www.zigbee2mqtt.io/devices/TERNCY-LS01.html) — Smart light socket | ✅ | no | 2026-12-11 |
+| TERNCY [TERNCY-PP01](https://www.zigbee2mqtt.io/devices/TERNCY-PP01.html) — Awareness switch | ✅ | no | 2026-12-11 |
+| TERNCY [TERNCY-SD01](https://www.zigbee2mqtt.io/devices/TERNCY-SD01.html) — Knob smart dimmer | ✅ | no | 2026-12-11 |
+| TERNCY [TERNCY-WS01-D1](https://www.zigbee2mqtt.io/devices/TERNCY-WS01-D1.html) — 1-gang neutral wall switch | ✅ | no | 2026-12-11 |
+| TERNCY [TERNCY-WS01-D2](https://www.zigbee2mqtt.io/devices/TERNCY-WS01-D2.html) — 2-gang neutral wall switch | ✅ | no | 2026-12-11 |
+| TERNCY [TERNCY-WS01-D3](https://www.zigbee2mqtt.io/devices/TERNCY-WS01-D3.html) — 3-gang neutral wall switch | ✅ | no | 2026-12-11 |
+| TERNCY [TERNCY-WS01-D4](https://www.zigbee2mqtt.io/devices/TERNCY-WS01-D4.html) — 4-gang neutral wall switch | ✅ | no | 2026-12-11 |
+| TERNCY [TERNCY-WS01-S1](https://www.zigbee2mqtt.io/devices/TERNCY-WS01-S1.html) — 1-gang no-neutral wall switch | ✅ | no | 2026-12-11 |
+| TERNCY [TERNCY-WS01-S2](https://www.zigbee2mqtt.io/devices/TERNCY-WS01-S2.html) — 2-gang no-neutral wall switch | ✅ | no | 2026-12-11 |
+| TERNCY [TERNCY-WS01-S3](https://www.zigbee2mqtt.io/devices/TERNCY-WS01-S3.html) — 3-gang no-neutral wall switch | ✅ | no | 2026-12-11 |
+| TERNCY [TERNCY-WS01-S4](https://www.zigbee2mqtt.io/devices/TERNCY-WS01-S4.html) — 4-gang no-neutral wall switch | ✅ | no | 2026-12-11 |
+| TERNCY [TERNCY-WS07-D3](https://www.zigbee2mqtt.io/devices/TERNCY-WS07-D3.html) — 3-gang neutral wall switch | ✅ | no | 2026-12-11 |
 | Tervix [119710](https://www.zigbee2mqtt.io/devices/119710.html) — Pro Line Zigbee+RF wireless room thermostat | ✅ | no | 2026-11-30 |
 | Tervix [_TZE284_6kijc7nd](https://www.zigbee2mqtt.io/devices/_TZE284_6kijc7nd.html) — Tervix Zigbee thermostat | ✅ | no | 2026-12-10 |
 | Tervix [Pro Line X10](https://www.zigbee2mqtt.io/devices/Pro_Line_X10.html) — Underfloor heating controller - 8 zones | ✅ | no | 2026-12-07 |

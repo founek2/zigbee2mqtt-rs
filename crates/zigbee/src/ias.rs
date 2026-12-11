@@ -21,6 +21,7 @@ const IMMEDIATE: ZclOptions = ZclOptions {
     profile: None,
     send_policy: Some(SendPolicy::Immediate),
     disable_recovery: false,
+    src_endpoint: None,
 };
 
 /// ssIasZone `enrollRsp` ([`ss_ias_zone::EnrollRsp::accept`]), not waiting for an answer.

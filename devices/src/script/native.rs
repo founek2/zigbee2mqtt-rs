@@ -1,7 +1,10 @@
 //! Native converters called from script converters, as herdsman's local converters call
 //! `fz.battery.convert(model, msg, publish, options, meta)`:
 //!
-//! * `fz::battery().convert(msg, meta)`: the payload, or `()`.
+//! * `fz::battery().convert(msg, meta)`: the payload, or `()`. Also on a native extend of one
+//!   converter and its responders (`fz::occupancy_with_timeout()`), whose timers a script
+//!   responder gets from `.respond(msg, meta)`: the actions of its responders. A `type` in `msg`
+//!   stands for herdsman's `{...msg, type: "attributeReport", data: {..}}`.
 //! * `tz::on_off().convert_set(key, value, meta)`: `#{ actions, state }`.
 //! * `tz::on_off().convert_get(key, meta)`: the actions.
 //! * `cluster_attribute_value(msg, cluster, attribute)`: an attribute cached on the message's
@@ -23,14 +26,15 @@ use super::RhaiResult;
 use super::convert::{strict_bytes, to_dyn, to_json};
 use crate::converter_model::SetRequest;
 use crate::{
-    DefinitionFlags, DeviceStore, EndpointNames, FromZigbee, MessageType, Meta, Payload, SetMeta,
-    ToZigbee, ZclMessage,
+    DefinitionFlags, DeviceStore, EndpointNames, Extend, FromZigbee, MessageType, Meta, Payload,
+    RespondImpl, SetMeta, ToZigbee, ZclMessage,
 };
 use model::database::DeviceRecord;
 
 /// Names of the functions that need the converter's context.
-const CALLS: [&str; 4] = [
+const CALLS: [&str; 5] = [
     "convert",
+    "respond",
     "convert_set",
     "convert_get",
     "cluster_attribute_value",
@@ -153,6 +157,12 @@ fn message(context: &Context, msg: &Map) -> RhaiResult<ZclMessage> {
     let Some(mut message) = context.msg.clone() else {
         return Err("convert: only inside a fromZigbee converter".into());
     };
+    if let Some(t) = msg.get("type") {
+        message.msg_type = t
+            .to_string()
+            .parse()
+            .map_err(|e: crate::converter_model::InvalidMessageType| e.to_string())?;
+    }
     let Some(data) = msg.get("data") else {
         return Ok(message);
     };
@@ -175,6 +185,29 @@ fn convert(store: &DeviceStore, fz: &FromZigbee, msg: &Map) -> RhaiResult<Dynami
     let context = current("convert")?;
     let message = message(&context, msg)?;
     Ok(f(&message, &context.meta(store)).map_or(Dynamic::UNIT, |p| to_dyn(&Json::Object(p))))
+}
+
+/// The native converter of an extend (`fz::occupancy_with_timeout()`).
+fn extend_converter(extend: &Extend) -> RhaiResult<&FromZigbee> {
+    match extend.from_zigbee.as_slice() {
+        [fz] => Ok(fz),
+        _ => Err("convert: only an extend of one converter can be called".into()),
+    }
+}
+
+/// The actions of an extend's native responders for the message.
+fn respond(store: &DeviceStore, extend: &Extend, msg: &Map) -> RhaiResult<Array> {
+    let context = current("respond")?;
+    let message = message(&context, msg)?;
+    let meta = context.meta(store);
+    let mut actions = Array::new();
+    for r in &extend.responders {
+        let RespondImpl::Native(f) = &r.respond else {
+            return Err("respond: only native responders can be called".into());
+        };
+        actions.extend(f(&message, &meta).into_iter().map(Dynamic::from));
+    }
+    Ok(actions)
 }
 
 fn convert_set(store: &DeviceStore, tz: &ToZigbee, key: &str, value: &Dynamic) -> RhaiResult<Map> {
@@ -229,6 +262,18 @@ pub(super) fn register(engine: &mut Engine, store: &Arc<DeviceStore>) {
             convert(&s, fz, &msg)
         });
     let s = store.clone();
+    FuncRegistration::new("convert")
+        .with_volatility(true)
+        .register_into_engine(engine, move |e: &mut Extend, msg: Map, _meta: Map| {
+            convert(&s, extend_converter(e)?, &msg)
+        });
+    let s = store.clone();
+    FuncRegistration::new("respond")
+        .with_volatility(true)
+        .register_into_engine(engine, move |e: &mut Extend, msg: Map, _meta: Map| {
+            respond(&s, e, &msg)
+        });
+    let s = store.clone();
     FuncRegistration::new("convert_set")
         .with_volatility(true)
         .register_into_engine(
@@ -262,6 +307,10 @@ mod tests {
             "tz::on_off()\n    .convert_set (key, value, meta)"
         ));
         assert!(calls_native("convert_get(tz::on_off(), key, meta)"));
+        assert!(calls_native(
+            "fz::occupancy_with_timeout().respond(m, meta)"
+        ));
+        assert!(!calls_native("#{ respond: |msg, meta| [] }"));
         assert!(calls_native(
             r#"cluster_attribute_value(msg, "seMetering", "divisor")"#
         ));
