@@ -2961,6 +2961,7 @@ hardware verification per model): edit that file and run
 | Schneider Electric [3025CSGZ](https://www.zigbee2mqtt.io/devices/3025CSGZ.html) — Dual connected smart socket | ✅ | no | 2026-11-30 |
 | Schneider Electric [41E10PBSWMZ-VW](https://www.zigbee2mqtt.io/devices/41E10PBSWMZ-VW.html) — Wiser 40/300-Series module switch 10AX with ControlLink | ✅ | no | 2026-11-30 |
 | Schneider Electric [41E2PBSWMZ/356PB2MBTZ](https://www.zigbee2mqtt.io/devices/41E2PBSWMZ_356PB2MBTZ.html) — Wiser 40/300-Series module switch 2AX | ✅ | no | 2026-11-30 |
+| Schneider Electric [41ECSFWMZ-VW](https://www.zigbee2mqtt.io/devices/41ECSFWMZ-VW.html) — Wiser 40/300-Series Module AC Fan Controller | ✅ | no | 2026-12-11 |
 | Schneider Electric [41EPBDWCLMZ/354PBDMBTZ](https://www.zigbee2mqtt.io/devices/41EPBDWCLMZ_354PBDMBTZ.html) — Wiser 40/300-Series Module Dimmer | ✅ | no | 2026-12-10 |
 | Schneider Electric [545D6115](https://www.zigbee2mqtt.io/devices/545D6115.html) — LK FUGA wiser wireless socket outlet | ✅ | no | 2026-12-07 |
 | Schneider Electric [550B1024](https://www.zigbee2mqtt.io/devices/550B1024.html) — Temperature & humidity sensor | ✅ | no | 2026-12-06 |
@@ -2974,6 +2975,7 @@ hardware verification per model): edit that file and run
 | Schneider Electric [CCT595011](https://www.zigbee2mqtt.io/devices/CCT595011.html) — Wiser motion sensor | ✅ | no | 2026-11-30 |
 | Schneider Electric [CCT711119](https://www.zigbee2mqtt.io/devices/CCT711119.html) — Wiser smart plug | ✅ | no | 2026-12-04 |
 | Schneider Electric [CCTFR6000](https://www.zigbee2mqtt.io/devices/CCTFR6000.html) — Wiser underfloor heating controller | ✅ | no | 2026-11-30 |
+| Schneider Electric [CCTFR6100Z3](https://www.zigbee2mqtt.io/devices/CCTFR6100Z3.html) — Wiser radiator thermostat | ✅ | no | 2026-12-11 |
 | Schneider Electric [CCTFR6730](https://www.zigbee2mqtt.io/devices/CCTFR6730.html) — Wiser power micromodule | ✅ | no | 2026-12-04 |
 | Schneider Electric [E8331DST300ZB](https://www.zigbee2mqtt.io/devices/E8331DST300ZB.html) — Wiser AvatarOn 1G dimmer switch | ✅ | no | 2026-11-30 |
 | Schneider Electric [E8331SCN200ZB](https://www.zigbee2mqtt.io/devices/E8331SCN200ZB.html) — Wiser AvatarOn 1G curtain switch | ✅ | no | 2026-12-07 |
@@ -2991,9 +2993,11 @@ hardware verification per model): edit that file and run
 | Schneider Electric [EER42000](https://www.zigbee2mqtt.io/devices/EER42000.html) — Zigbee load actuator with power meter | ✅ | no | 2026-11-30 |
 | Schneider Electric [EKO09716](https://www.zigbee2mqtt.io/devices/EKO09716.html) — Zigbee smart socket with power meter | ✅ | no | 2026-12-07 |
 | Schneider Electric [EKO09738](https://www.zigbee2mqtt.io/devices/EKO09738.html) — Zigbee smart socket with power meter | ✅ | no | 2026-12-07 |
+| Schneider Electric [MEG5116-0300/MEG5171-0000](https://www.zigbee2mqtt.io/devices/MEG5116-0300_MEG5171-0000.html) — Merten MEG5171 PlusLink Dimmer insert with Merten Wiser System M Push Button (1fold) | ✅ | no | 2026-12-11 |
 | Schneider Electric [MEG5116-0300_MEG5151-0000](https://www.zigbee2mqtt.io/devices/MEG5116-0300_MEG5151-0000.html) — Merten MEG5151 switch insert with Merten System M push button (1fold) | ✅ | no | 2026-11-30 |
 | Schneider Electric [MEG5116-0300_MEG5162-0000](https://www.zigbee2mqtt.io/devices/MEG5116-0300_MEG5162-0000.html) — Merten MEG5162 switch insert (2fold) with Merten System M push button (1fold) | ✅ | no | 2026-11-30 |
 | Schneider Electric [MEG5126-0300](https://www.zigbee2mqtt.io/devices/MEG5126-0300.html) — Merten MEG5165 PlusLink relais insert with Merten Wiser System M push button (2fold) | ✅ | no | 2026-11-30 |
+| Schneider Electric [MEG5126-0300/MEG5171-0000](https://www.zigbee2mqtt.io/devices/MEG5126-0300_MEG5171-0000.html) — Merten MEG5171 PlusLink Dimmer insert with Merten Wiser System M Push Button (2fold) | ✅ | no | 2026-12-11 |
 | Schneider Electric [MEG5126-0300/MEG5172-0000](https://www.zigbee2mqtt.io/devices/MEG5126-0300_MEG5172-0000.html) — Merten MEG5172 PlusLink Dimmer insert with Merten Wiser System M Push Button (2fold) | ✅ | no | 2026-12-07 |
 | Schneider Electric [MEG5126-0300_MEG5152-0000](https://www.zigbee2mqtt.io/devices/MEG5126-0300_MEG5152-0000.html) — Merten MEG5152 switch insert (2fold) with Merten System M push button (2fold) | ✅ | no | 2026-11-30 |
 | Schneider Electric [MEG5161-0000](https://www.zigbee2mqtt.io/devices/MEG5161-0000.html) — Merten PlusLink relay insert with Merten Wiser system M push button (1fold) | ✅ | no | 2026-11-30 |
@@ -3003,14 +3007,18 @@ hardware verification per model): edit that file and run
 | Schneider Electric [NH3527A](https://www.zigbee2mqtt.io/devices/NH3527A.html) — Motion sensor with dimmer | ✅ | no | 2026-12-07 |
 | Schneider Electric [NHMOTION/UNIDIM/1](https://www.zigbee2mqtt.io/devices/NHMOTION_UNIDIM_1.html) — Motion sensor with dimmer | ✅ | no | 2026-12-07 |
 | Schneider Electric [S520530W](https://www.zigbee2mqtt.io/devices/S520530W.html) — Odace connectable relay switch 10A | ✅ | no | 2026-11-30 |
+| Schneider Electric [S520619](https://www.zigbee2mqtt.io/devices/S520619.html) — Wiser Odace Smart thermostat | ✅ | no | 2026-12-11 |
 | Schneider Electric [U201DST600ZB](https://www.zigbee2mqtt.io/devices/U201DST600ZB.html) — EZinstall3 1 gang 550W dimmer module | ✅ | no | 2026-11-30 |
 | Schneider Electric [U201SRY2KWZB](https://www.zigbee2mqtt.io/devices/U201SRY2KWZB.html) — Ulti 240V 9.1 A 1 gang relay switch impress switch module, amber LED | ✅ | no | 2026-11-30 |
 | Schneider Electric [U202DST600ZB](https://www.zigbee2mqtt.io/devices/U202DST600ZB.html) — EZinstall3 2 gang 2x300W dimmer module | ✅ | no | 2026-11-30 |
 | Schneider Electric [U202SRY2KWZB](https://www.zigbee2mqtt.io/devices/U202SRY2KWZB.html) — Ulti 240V 9.1 A 2 gangs relay switch impress switch module, amber LED | ✅ | no | 2026-11-30 |
 | Schneider Electric [W564100](https://www.zigbee2mqtt.io/devices/W564100.html) — Motion sensor | ✅ | no | 2026-12-06 |
 | Schneider Electric [W599001](https://www.zigbee2mqtt.io/devices/W599001.html) — Wiser smoke alarm | ✅ | no | 2026-12-06 |
+| Schneider Electric [WDE002334](https://www.zigbee2mqtt.io/devices/WDE002334.html) — Rotary dimmer | ✅ | no | 2026-12-11 |
 | Schneider Electric [WDE002386](https://www.zigbee2mqtt.io/devices/WDE002386.html) — Push button dimmer | ✅ | no | 2026-12-07 |
 | Schneider Electric [WDE002906/MEG5001-0300](https://www.zigbee2mqtt.io/devices/WDE002906_MEG5001-0300.html) — Wiser wireless switch 1-gang or 2-gang | ✅ | no | 2026-11-30 |
+| Schneider Electric [WDE002960](https://www.zigbee2mqtt.io/devices/WDE002960.html) — Push button dimmer | ✅ | no | 2026-12-11 |
+| Schneider Electric [WV704R0A0902](https://www.zigbee2mqtt.io/devices/WV704R0A0902.html) — Wiser radiator thermostat | ✅ | no | 2026-12-11 |
 | Schwaiger [HAL300](https://www.zigbee2mqtt.io/devices/HAL300.html) — Tint LED bulb E27 806 lumen, dimmable, color, white 1800-6500K | ✅ | no | 2026-11-30 |
 | Schwaiger [HAL400](https://www.zigbee2mqtt.io/devices/HAL400.html) — LED Schwaiger HAL400 GU10 dimmable, warm white | ✅ | no | 2026-11-30 |
 | Schwaiger [HAL500](https://www.zigbee2mqtt.io/devices/HAL500.html) — LED bulb GU10 350 lumen, dimmable, color, white 2700-6500K | ✅ | no | 2026-11-30 |

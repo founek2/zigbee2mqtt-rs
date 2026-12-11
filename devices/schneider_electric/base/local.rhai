@@ -145,3 +145,48 @@ fn visa_key_event_notification() {
             } }],
     })
 }
+
+// fzLocal.wiser_device_info: what Wiser devices report in wiserDeviceInfo ("ALG,..", "ADC,..",
+// "UI,BoostUp", "MOT,..")
+fn fz_wiser_device_info() {
+    #{ cluster: "wiserDeviceInfo", types: ["attributeReport"],
+       convert: |msg, meta| {
+           let result = #{};
+           let data = js_string(msg.data.deviceInfo).split(",");
+           let rest = if data.len() > 1 { data.extract(1) } else { [] };
+           let at = |i| if i < rest.len() { rest[i] } else { () };
+           switch data[0] {
+               "ALG" => {
+                   result.ALG = rest.reduce(|s, v, i| if i == 0 { v } else { s + "," + v }, "");
+                   result.occupied_heating_setpoint = js_parse_int(at.call(2)) / 10.0;
+                   result.local_temperature = js_parse_int(at.call(3)) / 10.0;
+                   result.pi_heating_demand = js_parse_int(at.call(9));
+               }
+               "ADC" => {
+                   result.ADC = rest.reduce(|s, v, i| if i == 0 { v } else { s + "," + v }, "");
+                   result.occupied_heating_setpoint = js_parse_int(at.call(5)) / 100.0;
+                   result.local_temperature = js_parse_int(at.call(3)) / 10.0;
+               }
+               "UI" => {
+                   result.boost = switch at.call(0) { "BoostUp" => "Up", "BoostDown" => "Down", _ => "None" };
+               }
+               "MOT" => {
+                   let mot = at.call(0);
+                   if mot != () { result.MOT = mot; }
+               }
+           }
+           result
+       } }
+}
+
+// tzLocal.wiser_keypad_lockout (S520619): the keypad lockout, cached as herdsman's
+// saveClusterAttributeKeyValue does; a value outside the modes is written as given
+fn tz_wiser_keypad_lockout() {
+    #{ key: ["keypad_lockout"],
+       convert_set: |key, value, meta| {
+           let mode = switch value { "unlock" => 0, "lock1" => 1, "lock2" => 2, "lock3" => 3, "lock4" => 4, "lock5" => 5, _ => value };
+           #{ actions: [zcl::write("hvacUserInterfaceCfg", "keypadLockout", "enum8", mode),
+                        zcl::save_attributes("hvacUserInterfaceCfg", #{ keypadLockout: mode })],
+              state: #{ keypad_lockout: value } }
+       } }
+}

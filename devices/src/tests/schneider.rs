@@ -140,3 +140,86 @@ fn schneider_visa_key_events() {
     );
     assert_eq!(convert(&reg, &def, &dev, m), json!({"action": "scene_3"}));
 }
+
+#[test]
+fn schneider_wiser_device_info() {
+    let reg = registry();
+    let (dev, def) = load(&reg, "iTRV");
+    let info = |s: &str| {
+        let m = msg(
+            "wiserDeviceInfo",
+            "attributeReport",
+            json!({ "deviceInfo": s }),
+        );
+        convert(&reg, &def, &dev, m)
+    };
+    assert_eq!(
+        info("ALG,1,2,215,203,5,6,7,8,9,42"),
+        json!({"ALG": "1,2,215,203,5,6,7,8,9,42", "occupied_heating_setpoint": 21.5,
+               "local_temperature": 20.3, "pi_heating_demand": 42})
+    );
+    // adc[5] is missing: NaN, published as null
+    assert_eq!(
+        info("ADC,1,2,215,4,2150"),
+        json!({"ADC": "1,2,215,4,2150", "occupied_heating_setpoint": null, "local_temperature": 0.4})
+    );
+    assert_eq!(info("UI,BoostDown"), json!({"boost": "Down"}));
+    assert_eq!(info("MOT,closing"), json!({"MOT": "closing"}));
+    assert_eq!(info("MOT"), json!({}));
+}
+
+#[test]
+fn schneider_fan_on_keypad_lockout_and_heating_demand() {
+    let reg = registry();
+    let (dev, def) = load(&reg, "CHFAN/SWITCH/1");
+    let r = set_with(
+        &reg,
+        &def,
+        &dev,
+        json!({}),
+        json!({"fan_mode": "ON"}),
+        "fan_mode",
+    )
+    .unwrap();
+    assert_eq!(
+        write_of(&r.actions[0]),
+        ("hvacFanCtrl", &("fanMode".into(), None, json!(1)), None)
+    );
+    assert_eq!(
+        Json::Object(r.state),
+        json!({"fan_mode": "low", "fan_state": "ON"})
+    );
+
+    let (dev, def) = load(&reg, "S520619");
+    let key = "keypad_lockout";
+    let r = set_with(&reg, &def, &dev, json!({}), json!({ key: "lock2" }), key).unwrap();
+    assert_eq!(
+        write_of(&r.actions[0]),
+        (
+            "hvacUserInterfaceCfg",
+            &("keypadLockout".into(), Some(0x30), json!(2)),
+            None
+        )
+    );
+    assert!(
+        matches!(r.actions[1], Action::Zcl(ZclAction::SaveAttributes { .. })),
+        "{:?}",
+        r.actions[1]
+    );
+    assert_eq!(Json::Object(r.state), json!({ key: "lock2" }));
+    let demand = |v: u8| {
+        msg(
+            "hvacThermostat",
+            "attributeReport",
+            json!({ "pIHeatingDemand": v }),
+        )
+    };
+    assert_eq!(
+        convert(&reg, &def, &dev, demand(12)),
+        json!({"pi_heating_demand": 5, "running_state": "heat"})
+    );
+    assert_eq!(
+        convert(&reg, &def, &dev, demand(3)),
+        json!({"pi_heating_demand": 1, "running_state": "idle"})
+    );
+}

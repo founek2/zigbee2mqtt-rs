@@ -148,4 +148,24 @@ LOCAL = [
     ('const payload = { action: `scene_${msg.data["16389"]}` };', "fz::",
      '#{ cluster: "genBasic", types: ["write"], convert: |msg, meta| { '
      'let payload = #{ action: `scene_${js_string(msg.data["16389"])}` }; add_action_group(payload, msg); payload } }'),
+
+    # schneider_electric.ts (devices/schneider_electric/base)
+    ("result.dimmer_mode = constants.wiserDimmerControlMode[msg.data.wiserControlMode];", "fz::",
+     "local::fz_wiser_lighting_ballast_configuration()"),
+    ('await entity.write("lightingBallastCfg", { wiserControlMode: utils.getKey(constants.wiserDimmerControlMode, value, value, Number) }',
+     "tz::", "local::tz_wiser_dimmer_mode()"),
+    ('const data = msg.data.deviceInfo.split(",");', "fz::", "local::fz_wiser_device_info()"),
+    ('const keypadLockout = utils.getKey(constants.keypadLockoutMode, value, value, Number);\n            await entity.write("hvacUserInterfaceCfg", { keypadLockout });\n            entity.saveClusterAttributeKeyValue',
+     "tz::", "local::tz_wiser_keypad_lockout()"),
+    # schneider_electric.ts 41ECSFWMZ-VW: "on" is the fan's low speed
+    ('if (value.toLowerCase() === "on")\n                value = "low";', "tz::",
+     '#{ key: ["fan_mode", "fan_state"], convert_set: |key, value, meta| { assert_string(value); '
+     'tz::fan_mode().convert_set(key, if value.to_lower() == "on" { "low" } else { value }, meta) }, '
+     'convert_get: |key, meta| [zcl::read("hvacFanCtrl", ["fanMode"])] }'),
+    # schneider_electric.ts S520619: running when the heating demand is 10 % or more
+    ('result.running_state = msg.data.pIHeatingDemand >= 10 ? "heat" : "idle";', "fz::",
+     '#{ cluster: "hvacThermostat", types: ' + REPORT + ', convert: |msg, meta| { '
+     'let result = fz::thermostat().convert(msg, meta); '
+     'if result != () && msg.data.pIHeatingDemand != () { result.running_state = if msg.data.pIHeatingDemand >= 10 { "heat" } else { "idle" }; } '
+     'result } }'),
 ]

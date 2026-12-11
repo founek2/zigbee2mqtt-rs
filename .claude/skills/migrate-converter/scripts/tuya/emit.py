@@ -1853,10 +1853,10 @@ class Configure:
         self.lines.append(f"zcl::optional({line})" if wrap else line)
 
     def statement(self, s, env, optional):
-        m = re.fullmatch(r'await utils\.ignoreUnsupportedAttribute\(async \(\) => \{ (.+?); \}, "[^"]*"\)', s)
+        m = re.fullmatch(r'await utils\.ignoreUnsupportedAttribute\(async \(\) => (?:\{ (.+?); \}|(await [^;]+?)), "[^"]*"\)', s)
         if m:
             # only UNSUPPORTED_ATTRIBUTE is ignored in herdsman; here any failure
-            return self.statement(m.group(1), env, True)
+            return self.statement(m.group(1) or m.group(2), env, True)
         if s == "await tuya.configureMagicPacket(device, coordinatorEndpoint)":
             return self.lines.append(MAGIC)
         if s in ("device.save()", "") or s.startswith("logger_1.logger."):
