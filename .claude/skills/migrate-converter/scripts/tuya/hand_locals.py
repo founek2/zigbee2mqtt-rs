@@ -279,6 +279,38 @@ LOCAL = [
     ('if (len > 10 && command === 0x0a && msg.data[7] === 0x0b', 'fz::', 'local::fz_hz_wt02_countdown()'),
     ('const scaledValue = value * 60; //', 'tz::', 'local::tz_hz_wt02_countdown()'),
 
+    # easyiot.ts fzLocal / tzLocal (devices/easyiot/base)
+    ('"easyiot_ir_recv_command" received command', 'fz::', 'local::fz_tunnel_hex("last_received_command")'),
+    ('if (msg.data.data[0] === 0x80 && msg.data.data[1] === 0) {', 'fz::', 'local::fz_sp1000_status()'),
+    ('if (cmdLow === 0x03 && cmdHigh === 0x06) {', 'fz::', 'local::fz_radar_calibration()'),
+    ('const isOccupied = typeof raw === "number" ? raw === 1 : !!raw;', 'fz::', 'local::fz_occupancy()'),
+    ('throw new Error("There is no IR code to send");', 'tz::', 'local::tz_send_command()'),
+    ("throw new Error(\"ac_power must be 'on' or 'off'\");", 'tz::', 'local::tz_ac_power()'),
+    ('throw new Error("ac_temperature must be 16-32");', 'tz::', 'local::tz_ac_temperature()'),
+    ('protocolUtils.acButtonMap.mode.buttonId', 'tz::', 'local::tz_ac_mode()'),
+    ('protocolUtils.acButtonMap.wind_speed.buttonId', 'tz::', 'local::tz_ac_wind_speed()'),
+    ('const brandMatch = brandStr.match(/^[a-zA-Z]+/);', 'tz::', 'local::tz_ac_kfid_offset()'),
+    ('const playId = Buffer.from([value & 0xff, (value >> 8) & 0xff]);', 'tz::', 'local::tz_sp1000_play_voice()'),
+    ('const volume = Buffer.from([value & 0xff]);', 'tz::', 'local::tz_sp1000_set_volume()'),
+    ('const baudRateMap = {', 'tz::', 'local::tz_serial_config()'),
+    ('throw new Error("detection_range must be a number");', 'tz::', 'local::tz_detection_range()'),
+    ('pirOnly: 1,', 'tz::', 'local::tz_work_mode()'),
+    ('pir_u2o_delay must be an integer', 'tz::', 'local::tz_delay("pir_u2o_delay", 17)'),
+    ('ultrasonic_o2u_delay must be an integer', 'tz::', 'local::tz_delay("ultrasonic_o2u_delay", 32)'),
+    ('ultrasonic_u2o_delay must be an integer', 'tz::', 'local::tz_delay("ultrasonic_u2o_delay", 33)'),
+    ('const frameHeader = Buffer.from([0x01, 0x06, 0x06, 0x4c]);', 'tz::', 'local::tz_auto_calibration()'),
+    ('"PIN code must be a string"', 'tz::', 'local::tz_zl01_unlock()'),
+    ('"PIN code must be an object"', 'tz::', 'local::tz_zl01_unlock_with_timeout()'),
+    ('utcToDeviceLocal2000Seconds)(payload.start_time, 0)', 'tz::', 'local::tz_zl01_ephemeral_pin()'),
+    ('"ephemeral_clear_pin_code requires an object with userid"', 'tz::', 'local::tz_zl01_clear_ephemeral_pin()'),
+    ('await entity.command("closuresDoorLock", "clearAllEphemeralPins"', 'tz::', 'local::tz_zl01_clear_all_ephemeral_pins()'),
+
+    # atlantic.ts tzLocal (devices/atlantic_group/base)
+    ('(0, node_assert_1.default)(typeof value === "boolean");', 'tz::', 'local::tz_quiet_fan()'),
+    ('utils.validateValue(value, Object.keys(thermostatPositions));', 'tz::', 'local::tz_ac_louver_position()'),
+    ('utils.validateValue(value, ["activity", "boost", "eco", "none"]);', 'tz::', 'local::tz_preset()'),
+    ('utils.assertString(value, "swing_mode");', 'tz::', 'local::tz_swing_mode()'),
+
     # custom_devices_diy.ts fzLocal / tzLocal (devices/custom_devices_diy/base)
     ('const actionLookup = { 0: "release", 1: "single", 2: "double", 3: "tripple", 4: "hold" };', 'fz::', 'local::fz_ptvo_multistate_action()'),
     ('[`button_mode_${channel}`]: utils.getKey(buttonModesList, switchType),', 'fz::', 'local::fz_zigusb_button_config()'),

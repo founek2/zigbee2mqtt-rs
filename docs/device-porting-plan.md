@@ -397,11 +397,15 @@ ZYA-C4-MOD-S, OWON PC321, Plugwise, Stelpro, Perenio, DEVI, Linptech, xyzroe Zig
 (in the Stelpro folder), custom_devices_diy's ptvo, ZigUP, CC2530 router and smarthjemmet.dk
 switches, MySmartHouse AirQMon / pzem.dc and xyzroe ZigUSB / ZigDC (in the custom_devices_diy
 folder), Tuya TS0301_dual_rail_2, ZT08, TS110E_1gang_2, TS011F_with_threshold,
-TS0601_knob_dimmer_switch, TS0601_smart_scene_knob and Haozee HZ-WT02 (in the Tuya folder). Left
+TS0601_knob_dimmer_switch, TS0601_smart_scene_knob and Haozee HZ-WT02 (in the Tuya folder),
+EasyIoT ZB-IR01, ZB-SP1000, ZB-RS485, ZB-RS232, ZB-ZL01, ZB-24GMS02, Atlantic GW003-AS-IN-TE-FC. Left
 over because they need a design: Green Power devices (no GP notifications reach scripts), local
 converters keeping state between messages (herdsman's `globalStore`, `Date.now()`), answering a
-device's read request (`readResponse`), sending an attribute report (`entity.report`), and
-handing a changed `meta.message` to a native converter.
+device's read request (`readResponse`), sending an attribute report (`entity.report`),
+handing a changed `meta.message` to a native converter, Write Attributes Structured (Ubisys
+`configure_device_setup`: C4 and the other Ubisys devices), `msg.meta.rawData` / the frame's
+manufacturer code in script converters together with changing `meta.state` in place (OWON
+AC221), and GB2312 text (EasyIoT ZB-TTS01, iconv-lite).
 
 **D5. Long tail** (98, XL). 75 vendor files with one to three definitions each, almost all local
 converters (sensors 53, switches 21, thermostats 11). Port in chunks of about 20 (one PR each),

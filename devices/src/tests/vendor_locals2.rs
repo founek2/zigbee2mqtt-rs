@@ -1,5 +1,5 @@
 //! More local converters of vendor files (yale ZYA-C4-MOD-S, owon PC321, plugwise, stelpro,
-//! perenio, devi, linptech, niko, xyzroe), translated in `hand_locals.py`: expected values from
+//! perenio, devi, linptech, niko, xyzroe, atlantic), translated in `hand_locals.py`: expected values from
 //! herdsman-converters 26.125.0, run in node on the same messages.
 
 use serde_json::json;
@@ -324,4 +324,94 @@ fn stello_uses_stelpro_converters() {
             )
         );
     }
+}
+
+#[test]
+fn atlantic_naviclim_settings() {
+    let reg = registry();
+    let dev = device("Adapter Zigbee FUJITSU");
+    let def = def_of(&reg, &dev, "GW003-AS-IN-TE-FC");
+    let atlantic = Some(4699);
+    let set = |key, value| set(&reg, &def, &dev, key, value);
+
+    let r = set("quiet_fan", json!(true)).unwrap();
+    assert_eq!(
+        write_of(&r.actions[0]),
+        (
+            "hvacFanCtrl",
+            &("4096".into(), Some(0x10), json!(1)),
+            atlantic
+        )
+    );
+    assert_eq!(Json::Object(r.state), json!({"quiet_fan": true}));
+    let err = set("quiet_fan", json!("true")).unwrap_err().to_string();
+    assert!(
+        err.contains(
+            "The expression evaluated to a falsy value:\n\n  (typeof value === \"boolean\")\n"
+        ),
+        "{err}"
+    );
+
+    let r = set("ac_louver_position", json!("half_open")).unwrap();
+    assert_eq!(
+        write_of(&r.actions[0]),
+        (
+            "hvacThermostat",
+            &("17011".into(), Some(0x30), json!(2)),
+            atlantic
+        )
+    );
+    let err = set("ac_louver_position", json!("HALF_OPEN"))
+        .unwrap_err()
+        .to_string();
+    assert!(
+        err.contains("'HALF_OPEN' not allowed, choose between: quarter_open,half_open,three_quarters_open,fully_open"),
+        "{err}"
+    );
+
+    // eco: activity off, programingOperMode 4, boost off; the state is lower case
+    let r = set("preset", json!("Eco")).unwrap();
+    let writes: Vec<_> = r.actions.iter().map(write_of).collect();
+    assert_eq!(
+        writes,
+        [
+            (
+                "hvacThermostat",
+                &("17013".into(), Some(0x30), json!(0)),
+                atlantic
+            ),
+            (
+                "hvacThermostat",
+                &("programingOperMode".into(), Some(0x18), json!(4)),
+                None
+            ),
+            (
+                "hvacThermostat",
+                &("17008".into(), Some(0x10), json!(0)),
+                atlantic
+            ),
+        ]
+    );
+    assert_eq!(Json::Object(r.state), json!({"preset": "eco"}));
+    let err = set("preset", json!("away")).unwrap_err().to_string();
+    assert!(
+        err.contains("'away' not allowed, choose between: activity,boost,eco,none"),
+        "{err}"
+    );
+
+    let r = set("swing_mode", json!("ON")).unwrap();
+    assert_eq!(
+        write_of(&r.actions[0]),
+        (
+            "hvacThermostat",
+            &("17012".into(), Some(0x10), json!(1)),
+            atlantic
+        )
+    );
+    assert_eq!(Json::Object(r.state), json!({"swing_mode": "on"}));
+    let err = set("swing_mode", json!(1)).unwrap_err().to_string();
+    assert!(
+        err.contains("'swing_mode' is not a string, got number (1)"),
+        "{err}"
+    );
 }

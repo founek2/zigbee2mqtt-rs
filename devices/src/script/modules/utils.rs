@@ -148,6 +148,15 @@ pub(in crate::script) fn register_utils(engine: &mut Engine) {
             .map(|_| ())
             .map_err(|e| e.to_string().into())
     });
+    // utils.assertObject(value, property)
+    engine.register_fn(
+        "assert_object",
+        |value: Dynamic, property: &str| -> RhaiResult<()> {
+            utils::assert_object(&to_json(&value), Some(property))
+                .map(|_| ())
+                .map_err(|e| e.to_string().into())
+        },
+    );
     engine.register_fn(
         "assert_number",
         |value: Dynamic, property: &str| -> RhaiResult<()> {
@@ -297,6 +306,11 @@ mod tests {
         let err = eval(r#"assert_number(#{}.missing)"#).unwrap_err();
         assert!(
             err.contains("Value is not a number, got undefined (undefined)"),
+            "{err}"
+        );
+        let err = eval(r#"assert_object("1", "x must be an object")"#).unwrap_err();
+        assert!(
+            err.contains(r#"x must be an object is not a object, got string ("1")"#),
             "{err}"
         );
         let err = eval(r#"to_number((), "power_breaker")"#).unwrap_err();

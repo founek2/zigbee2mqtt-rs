@@ -66,7 +66,7 @@ Just replace docker image `koenkk/zigbee2mqtt` with `docker-registry.iotdomu.cz/
 - zigbee-znp
 
 ## Supported devices
-4139 definitions from 379 brands (among them Philips Hue, Tuya, Innr, Aqara, Gledopto, SONOFF, LEDVANCE, Namron, ADEO, OSRAM, Nous, Paulmann, Heiman) are ported. The list, with porting state,
+4146 definitions from 379 brands (among them Philips Hue, Tuya, Innr, Aqara, Gledopto, SONOFF, LEDVANCE, Namron, ADEO, OSRAM, Nous, Paulmann, Heiman) are ported. The list, with porting state,
 hardware verification and dates, is in [docs/devices.md](docs/devices.md).
 
 ### Defining devices

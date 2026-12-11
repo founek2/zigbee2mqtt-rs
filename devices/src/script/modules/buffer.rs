@@ -147,6 +147,17 @@ pub(in crate::script) fn buffer_module() -> Module {
         .set_into_module(&mut m, |data: &mut Array| -> String {
             buffer::base64(&wrapped_bytes(data))
         });
+    // Buffer.from(s, "hex") / buf.toString("hex") / Buffer.from(s, "utf-8")
+    FuncRegistration::new("from_hex").set_into_module(&mut m, |s: &str| -> Array {
+        to_array(&buffer::hex_decode(s))
+    });
+    FuncRegistration::new("to_hex")
+        .in_global_namespace()
+        .set_into_module(&mut m, |data: &mut Array| -> String {
+            buffer::hex(&wrapped_bytes(data))
+        });
+    FuncRegistration::new("from_utf8")
+        .set_into_module(&mut m, |s: &str| -> Array { to_array(s.as_bytes()) });
     // `data[i]` in a bit operation: 0 past the end, or when the data isn't an array
     FuncRegistration::new("byte")
         .in_global_namespace()

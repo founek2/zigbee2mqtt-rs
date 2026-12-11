@@ -287,6 +287,7 @@ hardware verification per model): edit that file and run
 | Atlantic Group [100050060900](https://www.zigbee2mqtt.io/devices/100050060900.html) — Galapagos electric radiator | ✅ | no | 2026-12-07 |
 | Atlantic Group [100052992400](https://www.zigbee2mqtt.io/devices/100052992400.html) — Nirvana+ connected radiator horizontal 750W | ✅ | no | 2026-12-10 |
 | Atlantic Group [100052994200](https://www.zigbee2mqtt.io/devices/100052994200.html) — Nirvana+ connected radiator vertical 1500W | ✅ | no | 2026-12-04 |
+| Atlantic Group [GW003-AS-IN-TE-FC](https://www.zigbee2mqtt.io/devices/GW003-AS-IN-TE-FC.html) — Interface Naviclim for Takao air conditioners | ✅ | no | 2026-12-11 |
 | Atsmart [Z6](https://www.zigbee2mqtt.io/devices/Z6.html) — 3 gang smart wall switch (no neutral wire) | ✅ | no | 2026-11-30 |
 | Aurora [AU-A1ZB2WDM-Slave](https://www.zigbee2mqtt.io/devices/AU-A1ZB2WDM-Slave.html) — AOne Rotary Slave Dimmer | ✅ | no | 2026-11-30 |
 | Aurora Lighting [AU-A1CE14ZCX6](https://www.zigbee2mqtt.io/devices/AU-A1CE14ZCX6.html) — AOne smart tuneable candle lamp bulb | ✅ | no | 2026-11-30 |
@@ -562,15 +563,21 @@ hardware verification per model): edit that file and run
 | Dresden Elektronik [FLS-PP](https://www.zigbee2mqtt.io/devices/FLS-PP.html) — Zigbee Light Link wireless electronic ballast | ✅ | no | 2026-11-30 |
 | Dresden Elektronik [Kobold](https://www.zigbee2mqtt.io/devices/Kobold.html) — Zigbee 3.0 dimm actuator | ✅ | no | 2026-11-30 |
 | EasyAccess [EasyCode903G2.1](https://www.zigbee2mqtt.io/devices/EasyCode903G2.1.html) — EasyFinger V2 | ✅ | no | 2026-12-10 |
+| easyiot [ZB-24GMS02](https://www.zigbee2mqtt.io/devices/ZB-24GMS02.html) — Zigbee motion and radar sensor | ✅ | no | 2026-12-11 |
+| easyiot [ZB-IR01](https://www.zigbee2mqtt.io/devices/ZB-IR01.html) — Infrared remote control equipped with local code library, | ✅ | no | 2026-12-11 |
 | easyiot [ZB-LTH01](https://www.zigbee2mqtt.io/devices/ZB-LTH01.html) — Zigbee light and temperature sensor | ✅ | no | 2026-11-30 |
 | easyiot [ZB-PM01](https://www.zigbee2mqtt.io/devices/ZB-PM01.html) — Smart circuit breaker with Metering | ✅ | no | 2026-11-30 |
 | easyiot [ZB-PSW04](https://www.zigbee2mqtt.io/devices/ZB-PSW04.html) — Zigbee 4-channel relay | ✅ | no | 2026-11-30 |
+| easyiot [ZB-RS232](https://www.zigbee2mqtt.io/devices/ZB-RS232.html) — Zigbee to RS232 controller | ✅ | no | 2026-12-11 |
+| easyiot [ZB-RS485](https://www.zigbee2mqtt.io/devices/ZB-RS485.html) — Zigbee to RS485 controller | ✅ | no | 2026-12-11 |
+| easyiot [ZB-SP1000](https://www.zigbee2mqtt.io/devices/ZB-SP1000.html) — ZB-SP1000 is an MP3 player that can support 1,000 voices. | ✅ | no | 2026-12-11 |
 | easyiot [ZB-SW08](https://www.zigbee2mqtt.io/devices/ZB-SW08.html) — Zigbee 8-channel relay | ✅ | no | 2026-11-30 |
 | easyiot [ZB-WB01](https://www.zigbee2mqtt.io/devices/ZB-WB01.html) — 1-button remote control | ✅ | no | 2026-12-07 |
 | easyiot [ZB-WB02](https://www.zigbee2mqtt.io/devices/ZB-WB02.html) — 2-button remote control | ✅ | no | 2026-12-07 |
 | easyiot [ZB-WB03](https://www.zigbee2mqtt.io/devices/ZB-WB03.html) — 3-button remote control | ✅ | no | 2026-12-07 |
 | easyiot [ZB-WB08](https://www.zigbee2mqtt.io/devices/ZB-WB08.html) — 8-button remote control | ✅ | no | 2026-12-07 |
 | easyiot [ZB-WC01](https://www.zigbee2mqtt.io/devices/ZB-WC01.html) — Curtain motor | ✅ | no | 2026-11-30 |
+| easyiot [ZB-ZL01](https://www.zigbee2mqtt.io/devices/ZB-ZL01.html) — Smart door lock | ✅ | no | 2026-12-11 |
 | Eaton/Halo LED [RL460WHZHA69](https://www.zigbee2mqtt.io/devices/RL460WHZHA69.html) — Wireless Controlled LED retrofit downlight | ✅ | no | 2026-11-30 |
 | EchoStar [SAGE206611](https://www.zigbee2mqtt.io/devices/SAGE206611.html) — SAGE by Hughes single gang light switch | ✅ | no | 2026-11-30 |
 | EcoDim [Eco-Dim.05](https://www.zigbee2mqtt.io/devices/Eco-Dim.05.html) — LED dimmer duo 2x 0-100W | ✅ | no | 2026-12-04 |

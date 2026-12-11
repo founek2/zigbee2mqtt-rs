@@ -324,9 +324,34 @@ pub fn base64_decode(s: &str) -> Vec<u8> {
     out
 }
 
+/// `Buffer.from(s, "hex")`: byte pairs up to the first that isn't hex (an odd last digit is
+/// dropped).
+pub fn hex_decode(s: &str) -> Vec<u8> {
+    let digit = |c: u8| char::from(c).to_digit(16);
+    s.as_bytes()
+        .chunks_exact(2)
+        .map_while(|pair| Some(digit(pair[0])? << 4 | digit(pair[1])?))
+        .map(|b| u8::try_from(b).expect("two hex digits"))
+        .collect()
+}
+
+/// `buf.toString("hex")`
+pub fn hex(data: &[u8]) -> String {
+    data.iter().map(|b| format!("{b:02x}")).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
+
+    /// Node: `Buffer.from("0aFFz1", "hex")` is `<0a ff>`, `Buffer.from("abc", "hex")` `<ab>`.
+    #[test]
+    fn hex_like_node() {
+        assert_eq!(hex_decode("0aFFz1"), [0x0a, 0xff]);
+        assert_eq!(hex_decode("abc"), [0xab]);
+        assert_eq!(hex_decode("+1"), [0u8; 0]);
+        assert_eq!(hex(&[0x0a, 0xff, 0]), "0aff00");
+    }
 
     use super::*;
 

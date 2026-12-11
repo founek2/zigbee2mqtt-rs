@@ -588,6 +588,7 @@ Script fromZigbee: herdsman `convert: (model, msg, publish, options, meta) => {.
   `'property' is not a number, got ..` otherwise); `utils.toNumber(value)` → `to_number(value)`.
 * `utils.assertString(value, property)` / `utils.assertNumber(value, property)` →
   `assert_string(value, property)` / `assert_number(value, property)` (herdsman's error).
+  `utils.assertObject(value, property)` → `assert_object(value, property)`.
 * A local converter that wraps a native one (`fz.humidity.convert(model, msg, publish, options,
   meta)`, `legacy.toZigbee.tuya_cover_control.convertSet(entity, key, value, meta)`) calls it as a
   method: `fz::humidity().convert(msg, meta)` (a payload or `()`),
@@ -629,6 +630,8 @@ Script fromZigbee: herdsman `convert: (model, msg, publish, options, meta) => {.
     reads, range checked with Node's error, fractions dropped. Call writes as methods on a
     variable: `buffer::write_uint8(buf, ..)` would change a copy.
   * `Buffer.from(s, "base64")` → `buffer::from_base64(s)`, `buf.toString("base64")` → `buf.to_base64()`.
+  * `Buffer.from(s, "hex")` → `buffer::from_hex(s)` (pairs up to the first that is not hex), `buf.toString("hex")` →
+    `buf.to_hex()`, `Buffer.from(s, "utf-8")` → `buffer::from_utf8(s)`.
   * `v[1] | (v[0] << 8)` on a raw array → `v.byte(1) | (v.byte(0) << 8)`: `byte(i)` is 0 past the
     end (or when `v` isn't an array), as JavaScript's `undefined` in bit operations, where
     `v[i]` would throw.

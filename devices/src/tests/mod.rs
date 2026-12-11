@@ -13,6 +13,7 @@ mod covers;
 mod develco;
 mod device_functions;
 mod diy_ptvo;
+mod easyiot;
 mod elko;
 mod extends;
 mod function_args;
