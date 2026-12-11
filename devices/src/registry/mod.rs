@@ -60,6 +60,10 @@ pub struct Registry {
     generated: Mutex<HashMap<Ieee, (generate::Inputs, Arc<Definition>)>>,
 }
 
+/// The index key of fingerprints without a modelID, and the one a device without a modelID
+/// looks up (herdsman's `models-index.json` key `"null"`).
+pub(super) const NO_MODEL_ID: &str = "null";
+
 /// Test registries. Every test gets its own registry (and so its own converter store), but the
 /// scripts are indexed once per process into a cache, so a registry loads without evaluating
 /// every script (only the scripts a test uses are compiled).
@@ -127,7 +131,8 @@ impl Registry {
     /// model match; then a white label with a matching fingerprint replaces model / vendor /
     /// description. Only the matched definition's script is compiled.
     pub fn find_device(&self, dev: &DeviceRecord) -> Option<Arc<Definition>> {
-        let model_id = dev.model_id.as_deref()?;
+        // a device without a modelID gets the fingerprints without one, as in herdsman
+        let model_id = dev.model_id.as_deref().unwrap_or(NO_MODEL_ID);
         let candidates: Vec<usize> = self.candidates(model_id).collect();
         if candidates.is_empty() {
             return None;
@@ -144,6 +149,7 @@ impl Registry {
                 }
             }
             best.map(|(_, i)| i).or_else(|| {
+                dev.model_id.as_ref()?;
                 candidates
                     .iter()
                     .copied()

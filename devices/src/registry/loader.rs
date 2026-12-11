@@ -8,10 +8,10 @@ use std::sync::Arc;
 use anyhow::{Context, Result};
 
 use crate::definition::{Definition, Source};
-use crate::registry::Registry;
 use crate::registry::index::{
     CachedEntry, CachedFile, IndexCache, ScriptRef, build_id, file_stamp,
 };
+use crate::registry::{NO_MODEL_ID, Registry};
 use crate::{DeviceStore, script};
 use model::util::FileWrite;
 
@@ -224,7 +224,12 @@ impl Registry {
                 .zigbee_model
                 .iter()
                 .map(AsRef::as_ref)
-                .chain(e.fingerprint.iter().filter_map(|f| f.model_id.as_deref()));
+                // herdsman's indexer files a fingerprint without a modelID under "null"
+                .chain(
+                    e.fingerprint
+                        .iter()
+                        .map(|f| f.model_id.as_deref().unwrap_or(NO_MODEL_ID)),
+                );
             for m in models {
                 by_model.push((m.to_lowercase().into_boxed_str(), i));
             }
