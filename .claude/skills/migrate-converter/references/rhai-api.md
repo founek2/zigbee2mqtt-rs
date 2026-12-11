@@ -584,7 +584,7 @@ Script fromZigbee: herdsman `convert: (model, msg, publish, options, meta) => {.
 * `meta`: `#{ model, options (device options incl. calibration / precision), state (cached state), message, endpoint_name, endpoints (name -> id), multi_endpoint, multi_endpoint_skip, device: #{ ieee_address, model_id, manufacturer_name, sw_build_id } }`.
 * `utils.postfixWithEndpointName(value, msg, model, meta)` → `postfix_with_endpoint_name(value, msg, meta)`.
 * `utils.toNumber(value, property)` → `to_number(value, property)` (`parseFloat`, throwing herdsman's
-  `'property' is not a number, got ..` otherwise).
+  `'property' is not a number, got ..` otherwise); `utils.toNumber(value)` → `to_number(value)`.
 * `utils.assertString(value, property)` / `utils.assertNumber(value, property)` →
   `assert_string(value, property)` / `assert_number(value, property)` (herdsman's error).
 * A local converter that wraps a native one (`fz.humidity.convert(model, msg, publish, options,
@@ -708,6 +708,10 @@ device(#{ .., from_zigbee: [local::humidity10()] });
 `zcl::wait(ms)`: `await utils.sleep(ms)`, a pause the next action waits for (the `/set` answers
 after it). `zcl::delayed(ms, action)`: `setTimeout(() => action, ms)`, sent later and not waited
 for (its failure is only logged).
+
+`zcl::write_local_time(cluster, attribute, type, options)`: `zcl::write` of the local time in
+seconds since 2000 when the write is sent (`Math.round(Date.now() / 1000 -
+getTimezoneOffset() * 60 - 946684800)`, Sinopé's `currentTimeToDisplay`).
 
 | herdsman | Rhai |
 |---|---|

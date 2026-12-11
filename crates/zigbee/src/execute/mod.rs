@@ -197,7 +197,7 @@ impl Zigbee {
             | Action::ReadInBatches { .. }
             | Action::EnsureIasEnrollment { .. }
             | Action::Restore(_)
-            | Action::WriteLocalTime { .. }
+            | Action::WriteLocalTime(_)
             | Action::Optional(_)
             | Action::IfFirmware { .. }
             | Action::IfDevice { .. }

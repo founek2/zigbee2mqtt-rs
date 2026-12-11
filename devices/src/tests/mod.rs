@@ -47,6 +47,7 @@ mod registry;
 mod scenes;
 mod schneider;
 mod shelly;
+mod sinope;
 mod slacky_diy;
 mod somfy;
 mod sonoff;

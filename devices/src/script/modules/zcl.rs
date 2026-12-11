@@ -285,7 +285,15 @@ pub(in crate::script) fn zcl_module() -> Module {
         &mut m,
         |endpoint: i64| -> RhaiResult<Action> {
             let endpoint = u8::try_from(endpoint).map_err(|_| "write_local_time: bad endpoint")?;
-            Ok(Action::WriteLocalTime { endpoint })
+            Ok(Action::write_time_daily(endpoint))
+        },
+    );
+    // zcl::write(cluster, attribute, type, <the local time since 2000 when it runs>, options)
+    FuncRegistration::new("write_local_time").set_into_module(
+        &mut m,
+        |c: &str, a: Dynamic, t: &str, o: Map| -> RhaiResult<Action> {
+            let write = write(c, a, t, Dynamic::from_int(0), &o)?;
+            Ok(Action::WriteLocalTime(Box::new(write)))
         },
     );
     // `setTimeout(.., ms)`: `a` runs later, not waited for
@@ -493,7 +501,16 @@ mod tests {
         assert!(matches!(delayed, Action::Delayed { ms: 100, .. }));
         assert_eq!(
             eval("zcl::write_local_time(1)"),
-            Ok(Action::WriteLocalTime { endpoint: 1 })
+            Ok(Action::write_time_daily(1))
+        );
+        let sinope = r#"zcl::write_local_time("genTime", "time", "uint32", #{endpoint: 2})"#;
+        let write = ZclAction::write(
+            "genTime",
+            vec![("time".into(), Some(0x23), serde_json::json!(0))],
+        );
+        assert_eq!(
+            eval(sinope),
+            Ok(Action::WriteLocalTime(Box::new(write.endpoint(2).into())))
         );
     }
 

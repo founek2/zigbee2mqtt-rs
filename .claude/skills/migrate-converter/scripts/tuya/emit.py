@@ -729,7 +729,7 @@ EXTEND_ARGS = {
     "m.binary": ("binary", {**ATTRIBUTE_ARGS, "valueOn": ("value_on", PLAIN), "valueOff": ("value_off", PLAIN)}),
     "m.enumLookup": ("enum_lookup", {**ATTRIBUTE_ARGS, "lookup": ("lookup", lookup_value)}),
     "m.text": ("text", {**ATTRIBUTE_ARGS, "validate": ("validate", validate_value)}),
-    "m.thermostatUi": ("thermostat_ui", {"endpointNames": ("endpoint_names", PLAIN)}),
+    "m.thermostatUi": ("thermostat_ui", {"endpointNames": ("endpoint_names", PLAIN), "reporting": ("reporting", PLAIN)}),
     "m.battery": ("battery", {"voltage": ("voltage", PLAIN), "percentage": ("percentage", PLAIN),
                               "lowStatus": ("low_status", PLAIN), "percentageReporting": ("percentage_reporting", PLAIN),
                               "voltageReporting": ("voltage_reporting", PLAIN),
@@ -1505,10 +1505,32 @@ DATA_TYPES = {0x10: "bool", 0x18: "bitmap8", 0x19: "bitmap16", 0x1b: "bitmap32",
               0x30: "enum8", 0x31: "enum16", 0x39: "single", 0x42: "char_str"}
 
 
+# the custom clusters of the definition being emitted (m.deviceAddCustomCluster, possibly through a
+# vendor wrapper): herdsman's cluster with the custom attributes added, `custom` naming them
+CUSTOM = {}
+
+
+def set_custom_clusters(d):
+    CUSTOM.clear()
+    for e in d["extend"]:
+        e = e if e["name"] == "m.deviceAddCustomCluster" else e.get("inner") or {}
+        if e.get("name") != "m.deviceAddCustomCluster":
+            continue
+        name, c = e["args"][0], e["args"][1]
+        base = CLUSTERS.get(name, {})
+        CUSTOM[name] = {**base, "attributes": {**base.get("attributes", {}), **c.get("attributes", {})},
+                        "custom": set(c.get("attributes", {})), "manufacturerCode": c.get("manufacturerCode")}
+
+
+def cluster_table(cluster):
+    """herdsman's cluster table entry, with the definition's custom attributes."""
+    return CUSTOM.get(cluster) or CLUSTERS.get(cluster)
+
+
 def cluster_attribute(cluster, attr):
-    """herdsman's cluster table entry of a named attribute (only clusters the table knows: a
-    custom cluster's attributes would only resolve on a device with that cluster added)."""
-    c = CLUSTERS.get(cluster)
+    """herdsman's cluster table entry of a named attribute (herdsman's clusters and the
+    definition's custom ones)."""
+    c = cluster_table(cluster)
     if c is None:
         raise Unsupported(f"configure: cluster {cluster} not in herdsman's table")
     a = c.get("attributes", {}).get(attr)
@@ -1610,7 +1632,7 @@ def zcl_options(options, kind):
 
 def write_attributes(cluster, attrs, options, ep):
     """`zcl::write`s of `endpoint.write(cluster, {attr: value | {value, type}}, options)`."""
-    if cluster not in CLUSTERS:
+    if cluster_table(cluster) is None:
         raise Unsupported(f"configure: cluster {cluster} not in herdsman's table")
     o = zcl_options(options, "write")
     if ep is not None:
@@ -1625,7 +1647,7 @@ def write_attributes(cluster, attrs, options, ep):
         else:
             if attr.isdigit():
                 raise Unsupported(f"configure: write {attr} without a type")
-            if options.get("manufacturerCode") is not None:
+            if options.get("manufacturerCode") is not None and attr not in cluster_table(cluster).get("custom", ()):
                 raise Unsupported("configure: manufacturer specific write by name")
             key, dt = q(attr), cluster_attribute(cluster, attr)["type"]
         if dt not in DATA_TYPES or not isinstance(v, (int, float, bool)):
@@ -1846,6 +1868,8 @@ class Configure:
             return request_options(arg)
         if "%" + arg in env:
             return env["%" + arg]
+        if arg in FILE_OPTIONS:
+            return FILE_OPTIONS[arg]
         raise Unsupported(f"configure: options {arg}")
 
     def add(self, line, optional):
@@ -1881,6 +1905,15 @@ class Configure:
         m = re.fullmatch(r"(\w+)\s*(\.(?:read|write|command)\(.*\))\s*\.catch\(\(\w*\) => .*\)", s)
         if m:
             return self.statement(f"await {m.group(1)}{m.group(2)}", env, True)
+        m = re.fullmatch(r'const (\w+) = reporting\.payload\("(\w+)", ([\w.]+), ([\w.]+), ([\w.]+)\)', s)
+        if m:
+            # herdsman `reporting.payload(attribute, min, max, change)`: a one-entry reporting list
+            def num(v):
+                v = v.removeprefix("constants.repInterval.")
+                return REP_INTERVAL[v] if v in REP_INTERVAL else int(v, 0)
+            env["@" + m.group(1)] = [{"attribute": m.group(2), "minimumReportInterval": num(m.group(3)),
+                                      "maximumReportInterval": num(m.group(4)), "reportableChange": num(m.group(5))}]
+            return
         m = re.fullmatch(r"const (\w+) = (\[.*\])", s)
         if m:
             # a list used by a later statement: `const binds = ["genBasic", ..]`, `const payload = [{..}]`
@@ -1896,7 +1929,11 @@ class Configure:
             return
         m = re.fullmatch(r"await (.+?)\.configureReporting\(\"(\w+)\", (\[.*\]|\w+)(?:, (\w+|\{[^{}]*\}))?\)", s)
         if m:
-            if m.group(4) and zcl_options(self.options(m.group(4), env), "report"):
+            report_options = dict(self.options(m.group(4), env)) if m.group(4) else {}
+            # the custom cluster's own code, which the reporting request carries anyway
+            if report_options.get("manufacturerCode") == (cluster_table(m.group(2)) or {}).get("manufacturerCode"):
+                report_options.pop("manufacturerCode", None)
+            if report_options and zcl_options(report_options, "report"):
                 raise Unsupported("configure: configureReporting options")
             ep = self.ep(m.group(1), env)
             for r in self.list_arg(m.group(3), env):
@@ -1963,7 +2000,7 @@ class Configure:
             ep = self.ep(m.group(1), env)
             attrs = ", ".join(a.strip() for a in m.group(3).split(",") if a.strip())
             o = zcl_options(self.options(m.group(4), env), "read") + ([f"endpoint: {ep}"] if ep is not None else [])
-            return self.add(f"zcl::read({q(m.group(2))}, [{attrs}]{f', #{{ {chr(44).join(o)} }}' if o else ''})", optional)
+            return self.add(f"zcl::read({q(m.group(2))}, [{attrs}]{f', #{{ {(chr(44) + " ").join(o)} }}' if o else ''})", optional)
         m = re.fullmatch(r"await (.+?)\.command\(\"(\w+)\", \"(\w+)\", (\{.*?\})(?:, (\w+|\{[^{}]*\}))?\)", s)
         if m:
             if m.group(2) not in CLUSTERS:
@@ -1972,6 +2009,12 @@ class Configure:
             o = zcl_options(self.options(m.group(5), env), "command") + ([f"endpoint: {ep}"] if ep is not None else [])
             opts = f", #{{ {', '.join(o)} }}" if o else ""
             return self.add(f"zcl::command({q(m.group(2))}, {q(m.group(3))}, {rhai_map(js_obj(m.group(4)))}{opts})", optional)
+        m = re.fullmatch(r"await (.+?)\.writeLocalTime\(\"(\w+)\", \"(\w+)\", (\w+|\{[^{}]*\})\)", s)
+        if m:
+            ep = self.ep(m.group(1), env)
+            dt = DATA_TYPES[cluster_attribute(m.group(2), m.group(3))["type"]]
+            o = zcl_options(self.options(m.group(4), env), "write") + ([f"endpoint: {ep}"] if ep is not None else [])
+            return self.add(f"zcl::write_local_time({q(m.group(2))}, {q(m.group(3))}, {q(dt)}, #{{ {', '.join(o)} }})", optional)
         m = re.fullmatch(r'device\.powerSource = "([^"]+)"', s)
         if m:
             return self.lines.append(f"zcl::set_power_source({q(m.group(1))})")
@@ -1983,6 +2026,17 @@ class Configure:
         if m:
             return self.lines.append(f"zcl::attach_output_cluster({q(m.group(2))}, #{{ endpoint: {self.ep(m.group(1), env)} }})")
         raise Unsupported(f"configure: {s[:100]}")
+
+
+# request options defined at the top of a device file
+FILE_OPTIONS = {"manuSinope": {"manufacturerCode": 0x119c}}  # sinope.ts
+
+# sinope.ts: the local time since 2000 written to the display (`zcl::write_local_time`)
+LOCAL_TIME = re.compile(
+    r"const thermostatDate = new Date\(\);\s*const thermostatTimeSec = thermostatDate\.getTime\(\) / 1000;\s*"
+    r"const thermostatTimezoneOffsetSec = thermostatDate\.getTimezoneOffset\(\) \* 60;\s*"
+    r"const (\w+) = Math\.round\(thermostatTimeSec - thermostatTimezoneOffsetSec - 946684800\);\s*"
+    r"await (\w+)\.write\(\"(\w+)\", \{ \1 \}(?:, (\w+))?\);")
 
 
 def configure(src):
@@ -2003,6 +2057,7 @@ def configure(src):
     if m.group(1) and m.group(1) != "coordinatorEndpoint":
         # another name of the coordinator endpoint (`cordinatorEndpoint` in heiman.ts)
         body = re.sub(r"(?<![\w.$])%s(?![\w$])" % re.escape(m.group(1)), "coordinatorEndpoint", body)
+    body = LOCAL_TIME.sub(lambda m: f'await {m.group(2)}.writeLocalTime("{m.group(3)}", "{m.group(1)}", {m.group(4) or "{}"});', body)
     c.stmts(body, {})
     return c
 
@@ -2131,7 +2186,8 @@ def emit(d):
     pin_code_count = meta.get("pinCodeCount")
     if pin_code_count is not None and not isinstance(pin_code_count, int):
         raise Unsupported("meta pinCodeCount")
-    if set(meta) - {"multiEndpoint", "multiEndpointSkip", "disableDefaultResponse", "disableActionGroup", "tuyaDatapoints", "tuyaSendCommand", "thermostat", "battery", "omitOptionalLevelAndColorParams", "publishDuplicateTransaction", "supportsEnhancedHue", "pinCodeCount"} - set(light_meta) - set(cover_meta):
+    # sinopeAlternateBacklightAutoDim: devices/sinop/base/local.rhai picks the lookup by model
+    if set(meta) - {"sinopeAlternateBacklightAutoDim", "multiEndpoint", "multiEndpointSkip", "disableDefaultResponse", "disableActionGroup", "tuyaDatapoints", "tuyaSendCommand", "thermostat", "battery", "omitOptionalLevelAndColorParams", "publishDuplicateTransaction", "supportsEnhancedHue", "pinCodeCount"} - set(light_meta) - set(cover_meta):
         raise Unsupported(f"meta {sorted(set(meta))}")
     if light_meta:
         for k, v in list(light_meta.items()):
@@ -2203,6 +2259,7 @@ def emit(d):
     la = ", ".join(f"{snake[k]}: {v['condition'] if isinstance(v, dict) else 'true'}"
                    for k, v in light_meta.items() if v)
     tz = [t.replace("{LIGHT_ARGS}", f"#{{ {la} }}" if la else "") for t in tz]
+    set_custom_clusters(d)
     cfg = configure(d["configure"])
     exposes_fn_lines = None
     if isinstance(d["exposes"], dict):

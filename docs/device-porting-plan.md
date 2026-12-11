@@ -335,7 +335,7 @@ Each batch is one vendor or a group of similar vendors. They need native vendor 
 `devices/src/vendors/<brand>/` and hand ports of local converters. Shared Rhai goes in
 `devices/<brand>/base/`.
 
-**D1. Thermostat vendors** (72, L). Sinope (14), Slacky DIY (15), Namron (9), CTM (7), Owon (6),
+**D1. Thermostat vendors** (72, L). Sinope (14, done), Slacky DIY (15), Namron (9), CTM (7), Owon (6),
 Stelpro (6), Lytko (6), Danfoss (4), Eurotronic (3), Acova (2).
 
 * Start with the Namron converters (`namron_hvac_user_interface`, `namron_thermostat_child_lock`,
@@ -392,7 +392,8 @@ Rhai, or a function of the vendor's base module); emit.py loads them, so the bat
 these definitions like any other. Done this way: acova, BITUO TECHNIK, Centralite 3156105, CTM,
 Keen Home, climax, Javis, Leviton, Miele, MultIR, Slacky-DIY, Vesternet, SmartThings arrival
 sensors, ShinaSystem, LiXee, Lytko, Moes ADCBZI01, Profalux, Schneider Electric (9), Niko, Yale
-ZYA-C4-MOD-S, OWON PC321, Plugwise, Stelpro, Perenio, DEVI, Linptech, xyzroe ZigUSB_C6. Left
+ZYA-C4-MOD-S, OWON PC321, Plugwise, Stelpro, Perenio, DEVI, Linptech, xyzroe ZigUSB_C6, Sinopé
+(all 14, Ouellet OTH3600-GA-ZB with them; the display time is `zcl::write_local_time`). Left
 over because they need a design: Green Power devices (no GP notifications reach scripts), local
 converters keeping state between messages (herdsman's `globalStore`, `Date.now()`), answering a
 device's read request (`readResponse`), sending an attribute report (`entity.report`), and

@@ -141,14 +141,23 @@ pub(super) fn register_thermostat(engine: &mut Engine) {
     engine.register_fn("thermostat", |m: Map| -> RhaiResult<_> {
         extends::thermostat(&args(&m)?).map_err(|e| e.to_string().into())
     });
-    // m.thermostatUi({endpointNames}): its other arguments keep their defaults
-    engine.register_fn("thermostat_ui", || extends::thermostat_ui(None));
+    // m.thermostatUi({endpointNames, reporting: false}): its other arguments keep their defaults
+    engine.register_fn("thermostat_ui", || extends::thermostat_ui(None, true));
     engine.register_fn("thermostat_ui", |m: Map| -> RhaiResult<_> {
-        if let Some(k) = m.keys().find(|k| k.as_str() != "endpoint_names") {
+        if let Some(k) = (m.keys()).find(|k| !matches!(k.as_str(), "endpoint_names" | "reporting"))
+        {
             return Err(format!("thermostat_ui: unsupported argument '{k}'").into());
         }
+        let reporting = match m.get("reporting") {
+            None => true,
+            Some(r) if r.as_bool() == Ok(false) => false,
+            Some(_) => {
+                return Err("thermostat_ui: reporting other than false is unsupported".into());
+            }
+        };
         Ok(extends::thermostat_ui(
             crate::script::convert::endpoint_names(&m),
+            reporting,
         ))
     });
 }

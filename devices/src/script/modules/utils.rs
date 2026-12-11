@@ -94,6 +94,10 @@ pub(in crate::script) fn register_utils(engine: &mut Engine) {
             utils::to_number(&to_json(&value), Some(property)).map_err(|e| e.to_string().into())
         },
     );
+    // utils.toNumber(value): the error says "Value is not a number"
+    engine.register_fn("to_number", |value: Dynamic| -> RhaiResult<f64> {
+        utils::to_number(&to_json(&value), None).map_err(|e| e.to_string().into())
+    });
     // utils.isDummyDevice(device): the device of an exposes function is herdsman's dummy device
     engine.register_fn("is_dummy_device", |device: Map| {
         device.contains_key("is_dummy_device")
@@ -203,6 +207,17 @@ mod tests {
 
     /// `utils.getFromLookup`: the key as given, lower or upper case; herdsman's error lists the
     /// keys (integers ascending, then the others in order).
+    /// `utils.toNumber(value)` without a property: herdsman's message says "Value".
+    #[test]
+    fn to_number_without_property() {
+        assert_eq!(eval(r#"to_number("21.5")"#), Ok(json!(21.5)));
+        let err = eval(r#"to_number("x")"#).unwrap_err();
+        assert!(
+            err.contains("Value is not a number, got string (x)"),
+            "{err}"
+        );
+    }
+
     #[test]
     fn get_from_lookup() {
         assert_eq!(

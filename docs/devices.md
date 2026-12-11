@@ -2148,6 +2148,7 @@ hardware verification per model): edit that file and run
 | OSRAM [AC10787](https://www.zigbee2mqtt.io/devices/AC10787.html) — SMART+ classic E27 TW | ✅ | no | 2026-11-30 |
 | OSRAM [AC16381](https://www.zigbee2mqtt.io/devices/AC16381.html) — SMART+ LED CLASSIC E27 RGBW V2 | ✅ | no | 2026-11-30 |
 | OSRAM [ST8AU-CON](https://www.zigbee2mqtt.io/devices/ST8AU-CON.html) — OSRAM SubstiTUBE T8 Advanced UO Connected | ✅ | no | 2026-11-30 |
+| Ouellet [OTH3600-GA-ZB](https://www.zigbee2mqtt.io/devices/OTH3600-GA-ZB.html) — Zigbee smart floor heating thermostat | ✅ | no | 2026-12-11 |
 | Oujiabao [CR701-YZ](https://www.zigbee2mqtt.io/devices/CR701-YZ.html) — Gas and carbon monoxide alarm | ✅ | no | 2026-12-04 |
 | Ourtop [ATMS10013Z3](https://www.zigbee2mqtt.io/devices/ATMS10013Z3.html) — Zigbee 3 Phase Meter | ✅ | no | 2026-11-30 |
 | OWON [AC201](https://www.zigbee2mqtt.io/devices/AC201.html) — HVAC controller/IR blaster | ✅ | no | 2026-12-10 |
@@ -3164,9 +3165,22 @@ hardware verification per model): edit that file and run
 | SIMON [SM0501](https://www.zigbee2mqtt.io/devices/SM0501.html) — 3 gang smart dimming switch | ✅ | no | 2026-11-30 |
 | SIMON [SM0502](https://www.zigbee2mqtt.io/devices/SM0502.html) — i7 2-gang smart dimming switch | ✅ | no | 2026-11-30 |
 | Simpla Home [Soil Pro](https://www.zigbee2mqtt.io/devices/Soil_Pro.html) — Soil Pro | ✅ | no | 2026-11-30 |
+| Sinopé [DM2500ZB](https://www.zigbee2mqtt.io/devices/DM2500ZB.html) — Zigbee smart dimmer | ✅ | no | 2026-12-11 |
+| Sinopé [DM2550ZB](https://www.zigbee2mqtt.io/devices/DM2550ZB.html) — Zigbee Adaptive phase smart dimmer | ✅ | no | 2026-12-11 |
+| Sinopé [HP6000ZB](https://www.zigbee2mqtt.io/devices/HP6000ZB.html) — Mini-split air conditioner interface | ✅ | no | 2026-12-11 |
+| Sinopé [LM4110ZB](https://www.zigbee2mqtt.io/devices/LM4110ZB.html) — Tank level monitor | ✅ | no | 2026-12-11 |
 | Sinopé [RM3250ZB](https://www.zigbee2mqtt.io/devices/RM3250ZB.html) — 50A Smart electrical load controller | ✅ | no | 2026-11-30 |
+| Sinopé [RM3500ZB](https://www.zigbee2mqtt.io/devices/RM3500ZB.html) — Calypso smart water heater controller | ✅ | no | 2026-12-11 |
 | Sinopé [SP2600ZB](https://www.zigbee2mqtt.io/devices/SP2600ZB.html) — Zigbee smart plug | ✅ | no | 2026-12-06 |
 | Sinopé [SP2610ZB](https://www.zigbee2mqtt.io/devices/SP2610ZB.html) — Zigbee smart plug | ✅ | no | 2026-11-30 |
+| Sinopé [SW2500ZB](https://www.zigbee2mqtt.io/devices/SW2500ZB.html) — Zigbee smart light switch | ✅ | no | 2026-12-11 |
+| Sinopé [TH1123ZB](https://www.zigbee2mqtt.io/devices/TH1123ZB.html) — Zigbee line volt thermostat | ✅ | no | 2026-12-11 |
+| Sinopé [TH1123ZB-G2](https://www.zigbee2mqtt.io/devices/TH1123ZB-G2.html) — Zigbee line volt thermostat | ✅ | no | 2026-12-11 |
+| Sinopé [TH1124ZB](https://www.zigbee2mqtt.io/devices/TH1124ZB.html) — Zigbee line volt thermostat | ✅ | no | 2026-12-11 |
+| Sinopé [TH1124ZB-G2](https://www.zigbee2mqtt.io/devices/TH1124ZB-G2.html) — Zigbee line volt thermostat | ✅ | no | 2026-12-11 |
+| Sinopé [TH1300ZB](https://www.zigbee2mqtt.io/devices/TH1300ZB.html) — Zigbee smart floor heating thermostat | ✅ | no | 2026-12-11 |
+| Sinopé [TH1400ZB](https://www.zigbee2mqtt.io/devices/TH1400ZB.html) — Zigbee low volt thermostat | ✅ | no | 2026-12-11 |
+| Sinopé [TH1500ZB](https://www.zigbee2mqtt.io/devices/TH1500ZB.html) — Zigbee dual pole line volt thermostat | ✅ | no | 2026-12-11 |
 | Sinopé [VA4200WZ](https://www.zigbee2mqtt.io/devices/VA4200WZ.html) — Zigbee smart water valve (3/4") | ✅ | no | 2026-12-10 |
 | Sinopé [VA4201WZ](https://www.zigbee2mqtt.io/devices/VA4201WZ.html) — Zigbee smart water valve (1") | ✅ | no | 2026-12-10 |
 | Sinopé [VA4220ZB](https://www.zigbee2mqtt.io/devices/VA4220ZB.html) — Sedna smart water valve | ✅ | no | 2026-12-10 |

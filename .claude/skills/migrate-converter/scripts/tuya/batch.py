@@ -45,6 +45,9 @@ def main(argv):
     models_file, out, apply = argv[0], os.path.abspath(argv[2]), "--apply" in argv
     defs_path = os.path.abspath(os.environ.get("TUYA_DEFS", "tuya_defs.json"))
     defs = {d["model"]: d for d in json.load(open(defs_path))}
+    # the scratch directory is emptied of scripts: never devices/ (where --apply copies to)
+    if os.path.commonpath([out, DEVICES]) == DEVICES or os.path.commonpath([out, DEVICES]) == out:
+        sys.exit(f"--out {out}: a scratch directory outside {DEVICES}, not containing it")
     os.makedirs(out, exist_ok=True)
     for dirpath, _, names in os.walk(out):
         for f in names:

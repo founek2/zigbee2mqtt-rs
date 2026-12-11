@@ -1,0 +1,56 @@
+// Sinopé TH1300ZB — Zigbee smart floor heating thermostat
+// Port of the zigbee-herdsman-converters definition (src/devices/sinope.ts, "TH1300ZB").
+
+import "local";
+
+device(#{
+    zigbee_model: ["TH1300ZB", "TH1320ZB-04"],
+    model: "TH1300ZB",
+    vendor: "Sinopé",
+    description: "Zigbee smart floor heating thermostat",
+    white_label: [
+        #{ vendor: "Sinopé", model: "TH1320ZB-04", description: "Zigbee smart floor heating thermostat", fingerprint: [#{ model_id: "TH1320ZB-04" }] },
+    ],
+
+    exposes: [
+        e::climate().with_setpoint("occupied_heating_setpoint", 5, 36, 0.5, access::ALL).with_setpoint("unoccupied_heating_setpoint", 5, 36, 0.5, access::ALL).with_local_temperature(access::STATE_GET, "Current temperature measured on the device").with_system_mode(["off", "heat"], access::ALL, "Mode of the thermostat").with_pi_heating_demand(access::STATE).with_running_state(["idle", "heat"], access::STATE, "The current running state"),
+        e::enum_("thermostat_occupancy", access::ALL, ["unoccupied", "occupied"]).with_description("Occupancy state of the thermostat"),
+        e::enum_("second_display_mode", access::ALL, ["auto", "setpoint", "outdoor temp"]).with_description("Displays the outdoor temperature and then returns to the set point in \"auto\" mode, or clears in \"outdoor temp\" mode when expired."),
+        e::numeric("thermostat_outdoor_temperature", access::ALL).with_unit("°C").with_description("Outdoor temperature for the secondary display").with_value_min(-99.5).with_value_max(99.5).with_value_step(0.5),
+        e::numeric("outdoor_temperature_timeout", access::ALL).with_unit("s").with_description("Time in seconds after which the outdoor temperature is considered to have expired").with_value_min(30).with_value_max(64800).with_preset("15 min", 900, "15 minutes").with_preset("30 min", 1800, "30 minutes").with_preset("1 hour", 3600, "1 hour"),
+        e::binary("enable_outdoor_temperature", access::ALL, "ON", "OFF").with_description("DEPRECATED: Use second_display_mode or control via outdoor_temperature_timeout"),
+        e::enum_("temperature_display_mode", access::ALL, ["celsius", "fahrenheit"]).with_description("The temperature format displayed on the thermostat screen"),
+        e::enum_("time_format", access::ALL, ["24h", "12h"]).with_description("The time format featured on the thermostat display"),
+        e::enum_("backlight_auto_dim", access::ALL, ["on_demand", "sensing"]).with_description("Control backlight dimming behavior"),
+        e::enum_("keypad_lockout", access::ALL, ["unlock", "lock1"]).with_description("Enables or disables the device’s buttons"),
+        e::numeric("floor_temperature", access::STATE).with_unit("°C").with_description("Floor temperature (read-only, poll on demand)"),
+        e::numeric("room_temperature", access::STATE).with_unit("°C").with_description("Room temperature (read-only, poll on demand)"),
+    ],
+
+    from_zigbee: [local::fz_thermostat(), extend(#{ responders: [local::floor_room_responder()] }), local::fz_sinope(), fz::hvac_user_interface()],
+    to_zigbee: [tz::thermostat_local_temperature(), tz::thermostat_occupied_heating_setpoint(), tz::thermostat_unoccupied_heating_setpoint(), tz::thermostat_temperature_display_mode(), tz::thermostat_keypad_lockout(), tz::thermostat_system_mode(), local::tz_backlight_autodim(), local::tz_thermostat_time(), local::tz_time_format(), local::tz_enable_outdoor_temperature(), local::tz_second_display_mode(), local::tz_thermostat_outdoor_temperature(), local::tz_outdoor_temperature_timeout(), local::tz_thermostat_occupancy(), local::tz_floor_control_mode(), local::tz_ambiant_max_heat_setpoint(), local::tz_floor_min_heat_setpoint(), local::tz_floor_max_heat_setpoint(), local::tz_temperature_sensor()],
+
+    extend: [
+        custom_cluster("manuSpecificSinope", 65281, #{ "keypadLockout": #{ id: 2, type: 48 }, "firmwareVersion": #{ id: 4, type: 66 }, "outdoorTempToDisplay": #{ id: 16, type: 41 }, "outdoorTempToDisplayTimeout": #{ id: 17, type: 33 }, "secondScreenBehavior": #{ id: 18, type: 48 }, "currentTimeToDisplay": #{ id: 32, type: 35 }, "ledIntensityOn": #{ id: 82, type: 32 }, "ledIntensityOff": #{ id: 83, type: 32 }, "ledColorOn": #{ id: 80, type: 34 }, "ledColorOff": #{ id: 81, type: 34 }, "onLedIntensity": #{ id: 82, type: 32 }, "offLedIntensity": #{ id: 83, type: 32 }, "actionReport": #{ id: 84, type: 48 }, "minimumBrightness": #{ id: 85, type: 33 }, "connectedLoadRM": #{ id: 96, type: 33 }, "currentLoad": #{ id: 112, type: 24 }, "ecoMode": #{ id: 113, type: 40 }, "ecoMode1": #{ id: 114, type: 32 }, "ecoMode2": #{ id: 115, type: 32 }, "unknown": #{ id: 117, type: 27 }, "drConfigWaterTempMin": #{ id: 118, type: 32 }, "drConfigWaterTempTime": #{ id: 119, type: 32 }, "drWTTimeOn": #{ id: 120, type: 33 }, "unknown1": #{ id: 128, type: 35 }, "dimmerTimmer": #{ id: 160, type: 35 }, "unknown2": #{ id: 256, type: 32 }, "floorControlMode": #{ id: 261, type: 48 }, "auxOutputMode": #{ id: 262, type: 48 }, "floorTemperature": #{ id: 263, type: 41 }, "ambiantMaxHeatSetpointLimit": #{ id: 264, type: 41 }, "floorMinHeatSetpointLimit": #{ id: 265, type: 41 }, "floorMaxHeatSetpointLimit": #{ id: 266, type: 41 }, "temperatureSensor": #{ id: 267, type: 48 }, "floorLimitStatus": #{ id: 268, type: 48 }, "roomTemperature": #{ id: 269, type: 41 }, "timeFormatToDisplay": #{ id: 276, type: 48 }, "GFCiStatus": #{ id: 277, type: 48 }, "auxConnectedLoad": #{ id: 280, type: 33 }, "connectedLoad": #{ id: 281, type: 33 }, "pumpProtection": #{ id: 296, type: 32 }, "unknown3": #{ id: 298, type: 48 }, "currentSetpoint": #{ id: 299, type: 41 }, "reportLocalTemperature": #{ id: 301, type: 41 }, "flowMeterConfig": #{ id: 576, type: 72 }, "coldLoadPickupStatus": #{ id: 643, type: 32 } }, #{ manufacturer_code: 4508 }),
+        custom_cluster("hvacThermostat", 513, #{ "sinopeOccupancy": #{ id: 1024, type: 48, manufacturer_code: 4508 }, "sinopeMainCycleOutput": #{ id: 1025, type: 33, manufacturer_code: 4508 }, "sinopeBacklight": #{ id: 1026, type: 48, manufacturer_code: 4508 }, "sinopeAuxCycleOutput": #{ id: 1028, type: 33, manufacturer_code: 4508 } }),
+        electricity_meter(),
+    ],
+
+    configure: [
+        zcl::bind("genBasic", #{ endpoint: 1 }),
+        zcl::bind("genIdentify", #{ endpoint: 1 }),
+        zcl::bind("genGroups", #{ endpoint: 1 }),
+        zcl::bind("hvacThermostat", #{ endpoint: 1 }),
+        zcl::bind("hvacUserInterfaceCfg", #{ endpoint: 1 }),
+        zcl::bind("msTemperatureMeasurement", #{ endpoint: 1 }),
+        zcl::bind("manuSpecificSinope", #{ endpoint: 1 }),
+        zcl::report("hvacThermostat", "localTemp", 0, 3600, 10, #{ endpoint: 1 }),
+        zcl::report("hvacThermostat", "pIHeatingDemand", 0, 3600, 10, #{ endpoint: 1 }),
+        zcl::report("hvacThermostat", "occupiedHeatingSetpoint", 0, 3600, 10, #{ endpoint: 1 }),
+        zcl::optional(zcl::report("hvacUserInterfaceCfg", "keypadLockout", 10, 3600, (), #{ endpoint: 1 })),
+        zcl::report("manuSpecificSinope", "GFCiStatus", 1, 3600, 1, #{ endpoint: 1 }),
+        zcl::report("manuSpecificSinope", "floorLimitStatus", 1, 3600, 1, #{ endpoint: 1 }),
+        zcl::report("msTemperatureMeasurement", "measuredValue", 1, 65535, 100, #{ endpoint: 1 }),
+        zcl::read("manuSpecificSinope", ["floorTemperature", "roomTemperature"], #{ manufacturer_code: 4508, endpoint: 1 }),
+    ],
+});

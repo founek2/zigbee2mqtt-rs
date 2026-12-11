@@ -81,10 +81,11 @@ pub fn custom_local_temperature_calibration_range() -> Extend {
     }
 }
 
-/// `m.thermostatUi({endpointNames})` (its other arguments at their defaults): temperature
-/// display mode and keypad lockout of `hvacUserInterfaceCfg`; configure binds the cluster and
-/// reports `keypadLockout`.
-pub fn thermostat_ui(endpoint_names: Option<Vec<String>>) -> Extend {
+/// `m.thermostatUi({endpointNames, reporting})` (`reporting` `false` or its default, its other
+/// arguments at their defaults): temperature display mode and keypad lockout of
+/// `hvacUserInterfaceCfg`; configure binds the cluster and, with `reporting`, reports
+/// `keypadLockout`.
+pub fn thermostat_ui(endpoint_names: Option<Vec<String>>, reporting: bool) -> Extend {
     const UI: &str = "hvacUserInterfaceCfg";
     let names = endpoint_names.as_deref();
     let values = |table: &[(i64, &str)]| table.iter().map(|(_, v)| (*v).into()).collect();
@@ -102,20 +103,14 @@ pub fn thermostat_ui(endpoint_names: Option<Vec<String>>) -> Extend {
             .with_description("Keypad lockout mode"),
         names,
     ));
-    let reporting = ReportingConfig {
+    let reporting = reporting.then_some(ReportingConfig {
         min: 10,
         max: 3600,
         change: Some(0.0),
-    };
+    });
     let configure = [
         Some(super::configure_for_binding(UI, ClusterSide::Input, names)),
-        super::configure_for_reporting(
-            UI,
-            "keypadLockout",
-            Some(reporting),
-            access::STATE_GET,
-            names,
-        ),
+        super::configure_for_reporting(UI, "keypadLockout", reporting, access::STATE_GET, names),
     ];
     Extend {
         exposes,

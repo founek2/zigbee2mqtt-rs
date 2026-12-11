@@ -207,9 +207,11 @@ pub enum Action {
     },
     /// Fails with `message` (herdsman converters throwing their own error).
     Fail(String),
-    /// herdsman-converters `m.writeTimeDaily({endpointId})`: writes genTime `time` of
-    /// `endpoint`, the local time in seconds since 2000 when it runs, with `sendPolicy: "queue"`.
-    WriteLocalTime { endpoint: u8 },
+    /// The write `action` (a [`ZclAction::Write`], possibly with options) with each attribute set
+    /// to the local time in seconds since 2000 when it runs: `m.writeTimeDaily`'s genTime `time`,
+    /// Sinopé's `currentTimeToDisplay` (herdsman `getTime() / 1000 - getTimezoneOffset() * 60 -
+    /// OneJanuary2000`).
+    WriteLocalTime(Box<Action>),
 }
 
 impl From<ZclAction> for Action {
@@ -587,6 +589,9 @@ impl Action {
                 error,
             },
             Action::ReadThen(r) => Action::ReadThen(Box::new(r.with_default_endpoint(endpoint))),
+            Action::WriteLocalTime(write) => {
+                Action::WriteLocalTime(Box::new(write.with_default_endpoint(endpoint)))
+            }
             // the loop picks the endpoints of its actions itself
             each @ Action::ForEachEndpoint { .. } => each,
             other => other.map_children(|a| a.with_default_endpoint(endpoint)),
@@ -677,7 +682,7 @@ impl Action {
             | Action::EnsureIasEnrollment { .. }
             | Action::Restore(_)
             | Action::Fail(_)
-            | Action::WriteLocalTime { .. }
+            | Action::WriteLocalTime(_)
             | Action::ReadInBatches { .. }) => leaf,
         }
     }
