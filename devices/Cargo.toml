@@ -1,6 +1,6 @@
 [package]
 name = "zigbee2mqtt-rs-devices"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 authors = ["Martin Skalický"]
 description = "Device definitions and converters of zigbee2mqtt-rs: zigbee-herdsman-converters ported to Rust and Rhai scripts"
@@ -19,9 +19,9 @@ test-support = []
 anyhow = "1.0.105"
 chrono = "0.4.45"
 indexmap = { version = "2.14.2", features = ["serde"] }
-model = { package = "zigbee2mqtt-rs-model", version = "0.1.0", path = "../crates/model" }
+model = { package = "zigbee2mqtt-rs-model", version = "0.1.1", path = "../crates/model" }
 parking_lot = "0.12.5"
-protocol = { package = "zigbee2mqtt-rs-protocol", version = "0.1.0", path = "../crates/protocol" }
+protocol = { package = "zigbee2mqtt-rs-protocol", version = "0.1.1", path = "../crates/protocol" }
 rhai = { version = "1.27.0", features = ["sync", "serde", "no_custom_syntax"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = { version = "1.0.154", features = ["preserve_order", "raw_value"] }
@@ -30,7 +30,7 @@ thiserror = "2.0.21"
 tracing = "0.1.44"
 
 [dev-dependencies]
-model = { package = "zigbee2mqtt-rs-model", version = "0.1.0", path = "../crates/model", features = [
+model = { package = "zigbee2mqtt-rs-model", version = "0.1.1", path = "../crates/model", features = [
     "test-support",
 ] }
 

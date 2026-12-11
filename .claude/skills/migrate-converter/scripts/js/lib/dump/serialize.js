@@ -1,7 +1,8 @@
 'use strict';
 // Values of a definition (meta, extend arguments) as JSON: functions as `{fn: source}`, Tuya
 // enums as `{tuya_enum: n}`, value converters as `{vc: name}` or their factory call
-// `{vc_call, args}`, exposes as `{expose: json}`.
+// `{vc_call, args}`, exposes as `{expose: json}`, extends given as arguments
+// (`tuya.combineActions([tuya.dpAction(..), ..])`) as their call `{extend, args, inner}`.
 const { tuya } = require('./libs');
 const { valueConverterNames } = require('./names');
 
@@ -21,6 +22,12 @@ function ser(v) {
   const call = v.__call;
   if (call && (!call.name.includes('.') || call.name.startsWith('basic.'))) {
     return { vc_call: call.name, args: ser(call.args) };
+  }
+  if (call && v.isModernExtend) {
+    const inner = call.inner
+      ? { inner: { name: call.inner.name, args: ser(call.inner.args) } }
+      : {};
+    return { extend: call.name, args: ser(call.args), ...inner };
   }
   if (v.constructor && EXPOSE.test(v.constructor.name)) {
     return { expose: JSON.parse(JSON.stringify(v)) };

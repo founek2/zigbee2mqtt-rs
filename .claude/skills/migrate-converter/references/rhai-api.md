@@ -182,7 +182,7 @@ numeric exposes are added automatically, and `linkquality` is appended. Don't ad
 | `m.iasZoneAlarm({zoneType: "contact", zoneAttributes: ["alarm_1", "tamper", "battery_low"], zoneStatusReporting})` | `ias_zone_alarm(#{ zone_type: "contact", zone_attributes: ["alarm_1", "tamper", "battery_low"], zone_status_reporting: true })` (`zone_status_reporting`: `true` or `#{ min, max, change }` over MIN / MAX / 0; `description`, `invert_alarm: true`, `endpoint_id: 2`, `alarm_timeout: true` (the `<zone>_timeout` option and its timer), `manufacturer_zone_attributes: [#{ name, bit, value_on, value_off, description, entity_category }]`; `keepAliveTimeout` is not ported) |
 | `m.skipDefaultResponse()` | `skip_default_response()` (the controller sends the device's frames no default response) |
 | `m.temperature({reporting: {min, max, change}, valueMin, valueMax})`, `m.humidity(...)` | `temperature(#{ reporting: #{ min: 5, max: 3600, change: 20 }, value_min, value_max })` (`reporting: false` disables), `humidity(...)` |
-| `m.actionEnumLookup({actionLookup, cluster, attribute, endpointNames, buttonLookup, extraActions})` | `action_enum_lookup(#{ action_lookup: [["single", 1], ...], cluster, attribute, endpoint_names, button_lookup: [[name, ep], ...], extra_actions })` (`commands: ["commandTuyaAction"]` replaces the attribute report types; `parse` not ported) |
+| `m.actionEnumLookup({actionLookup, cluster, attribute, endpointNames, buttonLookup, extraActions})` | `action_enum_lookup(#{ action_lookup: [["single", 1], ...], cluster, attribute, endpoint_names, button_lookup: [[name, ep], ...], extra_actions })` (`commands: ["commandTuyaAction"]` replaces the attribute report types; `parse: (msg, attr) => ..` is a closure `parse: |msg, attr| ..` returning the value to look up) |
 | `m.bindCluster({cluster, clusterType, endpointNames})` | `bind_cluster(#{ cluster, cluster_type: "input" / "output", endpoint_names })` (`bind_cluster("name")`: input side, every endpoint with the cluster) |
 | `m.electricityMeter({cluster: "electrical", voltage: false, ...})` | `electricity_meter(#{ cluster: "electrical", power: false, voltage: false, current: false, energy: false, ... })` (`cluster: "metering"`: seMetering only, power from `instantaneousDemand`; `power: #{ cluster: "metering" }` with cluster `both`; per property `#{ min, max, change, divisor, multiplier }`, `min` / `max` in seconds or `"1_HOUR"`-style names; `three_phase: true`, `power_factor`, `apparent_power`, `electrical_measurement_type: "dc" / "both"`, `fz_metering: <extend>`, `tariffs: true` (the tier summations `energy_tier_1/2`, `produced_energy_tier_1/2`), `status` / `extended_status`; `fz_metering: false` / `fz_electrical_measurement: false` leave the extend's converter out, for a local converter in `from_zigbee` (herdsman's `fzMetering: fzLocal.x`)) |
 | `m.gasMeter({cluster: "metering", power: false, ...})` | `gas_meter(#{ cluster: "metering", power: false, ... })`: the `electricity_meter` arguments; `fz.gas_metering` (`volume_flow_rate`, `gas`, `status`, `extended_status`), status and extendedStatus reported |
@@ -370,9 +370,28 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
   `cmd` argument (`"dataRequest"` is the default) and `seq: n` for its `seq`. `tuya::sync_time()`: a device's own `mcuSyncTime` answer (UTC and
   local time since 1970, `disableDefaultResponse`). A local converter repacking several settings into
   one raw datapoint reads the others from `meta.state`, like `devices/tuya/ts0601_rcbo.rhai`.
-  `tuya.modernExtend.dpBinary/dpNumeric/dpEnumLookup` have no native
-  extend: write `exposes` + a `from_zigbee` on `manuSpecificTuya` (`types: ["commandDataResponse", "commandDataReport"]`)
-  + a `to_zigbee` sending datapoints, like `devices/giex/qt06_2.rhai`.
+  **Datapoint extends** (`getHandlersForDP`: fromZigbee on `manuSpecificTuya` per datapoint, the key
+  `name` or `name_<endpoint>`, toZigbee for `[name]` on the endpoint, sequence 1, `meta.tuyaSendCommand`):
+  `tuya.modernExtend.dpEnumLookup({name, dp, type, lookup, description, readOnly, endpoint, expose, skip})`
+  → `tuya::dp_enum_lookup(#{ name, dp, type, lookup: #{ a: 0 }, description, read_only, endpoint, expose,
+  skip, send_command })` (a Rhai map is sorted: pass `expose` when herdsman's lookup order isn't),
+  `dpBinary({valueOn, valueOff, ..})` → `tuya::dp_binary(#{ value_on: ["ON", true], value_off: ["OFF", false], .. })`,
+  `dpNumeric({unit, valueMin, valueMax, valueStep, scale, ..})` → `tuya::dp_numeric(#{ unit, value_min,
+  value_max, value_step, scale: [a, b, c, d] | n, .. })`, `dpLight({state, brightness, min, max,
+  colorTemp, endpoint})` → `tuya::dp_light(#{ state: #{ dp, type, value_on, value_off, skip }, brightness:
+  #{ dp, type, scale }, min, max, color_temp: #{ range: [a, b], dp, type, scale }, endpoint })`; the presets
+  `dpOnOff`, `dpBattery`, `dpTemperature`, ... are these with herdsman's arguments.
+  `tuya.combineActions([..])` → `tuya::combine_actions([..])` (one `action` expose of every action).
+  `tuya.tuyaOnOffActionLegacy({actions, endpointNames})` → `tuya::on_off_action_legacy(#{ actions,
+  endpoint_names })`. Converters: `tuya.fz.operation_mode` / `tuya.tz.operation_mode` →
+  `tuya::fz_operation_mode()` / `tuya::tz_operation_mode()`, `tuya.fz.multi_action` →
+  `tuya::fz_multi_action()`, `tuya.fz.switch_scene` → `tuya::fz_switch_scene()`,
+  `tuya.fz.backlight_mode_low_medium_high` → `tuya::fz_backlight_mode_low_medium_high()`, the TS0216
+  siren `tuya.fz.ts0216_siren`, `tuya.tz.ts0216_alarm` / `ts0216_duration` / `ts0216_volume` →
+  `tuya::fz_ts0216_siren()`, `tuya::tz_ts0216_alarm()`, ... A datapoint extend with another inline
+  converter: write `exposes` + a `from_zigbee` on `manuSpecificTuya` (`types: ["commandDataResponse",
+  "commandDataReport"]`) + a `to_zigbee` sending datapoints, like `devices/giex/qt06_2.rhai` or
+  `devices/mumubiz/base/local.rhai`.
 * **SONOFF / eWeLink**: `sonoff::ewelink_cluster()`, `sonoff::CLUSTER` (`customClusterEwelink`),
   `sonoff::MANUFACTURER_CODE`, `sonoff::external_switch_trigger_mode(#{ values, endpoint_names })`,
   `sonoff::inching_control_set(#{ endpoint_names, max_time })`,
@@ -507,7 +526,7 @@ or `"3V_1500_2800"`), `fz::command_toggle()`, `fz::ias_occupancy_alarm_1()`, `fz
 status converters `fz::ias_no_alarm/siren/gas_alarm_2/occupancy_alarm_2/occupancy_only_alarm_2/
 sos_alarm_2/alarm_only_alarm_1/carbon_monoxide_alarm_1_gas_alarm_2/gas_alarm_1/carbon_monoxide_alarm_1/
 vibration_alarm_1()` (table in `converters/ias.rs`), `fz::ias_enroll()`,
-`fz::ias_vibration_alarm_1_with_timeout()` (`vibration_timeout`), `fz::co2()`, `fz::soil_moisture()`,
+`fz::ias_vibration_alarm_1_with_timeout()` (`vibration_timeout`), `fz::co2()`, `fz::soil_moisture()`, `fz::power_source()` (R7051's `ac_connected`, ZNCLBL01LM's `charging`),
 `fz::occupancy_timeout()`, `fz::hw_version()`, `fz::command_on_state()` / `fz::command_off_state()`,
 `fz::curtain_position_analog_output()` (`invert_cover`), `fz::on_off_force_multiendpoint()`,
 `tz::identify()` (`identify_timeout` option), `tz::squawk()`, `tz::TYZB01_on_off()`,

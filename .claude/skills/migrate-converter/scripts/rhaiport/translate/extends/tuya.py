@@ -1,11 +1,15 @@
 """lib/tuya.ts modern extends -> the native `tuya::` extends."""
 
 import json
+from typing import Any
 
+from ...dump import Extend
 from ...errors import Unsupported
-from ...rhai import call, q
+from ...rhai import call, plain, q, rhai_map
+from .. import exposes
 from ..conditions import device_condition, value_or_predicate
-from .registry import extend, first_arg, no_args
+from ..context import current
+from .registry import NoMatch, extend, first_arg, no_args
 
 ONOFF_KEYS = {
     "endpoints": "endpoints",
@@ -132,3 +136,171 @@ def _weather_forecast(args):
         return json.dumps(v)
 
     return [call("tuya::weather_forecast", [f"{WEATHER_KEYS[k]}: {value(k, v)}" for k, v in a.items()])]
+
+
+# --- datapoint extends (tuya.modernExtend.dp*: vendors::tuya::dp_extends) -------------------
+# The presets (dpOnOff, dpBattery, dpTemperature, ...) come as their dpBinary / dpEnumLookup /
+# dpNumeric call (dump.js `inner`), so only these are translated.
+
+DP_KEYS = {
+    "name": "name",
+    "dp": "dp",
+    "type": "type",
+    "description": "description",
+    "readOnly": "read_only",
+    "endpoint": "endpoint",
+    "unit": "unit",
+    "valueMin": "value_min",
+    "valueMax": "value_max",
+    "valueStep": "value_step",
+    "scale": "scale",
+    "lookup": "lookup",
+    "valueOn": "value_on",
+    "valueOff": "value_off",
+    "expose": "expose",
+    "skip": "skip",
+}
+
+
+def without_endpoint(e: dict[str, Any]) -> dict[str, Any]:
+    """An expose argument as the extend got it: herdsman's `withEndpoint` changes the object the
+    caller passed, so the dump has it with the endpoint, which the extend adds again."""
+    ep = e.get("endpoint")
+    if not ep:
+        return e
+    suffix = f"_{ep}"
+
+    def strip(x: dict[str, Any]) -> dict[str, Any]:
+        out = {k: v for k, v in x.items() if k != "endpoint"}
+        if isinstance(out.get("property"), str) and out["property"].endswith(suffix):
+            out["property"] = out["property"][: -len(suffix)]
+        return out
+
+    out = strip(e)
+    if "features" in out:
+        out["features"] = [strip(f) for f in out["features"]]
+    return out
+
+
+def dp_value(k: str, v: Any) -> str:
+    if k == "expose":
+        if not isinstance(v, dict) or "expose" not in v:
+            raise Unsupported(f"dp extend expose {v}")
+        return exposes.expose(without_endpoint(v["expose"]))
+    if k == "skip":
+        if v != {"skip": "state_on_and_brightness_present"}:
+            raise Unsupported(f"dp extend skip {v}")
+        return q(v["skip"])
+    if k == "lookup":
+        if not all(isinstance(x, (int, float, bool, str)) for x in v.values()):
+            raise Unsupported(f"dp extend lookup {v}")
+        return rhai_map(v)
+    if isinstance(v, dict):
+        raise Unsupported(f"dp extend {k} {v}")
+    if isinstance(v, str):
+        return q(v)
+    return plain(v)
+
+
+def dp_parts(a: dict[str, Any], kind: str) -> list[str]:
+    if set(a) - set(DP_KEYS):
+        raise Unsupported(f"tuya.{kind} {sorted(set(a) - set(DP_KEYS))}")
+    parts = [f"{DP_KEYS[k]}: {dp_value(k, v)}" for k, v in a.items()]
+    # a Rhai map is sorted by its keys: herdsman's order of the lookup's names comes with the expose
+    lookup = a.get("lookup") or {}
+    if kind == "dpEnumLookup" and "expose" not in a and list(lookup) != sorted(lookup):
+        values = ", ".join(q(n) for n in lookup)
+        access = "access::STATE" if a.get("readOnly") else "access::STATE_SET"
+        expose = f"e::enum_({q(a['name'])}, {access}, [{values}])"
+        if "description" in a:
+            expose += f".with_description({q(a['description'])})"
+        parts.append(f"expose: {expose}")
+    send_command = (current().defn.get("meta") or {}).get("tuyaSendCommand")
+    if send_command is not None:
+        parts.append(f"send_command: {q(send_command)}")
+    return parts
+
+
+def dp_call(kind: str, fn: str, args: list[Any]) -> str:
+    if len(args) != 1 or not isinstance(args[0], dict):
+        raise NoMatch
+    return call(fn, dp_parts(args[0], kind))
+
+
+@extend("tuya.dpEnumLookup")
+def _dp_enum_lookup(args):
+    return [dp_call("dpEnumLookup", "tuya::dp_enum_lookup", args)]
+
+
+@extend("tuya.dpBinary")
+def _dp_binary(args):
+    return [dp_call("dpBinary", "tuya::dp_binary", args)]
+
+
+@extend("tuya.dpNumeric")
+def _dp_numeric(args):
+    return [dp_call("dpNumeric", "tuya::dp_numeric", args)]
+
+
+LIGHT_PARTS = {"state", "brightness", "min", "max", "colorTemp"}
+
+
+@extend("tuya.dpLight")
+def _dp_light(args):
+    a = first_arg(args)
+    if set(a) - LIGHT_PARTS - {"endpoint"}:
+        raise Unsupported(f"tuya.dpLight {sorted(set(a) - LIGHT_PARTS - {'endpoint'})}")
+    parts = []
+    for k, v in a.items():
+        if k == "endpoint":
+            parts.append(f"endpoint: {q(v)}")
+            continue
+        sub = {"valueOn": "value_on", "valueOff": "value_off", "dp": "dp", "type": "type"}
+        sub |= {"scale": "scale", "skip": "skip", "range": "range"}
+        if set(v) - set(sub):
+            raise Unsupported(f"tuya.dpLight {k} {sorted(set(v) - set(sub))}")
+        fields_ = ", ".join(f"{sub[x]}: {dp_value(x, y)}" for x, y in v.items())
+        parts.append(f"{'color_temp' if k == 'colorTemp' else k}: #{{ {fields_} }}")
+    send_command = (current().defn.get("meta") or {}).get("tuyaSendCommand")
+    if send_command is not None:
+        parts.append(f"send_command: {q(send_command)}")
+    return [call("tuya::dp_light", parts)]
+
+
+@extend("tuya.combineActions")
+def _combine_actions(args):
+    if len(args) != 1 or not isinstance(args[0], list):
+        raise NoMatch
+    from . import extend as translate  # the package imports this module
+
+    actions = []
+    for a in args[0]:
+        if not isinstance(a, dict) or "extend" not in a:
+            raise Unsupported("tuya.combineActions of an unrecorded extend")
+        recorded: Extend = {"name": a["extend"], "args": a["args"]}
+        if "inner" in a:
+            recorded["inner"] = a["inner"]
+        out = translate(recorded)
+        if len(out) != 1 or not isinstance(out[0], str):
+            raise Unsupported(f"tuya.combineActions of {a['extend']}")
+        actions.append(out[0])
+    # an item of the definition's `extend` list (indented by 8), one action extend per line
+    return ["tuya::combine_actions([" + "".join(f"\n            {a}," for a in actions) + "\n        ])"]
+
+
+@extend("tuya.tuyaOnOffActionLegacy")
+def _on_off_action_legacy(args):
+    a = first_arg(args)
+    if set(a) - {"actions", "endpointNames"}:
+        raise Unsupported(f"tuya.tuyaOnOffActionLegacy {sorted(a)}")
+    parts = [f"actions: {plain(a['actions'])}"]
+    if "endpointNames" in a:
+        parts.append(f"endpoint_names: {plain(a['endpointNames'])}")
+    return [call("tuya::on_off_action_legacy", parts)]
+
+
+@extend("tuya.dpTHZBSettings")
+def _dp_thzb_settings(args):
+    no_args(args)
+    send_command = (current().defn.get("meta") or {}).get("tuyaSendCommand") or "dataRequest"
+    return [f"local::dp_thzb_settings({q(send_command)})"]

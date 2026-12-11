@@ -74,6 +74,17 @@ pub(in crate::vendors::tuya) fn fz_lookup(
     )
 }
 
+/// `tuya.fz.backlight_mode_low_medium_high` (genOnOff `tuyaBacklightMode`).
+pub fn fz_backlight_mode_low_medium_high() -> FromZigbee {
+    fz_lookup(
+        "genOnOff",
+        "tuyaBacklightMode",
+        "backlight_mode",
+        &[(0, "low"), (1, "medium"), (2, "high")],
+        false,
+    )
+}
+
 /// A key written to an enum attribute through a lookup (`tuya.tz.switch_type`, ...).
 pub(in crate::vendors::tuya) fn tz_lookup(
     key: &str,

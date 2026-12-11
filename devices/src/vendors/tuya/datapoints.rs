@@ -136,11 +136,8 @@ pub fn send_datapoint_with(
     seq: Option<u16>,
 ) -> Result<Action> {
     let data = match datatype {
-        dp_type::BOOL => vec![u8::from(
-            value
-                .as_bool()
-                .unwrap_or_else(|| value.as_f64().is_some_and(|v| v != 0.0)),
-        )],
+        // `value ? 1 : 0`
+        dp_type::BOOL => vec![u8::from(js::truthy(value))],
         dp_type::VALUE => {
             let Some(v) = value.as_f64() else {
                 bail!("datapoint {dp}: value must be a number, got {value}")
@@ -153,7 +150,13 @@ pub fn send_datapoint_with(
                 .and_then(|v| u8::try_from(v).ok())
                 .ok_or_else(|| anyhow::anyhow!("datapoint {dp}: enum must be a number 0..255"))?,
         ],
-        dp_type::STRING => value.as_str().unwrap_or_default().bytes().collect(),
+        // `convertStringToHexArray`: the char codes, stored as bytes
+        dp_type::STRING => value
+            .as_str()
+            .unwrap_or_default()
+            .encode_utf16()
+            .map(|c| c.to_le_bytes()[0])
+            .collect(),
         dp_type::RAW | dp_type::BITMAP => value
             .as_array()
             .and_then(|a| {
@@ -190,7 +193,7 @@ pub enum Skip {
 }
 
 impl Skip {
-    fn applies(self, set: &SetMeta) -> bool {
+    pub(super) fn applies(self, set: &SetMeta) -> bool {
         match self {
             Self::StateOnAndBrightnessPresent => {
                 let key = match set.endpoint_name {
@@ -319,7 +322,7 @@ fn to_datapoints(
             continue;
         }
         if let Some(v) = converter.encode(value, set)? {
-            let dp = converter.datapoint().unwrap_or(entry.dp);
+            let dp = converter.datapoint(&v).unwrap_or(entry.dp);
             actions.push(send(send_command, dp, &v));
         }
         if entry.optimistic {

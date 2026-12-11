@@ -249,6 +249,15 @@ pub fn call_respond(
 }
 
 impl ScriptClosure {
+    /// Calls `|msg, attribute|` (`m.actionEnumLookup`'s `parse`): the value looked up.
+    pub fn call_parse(&self, msg: &ZclMessage, meta: &Meta, attribute: &str) -> Result<Json> {
+        let out = self.call(vec![
+            msg_dyn(msg, meta),
+            Dynamic::from(attribute.to_string()),
+        ])?;
+        Ok(to_json(&out))
+    }
+
     /// Calls `|value, meta|` (a Tuya value converter side); `()`, JavaScript's `undefined`, is
     /// `None`. Native converters can't be called from it: there is no message or entity.
     pub fn call_value(&self, value: &Json, meta: &Meta) -> Result<Option<Json>> {

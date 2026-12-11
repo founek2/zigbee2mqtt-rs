@@ -3,7 +3,8 @@
 Each blocker (the output of `blockers`) belongs to a family (FAMILIES, first match wins). A
 definition goes to the first generic batch (GENERIC, in order) after which all its families are
 covered; one that needs a door lock goes to B4. Everything else needs vendor work and goes to the
-first vendor batch (VENDOR) that claims it; the rest is the long tail. When a building block
+first vendor batch (VENDOR) that claims it; the rest is the long tail. MOVED overrides the rules
+for the models a batch handed on. When a building block
 lands, its blockers disappear from the output of `blockers` and its batch shrinks; when the plan
 changes, change these tables with it."""
 
@@ -110,6 +111,16 @@ VENDOR = [
     ("D4", files(*DIY)),
 ]
 
+# Models the plan moved out of the batch the rules above give them (each batch's outcome says why).
+MOVED = {
+    "TV02-Zigbee": "C2a",
+    "TRV602Z": "C2a",
+    "TRV603-WZ": "C2a",
+    "TS0601_smart_temperature_switch": "C2a",
+    "ZM6LT1": "C3",
+    "GX03": "C4",
+}
+
 # The plan's order, for printing.
 ORDER = [
     "A1",
@@ -161,6 +172,8 @@ def families(v):
 
 
 def batch(m, v):
+    if m in MOVED:
+        return MOVED[m]
     fam = families(v)
     if "LOCK" in fam:
         return "B4"

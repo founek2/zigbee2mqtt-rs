@@ -98,6 +98,7 @@ pub(in crate::script) fn fz_module() -> Module {
     FuncRegistration::new("ewelink_action").set_into_module(&mut m, converters::fz_ewelink_action);
     FuncRegistration::new("co2").set_into_module(&mut m, converters::fz_co2);
     FuncRegistration::new("soil_moisture").set_into_module(&mut m, converters::fz_soil_moisture);
+    FuncRegistration::new("power_source").set_into_module(&mut m, converters::fz_power_source);
     FuncRegistration::new("occupancy_timeout")
         .set_into_module(&mut m, converters::fz_occupancy_timeout);
     FuncRegistration::new("hw_version").set_into_module(&mut m, converters::fz_hw_version);

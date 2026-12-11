@@ -6,13 +6,15 @@ use serde_json::{Map, Value as Json, json};
 use super::breakers::Breakers;
 use super::decoders::{
     circuit_breaker_faults, cycle_schedule, inching_from, inching_to, on_off_with_zeros,
-    phase_variant2, phase_variant4,
+    phase_variant2, phase_variant4, phase_variant5,
 };
 use super::lookups::ConditionalLookup;
 use super::text;
 use super::thermostat_values::{
-    ModeMap, ZWT198_SCHEDULE_DP, schedule_from, schedule_to, system_mode_and_preset_from,
-    zwt198_schedule_from, zwt198_schedule_to,
+    ModeMap, ZWT198_SCHEDULE_DP, holiday_start_stop_from, holiday_start_stop_to, schedule_from,
+    schedule_to, system_mode_and_preset_from, tv02_datapoint, tv02_frost_protection_from,
+    tv02_frost_protection_to, tv02_system_mode_from, tv02_system_mode_to, zwt198_schedule_from,
+    zwt198_schedule_to,
 };
 use super::thresholds::Thresholds;
 use crate::extends::invert_cover;
@@ -150,6 +152,7 @@ pub enum ValueConverter {
     },
     PhaseVariant2WithPhase(String),
     PhaseVariant4,
+    PhaseVariant5,
     /// `circuitBreakerFaults` / `circuitBreakerFaults1` (magnetism reported as negative power)
     CircuitBreakerFaults {
         negative_power: bool,
@@ -247,6 +250,13 @@ pub enum ValueConverter {
     SystemModeAndPresetMap(ModeMap),
     /// `tv02Preset()`
     Tv02Preset,
+    /// `thermostatHolidayStartStop`: the holiday's start and end as digits
+    HolidayStartStop,
+    /// `TV02SystemMode`: `system_mode` and `heating_stop` (keyless when read); sends datapoint
+    /// 107 or the preset ([`ValueConverter::datapoint`])
+    Tv02SystemMode,
+    /// `TV02FrostProtection` (keyless when read); sends datapoint 10 or the preset
+    Tv02FrostProtection,
     /// `errorOrBatteryLow`: battery low when 1, the value published as `error` first
     ErrorOrBatteryLow,
 }
@@ -313,6 +323,10 @@ impl ValueConverter {
             "divideBy100" => Self::DivideBy(100.0),
             "divideBy1000" => Self::DivideBy(1000.0),
             "phaseVariant4" => Self::PhaseVariant4,
+            "phaseVariant5" => Self::PhaseVariant5,
+            "thermostatHolidayStartStop" => Self::HolidayStartStop,
+            "TV02SystemMode" => Self::Tv02SystemMode,
+            "TV02FrostProtection" => Self::Tv02FrostProtection,
             "circuitBreakerFaults" => Self::CircuitBreakerFaults {
                 negative_power: false,
             },
@@ -386,8 +400,13 @@ impl ValueConverter {
 
     /// The datapoint [`encode`](Self::encode)'s value goes to when it isn't its entry's
     /// (a `to` sending a datapoint of its own).
-    pub fn datapoint(&self) -> Option<u8> {
-        matches!(self, Self::Zwt198Schedule).then_some(ZWT198_SCHEDULE_DP)
+    pub fn datapoint(&self, v: &DpValue) -> Option<u8> {
+        match self {
+            Self::Zwt198Schedule => Some(ZWT198_SCHEDULE_DP),
+            Self::Tv02SystemMode => Some(tv02_datapoint(false, v)),
+            Self::Tv02FrostProtection => Some(tv02_datapoint(true, v)),
+            _ => None,
+        }
     }
 
     /// Whether the converter can write (herdsman `dpEntry[2].to`).
@@ -401,6 +420,7 @@ impl ValueConverter {
                 | Self::Fault
                 | Self::PhaseVariant2WithPhase(_)
                 | Self::PhaseVariant4
+                | Self::PhaseVariant5
                 | Self::CircuitBreakerFaults { .. }
                 | Self::CycleSchedule
                 | Self::Static(_)
@@ -439,6 +459,7 @@ impl ValueConverter {
             }
             Self::PhaseVariant2WithPhase(phase) => phase_variant2(&bytes(v), phase).into(),
             Self::PhaseVariant4 => phase_variant4(&bytes(v))?.into(),
+            Self::PhaseVariant5 => phase_variant5(&bytes(v)).into(),
             Self::CircuitBreakerFaults { negative_power } => {
                 circuit_breaker_faults(v, *negative_power).into()
             }
@@ -543,6 +564,9 @@ impl ValueConverter {
                 value: Some(json!(v.as_f64() == Some(1.0))),
                 extra: Map::from_iter([("error".to_string(), v.clone())]),
             },
+            Self::HolidayStartStop => json!(holiday_start_stop_from(v)).into(),
+            Self::Tv02SystemMode => tv02_system_mode_from(v).into(),
+            Self::Tv02FrostProtection => tv02_frost_protection_from(v).into(),
             Self::Tv02Preset => json!(match js::number(v) {
                 0.0 => "auto",
                 1.0 => "manual",
@@ -653,6 +677,12 @@ impl ValueConverter {
                 Some("holiday") => 3,
                 _ => bail!("Unsupported preset '{}'", js::string(v)),
             }),
+            Self::Tv02SystemMode => match tv02_system_mode_to(set.message) {
+                Some(v) => v,
+                None => return Ok(None),
+            },
+            Self::Tv02FrostProtection => tv02_frost_protection_to(v),
+            Self::HolidayStartStop => DpValue::Str(holiday_start_stop_to(v)?),
             Self::SetLimit => {
                 if !js::truthy(v) {
                     bail!("Limit cannot be unset, use factory_reset");

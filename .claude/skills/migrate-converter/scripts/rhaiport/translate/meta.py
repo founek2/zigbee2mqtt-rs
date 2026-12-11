@@ -107,7 +107,10 @@ class DefinitionMeta:
     def parse_datapoints(self, d: Definition) -> None:
         meta = self.raw
         send_command = meta.get("tuyaSendCommand")
-        if send_command is not None and (not isinstance(send_command, str) or "tuyaDatapoints" not in meta):
+        dp_extends = any(e["name"].startswith("tuya.dp") or e["name"] == "tuya.combineActions" for e in d["extend"])
+        if send_command is not None and (
+            not isinstance(send_command, str) or ("tuyaDatapoints" not in meta and not dp_extends)
+        ):
             raise Unsupported("meta tuyaSendCommand")
         if "tuyaDatapoints" in meta:
             self.datapoints = tuya_datapoints(meta["tuyaDatapoints"], send_command)

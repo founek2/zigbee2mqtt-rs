@@ -106,11 +106,16 @@ class Configure:
             return m.end()
         if re.match(r"if \((?!device\.getEndpoint)", rest):
             return self.if_device(rest, env, optional)
-        m = re.match(r"if \(device\.getEndpoint\((\d+)\)\) ?", rest)
-        if m:
-            stmt_end = statement_end(rest, m.end())
-            sub = self.sub(rest[m.end() : stmt_end], env, optional)
-            self.lines.append(nested(f"zcl::for_endpoints([{m.group(1)}], ", [sub.lines]))
+        # `if (device.getEndpoint(2))`, or with the variable of a `for` over endpoint IDs
+        m = re.match(r"if \(device\.getEndpoint\((\w+)\)\) ?", rest)
+        if m and str(env.get(m.group(1), m.group(1))).isdigit():
+            if rest[m.end() :].startswith("{"):
+                body, stmt_end = block(rest, m.end())
+            else:
+                stmt_end = statement_end(rest, m.end())
+                body = rest[m.end() : stmt_end]
+            sub = self.sub(body, env, optional)
+            self.lines.append(nested(f"zcl::for_endpoints([{env.get(m.group(1), m.group(1))}], ", [sub.lines]))
             return stmt_end
         end = statement_end(rest, 0)
         # object literals spanning lines

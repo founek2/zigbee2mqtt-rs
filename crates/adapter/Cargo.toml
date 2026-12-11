@@ -1,6 +1,6 @@
 [package]
 name = "zigbee2mqtt-rs-adapter"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 authors = ["Martin Skalický"]
 description = "Coordinator adapters of zigbee2mqtt-rs: EmberZNet (EZSP) and Z-Stack (ZNP), brought up the way zigbee-herdsman does"
@@ -18,9 +18,9 @@ anyhow = "1.0.105"
 chrono = "0.4.45"
 futures = "0.3.34"
 hex = "0.4.3"
-model = { package = "zigbee2mqtt-rs-model", version = "0.1.0", path = "../model" }
+model = { package = "zigbee2mqtt-rs-model", version = "0.1.1", path = "../model" }
 parking_lot = "0.12.5"
-protocol = { package = "zigbee2mqtt-rs-protocol", version = "0.1.0", path = "../protocol" }
+protocol = { package = "zigbee2mqtt-rs-protocol", version = "0.1.1", path = "../protocol" }
 rand = "0.10.4"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = { version = "1.0.154", features = ["preserve_order", "raw_value"] }
@@ -40,7 +40,7 @@ tracing = "0.1.44"
 zigbee-primitives = "0.4.0"
 zigbee-sim = { version = "0.4.0", optional = true }
 zigbee-znp = "0.4.0"
-zigbee2mqtt-rs-ezsp = { version = "0.3.0", path = "../ezsp" }
+zigbee2mqtt-rs-ezsp = { version = "0.3.1", path = "../ezsp" }
 
 [dev-dependencies]
 tokio = { version = "1.54.1", features = ["test-util"] }

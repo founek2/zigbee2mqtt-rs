@@ -30,8 +30,10 @@ rp() { PYTHONPATH=$S python3 -m rhaiport "$@"; }   # the Python tools (scripts/r
 node $S/js/hc-definition.js <MODEL>
 ```
 
-`<MODEL>` is the zigbee2mqtt model (as on zigbee2mqtt.io/devices/), or a white label model. The
-output gives:
+`<MODEL>` is the zigbee2mqtt model (as on zigbee2mqtt.io/devices/), or a white label model.
+The `js/` helpers that take options (`hc-definition.js`, `coverage.js`, `exposes-variants.js`)
+check their command line strictly: an unknown option or a missing value prints the usage and
+exits with code 2, so a typo never runs with defaults. The output gives:
 
 * `source_file` / `source_url`: the TypeScript source. Read the definition there (the URL is
   pinned to 26.125.0). The compiled JS is also in `$NODE_PATH/zigbee-herdsman-converters/dist/devices/`.

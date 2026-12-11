@@ -323,6 +323,22 @@ fn with_known_differences(name: &str, fixture: &mut Json) {
     }
 }
 
+/// `commit` of `bridge/info` is ours (the fixture holds the version it was generated with): the
+/// fixture's must be `zigbee2mqtt-rs <major>.<minor>.<patch>`, and the payload must name the
+/// version being built.
+fn with_current_version(fixture: &mut Json) {
+    let commit = fixture["commit"].as_str().expect("info: commit");
+    let version = commit
+        .strip_prefix("zigbee2mqtt-rs ")
+        .unwrap_or_else(|| panic!("info: commit {commit:?}"));
+    let parts: Vec<_> = version.split('.').collect();
+    assert!(
+        parts.len() == 3 && parts.iter().all(|p| p.parse::<u64>().is_ok()),
+        "info: commit {commit:?} is not a semver version"
+    );
+    fixture["commit"] = Json::from(format!("zigbee2mqtt-rs {}", model::VERSION));
+}
+
 /// A payload pretty printed in its key order, for a readable failure.
 fn pretty(text: &str) -> String {
     let value: Json = serde_json::from_str(text).expect("JSON");
@@ -374,6 +390,9 @@ async fn bridge_snapshots_match_zigbee2mqtt() {
         // byte for byte: zigbee2mqtt published `stringify(fixture)`
         let mut fixture: Json = serde_json::from_str(&fixture).expect("fixture JSON");
         with_known_differences(name, &mut fixture);
+        if name == "info" {
+            with_current_version(&mut fixture);
+        }
         let expected = stable_stringify(&fixture);
         if payload != expected {
             assert_eq!(pretty(&payload), pretty(&expected), "bridge/{name}");

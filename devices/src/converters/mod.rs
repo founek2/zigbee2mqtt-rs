@@ -34,7 +34,7 @@ pub use ias_ace::{
 pub use legacy::{
     fz_co2, fz_command_move_to_color_temp, fz_command_state, fz_curtain_position_analog_output,
     fz_hw_version, fz_ias_smoke_alarm_1, fz_identify, fz_occupancy_timeout,
-    fz_on_off_force_multiendpoint, fz_soil_moisture,
+    fz_on_off_force_multiendpoint, fz_power_source, fz_soil_moisture,
 };
 pub use legacy_tz::{tz_identify, tz_squawk, tz_thermostat_ac_louver_position, tz_tyzb01_on_off};
 pub(crate) use occupancy::{clear_after, occupancy_timers, option_number, publish_after};

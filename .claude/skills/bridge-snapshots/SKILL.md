@@ -67,6 +67,10 @@ settings and defaults, and the moment it adds a database group missing from
 `configuration.yaml`. The test writes our value into the fixture before comparing. It fails
 when an entry no longer differs, so the list stays current.
 
+`commit` of `bridge/info` (`zigbee2mqtt-rs <version>`) is ours too: the test checks the fixture's
+has that form and compares the payload with the version being built, so a version bump needs no
+new fixtures.
+
 Add an entry only for a deliberate difference, with the reason. A gap in a device port (a
 custom cluster or attribute metadata missing from a Rhai script) is fixed in the script, not
 listed.

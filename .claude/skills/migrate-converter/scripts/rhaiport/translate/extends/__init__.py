@@ -21,12 +21,13 @@ from .vendors import DEVELCO_PRESETS, VENDOR_EXTENDS
 
 def extend(e: Extend) -> list[Fragment]:
     """An extend's translation; a vendor wrapper this doesn't know falls back to the m.* call it
-    returned unchanged (dump.js `inner`: lumi.lumiCurtainSpeed -> m.numeric({...}))."""
+    returned unchanged (dump.js `inner`: lumi.lumiCurtainSpeed -> m.numeric({...}), tuya.dpOnOff ->
+    tuya.dpBinary({...}))."""
     try:
         return known_extend(e)
     except Unsupported:
         inner = e.get("inner")
-        if not inner or not inner["name"].startswith("m."):
+        if not inner or not inner["name"].startswith(("m.", "tuya.")):
             raise
         return known_extend(inner)
 

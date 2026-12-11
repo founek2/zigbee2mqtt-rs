@@ -2,8 +2,10 @@
 
 mod base;
 mod breakers;
+mod buttons;
 mod converters;
 mod covers;
+mod dp_extends;
 mod legacy;
 mod lights;
 mod local;
@@ -14,6 +16,7 @@ mod rcbo;
 mod script_ports;
 mod script_values;
 mod sensors;
+mod thermostat_values;
 
 use serde_json::{Value as Json, json};
 

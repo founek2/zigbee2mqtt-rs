@@ -62,6 +62,15 @@ LOCAL = [
         "let raw = b[b.len() - 2] + b[b.len() - 1] * 256; if raw > 1000 { return (); } "
         "#{ color_temp: (500.0 - raw * 347.0 / 1000.0).round().to_int() } } }",
     ),
+    # ERS-10TZBVK-AA / ZG-101ZD: commandStopMove without parameters (command 0x47 of a raw frame)
+    (
+        "// commandStopMove without params",
+        "fz::",
+        '#{ cluster: "lightingColorCtrl", types: ["raw"], convert: |msg, meta| { '
+        "let b = msg.data.raw; if b.len() < 3 || b[2] != 71 { return (); } "
+        "if already_processed(msg, meta) { return (); } "
+        'let payload = #{ action: postfix_with_endpoint_name("hue_stop", msg, meta) }; add_action_group(payload, msg); payload } }',
+    ),
     # devices/legrand.ts: scene buttons by group ID (067755, WNRCB46WH)
     (
         '65517: "button_1",\n                65516: "button_2",\n                65515: "button_3",\n'

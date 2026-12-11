@@ -21,9 +21,11 @@ use protocol::zcl::specific::manu_specific_tuya::{self, McuGatewayConnectionStat
 use protocol::zcl::{UTC_EPOCH, buffalo, dt};
 
 mod breakers;
+mod buttons;
 mod cover;
 mod datapoints;
 mod decoders;
+mod dp_extends;
 mod firmware;
 mod inching;
 mod led;
@@ -32,6 +34,7 @@ mod light;
 mod local;
 mod lookups;
 mod metering;
+mod siren;
 mod switch;
 mod text;
 mod thermostat_values;
@@ -41,6 +44,9 @@ mod value_converters;
 mod value_lookups;
 mod weather;
 
+pub use buttons::{
+    fz_multi_action, fz_operation_mode, fz_switch_scene, on_off_action_legacy, tz_operation_mode,
+};
 pub use cover::{
     cover_cluster, cover_switch_type, fz_backlight_mode_off_on, fz_cover_options,
     fz_cover_options_2, fz_switch_type_curtain, fz_ts130f_cover_position, ts130f,
@@ -50,6 +56,10 @@ pub use cover::{
 pub use datapoints::{
     Datapoint, SendCommand, Skip, data_value, datapoints, datapoints_with, parse_datapoints,
     send_datapoint_with,
+};
+pub use dp_extends::{
+    DpConvert, DpHandler, DpLight, LightDp, NumericExpose, combine_actions, dp_binary,
+    dp_enum_lookup, dp_light, dp_numeric,
 };
 pub use led::{fz_led_controller, tz_led_control, tz_led_controller};
 pub use legacy::{
@@ -61,11 +71,13 @@ pub use light::{MinBrightness, TuyaLightArgs, tuya_light, tz_do_not_disturb};
 pub use local::tz_ts0504b_color;
 pub use lookups::{ConditionalLookup, LookupCase, LookupTable};
 pub use metering::{PollWhen, electricity_measurement_poll, ts011f_electrical_measurement};
+pub use siren::{fz_ts0216_siren, tz_ts0216_alarm, tz_ts0216_duration, tz_ts0216_volume};
 pub use switch::{
-    ElectricalMeasurements, Feature, OnOffOptions, fz_indicator_mode, fz_power_on_behavior_1,
-    fz_power_on_behavior_2, fz_power_outage_memory, fz_relay_din_led_indicator, fz_switch_type,
-    led_indicator, on_off, tz_backlight_indicator_mode_1, tz_backlight_indicator_mode_2,
-    tz_power_on_behavior_1, tz_power_on_behavior_2, tz_relay_din_led_indicator, tz_switch_type,
+    ElectricalMeasurements, Feature, OnOffOptions, fz_backlight_mode_low_medium_high,
+    fz_indicator_mode, fz_power_on_behavior_1, fz_power_on_behavior_2, fz_power_outage_memory,
+    fz_relay_din_led_indicator, fz_switch_type, led_indicator, on_off,
+    tz_backlight_indicator_mode_1, tz_backlight_indicator_mode_2, tz_power_on_behavior_1,
+    tz_power_on_behavior_2, tz_relay_din_led_indicator, tz_switch_type,
 };
 pub use thermostat_values::{ModeMap, ModeState};
 pub use ts110e::{

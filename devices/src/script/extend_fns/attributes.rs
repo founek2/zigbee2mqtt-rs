@@ -122,8 +122,8 @@ pub(crate) fn attribute_extend(kind: &str, m: &Map) -> RhaiResult<Extend> {
 }
 
 /// `action_enum_lookup(#{ action_lookup, cluster, attribute, endpoint_names, button_lookup,
-/// extra_actions })` (herdsman `m.actionEnumLookup`); lookups as `[name, value]` pairs keep their
-/// order.
+/// extra_actions, commands, parse })` (herdsman `m.actionEnumLookup`); lookups as `[name, value]`
+/// pairs keep their order, `parse: |msg, attribute| ..` returns the value to look up.
 pub(crate) fn action_enum_lookup(m: &Map) -> RhaiResult<Extend> {
     let attribute = match m.get("attribute") {
         Some(a) if a.is_map() => {
@@ -156,6 +156,11 @@ pub(crate) fn action_enum_lookup(m: &Map) -> RhaiResult<Extend> {
             .map(|c| c.parse::<crate::MessageType>())
             .collect::<Result<_, _>>()
             .map_err(|e| e.to_string())?,
+        parse: match m.get("parse") {
+            Some(f) if f.is_fnptr() => Some(super::super::load::closure(f.clone().cast())?),
+            Some(_) => return Err("action_enum_lookup: parse must be a closure".into()),
+            None => None,
+        },
     }))
 }
 

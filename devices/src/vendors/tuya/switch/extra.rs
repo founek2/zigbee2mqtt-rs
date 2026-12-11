@@ -103,13 +103,7 @@ pub(super) fn backlight_low_medium_high(p: &mut Parts) {
             &["low", "medium", "high"],
             "Intensity of the backlight",
         )],
-        vec![fz_lookup(
-            "genOnOff",
-            "tuyaBacklightMode",
-            "backlight_mode",
-            &[(0, "low"), (1, "medium"), (2, "high")],
-            false,
-        )],
+        vec![super::fz_backlight_mode_low_medium_high()],
         vec![tz_backlight_indicator_mode()],
     );
 }

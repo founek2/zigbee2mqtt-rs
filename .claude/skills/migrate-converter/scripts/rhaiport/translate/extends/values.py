@@ -8,6 +8,7 @@ from typing import Any
 
 from ...errors import Unsupported
 from ...rhai import plain, q
+from ...translations.parses import PARSES
 from ...translations.scales import SCALES
 from ...translations.validates import VALIDATES
 
@@ -77,6 +78,14 @@ def validate_value(v):
     rhai = VALIDATES.get(v.get("fn", "")) if isinstance(v, dict) else None
     if rhai is None:
         raise Unsupported("m.text validate")
+    return rhai
+
+
+def parse_value(v):
+    """`parse: (msg, attr) => ..` of `m.actionEnumLookup`: its hand translation (translations.parses)."""
+    rhai = PARSES.get(v.get("fn", "")) if isinstance(v, dict) else None
+    if rhai is None:
+        raise Unsupported("m.actionEnumLookup parse")
     return rhai
 
 

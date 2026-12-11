@@ -23,6 +23,7 @@ from .values import (
     manufacturer_value,
     manufacturer_zone_attributes,
     numeric_scale,
+    parse_value,
     reporting_value,
     validate_value,
     voltage_curve,
@@ -176,6 +177,7 @@ EXTEND_ARGS: dict[str, tuple[str, ArgTable]] = {
             "buttonLookup": ("button_lookup", lookup_value),
             "extraActions": ("extra_actions", plain),
             "commands": ("commands", plain),
+            "parse": ("parse", parse_value),
         },
     ),
 }

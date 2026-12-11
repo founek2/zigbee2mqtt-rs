@@ -3,11 +3,12 @@
 use anyhow::{Result, anyhow, bail};
 use serde_json::{Map, Value as Json, json};
 
-use super::value_converters::LookupValue;
+use super::value_converters::{DpValue, LookupValue};
 use crate::number::number_json;
 use crate::utils::assert_number;
 use crate::{Payload, PayloadExt};
 use protocol::js;
+use protocol::types::OnOff;
 
 /// The state of a reported mode (`fromMap[v]`): undefined fields are left out.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -123,6 +124,95 @@ pub(super) fn system_mode_and_preset_from(v: &Json) -> Result<Json> {
         out.set("system_mode", json!(m));
     }
     Ok(Json::Object(out))
+}
+
+/// `thermostatHolidayStartStop.from`: `YYYYMMDDHHMMYYYYMMDDHHMM` as
+/// `YYYY/MM/DD HH:MM | YYYY/MM/DD HH:MM` (`slice`: a short value gives empty parts).
+pub(super) fn holiday_start_stop_from(v: &Json) -> String {
+    let units: Vec<u16> = js::string(v).encode_utf16().collect();
+    let part = |from: usize, to: usize| {
+        String::from_utf16_lossy(&units[from.min(units.len())..to.min(units.len())])
+    };
+    let date = |at: usize| {
+        format!(
+            "{}/{}/{} {}:{}",
+            part(at, at + 4),
+            part(at + 4, at + 6),
+            part(at + 6, at + 8),
+            part(at + 8, at + 10),
+            part(at + 10, at + 12),
+        )
+    };
+    format!("{} | {}", date(0), date(12))
+}
+
+/// `thermostatHolidayStartStop.to`: the digits of the text (`v.match(/\d+/g).join([])`), with
+/// JavaScript's errors for a value that isn't text or has no digits.
+pub(super) fn holiday_start_stop_to(v: &Json) -> Result<String> {
+    let Some(text) = v.as_str() else {
+        bail!("v.match is not a function");
+    };
+    let digits: String = text.chars().filter(char::is_ascii_digit).collect();
+    if digits.is_empty() {
+        bail!("Cannot read properties of null (reading 'join')");
+    }
+    Ok(digits)
+}
+
+/// The datapoints TV02's `to`s send themselves (`sendDataPointBool` / `sendDataPointEnum`).
+const TV02_FROST_PROTECTION_DP: u8 = 10;
+const TV02_SYSTEM_MODE_DP: u8 = 107;
+const TV02_PRESET_DP: u8 = 2;
+/// The preset `manual`, which TV02 sends to leave heating stop or frost protection.
+const TV02_MANUAL: DpValue = DpValue::Enum(1);
+
+/// `TV02SystemMode.from`: `false` is heating, anything else the heating stop.
+pub(super) fn tv02_system_mode_from(v: &Json) -> Json {
+    let heating = *v == Json::Bool(false);
+    json!({
+        "system_mode": if heating { "heat" } else { "off" },
+        "heating_stop": OnOff::from(!heating).as_str(),
+    })
+}
+
+/// `TV02SystemMode.to`: `system_mode` of the message decides when it is given (also for the key
+/// `heating_stop`), `heating_stop` otherwise; off / `ON` is the heating stop, anything else the
+/// preset `manual`.
+pub(super) fn tv02_system_mode_to(message: &Payload) -> Option<DpValue> {
+    let stop = if let Some(mode) = message.get("system_mode").filter(|v| js::truthy(v)) {
+        mode.as_str() == Some("off")
+    } else {
+        let stop = message.get("heating_stop").filter(|v| js::truthy(v))?;
+        stop.as_str() == Some(OnOff::On.as_str())
+    };
+    Some(if stop {
+        DpValue::Bool(true)
+    } else {
+        TV02_MANUAL
+    })
+}
+
+/// `TV02FrostProtection.from`: `false` is `OFF`, anything else `ON`.
+pub(super) fn tv02_frost_protection_from(v: &Json) -> Json {
+    json!({ "frost_protection": OnOff::from(*v != Json::Bool(false)).as_str() })
+}
+
+/// `TV02FrostProtection.to`: `ON` turns it on, anything else sets the preset `manual`.
+pub(super) fn tv02_frost_protection_to(v: &Json) -> DpValue {
+    if v.as_str() == Some(OnOff::On.as_str()) {
+        DpValue::Bool(true)
+    } else {
+        TV02_MANUAL
+    }
+}
+
+/// The datapoint a TV02 value goes to: the preset's for `manual`, the converter's own otherwise.
+pub(super) fn tv02_datapoint(frost_protection: bool, v: &DpValue) -> u8 {
+    match v {
+        DpValue::Enum(_) => TV02_PRESET_DP,
+        _ if frost_protection => TV02_FROST_PROTECTION_DP,
+        _ => TV02_SYSTEM_MODE_DP,
+    }
 }
 
 /// The datapoint `ZWT198_schedule.to` sends to, whichever its entry has (Moes ZHT-S03 maps it

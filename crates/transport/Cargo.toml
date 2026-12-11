@@ -1,6 +1,6 @@
 [package]
 name = "zigbee2mqtt-rs-transport"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 authors = ["Martin Skalický"]
 description = "The transports of zigbee2mqtt-rs: MQTT (rumqttc, TLS with rustls) and the frontend WebSocket API with the static web UI"
@@ -11,12 +11,12 @@ categories = ["network-programming", "embedded"]
 
 [dependencies]
 anyhow = "1.0.105"
-api = { package = "zigbee2mqtt-rs-api", version = "0.1.0", path = "../api" }
-app = { package = "zigbee2mqtt-rs-app", version = "0.1.0", path = "../app" }
+api = { package = "zigbee2mqtt-rs-api", version = "0.1.1", path = "../api" }
+app = { package = "zigbee2mqtt-rs-app", version = "0.1.1", path = "../app" }
 axum = { version = "0.8.9", features = ["ws"] }
 futures = "0.3.34"
-model = { package = "zigbee2mqtt-rs-model", version = "0.1.0", path = "../model" }
-protocol = { package = "zigbee2mqtt-rs-protocol", version = "0.1.0", path = "../protocol" }
+model = { package = "zigbee2mqtt-rs-model", version = "0.1.1", path = "../model" }
+protocol = { package = "zigbee2mqtt-rs-protocol", version = "0.1.1", path = "../protocol" }
 rand = "0.10.4"
 # TLS (mqtts://) with rustls and its `ring` provider: aws-lc-rs would need cmake / a C toolchain
 rumqttc = { version = "0.25.1", default-features = false, features = [

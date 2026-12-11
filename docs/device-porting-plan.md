@@ -1,8 +1,9 @@
 # Device porting plan
 
-Status: plan (December 2026, herdsman-converters 26.125.0). **3,831 of 4,619** definitions are
-ported (82.9 %); **788** are left, in 182 of herdsman's vendor files. This plan sorts them into
-batches by what each needs, with an approximate size per batch. Ports follow the
+Status: plan (December 2026, herdsman-converters 26.125.0). **4,205 of 4,619** definitions are
+ported (91.0 %); **414** are left, in 124 of herdsman's vendor files (2026-12-11; the batches below
+were sized when 788 were left). This plan sorts them into batches by what each needs, with an
+approximate size per batch. Ports follow the
 [migrate-converter](../.claude/skills/migrate-converter/SKILL.md) skill; this document only says
 what to port in which order and what has to be built first.
 
@@ -80,7 +81,7 @@ it agreed before writing them.
 | **B7** | Exposes computed from options and device | 29 | M, design first | | done (25 in the final list) |
 | **B8** | Custom cluster commands | 0 (unblocks 62) | L, design first | | done |
 | **B9** | `onEvent` handlers | 4 | S | | partly: 3 done, PSBZS A1 moved to C4 |
-| **C1** | Tuya datapoint extends and converters | 41 | M | A1 | todo |
+| **C1** | Tuya datapoint extends and converters | 41 | M | A1 | done: 28 ported, 6 moved to C2a, C3, C4 (see its outcome) |
 | **C2a** | Legacy Tuya thermostats | 14 | L | | todo |
 | **C2b** | Legacy Tuya dimmers and lights | 8 | M | | todo |
 | **C2c** | Other legacy Tuya converters | 34 | L | | todo |
@@ -311,10 +312,36 @@ BOX, Woox, Zemismart, ...). The other 38 of `tuya.js` are in phase A and B batch
 
 Each with its rhaiport mapping, then `rhaiport batch`.
 
+**Outcome of C1** (2026-12-11). 28 definitions ported, all with exposes and options identical to
+zigbee2mqtt's (ZG-101Z/D compared with `--app-version 145`, the version its fingerprint needs), and
+the new converters checked against herdsman's in `devices/src/tests/tuya/{dp_extends,buttons,
+thermostat_values}.rs`. Of the 41 counted, 7 were already ported by earlier batches. Added on the way:
+
+* the datapoint extends natively in `devices/src/vendors/tuya/dp_extends.rs` (`tuya::dp_enum_lookup`,
+  `dp_binary`, `dp_numeric`, `dp_light`, `combine_actions`; the `dpOnOff`, `dpBattery`, ... presets
+  through them), the button converters (`operation_mode`, `multi_action`, `switch_scene`,
+  `on_off_action_legacy`, `backlight_mode_low_medium_high`) in `buttons.rs` and the TS0216 siren
+  in `siren.rs`; `fz.power_source` (missed by A2);
+* `action_enum_lookup` takes herdsman's `parse` as a closure; a read of a cluster by an ID unknown
+  to herdsman uses the decimal ID as its name (herdsman's `getCluster`);
+* rhaiport: the datapoint extends and `combineActions` (`dump.js` records an extend passed as an
+  argument), the genOnOff / manuSpecificTuya2 / manuSpecificTuya3 attributes `tuyaBase` adds,
+  `read(0xe001, ..)`, `if (device.getEndpoint(n))` blocks in `for` loops,
+  `(0, utils_1.ignoreUnsupportedAttribute)`; MUMUBIZ's `dpTHZBSettings` is a Rhai base module
+  (`devices/mumubiz/base/local.rhai`);
+* for the moved definitions: the value converters `TV02SystemMode`, `TV02FrostProtection`,
+  `thermostatHolidayStartStop` and `phaseVariant5` (a converter that sends another datapoint
+  picks it from the value, `ValueConverter::datapoint`).
+
+Moved: TV02-Zigbee (`thermostatScheduleDaySingleDP`, 8 definitions use it), TRV602Z, TRV603-WZ and
+TS0601_smart_temperature_switch (their own schedule converters) to C2a; ZM6LT1 (Moes's segmented
+datapoint transfer over the Zosung cluster, shared with ZM7LT3) to C3; GX03 (a `from` that
+publishes and sends datapoints) to C4.
+
 **C2. Legacy Tuya converters** (56 in total). Herdsman's `legacy.ts` holds about 170 different
 converters these definitions use, many of them for a single device. Split by kind:
 
-* **C2a. Thermostats** (14, L): the `tuya_thermostat*` family (setpoint, child lock, weekly
+* **C2a. Thermostats** (14 + 4 from C1, L): the `tuya_thermostat*` family (setpoint, child lock, weekly
   schedule, presets, boost, valve detection, window detection), `etop_thermostat` and
   `siterwell`. Native in `vendors/tuya/legacy/`, next to the legacy cover already ported.
 * **C2b. Dimmers and lights** (8, M): `tuya_dimmer`, `tuya_dimmer_state` and `tuya_light_wz5`.
@@ -322,13 +349,14 @@ converters these definitions use, many of them for a single device. Split by kin
   ...). Port them per device, in Rhai where the converter is self-contained and natively where
   several definitions share it.
 
-**C3. Zosung IR blasters** (4, M, needs B8). The IR code transfer
+**C3. Zosung IR blasters** (4 + ZM6LT1 from C1, M, needs B8). The IR code transfer
 (`zosung_send_ir_code_00` … `05`, `zosung_learn_ir_code`, `zosung_ir_code_to_send`): a multi-step
 exchange on a custom cluster, with state between the steps. Native responders.
 
 **C4. Local converters of Tuya, Moes and Hobeian** (23, M). Hand ports to Rhai. Nine of them also
 have inline value converters (the A3 technique). PSBZS A1 (Lidl, from B9) joins them: its watering
-timer and schedule slot value converters.
+timer and schedule slot value converters, and GX03 (from C1): its valve state converter publishes
+the timers and sends two datapoints when it first reports.
 
 ## 7. Phase D: vendors
 

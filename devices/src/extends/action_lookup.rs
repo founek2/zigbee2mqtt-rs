@@ -1,5 +1,5 @@
-//! `m.actionEnumLookup()`: an attribute whose values name the actions (`parse` and `commands`
-//! are not ported).
+//! `m.actionEnumLookup()`: an attribute (or what `parse` makes of the message) whose values
+//! name the actions.
 
 use std::sync::Arc;
 
@@ -8,7 +8,7 @@ use serde_json::{Value as Json, json};
 use crate::converters::fz;
 use crate::exposes::{Expose, access};
 use crate::utils::get_from_lookup_by_value;
-use crate::{Extend, MessageType, Payload, REPORT};
+use crate::{Extend, MessageType, Payload, REPORT, ScriptClosure};
 
 pub struct ActionLookupArgs {
     /// `actionLookup`, in its order: `(action, attribute value)`
@@ -23,6 +23,8 @@ pub struct ActionLookupArgs {
     pub extra_actions: Vec<String>,
     /// `commands`: the message types converted (`attributeReport` / `readResponse` when empty)
     pub commands: Vec<MessageType>,
+    /// `parse(msg, attributeKey)`: the value to look up instead of `msg.data[attributeKey]`
+    pub parse: Option<ScriptClosure>,
 }
 
 /// `m.actionEnumLookup(args)`
@@ -46,6 +48,7 @@ pub fn action_enum_lookup(args: ActionLookupArgs) -> Extend {
         endpoint_names,
         button_lookup,
         commands,
+        parse,
         ..
     } = args;
     let types = if commands.is_empty() {
@@ -59,8 +62,18 @@ pub fn action_enum_lookup(args: ActionLookupArgs) -> Extend {
         vec![],
         Arc::new(move |msg, meta| {
             let raw = msg.data.get(&attribute)?;
+            let parsed = match &parse {
+                Some(f) => match f.call_parse(msg, meta, &attribute) {
+                    Ok(v) => v,
+                    Err(e) => {
+                        tracing::error!("{}: {e:#}", meta.device.ieee_addr);
+                        return None;
+                    }
+                },
+                None => raw.clone(),
+            };
             // a value missing from the lookup throws in herdsman: nothing is published
-            let mut value = get_from_lookup_by_value(raw, &lookup)?.clone();
+            let mut value = get_from_lookup_by_value(&parsed, &lookup)?.clone();
             if endpoint_names.is_some() {
                 value = meta.postfix(&value, msg);
             }

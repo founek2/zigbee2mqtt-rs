@@ -52,7 +52,9 @@ def attribute_list(src: str) -> str:
     return ", ".join(a.strip() for a in src.split(",") if a.strip())
 
 
-@statement(r'await utils\.ignoreUnsupportedAttribute\(async \(\) => (?:\{ (.+?); \}|(await [^;]+?)), "[^"]*"\)')
+@statement(
+    r'await (?:utils|\(0, utils_1)\.ignoreUnsupportedAttribute\)?\(async \(\) => (?:\{ (.+?); \}|(await [^;]+?)), "[^"]*"\)'
+)
 def _ignore_unsupported_attribute(c, m, env, optional):
     # only UNSUPPORTED_ATTRIBUTE is ignored in herdsman; here any failure
     c.statement(m.group(1) or m.group(2), env, True)
@@ -199,6 +201,15 @@ def _save_attributes(c, m, env, optional):
 def _read(c, m, env, optional):
     ep = c.ep(m.group(1), env)
     c.add(f"zcl::read({q(m.group(2))}, [{attribute_list(m.group(3))}]{opt(ep)})", optional)
+
+
+# a cluster given by its ID (`endpoint.read(0xe001, [0xd011])`, a custom cluster of tuyaBase)
+@statement(r"await (.+?)\.read\((0x[0-9a-fA-F]+|\d+), \[([^\]]*)\]\)")
+def _read_cluster_id(c, m, env, optional):
+    # an ID no cluster has stays a number, as herdsman's `getCluster` names it
+    name = current().cluster_named(int(m.group(2), 0)) or str(int(m.group(2), 0))
+    ep = c.ep(m.group(1), env)
+    c.add(f"zcl::read({q(name)}, [{attribute_list(m.group(3))}]{opt(ep)})", optional)
 
 
 # devices/lumi.ts: `{ manufacturerCode: manufacturerCode }` (lumi.manufacturerCode)

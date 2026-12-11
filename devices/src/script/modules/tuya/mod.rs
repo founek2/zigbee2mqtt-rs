@@ -8,11 +8,15 @@ use crate::script::extend_fns::light_args;
 use crate::vendors;
 use crate::{Action, Extend};
 
+mod buttons;
+mod dp_extends;
 mod weather;
 
 pub(in crate::script) fn tuya_module() -> Module {
     let mut m = Module::new();
     weather::register(&mut m);
+    dp_extends::register(&mut m);
+    buttons::register(&mut m);
     FuncRegistration::new("base").set_into_module(&mut m, || {
         vendors::tuya::base(&vendors::tuya::BaseOptions {
             time_start: "off".into(),

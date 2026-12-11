@@ -108,6 +108,45 @@ pub fn fz_co2() -> FromZigbee {
     )
 }
 
+/// `fz.power_source`: genBasic `powerSource` by name, plus R7051's `ac_connected` (three phase
+/// mains) and ZNCLBL01LM's `charging` (DC source).
+pub fn fz_power_source() -> FromZigbee {
+    const NAMES: [&str; 7] = [
+        "unknown",
+        "mains_single_phase",
+        "mains_three_phase",
+        "battery",
+        "dc_source",
+        "emergency_mains_constantly_powered",
+        "emergency_mains_and_transfer_switch",
+    ];
+    fz(
+        "genBasic",
+        REPORT,
+        vec![],
+        Arc::new(|msg, meta| {
+            let mut payload = Payload::new();
+            let Some(value) = msg.data.get("powerSource") else {
+                return Some(payload);
+            };
+            // `lookup[value]`: `undefined` (left out) for other values
+            let name = value
+                .as_u64()
+                .and_then(|v| usize::try_from(v).ok())
+                .and_then(|v| NAMES.get(v));
+            if let Some(name) = name {
+                payload.set("power_source", json!(name));
+            }
+            match meta.model {
+                "R7051" => payload.set("ac_connected", json!(value.as_f64() == Some(2.0))),
+                "ZNCLBL01LM" => payload.set("charging", json!(value.as_f64() == Some(4.0))),
+                _ => {}
+            }
+            Some(payload)
+        }),
+    )
+}
+
 /// `fz.soil_moisture`: `measuredValue / 100`.
 pub fn fz_soil_moisture() -> FromZigbee {
     fz(

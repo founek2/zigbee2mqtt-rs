@@ -47,6 +47,17 @@ pub(super) fn phase_variant4(b: &[u8]) -> Result<Json> {
     }))
 }
 
+/// `phaseVariant5`: voltage (bytes 2..4), current (5..7), power (8..10), big endian; a missing
+/// byte reads as 0, as `undefined` does in JavaScript's bit operations.
+pub(super) fn phase_variant5(b: &[u8]) -> Json {
+    let at = |i: usize| u32::from(b.get(i).copied().unwrap_or(0));
+    json!({
+        "voltage": number_json(f64::from(at(2) << 8 | at(3)) / 10.0),
+        "current": number_json(f64::from(at(5) << 8 | at(6)) / 1000.0),
+        "power": at(8) << 8 | at(9),
+    })
+}
+
 /// `circuitBreakerFaultList`: one fault per bit.
 const CIRCUIT_BREAKER_FAULTS: [&str; 17] = [
     "short_circuit",
