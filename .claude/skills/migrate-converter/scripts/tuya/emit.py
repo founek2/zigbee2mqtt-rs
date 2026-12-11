@@ -143,6 +143,8 @@ def value_converter(c):
         if name == "basic.trueFalse" and len(args) == 1:
             n = args[0]["tuya_enum"] if isinstance(args[0], dict) and "tuya_enum" in args[0] else args[0]
             return f"#{{ true_false: {json.dumps(n)} }}"
+        if name == "thermostatScheduleDayMultiDPWithTransitionCount" and len(args) <= 1:
+            return f"#{{ schedule_day: 0, transitions: {args[0] if args else 4} }}"
         if name == "thermostatScheduleDayMultiDPWithDayNumber" and 1 <= len(args) <= 2:
             n = args[1] if len(args) > 1 else 4
             return f"#{{ schedule_day: {args[0]}, transitions: {n} }}"
@@ -374,6 +376,7 @@ TZ = {**{f"tz.{k}": f"tz::{k}()" for k in ("identify", "squawk", "TYZB01_on_off"
       "lumi.toZigbee.lumi_curtain_hand_open": "lumi::tz_curtain_hand_open()",
       "lumi.toZigbee.lumi_curtain_reverse": "lumi::tz_curtain_reverse()",
       "lumi.toZigbee.lumi_curtain_limits_calibration_ZNCLDJ14LM": "lumi::tz_curtain_limits_calibration_zncldj14lm()", "tz.ballast_config": "tz::ballast_config()",
+      "sunricher.tz.setModel": "sunricher::tz_set_model()",
       **{f"legrand.tzLegrand.{k}": f"legrand::tz_{k}()" for k in (
           "led_mode", "identify", "legrand_device_mode", "auto_mode", "pilot_wire_mode", "power_alarm")}}
 
@@ -722,9 +725,18 @@ def illuminance_scale(v):
     raise Unsupported(f"m.illuminance scale {str(v)[:60]}")
 
 
+def numeric_scale(v):
+    """A number as it is; a function of a read-only numeric → its closure from inline.py."""
+    if isinstance(v, dict):
+        if "fn" in v and inline.scale(v["fn"]):
+            return inline.scale(v["fn"])
+        raise Unsupported(f"m.numeric scale {str(v)[:60]}")
+    return PLAIN(v)
+
+
 EXTEND_ARGS = {
     "m.numeric": ("numeric", {**ATTRIBUTE_ARGS, "valueMin": ("value_min", PLAIN), "valueMax": ("value_max", PLAIN),
-                              "valueStep": ("value_step", PLAIN), "unit": ("unit", q), "scale": ("scale", PLAIN),
+                              "valueStep": ("value_step", PLAIN), "unit": ("unit", q), "scale": ("scale", numeric_scale),
                               "precision": ("precision", PLAIN)}),
     "m.binary": ("binary", {**ATTRIBUTE_ARGS, "valueOn": ("value_on", PLAIN), "valueOff": ("value_off", PLAIN)}),
     "m.enumLookup": ("enum_lookup", {**ATTRIBUTE_ARGS, "lookup": ("lookup", lookup_value)}),
@@ -1221,9 +1233,18 @@ def yale_lock_extend(args):
 VENDOR_EXTENDS = {
     "sunricher.externalSwitchType": "sunricher::external_switch_type()",
     "sunricher.minimumPWM": "sunricher::minimum_pwm()",
+    "sunricher.motorControl": "sunricher::motor_control()",
     "lumi.lumiZigbeeOTA": "lumi::zigbee_ota()",
     "ikea.ikeaBattery": "ikea::battery()",
     "ikea.ikeaConfigureGenPollCtrl": "ikea::configure_gen_poll_ctrl()",
+    "ikea.ikeaConfigureRemote": "ikea::configure_remote()",
+    "ikea.smartPlugLedEnable": "ikea::smart_plug_led_enable()",
+    # devices/pushok_hardware/base/local.rhai
+    "pushok.pushokExtend.pulseCounter": "local::pulse_counter()",
+    "pushok.pushokExtend.extendedTemperature": "local::extended_temperature()",
+    # devices/ikea/base/local.rhai
+    "ikea.addIkeaGenScenesCluster": "local::gen_scenes_cluster()",
+    "ikea.ikeaBilresaDouble": "local::bilresa_double()",
     "lumi.lumiPreventLeave": "lumi::prevent_leave()",
     "lumi.fp1eSpatialLearning": "lumi::fp1e_spatial_learning()",
     "lumi.fp1eRestartDevice": "lumi::fp1e_restart_device()",
@@ -1240,6 +1261,7 @@ VENDOR_EXTENDS = {
     "develco.readGenBasicPrimaryVersions": "develco::read_gen_basic_primary_versions()",
     "develco.faultStatus": "develco::fault_status()",
     "develco.batteryLowAA": "develco::battery_low_aa()",
+    "develco.airQuality": "develco::air_quality()",
     # heiman.ts heimanExtend members (devices/heiman/base/local.rhai)
     "heiman.addCustomClusterHeimanSpecificScenes": "local::specific_scenes_cluster()",
     "heiman.heimanExtend.heimanClusterRadar": "local::radar_cluster()",
@@ -1370,6 +1392,17 @@ def known_extend(e):
         return [VENDOR_EXTENDS[n]]
     if n == "lumi.lumiReadPositionOnReport" and args in (["genAnalogOutput"], ["genMultistateOutput"], ["genBasic"]):
         return [f"lumi::read_position_on_report({q(args[0])})"]
+    if n == "develco.customPulseTrigger" and len(args) <= 1 and set(args[0] if args else {}) <= {"endpointNames"}:
+        names = (args[0] if args else {}).get("endpointNames")
+        return [f"develco::custom_pulse_trigger(#{{ endpoint_names: {json.dumps(names)} }})" if names is not None
+                else "develco::custom_pulse_trigger()"]
+    if n == "ikea.ikeaDotsClick" and len(args) == 1 and set(args[0]) <= {"endpointNames", "dotsPrefix"}:
+        a = args[0]
+        prefix = ", dots_prefix: true" if a.get("dotsPrefix") else ""
+        return [f"ikea::dots_click(#{{ endpoint_names: {json.dumps(a.get('endpointNames', []))}{prefix} }})"]
+    # adurosmart.dimmerRemote() / sceneRemote(): remote(actionLookup), its cluster first
+    if n in ("adurosmart.dimmerRemote", "adurosmart.sceneRemote") and not args:
+        return ["local::remote_key_cluster()", f"local::{'dimmer' if 'dimmer' in n else 'scene'}_remote()"]
     # adurosmart.electricityMeter(): m.electricityMeter with fixed arguments (lib/adurosmart.ts)
     if n == "adurosmart.electricityMeter" and not args:
         return [generic_extend("m.electricityMeter", [{
@@ -1483,6 +1516,19 @@ def known_extend(e):
         return ["tuya::electricity_measurement_poll(#{ " + ", ".join(parts) + " })" if parts else "tuya::electricity_measurement_poll()"]
     if n == "tuya.tuyaMagicPacket":
         return ["tuya::magic_packet()"]
+    if n == "tuya.tuyaWeatherForecast":
+        a = args[0] if args else {}
+        keys = {"includeCurrentWeather": "include_current_weather", "numberOfForecastDays": "number_of_forecast_days",
+                "correctForNegativeValues": "correct_for_negative_values", "weatherConditionMap": "weather_condition_map"}
+        if set(a) - set(keys):
+            raise Unsupported(f"tuya.tuyaWeatherForecast {sorted(set(a) - set(keys))}")
+        def val(k, v):
+            if k == "weatherConditionMap":
+                return "#{ " + ", ".join(f"{n}: {i}" for n, i in v.items()) + " }"
+            return json.dumps(v)
+        if not a:
+            return ["tuya::weather_forecast()"]
+        return ["tuya::weather_forecast(#{ " + ", ".join(f"{keys[k]}: {val(k, v)}" for k, v in a.items()) + " })"]
     raise Unsupported(f"extend {n}")
 
 
@@ -1570,7 +1616,7 @@ MAGIC = 'zcl::optional(zcl::read("genBasic", ["manufacturerName", "zclVersion", 
 def js_obj(s):
     """A small JS object / array literal of numbers / strings -> dict / list (with herdsman's
     `constants.repInterval.*` and hex numbers)."""
-    s = re.sub(r"constants\.repInterval\.(\w+)", lambda m: str(REP_INTERVAL.get(m.group(1), m.group(0))), s.strip())
+    s = re.sub(r"constants(?:_1)?\.repInterval\.(\w+)", lambda m: str(REP_INTERVAL.get(m.group(1), m.group(0))), s.strip())
     s = re.sub(r"\b0x([0-9a-fA-F]+)\b", lambda m: str(int(m.group(1), 16)), s)
     s = re.sub(r"([{,]\s*)(\w+)\s*:", r'\1"\2":', s)
     s = re.sub(r",\s*([}\]])", r"\1", s)
@@ -1725,9 +1771,9 @@ class Configure:
         m = re.fullmatch(r"device\.getEndpoint\((\w+)\)", expr)
         if m:
             v = m.group(1)
-            return int(env.get(v, v))
+            return int(str(env.get(v, v)), 0)
         if expr in env:
-            return None if env[expr] is None else int(env[expr])
+            return None if env[expr] is None else int(str(env[expr]), 0)
         raise Unsupported(f"endpoint {expr}")
 
     def if_chain_end(self, s):
@@ -1795,6 +1841,12 @@ class Configure:
             m = re.match(r'if \(device\.powerSource === "Unknown"\) \{\s*device\.powerSource = "([^"]+)";\s*device\.save\(\);\s*\}', rest)
             if m:
                 self.lines.append(f"zcl::set_power_source_when_unknown({q(m.group(1))})")
+                i += m.end()
+                continue
+            m = re.match(r'if \((\w+)\.binds\.some\(\(b\) => b\.cluster\.name === "(\w+)"\)\) \{\s*await \1\.unbind\("\2", coordinatorEndpoint\);\s*\}', rest)
+            if m:
+                # herdsman's unbind checks the binding to the coordinator itself, as does the action
+                self.add(f"zcl::unbind_if_bound({q(m.group(2))}{opt(self.ep(m.group(1), env))})", optional)
                 i += m.end()
                 continue
             m = re.match(r"if \((?!device\.getEndpoint)", rest)
@@ -1927,6 +1979,11 @@ class Configure:
                     raise Unsupported(f"configure: bind {c!r}")
                 self.add(f"zcl::bind({q(c)}{opt(ep)})", optional)
             return
+        m = re.fullmatch(r"await (.+?)\.unbind\(\"(\w+)\", coordinatorEndpoint\)", s)
+        if m:
+            # herdsman skips it without a recorded binding to the coordinator, as does the action
+            ep = self.ep(m.group(1), env)
+            return self.add(f"zcl::unbind_if_bound({q(m.group(2))}{opt(ep)})", optional)
         m = re.fullmatch(r"await (.+?)\.configureReporting\(\"(\w+)\", (\[.*\]|\w+)(?:, (\w+|\{[^{}]*\}))?\)", s)
         if m:
             report_options = dict(self.options(m.group(4), env)) if m.group(4) else {}
@@ -2242,6 +2299,12 @@ def emit(d):
     dont_map = (thermostat_meta or {}).get("dontMapPIHeatingDemand")
     fz = [x.replace("{THERMOSTAT_META}", "#{ dont_map_pi_heating_demand: true }" if dont_map else "") for x in fz]
     tz = [x.replace("{COVER_META}", f"#{{ {cm} }}" if cm else "") for x in tz]
+    # m.windowCovering brings tz.cover_position_tilt, which reads the definition's meta
+    if cover_meta.get("coverPositionTiltDisableReport") and set(cover_meta) == {"coverPositionTiltDisableReport"}:
+        wc = [i for i, x in enumerate(exts) if x.startswith("window_covering(#{ ")]
+        if len(wc) == 1:
+            exts[wc[0]] = exts[wc[0]].replace("window_covering(#{ ", "window_covering(#{ disable_report: true, ", 1)
+            cover_meta = {}
     if cover_meta and not any("cover_position_tilt" in x for x in fz + tz):
         raise Unsupported(f"meta {sorted(cover_meta)} without cover converters")
     lm = ""

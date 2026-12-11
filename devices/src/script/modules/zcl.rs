@@ -329,6 +329,10 @@ pub(in crate::script) fn zcl_module() -> Module {
     FuncRegistration::new("set_power_source").set_into_module(&mut m, |p: &str| {
         Action::set_device_field(DeviceField::PowerSource, p)
     });
+    // `device.modelID = ..; device.save()`
+    FuncRegistration::new("set_model_id").set_into_module(&mut m, |id: &str| {
+        Action::set_device_field(DeviceField::ModelId, id)
+    });
     // `if (device.powerSource === "Unknown") { device.powerSource = ..; device.save(); }`
     FuncRegistration::new("set_power_source_when_unknown").set_into_module(&mut m, |p: &str| {
         crate::extends::set_power_source_when_unknown(p)
@@ -394,12 +398,14 @@ pub(in crate::script) fn zcl_module() -> Module {
 
 /// `#{ manufacturer_name: [..], app_version: [..], sw_build_id: [..] }` of `zcl::if_device`.
 pub(in crate::script) fn device_condition(c: &Map) -> RhaiResult<crate::DeviceCondition> {
-    const KEYS: [&str; 8] = [
+    const KEYS: [&str; 10] = [
         "manufacturer_name",
         "app_version",
         "sw_build_id",
         "endpoint",
         "input_cluster",
+        "power_source",
+        "type",
         "all",
         "any",
         "not",
@@ -467,6 +473,17 @@ pub(in crate::script) fn device_condition(c: &Map) -> RhaiResult<crate::DeviceCo
             .collect(),
         endpoints,
         input_clusters,
+        power_sources: list("power_source")
+            .iter()
+            .map(ToString::to_string)
+            .collect(),
+        device_types: (list("type").iter())
+            .map(|t| {
+                t.to_string()
+                    .parse()
+                    .map_err(|e| format!("device condition: {e}"))
+            })
+            .collect::<Result<_, _>>()?,
         all: flag("all"),
         any,
         not: flag("not"),

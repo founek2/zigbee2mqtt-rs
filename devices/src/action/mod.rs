@@ -31,6 +31,9 @@ pub enum DeviceField {
     HwVersion,
     /// `powerSource`; a missing one reads as `"Unknown"`.
     PowerSource,
+    /// `modelId`: the definition is looked up again with it (zigbee2mqtt keeps the one it
+    /// resolved until it resolves again, e.g. after a restart).
+    ModelId,
     /// `meta.<key>`: a key of the device's `meta`.
     Meta(String),
     /// `checkinInterval` (seconds): also the expiry of requests waiting for the sleeping device

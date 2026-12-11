@@ -291,3 +291,159 @@ fn ikea_configure_gen_poll_ctrl() {
     assert_eq!(actions("24.4.6"), [Action::Zcl(write)]);
     assert_eq!(actions("2.3.088"), []);
 }
+
+/// `ikeaConfigureRemote()`: genOnOff bound to the coordinator from firmware 2.3.075, before to
+/// herdsman's default bind group 901; nothing without a firmware.
+#[test]
+fn ikea_configure_remote() {
+    use model::database::BindTarget;
+    let reg = registry();
+    let model_id = "TRADFRI on/off switch";
+    let def = reg.find(Some(model_id), None).expect(model_id);
+    let actions = |sw: Option<&str>| -> Vec<Action> {
+        let dev = DeviceRecord {
+            sw_build_id: sw.map(Into::into),
+            ..device(model_id)
+        };
+        def.configure
+            .iter()
+            .filter(|a| is_for_device(a))
+            .flat_map(|a| device_actions(&reg, &def, &dev, &EMPTY, a))
+            .collect()
+    };
+    let bind = |to| {
+        Action::Zcl(ZclAction::Bind {
+            endpoint: Some(1),
+            cluster: "genOnOff".into(),
+            to,
+        })
+    };
+    assert_eq!(actions(Some("2.3.075")), [bind(None)]);
+    let group = BindTarget::Group { id: 901 };
+    assert_eq!(actions(Some("2.3.014")), [bind(Some(group))]);
+    assert_eq!(actions(None), []);
+}
+
+/// `ikeaBilresaDouble()`: an arrow command of the BILRESA buttons is a double press, 257 the
+/// "off" button; `addIkeaGenScenesCluster()` declares the commands.
+#[test]
+fn ikea_bilresa_double() {
+    let reg = registry();
+    for model_id in ["09B9", "09BA"] {
+        let def = reg.find(Some(model_id), None).expect(model_id);
+        let dev = device(model_id);
+        let arrow = |value: u16| {
+            msg(
+                "genScenes",
+                "commandTradfriArrowSingle",
+                json!({"value": value, "value2": 0}),
+            )
+        };
+        assert_eq!(
+            convert(&reg, &def, &dev, arrow(257)),
+            json!({"action": "off_double"})
+        );
+        assert_eq!(
+            convert(&reg, &def, &dev, arrow(256)),
+            json!({"action": "on_double"})
+        );
+        let scenes = def.custom_clusters.iter().find(|c| c.name == "genScenes");
+        assert!(scenes.is_some(), "{model_id}");
+    }
+}
+
+/// `ikeaModernExtend.smartPlugLedEnable()`: the LED switch of the TRETAKT / INSPELNING plugs,
+/// written with IKEA's manufacturer code; labelled "Led disable" before firmware 2.4.25.
+#[test]
+fn ikea_smart_plug_led_enable() {
+    let reg = registry();
+    let model_id = "TRETAKT Smart plug";
+    let def = reg.find(Some(model_id), None).expect(model_id);
+    let label = |sw: Option<&str>| {
+        let dev = DeviceRecord {
+            sw_build_id: sw.map(Into::into),
+            ..device(model_id)
+        };
+        let payload = def.payload(Some(&dev));
+        let exposes = payload["exposes"].as_array().unwrap().clone();
+        let led = exposes.iter().find(|e| e["name"] == "led_enable").unwrap();
+        led["label"].clone()
+    };
+    assert_eq!(label(Some("2.4.25")), json!("Led enable"));
+    assert_eq!(label(Some("2.4.4")), json!("Led disable"));
+    assert_eq!(label(None), json!("Led disable"));
+
+    let dev = device(model_id);
+    let report = msg(
+        "manuSpecificIkeaSmartPlug",
+        "attributeReport",
+        json!({"1": 1}),
+    );
+    assert_eq!(
+        convert(&reg, &def, &dev, report),
+        json!({"led_enable": "TRUE"})
+    );
+    let r = set_with(
+        &reg,
+        &def,
+        &dev,
+        json!({}),
+        json!({"led_enable": "FALSE"}),
+        "led_enable",
+    )
+    .unwrap();
+    let Action::Zcl(ZclAction::Write {
+        attributes,
+        manufacturer_code,
+        ..
+    }) = &r.actions[0]
+    else {
+        panic!("{:?}", r.actions);
+    };
+    assert_eq!(attributes, &[("1".to_string(), Some(0x10), json!(0))]);
+    assert_eq!(*manufacturer_code, Some(0x117c));
+}
+
+/// `ikeaDotsClick({endpointNames: ["1", "2"]})` (E2213 SOMRIG): raw frames of cluster 64639
+/// (button at byte 5, action at 6) and `tradfriButton` commands by their endpoint's name.
+#[test]
+fn ikea_dots_click() {
+    let reg = registry();
+    let def = reg
+        .find(Some("SOMRIG shortcut button"), None)
+        .expect("E2213");
+    let dev = device("SOMRIG shortcut button");
+    let raw = |frame: &[u8]| {
+        let msg = ZclMessage {
+            raw: frame.to_vec(),
+            ..msg("64639", "raw", json!({}))
+        };
+        convert(&reg, &def, &dev, msg)
+    };
+    // frame control, manufacturer code, tsn, command, button, action
+    assert_eq!(
+        raw(&[0x05, 0x7c, 0x11, 1, 1, 2, 3]),
+        json!({"action": "2_long_press"})
+    );
+    assert_eq!(
+        raw(&[0x05, 0x7c, 0x11, 1, 1, 1, 9]),
+        json!({"action": "1_undefined"})
+    );
+    let command = |ep: u8, t: &str| {
+        let msg = ZclMessage {
+            endpoint: ep,
+            ..msg("tradfriButton", t, json!({"data": 0}))
+        };
+        convert(&reg, &def, &dev, msg)
+    };
+    assert_eq!(
+        command(2, "commandAction6"),
+        json!({"action": "2_double_press"})
+    );
+    assert_eq!(
+        command(1, "commandAction3"),
+        json!({"action": "1_short_release"})
+    );
+    let exposes = format!("{:?}", def.exposes);
+    assert!(exposes.contains("1_initial_press") && exposes.contains("2_double_press"));
+}

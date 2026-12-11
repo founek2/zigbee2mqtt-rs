@@ -319,7 +319,8 @@ fn to_datapoints(
             continue;
         }
         if let Some(v) = converter.encode(value, set)? {
-            actions.push(send(send_command, entry.dp, &v));
+            let dp = converter.datapoint().unwrap_or(entry.dp);
+            actions.push(send(send_command, dp, &v));
         }
         if entry.optimistic {
             state.insert(attr.clone(), value.clone());

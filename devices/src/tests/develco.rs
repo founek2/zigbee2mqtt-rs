@@ -126,3 +126,72 @@ fn develco_metering_skips_zero_summation() {
         json!({"power": 7})
     );
 }
+
+/// `develcoModernExtend.airQuality()` and `develco.voc()` (AQSZB-110): the VOC level by the
+/// manual's ppb table, the VOC in µg/m³ (ppb * 4.5, `voc` rounded to herdsman's default
+/// precision 0).
+#[test]
+fn develco_air_quality() {
+    let reg = registry();
+    let def = reg.find(Some("AQSZB-110"), None).expect("AQSZB-110");
+    let dev = device("AQSZB-110");
+    let report = |ppb: u32| {
+        let data = json!({"measuredValue": ppb});
+        convert(
+            &reg,
+            &def,
+            &dev,
+            msg("manuSpecificDevelcoAirQuality", "attributeReport", data),
+        )
+    };
+    assert_eq!(report(65), json!({"air_quality": "excellent", "voc": 293}));
+    assert_eq!(report(66)["air_quality"], "good");
+    assert_eq!(report(2200)["air_quality"], "poor");
+    assert_eq!(report(5501)["air_quality"], "out_of_range");
+}
+
+/// `develcoModernExtend.customPulseTrigger({endpointNames: ["l11", "l12"]})` (IOMZB-110): the
+/// duration is kept in the state; a press sends `onWithTimedOff` of it in tenths (1 s unset).
+#[test]
+fn develco_custom_pulse_trigger() {
+    use crate::converters::cluster_command;
+    use protocol::zcl::specific::gen_on_off::OnWithTimedOff;
+    let reg = registry();
+    let def = reg.find(Some("IOMZB-110"), None).expect("IOMZB-110");
+    let dev = device("IOMZB-110");
+    // the converter as publish.ts calls it for `<key>_<endpoint>`
+    let dev = Arc::new(dev);
+    let set = |state: Json, key: &str, value: Json| {
+        let (key, ep) = key.split_once('_').unwrap();
+        let (state, message) = (data(state), data(json!({ key: value })));
+        let meta = Meta::new(&def, &dev, reg.store(), &EMPTY, &state)
+            .for_set(&message)
+            .with_endpoint(Some(ep));
+        let index = reg.find_converter(&def, key).expect("converter");
+        reg.run_set(&def, index, key, &value, &meta).unwrap()
+    };
+    let r = set(json!({}), "duration_l12", json!("2.5"));
+    assert_eq!(Json::Object(r.state), json!({"duration": 2.5}));
+    let unset = set(json!({}), "duration_l12", Json::Null);
+    assert_eq!(Json::Object(unset.state), json!({"duration": 1}));
+    let timed = |ontime: u16| {
+        let command = OnWithTimedOff {
+            ctrlbits: 0,
+            ontime,
+            offwaittime: 0,
+        };
+        vec![cluster_command(command)]
+    };
+    let r = set(
+        json!({"duration_l12": 2.5, "duration_l11": 9}),
+        "trigger_l12",
+        json!("press"),
+    );
+    assert_eq!(r.actions, timed(25));
+    assert_eq!(Json::Object(r.state), json!({"trigger": null}));
+    assert_eq!(
+        set(json!({}), "trigger_l11", json!("press")).actions,
+        timed(10)
+    );
+    assert_eq!(set(json!({}), "trigger_l11", json!("other")).actions, []);
+}

@@ -193,13 +193,12 @@ async fn bindings_reporting_and_network_tables() {
         .unwrap();
     assert_eq!(on_off_binds(), before);
     assert!(!bound(&c));
-    // unbinding again: the device has no such entry
-    assert!(
-        c.zigbee()
-            .bind_endpoint(ieee, 1, 0x0006, TARGET, 1, true)
-            .await
-            .is_err()
-    );
+    // unbinding again: the device answers NO_ENTRY, which herdsman takes as unbound
+    c.zigbee()
+        .bind_endpoint(ieee, 1, 0x0006, TARGET, 1, true)
+        .await
+        .unwrap();
+    assert_eq!(on_off_binds(), before);
 
     c.zigbee()
         .configure_reporting(ieee, 1, "genOnOff", "onOff", 1, 300, serde_json::json!(0))

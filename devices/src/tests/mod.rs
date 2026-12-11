@@ -8,6 +8,7 @@ use super::*;
 use model::database::DeviceRecord;
 use protocol::types::DeviceType;
 
+mod adurosmart;
 mod aqara;
 mod covers;
 mod develco;
@@ -51,6 +52,7 @@ mod registry;
 mod scenes;
 mod schneider;
 mod shelly;
+mod simon;
 mod sinope;
 mod slacky_diy;
 mod somfy;

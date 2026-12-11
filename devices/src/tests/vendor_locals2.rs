@@ -163,6 +163,22 @@ fn stelpro_ht402_and_perenio_switch_type() {
         )
     );
 
+    // the Ki thermostats share the converter; a running state from 10 % heating demand
+    for model_id in ["ST218", "STZB402+", "MaestroStat", "SMT402AD", "SORB"] {
+        let dev = device(model_id);
+        let def = reg.find_device(&dev).expect(model_id);
+        let report = msg(
+            "hvacThermostat",
+            "attributeReport",
+            json!({"stelproSystemMode": 5, "pIHeatingDemand": 25}),
+        );
+        assert_eq!(
+            convert(&reg, &def, &dev, report),
+            json!({"pi_heating_demand": 10, "system_mode": "auto", "running_state": "heat"}),
+            "{model_id}"
+        );
+    }
+
     let dev = device("PEHWE20");
     let def = def_of(&reg, &dev, "PEHWE20");
     let report = msg(

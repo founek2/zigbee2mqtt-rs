@@ -10,7 +10,10 @@ use super::decoders::{
 };
 use super::lookups::ConditionalLookup;
 use super::text;
-use super::thermostat_values::{ModeMap, schedule_from, schedule_to, system_mode_and_preset_from};
+use super::thermostat_values::{
+    ModeMap, ZWT198_SCHEDULE_DP, schedule_from, schedule_to, system_mode_and_preset_from,
+    zwt198_schedule_from, zwt198_schedule_to,
+};
 use super::thresholds::Thresholds;
 use crate::extends::invert_cover;
 use crate::light::map_number_range;
@@ -219,14 +222,23 @@ pub enum ValueConverter {
     SetLimit,
     /// `tubularMotorDirection`: normal / reversed, a reported string "back" is reversed
     TubularMotorDirection,
-    /// `localTemperatureCalibration`: 12 bit two's complement
-    LocalTemperatureCalibration,
+    /// `localTemperatureCalibration` (`wrap` 4096, `above` 4000: 12 bit two's complement) and
+    /// `localTemperatureCalibration_256` (256, 200): a value above `above` is negative
+    LocalTemperatureCalibration {
+        wrap: f64,
+        above: f64,
+    },
+    /// `waterConsumption`: bytes 4..8 (a big endian int32) / 1000, 0 for fewer bytes (from only)
+    WaterConsumption,
     /// `thermostatScheduleDayMultiDP` / `...WithDayNumber(day, transitions)`: "HH:MM/T.T" * n,
     /// raw `[day (0), hour, minute, temperature * 10 (u16 BE)] * n`
     ScheduleDay {
         day: u8,
         transitions: usize,
     },
+    /// `ZWT198_schedule`: `schedule_weekday` and `schedule_holiday` in one raw datapoint, which
+    /// it sends to datapoint 109 ([`ValueConverter::datapoint`])
+    Zwt198Schedule,
     /// `thermostatSystemModeAndPreset(toKey)`: one datapoint for `preset` and `system_mode`
     SystemModeAndPreset {
         to_preset: bool,
@@ -348,8 +360,17 @@ impl ValueConverter {
             "coverPositionInverted" => Self::CoverPosition { inverted: true },
             "setLimit" => Self::SetLimit,
             "tubularMotorDirection" => Self::TubularMotorDirection,
-            "localTemperatureCalibration" => Self::LocalTemperatureCalibration,
+            "localTemperatureCalibration" => Self::LocalTemperatureCalibration {
+                wrap: 4096.0,
+                above: 4000.0,
+            },
+            "localTemperatureCalibration_256" => Self::LocalTemperatureCalibration {
+                wrap: 256.0,
+                above: 200.0,
+            },
+            "waterConsumption" => Self::WaterConsumption,
             "errorOrBatteryLow" => Self::ErrorOrBatteryLow,
+            "ZWT198_schedule" => Self::Zwt198Schedule,
             "thermostatScheduleDayMultiDP" => Self::ScheduleDay {
                 day: 0,
                 transitions: 4,
@@ -361,6 +382,12 @@ impl ValueConverter {
     /// Whether the converter reads datapoints (herdsman `dpEntry[2].from`).
     pub fn can_get(&self) -> bool {
         !matches!(self, Self::Split { from: None, .. })
+    }
+
+    /// The datapoint [`encode`](Self::encode)'s value goes to when it isn't its entry's
+    /// (a `to` sending a datapoint of its own).
+    pub fn datapoint(&self) -> Option<u8> {
+        matches!(self, Self::Zwt198Schedule).then_some(ZWT198_SCHEDULE_DP)
     }
 
     /// Whether the converter can write (herdsman `dpEntry[2].to`).
@@ -380,6 +407,7 @@ impl ValueConverter {
                 | Self::ErrorOrBatteryLow
                 | Self::PhaseVariant(_)
                 | Self::Power
+                | Self::WaterConsumption
                 | Self::Breakers(Breakers::Threshold)
                 | Self::Keyed { .. }
         )
@@ -489,13 +517,26 @@ impl ValueConverter {
                 }
             }
             Self::SetLimit => v.clone().into(),
-            Self::LocalTemperatureCalibration => {
+            Self::LocalTemperatureCalibration { wrap, above } => {
                 let n = js::number(v);
-                number_json(if n > 4000.0 { n - 4096.0 } else { n }).into()
+                number_json(if n > *above { n - wrap } else { n }).into()
+            }
+            Self::WaterConsumption => {
+                let b = bytes(v);
+                number_json(match b.get(4..8) {
+                    // `(b[4] << 24) + (b[5] << 16) + ..`: the first term is an int32
+                    Some(&[b4, b5, b6, b7]) => {
+                        let high = f64::from(i32::from_be_bytes([b4, 0, 0, 0]));
+                        (high + f64::from(u32::from_be_bytes([0, b5, b6, b7]))) / 1000.0
+                    }
+                    _ => 0.0,
+                })
+                .into()
             }
             Self::ScheduleDay { transitions, .. } => {
                 json!(schedule_from(&bytes(v), *transitions)).into()
             }
+            Self::Zwt198Schedule => zwt198_schedule_from(&bytes(v))?.into(),
             Self::SystemModeAndPreset { .. } => system_mode_and_preset_from(v)?.into(),
             Self::SystemModeAndPresetMap(map) => map.from(v)?.into(),
             Self::ErrorOrBatteryLow => Converted {
@@ -581,15 +622,16 @@ impl ValueConverter {
                     n
                 })
             }
-            Self::LocalTemperatureCalibration => {
+            Self::LocalTemperatureCalibration { wrap, .. } => {
                 let n = js::number(v);
-                DpValue::Number(if n < 0.0 { 4096.0 + n } else { n })
+                DpValue::Number(if n < 0.0 { wrap + n } else { n })
             }
             Self::ScheduleDay { day, transitions } => {
                 let mut data = schedule_to(&js::string(v), *transitions)?;
                 data[0] = *day;
                 DpValue::Raw(data)
             }
+            Self::Zwt198Schedule => DpValue::Raw(zwt198_schedule_to(v, set.message, meta.state)?),
             Self::SystemModeAndPreset { to_preset } => {
                 let table: &[(&str, u8)] = if *to_preset {
                     &[("auto", 0), ("manual", 1), ("off", 2), ("on", 3)]

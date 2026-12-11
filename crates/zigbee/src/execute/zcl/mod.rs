@@ -10,7 +10,7 @@ use crate::Zigbee;
 use crate::request::ZclRequest;
 use adapter::{COORDINATOR_ENDPOINT, Destination};
 use devices::{Answer, Definition, ZclAction, ZclCommand, ZclOptions};
-use model::database::{BindTarget, Change, DeviceRecord, ReportingRecord};
+use model::database::{BindRecord, BindTarget, Change, DeviceRecord, ReportingRecord};
 use protocol::types::Ieee;
 use protocol::zcl::{self, Clusters, cmd};
 use resolve::{resolve_command, resolve_read, resolve_write};
@@ -189,11 +189,17 @@ impl Zigbee {
             }
             ZclAction::Bind { to, .. } => self.zcl_bind(&t, to.as_ref(), false).await?,
             ZclAction::Unbind { .. } => {
-                let bound = t
-                    .dev
-                    .endpoints
-                    .get(&t.endpoint)
-                    .is_some_and(|ep| ep.is_bound(t.cluster));
+                // herdsman `unbind(cluster, coordinatorEndpoint)`: skipped without a recorded
+                // binding to the coordinator ("no bind present, skipping")
+                let coordinator = BindRecord {
+                    cluster: t.cluster,
+                    target: BindTarget::Endpoint {
+                        ieee: self.network.ieee,
+                        endpoint: COORDINATOR_ENDPOINT,
+                    },
+                };
+                let bound = (t.dev.endpoints.get(&t.endpoint))
+                    .is_some_and(|ep| ep.binds.contains(&coordinator));
                 if bound {
                     self.zcl_bind(&t, None, true).await?;
                 }
@@ -374,6 +380,10 @@ impl Zigbee {
                 (self.bind_endpoint(t.ieee, endpoint, cluster, *ieee, *ep, unbind)).await?;
             }
             Some(BindTarget::Group { id }) => {
+                if !unbind {
+                    // herdsman `Group.byGroupID(target) || Group.create(target)`
+                    self.add_group(*id);
+                }
                 (self.bind_group(t.ieee, endpoint, cluster, *id, unbind)).await?;
             }
         }

@@ -50,7 +50,7 @@ impl Zigbee {
                 zdo::bind_req(seq, ieee, endpoint, cluster, target, target_endpoint)
             })
             .await?;
-        zdo::parse_status_rsp(&rsp).context(if unbind { "unbind" } else { "bind" })?;
+        bind_status(&rsp, unbind)?;
         let record = BindRecord {
             cluster,
             target: BindTarget::Endpoint {
@@ -84,7 +84,7 @@ impl Zigbee {
                 zdo::bind_req_group(seq, ieee, endpoint, cluster, group)
             })
             .await?;
-        zdo::parse_status_rsp(&rsp).context(if unbind { "unbind" } else { "bind" })?;
+        bind_status(&rsp, unbind)?;
         let record = BindRecord {
             cluster,
             target: BindTarget::Group { id: group },
@@ -233,5 +233,30 @@ impl Zigbee {
                 v
             })
             .collect())
+    }
+}
+
+/// ZDO `NO_ENTRY`: the device has no such binding.
+const NO_ENTRY: u8 = 0x88;
+
+/// The status of a (un)bind response; herdsman's `unbind` takes `NO_ENTRY` as done ("no entry
+/// on device, removing entry from database").
+fn bind_status(rsp: &[u8], unbind: bool) -> Result<()> {
+    if unbind && rsp.get(1) == Some(&NO_ENTRY) {
+        tracing::debug!("Unbind: no entry on device, removing entry from database");
+        return Ok(());
+    }
+    zdo::parse_status_rsp(rsp).context(if unbind { "unbind" } else { "bind" })
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn an_unbind_of_a_binding_the_device_lacks_is_done() {
+        // sequence number, status
+        assert!(super::bind_status(&[1, 0x88], true).is_ok());
+        assert!(super::bind_status(&[1, 0x88], false).is_err());
+        assert!(super::bind_status(&[1, 0x84], true).is_err());
+        assert!(super::bind_status(&[1, 0x00], false).is_ok());
     }
 }

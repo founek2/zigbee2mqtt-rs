@@ -105,3 +105,92 @@ fn sunricher_minimum_pwm() {
         "Value is not a number, got number (NaN)"
     );
 }
+
+/// `sunricher.tz.setModel`: writes `genBasic.modelId` and publishes `model`.
+#[test]
+fn sunricher_set_model() {
+    let reg = registry();
+    let def = reg.find(Some("HK-DIM"), None).expect("50208702");
+    let dev = device("HK-DIM");
+    let r = set_with(
+        &reg,
+        &def,
+        &dev,
+        json!({}),
+        json!({"model": "HK-DIM"}),
+        "model",
+    )
+    .unwrap();
+    let write = ZclAction::write("genBasic", vec![("modelId".into(), None, json!("HK-DIM"))]);
+    assert_eq!(r.actions, [Action::Zcl(write)]);
+    assert_eq!(Json::Object(r.state), json!({"model": "HK-DIM"}));
+}
+
+/// `sunricher.extend.motorControl()`: `calibrate` reads `windowCoveringMode` and writes bit 1;
+/// herdsman looks the value read up by ID while the values are keyed by name, so it writes
+/// 0x02 alone. Other values do nothing.
+#[test]
+fn sunricher_motor_control() {
+    let reg = registry();
+    let def = reg.find(Some("ZG9098A-WinOnly"), None).expect("SR-ZG9081A");
+    let dev = device("ZG9098A-WinOnly");
+    let set = |value: &str| {
+        set_with(
+            &reg,
+            &def,
+            &dev,
+            json!({}),
+            json!({"calibrate": value}),
+            "calibrate",
+        )
+        .unwrap()
+    };
+    assert_eq!(set("other").actions, []);
+    let r = set("calibrate");
+    assert!(r.state.is_empty());
+    let [then @ Action::ReadThen(read)] = r.actions.as_slice() else {
+        panic!("{:?}", r.actions);
+    };
+    assert_eq!(
+        read.read,
+        Some(ZclAction::read(
+            "closuresWindowCovering",
+            ["23".to_string()]
+        ))
+    );
+    let written = |values: Json| {
+        continue_with(&reg, &def, &dev, json!({}), then, values)
+            .unwrap()
+            .actions
+    };
+    let write = |value: u8| {
+        [Action::Zcl(ZclAction::write(
+            "closuresWindowCovering",
+            vec![("23".into(), Some(dt::BITMAP8), json!(value))],
+        ))]
+    };
+    assert_eq!(written(json!({"windowCoveringMode": 5})), write(2));
+    assert_eq!(written(json!({"23": 5})), write(7));
+}
+
+/// smarli. S-ZB-COV1-R251 sets `meta.coverPositionTiltDisableReport`: a position set publishes
+/// no state, unlike Sunricher's SR-ZG9081A.
+#[test]
+fn cover_position_tilt_disable_report_from_the_definition() {
+    let reg = registry();
+    let position = |model_id: &str| {
+        let def = reg.find(Some(model_id), None).expect(model_id);
+        let dev = device(model_id);
+        let r = set_with(
+            &reg,
+            &def,
+            &dev,
+            json!({}),
+            json!({"position": 40}),
+            "position",
+        );
+        Json::Object(r.unwrap().state)
+    };
+    assert_eq!(position("S-ZB-COV1-R251"), json!({}));
+    assert_eq!(position("ZG9098A-WinOnly"), json!({"position": 40}));
+}

@@ -211,3 +211,105 @@ pub fn metering() -> Extend {
         ..Default::default()
     }
 }
+
+/// `develcoModernExtend.airQuality()`: the VOC level (ppb) of
+/// `manuSpecificDevelcoAirQuality.measuredValue` as a level of the AQSZB-110 manual.
+pub fn air_quality() -> Extend {
+    let levels = [
+        "excellent",
+        "good",
+        "moderate",
+        "poor",
+        "unhealthy",
+        "out_of_range",
+        "unknown",
+    ];
+    let expose = Expose::enumeration(
+        "air_quality",
+        access::STATE,
+        levels.map(Json::from).to_vec(),
+    )
+    .with_description("Measured air quality");
+    let convert: crate::NativeFz = Arc::new(|msg, _| {
+        let ppb = protocol::js::parse_float(msg.data.get("measuredValue")?);
+        let level = match ppb {
+            p if p <= 65.0 => "excellent",
+            p if p <= 220.0 => "good",
+            p if p <= 660.0 => "moderate",
+            p if p <= 2200.0 => "poor",
+            p if p <= 5500.0 => "unhealthy",
+            p if p > 5500.0 => "out_of_range",
+            // NaN
+            _ => "unknown",
+        };
+        Some(Payload::from_iter([(
+            "air_quality".to_string(),
+            json!(level),
+        )]))
+    });
+    Extend {
+        exposes: vec![expose],
+        from_zigbee: vec![fz("manuSpecificDevelcoAirQuality", REPORT, vec![], convert)],
+        ..Default::default()
+    }
+}
+
+/// `develcoModernExtend.customPulseTrigger({endpointNames})`: `duration` (seconds, kept in the
+/// state) and `trigger: "press"`, an `onWithTimedOff` of that duration (1 s when unset).
+/// herdsman's `endpointNames` default is `[]`, which exposes nothing.
+pub fn custom_pulse_trigger(endpoint_names: &[String]) -> Extend {
+    use crate::converters::cluster_command;
+    use crate::extends::expose_endpoints;
+    use protocol::js;
+    use protocol::js::buffer::{Endian, IntFormat, checked_int};
+    use protocol::zcl::specific::gen_on_off::OnWithTimedOff;
+
+    let duration = Expose::numeric("duration", access::STATE_SET)
+        .with_label("Pulse duration")
+        .with_unit("s")
+        .with_value_min(json!(0.0))
+        .with_value_max(json!(3600))
+        .with_description("Duration of the pulse.");
+    let trigger = Expose::enumeration("trigger", access::SET, vec![json!("press")])
+        .with_description("Trigger a timed pulse. The length of the pulse is defined by 'Pulse duration'. If the 'Pulse duration' is undefined a default value of 1s will be used.");
+    let mut exposes = expose_endpoints(duration, Some(endpoint_names));
+    exposes.extend(expose_endpoints(trigger, Some(endpoint_names)));
+    let set = crate::ToZigbee::new(["trigger", "duration"]).on_set(|key, value, set| {
+        if key == "duration" {
+            let seconds = if value.is_null() {
+                1.0
+            } else {
+                js::number(value)
+            };
+            return Ok(crate::SetResult {
+                actions: vec![],
+                state: Payload::from_iter([(key.to_string(), crate::number::number_json(seconds))]),
+            });
+        }
+        if value != "press" {
+            return Ok(crate::SetResult::default());
+        }
+        let state_key = match set.endpoint_name {
+            Some(ep) => format!("duration_{ep}"),
+            None => "duration".to_string(),
+        };
+        let seconds = set.meta.state.get(&state_key).map_or(1.0, js::number);
+        // the ZCL uint16 is written as Node's `writeUInt16LE` does
+        let deciseconds = js::number_json(js::math_round(seconds * 10.0));
+        let ontime = checked_int(&deciseconds, IntFormat::unsigned(2, Endian::Little))?;
+        let command = OnWithTimedOff {
+            ctrlbits: 0,
+            ontime: u16::try_from(ontime)?,
+            offwaittime: 0,
+        };
+        Ok(crate::SetResult {
+            actions: vec![cluster_command(command)],
+            state: Payload::from_iter([(key.to_string(), Json::Null)]),
+        })
+    });
+    Extend {
+        exposes,
+        to_zigbee: vec![set],
+        ..Default::default()
+    }
+}

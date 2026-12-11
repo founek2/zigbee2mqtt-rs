@@ -207,6 +207,9 @@ pub struct WindowCoveringArgs {
     pub cover_inverted: bool,
     pub cover_mode: bool,
     pub endpoint_names: Option<Vec<String>>,
+    /// The definition's `meta.coverPositionTiltDisableReport`, which its
+    /// `tz.cover_position_tilt` reads.
+    pub disable_report: bool,
 }
 
 /// `m.windowCovering()`
@@ -216,7 +219,7 @@ pub fn window_covering(args: &WindowCoveringArgs) -> Extend {
     let cm = CoverMeta {
         inverted: args.cover_inverted,
         state_from_tilt: args.state_from_tilt,
-        disable_report: false,
+        disable_report: args.disable_report,
     };
     let mut cover = Expose::cover();
     if lift {

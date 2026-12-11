@@ -129,3 +129,63 @@ async fn commands_fail_with_herdsmans_errors() {
         assert_eq!(format!("{e:#}"), expected);
     }
 }
+
+/// herdsman `endpoint.bind(cluster, groupNumber)`: `Group.byGroupID(target) ||
+/// Group.create(target)` before the bind request, so the group exists even when the device
+/// doesn't answer (IKEA remotes bound to the default bind group 901).
+#[tokio::test]
+async fn a_bind_to_a_group_number_creates_the_group() {
+    use model::database::BindTarget;
+    const IEEE: Ieee = Ieee(0x0015_8d00_0123_4567);
+    let record = json!({
+        "id": 2, "type": "EndDevice", "ieeeAddr": IEEE, "nwkAddr": 0x1234, "epList": [1],
+        "endpoints": {"1": {"epId": 1, "inClusterList": [0], "outClusterList": [6]}},
+        "interviewCompleted": true, "meta": {}
+    });
+    let (c, _host) = crate::test_support::test_core("bind-group-number", &[record]);
+    let action = |to| ZclAction::Bind {
+        endpoint: Some(1),
+        cluster: "genOnOff".into(),
+        to: Some(to),
+    };
+    let options = ZclOptions::default();
+    assert!(c.read(|v| v.db.group(901).is_none()));
+    let bind = action(BindTarget::Group { id: 901 });
+    assert!(c.execute_zcl(IEEE, &bind, &options).await.is_err());
+    assert!(c.read(|v| v.db.group(901).is_some()));
+}
+
+/// herdsman `endpoint.unbind(cluster, coordinatorEndpoint)`: "no bind present, skipping"
+/// unless the database records a binding of the cluster to the coordinator (a binding to a
+/// group doesn't count).
+#[tokio::test]
+async fn an_unbind_needs_a_binding_to_the_coordinator() {
+    const IEEE: Ieee = Ieee(0x0015_8d00_0123_4567);
+    let record = |binds: serde_json::Value| {
+        json!({
+            "id": 2, "type": "EndDevice", "ieeeAddr": IEEE, "nwkAddr": 0x1234, "epList": [1],
+            "endpoints": {"1": {"epId": 1, "inClusterList": [0, 0x20], "outClusterList": [],
+                "binds": binds}},
+            "interviewCompleted": true, "meta": {}
+        })
+    };
+    let unbind = ZclAction::Unbind {
+        endpoint: Some(1),
+        cluster: "genPollCtrl".into(),
+    };
+    let options = ZclOptions::default();
+    let to_group = json!([{"cluster": 0x20, "type": "group", "groupID": 901}]);
+    let (c, _host) = crate::test_support::test_core("unbind-group-only", &[record(to_group)]);
+    // skipped: the core without an adapter would fail any request
+    c.execute_zcl(IEEE, &unbind, &options).await.unwrap();
+
+    let coordinator = crate::test_support::network().ieee;
+    let to_coordinator = json!([{"cluster": 0x20, "type": "endpoint",
+        "deviceIeeeAddress": coordinator, "endpointID": 1}]);
+    let (c, _host) =
+        crate::test_support::test_core("unbind-coordinator", &[record(to_coordinator)]);
+    assert!(
+        c.execute_zcl(IEEE, &unbind, &options).await.is_err(),
+        "sent"
+    );
+}

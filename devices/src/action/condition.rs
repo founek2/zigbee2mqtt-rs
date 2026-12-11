@@ -13,6 +13,11 @@ pub struct DeviceCondition {
     /// `(endpoint, cluster)`: the endpoint has the input cluster
     /// (`device.getEndpoint(id).inputClusters.includes(cluster)`).
     pub input_clusters: Vec<(u8, u16)>,
+    /// `device.powerSource` is one of these (a missing one is `"Unknown"`, which herdsman's
+    /// `powerSource === "Unknown" || powerSource == null` tests together).
+    pub power_sources: Vec<String>,
+    /// `device.type` is one of these.
+    pub device_types: Vec<protocol::types::DeviceType>,
     /// Every listed field must match (herdsman `a && b`), instead of any of them.
     pub all: bool,
     /// Alternatives: the condition also holds when one of them does (herdsman `||`).
@@ -41,6 +46,15 @@ impl DeviceCondition {
             (
                 self.endpoints.is_empty(),
                 self.endpoints.iter().any(|id| d.endpoint(*id).is_some()),
+            ),
+            (
+                self.power_sources.is_empty(),
+                (self.power_sources.iter())
+                    .any(|p| *p == d.power_source.as_deref().unwrap_or("Unknown")),
+            ),
+            (
+                self.device_types.is_empty(),
+                self.device_types.contains(&d.device_type),
             ),
             (
                 self.input_clusters.is_empty(),

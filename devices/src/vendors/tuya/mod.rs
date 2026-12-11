@@ -39,6 +39,7 @@ mod thresholds;
 mod ts110e;
 mod value_converters;
 mod value_lookups;
+mod weather;
 
 pub use cover::{
     cover_cluster, cover_switch_type, fz_backlight_mode_off_on, fz_cover_options,
@@ -74,6 +75,7 @@ pub use ts110e::{
 #[cfg(test)]
 pub use value_converters::DpValue;
 pub use value_converters::{ENUM_KEY, LookupValue, ValueConverter, enum_of};
+pub use weather::{M8PRO_WEATHER_CONDITIONS, WeatherArgs, weather_forecast};
 
 pub const CLUSTER: &str = "manuSpecificTuya";
 

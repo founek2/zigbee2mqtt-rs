@@ -9,11 +9,13 @@ use serde_json::{Value as Json, json};
 
 use crate::converters::{cluster_command, fz, read};
 use crate::exposes::{Expose, access, presets};
-use crate::extends::set_power_source_when_unknown;
+use crate::extends::{AttributeArgs, binary, set_power_source_when_unknown};
 use crate::light::{LightArgs, NoOffTransition, light, on_level, transition, tz_via_color};
 use crate::{Action, EventHook, Extend, Meta, NativeSet, Restore, ToZigbee, ZclAction};
 use crate::{Fields, Payload, PayloadExt, REPORT, number_json, precision_round, semver};
+use model::database::BindTarget;
 use protocol::js;
+use protocol::zcl::dt;
 use protocol::zcl::specific::{WithOptions, gen_level_ctrl};
 
 /// `ikeaLight`'s range for `colorTemp: true`.
@@ -243,6 +245,168 @@ pub fn ikea_configure_gen_poll_ctrl(endpoint: u8) -> Extend {
     }
 }
 
+/// herdsman-converters `constants.defaultBindGroup`
+const DEFAULT_BIND_GROUP: u16 = 901;
+
+/// `ikeaConfigureRemote()`: genOnOff of endpoint 1 bound to the coordinator from firmware
+/// 2.3.075, before to the default bind group (older firmware only binds to a group).
+pub fn ikea_configure_remote() -> Extend {
+    let configure = Action::for_device(|dev, _, _| {
+        let Some(sw) = dev.sw_build_id.as_deref().filter(|sw| !sw.is_empty()) else {
+            tracing::warn!(
+                "Could not correctly configure '{}' since softwareBuildID is missing, try \
+                 re-pairing it",
+                dev.sw_build_id.as_deref().unwrap_or("undefined")
+            );
+            return vec![];
+        };
+        let to = (!binds_to_coordinator(sw)).then_some(BindTarget::Group {
+            id: DEFAULT_BIND_GROUP,
+        });
+        let bind = ZclAction::Bind {
+            endpoint: Some(1),
+            cluster: "genOnOff".into(),
+            to,
+        };
+        vec![Action::Zcl(bind)]
+    });
+    Extend {
+        configure: vec![configure],
+        ..Default::default()
+    }
+}
+
+/// `version[0] > 2 || (version[0] === 2 && version[1] > 3) || (version[0] === 2 && version[1]
+/// === 3 && version[2] >= 75)` of `softwareBuildID.split(".").map(Number)` (a missing or
+/// non-numeric part is NaN or `undefined`: every comparison false).
+fn binds_to_coordinator(sw_build_id: &str) -> bool {
+    let version: Vec<f64> = (sw_build_id.split('.'))
+        .map(|part| js::number(&json!(part)))
+        .collect();
+    let at = |i: usize| version.get(i).copied().unwrap_or(f64::NAN);
+    let (major, minor, patch) = (at(0), at(1), at(2));
+    major > 2.0 || (major == 2.0 && minor > 3.0) || (major == 2.0 && minor == 3.0 && patch >= 75.0)
+}
+
+/// `Zcl.ManufacturerCode.IKEA_OF_SWEDEN`
+const IKEA_OF_SWEDEN: u16 = 0x117c;
+
+/// `ikeaModernExtend.smartPlugLedEnable()`: `m.binary` of `manuSpecificIkeaSmartPlug`'s
+/// attribute 0x0001, its expose labelled "Led disable" unless the firmware is a valid semver of
+/// at least 2.4.25 (also for herdsman's dummy device).
+pub fn smart_plug_led_enable() -> Extend {
+    const NAME: &str = "led_enable";
+    const DESCRIPTION: &str = "Enables/disables the led on the device.";
+    let args = AttributeArgs {
+        data_type: Some(dt::BOOL),
+        entity_category: Some("config".into()),
+        manufacturer_code: Some(IKEA_OF_SWEDEN),
+        ..AttributeArgs::new(
+            NAME,
+            "manuSpecificIkeaSmartPlug",
+            "1",
+            DESCRIPTION,
+            access::ALL,
+        )
+    };
+    let mut ext = binary(args, (json!("TRUE"), json!(1)), (json!("FALSE"), json!(0)));
+    ext.exposes = vec![];
+    ext.dynamic_exposes = vec![Arc::new(|device, _| {
+        let expose = Expose::binary(NAME, access::ALL, json!("TRUE"), json!("FALSE"))
+            .with_description(DESCRIPTION)
+            .with_category("config");
+        let fixed = device
+            .and_then(|d| d.sw_build_id.as_deref())
+            .is_some_and(|sw| {
+                semver::valid(sw, false)
+                    && semver::compare_versions(sw, "2.4.25", false)
+                        .is_some_and(std::cmp::Ordering::is_ge)
+            });
+        vec![if fixed {
+            expose
+        } else {
+            expose.with_label("Led disable")
+        }]
+    })];
+    ext
+}
+
+/// `ikeaDotsClick`'s `actionLookup`: the `tradfriButton` commands.
+const DOTS_ACTIONS: [(&str, &str); 5] = [
+    ("commandAction1", "initial_press"),
+    ("commandAction2", "long_press"),
+    ("commandAction3", "short_release"),
+    ("commandAction4", "long_release"),
+    ("commandAction6", "double_press"),
+];
+
+/// `ikeaDotsClick({endpointNames, dotsPrefix})`: `<button>_<action>` (`dots_..` with
+/// `dots_prefix`) from the raw frames of cluster 64639 (firmware 1.0.012) and the
+/// `tradfriButton` commands (1.0.32, SOMRIG); `tradfriButton` bound on the buttons.
+pub fn dots_click(endpoint_names: &[String], dots_prefix: bool) -> Extend {
+    use crate::ClusterSide;
+    use crate::extends::configure_for_binding;
+    let name = move |button: &str, action: &str| {
+        if dots_prefix {
+            format!("dots_{button}_{action}")
+        } else {
+            format!("{button}_{action}")
+        }
+    };
+    let action = move |button: &str, a: &str| {
+        Some(Payload::from_iter([(
+            "action".to_string(),
+            json!(name(button, a)),
+        )]))
+    };
+    let actions = endpoint_names
+        .iter()
+        .flat_map(|b| DOTS_ACTIONS.map(|(_, a)| json!(name(b, a))))
+        .collect();
+    let raw = fz(
+        "64639",
+        [crate::MessageType::Raw],
+        vec![],
+        Arc::new(move |msg, _| {
+            let frame = msg.frame()?;
+            // `undefined` where the frame is shorter
+            let button = frame.get(5).map_or("undefined".to_string(), u8::to_string);
+            let name = match frame.get(6) {
+                Some(1) => "initial_press",
+                Some(2) => "double_press",
+                Some(3) => "long_press",
+                _ => "undefined",
+            };
+            action(&button, name)
+        }),
+    );
+    let types = DOTS_ACTIONS.map(|(t, _)| t.parse().expect("a command type"));
+    let commands = fz(
+        "tradfriButton",
+        types,
+        vec![],
+        Arc::new(move |msg, meta| {
+            let button = meta
+                .endpoint_name_of(msg)
+                .unwrap_or_else(|| "undefined".into());
+            let (_, name) = DOTS_ACTIONS
+                .iter()
+                .find(|(t, _)| msg.msg_type.to_string() == *t)?;
+            action(&button, name)
+        }),
+    );
+    Extend {
+        exposes: vec![presets::action(actions)],
+        from_zigbee: vec![raw, commands],
+        configure: vec![configure_for_binding(
+            "tradfriButton",
+            ClusterSide::Output,
+            Some(endpoint_names),
+        )],
+        ..Default::default()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -263,6 +427,16 @@ mod tests {
         assert!(!will_unfreeze("color_temp_step"));
         assert!(!will_unfreeze("color_temp_move"));
         assert!(!will_unfreeze("brightness"));
+    }
+
+    #[test]
+    fn remotes_bind_to_the_coordinator_from_firmware_2_3_075() {
+        for sw in ["2.3.075", "2.3.80", "2.4.0", "3.0", "24.4.5"] {
+            assert!(binds_to_coordinator(sw), "{sw}");
+        }
+        for sw in ["2.3.074", "2.3", "2.2.9", "1.9.9", "abc", "2.x.80"] {
+            assert!(!binds_to_coordinator(sw), "{sw}");
+        }
     }
 
     #[test]

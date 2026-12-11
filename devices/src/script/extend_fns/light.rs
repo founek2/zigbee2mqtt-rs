@@ -164,7 +164,8 @@ pub(super) fn register_light(engine: &mut Engine) {
     engine.register_fn("custom_local_temperature_calibration_range", |_: Map| {
         extends::custom_local_temperature_calibration_range()
     });
-    // m.windowCovering({controls, stateSource, configureReporting, coverInverted, coverMode, endpointNames})
+    // m.windowCovering({controls, stateSource, configureReporting, coverInverted, coverMode,
+    // endpointNames}); `disable_report`: the definition's `meta.coverPositionTiltDisableReport`
     engine.register_fn("window_covering", |m: Map| -> RhaiResult<Extend> {
         let state_source = m.get("state_source").map(ToString::to_string);
         Ok(extends::window_covering(&extends::WindowCoveringArgs {
@@ -174,6 +175,7 @@ pub(super) fn register_light(engine: &mut Engine) {
             cover_inverted: flag(&m, "cover_inverted", false),
             cover_mode: flag(&m, "cover_mode", false),
             endpoint_names: m.get("endpoint_names").map(strings),
+            disable_report: flag(&m, "disable_report", false),
         }))
     });
     // m.lock({endpointNames, pinCodeCount, readPinCodeOnProgrammingEvent})

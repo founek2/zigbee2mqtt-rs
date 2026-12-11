@@ -8,7 +8,9 @@ use crate::converters::fz;
 use crate::exposes::{Expose, access};
 use crate::number::number_json;
 use crate::utils::{assert_string, not_a_number};
-use crate::{Action, Extend, NativeSet, Payload, REPORT, SetResult, ToZigbee, ZclAction};
+use crate::{
+    Action, Extend, Fields, NativeSet, Payload, REPORT, ReadThen, SetResult, ToZigbee, ZclAction,
+};
 use protocol::js;
 use protocol::zcl::dt;
 
@@ -133,4 +135,54 @@ pub fn minimum_pwm() -> Extend {
         })
     });
     setting.extend(expose, convert, set)
+}
+
+/// `sunricher.tz.setModel`: writes `genBasic.modelId` (the model the device reports, which
+/// selects its mode) and publishes `model`.
+pub fn tz_set_model() -> ToZigbee {
+    let set: NativeSet = Arc::new(|key, value, _| {
+        let write = ZclAction::write("genBasic", vec![("modelId".into(), None, value.clone())]);
+        Ok(SetResult {
+            actions: vec![Action::Zcl(write)],
+            state: Payload::from_iter([(key.to_string(), value.clone())]),
+        })
+    });
+    ToZigbee::new(["model"]).with_set(set)
+}
+
+/// `sunricher.extend.motorControl()`: `calibrate` sets bit 1 of the window covering's
+/// `windowCoveringMode` (0x0017) after reading it.
+pub fn motor_control() -> Extend {
+    let expose = Expose::enumeration("calibrate", access::SET, vec![json!("calibrate")])
+        .with_description("Calibrate curtain (motor will learn travel limits automatically)")
+        .with_category("config");
+    let set: NativeSet = Arc::new(|_, value, _| {
+        if value != "calibrate" {
+            return Ok(SetResult::default());
+        }
+        let read = ZclAction::read("closuresWindowCovering", ["23".to_string()]);
+        let then = ReadThen::new(read, |values, _| {
+            // herdsman reads `current[0x0017]`, but the values read are keyed by the
+            // attribute's name, so this finds none and writes 0x02 alone
+            let current = values.get_f64("23").unwrap_or(0.0);
+            let value = js::to_int32(current) | 0x02;
+            let write = ZclAction::write(
+                "closuresWindowCovering",
+                vec![("23".into(), Some(dt::BITMAP8), json!(value))],
+            );
+            Ok(SetResult {
+                actions: vec![Action::Zcl(write)],
+                state: Payload::new(),
+            })
+        });
+        Ok(SetResult {
+            actions: vec![then.into()],
+            state: Payload::new(),
+        })
+    });
+    Extend {
+        exposes: vec![expose],
+        to_zigbee: vec![ToZigbee::new(["calibrate"]).with_set(set)],
+        ..Default::default()
+    }
 }

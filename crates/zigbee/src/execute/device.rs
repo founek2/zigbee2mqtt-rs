@@ -38,6 +38,11 @@ impl Zigbee {
                     d.power_source = value.as_str().map(String::from);
                 }
             }
+            DeviceField::ModelId => {
+                if applies(d.model_id.clone().map_or(Json::Null, Json::String)) {
+                    d.model_id = value.as_str().map(String::from);
+                }
+            }
             DeviceField::Meta(key) => {
                 if applies(d.meta.get(key).cloned().unwrap_or(Json::Null)) {
                     d.meta.insert(key.clone(), value.clone());

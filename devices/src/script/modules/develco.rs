@@ -1,6 +1,8 @@
 //! `develco::*`: Develco / frient extends (`develcoModernExtend`).
 
-use rhai::{FuncRegistration, Module};
+use rhai::{FuncRegistration, Map, Module};
+
+use crate::script::convert::strings;
 
 use crate::vendors::develco;
 
@@ -18,5 +20,13 @@ pub(in crate::script) fn develco_module() -> Module {
     FuncRegistration::new("fault_status").set_into_module(&mut m, develco::fault_status);
     FuncRegistration::new("fz_metering").set_into_module(&mut m, develco::metering);
     FuncRegistration::new("battery_low_aa").set_into_module(&mut m, develco::battery_low_aa);
+    FuncRegistration::new("air_quality").set_into_module(&mut m, develco::air_quality);
+    // customPulseTrigger({endpointNames})
+    FuncRegistration::new("custom_pulse_trigger")
+        .set_into_module(&mut m, || develco::custom_pulse_trigger(&[]));
+    FuncRegistration::new("custom_pulse_trigger").set_into_module(&mut m, |args: Map| {
+        let names = args.get("endpoint_names").map(strings).unwrap_or_default();
+        develco::custom_pulse_trigger(&names)
+    });
     m
 }

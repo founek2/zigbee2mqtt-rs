@@ -86,13 +86,13 @@ it agreed before writing them.
 | **C3** | Zosung IR blasters | 4 | M | B8 | todo |
 | **C4** | Tuya, Moes, Hobeian local converters | 23 + 18 | M | A3 | todo |
 | **D1** | Thermostat vendors (Sinope, Slacky, Namron, ...) | 72 | L | A1 | todo |
-| **D2a** | IKEA | 13 | M | B2, B8 | todo |
+| **D2a** | IKEA | 13 | M | B2, B8 | partly: 8 done |
 | **D2b** | Philips | 14 | M | A2 | todo |
 | **D2c** | Lumi / Aqara | 16 | L | | todo |
 | **D2d** | Bosch | 17 | L | B8 | todo |
 | **D2e** | Schneider Electric | 23 | L | B5, B8, B9 | partly: 9 done |
-| **D2f** | Sunricher | 19 | M | D1 (Namron converters) | todo |
-| **D2g** | Legrand, Develco, Ubisys, OSRAM, AduroSmart, eWeLink | 36 | L | B6, B8, B9 | todo |
+| **D2f** | Sunricher | 19 | M | D1 (Namron converters) | partly: 3 done (and smarli. S-ZB-COV1-R251) |
+| **D2g** | Legrand, Develco, Ubisys, OSRAM, AduroSmart, eWeLink | 36 | L | B6, B8, B9 | partly: Develco (2), AduroSmart (2) done |
 | **D3** | Remotes and switches with own protocols (Terncy, Candeo, Heiman, Livolo, ...) | 61 | L | B8 | partly: Terncy (13), Heiman (8) done |
 | **D4** | DIY and small makers | 83 | L | B5, B7 | partly: Bituo Technik, Shinasystem, SmartThings, Niko, Centralite 3156105, ZigUSB_C6 done |
 | **D5** | Long tail: 75 vendor files with 1 to 3 definitions each | 98 | XL | | partly: 26 done |
@@ -408,6 +408,24 @@ handing a changed `meta.message` to a native converter, Write Attributes Structu
 `configure_device_setup`: C4 and the other Ubisys devices), `msg.meta.rawData` / the frame's
 manufacturer code in script converters together with changing `meta.state` in place (OWON
 AC221), and GB2312 text (EasyIoT ZB-TTS01, iconv-lite).
+
+**Small building blocks, 2026-12-11.** Native extends and converters that each unblocked one to
+three definitions, with their emit.py mappings: IKEA `ikeaConfigureRemote`, `smartPlugLedEnable`,
+`ikeaDotsClick` and the base module's `addIkeaGenScenesCluster` / `ikeaBilresaDouble` (E1743,
+E1841, E1766, E2489, E2490, E22x4, E22xx, E2213); `unbind` only of a binding to the coordinator
+(herdsman's `binds.some(..)` check), NO_ENTRY on an unbind counting as done, a bind to a group
+number creating the group; SIMON `remapNeutralNonNeutral` (`zcl::set_model_id`, `if_device` with
+`power_source` / `type`; S2100-1001/1002/1003); Sunricher `motorControl` and `tz.setModel`
+(SR-ZG9081A, SR-ZG9030A-MW, 50208702, smarli. S-ZB-COV1-R251 with `meta.coverPositionTiltDisableReport`);
+Tuya `tuyaWeatherForecast` (M8Pro, F3-Pro), `ZWT198_schedule` (Moes ZHT-S03, ZWT198/ZWT100-BH; its
+`to` always sends datapoint 109), `thermostatScheduleDayMultiDPWithTransitionCount` (Engo
+E25-BATB), `localTemperatureCalibration_256` (Moes ZHT-SR), `waterConsumption` and two inline
+converters (TS0601_heat_meter); AduroSmart `dimmerRemote` / `sceneRemote` (81825, 15090054);
+Develco `airQuality`, `voc`'s scale and `customPulseTrigger` (AQSZB-110, IOMZB-110). Stelpro's
+five remaining thermostats, Profalux MAI-ZTM20C, PushOk POK003 / 009 / 010, ADEO LDSENK07, HOBEIAN
+ZG-102ZA and HomeSeer DS150ZB came from the batch tools as they were. Left over: `tuya.combineActions`
+waits for the `dp*` extends of C1; Sunricher `configureReadModelID` needs a re-interview action
+(a core change); Tuya `TV02FrostProtection` and `GX03ValveState` send datapoints of their own.
 
 **D5. Long tail** (98, XL). 75 vendor files with one to three definitions each, almost all local
 converters (sensors 53, switches 21, thermostats 11). Port in chunks of about 20 (one PR each),

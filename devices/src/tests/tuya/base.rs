@@ -247,3 +247,53 @@ fn fingerbot_alt_status_reports() {
         json!({"reverse": "ON"})
     );
 }
+
+/// `tuya.modernExtend.tuyaWeatherForecast()` (M8Pro: the current weather and 3 days,
+/// temperatures below 1 sent one lower): a set sends the weather from the state with the new
+/// value, and the device's `tuyaWeatherRequest` gets it for the days it asks.
+#[test]
+fn tuya_weather_forecast() {
+    use protocol::zcl::specific::manu_specific_tuya::TuyaWeatherSync;
+    let reg = registry();
+    let def = reg
+        .find(Some("TS0601"), Some("_TZE284_atuj3i0w"))
+        .expect("M8Pro");
+    let dev = tuya_device("TS0601", "_TZE284_atuj3i0w");
+    let sync = |payload: Vec<u8>| {
+        Action::Optional(Box::new(Action::Zcl(ZclAction::cluster_command(
+            &TuyaWeatherSync { payload },
+        ))))
+    };
+    let state = json!({"temperature_0": 0, "humidity_1": 60});
+    let r = set_with(
+        &reg,
+        &def,
+        &dev,
+        state,
+        json!({"condition_1": "rain"}),
+        "condition_1",
+    );
+    let r = r.unwrap();
+    assert_eq!(Json::Object(r.state), json!({"condition_1": "rain"}));
+    #[rustfmt::skip]
+    let payload = vec![0x11, 0, 0x12, 3, 0x13, 1,
+        1, 0xff, 0xff, 0, 0, 0, 0, 0, 0,
+        2, 0, 0, 0, 60, 0, 0, 0, 0,
+        3, 0, 118, 0, 0,
+        0];
+    assert_eq!(r.actions, [sync(payload)]);
+
+    let dev = Arc::new(dev);
+    let state = data(json!({"temperature_1": 5}));
+    let meta = Meta::new(&def, &dev, reg.store(), &EMPTY, &state);
+    // no current weather, 3 days
+    let request = json!({"payload": [9, 0, 1, 0, 1, 2, 3, 0x12, 3, 0x13, 0]});
+    let request = msg("manuSpecificTuya", "commandTuyaWeatherRequest", request);
+    #[rustfmt::skip]
+    let payload = vec![0x11, 0, 0x12, 3, 0x13, 0,
+        1, 0, 5, 0, 0, 0, 0,
+        2, 0, 0, 0, 0, 0, 0,
+        3, 0, 0, 0,
+        0];
+    assert_eq!(reg.respond(&def, &request, &meta), [sync(payload)]);
+}

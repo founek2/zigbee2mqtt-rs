@@ -4,9 +4,9 @@ use anyhow::{Result, anyhow, bail};
 use serde_json::{Map, Value as Json, json};
 
 use super::value_converters::LookupValue;
-use crate::PayloadExt;
 use crate::number::number_json;
 use crate::utils::assert_number;
+use crate::{Payload, PayloadExt};
 use protocol::js;
 
 /// The state of a reported mode (`fromMap[v]`): undefined fields are left out.
@@ -123,4 +123,172 @@ pub(super) fn system_mode_and_preset_from(v: &Json) -> Result<Json> {
         out.set("system_mode", json!(m));
     }
     Ok(Json::Object(out))
+}
+
+/// The datapoint `ZWT198_schedule.to` sends to, whichever its entry has (Moes ZHT-S03 maps it
+/// to 67 and 68).
+pub(super) const ZWT198_SCHEDULE_DP: u8 = 109;
+
+/// `ZWT198_schedule.from`: 8 transitions `[hour, minute, temp * 10 (u16 BE)]`, 6 weekday
+/// and 2 holiday ones, as `hh:mm/t.t°C`.
+pub(super) fn zwt198_schedule_from(v: &[u8]) -> Result<Json> {
+    let transitions = (0..8)
+        .map(|i| {
+            let at = |j: usize| {
+                v.get(i * 4 + j).map(|b| f64::from(*b)).ok_or_else(|| {
+                    anyhow!("Cannot read properties of undefined (reading 'toString')")
+                })
+            };
+            let (hour, minute) = (at(0)?, at(1)?);
+            // `undefined * 256` is NaN
+            let temp = match (at(2), at(3)) {
+                (Ok(h), Ok(l)) => (h * 256.0 + l) / 10.0,
+                _ => f64::NAN,
+            };
+            Ok(format!("{hour:02}:{minute:02}/{}°C", js::to_fixed(temp, 1)))
+        })
+        .collect::<Result<Vec<String>>>()?;
+    Ok(json!({
+        "schedule_weekday": transitions[..6].join(" "),
+        "schedule_holiday": transitions[6..].join(" "),
+    }))
+}
+
+/// `ZWT198_schedule.to`: the value set and the other schedule from the state, as the raw
+/// datapoint [`ZWT198_SCHEDULE_DP`].
+pub(super) fn zwt198_schedule_to(v: &Json, message: &Payload, state: &Payload) -> Result<Vec<u8>> {
+    let (weekday, holiday) = if message
+        .get("schedule_weekday")
+        .is_some_and(|w| !w.is_null())
+    {
+        (Some(v), state.get("schedule_holiday"))
+    } else {
+        (state.get("schedule_weekday"), Some(v))
+    };
+    let mut payload = schedule_to_raw("schedule_weekday", weekday, 6)?;
+    payload.extend(schedule_to_raw("schedule_holiday", holiday, 2)?);
+    Ok(payload)
+}
+
+/// `scheduleToRaw`: `hh:mm/t.t` transitions; herdsman's checks pass NaN (`typeof NaN` is
+/// "number" and NaN compares false), which `Buffer.from` writes as 0.
+fn schedule_to_raw(key: &str, input: Option<&Json>, number: usize) -> Result<Vec<u8>> {
+    let input = match input {
+        Some(Json::String(s)) => s,
+        None => bail!("Cannot read properties of undefined (reading 'trim')"),
+        Some(Json::Null) => bail!("Cannot read properties of null (reading 'trim')"),
+        Some(_) => bail!("input.trim is not a function"),
+    };
+    // `trim().split(/\s+/)`: an empty string is one empty item
+    let items: Vec<&str> = match input.trim() {
+        "" => vec![""],
+        s => s
+            .split(char::is_whitespace)
+            .filter(|s| !s.is_empty())
+            .collect(),
+    };
+    if items.len() != number {
+        bail!("Wrong number of items for {key} :{}", items.len());
+    }
+    let mut payload = vec![];
+    for item in items {
+        let parts: Vec<&str> = item.split('/').collect();
+        let [time, temperature] = parts[..] else {
+            bail!("Invalid schedule: wrong transition format: {item}");
+        };
+        let mut hour_minute = time.split(':');
+        let mut int = || {
+            hour_minute
+                .next()
+                .map_or(f64::NAN, |s| js::parse_int(&json!(s)))
+        };
+        let (hour, minute) = (int(), int());
+        let temperature = js::parse_float(&json!(temperature));
+        #[expect(
+            clippy::manual_range_contains,
+            reason = "NaN passes these comparisons, as in herdsman; `contains` would reject it"
+        )]
+        let invalid = hour < 0.0
+            || hour >= 24.0
+            || minute < 0.0
+            || minute >= 60.0
+            || temperature < 5.0
+            || temperature >= 35.0;
+        if invalid {
+            bail!(
+                "Invalid hour, minute or temperature (5<t<35) in {key} of: `{item}`; Format is `hh:m/cc.c` or `hh:mm/cc.c°C`"
+            );
+        }
+        let temperature10 = js::to_int32(js::math_round(temperature * 10.0));
+        let byte = |n: i32| u8::try_from(n & 0xff).unwrap_or_default();
+        payload.extend([
+            byte(js::to_int32(hour)),
+            byte(js::to_int32(minute)),
+            byte(temperature10 >> 8),
+            byte(temperature10),
+        ]);
+    }
+    Ok(payload)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn payload(j: Json) -> Payload {
+        j.as_object().cloned().unwrap_or_default()
+    }
+
+    #[test]
+    fn zwt198_schedules_are_8_transitions() {
+        let raw: Vec<u8> = (0..8u8).flat_map(|i| [6 + i, i * 5, 0, 200 + i]).collect();
+        assert_eq!(
+            zwt198_schedule_from(&raw).unwrap(),
+            json!({
+                "schedule_weekday": "06:00/20.0°C 07:05/20.1°C 08:10/20.2°C 09:15/20.3°C 10:20/20.4°C 11:25/20.5°C",
+                "schedule_holiday": "12:30/20.6°C 13:35/20.7°C",
+            })
+        );
+        // a missing minute throws, a missing temperature is NaN
+        assert!(zwt198_schedule_from(&raw[..29]).is_err());
+        let short = zwt198_schedule_from(&raw[..30]).unwrap();
+        assert_eq!(short["schedule_holiday"], "12:30/20.6°C 13:35/NaN°C");
+    }
+
+    #[test]
+    fn zwt198_schedule_sets_take_the_other_schedule_from_the_state() {
+        let weekday = "06:00/20 08:00/16.5°C 11:30/16 13:30/16 17:00/21 22:00/16";
+        let state = payload(json!({"schedule_holiday": " 08:00/21.5   23:00/16 "}));
+        let message = payload(json!({"schedule_weekday": weekday}));
+        let raw = zwt198_schedule_to(&json!(weekday), &message, &state).unwrap();
+        #[rustfmt::skip]
+        assert_eq!(raw, [6, 0, 0, 200, 8, 0, 0, 165, 11, 30, 0, 160, 13, 30, 0, 160,
+                         17, 0, 0, 210, 22, 0, 0, 160, 8, 0, 0, 215, 23, 0, 0, 160]);
+        // the holiday set without a weekday schedule in the state
+        let message = payload(json!({"schedule_holiday": "08:00/21 23:00/16"}));
+        let err = zwt198_schedule_to(&json!("08:00/21 23:00/16"), &message, &Payload::new());
+        assert_eq!(
+            err.unwrap_err().to_string(),
+            "Cannot read properties of undefined (reading 'trim')"
+        );
+        let err = |v: &str| {
+            let message = payload(json!({"schedule_holiday": v}));
+            let state = payload(json!({"schedule_weekday": weekday}));
+            zwt198_schedule_to(&json!(v), &message, &state).map_err(|e| e.to_string())
+        };
+        assert_eq!(
+            err("08:00/21").unwrap_err(),
+            "Wrong number of items for schedule_holiday :1"
+        );
+        assert_eq!(
+            err("08:00/21 23:00").unwrap_err(),
+            "Invalid schedule: wrong transition format: 23:00"
+        );
+        assert_eq!(
+            err("08:00/21 23:00/40").unwrap_err(),
+            "Invalid hour, minute or temperature (5<t<35) in schedule_holiday of: `23:00/40`; Format is `hh:m/cc.c` or `hh:mm/cc.c°C`"
+        );
+        // NaN passes and is written as 0
+        assert_eq!(&err("08:00/21 aa/16").unwrap()[28..], [0, 0, 0, 160]);
+    }
 }

@@ -199,3 +199,105 @@ fn tuya_enum_marker() {
     assert!(enum_of(&json!({"tuya_enum": 1, "x": 2})).is_none());
     assert!(enum_of(&json!(3)).is_none());
 }
+
+/// `tuya.valueConverter.ZWT198_schedule` on Moes ZHT-S03 (datapoints 67 and 68): a report of
+/// datapoint 67 publishes both schedules; a set sends both, the other from the state, always
+/// to datapoint 109, as herdsman's `to` hard-codes it.
+#[test]
+fn zwt198_schedule_goes_to_datapoint_109() {
+    let reg = registry();
+    let dev = tuya_device("TS0601", "_TZE204_zxkwaztm");
+    let def = reg.find_device(&dev).expect("ZHT-S03");
+    let raw: Vec<u8> = (0..8u8).flat_map(|i| [6 + i, 0, 0, 200]).collect();
+    let report = json!({"dpValues": [{"dp": 67, "datatype": 0, "data": raw}], "seq": 1});
+    let state = convert(
+        &reg,
+        &def,
+        &dev,
+        msg("manuSpecificTuya", "commandDataReport", report),
+    );
+    assert_eq!(state["schedule_holiday"], "12:00/20.0°C 13:00/20.0°C");
+    let weekday = "06:00/20 08:00/16 11:30/16 13:30/16 17:00/21 22:00/16";
+    let state = json!({"schedule_holiday": "08:00/21 23:00/16"});
+    let message = json!({"schedule_weekday": weekday});
+    let r = set_with(&reg, &def, &dev, state, message, "schedule_weekday").unwrap();
+    let [action] = r.actions.as_slice() else {
+        panic!("{:?}", r.actions);
+    };
+    let (_, _, payload) = command_of(action);
+    // [seq (2), dp, type raw, length (2)]
+    assert_eq!(payload[2..6], [109, 0, 0, 32]);
+    assert_eq!(payload[6..10], [6, 0, 0, 200]);
+}
+
+/// A `dataReport` of one datapoint.
+fn dp_report(dp: u8, datatype: u8, data: Json) -> ZclMessage {
+    let report = json!({"dpValues": [{"dp": dp, "datatype": datatype, "data": data}], "seq": 1});
+    msg("manuSpecificTuya", "commandDataReport", report)
+}
+
+/// `waterConsumption`, the inline fault and flow rate converters of TS0601_heat_meter.
+#[test]
+fn tuya_heat_meter_values() {
+    let reg = registry();
+    let dev = tuya_device("TS0601", "_TZE200_jt50ea5d");
+    let def = reg.find_device(&dev).expect("TS0601_heat_meter");
+    let state = |msg| convert(&reg, &def, &dev, msg);
+    // raw: bytes 4..8 / 1000, 0 when shorter; the first byte is an int32's high byte
+    let consumption = dp_report(2, 0, json!([0, 0, 0, 0, 0, 0, 0x30, 0x39]));
+    assert_eq!(
+        state(consumption),
+        json!({"monthly_water_consumption": 12.345})
+    );
+    let negative = dp_report(3, 0, json!([0, 0, 0, 0, 0xff, 0xff, 0xff, 0xff]));
+    assert_eq!(state(negative), json!({"daily_water_consumption": -0.001}));
+    assert_eq!(
+        state(dp_report(3, 0, json!([1, 2]))),
+        json!({"daily_water_consumption": 0})
+    );
+    // bitmap: names in bit order
+    let fault = |v: u32| state(dp_report(5, 5, json!(v.to_be_bytes())))["fault"].clone();
+    assert_eq!(fault(0), "OK");
+    assert_eq!(
+        fault(1 | 4 | 4096),
+        "battery_alarm, cover_alarm, transduce_alarm"
+    );
+    assert_eq!(fault(8192), "");
+    let flow = dp_report(19, 0, json!([0, 0, 0x13, 0x88]));
+    assert_eq!(state(flow), json!({"instantaneous_flow_rate": 5}));
+}
+
+/// `localTemperatureCalibration_256` (Moes ZHT-SR): above 200 is negative, written as 256 + v.
+#[test]
+fn tuya_local_temperature_calibration_256() {
+    let reg = registry();
+    let dev = tuya_device("TS0601", "_TZE204_lpedvtvr");
+    let def = reg.find_device(&dev).expect("ZHT-SR");
+    let report = |v: u32| {
+        let msg = dp_report(101, 2, json!(v.to_be_bytes()));
+        convert(&reg, &def, &dev, msg)["local_temperature_calibration"].clone()
+    };
+    assert_eq!(report(253), json!(-3));
+    assert_eq!(report(200), json!(200));
+    let message = json!({"local_temperature_calibration": -2});
+    let key = "local_temperature_calibration";
+    let r = set_with(&reg, &def, &dev, json!({}), message, key).unwrap();
+    let (_, _, payload) = command_of(&r.actions[0]);
+    // [seq (2), dp, type value, length (2), u32 BE]
+    assert_eq!(payload[2..], [101, 2, 0, 4, 0, 0, 0, 254]);
+}
+
+/// `thermostatScheduleDayMultiDPWithTransitionCount(6)` (Engo E25-BATB): day byte 0.
+#[test]
+fn tuya_schedule_with_transition_count() {
+    let reg = registry();
+    let dev = tuya_device("TS0601", "_TZE204_cg8hdnjv");
+    let def = reg.find_device(&dev).expect("E25-BATB");
+    let schedule = "06:00/21 08:00/16 12:00/21 13:30/16 17:00/22 22:00/16.5";
+    let message = json!({"schedule_monday": schedule});
+    let r = set_with(&reg, &def, &dev, json!({}), message, "schedule_monday").unwrap();
+    let (_, _, payload) = command_of(&r.actions[0]);
+    assert_eq!(payload[2..6], [109, 0, 0, 25]);
+    assert_eq!(payload[6..11], [0, 6, 0, 0, 210]);
+    assert_eq!(payload[27..], [22, 0, 0, 165]);
+}
