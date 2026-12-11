@@ -201,6 +201,9 @@ pub(in crate::script) fn tuya_module() -> Module {
     FuncRegistration::new("dp_value").set_into_module(&mut m, |dp: Dynamic| {
         to_dyn(&vendors::tuya::data_value(&to_json(&dp)))
     });
+    // `ep.command("manuSpecificTuya", "mcuSyncTime", {UTC, local time}, {disableDefaultResponse: true})`
+    FuncRegistration::new("sync_time")
+        .set_into_module(&mut m, vendors::tuya::sync_time_without_default_response);
     FuncRegistration::new("send_dp")
         .set_into_module(&mut m, |dp: i64, datatype: i64, value: Dynamic| {
             send_dp(dp, datatype, &value, &Map::new())
@@ -215,8 +218,9 @@ pub(in crate::script) fn tuya_module() -> Module {
     m
 }
 
-/// `tuya::send_dp(dp, datatype, value, #{ send_command })`: herdsman `sendDataPoint*`, sent with
-/// `dataRequest` unless `send_command` names another command.
+/// `tuya::send_dp(dp, datatype, value, #{ send_command, seq })`: herdsman `sendDataPoint*`, sent
+/// with `dataRequest` unless `send_command` names another command, with transaction number `seq`
+/// when given.
 fn send_dp(dp: i64, datatype: i64, value: &Dynamic, options: &Map) -> RhaiResult<Action> {
     let (dp, datatype) = (
         u8::try_from(dp).map_err(|_| "dp out of range")?,
@@ -226,7 +230,16 @@ fn send_dp(dp: i64, datatype: i64, value: &Dynamic, options: &Map) -> RhaiResult
         None => vendors::tuya::SendCommand::DataRequest,
         Some(c) => c.to_string().parse().map_err(|e| format!("{e}"))?,
     };
-    vendors::tuya::send_datapoint_with(dp, datatype, &to_json(value), cmd)
+    let seq = match options.get("seq") {
+        None => None,
+        Some(s) => Some(
+            s.as_int()
+                .ok()
+                .and_then(|s| u16::try_from(s).ok())
+                .ok_or("send_dp: seq must be 0..65535")?,
+        ),
+    };
+    vendors::tuya::send_datapoint_with(dp, datatype, &to_json(value), cmd, seq)
         .map_err(|e| e.to_string().into())
 }
 

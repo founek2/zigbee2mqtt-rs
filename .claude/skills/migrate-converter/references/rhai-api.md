@@ -360,7 +360,8 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
   Datapoints: `msg.data.dpValues` (array of `#{ dp, datatype, data }`), `tuya::dp_value(dp_value)`
   (= `tuya.getDataValue`), `tuya::send_dp(dp, tuya::DP_BOOL | DP_VALUE | DP_ENUM | DP_STRING | DP_RAW | DP_BITMAP, value)`
   (= `tuya.sendDataPoint*`), with a fourth argument `#{ send_command: "sendData" }` for herdsman's
-  `cmd` argument (`"dataRequest"` is the default). A local converter repacking several settings into
+  `cmd` argument (`"dataRequest"` is the default) and `seq: n` for its `seq`. `tuya::sync_time()`: a device's own `mcuSyncTime` answer (UTC and
+  local time since 1970, `disableDefaultResponse`). A local converter repacking several settings into
   one raw datapoint reads the others from `meta.state`, like `devices/tuya/ts0601_rcbo.rhai`.
   `tuya.modernExtend.dpBinary/dpNumeric/dpEnumLookup` have no native
   extend: write `exposes` + a `from_zigbee` on `manuSpecificTuya` (`types: ["commandDataResponse", "commandDataReport"]`)

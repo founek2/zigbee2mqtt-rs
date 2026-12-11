@@ -113,12 +113,23 @@ pub fn sync_time_command(time_start: &str, utc_now: i64, local_offset_secs: i64)
 }
 
 fn sync_time(time_start: &str) -> Action {
-    let command = sync_time_command(
+    tuya_command(sync_time_now(time_start), false)
+}
+
+/// [`sync_time_command`] with the time now.
+fn sync_time_now(time_start: &str) -> McuSyncTime {
+    sync_time_command(
         time_start,
         model::util::now_ms() / 1000,
         model::util::local_utc_offset_secs(),
-    );
-    tuya_command(command, false)
+    )
+}
+
+/// A device's own `mcuSyncTime` answer (counted from 1970) with `disableDefaultResponse`: Rhai
+/// `tuya::sync_time()` (tuya.ts ZT08).
+#[must_use]
+pub fn sync_time_without_default_response() -> Action {
+    Action::Zcl(ZclAction::cluster_command(&sync_time_now("1970")).disable_default_response(true))
 }
 
 /// `tuyaBase`'s converter: answers `mcuSyncTime` (unless `time_start` is `off`), with
@@ -182,6 +193,12 @@ fn manu_specific_tuya_2() -> CustomCluster {
         ],
         None,
     )
+}
+
+/// `addTuyaGenBasicCluster`, `addTuyaGenGroupsCluster`, `addTuyaGenLevelCtrlCluster`: commands
+/// added to a standard cluster.
+fn commands_cluster(id: u16, name: &str, commands: serde_json::Value) -> CustomCluster {
+    CustomCluster::new(id, name, &[], None).with_commands(commands, json!({}))
 }
 
 /// `addManuSpecificTuya3Cluster`
@@ -323,7 +340,32 @@ pub fn base(o: &BaseOptions) -> Extend {
             .into_iter()
             .collect(),
         custom_clusters: vec![
+            commands_cluster(
+                0x0000,
+                "genBasic",
+                json!({
+                    "tuyaSetup": {"name": "tuyaSetup", "ID": 0xf0, "parameters": []},
+                }),
+            ),
+            commands_cluster(
+                0x0004,
+                "genGroups",
+                json!({
+                    "miboxerSetZones": {"name": "miboxerSetZones", "ID": 0xf0,
+                                        "parameters": [{"name": "zones", "type": buffalo::LIST_MIBOXER_ZONES}]},
+                }),
+            ),
             gen_on_off_cluster(),
+            commands_cluster(
+                0x0008,
+                "genLevelCtrl",
+                json!({
+                    "moveToLevelTuya": {"name": "moveToLevelTuya", "ID": 0xf0, "parameters": [
+                        {"name": "level", "type": dt::UINT16, "max": 0xffff},
+                        {"name": "transtime", "type": dt::UINT16, "max": 0xffff},
+                    ]},
+                }),
+            ),
             manu_specific_tuya_2(),
             manu_specific_tuya_3(),
         ],

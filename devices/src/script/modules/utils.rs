@@ -13,6 +13,21 @@ use crate::utils;
 use protocol::js;
 use protocol::types::OnOff;
 
+/// `utils.toNumber` / `utils.assertNumber` on a script value: `()` is a missing value, which
+/// herdsman reports as `got undefined (undefined)` (JSON null would be `object`).
+fn number(
+    value: &Dynamic,
+    property: Option<&str>,
+    check: fn(&serde_json::Value, Option<&str>) -> anyhow::Result<f64>,
+) -> RhaiResult<f64> {
+    let result = if value.is_unit() {
+        Err(utils::not_a_number("undefined", "undefined", property))
+    } else {
+        check(&to_json(value), property)
+    };
+    result.map_err(|e| e.to_string().into())
+}
+
 /// A lookup of a script: `#{ off: 0, on: 1 }` (keys sorted) or `[["on", 1], ["off", 0]]`
 /// (herdsman's order, for the keys listed in the error).
 fn lookup_pairs(lookup: &Dynamic) -> RhaiResult<Vec<(String, Dynamic)>> {
@@ -91,12 +106,12 @@ pub(in crate::script) fn register_utils(engine: &mut Engine) {
     engine.register_fn(
         "to_number",
         |value: Dynamic, property: &str| -> RhaiResult<f64> {
-            utils::to_number(&to_json(&value), Some(property)).map_err(|e| e.to_string().into())
+            number(&value, Some(property), utils::to_number)
         },
     );
     // utils.toNumber(value): the error says "Value is not a number"
     engine.register_fn("to_number", |value: Dynamic| -> RhaiResult<f64> {
-        utils::to_number(&to_json(&value), None).map_err(|e| e.to_string().into())
+        number(&value, None, utils::to_number)
     });
     // utils.isDummyDevice(device): the device of an exposes function is herdsman's dummy device
     engine.register_fn("is_dummy_device", |device: Map| {
@@ -136,11 +151,13 @@ pub(in crate::script) fn register_utils(engine: &mut Engine) {
     engine.register_fn(
         "assert_number",
         |value: Dynamic, property: &str| -> RhaiResult<()> {
-            utils::assert_number(&to_json(&value), Some(property))
-                .map(|_| ())
-                .map_err(|e| e.to_string().into())
+            number(&value, Some(property), utils::assert_number).map(|_| ())
         },
     );
+    // utils.assertNumber(value): the error says "Value"
+    engine.register_fn("assert_number", |value: Dynamic| -> RhaiResult<()> {
+        number(&value, None, utils::assert_number).map(|_| ())
+    });
     // utils.addActionGroup(payload, msg, model)
     engine.register_fn("add_action_group", |payload: &mut Map, msg: Map| {
         if let Some(g) = msg
@@ -276,5 +293,16 @@ mod tests {
         );
         let err = eval(r#"assert_number("1", "x")"#).unwrap_err();
         assert!(err.contains("'x' is not a number, got string (1)"), "{err}");
+        // a missing value (herdsman's undefined), with and without the property
+        let err = eval(r#"assert_number(#{}.missing)"#).unwrap_err();
+        assert!(
+            err.contains("Value is not a number, got undefined (undefined)"),
+            "{err}"
+        );
+        let err = eval(r#"to_number((), "power_breaker")"#).unwrap_err();
+        assert!(
+            err.contains("'power_breaker' is not a number, got undefined (undefined)"),
+            "{err}"
+        );
     }
 }

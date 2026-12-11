@@ -197,3 +197,131 @@ fn ptvo_uart_and_senseair_calibration() {
         ("genAnalogInput", &("85".into(), Some(0x39), json!(0)), None)
     );
 }
+
+#[test]
+fn xyzroe_zigusb() {
+    let reg = registry();
+    let eps: Vec<(u8, &[u16])> = [1, 2, 4, 5].map(|i| (i, &[0u16, 6, 7, 12][..])).to_vec();
+    let dev = with_endpoints("ZigUSB", &eps);
+    let def = def_of(&reg, &dev, "ZigUSB");
+    let config = json!({"switchType": 2, "16385": 1, "16386": 6});
+    assert_eq!(
+        convert(&reg, &def, &dev, report("genOnOffSwitchCfg", 1, config)),
+        json!({"button_mode_l1": "multi_click", "link_to_output_l1": "yes", "bind_command_l1": "recall_scene_0"})
+    );
+    // the output's state is the inverse of onOff
+    assert_eq!(
+        convert(&reg, &def, &dev, report("genOnOff", 1, json!({"onOff": 1}))),
+        json!({"state_l1": "OFF"})
+    );
+    let current = json!({"presentValue": 1.2345, "description": "A,x1"});
+    assert_eq!(
+        convert(&reg, &def, &dev, report("genAnalogInput", 2, current)),
+        json!({"l2": 1.235, "device_l2": "x1", "current_l2": 1.23})
+    );
+    assert_eq!(
+        convert(
+            &reg,
+            &def,
+            &dev,
+            report("genAnalogInput", 5, json!({"presentValue": 100}))
+        ),
+        json!({"l5": 100, "uptime_l5": 100})
+    );
+    let press = report("genMultistateInput", 1, json!({"presentValue": 3}));
+    assert_eq!(
+        convert(&reg, &def, &dev, press),
+        json!({"action": "tripple_l1"})
+    );
+
+    let state = |message: Json, cached: Json| {
+        let (r, _) = set_routed_with(
+            &reg,
+            &def,
+            &dev,
+            Some("l1"),
+            &data(cached),
+            &data(message),
+            "state",
+        )?;
+        anyhow::Ok(r)
+    };
+    // "OFF" sends on
+    let r = state(json!({"state": "OFF"}), json!({})).unwrap();
+    assert_eq!(command_of(&r.actions[0]), ("genOnOff", 1, &[][..]));
+    assert_eq!(Json::Object(r.state), json!({"state": "OFF"}));
+    let r = state(json!({"state": "ON", "on_time": 2.5}), json!({})).unwrap();
+    assert_eq!(
+        command_of(&r.actions[0]),
+        ("genOnOff", 0x42, &[0, 25, 0, 0, 0][..])
+    );
+    let r = state(json!({"state": "toggle"}), json!({"state_l1": "OFF"})).unwrap();
+    assert_eq!(command_of(&r.actions[0]), ("genOnOff", 2, &[][..]));
+    assert_eq!(Json::Object(r.state), json!({"state": "OFF"}));
+    let err = state(json!({"state": "bogus"}), json!({})).unwrap_err();
+    assert!(
+        err.to_string()
+            .contains("'bogus' not allowed, choose between: toggle,off,on"),
+        "{err}"
+    );
+    let r = set_on(&reg, &def, &dev, "link_to_output", json!("yes"));
+    assert_eq!(
+        write_of(&r.actions[0]),
+        (
+            "genOnOffSwitchCfg",
+            &("16385".into(), Some(0x20), json!(1)),
+            None
+        )
+    );
+}
+
+#[test]
+fn xyzroe_zigdc() {
+    let reg = registry();
+    let eps: Vec<(u8, &[u16])> = [1, 2, 3, 5, 6, 7, 8]
+        .map(|i| (i, &[0u16, 6, 7, 12, 18][..]))
+        .to_vec();
+    let dev = with_endpoints("ZigDC", &eps);
+    let def = def_of(&reg, &dev, "ZigDC");
+    let config = json!({"switchType": 255, "switchActions": 2, "16386": 1});
+    assert_eq!(
+        convert(&reg, &def, &dev, report("genOnOffSwitchCfg", 7, config)),
+        json!({"switch_type_l7": "reset_to_defaults", "switch_actions_l7": "toggle", "bind_command_l7": "toggle"})
+    );
+    // current ×30, its power from the channel's voltage in the state
+    let current = report(
+        "genAnalogInput",
+        3,
+        json!({"presentValue": 0.5, "description": "A,41-2"}),
+    );
+    assert_eq!(
+        convert_in(&reg, &def, &dev, json!({"voltage_ch2": 12}), current),
+        json!({"power_ch2": 180, "current_ch2": 15})
+    );
+    let voltage = report(
+        "genAnalogInput",
+        3,
+        json!({"presentValue": 12.2, "description": "V,40-1"}),
+    );
+    assert_eq!(
+        convert(&reg, &def, &dev, voltage),
+        json!({"power_ch4": null, "voltage_ch4": 12.2})
+    );
+    assert_eq!(
+        convert(
+            &reg,
+            &def,
+            &dev,
+            report("genAnalogInput", 1, json!({"presentValue": 77}))
+        ),
+        json!({"uptime": 77})
+    );
+    let r = set_on(&reg, &def, &dev, "interval", json!("30"));
+    let Action::Zcl(ZclAction::ConfigureReporting {
+        endpoint, min, max, ..
+    }) = &r.actions[0]
+    else {
+        panic!("not a report: {:?}", r.actions);
+    };
+    assert_eq!((*endpoint, *min, *max), (Some(2), 30, 30));
+}

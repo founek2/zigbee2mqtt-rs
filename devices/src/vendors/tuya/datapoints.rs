@@ -123,11 +123,18 @@ fn value_bytes(v: f64) -> [u8; 4] {
 
 /// `sendDataPointBool` / `sendDataPointValue` / `sendDataPointEnum` / string, as `dataRequest`
 pub fn send_datapoint(dp: u8, datatype: u8, value: &Json) -> Result<Action> {
-    send_datapoint_with(dp, datatype, value, SendCommand::DataRequest)
+    send_datapoint_with(dp, datatype, value, SendCommand::DataRequest, None)
 }
 
 /// `sendDataPoint*(entity, dp, value, cmd)`: a datapoint sent with `cmd`.
-pub fn send_datapoint_with(dp: u8, datatype: u8, value: &Json, cmd: SendCommand) -> Result<Action> {
+/// `seq`: herdsman's `seq` argument, else the next transaction number.
+pub fn send_datapoint_with(
+    dp: u8,
+    datatype: u8,
+    value: &Json,
+    cmd: SendCommand,
+    seq: Option<u16>,
+) -> Result<Action> {
     let data = match datatype {
         dp_type::BOOL => vec![u8::from(
             value
@@ -157,7 +164,7 @@ pub fn send_datapoint_with(dp: u8, datatype: u8, value: &Json, cmd: SendCommand)
             .ok_or_else(|| anyhow::anyhow!("datapoint {dp}: raw data must be an array of bytes"))?,
         other => bail!("datapoint {dp}: unknown datatype {other}"),
     };
-    Ok(cmd.send(dp, datatype, &data, next_seq()))
+    Ok(cmd.send(dp, datatype, &data, seq.unwrap_or_else(next_seq)))
 }
 
 // --- the datapoint table (tuya.fz.datapoints / tuya.tz.datapoints) -----------------------

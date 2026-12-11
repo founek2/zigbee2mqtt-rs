@@ -7,6 +7,7 @@ mod covers;
 mod legacy;
 mod lights;
 mod local;
+mod local_batch;
 mod matching;
 mod ported_functions;
 mod rcbo;

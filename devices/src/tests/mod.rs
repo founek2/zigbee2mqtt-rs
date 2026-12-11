@@ -322,10 +322,24 @@ pub(super) fn command_of(a: &Action) -> (&str, u8, &'static [u8]) {
     }
 }
 
+/// [`command_of`] with the definition's custom clusters (commands that `tuya::base()` adds).
+pub(super) fn command_in<'a>(def: &Definition, a: &'a Action) -> (&'a str, u8, &'static [u8]) {
+    match a {
+        Action::Zcl(ZclAction::Command(c)) => {
+            let (id, payload) = wire_in(def.clusters(), c);
+            (c.cluster.as_str(), id, payload.leak())
+        }
+        other => panic!("not a command: {other:?}"),
+    }
+}
+
 /// The command's ID and payload as they are sent ([`ZclCommand::encode`] with herdsman's
 /// table: a command by name is encoded).
 pub(super) fn wire(c: &ZclCommand) -> (u8, Vec<u8>) {
-    let clusters = protocol::zcl::Clusters::default();
+    wire_in(protocol::zcl::Clusters::default(), c)
+}
+
+fn wire_in(clusters: protocol::zcl::Clusters<'_>, c: &ZclCommand) -> (u8, Vec<u8>) {
     let cluster = clusters.resolve_cluster(&c.cluster).unwrap_or_default();
     let (id, payload, _) = c.encode(&clusters, cluster).expect("encodes");
     (id, payload)
@@ -418,7 +432,7 @@ fn set_routed(
 
 /// [`set_routed`] with the cached `state` and the whole `message`: the converter's own result
 /// (actions without the endpoint, state without the endpoint suffix) and the route.
-fn set_routed_with(
+pub(super) fn set_routed_with(
     reg: &Registry,
     def: &Definition,
     dev: &DeviceRecord,
