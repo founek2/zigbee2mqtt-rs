@@ -1,5 +1,9 @@
 # syntax=docker/dockerfile:1
 ARG RUST_VERSION=1.96
+# where the binary comes from: `build` compiles it here (for the platform being built),
+# `prebuilt` takes the static binaries ci/build_all.sh cross-compiled, from the build context
+# `bin` (`bin/<arch>/zigbee2mqtt-rs`, e.g. `bin/arm64/zigbee2mqtt-rs`)
+ARG BINARY=build
 
 # --- build: static binary --------------------------------------------------------------------
 FROM rust:${RUST_VERSION}-alpine AS build
@@ -30,8 +34,16 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     && ! readelf -d target/release/zigbee2mqtt-rs | grep -q '(NEEDED)' \
     && cp target/release/zigbee2mqtt-rs /zigbee2mqtt-rs
 
+# --- prebuilt: a binary compiled outside (only built with BINARY=prebuilt) ------------------
+FROM scratch AS prebuilt
+ARG TARGETARCH
+COPY --from=bin ${TARGETARCH}/zigbee2mqtt-rs /zigbee2mqtt-rs
+
+FROM ${BINARY} AS binary
+
 # --- web UI + settings schema (GPL-3.0 zigbee2mqtt artifacts, fetched at build time) ---------
-FROM alpine:3 AS assets
+# the same for every architecture: runs on the build platform (no emulation)
+FROM --platform=$BUILDPLATFORM alpine:3 AS assets
 RUN apk add --no-cache bash curl tar tzdata
 WORKDIR /src
 COPY scripts scripts
@@ -44,7 +56,7 @@ FROM scratch
 # time zones for TZ=... (Tuya time sync, last_seen: ISO_8601_local)
 COPY --from=assets /usr/share/zoneinfo /usr/share/zoneinfo
 WORKDIR /app
-COPY --from=build /zigbee2mqtt-rs /app/zigbee2mqtt-rs
+COPY --from=binary /zigbee2mqtt-rs /app/zigbee2mqtt-rs
 COPY --from=assets /src/assets /app/assets
 
 # configuration.yaml, database.db, state.json, coordinator_backup.json; own definitions in

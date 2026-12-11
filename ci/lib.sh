@@ -1,0 +1,67 @@
+# Shared by ci/build.sh and ci/build_all.sh: publishing per-architecture images and the
+# multi-arch `<hash>` / `latest` manifests. Source it after `set -euo pipefail` and `cd` to the
+# repository root.
+#
+# Settings (environment):
+#   IMAGES  the images to publish to, space separated (IMAGE=... for a single one)
+#   ARCHES  the architectures a complete image has (docker naming: amd64, arm64)
+
+IMAGES="${IMAGES:-${IMAGE:-docker-registry-write.iotdomu.cz/founek2/zigbee2mqtt-rs docker.io/founek2/zigbee2mqtt-rs}}"
+ARCHES="${ARCHES:-amd64 arm64}"
+read -ra images <<<"${IMAGES}"
+
+GIT_HASH="$(git rev-parse --short HEAD)"
+if [[ -n "$(git status --porcelain)" ]]; then
+    echo "warning: working tree is dirty, image ${GIT_HASH} will not match the commit" >&2
+fi
+
+# The local tag a build of ARCH gets before it is published.
+local_tag() {
+    echo "${images[0]}:${GIT_HASH}-$1"
+}
+
+# Pushes the local build of ARCH ($2) to IMAGE ($1) as `<hash>-<arch>`.
+push_arch() {
+    local image="$1" arch="$2"
+    local built tag
+    built="$(local_tag "${arch}")"
+    tag="${image}:${GIT_HASH}-${arch}"
+    if [[ "${tag}" != "${built}" ]]; then
+        docker tag "${built}" "${tag}"
+    fi
+    echo "Pushing ${tag}"
+    docker push "${tag}"
+}
+
+# (Re)creates IMAGE's ($1) `<hash>` manifest from every `<hash>-<arch>` of ARCHES in the
+# registry, and `latest` once all of them are there (so `latest` is always multi-arch).
+publish_manifest() {
+    local image="$1"
+    local sources=() arch tag
+    for arch in ${ARCHES}; do
+        tag="${image}:${GIT_HASH}-${arch}"
+        if docker buildx imagetools inspect "${tag}" >/dev/null 2>&1; then
+            echo "Found ${tag}"
+            sources+=("${tag}")
+        else
+            echo "Missing ${tag}, skipping"
+        fi
+    done
+
+    if [[ ${#sources[@]} -eq 0 ]]; then
+        echo "error: no ${image}:${GIT_HASH}-<arch> in the registry" >&2
+        exit 1
+    fi
+
+    local tags=(-t "${image}:${GIT_HASH}") all_arches
+    read -ra all_arches <<<"${ARCHES}"
+    if [[ ${#sources[@]} -eq ${#all_arches[@]} ]]; then
+        tags+=(-t "${image}:latest")
+        echo "All architectures present, publishing ${image}:${GIT_HASH} and ${image}:latest"
+    else
+        echo "Not all architectures present (${ARCHES}), publishing ${image}:${GIT_HASH} only, latest unchanged"
+    fi
+
+    # assembled in the registry from the per-arch manifests, nothing is pulled
+    docker buildx imagetools create "${tags[@]}" "${sources[@]}"
+}
