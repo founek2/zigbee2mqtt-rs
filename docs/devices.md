@@ -13,8 +13,10 @@ hardware verification per model): edit that file and run
 | --- | :---: | --- | --- |
 | ACMELEC [AE-669K](https://www.zigbee2mqtt.io/devices/AE-669K.html) — Compatible with Mitsubishi Electric vrf system | ✅ | no | 2026-11-30 |
 | ACMELEC [AE-940K](https://www.zigbee2mqtt.io/devices/AE-940K.html) — Compatible with Daikin vrv system | ✅ | no | 2026-11-30 |
+| Acova [ALCANTARA2](https://www.zigbee2mqtt.io/devices/ALCANTARA2.html) — Alcantara 2 heater | ✅ | no | 2026-12-11 |
 | Acova [ALCANTARA3](https://www.zigbee2mqtt.io/devices/ALCANTARA3.html) — Alcantara 3 heater | ✅ | no | 2026-12-10 |
 | Acova [IHC-Enki](https://www.zigbee2mqtt.io/devices/IHC-Enki.html) — Acova Madras IHC towel radiator (Zigbee thermostat) | ✅ | no | 2026-12-04 |
+| Acova [TAFFETAS2/PERCALE2](https://www.zigbee2mqtt.io/devices/TAFFETAS2_PERCALE2.html) — Taffetas 2 / Percale 2 heater | ✅ | no | 2026-12-11 |
 | Acuity Brands Lighting (ABL) [RB56AC](https://www.zigbee2mqtt.io/devices/RB56AC.html) — Juno Retrobasics 4" and 6" LED smart adjustable downlight | ✅ | no | 2026-11-30 |
 | Acuity Brands Lighting (ABL) [RB56SC](https://www.zigbee2mqtt.io/devices/RB56SC.html) — Juno Retrobasics 4" and 6" LED smart downlight | ✅ | no | 2026-11-30 |
 | Acuity Brands Lighting (ABL) [WF4C_WF6C](https://www.zigbee2mqtt.io/devices/WF4C_WF6C.html) — Juno 4" and 6" LED smart wafer downlight | ✅ | no | 2026-11-30 |
@@ -356,9 +358,16 @@ hardware verification per model): edit that file and run
 | Besisglas [MS01](https://www.zigbee2mqtt.io/devices/MS01.html) — Battery-powered 24GHz radar presence sensor | ✅ | no | 2026-11-30 |
 | Besisglas [WL01](https://www.zigbee2mqtt.io/devices/WL01.html) — Zigbee water leak sensor with wired probe | ✅ | no | 2026-11-30 |
 | BITUO TECHNIK [SDM01B-U01](https://www.zigbee2mqtt.io/devices/SDM01B-U01.html) — Smart energy monitor for 1P+N system | ✅ | no | 2026-12-10 |
+| BITUO TECHNIK [SDM01W-U01](https://www.zigbee2mqtt.io/devices/SDM01W-U01.html) — Smart energy monitor for 3P+N system | ✅ | no | 2026-12-11 |
+| BITUO TECHNIK [SDM02-U00](https://www.zigbee2mqtt.io/devices/SDM02-U00.html) — Smart energy monitor for 2P+N system | ✅ | no | 2026-12-11 |
+| BITUO TECHNIK [SDM02-U01](https://www.zigbee2mqtt.io/devices/SDM02-U01.html) — Smart energy monitor for 2P+N system | ✅ | no | 2026-12-11 |
+| BITUO TECHNIK [SDM02-U02](https://www.zigbee2mqtt.io/devices/SDM02-U02.html) — Smart energy monitor for 2P+N system | ✅ | no | 2026-12-11 |
 | BITUO TECHNIK [SPM01-U00](https://www.zigbee2mqtt.io/devices/SPM01-U00.html) — Smart energy monitor for 1P+N system | ✅ | no | 2026-12-10 |
 | BITUO TECHNIK [SPM01-U01](https://www.zigbee2mqtt.io/devices/SPM01-U01.html) — Smart energy monitor for 1P+N system | ✅ | no | 2026-12-10 |
 | BITUO TECHNIK [SPM01-U02](https://www.zigbee2mqtt.io/devices/SPM01-U02.html) — Smart energy monitor for 1P+N system | ✅ | no | 2026-12-10 |
+| BITUO TECHNIK [SPM02-U00](https://www.zigbee2mqtt.io/devices/SPM02-U00.html) — Smart energy monitor for 3P+N system | ✅ | no | 2026-12-11 |
+| BITUO TECHNIK [SPM02-U01](https://www.zigbee2mqtt.io/devices/SPM02-U01.html) — Smart energy monitor for 3P+N system | ✅ | no | 2026-12-11 |
+| BITUO TECHNIK [SPM02-U02](https://www.zigbee2mqtt.io/devices/SPM02-U02.html) — Smart energy monitor for 3P+N system | ✅ | no | 2026-12-11 |
 | Blaupunkt [SCM-S1](https://www.zigbee2mqtt.io/devices/SCM-S1.html) — Roller shutter | ✅ | no | 2026-12-10 |
 | BlitzWolf [BW-IS9](https://www.zigbee2mqtt.io/devices/BW-IS9.html) — ZigBee Water Leak Sensor | ✅ | no | 2026-11-30 |
 | BlitzWolf [BW-SS7_1gang](https://www.zigbee2mqtt.io/devices/BW-SS7_1gang.html) — Zigbee 3.0 smart light switch module 1 gang | ✅ | no | 2026-12-10 |
@@ -402,6 +411,7 @@ hardware verification per model): edit that file and run
 | CASAIA [CTHS-317-ET](https://www.zigbee2mqtt.io/devices/CTHS-317-ET.html) — Remote temperature probe on cable | ✅ | no | 2026-11-30 |
 | CBE [1443ZK](https://www.zigbee2mqtt.io/devices/1443ZK.html) — Thermostatic radiator valve | ✅ | no | 2026-12-07 |
 | CEL [CGW-Z-0010](https://www.zigbee2mqtt.io/devices/CGW-Z-0010.html) — Cortet range extender | ✅ | no | 2026-11-30 |
+| Centralite [3156105](https://www.zigbee2mqtt.io/devices/3156105.html) — HA thermostat | ✅ | no | 2026-12-11 |
 | Centralite [3157100](https://www.zigbee2mqtt.io/devices/3157100.html) — 3-Series pearl touch thermostat | ✅ | no | 2026-12-06 |
 | Centralite [3200-fr](https://www.zigbee2mqtt.io/devices/3200-fr.html) — Smart outlet | ✅ | no | 2026-12-04 |
 | Centralite [3315-Geu](https://www.zigbee2mqtt.io/devices/3315-Geu.html) — Water sensor | ✅ | no | 2026-11-30 |
@@ -444,7 +454,9 @@ hardware verification per model): edit that file and run
 | CTM Lyng [AX_Water_Sensor](https://www.zigbee2mqtt.io/devices/AX_Water_Sensor.html) — AX Water Sensor, water leakage detector | ✅ | no | 2026-12-07 |
 | CTM Lyng [mkomfy25](https://www.zigbee2mqtt.io/devices/mkomfy25.html) — 2.5 Stove guard | ✅ | no | 2026-12-06 |
 | CTM Lyng [mStikk_Outlet](https://www.zigbee2mqtt.io/devices/mStikk_Outlet.html) — mStikk OP, wall socket | ✅ | no | 2026-11-30 |
+| CTM Lyng [mSwitch_Mic](https://www.zigbee2mqtt.io/devices/mSwitch_Mic.html) — Mikrofon, alarm detection microphone | ✅ | no | 2026-12-11 |
 | CTM Lyng [mTouch_Air_Sensor](https://www.zigbee2mqtt.io/devices/mTouch_Air_Sensor.html) — Air Sensor, temperature & humidity sensor | ✅ | no | 2026-11-30 |
+| CTM Lyng [mTouch_Bryter](https://www.zigbee2mqtt.io/devices/mTouch_Bryter.html) — mTouch Bryter OP, 3 channel switch | ✅ | no | 2026-12-11 |
 | CTM Lyng [mTouch_Dim](https://www.zigbee2mqtt.io/devices/mTouch_Dim.html) — mTouch Dim OP, touch dimmer | ✅ | no | 2026-12-10 |
 | Current Products Corp [CP180335E-01](https://www.zigbee2mqtt.io/devices/CP180335E-01.html) — Gen. 2 hybrid E-Wand | ✅ | no | 2026-11-30 |
 | Custom devices (DiY) [b-parasite](https://www.zigbee2mqtt.io/devices/b-parasite.html) — b-parasite open source soil moisture sensor | ✅ | no | 2026-12-10 |
@@ -1444,6 +1456,8 @@ hardware verification per model): edit that file and run
 | KAMI [N20](https://www.zigbee2mqtt.io/devices/N20.html) — Contact sensor or motion sensor | ✅ | no | 2026-12-07 |
 | Keen Home [GW01](https://www.zigbee2mqtt.io/devices/GW01.html) — Signal repeater | ✅ | no | 2026-12-06 |
 | Keen Home [GW02](https://www.zigbee2mqtt.io/devices/GW02.html) — Signal repeater | ✅ | no | 2026-12-06 |
+| Keen Home [SV01](https://www.zigbee2mqtt.io/devices/SV01.html) — Smart vent | ✅ | no | 2026-12-11 |
+| Keen Home [SV02](https://www.zigbee2mqtt.io/devices/SV02.html) — Smart vent | ✅ | no | 2026-12-11 |
 | KlikAanKlikUit [ZCC-250](https://www.zigbee2mqtt.io/devices/ZCC-250.html) — Zigbee socket dimmer | ✅ | no | 2026-11-30 |
 | KlikAanKlikUit [ZCC-3500](https://www.zigbee2mqtt.io/devices/ZCC-3500.html) — Zigbee socket switch | ✅ | no | 2026-11-30 |
 | KlikAanKlikUit [ZCM-1800](https://www.zigbee2mqtt.io/devices/ZCM-1800.html) — Zigbee switch module | ✅ | no | 2026-11-30 |

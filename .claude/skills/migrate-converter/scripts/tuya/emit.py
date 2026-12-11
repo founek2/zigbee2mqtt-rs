@@ -15,6 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from expose import expose  # noqa: E402
 import inline  # noqa: E402
+import hand_locals  # noqa: E402
 import exposes_fn  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(HERE, *[".."] * 5))
@@ -430,6 +431,9 @@ LOCAL = [("scene_${msg.endpoint.ID}", "fz::", "local::fz_ts0726_action()"),
          # tzLocal.TS0505B_1_transitionFixesOnOffBrightness; {LIGHT_META}: the definition's light meta
          ("Workaround for issue 1: patch transition", "tz::",
           "tz::light_onoff_brightness(#{ transition_fix: true{LIGHT_META} })")]
+
+
+LOCAL += hand_locals.LOCAL
 
 
 def conv(name, table):

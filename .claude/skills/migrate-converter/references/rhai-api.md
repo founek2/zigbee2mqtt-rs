@@ -613,7 +613,8 @@ Script fromZigbee: herdsman `convert: (model, msg, publish, options, meta) => {.
   `cluster_attribute_value(msg, cluster, attribute)` (`()` when not cached); `device.dateCode` →
   `meta.device.date_code`.
 * JavaScript's `Number(v)` → `js_number(v)` (NaN when not a number; `utils.toNumber` is `to_number`,
-  which throws), `Number.parseInt(v, 10)` / `parseInt(v)` → `js_parse_int(v)` (NaN when `v`
+  which throws), `Number.parseInt(v, 10)` / `parseInt(v)` → `js_parse_int(v)`, `Number.parseFloat(v)` →
+  `js_parse_float(v)` (NaN when `v`
   doesn't start with an integer; Rhai's `parse_int` throws), `Math.round(v)` → `math_round(v)` (halves towards +infinity, for ints too),
   `JSON.parse(s)` → `parse_json(s)` (throws on invalid JSON), `String(v)` / `${v}` of a number →
   `js_string(v)` (`8`, not `8.0`).
