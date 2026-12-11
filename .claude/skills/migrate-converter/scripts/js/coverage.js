@@ -11,7 +11,7 @@
 //
 // A definition counts as ported when a script's top-level `model:` is its model. A script whose
 // model is a white label of a definition is listed separately (it doesn't port the definition).
-// Matching is by model only: compare.py checks that a port's exposes are identical.
+// Matching is by model only: `rhaiport compare` checks that a port's exposes are identical.
 // Needs zigbee-herdsman-converters resolvable from NODE_PATH (see hc-setup.sh).
 const fs = require("node:fs");
 const path = require("node:path");
@@ -22,7 +22,7 @@ const values = (name) => args.flatMap((a, i) => (a === name && args[i + 1] ? [ar
 const top = Number(values("--top")[0] ?? 15);
 const vendor = values("--vendor")[0];
 
-const repoRoot = path.resolve(__dirname, "../../../..");
+const repoRoot = path.resolve(__dirname, "../../../../..");
 const deviceDirs = values("--devices");
 if (deviceDirs.length === 0) deviceDirs.push(path.join(repoRoot, "devices"));
 

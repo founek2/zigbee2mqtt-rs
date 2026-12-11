@@ -89,8 +89,8 @@ Start read-only:
 3. The zigbee2mqtt definition. Use the migrate-converter skill's scripts:
    ```bash
    export NODE_PATH="$(.claude/skills/migrate-converter/scripts/hc-setup.sh)"
-   node .claude/skills/migrate-converter/scripts/hc-definition.js <MODEL>
-   python3 .claude/skills/migrate-converter/scripts/compare.py <MODEL> --manufacturer <manufName> --sw-build-id <fw>
+   node .claude/skills/migrate-converter/scripts/js/hc-definition.js <MODEL>
+   PYTHONPATH=.claude/skills/migrate-converter/scripts python3 -m rhaiport compare <MODEL> --manufacturer <manufName> --sw-build-id <fw>
    ```
    Then read the definition's converters (source URL in the output). The Rhai script is in
    `devices/<brand>/`: `grep -rln '<manufName or model>' devices/`.
@@ -142,7 +142,7 @@ zigbee2mqtt-rs yet`.
 ## 5. Fix and confirm
 
 * A definition fix goes through the migrate-converter skill: the script in `devices/`, a test in
-  `devices/src/tests/` built from the frames you saw (bytes from the debug log), `compare.py`,
+  `devices/src/tests/` built from the frames you saw (bytes from the debug log), `rhaiport compare`,
   and `docs/verified.yaml`.
 * A fix in Rust follows `CLAUDE.md`. Add a test with the frame or sequence that triggered the
   bug.

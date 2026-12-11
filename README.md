@@ -292,7 +292,7 @@ device(#{
 
 ### Verified (`cargo test`)
 * All definitions produce the same `exposes` and `options` JSON as zigbee2mqtt (compared against
-  zigbee-herdsman-converters 26.125.0 with `.claude/skills/migrate-converter/scripts/compare.py`).
+  zigbee-herdsman-converters 26.125.0 with the migrate-converter skill's `rhaiport compare`).
 * Converters: SNZB-04 contact/battery, SP-EUC01 on/off, electrical measurement with divisors, Lumi `0xFF01`/`0xF7`
   struct decoding in Rhai, Lumi setting writes with manufacturer code; Nous DZ electrical measurement with stored divisors,
   power outage memory / indicator mode, measurement polling and its option; TS0205_smoke_2 smoke/tamper/battery and

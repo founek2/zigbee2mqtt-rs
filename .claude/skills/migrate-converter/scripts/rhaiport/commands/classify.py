@@ -1,21 +1,19 @@
-#!/usr/bin/env python3
-"""Sorts the definitions not ported yet into the batches of docs/device-porting-plan.md.
+"""classify: sort the definitions not ported yet into the batches of docs/device-porting-plan.md.
 
-    python3 classify.py blockers.json                # each batch with its count
-    python3 classify.py blockers.json --models B4    # one batch's models (model, file, blockers)
-    python3 classify.py blockers.json --json         # {batch: [models]}
+Each blocker (the output of `blockers`) belongs to a family (FAMILIES, first match wins). A
+definition goes to the first generic batch (GENERIC, in order) after which all its families are
+covered; one that needs a door lock goes to B4. Everything else needs vendor work and goes to the
+first vendor batch (VENDOR) that claims it; the rest is the long tail. When a building block
+lands, its blockers disappear from the output of `blockers` and its batch shrinks; when the plan
+changes, change these tables with it."""
 
-Each blocker of blockers.py belongs to a family (FAMILIES, first match wins). A definition goes to
-the first generic batch (GENERIC, in order) after which all its families are covered; one that
-needs a door lock goes to B4. Everything else needs vendor work and goes to the first vendor
-batch (VENDOR) that claims it; the rest is the long tail. When a building block lands, its
-blockers disappear from blockers.py's output and its batch shrinks; when the plan changes, change
-these tables with it.
-"""
+import argparse
 import collections
 import json
 import re
 import sys
+
+from . import command
 
 # (family, regex on the blocker); first match wins.
 FAMILIES = [
@@ -33,8 +31,11 @@ FAMILIES = [
     ("TUYA", r"converter (legacy\.|tuya\.|zosung)|extend tuya\.|value converter "),
     ("LEGACY_FZTZ", r"converter (fz|tz)\."),
     ("VENDOR", r"converter \w+\.|extend (?!m\.)\w+\."),
-    ("CFG_SIMPLE", r"configure: (options manufacturerOptions|report option manufacturerCode"
-                   r"|write option disableDefaultResponse|reportableChange None|attribute )"),
+    (
+        "CFG_SIMPLE",
+        r"configure: (options manufacturerOptions|report option manufacturerCode"
+        r"|write option disableDefaultResponse|reportableChange None|attribute )",
+    ),
     ("HAND", r"local converter|extend UNKNOWN|object literal|configure"),
     ("TRANSLATOR", r""),
 ]
@@ -54,12 +55,26 @@ GENERIC = [
     ("B9", {"ONEVENT"}),
 ]
 
-THERMOSTATS = ["sinope", "stelpro", "lytko", "slacky_diy", "namron", "ctm", "eurotronic", "acova",
-               "danfoss", "owon"]
+THERMOSTATS = ["sinope", "stelpro", "lytko", "slacky_diy", "namron", "ctm", "eurotronic", "acova", "danfoss", "owon"]
 REMOTES = ["terncy", "yokis", "heiman", "candeo", "livolo", "yandex", "third_reality"]
-DIY = ["custom_devices_diy", "diyruz", "easyiot", "xyzroe", "pushok", "bituo_technik", "smartthings",
-       "shinasystem", "nodon", "sber", "inovelli", "niko", "centralite", "enocean", "simon",
-       "imhotepcreation"]
+DIY = [
+    "custom_devices_diy",
+    "diyruz",
+    "easyiot",
+    "xyzroe",
+    "pushok",
+    "bituo_technik",
+    "smartthings",
+    "shinasystem",
+    "nodon",
+    "sber",
+    "inovelli",
+    "niko",
+    "centralite",
+    "enocean",
+    "simon",
+    "imhotepcreation",
+]
 
 
 def files(*stems):
@@ -72,8 +87,7 @@ def tuya(m, v, fam):
 
 def tuya_legacy(kind=None):
     """A Tuya definition with herdsman's legacy converters, of this kind (None: any)."""
-    return lambda m, v, fam: tuya(m, v, fam) and "legacy." in " ".join(v["blockers"]) \
-        and kind in (None, v["kind"])
+    return lambda m, v, fam: tuya(m, v, fam) and "legacy." in " ".join(v["blockers"]) and kind in (None, v["kind"])
 
 
 # Vendor batches: (id, predicate). First match wins; the rest is D5.
@@ -97,9 +111,37 @@ VENDOR = [
 ]
 
 # The plan's order, for printing.
-ORDER = ["A1", "A2", "A3", "B1", "B2", "B3", "B4", "B5", "B6", "B7", "B8", "B9",
-         "C1", "C2a", "C2b", "C2c", "C3", "C4",
-         "D1", "D2a", "D2b", "D2c", "D2d", "D2e", "D2f", "D2g", "D3", "D4", "D5"]
+ORDER = [
+    "A1",
+    "A2",
+    "A3",
+    "B1",
+    "B2",
+    "B3",
+    "B4",
+    "B5",
+    "B6",
+    "B7",
+    "B8",
+    "B9",
+    "C1",
+    "C2a",
+    "C2b",
+    "C2c",
+    "C3",
+    "C4",
+    "D1",
+    "D2a",
+    "D2b",
+    "D2c",
+    "D2d",
+    "D2e",
+    "D2f",
+    "D2g",
+    "D3",
+    "D4",
+    "D5",
+]
 
 
 def family(blocker):
@@ -133,16 +175,24 @@ def batch(m, v):
     return "D5"
 
 
-def main():
-    args = sys.argv[1:]
-    r = json.load(open(args[0]))
+def add_parser(sub) -> None:
+    p = command(sub, __doc__, run)
+    p.add_argument("blockers", help="the output of `blockers`")
+    group = p.add_mutually_exclusive_group()
+    group.add_argument("--models", metavar="BATCH", help="one batch's models (model, file, blockers)")
+    group.add_argument("--json", action="store_true", help="{batch: [models]}")
+
+
+def run(a: argparse.Namespace) -> None:
+    with open(a.blockers) as f:
+        r = json.load(f)
     batches = collections.defaultdict(list)
     for m, v in r.items():
         batches[batch(m, v)].append(m)
-    if "--json" in args:
+    if a.json:
         json.dump({b: sorted(batches[b]) for b in ORDER}, sys.stdout, indent=1)
-    elif "--models" in args:
-        for m in sorted(batches[args[args.index("--models") + 1]]):
+    elif a.models:
+        for m in sorted(batches[a.models]):
             print(m, r[m]["file"], "; ".join(b[:60] for b in r[m]["blockers"]), sep="\t")
     else:
         print(f"{len(r)} definitions not ported yet")
@@ -150,7 +200,3 @@ def main():
             ms = batches[b]
             fam = collections.Counter(f for m in ms for f in families(r[m]))
             print(f"{b:4} {len(ms):4}  {dict(fam.most_common(5))}")
-
-
-if __name__ == "__main__":
-    main()

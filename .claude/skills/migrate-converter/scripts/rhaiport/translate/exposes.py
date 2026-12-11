@@ -1,13 +1,15 @@
 """Rhai for a herdsman expose (JSON as published): an `e::<preset>()` when the expose is one of
 the presets `devices/src/script/modules/expose.rs` maps, `e::numeric/binary/enum_/text/composite`
-with modifiers otherwise."""
-import json, os, re, subprocess
+with modifiers otherwise. What has no Rhai form raises ValueError (or KeyError for a missing
+field); the caller words the blocker (`expose ..` / `option ..`)."""
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.abspath(os.path.join(HERE, *[".."] * 5))
+import json
+
+from ..sources import expose_presets
 
 
-def q(s):
+def q(s) -> str:
+    """A string as exposes have it (JSON, non-ASCII kept)."""
     return json.dumps(s, ensure_ascii=False)
 
 
@@ -15,39 +17,44 @@ def num(v):
     return str(v) if not (isinstance(v, float) and v.is_integer()) else str(int(v))
 
 
-def _presets():
-    """{rhai preset name: herdsman expose JSON} for the argument-less presets (needs NODE_PATH)."""
-    rs = open(os.path.join(REPO, "devices/src/script/modules/expose.rs")).read()
-    names = re.findall(r'"(\w+)" => presets::', rs)
-    names = [n + "_" if n == "switch" else n for n in names]
-    out = subprocess.check_output(["node", os.path.join(HERE, "presets.js"), *names])
-    return json.loads(out)
-
-
-PRESETS = _presets()
 ACCESS = {1: "access::STATE", 2: "access::SET", 3: "access::STATE_SET", 5: "access::STATE_GET", 7: "access::ALL"}
 
-def acc_name(a): return ACCESS.get(a, str(a))
+
+def acc_name(a):
+    return ACCESS.get(a, str(a))
+
 
 def from_preset(e):
     """e::<preset>() plus modifiers when the expose is a preset with other access / description /
     category / endpoint."""
-    strip = lambda x: {k: v for k, v in x.items() if k not in ("endpoint", "property")}
-    for key, p in PRESETS.items():
-        if p.get("name") != e.get("name") or p.get("type") != e.get("type"): continue
+
+    def strip(x):
+        return {k: v for k, v in x.items() if k not in ("endpoint", "property")}
+
+    for key, p in expose_presets().items():
+        if p.get("name") != e.get("name") or p.get("type") != e.get("type"):
+            continue
         diff = {k for k in set(strip(p)) | set(strip(e)) if strip(p).get(k) != strip(e).get(k)}
-        if not diff <= {"access", "description", "category", "label"}: continue
-        if "label" in diff and "label" not in e: continue
+        if not diff <= {"access", "description", "category", "label"}:
+            continue
+        if "label" in diff and "label" not in e:
+            continue
         call = "e::" + (key if "(" in key else key + "()")
-        if "access" in diff: call += f".with_access({acc_name(e['access'])})"
-        if "description" in diff: call += f".with_description({q(e['description'])})"
-        if "label" in diff: call += f".with_label({q(e['label'])})"
+        if "access" in diff:
+            call += f".with_access({acc_name(e['access'])})"
+        if "description" in diff:
+            call += f".with_description({q(e['description'])})"
+        if "label" in diff:
+            call += f".with_label({q(e['label'])})"
         if "category" in diff:
-            if "category" not in e: continue
+            if "category" not in e:
+                continue
             call += f".with_category({q(e['category'])})"
-        if e.get("endpoint"): call += f".with_endpoint({q(e['endpoint'])})"
+        if e.get("endpoint"):
+            call += f".with_endpoint({q(e['endpoint'])})"
         return call
     return None
+
 
 def light(e):
     """e::light() with the modifiers that give its features; anything else is unsupported."""
@@ -56,7 +63,6 @@ def light(e):
     if feats[:1] != ["state"]:
         raise ValueError(f"light features {feats}")
     by = {f["name"]: f for f in e["features"]}
-    i = 1
     for f in feats[1:]:
         if f == "brightness":
             out += ".with_brightness()"
@@ -68,10 +74,19 @@ def light(e):
             out += f".with_color([{q(f[-2:])}])"
         elif f == "level_config":
             names = [x["name"] for x in by[f]["features"]]
-            all_six = ["on_off_transition_time", "on_transition_time", "off_transition_time",
-                       "execute_if_off", "on_level", "current_level_startup"]
-            out += ".with_level_config()" if names == all_six else \
-                f".with_level_config([{', '.join(q(n) for n in names)}])"
+            all_six = [
+                "on_off_transition_time",
+                "on_transition_time",
+                "off_transition_time",
+                "execute_if_off",
+                "on_level",
+                "current_level_startup",
+            ]
+            out += (
+                ".with_level_config()"
+                if names == all_six
+                else f".with_level_config([{', '.join(q(n) for n in names)}])"
+            )
         else:
             raise ValueError(f"light feature {f}")
     for f in e["features"]:
@@ -94,7 +109,8 @@ def cover(e):
             out += f".set_access({q(f['name'])}, {acc_name(f['access'])})"
         if f["name"] == "state" and f.get("values") != ["OPEN", "CLOSE", "STOP"]:
             raise ValueError(f"cover state values {f.get('values')}")
-    if "description" in e: out += f".with_description({q(e['description'])})"
+    if "description" in e:
+        out += f".with_description({q(e['description'])})"
     if e.get("endpoint"):
         out += f".with_endpoint({q(e['endpoint'])})"
     return out
@@ -106,8 +122,13 @@ def fan(e):
     for f in e["features"]:
         n, acc = f["name"], f["access"]
         a = f", {acc_name(acc)}" if acc != 7 else ""
-        if n == "state" and f["type"] == "binary" and f.get("description") == "On/off state of this fan" \
-                and (f["value_on"], f["value_off"]) == ("ON", "OFF") and "value_toggle" not in f:
+        if (
+            n == "state"
+            and f["type"] == "binary"
+            and f.get("description") == "On/off state of this fan"
+            and (f["value_on"], f["value_off"]) == ("ON", "OFF")
+            and "value_toggle" not in f
+        ):
             prop = f["property"]
             out += ".with_state()" if prop == "state" and not a else f".with_state({q(prop)}{a})"
         elif n == "mode" and f["type"] == "enum" and f["property"] == "fan_mode":
@@ -117,17 +138,30 @@ def fan(e):
             out += ".with_speed()" if (lo, hi) == (1, 254) and not a else f".with_speed({num(lo)}, {num(hi)}{a})"
         else:
             raise ValueError(f"fan feature {n}")
-    if "description" in e: out += f".with_description({q(e['description'])})"
-    if e.get("endpoint"): out += f".with_endpoint({q(e['endpoint'])})"
+    if "description" in e:
+        out += f".with_description({q(e['description'])})"
+    if e.get("endpoint"):
+        out += f".with_endpoint({q(e['endpoint'])})"
     return out
 
 
-SETPOINTS = ("occupied_heating_setpoint", "current_heating_setpoint", "occupied_cooling_setpoint",
-             "unoccupied_heating_setpoint", "unoccupied_cooling_setpoint")
-CLIMATE_ENUMS = {"system_mode": "with_system_mode", "running_state": "with_running_state",
-                 "running_mode": "with_running_mode", "fan_mode": "with_fan_mode", "swing_mode": "with_swing_mode",
-                 "preset": "with_preset", "control_sequence_of_operation": "with_control_sequence_of_operation",
-                 "ac_louver_position": "with_ac_louver_position"}
+SETPOINTS = (
+    "occupied_heating_setpoint",
+    "current_heating_setpoint",
+    "occupied_cooling_setpoint",
+    "unoccupied_heating_setpoint",
+    "unoccupied_cooling_setpoint",
+)
+CLIMATE_ENUMS = {
+    "system_mode": "with_system_mode",
+    "running_state": "with_running_state",
+    "running_mode": "with_running_mode",
+    "fan_mode": "with_fan_mode",
+    "swing_mode": "with_swing_mode",
+    "preset": "with_preset",
+    "control_sequence_of_operation": "with_control_sequence_of_operation",
+    "ac_louver_position": "with_ac_louver_position",
+}
 
 
 def climate(e):
@@ -142,8 +176,10 @@ def climate(e):
         elif n == "local_temperature":
             out += f".with_local_temperature({a}, {q(f.get('description', ''))})"
         elif n == "local_temperature_calibration":
-            out += (f".with_local_temperature_calibration({num(f['value_min'])}, {num(f['value_max'])}, "
-                    f"{num(f['value_step'])}, {a})")
+            out += (
+                f".with_local_temperature_calibration({num(f['value_min'])}, {num(f['value_max'])}, "
+                f"{num(f['value_step'])}, {a})"
+            )
         elif n in CLIMATE_ENUMS:
             vals = "[" + ", ".join(q(v) for v in f["values"]) + "]"
             if n == "preset":
@@ -190,61 +226,93 @@ def expose(e):
             preset = from_preset(e)
             if preset and not preset.startswith("e::switch_("):
                 return preset
+
         def on_off_state(f):
             return f["name"] == "state" and f["type"] == "binary" and (f["value_on"], f["value_off"]) == ("ON", "OFF")
+
         # e.switch(description).withState(property, toggle, description, access)...
         # withEndpoint() postfixes the features' properties
         suffix = f"_{e['endpoint']}" if e.get("endpoint") else ""
-        prop = lambda f: f["property"][:len(f["property"]) - len(suffix)] if f["property"].endswith(suffix) else None
-        if (not all(on_off_state(f) and prop(f) for f in feats) or prop(state) != "state"
-                or state.get("value_toggle") != "TOGGLE"):
+
+        def feature_prop(f):
+            return f["property"][: len(f["property"]) - len(suffix)] if f["property"].endswith(suffix) else None
+
+        if (
+            not all(on_off_state(f) and feature_prop(f) for f in feats)
+            or feature_prop(state) != "state"
+            or state.get("value_toggle") != "TOGGLE"
+        ):
             raise ValueError(f"switch features {[f.get('description') for f in feats]}")
         desc = state.get("description")
         out = "e::switch_()" if desc == "On/off state of the switch" else f"e::switch_({q(desc)})"
-        if state["access"] != 7: out += f".set_access(\"state\", {acc_name(state['access'])})"
+        if state["access"] != 7:
+            out += f'.set_access("state", {acc_name(state["access"])})'
         for f in feats[1:]:
             toggle = "true" if f.get("value_toggle") == "TOGGLE" else "false"
             extra = f", {acc_name(f['access'])}" if f["access"] != 7 else ""
-            out += f".with_state({q(prop(f))}, {toggle}, {q(f.get('description', ''))}{extra})"
-        if "description" in e: out += f".with_description({q(e['description'])})"
-        if e.get("label") and e["label"] != "Switch": out += f".with_label({q(e['label'])})"
-        if e.get("endpoint"): out += f".with_endpoint({q(e['endpoint'])})"
+            out += f".with_state({q(feature_prop(f))}, {toggle}, {q(f.get('description', ''))}{extra})"
+        if "description" in e:
+            out += f".with_description({q(e['description'])})"
+        if e.get("label") and e["label"] != "Switch":
+            out += f".with_label({q(e['label'])})"
+        if e.get("endpoint"):
+            out += f".with_endpoint({q(e['endpoint'])})"
         return out
     name, acc = e["name"], e["access"]
     preset = from_preset(e)
-    if preset: return preset
-    if name == "action" and t == "enum" and acc == 1 and not e.get("endpoint") and e.get("description") == "Triggered action (e.g. a button click)" and e.get("category") == "diagnostic":
+    if preset:
+        return preset
+    if (
+        name == "action"
+        and t == "enum"
+        and acc == 1
+        and not e.get("endpoint")
+        and e.get("description") == "Triggered action (e.g. a button click)"
+        and e.get("category") == "diagnostic"
+    ):
         return f"e::action([{', '.join(q(v) for v in e['values'])}])"
     a = acc_name(acc)
-    if t == "numeric": out = f"e::numeric({q(name)}, {a})"
-    elif t == "binary": out = f"e::binary({q(name)}, {a}, {json.dumps(e['value_on'])}, {json.dumps(e['value_off'])})"
-    elif t == "enum": out = f"e::enum_({q(name)}, {a}, [{', '.join(q(v) for v in e['values'])}])"
-    elif t == "text": out = f"e::text({q(name)}, {a})"
+    if t == "numeric":
+        out = f"e::numeric({q(name)}, {a})"
+    elif t == "binary":
+        out = f"e::binary({q(name)}, {a}, {json.dumps(e['value_on'])}, {json.dumps(e['value_off'])})"
+    elif t == "enum":
+        out = f"e::enum_({q(name)}, {a}, [{', '.join(q(v) for v in e['values'])}])"
+    elif t == "text":
+        out = f"e::text({q(name)}, {a})"
     elif t == "composite":
         out = f"e::composite({q(name)}, {q(e['property'])}, {a})"
         if e.get("label") and e["label"] != name.replace("_", " ").capitalize():
             out += f".with_label({q(e['label'])})"
-        if "description" in e: out += f".with_description({q(e['description'])})"
-        if "category" in e: out += f".with_category({q(e['category'])})"
-        for f in e["features"]: out += f".with_feature({expose(f)})"
+        if "description" in e:
+            out += f".with_description({q(e['description'])})"
+        if "category" in e:
+            out += f".with_category({q(e['category'])})"
+        for f in e["features"]:
+            out += f".with_feature({expose(f)})"
         return out
     elif t == "list":
         if "length_min" in e or "length_max" in e:
-            raise SystemExit(f"list length limits ({name})")
+            raise ValueError(f"list length limits ({name})")
         out = f"e::list({q(name)}, {a}, {expose(e['item_type'])})"
-    else: raise SystemExit(f"unsupported expose type {t} ({name})")
+    else:
+        raise ValueError(f"unsupported expose type {t} ({name})")
     auto = name.replace("_", " ").capitalize()
-    if e.get("label") and e["label"] != auto: out += f".with_label({q(e['label'])})"
+    if e.get("label") and e["label"] != auto:
+        out += f".with_label({q(e['label'])})"
     for k, m in [("unit", "with_unit"), ("description", "with_description"), ("category", "with_category")]:
-        if k in e: out += f".{m}({q(e[k])})"
+        if k in e:
+            out += f".{m}({q(e[k])})"
     for k, m in [("value_min", "with_value_min"), ("value_max", "with_value_max"), ("value_step", "with_value_step")]:
-        if k in e: out += f".{m}({num(e[k])})"
+        if k in e:
+            out += f".{m}({num(e[k])})"
     for p in e.get("presets", []):
         out += f".with_preset({q(p['name'])}, {json.dumps(p['value'])}, {q(p['description'])})"
     # withProperty(): a property other than the name (withEndpoint() postfixes it)
     suffix = f"_{e['endpoint']}" if e.get("endpoint") else ""
     prop = e.get("property", name)
-    if prop.endswith(suffix) and prop[:len(prop) - len(suffix)] != name:
-        out += f".with_property({q(prop[:len(prop) - len(suffix)])})"
-    if e.get("endpoint"): out += f".with_endpoint({q(e['endpoint'])})"
+    if prop.endswith(suffix) and prop[: len(prop) - len(suffix)] != name:
+        out += f".with_property({q(prop[: len(prop) - len(suffix)])})"
+    if e.get("endpoint"):
+        out += f".with_endpoint({q(e['endpoint'])})"
     return out

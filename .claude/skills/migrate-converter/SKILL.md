@@ -25,7 +25,9 @@ it says where native code goes and how it must be shaped.
 
 ```bash
 export NODE_PATH="$(.claude/skills/migrate-converter/scripts/hc-setup.sh)"   # installs herdsman-converters 26.125.0 once (npm)
-node .claude/skills/migrate-converter/scripts/hc-definition.js <MODEL>
+S=.claude/skills/migrate-converter/scripts
+rp() { PYTHONPATH=$S python3 -m rhaiport "$@"; }   # the Python tools (scripts/rhaiport/README.md)
+node $S/js/hc-definition.js <MODEL>
 ```
 
 `<MODEL>` is the zigbee2mqtt model (as on zigbee2mqtt.io/devices/), or a white label model. The
@@ -116,22 +118,23 @@ ports broke:
 * Generic code (`crates/zigbee`, `crates/protocol`, `Action` variants) never depends on `vendors/`.
 * Functions under ~80 lines, files under ~500 lines; every `#[expect]` has a `reason`.
 
-**What is left to port:** `scripts/coverage.js` (needs the same `NODE_PATH`) counts the
+**What is left to port:** `scripts/js/coverage.js` (needs the same `NODE_PATH`) counts the
 definitions that have a script in `devices/` (matched by model) and lists the vendor files with the
 biggest gaps; `--vendor <file>` lists one file's missing definitions with their zigbee models,
 `--missing` / `--json` all of them. Use it to update the device count in README.md. What to port
 next, in which batch and what each batch must build first, is planned in
 `docs/device-porting-plan.md`.
 
-**Many definitions at once (any vendor):** `scripts/tuya/` dumps herdsman's definitions and
-translates the ones built from known extends / converters / configure statements to Rhai,
-skipping (with the reason) what it can't translate. `scripts/tuya/batch.py` runs the whole
-pipeline over a list of models (e.g. `coverage.js --missing`): emit, validate, compare, and copy
-only the `identical` scripts into `devices/`. Read `scripts/tuya/README.md` before a batch. When
-a missing building block blocks many definitions, add it natively (a typed vendor extend, not
-shared Rhai code) plus its mapping in `emit.py`, then rerun the batch. After `emit.py` changes,
-`scripts/tuya/regen.py` regenerates the scripts it wrote before: it replaces those nobody edited
-and lists the changes to hand-edited ones for review.
+**Many definitions at once (any vendor):** `scripts/js/dump.js` dumps herdsman's definitions and
+`rp emit` (the `scripts/rhaiport` package) translates the ones built from known extends /
+converters / configure statements to Rhai, skipping (with the reason) what it can't translate.
+`rp batch` runs the whole pipeline over a list of models (e.g. `coverage.js --missing`): emit,
+validate, compare, and copy only the `identical` scripts into `devices/`. Read
+`scripts/rhaiport/README.md` before a batch. When a missing building block blocks many
+definitions, add it natively (a typed vendor extend, not shared Rhai code) plus its mapping in
+rhaiport, then rerun the batch. After rhaiport changes, `rp regen` regenerates the scripts it
+wrote before: it replaces those nobody edited and lists the changes to hand-edited ones for
+review.
 
 **White labels:** for a white label with a fingerprint (`tuya.whitelabel(...)`, `whiteLabel:
 [{..., fingerprint}]`), either add a `white_label` entry to the base definition's script (when
@@ -141,7 +144,7 @@ names. `devices/lidl/hg08007.rhai` and `devices/nous/dz.rhai` are examples.
 
 ## 4. Verify against zigbee2mqtt
 
-First check that the script loads at all. It's quicker than compare.py, and it gives the Rhai
+First check that the script loads at all. It's quicker than `rhaiport compare`, and it gives the Rhai
 error with line and position:
 
 ```bash
@@ -159,10 +162,10 @@ It loads each script the way the server does. It fails a script when:
 It also warns when a model is defined twice: only the first definition ever matches. Exit code 0
 means every script passed, 1 means a script failed, and 2 means a bad path or argument. Run it on
 `devices` once more after a batch of ports. It only proves the script is well formed, not that
-it's right; that's what compare.py and the tests below are for.
+it's right; that's what `rhaiport compare` and the tests below are for.
 
 ```bash
-python3 .claude/skills/migrate-converter/scripts/compare.py <MODEL>      # needs NODE_PATH from step 1
+rp compare <MODEL>      # needs NODE_PATH and rp from step 1
 ```
 
 This loads the Rhai script through the real registry (the `print-definition` binary) and diffs model / vendor / description / ota / exposes / options against herdsman-converters.
@@ -176,7 +179,7 @@ Definitions with `exposes_are_dynamic` are compared for a device without endpoin
 firmware unless `--sw-build-id` gives one to both sides); `--dummy` compares zigbee2mqtt's dummy
 device instead, and `--exposes-only` compares only exposes and options (another device of the
 definition, whose manufacturer may be a white label's). Check what depends on the endpoints by
-reasoning and with a test on a device with endpoints; compare.py never resolves endpoint names. A definition matching only by fingerprint
+reasoning and with a test on a device with endpoints; `rhaiport compare` never resolves endpoint names. A definition matching only by fingerprint
 endpoints is looked up by its model; when another definition shares its model ID and manufacturer,
 compare it with `--dir` pointing at a directory that holds only its script.
 
@@ -218,7 +221,7 @@ If you wrote Rust, review it against section 9 of `references/native-code.md` be
   "DZ": {date: 2026-11-27, verified: "paired (Dongle-E)"}        # the user tested it
   ```
   * `date`: today.
-  * `state`: omit it (✅) when compare.py prints `identical` and every converter is ported; `🟡`
+  * `state`: omit it (✅) when `rhaiport compare` prints `identical` and every converter is ported; `🟡`
     when something is left out. Explain any 🟡 in the "Notes" section of `docs/devices.md`.
   * `verified`: omit it (`no`) unless the user tested it on hardware.
 
