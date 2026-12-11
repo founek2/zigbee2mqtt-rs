@@ -1,5 +1,6 @@
 """Hand translations of local converters of herdsman's device files, recognised by a needle in
-their source (as emit.py's LOCAL): `(needle, "fz::" | "tz::", Rhai)`. A `local::` entry is a
+their source (as emit.py's LOCAL): `(needle, "fz::" | "tz::", Rhai)`; `{CLUSTER}` / `{TYPES}` in the
+Rhai become the converter's cluster and types. A `local::` entry is a
 function of the vendor's base module (devices/<vendor>/base/local.rhai); the script gets
 `import "local";`. Take each translation from the converter's source in the dump and test it
 against herdsman's JavaScript."""
@@ -52,9 +53,10 @@ LOCAL = [
     ('const data = utf8FromStr(msg.data["16896"]);', "fz::",
      'extend(#{ from_zigbee: [#{ cluster: "genBasic", types: ["attributeReport"], convert: |msg, meta| { '
      'let data = js_string(msg.data["16896"]).to_blob(); let at = |i| if i < data.len() { data[i] } else { () }; '
-     'let source = at.call(5); '
-     '#{ action: "unlock", action_user: at.call(3), action_source: source, action_source_name: '
-     'switch source { 0 => "pairing", 1 => "keypad", 2 => "rfid_card_unlock", 3 => "touch_unlock" } } } }], '
+     'let result = #{ action: "unlock" }; let user = at.call(3); let source = at.call(5); '
+     'let name = switch source { 0 => "pairing", 1 => "keypad", 2 => "rfid_card_unlock", 3 => "touch_unlock" }; '
+     'if user != () { result.action_user = user; } if source != () { result.action_source = source; } '
+     'if name != () { result.action_source_name = name; } result } }], '
      'responders: [#{ cluster: "genBasic", types: ["attributeReport"], respond: |msg, meta| '
      '[zcl::cancel_timers("lock"), zcl::timer("lock", 2000, zcl::publish_state(#{ action: "lock", state: "LOCK" }))] }] })'),
     # leviton.ts DG3HL: its first level report after a mains cycle has transaction 1; restore
@@ -92,4 +94,58 @@ LOCAL = [
      'payload } }'),
     # miele.ts KM6839: the zones of an induction hob (devices/miele/base)
     ("const zones = decodeZones(data, KM6839_ZONE_LAYOUT);", "fz::", "local::fz_km6839()"),
+
+    # smartthings.ts: presence, false again after options.presence_timeout (100 s)
+    ("const timer = setTimeout(() => publish({ presence: false }), timeout * 1000).unref();", "fz::",
+     "local::fz_presence({CLUSTER}, {TYPES})"),
+    ('await entity.command("genIdentify", "identify", { identifytime: value }, utils.getOptions(meta.mapped, entity));',
+     "tz::",
+     '#{ key: ["beep"], convert_set: |key, value, meta| #{ actions: [zcl::command("genIdentify", "identify", #{ identifytime: value })] } }'),
+    # shinasystem.ts PMM-300Z3: newer firmware needs a poll of currentSummReceived
+    ('"Poll summ received converter not supported for device"', "fz::",
+     'extend(#{ from_zigbee: [#{ cluster: "haElectricalMeasurement", types: ["attributeReport"], '
+     'options: [e::no_occupancy_since_false()], convert: |msg, meta| () }], '
+     'responders: [#{ cluster: "haElectricalMeasurement", types: ["attributeReport"], respond: |msg, meta| { '
+     'let d = meta.device; '
+     'if ((d.model_id == "PMM-300Z3" && d.app_version >= 9) || (d.model_id == "PMM-300Z2" && d.app_version >= 8)) && js_truthy(msg.data.rmsCurrent) { '
+     '[zcl::optional(zcl::read("seMetering", ["currentSummReceived"], #{ endpoint: msg.endpoint }))] } else { [] } } }] })'),
+    # shinasystem.ts GCM-300Z: the valve state, and a read of close_remain_timeout (0x9007)
+    ("await endpoint.read(\"genOnOff\", [0x9007]); // for update : close_remain_timeout", "fz::",
+     'extend(#{ from_zigbee: [#{ cluster: "genOnOff", types: ' + REPORT + ', convert: |msg, meta| '
+     'if msg.data.onOff != () { #{ gas_valve_state: if msg.data.onOff == 1 { "OPEN" } else { "CLOSE" } } } }], '
+     'responders: [#{ cluster: "genOnOff", types: ' + REPORT + ', respond: |msg, meta| '
+     'if msg.data.onOff != () { [zcl::read("genOnOff", [0x9007], #{ endpoint: 1 })] } else { [] } }] })'),
+    ('const lookup = { CLOSE: "off" }; // open is not supported.', "tz::",
+     '#{ key: ["gas_valve_state"], convert_set: |key, value, meta| { '
+     'let state = get_from_lookup(value, [["CLOSE", "off"]]); '
+     '#{ actions: [zcl::command("genOnOff", state, #{})], state: #{ gas_valve_state: value } } }, '
+     'convert_get: |key, meta| [zcl::read("genOnOff", ["onOff"])] }'),
+    # lixee.ts ZiPulses: the metering settings (unitOfMeasure by name)
+    ("payload.unitOfMeasure = unitsZiPulses[val];", "fz::", "local::fz_zipulses()"),
+    ("const val = unitsZiPulses.indexOf(value);", "tz::", "local::tz_zipulses()"),
+    # lytko.ts: the sensor type and target first of a thermostat (manufacturer 0x7777)
+    ('result[`sensor_type_${ep}`] = sensorTypes[(0, utils_1.toNumber)(msg.data["30464"])];', "fz::", "local::fz_thermostat()"),
+    ('const payload = { 30464: { value: newValue, type: zigbee_herdsman_1.Zcl.DataType.ENUM8 } };', "tz::", "local::tz_thermostat()"),
+    # moes.ts ADCBZI01: the motor calibration
+    ("return { calibration: adcbziCalibrationFrom[msg.data.tuyaMotorReversal] ?? String(msg.data.tuyaMotorReversal) };", "fz::",
+     '#{ cluster: "closuresWindowCovering", types: ' + REPORT + ', convert: |msg, meta| { let v = msg.data.tuyaMotorReversal; '
+     'if v != () { let name = switch v { 0 => "stop", 1 => "calibrate", 2 => "calibrate_reverse" }; '
+     '#{ calibration: if name != () { name } else { js_string(v) } } } } }'),
+    ("const v = adcbziCalibrationTo[value];", "tz::",
+     '#{ key: ["calibration"], convert_set: |key, value, meta| { '
+     'let v = switch value { "stop" => 0, "calibrate" => 1, "calibrate_reverse" => 2 }; '
+     'if v == () { throw `calibration: invalid value \'${js_string(value)}\'`; } '
+     '#{ actions: [zcl::write("closuresWindowCovering", "tuyaMotorReversal", "enum8", v)], state: #{ calibration: value } } }, '
+     'convert_get: |key, meta| [zcl::read("closuresWindowCovering", ["tuyaMotorReversal"])] }'),
+    # profalux.ts MAI-ZTP20F: up / down / stop of a remote
+    ('return { action: msg.data.movemode === 1 ? "down" : "up" };', "fz::",
+     '#{ cluster: "genLevelCtrl", types: ["commandMove", "commandMoveWithOnOff"], convert: |msg, meta| { '
+     'if already_processed(msg, meta) { return (); } #{ action: if msg.data.movemode == 1 { "down" } else { "up" } } } }'),
+    ('return { action: "stop" };\n        }', "fz::",
+     '#{ cluster: "genLevelCtrl", types: ["commandStop", "commandStopWithOnOff"], convert: |msg, meta| { '
+     'if already_processed(msg, meta) { return (); } #{ action: "stop" } } }'),
+    # muller_licht.ts: a scene in a genBasic write
+    ('const payload = { action: `scene_${msg.data["16389"]}` };', "fz::",
+     '#{ cluster: "genBasic", types: ["write"], convert: |msg, meta| { '
+     'let payload = #{ action: `scene_${js_string(msg.data["16389"])}` }; add_action_group(payload, msg); payload } }'),
 ]

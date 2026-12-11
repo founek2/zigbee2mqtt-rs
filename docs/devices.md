@@ -1687,6 +1687,7 @@ hardware verification per model): edit that file and run
 | LivingWise [LVS-ZB15R](https://www.zigbee2mqtt.io/devices/LVS-ZB15R.html) — Zigbee smart outlet | ✅ | no | 2026-11-30 |
 | LivingWise [LVS-ZB15S](https://www.zigbee2mqtt.io/devices/LVS-ZB15S.html) — Zigbee smart in-wall switch | ✅ | no | 2026-11-30 |
 | LivingWise [LVS-ZB500D](https://www.zigbee2mqtt.io/devices/LVS-ZB500D.html) — Zigbee smart dimmer switch | ✅ | no | 2026-11-30 |
+| LiXee [ZiPulses](https://www.zigbee2mqtt.io/devices/ZiPulses.html) — Lixee ZiPulses | ✅ | no | 2026-12-11 |
 | Lonsonho [4000116784070](https://www.zigbee2mqtt.io/devices/4000116784070.html) — Smart plug EU | ✅ | no | 2026-11-30 |
 | Lonsonho [QS-Zigbee-C01](https://www.zigbee2mqtt.io/devices/QS-Zigbee-C01.html) — Curtain/blind motor controller | ✅ | no | 2026-11-30 |
 | Lonsonho [QS-Zigbee-C03](https://www.zigbee2mqtt.io/devices/QS-Zigbee-C03.html) — Curtain/blind motor controller | ✅ | no | 2026-11-30 |
@@ -1711,6 +1712,7 @@ hardware verification per model): edit that file and run
 | Lupus [LS12128](https://www.zigbee2mqtt.io/devices/LS12128.html) — Roller shutter | ✅ | no | 2026-12-10 |
 | Lutron [LZL4BWHL01](https://www.zigbee2mqtt.io/devices/LZL4BWHL01.html) — Connected bulb remote control | ✅ | no | 2026-12-07 |
 | Lutron [Z3-1BRL](https://www.zigbee2mqtt.io/devices/Z3-1BRL.html) — Aurora smart bulb dimmer | ✅ | no | 2026-12-07 |
+| Lytko [L101Z-SLN](https://www.zigbee2mqtt.io/devices/L101Z-SLN.html) — Single channel Zigbee thermostat without screen | ✅ | no | 2026-12-11 |
 | Lytko [L101Ze-DBN](https://www.zigbee2mqtt.io/devices/L101Ze-DBN.html) — Dual channel thermostat with big display | ✅ | no | 2026-12-06 |
 | Lytko [L101Ze-DLM](https://www.zigbee2mqtt.io/devices/L101Ze-DLM.html) — Dual channel thermostat without display | ✅ | no | 2026-12-06 |
 | Lytko [L101Ze-DLN](https://www.zigbee2mqtt.io/devices/L101Ze-DLN.html) — Dual channel thermostat without display | ✅ | no | 2026-12-06 |
@@ -1764,6 +1766,7 @@ hardware verification per model): edit that file and run
 | MLI [404114](https://www.zigbee2mqtt.io/devices/404114.html) — Tint LED Bulb, E27, 806 lumen, CCT, clear | ✅ | no | 2026-11-30 |
 | Modular [LWM005](https://www.zigbee2mqtt.io/devices/LWM005.html) — Dim Module Hue 0-10V/1-10V 150-300W | ✅ | no | 2026-11-30 |
 | Modular [MWM002](https://www.zigbee2mqtt.io/devices/MWM002.html) — 0-10V Zigbee Dimmer | ✅ | no | 2026-11-30 |
+| Moes [ADCBZI01](https://www.zigbee2mqtt.io/devices/ADCBZI01.html) — Curtain Robot | ✅ | no | 2026-12-11 |
 | Moes [FWJZCEH18A001](https://www.zigbee2mqtt.io/devices/FWJZCEH18A001.html) — Roller blind motor 17mm/25mm/28mm | ✅ | no | 2026-12-07 |
 | Moes [GM25TEQ-TYZ-2/25](https://www.zigbee2mqtt.io/devices/GM25TEQ-TYZ-2_25.html) — Roller Shade Blinds Motor for 38mm Tube | ✅ | no | 2026-11-30 |
 | Moes [MG-BJQ002](https://www.zigbee2mqtt.io/devices/MG-BJQ002.html) — Plug-in smart siren alarm with RGB night light | ✅ | no | 2026-11-30 |
@@ -2817,6 +2820,7 @@ hardware verification per model): edit that file and run
 | Plugwise [160-01](https://www.zigbee2mqtt.io/devices/160-01.html) — Plug power socket on/off with power consumption monitoring | ✅ | no | 2026-11-30 |
 | Powernity [PO-THCO-EAU](https://www.zigbee2mqtt.io/devices/PO-THCO-EAU.html) — Thermostat radiator valve | ✅ | no | 2026-11-30 |
 | Profalux [MAI-ZTP20](https://www.zigbee2mqtt.io/devices/MAI-ZTP20.html) — Cover remote | ✅ | no | 2026-12-10 |
+| Profalux [MAI-ZTP20F](https://www.zigbee2mqtt.io/devices/MAI-ZTP20F.html) — Cover remote | ✅ | no | 2026-12-11 |
 | Profalux [NB102](https://www.zigbee2mqtt.io/devices/NB102.html) — Cover remote | ✅ | no | 2026-12-04 |
 | Profalux [NSAV061](https://www.zigbee2mqtt.io/devices/NSAV061.html) — Cover | ✅ | no | 2026-12-10 |
 | Prolight [5412748727364](https://www.zigbee2mqtt.io/devices/5412748727364.html) — E27 bulb dimmable | ✅ | no | 2026-11-30 |
@@ -3098,11 +3102,13 @@ hardware verification per model): edit that file and run
 | ShinaSystem [DIO-300Z](https://www.zigbee2mqtt.io/devices/DIO-300Z.html) — SiHAS DI/DO Module | ✅ | no | 2026-12-07 |
 | ShinaSystem [DLM-300Z](https://www.zigbee2mqtt.io/devices/DLM-300Z.html) — Sihas door lock | ✅ | no | 2026-12-10 |
 | ShinaSystem [DSM-300ZB](https://www.zigbee2mqtt.io/devices/DSM-300ZB.html) — SiHAS contact sensor | ✅ | no | 2026-11-30 |
+| ShinaSystem [GCM-300Z](https://www.zigbee2mqtt.io/devices/GCM-300Z.html) — SiHAS gas valve | ✅ | no | 2026-12-11 |
 | ShinaSystem [HQM-300Z](https://www.zigbee2mqtt.io/devices/HQM-300Z.html) — SiHAS Zigbee Wireless Round Thermostat | ✅ | no | 2026-12-07 |
 | ShinaSystem [ISM300Z3](https://www.zigbee2mqtt.io/devices/ISM300Z3.html) — SiHAS IOT smart inner switch 3 gang | ✅ | no | 2026-11-30 |
 | ShinaSystem [MSM-300ZB](https://www.zigbee2mqtt.io/devices/MSM-300ZB.html) — SiHAS remote control 4 button | ✅ | no | 2026-12-07 |
 | ShinaSystem [OSM-300ZB](https://www.zigbee2mqtt.io/devices/OSM-300ZB.html) — SiHAS Motion Sensor | ✅ | no | 2026-11-30 |
 | ShinaSystem [PMM-300Z1](https://www.zigbee2mqtt.io/devices/PMM-300Z1.html) — SiHAS energy monitor | ✅ | no | 2026-12-04 |
+| ShinaSystem [PMM-300Z3](https://www.zigbee2mqtt.io/devices/PMM-300Z3.html) — SiHAS 3phase energy monitor | ✅ | no | 2026-12-11 |
 | ShinaSystem [SBM300Z1](https://www.zigbee2mqtt.io/devices/SBM300Z1.html) — SiHAS IOT smart switch 1 gang | ✅ | no | 2026-11-30 |
 | ShinaSystem [SBM300Z2](https://www.zigbee2mqtt.io/devices/SBM300Z2.html) — SiHAS IOT smart switch 2 gang | ✅ | no | 2026-11-30 |
 | ShinaSystem [SBM300Z3](https://www.zigbee2mqtt.io/devices/SBM300Z3.html) — SiHAS IOT smart switch 3 gang | ✅ | no | 2026-11-30 |
@@ -3225,9 +3231,11 @@ hardware verification per model): edit that file and run
 | SmartThings [STS-IRM-250](https://www.zigbee2mqtt.io/devices/STS-IRM-250.html) — Motion sensor (2016 model) | ✅ | no | 2026-12-04 |
 | SmartThings [STS-IRM-251](https://www.zigbee2mqtt.io/devices/STS-IRM-251.html) — Motion sensor (2017 model) | ✅ | no | 2026-11-30 |
 | SmartThings [STS-OUT-US-2](https://www.zigbee2mqtt.io/devices/STS-OUT-US-2.html) — Zigbee smart plug with power meter | ✅ | no | 2026-11-30 |
+| SmartThings [STS-PRS-251](https://www.zigbee2mqtt.io/devices/STS-PRS-251.html) — Arrival sensor | ✅ | no | 2026-12-11 |
 | SmartThings [STS-WTR-250](https://www.zigbee2mqtt.io/devices/STS-WTR-250.html) — Water leak sensor (2016 model) | ✅ | no | 2026-11-30 |
 | SmartThings [STSS-IRM-001](https://www.zigbee2mqtt.io/devices/STSS-IRM-001.html) — Motion sensor (2013 model) | ✅ | no | 2026-11-30 |
 | SmartThings [STSS-MULT-001](https://www.zigbee2mqtt.io/devices/STSS-MULT-001.html) — Multipurpose sensor | ✅ | no | 2026-11-30 |
+| SmartThings [STSS-PRES-001](https://www.zigbee2mqtt.io/devices/STSS-PRES-001.html) — Presence sensor | ✅ | no | 2026-12-11 |
 | SmartThings [SZ-SRN12N](https://www.zigbee2mqtt.io/devices/SZ-SRN12N.html) — Smart siren | ✅ | no | 2026-12-06 |
 | SmartThings [WTR-UK-V2](https://www.zigbee2mqtt.io/devices/WTR-UK-V2.html) — Water leak sensor (2015 model) | ✅ | no | 2026-11-30 |
 | Smartwings [WM25L-Z](https://www.zigbee2mqtt.io/devices/WM25L-Z.html) — Roller shade | ✅ | no | 2026-11-30 |

@@ -1,5 +1,6 @@
 //! Local converters of small vendor files (acova, bituo_technik, centralite, ctm, keen_home,
-//! climax, javis, leviton, miele, multir, slacky_diy, vesternet), translated in `hand_locals.py`: expected values from herdsman-converters 26.125.0, run in
+//! climax, javis, leviton, miele, multir, slacky_diy, vesternet, smartthings, shinasystem, lixee,
+//! lytko, moes, profalux), translated in `hand_locals.py`: expected values from herdsman-converters 26.125.0, run in
 //! node on the same messages.
 
 use serde_json::json;
@@ -322,4 +323,219 @@ fn miele_hob_zones() {
             "zone_3_state": "ON", "zone_3_power": 0, "zone_3_mode": "tempcontrol_fry_1",
         })
     );
+}
+
+/// The actions of the responders of `def` for `m` (device in `state`).
+fn responses(
+    reg: &Registry,
+    def: &Definition,
+    dev: &DeviceRecord,
+    state: Json,
+    m: &ZclMessage,
+) -> Vec<Action> {
+    let state = data(state);
+    let dev = Arc::new(dev.test_copy());
+    let meta = Meta::new(def, &dev, reg.store(), &EMPTY, &state);
+    reg.respond(def, m, &meta)
+}
+
+#[test]
+fn smartthings_presence_and_beep() {
+    let reg = registry();
+    let dev = device("tagv4");
+    let def = def_of(&reg, &dev, "STS-PRS-251");
+    let notify = msg(
+        "genBinaryInput",
+        "attributeReport",
+        json!({"presentValue": 1}),
+    );
+    assert_eq!(
+        convert(&reg, &def, &dev, notify.clone()),
+        json!({"presence": true})
+    );
+    let actions = responses(&reg, &def, &dev, json!({}), &notify);
+    assert!(matches!(&actions[1], Action::Timer { key, ms: 100_000, .. } if key == "presence"));
+
+    let r = set_with(&reg, &def, &dev, json!({}), json!({"beep": 5}), "beep").unwrap();
+    assert_eq!(command_of(&r.actions[0]), ("genIdentify", 0, &[5, 0][..]));
+}
+
+#[test]
+fn shinasystem_polls_and_gas_valve() {
+    let reg = registry();
+    let mut dev = device("PMM-300Z3");
+    dev.app_version = Some(9);
+    let def = def_of(&reg, &dev, "PMM-300Z3");
+    let current = msg(
+        "haElectricalMeasurement",
+        "attributeReport",
+        json!({"rmsCurrent": 3}),
+    );
+    let actions = responses(&reg, &def, &dev, json!({}), &current);
+    assert_eq!(
+        format!("{actions:?}")
+            .matches("currentSummReceived")
+            .count(),
+        1,
+        "{actions:?}"
+    );
+    dev.app_version = Some(8);
+    assert!(responses(&reg, &def, &dev, json!({}), &current).is_empty());
+
+    let dev = device("GCM-300Z");
+    let def = def_of(&reg, &dev, "GCM-300Z");
+    let report = msg("genOnOff", "attributeReport", json!({"onOff": 0}));
+    assert_eq!(
+        convert(&reg, &def, &dev, report.clone()),
+        json!({"gas_valve_state": "CLOSE"})
+    );
+    let actions = responses(&reg, &def, &dev, json!({}), &report);
+    assert!(format!("{actions:?}").contains("36871"), "{actions:?}");
+    let set = |value: &str| {
+        set_with(
+            &reg,
+            &def,
+            &dev,
+            json!({}),
+            json!({ "gas_valve_state": value }),
+            "gas_valve_state",
+        )
+    };
+    let r = set("CLOSE").unwrap();
+    assert_eq!(command_of(&r.actions[0]), ("genOnOff", 0, &[][..]));
+    assert_eq!(Json::Object(r.state), json!({"gas_valve_state": "CLOSE"}));
+    let e = set("OPEN").unwrap_err().to_string();
+    assert!(e.contains("Key 'OPEN' not found in: [CLOSE]"), "{e}");
+}
+
+#[test]
+fn lixee_zipulses_settings() {
+    let reg = registry();
+    let dev = device("ZiPulses");
+    let def = def_of(&reg, &dev, "ZiPulses");
+    let report = msg(
+        "seMetering",
+        "attributeReport",
+        json!({"multiplier": 1, "divisor": 1000, "unitOfMeasure": 7}),
+    );
+    assert_eq!(
+        convert(&reg, &def, &dev, report),
+        json!({"multiplier": 1, "divisor": 1000, "unitOfMeasure": "L (litre)"})
+    );
+    let set = |key: &str, value: Json| {
+        set_with(&reg, &def, &dev, json!({}), json!({ key: value }), key).unwrap()
+    };
+    let r = set("unitOfMeasure", json!("m3"));
+    assert_eq!(
+        write_of(&r.actions[0]),
+        ("seMetering", &("768".into(), Some(0x30), json!(1)), None)
+    );
+    assert_eq!(r.actions[1], native_read("seMetering", &["unitOfMeasure"]));
+    let r = set("divisor", json!(100));
+    assert_eq!(
+        write_of(&r.actions[0]),
+        (
+            "seMetering",
+            &("divisor".into(), Some(0x22), json!(100)),
+            None
+        )
+    );
+    assert_eq!(Json::Object(r.state), json!({"divisor": 100}));
+}
+
+#[test]
+fn lytko_thermostat_settings() {
+    let reg = registry();
+    let dev = device("L101Z-SLN");
+    let def = def_of(&reg, &dev, "L101Z-SLN");
+    let mut report = msg(
+        "hvacThermostat",
+        "attributeReport",
+        json!({"minSetpointDeadBand": 15, "30464": 3, "30465": 1}),
+    );
+    report.endpoint = 3;
+    assert_eq!(
+        convert(&reg, &def, &dev, report),
+        json!({"min_setpoint_dead_band_l3": 0.15, "min_setpoint_deadband_l3": 1.5,
+               "sensor_type_l3": "10", "target_temp_first_l3": true})
+    );
+    let set = |key: &str, value: Json| {
+        set_with(&reg, &def, &dev, json!({}), json!({ key: value }), key).unwrap()
+    };
+    let r = set("sensor_type", json!("10"));
+    assert_eq!(
+        write_of(&r.actions[0]),
+        (
+            "hvacThermostat",
+            &("30464".into(), Some(0x30), json!(3)),
+            Some(30583)
+        )
+    );
+    assert_eq!(Json::Object(r.state), json!({"sensor_type": "10"}));
+    let r = set("min_setpoint_deadband", json!(1.5));
+    assert_eq!(
+        write_of(&r.actions[0]),
+        (
+            "hvacThermostat",
+            &("minSetpointDeadBand".into(), Some(0x28), json!(15)),
+            None
+        )
+    );
+}
+
+#[test]
+fn moes_calibration_and_profalux_remote() {
+    let reg = registry();
+    let dev = tuya_device("TS030F", "_TZ3210_sxtfesc6");
+    let def = def_of(&reg, &dev, "ADCBZI01");
+    let report = |v: u8| {
+        msg(
+            "closuresWindowCovering",
+            "attributeReport",
+            json!({"tuyaMotorReversal": v}),
+        )
+    };
+    assert_eq!(
+        convert(&reg, &def, &dev, report(2)),
+        json!({"calibration": "calibrate_reverse"})
+    );
+    assert_eq!(
+        convert(&reg, &def, &dev, report(7)),
+        json!({"calibration": "7"})
+    );
+    let set = |value: &str| {
+        set_with(
+            &reg,
+            &def,
+            &dev,
+            json!({}),
+            json!({ "calibration": value }),
+            "calibration",
+        )
+    };
+    let r = set("calibrate").unwrap();
+    assert_eq!(
+        write_of(&r.actions[0]),
+        (
+            "closuresWindowCovering",
+            &("tuyaMotorReversal".into(), Some(0x30), json!(1)),
+            None
+        )
+    );
+    let e = set("x").unwrap_err().to_string();
+    assert!(
+        e.starts_with("Runtime error: calibration: invalid value 'x'"),
+        "{e}"
+    );
+
+    let dev = device("MAI-ZTP20F");
+    let def = def_of(&reg, &dev, "MAI-ZTP20F");
+    let down = msg(
+        "genLevelCtrl",
+        "commandMove",
+        json!({"movemode": 1, "rate": 50}),
+    );
+    assert_eq!(convert(&reg, &def, &dev, down), json!({"action": "down"}));
+    let stop = msg("genLevelCtrl", "commandStop", json!({}));
+    assert_eq!(convert(&reg, &def, &dev, stop), json!({"action": "stop"}));
 }

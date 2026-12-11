@@ -438,11 +438,15 @@ LOCAL += hand_locals.LOCAL
 
 def conv(name, table):
     if name.startswith("LOCAL:"):
-        src = json.loads(name[6:]).get("src", "")
+        local = json.loads(name[6:])
+        src = local.get("src", "")
         kind = "fz::" if table is FZ else "tz::"
+        types = local.get("type")
         for needle, k, rhai in LOCAL:
             if needle in src and k == kind:
-                return rhai
+                # a translation shared by converters of several clusters takes theirs
+                return (rhai.replace("{CLUSTER}", json.dumps(local.get("cluster")))
+                        .replace("{TYPES}", json.dumps(types if isinstance(types, list) else [types])))
         raise Unsupported(f"local converter {name[6:90]}")
     if name not in table:
         raise Unsupported(f"converter {name}")

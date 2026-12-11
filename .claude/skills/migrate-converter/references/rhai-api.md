@@ -574,7 +574,8 @@ Script fromZigbee: herdsman `convert: (model, msg, publish, options, meta) => {.
   device writes to the coordinator (a global write) arrive as `type: "write"`, the data keyed like
   a report (`devices/paulmann/500_67.rhai`).
 * A converter's `options` (herdsman's `options: [exposes.options.x()]`) are exposes:
-  `e::simulated_brightness()`, `e::transition()`, `e::measurement_poll_interval()`, or built with
+  `e::simulated_brightness()`, `e::transition()`, `e::measurement_poll_interval()`,
+  `e::no_occupancy_since_false()`, or built with
   `e::numeric(..)` etc.
 * `utils.addActionGroup(payload, msg, model)` → `add_action_group(payload, msg)` (sets `action_group`
   from `msg.group_id`, the APS group the command was sent to; 0 means none).

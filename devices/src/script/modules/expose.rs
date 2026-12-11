@@ -293,6 +293,7 @@ pub(in crate::script) fn expose_module() -> Module {
         "tamper" => presets::tamper,
         "measurement_poll_interval" => presets::measurement_poll_interval,
         "simulated_brightness" => presets::simulated_brightness,
+        "no_occupancy_since_false" => presets::no_occupancy_since_false,
         "transition" => presets::transition,
         "temperature" => presets::temperature,
         "humidity" => presets::humidity,
