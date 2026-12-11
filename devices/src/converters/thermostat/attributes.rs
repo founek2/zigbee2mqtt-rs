@@ -3,10 +3,7 @@
 use anyhow::{Result, bail};
 use serde_json::{Value as Json, json};
 
-use super::{
-    CLUSTER, PROGRAMMING_MODES, Publish, attribute, cluster_attribute, setpoint_value,
-    thermostat_unit,
-};
+use super::{CLUSTER, PROGRAMMING_MODES, Publish, attribute, cluster_attribute, setpoint_value};
 use crate::converters::cluster_command;
 use crate::number::number_json;
 use crate::utils::{assert_object, get_key};
@@ -56,12 +53,10 @@ pub fn tz_setpoint_limit(limit: SetpointLimit) -> ToZigbee {
     let key = limit.key();
     // herdsman's min_heat_setpoint_limit asserts the number without naming the property
     let named = (limit != SetpointLimit::MinHeat).then_some(key);
-    attribute(
-        key,
-        limit.attribute(),
-        vec![thermostat_unit()],
-        move |v, meta| setpoint_value(v, meta, named),
-    )
+    // herdsman reads the thermostat_unit option here without declaring it
+    attribute(key, limit.attribute(), vec![], move |v, meta| {
+        setpoint_value(v, meta, named)
+    })
 }
 
 /// A converter writing the value as it is, without a state.

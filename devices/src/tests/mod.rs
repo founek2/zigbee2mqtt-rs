@@ -56,6 +56,7 @@ mod thermostats;
 mod tuya;
 mod vendor_extends;
 mod vendor_locals;
+mod vendor_locals2;
 mod via_level;
 
 /// An empty payload for the whole test run (no options, state or message).

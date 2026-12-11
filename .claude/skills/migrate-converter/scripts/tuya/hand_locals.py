@@ -162,6 +162,106 @@ LOCAL = [
      '#{ key: ["fan_mode", "fan_state"], convert_set: |key, value, meta| { assert_string(value); '
      'tz::fan_mode().convert_set(key, if value.to_lower() == "on" { "low" } else { value }, meta) }, '
      'convert_get: |key, meta| [zcl::read("hvacFanCtrl", ["fanMode"])] }'),
+
+    # xyzroe.ts zigusb_restart_interval: power the USB port off for `restart` s; the onOff
+    # reporting interval
+    ('await entity.command("genOnOff", "onWithTimedOff", { ctrlbits: 0, ontime: Math.round(value * 10), offwaittime: 0 });\n                return { state: { [key]: value } };',
+     "tz::",
+     '#{ key: ["restart", "interval"], convert_set: |key, value, meta| { assert_number(value, key); '
+     'let state = #{}; state[key] = value; '
+     'let action = if key == "restart" { zcl::command("genOnOff", "onWithTimedOff", #{ ctrlbits: 0, ontime: math_round(value * 10), offwaittime: 0 }) } '
+     'else { zcl::report("genOnOff", "onOff", value, value, 0) }; '
+     '#{ actions: [action], state: state } } }'),
+
+    # niko.ts manuSpecificNikoConfig (devices/niko/base)
+    ('state.child_lock = msg.data.outletChildLock === 0 ? "LOCK" : "UNLOCK";', "fz::", "local::fz_outlet_config()"),
+    ("outletChildLock: value.toLowerCase() === \"lock\" ? 0 : 1,", "tz::", "local::tz_outlet_child_lock()"),
+    ('await entity.write("manuSpecificNikoConfig", { ledEnable: value ? 1 : 0 });\n                await entity.read("manuSpecificNikoConfig", ["outletLedColor"]);',
+     "tz::", "local::tz_led_enable(true)"),
+    ('await entity.write("manuSpecificNikoConfig", { ledEnable: value ? 1 : 0 });\n                return', "tz::", "local::tz_led_enable(false)"),
+    ('const ledColorMap = { 0: "OFF", 255: "ON", 65280: "Blue", 16711680: "Red", 16777215: "Purple" };', "fz::",
+     # 552-72201, its only user, has no `meta`
+     "local::fz_switch_config(false)"),
+    ("throw new Error(`led_color was called with an invalid value (${value})`);", "tz::", "local::tz_led_color()"),
+
+    # yale.ts ZYA-C4-MOD-S (devices/yale/base)
+    ("// reset tamper and battery_low values as these will not self clear and will also be re-reported by device", "fz::",
+     "local::c4_alarm()"),
+    ("result.number_schedule_slots_per_user = data.numberScheduleSlotsPerUser;", "fz::", "local::fz_c4_assa_lock_attribute()"),
+    ('await entity.write("manuSpecificAssaDoorLock", { autoLockTime: (0, utils_1.getFromLookup)(value, lookup) }', "tz::",
+     'local::tz_c4_setting("auto_lock_time", "autoLockTime", [["off", 0], ["30seconds", 30], ["60seconds", 60], ["2minutes", 120], ["3minutes", 180]])'),
+    ('await entity.write("manuSpecificAssaDoorLock", { volume: (0, utils_1.getFromLookup)(value, lookup) }', "tz::",
+     'local::tz_c4_setting("volume", "volume", [["silent", 1], ["low", 2], ["high", 3]])'),
+    # owon.ts PC321 (devices/owon/base)
+    ("if (msg.data.owonL1Energy !== undefined) {", "fz::", "local::fz_pc321_metering()"),
+    ('await entity.command("owonClearMetering", "owonClearMeasurementData", {}, { disableDefaultResponse: true });', "tz::",
+     '#{ key: ["clear_metering"], convert_set: |key, value, meta| #{ actions: [zcl::command("owonClearMetering", "owonClearMeasurementData", #{}, #{ disable_default_response: true })] } }'),
+    # plugwise.ts 106-03 (devices/plugwise/base)
+    ("// Reports pIHeatingDemand between 0 and 100 already", "fz::", "local::fz_thermostat()"),
+    ("// Tom does not automatically send back updated value so ask for it", "tz::", "local::tz_valve_position()"),
+    ("const val = utils.getKey(plugwisePushForceLookup, value, value, Number);", "tz::", "local::tz_push_force()"),
+    ("const val = utils.getKey(plugwiseRadioStrengthLookup, value, value, Number);", "tz::", "local::tz_radio_strength()"),
+    ('await entity.command("hvacThermostat", "plugwiseCalibrateValve", {}, { srcEndpoint: 11, disableDefaultResponse: true });', "tz::",
+     '#{ key: ["calibrate_valve"], convert_set: |key, value, meta| #{ actions: [zcl::command("hvacThermostat", "plugwiseCalibrateValve", #{}, '
+     '#{ src_endpoint: 11, disable_default_response: true })], state: #{ calibrate_valve: value } } }'),
+    # stelpro.ts HT402 (devices/stelpro/base)
+    ("// 'Eco' mode is translated into 'auto' here", "fz::", "local::fz_thermostat()"),
+    ("return { power: msg.data.power };", "fz::",
+     '#{ cluster: "hvacThermostat", types: ' + REPORT + ', convert: |msg, meta| if msg.data.power != () { #{ power: msg.data.power } } }'),
+    ("return { energy: msg.data.energy / 1000 };", "fz::",
+     '#{ cluster: "hvacThermostat", types: ' + REPORT + ', convert: |msg, meta| if msg.data.energy != () { #{ energy: msg.data.energy / 1000.0 } } }'),
+    ('throw new Error("Peak demand duration must be between 0 and 18 hours");', "tz::", "local::tz_peak_demand_icon()"),
+    ('throw new Error("Outdoor temperature must be between -32 and 119 degrees Celsius");', "tz::", "local::tz_outdoor_temperature_display()"),
+    # perenio.ts PEHWE20
+    ("result.last_message_rssi = msg.data.lastMessageRssi;", "fz::",
+     '#{ cluster: "haDiagnostic", types: ' + REPORT + ', convert: |msg, meta| { let r = #{}; '
+     'if msg.data.lastMessageLqi != () { r.last_message_lqi = msg.data.lastMessageLqi; } '
+     'if msg.data.lastMessageRssi != () { r.last_message_rssi = msg.data.lastMessageRssi; } r } }'),
+    ('const property = utils.postfixWithEndpointName("switch_type", msg, model, meta);\n                result[property] = switchTypeLookup[msg.data.presentValue];', "fz::",
+     '#{ cluster: "genMultistateValue", types: ' + REPORT + ', convert: |msg, meta| { let r = #{}; '
+     'if msg.data.presentValue != () { let t = switch msg.data.presentValue { 1 => "momentary_state", 16 => "maintained_state", '
+     '204 => "maintained_toggle", 205 => "momentary_release", 220 => "momentary_press" }; '
+     'if t != () { r[postfix_with_endpoint_name("switch_type", msg, meta)] = t; } } r } }'),
+    ("momentary_state: 0x0001,", "tz::",
+     '#{ key: ["switch_type"], convert_set: |key, value, meta| { assert_string(value, key); '
+     '#{ actions: [zcl::write("genMultistateValue", "presentValue", "uint16", get_from_lookup(value, [["momentary_state", 1], '
+     '["maintained_state", 16], ["maintained_toggle", 204], ["momentary_release", 205], ["momentary_press", 220]]))], '
+     'state: #{ switch_type: value } } }, convert_get: |key, meta| [zcl::read("genMultistateValue", ["presentValue"])] }'),
+    # danfoss.ts 140F1170: the floor sensor is the local temperature; running while below the setpoint
+    ("result.floor_temperature = result.local_temperature;", "fz::",
+     '#{ cluster: "hvacThermostat", types: ' + REPORT + ', convert: |msg, meta| { '
+     'let result = fz::thermostat().convert(msg, meta); if result == () { result = #{}; } '
+     'if result.local_temperature != () { result.floor_temperature = result.local_temperature; } '
+     'let t = if result.local_temperature != () { result.local_temperature } else { meta.state.local_temperature }; '
+     'let sp = if result.occupied_heating_setpoint != () { result.occupied_heating_setpoint } else { meta.state.occupied_heating_setpoint }; '
+     'if t != () && sp != () { result.running_state = if t < sp { "heat" } else { "idle" }; } result } }'),
+    ("return { room_temperature: value !== null && value !== -32768 ? (0, utils_1.precisionRound)(value, 2) / 100 : null };", "fz::",
+     '#{ cluster: "msTemperatureMeasurement", types: ' + REPORT + ', convert: |msg, meta| { let v = msg.data.measuredValue; '
+     'if v != () { #{ room_temperature: if v != -32768 { precision_round(v, 2) / 100.0 } else { () } } } } }'),
+    ("// Work around the thermostat display clamp when crossing below 15C.", "tz::",
+     '#{ key: ["occupied_heating_setpoint"], convert_set: |key, value, meta| { assert_number(value, key); let actions = []; '
+     'if value < 15 { actions += [zcl::write("hvacThermostat", "occupiedHeatingSetpoint", "int16", 1500), zcl::wait(3000)]; } '
+     'actions.push(zcl::write("hvacThermostat", "occupiedHeatingSetpoint", "int16", math_round(value * 100))); '
+     '#{ actions: actions, state: #{ occupied_heating_setpoint: value } } }, '
+     'convert_get: |key, meta| [zcl::read("hvacThermostat", ["occupiedHeatingSetpoint"])] }'),
+    # linptech.ts ES1ZZ(TY): radar settings in manuSpecificTuya2, illuminance from the raw frame
+    ('result.target_distance = msg.data["57354"];', "fz::",
+     '#{ cluster: "manuSpecificTuya2", types: ["attributeReport"], convert: |msg, meta| { let r = #{}; '
+     'for f in [["57354", "target_distance"], ["57355", "motion_detection_distance"], ["57348", "motion_detection_sensitivity"], '
+     '["57349", "static_detection_sensitivity"], ["57345", "presence_keep_time"]] { if msg.data[f[0]] != () { r[f[1]] = msg.data[f[0]]; } } '
+     'if msg.data["57353"] != () { r.led_indicator = msg.data["57353"] == 1; } r } }'),
+    ("const measuredValue = Number(buffer[7]) * 256 + Number(buffer[6]);", "fz::",
+     '#{ cluster: "msIlluminanceMeasurement", types: ["raw"], convert: |msg, meta| { let b = msg.data.raw; '
+     'let v = b.byte(7) * 256 + b.byte(6); #{ illuminance: if v == 0 { 0 } else { math_round(10.0 ** ((v - 1) / 10000.0)) } } } }'),
+    ('await entity.write("manuSpecificTuya2", { 57355: { value, type: 0x21 } });', "tz::",
+     '#{ key: ["motion_detection_distance", "motion_detection_sensitivity", "static_detection_sensitivity", "led_indicator"], '
+     'convert_set: |key, value, meta| { if key != "led_indicator" { assert_number(value, key); } '
+     '#{ actions: [switch key { "motion_detection_distance" => zcl::write("manuSpecificTuya2", 57355, "uint16", value), '
+     '"motion_detection_sensitivity" => zcl::write("manuSpecificTuya2", 57348, "uint8", value), '
+     '"static_detection_sensitivity" => zcl::write("manuSpecificTuya2", 57349, "uint8", value), '
+     '_ => zcl::write("manuSpecificTuya2", 57353, "bool", if js_truthy(value) { 1 } else { 0 }) }] } } }'),
+
+    # last: stelpro's HT402 converter contains the same line (first match wins)
     # schneider_electric.ts S520619: running when the heating demand is 10 % or more
     ('result.running_state = msg.data.pIHeatingDemand >= 10 ? "heat" : "idle";', "fz::",
      '#{ cluster: "hvacThermostat", types: ' + REPORT + ', convert: |msg, meta| { '

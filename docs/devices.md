@@ -531,6 +531,7 @@ hardware verification per model): edit that file and run
 | Develco [WISZB-134](https://www.zigbee2mqtt.io/devices/WISZB-134.html) — Window/door sensor | ✅ | no | 2026-12-06 |
 | Develco [WISZB-137](https://www.zigbee2mqtt.io/devices/WISZB-137.html) — Vibration sensor | ✅ | no | 2026-12-06 |
 | Develco [WISZB-138](https://www.zigbee2mqtt.io/devices/WISZB-138.html) — Window sensor | ✅ | no | 2026-12-06 |
+| DEVI [140F1170](https://www.zigbee2mqtt.io/devices/140F1170.html) — DEVIreg InControl floor heating thermostat | ✅ | no | 2026-12-11 |
 | Digi [XBee](https://www.zigbee2mqtt.io/devices/XBee.html) — Router | ✅ | no | 2026-12-04 |
 | DIRECTSIGNS [DS-Z-001DE](https://www.zigbee2mqtt.io/devices/DS-Z-001DE.html) — RGB + CCT LED Controller | ✅ | no | 2026-11-30 |
 | DIYRuZ [DIYRuZ_Flower](https://www.zigbee2mqtt.io/devices/DIYRuZ_Flower.html) — Flower sensor | ✅ | no | 2026-12-10 |
@@ -1679,6 +1680,7 @@ hardware verification per model): edit that file and run
 | Linkind [ZS230002](https://www.zigbee2mqtt.io/devices/ZS230002.html) — 5-key smart bulb dimmer switch light remote control | ✅ | no | 2026-11-30 |
 | Linkind [ZS232000178](https://www.zigbee2mqtt.io/devices/ZS232000178.html) — 1-key remote control | ✅ | no | 2026-11-30 |
 | Linkoze [LKWSZ211](https://www.zigbee2mqtt.io/devices/LKWSZ211.html) — Scene remote with 2 keys | ✅ | no | 2026-11-30 |
+| Linptech [ES1ZZ(TY)](https://www.zigbee2mqtt.io/devices/ES1ZZ_TY_.html) — mmWave Presence sensor | ✅ | no | 2026-12-11 |
 | Linxura [SCHA-1-MO](https://www.zigbee2mqtt.io/devices/SCHA-1-MO.html) — 4-button smart controller | ✅ | no | 2026-12-07 |
 | Linxura [SHCB-1-MO](https://www.zigbee2mqtt.io/devices/SHCB-1-MO.html) — Aura 12-button smart controller | ✅ | no | 2026-12-07 |
 | LivingWise [LVS-SC7](https://www.zigbee2mqtt.io/devices/LVS-SC7.html) — Scene controller  | ✅ | no | 2026-12-07 |
@@ -1914,9 +1916,11 @@ hardware verification per model): edit that file and run
 | Netvox [Z809A](https://www.zigbee2mqtt.io/devices/Z809A.html) — Power socket with power consumption monitoring | ✅ | no | 2026-11-30 |
 | Netvox [ZB02A](https://www.zigbee2mqtt.io/devices/ZB02A.html) — Wireless wall switch | ✅ | no | 2026-11-30 |
 | Nexelec [Open'R](https://www.zigbee2mqtt.io/devices/Open_R.html) — Open'R CO2, Temperature and Humidity sensor | ✅ | no | 2026-11-30 |
+| Niko [170-33505/170-34605](https://www.zigbee2mqtt.io/devices/170-33505_170-34605.html) — Connected socket outlet | ✅ | no | 2026-12-11 |
 | Niko [552-720X1](https://www.zigbee2mqtt.io/devices/552-720X1.html) — Battery switch with 1 button | ✅ | no | 2026-11-30 |
 | Niko [552-720X2](https://www.zigbee2mqtt.io/devices/552-720X2.html) — Battery switch with 2 buttons | ✅ | no | 2026-11-30 |
 | Niko [552-720X4](https://www.zigbee2mqtt.io/devices/552-720X4.html) — Battery switch with 4 buttons | ✅ | no | 2026-11-30 |
+| Niko [552-72201](https://www.zigbee2mqtt.io/devices/552-72201.html) — Connectable dimmer | ✅ | no | 2026-12-11 |
 | Niko [552-72301](https://www.zigbee2mqtt.io/devices/552-72301.html) — Connectable motor control | ✅ | no | 2026-11-30 |
 | Niko [552-80401](https://www.zigbee2mqtt.io/devices/552-80401.html) — Wireless motion sensor | ✅ | no | 2026-12-06 |
 | Niko [552-80698](https://www.zigbee2mqtt.io/devices/552-80698.html) — Smart plug with side earthing pin | ✅ | no | 2026-12-07 |
@@ -2151,6 +2155,7 @@ hardware verification per model): edit that file and run
 | OWON [DWS312](https://www.zigbee2mqtt.io/devices/DWS312.html) — Door/window sensor | ✅ | no | 2026-11-30 |
 | OWON [OPS305](https://www.zigbee2mqtt.io/devices/OPS305.html) — Ceiling mounted Zigbee presence sensor | ✅ | no | 2026-11-30 |
 | OWON [PB206](https://www.zigbee2mqtt.io/devices/PB206.html) — Panic button | ✅ | no | 2026-11-30 |
+| OWON [PC321](https://www.zigbee2mqtt.io/devices/PC321.html) — 3-Phase clamp power meter | ✅ | no | 2026-12-11 |
 | OWON [PCT504](https://www.zigbee2mqtt.io/devices/PCT504.html) — HVAC fan coil | ✅ | no | 2026-12-10 |
 | OWON [PCT512](https://www.zigbee2mqtt.io/devices/PCT512.html) — Thermostat | ✅ | no | 2026-12-06 |
 | OWON [PIR313-L](https://www.zigbee2mqtt.io/devices/PIR313-L.html) — Light sensor | ✅ | no | 2026-12-04 |
@@ -2222,6 +2227,7 @@ hardware verification per model): edit that file and run
 | Perenio [PECLS01](https://www.zigbee2mqtt.io/devices/PECLS01.html) — Flood alarm device | ✅ | no | 2026-11-30 |
 | Perenio [PECMS01](https://www.zigbee2mqtt.io/devices/PECMS01.html) — Motion sensor | ✅ | no | 2026-12-04 |
 | Perenio [PECWS01](https://www.zigbee2mqtt.io/devices/PECWS01.html) — Door sensor | ✅ | no | 2026-11-30 |
+| Perenio [PEHWE20](https://www.zigbee2mqtt.io/devices/PEHWE20.html) — Two channel single wire mini-relay | ✅ | no | 2026-12-11 |
 | Philio [PAT04-A](https://www.zigbee2mqtt.io/devices/PAT04-A.html) — Water leak detector | ✅ | no | 2026-11-30 |
 | Philips [046677476816](https://www.zigbee2mqtt.io/devices/046677476816.html) — Hue white PAR38 outdoor | ✅ | no | 2026-11-30 |
 | Philips [046677551780](https://www.zigbee2mqtt.io/devices/046677551780.html) — Hue white filament Edison ST19 LED | ✅ | no | 2026-11-30 |
@@ -2816,6 +2822,7 @@ hardware verification per model): edit that file and run
 | Philips [RDM005](https://www.zigbee2mqtt.io/devices/RDM005.html) — Hue smart button | ✅ | no | 2026-11-30 |
 | Phoscon [Hive](https://www.zigbee2mqtt.io/devices/Hive.html) — Battery powered smart LED light | ✅ | no | 2026-11-30 |
 | PLAID SYSTEMS [PS-SPRZMS-SLP3](https://www.zigbee2mqtt.io/devices/PS-SPRZMS-SLP3.html) — Spruce temperature and moisture sensor | ✅ | no | 2026-12-07 |
+| Plugwise [106-03](https://www.zigbee2mqtt.io/devices/106-03.html) — Tom thermostatic radiator valve | ✅ | no | 2026-12-11 |
 | Plugwise [158-01](https://www.zigbee2mqtt.io/devices/158-01.html) — Lisa zone thermostat | ✅ | no | 2026-12-04 |
 | Plugwise [160-01](https://www.zigbee2mqtt.io/devices/160-01.html) — Plug power socket on/off with power consumption monitoring | ✅ | no | 2026-11-30 |
 | Powernity [PO-THCO-EAU](https://www.zigbee2mqtt.io/devices/PO-THCO-EAU.html) — Thermostat radiator valve | ✅ | no | 2026-11-30 |
@@ -3018,6 +3025,7 @@ hardware verification per model): edit that file and run
 | Schneider Electric [WDE002386](https://www.zigbee2mqtt.io/devices/WDE002386.html) — Push button dimmer | ✅ | no | 2026-12-07 |
 | Schneider Electric [WDE002906/MEG5001-0300](https://www.zigbee2mqtt.io/devices/WDE002906_MEG5001-0300.html) — Wiser wireless switch 1-gang or 2-gang | ✅ | no | 2026-11-30 |
 | Schneider Electric [WDE002960](https://www.zigbee2mqtt.io/devices/WDE002960.html) — Push button dimmer | ✅ | no | 2026-12-11 |
+| Schneider Electric [WDE011680](https://www.zigbee2mqtt.io/devices/WDE011680.html) — Smart thermostat | ✅ | no | 2026-12-11 |
 | Schneider Electric [WV704R0A0902](https://www.zigbee2mqtt.io/devices/WV704R0A0902.html) — Wiser radiator thermostat | ✅ | no | 2026-12-11 |
 | Schwaiger [HAL300](https://www.zigbee2mqtt.io/devices/HAL300.html) — Tint LED bulb E27 806 lumen, dimmable, color, white 1800-6500K | ✅ | no | 2026-11-30 |
 | Schwaiger [HAL400](https://www.zigbee2mqtt.io/devices/HAL400.html) — LED Schwaiger HAL400 GU10 dimmable, warm white | ✅ | no | 2026-11-30 |
@@ -3353,6 +3361,7 @@ hardware verification per model): edit that file and run
 | Spotmau [SP-PS3-02](https://www.zigbee2mqtt.io/devices/SP-PS3-02.html) — Smart wall switch - 3 gang | ✅ | no | 2026-11-30 |
 | Spotmau [SP-WS-02](https://www.zigbee2mqtt.io/devices/SP-WS-02.html) — Smart wall switch - Socket | ✅ | no | 2026-11-30 |
 | Sprut.device [Neptun.Smart](https://www.zigbee2mqtt.io/devices/Neptun.Smart.html) — Neptun Smart leak protect module. | ✅ | no | 2026-12-10 |
+| Stelpro [HT402](https://www.zigbee2mqtt.io/devices/HT402.html) — Hilo thermostat | ✅ | no | 2026-12-11 |
 | STREDA [BN0-S-03/PW](https://www.zigbee2mqtt.io/devices/BN0-S-03_PW.html) — 2-button wall switch | ✅ | no | 2026-11-30 |
 | STREDA [BN0-T-03/PW](https://www.zigbee2mqtt.io/devices/BN0-T-03_PW.html) — 4-button wall switch | ✅ | no | 2026-11-30 |
 | STREDA [BN1-1-03/PW](https://www.zigbee2mqtt.io/devices/BN1-1-03_PW.html) — Outlet | ✅ | no | 2026-11-30 |
@@ -4015,6 +4024,7 @@ hardware verification per model): edit that file and run
 | Xiaomi [ZNCZ03LM](https://www.zigbee2mqtt.io/devices/ZNCZ03LM.html) — Mi smart plug TW | ✅ | no | 2026-12-04 |
 | Xiaomi [ZNCZ04LM](https://www.zigbee2mqtt.io/devices/ZNCZ04LM.html) — Mi smart plug EU | ✅ | no | 2026-12-04 |
 | XingHuoYuan [X2SK11](https://www.zigbee2mqtt.io/devices/X2SK11.html) — Smart socket | ✅ | no | 2026-11-30 |
+| xyzroe [ZigUSB_C6](https://www.zigbee2mqtt.io/devices/ZigUSB_C6.html) — Zigbee USB switch with monitoring | ✅ | no | 2026-12-11 |
 | Yale [LIA](https://www.zigbee2mqtt.io/devices/LIA.html) — Digital Lock Lia | ✅ | no | 2026-12-10 |
 | Yale [SOLIS01](https://www.zigbee2mqtt.io/devices/SOLIS01.html) — Solis digital lock | ✅ | no | 2026-12-10 |
 | Yale [YAYRD256HA2619](https://www.zigbee2mqtt.io/devices/YAYRD256HA2619.html) — Assure lock SL | ✅ | no | 2026-12-10 |
@@ -4044,6 +4054,7 @@ hardware verification per model): edit that file and run
 | Yale [YRL226L TS](https://www.zigbee2mqtt.io/devices/YRL226L_TS.html) — Assure lock SL | ✅ | no | 2026-12-10 |
 | Yale [YRL256 TS](https://www.zigbee2mqtt.io/devices/YRL256_TS.html) — Assure lock | ✅ | no | 2026-12-10 |
 | Yale [YRM476](https://www.zigbee2mqtt.io/devices/YRM476.html) — Assure lock | ✅ | no | 2026-12-10 |
+| Yale [ZYA-C4-MOD-S](https://www.zigbee2mqtt.io/devices/ZYA-C4-MOD-S.html) — Control4 module for Yale KeyFree/Keyless/Doorman/Assure/nexTouch locks | ✅ | no | 2026-12-11 |
 | Yandex [YNDX-00518](https://www.zigbee2mqtt.io/devices/YNDX-00518.html) — Thermostatic radiator valve | ✅ | no | 2026-12-07 |
 | Yandex [YNDX-00591](https://www.zigbee2mqtt.io/devices/YNDX-00591.html) — Window cover | ✅ | no | 2026-11-30 |
 | Yandex [YNDX_00526](https://www.zigbee2mqtt.io/devices/YNDX_00526.html) — Contact sensor | ✅ | no | 2026-11-30 |

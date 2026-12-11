@@ -168,3 +168,90 @@ fn fz_yayrd256_alarm() {
         } }],
     })
 }
+
+// fzLocal.c4_alarm (ZYA-C4-MOD-S): lock alarms of the ASSA cluster (64512); tamper and battery_low
+// don't clear by themselves, so an alarm without them resets them. The battery level is read after
+// each alarm (c4_alarm_read).
+fn fz_c4_alarm() {
+    #{ cluster: "genAlarms", types: ["commandAlarm"],
+       convert: |msg, meta| {
+           if msg.data.clusterid != 64512 { return #{}; }
+           let result = switch msg.data.alarmcode {
+               9 => #{ state: "UNLOCKED", lock_state: "not_fully_locked", alarm: "deadbolt_jammed" },
+               18 => #{ action: "keypad_lock", state: "LOCKED", lock_state: "locked" },
+               19 => #{ action: "keypad_unlock", state: "UNLOCKED", lock_state: "unlocked" },
+               21 => #{ action: "manual_lock_key_or_thumbturn", state: "LOCKED", lock_state: "locked" },
+               22 => #{ action: "manual_unlock_key_or_thumbturn", state: "UNLOCKED", lock_state: "unlocked" },
+               24 => #{ action: "lock_module", state: "LOCKED", lock_state: "locked" },
+               25 => #{ action: "unlock_module", state: "UNLOCKED", lock_state: "unlocked" },
+               27 => #{ action: "auto_lock", state: "LOCKED", lock_state: "locked" },
+               32 => #{ action: "manual_lock_touch", state: "LOCKED", lock_state: "locked" },
+               48 => #{ alarm: "lock_reset_to_factory_defaults" },
+               112 => #{ alarm: "master_code_changed" },
+               113 => #{ alarm: "duplicate_pin_code_error" },
+               128 => #{ alarm: "battery_replaced", battery_low: false },
+               129 => #{ alarm: "handing_cycle_completed_right" },
+               130 => #{ alarm: "rf_module_power_cycled" },
+               131 => #{ alarm: "handing_cycle_completed_left" },
+               161 => #{ alarm: "tamper_alarm_keypad_attempts", tamper: true },
+               162 => #{ alarm: "tamper_alarm_front_escutcheon", tamper: true },
+               167 => #{ alarm: "tamper_alarm_low_battery", tamper: true, battery_low: true },
+               168 => #{ alarm: "tamper_alarm_critical_battery", tamper: true, battery_low: true },
+               169 => #{ alarm: "low_battery", battery_low: true },
+           };
+           if result == () {
+               throw `Key '${js_string(msg.data.alarmcode)}' not found in: [9, 18, 19, 21, 22, 24, 25, 27, 32, 48, 112, 113, 128, 129, 130, 131, 161, 162, 167, 168, 169]`;
+           }
+           if !("tamper" in result) { result.tamper = false; }
+           if !("battery_low" in result) { result.battery_low = false; }
+           result
+       } }
+}
+
+fn c4_alarm() {
+    extend(#{
+        from_zigbee: [fz_c4_alarm()],
+        // the lock's attributes aren't reported: read the battery level (a failure is only logged)
+        responders: [#{ cluster: "genAlarms", types: ["commandAlarm"],
+            respond: |msg, meta| [zcl::optional(zcl::read("manuSpecificAssaDoorLock", ["batteryLevel"], #{ endpoint: msg.endpoint }))] }],
+    })
+}
+
+// fzLocal.c4_assa_lock_attribute: the lock's settings (a value 0 / false is skipped, as herdsman's
+// truthiness checks do; `language` lands in lock_mode as in herdsman)
+fn fz_c4_assa_lock_attribute() {
+    #{ cluster: "manuSpecificAssaDoorLock", types: ["readResponse"],
+       convert: |msg, meta| {
+           let data = msg.data;
+           let result = #{};
+           if js_truthy(data.autoLockTime) {
+               result.auto_lock_time = get_from_lookup(data.autoLockTime, [["0", "off"], ["30", "30seconds"], ["60", "60seconds"], ["120", "2minutes"], ["180", "3minutes"]]);
+           }
+           if js_truthy(data.wrongCodeAttempts) { result.wrong_code_attempts = data.wrongCodeAttempts; }
+           if js_truthy(data.shutdownTime) { result.shutdown_time = data.shutdownTime; }
+           if js_truthy(data.batteryLevel) { result.battery = data.batteryLevel; result.battery_low = data.batteryLevel <= 15; }
+           if js_truthy(data.insideEscutcheonLED) { result.inside_escutcheon_led = data.insideEscutcheonLED == 1; }
+           if js_truthy(data.volume) { result.volume = get_from_lookup(data.volume, [["1", "silent"], ["2", "low"], ["3", "high"]]); }
+           if js_truthy(data.lockMode) { result.lock_mode = get_from_lookup(data.lockMode, [["0", "normal"], ["1", "vacation"], ["2", "privacy"]]); }
+           if js_truthy(data.language) { result.lock_mode = get_from_lookup(data.language, [["1", "english"], ["2", "spanish"], ["3", "french"]]); }
+           if js_truthy(data.allCodesLockout) { result.all_codes_lockout = data.allCodesLockout; }
+           if js_truthy(data.oneTouchLocking) { result.one_touch_locking = data.oneTouchLocking; }
+           if js_truthy(data.privacyButtonSetting) { result.privacy_button = data.privacyButtonSetting; }
+           if js_truthy(data.numberLogRecordsSupported) { result.number_log_records_supported = data.numberLogRecordsSupported; }
+           if js_truthy(data.numberPinsSupported) { result.number_pins_supported = data.numberPinsSupported; }
+           if js_truthy(data.numberScheduleSlotsPerUser) { result.number_schedule_slots_per_user = data.numberScheduleSlotsPerUser; }
+           if js_truthy(data.alarmMask) { result.alarm_mask = data.alarmMask; }
+           result
+       } }
+}
+
+fn tz_c4_setting(key, attribute, lookup) {
+    #{ key: [key],
+       convert_set: |key, value, meta| {
+           let state = #{};
+           state[key] = value;
+           #{ actions: [zcl::write("manuSpecificAssaDoorLock", attribute, "uint8", get_from_lookup(value, lookup), #{ disable_default_response: true })],
+              state: state }
+       },
+       convert_get: |key, meta| [zcl::read("manuSpecificAssaDoorLock", [attribute])] }
+}
