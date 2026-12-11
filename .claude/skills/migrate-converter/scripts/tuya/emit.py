@@ -380,6 +380,9 @@ TZ = {**{f"tz.{k}": f"tz::{k}()" for k in ("identify", "squawk", "TYZB01_on_off"
 # local converters of devices/tuya.ts, recognised by their source; `local::` ones are in the base
 # module devices/tuya/base/local.rhai (the script gets `import "local";`)
 LOCAL = [("scene_${msg.endpoint.ID}", "fz::", "local::fz_ts0726_action()"),
+         # heiman.ts fzLocal.heimanClusterSpecialfz / heiman_scenes (devices/heiman/base/local.rhai)
+         ("const smokeSirenLookup = {", "fz::", "local::fz_heiman_cluster_special()"),
+         ('commandCinema: "cinema"', "fz::", "local::fz_heiman_scenes()"),
          # yale.ts fzLocal.ymc_action / solis_action / lia_action, YAYRD256HA2619's alarms
          # (devices/yale/base/local.rhai)
          ("action_source_user: msg.data[5]", "fz::", "local::fz_ymc_action()"),
@@ -1229,6 +1232,21 @@ VENDOR_EXTENDS = {
     "develco.readGenBasicPrimaryVersions": "develco::read_gen_basic_primary_versions()",
     "develco.faultStatus": "develco::fault_status()",
     "develco.batteryLowAA": "develco::battery_low_aa()",
+    # heiman.ts heimanExtend members (devices/heiman/base/local.rhai)
+    "heiman.addCustomClusterHeimanSpecificScenes": "local::specific_scenes_cluster()",
+    "heiman.heimanExtend.heimanClusterRadar": "local::radar_cluster()",
+    "heiman.heimanExtend.heimanClusterRadarActiveIndicatorExtend": "local::radar_active_indicator()",
+    "heiman.heimanExtend.heimanClusterRadarSubRegionEnableExtend": "local::radar_sub_region_enable()",
+    "heiman.heimanExtend.heimanClusterRadarSensitivityExtend": "local::radar_sensitivity()",
+    "heiman.heimanExtend.heimanClusterRadarCellMountedTableExtend": "local::radar_cell_mounted_table()",
+    "heiman.heimanExtend.heimanClusterRadarWallMountedTableExtend": "local::radar_wall_mounted_table()",
+    "heiman.heimanExtend.heimanClusterRadarSubRegionIsolationTableExtend": "local::radar_sub_region_isolation_table()",
+    "heiman.heimanExtend.heimanClusterRadarSenseExtend": "local::radar_sense()",
+    "heiman.heimanExtend.heimanClusterLegacyIlluminanceExtend": "local::legacy_illuminance()",
+    "heiman.heimanExtend.heimanClusterDeviceFaultState": "local::device_fault_state()",
+    "heiman.heimanExtend.heimanClusterSensorWifiExposure": "local::sensor_wifi_exposure()",
+    "heiman.heimanExtend.heimanClusterSensorActiveTrigger": "local::sensor_active_trigger()",
+    "heiman.heimanExtend.heimanClusterSensorTestTrigger": "local::sensor_test_trigger()",
     # lib/adurosmart.ts onOffReporting(): configure only
     "adurosmart.onOffReporting": 'extend(#{ configure: [zcl::bind("genOnOff", #{ endpoint: 1 }), '
                                  'zcl::report("genOnOff", "onOff", 0, 300, 1, #{ endpoint: 1 })] })',
@@ -1970,10 +1988,13 @@ def configure(src):
             else:
                 raise Unsupported("configure array")
         return c
-    m = re.match(r"(?:async )?\(device(?:, coordinatorEndpoint(?:, \w+)?)?\) => \{", src)
+    m = re.match(r"(?:async )?\(device(?:, (\w+)(?:, \w+)?)?\) => \{", src)
     if not m:
         raise Unsupported("configure form")
     body = src[m.end():src.rindex("}")]
+    if m.group(1) and m.group(1) != "coordinatorEndpoint":
+        # another name of the coordinator endpoint (`cordinatorEndpoint` in heiman.ts)
+        body = re.sub(r"(?<![\w.$])%s(?![\w$])" % re.escape(m.group(1)), "coordinatorEndpoint", body)
     c.stmts(body, {})
     return c
 

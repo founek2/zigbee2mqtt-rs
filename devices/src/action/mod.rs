@@ -230,6 +230,8 @@ pub struct ZclOptions {
     pub disable_recovery: bool,
     /// `{srcEndpoint}`: the coordinator endpoint it is sent from (`None`: endpoint 1)
     pub src_endpoint: Option<u8>,
+    /// `{manufacturerCode: null}`: sent without a manufacturer code, the cluster's included
+    pub no_manufacturer_code: bool,
 }
 
 impl ZclOptions {

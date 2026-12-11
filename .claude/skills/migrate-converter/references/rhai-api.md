@@ -613,7 +613,8 @@ Script fromZigbee: herdsman `convert: (model, msg, publish, options, meta) => {.
   `cluster_attribute_value(msg, cluster, attribute)` (`()` when not cached); `device.dateCode` →
   `meta.device.date_code`.
 * JavaScript's `Number(v)` → `js_number(v)` (NaN when not a number; `utils.toNumber` is `to_number`,
-  which throws), `Math.round(v)` → `math_round(v)` (halves towards +infinity, for ints too),
+  which throws), `Number.parseInt(v, 10)` / `parseInt(v)` → `js_parse_int(v)` (NaN when `v`
+  doesn't start with an integer; Rhai's `parse_int` throws), `Math.round(v)` → `math_round(v)` (halves towards +infinity, for ints too),
   `JSON.parse(s)` → `parse_json(s)` (throws on invalid JSON), `String(v)` / `${v}` of a number →
   `js_string(v)` (`8`, not `8.0`).
 * Node `Buffer` on byte arrays (raw datapoints, octet strings), as methods named after Node's:
@@ -712,6 +713,7 @@ for (its failure is only logged).
 | `for (const id of [2, 3]) { const ep = device.getEndpoint(id); if (ep) { await ep.bind(...); ... } }` | `zcl::for_endpoints([2, 3], [zcl::bind("genOnOff"), zcl::read(...)])` (actions without an endpoint run on each endpoint the device has) |
 | `reporting.onOff(ep)` / `ep.configureReporting("genOnOff", [{attribute: "onOff", minimumReportInterval: 0, maximumReportInterval: 3600, reportableChange: 0}])` | `zcl::report("genOnOff", "onOff", 0, 3600, 0)`. Take the numbers from herdsman's `lib/reporting.ts` for the `reporting.*` helpers |
 | `ep.write(cluster, {...}, {profileId: 0xC001})` | add `profile: 0xc001` to the options of `zcl::read/write/command` (Z-Stack then sends from the endpoint registered with that profile) |
+| `ep.command(cluster, cmd, payload, {manufacturerCode: null})` | add `manufacturer_code: ()` to the options of `zcl::read/write/command`: sent without a manufacturer code, not even the custom cluster's |
 | `ep.write(cluster, {...}, {srcEndpoint: 110})` | add `src_endpoint: 110` to the options of `zcl::read/write/command` (the coordinator endpoint it is sent from) |
 | `ep.read(cluster, [...], {sendPolicy: "queue"})`, `{disableRecovery: true}` | add `send_policy: "queue"` (herdsman's names: `immediate`, `bulk`, `queue`, `keep-payload`, `keep-command`, `keep-cmd-undiv`) or `disable_recovery: true` to the options of `zcl::read/write/command`. Port them wherever herdsman passes them, `bosch.manufacturerOptions` (which carries `sendPolicy: "immediate"`) included. Without one the request gets herdsman's default for its command |
 | `ep.read("genBasic", ["modelId"], {manufacturerCode})` | `zcl::read("genBasic", ["modelId"], #{ manufacturer_code: 0x115f, endpoint: 1 })` |

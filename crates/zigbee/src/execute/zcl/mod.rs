@@ -29,8 +29,8 @@ struct ZclTarget<'a> {
 }
 
 impl ZclTarget<'_> {
-    /// A global request to this target, with the request's options.
-    fn global(&self, command: u8, payload: Vec<u8>) -> ZclRequest {
+    /// A global request to this target with its manufacturer code, and the request's options.
+    fn global(&self, command: u8, payload: Vec<u8>, manufacturer_code: Option<u16>) -> ZclRequest {
         ZclRequest::global(
             self.dev.nwk_addr,
             self.endpoint,
@@ -38,6 +38,7 @@ impl ZclTarget<'_> {
             command,
             payload,
         )
+        .manufacturer(manufacturer_code)
         .options(&self.options)
     }
 
@@ -309,9 +310,7 @@ impl Zigbee {
         let clusters = t.clusters();
         let (ids, manufacturer_code) =
             resolve_read(&clusters, t.cluster, attributes, manufacturer_code)?;
-        let req = t
-            .global(cmd::READ, zcl::encode_read(&ids))
-            .manufacturer(manufacturer_code);
+        let req = t.global(cmd::READ, zcl::encode_read(&ids), manufacturer_code);
         let mut values = Map::new();
         let Some(f) = self.zcl_request(req).await? else {
             return Ok(values);
@@ -344,8 +343,7 @@ impl Zigbee {
             resolve_write(&t.clusters(), t.cluster, attributes, manufacturer_code)?;
         // herdsman's `disableResponse` still sends a Write: only its response isn't waited for
         let req = t
-            .global(cmd::WRITE, zcl::encode_write(&attrs)?)
-            .manufacturer(manufacturer_code)
+            .global(cmd::WRITE, zcl::encode_write(&attrs)?, manufacturer_code)
             .wait(!disable_response);
         if let Some(f) = self.zcl_request(req).await?
             && f.header.command == cmd::WRITE_RSP
@@ -397,9 +395,11 @@ impl Zigbee {
             .ok_or_else(|| anyhow!("unknown attribute '{attribute}'"))?;
         let dt = dt.ok_or_else(|| anyhow!("data type of attribute '{attribute}' unknown"))?;
         let payload = zcl::encode_configure_reporting(id, dt, min, max, change)?;
-        let req = t
-            .global(cmd::CONFIGURE_REPORTING, payload)
-            .manufacturer(clusters.request_manufacturer(t.cluster, manuf));
+        let req = t.global(
+            cmd::CONFIGURE_REPORTING,
+            payload,
+            clusters.request_manufacturer(t.cluster, manuf),
+        );
         if let Some(f) = self.zcl_request(req).await? {
             zcl::ZclStatusError::check(zcl::parse_status_records(&f.payload), || {
                 format!("configure reporting {}/{attribute}", t.cluster_name)

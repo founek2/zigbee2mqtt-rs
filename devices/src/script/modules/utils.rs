@@ -58,6 +58,10 @@ pub(in crate::script) fn register_utils(engine: &mut Engine) {
     engine.register_fn("js_number", |value: Dynamic| -> f64 {
         js::number(&to_json(&value))
     });
+    // `Number.parseInt(value, 10)` (NaN when it doesn't start with an integer)
+    engine.register_fn("js_parse_int", |value: Dynamic| -> f64 {
+        js::parse_int(&to_json(&value))
+    });
     // `String(value)` (`${value}` in a template literal): `50` for 50.0, "NaN", ...
     engine.register_fn("js_string", |value: Dynamic| -> String {
         js::string(&to_json(&value))

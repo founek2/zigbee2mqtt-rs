@@ -40,7 +40,8 @@ fn command_payload(
 
 /// herdsman's request options in the options map: `profile: 0xc001` (`{profileId}`),
 /// `send_policy: "immediate"` (`{sendPolicy}`), `disable_recovery: true`
-/// (`{disableRecovery}`), `src_endpoint: 110` (`{srcEndpoint}`). With none of them the action goes as it is.
+/// (`{disableRecovery}`), `src_endpoint: 110` (`{srcEndpoint}`), `manufacturer_code: ()`
+/// (`{manufacturerCode: null}`: no manufacturer code, not even the cluster's). With none of them the action goes as it is.
 fn with_options(action: ZclAction, opts: &Map) -> RhaiResult<Action> {
     let send_policy = match opts.get("send_policy") {
         None => None,
@@ -59,6 +60,8 @@ fn with_options(action: ZclAction, opts: &Map) -> RhaiResult<Action> {
             .and_then(|v| v.as_bool().ok())
             .unwrap_or(false),
         src_endpoint: opt_u8(opts, "src_endpoint"),
+        // `manufacturer_code: ()` (herdsman's `null`); a missing key is no option
+        no_manufacturer_code: opts.get("manufacturer_code").is_some_and(Dynamic::is_unit),
     };
     if options == ZclOptions::default() {
         return Ok(Action::Zcl(action));
@@ -604,6 +607,7 @@ mod tests {
                     send_policy: Some(SendPolicy::Immediate),
                     disable_recovery: true,
                     src_endpoint: Some(110),
+                    no_manufacturer_code: false,
                 },
                 action: Box::new(read.clone()),
             }

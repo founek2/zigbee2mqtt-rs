@@ -118,6 +118,7 @@ fn request_options_go_into_the_request() {
         send_policy: Some(SendPolicy::Queue),
         disable_recovery: true,
         src_endpoint: Some(110),
+        no_manufacturer_code: false,
     };
     let req = read().options(&options);
     assert_eq!(
@@ -125,4 +126,15 @@ fn request_options_go_into_the_request() {
         (0xc001, Some(SendPolicy::Queue), true)
     );
     assert_eq!((plain.src_endpoint, req.src_endpoint), (1, 110));
+    // herdsman's `{manufacturerCode: null}` drops even the cluster's code
+    let coded = || read().manufacturer(Some(0x120b));
+    assert_eq!(
+        coded().options(&ZclOptions::default()).manufacturer_code,
+        Some(0x120b)
+    );
+    let none = ZclOptions {
+        no_manufacturer_code: true,
+        ..ZclOptions::default()
+    };
+    assert_eq!(coded().options(&none).manufacturer_code, None);
 }

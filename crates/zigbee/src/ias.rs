@@ -22,6 +22,7 @@ const IMMEDIATE: ZclOptions = ZclOptions {
     send_policy: Some(SendPolicy::Immediate),
     disable_recovery: false,
     src_endpoint: None,
+    no_manufacturer_code: false,
 };
 
 /// ssIasZone `enrollRsp` ([`ss_ias_zone::EnrollRsp::accept`]), not waiting for an answer.

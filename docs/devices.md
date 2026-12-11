@@ -950,6 +950,7 @@ hardware verification per model): edit that file and run
 | Heiman [HS1EB/HS1EB-E](https://www.zigbee2mqtt.io/devices/HS1EB_HS1EB-E.html) — Smart emergency button | ✅ | no | 2026-12-04 |
 | Heiman [HS1HT](https://www.zigbee2mqtt.io/devices/HS1HT.html) — Smart temperature & humidity Sensor | ✅ | no | 2026-11-30 |
 | Heiman [HS1HT-N](https://www.zigbee2mqtt.io/devices/HS1HT-N.html) — Smart temperature & humidity Sensor | ✅ | no | 2026-11-30 |
+| Heiman [HS1MIS-3.0](https://www.zigbee2mqtt.io/devices/HS1MIS-3.0.html) — Smart occupancy sensor | ✅ | no | 2026-12-11 |
 | Heiman [HS1MS-EF](https://www.zigbee2mqtt.io/devices/HS1MS-EF.html) — Smart motion sensor | ✅ | no | 2026-11-30 |
 | Heiman [HS1MS-M](https://www.zigbee2mqtt.io/devices/HS1MS-M.html) — Smart motion sensor | ✅ | no | 2026-11-30 |
 | Heiman [HS1RC-EM](https://www.zigbee2mqtt.io/devices/HS1RC-EM.html) — Smart remote controller | ✅ | no | 2026-12-10 |
@@ -965,6 +966,7 @@ hardware verification per model): edit that file and run
 | Heiman [HS2CM-N-DC](https://www.zigbee2mqtt.io/devices/HS2CM-N-DC.html) — Gear window shade motor | ✅ | no | 2026-12-10 |
 | Heiman [HS2DB](https://www.zigbee2mqtt.io/devices/HS2DB.html) — Smart doorbell button | ✅ | no | 2026-12-07 |
 | Heiman [HS2ESK-E](https://www.zigbee2mqtt.io/devices/HS2ESK-E.html) — Smart in wall plug | ✅ | no | 2026-11-30 |
+| Heiman [HS2FD-EF1-3.0](https://www.zigbee2mqtt.io/devices/HS2FD-EF1-3.0.html) — Fall Detection Sensor | ✅ | no | 2026-12-11 |
 | Heiman [HS2HT](https://www.zigbee2mqtt.io/devices/HS2HT.html) — Smart temperature & humidity sensor | ✅ | no | 2026-12-07 |
 | Heiman [HS2NLV](https://www.zigbee2mqtt.io/devices/HS2NLV.html) — Smart notifier | ✅ | no | 2026-12-07 |
 | Heiman [HS2RNL](https://www.zigbee2mqtt.io/devices/HS2RNL.html) — Smart repeater & night light | ✅ | no | 2026-11-30 |
@@ -972,6 +974,7 @@ hardware verification per model): edit that file and run
 | Heiman [HS2SA-EF-3.0](https://www.zigbee2mqtt.io/devices/HS2SA-EF-3.0.html) — Smart smoke alarm | ✅ | no | 2026-11-30 |
 | Heiman [HS2SK](https://www.zigbee2mqtt.io/devices/HS2SK.html) — Smart metering plug | ✅ | no | 2026-11-30 |
 | Heiman [HS2SK_nxp](https://www.zigbee2mqtt.io/devices/HS2SK_nxp.html) — Smart metering plug | ✅ | no | 2026-11-30 |
+| Heiman [HS2SS](https://www.zigbee2mqtt.io/devices/HS2SS.html) — Smart scene switch | ✅ | no | 2026-12-11 |
 | Heiman [HS2SS-E_V03](https://www.zigbee2mqtt.io/devices/HS2SS-E_V03.html) — Smart doorbell button | ✅ | no | 2026-12-07 |
 | Heiman [HS2SW1A/HS2SW1A-N](https://www.zigbee2mqtt.io/devices/HS2SW1A_HS2SW1A-N.html) — Smart switch - 1 gang with neutral wire | ✅ | no | 2026-11-30 |
 | Heiman [HS2SW2A/HS2SW2A-N](https://www.zigbee2mqtt.io/devices/HS2SW2A_HS2SW2A-N.html) — Smart switch - 2 gang with neutral wire | ✅ | no | 2026-11-30 |
@@ -991,6 +994,11 @@ hardware verification per model): edit that file and run
 | Heiman [HS3MS](https://www.zigbee2mqtt.io/devices/HS3MS.html) — Smart motion sensor | ✅ | no | 2026-11-30 |
 | Heiman [HS3SA/HS1SA](https://www.zigbee2mqtt.io/devices/HS3SA_HS1SA.html) — Smart smoke alarm | ✅ | no | 2026-11-30 |
 | Heiman [HS8DS-EFA](https://www.zigbee2mqtt.io/devices/HS8DS-EFA.html) — Door sensor | ✅ | no | 2026-11-30 |
+| Heiman [HS8MIS-EF1-3.0](https://www.zigbee2mqtt.io/devices/HS8MIS-EF1-3.0.html) — PIR sensor | ✅ | no | 2026-12-11 |
+| Heiman [HS8MLS-EF1-3.0](https://www.zigbee2mqtt.io/devices/HS8MLS-EF1-3.0.html) — PIR sensor with night light | ✅ | no | 2026-12-11 |
+| Heiman [HS8OS-EF1-3.0](https://www.zigbee2mqtt.io/devices/HS8OS-EF1-3.0.html) — Human presence sensor | ✅ | no | 2026-12-11 |
+| Heiman [HS9MS-E](https://www.zigbee2mqtt.io/devices/HS9MS-E.html) — Smart motion sensor | ✅ | no | 2026-12-11 |
+| Heiman [M1P-E](https://www.zigbee2mqtt.io/devices/M1P-E.html) — Smart occupancy sensor | ✅ | no | 2026-12-11 |
 | Heiman [PIR_TPV12](https://www.zigbee2mqtt.io/devices/PIR_TPV12.html) — Motion sensor | ✅ | no | 2026-11-30 |
 | Heiman [S1-M](https://www.zigbee2mqtt.io/devices/S1-M.html) — Smart smoke alarm | ✅ | no | 2026-12-07 |
 | Heiman [S1-TL](https://www.zigbee2mqtt.io/devices/S1-TL.html) — Smart smoke alarm | ✅ | no | 2026-12-07 |

@@ -17,6 +17,7 @@ mod extends;
 mod function_args;
 mod generate;
 mod generic;
+mod heiman;
 mod ias;
 mod ias_ace;
 mod ikea;
