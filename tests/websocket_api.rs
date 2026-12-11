@@ -70,8 +70,10 @@ fn start_with_db(dir: &Path, port: u16, extra_config: &str, db: &str) -> Server 
 type Ws =
     tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
 
+/// Waits up to 20 s: a debug build takes about 5 s to index the device scripts, more when the
+/// tests' servers start together on a busy machine.
 async fn connect(url: &str) -> Ws {
-    for _ in 0..100 {
+    for _ in 0..400 {
         if let Ok((ws, _)) = tokio_tungstenite::connect_async(url).await {
             return ws;
         }

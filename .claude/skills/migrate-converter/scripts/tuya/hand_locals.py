@@ -261,6 +261,21 @@ LOCAL = [
      '"static_detection_sensitivity" => zcl::write("manuSpecificTuya2", 57349, "uint8", value), '
      '_ => zcl::write("manuSpecificTuya2", 57353, "bool", if js_truthy(value) { 1 } else { 0 }) }] } } }'),
 
+    # custom_devices_diy.ts fzLocal / tzLocal (devices/custom_devices_diy/base)
+    ('let data = msg.data.stateText; // ZclArray is only for write', 'fz::', 'local::fz_ptvo_switch_uart()'),
+    ('const payload = { 14: { value, type: 0x42 } };', 'tz::', 'local::tz_ptvo_switch_uart()'),
+    ('const writeValue = value === "ZERO" ? 0x00 : 0x01;', 'tz::', '#{ key: ["calibrate"], convert_set: |key, value, meta| if js_truthy(value) { [zcl::write("genAnalogInput", 85, "single", if value == "ZERO" { 0 } else { 1 })] } else { [] }, convert_get: |key, meta| [zcl::read("genAnalogInput", ["presentValue"])] }'),
+    ('return { led: msg.data.onOff === 1 };', 'fz::', 'local::fz_cc2530_router_led()'),
+    ('rssi: data.presentValue,', 'fz::', 'local::fz_cc2530_router_meta()'),
+    ('await entity.command("genOnOff", "onWithTimedOff", { ctrlbits: 0, ontime: Math.round(value / 100), offwaittime: 0 });', 'tz::', 'local::tz_ptvo_switch_trigger()'),
+    ('cpu_temperature: utils.precisionRound(msg.data["41361"], 2),', 'fz::', 'local::fz_zigup()'),
+    ('const lookup = { off: "lockDoor", on: "unlockDoor", toggle: "toggleDoor" };', 'tz::', 'local::tz_zigup_lock()'),
+    ('const battery = (voltage - 2200) / 8;', 'fz::', 'local::fz_multi_zig_sw_battery()'),
+    ('const actionLookup = { 0: "release", 1: "single", 2: "double", 3: "triple", 4: "hold" };', 'fz::', 'local::fz_multi_zig_sw_buttons()'),
+    ('return { [`switch_type_${channel}`]: (0, utils_1.getKey)(switchTypesList, switchType) };', 'fz::', 'local::fz_multi_zig_sw_config()'),
+    ('const data = (0, utils_1.getFromLookup)(value, switchTypesList);', 'tz::', 'local::tz_multi_zig_sw_switch_type()'),
+    ('payload[`brightness_${name}`] = msg.data.presentValue;', 'fz::', 'local::fz_ptvo_analog_input()'),
+    ('await endpoint.read("genAnalogInput", ["presentValue", "description"]);', 'tz::', 'local::tz_ptvo_analog_input()'),
     # sinope.ts HP6000ZB's own converters
     ('const modeLookup = { 0: "off", 3: "cool", 4: "heat", 6: "fan_only", 8: "dry" };', 'fz::', '#{ cluster: "hvacThermostat", types: ["attributeReport", "readResponse"], convert: |msg, meta| { let d = msg.data; let result = #{}; if d.localTemp != () { result.local_temperature = js_parse_float(to_fixed(d.localTemp / 100.0, 1)); } if d.systemMode != () { let mode = switch d.systemMode { 0 => "off", 3 => "cool", 4 => "heat", 6 => "fan_only", 8 => "dry" }; if mode != () { result.system_mode = mode; } } if d.occupiedHeatingSetpoint != () || d.occupiedCoolingSetpoint != () { let v = if js_truthy(d.occupiedHeatingSetpoint) { d.occupiedHeatingSetpoint } else { d.occupiedCoolingSetpoint }; result.occupied_heating_setpoint = js_parse_float(to_fixed(js_number(v) / 100.0, 1)); } result } }'),
     ('result.swing_mode = msg.data["610"] === 1 ? "ON" : "OFF";', 'fz::', '#{ cluster: "manuSpecificSinope", types: ["attributeReport", "readResponse"], convert: |msg, meta| { let d = msg.data; let result = #{}; if d["610"] != () { result.swing_mode = if d["610"] == 1 { "ON" } else { "OFF" }; } if d["613"] != () { result.display_led = if d["613"] == 1 { "ON" } else { "OFF" }; } if d.currentSetpoint != () { result.occupied_heating_setpoint = js_parse_float(to_fixed(d.currentSetpoint / 100.0, 1)); } result } }'),

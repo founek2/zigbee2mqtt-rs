@@ -241,5 +241,10 @@ def expose(e):
         if k in e: out += f".{m}({num(e[k])})"
     for p in e.get("presets", []):
         out += f".with_preset({q(p['name'])}, {json.dumps(p['value'])}, {q(p['description'])})"
+    # withProperty(): a property other than the name (withEndpoint() postfixes it)
+    suffix = f"_{e['endpoint']}" if e.get("endpoint") else ""
+    prop = e.get("property", name)
+    if prop.endswith(suffix) and prop[:len(prop) - len(suffix)] != name:
+        out += f".with_property({q(prop[:len(prop) - len(suffix)])})"
     if e.get("endpoint"): out += f".with_endpoint({q(e['endpoint'])})"
     return out

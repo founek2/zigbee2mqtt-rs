@@ -306,3 +306,22 @@ fn niko_config_and_zigusb_c6_restart() {
     );
     assert_eq!(Json::Object(r.state), json!({"restart": 3}));
 }
+
+/// Stello's Hilo devices use Stelpro's converters (devices/stelpro/base).
+#[test]
+fn stello_uses_stelpro_converters() {
+    let reg = registry();
+    for model in ["STLO-34", "STLO-23"] {
+        let dev = device(model);
+        let def = def_of(&reg, &dev, model);
+        let r = set(&reg, &def, &dev, "peak_demand_icon", json!(2)).unwrap();
+        assert_eq!(
+            write_of(&r.actions[0]),
+            (
+                "hvacThermostat",
+                &("peakDemandIcon".into(), Some(0x21), json!(7200)),
+                None
+            )
+        );
+    }
+}

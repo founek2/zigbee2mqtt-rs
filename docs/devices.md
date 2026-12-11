@@ -461,6 +461,7 @@ hardware verification per model): edit that file and run
 | CTM Lyng [mTouch_Dim](https://www.zigbee2mqtt.io/devices/mTouch_Dim.html) — mTouch Dim OP, touch dimmer | ✅ | no | 2026-12-10 |
 | Current Products Corp [CP180335E-01](https://www.zigbee2mqtt.io/devices/CP180335E-01.html) — Gen. 2 hybrid E-Wand | ✅ | no | 2026-11-30 |
 | Custom devices (DiY) [b-parasite](https://www.zigbee2mqtt.io/devices/b-parasite.html) — b-parasite open source soil moisture sensor | ✅ | no | 2026-12-10 |
+| Custom devices (DiY) [CC2530.ROUTER](https://www.zigbee2mqtt.io/devices/CC2530.ROUTER.html) — CC2530 router | ✅ | no | 2026-12-11 |
 | Custom devices (DiY) [CC2538.ROUTER.V1](https://www.zigbee2mqtt.io/devices/CC2538.ROUTER.V1.html) — MODKAM stick CC2538 router | ✅ | no | 2026-11-30 |
 | Custom devices (DiY) [CC2538.ROUTER.V2](https://www.zigbee2mqtt.io/devices/CC2538.ROUTER.V2.html) — MODKAM stick CC2538 router with temperature sensor | ✅ | no | 2026-11-30 |
 | Custom devices (DiY) [DNCKATSD001](https://www.zigbee2mqtt.io/devices/DNCKATSD001.html) — DNCKAT single key wired wall dimmable light switch | ✅ | no | 2026-11-30 |
@@ -474,10 +475,12 @@ hardware verification per model): edit that file and run
 | Custom devices (DiY) [m5NanoC6](https://www.zigbee2mqtt.io/devices/m5NanoC6.html) — DIY Zigbee light using M5NanoC6 | ✅ | no | 2026-11-30 |
 | Custom devices (DiY) [MHO-C401N](https://www.zigbee2mqtt.io/devices/MHO-C401N.html) — Xiaomi temperature & humidity sensor with custom firmware | ✅ | no | 2026-12-06 |
 | Custom devices (DiY) [MiCASAGasCounter](https://www.zigbee2mqtt.io/devices/MiCASAGasCounter.html) — Zigbee Gas counter | ✅ | no | 2026-12-10 |
+| Custom devices (DiY) [ptvo_counter_2ch](https://www.zigbee2mqtt.io/devices/ptvo_counter_2ch.html) — 2 channel counter | ✅ | no | 2026-12-11 |
 | Custom devices (DiY) [ti.router](https://www.zigbee2mqtt.io/devices/ti.router.html) — Texas Instruments router | ✅ | no | 2026-12-07 |
 | Custom devices (DiY) [TLSR-DIY-ZR01-LIGHT-CCT](https://www.zigbee2mqtt.io/devices/TLSR-DIY-ZR01-LIGHT-CCT.html) — CCT LED lamp/dimmer with custom firmware | ✅ | no | 2026-11-30 |
 | Custom devices (DiY) [ZeeFlora](https://www.zigbee2mqtt.io/devices/ZeeFlora.html) — Flower sensor with rechargeable battery | ✅ | no | 2026-12-10 |
 | Custom devices (DiY) [ZG-204ZL-z](https://www.zigbee2mqtt.io/devices/ZG-204ZL-z.html) — Luminance motion sensor (pvvx/ZigbeeTLc) | ✅ | no | 2026-11-30 |
+| Custom devices (DiY) [ZigUP](https://www.zigbee2mqtt.io/devices/ZigUP.html) — CC2530 based Zigbee relais, switch, sensor and router | ✅ | no | 2026-12-11 |
 | Custom devices (DiY) [ZWallRemote0](https://www.zigbee2mqtt.io/devices/ZWallRemote0.html) — Matts Wall Switch Remote | ✅ | no | 2026-11-30 |
 | CWD [HLL6948V1](https://www.zigbee2mqtt.io/devices/HLL6948V1.html) — Collingwood H2 pro | ✅ | no | 2026-11-30 |
 | CY-LIGHTING [DM A60F](https://www.zigbee2mqtt.io/devices/DM_A60F.html) — 6W smart dimmable E27 lamp 2700K | ✅ | no | 2026-11-30 |
@@ -1817,11 +1820,13 @@ hardware verification per model): edit that file and run
 | MultIR [MIR-SR100](https://www.zigbee2mqtt.io/devices/MIR-SR100.html) — Zigbee SR100 siren | ✅ | no | 2026-12-11 |
 | MultIR [MIR-TE600](https://www.zigbee2mqtt.io/devices/MIR-TE600.html) — Temperature sensor | ✅ | no | 2026-11-30 |
 | MultIR [MIR-WA100](https://www.zigbee2mqtt.io/devices/MIR-WA100.html) — Water leakage sensor | ✅ | no | 2026-11-30 |
+| MySmartHouse [msh.AirQMon](https://www.zigbee2mqtt.io/devices/msh.AirQMon.html) — MSH Air quality sensor | ✅ | no | 2026-12-11 |
 | MySmartHouse [msh.bme280psm](https://www.zigbee2mqtt.io/devices/msh.bme280psm.html) — MSH outdoor thermometer with BME280 | ✅ | no | 2026-11-30 |
 | MySmartHouse [msh.ds18b20psm](https://www.zigbee2mqtt.io/devices/msh.ds18b20psm.html) — MSH outdoor thermometer with DS18B20 | ✅ | no | 2026-11-30 |
 | MySmartHouse [msh.ina226](https://www.zigbee2mqtt.io/devices/msh.ina226.html) — MSH 9-26V, 5A DC Power Meter | ✅ | no | 2026-12-06 |
 | MySmartHouse [msh.ina226m](https://www.zigbee2mqtt.io/devices/msh.ina226m.html) — MSH 9-26V, 5A DC Power Meter, with CPU temperature support | ✅ | no | 2026-12-06 |
 | MySmartHouse [msh.pzem](https://www.zigbee2mqtt.io/devices/msh.pzem.html) — MSH 100A AC DIN Power Meter | ✅ | no | 2026-12-06 |
+| MySmartHouse [msh.pzem.dc](https://www.zigbee2mqtt.io/devices/msh.pzem.dc.html) — MSH 9-30V, 50-300A DC Power Meter | ✅ | no | 2026-12-11 |
 | Müller Licht [404000/404005/404012/404019](https://www.zigbee2mqtt.io/devices/404000_404005_404012_404019.html) — Tint LED bulb GU10/E14/E27 350/470/806 lumen, dimmable, color, opal white | ✅ | no | 2026-12-10 |
 | Müller Licht [404001](https://www.zigbee2mqtt.io/devices/404001.html) — LED bulb E27 806 lumen, dimmable | ✅ | no | 2026-12-04 |
 | Müller Licht [404002](https://www.zigbee2mqtt.io/devices/404002.html) — Tint dim remote control | ✅ | no | 2026-11-30 |
@@ -3244,6 +3249,8 @@ hardware verification per model): edit that file and run
 | Smartenit [4040B](https://www.zigbee2mqtt.io/devices/4040B.html) — Wireless metering 30A dual-load switch/controller | ✅ | no | 2026-11-30 |
 | Smartenit [ZBHT-1](https://www.zigbee2mqtt.io/devices/ZBHT-1.html) — Temperature & humidity sensor  | ✅ | no | 2026-11-30 |
 | SMARTERCURRY [TZE284_aaeasoll](https://www.zigbee2mqtt.io/devices/TZE284_aaeasoll.html) — Illuminance sensor | ✅ | no | 2026-11-30 |
+| smarthjemmet.dk [MULTI-ZIG-SW](https://www.zigbee2mqtt.io/devices/MULTI-ZIG-SW.html) — Multi switch from Smarthjemmet.dk | ✅ | no | 2026-12-11 |
+| smarthjemmet.dk [QUAD-ZIG-SW](https://www.zigbee2mqtt.io/devices/QUAD-ZIG-SW.html) — FUGA compatible switch from Smarthjemmet.dk | ✅ | no | 2026-12-11 |
 | SmartThings [3300-S](https://www.zigbee2mqtt.io/devices/3300-S.html) — Door sensor | ✅ | no | 2026-11-30 |
 | SmartThings [3305-S](https://www.zigbee2mqtt.io/devices/3305-S.html) — Motion sensor (2014 model) | ✅ | no | 2026-12-04 |
 | SmartThings [3315-G](https://www.zigbee2mqtt.io/devices/3315-G.html) — Water sensor | ✅ | no | 2026-11-30 |
@@ -3375,6 +3382,8 @@ hardware verification per model): edit that file and run
 | Spotmau [SP-PS3-02](https://www.zigbee2mqtt.io/devices/SP-PS3-02.html) — Smart wall switch - 3 gang | ✅ | no | 2026-11-30 |
 | Spotmau [SP-WS-02](https://www.zigbee2mqtt.io/devices/SP-WS-02.html) — Smart wall switch - Socket | ✅ | no | 2026-11-30 |
 | Sprut.device [Neptun.Smart](https://www.zigbee2mqtt.io/devices/Neptun.Smart.html) — Neptun Smart leak protect module. | ✅ | no | 2026-12-10 |
+| Stello [STLO-23](https://www.zigbee2mqtt.io/devices/STLO-23.html) — Hilo water heater controller | ✅ | no | 2026-12-11 |
+| Stello [STLO-34](https://www.zigbee2mqtt.io/devices/STLO-34.html) — Hilo thermostat | ✅ | no | 2026-12-11 |
 | Stelpro [HT402](https://www.zigbee2mqtt.io/devices/HT402.html) — Hilo thermostat | ✅ | no | 2026-12-11 |
 | STREDA [BN0-S-03/PW](https://www.zigbee2mqtt.io/devices/BN0-S-03_PW.html) — 2-button wall switch | ✅ | no | 2026-11-30 |
 | STREDA [BN0-T-03/PW](https://www.zigbee2mqtt.io/devices/BN0-T-03_PW.html) — 4-button wall switch | ✅ | no | 2026-11-30 |

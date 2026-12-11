@@ -393,7 +393,9 @@ these definitions like any other. Done this way: acova, BITUO TECHNIK, Centralit
 Keen Home, climax, Javis, Leviton, Miele, MultIR, Slacky-DIY, Vesternet, SmartThings arrival
 sensors, ShinaSystem, LiXee, Lytko, Moes ADCBZI01, Profalux, Schneider Electric (9), Niko, Yale
 ZYA-C4-MOD-S, OWON PC321, Plugwise, Stelpro, Perenio, DEVI, Linptech, xyzroe ZigUSB_C6, Sinopé
-(all 14, Ouellet OTH3600-GA-ZB with them; the display time is `zcl::write_local_time`). Left
+(all 14, Ouellet OTH3600-GA-ZB with them; the display time is `zcl::write_local_time`), Stello
+(in the Stelpro folder), custom_devices_diy's ptvo, ZigUP, CC2530 router and smarthjemmet.dk
+switches, MySmartHouse AirQMon / pzem.dc (in the custom_devices_diy folder). Left
 over because they need a design: Green Power devices (no GP notifications reach scripts), local
 converters keeping state between messages (herdsman's `globalStore`, `Date.now()`), answering a
 device's read request (`readResponse`), sending an attribute report (`entity.report`), and
