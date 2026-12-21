@@ -81,6 +81,11 @@ libraries. Pick one by the package architecture (`DISTRIB_ARCH` in `/etc/openwrt
 
 There are no binaries for MIPS routers, nor for ARM ones without a floating-point unit.
 
+For package-based installation, an unofficial [OpenWrt package feed](https://github.com/PriZZZrak/zigbee2mqtt-rs-openwrt)
+packages the same release binaries with the web UI and an init script as signed `.ipk` (opkg, OpenWrt 24.10) and
+`.apk` (apk, OpenWrt 25.x) packages for `x86_64`, every `aarch64_*` architecture and every `arm_*` architecture with an
+FPU (MIPS, ARMv6 and soft-float ARM routers are not covered).
+
 * The binary takes about 25 MB, plus the web UI if you want it. If the router's flash is too small, put it and the
   data directory on a USB drive.
 * A USB coordinator needs the kernel module of its serial chip, for example `kmod-usb-serial-cp210x`,
