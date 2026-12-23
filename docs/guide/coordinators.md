@@ -22,8 +22,8 @@ serial:
 
 Texas Instruments Z-Stack 3.x.0 / 3.0.x: CC2652P / CC2652R / CC1352P, e.g. Sonoff ZBDongle-P, SMLIGHT, Electrolama.
 Tested on hardware with a Sonoff ZBDongle-P and Z-Stack 3.x.0 firmware 2.7.1.20250321 for coordinator
-bring-up, network parameters, endpoint registration and closing the join window; joining and commanding a
-device are still tested against a simulator only ([known gaps](../reference/compatibility.md#coordinators)).
+bring-up, network parameters, endpoint registration, opening and closing the join window and a real device
+joining; commanding a device is still tested against a simulator only ([known gaps](../reference/compatibility.md#coordinators)).
 
 ```yaml
 serial:

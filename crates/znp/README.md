@@ -72,8 +72,8 @@ hardware flow control off.
 | `ZDO_EXT_NWK_INFO` | **PASS** — PAN `0x1a62`, channel 11, extended PAN `0x00124b0024c2d400` |
 | `AF_REGISTER` endpoint 1 | **PASS** — already registered |
 | `ZDO_MGMT_PERMIT_JOIN_REQ(0)` | **PASS** — join window closed |
-| indication decoding | **PASS** — `ZDO_MSG_CB_INCOMING` and `AF_INCOMING_MSG` seen during startup |
-| `--permit-join` + a real device joining | not yet |
+| `--permit-join` + a real device joining | **PASS** — `ZDO_TC_DEV_IND` for `0x60a423fffe6eca31` at `0x70f2`, then `ZDO_END_DEVICE_ANNCE_IND` |
+| indication decoding | **PASS** — `ZDO_MSG_CB_INCOMING`, `AF_INCOMING_MSG`, `ZDO_TC_DEV_IND` and `ZDO_END_DEVICE_ANNCE_IND` seen during the run |
 | `--onoff` (ZCL `genOnOff` via `AF_DATA_REQUEST` + `AF_DATA_CONFIRM`) | not yet — simulator only |
 | Z-Stack 3.0.x (CC2531) | not yet |
 
@@ -83,8 +83,6 @@ The workspace tests cover the crate's codecs and client against a simulated
 Z-Stack 3.x.0 coordinator (`crates/sim`), which speaks MT frames over a byte
 stream, and `tests/hardware_regression.rs` pins frames captured from the real
 dongle:
-
-
 
 ```sh
 cargo nextest run -p zigbee2mqtt-rs-znp
@@ -106,8 +104,7 @@ the dongle. "The tests pass" is not the same claim.
 - The request and indication set is the subset zigbee2mqtt-rs uses; it is not a
   complete implementation of the MT API.
 - Hardware validation so far covers one dongle and one firmware build. Other
-  boards, Z-Stack 3.0.x, joining a device and sending a command on hardware
-  remain to be tried.
+  boards, Z-Stack 3.0.x and sending a command on hardware remain to be tried.
 
 ## Protocol references
 

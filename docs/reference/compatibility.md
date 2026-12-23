@@ -33,7 +33,7 @@ Devices behave as with zigbee-herdsman-converters 26.139.0.
 | Adapter | Tested |
 |---|---|
 | EmberZNet (`ember`) | on hardware: Sonoff ZBDongle-E with EmberZNet 7.4.1 to 9.1.x |
-| Z-Stack (`zstack`) | on hardware: Sonoff ZBDongle-P with Z-Stack 3.x.0 2.7.1.20250321 (bring-up, network parameters, endpoint registration, closing the join window); joins and commands against a simulator only; CC2531 (Z-Stack 1.2) isn't supported |
+| Z-Stack (`zstack`) | on hardware: Sonoff ZBDongle-P with Z-Stack 3.x.0 2.7.1.20250321 (bring-up, network parameters, endpoint registration, permit join and a real device joining, closing the join window); commands against a simulator only; CC2531 (Z-Stack 1.2) isn't supported |
 | deCONZ (`deconz`) | against a simulator only |
 
 ::: details Known differences per adapter
