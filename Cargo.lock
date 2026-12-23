@@ -2519,7 +2519,9 @@ dependencies = [
  "parking_lot",
  "thiserror",
  "tokio",
+ "tokio-serial",
  "tracing",
+ "tracing-subscriber",
  "zigbee-primitives",
 ]
 

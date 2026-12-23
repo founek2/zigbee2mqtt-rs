@@ -7,7 +7,7 @@ authors = ["Pulzar LLC"]
 description = "Texas Instruments Z-Stack ZNP (Monitor and Test API) frames and an async client, Z-Stack 3.x (zigbee2mqtt-rs fork of zigbee-znp)"
 documentation = "https://docs.rs/zigbee2mqtt-rs-znp"
 readme = "README.md"
-include = ["src/**", "README.md", "LICENSE"]
+include = ["src/**", "examples/**", "tests/**", "README.md", "LICENSE"]
 keywords = ["zigbee", "znp", "z-stack", "ti", "iot"]
 categories = ["embedded", "hardware-support", "network-programming"]
 license = "MIT"
@@ -21,16 +21,25 @@ path = "src/lib.rs"
 default = ["client"]
 ## The async client.
 client = ["dep:tokio"]
+## Serial transport for the `startup` example.
+tokio-transport = ["client", "dep:tokio-serial"]
 
 [dependencies]
 thiserror = { workspace = true }
 tokio = { workspace = true, optional = true, features = ["sync", "time", "rt", "macros", "io-util"] }
+tokio-serial = { workspace = true, optional = true }
 parking_lot = { workspace = true }
 tracing = { workspace = true }
 zigbee-primitives = { workspace = true }
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["sync", "time", "rt", "macros", "rt-multi-thread", "io-util"] }
+tracing-subscriber = { workspace = true }
+
+[[example]]
+name = "startup"
+path = "examples/startup/main.rs"
+required-features = ["tokio-transport"]
 
 [lints.rust]
 missing_docs = "warn"
