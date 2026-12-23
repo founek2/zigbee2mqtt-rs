@@ -1,7 +1,6 @@
 // Xiaomi JTQJ-BF-01LM/BW — Mijia Honeywell gas leak detector
 // Port of the zigbee-herdsman-converters definition (src/devices/lumi.ts, "lumi.sensor_natgas").
-// herdsman waits up to 35 s for the answer to a sensitivity / self-test write; here the usual
-// request timeout applies.
+// The sensitivity / self-test writes wait 35 s for the sleepy detector's answer (`lumi_sleepy`).
 
 device(#{
     zigbee_model: ["lumi.sensor_natgas"],

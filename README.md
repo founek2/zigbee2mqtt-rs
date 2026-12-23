@@ -38,7 +38,7 @@ included). Your zigbee2mqtt data directory is used as it is.
 * [Supported coordinators](https://founek2.github.io/zigbee2mqtt-rs/guide/coordinators):
   EmberZNet (EZSP v13+, e.g. Sonoff ZBDongle-E), Z-Stack 3.x (e.g. Sonoff ZBDongle-P) and deCONZ (ConBee,
   RaspBee)
-* [Supported devices](https://founek2.github.io/zigbee2mqtt-rs/devices): 4557 definitions from 420
+* [Supported devices](https://founek2.github.io/zigbee2mqtt-rs/devices): 4576 definitions from 420
   brands
 * [Adding a device that isn't supported yet](https://founek2.github.io/zigbee2mqtt-rs/device-support/support-new-devices)
 * [Compatibility with zigbee2mqtt](https://founek2.github.io/zigbee2mqtt-rs/reference/compatibility)
