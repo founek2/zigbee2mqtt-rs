@@ -13,7 +13,7 @@ use crate::utils::{assert_string, get_from_lookup, get_from_lookup_by_value, tab
 use crate::{Extend, MessageType, Payload, PayloadExt, REPORT, SetResult, ToZigbee, number_json};
 
 /// `lumiP1Battery`'s `meta.battery.voltageToPercentage`
-pub const P1_BATTERY: VoltageToPercentage = VoltageToPercentage::Range(2850.0, 3000.0);
+pub const P1_BATTERY: VoltageToPercentage = VoltageToPercentage::Range(2850.0, 3000.0, 0.0);
 
 fn battery_voltage_range() -> Expose {
     Expose::composite("battery_voltage_range", "battery_voltage_range", access::SET)

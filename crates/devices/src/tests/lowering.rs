@@ -488,7 +488,7 @@ fn restore_requests_the_recorded_binds_and_reportings() {
         ]
     );
     // without Lumi's `try`: a failure ends it
-    let reporting = Action::Restore(Restore::Reporting);
+    let reporting = Action::Restore(Restore::Reporting(None));
     let Action::Optional(request) = report else {
         unreachable!("an optional request");
     };

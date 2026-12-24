@@ -514,9 +514,10 @@ pub enum Restore {
     /// binds and reporting (herdsman-converters `lumiOutageCountRestoreBindReporting`, for devices
     /// that lose both without announcing themselves)
     BindingsAndReporting,
-    /// reporting only, stopping at the first failure (`ikeaLight`'s `bulbOnEvent`: the binds
-    /// survive a power loss; `m.reconfigureReportingsOnDeviceAnnounce`)
-    Reporting,
+    /// reporting only, of every endpoint or of one, stopping at the first failure
+    /// (`ikeaLight`'s `bulbOnEvent`: the binds survive a power loss;
+    /// `m.reconfigureReportingsOnDeviceAnnounce`; Aurora's rotary dimmers, endpoint by endpoint)
+    Reporting(Option<u8>),
     /// binds and reporting of one endpoint, stopping at the first failure; a manufacturer
     /// specific attribute with its code (Aqara's `w100Restore`)
     Endpoint(u8),

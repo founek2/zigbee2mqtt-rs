@@ -1,0 +1,179 @@
+[
+ {
+  "model": "ZMS-206US-4",
+  "model_id": "TS0601",
+  "manufacturer": "_TZE204_wwaeqnrf",
+  "messages": [
+   {
+    "cluster": "manuSpecificZemismartScreen",
+    "type": "commandUnknownD0",
+    "data": {}
+   },
+   {
+    "cluster": "manuSpecificZemismartScreen",
+    "type": "commandUnknownD2",
+    "data": {}
+   },
+   {
+    "dps": [
+     [
+      1,
+      1,
+      [
+       1
+      ]
+     ],
+     [
+      13,
+      1,
+      [
+       0
+      ]
+     ]
+    ]
+   }
+  ],
+  "sets": [
+   {
+    "key": "state_l2",
+    "value": "ON"
+   }
+  ]
+ },
+ {
+  "model": "ZMZ609-2",
+  "model_id": "TS0601",
+  "manufacturer": "_TZE284_o409r73p",
+  "messages": [
+   {
+    "dps": [
+     [
+      105,
+      0,
+      [
+       0,
+       0,
+       3,
+       65,
+       66,
+       67,
+       0
+      ]
+     ]
+    ]
+   },
+   {
+    "dps": [
+     [
+      106,
+      0,
+      [
+       72,
+       105,
+       0,
+       0
+      ]
+     ]
+    ]
+   },
+   {
+    "dps": [
+     [
+      105,
+      0,
+      [
+       0,
+       0,
+       9,
+       75,
+       195,
+       188
+      ]
+     ]
+    ]
+   },
+   {
+    "dps": [
+     [
+      106,
+      0,
+      [
+       0,
+       0,
+       2,
+       195,
+       188,
+       0,
+       65
+      ]
+     ]
+    ]
+   },
+   {
+    "dps": [
+     [
+      106,
+      0,
+      [
+       0,
+       0
+      ]
+     ]
+    ]
+   },
+   {
+    "dps": [
+     [
+      13,
+      1,
+      [
+       1
+      ]
+     ],
+     [
+      112,
+      2,
+      [
+       0,
+       0,
+       0,
+       5
+      ]
+     ],
+     [
+      113,
+      4,
+      [
+       1
+      ]
+     ],
+     [
+      1,
+      1,
+      [
+       1
+      ]
+     ]
+    ]
+   }
+  ],
+  "sets": [
+   {
+    "key": "name_l2",
+    "value": "Kü"
+   },
+   {
+    "key": "name_l1",
+    "value": ""
+   },
+   {
+    "key": "name_l1",
+    "value": 42
+   },
+   {
+    "key": "state_l1",
+    "value": "OFF"
+   }
+  ]
+ }
+]

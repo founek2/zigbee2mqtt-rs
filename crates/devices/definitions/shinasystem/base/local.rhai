@@ -19,3 +19,27 @@ fn fz_sihas_action() {
            #{ action: `${button}${press}` }
        } }
 }
+
+// fzLocal.sihas_people_cnt: the people count is the integer part of presentValue, the status
+// its first decimal (0 idle, 1 in, 2 out); values above 80 are no count
+fn fz_sihas_people_cnt() {
+    #{ cluster: "genAnalogInput", types: ["attributeReport", "readResponse"],
+       convert: |msg, meta| {
+           let value = precision_round(msg.data.presentValue, 1);
+           let people = precision_round(msg.data.presentValue, 0);
+           if value > 80 { return (); }
+           // lookup[(value * 10) % 10]: a float key that isn't 0, 1 or 2 is undefined
+           let digit = (value * 10.0) % 10.0;
+           let status = if digit == 0.0 { "idle" } else if digit == 1.0 { "in" } else if digit == 2.0 { "out" } else { () };
+           let result = #{ people: people };
+           if status != () { result.status = status; }
+           result
+       } }
+}
+
+// tzLocal.sihas_set_people: the write goes to the first endpoint with genAnalogInput
+fn tz_sihas_set_people() {
+    #{ key: ["people"],
+       convert_set: |key, value, meta| #{ actions: [zcl::write("genAnalogInput", [["presentValue", value]])] },
+       convert_get: |key, meta| [zcl::read("genAnalogInput", ["presentValue"])] }
+}

@@ -150,7 +150,7 @@ fn frozen_until<T>(meta: &Meta, f: impl FnOnce(&mut FrozenUntil) -> T) -> T {
 /// `color_options` / `level_config` written when the state has it `true`, and `on_level`.
 fn bulb_on_announce() -> Action {
     Action::for_device(|dev, _, state| {
-        let mut actions = vec![Action::Restore(Restore::Reporting)];
+        let mut actions = vec![Action::Restore(Restore::Reporting(None))];
         // `device.endpoints[0]`: the first endpoint of the interview, the lowest ID
         let Some(endpoint) = dev.endpoints.values().map(|e| e.ep_id).min() else {
             return actions;

@@ -638,3 +638,9 @@ fn d2g_vendors_match_herdsman() {
 fn script_helpers_match_herdsman() {
     replay(include_str!("fixtures/script_helpers.json"));
 }
+
+/// D4: the Zemismart screen switches' silent commands and datapoints, and their gang names.
+#[test]
+fn d4_tuya_switches_match_herdsman() {
+    replay(include_str!("fixtures/d4.json"));
+}

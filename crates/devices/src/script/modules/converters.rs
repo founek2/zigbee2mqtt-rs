@@ -203,11 +203,12 @@ pub(in crate::script) fn voltage_to_percentage(
         ),
         Some(v) => {
             let r = v.clone().try_cast::<Map>().ok_or(
-                "voltage_to_percentage: expected #{ min, max }, \"3V_1500_2800\" or \"3V_2100\"",
+                "voltage_to_percentage: expected #{ min, max, v_offset }, \"3V_1500_2800\" or \"3V_2100\"",
             )?;
             Some(converters::VoltageToPercentage::Range(
                 opt_f64(&r, "min").ok_or("voltage_to_percentage.min missing")?,
                 opt_f64(&r, "max").ok_or("voltage_to_percentage.max missing")?,
+                opt_f64(&r, "v_offset").unwrap_or(0.0),
             ))
         }
         None => None,

@@ -200,6 +200,8 @@ pub fn write_value(out: &mut Vec<u8>, data_type: u8, value: &Json) -> Result<()>
                 .as_u64()
                 .or_else(|| n.as_f64().map(|f| f as u64))
                 .ok_or_else(|| anyhow::anyhow!("not an unsigned number: {value}")),
+            // Node's `writeUInt8("2")` takes `+value` (NaN is written as 0)
+            Json::String(_) => Ok(crate::js::number(value) as u64),
             _ => bail!("not a number: {value}"),
         }
     };
@@ -344,6 +346,18 @@ mod tests {
         assert_eq!(read(&[3, b'a', 0, 0]), Some(json!("a\0\0")));
         assert_eq!(read(&[0]), Some(json!("")));
         assert_eq!(read(&[0xff]), Some(json!("")));
+    }
+
+    /// Node's `writeUInt8(value)` takes `+value`: DIYRuZ's `{61444: {value: "2", type: 0x30}}`
+    /// is written as 2, a text that isn't a number as 0 (NaN).
+    #[test]
+    fn a_numeric_string_is_written_as_its_number() {
+        let write = |value| {
+            let mut out = vec![];
+            write_value(&mut out, 0x30, &value).map(|()| out)
+        };
+        assert_eq!(write(json!("2")).unwrap(), [2]);
+        assert_eq!(write(json!("x")).unwrap(), [0]);
     }
 
     #[test]

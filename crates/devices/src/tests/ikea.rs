@@ -223,7 +223,7 @@ fn ikea_light_restores_options_on_announce() {
             other => panic!("write expected: {other:?}"),
         })
         .collect();
-    assert_eq!(actions[0], Action::Restore(Restore::Reporting));
+    assert_eq!(actions[0], Action::Restore(Restore::Reporting(None)));
     assert_eq!(
         writes,
         [
@@ -233,7 +233,7 @@ fn ikea_light_restores_options_on_announce() {
     );
     assert_eq!(
         device_actions(&registry(), &def, &dev, &Payload::new(), step),
-        [Action::Restore(Restore::Reporting)]
+        [Action::Restore(Restore::Reporting(None))]
     );
 }
 

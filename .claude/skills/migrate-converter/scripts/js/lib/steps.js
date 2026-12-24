@@ -41,7 +41,12 @@ class Endpoint {
     }));
     this.configuredReportings = (spec.reportings ?? []).map((r) => ({
       cluster: this.cluster(r.cluster),
-      attribute: { ID: r.attribute, type: r.type, manufacturerCode: r.code },
+      attribute: {
+        ID: r.attribute,
+        name: attributeName(device, r.cluster, r.attribute),
+        type: r.type,
+        manufacturerCode: r.code,
+      },
       minimumReportInterval: r.min,
       maximumReportInterval: r.max,
       reportableChange: r.change,
@@ -80,6 +85,8 @@ class Endpoint {
     return this.send({ read: cluster, attributes }, options);
   }
   write(cluster, attributes, options) {
+    // herdsman's `Object.keys(attributes)` (a null payload throws its TypeError)
+    Object.keys(attributes);
     return this.send({ write: cluster, attributes }, options);
   }
   command(cluster, name, payload, options) {
@@ -129,6 +136,13 @@ class Endpoint {
       options,
     );
   }
+}
+
+/** The name herdsman's cluster `cluster` (an ID) gives attribute `id`, else undefined. */
+function attributeName(device, cluster, id) {
+  const clusters = { ...Zcl.Clusters, ...device.customClusters };
+  const found = Object.values(clusters).find((c) => c.ID === cluster);
+  return Object.entries(found?.attributes ?? {}).find(([, a]) => a.ID === id)?.[0];
 }
 
 function clusterName(device, id) {
@@ -231,16 +245,19 @@ async function run(spec, { json, values, clock, polls, reset }) {
     } catch {}
   };
 
+  // zigbee2mqtt's routing of a key with an endpoint name (`state_l1`): the converter gets
+  // the key without it, `endpoint_name` and that endpoint; the message loses the name too
+  const route = (raw) => {
+    const names = def.endpoint?.(device) ?? {};
+    const name = Object.keys(names).find((n) => raw.endsWith(`_${n}`) && n !== 'default');
+    return { names, name, key: name === undefined ? raw : raw.slice(0, -name.length - 1) };
+  };
   const steps = {
     async configure() {
       await def.configure?.(device, { ID: 1, getDevice: () => coordinator }, def);
     },
     async set({ key: raw, value, message }) {
-      // zigbee2mqtt's routing of a key with an endpoint name (`state_l1`): the converter gets
-      // the key without it, `endpoint_name` and that endpoint; the message loses the name too
-      const names = def.endpoint?.(device) ?? {};
-      const name = Object.keys(names).find((n) => raw.endsWith(`_${n}`) && n !== 'default');
-      const key = name === undefined ? raw : raw.slice(0, -name.length - 1);
+      const { names, name, key } = route(raw);
       const strip = (m) =>
         Object.fromEntries(Object.entries(m).map(([k, v]) => [name !== undefined && k.endsWith(`_${name}`) ? k.slice(0, -name.length - 1) : k, v]));
       const converter = def.toZigbee.find((c) => c.key?.includes(key));
@@ -259,10 +276,18 @@ async function run(spec, { json, values, clock, polls, reset }) {
       const result = await converter.convertSet(entity, key, (message ?? { [raw]: value })[raw], meta);
       return result?.state ?? {};
     },
-    async get({ key }) {
+    async get({ key: raw }) {
+      const { names, name, key } = route(raw);
       const converter = def.toZigbee.find((c) => c.key?.includes(key));
-      const meta = { state: { ...state }, message: { [key]: '' }, device, mapped: def, options };
-      const id = def.endpoint?.(device)?.default;
+      const meta = {
+        state: { ...state },
+        message: { [key]: '' },
+        device,
+        mapped: def,
+        options,
+        ...(name === undefined ? {} : { endpoint_name: name }),
+      };
+      const id = name === undefined ? names.default : names[name];
       const entity = (id === undefined ? undefined : device.getEndpoint(id)) ?? device.endpoints[0];
       await converter.convertGet(entity, key, meta);
     },

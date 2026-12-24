@@ -68,6 +68,8 @@ def access_value(v):
 def voltage_curve(v):
     if isinstance(v, dict) and set(v) == {"min", "max"}:
         return f"#{{ min: {v['min']}, max: {v['max']} }}"
+    if isinstance(v, dict) and set(v) == {"min", "max", "vOffset"}:
+        return f"#{{ min: {v['min']}, max: {v['max']}, v_offset: {v['vOffset']} }}"
     if v in ("3V_1500_2800", "3V_2100"):
         return q(v)
     raise Unsupported(f"voltageToPercentage {v}")

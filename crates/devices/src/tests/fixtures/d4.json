@@ -1,0 +1,329 @@
+[
+ {
+  "model": "ZMS-206US-4",
+  "model_id": "TS0601",
+  "manufacturer": "_TZE204_wwaeqnrf",
+  "messages": [
+   {
+    "cluster": "manuSpecificZemismartScreen",
+    "type": "commandUnknownD0",
+    "data": {},
+    "expected": {}
+   },
+   {
+    "cluster": "manuSpecificZemismartScreen",
+    "type": "commandUnknownD2",
+    "data": {},
+    "expected": {}
+   },
+   {
+    "dps": [
+     [
+      1,
+      1,
+      [
+       1
+      ]
+     ],
+     [
+      13,
+      1,
+      [
+       0
+      ]
+     ]
+    ],
+    "expected": {
+     "state_l1": "ON",
+     "state": "OFF"
+    }
+   }
+  ],
+  "sets": [
+   {
+    "key": "state_l2",
+    "value": "ON",
+    "expected": {
+     "state": {
+      "state_l2": "ON"
+     },
+     "actions": [
+      {
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         2,
+         1,
+         [
+          1
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "model": "ZMZ609-2",
+  "model_id": "TS0601",
+  "manufacturer": "_TZE284_o409r73p",
+  "messages": [
+   {
+    "dps": [
+     [
+      105,
+      0,
+      [
+       0,
+       0,
+       3,
+       65,
+       66,
+       67,
+       0
+      ]
+     ]
+    ],
+    "expected": {
+     "name_l1": "ABC"
+    }
+   },
+   {
+    "dps": [
+     [
+      106,
+      0,
+      [
+       72,
+       105,
+       0,
+       0
+      ]
+     ]
+    ],
+    "expected": {
+     "name_l2": "Hi"
+    }
+   },
+   {
+    "dps": [
+     [
+      105,
+      0,
+      [
+       0,
+       0,
+       9,
+       75,
+       195,
+       188
+      ]
+     ]
+    ],
+    "expected": {
+     "name_l1": "Kü"
+    }
+   },
+   {
+    "dps": [
+     [
+      106,
+      0,
+      [
+       0,
+       0,
+       2,
+       195,
+       188,
+       0,
+       65
+      ]
+     ]
+    ],
+    "expected": {
+     "name_l2": "ü"
+    }
+   },
+   {
+    "dps": [
+     [
+      106,
+      0,
+      [
+       0,
+       0
+      ]
+     ]
+    ],
+    "expected": {
+     "name_l2": ""
+    }
+   },
+   {
+    "dps": [
+     [
+      13,
+      1,
+      [
+       1
+      ]
+     ],
+     [
+      112,
+      2,
+      [
+       0,
+       0,
+       0,
+       5
+      ]
+     ],
+     [
+      113,
+      4,
+      [
+       1
+      ]
+     ],
+     [
+      1,
+      1,
+      [
+       1
+      ]
+     ]
+    ],
+    "expected": {
+     "state_l1": "ON"
+    }
+   }
+  ],
+  "sets": [
+   {
+    "key": "name_l2",
+    "value": "Kü",
+    "expected": {
+     "state": {
+      "name_l2": "Kü"
+     },
+     "actions": [
+      {
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         106,
+         0,
+         [
+          0,
+          0,
+          3,
+          75,
+          195,
+          188
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "name_l1",
+    "value": "",
+    "expected": {
+     "state": {
+      "name_l1": ""
+     },
+     "actions": [
+      {
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         105,
+         0,
+         [
+          0,
+          0,
+          0
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "name_l1",
+    "value": 42,
+    "expected": {
+     "state": {
+      "name_l1": 42
+     },
+     "actions": [
+      {
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         105,
+         0,
+         [
+          0,
+          0,
+          2,
+          52,
+          50
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "state_l1",
+    "value": "OFF",
+    "expected": {
+     "state": {
+      "state_l1": "OFF"
+     },
+     "actions": [
+      {
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         1,
+         1,
+         [
+          0
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ]
+    }
+   }
+  ]
+ }
+]

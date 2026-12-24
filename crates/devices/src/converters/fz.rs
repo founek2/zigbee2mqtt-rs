@@ -259,8 +259,9 @@ pub fn battery_voltage_to_percentage(voltage: f64, min: f64, max: f64) -> i64 {
 /// `meta.battery.voltageToPercentage` of `fz.battery` (`utils.batteryVoltageToPercentage`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum VoltageToPercentage {
-    /// `{min, max}`: linear between the two voltages (mV)
-    Range(f64, f64),
+    /// `{min, max, vOffset}`: linear between the two voltages (mV), the offset (0 when not
+    /// given) added to the voltage first
+    Range(f64, f64, f64),
     /// `"3V_1500_2800"`: `235 - 370000 / (voltage + 1)`, clamped to 0..100
     Curve3V1500To2800,
     /// `"3V_2100"`: piecewise linear from 2100 mV (0 %) to 3000 mV (100 %)
@@ -283,7 +284,9 @@ impl VoltageToPercentage {
     )]
     pub(crate) fn percentage(self, voltage: f64) -> i64 {
         match self {
-            Self::Range(min, max) => battery_voltage_to_percentage(voltage, min, max),
+            Self::Range(min, max, offset) => {
+                battery_voltage_to_percentage(voltage + offset, min, max)
+            }
             Self::Curve3V1500To2800 => {
                 let p = 235.0 - 370_000.0 / (voltage + 1.0);
                 js::math_round(p.clamp(0.0, 100.0)) as i64
@@ -456,14 +459,18 @@ pub fn fz_pressure() -> FromZigbee {
     )
 }
 
-/// The `fz.pressure` payload (`10 ** undefined` makes NaN, published as null).
+/// The `fz.pressure` payload (`10 ** undefined` makes NaN, published as null; a message
+/// without `measuredValue`, an offset's read, leaves `pressure` undefined: nothing).
 pub(crate) fn pressure(msg: &ZclMessage, meta: &Meta) -> Payload {
     let pressure = match num(&msg.data, "scaledValue") {
         Some(scaled) => {
             let scale = cached(meta, msg, "msPressureMeasurement", "scale").unwrap_or(f64::NAN);
             scaled / 10f64.powf(scale) / 100.0
         }
-        None => msg.data.get_f64("measuredValue").unwrap_or(f64::NAN),
+        None => match msg.data.get("measuredValue") {
+            None => return Payload::new(),
+            Some(_) => msg.data.get_f64("measuredValue").unwrap_or(f64::NAN),
+        },
     };
     Payload::from_iter([("pressure".into(), number_json(pressure))])
 }

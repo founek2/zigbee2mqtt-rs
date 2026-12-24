@@ -1,0 +1,1564 @@
+[
+ {
+  "model": "3321-S",
+  "model_id": "3321-S",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     3,
+     1026,
+     1280,
+     64514
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificSamsungAccelerometer",
+    "type": "attributeReport",
+    "data": {
+     "acceleration": 1,
+     "xAxis": 100,
+     "yAxis": -20,
+     "zAxis": 5
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificSamsungAccelerometer",
+    "type": "attributeReport",
+    "data": {
+     "acceleration": 0
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificSamsungAccelerometer",
+    "type": "attributeReport",
+    "data": {
+     "xAxis": -300
+    },
+    "endpoint": 1
+   }
+  ]
+ },
+ {
+  "model": "F-MLT-US-2",
+  "model_id": "multiv4",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     3,
+     1026,
+     1280,
+     64514
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   }
+  ]
+ },
+ {
+  "model": "IM6001-MPP01",
+  "model_id": "multi",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     3,
+     32,
+     1026,
+     1280,
+     64514
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificSamsungAccelerometer",
+    "type": "attributeReport",
+    "data": {
+     "acceleration": 1,
+     "zAxis": 1020
+    },
+    "endpoint": 1
+   }
+  ]
+ },
+ {
+  "model": "3310-S",
+  "model_id": "3310-S",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     1026,
+     64581
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificCentraliteHumidity",
+    "type": "attributeReport",
+    "data": {
+     "measuredValue": 4567
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "attributeReport",
+    "data": {
+     "batteryVoltage": 28
+    },
+    "endpoint": 1
+   }
+  ]
+ },
+ {
+  "model": "3310-G",
+  "model_id": "3310-G",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     1026,
+     64581
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificCentraliteHumidity",
+    "type": "readResponse",
+    "data": {
+     "measuredValue": 5012
+    },
+    "endpoint": 1
+   }
+  ]
+ },
+ {
+  "model": "4256050-ZHAC",
+  "model_id": "4256050-ZHAC",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     6,
+     8,
+     2820
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "genLevelCtrl",
+    "type": "attributeReport",
+    "data": {
+     "currentLevel": 0
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genLevelCtrl",
+    "type": "attributeReport",
+    "data": {
+     "currentLevel": 120
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genLevelCtrl",
+    "type": "attributeReport",
+    "data": {
+     "remainingTime": 0
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "OFF"
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "ON"
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "on"
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "message": {
+     "state": "ON",
+     "brightness": 50
+    }
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "message": {
+     "state": "ON",
+     "transition": 2
+    }
+   },
+   {
+    "do": "set",
+    "key": "brightness_percent",
+    "value": 40
+   },
+   {
+    "do": "get",
+    "key": "state"
+   },
+   {
+    "do": "get",
+    "key": "brightness"
+   }
+  ]
+ },
+ {
+  "model": "4257050-ZHAC",
+  "model_id": "4257050-ZHAC",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     6,
+     8,
+     2820
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "ON"
+   },
+   {
+    "do": "receive",
+    "cluster": "genLevelCtrl",
+    "type": "attributeReport",
+    "data": {
+     "currentLevel": 77
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "ON"
+   }
+  ]
+ },
+ {
+  "model": "CSM-300ZB",
+  "model_id": "CSM-300Z",
+  "app_version": 2,
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     12
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "genAnalogInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 5.1
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genAnalogInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 3.2
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genAnalogInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 7
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genAnalogInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 0.7
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genAnalogInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 12.34
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genAnalogInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 81
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genAnalogInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 80.04
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "set",
+    "key": "people",
+    "value": 4
+   },
+   {
+    "do": "get",
+    "key": "people"
+   }
+  ]
+ },
+ {
+  "model": "CSM-300ZB_V2",
+  "model_id": "CSM-300Z",
+  "app_version": 5,
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     12
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "attributeReport",
+    "data": {
+     "batteryVoltage": 33
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "attributeReport",
+    "data": {
+     "batteryVoltage": 20
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genAnalogInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 2.2
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "set",
+    "key": "counting_freeze",
+    "value": "ON"
+   },
+   {
+    "do": "set",
+    "key": "counting_freeze",
+    "value": "off"
+   },
+   {
+    "do": "set",
+    "key": "counting_freeze",
+    "value": "maybe"
+   },
+   {
+    "do": "set",
+    "key": "counting_freeze",
+    "value": 1
+   },
+   {
+    "do": "set",
+    "key": "led_state",
+    "value": "enable"
+   },
+   {
+    "do": "set",
+    "key": "led_state",
+    "value": "disable"
+   },
+   {
+    "do": "set",
+    "key": "rf_state",
+    "value": "enable"
+   },
+   {
+    "do": "set",
+    "key": "rf_state",
+    "value": "on"
+   },
+   {
+    "do": "set",
+    "key": "transaction_interval",
+    "value": "1,000ms"
+   },
+   {
+    "do": "set",
+    "key": "transaction_interval",
+    "value": "0ms"
+   },
+   {
+    "do": "set",
+    "key": "fast_in",
+    "value": "disable"
+   },
+   {
+    "do": "set",
+    "key": "fast_out",
+    "value": "enable"
+   },
+   {
+    "do": "set",
+    "key": "rf_pairing_on",
+    "value": "run"
+   },
+   {
+    "do": "set",
+    "key": "tof_init",
+    "value": "anything"
+   }
+  ]
+ },
+ {
+  "model": "FAM-300Z",
+  "model_id": "FAM-300Z",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     1280
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "ssIasZone",
+    "type": "attributeReport",
+    "data": {
+     "currentZoneSensitivityLevel": 3
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "ssIasZone",
+    "type": "readResponse",
+    "data": {
+     "currentZoneSensitivityLevel": 0
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "attributeReport",
+    "data": {
+     "batteryVoltage": 27
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "set",
+    "key": "force_smoke_alarm",
+    "value": "ON"
+   }
+  ]
+ },
+ {
+  "model": "FAM-300Z",
+  "model_id": "FAM-300Z",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     1280
+    ],
+    "attributes": {
+     "ssIasZone": {
+      "currentZoneSensitivityLevel": 1
+     }
+    }
+   }
+  },
+  "steps": [
+   {
+    "do": "set",
+    "key": "force_smoke_alarm",
+    "value": "ON"
+   },
+   {
+    "do": "set",
+    "key": "force_smoke_alarm",
+    "value": "off"
+   },
+   {
+    "do": "set",
+    "key": "force_smoke_alarm",
+    "value": "maybe"
+   }
+  ]
+ },
+ {
+  "model": "FAM-300Z",
+  "model_id": "FAM-300Z",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     1280
+    ],
+    "attributes": {
+     "ssIasZone": {
+      "currentZoneSensitivityLevel": 2
+     }
+    }
+   }
+  },
+  "steps": [
+   {
+    "do": "set",
+    "key": "force_smoke_alarm",
+    "value": "ON"
+   }
+  ]
+ },
+ {
+  "model": "PMM-300Z2",
+  "model_id": "PMM-300Z2",
+  "app_version": 8,
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1026,
+     1794,
+     2820
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "seMetering",
+    "type": "readResponse",
+    "data": {
+     "36865": 1
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "seMetering",
+    "type": "readResponse",
+    "data": {
+     "36865": 7
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "seMetering",
+    "type": "attributeReport",
+    "data": {
+     "36865": 2
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "set",
+    "key": "ct_direction",
+    "value": "Manual(Reverse)"
+   },
+   {
+    "do": "set",
+    "key": "ct_direction",
+    "value": "auto"
+   },
+   {
+    "do": "set",
+    "key": "ct_direction",
+    "value": "sideways"
+   },
+   {
+    "do": "get",
+    "key": "ct_direction"
+   },
+   {
+    "do": "receive",
+    "cluster": "haElectricalMeasurement",
+    "type": "attributeReport",
+    "data": {
+     "rmsCurrent": 120
+    },
+    "endpoint": 1
+   }
+  ]
+ },
+ {
+  "model": "PMM-300Z2",
+  "model_id": "PMM-300Z2",
+  "app_version": 7,
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1026,
+     1794,
+     2820
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   }
+  ]
+ },
+ {
+  "model": "DIYRuZ_FreePad",
+  "model_id": "DIYRuZ_FreePad",
+  "app_version": 2,
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     7
+    ],
+    "outputs": [
+     18
+    ]
+   },
+   "2": {
+    "clusters": [
+     7
+    ],
+    "outputs": [
+     18
+    ]
+   },
+   "3": {
+    "clusters": [
+     7
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "genMultistateInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 2
+    },
+    "endpoint": 2
+   },
+   {
+    "do": "receive",
+    "cluster": "genMultistateInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 0
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genMultistateInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 255
+    },
+    "endpoint": 2
+   },
+   {
+    "do": "receive",
+    "cluster": "genMultistateInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 7
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genMultistateInput",
+    "type": "attributeReport",
+    "data": {
+     "stateText": []
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOffSwitchCfg",
+    "type": "readResponse",
+    "data": {
+     "switchType": 1,
+     "switchActions": 2
+    },
+    "endpoint": 2
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOffSwitchCfg",
+    "type": "readResponse",
+    "data": {
+     "switchType": 2
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "set",
+    "key": "switch_actions_button_2",
+    "value": "toggle"
+   },
+   {
+    "do": "set",
+    "key": "switch_actions_button_1",
+    "value": "1"
+   },
+   {
+    "do": "set",
+    "key": "switch_type_button_1",
+    "value": "momentary"
+   },
+   {
+    "do": "get",
+    "key": "switch_type_button_2"
+   }
+  ]
+ },
+ {
+  "model": "DIYRuZ_FreePad",
+  "model_id": "FreePadLeTV8",
+  "app_version": 3,
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     7
+    ],
+    "outputs": [
+     18
+    ]
+   },
+   "2": {
+    "clusters": [
+     7
+    ],
+    "outputs": [
+     18
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   }
+  ]
+ },
+ {
+  "model": "FreePad_LeTV_8",
+  "model_id": "FreePad_LeTV_8",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     7
+    ],
+    "outputs": [
+     18
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "genMultistateInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 3
+    },
+    "endpoint": 1
+   }
+  ]
+ },
+ {
+  "model": "DIYRuZ_Geiger",
+  "model_id": "DIYRuZ_Geiger",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1024,
+     1025
+    ],
+    "outputs": [
+     6
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "msIlluminanceMeasurement",
+    "type": "attributeReport",
+    "data": {
+     "radioactiveEventsPerMinute": 30,
+     "radiationDosePerHour": 12
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "msIlluminanceLevelSensing",
+    "type": "readResponse",
+    "data": {
+     "ledFeedback": 1,
+     "buzzerFeedback": 0,
+     "sensitivity": 65,
+     "sensorsCount": 2,
+     "sensorsType": 1,
+     "alertThreshold": 40
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "msIlluminanceLevelSensing",
+    "type": "readResponse",
+    "data": {
+     "sensorsType": 2
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "commandOn",
+    "data": {},
+    "endpoint": 1
+   },
+   {
+    "do": "set",
+    "key": "sensors_type",
+    "value": "Others"
+   },
+   {
+    "do": "set",
+    "key": "sensors_type",
+    "value": "СБМ-19/СТС-6"
+   },
+   {
+    "do": "set",
+    "key": "led_feedback",
+    "value": "ON"
+   },
+   {
+    "do": "set",
+    "key": "buzzer_feedback",
+    "value": "off"
+   },
+   {
+    "do": "set",
+    "key": "alert_threshold",
+    "value": 50
+   },
+   {
+    "do": "set",
+    "key": "sensitivity",
+    "value": "70"
+   },
+   {
+    "do": "set",
+    "key": "sensors_count",
+    "value": 3
+   },
+   {
+    "do": "get",
+    "key": "sensitivity"
+   }
+  ]
+ },
+ {
+  "model": "DIYRuZ_AirSense",
+  "model_id": "DIYRuZ_AirSense",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1026,
+     1027,
+     1029,
+     1037
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "msCO2",
+    "type": "readResponse",
+    "data": {
+     "ledFeedback": 1,
+     "enableAbc": 0,
+     "threshold1": 1000,
+     "threshold2": 2000
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "msCO2",
+    "type": "attributeReport",
+    "data": {
+     "measuredValue": 0.00062
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "msTemperatureMeasurement",
+    "type": "readResponse",
+    "data": {
+     "temperatureOffset": -2
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "msPressureMeasurement",
+    "type": "readResponse",
+    "data": {
+     "pressureOffset": 15
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "msRelativeHumidity",
+    "type": "readResponse",
+    "data": {
+     "humidityOffset": 3
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "set",
+    "key": "led_feedback",
+    "value": "OFF"
+   },
+   {
+    "do": "set",
+    "key": "enable_abc",
+    "value": "ON"
+   },
+   {
+    "do": "set",
+    "key": "threshold1",
+    "value": 1200
+   },
+   {
+    "do": "set",
+    "key": "threshold2",
+    "value": "2500"
+   },
+   {
+    "do": "set",
+    "key": "temperature_offset",
+    "value": -2
+   },
+   {
+    "do": "set",
+    "key": "pressure_offset",
+    "value": 10
+   },
+   {
+    "do": "set",
+    "key": "humidity_offset",
+    "value": 5
+   },
+   {
+    "do": "get",
+    "key": "led_feedback"
+   }
+  ]
+ },
+ {
+  "model": "DIYRuZ_Zintercom",
+  "model_id": "DIY_Zintercom",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     257
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "closuresDoorLock",
+    "type": "attributeReport",
+    "data": {
+     "state": 1,
+     "mode": 2,
+     "sound": 1,
+     "timeRing": 5,
+     "timeTalk": 3,
+     "timeOpen": 2,
+     "timeBell": 4,
+     "timeReport": 30
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "closuresDoorLock",
+    "type": "attributeReport",
+    "data": {
+     "state": 4
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "set",
+    "key": "mode",
+    "value": "once"
+   },
+   {
+    "do": "set",
+    "key": "mode",
+    "value": "drop"
+   },
+   {
+    "do": "set",
+    "key": "sound",
+    "value": "OFF"
+   },
+   {
+    "do": "set",
+    "key": "time_ring",
+    "value": 10
+   },
+   {
+    "do": "set",
+    "key": "time_report",
+    "value": "60"
+   },
+   {
+    "do": "set",
+    "key": "time_bell",
+    "value": 2
+   },
+   {
+    "do": "get",
+    "key": "mode"
+   }
+  ]
+ },
+ {
+  "model": "ZM-CSW032-D",
+  "model_id": "TS0302",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     258
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "currentPositionLiftPercentage": 100
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "currentPositionLiftPercentage": 50
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "currentPositionLiftPercentage": 0
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "set",
+    "key": "position",
+    "value": 30
+   },
+   {
+    "do": "options",
+    "options": {
+     "invert_cover": true
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "currentPositionLiftPercentage": 100
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "options",
+    "options": {
+     "time_open": 20,
+     "time_close": 25
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "currentPositionLiftPercentage": 50
+    },
+    "endpoint": 1,
+    "after": 1000
+   },
+   {
+    "do": "receive",
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "currentPositionLiftPercentage": 100
+    },
+    "endpoint": 1,
+    "after": 1000
+   },
+   {
+    "do": "receive",
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "currentPositionLiftPercentage": 50
+    },
+    "endpoint": 1,
+    "after": 5000
+   },
+   {
+    "do": "receive",
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "currentPositionLiftPercentage": 50
+    },
+    "endpoint": 1,
+    "after": 1000
+   },
+   {
+    "do": "receive",
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "currentPositionLiftPercentage": 0
+    },
+    "endpoint": 1,
+    "after": 2000
+   },
+   {
+    "do": "receive",
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "currentPositionLiftPercentage": 50
+    },
+    "endpoint": 1,
+    "after": 3500
+   },
+   {
+    "do": "receive",
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "currentPositionLiftPercentage": 100
+    },
+    "endpoint": 1,
+    "after": 1000
+   },
+   {
+    "do": "receive",
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "currentPositionLiftPercentage": 50
+    },
+    "endpoint": 1,
+    "after": 60000
+   },
+   {
+    "do": "receive",
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "currentPositionLiftPercentage": 0
+    },
+    "endpoint": 1,
+    "after": 1000
+   },
+   {
+    "do": "receive",
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "currentPositionLiftPercentage": 50
+    },
+    "endpoint": 1,
+    "after": 90000
+   },
+   {
+    "do": "options",
+    "options": {
+     "time_open": 20,
+     "time_close": 25,
+     "invert_cover": false
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "currentPositionLiftPercentage": 100
+    },
+    "endpoint": 1,
+    "after": 1000
+   },
+   {
+    "do": "receive",
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "currentPositionLiftPercentage": 50
+    },
+    "endpoint": 1,
+    "after": 2000
+   },
+   {
+    "do": "set",
+    "key": "position",
+    "value": 100
+   },
+   {
+    "do": "set",
+    "key": "position",
+    "value": 0
+   },
+   {
+    "do": "set",
+    "key": "position",
+    "value": 40
+   },
+   {
+    "do": "set",
+    "key": "position",
+    "value": 3
+   },
+   {
+    "do": "set",
+    "key": "position",
+    "value": "half"
+   },
+   {
+    "do": "set",
+    "key": "tilt",
+    "value": 20
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "STOP"
+   },
+   {
+    "do": "get",
+    "key": "position"
+   },
+   {
+    "do": "get",
+    "key": "tilt"
+   }
+  ]
+ },
+ {
+  "model": "AU-A1ZBR1GW",
+  "model_id": "1GBatteryDimmer50AU",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     3
+    ],
+    "outputs": [
+     3,
+     6,
+     8,
+     768
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "genLevelCtrl",
+    "type": "commandStep",
+    "data": {
+     "stepmode": 0,
+     "stepsize": 20,
+     "transtime": 2
+    },
+    "endpoint": 1
+   }
+  ]
+ },
+ {
+  "model": "AU-A1ZBR2GW",
+  "model_id": "2GBatteryDimmer50AU",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     3
+    ],
+    "outputs": [
+     3,
+     6,
+     8,
+     768
+    ],
+    "reportings": [
+     {
+      "cluster": 1,
+      "attribute": 32,
+      "type": 32,
+      "min": 3600,
+      "max": 65000,
+      "change": 0
+     },
+     {
+      "cluster": 8,
+      "attribute": 0,
+      "type": 32,
+      "min": 1,
+      "max": 65535,
+      "change": 1
+     }
+    ]
+   },
+   "2": {
+    "clusters": [
+     3
+    ],
+    "outputs": [
+     3,
+     6,
+     8,
+     768
+    ],
+    "reportings": [
+     {
+      "cluster": 6,
+      "attribute": 0,
+      "type": 16,
+      "min": 0,
+      "max": 65535,
+      "change": 0
+     }
+    ]
+   },
+   "3": {
+    "clusters": [
+     2821
+    ],
+    "reportings": [
+     {
+      "cluster": 2821,
+      "attribute": 284,
+      "type": 32,
+      "min": 10,
+      "max": 300,
+      "change": 1
+     }
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "event",
+    "event": "announce"
+   },
+   {
+    "do": "event",
+    "event": "announce",
+    "answers": [
+     {},
+     {},
+     {
+      "error": "Configure reporting failed",
+      "status": 134
+     }
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "commandOn",
+    "data": {},
+    "endpoint": 2
+   },
+   {
+    "do": "receive",
+    "cluster": "lightingColorCtrl",
+    "type": "commandStepColorTemp",
+    "data": {
+     "stepmode": 1,
+     "stepsize": 30,
+     "transtime": 0
+    },
+    "endpoint": 2
+   }
+  ]
+ }
+]

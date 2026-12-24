@@ -205,7 +205,7 @@ pub fn poll_control(
 pub fn reconfigure_reportings_on_device_announce() -> Extend {
     Extend {
         on_event: vec![crate::EventHook::on_announce(vec![Action::Restore(
-            crate::Restore::Reporting,
+            crate::Restore::Reporting(None),
         )])],
         ..Default::default()
     }

@@ -15,18 +15,18 @@ pub(super) fn restore(action: &Action, what: Restore) -> Action {
         let mut steps = vec![];
         let step = |request: ZclAction| match what {
             Restore::BindingsAndReporting => optional(request),
-            Restore::Reporting | Restore::Endpoint(_) => Action::Zcl(request),
+            Restore::Reporting(_) | Restore::Endpoint(_) => Action::Zcl(request),
         };
         let only = match what {
-            Restore::Endpoint(id) => Some(id),
-            _ => None,
+            Restore::Endpoint(id) | Restore::Reporting(Some(id)) => Some(id),
+            Restore::BindingsAndReporting | Restore::Reporting(None) => None,
         };
         let endpoints = cx.meta.device.endpoints.values();
         for record in endpoints.filter(|e| only.is_none_or(|id| e.ep_id == id)) {
             let endpoint = Some(record.ep_id);
             let binds = match what {
                 Restore::BindingsAndReporting | Restore::Endpoint(_) => record.binds.as_slice(),
-                Restore::Reporting => &[],
+                Restore::Reporting(_) => &[],
             };
             steps.extend(binds.iter().map(|b| {
                 step(ZclAction::Bind {

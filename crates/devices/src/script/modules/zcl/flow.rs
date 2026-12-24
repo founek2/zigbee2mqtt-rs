@@ -137,6 +137,8 @@ pub(super) fn register(m: &mut Module) {
     FuncRegistration::new("attempt")
         .set_into_module(m, |actions: Array| attempt(actions, Array::new()));
     FuncRegistration::new("attempt").set_into_module(m, attempt);
+    // `throw error` in a `catch`: in a fallback of `attempt`, fails with the error caught
+    FuncRegistration::new("rethrow").set_into_module(m, Action::rethrow);
     FuncRegistration::new("retry").set_into_module(m, |n: i64, ms: i64, actions: Array| {
         retry(n, ms, actions, &Map::new())
     });
@@ -194,6 +196,9 @@ pub(super) fn register(m: &mut Module) {
     FuncRegistration::new("wait").set_into_module(m, |ms: i64| Action::Wait {
         ms: u64::try_from(ms).unwrap_or(0),
     });
+    // a pause computed in milliseconds with a fraction (`delta * (time / 100) * 1000`): the
+    // whole milliseconds, as Node's timers take them
+    FuncRegistration::new("wait").set_into_module(m, |ms: f64| Action::Wait { ms: whole_ms(ms) });
     // `setTimeout(.., ms)`: `a` runs later, not waited for
     FuncRegistration::new("delayed").set_into_module(m, |ms: i64, a: Action| Action::Delayed {
         ms: u64::try_from(ms).unwrap_or(0),
@@ -301,4 +306,18 @@ fn if_device(c: &Map, actions: Array, otherwise: Array) -> RhaiResult<Action> {
         actions: cast_all(actions, "Action").map_err(|e| e.to_string())?,
         otherwise: cast_all(otherwise, "Action").map_err(|e| e.to_string())?,
     })
+}
+
+/// A pause as Node's timers take it: the whole milliseconds, 0 for a negative or NaN one.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "a pause clamped to 0.. and truncated (saturating), as Node's timers do"
+)]
+fn whole_ms(ms: f64) -> u64 {
+    if ms.is_nan() || ms <= 0.0 {
+        0
+    } else {
+        ms.trunc() as u64
+    }
 }

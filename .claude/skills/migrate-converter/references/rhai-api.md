@@ -196,7 +196,7 @@ numeric exposes are added automatically, and `linkquality` is appended. Don't ad
 | `m.customLocalTemperatureCalibrationRange({min, max})` | `custom_local_temperature_calibration_range(#{ min, max })` (only redefines the attribute; writes aren't range checked) |
 | `fz.brightness`, `tz.ignore_transition` / `tz.ignore_rate`, `tz.light_brightness_move` | `fz::brightness()`, `tz::ignore("transition")` / `tz::ignore("rate")`, `tz::light_brightness_move()` |
 | `m.battery({voltage, percentage, lowStatus, voltageReporting, percentageReporting, ...})` | `battery(#{ voltage: true, percentage: true, low_status: false, voltage_reporting: false, percentage_reporting: true, percentage_reporting_config: #{min, max, change} or false, voltage_reporting_config: #{...} or false, low_status_reporting_config: #{...}, dont_divide_percentage: false, voltage_to_percentage: #{ min, max } })` |
-| `meta: {battery: {voltageToPercentage: {min, max}}}` | `fz::battery(#{ voltage_to_percentage: #{ min: 2850, max: 3000 } })` in `from_zigbee`, or `battery_voltage_to_percentage(v, min, max)` inside a script converter (`utils.batteryVoltageToPercentage(v, "3V_2100")` → `battery_voltage_to_percentage(v, "3V_2100")`, also `"3V_1500_2800"`) |
+| `meta: {battery: {voltageToPercentage: {min, max}}}` | `fz::battery(#{ voltage_to_percentage: #{ min: 2850, max: 3000 } })` in `from_zigbee` (`vOffset` → `v_offset: 1000`, added to the voltage first), or `battery_voltage_to_percentage(v, min, max)` inside a script converter (`utils.batteryVoltageToPercentage(v, "3V_2100")` → `battery_voltage_to_percentage(v, "3V_2100")`, also `"3V_1500_2800"`) |
 | `m.iasZoneAlarm({zoneType: "contact", zoneAttributes: ["alarm_1", "tamper", "battery_low"], zoneStatusReporting})` | `ias_zone_alarm(#{ zone_type: "contact", zone_attributes: ["alarm_1", "tamper", "battery_low"], zone_status_reporting: true })` (`zone_status_reporting`: `true` or `#{ min, max, change }` over MIN / MAX / 0; `description`, `invert_alarm: true`, `endpoint_id: 2`, `alarm_timeout: true` (the `<zone>_timeout` option and its timer), `manufacturer_zone_attributes: [#{ name, bit, value_on, value_off, description, entity_category }]`; `keepAliveTimeout` is not ported) |
 | `m.skipDefaultResponse()` | `skip_default_response()` (the controller sends the device's frames no default response) |
 | `m.temperature({reporting: {min, max, change}, valueMin, valueMax})`, `m.humidity(...)` | `temperature(#{ reporting: #{ min: 5, max: 3600, change: 20 }, value_min, value_max })` (`reporting: false` disables), `humidity(...)` |
@@ -238,7 +238,7 @@ numeric exposes are added automatically, and `linkquality` is appended. Don't ad
 | `m.quirkCheckinInterval("1_HOUR")` | `quirk_checkin_interval("1_HOUR")` (or seconds) |
 | `m.quirkAddEndpointCluster({endpointID, inputClusters, outputClusters})` | `quirk_add_endpoint_cluster(#{ endpoint_id: 1, input_clusters: [..], output_clusters: [..] })` |
 | `m.poll({key, defaultIntervalSeconds, poll, option, optionKey})` | without `option`: `poll: #{ interval: 5, actions: [..] }` (fixed interval); with one: `extend(#{ options: [<option expose>], poll: #{ interval: 60, option: "<optionKey or key_poll_interval>", actions: [..] } })`. The `poll` function's requests are the actions (`try { } catch { }` → `zcl::optional(..)`). A poll stops at its first failed action (the next tick runs again) and never runs for a disabled device |
-| `m.reconfigureReportingsOnDeviceAnnounce()` (or the same loop written in a definition's `onEvent`) | `reconfigure_reportings_on_device_announce()`: on every announce the recorded reportings are configured again, stopping at the first failure |
+| `m.reconfigureReportingsOnDeviceAnnounce()` (or the same loop written in a definition's `onEvent`) | `reconfigure_reportings_on_device_announce()`: on every announce the recorded reportings are configured again, stopping at the first failure. The loop over one endpoint (`for (const c of endpoint.configuredReportings) await endpoint.configureReporting(..)`) among other steps is `zcl::restore_reporting(endpoint)` (`zcl::restore_reporting()` for every endpoint): the reportings recorded when the step runs |
 | `m.lock({pinCodeCount, endpointNames, readPinCodeOnProgrammingEvent})` | `lock(#{ pin_code_count: 30, endpoint_names: [..], read_pin_code_on_programming_event: true })`: the lock converters below, the lock / pincode / action exposes, lockState reporting; `read_pin_code_on_programming_event` asks for the pincode of a programming event's user (`fz.lock_programming_event_read_pincode`, a responder). Generated definitions get it for closuresDoorLock (`numOfPinUsersSupported` from the cache, else 50) |
 | `m.iasArmCommandDefaultResponse()` / `m.iasGetPanelStatusResponse()` | `ias_arm_command_default_response()` / `ias_get_panel_status_response()` (the panel status `tz::arm_mode()` stored) |
 | `m.pollControl({longPollInterval, checkinInterval, endpointId})` | `poll_control(#{ long_poll_interval: 1200, checkin_interval: 13200, endpoint_id: 1 })` (at configure and on every announce, failures ignored) |
@@ -823,7 +823,8 @@ Script fromZigbee: herdsman `convert: (model, msg, publish, options, meta) => {.
   * `Buffer.from(s, "base64")` → `buffer::from_base64(s)`, `buf.toString("base64")` → `buf.to_base64()`.
   * `Buffer.from(s, "hex")` → `buffer::from_hex(s)` (pairs up to the first that is not hex), `buf.toString("hex")` →
     `buf.to_hex()`, `Buffer.from(s, "utf-8")` → `buffer::from_utf8(s)`. `Buffer.from(s, "latin1")` → `buffer::from_latin1(s)` (the low byte of each
-    character), `buf.toString("latin1")` → `buf.to_latin1()`.
+    character), `buf.toString("latin1")` → `buf.to_latin1()`, `buf.toString("utf8")` →
+    `buf.to_utf8()` (an invalid sequence as U+FFFD); `buf.subarray(a, a + n)` → `buf.extract(a, n)`.
   * `v[1] | (v[0] << 8)` on a raw array → `v.byte(1) | (v.byte(0) << 8)`: `byte(i)` is 0 past the
     end (or when `v` isn't an array), as JavaScript's `undefined` in bit operations, where
     `v[i]` would throw.
@@ -926,7 +927,7 @@ device(#{ .., from_zigbee: [local::humidity10()] });
 ## 6. ZCL actions
 
 `zcl::wait(ms)`: `await utils.sleep(ms)`, a pause the next action waits for (the `/set` answers
-after it). `zcl::delayed(ms, action)`: `setTimeout(() => action, ms)`, sent later and not waited
+after it; a float is taken in whole milliseconds). `zcl::delayed(ms, action)`: `setTimeout(() => action, ms)`, sent later and not waited
 for (its failure is only logged). `zcl::fail(message)`: `throw new Error(message)` after the actions
 before it ran (a `/set` that publishes, waits, then fails: SS-Z2N's threshold checks).
 
@@ -1004,7 +1005,9 @@ utils.sleep(ms)` → `zcl::wait(ms)`). A handler with logic is a closure, `actio
 successful interview), `meta` the device's converter context (`meta.device`, `meta.state`,
 `meta.options`); it may use the store (`store_put`, `store_clear`) and returns the steps to send
 (an action, actions or `()`). A failing step is logged and the next one runs; a throwing closure
-is logged and sends nothing. herdsman's `stop` event needs no port: the store is not kept
+is logged and sends nothing. For herdsman's handler that stops at its first failure, return
+`[zcl::attempt(steps, [zcl::rethrow()])]` (`zcl::rethrow()` in a fallback fails with the error
+caught, herdsman's `throw error` in a `catch`; `crates/devices/definitions/aurora_lighting/base/rotary.rhai`). herdsman's `stop` event needs no port: the store is not kept
 across restarts.
 **`meta.overrideHaDiscoveryPayload`** (definition or local extend key):
 `override_ha_discovery_payload: |payload, options| { ..; payload }` changes each Home Assistant

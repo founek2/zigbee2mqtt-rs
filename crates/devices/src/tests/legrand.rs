@@ -195,7 +195,7 @@ fn din_power_module_reconfigures_reporting_on_announce() {
         hooks,
         [(
             &vec![DeviceEvent::Announce],
-            &vec![Action::Restore(Restore::Reporting)]
+            &vec![Action::Restore(Restore::Reporting(None))]
         )]
     );
 }

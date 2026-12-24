@@ -41,6 +41,18 @@ pub(super) fn register(m: &mut Module) {
                 .map_err(|_| format!("invalid endpoint {endpoint}").into())
         },
     );
+    // `for (const c of endpoint.configuredReportings) await endpoint.configureReporting(..)`: the
+    // reportings recorded when the step runs, configured again; the first failure ends it
+    FuncRegistration::new("restore_reporting")
+        .set_into_module(m, || Action::Restore(crate::Restore::Reporting(None)));
+    FuncRegistration::new("restore_reporting").set_into_module(
+        m,
+        |endpoint: i64| -> RhaiResult<Action> {
+            u8::try_from(endpoint)
+                .map(|endpoint| Action::Restore(crate::Restore::Reporting(Some(endpoint))))
+                .map_err(|_| format!("invalid endpoint {endpoint}").into())
+        },
+    );
     FuncRegistration::new("set_power_source").set_into_module(m, |p: &str| {
         Action::set_device_field(DeviceField::PowerSource, p)
     });

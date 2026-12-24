@@ -141,6 +141,10 @@ function deviceOf(spec) {
       modelID: spec.model_id,
       manufacturerName: spec.manufacturer,
       dateCode: spec.date_code,
+      // a fingerprint may match on them (as the device of `steps` has them)
+      applicationVersion: spec.app_version,
+      softwareBuildID: spec.sw_build_id,
+      hardwareVersion: spec.hw_version,
     }),
   );
   // the spec's endpoints (a fingerprint may list them), else endpoint 1

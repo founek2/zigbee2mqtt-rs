@@ -99,7 +99,7 @@ pub(super) fn sensitivity() -> Vec<(i64, Json)> {
 pub(super) fn option_voltage_range(meta: &Meta) -> Option<VoltageToPercentage> {
     let r = meta.options.get("battery_voltage_range")?;
     let (min, max) = (r.get("min")?.as_f64()?, r.get("max")?.as_f64()?);
-    (min < max).then_some(VoltageToPercentage::Range(min, max))
+    (min < max).then_some(VoltageToPercentage::Range(min, max, 0.0))
 }
 
 fn battery_from_voltage(cx: &Cx, voltage: f64, options_range: bool) -> Option<Json> {

@@ -163,6 +163,12 @@ pub(in crate::script) fn buffer_module() -> Module {
         let bytes: Vec<u8> = s.encode_utf16().map(|u| u.to_le_bytes()[0]).collect();
         to_array(&bytes)
     });
+    // `buf.toString("utf8")`: an invalid sequence becomes U+FFFD, as in Node
+    FuncRegistration::new("to_utf8")
+        .in_global_namespace()
+        .set_into_module(&mut m, |data: &mut Array| -> String {
+            String::from_utf8_lossy(&wrapped_bytes(data)).into_owned()
+        });
     // `buf.toString("latin1")`: a character per byte
     FuncRegistration::new("to_latin1")
         .in_global_namespace()
@@ -241,6 +247,16 @@ mod tests {
         assert_eq!(
             eval("let v = [1, 2]; [v.byte(1), v.byte(5), (()).byte(0), 7.byte(0)]"),
             Ok(json!([2, 0, 0, 0]))
+        );
+    }
+
+    /// `buf.toString("utf8")`: Node's `Buffer.from([0x68, 0xc3, 0xa9, 0xff]).toString("utf8")`
+    /// is "hé\ufffd".
+    #[test]
+    fn utf8_text() {
+        assert_eq!(
+            eval("[0x68, 0xc3, 0xa9, 0xff].to_utf8()"),
+            Ok(json!("h\u{e9}\u{fffd}"))
         );
     }
 }

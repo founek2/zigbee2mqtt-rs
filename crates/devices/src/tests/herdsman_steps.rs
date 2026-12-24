@@ -286,3 +286,12 @@ fn ubisys_goes_on_as_with_herdsman() {
 fn d3_vendors_go_on_as_with_herdsman() {
     replay_steps(include_str!("fixtures/d3_steps.json"));
 }
+
+/// D4: SmartThings' accelerometer axes, Centralite's restored brightness, ShinaSystem's people
+/// counter, smoke alarm and CT direction, the DIYRuZ keypads and settings, the Zemismart switch
+/// that times its cover position, and the Aurora rotary dimmers that reconfigure their
+/// reporting on `deviceAnnounce`.
+#[test]
+fn d4_vendors_go_on_as_with_herdsman() {
+    replay_steps(include_str!("fixtures/d4_steps.json"));
+}

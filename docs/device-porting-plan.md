@@ -1,8 +1,8 @@
 # Device porting plan
 
-Status: plan (December 2026, herdsman-converters 26.139.0). **4,611 of 4,739** definitions are
-ported (97.3 %); **128** are left, in 70 of herdsman's vendor files (43 partly ported, 27 not at
-all; 2026-12-24). The batches were sized when 788 were left; the "Left" column of the
+Status: plan (December 2026, herdsman-converters 26.139.0). **4,632 of 4,739** definitions are
+ported (97.7 %); **107** are left, in 64 of herdsman's vendor files (37 partly ported, 27 not at
+all; 2026-12-25). The batches were sized when 788 were left; the "Left" column of the
 [overview](#3-overview) has the current counts. This plan sorts them into batches by what each
 needs, with an approximate size per batch. Ports follow the
 [migrate-converter](../.claude/skills/migrate-converter/SKILL.md) skill; this document only says
@@ -112,17 +112,17 @@ it agreed before writing them.
 | **D2f** | Sunricher | 19 | 0 | M | D1 (Namron converters) | done |
 | **D2g** | Legrand, Develco, Ubisys, OSRAM, AduroSmart, eWeLink | 36 | 0 | L | B6, B8, B9 | done |
 | **D3** | Remotes and switches with own protocols (Terncy, Candeo, Heiman, Livolo, ...) | 61 | 16 | L | B8 | partly: Terncy (13), Heiman (12), Candeo (13), Yandex (4), Third Reality (3) done; Livolo (10), Yokis (6) left |
-| **D4** | DIY and small makers | 83 | 45 | L | B5, B7 | partly: 38 done (Bituo Technik, ShinaSystem, SmartThings, Niko, EasyIoT, custom_devices_diy, xyzroe, ...) |
-| **D5** | Long tail: vendor files with 1 to 3 definitions each | 98 | 66 | XL | | partly: about 35 done; Control4 C4-SR260, EDF Lab ZIGBEE_ERL, Tuya T000R_ZG new |
+| **D4** | DIY and small makers | 83 | 29 | L | B5, B7 | partly: 54 done (Bituo Technik, ShinaSystem, SmartThings, Centralite, DIYRuZ, Niko, EasyIoT, custom_devices_diy, xyzroe, ...) |
+| **D5** | Long tail: vendor files with 1 to 3 definitions each | 98 | 61 | XL | | partly: about 40 done (Aurora's rotary dimmers, Zemismart's ZM-CSW032-D, ZMS-206US-4, ZMZ609-2 among them); Control4 C4-SR260, EDF Lab ZIGBEE_ERL, Tuya T000R_ZG new |
 
 Totals per phase (the effort is the estimate when the plan was made):
 
-| Phase | Sized | Effort, roughly | Left (2026-12-24) |
+| Phase | Sized | Effort, roughly | Left (2026-12-25) |
 |---|---:|---|---:|
 | A | 84 | 1 to 1.5 weeks | 0 |
 | B | 128 | 7 weeks | 1 |
 | C | 124 | 5 to 6 weeks | 0 |
-| D | 452 | 14 weeks | 127 |
+| D | 452 | 14 weeks | 106 |
 
 Phases A to C are done except for the leftovers their outcomes name. What is left needs vendor
 code or hand ports; by payoff:
@@ -563,6 +563,11 @@ Niko (4), Centralite (4), and four more.
 * Mostly self-contained local converters, ported by hand to Rhai. Low risk per device, but each
   is its own work.
 * Bituo Technik needs the A1 mappings. Nodon and Sber need B5.
+* Done 2026-12-25: the rest of ShinaSystem (CSM-300ZB, CSM-300ZB_V2, PMM-300Z2, FAM-300Z),
+  SmartThings (3321-S, F-MLT-US-2, IM6001-MPP01, 3310-S), Centralite (4256050-ZHAC,
+  4257050-ZHAC, 3310-G) and DIYRuZ (FreePad, FreePad_LeTV_8, Geiger, AirSense, Zintercom).
+  Left: Inovelli (5, `inovelli.m.*`), Nodon (6), Sber (6), custom_devices_diy (5), Pushok and
+  the smaller ones.
 
 **Local converters ported by hand, 2026-12-11.** Translations of local converters that
 rhaiport can't derive live in `scripts/rhaiport/translations/local_converters.py` (a needle in the converter's source →

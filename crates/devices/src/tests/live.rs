@@ -148,11 +148,24 @@ impl Live {
         Ok(Json::Object(state))
     }
 
-    /// A `/get` of one key: what its converter's `convertGet` sends.
+    /// A `/get` of one key: what its converter's `convertGet` sends, routed as `App::get_on`
+    /// does (a key with an endpoint name reads that endpoint).
     pub fn get(&mut self, key: &str) -> Result<()> {
         let message = data(json!({ key: "" }));
-        let actions =
-            self.with_meta(|reg, def, meta| reg.convert_get(def, key, &meta.for_set(&message)))?;
+        let actions = self.with_meta(|reg, def, meta| {
+            let routed = reg.route(def, &self.dev, None, key)?;
+            let meta = meta
+                .for_set(&message)
+                .with_endpoint(routed.endpoint_name.as_deref());
+            let actions = reg.convert_get(def, &routed.key, &meta)?;
+            anyhow::Ok(match routed.endpoint {
+                Some(ep) => actions
+                    .into_iter()
+                    .map(|a| a.with_default_endpoint(ep))
+                    .collect(),
+                None => actions,
+            })
+        })?;
         self.run(&actions).map(drop)
     }
 
