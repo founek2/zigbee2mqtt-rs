@@ -2,9 +2,9 @@ use serde_json::json;
 
 use crate::test_support::{Sleepy, test_core_on};
 use adapter::Destination;
-use devices::{Answer, ReportingItem, ZclAction, ZclOptions};
+use devices::{Answer, ReportingItem, StructuredRecord, ZclAction, ZclOptions};
 use protocol::types::Ieee;
-use protocol::zcl::{cmd, dt};
+use protocol::zcl::{Indicator, Selector, cmd, dt};
 
 /// herdsman's `write(.., {disableResponse: true})` sends a Write (`writeUndiv` aside, never a
 /// Write No Response) and doesn't wait for its response; `disableDefaultResponse` changes
@@ -463,4 +463,52 @@ async fn a_cached_state_is_not_published() {
     .unwrap();
     assert_eq!(*host.state(EntityId::Device(IEEE)), state);
     assert_eq!(host.take_published(), []);
+}
+
+/// herdsman `endpoint.writeStructured(cluster, records, {manufacturerCode: null})` (Ubisys's
+/// device setup on endpoint 232): one Write Attributes Structured, which waits for its
+/// response (here it never comes); the frame asks for no default response.
+#[tokio::test(start_paused = true)]
+async fn a_structured_write_waits_for_its_response() {
+    const IEEE: Ieee = Ieee(0x001f_ee00_0000_0001);
+    let record = json!({
+        "id": 2, "type": "Router", "ieeeAddr": IEEE, "nwkAddr": 0x1234, "epList": [1, 232],
+        "endpoints": {"1": {"epId": 1, "inClusterList": [0, 6], "outClusterList": []},
+                      "232": {"epId": 232, "inClusterList": [0], "outClusterList": []}},
+        "interviewCompleted": true, "meta": {}
+    });
+    let sleepy = Sleepy::default();
+    let (c, _host) = test_core_on("write-structured", &[record], Some(sleepy.link()));
+    sleepy.wake(true);
+    // the length of the array attribute 1 (its element 0)
+    let length = StructuredRecord {
+        attribute: "1".into(),
+        selector: Selector {
+            indicator: Indicator::Whole,
+            indexes: vec![0],
+        },
+        data_type: dt::UINT16,
+        value: json!(2),
+    };
+    let write = ZclAction::WriteStructured {
+        endpoint: Some(232),
+        cluster: "genBasic".into(),
+        records: vec![length],
+        manufacturer_code: Some(0x10f2),
+    };
+    let options = ZclOptions {
+        no_manufacturer_code: true,
+        timeout_ms: Some(1000),
+        disable_recovery: true,
+        ..ZclOptions::default()
+    };
+    let e = c.execute_zcl(IEEE, &write, &options).await.unwrap_err();
+    assert!(e.to_string().contains("timeout"), "{e:#}");
+    let frames = sleepy.take_delivered_to();
+    let (endpoint, frame) = &frames[0];
+    assert_eq!(*endpoint, 232);
+    // global, client to server, disable default response, no manufacturer code
+    assert_eq!(frame[0], 0x10);
+    let payload = [cmd::WRITE_STRUCTURED, 1, 0, 1, 0, 0, dt::UINT16, 2, 0];
+    assert_eq!(frame[2..], payload);
 }

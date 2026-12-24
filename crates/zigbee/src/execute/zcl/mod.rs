@@ -18,6 +18,7 @@ use protocol::zcl::{self, Clusters, Frame, cmd};
 use resolve::{RecordCommand, resolve_command, resolve_read, resolve_records, resolve_reporting};
 
 mod resolve;
+mod structured;
 
 /// The device, cluster and endpoint a [`ZclAction`] addresses.
 struct ZclTarget<'a> {
@@ -170,6 +171,7 @@ impl Zigbee {
             }
             ZclAction::Bind { .. }
             | ZclAction::Unbind { .. }
+            | ZclAction::WriteStructured { .. }
             | ZclAction::ConfigureReporting { .. }
             | ZclAction::SaveAttributes { .. }
             | ZclAction::Report { .. }
@@ -252,6 +254,14 @@ impl Zigbee {
                     disable_response: *disable_response,
                 };
                 self.zcl_write(&t, &w).await?;
+            }
+            ZclAction::WriteStructured {
+                records,
+                manufacturer_code,
+                ..
+            } => {
+                self.zcl_write_structured(&t, records, *manufacturer_code)
+                    .await?;
             }
             ZclAction::Report {
                 attributes,

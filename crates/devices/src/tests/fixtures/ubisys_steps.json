@@ -1,0 +1,6169 @@
+[
+ {
+  "model": "S1",
+  "sw_build_id": "1.9.4",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     4,
+     5,
+     6,
+     1794
+    ]
+   },
+   "2": {
+    "outputs": [
+     6,
+     8,
+     768
+    ]
+   },
+   "3": {
+    "clusters": [
+     1794
+    ]
+   },
+   "232": {
+    "clusters": [
+     0,
+     64512
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "event",
+    "event": "interviewed",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 2,
+       "record_binding": "genOnOff",
+       "target": 1
+      }
+     ],
+     "meta": {},
+     "sw_build_id": "1.9.4"
+    }
+   },
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 3,
+       "bind": "seMetering"
+      },
+      {
+       "endpoint": 3,
+       "read": "seMetering",
+       "attributes": [
+        "multiplier",
+        "divisor"
+       ]
+      },
+      {
+       "endpoint": 3,
+       "report": "seMetering",
+       "items": [
+        [
+         "instantaneousDemand",
+         5,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 1,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         65000,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        "onOff"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        "startUpOnOff"
+       ]
+      }
+     ],
+     "meta": {},
+     "sw_build_id": "1.9.4"
+    }
+   },
+   {
+    "do": "poll",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 3,
+       "read": "seMetering",
+       "attributes": [
+        "currentSummDelivered"
+       ]
+      }
+     ],
+     "meta": {},
+     "sw_build_id": "1.9.4"
+    }
+   },
+   {
+    "do": "set",
+    "key": "configure_device_setup",
+    "value": {
+     "input_configurations": [
+      0,
+      1
+     ],
+     "input_actions": [
+      [
+       0,
+       13,
+       1,
+       6,
+       0,
+       2
+      ],
+      [
+       0,
+       3,
+       1,
+       6,
+       0,
+       2
+      ]
+     ]
+    },
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 232,
+       "write_structured": "manuSpecificUbisysDeviceSetup",
+       "records": [
+        {
+         "attrId": 0,
+         "selector": [
+          0
+         ],
+         "dataType": 72,
+         "elementData": {
+          "elementType": 8,
+          "elements": [
+           0,
+           1
+          ]
+         }
+        }
+       ],
+       "options": {
+        "manufacturerCode": null
+       }
+      },
+      {
+       "endpoint": 232,
+       "write_structured": "manuSpecificUbisysDeviceSetup",
+       "records": [
+        {
+         "attrId": 1,
+         "selector": [
+          0
+         ],
+         "dataType": 72,
+         "elementData": {
+          "elementType": 65,
+          "elements": [
+           [
+            0,
+            13,
+            1,
+            6,
+            0,
+            2
+           ],
+           [
+            0,
+            3,
+            1,
+            6,
+            0,
+            2
+           ]
+          ]
+         }
+        }
+       ],
+       "options": {
+        "manufacturerCode": null
+       }
+      }
+     ],
+     "meta": {},
+     "sw_build_id": "1.9.4"
+    }
+   },
+   {
+    "do": "set",
+    "key": "configure_device_setup",
+    "value": {
+     "input_action_templates": [
+      {
+       "type": "dimmer_double"
+      },
+      {
+       "type": "scene",
+       "scene_id": 5,
+       "group_id": 4660,
+       "scene_id_2": 6
+      },
+      {
+       "type": "toggle",
+       "input": 4,
+       "endpoint": 7
+      },
+      {
+       "type": "dimmer_single",
+       "rate": 300,
+       "no_onoff_up": true
+      }
+     ]
+    },
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 232,
+       "write_structured": "manuSpecificUbisysDeviceSetup",
+       "records": [
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          0
+         ],
+         "dataType": 33,
+         "elementData": 13
+        }
+       ],
+       "options": {
+        "manufacturerCode": null
+       }
+      },
+      {
+       "endpoint": 232,
+       "write_structured": "manuSpecificUbisysDeviceSetup",
+       "records": [
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          1
+         ],
+         "dataType": 65,
+         "elementData": [
+          0,
+          7,
+          2,
+          6,
+          0,
+          1
+         ]
+        },
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          2
+         ],
+         "dataType": 65,
+         "elementData": [
+          0,
+          6,
+          2,
+          8,
+          0,
+          5,
+          0,
+          50
+         ]
+        },
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          3
+         ],
+         "dataType": 65,
+         "elementData": [
+          0,
+          11,
+          2,
+          8,
+          0,
+          3
+         ]
+        },
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          4
+         ],
+         "dataType": 65,
+         "elementData": [
+          1,
+          7,
+          2,
+          6,
+          0,
+          0
+         ]
+        }
+       ],
+       "options": {
+        "manufacturerCode": null
+       }
+      },
+      {
+       "endpoint": 232,
+       "write_structured": "manuSpecificUbisysDeviceSetup",
+       "records": [
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          5
+         ],
+         "dataType": 65,
+         "elementData": [
+          1,
+          6,
+          2,
+          8,
+          0,
+          5,
+          1,
+          50
+         ]
+        },
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          6
+         ],
+         "dataType": 65,
+         "elementData": [
+          1,
+          11,
+          2,
+          8,
+          0,
+          3
+         ]
+        },
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          7
+         ],
+         "dataType": 65,
+         "elementData": [
+          2,
+          7,
+          3,
+          5,
+          0,
+          5,
+          52,
+          18,
+          5
+         ]
+        }
+       ],
+       "options": {
+        "manufacturerCode": null
+       }
+      },
+      {
+       "endpoint": 232,
+       "write_structured": "manuSpecificUbisysDeviceSetup",
+       "records": [
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          8
+         ],
+         "dataType": 65,
+         "elementData": [
+          2,
+          6,
+          3,
+          5,
+          0,
+          5,
+          52,
+          18,
+          6
+         ]
+        },
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          9
+         ],
+         "dataType": 65,
+         "elementData": [
+          4,
+          13,
+          7,
+          6,
+          0,
+          2
+         ]
+        },
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          10
+         ],
+         "dataType": 65,
+         "elementData": [
+          5,
+          7,
+          8,
+          6,
+          0,
+          2
+         ]
+        }
+       ],
+       "options": {
+        "manufacturerCode": null
+       }
+      },
+      {
+       "endpoint": 232,
+       "write_structured": "manuSpecificUbisysDeviceSetup",
+       "records": [
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          11
+         ],
+         "dataType": 65,
+         "elementData": [
+          5,
+          134,
+          8,
+          8,
+          0,
+          1,
+          0,
+          44
+         ]
+        },
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          12
+         ],
+         "dataType": 65,
+         "elementData": [
+          5,
+          198,
+          8,
+          8,
+          0,
+          5,
+          1,
+          44
+         ]
+        },
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          13
+         ],
+         "dataType": 65,
+         "elementData": [
+          5,
+          11,
+          8,
+          8,
+          0,
+          3
+         ]
+        }
+       ],
+       "options": {
+        "manufacturerCode": null
+       }
+      }
+     ],
+     "meta": {},
+     "sw_build_id": "1.9.4"
+    }
+   },
+   {
+    "do": "set",
+    "key": "configure_device_setup",
+    "value": {
+     "input_action_templates": {
+      "type": "on_off_switch"
+     }
+    },
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 232,
+       "write_structured": "manuSpecificUbisysDeviceSetup",
+       "records": [
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          0
+         ],
+         "dataType": 33,
+         "elementData": 2
+        }
+       ],
+       "options": {
+        "manufacturerCode": null
+       }
+      },
+      {
+       "endpoint": 232,
+       "write_structured": "manuSpecificUbisysDeviceSetup",
+       "records": [
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          1
+         ],
+         "dataType": 65,
+         "elementData": [
+          0,
+          13,
+          2,
+          6,
+          0,
+          1
+         ]
+        },
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          2
+         ],
+         "dataType": 65,
+         "elementData": [
+          0,
+          3,
+          2,
+          6,
+          0,
+          0
+         ]
+        }
+       ],
+       "options": {
+        "manufacturerCode": null
+       }
+      }
+     ],
+     "meta": {},
+     "sw_build_id": "1.9.4"
+    }
+   },
+   {
+    "do": "set",
+    "key": "configure_device_setup",
+    "value": {
+     "input_action_templates": [
+      {
+       "type": "nope"
+      }
+     ]
+    },
+    "expected": {
+     "error": "input_action_templates: Template type 'nope' is not valid (valid types: toggle,toggle_switch,on_off_switch,on,off,dimmer_single,dimmer_double,cover,cover_switch,cover_up,cover_down,scene,scene_switch)",
+     "actions": [],
+     "meta": {},
+     "sw_build_id": "1.9.4"
+    }
+   },
+   {
+    "do": "set",
+    "key": "configure_device_setup",
+    "value": {
+     "input_action_templates": [
+      {
+       "type": "scene"
+      }
+     ]
+    },
+    "expected": {
+     "error": "input_action_templates: Need an attribute 'scene_id' for 'scene'",
+     "actions": [],
+     "meta": {},
+     "sw_build_id": "1.9.4"
+    }
+   },
+   {
+    "do": "get",
+    "key": "configure_device_setup",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 232,
+       "read": "manuSpecificUbisysDeviceSetup",
+       "attributes": [
+        0
+       ],
+       "options": {
+        "manufacturerCode": null
+       }
+      },
+      {
+       "endpoint": 232,
+       "read": "manuSpecificUbisysDeviceSetup",
+       "attributes": [
+        1
+       ],
+       "options": {
+        "manufacturerCode": null
+       }
+      }
+     ],
+     "meta": {},
+     "sw_build_id": "1.9.4"
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificUbisysDeviceSetup",
+    "type": "readResponse",
+    "data": {
+     "inputConfigurations": [
+      0,
+      1
+     ]
+    },
+    "endpoint": 232,
+    "expected": {
+     "state": {
+      "configure_device_setup": {
+       "input_configurations": [
+        0,
+        1
+       ]
+      }
+     },
+     "actions": [],
+     "meta": {},
+     "sw_build_id": "1.9.4"
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificUbisysDeviceSetup",
+    "type": "readResponse",
+    "data": {
+     "inputActions": [
+      [
+       0,
+       13,
+       1,
+       6,
+       0,
+       2
+      ],
+      [
+       0,
+       3,
+       1,
+       6,
+       0,
+       2
+      ]
+     ]
+    },
+    "endpoint": 232,
+    "expected": {
+     "state": {
+      "configure_device_setup": {
+       "input_configurations": [
+        0,
+        1
+       ],
+       "input_actions": [
+        [
+         0,
+         13,
+         1,
+         6,
+         0,
+         2
+        ],
+        [
+         0,
+         3,
+         1,
+         6,
+         0,
+         2
+        ]
+       ]
+      }
+     },
+     "actions": [],
+     "meta": {},
+     "sw_build_id": "1.9.4"
+    }
+   }
+  ],
+  "model_id": "S1 (5501)",
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "S1",
+  "sw_build_id": "1.8.3",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     4,
+     5,
+     6,
+     1794
+    ]
+   },
+   "2": {
+    "outputs": [
+     6,
+     8,
+     768
+    ]
+   },
+   "3": {
+    "clusters": [
+     1794
+    ]
+   },
+   "232": {
+    "clusters": [
+     0,
+     64512
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "set",
+    "key": "configure_device_setup",
+    "value": {
+     "input_configurations": [
+      0
+     ]
+    },
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {},
+     "sw_build_id": "1.8.3"
+    }
+   }
+  ],
+  "model_id": "S1 (5501)",
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "S1",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     4,
+     5,
+     6,
+     1794
+    ]
+   },
+   "2": {
+    "outputs": [
+     6,
+     8,
+     768
+    ]
+   },
+   "3": {
+    "clusters": [
+     1794
+    ]
+   },
+   "232": {
+    "clusters": [
+     0,
+     64512
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "set",
+    "key": "configure_device_setup",
+    "value": {
+     "input_configurations": [
+      0
+     ]
+    },
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "model_id": "S1 (5501)",
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "S1-R",
+  "model_id": "S1-R (5601)",
+  "sw_build_id": "1.10.0",
+  "hw_version": 15,
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     6,
+     1794
+    ]
+   },
+   "2": {
+    "outputs": [
+     6
+    ]
+   },
+   "3": {
+    "outputs": [
+     6
+    ]
+   },
+   "4": {
+    "clusters": [
+     1794
+    ]
+   },
+   "232": {
+    "clusters": [
+     0,
+     64512
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 4,
+       "bind": "seMetering"
+      },
+      {
+       "endpoint": 4,
+       "read": "seMetering",
+       "attributes": [
+        "multiplier",
+        "divisor"
+       ]
+      },
+      {
+       "endpoint": 4,
+       "report": "seMetering",
+       "items": [
+        [
+         "instantaneousDemand",
+         5,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 1,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         65000,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        "onOff"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        "startUpOnOff"
+       ]
+      }
+     ],
+     "meta": {},
+     "sw_build_id": "1.10.0"
+    }
+   },
+   {
+    "do": "poll",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 4,
+       "read": "seMetering",
+       "attributes": [
+        "currentSummDelivered"
+       ]
+      }
+     ],
+     "meta": {},
+     "sw_build_id": "1.10.0"
+    }
+   },
+   {
+    "do": "set",
+    "key": "configure_device_setup",
+    "value": {
+     "input_action_templates": [
+      {
+       "type": "toggle"
+      },
+      {
+       "type": "on"
+      }
+     ]
+    },
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 232,
+       "write_structured": "manuSpecificUbisysDeviceSetup",
+       "records": [
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          0
+         ],
+         "dataType": 33,
+         "elementData": 2
+        }
+       ],
+       "options": {
+        "manufacturerCode": null
+       }
+      },
+      {
+       "endpoint": 232,
+       "write_structured": "manuSpecificUbisysDeviceSetup",
+       "records": [
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          1
+         ],
+         "dataType": 65,
+         "elementData": [
+          0,
+          13,
+          0,
+          6,
+          0,
+          2
+         ]
+        },
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          2
+         ],
+         "dataType": 65,
+         "elementData": [
+          1,
+          13,
+          0,
+          6,
+          0,
+          1
+         ]
+        }
+       ],
+       "options": {
+        "manufacturerCode": null
+       }
+      }
+     ],
+     "meta": {},
+     "sw_build_id": "1.10.0"
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "S1-R",
+  "model_id": "S1-R (5601)",
+  "sw_build_id": "1.10.0",
+  "hw_version": 16,
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     6,
+     1794
+    ]
+   },
+   "2": {
+    "outputs": [
+     6
+    ]
+   },
+   "3": {
+    "outputs": [
+     6
+    ]
+   },
+   "4": {
+    "clusters": [
+     1794
+    ]
+   },
+   "232": {
+    "clusters": [
+     0,
+     64512
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "seMetering"
+      },
+      {
+       "endpoint": 1,
+       "read": "seMetering",
+       "attributes": [
+        "multiplier",
+        "divisor"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "seMetering",
+       "items": [
+        [
+         "instantaneousDemand",
+         5,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 1,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         65000,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        "onOff"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        "startUpOnOff"
+       ]
+      }
+     ],
+     "meta": {},
+     "sw_build_id": "1.10.0"
+    }
+   },
+   {
+    "do": "poll",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "seMetering",
+       "attributes": [
+        "currentSummDelivered"
+       ]
+      }
+     ],
+     "meta": {},
+     "sw_build_id": "1.10.0"
+    }
+   },
+   {
+    "do": "set",
+    "key": "configure_device_setup",
+    "value": {
+     "input_action_templates": [
+      {
+       "type": "toggle"
+      },
+      {
+       "type": "on"
+      }
+     ]
+    },
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 232,
+       "write_structured": "manuSpecificUbisysDeviceSetup",
+       "records": [
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          0
+         ],
+         "dataType": 33,
+         "elementData": 2
+        }
+       ],
+       "options": {
+        "manufacturerCode": null
+       }
+      },
+      {
+       "endpoint": 232,
+       "write_structured": "manuSpecificUbisysDeviceSetup",
+       "records": [
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          1
+         ],
+         "dataType": 65,
+         "elementData": [
+          0,
+          13,
+          0,
+          6,
+          0,
+          2
+         ]
+        },
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          2
+         ],
+         "dataType": 65,
+         "elementData": [
+          1,
+          13,
+          0,
+          6,
+          0,
+          1
+         ]
+        }
+       ],
+       "options": {
+        "manufacturerCode": null
+       }
+      }
+     ],
+     "meta": {},
+     "sw_build_id": "1.10.0"
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "S2",
+  "sw_build_id": "1.9.0",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     6
+    ]
+   },
+   "2": {
+    "clusters": [
+     6
+    ]
+   },
+   "3": {
+    "outputs": [
+     6
+    ]
+   },
+   "4": {
+    "outputs": [
+     6
+    ]
+   },
+   "5": {
+    "clusters": [
+     1794
+    ]
+   },
+   "232": {
+    "clusters": [
+     0,
+     64512
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "event",
+    "event": "interviewed",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 3,
+       "record_binding": "genOnOff",
+       "target": 1
+      },
+      {
+       "endpoint": 4,
+       "record_binding": "genOnOff",
+       "target": 2
+      }
+     ],
+     "meta": {},
+     "sw_build_id": "1.9.0"
+    }
+   },
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 5,
+       "bind": "seMetering"
+      },
+      {
+       "endpoint": 5,
+       "read": "seMetering",
+       "attributes": [
+        "multiplier",
+        "divisor"
+       ]
+      },
+      {
+       "endpoint": 5,
+       "report": "seMetering",
+       "items": [
+        [
+         "instantaneousDemand",
+         5,
+         3600,
+         1
+        ]
+       ]
+      }
+     ],
+     "meta": {},
+     "sw_build_id": "1.9.0"
+    }
+   },
+   {
+    "do": "poll",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 5,
+       "read": "seMetering",
+       "attributes": [
+        "currentSummDelivered"
+       ]
+      }
+     ],
+     "meta": {},
+     "sw_build_id": "1.9.0"
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "attributeReport",
+    "data": {
+     "onOff": 1
+    },
+    "endpoint": 2,
+    "expected": {
+     "state": {
+      "state_l2": "ON"
+     },
+     "actions": [],
+     "meta": {},
+     "sw_build_id": "1.9.0"
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "commandToggle",
+    "data": {},
+    "endpoint": 4,
+    "expected": {
+     "state": {
+      "action": "toggle_s2"
+     },
+     "actions": [],
+     "meta": {},
+     "sw_build_id": "1.9.0"
+    }
+   },
+   {
+    "do": "set",
+    "key": "configure_device_setup",
+    "value": {
+     "input_action_templates": [
+      {
+       "type": "toggle_switch"
+      },
+      {
+       "type": "off",
+       "input": 1,
+       "endpoint": 2
+      }
+     ]
+    },
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 232,
+       "write_structured": "manuSpecificUbisysDeviceSetup",
+       "records": [
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          0
+         ],
+         "dataType": 33,
+         "elementData": 3
+        }
+       ],
+       "options": {
+        "manufacturerCode": null
+       }
+      },
+      {
+       "endpoint": 232,
+       "write_structured": "manuSpecificUbisysDeviceSetup",
+       "records": [
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          1
+         ],
+         "dataType": 65,
+         "elementData": [
+          0,
+          13,
+          3,
+          6,
+          0,
+          2
+         ]
+        },
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          2
+         ],
+         "dataType": 65,
+         "elementData": [
+          0,
+          3,
+          3,
+          6,
+          0,
+          2
+         ]
+        },
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          3
+         ],
+         "dataType": 65,
+         "elementData": [
+          1,
+          13,
+          2,
+          6,
+          0,
+          0
+         ]
+        }
+       ],
+       "options": {
+        "manufacturerCode": null
+       }
+      }
+     ],
+     "meta": {},
+     "sw_build_id": "1.9.0"
+    }
+   }
+  ],
+  "model_id": "S2 (5502)",
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "D1",
+  "sw_build_id": "1.9.0",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     6,
+     8,
+     769
+    ]
+   },
+   "2": {
+    "outputs": [
+     6,
+     8
+    ]
+   },
+   "3": {
+    "outputs": [
+     6,
+     8
+    ]
+   },
+   "4": {
+    "clusters": [
+     1794
+    ]
+   },
+   "232": {
+    "clusters": [
+     0,
+     64512
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "event",
+    "event": "interviewed",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 2,
+       "record_binding": "genOnOff",
+       "target": 1
+      },
+      {
+       "endpoint": 2,
+       "record_binding": "genLevelCtrl",
+       "target": 1
+      }
+     ],
+     "meta": {},
+     "sw_build_id": "1.9.0"
+    }
+   },
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 4,
+       "bind": "seMetering"
+      },
+      {
+       "endpoint": 4,
+       "read": "seMetering",
+       "attributes": [
+        "multiplier",
+        "divisor"
+       ]
+      },
+      {
+       "endpoint": 4,
+       "report": "seMetering",
+       "items": [
+        [
+         "instantaneousDemand",
+         5,
+         3600,
+         1
+        ]
+       ]
+      }
+     ],
+     "meta": {},
+     "sw_build_id": "1.9.0"
+    }
+   },
+   {
+    "do": "poll",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 4,
+       "read": "seMetering",
+       "attributes": [
+        "currentSummDelivered"
+       ]
+      }
+     ],
+     "meta": {},
+     "sw_build_id": "1.9.0"
+    }
+   },
+   {
+    "do": "set",
+    "key": "mode_phase_control",
+    "value": "Forward",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "manuSpecificUbisysDimmerSetup",
+       "attributes": {
+        "mode": 1
+       },
+       "options": {
+        "manufacturerCode": null
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "manuSpecificUbisysDimmerSetup",
+       "attributes": [
+        "capabilities"
+       ],
+       "options": {
+        "manufacturerCode": null
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "manuSpecificUbisysDimmerSetup",
+       "attributes": [
+        "status"
+       ],
+       "options": {
+        "manufacturerCode": null
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "manuSpecificUbisysDimmerSetup",
+       "attributes": [
+        "mode"
+       ],
+       "options": {
+        "manufacturerCode": null
+       }
+      }
+     ],
+     "meta": {},
+     "sw_build_id": "1.9.0"
+    }
+   },
+   {
+    "do": "set",
+    "key": "mode_phase_control",
+    "value": "sideways",
+    "expected": {
+     "error": "'sideways' not allowed, choose between: automatic,forward,reverse",
+     "actions": [],
+     "meta": {},
+     "sw_build_id": "1.9.0"
+    }
+   },
+   {
+    "do": "set",
+    "key": "status_overload",
+    "value": true,
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "manuSpecificUbisysDimmerSetup",
+       "attributes": [
+        "capabilities"
+       ],
+       "options": {
+        "manufacturerCode": null
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "manuSpecificUbisysDimmerSetup",
+       "attributes": [
+        "status"
+       ],
+       "options": {
+        "manufacturerCode": null
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "manuSpecificUbisysDimmerSetup",
+       "attributes": [
+        "mode"
+       ],
+       "options": {
+        "manufacturerCode": null
+       }
+      }
+     ],
+     "meta": {},
+     "sw_build_id": "1.9.0"
+    }
+   },
+   {
+    "do": "set",
+    "key": "minimum_on_level",
+    "value": 40,
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "genLevelCtrl",
+       "attributes": {
+        "ubisysMinimumOnLevel": 40
+       },
+       "options": {
+        "manufacturerCode": 4338
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "genLevelCtrl",
+       "attributes": [
+        "ubisysMinimumOnLevel"
+       ],
+       "options": {
+        "manufacturerCode": 4338
+       }
+      }
+     ],
+     "meta": {},
+     "sw_build_id": "1.9.0"
+    }
+   },
+   {
+    "do": "get",
+    "key": "minimum_on_level",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "genLevelCtrl",
+       "attributes": [
+        "ubisysMinimumOnLevel"
+       ],
+       "options": {
+        "manufacturerCode": 4338
+       }
+      }
+     ],
+     "meta": {},
+     "sw_build_id": "1.9.0"
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificUbisysDimmerSetup",
+    "type": "readResponse",
+    "data": {
+     "capabilities": 99
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "capabilities_forward_phase_control": true,
+      "capabilities_reverse_phase_control": true,
+      "capabilities_reactance_discriminator": true,
+      "capabilities_configurable_curve": true,
+      "capabilities_overload_detection": false
+     },
+     "actions": [],
+     "meta": {},
+     "sw_build_id": "1.9.0"
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificUbisysDimmerSetup",
+    "type": "readResponse",
+    "data": {
+     "status": 201
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "status_forward_phase_control": true,
+      "status_reverse_phase_control": false,
+      "status_overload": true,
+      "status_capacitive_load": true,
+      "status_inductive_load": true
+     },
+     "actions": [],
+     "meta": {},
+     "sw_build_id": "1.9.0"
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificUbisysDimmerSetup",
+    "type": "readResponse",
+    "data": {
+     "mode": 2
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "mode_phase_control": "reverse"
+     },
+     "actions": [],
+     "meta": {},
+     "sw_build_id": "1.9.0"
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genLevelCtrl",
+    "type": "readResponse",
+    "data": {
+     "ubisysMinimumOnLevel": 40
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "minimum_on_level": 40
+     },
+     "actions": [],
+     "meta": {},
+     "sw_build_id": "1.9.0"
+    }
+   },
+   {
+    "do": "set",
+    "key": "configure_device_setup",
+    "value": {
+     "input_action_templates": [
+      {
+       "type": "dimmer_single"
+      },
+      {
+       "type": "dimmer_double",
+       "inputs": [
+        0,
+        1
+       ],
+       "no_onoff": true,
+       "rate": 80
+      }
+     ]
+    },
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 232,
+       "write_structured": "manuSpecificUbisysDeviceSetup",
+       "records": [
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          0
+         ],
+         "dataType": 33,
+         "elementData": 10
+        }
+       ],
+       "options": {
+        "manufacturerCode": null
+       }
+      },
+      {
+       "endpoint": 232,
+       "write_structured": "manuSpecificUbisysDeviceSetup",
+       "records": [
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          1
+         ],
+         "dataType": 65,
+         "elementData": [
+          0,
+          7,
+          2,
+          6,
+          0,
+          2
+         ]
+        },
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          2
+         ],
+         "dataType": 65,
+         "elementData": [
+          0,
+          134,
+          2,
+          8,
+          0,
+          5,
+          0,
+          50
+         ]
+        },
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          3
+         ],
+         "dataType": 65,
+         "elementData": [
+          0,
+          198,
+          2,
+          8,
+          0,
+          5,
+          1,
+          50
+         ]
+        },
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          4
+         ],
+         "dataType": 65,
+         "elementData": [
+          0,
+          11,
+          2,
+          8,
+          0,
+          3
+         ]
+        }
+       ],
+       "options": {
+        "manufacturerCode": null
+       }
+      },
+      {
+       "endpoint": 232,
+       "write_structured": "manuSpecificUbisysDeviceSetup",
+       "records": [
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          5
+         ],
+         "dataType": 65,
+         "elementData": [
+          0,
+          7,
+          3,
+          6,
+          0,
+          1
+         ]
+        },
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          6
+         ],
+         "dataType": 65,
+         "elementData": [
+          0,
+          6,
+          3,
+          8,
+          0,
+          1,
+          0,
+          80
+         ]
+        },
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          7
+         ],
+         "dataType": 65,
+         "elementData": [
+          0,
+          11,
+          3,
+          8,
+          0,
+          3
+         ]
+        },
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          8
+         ],
+         "dataType": 65,
+         "elementData": [
+          1,
+          7,
+          3,
+          6,
+          0,
+          0
+         ]
+        }
+       ],
+       "options": {
+        "manufacturerCode": null
+       }
+      },
+      {
+       "endpoint": 232,
+       "write_structured": "manuSpecificUbisysDeviceSetup",
+       "records": [
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          9
+         ],
+         "dataType": 65,
+         "elementData": [
+          1,
+          6,
+          3,
+          8,
+          0,
+          1,
+          1,
+          80
+         ]
+        },
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          10
+         ],
+         "dataType": 65,
+         "elementData": [
+          1,
+          11,
+          3,
+          8,
+          0,
+          3
+         ]
+        }
+       ],
+       "options": {
+        "manufacturerCode": null
+       }
+      }
+     ],
+     "meta": {},
+     "sw_build_id": "1.9.0"
+    }
+   }
+  ],
+  "model_id": "D1 (5503)",
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "C4",
+  "sw_build_id": "1.9.2",
+  "endpoints": {
+   "1": {
+    "outputs": [
+     5,
+     6,
+     8
+    ]
+   },
+   "2": {
+    "outputs": [
+     5,
+     6,
+     8
+    ]
+   },
+   "3": {
+    "outputs": [
+     5,
+     6,
+     8
+    ]
+   },
+   "4": {
+    "outputs": [
+     5,
+     6,
+     8
+    ]
+   },
+   "5": {
+    "outputs": [
+     5,
+     258
+    ]
+   },
+   "6": {
+    "outputs": [
+     5,
+     258
+    ]
+   },
+   "232": {
+    "clusters": [
+     0,
+     64512
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "genScenes"
+      },
+      {
+       "endpoint": 1,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 1,
+       "bind": "genLevelCtrl"
+      },
+      {
+       "endpoint": 2,
+       "bind": "genScenes"
+      },
+      {
+       "endpoint": 2,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 2,
+       "bind": "genLevelCtrl"
+      },
+      {
+       "endpoint": 3,
+       "bind": "genScenes"
+      },
+      {
+       "endpoint": 3,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 3,
+       "bind": "genLevelCtrl"
+      },
+      {
+       "endpoint": 4,
+       "bind": "genScenes"
+      },
+      {
+       "endpoint": 4,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 4,
+       "bind": "genLevelCtrl"
+      },
+      {
+       "endpoint": 5,
+       "bind": "genScenes"
+      },
+      {
+       "endpoint": 5,
+       "bind": "closuresWindowCovering"
+      },
+      {
+       "endpoint": 6,
+       "bind": "genScenes"
+      },
+      {
+       "endpoint": 6,
+       "bind": "closuresWindowCovering"
+      }
+     ],
+     "meta": {},
+     "sw_build_id": "1.9.2"
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "closuresWindowCovering",
+    "type": "commandUpOpen",
+    "data": {},
+    "endpoint": 5,
+    "expected": {
+     "state": {
+      "action": "open_s5"
+     },
+     "actions": [],
+     "meta": {},
+     "sw_build_id": "1.9.2"
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "commandOn",
+    "data": {},
+    "endpoint": 3,
+    "expected": {
+     "state": {
+      "action": "on_s3"
+     },
+     "actions": [],
+     "meta": {},
+     "sw_build_id": "1.9.2"
+    }
+   },
+   {
+    "do": "set",
+    "key": "configure_device_setup",
+    "value": {
+     "input_action_templates": [
+      {
+       "type": "cover"
+      },
+      {
+       "type": "cover_up",
+       "input": 3,
+       "endpoint": 6
+      },
+      {
+       "type": "scene_switch",
+       "scene_id": 1,
+       "group_id": 300
+      }
+     ]
+    },
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 232,
+       "write_structured": "manuSpecificUbisysDeviceSetup",
+       "records": [
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          0
+         ],
+         "dataType": 33,
+         "elementData": 6
+        }
+       ],
+       "options": {
+        "manufacturerCode": null
+       }
+      },
+      {
+       "endpoint": 232,
+       "write_structured": "manuSpecificUbisysDeviceSetup",
+       "records": [
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          1
+         ],
+         "dataType": 65,
+         "elementData": [
+          0,
+          13,
+          5,
+          2,
+          1,
+          0
+         ]
+        },
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          2
+         ],
+         "dataType": 65,
+         "elementData": [
+          0,
+          7,
+          5,
+          2,
+          1,
+          2
+         ]
+        },
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          3
+         ],
+         "dataType": 65,
+         "elementData": [
+          1,
+          13,
+          5,
+          2,
+          1,
+          1
+         ]
+        },
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          4
+         ],
+         "dataType": 65,
+         "elementData": [
+          1,
+          7,
+          5,
+          2,
+          1,
+          2
+         ]
+        }
+       ],
+       "options": {
+        "manufacturerCode": null
+       }
+      },
+      {
+       "endpoint": 232,
+       "write_structured": "manuSpecificUbisysDeviceSetup",
+       "records": [
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          5
+         ],
+         "dataType": 65,
+         "elementData": [
+          3,
+          13,
+          6,
+          2,
+          1,
+          0
+         ]
+        },
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          6
+         ],
+         "dataType": 65,
+         "elementData": [
+          4,
+          13,
+          7,
+          5,
+          0,
+          5,
+          44,
+          1,
+          1
+         ]
+        }
+       ],
+       "options": {
+        "manufacturerCode": null
+       }
+      }
+     ],
+     "meta": {},
+     "sw_build_id": "1.9.2"
+    }
+   }
+  ],
+  "model_id": "C4 (5504)",
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "H1",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     10,
+     32,
+     513
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "genBasic"
+      },
+      {
+       "endpoint": 1,
+       "bind": "genPowerCfg"
+      },
+      {
+       "endpoint": 1,
+       "bind": "genTime"
+      },
+      {
+       "endpoint": 1,
+       "bind": "hvacThermostat"
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "systemMode",
+         10,
+         3600,
+         null
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "runningMode",
+         10,
+         3600,
+         null
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "localTemp",
+         0,
+         3600,
+         50
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "occupiedHeatingSetpoint",
+         0,
+         3600,
+         50
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "pIHeatingDemand",
+         15,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genPowerCfg",
+       "attributes": [
+        "batteryPercentageRemaining"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "write": "genPollCtrl",
+       "attributes": {
+        "checkinInterval": 3600
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "ubisysOpenWindowState"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "hvacThermostat"
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "occupancy",
+         0,
+         3600,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "occupancy"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "ubisysTemperatureOffset"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "ubisysDefaultOccupiedHeatingSetpoint"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "ubisysRemoteTemperatureValidDuration"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "ubisysDetectOpenWindow"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "ubisysOpenWindowTimeout"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "ubisysOpenWindowDetectionPeriod"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "ubisysOpenWindowSensitivity"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "genPowerCfg"
+      },
+      {
+       "endpoint": 1,
+       "report": "genPowerCfg",
+       "items": [
+        [
+         "batteryPercentageRemaining",
+         3600,
+         65000,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genPowerCfg",
+       "attributes": [
+        "batteryPercentageRemaining"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "genPowerCfg"
+      },
+      {
+       "endpoint": 1,
+       "report": "genPowerCfg",
+       "items": [
+        [
+         "batteryVoltage",
+         3600,
+         65000,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genPowerCfg",
+       "attributes": [
+        "batteryVoltage"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "vacation_mode",
+    "value": true,
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "hvacThermostat",
+       "attributes": {
+        "ubisysVacationMode": 1
+       },
+       "options": {
+        "manufacturerCode": 4338
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "vacation_mode",
+    "value": "yes",
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "local_temperature_offset",
+    "value": -2,
+    "expected": {
+     "state": {
+      "local_temperature_offset": -2
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "hvacThermostat",
+       "attributes": {
+        "ubisysTemperatureOffset": -2
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "occupied_heating_default_setpoint",
+    "value": 21.5,
+    "expected": {
+     "state": {
+      "occupied_heating_default_setpoint": 21.5
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "hvacThermostat",
+       "attributes": {
+        "ubisysDefaultOccupiedHeatingSetpoint": 2150
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "get",
+    "key": "vacation_mode",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "occupancy"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "occupancy": 0,
+     "localTemp": 2150,
+     "pIHeatingDemand": 40,
+     "ubisysOpenWindowState": 1
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "local_temperature": 21.5,
+      "occupancy": false,
+      "pi_heating_demand": 40,
+      "open_window_state": true,
+      "vacation_mode": true
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacThermostat",
+    "type": "readResponse",
+    "data": {
+     "ubisysDefaultOccupiedHeatingSetpoint": 2050,
+     "ubisysTemperatureOffset": -1
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "local_temperature_offset": -1,
+      "occupied_heating_default_setpoint": 20.5
+     },
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "model_id": "H1",
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "H10",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     513
+    ]
+   },
+   "2": {
+    "clusters": [
+     513
+    ]
+   },
+   "3": {
+    "clusters": [
+     513
+    ]
+   },
+   "4": {
+    "clusters": [
+     513
+    ]
+   },
+   "5": {
+    "clusters": [
+     513
+    ]
+   },
+   "6": {
+    "clusters": [
+     513
+    ]
+   },
+   "7": {
+    "clusters": [
+     513
+    ]
+   },
+   "8": {
+    "clusters": [
+     513
+    ]
+   },
+   "9": {
+    "clusters": [
+     513
+    ]
+   },
+   "10": {
+    "clusters": [
+     513
+    ]
+   },
+   "11": {
+    "clusters": [
+     6
+    ]
+   },
+   "12": {
+    "clusters": [
+     6
+    ]
+   },
+   "13": {
+    "clusters": [
+     6
+    ]
+   },
+   "14": {
+    "clusters": [
+     6
+    ]
+   },
+   "15": {
+    "clusters": [
+     6
+    ]
+   },
+   "16": {
+    "clusters": [
+     6
+    ]
+   },
+   "17": {
+    "clusters": [
+     6
+    ]
+   },
+   "18": {
+    "clusters": [
+     6
+    ]
+   },
+   "19": {
+    "clusters": [
+     6
+    ]
+   },
+   "20": {
+    "clusters": [
+     6
+    ]
+   },
+   "21": {
+    "clusters": [
+     6
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "hvacThermostat"
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "systemMode",
+         10,
+         3600,
+         null
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "localTemp",
+         0,
+         3600,
+         50
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "occupiedHeatingSetpoint",
+         0,
+         3600,
+         50
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "occupiedCoolingSetpoint",
+         0,
+         3600,
+         50
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "pIHeatingDemand",
+         15,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "pICoolingDemand",
+         15,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 2,
+       "bind": "hvacThermostat"
+      },
+      {
+       "endpoint": 2,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "systemMode",
+         10,
+         3600,
+         null
+        ]
+       ]
+      },
+      {
+       "endpoint": 2,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "localTemp",
+         0,
+         3600,
+         50
+        ]
+       ]
+      },
+      {
+       "endpoint": 2,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "occupiedHeatingSetpoint",
+         0,
+         3600,
+         50
+        ]
+       ]
+      },
+      {
+       "endpoint": 2,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "occupiedCoolingSetpoint",
+         0,
+         3600,
+         50
+        ]
+       ]
+      },
+      {
+       "endpoint": 2,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "pIHeatingDemand",
+         15,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 2,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "pICoolingDemand",
+         15,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 3,
+       "bind": "hvacThermostat"
+      },
+      {
+       "endpoint": 3,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "systemMode",
+         10,
+         3600,
+         null
+        ]
+       ]
+      },
+      {
+       "endpoint": 3,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "localTemp",
+         0,
+         3600,
+         50
+        ]
+       ]
+      },
+      {
+       "endpoint": 3,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "occupiedHeatingSetpoint",
+         0,
+         3600,
+         50
+        ]
+       ]
+      },
+      {
+       "endpoint": 3,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "occupiedCoolingSetpoint",
+         0,
+         3600,
+         50
+        ]
+       ]
+      },
+      {
+       "endpoint": 3,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "pIHeatingDemand",
+         15,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 3,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "pICoolingDemand",
+         15,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 4,
+       "bind": "hvacThermostat"
+      },
+      {
+       "endpoint": 4,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "systemMode",
+         10,
+         3600,
+         null
+        ]
+       ]
+      },
+      {
+       "endpoint": 4,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "localTemp",
+         0,
+         3600,
+         50
+        ]
+       ]
+      },
+      {
+       "endpoint": 4,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "occupiedHeatingSetpoint",
+         0,
+         3600,
+         50
+        ]
+       ]
+      },
+      {
+       "endpoint": 4,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "occupiedCoolingSetpoint",
+         0,
+         3600,
+         50
+        ]
+       ]
+      },
+      {
+       "endpoint": 4,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "pIHeatingDemand",
+         15,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 4,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "pICoolingDemand",
+         15,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 5,
+       "bind": "hvacThermostat"
+      },
+      {
+       "endpoint": 5,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "systemMode",
+         10,
+         3600,
+         null
+        ]
+       ]
+      },
+      {
+       "endpoint": 5,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "localTemp",
+         0,
+         3600,
+         50
+        ]
+       ]
+      },
+      {
+       "endpoint": 5,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "occupiedHeatingSetpoint",
+         0,
+         3600,
+         50
+        ]
+       ]
+      },
+      {
+       "endpoint": 5,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "occupiedCoolingSetpoint",
+         0,
+         3600,
+         50
+        ]
+       ]
+      },
+      {
+       "endpoint": 5,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "pIHeatingDemand",
+         15,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 5,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "pICoolingDemand",
+         15,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 6,
+       "bind": "hvacThermostat"
+      },
+      {
+       "endpoint": 6,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "systemMode",
+         10,
+         3600,
+         null
+        ]
+       ]
+      },
+      {
+       "endpoint": 6,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "localTemp",
+         0,
+         3600,
+         50
+        ]
+       ]
+      },
+      {
+       "endpoint": 6,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "occupiedHeatingSetpoint",
+         0,
+         3600,
+         50
+        ]
+       ]
+      },
+      {
+       "endpoint": 6,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "occupiedCoolingSetpoint",
+         0,
+         3600,
+         50
+        ]
+       ]
+      },
+      {
+       "endpoint": 6,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "pIHeatingDemand",
+         15,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 6,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "pICoolingDemand",
+         15,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 7,
+       "bind": "hvacThermostat"
+      },
+      {
+       "endpoint": 7,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "systemMode",
+         10,
+         3600,
+         null
+        ]
+       ]
+      },
+      {
+       "endpoint": 7,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "localTemp",
+         0,
+         3600,
+         50
+        ]
+       ]
+      },
+      {
+       "endpoint": 7,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "occupiedHeatingSetpoint",
+         0,
+         3600,
+         50
+        ]
+       ]
+      },
+      {
+       "endpoint": 7,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "occupiedCoolingSetpoint",
+         0,
+         3600,
+         50
+        ]
+       ]
+      },
+      {
+       "endpoint": 7,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "pIHeatingDemand",
+         15,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 7,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "pICoolingDemand",
+         15,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 8,
+       "bind": "hvacThermostat"
+      },
+      {
+       "endpoint": 8,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "systemMode",
+         10,
+         3600,
+         null
+        ]
+       ]
+      },
+      {
+       "endpoint": 8,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "localTemp",
+         0,
+         3600,
+         50
+        ]
+       ]
+      },
+      {
+       "endpoint": 8,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "occupiedHeatingSetpoint",
+         0,
+         3600,
+         50
+        ]
+       ]
+      },
+      {
+       "endpoint": 8,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "occupiedCoolingSetpoint",
+         0,
+         3600,
+         50
+        ]
+       ]
+      },
+      {
+       "endpoint": 8,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "pIHeatingDemand",
+         15,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 8,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "pICoolingDemand",
+         15,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 9,
+       "bind": "hvacThermostat"
+      },
+      {
+       "endpoint": 9,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "systemMode",
+         10,
+         3600,
+         null
+        ]
+       ]
+      },
+      {
+       "endpoint": 9,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "localTemp",
+         0,
+         3600,
+         50
+        ]
+       ]
+      },
+      {
+       "endpoint": 9,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "occupiedHeatingSetpoint",
+         0,
+         3600,
+         50
+        ]
+       ]
+      },
+      {
+       "endpoint": 9,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "occupiedCoolingSetpoint",
+         0,
+         3600,
+         50
+        ]
+       ]
+      },
+      {
+       "endpoint": 9,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "pIHeatingDemand",
+         15,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 9,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "pICoolingDemand",
+         15,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 10,
+       "bind": "hvacThermostat"
+      },
+      {
+       "endpoint": 10,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "systemMode",
+         10,
+         3600,
+         null
+        ]
+       ]
+      },
+      {
+       "endpoint": 10,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "localTemp",
+         0,
+         3600,
+         50
+        ]
+       ]
+      },
+      {
+       "endpoint": 10,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "occupiedHeatingSetpoint",
+         0,
+         3600,
+         50
+        ]
+       ]
+      },
+      {
+       "endpoint": 10,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "occupiedCoolingSetpoint",
+         0,
+         3600,
+         50
+        ]
+       ]
+      },
+      {
+       "endpoint": 10,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "pIHeatingDemand",
+         15,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 10,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "pICoolingDemand",
+         15,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 11,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 11,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         3600,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 12,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 12,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         3600,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 13,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 13,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         3600,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 14,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 14,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         3600,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 15,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 15,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         3600,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 16,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 16,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         3600,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 17,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 17,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         3600,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 18,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 18,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         3600,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 19,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 19,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         3600,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 20,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 20,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         3600,
+         0
+        ]
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "localTemp": 1980,
+     "occupiedHeatingSetpoint": 2100
+    },
+    "endpoint": 3,
+    "expected": {
+     "state": {
+      "local_temperature_th3": 19.8,
+      "occupied_heating_setpoint_th3": 21
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "attributeReport",
+    "data": {
+     "onOff": 1
+    },
+    "endpoint": 14,
+    "expected": {
+     "state": {
+      "state_l4": "ON"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "model_id": "H10",
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "J1",
+  "sw_build_id": "1.9.0",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     258
+    ],
+    "attributes": {
+     "closuresWindowCovering": {
+      "windowCoveringType": 6
+     }
+    }
+   },
+   "2": {
+    "outputs": [
+     258
+    ]
+   },
+   "3": {
+    "clusters": [
+     1794
+    ]
+   },
+   "232": {
+    "clusters": [
+     0,
+     64512
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "type": "cover",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 3,
+         "type": "enum",
+         "property": "state",
+         "values": [
+          "OPEN",
+          "CLOSE",
+          "STOP"
+         ]
+        },
+        {
+         "name": "tilt",
+         "label": "Tilt",
+         "access": 7,
+         "type": "numeric",
+         "property": "tilt",
+         "description": "Tilt of this cover",
+         "unit": "%",
+         "value_max": 100,
+         "value_min": 0
+        }
+       ]
+      },
+      {
+       "name": "power",
+       "label": "Power",
+       "access": 5,
+       "type": "numeric",
+       "property": "power",
+       "description": "Instantaneous measured power",
+       "unit": "W"
+      },
+      {
+       "name": "energy",
+       "label": "Energy",
+       "access": 5,
+       "type": "numeric",
+       "property": "energy",
+       "description": "Sum of consumed energy",
+       "unit": "kWh"
+      },
+      {
+       "name": "motor_state",
+       "label": "Motor state",
+       "access": 5,
+       "type": "enum",
+       "property": "motor_state",
+       "description": "This attribute contains two bits which will be set while the motor is active. Thus, devices that do not support positioning or move at a slow pace can still provide feedback. Exposed as motor_state for compatibility.",
+       "category": "diagnostic",
+       "values": [
+        "stopped",
+        "opening",
+        "closing"
+       ]
+      },
+      {
+       "name": "identify",
+       "label": "Identify",
+       "access": 2,
+       "type": "enum",
+       "property": "identify",
+       "description": "Initiate device identification",
+       "category": "config",
+       "values": [
+        "identify"
+       ]
+      }
+     ],
+     "actions": [],
+     "meta": {},
+     "sw_build_id": "1.9.0"
+    }
+   },
+   {
+    "do": "event",
+    "event": "interviewed",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 2,
+       "record_binding": "closuresWindowCovering",
+       "target": 1
+      }
+     ],
+     "meta": {},
+     "sw_build_id": "1.9.0"
+    }
+   },
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 3,
+       "bind": "seMetering"
+      },
+      {
+       "endpoint": 3,
+       "read": "seMetering",
+       "attributes": [
+        "multiplier",
+        "divisor"
+       ]
+      },
+      {
+       "endpoint": 3,
+       "report": "seMetering",
+       "items": [
+        [
+         "instantaneousDemand",
+         5,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "closuresWindowCovering"
+      },
+      {
+       "endpoint": 1,
+       "report": "closuresWindowCovering",
+       "items": [
+        [
+         "currentPositionLiftPercentage",
+         1,
+         65000,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "closuresWindowCovering",
+       "items": [
+        [
+         "operationalStatus",
+         0,
+         65000,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "closuresWindowCovering",
+       "attributes": [
+        "operationalStatus"
+       ]
+      }
+     ],
+     "meta": {},
+     "sw_build_id": "1.9.0"
+    }
+   },
+   {
+    "do": "poll",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 3,
+       "read": "seMetering",
+       "attributes": [
+        "currentSummDelivered"
+       ]
+      }
+     ],
+     "meta": {},
+     "sw_build_id": "1.9.0"
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "operationalStatus": 2,
+     "currentPositionLiftPercentage": 30
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "position": 70,
+      "state": "OPEN",
+      "motor_state": "closing"
+     },
+     "actions": [],
+     "meta": {},
+     "sw_build_id": "1.9.0"
+    }
+   },
+   {
+    "do": "set",
+    "key": "configure_j1",
+    "value": {
+     "calibrate": true,
+     "steps_per_second": 40,
+     "windowCoveringType": 0,
+     "open_to_closed_s": 30,
+     "lift_to_tilt_transition_ms": 1234,
+     "totalSteps2": 1000,
+     "turnaroundGuardTime": 5
+    },
+    "answers": [
+     {
+      "windowCoveringMode": 2
+     },
+     {},
+     {},
+     {},
+     {
+      "operationalStatus": 1
+     },
+     {
+      "operationalStatus": 0
+     },
+     {},
+     {},
+     {},
+     {},
+     {},
+     {
+      "operationalStatus": 0
+     },
+     {},
+     {
+      "operationalStatus": 2
+     },
+     {
+      "operationalStatus": 0
+     },
+     {},
+     {
+      "operationalStatus": 0
+     }
+    ],
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "closuresWindowCovering",
+       "attributes": [
+        "windowCoveringMode"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "write": "closuresWindowCovering",
+       "attributes": {
+        "windowCoveringMode": 0
+       }
+      },
+      {
+       "endpoint": 1,
+       "write": "closuresWindowCovering",
+       "attributes": {
+        "ubisysWindowCoveringType": 0
+       },
+       "options": {
+        "manufacturerCode": 4338
+       }
+      },
+      {
+       "endpoint": 1,
+       "command": "closuresWindowCovering",
+       "name": "upOpen",
+       "payload": {}
+      },
+      {
+       "endpoint": 1,
+       "read": "closuresWindowCovering",
+       "attributes": [
+        "operationalStatus"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "closuresWindowCovering",
+       "attributes": [
+        "operationalStatus"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "write": "closuresWindowCovering",
+       "attributes": {
+        "ubisysInstalledOpenLimitLiftCm": 0,
+        "ubisysInstalledClosedLimitLiftCm": 240,
+        "ubisysInstalledOpenLimitTiltDdegree": 0,
+        "ubisysInstalledClosedLimitTiltDdegree": 900,
+        "ubisysLiftToTiltTransitionSteps": 65535,
+        "ubisysTotalSteps": 65535,
+        "ubisysLiftToTiltTransitionSteps2": 65535,
+        "ubisysTotalSteps2": 65535
+       },
+       "options": {
+        "manufacturerCode": 4338
+       }
+      },
+      {
+       "endpoint": 1,
+       "write": "closuresWindowCovering",
+       "attributes": {
+        "windowCoveringMode": 2
+       }
+      },
+      {
+       "endpoint": 1,
+       "command": "closuresWindowCovering",
+       "name": "downClose",
+       "payload": {}
+      },
+      {
+       "endpoint": 1,
+       "command": "closuresWindowCovering",
+       "name": "stop",
+       "payload": {}
+      },
+      {
+       "endpoint": 1,
+       "command": "closuresWindowCovering",
+       "name": "upOpen",
+       "payload": {}
+      },
+      {
+       "endpoint": 1,
+       "read": "closuresWindowCovering",
+       "attributes": [
+        "operationalStatus"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "command": "closuresWindowCovering",
+       "name": "downClose",
+       "payload": {}
+      },
+      {
+       "endpoint": 1,
+       "read": "closuresWindowCovering",
+       "attributes": [
+        "operationalStatus"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "closuresWindowCovering",
+       "attributes": [
+        "operationalStatus"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "command": "closuresWindowCovering",
+       "name": "upOpen",
+       "payload": {}
+      },
+      {
+       "endpoint": 1,
+       "read": "closuresWindowCovering",
+       "attributes": [
+        "operationalStatus"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "write": "closuresWindowCovering",
+       "attributes": {
+        "ubisysTurnaroundGuardTime": 5
+       },
+       "options": {
+        "manufacturerCode": 4338
+       }
+      },
+      {
+       "endpoint": 1,
+       "write": "closuresWindowCovering",
+       "attributes": {
+        "ubisysTotalSteps2": 1000
+       },
+       "options": {
+        "manufacturerCode": 4338
+       }
+      },
+      {
+       "endpoint": 1,
+       "write": "closuresWindowCovering",
+       "attributes": {
+        "ubisysTotalSteps": 1200
+       },
+       "options": {
+        "manufacturerCode": 4338
+       }
+      },
+      {
+       "endpoint": 1,
+       "write": "closuresWindowCovering",
+       "attributes": {
+        "ubisysLiftToTiltTransitionSteps": 49.36
+       },
+       "options": {
+        "manufacturerCode": 4338
+       }
+      },
+      {
+       "endpoint": 1,
+       "write": "closuresWindowCovering",
+       "attributes": {
+        "ubisysLiftToTiltTransitionSteps2": 49.36
+       },
+       "options": {
+        "manufacturerCode": 4338
+       }
+      },
+      {
+       "endpoint": 1,
+       "write": "closuresWindowCovering",
+       "attributes": {
+        "windowCoveringMode": 0
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "closuresWindowCovering",
+       "attributes": [
+        "windowCoveringType",
+        "physicalClosedLimitLiftCm",
+        "physicalClosedLimitTiltDdegree",
+        "installedOpenLimitLiftCm",
+        "installedClosedLimitLiftCm",
+        "installedOpenLimitTiltDdegree",
+        "installedClosedLimitTiltDdegree"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "closuresWindowCovering",
+       "attributes": [
+        "configStatus",
+        "windowCoveringMode",
+        "currentPositionLiftPercentage",
+        "currentPositionLiftCm",
+        "currentPositionTiltPercentage",
+        "currentPositionTiltDdegree",
+        "operationalStatus"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "closuresWindowCovering",
+       "attributes": [
+        "ubisysTurnaroundGuardTime",
+        "ubisysLiftToTiltTransitionSteps",
+        "ubisysTotalSteps",
+        "ubisysLiftToTiltTransitionSteps2",
+        "ubisysTotalSteps2",
+        "ubisysAdditionalSteps",
+        "ubisysInactivePowerThreshold",
+        "ubisysStartupSteps"
+       ],
+       "options": {
+        "manufacturerCode": 4338
+       }
+      }
+     ],
+     "meta": {},
+     "sw_build_id": "1.9.0"
+    }
+   },
+   {
+    "do": "set",
+    "key": "configure_j1",
+    "value": {
+     "configStatus": 3,
+     "windowCoveringMode": 1,
+     "closed_to_open_s": 2.5
+    },
+    "answers": [
+     {
+      "windowCoveringMode": 0
+     }
+    ],
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "closuresWindowCovering",
+       "attributes": [
+        "windowCoveringMode"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "write": "closuresWindowCovering",
+       "attributes": {
+        "ubisysConfigStatus": 3
+       },
+       "options": {
+        "manufacturerCode": 4338
+       }
+      },
+      {
+       "endpoint": 1,
+       "write": "closuresWindowCovering",
+       "attributes": {
+        "windowCoveringMode": 1
+       },
+       "options": {
+        "manufacturerCode": 4338
+       }
+      },
+      {
+       "endpoint": 1,
+       "write": "closuresWindowCovering",
+       "attributes": {
+        "ubisysTotalSteps2": 125
+       },
+       "options": {
+        "manufacturerCode": 4338
+       }
+      }
+     ],
+     "meta": {},
+     "sw_build_id": "1.9.0"
+    }
+   },
+   {
+    "do": "get",
+    "key": "configure_j1",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "closuresWindowCovering",
+       "attributes": [
+        "windowCoveringType",
+        "physicalClosedLimitLiftCm",
+        "physicalClosedLimitTiltDdegree",
+        "installedOpenLimitLiftCm",
+        "installedClosedLimitLiftCm",
+        "installedOpenLimitTiltDdegree",
+        "installedClosedLimitTiltDdegree"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "closuresWindowCovering",
+       "attributes": [
+        "configStatus",
+        "windowCoveringMode",
+        "currentPositionLiftPercentage",
+        "currentPositionLiftCm",
+        "currentPositionTiltPercentage",
+        "currentPositionTiltDdegree",
+        "operationalStatus"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "closuresWindowCovering",
+       "attributes": [
+        "ubisysTurnaroundGuardTime",
+        "ubisysLiftToTiltTransitionSteps",
+        "ubisysTotalSteps",
+        "ubisysLiftToTiltTransitionSteps2",
+        "ubisysTotalSteps2",
+        "ubisysAdditionalSteps",
+        "ubisysInactivePowerThreshold",
+        "ubisysStartupSteps"
+       ],
+       "options": {
+        "manufacturerCode": 4338
+       }
+      }
+     ],
+     "meta": {},
+     "sw_build_id": "1.9.0"
+    }
+   },
+   {
+    "do": "set",
+    "key": "configure_device_setup",
+    "value": {
+     "input_action_templates": [
+      {
+       "type": "cover_switch"
+      }
+     ]
+    },
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 232,
+       "write_structured": "manuSpecificUbisysDeviceSetup",
+       "records": [
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          0
+         ],
+         "dataType": 33,
+         "elementData": 4
+        }
+       ],
+       "options": {
+        "manufacturerCode": null
+       }
+      },
+      {
+       "endpoint": 232,
+       "write_structured": "manuSpecificUbisysDeviceSetup",
+       "records": [
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          1
+         ],
+         "dataType": 65,
+         "elementData": [
+          0,
+          13,
+          2,
+          2,
+          1,
+          0
+         ]
+        },
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          2
+         ],
+         "dataType": 65,
+         "elementData": [
+          0,
+          3,
+          2,
+          2,
+          1,
+          2
+         ]
+        },
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          3
+         ],
+         "dataType": 65,
+         "elementData": [
+          1,
+          13,
+          2,
+          2,
+          1,
+          1
+         ]
+        },
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          4
+         ],
+         "dataType": 65,
+         "elementData": [
+          1,
+          3,
+          2,
+          2,
+          1,
+          2
+         ]
+        }
+       ],
+       "options": {
+        "manufacturerCode": null
+       }
+      }
+     ],
+     "meta": {},
+     "sw_build_id": "1.9.0"
+    }
+   }
+  ],
+  "model_id": "J1 (5502)",
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "LD6",
+  "sw_build_id": "1.7.2",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     4,
+     5,
+     6,
+     8,
+     768,
+     769
+    ],
+    "attributes": {
+     "lightingColorCtrl": {
+      "colorCapabilities": 24,
+      "colorTempPhysicalMin": 160,
+      "colorTempPhysicalMax": 370
+     }
+    }
+   },
+   "2": {
+    "outputs": [
+     5,
+     6,
+     8
+    ]
+   },
+   "3": {
+    "outputs": [
+     5,
+     6,
+     8
+    ]
+   },
+   "4": {
+    "outputs": [
+     5,
+     6,
+     8
+    ]
+   },
+   "5": {
+    "clusters": [
+     0,
+     3,
+     4,
+     5,
+     6,
+     8,
+     768,
+     769
+    ],
+    "attributes": {
+     "lightingColorCtrl": {
+      "colorCapabilities": 0
+     }
+    }
+   },
+   "232": {
+    "clusters": [
+     0,
+     64512
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "type": "light",
+       "endpoint": "l1",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "l1",
+         "property": "state_l1",
+         "description": "On/off state of this light",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        },
+        {
+         "name": "brightness",
+         "label": "Brightness",
+         "access": 7,
+         "type": "numeric",
+         "endpoint": "l1",
+         "property": "brightness_l1",
+         "description": "Brightness of this light",
+         "value_max": 254,
+         "value_min": 0
+        },
+        {
+         "name": "color_temp",
+         "label": "Color temp",
+         "access": 7,
+         "type": "numeric",
+         "endpoint": "l1",
+         "property": "color_temp_l1",
+         "description": "Color temperature of this light",
+         "unit": "mired",
+         "value_max": 370,
+         "value_min": 160,
+         "presets": {
+          "0": {
+           "name": "coolest",
+           "value": 160,
+           "description": "Coolest temperature supported"
+          },
+          "1": {
+           "name": "cool",
+           "value": 250,
+           "description": "Cool temperature (250 mireds / 4000 Kelvin)"
+          },
+          "2": {
+           "name": "neutral",
+           "value": 370,
+           "description": "Neutral temperature (370 mireds / 2700 Kelvin)"
+          },
+          "3": {
+           "name": "warmest",
+           "value": 370,
+           "description": "Warmest temperature supported"
+          }
+         }
+        },
+        {
+         "name": "color_temp_startup",
+         "label": "Color temp startup",
+         "access": 7,
+         "type": "numeric",
+         "endpoint": "l1",
+         "property": "color_temp_startup_l1",
+         "description": "Color temperature after cold power on of this light",
+         "unit": "mired",
+         "value_max": 370,
+         "value_min": 160,
+         "presets": {
+          "0": {
+           "name": "coolest",
+           "value": 160,
+           "description": "Coolest temperature supported"
+          },
+          "1": {
+           "name": "cool",
+           "value": 250,
+           "description": "Cool temperature (250 mireds / 4000 Kelvin)"
+          },
+          "2": {
+           "name": "neutral",
+           "value": 370,
+           "description": "Neutral temperature (370 mireds / 2700 Kelvin)"
+          },
+          "3": {
+           "name": "warmest",
+           "value": 370,
+           "description": "Warmest temperature supported"
+          },
+          "4": {
+           "name": "previous",
+           "value": 65535,
+           "description": "Restore previous color_temp on cold power on"
+          }
+         }
+        },
+        {
+         "name": "color_xy",
+         "label": "Color (X/Y)",
+         "access": 7,
+         "type": "composite",
+         "endpoint": "l1",
+         "property": "color_l1",
+         "description": "Color of this light in the CIE 1931 color space (x/y)",
+         "features": [
+          {
+           "name": "x",
+           "label": "X",
+           "access": 7,
+           "type": "numeric",
+           "property": "x"
+          },
+          {
+           "name": "y",
+           "label": "Y",
+           "access": 7,
+           "type": "numeric",
+           "property": "y"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "name": "effect",
+       "label": "Effect",
+       "access": 2,
+       "type": "enum",
+       "endpoint": "l1",
+       "property": "effect_l1",
+       "description": "Triggers an effect on the light (e.g. make light blink for a few seconds)",
+       "values": [
+        "blink",
+        "breathe",
+        "okay",
+        "channel_change",
+        "finish_effect",
+        "stop_effect",
+        "colorloop",
+        "stop_colorloop"
+       ]
+      },
+      {
+       "name": "power_on_behavior",
+       "label": "Power-on behavior",
+       "access": 7,
+       "type": "enum",
+       "endpoint": "l1",
+       "property": "power_on_behavior_l1",
+       "description": "Controls the behavior when the device is powered on after power loss",
+       "category": "config",
+       "values": [
+        "off",
+        "on",
+        "toggle",
+        "previous"
+       ]
+      },
+      {
+       "name": "ballast_minimum_level",
+       "label": "Ballast minimum level",
+       "access": 7,
+       "type": "numeric",
+       "endpoint": "l1",
+       "property": "ballast_minimum_level_l1",
+       "description": "Specifies the minimum light output of the ballast",
+       "value_max": 254,
+       "value_min": 1
+      },
+      {
+       "name": "ballast_maximum_level",
+       "label": "Ballast maximum level",
+       "access": 7,
+       "type": "numeric",
+       "endpoint": "l1",
+       "property": "ballast_maximum_level_l1",
+       "description": "Specifies the maximum light output of the ballast",
+       "value_max": 254,
+       "value_min": 1
+      },
+      {
+       "type": "light",
+       "endpoint": "l2",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "l2",
+         "property": "state_l2",
+         "description": "On/off state of this light",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        },
+        {
+         "name": "brightness",
+         "label": "Brightness",
+         "access": 7,
+         "type": "numeric",
+         "endpoint": "l2",
+         "property": "brightness_l2",
+         "description": "Brightness of this light",
+         "value_max": 254,
+         "value_min": 0
+        }
+       ]
+      },
+      {
+       "name": "effect",
+       "label": "Effect",
+       "access": 2,
+       "type": "enum",
+       "endpoint": "l2",
+       "property": "effect_l2",
+       "description": "Triggers an effect on the light (e.g. make light blink for a few seconds)",
+       "values": [
+        "blink",
+        "breathe",
+        "okay",
+        "channel_change",
+        "finish_effect",
+        "stop_effect"
+       ]
+      },
+      {
+       "name": "power_on_behavior",
+       "label": "Power-on behavior",
+       "access": 7,
+       "type": "enum",
+       "endpoint": "l2",
+       "property": "power_on_behavior_l2",
+       "description": "Controls the behavior when the device is powered on after power loss",
+       "category": "config",
+       "values": [
+        "off",
+        "on",
+        "toggle",
+        "previous"
+       ]
+      },
+      {
+       "name": "ballast_minimum_level",
+       "label": "Ballast minimum level",
+       "access": 7,
+       "type": "numeric",
+       "endpoint": "l2",
+       "property": "ballast_minimum_level_l2",
+       "description": "Specifies the minimum light output of the ballast",
+       "value_max": 254,
+       "value_min": 1
+      },
+      {
+       "name": "ballast_maximum_level",
+       "label": "Ballast maximum level",
+       "access": 7,
+       "type": "numeric",
+       "endpoint": "l2",
+       "property": "ballast_maximum_level_l2",
+       "description": "Specifies the maximum light output of the ballast",
+       "value_max": 254,
+       "value_min": 1
+      },
+      {
+       "name": "identify",
+       "label": "Identify",
+       "access": 2,
+       "type": "enum",
+       "property": "identify",
+       "description": "Initiate device identification",
+       "category": "config",
+       "values": [
+        "identify"
+       ]
+      },
+      {
+       "name": "action",
+       "label": "Action",
+       "access": 1,
+       "type": "enum",
+       "property": "action",
+       "description": "Triggered action (e.g. a button click)",
+       "category": "diagnostic",
+       "values": [
+        "on_s1",
+        "on_s2",
+        "on_s3",
+        "off_s1",
+        "off_s2",
+        "off_s3",
+        "toggle_s1",
+        "toggle_s2",
+        "toggle_s3",
+        "brightness_move_to_level_s1",
+        "brightness_move_to_level_s2",
+        "brightness_move_to_level_s3",
+        "brightness_move_up_s1",
+        "brightness_move_up_s2",
+        "brightness_move_up_s3",
+        "brightness_move_down_s1",
+        "brightness_move_down_s2",
+        "brightness_move_down_s3",
+        "brightness_step_up_s1",
+        "brightness_step_up_s2",
+        "brightness_step_up_s3",
+        "brightness_step_down_s1",
+        "brightness_step_down_s2",
+        "brightness_step_down_s3",
+        "brightness_stop_s1",
+        "brightness_stop_s2",
+        "brightness_stop_s3",
+        "recall_s1",
+        "recall_s2",
+        "recall_s3",
+        "store_s1",
+        "store_s2",
+        "store_s3",
+        "add_s1",
+        "add_s2",
+        "add_s3",
+        "remove_s1",
+        "remove_s2",
+        "remove_s3",
+        "remove_all_s1",
+        "remove_all_s2",
+        "remove_all_s3"
+       ]
+      }
+     ],
+     "actions": [],
+     "meta": {},
+     "sw_build_id": "1.7.2"
+    }
+   },
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "lightingColorCtrl",
+       "attributes": [
+        "colorCapabilities"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "lightingColorCtrl",
+       "attributes": [
+        "colorTempPhysicalMin",
+        "colorTempPhysicalMax"
+       ]
+      },
+      {
+       "endpoint": 5,
+       "read": "lightingColorCtrl",
+       "attributes": [
+        "colorCapabilities"
+       ]
+      },
+      {
+       "endpoint": 5,
+       "read": "lightingColorCtrl",
+       "attributes": [
+        "colorTempPhysicalMin",
+        "colorTempPhysicalMax"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 1,
+       "bind": "genLevelCtrl"
+      },
+      {
+       "endpoint": 1,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         3600,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "genLevelCtrl",
+       "items": [
+        [
+         "currentLevel",
+         1,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "lightingBallastCfg",
+       "attributes": [
+        "minLevel",
+        "maxLevel"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        "startUpOnOff"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "lightingColorCtrl",
+       "attributes": [
+        "startUpColorTemperature"
+       ]
+      },
+      {
+       "endpoint": 5,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 5,
+       "bind": "genLevelCtrl"
+      },
+      {
+       "endpoint": 5,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         3600,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 5,
+       "report": "genLevelCtrl",
+       "items": [
+        [
+         "currentLevel",
+         1,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 5,
+       "read": "lightingBallastCfg",
+       "attributes": [
+        "minLevel",
+        "maxLevel"
+       ]
+      },
+      {
+       "endpoint": 5,
+       "read": "genOnOff",
+       "attributes": [
+        "startUpOnOff"
+       ]
+      },
+      {
+       "endpoint": 2,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 3,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 4,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 2,
+       "bind": "genLevelCtrl"
+      },
+      {
+       "endpoint": 3,
+       "bind": "genLevelCtrl"
+      },
+      {
+       "endpoint": 4,
+       "bind": "genLevelCtrl"
+      },
+      {
+       "endpoint": 2,
+       "bind": "genScenes"
+      },
+      {
+       "endpoint": 3,
+       "bind": "genScenes"
+      },
+      {
+       "endpoint": 4,
+       "bind": "genScenes"
+      }
+     ],
+     "meta": {},
+     "sw_build_id": "1.7.2"
+    }
+   },
+   {
+    "do": "set",
+    "key": "output_configuration",
+    "value": {
+     "channels": [
+      {
+       "endpoint": 1,
+       "function": "red",
+       "flux": 80,
+       "x": 0.7,
+       "y": 0.29
+      },
+      {
+       "endpoint": 1,
+       "function": "green",
+       "x": 0.17,
+       "y": 0.7
+      },
+      {
+       "endpoint": 1,
+       "function": 5,
+       "x": 9830,
+       "y": 3932
+      },
+      {
+       "endpoint": 5,
+       "function": "mono"
+      },
+      [
+       0,
+       0,
+       255,
+       255,
+       255,
+       255
+      ],
+      {
+       "function": "free",
+       "flux": 0
+      }
+     ]
+    },
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 232,
+       "write_structured": "manuSpecificUbisysDeviceSetup",
+       "records": [
+        {
+         "attrId": 16,
+         "selector": [
+          0
+         ],
+         "dataType": 72,
+         "elementData": {
+          "elementType": 65,
+          "elements": [
+           [
+            19,
+            80,
+            51,
+            179,
+            61,
+            74
+           ],
+           [
+            20,
+            255,
+            133,
+            43,
+            51,
+            179
+           ],
+           [
+            21,
+            255,
+            102,
+            38,
+            92,
+            15
+           ],
+           [
+            80,
+            255,
+            255,
+            255,
+            255,
+            255
+           ],
+           [
+            0,
+            0,
+            255,
+            255,
+            255,
+            255
+           ],
+           [
+            9,
+            0,
+            255,
+            255,
+            255,
+            255
+           ]
+          ]
+         }
+        }
+       ],
+       "options": {
+        "manufacturerCode": null
+       }
+      }
+     ],
+     "meta": {},
+     "sw_build_id": "1.7.2"
+    }
+   },
+   {
+    "do": "set",
+    "key": "output_configuration",
+    "value": {
+     "channels": [
+      [
+       16,
+       255,
+       0,
+       0,
+       0,
+       0
+      ]
+     ]
+    },
+    "expected": {
+     "error": "ubisys: LD6 output_configuration requires a 'channels' array of exactly six entries",
+     "actions": [],
+     "meta": {},
+     "sw_build_id": "1.7.2"
+    }
+   },
+   {
+    "do": "set",
+    "key": "output_configuration",
+    "value": {
+     "channels": [
+      {
+       "function": "pink"
+      },
+      {
+       "function": "pink"
+      },
+      {
+       "function": "pink"
+      },
+      {
+       "function": "pink"
+      },
+      {
+       "function": "pink"
+      },
+      {
+       "function": "pink"
+      }
+     ]
+    },
+    "expected": {
+     "error": "ubisys: unknown LD6 output function 'pink'",
+     "actions": [],
+     "meta": {},
+     "sw_build_id": "1.7.2"
+    }
+   },
+   {
+    "do": "get",
+    "key": "output_configuration",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 232,
+       "read": "manuSpecificUbisysDeviceSetup",
+       "attributes": [
+        16,
+        17
+       ],
+       "options": {
+        "manufacturerCode": null
+       }
+      }
+     ],
+     "meta": {},
+     "sw_build_id": "1.7.2"
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificUbisysDeviceSetup",
+    "type": "readResponse",
+    "data": {
+     "outputConfigurations": [
+      [
+       19,
+       80,
+       51,
+       179,
+       61,
+       74
+      ],
+      [
+       20,
+       255,
+       133,
+       43,
+       51,
+       179
+      ],
+      [
+       80,
+       0,
+       255,
+       255,
+       255,
+       255
+      ],
+      [
+       1,
+       2
+      ]
+     ],
+     "outputEndpoints": 34
+    },
+    "endpoint": 232,
+    "expected": {
+     "state": {
+      "configure_device_setup": {},
+      "output_configuration": {
+       "channels": [
+        {
+         "endpoint": 1,
+         "function": "red",
+         "flux": 80,
+         "x": 0.7,
+         "y": 0.29,
+         "used": true
+        },
+        {
+         "endpoint": 1,
+         "function": "green",
+         "flux": 255,
+         "x": 0.17,
+         "y": 0.7,
+         "used": true
+        },
+        {
+         "endpoint": 5,
+         "function": "mono",
+         "flux": 0,
+         "x": null,
+         "y": null,
+         "used": true
+        }
+       ]
+      },
+      "output_endpoints": [
+       1,
+       5
+      ]
+     },
+     "actions": [],
+     "meta": {},
+     "sw_build_id": "1.7.2"
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "lightingBallastCfg",
+    "type": "readResponse",
+    "data": {
+     "minLevel": 3,
+     "maxLevel": 250
+    },
+    "endpoint": 5,
+    "expected": {
+     "state": {
+      "ballast_minimum_level_l2": 3,
+      "ballast_maximum_level_l2": 250
+     },
+     "actions": [],
+     "meta": {},
+     "sw_build_id": "1.7.2"
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "lightingColorCtrl",
+    "type": "attributeReport",
+    "data": {
+     "currentX": 30000,
+     "currentY": 20000,
+     "colorMode": 1
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "color_mode_l1": "xy",
+      "color_l1": {
+       "x": 0.4578,
+       "y": 0.3052
+      }
+     },
+     "actions": [],
+     "meta": {},
+     "sw_build_id": "1.7.2"
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "lightingColorCtrl",
+    "type": "attributeReport",
+    "data": {
+     "colorTemperature": 250,
+     "colorMode": 2
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "color_temp_l1": 250,
+      "color_mode_l1": "color_temp",
+      "color_l1": {
+       "x": 0.3804,
+       "y": 0.3767
+      }
+     },
+     "actions": [],
+     "meta": {},
+     "sw_build_id": "1.7.2"
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "attributeReport",
+    "data": {
+     "onOff": 1
+    },
+    "endpoint": 5,
+    "expected": {
+     "state": {
+      "state_l2": "ON"
+     },
+     "actions": [],
+     "meta": {},
+     "sw_build_id": "1.7.2"
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genLevelCtrl",
+    "type": "commandMove",
+    "data": {
+     "movemode": 0,
+     "rate": 20
+    },
+    "endpoint": 3,
+    "expected": {
+     "state": {
+      "action": "brightness_move_up_s2",
+      "action_rate": 20
+     },
+     "actions": [],
+     "meta": {},
+     "sw_build_id": "1.7.2"
+    }
+   },
+   {
+    "do": "set",
+    "key": "configure_device_setup",
+    "value": {
+     "input_action_templates": [
+      {
+       "type": "toggle"
+      },
+      {
+       "type": "dimmer_single"
+      }
+     ]
+    },
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 232,
+       "write_structured": "manuSpecificUbisysDeviceSetup",
+       "records": [
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          0
+         ],
+         "dataType": 33,
+         "elementData": 5
+        }
+       ],
+       "options": {
+        "manufacturerCode": null
+       }
+      },
+      {
+       "endpoint": 232,
+       "write_structured": "manuSpecificUbisysDeviceSetup",
+       "records": [
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          1
+         ],
+         "dataType": 65,
+         "elementData": [
+          0,
+          13,
+          2,
+          6,
+          0,
+          2
+         ]
+        },
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          2
+         ],
+         "dataType": 65,
+         "elementData": [
+          1,
+          7,
+          3,
+          6,
+          0,
+          2
+         ]
+        },
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          3
+         ],
+         "dataType": 65,
+         "elementData": [
+          1,
+          134,
+          3,
+          8,
+          0,
+          5,
+          0,
+          50
+         ]
+        },
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          4
+         ],
+         "dataType": 65,
+         "elementData": [
+          1,
+          198,
+          3,
+          8,
+          0,
+          5,
+          1,
+          50
+         ]
+        }
+       ],
+       "options": {
+        "manufacturerCode": null
+       }
+      },
+      {
+       "endpoint": 232,
+       "write_structured": "manuSpecificUbisysDeviceSetup",
+       "records": [
+        {
+         "attrId": 1,
+         "selector": [
+          0,
+          5
+         ],
+         "dataType": 65,
+         "elementData": [
+          1,
+          11,
+          3,
+          8,
+          0,
+          3
+         ]
+        }
+       ],
+       "options": {
+        "manufacturerCode": null
+       }
+      }
+     ],
+     "meta": {},
+     "sw_build_id": "1.7.2"
+    }
+   }
+  ],
+  "model_id": "LD6",
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "LD6",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     4,
+     5,
+     6,
+     8,
+     768,
+     769
+    ],
+    "attributes": {
+     "lightingColorCtrl": {
+      "colorCapabilities": 16
+     }
+    }
+   },
+   "2": {
+    "outputs": [
+     5,
+     6,
+     8
+    ]
+   },
+   "3": {
+    "outputs": [
+     5,
+     6,
+     8
+    ]
+   },
+   "4": {
+    "outputs": [
+     5,
+     6,
+     8
+    ]
+   },
+   "232": {
+    "clusters": [
+     0,
+     64512
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "type": "light",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "property": "state",
+         "description": "On/off state of this light",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        },
+        {
+         "name": "brightness",
+         "label": "Brightness",
+         "access": 7,
+         "type": "numeric",
+         "property": "brightness",
+         "description": "Brightness of this light",
+         "value_max": 254,
+         "value_min": 0
+        },
+        {
+         "name": "color_temp",
+         "label": "Color temp",
+         "access": 7,
+         "type": "numeric",
+         "property": "color_temp",
+         "description": "Color temperature of this light",
+         "unit": "mired",
+         "value_max": 500,
+         "value_min": 153,
+         "presets": [
+          {
+           "name": "coolest",
+           "value": 153,
+           "description": "Coolest temperature supported"
+          },
+          {
+           "name": "cool",
+           "value": 250,
+           "description": "Cool temperature (250 mireds / 4000 Kelvin)"
+          },
+          {
+           "name": "neutral",
+           "value": 370,
+           "description": "Neutral temperature (370 mireds / 2700 Kelvin)"
+          },
+          {
+           "name": "warm",
+           "value": 454,
+           "description": "Warm temperature (454 mireds / 2200 Kelvin)"
+          },
+          {
+           "name": "warmest",
+           "value": 500,
+           "description": "Warmest temperature supported"
+          }
+         ]
+        },
+        {
+         "name": "color_temp_startup",
+         "label": "Color temp startup",
+         "access": 7,
+         "type": "numeric",
+         "property": "color_temp_startup",
+         "description": "Color temperature after cold power on of this light",
+         "unit": "mired",
+         "value_max": 500,
+         "value_min": 153,
+         "presets": [
+          {
+           "name": "coolest",
+           "value": 153,
+           "description": "Coolest temperature supported"
+          },
+          {
+           "name": "cool",
+           "value": 250,
+           "description": "Cool temperature (250 mireds / 4000 Kelvin)"
+          },
+          {
+           "name": "neutral",
+           "value": 370,
+           "description": "Neutral temperature (370 mireds / 2700 Kelvin)"
+          },
+          {
+           "name": "warm",
+           "value": 454,
+           "description": "Warm temperature (454 mireds / 2200 Kelvin)"
+          },
+          {
+           "name": "warmest",
+           "value": 500,
+           "description": "Warmest temperature supported"
+          },
+          {
+           "name": "previous",
+           "value": 65535,
+           "description": "Restore previous color_temp on cold power on"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "name": "effect",
+       "label": "Effect",
+       "access": 2,
+       "type": "enum",
+       "property": "effect",
+       "description": "Triggers an effect on the light (e.g. make light blink for a few seconds)",
+       "values": [
+        "blink",
+        "breathe",
+        "okay",
+        "channel_change",
+        "finish_effect",
+        "stop_effect"
+       ]
+      },
+      {
+       "name": "power_on_behavior",
+       "label": "Power-on behavior",
+       "access": 7,
+       "type": "enum",
+       "property": "power_on_behavior",
+       "description": "Controls the behavior when the device is powered on after power loss",
+       "category": "config",
+       "values": [
+        "off",
+        "on",
+        "toggle",
+        "previous"
+       ]
+      },
+      {
+       "name": "ballast_minimum_level",
+       "label": "Ballast minimum level",
+       "access": 7,
+       "type": "numeric",
+       "property": "ballast_minimum_level",
+       "description": "Specifies the minimum light output of the ballast",
+       "value_max": 254,
+       "value_min": 1
+      },
+      {
+       "name": "ballast_maximum_level",
+       "label": "Ballast maximum level",
+       "access": 7,
+       "type": "numeric",
+       "property": "ballast_maximum_level",
+       "description": "Specifies the maximum light output of the ballast",
+       "value_max": 254,
+       "value_min": 1
+      },
+      {
+       "name": "identify",
+       "label": "Identify",
+       "access": 2,
+       "type": "enum",
+       "property": "identify",
+       "description": "Initiate device identification",
+       "category": "config",
+       "values": [
+        "identify"
+       ]
+      },
+      {
+       "name": "action",
+       "label": "Action",
+       "access": 1,
+       "type": "enum",
+       "property": "action",
+       "description": "Triggered action (e.g. a button click)",
+       "category": "diagnostic",
+       "values": [
+        "on_s1",
+        "on_s2",
+        "on_s3",
+        "off_s1",
+        "off_s2",
+        "off_s3",
+        "toggle_s1",
+        "toggle_s2",
+        "toggle_s3",
+        "brightness_move_to_level_s1",
+        "brightness_move_to_level_s2",
+        "brightness_move_to_level_s3",
+        "brightness_move_up_s1",
+        "brightness_move_up_s2",
+        "brightness_move_up_s3",
+        "brightness_move_down_s1",
+        "brightness_move_down_s2",
+        "brightness_move_down_s3",
+        "brightness_step_up_s1",
+        "brightness_step_up_s2",
+        "brightness_step_up_s3",
+        "brightness_step_down_s1",
+        "brightness_step_down_s2",
+        "brightness_step_down_s3",
+        "brightness_stop_s1",
+        "brightness_stop_s2",
+        "brightness_stop_s3",
+        "recall_s1",
+        "recall_s2",
+        "recall_s3",
+        "store_s1",
+        "store_s2",
+        "store_s3",
+        "add_s1",
+        "add_s2",
+        "add_s3",
+        "remove_s1",
+        "remove_s2",
+        "remove_s3",
+        "remove_all_s1",
+        "remove_all_s2",
+        "remove_all_s3"
+       ]
+      }
+     ],
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "lightingColorCtrl",
+       "attributes": [
+        "colorCapabilities"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "lightingColorCtrl",
+       "attributes": [
+        "colorTempPhysicalMin",
+        "colorTempPhysicalMax"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 1,
+       "bind": "genLevelCtrl"
+      },
+      {
+       "endpoint": 1,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         3600,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "genLevelCtrl",
+       "items": [
+        [
+         "currentLevel",
+         1,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "lightingBallastCfg",
+       "attributes": [
+        "minLevel",
+        "maxLevel"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        "startUpOnOff"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "lightingColorCtrl",
+       "attributes": [
+        "startUpColorTemperature"
+       ]
+      },
+      {
+       "endpoint": 2,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 3,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 4,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 2,
+       "bind": "genLevelCtrl"
+      },
+      {
+       "endpoint": 3,
+       "bind": "genLevelCtrl"
+      },
+      {
+       "endpoint": 4,
+       "bind": "genLevelCtrl"
+      },
+      {
+       "endpoint": 2,
+       "bind": "genScenes"
+      },
+      {
+       "endpoint": 3,
+       "bind": "genScenes"
+      },
+      {
+       "endpoint": 4,
+       "bind": "genScenes"
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "lightingColorCtrl",
+    "type": "attributeReport",
+    "data": {
+     "colorTemperature": 300,
+     "colorMode": 2
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "color_temp": 300,
+      "color_mode": "color_temp"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "lightingBallastCfg",
+    "type": "readResponse",
+    "data": {
+     "minLevel": 1
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "ballast_minimum_level": 1
+     },
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "model_id": "LD6",
+  "messages": [],
+  "sets": []
+ }
+]

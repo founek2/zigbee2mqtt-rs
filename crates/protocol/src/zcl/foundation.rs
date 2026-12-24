@@ -7,6 +7,7 @@ use serde_json::Value as Json;
 use super::frame::{
     cmd, encode_configure_reporting, encode_read, encode_read_reporting_config, encode_write,
 };
+use super::structured::{Indicator, Selector, encode_write_structured};
 
 /// A global command herdsman's raw frames can carry here.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -18,7 +19,7 @@ pub struct Foundation {
 }
 
 /// The supported subset of herdsman's `Zcl.Foundation`.
-const FOUNDATION: [Foundation; 6] = [
+const FOUNDATION: [Foundation; 7] = [
     Foundation {
         name: "read",
         id: cmd::READ,
@@ -48,6 +49,11 @@ const FOUNDATION: [Foundation; 6] = [
         name: "readReportConfig",
         id: cmd::READ_REPORTING_CONFIG,
         response: Some(cmd::READ_REPORTING_CONFIG_RSP),
+    },
+    Foundation {
+        name: "writeStructured",
+        id: cmd::WRITE_STRUCTURED,
+        response: Some(cmd::WRITE_STRUCTURED_RSP),
     },
 ];
 
@@ -107,6 +113,21 @@ pub fn encode_foundation(key: &Json, payload: &Json) -> Result<(Foundation, Vec<
             }
             out
         }
+        cmd::WRITE_STRUCTURED => {
+            let selectors = records.iter().map(selector).collect::<Result<Vec<_>>>()?;
+            let records = (records.iter().zip(&selectors))
+                .map(|(r, selector)| {
+                    let value = r.get("elementData").unwrap_or(&Json::Null);
+                    Ok((
+                        u16_field(r, "attrId")?,
+                        selector,
+                        u8_field(r, "dataType")?,
+                        value,
+                    ))
+                })
+                .collect::<Result<Vec<_>>>()?;
+            encode_write_structured(&records)?
+        }
         // write, writeUndiv, writeNoRsp
         _ => {
             let records = records
@@ -120,6 +141,23 @@ pub fn encode_foundation(key: &Json, payload: &Json) -> Result<(Foundation, Vec<
         }
     };
     Ok((command, payload))
+}
+
+/// herdsman's `{indicatorType, indexes}` of a structured record (`{}`: the whole attribute).
+fn selector(record: &Json) -> Result<Selector> {
+    let selector = record.get("selector").unwrap_or(&Json::Null);
+    let indicator = match selector.get("indicatorType").and_then(Json::as_u64) {
+        None | Some(0) => Indicator::Whole,
+        Some(0x10) => Indicator::Add,
+        Some(0x20) => Indicator::Remove,
+        Some(other) => bail!("unknown structured indicator type {other}"),
+    };
+    let indexes = match selector.get("indexes") {
+        None | Some(Json::Null) => vec![],
+        Some(indexes) => serde_json::from_value(indexes.clone())
+            .map_err(|_| anyhow!("structured selector indexes must be numbers: {indexes}"))?,
+    };
+    Ok(Selector { indicator, indexes })
 }
 
 #[cfg(test)]
@@ -148,6 +186,14 @@ mod tests {
         )
         .unwrap();
         assert_eq!(payload, [0x00, 0x00, 0x00, 0x10, 0x00, 0x00, 0x10, 0x0e]);
+        // herdsman `writeStructured`: the length of element 0 of an array
+        let (structured, payload) = encode_foundation(
+            &json!("writeStructured"),
+            &json!([{"attrId": 1, "selector": {"indicatorType": 0, "indexes": [0]}, "dataType": 0x21, "elementData": 2}]),
+        )
+        .unwrap();
+        assert_eq!((structured.id, structured.response), (0x0f, Some(0x10)));
+        assert_eq!(payload, [1, 0, 1, 0, 0, 0x21, 2, 0]);
         assert_eq!(
             encode_foundation(&json!("discover"), &json!({}))
                 .unwrap_err()

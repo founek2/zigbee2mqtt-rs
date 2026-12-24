@@ -105,13 +105,30 @@ pub(crate) fn fz_color_colortemp() -> FromZigbee {
                     json!({"execute_if_off": (o as u64) & 1 > 0}),
                 );
             }
-            let synced = ColorState::of(&result).synced(
-                meta.state,
-                cached_color_temp_range(meta),
-                meta.options,
+            let range = cached_color_temp_range(meta, Some(msg.endpoint));
+            let postfix = meta.postfix("", msg);
+            if postfix.is_empty() {
+                let synced = ColorState::of(&result).synced(meta.state, range, meta.options);
+                result.extend(synced);
+                return Some(result);
+            }
+            // a multi endpoint light: each key postfixed (`postfixWithEndpointName`), the
+            // color synced with the endpoint's keys (`syncColorState(.., epPostfix)`)
+            let mut out: Payload = (result.into_iter())
+                .map(|(k, v)| (meta.postfix(&k, msg), v))
+                .collect();
+            let own = |p: &Payload| -> Payload {
+                (["color", "color_mode", "color_temp"].into_iter())
+                    .filter_map(|k| Some((k.to_string(), p.get(&format!("{k}{postfix}"))?.clone())))
+                    .collect()
+            };
+            let synced = ColorState::of(&own(&out)).synced(&own(meta.state), range, meta.options);
+            out.extend(
+                synced
+                    .into_iter()
+                    .map(|(k, v)| (format!("{k}{postfix}"), v)),
             );
-            result.extend(synced);
-            Some(result)
+            Some(out)
         }),
     )
 }

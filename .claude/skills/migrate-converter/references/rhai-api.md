@@ -109,6 +109,8 @@ With endpoint names:
 | `e.list(name, ea.STATE, itemExpose).withLengthMin(a).withLengthMax(b)` | `e::list(name, access::STATE, item).with_length_min(a).with_length_max(b)` (`.with_length(a, b)` sets both) |
 | `.setAccess("state", ea.STATE_SET)` (e.g. Tuya's `te.switch()`) | `.set_access("state", access::STATE_SET)` |
 | `.withPreset(name, value, description)` | `.with_preset(name, value, description)` |
+| `e.power_on_behavior(["off", "on", "toggle", "previous"])` | `e::power_on_behavior([..])` (`e::power_on_behavior()` has all four) |
+| `utils.exposeEndpoints(expose, endpointNames)` | `e::expose_endpoints(expose, names)`: a copy per endpoint (`names` `()` → the expose alone); like herdsman's `clone()`, a copy's presets become an object (`{"0": ..}`), so compare it (`crates/devices/definitions/ubisys/ld6.rhai`) |
 | `e.light().withBrightness().withMinBrightness().withMaxBrightness().withColorTemp([150, 500]).withColorTempStartup([150, 500]).withColor(["xy"])` | `e::light().with_brightness().with_min_brightness().with_max_brightness().with_color_temp([150, 500]).with_color_temp_startup([150, 500]).with_color(["xy"])` (feature access: `.set_access("state", access::STATE_SET)`) |
 | `e.cover_position()`, `e.cover_position_tilt()`, `e.cover_tilt()`, `e.cover().withPosition().withTilt()`, `e.cover_mode()` | same names under `e::` (`e::cover().with_position().with_tilt()`) |
 | `e.climate().withSetpoint(p, min, max, step, access).withLocalTemperature(access, description).withLocalTemperatureCalibration(min, max, step, access).withSystemMode(modes, access, description).withRunningState(modes, access).withRunningMode(..).withFanMode(..).withSwingMode(..).withPreset(modes, description).withPiHeatingDemand(access).withPiCoolingDemand(access).withControlSequenceOfOperation(modes, access).withSetpointChangeSource().withAcLouverPosition(..)` | `e::climate()` with the same builders in snake case (`with_setpoint`, `with_local_temperature`, ...; trailing arguments optional as in herdsman). The deprecated `withWeeklySchedule(modes, access)` is `with_weekly_schedule(["heat"])` (access ALL) |
@@ -130,7 +132,10 @@ device.softwareBuildID && semver.valid(sw) && semver.gt(sw, "3.4.0") ? [...] : [
 `when_sw_build(extend, "gt" | "gte" | "lt" | "lte", "3.4.0", #{ loose: false, expose_on_dummy: false })`
 keeps the extend's converters and shows its exposes only when the device's softwareBuildID
 compares so (strict node-semver; `loose: true` for `semver.*(.., true)`). Check both sides with
-`rhaiport compare MODEL --sw-build-id 3.5.0`.
+`rhaiport compare MODEL --sw-build-id 3.5.0`. Elsewhere (a configure, a converter)
+`semver.valid(v, loose)` → `semver_valid(v, loose)` (a bool) and `semver.gte(a, b, loose)` →
+`semver_compare(a, b, loose) >= 0` (-1, 0 or 1; an invalid version throws node-semver's
+`TypeError: Invalid Version: <v>`), see `crates/devices/definitions/ubisys/base/local.rhai`.
 
 **Exposes functions** (`exposes: (device, options) => [...]`): `exposes: |device, options| [...]`,
 called for each device (and for herdsman's dummy device, which `bridge/definitions` and the
@@ -789,8 +794,10 @@ Script fromZigbee: herdsman `convert: (model, msg, publish, options, meta) => {.
   `cluster_attribute_value(msg, cluster, attribute)` (`()` when not cached); in a `/set`
   converter `entity.getClusterAttributeValue(..)` → `cluster_attribute_value(meta, ..)` (the
   request's endpoint), anywhere (an `on_event` closure) `device.getEndpoint(1).getClusterAttributeValue(..)`
-  → `cluster_attribute_value(1, ..)`. Not inside `zcl::computed` / `read_then` closures: read
-  it in the converter and capture the value; `device.dateCode` →
+  → `cluster_attribute_value(1, ..)`. Inside a `zcl::computed` closure (a configure step that
+  depends on what an earlier step read) `cluster_attribute_value(meta.device.get_endpoint(1), ..)`,
+  as in an exposes function; not inside `read_then` closures: read it in the converter and
+  capture the value; `device.dateCode` →
   `meta.device.date_code`.
 * JavaScript's `Number(v)` → `js_number(v)` (NaN when not a number; `utils.toNumber` is `to_number`,
   which throws), `Number.parseInt(v, 10)` / `parseInt(v)` → `js_parse_int(v)` (`parseInt(v, 16)` →
@@ -926,6 +933,7 @@ options counts from 1970. The data type `"utc"` is herdsman's `UTC`.
 | `ep.write("manuSpecificLumi", {0x0201: {value: 1, type: 0x10}}, {manufacturerCode, disableResponse})` | `zcl::write("manuSpecificLumi", 0x0201, "bool", 1, #{ manufacturer_code: lumi::MANUFACTURER_CODE, disable_response: true })`. The data type is required: look it up in herdsman's cluster definition (zigbee-herdsman `src/zspec/zcl/definition/cluster.ts`) |
 | `ep.report(cluster, {measuredValue: 2150}, {direction: Zcl.Direction.SERVER_TO_CLIENT, srcEndpoint: 1, disableResponse: true})` (the coordinator acting as a bound sensor) | `zcl::send_report("msTemperatureMeasurement", [["measuredValue", 2150]], #{ direction: "server_to_client", src_endpoint: 1, disable_response: true })`: a Report Attributes command, the attributes as `zcl::write`'s list (`[name, type, value]` for another type); `zcl::report` is `configureReporting` (`crates/devices/definitions/shelly/sbtr_001aeu.rhai`) |
 | `ep.write(cluster, {a: 1, b: {value: 2, type: 0x21}})` (several attributes in one write) | `zcl::write(cluster, [["a", 1], ["b", "uint16", 2]], opts)`: in herdsman's order, an entry without a type takes the cluster's |
+| `ep.writeStructured(cluster, [{attrId, selector: {indexes: [0], indicatorType}, dataType, elementData}], opts)` | `zcl::write_structured(cluster, [#{ attribute: "inputActions", selector: #{ indexes: [0], indicator: "add" }, type: "array", value: .. }], opts)`: Write Attributes Structured (0x0f), waited for; like herdsman, the statuses of the response aren't checked. `indicator` is `whole` (the default), `add` or `remove`; without `selector` the whole attribute is written; `type` a name or an ID (`crates/devices/definitions/ubisys/base/local.rhai`) |
 | `ep.write(..)` / `ep.command(..)` with `{disableResponse}` / `{disableDefaultResponse}` | `disable_response: true` / `disable_default_response: true`. Keep herdsman's name: `disableResponse` doesn't wait for the response (a write is still a Write, never a Write No Response); `disableDefaultResponse: true` changes nothing in a read or write (herdsman's default for them) and makes a command not waited for; `false` in a read or write (`disable_default_response: false`, also of `zcl::write_local_time` and the modern extends) asks the device for a default response |
 | `ep.command("genLevelCtrl", "moveToLevel", {level, transtime}, opts)` | `zcl::command("genLevelCtrl", "moveToLevel", #{ level: 254, transtime: 0 }, #{ manufacturer_code, disable_response })`: any command of herdsman's cluster table by name, the parameters encoded like herdsman (missing parameter / out of range errors as herdsman words them). Clusters the table doesn't know: `zcl::command(cluster, 0x42, [payload bytes], opts)` |
 | `ep.commandResponse(cluster, command, payload, {}, msg.meta.zclTransactionSequenceNumber)` | `zcl::command_response(cluster, "syncResponse", #{ payload: bytes }, #{ endpoint: msg.endpoint, tsn: msg.tsn })`: a command of the cluster's `commandsResponse` (a custom cluster's `commands_response` included) by name or ID, with its parameters or encoded bytes, sent server to client with the cluster's manufacturer code, not waited for; without `tsn` a new transaction |
@@ -997,8 +1005,6 @@ respond: |msg, meta| [actions] }]` (definition or local extend key); they run af
 * `onEvent` handlers that use the event's data beyond its name (`event.data.device` of another
   device, `deviceOptionsChanged`, `deviceExposesChanged`), and periodic work started there
   (polling: use the native extends: Tuya time sync, `poll`, SONOFF).
-* Postfixing in the native light color converter (`fz.color_colortemp`) for multi-endpoint color
-  lights (brightness, state and power on behavior are postfixed).
 * Groups, scenes.
 * Answering requests the device sends (weather, irrigation records).
   Responses that arrive as `raw` frames and need follow-up requests or timeouts (SONOFF

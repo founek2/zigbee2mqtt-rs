@@ -52,8 +52,9 @@ pub struct Expose {
     pub value_min: Option<Box<Json>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub value_step: Option<Box<Json>>,
+    /// A list, or after a [`Self::cloned`] herdsman's object of the list's indexes
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub presets: Option<Vec<Json>>,
+    pub presets: Option<Json>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub values: Option<Vec<Json>>,
     /// The item of a `list` (without a property)
@@ -295,10 +296,38 @@ impl Expose {
     }
 
     pub fn with_preset(mut self, name: &str, value: Json, description: &str) -> Self {
-        self.presets
-            .get_or_insert_with(Vec::new)
-            .push(serde_json::json!({"name": name, "value": value, "description": description}));
+        let preset = serde_json::json!({"name": name, "value": value, "description": description});
+        match self.presets.get_or_insert_with(|| Json::Array(vec![])) {
+            Json::Array(presets) => presets.push(preset),
+            // herdsman's `push` on the object a clone left fails; keep the preset
+            Json::Object(presets) => {
+                presets.insert(presets.len().to_string(), preset);
+            }
+            _ => {}
+        }
         self
+    }
+
+    /// herdsman's `expose.clone()`, whose numerics spread their presets into an object
+    /// (`clone.presets = { ...this.presets }`: `{"0": {..}, "1": {..}}`), features included.
+    #[must_use]
+    pub fn cloned(&self) -> Self {
+        let mut clone = self.clone();
+        clone.spread_presets();
+        clone
+    }
+
+    fn spread_presets(&mut self) {
+        if let Some(Json::Array(presets)) = &self.presets {
+            let spread = presets
+                .iter()
+                .enumerate()
+                .map(|(i, p)| (i.to_string(), p.clone()));
+            self.presets = Some(Json::Object(spread.collect()));
+        }
+        for feature in self.features.iter_mut().flatten() {
+            feature.spread_presets();
+        }
     }
 
     /// `Light.withBrightness()`

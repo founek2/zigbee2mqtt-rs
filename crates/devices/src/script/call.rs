@@ -56,6 +56,14 @@ fn device_json(device: Option<&DeviceRecord>) -> Json {
 /// (`#{ <cluster>: #{ <attribute>: value } }`), which `cluster_attribute_value(ep, ..)` reads.
 pub(super) const CACHED_ATTRIBUTES: &str = "cached_attributes";
 
+/// The `device` map of a script with the cached attributes of each endpoint.
+fn with_cached_attributes(json: &mut Json, device: &DeviceRecord) {
+    let endpoints = json["endpoints"].as_array_mut();
+    for (ep, id) in endpoints.into_iter().flatten().zip(&device.ep_list) {
+        ep[CACHED_ATTRIBUTES] = cached_attributes(device, *id);
+    }
+}
+
 fn cached_attributes(device: &DeviceRecord, endpoint: u8) -> Json {
     let clusters = device.endpoint(endpoint).map(|e| &e.clusters);
     let attributes = clusters
@@ -426,10 +434,7 @@ impl ScriptClosure {
     ) -> Result<Vec<Expose>> {
         let mut json = device_json(device);
         if let Some(d) = device {
-            let endpoints = json["endpoints"].as_array_mut();
-            for (ep, id) in endpoints.into_iter().flatten().zip(&d.ep_list) {
-                ep[CACHED_ATTRIBUTES] = cached_attributes(d, *id);
-            }
+            with_cached_attributes(&mut json, d);
         }
         let args = vec![to_dyn(&json), to_dyn(&Json::Object(options.clone()))];
         let out = self.call(args)?;
@@ -458,6 +463,10 @@ impl ScriptClosure {
     pub fn call_computed(&self, meta: &Meta, coordinator: Ieee) -> Result<Vec<Action>> {
         let mut map = meta_map(meta);
         map.set("coordinator", serde_json::json!(coordinator));
+        // `cluster_attribute_value(meta.device.get_endpoint(1), ..)`, as in an exposes function
+        if let Some(device) = map.get_mut("device") {
+            with_cached_attributes(device, meta.device);
+        }
         actions(self.call(vec![to_dyn(&Json::Object(map))])?)
     }
 

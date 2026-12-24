@@ -19,6 +19,8 @@ pub mod cmd {
     pub const READ_REPORTING_CONFIG_RSP: u8 = 0x09;
     pub const REPORT: u8 = 0x0a;
     pub const DEFAULT_RSP: u8 = 0x0b;
+    pub const WRITE_STRUCTURED: u8 = 0x0f;
+    pub const WRITE_STRUCTURED_RSP: u8 = 0x10;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

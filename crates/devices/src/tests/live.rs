@@ -132,6 +132,14 @@ impl Live {
         Ok(Json::Object(state))
     }
 
+    /// A `/get` of one key: what its converter's `convertGet` sends.
+    pub fn get(&mut self, key: &str) -> Result<()> {
+        let message = data(json!({ key: "" }));
+        let actions =
+            self.with_meta(|reg, def, meta| reg.convert_get(def, key, &meta.for_set(&message)))?;
+        self.run(&actions).map(drop)
+    }
+
     /// A message of the device: the state it gives, which the device then has.
     pub fn receive(&mut self, msg: &ZclMessage) -> Json {
         // the core keeps what a device reports before its converters run

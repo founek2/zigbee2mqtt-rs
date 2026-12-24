@@ -101,12 +101,12 @@ pub fn reporting_time(name: &str) -> Option<u16> {
     })
 }
 
-/// herdsman `utils.exposeEndpoints`: one copy of `expose` per endpoint name.
+/// herdsman `utils.exposeEndpoints`: one copy ([`Expose::cloned`]) of `expose` per endpoint name.
 pub fn expose_endpoints(expose: Expose, endpoint_names: Option<&[String]>) -> Vec<Expose> {
     match endpoint_names {
         Some(names) => names
             .iter()
-            .map(|n| expose.clone().with_endpoint(n))
+            .map(|n| expose.cloned().with_endpoint(n))
             .collect(),
         None => vec![expose],
     }

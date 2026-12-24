@@ -7,7 +7,7 @@ use crate::Payload;
 use anyhow::Result;
 use model::database::BindTarget;
 use protocol::zcl::specific::ClusterCommand;
-use protocol::zcl::{Clusters, SendPolicy};
+use protocol::zcl::{Clusters, Selector, SendPolicy};
 
 /// herdsman's options of a ZCL request (`endpoint.read(.., options)`, ..) that a [`ZclAction`]
 /// doesn't carry itself; [`Action::WithOptions`] attaches them.
@@ -75,6 +75,15 @@ pub enum ZclAction {
         /// sends) whose write response isn't waited for or checked.
         disable_response: bool,
     },
+    /// herdsman `endpoint.writeStructured(cluster, records, options)`: a Write Attributes
+    /// Structured, whose response is waited for but not checked (herdsman doesn't check it
+    /// yet). Its manufacturer code is the one given, else the cluster's. Groups skip it.
+    WriteStructured {
+        endpoint: Option<u8>,
+        cluster: String,
+        records: Vec<StructuredRecord>,
+        manufacturer_code: Option<u16>,
+    },
     /// herdsman `endpoint.report(cluster, attributes, options)`: a Report Attributes command
     /// to the device, the attributes as a [`Self::Write`]'s (Shelly's BLU TRV gets the room
     /// temperature as the report of a bound sensor). Groups skip it.
@@ -136,6 +145,17 @@ pub enum ZclAction {
         cluster: String,
         answer: Answer,
     },
+}
+
+/// One record of a [`ZclAction::WriteStructured`] (herdsman's `{attrId, selector, dataType,
+/// elementData}`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct StructuredRecord {
+    /// The attribute's name or ID
+    pub attribute: String,
+    pub selector: Selector,
+    pub data_type: u8,
+    pub value: Json,
 }
 
 /// One attribute of a [`ZclAction::ConfigureReporting`] (herdsman's `ConfigureReportingItem`).
@@ -294,6 +314,7 @@ impl ZclAction {
             }
             | Self::Read { endpoint, .. }
             | Self::Write { endpoint, .. }
+            | Self::WriteStructured { endpoint, .. }
             | Self::Report { endpoint, .. }
             | Self::Bind { endpoint, .. }
             | Self::Unbind { endpoint, .. }
@@ -314,6 +335,9 @@ impl ZclAction {
             manufacturer_code, ..
         }
         | Self::Write {
+            manufacturer_code, ..
+        }
+        | Self::WriteStructured {
             manufacturer_code, ..
         }
         | Self::Report {
@@ -387,6 +411,9 @@ impl ZclAction {
                 cluster, endpoint, ..
             }
             | Self::Write {
+                cluster, endpoint, ..
+            }
+            | Self::WriteStructured {
                 cluster, endpoint, ..
             }
             | Self::Report {

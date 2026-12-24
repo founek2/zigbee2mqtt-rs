@@ -79,6 +79,21 @@ class Endpoint {
   command(cluster, name, payload, options) {
     return this.send({ command: cluster, name, payload: payload ?? {} }, options);
   }
+  writeStructured(cluster, records, options) {
+    return this.send(
+      {
+        write_structured: cluster,
+        // the selector as [indicatorType, ...indexes]; `{}` is [0]
+        records: records.map((r) => ({
+          attrId: r.attrId,
+          selector: [r.selector.indicatorType ?? 0, ...(r.selector.indexes ?? [])],
+          dataType: r.dataType,
+          elementData: r.elementData,
+        })),
+      },
+      options,
+    );
+  }
   report(cluster, attributes, options) {
     return this.send({ send_report: cluster, attributes }, options);
   }
@@ -123,6 +138,10 @@ async function runSteps(spec, { json, values }) {
   if (!spec.steps) return undefined;
   const clock = { now: START };
   const real = { Date, random: Math.random, setTimeout, clearTimeout };
+  // `await utils.sleep(ms)` between requests is over at once (the replay doesn't wait either)
+  const utils = requireDist('lib/utils.js');
+  const sleep = utils.sleep;
+  utils.sleep = async () => {};
   let timers = [];
   global.Date = class extends Date {
     constructor(...args) {
@@ -144,6 +163,7 @@ async function runSteps(spec, { json, values }) {
   try {
     return await run(spec, { json, values, clock, polls: () => timers, reset: () => { timers = []; } });
   } finally {
+    utils.sleep = sleep;
     const { random, ...globals } = real;
     Object.assign(Math, { random });
     Object.assign(global, globals);
@@ -170,6 +190,7 @@ async function run(spec, { json, values, clock, polls, reset }) {
     manufacturerName: spec.manufacturer,
     applicationVersion: spec.app_version,
     softwareBuildID: spec.sw_build_id,
+    hardwareVersion: spec.hw_version,
     meta: {},
     customClusters: {},
     isDeviceType: () => true,
@@ -209,6 +230,13 @@ async function run(spec, { json, values, clock, polls, reset }) {
       const entity = (id === undefined ? undefined : device.getEndpoint(id)) ?? device.endpoints[0];
       const result = await converter.convertSet(entity, key, value, meta);
       return result?.state ?? {};
+    },
+    async get({ key }) {
+      const converter = def.toZigbee.find((c) => c.key?.includes(key));
+      const meta = { state: { ...state }, message: { [key]: '' }, device, mapped: def, options };
+      const id = def.endpoint?.(device)?.default;
+      const entity = (id === undefined ? undefined : device.getEndpoint(id)) ?? device.endpoints[0];
+      await converter.convertGet(entity, key, meta);
     },
     async receive({ cluster, type, data, endpoint }) {
       const msg = {
@@ -273,7 +301,8 @@ async function run(spec, { json, values, clock, polls, reset }) {
     try {
       const result = json((await steps[step.do](step)) ?? {});
       Object.assign(expected, step.do === 'exposes' ? result : { state: result });
-      if (step.do !== 'exposes') state = { ...state, ...result };
+      // a copy: a converter may change `meta.state`'s values in place
+      if (step.do !== 'exposes') state = { ...state, ...json(result) };
     } catch (e) {
       expected.error = e.message;
     }

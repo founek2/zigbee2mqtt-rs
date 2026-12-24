@@ -240,6 +240,7 @@ impl Requests {
                 h.command,
                 cmd::READ_RSP
                     | cmd::WRITE_RSP
+                    | cmd::WRITE_STRUCTURED_RSP
                     | cmd::CONFIGURE_REPORTING_RSP
                     | cmd::READ_REPORTING_CONFIG_RSP
                     | cmd::DEFAULT_RSP

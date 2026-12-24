@@ -3,7 +3,8 @@
 //! `postfix_with_endpoint_name`; JavaScript's `Number(v)` / `String(v)` / `!!v` / `Math.round(v)`
 //! / `JSON.parse(s)` / `JSON.stringify(v)` / `v.toFixed(n)` / `parseInt(v, radix)` / `v.toString(radix)` as `js_number`, `js_string`,
 //! `js_truthy`, `math_round`, `parse_json`, `json_stringify`, `to_fixed`; `logger.warning(text)` as
-//! `log_warning(text)`; `Date.now()` / `new Date().getTimezoneOffset()` as `date_now`,
+//! `log_warning(text)`; `semver.valid` / `semver.compare` as `semver_valid`, `semver_compare`;
+//! `Date.now()` / `new Date().getTimezoneOffset()` as `date_now`,
 //! `timezone_offset`; `new Date(ms).toISOString()` as `date_iso(ms)` (`date_iso()` for now), `utils.toLocalISOString` as `date_local_iso`;
 //! a color as HSV as `color_to_hsv`.
 
@@ -264,6 +265,21 @@ pub(in crate::script) fn register_utils(engine: &mut Engine) {
             .with_volatility(true)
             .register_into_engine(engine, move |text: &str| log(text));
     }
+    // `semver.valid(v)` / `semver.valid(v, true)` (loose), as a boolean
+    engine.register_fn("semver_valid", |version: &str, loose: bool| {
+        crate::semver::valid(version, loose)
+    });
+    // `semver.compare(a, b, loose)`: -1, 0 or 1 (`semver.gte(a, b, true)` is
+    // `semver_compare(a, b, true) >= 0`), node-semver's TypeError for an invalid version
+    engine.register_fn(
+        "semver_compare",
+        |a: &str, b: &str, loose: bool| -> RhaiResult<i64> {
+            if let Some(invalid) = [a, b].into_iter().find(|v| !crate::semver::valid(v, loose)) {
+                return Err(format!("TypeError: Invalid Version: {invalid}").into());
+            }
+            Ok(crate::semver::compare_versions(a, b, loose).map_or(0, |o| o as i64))
+        },
+    );
     // `JSON.parse(text)`, throwing on invalid JSON
     engine.register_fn("parse_json", |text: &str| -> RhaiResult<Dynamic> {
         serde_json::from_str::<serde_json::Value>(text)

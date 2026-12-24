@@ -15,6 +15,7 @@ mod restrictions;
 mod send_policy;
 pub mod specific;
 pub mod status;
+mod structured;
 mod types;
 
 pub use clusters::{
@@ -36,4 +37,5 @@ pub use reader::Reader;
 pub use restrictions::AttributeRules;
 pub use send_policy::SendPolicy;
 pub use status::{ZclStatusError, status_name};
+pub use structured::{Indicator, Selector, encode_write_structured};
 pub use types::{UTC_EPOCH, data_type_from_name, dt, parse_lumi_struct, write_value};

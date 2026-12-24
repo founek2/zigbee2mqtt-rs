@@ -1,0 +1,1364 @@
+[
+ {
+  "model": "S1",
+  "sw_build_id": "1.9.4",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     4,
+     5,
+     6,
+     1794
+    ]
+   },
+   "2": {
+    "outputs": [
+     6,
+     8,
+     768
+    ]
+   },
+   "3": {
+    "clusters": [
+     1794
+    ]
+   },
+   "232": {
+    "clusters": [
+     0,
+     64512
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "event",
+    "event": "interviewed"
+   },
+   {
+    "do": "configure"
+   },
+   {
+    "do": "poll"
+   },
+   {
+    "do": "set",
+    "key": "configure_device_setup",
+    "value": {
+     "input_configurations": [
+      0,
+      1
+     ],
+     "input_actions": [
+      [
+       0,
+       13,
+       1,
+       6,
+       0,
+       2
+      ],
+      [
+       0,
+       3,
+       1,
+       6,
+       0,
+       2
+      ]
+     ]
+    }
+   },
+   {
+    "do": "set",
+    "key": "configure_device_setup",
+    "value": {
+     "input_action_templates": [
+      {
+       "type": "dimmer_double"
+      },
+      {
+       "type": "scene",
+       "scene_id": 5,
+       "group_id": 4660,
+       "scene_id_2": 6
+      },
+      {
+       "type": "toggle",
+       "input": 4,
+       "endpoint": 7
+      },
+      {
+       "type": "dimmer_single",
+       "rate": 300,
+       "no_onoff_up": true
+      }
+     ]
+    }
+   },
+   {
+    "do": "set",
+    "key": "configure_device_setup",
+    "value": {
+     "input_action_templates": {
+      "type": "on_off_switch"
+     }
+    }
+   },
+   {
+    "do": "set",
+    "key": "configure_device_setup",
+    "value": {
+     "input_action_templates": [
+      {
+       "type": "nope"
+      }
+     ]
+    }
+   },
+   {
+    "do": "set",
+    "key": "configure_device_setup",
+    "value": {
+     "input_action_templates": [
+      {
+       "type": "scene"
+      }
+     ]
+    }
+   },
+   {
+    "do": "get",
+    "key": "configure_device_setup"
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificUbisysDeviceSetup",
+    "type": "readResponse",
+    "data": {
+     "inputConfigurations": [
+      0,
+      1
+     ]
+    },
+    "endpoint": 232
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificUbisysDeviceSetup",
+    "type": "readResponse",
+    "data": {
+     "inputActions": [
+      [
+       0,
+       13,
+       1,
+       6,
+       0,
+       2
+      ],
+      [
+       0,
+       3,
+       1,
+       6,
+       0,
+       2
+      ]
+     ]
+    },
+    "endpoint": 232
+   }
+  ]
+ },
+ {
+  "model": "S1",
+  "sw_build_id": "1.8.3",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     4,
+     5,
+     6,
+     1794
+    ]
+   },
+   "2": {
+    "outputs": [
+     6,
+     8,
+     768
+    ]
+   },
+   "3": {
+    "clusters": [
+     1794
+    ]
+   },
+   "232": {
+    "clusters": [
+     0,
+     64512
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "set",
+    "key": "configure_device_setup",
+    "value": {
+     "input_configurations": [
+      0
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "model": "S1",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     4,
+     5,
+     6,
+     1794
+    ]
+   },
+   "2": {
+    "outputs": [
+     6,
+     8,
+     768
+    ]
+   },
+   "3": {
+    "clusters": [
+     1794
+    ]
+   },
+   "232": {
+    "clusters": [
+     0,
+     64512
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "set",
+    "key": "configure_device_setup",
+    "value": {
+     "input_configurations": [
+      0
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "model": "S1-R",
+  "model_id": "S1-R (5601)",
+  "sw_build_id": "1.10.0",
+  "hw_version": 15,
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     6,
+     1794
+    ]
+   },
+   "2": {
+    "outputs": [
+     6
+    ]
+   },
+   "3": {
+    "outputs": [
+     6
+    ]
+   },
+   "4": {
+    "clusters": [
+     1794
+    ]
+   },
+   "232": {
+    "clusters": [
+     0,
+     64512
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "poll"
+   },
+   {
+    "do": "set",
+    "key": "configure_device_setup",
+    "value": {
+     "input_action_templates": [
+      {
+       "type": "toggle"
+      },
+      {
+       "type": "on"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "model": "S1-R",
+  "model_id": "S1-R (5601)",
+  "sw_build_id": "1.10.0",
+  "hw_version": 16,
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     6,
+     1794
+    ]
+   },
+   "2": {
+    "outputs": [
+     6
+    ]
+   },
+   "3": {
+    "outputs": [
+     6
+    ]
+   },
+   "4": {
+    "clusters": [
+     1794
+    ]
+   },
+   "232": {
+    "clusters": [
+     0,
+     64512
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "poll"
+   },
+   {
+    "do": "set",
+    "key": "configure_device_setup",
+    "value": {
+     "input_action_templates": [
+      {
+       "type": "toggle"
+      },
+      {
+       "type": "on"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "model": "S2",
+  "sw_build_id": "1.9.0",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     6
+    ]
+   },
+   "2": {
+    "clusters": [
+     6
+    ]
+   },
+   "3": {
+    "outputs": [
+     6
+    ]
+   },
+   "4": {
+    "outputs": [
+     6
+    ]
+   },
+   "5": {
+    "clusters": [
+     1794
+    ]
+   },
+   "232": {
+    "clusters": [
+     0,
+     64512
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "event",
+    "event": "interviewed"
+   },
+   {
+    "do": "configure"
+   },
+   {
+    "do": "poll"
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "attributeReport",
+    "data": {
+     "onOff": 1
+    },
+    "endpoint": 2
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "commandToggle",
+    "data": {},
+    "endpoint": 4
+   },
+   {
+    "do": "set",
+    "key": "configure_device_setup",
+    "value": {
+     "input_action_templates": [
+      {
+       "type": "toggle_switch"
+      },
+      {
+       "type": "off",
+       "input": 1,
+       "endpoint": 2
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "model": "D1",
+  "sw_build_id": "1.9.0",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     6,
+     8,
+     769
+    ]
+   },
+   "2": {
+    "outputs": [
+     6,
+     8
+    ]
+   },
+   "3": {
+    "outputs": [
+     6,
+     8
+    ]
+   },
+   "4": {
+    "clusters": [
+     1794
+    ]
+   },
+   "232": {
+    "clusters": [
+     0,
+     64512
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "event",
+    "event": "interviewed"
+   },
+   {
+    "do": "configure"
+   },
+   {
+    "do": "poll"
+   },
+   {
+    "do": "set",
+    "key": "mode_phase_control",
+    "value": "Forward"
+   },
+   {
+    "do": "set",
+    "key": "mode_phase_control",
+    "value": "sideways"
+   },
+   {
+    "do": "set",
+    "key": "status_overload",
+    "value": true
+   },
+   {
+    "do": "set",
+    "key": "minimum_on_level",
+    "value": 40
+   },
+   {
+    "do": "get",
+    "key": "minimum_on_level"
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificUbisysDimmerSetup",
+    "type": "readResponse",
+    "data": {
+     "capabilities": 99
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificUbisysDimmerSetup",
+    "type": "readResponse",
+    "data": {
+     "status": 201
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificUbisysDimmerSetup",
+    "type": "readResponse",
+    "data": {
+     "mode": 2
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genLevelCtrl",
+    "type": "readResponse",
+    "data": {
+     "ubisysMinimumOnLevel": 40
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "set",
+    "key": "configure_device_setup",
+    "value": {
+     "input_action_templates": [
+      {
+       "type": "dimmer_single"
+      },
+      {
+       "type": "dimmer_double",
+       "inputs": [
+        0,
+        1
+       ],
+       "no_onoff": true,
+       "rate": 80
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "model": "C4",
+  "sw_build_id": "1.9.2",
+  "endpoints": {
+   "1": {
+    "outputs": [
+     5,
+     6,
+     8
+    ]
+   },
+   "2": {
+    "outputs": [
+     5,
+     6,
+     8
+    ]
+   },
+   "3": {
+    "outputs": [
+     5,
+     6,
+     8
+    ]
+   },
+   "4": {
+    "outputs": [
+     5,
+     6,
+     8
+    ]
+   },
+   "5": {
+    "outputs": [
+     5,
+     258
+    ]
+   },
+   "6": {
+    "outputs": [
+     5,
+     258
+    ]
+   },
+   "232": {
+    "clusters": [
+     0,
+     64512
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "closuresWindowCovering",
+    "type": "commandUpOpen",
+    "data": {},
+    "endpoint": 5
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "commandOn",
+    "data": {},
+    "endpoint": 3
+   },
+   {
+    "do": "set",
+    "key": "configure_device_setup",
+    "value": {
+     "input_action_templates": [
+      {
+       "type": "cover"
+      },
+      {
+       "type": "cover_up",
+       "input": 3,
+       "endpoint": 6
+      },
+      {
+       "type": "scene_switch",
+       "scene_id": 1,
+       "group_id": 300
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "model": "H1",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     10,
+     32,
+     513
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "set",
+    "key": "vacation_mode",
+    "value": true
+   },
+   {
+    "do": "set",
+    "key": "vacation_mode",
+    "value": "yes"
+   },
+   {
+    "do": "set",
+    "key": "local_temperature_offset",
+    "value": -2
+   },
+   {
+    "do": "set",
+    "key": "occupied_heating_default_setpoint",
+    "value": 21.5
+   },
+   {
+    "do": "get",
+    "key": "vacation_mode"
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "occupancy": 0,
+     "localTemp": 2150,
+     "pIHeatingDemand": 40,
+     "ubisysOpenWindowState": 1
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacThermostat",
+    "type": "readResponse",
+    "data": {
+     "ubisysDefaultOccupiedHeatingSetpoint": 2050,
+     "ubisysTemperatureOffset": -1
+    },
+    "endpoint": 1
+   }
+  ]
+ },
+ {
+  "model": "H10",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     513
+    ]
+   },
+   "2": {
+    "clusters": [
+     513
+    ]
+   },
+   "3": {
+    "clusters": [
+     513
+    ]
+   },
+   "4": {
+    "clusters": [
+     513
+    ]
+   },
+   "5": {
+    "clusters": [
+     513
+    ]
+   },
+   "6": {
+    "clusters": [
+     513
+    ]
+   },
+   "7": {
+    "clusters": [
+     513
+    ]
+   },
+   "8": {
+    "clusters": [
+     513
+    ]
+   },
+   "9": {
+    "clusters": [
+     513
+    ]
+   },
+   "10": {
+    "clusters": [
+     513
+    ]
+   },
+   "11": {
+    "clusters": [
+     6
+    ]
+   },
+   "12": {
+    "clusters": [
+     6
+    ]
+   },
+   "13": {
+    "clusters": [
+     6
+    ]
+   },
+   "14": {
+    "clusters": [
+     6
+    ]
+   },
+   "15": {
+    "clusters": [
+     6
+    ]
+   },
+   "16": {
+    "clusters": [
+     6
+    ]
+   },
+   "17": {
+    "clusters": [
+     6
+    ]
+   },
+   "18": {
+    "clusters": [
+     6
+    ]
+   },
+   "19": {
+    "clusters": [
+     6
+    ]
+   },
+   "20": {
+    "clusters": [
+     6
+    ]
+   },
+   "21": {
+    "clusters": [
+     6
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "localTemp": 1980,
+     "occupiedHeatingSetpoint": 2100
+    },
+    "endpoint": 3
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "attributeReport",
+    "data": {
+     "onOff": 1
+    },
+    "endpoint": 14
+   }
+  ]
+ },
+ {
+  "model": "J1",
+  "sw_build_id": "1.9.0",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     258
+    ],
+    "attributes": {
+     "closuresWindowCovering": {
+      "windowCoveringType": 6
+     }
+    }
+   },
+   "2": {
+    "outputs": [
+     258
+    ]
+   },
+   "3": {
+    "clusters": [
+     1794
+    ]
+   },
+   "232": {
+    "clusters": [
+     0,
+     64512
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "event",
+    "event": "interviewed"
+   },
+   {
+    "do": "configure"
+   },
+   {
+    "do": "poll"
+   },
+   {
+    "do": "receive",
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "operationalStatus": 2,
+     "currentPositionLiftPercentage": 30
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "set",
+    "key": "configure_j1",
+    "value": {
+     "calibrate": true,
+     "steps_per_second": 40,
+     "windowCoveringType": 0,
+     "open_to_closed_s": 30,
+     "lift_to_tilt_transition_ms": 1234,
+     "totalSteps2": 1000,
+     "turnaroundGuardTime": 5
+    },
+    "answers": [
+     {
+      "windowCoveringMode": 2
+     },
+     {},
+     {},
+     {},
+     {
+      "operationalStatus": 1
+     },
+     {
+      "operationalStatus": 0
+     },
+     {},
+     {},
+     {},
+     {},
+     {},
+     {
+      "operationalStatus": 0
+     },
+     {},
+     {
+      "operationalStatus": 2
+     },
+     {
+      "operationalStatus": 0
+     },
+     {},
+     {
+      "operationalStatus": 0
+     }
+    ]
+   },
+   {
+    "do": "set",
+    "key": "configure_j1",
+    "value": {
+     "configStatus": 3,
+     "windowCoveringMode": 1,
+     "closed_to_open_s": 2.5
+    },
+    "answers": [
+     {
+      "windowCoveringMode": 0
+     }
+    ]
+   },
+   {
+    "do": "get",
+    "key": "configure_j1"
+   },
+   {
+    "do": "set",
+    "key": "configure_device_setup",
+    "value": {
+     "input_action_templates": [
+      {
+       "type": "cover_switch"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "model": "LD6",
+  "sw_build_id": "1.7.2",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     4,
+     5,
+     6,
+     8,
+     768,
+     769
+    ],
+    "attributes": {
+     "lightingColorCtrl": {
+      "colorCapabilities": 24,
+      "colorTempPhysicalMin": 160,
+      "colorTempPhysicalMax": 370
+     }
+    }
+   },
+   "2": {
+    "outputs": [
+     5,
+     6,
+     8
+    ]
+   },
+   "3": {
+    "outputs": [
+     5,
+     6,
+     8
+    ]
+   },
+   "4": {
+    "outputs": [
+     5,
+     6,
+     8
+    ]
+   },
+   "5": {
+    "clusters": [
+     0,
+     3,
+     4,
+     5,
+     6,
+     8,
+     768,
+     769
+    ],
+    "attributes": {
+     "lightingColorCtrl": {
+      "colorCapabilities": 0
+     }
+    }
+   },
+   "232": {
+    "clusters": [
+     0,
+     64512
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "configure"
+   },
+   {
+    "do": "set",
+    "key": "output_configuration",
+    "value": {
+     "channels": [
+      {
+       "endpoint": 1,
+       "function": "red",
+       "flux": 80,
+       "x": 0.7,
+       "y": 0.29
+      },
+      {
+       "endpoint": 1,
+       "function": "green",
+       "x": 0.17,
+       "y": 0.7
+      },
+      {
+       "endpoint": 1,
+       "function": 5,
+       "x": 9830,
+       "y": 3932
+      },
+      {
+       "endpoint": 5,
+       "function": "mono"
+      },
+      [
+       0,
+       0,
+       255,
+       255,
+       255,
+       255
+      ],
+      {
+       "function": "free",
+       "flux": 0
+      }
+     ]
+    }
+   },
+   {
+    "do": "set",
+    "key": "output_configuration",
+    "value": {
+     "channels": [
+      [
+       16,
+       255,
+       0,
+       0,
+       0,
+       0
+      ]
+     ]
+    }
+   },
+   {
+    "do": "set",
+    "key": "output_configuration",
+    "value": {
+     "channels": [
+      {
+       "function": "pink"
+      },
+      {
+       "function": "pink"
+      },
+      {
+       "function": "pink"
+      },
+      {
+       "function": "pink"
+      },
+      {
+       "function": "pink"
+      },
+      {
+       "function": "pink"
+      }
+     ]
+    }
+   },
+   {
+    "do": "get",
+    "key": "output_configuration"
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificUbisysDeviceSetup",
+    "type": "readResponse",
+    "data": {
+     "outputConfigurations": [
+      [
+       19,
+       80,
+       51,
+       179,
+       61,
+       74
+      ],
+      [
+       20,
+       255,
+       133,
+       43,
+       51,
+       179
+      ],
+      [
+       80,
+       0,
+       255,
+       255,
+       255,
+       255
+      ],
+      [
+       1,
+       2
+      ]
+     ],
+     "outputEndpoints": 34
+    },
+    "endpoint": 232
+   },
+   {
+    "do": "receive",
+    "cluster": "lightingBallastCfg",
+    "type": "readResponse",
+    "data": {
+     "minLevel": 3,
+     "maxLevel": 250
+    },
+    "endpoint": 5
+   },
+   {
+    "do": "receive",
+    "cluster": "lightingColorCtrl",
+    "type": "attributeReport",
+    "data": {
+     "currentX": 30000,
+     "currentY": 20000,
+     "colorMode": 1
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "lightingColorCtrl",
+    "type": "attributeReport",
+    "data": {
+     "colorTemperature": 250,
+     "colorMode": 2
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "attributeReport",
+    "data": {
+     "onOff": 1
+    },
+    "endpoint": 5
+   },
+   {
+    "do": "receive",
+    "cluster": "genLevelCtrl",
+    "type": "commandMove",
+    "data": {
+     "movemode": 0,
+     "rate": 20
+    },
+    "endpoint": 3
+   },
+   {
+    "do": "set",
+    "key": "configure_device_setup",
+    "value": {
+     "input_action_templates": [
+      {
+       "type": "toggle"
+      },
+      {
+       "type": "dimmer_single"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "model": "LD6",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     4,
+     5,
+     6,
+     8,
+     768,
+     769
+    ],
+    "attributes": {
+     "lightingColorCtrl": {
+      "colorCapabilities": 16
+     }
+    }
+   },
+   "2": {
+    "outputs": [
+     5,
+     6,
+     8
+    ]
+   },
+   "3": {
+    "outputs": [
+     5,
+     6,
+     8
+    ]
+   },
+   "4": {
+    "outputs": [
+     5,
+     6,
+     8
+    ]
+   },
+   "232": {
+    "clusters": [
+     0,
+     64512
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "lightingColorCtrl",
+    "type": "attributeReport",
+    "data": {
+     "colorTemperature": 300,
+     "colorMode": 2
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "lightingBallastCfg",
+    "type": "readResponse",
+    "data": {
+     "minLevel": 1
+    },
+    "endpoint": 1
+   }
+  ]
+ }
+]

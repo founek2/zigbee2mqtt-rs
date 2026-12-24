@@ -260,3 +260,28 @@ fn impure_functions_are_not_run_at_compile_time() {
         assert!(kept(name, args), "{name} is run at compile time");
     }
 }
+
+/// `semver.valid(v, loose)` and `semver.compare(a, b, true)`, values from node-semver
+#[test]
+fn semver_like_node() {
+    for (version, loose, strict, compared) in [
+        ("1.9.0", true, true, Some(0)),
+        ("1.10.3", true, true, Some(1)),
+        ("v1.9.1", true, true, Some(1)),
+        (" =1.9.2 ", true, false, Some(1)),
+        ("1.9", false, false, None),
+        ("1.8.9", true, true, Some(-1)),
+    ] {
+        let valid = |l: bool| eval(&format!("semver_valid({version:?}, {l})"));
+        assert_eq!(valid(true), Ok(json!(loose)), "{version}");
+        assert_eq!(valid(false), Ok(json!(strict)), "{version}");
+        let cmp = eval(&format!(r#"semver_compare({version:?}, "1.9.0", true)"#));
+        match compared {
+            Some(c) => assert_eq!(cmp, Ok(json!(c)), "{version}"),
+            None => assert!(
+                cmp.unwrap_err().contains("TypeError: Invalid Version: 1.9"),
+                "{version}"
+            ),
+        }
+    }
+}

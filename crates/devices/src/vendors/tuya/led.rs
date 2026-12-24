@@ -73,7 +73,7 @@ pub fn fz_led_controller() -> FromZigbee {
                 &result,
                 new,
                 meta,
-                cached_color_temp_range(meta),
+                cached_color_temp_range(meta, Some(msg.endpoint)),
             ));
             Some(result)
         }),

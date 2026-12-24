@@ -149,6 +149,33 @@ pub(super) fn action_json(def: &Definition, a: &Action, with_seq: bool) -> Json 
             }
             out
         }
+        Action::Zcl(ZclAction::WriteStructured {
+            cluster,
+            records,
+            manufacturer_code,
+            ..
+        }) => {
+            let clusters = def.clusters();
+            let id = clusters.resolve_cluster(cluster);
+            let records: Vec<Json> = (records.iter())
+                .map(|r| {
+                    let attribute = id.and_then(|id| clusters.resolve_attribute(id, &r.attribute));
+                    let mut selector = vec![u16::from(r.selector.indicator.id())];
+                    selector.extend(&r.selector.indexes);
+                    json!({
+                        "attrId": attribute.map(|(id, ..)| id),
+                        "selector": selector,
+                        "dataType": r.data_type,
+                        "elementData": r.value,
+                    })
+                })
+                .collect();
+            let mut out = json!({"write_structured": cluster, "records": records});
+            if let Some(code) = manufacturer_code {
+                out["options"] = json!({"manufacturerCode": code});
+            }
+            out
+        }
         Action::Zcl(ZclAction::Report {
             cluster,
             attributes,
@@ -193,6 +220,9 @@ pub(super) fn action_json(def: &Definition, a: &Action, with_seq: bool) -> Json 
 }
 
 fn with_options(mut action: Json, options: &ZclOptions) -> Json {
+    if options.no_manufacturer_code {
+        action["options"]["manufacturerCode"] = Json::Null;
+    }
     if let Some(policy) = options.send_policy {
         action["options"]["sendPolicy"] = json!(policy.as_str());
     }

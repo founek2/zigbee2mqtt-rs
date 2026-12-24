@@ -360,12 +360,27 @@ pub fn color_temp_range(set: &SetMeta) -> (Option<f64>, Option<f64>) {
             values("colorTempPhysicalMax").reduce(f64::min),
         );
     }
-    cached_color_temp_range(&set.meta)
+    let endpoint = match set.target {
+        ConvertTarget::Endpoint(endpoint) => endpoint,
+        ConvertTarget::Group(_) => None,
+    };
+    cached_color_temp_range(&set.meta, endpoint)
 }
 
-/// [`color_temp_range`] of the device itself (a fromZigbee converter has no group).
-pub fn cached_color_temp_range(meta: &Meta) -> (Option<f64>, Option<f64>) {
-    let get = |a: &str| meta.cached(COLOR_CTRL, a).and_then(Json::as_f64);
+/// [`color_temp_range`] of the device itself (a fromZigbee converter has no group): the
+/// endpoint's (herdsman's `entity`, or `msg.endpoint`), any endpoint's when it isn't known.
+pub fn cached_color_temp_range(meta: &Meta, endpoint: Option<u8>) -> (Option<f64>, Option<f64>) {
+    let get = |a: &str| {
+        let cached = match endpoint {
+            Some(id) => meta
+                .device
+                .endpoints
+                .get(&id)
+                .and_then(|e| e.cached_attribute(COLOR_CTRL, a)),
+            None => meta.cached(COLOR_CTRL, a),
+        };
+        cached.and_then(Json::as_f64)
+    };
     (get("colorTempPhysicalMin"), get("colorTempPhysicalMax"))
 }
 

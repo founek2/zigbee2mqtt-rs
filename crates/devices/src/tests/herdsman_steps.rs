@@ -21,6 +21,7 @@ fn device_of_steps(spec: &Json) -> DeviceRecord {
         ieee_addr: Ieee(0x54ef_4410_0065_4321),
         app_version: spec["app_version"].as_u64(),
         sw_build_id: spec["sw_build_id"].as_str().map(Into::into),
+        hw_version: spec["hw_version"].as_u64(),
         manuf_name: spec["manufacturer"].as_str().map(Into::into),
         ..device(spec["model_id"].as_str().expect("model_id"))
     };
@@ -87,6 +88,7 @@ fn run_step(live: &mut Live, step: &Json) -> Json {
     let result = match step["do"].as_str().expect("do") {
         "configure" => live.configure().map(|()| json!({})),
         "set" => live.set(key, step["value"].clone()),
+        "get" => live.get(key).map(|()| json!({})),
         "receive" => Ok(live.receive(&ZclMessage {
             endpoint: serde_json::from_value(step["endpoint"].clone()).unwrap_or(1),
             ..msg(
@@ -246,4 +248,11 @@ fn schneider_goes_on_as_with_herdsman() {
 #[test]
 fn d2g_vendors_go_on_as_with_herdsman() {
     replay_steps(include_str!("fixtures/d2g_steps.json"));
+}
+
+/// Ubisys: the structured writes of the device setup (templates in chunks), the LD6's outputs
+/// and lights, the J1's calibration, the default bindings and the firmware check.
+#[test]
+fn ubisys_goes_on_as_with_herdsman() {
+    replay_steps(include_str!("fixtures/ubisys_steps.json"));
 }

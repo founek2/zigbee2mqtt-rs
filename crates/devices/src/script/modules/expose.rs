@@ -364,6 +364,22 @@ pub(in crate::script) fn expose_module() -> Module {
     FuncRegistration::new("motion_sensitivity_select").set_into_module(&mut m, |values: Array| {
         presets::motion_sensitivity_select(values.iter().map(to_json).collect())
     });
+    // utils.exposeEndpoints(expose, endpointNames): a clone per name, or the expose for `()`
+    FuncRegistration::new("expose_endpoints").set_into_module(
+        &mut m,
+        |expose: Expose, names: Dynamic| {
+            let names = (!names.is_unit()).then(|| strings(&names));
+            crate::extends::expose_endpoints(expose, names.as_deref())
+                .into_iter()
+                .map(Dynamic::from)
+                .collect::<Array>()
+        },
+    );
+    // e.power_on_behavior(values)
+    FuncRegistration::new("power_on_behavior").set_into_module(&mut m, |values: Array| {
+        let values = strings(&Dynamic::from_array(values));
+        presets::power_on_behavior(&values.iter().map(String::as_str).collect::<Vec<_>>())
+    });
     FuncRegistration::new("power_outage_count")
         .set_into_module(&mut m, || presets::power_outage_count(true));
     FuncRegistration::new("power_outage_count")

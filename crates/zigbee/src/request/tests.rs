@@ -60,6 +60,19 @@ async fn responses_are_matched_by_address_and_sequence() {
     assert!(r.zdo.is_empty());
 }
 
+/// A Write Attributes Structured is answered with its own response (0x10), which herdsman's
+/// waitress takes like the other global responses.
+#[tokio::test]
+async fn a_write_structured_response_answers_its_request() {
+    let r = Requests::default();
+    let waiter = r.zcl.register(ZclKey { nwk: 1, seq: 4 }, None);
+    let mut response = read_rsp(4);
+    response.header.command = cmd::WRITE_STRUCTURED_RSP;
+    response.payload = vec![0];
+    assert!(r.resolve_zcl(&reply(1, 0xfc00, &response)));
+    assert!(r.wait(waiter, "writeStructured").await.is_ok());
+}
+
 #[tokio::test]
 async fn unanswered_requests_time_out_and_are_forgotten() {
     let r = Requests::with_timeout(Duration::from_millis(10));

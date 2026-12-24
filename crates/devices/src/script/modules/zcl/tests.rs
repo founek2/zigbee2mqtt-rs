@@ -351,3 +351,56 @@ fn send_report_takes_herdsmans_options() {
             .contains("zcl::send_report: direction 'up', use client_to_server or server_to_client")
     );
 }
+
+/// herdsman `devMgmtEp.writeStructured("manuSpecificUbisysDeviceSetup", [{attrId, selector,
+/// dataType, elementData}], {manufacturerCode: null})`.
+#[test]
+fn write_structured_records() {
+    let script = r#"zcl::write_structured("manuSpecificUbisysDeviceSetup", [
+        #{ attribute: "inputConfigurations", type: "array", value: #{ elementType: 0x08, elements: [0, 0] } },
+        #{ attribute: 1, selector: #{ indexes: [0] }, type: 0x21, value: 2 },
+        #{ attribute: 1, selector: #{ indexes: [3, 4], indicator: "add" }, type: "octet_str", value: [0, 13] },
+    ], #{ endpoint: 232, manufacturer_code: () })"#;
+    let Ok(Action::WithOptions { options, action }) = eval(script) else {
+        panic!("{:?}", eval(script));
+    };
+    assert!(options.no_manufacturer_code);
+    let ZclAction::WriteStructured {
+        endpoint: Some(232),
+        records,
+        manufacturer_code: None,
+        ..
+    } = *action
+    else {
+        panic!("{action:?}");
+    };
+    let shape: Vec<_> = (records.iter())
+        .map(|r| {
+            (
+                r.attribute.as_str(),
+                r.selector.indexes.clone(),
+                r.selector.indicator,
+                r.data_type,
+            )
+        })
+        .collect();
+    assert_eq!(
+        shape,
+        [
+            ("inputConfigurations", vec![], zcl::Indicator::Whole, 0x48),
+            ("1", vec![0], zcl::Indicator::Whole, 0x21),
+            ("1", vec![3, 4], zcl::Indicator::Add, 0x41),
+        ]
+    );
+    assert_eq!(
+        records[0].value,
+        serde_json::json!({"elementType": 8, "elements": [0, 0]})
+    );
+    assert_eq!(records[2].value, serde_json::json!([0, 13]));
+    let typo = r#"zcl::write_structured("genBasic", [#{ attribute: 1, type: "uint8", value: 1, select: #{} }])"#;
+    assert!(
+        eval(typo)
+            .unwrap_err()
+            .contains("unknown record key 'select'")
+    );
+}
