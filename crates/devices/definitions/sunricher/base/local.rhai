@@ -165,7 +165,7 @@ fn zg2858a() {
         exposes: [e::enum_("action", access::STATE, ["scene_1", "scene_2", "scene_3", "scene_4", "scene_5", "scene_6"]).with_description("Triggered action (e.g. a button click)").with_category("diagnostic")],
         from_zigbee: [#{ cluster: "genBasic", types: ["write"], convert: |msg, meta| {
             let number = msg.data.get("16389");
-            let payload = #{ action: postfix_with_endpoint_name(`scene_${if number == () { "undefined" } else { number }}`, msg, meta) };
+            let payload = #{ action: postfix_with_endpoint_name(`scene_${js_text(number)}`, msg, meta) };
             if already_processed(msg, meta) { return (); }
             add_action_group(payload, msg);
             payload

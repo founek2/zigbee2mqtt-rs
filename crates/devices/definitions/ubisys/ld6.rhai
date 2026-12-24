@@ -229,8 +229,7 @@ fn output_functions() {
 }
 
 // ubisysLd6DecodeOutputChannel
-fn decode_channel(raw) {
-    let bytes = local::bytes_of(raw);
+fn decode_channel(bytes) {
     if bytes.len() < 6 {
         return ();
     }
@@ -262,13 +261,13 @@ fn encode_channel(channel) {
     if function < 0 {
         throw `ubisys: unknown LD6 output function '${js_string(channel.function)}'`;
     }
-    let endpoint = local::js_int(channel.endpoint) & 0x0f;
-    let flux = if channel.flux == () { 0xff } else { local::js_int(channel.flux) };
+    let endpoint = js_int(channel.endpoint) & 0x0f;
+    let flux = if channel.flux == () { 0xff } else { js_int(channel.flux) };
     // x / y are accepted either as CIE coordinates (0..1) or as the raw uint16.
-    let scale = |v| if v == () { 0xffff } else if js_number(v) <= 1.0 { local::js_int(math_round(js_number(v) * 65536.0)) } else { local::js_int(v) };
+    let scale = |v| if v == () { 0xffff } else if js_number(v) <= 1.0 { js_int(math_round(js_number(v) * 65536.0)) } else { js_int(v) };
     let x = scale.call(channel.x);
     let y = scale.call(channel.y);
-    [(endpoint << 4) | local::js_int(function), flux & 0xff, x & 0xff, (x >> 8) & 0xff, y & 0xff, (y >> 8) & 0xff]
+    [(endpoint << 4) | js_int(function), flux & 0xff, x & 0xff, (x >> 8) & 0xff, y & 0xff, (y >> 8) & 0xff]
 }
 
 // ubisys.fz.output_configuration

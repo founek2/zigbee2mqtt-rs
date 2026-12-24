@@ -123,26 +123,6 @@ fn boolean_value(value, key) {
     throw `${key} must be true or false`;
 }
 
-// The name of `id` in the device's endpoints `[name, id]` (ws01EndpointName / ws07EndpointName).
-fn endpoint_name(endpoints, id) {
-    for ep in endpoints {
-        if ep[1] == id {
-            return ep[0];
-        }
-    }
-    ()
-}
-
-// The name in `lookup` whose value is `value`, or `()`.
-fn name_of(lookup, value) {
-    for entry in lookup {
-        if entry[1] == value {
-            return entry[0];
-        }
-    }
-    ()
-}
-
 // The actions of ws01Exposes / ws07EndpointActions for `endpoints`.
 fn endpoint_actions(endpoints) {
     let actions = [];
@@ -159,7 +139,7 @@ fn fz_action(endpoints, checked) {
     #{ cluster: global::ADURO_SMART_CLUSTER, types: ["raw"],
        convert: |msg, meta| {
            let data = msg.data.raw;
-           let ep = endpoint_name(endpoints, msg.endpoint);
+           let ep = get_key(endpoints, msg.endpoint);
            if ep == () || data.byte(0) != 0x0d || data.byte(1) != 0x28 || data.byte(2) != 0x12 {
                return ();
            }
@@ -184,7 +164,7 @@ fn fz_action(endpoints, checked) {
 fn fz_ws01_switch_config(endpoints) {
     #{ cluster: global::ADURO_SMART_CLUSTER, types: ["attributeReport", "readResponse"],
        convert: |msg, meta| {
-           let ep = endpoint_name(endpoints, msg.endpoint);
+           let ep = get_key(endpoints, msg.endpoint);
            if ep == () {
                return ();
            }
@@ -192,11 +172,11 @@ fn fz_ws01_switch_config(endpoints) {
            if type_of(msg.data.cfgSwPureInput) == "bool" {
                state[`operation_mode_${ep}`] = if msg.data.cfgSwPureInput { "wireless" } else { "control_relay" };
            }
-           let led_status = name_of(global::WIRELESS_LED_STATUS, msg.data.cfgButtonLedStatus);
+           let led_status = get_key(global::WIRELESS_LED_STATUS, msg.data.cfgButtonLedStatus);
            if led_status != () {
                state[`wireless_led_status_${ep}`] = led_status;
            }
-           let feedback_mode = name_of(global::LED_FEEDBACK_MODE, msg.data.cfgButtonLedPolarity);
+           let feedback_mode = get_key(global::LED_FEEDBACK_MODE, msg.data.cfgButtonLedPolarity);
            if feedback_mode != () {
                state[`led_feedback_mode_${ep}`] = feedback_mode;
            }
@@ -385,7 +365,7 @@ fn terncy_pp01_motion() {
 fn fz_dim003_light_effect() {
     #{ cluster: global::DIMMER_LIGHT_EFFECT_CLUSTER, types: ["attributeReport", "readResponse"],
        convert: |msg, meta| {
-           let curve = name_of(global::LIGHT_UP_CURVE, msg.data.xyLightUpCurve);
+           let curve = get_key(global::LIGHT_UP_CURVE, msg.data.xyLightUpCurve);
            if curve != () { #{ light_up_curve: curve } }
        } }
 }

@@ -805,7 +805,11 @@ Script fromZigbee: herdsman `convert: (model, msg, publish, options, meta) => {.
   `js_parse_float(v)` (NaN when `v`
   doesn't start with an integer; Rhai's `parse_int` throws), `Math.round(v)` → `math_round(v)` (halves towards +infinity, for ints too),
   `JSON.parse(s)` → `parse_json(s)` (throws on invalid JSON), `String(v)` / `${v}` of a number →
-  `js_string(v)` (`8`, not `8.0`).
+  `js_string(v)` (`8`, not `8.0`). `${v}` of a value that may be missing → `js_text(v)`
+  ("undefined" for `()`, where `js_string` writes "null" and a Rhai template ""). A bit operand
+  (`v & 0xff`, `v >> 8`, `v | 0`) of a value that may be NaN, a string or missing → `js_int(v)`
+  (ToInt32: NaN and `()` are 0, wrapping at 32 bits). `Math.max(...values)` →
+  `math_max(values)` (NaN when one is no number, -Infinity for none).
   A NaN stays NaN through these, but Rhai's float `==` holds `NaN == 0` true (it compares
   with a relative epsilon): test `v.is_nan()` before comparing a value that may be NaN with 0.
 * Node `Buffer` on byte arrays (raw datapoints, octet strings), as methods named after Node's:
@@ -823,6 +827,14 @@ Script fromZigbee: herdsman `convert: (model, msg, publish, options, meta) => {.
   * `v[1] | (v[0] << 8)` on a raw array → `v.byte(1) | (v.byte(0) << 8)`: `byte(i)` is 0 past the
     end (or when `v` isn't an array), as JavaScript's `undefined` in bit operations, where
     `v[i]` would throw.
+  * `v[i]` that may be past the end (JavaScript's `undefined`) → `v.get(i)` (Rhai's, `()` there).
+* Regular expressions: `/re/flags.test(v)` → ``regex_test(`re`, v, flags)`` (`v` as `String(v)`),
+  `text.match(/re/flags)` → ``regex_match(`re`, text, flags)``: `()` without a match, else the
+  match and its groups (`()` for a group that took no part), with `"g"` every match. Write the
+  pattern as a back-tick string, which keeps its backslashes (`` `^(\d{1,2}):(\d{2})$` ``);
+  copy herdsman's regex as it is rather than checking characters by hand. Flags: `g`
+  (`regex_match` only), `i`, `m`, `s`. `\d`, `\w` and `\b` are ASCII only, as in JavaScript;
+  lookaround and backreferences aren't supported (the call fails as an invalid pattern).
 * Return a map (merged into the state) or `()` for nothing. Calibration / precision is applied
   afterwards (`postProcessConvertedFromZigbeeMessage`), so don't round in the converter unless
   herdsman does.
@@ -840,6 +852,13 @@ becomes
 * `utils.getFromLookupByValue(value, {..})` → `get_from_lookup_by_value(value, [["OFF", 0], ["ON", 1]])`
   (herdsman's `Expected one of: .., got: '..'` for another value; a third argument is the
   default), `utils.validateValue(value, [..])` → `validate_value(value, [..])`.
+* `utils.getKey(lookup, value, fallback, Number)` (and `Object.keys(o).find((k) => o[k] ===
+  value)`, `Object.entries(o).find(([, v]) => v === value)?.[0]`) → `get_key(lookup, value)`,
+  `get_key(lookup, value, fallback)`, `get_key(lookup, value, fallback, "number")`: the first key
+  whose value is `===` `value` (integer keys ascending, as JavaScript iterates an object), else
+  the fallback (`()` without one); `"number"` converts the key found, not the fallback. The
+  lookup is a map or `[[key, value], ..]`; the endpoint name of `msg.endpoint` is
+  `get_key(meta.endpoints, msg.endpoint)`.
 * In an exposes function `device.getEndpoint(1).getClusterAttributeValue(cluster, attribute)` →
   `cluster_attribute_value(device.get_endpoint(1), cluster, attribute)`, and `device.meta` is the
   device's meta. A responder that changes what they depend on returns `zcl::exposes_changed()`

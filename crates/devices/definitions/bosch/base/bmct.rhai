@@ -104,7 +104,7 @@ fn fz_switch_action(dual) {
                2 => "closed",
                3 => "opened",
            };
-           if dual { state = `${state ?? "undefined"}_${if command == 3 { "left" } else { "right" }}`; }
+           if dual { state = `${js_text(state)}_${if command == 3 { "left" } else { "right" }}`; }
            let result = #{ action_duration: duration };
            if state != () { result.action = state; }
            result

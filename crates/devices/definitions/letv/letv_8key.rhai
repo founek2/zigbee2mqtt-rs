@@ -17,7 +17,7 @@ device(#{
                let button = switch msg.endpoint { 4 => "up", 2 => "down", 5 => "left", 3 => "right", 8 => "center", 1 => "back", 7 => "play", 6 => "voice" };
                if button == () { return (); }
                let v = msg.data.presentValue;
-               let action = switch v { 0 => "hold", 1 => "single", 2 => "double", 3 => "tripple", _ => if v == () { "undefined" } else { v } };
+               let action = switch v { 0 => "hold", 1 => "single", 2 => "double", 3 => "tripple", _ => js_text(v) };
                #{ action: `${action}_${button}` }
            } }],
 });

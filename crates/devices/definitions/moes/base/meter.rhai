@@ -25,10 +25,6 @@ fn bytes_of(value) {
     }
 }
 
-fn uint24(bytes, offset) {
-    (bytes[offset] << 16) + (bytes[offset + 1] << 8) + bytes[offset + 2]
-}
-
 // moesThreePhaseData: DP 6 / 7 / 8 of a phase
 fn three_phase_data(value, index) {
     let bytes = bytes_of(value);
@@ -37,10 +33,10 @@ fn three_phase_data(value, index) {
     let sign = |bit| if (flags & bit) != 0 { -1 } else { 1 };
     let result = #{};
     result[`voltage_l${index}`] = bytes.read_uint16_be(2) / 10.0;
-    result[`current_l${index}`] = (sign.call(0x01) * uint24(bytes, 4)) / 1000.0;
-    result[`power_l${index}`] = sign.call(0x02) * uint24(bytes, 7);
-    result[`power_reactive_l${index}`] = sign.call(0x04) * uint24(bytes, 10);
-    result[`power_apparent_l${index}`] = uint24(bytes, 13);
+    result[`current_l${index}`] = (sign.call(0x01) * bytes.read_uint_be(4, 3)) / 1000.0;
+    result[`power_l${index}`] = sign.call(0x02) * bytes.read_uint_be(7, 3);
+    result[`power_reactive_l${index}`] = sign.call(0x04) * bytes.read_uint_be(10, 3);
+    result[`power_apparent_l${index}`] = bytes.read_uint_be(13, 3);
     result[`power_factor_l${index}`] = bytes[16] / 100.0;
     result
 }
@@ -93,9 +89,7 @@ fn encode_threshold(value, meta, name, min, max) {
         throw `${name} must be an integer between ${min} and ${max}`;
     }
     let raw = meta.state.alarm_settings_raw;
-    let valid = type_of(raw) == "string" && raw.len() > 0 && raw.len() % 8 == 0
-        && raw.to_chars().all(|c| (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'));
-    if !valid { throw "Wait for a valid DP17 report before changing alarm thresholds"; }
+    if type_of(raw) != "string" || !regex_test("^(?:[a-fA-F0-9]{8})+$", raw) { throw "Wait for a valid DP17 report before changing alarm thresholds"; }
     let bytes = buffer::from_hex(raw);
     let count = 0;
     let offset = 0;

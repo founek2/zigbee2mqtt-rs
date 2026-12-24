@@ -19,11 +19,11 @@ device(#{
         let payload = local::probe_name(payload, "XDB401");
         let tpl = local::template(payload);
         let property = payload.object_id ?? payload.obj_id ?? "";
-        let name = payload.name ?? "";
-        if local::has_word(tpl, "display_1") || local::ends_with_word(property, "display_1") || payload.name == "Display 1" {
+        if regex_test(`\bdisplay_1\b`, tpl) || regex_test("(?:^|_)display_1$", property) || payload.name == "Display 1" {
             payload.name = "Display";
         }
-        if local::has_word(tpl, "reset_pairing_2") || local::ends_with_word(property, "reset_pairing_2") || js_string(name).to_lower() == "reset pairing 2" {
+        if regex_test(`\breset_pairing_2\b`, tpl) || regex_test("(?:^|_)reset_pairing_2$", property)
+            || regex_test("^Reset pairing 2$", payload.name ?? "", "i") {
             payload.name = "Reset pairing";
         }
         local::probe_availability(payload, ["temperature", "pressure", "atmospheric_pressure"])

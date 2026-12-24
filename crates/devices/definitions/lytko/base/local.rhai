@@ -15,9 +15,7 @@ fn fz_thermostat() {
            if msg.data["30464"] != () {
                let i = to_number(msg.data["30464"], "30464");
                // getKey(model.endpoint(device), msg.endpoint.ID): the endpoint's name, "undefined" if none
-               let ep = ();
-               for name in meta.endpoints.keys() { if ep == () && meta.endpoints[name] == msg.endpoint { ep = name; } }
-               ep = js_string(ep);
+               let ep = js_text(get_key(meta.endpoints, msg.endpoint));
                if i >= 0 && i < global::SENSOR_TYPES.len() && i == math_round(i) { result[`sensor_type_${ep}`] = global::SENSOR_TYPES[i.to_int()]; }
            }
            if msg.data["30465"] != () {

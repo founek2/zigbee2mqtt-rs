@@ -99,7 +99,7 @@ fn tz_configure_j1() {
            let calibrate = value.calibrate != ();
            // cancel any running calibration
            [zcl::read_then(zcl::read("closuresWindowCovering", ["windowCoveringMode"]),
-               |values, meta| configure_j1(value, local::js_int(values.windowCoveringMode), steps_per_second, calibrate))]
+               |values, meta| configure_j1(value, js_int(values.windowCoveringMode), steps_per_second, calibrate))]
        },
        convert_get: |key, meta| read_back() }
 }

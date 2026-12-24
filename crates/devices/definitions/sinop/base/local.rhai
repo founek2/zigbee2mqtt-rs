@@ -194,21 +194,15 @@ fn number_setting(name, attribute, data_type, min, max) {
         |v| to_number(v))
 }
 
-// `utils.getKey(lookup, value, value, Number)`: the number of a name, else the value itself
-fn key_of(lookup, value) {
-    for pair in lookup { if pair[1] == value { return parse_int(pair[0]); } }
-    value
-}
-
 fn tz_thermostat_occupancy() {
     setting("thermostat_occupancy", "hvacThermostat", "sinopeOccupancy", "enum8",
-        |v| key_of([["0", "unoccupied"], ["1", "occupied"]], v), |v| v)
+        |v| get_key([["0", "unoccupied"], ["1", "occupied"]], v, v, "number"), |v| v)
 }
 
 fn tz_backlight_autodim() {
     #{ key: ["backlight_auto_dim"],
        convert_set: |key, value, meta| #{
-           actions: [zcl::write("hvacThermostat", "sinopeBacklight", "enum8", key_of(backlight_lookup(meta.model), value))],
+           actions: [zcl::write("hvacThermostat", "sinopeBacklight", "enum8", get_key(backlight_lookup(meta.model), value, value, "number"))],
            state: #{ backlight_auto_dim: value } },
        convert_get: |key, meta| [zcl::read("hvacThermostat", ["sinopeBacklight"])] }
 }
@@ -268,7 +262,7 @@ fn name_setting(name, attribute, lookup) {
        convert_set: |key, value, meta| {
            if type_of(value) != "string" { return (); }
            let lower = value.to_lower();
-           let n = key_of(lookup, lower);
+           let n = get_key(lookup, lower, lower, "number");
            let r = #{ actions: if type_of(n) == "i64" { [zcl::write("manuSpecificSinope", attribute, "enum8", n)] } else { [] } };
            r.state = #{};
            r.state[name] = lower;

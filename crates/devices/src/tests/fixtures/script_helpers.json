@@ -1,0 +1,893 @@
+[
+ {
+  "model": "TH1300ZB",
+  "sets": [
+   {
+    "key": "floor_control_mode",
+    "value": "Floor",
+    "expected": {
+     "state": {
+      "floor_control_mode": "floor"
+     },
+     "actions": [
+      {
+       "write": "manuSpecificSinope",
+       "attributes": {
+        "floorControlMode": 2
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "floor_control_mode",
+    "value": "bogus",
+    "expected": {
+     "state": {
+      "floor_control_mode": "bogus"
+     },
+     "actions": []
+    }
+   },
+   {
+    "key": "floor_control_mode",
+    "value": 5,
+    "expected": {
+     "state": {},
+     "actions": []
+    }
+   },
+   {
+    "key": "floor_temperature_sensor",
+    "value": "12k",
+    "expected": {
+     "state": {
+      "floor_temperature_sensor": "12k"
+     },
+     "actions": [
+      {
+       "write": "manuSpecificSinope",
+       "attributes": {
+        "temperatureSensor": 1
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "model_id": "TH1300ZB",
+  "messages": []
+ },
+ {
+  "model": "TERNCY-WS01-D2",
+  "messages": [
+   {
+    "cluster": "manuSpecificClusterAduroSmart",
+    "type": "attributeReport",
+    "data": {
+     "cfgSwPureInput": true,
+     "cfgButtonLedStatus": 1,
+     "cfgButtonLedPolarity": 0
+    },
+    "endpoint": 2,
+    "expected": {
+     "operation_mode_l2": "wireless",
+     "wireless_led_status_l2": "on",
+     "led_feedback_mode_l2": "positive"
+    }
+   },
+   {
+    "cluster": "manuSpecificClusterAduroSmart",
+    "type": "attributeReport",
+    "data": {
+     "cfgButtonLedStatus": 7,
+     "cfgButtonLedPolarity": 1
+    },
+    "endpoint": 1,
+    "expected": {
+     "led_feedback_mode_l1": "negative"
+    }
+   },
+   {
+    "cluster": "manuSpecificClusterAduroSmart",
+    "type": "attributeReport",
+    "data": {
+     "cfgButtonLedStatus": 1
+    },
+    "endpoint": 9,
+    "expected": {}
+   },
+   {
+    "cluster": "manuSpecificClusterAduroSmart",
+    "type": "raw",
+    "frame": [
+     13,
+     40,
+     18,
+     1,
+     0,
+     33,
+     2
+    ],
+    "endpoint": 2,
+    "expected": {
+     "action": "double_l2"
+    }
+   },
+   {
+    "cluster": "manuSpecificClusterAduroSmart",
+    "type": "raw",
+    "frame": [
+     13,
+     40,
+     18,
+     1,
+     41,
+     2,
+     0,
+     16,
+     1
+    ],
+    "endpoint": 1,
+    "expected": {
+     "action": "hold_l1",
+     "action_duration": 272
+    }
+   }
+  ],
+  "model_id": "TERNCY-WS01-D2",
+  "sets": []
+ },
+ {
+  "model": "DIM003",
+  "messages": [
+   {
+    "cluster": "terncyDimmerLightEffect",
+    "type": "attributeReport",
+    "data": {
+     "xyLightUpCurve": 2
+    },
+    "endpoint": 1,
+    "expected": {
+     "light_up_curve": "slow_start"
+    }
+   },
+   {
+    "cluster": "terncyDimmerLightEffect",
+    "type": "attributeReport",
+    "data": {
+     "xyLightUpCurve": 9
+    },
+    "endpoint": 1,
+    "expected": {}
+   }
+  ],
+  "model_id": "DIM003",
+  "manufacturer": "Xiaoyan",
+  "sets": []
+ },
+ {
+  "model": "ZigUSB",
+  "messages": [
+   {
+    "cluster": "genOnOffSwitchCfg",
+    "type": "readResponse",
+    "data": {
+     "16385": 1,
+     "16386": 2,
+     "switchType": 1
+    },
+    "endpoint": 4,
+    "expected": {
+     "button_mode_l4": "single_click",
+     "link_to_output_l4": "yes",
+     "bind_command_l4": "change_level_up"
+    }
+   },
+   {
+    "cluster": "genOnOffSwitchCfg",
+    "type": "readResponse",
+    "data": {
+     "switchType": 77
+    },
+    "endpoint": 9,
+    "expected": {}
+   }
+  ],
+  "model_id": "ZigUSB",
+  "sets": []
+ },
+ {
+  "model": "MULTI-ZIG-SW",
+  "messages": [
+   {
+    "cluster": "genMultistateInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 2
+    },
+    "endpoint": 2,
+    "expected": {
+     "action": "button_1_double"
+    }
+   },
+   {
+    "cluster": "genMultistateInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 9
+    },
+    "endpoint": 12,
+    "expected": {
+     "action": "undefined_undefined"
+    }
+   },
+   {
+    "cluster": "genOnOffSwitchCfg",
+    "type": "readResponse",
+    "data": {
+     "switchType": 2
+    },
+    "endpoint": 3,
+    "expected": {
+     "switch_type_button_2": "multi-click"
+    }
+   }
+  ],
+  "model_id": "MULTI-ZIG-SW",
+  "sets": []
+ },
+ {
+  "model": "LeTV.8KEY",
+  "messages": [
+   {
+    "cluster": "genMultistateInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 7
+    },
+    "endpoint": 4,
+    "expected": {
+     "action": "7_up"
+    }
+   },
+   {
+    "cluster": "genMultistateInput",
+    "type": "attributeReport",
+    "data": {},
+    "endpoint": 2,
+    "expected": {
+     "action": "undefined_down"
+    }
+   }
+  ],
+  "model_id": "qlwz.letv8key.10",
+  "sets": []
+ },
+ {
+  "model": "YMC420-W",
+  "messages": [
+   {
+    "cluster": "closuresDoorLock",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     32,
+     2,
+     0,
+     5
+    ],
+    "endpoint": 1,
+    "expected": {
+     "action": "auto_lock",
+     "action_source_user": 5
+    }
+   },
+   {
+    "cluster": "closuresDoorLock",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     32,
+     40
+    ],
+    "endpoint": 1,
+    "expected": {
+     "action": "unknown"
+    }
+   }
+  ],
+  "model_id": "YMC420",
+  "sets": []
+ },
+ {
+  "model": "SOLIS01",
+  "messages": [
+   {
+    "cluster": "closuresDoorLock",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     32,
+     0,
+     2,
+     52,
+     18
+    ],
+    "endpoint": 1,
+    "expected": {
+     "action": "unlock",
+     "action_source_name": "keypad",
+     "action_user": 4660
+    }
+   },
+   {
+    "cluster": "closuresDoorLock",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     32,
+     9,
+     77,
+     5
+    ],
+    "endpoint": 1,
+    "expected": {
+     "action": "unknown_77",
+     "action_source_name": "unknown_9",
+     "action_user": 5
+    }
+   },
+   {
+    "cluster": "closuresDoorLock",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     32
+    ],
+    "endpoint": 1,
+    "expected": {
+     "action": "unknown_undefined",
+     "action_source_name": "unknown_undefined",
+     "action_user": 0
+    }
+   }
+  ],
+  "model_id": "SOLIS01",
+  "sets": []
+ },
+ {
+  "model": "LIA",
+  "messages": [
+   {
+    "cluster": "closuresDoorLock",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     32,
+     4,
+     1,
+     3,
+     0
+    ],
+    "endpoint": 1,
+    "expected": {
+     "action": "lock",
+     "action_source": 4,
+     "action_source_name": "fingerprint",
+     "action_user": 3
+    }
+   }
+  ],
+  "model_id": "LIA",
+  "sets": []
+ },
+ {
+  "model": "ZM7LT3",
+  "messages": [
+   {
+    "dps": [
+     [
+      6,
+      0,
+      [
+       2,
+       15,
+       9,
+       16,
+       0,
+       19,
+       136,
+       0,
+       4,
+       176,
+       0,
+       0,
+       100,
+       0,
+       5,
+       0,
+       95,
+       3
+      ]
+     ]
+    ],
+    "expected": {
+     "voltage_l1": 232,
+     "current_l1": -5,
+     "power_l1": -1200,
+     "power_reactive_l1": 100,
+     "power_apparent_l1": 1280,
+     "power_factor_l1": 0.95
+    }
+   },
+   {
+    "dps": [
+     [
+      7,
+      0,
+      [
+       2,
+       15,
+       9,
+       16,
+       0,
+       19,
+       136,
+       0,
+       4,
+       176,
+       0,
+       0,
+       100,
+       0,
+       5,
+       0,
+       95
+      ]
+     ]
+    ],
+    "expected": {}
+   }
+  ],
+  "model_id": "TS0601",
+  "manufacturer": "_TZE284_cf4b5ktf",
+  "sets": []
+ },
+ {
+  "model": "ZM6LT1",
+  "sets": [
+   {
+    "key": "over_current_threshold",
+    "value": 20,
+    "state": {
+     "alarm_settings_raw": "0101001e0300010e"
+    },
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         17,
+         0,
+         [
+          1,
+          1,
+          0,
+          20,
+          3,
+          0,
+          1,
+          14
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "over_current_threshold",
+    "value": 20,
+    "state": {
+     "alarm_settings_raw": "0101001e03"
+    },
+    "expected": {
+     "error": "Wait for a valid DP17 report before changing alarm thresholds"
+    }
+   },
+   {
+    "key": "over_current_threshold",
+    "value": 20,
+    "state": {
+     "alarm_settings_raw": "0101001e0300010g"
+    },
+    "expected": {
+     "error": "Wait for a valid DP17 report before changing alarm thresholds"
+    }
+   }
+  ],
+  "model_id": "TS0601",
+  "manufacturer": "_TZE28C1000000_2fnssffc",
+  "messages": []
+ },
+ {
+  "model": "HS9MS-E",
+  "sets": [
+   {
+    "key": "camera_osd_text",
+    "value": "Front door\nCam 1",
+    "expected": {
+     "state": {
+      "camera_osd_text": "Front door\nCam 1"
+     },
+     "actions": [
+      {
+       "write": "heimanClusterSpecial",
+       "attributes": {
+        "cameraOsdText": "Front door\nCam 1"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "camera_osd_text",
+    "value": "Tür",
+    "expected": {
+     "error": "OSD text must contain only printable ASCII and newlines"
+    }
+   }
+  ],
+  "model_id": "HS9MS-E",
+  "messages": []
+ },
+ {
+  "model": "L101Z-SLN",
+  "messages": [
+   {
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "30464": 1
+    },
+    "endpoint": 3,
+    "expected": {
+     "sensor_type_l3": "5"
+    }
+   },
+   {
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "30464": 2
+    },
+    "endpoint": 5,
+    "expected": {
+     "sensor_type_undefined": "6.8"
+    }
+   }
+  ],
+  "model_id": "L101Z-SLN",
+  "sets": []
+ },
+ {
+  "model": "FP310",
+  "sets": [
+   {
+    "key": "schedule_start_time",
+    "value": " 7:5 ",
+    "state": {
+     "schedule_end_time": "21:30"
+    },
+    "expected": {
+     "state": {
+      "schedule_start_time": " 7:5 ",
+      "schedule_end_time": "21:30",
+      "schedule_time_raw": 504694023
+     },
+     "actions": [
+      {
+       "write": "manuSpecificLumi",
+       "attributes": {
+        "574": {
+         "value": 504694023,
+         "type": 35
+        }
+       },
+       "options": {
+        "manufacturerCode": 4447
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "schedule_end_time",
+    "value": "24:00",
+    "state": {},
+    "expected": {
+     "error": "Invalid time format: 24:00. Hours out of bounds - should be between 0 and 23."
+    }
+   },
+   {
+    "key": "schedule_end_time",
+    "value": "123:00",
+    "state": {},
+    "expected": {
+     "error": "Invalid time format: 123:00. Expected HH:MM format (eg. \"21:30\")"
+    }
+   }
+  ],
+  "model_id": "lumi.sensor_occupy.acn1",
+  "messages": []
+ },
+ {
+  "model": "RTCZCGQ11LM",
+  "sets": [
+   {
+    "key": "region_delete",
+    "value": {
+     "region_id": 2
+    },
+    "state": {
+     "configured_regions": "1: y1=x1-3,x5; y2=x2 (5 zones) | 2: y3=x4 (1 zones) | 3: y4=x1-2,bad; zz | x: y1=x1"
+    },
+    "expected": {
+     "state": {
+      "configured_regions": "1: y1=x1-3,x5; y2=x2 (5 zones) | 3: y4=x1-2 (2 zones)"
+     },
+     "actions": [
+      {
+       "write": "manuSpecificLumi",
+       "attributes": {
+        "336": {
+         "value": [
+          3,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0
+         ],
+         "type": 65
+        }
+       },
+       "options": {
+        "manufacturerCode": 4447
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "model_id": "lumi.motion.ac01",
+  "messages": []
+ },
+ {
+  "model": "HS-SW300ZB-VNM",
+  "sets": [
+   {
+    "key": "led_indicator_color_on",
+    "value": " #FF8000 ",
+    "expected": {
+     "state": {
+      "led_indicator_color_on": "#ff8000"
+     },
+     "actions": [
+      {
+       "command": "vsmartSwitchControl",
+       "name": "setLedColor",
+       "payload": {
+        "data": [
+         255,
+         128,
+         0,
+         1
+        ]
+       },
+       "options": {
+        "manufacturerCode": 4985,
+        "disableDefaultResponse": true
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "led_indicator_color_off",
+    "value": "00ff00",
+    "expected": {
+     "state": {
+      "led_indicator_color_off": "#00ff00"
+     },
+     "actions": [
+      {
+       "command": "vsmartSwitchControl",
+       "name": "setLedColor",
+       "payload": {
+        "data": [
+         0,
+         255,
+         0,
+         0
+        ]
+       },
+       "options": {
+        "manufacturerCode": 4985,
+        "disableDefaultResponse": true
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "led_indicator_color_on",
+    "value": "#ff80",
+    "expected": {
+     "error": "Invalid color format. Expected hex format: #RRGGBB (e.g., #ff0000)"
+    }
+   },
+   {
+    "key": "vibration_intensity",
+    "value": 50,
+    "expected": {
+     "state": {
+      "vibration_intensity": 50
+     },
+     "actions": [
+      {
+       "command": "vsmartSwitchControl",
+       "name": "setVibrationIntensity",
+       "payload": {
+        "data": [
+         128
+        ]
+       },
+       "options": {
+        "manufacturerCode": 4985,
+        "disableDefaultResponse": true
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "time_periods",
+    "value": {
+     "morning_start_hour": 6,
+     "evening_start_hour": 18,
+     "night_start_hour": 22
+    },
+    "expected": {
+     "state": {
+      "time_periods": {
+       "morning_start_hour": 6,
+       "evening_start_hour": 18,
+       "night_start_hour": 22
+      }
+     },
+     "actions": [
+      {
+       "command": "vsmartSwitchControl",
+       "name": "setTimePeriod",
+       "payload": {
+        "data": [
+         24,
+         72,
+         88
+        ]
+       },
+       "options": {
+        "manufacturerCode": 4985,
+        "disableDefaultResponse": true
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "morning_led_intensity",
+    "value": 40,
+    "expected": {
+     "state": {
+      "morning_led_intensity": 40
+     },
+     "actions": [
+      {
+       "command": "vsmartSwitchControl",
+       "name": "setLedIntensity",
+       "payload": {
+        "data": [
+         102,
+         0,
+         0
+        ]
+       },
+       "options": {
+        "manufacturerCode": 4985,
+        "disableDefaultResponse": true
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "led_brightness_levels",
+    "value": {
+     "low_brightness_percent": 10,
+     "medium_brightness_percent": 50,
+     "high_brightness_percent": 90
+    },
+    "expected": {
+     "state": {
+      "led_brightness_levels": {
+       "low_brightness_percent": 10,
+       "medium_brightness_percent": 50,
+       "high_brightness_percent": 90
+      }
+     },
+     "actions": [
+      {
+       "command": "vsmartSwitchControl",
+       "name": "setLedBrightnessLevel",
+       "payload": {
+        "data": [
+         0,
+         230
+        ]
+       },
+       "options": {
+        "manufacturerCode": 4985,
+        "disableDefaultResponse": true
+       }
+      },
+      {
+       "command": "vsmartSwitchControl",
+       "name": "setLedBrightnessLevel",
+       "payload": {
+        "data": [
+         1,
+         128
+        ]
+       },
+       "options": {
+        "manufacturerCode": 4985,
+        "disableDefaultResponse": true
+       }
+      },
+      {
+       "command": "vsmartSwitchControl",
+       "name": "setLedBrightnessLevel",
+       "payload": {
+        "data": [
+         2,
+         26
+        ]
+       },
+       "options": {
+        "manufacturerCode": 4985,
+        "disableDefaultResponse": true
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "model_id": "HS-SWL300ZB-VNM",
+  "messages": []
+ }
+]

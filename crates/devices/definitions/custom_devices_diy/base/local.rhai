@@ -7,11 +7,8 @@ fn fz_dnckat_s00x_buttons() {
        convert: |msg, meta| #{ action: postfix_with_endpoint_name(if msg.data.onOff == 1 { "release" } else { "hold" }, msg, meta) } }
 }
 
-// the name of endpoint `id` (`utils.getKey(model.endpoint(device), id)`), "undefined" without one
-fn endpoint_name_of(meta, id) {
-    for name in meta.endpoints.keys() { if meta.endpoints[name] == id { return name; } }
-    "undefined"
-}
+// the name of endpoint `id` (`${utils.getKey(model.endpoint(device), id)}`), "undefined" without one
+fn endpoint_name_of(meta, id) { js_text(get_key(meta.endpoints, id)) }
 
 // whether endpoint `id` of the device has `cluster` as an input or output cluster
 fn supports_cluster(meta, id, cluster) {
@@ -258,18 +255,12 @@ const XYZROE_BIND_COMMANDS = [["on/off", 0], ["toggle", 1], ["change_level_up", 
 const XYZROE_SWITCH_TYPES = [["switch", 0], ["single_click", 1], ["multi_click", 2], ["reset_to_defaults", 255]];
 const XYZROE_SWITCH_ACTIONS = [["on", 0], ["off", 1], ["toggle", 2]];
 
-// `utils.getKey(list, value)`: the name of a value, () without one
-fn name_of_value(list, value) {
-    for pair in list { if pair[1] == value { return pair[0]; } }
-    ()
-}
-
 // `{name_<endpoint>: getKey(list, value)}` entries of a switch configuration report
 fn switch_config(msg, meta, entries) {
     let channel = endpoint_name_of(meta, msg.endpoint);
     let r = #{};
     for e in entries {
-        let name = name_of_value(e[1], msg.data[e[2]]);
+        let name = get_key(e[1], msg.data[e[2]]);
         if name != () { r[`${e[0]}_${channel}`] = name; }
     }
     r

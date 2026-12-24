@@ -143,23 +143,11 @@ fn fz_configure_device_setup() {
                result.input_configurations = msg.data.inputConfigurations;
            }
            if msg.data.inputActions != () {
-               let actions = [];
-               for a in msg.data.inputActions { actions.push(bytes_of(a)); }
-               result.input_actions = actions;
+               // herdsman's `Object.values(buffer)` of each octet string: here they are arrays
+               result.input_actions = msg.data.inputActions;
            }
            #{ configure_device_setup: result }
        } }
-}
-
-// `Object.values(buffer)`
-fn bytes_of(v) {
-    if type_of(v) == "blob" {
-        let out = [];
-        for b in v { out.push(b); }
-        out
-    } else {
-        v
-    }
 }
 
 // ubisys.tz.configure_device_setup
@@ -241,7 +229,7 @@ fn write_templates(value, meta) {
             // double inputs
             let inputs = if template.inputs != () { template.inputs } else { [input, input + 1] };
             input_actions += double_input_actions(kind, inputs, endpoint, template);
-            if type_of(inputs) == "array" { input = max_of(inputs); }
+            if type_of(inputs) == "array" { input = math_max(inputs); }
         } else if kind in ["scene", "scene_switch"] {
             // scene(s) (always single input)
             if template.scene_id == () {
@@ -370,29 +358,9 @@ fn scene_actions(kind, second, input, endpoint, group_id, scene_id) {
     [[input, command, endpoint, 0x05, 0x00, 0x05, group & 0xff, group >> 8, scene_id]]
 }
 
-// Math.max(...values)
-fn max_of(values) {
-    let max = ();
-    for v in values {
-        if max == () || js_number(v) > js_number(max) { max = v; }
-    }
-    if max == () { js_number("-Infinity") } else { max }
-}
-
 // `v + 1` of an input or endpoint, which may be undefined (no endpoint for the model): NaN
 fn js_inc(v) {
     if is_number(v) && !(type_of(v) == "f64" && v.is_nan()) { v + 1 } else { js_number("NaN") }
-}
-
-// `${v}` of an input or endpoint
-fn js_text(v) {
-    if v == () { "undefined" } else { js_string(v) }
-}
-
-// A JavaScript bit operand (ToInt32 within the values used here): NaN and undefined are 0
-fn js_int(v) {
-    let n = js_number(v);
-    if n.is_nan() || n.is_infinite() { 0 } else { n.to_int() }
 }
 
 // Buffer.from([..]) of one value: modulo 256, NaN and undefined 0

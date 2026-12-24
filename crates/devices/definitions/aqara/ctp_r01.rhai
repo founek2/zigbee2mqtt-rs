@@ -43,7 +43,7 @@ device(#{
     configure: [
         zcl::computed(|meta| {
             let app = meta.device.app_version;
-            [zcl::set_sw_build_id(`0.0.0_00${if app == () { "undefined" } else { app }}`)]
+            [zcl::set_sw_build_id(`0.0.0_00${js_text(app)}`)]
         }),
         zcl::write("manuSpecificLumi", [["mode", 1]], OPTIONS + #{ endpoint: 1 }),
         zcl::read("manuSpecificLumi", [0x148], OPTIONS + #{ endpoint: 1 }),

@@ -1,21 +1,26 @@
 //! herdsman's `utils.*` helpers as global functions: `to_number`, `assert_string`,
-//! `assert_number`, `assert_array`, `get_from_lookup`, `on_off`, `precision_round`, `add_action_group`,
-//! `postfix_with_endpoint_name`; JavaScript's `Number(v)` / `String(v)` / `!!v` / `Math.round(v)`
-//! / `JSON.parse(s)` / `JSON.stringify(v)` / `v.toFixed(n)` / `parseInt(v, radix)` / `v.toString(radix)` as `js_number`, `js_string`,
-//! `js_truthy`, `math_round`, `parse_json`, `json_stringify`, `to_fixed`; `logger.warning(text)` as
-//! `log_warning(text)`; `semver.valid` / `semver.compare` as `semver_valid`, `semver_compare`;
-//! `Date.now()` / `new Date().getTimezoneOffset()` as `date_now`,
-//! `timezone_offset`; `new Date(ms).toISOString()` as `date_iso(ms)` (`date_iso()` for now), `utils.toLocalISOString` as `date_local_iso`;
-//! a color as HSV as `color_to_hsv`.
+//! `assert_number`, `assert_array`, `on_off`, `precision_round`, `add_action_group`,
+//! `postfix_with_endpoint_name`; `logger.warning(text)` as `log_warning(text)`; `semver.valid` /
+//! `semver.compare` as `semver_valid`, `semver_compare`; `Date.now()` /
+//! `new Date().getTimezoneOffset()` as `date_now`, `timezone_offset`; `new Date(ms).toISOString()`
+//! as `date_iso(ms)` (`date_iso()` for now), `utils.toLocalISOString` as `date_local_iso`; a color
+//! as HSV as `color_to_hsv`. The lookups (`get_from_lookup`, `get_key`, ..) are in [`lookup`],
+//! JavaScript's semantics (`js_number`, `js_text`, `js_int`, `math_max`, ..) in [`js_values`],
+//! regular expressions in [`regex`].
 
 use rhai::{Array, Dynamic, Engine, FuncRegistration, Map};
+
+mod js_values;
+mod lookup;
+mod regex;
+
+use js_values::js_number;
 
 use super::super::RhaiResult;
 use super::super::convert::{strings, to_dyn, to_json};
 use crate::utils;
 use protocol::js;
 use protocol::types::OnOff;
-use serde_json::Value as Json;
 
 /// `utils.toNumber` / `utils.assertNumber` on a script value: `()` is a missing value, which
 /// herdsman reports as `got undefined (undefined)` (JSON null would be `object`).
@@ -32,111 +37,13 @@ fn number(
     result.map_err(|e| e.to_string().into())
 }
 
-/// `Number(value)` of a script value; a float is read as it is (JSON has no NaN)
-fn js_number(value: &Dynamic) -> f64 {
-    value
-        .as_float()
-        .unwrap_or_else(|_| js::number(&to_json(value)))
-}
-
-/// `String(value)` of a script value; a float is formatted as it is (`NaN`, `Infinity`)
-fn js_string(value: &Dynamic) -> String {
-    value
-        .as_float()
-        .map_or_else(|_| js::string(&to_json(value)), js::number_to_string)
-}
-
-/// A radix of `toString(radix)` / `parseInt(v, radix)`: JavaScript's `RangeError` outside 2..=36
-/// (`parseInt` would give NaN, which no port relies on).
-fn radix_of(radix: i64) -> RhaiResult<u32> {
-    u32::try_from(radix)
-        .ok()
-        .filter(|r| (2..=36).contains(r))
-        .ok_or_else(|| "RangeError: toString() radix must be between 2 and 36".into())
-}
-
-/// A lookup of a script: `#{ off: 0, on: 1 }` (keys sorted) or `[["on", 1], ["off", 0]]`
-/// (herdsman's order, for the keys listed in the error).
-fn lookup_pairs(lookup: &Dynamic) -> RhaiResult<Vec<(String, Dynamic)>> {
-    if let Some(map) = lookup.clone().try_cast::<Map>() {
-        return Ok(map.into_iter().map(|(k, v)| (k.to_string(), v)).collect());
-    }
-    lookup
-        .clone()
-        .into_array()
-        .map_err(|_| "get_from_lookup: the lookup must be a map or an array of [key, value]")?
-        .into_iter()
-        .map(|pair| match pair.into_array() {
-            Ok(mut a) if a.len() == 2 => {
-                let value = a.pop().unwrap_or_default();
-                Ok((a[0].to_string(), value))
-            }
-            _ => Err("get_from_lookup: lookup entries must be [key, value]".into()),
-        })
-        .collect()
-}
-
-fn lookup_json_pairs(lookup: &Dynamic) -> RhaiResult<Vec<(String, Json)>> {
-    let pairs = lookup_pairs(lookup)?.into_iter();
-    Ok(pairs.map(|(k, v)| (k, to_json(&v))).collect())
-}
-
 /// These are deterministic, so the optimizer may evaluate calls with constant arguments at compile
 /// time; a function reading state, time or a counter needs `.with_volatility(true)` (see `device`
 /// in `script/mod.rs`).
 pub(in crate::script) fn register_utils(engine: &mut Engine) {
-    // utils.getFromLookup(value, lookup): the value of the key (as given, lower or upper case)
-    engine.register_fn(
-        "get_from_lookup",
-        |value: Dynamic, lookup: Dynamic| -> RhaiResult<Dynamic> {
-            let pairs = lookup_pairs(&lookup)?;
-            utils::get_from_lookup(&to_json(&value), &pairs)
-                .cloned()
-                .map_err(|e| e.to_string().into())
-        },
-    );
-    // .. with a default for a string or number that isn't in the lookup
-    engine.register_fn(
-        "get_from_lookup",
-        |value: Dynamic, lookup: Dynamic, default: Dynamic| -> RhaiResult<Dynamic> {
-            let pairs = lookup_pairs(&lookup)?;
-            let value = to_json(&value);
-            match utils::get_from_lookup(&value, &pairs) {
-                Ok(found) => Ok(found.clone()),
-                Err(_) if value.is_string() || value.is_number() => Ok(default),
-                Err(e) => Err(e.to_string().into()),
-            }
-        },
-    );
-    // utils.getFromLookupByValue(value, lookup, defaultValue): the key of the value
-    engine.register_fn(
-        "get_from_lookup_by_value",
-        |value: Dynamic, lookup: Dynamic| -> RhaiResult<Dynamic> {
-            let pairs = lookup_json_pairs(&lookup)?;
-            let value = to_json(&value);
-            match utils::get_from_lookup_by_value(&value, &pairs) {
-                Some(key) => Ok(key.into()),
-                None => Err(utils::value_lookup_error(&value, &pairs).to_string().into()),
-            }
-        },
-    );
-    engine.register_fn(
-        "get_from_lookup_by_value",
-        |value: Dynamic, lookup: Dynamic, default: Dynamic| -> RhaiResult<Dynamic> {
-            let pairs = lookup_json_pairs(&lookup)?;
-            let key = utils::get_from_lookup_by_value(&to_json(&value), &pairs);
-            Ok(key.map_or(default, Into::into))
-        },
-    );
-    // utils.validateValue(value, allowed)
-    engine.register_fn(
-        "validate_value",
-        |value: Dynamic, allowed: Array| -> RhaiResult<()> {
-            let allowed: Vec<String> = allowed.iter().map(ToString::to_string).collect();
-            let allowed: Vec<&str> = allowed.iter().map(String::as_str).collect();
-            utils::validate_value(&to_json(&value), &allowed).map_err(|e| e.to_string().into())
-        },
-    );
+    lookup::register(engine);
+    js_values::register(engine);
+    regex::register(engine);
     // `Date.now()` (milliseconds since 1970) and `new Date().getTimezoneOffset()` (minutes,
     // UTC minus local time): volatile, the optimizer would evaluate them once
     FuncRegistration::new("date_now")
@@ -173,59 +80,8 @@ pub(in crate::script) fn register_utils(engine: &mut Engine) {
             .as_str()
             .to_string()
     });
-    // JavaScript's `Number(value)` (NaN when it isn't a number) and `Math.round(value)`
-    engine.register_fn("js_number", |value: Dynamic| -> f64 { js_number(&value) });
-    // `Number.parseFloat(value)` (NaN when it doesn't start with a number)
-    engine.register_fn("js_parse_float", |value: Dynamic| -> f64 {
-        js::parse_float(&to_json(&value))
-    });
-    // `Number.parseInt(value, 10)` (NaN when it doesn't start with an integer)
-    engine.register_fn("js_parse_int", |value: Dynamic| -> f64 {
-        js::parse_int(&to_json(&value))
-    });
-    // `Number.parseInt(value, radix)`
-    engine.register_fn(
-        "js_parse_int",
-        |value: Dynamic, radix: i64| -> RhaiResult<f64> {
-            Ok(js::parse_int_radix(&js_string(&value), radix_of(radix)?))
-        },
-    );
-    // `String(value)` (`${value}` in a template literal): `50` for 50.0, "NaN", ...
-    engine.register_fn("js_string", |value: Dynamic| -> String {
-        js_string(&value)
-    });
     // utils.toSnakeCase(text)
     engine.register_fn("to_snake_case", utils::to_snake_case);
-    // `list.join(separator)`
-    engine.register_fn("join", |list: Array, separator: &str| -> String {
-        let text = |v: &Dynamic| {
-            if v.is_unit() {
-                String::new()
-            } else {
-                js_string(v)
-            }
-        };
-        (list.iter().map(text).collect::<Vec<_>>()).join(separator)
-    });
-    // `Number(value).toString(radix)`
-    engine.register_fn(
-        "js_string",
-        |value: Dynamic, radix: i64| -> RhaiResult<String> {
-            Ok(js::to_string_radix(js_number(&value), radix_of(radix)?))
-        },
-    );
-    engine.register_fn("math_round", |value: Dynamic| -> f64 {
-        js::math_round(js_number(&value))
-    });
-    // `Math.fround(value)`: 0.7 is 0.699999988079071
-    engine.register_fn("math_fround", |value: Dynamic| -> f64 {
-        #[expect(
-            clippy::cast_possible_truncation,
-            reason = "rounding to single precision is what Math.fround does"
-        )]
-        let single = js_number(&value) as f32;
-        f64::from(single)
-    });
     // herdsman's `getTimeClusterAttributes()`: the genTime attributes of the local time now
     FuncRegistration::new("time_cluster_attributes")
         .with_volatility(true)
@@ -244,12 +100,6 @@ pub(in crate::script) fn register_utils(engine: &mut Engine) {
                 "validUntilTime": t.valid_until_time,
             }))
         });
-    // `!!v`
-    engine.register_fn("js_truthy", |value: Dynamic| js::truthy(&to_json(&value)));
-    // `JSON.stringify(v)`
-    engine.register_fn("json_stringify", |value: Dynamic| {
-        to_json(&value).to_string()
-    });
     // herdsman's `logger.debug(text, NS)` (shown with `advanced.log_level: debug`), `info`,
     // `warning` and `error`: volatile, the optimizer would log a constant text once, at compile
     // time, and drop the call
@@ -280,12 +130,6 @@ pub(in crate::script) fn register_utils(engine: &mut Engine) {
             Ok(crate::semver::compare_versions(a, b, loose).map_or(0, |o| o as i64))
         },
     );
-    // `JSON.parse(text)`, throwing on invalid JSON
-    engine.register_fn("parse_json", |text: &str| -> RhaiResult<Dynamic> {
-        serde_json::from_str::<serde_json::Value>(text)
-            .map(|v| to_dyn(&v))
-            .map_err(|e| e.to_string().into())
-    });
     // utils.toNumber(value, property): parseFloat, herdsman's error when it isn't a number
     engine.register_fn(
         "to_number",
@@ -296,14 +140,6 @@ pub(in crate::script) fn register_utils(engine: &mut Engine) {
     // utils.toNumber(value): the error says "Value is not a number"
     engine.register_fn("to_number", |value: Dynamic| -> RhaiResult<f64> {
         number(&value, None, utils::to_number)
-    });
-    // JavaScript's `typeof v === "number"`: an integer or a float (NaN included)
-    engine.register_fn("is_number", |v: Dynamic| v.is_int() || v.is_float());
-    // JavaScript's `Number.isInteger(v)`: an integer, or a finite float without a fraction
-    engine.register_fn("is_integer", |v: Dynamic| {
-        v.is_int()
-            || v.as_float()
-                .is_ok_and(|f| f.is_finite() && f.fract() == 0.0)
     });
     // utils.isDummyDevice(device): the device of an exposes function is herdsman's dummy device
     engine.register_fn("is_dummy_device", |device: Map| {
@@ -435,13 +271,6 @@ pub(in crate::script) fn register_utils(engine: &mut Engine) {
             crate::light::map_number_range(js_number(&v), a, b, c, d, 0)
         },
     );
-    // `v.toFixed(n)`, a string
-    engine.register_fn("to_fixed", |v: f64, n: i64| {
-        js::to_fixed(v, usize::try_from(n).unwrap_or(0))
-    });
-    engine.register_fn("to_fixed", |v: i64, n: i64| {
-        js::to_fixed(v as f64, usize::try_from(n).unwrap_or(0))
-    });
 }
 
 #[cfg(test)]

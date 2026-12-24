@@ -19,11 +19,6 @@ fn value_of(pairs, key) {
     ()
 }
 
-// utils.getKey(lookup, value, undefined, Number)
-fn key_of(pairs, value) {
-    for pair in pairs { if pair[1] == value { return parse_int(pair[0]); } }
-    ()
-}
 
 fn system_mode_state(system_mode) {
     #{ preset: value_of(global::PRESETS, system_mode), system_mode: get_from_lookup(system_mode, global::SYSTEM_MODES) }
@@ -61,7 +56,7 @@ fn preset() {
                     return #{ actions: actions, state: #{ preset: value, away_or_boost_mode: value } };
                 }
                 store_put(meta, global::AWAY_OF_ENDPOINT, 0);
-                let system_mode = key_of(global::PRESETS, value);
+                let system_mode = get_key(global::PRESETS, value, (), "number");
                 if system_mode == () {
                     // herdsman writes `undefined`, which Node's Buffer writes as 0
                     return #{ actions: [zcl::write("hvacThermostat", [["systemMode", 0]])] };
@@ -70,7 +65,7 @@ fn preset() {
             } },
             #{ key: ["system_mode"],
                convert_set: |key, value, meta| {
-                   let system_mode = key_of(global::SYSTEM_MODES, value);
+                   let system_mode = get_key(global::SYSTEM_MODES, value, (), "number");
                    if system_mode == () { throw `Invalid system mode: ${value}`; }
                    #{ actions: [zcl::write("hvacThermostat", [["systemMode", system_mode]])], state: system_mode_state(system_mode) }
                },
@@ -162,29 +157,11 @@ const DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", 
 
 fn pad(n) { if n < 10 { `0${n}` } else { `${n}` } }
 
-fn digit_pair(text, max) {
-    if text.len() != 2 { return (); }
-    for c in text { if c < '0' || c > '9' { return (); } }
-    let n = parse_int(text);
-    if n > max { () } else { n }
-}
-
-// /^(0[0-9]|1[0-9]|2[0-3]):([0-5][0-9])\/(\d+(\.\d+)?)$/: `()` when the text doesn't match
+// `transition.match(transitionRegex)`: `()` when the text doesn't match
 fn parse_transition(text) {
-    let halves = text.split("/");
-    if halves.len() != 2 { return (); }
-    let time = halves[0].split(":");
-    if time.len() != 2 { return (); }
-    let hours = digit_pair(time[0], 23);
-    let minutes = digit_pair(time[1], 59);
-    if hours == () || minutes == () { return (); }
-    let parts = halves[1].split(".");
-    if parts.len() > 2 { return (); }
-    for part in parts {
-        if part.len() == 0 { return (); }
-        for c in part { if c < '0' || c > '9' { return (); } }
-    }
-    #{ hours: hours, minutes: minutes, temperature: js_number(halves[1]) }
+    let m = regex_match(`^(0[0-9]|1[0-9]|2[0-3]):([0-5][0-9])\/(\d+(\.\d+)?)$`, text);
+    if m == () { return (); }
+    #{ hours: parse_int(m[1]), minutes: parse_int(m[2]), temperature: js_parse_float(m[3]) }
 }
 
 // sunricher.extend.thermostatWeeklySchedule()

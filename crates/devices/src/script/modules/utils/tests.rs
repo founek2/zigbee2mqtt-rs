@@ -285,3 +285,99 @@ fn semver_like_node() {
         }
     }
 }
+
+/// `utils.getKey(object, value, fallback, Number)`: the first key (integers ascending, as
+/// JavaScript iterates an object) whose value is `===`; values from Node.
+#[test]
+fn get_key_like_herdsman() {
+    for (script, expected) in [
+        (r#"get_key(#{ "0": "a", "1": "b" }, "b")"#, json!("1")),
+        (
+            r#"get_key([["0", "a"], ["1", "b"]], "b", (), "number")"#,
+            json!(1),
+        ),
+        (
+            r#"get_key(#{ "10": "x", "2": "x", b: "x" }, "x")"#,
+            json!("2"),
+        ),
+        // `===`: no coercion, but 1 and 1.0 are one number
+        (r#"get_key(#{ a: 1 }, "1")"#, Json::Null),
+        (r#"get_key(#{ a: 1 }, "1", "fb")"#, json!("fb")),
+        (r#"get_key([["a", 1.0], ["b", 1]], 1)"#, json!("a")),
+        // the fallback isn't converted
+        (
+            r#"get_key(#{ "1": "on" }, "off", "off", "number")"#,
+            json!("off"),
+        ),
+        // `for (const key in undefined)`: nothing
+        (r#"get_key((), "on", "fb")"#, json!("fb")),
+    ] {
+        assert_eq!(eval(script), Ok(expected), "{script}");
+    }
+    let nan = r#"get_key(#{ x: "v" }, "v", (), "number").is_nan()"#;
+    assert_eq!(eval(nan), Ok(json!(true)));
+    let err = eval(r#"get_key(#{ x: 1 }, 1, (), "string")"#).unwrap_err();
+    assert!(err.contains("converts only to a \"number\""), "{err}");
+}
+
+/// `${v}` (undefined included), ToInt32 of bit operations and `Math.max`; values from Node.
+#[test]
+fn template_text_int32_and_max() {
+    for (script, expected) in [
+        ("js_text(())", json!("undefined")),
+        ("js_text(2.0)", json!("2")),
+        ("js_text(\"a\")", json!("a")),
+        ("js_int(4294967301)", json!(5)),
+        ("js_int(js_number(\"x\"))", json!(0)),
+        ("js_int(3.9)", json!(3)),
+        ("js_int(-3.9)", json!(-3)),
+        ("js_int(2147483648)", json!(-2_147_483_648)),
+        ("js_int(())", json!(0)),
+        ("js_int(\"7\")", json!(7)),
+        ("math_max([1, \"3\", 2])", json!(3)),
+        ("math_max([1.5, 1])", json!(1.5)),
+    ] {
+        assert_eq!(eval(script), Ok(expected), "{script}");
+    }
+    let special = r#"[js_text(math_max([])), math_max([1, "x"]).is_nan()]"#;
+    assert_eq!(eval(special), Ok(json!(["-Infinity", true])));
+}
+
+/// `text.match(/../)` and `/../.test(value)`; values from Node.
+#[test]
+fn regular_expressions_like_javascript() {
+    let transition = r"`^(\d{1,2}):(\d{2})\/(\d+(\.\d+)?)$`";
+    for (script, expected) in [
+        (
+            format!("regex_match({transition}, \"12:30/21.5\")"),
+            json!(["12:30/21.5", "12", "30", "21.5", ".5"]),
+        ),
+        // a group without a part in the match
+        (
+            format!("regex_match({transition}, \"12:30/21\")"),
+            json!(["12:30/21", "12", "30", "21", null]),
+        ),
+        (
+            format!("regex_match({transition}, \"12:3/21\")"),
+            Json::Null,
+        ),
+        (
+            r#"regex_match(`\d`, "a1b2", "g")"#.into(),
+            json!(["1", "2"]),
+        ),
+        (r#"regex_match(`\d`, "ab", "g")"#.into(), Json::Null),
+        (r#"regex_match("b", "ABC", "i")"#.into(), json!(["B"])),
+        // `\d` is ASCII only, as in JavaScript
+        (r#"regex_match(`\d`, "١")"#.into(), Json::Null),
+        // the value as `String(value)`
+        (r#"regex_test("x", ())"#.into(), json!(false)),
+        (r#"regex_test("^und", ())"#.into(), json!(true)),
+        (r#"regex_test("^1", 12)"#.into(), json!(true)),
+    ] {
+        assert_eq!(eval(&script), Ok(expected), "{script}");
+    }
+    let err = eval(r#"regex_test("(", "a")"#).unwrap_err();
+    assert!(err.contains("Invalid regular expression: /(/"), "{err}");
+    let err = eval(r#"regex_test("a", "a", "g")"#).unwrap_err();
+    assert!(err.contains("Invalid flags 'g'"), "{err}");
+}

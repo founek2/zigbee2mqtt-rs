@@ -39,27 +39,3 @@ fn probe_availability(payload, classes) {
     payload.availability_mode = "all";
     payload
 }
-
-fn is_word_char(c) {
-    (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_'
-}
-
-// `/\b<word>\b/.test(s)` for a word of word characters
-fn has_word(s, word) {
-    let at = s.index_of(word);
-    while at >= 0 {
-        let end = at + word.len();
-        let before = at == 0 || !is_word_char(s[at - 1]);
-        let after = end >= s.len() || !is_word_char(s[end]);
-        if before && after {
-            return true;
-        }
-        at = s.index_of(word, at + 1);
-    }
-    false
-}
-
-// `/(?:^|_)<word>$/.test(s)`
-fn ends_with_word(s, word) {
-    s == word || s.ends_with("_" + word)
-}

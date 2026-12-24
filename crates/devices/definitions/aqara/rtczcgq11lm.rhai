@@ -118,39 +118,27 @@ fn regions_of_list(list) {
     regions
 }
 
-// The number a text like `x12` has after its first letters, () for another text
-fn number_after(text, prefix) {
-    if !text.starts_with(prefix) { return (); }
-    let digits = text.sub_string(prefix.len());
-    if presence::is_digits(digits) { parse_int(digits) } else { () }
-}
-
-// `1: y1=x1-3,x5; y2=x1 (5 zones) | 2: ..`
+// parseConfiguredPresenceRegionSummary: `1: y1=x1-3,x5; y2=x1 (5 zones) | 2: ..`
 fn regions_of_summary(text) {
     let regions = [];
     if text == "" || text == "None" { return regions; }
     for region in text.split(" | ") {
-        let colon = region.index_of(": ");
-        if colon < 1 { continue; }
-        let id = number_after(region.sub_string(0, colon), "");
-        if id == () { continue; }
-        let rows = region.sub_string(colon + 2);
-        let count = rows.index_of(" (");
-        if count >= 0 && rows.ends_with(" zones)") { rows = rows.sub_string(0, count); }
+        let region_match = regex_match(`^(\d+): (.*?)(?: \(\d+ zones\))?$`, region);
+        if region_match == () { continue; }
         let zones = [];
-        for row in rows.split("; ") {
-            let parts = row.split("=");
-            let y = number_after(parts[0], "y");
-            if parts.len() != 2 || y == () { continue; }
-            for range in parts[1].split(",") {
-                let ends = range.split("-");
-                let start = number_after(ends[0], "x");
-                let end = if ends.len() == 1 { start } else { number_after(ends[1], "") };
-                if start == () || end == () || ends.len() > 2 { continue; }
+        for row in region_match[2].split("; ") {
+            let row_match = regex_match(`^y(\d+)=(.+)$`, row);
+            if row_match == () { continue; }
+            let y = parse_int(row_match[1]);
+            for range in row_match[2].split(",") {
+                let range_match = regex_match(`^x(\d+)(?:-(\d+))?$`, range);
+                if range_match == () { continue; }
+                let start = parse_int(range_match[1]);
+                let end = if range_match[2] == () { start } else { parse_int(range_match[2]) };
                 for x in start..=end { zones.push(#{ x: x, y: y }); }
             }
         }
-        regions.push(#{ id: id, zones: zones });
+        regions.push(#{ id: parse_int(region_match[1]), zones: zones });
     }
     regions
 }
@@ -237,7 +225,7 @@ device(#{
     configure: [
         zcl::computed(|meta| {
             let version = meta.device.app_version;
-            [zcl::set_sw_build_id(if version == () { "undefined" } else { `${version}` })]
+            [zcl::set_sw_build_id(js_text(version))]
         }),
         zcl::read("manuSpecificLumi", [0x010c], #{ manufacturer_code: lumi::MANUFACTURER_CODE, endpoint: 1 }),
         zcl::read("manuSpecificLumi", [0x0142], #{ manufacturer_code: lumi::MANUFACTURER_CODE, endpoint: 1 }),

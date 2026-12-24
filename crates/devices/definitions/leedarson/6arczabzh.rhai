@@ -15,10 +15,6 @@ fn assert_has(data, key) {
     }
 }
 
-fn js_text(v) {
-    if v == () { "undefined" } else { v }
-}
-
 // `a > b` with `b` possibly undefined
 fn greater(a, b) {
     b != () && a > b

@@ -6,7 +6,8 @@
 //! `aqara`: the devices of batch D2c; `aqara_classic`: Aqara locks, sensors, detectors, cubes and
 //! wall switches, whose converters are native; `tuya_led`: the Tuya LED controllers;
 //! `sunricher`: the Sunricher remotes, sensors and thermostats of batch D2f; `d2g`: the
-//! vendors of batch D2g).
+//! vendors of batch D2g; `script_helpers`: the scripts using `get_key`, `js_text`, `js_int` and
+//! the regular expressions).
 //! Regenerate one with
 //! `node .claude/skills/migrate-converter/scripts/js/converter-fixture.js
 //! crates/devices/src/tests/fixtures/<name>.spec.json --out
@@ -625,4 +626,12 @@ fn sunricher_matches_herdsman() {
 #[test]
 fn d2g_vendors_match_herdsman() {
     replay(include_str!("fixtures/d2g.json"));
+}
+
+/// The converters whose scripts use the native `get_key`, `js_text`, `js_int`, `regex_match` and
+/// `regex_test` in place of hand-written copies (Sinopé, Terncy, custom DIY, LeTV, Yale, Moes,
+/// Vsmart, Heiman, Lytko, Aqara).
+#[test]
+fn script_helpers_match_herdsman() {
+    replay(include_str!("fixtures/script_helpers.json"));
 }

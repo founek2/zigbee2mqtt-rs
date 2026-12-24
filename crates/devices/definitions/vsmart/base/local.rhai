@@ -1,11 +1,12 @@
 // Modern extends local to herdsman's src/devices/vsmart.ts (`mLocal`): LED / vibration settings
 // sent as manufacturer specific commands of the custom cluster vsmartSwitchControl (ID 0x0000,
-// manufacturer 0x1379), each with one LIST_UINT8 parameter (the bytes as they are). Scripts use
-// them with `import "local";` as `local::led_color_control()`, ...
+// manufacturer 0x1379), each with one LIST_UINT8 parameter (the bytes as they are), which the
+// definitions declare. Scripts use them with `import "local";` as `local::led_color_control()`, ...
 
-// entity.command("vsmartSwitchControl", <id>, {data}, {manufacturerCode, disableDefaultResponse})
-fn command(id, data) {
-    zcl::command("vsmartSwitchControl", id, data, #{ manufacturer_code: 0x1379, disable_response: true })
+// entity.command("vsmartSwitchControl", name, {data}, {manufacturerCode, disableDefaultResponse}):
+// a command of the definition's custom cluster
+fn command(name, data) {
+    zcl::command("vsmartSwitchControl", name, #{ data: data }, #{ manufacturer_code: 0x1379, disable_default_response: true })
 }
 
 // `Number(value)` within 0..=max, else the error (a missing value is NaN, not 0)
@@ -36,20 +37,17 @@ fn led_color_control() {
         ],
         to_zigbee: [#{ key: ["led_indicator_color_on", "led_indicator_color_off"],
             convert_set: |key, value, meta| {
-                let hex = js_string(value);
-                hex.trim();
-                if hex.starts_with("#") { hex = hex.sub_string(1); }
-                let valid = hex.len() == 6;
-                for c in hex.chars() {
-                    if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) { valid = false; }
-                }
-                if !valid { throw "Invalid color format. Expected hex format: #RRGGBB (e.g., #ff0000)"; }
+                let color = js_text(value);
+                color.trim();
+                let hex_match = regex_match("^#?([0-9a-fA-F]{6})$", color);
+                if hex_match == () { throw "Invalid color format. Expected hex format: #RRGGBB (e.g., #ff0000)"; }
+                let hex = hex_match[1];
                 let rgb = [parse_int(hex.sub_string(0, 2), 16), parse_int(hex.sub_string(2, 2), 16), parse_int(hex.sub_string(4, 2), 16)];
                 rgb.push(if key == "led_indicator_color_on" { 1 } else { 0 });
                 hex.make_lower();
                 let state = #{};
                 state[key] = "#" + hex;
-                #{ actions: [command(0xf3, rgb)], state: state }
+                #{ actions: [command("setLedColor", rgb)], state: state }
             } }],
     })
 }
@@ -61,7 +59,7 @@ fn vibration_intensity_control() {
         to_zigbee: [#{ key: ["vibration_intensity"],
             convert_set: |key, value, meta| {
                 let n = checked(value, 100, "Invalid vibration intensity. Expected: 0-100");
-                #{ actions: [command(0xf0, [math_round(n / 100.0 * 255).to_int()])], state: #{ vibration_intensity: n } }
+                #{ actions: [command("setVibrationIntensity", [math_round(n / 100.0 * 255).to_int()])], state: #{ vibration_intensity: n } }
             } }],
     })
 }
@@ -86,7 +84,7 @@ fn time_period_control() {
                     throw `Evening period (${js_string(evening)}:00) must start before night period (${js_string(night)}:00)`;
                 }
                 let data = [morning * 4, evening * 4, night * 4].map(|h| h.to_int());
-                #{ actions: [command(0xf5, data)], state: #{ time_periods: periods } }
+                #{ actions: [command("setTimePeriod", data)], state: #{ time_periods: periods } }
             } }],
     })
 }
@@ -98,7 +96,7 @@ fn led_intensity(key, period, name) {
            let n = checked(value, 100, `Invalid ${name} LED intensity. Expected: 0-100%`);
            let state = #{};
            state[k] = n;
-           #{ actions: [command(0xf2, [to_byte(n), period, 0])], state: state }
+           #{ actions: [command("setLedIntensity", [to_byte(n), period, 0])], state: state }
        } }
 }
 
@@ -137,9 +135,9 @@ fn led_brightness_levels_control() {
                     throw `Medium brightness (${js_string(medium)}%) must be lower than high brightness (${js_string(high)}%)`;
                 }
                 // `await utils.sleep(COMMAND_DELAY_MS)` between the commands
-                #{ actions: [command(0xf4, [0, to_byte(high)]), zcl::wait(100),
-                             command(0xf4, [1, to_byte(medium)]), zcl::wait(100),
-                             command(0xf4, [2, to_byte(low)])],
+                #{ actions: [command("setLedBrightnessLevel", [0, to_byte(high)]), zcl::wait(100),
+                             command("setLedBrightnessLevel", [1, to_byte(medium)]), zcl::wait(100),
+                             command("setLedBrightnessLevel", [2, to_byte(low)])],
                    state: #{ led_brightness_levels: levels } }
             } }],
     })

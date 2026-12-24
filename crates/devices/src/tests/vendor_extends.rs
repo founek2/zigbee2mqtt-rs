@@ -66,11 +66,22 @@ fn error_of(r: anyhow::Result<SetResult>) -> String {
         .to_string()
 }
 
-/// vsmart.ts mLocal: manufacturer specific LIST_UINT8 commands with disableDefaultResponse.
+/// vsmart.ts mLocal: `entity.command("vsmartSwitchControl", name, {data}, {manufacturerCode,
+/// disableDefaultResponse: true})`, LIST_UINT8 commands of the definition's custom cluster.
 #[test]
 fn vsmart_led_and_periods() {
     let m = ("HS-SWL100ZB-VNM", "HS-SW100ZB-VNM");
-    let vsmart = |id, data: &[u8]| command("vsmartSwitchControl", id, data, Some(0x1379), true);
+    let vsmart = |name: &str, data: &[u8]| {
+        let params = json!({ "data": data })
+            .as_object()
+            .cloned()
+            .unwrap_or_default();
+        Action::Zcl(ZclAction::Command(ZclCommand {
+            manufacturer_code: Some(0x1379),
+            disable_default_response: true,
+            ..ZclCommand::named("vsmartSwitchControl", CommandKey::Name(name.into()), params)
+        }))
+    };
 
     let r = set(
         m.0,
@@ -79,7 +90,7 @@ fn vsmart_led_and_periods() {
         "led_indicator_color_on",
     )
     .unwrap();
-    assert_eq!(r.actions, vec![vsmart(0xf3, &[255, 128, 0, 1])]);
+    assert_eq!(r.actions, vec![vsmart("setLedColor", &[255, 128, 0, 1])]);
     assert_eq!(
         Json::Object(r.state),
         json!({"led_indicator_color_on": "#ff8000"})
@@ -91,7 +102,7 @@ fn vsmart_led_and_periods() {
         "led_indicator_color_off",
     )
     .unwrap();
-    assert_eq!(r.actions, vec![vsmart(0xf3, &[0, 255, 10, 0])]);
+    assert_eq!(r.actions, vec![vsmart("setLedColor", &[0, 255, 10, 0])]);
     assert_eq!(
         error_of(set(
             m.0,
@@ -109,7 +120,7 @@ fn vsmart_led_and_periods() {
         "vibration_intensity",
     )
     .unwrap();
-    assert_eq!(r.actions, vec![vsmart(0xf0, &[128])]);
+    assert_eq!(r.actions, vec![vsmart("setVibrationIntensity", &[128])]);
     let r = set(
         m.0,
         m.1,
@@ -117,7 +128,7 @@ fn vsmart_led_and_periods() {
         "evening_led_intensity",
     )
     .unwrap();
-    assert_eq!(r.actions, vec![vsmart(0xf2, &[26, 1, 0])]);
+    assert_eq!(r.actions, vec![vsmart("setLedIntensity", &[26, 1, 0])]);
     assert_eq!(Json::Object(r.state), json!({"evening_led_intensity": 10}));
     assert_eq!(
         error_of(set(
@@ -132,7 +143,7 @@ fn vsmart_led_and_periods() {
     let periods =
         json!({"morning_start_hour": 6, "evening_start_hour": 18, "night_start_hour": 22});
     let r = set(m.0, m.1, json!({ "time_periods": periods }), "time_periods").unwrap();
-    assert_eq!(r.actions, vec![vsmart(0xf5, &[24, 72, 88])]);
+    assert_eq!(r.actions, vec![vsmart("setTimePeriod", &[24, 72, 88])]);
     assert_eq!(Json::Object(r.state), json!({ "time_periods": periods }));
     let bad = json!({"time_periods": {"morning_start_hour": 8, "evening_start_hour": 8, "night_start_hour": 22}});
     assert_eq!(
@@ -157,11 +168,11 @@ fn vsmart_led_and_periods() {
     assert_eq!(
         r.actions,
         vec![
-            vsmart(0xf4, &[0, 230]),
+            vsmart("setLedBrightnessLevel", &[0, 230]),
             Action::Wait { ms: 100 },
-            vsmart(0xf4, &[1, 128]),
+            vsmart("setLedBrightnessLevel", &[1, 128]),
             Action::Wait { ms: 100 },
-            vsmart(0xf4, &[2, 26]),
+            vsmart("setLedBrightnessLevel", &[2, 26]),
         ]
     );
 }

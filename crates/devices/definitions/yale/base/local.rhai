@@ -78,21 +78,9 @@ const OPERATION_EVENTS = ["unknown", "lock", "unlock", "lock_failure_invalid_pin
     "schedule_lock", "schedule_unlock", "manual_lock", "manual_unlock",
     "non_access_user_operational_event"];
 
-// `frame[i]` of a raw frame, `()` past its end (JavaScript's undefined)
-fn byte_at(frame, i) {
-    if i < frame.len() { frame[i] } else { () }
-}
-
 // `lookup[key] ?? fallback`
 fn name_of(lookup, key, fallback) {
     if type_of(key) == "i64" && key >= 0 && key < lookup.len() { lookup[key] } else { fallback }
-}
-
-// `a | (b << 8)` of two bytes that may be undefined (0 in a bitwise operation)
-fn uint16_le(a, b) {
-    let a = if a == () { 0 } else { a };
-    let b = if b == () { 0 } else { b };
-    a | (b << 8)
 }
 
 // fzLocal.ymc_action (YMC420-W, YDM60): the operation event of a raw closuresDoorLock frame,
@@ -104,8 +92,8 @@ fn fz_ymc_action() {
             "unlock_failure_invalid_pin_or_id", "unlock_failure_invalid_schedule", "one_touch_lock",
             "key_lock", "key_unlock", "auto_lock", "schedule_lock", "schedule_unlock", "manual_lock",
             "manual_unlock", "non_access_user_operational_event"];
-        let result = #{ action: name_of(actions, byte_at(frame, 3), "unknown") };
-        let user = byte_at(frame, 5);
+        let result = #{ action: name_of(actions, frame.get(3), "unknown") };
+        let user = frame.get(5);
         if user != () { result.action_source_user = user; }
         result
     } }
@@ -116,13 +104,13 @@ fn fz_ymc_action() {
 fn fz_solis_action() {
     #{ cluster: "closuresDoorLock", types: ["raw"], convert: |msg, meta| {
         let frame = msg.data.raw;
-        let source = byte_at(frame, 3);
-        let code = byte_at(frame, 4);
+        let source = frame.get(3);
+        let code = frame.get(4);
         let sources = ["keypad", "rf", "manual", "rfid", "indeterminate"];
         #{
-            action: name_of(global::OPERATION_EVENTS, code, `unknown_${if code == () { "undefined" } else { code }}`),
-            action_source_name: name_of(sources, source, `unknown_${if source == () { "undefined" } else { source }}`),
-            action_user: uint16_le(byte_at(frame, 5), byte_at(frame, 6)),
+            action: name_of(global::OPERATION_EVENTS, code, `unknown_${js_text(code)}`),
+            action_source_name: name_of(sources, source, `unknown_${js_text(source)}`),
+            action_user: frame.byte(5) | (frame.byte(6) << 8),
         }
     } }
 }
@@ -131,13 +119,13 @@ fn fz_solis_action() {
 fn fz_lia_action() {
     #{ cluster: "closuresDoorLock", types: ["raw"], convert: |msg, meta| {
         let frame = msg.data.raw;
-        let source = byte_at(frame, 3);
-        let code = byte_at(frame, 4);
+        let source = frame.get(3);
+        let code = frame.get(4);
         let sources = ["keypad", "rf", "manual", "rfid", "fingerprint"];
         let result = #{
-            action: name_of(global::OPERATION_EVENTS, code, `unknown_${if code == () { "undefined" } else { code }}`),
-            action_source_name: name_of(sources, source, `unknown_${if source == () { "undefined" } else { source }}`),
-            action_user: uint16_le(byte_at(frame, 5), byte_at(frame, 6)),
+            action: name_of(global::OPERATION_EVENTS, code, `unknown_${js_text(code)}`),
+            action_source_name: name_of(sources, source, `unknown_${js_text(source)}`),
+            action_user: frame.byte(5) | (frame.byte(6) << 8),
         };
         if source != () { result.action_source = source; }
         result

@@ -263,15 +263,22 @@ pub fn to_int32(v: f64) -> i32 {
 /// `Object.entries`): the keys that are array indices (`"0"` to `"4294967294"`, no leading
 /// zeros) ascending, then the other keys in insertion order.
 pub fn entries(map: &serde_json::Map<String, Json>) -> Vec<(&String, &Json)> {
-    let index = |k: &str| {
-        k.parse::<u32>()
-            .ok()
-            .filter(|i| *i != u32::MAX && i.to_string() == k)
-    };
-    let mut indices: Vec<_> = map.iter().filter_map(|e| Some((index(e.0)?, e))).collect();
-    indices.sort_by_key(|(i, _)| *i);
-    let others = map.iter().filter(|(k, _)| index(k).is_none());
-    indices.into_iter().map(|(_, e)| e).chain(others).collect()
+    in_key_order(map.iter().collect(), |(k, _)| k.as_str())
+}
+
+/// `entries` (each with the property key `key` gives) in the order JavaScript iterates an
+/// object's keys: the array indices ascending, then the others in the order given.
+pub fn in_key_order<T>(mut entries: Vec<T>, key: impl Fn(&T) -> &str) -> Vec<T> {
+    // a stable sort: the keys that aren't indices keep their order
+    entries.sort_by_key(|e| array_index(key(e)).unwrap_or(u32::MAX));
+    entries
+}
+
+/// The array index a property key is (`"0"` to `"4294967294"`, no leading zeros).
+fn array_index(key: &str) -> Option<u32> {
+    key.parse::<u32>()
+        .ok()
+        .filter(|i| *i != u32::MAX && i.to_string() == key)
 }
 
 /// `Math.round(v)`: the nearest integer, halves towards +infinity (`-2.5` -> `-2`). Unlike

@@ -12,13 +12,9 @@ fn camera_text(value, max) {
     }
 }
 
-// `/^[\x20-\x7e\n]*$/`
 fn osd_text(value) {
-    for c in value.chars() {
-        let n = c.to_int();
-        if c != '\n' && (n < 0x20 || n > 0x7e) {
-            throw "OSD text must contain only printable ASCII and newlines";
-        }
+    if type_of(value) != "string" || !regex_test(`^[\x20-\x7e\n]*$`, value) {
+        throw "OSD text must contain only printable ASCII and newlines";
     }
 }
 

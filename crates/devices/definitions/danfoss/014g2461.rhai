@@ -100,22 +100,10 @@ fn read_schedule(days, endpoint) {
     zcl::command("hvacThermostat", "getWeeklySchedule", #{ daystoreturn: days, modetoreturn: 1 }, options)
 }
 
-fn digits(text, min, max) {
-    for c in text { if c < '0' || c > '9' { return false; } }
-    text.len() >= min && text.len() <= max
-}
-
-// /^(\d{1,2}):(\d{2})\/(\d+(\.\d+)?)$/
 fn parse_transition(text) {
-    let invalid = `Invalid transition '${text}', expected format HH:MM/temperature`;
-    let halves = text.split("/");
-    if halves.len() != 2 { throw invalid; }
-    let time = halves[0].split(":");
-    let temperature = halves[1].split(".");
-    if time.len() != 2 || !digits(time[0], 1, 2) || !digits(time[1], 2, 2) { throw invalid; }
-    if temperature.len() > 2 { throw invalid; }
-    for part in temperature { if !digits(part, 1, part.len()) { throw invalid; } }
-    #{ transitionTime: parse_int(time[0]) * 60 + parse_int(time[1]), heatSetpoint: math_round(js_number(halves[1]) * 100) }
+    let m = regex_match(`^(\d{1,2}):(\d{2})\/(\d+(\.\d+)?)$`, text);
+    if m == () { throw `Invalid transition '${text}', expected format HH:MM/temperature`; }
+    #{ transitionTime: parse_int(m[1]) * 60 + parse_int(m[2]), heatSetpoint: math_round(js_number(m[3]) * 100) }
 }
 
 fn schedule_text(transitions) {

@@ -37,11 +37,6 @@ fn bmct_cluster() {
     }, #{ manufacturer_code: bosch::MANUFACTURER_CODE, commands: #{ startAutomaticMotorCalibration: #{ id: 0, parameters: [] } } })
 }
 
-// `Object.keys(lookup).find((key) => lookup[key] === value)`, () for an unknown value
-fn name_of(value, lookup) {
-    for entry in lookup { if entry[1] == value { return entry[0]; } }
-}
-
 fn is_rocker(switch_type) { switch_type == "rocker_switch" || switch_type == "rocker_switch_key_change" }
 
 fn common_exposes(switch_type) {
@@ -100,8 +95,8 @@ fn seconds(name, description, min, max) {
 fn slz_exposes(device) {
     let mode_only = [e::enum_("device_mode", access::ALL, general::keys(global::DEVICE_MODES)).with_description("Device mode")];
     if is_dummy_device(device) { return mode_only; }
-    let switch_type = name_of(bmct::cached(device, "switchType"), global::SWITCH_TYPES);
-    switch name_of(bmct::cached(device, "deviceMode"), global::DEVICE_MODES) {
+    let switch_type = get_key(global::SWITCH_TYPES, bmct::cached(device, "switchType"));
+    switch get_key(global::DEVICE_MODES, bmct::cached(device, "deviceMode")) {
         "light" => common_exposes(switch_type) + light_exposes("left", switch_type) + light_exposes("right", switch_type),
         "shutter" => common_exposes(switch_type) + cover_exposes(switch_type),
         _ => mode_only,
@@ -121,7 +116,7 @@ fn fz_slz() {
                ["motor_state", data.motorState, global::MOTOR_STATES + [["unknownOne", 3], ["unknownTwo", 4]], false],
            ];
            for entry in named {
-               let name = name_of(entry[1], entry[2]);
+               let name = get_key(entry[2], entry[1]);
                if name != () { result[if entry[3] { postfix_with_endpoint_name(entry[0], msg, meta) } else { entry[0] }] = name; }
            }
            if data.calibrationOpeningTime != () { result.calibration_opening_time = data.calibrationOpeningTime / 10.0; }

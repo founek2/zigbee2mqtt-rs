@@ -32,22 +32,16 @@ fn track_distance() {
 
 fn pad(n) { if n < 10 { `0${n}` } else { `${n}` } }
 
-fn is_digits(s) {
-    if s.is_empty() { return false; }
-    for c in s.chars() { if !(c in "0123456789") { return false; } }
-    true
-}
-
 // parseTime("hh:mm") in minutes
 fn parse_time(text) {
     let time = text;
     time.trim();
-    let parts = time.split(":");
-    if parts.len() != 2 || parts[0].len() > 2 || parts[1].len() > 2 || !is_digits(parts[0]) || !is_digits(parts[1]) {
+    let parts = regex_match(`^(\d{1,2}):(\d{1,2})$`, time);
+    if parts == () {
         throw `Invalid time format: ${time}. Expected HH:MM format (eg. "21:30")`;
     }
-    let hours = parse_int(parts[0]);
-    let minutes = parse_int(parts[1]);
+    let hours = parse_int(parts[1]);
+    let minutes = parse_int(parts[2]);
     if hours > 23 { throw `Invalid time format: ${time}. Hours out of bounds - should be between 0 and 23.`; }
     if minutes > 59 { throw `Invalid time format: ${time}. Minutes out of bounds - should be between 0 and 59.`; }
     hours * 60 + minutes

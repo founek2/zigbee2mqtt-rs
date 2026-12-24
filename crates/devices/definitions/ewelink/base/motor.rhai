@@ -12,19 +12,7 @@ fn ak_models() { ["AM25B-1-25-ES-E-Z", "ZM25-EAZ", "AM25C-1-25-ES-E-Z"] }
 
 // Byte `i` of the protocol's payload (`msg.data.subarray(3)`), `()` past its end as JavaScript's
 // `undefined`
-fn byte_at(raw, i) {
-    let i = i + 3;
-    if i < raw.len() { raw[i] } else { () }
-}
-
-// herdsman's `findKeyByValue` / the loops over `Object.entries(mapping)`: the first name whose
-// value is `value`
-fn key_of(pairs, value) {
-    for pair in pairs {
-        if value != () && pair[1] == value { return pair[0]; }
-    }
-    ()
-}
+fn byte_at(raw, i) { raw.get(i + 3) }
 
 // A mapped value as herdsman writes it into the LIST_UINT8: `undefined` (a name the mapping
 // lacks) is written by Node's `writeUInt8` as 0
@@ -75,7 +63,7 @@ fn fz_calibration(raw, model) {
     if model in dooya_models() {
         // the Raex protocol reports the calibration only in `motor_info`
         if p.call(0) == 1 && p.call(1) == 9 {
-            let name = key_of([["open", 1], ["close", 2], ["other", 3], ["clear", 0x10]], p.call(2));
+            let name = get_key([["open", 1], ["close", 2], ["other", 3], ["clear", 0x10]], p.call(2));
             let result = #{};
             if name != () { result[name] = "calibrated"; }
             return #{ motor_clb_position_result: result };
@@ -86,7 +74,7 @@ fn fz_calibration(raw, model) {
     } else if model in ak_models() {
         if p.call(0) == 1 && p.call(2) == 0x68 && p.call(3) == 4 {
             if p.call(6) == 2 { return #{ motor_clb_position_result: uncalibrated() }; }
-            let name = key_of([["open", 0], ["close", 1], ["clear", 2]], p.call(6));
+            let name = get_key([["open", 0], ["close", 1], ["clear", 2]], p.call(6));
             let result = #{};
             if name != () { result[name] = "calibrated"; }
             return #{ motor_clb_position_result: result };
@@ -131,12 +119,12 @@ fn fz_mode(raw, model) {
     // an unknown mode is herdsman's `{motor_mode: undefined}`, which publishes nothing new
     if model in dooya_models() {
         if p.call(0) == 1 && p.call(1) == 0x10 {
-            let mode = key_of([["continuou", 0x20], ["inching", 0x30]], p.call(2));
+            let mode = get_key([["continuou", 0x20], ["inching", 0x30]], p.call(2));
             return if mode == () { #{} } else { #{ motor_mode: mode } };
         }
     } else if model in ak_models() {
         if p.call(0) == 1 && p.call(2) == 0x67 && p.call(3) == 4 {
-            let mode = key_of([["continuou", 0], ["inching", 1]], p.call(6));
+            let mode = get_key([["continuou", 0], ["inching", 1]], p.call(6));
             return if mode == () { #{} } else { #{ motor_mode: mode } };
         }
     }
@@ -177,13 +165,13 @@ fn fz_info(raw, model) {
     if model in dooya_info_models() {
         if p.call(0) != 3 || p.call(1) != 1 { return (); }
         return info_of([
-            ["motor_status", key_of([["open", 1], ["close", 2], ["stop", 3]], p.call(2))],
+            ["motor_status", get_key([["open", 1], ["close", 2], ["stop", 3]], p.call(2))],
             ["motor_percentage", p.call(3)],
             ["motor_angle", p.call(4)],
-            ["motor_itinerary", key_of([["none", 0], ["all", 1], ["hasOpen", 2], ["hasClose", 3], ["hasThird", 4]], p.call(5))],
+            ["motor_itinerary", get_key([["none", 0], ["all", 1], ["hasOpen", 2], ["hasClose", 3], ["hasThird", 4]], p.call(5))],
             ["motor_speed", p.call(6)],
-            ["motor_direction", key_of([["forward", 1], ["reverse", 2]], p.call(7))],
-            ["motor_mode", key_of([["continuou", 1], ["inching", 2]], p.call(8))],
+            ["motor_direction", get_key([["forward", 1], ["reverse", 2]], p.call(7))],
+            ["motor_mode", get_key([["continuou", 1], ["inching", 2]], p.call(8))],
             ["battery", p.call(9)],
         ]);
     }
@@ -195,11 +183,11 @@ fn fz_info(raw, model) {
         if status == () || flags == () { throw "Cannot read properties of undefined (reading 'toString')"; }
         return info_of([
             // the low two bits: "01" open, "10" close, "00" stop
-            ["motor_status", key_of([["open", 1], ["close", 2], ["stop", 0]], status & 3)],
+            ["motor_status", get_key([["open", 1], ["close", 2], ["stop", 0]], status & 3)],
             // 255: the motor doesn't know the percentage (angle)
             ["motor_percentage", p.call(3)],
             ["motor_angle", p.call(4)],
-            ["motor_itinerary", key_of([["none", 0], ["hasOpen", 1], ["hasClose", 2], ["all", 3]], p.call(11))],
+            ["motor_itinerary", get_key([["none", 0], ["hasOpen", 1], ["hasClose", 2], ["all", 3]], p.call(11))],
             ["motor_speed", p.call(9)],
             ["motor_direction", if (flags & 2) > 0 { "reverse" } else { "forward" }],
             ["motor_mode", if (flags & 4) > 0 { "inching" } else { "continuou" }],

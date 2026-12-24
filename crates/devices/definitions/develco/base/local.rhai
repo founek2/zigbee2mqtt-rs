@@ -86,8 +86,7 @@ fn fz_led_control() {
 fn tz_led_control() {
     #{ key: ["led_control"],
        convert_set: |key, value, meta| {
-           let led_control = value;
-           for pair in global::LED_CONTROL { if pair[1] == value { led_control = parse_int(pair[0]); } }
+           let led_control = get_key(global::LED_CONTROL, value, value, "number");
            #{ actions: [zcl::write("genBasic", [["develcoLedControl", led_control]], develco())], state: #{ led_control: value } }
        },
        convert_get: |key, meta| [zcl::read("genBasic", ["develcoLedControl"], develco())] }
