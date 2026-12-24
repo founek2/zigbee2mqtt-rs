@@ -26,6 +26,9 @@ pub struct ContinuationCx<'a> {
     pub clusters: Clusters<'a>,
     /// The group the actions are for; `None` for a device.
     pub group: Option<u16>,
+    /// The endpoint the read went to, when it named one ([`ReadThen::read_endpoint`]); `None`:
+    /// the first endpoint with the cluster, or no read.
+    pub endpoint: Option<u8>,
     /// The error of a read that failed with [`ReadFailure::Continue`].
     pub error: Option<&'a str>,
     /// The ZCL status of [`Self::error`], when the device answered with one (herdsman
@@ -153,6 +156,11 @@ impl ReadThen {
             group: GroupRead::Member,
             ..self
         }
+    }
+
+    /// The endpoint the read is sent to, when the read or [`Self::endpoint`] names one.
+    pub fn read_endpoint(&self) -> Option<u8> {
+        (self.read.as_ref().and_then(|r| r.target().1)).or(self.endpoint)
     }
 
     /// The read and the continuation's actions go to `endpoint` unless they name one.

@@ -46,6 +46,7 @@ impl Zigbee {
                 meta: &cx.meta(&def, &dev),
                 clusters: def.clusters(),
                 group,
+                endpoint: r.read_endpoint(),
                 error: error.as_deref(),
                 status,
                 coordinator: self.network.ieee,

@@ -487,6 +487,7 @@ impl Sent {
             meta,
             clusters: def.clusters(),
             group: None,
+            endpoint: r.read_endpoint(),
             error,
             status: None,
             coordinator: Ieee(0),

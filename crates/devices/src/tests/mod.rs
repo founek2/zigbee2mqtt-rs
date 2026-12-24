@@ -273,6 +273,7 @@ pub(super) fn resume_in(
         meta: &meta,
         clusters: def.clusters(),
         group: situation.group,
+        endpoint: r.read_endpoint(),
         error: situation.error,
         status: situation.status,
         coordinator: protocol::types::Ieee(0x0012_4b00_1122_3344),

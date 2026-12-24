@@ -122,10 +122,10 @@ impl Zigbee {
         Ok(())
     }
 
-    /// [`devices::Action::RemoveEndpoint`]: the record is saved only when the device had the
-    /// endpoint.
+    /// [`devices::Action::RemoveEndpoint`]: the record is saved only when the device has the
+    /// endpoint (herdsman `if (device.getEndpoint(n))`).
     pub(super) fn remove_endpoint(&self, ieee: Ieee, endpoint: u8) {
-        let had = (self.device(ieee)).is_some_and(|d| d.ep_list.contains(&endpoint));
+        let had = (self.device(ieee)).is_some_and(|d| d.has_endpoint(endpoint));
         if had {
             self.update_device(ieee, Change::Structural, |d| {
                 d.remove_endpoint(endpoint);

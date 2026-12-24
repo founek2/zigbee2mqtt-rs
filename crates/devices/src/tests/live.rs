@@ -331,6 +331,7 @@ impl Live {
                 meta,
                 clusters: def.clusters(),
                 group: None,
+                endpoint: then.read_endpoint(),
                 error: failed.map(|f| f.0),
                 status: failed.and_then(|f| f.1),
                 coordinator: Ieee(0),

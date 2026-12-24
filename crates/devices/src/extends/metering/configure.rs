@@ -230,7 +230,8 @@ impl MeterArgs {
 /// herdsman's `await endpoint.read(cluster, [divisor, multiplier])`, then
 /// `assertNumber(endpoint.getClusterAttributeValue(cluster, divisor), divisor)` and the same for
 /// the multiplier: a device that doesn't answer them fails the configure there, even when the
-/// args force the reportable change. The values read, else those cached before.
+/// args force the reportable change. The values read, else those cached before on the endpoint
+/// read.
 fn checked_scale_read(cluster: &str, divisor: &str, multiplier: &str) -> Action {
     let (cluster_name, names) = (
         cluster.to_owned(),
@@ -241,6 +242,7 @@ fn checked_scale_read(cluster: &str, divisor: &str, multiplier: &str) -> Action 
         for name in &names {
             let cached = || {
                 (cx.meta.device.endpoints.values())
+                    .filter(|e| cx.endpoint.is_none_or(|ep| e.ep_id == ep))
                     .find_map(|e| e.cached_attribute(&cluster_name, name))
             };
             match cx.values.get(name).or_else(cached) {

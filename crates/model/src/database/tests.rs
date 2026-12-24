@@ -163,3 +163,18 @@ fn binds_and_reportings_keep_herdsmans_format() {
     assert_eq!(out["binds"][1], ep["binds"][1]);
     assert_eq!(out["configuredReportings"], ep["configuredReportings"]);
 }
+
+/// herdsman `device.endpoints.splice(..)`: the endpoint leaves `epList` and the endpoints,
+/// whichever of the two has it; one the device doesn't have changes nothing.
+#[test]
+fn an_endpoint_is_removed_from_both_lists() {
+    let line = LINE.replace(r#""epList":[1]"#, r#""epList":[1,3]"#);
+    let mut d: DeviceRecord = serde_json::from_str(&line).unwrap();
+    d.endpoint_mut(2);
+    assert!([1, 2, 3].map(|ep| d.has_endpoint(ep)) == [true; 3]);
+    assert!(d.remove_endpoint(2), "a record without an epList entry");
+    assert!(d.remove_endpoint(3), "an epList entry without a record");
+    assert!(!d.remove_endpoint(4), "an endpoint the device doesn't have");
+    assert_eq!(d.ep_list, [1]);
+    assert_eq!(d.endpoints.keys().copied().collect::<Vec<_>>(), [1]);
+}

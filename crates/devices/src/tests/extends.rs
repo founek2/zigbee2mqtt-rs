@@ -60,6 +60,37 @@ fn electricity_meter_like_herdsman() {
     ));
 }
 
+/// herdsman's configure reads the divisor and multiplier, then asserts the values of the endpoint
+/// it configures: a value cached on another endpoint doesn't count.
+#[test]
+fn electricity_meter_checks_the_divisor_of_the_endpoint_configured() {
+    let reg = registry();
+    let def = reg.find(Some("EM Mini"), None).expect("S4EM-001PXCEU16");
+    let dev = shelly_device("EM Mini", "0x8c65a3fffe000011");
+    let read = (flat_configure(&def).into_iter())
+        .find(|a| matches!(a, Action::ReadThen(r) if r.read.is_some()))
+        .expect("the divisor read")
+        .with_default_endpoint(1);
+    let cached_on = |ep| {
+        let mut dev = dev.test_copy();
+        dev.endpoint_mut(ep).cache_attributes(
+            "haElectricalMeasurement",
+            &data(json!({"acPowerMultiplier": 1, "acPowerDivisor": 10})),
+        );
+        dev
+    };
+    let check = |dev: &DeviceRecord| {
+        resume(&reg, &def, dev, &Payload::new(), &read, &Payload::new()).map(drop)
+    };
+    assert_eq!(
+        check(&cached_on(2))
+            .expect_err("endpoint 1 has no divisor")
+            .to_string(),
+        "'acPowerDivisor' is not a number, got undefined (undefined)"
+    );
+    check(&cached_on(1)).expect("endpoint 1 has them cached");
+}
+
 /// `m.electricityMeter({cluster: "metering"})`: power from `instantaneousDemand`, energy, all
 /// from seMetering.
 #[test]
