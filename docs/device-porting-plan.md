@@ -1,7 +1,7 @@
 # Device porting plan
 
-Status: plan (December 2026, herdsman-converters 26.139.0). **4,593 of 4,739** definitions are
-ported (96.9 %); **146** are left, in 73 of herdsman's vendor files (46 partly ported, 27 not at
+Status: plan (December 2026, herdsman-converters 26.139.0). **4,611 of 4,739** definitions are
+ported (97.3 %); **128** are left, in 70 of herdsman's vendor files (43 partly ported, 27 not at
 all; 2026-12-24). The batches were sized when 788 were left; the "Left" column of the
 [overview](#3-overview) has the current counts. This plan sorts them into batches by what each
 needs, with an approximate size per batch. Ports follow the
@@ -111,7 +111,7 @@ it agreed before writing them.
 | **D2e** | Schneider Electric | 23 | 0 | L | B5, B8, B9 | done |
 | **D2f** | Sunricher | 19 | 0 | M | D1 (Namron converters) | done |
 | **D2g** | Legrand, Develco, Ubisys, OSRAM, AduroSmart, eWeLink | 36 | 0 | L | B6, B8, B9 | done |
-| **D3** | Remotes and switches with own protocols (Terncy, Candeo, Heiman, Livolo, ...) | 61 | 34 | L | B8 | partly: Terncy (13), Heiman (12), Candeo (2) done |
+| **D3** | Remotes and switches with own protocols (Terncy, Candeo, Heiman, Livolo, ...) | 61 | 16 | L | B8 | partly: Terncy (13), Heiman (12), Candeo (13), Yandex (4), Third Reality (3) done; Livolo (10), Yokis (6) left |
 | **D4** | DIY and small makers | 83 | 45 | L | B5, B7 | partly: 38 done (Bituo Technik, ShinaSystem, SmartThings, Niko, EasyIoT, custom_devices_diy, xyzroe, ...) |
 | **D5** | Long tail: vendor files with 1 to 3 definitions each | 98 | 66 | XL | | partly: about 35 done; Control4 C4-SR260, EDF Lab ZIGBEE_ERL, Tuya T000R_ZG new |
 
@@ -122,7 +122,7 @@ Totals per phase (the effort is the estimate when the plan was made):
 | A | 84 | 1 to 1.5 weeks | 0 |
 | B | 128 | 7 weeks | 1 |
 | C | 124 | 5 to 6 weeks | 0 |
-| D | 452 | 14 weeks | 145 |
+| D | 452 | 14 weeks | 127 |
 
 Phases A to C are done except for the leftovers their outcomes name. What is left needs vendor
 code or hand ports; by payoff:
@@ -529,11 +529,22 @@ batches extend it.
   `semver_compare` for the firmware check, and `e::expose_endpoints`; checked against
   herdsman's own run (`ubisys_steps.json`).
 
-**D3. Remotes and switches with own protocols** (61, L, needs B8; 34 left). Terncy (13) and
-Heiman (12) are done. Left: Candeo (11 of 13), Livolo (10), Yokis (6), Yandex (4), Third
-Reality (3). Livolo (`livolo.mLocal.poll`), Yandex (`yandex.enumLookupWithSetCommand`,
-`binaryWithSetCommand`, `reinterview`) and Yokis (`yokis.yokisCommandsExtend.*`) build on extends
-of their own; drafts show each one's source.
+**D3. Remotes and switches with own protocols** (61, L, needs B8; 16 left). Terncy (13),
+Heiman (12), Candeo, Yandex and Third Reality are done. Left: Livolo (10) and Yokis (6).
+Livolo (`livolo.mLocal.poll`) writes with made-up data types (1, 2, 4, 136), reserved bits, a
+fixed direction and transaction number, so it needs raw frames; Yokis
+(`yokis.yokisCommandsExtend.*`) builds on about 2000 lines of extends of its own.
+
+* **Candeo, Yandex and Third Reality, done** (2026-12-25), in Rhai: Candeo's switch type and
+  minimum brightness, the rotary dimmer pro's knob and the fused spur's child lock
+  (`candeo/base/local.rhai`), Yandex's `reinterview()` (`yandex/base/local.rhai`; until a
+  configure after a restart it binds to group 1, as herdsman's closure variable does), Third
+  Reality's scale and its soil moisture and filter sensors with conditional exposes. New:
+  `zcl::remove_endpoint` (herdsman `device.endpoints.splice`), `zcl::bind(.., #{ target_group })`
+  and `zcl::log_error`. The meters' configure now fails as herdsman's does when the device
+  doesn't answer a divisor or multiplier (herdsman asserts them even for a forced change).
+  Checked against herdsman's own run (`fixtures/d3_steps.json`); the recorder routes a `/set` of
+  a key with an endpoint name and records `device.interview()` and removed endpoints.
 
 * **Terncy, done** (2026-12-11): the 13 definitions, exposes identical to zigbee2mqtt's. Rhai
   in `crates/devices/definitions/terncy/` with a base module (the AduroSmart and dimmer custom clusters with their

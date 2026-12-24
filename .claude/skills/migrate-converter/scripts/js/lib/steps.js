@@ -53,6 +53,12 @@ class Endpoint {
   getInputClusters() {
     return this.inputClusters.map(this.cluster);
   }
+  supportsOutputCluster(cluster) {
+    return this.getOutputClusters().some((c) => c.ID === cluster || c.name === cluster);
+  }
+  getOutputClusters() {
+    return this.outputClusters.map(this.cluster);
+  }
   save() {}
   saveClusterAttributeKeyValue(cluster, values) {
     this.cache(cluster, values);
@@ -98,6 +104,8 @@ class Endpoint {
     return this.send({ send_report: cluster, attributes }, options);
   }
   bind(cluster, target) {
+    // a number is a group
+    if (typeof target === 'number') return this.send({ bind: cluster, group: target });
     return this.send({ bind: cluster, ...(target.ID === 1 ? {} : { target: target.ID }) });
   }
   addBinding(cluster, target) {
@@ -197,6 +205,10 @@ async function run(spec, { json, values, clock, polls, reset }) {
     addCustomCluster(name, cluster) {
       device.customClusters[name] = cluster;
     },
+    // recorded like a request (an answer `{"error"}` fails it); the endpoints stay
+    interview(ignoreCache) {
+      return send({ interview: ignoreCache ?? false });
+    },
     save() {},
   });
   // its custom clusters name those of the endpoints
@@ -206,6 +218,7 @@ async function run(spec, { json, values, clock, polls, reset }) {
     ([id, e]) => new Endpoint(device, Number(id), e, { send, saved }),
   );
   device.getEndpoint = (id) => device.endpoints.find((e) => e.ID === id);
+  const endpointIds = device.endpoints.map((e) => e.ID).join();
   const def = await hc.findByDevice(device);
   const coordinator = { type: 'Coordinator', getEndpoint: (ID) => ({ ID }) };
   let state = {};
@@ -222,13 +235,28 @@ async function run(spec, { json, values, clock, polls, reset }) {
     async configure() {
       await def.configure?.(device, { ID: 1, getDevice: () => coordinator }, def);
     },
-    async set({ key, value }) {
+    async set({ key: raw, value, message }) {
+      // zigbee2mqtt's routing of a key with an endpoint name (`state_l1`): the converter gets
+      // the key without it, `endpoint_name` and that endpoint; the message loses the name too
+      const names = def.endpoint?.(device) ?? {};
+      const name = Object.keys(names).find((n) => raw.endsWith(`_${n}`) && n !== 'default');
+      const key = name === undefined ? raw : raw.slice(0, -name.length - 1);
+      const strip = (m) =>
+        Object.fromEntries(Object.entries(m).map(([k, v]) => [name !== undefined && k.endsWith(`_${name}`) ? k.slice(0, -name.length - 1) : k, v]));
       const converter = def.toZigbee.find((c) => c.key?.includes(key));
-      const meta = { state: { ...state }, message: { [key]: value }, device, mapped: def, options, publish() {} };
+      const meta = {
+        state: { ...state },
+        message: strip(message ?? { [raw]: value }),
+        device,
+        mapped: def,
+        options,
+        publish() {},
+        ...(name === undefined ? {} : { endpoint_name: name }),
+      };
       // zigbee2mqtt's endpoint of a `/set` without one: the definition's `default`, else the first
-      const id = def.endpoint?.(device)?.default;
+      const id = name === undefined ? names.default : names[name];
       const entity = (id === undefined ? undefined : device.getEndpoint(id)) ?? device.endpoints[0];
-      const result = await converter.convertSet(entity, key, value, meta);
+      const result = await converter.convertSet(entity, key, (message ?? { [raw]: value })[raw], meta);
       return result?.state ?? {};
     },
     async get({ key }) {
@@ -320,6 +348,7 @@ async function run(spec, { json, values, clock, polls, reset }) {
         ...(saved.length ? { saved: json(saved) } : {}),
         ...(changed ? { exposes_changed: changed } : {}),
         meta,
+        ...(device.endpoints.map((e) => e.ID).join() === endpointIds ? {} : { endpoints: device.endpoints.map((e) => e.ID) }),
         ...(device.softwareBuildID === undefined ? {} : { sw_build_id: device.softwareBuildID }),
       },
     });

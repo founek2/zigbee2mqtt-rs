@@ -47,6 +47,13 @@ pub enum DeviceField {
     EntityMeta { endpoint: u8, key: String },
 }
 
+/// The level of an [`Action::Log`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LogLevel {
+    Warning,
+    Error,
+}
+
 /// The cluster list of an endpoint that [`Action::AttachCluster`] adds to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ClusterSide {
@@ -186,6 +193,10 @@ pub enum Action {
         cluster: String,
         side: ClusterSide,
     },
+    /// herdsman `const i = device.endpoints.indexOf(device.getEndpoint(n)); if (i !== -1) {
+    /// device.endpoints.splice(i, 1); device.save(); }`: forgets an endpoint of the device in
+    /// the database (Candeo's rotary dimmers, whose endpoint 3 isn't used).
+    RemoveEndpoint { endpoint: u8 },
     /// herdsman `endpoint.addBinding(cluster, target)`: records a binding the device has by
     /// itself (a factory default) in the database, without asking for it.
     RecordBinding {
@@ -248,9 +259,9 @@ pub enum Action {
     },
     /// Fails with `message` (herdsman converters throwing their own error).
     Fail(String),
-    /// Logs a warning (herdsman `logger.warning(..)` in a `catch`): in a [`Action::Try`] fallback
-    /// `{error}` is replaced by the error.
-    Warn(String),
+    /// Logs `message` when it runs (herdsman `logger.warning(..)` / `logger.error(..)`, mostly in
+    /// a `catch`): in a [`Action::Try`] fallback `{error}` is replaced by the error.
+    Log { level: LogLevel, message: String },
     /// The write `action` (a [`ZclAction::Write`], possibly with options) with each attribute set
     /// to the local time in seconds since the epoch when it runs: `m.writeTimeDaily`'s genTime
     /// `time`, Sinopé's `currentTimeToDisplay` (herdsman `getTime() / 1000 -
@@ -290,6 +301,14 @@ impl Action {
     /// In a [`Action::Try`] fallback, the error caught (in an [`Action::Fail`] message and the
     /// strings of an [`Action::PublishState`]).
     pub const CAUGHT_ERROR: &str = "{error}";
+
+    /// [`Action::Log`] at warning level.
+    pub fn warn(message: impl Into<String>) -> Action {
+        Action::Log {
+            level: LogLevel::Warning,
+            message: message.into(),
+        }
+    }
 
     /// In a [`Action::Try`] fallback: fails with the error caught, as it is (herdsman's
     /// `throw error` in a `catch`).
@@ -477,11 +496,12 @@ impl Action {
             | Action::CancelTimers { .. }
             | Action::CancelTimersOfAll { .. }
             | Action::AttachCluster { .. }
+            | Action::RemoveEndpoint { .. }
             | Action::RecordBinding { .. }
             | Action::EnsureIasEnrollment { .. }
             | Action::Restore(_)
             | Action::Fail(_)
-            | Action::Warn(_)
+            | Action::Log { .. }
             | Action::WriteLocalTime(..)
             | Action::ReadInBatches { .. }) => leaf,
         }

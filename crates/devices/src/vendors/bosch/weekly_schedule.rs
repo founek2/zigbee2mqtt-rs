@@ -388,7 +388,7 @@ pub fn ra_weekly_schedule() -> Extend {
     // a thermostat that doesn't answer must not fail the whole configure
     let read_all = Action::Try {
         actions: Day::all().map(read_day).collect(),
-        fallback: vec![Action::Warn(format!(
+        fallback: vec![Action::warn(format!(
             "Reading the weekly schedule failed during configure: {}",
             Action::CAUGHT_ERROR
         ))],

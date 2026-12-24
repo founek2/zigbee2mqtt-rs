@@ -67,13 +67,15 @@ impl<'a> Options<'a> {
     }
 
     /// What a binding goes to: the endpoint `target_endpoint` of the device with the IEEE
-    /// address `target`, the coordinator without them.
+    /// address `target`, else the group `target_group` (where the function accepts it), else the
+    /// coordinator.
     pub(super) fn bind_target(&self) -> RhaiResult<Option<BindTarget>> {
         let target = self.map.get("target").map(ToString::to_string);
         let target = target.map(|t| t.parse().map_err(|e| format!("target '{t}': {e}")));
         match (target.transpose()?, self.int("target_endpoint")?) {
             (Some(ieee), Some(endpoint)) => Ok(Some(BindTarget::Endpoint { ieee, endpoint })),
-            (None, None) => Ok(None),
+            // herdsman's `bind(cluster, groupID)`: a number is a group
+            (None, None) => Ok(self.int("target_group")?.map(|id| BindTarget::Group { id })),
             _ => Err("target and target_endpoint go together".into()),
         }
     }

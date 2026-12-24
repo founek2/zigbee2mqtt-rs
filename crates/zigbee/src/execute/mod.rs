@@ -20,7 +20,7 @@ use anyhow::Result;
 use futures::future::BoxFuture;
 
 use super::{CoreResult, Zigbee};
-use devices::{Action, Definition, DeviceField, Payload, ZclAction, ZclOptions};
+use devices::{Action, Definition, DeviceField, LogLevel, Payload, ZclAction, ZclOptions};
 use model::database::DeviceRecord;
 use protocol::types::{EntityId, Ieee};
 
@@ -141,8 +141,11 @@ impl Zigbee {
             Action::Zcl(zcl) => self.zcl_for(target, zcl, &ZclOptions::default()).await,
             Action::WithOptions { options, action } => self.zcl_for(target, action, options).await,
             Action::Fail(message) => Err(anyhow::anyhow!("{message}")),
-            Action::Warn(message) => {
-                tracing::warn!("{target}: {message}");
+            Action::Log { level, message } => {
+                match level {
+                    LogLevel::Warning => tracing::warn!("{target}: {message}"),
+                    LogLevel::Error => tracing::error!("{target}: {message}"),
+                }
                 Ok(())
             }
             Action::Timer { key, ms, action } => {
@@ -187,6 +190,12 @@ impl Zigbee {
                 Some(ieee) => self.attach_cluster(ieee, *endpoint, cluster, *side),
                 None => Ok(()),
             },
+            Action::RemoveEndpoint { endpoint } => {
+                if let Some(ieee) = device_only(target, action) {
+                    self.remove_endpoint(ieee, *endpoint);
+                }
+                Ok(())
+            }
             Action::RecordBinding {
                 endpoint,
                 cluster,

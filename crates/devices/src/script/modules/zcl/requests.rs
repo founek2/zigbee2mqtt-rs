@@ -308,8 +308,11 @@ fn configure_reporting(cluster: &str, items: Vec<ReportingItem>, opts: &Map) -> 
     })
 }
 
+/// `zcl::bind(cluster, #{ endpoint, target, target_endpoint })`, or `#{ target_group: id }` for
+/// herdsman's `endpoint.bind(cluster, groupID)` (a number is a group, created when missing).
 fn bind(cluster: &str, opts: &Map) -> RhaiResult<Action> {
-    let o = Options::new("bind", opts, &[&["endpoint", "target", "target_endpoint"]])?;
+    let keys = ["endpoint", "target", "target_endpoint", "target_group"];
+    let o = Options::new("bind", opts, &[&keys])?;
     Ok(Action::Zcl(ZclAction::Bind {
         endpoint: o.endpoint()?,
         cluster: cluster.into(),

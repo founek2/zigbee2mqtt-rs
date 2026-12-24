@@ -1,0 +1,1240 @@
+[
+ {
+  "model": "C204",
+  "model_id": "C204",
+  "manufacturer": "Candeo",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     4,
+     5,
+     6,
+     8,
+     1794,
+     2820
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "genBasic",
+    "type": "attributeReport",
+    "data": {
+     "34819": 0
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genBasic",
+    "type": "attributeReport",
+    "data": {
+     "34819": 5
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genBasic",
+    "type": "readResponse",
+    "data": {
+     "34819": 1
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genBasic",
+    "type": "attributeReport",
+    "data": {
+     "30729": 4
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genBasic",
+    "type": "attributeReport",
+    "data": {
+     "30729": 237
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genBasic",
+    "type": "attributeReport",
+    "data": {
+     "30729": 120
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "set",
+    "key": "external_switch_type",
+    "value": "toggle"
+   },
+   {
+    "do": "set",
+    "key": "external_switch_type",
+    "value": "1"
+   },
+   {
+    "do": "set",
+    "key": "external_switch_type",
+    "value": 1
+   },
+   {
+    "do": "set",
+    "key": "minimum_brightness_level",
+    "value": 25
+   },
+   {
+    "do": "set",
+    "key": "minimum_brightness_level",
+    "value": 60
+   },
+   {
+    "do": "set",
+    "key": "minimum_brightness_level",
+    "value": -3
+   },
+   {
+    "do": "set",
+    "key": "minimum_brightness_level",
+    "value": 12.6
+   },
+   {
+    "do": "set",
+    "key": "minimum_brightness_level",
+    "value": "20"
+   },
+   {
+    "do": "get",
+    "key": "external_switch_type"
+   },
+   {
+    "do": "get",
+    "key": "minimum_brightness_level"
+   }
+  ]
+ },
+ {
+  "model": "C203",
+  "model_id": "HK-LN-DIM-A",
+  "manufacturer": "Candeo",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     4,
+     5,
+     6,
+     8,
+     1794,
+     2820
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   }
+  ]
+ },
+ {
+  "model": "C-ZB-DM204v2",
+  "model_id": "C-ZB-DM204V2",
+  "manufacturer": "Candeo",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     4,
+     5,
+     6,
+     8,
+     1794,
+     2820
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "set",
+    "key": "minimum_brightness_level",
+    "value": 50
+   }
+  ]
+ },
+ {
+  "model": "C205",
+  "model_id": "C205",
+  "manufacturer": "Candeo",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     4,
+     5,
+     6
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "set",
+    "key": "external_switch_type",
+    "value": "momentary"
+   },
+   {
+    "do": "receive",
+    "cluster": "genBasic",
+    "type": "attributeReport",
+    "data": {
+     "34819": 1
+    },
+    "endpoint": 1
+   }
+  ]
+ },
+ {
+  "model": "C-ZB-SM205-2G",
+  "model_id": "C-ZB-SM205-2G",
+  "manufacturer": "Candeo",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     4,
+     5,
+     6,
+     1794,
+     2820
+    ]
+   },
+   "2": {
+    "clusters": [
+     3,
+     4,
+     5,
+     6
+    ]
+   },
+   "11": {
+    "clusters": [
+     0
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "set",
+    "key": "external_switch_type_e11",
+    "value": "toggle"
+   },
+   {
+    "do": "receive",
+    "cluster": "genBasic",
+    "type": "attributeReport",
+    "data": {
+     "34819": 0
+    },
+    "endpoint": 11
+   },
+   {
+    "do": "set",
+    "key": "state_l2",
+    "value": "ON"
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "attributeReport",
+    "data": {
+     "onOff": 1
+    },
+    "endpoint": 2
+   }
+  ]
+ },
+ {
+  "model": "C-ZB-SM30-2G",
+  "model_id": "C-ZB-SM30-2G",
+  "manufacturer": "Candeo",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     4,
+     5,
+     6,
+     1794,
+     2820
+    ]
+   },
+   "2": {
+    "clusters": [
+     3,
+     4,
+     5,
+     6
+    ]
+   },
+   "3": {
+    "clusters": [
+     6
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "answers": [
+     {},
+     {
+      "error": "Read failed",
+      "status": 134
+     }
+    ]
+   },
+   {
+    "do": "set",
+    "key": "power_on_behavior_l1",
+    "value": "previous"
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "attributeReport",
+    "data": {
+     "startUpOnOff": 2
+    },
+    "endpoint": 2
+   }
+  ]
+ },
+ {
+  "model": "C-ZB-RD1Pv2-DIM",
+  "model_id": "C-ZB-RD1Pv2-DIM",
+  "manufacturer": "Candeo",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     4,
+     5,
+     6,
+     8,
+     1794,
+     2820
+    ]
+   },
+   "2": {
+    "outputs": [
+     6,
+     8
+    ]
+   },
+   "3": {
+    "clusters": [
+     6
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "attributeReport",
+    "data": {
+     "32768": 1
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "attributeReport",
+    "data": {
+     "32768": 0
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "set",
+    "key": "rem_lite_ep2",
+    "value": "on"
+   },
+   {
+    "do": "set",
+    "key": "rem_lite_ep2",
+    "value": "OFF"
+   },
+   {
+    "do": "set",
+    "key": "rem_lite_ep2",
+    "value": "maybe"
+   },
+   {
+    "do": "get",
+    "key": "rem_lite_ep2"
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "commandOff",
+    "data": {},
+    "endpoint": 2
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "commandToggle",
+    "data": {},
+    "endpoint": 2
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "commandRelease",
+    "data": {},
+    "endpoint": 2
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "commandOn",
+    "data": {},
+    "endpoint": 2
+   }
+  ]
+ },
+ {
+  "model": "C-ZB-RD1P-DPM",
+  "model_id": "C-ZB-RD1Pv2-DPM",
+  "manufacturer": "Candeo",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     4,
+     5,
+     6,
+     8,
+     1794,
+     2820
+    ]
+   },
+   "2": {
+    "outputs": [
+     6,
+     8
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "genLevelCtrl",
+    "type": "commandMoveWithOnOff",
+    "data": {
+     "movemode": 1,
+     "rate": 20
+    },
+    "endpoint": 2
+   },
+   {
+    "do": "receive",
+    "cluster": "genLevelCtrl",
+    "type": "commandMoveWithOnOff",
+    "data": {
+     "movemode": 0,
+     "rate": 20
+    },
+    "endpoint": 2
+   },
+   {
+    "do": "receive",
+    "cluster": "genLevelCtrl",
+    "type": "commandStepWithOnOff",
+    "data": {
+     "stepmode": 1,
+     "stepsize": 10,
+     "transtime": 0
+    },
+    "endpoint": 2
+   },
+   {
+    "do": "receive",
+    "cluster": "genLevelCtrl",
+    "type": "commandStepWithOnOff",
+    "data": {
+     "stepmode": 0,
+     "stepsize": 10,
+     "transtime": 0
+    },
+    "endpoint": 2
+   },
+   {
+    "do": "receive",
+    "cluster": "genLevelCtrl",
+    "type": "commandStop",
+    "data": {},
+    "endpoint": 2
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "commandOn",
+    "data": {},
+    "endpoint": 2
+   }
+  ]
+ },
+ {
+  "model": "C-ZB-RD1P-REM",
+  "model_id": "C-ZB-RD1P-REM",
+  "manufacturer": "Candeo",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     1794,
+     2820
+    ]
+   },
+   "2": {
+    "outputs": [
+     6,
+     8
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "commandToggle",
+    "data": {},
+    "endpoint": 2
+   },
+   {
+    "do": "receive",
+    "cluster": "genLevelCtrl",
+    "type": "commandStepWithOnOff",
+    "data": {
+     "stepmode": 1,
+     "stepsize": 10,
+     "transtime": 0
+    },
+    "endpoint": 2
+   }
+  ]
+ },
+ {
+  "model": "C-ZB-SSFS",
+  "model_id": "C-ZB-SSFS",
+  "manufacturer": "Candeo",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     4,
+     5,
+     6,
+     1794,
+     2820
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "attributeReport",
+    "data": {
+     "32770": 2
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "attributeReport",
+    "data": {
+     "32770": 0
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "attributeReport",
+    "data": {
+     "32768": 1
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "attributeReport",
+    "data": {
+     "32768": 0
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "ON"
+   },
+   {
+    "do": "options",
+    "options": {
+     "enforce_child_lock": "ON"
+    }
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "OFF"
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "message": {
+     "state": "ON",
+     "on_time": 50
+    }
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "TOGGLE"
+   },
+   {
+    "do": "set",
+    "key": "power_on_behavior",
+    "value": "Previous"
+   },
+   {
+    "do": "set",
+    "key": "power_on_behavior",
+    "value": "never"
+   },
+   {
+    "do": "set",
+    "key": "child_lock",
+    "value": "LOCK"
+   },
+   {
+    "do": "set",
+    "key": "child_lock",
+    "value": "unlock"
+   },
+   {
+    "do": "get",
+    "key": "power_on_behavior"
+   },
+   {
+    "do": "get",
+    "key": "child_lock"
+   }
+  ]
+ },
+ {
+  "model": "YNDX_00537",
+  "model_id": "YNDX-00537",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     4,
+     5,
+     6,
+     64515
+    ]
+   },
+   "2": {
+    "outputs": [
+     6
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "event",
+    "event": "announce"
+   },
+   {
+    "do": "configure"
+   },
+   {
+    "do": "event",
+    "event": "announce"
+   },
+   {
+    "do": "event",
+    "event": "announce",
+    "answers": [
+     {
+      "error": "Interview failed because can not get node descriptor ('0x54ef441000654321')"
+     }
+    ]
+   },
+   {
+    "do": "event",
+    "event": "announce",
+    "answers": [
+     {},
+     {
+      "error": "Bind failed"
+     }
+    ]
+   },
+   {
+    "do": "set",
+    "key": "power_type",
+    "value": "low"
+   },
+   {
+    "do": "set",
+    "key": "power_type",
+    "value": "huge"
+   },
+   {
+    "do": "set",
+    "key": "switch_type_1",
+    "value": "button"
+   },
+   {
+    "do": "get",
+    "key": "power_type"
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificYandex",
+    "type": "attributeReport",
+    "data": {
+     "powerType": 1
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificYandex",
+    "type": "attributeReport",
+    "data": {
+     "switchType": 2
+    },
+    "endpoint": 1
+   }
+  ]
+ },
+ {
+  "model": "YNDX_00538",
+  "model_id": "YNDX-00538",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     6,
+     64515
+    ]
+   },
+   "2": {
+    "clusters": [
+     6,
+     64515
+    ]
+   },
+   "3": {
+    "outputs": [
+     6
+    ]
+   },
+   "4": {
+    "outputs": [
+     6
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "event",
+    "event": "announce"
+   },
+   {
+    "do": "set",
+    "key": "interlock",
+    "value": "ON"
+   },
+   {
+    "do": "set",
+    "key": "interlock",
+    "value": "OFF"
+   },
+   {
+    "do": "set",
+    "key": "switch_type_2",
+    "value": "decoupled"
+   },
+   {
+    "do": "set",
+    "key": "state_2",
+    "value": "ON"
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificYandex",
+    "type": "attributeReport",
+    "data": {
+     "switchType": 1
+    },
+    "endpoint": 2
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificYandex",
+    "type": "attributeReport",
+    "data": {
+     "interlock": 1
+    },
+    "endpoint": 1
+   }
+  ]
+ },
+ {
+  "model": "YNDX_00531",
+  "model_id": "YNDX-00531",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     6,
+     64515
+    ]
+   },
+   "2": {
+    "outputs": [
+     6
+    ]
+   },
+   "3": {
+    "outputs": [
+     6
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "event",
+    "event": "announce"
+   },
+   {
+    "do": "set",
+    "key": "operation_mode_1",
+    "value": "decoupled"
+   },
+   {
+    "do": "set",
+    "key": "led_indicator",
+    "value": "ON"
+   },
+   {
+    "do": "set",
+    "key": "power_type",
+    "value": "full"
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificYandex",
+    "type": "attributeReport",
+    "data": {
+     "switchMode": 3
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificYandex",
+    "type": "attributeReport",
+    "data": {
+     "ledIndicator": 0
+    },
+    "endpoint": 1
+   }
+  ]
+ },
+ {
+  "model": "YNDX_00532",
+  "model_id": "YNDX-00532",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     6,
+     64515
+    ]
+   },
+   "2": {
+    "clusters": [
+     6,
+     64515
+    ]
+   },
+   "3": {
+    "outputs": [
+     6
+    ]
+   },
+   "4": {
+    "outputs": [
+     6
+    ]
+   },
+   "5": {
+    "outputs": [
+     6
+    ]
+   },
+   "6": {
+    "outputs": [
+     6
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "event",
+    "event": "announce"
+   },
+   {
+    "do": "set",
+    "key": "operation_mode_2",
+    "value": "up_decoupled"
+   },
+   {
+    "do": "set",
+    "key": "operation_mode_1",
+    "value": "control_relay"
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificYandex",
+    "type": "attributeReport",
+    "data": {
+     "switchMode": 1
+    },
+    "endpoint": 2
+   }
+  ]
+ },
+ {
+  "model": "3RKS030Z",
+  "model_id": "3RKS030Z",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     65292
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "3rScaleSensorcluster",
+    "type": "attributeReport",
+    "data": {
+     "readWeight": 1000
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "3rScaleSensorcluster",
+    "type": "attributeReport",
+    "data": {
+     "readWeight": 453
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "3rScaleSensorcluster",
+    "type": "attributeReport",
+    "data": {
+     "readWeight": 0
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "3rScaleSensorcluster",
+    "type": "attributeReport",
+    "data": {
+     "readWeight": -250
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "3rScaleSensorcluster",
+    "type": "attributeReport",
+    "data": {
+     "1": 2268
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "3rScaleSensorcluster",
+    "type": "attributeReport",
+    "data": {
+     "attr2": 5
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "set",
+    "key": "reset_button",
+    "value": "RESET"
+   },
+   {
+    "do": "set",
+    "key": "start_report_button",
+    "value": "START"
+   },
+   {
+    "do": "set",
+    "key": "stop_report_button",
+    "value": "STOP"
+   },
+   {
+    "do": "set",
+    "key": "set_weight_button",
+    "value": "100"
+   },
+   {
+    "do": "set",
+    "key": "set_weight_button",
+    "value": 200
+   },
+   {
+    "do": "set",
+    "key": "set_weight_button",
+    "value": "300"
+   },
+   {
+    "do": "set",
+    "key": "convert_gram_to_pound_ounce",
+    "value": "CONVERT"
+   }
+  ]
+ },
+ {
+  "model": "3RSM0147Z",
+  "model_id": "3RSM0147Z",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     1026,
+     1032,
+     65281
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "msSoilMoisture",
+    "type": "attributeReport",
+    "data": {
+     "measuredValue": 4550
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "msRelativeHumidity",
+    "type": "attributeReport",
+    "data": {
+     "measuredValue": 3000
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "get",
+    "key": "soil_moisture"
+   }
+  ]
+ },
+ {
+  "model": "3RSM0147Z",
+  "model_id": "3RSM0147Z",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     1026
+    ]
+   },
+   "2": {
+    "clusters": [
+     1029
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "msRelativeHumidity",
+    "type": "attributeReport",
+    "data": {
+     "measuredValue": 3125
+    },
+    "endpoint": 2
+   },
+   {
+    "do": "receive",
+    "cluster": "msSoilMoisture",
+    "type": "attributeReport",
+    "data": {
+     "measuredValue": 4550
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "get",
+    "key": "soil_moisture"
+   }
+  ]
+ },
+ {
+  "model": "3RAP0149BZ",
+  "model_id": "3RAP0149BZ",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     12,
+     1027
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "msPressureMeasurement",
+    "type": "attributeReport",
+    "data": {
+     "measuredValue": 1013
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genAnalogInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 42.5
+    },
+    "endpoint": 1
+   }
+  ]
+ },
+ {
+  "model": "3RAP0149BZ",
+  "model_id": "3RAP0149BZ",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     12
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "configure"
+   },
+   {
+    "do": "get",
+    "key": "dirty_level"
+   }
+  ]
+ }
+]

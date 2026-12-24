@@ -80,14 +80,17 @@ fn answers_of(step: &Json) -> impl Iterator<Item = Answer> {
 }
 
 /// Runs a step: what it gives, as the recorder has it.
-fn run_step(live: &mut Live, step: &Json) -> Json {
+fn run_step(live: &mut Live, step: &Json, endpoints: &[u8]) -> Json {
     advance_clock(step["after"].as_u64().unwrap_or(0));
     live.answers = answers_of(step).collect();
     let mut out = json!({});
     let key = step["key"].as_str().unwrap_or_default();
     let result = match step["do"].as_str().expect("do") {
         "configure" => live.configure().map(|()| json!({})),
-        "set" => live.set(key, step["value"].clone()),
+        "set" => match step.get("message") {
+            Some(message) => live.set_in(key, message.clone()),
+            None => live.set(key, step["value"].clone()),
+        },
         "get" => live.get(key).map(|()| json!({})),
         "receive" => Ok(live.receive(&ZclMessage {
             endpoint: serde_json::from_value(step["endpoint"].clone()).unwrap_or(1),
@@ -148,6 +151,9 @@ fn run_step(live: &mut Live, step: &Json) -> Json {
         out["exposes_changed"] = json!(changed);
     }
     out["meta"] = Json::Object(live.dev.meta.clone());
+    if live.dev.ep_list != endpoints {
+        out["endpoints"] = json!(live.dev.ep_list);
+    }
     if let Some(id) = &live.dev.sw_build_id {
         out["sw_build_id"] = json!(id);
     }
@@ -172,7 +178,21 @@ fn sent_by(live: &mut Live) -> Json {
                 _ => None,
             };
             let mut json = action_json(&live.def, request, false);
-            json["endpoint"] = json!(endpoint.unwrap_or(live.dev.ep_list[0]));
+            // an attribute herdsman reads by ID (`[0x8803]`) is a number in its recording
+            let is_read = json.get("read").is_some();
+            if let Some(attributes) = json.get_mut("attributes").and_then(Json::as_array_mut)
+                && is_read
+            {
+                for a in attributes {
+                    if let Some(id) = a.as_str().and_then(|a| a.parse::<u16>().ok()) {
+                        *a = json!(id);
+                    }
+                }
+            }
+            // the interview is of the device
+            if !matches!(request, Action::Interview { .. }) {
+                json["endpoint"] = json!(endpoint.unwrap_or(live.dev.ep_list[0]));
+            }
             json
         })
         .collect()
@@ -222,10 +242,11 @@ fn replay_steps(fixture: &str) {
     let mut failures = vec![];
     for device in fixture.into_iter().map(big_ints) {
         let mut live = Live::new(device_of_steps(&device));
+        let endpoints = live.dev.ep_list.clone();
         assert_eq!(live.def.model, device["model"]);
         advance_clock(STEPS_START - date_now());
         for (i, step) in (device["steps"].as_array().expect("steps").iter()).enumerate() {
-            let got = settled(&run_step(&mut live, step));
+            let got = settled(&run_step(&mut live, step, &endpoints));
             if !same(&live.def, &got, &settled(&step["expected"])) {
                 failures.push(format!("{} step {i} {step}\n  got {got}", live.def.model));
             }
@@ -255,4 +276,13 @@ fn d2g_vendors_go_on_as_with_herdsman() {
 #[test]
 fn ubisys_goes_on_as_with_herdsman() {
     replay_steps(include_str!("fixtures/ubisys_steps.json"));
+}
+
+/// D3: Candeo's switch type and minimum brightness, the rotary dimmer pro's knob and its endpoint
+/// 3 removed, the fused spur's child lock; Yandex's re-interview on `deviceAnnounce` (to group 1
+/// until a configure) and its set commands per endpoint; Third Reality's scale, soil moisture
+/// and filter sensors.
+#[test]
+fn d3_vendors_go_on_as_with_herdsman() {
+    replay_steps(include_str!("fixtures/d3_steps.json"));
 }

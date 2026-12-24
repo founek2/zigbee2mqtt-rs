@@ -122,6 +122,17 @@ impl Zigbee {
         Ok(())
     }
 
+    /// [`devices::Action::RemoveEndpoint`]: the record is saved only when the device had the
+    /// endpoint.
+    pub(super) fn remove_endpoint(&self, ieee: Ieee, endpoint: u8) {
+        let had = (self.device(ieee)).is_some_and(|d| d.ep_list.contains(&endpoint));
+        if had {
+            self.update_device(ieee, Change::Structural, |d| {
+                d.remove_endpoint(endpoint);
+            });
+        }
+    }
+
     /// [`devices::Action::RecordBinding`]: a binding of an endpoint the device has, unless it is
     /// recorded already.
     pub(super) fn record_binding(
@@ -198,6 +209,27 @@ mod tests {
         let binds = &dev.endpoint(21).expect("endpoint 21").binds;
         assert_eq!(binds, &[BindRecord { cluster: 6, target }]);
         assert!(dev.endpoint(22).is_none(), "the device has no endpoint 22");
+    }
+
+    /// herdsman `device.endpoints.splice(..); device.save()`: the endpoint leaves `epList` and
+    /// the endpoints; one the device doesn't have changes nothing (and isn't saved).
+    #[tokio::test]
+    async fn an_endpoint_is_removed_from_the_record() {
+        let (core, _host) = core();
+        let remove = |endpoint| Action::RemoveEndpoint { endpoint };
+        core.execute_on(&Target::Device(IEEE), &remove(3))
+            .await
+            .expect("removed");
+        let dev = core.device(IEEE).expect("the device");
+        assert_eq!(dev.ep_list, [21]);
+        assert!(dev.endpoint(3).is_none());
+        let saved = |c: &Zigbee| !c.take_dirty(Change::Structural).expect("writes").is_empty();
+        assert!(saved(&core), "the record is saved");
+        core.execute_on(&Target::Device(IEEE), &remove(4))
+            .await
+            .expect("nothing to remove");
+        assert!(!saved(&core), "nothing is saved");
+        assert_eq!(core.device(IEEE).expect("the device").ep_list, [21]);
     }
 
     /// Only a Z-Stack coordinator has the endpoint 11 the Wiser thermostats are bound to.

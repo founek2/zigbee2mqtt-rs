@@ -143,10 +143,12 @@ pub(super) fn action_json(def: &Definition, a: &Action, with_seq: bool) -> Json 
         }) => json!({"response": cluster, "name": command, "payload": payload}),
         Action::Zcl(ZclAction::Bind { cluster, to, .. }) => {
             let mut out = json!({"bind": cluster});
-            if let Some(BindTarget::Endpoint { endpoint, .. }) = to
-                && *endpoint != 1
-            {
-                out["target"] = json!(endpoint);
+            match to {
+                Some(BindTarget::Endpoint { endpoint, .. }) if *endpoint != 1 => {
+                    out["target"] = json!(endpoint);
+                }
+                Some(BindTarget::Group { id }) => out["group"] = json!(id),
+                _ => {}
             }
             out
         }
@@ -216,6 +218,7 @@ pub(super) fn action_json(def: &Definition, a: &Action, with_seq: bool) -> Json 
         ),
         Action::Optional(action) => action_json(def, action, with_seq),
         Action::PublishState(payload) => json!({"publish": payload}),
+        Action::Interview { ignore_cache } => json!({"interview": ignore_cache}),
         other => json!({"unexpected": format!("{other:?}")}),
     }
 }

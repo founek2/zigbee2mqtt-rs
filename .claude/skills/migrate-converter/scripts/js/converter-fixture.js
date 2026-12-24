@@ -35,7 +35,9 @@
 // attribute name or ID → value, `null` for one that fails), a set's `message` (the whole `/set` payload) and `seq: true` (records the sequence number of the datapoint commands; only
 // for converters that give it themselves, the others count).
 // What goes on over several messages is a device's `steps` (lib/steps.js), which run one after
-// another on the same device: `{"do": "configure"}`, `{"do": "set", "key", "value"}`, `{"do": "get", "key"}`,
+// another on the same device: `{"do": "configure"}`, `{"do": "set", "key", "value"}` (a key with
+// an endpoint name, `state_l1`, routed to that endpoint as zigbee2mqtt does; `message` instead
+// of `value` for a whole `/set` payload), `{"do": "get", "key"}`,
 // `{"do": "receive", "cluster", "type", "data", "endpoint"}`, `{"do": "event", "event":
 // "start" | "announce" | "joined" | "network_address" | "interviewed"}`, `{"do": "options", "options"}`
 // (the user changes them), `{"do": "poll", "index"}`, `{"do": "timer",
@@ -46,6 +48,8 @@
 // [{"cluster", "attribute", "type", "min", "max", "change", "code"}], "attributes":
 // {"<cluster>": {"<attribute>": value}}}` (the last are the values herdsman has cached), and
 // optionally its `app_version`, `sw_build_id` and `hw_version` (what a configure looks at).
+// `device.interview()` is recorded as `{interview}`, a bind to a group as `{bind, group}`; a
+// step after which the device has other endpoints (`device.endpoints.splice`) records them.
 // A 64-bit value is `{"bigint": "123"}`, in the spec and in what is recorded.
 // Needs zigbee-herdsman-converters resolvable from NODE_PATH (see hc-setup.sh).
 const fs = require('node:fs');

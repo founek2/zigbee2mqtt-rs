@@ -45,7 +45,7 @@ pub(super) fn restore(with_state: bool) -> Action {
         actions.push(read_mode());
         vec![Action::Try {
             actions,
-            fallback: vec![Action::Warn(format!(
+            fallback: vec![Action::warn(format!(
                 "Aqara W100: failed to restore '{}' ({})",
                 device.ieee_addr,
                 Action::CAUGHT_ERROR
@@ -94,7 +94,7 @@ fn options_changed(cx: &ContinuationCx) -> Vec<Action> {
     if subscribed(cx.meta) {
         steps.push(Action::Try {
             actions: subscribe(cx.meta, cx.meta.options),
-            fallback: vec![Action::Warn(format!(
+            fallback: vec![Action::warn(format!(
                 "Aqara W100: failed to apply the options of '{}' ({})",
                 cx.meta.device.ieee_addr,
                 Action::CAUGHT_ERROR
@@ -206,7 +206,7 @@ pub(super) fn watchdog() -> Poll {
             return vec![];
         }
         vec![
-            Action::Warn(format!(
+            Action::warn(format!(
                 "Aqara W100: '{ieee}' reported nothing for 2 hours, restoring it"
             )),
             restore(false),

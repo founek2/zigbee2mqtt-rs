@@ -32,6 +32,15 @@ pub(super) fn register(m: &mut Module) {
                 .map_err(|_| format!("invalid endpoint {endpoint}").into())
         },
     );
+    // `device.endpoints.splice(device.endpoints.indexOf(device.getEndpoint(n)), 1); device.save()`
+    FuncRegistration::new("remove_endpoint").set_into_module(
+        m,
+        |endpoint: i64| -> RhaiResult<Action> {
+            u8::try_from(endpoint)
+                .map(|endpoint| Action::RemoveEndpoint { endpoint })
+                .map_err(|_| format!("invalid endpoint {endpoint}").into())
+        },
+    );
     FuncRegistration::new("set_power_source").set_into_module(m, |p: &str| {
         Action::set_device_field(DeviceField::PowerSource, p)
     });

@@ -119,15 +119,31 @@ impl Live {
         self.set_in(key, json!({ key: value }))
     }
 
-    /// [`Self::set`] of `key` in a `/set` of `message`.
+    /// [`Self::set`] of `key` in a `/set` of `message`, routed as `App::set_on` does: a key with
+    /// an endpoint name (`state_l1`) reaches its converter without it, with `endpoint_name`, and
+    /// its requests go to that endpoint. The state is the converter's (without the name).
     pub fn set_in(&mut self, key: &str, message: Json) -> Result<Json> {
         let message = data(message);
-        let result = self.with_meta(|reg, def, meta| {
-            let index = reg.find_converter_on(def, key, None).expect("a converter");
-            reg.run_set(def, index, key, &message[key], &meta.for_set(&message))
+        let (endpoint, result) = self.with_meta(|reg, def, meta| {
+            let routed = reg.route(def, &self.dev, None, key)?;
+            let index = routed.converter.expect("a converter");
+            let name = routed.endpoint_name.as_deref();
+            let stripped = Registry::strip_endpoint(&message, name);
+            let meta = meta
+                .for_set(&stripped)
+                .with_endpoint(name)
+                .with_target(ConvertTarget::Endpoint(Some(routed.target)));
+            let result = reg.run_set(def, index, &routed.key, &message[key], &meta);
+            anyhow::Ok((routed.endpoint, result?))
         })?;
+        let actions: Vec<Action> = (result.actions.into_iter())
+            .map(|a| match endpoint {
+                Some(ep) => a.with_default_endpoint(ep),
+                None => a,
+            })
+            .collect();
         let mut state = result.state;
-        state.extend(self.run(&result.actions)?);
+        state.extend(self.run(&actions)?);
         self.state.extend(state.clone());
         Ok(Json::Object(state))
     }
@@ -221,7 +237,7 @@ impl Live {
             }
             Action::Fail(error) => bail!("{error}"),
             Action::ExposesChanged => self.exposes_changed += 1,
-            Action::Warn(warning) => self.warnings.push(warning.clone()),
+            Action::Log { message, .. } => self.warnings.push(message.clone()),
             Action::Timer { key, ms, action } => {
                 self.timers.push((key.clone(), *ms, (**action).clone()));
             }
@@ -232,10 +248,21 @@ impl Live {
                 data,
             }) => {
                 let endpoint = self.cache(*endpoint, cluster, data);
-                (self.saved)
-                    .push(json!({"endpoint": endpoint, "cluster": cluster, "attributes": data}));
+                // several saves in a row are as one, as the recorder has them
+                match self.saved.last_mut() {
+                    Some(last) if last["endpoint"] == endpoint && last["cluster"] == **cluster => {
+                        let attributes = last["attributes"].as_object_mut().expect("attributes");
+                        attributes.extend(data.clone());
+                    }
+                    _ => (self.saved).push(
+                        json!({"endpoint": endpoint, "cluster": cluster, "attributes": data}),
+                    ),
+                }
             }
             // a change of the record, no request
+            Action::RemoveEndpoint { endpoint } => {
+                self.dev.remove_endpoint(*endpoint);
+            }
             Action::AttachCluster { .. } | Action::Wait { .. } => {}
             other => match other.lower() {
                 Some(lowered) => return self.run_one(&lowered),
@@ -259,7 +286,7 @@ impl Live {
         for action in fallback {
             match action {
                 Action::Fail(message) => bail!("{}", text(message)),
-                Action::Warn(message) => self.warnings.push(text(message)),
+                Action::Log { message, .. } => self.warnings.push(text(message)),
                 other => drop(self.run_one(other)),
             }
         }

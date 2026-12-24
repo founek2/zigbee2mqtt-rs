@@ -52,7 +52,10 @@ impl Zigbee {
                     // herdsman `catch (error) { ..; throw error; }`
                     Action::Fail(m) if m == Action::CAUGHT_ERROR => return Err(e),
                     Action::Fail(m) => anyhow::bail!("{}", m.replace(Action::CAUGHT_ERROR, &error)),
-                    Action::Warn(m) => Action::Warn(m.replace(Action::CAUGHT_ERROR, &error)),
+                    Action::Log { level, message } => Action::Log {
+                        level: *level,
+                        message: message.replace(Action::CAUGHT_ERROR, &error),
+                    },
                     Action::PublishState(p) => Action::PublishState(substitute_error(p, &error)),
                     other => other.clone(),
                 };

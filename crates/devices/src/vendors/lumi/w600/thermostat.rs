@@ -255,7 +255,7 @@ fn end_schedule(msg: &ZclMessage, meta: &Meta) -> Vec<Action> {
     }
     let write = |write: Action, what: &str| Action::Try {
         actions: vec![write.with_default_endpoint(msg.endpoint)],
-        fallback: vec![Action::Warn(format!(
+        fallback: vec![Action::warn(format!(
             "Failed to {what} after heating was turned off for '{}': {}",
             meta.device.ieee_addr,
             Action::CAUGHT_ERROR

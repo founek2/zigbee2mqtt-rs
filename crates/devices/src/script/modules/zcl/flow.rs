@@ -4,7 +4,7 @@ use rhai::{Array, Dynamic, FuncRegistration, Map, Module};
 
 use crate::script::RhaiResult;
 use crate::script::convert::{cast_all, err, to_json};
-use crate::{Action, Payload, ZclAction};
+use crate::{Action, LogLevel, Payload, ZclAction};
 use protocol::zcl;
 
 /// `try { ...actions } catch { ...fallback }`: the first failure skips the rest and runs the
@@ -184,8 +184,12 @@ pub(super) fn register(m: &mut Module) {
         .set_into_module(m, |message: &str| Action::Fail(message.to_string()));
     // `logger.warning(message)` when the action runs; in a `zcl::attempt` fallback `{error}` is
     // the error caught (herdsman `catch (error) { logger.warning(`.. ${error.message}`) }`)
-    FuncRegistration::new("warn")
-        .set_into_module(m, |message: &str| Action::Warn(message.to_string()));
+    FuncRegistration::new("warn").set_into_module(m, |message: &str| Action::warn(message));
+    // `logger.error(message)` when the action runs, `{error}` as for `zcl::warn`
+    FuncRegistration::new("log_error").set_into_module(m, |message: &str| Action::Log {
+        level: LogLevel::Error,
+        message: message.to_string(),
+    });
     // `await utils.sleep(ms)`: the next action waits
     FuncRegistration::new("wait").set_into_module(m, |ms: i64| Action::Wait {
         ms: u64::try_from(ms).unwrap_or(0),

@@ -4,7 +4,10 @@
 use super::{MeasurementType, MeterArgs, MeterCluster, MeterType};
 use crate::converters::read;
 use crate::extends::commands::bind_action;
-use crate::{Action, EndpointSelector, Payload, ReportingItem, ZclAction, number_json};
+use crate::utils::{assert_number, not_a_number};
+use crate::{
+    Action, EndpointSelector, Payload, ReadThen, ReportingItem, SetResult, ZclAction, number_json,
+};
 
 /// One `configureLookup` entry.
 struct Reported {
@@ -224,6 +227,34 @@ impl MeterArgs {
     }
 }
 
+/// herdsman's `await endpoint.read(cluster, [divisor, multiplier])`, then
+/// `assertNumber(endpoint.getClusterAttributeValue(cluster, divisor), divisor)` and the same for
+/// the multiplier: a device that doesn't answer them fails the configure there, even when the
+/// args force the reportable change. The values read, else those cached before.
+fn checked_scale_read(cluster: &str, divisor: &str, multiplier: &str) -> Action {
+    let (cluster_name, names) = (
+        cluster.to_owned(),
+        [divisor.to_owned(), multiplier.to_owned()],
+    );
+    let read = ZclAction::read(cluster, [divisor, multiplier]);
+    ReadThen::with_cx(Some(read), move |cx| {
+        for name in &names {
+            let cached = || {
+                (cx.meta.device.endpoints.values())
+                    .find_map(|e| e.cached_attribute(&cluster_name, name))
+            };
+            match cx.values.get(name).or_else(cached) {
+                Some(value) => {
+                    assert_number(value, Some(name))?;
+                }
+                None => return Err(not_a_number("undefined", "undefined", Some(name))),
+            }
+        }
+        Ok(SetResult::default())
+    })
+    .into()
+}
+
 /// On every endpoint with the cluster (`getEndpointsWithCluster(device, cluster, "input")`).
 pub(super) fn configure(args: &MeterArgs) -> Vec<Action> {
     let mut configure = vec![];
@@ -244,7 +275,7 @@ pub(super) fn configure(args: &MeterArgs) -> Vec<Action> {
                         (multiplier.to_string(), number_json(*m)),
                     ]),
                 }),
-                None => read(cluster, &[divisor, multiplier]),
+                None => checked_scale_read(cluster, divisor, multiplier),
             });
         }
         actions.push(bind_action(cluster));

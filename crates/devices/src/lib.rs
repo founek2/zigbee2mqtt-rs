@@ -58,7 +58,7 @@ mod vendors;
 pub use action::{
     Action, Answer, BrightnessMove, ClusterSide, CommandKey, CommandPayload, Continuation,
     ContinuationCx, ContinuationFn, DeviceCondition, DeviceField, EndpointSelector, GroupRead,
-    ReadFailure, ReadThen, ReportingItem, Restore, RetryOptions, SceneChange, SceneState,
+    LogLevel, ReadFailure, ReadThen, ReportingItem, Restore, RetryOptions, SceneChange, SceneState,
     StructuredRecord, ZclAction, ZclCommand, ZclOptions, encode_response, ias_enrolled,
 };
 pub use definition::{

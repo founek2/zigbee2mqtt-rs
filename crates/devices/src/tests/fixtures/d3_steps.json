@@ -1,0 +1,4398 @@
+[
+ {
+  "model": "C204",
+  "model_id": "C204",
+  "manufacturer": "Candeo",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     4,
+     5,
+     6,
+     8,
+     1794,
+     2820
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "error": "'acPowerDivisor' is not a number, got undefined (undefined)",
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "genOnOff",
+       "attributes": {
+        "16387": {
+         "value": 255,
+         "type": 48
+        }
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        "startUpOnOff"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "write": "genLevelCtrl",
+       "attributes": {
+        "17": {
+         "value": 255,
+         "type": 32
+        }
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "genLevelCtrl",
+       "attributes": [
+        "onLevel"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "write": "genLevelCtrl",
+       "attributes": {
+        "16": {
+         "value": 10,
+         "type": 33
+        }
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "genLevelCtrl",
+       "attributes": [
+        "onOffTransitionTime"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "write": "genLevelCtrl",
+       "attributes": {
+        "16384": {
+         "value": 255,
+         "type": 32
+        }
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "genLevelCtrl",
+       "attributes": [
+        "startUpCurrentLevel"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "write": "genBasic",
+       "attributes": {
+        "34819": {
+         "value": 0,
+         "type": 32
+        }
+       },
+       "options": {
+        "manufacturerCode": 4644
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "genBasic",
+       "attributes": [
+        34819
+       ],
+       "options": {
+        "manufacturerCode": 4644
+       }
+      },
+      {
+       "endpoint": 1,
+       "write": "genBasic",
+       "attributes": {
+        "30729": {
+         "value": 4,
+         "type": 32
+        }
+       },
+       "options": {
+        "manufacturerCode": 4644
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "genBasic",
+       "attributes": [
+        30729
+       ],
+       "options": {
+        "manufacturerCode": 4644
+       }
+      },
+      {
+       "endpoint": 1,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 1,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         65000,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        "onOff"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "genLevelCtrl"
+      },
+      {
+       "endpoint": 1,
+       "report": "genLevelCtrl",
+       "items": [
+        [
+         "currentLevel",
+         1,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genLevelCtrl",
+       "attributes": [
+        "currentLevel"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "haElectricalMeasurement",
+       "attributes": [
+        "acPowerDivisor",
+        "acPowerMultiplier"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genBasic",
+    "type": "attributeReport",
+    "data": {
+     "34819": 0
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "external_switch_type": "momentary",
+      "external_switch_type_numeric": 0
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genBasic",
+    "type": "attributeReport",
+    "data": {
+     "34819": 5
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "external_switch_type": "unknown",
+      "external_switch_type_numeric": 5
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genBasic",
+    "type": "readResponse",
+    "data": {
+     "34819": 1
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "external_switch_type": "toggle",
+      "external_switch_type_numeric": 1
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genBasic",
+    "type": "attributeReport",
+    "data": {
+     "30729": 4
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "minimum_brightness_level": 0
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genBasic",
+    "type": "attributeReport",
+    "data": {
+     "30729": 237
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "minimum_brightness_level": 50
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genBasic",
+    "type": "attributeReport",
+    "data": {
+     "30729": 120
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "minimum_brightness_level": 25
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "external_switch_type",
+    "value": "toggle",
+    "expected": {
+     "state": {
+      "external_switch_type": "toggle"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "genBasic",
+       "attributes": {
+        "34819": {
+         "value": 1,
+         "type": 32
+        }
+       },
+       "options": {
+        "manufacturerCode": 4644
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "external_switch_type",
+    "value": "1",
+    "expected": {
+     "state": {
+      "external_switch_type": "1"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "genBasic",
+       "attributes": {
+        "34819": {
+         "value": 1,
+         "type": 32
+        }
+       },
+       "options": {
+        "manufacturerCode": 4644
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "external_switch_type",
+    "value": 1,
+    "expected": {
+     "error": "Value is not a string, got number (1)",
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "minimum_brightness_level",
+    "value": 25,
+    "expected": {
+     "state": {
+      "minimum_brightness_level": 25
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "genBasic",
+       "attributes": {
+        "30729": {
+         "value": 121,
+         "type": 32
+        }
+       },
+       "options": {
+        "manufacturerCode": 4644
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "minimum_brightness_level",
+    "value": 60,
+    "expected": {
+     "state": {
+      "minimum_brightness_level": 60
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "genBasic",
+       "attributes": {
+        "30729": {
+         "value": 237,
+         "type": 32
+        }
+       },
+       "options": {
+        "manufacturerCode": 4644
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "minimum_brightness_level",
+    "value": -3,
+    "expected": {
+     "state": {
+      "minimum_brightness_level": -3
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "genBasic",
+       "attributes": {
+        "30729": {
+         "value": 4,
+         "type": 32
+        }
+       },
+       "options": {
+        "manufacturerCode": 4644
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "minimum_brightness_level",
+    "value": 12.6,
+    "expected": {
+     "state": {
+      "minimum_brightness_level": 12.6
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "genBasic",
+       "attributes": {
+        "30729": {
+         "value": 63,
+         "type": 32
+        }
+       },
+       "options": {
+        "manufacturerCode": 4644
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "minimum_brightness_level",
+    "value": "20",
+    "expected": {
+     "error": "Value is not a number, got string (20)",
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "get",
+    "key": "external_switch_type",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "genBasic",
+       "attributes": [
+        34819
+       ],
+       "options": {
+        "manufacturerCode": 4644
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "get",
+    "key": "minimum_brightness_level",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "genBasic",
+       "attributes": [
+        30729
+       ],
+       "options": {
+        "manufacturerCode": 4644
+       }
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "C203",
+  "model_id": "HK-LN-DIM-A",
+  "manufacturer": "Candeo",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     4,
+     5,
+     6,
+     8,
+     1794,
+     2820
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "genOnOff",
+       "attributes": {
+        "16387": {
+         "value": 255,
+         "type": 48
+        }
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        "startUpOnOff"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "write": "genLevelCtrl",
+       "attributes": {
+        "17": {
+         "value": 255,
+         "type": 32
+        }
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "genLevelCtrl",
+       "attributes": [
+        "onLevel"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "write": "genLevelCtrl",
+       "attributes": {
+        "16": {
+         "value": 10,
+         "type": 33
+        }
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "genLevelCtrl",
+       "attributes": [
+        "onOffTransitionTime"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "write": "genLevelCtrl",
+       "attributes": {
+        "16384": {
+         "value": 255,
+         "type": 32
+        }
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "genLevelCtrl",
+       "attributes": [
+        "startUpCurrentLevel"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "write": "genBasic",
+       "attributes": {
+        "34819": {
+         "value": 0,
+         "type": 32
+        }
+       },
+       "options": {
+        "manufacturerCode": 4644
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "genBasic",
+       "attributes": [
+        34819
+       ],
+       "options": {
+        "manufacturerCode": 4644
+       }
+      },
+      {
+       "endpoint": 1,
+       "write": "genBasic",
+       "attributes": {
+        "30729": {
+         "value": 4,
+         "type": 32
+        }
+       },
+       "options": {
+        "manufacturerCode": 4644
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "genBasic",
+       "attributes": [
+        30729
+       ],
+       "options": {
+        "manufacturerCode": 4644
+       }
+      },
+      {
+       "endpoint": 1,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 1,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         65000,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        "onOff"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "genLevelCtrl"
+      },
+      {
+       "endpoint": 1,
+       "report": "genLevelCtrl",
+       "items": [
+        [
+         "currentLevel",
+         1,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genLevelCtrl",
+       "attributes": [
+        "currentLevel"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "C-ZB-DM204v2",
+  "model_id": "C-ZB-DM204V2",
+  "manufacturer": "Candeo",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     4,
+     5,
+     6,
+     8,
+     1794,
+     2820
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "error": "'acPowerDivisor' is not a number, got undefined (undefined)",
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "genOnOff",
+       "attributes": {
+        "16387": {
+         "value": 255,
+         "type": 48
+        }
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        "startUpOnOff"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "write": "genLevelCtrl",
+       "attributes": {
+        "17": {
+         "value": 255,
+         "type": 32
+        }
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "genLevelCtrl",
+       "attributes": [
+        "onLevel"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "write": "genLevelCtrl",
+       "attributes": {
+        "16": {
+         "value": 10,
+         "type": 33
+        }
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "genLevelCtrl",
+       "attributes": [
+        "onOffTransitionTime"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "write": "genLevelCtrl",
+       "attributes": {
+        "16384": {
+         "value": 255,
+         "type": 32
+        }
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "genLevelCtrl",
+       "attributes": [
+        "startUpCurrentLevel"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "write": "genBasic",
+       "attributes": {
+        "34819": {
+         "value": 0,
+         "type": 32
+        }
+       },
+       "options": {
+        "manufacturerCode": 4644
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "genBasic",
+       "attributes": [
+        34819
+       ],
+       "options": {
+        "manufacturerCode": 4644
+       }
+      },
+      {
+       "endpoint": 1,
+       "write": "genBasic",
+       "attributes": {
+        "30729": {
+         "value": 4,
+         "type": 32
+        }
+       },
+       "options": {
+        "manufacturerCode": 4644
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "genBasic",
+       "attributes": [
+        30729
+       ],
+       "options": {
+        "manufacturerCode": 4644
+       }
+      },
+      {
+       "endpoint": 1,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 1,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         65000,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        "onOff"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "genLevelCtrl"
+      },
+      {
+       "endpoint": 1,
+       "report": "genLevelCtrl",
+       "items": [
+        [
+         "currentLevel",
+         1,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genLevelCtrl",
+       "attributes": [
+        "currentLevel"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "haElectricalMeasurement",
+       "attributes": [
+        "acPowerDivisor",
+        "acPowerMultiplier"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "minimum_brightness_level",
+    "value": 50,
+    "expected": {
+     "state": {
+      "minimum_brightness_level": 50
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "genBasic",
+       "attributes": {
+        "30729": {
+         "value": 237,
+         "type": 32
+        }
+       },
+       "options": {
+        "manufacturerCode": 4644
+       }
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "C205",
+  "model_id": "C205",
+  "manufacturer": "Candeo",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     4,
+     5,
+     6
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "genOnOff",
+       "attributes": {
+        "16387": {
+         "value": 255,
+         "type": 48
+        }
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        "startUpOnOff"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "write": "genBasic",
+       "attributes": {
+        "34819": {
+         "value": 1,
+         "type": 32
+        }
+       },
+       "options": {
+        "manufacturerCode": 4644
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "genBasic",
+       "attributes": [
+        34819
+       ],
+       "options": {
+        "manufacturerCode": 4644
+       }
+      },
+      {
+       "endpoint": 1,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 1,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         65000,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        "onOff"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        "startUpOnOff"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "external_switch_type",
+    "value": "momentary",
+    "expected": {
+     "state": {
+      "external_switch_type": "momentary"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "genBasic",
+       "attributes": {
+        "34819": {
+         "value": 0,
+         "type": 32
+        }
+       },
+       "options": {
+        "manufacturerCode": 4644
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genBasic",
+    "type": "attributeReport",
+    "data": {
+     "34819": 1
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "external_switch_type": "toggle",
+      "external_switch_type_numeric": 1
+     },
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "C-ZB-SM205-2G",
+  "model_id": "C-ZB-SM205-2G",
+  "manufacturer": "Candeo",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     4,
+     5,
+     6,
+     1794,
+     2820
+    ]
+   },
+   "2": {
+    "clusters": [
+     3,
+     4,
+     5,
+     6
+    ]
+   },
+   "11": {
+    "clusters": [
+     0
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "error": "'acPowerDivisor' is not a number, got undefined (undefined)",
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "genOnOff",
+       "attributes": {
+        "16387": {
+         "value": 255,
+         "type": 48
+        }
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        16387
+       ]
+      },
+      {
+       "endpoint": 2,
+       "write": "genOnOff",
+       "attributes": {
+        "16387": {
+         "value": 255,
+         "type": 48
+        }
+       }
+      },
+      {
+       "endpoint": 2,
+       "read": "genOnOff",
+       "attributes": [
+        16387
+       ]
+      },
+      {
+       "endpoint": 1,
+       "write": "genBasic",
+       "attributes": {
+        "34819": {
+         "value": 1,
+         "type": 32
+        }
+       },
+       "options": {
+        "manufacturerCode": 4644
+       }
+      },
+      {
+       "endpoint": 11,
+       "read": "genBasic",
+       "attributes": [
+        34819
+       ],
+       "options": {
+        "manufacturerCode": 4644
+       }
+      },
+      {
+       "endpoint": 1,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 1,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         65000,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        "onOff"
+       ]
+      },
+      {
+       "endpoint": 2,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 2,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         65000,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 2,
+       "read": "genOnOff",
+       "attributes": [
+        "onOff"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        "startUpOnOff"
+       ]
+      },
+      {
+       "endpoint": 2,
+       "read": "genOnOff",
+       "attributes": [
+        "startUpOnOff"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "haElectricalMeasurement",
+       "attributes": [
+        "acPowerDivisor",
+        "acPowerMultiplier"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "external_switch_type_e11",
+    "value": "toggle",
+    "expected": {
+     "state": {
+      "external_switch_type": "toggle"
+     },
+     "actions": [
+      {
+       "endpoint": 11,
+       "write": "genBasic",
+       "attributes": {
+        "34819": {
+         "value": 1,
+         "type": 32
+        }
+       },
+       "options": {
+        "manufacturerCode": 4644
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genBasic",
+    "type": "attributeReport",
+    "data": {
+     "34819": 0
+    },
+    "endpoint": 11,
+    "expected": {
+     "state": {
+      "external_switch_type": "momentary",
+      "external_switch_type_numeric": 0
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state_l2",
+    "value": "ON",
+    "expected": {
+     "state": {
+      "state": "ON"
+     },
+     "actions": [
+      {
+       "endpoint": 2,
+       "command": "genOnOff",
+       "name": "on",
+       "payload": {}
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "attributeReport",
+    "data": {
+     "onOff": 1
+    },
+    "endpoint": 2,
+    "expected": {
+     "state": {
+      "state_l2": "ON"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "C-ZB-SM30-2G",
+  "model_id": "C-ZB-SM30-2G",
+  "manufacturer": "Candeo",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     4,
+     5,
+     6,
+     1794,
+     2820
+    ]
+   },
+   "2": {
+    "clusters": [
+     3,
+     4,
+     5,
+     6
+    ]
+   },
+   "3": {
+    "clusters": [
+     6
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "answers": [
+     {},
+     {
+      "error": "Read failed",
+      "status": 134
+     }
+    ],
+    "expected": {
+     "error": "'acPowerDivisor' is not a number, got undefined (undefined)",
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        "startUpOnOff"
+       ]
+      },
+      {
+       "endpoint": 2,
+       "read": "genOnOff",
+       "attributes": [
+        "startUpOnOff"
+       ]
+      },
+      {
+       "endpoint": 3,
+       "read": "genOnOff",
+       "attributes": [
+        "startUpOnOff"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 1,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         65000,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        "onOff"
+       ]
+      },
+      {
+       "endpoint": 2,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 2,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         65000,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 2,
+       "read": "genOnOff",
+       "attributes": [
+        "onOff"
+       ]
+      },
+      {
+       "endpoint": 3,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 3,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         65000,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 3,
+       "read": "genOnOff",
+       "attributes": [
+        "onOff"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "haElectricalMeasurement",
+       "attributes": [
+        "acPowerDivisor",
+        "acPowerMultiplier"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "power_on_behavior_l1",
+    "value": "previous",
+    "expected": {
+     "state": {
+      "power_on_behavior": "previous"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "genOnOff",
+       "attributes": {
+        "startUpOnOff": 255
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "attributeReport",
+    "data": {
+     "startUpOnOff": 2
+    },
+    "endpoint": 2,
+    "expected": {
+     "state": {
+      "power_on_behavior_l2": "toggle"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "C-ZB-RD1Pv2-DIM",
+  "model_id": "C-ZB-RD1Pv2-DIM",
+  "manufacturer": "Candeo",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     4,
+     5,
+     6,
+     8,
+     1794,
+     2820
+    ]
+   },
+   "2": {
+    "outputs": [
+     6,
+     8
+    ]
+   },
+   "3": {
+    "clusters": [
+     6
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "error": "'acPowerDivisor' is not a number, got undefined (undefined)",
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        32768
+       ]
+      },
+      {
+       "endpoint": 2,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 2,
+       "bind": "genLevelCtrl"
+      },
+      {
+       "endpoint": 1,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 1,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         65000,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        "onOff"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "genLevelCtrl"
+      },
+      {
+       "endpoint": 1,
+       "report": "genLevelCtrl",
+       "items": [
+        [
+         "currentLevel",
+         1,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genLevelCtrl",
+       "attributes": [
+        "currentLevel"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "haElectricalMeasurement",
+       "attributes": [
+        "acPowerDivisor",
+        "acPowerMultiplier"
+       ]
+      }
+     ],
+     "meta": {},
+     "endpoints": [
+      1,
+      2
+     ]
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "attributeReport",
+    "data": {
+     "32768": 1
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "rem_lite_ep2": "ON"
+     },
+     "actions": [],
+     "meta": {},
+     "endpoints": [
+      1,
+      2
+     ]
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "attributeReport",
+    "data": {
+     "32768": 0
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "rem_lite_ep2": "OFF"
+     },
+     "actions": [],
+     "meta": {},
+     "endpoints": [
+      1,
+      2
+     ]
+    }
+   },
+   {
+    "do": "set",
+    "key": "rem_lite_ep2",
+    "value": "on",
+    "expected": {
+     "state": {
+      "rem_lite_ep2": "on"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "genOnOff",
+       "attributes": {
+        "32768": {
+         "value": true,
+         "type": 16
+        }
+       }
+      }
+     ],
+     "meta": {},
+     "endpoints": [
+      1,
+      2
+     ]
+    }
+   },
+   {
+    "do": "set",
+    "key": "rem_lite_ep2",
+    "value": "OFF",
+    "expected": {
+     "state": {
+      "rem_lite_ep2": "OFF"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "genOnOff",
+       "attributes": {
+        "32768": {
+         "value": false,
+         "type": 16
+        }
+       }
+      }
+     ],
+     "meta": {},
+     "endpoints": [
+      1,
+      2
+     ]
+    }
+   },
+   {
+    "do": "set",
+    "key": "rem_lite_ep2",
+    "value": "maybe",
+    "expected": {
+     "error": "Key 'maybe' not found in: [off, on]",
+     "actions": [],
+     "meta": {},
+     "endpoints": [
+      1,
+      2
+     ]
+    }
+   },
+   {
+    "do": "get",
+    "key": "rem_lite_ep2",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        32768
+       ]
+      }
+     ],
+     "meta": {},
+     "endpoints": [
+      1,
+      2
+     ]
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "commandOff",
+    "data": {},
+    "endpoint": 2,
+    "expected": {
+     "state": {
+      "action": "double_pressed"
+     },
+     "actions": [],
+     "meta": {},
+     "endpoints": [
+      1,
+      2
+     ]
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "commandToggle",
+    "data": {},
+    "endpoint": 2,
+    "expected": {
+     "state": {
+      "action": "held"
+     },
+     "actions": [],
+     "meta": {},
+     "endpoints": [
+      1,
+      2
+     ]
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "commandRelease",
+    "data": {},
+    "endpoint": 2,
+    "expected": {
+     "state": {
+      "action": "released"
+     },
+     "actions": [],
+     "meta": {},
+     "endpoints": [
+      1,
+      2
+     ]
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "commandOn",
+    "data": {},
+    "endpoint": 2,
+    "expected": {
+     "state": {
+      "action": "pressed"
+     },
+     "actions": [],
+     "meta": {},
+     "endpoints": [
+      1,
+      2
+     ]
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "C-ZB-RD1P-DPM",
+  "model_id": "C-ZB-RD1Pv2-DPM",
+  "manufacturer": "Candeo",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     4,
+     5,
+     6,
+     8,
+     1794,
+     2820
+    ]
+   },
+   "2": {
+    "outputs": [
+     6,
+     8
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "error": "'acPowerDivisor' is not a number, got undefined (undefined)",
+     "actions": [
+      {
+       "endpoint": 2,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 2,
+       "bind": "genLevelCtrl"
+      },
+      {
+       "endpoint": 1,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 1,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         65000,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        "onOff"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "genLevelCtrl"
+      },
+      {
+       "endpoint": 1,
+       "report": "genLevelCtrl",
+       "items": [
+        [
+         "currentLevel",
+         1,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genLevelCtrl",
+       "attributes": [
+        "currentLevel"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "haElectricalMeasurement",
+       "attributes": [
+        "acPowerDivisor",
+        "acPowerMultiplier"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genLevelCtrl",
+    "type": "commandMoveWithOnOff",
+    "data": {
+     "movemode": 1,
+     "rate": 20
+    },
+    "endpoint": 2,
+    "expected": {
+     "state": {
+      "action": "started_rotating_left"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genLevelCtrl",
+    "type": "commandMoveWithOnOff",
+    "data": {
+     "movemode": 0,
+     "rate": 20
+    },
+    "endpoint": 2,
+    "expected": {
+     "state": {
+      "action": "started_rotating_right"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genLevelCtrl",
+    "type": "commandStepWithOnOff",
+    "data": {
+     "stepmode": 1,
+     "stepsize": 10,
+     "transtime": 0
+    },
+    "endpoint": 2,
+    "expected": {
+     "state": {
+      "action": "rotating_left"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genLevelCtrl",
+    "type": "commandStepWithOnOff",
+    "data": {
+     "stepmode": 0,
+     "stepsize": 10,
+     "transtime": 0
+    },
+    "endpoint": 2,
+    "expected": {
+     "state": {
+      "action": "rotating_right"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genLevelCtrl",
+    "type": "commandStop",
+    "data": {},
+    "endpoint": 2,
+    "expected": {
+     "state": {
+      "action": "stopped_rotating"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "commandOn",
+    "data": {},
+    "endpoint": 2,
+    "expected": {
+     "state": {
+      "action": "pressed"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "C-ZB-RD1P-REM",
+  "model_id": "C-ZB-RD1P-REM",
+  "manufacturer": "Candeo",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     1794,
+     2820
+    ]
+   },
+   "2": {
+    "outputs": [
+     6,
+     8
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "error": "'acPowerDivisor' is not a number, got undefined (undefined)",
+     "actions": [
+      {
+       "endpoint": 2,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 2,
+       "bind": "genLevelCtrl"
+      },
+      {
+       "endpoint": 1,
+       "read": "haElectricalMeasurement",
+       "attributes": [
+        "acPowerDivisor",
+        "acPowerMultiplier"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "commandToggle",
+    "data": {},
+    "endpoint": 2,
+    "expected": {
+     "state": {
+      "action": "held"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genLevelCtrl",
+    "type": "commandStepWithOnOff",
+    "data": {
+     "stepmode": 1,
+     "stepsize": 10,
+     "transtime": 0
+    },
+    "endpoint": 2,
+    "expected": {
+     "state": {
+      "action": "rotating_left"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "C-ZB-SSFS",
+  "model_id": "C-ZB-SSFS",
+  "manufacturer": "Candeo",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     4,
+     5,
+     6,
+     1794,
+     2820
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        32768
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        32770
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 1,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         65000,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        "onOff"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "haElectricalMeasurement"
+      },
+      {
+       "endpoint": 1,
+       "report": "haElectricalMeasurement",
+       "items": [
+        [
+         "activePower",
+         5,
+         300,
+         10
+        ],
+        [
+         "rmsCurrent",
+         5,
+         900,
+         10
+        ],
+        [
+         "rmsVoltage",
+         5,
+         600,
+         5
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "haElectricalMeasurement",
+       "attributes": [
+        "activePower",
+        "rmsCurrent",
+        "rmsVoltage"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "seMetering"
+      },
+      {
+       "endpoint": 1,
+       "report": "seMetering",
+       "items": [
+        [
+         "currentSummDelivered",
+         5,
+         1800,
+         50
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "seMetering",
+       "attributes": [
+        "currentSummDelivered"
+       ]
+      }
+     ],
+     "saved": [
+      {
+       "endpoint": 1,
+       "cluster": "haElectricalMeasurement",
+       "attributes": {
+        "acPowerDivisor": 1,
+        "acPowerMultiplier": 1,
+        "acCurrentDivisor": 1000,
+        "acCurrentMultiplier": 1,
+        "acVoltageDivisor": 1,
+        "acVoltageMultiplier": 1
+       }
+      },
+      {
+       "endpoint": 1,
+       "cluster": "seMetering",
+       "attributes": {
+        "divisor": 100,
+        "multiplier": 1
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "attributeReport",
+    "data": {
+     "32770": 2
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "power_on_behavior": "previous"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "attributeReport",
+    "data": {
+     "32770": 0
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "power_on_behavior": "off"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "attributeReport",
+    "data": {
+     "32768": 1
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "child_lock": "LOCK"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "attributeReport",
+    "data": {
+     "32768": 0
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "child_lock": "UNLOCK"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "ON",
+    "expected": {
+     "state": {
+      "state": "ON"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "genOnOff",
+       "name": "on",
+       "payload": {}
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        32768
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "options",
+    "options": {
+     "enforce_child_lock": "ON"
+    },
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "OFF",
+    "expected": {
+     "state": {
+      "state": "OFF"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "genOnOff",
+       "name": "off",
+       "payload": {}
+      },
+      {
+       "endpoint": 1,
+       "write": "genOnOff",
+       "attributes": {
+        "32768": {
+         "value": true,
+         "type": 16
+        }
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        32768
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "message": {
+     "state": "ON",
+     "on_time": 50
+    },
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "genOnOff",
+       "name": "onWithTimedOff",
+       "payload": {
+        "ctrlbits": 0,
+        "ontime": 500,
+        "offwaittime": 0
+       }
+      },
+      {
+       "endpoint": 1,
+       "write": "genOnOff",
+       "attributes": {
+        "32768": {
+         "value": true,
+         "type": 16
+        }
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        32768
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "TOGGLE",
+    "expected": {
+     "state": {
+      "state": "ON"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "genOnOff",
+       "name": "toggle",
+       "payload": {}
+      },
+      {
+       "endpoint": 1,
+       "write": "genOnOff",
+       "attributes": {
+        "32768": {
+         "value": true,
+         "type": 16
+        }
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        32768
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "power_on_behavior",
+    "value": "Previous",
+    "expected": {
+     "state": {
+      "power_on_behavior": "previous"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "genOnOff",
+       "attributes": {
+        "32770": {
+         "value": 2,
+         "type": 48
+        }
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "power_on_behavior",
+    "value": "never",
+    "expected": {
+     "error": "Key 'never' not found in: [off, on, previous]",
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "child_lock",
+    "value": "LOCK",
+    "expected": {
+     "state": {
+      "child_lock": "LOCK"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "genOnOff",
+       "attributes": {
+        "32768": {
+         "value": true,
+         "type": 16
+        }
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "child_lock",
+    "value": "unlock",
+    "expected": {
+     "state": {
+      "child_lock": "unlock"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "genOnOff",
+       "attributes": {
+        "32768": {
+         "value": false,
+         "type": 16
+        }
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "get",
+    "key": "power_on_behavior",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        32770
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "get",
+    "key": "child_lock",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        32768
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "YNDX_00537",
+  "model_id": "YNDX-00537",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     4,
+     5,
+     6,
+     64515
+    ]
+   },
+   "2": {
+    "outputs": [
+     6
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "event",
+    "event": "announce",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "interview": true
+      },
+      {
+       "endpoint": 2,
+       "bind": "genOnOff",
+       "group": 1
+      }
+     ],
+     "exposes_changed": 1,
+     "meta": {}
+    }
+   },
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 1,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         65000,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        "onOff"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        "startUpOnOff"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "manuSpecificYandex",
+       "attributes": [
+        "powerType"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "manuSpecificYandex",
+       "attributes": [
+        "switchType"
+       ]
+      },
+      {
+       "endpoint": 2,
+       "bind": "genOnOff"
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "event",
+    "event": "announce",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "interview": true
+      },
+      {
+       "endpoint": 2,
+       "bind": "genOnOff"
+      }
+     ],
+     "exposes_changed": 1,
+     "meta": {}
+    }
+   },
+   {
+    "do": "event",
+    "event": "announce",
+    "answers": [
+     {
+      "error": "Interview failed because can not get node descriptor ('0x54ef441000654321')"
+     }
+    ],
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "interview": true
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "event",
+    "event": "announce",
+    "answers": [
+     {},
+     {
+      "error": "Bind failed"
+     }
+    ],
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "interview": true
+      },
+      {
+       "endpoint": 2,
+       "bind": "genOnOff"
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "power_type",
+    "value": "low",
+    "expected": {
+     "state": {
+      "power_type": "low"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "manuSpecificYandex",
+       "name": "powerType",
+       "payload": {
+        "value": 2
+       },
+       "options": {
+        "manufacturerCode": 5130
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "manuSpecificYandex",
+       "attributes": [
+        "powerType"
+       ],
+       "options": {
+        "manufacturerCode": 5130
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "power_type",
+    "value": "huge",
+    "expected": {
+     "error": "Key 'huge' not found in: [low, medium, high]",
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "switch_type_1",
+    "value": "button",
+    "expected": {
+     "state": {
+      "switch_type": "button"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "manuSpecificYandex",
+       "name": "switchType",
+       "payload": {
+        "value": 1
+       },
+       "options": {
+        "manufacturerCode": 5130
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "manuSpecificYandex",
+       "attributes": [
+        "switchType"
+       ],
+       "options": {
+        "manufacturerCode": 5130
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "get",
+    "key": "power_type",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "manuSpecificYandex",
+       "attributes": [
+        "powerType"
+       ],
+       "options": {
+        "manufacturerCode": 5130
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificYandex",
+    "type": "attributeReport",
+    "data": {
+     "powerType": 1
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "power_type": "medium"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificYandex",
+    "type": "attributeReport",
+    "data": {
+     "switchType": 2
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "switch_type_1": "decoupled"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "YNDX_00538",
+  "model_id": "YNDX-00538",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     6,
+     64515
+    ]
+   },
+   "2": {
+    "clusters": [
+     6,
+     64515
+    ]
+   },
+   "3": {
+    "outputs": [
+     6
+    ]
+   },
+   "4": {
+    "outputs": [
+     6
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "event",
+    "event": "announce",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "interview": true
+      },
+      {
+       "endpoint": 3,
+       "bind": "genOnOff",
+       "group": 1
+      },
+      {
+       "endpoint": 4,
+       "bind": "genOnOff",
+       "group": 1
+      }
+     ],
+     "exposes_changed": 1,
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "interlock",
+    "value": "ON",
+    "expected": {
+     "state": {
+      "interlock": "ON"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "manuSpecificYandex",
+       "name": "interlock",
+       "payload": {
+        "value": 1
+       },
+       "options": {
+        "manufacturerCode": 5130
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "manuSpecificYandex",
+       "attributes": [
+        "interlock"
+       ],
+       "options": {
+        "manufacturerCode": 5130
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "interlock",
+    "value": "OFF",
+    "expected": {
+     "state": {
+      "interlock": "OFF"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "manuSpecificYandex",
+       "name": "interlock",
+       "payload": {
+        "value": 0
+       },
+       "options": {
+        "manufacturerCode": 5130
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "manuSpecificYandex",
+       "attributes": [
+        "interlock"
+       ],
+       "options": {
+        "manufacturerCode": 5130
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "switch_type_2",
+    "value": "decoupled",
+    "expected": {
+     "state": {
+      "switch_type": "decoupled"
+     },
+     "actions": [
+      {
+       "endpoint": 2,
+       "command": "manuSpecificYandex",
+       "name": "switchType",
+       "payload": {
+        "value": 2
+       },
+       "options": {
+        "manufacturerCode": 5130
+       }
+      },
+      {
+       "endpoint": 2,
+       "read": "manuSpecificYandex",
+       "attributes": [
+        "switchType"
+       ],
+       "options": {
+        "manufacturerCode": 5130
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state_2",
+    "value": "ON",
+    "expected": {
+     "state": {
+      "state": "ON"
+     },
+     "actions": [
+      {
+       "endpoint": 2,
+       "command": "genOnOff",
+       "name": "on",
+       "payload": {}
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificYandex",
+    "type": "attributeReport",
+    "data": {
+     "switchType": 1
+    },
+    "endpoint": 2,
+    "expected": {
+     "state": {
+      "switch_type_2": "button"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificYandex",
+    "type": "attributeReport",
+    "data": {
+     "interlock": 1
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "interlock": "ON"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "YNDX_00531",
+  "model_id": "YNDX-00531",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     6,
+     64515
+    ]
+   },
+   "2": {
+    "outputs": [
+     6
+    ]
+   },
+   "3": {
+    "outputs": [
+     6
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 1,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         65000,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        "onOff"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genOnOff",
+       "attributes": [
+        "startUpOnOff"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "manuSpecificYandex",
+       "attributes": [
+        "powerType"
+       ]
+      },
+      {
+       "endpoint": 2,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 3,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 1,
+       "read": "manuSpecificYandex",
+       "attributes": [
+        "switchMode"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "manuSpecificYandex",
+       "attributes": [
+        "ledIndicator"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "event",
+    "event": "announce",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "interview": true
+      },
+      {
+       "endpoint": 2,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 3,
+       "bind": "genOnOff"
+      }
+     ],
+     "exposes_changed": 1,
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "operation_mode_1",
+    "value": "decoupled",
+    "expected": {
+     "state": {
+      "operation_mode": "decoupled"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "manuSpecificYandex",
+       "name": "switchMode",
+       "payload": {
+        "value": 2
+       },
+       "options": {
+        "manufacturerCode": 5130
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "manuSpecificYandex",
+       "attributes": [
+        "switchMode"
+       ],
+       "options": {
+        "manufacturerCode": 5130
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "led_indicator",
+    "value": "ON",
+    "expected": {
+     "state": {
+      "led_indicator": "ON"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "manuSpecificYandex",
+       "attributes": {
+        "ledIndicator": 1
+       },
+       "options": {
+        "manufacturerCode": 5130
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "power_type",
+    "value": "full",
+    "expected": {
+     "state": {
+      "power_type": "full"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "manuSpecificYandex",
+       "name": "powerType",
+       "payload": {
+        "value": 3
+       },
+       "options": {
+        "manufacturerCode": 5130
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "manuSpecificYandex",
+       "attributes": [
+        "powerType"
+       ],
+       "options": {
+        "manufacturerCode": 5130
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificYandex",
+    "type": "attributeReport",
+    "data": {
+     "switchMode": 3
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "operation_mode_1": "down_decoupled"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificYandex",
+    "type": "attributeReport",
+    "data": {
+     "ledIndicator": 0
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "led_indicator": "OFF"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "YNDX_00532",
+  "model_id": "YNDX-00532",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     6,
+     64515
+    ]
+   },
+   "2": {
+    "clusters": [
+     6,
+     64515
+    ]
+   },
+   "3": {
+    "outputs": [
+     6
+    ]
+   },
+   "4": {
+    "outputs": [
+     6
+    ]
+   },
+   "5": {
+    "outputs": [
+     6
+    ]
+   },
+   "6": {
+    "outputs": [
+     6
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "event",
+    "event": "announce",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "interview": true
+      },
+      {
+       "endpoint": 3,
+       "bind": "genOnOff",
+       "group": 1
+      },
+      {
+       "endpoint": 4,
+       "bind": "genOnOff",
+       "group": 1
+      },
+      {
+       "endpoint": 5,
+       "bind": "genOnOff",
+       "group": 1
+      },
+      {
+       "endpoint": 6,
+       "bind": "genOnOff",
+       "group": 1
+      }
+     ],
+     "exposes_changed": 1,
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "operation_mode_2",
+    "value": "up_decoupled",
+    "expected": {
+     "state": {
+      "operation_mode": "up_decoupled"
+     },
+     "actions": [
+      {
+       "endpoint": 2,
+       "command": "manuSpecificYandex",
+       "name": "switchMode",
+       "payload": {
+        "value": 1
+       },
+       "options": {
+        "manufacturerCode": 5130
+       }
+      },
+      {
+       "endpoint": 2,
+       "read": "manuSpecificYandex",
+       "attributes": [
+        "switchMode"
+       ],
+       "options": {
+        "manufacturerCode": 5130
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "operation_mode_1",
+    "value": "control_relay",
+    "expected": {
+     "state": {
+      "operation_mode": "control_relay"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "manuSpecificYandex",
+       "name": "switchMode",
+       "payload": {
+        "value": 0
+       },
+       "options": {
+        "manufacturerCode": 5130
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "manuSpecificYandex",
+       "attributes": [
+        "switchMode"
+       ],
+       "options": {
+        "manufacturerCode": 5130
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificYandex",
+    "type": "attributeReport",
+    "data": {
+     "switchMode": 1
+    },
+    "endpoint": 2,
+    "expected": {
+     "state": {
+      "operation_mode_2": "up_decoupled"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "3RKS030Z",
+  "model_id": "3RKS030Z",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     65292
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "3rScaleSensorcluster"
+      },
+      {
+       "endpoint": 1,
+       "report": "3rScaleSensorcluster",
+       "items": [
+        [
+         "1",
+         0,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "genPowerCfg"
+      },
+      {
+       "endpoint": 1,
+       "report": "genPowerCfg",
+       "items": [
+        [
+         "batteryPercentageRemaining",
+         3600,
+         65000,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genPowerCfg",
+       "attributes": [
+        "batteryPercentageRemaining"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "3rScaleSensorcluster",
+    "type": "attributeReport",
+    "data": {
+     "readWeight": 1000
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "weight": 1000,
+      "weight_pound_ounce": "2lb 3.27oz"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "3rScaleSensorcluster",
+    "type": "attributeReport",
+    "data": {
+     "readWeight": 453
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "weight": 453,
+      "weight_pound_ounce": "0lb 15.98oz"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "3rScaleSensorcluster",
+    "type": "attributeReport",
+    "data": {
+     "readWeight": 0
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "weight": 0,
+      "weight_pound_ounce": "0lb 0oz"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "3rScaleSensorcluster",
+    "type": "attributeReport",
+    "data": {
+     "readWeight": -250
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "weight": -250,
+      "weight_pound_ounce": "-1lb -8.82oz"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "3rScaleSensorcluster",
+    "type": "attributeReport",
+    "data": {
+     "1": 2268
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "weight": 2268,
+      "weight_pound_ounce": "5lb 0oz"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "3rScaleSensorcluster",
+    "type": "attributeReport",
+    "data": {
+     "attr2": 5
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "reset_button",
+    "value": "RESET",
+    "expected": {
+     "state": {
+      "reset_button": "RESET_INITIATED"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "3rScaleSensorcluster",
+       "name": "reset",
+       "payload": {}
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "start_report_button",
+    "value": "START",
+    "expected": {
+     "state": {
+      "start_report_button": "START_REPORT_INITIATED"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "3rScaleSensorcluster",
+       "name": "startReport",
+       "payload": {}
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "stop_report_button",
+    "value": "STOP",
+    "expected": {
+     "state": {
+      "stop_report_button": "STOP_REPORT_INITIATED"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "3rScaleSensorcluster",
+       "name": "stopReport",
+       "payload": {}
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "set_weight_button",
+    "value": "100",
+    "expected": {
+     "state": {
+      "set_weight_button": "SET_WEIGHT_INITIATED"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "3rScaleSensorcluster",
+       "name": "setWeight",
+       "payload": {
+        "uint": 100
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "set_weight_button",
+    "value": 200,
+    "expected": {
+     "state": {
+      "set_weight_button": "SET_WEIGHT_INITIATED"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "3rScaleSensorcluster",
+       "name": "setWeight",
+       "payload": {
+        "uint": 200
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "set_weight_button",
+    "value": "300",
+    "expected": {
+     "state": {
+      "set_weight_button": "SET_WEIGHT_INITIATED"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "3rScaleSensorcluster",
+       "name": "setWeight",
+       "payload": {
+        "uint": 300
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "convert_gram_to_pound_ounce",
+    "value": "CONVERT",
+    "expected": {
+     "state": {
+      "convert_gram_to_pound_ounce": "CONVERT_INITIATED"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "3rScaleSensorcluster",
+       "name": "convertGramToPoundOunce",
+       "payload": {}
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "3RSM0147Z",
+  "model_id": "3RSM0147Z",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     1026,
+     1032,
+     65281
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "name": "temperature",
+       "label": "Temperature",
+       "access": 5,
+       "type": "numeric",
+       "property": "temperature",
+       "description": "Measured temperature value",
+       "unit": "°C"
+      },
+      {
+       "name": "soil_moisture",
+       "label": "Soil moisture",
+       "access": 5,
+       "type": "numeric",
+       "property": "soil_moisture",
+       "description": "Measured soil moisture value",
+       "unit": "%"
+      },
+      {
+       "name": "battery",
+       "label": "Battery",
+       "access": 5,
+       "type": "numeric",
+       "property": "battery",
+       "description": "Remaining battery in %",
+       "category": "diagnostic",
+       "unit": "%",
+       "value_max": 100,
+       "value_min": 0
+      }
+     ],
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "msTemperatureMeasurement"
+      },
+      {
+       "endpoint": 1,
+       "report": "msTemperatureMeasurement",
+       "items": [
+        [
+         "measuredValue",
+         10,
+         3600,
+         100
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msTemperatureMeasurement",
+       "attributes": [
+        "measuredValue"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "msSoilMoisture"
+      },
+      {
+       "endpoint": 1,
+       "report": "msSoilMoisture",
+       "items": [
+        [
+         "measuredValue",
+         10,
+         3600,
+         100
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "genPowerCfg"
+      },
+      {
+       "endpoint": 1,
+       "report": "genPowerCfg",
+       "items": [
+        [
+         "batteryPercentageRemaining",
+         3600,
+         65000,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genPowerCfg",
+       "attributes": [
+        "batteryPercentageRemaining"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "msSoilMoisture",
+    "type": "attributeReport",
+    "data": {
+     "measuredValue": 4550
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "soil_moisture": 45.5
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "msRelativeHumidity",
+    "type": "attributeReport",
+    "data": {
+     "measuredValue": 3000
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "get",
+    "key": "soil_moisture",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "msSoilMoisture",
+       "attributes": [
+        "measuredValue"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "3RSM0147Z",
+  "model_id": "3RSM0147Z",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     1026
+    ]
+   },
+   "2": {
+    "clusters": [
+     1029
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "name": "temperature",
+       "label": "Temperature",
+       "access": 5,
+       "type": "numeric",
+       "property": "temperature",
+       "description": "Measured temperature value",
+       "unit": "°C"
+      },
+      {
+       "name": "soil_moisture",
+       "label": "Soil moisture",
+       "access": 5,
+       "type": "numeric",
+       "property": "soil_moisture",
+       "description": "Measured soil moisture value",
+       "unit": "%"
+      },
+      {
+       "name": "battery",
+       "label": "Battery",
+       "access": 5,
+       "type": "numeric",
+       "property": "battery",
+       "description": "Remaining battery in %",
+       "category": "diagnostic",
+       "unit": "%",
+       "value_max": 100,
+       "value_min": 0
+      }
+     ],
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "msTemperatureMeasurement"
+      },
+      {
+       "endpoint": 1,
+       "report": "msTemperatureMeasurement",
+       "items": [
+        [
+         "measuredValue",
+         10,
+         3600,
+         100
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msTemperatureMeasurement",
+       "attributes": [
+        "measuredValue"
+       ]
+      },
+      {
+       "endpoint": 2,
+       "bind": "msRelativeHumidity"
+      },
+      {
+       "endpoint": 2,
+       "report": "msRelativeHumidity",
+       "items": [
+        [
+         "measuredValue",
+         10,
+         3600,
+         100
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "genPowerCfg"
+      },
+      {
+       "endpoint": 1,
+       "report": "genPowerCfg",
+       "items": [
+        [
+         "batteryPercentageRemaining",
+         3600,
+         65000,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genPowerCfg",
+       "attributes": [
+        "batteryPercentageRemaining"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "msRelativeHumidity",
+    "type": "attributeReport",
+    "data": {
+     "measuredValue": 3125
+    },
+    "endpoint": 2,
+    "expected": {
+     "state": {
+      "soil_moisture": 31.25
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "msSoilMoisture",
+    "type": "attributeReport",
+    "data": {
+     "measuredValue": 4550
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "soil_moisture": 45.5
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "get",
+    "key": "soil_moisture",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 2,
+       "read": "msRelativeHumidity",
+       "attributes": [
+        "measuredValue"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "3RAP0149BZ",
+  "model_id": "3RAP0149BZ",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     12,
+     1027
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "name": "battery",
+       "label": "Battery",
+       "access": 5,
+       "type": "numeric",
+       "property": "battery",
+       "description": "Remaining battery in %",
+       "category": "diagnostic",
+       "unit": "%",
+       "value_max": 100,
+       "value_min": 0
+      },
+      {
+       "name": "dirty_level",
+       "label": "Dirty level",
+       "access": 5,
+       "type": "numeric",
+       "property": "dirty_level",
+       "description": "Measure dirty level",
+       "unit": "%"
+      },
+      {
+       "name": "pressure",
+       "label": "Pressure",
+       "access": 5,
+       "type": "numeric",
+       "property": "pressure",
+       "description": "The measured atmospheric pressure",
+       "unit": "hPa"
+      }
+     ],
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "genPowerCfg"
+      },
+      {
+       "endpoint": 1,
+       "report": "genPowerCfg",
+       "items": [
+        [
+         "batteryPercentageRemaining",
+         3600,
+         65000,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genPowerCfg",
+       "attributes": [
+        "batteryPercentageRemaining"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genAnalogInput",
+       "attributes": [
+        "presentValue"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "msPressureMeasurement"
+      },
+      {
+       "endpoint": 1,
+       "report": "msPressureMeasurement",
+       "items": [
+        [
+         "measuredValue",
+         10,
+         3600,
+         5
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msPressureMeasurement",
+       "attributes": [
+        "measuredValue"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "msPressureMeasurement",
+    "type": "attributeReport",
+    "data": {
+     "measuredValue": 1013
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "pressure": 1013
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genAnalogInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 42.5
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "dirty_level": 42.5
+     },
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "3RAP0149BZ",
+  "model_id": "3RAP0149BZ",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     12
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "name": "battery",
+       "label": "Battery",
+       "access": 5,
+       "type": "numeric",
+       "property": "battery",
+       "description": "Remaining battery in %",
+       "category": "diagnostic",
+       "unit": "%",
+       "value_max": 100,
+       "value_min": 0
+      },
+      {
+       "name": "dirty_level",
+       "label": "Dirty level",
+       "access": 5,
+       "type": "numeric",
+       "property": "dirty_level",
+       "description": "Measure dirty level",
+       "unit": "%"
+      }
+     ],
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "genPowerCfg"
+      },
+      {
+       "endpoint": 1,
+       "report": "genPowerCfg",
+       "items": [
+        [
+         "batteryPercentageRemaining",
+         3600,
+         65000,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genPowerCfg",
+       "attributes": [
+        "batteryPercentageRemaining"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genAnalogInput",
+       "attributes": [
+        "presentValue"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "get",
+    "key": "dirty_level",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "genAnalogInput",
+       "attributes": [
+        "presentValue"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ }
+]

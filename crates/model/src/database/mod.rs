@@ -342,6 +342,14 @@ impl DeviceRecord {
         self.endpoint_mut(id);
     }
 
+    /// herdsman `device.endpoints.splice(index, 1)`: removes the endpoint `id` from `epList` and
+    /// the endpoints; whether the device had it.
+    pub fn remove_endpoint(&mut self, id: u8) -> bool {
+        let had = self.ep_list.contains(&id);
+        self.ep_list.retain(|&e| e != id);
+        self.endpoints.remove(&id).is_some() || had
+    }
+
     /// Whether an endpoint has `cluster` as input cluster (herdsman `supportsInputCluster`).
     pub fn has_input_cluster(&self, cluster: u16) -> bool {
         (self.endpoints.values()).any(|e| e.in_cluster_list.contains(&cluster))

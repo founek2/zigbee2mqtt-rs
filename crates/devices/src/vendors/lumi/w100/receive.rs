@@ -249,7 +249,7 @@ fn respond(msg: &ZclMessage, meta: &Meta) -> Vec<Action> {
     if let Some(frame) = bytes(msg, "65522") {
         steps.push(Action::Try {
             actions: PmtsdFrame::parse(&frame, meta).answer(),
-            fallback: vec![Action::Warn(format!(
+            fallback: vec![Action::warn(format!(
                 "Aqara W100: Failed to respond to PMTSD frame: {}",
                 Action::CAUGHT_ERROR
             ))],
