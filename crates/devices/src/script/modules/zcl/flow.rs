@@ -88,6 +88,17 @@ pub(super) fn register(m: &mut Module) {
             })
         },
     );
+    // `for (const ep of device.endpoints) { if (ep.supportsInputCluster(cluster)) { ..; break; } }`
+    FuncRegistration::new("on_first_endpoint_with").set_into_module(
+        m,
+        |cluster: &str, actions: Array| -> RhaiResult<Action> {
+            let actions = cast_all(actions, "Action").map_err(|e| e.to_string())?;
+            Ok(Action::ForEachEndpoint {
+                endpoints: crate::EndpointSelector::FirstInputCluster(cluster.into()),
+                actions,
+            })
+        },
+    );
     // a read that fails with `error` unless the device answers `attribute` = `value`
     FuncRegistration::new("expect_read").set_into_module(
         m,

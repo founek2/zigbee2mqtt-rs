@@ -5,7 +5,8 @@
 //! `hue_ikea`: Philips Hue switches and sensors, IKEA remotes, motion sensor and air purifier;
 //! `aqara`: the devices of batch D2c; `aqara_classic`: Aqara locks, sensors, detectors, cubes and
 //! wall switches, whose converters are native; `tuya_led`: the Tuya LED controllers;
-//! `sunricher`: the Sunricher remotes, sensors and thermostats of batch D2f).
+//! `sunricher`: the Sunricher remotes, sensors and thermostats of batch D2f; `d2g`: the
+//! vendors of batch D2g).
 //! Regenerate one with
 //! `node .claude/skills/migrate-converter/scripts/js/converter-fixture.js
 //! crates/devices/src/tests/fixtures/<name>.spec.json --out
@@ -589,4 +590,9 @@ fn tuya_led_controllers_match_herdsman() {
 #[test]
 fn sunricher_matches_herdsman() {
     replay(include_str!("fixtures/sunricher.json"));
+}
+
+#[test]
+fn d2g_vendors_match_herdsman() {
+    replay(include_str!("fixtures/d2g.json"));
 }

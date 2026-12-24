@@ -1,0 +1,1653 @@
+[
+ {
+  "model": "MOSZB-140",
+  "messages": [
+   {
+    "cluster": "genBasic",
+    "type": "attributeReport",
+    "data": {
+     "develcoLedControl": 2
+    },
+    "endpoint": 35
+   },
+   {
+    "cluster": "genBasic",
+    "type": "readResponse",
+    "data": {
+     "develcoLedControl": 3
+    },
+    "endpoint": 35
+   },
+   {
+    "cluster": "ssIasZone",
+    "type": "attributeReport",
+    "data": {
+     "develcoAlarmOffDelay": 30
+    },
+    "endpoint": 35
+   },
+   {
+    "cluster": "ssIasZone",
+    "type": "attributeReport",
+    "data": {
+     "zoneStatus": 1
+    },
+    "endpoint": 35
+   }
+  ],
+  "sets": [
+   {
+    "key": "led_control",
+    "value": "both"
+   },
+   {
+    "key": "led_control",
+    "value": "motion_only"
+   },
+   {
+    "key": "occupancy_timeout",
+    "value": 3
+   },
+   {
+    "key": "occupancy_timeout",
+    "value": 60
+   },
+   {
+    "key": "occupancy_timeout",
+    "value": "120"
+   },
+   {
+    "key": "occupancy_timeout",
+    "value": "abc"
+   }
+  ],
+  "gets": [
+   {
+    "key": "led_control"
+   },
+   {
+    "key": "occupancy_timeout"
+   }
+  ]
+ },
+ {
+  "model": "MOSZB-153",
+  "messages": [
+   {
+    "cluster": "genBasic",
+    "type": "attributeReport",
+    "data": {
+     "develcoLedControl": 1
+    },
+    "endpoint": 35
+   },
+   {
+    "cluster": "ssIasZone",
+    "type": "attributeReport",
+    "data": {
+     "develcoAlarmOffDelay": 10
+    },
+    "endpoint": 35
+   }
+  ],
+  "sets": [
+   {
+    "key": "led_control",
+    "value": "off"
+   },
+   {
+    "key": "occupancy_timeout",
+    "value": 30
+   }
+  ]
+ },
+ {
+  "model": "REXZB-111",
+  "messages": [
+   {
+    "cluster": "genBasic",
+    "type": "attributeReport",
+    "data": {
+     "develcoLedControl": 3
+    },
+    "endpoint": 37
+   },
+   {
+    "cluster": "genBasic",
+    "type": "readResponse",
+    "data": {
+     "develcoLedControl": 2,
+     "develcoTxPower": 1
+    },
+    "endpoint": 37
+   },
+   {
+    "cluster": "genBasic",
+    "type": "attributeReport",
+    "data": {
+     "develcoTxPower": 0
+    },
+    "endpoint": 37
+   },
+   {
+    "cluster": "ssIasZone",
+    "type": "attributeReport",
+    "data": {
+     "develcoZoneStatusInterval": 300
+    },
+    "endpoint": 37
+   },
+   {
+    "cluster": "ssIasZone",
+    "type": "commandStatusChangeNotification",
+    "data": {
+     "zonestatus": 128,
+     "extendedstatus": 0
+    },
+    "endpoint": 37
+   },
+   {
+    "cluster": "ssIasZone",
+    "type": "commandStatusChangeNotification",
+    "data": {
+     "zonestatus": 1,
+     "extendedstatus": 0
+    },
+    "endpoint": 37
+   },
+   {
+    "cluster": "ssIasZone",
+    "type": "readResponse",
+    "data": {
+     "zoneStatus": 0
+    },
+    "endpoint": 37
+   }
+  ],
+  "sets": [
+   {
+    "key": "led_control",
+    "value": {
+     "indicate_faults": true
+    }
+   },
+   {
+    "key": "led_control",
+    "value": {
+     "indicate_mains_power": true
+    },
+    "state": {
+     "led_control": {
+      "indicate_faults": true,
+      "indicate_mains_power": false
+     }
+    }
+   },
+   {
+    "key": "tx_power",
+    "value": "FCC"
+   },
+   {
+    "key": "tx_power",
+    "value": "CE"
+   },
+   {
+    "key": "zone_status_interval",
+    "value": 600
+   }
+  ],
+  "gets": [
+   {
+    "key": "led_control"
+   },
+   {
+    "key": "tx_power"
+   },
+   {
+    "key": "zone_status_interval"
+   }
+  ]
+ },
+ {
+  "model": "KEYZB-110",
+  "sets": [
+   {
+    "key": "arm_mode",
+    "value": "x"
+   }
+  ]
+ },
+ {
+  "model": "SIRZB-110",
+  "sets": [
+   {
+    "key": "squawk",
+    "value": {
+     "state": "system_is_armed",
+     "level": "high",
+     "strobe": true
+    }
+   }
+  ]
+ },
+ {
+  "model": "ZHEMI101",
+  "messages": [
+   {
+    "cluster": "seMetering",
+    "type": "readResponse",
+    "data": {
+     "develcoInterfaceMode": 0,
+     "unitOfMeasure": 0,
+     "multiplier": 1,
+     "divisor": 1000,
+     "summaFormatting": 43,
+     "demandFormatting": 43,
+     "meteringDeviceType": 0
+    },
+    "endpoint": 2
+   },
+   {
+    "cluster": "seMetering",
+    "type": "attributeReport",
+    "data": {
+     "currentSummDelivered": 123456,
+     "instantaneousDemand": 1500,
+     "currentSummReceived": 42
+    },
+    "endpoint": 2,
+    "state": {
+     "interface_mode": "electricity",
+     "unit_of_measure": 0,
+     "multiplier": 1,
+     "divisor": 1000,
+     "summation_formatting": 43,
+     "demand_formatting": 43,
+     "metering_device_type": 0
+    }
+   },
+   {
+    "cluster": "seMetering",
+    "type": "attributeReport",
+    "data": {
+     "status": 3
+    },
+    "endpoint": 2
+   },
+   {
+    "cluster": "seMetering",
+    "type": "attributeReport",
+    "data": {
+     "develcoPulseConfiguration": 1000
+    },
+    "endpoint": 2
+   },
+   {
+    "cluster": "seMetering",
+    "type": "attributeReport",
+    "data": {
+     "develcoInterfaceMode": 1
+    },
+    "endpoint": 2
+   },
+   {
+    "cluster": "seMetering",
+    "type": "attributeReport",
+    "data": {
+     "currentSummDelivered": 98765,
+     "instantaneousDemand": 12
+    },
+    "endpoint": 2,
+    "state": {
+     "interface_mode": "gas"
+    }
+   },
+   {
+    "cluster": "seMetering",
+    "type": "attributeReport",
+    "data": {
+     "develcoInterfaceMode": 256
+    },
+    "endpoint": 2
+   },
+   {
+    "cluster": "seMetering",
+    "type": "attributeReport",
+    "data": {
+     "unitOfMeasure": 2,
+     "meteringDeviceType": 2,
+     "currentSummDelivered": 5000,
+     "multiplier": 1,
+     "divisor": 100
+    },
+    "endpoint": 2
+   },
+   {
+    "cluster": "seMetering",
+    "type": "attributeReport",
+    "data": {
+     "unitOfMeasure": 6,
+     "meteringDeviceType": 0,
+     "currentSummDelivered": 5000,
+     "instantaneousDemand": 77
+    },
+    "endpoint": 2
+   },
+   {
+    "cluster": "seMetering",
+    "type": "attributeReport",
+    "data": {
+     "develcoInterfaceMode": 2
+    },
+    "endpoint": 2
+   },
+   {
+    "cluster": "seMetering",
+    "type": "attributeReport",
+    "data": {
+     "currentSummDelivered": 281474976710655,
+     "instantaneousDemand": 3
+    },
+    "endpoint": 2
+   }
+  ],
+  "sets": [
+   {
+    "key": "pulse_configuration",
+    "value": 500
+   },
+   {
+    "key": "interface_mode",
+    "value": "water",
+    "reads": [
+     {
+      "unitOfMeasure": 1,
+      "multiplier": 1,
+      "divisor": 1000,
+      "summaFormatting": 43,
+      "demandFormatting": 43,
+      "meteringDeviceType": 2
+     }
+    ]
+   },
+   {
+    "key": "unit_summation",
+    "value": 12.5,
+    "reads": [
+     {
+      "unitOfMeasure": 1,
+      "multiplier": 1,
+      "divisor": 1000,
+      "summaFormatting": 43,
+      "demandFormatting": 43,
+      "meteringDeviceType": 0
+     }
+    ]
+   },
+   {
+    "key": "unit_summation",
+    "value": "7",
+    "reads": [
+     {
+      "unitOfMeasure": 5,
+      "multiplier": 1,
+      "divisor": 10,
+      "summaFormatting": 43,
+      "demandFormatting": 43,
+      "meteringDeviceType": 0
+     }
+    ]
+   },
+   {
+    "key": "unit_summation",
+    "value": -1,
+    "reads": [
+     {
+      "unitOfMeasure": 0,
+      "multiplier": 1,
+      "divisor": 1000,
+      "summaFormatting": 43,
+      "demandFormatting": 43,
+      "meteringDeviceType": 0
+     }
+    ]
+   },
+   {
+    "key": "unit_summation",
+    "value": 1000000000000.0,
+    "reads": [
+     {
+      "unitOfMeasure": 0,
+      "multiplier": 1,
+      "divisor": 1000,
+      "summaFormatting": 43,
+      "demandFormatting": 43,
+      "meteringDeviceType": 0
+     }
+    ]
+   },
+   {
+    "key": "unit_summation",
+    "value": 1000000000000.0,
+    "reads": [
+     {
+      "unitOfMeasure": 0,
+      "multiplier": 1,
+      "divisor": 7,
+      "summaFormatting": 43,
+      "demandFormatting": 43,
+      "meteringDeviceType": 0
+     }
+    ]
+   },
+   {
+    "key": "unit_summation",
+    "value": 5,
+    "reads": [
+     {
+      "unitOfMeasure": 9,
+      "multiplier": 1,
+      "divisor": 1000,
+      "summaFormatting": 43,
+      "demandFormatting": 43,
+      "meteringDeviceType": 0
+     }
+    ]
+   }
+  ],
+  "gets": [
+   {
+    "key": "pulse_configuration"
+   }
+  ]
+ },
+ {
+  "model": "067776",
+  "messages": [
+   {
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "calibrationMode": 3
+    },
+    "endpoint": 1
+   },
+   {
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "calibrationMode": 1
+    },
+    "endpoint": 1
+   },
+   {
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "tuyaMovingState": 0
+    },
+    "endpoint": 1
+   },
+   {
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "tuyaMovingState": 100
+    },
+    "endpoint": 1
+   },
+   {
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "tuyaMovingState": 40,
+     "currentPositionLiftPercentage": 40
+    },
+    "endpoint": 1
+   },
+   {
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "tuyaMovingState": 101
+    },
+    "endpoint": 1
+   }
+  ],
+  "sets": [
+   {
+    "key": "calibration_mode",
+    "value": "temporal"
+   },
+   {
+    "key": "calibration_mode",
+    "value": "classic_nllv"
+   },
+   {
+    "key": "state",
+    "value": "OPEN"
+   },
+   {
+    "key": "position",
+    "value": 30
+   }
+  ],
+  "gets": [
+   {
+    "key": "calibration_mode"
+   }
+  ]
+ },
+ {
+  "model": "067776A",
+  "messages": [
+   {
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "calibrationMode": 0
+    },
+    "endpoint": 1
+   },
+   {
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "currentPositionLiftPercentage": 20
+    },
+    "endpoint": 1,
+    "state": {
+     "moving": true,
+     "state": "opening"
+    }
+   },
+   {
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "currentPositionLiftPercentage": 20
+    },
+    "endpoint": 1,
+    "state": {
+     "moving": false,
+     "state": "OPEN"
+    }
+   },
+   {
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "tuyaMovingState": 30,
+     "currentPositionLiftPercentage": 31
+    },
+    "endpoint": 1
+   },
+   {
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "tuyaMovingState": 30,
+     "currentPositionLiftPercentage": 80
+    },
+    "endpoint": 1
+   },
+   {
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "tuyaMovingState": 30,
+     "currentPositionLiftPercentage": 10
+    },
+    "endpoint": 1
+   },
+   {
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "tuyaMovingState": 30
+    },
+    "endpoint": 1,
+    "state": {
+     "position": 70
+    }
+   },
+   {
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "tuyaMovingState": 100
+    },
+    "endpoint": 1,
+    "state": {
+     "position": 0
+    }
+   },
+   {
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "tuyaMovingState": 30
+    },
+    "endpoint": 1,
+    "state": {
+     "position": 20
+    }
+   },
+   {
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "tuyaMovingState": 30
+    },
+    "endpoint": 1
+   }
+  ],
+  "sets": [
+   {
+    "key": "state",
+    "value": "OPEN"
+   },
+   {
+    "key": "state",
+    "value": "close"
+   },
+   {
+    "key": "state",
+    "value": "STOP",
+    "state": {
+     "position": 0
+    }
+   },
+   {
+    "key": "state",
+    "value": "STOP",
+    "state": {
+     "position": 40
+    }
+   },
+   {
+    "key": "state",
+    "value": "STOP"
+   },
+   {
+    "key": "position",
+    "value": 60,
+    "state": {
+     "position": 20
+    }
+   },
+   {
+    "key": "position",
+    "value": 10,
+    "state": {
+     "position": 20
+    }
+   },
+   {
+    "key": "position",
+    "value": 20,
+    "state": {
+     "position": 20
+    }
+   },
+   {
+    "key": "position",
+    "value": 0,
+    "state": {
+     "position": 0
+    }
+   },
+   {
+    "key": "position",
+    "value": 50
+   },
+   {
+    "key": "tilt",
+    "value": 50,
+    "state": {
+     "position": 20
+    }
+   },
+   {
+    "key": "calibration_mode",
+    "value": "specific_nllv"
+   },
+   {
+    "key": "calibration_mode",
+    "value": "venetian_bso"
+   },
+   {
+    "key": "calibration_mode",
+    "value": "fast"
+   }
+  ],
+  "gets": [
+   {
+    "key": "moving"
+   },
+   {
+    "key": "position"
+   },
+   {
+    "key": "calibration_mode"
+   }
+  ]
+ },
+ {
+  "model": "067797",
+  "sets": [
+   {
+    "key": "state",
+    "value": "ON",
+    "state": {
+     "device_mode": "dimmer_off"
+    }
+   },
+   {
+    "key": "state",
+    "value": "OFF",
+    "state": {
+     "device_mode": "dimmer_on"
+    }
+   },
+   {
+    "key": "state",
+    "value": "TOGGLE",
+    "state": {
+     "device_mode": "dimmer_off"
+    }
+   }
+  ],
+  "gets": [
+   {
+    "key": "state"
+   }
+  ]
+ },
+ {
+  "model": "412170",
+  "sets": [
+   {
+    "key": "state",
+    "value": "ON"
+   }
+  ]
+ },
+ {
+  "model": "SA-003-Zigbee",
+  "sets": [
+   {
+    "key": "state",
+    "value": "ON"
+   }
+  ]
+ },
+ {
+  "model": "CK-MG22-JLDJ-01(7015)",
+  "buffers": true,
+  "messages": [
+   {
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "windowCoveringMode": 1
+    },
+    "endpoint": 1
+   },
+   {
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "windowCoveringMode": 2
+    },
+    "endpoint": 1
+   },
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     1,
+     9,
+     1
+    ],
+    "endpoint": 1
+   },
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     1,
+     9,
+     3
+    ],
+    "endpoint": 1
+   },
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     1,
+     9,
+     7
+    ],
+    "endpoint": 1
+   },
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     1,
+     11,
+     16
+    ],
+    "endpoint": 1
+   },
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     1,
+     11,
+     1
+    ],
+    "endpoint": 1
+   },
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     1,
+     16,
+     32
+    ],
+    "endpoint": 1
+   },
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     1,
+     16,
+     48
+    ],
+    "endpoint": 1
+   },
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     3,
+     1,
+     1,
+     50,
+     0,
+     2,
+     5,
+     1,
+     2,
+     80
+    ],
+    "endpoint": 1
+   },
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     3,
+     1,
+     3,
+     100
+    ],
+    "endpoint": 1
+   },
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     3,
+     1
+    ],
+    "endpoint": 1
+   },
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     1,
+     209,
+     5
+    ],
+    "endpoint": 1
+   },
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     2,
+     14
+    ],
+    "endpoint": 1
+   },
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     2,
+     14,
+     14
+    ],
+    "endpoint": 1
+   },
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     7,
+     7,
+     7
+    ],
+    "endpoint": 1
+   }
+  ],
+  "sets": [
+   {
+    "key": "motor_direction",
+    "value": "reverse"
+   },
+   {
+    "key": "motor_direction",
+    "value": "forward"
+   },
+   {
+    "key": "motor_mode",
+    "value": "inching"
+   },
+   {
+    "key": "motor_mode",
+    "value": "continuou"
+   },
+   {
+    "key": "motor_clb_position",
+    "value": "open"
+   },
+   {
+    "key": "motor_clb_position",
+    "value": "other"
+   },
+   {
+    "key": "motor_clb_position",
+    "value": "clear"
+   },
+   {
+    "key": "motor_speed",
+    "value": 7
+   },
+   {
+    "key": "position",
+    "value": 30
+   },
+   {
+    "key": "state",
+    "value": "CLOSE"
+   }
+  ]
+ },
+ {
+  "model": "MYRX25Z-1",
+  "buffers": true,
+  "messages": [
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     161,
+     12,
+     1,
+     30,
+     255,
+     90,
+     0,
+     0,
+     6,
+     2,
+     0,
+     3
+    ],
+    "endpoint": 1
+   },
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     161,
+     12,
+     2,
+     0,
+     0,
+     10,
+     0,
+     0,
+     0,
+     1,
+     0,
+     1
+    ],
+    "endpoint": 1
+   },
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     161,
+     12,
+     0,
+     0,
+     0,
+     10,
+     0,
+     0,
+     0,
+     1,
+     0
+    ],
+    "endpoint": 1
+   },
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     161,
+     12,
+     3,
+     0,
+     0,
+     10,
+     0,
+     0,
+     0,
+     1,
+     0,
+     2
+    ],
+    "endpoint": 1
+   },
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     1,
+     9,
+     1
+    ],
+    "endpoint": 1
+   }
+  ],
+  "sets": [
+   {
+    "key": "motor_mode",
+    "value": "inching"
+   },
+   {
+    "key": "motor_mode",
+    "value": "continuou"
+   },
+   {
+    "key": "motor_clb_position",
+    "value": "close"
+   },
+   {
+    "key": "motor_clb_position",
+    "value": "clear"
+   },
+   {
+    "key": "motor_speed",
+    "value": 2
+   }
+  ]
+ },
+ {
+  "model": "AM25B-1-25-ES-E-Z",
+  "buffers": true,
+  "messages": [
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     1,
+     0,
+     104,
+     4,
+     0,
+     1,
+     0
+    ],
+    "endpoint": 1
+   },
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     1,
+     0,
+     104,
+     4,
+     0,
+     1,
+     1
+    ],
+    "endpoint": 1
+   },
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     1,
+     0,
+     104,
+     4,
+     0,
+     1,
+     2
+    ],
+    "endpoint": 1
+   },
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     1,
+     0,
+     104,
+     4,
+     0,
+     1,
+     9
+    ],
+    "endpoint": 1
+   },
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     1,
+     0,
+     103,
+     4,
+     0,
+     1,
+     1
+    ],
+    "endpoint": 1
+   },
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     1,
+     0,
+     103,
+     4,
+     0,
+     1,
+     0
+    ],
+    "endpoint": 1
+   },
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     0,
+     0,
+     103,
+     4,
+     0,
+     1,
+     0
+    ],
+    "endpoint": 1
+   },
+   {
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "windowCoveringMode": 0
+    },
+    "endpoint": 1
+   }
+  ],
+  "sets": [
+   {
+    "key": "motor_clb_position",
+    "value": "open"
+   },
+   {
+    "key": "motor_clb_position",
+    "value": "clear"
+   },
+   {
+    "key": "motor_mode",
+    "value": "inching"
+   },
+   {
+    "key": "motor_direction",
+    "value": "reverse"
+   }
+  ]
+ },
+ {
+  "model": "4052899930377",
+  "messages": [
+   {
+    "cluster": "genLevelCtrl",
+    "type": "commandMove",
+    "data": {
+     "movemode": 0,
+     "rate": 50
+    },
+    "endpoint": 1
+   },
+   {
+    "cluster": "genLevelCtrl",
+    "type": "commandMoveWithOnOff",
+    "data": {
+     "movemode": 1,
+     "rate": 50
+    },
+    "endpoint": 2
+   },
+   {
+    "cluster": "genLevelCtrl",
+    "type": "commandStop",
+    "data": {},
+    "endpoint": 3
+   },
+   {
+    "cluster": "genLevelCtrl",
+    "type": "commandStopWithOnOff",
+    "data": {},
+    "endpoint": 4
+   },
+   {
+    "cluster": "genLevelCtrl",
+    "type": "commandMoveToLevelWithOnOff",
+    "data": {
+     "level": 10,
+     "transtime": 0
+    },
+    "endpoint": 2
+   }
+  ]
+ },
+ {
+  "model": "4062172044776_2",
+  "messages": [
+   {
+    "cluster": "genOnOff",
+    "type": "commandToggle",
+    "data": {},
+    "endpoint": 25
+   },
+   {
+    "cluster": "genLevelCtrl",
+    "type": "commandMove",
+    "data": {
+     "movemode": 0,
+     "rate": 50
+    },
+    "endpoint": 25
+   },
+   {
+    "cluster": "genLevelCtrl",
+    "type": "commandStop",
+    "data": {},
+    "endpoint": 25
+   },
+   {
+    "cluster": "genOnOff",
+    "type": "attributeReport",
+    "data": {
+     "onOff": 1
+    },
+    "endpoint": 10
+   }
+  ],
+  "sets": [
+   {
+    "key": "state",
+    "value": "ON"
+   },
+   {
+    "key": "brightness",
+    "value": 100
+   }
+  ]
+ },
+ {
+  "model": "4062172044776_4",
+  "messages": [
+   {
+    "cluster": "genOnOff",
+    "type": "commandToggle",
+    "data": {},
+    "endpoint": 25
+   },
+   {
+    "cluster": "genLevelCtrl",
+    "type": "commandMove",
+    "data": {
+     "movemode": 1,
+     "rate": 50
+    },
+    "endpoint": 25
+   },
+   {
+    "cluster": "genLevelCtrl",
+    "type": "commandStop",
+    "data": {},
+    "endpoint": 25
+   },
+   {
+    "cluster": "genOnOff",
+    "type": "attributeReport",
+    "data": {
+     "onOff": 0
+    },
+    "endpoint": 11
+   }
+  ],
+  "sets": [
+   {
+    "key": "state",
+    "value": "ON",
+    "endpoint": "l2"
+   },
+   {
+    "key": "state_l1",
+    "value": "OFF"
+   }
+  ]
+ },
+ {
+  "model": "81883",
+  "messages": [
+   {
+    "cluster": "genBasic",
+    "type": "attributeReport",
+    "data": {
+     "30208": 1
+    },
+    "endpoint": 1
+   },
+   {
+    "cluster": "genBasic",
+    "type": "attributeReport",
+    "data": {
+     "30208": 5
+    },
+    "endpoint": 1
+   },
+   {
+    "cluster": "genBasic",
+    "type": "attributeReport",
+    "data": {
+     "30464": 2
+    },
+    "endpoint": 1
+   },
+   {
+    "cluster": "genBasic",
+    "type": "attributeReport",
+    "data": {
+     "30465": 1
+    },
+    "endpoint": 1
+   },
+   {
+    "cluster": "genBasic",
+    "type": "attributeReport",
+    "data": {
+     "30466": 0
+    },
+    "endpoint": 1
+   },
+   {
+    "cluster": "genBasic",
+    "type": "attributeReport",
+    "data": {
+     "30467": 0
+    },
+    "endpoint": 1
+   },
+   {
+    "cluster": "genBasic",
+    "type": "attributeReport",
+    "data": {
+     "30468": 6
+    },
+    "endpoint": 1
+   },
+   {
+    "cluster": "genBasic",
+    "type": "attributeReport",
+    "data": {
+     "30720": 10
+    },
+    "endpoint": 1
+   },
+   {
+    "cluster": "genBasic",
+    "type": "attributeReport",
+    "data": {
+     "30721": 90
+    },
+    "endpoint": 1
+   },
+   {
+    "cluster": "genBasic",
+    "type": "attributeReport",
+    "data": {
+     "30722": 5
+    },
+    "endpoint": 1
+   },
+   {
+    "cluster": "genBasic",
+    "type": "attributeReport",
+    "data": {
+     "30723": 1500
+    },
+    "endpoint": 1
+   },
+   {
+    "cluster": "haElectricalMeasurement",
+    "type": "attributeReport",
+    "data": {
+     "activePower": 123,
+     "rmsCurrent": 456,
+     "rmsVoltage": 23012
+    },
+    "endpoint": 1
+   }
+  ],
+  "sets": [
+   {
+    "key": "dimmer_load_control_mode",
+    "value": "trailing_edge_control"
+   },
+   {
+    "key": "dimmer_load_control_mode",
+    "value": "1"
+   },
+   {
+    "key": "dimmer_switch_mode",
+    "value": "roller_blind_switch"
+   },
+   {
+    "key": "dimmer_invert_switch",
+    "value": "enabled"
+   },
+   {
+    "key": "dimmer_scene_activation",
+    "value": "disabled"
+   },
+   {
+    "key": "dimmer_s1_double_click_scene",
+    "value": "dimming_up"
+   },
+   {
+    "key": "dimmer_s2_double_click_scene",
+    "value": "null"
+   },
+   {
+    "key": "dimmer_min_brightness_level",
+    "value": 5
+   },
+   {
+    "key": "dimmer_max_brightness_level",
+    "value": 95
+   },
+   {
+    "key": "dimmer_manual_dimming_step_size",
+    "value": 3
+   },
+   {
+    "key": "dimmer_manual_dimming_time",
+    "value": 2000
+   },
+   {
+    "key": "dimmer_switch_mode",
+    "value": 2
+   },
+   {
+    "key": "brightness",
+    "value": 50
+   }
+  ],
+  "gets": [
+   {
+    "key": "dimmer_load_control_mode"
+   },
+   {
+    "key": "dimmer_switch_mode"
+   }
+  ]
+ },
+ {
+  "model": "81910",
+  "messages": [
+   {
+    "cluster": "accelerometerMeasurement",
+    "type": "commandReportAccelerometer",
+    "data": {
+     "attr0Enum": 0,
+     "attr0ValueType": 41,
+     "accelerometerXValue": 400,
+     "attr1Enum": 1,
+     "attr1ValueType": 41,
+     "accelerometerYValue": -400,
+     "attr2Enum": 2,
+     "attr2ValueType": 41,
+     "accelerometerZValue": 4096
+    },
+    "endpoint": 1
+   },
+   {
+    "cluster": "accelerometerMeasurement",
+    "type": "commandReportAccelerometer",
+    "data": {
+     "accelerometerXValue": -2,
+     "accelerometerYValue": 0,
+     "accelerometerZValue": -4100
+    },
+    "endpoint": 1
+   },
+   {
+    "cluster": "ssIasZone",
+    "type": "commandStatusChangeNotification",
+    "data": {
+     "zonestatus": 1
+    },
+    "endpoint": 1
+   }
+  ]
+ }
+]

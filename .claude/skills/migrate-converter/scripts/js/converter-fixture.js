@@ -44,7 +44,8 @@
 // `{"error": "..", "status": 134}` for one that fails; without one a request succeeds). Such a
 // device gives its `endpoints` by ID: `{"clusters": [0], "outputs": [6], "binds": [64704], "reportings":
 // [{"cluster", "attribute", "type", "min", "max", "change", "code"}], "attributes":
-// {"<cluster>": {"<attribute>": value}}}` (the last are the values herdsman has cached).
+// {"<cluster>": {"<attribute>": value}}}` (the last are the values herdsman has cached), and
+// optionally its `app_version` and `sw_build_id` (the firmware a configure looks at).
 // A 64-bit value is `{"bigint": "123"}`, in the spec and in what is recorded.
 // Needs zigbee-herdsman-converters resolvable from NODE_PATH (see hc-setup.sh).
 const fs = require('node:fs');
@@ -115,6 +116,7 @@ async function identify(spec, def) {
       model_id: spec.model_id ?? c.model_id,
       manufacturer: spec.manufacturer ?? c.manufacturer,
       date_code: spec.date_code,
+      endpoints: spec.endpoints,
     };
     if ((await hc.findByDevice(deviceOf(device)))?.model === spec.model)
       return device;
@@ -137,9 +139,9 @@ function deviceOf(spec) {
       dateCode: spec.date_code,
     }),
   );
-  const endpoint = new Endpoint(device, 1);
-  device.endpoints = [endpoint];
-  device.getEndpoint = (id) => (id === 1 ? endpoint : undefined);
+  // the spec's endpoints (a fingerprint may list them), else endpoint 1
+  device.endpoints = Object.keys(spec.endpoints ?? { 1: {} }).map((id) => new Endpoint(device, Number(id)));
+  device.getEndpoint = (id) => device.endpoints.find((e) => e.ID === id);
   device.save = () => {};
   return device;
 }

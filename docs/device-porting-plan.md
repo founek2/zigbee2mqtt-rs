@@ -1,7 +1,7 @@
 # Device porting plan
 
-Status: plan (December 2026, herdsman-converters 26.139.0). **4,564 of 4,739** definitions are
-ported (96.3 %); **175** are left, in 79 of herdsman's vendor files (52 partly ported, 27 not at
+Status: plan (December 2026, herdsman-converters 26.139.0). **4,584 of 4,739** definitions are
+ported (96.7 %); **155** are left, in 74 of herdsman's vendor files (47 partly ported, 27 not at
 all; 2026-12-24). The batches were sized when 788 were left; the "Left" column of the
 [overview](#3-overview) has the current counts. This plan sorts them into batches by what each
 needs, with an approximate size per batch. Ports follow the
@@ -110,19 +110,19 @@ it agreed before writing them.
 | **D2d** | Bosch | 17 | 0 | L | B8 | done |
 | **D2e** | Schneider Electric | 23 | 0 | L | B5, B8, B9 | done |
 | **D2f** | Sunricher | 19 | 0 | M | D1 (Namron converters) | done |
-| **D2g** | Legrand, Develco, Ubisys, OSRAM, AduroSmart, eWeLink | 36 | 29 | L | B6, B8, B9 | partly: 7 done (Develco, AduroSmart, Legrand 600087L) |
+| **D2g** | Legrand, Develco, Ubisys, OSRAM, AduroSmart, eWeLink | 36 | 9 | L | B6, B8, B9 | partly: 27 done, Ubisys (9) left |
 | **D3** | Remotes and switches with own protocols (Terncy, Candeo, Heiman, Livolo, ...) | 61 | 34 | L | B8 | partly: Terncy (13), Heiman (12), Candeo (2) done |
 | **D4** | DIY and small makers | 83 | 45 | L | B5, B7 | partly: 38 done (Bituo Technik, ShinaSystem, SmartThings, Niko, EasyIoT, custom_devices_diy, xyzroe, ...) |
 | **D5** | Long tail: vendor files with 1 to 3 definitions each | 98 | 66 | XL | | partly: about 35 done; Control4 C4-SR260, EDF Lab ZIGBEE_ERL, Tuya T000R_ZG new |
 
 Totals per phase (the effort is the estimate when the plan was made):
 
-| Phase | Sized | Effort, roughly | Left (2026-12-19) |
+| Phase | Sized | Effort, roughly | Left (2026-12-24) |
 |---|---:|---|---:|
 | A | 84 | 1 to 1.5 weeks | 0 |
 | B | 128 | 7 weeks | 1 |
 | C | 124 | 5 to 6 weeks | 0 |
-| D | 452 | 14 weeks | 174 |
+| D | 452 | 14 weeks | 154 |
 
 Phases A to C are done except for the leftovers their outcomes name. What is left needs vendor
 code or hand ports; by payoff:
@@ -514,8 +514,17 @@ batches extend it.
   error at the end; `zcl::retry`). Checked against herdsman's own run
   (`fixtures/sunricher.json`).
 * **D2g. Legrand, Develco, Ubisys, OSRAM, AduroSmart, eWeLink** (36, L, needs B6, B8 and B9):
-  Legrand's Green Power converter and device modes; Develco's air quality, pulse counter and LED
-  extends; Ubisys's polling and `onEvent` configuration; eWeLink's motor extends.
+  all but Ubisys done 2026-12-24, in Rhai. Develco's LED, TX power and AC extends and the
+  ZHEMI101 meter configuration (`develco/base/local.rhai`, `zhemi101.rhai`), Legrand's shutter
+  converters (`legrand/base/shutter.rhai`), eWeLink's curtain motor protocols (Dooya, Raex, AK;
+  `ewelink/base/motor.rhai`), AduroSmart's dimmer settings and accelerometer
+  (`adurosmart/base/local.rhai`), OSRAM's DALI dimmers and PBC. New for scripts:
+  `zcl::on_first_endpoint_with` (herdsman's loop over `device.endpoints` that stops at the first
+  with a cluster). Checked against herdsman's own run (`fixtures/d2g.json`, `d2g_steps.json`);
+  for the latter the fixture tool now gives a device its endpoints when a fingerprint lists them,
+  takes a `sw_build_id`, and sends a `/set` to the definition's `default` endpoint, as zigbee2mqtt
+  does. Left: Ubisys (9), which needs ZCL `writeStructured` (foundation command 0x0f) for its
+  input configuration.
 
 **D3. Remotes and switches with own protocols** (61, L, needs B8; 34 left). Terncy (13) and
 Heiman (12) are done. Left: Candeo (11 of 13), Livolo (10), Yokis (6), Yandex (4), Third

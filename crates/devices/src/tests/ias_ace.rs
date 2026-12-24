@@ -267,3 +267,27 @@ fn arm_mode_of_the_3400_d() {
         );
     }
 }
+
+/// Develco KEYZB-110 (`develco.tz.arm_mode`): `tz.arm_mode` with `audiblenotif: 1` unless the
+/// set gives one.
+#[test]
+fn develco_keypad_arm_mode_is_audible_by_default() {
+    let reg = registry();
+    let dev = device("KEPZB-110");
+    let def = reg.find_device(&dev).expect("KEPZB-110");
+    // the panel status the set sends
+    let set = |value| {
+        let r = arm_mode(&reg, &def, &dev, value).unwrap();
+        answers(&r.actions)
+            .into_iter()
+            .map(|(_, a)| a)
+            .collect::<Vec<_>>()
+    };
+    let sent = set(json!({"mode": "exit_delay", "delay": 30}));
+    assert_eq!(sent, [panel(0x04, [4, 30, 1, 0], None)]);
+    let sent = set(json!({"mode": "arm_all_zones", "audiblenotif": 0}));
+    assert_eq!(sent, [panel(0x04, [3, 0, 0, 0], None)]);
+    // not an object: herdsman's assertObject
+    let error = arm_mode(&reg, &def, &dev, json!("arm_all_zones")).unwrap_err();
+    assert!(error.to_string().contains("arm_mode"), "{error}");
+}

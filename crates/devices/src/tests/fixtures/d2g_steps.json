@@ -1,0 +1,1484 @@
+[
+ {
+  "model": "4062172044776_2",
+  "model_id": "Zigbee 3.0 DALI CONV LI",
+  "endpoints": {
+   "10": {
+    "clusters": [
+     0,
+     3,
+     4,
+     5,
+     6,
+     8,
+     768
+    ],
+    "outputs": [
+     25
+    ]
+   },
+   "25": {
+    "clusters": [
+     0
+    ],
+    "outputs": [
+     6,
+     8
+    ]
+   },
+   "242": {}
+  },
+  "steps": [
+   {
+    "do": "event",
+    "event": "interviewed",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 25,
+       "record_binding": "genOnOff",
+       "target": 10
+      },
+      {
+       "endpoint": 25,
+       "record_binding": "genLevelCtrl",
+       "target": 10
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "commandToggle",
+    "data": {},
+    "endpoint": 25,
+    "expected": {
+     "state": {
+      "action": "toggle"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genLevelCtrl",
+    "type": "commandMove",
+    "data": {
+     "movemode": 0,
+     "rate": 50
+    },
+    "endpoint": 25,
+    "expected": {
+     "state": {
+      "action": "brightness_move_up",
+      "action_rate": 50
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genLevelCtrl",
+    "type": "commandStop",
+    "data": {},
+    "endpoint": 25,
+    "expected": {
+     "state": {
+      "action": "brightness_stop"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "attributeReport",
+    "data": {
+     "onOff": 1
+    },
+    "endpoint": 10,
+    "expected": {
+     "state": {
+      "state": "ON"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "ON",
+    "expected": {
+     "state": {
+      "state": "ON"
+     },
+     "actions": [
+      {
+       "endpoint": 10,
+       "command": "genOnOff",
+       "name": "on",
+       "payload": {}
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "4062172044776_4",
+  "model_id": "Zigbee 3.0 DALI CONV LI",
+  "endpoints": {
+   "10": {
+    "clusters": [
+     0,
+     3,
+     4,
+     5,
+     6,
+     8,
+     768
+    ],
+    "outputs": [
+     25
+    ]
+   },
+   "11": {
+    "clusters": [
+     0,
+     3,
+     4,
+     5,
+     6,
+     8,
+     768
+    ],
+    "outputs": [
+     25
+    ]
+   },
+   "25": {
+    "clusters": [
+     0
+    ],
+    "outputs": [
+     6,
+     8
+    ]
+   },
+   "242": {}
+  },
+  "steps": [
+   {
+    "do": "event",
+    "event": "interviewed",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 25,
+       "record_binding": "genOnOff",
+       "target": 10
+      },
+      {
+       "endpoint": 25,
+       "record_binding": "genLevelCtrl",
+       "target": 10
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "commandToggle",
+    "data": {},
+    "endpoint": 25,
+    "expected": {
+     "state": {
+      "action": "toggle_s1"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genLevelCtrl",
+    "type": "commandMove",
+    "data": {
+     "movemode": 1,
+     "rate": 50
+    },
+    "endpoint": 25,
+    "expected": {
+     "state": {
+      "action": "brightness_move_down_s1",
+      "action_rate": 50
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genLevelCtrl",
+    "type": "commandStop",
+    "data": {},
+    "endpoint": 25,
+    "expected": {
+     "state": {
+      "action": "brightness_stop_s1"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "attributeReport",
+    "data": {
+     "onOff": 0
+    },
+    "endpoint": 11,
+    "expected": {
+     "state": {
+      "state_l2": "OFF"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "CK-MG22-JLDJ-01(7015)",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     258,
+     61184
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "event",
+    "event": "interviewed",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "customClusterEwelink",
+       "name": "protocolData",
+       "payload": {
+        "data": [
+         2,
+         14,
+         0
+        ]
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "closuresWindowCovering"
+      },
+      {
+       "endpoint": 1,
+       "report": "closuresWindowCovering",
+       "items": [
+        [
+         "currentPositionLiftPercentage",
+         0,
+         3600,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "closuresWindowCovering",
+       "attributes": [
+        "currentPositionLiftPercentage"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "genPowerCfg"
+      },
+      {
+       "endpoint": 1,
+       "report": "genPowerCfg",
+       "items": [
+        [
+         "batteryPercentageRemaining",
+         3600,
+         7200,
+         2
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genPowerCfg",
+       "attributes": [
+        "batteryPercentageRemaining"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "genPowerCfg"
+      },
+      {
+       "endpoint": 1,
+       "report": "genPowerCfg",
+       "items": [
+        [
+         "batteryVoltage",
+         3600,
+         7200,
+         100
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genPowerCfg",
+       "attributes": [
+        "batteryVoltage"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "model_id": "CK-MG22-JLDJ-01(7015)",
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "MYRX25Z-1",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     258,
+     61184
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "customClusterEwelink"
+      },
+      {
+       "endpoint": 1,
+       "bind": "closuresWindowCovering"
+      },
+      {
+       "endpoint": 1,
+       "report": "closuresWindowCovering",
+       "items": [
+        [
+         "currentPositionLiftPercentage",
+         0,
+         3600,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "closuresWindowCovering",
+       "attributes": [
+        "currentPositionLiftPercentage"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "genPowerCfg"
+      },
+      {
+       "endpoint": 1,
+       "report": "genPowerCfg",
+       "items": [
+        [
+         "batteryPercentageRemaining",
+         3600,
+         7200,
+         2
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genPowerCfg",
+       "attributes": [
+        "batteryPercentageRemaining"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "genPowerCfg"
+      },
+      {
+       "endpoint": 1,
+       "report": "genPowerCfg",
+       "items": [
+        [
+         "batteryVoltage",
+         3600,
+         7200,
+         100
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genPowerCfg",
+       "attributes": [
+        "batteryVoltage"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "model_id": "MYRX25Z-1",
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "REXZB-111",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     3
+    ]
+   },
+   "37": {
+    "clusters": [
+     0,
+     1,
+     3,
+     1280
+    ]
+   },
+   "38": {
+    "clusters": [
+     0
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 37,
+       "bind": "genPowerCfg"
+      },
+      {
+       "endpoint": 37,
+       "bind": "ssIasZone"
+      },
+      {
+       "endpoint": 37,
+       "bind": "genBasic"
+      },
+      {
+       "endpoint": 37,
+       "bind": "genIdentify"
+      },
+      {
+       "endpoint": 37,
+       "report": "genPowerCfg",
+       "items": [
+        [
+         "batteryVoltage",
+         3600,
+         65000,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 37,
+       "read": "genPowerCfg",
+       "attributes": [
+        "batteryVoltage"
+       ]
+      },
+      {
+       "endpoint": 37,
+       "read": "ssIasZone",
+       "attributes": [
+        "zoneStatus"
+       ]
+      },
+      {
+       "endpoint": 37,
+       "read": "genBasic",
+       "attributes": [
+        "develcoPrimarySwVersion",
+        "develcoPrimaryHwVersion"
+       ],
+       "options": {
+        "manufacturerCode": 4117
+       }
+      },
+      {
+       "endpoint": 37,
+       "bind": "genPowerCfg"
+      },
+      {
+       "endpoint": 37,
+       "report": "genPowerCfg",
+       "items": [
+        [
+         "batteryVoltage",
+         3600,
+         65000,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 37,
+       "read": "genPowerCfg",
+       "attributes": [
+        "batteryVoltage"
+       ]
+      },
+      {
+       "endpoint": 37,
+       "read": "ssIasZone",
+       "attributes": [
+        "zoneStatus"
+       ]
+      },
+      {
+       "endpoint": 37,
+       "read": "genBasic",
+       "attributes": [
+        "develcoLedControl"
+       ],
+       "options": {
+        "manufacturerCode": 4117
+       }
+      },
+      {
+       "endpoint": 37,
+       "read": "genBasic",
+       "attributes": [
+        "develcoTxPower"
+       ],
+       "options": {
+        "manufacturerCode": 4117
+       }
+      },
+      {
+       "endpoint": 37,
+       "read": "ssIasZone",
+       "attributes": [
+        "develcoZoneStatusInterval"
+       ],
+       "options": {
+        "manufacturerCode": 4117
+       }
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "model_id": "REXZB-111",
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "ZHEMI101",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0
+    ]
+   },
+   "2": {
+    "clusters": [
+     0,
+     3,
+     1794
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 2,
+       "bind": "seMetering"
+      },
+      {
+       "endpoint": 2,
+       "report": "seMetering",
+       "items": [
+        [
+         "instantaneousDemand",
+         5,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 2,
+       "read": "seMetering",
+       "attributes": [
+        "multiplier",
+        "divisor"
+       ]
+      },
+      {
+       "endpoint": 2,
+       "read": "seMetering",
+       "attributes": [
+        "unitOfMeasure",
+        "multiplier",
+        "divisor",
+        "summaFormatting",
+        "demandFormatting",
+        "meteringDeviceType"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genBasic",
+       "attributes": [
+        "develcoPrimarySwVersion",
+        "develcoPrimaryHwVersion"
+       ],
+       "options": {
+        "manufacturerCode": 4117
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "seMetering",
+    "type": "readResponse",
+    "data": {
+     "develcoInterfaceMode": 512
+    },
+    "endpoint": 2,
+    "expected": {
+     "state": {
+      "multiplier": 1,
+      "divisor": 1000,
+      "interface_mode": 512
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "seMetering",
+    "type": "attributeReport",
+    "data": {
+     "instantaneousDemand": 1500,
+     "currentSummDelivered": 123456
+    },
+    "endpoint": 2,
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "interface_mode",
+    "value": "electricity",
+    "expected": {
+     "state": {
+      "interface_mode": "electricity"
+     },
+     "actions": [
+      {
+       "endpoint": 2,
+       "write": "seMetering",
+       "attributes": {
+        "develcoInterfaceMode": 0
+       },
+       "options": {
+        "manufacturerCode": 4117
+       }
+      },
+      {
+       "endpoint": 2,
+       "read": "seMetering",
+       "attributes": [
+        "unitOfMeasure",
+        "multiplier",
+        "divisor",
+        "summaFormatting",
+        "demandFormatting",
+        "meteringDeviceType"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "seMetering",
+    "type": "attributeReport",
+    "data": {
+     "instantaneousDemand": 1500
+    },
+    "endpoint": 2,
+    "expected": {
+     "state": {
+      "unit_of_measure": 0,
+      "metering_device_type": 0,
+      "power": 1500
+     },
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "model_id": "ZHEMI101",
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "MOSZB-140",
+  "sw_build_id": "2.0.1",
+  "endpoints": {
+   "34": {
+    "clusters": [
+     0,
+     3,
+     1280
+    ]
+   },
+   "35": {
+    "clusters": [
+     0,
+     1,
+     3,
+     1280,
+     1030
+    ]
+   },
+   "38": {
+    "clusters": [
+     1026
+    ]
+   },
+   "39": {
+    "clusters": [
+     1024
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 34,
+       "read": "genBasic",
+       "attributes": [
+        "develcoPrimarySwVersion",
+        "develcoPrimaryHwVersion"
+       ],
+       "options": {
+        "manufacturerCode": 4117
+       }
+      },
+      {
+       "endpoint": 38,
+       "bind": "msTemperatureMeasurement"
+      },
+      {
+       "endpoint": 38,
+       "report": "msTemperatureMeasurement",
+       "items": [
+        [
+         "measuredValue",
+         60,
+         3600,
+         100
+        ]
+       ]
+      },
+      {
+       "endpoint": 38,
+       "read": "msTemperatureMeasurement",
+       "attributes": [
+        "measuredValue"
+       ]
+      },
+      {
+       "endpoint": 39,
+       "bind": "msIlluminanceMeasurement"
+      },
+      {
+       "endpoint": 39,
+       "report": "msIlluminanceMeasurement",
+       "items": [
+        [
+         "measuredValue",
+         300,
+         3600,
+         100
+        ]
+       ]
+      },
+      {
+       "endpoint": 39,
+       "read": "msIlluminanceMeasurement",
+       "attributes": [
+        "measuredValue"
+       ]
+      },
+      {
+       "endpoint": 35,
+       "bind": "genPowerCfg"
+      },
+      {
+       "endpoint": 35,
+       "report": "genPowerCfg",
+       "items": [
+        [
+         "batteryVoltage",
+         3600,
+         65000,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 35,
+       "read": "genPowerCfg",
+       "attributes": [
+        "batteryVoltage"
+       ]
+      }
+     ],
+     "meta": {},
+     "sw_build_id": "2.0.1"
+    }
+   }
+  ],
+  "model_id": "MOSZB-140",
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "MOSZB-140",
+  "sw_build_id": "3.1.0",
+  "endpoints": {
+   "34": {
+    "clusters": [
+     0,
+     3,
+     1280
+    ]
+   },
+   "35": {
+    "clusters": [
+     0,
+     1,
+     3,
+     1280,
+     1030
+    ]
+   },
+   "38": {
+    "clusters": [
+     1026
+    ]
+   },
+   "39": {
+    "clusters": [
+     1024
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 35,
+       "read": "ssIasZone",
+       "attributes": [
+        "develcoAlarmOffDelay"
+       ],
+       "options": {
+        "manufacturerCode": 4117
+       }
+      },
+      {
+       "endpoint": 34,
+       "read": "genBasic",
+       "attributes": [
+        "develcoPrimarySwVersion",
+        "develcoPrimaryHwVersion"
+       ],
+       "options": {
+        "manufacturerCode": 4117
+       }
+      },
+      {
+       "endpoint": 38,
+       "bind": "msTemperatureMeasurement"
+      },
+      {
+       "endpoint": 38,
+       "report": "msTemperatureMeasurement",
+       "items": [
+        [
+         "measuredValue",
+         60,
+         3600,
+         100
+        ]
+       ]
+      },
+      {
+       "endpoint": 38,
+       "read": "msTemperatureMeasurement",
+       "attributes": [
+        "measuredValue"
+       ]
+      },
+      {
+       "endpoint": 39,
+       "bind": "msIlluminanceMeasurement"
+      },
+      {
+       "endpoint": 39,
+       "report": "msIlluminanceMeasurement",
+       "items": [
+        [
+         "measuredValue",
+         300,
+         3600,
+         100
+        ]
+       ]
+      },
+      {
+       "endpoint": 39,
+       "read": "msIlluminanceMeasurement",
+       "attributes": [
+        "measuredValue"
+       ]
+      },
+      {
+       "endpoint": 35,
+       "bind": "genPowerCfg"
+      },
+      {
+       "endpoint": 35,
+       "report": "genPowerCfg",
+       "items": [
+        [
+         "batteryVoltage",
+         3600,
+         65000,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 35,
+       "read": "genPowerCfg",
+       "attributes": [
+        "batteryVoltage"
+       ]
+      }
+     ],
+     "meta": {},
+     "sw_build_id": "3.1.0"
+    }
+   }
+  ],
+  "model_id": "MOSZB-140",
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "MOSZB-140",
+  "sw_build_id": "4.0.5",
+  "endpoints": {
+   "34": {
+    "clusters": [
+     0,
+     3,
+     1280
+    ]
+   },
+   "35": {
+    "clusters": [
+     0,
+     1,
+     3,
+     1280,
+     1030
+    ]
+   },
+   "38": {
+    "clusters": [
+     1026
+    ]
+   },
+   "39": {
+    "clusters": [
+     1024
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 35,
+       "read": "ssIasZone",
+       "attributes": [
+        "develcoAlarmOffDelay"
+       ],
+       "options": {
+        "manufacturerCode": 4117
+       }
+      },
+      {
+       "endpoint": 35,
+       "read": "genBasic",
+       "attributes": [
+        "develcoLedControl"
+       ],
+       "options": {
+        "manufacturerCode": 4117
+       }
+      },
+      {
+       "endpoint": 34,
+       "read": "genBasic",
+       "attributes": [
+        "develcoPrimarySwVersion",
+        "develcoPrimaryHwVersion"
+       ],
+       "options": {
+        "manufacturerCode": 4117
+       }
+      },
+      {
+       "endpoint": 38,
+       "bind": "msTemperatureMeasurement"
+      },
+      {
+       "endpoint": 38,
+       "report": "msTemperatureMeasurement",
+       "items": [
+        [
+         "measuredValue",
+         60,
+         3600,
+         100
+        ]
+       ]
+      },
+      {
+       "endpoint": 38,
+       "read": "msTemperatureMeasurement",
+       "attributes": [
+        "measuredValue"
+       ]
+      },
+      {
+       "endpoint": 39,
+       "bind": "msIlluminanceMeasurement"
+      },
+      {
+       "endpoint": 39,
+       "report": "msIlluminanceMeasurement",
+       "items": [
+        [
+         "measuredValue",
+         300,
+         3600,
+         100
+        ]
+       ]
+      },
+      {
+       "endpoint": 39,
+       "read": "msIlluminanceMeasurement",
+       "attributes": [
+        "measuredValue"
+       ]
+      },
+      {
+       "endpoint": 35,
+       "bind": "genPowerCfg"
+      },
+      {
+       "endpoint": 35,
+       "report": "genPowerCfg",
+       "items": [
+        [
+         "batteryVoltage",
+         3600,
+         65000,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 35,
+       "read": "genPowerCfg",
+       "attributes": [
+        "batteryVoltage"
+       ]
+      }
+     ],
+     "meta": {},
+     "sw_build_id": "4.0.5"
+    }
+   }
+  ],
+  "model_id": "MOSZB-140",
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "MOSZB-153",
+  "sw_build_id": "1.5.0",
+  "endpoints": {
+   "34": {
+    "clusters": [
+     0,
+     3,
+     1280
+    ]
+   },
+   "35": {
+    "clusters": [
+     0,
+     1,
+     3,
+     1280,
+     1030
+    ]
+   },
+   "38": {
+    "clusters": [
+     1026
+    ]
+   },
+   "39": {
+    "clusters": [
+     1024
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 34,
+       "read": "genBasic",
+       "attributes": [
+        "develcoPrimarySwVersion",
+        "develcoPrimaryHwVersion"
+       ],
+       "options": {
+        "manufacturerCode": 4117
+       }
+      },
+      {
+       "endpoint": 38,
+       "bind": "msTemperatureMeasurement"
+      },
+      {
+       "endpoint": 38,
+       "report": "msTemperatureMeasurement",
+       "items": [
+        [
+         "measuredValue",
+         10,
+         3600,
+         100
+        ]
+       ]
+      },
+      {
+       "endpoint": 38,
+       "read": "msTemperatureMeasurement",
+       "attributes": [
+        "measuredValue"
+       ]
+      },
+      {
+       "endpoint": 39,
+       "bind": "msIlluminanceMeasurement"
+      },
+      {
+       "endpoint": 39,
+       "report": "msIlluminanceMeasurement",
+       "items": [
+        [
+         "measuredValue",
+         60,
+         3600,
+         500
+        ]
+       ]
+      },
+      {
+       "endpoint": 39,
+       "read": "msIlluminanceMeasurement",
+       "attributes": [
+        "measuredValue"
+       ]
+      },
+      {
+       "endpoint": 35,
+       "bind": "genPowerCfg"
+      },
+      {
+       "endpoint": 35,
+       "report": "genPowerCfg",
+       "items": [
+        [
+         "batteryVoltage",
+         3600,
+         65000,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 35,
+       "read": "genPowerCfg",
+       "attributes": [
+        "batteryVoltage"
+       ]
+      }
+     ],
+     "meta": {},
+     "sw_build_id": "1.5.0"
+    }
+   }
+  ],
+  "model_id": "MOSZB-153",
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "MOSZB-153",
+  "sw_build_id": "2.0.1",
+  "endpoints": {
+   "34": {
+    "clusters": [
+     0,
+     3,
+     1280
+    ]
+   },
+   "35": {
+    "clusters": [
+     0,
+     1,
+     3,
+     1280,
+     1030
+    ]
+   },
+   "38": {
+    "clusters": [
+     1026
+    ]
+   },
+   "39": {
+    "clusters": [
+     1024
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 35,
+       "read": "ssIasZone",
+       "attributes": [
+        "develcoAlarmOffDelay"
+       ],
+       "options": {
+        "manufacturerCode": 4117
+       }
+      },
+      {
+       "endpoint": 35,
+       "read": "genBasic",
+       "attributes": [
+        "develcoLedControl"
+       ],
+       "options": {
+        "manufacturerCode": 4117
+       }
+      },
+      {
+       "endpoint": 34,
+       "read": "genBasic",
+       "attributes": [
+        "develcoPrimarySwVersion",
+        "develcoPrimaryHwVersion"
+       ],
+       "options": {
+        "manufacturerCode": 4117
+       }
+      },
+      {
+       "endpoint": 38,
+       "bind": "msTemperatureMeasurement"
+      },
+      {
+       "endpoint": 38,
+       "report": "msTemperatureMeasurement",
+       "items": [
+        [
+         "measuredValue",
+         10,
+         3600,
+         100
+        ]
+       ]
+      },
+      {
+       "endpoint": 38,
+       "read": "msTemperatureMeasurement",
+       "attributes": [
+        "measuredValue"
+       ]
+      },
+      {
+       "endpoint": 39,
+       "bind": "msIlluminanceMeasurement"
+      },
+      {
+       "endpoint": 39,
+       "report": "msIlluminanceMeasurement",
+       "items": [
+        [
+         "measuredValue",
+         60,
+         3600,
+         500
+        ]
+       ]
+      },
+      {
+       "endpoint": 39,
+       "read": "msIlluminanceMeasurement",
+       "attributes": [
+        "measuredValue"
+       ]
+      },
+      {
+       "endpoint": 35,
+       "bind": "genPowerCfg"
+      },
+      {
+       "endpoint": 35,
+       "report": "genPowerCfg",
+       "items": [
+        [
+         "batteryVoltage",
+         3600,
+         65000,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 35,
+       "read": "genPowerCfg",
+       "attributes": [
+        "batteryVoltage"
+       ]
+      }
+     ],
+     "meta": {},
+     "sw_build_id": "2.0.1"
+    }
+   }
+  ],
+  "model_id": "MOSZB-153",
+  "messages": [],
+  "sets": []
+ }
+]

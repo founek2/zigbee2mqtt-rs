@@ -243,3 +243,31 @@ fn ballast_configuration() {
         [write("minLevel", 5), write("powerOnLevel", 200)]
     );
 }
+
+/// 067776A (`legrand.getCover`): the cover has a tilt once the device reports calibration mode
+/// 4 (venetian / BSO), none for the other modes or before it reports one.
+#[test]
+fn shutter_tilt_follows_the_cached_calibration_mode() {
+    let (_, def, dev) = legrand("Shutter SW with level control", 1);
+    let cover_features = |mode: Option<u64>| {
+        let mut dev = dev.test_copy();
+        dev.ep_list = vec![1];
+        if let Some(mode) = mode {
+            dev.endpoint_mut(1).cache_attributes(
+                "closuresWindowCovering",
+                &data(json!({ "calibrationMode": mode })),
+            );
+        }
+        let exposes = serde_json::to_value(def.exposes_for(Some(&dev))).unwrap();
+        let cover = (exposes.as_array().unwrap().iter())
+            .find(|e| e["type"] == "cover")
+            .expect("a cover")
+            .clone();
+        (cover["features"].as_array().unwrap().iter())
+            .map(|f| f["property"].as_str().unwrap().to_owned())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(cover_features(None), ["state", "position"]);
+    assert_eq!(cover_features(Some(3)), ["state", "position"]);
+    assert_eq!(cover_features(Some(4)), ["state", "position", "tilt"]);
+}

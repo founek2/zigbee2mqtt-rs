@@ -1,0 +1,2813 @@
+[
+ {
+  "model": "MOSZB-140",
+  "messages": [
+   {
+    "cluster": "genBasic",
+    "type": "attributeReport",
+    "data": {
+     "develcoLedControl": 2
+    },
+    "endpoint": 35,
+    "expected": {
+     "led_control": "motion_only"
+    }
+   },
+   {
+    "cluster": "genBasic",
+    "type": "readResponse",
+    "data": {
+     "develcoLedControl": 3
+    },
+    "endpoint": 35,
+    "expected": {}
+   },
+   {
+    "cluster": "ssIasZone",
+    "type": "attributeReport",
+    "data": {
+     "develcoAlarmOffDelay": 30
+    },
+    "endpoint": 35,
+    "expected": {
+     "occupancy_timeout": 30
+    }
+   },
+   {
+    "cluster": "ssIasZone",
+    "type": "attributeReport",
+    "data": {
+     "zoneStatus": 1
+    },
+    "endpoint": 35,
+    "expected": {}
+   }
+  ],
+  "sets": [
+   {
+    "key": "led_control",
+    "value": "both",
+    "expected": {
+     "state": {
+      "led_control": "both"
+     },
+     "actions": [
+      {
+       "write": "genBasic",
+       "attributes": {
+        "develcoLedControl": 255
+       },
+       "options": {
+        "manufacturerCode": 4117
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "led_control",
+    "value": "motion_only",
+    "expected": {
+     "state": {
+      "led_control": "motion_only"
+     },
+     "actions": [
+      {
+       "write": "genBasic",
+       "attributes": {
+        "develcoLedControl": 2
+       },
+       "options": {
+        "manufacturerCode": 4117
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "occupancy_timeout",
+    "value": 3,
+    "expected": {
+     "state": {
+      "occupancy_timeout": 5
+     },
+     "actions": [
+      {
+       "write": "ssIasZone",
+       "attributes": {
+        "develcoAlarmOffDelay": 5
+       },
+       "options": {
+        "manufacturerCode": 4117
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "occupancy_timeout",
+    "value": 60,
+    "expected": {
+     "state": {
+      "occupancy_timeout": 60
+     },
+     "actions": [
+      {
+       "write": "ssIasZone",
+       "attributes": {
+        "develcoAlarmOffDelay": 60
+       },
+       "options": {
+        "manufacturerCode": 4117
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "occupancy_timeout",
+    "value": "120",
+    "expected": {
+     "state": {
+      "occupancy_timeout": 120
+     },
+     "actions": [
+      {
+       "write": "ssIasZone",
+       "attributes": {
+        "develcoAlarmOffDelay": 120
+       },
+       "options": {
+        "manufacturerCode": 4117
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "occupancy_timeout",
+    "value": "abc",
+    "expected": {
+     "error": "'occupancy_timeout' is not a number, got string (abc)"
+    }
+   }
+  ],
+  "gets": [
+   {
+    "key": "led_control",
+    "expected": {
+     "actions": [
+      {
+       "read": "genBasic",
+       "attributes": [
+        "develcoLedControl"
+       ],
+       "options": {
+        "manufacturerCode": 4117
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "occupancy_timeout",
+    "expected": {
+     "actions": [
+      {
+       "read": "ssIasZone",
+       "attributes": [
+        "develcoAlarmOffDelay"
+       ],
+       "options": {
+        "manufacturerCode": 4117
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "model_id": "MOSZB-140"
+ },
+ {
+  "model": "MOSZB-153",
+  "messages": [
+   {
+    "cluster": "genBasic",
+    "type": "attributeReport",
+    "data": {
+     "develcoLedControl": 1
+    },
+    "endpoint": 35,
+    "expected": {
+     "led_control": "fault_only"
+    }
+   },
+   {
+    "cluster": "ssIasZone",
+    "type": "attributeReport",
+    "data": {
+     "develcoAlarmOffDelay": 10
+    },
+    "endpoint": 35,
+    "expected": {
+     "occupancy_timeout": 10
+    }
+   }
+  ],
+  "sets": [
+   {
+    "key": "led_control",
+    "value": "off",
+    "expected": {
+     "state": {
+      "led_control": "off"
+     },
+     "actions": [
+      {
+       "write": "genBasic",
+       "attributes": {
+        "develcoLedControl": 0
+       },
+       "options": {
+        "manufacturerCode": 4117
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "occupancy_timeout",
+    "value": 30,
+    "expected": {
+     "state": {
+      "occupancy_timeout": 30
+     },
+     "actions": [
+      {
+       "write": "ssIasZone",
+       "attributes": {
+        "develcoAlarmOffDelay": 30
+       },
+       "options": {
+        "manufacturerCode": 4117
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "model_id": "MOSZB-153"
+ },
+ {
+  "model": "REXZB-111",
+  "messages": [
+   {
+    "cluster": "genBasic",
+    "type": "attributeReport",
+    "data": {
+     "develcoLedControl": 3
+    },
+    "endpoint": 37,
+    "expected": {
+     "led_control": {
+      "indicate_faults": true,
+      "indicate_mains_power": true
+     }
+    }
+   },
+   {
+    "cluster": "genBasic",
+    "type": "readResponse",
+    "data": {
+     "develcoLedControl": 2,
+     "develcoTxPower": 1
+    },
+    "endpoint": 37,
+    "expected": {
+     "led_control": {
+      "indicate_faults": false,
+      "indicate_mains_power": true
+     },
+     "tx_power": "FCC"
+    }
+   },
+   {
+    "cluster": "genBasic",
+    "type": "attributeReport",
+    "data": {
+     "develcoTxPower": 0
+    },
+    "endpoint": 37,
+    "expected": {
+     "tx_power": "CE"
+    }
+   },
+   {
+    "cluster": "ssIasZone",
+    "type": "attributeReport",
+    "data": {
+     "develcoZoneStatusInterval": 300
+    },
+    "endpoint": 37,
+    "expected": {
+     "zone_status_interval": 300
+    }
+   },
+   {
+    "cluster": "ssIasZone",
+    "type": "commandStatusChangeNotification",
+    "data": {
+     "zonestatus": 128,
+     "extendedstatus": 0
+    },
+    "endpoint": 37,
+    "expected": {
+     "battery_defect": false,
+     "battery_low": false,
+     "ac_connected": false
+    }
+   },
+   {
+    "cluster": "ssIasZone",
+    "type": "commandStatusChangeNotification",
+    "data": {
+     "zonestatus": 1,
+     "extendedstatus": 0
+    },
+    "endpoint": 37,
+    "expected": {
+     "battery_defect": false,
+     "battery_low": false,
+     "ac_connected": true
+    }
+   },
+   {
+    "cluster": "ssIasZone",
+    "type": "readResponse",
+    "data": {
+     "zoneStatus": 0
+    },
+    "endpoint": 37,
+    "expected": {
+     "battery_defect": false,
+     "battery_low": false,
+     "ac_connected": true
+    }
+   }
+  ],
+  "sets": [
+   {
+    "key": "led_control",
+    "value": {
+     "indicate_faults": true
+    },
+    "expected": {
+     "state": {
+      "led_control": {
+       "indicate_faults": true,
+       "indicate_mains_power": false
+      }
+     },
+     "actions": [
+      {
+       "write": "genBasic",
+       "attributes": {
+        "develcoLedControl": 1
+       },
+       "options": {
+        "manufacturerCode": 4117
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "led_control",
+    "value": {
+     "indicate_mains_power": true
+    },
+    "state": {
+     "led_control": {
+      "indicate_faults": true,
+      "indicate_mains_power": false
+     }
+    },
+    "expected": {
+     "state": {
+      "led_control": {
+       "indicate_faults": true,
+       "indicate_mains_power": true
+      }
+     },
+     "actions": [
+      {
+       "write": "genBasic",
+       "attributes": {
+        "develcoLedControl": 3
+       },
+       "options": {
+        "manufacturerCode": 4117
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "tx_power",
+    "value": "FCC",
+    "expected": {
+     "state": {
+      "tx_power": "FCC"
+     },
+     "actions": [
+      {
+       "write": "genBasic",
+       "attributes": {
+        "develcoTxPower": 1
+       },
+       "options": {
+        "manufacturerCode": 4117
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "tx_power",
+    "value": "CE",
+    "expected": {
+     "state": {
+      "tx_power": "CE"
+     },
+     "actions": [
+      {
+       "write": "genBasic",
+       "attributes": {
+        "develcoTxPower": 0
+       },
+       "options": {
+        "manufacturerCode": 4117
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "zone_status_interval",
+    "value": 600,
+    "expected": {
+     "state": {
+      "zone_status_interval": 600
+     },
+     "actions": [
+      {
+       "write": "ssIasZone",
+       "attributes": {
+        "develcoZoneStatusInterval": 600
+       },
+       "options": {
+        "manufacturerCode": 4117
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "gets": [
+   {
+    "key": "led_control",
+    "expected": {
+     "actions": [
+      {
+       "read": "genBasic",
+       "attributes": [
+        "develcoLedControl"
+       ],
+       "options": {
+        "manufacturerCode": 4117
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "tx_power",
+    "expected": {
+     "actions": [
+      {
+       "read": "genBasic",
+       "attributes": [
+        "develcoTxPower"
+       ],
+       "options": {
+        "manufacturerCode": 4117
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "zone_status_interval",
+    "expected": {
+     "actions": [
+      {
+       "read": "ssIasZone",
+       "attributes": [
+        "develcoZoneStatusInterval"
+       ],
+       "options": {
+        "manufacturerCode": 4117
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "model_id": "REXZB-111"
+ },
+ {
+  "model": "KEYZB-110",
+  "sets": [
+   {
+    "key": "arm_mode",
+    "value": "x",
+    "expected": {
+     "error": "arm_mode is not a object, got string (\"x\")"
+    }
+   }
+  ],
+  "model_id": "KEPZB-110",
+  "messages": []
+ },
+ {
+  "model": "SIRZB-110",
+  "sets": [
+   {
+    "key": "squawk",
+    "value": {
+     "state": "system_is_armed",
+     "level": "high",
+     "strobe": true
+    },
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "command": "ssIasWd",
+       "name": "squawk",
+       "payload": {
+        "squawkinfo": 144
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "model_id": "SIRZB-110",
+  "messages": []
+ },
+ {
+  "model": "ZHEMI101",
+  "messages": [
+   {
+    "cluster": "seMetering",
+    "type": "readResponse",
+    "data": {
+     "develcoInterfaceMode": 0,
+     "unitOfMeasure": 0,
+     "multiplier": 1,
+     "divisor": 1000,
+     "summaFormatting": 43,
+     "demandFormatting": 43,
+     "meteringDeviceType": 0
+    },
+    "endpoint": 2,
+    "expected": {
+     "unit_of_measure": 0,
+     "metering_device_type": 0,
+     "multiplier": 1,
+     "divisor": 1000,
+     "summation_formatting": 43,
+     "demand_formatting": 43,
+     "interface_mode": "electricity"
+    }
+   },
+   {
+    "cluster": "seMetering",
+    "type": "attributeReport",
+    "data": {
+     "currentSummDelivered": 123456,
+     "instantaneousDemand": 1500,
+     "currentSummReceived": 42
+    },
+    "endpoint": 2,
+    "state": {
+     "interface_mode": "electricity",
+     "unit_of_measure": 0,
+     "multiplier": 1,
+     "divisor": 1000,
+     "summation_formatting": 43,
+     "demand_formatting": 43,
+     "metering_device_type": 0
+    },
+    "expected": {
+     "energy": 123.46,
+     "produced_energy": 0.042,
+     "power": 1500
+    }
+   },
+   {
+    "cluster": "seMetering",
+    "type": "attributeReport",
+    "data": {
+     "status": 3
+    },
+    "endpoint": 2,
+    "expected": {
+     "unit_of_measure": 0,
+     "metering_device_type": 0,
+     "multiplier": 1,
+     "divisor": 1000,
+     "summation_formatting": 43,
+     "demand_formatting": 43,
+     "battery_low": true,
+     "check_meter": true
+    }
+   },
+   {
+    "cluster": "seMetering",
+    "type": "attributeReport",
+    "data": {
+     "develcoPulseConfiguration": 1000
+    },
+    "endpoint": 2,
+    "expected": {
+     "unit_of_measure": 0,
+     "metering_device_type": 0,
+     "multiplier": 1,
+     "divisor": 1000,
+     "summation_formatting": 43,
+     "demand_formatting": 43,
+     "pulse_configuration": 1000
+    }
+   },
+   {
+    "cluster": "seMetering",
+    "type": "attributeReport",
+    "data": {
+     "develcoInterfaceMode": 1
+    },
+    "endpoint": 2,
+    "expected": {
+     "unit_of_measure": 1,
+     "metering_device_type": 1,
+     "multiplier": 1,
+     "divisor": 1000,
+     "interface_mode": "gas"
+    }
+   },
+   {
+    "cluster": "seMetering",
+    "type": "attributeReport",
+    "data": {
+     "currentSummDelivered": 98765,
+     "instantaneousDemand": 12
+    },
+    "endpoint": 2,
+    "state": {
+     "interface_mode": "gas"
+    },
+    "expected": {
+     "unit_of_measure": 1,
+     "metering_device_type": 1,
+     "multiplier": 1,
+     "divisor": 1000,
+     "gas": 98.765,
+     "flow": 0.012
+    }
+   },
+   {
+    "cluster": "seMetering",
+    "type": "attributeReport",
+    "data": {
+     "develcoInterfaceMode": 256
+    },
+    "endpoint": 2,
+    "expected": {
+     "multiplier": 1,
+     "divisor": 1000,
+     "interface_mode": "kamstrup-kmp"
+    }
+   },
+   {
+    "cluster": "seMetering",
+    "type": "attributeReport",
+    "data": {
+     "unitOfMeasure": 2,
+     "meteringDeviceType": 2,
+     "currentSummDelivered": 5000,
+     "multiplier": 1,
+     "divisor": 100
+    },
+    "endpoint": 2,
+    "expected": {
+     "unit_of_measure": 2,
+     "metering_device_type": 2,
+     "multiplier": 1,
+     "divisor": 100,
+     "water_consumed": 1.415842
+    }
+   },
+   {
+    "cluster": "seMetering",
+    "type": "attributeReport",
+    "data": {
+     "unitOfMeasure": 6,
+     "meteringDeviceType": 0,
+     "currentSummDelivered": 5000,
+     "instantaneousDemand": 77
+    },
+    "endpoint": 2,
+    "expected": {
+     "unit_of_measure": 6,
+     "metering_device_type": 0,
+     "multiplier": 1,
+     "divisor": 100,
+     "energy": 0.01,
+     "power": 0.23
+    }
+   },
+   {
+    "cluster": "seMetering",
+    "type": "attributeReport",
+    "data": {
+     "develcoInterfaceMode": 2
+    },
+    "endpoint": 2,
+    "expected": {
+     "unit_of_measure": 1,
+     "metering_device_type": 2,
+     "multiplier": 1,
+     "divisor": 1000,
+     "interface_mode": "water"
+    }
+   },
+   {
+    "cluster": "seMetering",
+    "type": "attributeReport",
+    "data": {
+     "currentSummDelivered": 281474976710655,
+     "instantaneousDemand": 3
+    },
+    "endpoint": 2,
+    "expected": {
+     "unit_of_measure": 1,
+     "metering_device_type": 2,
+     "multiplier": 1,
+     "divisor": 1000,
+     "flow": 0.003
+    }
+   }
+  ],
+  "sets": [
+   {
+    "key": "pulse_configuration",
+    "value": 500,
+    "expected": {
+     "state": {
+      "pulse_configuration": 500
+     },
+     "actions": [
+      {
+       "write": "seMetering",
+       "attributes": {
+        "develcoPulseConfiguration": 500
+       },
+       "options": {
+        "manufacturerCode": 4117
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "interface_mode",
+    "value": "water",
+    "reads": [
+     {
+      "unitOfMeasure": 1,
+      "multiplier": 1,
+      "divisor": 1000,
+      "summaFormatting": 43,
+      "demandFormatting": 43,
+      "meteringDeviceType": 2
+     }
+    ],
+    "expected": {
+     "state": {
+      "interface_mode": "water"
+     },
+     "actions": [
+      {
+       "write": "seMetering",
+       "attributes": {
+        "develcoInterfaceMode": 2
+       },
+       "options": {
+        "manufacturerCode": 4117
+       }
+      },
+      {
+       "read": "seMetering",
+       "attributes": [
+        "unitOfMeasure",
+        "multiplier",
+        "divisor",
+        "summaFormatting",
+        "demandFormatting",
+        "meteringDeviceType"
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "key": "unit_summation",
+    "value": 12.5,
+    "reads": [
+     {
+      "unitOfMeasure": 1,
+      "multiplier": 1,
+      "divisor": 1000,
+      "summaFormatting": 43,
+      "demandFormatting": 43,
+      "meteringDeviceType": 0
+     }
+    ],
+    "expected": {
+     "state": {
+      "unit_summation": 12.5
+     },
+     "actions": [
+      {
+       "read": "seMetering",
+       "attributes": [
+        "unitOfMeasure",
+        "multiplier",
+        "divisor",
+        "summaFormatting",
+        "demandFormatting",
+        "meteringDeviceType"
+       ]
+      },
+      {
+       "write": "seMetering",
+       "attributes": {
+        "develcoCurrentSummation": 12500
+       },
+       "options": {
+        "manufacturerCode": 4117
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "unit_summation",
+    "value": "7",
+    "reads": [
+     {
+      "unitOfMeasure": 5,
+      "multiplier": 1,
+      "divisor": 10,
+      "summaFormatting": 43,
+      "demandFormatting": 43,
+      "meteringDeviceType": 0
+     }
+    ],
+    "expected": {
+     "state": {
+      "unit_summation": 7
+     },
+     "actions": [
+      {
+       "read": "seMetering",
+       "attributes": [
+        "unitOfMeasure",
+        "multiplier",
+        "divisor",
+        "summaFormatting",
+        "demandFormatting",
+        "meteringDeviceType"
+       ]
+      },
+      {
+       "write": "seMetering",
+       "attributes": {
+        "develcoCurrentSummation": 15398
+       },
+       "options": {
+        "manufacturerCode": 4117
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "unit_summation",
+    "value": -1,
+    "reads": [
+     {
+      "unitOfMeasure": 0,
+      "multiplier": 1,
+      "divisor": 1000,
+      "summaFormatting": 43,
+      "demandFormatting": 43,
+      "meteringDeviceType": 0
+     }
+    ],
+    "expected": {
+     "error": "Invalid unit_summation value: -1"
+    }
+   },
+   {
+    "key": "unit_summation",
+    "value": 1000000000000,
+    "reads": [
+     {
+      "unitOfMeasure": 0,
+      "multiplier": 1,
+      "divisor": 1000,
+      "summaFormatting": 43,
+      "demandFormatting": 43,
+      "meteringDeviceType": 0
+     }
+    ],
+    "expected": {
+     "error": "unit_summation cannot exceed 281474976710.655 with the current multiplier 1 and divisor 1000"
+    }
+   },
+   {
+    "key": "unit_summation",
+    "value": 1000000000000,
+    "reads": [
+     {
+      "unitOfMeasure": 0,
+      "multiplier": 1,
+      "divisor": 7,
+      "summaFormatting": 43,
+      "demandFormatting": 43,
+      "meteringDeviceType": 0
+     }
+    ],
+    "expected": {
+     "state": {
+      "unit_summation": 1000000000000
+     },
+     "actions": [
+      {
+       "read": "seMetering",
+       "attributes": [
+        "unitOfMeasure",
+        "multiplier",
+        "divisor",
+        "summaFormatting",
+        "demandFormatting",
+        "meteringDeviceType"
+       ]
+      },
+      {
+       "write": "seMetering",
+       "attributes": {
+        "develcoCurrentSummation": 7000000000000
+       },
+       "options": {
+        "manufacturerCode": 4117
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "unit_summation",
+    "value": 5,
+    "reads": [
+     {
+      "unitOfMeasure": 9,
+      "multiplier": 1,
+      "divisor": 1000,
+      "summaFormatting": 43,
+      "demandFormatting": 43,
+      "meteringDeviceType": 0
+     }
+    ],
+    "expected": {
+     "error": "Cannot set unit_summation because unit of measure is not known yet"
+    }
+   }
+  ],
+  "gets": [
+   {
+    "key": "pulse_configuration",
+    "expected": {
+     "actions": [
+      {
+       "read": "seMetering",
+       "attributes": [
+        "develcoPulseConfiguration"
+       ],
+       "options": {
+        "manufacturerCode": 4117
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "model_id": "ZHEMI101"
+ },
+ {
+  "model": "067776",
+  "messages": [
+   {
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "calibrationMode": 3
+    },
+    "endpoint": 1,
+    "expected": {
+     "calibration_mode": "temporal"
+    }
+   },
+   {
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "calibrationMode": 1
+    },
+    "endpoint": 1,
+    "expected": {}
+   },
+   {
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "tuyaMovingState": 0
+    },
+    "endpoint": 1,
+    "expected": {
+     "action": "OPEN"
+    }
+   },
+   {
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "tuyaMovingState": 100
+    },
+    "endpoint": 1,
+    "expected": {
+     "action": "CLOSE"
+    }
+   },
+   {
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "tuyaMovingState": 40,
+     "currentPositionLiftPercentage": 40
+    },
+    "endpoint": 1,
+    "expected": {
+     "position": 60,
+     "state": "OPEN",
+     "action": "STOP"
+    }
+   },
+   {
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "tuyaMovingState": 101
+    },
+    "endpoint": 1,
+    "expected": {}
+   }
+  ],
+  "sets": [
+   {
+    "key": "calibration_mode",
+    "value": "temporal",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "write": "closuresWindowCovering",
+       "attributes": {
+        "calibrationMode": 3
+       },
+       "options": {
+        "manufacturerCode": 4129,
+        "disableDefaultResponse": true
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "calibration_mode",
+    "value": "classic_nllv",
+    "expected": {
+     "error": "'classic_nllv' not allowed, choose between: up_down_stop,temporal,venetian_bso"
+    }
+   },
+   {
+    "key": "state",
+    "value": "OPEN",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "command": "closuresWindowCovering",
+       "name": "upOpen",
+       "payload": {}
+      }
+     ]
+    }
+   },
+   {
+    "key": "position",
+    "value": 30,
+    "expected": {
+     "state": {
+      "position": 30
+     },
+     "actions": [
+      {
+       "command": "closuresWindowCovering",
+       "name": "goToLiftPercentage",
+       "payload": {
+        "percentageliftvalue": 70
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "gets": [
+   {
+    "key": "calibration_mode",
+    "expected": {
+     "actions": [
+      {
+       "read": "closuresWindowCovering",
+       "attributes": [
+        "calibrationMode"
+       ],
+       "options": {
+        "manufacturerCode": 4129,
+        "disableDefaultResponse": true
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "model_id": " Shutter switch with neutral\u0000\u0000\u0000"
+ },
+ {
+  "model": "067776A",
+  "messages": [
+   {
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "calibrationMode": 0
+    },
+    "endpoint": 1,
+    "expected": {
+     "calibration_mode": "classic_nllv"
+    }
+   },
+   {
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "currentPositionLiftPercentage": 20
+    },
+    "endpoint": 1,
+    "state": {
+     "moving": true,
+     "state": "opening"
+    },
+    "expected": {
+     "position": 80,
+     "state": "opening"
+    }
+   },
+   {
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "currentPositionLiftPercentage": 20
+    },
+    "endpoint": 1,
+    "state": {
+     "moving": false,
+     "state": "OPEN"
+    },
+    "expected": {
+     "position": 80,
+     "state": "OPEN"
+    }
+   },
+   {
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "tuyaMovingState": 30,
+     "currentPositionLiftPercentage": 31
+    },
+    "endpoint": 1,
+    "expected": {
+     "position": 69,
+     "state": "OPEN",
+     "action": "stopped",
+     "moving": false
+    }
+   },
+   {
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "tuyaMovingState": 30,
+     "currentPositionLiftPercentage": 80
+    },
+    "endpoint": 1,
+    "expected": {
+     "position": 20,
+     "state": "opening",
+     "action": "opening",
+     "moving": true
+    }
+   },
+   {
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "tuyaMovingState": 30,
+     "currentPositionLiftPercentage": 10
+    },
+    "endpoint": 1,
+    "expected": {
+     "position": 90,
+     "state": "closing",
+     "action": "closing",
+     "moving": true
+    }
+   },
+   {
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "tuyaMovingState": 30
+    },
+    "endpoint": 1,
+    "state": {
+     "position": 70
+    },
+    "expected": {
+     "state": "OPEN",
+     "action": "stopped",
+     "moving": false
+    }
+   },
+   {
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "tuyaMovingState": 100
+    },
+    "endpoint": 1,
+    "state": {
+     "position": 0
+    },
+    "expected": {
+     "state": "CLOSE",
+     "action": "stopped",
+     "moving": false
+    }
+   },
+   {
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "tuyaMovingState": 30
+    },
+    "endpoint": 1,
+    "state": {
+     "position": 20
+    },
+    "expected": {
+     "state": "opening",
+     "action": "opening",
+     "moving": true
+    }
+   },
+   {
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "tuyaMovingState": 30
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": "opening",
+     "action": "moving",
+     "moving": true
+    }
+   }
+  ],
+  "sets": [
+   {
+    "key": "state",
+    "value": "OPEN",
+    "expected": {
+     "state": {
+      "state": "opening",
+      "action": "opening",
+      "moving": true
+     },
+     "actions": [
+      {
+       "command": "closuresWindowCovering",
+       "name": "upOpen",
+       "payload": {}
+      }
+     ]
+    }
+   },
+   {
+    "key": "state",
+    "value": "close",
+    "expected": {
+     "state": {
+      "state": "closing",
+      "action": "closing",
+      "moving": true
+     },
+     "actions": [
+      {
+       "command": "closuresWindowCovering",
+       "name": "downClose",
+       "payload": {}
+      }
+     ]
+    }
+   },
+   {
+    "key": "state",
+    "value": "STOP",
+    "state": {
+     "position": 0
+    },
+    "expected": {
+     "state": {
+      "state": "CLOSE",
+      "action": "stopped",
+      "moving": false
+     },
+     "actions": [
+      {
+       "command": "closuresWindowCovering",
+       "name": "stop",
+       "payload": {}
+      }
+     ]
+    }
+   },
+   {
+    "key": "state",
+    "value": "STOP",
+    "state": {
+     "position": 40
+    },
+    "expected": {
+     "state": {
+      "state": "OPEN",
+      "action": "stopped",
+      "moving": false
+     },
+     "actions": [
+      {
+       "command": "closuresWindowCovering",
+       "name": "stop",
+       "payload": {}
+      }
+     ]
+    }
+   },
+   {
+    "key": "state",
+    "value": "STOP",
+    "expected": {
+     "state": {
+      "state": "OPEN",
+      "action": "stopped",
+      "moving": false
+     },
+     "actions": [
+      {
+       "command": "closuresWindowCovering",
+       "name": "stop",
+       "payload": {}
+      }
+     ]
+    }
+   },
+   {
+    "key": "position",
+    "value": 60,
+    "state": {
+     "position": 20
+    },
+    "expected": {
+     "state": {
+      "position": 60,
+      "state": "opening",
+      "action": "opening",
+      "moving": true
+     },
+     "actions": [
+      {
+       "command": "closuresWindowCovering",
+       "name": "goToLiftPercentage",
+       "payload": {
+        "percentageliftvalue": 40
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "position",
+    "value": 10,
+    "state": {
+     "position": 20
+    },
+    "expected": {
+     "state": {
+      "position": 10,
+      "state": "closing",
+      "action": "closing",
+      "moving": true
+     },
+     "actions": [
+      {
+       "command": "closuresWindowCovering",
+       "name": "goToLiftPercentage",
+       "payload": {
+        "percentageliftvalue": 90
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "position",
+    "value": 20,
+    "state": {
+     "position": 20
+    },
+    "expected": {
+     "state": {
+      "position": 20,
+      "state": "OPEN",
+      "action": "stopped",
+      "moving": false
+     },
+     "actions": [
+      {
+       "command": "closuresWindowCovering",
+       "name": "goToLiftPercentage",
+       "payload": {
+        "percentageliftvalue": 80
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "position",
+    "value": 0,
+    "state": {
+     "position": 0
+    },
+    "expected": {
+     "state": {
+      "position": 0,
+      "state": "CLOSE",
+      "action": "stopped",
+      "moving": false
+     },
+     "actions": [
+      {
+       "command": "closuresWindowCovering",
+       "name": "goToLiftPercentage",
+       "payload": {
+        "percentageliftvalue": 100
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "position",
+    "value": 50,
+    "expected": {
+     "state": {
+      "position": 50,
+      "state": "opening",
+      "action": "moving",
+      "moving": true
+     },
+     "actions": [
+      {
+       "command": "closuresWindowCovering",
+       "name": "goToLiftPercentage",
+       "payload": {
+        "percentageliftvalue": 50
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "tilt",
+    "value": 50,
+    "state": {
+     "position": 20
+    },
+    "expected": {
+     "state": {
+      "tilt": 50,
+      "state": "opening",
+      "action": "moving",
+      "moving": true
+     },
+     "actions": [
+      {
+       "command": "closuresWindowCovering",
+       "name": "goToTiltPercentage",
+       "payload": {
+        "percentagetiltvalue": 50
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "calibration_mode",
+    "value": "specific_nllv",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "write": "closuresWindowCovering",
+       "attributes": {
+        "calibrationMode": 1
+       },
+       "options": {
+        "manufacturerCode": 4129,
+        "disableDefaultResponse": true
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "calibration_mode",
+    "value": "venetian_bso",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "write": "closuresWindowCovering",
+       "attributes": {
+        "calibrationMode": 4
+       },
+       "options": {
+        "manufacturerCode": 4129,
+        "disableDefaultResponse": true
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "calibration_mode",
+    "value": "fast",
+    "expected": {
+     "error": "'fast' not allowed, choose between: classic_nllv,specific_nllv,up_down_stop,temporal,venetian_bso"
+    }
+   }
+  ],
+  "gets": [
+   {
+    "key": "moving",
+    "expected": {
+     "actions": [
+      {
+       "read": "closuresWindowCovering",
+       "attributes": [
+        "currentPositionLiftPercentage",
+        "tuyaMovingState"
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "key": "position",
+    "expected": {
+     "actions": [
+      {
+       "read": "closuresWindowCovering",
+       "attributes": [
+        "currentPositionLiftPercentage"
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "key": "calibration_mode",
+    "expected": {
+     "actions": [
+      {
+       "read": "closuresWindowCovering",
+       "attributes": [
+        "calibrationMode"
+       ],
+       "options": {
+        "manufacturerCode": 4129,
+        "disableDefaultResponse": true
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "model_id": " Shutter SW with level control\u0000"
+ },
+ {
+  "model": "067797",
+  "sets": [
+   {
+    "key": "state",
+    "value": "ON",
+    "state": {
+     "device_mode": "dimmer_off"
+    },
+    "expected": {
+     "state": {
+      "state": "ON"
+     },
+     "actions": [
+      {
+       "command": "genOnOff",
+       "name": "on",
+       "payload": {}
+      }
+     ]
+    }
+   },
+   {
+    "key": "state",
+    "value": "OFF",
+    "state": {
+     "device_mode": "dimmer_on"
+    },
+    "expected": {
+     "state": {
+      "state": "OFF"
+     },
+     "actions": [
+      {
+       "command": "genOnOff",
+       "name": "off",
+       "payload": {}
+      }
+     ]
+    }
+   },
+   {
+    "key": "state",
+    "value": "TOGGLE",
+    "state": {
+     "device_mode": "dimmer_off"
+    },
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "command": "genOnOff",
+       "name": "toggle",
+       "payload": {}
+      }
+     ]
+    }
+   }
+  ],
+  "gets": [
+   {
+    "key": "state",
+    "expected": {
+     "actions": [
+      {
+       "read": "genOnOff",
+       "attributes": [
+        "onOff"
+       ]
+      }
+     ]
+    }
+   }
+  ],
+  "model_id": " Dimmer switch with neutral\u0000\u0000\u0000\u0000",
+  "manufacturer": " Legrand\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000",
+  "messages": []
+ },
+ {
+  "model": "412170",
+  "sets": [
+   {
+    "key": "state",
+    "value": "ON",
+    "expected": {
+     "state": {
+      "state": "ON"
+     },
+     "actions": [
+      {
+       "command": "genOnOff",
+       "name": "on",
+       "payload": {}
+      }
+     ]
+    }
+   }
+  ],
+  "model_id": " Teleruptor\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000",
+  "messages": []
+ },
+ {
+  "model": "SA-003-Zigbee",
+  "sets": [
+   {
+    "key": "state",
+    "value": "ON",
+    "expected": {
+     "state": {
+      "state": "ON"
+     },
+     "actions": [
+      {
+       "command": "genOnOff",
+       "name": "on",
+       "payload": {}
+      }
+     ]
+    }
+   }
+  ],
+  "model_id": "SA-003-Zigbee",
+  "messages": []
+ },
+ {
+  "model": "CK-MG22-JLDJ-01(7015)",
+  "buffers": true,
+  "messages": [
+   {
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "windowCoveringMode": 1
+    },
+    "endpoint": 1,
+    "expected": {
+     "cover_mode": {
+      "reversed": true,
+      "calibration": false,
+      "maintenance": false,
+      "led": false
+     },
+     "motor_direction": "reverse"
+    }
+   },
+   {
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "windowCoveringMode": 2
+    },
+    "endpoint": 1,
+    "expected": {
+     "cover_mode": {
+      "reversed": false,
+      "calibration": true,
+      "maintenance": false,
+      "led": false
+     },
+     "motor_direction": "forward"
+    }
+   },
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     1,
+     9,
+     1
+    ],
+    "endpoint": 1,
+    "expected": {
+     "motor_clb_position_result": {
+      "open": "calibrated"
+     }
+    }
+   },
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     1,
+     9,
+     3
+    ],
+    "endpoint": 1,
+    "expected": {
+     "motor_clb_position_result": {
+      "other": "calibrated"
+     }
+    }
+   },
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     1,
+     9,
+     7
+    ],
+    "endpoint": 1,
+    "expected": {
+     "motor_clb_position_result": {}
+    }
+   },
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     1,
+     11,
+     16
+    ],
+    "endpoint": 1,
+    "expected": {
+     "motor_clb_position_result": {
+      "open": "uncalibrated",
+      "close": "uncalibrated",
+      "other": "uncalibrated"
+     }
+    }
+   },
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     1,
+     11,
+     1
+    ],
+    "endpoint": 1,
+    "expected": {}
+   },
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     1,
+     16,
+     32
+    ],
+    "endpoint": 1,
+    "expected": {
+     "motor_mode": "continuou"
+    }
+   },
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     1,
+     16,
+     48
+    ],
+    "endpoint": 1,
+    "expected": {
+     "motor_mode": "inching"
+    }
+   },
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     3,
+     1,
+     1,
+     50,
+     0,
+     2,
+     5,
+     1,
+     2,
+     80
+    ],
+    "endpoint": 1,
+    "expected": {
+     "motor_info": {
+      "motor_status": "open",
+      "motor_percentage": 50,
+      "motor_angle": 0,
+      "motor_itinerary": "hasOpen",
+      "motor_speed": 5,
+      "motor_direction": "forward",
+      "motor_mode": "inching",
+      "battery": 80
+     }
+    }
+   },
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     3,
+     1,
+     3,
+     100
+    ],
+    "endpoint": 1,
+    "expected": {
+     "motor_info": {
+      "motor_status": "stop",
+      "motor_percentage": 100
+     }
+    }
+   },
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     3,
+     1
+    ],
+    "endpoint": 1,
+    "expected": {
+     "motor_info": {}
+    }
+   },
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     1,
+     209,
+     5
+    ],
+    "endpoint": 1,
+    "expected": {
+     "motor_speed": 5
+    }
+   },
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     2,
+     14
+    ],
+    "endpoint": 1,
+    "expected": {
+     "supported_max_motor_speed": 0
+    }
+   },
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     2,
+     14,
+     14
+    ],
+    "endpoint": 1,
+    "expected": {
+     "supported_max_motor_speed": 14
+    }
+   },
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     7,
+     7,
+     7
+    ],
+    "endpoint": 1,
+    "expected": {}
+   }
+  ],
+  "sets": [
+   {
+    "key": "motor_direction",
+    "value": "reverse",
+    "expected": {
+     "state": {
+      "motor_direction": "reverse"
+     },
+     "actions": [
+      {
+       "write": "closuresWindowCovering",
+       "attributes": {
+        "windowCoveringMode": 1
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "motor_direction",
+    "value": "forward",
+    "expected": {
+     "state": {
+      "motor_direction": "forward"
+     },
+     "actions": [
+      {
+       "write": "closuresWindowCovering",
+       "attributes": {
+        "windowCoveringMode": 0
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "motor_mode",
+    "value": "inching",
+    "expected": {
+     "state": {
+      "motor_mode": "inching"
+     },
+     "actions": [
+      {
+       "command": "customClusterEwelink",
+       "name": "protocolData",
+       "payload": {
+        "data": [
+         1,
+         16,
+         48
+        ]
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "motor_mode",
+    "value": "continuou",
+    "expected": {
+     "state": {
+      "motor_mode": "continuou"
+     },
+     "actions": [
+      {
+       "command": "customClusterEwelink",
+       "name": "protocolData",
+       "payload": {
+        "data": [
+         1,
+         16,
+         32
+        ]
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "motor_clb_position",
+    "value": "open",
+    "expected": {
+     "state": {
+      "motor_clb_position": "open"
+     },
+     "actions": [
+      {
+       "command": "customClusterEwelink",
+       "name": "protocolData",
+       "payload": {
+        "data": [
+         1,
+         9,
+         1
+        ]
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "motor_clb_position",
+    "value": "other",
+    "expected": {
+     "state": {
+      "motor_clb_position": "other"
+     },
+     "actions": [
+      {
+       "command": "customClusterEwelink",
+       "name": "protocolData",
+       "payload": {
+        "data": [
+         1,
+         9,
+         3
+        ]
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "motor_clb_position",
+    "value": "clear",
+    "expected": {
+     "state": {
+      "motor_clb_position": "clear"
+     },
+     "actions": [
+      {
+       "command": "customClusterEwelink",
+       "name": "protocolData",
+       "payload": {
+        "data": [
+         1,
+         11,
+         16
+        ]
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "motor_speed",
+    "value": 7,
+    "expected": {
+     "state": {
+      "motor_speed": 7
+     },
+     "actions": [
+      {
+       "command": "customClusterEwelink",
+       "name": "protocolData",
+       "payload": {
+        "data": [
+         1,
+         209,
+         7
+        ]
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "position",
+    "value": 30,
+    "expected": {
+     "state": {
+      "position": 30
+     },
+     "actions": [
+      {
+       "command": "closuresWindowCovering",
+       "name": "goToLiftPercentage",
+       "payload": {
+        "percentageliftvalue": 30
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "state",
+    "value": "CLOSE",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "command": "closuresWindowCovering",
+       "name": "downClose",
+       "payload": {}
+      }
+     ]
+    }
+   }
+  ],
+  "model_id": "CK-MG22-JLDJ-01(7015)"
+ },
+ {
+  "model": "MYRX25Z-1",
+  "buffers": true,
+  "messages": [
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     161,
+     12,
+     1,
+     30,
+     255,
+     90,
+     0,
+     0,
+     6,
+     2,
+     0,
+     3
+    ],
+    "endpoint": 1,
+    "expected": {
+     "motor_info": {
+      "motor_status": "open",
+      "motor_percentage": 30,
+      "motor_angle": 255,
+      "motor_itinerary": "all",
+      "motor_speed": 2,
+      "motor_direction": "reverse",
+      "motor_mode": "inching",
+      "battery": 90
+     }
+    }
+   },
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     161,
+     12,
+     2,
+     0,
+     0,
+     10,
+     0,
+     0,
+     0,
+     1,
+     0,
+     1
+    ],
+    "endpoint": 1,
+    "expected": {
+     "motor_info": {
+      "motor_status": "close",
+      "motor_percentage": 0,
+      "motor_angle": 0,
+      "motor_itinerary": "hasOpen",
+      "motor_speed": 1,
+      "motor_direction": "forward",
+      "motor_mode": "continuou",
+      "battery": 10
+     }
+    }
+   },
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     161,
+     12,
+     0,
+     0,
+     0,
+     10,
+     0,
+     0,
+     0,
+     1,
+     0
+    ],
+    "endpoint": 1,
+    "expected": {
+     "motor_info": {
+      "motor_status": "stop",
+      "motor_percentage": 0,
+      "motor_angle": 0,
+      "motor_speed": 1,
+      "motor_direction": "forward",
+      "motor_mode": "continuou",
+      "battery": 10
+     }
+    }
+   },
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     161,
+     12,
+     3,
+     0,
+     0,
+     10,
+     0,
+     0,
+     0,
+     1,
+     0,
+     2
+    ],
+    "endpoint": 1,
+    "expected": {
+     "motor_info": {
+      "motor_percentage": 0,
+      "motor_angle": 0,
+      "motor_itinerary": "hasClose",
+      "motor_speed": 1,
+      "motor_direction": "forward",
+      "motor_mode": "continuou",
+      "battery": 10
+     }
+    }
+   },
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     1,
+     9,
+     1
+    ],
+    "endpoint": 1,
+    "expected": {}
+   }
+  ],
+  "sets": [
+   {
+    "key": "motor_mode",
+    "value": "inching",
+    "expected": {
+     "state": {
+      "motor_mode": "inching"
+     },
+     "actions": [
+      {
+       "command": "customClusterEwelink",
+       "name": "protocolData",
+       "payload": {
+        "data": [
+         17,
+         2,
+         84,
+         2
+        ]
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "motor_mode",
+    "value": "continuou",
+    "expected": {
+     "state": {
+      "motor_mode": "continuou"
+     },
+     "actions": [
+      {
+       "command": "customClusterEwelink",
+       "name": "protocolData",
+       "payload": {
+        "data": [
+         17,
+         2,
+         84,
+         1
+        ]
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "motor_clb_position",
+    "value": "close",
+    "expected": {
+     "state": {
+      "motor_clb_position": "close"
+     },
+     "actions": [
+      {
+       "command": "customClusterEwelink",
+       "name": "protocolData",
+       "payload": {
+        "data": [
+         34,
+         2,
+         113,
+         2
+        ]
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "motor_clb_position",
+    "value": "clear",
+    "expected": {
+     "state": {
+      "motor_clb_position": "clear"
+     },
+     "actions": [
+      {
+       "command": "customClusterEwelink",
+       "name": "protocolData",
+       "payload": {
+        "data": [
+         34,
+         2,
+         118,
+         1
+        ]
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "motor_speed",
+    "value": 2,
+    "expected": {
+     "state": {
+      "motor_speed": 2
+     },
+     "actions": [
+      {
+       "command": "customClusterEwelink",
+       "name": "protocolData",
+       "payload": {
+        "data": [
+         17,
+         2,
+         83,
+         2
+        ]
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "model_id": "MYRX25Z-1"
+ },
+ {
+  "model": "AM25B-1-25-ES-E-Z",
+  "buffers": true,
+  "messages": [
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     1,
+     0,
+     104,
+     4,
+     0,
+     1,
+     0
+    ],
+    "endpoint": 1,
+    "expected": {
+     "motor_clb_position_result": {
+      "open": "calibrated"
+     }
+    }
+   },
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     1,
+     0,
+     104,
+     4,
+     0,
+     1,
+     1
+    ],
+    "endpoint": 1,
+    "expected": {
+     "motor_clb_position_result": {
+      "close": "calibrated"
+     }
+    }
+   },
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     1,
+     0,
+     104,
+     4,
+     0,
+     1,
+     2
+    ],
+    "endpoint": 1,
+    "expected": {
+     "motor_clb_position_result": {
+      "open": "uncalibrated",
+      "close": "uncalibrated",
+      "other": "uncalibrated"
+     }
+    }
+   },
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     1,
+     0,
+     104,
+     4,
+     0,
+     1,
+     9
+    ],
+    "endpoint": 1,
+    "expected": {
+     "motor_clb_position_result": {}
+    }
+   },
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     1,
+     0,
+     103,
+     4,
+     0,
+     1,
+     1
+    ],
+    "endpoint": 1,
+    "expected": {
+     "motor_mode": "inching"
+    }
+   },
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     1,
+     0,
+     103,
+     4,
+     0,
+     1,
+     0
+    ],
+    "endpoint": 1,
+    "expected": {
+     "motor_mode": "continuou"
+    }
+   },
+   {
+    "cluster": "customClusterEwelink",
+    "type": "raw",
+    "frame": [
+     9,
+     1,
+     0,
+     0,
+     0,
+     103,
+     4,
+     0,
+     1,
+     0
+    ],
+    "endpoint": 1,
+    "expected": {}
+   },
+   {
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "windowCoveringMode": 0
+    },
+    "endpoint": 1,
+    "expected": {
+     "cover_mode": {
+      "reversed": false,
+      "calibration": false,
+      "maintenance": false,
+      "led": false
+     },
+     "motor_direction": "forward"
+    }
+   }
+  ],
+  "sets": [
+   {
+    "key": "motor_clb_position",
+    "value": "open",
+    "expected": {
+     "state": {
+      "motor_clb_position": "open"
+     },
+     "actions": [
+      {
+       "command": "customClusterEwelink",
+       "name": "protocolData",
+       "payload": {
+        "data": [
+         0,
+         0,
+         104,
+         4,
+         0,
+         1,
+         0
+        ]
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "motor_clb_position",
+    "value": "clear",
+    "expected": {
+     "state": {
+      "motor_clb_position": "clear"
+     },
+     "actions": [
+      {
+       "command": "customClusterEwelink",
+       "name": "protocolData",
+       "payload": {
+        "data": [
+         0,
+         0,
+         104,
+         4,
+         0,
+         1,
+         2
+        ]
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "motor_mode",
+    "value": "inching",
+    "expected": {
+     "state": {
+      "motor_mode": "inching"
+     },
+     "actions": [
+      {
+       "command": "customClusterEwelink",
+       "name": "protocolData",
+       "payload": {
+        "data": [
+         0,
+         0,
+         103,
+         4,
+         0,
+         1,
+         1
+        ]
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "motor_direction",
+    "value": "reverse",
+    "expected": {
+     "state": {
+      "motor_direction": "reverse"
+     },
+     "actions": [
+      {
+       "write": "closuresWindowCovering",
+       "attributes": {
+        "windowCoveringMode": 1
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "model_id": "AM25B-1-25-ES-E-Z"
+ }
+]

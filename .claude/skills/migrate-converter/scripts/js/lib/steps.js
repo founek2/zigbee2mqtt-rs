@@ -169,6 +169,7 @@ async function run(spec, { json, values, clock, polls, reset }) {
     modelID: spec.model_id,
     manufacturerName: spec.manufacturer,
     applicationVersion: spec.app_version,
+    softwareBuildID: spec.sw_build_id,
     meta: {},
     customClusters: {},
     isDeviceType: () => true,
@@ -203,7 +204,10 @@ async function run(spec, { json, values, clock, polls, reset }) {
     async set({ key, value }) {
       const converter = def.toZigbee.find((c) => c.key?.includes(key));
       const meta = { state: { ...state }, message: { [key]: value }, device, mapped: def, options, publish() {} };
-      const result = await converter.convertSet(device.endpoints[0], key, value, meta);
+      // zigbee2mqtt's endpoint of a `/set` without one: the definition's `default`, else the first
+      const id = def.endpoint?.(device)?.default;
+      const entity = (id === undefined ? undefined : device.getEndpoint(id)) ?? device.endpoints[0];
+      const result = await converter.convertSet(entity, key, value, meta);
       return result?.state ?? {};
     },
     async receive({ cluster, type, data, endpoint }) {

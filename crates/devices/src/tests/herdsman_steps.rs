@@ -20,6 +20,7 @@ fn device_of_steps(spec: &Json) -> DeviceRecord {
     let mut dev = DeviceRecord {
         ieee_addr: Ieee(0x54ef_4410_0065_4321),
         app_version: spec["app_version"].as_u64(),
+        sw_build_id: spec["sw_build_id"].as_str().map(Into::into),
         manuf_name: spec["manufacturer"].as_str().map(Into::into),
         ..device(spec["model_id"].as_str().expect("model_id"))
     };
@@ -155,10 +156,17 @@ fn run_step(live: &mut Live, step: &Json) -> Json {
 fn sent_by(live: &mut Live) -> Json {
     (live.requests().iter())
         .map(|request| {
-            let endpoint = match request {
-                Action::Zcl(request) => request.target().1,
-                Action::WithOptions { action, .. } => action.target().1,
-                Action::RecordBinding { endpoint, .. } => Some(*endpoint),
+            let target = match request {
+                Action::Zcl(request) => Some(request.target()),
+                Action::WithOptions { action, .. } => Some(action.target()),
+                _ => None,
+            };
+            // a request without one goes to the first endpoint with its cluster, as in the core
+            let endpoint = match (request, target) {
+                (Action::RecordBinding { endpoint, .. }, _) => Some(*endpoint),
+                (_, Some((_, Some(endpoint)))) => Some(endpoint),
+                (_, Some((cluster, None))) => (live.def.clusters().resolve_cluster(cluster))
+                    .and_then(|id| live.dev.endpoint_with_input_cluster(id)),
                 _ => None,
             };
             let mut json = action_json(&live.def, request, false);
@@ -233,4 +241,9 @@ fn aqara_goes_on_as_with_herdsman() {
 #[test]
 fn schneider_goes_on_as_with_herdsman() {
     replay_steps(include_str!("fixtures/schneider_steps.json"));
+}
+
+#[test]
+fn d2g_vendors_go_on_as_with_herdsman() {
+    replay_steps(include_str!("fixtures/d2g_steps.json"));
 }
