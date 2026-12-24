@@ -55,15 +55,7 @@ impl Zigbee {
     /// herdsman `Device.interview(ignoreCache)` and what zigbee2mqtt does on its events. A
     /// requested interview ignores what is known of the device and asks for everything again.
     pub async fn interview(self: &Arc<Self>, ieee: Ieee, ignore_cache: bool) -> CoreResult<()> {
-        {
-            let mut inner = self.lock();
-            if !inner.session.start_interview(ieee) {
-                return Err(CoreError::InterviewInProgress(ieee));
-            }
-            inner.db.update(ieee, Change::Structural, |d| {
-                d.interview_state = Some(InterviewState::InProgress);
-            });
-        }
+        self.start_interview(ieee)?;
         let name = self.host().friendly_name(ieee);
         tracing::info!("Starting interview of '{name}'");
         self.emit(CoreEvent::Interview {
@@ -73,33 +65,9 @@ impl Zigbee {
         self.run_on_event(ieee, DeviceEvent::Interview);
         self.changed(Changed::Devices);
 
-        let result = match self.interview_steps(ieee, ignore_cache).await {
-            Err(e) if self.interview_quirks(ieee) => {
-                tracing::debug!("Interview of '{name}' completed because of quirks ('{e:#}')");
-                Ok(())
-            }
-            other => other,
-        };
-        let definition = {
-            let mut inner = self.lock();
-            inner.session.end_interview(ieee);
-            let definition = inner.db.update(ieee, Change::Structural, |d| {
-                d.interview_completed = result.is_ok();
-                d.interview_state = Some(if result.is_ok() {
-                    InterviewState::Successful
-                } else {
-                    InterviewState::Failed
-                });
-                let def = self.definition_for(d);
-                if let Some(t) = def.as_ref().and_then(|def| def.device_type) {
-                    d.device_type = t;
-                }
-                def
-            });
-            let Some(definition) = definition else {
-                return Err(CoreError::DeviceNotFound(ieee));
-            };
-            definition
+        let result = self.run_interview(ieee, ignore_cache).await;
+        let Some(definition) = self.end_interview(ieee, result.is_ok()) else {
+            return Err(CoreError::DeviceNotFound(ieee));
         };
         match result {
             Ok(()) => {
@@ -119,6 +87,68 @@ impl Zigbee {
                 Err(CoreError::Other(e))
             }
         }
+    }
+
+    /// herdsman `device.interview(ignoreCache)` called by device code (Sunricher's
+    /// `configureReadModelID`, Yandex's re-interview on `deviceAnnounce`): the interview alone,
+    /// without zigbee2mqtt's events, its log lines, configure and polls. The definition follows
+    /// a changed `modelId` right away; zigbee2mqtt resolves it again on the device's next
+    /// message.
+    pub(crate) async fn interview_device(
+        self: &Arc<Self>,
+        ieee: Ieee,
+        ignore_cache: bool,
+    ) -> anyhow::Result<()> {
+        self.start_interview(ieee).map_err(anyhow::Error::from)?;
+        let result = self.run_interview(ieee, ignore_cache).await;
+        self.end_interview(ieee, result.is_ok());
+        self.changed(Changed::Devices);
+        result
+    }
+
+    /// The start of herdsman's `Device.interview`: fails while one runs.
+    fn start_interview(&self, ieee: Ieee) -> CoreResult<()> {
+        let mut inner = self.lock();
+        if !inner.session.start_interview(ieee) {
+            return Err(CoreError::InterviewInProgress(ieee));
+        }
+        inner.db.update(ieee, Change::Structural, |d| {
+            d.interview_state = Some(InterviewState::InProgress);
+        });
+        Ok(())
+    }
+
+    /// The interview's steps; a device whose quirks make it work without them passes.
+    async fn run_interview(self: &Arc<Self>, ieee: Ieee, ignore_cache: bool) -> anyhow::Result<()> {
+        match self.interview_steps(ieee, ignore_cache).await {
+            Err(e) if self.interview_quirks(ieee) => {
+                tracing::debug!(
+                    "Interview - completed for device '{ieee}' because of quirks ('{e:#}')"
+                );
+                Ok(())
+            }
+            other => other,
+        }
+    }
+
+    /// Records the outcome (herdsman's `save()` in `finally`); returns the definition the
+    /// device has now, `None` when it was removed meanwhile.
+    fn end_interview(&self, ieee: Ieee, ok: bool) -> Option<Option<Arc<Definition>>> {
+        let mut inner = self.lock();
+        inner.session.end_interview(ieee);
+        inner.db.update(ieee, Change::Structural, |d| {
+            d.interview_completed = ok;
+            d.interview_state = Some(if ok {
+                InterviewState::Successful
+            } else {
+                InterviewState::Failed
+            });
+            let def = self.definition_for(d);
+            if let Some(t) = def.as_ref().and_then(|def| def.device_type) {
+                d.device_type = t;
+            }
+            def
+        })
     }
 
     /// herdsman's `deviceInterview` event with status `successful` (a Green Power device has it
@@ -257,6 +287,37 @@ mod tests {
         host.set_options(ieee, options(json!(10)), true);
         z.start_polls(ieee, &def);
         assert_eq!(polls(), 0, "a disabled device isn't polled");
+    }
+
+    /// herdsman `device.interview()` from device code (Sunricher's `configureReadModelID`) is
+    /// the interview alone: zigbee2mqtt sees no interview events, and it fails while another
+    /// interview of the device runs.
+    #[tokio::test]
+    async fn an_interview_action_runs_only_the_interview() {
+        // an Aqara sensor: herdsman's quirks complete its interview, which no adapter answers
+        let ieee = Ieee(0x0015_8d00_0000_0001);
+        let record = json!({
+            "id": 2, "type": "EndDevice", "ieeeAddr": ieee, "nwkAddr": 0x1234,
+            "modelId": "lumi.sensor_magnet.aq2", "epList": [1], "endpoints": {},
+            "interviewCompleted": false, "meta": {}
+        });
+        let (z, host) = crate::test_support::test_core("interview-action", &[record]);
+        let interview = devices::Action::Interview {
+            ignore_cache: false,
+        };
+        let target = crate::Target::Device(ieee);
+        z.execute_on(&target, &interview).await.unwrap();
+        let d = z.device(ieee).unwrap();
+        assert!(d.interview_completed);
+        assert_eq!(d.interview_state, Some(InterviewState::Successful));
+        assert!(host.take_events().is_empty(), "no zigbee2mqtt events");
+
+        z.start_interview(ieee).unwrap();
+        let e = z.execute_on(&target, &interview).await.unwrap_err();
+        assert_eq!(
+            e.to_string(),
+            "Interview - interview already in progress for '0x00158d0000000001'"
+        );
     }
 
     /// herdsman `updateGenBasic` sets only what the read returned: a Tuya TS0001 fingerbot has no

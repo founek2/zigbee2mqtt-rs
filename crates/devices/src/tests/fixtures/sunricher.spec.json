@@ -1,0 +1,757 @@
+[
+ {
+  "model": "SR-ZG9002K16-Pro",
+  "messages": [
+   {
+    "cluster": "65283",
+    "type": "raw",
+    "frame": [
+     29,
+     11,
+     18,
+     1,
+     0,
+     2,
+     1
+    ],
+    "endpoint": 1
+   },
+   {
+    "cluster": "65283",
+    "type": "raw",
+    "frame": [
+     29,
+     11,
+     18,
+     1,
+     128,
+     33,
+     3
+    ],
+    "endpoint": 1
+   },
+   {
+    "cluster": "65283",
+    "type": "raw",
+    "frame": [
+     29,
+     11,
+     18,
+     1,
+     0,
+     1,
+     7
+    ],
+    "endpoint": 1
+   },
+   {
+    "cluster": "65283",
+    "type": "raw",
+    "frame": [
+     29,
+     11,
+     18,
+     2,
+     0,
+     1,
+     1
+    ],
+    "endpoint": 1
+   }
+  ]
+ },
+ {
+  "model": "SR-ZG9002KR12-Pro",
+  "messages": [
+   {
+    "cluster": "65283",
+    "type": "raw",
+    "frame": [
+     29,
+     11,
+     18,
+     1,
+     1,
+     0,
+     2
+    ],
+    "endpoint": 1
+   },
+   {
+    "cluster": "65283",
+    "type": "raw",
+    "frame": [
+     29,
+     11,
+     18,
+     1,
+     140,
+     1,
+     4
+    ],
+    "endpoint": 1
+   },
+   {
+    "cluster": "65283",
+    "type": "raw",
+    "frame": [
+     29,
+     11,
+     18,
+     3,
+     1,
+     0,
+     20
+    ],
+    "endpoint": 1
+   },
+   {
+    "cluster": "65283",
+    "type": "raw",
+    "frame": [
+     29,
+     11,
+     18,
+     3,
+     2,
+     0,
+     5
+    ],
+    "endpoint": 1
+   },
+   {
+    "cluster": "65283",
+    "type": "raw",
+    "frame": [
+     29,
+     11,
+     18,
+     3,
+     7,
+     0,
+     5
+    ],
+    "endpoint": 1
+   },
+   {
+    "cluster": "65283",
+    "type": "raw",
+    "frame": [
+     29,
+     11,
+     18,
+     5,
+     0,
+     0,
+     0
+    ],
+    "endpoint": 1
+   }
+  ]
+ },
+ {
+  "model": "SR-ZG2836D5-Pro",
+  "messages": [
+   {
+    "cluster": "65283",
+    "type": "raw",
+    "frame": [
+     29,
+     11,
+     18,
+     1,
+     0,
+     17,
+     1
+    ],
+    "endpoint": 1
+   },
+   {
+    "cluster": "65283",
+    "type": "raw",
+    "frame": [
+     29,
+     11,
+     18,
+     1,
+     0,
+     36,
+     3
+    ],
+    "endpoint": 1
+   },
+   {
+    "cluster": "65283",
+    "type": "raw",
+    "frame": [
+     29,
+     11,
+     18,
+     3,
+     1,
+     1,
+     10
+    ],
+    "endpoint": 1
+   },
+   {
+    "cluster": "65283",
+    "type": "raw",
+    "frame": [
+     29,
+     11,
+     18,
+     3,
+     1,
+     2,
+     0
+    ],
+    "endpoint": 1
+   },
+   {
+    "cluster": "65283",
+    "type": "raw",
+    "frame": [
+     29,
+     11,
+     18,
+     3,
+     2,
+     1,
+     3
+    ],
+    "endpoint": 1
+   }
+  ]
+ },
+ {
+  "model": "SR-ZG2856-Pro",
+  "messages": [
+   {
+    "cluster": "sunricherRemote",
+    "type": "commandPress",
+    "data": {
+     "messageType": 1,
+     "button1": 5,
+     "button2": 2,
+     "pressType": 2
+    },
+    "endpoint": 1
+   },
+   {
+    "cluster": "sunricherRemote",
+    "type": "commandPress",
+    "data": {
+     "messageType": 1,
+     "button1": 0,
+     "button2": 0,
+     "pressType": 9
+    },
+    "endpoint": 1
+   },
+   {
+    "cluster": "sunricherRemote",
+    "type": "commandPress",
+    "data": {
+     "messageType": 2,
+     "button1": 1,
+     "button2": 0,
+     "pressType": 1
+    },
+    "endpoint": 1
+   }
+  ]
+ },
+ {
+  "model": "ZG2858A",
+  "messages": [
+   {
+    "cluster": "genBasic",
+    "type": "write",
+    "data": {
+     "16389": 3
+    },
+    "endpoint": 1
+   },
+   {
+    "cluster": "genBasic",
+    "type": "write",
+    "data": {
+     "16389": 5
+    },
+    "endpoint": 2
+   },
+   {
+    "cluster": "genBasic",
+    "type": "write",
+    "data": {
+     "16389": 1
+    },
+    "endpoint": 1,
+    "group_id": 7
+   }
+  ]
+ },
+ {
+  "model": "SR-ZG9030F-PS",
+  "messages": [
+   {
+    "cluster": "64651",
+    "type": "attributeReport",
+    "data": {
+     "61441": 1
+    },
+    "endpoint": 1
+   },
+   {
+    "cluster": "sunricherSensor",
+    "type": "attributeReport",
+    "data": {
+     "indicatorLight": 1
+    },
+    "endpoint": 1
+   }
+  ],
+  "sets": [
+   {
+    "key": "indicator_light",
+    "value": "on",
+    "reads": [
+     {
+      "61441": 6
+     }
+    ]
+   },
+   {
+    "key": "indicator_light",
+    "value": "off",
+    "reads": [
+     {
+      "61441": 7
+     }
+    ]
+   },
+   {
+    "key": "indicator_light",
+    "value": "off",
+    "reads": [
+     {
+      "indicatorLight": 7
+     }
+    ]
+   }
+  ],
+  "gets": [
+   {
+    "key": "indicator_light"
+   }
+  ]
+ },
+ {
+  "model": "SR-ZG9095B",
+  "messages": [
+   {
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "minSetpointDeadBand": 12
+    },
+    "endpoint": 1
+   },
+   {
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "minSetpointDeadBand": 10,
+     "localTemp": 2150
+    },
+    "endpoint": 1
+   },
+   {
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "systemMode": 4,
+     "occupiedHeatingSetpoint": 2200
+    },
+    "endpoint": 1
+   }
+  ],
+  "sets": [
+   {
+    "key": "min_setpoint_deadband",
+    "value": 1.3
+   },
+   {
+    "key": "min_setpoint_deadband",
+    "value": "1.5"
+   },
+   {
+    "key": "temperature_display",
+    "value": "floor"
+   },
+   {
+    "key": "sensor",
+    "value": "room"
+   },
+   {
+    "key": "lcd_brightness",
+    "value": "high"
+   },
+   {
+    "key": "lcd_brightness",
+    "value": "max"
+   },
+   {
+    "key": "occupied_heating_setpoint",
+    "value": 21.5
+   },
+   {
+    "key": "system_mode",
+    "value": "heat"
+   }
+  ],
+  "gets": [
+   {
+    "key": "min_setpoint_deadband"
+   },
+   {
+    "key": "temperature_display"
+   },
+   {
+    "key": "sensor"
+   }
+  ]
+ },
+ {
+  "model": "SR-ZG9093TRV",
+  "messages": [
+   {
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "systemMode": 4,
+     "awayOrBoostMode": 0
+    },
+    "endpoint": 1
+   },
+   {
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "awayOrBoostMode": 1
+    },
+    "endpoint": 1
+   },
+   {
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "systemMode": 1
+    },
+    "endpoint": 1
+   },
+   {
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "awayOrBoostMode": 0
+    },
+    "endpoint": 1
+   },
+   {
+    "cluster": "hvacThermostat",
+    "type": "readResponse",
+    "data": {
+     "systemMode": 0,
+     "awayOrBoostMode": 2
+    },
+    "endpoint": 1
+   },
+   {
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "occupiedHeatingSetpoint": 2150,
+     "unoccupiedHeatingSetpoint": 1600,
+     "awayOrBoostMode": 1
+    },
+    "endpoint": 1
+   },
+   {
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "occupiedHeatingSetpoint": 2150,
+     "unoccupiedHeatingSetpoint": 1600,
+     "awayOrBoostMode": 0
+    },
+    "endpoint": 1
+   },
+   {
+    "cluster": "hvacUserInterfaceCfg",
+    "type": "attributeReport",
+    "data": {
+     "keypadLockout": 1
+    },
+    "endpoint": 1
+   },
+   {
+    "cluster": "hvacUserInterfaceCfg",
+    "type": "attributeReport",
+    "data": {
+     "keypadLockout": 0
+    },
+    "endpoint": 1
+   },
+   {
+    "cluster": "hvacThermostat",
+    "type": "commandGetWeeklyScheduleRsp",
+    "data": {
+     "dayofweek": 2,
+     "numoftrans": 4,
+     "mode": 1,
+     "transitions": [
+      {
+       "transitionTime": 1080,
+       "heatSetpoint": 2100
+      },
+      {
+       "transitionTime": 360,
+       "heatSetpoint": 2150
+      },
+      {
+       "transitionTime": 1320,
+       "heatSetpoint": 1600
+      },
+      {
+       "transitionTime": 720,
+       "heatSetpoint": 2000
+      }
+     ]
+    },
+    "endpoint": 1,
+    "state": {
+     "weekly_schedule": {
+      "schedule_sunday": "06:00/20 12:00/20 18:00/20 22:00/16"
+     }
+    }
+   },
+   {
+    "cluster": "hvacThermostat",
+    "type": "commandGetWeeklyScheduleRsp",
+    "data": {
+     "dayofweek": 65,
+     "numoftrans": 1,
+     "mode": 1,
+     "transitions": [
+      {
+       "transitionTime": 5,
+       "heatSetpoint": 1850
+      }
+     ]
+    },
+    "endpoint": 1
+   }
+  ],
+  "sets": [
+   {
+    "key": "preset",
+    "value": "away",
+    "reads": [
+     {
+      "unoccupiedHeatingSetpoint": 1600
+     }
+    ]
+   },
+   {
+    "key": "preset",
+    "value": "forced"
+   },
+   {
+    "key": "preset",
+    "value": "manual"
+   },
+   {
+    "key": "preset",
+    "value": "auto"
+   },
+   {
+    "key": "system_mode",
+    "value": "heat"
+   },
+   {
+    "key": "system_mode",
+    "value": "off"
+   },
+   {
+    "key": "system_mode",
+    "value": "turbo"
+   },
+   {
+    "key": "current_heating_setpoint",
+    "value": 21.3,
+    "reads": [
+     {
+      "awayOrBoostMode": 0
+     }
+    ]
+   },
+   {
+    "key": "current_heating_setpoint",
+    "value": 21.8,
+    "options": {
+     "thermostat_unit": "fahrenheit"
+    }
+   },
+   {
+    "key": "child_lock",
+    "value": "LOCK"
+   },
+   {
+    "key": "child_lock",
+    "value": "UNLOCK"
+   },
+   {
+    "key": "schedule_monday",
+    "value": "18:00/21 06:00/21.5 22:00/16 12:00/20"
+   },
+   {
+    "key": "schedule_friday",
+    "value": "06:00/21 12:00/20"
+   },
+   {
+    "key": "schedule_friday",
+    "value": "6:00/21 12:00/20 18:00/21 22:00/16"
+   },
+   {
+    "key": "schedule_sunday",
+    "value": "06:00/21 12:00/20 18:00/21 22:00/36"
+   }
+  ],
+  "gets": [
+   {
+    "key": "schedule_monday"
+   },
+   {
+    "key": "preset"
+   },
+   {
+    "key": "system_mode"
+   },
+   {
+    "key": "child_lock"
+   },
+   {
+    "key": "current_heating_setpoint"
+   }
+  ]
+ },
+ {
+  "model": "SR-ZG9002KR12-Z4",
+  "messages": [
+   {
+    "cluster": "lightingColorCtrl",
+    "type": "commandStepColorTemp",
+    "data": {
+     "stepmode": 1,
+     "stepsize": 50,
+     "transtime": 5
+    },
+    "endpoint": 1,
+    "group_id": 354
+   },
+   {
+    "cluster": "lightingColorCtrl",
+    "type": "commandStepColorTemp",
+    "data": {
+     "stepmode": 3,
+     "stepsize": 50,
+     "transtime": 5
+    },
+    "endpoint": 1,
+    "group_id": 0
+   },
+   {
+    "cluster": "lightingColorCtrl",
+    "type": "commandStepHue",
+    "data": {
+     "stepmode": 3,
+     "stepsize": 20,
+     "transtime": 10
+    },
+    "endpoint": 1,
+    "group_id": 355
+   },
+   {
+    "cluster": "closuresWindowCovering",
+    "type": "commandUpOpen",
+    "data": {},
+    "endpoint": 1,
+    "group_id": 356
+   },
+   {
+    "cluster": "closuresWindowCovering",
+    "type": "commandStop",
+    "data": {},
+    "endpoint": 1,
+    "group_id": 356
+   },
+   {
+    "cluster": "closuresWindowCovering",
+    "type": "commandDownClose",
+    "data": {},
+    "endpoint": 1,
+    "group_id": 0
+   },
+   {
+    "cluster": "genLevelCtrl",
+    "type": "commandMoveToLevelWithOnOff",
+    "data": {
+     "level": 120,
+     "transtime": 0
+    },
+    "endpoint": 1,
+    "group_id": 353
+   },
+   {
+    "cluster": "genLevelCtrl",
+    "type": "commandMoveToLevelWithOnOff",
+    "data": {
+     "level": 120,
+     "transtime": 0
+    },
+    "endpoint": 1,
+    "group_id": 0
+   },
+   {
+    "cluster": "genLevelCtrl",
+    "type": "commandMove",
+    "data": {
+     "movemode": 1,
+     "rate": 50
+    },
+    "endpoint": 1,
+    "group_id": 353
+   },
+   {
+    "cluster": "genLevelCtrl",
+    "type": "commandStep",
+    "data": {
+     "stepmode": 0,
+     "stepsize": 30,
+     "transtime": 3
+    },
+    "endpoint": 1,
+    "group_id": 353
+   },
+   {
+    "cluster": "genLevelCtrl",
+    "type": "commandStop",
+    "data": {},
+    "endpoint": 1,
+    "group_id": 353
+   }
+  ]
+ }
+]

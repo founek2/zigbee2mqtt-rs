@@ -383,13 +383,28 @@ fn setup_reading(cluster: &str, attributes: &Array, opts: &Map) -> RhaiResult<Ac
     ))
 }
 
-/// m.setupConfigureForBinding(cluster, "input", endpointNames): a bind on the named endpoints,
-/// else on every endpoint with the input cluster
+/// m.setupConfigureForBinding(cluster, clusterType, endpointNames): a bind on the named
+/// endpoints, else on every endpoint with the cluster on the side `cluster_type` names
+/// (`"input"`, the default, or `"output"`)
 fn setup_binding(cluster: &str, opts: &Map) -> RhaiResult<Action> {
-    Options::new("setup_binding", opts, &[&["endpoint_names"]])?;
+    Options::new(
+        "setup_binding",
+        opts,
+        &[&["endpoint_names", "cluster_type"]],
+    )?;
+    let side = match opts.get("cluster_type").map(ToString::to_string).as_deref() {
+        None | Some("input") => ClusterSide::Input,
+        Some("output") => ClusterSide::Output,
+        Some(other) => {
+            return Err(format!(
+                "zcl::setup_binding: cluster_type must be \"input\" or \"output\", got '{other}'"
+            )
+            .into());
+        }
+    };
     Ok(configure_for_binding(
         cluster,
-        ClusterSide::Input,
+        side,
         endpoint_names(opts).as_deref(),
     ))
 }

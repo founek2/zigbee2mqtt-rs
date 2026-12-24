@@ -1,8 +1,8 @@
 # Device porting plan
 
-Status: plan (December 2026, herdsman-converters 26.139.0). **4,551 of 4,739** definitions are
-ported (96.0 %); **188** are left, in 80 of herdsman's vendor files (53 partly ported, 27 not at
-all; 2026-12-19). The batches were sized when 788 were left; the "Left" column of the
+Status: plan (December 2026, herdsman-converters 26.139.0). **4,564 of 4,739** definitions are
+ported (96.3 %); **175** are left, in 79 of herdsman's vendor files (52 partly ported, 27 not at
+all; 2026-12-24). The batches were sized when 788 were left; the "Left" column of the
 [overview](#3-overview) has the current counts. This plan sorts them into batches by what each
 needs, with an approximate size per batch. Ports follow the
 [migrate-converter](../.claude/skills/migrate-converter/SKILL.md) skill; this document only says
@@ -109,7 +109,7 @@ it agreed before writing them.
 | **D2c** | Lumi / Aqara | 16 | 0 | L | | done |
 | **D2d** | Bosch | 17 | 0 | L | B8 | done |
 | **D2e** | Schneider Electric | 23 | 0 | L | B5, B8, B9 | done |
-| **D2f** | Sunricher | 19 | 13 | M | D1 (Namron converters) | partly: 6 done |
+| **D2f** | Sunricher | 19 | 0 | M | D1 (Namron converters) | done |
 | **D2g** | Legrand, Develco, Ubisys, OSRAM, AduroSmart, eWeLink | 36 | 29 | L | B6, B8, B9 | partly: 7 done (Develco, AduroSmart, Legrand 600087L) |
 | **D3** | Remotes and switches with own protocols (Terncy, Candeo, Heiman, Livolo, ...) | 61 | 34 | L | B8 | partly: Terncy (13), Heiman (12), Candeo (2) done |
 | **D4** | DIY and small makers | 83 | 45 | L | B5, B7 | partly: 38 done (Bituo Technik, ShinaSystem, SmartThings, Niko, EasyIoT, custom_devices_diy, xyzroe, ...) |
@@ -122,7 +122,7 @@ Totals per phase (the effort is the estimate when the plan was made):
 | A | 84 | 1 to 1.5 weeks | 0 |
 | B | 128 | 7 weeks | 1 |
 | C | 124 | 5 to 6 weeks | 0 |
-| D | 452 | 14 weeks | 187 |
+| D | 452 | 14 weeks | 174 |
 
 Phases A to C are done except for the leftovers their outcomes name. What is left needs vendor
 code or hand ports; by payoff:
@@ -506,8 +506,13 @@ batches extend it.
   coordinator endpoint (Z-Stack only, the others don't register endpoint 11), factory bindings
   recorded in the database. What goes on over several messages is checked against herdsman's own
   run (`fixtures/schneider_steps.json`).
-* **D2f. Sunricher** (19, M): `motorControl`, `configureReadModelID` / `setModel`,
-  `indicatorLight`, the SR…Pro panels, and the Namron converters from D1.
+* **D2f. Sunricher** (19, M), done 2026-12-24. All Rhai, shared in
+  `crates/devices/definitions/sunricher/base/` (`local`: the Pro panels, `indicatorLight`,
+  `configureReadModelID`; `thermostat`: SR-ZG9093TRV's extends). The core gained what herdsman's
+  device code calls: `Action::Interview` (`device.interview()`, without zigbee2mqtt's events;
+  `zcl::interview()`) and `Action::Retry` options (a growing pause, a warning per failure and an
+  error at the end; `zcl::retry`). Checked against herdsman's own run
+  (`fixtures/sunricher.json`).
 * **D2g. Legrand, Develco, Ubisys, OSRAM, AduroSmart, eWeLink** (36, L, needs B6, B8 and B9):
   Legrand's Green Power converter and device modes; Develco's air quality, pulse counter and LED
   extends; Ubisys's polling and `onEvent` configuration; eWeLink's motor extends.
@@ -586,8 +591,7 @@ converters (TS0601_heat_meter); AduroSmart `dimmerRemote` / `sceneRemote` (81825
 Develco `airQuality`, `voc`'s scale and `customPulseTrigger` (AQSZB-110, IOMZB-110). Stelpro's
 five remaining thermostats, Profalux MAI-ZTM20C, PushOk POK003 / 009 / 010, ADEO LDSENK07, HOBEIAN
 ZG-102ZA and HomeSeer DS150ZB came from the batch tools as they were. Left over: `tuya.combineActions`
-waits for the `dp*` extends of C1; Sunricher `configureReadModelID` needs a re-interview action
-(a core change); Tuya `TV02FrostProtection` and `GX03ValveState` send datapoints of their own.
+waits for the `dp*` extends of C1 (Sunricher's `configureReadModelID` is done with D2f); Tuya `TV02FrostProtection` and `GX03ValveState` send datapoints of their own.
 
 **D5. Long tail** (98, XL). 75 vendor files with one to three definitions each, almost all local
 converters (sensors 53, switches 21, thermostats 11). Port in chunks of about 20 (one PR each),

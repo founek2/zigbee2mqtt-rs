@@ -34,11 +34,7 @@ const RPC_RETRY_PAUSE_MS: u64 = 1500;
 
 /// `rpcSendWithRetry`: the presence sensor has no ZCL fallback, so a write is retried.
 fn rpc_send_with_retry(method: &str, params: &Json) -> Action {
-    Action::Retry {
-        attempts: RPC_ATTEMPTS,
-        pause_ms: RPC_RETRY_PAUSE_MS,
-        actions: rpc_send(method, params),
-    }
+    Action::retry(RPC_ATTEMPTS, RPC_RETRY_PAUSE_MS, rpc_send(method, params))
 }
 
 /// `shellyModernExtend.shellyPresenceOccupancy()`

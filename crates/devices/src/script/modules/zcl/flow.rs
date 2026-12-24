@@ -16,6 +16,50 @@ fn attempt(actions: Array, fallback: Array) -> RhaiResult<Action> {
     })
 }
 
+/// `while (retryCount < attempts) { try { ...actions; break } catch { ..; await sleep(..) } }`:
+/// `actions` again after `pause_ms` when one fails, at most `attempts` times. Options:
+/// `growing_pause: true` (the n-th failure waits n times `pause_ms`), `warn` (logged after each
+/// failure, `{attempt}` and `{error}` replaced), `exhausted` (logged as an error after the last,
+/// `{attempts}` replaced).
+fn retry(attempts: i64, pause_ms: i64, actions: Array, options: &Map) -> RhaiResult<Action> {
+    let text = |key: &str| -> RhaiResult<Option<String>> {
+        match options.get(key) {
+            None => Ok(None),
+            Some(v) if v.is_string() => Ok(Some(v.to_string())),
+            Some(v) => {
+                Err(format!("zcl::retry: {key} must be a string, got {}", v.type_name()).into())
+            }
+        }
+    };
+    if let Some(k) = options
+        .keys()
+        .find(|k| !["growing_pause", "warn", "exhausted"].contains(&k.as_str()))
+    {
+        return err(format!(
+            "zcl::retry: unknown option '{k}' (expected one of growing_pause, warn, exhausted)"
+        ));
+    }
+    let growing_pause = match options.get("growing_pause") {
+        None => false,
+        Some(v) => v
+            .as_bool()
+            .map_err(|t| format!("zcl::retry: growing_pause must be true or false, got {t}"))?,
+    };
+    let retry_options = crate::RetryOptions {
+        growing_pause,
+        warn: text("warn")?,
+        exhausted: text("exhausted")?,
+    };
+    Ok(Action::Retry {
+        attempts: u32::try_from(attempts)
+            .map_err(|_| format!("zcl::retry: invalid attempts {attempts}"))?,
+        pause_ms: u64::try_from(pause_ms)
+            .map_err(|_| format!("zcl::retry: invalid pause {pause_ms}"))?,
+        actions: cast_all(actions, "Action").map_err(|e| e.to_string())?,
+        options: (retry_options != crate::RetryOptions::default()).then(|| Box::new(retry_options)),
+    })
+}
+
 fn payload(p: Map, name: &str) -> RhaiResult<Payload> {
     match to_json(&Dynamic::from_map(p)) {
         serde_json::Value::Object(map) => Ok(map),
@@ -82,6 +126,12 @@ pub(super) fn register(m: &mut Module) {
     FuncRegistration::new("attempt")
         .set_into_module(m, |actions: Array| attempt(actions, Array::new()));
     FuncRegistration::new("attempt").set_into_module(m, attempt);
+    FuncRegistration::new("retry").set_into_module(m, |n: i64, ms: i64, actions: Array| {
+        retry(n, ms, actions, &Map::new())
+    });
+    FuncRegistration::new("retry").set_into_module(m, |n: i64, ms: i64, actions: Array, o: Map| {
+        retry(n, ms, actions, &o)
+    });
     // `utils.ignoreErrors(func, ["UNSUPPORTED_ATTRIBUTE", ..])`: a ZCL status named in
     // `statuses` skips the rest of `actions` and isn't an error
     FuncRegistration::new("ignore_status").set_into_module(
@@ -121,6 +171,10 @@ pub(super) fn register(m: &mut Module) {
     // sends first, then fails)
     FuncRegistration::new("fail")
         .set_into_module(m, |message: &str| Action::Fail(message.to_string()));
+    // `logger.warning(message)` when the action runs; in a `zcl::attempt` fallback `{error}` is
+    // the error caught (herdsman `catch (error) { logger.warning(`.. ${error.message}`) }`)
+    FuncRegistration::new("warn")
+        .set_into_module(m, |message: &str| Action::Warn(message.to_string()));
     // `await utils.sleep(ms)`: the next action waits
     FuncRegistration::new("wait").set_into_module(m, |ms: i64| Action::Wait {
         ms: u64::try_from(ms).unwrap_or(0),

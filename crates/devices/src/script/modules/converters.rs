@@ -335,6 +335,13 @@ pub(in crate::script) fn tz_module() -> Module {
         crate::extends::tz_cover_position_tilt(cover_meta(&o))
     });
     FuncRegistration::new("ignore").set_into_module(&mut m, |key: &str| light::tz_ignore(key));
+    // `{...tz.x, endpoints: ["l1", "l2"]}`: the converter only for those endpoints
+    FuncRegistration::new("with_endpoints")
+        .in_global_namespace()
+        .set_into_module(&mut m, |tz: crate::ToZigbee, endpoints: rhai::Array| {
+            let names = endpoints.iter().map(ToString::to_string).collect();
+            tz.with_endpoints(Some(names))
+        });
     register_light(&mut m);
     m
 }

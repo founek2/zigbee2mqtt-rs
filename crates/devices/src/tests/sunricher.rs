@@ -194,3 +194,221 @@ fn cover_position_tilt_disable_report_from_the_definition() {
     assert_eq!(position("S-ZB-COV1-R251"), json!({}));
     assert_eq!(position("ZG9098A-WinOnly"), json!({"position": 40}));
 }
+
+/// `sunricher.extend.configureReadModelID()` (lib/sunricher.ts): the configure reads genBasic's
+/// modelId from the first endpoint and interviews the device again when the module was switched
+/// to another device type (`device.interview()`), else does nothing.
+#[test]
+fn sr_zg9098a_interviews_again_when_the_mode_changed() {
+    let reg = registry();
+    let dev = with_endpoints(device("ZG9098A-Light"), &[(1, &[0, 6, 8], &[])]);
+    let def = def_of(&reg, &dev, "SR-ZG9098A-Light");
+    let read_model = device_actions(&reg, &def, &dev, &Payload::new(), &def.configure[0]);
+    let [Action::ReadThen(r)] = &read_model[..] else {
+        panic!("not a read of the model: {read_model:?}");
+    };
+    let Some(ZclAction::Read {
+        cluster,
+        attributes,
+        endpoint,
+        ..
+    }) = &r.read
+    else {
+        panic!("not a read: {r:?}");
+    };
+    assert_eq!(
+        (cluster.as_str(), &attributes[..], *endpoint),
+        ("genBasic", &["modelId".to_string()][..], Some(1))
+    );
+    let after = |model: &str| {
+        let values = data(json!({ "modelId": model }));
+        resume(&reg, &def, &dev, &Payload::new(), &read_model[0], &values)
+            .unwrap()
+            .actions
+    };
+    assert_eq!(
+        after("ZG9098A-Win"),
+        [Action::Interview {
+            ignore_cache: false
+        }]
+    );
+    assert_eq!(after("ZG9098A-Light"), []);
+}
+
+/// `sunricherDaliEndpoint` / `sunricherDaliExposes` (sunricher.ts): a light per endpoint 1 to 8
+/// whose device ID is a dimmable light (0x0101, brightness) or a color temperature light
+/// (0x010c), named `l<id>`.
+#[test]
+fn sr_2421_z2d8c_has_a_light_per_dali_channel() {
+    let reg = registry();
+    let mut dev = DeviceRecord {
+        manuf_name: Some("Sunricher".into()),
+        manuf_id: Some(4644),
+        ..device("Light")
+    };
+    dev = with_endpoints(
+        dev,
+        &[
+            (1, &[6, 8], &[]),
+            (2, &[6, 8, 768], &[]),
+            (3, &[6], &[]),
+            (9, &[6, 8], &[]),
+        ],
+    );
+    for (id, dev_id) in [(1, 0x0101), (2, 0x010c), (3, 0x0100), (9, 0x010c)] {
+        dev.endpoint_mut(id).dev_id = Some(dev_id);
+    }
+    let def = def_of(&reg, &dev, "SR-2421-Z2D8C");
+    assert_eq!(
+        def.endpoints.resolve(Some(&dev)),
+        [("l1".to_string(), 1), ("l2".to_string(), 2)]
+    );
+    let exposes = serde_json::to_value(def.exposes_for(Some(&dev))).unwrap();
+    let lights: Vec<(&str, Vec<&str>)> = (exposes.as_array().unwrap().iter())
+        .filter(|e| e["type"] == "light")
+        .map(|e| (e["endpoint"].as_str().unwrap(), names(&e["features"])))
+        .collect();
+    assert_eq!(
+        lights,
+        [
+            ("l1", vec!["state", "brightness"]),
+            ("l2", vec!["state", "brightness", "color_temp"]),
+        ]
+    );
+}
+
+/// `sunricher_srzg9002kr12z4_power_or_group_onoff` (sunricher.ts): the group copies of on / off
+/// are collected until 300 ms after the last; three endpoints or more are the power button.
+#[test]
+fn sr_zg9002kr12_z4_power_button_is_a_burst_of_endpoints() {
+    let reg = registry();
+    let dev = device("HK-ZRC-K12&RS-TL");
+    let def = def_of(&reg, &dev, "SR-ZG9002KR12-Z4");
+    let on = |endpoint: u8, group_id: u16| {
+        let m = ZclMessage {
+            endpoint,
+            group_id,
+            ..msg("genOnOff", "commandOn", json!({}))
+        };
+        let dev = Arc::new(dev.test_copy());
+        reg.respond(
+            &def,
+            &m,
+            &Meta::new(&def, &dev, reg.store(), &EMPTY, &EMPTY),
+        )
+    };
+    let published = |actions: &[Action]| match actions {
+        [
+            Action::CancelTimers { key },
+            Action::Timer {
+                key: timer,
+                ms,
+                action,
+            },
+        ] => {
+            assert_eq!(
+                (key.as_str(), timer.as_str(), *ms),
+                ("burst_on", "burst_on", 300)
+            );
+            match &**action {
+                Action::PublishState(p) => Json::Object(p.clone()),
+                other => panic!("not a publish: {other:?}"),
+            }
+        }
+        other => panic!("not a debounced publish: {other:?}"),
+    };
+    // the unicast copy to the coordinator is ignored
+    assert_eq!(on(1, 0), []);
+    assert_eq!(
+        published(&on(1, 353)),
+        json!({"action": "on_1", "action_group": 353})
+    );
+    assert_eq!(
+        published(&on(2, 353)),
+        json!({"action": "on_1", "action_group": 353})
+    );
+    assert_eq!(published(&on(3, 353)), json!({"action": "power_on"}));
+}
+
+/// SR-ZG9093TRV's configure (sunricher.ts): up to 3 attempts with 2 s, then 4 s between them, a
+/// warning per failure and an error after the last; the binds are left out once they succeeded.
+#[test]
+fn sr_zg9093trv_configure_retries_without_binding_again() {
+    let reg = registry();
+    let dev = with_endpoints(device("ZG9340"), &[(1, &[0, 1, 513, 516, 10], &[])]);
+    let def = def_of(&reg, &dev, "SR-ZG9093TRV");
+    let state = Payload::new();
+    assert_eq!(
+        device_actions(&reg, &def, &dev, &state, &def.configure[0]),
+        []
+    );
+    let Action::Retry {
+        attempts: 3,
+        pause_ms: 2000,
+        actions,
+        options: Some(options),
+    } = &def.configure[1]
+    else {
+        panic!("not the configure's retry: {:?}", def.configure[1]);
+    };
+    assert_eq!(
+        **options,
+        RetryOptions {
+            growing_pause: true,
+            warn: Some("Configure attempt {attempt} failed: {error}".into()),
+            exhausted: Some("Failed to configure device after {attempts} attempts".into()),
+        }
+    );
+    let binds = device_actions(&reg, &def, &dev, &state, &actions[0]);
+    let clusters: Vec<&str> = (binds.iter())
+        .filter_map(|a| match a {
+            Action::Zcl(ZclAction::Bind { cluster, .. }) => Some(cluster.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        clusters,
+        [
+            "genBasic",
+            "genPowerCfg",
+            "hvacThermostat",
+            "hvacUserInterfaceCfg",
+            "genTime"
+        ]
+    );
+    // the binds succeeded: the next attempt starts with the reportings
+    assert_eq!(device_actions(&reg, &def, &dev, &state, &binds[5]), []);
+    assert_eq!(device_actions(&reg, &def, &dev, &state, &actions[0]), []);
+    // a new configure binds again
+    device_actions(&reg, &def, &dev, &state, &def.configure[0]);
+    assert_eq!(
+        device_actions(&reg, &def, &dev, &state, &actions[0]).len(),
+        6
+    );
+}
+
+/// thermostatPreset's `/set` of a preset that isn't a system mode (sunricher.ts): herdsman writes
+/// `{systemMode: undefined}`, which Node's `writeUInt8` writes as 0 (not in the fixture, whose
+/// JSON drops `undefined`).
+#[test]
+fn sr_zg9093trv_unknown_preset_writes_system_mode_0() {
+    let reg = registry();
+    let dev = device("ZG9340");
+    let def = def_of(&reg, &dev, "SR-ZG9093TRV");
+    let r = set_with(
+        &reg,
+        &def,
+        &dev,
+        json!({}),
+        json!({"preset": "normal"}),
+        "preset",
+    )
+    .unwrap();
+    assert_eq!(r.actions.len(), 1);
+    let (cluster, (attribute, _, value), _) = write_of(&r.actions[0]);
+    assert_eq!(
+        (cluster, attribute.as_str(), value),
+        ("hvacThermostat", "systemMode", &json!(0))
+    );
+    assert!(r.state.is_empty());
+}

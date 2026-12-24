@@ -45,6 +45,12 @@ pub(super) fn register(m: &mut Module) {
     });
     // `meta.deviceExposesChanged()`
     FuncRegistration::new("exposes_changed").set_into_module(m, || Action::ExposesChanged);
+    // `await device.interview()` / `device.interview(ignoreCache)`
+    FuncRegistration::new("interview").set_into_module(m, || Action::Interview {
+        ignore_cache: false,
+    });
+    FuncRegistration::new("interview")
+        .set_into_module(m, |ignore_cache: bool| Action::Interview { ignore_cache });
     // `device.meta[key] = value; device.save()`
     FuncRegistration::new("set_device_meta").set_into_module(m, |key: &str, v: Dynamic| {
         Action::set_device_field(DeviceField::Meta(key.into()), to_json(&v))

@@ -22,6 +22,7 @@ fn retried_rpc(actions: &[Action]) -> Json {
             attempts: 3,
             pause_ms: 1500,
             actions,
+            options: None,
         },
     ] = actions
     else {

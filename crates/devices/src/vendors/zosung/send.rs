@@ -70,11 +70,11 @@ fn queued(set: &SetMeta, actions: impl IntoIterator<Item = Action>) -> SetResult
 
 /// `condition` again until it doesn't fail, for at most `ms`.
 fn poll(ms: u64, condition: Action) -> Action {
-    Action::Retry {
-        attempts: u32::try_from(ms / POLL_MS + 1).unwrap_or(u32::MAX),
-        pause_ms: POLL_MS,
-        actions: vec![condition],
-    }
+    Action::retry(
+        u32::try_from(ms / POLL_MS + 1).unwrap_or(u32::MAX),
+        POLL_MS,
+        vec![condition],
+    )
 }
 
 fn fail_unless(done: bool, error: &str) -> Vec<Action> {

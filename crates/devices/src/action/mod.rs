@@ -145,6 +145,11 @@ pub enum Action {
     /// herdsman `meta.deviceExposesChanged()`: the device's exposes depend on something that
     /// changed (e.g. its `meta`): `bridge/devices` and the Home Assistant discovery are redone.
     ExposesChanged,
+    /// herdsman `device.interview(ignoreCache)` from device code (Sunricher's
+    /// `configureReadModelID`, Yandex's re-interview on `deviceAnnounce`): the interview alone,
+    /// without zigbee2mqtt's events, configure and polls; it fails when it fails or one runs.
+    /// Nothing for a group.
+    Interview { ignore_cache: bool },
     /// From a responder: published before the converters' payload of the same message (herdsman
     /// converters calling `publish(..)` before returning their own payload). Elsewhere like
     /// [`Action::PublishState`].
@@ -227,10 +232,12 @@ pub enum Action {
     },
     /// `actions` in order, all of them again after `pause_ms` when one fails, at most `attempts`
     /// times; the last failure is the result (herdsman loops like Shelly's `rpcSendWithRetry`).
+    /// `options` grow the pause and log the failures ([`Action::retry`] has none).
     Retry {
         attempts: u32,
         pause_ms: u64,
         actions: Vec<Action>,
+        options: Option<Box<RetryOptions>>,
     },
     /// `actions` in order; when one fails because the device answered with a ZCL status listed
     /// in `on_status`, its actions run instead and decide the result, any other failure is the
@@ -249,6 +256,19 @@ pub enum Action {
     /// `time`, Sinopé's `currentTimeToDisplay` (herdsman `getTime() / 1000 -
     /// getTimezoneOffset() * 60 - OneJanuary2000`), RD-250ZG's genTime (since 1970).
     WriteLocalTime(Box<Action>, TimeEpoch),
+}
+
+/// How an [`Action::Retry`] pauses and what it logs (Sunricher's configure loop: `utils.sleep(2000
+/// * retryCount)`, `logger.warning(`Configure attempt ${retryCount} failed: ${error}`)`).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct RetryOptions {
+    /// The pause after the n-th failure is `n` times `pause_ms`.
+    pub growing_pause: bool,
+    /// A warning after each failed attempt: `{attempt}` (counted from 1) and `{error}` are
+    /// replaced.
+    pub warn: Option<String>,
+    /// An error when the last attempt failed: `{attempts}` is replaced.
+    pub exhausted: Option<String>,
 }
 
 /// Where the seconds of [`Action::WriteLocalTime`] count from.
@@ -275,6 +295,16 @@ impl Action {
     /// `throw error` in a `catch`).
     pub fn rethrow() -> Action {
         Action::Fail(Self::CAUGHT_ERROR.into())
+    }
+
+    /// [`Action::Retry`] with a fixed pause, logging nothing.
+    pub fn retry(attempts: u32, pause_ms: u64, actions: Vec<Action>) -> Action {
+        Action::Retry {
+            attempts,
+            pause_ms,
+            actions,
+            options: None,
+        }
     }
 
     /// [`Action::SetDeviceField`] without a condition.
@@ -409,10 +439,12 @@ impl Action {
                 attempts,
                 pause_ms,
                 actions,
+                options,
             } => Action::Retry {
                 attempts,
                 pause_ms,
                 actions: all(actions, &mut f),
+                options,
             },
             Action::OnStatus { actions, on_status } => Action::OnStatus {
                 actions: all(actions, &mut f),
@@ -439,6 +471,7 @@ impl Action {
             | Action::PublishBefore(_)
             | Action::CacheState(_)
             | Action::ExposesChanged
+            | Action::Interview { .. }
             | Action::ReadThen(_)
             | Action::Wait { .. }
             | Action::CancelTimers { .. }
@@ -470,116 +503,4 @@ pub enum Restore {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use model::database::DeviceRecord;
-
-    #[test]
-    fn device_condition_matches_any_listed_value() {
-        let dev = DeviceRecord {
-            manuf_name: Some("_TZ3000_266azbg3".into()),
-            app_version: Some(64),
-            sw_build_id: Some("1.0.5\0".into()),
-            ..Default::default()
-        };
-        let by_version = DeviceCondition {
-            app_versions: vec![100, 64],
-            ..Default::default()
-        };
-        assert!(by_version.matches(&dev));
-        let by_firmware = DeviceCondition {
-            sw_build_ids: vec!["1.0.5\0".into()],
-            ..Default::default()
-        };
-        assert!(by_firmware.matches(&dev));
-        let other = DeviceCondition {
-            manufacturer_names: vec!["_TZ3000_other".into()],
-            app_versions: vec![160],
-            ..Default::default()
-        };
-        assert!(!other.matches(&dev));
-        assert!(!DeviceCondition::default().matches(&dev));
-    }
-
-    /// TS0001_power's poll: `(m in [a, b] && v in [162, 100]) || m == c`
-    #[test]
-    fn device_condition_all_and_any() {
-        let cond = DeviceCondition {
-            any: vec![
-                DeviceCondition {
-                    manufacturer_names: vec!["a".into(), "b".into()],
-                    app_versions: vec![162, 100],
-                    all: true,
-                    ..Default::default()
-                },
-                DeviceCondition {
-                    manufacturer_names: vec!["c".into()],
-                    ..Default::default()
-                },
-            ],
-            ..Default::default()
-        };
-        let dev = |m: &str, v: u64| DeviceRecord {
-            manuf_name: Some(m.into()),
-            app_version: Some(v),
-            ..Default::default()
-        };
-        assert!(cond.matches(&dev("b", 100)));
-        assert!(!cond.matches(&dev("b", 74)), "both must match");
-        assert!(cond.matches(&dev("c", 1)));
-        assert!(!cond.matches(&dev("d", 100)));
-    }
-
-    fn read(endpoint: Option<u8>) -> Action {
-        ZclAction::read("genBasic", ["zclVersion"])
-            .endpoint(endpoint)
-            .into()
-    }
-
-    #[test]
-    fn default_endpoint_reaches_every_nested_request_but_loops() {
-        let action = Action::Try {
-            actions: vec![
-                Action::IfFirmware {
-                    version: "1.0".into(),
-                    higher: true,
-                    model_id: None,
-                    actions: vec![read(None)],
-                    otherwise: vec![read(Some(3))],
-                },
-                Action::Timer {
-                    key: "t".into(),
-                    ms: 10,
-                    action: Box::new(read(None)),
-                },
-                Action::ForEachEndpoint {
-                    endpoints: EndpointSelector::Ids(vec![1]),
-                    actions: vec![read(None)],
-                },
-            ],
-            fallback: vec![Action::Optional(Box::new(read(None)))],
-        };
-        let expected = Action::Try {
-            actions: vec![
-                Action::IfFirmware {
-                    version: "1.0".into(),
-                    higher: true,
-                    model_id: None,
-                    actions: vec![read(Some(2))],
-                    otherwise: vec![read(Some(3))],
-                },
-                Action::Timer {
-                    key: "t".into(),
-                    ms: 10,
-                    action: Box::new(read(Some(2))),
-                },
-                Action::ForEachEndpoint {
-                    endpoints: EndpointSelector::Ids(vec![1]),
-                    actions: vec![read(None)],
-                },
-            ],
-            fallback: vec![Action::Optional(Box::new(read(Some(2))))],
-        };
-        assert_eq!(action.with_default_endpoint(2), expected);
-    }
-}
+mod tests;

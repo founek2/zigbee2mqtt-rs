@@ -112,8 +112,10 @@ impl Zigbee {
                     attempts,
                     pause_ms,
                     actions,
+                    options,
                 } => {
-                    self.execute_retry(target, *attempts, *pause_ms, actions)
+                    let options = options.as_deref().cloned().unwrap_or_default();
+                    self.execute_retry(target, (*attempts, *pause_ms), actions, &options)
                         .await
                 }
                 Action::OnStatus { actions, on_status } => {
@@ -246,6 +248,10 @@ impl Zigbee {
                 self.changed(crate::Changed::Devices);
                 Ok(())
             }
+            Action::Interview { ignore_cache } => match device_only(target, action) {
+                Some(ieee) => self.interview_device(ieee, *ignore_cache).await,
+                None => Ok(()),
+            },
             // not reached: `execute_boxed` runs control flow itself and lowers derived actions
             Action::ReadThen(_)
             | Action::ForEachEndpoint { .. }

@@ -174,6 +174,7 @@ pub(crate) struct TestHost {
     elapsed: Mutex<Vec<(Ieee, bool, bool)>>,
     rejected: Mutex<Vec<Ieee>>,
     left: Mutex<Vec<Ieee>>,
+    events: Mutex<Vec<CoreEvent>>,
 }
 
 #[derive(Default)]
@@ -203,6 +204,7 @@ impl TestHost {
             elapsed: Mutex::default(),
             rejected: Mutex::default(),
             left: Mutex::default(),
+            events: Mutex::default(),
         }
     }
 
@@ -230,6 +232,11 @@ impl TestHost {
     /// The devices whose updates were published as received since the last call, in order.
     pub(crate) fn take_received(&self) -> Vec<Ieee> {
         std::mem::take(&mut *self.received.lock())
+    }
+
+    /// The events the core emitted since the last call, in order.
+    pub(crate) fn take_events(&self) -> Vec<CoreEvent> {
+        std::mem::take(&mut *self.events.lock())
     }
 
     /// The `(device, converted, handled)` of every [`Host::elapsed`] question so far.
@@ -303,7 +310,9 @@ impl Host for TestHost {
         self.states.lock().remove(&EntityId::Device(ieee));
     }
 
-    fn emit(&self, _: CoreEvent) {}
+    fn emit(&self, event: CoreEvent) {
+        self.events.lock().push(event);
+    }
 
     fn changed(&self, _: Changed) {}
 }

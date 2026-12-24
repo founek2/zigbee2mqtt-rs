@@ -73,7 +73,8 @@ With endpoint names:
 * toZigbee: zigbee2mqtt's routing is native. `state_l1` / `<device>/l1/set` reach the converter
   as key `state` with `meta.endpoint_name == "l1"`, actions without an explicit endpoint go to
   endpoint 1, and the optimistic state gets `_l1` back. A converter limited to some endpoints
-  (herdsman `{...tz.x, endpoints: [...]}`) has `endpoints: ["l1", "l2"]` in its map.
+  (herdsman `{...tz.x, endpoints: [...]}`) has `endpoints: ["l1", "l2"]` in its map; a native one is
+  `tz::x().with_endpoints(["l1", "l2"])`.
 * Extends with `endpointNames`: `on_off`, `electricity_meter`, `commands_on_off`,
   `commands_level_ctrl`, `commands_window_covering` take `endpoint_names: [...]`.
 
@@ -939,7 +940,8 @@ options counts from 1970. The data type `"utc"` is herdsman's `UTC`.
 | `device.customReadResponse` answering the device's reads from `endpoint.getClusterAttributeValue(..)` | native, a `CachedReads` table (`schneider_electric::answer_wiser_reads()`); the values are what `zcl::save_attributes` and the device's reports put there |
 | `try { await ep.read(...) } catch {}` / `.catch(...)` | `zcl::optional(zcl::read(...))` |
 | `try { ...several steps } catch {}` (the first failure skips the rest) | `zcl::attempt([...])` |
-| `try { ...steps } catch { ...fallback }` | `zcl::attempt([...], [fallback])`: the first failure skips the remaining steps and runs the fallback (a catch that only logs is empty) |
+| `try { ...steps } catch { ...fallback }` | `zcl::attempt([...], [fallback])`: the first failure skips the remaining steps and runs the fallback (a catch that only logs at debug level is empty; `logger.warning(`.. ${error.message}`)` is `zcl::warn(".. {error}")`, `{error}` replaced by the error caught) |
+| A loop retrying steps (`while (retryCount < 3) { try { ..; break } catch (error) { retryCount++; logger.warning(..); await utils.sleep(2000 * retryCount) } }`) | `zcl::retry(3, 2000, [actions], #{ growing_pause: true, warn: "Configure attempt {attempt} failed: {error}", exhausted: "Failed to configure device after {attempts} attempts" })`: all `actions` again after the pause (n times `2000` after the n-th failure with `growing_pause`), the last failure is the result; without options a fixed pause and no logs (`crates/devices/definitions/sunricher/sr_zg9093trv.rhai`) |
 | `await utils.sleep(ms)` in configure | `zcl::wait(ms)` |
 | A configure step whose values are taken when it runs (`ep.write("genTime", {time: Date.now() ..})`) | `zcl::computed(\|meta\| [actions])`: the closure runs when the step is reached, with the device's `meta` and the coordinator's IEEE address as `meta.coordinator` (`coordinatorEndpoint.deviceIeeeAddress`, `crates/devices/definitions/owon/slc631.rhai`) (`crates/devices/definitions/heiman/base/air_quality.rhai`) |
 | `if ([..].includes(device.manufacturerName) \|\| [..].includes(device.applicationVersion)) {..} else {..}` | `zcl::if_device(#{ manufacturer_name: [..], app_version: [..], sw_build_id: [..] }, [actions], [otherwise])` (any listed value matches; nest for "and") |
@@ -949,7 +951,7 @@ options counts from 1970. The data type `"utc"` is herdsman's `UTC`.
 | `utils.attachOutputCluster(device, ep, "genOnOff")` | `zcl::attach_output_cluster("genOnOff", #{ endpoint: 1 })` |
 | `m.setupConfigureForReporting(cluster, attribute, {config, access, endpointNames})` / `m.setupAttributes(device, ..)` in a hand-written configure | `zcl::setup_reporting(#{ cluster, attribute, config: #{ min, max, change }, access: "GET", endpoint_names })`: bind, report, read with GET (failure ignored) on the named endpoints, else every endpoint with the input cluster |
 | `m.setupConfigureForReading(cluster, attributes, endpointNames, {manufacturerCode})` in a hand-written configure | `zcl::setup_reading(cluster, [attributes])` (on every endpoint with the input cluster), `zcl::setup_reading(cluster, [attributes], #{ endpoint_names, manufacturer_code })` |
-| `m.setupConfigureForBinding(cluster, "input", endpointNames)` in a hand-written configure | `zcl::setup_binding(cluster)` / `zcl::setup_binding(cluster, #{ endpoint_names })` |
+| `m.setupConfigureForBinding(cluster, "input", endpointNames)` in a hand-written configure | `zcl::setup_binding(cluster)` / `zcl::setup_binding(cluster, #{ endpoint_names })`; `"output"` → `#{ cluster_type: "output" }` |
 | `ep.configureReporting(...)` on a given endpoint | `zcl::report(cluster, attribute, min, max, change, #{ endpoint: 2 })` |
 | ZCL array attributes (`{type: 0x48, value: {elementType, elements}}`) | write with data type `"array"` and value `#{ elementType: 0x20, elements: [...] }`; reports decode to the element array |
 | `{value: Buffer / Uint8Array / [bytes], type: 0x42}` (CHAR_STR from bytes) | `"char_str"` with a byte array: written as is like herdsman, so the bytes must start with their own length |

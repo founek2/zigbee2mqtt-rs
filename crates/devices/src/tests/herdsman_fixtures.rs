@@ -4,7 +4,8 @@
 //! definition; `thermostats`: the vendors' thermostats and sensors of batch D1; `bosch`;
 //! `hue_ikea`: Philips Hue switches and sensors, IKEA remotes, motion sensor and air purifier;
 //! `aqara`: the devices of batch D2c; `aqara_classic`: Aqara locks, sensors, detectors, cubes and
-//! wall switches, whose converters are native; `tuya_led`: the Tuya LED controllers).
+//! wall switches, whose converters are native; `tuya_led`: the Tuya LED controllers;
+//! `sunricher`: the Sunricher remotes, sensors and thermostats of batch D2f).
 //! Regenerate one with
 //! `node .claude/skills/migrate-converter/scripts/js/converter-fixture.js
 //! crates/devices/src/tests/fixtures/<name>.spec.json --out
@@ -222,10 +223,16 @@ fn comparable_action(def: &Definition, action: &Json) -> Json {
             }
         }
     }
-    // a write to a cluster by its ID
-    if let Some(id) = action["write"].as_u64() {
-        let name = (def.clusters()).cluster_name(u16::try_from(id).expect("cluster ID"));
-        action["write"] = json!(name);
+    // a read or write of a cluster by its ID (a number in herdsman's, text in a script's)
+    for key in ["read", "write"] {
+        let id = match &action[key] {
+            Json::Number(n) => n.as_u64().and_then(|n| u16::try_from(n).ok()),
+            Json::String(s) => s.parse().ok(),
+            _ => None,
+        };
+        if let Some(id) = id {
+            action[key] = json!(def.clusters().cluster_name(id));
+        }
     }
     // `{value: ["1"], type: 0x20}`: Node writes the number the list converts to
     for attribute in (action.get_mut("attributes").and_then(Json::as_object_mut))
@@ -577,4 +584,9 @@ fn aqara_classics_match_herdsman() {
 #[test]
 fn tuya_led_controllers_match_herdsman() {
     replay(include_str!("fixtures/tuya_led.json"));
+}
+
+#[test]
+fn sunricher_matches_herdsman() {
+    replay(include_str!("fixtures/sunricher.json"));
 }
