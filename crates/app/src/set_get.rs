@@ -6,7 +6,7 @@ use std::sync::Arc;
 use serde_json::{Map, Value as Json};
 
 use super::App;
-use devices::{Action, ConvertError, ConvertTarget, Definition, Fields, Payload, Registry, Routed};
+use devices::{Action, ConvertError, Definition, Fields, Payload, Routed, Verb};
 use model::database::DeviceRecord;
 use protocol::types::{Ieee, OnOff};
 use zigbee::{CoreError, CoreResult, KeyError};
@@ -57,27 +57,20 @@ impl App {
                 continue;
             }
             used.push((routed.target, index));
-            let message = Registry::strip_endpoint(&values, routed.endpoint_name.as_deref());
-            let meta = cx
-                .meta(&def, &dev)
-                .for_set(&message)
-                .with_endpoint(routed.endpoint_name.as_deref())
-                .with_target(ConvertTarget::Endpoint(Some(routed.target)));
-            let result = match z.registry().run_set(&def, index, key, value, &meta) {
-                Ok(r) => r,
-                Err(e) => {
-                    errors.push(KeyError::new(key, value, e));
-                    continue;
-                }
-            };
+            let meta = cx.meta(&def, &dev);
+            let registry = z.registry();
+            let result =
+                match registry.convert_routed(&def, &routed, Verb::Set, value, &values, meta) {
+                    Ok(r) => r,
+                    Err(e) => {
+                        errors.push(KeyError::new(key, value, e));
+                        continue;
+                    }
+                };
             // the converter's state, then what its continuations returned
             let mut state = result.state;
             let mut failed = false;
             for action in result.actions {
-                let action = match routed.endpoint {
-                    Some(ep) => action.with_default_endpoint(ep),
-                    None => action,
-                };
                 match z.execute(ieee, &action).await {
                     Ok(continued) => state.extend(continued),
                     Err(e) => {
@@ -132,7 +125,6 @@ impl App {
                 }
                 used.push((routed.target, index));
             }
-            let message = Registry::strip_endpoint(&message, routed.endpoint_name.as_deref());
             let actions = match self.get_actions_with(&dev, &def, &routed, &message) {
                 Ok(a) => a,
                 Err(e) => {
@@ -168,20 +160,10 @@ impl App {
         message: &Payload,
     ) -> Result<Vec<Action>, ConvertError> {
         let cx = self.converter_context(dev.ieee_addr);
-        let meta = cx
-            .meta(def, dev)
-            .for_set(message)
-            .with_endpoint(routed.endpoint_name.as_deref());
-        let actions = self
-            .zigbee
-            .registry()
-            .convert_get(def, &routed.key, &meta)?;
-        Ok(match routed.endpoint {
-            Some(ep) => actions
-                .into_iter()
-                .map(|a| a.with_default_endpoint(ep))
-                .collect(),
-            None => actions,
-        })
+        let empty = Json::String(String::new());
+        let registry = self.zigbee.registry();
+        let result =
+            registry.convert_routed(def, routed, Verb::Get, &empty, message, cx.meta(def, dev))?;
+        Ok(result.actions)
     }
 }

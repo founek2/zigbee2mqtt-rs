@@ -7,6 +7,7 @@ mod index;
 #[cfg(test)]
 mod literal;
 mod loader;
+mod routing;
 
 pub use error::{ConvertError, Verb};
 pub use external::{ExternalError, ExternalFile};
@@ -27,7 +28,6 @@ use crate::FzImpl;
 use crate::GetImpl;
 use crate::Payload;
 use crate::RespondImpl;
-use crate::Routed;
 use crate::SetImpl;
 use crate::SetResult;
 use crate::ZclMessage;
@@ -366,87 +366,6 @@ impl Registry {
             .position(|t| t.handles(key, endpoint_name))
     }
 
-    /// zigbee2mqtt `publish.ts`: the endpoint and converter of one key of a `/set` / `/get`
-    /// message. `topic_endpoint` is the endpoint of `<device>/<endpoint>/set`; a key with an
-    /// endpoint name (`state_l1`) overrides it.
-    pub fn route(
-        &self,
-        def: &Definition,
-        device: &DeviceRecord,
-        topic_endpoint: Option<&str>,
-        key: &str,
-    ) -> Result<Routed, ConvertError> {
-        let endpoints = &def.endpoints;
-        // `re.endpoint(key)`
-        let resolve = |name: Option<&str>| -> Option<u8> {
-            match name {
-                Some(n) if n.parse::<u8>().is_ok() => {
-                    let id = n.parse::<u8>().ok()?;
-                    device.ep_list.contains(&id).then_some(id)
-                }
-                Some(n) => endpoints
-                    .id_of(Some(device), n)
-                    .filter(|id| device.ep_list.contains(id)),
-                None => endpoints
-                    .id_of(Some(device), "default")
-                    .filter(|id| device.ep_list.contains(id))
-                    .or_else(|| device.first_endpoint()),
-            }
-        };
-        let mut endpoint_name = topic_endpoint.map(String::from);
-        let mut target = resolve(topic_endpoint)
-            .ok_or_else(|| ConvertError::NoEndpoint(topic_endpoint.unwrap_or("default").into()))?;
-        let mut key = key.to_string();
-        // `^(.*?)_(<endpoint names>)$`
-        let names = endpoints.names(Some(device));
-        let matched = key.match_indices('_').find_map(|(i, _)| {
-            let suffix = &key[i + 1..];
-            names.iter().any(|n| n == suffix).then_some(i)
-        });
-        let mut addressed = topic_endpoint.is_some();
-        if let Some(i) = matched {
-            let name = key[i + 1..].to_string();
-            key.truncate(i);
-            target = resolve(Some(&name)).ok_or_else(|| ConvertError::NoEndpoint(name.clone()))?;
-            endpoint_name = Some(name);
-            addressed = true;
-        }
-        // a numeric endpoint is published with its name when it has one
-        if let Some(n) = &endpoint_name
-            && n.parse::<f64>().is_ok()
-            && let Some(name) = endpoints.name_of(Some(device), target)
-            && name != "default"
-        {
-            endpoint_name = Some(name);
-        }
-        let converter = self.find_converter_on(def, &key, endpoint_name.as_deref());
-        Ok(Routed {
-            key,
-            endpoint_name,
-            endpoint: addressed.then_some(target),
-            target,
-            converter,
-        })
-    }
-
-    /// zigbee2mqtt strips the endpoint name from the keys of `meta.message`.
-    pub fn strip_endpoint(message: &Payload, endpoint_name: Option<&str>) -> Payload {
-        let Some(name) = endpoint_name else {
-            return message.clone();
-        };
-        let mut out = message.clone();
-        for (k, v) in message {
-            if k.ends_with(name) {
-                out.remove(k);
-                let base = k
-                    .get(..k.len().saturating_sub(name.len() + 1))
-                    .unwrap_or_default();
-                out.insert(base.to_string(), v.clone());
-            }
-        }
-        out
-    }
-
     /// Runs `convertSet` of converter `index`.
     pub fn run_set(
         &self,
@@ -494,6 +413,7 @@ impl Registry {
         self.run_set(def, index, key, value, &set.with_message(&message))
     }
 
+    /// Finds the `toZigbee` converter handling `key` and runs its `convertGet`.
     pub fn convert_get(
         &self,
         def: &Definition,
@@ -503,11 +423,24 @@ impl Registry {
         let index = self
             .find_converter_on(def, key, set.endpoint_name)
             .ok_or(ConvertError::NoConverter)?;
-        Ok(match def.to_zigbee[index].get.as_ref() {
-            Some(GetImpl::Native(f)) => f(key, set),
-            Some(GetImpl::Script(s)) => script::call_get(&self.engine, s, key, set),
-            None => return Err(ConvertError::NoConvert(Verb::Get)),
-        }?)
+        self.run_get(def, index, key, set)
+    }
+
+    /// Runs `convertGet` of converter `index`.
+    pub fn run_get(
+        &self,
+        def: &Definition,
+        index: usize,
+        key: &str,
+        set: &SetMeta,
+    ) -> Result<Vec<Action>, ConvertError> {
+        Ok(
+            match def.to_zigbee.get(index).and_then(|t| t.get.as_ref()) {
+                Some(GetImpl::Native(f)) => f(key, set),
+                Some(GetImpl::Script(s)) => script::call_get(&self.engine, s, key, set),
+                None => return Err(ConvertError::NoConvert(Verb::Get)),
+            }?,
+        )
     }
 }
 

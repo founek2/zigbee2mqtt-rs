@@ -119,54 +119,31 @@ impl Live {
         self.set_in(key, json!({ key: value }))
     }
 
-    /// [`Self::set`] of `key` in a `/set` of `message`, routed as `App::set_on` does: a key with
-    /// an endpoint name (`state_l1`) reaches its converter without it, with `endpoint_name`, and
-    /// its requests go to that endpoint. The state is the converter's (without the name).
+    /// [`Self::set`] of `key` in a `/set` of `message`, routed as `App::set_on` does
+    /// ([`Registry::convert_routed`]). The state is the converter's (without the endpoint name).
     pub fn set_in(&mut self, key: &str, message: Json) -> Result<Json> {
         let message = data(message);
-        let (endpoint, result) = self.with_meta(|reg, def, meta| {
-            let routed = reg.route(def, &self.dev, None, key)?;
-            let index = routed.converter.expect("a converter");
-            let name = routed.endpoint_name.as_deref();
-            let stripped = Registry::strip_endpoint(&message, name);
-            let meta = meta
-                .for_set(&stripped)
-                .with_endpoint(name)
-                .with_target(ConvertTarget::Endpoint(Some(routed.target)));
-            let result = reg.run_set(def, index, &routed.key, &message[key], &meta);
-            anyhow::Ok((routed.endpoint, result?))
-        })?;
-        let actions: Vec<Action> = (result.actions.into_iter())
-            .map(|a| match endpoint {
-                Some(ep) => a.with_default_endpoint(ep),
-                None => a,
-            })
-            .collect();
+        let result = self.convert(key, Verb::Set, &message)?;
         let mut state = result.state;
-        state.extend(self.run(&actions)?);
+        state.extend(self.run(&result.actions)?);
         self.state.extend(state.clone());
         Ok(Json::Object(state))
     }
 
     /// A `/get` of one key: what its converter's `convertGet` sends, routed as `App::get_on`
-    /// does (a key with an endpoint name reads that endpoint).
+    /// does.
     pub fn get(&mut self, key: &str) -> Result<()> {
-        let message = data(json!({ key: "" }));
-        let actions = self.with_meta(|reg, def, meta| {
+        let result = self.convert(key, Verb::Get, &data(json!({ key: "" })))?;
+        self.run(&result.actions).map(drop)
+    }
+
+    /// The converter of `key` (in `message`) run as a `/set` or `/get` runs it.
+    fn convert(&self, key: &str, verb: Verb, message: &Payload) -> Result<SetResult> {
+        self.with_meta(|reg, def, meta| {
             let routed = reg.route(def, &self.dev, None, key)?;
-            let meta = meta
-                .for_set(&message)
-                .with_endpoint(routed.endpoint_name.as_deref());
-            let actions = reg.convert_get(def, &routed.key, &meta)?;
-            anyhow::Ok(match routed.endpoint {
-                Some(ep) => actions
-                    .into_iter()
-                    .map(|a| a.with_default_endpoint(ep))
-                    .collect(),
-                None => actions,
-            })
-        })?;
-        self.run(&actions).map(drop)
+            anyhow::ensure!(routed.converter.is_some(), "no converter for '{key}'");
+            Ok(reg.convert_routed(def, &routed, verb, &message[key], message, *meta)?)
+        })
     }
 
     /// A message of the device: the state it gives, which the device then has.
