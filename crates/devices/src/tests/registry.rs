@@ -364,3 +364,22 @@ fn bundled_fingerprints_are_unique() {
         duplicates.join("\n")
     );
 }
+
+/// zigbee2mqtt `publish.ts`: a device's key may carry an endpoint name (`state_l1`), a group's
+/// can't (its list of endpoint names is empty), and for a group the converter's `endpoints` don't
+/// count: the Gewiss GWA1522's `on_off`, limited to `l1` and `l2`, takes a group's `state`.
+#[test]
+fn a_group_takes_its_keys_as_they_are() {
+    let reg = registry();
+    let mut dev = device("GWA1522_Actuator_2_CH");
+    dev.ep_list = vec![1, 2];
+    let def = reg.find_device(&dev).expect("GWA1522");
+    let on_off = reg.route(&def, &dev, None, "state_l1").unwrap().converter;
+    assert!(on_off.is_some(), "a device's state_l1 is state of l1");
+    assert_eq!(
+        reg.route(&def, &dev, None, "state").unwrap().converter,
+        None
+    );
+    assert_eq!(reg.find_converter_for_group(&def, "state"), on_off);
+    assert_eq!(reg.find_converter_for_group(&def, "state_l1"), None);
+}

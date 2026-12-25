@@ -169,6 +169,13 @@ pub struct ToZigbee {
 }
 
 impl ToZigbee {
+    /// Whether this is the converter for `key` of a group's message (zigbee2mqtt `publish.ts`:
+    /// `c.key.includes(key)`; a group has no endpoint names, so the key is taken as it is, and
+    /// the endpoints the converter is limited to don't count).
+    pub(crate) fn handles_in_group(&self, key: &str) -> bool {
+        self.keys.iter().any(|k| k == key)
+    }
+
     /// Whether this is the converter for `key`, sent to the endpoint `endpoint_name` when there
     /// is one.
     pub(crate) fn handles(&self, key: &str, endpoint_name: Option<&str>) -> bool {

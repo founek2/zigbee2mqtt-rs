@@ -9,6 +9,14 @@ use crate::{ConvertTarget, Meta, Payload, Routed, SetResult};
 use model::database::DeviceRecord;
 
 impl Registry {
+    /// zigbee2mqtt `publish.ts` for a group: the index of the first `toZigbee` converter of a
+    /// member's definition that lists `key` as it is. A group has no endpoint names (`state_l1`
+    /// is not `state` of `l1`), and a converter limited to some endpoints (`m.onOff({endpointNames})`
+    /// of a multi-gang switch) takes the group's key too.
+    pub fn find_converter_for_group(&self, def: &Definition, key: &str) -> Option<usize> {
+        def.to_zigbee.iter().position(|t| t.handles_in_group(key))
+    }
+
     /// zigbee2mqtt `publish.ts`: the endpoint and converter of one key of a `/set` / `/get`
     /// message. `topic_endpoint` is the endpoint of `<device>/<endpoint>/set`; a key with an
     /// endpoint name (`state_l1`) overrides it.

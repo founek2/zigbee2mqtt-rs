@@ -7,7 +7,6 @@ use serde_json::{Map, Value as Json};
 use crate::App;
 use devices::{
     ConvertError, ConvertTarget, Definition, Fields, GroupMemberMeta, GroupMeta, Meta, Payload,
-    Registry,
 };
 use model::database::DeviceRecord;
 use protocol::types::OnOff;
@@ -75,8 +74,9 @@ impl App {
     }
 
     /// `<group>/set` (zigbee2mqtt `publish.ts` for a group): each key is converted by the first
-    /// member whose definition handles it, the resulting requests go to the group as multicast,
-    /// and the optimistic state goes to the group and its members.
+    /// member whose definition handles it ([`devices::Registry::find_converter_for_group`]: the
+    /// key as it is, no endpoint name taken from it), the resulting requests go to the group as
+    /// multicast, and the optimistic state goes to the group and its members.
     pub async fn set_group(&self, id: u16, values: Map<String, Json>) -> CoreResult<()> {
         let (members, group) = self.group_entity(id);
         let settings = self.group_settings(id);
@@ -91,11 +91,10 @@ impl App {
         let mut to_publish = Payload::new();
         let mut errors = vec![];
         for (key, value) in entries {
-            let found = members.iter().enumerate().find_map(|(i, (dev, def))| {
-                let routed = self.zigbee.registry().route(def, dev, None, key).ok()?;
-                routed.converter.map(|c| (i, c, routed))
-            });
-            let Some((member, index, routed)) = found else {
+            let registry = self.zigbee.registry();
+            let found = (members.iter().enumerate())
+                .find_map(|(i, (_, def))| Some((i, registry.find_converter_for_group(def, key)?)));
+            let Some((member, index)) = found else {
                 errors.push(KeyError::new(key, value, ConvertError::NoConverter));
                 continue;
             };
@@ -104,16 +103,10 @@ impl App {
             }
             used.push((member, index));
             let (dev, def) = &members[member];
-            let message = Registry::strip_endpoint(&values, routed.endpoint_name.as_deref());
             let meta = Meta::new(def, dev, &store, &settings.options, &state)
-                .for_set(&message)
-                .with_endpoint(routed.endpoint_name.as_deref())
+                .for_set(&values)
                 .with_target(ConvertTarget::Group(&group));
-            let result = match self
-                .zigbee
-                .registry()
-                .run_set(def, index, &routed.key, value, &meta)
-            {
+            let result = match registry.run_set(def, index, key, value, &meta) {
                 Ok(r) => r,
                 Err(e) => {
                     errors.push(KeyError::new(key, value, e));
@@ -156,20 +149,20 @@ impl App {
         let message: Payload = keys.iter().map(|k| (k.clone(), empty.clone())).collect();
         let mut errors = vec![];
         for key in &keys {
-            let Some((dev, def, routed)) = members.iter().find_map(|(dev, def)| {
-                let routed = self.zigbee.registry().route(def, dev, None, key).ok()?;
-                routed.converter.map(|_| (dev, def, routed))
-            }) else {
+            let registry = self.zigbee.registry();
+            let found = (members.iter()).find_map(|(dev, def)| {
+                Some((dev, def, registry.find_converter_for_group(def, key)?))
+            });
+            let Some((dev, def, index)) = found else {
                 errors.push(KeyError::new(key, &empty, ConvertError::NoConverter));
                 continue;
             };
             let options = self.group_settings(id).options;
             let meta = Meta::new(def, dev, &store, &options, &state)
                 .for_set(&message)
-                .with_endpoint(routed.endpoint_name.as_deref())
                 .with_target(ConvertTarget::Group(&group));
             let target = group_target(id, dev, def);
-            let actions = match self.zigbee.registry().convert_get(def, &routed.key, &meta) {
+            let actions = match registry.run_get(def, index, key, &meta) {
                 Ok(a) => a,
                 Err(e) => {
                     errors.push(KeyError::new(key, &empty, e));
