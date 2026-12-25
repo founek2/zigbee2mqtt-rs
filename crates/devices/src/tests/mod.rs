@@ -373,9 +373,26 @@ pub(super) fn wire(c: &ZclCommand) -> (u8, Vec<u8>) {
 }
 
 fn wire_in(clusters: protocol::zcl::Clusters<'_>, c: &ZclCommand) -> (u8, Vec<u8>) {
+    frame_of(clusters, c).expect("encodes")
+}
+
+fn frame_of(
+    clusters: protocol::zcl::Clusters<'_>,
+    c: &ZclCommand,
+) -> anyhow::Result<(u8, Vec<u8>)> {
     let cluster = clusters.resolve_cluster(&c.cluster).unwrap_or_default();
-    let (id, payload, _) = c.encode(&clusters, cluster).expect("encodes");
-    (id, payload)
+    let (id, payload, _) = c.encode(&clusters, cluster)?;
+    Ok((id, payload))
+}
+
+/// A command's frame for comparing it with herdsman's: `[id, payload]`, or the error encoding
+/// it throws (herdsman's recordings take the command before it is encoded, so a value outside
+/// its type, which Node refuses when the frame is written, fails on both sides).
+pub(super) fn frame(clusters: protocol::zcl::Clusters<'_>, c: &ZclCommand) -> Json {
+    match frame_of(clusters, c) {
+        Ok(frame) => serde_json::json!(frame),
+        Err(e) => serde_json::json!({ "error": e.to_string() }),
+    }
 }
 
 /// A Shelly device with its own IEEE address (the duplicate-message store is process wide).

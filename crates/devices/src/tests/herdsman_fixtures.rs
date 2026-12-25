@@ -118,7 +118,7 @@ pub(super) fn action_json(def: &Definition, a: &Action, with_seq: bool) -> Json 
             out
         }
         Action::Zcl(ZclAction::Command(c)) => {
-            let mut out = json!({"command": c.cluster, "frame": wire_in(def.clusters(), c)});
+            let mut out = json!({"command": c.cluster, "frame": frame(def.clusters(), c)});
             let mut options = Map::new();
             if let Some(code) = c.manufacturer_code {
                 options.insert("manufacturerCode".into(), json!(code));
@@ -219,6 +219,7 @@ pub(super) fn action_json(def: &Definition, a: &Action, with_seq: bool) -> Json 
         Action::Optional(action) => action_json(def, action, with_seq),
         Action::PublishState(payload) => json!({"publish": payload}),
         Action::Interview { ignore_cache } => json!({"interview": ignore_cache}),
+        Action::Fail(message) => json!({ "fail": message }),
         other => json!({"unexpected": format!("{other:?}")}),
     }
 }
@@ -311,7 +312,7 @@ fn comparable_action(def: &Definition, action: &Json) -> Json {
         CommandKey::Name(name.into()),
         CommandPayload::Params(data(payload)),
     );
-    let mut out = json!({"command": cluster, "frame": wire_in(def.clusters(), &command)});
+    let mut out = json!({"command": cluster, "frame": frame(def.clusters(), &command)});
     for key in ["options", "endpoint"] {
         if let Some(value) = action.get(key) {
             out[key] = value.clone();
@@ -321,11 +322,20 @@ fn comparable_action(def: &Definition, action: &Json) -> Json {
 }
 
 /// A result with its actions as [`comparable_action`].
+/// The actions as they run: a command that doesn't encode (herdsman's recording takes it before
+/// Node refuses a value of its frame) fails there, and nothing after it is sent.
 fn comparable(def: &Definition, result: &Json) -> Json {
     let mut result = result.clone();
-    let actions = result.get_mut("actions").and_then(Json::as_array_mut);
-    for action in actions.into_iter().flatten() {
-        *action = comparable_action(def, action);
+    if let Some(actions) = result.get_mut("actions").and_then(Json::as_array_mut) {
+        for action in actions.iter_mut() {
+            *action = comparable_action(def, action);
+            if let Some(error) = action["frame"]["error"].as_str() {
+                *action = json!({ "fail": error });
+            }
+        }
+        if let Some(end) = actions.iter().position(|a| a.get("fail").is_some()) {
+            actions.truncate(end + 1);
+        }
     }
     result
 }

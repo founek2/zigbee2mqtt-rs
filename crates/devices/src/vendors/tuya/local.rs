@@ -5,7 +5,7 @@
 use anyhow::{Result, anyhow};
 use serde_json::{Value as Json, json};
 
-use super::led::{COLOR_TEMP, HS, TUYA_RGB_MODE, synced, u8_of, u16_of};
+use super::led::{COLOR_TEMP, HS, TUYA_RGB_MODE, sent_or_fail, synced, u8_of, u16_of};
 use crate::converters::{cluster_command, command, read};
 use crate::exposes::presets;
 use crate::light::{
@@ -104,30 +104,30 @@ fn local_led_control_set(set: &SetMeta) -> Result<SetResult> {
     }
     // `transition * 10`, else 0.1: written as a uint16, so 0
     let transtime = match message.get("transition") {
-        Some(Json::Number(n)) => u16_of(n.as_f64().unwrap_or_default() * 10.0),
-        _ => 0,
+        Some(Json::Number(n)) => n.as_f64().unwrap_or_default() * 10.0,
+        _ => 0.1,
     };
     if mode == json!(COLOR_TEMP) {
         if let Some(brightness) = message.get("brightness") {
-            actions.push(cluster_command(
-                gen_level_ctrl::MoveToLevel {
-                    level: u8_of(js::number(brightness)),
-                    transtime,
+            actions.push(sent_or_fail((|| {
+                let command = gen_level_ctrl::MoveToLevel {
+                    level: u8_of(js::number(brightness))?,
+                    transtime: u16_of(transtime)?,
                     ..Default::default()
-                }
-                .with_options(),
-            ));
+                };
+                Ok(cluster_command(command.with_options()))
+            })()));
             new.set("brightness", brightness.clone());
         }
         if let Some(color_temp) = message.get("color_temp") {
-            actions.push(cluster_command(
-                lighting_color_ctrl::MoveToColorTemp {
-                    colortemp: u16_of(js::number(color_temp)),
-                    transtime,
+            actions.push(sent_or_fail((|| {
+                let command = lighting_color_ctrl::MoveToColorTemp {
+                    colortemp: u16_of(js::number(color_temp))?,
+                    transtime: u16_of(transtime)?,
                     ..Default::default()
-                }
-                .with_options(),
-            ));
+                };
+                Ok(cluster_command(command.with_options()))
+            })()));
             new.set("color_temp", color_temp.clone());
         }
     } else if mode == json!(HS)
@@ -178,18 +178,15 @@ fn hue_saturation_brightness(set: &SetMeta, new: &mut Payload) -> Result<crate::
     }
     let brightness = to_number(&brightness, Some("brightness"))?;
     let map = |v: f64, high: f64| map_number_range(v, 0.0, high, 0.0, 1000.0, 0);
-    let mut payload = vec![];
-    for v in [
+    let values = [
         js::number(&hue),
         map(js::number(&saturation), 100.0),
         map(brightness, 254.0),
-    ] {
-        payload.extend(u16_of(v).to_le_bytes());
-    }
+    ];
+    let payload = values.into_iter().map(|v| u16_of(v).map(u16::to_le_bytes));
     // no transition time
-    Ok(command(
-        "lightingColorCtrl",
-        TUYA_MOVE_TO_HUE_SATURATION_BRIGHTNESS2,
-        payload,
-    ))
+    Ok(sent_or_fail(payload.collect::<Result<Vec<_>>>().map(|p| {
+        let id = TUYA_MOVE_TO_HUE_SATURATION_BRIGHTNESS2;
+        command("lightingColorCtrl", id, p.concat())
+    })))
 }

@@ -17,7 +17,10 @@ use crate::{
     Action, Fields, FromZigbee, Meta, Payload, PayloadExt, REPORT, SetMeta, SetResult, ToZigbee,
     number_json,
 };
-use protocol::js;
+use protocol::js::{
+    self,
+    buffer::{self, Endian, IntFormat},
+};
 use protocol::types::OnOff;
 use protocol::zcl::specific::{WithOptions, gen_level_ctrl, gen_on_off, lighting_color_ctrl};
 
@@ -113,23 +116,27 @@ pub fn tz_led_controller() -> ToZigbee {
             let saturation = map(num("s"), (0.0, 100.0), (0.0, 254.0));
             Ok(SetResult {
                 actions: vec![
-                    cluster_command(
-                        lighting_color_ctrl::MoveToHue {
-                            hue: u8_of(hue),
-                            direction: 0,
-                            transtime: 0,
-                            ..Default::default()
-                        }
-                        .with_options(),
-                    ),
-                    cluster_command(
-                        lighting_color_ctrl::MoveToSaturation {
-                            saturation: u8_of(saturation),
-                            transtime: 0,
-                            ..Default::default()
-                        }
-                        .with_options(),
-                    ),
+                    sent_or_fail(u8_of(hue).map(|hue| {
+                        cluster_command(
+                            lighting_color_ctrl::MoveToHue {
+                                hue,
+                                direction: 0,
+                                transtime: 0,
+                                ..Default::default()
+                            }
+                            .with_options(),
+                        )
+                    })),
+                    sent_or_fail(u8_of(saturation).map(|saturation| {
+                        cluster_command(
+                            lighting_color_ctrl::MoveToSaturation {
+                                saturation,
+                                transtime: 0,
+                                ..Default::default()
+                            }
+                            .with_options(),
+                        )
+                    })),
                 ],
                 state: Payload::new(),
             })
@@ -145,35 +152,41 @@ pub fn tz_led_controller() -> ToZigbee {
         })
 }
 
-/// A uint8 command parameter (the ZCL encoder takes the integer part; NaN encodes as 0).
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    reason = "uint8 command parameters, saturating like the ZCL encoder"
-)]
-pub(super) fn u8_of(v: f64) -> u8 {
-    v as u8
+/// A uint8 command parameter as Node writes it when herdsman encodes the frame: the integer part
+/// (NaN is 0), Node's `RangeError` outside 0..255.
+pub(super) fn u8_of(v: f64) -> Result<u8> {
+    let [b] = uint_bytes(v)?;
+    Ok(b)
 }
 
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    reason = "uint16 command parameters, saturating like the ZCL encoder"
-)]
-pub(super) fn u16_of(v: f64) -> u16 {
-    v as u16
+/// [`u8_of`] of a uint16 parameter.
+pub(super) fn u16_of(v: f64) -> Result<u16> {
+    Ok(u16::from_le_bytes(uint_bytes(v)?))
+}
+
+fn uint_bytes<const N: usize>(v: f64) -> Result<[u8; N]> {
+    let bytes = buffer::number_bytes(v, IntFormat::unsigned(N, Endian::Little))?;
+    bytes.try_into().map_err(|_| anyhow!("{N} bytes"))
+}
+
+/// A command with a parameter Node refuses fails where it is sent: herdsman throws when it
+/// encodes the frame, after the commands before it went out.
+pub(super) fn sent_or_fail(command: Result<Action>) -> Action {
+    command.unwrap_or_else(|e| Action::Fail(e.to_string()))
 }
 
 /// moveToLevel (level, transtime 0, options)
 fn move_to_level(level: f64) -> Action {
-    cluster_command(
-        gen_level_ctrl::MoveToLevel {
-            level: u8_of(level),
-            transtime: 0,
-            ..Default::default()
-        }
-        .with_options(),
-    )
+    sent_or_fail(u8_of(level).map(|level| {
+        cluster_command(
+            gen_level_ctrl::MoveToLevel {
+                level,
+                transtime: 0,
+                ..Default::default()
+            }
+            .with_options(),
+        )
+    }))
 }
 
 /// tuyaRgbMode `enable` then moveToColorTemp (mireds 500..154 mapped to 0..254, unless
@@ -186,14 +199,16 @@ fn color_temp_commands(mireds: f64, in_mireds: bool) -> [Action; 2] {
     };
     [
         command("lightingColorCtrl", TUYA_RGB_MODE, vec![0]),
-        cluster_command(
-            lighting_color_ctrl::MoveToColorTemp {
-                colortemp: u16_of(colortemp),
-                transtime: 0,
-                ..Default::default()
-            }
-            .with_options(),
-        ),
+        sent_or_fail(u16_of(colortemp).map(|colortemp| {
+            cluster_command(
+                lighting_color_ctrl::MoveToColorTemp {
+                    colortemp,
+                    transtime: 0,
+                    ..Default::default()
+                }
+                .with_options(),
+            )
+        })),
     ]
 }
 
@@ -322,9 +337,11 @@ fn led_control_set(key: &str, value: &Json, set: &SetMeta) -> Result<SetResult> 
         );
     }
     let (hue, saturation, brightness) = hsb(value, set)?;
-    let mut p = vec![u8_of(hue), u8_of(saturation)];
-    p.extend_from_slice(&[0, 0]);
-    p.push(u8_of(brightness));
+    let hsb = (|| -> Result<Action> {
+        let p = vec![u8_of(hue)?, u8_of(saturation)?, 0, 0, u8_of(brightness)?];
+        let id = TUYA_MOVE_TO_HUE_SATURATION_BRIGHTNESS;
+        Ok(command("lightingColorCtrl", id, p))
+    })();
     stored_brightness(&set.meta, Some(brightness));
     let h = number_json(map(hue, (0.0, 254.0), (0.0, 360.0)));
     let s = number_json(map(saturation, (0.0, 254.0), (0.0, 100.0)));
@@ -339,11 +356,7 @@ fn led_control_set(key: &str, value: &Json, set: &SetMeta) -> Result<SetResult> 
     Ok(SetResult {
         actions: vec![
             command("lightingColorCtrl", TUYA_RGB_MODE, vec![1]),
-            command(
-                "lightingColorCtrl",
-                TUYA_MOVE_TO_HUE_SATURATION_BRIGHTNESS,
-                p,
-            ),
+            sent_or_fail(hsb),
         ],
         state: synced(set, &new),
     })

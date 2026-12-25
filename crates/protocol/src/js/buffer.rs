@@ -5,7 +5,7 @@
 use anyhow::{Result, bail};
 use serde_json::Value as Json;
 
-use super::{number, number_to_string, string, to_uint8, to_uint32};
+use super::{number, number_to_string, to_uint8, to_uint32};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Endian {
@@ -107,9 +107,11 @@ pub fn read_int(buf: &[u8], offset: i64, format: IntFormat) -> Result<i64> {
 }
 
 /// `buf.writeUInt16BE(value, offset)`, `buf.writeIntLE(value, offset, 3)`, ...: the value is
-/// coerced to a number (NaN writes 0) and must be in the field's range; fractions are dropped.
+/// coerced to a number (`value = +value`; NaN writes 0) and must be in the field's range;
+/// fractions are dropped.
 pub fn write_int(buf: &mut [u8], value: &Json, offset: i64, format: IntFormat) -> Result<()> {
-    write_number(buf, number(value), || received(value), offset, format)
+    let v = number(value);
+    write_number(buf, v, || received_number(v), offset, format)
 }
 
 /// [`write_int`] of a value that is already a number.
@@ -239,16 +241,8 @@ fn range_text(format: IntFormat, min: f64, max: f64) -> String {
     }
 }
 
-/// How `ERR_OUT_OF_RANGE` shows the received value: integers above 2^32 with `_` separators,
-/// strings quoted (`util.inspect`).
-fn received(value: &Json) -> String {
-    match value {
-        Json::String(s) => format!("'{s}'"),
-        Json::Number(_) => received_number(number(value)),
-        other => string(other),
-    }
-}
-
+/// How `ERR_OUT_OF_RANGE` shows the received value, the number Node coerced it to: integers
+/// above 2^32 with `_` separators.
 fn received_number(v: f64) -> String {
     let text = number_to_string(v);
     if v.fract() == 0.0 && v.abs() > 2f64.powi(32) {
@@ -479,9 +473,10 @@ mod tests {
             case(json!(-140_737_488_355_329_i64), 6, true),
             format!("{prefix}>= -(2 ** 47) and < 2 ** 47. Received -140_737_488_355_329")
         );
+        // Node coerces first (`value = +value`): `writeUInt16BE("70000")` received 70000
         assert_eq!(
             case(json!("70000"), 2, false),
-            format!("{prefix}>= 0 and <= 65535. Received '70000'")
+            format!("{prefix}>= 0 and <= 65535. Received 70000")
         );
         let mut buf = [0u8; 4];
         assert_eq!(

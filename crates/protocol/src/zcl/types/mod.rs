@@ -1,10 +1,12 @@
 //! ZCL data types: ids, and conversion of values from / to the JSON shapes zigbee-herdsman uses.
 
-use anyhow::{Result, bail};
 use serde_json::{Map, Value as Json, json};
 
 use super::Reader;
 use crate::types::Ieee;
+
+mod write;
+pub use write::write_value;
 
 pub mod dt {
     pub const NO_DATA: u8 = 0x00;
@@ -187,141 +189,6 @@ pub fn parse_lumi_struct(data: &[u8]) -> Map<String, Json> {
     out
 }
 
-/// Encode a JSON value as the given ZCL data type.
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "values are encoded into the ZCL data type the attribute declares"
-)]
-pub fn write_value(out: &mut Vec<u8>, data_type: u8, value: &Json) -> Result<()> {
-    let as_u64 = || -> Result<u64> {
-        match value {
-            Json::Bool(b) => Ok(u64::from(*b)),
-            Json::Number(n) => n
-                .as_u64()
-                .or_else(|| n.as_f64().map(|f| f as u64))
-                .ok_or_else(|| anyhow::anyhow!("not an unsigned number: {value}")),
-            // Node's `writeUInt8("2")` takes `+value` (NaN is written as 0)
-            Json::String(_) => Ok(crate::js::number(value) as u64),
-            _ => bail!("not a number: {value}"),
-        }
-    };
-    match data_type {
-        // no data / unknown: nothing to write
-        dt::NO_DATA | 0xff => {}
-        dt::BOOL => out.push(u8::from(as_u64()? != 0)),
-        // cluster ID, attribute ID / BACnet OID
-        0xe8 | 0xe9 => out.extend_from_slice(&u16::try_from(as_u64()?)?.to_le_bytes()),
-        0xea => out.extend_from_slice(&u32::try_from(as_u64()?)?.to_le_bytes()),
-        0x08..=0x0f | 0x18..=0x1f | 0x20..=0x27 | 0x30 | 0x31 => {
-            let n = match data_type {
-                0x30 => 1,
-                0x31 => 2,
-                t => usize::from(t & 0x07) + 1,
-            };
-            out.extend_from_slice(&as_u64()?.to_le_bytes()[..n]);
-        }
-        0x28..=0x2f => {
-            // a fraction is dropped, as Node's `writeInt8` does
-            let v = value
-                .as_i64()
-                .or_else(|| value.as_f64().map(|f| f as i64))
-                .ok_or_else(|| anyhow::anyhow!("not a number: {value}"))?;
-            let n = usize::from(data_type & 0x07) + 1;
-            out.extend_from_slice(&v.to_le_bytes()[..n]);
-        }
-        // time of day / date / UTC time: 4 bytes
-        0xe0..=0xe2 => out.extend_from_slice(&as_u64()?.to_le_bytes()[..4]),
-        dt::SINGLE => {
-            let v = value
-                .as_f64()
-                .ok_or_else(|| anyhow::anyhow!("not a number: {value}"))?;
-            out.extend_from_slice(&(v as f32).to_le_bytes());
-        }
-        dt::DOUBLE => {
-            let v = value
-                .as_f64()
-                .ok_or_else(|| anyhow::anyhow!("not a number: {value}"))?;
-            out.extend_from_slice(&v.to_le_bytes());
-        }
-        // herdsman `{elementType, elements}`
-        dt::ARRAY => {
-            let element_type = value
-                .get("elementType")
-                .and_then(Json::as_u64)
-                .and_then(|t| u8::try_from(t).ok())
-                .ok_or_else(|| anyhow::anyhow!("array without elementType: {value}"))?;
-            let elements = value
-                .get("elements")
-                .and_then(Json::as_array)
-                .ok_or_else(|| anyhow::anyhow!("array without elements: {value}"))?;
-            out.push(element_type);
-            out.extend_from_slice(&u16::try_from(elements.len())?.to_le_bytes());
-            for e in elements {
-                write_value(out, element_type, e)?;
-            }
-        }
-        // herdsman `[{elmType, elmVal}]`
-        dt::STRUCT => {
-            let elements = value
-                .as_array()
-                .ok_or_else(|| anyhow::anyhow!("struct is not a list: {value}"))?;
-            out.extend_from_slice(&u16::try_from(elements.len())?.to_le_bytes());
-            for e in elements {
-                let elm_type = e
-                    .get("elmType")
-                    .and_then(Json::as_u64)
-                    .and_then(|t| u8::try_from(t).ok())
-                    .ok_or_else(|| anyhow::anyhow!("struct element without elmType: {e}"))?;
-                out.push(elm_type);
-                write_value(out, elm_type, e.get("elmVal").unwrap_or(&Json::Null))?;
-            }
-        }
-        dt::OCTET_STR => {
-            let bytes: Vec<u8> = serde_json::from_value(value.clone())?;
-            out.push(u8::try_from(bytes.len())?);
-            out.extend_from_slice(&bytes);
-        }
-        // herdsman writes a byte array as it is, without a length (the bytes carry their own)
-        dt::CHAR_STR if value.is_array() => {
-            let bytes: Vec<u8> = serde_json::from_value(value.clone())?;
-            out.extend_from_slice(&bytes);
-        }
-        dt::CHAR_STR => {
-            let s = value.as_str().unwrap_or_default();
-            out.push(u8::try_from(s.len())?);
-            out.extend_from_slice(s.as_bytes());
-        }
-        // long octet / character string: 16 bit length
-        0x43 => {
-            let bytes: Vec<u8> = serde_json::from_value(value.clone())?;
-            out.extend_from_slice(&u16::try_from(bytes.len())?.to_le_bytes());
-            out.extend_from_slice(&bytes);
-        }
-        0x44 => {
-            let s = value.as_str().unwrap_or_default();
-            out.extend_from_slice(&u16::try_from(s.len())?.to_le_bytes());
-            out.extend_from_slice(s.as_bytes());
-        }
-        // security key: 16 bytes
-        0xf1 => {
-            let bytes: Vec<u8> = serde_json::from_value(value.clone())?;
-            if bytes.len() != 16 {
-                bail!("not a 16 byte key: {value}");
-            }
-            out.extend_from_slice(&bytes);
-        }
-        dt::IEEE_ADDR => {
-            let ieee = value
-                .as_str()
-                .and_then(|s| s.parse::<Ieee>().ok())
-                .ok_or_else(|| anyhow::anyhow!("not an IEEE address: {value}"))?;
-            out.extend_from_slice(&ieee.0.to_le_bytes());
-        }
-        _ => bail!("writing data type {data_type:#04x} is not supported"),
-    }
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -346,43 +213,6 @@ mod tests {
         assert_eq!(read(&[3, b'a', 0, 0]), Some(json!("a\0\0")));
         assert_eq!(read(&[0]), Some(json!("")));
         assert_eq!(read(&[0xff]), Some(json!("")));
-    }
-
-    /// Node's `writeUInt8(value)` takes `+value`: DIYRuZ's `{61444: {value: "2", type: 0x30}}`
-    /// is written as 2, a text that isn't a number as 0 (NaN).
-    #[test]
-    fn a_numeric_string_is_written_as_its_number() {
-        let write = |value| {
-            let mut out = vec![];
-            write_value(&mut out, 0x30, &value).map(|()| out)
-        };
-        assert_eq!(write(json!("2")).unwrap(), [2]);
-        assert_eq!(write(json!("x")).unwrap(), [0]);
-    }
-
-    #[test]
-    fn char_str_from_bytes_is_written_as_is() {
-        // herdsman `writeCharStr(buffer)`: the bytes carry their own length (SONOFF 0x7003, ...)
-        let mut out = vec![];
-        write_value(&mut out, dt::CHAR_STR, &json!([3, 1, 1, 1])).unwrap();
-        assert_eq!(out, [3, 1, 1, 1]);
-        let mut out = vec![];
-        write_value(&mut out, dt::CHAR_STR, &json!("ab")).unwrap();
-        assert_eq!(out, [2, b'a', b'b']);
-    }
-
-    #[test]
-    fn fractions_of_integers_are_dropped() {
-        // Node's `writeInt8(6.99)` writes 6, `writeInt16LE(-2.5)` writes -2
-        for (data_type, value, bytes) in [
-            (0x28, 6.99, &[6][..]),
-            (0x29, -2.5, &[0xfe, 0xff]),
-            (0x20, 6.99, &[6]),
-        ] {
-            let mut out = vec![];
-            write_value(&mut out, data_type, &json!(value)).unwrap();
-            assert_eq!(out, bytes, "{value}");
-        }
     }
 
     #[test]
