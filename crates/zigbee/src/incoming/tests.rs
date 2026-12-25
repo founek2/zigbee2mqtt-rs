@@ -445,10 +445,10 @@ async fn the_definition_hears_about_addresses_and_options() {
             .map(|f| (f[3], f[4..].to_vec()))
             .collect()
     };
-    c.device_options_changed(LUMI, &["retain".to_string()]);
+    c.device_options_changed(LUMI, &option_set("retain"));
     settle().await;
     assert_eq!(sent(), []);
-    c.device_options_changed(LUMI, &["setpoint_step".to_string()]);
+    c.device_options_changed(LUMI, &option_set("setpoint_step"));
     settle().await;
     // a Write of 0x0175 (uint16): steps of 0.5 degrees
     let write = vec![protocol::zcl::cmd::WRITE, 0x75, 0x01, 0x21, 50, 0];
@@ -472,4 +472,13 @@ async fn the_definition_hears_about_addresses_and_options() {
     c.on_device_joined(LUMI_NWK + 1, LUMI, true);
     settle().await;
     assert_eq!(sleepy.take_delivered()[0][4..], [READ, 0x72, 0x01]);
+}
+
+/// The change that sets the option `key`, unset before.
+fn option_set(key: &str) -> devices::OptionsChange {
+    let to = serde_json::Map::from_iter([(key.to_string(), serde_json::Value::Bool(true))]);
+    devices::OptionsChange {
+        from: serde_json::Map::new(),
+        to,
+    }
 }

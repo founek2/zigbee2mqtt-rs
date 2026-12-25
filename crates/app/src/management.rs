@@ -127,23 +127,14 @@ impl App {
         };
         self.emit(Changed::Info);
         self.emit(Changed::Devices);
-        self.zigbee
-            .device_options_changed(ieee, &changed_options(&change));
+        let options = |o: &Json| o.as_object().cloned().unwrap_or_default();
+        let options_change = devices::OptionsChange {
+            from: options(&change.from),
+            to: options(&change.to),
+        };
+        self.zigbee.device_options_changed(ieee, &options_change);
         Ok(change)
     }
-}
-
-/// The names of the options whose value changed.
-fn changed_options(change: &EntityOptions) -> Vec<String> {
-    let (from, to) = (change.from.as_object(), change.to.as_object());
-    let value = |options: Option<&Map<String, Json>>, key: &str| options?.get(key).cloned();
-    let mut keys: Vec<String> = (from.into_iter().chain(to))
-        .flat_map(|o| o.keys().cloned())
-        .filter(|key| value(from, key) != value(to, key))
-        .collect();
-    keys.sort_unstable();
-    keys.dedup();
-    keys
 }
 
 /// Options of a device or group before and after `device/options` / `group/options`.

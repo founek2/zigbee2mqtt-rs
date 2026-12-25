@@ -71,6 +71,10 @@ pub(in crate::script) fn register_expose_builders(engine: &mut Engine) {
             e.clone().set_access(feature, a)
         })
         .register_fn(
+            "set_description",
+            |e: &mut Expose, feature: &str, text: &str| e.clone().set_description(feature, text),
+        )
+        .register_fn(
             "with_preset",
             |e: &mut Expose, name: &str, value: Dynamic, description: &str| {
                 e.clone().with_preset(name, to_json(&value), description)

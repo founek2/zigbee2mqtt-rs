@@ -1,0 +1,1414 @@
+[
+ {
+  "model": "4099854293276",
+  "model_id": "PLUG COMPACT OUTDOOR EU EM T",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     6,
+     1794,
+     2820
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   }
+  ]
+ },
+ {
+  "model": "4099854295232",
+  "model_id": "PLUG EU EM T",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     6,
+     1794
+    ]
+   },
+   "2": {
+    "clusters": [
+     2820
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "configure",
+    "answers": [
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {
+      "error": "Configure reporting failed",
+      "status": 134
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "model": "Bed.box",
+  "model_id": "Bed.box",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3
+    ]
+   },
+   "2": {
+    "clusters": [
+     18
+    ]
+   },
+   "3": {
+    "clusters": [
+     18
+    ]
+   },
+   "11": {
+    "clusters": [
+     19
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   }
+  ]
+ },
+ {
+  "model": "C4-SR260",
+  "model_id": "C4-Zigbee",
+  "device_type": "EndDevice",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0
+    ]
+   },
+   "2": {
+    "clusters": [
+     1
+    ]
+   },
+   "197": {
+    "clusters": [
+     1
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "attributeReport",
+    "data": {
+     "7": 1,
+     "8": 0
+    },
+    "endpoint": 2
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "attributeReport",
+    "data": {
+     "8": 0
+    },
+    "endpoint": 2
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "data": {},
+    "endpoint": 197,
+    "frame": [
+     48,
+     116,
+     52,
+     50,
+     50,
+     99,
+     32,
+     115,
+     97,
+     32,
+     99,
+     52,
+     46,
+     122,
+     114,
+     46,
+     98,
+     98,
+     32,
+     48,
+     50,
+     32,
+     48,
+     48,
+     48,
+     48,
+     32,
+     48,
+     48,
+     48,
+     48
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "data": {},
+    "endpoint": 197,
+    "frame": [
+     48,
+     116,
+     52,
+     50,
+     50,
+     99,
+     32,
+     115,
+     97,
+     32,
+     99,
+     52,
+     46,
+     122,
+     114,
+     46,
+     98,
+     104,
+     32,
+     51,
+     49,
+     32,
+     48,
+     48,
+     48,
+     48,
+     32,
+     48,
+     48,
+     48,
+     48
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "data": {},
+    "endpoint": 197,
+    "frame": [
+     48,
+     116,
+     52,
+     50,
+     50,
+     99,
+     32,
+     32,
+     115,
+     97,
+     32,
+     32,
+     99,
+     52,
+     46,
+     122,
+     114,
+     46,
+     98,
+     101,
+     32,
+     49,
+     102,
+     10
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "data": {},
+    "endpoint": 197,
+    "frame": [
+     48,
+     116,
+     52,
+     50,
+     50,
+     99,
+     32,
+     115,
+     97,
+     32,
+     99,
+     52,
+     46,
+     122,
+     114,
+     46,
+     98,
+     98,
+     32,
+     57,
+     57
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "data": {},
+    "endpoint": 197,
+    "frame": [
+     48,
+     116,
+     52,
+     50,
+     50,
+     99,
+     32,
+     115,
+     97,
+     32,
+     99,
+     52,
+     46,
+     122,
+     114,
+     46,
+     109,
+     111,
+     116,
+     32,
+     48,
+     48
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "data": {},
+    "endpoint": 197,
+    "frame": [
+     48,
+     116,
+     52,
+     50,
+     50,
+     99,
+     32,
+     115,
+     97,
+     32,
+     99,
+     52,
+     46,
+     122,
+     114,
+     46,
+     98,
+     108,
+     32,
+     54,
+     52
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "data": {},
+    "endpoint": 197,
+    "frame": [
+     48,
+     116,
+     52,
+     50,
+     50,
+     99,
+     32,
+     115,
+     97,
+     32,
+     99,
+     52,
+     46,
+     122,
+     114,
+     46,
+     98,
+     108,
+     32,
+     54,
+     53
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "data": {},
+    "endpoint": 197,
+    "frame": [
+     48,
+     116,
+     52,
+     50,
+     50,
+     99,
+     32,
+     115,
+     114,
+     32,
+     99,
+     52,
+     46,
+     122,
+     114,
+     46,
+     98,
+     98,
+     32,
+     48,
+     50
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "data": {},
+    "endpoint": 2,
+    "frame": [
+     48,
+     116,
+     52,
+     50,
+     50,
+     99,
+     32,
+     115,
+     97,
+     32,
+     99,
+     52,
+     46,
+     122,
+     114,
+     46,
+     98,
+     98,
+     32,
+     48,
+     50
+    ]
+   }
+  ]
+ },
+ {
+  "model": "E1E-G7F",
+  "model_id": "E1E-G7F",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     64528
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "receive",
+    "cluster": "64528",
+    "type": "raw",
+    "data": {},
+    "endpoint": 1,
+    "frame": [
+     5,
+     96,
+     17,
+     0,
+     1,
+     1,
+     0,
+     1,
+     0
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "64528",
+    "type": "raw",
+    "data": {},
+    "endpoint": 1,
+    "frame": [
+     5,
+     96,
+     17,
+     0,
+     1,
+     2,
+     0,
+     2,
+     0
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "64528",
+    "type": "raw",
+    "data": {},
+    "endpoint": 1,
+    "frame": [
+     5,
+     96,
+     17,
+     0,
+     1,
+     9,
+     0,
+     2,
+     0
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "64528",
+    "type": "raw",
+    "data": {},
+    "endpoint": 1,
+    "frame": [
+     5,
+     96,
+     17,
+     0,
+     1,
+     8,
+     0,
+     1,
+     0
+    ]
+   }
+  ]
+ },
+ {
+  "model": "FUT089Z",
+  "model_id": "TS1002",
+  "manufacturer": "_TZ3000_xwh1e22x",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     3,
+     4,
+     6,
+     4096
+    ],
+    "outputs": [
+     3,
+     4,
+     5,
+     6,
+     8,
+     768
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "commandOn",
+    "data": {},
+    "endpoint": 1,
+    "group_id": 101
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "commandOff",
+    "data": {},
+    "endpoint": 1,
+    "group_id": 0
+   },
+   {
+    "do": "options",
+    "options": {
+     "zone_actions": true,
+     "expose_values": true,
+     "zone_3_group_id": 300
+    }
+   },
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "commandOn",
+    "data": {},
+    "endpoint": 1,
+    "group_id": 102
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "commandOn",
+    "data": {},
+    "endpoint": 1,
+    "group_id": 300
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "commandOn",
+    "data": {},
+    "endpoint": 1,
+    "group_id": 103
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "commandOn",
+    "data": {},
+    "endpoint": 1,
+    "group_id": 999
+   },
+   {
+    "do": "receive",
+    "cluster": "genLevelCtrl",
+    "type": "commandMoveToLevel",
+    "data": {
+     "level": 120,
+     "transtime": 5
+    },
+    "endpoint": 1,
+    "group_id": 101
+   },
+   {
+    "do": "receive",
+    "cluster": "lightingColorCtrl",
+    "type": "commandMoveToColorTemp",
+    "data": {
+     "colortemp": 300,
+     "transtime": 0
+    },
+    "endpoint": 1,
+    "group_id": 104
+   },
+   {
+    "do": "receive",
+    "cluster": "lightingColorCtrl",
+    "type": "commandMoveToHueAndSaturation",
+    "data": {
+     "hue": 20,
+     "saturation": 200,
+     "transtime": 0
+    },
+    "endpoint": 1,
+    "group_id": 105
+   },
+   {
+    "do": "options",
+    "options": {
+     "zone_actions": true,
+     "expose_values": true,
+     "zone_3_group_id": 300,
+     "zone_8_group_id": 7
+    }
+   },
+   {
+    "do": "options",
+    "options": {
+     "zone_actions": false,
+     "expose_values": true,
+     "zone_3_group_id": 300,
+     "zone_8_group_id": 7
+    }
+   },
+   {
+    "do": "options",
+    "options": {
+     "zone_actions": false,
+     "zone_3_group_id": 33
+    },
+    "answers": [
+     {
+      "error": "Timeout",
+      "status": 0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "model": "GWA1231",
+  "model_id": "GWA1231_SHUTTER",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     258,
+     64889
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "configure",
+    "answers": [
+     {},
+     {
+      "error": "Configure reporting failed",
+      "status": 134
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "model": "NCZ-3011-HA",
+  "model_id": "3011",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     3,
+     1280
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "answers": [
+     {},
+     {},
+     {
+      "batteryPercentageRemaining": 200
+     },
+     {
+      "zoneState": 1,
+      "iasCieAddr": "0x0000000000000000",
+      "zoneStatus": 0
+     }
+    ]
+   },
+   {
+    "do": "configure",
+    "answers": [
+     {},
+     {},
+     {
+      "batteryPercentageRemaining": 200
+     },
+     {
+      "zoneState": 0,
+      "iasCieAddr": "0x0000000000000000",
+      "zoneStatus": 0
+     },
+     {},
+     {},
+     {
+      "zoneState": 1,
+      "iasCieAddr": "0x0000000000000000",
+      "zoneStatus": 0
+     }
+    ]
+   },
+   {
+    "do": "configure",
+    "answers": [
+     {},
+     {},
+     {
+      "batteryPercentageRemaining": 200
+     },
+     {
+      "zoneState": 0,
+      "iasCieAddr": "0x0000000000000000",
+      "zoneStatus": 1
+     },
+     {},
+     {},
+     {
+      "zoneState": 0,
+      "zoneStatus": 1
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "model": "ND-01",
+  "model_id": "ND-01",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     6,
+     1280,
+     64512
+    ]
+   },
+   "2": {
+    "clusters": [
+     6
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   }
+  ]
+ },
+ {
+  "model": "RS-THP-MP-1.0",
+  "model_id": "RS-THP-MP-1.0",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     1026,
+     1027,
+     1029
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "receive",
+    "cluster": "msTemperatureMeasurement",
+    "type": "attributeReport",
+    "data": {
+     "measuredValue": 2345
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "msTemperatureMeasurement",
+    "type": "attributeReport",
+    "data": {
+     "measuredValue": 7000
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "msTemperatureMeasurement",
+    "type": "attributeReport",
+    "data": {
+     "measuredValue": -6600
+    },
+    "endpoint": 1
+   }
+  ]
+ },
+ {
+  "model": "Rem4 Heater",
+  "model_id": "Rem4 Heater",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     6
+    ]
+   },
+   "2": {
+    "clusters": [
+     513
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "receive",
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "runningMode": 4,
+     "localTemperature": 2150,
+     "runningState": 1
+    },
+    "endpoint": 2
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacThermostat",
+    "type": "readResponse",
+    "data": {
+     "runningMode": 0
+    },
+    "endpoint": 2
+   }
+  ]
+ },
+ {
+  "model": "SIN-4-FP-21_EQU",
+  "model_id": "SIN-4-FP-21_EQU",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     6,
+     1794,
+     64512
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "set",
+    "key": "pilot_wire_mode",
+    "value": "eco"
+   },
+   {
+    "do": "set",
+    "key": "pilot_wire_mode",
+    "value": "COMFORT_-2"
+   },
+   {
+    "do": "set",
+    "key": "pilot_wire_mode",
+    "value": "hot"
+   },
+   {
+    "do": "set",
+    "key": "pilot_wire_mode",
+    "value": 3
+   },
+   {
+    "do": "get",
+    "key": "pilot_wire_mode"
+   },
+   {
+    "do": "receive",
+    "cluster": "customClusterNodOnPilotWire",
+    "type": "attributeReport",
+    "data": {
+     "mode": 3
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "customClusterNodOnPilotWire",
+    "type": "attributeReport",
+    "data": {
+     "mode": 7
+    },
+    "endpoint": 1
+   }
+  ]
+ },
+ {
+  "model": "VAV-256215-MOD1",
+  "model_id": "VAV-256215-MOD1",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     6,
+     1794,
+     64512
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "customClusterNodOnPilotWire",
+    "type": "readResponse",
+    "data": {
+     "mode": 0
+    },
+    "endpoint": 1
+   }
+  ]
+ },
+ {
+  "model": "SRAC-23B-ZBSR",
+  "model_id": "SRAC_00.00.00.16TC",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     3,
+     1280,
+     1282
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "set",
+    "key": "squawk",
+    "value": {
+     "state": "system_is_armed",
+     "level": "high",
+     "strobe": true
+    }
+   },
+   {
+    "do": "set",
+    "key": "squawk",
+    "value": {
+     "state": "system_is_disarmed"
+    }
+   }
+  ]
+ },
+ {
+  "model": "ZE1-EN",
+  "model_id": "ZE1-EN",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     3,
+     1280
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "receive",
+    "cluster": "ssIasZone",
+    "type": "commandStatusChangeNotification",
+    "data": {
+     "zonestatus": 2,
+     "extendedstatus": 0
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "ssIasZone",
+    "type": "commandStatusChangeNotification",
+    "data": {
+     "zonestatus": 1,
+     "extendedstatus": 0
+    },
+    "endpoint": 1
+   }
+  ]
+ },
+ {
+  "model": "ZG-204ZS-z",
+  "model_id": "ZG-204ZS-z",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     3,
+     6,
+     1024,
+     1030
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "receive",
+    "cluster": "msOccupancySensing",
+    "type": "attributeReport",
+    "data": {
+     "occupancy": 7
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "msOccupancySensing",
+    "type": "attributeReport",
+    "data": {
+     "occupancy": 2
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "msOccupancySensing",
+    "type": "readResponse",
+    "data": {
+     "occupancy": 4
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "msOccupancySensing",
+    "type": "attributeReport",
+    "data": {
+     "occupancy": 0
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "msOccupancySensing",
+    "type": "attributeReport",
+    "data": {
+     "pirOToUDelay": 30
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "get",
+    "key": "occupancy"
+   }
+  ]
+ },
+ {
+  "model": "WB-MSW-ZIGBEE v.4",
+  "model_id": "WBMSW4",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     1026,
+     1029,
+     1030,
+     1024,
+     1037,
+     26113,
+     26114,
+     26115,
+     26112
+    ]
+   },
+   "2": {
+    "clusters": [
+     6
+    ]
+   },
+   "3": {
+    "clusters": [
+     6
+    ]
+   },
+   "4": {
+    "clusters": [
+     6
+    ]
+   },
+   "5": {
+    "clusters": [
+     16
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "set",
+    "key": "play_store",
+    "value": {
+     "rom": 3
+    }
+   },
+   {
+    "do": "set",
+    "key": "learn_start",
+    "value": {
+     "rom": 1
+    }
+   },
+   {
+    "do": "set",
+    "key": "learn_stop",
+    "value": {
+     "rom": 1
+    }
+   },
+   {
+    "do": "set",
+    "key": "clear_store",
+    "value": {}
+   },
+   {
+    "do": "set",
+    "key": "play_ram",
+    "value": {}
+   },
+   {
+    "do": "set",
+    "key": "learn_ram_start",
+    "value": {}
+   },
+   {
+    "do": "set",
+    "key": "learn_ram_stop",
+    "value": {}
+   }
+  ]
+ },
+ {
+  "model": "T40W4Z",
+  "model_id": "20513b10079f4cc68cffb8b0dc6d3277",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     4,
+     5,
+     6
+    ]
+   },
+   "2": {
+    "clusters": [
+     0,
+     3,
+     4,
+     5,
+     6
+    ]
+   },
+   "3": {
+    "clusters": [
+     0,
+     3,
+     4,
+     5,
+     6
+    ]
+   },
+   "4": {
+    "clusters": [
+     0,
+     3,
+     4,
+     5,
+     6
+    ]
+   },
+   "5": {
+    "clusters": [
+     0,
+     3,
+     4,
+     5,
+     6
+    ]
+   },
+   "6": {
+    "clusters": [
+     0,
+     3,
+     4,
+     5,
+     6
+    ]
+   },
+   "7": {
+    "clusters": [
+     0,
+     3,
+     23
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "receive",
+    "cluster": "genScenes",
+    "type": "commandRecall",
+    "data": {
+     "groupid": 0,
+     "sceneid": 3
+    },
+    "endpoint": 2
+   },
+   {
+    "do": "options",
+    "options": {
+     "switch_actions": {
+      "left_up": {
+       "sceneid": 3,
+       "relaynumber": 2,
+       "relayaction": 2
+      }
+     }
+    }
+   },
+   {
+    "do": "options",
+    "options": {
+     "switch_actions": {
+      "left_up": {
+       "sceneid": 3,
+       "relaynumber": 2,
+       "relayaction": 2
+      },
+      "left_down": {
+       "sceneid": 3,
+       "relaynumber": 2,
+       "relayaction": 2,
+       "sceneturnoffrelay": 4
+      }
+     }
+    }
+   },
+   {
+    "do": "options",
+    "options": {
+     "switch_actions": {
+      "left_up": {
+       "sceneid": 5
+      },
+      "left_down": {
+       "sceneid": 3,
+       "relaynumber": 2,
+       "relayaction": 2,
+       "sceneturnoffrelay": 4
+      },
+      "center_up": {
+       "relaynumber": 1,
+       "relayaction": 1
+      }
+     }
+    }
+   },
+   {
+    "do": "options",
+    "options": {
+     "switch_actions": {
+      "left_down": {
+       "sceneid": 3,
+       "relaynumber": 2,
+       "relayaction": 2,
+       "sceneturnoffrelay": 4
+      },
+      "forceupdate": true
+     }
+    }
+   },
+   {
+    "do": "options",
+    "options": {
+     "color_sync": true
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genScenes",
+    "type": "commandRecall",
+    "data": {
+     "groupid": 0,
+     "sceneid": 3
+    },
+    "endpoint": 2
+   },
+   {
+    "do": "receive",
+    "cluster": "genScenes",
+    "type": "commandRecall",
+    "data": {
+     "groupid": 0,
+     "sceneid": 5
+    },
+    "endpoint": 1,
+    "group_id": 12
+   },
+   {
+    "do": "options",
+    "options": {
+     "switch_actions": {
+      "left_up": {
+       "sceneid": 3,
+       "relaynumber": 1,
+       "relayaction": 0
+      },
+      "left_down": {
+       "sceneid": 3,
+       "relaynumber": 2,
+       "relayaction": 1
+      }
+     }
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genScenes",
+    "type": "commandRecall",
+    "data": {
+     "groupid": 0,
+     "sceneid": 3
+    },
+    "endpoint": 3
+   },
+   {
+    "do": "receive",
+    "cluster": "genScenes",
+    "type": "commandRecall",
+    "data": {
+     "groupid": 0,
+     "sceneid": 9
+    },
+    "endpoint": 3
+   }
+  ]
+ }
+]

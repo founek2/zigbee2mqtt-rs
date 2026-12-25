@@ -25,6 +25,9 @@ fn device_of_steps(spec: &Json) -> DeviceRecord {
         manuf_name: spec["manufacturer"].as_str().map(Into::into),
         ..device(spec["model_id"].as_str().expect("model_id"))
     };
+    if let Some(t) = spec.get("device_type") {
+        dev.device_type = serde_json::from_value(t.clone()).expect("a device type");
+    }
     dev.ep_list.clear();
     for (id, endpoint) in spec["endpoints"].as_object().expect("endpoints") {
         let id = id.parse().expect("an endpoint");
@@ -92,14 +95,20 @@ fn run_step(live: &mut Live, step: &Json, endpoints: &[u8]) -> Json {
             None => live.set(key, step["value"].clone()),
         },
         "get" => live.get(key).map(|()| json!({})),
-        "receive" => Ok(live.receive(&ZclMessage {
-            endpoint: serde_json::from_value(step["endpoint"].clone()).unwrap_or(1),
-            ..msg(
-                step["cluster"].as_str().expect("cluster"),
-                step["type"].as_str().unwrap_or("attributeReport"),
-                step["data"].clone(),
-            )
-        })),
+        "receive" => Ok({
+            let tsn = live.next_tsn();
+            live.receive(&ZclMessage {
+                tsn,
+                endpoint: serde_json::from_value(step["endpoint"].clone()).unwrap_or(1),
+                raw: serde_json::from_value(step["frame"].clone()).unwrap_or_default(),
+                group_id: serde_json::from_value(step["group_id"].clone()).unwrap_or(0),
+                ..msg(
+                    step["cluster"].as_str().expect("cluster"),
+                    step["type"].as_str().unwrap_or("attributeReport"),
+                    step["data"].clone(),
+                )
+            })
+        }),
         "event" => {
             live.event(match step["event"].as_str().expect("event") {
                 "start" => DeviceEvent::Start,
@@ -294,4 +303,12 @@ fn d3_vendors_go_on_as_with_herdsman() {
 #[test]
 fn d4_vendors_go_on_as_with_herdsman() {
     replay_steps(include_str!("fixtures/d4_steps.json"));
+}
+
+/// D5: the long tail. The LEDVANCE meters' divisor reporting, the Control4 SR260's text frames
+/// and controller identity, MiBoxer's zone-aware actions and their zone setup, the NYCE IAS
+/// enrollment, the NodOn pilot wire of ADEO and VAV, Ariston's ignored `runningMode`, ...
+#[test]
+fn d5_vendors_go_on_as_with_herdsman() {
+    replay_steps(include_str!("fixtures/d5_steps.json"));
 }

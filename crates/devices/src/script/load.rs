@@ -309,7 +309,8 @@ fn polls(m: &Map) -> Result<Vec<Poll>> {
 /// `on_device_announce: [actions]` (a `deviceAnnounce` handler) and
 /// `on_event: [#{ events: ["start", "deviceJoined", "deviceAnnounce", "deviceInterview"], actions }]`
 /// (`"deviceInterview:successful"`: only after a successful interview; `options: [..]` of a
-/// `"deviceOptionsChanged"` hook: only when one of them changed).
+/// `"deviceOptionsChanged"` hook: only when one of them changed; its closure reads the options
+/// before and after as `meta.event_data.from` / `.to`).
 fn event_hooks(m: &Map, script: &Compiled) -> Result<Vec<crate::EventHook>> {
     let mut hooks = vec![];
     let announce: Vec<Action> = cast_all(get_array(m, "on_device_announce"), "Action")?;

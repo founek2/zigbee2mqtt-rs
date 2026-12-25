@@ -1,0 +1,1268 @@
+[
+ {
+  "model": "HG06467",
+  "model_id": "TS0601",
+  "manufacturer": "_TZE200_s8gkrkxk",
+  "messages": [
+   {
+    "dps": [
+     [
+      1,
+      1,
+      [
+       1
+      ]
+     ]
+    ],
+    "expected": {
+     "state": "ON"
+    }
+   },
+   {
+    "dps": [
+     [
+      1,
+      1,
+      [
+       0
+      ]
+     ]
+    ],
+    "type": "commandDataResponse",
+    "expected": {
+     "state": "OFF"
+    }
+   },
+   {
+    "dps": [
+     [
+      2,
+      4,
+      [
+       1
+      ]
+     ]
+    ],
+    "expected": {
+     "light_mode": "color",
+     "color_mode": "hs"
+    }
+   },
+   {
+    "dps": [
+     [
+      2,
+      4,
+      [
+       7
+      ]
+     ]
+    ],
+    "expected": {}
+   },
+   {
+    "dps": [
+     [
+      3,
+      2,
+      [
+       0,
+       0,
+       1,
+       244
+      ]
+     ]
+    ],
+    "expected": {
+     "white_brightness": 127
+    }
+   },
+   {
+    "dps": [
+     [
+      5,
+      3,
+      [
+       48,
+       48,
+       49,
+       101,
+       48,
+       49,
+       102,
+       52,
+       48,
+       51,
+       50,
+       48
+      ]
+     ]
+    ],
+    "expected": {
+     "color": {
+      "hue": 30,
+      "saturation": 50
+     },
+     "color_brightness": 203
+    }
+   },
+   {
+    "dps": [
+     [
+      2,
+      4,
+      [
+       1
+      ]
+     ],
+     [
+      5,
+      3,
+      [
+       48,
+       49,
+       54,
+       56,
+       48,
+       51,
+       56,
+       53,
+       48,
+       51,
+       101,
+       56
+      ]
+     ]
+    ],
+    "expected": {
+     "light_mode": "color",
+     "color": {
+      "hue": 0,
+      "saturation": 90.1
+     },
+     "color_brightness": 254,
+     "color_mode": "hs",
+     "brightness": 254
+    }
+   },
+   {
+    "dps": [
+     [
+      6,
+      3,
+      [
+       48,
+       49,
+       53,
+       48,
+       102,
+       102,
+       48,
+       48,
+       48,
+       48,
+       48,
+       48,
+       102,
+       102,
+       48,
+       48
+      ]
+     ]
+    ],
+    "expected": {
+     "effect_name": "snow",
+     "effect_speed": 78,
+     "gradient": [
+      "#ff0000",
+      "#00ff00"
+     ],
+     "effect_colors_on": [
+      1,
+      2
+     ],
+     "effect_color_1": "#ff0000",
+     "effect_color_2": "#00ff00",
+     "effect_color_3": "#000000",
+     "effect_color_4": "#000000",
+     "effect_color_5": "#000000",
+     "effect_color_6": "#000000"
+    }
+   },
+   {
+    "dps": [
+     [
+      2,
+      4,
+      [
+       2
+      ]
+     ],
+     [
+      6,
+      3,
+      [
+       48,
+       51,
+       51,
+       50,
+       70,
+       70,
+       48,
+       48,
+       48,
+       48
+      ]
+     ]
+    ],
+    "expected": {
+     "light_mode": "effect",
+     "effect_name": "snake",
+     "effect_speed": 50,
+     "gradient": [
+      "#ff0000"
+     ],
+     "effect_colors_on": [
+      1
+     ],
+     "effect_color_1": "#ff0000",
+     "effect_color_2": "#000000",
+     "effect_color_3": "#000000",
+     "effect_color_4": "#000000",
+     "effect_color_5": "#000000",
+     "effect_color_6": "#000000",
+     "color_mode": "hs"
+    }
+   },
+   {
+    "dps": [
+     [
+      6,
+      3,
+      [
+       48,
+       49,
+       53,
+       48,
+       102,
+       102,
+       48,
+       48,
+       48,
+       48
+      ]
+     ]
+    ],
+    "state": {
+     "light_mode": "white",
+     "effect_name": "snow",
+     "effect_speed": 80,
+     "effect_colors_on": [
+      1,
+      3
+     ],
+     "effect_color_1": "#ff0000",
+     "effect_color_2": "#000000",
+     "effect_color_3": "#0000ff"
+    },
+    "expected": {}
+   },
+   {
+    "dps": [
+     [
+      6,
+      3,
+      [
+       48,
+       49,
+       53,
+       48,
+       102,
+       102,
+       48,
+       48,
+       48,
+       48
+      ]
+     ]
+    ],
+    "state": {
+     "light_mode": "effect",
+     "effect_name": "snow",
+     "effect_colors_on": [
+      1,
+      3
+     ],
+     "effect_color_1": "#ff0000",
+     "effect_color_3": "#0000ff"
+    },
+    "expected": {
+     "effect_name": "snow",
+     "effect_speed": 78,
+     "gradient": [
+      "#ff0000"
+     ],
+     "effect_colors_on": [
+      1
+     ],
+     "effect_color_1": "#ff0000",
+     "effect_color_2": "#000000",
+     "effect_color_3": "#0000ff",
+     "effect_color_4": "#000000",
+     "effect_color_5": "#000000",
+     "effect_color_6": "#000000",
+     "color_mode": "hs"
+    }
+   },
+   {
+    "dps": [
+     [
+      2,
+      4,
+      [
+       0
+      ]
+     ],
+     [
+      3,
+      2,
+      [
+       0,
+       0,
+       3,
+       232
+      ]
+     ]
+    ],
+    "type": "commandDataResponse",
+    "expected": {}
+   }
+  ],
+  "sets": [
+   {
+    "key": "white",
+    "value": 100,
+    "message": {
+     "white": 100
+    },
+    "expected": {
+     "state": {
+      "light_mode": "white",
+      "color_mode": "white",
+      "brightness": 100,
+      "white_brightness": 100
+     },
+     "actions": [
+      {
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         2,
+         4,
+         [
+          0
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      },
+      {
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         3,
+         2,
+         [
+          0,
+          0,
+          1,
+          138
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "light_mode",
+    "value": "white",
+    "message": {
+     "light_mode": "white"
+    },
+    "state": {
+     "light_mode": "color",
+     "white_brightness": 80
+    },
+    "expected": {
+     "state": {
+      "light_mode": "white",
+      "color_mode": "white",
+      "brightness": 100,
+      "white_brightness": 100
+     },
+     "actions": [
+      {
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         2,
+         4,
+         [
+          0
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "light_mode",
+    "value": "white",
+    "message": {
+     "light_mode": "white"
+    },
+    "state": {
+     "light_mode": "effect",
+     "brightness": 33
+    },
+    "expected": {
+     "state": {
+      "light_mode": "white",
+      "color_mode": "white",
+      "brightness": 100,
+      "white_brightness": 100
+     },
+     "actions": [
+      {
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         2,
+         4,
+         [
+          0
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "color",
+    "value": {
+     "h": 30,
+     "s": 50
+    },
+    "message": {
+     "color": {
+      "h": 30,
+      "s": 50
+     },
+     "brightness": 200
+    },
+    "expected": {
+     "state": {
+      "light_mode": "color",
+      "color_mode": "hs",
+      "color": {
+       "hue": 30,
+       "saturation": 50
+      },
+      "brightness": 200,
+      "color_brightness": 200,
+      "white_brightness": 100
+     },
+     "actions": [
+      {
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         2,
+         4,
+         [
+          1
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      },
+      {
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         5,
+         3,
+         [
+          48,
+          48,
+          49,
+          101,
+          48,
+          49,
+          102,
+          52,
+          48,
+          51,
+          49,
+          51
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "color",
+    "value": {
+     "hue": 400.4,
+     "saturation": 120
+    },
+    "message": {
+     "color": {
+      "hue": 400.4,
+      "saturation": 120
+     }
+    },
+    "state": {
+     "color": {
+      "hue": 10,
+      "saturation": 20
+     },
+     "color_brightness": 100
+    },
+    "expected": {
+     "state": {
+      "light_mode": "color",
+      "color_mode": "hs",
+      "color": {
+       "hue": 40,
+       "saturation": 100
+      },
+      "brightness": 200,
+      "color_brightness": 200,
+      "white_brightness": 100
+     },
+     "actions": [
+      {
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         2,
+         4,
+         [
+          1
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      },
+      {
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         5,
+         3,
+         [
+          48,
+          48,
+          50,
+          56,
+          48,
+          51,
+          101,
+          56,
+          48,
+          51,
+          49,
+          51
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "effect_name",
+    "value": "snow",
+    "message": {
+     "effect_name": "snow",
+     "effect_speed": 80
+    },
+    "expected": {
+     "state": {
+      "light_mode": "effect",
+      "color_mode": "hs",
+      "effect_name": "snow",
+      "effect_speed": 80,
+      "gradient": [
+       "#ff0000"
+      ],
+      "effect_colors_on": [
+       1
+      ],
+      "effect_color_1": "#ff0000",
+      "effect_color_2": "#000000",
+      "effect_color_3": "#000000",
+      "effect_color_4": "#000000",
+      "effect_color_5": "#000000",
+      "effect_color_6": "#000000",
+      "brightness": 200,
+      "white_brightness": 100,
+      "color": {
+       "hue": 40,
+       "saturation": 100
+      },
+      "color_brightness": 200
+     },
+     "actions": [
+      {
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         2,
+         4,
+         [
+          2
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      },
+      {
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         6,
+         3,
+         [
+          48,
+          49,
+          53,
+          49,
+          102,
+          102,
+          48,
+          48,
+          48,
+          48
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "gradient",
+    "value": [
+     "#ff0000",
+     "#00FF00"
+    ],
+    "message": {
+     "gradient": [
+      "#ff0000",
+      "#00FF00"
+     ]
+    },
+    "state": {
+     "light_mode": "effect"
+    },
+    "expected": {
+     "state": {
+      "light_mode": "effect",
+      "color_mode": "hs",
+      "effect_name": "snow",
+      "effect_speed": 80,
+      "gradient": [
+       "#ff0000",
+       "#00ff00"
+      ],
+      "effect_colors_on": [
+       1,
+       2
+      ],
+      "effect_color_1": "#ff0000",
+      "effect_color_2": "#00ff00",
+      "effect_color_3": "#000000",
+      "effect_color_4": "#000000",
+      "effect_color_5": "#000000",
+      "effect_color_6": "#000000",
+      "brightness": 200,
+      "white_brightness": 100,
+      "color": {
+       "hue": 40,
+       "saturation": 100
+      },
+      "color_brightness": 200
+     },
+     "actions": [
+      {
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         2,
+         4,
+         [
+          2
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      },
+      {
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         6,
+         3,
+         [
+          48,
+          49,
+          53,
+          49,
+          102,
+          102,
+          48,
+          48,
+          48,
+          48,
+          48,
+          48,
+          102,
+          102,
+          48,
+          48
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "effect",
+    "value": {
+     "effect": "rainbow",
+     "speed": 30,
+     "colors": [
+      {
+       "r": 300,
+       "g": 10.6
+      },
+      {
+       "r": 1,
+       "g": 2,
+       "b": 3
+      }
+     ]
+    },
+    "message": {
+     "effect": {
+      "effect": "rainbow",
+      "speed": 30,
+      "colors": [
+       {
+        "r": 300,
+        "g": 10.6
+       },
+       {
+        "r": 1,
+        "g": 2,
+        "b": 3
+       }
+      ]
+     }
+    },
+    "expected": {
+     "state": {
+      "light_mode": "effect",
+      "color_mode": "hs",
+      "effect_name": "rainbow",
+      "effect_speed": 30,
+      "gradient": [
+       "#ff0b00",
+       "#010203"
+      ],
+      "effect_colors_on": [
+       1,
+       2
+      ],
+      "effect_color_1": "#ff0b00",
+      "effect_color_2": "#010203",
+      "effect_color_3": "#000000",
+      "effect_color_4": "#000000",
+      "effect_color_5": "#000000",
+      "effect_color_6": "#000000",
+      "brightness": 200,
+      "white_brightness": 100,
+      "color": {
+       "hue": 40,
+       "saturation": 100
+      },
+      "color_brightness": 200
+     },
+     "actions": [
+      {
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         2,
+         4,
+         [
+          2
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      },
+      {
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         6,
+         3,
+         [
+          48,
+          50,
+          49,
+          57,
+          102,
+          102,
+          48,
+          98,
+          48,
+          48,
+          48,
+          49,
+          48,
+          50,
+          48,
+          51
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "effect_color_3",
+    "value": "ON",
+    "message": {
+     "effect_color_3": "ON"
+    },
+    "state": {
+     "light_mode": "white"
+    },
+    "expected": {
+     "state": {
+      "light_mode": "effect",
+      "color_mode": "hs",
+      "effect_name": "rainbow",
+      "effect_speed": 30,
+      "gradient": [
+       "#ff0b00",
+       "#010203",
+       "#ffffff"
+      ],
+      "effect_colors_on": [
+       1,
+       2,
+       3
+      ],
+      "effect_color_1": "#ff0b00",
+      "effect_color_2": "#010203",
+      "effect_color_3": "#ffffff",
+      "effect_color_4": "#000000",
+      "effect_color_5": "#000000",
+      "effect_color_6": "#000000",
+      "brightness": 200,
+      "white_brightness": 100,
+      "color": {
+       "hue": 40,
+       "saturation": 100
+      },
+      "color_brightness": 200
+     },
+     "actions": [
+      {
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         2,
+         4,
+         [
+          2
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      },
+      {
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         6,
+         3,
+         [
+          48,
+          50,
+          49,
+          57,
+          102,
+          102,
+          48,
+          98,
+          48,
+          48,
+          48,
+          49,
+          48,
+          50,
+          48,
+          51,
+          102,
+          102,
+          102,
+          102,
+          102,
+          102
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "effect_color_1",
+    "value": "OFF",
+    "message": {
+     "effect_color_1": "OFF"
+    },
+    "state": {
+     "light_mode": "effect",
+     "effect_name": "snow",
+     "effect_speed": 50,
+     "effect_colors_on": [
+      1,
+      2
+     ],
+     "effect_color_1": "#ff0000",
+     "effect_color_2": "#00ff00"
+    },
+    "expected": {
+     "state": {
+      "light_mode": "effect",
+      "color_mode": "hs",
+      "effect_name": "rainbow",
+      "effect_speed": 30,
+      "gradient": [
+       "#010203",
+       "#ffffff"
+      ],
+      "effect_colors_on": [
+       2,
+       3
+      ],
+      "effect_color_1": "#ff0b00",
+      "effect_color_2": "#010203",
+      "effect_color_3": "#ffffff",
+      "effect_color_4": "#000000",
+      "effect_color_5": "#000000",
+      "effect_color_6": "#000000",
+      "brightness": 200,
+      "white_brightness": 100,
+      "color": {
+       "hue": 40,
+       "saturation": 100
+      },
+      "color_brightness": 200
+     },
+     "actions": [
+      {
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         2,
+         4,
+         [
+          2
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      },
+      {
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         6,
+         3,
+         [
+          48,
+          50,
+          49,
+          57,
+          48,
+          49,
+          48,
+          50,
+          48,
+          51,
+          102,
+          102,
+          102,
+          102,
+          102,
+          102
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "effect_color_2",
+    "value": "ON",
+    "message": {
+     "effect_color_2": "ON"
+    },
+    "state": {
+     "light_mode": "white",
+     "effect_name": "snow",
+     "effect_speed": 50,
+     "effect_colors_on": [
+      1,
+      2
+     ],
+     "effect_color_1": "#ff0000",
+     "effect_color_2": "#00ff00"
+    },
+    "expected": {
+     "state": {},
+     "actions": []
+    }
+   },
+   {
+    "key": "effect_speed",
+    "value": 10,
+    "message": {
+     "effect_speed": 10
+    },
+    "state": {
+     "light_mode": "white",
+     "effect_name": "snow",
+     "effect_colors_on": [
+      1
+     ],
+     "effect_color_1": "#ff0000"
+    },
+    "expected": {
+     "state": {
+      "light_mode": "effect",
+      "color_mode": "hs",
+      "effect_name": "rainbow",
+      "effect_speed": 9,
+      "gradient": [
+       "#010203",
+       "#ffffff"
+      ],
+      "effect_colors_on": [
+       2,
+       3
+      ],
+      "effect_color_1": "#ff0b00",
+      "effect_color_2": "#010203",
+      "effect_color_3": "#ffffff",
+      "effect_color_4": "#000000",
+      "effect_color_5": "#000000",
+      "effect_color_6": "#000000",
+      "brightness": 200,
+      "white_brightness": 100,
+      "color": {
+       "hue": 40,
+       "saturation": 100
+      },
+      "color_brightness": 200
+     },
+     "actions": [
+      {
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         2,
+         4,
+         [
+          2
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      },
+      {
+       "command": "manuSpecificTuya",
+       "name": "dataRequest",
+       "dps": [
+        [
+         6,
+         3,
+         [
+          48,
+          50,
+          48,
+          54,
+          48,
+          49,
+          48,
+          50,
+          48,
+          51,
+          102,
+          102,
+          102,
+          102,
+          102,
+          102
+         ]
+        ]
+       ],
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ]
+    }
+   },
+   {
+    "key": "brightness",
+    "value": 50,
+    "message": {
+     "brightness": 50
+    },
+    "state": {
+     "light_mode": "effect"
+    },
+    "expected": {
+     "state": {
+      "brightness": 50
+     },
+     "actions": []
+    }
+   },
+   {
+    "key": "effect_name",
+    "value": "disco",
+    "message": {
+     "effect_name": "disco"
+    },
+    "expected": {
+     "error": "'disco' not allowed, choose between: steady,snow,rainbow,snake,twinkle,firework,horizontal_flag,waves,updown,vintage,fading,collide,strobe,sparkles,carnaval,glow"
+    }
+   },
+   {
+    "key": "effect_color_1",
+    "value": "#zz0000",
+    "message": {
+     "effect_color_1": "#zz0000"
+    },
+    "expected": {
+     "error": "'#zz0000' is not a hex RGB color, e.g. #ff8000"
+    }
+   },
+   {
+    "key": "light_mode",
+    "value": "party",
+    "message": {
+     "light_mode": "party"
+    },
+    "expected": {
+     "error": "'party' not allowed, choose between: white,color,effect"
+    }
+   },
+   {
+    "key": "brightness",
+    "value": "high",
+    "message": {
+     "brightness": "high"
+    },
+    "expected": {
+     "error": "'brightness' is not a number, got string (high)"
+    }
+   }
+  ]
+ }
+]

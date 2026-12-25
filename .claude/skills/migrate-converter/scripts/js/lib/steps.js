@@ -15,6 +15,9 @@ const EVENTS = {
 
 /** The time of the first step (the replay starts its clock there too). */
 const START = 2_000_000_000_000;
+// each received frame has a transaction sequence number of its own: herdsman's store of seen
+// transactions is global, and every device of a spec has the same IEEE address
+let transactions = 0;
 
 /** herdsman's globalStore keys a device and an endpoint by their class names. */
 class Device {}
@@ -213,6 +216,7 @@ async function run(spec, { json, values, clock, polls, reset }) {
     applicationVersion: spec.app_version,
     softwareBuildID: spec.sw_build_id,
     hardwareVersion: spec.hw_version,
+    type: spec.device_type,
     meta: {},
     customClusters: {},
     isDeviceType: () => true,
@@ -254,7 +258,9 @@ async function run(spec, { json, values, clock, polls, reset }) {
   };
   const steps = {
     async configure() {
-      await def.configure?.(device, { ID: 1, getDevice: () => coordinator }, def);
+      // the coordinator's address is the replay's (`Ieee(0)`)
+      const coordinatorEndpoint = { ID: 1, deviceIeeeAddress: '0x0000000000000000', getDevice: () => coordinator };
+      await def.configure?.(device, coordinatorEndpoint, def);
     },
     async set({ key: raw, value, message }) {
       const { names, name, key } = route(raw);
@@ -291,16 +297,19 @@ async function run(spec, { json, values, clock, polls, reset }) {
       const entity = (id === undefined ? undefined : device.getEndpoint(id)) ?? device.endpoints[0];
       await converter.convertGet(entity, key, meta);
     },
-    async receive({ cluster, type, data, endpoint }) {
+    async receive({ cluster, type, data, endpoint, frame, group_id }) {
+      // `frame`: the bytes of the ZCL frame (`msg.meta.rawData`, the data of a `raw` message)
+      const rawData = frame === undefined ? undefined : Buffer.from(frame);
       const msg = {
-        cluster,
+        // herdsman names an unknown cluster of a raw message by its number
+        cluster: type === 'raw' && /^\d+$/.test(cluster) ? Number(cluster) : cluster,
         type: type ?? 'attributeReport',
-        data: values(data),
+        data: type === 'raw' && rawData ? rawData : values(data),
         endpoint: device.getEndpoint(endpoint ?? 1),
         device,
-        groupID: 0,
+        groupID: group_id ?? 0,
         linkquality: 100,
-        meta: {},
+        meta: { ...(rawData ? { rawData } : {}), zclTransactionSequenceNumber: ++transactions },
       };
       // herdsman keeps what a device reports before its converters run
       if (['attributeReport', 'readResponse'].includes(msg.type)) msg.endpoint.cache(cluster, msg.data);

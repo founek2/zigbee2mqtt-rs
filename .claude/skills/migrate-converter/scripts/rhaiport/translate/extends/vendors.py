@@ -39,6 +39,19 @@ def yale_lock_extend(args):
     return f"local::lock_extend({', '.join(out)})"
 
 
+def _nodon_pilot_wire(args):
+    if len(args) != 1 or not isinstance(args[0], bool):
+        raise Unsupported(f"nodon.nodonPilotWire arguments {args}")
+    return f"nodon::pilot_wire({json.dumps(args[0])})"
+
+
+# one extend of those a vendor call returns, (name, part) -> its translation of the call's arguments
+# (part 0 of nodonPilotWire, its custom cluster, is dumped as the m.deviceAddCustomCluster it is)
+PART_EXTENDS = {
+    ("nodon.nodonPilotWire", 1): _nodon_pilot_wire,
+}
+
+
 # vendor extends without arguments -> their native / inline equivalent
 VENDOR_EXTENDS = {
     "ledvance.ledvancePowerOnBehavior": "ledvance_power_on_behavior()",

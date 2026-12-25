@@ -160,6 +160,48 @@ impl EventHook {
     }
 }
 
+/// `deviceOptionsChanged`'s `event.data`: the device's options before and after the change.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct OptionsChange {
+    pub from: Payload,
+    pub to: Payload,
+}
+
+impl OptionsChange {
+    /// The names of the options whose value changed (added, removed or another value), sorted.
+    pub fn changed(&self) -> Vec<String> {
+        let mut keys: Vec<String> = (self.from.keys().chain(self.to.keys()))
+            .filter(|key| self.from.get(*key) != self.to.get(*key))
+            .cloned()
+            .collect();
+        keys.sort_unstable();
+        keys.dedup();
+        keys
+    }
+
+    /// `event.data` as a hook's script reads it: `#{ from, to }`.
+    pub fn data(&self) -> serde_json::Value {
+        serde_json::json!({ "from": self.from, "to": self.to })
+    }
+}
+
+#[cfg(test)]
+mod options_change_tests {
+    use super::OptionsChange;
+    use serde_json::json;
+
+    #[test]
+    fn changed_names_added_removed_and_changed_options() {
+        let obj = |v: serde_json::Value| v.as_object().cloned().unwrap_or_default();
+        let change = OptionsChange {
+            from: obj(json!({"a": 1, "b": 2, "c": 3})),
+            to: obj(json!({"b": 2, "c": 4, "d": 5})),
+        };
+        assert_eq!(change.changed(), ["a", "c", "d"]);
+        assert!(OptionsChange::default().changed().is_empty());
+    }
+}
+
 /// herdsman `device.customReadResponse`: how a device's read requests are answered instead of with
 /// the defaults.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -180,6 +222,9 @@ pub enum CustomReadResponse {
     /// A cluster's attributes as they are cached for the endpoint that asks (Schneider
     /// Electric's thermostats, which read their setpoint from the coordinator)
     Cached(&'static CachedReads),
+    /// Fixed answers to the reads of one cluster on one endpoint of the device, on a profile of
+    /// their own (the Control4 SR260's controller identity)
+    Fixed(&'static FixedReads),
 }
 
 /// [`CustomReadResponse::Cached`]: answers a read of `cluster` when every attribute asked for is
@@ -192,6 +237,35 @@ pub struct CachedReads {
     pub attributes: &'static [CachedRead],
     /// The coordinator endpoint that answers
     pub src_endpoint: u8,
+}
+
+/// [`CustomReadResponse::Fixed`]: answers every read of `cluster` on the device's `endpoint`,
+/// the attributes listed with their value, any other unsupported. As herdsman's `readResponse`
+/// of a JavaScript object, the records come by ascending attribute ID, once each.
+#[derive(Debug, PartialEq, Eq)]
+pub struct FixedReads {
+    pub cluster: u16,
+    pub endpoint: u8,
+    pub profile: u16,
+    /// The coordinator endpoint that answers
+    pub src_endpoint: u8,
+    pub attributes: &'static [FixedRead],
+}
+
+/// An attribute of [`FixedReads`].
+#[derive(Debug, PartialEq, Eq)]
+pub struct FixedRead {
+    pub id: u16,
+    pub data_type: u8,
+    pub value: FixedValue,
+}
+
+/// The value of a [`FixedRead`].
+#[derive(Debug, PartialEq, Eq)]
+pub enum FixedValue {
+    Number(u64),
+    /// The value of a key of the device's `meta` (unsupported while it has none)
+    DeviceMeta(&'static str),
 }
 
 /// An attribute of [`CachedReads`].

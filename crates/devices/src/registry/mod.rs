@@ -258,20 +258,21 @@ impl Registry {
     /// The steps of the definition's `onEvent` hooks for `event`, in order: each hook's fixed
     /// actions, then those its script returns (a failing script is logged and gives none).
     pub fn event_actions(&self, def: &Definition, event: DeviceEvent, meta: &Meta) -> Vec<Action> {
-        self.hook_actions(def, event, meta, def.event_hooks(event))
+        self.hook_actions(def, event, meta, None, def.event_hooks(event))
     }
 
-    /// [`Self::event_actions`] of [`DeviceEvent::OptionsChanged`] when the options named
-    /// `changed` got another value.
+    /// [`Self::event_actions`] of [`DeviceEvent::OptionsChanged`], for the hooks watching an
+    /// option that got another value; scripts read the options as `meta.event_data.from` / `.to`.
     pub fn options_changed_actions(
         &self,
         def: &Definition,
-        changed: &[String],
+        change: &crate::OptionsChange,
         meta: &Meta,
     ) -> Vec<Action> {
         let event = DeviceEvent::OptionsChanged;
-        let hooks = def.event_hooks(event).filter(|h| h.watches(changed));
-        self.hook_actions(def, event, meta, hooks)
+        let changed = change.changed();
+        let hooks = def.event_hooks(event).filter(|h| h.watches(&changed));
+        self.hook_actions(def, event, meta, Some(&change.data()), hooks)
     }
 
     fn hook_actions<'a>(
@@ -279,12 +280,13 @@ impl Registry {
         def: &Definition,
         event: DeviceEvent,
         meta: &Meta,
+        data: Option<&Json>,
         hooks: impl Iterator<Item = &'a crate::EventHook>,
     ) -> Vec<Action> {
         hooks
             .flat_map(|h| {
                 let script = h.script.as_ref().map(|s| {
-                    script::call_on_event(&self.engine, s, event, meta).unwrap_or_else(|e| {
+                    script::call_on_event(&self.engine, s, event, meta, data).unwrap_or_else(|e| {
                         tracing::error!("{}: on_event script failed: {e}", def.model);
                         vec![]
                     })
@@ -321,8 +323,16 @@ impl Registry {
 
     fn run_converters(&self, def: &Definition, msg: &ZclMessage, meta: &Meta) -> Payload {
         let mut payload = Payload::new();
+        // the message as the converters so far left it
+        let mut current = std::borrow::Cow::Borrowed(msg);
         for fz in def.converters_of(msg) {
+            let msg = &*current;
             let result = match &fz.convert {
+                FzImpl::RemoveAttributes(names) => {
+                    let data = &mut current.to_mut().data;
+                    names.iter().for_each(|n| _ = data.remove(n));
+                    None
+                }
                 FzImpl::Decode(_) => {
                     decoded_report(fz, msg).map(|report| self.run_converters(def, &report, meta))
                 }

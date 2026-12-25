@@ -37,6 +37,8 @@ pub(super) struct Live {
     saved: Vec<Json>,
     /// How often the device's exposes were announced as changed
     pub exposes_changed: usize,
+    /// The transaction sequence number of the last frame [`Self::next_tsn`] gave
+    tsn: u8,
 }
 
 impl Live {
@@ -57,7 +59,14 @@ impl Live {
             warnings: vec![],
             saved: vec![],
             exposes_changed: 0,
+            tsn: 0,
         }
+    }
+
+    /// A transaction sequence number of its own for the next received frame.
+    pub fn next_tsn(&mut self) -> u8 {
+        self.tsn = self.tsn.wrapping_add(1);
+        self.tsn
     }
 
     /// The requests sent since the last call, as the fixtures of herdsman's converters have them.
@@ -172,11 +181,14 @@ impl Live {
     }
 
     pub fn options_changed(&mut self, options: Json) {
-        let options = data(options);
-        let changed: Vec<String> = options.keys().cloned().collect();
-        self.options.extend(options);
+        let from = self.options.clone();
+        self.options.extend(data(options));
+        let change = OptionsChange {
+            from,
+            to: self.options.clone(),
+        };
         let actions =
-            self.with_meta(|reg, def, meta| reg.options_changed_actions(def, &changed, meta));
+            self.with_meta(|reg, def, meta| reg.options_changed_actions(def, &change, meta));
         self.run_each(&actions);
     }
 
@@ -293,7 +305,15 @@ impl Live {
     fn read_then(&mut self, then: &ReadThen) -> Result<Payload> {
         let mut answer = Ok(Payload::new());
         if let Some(read) = &then.read {
-            answer = self.request(&Action::Zcl(read.clone()));
+            let read = if then.options == ZclOptions::default() {
+                Action::Zcl(read.clone())
+            } else {
+                Action::WithOptions {
+                    options: then.options,
+                    action: Box::new(read.clone()),
+                }
+            };
+            answer = self.request(&read);
         }
         let (values, failed) = match answer {
             Ok(values) => (values, None),

@@ -463,6 +463,16 @@ impl Expose {
         }
         self
     }
+    /// herdsman's `expose.features.find((f) => f.name === feature).withDescription(text)`
+    #[must_use]
+    pub fn set_description(mut self, feature: &str, text: &str) -> Self {
+        if let Some(f) =
+            (self.features.iter_mut().flatten()).find(|f| f.name.as_deref() == Some(feature))
+        {
+            f.description = Some(text.into());
+        }
+        self
+    }
     pub fn with_category(mut self, v: &str) -> Self {
         self.category = Some(v.into());
         self

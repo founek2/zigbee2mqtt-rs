@@ -16,7 +16,7 @@ from . import generic, light, thermostat, tuya, vendors  # noqa: F401 - they reg
 from .generic import EXTEND_ARGS, NUMERIC_PRESETS, generic_extend
 from .mutated import mutated
 from .registry import HANDLERS, NoMatch
-from .vendors import DEVELCO_PRESETS, VENDOR_EXTENDS
+from .vendors import DEVELCO_PRESETS, PART_EXTENDS, VENDOR_EXTENDS
 
 
 def extend(e: Extend) -> list[Fragment]:
@@ -35,7 +35,10 @@ def extend(e: Extend) -> list[Fragment]:
 def known_extend(e: Extend) -> list[Fragment]:
     if "part" in e:
         # one of the extends a call returned (dump.js `part`), not the call's whole result
-        raise Unsupported(f"extend {e['name']}[{e['part']}]")
+        part = PART_EXTENDS.get((e["name"], e["part"]))
+        if part is None or "args" not in e:
+            raise Unsupported(f"extend {e['name']}[{e['part']}]")
+        return [part(e["args"])]
     if e["name"].startswith("MUTATED"):
         return mutated(e)
     if "args" not in e:

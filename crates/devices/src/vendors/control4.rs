@@ -1,13 +1,18 @@
 //! `vibrantLight()` (devices/control4.ts): `m.light` for the Control4 Vibrant lamps, whose
-//! genLevelCtrl uses a 0-100 scale instead of 0-254 (a moveToLevel above 100 is ignored).
+//! genLevelCtrl uses a 0-100 scale instead of 0-254 (a moveToLevel above 100 is ignored); the
+//! SR260 remote's controller identity (`sr260()`).
 
 use std::sync::Arc;
 
 use serde_json::Value as Json;
 
 use crate::light::{LightArgs, light, map_number_range};
-use crate::{Extend, Fields, NativeSet, Payload, PayloadExt, SetMeta, number_json};
+use crate::{
+    CustomReadResponse, Extend, Fields, FixedRead, FixedReads, FixedValue, NativeSet, Payload,
+    PayloadExt, SetMeta, number_json,
+};
 use protocol::js;
+use protocol::zcl::dt;
 
 /// `scale(value, from, to)`: `Math.round(Number(value) * to / from)`, `null` / `undefined` as
 /// they are.
@@ -105,4 +110,41 @@ pub fn vibrant_light(args: &LightArgs) -> Extend {
         }
     }
     ext
+}
+
+/// `sr260()`'s `customReadResponse`: the SR260 keeps rejoining until its controller identity
+/// (attributes 8-10 of genPowerCfg on its endpoint 2, profile 0xC25D) is answered. Any other
+/// attribute it reads (0x000C, 0x0001) comes back unsupported; answering those with the identity
+/// makes it rejoin over and over. The coordinator's address is `c4Coordinator` of the device's
+/// meta, which its configure sets.
+static SR260_IDENTITY: FixedReads = FixedReads {
+    cluster: 0x0001,
+    endpoint: 2,
+    profile: 0xc25d,
+    src_endpoint: 2,
+    attributes: &[
+        FixedRead {
+            id: 8,
+            data_type: dt::UINT16,
+            value: FixedValue::Number(0),
+        },
+        FixedRead {
+            id: 9,
+            data_type: dt::IEEE_ADDR,
+            value: FixedValue::DeviceMeta("c4Coordinator"),
+        },
+        FixedRead {
+            id: 10,
+            data_type: dt::UINT8,
+            value: FixedValue::Number(2),
+        },
+    ],
+};
+
+/// The SR260's genPowerCfg reads on endpoint 2 answered with its controller identity.
+pub fn sr260_identity() -> Extend {
+    Extend {
+        read_response: Some(CustomReadResponse::Fixed(&SR260_IDENTITY)),
+        ..Extend::default()
+    }
 }

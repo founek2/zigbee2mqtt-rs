@@ -38,7 +38,8 @@
 // another on the same device: `{"do": "configure"}`, `{"do": "set", "key", "value"}` (a key with
 // an endpoint name, `state_l1`, routed to that endpoint as zigbee2mqtt does; `message` instead
 // of `value` for a whole `/set` payload), `{"do": "get", "key"}`,
-// `{"do": "receive", "cluster", "type", "data", "endpoint"}`, `{"do": "event", "event":
+// `{"do": "receive", "cluster", "type", "data", "endpoint"}` (with `frame`, the bytes of the ZCL
+// frame, for a `raw` message, and the `group_id` it was sent to), `{"do": "event", "event":
 // "start" | "announce" | "joined" | "network_address" | "interviewed"}`, `{"do": "options", "options"}`
 // (the user changes them), `{"do": "poll", "index"}`, `{"do": "timer",
 // "index"}` (a pending timer, when its time comes) and `{"do": "exposes"}`, each with the time
@@ -47,7 +48,8 @@
 // device gives its `endpoints` by ID: `{"clusters": [0], "outputs": [6], "binds": [64704], "reportings":
 // [{"cluster", "attribute", "type", "min", "max", "change", "code"}], "attributes":
 // {"<cluster>": {"<attribute>": value}}}` (the last are the values herdsman has cached), and
-// optionally its `app_version`, `sw_build_id` and `hw_version` (what a configure looks at).
+// optionally its `app_version`, `sw_build_id`, `hw_version` (what a configure looks at) and
+// `device_type` (`EndDevice`, ..: a fingerprint may match on it).
 // `device.interview()` is recorded as `{interview}`, a bind to a group as `{bind, group}`; a
 // step after which the device has other endpoints (`device.endpoints.splice`) records them.
 // A 64-bit value is `{"bigint": "123"}`, in the spec and in what is recorded.
@@ -145,6 +147,7 @@ function deviceOf(spec) {
       applicationVersion: spec.app_version,
       softwareBuildID: spec.sw_build_id,
       hardwareVersion: spec.hw_version,
+      ...(spec.device_type === undefined ? {} : { type: spec.device_type }),
     }),
   );
   // the spec's endpoints (a fingerprint may list them), else endpoint 1

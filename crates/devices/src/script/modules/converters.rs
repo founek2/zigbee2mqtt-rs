@@ -1,11 +1,28 @@
 //! `fz::*` / `tz::*`: the native converters.
 
-use rhai::{FuncRegistration, Map, Module};
+use rhai::{Array, FuncRegistration, Map, Module};
 
 use crate::script::RhaiResult;
 use crate::script::convert::{flag, opt_f64};
 use crate::script::extend_fns::cover_meta;
 use crate::{FromZigbee, converters, light};
+
+/// herdsman's `convert: () => { delete msg.data.x; }`: `fz::remove_attributes(cluster, types,
+/// attributes)` takes the attributes out of the message for the converters after it.
+fn remove_attributes(cluster: &str, types: Array, attributes: Array) -> RhaiResult<FromZigbee> {
+    let types = (types.iter())
+        .map(|t| t.to_string().parse::<crate::MessageType>())
+        .collect::<Result<_, _>>()
+        .map_err(|e| format!("fz::remove_attributes: {e}"))?;
+    Ok(FromZigbee {
+        cluster: cluster.into(),
+        types,
+        options: vec![],
+        convert: crate::FzImpl::RemoveAttributes(
+            attributes.iter().map(ToString::to_string).collect(),
+        ),
+    })
+}
 
 pub(in crate::script) fn fz_module() -> Module {
     let mut m = Module::new();
@@ -46,6 +63,7 @@ pub(in crate::script) fn fz_module() -> Module {
             });
         }
     }
+    FuncRegistration::new("remove_attributes").set_into_module(&mut m, remove_attributes);
     FuncRegistration::new("thermostat")
         .set_into_module(&mut m, || converters::thermostat::fz_thermostat(false));
     FuncRegistration::new("thermostat_weekly_schedule")
@@ -339,7 +357,7 @@ pub(in crate::script) fn tz_module() -> Module {
     // `{...tz.x, endpoints: ["l1", "l2"]}`: the converter only for those endpoints
     FuncRegistration::new("with_endpoints")
         .in_global_namespace()
-        .set_into_module(&mut m, |tz: crate::ToZigbee, endpoints: rhai::Array| {
+        .set_into_module(&mut m, |tz: crate::ToZigbee, endpoints: Array| {
             let names = endpoints.iter().map(ToString::to_string).collect();
             tz.with_endpoints(Some(names))
         });

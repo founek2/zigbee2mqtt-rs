@@ -111,6 +111,9 @@ pub enum FzImpl {
     /// to the definition's own converters and responders as an attribute report of the
     /// message's cluster and endpoint (the FP400's 0x8A frames).
     Decode(fn(&ZclMessage) -> Option<Payload>),
+    /// herdsman's `delete msg.data.x` in a converter: these attributes are taken out of the
+    /// message for the converters after it (Ariston's `ignoreRunningMode`)
+    RemoveAttributes(Vec<String>),
 }
 
 #[derive(Clone)]
@@ -137,7 +140,7 @@ impl FromZigbee {
     pub fn native(&self) -> Option<&NativeFz> {
         match &self.convert {
             FzImpl::Native(f) => Some(f),
-            FzImpl::Script(_) | FzImpl::Decode(_) => None,
+            FzImpl::Script(_) | FzImpl::Decode(_) | FzImpl::RemoveAttributes(_) => None,
         }
     }
 }

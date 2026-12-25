@@ -184,8 +184,15 @@ pub(super) fn action_json(def: &Definition, a: &Action, with_seq: bool) -> Json 
             attributes,
             ..
         }) => {
+            // an attribute with its data type as herdsman's `{value, type}`
             let values: Map<String, Json> = (attributes.iter())
-                .map(|(name, _, value)| (name.clone(), value.clone()))
+                .map(|(name, data_type, value)| {
+                    let value = match data_type {
+                        Some(t) => json!({"value": value, "type": t}),
+                        None => value.clone(),
+                    };
+                    (name.clone(), value)
+                })
                 .collect();
             json!({"send_report": cluster, "attributes": values})
         }
@@ -230,6 +237,9 @@ fn with_options(mut action: Json, options: &ZclOptions) -> Json {
     }
     if let Some(policy) = options.send_policy {
         action["options"]["sendPolicy"] = json!(policy.as_str());
+    }
+    if let Some(profile) = options.profile {
+        action["options"]["profileId"] = json!(profile);
     }
     if let Some(endpoint) = options.src_endpoint {
         action["options"]["srcEndpoint"] = json!(endpoint);
@@ -288,6 +298,17 @@ fn comparable_action(def: &Definition, action: &Json) -> Json {
             options.retain(|k, v| k != "disableDefaultResponse" || *v != json!(true));
         }
         options.retain(|k, v| k != "disableResponse" || *v != json!(false));
+        // what herdsman's `command` does with these values is what it does without them
+        // (Wiren Board passes the defaults of a frame)
+        options.retain(|k, v| {
+            let default = match k.as_str() {
+                "frameType" | "reservedBits" | "direction" => json!(0),
+                "writeUndiv" => json!(false),
+                "transactionSequenceNumber" => Json::Null,
+                _ => return true,
+            };
+            *v != default
+        });
         if options.is_empty() {
             action.as_object_mut().unwrap().remove("options");
         }
@@ -654,4 +675,10 @@ fn script_helpers_match_herdsman() {
 #[test]
 fn d4_tuya_switches_match_herdsman() {
     replay(include_str!("fixtures/d4.json"));
+}
+
+/// D5: the Lidl HG06467 Christmas lights: their modes, colors, effects and the state they keep.
+#[test]
+fn d5_tuya_lights_match_herdsman() {
+    replay(include_str!("fixtures/d5.json"));
 }

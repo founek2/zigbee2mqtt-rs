@@ -10,6 +10,7 @@ pub mod legrand;
 pub mod lumi;
 pub mod muller_licht;
 pub mod namron;
+pub mod nodon;
 pub mod philips;
 pub mod schneider_electric;
 pub mod shelly;

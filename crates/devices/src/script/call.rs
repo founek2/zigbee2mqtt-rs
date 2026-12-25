@@ -331,8 +331,13 @@ pub fn call_on_event(
     f: &ScriptFn,
     event: DeviceEvent,
     meta: &Meta,
+    data: Option<&Json>,
 ) -> Result<Vec<Action>> {
-    let args = vec![Dynamic::from(event.as_str()), meta_dyn(meta)];
+    let mut map = meta_map(meta);
+    if let Some(data) = data {
+        map.insert("event_data".into(), data.clone());
+    }
+    let args = vec![Dynamic::from(event.as_str()), to_dyn(&Json::Object(map))];
     actions(call(engine, f, args, || Context::of_meta(meta))?)
 }
 

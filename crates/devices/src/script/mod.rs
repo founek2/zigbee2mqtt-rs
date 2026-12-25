@@ -68,11 +68,11 @@ use crate::{Action, Extend, FromZigbee, ToZigbee};
 use convert::{flag, strings};
 use extend_fns::{battery_args, register_extends};
 use modules::{
-    access_module, bosch_module, buffer_module, develco_module, expose_module, fz_module,
-    ikea_module, legrand_module, lumi_module, namron_module, philips_module,
-    register_expose_builders, register_utils, schneider_electric_module, shelly_module,
-    somfy_module, sonoff_module, sunricher_module, tuya_module, tz_module, zcl_module,
-    zosung_module,
+    access_module, bosch_module, buffer_module, control4_module, develco_module, expose_module,
+    fz_module, ikea_module, legrand_module, lumi_module, namron_module, nodon_module,
+    philips_module, register_expose_builders, register_utils, schneider_electric_module,
+    shelly_module, somfy_module, sonoff_module, sunricher_module, tuya_module, tz_module,
+    zcl_module, zosung_module,
 };
 use protocol::types::Ieee;
 
@@ -179,10 +179,12 @@ pub fn engine_with_imports(store: Arc<DeviceStore>) -> (Engine, Collector, Impor
     engine.register_static_module("somfy", somfy_module().into());
     engine.register_static_module("schneider_electric", schneider_electric_module().into());
     engine.register_static_module("develco", develco_module().into());
+    engine.register_static_module("control4", control4_module().into());
     engine.register_static_module("bosch", bosch_module().into());
     engine.register_static_module("philips", philips_module().into());
     engine.register_static_module("ikea", ikea_module().into());
     engine.register_static_module("namron", namron_module().into());
+    engine.register_static_module("nodon", nodon_module().into());
     engine.register_static_module("legrand", legrand_module().into());
     engine.register_static_module("zosung", zosung_module().into());
     register_extends(&mut engine);

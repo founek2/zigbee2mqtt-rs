@@ -174,7 +174,8 @@ function can return several (`{...m.enumLookup(args), toZigbee}` →
 `[without_to_zigbee(enum_lookup(args)), extend(#{ to_zigbee: [..] })]`; `without_configure(ext)`
 drops the configure steps when the spread replaces them). `e::light_color_options()` is
 `e.light_color_options()`, `e::warning().remove_feature("level")` is
-`e.warning().removeFeature("level")`.
+`e.warning().removeFeature("level")`, and `e.light().features.find((f) => f.name ===
+"x").withDescription("..")` is `.set_description("x", "..")`.
 
 `prepareDefinition` behaviour is reproduced natively: calibration / precision options for
 numeric exposes are added automatically, and `linkquality` is appended. Don't add them by hand.
@@ -528,6 +529,12 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
 * **Control4**: `control4_vibrant_light(#{..})` (`control4.ts` `vibrantLight(args)`: herdsman's light,
   `m.light`'s map, with the 0-100 `genLevelCtrl` of the Vibrant bulbs; `brightness_percent` mapped,
   a plain ON keeps the previous brightness).
+  `control4::sr260_identity()` (the C4-SR260 remote's `customReadResponse`: its `genBasic` reads
+  on endpoint 2 of the Control4 profile 0xC25D are answered with the coordinator's address from
+  `meta.c4Coordinator`, which the script's configure sets with `zcl::set_device_meta(..)`).
+* **NodOn** (`lib/nodon.ts`): `nodon::pilot_wire(configure_reporting)` (`nodonPilotWire(..)`: the
+  `pilot_wire_mode` enum of `customClusterNodOnPilotWire`, its set, get and configure; the
+  cluster itself comes from the script's `m.deviceAddCustomCluster`).
 * **Zosung IR blasters** (`lib/zosung.ts`): clusters `zosung::ir_transmit_cluster()`, `ir_control_cluster()` (`zosungExtend.*`); `zosung::fz_send_ir_code_00()` .. `fz_send_ir_code_05()` (`fzZosung.*`: converters with a responder that answers the device, allowed in `from_zigbee`); `zosung::tz_ir_code_to_send()` (the `/set` waits until the device has the code, one transfer at a time over all devices), `zosung::tz_learn_ir_code()` (`tzZosung.*`). A local converter that changes the code first calls `zosung::tz_ir_code_to_send().convert_set(key, value, meta)` (`crates/devices/definitions/hobeian/zg_ir01.rhai`)
 * **Somfy**: `somfy::glydea_window_covering()` (`glydeaWindowCovering`: `m.windowCovering({controls:
   ["lift"]})` whose converters drop the Glydea motor's spurious position 0 after a stop)
@@ -615,6 +622,9 @@ Data type names (herdsman's `Zcl.DataType` in lower snake case, `data_type_from_
   extends (`lumiClickMode`, `lumiOperationMode`, ...).
 
 ## 5. Converters
+
+`delete msg.data.<attr>` in a converter listed before the others → `fz::remove_attributes(cluster,
+types, ["attr", ..])`: the converters after it see the message without those attributes.
 
 Native legacy converters: `fz::on_off()`, `fz::electrical_measurement()`, `fz::metering()` (power, energy, produced energy and the tier sums),
 `fz::device_temperature()`, `fz::temperature()`, `fz::humidity()` (`tz::temperature()`, `tz::humidity()`: get only), `tz::occupancy_timeout()`, `fz::battery()` /
@@ -1003,7 +1013,8 @@ comparison of `event.data.from` with `event.data.to`;
 utils.sleep(ms)` → `zcl::wait(ms)`). A handler with logic is a closure, `actions: |event, meta|
 [..]`: `event` is the name it fired for (one of `events`, `"deviceInterview:successful"` for a
 successful interview), `meta` the device's converter context (`meta.device`, `meta.state`,
-`meta.options`); it may use the store (`store_put`, `store_clear`) and returns the steps to send
+`meta.options`; for `"deviceOptionsChanged"` also `meta.event_data`, herdsman's `event.data`:
+`#{ from, to }`, the options before and after the change, `crates/devices/definitions/orvibo/t40w4z.rhai`); it may use the store (`store_put`, `store_clear`) and returns the steps to send
 (an action, actions or `()`). A failing step is logged and the next one runs; a throwing closure
 is logged and sends nothing. For herdsman's handler that stops at its first failure, return
 `[zcl::attempt(steps, [zcl::rethrow()])]` (`zcl::rethrow()` in a fallback fails with the error
@@ -1026,7 +1037,7 @@ respond: |msg, meta| [actions] }]` (definition or local extend key); they run af
 ## 7. Not supported from scripts (needs native Rust)
 
 * `onEvent` handlers that use the event's data beyond its name (`event.data.device` of another
-  device, `deviceOptionsChanged`, `deviceExposesChanged`), and periodic work started there
+  device, `deviceExposesChanged`), and periodic work started there
   (polling: use the native extends: Tuya time sync, `poll`, SONOFF).
 * Groups, scenes.
 * Answering requests the device sends (weather, irrigation records).
@@ -1058,6 +1069,13 @@ respond: |msg, meta| [actions] }]` (definition or local extend key); they run af
   `rhaiport compare` pass. Run every converter once in a test or a fixture.
 * At most 8 nested calls in a debug build (closures of `map` / `some` count): prefer a `for` loop to a
   closure that calls functions with closures of their own.
+* `arr.index_of(x)` with a string `x` looks up a *function* of that name: write a `for` loop for
+  JavaScript's `indexOf(value)`. `arr.contains(x)` compares values.
+* Maps sort their keys, so a JavaScript object literal whose order matters (a lookup the exposes
+  list, gestures matched in order) is an array of `[key, value]` pairs.
+* `zcl::optional(action)` takes one action; wrap each of several in its own `zcl::optional`, or
+  use `zcl::attempt([..], [])`.
+* There is no `char()`: `buffer.to_latin1()` turns bytes into text.
 * `switch` arms with no match yield `()`; a converter returning `()` publishes nothing.
 * Strings: `"a,b".split(",")[0]`, `x.to_string()`, `parse_int("12")`. Arrays: `for x in arr`,
   `arr.len()`.

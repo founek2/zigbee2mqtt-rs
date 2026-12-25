@@ -13,9 +13,7 @@ New in 26.139.0 and not ported yet (counted in the batch named):
 | Device | Batch | Needs |
 | --- | --- | --- |
 | Intelbras IFR 7001 | B4 | the lock's encrypted session (key exchange, credential enrollment state machine) |
-| Control4 C4-SR260 | D5 | its local extend `sr260()`: `customReadResponse` and the Control4 interview quirk |
 | EDF Lab ZIGBEE_ERL | D5 | its electricity meter clusters (`edflabExtend` of `edflab.ts`) |
-| Tuya T000R_ZG | D5 | its local extend. The definition meta `timeout` is accepted where every `toZigbee` is a legacy one (07703L, HT-10, SA12IZL and R7049 are ported) |
 
 Contents:
 
@@ -113,7 +111,7 @@ it agreed before writing them.
 | **D2g** | Legrand, Develco, Ubisys, OSRAM, AduroSmart, eWeLink | 36 | 0 | L | B6, B8, B9 | done |
 | **D3** | Remotes and switches with own protocols (Terncy, Candeo, Heiman, Livolo, ...) | 61 | 16 | L | B8 | partly: Terncy (13), Heiman (12), Candeo (13), Yandex (4), Third Reality (3) done; Livolo (10), Yokis (6) left |
 | **D4** | DIY and small makers | 83 | 29 | L | B5, B7 | partly: 54 done (Bituo Technik, ShinaSystem, SmartThings, Centralite, DIYRuZ, Niko, EasyIoT, custom_devices_diy, xyzroe, ...) |
-| **D5** | Long tail: vendor files with 1 to 3 definitions each | 98 | 61 | XL | | partly: about 40 done (Aurora's rotary dimmers, Zemismart's ZM-CSW032-D, ZMS-206US-4, ZMZ609-2 among them); Control4 C4-SR260, EDF Lab ZIGBEE_ERL, Tuya T000R_ZG new |
+| **D5** | Long tail: vendor files with 1 to 3 definitions each | 98 | 41 | XL | | partly: about 60 done (Aurora's rotary dimmers, Zemismart's ZM-CSW032-D, ZMS-206US-4, ZMZ609-2, Control4 C4-SR260, Lidl HG06467, MiBoxer FUT089Z, Tuya T000R_ZG, ORVIBO T40W4Z among them); EDF Lab ZIGBEE_ERL new |
 
 Totals per phase (the effort is the estimate when the plan was made):
 
@@ -122,7 +120,7 @@ Totals per phase (the effort is the estimate when the plan was made):
 | A | 84 | 1 to 1.5 weeks | 0 |
 | B | 128 | 7 weeks | 1 |
 | C | 124 | 5 to 6 weeks | 0 |
-| D | 452 | 14 weeks | 106 |
+| D | 452 | 14 weeks | 86 |
 
 Phases A to C are done except for the leftovers their outcomes name. What is left needs vendor
 code or hand ports; by payoff:

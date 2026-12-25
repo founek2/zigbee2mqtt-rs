@@ -8,8 +8,11 @@ use std::sync::Arc;
 use serde_json::{Value as Json, json};
 
 use super::Zigbee;
-use adapter::COORDINATOR_ENDPOINT;
-use devices::{CachedReads, CustomCluster, CustomReadResponse, Definition, DefinitionBody};
+use adapter::{COORDINATOR_ENDPOINT, HA_PROFILE};
+use devices::{
+    CachedReads, CustomCluster, CustomReadResponse, Definition, DefinitionBody, FixedReads,
+    FixedValue,
+};
 use model::database::DeviceRecord;
 use model::time_service::time_attributes;
 use protocol::zcl::{self, Frame, cmd, dt};
@@ -104,7 +107,8 @@ fn custom_time(start: CustomReadResponse) -> Option<Answers> {
         }
         CustomReadResponse::ZclVersion
         | CustomReadResponse::AppVersion
-        | CustomReadResponse::Cached(_) => return None,
+        | CustomReadResponse::Cached(_)
+        | CustomReadResponse::Fixed(_) => return None,
     })
 }
 
@@ -136,6 +140,23 @@ fn cached(
     }
     by_id.append(&mut by_name);
     Some(by_id)
+}
+
+/// [`CustomReadResponse::Fixed`]: the listed attributes asked for, by ascending ID and once
+/// each, as herdsman's `readResponse` goes through a JavaScript object's number keys.
+fn fixed(reads: &FixedReads, attributes: &[u16], device: Option<&DeviceRecord>) -> Answers {
+    let mut ids = attributes.to_vec();
+    ids.sort_unstable();
+    ids.dedup();
+    let value = |id: u16| {
+        let read = reads.attributes.iter().find(|a| a.id == id)?;
+        let value = match read.value {
+            FixedValue::Number(n) => Json::from(n),
+            FixedValue::DeviceMeta(key) => device?.meta.get(key).filter(|v| !v.is_null())?.clone(),
+        };
+        Some((read.data_type, value))
+    };
+    ids.into_iter().map(|id| (id, value(id))).collect()
 }
 
 /// The genBasic attribute `id` as a definition's custom genBasic declares it (herdsman's
@@ -214,18 +235,33 @@ impl Zigbee {
             Some(CustomReadResponse::Cached(reads)) if reads.cluster == cluster => Some(reads),
             _ => None,
         };
-        let from_cache = reads.zip(self.device_by_nwk(nwk)).and_then(|(reads, dev)| {
-            cached(reads, &attributes, &dev, endpoint).map(|a| (reads, a))
-        });
-        // Schneider Electric's answers repeat the manufacturer code of the request
-        let (src_endpoint, manufacturer_code, records) = match from_cache {
-            Some((reads, answers)) => {
-                let code = request.header.manufacturer_code;
-                (reads.src_endpoint, code, answers)
+        let fixed_reads = match def.and_then(|d| d.read_response) {
+            Some(CustomReadResponse::Fixed(f))
+                if (f.cluster, f.endpoint) == (cluster, endpoint) =>
+            {
+                Some(f)
             }
-            None => {
+            _ => None,
+        };
+        let device = (reads.is_some() || fixed_reads.is_some())
+            .then(|| self.device_by_nwk(nwk))
+            .flatten();
+        let from_cache = reads
+            .zip(device.as_deref())
+            .and_then(|(reads, dev)| cached(reads, &attributes, dev, endpoint).map(|a| (reads, a)));
+        // Schneider Electric's answers repeat the manufacturer code of the request
+        let (from, manufacturer_code, records) = match (from_cache, fixed_reads) {
+            (Some((reads, answers)), _) => {
+                let code = request.header.manufacturer_code;
+                ((reads.src_endpoint, HA_PROFILE), code, answers)
+            }
+            (None, Some(f)) => {
+                let answers = fixed(f, &attributes, device.as_deref());
+                ((f.src_endpoint, f.profile), None, answers)
+            }
+            (None, None) => {
                 let answers = records(cluster, &attributes, def.map(|d| &*d.body));
-                (COORDINATOR_ENDPOINT, None, answers)
+                ((COORDINATOR_ENDPOINT, HA_PROFILE), None, answers)
             }
         };
         let response = Frame {
@@ -241,7 +277,7 @@ impl Zigbee {
         };
         let this = self.clone();
         self.tasks.spawn(async move {
-            let answer = this.send_frame_from(src_endpoint, nwk, endpoint, cluster, &response);
+            let answer = this.send_frame_from(from, nwk, endpoint, cluster, &response);
             if let Err(e) = answer.await {
                 tracing::error!("Read response to {nwk:#06x} failed ({e})");
             }
