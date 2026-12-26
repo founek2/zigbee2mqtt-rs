@@ -188,6 +188,28 @@ pub(super) fn register_basic(engine: &mut Engine) {
             ))
         },
     );
+    // stuckatprototype `whenClusterPresent(cluster, extend)` → `when_cluster_present(ext, cluster)`
+    engine.register_fn(
+        "when_cluster_present",
+        |ext: Extend, cluster: &str| -> RhaiResult<Extend> {
+            let id = protocol::zcl::resolve_cluster(cluster)
+                .ok_or_else(|| format!("when_cluster_present: unknown cluster '{cluster}'"))?;
+            Ok(extends::when_cluster_present(ext, cluster, id))
+        },
+    );
+    // `device.customReadResponse = (frame) => frame.isCluster(cluster)`: the device's reads of the
+    // cluster get no answer
+    engine.register_fn(
+        "ignore_read_requests",
+        |cluster: &str| -> RhaiResult<Extend> {
+            let id = protocol::zcl::resolve_cluster(cluster)
+                .ok_or_else(|| format!("ignore_read_requests: unknown cluster '{cluster}'"))?;
+            Ok(Extend {
+                read_response: Some(crate::CustomReadResponse::Ignore(id)),
+                ..Extend::default()
+            })
+        },
+    );
     // m.illuminance({reporting}): default reporting 10 s / 1 h / 5
     const ILLUMINANCE_REPORTING: ReportingConfig = ReportingConfig {
         min: 10,
@@ -286,14 +308,16 @@ pub(super) fn register_battery_helpers(engine: &mut Engine) {
         },
     );
     // a named curve of herdsman's `batteryVoltageToPercentage` ("3V_2100", "3V_1500_2800")
-    engine.register_fn(
-        "battery_voltage_to_percentage",
-        |v: f64, curve: &str| -> RhaiResult<i64> {
-            let curve = converters::VoltageToPercentage::named(curve)
-                .ok_or_else(|| format!("battery_voltage_to_percentage: unknown curve '{curve}'"))?;
-            Ok(curve.percentage(v))
-        },
-    );
+    fn on_curve(v: f64, curve: &str) -> RhaiResult<i64> {
+        let curve = converters::VoltageToPercentage::named(curve)
+            .ok_or_else(|| format!("battery_voltage_to_percentage: unknown curve '{curve}'"))?;
+        Ok(curve.percentage(v))
+    }
+    engine.register_fn("battery_voltage_to_percentage", on_curve);
+    #[expect(clippy::cast_precision_loss, reason = "a voltage in mV")]
+    engine.register_fn("battery_voltage_to_percentage", |v: i64, curve: &str| {
+        on_curve(v as f64, curve)
+    });
 }
 
 /// A `manufacturer_zone_attributes` entry: `#{ name, bit, value_on, value_off, description,

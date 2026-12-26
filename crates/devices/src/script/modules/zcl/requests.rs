@@ -3,7 +3,7 @@
 use rhai::{Array, Dynamic, FuncRegistration, Map, Module};
 use serde_json::Value as Json;
 
-use super::options::{Options, REQUEST, RESPONSE};
+use super::options::{DEFAULT_RESPONSE, Options, REQUEST, RESPONSE};
 use crate::action::TimeEpoch;
 use crate::extends::{
     MEASUREMENT_REPORTING, configure_for_binding, configure_for_reading, configure_for_reporting,
@@ -299,7 +299,7 @@ fn reporting_item(
 }
 
 fn configure_reporting(cluster: &str, items: Vec<ReportingItem>, opts: &Map) -> RhaiResult<Action> {
-    let o = Options::new("report", opts, &[REQUEST])?;
+    let o = Options::new("report", opts, &[REQUEST, DEFAULT_RESPONSE])?;
     o.wrap(ZclAction::ConfigureReporting {
         endpoint: o.endpoint()?,
         cluster: cluster.into(),

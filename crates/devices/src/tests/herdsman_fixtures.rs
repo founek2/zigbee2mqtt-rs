@@ -210,8 +210,15 @@ pub(super) fn action_json(def: &Definition, a: &Action, with_seq: bool) -> Json 
             manufacturer_code,
             ..
         }) => {
+            // an attribute of herdsman's clusters given by its ID (`{ID: 0, type}`) as herdsman's
+            // recorder names it
+            let standard = protocol::zcl::resolve_cluster(cluster);
+            let name = |attribute: &str| match (attribute.parse(), standard) {
+                (Ok(id), Some(c)) => protocol::zcl::attribute_name(c, id),
+                _ => attribute.to_string(),
+            };
             let items: Vec<Json> = (items.iter())
-                .map(|i| json!([i.attribute, i.min, i.max, i.change]))
+                .map(|i| json!([name(&i.attribute), i.min, i.max, i.change]))
                 .collect();
             let mut out = json!({"report": cluster, "items": items});
             if let Some(code) = manufacturer_code {
@@ -316,7 +323,8 @@ fn comparable_action(def: &Definition, action: &Json) -> Json {
     let (Some(cluster), Some(payload)) = (action["command"].as_str(), action.get("payload")) else {
         return action;
     };
-    let name = action["name"].as_str().expect("a command name");
+    // a command herdsman's caller gives by its ID (`sprut.sendCommand`) or by its name
+    let name = CommandKey::of_json(&action["name"]);
     // NaN, which is `null` in the fixture, is written as 0
     let mut payload = payload.clone();
     for value in payload
@@ -328,11 +336,7 @@ fn comparable_action(def: &Definition, action: &Json) -> Json {
             *value = json!(0);
         }
     }
-    let command = ZclCommand::with(
-        cluster,
-        CommandKey::Name(name.into()),
-        CommandPayload::Params(data(payload)),
-    );
+    let command = ZclCommand::with(cluster, name, CommandPayload::Params(data(payload)));
     let mut out = json!({"command": cluster, "frame": frame(def.clusters(), &command)});
     for key in ["options", "endpoint"] {
         if let Some(value) = action.get(key) {

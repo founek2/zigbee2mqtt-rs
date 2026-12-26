@@ -30,6 +30,10 @@ pub(super) const REQUEST: &[&str] = &[
 /// `{disableDefaultResponse}`).
 pub(super) const RESPONSE: &[&str] = &["disable_response", "disable_default_response"];
 
+/// `{disableDefaultResponse: false}` of a configure reporting, which herdsman sends with the flag
+/// set otherwise.
+pub(super) const DEFAULT_RESPONSE: &[&str] = &["disable_default_response"];
+
 pub(super) struct Options<'a> {
     function: &'static str,
     map: &'a Map,
@@ -105,8 +109,10 @@ impl<'a> Options<'a> {
             ),
         };
         // of a command `false` is herdsman's default already
-        let default_response = matches!(self.function, "read" | "write" | "write_local_time")
-            && self.map.contains_key("disable_default_response")
+        let default_response = matches!(
+            self.function,
+            "read" | "write" | "write_local_time" | "report"
+        ) && self.map.contains_key("disable_default_response")
             && !self.flag("disable_default_response")?;
         Ok(ZclOptions {
             default_response,

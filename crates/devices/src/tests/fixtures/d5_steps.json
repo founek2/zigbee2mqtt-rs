@@ -3658,5 +3658,7108 @@
   ],
   "messages": [],
   "sets": []
+ },
+ {
+  "model": "756200643",
+  "model_id": "SEMOTE",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3
+    ],
+    "outputs": [
+     6,
+     8,
+     768
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 1,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 1,
+       "bind": "genLevelCtrl"
+      },
+      {
+       "endpoint": 1,
+       "bind": "lightingColorCtrl"
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "commandOnWithRecallGlobalScene",
+    "data": {},
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "action": "on_double"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "commandOffWithEffect",
+    "data": {
+     "effectid": 0,
+     "effectvariant": 0
+    },
+    "endpoint": 1,
+    "group_id": 5,
+    "expected": {
+     "state": {
+      "action": "off_double",
+      "action_group": 5
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "commandOn",
+    "data": {},
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "action": "on"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "A319463",
+  "model_id": "Emotion",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     6,
+     8,
+     768
+    ]
+   },
+   "2": {
+    "clusters": [
+     6,
+     8,
+     768
+    ]
+   },
+   "242": {
+    "clusters": [
+     33
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "lightingColorCtrl",
+       "attributes": [
+        "colorCapabilities"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "lightingColorCtrl",
+       "attributes": [
+        "colorTempPhysicalMin",
+        "colorTempPhysicalMax"
+       ]
+      },
+      {
+       "endpoint": 2,
+       "read": "lightingColorCtrl",
+       "attributes": [
+        "colorCapabilities"
+       ]
+      },
+      {
+       "endpoint": 2,
+       "read": "lightingColorCtrl",
+       "attributes": [
+        "colorTempPhysicalMin",
+        "colorTempPhysicalMax"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "type": "light",
+       "endpoint": "l1",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "l1",
+         "property": "state_l1",
+         "description": "On/off state of this light",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        },
+        {
+         "name": "brightness",
+         "label": "Brightness",
+         "access": 7,
+         "type": "numeric",
+         "endpoint": "l1",
+         "property": "brightness_l1",
+         "description": "Brightness of this light",
+         "value_max": 254,
+         "value_min": 0
+        },
+        {
+         "name": "color_temp",
+         "label": "Color temp",
+         "access": 7,
+         "type": "numeric",
+         "endpoint": "l1",
+         "property": "color_temp_l1",
+         "description": "Color temperature of this light",
+         "unit": "mired",
+         "value_max": 454,
+         "value_min": 153,
+         "presets": [
+          {
+           "name": "coolest",
+           "value": 153,
+           "description": "Coolest temperature supported"
+          },
+          {
+           "name": "cool",
+           "value": 250,
+           "description": "Cool temperature (250 mireds / 4000 Kelvin)"
+          },
+          {
+           "name": "neutral",
+           "value": 370,
+           "description": "Neutral temperature (370 mireds / 2700 Kelvin)"
+          },
+          {
+           "name": "warm",
+           "value": 454,
+           "description": "Warm temperature (454 mireds / 2200 Kelvin)"
+          },
+          {
+           "name": "warmest",
+           "value": 454,
+           "description": "Warmest temperature supported"
+          }
+         ]
+        },
+        {
+         "name": "color_temp_startup",
+         "label": "Color temp startup",
+         "access": 7,
+         "type": "numeric",
+         "endpoint": "l1",
+         "property": "color_temp_startup_l1",
+         "description": "Color temperature after cold power on of this light",
+         "unit": "mired",
+         "value_max": 454,
+         "value_min": 153,
+         "presets": [
+          {
+           "name": "coolest",
+           "value": 153,
+           "description": "Coolest temperature supported"
+          },
+          {
+           "name": "cool",
+           "value": 250,
+           "description": "Cool temperature (250 mireds / 4000 Kelvin)"
+          },
+          {
+           "name": "neutral",
+           "value": 370,
+           "description": "Neutral temperature (370 mireds / 2700 Kelvin)"
+          },
+          {
+           "name": "warm",
+           "value": 454,
+           "description": "Warm temperature (454 mireds / 2200 Kelvin)"
+          },
+          {
+           "name": "warmest",
+           "value": 454,
+           "description": "Warmest temperature supported"
+          },
+          {
+           "name": "previous",
+           "value": 65535,
+           "description": "Restore previous color_temp on cold power on"
+          }
+         ]
+        },
+        {
+         "name": "color_xy",
+         "label": "Color (X/Y)",
+         "access": 7,
+         "type": "composite",
+         "endpoint": "l1",
+         "property": "color_l1",
+         "description": "Color of this light in the CIE 1931 color space (x/y)",
+         "features": [
+          {
+           "name": "x",
+           "label": "X",
+           "access": 7,
+           "type": "numeric",
+           "property": "x"
+          },
+          {
+           "name": "y",
+           "label": "Y",
+           "access": 7,
+           "type": "numeric",
+           "property": "y"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "light",
+       "endpoint": "l2",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "l2",
+         "property": "state_l2",
+         "description": "On/off state of this light",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        },
+        {
+         "name": "brightness",
+         "label": "Brightness",
+         "access": 7,
+         "type": "numeric",
+         "endpoint": "l2",
+         "property": "brightness_l2",
+         "description": "Brightness of this light",
+         "value_max": 254,
+         "value_min": 0
+        },
+        {
+         "name": "color_temp",
+         "label": "Color temp",
+         "access": 7,
+         "type": "numeric",
+         "endpoint": "l2",
+         "property": "color_temp_l2",
+         "description": "Color temperature of this light",
+         "unit": "mired",
+         "value_max": 454,
+         "value_min": 153,
+         "presets": [
+          {
+           "name": "coolest",
+           "value": 153,
+           "description": "Coolest temperature supported"
+          },
+          {
+           "name": "cool",
+           "value": 250,
+           "description": "Cool temperature (250 mireds / 4000 Kelvin)"
+          },
+          {
+           "name": "neutral",
+           "value": 370,
+           "description": "Neutral temperature (370 mireds / 2700 Kelvin)"
+          },
+          {
+           "name": "warm",
+           "value": 454,
+           "description": "Warm temperature (454 mireds / 2200 Kelvin)"
+          },
+          {
+           "name": "warmest",
+           "value": 454,
+           "description": "Warmest temperature supported"
+          }
+         ]
+        },
+        {
+         "name": "color_temp_startup",
+         "label": "Color temp startup",
+         "access": 7,
+         "type": "numeric",
+         "endpoint": "l2",
+         "property": "color_temp_startup_l2",
+         "description": "Color temperature after cold power on of this light",
+         "unit": "mired",
+         "value_max": 454,
+         "value_min": 153,
+         "presets": [
+          {
+           "name": "coolest",
+           "value": 153,
+           "description": "Coolest temperature supported"
+          },
+          {
+           "name": "cool",
+           "value": 250,
+           "description": "Cool temperature (250 mireds / 4000 Kelvin)"
+          },
+          {
+           "name": "neutral",
+           "value": 370,
+           "description": "Neutral temperature (370 mireds / 2700 Kelvin)"
+          },
+          {
+           "name": "warm",
+           "value": 454,
+           "description": "Warm temperature (454 mireds / 2200 Kelvin)"
+          },
+          {
+           "name": "warmest",
+           "value": 454,
+           "description": "Warmest temperature supported"
+          },
+          {
+           "name": "previous",
+           "value": 65535,
+           "description": "Restore previous color_temp on cold power on"
+          }
+         ]
+        },
+        {
+         "name": "color_xy",
+         "label": "Color (X/Y)",
+         "access": 7,
+         "type": "composite",
+         "endpoint": "l2",
+         "property": "color_l2",
+         "description": "Color of this light in the CIE 1931 color space (x/y)",
+         "features": [
+          {
+           "name": "x",
+           "label": "X",
+           "access": 7,
+           "type": "numeric",
+           "property": "x"
+          },
+          {
+           "name": "y",
+           "label": "Y",
+           "access": 7,
+           "type": "numeric",
+           "property": "y"
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state_l2",
+    "value": "ON",
+    "expected": {
+     "state": {
+      "state": "ON"
+     },
+     "actions": [
+      {
+       "endpoint": 2,
+       "command": "genOnOff",
+       "name": "on",
+       "payload": {}
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "brightness_l1",
+    "value": 100,
+    "expected": {
+     "state": {
+      "brightness": 100,
+      "state": "ON"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "genLevelCtrl",
+       "name": "moveToLevelWithOnOff",
+       "payload": {
+        "level": 100,
+        "transtime": 0,
+        "optionsMask": 0,
+        "optionsOverride": 0
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "color_temp_l2",
+    "value": 300,
+    "expected": {
+     "state": {
+      "color_mode": "color_temp",
+      "color_temp": 300
+     },
+     "actions": [
+      {
+       "endpoint": 2,
+       "command": "lightingColorCtrl",
+       "name": "moveToColorTemp",
+       "payload": {
+        "colortemp": 300,
+        "transtime": 0,
+        "optionsMask": 0,
+        "optionsOverride": 0
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "attributeReport",
+    "data": {
+     "onOff": 1
+    },
+    "endpoint": 2,
+    "expected": {
+     "state": {
+      "state_l2": "ON"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "AirCube",
+  "model_id": "AirCube",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     1026,
+     1029,
+     64513,
+     13,
+     1037
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "msTemperatureMeasurement"
+      },
+      {
+       "endpoint": 1,
+       "report": "msTemperatureMeasurement",
+       "items": [
+        [
+         "measuredValue",
+         10,
+         60,
+         50
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msTemperatureMeasurement",
+       "attributes": [
+        "measuredValue"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "msRelativeHumidity"
+      },
+      {
+       "endpoint": 1,
+       "report": "msRelativeHumidity",
+       "items": [
+        [
+         "measuredValue",
+         10,
+         60,
+         100
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msRelativeHumidity",
+       "attributes": [
+        "measuredValue"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "aircubeAirQuality"
+      },
+      {
+       "endpoint": 1,
+       "report": "aircubeAirQuality",
+       "items": [
+        [
+         "0",
+         10,
+         60,
+         50
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "aircubeAirQuality",
+       "attributes": [
+        0
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "aircubeAirQuality"
+      },
+      {
+       "endpoint": 1,
+       "report": "aircubeAirQuality",
+       "items": [
+        [
+         "1",
+         10,
+         60,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "aircubeAirQuality",
+       "attributes": [
+        1
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "aircubeAirQuality"
+      },
+      {
+       "endpoint": 1,
+       "report": "aircubeAirQuality",
+       "items": [
+        [
+         "2",
+         10,
+         60,
+         5
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "aircubeAirQuality",
+       "attributes": [
+        2
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "genAnalogOutput"
+      },
+      {
+       "endpoint": 1,
+       "report": "genAnalogOutput",
+       "items": [
+        [
+         "presentValue",
+         10,
+         60,
+         5
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genAnalogOutput",
+       "attributes": [
+        "presentValue"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "msCO2"
+      },
+      {
+       "endpoint": 1,
+       "report": "msCO2",
+       "items": [
+        [
+         "measuredValue",
+         10,
+         3600,
+         0.00005
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msCO2",
+       "attributes": [
+        "measuredValue"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "name": "temperature",
+       "label": "Temperature",
+       "access": 5,
+       "type": "numeric",
+       "property": "temperature",
+       "description": "Measured temperature value",
+       "unit": "°C"
+      },
+      {
+       "name": "humidity",
+       "label": "Humidity",
+       "access": 5,
+       "type": "numeric",
+       "property": "humidity",
+       "description": "Measured relative humidity",
+       "unit": "%"
+      },
+      {
+       "name": "eco2",
+       "label": "Equivalent CO2",
+       "access": 5,
+       "type": "numeric",
+       "property": "eco2",
+       "description": "Equivalent CO2 estimated from VOC (ENS16x)",
+       "unit": "ppm",
+       "value_max": 8192,
+       "value_min": 400
+      },
+      {
+       "name": "voc",
+       "label": "VOC parts",
+       "access": 5,
+       "type": "numeric",
+       "property": "voc",
+       "description": "Equivalent total VOC (tVOC)",
+       "unit": "ppb",
+       "value_max": 65535,
+       "value_min": 0
+      },
+      {
+       "name": "aqi",
+       "label": "VOC level",
+       "access": 5,
+       "type": "numeric",
+       "property": "aqi",
+       "description": "TVOC-derived VOC level (0-500)",
+       "value_max": 500,
+       "value_min": 0
+      },
+      {
+       "name": "brightness",
+       "label": "Brightness",
+       "access": 7,
+       "type": "numeric",
+       "property": "brightness",
+       "description": "LED brightness",
+       "unit": "%",
+       "value_max": 100,
+       "value_min": 0,
+       "value_step": 1
+      },
+      {
+       "name": "co2",
+       "label": "CO2",
+       "access": 5,
+       "type": "numeric",
+       "property": "co2",
+       "description": "Measured value",
+       "unit": "ppm"
+      },
+      {
+       "name": "identify",
+       "label": "Identify",
+       "access": 2,
+       "type": "enum",
+       "property": "identify",
+       "description": "Initiate device identification",
+       "category": "config",
+       "values": [
+        "identify"
+       ]
+      }
+     ],
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "AirCube",
+  "model_id": "AirCube",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     1026,
+     1029,
+     64513,
+     13,
+     1024
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "msTemperatureMeasurement"
+      },
+      {
+       "endpoint": 1,
+       "report": "msTemperatureMeasurement",
+       "items": [
+        [
+         "measuredValue",
+         10,
+         60,
+         50
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msTemperatureMeasurement",
+       "attributes": [
+        "measuredValue"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "msRelativeHumidity"
+      },
+      {
+       "endpoint": 1,
+       "report": "msRelativeHumidity",
+       "items": [
+        [
+         "measuredValue",
+         10,
+         60,
+         100
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msRelativeHumidity",
+       "attributes": [
+        "measuredValue"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "aircubeAirQuality"
+      },
+      {
+       "endpoint": 1,
+       "report": "aircubeAirQuality",
+       "items": [
+        [
+         "0",
+         10,
+         60,
+         50
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "aircubeAirQuality",
+       "attributes": [
+        0
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "aircubeAirQuality"
+      },
+      {
+       "endpoint": 1,
+       "report": "aircubeAirQuality",
+       "items": [
+        [
+         "1",
+         10,
+         60,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "aircubeAirQuality",
+       "attributes": [
+        1
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "aircubeAirQuality"
+      },
+      {
+       "endpoint": 1,
+       "report": "aircubeAirQuality",
+       "items": [
+        [
+         "2",
+         10,
+         60,
+         5
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "aircubeAirQuality",
+       "attributes": [
+        2
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "genAnalogOutput"
+      },
+      {
+       "endpoint": 1,
+       "report": "genAnalogOutput",
+       "items": [
+        [
+         "presentValue",
+         10,
+         60,
+         5
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genAnalogOutput",
+       "attributes": [
+        "presentValue"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "msIlluminanceMeasurement"
+      },
+      {
+       "endpoint": 1,
+       "report": "msIlluminanceMeasurement",
+       "items": [
+        [
+         "measuredValue",
+         10,
+         3600,
+         5
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msIlluminanceMeasurement",
+       "attributes": [
+        "measuredValue"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "name": "temperature",
+       "label": "Temperature",
+       "access": 5,
+       "type": "numeric",
+       "property": "temperature",
+       "description": "Measured temperature value",
+       "unit": "°C"
+      },
+      {
+       "name": "humidity",
+       "label": "Humidity",
+       "access": 5,
+       "type": "numeric",
+       "property": "humidity",
+       "description": "Measured relative humidity",
+       "unit": "%"
+      },
+      {
+       "name": "eco2",
+       "label": "Equivalent CO2",
+       "access": 5,
+       "type": "numeric",
+       "property": "eco2",
+       "description": "Equivalent CO2 estimated from VOC (ENS16x)",
+       "unit": "ppm",
+       "value_max": 8192,
+       "value_min": 400
+      },
+      {
+       "name": "voc",
+       "label": "VOC parts",
+       "access": 5,
+       "type": "numeric",
+       "property": "voc",
+       "description": "Equivalent total VOC (tVOC)",
+       "unit": "ppb",
+       "value_max": 65535,
+       "value_min": 0
+      },
+      {
+       "name": "aqi",
+       "label": "VOC level",
+       "access": 5,
+       "type": "numeric",
+       "property": "aqi",
+       "description": "TVOC-derived VOC level (0-500)",
+       "value_max": 500,
+       "value_min": 0
+      },
+      {
+       "name": "brightness",
+       "label": "Brightness",
+       "access": 7,
+       "type": "numeric",
+       "property": "brightness",
+       "description": "LED brightness",
+       "unit": "%",
+       "value_max": 100,
+       "value_min": 0,
+       "value_step": 1
+      },
+      {
+       "name": "illuminance",
+       "label": "Illuminance",
+       "access": 5,
+       "type": "numeric",
+       "property": "illuminance",
+       "description": "Measured illuminance. 0 = too low to be measured",
+       "unit": "lx"
+      },
+      {
+       "name": "identify",
+       "label": "Identify",
+       "access": 2,
+       "type": "enum",
+       "property": "identify",
+       "description": "Initiate device identification",
+       "category": "config",
+       "values": [
+        "identify"
+       ]
+      }
+     ],
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "BSD29/BSD59",
+  "model_id": "CK-BL702-SWP-01(7020)",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     6,
+     64529
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 1,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         3600,
+         0
+        ]
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "64529",
+    "type": "attributeReport",
+    "data": {
+     "28676": 520,
+     "28677": 230100,
+     "28678": 12345
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "power": 12.35,
+      "voltage": 230.1,
+      "current": 0.52
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "64529",
+    "type": "readResponse",
+    "data": {
+     "28676": 7
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "current": 0.01
+     },
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "Espressif-ZigbeeRangeExtender",
+  "model_id": "ZigbeeRangeExtender",
+  "manufacturer": "Espressif",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "genBasic"
+      },
+      {
+       "endpoint": 1,
+       "report": "genBasic",
+       "items": [
+        [
+         "zclVersion",
+         0,
+         3600,
+         0
+        ]
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "Espressif-ZigbeeRangeExtender",
+  "model_id": "ZigbeeRangeExtender",
+  "manufacturer": "Espressif",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     3
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "Espressif-ZigbeeRangeExtender",
+  "model_id": "ZigbeeRangeExtender",
+  "manufacturer": "Espressif",
+  "endpoints": {
+   "2": {
+    "clusters": [
+     0
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "ITCMDR_Click",
+  "model_id": "ITCMDR_Click",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     18
+    ]
+   },
+   "2": {
+    "clusters": [
+     18
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "genPowerCfg"
+      },
+      {
+       "endpoint": 1,
+       "bind": "genMultistateInput"
+      },
+      {
+       "endpoint": 2,
+       "bind": "genMultistateInput"
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genMultistateInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 2
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "action": "double"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genMultistateInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 0
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "action": "hold"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genMultistateInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 4
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "action": "quadruple"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genMultistateInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 9
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "action": "many"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genMultistateInput",
+    "type": "readResponse",
+    "data": {
+     "presentValue": 255
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "action": "release"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genMultistateInput",
+    "type": "attributeReport",
+    "data": {
+     "outOfService": 0
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "KMPCIL-tag-001",
+  "model_id": "tagv1",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     1026,
+     15
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "msTemperatureMeasurement"
+      },
+      {
+       "endpoint": 1,
+       "bind": "genPowerCfg"
+      },
+      {
+       "endpoint": 1,
+       "bind": "genBinaryInput"
+      },
+      {
+       "endpoint": 1,
+       "report": "genPowerCfg",
+       "items": [
+        [
+         "batteryVoltage",
+         0,
+         10,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "genBinaryInput",
+       "items": [
+        [
+         "presentValue",
+         0,
+         300,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "msTemperatureMeasurement",
+       "items": [
+        [
+         "measuredValue",
+         10,
+         3600,
+         100
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genBinaryInput",
+       "attributes": [
+        "presentValue"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genBinaryInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 5
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "presence": true,
+      "power_state": true,
+      "occupancy": true,
+      "vibration": false
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "timer",
+    "expected": {
+     "state": {},
+     "actions": [],
+     "published": [
+      {
+       "presence": false
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "attributeReport",
+    "data": {
+     "batteryVoltage": 28
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "presence": true,
+      "voltage": 2800,
+      "battery": 100
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genBinaryInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 2
+    },
+    "endpoint": 1,
+    "after": 1000,
+    "expected": {
+     "state": {
+      "presence": true,
+      "power_state": false,
+      "occupancy": false,
+      "vibration": true
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "timer",
+    "expected": {
+     "state": {},
+     "actions": [],
+     "published": [
+      {
+       "presence": false
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "options",
+    "options": {
+     "presence_timeout_battery": 200,
+     "presence_timeout_dc": 90
+    },
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genBinaryInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 1
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "presence": true,
+      "power_state": true,
+      "occupancy": false,
+      "vibration": false
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "attributeReport",
+    "data": {
+     "batteryVoltage": 30
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "presence": true,
+      "voltage": 3000,
+      "battery": 100
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "timer",
+    "expected": {
+     "state": {},
+     "actions": [],
+     "published": [
+      {
+       "presence": false
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "KMPCIL_RES005",
+  "model_id": "RES005",
+  "endpoints": {
+   "8": {
+    "clusters": [
+     0,
+     1,
+     1026,
+     1029,
+     1027,
+     15,
+     16,
+     1024
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 8,
+       "bind": "genPowerCfg"
+      },
+      {
+       "endpoint": 8,
+       "bind": "msTemperatureMeasurement"
+      },
+      {
+       "endpoint": 8,
+       "bind": "msRelativeHumidity"
+      },
+      {
+       "endpoint": 8,
+       "bind": "msPressureMeasurement"
+      },
+      {
+       "endpoint": 8,
+       "bind": "genBinaryInput"
+      },
+      {
+       "endpoint": 8,
+       "bind": "genBinaryOutput"
+      },
+      {
+       "endpoint": 8,
+       "report": "msTemperatureMeasurement",
+       "items": [
+        [
+         "measuredValue",
+         10,
+         3600,
+         100
+        ]
+       ]
+      },
+      {
+       "endpoint": 8,
+       "report": "msRelativeHumidity",
+       "items": [
+        [
+         "measuredValue",
+         10,
+         3600,
+         100
+        ]
+       ]
+      },
+      {
+       "endpoint": 8,
+       "report": "genPowerCfg",
+       "items": [
+        [
+         "batteryPercentageRemaining",
+         1,
+         120,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 8,
+       "report": "msPressureMeasurement",
+       "items": [
+        [
+         "measuredValue",
+         2,
+         3600,
+         3
+        ]
+       ]
+      },
+      {
+       "endpoint": 8,
+       "write": "genBinaryInput",
+       "attributes": {
+        "81": {
+         "value": 1,
+         "type": 16
+        }
+       },
+       "options": {
+        "disableDefaultResponse": true
+       }
+      },
+      {
+       "endpoint": 8,
+       "write": "genBinaryInput",
+       "attributes": {
+        "257": {
+         "value": 25,
+         "type": 35
+        }
+       },
+       "options": {
+        "disableDefaultResponse": true
+       }
+      },
+      {
+       "endpoint": 8,
+       "report": "genBinaryInput",
+       "items": [
+        [
+         "presentValue",
+         0,
+         30,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 8,
+       "write": "genBinaryOutput",
+       "attributes": {
+        "81": {
+         "value": 1,
+         "type": 16
+        }
+       },
+       "options": {
+        "disableDefaultResponse": true
+       }
+      },
+      {
+       "endpoint": 8,
+       "report": "genBinaryOutput",
+       "items": [
+        [
+         "presentValue",
+         0,
+         30,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 8,
+       "bind": "msIlluminanceMeasurement"
+      },
+      {
+       "endpoint": 8,
+       "report": "msIlluminanceMeasurement",
+       "items": [
+        [
+         "measuredValue",
+         10,
+         3600,
+         5
+        ]
+       ]
+      },
+      {
+       "endpoint": 8,
+       "read": "msIlluminanceMeasurement",
+       "attributes": [
+        "measuredValue"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "ON",
+    "expected": {
+     "state": {
+      "state": "ON"
+     },
+     "actions": [
+      {
+       "endpoint": 8,
+       "write": "genBinaryOutput",
+       "attributes": {
+        "presentValue": 1
+       },
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "off",
+    "expected": {
+     "state": {
+      "state": "OFF"
+     },
+     "actions": [
+      {
+       "endpoint": 8,
+       "write": "genBinaryOutput",
+       "attributes": {
+        "presentValue": 0
+       },
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "toggle",
+    "expected": {
+     "state": {
+      "state": "ON"
+     },
+     "actions": [
+      {
+       "endpoint": 8,
+       "write": "genBinaryOutput",
+       "attributes": {
+        "presentValue": 1
+       },
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "toggle",
+    "state": {
+     "state": "OFF"
+    },
+    "expected": {
+     "state": {
+      "state": "OFF"
+     },
+     "actions": [
+      {
+       "endpoint": 8,
+       "write": "genBinaryOutput",
+       "attributes": {
+        "presentValue": 0
+       },
+       "options": {
+        "disableDefaultResponse": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "dim",
+    "expected": {
+     "error": "'dim' not allowed, choose between: toggle,off,on",
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": 1,
+    "expected": {
+     "error": "'state' is not a string, got number (1)",
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "get",
+    "key": "state",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 8,
+       "read": "genBinaryOutput",
+       "attributes": [
+        "presentValue"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genBinaryInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 1
+    },
+    "endpoint": 8,
+    "expected": {
+     "state": {
+      "occupancy": true
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genBinaryOutput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 0
+    },
+    "endpoint": 8,
+    "expected": {
+     "state": {
+      "state": "OFF"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genBinaryOutput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 1
+    },
+    "endpoint": 8,
+    "expected": {
+     "state": {
+      "state": "ON"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "HSE2927E",
+  "model_id": "Motion Sensor",
+  "manufacturer": "Datek",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     3,
+     1026,
+     1030,
+     1280,
+     1024
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "msTemperatureMeasurement"
+      },
+      {
+       "endpoint": 1,
+       "bind": "msOccupancySensing"
+      },
+      {
+       "endpoint": 1,
+       "bind": "ssIasZone"
+      },
+      {
+       "endpoint": 1,
+       "report": "msOccupancySensing",
+       "items": [
+        [
+         "occupancy",
+         0,
+         3600,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "msTemperatureMeasurement",
+       "items": [
+        [
+         "measuredValue",
+         10,
+         3600,
+         100
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "ssIasZone",
+       "items": [
+        [
+         "ledOnMotion",
+         0,
+         3600,
+         0
+        ]
+       ],
+       "options": {
+        "manufacturerCode": 4919
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "ssIasZone",
+       "attributes": [
+        "iasCieAddr",
+        "zoneState",
+        "zoneId"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msOccupancySensing",
+       "attributes": [
+        "pirOToUDelay"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "ssIasZone",
+       "attributes": [
+        "ledOnMotion"
+       ],
+       "options": {
+        "manufacturerCode": 4919
+       }
+      },
+      {
+       "endpoint": 1,
+       "bind": "msIlluminanceMeasurement"
+      },
+      {
+       "endpoint": 1,
+       "report": "msIlluminanceMeasurement",
+       "items": [
+        [
+         "measuredValue",
+         10,
+         3600,
+         5
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msIlluminanceMeasurement",
+       "attributes": [
+        "measuredValue"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "led_on_motion",
+    "value": true,
+    "expected": {
+     "state": {
+      "led_on_motion": true
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "ssIasZone",
+       "attributes": {
+        "ledOnMotion": true
+       },
+       "options": {
+        "manufacturerCode": 4919
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "led_on_motion",
+    "value": false,
+    "expected": {
+     "state": {
+      "led_on_motion": false
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "ssIasZone",
+       "attributes": {
+        "ledOnMotion": false
+       },
+       "options": {
+        "manufacturerCode": 4919
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "led_on_motion",
+    "value": "ON",
+    "expected": {
+     "state": {
+      "led_on_motion": "ON"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "ssIasZone",
+       "attributes": {
+        "ledOnMotion": false
+       },
+       "options": {
+        "manufacturerCode": 4919
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "get",
+    "key": "led_on_motion",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "ssIasZone",
+       "attributes": [
+        "ledOnMotion"
+       ],
+       "options": {
+        "manufacturerCode": 4919
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "ssIasZone",
+    "type": "attributeReport",
+    "data": {
+     "ledOnMotion": 1
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "enrolled": true,
+      "led_on_motion": false
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "ssIasZone",
+    "type": "attributeReport",
+    "data": {
+     "zoneState": 1
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "enrolled": true
+     },
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "MEAZON_BIZY_PLUG",
+  "model_id": "101.301.001649",
+  "endpoints": {
+   "10": {
+    "clusters": [
+     0,
+     3,
+     6,
+     1794
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 10,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 10,
+       "bind": "seMetering"
+      },
+      {
+       "endpoint": 10,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         1,
+         65534,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 10,
+       "write": "seMetering",
+       "attributes": {
+        "atr1": 1598
+       },
+       "options": {
+        "manufacturerCode": 4406,
+        "disableDefaultResponse": false
+       }
+      },
+      {
+       "endpoint": 10,
+       "report": "seMetering",
+       "items": [
+        [
+         "lineFrequency",
+         1,
+         300,
+         1
+        ]
+       ],
+       "options": {
+        "manufacturerCode": 4406,
+        "disableDefaultResponse": false
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "seMetering",
+    "type": "attributeReport",
+    "data": {
+     "8193": 1234.567,
+     "8196": 230.1,
+     "8199": 1.234,
+     "8202": 3,
+     "12288": 10.005,
+     "12291": 4,
+     "12294": 5,
+     "16408": 6,
+     "lineFrequency": 5001
+    },
+    "endpoint": 10,
+    "expected": {
+     "state": {
+      "line_frequency": 50.01,
+      "linefrequency": 50.01,
+      "power": 1234.57,
+      "voltage": 230.1,
+      "current": 1.23,
+      "reactive_power": 3,
+      "reactivepower": 3,
+      "energy_consumed": 10.01,
+      "energyconsumed": 10.01,
+      "energy": 10.01,
+      "energy_produced": 4,
+      "energyproduced": 4,
+      "reactive_summation": 5,
+      "reactivesummation": 5,
+      "measure_serial": 6,
+      "measureserial": 6
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "seMetering",
+    "type": "readResponse",
+    "data": {
+     "8213": 229,
+     "8216": 2.5,
+     "status": 0
+    },
+    "endpoint": 10,
+    "expected": {
+     "state": {
+      "status": 0,
+      "voltage": 229,
+      "current": 2.5
+     },
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "MEAZON_DINRAIL",
+  "model_id": "102.106.000235",
+  "endpoints": {
+   "10": {
+    "clusters": [
+     0,
+     3,
+     6,
+     1794
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 10,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 10,
+       "bind": "seMetering"
+      },
+      {
+       "endpoint": 10,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         3600,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 10,
+       "write": "seMetering",
+       "attributes": {
+        "atr1": 1598
+       },
+       "options": {
+        "manufacturerCode": 4406,
+        "disableDefaultResponse": false
+       }
+      },
+      {
+       "endpoint": 10,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         3600,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 10,
+       "report": "seMetering",
+       "items": [
+        [
+         "lineFrequency",
+         1,
+         300,
+         1
+        ]
+       ],
+       "options": {
+        "manufacturerCode": 4406,
+        "disableDefaultResponse": false
+       }
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "ZFU-1D-CH",
+  "model_id": "zigfred uno",
+  "endpoints": {
+   "5": {
+    "clusters": [
+     0,
+     6,
+     8,
+     768,
+     64578
+    ]
+   },
+   "6": {
+    "clusters": [
+     0,
+     6
+    ]
+   },
+   "7": {
+    "clusters": [
+     0,
+     6,
+     8
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "name": "action",
+       "label": "Action",
+       "access": 1,
+       "type": "enum",
+       "property": "action",
+       "description": "Triggered action (e.g. a button click)",
+       "category": "diagnostic",
+       "values": [
+        "button_1_single",
+        "button_1_double",
+        "button_1_hold",
+        "button_1_release",
+        "button_2_single",
+        "button_2_double",
+        "button_2_hold",
+        "button_2_release",
+        "button_3_single",
+        "button_3_double",
+        "button_3_hold",
+        "button_3_release",
+        "button_4_single",
+        "button_4_double",
+        "button_4_hold",
+        "button_4_release"
+       ]
+      }
+     ],
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "configure",
+    "answers": [
+     {
+      "deviceEnabled": 1
+     },
+     {},
+     {},
+     {},
+     {},
+     {},
+     {
+      "deviceEnabled": 0
+     },
+     {
+      "deviceEnabled": 1
+     }
+    ],
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 5,
+       "read": "genBasic",
+       "attributes": [
+        "deviceEnabled"
+       ]
+      },
+      {
+       "endpoint": 5,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 5,
+       "bind": "genLevelCtrl"
+      },
+      {
+       "endpoint": 5,
+       "bind": "manuSpecificSiglisZigfred"
+      },
+      {
+       "endpoint": 5,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         3600,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 5,
+       "report": "genLevelCtrl",
+       "items": [
+        [
+         "currentLevel",
+         1,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 6,
+       "read": "genBasic",
+       "attributes": [
+        "deviceEnabled"
+       ]
+      },
+      {
+       "endpoint": 7,
+       "read": "genBasic",
+       "attributes": [
+        "deviceEnabled"
+       ]
+      },
+      {
+       "endpoint": 7,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 7,
+       "bind": "genLevelCtrl"
+      },
+      {
+       "endpoint": 7,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         3600,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 7,
+       "report": "genLevelCtrl",
+       "items": [
+        [
+         "currentLevel",
+         1,
+         3600,
+         1
+        ]
+       ]
+      }
+     ],
+     "meta": {
+      "front_surface_enabled": true,
+      "relay_enabled": false,
+      "dimmer_enabled": true,
+      "dimmer_dimming_enabled": true
+     }
+    }
+   },
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "name": "action",
+       "label": "Action",
+       "access": 1,
+       "type": "enum",
+       "property": "action",
+       "description": "Triggered action (e.g. a button click)",
+       "category": "diagnostic",
+       "values": [
+        "button_1_single",
+        "button_1_double",
+        "button_1_hold",
+        "button_1_release",
+        "button_2_single",
+        "button_2_double",
+        "button_2_hold",
+        "button_2_release",
+        "button_3_single",
+        "button_3_double",
+        "button_3_hold",
+        "button_3_release",
+        "button_4_single",
+        "button_4_double",
+        "button_4_hold",
+        "button_4_release"
+       ]
+      },
+      {
+       "type": "light",
+       "endpoint": "l1",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "l1",
+         "property": "state_l1",
+         "description": "On/off state of this light",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        },
+        {
+         "name": "brightness",
+         "label": "Brightness",
+         "access": 7,
+         "type": "numeric",
+         "endpoint": "l1",
+         "property": "brightness_l1",
+         "description": "Brightness of this light",
+         "value_max": 254,
+         "value_min": 0
+        },
+        {
+         "name": "color_xy",
+         "label": "Color (X/Y)",
+         "access": 7,
+         "type": "composite",
+         "endpoint": "l1",
+         "property": "color_l1",
+         "description": "Color of this light in the CIE 1931 color space (x/y)",
+         "features": [
+          {
+           "name": "x",
+           "label": "X",
+           "access": 7,
+           "type": "numeric",
+           "property": "x"
+          },
+          {
+           "name": "y",
+           "label": "Y",
+           "access": 7,
+           "type": "numeric",
+           "property": "y"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "light",
+       "endpoint": "l3",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "l3",
+         "property": "state_l3",
+         "description": "On/off state of this light",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        },
+        {
+         "name": "brightness",
+         "label": "Brightness",
+         "access": 7,
+         "type": "numeric",
+         "endpoint": "l3",
+         "property": "brightness_l3",
+         "description": "Brightness of this light",
+         "value_max": 254,
+         "value_min": 0
+        }
+       ]
+      }
+     ],
+     "actions": [],
+     "meta": {
+      "front_surface_enabled": true,
+      "relay_enabled": false,
+      "dimmer_enabled": true,
+      "dimmer_dimming_enabled": true
+     }
+    }
+   },
+   {
+    "do": "options",
+    "options": {
+     "relay_enabled": "true",
+     "dimmer_dimming_enabled": "false"
+    },
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {
+      "front_surface_enabled": true,
+      "relay_enabled": false,
+      "dimmer_enabled": true,
+      "dimmer_dimming_enabled": true
+     }
+    }
+   },
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "name": "action",
+       "label": "Action",
+       "access": 1,
+       "type": "enum",
+       "property": "action",
+       "description": "Triggered action (e.g. a button click)",
+       "category": "diagnostic",
+       "values": [
+        "button_1_single",
+        "button_1_double",
+        "button_1_hold",
+        "button_1_release",
+        "button_2_single",
+        "button_2_double",
+        "button_2_hold",
+        "button_2_release",
+        "button_3_single",
+        "button_3_double",
+        "button_3_hold",
+        "button_3_release",
+        "button_4_single",
+        "button_4_double",
+        "button_4_hold",
+        "button_4_release"
+       ]
+      },
+      {
+       "type": "light",
+       "endpoint": "l1",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "l1",
+         "property": "state_l1",
+         "description": "On/off state of this light",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        },
+        {
+         "name": "brightness",
+         "label": "Brightness",
+         "access": 7,
+         "type": "numeric",
+         "endpoint": "l1",
+         "property": "brightness_l1",
+         "description": "Brightness of this light",
+         "value_max": 254,
+         "value_min": 0
+        },
+        {
+         "name": "color_xy",
+         "label": "Color (X/Y)",
+         "access": 7,
+         "type": "composite",
+         "endpoint": "l1",
+         "property": "color_l1",
+         "description": "Color of this light in the CIE 1931 color space (x/y)",
+         "features": [
+          {
+           "name": "x",
+           "label": "X",
+           "access": 7,
+           "type": "numeric",
+           "property": "x"
+          },
+          {
+           "name": "y",
+           "label": "Y",
+           "access": 7,
+           "type": "numeric",
+           "property": "y"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "switch",
+       "endpoint": "l2",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "l2",
+         "property": "state_l2",
+         "description": "On/off state of the switch",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        }
+       ]
+      },
+      {
+       "type": "switch",
+       "endpoint": "l3",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "l3",
+         "property": "state_l3",
+         "description": "On/off state of the switch",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        }
+       ]
+      }
+     ],
+     "actions": [],
+     "meta": {
+      "front_surface_enabled": true,
+      "relay_enabled": false,
+      "dimmer_enabled": true,
+      "dimmer_dimming_enabled": true
+     }
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificSiglisZigfred",
+    "type": "commandSiglisZigfredButtonEvent",
+    "data": {
+     "button": 1,
+     "type": 2,
+     "duration": 0
+    },
+    "endpoint": 5,
+    "expected": {
+     "state": {
+      "action": "button_2_double"
+     },
+     "actions": [],
+     "meta": {
+      "front_surface_enabled": true,
+      "relay_enabled": false,
+      "dimmer_enabled": true,
+      "dimmer_dimming_enabled": true
+     }
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificSiglisZigfred",
+    "type": "commandSiglisZigfredButtonEvent",
+    "data": {
+     "button": 3,
+     "type": 0,
+     "duration": 300
+    },
+    "endpoint": 5,
+    "expected": {
+     "state": {
+      "action": "button_4_release"
+     },
+     "actions": [],
+     "meta": {
+      "front_surface_enabled": true,
+      "relay_enabled": false,
+      "dimmer_enabled": true,
+      "dimmer_dimming_enabled": true
+     }
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificSiglisZigfred",
+    "type": "commandSiglisZigfredButtonEvent",
+    "data": {
+     "button": 5,
+     "type": 1,
+     "duration": 0
+    },
+    "endpoint": 5,
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {
+      "front_surface_enabled": true,
+      "relay_enabled": false,
+      "dimmer_enabled": true,
+      "dimmer_dimming_enabled": true
+     }
+    }
+   },
+   {
+    "do": "set",
+    "key": "state_l2",
+    "value": "ON",
+    "expected": {
+     "state": {
+      "state": "ON"
+     },
+     "actions": [
+      {
+       "endpoint": 6,
+       "command": "genOnOff",
+       "name": "on",
+       "payload": {}
+      }
+     ],
+     "meta": {
+      "front_surface_enabled": true,
+      "relay_enabled": false,
+      "dimmer_enabled": true,
+      "dimmer_dimming_enabled": true
+     }
+    }
+   },
+   {
+    "do": "set",
+    "key": "brightness_l3",
+    "value": 50,
+    "expected": {
+     "state": {
+      "brightness": 50,
+      "state": "ON"
+     },
+     "actions": [
+      {
+       "endpoint": 7,
+       "command": "genLevelCtrl",
+       "name": "moveToLevelWithOnOff",
+       "payload": {
+        "level": 50,
+        "transtime": 0,
+        "optionsMask": 0,
+        "optionsOverride": 0
+       }
+      }
+     ],
+     "meta": {
+      "front_surface_enabled": true,
+      "relay_enabled": false,
+      "dimmer_enabled": true,
+      "dimmer_dimming_enabled": true
+     }
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "ZFP-1A-CH",
+  "model_id": "zigfred plus",
+  "endpoints": {
+   "5": {
+    "clusters": [
+     0,
+     6,
+     8,
+     768,
+     64578
+    ]
+   },
+   "7": {
+    "clusters": [
+     0,
+     6,
+     8
+    ]
+   },
+   "8": {
+    "clusters": [
+     0,
+     6,
+     8
+    ]
+   },
+   "9": {
+    "clusters": [
+     0,
+     6,
+     8
+    ]
+   },
+   "10": {
+    "clusters": [
+     0,
+     6,
+     8
+    ]
+   },
+   "11": {
+    "clusters": [
+     0,
+     258
+    ]
+   },
+   "12": {
+    "clusters": [
+     0,
+     258
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "answers": [
+     {
+      "deviceEnabled": 0
+     },
+     {
+      "deviceEnabled": 1
+     },
+     {},
+     {},
+     {},
+     {},
+     {
+      "deviceEnabled": 0
+     },
+     {
+      "deviceEnabled": 0
+     },
+     {
+      "deviceEnabled": 0
+     },
+     {
+      "deviceEnabled": 1
+     },
+     {},
+     {},
+     {
+      "windowCoveringType": 8
+     },
+     {},
+     {
+      "deviceEnabled": 0
+     }
+    ],
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 5,
+       "read": "genBasic",
+       "attributes": [
+        "deviceEnabled"
+       ]
+      },
+      {
+       "endpoint": 7,
+       "read": "genBasic",
+       "attributes": [
+        "deviceEnabled"
+       ]
+      },
+      {
+       "endpoint": 7,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 7,
+       "bind": "genLevelCtrl"
+      },
+      {
+       "endpoint": 7,
+       "report": "genOnOff",
+       "items": [
+        [
+         "onOff",
+         0,
+         3600,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 7,
+       "report": "genLevelCtrl",
+       "items": [
+        [
+         "currentLevel",
+         1,
+         3600,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 8,
+       "read": "genBasic",
+       "attributes": [
+        "deviceEnabled"
+       ]
+      },
+      {
+       "endpoint": 9,
+       "read": "genBasic",
+       "attributes": [
+        "deviceEnabled"
+       ]
+      },
+      {
+       "endpoint": 10,
+       "read": "genBasic",
+       "attributes": [
+        "deviceEnabled"
+       ]
+      },
+      {
+       "endpoint": 11,
+       "read": "genBasic",
+       "attributes": [
+        "deviceEnabled"
+       ]
+      },
+      {
+       "endpoint": 11,
+       "bind": "closuresWindowCovering"
+      },
+      {
+       "endpoint": 11,
+       "report": "closuresWindowCovering",
+       "items": [
+        [
+         "currentPositionLiftPercentage",
+         1,
+         65000,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 11,
+       "read": "closuresWindowCovering",
+       "attributes": [
+        "windowCoveringType"
+       ]
+      },
+      {
+       "endpoint": 11,
+       "report": "closuresWindowCovering",
+       "items": [
+        [
+         "currentPositionTiltPercentage",
+         1,
+         65000,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 12,
+       "read": "genBasic",
+       "attributes": [
+        "deviceEnabled"
+       ]
+      }
+     ],
+     "meta": {
+      "front_surface_enabled": false,
+      "dimmer_1_enabled": true,
+      "dimmer_1_dimming_enabled": true,
+      "dimmer_2_enabled": false,
+      "dimmer_2_dimming_enabled": true,
+      "dimmer_3_enabled": false,
+      "dimmer_3_dimming_enabled": true,
+      "dimmer_4_enabled": false,
+      "dimmer_4_dimming_enabled": true,
+      "cover_1_enabled": true,
+      "cover_1_tilt_enabled": true,
+      "cover_2_enabled": false,
+      "cover_2_tilt_enabled": false
+     }
+    }
+   },
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "name": "action",
+       "label": "Action",
+       "access": 1,
+       "type": "enum",
+       "property": "action",
+       "description": "Triggered action (e.g. a button click)",
+       "category": "diagnostic",
+       "values": [
+        "button_1_single",
+        "button_1_double",
+        "button_1_hold",
+        "button_1_release",
+        "button_2_single",
+        "button_2_double",
+        "button_2_hold",
+        "button_2_release",
+        "button_3_single",
+        "button_3_double",
+        "button_3_hold",
+        "button_3_release",
+        "button_4_single",
+        "button_4_double",
+        "button_4_hold",
+        "button_4_release"
+       ]
+      },
+      {
+       "type": "light",
+       "endpoint": "l2",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "l2",
+         "property": "state_l2",
+         "description": "On/off state of this light",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        },
+        {
+         "name": "brightness",
+         "label": "Brightness",
+         "access": 7,
+         "type": "numeric",
+         "endpoint": "l2",
+         "property": "brightness_l2",
+         "description": "Brightness of this light",
+         "value_max": 254,
+         "value_min": 0
+        }
+       ]
+      },
+      {
+       "type": "cover",
+       "endpoint": "l6",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "enum",
+         "endpoint": "l6",
+         "property": "state_l6",
+         "values": [
+          "OPEN",
+          "CLOSE",
+          "STOP"
+         ]
+        },
+        {
+         "name": "position",
+         "label": "Position",
+         "access": 7,
+         "type": "numeric",
+         "endpoint": "l6",
+         "property": "position_l6",
+         "description": "Position of this cover",
+         "unit": "%",
+         "value_max": 100,
+         "value_min": 0
+        },
+        {
+         "name": "tilt",
+         "label": "Tilt",
+         "access": 7,
+         "type": "numeric",
+         "endpoint": "l6",
+         "property": "tilt_l6",
+         "description": "Tilt of this cover",
+         "unit": "%",
+         "value_max": 100,
+         "value_min": 0
+        }
+       ]
+      }
+     ],
+     "actions": [],
+     "meta": {
+      "front_surface_enabled": false,
+      "dimmer_1_enabled": true,
+      "dimmer_1_dimming_enabled": true,
+      "dimmer_2_enabled": false,
+      "dimmer_2_dimming_enabled": true,
+      "dimmer_3_enabled": false,
+      "dimmer_3_dimming_enabled": true,
+      "dimmer_4_enabled": false,
+      "dimmer_4_dimming_enabled": true,
+      "cover_1_enabled": true,
+      "cover_1_tilt_enabled": true,
+      "cover_2_enabled": false,
+      "cover_2_tilt_enabled": false
+     }
+    }
+   },
+   {
+    "do": "set",
+    "key": "state_l6",
+    "value": "OPEN",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 11,
+       "command": "closuresWindowCovering",
+       "name": "upOpen",
+       "payload": {}
+      }
+     ],
+     "meta": {
+      "front_surface_enabled": false,
+      "dimmer_1_enabled": true,
+      "dimmer_1_dimming_enabled": true,
+      "dimmer_2_enabled": false,
+      "dimmer_2_dimming_enabled": true,
+      "dimmer_3_enabled": false,
+      "dimmer_3_dimming_enabled": true,
+      "dimmer_4_enabled": false,
+      "dimmer_4_dimming_enabled": true,
+      "cover_1_enabled": true,
+      "cover_1_tilt_enabled": true,
+      "cover_2_enabled": false,
+      "cover_2_tilt_enabled": false
+     }
+    }
+   },
+   {
+    "do": "set",
+    "key": "position_l6",
+    "value": 30,
+    "expected": {
+     "state": {
+      "position": 30
+     },
+     "actions": [
+      {
+       "endpoint": 11,
+       "command": "closuresWindowCovering",
+       "name": "goToLiftPercentage",
+       "payload": {
+        "percentageliftvalue": 70
+       }
+      }
+     ],
+     "meta": {
+      "front_surface_enabled": false,
+      "dimmer_1_enabled": true,
+      "dimmer_1_dimming_enabled": true,
+      "dimmer_2_enabled": false,
+      "dimmer_2_dimming_enabled": true,
+      "dimmer_3_enabled": false,
+      "dimmer_3_dimming_enabled": true,
+      "dimmer_4_enabled": false,
+      "dimmer_4_dimming_enabled": true,
+      "cover_1_enabled": true,
+      "cover_1_tilt_enabled": true,
+      "cover_2_enabled": false,
+      "cover_2_tilt_enabled": false
+     }
+    }
+   },
+   {
+    "do": "set",
+    "key": "tilt_l6",
+    "value": 40,
+    "expected": {
+     "state": {
+      "tilt": 40
+     },
+     "actions": [
+      {
+       "endpoint": 11,
+       "command": "closuresWindowCovering",
+       "name": "goToTiltPercentage",
+       "payload": {
+        "percentagetiltvalue": 60
+       }
+      }
+     ],
+     "meta": {
+      "front_surface_enabled": false,
+      "dimmer_1_enabled": true,
+      "dimmer_1_dimming_enabled": true,
+      "dimmer_2_enabled": false,
+      "dimmer_2_dimming_enabled": true,
+      "dimmer_3_enabled": false,
+      "dimmer_3_dimming_enabled": true,
+      "dimmer_4_enabled": false,
+      "dimmer_4_dimming_enabled": true,
+      "cover_1_enabled": true,
+      "cover_1_tilt_enabled": true,
+      "cover_2_enabled": false,
+      "cover_2_tilt_enabled": false
+     }
+    }
+   },
+   {
+    "do": "set",
+    "key": "brightness_l6",
+    "value": 10,
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {
+      "front_surface_enabled": false,
+      "dimmer_1_enabled": true,
+      "dimmer_1_dimming_enabled": true,
+      "dimmer_2_enabled": false,
+      "dimmer_2_dimming_enabled": true,
+      "dimmer_3_enabled": false,
+      "dimmer_3_dimming_enabled": true,
+      "dimmer_4_enabled": false,
+      "dimmer_4_dimming_enabled": true,
+      "cover_1_enabled": true,
+      "cover_1_tilt_enabled": true,
+      "cover_2_enabled": false,
+      "cover_2_tilt_enabled": false
+     }
+    }
+   },
+   {
+    "do": "set",
+    "key": "state_l2",
+    "value": "ON",
+    "expected": {
+     "state": {
+      "state": "ON"
+     },
+     "actions": [
+      {
+       "endpoint": 7,
+       "command": "genOnOff",
+       "name": "on",
+       "payload": {}
+      }
+     ],
+     "meta": {
+      "front_surface_enabled": false,
+      "dimmer_1_enabled": true,
+      "dimmer_1_dimming_enabled": true,
+      "dimmer_2_enabled": false,
+      "dimmer_2_dimming_enabled": true,
+      "dimmer_3_enabled": false,
+      "dimmer_3_dimming_enabled": true,
+      "dimmer_4_enabled": false,
+      "dimmer_4_dimming_enabled": true,
+      "cover_1_enabled": true,
+      "cover_1_tilt_enabled": true,
+      "cover_2_enabled": false,
+      "cover_2_tilt_enabled": false
+     }
+    }
+   },
+   {
+    "do": "set",
+    "key": "brightness_l2",
+    "value": 100,
+    "expected": {
+     "state": {
+      "brightness": 100,
+      "state": "ON"
+     },
+     "actions": [
+      {
+       "endpoint": 7,
+       "command": "genLevelCtrl",
+       "name": "moveToLevelWithOnOff",
+       "payload": {
+        "level": 100,
+        "transtime": 0,
+        "optionsMask": 0,
+        "optionsOverride": 0
+       }
+      }
+     ],
+     "meta": {
+      "front_surface_enabled": false,
+      "dimmer_1_enabled": true,
+      "dimmer_1_dimming_enabled": true,
+      "dimmer_2_enabled": false,
+      "dimmer_2_dimming_enabled": true,
+      "dimmer_3_enabled": false,
+      "dimmer_3_dimming_enabled": true,
+      "dimmer_4_enabled": false,
+      "dimmer_4_dimming_enabled": true,
+      "cover_1_enabled": true,
+      "cover_1_tilt_enabled": true,
+      "cover_2_enabled": false,
+      "cover_2_tilt_enabled": false
+     }
+    }
+   },
+   {
+    "do": "set",
+    "key": "position_l2",
+    "value": 5,
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {
+      "front_surface_enabled": false,
+      "dimmer_1_enabled": true,
+      "dimmer_1_dimming_enabled": true,
+      "dimmer_2_enabled": false,
+      "dimmer_2_dimming_enabled": true,
+      "dimmer_3_enabled": false,
+      "dimmer_3_dimming_enabled": true,
+      "dimmer_4_enabled": false,
+      "dimmer_4_dimming_enabled": true,
+      "cover_1_enabled": true,
+      "cover_1_tilt_enabled": true,
+      "cover_2_enabled": false,
+      "cover_2_tilt_enabled": false
+     }
+    }
+   },
+   {
+    "do": "get",
+    "key": "state_l6",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 11,
+       "read": "closuresWindowCovering",
+       "attributes": [
+        "currentPositionLiftPercentage"
+       ]
+      }
+     ],
+     "meta": {
+      "front_surface_enabled": false,
+      "dimmer_1_enabled": true,
+      "dimmer_1_dimming_enabled": true,
+      "dimmer_2_enabled": false,
+      "dimmer_2_dimming_enabled": true,
+      "dimmer_3_enabled": false,
+      "dimmer_3_dimming_enabled": true,
+      "dimmer_4_enabled": false,
+      "dimmer_4_dimming_enabled": true,
+      "cover_1_enabled": true,
+      "cover_1_tilt_enabled": true,
+      "cover_2_enabled": false,
+      "cover_2_tilt_enabled": false
+     }
+    }
+   },
+   {
+    "do": "get",
+    "key": "state_l2",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 7,
+       "read": "genOnOff",
+       "attributes": [
+        "onOff"
+       ]
+      }
+     ],
+     "meta": {
+      "front_surface_enabled": false,
+      "dimmer_1_enabled": true,
+      "dimmer_1_dimming_enabled": true,
+      "dimmer_2_enabled": false,
+      "dimmer_2_dimming_enabled": true,
+      "dimmer_3_enabled": false,
+      "dimmer_3_dimming_enabled": true,
+      "dimmer_4_enabled": false,
+      "dimmer_4_dimming_enabled": true,
+      "cover_1_enabled": true,
+      "cover_1_tilt_enabled": true,
+      "cover_2_enabled": false,
+      "cover_2_tilt_enabled": false
+     }
+    }
+   },
+   {
+    "do": "get",
+    "key": "brightness_l2",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 7,
+       "read": "genLevelCtrl",
+       "attributes": [
+        "currentLevel"
+       ]
+      }
+     ],
+     "meta": {
+      "front_surface_enabled": false,
+      "dimmer_1_enabled": true,
+      "dimmer_1_dimming_enabled": true,
+      "dimmer_2_enabled": false,
+      "dimmer_2_dimming_enabled": true,
+      "dimmer_3_enabled": false,
+      "dimmer_3_dimming_enabled": true,
+      "dimmer_4_enabled": false,
+      "dimmer_4_dimming_enabled": true,
+      "cover_1_enabled": true,
+      "cover_1_tilt_enabled": true,
+      "cover_2_enabled": false,
+      "cover_2_tilt_enabled": false
+     }
+    }
+   },
+   {
+    "do": "get",
+    "key": "position_l6",
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {
+      "front_surface_enabled": false,
+      "dimmer_1_enabled": true,
+      "dimmer_1_dimming_enabled": true,
+      "dimmer_2_enabled": false,
+      "dimmer_2_dimming_enabled": true,
+      "dimmer_3_enabled": false,
+      "dimmer_3_dimming_enabled": true,
+      "dimmer_4_enabled": false,
+      "dimmer_4_dimming_enabled": true,
+      "cover_1_enabled": true,
+      "cover_1_tilt_enabled": true,
+      "cover_2_enabled": false,
+      "cover_2_tilt_enabled": false
+     }
+    }
+   },
+   {
+    "do": "options",
+    "options": {
+     "cover_2_enabled": "true",
+     "cover_1_tilt_enabled": "false"
+    },
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {
+      "front_surface_enabled": false,
+      "dimmer_1_enabled": true,
+      "dimmer_1_dimming_enabled": true,
+      "dimmer_2_enabled": false,
+      "dimmer_2_dimming_enabled": true,
+      "dimmer_3_enabled": false,
+      "dimmer_3_dimming_enabled": true,
+      "dimmer_4_enabled": false,
+      "dimmer_4_dimming_enabled": true,
+      "cover_1_enabled": true,
+      "cover_1_tilt_enabled": true,
+      "cover_2_enabled": false,
+      "cover_2_tilt_enabled": false
+     }
+    }
+   },
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "name": "action",
+       "label": "Action",
+       "access": 1,
+       "type": "enum",
+       "property": "action",
+       "description": "Triggered action (e.g. a button click)",
+       "category": "diagnostic",
+       "values": [
+        "button_1_single",
+        "button_1_double",
+        "button_1_hold",
+        "button_1_release",
+        "button_2_single",
+        "button_2_double",
+        "button_2_hold",
+        "button_2_release",
+        "button_3_single",
+        "button_3_double",
+        "button_3_hold",
+        "button_3_release",
+        "button_4_single",
+        "button_4_double",
+        "button_4_hold",
+        "button_4_release"
+       ]
+      },
+      {
+       "type": "light",
+       "endpoint": "l2",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "l2",
+         "property": "state_l2",
+         "description": "On/off state of this light",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        },
+        {
+         "name": "brightness",
+         "label": "Brightness",
+         "access": 7,
+         "type": "numeric",
+         "endpoint": "l2",
+         "property": "brightness_l2",
+         "description": "Brightness of this light",
+         "value_max": 254,
+         "value_min": 0
+        }
+       ]
+      },
+      {
+       "type": "cover",
+       "endpoint": "l6",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "enum",
+         "endpoint": "l6",
+         "property": "state_l6",
+         "values": [
+          "OPEN",
+          "CLOSE",
+          "STOP"
+         ]
+        },
+        {
+         "name": "position",
+         "label": "Position",
+         "access": 7,
+         "type": "numeric",
+         "endpoint": "l6",
+         "property": "position_l6",
+         "description": "Position of this cover",
+         "unit": "%",
+         "value_max": 100,
+         "value_min": 0
+        }
+       ]
+      },
+      {
+       "type": "cover",
+       "endpoint": "l7",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "enum",
+         "endpoint": "l7",
+         "property": "state_l7",
+         "values": [
+          "OPEN",
+          "CLOSE",
+          "STOP"
+         ]
+        },
+        {
+         "name": "position",
+         "label": "Position",
+         "access": 7,
+         "type": "numeric",
+         "endpoint": "l7",
+         "property": "position_l7",
+         "description": "Position of this cover",
+         "unit": "%",
+         "value_max": 100,
+         "value_min": 0
+        }
+       ]
+      }
+     ],
+     "actions": [],
+     "meta": {
+      "front_surface_enabled": false,
+      "dimmer_1_enabled": true,
+      "dimmer_1_dimming_enabled": true,
+      "dimmer_2_enabled": false,
+      "dimmer_2_dimming_enabled": true,
+      "dimmer_3_enabled": false,
+      "dimmer_3_dimming_enabled": true,
+      "dimmer_4_enabled": false,
+      "dimmer_4_dimming_enabled": true,
+      "cover_1_enabled": true,
+      "cover_1_tilt_enabled": true,
+      "cover_2_enabled": false,
+      "cover_2_tilt_enabled": false
+     }
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "Drivent",
+  "model_id": "Drivent",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     258,
+     26112
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "closuresWindowCovering"
+      },
+      {
+       "endpoint": 1,
+       "report": "closuresWindowCovering",
+       "items": [
+        [
+         "currentPositionLiftPercentage",
+         1,
+         65000,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "closuresWindowCovering",
+       "attributes": [
+        "currentPositionLiftPercentage"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "closuresWindowCovering",
+       "attributes": [
+        26121
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "closuresWindowCovering",
+       "attributes": [
+        26122
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "closuresWindowCovering",
+       "attributes": [
+        26123
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "closuresWindowCovering",
+       "attributes": [
+        26118
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "closuresWindowCovering",
+       "attributes": [
+        26117
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": 26112,
+       "attributes": [
+        26112
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "reset_limit",
+    "value": "SEND",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "closuresWindowCovering",
+       "name": 0,
+       "payload": {},
+       "options": {
+        "manufacturerCode": 26214
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "open_limit",
+    "value": "SEND",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "closuresWindowCovering",
+       "name": 1,
+       "payload": {},
+       "options": {
+        "manufacturerCode": 26214
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "close_limit",
+    "value": "SEND",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "closuresWindowCovering",
+       "name": 2,
+       "payload": {},
+       "options": {
+        "manufacturerCode": 26214
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "reset_block",
+    "value": "SEND",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "closuresWindowCovering",
+       "name": 3,
+       "payload": {},
+       "options": {
+        "manufacturerCode": 26214
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "speed",
+    "value": 50,
+    "expected": {
+     "state": {
+      "speed": 50
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "closuresWindowCovering",
+       "attributes": {
+        "26118": {
+         "value": 50,
+         "type": 32
+        }
+       },
+       "options": {
+        "manufacturerCode": 26214
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "get",
+    "key": "drive_state",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "closuresWindowCovering",
+       "attributes": [
+        26121
+       ],
+       "options": {
+        "manufacturerCode": 26214
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "26118": 75,
+     "26121": 1,
+     "26122": 0
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "drive_state": "opening",
+      "blocked_jam": "OFF",
+      "speed": 75
+     },
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "FLS-M",
+  "model_id": "FLS-M",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     6
+    ]
+   },
+   "2": {
+    "clusters": [
+     0,
+     6,
+     8
+    ]
+   },
+   "3": {
+    "clusters": [
+     0,
+     6,
+     8,
+     768
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 2,
+       "bind": "genLevelCtrl"
+      },
+      {
+       "endpoint": 3,
+       "bind": "lightingColorCtrl"
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "type": "light",
+       "endpoint": "light_2",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "light_2",
+         "property": "state_light_2",
+         "description": "On/off state of this light",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        },
+        {
+         "name": "brightness",
+         "label": "Brightness",
+         "access": 7,
+         "type": "numeric",
+         "endpoint": "light_2",
+         "property": "brightness_light_2",
+         "description": "Brightness of this light",
+         "value_max": 254,
+         "value_min": 0
+        }
+       ]
+      },
+      {
+       "type": "light",
+       "endpoint": "light_3",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "light_3",
+         "property": "state_light_3",
+         "description": "On/off state of this light",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        },
+        {
+         "name": "color_hs",
+         "label": "Color (HS)",
+         "access": 7,
+         "type": "composite",
+         "endpoint": "light_3",
+         "property": "color_light_3",
+         "description": "Color of this light expressed as hue/saturation",
+         "features": [
+          {
+           "name": "hue",
+           "label": "Hue",
+           "access": 7,
+           "type": "numeric",
+           "property": "hue"
+          },
+          {
+           "name": "saturation",
+           "label": "Saturation",
+           "access": 7,
+           "type": "numeric",
+           "property": "saturation"
+          }
+         ]
+        },
+        {
+         "name": "brightness",
+         "label": "Brightness",
+         "access": 7,
+         "type": "numeric",
+         "endpoint": "light_3",
+         "property": "brightness_light_3",
+         "description": "Brightness of this light",
+         "value_max": 254,
+         "value_min": 0
+        },
+        {
+         "name": "color_temp",
+         "label": "Color temp",
+         "access": 7,
+         "type": "numeric",
+         "endpoint": "light_3",
+         "property": "color_temp_light_3",
+         "description": "Color temperature of this light",
+         "unit": "mired",
+         "value_max": 625,
+         "value_min": 140,
+         "presets": [
+          {
+           "name": "coolest",
+           "value": 140,
+           "description": "Coolest temperature supported"
+          },
+          {
+           "name": "cool",
+           "value": 250,
+           "description": "Cool temperature (250 mireds / 4000 Kelvin)"
+          },
+          {
+           "name": "neutral",
+           "value": 370,
+           "description": "Neutral temperature (370 mireds / 2700 Kelvin)"
+          },
+          {
+           "name": "warm",
+           "value": 454,
+           "description": "Warm temperature (454 mireds / 2200 Kelvin)"
+          },
+          {
+           "name": "warmest",
+           "value": 625,
+           "description": "Warmest temperature supported"
+          }
+         ]
+        }
+       ]
+      }
+     ],
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state_light_1",
+    "value": "ON",
+    "expected": {
+     "state": {
+      "state": "ON"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "genOnOff",
+       "name": "on",
+       "payload": {}
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "brightness_light_2",
+    "value": 120,
+    "expected": {
+     "state": {
+      "brightness": 120,
+      "state": "ON"
+     },
+     "actions": [
+      {
+       "endpoint": 2,
+       "command": "genLevelCtrl",
+       "name": "moveToLevelWithOnOff",
+       "payload": {
+        "level": 120,
+        "transtime": 0,
+        "optionsMask": 0,
+        "optionsOverride": 0
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "color_light_3",
+    "value": {
+     "hue": 100,
+     "saturation": 50
+    },
+    "expected": {
+     "state": {
+      "color_mode": "xy",
+      "color": {
+       "x": 0.3192,
+       "y": 0.4148
+      }
+     },
+     "actions": [
+      {
+       "endpoint": 3,
+       "command": "lightingColorCtrl",
+       "name": "moveToColor",
+       "payload": {
+        "transtime": 0,
+        "colorx": 20919,
+        "colory": 27184,
+        "optionsMask": 0,
+        "optionsOverride": 0
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genLevelCtrl",
+    "type": "attributeReport",
+    "data": {
+     "currentLevel": 50
+    },
+    "endpoint": 2,
+    "expected": {
+     "state": {
+      "brightness": 50
+     },
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "3450-L",
+  "model_id": "3450-L",
+  "device_type": "EndDevice",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     32
+    ],
+    "outputs": [
+     6
+    ]
+   },
+   "2": {
+    "clusters": [
+     0
+    ],
+    "outputs": [
+     6
+    ]
+   },
+   "3": {
+    "clusters": [
+     0
+    ],
+    "outputs": [
+     6
+    ]
+   },
+   "4": {
+    "clusters": [
+     0
+    ],
+    "outputs": [
+     6
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 1,
+       "bind": "genPowerCfg"
+      },
+      {
+       "endpoint": 1,
+       "bind": "genPollCtrl"
+      },
+      {
+       "endpoint": 1,
+       "report": "genPowerCfg",
+       "items": [
+        [
+         "batteryVoltage",
+         3600,
+         65000,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genPowerCfg",
+       "attributes": [
+        "batteryVoltage"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "write": "genPollCtrl",
+       "attributes": {
+        "checkinInterval": 360
+       }
+      },
+      {
+       "endpoint": 2,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 3,
+       "bind": "genOnOff"
+      },
+      {
+       "endpoint": 4,
+       "bind": "genOnOff"
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "commandOn",
+    "data": {},
+    "endpoint": 2,
+    "expected": {
+     "state": {
+      "presence": true,
+      "action": "on_2"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "commandOff",
+    "data": {},
+    "endpoint": 3,
+    "expected": {
+     "state": {
+      "action": "off_3"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPollCtrl",
+    "type": "commandCheckin",
+    "data": {},
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "presence": true
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "timer",
+    "expected": {
+     "state": {},
+     "actions": [],
+     "published": [
+      {
+       "presence": false
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "options",
+    "options": {
+     "presence_timeout": 30
+    },
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "commandOn",
+    "data": {},
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "presence": true,
+      "action": "on_1"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "timer",
+    "expected": {
+     "state": {},
+     "actions": [],
+     "published": [
+      {
+       "presence": false
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "170-01",
+  "model_id": "170-01",
+  "buffers": true,
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     3,
+     513,
+     516,
+     1026,
+     1029
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "genBasic",
+       "attributes": [
+        "productCode"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "msTemperatureMeasurement"
+      },
+      {
+       "endpoint": 1,
+       "report": "msTemperatureMeasurement",
+       "items": [
+        [
+         "measuredValue",
+         1,
+         870,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msTemperatureMeasurement",
+       "attributes": [
+        "measuredValue"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "hvacThermostat"
+      },
+      {
+       "endpoint": 1,
+       "bind": "hvacThermostat"
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "localTemp",
+         0,
+         3600,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "localTemp"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "hvacThermostat"
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "localTemperatureCalibration",
+         1,
+         870,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "localTemperatureCalibration"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "hvacThermostat"
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "occupiedCoolingSetpoint",
+         1,
+         870,
+         0.5
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "occupiedCoolingSetpoint"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "hvacThermostat"
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "occupiedHeatingSetpoint",
+         1,
+         870,
+         0.5
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "occupiedHeatingSetpoint"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "hvacThermostat"
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "systemMode",
+         1,
+         870,
+         null
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "systemMode"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "hvacThermostat"
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "runningState",
+         1,
+         870,
+         null
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "runningState"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "msRelativeHumidity",
+       "attributes": [
+        "measuredValue"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "minCoolSetpointLimit"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "maxCoolSetpointLimit"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "minHeatSetpointLimit"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "maxHeatSetpointLimit"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "hvacThermostat"
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "outdoorTemp",
+         10,
+         870,
+         0.1
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "outdoorTemp"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "plugwiseOutdoorTemp"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "plugwiseWeatherIcon"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "plugwisePreset"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "plugwisePresetHomeHeatingSetpoint"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "plugwisePresetHomeCoolingSetpoint"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "plugwisePresetAsleepHeatingSetpoint"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "plugwisePresetAsleepCoolingSetpoint"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "plugwisePresetAwayHeatingSetpoint"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "plugwisePresetAwayCoolingSetpoint"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "plugwisePresetVacationHeatingSetpoint"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "plugwisePresetVacationCoolingSetpoint"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "plugwisePresetNoFrostHeatingSetpoint"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "plugwisePresetNoFrostCoolingSetpoint"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "hvacThermostat"
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "plugwiseDhwTemp",
+         60,
+         870,
+         0.1
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "hvacThermostat"
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "plugwiseReturnWaterTemp",
+         60,
+         870,
+         0.1
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "hvacThermostat"
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "plugwiseBoilerWaterTemp",
+         60,
+         870,
+         0.1
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "plugwiseExternalHeatDemand"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "plugwiseExternalHeatDemandTimeout"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "plugwiseMaxDhwSetpoint"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "plugwiseMaxBoilerSetpoint"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "hvacThermostat"
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "pIHeatingDemand",
+         1,
+         870,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "genPowerCfg"
+      },
+      {
+       "endpoint": 1,
+       "report": "genPowerCfg",
+       "items": [
+        [
+         "batteryPercentageRemaining",
+         3600,
+         65000,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genPowerCfg",
+       "attributes": [
+        "batteryPercentageRemaining"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genPowerCfg",
+       "attributes": [
+        "plugwiseBatteryType"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "bind": "hvacUserInterfaceCfg"
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacUserInterfaceCfg",
+       "items": [
+        [
+         "keypadLockout",
+         1,
+         870,
+         null
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacUserInterfaceCfg",
+       "attributes": [
+        "keypadLockout"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "plugwiseApplicationFaultCode": 37,
+     "outdoorTemp": 25000,
+     "localTemp": 2050
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "application_fault_status": "Service request, Low water pressure, Water over-temperature",
+      "local_temperature": 20.5,
+      "outdoor_temperature": -6
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "plugwiseApplicationFaultCode": 0,
+     "outdoorTemp": 1250
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "application_fault_status": "None",
+      "outdoor_temperature": 12.5
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genBasic",
+    "type": "readResponse",
+    "data": {
+     "productCode": [
+      79,
+      112,
+      101,
+      110,
+      84,
+      104,
+      101,
+      114,
+      109
+     ]
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "product_variant": "OpenTherm"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "get",
+    "key": "product_variant",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "genBasic",
+       "attributes": [
+        "productCode"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "get",
+    "key": "outdoor_temperature",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "outdoorTemp"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "preset",
+    "value": "away",
+    "expected": {
+     "state": {
+      "preset": "away"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "hvacThermostat",
+       "attributes": {
+        "plugwisePreset": 2
+       },
+       "options": {
+        "manufacturerCode": 4466
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "home_heating_setpoint",
+    "value": 20.5,
+    "expected": {
+     "state": {
+      "home_heating_setpoint": 20.5
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "hvacThermostat",
+       "attributes": {
+        "plugwisePresetHomeHeatingSetpoint": 2050
+       },
+       "options": {
+        "manufacturerCode": 4466
+       }
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "AV2010/32",
+  "model_id": "AV2010/32",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     3,
+     32,
+     513,
+     516
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "type": "climate",
+       "features": [
+        {
+         "name": "occupied_heating_setpoint",
+         "label": "Occupied heating setpoint",
+         "access": 7,
+         "type": "numeric",
+         "property": "occupied_heating_setpoint",
+         "description": "Temperature setpoint",
+         "unit": "°C",
+         "value_max": 30,
+         "value_min": 7,
+         "value_step": 0.5
+        },
+        {
+         "name": "local_temperature",
+         "label": "Local temperature",
+         "access": 5,
+         "type": "numeric",
+         "property": "local_temperature",
+         "description": "Current temperature measured on the device",
+         "unit": "°C"
+        },
+        {
+         "name": "system_mode",
+         "label": "System mode",
+         "access": 7,
+         "type": "enum",
+         "property": "system_mode",
+         "description": "Mode of this device",
+         "values": [
+          "off"
+         ]
+        },
+        {
+         "name": "running_state",
+         "label": "Running state",
+         "access": 5,
+         "type": "enum",
+         "property": "running_state",
+         "description": "The current running state",
+         "values": [
+          "idle"
+         ]
+        },
+        {
+         "name": "local_temperature_calibration",
+         "label": "Local temperature calibration",
+         "access": 7,
+         "type": "numeric",
+         "property": "local_temperature_calibration",
+         "description": "Offset to add/subtract to the local temperature",
+         "unit": "°C",
+         "value_max": 2.5,
+         "value_min": -2.5,
+         "value_step": 0.1
+        },
+        {
+         "name": "control_sequence_of_operation",
+         "label": "Control sequence of operation",
+         "access": 7,
+         "type": "enum",
+         "property": "control_sequence_of_operation",
+         "description": "Operating environment of the thermostat",
+         "values": [
+          "heating_only",
+          "cooling_only"
+         ]
+        }
+       ]
+      },
+      {
+       "name": "keypad_lockout",
+       "label": "Keypad lockout",
+       "access": 7,
+       "type": "enum",
+       "property": "keypad_lockout",
+       "description": "Enables/disables physical input on the device",
+       "values": [
+        "unlock",
+        "lock1",
+        "lock2"
+       ]
+      },
+      {
+       "name": "hysteresis",
+       "label": "Hysteresis",
+       "access": 7,
+       "type": "composite",
+       "property": "hysteresis",
+       "description": "Set thermostat hysteresis low and high trigger values. (1 = 0.01ºC)",
+       "features": [
+        {
+         "name": "low",
+         "label": "Low",
+         "access": 2,
+         "type": "numeric",
+         "property": "low"
+        },
+        {
+         "name": "high",
+         "label": "High",
+         "access": 2,
+         "type": "numeric",
+         "property": "high"
+        }
+       ]
+      },
+      {
+       "name": "battery",
+       "label": "Battery",
+       "access": 5,
+       "type": "numeric",
+       "property": "battery",
+       "description": "Remaining battery in %, can take up to 24 hours before reported",
+       "category": "diagnostic",
+       "unit": "%",
+       "value_max": 100,
+       "value_min": 0
+      },
+      {
+       "name": "battery_low",
+       "label": "Battery low",
+       "access": 1,
+       "type": "binary",
+       "property": "battery_low",
+       "description": "Indicates if the battery of this device is almost empty",
+       "category": "diagnostic",
+       "value_on": true,
+       "value_off": false
+      }
+     ],
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "configure",
+    "answers": [
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {
+      "ctrlSeqeOfOper": 0,
+      "localTemperatureCalibration": 0
+     },
+     {
+      "fourNoksHysteresisHigh": 50,
+      "fourNoksHysteresisLow": 30
+     }
+    ],
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "genBasic"
+      },
+      {
+       "endpoint": 1,
+       "bind": "genPowerCfg"
+      },
+      {
+       "endpoint": 1,
+       "bind": "genIdentify"
+      },
+      {
+       "endpoint": 1,
+       "bind": "genPollCtrl"
+      },
+      {
+       "endpoint": 1,
+       "bind": "hvacThermostat"
+      },
+      {
+       "endpoint": 1,
+       "bind": "hvacUserInterfaceCfg"
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "localTemp",
+         0,
+         3600,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "occupiedHeatingSetpoint",
+         0,
+         3600,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "occupiedCoolingSetpoint",
+         0,
+         3600,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "runningState",
+         0,
+         3600,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "genPowerCfg",
+       "items": [
+        [
+         "batteryAlarmState",
+         3600,
+         65000,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genPowerCfg",
+       "attributes": [
+        "batteryAlarmState"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "genPowerCfg",
+       "items": [
+        [
+         "batteryVoltage",
+         3600,
+         65000,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genPowerCfg",
+       "attributes": [
+        "batteryVoltage"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "ctrlSeqeOfOper",
+        "localTemperatureCalibration"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "fourNoksHysteresisHigh",
+        "fourNoksHysteresisLow"
+       ],
+       "options": {
+        "manufacturerCode": 4209
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "hysteresis",
+    "value": {
+     "high": 60
+    },
+    "expected": {
+     "state": {
+      "hysteresis": {
+       "high": 60
+      }
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "hvacThermostat",
+       "attributes": {
+        "fourNoksHysteresisHigh": 60
+       },
+       "options": {
+        "manufacturerCode": 4209
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "hysteresis",
+    "value": {
+     "low": 20,
+     "high": 70
+    },
+    "expected": {
+     "state": {
+      "hysteresis": {
+       "high": 70,
+       "low": 20
+      }
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "hvacThermostat",
+       "attributes": {
+        "fourNoksHysteresisHigh": 70
+       },
+       "options": {
+        "manufacturerCode": 4209
+       }
+      },
+      {
+       "endpoint": 1,
+       "write": "hvacThermostat",
+       "attributes": {
+        "fourNoksHysteresisLow": 20
+       },
+       "options": {
+        "manufacturerCode": 4209
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "get",
+    "key": "hysteresis",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "fourNoksHysteresisHigh",
+        "fourNoksHysteresisLow"
+       ],
+       "options": {
+        "manufacturerCode": 4209
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "get",
+    "key": "battery",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "genPowerCfg",
+       "attributes": [
+        "batteryVoltage"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "fourNoksHysteresisLow": 25
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "hysteresis": {
+       "low": 25
+      }
+     },
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "AV2010/32",
+  "model_id": "AV2010/32",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     3,
+     32,
+     513,
+     516
+    ],
+    "attributes": {
+     "hvacThermostat": {
+      "ctrlSeqeOfOper": 0
+     }
+    }
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "type": "climate",
+       "features": [
+        {
+         "name": "occupied_heating_setpoint",
+         "label": "Occupied heating setpoint",
+         "access": 7,
+         "type": "numeric",
+         "property": "occupied_heating_setpoint",
+         "description": "Temperature setpoint",
+         "unit": "°C",
+         "value_max": 30,
+         "value_min": 7,
+         "value_step": 0.5
+        },
+        {
+         "name": "local_temperature",
+         "label": "Local temperature",
+         "access": 5,
+         "type": "numeric",
+         "property": "local_temperature",
+         "description": "Current temperature measured on the device",
+         "unit": "°C"
+        },
+        {
+         "name": "system_mode",
+         "label": "System mode",
+         "access": 7,
+         "type": "enum",
+         "property": "system_mode",
+         "description": "Mode of this device",
+         "values": [
+          "cool",
+          "off"
+         ]
+        },
+        {
+         "name": "running_state",
+         "label": "Running state",
+         "access": 5,
+         "type": "enum",
+         "property": "running_state",
+         "description": "The current running state",
+         "values": [
+          "cool",
+          "idle"
+         ]
+        },
+        {
+         "name": "local_temperature_calibration",
+         "label": "Local temperature calibration",
+         "access": 7,
+         "type": "numeric",
+         "property": "local_temperature_calibration",
+         "description": "Offset to add/subtract to the local temperature",
+         "unit": "°C",
+         "value_max": 2.5,
+         "value_min": -2.5,
+         "value_step": 0.1
+        },
+        {
+         "name": "control_sequence_of_operation",
+         "label": "Control sequence of operation",
+         "access": 7,
+         "type": "enum",
+         "property": "control_sequence_of_operation",
+         "description": "Operating environment of the thermostat",
+         "values": [
+          "heating_only",
+          "cooling_only"
+         ]
+        }
+       ]
+      },
+      {
+       "name": "keypad_lockout",
+       "label": "Keypad lockout",
+       "access": 7,
+       "type": "enum",
+       "property": "keypad_lockout",
+       "description": "Enables/disables physical input on the device",
+       "values": [
+        "unlock",
+        "lock1",
+        "lock2"
+       ]
+      },
+      {
+       "name": "hysteresis",
+       "label": "Hysteresis",
+       "access": 7,
+       "type": "composite",
+       "property": "hysteresis",
+       "description": "Set thermostat hysteresis low and high trigger values. (1 = 0.01ºC)",
+       "features": [
+        {
+         "name": "low",
+         "label": "Low",
+         "access": 2,
+         "type": "numeric",
+         "property": "low"
+        },
+        {
+         "name": "high",
+         "label": "High",
+         "access": 2,
+         "type": "numeric",
+         "property": "high"
+        }
+       ]
+      },
+      {
+       "name": "battery",
+       "label": "Battery",
+       "access": 5,
+       "type": "numeric",
+       "property": "battery",
+       "description": "Remaining battery in %, can take up to 24 hours before reported",
+       "category": "diagnostic",
+       "unit": "%",
+       "value_max": 100,
+       "value_min": 0
+      },
+      {
+       "name": "battery_low",
+       "label": "Battery low",
+       "access": 1,
+       "type": "binary",
+       "property": "battery_low",
+       "description": "Indicates if the battery of this device is almost empty",
+       "category": "diagnostic",
+       "value_on": true,
+       "value_off": false
+      }
+     ],
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "AV2010/32",
+  "model_id": "AV2010/32",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     3,
+     32,
+     513,
+     516
+    ],
+    "attributes": {
+     "hvacThermostat": {
+      "ctrlSeqeOfOper": 2
+     }
+    }
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "type": "climate",
+       "features": [
+        {
+         "name": "occupied_heating_setpoint",
+         "label": "Occupied heating setpoint",
+         "access": 7,
+         "type": "numeric",
+         "property": "occupied_heating_setpoint",
+         "description": "Temperature setpoint",
+         "unit": "°C",
+         "value_max": 30,
+         "value_min": 7,
+         "value_step": 0.5
+        },
+        {
+         "name": "local_temperature",
+         "label": "Local temperature",
+         "access": 5,
+         "type": "numeric",
+         "property": "local_temperature",
+         "description": "Current temperature measured on the device",
+         "unit": "°C"
+        },
+        {
+         "name": "system_mode",
+         "label": "System mode",
+         "access": 7,
+         "type": "enum",
+         "property": "system_mode",
+         "description": "Mode of this device",
+         "values": [
+          "heat",
+          "off"
+         ]
+        },
+        {
+         "name": "running_state",
+         "label": "Running state",
+         "access": 5,
+         "type": "enum",
+         "property": "running_state",
+         "description": "The current running state",
+         "values": [
+          "heat",
+          "idle"
+         ]
+        },
+        {
+         "name": "local_temperature_calibration",
+         "label": "Local temperature calibration",
+         "access": 7,
+         "type": "numeric",
+         "property": "local_temperature_calibration",
+         "description": "Offset to add/subtract to the local temperature",
+         "unit": "°C",
+         "value_max": 2.5,
+         "value_min": -2.5,
+         "value_step": 0.1
+        },
+        {
+         "name": "control_sequence_of_operation",
+         "label": "Control sequence of operation",
+         "access": 7,
+         "type": "enum",
+         "property": "control_sequence_of_operation",
+         "description": "Operating environment of the thermostat",
+         "values": [
+          "heating_only",
+          "cooling_only"
+         ]
+        }
+       ]
+      },
+      {
+       "name": "keypad_lockout",
+       "label": "Keypad lockout",
+       "access": 7,
+       "type": "enum",
+       "property": "keypad_lockout",
+       "description": "Enables/disables physical input on the device",
+       "values": [
+        "unlock",
+        "lock1",
+        "lock2"
+       ]
+      },
+      {
+       "name": "hysteresis",
+       "label": "Hysteresis",
+       "access": 7,
+       "type": "composite",
+       "property": "hysteresis",
+       "description": "Set thermostat hysteresis low and high trigger values. (1 = 0.01ºC)",
+       "features": [
+        {
+         "name": "low",
+         "label": "Low",
+         "access": 2,
+         "type": "numeric",
+         "property": "low"
+        },
+        {
+         "name": "high",
+         "label": "High",
+         "access": 2,
+         "type": "numeric",
+         "property": "high"
+        }
+       ]
+      },
+      {
+       "name": "battery",
+       "label": "Battery",
+       "access": 5,
+       "type": "numeric",
+       "property": "battery",
+       "description": "Remaining battery in %, can take up to 24 hours before reported",
+       "category": "diagnostic",
+       "unit": "%",
+       "value_max": 100,
+       "value_min": 0
+      },
+      {
+       "name": "battery_low",
+       "label": "Battery low",
+       "access": 1,
+       "type": "binary",
+       "property": "battery_low",
+       "description": "Indicates if the battery of this device is almost empty",
+       "category": "diagnostic",
+       "value_on": true,
+       "value_off": false
+      }
+     ],
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "AV2010/32",
+  "model_id": "AV2010/32",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     3,
+     32,
+     513,
+     516
+    ],
+    "attributes": {
+     "hvacThermostat": {
+      "ctrlSeqeOfOper": 4
+     }
+    }
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "type": "climate",
+       "features": [
+        {
+         "name": "occupied_heating_setpoint",
+         "label": "Occupied heating setpoint",
+         "access": 7,
+         "type": "numeric",
+         "property": "occupied_heating_setpoint",
+         "description": "Temperature setpoint",
+         "unit": "°C",
+         "value_max": 30,
+         "value_min": 7,
+         "value_step": 0.5
+        },
+        {
+         "name": "local_temperature",
+         "label": "Local temperature",
+         "access": 5,
+         "type": "numeric",
+         "property": "local_temperature",
+         "description": "Current temperature measured on the device",
+         "unit": "°C"
+        },
+        {
+         "name": "system_mode",
+         "label": "System mode",
+         "access": 7,
+         "type": "enum",
+         "property": "system_mode",
+         "description": "Mode of this device",
+         "values": [
+          "heat",
+          "cool",
+          "off"
+         ]
+        },
+        {
+         "name": "running_state",
+         "label": "Running state",
+         "access": 5,
+         "type": "enum",
+         "property": "running_state",
+         "description": "The current running state",
+         "values": [
+          "heat",
+          "cool",
+          "idle"
+         ]
+        },
+        {
+         "name": "local_temperature_calibration",
+         "label": "Local temperature calibration",
+         "access": 7,
+         "type": "numeric",
+         "property": "local_temperature_calibration",
+         "description": "Offset to add/subtract to the local temperature",
+         "unit": "°C",
+         "value_max": 2.5,
+         "value_min": -2.5,
+         "value_step": 0.1
+        },
+        {
+         "name": "control_sequence_of_operation",
+         "label": "Control sequence of operation",
+         "access": 7,
+         "type": "enum",
+         "property": "control_sequence_of_operation",
+         "description": "Operating environment of the thermostat",
+         "values": [
+          "heating_only",
+          "cooling_only"
+         ]
+        }
+       ]
+      },
+      {
+       "name": "keypad_lockout",
+       "label": "Keypad lockout",
+       "access": 7,
+       "type": "enum",
+       "property": "keypad_lockout",
+       "description": "Enables/disables physical input on the device",
+       "values": [
+        "unlock",
+        "lock1",
+        "lock2"
+       ]
+      },
+      {
+       "name": "hysteresis",
+       "label": "Hysteresis",
+       "access": 7,
+       "type": "composite",
+       "property": "hysteresis",
+       "description": "Set thermostat hysteresis low and high trigger values. (1 = 0.01ºC)",
+       "features": [
+        {
+         "name": "low",
+         "label": "Low",
+         "access": 2,
+         "type": "numeric",
+         "property": "low"
+        },
+        {
+         "name": "high",
+         "label": "High",
+         "access": 2,
+         "type": "numeric",
+         "property": "high"
+        }
+       ]
+      },
+      {
+       "name": "battery",
+       "label": "Battery",
+       "access": 5,
+       "type": "numeric",
+       "property": "battery",
+       "description": "Remaining battery in %, can take up to 24 hours before reported",
+       "category": "diagnostic",
+       "unit": "%",
+       "value_max": 100,
+       "value_min": 0
+      },
+      {
+       "name": "battery_low",
+       "label": "Battery low",
+       "access": 1,
+       "type": "binary",
+       "property": "battery_low",
+       "description": "Indicates if the battery of this device is almost empty",
+       "category": "diagnostic",
+       "value_on": true,
+       "value_off": false
+      }
+     ],
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "AV2010/32",
+  "model_id": "AV2010/32",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     3,
+     32,
+     513,
+     516
+    ],
+    "attributes": {
+     "hvacThermostat": {
+      "ctrlSeqeOfOper": "3"
+     }
+    }
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "type": "climate",
+       "features": [
+        {
+         "name": "occupied_heating_setpoint",
+         "label": "Occupied heating setpoint",
+         "access": 7,
+         "type": "numeric",
+         "property": "occupied_heating_setpoint",
+         "description": "Temperature setpoint",
+         "unit": "°C",
+         "value_max": 30,
+         "value_min": 7,
+         "value_step": 0.5
+        },
+        {
+         "name": "local_temperature",
+         "label": "Local temperature",
+         "access": 5,
+         "type": "numeric",
+         "property": "local_temperature",
+         "description": "Current temperature measured on the device",
+         "unit": "°C"
+        },
+        {
+         "name": "system_mode",
+         "label": "System mode",
+         "access": 7,
+         "type": "enum",
+         "property": "system_mode",
+         "description": "Mode of this device",
+         "values": [
+          "heat",
+          "off"
+         ]
+        },
+        {
+         "name": "running_state",
+         "label": "Running state",
+         "access": 5,
+         "type": "enum",
+         "property": "running_state",
+         "description": "The current running state",
+         "values": [
+          "heat",
+          "idle"
+         ]
+        },
+        {
+         "name": "local_temperature_calibration",
+         "label": "Local temperature calibration",
+         "access": 7,
+         "type": "numeric",
+         "property": "local_temperature_calibration",
+         "description": "Offset to add/subtract to the local temperature",
+         "unit": "°C",
+         "value_max": 2.5,
+         "value_min": -2.5,
+         "value_step": 0.1
+        },
+        {
+         "name": "control_sequence_of_operation",
+         "label": "Control sequence of operation",
+         "access": 7,
+         "type": "enum",
+         "property": "control_sequence_of_operation",
+         "description": "Operating environment of the thermostat",
+         "values": [
+          "heating_only",
+          "cooling_only"
+         ]
+        }
+       ]
+      },
+      {
+       "name": "keypad_lockout",
+       "label": "Keypad lockout",
+       "access": 7,
+       "type": "enum",
+       "property": "keypad_lockout",
+       "description": "Enables/disables physical input on the device",
+       "values": [
+        "unlock",
+        "lock1",
+        "lock2"
+       ]
+      },
+      {
+       "name": "hysteresis",
+       "label": "Hysteresis",
+       "access": 7,
+       "type": "composite",
+       "property": "hysteresis",
+       "description": "Set thermostat hysteresis low and high trigger values. (1 = 0.01ºC)",
+       "features": [
+        {
+         "name": "low",
+         "label": "Low",
+         "access": 2,
+         "type": "numeric",
+         "property": "low"
+        },
+        {
+         "name": "high",
+         "label": "High",
+         "access": 2,
+         "type": "numeric",
+         "property": "high"
+        }
+       ]
+      },
+      {
+       "name": "battery",
+       "label": "Battery",
+       "access": 5,
+       "type": "numeric",
+       "property": "battery",
+       "description": "Remaining battery in %, can take up to 24 hours before reported",
+       "category": "diagnostic",
+       "unit": "%",
+       "value_max": 100,
+       "value_min": 0
+      },
+      {
+       "name": "battery_low",
+       "label": "Battery low",
+       "access": 1,
+       "type": "binary",
+       "property": "battery_low",
+       "description": "Indicates if the battery of this device is almost empty",
+       "category": "diagnostic",
+       "value_on": true,
+       "value_off": false
+      }
+     ],
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "AV2010/32",
+  "model_id": "AV2010/32",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     3,
+     32,
+     513,
+     516
+    ],
+    "attributes": {
+     "hvacThermostat": {
+      "ctrlSeqeOfOper": "x"
+     }
+    }
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "type": "climate",
+       "features": [
+        {
+         "name": "occupied_heating_setpoint",
+         "label": "Occupied heating setpoint",
+         "access": 7,
+         "type": "numeric",
+         "property": "occupied_heating_setpoint",
+         "description": "Temperature setpoint",
+         "unit": "°C",
+         "value_max": 30,
+         "value_min": 7,
+         "value_step": 0.5
+        },
+        {
+         "name": "local_temperature",
+         "label": "Local temperature",
+         "access": 5,
+         "type": "numeric",
+         "property": "local_temperature",
+         "description": "Current temperature measured on the device",
+         "unit": "°C"
+        },
+        {
+         "name": "system_mode",
+         "label": "System mode",
+         "access": 7,
+         "type": "enum",
+         "property": "system_mode",
+         "description": "Mode of this device",
+         "values": [
+          "heat",
+          "off"
+         ]
+        },
+        {
+         "name": "running_state",
+         "label": "Running state",
+         "access": 5,
+         "type": "enum",
+         "property": "running_state",
+         "description": "The current running state",
+         "values": [
+          "heat",
+          "idle"
+         ]
+        },
+        {
+         "name": "local_temperature_calibration",
+         "label": "Local temperature calibration",
+         "access": 7,
+         "type": "numeric",
+         "property": "local_temperature_calibration",
+         "description": "Offset to add/subtract to the local temperature",
+         "unit": "°C",
+         "value_max": 2.5,
+         "value_min": -2.5,
+         "value_step": 0.1
+        },
+        {
+         "name": "control_sequence_of_operation",
+         "label": "Control sequence of operation",
+         "access": 7,
+         "type": "enum",
+         "property": "control_sequence_of_operation",
+         "description": "Operating environment of the thermostat",
+         "values": [
+          "heating_only",
+          "cooling_only"
+         ]
+        }
+       ]
+      },
+      {
+       "name": "keypad_lockout",
+       "label": "Keypad lockout",
+       "access": 7,
+       "type": "enum",
+       "property": "keypad_lockout",
+       "description": "Enables/disables physical input on the device",
+       "values": [
+        "unlock",
+        "lock1",
+        "lock2"
+       ]
+      },
+      {
+       "name": "hysteresis",
+       "label": "Hysteresis",
+       "access": 7,
+       "type": "composite",
+       "property": "hysteresis",
+       "description": "Set thermostat hysteresis low and high trigger values. (1 = 0.01ºC)",
+       "features": [
+        {
+         "name": "low",
+         "label": "Low",
+         "access": 2,
+         "type": "numeric",
+         "property": "low"
+        },
+        {
+         "name": "high",
+         "label": "High",
+         "access": 2,
+         "type": "numeric",
+         "property": "high"
+        }
+       ]
+      },
+      {
+       "name": "battery",
+       "label": "Battery",
+       "access": 5,
+       "type": "numeric",
+       "property": "battery",
+       "description": "Remaining battery in %, can take up to 24 hours before reported",
+       "category": "diagnostic",
+       "unit": "%",
+       "value_max": 100,
+       "value_min": 0
+      },
+      {
+       "name": "battery_low",
+       "label": "Battery low",
+       "access": 1,
+       "type": "binary",
+       "property": "battery_low",
+       "description": "Indicates if the battery of this device is almost empty",
+       "category": "diagnostic",
+       "value_on": true,
+       "value_off": false
+      }
+     ],
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "MOT-C1ZxxC/F",
+  "model_id": "MOT-C1Z10C\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000",
+  "endpoints": {
+   "2": {
+    "clusters": [
+     0,
+     2,
+     3,
+     258,
+     64545
+    ],
+    "attributes": {
+     "manuSpecificProfalux1": {
+      "motorCoverType": 1
+     }
+    }
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 2,
+       "read": "manuSpecificProfalux1",
+       "attributes": [
+        "motorCoverType"
+       ]
+      },
+      {
+       "endpoint": 2,
+       "bind": "closuresWindowCovering"
+      },
+      {
+       "endpoint": 2,
+       "report": "closuresWindowCovering",
+       "items": [
+        [
+         "currentPositionLiftPercentage",
+         1,
+         65000,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 2,
+       "report": "closuresWindowCovering",
+       "items": [
+        [
+         "currentPositionTiltPercentage",
+         1,
+         65000,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 2,
+       "read": "genDeviceTempCfg",
+       "attributes": [
+        "currentTemperature"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "type": "cover",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 3,
+         "type": "enum",
+         "property": "state",
+         "values": [
+          "OPEN",
+          "CLOSE",
+          "STOP"
+         ]
+        },
+        {
+         "name": "position",
+         "label": "Position",
+         "access": 7,
+         "type": "numeric",
+         "property": "position",
+         "description": "Position of this cover",
+         "unit": "%",
+         "value_max": 100,
+         "value_min": 0
+        },
+        {
+         "name": "tilt",
+         "label": "Tilt",
+         "access": 7,
+         "type": "numeric",
+         "property": "tilt",
+         "description": "Tilt of this cover",
+         "unit": "%",
+         "value_max": 100,
+         "value_min": 0
+        }
+       ]
+      },
+      {
+       "name": "device_temperature",
+       "label": "Device temperature",
+       "access": 5,
+       "type": "numeric",
+       "property": "device_temperature",
+       "description": "Temperature of the device",
+       "category": "diagnostic",
+       "unit": "°C"
+      }
+     ],
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "MOT-C1ZxxC/F",
+  "model_id": "MOT-C1Z10C\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000",
+  "endpoints": {
+   "2": {
+    "clusters": [
+     0,
+     2,
+     3,
+     258,
+     64545
+    ],
+    "attributes": {
+     "manuSpecificProfalux1": {
+      "motorCoverType": 2
+     }
+    }
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 2,
+       "read": "manuSpecificProfalux1",
+       "attributes": [
+        "motorCoverType"
+       ]
+      },
+      {
+       "endpoint": 2,
+       "bind": "closuresWindowCovering"
+      },
+      {
+       "endpoint": 2,
+       "report": "closuresWindowCovering",
+       "items": [
+        [
+         "currentPositionLiftPercentage",
+         1,
+         65000,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 2,
+       "read": "genDeviceTempCfg",
+       "attributes": [
+        "currentTemperature"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "type": "cover",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 3,
+         "type": "enum",
+         "property": "state",
+         "values": [
+          "OPEN",
+          "CLOSE",
+          "STOP"
+         ]
+        },
+        {
+         "name": "position",
+         "label": "Position",
+         "access": 7,
+         "type": "numeric",
+         "property": "position",
+         "description": "Position of this cover",
+         "unit": "%",
+         "value_max": 100,
+         "value_min": 0
+        }
+       ]
+      },
+      {
+       "name": "device_temperature",
+       "label": "Device temperature",
+       "access": 5,
+       "type": "numeric",
+       "property": "device_temperature",
+       "description": "Temperature of the device",
+       "category": "diagnostic",
+       "unit": "°C"
+      }
+     ],
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "configure",
+    "answers": [
+     {
+      "error": "Timeout",
+      "status": 0
+     }
+    ],
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 2,
+       "read": "manuSpecificProfalux1",
+       "attributes": [
+        "motorCoverType"
+       ]
+      },
+      {
+       "endpoint": 2,
+       "bind": "closuresWindowCovering"
+      },
+      {
+       "endpoint": 2,
+       "report": "closuresWindowCovering",
+       "items": [
+        [
+         "currentPositionLiftPercentage",
+         1,
+         65000,
+         1
+        ]
+       ]
+      },
+      {
+       "endpoint": 2,
+       "read": "genDeviceTempCfg",
+       "attributes": [
+        "currentTemperature"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "ZK03840",
+  "model_id": "7637434",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     3,
+     10,
+     513,
+     516
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "bind": "genBasic"
+      },
+      {
+       "endpoint": 1,
+       "bind": "genPowerCfg"
+      },
+      {
+       "endpoint": 1,
+       "bind": "genIdentify"
+      },
+      {
+       "endpoint": 1,
+       "bind": "genTime"
+      },
+      {
+       "endpoint": 1,
+       "bind": "hvacThermostat"
+      },
+      {
+       "endpoint": 1,
+       "report": "genPowerCfg",
+       "items": [
+        [
+         "batteryPercentageRemaining",
+         3600,
+         65000,
+         0
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "read": "genPowerCfg",
+       "attributes": [
+        "batteryPercentageRemaining"
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "localTemp",
+         0,
+         3600,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "occupiedHeatingSetpoint",
+         0,
+         3600,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "pIHeatingDemand",
+         0,
+         3600,
+         10
+        ]
+       ]
+      },
+      {
+       "endpoint": 1,
+       "report": "hvacThermostat",
+       "items": [
+        [
+         "viessmannWindowOpenInternal",
+         60,
+         3600,
+         1
+        ]
+       ],
+       "options": {
+        "manufacturerCode": 4641
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "viessmannWindowOpenForce"
+       ],
+       "options": {
+        "manufacturerCode": 4641
+       }
+      },
+      {
+       "endpoint": 1,
+       "read": "hvacUserInterfaceCfg",
+       "attributes": [
+        "keypadLockout"
+       ]
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "pIHeatingDemand": 3,
+     "viessmannWindowOpenInternal": 3,
+     "viessmannWindowOpenForce": 0,
+     "viessmannAssemblyMode": 1,
+     "localTemp": 2100
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "local_temperature": 21,
+      "window_open": true,
+      "window_open_force": false,
+      "assembly_mode": true
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "viessmannWindowOpenInternal": 1
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "window_open": false
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "window_open_force",
+    "value": true,
+    "expected": {
+     "state": {
+      "window_open_force": true
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "write": "hvacThermostat",
+       "attributes": {
+        "viessmannWindowOpenForce": 1
+       },
+       "options": {
+        "manufacturerCode": 4641
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "window_open_force",
+    "value": "ON",
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "get",
+    "key": "window_open",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "viessmannWindowOpenInternal"
+       ],
+       "options": {
+        "manufacturerCode": 4641
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "get",
+    "key": "assembly_mode",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "viessmannAssemblyMode"
+       ],
+       "options": {
+        "manufacturerCode": 4641
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "get",
+    "key": "window_open_force",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "read": "hvacThermostat",
+       "attributes": [
+        "viessmannWindowOpenForce"
+       ],
+       "options": {
+        "manufacturerCode": 4641
+       }
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
  }
 ]

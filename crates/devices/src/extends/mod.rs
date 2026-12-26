@@ -138,6 +138,22 @@ pub fn with_conditional_expose(
     ext
 }
 
+/// stuckatprototype `whenClusterPresent(cluster, extend)`: the extend's exposes only for a device
+/// with the input cluster `cluster` (`id`) on an endpoint, and for the dummy device; each of its
+/// configure steps runs only for such a device.
+pub fn when_cluster_present(ext: crate::Extend, cluster: &str, id: u16) -> crate::Extend {
+    let present =
+        std::sync::Arc::new(move |d: &model::database::DeviceRecord| d.has_input_cluster(id));
+    let mut ext = with_conditional_expose(ext, present, true);
+    ext.configure = (std::mem::take(&mut ext.configure).into_iter())
+        .map(|step| crate::Action::ForEachEndpoint {
+            endpoints: crate::EndpointSelector::FirstInputCluster(cluster.into()),
+            actions: vec![step],
+        })
+        .collect();
+    ext
+}
+
 /// herdsman `withConditionalEnumValues(extend, gatedValues, isSupported)`: enum values in
 /// `gated` are only exposed for supported devices (and the dummy device).
 pub fn with_conditional_enum_values(

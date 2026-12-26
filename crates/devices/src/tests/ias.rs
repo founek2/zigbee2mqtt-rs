@@ -72,7 +72,8 @@ fn ias_no_alarm_like_herdsman() {
     );
 }
 
-/// `fz.ias_enroll`: `enrolled: zoneState !== 0`, the CIE address and zone ID as they are.
+/// `fz.ias_enroll`: `enrolled: zoneState !== 0`, the CIE address and zone ID as they are (not
+/// published when the message lacks them: `undefined`).
 #[test]
 fn ias_enroll_like_herdsman() {
     let reg = registry();
@@ -82,10 +83,7 @@ fn ias_enroll_like_herdsman() {
         read(json!({"zoneState": 1, "iasCieAddr": "0x00124b0012345678", "zoneId": 23})),
         json!({"enrolled": true, "ias_cie_address": "0x00124b0012345678", "zone_id": 23})
     );
-    assert_eq!(
-        read(json!({"zoneState": 0})),
-        json!({"enrolled": false, "ias_cie_address": null, "zone_id": null})
-    );
+    assert_eq!(read(json!({"zoneState": 0})), json!({"enrolled": false}));
 }
 
 /// `zoneStatusReporting: true`: `setupAttributes` of `zoneStatus` with MIN / MAX / 0.

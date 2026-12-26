@@ -255,7 +255,10 @@ values (`key`, `value`, `state`, `options`), recording the state, the commands s
 (its header says what each `fixtures/<name>.spec.json` covers); add cases there, regenerate, and run it.
 A device whose behaviour goes on over several messages (events, options, polls, requests that
 fail, `device.meta`) gets `steps` instead, replayed by `tests/herdsman_steps.rs`: they also record
-what `configure` sends (the header of `converter-fixture.js` lists them).
+what `configure` sends (the header of `converter-fixture.js` lists them). A received message gets a
+transaction number of its own, counted over the run, and its state is post-processed as
+zigbee2mqtt does (each expose's precision); cached attributes an exposes function or configure
+reads are an endpoint's `attributes` in the spec (a read's answer doesn't go into the cache).
 
 Then run:
 

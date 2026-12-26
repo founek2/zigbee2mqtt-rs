@@ -1410,5 +1410,1515 @@
     "endpoint": 3
    }
   ]
+ },
+ {
+  "model": "756200643",
+  "model_id": "SEMOTE",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3
+    ],
+    "outputs": [
+     6,
+     8,
+     768
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "commandOnWithRecallGlobalScene",
+    "data": {},
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "commandOffWithEffect",
+    "data": {
+     "effectid": 0,
+     "effectvariant": 0
+    },
+    "endpoint": 1,
+    "group_id": 5
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "commandOn",
+    "data": {},
+    "endpoint": 1
+   }
+  ]
+ },
+ {
+  "model": "A319463",
+  "model_id": "Emotion",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     6,
+     8,
+     768
+    ]
+   },
+   "2": {
+    "clusters": [
+     6,
+     8,
+     768
+    ]
+   },
+   "242": {
+    "clusters": [
+     33
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "set",
+    "key": "state_l2",
+    "value": "ON"
+   },
+   {
+    "do": "set",
+    "key": "brightness_l1",
+    "value": 100
+   },
+   {
+    "do": "set",
+    "key": "color_temp_l2",
+    "value": 300
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "attributeReport",
+    "data": {
+     "onOff": 1
+    },
+    "endpoint": 2
+   }
+  ]
+ },
+ {
+  "model": "AirCube",
+  "model_id": "AirCube",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     1026,
+     1029,
+     64513,
+     13,
+     1037
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "exposes"
+   }
+  ]
+ },
+ {
+  "model": "AirCube",
+  "model_id": "AirCube",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     1026,
+     1029,
+     64513,
+     13,
+     1024
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "exposes"
+   }
+  ]
+ },
+ {
+  "model": "BSD29/BSD59",
+  "model_id": "CK-BL702-SWP-01(7020)",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3,
+     6,
+     64529
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "64529",
+    "type": "attributeReport",
+    "data": {
+     "28678": 12345,
+     "28677": 230100,
+     "28676": 520
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "64529",
+    "type": "readResponse",
+    "data": {
+     "28676": 7
+    },
+    "endpoint": 1
+   }
+  ]
+ },
+ {
+  "model": "Espressif-ZigbeeRangeExtender",
+  "model_id": "ZigbeeRangeExtender",
+  "manufacturer": "Espressif",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     3
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   }
+  ]
+ },
+ {
+  "model": "Espressif-ZigbeeRangeExtender",
+  "model_id": "ZigbeeRangeExtender",
+  "manufacturer": "Espressif",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     3
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   }
+  ]
+ },
+ {
+  "model": "Espressif-ZigbeeRangeExtender",
+  "model_id": "ZigbeeRangeExtender",
+  "manufacturer": "Espressif",
+  "endpoints": {
+   "2": {
+    "clusters": [
+     0
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   }
+  ]
+ },
+ {
+  "model": "ITCMDR_Click",
+  "model_id": "ITCMDR_Click",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     18
+    ]
+   },
+   "2": {
+    "clusters": [
+     18
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "genMultistateInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 2
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genMultistateInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 0
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genMultistateInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 4
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genMultistateInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 9
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genMultistateInput",
+    "type": "readResponse",
+    "data": {
+     "presentValue": 255
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genMultistateInput",
+    "type": "attributeReport",
+    "data": {
+     "outOfService": 0
+    },
+    "endpoint": 1
+   }
+  ]
+ },
+ {
+  "model": "KMPCIL-tag-001",
+  "model_id": "tagv1",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     1026,
+     15
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "genBinaryInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 5
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "timer"
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "attributeReport",
+    "data": {
+     "batteryVoltage": 28
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genBinaryInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 2
+    },
+    "endpoint": 1,
+    "after": 1000
+   },
+   {
+    "do": "timer"
+   },
+   {
+    "do": "options",
+    "options": {
+     "presence_timeout_battery": 200,
+     "presence_timeout_dc": 90
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genBinaryInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 1
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "attributeReport",
+    "data": {
+     "batteryVoltage": 30
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "timer"
+   }
+  ]
+ },
+ {
+  "model": "KMPCIL_RES005",
+  "model_id": "RES005",
+  "endpoints": {
+   "8": {
+    "clusters": [
+     0,
+     1,
+     1026,
+     1029,
+     1027,
+     15,
+     16,
+     1024
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "ON"
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "off"
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "toggle"
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "toggle",
+    "state": {
+     "state": "OFF"
+    }
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "dim"
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": 1
+   },
+   {
+    "do": "get",
+    "key": "state"
+   },
+   {
+    "do": "receive",
+    "cluster": "genBinaryInput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 1
+    },
+    "endpoint": 8
+   },
+   {
+    "do": "receive",
+    "cluster": "genBinaryOutput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 0
+    },
+    "endpoint": 8
+   },
+   {
+    "do": "receive",
+    "cluster": "genBinaryOutput",
+    "type": "attributeReport",
+    "data": {
+     "presentValue": 1
+    },
+    "endpoint": 8
+   }
+  ]
+ },
+ {
+  "model": "HSE2927E",
+  "model_id": "Motion Sensor",
+  "manufacturer": "Datek",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     3,
+     1026,
+     1030,
+     1280,
+     1024
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "set",
+    "key": "led_on_motion",
+    "value": true
+   },
+   {
+    "do": "set",
+    "key": "led_on_motion",
+    "value": false
+   },
+   {
+    "do": "set",
+    "key": "led_on_motion",
+    "value": "ON"
+   },
+   {
+    "do": "get",
+    "key": "led_on_motion"
+   },
+   {
+    "do": "receive",
+    "cluster": "ssIasZone",
+    "type": "attributeReport",
+    "data": {
+     "ledOnMotion": 1
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "ssIasZone",
+    "type": "attributeReport",
+    "data": {
+     "zoneState": 1
+    },
+    "endpoint": 1
+   }
+  ]
+ },
+ {
+  "model": "MEAZON_BIZY_PLUG",
+  "model_id": "101.301.001649",
+  "endpoints": {
+   "10": {
+    "clusters": [
+     0,
+     3,
+     6,
+     1794
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "seMetering",
+    "type": "attributeReport",
+    "data": {
+     "8193": 1234.567,
+     "8196": 230.1,
+     "8199": 1.234,
+     "12288": 10.005,
+     "lineFrequency": 5001,
+     "8202": 3,
+     "12291": 4,
+     "12294": 5,
+     "16408": 6
+    },
+    "endpoint": 10
+   },
+   {
+    "do": "receive",
+    "cluster": "seMetering",
+    "type": "readResponse",
+    "data": {
+     "8213": 229,
+     "8216": 2.5,
+     "status": 0
+    },
+    "endpoint": 10
+   }
+  ]
+ },
+ {
+  "model": "MEAZON_DINRAIL",
+  "model_id": "102.106.000235",
+  "endpoints": {
+   "10": {
+    "clusters": [
+     0,
+     3,
+     6,
+     1794
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   }
+  ]
+ },
+ {
+  "model": "ZFU-1D-CH",
+  "model_id": "zigfred uno",
+  "endpoints": {
+   "5": {
+    "clusters": [
+     0,
+     6,
+     8,
+     768,
+     64578
+    ]
+   },
+   "6": {
+    "clusters": [
+     0,
+     6
+    ]
+   },
+   "7": {
+    "clusters": [
+     0,
+     6,
+     8
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "configure",
+    "answers": [
+     {
+      "deviceEnabled": 1
+     },
+     {},
+     {},
+     {},
+     {},
+     {},
+     {
+      "deviceEnabled": 0
+     },
+     {
+      "deviceEnabled": 1
+     }
+    ]
+   },
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "options",
+    "options": {
+     "relay_enabled": "true",
+     "dimmer_dimming_enabled": "false"
+    }
+   },
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificSiglisZigfred",
+    "type": "commandSiglisZigfredButtonEvent",
+    "data": {
+     "button": 1,
+     "type": 2,
+     "duration": 0
+    },
+    "endpoint": 5
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificSiglisZigfred",
+    "type": "commandSiglisZigfredButtonEvent",
+    "data": {
+     "button": 3,
+     "type": 0,
+     "duration": 300
+    },
+    "endpoint": 5
+   },
+   {
+    "do": "receive",
+    "cluster": "manuSpecificSiglisZigfred",
+    "type": "commandSiglisZigfredButtonEvent",
+    "data": {
+     "button": 5,
+     "type": 1,
+     "duration": 0
+    },
+    "endpoint": 5
+   },
+   {
+    "do": "set",
+    "key": "state_l2",
+    "value": "ON"
+   },
+   {
+    "do": "set",
+    "key": "brightness_l3",
+    "value": 50
+   }
+  ]
+ },
+ {
+  "model": "ZFP-1A-CH",
+  "model_id": "zigfred plus",
+  "endpoints": {
+   "5": {
+    "clusters": [
+     0,
+     6,
+     8,
+     768,
+     64578
+    ]
+   },
+   "7": {
+    "clusters": [
+     0,
+     6,
+     8
+    ]
+   },
+   "8": {
+    "clusters": [
+     0,
+     6,
+     8
+    ]
+   },
+   "9": {
+    "clusters": [
+     0,
+     6,
+     8
+    ]
+   },
+   "10": {
+    "clusters": [
+     0,
+     6,
+     8
+    ]
+   },
+   "11": {
+    "clusters": [
+     0,
+     258
+    ]
+   },
+   "12": {
+    "clusters": [
+     0,
+     258
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure",
+    "answers": [
+     {
+      "deviceEnabled": 0
+     },
+     {
+      "deviceEnabled": 1
+     },
+     {},
+     {},
+     {},
+     {},
+     {
+      "deviceEnabled": 0
+     },
+     {
+      "deviceEnabled": 0
+     },
+     {
+      "deviceEnabled": 0
+     },
+     {
+      "deviceEnabled": 1
+     },
+     {},
+     {},
+     {
+      "windowCoveringType": 8
+     },
+     {},
+     {
+      "deviceEnabled": 0
+     }
+    ]
+   },
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "set",
+    "key": "state_l6",
+    "value": "OPEN"
+   },
+   {
+    "do": "set",
+    "key": "position_l6",
+    "value": 30
+   },
+   {
+    "do": "set",
+    "key": "tilt_l6",
+    "value": 40
+   },
+   {
+    "do": "set",
+    "key": "brightness_l6",
+    "value": 10
+   },
+   {
+    "do": "set",
+    "key": "state_l2",
+    "value": "ON"
+   },
+   {
+    "do": "set",
+    "key": "brightness_l2",
+    "value": 100
+   },
+   {
+    "do": "set",
+    "key": "position_l2",
+    "value": 5
+   },
+   {
+    "do": "get",
+    "key": "state_l6"
+   },
+   {
+    "do": "get",
+    "key": "state_l2"
+   },
+   {
+    "do": "get",
+    "key": "brightness_l2"
+   },
+   {
+    "do": "get",
+    "key": "position_l6"
+   },
+   {
+    "do": "options",
+    "options": {
+     "cover_2_enabled": "true",
+     "cover_1_tilt_enabled": "false"
+    }
+   },
+   {
+    "do": "exposes"
+   }
+  ]
+ },
+ {
+  "model": "Drivent",
+  "model_id": "Drivent",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     258,
+     26112
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "set",
+    "key": "reset_limit",
+    "value": "SEND"
+   },
+   {
+    "do": "set",
+    "key": "open_limit",
+    "value": "SEND"
+   },
+   {
+    "do": "set",
+    "key": "close_limit",
+    "value": "SEND"
+   },
+   {
+    "do": "set",
+    "key": "reset_block",
+    "value": "SEND"
+   },
+   {
+    "do": "set",
+    "key": "speed",
+    "value": 50
+   },
+   {
+    "do": "get",
+    "key": "drive_state"
+   },
+   {
+    "do": "receive",
+    "cluster": "closuresWindowCovering",
+    "type": "attributeReport",
+    "data": {
+     "26121": 1,
+     "26122": 0,
+     "26118": 75
+    },
+    "endpoint": 1
+   }
+  ]
+ },
+ {
+  "model": "FLS-M",
+  "model_id": "FLS-M",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     6
+    ]
+   },
+   "2": {
+    "clusters": [
+     0,
+     6,
+     8
+    ]
+   },
+   "3": {
+    "clusters": [
+     0,
+     6,
+     8,
+     768
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "set",
+    "key": "state_light_1",
+    "value": "ON"
+   },
+   {
+    "do": "set",
+    "key": "brightness_light_2",
+    "value": 120
+   },
+   {
+    "do": "set",
+    "key": "color_light_3",
+    "value": {
+     "hue": 100,
+     "saturation": 50
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genLevelCtrl",
+    "type": "attributeReport",
+    "data": {
+     "currentLevel": 50
+    },
+    "endpoint": 2
+   }
+  ]
+ },
+ {
+  "model": "3450-L",
+  "model_id": "3450-L",
+  "device_type": "EndDevice",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     32
+    ],
+    "outputs": [
+     6
+    ]
+   },
+   "2": {
+    "clusters": [
+     0
+    ],
+    "outputs": [
+     6
+    ]
+   },
+   "3": {
+    "clusters": [
+     0
+    ],
+    "outputs": [
+     6
+    ]
+   },
+   "4": {
+    "clusters": [
+     0
+    ],
+    "outputs": [
+     6
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "commandOn",
+    "data": {},
+    "endpoint": 2
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "commandOff",
+    "data": {},
+    "endpoint": 3
+   },
+   {
+    "do": "receive",
+    "cluster": "genPollCtrl",
+    "type": "commandCheckin",
+    "data": {},
+    "endpoint": 1
+   },
+   {
+    "do": "timer"
+   },
+   {
+    "do": "options",
+    "options": {
+     "presence_timeout": 30
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "commandOn",
+    "data": {},
+    "endpoint": 1
+   },
+   {
+    "do": "timer"
+   }
+  ]
+ },
+ {
+  "model": "170-01",
+  "model_id": "170-01",
+  "buffers": true,
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     3,
+     513,
+     516,
+     1026,
+     1029
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "plugwiseApplicationFaultCode": 37,
+     "outdoorTemp": 25000,
+     "localTemp": 2050
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "plugwiseApplicationFaultCode": 0,
+     "outdoorTemp": 1250
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "genBasic",
+    "type": "readResponse",
+    "data": {
+     "productCode": [
+      79,
+      112,
+      101,
+      110,
+      84,
+      104,
+      101,
+      114,
+      109
+     ]
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "get",
+    "key": "product_variant"
+   },
+   {
+    "do": "get",
+    "key": "outdoor_temperature"
+   },
+   {
+    "do": "set",
+    "key": "preset",
+    "value": "away"
+   },
+   {
+    "do": "set",
+    "key": "home_heating_setpoint",
+    "value": 20.5
+   }
+  ]
+ },
+ {
+  "model": "AV2010/32",
+  "model_id": "AV2010/32",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     3,
+     32,
+     513,
+     516
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "configure",
+    "answers": [
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {},
+     {
+      "ctrlSeqeOfOper": 0,
+      "localTemperatureCalibration": 0
+     },
+     {
+      "fourNoksHysteresisHigh": 50,
+      "fourNoksHysteresisLow": 30
+     }
+    ]
+   },
+   {
+    "do": "set",
+    "key": "hysteresis",
+    "value": {
+     "high": 60
+    }
+   },
+   {
+    "do": "set",
+    "key": "hysteresis",
+    "value": {
+     "low": 20,
+     "high": 70
+    }
+   },
+   {
+    "do": "get",
+    "key": "hysteresis"
+   },
+   {
+    "do": "get",
+    "key": "battery"
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "fourNoksHysteresisLow": 25
+    },
+    "endpoint": 1
+   }
+  ]
+ },
+ {
+  "model": "AV2010/32",
+  "model_id": "AV2010/32",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     3,
+     32,
+     513,
+     516
+    ],
+    "attributes": {
+     "hvacThermostat": {
+      "ctrlSeqeOfOper": 0
+     }
+    }
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes"
+   }
+  ]
+ },
+ {
+  "model": "AV2010/32",
+  "model_id": "AV2010/32",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     3,
+     32,
+     513,
+     516
+    ],
+    "attributes": {
+     "hvacThermostat": {
+      "ctrlSeqeOfOper": 2
+     }
+    }
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes"
+   }
+  ]
+ },
+ {
+  "model": "AV2010/32",
+  "model_id": "AV2010/32",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     3,
+     32,
+     513,
+     516
+    ],
+    "attributes": {
+     "hvacThermostat": {
+      "ctrlSeqeOfOper": 4
+     }
+    }
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes"
+   }
+  ]
+ },
+ {
+  "model": "AV2010/32",
+  "model_id": "AV2010/32",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     3,
+     32,
+     513,
+     516
+    ],
+    "attributes": {
+     "hvacThermostat": {
+      "ctrlSeqeOfOper": "3"
+     }
+    }
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes"
+   }
+  ]
+ },
+ {
+  "model": "AV2010/32",
+  "model_id": "AV2010/32",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     3,
+     32,
+     513,
+     516
+    ],
+    "attributes": {
+     "hvacThermostat": {
+      "ctrlSeqeOfOper": "x"
+     }
+    }
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes"
+   }
+  ]
+ },
+ {
+  "model": "MOT-C1ZxxC/F",
+  "model_id": "MOT-C1Z10C\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000",
+  "endpoints": {
+   "2": {
+    "clusters": [
+     0,
+     2,
+     3,
+     258,
+     64545
+    ],
+    "attributes": {
+     "manuSpecificProfalux1": {
+      "motorCoverType": 1
+     }
+    }
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "exposes"
+   }
+  ]
+ },
+ {
+  "model": "MOT-C1ZxxC/F",
+  "model_id": "MOT-C1Z10C\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000",
+  "endpoints": {
+   "2": {
+    "clusters": [
+     0,
+     2,
+     3,
+     258,
+     64545
+    ],
+    "attributes": {
+     "manuSpecificProfalux1": {
+      "motorCoverType": 2
+     }
+    }
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "configure",
+    "answers": [
+     {
+      "error": "Timeout",
+      "status": 0
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "model": "ZK03840",
+  "model_id": "7637434",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     1,
+     3,
+     10,
+     513,
+     516
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "pIHeatingDemand": 3,
+     "viessmannWindowOpenInternal": 3,
+     "viessmannWindowOpenForce": 0,
+     "viessmannAssemblyMode": 1,
+     "localTemp": 2100
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "hvacThermostat",
+    "type": "attributeReport",
+    "data": {
+     "viessmannWindowOpenInternal": 1
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "set",
+    "key": "window_open_force",
+    "value": true
+   },
+   {
+    "do": "set",
+    "key": "window_open_force",
+    "value": "ON"
+   },
+   {
+    "do": "get",
+    "key": "window_open"
+   },
+   {
+    "do": "get",
+    "key": "assembly_mode"
+   },
+   {
+    "do": "get",
+    "key": "window_open_force"
+   }
+  ]
  }
 ]

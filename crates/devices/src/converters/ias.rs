@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use serde_json::{Value as Json, json};
+use serde_json::json;
 
 use crate::converters::{clear_after, fz, num, option_number};
 use crate::exposes::{Expose, presets};
@@ -185,14 +185,16 @@ pub fn fz_ias_enroll() -> FromZigbee {
         REPORT,
         vec![],
         Arc::new(|msg, _| {
-            let attribute = |name: &str| msg.data.get(name).cloned().unwrap_or(Json::Null);
             // `zoneState !== 0`: a missing state counts as enrolled
             let enrolled = msg.data.get_f64("zoneState") != Some(0.0);
-            Some(Payload::from_iter([
-                ("enrolled".into(), json!(enrolled)),
-                ("ias_cie_address".into(), attribute("iasCieAddr")),
-                ("zone_id".into(), attribute("zoneId")),
-            ]))
+            let mut payload = Payload::from_iter([("enrolled".into(), json!(enrolled))]);
+            // an attribute the message lacks is `undefined`, which zigbee2mqtt doesn't publish
+            for (key, attribute) in [("ias_cie_address", "iasCieAddr"), ("zone_id", "zoneId")] {
+                if let Some(value) = msg.data.get(attribute) {
+                    payload.insert(key.into(), value.clone());
+                }
+            }
+            Some(payload)
         }),
     )
 }

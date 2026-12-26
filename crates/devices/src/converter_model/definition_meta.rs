@@ -225,6 +225,9 @@ pub enum CustomReadResponse {
     /// Fixed answers to the reads of one cluster on one endpoint of the device, on a profile of
     /// their own (the Control4 SR260's controller identity)
     Fixed(&'static FixedReads),
+    /// `customReadResponse` returning `true` for the reads of this cluster: they get no answer
+    /// (Woolley's plugs, which keep asking for `genTime`)
+    Ignore(u16),
 }
 
 /// [`CustomReadResponse::Cached`]: answers a read of `cluster` when every attribute asked for is

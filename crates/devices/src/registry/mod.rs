@@ -469,12 +469,12 @@ fn decoded_report(fz: &FromZigbee, msg: &ZclMessage) -> Option<ZclMessage> {
 /// Port of `postProcessConvertedFromZigbeeMessage` (calibration and precision rounding).
 fn post_process(def: &Definition, payload: &mut Payload, meta: &Meta) {
     let options = meta.options;
-    // `definition.exposes(device, options)`
+    // `definition.exposes(device, {})`: herdsman passes no options
     let dynamic;
     let exposes = if def.dynamic_exposes.is_empty() {
         &def.exposes
     } else {
-        dynamic = def.exposes_for_with(Some(meta.device), meta.options);
+        dynamic = def.exposes_for_with(Some(meta.device), &Payload::new());
         &dynamic
     };
     for (key, value) in payload.iter_mut() {

@@ -324,6 +324,8 @@ async function run(spec, { json, values, clock, polls, reset }) {
           .catch(() => undefined);
         Object.assign(payload, result);
       }
+      // zigbee2mqtt rounds what is published to the exposes' precision
+      hc.postProcessConvertedFromZigbeeMessage(def, payload, options, device);
       return payload;
     },
     async event({ event: name }) {
