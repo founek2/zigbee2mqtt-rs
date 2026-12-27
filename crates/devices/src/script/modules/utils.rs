@@ -55,7 +55,8 @@ pub(in crate::script) fn register_utils(engine: &mut Engine) {
     FuncRegistration::new("timezone_offset")
         .with_volatility(true)
         .register_into_engine(engine, || {
-            -i64::from(chrono::Local::now().offset().local_minus_utc()) / 60
+            let now = i64::try_from(utils::date_now() / 1000).unwrap_or(i64::MAX);
+            -model::util::local_utc_offset_at(now) / 60
         });
     // `new Date(ms).toISOString()`, `new Date().toISOString()`
     engine.register_fn("date_iso", |ms: Dynamic| -> RhaiResult<String> {

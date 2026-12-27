@@ -10,7 +10,7 @@ use serde_json::{Value as Json, json};
 use super::herdsman_fixtures::{action_json, big_ints, message_of, same};
 use super::live::{Answer, Failed, Live};
 use super::*;
-use crate::utils::{advance_clock, freeze_clock, rewind_clock};
+use crate::utils::{advance_clock, freeze_clock, rewind_clock, seed_random};
 
 /// The time of the first step of a device (`START` of the recorder's lib/steps.js).
 const STEPS_START: u64 = 2_000_000_000_000;
@@ -124,9 +124,13 @@ fn run_step(live: &mut Live, step: &Json, endpoints: &[u8]) -> Json {
         }
         "timer" => {
             let index = usize::try_from(step["index"].as_u64().unwrap_or(0)).expect("index");
-            let key = live.timers()[index].0.to_string();
-            live.fire(&key);
-            Ok(json!({}))
+            match live.timers().get(index).map(|t| t.0.to_string()) {
+                Some(key) => {
+                    live.fire(&key);
+                    Ok(json!({}))
+                }
+                None => Err(anyhow::anyhow!("no pending timer number {index}")),
+            }
         }
         "exposes" => {
             out["exposes"] = json!(live.def.exposes_for_with(Some(&live.dev), &live.options));
@@ -254,6 +258,7 @@ fn replay_devices(fixture: &str) -> Vec<String> {
         let endpoints = live.dev.ep_list.clone();
         assert_eq!(live.def.model, device["model"]);
         freeze_clock(STEPS_START);
+        seed_random();
         for (i, step) in (device["steps"].as_array().expect("steps").iter()).enumerate() {
             let got = settled(&run_step(&mut live, step, &endpoints));
             // what failed without failing the step (a responder, a hook), to tell why
@@ -338,6 +343,14 @@ fn d4c_vendors_go_on_as_with_herdsman() {
 #[test]
 fn d4d_vendors_go_on_as_with_herdsman() {
     replay_steps(include_str!("fixtures/d4d_steps.json"));
+}
+
+/// B4, Intelbras IFR 7001: the encrypted session (base and session keys, AES-128-ECB with
+/// `node:crypto`'s random values seeded alike), lock and volume, and the credential enrollment
+/// and deletion with their replies, cancel, timeout and the renegotiation that interrupts them.
+#[test]
+fn d4e_vendors_go_on_as_with_herdsman() {
+    replay_steps(include_str!("fixtures/d4e_steps.json"));
 }
 
 /// D5: the long tail. The LEDVANCE meters' divisor reporting, the Control4 SR260's text frames

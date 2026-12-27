@@ -18,6 +18,7 @@ test-support = []
 
 [dependencies]
 zigbee2mqtt-rs-derive = { workspace = true }
+aes = "0.8.4"
 anyhow = { workspace = true }
 chrono = { workspace = true }
 chrono-tz = { workspace = true }

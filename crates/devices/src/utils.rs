@@ -238,6 +238,34 @@ pub(crate) fn rewind_clock() {
     FROZEN_MS.set(None);
 }
 
+#[cfg(test)]
+thread_local! {
+    /// The next byte of the scripts' random bytes after [`seed_random`], counting up.
+    static SEEDED: std::cell::Cell<Option<u8>> = const { std::cell::Cell::new(None) };
+}
+
+/// Makes `crypto::random_bytes` / `random_int` of this test give 0, 1, 2, .. (wrapping), as
+/// the fixture recorder's `node:crypto` does (`js/lib/steps.js`).
+#[cfg(test)]
+pub(crate) fn seed_random() {
+    SEEDED.set(Some(0));
+}
+
+/// The next `n` bytes after [`seed_random`], `None` without it.
+#[cfg(test)]
+pub(crate) fn seeded_bytes(n: usize) -> Option<Vec<u8>> {
+    let mut next = SEEDED.get()?;
+    let bytes = (0..n)
+        .map(|_| {
+            let b = next;
+            next = next.wrapping_add(1);
+            b
+        })
+        .collect();
+    SEEDED.set(Some(next));
+    Some(bytes)
+}
+
 /// `Date.toISOString()` of a UTC time: `2026-12-15T08:30:00.000Z`, a year outside 0..=9999
 /// as six digits with its sign (`+010000-01-01T00:00:00.000Z`).
 pub fn iso_string(t: chrono::DateTime<chrono::Utc>) -> String {

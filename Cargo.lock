@@ -2464,6 +2464,7 @@ dependencies = [
 name = "zigbee2mqtt-rs-devices"
 version = "0.9.0"
 dependencies = [
+ "aes",
  "anyhow",
  "chrono",
  "chrono-tz",

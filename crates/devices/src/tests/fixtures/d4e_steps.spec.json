@@ -1,0 +1,791 @@
+[
+ {
+  "model": "IFR 7001",
+  "model_id": "TY0A01",
+  "manufacturer": "_TYST12_snr3p274",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     61184
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "UNLOCK"
+   },
+   {
+    "do": "receive",
+    "cluster": "intelbrasLock",
+    "type": "commandReport",
+    "data": {
+     "payload": [
+      95,
+      101,
+      124,
+      32,
+      244,
+      168,
+      178,
+      170,
+      22,
+      47,
+      50,
+      226,
+      161,
+      35,
+      133,
+      230
+     ]
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "intelbrasLock",
+    "type": "commandSessionKey",
+    "data": {
+     "payload": [
+      78,
+      160,
+      214,
+      58,
+      147,
+      61,
+      247,
+      218,
+      14,
+      91,
+      206,
+      181,
+      185,
+      14,
+      109,
+      18
+     ]
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "intelbrasLock",
+    "type": "commandBaseKey",
+    "data": {
+     "payload": [
+      114,
+      71,
+      5,
+      86,
+      159,
+      158,
+      233,
+      7,
+      203,
+      200,
+      2,
+      202,
+      195,
+      86,
+      241,
+      245
+     ]
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "intelbrasLock",
+    "type": "commandBaseKey",
+    "data": {
+     "payload": [
+      197,
+      215,
+      43,
+      11,
+      161,
+      155,
+      40,
+      229,
+      212,
+      69,
+      7,
+      122,
+      29,
+      57,
+      245,
+      1
+     ]
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "intelbrasLock",
+    "type": "commandSessionKey",
+    "data": {
+     "payload": [
+      64,
+      207,
+      132,
+      123,
+      178,
+      185,
+      7,
+      230,
+      32,
+      114,
+      253,
+      37,
+      69,
+      183,
+      209,
+      8
+     ]
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "intelbrasLock",
+    "type": "commandSessionKey",
+    "data": {
+     "payload": [
+      78,
+      160,
+      214,
+      58,
+      147,
+      61,
+      247,
+      218,
+      14,
+      91,
+      206,
+      181,
+      185,
+      14,
+      109,
+      18
+     ]
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "configure"
+   },
+   {
+    "do": "receive",
+    "cluster": "intelbrasLock",
+    "type": "commandReport",
+    "data": {
+     "payload": [
+      92,
+      126,
+      5,
+      58,
+      34,
+      150,
+      14,
+      132,
+      161,
+      210,
+      37,
+      75,
+      93,
+      0,
+      49,
+      146,
+      11,
+      102,
+      15,
+      108,
+      138,
+      192,
+      43,
+      238,
+      164,
+      215,
+      216,
+      18,
+      223,
+      247,
+      115,
+      222
+     ]
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "intelbrasLock",
+    "type": "commandReport",
+    "data": {
+     "payload": [
+      111,
+      154,
+      2,
+      96,
+      26,
+      187,
+      255,
+      136,
+      254,
+      212,
+      80,
+      211,
+      214,
+      157,
+      196,
+      211,
+      16,
+      0,
+      46,
+      212,
+      117,
+      226,
+      0,
+      213,
+      41,
+      111,
+      127,
+      3,
+      242,
+      178,
+      127,
+      189
+     ]
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "intelbrasLock",
+    "type": "commandLogReport",
+    "data": {
+     "payload": [
+      55,
+      51,
+      62,
+      253,
+      139,
+      4,
+      99,
+      58,
+      87,
+      199,
+      82,
+      32,
+      95,
+      58,
+      189,
+      219,
+      97,
+      36,
+      35,
+      240,
+      56,
+      251,
+      14,
+      206,
+      203,
+      99,
+      177,
+      158,
+      1,
+      225,
+      181,
+      122
+     ]
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "lock"
+   },
+   {
+    "do": "set",
+    "key": "sound_volume",
+    "value": "5"
+   },
+   {
+    "do": "set",
+    "key": "sound_volume",
+    "value": "x"
+   },
+   {
+    "do": "set",
+    "key": "credential_enroll",
+    "value": {
+     "type": "pin",
+     "member_id": 3
+    }
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "UNLOCK"
+   },
+   {
+    "do": "set",
+    "key": "credential_enroll",
+    "value": {
+     "type": "pin",
+     "member_id": 4
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "intelbrasLock",
+    "type": "commandDataResponse",
+    "data": {
+     "payload": [
+      144,
+      171,
+      122,
+      73,
+      168,
+      140,
+      62,
+      121,
+      175,
+      148,
+      34,
+      32,
+      119,
+      194,
+      198,
+      42
+     ]
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "intelbrasLock",
+    "type": "commandDataResponse",
+    "data": {
+     "payload": [
+      11,
+      101,
+      45,
+      45,
+      102,
+      105,
+      7,
+      21,
+      45,
+      68,
+      199,
+      209,
+      220,
+      199,
+      64,
+      194
+     ]
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "intelbrasLock",
+    "type": "commandDataResponse",
+    "data": {
+     "payload": [
+      239,
+      188,
+      79,
+      189,
+      191,
+      231,
+      179,
+      131,
+      234,
+      143,
+      67,
+      168,
+      236,
+      83,
+      11,
+      87
+     ]
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "intelbrasLock",
+    "type": "commandDataResponse",
+    "data": {
+     "payload": [
+      38,
+      199,
+      98,
+      55,
+      252,
+      184,
+      243,
+      185,
+      76,
+      112,
+      219,
+      124,
+      255,
+      237,
+      107,
+      197
+     ]
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "set",
+    "key": "credential_cancel",
+    "value": "CANCEL"
+   },
+   {
+    "do": "set",
+    "key": "credential_enroll",
+    "value": {
+     "type": "fingerprint",
+     "member_id": 4,
+     "administrator": true
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "intelbrasLock",
+    "type": "commandDataResponse",
+    "data": {
+     "payload": [
+      230,
+      231,
+      12,
+      154,
+      233,
+      154,
+      203,
+      47,
+      200,
+      94,
+      99,
+      162,
+      160,
+      13,
+      211,
+      104
+     ]
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "intelbrasLock",
+    "type": "commandDataResponse",
+    "data": {
+     "payload": [
+      166,
+      17,
+      77,
+      227,
+      218,
+      19,
+      4,
+      155,
+      59,
+      132,
+      120,
+      82,
+      149,
+      147,
+      1,
+      53
+     ]
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "set",
+    "key": "credential_cancel",
+    "value": "CANCEL"
+   },
+   {
+    "do": "set",
+    "key": "credential_cancel",
+    "value": "CANCEL"
+   },
+   {
+    "do": "receive",
+    "cluster": "intelbrasLock",
+    "type": "commandDataResponse",
+    "data": {
+     "payload": [
+      21,
+      73,
+      19,
+      215,
+      65,
+      162,
+      116,
+      80,
+      84,
+      115,
+      60,
+      4,
+      147,
+      105,
+      95,
+      110
+     ]
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "set",
+    "key": "credential_delete",
+    "value": {
+     "type": "pin",
+     "member_id": 3,
+     "credential_id": 5
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "intelbrasLock",
+    "type": "commandDataResponse",
+    "data": {
+     "payload": [
+      163,
+      170,
+      134,
+      95,
+      68,
+      92,
+      17,
+      149,
+      248,
+      254,
+      208,
+      134,
+      74,
+      19,
+      111,
+      225
+     ]
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "set",
+    "key": "credential_delete",
+    "value": {
+     "type": "pin",
+     "member_id": 3,
+     "credential_id": 5
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "intelbrasLock",
+    "type": "commandDataResponse",
+    "data": {
+     "payload": [
+      107,
+      46,
+      193,
+      3,
+      196,
+      24,
+      183,
+      228,
+      100,
+      10,
+      14,
+      3,
+      245,
+      226,
+      109,
+      43
+     ]
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "intelbrasLock",
+    "type": "commandDataResponse",
+    "data": {
+     "payload": [
+      120,
+      190,
+      99,
+      213,
+      149,
+      148,
+      180,
+      151,
+      197,
+      201,
+      207,
+      0,
+      200,
+      29,
+      4,
+      170
+     ]
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "receive",
+    "cluster": "intelbrasLock",
+    "type": "commandDataResponse",
+    "data": {
+     "payload": [
+      118,
+      13,
+      216,
+      30,
+      127,
+      142,
+      112,
+      211,
+      77,
+      74,
+      36,
+      2,
+      192,
+      169,
+      27,
+      160
+     ]
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "set",
+    "key": "credential_delete",
+    "value": {
+     "type": "pin",
+     "member_id": 3,
+     "credential_id": 5,
+     "extra": 1
+    }
+   },
+   {
+    "do": "set",
+    "key": "credential_delete",
+    "value": {
+     "type": "pin",
+     "member_id": 3
+    }
+   },
+   {
+    "do": "set",
+    "key": "credential_enroll",
+    "value": {
+     "type": "face",
+     "member_id": 3
+    }
+   },
+   {
+    "do": "set",
+    "key": "credential_enroll",
+    "value": {
+     "type": "pin",
+     "member_id": 1000
+    }
+   },
+   {
+    "do": "set",
+    "key": "credential_enroll",
+    "value": {
+     "type": "pin",
+     "member_id": 1.5
+    }
+   },
+   {
+    "do": "set",
+    "key": "credential_enroll",
+    "value": {
+     "type": "pin",
+     "member_id": 2,
+     "administrator": "yes"
+    }
+   },
+   {
+    "do": "set",
+    "key": "credential_enroll",
+    "value": "pin"
+   },
+   {
+    "do": "set",
+    "key": "credential_enroll",
+    "value": {
+     "type": "pin",
+     "member_id": 1
+    }
+   },
+   {
+    "do": "timer"
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "UNLOCK"
+   },
+   {
+    "do": "set",
+    "key": "credential_enroll",
+    "value": {
+     "type": "pin",
+     "member_id": 2
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "intelbrasLock",
+    "type": "commandReport",
+    "data": {
+     "payload": [
+      147,
+      110,
+      150,
+      179,
+      227,
+      40,
+      232,
+      113,
+      106,
+      124,
+      81,
+      201,
+      72,
+      163,
+      116,
+      96
+     ]
+    },
+    "endpoint": 1
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "LOCK"
+   },
+   {
+    "do": "configure"
+   }
+  ]
+ }
+]

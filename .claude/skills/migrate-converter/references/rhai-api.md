@@ -853,6 +853,15 @@ Script fromZigbee: herdsman `convert: (model, msg, publish, options, meta) => {.
     end (or when `v` isn't an array), as JavaScript's `undefined` in bit operations, where
     `v[i]` would throw.
   * `v[i]` that may be past the end (JavaScript's `undefined`) → `v.get(i)` (Rhai's, `()` there).
+* `node:crypto` (`crates/devices/definitions/intelbras/ifr_7001.rhai`):
+  `createCipheriv("aes-128-ecb", key, null)` + `update` + `final` →
+  `crypto::aes_128_ecb_encrypt(key, data)` (PKCS#7 padding, as Node's default),
+  `createDecipheriv(..)` → `crypto::aes_128_ecb_decrypt(key, data)`, which throws Node's errors
+  (`Invalid key length`, `error:1C80006B:Provider routines::wrong final block length`,
+  `error:1C800064:Provider routines::bad decrypt`); `randomBytes(n)` → `crypto::random_bytes(n)`,
+  `randomInt(max)` → `crypto::random_int(max)`. Keys and data are byte arrays. In the steps
+  fixtures both sides draw the same counting bytes instead of random ones (`steps.js` stubs
+  `node:crypto`, the replay calls `seed_random()`), so frames built from them compare.
 * Regular expressions: `/re/flags.test(v)` → ``regex_test(`re`, v, flags)`` (`v` as `String(v)`),
   `text.match(/re/flags)` → ``regex_match(`re`, text, flags)``: `()` without a match, else the
   match and its groups (`()` for a group that took no part), with `"g"` every match. Write the

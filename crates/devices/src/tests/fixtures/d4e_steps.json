@@ -1,0 +1,2818 @@
+[
+ {
+  "model": "IFR 7001",
+  "model_id": "TY0A01",
+  "manufacturer": "_TYST12_snr3p274",
+  "endpoints": {
+   "1": {
+    "clusters": [
+     0,
+     61184
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "type": "lock",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 3,
+         "type": "binary",
+         "property": "state",
+         "description": "State of the lock",
+         "value_on": "LOCK",
+         "value_off": "UNLOCK"
+        }
+       ]
+      },
+      {
+       "name": "battery",
+       "label": "Battery",
+       "access": 1,
+       "type": "numeric",
+       "property": "battery",
+       "description": "Remaining battery in %, can take up to 24 hours before reported",
+       "category": "diagnostic",
+       "unit": "%",
+       "value_max": 100,
+       "value_min": 0
+      },
+      {
+       "name": "sound_volume",
+       "label": "Sound volume",
+       "access": 3,
+       "type": "enum",
+       "property": "sound_volume",
+       "description": "Volume level (0 = mute)",
+       "values": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9"
+       ]
+      },
+      {
+       "name": "credential_enroll",
+       "label": "Credential enroll",
+       "access": 2,
+       "type": "composite",
+       "property": "credential_enroll",
+       "description": "Start enrollment, then enter PIN or present finger on the lock. No PIN is sent via MQTT.",
+       "features": [
+        {
+         "name": "type",
+         "label": "Type",
+         "access": 2,
+         "type": "enum",
+         "property": "type",
+         "values": [
+          "pin",
+          "fingerprint"
+         ]
+        },
+        {
+         "name": "member_id",
+         "label": "Member id",
+         "access": 2,
+         "type": "numeric",
+         "property": "member_id",
+         "value_max": 999,
+         "value_min": 1
+        },
+        {
+         "name": "administrator",
+         "label": "Administrator",
+         "access": 2,
+         "type": "binary",
+         "property": "administrator",
+         "value_on": true,
+         "value_off": false
+        }
+       ]
+      },
+      {
+       "name": "credential_delete",
+       "label": "Credential delete",
+       "access": 2,
+       "type": "composite",
+       "property": "credential_delete",
+       "description": "Delete one credential using the member, role and ID reported by the lock.",
+       "features": [
+        {
+         "name": "type",
+         "label": "Type",
+         "access": 2,
+         "type": "enum",
+         "property": "type",
+         "values": [
+          "pin",
+          "fingerprint"
+         ]
+        },
+        {
+         "name": "member_id",
+         "label": "Member id",
+         "access": 2,
+         "type": "numeric",
+         "property": "member_id",
+         "value_max": 999,
+         "value_min": 1
+        },
+        {
+         "name": "administrator",
+         "label": "Administrator",
+         "access": 2,
+         "type": "binary",
+         "property": "administrator",
+         "value_on": true,
+         "value_off": false
+        },
+        {
+         "name": "credential_id",
+         "label": "Credential id",
+         "access": 2,
+         "type": "numeric",
+         "property": "credential_id",
+         "value_max": 998,
+         "value_min": 1
+        }
+       ]
+      },
+      {
+       "name": "credential_cancel",
+       "label": "Credential cancel",
+       "access": 2,
+       "type": "enum",
+       "property": "credential_cancel",
+       "description": "Cancel active enrollment; wait for the lock to confirm.",
+       "values": [
+        "CANCEL"
+       ]
+      },
+      {
+       "name": "credential_operation",
+       "label": "Credential operation",
+       "access": 1,
+       "type": "enum",
+       "property": "credential_operation",
+       "values": [
+        "enroll",
+        "delete"
+       ]
+      },
+      {
+       "name": "credential_status",
+       "label": "Credential status",
+       "access": 1,
+       "type": "enum",
+       "property": "credential_status",
+       "values": [
+        "starting",
+        "enrolling",
+        "success",
+        "failed",
+        "cancelled",
+        "timeout",
+        "interrupted",
+        "unknown"
+       ]
+      },
+      {
+       "name": "credential_error",
+       "label": "Credential error",
+       "access": 1,
+       "type": "enum",
+       "property": "credential_error",
+       "values": [
+        "none",
+        "timeout",
+        "rejected",
+        "not_found",
+        "protected",
+        "duplicate",
+        "capacity",
+        "invalid_pin",
+        "pin_length",
+        "invalid_type",
+        "busy",
+        "interrupted",
+        "delivery"
+       ]
+      },
+      {
+       "name": "credential_type",
+       "label": "Credential type",
+       "access": 1,
+       "type": "enum",
+       "property": "credential_type",
+       "values": [
+        "pin",
+        "fingerprint"
+       ]
+      },
+      {
+       "name": "credential_member",
+       "label": "Credential member",
+       "access": 1,
+       "type": "numeric",
+       "property": "credential_member",
+       "value_max": 999,
+       "value_min": 1
+      },
+      {
+       "name": "credential_id",
+       "label": "Credential id",
+       "access": 1,
+       "type": "numeric",
+       "property": "credential_id",
+       "description": "ID reported by the lock; no local user database.",
+       "value_max": 998,
+       "value_min": 1
+      },
+      {
+       "name": "credential_administrator",
+       "label": "Credential administrator",
+       "access": 1,
+       "type": "binary",
+       "property": "credential_administrator",
+       "value_on": true,
+       "value_off": false
+      },
+      {
+       "name": "credential_progress",
+       "label": "Credential progress",
+       "access": 1,
+       "type": "numeric",
+       "property": "credential_progress",
+       "value_max": 255,
+       "value_min": 0
+      },
+      {
+       "name": "credential_total",
+       "label": "Credential total",
+       "access": 1,
+       "type": "numeric",
+       "property": "credential_total",
+       "value_max": 255,
+       "value_min": 0
+      },
+      {
+       "name": "credential_code",
+       "label": "Credential code",
+       "access": 1,
+       "type": "numeric",
+       "property": "credential_code",
+       "description": "Last result code reported by the lock.",
+       "value_max": 255,
+       "value_min": 0
+      },
+      {
+       "name": "action",
+       "label": "Action",
+       "access": 1,
+       "type": "enum",
+       "property": "action",
+       "description": "Triggered action (e.g. a button click)",
+       "category": "diagnostic",
+       "values": [
+        "access_fingerprint",
+        "access_pin",
+        "access_remote"
+       ]
+      }
+     ],
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "UNLOCK",
+    "expected": {
+     "error": "No encrypted session, wake up the lock and reconfigure",
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "intelbrasLock",
+    "type": "commandReport",
+    "data": {
+     "payload": [
+      95,
+      101,
+      124,
+      32,
+      244,
+      168,
+      178,
+      170,
+      22,
+      47,
+      50,
+      226,
+      161,
+      35,
+      133,
+      230
+     ]
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "intelbrasLock",
+       "name": "baseKey",
+       "payload": {
+        "payload": [
+         172,
+         6,
+         13,
+         35,
+         135,
+         13,
+         139,
+         104,
+         149,
+         136,
+         65,
+         48,
+         143,
+         122,
+         203,
+         63,
+         131,
+         235,
+         90,
+         91,
+         41,
+         233,
+         62,
+         39,
+         162,
+         147,
+         2,
+         127,
+         183,
+         247,
+         138,
+         187
+        ]
+       },
+       "options": {
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "sendPolicy": "immediate"
+       }
+      }
+     ],
+     "meta": {
+      "intelbrasLock": {
+       "phase": "base",
+       "baseKey": "000102030405060708090a0b0c0d0e0f",
+       "nonce": "10111213",
+       "sequence": 2,
+       "replay": 2,
+       "authKey": "36926231"
+      }
+     }
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "intelbrasLock",
+    "type": "commandSessionKey",
+    "data": {
+     "payload": [
+      78,
+      160,
+      214,
+      58,
+      147,
+      61,
+      247,
+      218,
+      14,
+      91,
+      206,
+      181,
+      185,
+      14,
+      109,
+      18
+     ]
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {
+      "intelbrasLock": {
+       "phase": "base",
+       "baseKey": "000102030405060708090a0b0c0d0e0f",
+       "nonce": "10111213",
+       "sequence": 2,
+       "replay": 2,
+       "authKey": "36926231"
+      }
+     }
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "intelbrasLock",
+    "type": "commandBaseKey",
+    "data": {
+     "payload": [
+      114,
+      71,
+      5,
+      86,
+      159,
+      158,
+      233,
+      7,
+      203,
+      200,
+      2,
+      202,
+      195,
+      86,
+      241,
+      245
+     ]
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {
+      "intelbrasLock": {
+       "phase": "base",
+       "baseKey": "000102030405060708090a0b0c0d0e0f",
+       "nonce": "10111213",
+       "sequence": 2,
+       "replay": 2,
+       "authKey": "36926231"
+      }
+     }
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "intelbrasLock",
+    "type": "commandBaseKey",
+    "data": {
+     "payload": [
+      197,
+      215,
+      43,
+      11,
+      161,
+      155,
+      40,
+      229,
+      212,
+      69,
+      7,
+      122,
+      29,
+      57,
+      245,
+      1
+     ]
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "intelbrasLock",
+       "name": "sessionKey",
+       "payload": {
+        "payload": [
+         69,
+         192,
+         53,
+         159,
+         248,
+         70,
+         223,
+         178,
+         117,
+         7,
+         89,
+         67,
+         246,
+         90,
+         213,
+         122,
+         149,
+         79,
+         100,
+         242,
+         228,
+         232,
+         110,
+         158,
+         238,
+         130,
+         210,
+         2,
+         22,
+         104,
+         72,
+         153
+        ]
+       },
+       "options": {
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "sendPolicy": "immediate"
+       }
+      }
+     ],
+     "meta": {
+      "intelbrasLock": {
+       "phase": "session",
+       "baseKey": "000102030405060708090a0b0c0d0e0f",
+       "nonce": "10111213",
+       "sequence": 3,
+       "replay": 3,
+       "authKey": "36926231"
+      }
+     }
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "intelbrasLock",
+    "type": "commandSessionKey",
+    "data": {
+     "payload": [
+      64,
+      207,
+      132,
+      123,
+      178,
+      185,
+      7,
+      230,
+      32,
+      114,
+      253,
+      37,
+      69,
+      183,
+      209,
+      8
+     ]
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {
+      "intelbrasLock": {
+       "phase": "session",
+       "baseKey": "000102030405060708090a0b0c0d0e0f",
+       "nonce": "10111213",
+       "sequence": 3,
+       "replay": 3,
+       "authKey": "36926231"
+      }
+     }
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "intelbrasLock",
+    "type": "commandSessionKey",
+    "data": {
+     "payload": [
+      78,
+      160,
+      214,
+      58,
+      147,
+      61,
+      247,
+      218,
+      14,
+      91,
+      206,
+      181,
+      185,
+      14,
+      109,
+      18
+     ]
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "intelbrasLock",
+       "name": "syncTime",
+       "payload": {
+        "payload": [
+         5,
+         85,
+         22,
+         104,
+         120,
+         217,
+         142,
+         124,
+         84,
+         197,
+         33,
+         149,
+         221,
+         74,
+         74,
+         56,
+         16,
+         0,
+         46,
+         212,
+         117,
+         226,
+         0,
+         213,
+         41,
+         111,
+         127,
+         3,
+         242,
+         178,
+         127,
+         189
+        ]
+       },
+       "options": {
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "sendPolicy": "immediate"
+       }
+      },
+      {
+       "endpoint": 1,
+       "command": "intelbrasLock",
+       "name": "gatewayStatus",
+       "payload": {
+        "payload": [
+         151,
+         24,
+         14,
+         94,
+         219,
+         203,
+         54,
+         119,
+         236,
+         179,
+         63,
+         243,
+         95,
+         48,
+         18,
+         178
+        ]
+       },
+       "options": {
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "sendPolicy": "immediate"
+       }
+      },
+      {
+       "endpoint": 1,
+       "command": "intelbrasLock",
+       "name": "dataRequest",
+       "payload": {
+        "payload": [
+         47,
+         57,
+         32,
+         63,
+         29,
+         97,
+         19,
+         201,
+         60,
+         118,
+         238,
+         39,
+         193,
+         182,
+         18,
+         249,
+         68,
+         13,
+         201,
+         194,
+         146,
+         142,
+         233,
+         206,
+         227,
+         56,
+         170,
+         81,
+         190,
+         114,
+         120,
+         228,
+         144,
+         56,
+         50,
+         203,
+         188,
+         234,
+         107,
+         241,
+         134,
+         255,
+         241,
+         246,
+         31,
+         133,
+         35,
+         236
+        ]
+       },
+       "options": {
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "sendPolicy": "immediate"
+       }
+      }
+     ],
+     "meta": {
+      "intelbrasLock": {
+       "phase": "ready",
+       "baseKey": "000102030405060708090a0b0c0d0e0f",
+       "nonce": "10111213",
+       "sequence": 6,
+       "replay": 6,
+       "authKey": "36926231",
+       "key": "10111213a1a2a3a47475796132326666"
+      }
+     }
+    }
+   },
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {
+      "intelbrasLock": {
+       "phase": "ready",
+       "baseKey": "000102030405060708090a0b0c0d0e0f",
+       "nonce": "10111213",
+       "sequence": 6,
+       "replay": 6,
+       "authKey": "36926231",
+       "key": "10111213a1a2a3a47475796132326666"
+      }
+     }
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "intelbrasLock",
+    "type": "commandReport",
+    "data": {
+     "payload": [
+      92,
+      126,
+      5,
+      58,
+      34,
+      150,
+      14,
+      132,
+      161,
+      210,
+      37,
+      75,
+      93,
+      0,
+      49,
+      146,
+      11,
+      102,
+      15,
+      108,
+      138,
+      192,
+      43,
+      238,
+      164,
+      215,
+      216,
+      18,
+      223,
+      247,
+      115,
+      222
+     ]
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "state": "UNLOCK",
+      "battery": 80,
+      "sound_volume": "3"
+     },
+     "actions": [],
+     "meta": {
+      "intelbrasLock": {
+       "phase": "ready",
+       "baseKey": "000102030405060708090a0b0c0d0e0f",
+       "nonce": "10111213",
+       "sequence": 6,
+       "replay": 6,
+       "authKey": "36926231",
+       "key": "10111213a1a2a3a47475796132326666"
+      }
+     }
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "intelbrasLock",
+    "type": "commandReport",
+    "data": {
+     "payload": [
+      111,
+      154,
+      2,
+      96,
+      26,
+      187,
+      255,
+      136,
+      254,
+      212,
+      80,
+      211,
+      214,
+      157,
+      196,
+      211,
+      16,
+      0,
+      46,
+      212,
+      117,
+      226,
+      0,
+      213,
+      41,
+      111,
+      127,
+      3,
+      242,
+      178,
+      127,
+      189
+     ]
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "state": "LOCK",
+      "sound_volume": "undefined"
+     },
+     "actions": [],
+     "meta": {
+      "intelbrasLock": {
+       "phase": "ready",
+       "baseKey": "000102030405060708090a0b0c0d0e0f",
+       "nonce": "10111213",
+       "sequence": 6,
+       "replay": 6,
+       "authKey": "36926231",
+       "key": "10111213a1a2a3a47475796132326666"
+      }
+     }
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "intelbrasLock",
+    "type": "commandLogReport",
+    "data": {
+     "payload": [
+      55,
+      51,
+      62,
+      253,
+      139,
+      4,
+      99,
+      58,
+      87,
+      199,
+      82,
+      32,
+      95,
+      58,
+      189,
+      219,
+      97,
+      36,
+      35,
+      240,
+      56,
+      251,
+      14,
+      206,
+      203,
+      99,
+      177,
+      158,
+      1,
+      225,
+      181,
+      122
+     ]
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "action": "access_remote"
+     },
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "intelbrasLock",
+       "name": "logReport",
+       "payload": {
+        "payload": [
+         172,
+         211,
+         142,
+         252,
+         146,
+         197,
+         114,
+         94,
+         56,
+         220,
+         113,
+         228,
+         43,
+         238,
+         66,
+         189
+        ]
+       },
+       "options": {
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "sendPolicy": "immediate"
+       }
+      }
+     ],
+     "meta": {
+      "intelbrasLock": {
+       "phase": "ready",
+       "baseKey": "000102030405060708090a0b0c0d0e0f",
+       "nonce": "10111213",
+       "sequence": 6,
+       "replay": 7,
+       "authKey": "36926231",
+       "key": "10111213a1a2a3a47475796132326666"
+      }
+     }
+    }
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "lock",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "intelbrasLock",
+       "name": "dataRequest",
+       "payload": {
+        "payload": [
+         137,
+         192,
+         67,
+         114,
+         126,
+         138,
+         93,
+         36,
+         162,
+         235,
+         179,
+         169,
+         165,
+         232,
+         169,
+         18,
+         222,
+         114,
+         129,
+         117,
+         49,
+         27,
+         60,
+         57,
+         7,
+         37,
+         131,
+         159,
+         236,
+         157,
+         184,
+         171
+        ]
+       },
+       "options": {
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "sendPolicy": "immediate"
+       }
+      }
+     ],
+     "meta": {
+      "intelbrasLock": {
+       "phase": "ready",
+       "baseKey": "000102030405060708090a0b0c0d0e0f",
+       "nonce": "10111213",
+       "sequence": 7,
+       "replay": 8,
+       "authKey": "36926231",
+       "key": "10111213a1a2a3a47475796132326666"
+      }
+     }
+    }
+   },
+   {
+    "do": "set",
+    "key": "sound_volume",
+    "value": "5",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "intelbrasLock",
+       "name": "dataRequest",
+       "payload": {
+        "payload": [
+         115,
+         131,
+         86,
+         151,
+         79,
+         87,
+         30,
+         21,
+         108,
+         21,
+         46,
+         178,
+         21,
+         110,
+         41,
+         177
+        ]
+       },
+       "options": {
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "sendPolicy": "immediate"
+       }
+      }
+     ],
+     "meta": {
+      "intelbrasLock": {
+       "phase": "ready",
+       "baseKey": "000102030405060708090a0b0c0d0e0f",
+       "nonce": "10111213",
+       "sequence": 8,
+       "replay": 9,
+       "authKey": "36926231",
+       "key": "10111213a1a2a3a47475796132326666"
+      }
+     }
+    }
+   },
+   {
+    "do": "set",
+    "key": "sound_volume",
+    "value": "x",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "intelbrasLock",
+       "name": "dataRequest",
+       "payload": {
+        "payload": [
+         100,
+         198,
+         163,
+         46,
+         70,
+         93,
+         172,
+         150,
+         89,
+         19,
+         33,
+         160,
+         224,
+         140,
+         147,
+         191
+        ]
+       },
+       "options": {
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "sendPolicy": "immediate"
+       }
+      }
+     ],
+     "meta": {
+      "intelbrasLock": {
+       "phase": "ready",
+       "baseKey": "000102030405060708090a0b0c0d0e0f",
+       "nonce": "10111213",
+       "sequence": 9,
+       "replay": 10,
+       "authKey": "36926231",
+       "key": "10111213a1a2a3a47475796132326666"
+      }
+     }
+    }
+   },
+   {
+    "do": "set",
+    "key": "credential_enroll",
+    "value": {
+     "type": "pin",
+     "member_id": 3
+    },
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "intelbrasLock",
+       "name": "dataRequest",
+       "payload": {
+        "payload": [
+         241,
+         48,
+         138,
+         186,
+         237,
+         147,
+         125,
+         28,
+         157,
+         102,
+         77,
+         136,
+         39,
+         198,
+         254,
+         145,
+         253,
+         13,
+         197,
+         167,
+         176,
+         17,
+         19,
+         30,
+         98,
+         153,
+         152,
+         251,
+         3,
+         194,
+         224,
+         156
+        ]
+       },
+       "options": {
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "sendPolicy": "immediate"
+       }
+      }
+     ],
+     "published": [
+      {
+       "credential_operation": "enroll",
+       "credential_status": "starting",
+       "credential_error": "none",
+       "credential_code": null,
+       "credential_type": "pin",
+       "credential_member": 3,
+       "credential_administrator": false,
+       "credential_id": null,
+       "credential_progress": 0,
+       "credential_total": 0
+      }
+     ],
+     "meta": {
+      "intelbrasLock": {
+       "phase": "ready",
+       "baseKey": "000102030405060708090a0b0c0d0e0f",
+       "nonce": "10111213",
+       "sequence": 10,
+       "replay": 11,
+       "authKey": "36926231",
+       "key": "10111213a1a2a3a47475796132326666"
+      }
+     }
+    }
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "UNLOCK",
+    "expected": {
+     "error": "A credential operation is active; wait for its result or cancel enrollment",
+     "actions": [],
+     "meta": {
+      "intelbrasLock": {
+       "phase": "ready",
+       "baseKey": "000102030405060708090a0b0c0d0e0f",
+       "nonce": "10111213",
+       "sequence": 10,
+       "replay": 11,
+       "authKey": "36926231",
+       "key": "10111213a1a2a3a47475796132326666"
+      }
+     }
+    }
+   },
+   {
+    "do": "set",
+    "key": "credential_enroll",
+    "value": {
+     "type": "pin",
+     "member_id": 4
+    },
+    "expected": {
+     "error": "A credential operation is already active",
+     "actions": [],
+     "meta": {
+      "intelbrasLock": {
+       "phase": "ready",
+       "baseKey": "000102030405060708090a0b0c0d0e0f",
+       "nonce": "10111213",
+       "sequence": 10,
+       "replay": 11,
+       "authKey": "36926231",
+       "key": "10111213a1a2a3a47475796132326666"
+      }
+     }
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "intelbrasLock",
+    "type": "commandDataResponse",
+    "data": {
+     "payload": [
+      144,
+      171,
+      122,
+      73,
+      168,
+      140,
+      62,
+      121,
+      175,
+      148,
+      34,
+      32,
+      119,
+      194,
+      198,
+      42
+     ]
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "credential_operation": "enroll",
+      "credential_status": "enrolling",
+      "credential_type": "pin",
+      "credential_member": 3,
+      "credential_administrator": false,
+      "credential_id": 5,
+      "credential_code": 0,
+      "credential_error": "none",
+      "credential_total": 3,
+      "credential_progress": 0
+     },
+     "actions": [],
+     "meta": {
+      "intelbrasLock": {
+       "phase": "ready",
+       "baseKey": "000102030405060708090a0b0c0d0e0f",
+       "nonce": "10111213",
+       "sequence": 10,
+       "replay": 11,
+       "authKey": "36926231",
+       "key": "10111213a1a2a3a47475796132326666"
+      }
+     }
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "intelbrasLock",
+    "type": "commandDataResponse",
+    "data": {
+     "payload": [
+      11,
+      101,
+      45,
+      45,
+      102,
+      105,
+      7,
+      21,
+      45,
+      68,
+      199,
+      209,
+      220,
+      199,
+      64,
+      194
+     ]
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "credential_operation": "enroll",
+      "credential_status": "enrolling",
+      "credential_type": "pin",
+      "credential_member": 3,
+      "credential_administrator": false,
+      "credential_id": 5,
+      "credential_code": 0,
+      "credential_error": "none",
+      "credential_progress": 1
+     },
+     "actions": [],
+     "meta": {
+      "intelbrasLock": {
+       "phase": "ready",
+       "baseKey": "000102030405060708090a0b0c0d0e0f",
+       "nonce": "10111213",
+       "sequence": 10,
+       "replay": 11,
+       "authKey": "36926231",
+       "key": "10111213a1a2a3a47475796132326666"
+      }
+     }
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "intelbrasLock",
+    "type": "commandDataResponse",
+    "data": {
+     "payload": [
+      239,
+      188,
+      79,
+      189,
+      191,
+      231,
+      179,
+      131,
+      234,
+      143,
+      67,
+      168,
+      236,
+      83,
+      11,
+      87
+     ]
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {
+      "intelbrasLock": {
+       "phase": "ready",
+       "baseKey": "000102030405060708090a0b0c0d0e0f",
+       "nonce": "10111213",
+       "sequence": 10,
+       "replay": 11,
+       "authKey": "36926231",
+       "key": "10111213a1a2a3a47475796132326666"
+      }
+     }
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "intelbrasLock",
+    "type": "commandDataResponse",
+    "data": {
+     "payload": [
+      38,
+      199,
+      98,
+      55,
+      252,
+      184,
+      243,
+      185,
+      76,
+      112,
+      219,
+      124,
+      255,
+      237,
+      107,
+      197
+     ]
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "credential_operation": "enroll",
+      "credential_status": "success",
+      "credential_type": "pin",
+      "credential_member": 3,
+      "credential_administrator": false,
+      "credential_id": 5,
+      "credential_code": 0,
+      "credential_error": "none",
+      "credential_progress": 3
+     },
+     "actions": [],
+     "meta": {
+      "intelbrasLock": {
+       "phase": "ready",
+       "baseKey": "000102030405060708090a0b0c0d0e0f",
+       "nonce": "10111213",
+       "sequence": 10,
+       "replay": 11,
+       "authKey": "36926231",
+       "key": "10111213a1a2a3a47475796132326666"
+      }
+     }
+    }
+   },
+   {
+    "do": "set",
+    "key": "credential_cancel",
+    "value": "CANCEL",
+    "expected": {
+     "error": "No cancellable enrollment",
+     "actions": [],
+     "meta": {
+      "intelbrasLock": {
+       "phase": "ready",
+       "baseKey": "000102030405060708090a0b0c0d0e0f",
+       "nonce": "10111213",
+       "sequence": 10,
+       "replay": 11,
+       "authKey": "36926231",
+       "key": "10111213a1a2a3a47475796132326666"
+      }
+     }
+    }
+   },
+   {
+    "do": "set",
+    "key": "credential_enroll",
+    "value": {
+     "type": "fingerprint",
+     "member_id": 4,
+     "administrator": true
+    },
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "intelbrasLock",
+       "name": "dataRequest",
+       "payload": {
+        "payload": [
+         252,
+         212,
+         254,
+         195,
+         86,
+         242,
+         179,
+         166,
+         137,
+         189,
+         101,
+         101,
+         161,
+         123,
+         82,
+         252,
+         208,
+         241,
+         126,
+         100,
+         34,
+         57,
+         1,
+         37,
+         244,
+         134,
+         128,
+         54,
+         23,
+         2,
+         8,
+         80
+        ]
+       },
+       "options": {
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "sendPolicy": "immediate"
+       }
+      }
+     ],
+     "published": [
+      {
+       "credential_operation": "enroll",
+       "credential_status": "starting",
+       "credential_error": "none",
+       "credential_code": null,
+       "credential_type": "fingerprint",
+       "credential_member": 4,
+       "credential_administrator": true,
+       "credential_id": null,
+       "credential_progress": 0,
+       "credential_total": 0
+      }
+     ],
+     "meta": {
+      "intelbrasLock": {
+       "phase": "ready",
+       "baseKey": "000102030405060708090a0b0c0d0e0f",
+       "nonce": "10111213",
+       "sequence": 11,
+       "replay": 12,
+       "authKey": "36926231",
+       "key": "10111213a1a2a3a47475796132326666"
+      }
+     }
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "intelbrasLock",
+    "type": "commandDataResponse",
+    "data": {
+     "payload": [
+      230,
+      231,
+      12,
+      154,
+      233,
+      154,
+      203,
+      47,
+      200,
+      94,
+      99,
+      162,
+      160,
+      13,
+      211,
+      104
+     ]
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {
+      "intelbrasLock": {
+       "phase": "ready",
+       "baseKey": "000102030405060708090a0b0c0d0e0f",
+       "nonce": "10111213",
+       "sequence": 11,
+       "replay": 12,
+       "authKey": "36926231",
+       "key": "10111213a1a2a3a47475796132326666"
+      }
+     }
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "intelbrasLock",
+    "type": "commandDataResponse",
+    "data": {
+     "payload": [
+      166,
+      17,
+      77,
+      227,
+      218,
+      19,
+      4,
+      155,
+      59,
+      132,
+      120,
+      82,
+      149,
+      147,
+      1,
+      53
+     ]
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "credential_operation": "enroll",
+      "credential_status": "enrolling",
+      "credential_type": "fingerprint",
+      "credential_member": 4,
+      "credential_administrator": true,
+      "credential_id": 6,
+      "credential_code": 0,
+      "credential_error": "none",
+      "credential_total": 4,
+      "credential_progress": 0
+     },
+     "actions": [],
+     "meta": {
+      "intelbrasLock": {
+       "phase": "ready",
+       "baseKey": "000102030405060708090a0b0c0d0e0f",
+       "nonce": "10111213",
+       "sequence": 11,
+       "replay": 12,
+       "authKey": "36926231",
+       "key": "10111213a1a2a3a47475796132326666"
+      }
+     }
+    }
+   },
+   {
+    "do": "set",
+    "key": "credential_cancel",
+    "value": "CANCEL",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "intelbrasLock",
+       "name": "dataRequest",
+       "payload": {
+        "payload": [
+         100,
+         76,
+         57,
+         111,
+         78,
+         34,
+         84,
+         108,
+         241,
+         139,
+         124,
+         227,
+         210,
+         209,
+         84,
+         52,
+         203,
+         254,
+         150,
+         181,
+         138,
+         252,
+         35,
+         8,
+         232,
+         2,
+         189,
+         151,
+         97,
+         71,
+         96,
+         134
+        ]
+       },
+       "options": {
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "sendPolicy": "immediate"
+       }
+      }
+     ],
+     "meta": {
+      "intelbrasLock": {
+       "phase": "ready",
+       "baseKey": "000102030405060708090a0b0c0d0e0f",
+       "nonce": "10111213",
+       "sequence": 12,
+       "replay": 13,
+       "authKey": "36926231",
+       "key": "10111213a1a2a3a47475796132326666"
+      }
+     }
+    }
+   },
+   {
+    "do": "set",
+    "key": "credential_cancel",
+    "value": "CANCEL",
+    "expected": {
+     "error": "No cancellable enrollment",
+     "actions": [],
+     "meta": {
+      "intelbrasLock": {
+       "phase": "ready",
+       "baseKey": "000102030405060708090a0b0c0d0e0f",
+       "nonce": "10111213",
+       "sequence": 12,
+       "replay": 13,
+       "authKey": "36926231",
+       "key": "10111213a1a2a3a47475796132326666"
+      }
+     }
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "intelbrasLock",
+    "type": "commandDataResponse",
+    "data": {
+     "payload": [
+      21,
+      73,
+      19,
+      215,
+      65,
+      162,
+      116,
+      80,
+      84,
+      115,
+      60,
+      4,
+      147,
+      105,
+      95,
+      110
+     ]
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "credential_operation": "enroll",
+      "credential_status": "cancelled",
+      "credential_type": "fingerprint",
+      "credential_member": 4,
+      "credential_administrator": true,
+      "credential_id": null,
+      "credential_code": 0,
+      "credential_error": "none"
+     },
+     "actions": [],
+     "meta": {
+      "intelbrasLock": {
+       "phase": "ready",
+       "baseKey": "000102030405060708090a0b0c0d0e0f",
+       "nonce": "10111213",
+       "sequence": 12,
+       "replay": 13,
+       "authKey": "36926231",
+       "key": "10111213a1a2a3a47475796132326666"
+      }
+     }
+    }
+   },
+   {
+    "do": "set",
+    "key": "credential_delete",
+    "value": {
+     "type": "pin",
+     "member_id": 3,
+     "credential_id": 5
+    },
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "intelbrasLock",
+       "name": "dataRequest",
+       "payload": {
+        "payload": [
+         2,
+         226,
+         196,
+         65,
+         58,
+         180,
+         8,
+         73,
+         226,
+         230,
+         218,
+         150,
+         120,
+         99,
+         114,
+         216,
+         126,
+         199,
+         141,
+         146,
+         144,
+         22,
+         138,
+         23,
+         156,
+         95,
+         18,
+         185,
+         68,
+         123,
+         234,
+         117
+        ]
+       },
+       "options": {
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "sendPolicy": "immediate"
+       }
+      }
+     ],
+     "published": [
+      {
+       "credential_operation": "delete",
+       "credential_status": "starting",
+       "credential_error": "none",
+       "credential_code": null,
+       "credential_type": "pin",
+       "credential_member": 3,
+       "credential_administrator": false,
+       "credential_id": 5,
+       "credential_progress": 0,
+       "credential_total": 0
+      }
+     ],
+     "meta": {
+      "intelbrasLock": {
+       "phase": "ready",
+       "baseKey": "000102030405060708090a0b0c0d0e0f",
+       "nonce": "10111213",
+       "sequence": 13,
+       "replay": 14,
+       "authKey": "36926231",
+       "key": "10111213a1a2a3a47475796132326666"
+      }
+     }
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "intelbrasLock",
+    "type": "commandDataResponse",
+    "data": {
+     "payload": [
+      163,
+      170,
+      134,
+      95,
+      68,
+      92,
+      17,
+      149,
+      248,
+      254,
+      208,
+      134,
+      74,
+      19,
+      111,
+      225
+     ]
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "credential_operation": "delete",
+      "credential_status": "success",
+      "credential_type": "pin",
+      "credential_member": 3,
+      "credential_administrator": false,
+      "credential_id": 5,
+      "credential_code": 255,
+      "credential_error": "none"
+     },
+     "actions": [],
+     "meta": {
+      "intelbrasLock": {
+       "phase": "ready",
+       "baseKey": "000102030405060708090a0b0c0d0e0f",
+       "nonce": "10111213",
+       "sequence": 13,
+       "replay": 14,
+       "authKey": "36926231",
+       "key": "10111213a1a2a3a47475796132326666"
+      }
+     }
+    }
+   },
+   {
+    "do": "set",
+    "key": "credential_delete",
+    "value": {
+     "type": "pin",
+     "member_id": 3,
+     "credential_id": 5
+    },
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "intelbrasLock",
+       "name": "dataRequest",
+       "payload": {
+        "payload": [
+         108,
+         107,
+         224,
+         72,
+         6,
+         142,
+         126,
+         109,
+         128,
+         54,
+         133,
+         233,
+         231,
+         13,
+         22,
+         93,
+         6,
+         141,
+         237,
+         248,
+         186,
+         20,
+         231,
+         3,
+         106,
+         229,
+         199,
+         148,
+         243,
+         22,
+         180,
+         43
+        ]
+       },
+       "options": {
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "sendPolicy": "immediate"
+       }
+      }
+     ],
+     "published": [
+      {
+       "credential_operation": "delete",
+       "credential_status": "starting",
+       "credential_error": "none",
+       "credential_code": null,
+       "credential_type": "pin",
+       "credential_member": 3,
+       "credential_administrator": false,
+       "credential_id": 5,
+       "credential_progress": 0,
+       "credential_total": 0
+      }
+     ],
+     "meta": {
+      "intelbrasLock": {
+       "phase": "ready",
+       "baseKey": "000102030405060708090a0b0c0d0e0f",
+       "nonce": "10111213",
+       "sequence": 14,
+       "replay": 15,
+       "authKey": "36926231",
+       "key": "10111213a1a2a3a47475796132326666"
+      }
+     }
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "intelbrasLock",
+    "type": "commandDataResponse",
+    "data": {
+     "payload": [
+      107,
+      46,
+      193,
+      3,
+      196,
+      24,
+      183,
+      228,
+      100,
+      10,
+      14,
+      3,
+      245,
+      226,
+      109,
+      43
+     ]
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "credential_operation": "delete",
+      "credential_status": "failed",
+      "credential_type": "pin",
+      "credential_member": 3,
+      "credential_administrator": false,
+      "credential_id": 5,
+      "credential_code": 1,
+      "credential_error": "not_found"
+     },
+     "actions": [],
+     "meta": {
+      "intelbrasLock": {
+       "phase": "ready",
+       "baseKey": "000102030405060708090a0b0c0d0e0f",
+       "nonce": "10111213",
+       "sequence": 14,
+       "replay": 15,
+       "authKey": "36926231",
+       "key": "10111213a1a2a3a47475796132326666"
+      }
+     }
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "intelbrasLock",
+    "type": "commandDataResponse",
+    "data": {
+     "payload": [
+      120,
+      190,
+      99,
+      213,
+      149,
+      148,
+      180,
+      151,
+      197,
+      201,
+      207,
+      0,
+      200,
+      29,
+      4,
+      170
+     ]
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "credential_operation": "enroll",
+      "credential_status": "success",
+      "credential_type": "pin",
+      "credential_member": 8,
+      "credential_administrator": false,
+      "credential_id": 9,
+      "credential_code": 0,
+      "credential_error": "none",
+      "credential_progress": 3
+     },
+     "actions": [],
+     "meta": {
+      "intelbrasLock": {
+       "phase": "ready",
+       "baseKey": "000102030405060708090a0b0c0d0e0f",
+       "nonce": "10111213",
+       "sequence": 14,
+       "replay": 15,
+       "authKey": "36926231",
+       "key": "10111213a1a2a3a47475796132326666"
+      }
+     }
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "intelbrasLock",
+    "type": "commandDataResponse",
+    "data": {
+     "payload": [
+      118,
+      13,
+      216,
+      30,
+      127,
+      142,
+      112,
+      211,
+      77,
+      74,
+      36,
+      2,
+      192,
+      169,
+      27,
+      160
+     ]
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {
+      "credential_operation": "enroll",
+      "credential_status": "failed",
+      "credential_type": "pin",
+      "credential_member": 8,
+      "credential_administrator": false,
+      "credential_id": 9,
+      "credential_code": 3,
+      "credential_error": "capacity"
+     },
+     "actions": [],
+     "meta": {
+      "intelbrasLock": {
+       "phase": "ready",
+       "baseKey": "000102030405060708090a0b0c0d0e0f",
+       "nonce": "10111213",
+       "sequence": 14,
+       "replay": 15,
+       "authKey": "36926231",
+       "key": "10111213a1a2a3a47475796132326666"
+      }
+     }
+    }
+   },
+   {
+    "do": "set",
+    "key": "credential_delete",
+    "value": {
+     "type": "pin",
+     "member_id": 3,
+     "credential_id": 5,
+     "extra": 1
+    },
+    "expected": {
+     "error": "Invalid credential request; deletion requires exactly one credential ID (1-998)",
+     "actions": [],
+     "meta": {
+      "intelbrasLock": {
+       "phase": "ready",
+       "baseKey": "000102030405060708090a0b0c0d0e0f",
+       "nonce": "10111213",
+       "sequence": 14,
+       "replay": 15,
+       "authKey": "36926231",
+       "key": "10111213a1a2a3a47475796132326666"
+      }
+     }
+    }
+   },
+   {
+    "do": "set",
+    "key": "credential_delete",
+    "value": {
+     "type": "pin",
+     "member_id": 3
+    },
+    "expected": {
+     "error": "Invalid credential request; deletion requires exactly one credential ID (1-998)",
+     "actions": [],
+     "meta": {
+      "intelbrasLock": {
+       "phase": "ready",
+       "baseKey": "000102030405060708090a0b0c0d0e0f",
+       "nonce": "10111213",
+       "sequence": 14,
+       "replay": 15,
+       "authKey": "36926231",
+       "key": "10111213a1a2a3a47475796132326666"
+      }
+     }
+    }
+   },
+   {
+    "do": "set",
+    "key": "credential_enroll",
+    "value": {
+     "type": "face",
+     "member_id": 3
+    },
+    "expected": {
+     "error": "Invalid credential request; deletion requires exactly one credential ID (1-998)",
+     "actions": [],
+     "meta": {
+      "intelbrasLock": {
+       "phase": "ready",
+       "baseKey": "000102030405060708090a0b0c0d0e0f",
+       "nonce": "10111213",
+       "sequence": 14,
+       "replay": 15,
+       "authKey": "36926231",
+       "key": "10111213a1a2a3a47475796132326666"
+      }
+     }
+    }
+   },
+   {
+    "do": "set",
+    "key": "credential_enroll",
+    "value": {
+     "type": "pin",
+     "member_id": 1000
+    },
+    "expected": {
+     "error": "Invalid credential request; deletion requires exactly one credential ID (1-998)",
+     "actions": [],
+     "meta": {
+      "intelbrasLock": {
+       "phase": "ready",
+       "baseKey": "000102030405060708090a0b0c0d0e0f",
+       "nonce": "10111213",
+       "sequence": 14,
+       "replay": 15,
+       "authKey": "36926231",
+       "key": "10111213a1a2a3a47475796132326666"
+      }
+     }
+    }
+   },
+   {
+    "do": "set",
+    "key": "credential_enroll",
+    "value": {
+     "type": "pin",
+     "member_id": 1.5
+    },
+    "expected": {
+     "error": "Invalid credential request; deletion requires exactly one credential ID (1-998)",
+     "actions": [],
+     "meta": {
+      "intelbrasLock": {
+       "phase": "ready",
+       "baseKey": "000102030405060708090a0b0c0d0e0f",
+       "nonce": "10111213",
+       "sequence": 14,
+       "replay": 15,
+       "authKey": "36926231",
+       "key": "10111213a1a2a3a47475796132326666"
+      }
+     }
+    }
+   },
+   {
+    "do": "set",
+    "key": "credential_enroll",
+    "value": {
+     "type": "pin",
+     "member_id": 2,
+     "administrator": "yes"
+    },
+    "expected": {
+     "error": "Invalid credential request; deletion requires exactly one credential ID (1-998)",
+     "actions": [],
+     "meta": {
+      "intelbrasLock": {
+       "phase": "ready",
+       "baseKey": "000102030405060708090a0b0c0d0e0f",
+       "nonce": "10111213",
+       "sequence": 14,
+       "replay": 15,
+       "authKey": "36926231",
+       "key": "10111213a1a2a3a47475796132326666"
+      }
+     }
+    }
+   },
+   {
+    "do": "set",
+    "key": "credential_enroll",
+    "value": "pin",
+    "expected": {
+     "error": "Invalid credential request; deletion requires exactly one credential ID (1-998)",
+     "actions": [],
+     "meta": {
+      "intelbrasLock": {
+       "phase": "ready",
+       "baseKey": "000102030405060708090a0b0c0d0e0f",
+       "nonce": "10111213",
+       "sequence": 14,
+       "replay": 15,
+       "authKey": "36926231",
+       "key": "10111213a1a2a3a47475796132326666"
+      }
+     }
+    }
+   },
+   {
+    "do": "set",
+    "key": "credential_enroll",
+    "value": {
+     "type": "pin",
+     "member_id": 1
+    },
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "intelbrasLock",
+       "name": "dataRequest",
+       "payload": {
+        "payload": [
+         92,
+         48,
+         221,
+         101,
+         254,
+         21,
+         208,
+         50,
+         157,
+         70,
+         114,
+         106,
+         57,
+         40,
+         223,
+         231,
+         198,
+         184,
+         106,
+         92,
+         191,
+         92,
+         63,
+         76,
+         189,
+         230,
+         102,
+         157,
+         205,
+         63,
+         0,
+         76
+        ]
+       },
+       "options": {
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "sendPolicy": "immediate"
+       }
+      }
+     ],
+     "published": [
+      {
+       "credential_operation": "enroll",
+       "credential_status": "starting",
+       "credential_error": "none",
+       "credential_code": null,
+       "credential_type": "pin",
+       "credential_member": 1,
+       "credential_administrator": false,
+       "credential_id": null,
+       "credential_progress": 0,
+       "credential_total": 0
+      }
+     ],
+     "meta": {
+      "intelbrasLock": {
+       "phase": "ready",
+       "baseKey": "000102030405060708090a0b0c0d0e0f",
+       "nonce": "10111213",
+       "sequence": 15,
+       "replay": 16,
+       "authKey": "36926231",
+       "key": "10111213a1a2a3a47475796132326666"
+      }
+     }
+    }
+   },
+   {
+    "do": "timer",
+    "expected": {
+     "state": {},
+     "actions": [],
+     "published": [
+      {
+       "credential_status": "timeout",
+       "credential_error": "timeout"
+      }
+     ],
+     "meta": {
+      "intelbrasLock": {
+       "phase": "ready",
+       "baseKey": "000102030405060708090a0b0c0d0e0f",
+       "nonce": "10111213",
+       "sequence": 15,
+       "replay": 16,
+       "authKey": "36926231",
+       "key": "10111213a1a2a3a47475796132326666"
+      }
+     }
+    }
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "UNLOCK",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "intelbrasLock",
+       "name": "dataRequest",
+       "payload": {
+        "payload": [
+         194,
+         124,
+         35,
+         164,
+         35,
+         16,
+         61,
+         249,
+         133,
+         69,
+         138,
+         143,
+         195,
+         217,
+         37,
+         140,
+         184,
+         142,
+         217,
+         229,
+         181,
+         245,
+         78,
+         100,
+         158,
+         32,
+         107,
+         239,
+         19,
+         137,
+         208,
+         249
+        ]
+       },
+       "options": {
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "sendPolicy": "immediate"
+       }
+      }
+     ],
+     "meta": {
+      "intelbrasLock": {
+       "phase": "ready",
+       "baseKey": "000102030405060708090a0b0c0d0e0f",
+       "nonce": "10111213",
+       "sequence": 16,
+       "replay": 17,
+       "authKey": "36926231",
+       "key": "10111213a1a2a3a47475796132326666"
+      }
+     }
+    }
+   },
+   {
+    "do": "set",
+    "key": "credential_enroll",
+    "value": {
+     "type": "pin",
+     "member_id": 2
+    },
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "intelbrasLock",
+       "name": "dataRequest",
+       "payload": {
+        "payload": [
+         247,
+         14,
+         0,
+         144,
+         151,
+         97,
+         27,
+         83,
+         182,
+         184,
+         145,
+         43,
+         96,
+         239,
+         52,
+         73,
+         38,
+         246,
+         95,
+         145,
+         145,
+         94,
+         218,
+         218,
+         121,
+         213,
+         125,
+         20,
+         109,
+         35,
+         225,
+         194
+        ]
+       },
+       "options": {
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "sendPolicy": "immediate"
+       }
+      }
+     ],
+     "published": [
+      {
+       "credential_operation": "enroll",
+       "credential_status": "starting",
+       "credential_error": "none",
+       "credential_code": null,
+       "credential_type": "pin",
+       "credential_member": 2,
+       "credential_administrator": false,
+       "credential_id": null,
+       "credential_progress": 0,
+       "credential_total": 0
+      }
+     ],
+     "meta": {
+      "intelbrasLock": {
+       "phase": "ready",
+       "baseKey": "000102030405060708090a0b0c0d0e0f",
+       "nonce": "10111213",
+       "sequence": 17,
+       "replay": 18,
+       "authKey": "36926231",
+       "key": "10111213a1a2a3a47475796132326666"
+      }
+     }
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "intelbrasLock",
+    "type": "commandReport",
+    "data": {
+     "payload": [
+      147,
+      110,
+      150,
+      179,
+      227,
+      40,
+      232,
+      113,
+      106,
+      124,
+      81,
+      201,
+      72,
+      163,
+      116,
+      96
+     ]
+    },
+    "endpoint": 1,
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "intelbrasLock",
+       "name": "baseKey",
+       "payload": {
+        "payload": [
+         166,
+         180,
+         109,
+         202,
+         203,
+         210,
+         220,
+         251,
+         17,
+         140,
+         32,
+         159,
+         89,
+         93,
+         183,
+         150,
+         58,
+         224,
+         249,
+         175,
+         34,
+         157,
+         246,
+         42,
+         113,
+         93,
+         48,
+         213,
+         213,
+         147,
+         136,
+         184
+        ]
+       },
+       "options": {
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "sendPolicy": "immediate"
+       }
+      }
+     ],
+     "published": [
+      {
+       "credential_status": "interrupted",
+       "credential_error": "interrupted"
+      }
+     ],
+     "meta": {
+      "intelbrasLock": {
+       "phase": "base",
+       "baseKey": "18191a1b1c1d1e1f2021222324252627",
+       "nonce": "28292a2b",
+       "sequence": 18,
+       "replay": 19,
+       "authKey": "36926231"
+      }
+     }
+    }
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "LOCK",
+    "expected": {
+     "error": "No encrypted session, wake up the lock and reconfigure",
+     "actions": [],
+     "meta": {
+      "intelbrasLock": {
+       "phase": "base",
+       "baseKey": "18191a1b1c1d1e1f2021222324252627",
+       "nonce": "28292a2b",
+       "sequence": 18,
+       "replay": 19,
+       "authKey": "36926231"
+      }
+     }
+    }
+   },
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 1,
+       "command": "intelbrasLock",
+       "name": "baseKey",
+       "payload": {
+        "payload": [
+         163,
+         101,
+         107,
+         50,
+         254,
+         206,
+         238,
+         15,
+         173,
+         150,
+         29,
+         225,
+         110,
+         189,
+         111,
+         39,
+         126,
+         186,
+         178,
+         182,
+         102,
+         151,
+         181,
+         45,
+         66,
+         124,
+         100,
+         36,
+         237,
+         239,
+         163,
+         75
+        ]
+       },
+       "options": {
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "sendPolicy": "immediate"
+       }
+      }
+     ],
+     "meta": {
+      "intelbrasLock": {
+       "phase": "base",
+       "baseKey": "2c2d2e2f303132333435363738393a3b",
+       "nonce": "3c3d3e3f",
+       "sequence": 19,
+       "replay": 20,
+       "authKey": "36926231"
+      }
+     }
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ }
+]

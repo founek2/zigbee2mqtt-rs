@@ -19,6 +19,20 @@ const START = 2_000_000_000_000;
 // transactions is global, and every device of a spec has the same IEEE address
 let transactions = 0;
 
+// `node:crypto`'s random values count up from 0 for each device (0, 1, 2, .. as bytes;
+// `randomInt` the next 4 bytes, big endian, modulo `max`), as the replay's `seed_random`
+// gives scripts: encrypted frames are then the same in both runs.
+const nodeCrypto = require('node:crypto');
+let seeded = 0;
+const seededBytes = (n) =>
+  Buffer.from(Array.from({ length: n }, () => {
+    const b = seeded;
+    seeded = (seeded + 1) & 0xff;
+    return b;
+  }));
+nodeCrypto.randomBytes = (n) => seededBytes(n);
+nodeCrypto.randomInt = (max) => seededBytes(4).readUInt32BE() % max;
+
 /** herdsman's globalStore keys a device and an endpoint by their class names. */
 class Device {}
 
@@ -237,6 +251,7 @@ async function settle(promise, timers, clock) {
  * device then has (`meta`, `sw_build_id`), each left out when empty.
  */
 async function runSteps(spec, { json, values }) {
+  seeded = 0;
   if (!spec.steps) return undefined;
   const clock = { now: START };
   const real = { Date, random: Math.random, setTimeout, clearTimeout };

@@ -1,18 +1,18 @@
 # Device porting plan
 
-Status: plan (December 2026, herdsman-converters 26.139.0). **4,717 of 4,739** definitions are
-ported (99.5 %); **22** are left, in 4 of herdsman's vendor files (1 partly ported, 3 not at
+Status: plan (December 2026, herdsman-converters 26.139.0). **4,718 of 4,739** definitions are
+ported (99.6 %); **21** are left, in 3 of herdsman's vendor files (1 partly ported, 2 not at
 all; 2026-12-27). The batches were sized when 788 were left; the "Left" column of the
 [overview](#3-overview) has the current counts. This plan sorts them into batches by what each
 needs, with an approximate size per batch. Ports follow the
 [migrate-converter](../.claude/skills/migrate-converter/SKILL.md) skill; this document only says
 what to port in which order and what has to be built first.
 
-New in 26.139.0 and not ported yet (counted in the batch named):
+New in 26.139.0 (counted in the batch named):
 
 | Device | Batch | Needs |
 | --- | --- | --- |
-| Intelbras IFR 7001 | B4 | the lock's encrypted session (key exchange, credential enrollment state machine) |
+| Intelbras IFR 7001 | B4 | the lock's encrypted session (key exchange, credential enrollment state machine): done on 2026-12-27, with the `crypto::*` Rhai functions (AES-128-ECB, random bytes) |
 
 Contents:
 
@@ -88,7 +88,7 @@ it agreed before writing them.
 | **B1** | Covers driven by level or on/off | 12 | 0 | S | | done |
 | **B2** | Fans | 2 | 0 | S–M | | done (7 with the fans of other batches) |
 | **B3** | IAS ACE keypads and alarm panels | 18 | 0 | M | | done |
-| **B4** | Door locks (Yale, Kwikset, ...) | 51 | 1 | L, design first | | 51 done; the new Intelbras IFR 7001 left |
+| **B4** | Door locks (Yale, Kwikset, ...) | 51 | 0 | L, design first | | done (the new Intelbras IFR 7001 on 2026-12-27) |
 | **B5** | Mutated modern extends | 5 | 0 | S–M | | done |
 | **B6** | Polling (`m.poll`) | 7 | 0 | M | | done |
 | **B7** | Exposes computed from options and device | 29 | 0 | M, design first | | done (Busch-Jaeger 6735/6736/6737 on 2026-12-18) |
@@ -117,7 +117,7 @@ Totals per phase (the effort is the estimate when the plan was made):
 | Phase | Sized | Effort, roughly | Left (2026-12-27) |
 |---|---:|---|---:|
 | A | 84 | 1 to 1.5 weeks | 0 |
-| B | 128 | 7 weeks | 1 |
+| B | 128 | 7 weeks | 0 |
 | C | 124 | 5 to 6 weeks | 0 |
 | D | 452 | 14 weeks | 21 |
 
@@ -332,7 +332,9 @@ top). Done since: Yale ZYA-C4-MOD-S and Onesti NimlyCodePRO; on 2026-12-18 Nimly
 WLCKG1, tested in `crates/devices/src/tests/locks_vendor.rs`. HT-SLM-2's `sound_volume` showed
 that the native `m.numeric` / `m.binary` / `m.enumLookup` / `m.text` missed herdsman's
 `getAttributeValue` fallback (an attribute given by ID is also looked up under its name in the
-cluster, the device's custom clusters included); they have it now.
+cluster, the device's custom clusters included); they have it now. The Intelbras IFR 7001 followed
+on 2026-12-27 (`intelbras/ifr_7001.rhai`, the session's AES-128-ECB through `crypto::*`), replayed
+against herdsman in `d4e_vendors_go_on_as_with_herdsman`.
 
 Datek 0402946 (2026-12-18) needed reporting as herdsman's `configureReporting(cluster, items,
 options)` sends it: `ZclAction::ConfigureReporting` now carries a list of items and a manufacturer
