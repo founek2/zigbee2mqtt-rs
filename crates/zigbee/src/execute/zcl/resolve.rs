@@ -34,8 +34,9 @@ pub(super) fn resolve_read(
     Ok((resolved.iter().map(|r| r.0).collect(), manufacturer_code))
 }
 
-/// One attribute of a write: `(id, data type, value)`.
-pub(super) type WriteRecord = (u16, u8, Json);
+/// One attribute of a write: `(id, data type, value)`; no data type is herdsman's `undefined`
+/// (an attribute given by number without one).
+pub(super) type WriteRecord = (u16, Option<u8>, Json);
 
 /// The global commands sending attribute records.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -69,7 +70,7 @@ impl RecordCommand {
 }
 
 /// The records of a write or a report and its manufacturer code (like [`resolve_read`]); an
-/// attribute given by number is sent as it is.
+/// attribute given by number is sent as it is, without a type as herdsman's `undefined`.
 pub(super) fn resolve_records(
     clusters: &Clusters<'_>,
     cluster: u16,
@@ -85,9 +86,7 @@ pub(super) fn resolve_records(
                 .resolve_attribute(cluster, name)
                 .ok_or_else(|| anyhow!("unknown attribute '{name}'"))?;
             attribute_manufacturer = attribute_manufacturer.or(manuf);
-            let dt = dt
-                .or(known_type)
-                .ok_or_else(|| anyhow!("data type of attribute '{name}' unknown"))?;
+            let dt = dt.or(known_type);
             let value = match clusters.attribute_rules(cluster, name) {
                 Some(rules) if command != RecordCommand::Report => rules.process_write(value)?,
                 _ => value.clone(),
@@ -289,12 +288,12 @@ mod tests {
         );
         assert_eq!(
             write(0x0201, "localTemperatureCalibration", json!(-25)).unwrap(),
-            [(0x0010, dt::INT8, json!(-25))]
+            [(0x0010, Some(dt::INT8), json!(-25))]
         );
         // `null` writes the default
         assert_eq!(
             write(0x0201, "localTemperatureCalibration", Json::Null).unwrap(),
-            [(0x0010, dt::INT8, json!(0))]
+            [(0x0010, Some(dt::INT8), json!(0))]
         );
         let by_id = [("5".to_string(), Some(dt::CHAR_STR), json!("x"))];
         assert!(resolve_records(&none, 0x0000, &by_id, None, RecordCommand::Write).is_ok());

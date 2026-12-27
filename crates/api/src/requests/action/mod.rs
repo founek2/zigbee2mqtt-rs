@@ -222,11 +222,15 @@ impl From<&protocol::zcl::Frame> for ZclHeader {
         let h = &frame.header;
         Self {
             frame_control: FrameControl {
-                frame_type: u8::from(h.cluster_specific),
+                frame_type: if h.reserved_frame_type {
+                    2
+                } else {
+                    u8::from(h.cluster_specific)
+                },
                 manufacturer_specific: h.manufacturer_code.is_some(),
                 direction: u8::from(h.server_to_client),
                 disable_default_response: h.disable_default_response,
-                reserved_bits: 0,
+                reserved_bits: h.reserved_bits,
             },
             manufacturer_code: h.manufacturer_code,
             transaction_sequence_number: h.seq,
@@ -400,6 +404,8 @@ mod tests {
             frame: Frame {
                 header: Header {
                     cluster_specific: true,
+                    reserved_frame_type: false,
+                    reserved_bits: 0,
                     manufacturer_code: None,
                     server_to_client: true,
                     disable_default_response: true,
@@ -425,6 +431,8 @@ mod tests {
             frame: Frame {
                 header: Header {
                     cluster_specific: false,
+                    reserved_frame_type: false,
+                    reserved_bits: 0,
                     manufacturer_code: None,
                     server_to_client: true,
                     disable_default_response: true,

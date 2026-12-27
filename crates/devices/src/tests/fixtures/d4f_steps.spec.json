@@ -1,0 +1,1617 @@
+[
+ {
+  "model": "TI0001",
+  "model_id": "TI0001          ",
+  "endpoints": {
+   "6": {
+    "clusters": [
+     0,
+     1,
+     6,
+     8
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "attributeReport",
+    "data": {
+     "onOff": 3
+    },
+    "endpoint": 6
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "readResponse",
+    "data": {
+     "onOff": 0
+    },
+    "endpoint": 6
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     124,
+     210,
+     21,
+     216,
+     0,
+     18,
+     15,
+     5,
+     24,
+     0,
+     75,
+     18,
+     0,
+     34,
+     0,
+     2
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     124,
+     210,
+     21,
+     216,
+     0,
+     18,
+     15,
+     5,
+     24,
+     0,
+     75,
+     18,
+     0,
+     34,
+     0,
+     3
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     228,
+     41,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     7,
+     1,
+     0,
+     1,
+     5,
+     11
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     228,
+     41,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     13,
+     1,
+     0,
+     9,
+     0,
+     11
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     228,
+     41,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     1,
+     1,
+     0,
+     0,
+     0,
+     11
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     228,
+     41,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     4,
+     1,
+     0,
+     1,
+     5,
+     11
+    ]
+   },
+   {
+    "do": "set",
+    "key": "state_left",
+    "value": "ON"
+   },
+   {
+    "do": "set",
+    "key": "state_right",
+    "value": "OFF"
+   },
+   {
+    "do": "set",
+    "key": "state_bottom_left",
+    "value": "on"
+   },
+   {
+    "do": "set",
+    "key": "state_bottom_right",
+    "value": "OFF"
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "ON"
+   },
+   {
+    "do": "set",
+    "key": "state_left",
+    "value": 1
+   },
+   {
+    "do": "get",
+    "key": "state_left"
+   },
+   {
+    "do": "configure"
+   },
+   {
+    "do": "poll"
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     124,
+     210,
+     21,
+     216,
+     128,
+     170,
+     10,
+     2,
+     24,
+     0,
+     75,
+     18,
+     0,
+     17,
+     0,
+     1
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     124,
+     210,
+     21,
+     216,
+     128,
+     199,
+     147,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     19,
+     7,
+     0
+    ]
+   }
+  ]
+ },
+ {
+  "model": "TI0001",
+  "model_id": "TI0001          ",
+  "endpoints": {
+   "6": {
+    "clusters": [
+     0,
+     1,
+     6,
+     8
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     124,
+     210,
+     21,
+     216,
+     128,
+     110,
+     74,
+     116,
+     33,
+     0,
+     75,
+     18,
+     0,
+     19,
+     5,
+     0
+    ]
+   }
+  ]
+ },
+ {
+  "model": "TI0001",
+  "model_id": "TI0001          ",
+  "endpoints": {
+   "6": {
+    "clusters": [
+     0,
+     1,
+     6,
+     8
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     124,
+     210,
+     21,
+     216,
+     128,
+     225,
+     52,
+     225,
+     34,
+     0,
+     75,
+     18,
+     0,
+     19,
+     13,
+     0
+    ]
+   }
+  ]
+ },
+ {
+  "model": "TI0001",
+  "model_id": "TI0001          ",
+  "endpoints": {
+   "6": {
+    "clusters": [
+     0,
+     1,
+     6,
+     8
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     124,
+     210,
+     21,
+     216,
+     128,
+     221,
+     0,
+     115,
+     33,
+     0,
+     75,
+     18,
+     0,
+     19,
+     12,
+     0,
+     19,
+     21,
+     0
+    ]
+   }
+  ]
+ },
+ {
+  "model": "TI0001-switch",
+  "model_id": "TI0001-switch",
+  "endpoints": {
+   "6": {
+    "clusters": [
+     0,
+     1,
+     6,
+     8
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     228,
+     41,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     7,
+     1,
+     0,
+     1,
+     1,
+     11
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     228,
+     41,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     7,
+     1,
+     0,
+     1,
+     0,
+     11
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     1
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "attributeReport",
+    "data": {
+     "startUpOnOff": 1
+    },
+    "endpoint": 6
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "ON"
+   },
+   {
+    "do": "set",
+    "key": "state_right",
+    "value": "OFF"
+   },
+   {
+    "do": "set",
+    "key": "power_on_behavior",
+    "value": "off"
+   }
+  ]
+ },
+ {
+  "model": "TI0001-switch-2gang",
+  "model_id": "TI0001-switch-2gang",
+  "endpoints": {
+   "6": {
+    "clusters": [
+     0,
+     1,
+     6,
+     8
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     228,
+     41,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     7,
+     1,
+     0,
+     1,
+     3,
+     11
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     228,
+     41,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     7,
+     1,
+     0,
+     1,
+     2,
+     11
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     228,
+     41,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     5,
+     1,
+     0,
+     1,
+     2,
+     11
+    ]
+   },
+   {
+    "do": "set",
+    "key": "state_right",
+    "value": "OFF"
+   },
+   {
+    "do": "set",
+    "key": "state_left",
+    "value": "ON"
+   }
+  ]
+ },
+ {
+  "model": "TI0001-curtain-switch",
+  "model_id": "TI0001-curtain-switch",
+  "endpoints": {
+   "6": {
+    "clusters": [
+     0,
+     1,
+     6,
+     8
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     110,
+     74,
+     116,
+     33,
+     0,
+     75,
+     18,
+     0,
+     5,
+     1,
+     5,
+     0,
+     1,
+     11
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     110,
+     74,
+     116,
+     33,
+     0,
+     75,
+     18,
+     0,
+     5,
+     1,
+     5,
+     0,
+     0,
+     11
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     110,
+     74,
+     116,
+     33,
+     0,
+     75,
+     18,
+     0,
+     2,
+     1,
+     5,
+     0,
+     2,
+     11
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     110,
+     74,
+     116,
+     33,
+     0,
+     75,
+     18,
+     0,
+     7,
+     1,
+     5,
+     0,
+     1,
+     11
+    ]
+   },
+   {
+    "do": "set",
+    "key": "state_left",
+    "value": "OFF"
+   }
+  ]
+ },
+ {
+  "model": "TI0001-socket",
+  "model_id": "TI0001-socket",
+  "endpoints": {
+   "6": {
+    "clusters": [
+     0,
+     1,
+     6,
+     8
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     199,
+     147,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     7,
+     1,
+     6,
+     1,
+     1,
+     11
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     199,
+     147,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     7,
+     1,
+     6,
+     1,
+     0,
+     11
+    ]
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "OFF"
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "toggle"
+   },
+   {
+    "do": "get",
+    "key": "state"
+   }
+  ]
+ },
+ {
+  "model": "TI0001-dimmer",
+  "model_id": "TI0001-dimmer",
+  "endpoints": {
+   "6": {
+    "clusters": [
+     0,
+     1,
+     6,
+     8
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     228,
+     41,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     7,
+     1,
+     0,
+     1,
+     1,
+     11
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     228,
+     41,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     13,
+     1,
+     0,
+     0,
+     0,
+     11
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     228,
+     41,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     5,
+     1,
+     0,
+     1,
+     50,
+     11
+    ]
+   },
+   {
+    "do": "set",
+    "key": "brightness",
+    "value": 128
+   },
+   {
+    "do": "set",
+    "key": "brightness_percent",
+    "value": 33.4
+   },
+   {
+    "do": "set",
+    "key": "level",
+    "value": 1000
+   },
+   {
+    "do": "set",
+    "key": "level",
+    "value": 1001
+   },
+   {
+    "do": "set",
+    "key": "brightness",
+    "value": "abc"
+   },
+   {
+    "do": "set",
+    "key": "brightness",
+    "value": "200"
+   },
+   {
+    "do": "set",
+    "key": "brightness_percent",
+    "value": -1
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "ON"
+   }
+  ]
+ },
+ {
+  "model": "TI0001-cover",
+  "model_id": "TI0001-cover",
+  "endpoints": {
+   "6": {
+    "clusters": [
+     0,
+     1,
+     6,
+     8
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     191,
+     22,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     12,
+     1,
+     4,
+     30,
+     0,
+     11
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     191,
+     22,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     15,
+     1,
+     4,
+     100,
+     0,
+     11
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     191,
+     22,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     12,
+     1,
+     18,
+     30,
+     0,
+     11
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     191,
+     22,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     15,
+     1,
+     19,
+     128,
+     0,
+     11
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     191,
+     22,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     12,
+     1,
+     19,
+     16,
+     0,
+     11
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     191,
+     22,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     12,
+     1,
+     5,
+     1,
+     0,
+     11
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     191,
+     22,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     8,
+     1,
+     0,
+     0,
+     0,
+     11
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     191,
+     22,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     34,
+     1,
+     0,
+     0,
+     0,
+     11
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     191,
+     22,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     2,
+     1,
+     0,
+     0,
+     0,
+     11
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     32,
+     7,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     2,
+     1,
+     0,
+     0,
+     0,
+     11
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "commandOff",
+    "data": {},
+    "endpoint": 6
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "OPEN"
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "CLOSE"
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "STOP"
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "UP"
+   },
+   {
+    "do": "set",
+    "key": "position",
+    "value": 30
+   },
+   {
+    "do": "set",
+    "key": "position",
+    "value": "30"
+   },
+   {
+    "do": "set",
+    "key": "options",
+    "value": {
+     "motor_direction": "REVERSE",
+     "motor_speed": 25
+    }
+   },
+   {
+    "do": "set",
+    "key": "options",
+    "value": {
+     "motor_speed": 40
+    }
+   },
+   {
+    "do": "set",
+    "key": "options",
+    "value": {}
+   },
+   {
+    "do": "set",
+    "key": "options",
+    "value": {
+     "motor_direction": "SIDEWAYS"
+    }
+   },
+   {
+    "do": "set",
+    "key": "options",
+    "value": {
+     "motor_direction": "FORWARD",
+     "motor_speed": 50
+    }
+   },
+   {
+    "do": "set",
+    "key": "options",
+    "value": "fast"
+   }
+  ]
+ },
+ {
+  "model": "TI0001-pir",
+  "model_id": "TI0001-pir",
+  "endpoints": {
+   "6": {
+    "clusters": [
+     0,
+     1,
+     6,
+     8
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     245,
+     94,
+     225,
+     34,
+     0,
+     75,
+     18,
+     0,
+     7,
+     1,
+     7,
+     1,
+     1,
+     11
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     245,
+     94,
+     225,
+     34,
+     0,
+     75,
+     18,
+     0,
+     7,
+     1,
+     7,
+     1,
+     0,
+     11
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     245,
+     94,
+     225,
+     34,
+     0,
+     75,
+     18,
+     0,
+     1,
+     1,
+     7,
+     1,
+     0,
+     11
+    ]
+   }
+  ]
+ },
+ {
+  "model": "TI0001-hygrometer",
+  "model_id": "TI0001-hygrometer",
+  "endpoints": {
+   "6": {
+    "clusters": [
+     0,
+     1,
+     6,
+     8
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     191,
+     22,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     14,
+     1,
+     8,
+     21,
+     14,
+     11
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     191,
+     22,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     12,
+     1,
+     9,
+     73,
+     12,
+     11
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     191,
+     22,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     2,
+     1,
+     9,
+     73,
+     12,
+     11
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     124,
+     210,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     14,
+     0,
+     0,
+     33
+    ]
+   }
+  ]
+ },
+ {
+  "model": "TI0001-illuminance",
+  "model_id": "TI0001-illuminance",
+  "endpoints": {
+   "6": {
+    "clusters": [
+     0,
+     1,
+     6,
+     8
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes"
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     221,
+     0,
+     115,
+     33,
+     0,
+     75,
+     18,
+     0,
+     12,
+     1,
+     14,
+     4,
+     12,
+     11
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     221,
+     0,
+     115,
+     33,
+     0,
+     75,
+     18,
+     0,
+     12,
+     1,
+     14,
+     1,
+     12,
+     11
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     221,
+     0,
+     115,
+     33,
+     0,
+     75,
+     18,
+     0,
+     12,
+     1,
+     14,
+     7,
+     12,
+     11
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     221,
+     0,
+     115,
+     33,
+     0,
+     75,
+     18,
+     0,
+     12,
+     1,
+     13,
+     20,
+     12,
+     11
+    ]
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     221,
+     0,
+     115,
+     33,
+     0,
+     75,
+     18,
+     0,
+     2,
+     0,
+     12,
+     199,
+     1,
+     11
+    ]
+   }
+  ]
+ }
+]

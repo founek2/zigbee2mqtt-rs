@@ -30,6 +30,14 @@ pub(super) const REQUEST: &[&str] = &[
 /// `{disableDefaultResponse}`).
 pub(super) const RESPONSE: &[&str] = &["disable_response", "disable_default_response"];
 
+/// Options of the frame itself, for raw-ish frames (Livolo): `tsn: 0xe9`
+/// (`{transactionSequenceNumber}`), `reserved_bits: 3` (`{reservedBits}`), `direction:
+/// "server_to_client"` (`{direction: 1}`).
+pub(super) const FRAME: &[&str] = &["tsn", "reserved_bits", "direction"];
+
+/// `{writeUndiv: true}` of a write: a Write Attributes Undivided, not waited for.
+pub(super) const WRITE_UNDIV: &[&str] = &["write_undiv"];
+
 /// `{disableDefaultResponse: false}` of a configure reporting, which herdsman sends with the flag
 /// set otherwise.
 pub(super) const DEFAULT_RESPONSE: &[&str] = &["disable_default_response"];
@@ -84,6 +92,25 @@ impl<'a> Options<'a> {
         }
     }
 
+    /// `direction: "client_to_server" | "server_to_client"` (`None` without one).
+    pub(super) fn server_to_client(&self) -> RhaiResult<Option<bool>> {
+        match self
+            .map
+            .get("direction")
+            .map(ToString::to_string)
+            .as_deref()
+        {
+            None => Ok(None),
+            Some("client_to_server") => Ok(Some(false)),
+            Some("server_to_client") => Ok(Some(true)),
+            Some(other) => Err(format!(
+                "zcl::{}: direction '{other}', use client_to_server or server_to_client",
+                self.function
+            )
+            .into()),
+        }
+    }
+
     pub(super) fn flag(&self, key: &str) -> RhaiResult<bool> {
         match self.map.get(key) {
             None => Ok(false),
@@ -114,10 +141,22 @@ impl<'a> Options<'a> {
             "read" | "write" | "write_local_time" | "report"
         ) && self.map.contains_key("disable_default_response")
             && !self.flag("disable_default_response")?;
+        let reserved_bits = self.int::<u8>("reserved_bits")?.unwrap_or(0);
+        if reserved_bits > 7 {
+            return Err(format!("zcl::{}: reserved_bits is 0 to 7", self.function).into());
+        }
+        // the answered command's of `command_response`, its own direction of `send_report`
+        let (tsn, server_to_client) = match self.function {
+            "command_response" => (None, self.server_to_client()?),
+            "send_report" => (self.int("tsn")?, None),
+            _ => (self.int("tsn")?, self.server_to_client()?),
+        };
         Ok(ZclOptions {
             default_response,
-            // no script needs `{writeUndiv: true}` yet
-            write_undivided: false,
+            write_undivided: self.flag("write_undiv")?,
+            tsn,
+            reserved_bits,
+            server_to_client,
             profile: self.int("profile")?,
             send_policy,
             disable_recovery: self.flag("disable_recovery")?,

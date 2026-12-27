@@ -28,6 +28,9 @@ const IMMEDIATE: ZclOptions = ZclOptions {
     timeout_ms: None,
     default_response: false,
     write_undivided: false,
+    tsn: None,
+    reserved_bits: 0,
+    server_to_client: None,
 };
 
 /// herdsman's pause before the enroll response, and before each check that follows it.

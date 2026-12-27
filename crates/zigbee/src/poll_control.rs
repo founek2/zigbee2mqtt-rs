@@ -181,6 +181,8 @@ mod tests {
     fn check_in() -> zcl::Header {
         zcl::Header {
             cluster_specific: true,
+            reserved_frame_type: false,
+            reserved_bits: 0,
             manufacturer_code: None,
             server_to_client: true,
             disable_default_response: false,
@@ -257,6 +259,8 @@ mod tests {
         payload.extend(14_400u32.to_le_bytes());
         let header = zcl::Header {
             cluster_specific: false,
+            reserved_frame_type: false,
+            reserved_bits: 0,
             manufacturer_code: None,
             server_to_client: true,
             disable_default_response: true,

@@ -3,7 +3,7 @@
 use rhai::{Array, Dynamic, FuncRegistration, Map, Module};
 use serde_json::Value as Json;
 
-use super::options::{DEFAULT_RESPONSE, Options, REQUEST, RESPONSE};
+use super::options::{DEFAULT_RESPONSE, FRAME, Options, REQUEST, RESPONSE, WRITE_UNDIV};
 use crate::action::TimeEpoch;
 use crate::extends::{
     MEASUREMENT_REPORTING, configure_for_binding, configure_for_reading, configure_for_reporting,
@@ -44,6 +44,20 @@ fn data_type(name: &str) -> RhaiResult<u8> {
     zcl::data_type_from_name(name).ok_or_else(|| format!("unknown data type '{name}'").into())
 }
 
+/// The data type of an attribute record: a name, a number (also one herdsman doesn't define,
+/// whose value is written as it is: Livolo's 1, 2, 4, 136) or `()`, herdsman's `undefined`.
+pub(super) fn record_type(t: &Dynamic) -> RhaiResult<Option<u8>> {
+    if t.is_unit() {
+        return Ok(None);
+    }
+    match t.as_int() {
+        Ok(id) => Ok(Some(
+            u8::try_from(id).map_err(|_| format!("data type {id} out of range"))?,
+        )),
+        Err(_) => data_type(&t.to_string()).map(Some),
+    }
+}
+
 fn read(cluster: &str, attrs: &Array, opts: &Map) -> RhaiResult<Action> {
     let o = Options::new("read", opts, &[REQUEST, RESPONSE])?;
     o.wrap(
@@ -63,7 +77,11 @@ fn write_attributes(
     opts: &Map,
     extra: &[&str],
 ) -> RhaiResult<Action> {
-    let o = Options::new(function, opts, &[REQUEST, RESPONSE, extra])?;
+    let o = Options::new(
+        function,
+        opts,
+        &[REQUEST, RESPONSE, FRAME, WRITE_UNDIV, extra],
+    )?;
     o.wrap(
         ZclAction::write(cluster, attributes)
             .endpoint(o.endpoint()?)
@@ -102,11 +120,7 @@ fn attribute_list(
             let entry = entry.into_array().map_err(|_| shape())?;
             match entry.as_slice() {
                 [name, value] => Ok((attr_name(name), None, to_json(value))),
-                [name, t, value] => Ok((
-                    attr_name(name),
-                    Some(data_type(&t.to_string())?),
-                    to_json(value),
-                )),
+                [name, t, value] => Ok((attr_name(name), record_type(t)?, to_json(value))),
                 _ => Err(shape().into()),
             }
         })
@@ -118,15 +132,7 @@ fn attribute_list(
 /// `direction: "server_to_client"` is herdsman's `{direction: Zcl.Direction.SERVER_TO_CLIENT}`
 fn send_report(cluster: &str, attributes: Array, opts: &Map) -> RhaiResult<Action> {
     let o = Options::new("send_report", opts, &[REQUEST, RESPONSE, &["direction"]])?;
-    let server_to_client = match opts.get("direction").map(ToString::to_string).as_deref() {
-        None | Some("client_to_server") => false,
-        Some("server_to_client") => true,
-        Some(other) => {
-            return err(format!(
-                "zcl::send_report: direction '{other}', use client_to_server or server_to_client"
-            ));
-        }
-    };
+    let server_to_client = o.server_to_client()?.unwrap_or(false);
     o.wrap(
         ZclAction::Report {
             endpoint: o.endpoint()?,
@@ -160,7 +166,7 @@ fn write_local_time(cluster: &str, attr: &Dynamic, t: &str, opts: &Map) -> RhaiR
 }
 
 fn command(cluster: &str, cmd: &Dynamic, payload: &Dynamic, opts: &Map) -> RhaiResult<Action> {
-    let o = Options::new("command", opts, &[REQUEST, RESPONSE])?;
+    let o = Options::new("command", opts, &[REQUEST, RESPONSE, FRAME])?;
     let (command, payload) = command_payload(cmd, payload)?;
     o.wrap(ZclAction::Command(ZclCommand {
         endpoint: o.endpoint()?,
@@ -214,6 +220,27 @@ fn command_response(
             command,
             payload,
             tsn: o.int("tsn")?,
+        },
+    })
+}
+
+/// herdsman `endpoint.readResponse(cluster, tsn, {a: 1, ..}, options)`: `zcl::read_response(
+/// cluster, tsn, [[name, value], ..], options)`, each entry also `[name, type, value]`
+/// (`[8194, 0x0e, 0]`), sent server to client and not waited for
+fn read_response(cluster: &str, tsn: i64, attributes: Array, opts: &Map) -> RhaiResult<Action> {
+    // `disableResponse` / `writeUndiv`, which herdsman passes on and doesn't read here
+    let o = Options::new(
+        "read_response",
+        opts,
+        &[REQUEST, FRAME, RESPONSE, WRITE_UNDIV],
+    )?;
+    o.wrap(ZclAction::Response {
+        endpoint: o.endpoint()?,
+        cluster: cluster.into(),
+        answer: Answer::ReadResponse {
+            tsn: u8::try_from(tsn).map_err(|_| "read_response: tsn is 0 to 255")?,
+            attributes: attribute_list("read_response", attributes)?,
+            manufacturer_code: o.manufacturer_code()?,
         },
     })
 }
@@ -468,6 +495,14 @@ pub(super) fn register(m: &mut Module) {
     FuncRegistration::new("command_response")
         .set_into_module(m, |c: &str, cmd: Dynamic, p: Dynamic, o: Map| {
             command_response(c, &cmd, &p, &o)
+        });
+    FuncRegistration::new("read_response")
+        .set_into_module(m, move |c: &str, tsn: i64, a: Array| {
+            read_response(c, tsn, a, &none())
+        });
+    FuncRegistration::new("read_response")
+        .set_into_module(m, |c: &str, tsn: i64, a: Array, o: Map| {
+            read_response(c, tsn, a, &o)
         });
     FuncRegistration::new("save_attributes").set_into_module(m, move |c: &str, d: Dynamic| {
         save_attributes(c, &d, &none())

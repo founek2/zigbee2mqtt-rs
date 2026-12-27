@@ -1,0 +1,4069 @@
+[
+ {
+  "model": "TI0001",
+  "model_id": "TI0001          ",
+  "endpoints": {
+   "6": {
+    "clusters": [
+     0,
+     1,
+     6,
+     8
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "type": "switch",
+       "endpoint": "left",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "left",
+         "property": "state_left",
+         "description": "On/off state of the switch",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        }
+       ]
+      },
+      {
+       "type": "switch",
+       "endpoint": "right",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "right",
+         "property": "state_right",
+         "description": "On/off state of the switch",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        }
+       ]
+      },
+      {
+       "type": "switch",
+       "endpoint": "bottom_left",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "bottom_left",
+         "property": "state_bottom_left",
+         "description": "On/off state of the switch",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        }
+       ]
+      },
+      {
+       "type": "switch",
+       "endpoint": "bottom_right",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "bottom_right",
+         "property": "state_bottom_right",
+         "description": "On/off state of the switch",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        }
+       ]
+      }
+     ],
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "attributeReport",
+    "data": {
+     "onOff": 3
+    },
+    "endpoint": 6,
+    "expected": {
+     "state": {
+      "state_left": "ON",
+      "state_right": "ON"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "readResponse",
+    "data": {
+     "onOff": 0
+    },
+    "endpoint": 6,
+    "expected": {
+     "state": {
+      "state_left": "OFF",
+      "state_right": "OFF"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     124,
+     210,
+     21,
+     216,
+     0,
+     18,
+     15,
+     5,
+     24,
+     0,
+     75,
+     18,
+     0,
+     34,
+     0,
+     2
+    ],
+    "expected": {
+     "state": {
+      "state_left": "OFF",
+      "state_right": "ON"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     124,
+     210,
+     21,
+     216,
+     0,
+     18,
+     15,
+     5,
+     24,
+     0,
+     75,
+     18,
+     0,
+     34,
+     0,
+     3
+    ],
+    "expected": {
+     "state": {
+      "state_left": "ON",
+      "state_right": "ON"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     228,
+     41,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     7,
+     1,
+     0,
+     1,
+     5,
+     11
+    ],
+    "expected": {
+     "state": {
+      "state_left": "ON",
+      "state_right": "OFF",
+      "state_bottom_left": "ON",
+      "state_bottom_right": "OFF"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     228,
+     41,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     13,
+     1,
+     0,
+     9,
+     0,
+     11
+    ],
+    "expected": {
+     "state": {
+      "state_left": "ON",
+      "state_right": "OFF",
+      "state_bottom_left": "OFF",
+      "state_bottom_right": "ON"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     228,
+     41,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     1,
+     1,
+     0,
+     0,
+     0,
+     11
+    ],
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 6,
+       "read_response": "genPowerCfg",
+       "tsn": 233,
+       "attributes": {
+        "8194": {
+         "value": {
+          "bigint": "0"
+         },
+         "type": 14
+        }
+       },
+       "options": {
+        "manufacturerCode": 6866,
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "reservedBits": 3,
+        "direction": 1,
+        "writeUndiv": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     228,
+     41,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     4,
+     1,
+     0,
+     1,
+     5,
+     11
+    ],
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state_left",
+    "value": "ON",
+    "expected": {
+     "state": {
+      "state": "ON"
+     },
+     "actions": [
+      {
+       "endpoint": 6,
+       "command": "genOnOff",
+       "name": "toggle",
+       "payload": {},
+       "options": {
+        "transactionSequenceNumber": 0
+       }
+      },
+      {
+       "endpoint": 6,
+       "command": "genLevelCtrl",
+       "name": "moveToLevelWithOnOff",
+       "payload": {
+        "level": 108,
+        "transtime": 1,
+        "optionsMask": 0,
+        "optionsOverride": 0
+       }
+      },
+      {
+       "endpoint": 6,
+       "write": "genPowerCfg",
+       "attributes": {
+        "1": {
+         "value": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+         ],
+         "type": 1
+        }
+       },
+       "options": {
+        "manufacturerCode": 6866,
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "reservedBits": 3,
+        "direction": 1,
+        "transactionSequenceNumber": 233
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state_right",
+    "value": "OFF",
+    "expected": {
+     "state": {
+      "state": "OFF"
+     },
+     "actions": [
+      {
+       "endpoint": 6,
+       "command": "genOnOff",
+       "name": "toggle",
+       "payload": {},
+       "options": {
+        "transactionSequenceNumber": 0
+       }
+      },
+      {
+       "endpoint": 6,
+       "command": "genLevelCtrl",
+       "name": "moveToLevelWithOnOff",
+       "payload": {
+        "level": 1,
+        "transtime": 2,
+        "optionsMask": 0,
+        "optionsOverride": 0
+       }
+      },
+      {
+       "endpoint": 6,
+       "write": "genPowerCfg",
+       "attributes": {
+        "1": {
+         "value": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+         ],
+         "type": 2
+        }
+       },
+       "options": {
+        "manufacturerCode": 6866,
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "reservedBits": 3,
+        "direction": 1,
+        "transactionSequenceNumber": 233
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state_bottom_left",
+    "value": "on",
+    "expected": {
+     "state": {
+      "state": "ON"
+     },
+     "actions": [
+      {
+       "endpoint": 6,
+       "command": "genOnOff",
+       "name": "toggle",
+       "payload": {},
+       "options": {
+        "transactionSequenceNumber": 0
+       }
+      },
+      {
+       "endpoint": 6,
+       "write": "genPowerCfg",
+       "attributes": {
+        "1": {
+         "value": [
+          4,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+         ],
+         "type": 4
+        }
+       },
+       "options": {
+        "manufacturerCode": 6866,
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "reservedBits": 3,
+        "direction": 1,
+        "transactionSequenceNumber": 233
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state_bottom_right",
+    "value": "OFF",
+    "expected": {
+     "state": {
+      "state": "OFF"
+     },
+     "actions": [
+      {
+       "endpoint": 6,
+       "command": "genOnOff",
+       "name": "toggle",
+       "payload": {},
+       "options": {
+        "transactionSequenceNumber": 0
+       }
+      },
+      {
+       "endpoint": 6,
+       "write": "genPowerCfg",
+       "attributes": {
+        "1": {
+         "value": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+         ],
+         "type": 136
+        }
+       },
+       "options": {
+        "manufacturerCode": 6866,
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "reservedBits": 3,
+        "direction": 1,
+        "transactionSequenceNumber": 233
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "ON",
+    "expected": {
+     "state": {
+      "state": "ON"
+     },
+     "actions": [
+      {
+       "endpoint": 6,
+       "command": "genOnOff",
+       "name": "toggle",
+       "payload": {},
+       "options": {
+        "transactionSequenceNumber": 0
+       }
+      },
+      {
+       "endpoint": 6,
+       "command": "genLevelCtrl",
+       "name": "moveToLevelWithOnOff",
+       "payload": {
+        "level": 108,
+        "transtime": 1,
+        "optionsMask": 0,
+        "optionsOverride": 0
+       }
+      },
+      {
+       "endpoint": 6,
+       "write": "genPowerCfg",
+       "attributes": {
+        "1": {
+         "value": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+         ],
+         "type": 1
+        }
+       },
+       "options": {
+        "manufacturerCode": 6866,
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "reservedBits": 3,
+        "direction": 1,
+        "transactionSequenceNumber": 233
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state_left",
+    "value": 1,
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "get",
+    "key": "state_left",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 6,
+       "command": "genOnOff",
+       "name": "toggle",
+       "payload": {},
+       "options": {
+        "transactionSequenceNumber": 0
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "configure",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 6,
+       "command": "genOnOff",
+       "name": "toggle",
+       "payload": {},
+       "options": {
+        "transactionSequenceNumber": 0,
+        "srcEndpoint": 8,
+        "disableResponse": true,
+        "disableRecovery": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "poll",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 6,
+       "command": "genOnOff",
+       "name": "toggle",
+       "payload": {},
+       "options": {
+        "transactionSequenceNumber": 0,
+        "srcEndpoint": 8,
+        "disableResponse": true,
+        "disableRecovery": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     124,
+     210,
+     21,
+     216,
+     128,
+     170,
+     10,
+     2,
+     24,
+     0,
+     75,
+     18,
+     0,
+     17,
+     0,
+     1
+    ],
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     124,
+     210,
+     21,
+     216,
+     128,
+     199,
+     147,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     19,
+     7,
+     0
+    ],
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {},
+     "model_id": "TI0001-socket"
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "TI0001",
+  "model_id": "TI0001          ",
+  "endpoints": {
+   "6": {
+    "clusters": [
+     0,
+     1,
+     6,
+     8
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "type": "switch",
+       "endpoint": "left",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "left",
+         "property": "state_left",
+         "description": "On/off state of the switch",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        }
+       ]
+      },
+      {
+       "type": "switch",
+       "endpoint": "right",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "right",
+         "property": "state_right",
+         "description": "On/off state of the switch",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        }
+       ]
+      },
+      {
+       "type": "switch",
+       "endpoint": "bottom_left",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "bottom_left",
+         "property": "state_bottom_left",
+         "description": "On/off state of the switch",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        }
+       ]
+      },
+      {
+       "type": "switch",
+       "endpoint": "bottom_right",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "bottom_right",
+         "property": "state_bottom_right",
+         "description": "On/off state of the switch",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        }
+       ]
+      }
+     ],
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     124,
+     210,
+     21,
+     216,
+     128,
+     110,
+     74,
+     116,
+     33,
+     0,
+     75,
+     18,
+     0,
+     19,
+     5,
+     0
+    ],
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {},
+     "model_id": "TI0001-curtain-switch"
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "TI0001",
+  "model_id": "TI0001          ",
+  "endpoints": {
+   "6": {
+    "clusters": [
+     0,
+     1,
+     6,
+     8
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "type": "switch",
+       "endpoint": "left",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "left",
+         "property": "state_left",
+         "description": "On/off state of the switch",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        }
+       ]
+      },
+      {
+       "type": "switch",
+       "endpoint": "right",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "right",
+         "property": "state_right",
+         "description": "On/off state of the switch",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        }
+       ]
+      },
+      {
+       "type": "switch",
+       "endpoint": "bottom_left",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "bottom_left",
+         "property": "state_bottom_left",
+         "description": "On/off state of the switch",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        }
+       ]
+      },
+      {
+       "type": "switch",
+       "endpoint": "bottom_right",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "bottom_right",
+         "property": "state_bottom_right",
+         "description": "On/off state of the switch",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        }
+       ]
+      }
+     ],
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     124,
+     210,
+     21,
+     216,
+     128,
+     225,
+     52,
+     225,
+     34,
+     0,
+     75,
+     18,
+     0,
+     19,
+     13,
+     0
+    ],
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {},
+     "model_id": "TI0001-pir"
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "TI0001",
+  "model_id": "TI0001          ",
+  "endpoints": {
+   "6": {
+    "clusters": [
+     0,
+     1,
+     6,
+     8
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "type": "switch",
+       "endpoint": "left",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "left",
+         "property": "state_left",
+         "description": "On/off state of the switch",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        }
+       ]
+      },
+      {
+       "type": "switch",
+       "endpoint": "right",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "right",
+         "property": "state_right",
+         "description": "On/off state of the switch",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        }
+       ]
+      },
+      {
+       "type": "switch",
+       "endpoint": "bottom_left",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "bottom_left",
+         "property": "state_bottom_left",
+         "description": "On/off state of the switch",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        }
+       ]
+      },
+      {
+       "type": "switch",
+       "endpoint": "bottom_right",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "bottom_right",
+         "property": "state_bottom_right",
+         "description": "On/off state of the switch",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        }
+       ]
+      }
+     ],
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     124,
+     210,
+     21,
+     216,
+     128,
+     221,
+     0,
+     115,
+     33,
+     0,
+     75,
+     18,
+     0,
+     19,
+     12,
+     0,
+     19,
+     21,
+     0
+    ],
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {},
+     "model_id": "TI0001-illuminance"
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "TI0001-switch",
+  "model_id": "TI0001-switch",
+  "endpoints": {
+   "6": {
+    "clusters": [
+     0,
+     1,
+     6,
+     8
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "type": "switch",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "property": "state",
+         "description": "On/off state of the switch",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        }
+       ]
+      }
+     ],
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     228,
+     41,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     7,
+     1,
+     0,
+     1,
+     1,
+     11
+    ],
+    "expected": {
+     "state": {
+      "state": "ON"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     228,
+     41,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     7,
+     1,
+     0,
+     1,
+     0,
+     11
+    ],
+    "expected": {
+     "state": {
+      "state": "OFF"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     1
+    ],
+    "expected": {
+     "state": {
+      "state": "OFF"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "attributeReport",
+    "data": {
+     "startUpOnOff": 1
+    },
+    "endpoint": 6,
+    "expected": {
+     "state": {
+      "power_on_behavior": "on"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "ON",
+    "expected": {
+     "state": {
+      "state": "ON"
+     },
+     "actions": [
+      {
+       "endpoint": 6,
+       "command": "genOnOff",
+       "name": "toggle",
+       "payload": {},
+       "options": {
+        "transactionSequenceNumber": 0
+       }
+      },
+      {
+       "endpoint": 6,
+       "command": "genLevelCtrl",
+       "name": "moveToLevelWithOnOff",
+       "payload": {
+        "level": 108,
+        "transtime": 1,
+        "optionsMask": 0,
+        "optionsOverride": 0
+       }
+      },
+      {
+       "endpoint": 6,
+       "write": "genPowerCfg",
+       "attributes": {
+        "1": {
+         "value": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+         ],
+         "type": 1
+        }
+       },
+       "options": {
+        "manufacturerCode": 6866,
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "reservedBits": 3,
+        "direction": 1,
+        "transactionSequenceNumber": 233
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state_right",
+    "value": "OFF",
+    "expected": {
+     "state": {
+      "state": "OFF"
+     },
+     "actions": [
+      {
+       "endpoint": 6,
+       "command": "genOnOff",
+       "name": "toggle",
+       "payload": {},
+       "options": {
+        "transactionSequenceNumber": 0
+       }
+      },
+      {
+       "endpoint": 6,
+       "command": "genLevelCtrl",
+       "name": "moveToLevelWithOnOff",
+       "payload": {
+        "level": 1,
+        "transtime": 2,
+        "optionsMask": 0,
+        "optionsOverride": 0
+       }
+      },
+      {
+       "endpoint": 6,
+       "write": "genPowerCfg",
+       "attributes": {
+        "1": {
+         "value": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+         ],
+         "type": 2
+        }
+       },
+       "options": {
+        "manufacturerCode": 6866,
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "reservedBits": 3,
+        "direction": 1,
+        "transactionSequenceNumber": 233
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "power_on_behavior",
+    "value": "off",
+    "expected": {
+     "state": {
+      "power_on_behavior": "off"
+     },
+     "actions": [
+      {
+       "endpoint": 6,
+       "write": "genOnOff",
+       "attributes": {
+        "startUpOnOff": 0
+       }
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "TI0001-switch-2gang",
+  "model_id": "TI0001-switch-2gang",
+  "endpoints": {
+   "6": {
+    "clusters": [
+     0,
+     1,
+     6,
+     8
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "type": "switch",
+       "endpoint": "left",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "left",
+         "property": "state_left",
+         "description": "On/off state of the switch",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        }
+       ]
+      },
+      {
+       "type": "switch",
+       "endpoint": "right",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "right",
+         "property": "state_right",
+         "description": "On/off state of the switch",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        }
+       ]
+      }
+     ],
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     228,
+     41,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     7,
+     1,
+     0,
+     1,
+     3,
+     11
+    ],
+    "expected": {
+     "state": {
+      "state_left": "ON",
+      "state_right": "ON"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     228,
+     41,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     7,
+     1,
+     0,
+     1,
+     2,
+     11
+    ],
+    "expected": {
+     "state": {
+      "state_left": "OFF",
+      "state_right": "ON"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     228,
+     41,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     5,
+     1,
+     0,
+     1,
+     2,
+     11
+    ],
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state_right",
+    "value": "OFF",
+    "expected": {
+     "state": {
+      "state": "OFF"
+     },
+     "actions": [
+      {
+       "endpoint": 6,
+       "command": "genOnOff",
+       "name": "toggle",
+       "payload": {},
+       "options": {
+        "transactionSequenceNumber": 0
+       }
+      },
+      {
+       "endpoint": 6,
+       "command": "genLevelCtrl",
+       "name": "moveToLevelWithOnOff",
+       "payload": {
+        "level": 1,
+        "transtime": 2,
+        "optionsMask": 0,
+        "optionsOverride": 0
+       }
+      },
+      {
+       "endpoint": 6,
+       "write": "genPowerCfg",
+       "attributes": {
+        "1": {
+         "value": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+         ],
+         "type": 2
+        }
+       },
+       "options": {
+        "manufacturerCode": 6866,
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "reservedBits": 3,
+        "direction": 1,
+        "transactionSequenceNumber": 233
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state_left",
+    "value": "ON",
+    "expected": {
+     "state": {
+      "state": "ON"
+     },
+     "actions": [
+      {
+       "endpoint": 6,
+       "command": "genOnOff",
+       "name": "toggle",
+       "payload": {},
+       "options": {
+        "transactionSequenceNumber": 0
+       }
+      },
+      {
+       "endpoint": 6,
+       "command": "genLevelCtrl",
+       "name": "moveToLevelWithOnOff",
+       "payload": {
+        "level": 108,
+        "transtime": 1,
+        "optionsMask": 0,
+        "optionsOverride": 0
+       }
+      },
+      {
+       "endpoint": 6,
+       "write": "genPowerCfg",
+       "attributes": {
+        "1": {
+         "value": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+         ],
+         "type": 1
+        }
+       },
+       "options": {
+        "manufacturerCode": 6866,
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "reservedBits": 3,
+        "direction": 1,
+        "transactionSequenceNumber": 233
+       }
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "TI0001-curtain-switch",
+  "model_id": "TI0001-curtain-switch",
+  "endpoints": {
+   "6": {
+    "clusters": [
+     0,
+     1,
+     6,
+     8
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "type": "switch",
+       "endpoint": "left",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "left",
+         "property": "state_left",
+         "description": "On/off state of the switch",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        }
+       ]
+      },
+      {
+       "type": "switch",
+       "endpoint": "right",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "endpoint": "right",
+         "property": "state_right",
+         "description": "On/off state of the switch",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        }
+       ]
+      }
+     ],
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     110,
+     74,
+     116,
+     33,
+     0,
+     75,
+     18,
+     0,
+     5,
+     1,
+     5,
+     0,
+     1,
+     11
+    ],
+    "expected": {
+     "state": {
+      "state_left": "ON",
+      "state_right": "OFF"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     110,
+     74,
+     116,
+     33,
+     0,
+     75,
+     18,
+     0,
+     5,
+     1,
+     5,
+     0,
+     0,
+     11
+    ],
+    "expected": {
+     "state": {
+      "state_left": "OFF",
+      "state_right": "ON"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     110,
+     74,
+     116,
+     33,
+     0,
+     75,
+     18,
+     0,
+     2,
+     1,
+     5,
+     0,
+     2,
+     11
+    ],
+    "expected": {
+     "state": {
+      "state_left": "OFF",
+      "state_right": "OFF"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     110,
+     74,
+     116,
+     33,
+     0,
+     75,
+     18,
+     0,
+     7,
+     1,
+     5,
+     0,
+     1,
+     11
+    ],
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state_left",
+    "value": "OFF",
+    "expected": {
+     "state": {
+      "state": "OFF"
+     },
+     "actions": [
+      {
+       "endpoint": 6,
+       "command": "genOnOff",
+       "name": "toggle",
+       "payload": {},
+       "options": {
+        "transactionSequenceNumber": 0
+       }
+      },
+      {
+       "endpoint": 6,
+       "command": "genLevelCtrl",
+       "name": "moveToLevelWithOnOff",
+       "payload": {
+        "level": 1,
+        "transtime": 1,
+        "optionsMask": 0,
+        "optionsOverride": 0
+       }
+      },
+      {
+       "endpoint": 6,
+       "write": "genPowerCfg",
+       "attributes": {
+        "1": {
+         "value": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+         ],
+         "type": 1
+        }
+       },
+       "options": {
+        "manufacturerCode": 6866,
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "reservedBits": 3,
+        "direction": 1,
+        "transactionSequenceNumber": 233
+       }
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "TI0001-socket",
+  "model_id": "TI0001-socket",
+  "endpoints": {
+   "6": {
+    "clusters": [
+     0,
+     1,
+     6,
+     8
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "type": "switch",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "property": "state",
+         "description": "On/off state of the switch",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        }
+       ]
+      }
+     ],
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     199,
+     147,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     7,
+     1,
+     6,
+     1,
+     1,
+     11
+    ],
+    "expected": {
+     "state": {
+      "state": "ON"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     199,
+     147,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     7,
+     1,
+     6,
+     1,
+     0,
+     11
+    ],
+    "expected": {
+     "state": {
+      "state": "OFF"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "OFF",
+    "expected": {
+     "state": {
+      "state": "OFF"
+     },
+     "actions": [
+      {
+       "endpoint": 6,
+       "command": "genOnOff",
+       "name": "toggle",
+       "payload": {},
+       "options": {
+        "transactionSequenceNumber": 0
+       }
+      },
+      {
+       "endpoint": 6,
+       "command": "genLevelCtrl",
+       "name": "moveToLevelWithOnOff",
+       "payload": {
+        "level": 1,
+        "transtime": 1,
+        "optionsMask": 0,
+        "optionsOverride": 0
+       }
+      },
+      {
+       "endpoint": 6,
+       "write": "genPowerCfg",
+       "attributes": {
+        "1": {
+         "value": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+         ],
+         "type": 1
+        }
+       },
+       "options": {
+        "manufacturerCode": 6866,
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "reservedBits": 3,
+        "direction": 1,
+        "transactionSequenceNumber": 233
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "toggle",
+    "expected": {
+     "state": {
+      "state": "TOGGLE"
+     },
+     "actions": [
+      {
+       "endpoint": 6,
+       "command": "genOnOff",
+       "name": "toggle",
+       "payload": {},
+       "options": {
+        "transactionSequenceNumber": 0
+       }
+      },
+      {
+       "endpoint": 6,
+       "command": "genLevelCtrl",
+       "name": "moveToLevelWithOnOff",
+       "payload": {
+        "level": 1,
+        "transtime": 1,
+        "optionsMask": 0,
+        "optionsOverride": 0
+       }
+      },
+      {
+       "endpoint": 6,
+       "write": "genPowerCfg",
+       "attributes": {
+        "1": {
+         "value": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+         ],
+         "type": 1
+        }
+       },
+       "options": {
+        "manufacturerCode": 6866,
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "reservedBits": 3,
+        "direction": 1,
+        "transactionSequenceNumber": 233
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "get",
+    "key": "state",
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 6,
+       "command": "genOnOff",
+       "name": "toggle",
+       "payload": {},
+       "options": {
+        "transactionSequenceNumber": 0
+       }
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "TI0001-dimmer",
+  "model_id": "TI0001-dimmer",
+  "endpoints": {
+   "6": {
+    "clusters": [
+     0,
+     1,
+     6,
+     8
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "type": "light",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 7,
+         "type": "binary",
+         "property": "state",
+         "description": "On/off state of this light",
+         "value_on": "ON",
+         "value_off": "OFF",
+         "value_toggle": "TOGGLE"
+        },
+        {
+         "name": "brightness",
+         "label": "Brightness",
+         "access": 7,
+         "type": "numeric",
+         "property": "brightness",
+         "description": "Brightness of this light",
+         "value_max": 254,
+         "value_min": 0
+        }
+       ]
+      }
+     ],
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     228,
+     41,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     7,
+     1,
+     0,
+     1,
+     1,
+     11
+    ],
+    "expected": {
+     "state": {
+      "state": "ON"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     228,
+     41,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     13,
+     1,
+     0,
+     0,
+     0,
+     11
+    ],
+    "expected": {
+     "state": {
+      "state": "OFF"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     228,
+     41,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     5,
+     1,
+     0,
+     1,
+     50,
+     11
+    ],
+    "expected": {
+     "state": {
+      "brightness": 128,
+      "brightness_percent": 50,
+      "level": 500
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "brightness",
+    "value": 128,
+    "expected": {
+     "state": {
+      "brightness_percent": 50,
+      "brightness": 128,
+      "level": 500
+     },
+     "actions": [
+      {
+       "endpoint": 6,
+       "command": "genOnOff",
+       "name": "toggle",
+       "payload": {},
+       "options": {
+        "transactionSequenceNumber": 0
+       }
+      },
+      {
+       "endpoint": 6,
+       "write": "genPowerCfg",
+       "attributes": {
+        "769": {
+         "value": [
+          50,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+         ],
+         "type": 1
+        }
+       },
+       "options": {
+        "manufacturerCode": 6866,
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "reservedBits": 3,
+        "direction": 1,
+        "transactionSequenceNumber": 233,
+        "writeUndiv": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "brightness_percent",
+    "value": 33.4,
+    "expected": {
+     "state": {
+      "brightness_percent": 33,
+      "brightness": 84,
+      "level": 330
+     },
+     "actions": [
+      {
+       "endpoint": 6,
+       "command": "genOnOff",
+       "name": "toggle",
+       "payload": {},
+       "options": {
+        "transactionSequenceNumber": 0
+       }
+      },
+      {
+       "endpoint": 6,
+       "write": "genPowerCfg",
+       "attributes": {
+        "769": {
+         "value": [
+          33,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+         ],
+         "type": 1
+        }
+       },
+       "options": {
+        "manufacturerCode": 6866,
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "reservedBits": 3,
+        "direction": 1,
+        "transactionSequenceNumber": 233,
+        "writeUndiv": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "level",
+    "value": 1000,
+    "expected": {
+     "state": {
+      "brightness_percent": 100,
+      "brightness": 255,
+      "level": 1000
+     },
+     "actions": [
+      {
+       "endpoint": 6,
+       "command": "genOnOff",
+       "name": "toggle",
+       "payload": {},
+       "options": {
+        "transactionSequenceNumber": 0
+       }
+      },
+      {
+       "endpoint": 6,
+       "write": "genPowerCfg",
+       "attributes": {
+        "769": {
+         "value": [
+          100,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+         ],
+         "type": 1
+        }
+       },
+       "options": {
+        "manufacturerCode": 6866,
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "reservedBits": 3,
+        "direction": 1,
+        "transactionSequenceNumber": 233,
+        "writeUndiv": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "level",
+    "value": 1001,
+    "expected": {
+     "error": "Dimmer level is out of range 0..1000",
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "brightness",
+    "value": "abc",
+    "expected": {
+     "error": "'brightness' is not a number, got number (NaN)",
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "brightness",
+    "value": "200",
+    "expected": {
+     "state": {
+      "brightness_percent": 78,
+      "brightness": 199,
+      "level": 780
+     },
+     "actions": [
+      {
+       "endpoint": 6,
+       "command": "genOnOff",
+       "name": "toggle",
+       "payload": {},
+       "options": {
+        "transactionSequenceNumber": 0
+       }
+      },
+      {
+       "endpoint": 6,
+       "write": "genPowerCfg",
+       "attributes": {
+        "769": {
+         "value": [
+          78,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+         ],
+         "type": 1
+        }
+       },
+       "options": {
+        "manufacturerCode": 6866,
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "reservedBits": 3,
+        "direction": 1,
+        "transactionSequenceNumber": 233,
+        "writeUndiv": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "brightness_percent",
+    "value": -1,
+    "expected": {
+     "error": "Dimmer brightness_percent is out of range 0..100",
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "ON",
+    "expected": {
+     "state": {
+      "state": "ON"
+     },
+     "actions": [
+      {
+       "endpoint": 6,
+       "command": "genOnOff",
+       "name": "toggle",
+       "payload": {},
+       "options": {
+        "transactionSequenceNumber": 0
+       }
+      },
+      {
+       "endpoint": 6,
+       "command": "genLevelCtrl",
+       "name": "moveToLevelWithOnOff",
+       "payload": {
+        "level": 108,
+        "transtime": 1,
+        "optionsMask": 0,
+        "optionsOverride": 0
+       }
+      },
+      {
+       "endpoint": 6,
+       "write": "genPowerCfg",
+       "attributes": {
+        "1": {
+         "value": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+         ],
+         "type": 1
+        }
+       },
+       "options": {
+        "manufacturerCode": 6866,
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "reservedBits": 3,
+        "direction": 1,
+        "transactionSequenceNumber": 233
+       }
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "TI0001-cover",
+  "model_id": "TI0001-cover",
+  "endpoints": {
+   "6": {
+    "clusters": [
+     0,
+     1,
+     6,
+     8
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "type": "cover",
+       "features": [
+        {
+         "name": "state",
+         "label": "State",
+         "access": 3,
+         "type": "enum",
+         "property": "state",
+         "values": [
+          "OPEN",
+          "CLOSE",
+          "STOP"
+         ]
+        },
+        {
+         "name": "position",
+         "label": "Position",
+         "access": 3,
+         "type": "numeric",
+         "property": "position",
+         "description": "Position of this cover",
+         "unit": "%",
+         "value_max": 100,
+         "value_min": 0
+        }
+       ]
+      },
+      {
+       "name": "options",
+       "label": "Options",
+       "access": 3,
+       "type": "composite",
+       "property": "options",
+       "description": "Motor options",
+       "features": [
+        {
+         "name": "motor_speed",
+         "label": "Motor speed",
+         "access": 3,
+         "type": "numeric",
+         "property": "motor_speed",
+         "description": "Motor speed",
+         "unit": "rpm",
+         "value_max": 40,
+         "value_min": 20
+        },
+        {
+         "name": "motor_direction",
+         "label": "Motor direction",
+         "access": 3,
+         "type": "enum",
+         "property": "motor_direction",
+         "description": "Motor direction",
+         "values": [
+          "FORWARD",
+          "REVERSE"
+         ]
+        }
+       ]
+      },
+      {
+       "name": "moving",
+       "label": "Moving",
+       "access": 1,
+       "type": "binary",
+       "property": "moving",
+       "description": "Motor is moving",
+       "value_on": true,
+       "value_off": false
+      }
+     ],
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     191,
+     22,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     12,
+     1,
+     4,
+     30,
+     0,
+     11
+    ],
+    "expected": {
+     "state": {
+      "motor_direction": "FORWARD",
+      "motor_speed": 40,
+      "position": 70,
+      "state": "OPEN",
+      "moving": false
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     191,
+     22,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     15,
+     1,
+     4,
+     100,
+     0,
+     11
+    ],
+    "expected": {
+     "state": {
+      "motor_direction": "FORWARD",
+      "motor_speed": 40,
+      "position": 0,
+      "state": "CLOSE",
+      "moving": true
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     191,
+     22,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     12,
+     1,
+     18,
+     30,
+     0,
+     11
+    ],
+    "expected": {
+     "state": {
+      "motor_direction": "FORWARD",
+      "motor_speed": 30,
+      "position": 0,
+      "state": "CLOSE",
+      "moving": true
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     191,
+     22,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     15,
+     1,
+     19,
+     128,
+     0,
+     11
+    ],
+    "expected": {
+     "state": {
+      "motor_direction": "REVERSE",
+      "motor_speed": 30,
+      "position": 0,
+      "state": "CLOSE",
+      "moving": true
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     191,
+     22,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     12,
+     1,
+     19,
+     16,
+     0,
+     11
+    ],
+    "expected": {
+     "state": {
+      "motor_direction": "FORWARD",
+      "motor_speed": 30,
+      "position": 0,
+      "state": "CLOSE",
+      "moving": true
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     191,
+     22,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     12,
+     1,
+     5,
+     1,
+     0,
+     11
+    ],
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     191,
+     22,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     8,
+     1,
+     0,
+     0,
+     0,
+     11
+    ],
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     191,
+     22,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     34,
+     1,
+     0,
+     0,
+     0,
+     11
+    ],
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     191,
+     22,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     2,
+     1,
+     0,
+     0,
+     0,
+     11
+    ],
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 6,
+       "read_response": "genPowerCfg",
+       "tsn": 233,
+       "attributes": {
+        "2050": {
+         "value": [
+          22,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+         ],
+         "type": 191
+        }
+       },
+       "options": {
+        "manufacturerCode": 6866,
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "reservedBits": 3,
+        "direction": 1,
+        "writeUndiv": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     32,
+     7,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     2,
+     1,
+     0,
+     0,
+     0,
+     11
+    ],
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 6,
+       "read_response": "genPowerCfg",
+       "tsn": 233,
+       "attributes": {
+        "2050": {
+         "value": [
+          7,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+         ],
+         "type": 32
+        }
+       },
+       "options": {
+        "manufacturerCode": 6866,
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "reservedBits": 3,
+        "direction": 1,
+        "writeUndiv": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genOnOff",
+    "type": "commandOff",
+    "data": {},
+    "endpoint": 6,
+    "expected": {
+     "state": {
+      "action": "off"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "OPEN",
+    "expected": {
+     "state": {
+      "moving": true
+     },
+     "actions": [
+      {
+       "endpoint": 6,
+       "write_structured": "genPowerCfg",
+       "records": [
+        {
+         "attrId": 0,
+         "selector": null,
+         "elementData": [
+          4,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+         ]
+        }
+       ],
+       "options": {
+        "frameType": 0,
+        "manufacturerCode": 6866,
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "reservedBits": 3,
+        "direction": 1,
+        "writeUndiv": true,
+        "transactionSequenceNumber": 233
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "CLOSE",
+    "expected": {
+     "state": {
+      "moving": true
+     },
+     "actions": [
+      {
+       "endpoint": 6,
+       "write_structured": "genPowerCfg",
+       "records": [
+        {
+         "attrId": 0,
+         "selector": null,
+         "elementData": [
+          16,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+         ]
+        }
+       ],
+       "options": {
+        "frameType": 0,
+        "manufacturerCode": 6866,
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "reservedBits": 3,
+        "direction": 1,
+        "writeUndiv": true,
+        "transactionSequenceNumber": 233
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "STOP",
+    "expected": {
+     "state": {
+      "moving": true
+     },
+     "actions": [
+      {
+       "endpoint": 6,
+       "write_structured": "genPowerCfg",
+       "records": [
+        {
+         "attrId": 0,
+         "selector": null,
+         "elementData": [
+          8,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+         ]
+        }
+       ],
+       "options": {
+        "frameType": 0,
+        "manufacturerCode": 6866,
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "reservedBits": 3,
+        "direction": 1,
+        "writeUndiv": true,
+        "transactionSequenceNumber": 233
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "state",
+    "value": "UP",
+    "expected": {
+     "error": "Value 'UP' is not a valid cover position (must be one of 'OPEN' or 'CLOSE')",
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "position",
+    "value": 30,
+    "expected": {
+     "state": {
+      "position": 30,
+      "moving": true
+     },
+     "actions": [
+      {
+       "endpoint": 6,
+       "command": "genOnOff",
+       "name": "toggle",
+       "payload": {},
+       "options": {
+        "transactionSequenceNumber": 0
+       }
+      },
+      {
+       "endpoint": 6,
+       "write": "genPowerCfg",
+       "attributes": {
+        "1025": {
+         "value": [
+          70,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+         ],
+         "type": 1
+        }
+       },
+       "options": {
+        "manufacturerCode": 6866,
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "reservedBits": 3,
+        "direction": 1,
+        "transactionSequenceNumber": 233,
+        "writeUndiv": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "position",
+    "value": "30",
+    "expected": {
+     "error": "'position' is not a number, got string (30)",
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "options",
+    "value": {
+     "motor_direction": "REVERSE",
+     "motor_speed": 25
+    },
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 6,
+       "write": "genPowerCfg",
+       "attributes": {
+        "4865": {
+         "value": [
+          128,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+         ]
+        }
+       },
+       "options": {
+        "frameType": 0,
+        "manufacturerCode": 6866,
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "reservedBits": 3,
+        "direction": 1,
+        "writeUndiv": true,
+        "transactionSequenceNumber": 233
+       }
+      },
+      {
+       "endpoint": 6,
+       "write": "genPowerCfg",
+       "attributes": {
+        "4609": {
+         "value": [
+          25,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+         ]
+        }
+       },
+       "options": {
+        "frameType": 0,
+        "manufacturerCode": 6866,
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "reservedBits": 3,
+        "direction": 1,
+        "writeUndiv": true,
+        "transactionSequenceNumber": 233
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "options",
+    "value": {
+     "motor_speed": 40
+    },
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 6,
+       "write": "genPowerCfg",
+       "attributes": {
+        "4609": {
+         "value": [
+          40,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+         ]
+        }
+       },
+       "options": {
+        "frameType": 0,
+        "manufacturerCode": 6866,
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "reservedBits": 3,
+        "direction": 1,
+        "writeUndiv": true,
+        "transactionSequenceNumber": 233
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "options",
+    "value": {},
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "options",
+    "value": {
+     "motor_direction": "SIDEWAYS"
+    },
+    "expected": {
+     "error": "livolo_cover_options: SIDEWAYS is not a valid motor direction                      (must be one of 'FORWARD' or 'REVERSE')",
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "options",
+    "value": {
+     "motor_direction": "FORWARD",
+     "motor_speed": 50
+    },
+    "expected": {
+     "error": "livolo_cover_options: Motor speed is out of range (20-40)",
+     "actions": [
+      {
+       "endpoint": 6,
+       "write": "genPowerCfg",
+       "attributes": {
+        "4865": {
+         "value": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+         ]
+        }
+       },
+       "options": {
+        "frameType": 0,
+        "manufacturerCode": 6866,
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "reservedBits": 3,
+        "direction": 1,
+        "writeUndiv": true,
+        "transactionSequenceNumber": 233
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "set",
+    "key": "options",
+    "value": "fast",
+    "expected": {
+     "error": "undefined is not a object, got string (\"fast\")",
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "TI0001-pir",
+  "model_id": "TI0001-pir",
+  "endpoints": {
+   "6": {
+    "clusters": [
+     0,
+     1,
+     6,
+     8
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "name": "occupancy",
+       "label": "Occupancy",
+       "access": 1,
+       "type": "binary",
+       "property": "occupancy",
+       "description": "Indicates whether the device detected occupancy",
+       "value_on": true,
+       "value_off": false
+      }
+     ],
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     245,
+     94,
+     225,
+     34,
+     0,
+     75,
+     18,
+     0,
+     7,
+     1,
+     7,
+     1,
+     1,
+     11
+    ],
+    "expected": {
+     "state": {
+      "occupancy": true
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     245,
+     94,
+     225,
+     34,
+     0,
+     75,
+     18,
+     0,
+     7,
+     1,
+     7,
+     1,
+     0,
+     11
+    ],
+    "expected": {
+     "state": {
+      "occupancy": false
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     245,
+     94,
+     225,
+     34,
+     0,
+     75,
+     18,
+     0,
+     1,
+     1,
+     7,
+     1,
+     0,
+     11
+    ],
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 6,
+       "read_response": "genPowerCfg",
+       "tsn": 233,
+       "attributes": {
+        "8194": {
+         "value": {
+          "bigint": "0"
+         },
+         "type": 14
+        }
+       },
+       "options": {
+        "manufacturerCode": 6866,
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "reservedBits": 3,
+        "direction": 1,
+        "writeUndiv": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "TI0001-hygrometer",
+  "model_id": "TI0001-hygrometer",
+  "endpoints": {
+   "6": {
+    "clusters": [
+     0,
+     1,
+     6,
+     8
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "name": "humidity",
+       "label": "Humidity",
+       "access": 1,
+       "type": "numeric",
+       "property": "humidity",
+       "description": "Measured relative humidity",
+       "unit": "%"
+      },
+      {
+       "name": "temperature",
+       "label": "Temperature",
+       "access": 1,
+       "type": "numeric",
+       "property": "temperature",
+       "description": "Measured temperature value",
+       "unit": "°C"
+      }
+     ],
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     191,
+     22,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     14,
+     1,
+     8,
+     21,
+     14,
+     11
+    ],
+    "expected": {
+     "state": {
+      "temperature": 21
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     191,
+     22,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     12,
+     1,
+     9,
+     73,
+     12,
+     11
+    ],
+    "expected": {
+     "state": {
+      "humidity": 73
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     191,
+     22,
+     3,
+     24,
+     0,
+     75,
+     18,
+     0,
+     2,
+     1,
+     9,
+     73,
+     12,
+     11
+    ],
+    "expected": {
+     "state": {},
+     "actions": [
+      {
+       "endpoint": 6,
+       "read_response": "genPowerCfg",
+       "tsn": 233,
+       "attributes": {
+        "8194": {
+         "value": [
+          22,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+         ],
+         "type": 191
+        }
+       },
+       "options": {
+        "manufacturerCode": 6866,
+        "disableDefaultResponse": true,
+        "disableResponse": true,
+        "reservedBits": 3,
+        "direction": 1,
+        "writeUndiv": true
+       }
+      }
+     ],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     124,
+     210,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     14,
+     0,
+     0,
+     33
+    ],
+    "expected": {
+     "state": {
+      "temperature": 33
+     },
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ },
+ {
+  "model": "TI0001-illuminance",
+  "model_id": "TI0001-illuminance",
+  "endpoints": {
+   "6": {
+    "clusters": [
+     0,
+     1,
+     6,
+     8
+    ]
+   }
+  },
+  "steps": [
+   {
+    "do": "exposes",
+    "expected": {
+     "exposes": [
+      {
+       "name": "noise_detected",
+       "label": "Noise detected",
+       "access": 1,
+       "type": "binary",
+       "property": "noise_detected",
+       "description": "Indicates whether the device detected noise",
+       "value_on": true,
+       "value_off": false
+      },
+      {
+       "name": "illuminance",
+       "label": "Illuminance",
+       "access": 1,
+       "type": "numeric",
+       "property": "illuminance",
+       "description": "Measured illuminance",
+       "unit": "lx"
+      },
+      {
+       "name": "noise_level",
+       "label": "Noise level",
+       "access": 1,
+       "type": "enum",
+       "property": "noise_level",
+       "description": "Detected noise level",
+       "values": [
+        "silent",
+        "normal",
+        "lively",
+        "noisy"
+       ]
+      }
+     ],
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     221,
+     0,
+     115,
+     33,
+     0,
+     75,
+     18,
+     0,
+     12,
+     1,
+     14,
+     4,
+     12,
+     11
+    ],
+    "expected": {
+     "state": {
+      "noise_detected": true,
+      "noise_level": "noisy"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     221,
+     0,
+     115,
+     33,
+     0,
+     75,
+     18,
+     0,
+     12,
+     1,
+     14,
+     1,
+     12,
+     11
+    ],
+    "expected": {
+     "state": {
+      "noise_detected": false,
+      "noise_level": "silent"
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     221,
+     0,
+     115,
+     33,
+     0,
+     75,
+     18,
+     0,
+     12,
+     1,
+     14,
+     7,
+     12,
+     11
+    ],
+    "expected": {
+     "state": {
+      "noise_detected": true
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     221,
+     0,
+     115,
+     33,
+     0,
+     75,
+     18,
+     0,
+     12,
+     1,
+     13,
+     20,
+     12,
+     11
+    ],
+    "expected": {
+     "state": {
+      "illuminance": 20
+     },
+     "actions": [],
+     "meta": {}
+    }
+   },
+   {
+    "do": "receive",
+    "cluster": "genPowerCfg",
+    "type": "raw",
+    "endpoint": 6,
+    "frame": [
+     122,
+     209,
+     221,
+     0,
+     115,
+     33,
+     0,
+     75,
+     18,
+     0,
+     2,
+     0,
+     12,
+     199,
+     1,
+     11
+    ],
+    "expected": {
+     "state": {},
+     "actions": [],
+     "meta": {}
+    }
+   }
+  ],
+  "messages": [],
+  "sets": []
+ }
+]

@@ -281,6 +281,8 @@ pub(super) struct ZclRequest {
     pub send_policy: Option<SendPolicy>,
     /// herdsman `{timeout}`: how long the response is waited for (`None`: 10 s).
     pub timeout: Option<Duration>,
+    /// herdsman `{reservedBits}`: the frame control's reserved bits.
+    pub reserved_bits: u8,
 }
 
 impl ZclRequest {
@@ -304,6 +306,7 @@ impl ZclRequest {
             disable_recovery: false,
             send_policy: None,
             timeout: None,
+            reserved_bits: 0,
         }
     }
 
@@ -368,6 +371,9 @@ impl ZclRequest {
             } else {
                 self.disable_default_response
             },
+            tsn: options.tsn.or(self.tsn),
+            reserved_bits: options.reserved_bits,
+            server_to_client: options.server_to_client.unwrap_or(self.server_to_client),
             ..self
         }
     }
@@ -395,6 +401,8 @@ pub(super) fn default_response(
     Frame {
         header: zcl::Header {
             cluster_specific: false,
+            reserved_frame_type: false,
+            reserved_bits: 0,
             manufacturer_code,
             server_to_client,
             disable_default_response: true,
@@ -493,6 +501,7 @@ impl Zigbee {
             req.payload.clone(),
         );
         frame.header.server_to_client = req.server_to_client;
+        frame.header.reserved_bits = req.reserved_bits;
         // ask for a default response so command delivery can be confirmed
         frame.header.disable_default_response = req
             .disable_default_response

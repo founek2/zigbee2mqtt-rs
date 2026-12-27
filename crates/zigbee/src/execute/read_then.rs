@@ -189,6 +189,8 @@ mod tests {
         assert_eq!(request[2..], [cmd::READ, 0x00, 0x00]);
         let header = zcl::Header {
             cluster_specific: false,
+            reserved_frame_type: false,
+            reserved_bits: 0,
             manufacturer_code: None,
             server_to_client: true,
             disable_default_response: true,

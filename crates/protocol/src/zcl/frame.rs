@@ -3,7 +3,7 @@
 use anyhow::{Result, bail};
 use serde_json::Value as Json;
 
-use super::types::{parse_lumi_struct, read_value, write_value};
+use super::types::{parse_lumi_struct, read_value, write_typed, write_value};
 use super::{Reader, dt};
 
 pub mod cmd {
@@ -27,6 +27,12 @@ pub mod cmd {
 pub struct Header {
     /// `true` = cluster specific command, `false` = global (profile wide) command.
     pub cluster_specific: bool,
+    /// Frame type 2 or 3, which ZCL reserves (encoded as 2; `cluster_specific` is false):
+    /// herdsman can't parse such a frame and passes it on as a `raw` message (Livolo's reports).
+    pub reserved_frame_type: bool,
+    /// The frame control's reserved bits 5 to 7 (herdsman's `reservedBits`, 0 to 7): Livolo's
+    /// frames set them.
+    pub reserved_bits: u8,
     pub manufacturer_code: Option<u16>,
     /// `true` when the frame travels server -> client.
     pub server_to_client: bool,
@@ -61,6 +67,8 @@ impl Frame {
         Ok(Self {
             header: Header {
                 cluster_specific: fc & 0x03 == 0x01,
+                reserved_frame_type: fc & 0x02 != 0,
+                reserved_bits: fc >> 5,
                 manufacturer_code,
                 server_to_client: fc & 0x08 != 0,
                 disable_default_response: fc & 0x10 != 0,
@@ -73,7 +81,7 @@ impl Frame {
 
     pub fn encode(&self) -> Vec<u8> {
         let h = &self.header;
-        let mut fc = u8::from(h.cluster_specific);
+        let mut fc = u8::from(h.cluster_specific) | (u8::from(h.reserved_frame_type) << 1);
         if h.manufacturer_code.is_some() {
             fc |= 0x04;
         }
@@ -83,6 +91,7 @@ impl Frame {
         if h.disable_default_response {
             fc |= 0x10;
         }
+        fc |= (h.reserved_bits & 0x07) << 5;
         let mut out = vec![fc];
         if let Some(code) = h.manufacturer_code {
             out.extend_from_slice(&code.to_le_bytes());
@@ -104,6 +113,8 @@ impl Frame {
         Self {
             header: Header {
                 cluster_specific,
+                reserved_frame_type: false,
+                reserved_bits: 0,
                 manufacturer_code,
                 server_to_client: false,
                 disable_default_response: true,
@@ -191,12 +202,32 @@ pub fn encode_read(attrs: &[u16]) -> Vec<u8> {
     attrs.iter().flat_map(|a| a.to_le_bytes()).collect()
 }
 
-pub fn encode_write(attrs: &[(u16, u8, Json)]) -> Result<Vec<u8>> {
+pub fn encode_write(attrs: &[(u16, Option<u8>, Json)]) -> Result<Vec<u8>> {
     let mut out = vec![];
     for (id, data_type, value) in attrs {
         out.extend_from_slice(&id.to_le_bytes());
-        out.push(*data_type);
-        write_value(&mut out, *data_type, value)?;
+        write_typed(&mut out, *data_type, value)?;
+    }
+    Ok(out)
+}
+
+/// One attribute of a Read Attributes Response: its ID and, when supported, its data type
+/// (`None`: herdsman's `undefined`, see [`write_typed`]) and value.
+pub type ReadRecord = (u16, Option<(Option<u8>, Json)>);
+
+/// The payload of a Read Attributes Response: per attribute its ID, then success with its data
+/// type and value, or `UNSUPPORTED_ATTRIBUTE` without them.
+pub fn encode_read_response(records: &[ReadRecord]) -> Result<Vec<u8>> {
+    let mut out = vec![];
+    for (id, value) in records {
+        out.extend_from_slice(&id.to_le_bytes());
+        match value {
+            Some((data_type, v)) => {
+                out.push(super::status::SUCCESS);
+                write_typed(&mut out, *data_type, v)?;
+            }
+            None => out.push(super::status::UNSUPPORTED_ATTRIBUTE),
+        }
     }
     Ok(out)
 }
@@ -326,6 +357,24 @@ mod tests {
     }
 
     #[test]
+    fn reserved_frame_types_and_bits_round_trip() {
+        // a Livolo report (frame type 2, reserved bits 3) and its write (global, reserved bits 3,
+        // manufacturer specific, server to client, no default response)
+        let report = [0x7a, 0xd1, 0xc7, 0x93, 0x03];
+        let f = Frame::parse(&report).unwrap();
+        assert!(f.header.reserved_frame_type && !f.header.cluster_specific);
+        assert_eq!((f.header.reserved_bits, f.header.seq), (3, 0xd1));
+        assert_eq!(f.encode(), report);
+        let write = [0x7c, 0xd2, 0x1a, 0xe9, cmd::WRITE];
+        let f = Frame::parse(&write).unwrap();
+        assert!(!f.header.reserved_frame_type && f.header.server_to_client);
+        assert_eq!(f.header.reserved_bits, 3);
+        assert_eq!(f.encode(), write);
+        let h = Frame::parse(&[0x03, 1, 2]).unwrap().header;
+        assert!(h.reserved_frame_type && !h.cluster_specific);
+    }
+
+    #[test]
     fn parses_attribute_report() {
         // onOff = true, then a uint16 and a signed int16
         let payload = [
@@ -368,13 +417,33 @@ mod tests {
         );
     }
 
+    /// herdsman's writes of Livolo's made-up data types and of untyped numeric attributes: the
+    /// bytes as they are; a read response with them.
+    #[test]
+    fn custom_data_types_are_written_as_they_are() {
+        let bytes = json!([1, 0, 0, 0, 0, 0, 0, 0]);
+        let p = encode_write(&[(1, Some(1), bytes.clone()), (4865, None, bytes.clone())]).unwrap();
+        assert_eq!(
+            p,
+            [
+                1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0x01, 0x13, 0, 1, 0, 0, 0, 0, 0, 0, 0
+            ]
+        );
+        let err = encode_write(&[(1, Some(0x88), json!(5))]).unwrap_err();
+        assert_eq!(err.to_string(), "Write for '136' not available");
+        let err = encode_write(&[(1, None, json!("a"))]).unwrap_err();
+        assert_eq!(err.to_string(), "Write for 'undefined' not available");
+        let p = encode_read_response(&[(8194, Some((Some(0x0e), json!(0)))), (5, None)]).unwrap();
+        assert_eq!(p, [0x02, 0x20, 0, 0x0e, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0x86]);
+    }
+
     #[test]
     fn splits_write_records() {
         use super::*;
         let p = encode_write(&[
-            (0x0000, dt::UINT8, json!(5)),
-            (0x0010, dt::CHAR_STR, json!("ab")),
-            (0x4001, dt::UINT16, json!(300)),
+            (0x0000, Some(dt::UINT8), json!(5)),
+            (0x0010, Some(dt::CHAR_STR), json!("ab")),
+            (0x4001, Some(dt::UINT16), json!(300)),
         ])
         .unwrap();
         let records = write_records(&p);

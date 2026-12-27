@@ -118,12 +118,11 @@ pub fn encode_foundation(key: &Json, payload: &Json) -> Result<(Foundation, Vec<
             let records = (records.iter().zip(&selectors))
                 .map(|(r, selector)| {
                     let value = r.get("elementData").unwrap_or(&Json::Null);
-                    Ok((
-                        u16_field(r, "attrId")?,
-                        selector,
-                        u8_field(r, "dataType")?,
-                        value,
-                    ))
+                    let data_type = match r.get("dataType") {
+                        None | Some(Json::Null) => None,
+                        Some(_) => Some(u8_field(r, "dataType")?),
+                    };
+                    Ok((u16_field(r, "attrId")?, selector.as_ref(), data_type, value))
                 })
                 .collect::<Result<Vec<_>>>()?;
             encode_write_structured(&records)?
@@ -134,7 +133,11 @@ pub fn encode_foundation(key: &Json, payload: &Json) -> Result<(Foundation, Vec<
                 .iter()
                 .map(|r| {
                     let value = r.get("attrData").cloned().unwrap_or(Json::Null);
-                    Ok((u16_field(r, "attrId")?, u8_field(r, "dataType")?, value))
+                    Ok((
+                        u16_field(r, "attrId")?,
+                        Some(u8_field(r, "dataType")?),
+                        value,
+                    ))
                 })
                 .collect::<Result<Vec<_>>>()?;
             encode_write(&records)?
@@ -144,8 +147,12 @@ pub fn encode_foundation(key: &Json, payload: &Json) -> Result<(Foundation, Vec<
 }
 
 /// herdsman's `{indicatorType, indexes}` of a structured record (`{}`: the whole attribute).
-fn selector(record: &Json) -> Result<Selector> {
-    let selector = record.get("selector").unwrap_or(&Json::Null);
+fn selector(record: &Json) -> Result<Option<Selector>> {
+    // `writeStructuredSelector(null)` writes nothing
+    let selector = match record.get("selector") {
+        None | Some(Json::Null) => return Ok(None),
+        Some(selector) => selector,
+    };
     let indicator = match selector.get("indicatorType").and_then(Json::as_u64) {
         None | Some(0) => Indicator::Whole,
         Some(0x10) => Indicator::Add,
@@ -157,7 +164,7 @@ fn selector(record: &Json) -> Result<Selector> {
         Some(indexes) => serde_json::from_value(indexes.clone())
             .map_err(|_| anyhow!("structured selector indexes must be numbers: {indexes}"))?,
     };
-    Ok(Selector { indicator, indexes })
+    Ok(Some(Selector { indicator, indexes }))
 }
 
 #[cfg(test)]

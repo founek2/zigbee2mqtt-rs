@@ -122,10 +122,10 @@ class Endpoint {
     return this.send(
       {
         write_structured: cluster,
-        // the selector as [indicatorType, ...indexes]; `{}` is [0]
+        // the selector as [indicatorType, ...indexes]; `{}` is [0], `null` none
         records: records.map((r) => ({
           attrId: r.attrId,
-          selector: [r.selector.indicatorType ?? 0, ...(r.selector.indexes ?? [])],
+          selector: r.selector == null ? null : [r.selector.indicatorType ?? 0, ...(r.selector.indexes ?? [])],
           dataType: r.dataType,
           elementData: r.elementData,
         })),
@@ -135,6 +135,9 @@ class Endpoint {
   }
   report(cluster, attributes, options) {
     return this.send({ send_report: cluster, attributes }, options);
+  }
+  readResponse(cluster, tsn, attributes, options) {
+    return this.send({ read_response: cluster, tsn, attributes }, options);
   }
   async bind(cluster, target) {
     await this.send({ bind: cluster, ...bindTarget(target) });
@@ -346,6 +349,7 @@ async function run(spec, { json, values, clock, polls, reset }) {
   );
   device.getEndpoint = (id) => device.endpoints.find((e) => e.ID === id);
   const endpointIds = device.endpoints.map((e) => e.ID).join();
+  const modelID = device.modelID;
   const def = await hc.findByDevice(device);
   const coordinator = { type: 'Coordinator', getEndpoint: (ID) => ({ ID }) };
   let state = {};
@@ -360,10 +364,13 @@ async function run(spec, { json, values, clock, polls, reset }) {
 
   // zigbee2mqtt's routing of a key with an endpoint name (`state_l1`): the converter gets
   // the key without it, `endpoint_name` and that endpoint; the message loses the name too
+  // (zigbee2mqtt's `^(.*?)_(<endpoint names>)$`: `state_bottom_left` is `bottom_left`'s)
   const route = (raw) => {
     const names = def.endpoint?.(device) ?? {};
-    const name = Object.keys(names).find((n) => raw.endsWith(`_${n}`) && n !== 'default');
-    return { names, name, key: name === undefined ? raw : raw.slice(0, -name.length - 1) };
+    const endpoints = Object.keys(names).filter((n) => n !== 'default');
+    const match = endpoints.length ? raw.match(new RegExp(`^(.*?)_(${endpoints.join('|')})$`)) : null;
+    const name = match?.[2];
+    return { names, name, key: name === undefined ? raw : match[1] };
   };
   const steps = {
     async configure() {
@@ -512,6 +519,8 @@ async function run(spec, { json, values, clock, polls, reset }) {
         meta,
         ...(device.endpoints.map((e) => e.ID).join() === endpointIds ? {} : { endpoints: device.endpoints.map((e) => e.ID) }),
         ...(device.softwareBuildID === undefined ? {} : { sw_build_id: device.softwareBuildID }),
+        // a converter that sets `meta.device.modelID` (Livolo's)
+        ...(device.modelID === modelID ? {} : { model_id: device.modelID }),
       },
     });
   }

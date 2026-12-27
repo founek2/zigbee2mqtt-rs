@@ -56,9 +56,39 @@ pub fn write_value(out: &mut Vec<u8>, data_type: u8, value: &Json) -> Result<()>
                 .ok_or_else(|| anyhow!("not an IEEE address: {value}"))?;
             out.extend_from_slice(&ieee.0.to_le_bytes());
         }
-        _ => bail!("writing data type {data_type:#04x} is not supported"),
+        // herdsman's default case, for types it doesn't define (Livolo's 1, 2, 4 and 136)
+        _ => as_is(out, &data_type.to_string(), value)?,
     }
     Ok(())
+}
+
+/// The data type and the value of an attribute record (herdsman `writeUInt8(dataType)` then
+/// `write(dataType, value)`). `None` is herdsman's `undefined` (an attribute given by number
+/// without a type): written as type 0, the value as it is.
+pub fn write_typed(out: &mut Vec<u8>, data_type: Option<u8>, value: &Json) -> Result<()> {
+    match data_type {
+        Some(t) => {
+            out.push(t);
+            write_value(out, t, value)
+        }
+        None => {
+            // `writeUInt8(undefined)` writes NaN, which is 0
+            out.push(0);
+            as_is(out, "undefined", value)
+        }
+    }
+}
+
+/// herdsman's `default` of `BuffaloZcl.write` ("to easily allow for custom types"): a list of
+/// numbers is written as it is, each modulo 256, anything else throws.
+fn as_is(out: &mut Vec<u8>, data_type: &str, value: &Json) -> Result<()> {
+    match value {
+        Json::Array(values) if values.iter().all(Json::is_number) => {
+            out.extend(buffer::from_values(values));
+            Ok(())
+        }
+        _ => bail!("Write for '{data_type}' not available"),
+    }
 }
 
 /// The bytes of a data, bitmap or integer type.

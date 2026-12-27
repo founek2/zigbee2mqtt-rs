@@ -6,7 +6,7 @@ use super::Reader;
 use crate::types::Ieee;
 
 mod write;
-pub use write::write_value;
+pub use write::{write_typed, write_value};
 
 pub mod dt {
     pub const NO_DATA: u8 = 0x00;

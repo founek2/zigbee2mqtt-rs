@@ -513,11 +513,11 @@ async fn a_structured_write_waits_for_its_response() {
     // the length of the array attribute 1 (its element 0)
     let length = StructuredRecord {
         attribute: "1".into(),
-        selector: Selector {
+        selector: Some(Selector {
             indicator: Indicator::Whole,
             indexes: vec![0],
-        },
-        data_type: dt::UINT16,
+        }),
+        data_type: Some(dt::UINT16),
         value: json!(2),
     };
     let write = ZclAction::WriteStructured {
@@ -525,6 +525,7 @@ async fn a_structured_write_waits_for_its_response() {
         cluster: "genBasic".into(),
         records: vec![length],
         manufacturer_code: Some(0x10f2),
+        disable_response: false,
     };
     let options = ZclOptions {
         no_manufacturer_code: true,
@@ -541,4 +542,74 @@ async fn a_structured_write_waits_for_its_response() {
     assert_eq!(frame[0], 0x10);
     let payload = [cmd::WRITE_STRUCTURED, 1, 0, 1, 0, 0, dt::UINT16, 2, 0];
     assert_eq!(frame[2..], payload);
+}
+
+/// Livolo's frames: a write with herdsman's `{reservedBits: 3, direction: 1,
+/// transactionSequenceNumber: 0xe9}` and Livolo's data type 1, a structured write without
+/// selector and data type, and the read response that keeps a device from leaving. None waits.
+#[tokio::test(start_paused = true)]
+async fn livolo_frames_are_sent_as_herdsman_builds_them() {
+    const IEEE: Ieee = Ieee(0x0012_4b00_1803_93c7);
+    let record = json!({
+        "id": 2, "type": "Router", "ieeeAddr": IEEE, "nwkAddr": 0x1234, "epList": [6],
+        "modelId": "TI0001-socket",
+        "endpoints": {"6": {"epId": 6, "inClusterList": [0, 1, 6, 8], "outClusterList": []}},
+        "interviewCompleted": true, "meta": {}
+    });
+    let sleepy = Sleepy::default();
+    let (c, _host) = test_core_on("livolo", &[record], Some(sleepy.link()));
+    sleepy.wake(true);
+    let livolo = ZclOptions {
+        tsn: Some(0xe9),
+        reserved_bits: 3,
+        server_to_client: Some(true),
+        ..ZclOptions::default()
+    };
+    let on = json!([1, 0, 0, 0, 0, 0, 0, 0]);
+    let write = ZclAction::write("genPowerCfg", vec![("1".into(), Some(1), on.clone())])
+        .manufacturer(0x1ad2)
+        .disable_response(true);
+    c.execute_zcl(IEEE, &write, &livolo).await.unwrap();
+    let cover = ZclAction::WriteStructured {
+        endpoint: None,
+        cluster: "genPowerCfg".into(),
+        records: vec![StructuredRecord {
+            attribute: "0".into(),
+            selector: None,
+            data_type: None,
+            value: json!([4, 0, 0, 0, 0, 0, 0, 0]),
+        }],
+        manufacturer_code: Some(0x1ad2),
+        disable_response: true,
+    };
+    c.execute_zcl(IEEE, &cover, &livolo).await.unwrap();
+    let answer = ZclAction::Response {
+        endpoint: Some(6),
+        cluster: "genPowerCfg".into(),
+        answer: Answer::ReadResponse {
+            tsn: 0xe9,
+            attributes: vec![("8194".into(), Some(0x0e), json!(0))],
+            manufacturer_code: Some(0x1ad2),
+        },
+    };
+    let reserved = ZclOptions {
+        reserved_bits: 3,
+        ..ZclOptions::default()
+    };
+    c.execute_zcl(IEEE, &answer, &reserved).await.unwrap();
+    let frames: Vec<_> = (sleepy.take_delivered_to().into_iter())
+        .map(|(endpoint, frame)| {
+            assert_eq!(endpoint, 6);
+            frame
+        })
+        .collect();
+    // reserved bits 3, no default response, server to client, manufacturer specific: 0x7c
+    let header = |command| vec![0x7c, 0xd2, 0x1a, 0xe9, command];
+    let mut write = header(cmd::WRITE);
+    write.extend([1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0]);
+    let mut structured = header(cmd::WRITE_STRUCTURED);
+    structured.extend([0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0]);
+    let mut read_response = header(cmd::READ_RSP);
+    read_response.extend([0x02, 0x20, 0, 0x0e, 0, 0, 0, 0, 0, 0, 0]);
+    assert_eq!(frames, [write, structured, read_response]);
 }

@@ -83,7 +83,9 @@ fn answers_of(step: &Json) -> impl Iterator<Item = Answer> {
 }
 
 /// Runs a step: what it gives, as the recorder has it.
-fn run_step(live: &mut Live, step: &Json, endpoints: &[u8]) -> Json {
+/// `start`: the device's endpoints and model ID before the first step.
+fn run_step(live: &mut Live, step: &Json, start: &(Vec<u8>, Option<String>)) -> Json {
+    let (endpoints, model_id) = start;
     advance_clock(step["after"].as_u64().unwrap_or(0));
     live.answers = answers_of(step).collect();
     let mut out = json!({});
@@ -157,11 +159,15 @@ fn run_step(live: &mut Live, step: &Json, endpoints: &[u8]) -> Json {
         out["exposes_changed"] = json!(changed);
     }
     out["meta"] = Json::Object(live.dev.meta.clone());
-    if live.dev.ep_list != endpoints {
+    if live.dev.ep_list != *endpoints {
         out["endpoints"] = json!(live.dev.ep_list);
     }
     if let Some(id) = &live.dev.sw_build_id {
         out["sw_build_id"] = json!(id);
+    }
+    // a converter that sets the model ID (Livolo's)
+    if live.dev.model_id != *model_id {
+        out["model_id"] = json!(live.dev.model_id);
     }
     out
 }
@@ -255,12 +261,12 @@ fn replay_devices(fixture: &str) -> Vec<String> {
     let mut failures = vec![];
     for device in fixture.into_iter().map(big_ints) {
         let mut live = Live::new(device_of_steps(&device));
-        let endpoints = live.dev.ep_list.clone();
+        let start = (live.dev.ep_list.clone(), live.dev.model_id.clone());
         assert_eq!(live.def.model, device["model"]);
         freeze_clock(STEPS_START);
         seed_random();
         for (i, step) in (device["steps"].as_array().expect("steps").iter()).enumerate() {
-            let got = settled(&run_step(&mut live, step, &endpoints));
+            let got = settled(&run_step(&mut live, step, &start));
             // what failed without failing the step (a responder, a hook), to tell why
             let warnings = live.warnings();
             let mut expected = settled(&step["expected"]);
@@ -351,6 +357,14 @@ fn d4d_vendors_go_on_as_with_herdsman() {
 #[test]
 fn d4e_vendors_go_on_as_with_herdsman() {
     replay_steps(include_str!("fixtures/d4e_steps.json"));
+}
+
+/// D4, Livolo's TI0001 definitions: the reports of frame type 2 and the old switches' malformed
+/// reads (`raw` messages), the writes and read responses with reserved bits, sequence number
+/// 0xe9 and Livolo's data types, the model ID a frame after the interview names, the poll.
+#[test]
+fn d4f_vendors_go_on_as_with_herdsman() {
+    replay_steps(include_str!("fixtures/d4f_steps.json"));
 }
 
 /// D5: the long tail. The LEDVANCE meters' divisor reporting, the Control4 SR260's text frames

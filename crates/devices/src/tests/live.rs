@@ -435,6 +435,7 @@ impl Live {
             DeviceField::Meta(key) if value.is_null() => drop(self.dev.meta.remove(key)),
             DeviceField::Meta(key) => drop(self.dev.meta.insert(key.clone(), value.clone())),
             DeviceField::SwBuildId => self.dev.sw_build_id = value.as_str().map(Into::into),
+            DeviceField::ModelId => self.dev.model_id = value.as_str().map(Into::into),
             // nothing here reads it
             DeviceField::CheckinInterval | DeviceField::PowerSource => {}
             other => panic!("{other:?} isn't kept"),

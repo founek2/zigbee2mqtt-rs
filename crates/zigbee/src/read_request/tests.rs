@@ -62,6 +62,8 @@ async fn read_answer(
     let request = Frame {
         header: zcl::Header {
             cluster_specific: false,
+            reserved_frame_type: false,
+            reserved_bits: 0,
             manufacturer_code,
             server_to_client: false,
             disable_default_response: false,

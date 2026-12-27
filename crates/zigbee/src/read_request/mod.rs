@@ -19,7 +19,6 @@ use protocol::zcl::{self, Frame, cmd, dt};
 
 const GEN_BASIC: u16 = 0x0000;
 const GEN_TIME: u16 = 0x000a;
-const UNSUPPORTED_ATTRIBUTE: u8 = 0x86;
 
 /// `(id, data type, default)` of the genBasic attributes with a default in the spec.
 fn basic_default(id: u16) -> Option<(u8, Json)> {
@@ -199,19 +198,10 @@ fn records(cluster: u16, attributes: &[u16], def: Option<&DefinitionBody>) -> An
 /// The payload of a read response; an error when a value doesn't encode, as herdsman's
 /// `readResponse` throws then and sends nothing.
 fn encode(records: &[(u16, Option<(u8, Json)>)]) -> anyhow::Result<Vec<u8>> {
-    let mut out = vec![];
-    for (id, value) in records {
-        out.extend_from_slice(&id.to_le_bytes());
-        match value {
-            Some((data_type, v)) => {
-                out.push(0);
-                out.push(*data_type);
-                zcl::write_value(&mut out, *data_type, v)?;
-            }
-            None => out.push(UNSUPPORTED_ATTRIBUTE),
-        }
-    }
-    Ok(out)
+    let typed: Vec<_> = (records.iter())
+        .map(|(id, v)| (*id, v.clone().map(|(t, v)| (Some(t), v))))
+        .collect();
+    zcl::encode_read_response(&typed)
 }
 
 impl Zigbee {
@@ -277,6 +267,8 @@ impl Zigbee {
         let response = Frame {
             header: zcl::Header {
                 cluster_specific: false,
+                reserved_frame_type: false,
+                reserved_bits: 0,
                 manufacturer_code,
                 server_to_client: true,
                 disable_default_response: true,

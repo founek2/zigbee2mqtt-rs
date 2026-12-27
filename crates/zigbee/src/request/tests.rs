@@ -15,6 +15,8 @@ fn read_rsp(seq: u8) -> Frame {
     Frame {
         header: zcl::Header {
             cluster_specific: false,
+            reserved_frame_type: false,
+            reserved_bits: 0,
             manufacturer_code: None,
             server_to_client: true,
             disable_default_response: true,
@@ -135,6 +137,9 @@ fn request_options_go_into_the_request() {
         timeout_ms: Some(3000),
         default_response: true,
         write_undivided: false,
+        tsn: None,
+        reserved_bits: 0,
+        server_to_client: None,
     };
     let req = read().options(&options);
     assert_eq!(
@@ -161,4 +166,29 @@ fn request_options_go_into_the_request() {
         ..ZclOptions::default()
     };
     assert_eq!(coded().options(&none).manufacturer_code, None);
+}
+
+/// Livolo's frame options: `{transactionSequenceNumber: 0xe9, reservedBits: 3, direction: 1}`
+/// go into the frame; without them the request keeps its own (an answer's sequence number and
+/// direction).
+#[test]
+fn frame_options_go_into_the_frame() {
+    use devices::ZclOptions;
+    let livolo = ZclOptions {
+        tsn: Some(0xe9),
+        reserved_bits: 3,
+        server_to_client: Some(true),
+        ..ZclOptions::default()
+    };
+    let write = ZclRequest::global(0x1234, 6, 1, cmd::WRITE, vec![])
+        .manufacturer(Some(0x1ad2))
+        .options(&livolo);
+    assert_eq!(
+        (write.tsn, write.reserved_bits, write.server_to_client),
+        (Some(0xe9), 3, true)
+    );
+    let answer = ZclRequest::global(0x1234, 6, 1, cmd::READ_RSP, vec![])
+        .reply(true, Some(7))
+        .options(&ZclOptions::default());
+    assert_eq!((answer.tsn, answer.server_to_client), (Some(7), true));
 }

@@ -141,6 +141,8 @@ fn no_default_response_to_a_broadcast() {
     // genOnOff toggle of a remote, default response enabled
     let toggle = Header {
         cluster_specific: true,
+        reserved_frame_type: false,
+        reserved_bits: 0,
         manufacturer_code: None,
         server_to_client: false,
         disable_default_response: false,
@@ -193,6 +195,8 @@ fn no_default_response_to_a_command_with_a_response() {
     const IAS_ACE: u16 = 0x0501;
     let command = |command: u8| Header {
         cluster_specific: true,
+        reserved_frame_type: false,
+        reserved_bits: 0,
         manufacturer_code: None,
         server_to_client: false,
         disable_default_response: false,
@@ -329,6 +333,8 @@ fn no_default_response_to_a_custom_command_with_a_response() {
     ];
     let start = Header {
         cluster_specific: true,
+        reserved_frame_type: false,
+        reserved_bits: 0,
         manufacturer_code: None,
         server_to_client: false,
         disable_default_response: false,
@@ -349,21 +355,25 @@ fn no_default_response_to_a_custom_command_with_a_response() {
 
 /// herdsman answers a frame it can't parse with a default response of the reason, also when the
 /// device asks for none (that is for a success): a command it doesn't know, or one whose
-/// payload it can't read. Not a broadcast, and it drops a Green Power frame.
+/// payload it can't read. Not a broadcast, and it drops a Green Power frame. A global frame
+/// whose payload fails to read without a ZCL status (an odd read) is a success, sent only
+/// when asked for.
 #[test]
 fn unparsed_frames_get_a_default_response() {
     use protocol::zcl::Header;
-    use protocol::zcl::status::{INVALID_FIELD, UNSUP_COMMAND};
+    use protocol::zcl::status::{INVALID_FIELD, SUCCESS, UNSUP_COMMAND};
     let status = |cluster_specific: bool, command: u8, cluster: u16, broadcast: bool| {
         let header = Header {
             cluster_specific,
+            reserved_frame_type: false,
+            reserved_bits: 0,
             manufacturer_code: None,
             server_to_client: false,
             disable_default_response: true,
             seq: 7,
             command,
         };
-        super::unparsed_status(&Clusters::default(), &header, cluster, broadcast)
+        super::unparsed_status(&Clusters::default(), &header, cluster, broadcast, false)
     };
     // a global command, one of genOnOff's, and genLevelCtrl `move` cut short
     assert_eq!(status(false, 0x8a, 0x0406, false), Some(UNSUP_COMMAND));
@@ -371,6 +381,23 @@ fn unparsed_frames_get_a_default_response() {
     assert_eq!(status(true, 0x01, 0x0008, false), Some(INVALID_FIELD));
     assert_eq!(status(true, 0x01, 0x0008, true), None);
     assert_eq!(status(true, 0x00, 0x0021, false), None);
+
+    // Livolo: a reserved frame type is no command herdsman knows; an odd read
+    let mut livolo = protocol::zcl::Frame::parse(&[0x7a, 0xd1, 0xc7, 0x93])
+        .unwrap()
+        .header;
+    let unparsed = |h: &Header, malformed| {
+        super::unparsed_status(&Clusters::default(), h, 0x0001, false, malformed)
+    };
+    assert_eq!(unparsed(&livolo, false), Some(UNSUP_COMMAND));
+    let read =
+        protocol::zcl::Frame::parse(&[0x7c, 0xd2, 0x15, 0xd8, 0x00, 0x12, 0x0f, 0x05]).unwrap();
+    assert!(super::malformed_global(&read.header, &read.payload));
+    assert!(!super::malformed_global(&read.header, &read.payload[1..]));
+    assert_eq!(unparsed(&read.header, true), None);
+    livolo.reserved_frame_type = false;
+    livolo.disable_default_response = false;
+    assert_eq!(unparsed(&livolo, true), Some(SUCCESS));
 }
 
 const LUMI: Ieee = Ieee(0x54ef_4410_0065_4321);
@@ -481,4 +508,44 @@ fn option_set(key: &str) -> devices::OptionsChange {
         from: serde_json::Map::new(),
         to,
     }
+}
+
+/// Livolo's reports reach the converters as `raw` messages, as herdsman can't parse them: a
+/// frame of the reserved frame type 2 (the TI0001-socket's state) and an old switch's read
+/// whose attribute list has an odd length (the TI0001's two channels).
+#[tokio::test]
+async fn livolo_frames_are_raw_messages() {
+    const SOCKET: Ieee = Ieee(0x0012_4b00_1803_93c7);
+    const SWITCH: Ieee = Ieee(0x0012_4b00_1805_0f12);
+    let record = |ieee: Ieee, nwk: u16, model: &str| {
+        json!({
+            "id": nwk, "type": "Router", "ieeeAddr": ieee, "nwkAddr": nwk, "modelId": model,
+            "epList": [6], "interviewCompleted": true, "meta": {},
+            "endpoints": {"6": {"epId": 6, "inClusterList": [0, 1, 6, 8], "outClusterList": []}}
+        })
+    };
+    let (c, host) = test_core(
+        "livolo",
+        &[
+            record(SOCKET, 0x4b01, "TI0001-socket"),
+            record(SWITCH, 0x4b02, "TI0001          "),
+        ],
+    );
+    let from = |nwk| super::Source {
+        nwk,
+        endpoint: 6,
+        lqi: 90,
+        group: 0,
+        broadcast: false,
+    };
+    let on = [122, 209, 199, 147, 3, 24, 0, 75, 18, 0, 7, 1, 6, 1, 1, 11];
+    c.handle_zcl(from(0x4b01), 0x0001, &on);
+    assert_eq!(published(&host, SOCKET)[0]["state"], "ON");
+    let both = [124, 210, 21, 216, 0, 18, 15, 5, 24, 0, 75, 18, 0, 34, 0, 3];
+    c.handle_zcl(from(0x4b02), 0x0001, &both);
+    let state = &published(&host, SWITCH)[0];
+    assert_eq!(
+        (&state["state_left"], &state["state_right"]),
+        (&json!("ON"), &json!("ON"))
+    );
 }

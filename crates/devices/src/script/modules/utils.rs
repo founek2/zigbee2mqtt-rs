@@ -32,6 +32,9 @@ fn number(
 ) -> RhaiResult<f64> {
     let result = if value.is_unit() {
         Err(utils::not_a_number("undefined", "undefined", property))
+    } else if value.as_float().is_ok_and(f64::is_nan) {
+        // `Number("abc")`, which JSON has no value for
+        Err(utils::not_a_number("number", "NaN", property))
     } else {
         check(&to_json(value), property)
     };

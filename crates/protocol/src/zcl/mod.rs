@@ -30,12 +30,12 @@ pub use custom_payload::CustomClusterPayload;
 pub use foundation::encode_foundation;
 pub use frame::{
     Frame, Header, cmd, encode_configure_reporting, encode_read, encode_read_reporting_config,
-    encode_write, parse_read_reporting_config_response, parse_read_response, parse_report,
-    parse_status_records, write_records,
+    encode_read_response, encode_write, parse_read_reporting_config_response, parse_read_response,
+    parse_report, parse_status_records, write_records,
 };
 pub use reader::Reader;
 pub use restrictions::AttributeRules;
 pub use send_policy::SendPolicy;
 pub use status::{ZclStatusError, status_name};
 pub use structured::{Indicator, Selector, encode_write_structured};
-pub use types::{UTC_EPOCH, data_type_from_name, dt, parse_lumi_struct, write_value};
+pub use types::{UTC_EPOCH, data_type_from_name, dt, parse_lumi_struct, write_typed, write_value};

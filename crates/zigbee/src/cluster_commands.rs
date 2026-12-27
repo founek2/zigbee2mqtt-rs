@@ -62,6 +62,8 @@ mod tests {
     fn header(command: u8) -> zcl::Header {
         zcl::Header {
             cluster_specific: true,
+            reserved_frame_type: false,
+            reserved_bits: 0,
             manufacturer_code: None,
             server_to_client: false,
             disable_default_response: false,

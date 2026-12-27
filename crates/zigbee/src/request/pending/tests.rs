@@ -30,8 +30,8 @@ fn read(attrs: &[u16]) -> ZclRequest {
 }
 
 fn write(command: u8, attrs: &[(u16, u64)]) -> ZclRequest {
-    let records: Vec<(u16, u8, Json)> = (attrs.iter())
-        .map(|(id, v)| (*id, dt::UINT8, json!(v)))
+    let records: Vec<(u16, Option<u8>, Json)> = (attrs.iter())
+        .map(|(id, v)| (*id, Some(dt::UINT8), json!(v)))
         .collect();
     ZclRequest::global(4660, 1, 0x0006, command, encode_write(&records).unwrap())
 }

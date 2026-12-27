@@ -32,6 +32,12 @@ pub struct ZclOptions {
     /// `{writeUndiv: true}` of a write: a Write Attributes Undivided, whose response herdsman
     /// doesn't wait for
     pub write_undivided: bool,
+    /// `{transactionSequenceNumber}`: the frame's sequence number (`None`: a new one)
+    pub tsn: Option<u8>,
+    /// `{reservedBits}`: the frame control's reserved bits (0 to 7; Livolo sets 3)
+    pub reserved_bits: u8,
+    /// `{direction}`: `Some(true)` server to client (`None`: the request's own direction)
+    pub server_to_client: Option<bool>,
 }
 
 impl ZclOptions {
@@ -83,6 +89,8 @@ pub enum ZclAction {
         cluster: String,
         records: Vec<StructuredRecord>,
         manufacturer_code: Option<u16>,
+        /// herdsman `disableResponse`: not waited for
+        disable_response: bool,
     },
     /// herdsman `endpoint.report(cluster, attributes, options)`: a Report Attributes command
     /// to the device, the attributes as a [`Self::Write`]'s (Shelly's BLU TRV gets the room
@@ -162,8 +170,10 @@ pub enum ZclAction {
 pub struct StructuredRecord {
     /// The attribute's name or ID
     pub attribute: String,
-    pub selector: Selector,
-    pub data_type: u8,
+    /// `None`: herdsman's `selector: null`, which writes no selector
+    pub selector: Option<Selector>,
+    /// `None`: herdsman's `undefined` (type 0, the value's bytes as they are)
+    pub data_type: Option<u8>,
     pub value: Json,
 }
 
@@ -208,6 +218,15 @@ pub enum Answer {
     },
     /// herdsman `defaultResponse(command, status, cluster, tsn)`.
     Default { command: u8, status: u8, tsn: u8 },
+    /// herdsman `readResponse(cluster, tsn, attributes, options)`: the attributes as a
+    /// [`ZclAction::Write`]'s (an attribute given by number without a type is herdsman's
+    /// `undefined`), sent server to client with the manufacturer code given, else the
+    /// cluster's (Livolo answers its devices' pairing frames so).
+    ReadResponse {
+        tsn: u8,
+        attributes: Vec<(String, Option<u8>, Json)>,
+        manufacturer_code: Option<u16>,
+    },
 }
 
 impl Answer {
@@ -388,6 +407,9 @@ impl ZclAction {
             disable_response, ..
         }
         | Self::Report {
+            disable_response, ..
+        }
+        | Self::WriteStructured {
             disable_response, ..
         } = &mut self
         {

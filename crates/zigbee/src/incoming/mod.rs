@@ -180,12 +180,16 @@ impl Zigbee {
         let h = frame.header.clone();
         let manuf = h.manufacturer_code;
         let cluster_name = clusters.cluster_name(cluster);
+        let malformed = malformed_global(&h, &frame.payload);
         // a read request of the device: answered like zigbee-herdsman does
-        if !h.cluster_specific && h.command == cmd::READ && !h.server_to_client {
+        if is_global(&h) && h.command == cmd::READ && !h.server_to_client && !malformed {
             self.answer_read_request(sender, endpoint, cluster, frame, def.as_deref());
             return;
         }
-        let (msg_type, msg_data): (MessageType, Payload) = if h.cluster_specific {
+        let (msg_type, msg_data): (MessageType, Payload) = if h.reserved_frame_type || malformed {
+            // zigbee-herdsman can't parse it (Livolo's frames): a `raw` message
+            (MessageType::Raw, Payload::new())
+        } else if h.cluster_specific {
             match parse_cluster_command(&clusters, cluster, &h, &frame.payload) {
                 Some((name, data)) => (MessageType::Command(name), data),
                 // zigbee-herdsman cannot parse the frame: a `raw` message, converters read the
@@ -239,7 +243,7 @@ impl Zigbee {
         let skip_default_response = def.as_deref().is_some_and(|d| d.skip_default_response)
             || dev.device_type == DeviceType::GreenPower;
         let answer = if msg_type == MessageType::Raw {
-            unparsed_status(&clusters, &h, cluster, broadcast)
+            unparsed_status(&clusters, &h, cluster, broadcast, malformed)
         } else {
             wants_default_response(&clusters, &h, cluster, broadcast).then_some(status::SUCCESS)
         };
@@ -525,18 +529,37 @@ fn wants_default_response(
     (h.cluster_specific || h.command == cmd::REPORT) && !has_response
 }
 
+/// A global (frame type 0) frame.
+fn is_global(h: &zcl::Header) -> bool {
+    !h.cluster_specific && !h.reserved_frame_type
+}
+
+/// A global command whose payload herdsman's `Zcl.Frame.fromBuffer` fails to read (a
+/// `RangeError`, not a ZCL status): a read whose attribute list has an odd length (old Livolo
+/// switches report their state so).
+fn malformed_global(h: &zcl::Header, payload: &[u8]) -> bool {
+    is_global(h) && h.command == cmd::READ && !payload.len().is_multiple_of(2)
+}
+
 /// The status of the default response to a frame herdsman can't parse (`Device.onZclData`
-/// without a frame): also to one with `disableDefaultResponse`, which is for a success. `None`
-/// for a broadcast, and for a Green Power frame, which herdsman drops.
+/// without a frame): a ZCL status error is answered also with `disableDefaultResponse`, which
+/// is for a success; a `malformed` frame (another error) is a success. `None` for a broadcast,
+/// and for a Green Power frame, which herdsman drops.
 fn unparsed_status(
     clusters: &Clusters<'_>,
     h: &zcl::Header,
     cluster: u16,
     broadcast: bool,
+    malformed: bool,
 ) -> Option<u8> {
     let known = h.cluster_specific
         && clusters.has_command(cluster, h.manufacturer_code, h.server_to_client, h.command);
-    let status = if known {
+    let status = if malformed {
+        if h.disable_default_response {
+            return None;
+        }
+        status::SUCCESS
+    } else if known {
         status::INVALID_FIELD
     } else {
         status::UNSUP_COMMAND

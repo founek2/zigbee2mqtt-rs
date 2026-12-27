@@ -259,9 +259,10 @@ impl Zigbee {
             ZclAction::WriteStructured {
                 records,
                 manufacturer_code,
+                disable_response,
                 ..
             } => {
-                self.zcl_write_structured(&t, records, *manufacturer_code)
+                (self.zcl_write_structured(&t, records, *manufacturer_code, *disable_response))
                     .await?;
             }
             ZclAction::Report {
@@ -345,6 +346,35 @@ impl Zigbee {
             } => {
                 self.send_default_response(nwk, endpoint, cluster, *command, *tsn, *status)
                     .await?;
+            }
+            Answer::ReadResponse {
+                tsn,
+                attributes,
+                manufacturer_code,
+            } => {
+                // herdsman `readResponse`: `{direction: SERVER_TO_CLIENT, disableDefaultResponse:
+                // true, ...options, transactionSequenceNumber}`, every attribute a success
+                let (records, manufacturer_code) = resolve_records(
+                    &t.clusters(),
+                    cluster,
+                    attributes,
+                    *manufacturer_code,
+                    RecordCommand::Report,
+                )?;
+                let records: Vec<_> = (records.into_iter())
+                    .map(|(id, data_type, value)| (id, Some((data_type, value))))
+                    .collect();
+                let payload = zcl::encode_read_response(&records)?;
+                let req = ZclRequest::global(nwk, endpoint, cluster, cmd::READ_RSP, payload)
+                    .manufacturer(manufacturer_code)
+                    .reply(true, None)
+                    .options(&t.options)
+                    .wait(false);
+                self.zcl_request(ZclRequest {
+                    tsn: Some(*tsn),
+                    ..req
+                })
+                .await?;
             }
         }
         Ok(())

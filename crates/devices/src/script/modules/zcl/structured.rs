@@ -2,15 +2,17 @@
 
 use rhai::{Array, Dynamic, FuncRegistration, Map, Module};
 
-use super::options::{Options, REQUEST};
+use super::options::{FRAME, Options, REQUEST, WRITE_UNDIV};
+use super::requests::record_type;
 use crate::script::RhaiResult;
 use crate::script::convert::{attr_name, to_json};
 use crate::{Action, StructuredRecord, ZclAction};
-use protocol::zcl::{self, Indicator, Selector};
+use protocol::zcl::{Indicator, Selector};
 
 /// A record `#{ attribute, selector: #{ indexes: [..], indicator: "whole" | "add" | "remove" },
 /// type, value }` (herdsman's `{attrId, selector, dataType, elementData}`); without a selector
-/// the whole attribute is written.
+/// the whole attribute is written, `selector: ()` (herdsman's `null`) writes none, and without
+/// a type (herdsman's `undefined`) the value is written as it is.
 fn record(entry: &Dynamic) -> RhaiResult<StructuredRecord> {
     const KEYS: [&str; 4] = ["attribute", "selector", "type", "value"];
     let map = entry
@@ -27,19 +29,15 @@ fn record(entry: &Dynamic) -> RhaiResult<StructuredRecord> {
         map.get(k)
             .ok_or_else(|| format!("zcl::write_structured: a record without '{k}'"))
     };
-    let t = field("type")?;
-    let data_type = match t.as_int() {
-        Ok(id) => u8::try_from(id).map_err(|_| format!("data type {id} out of range"))?,
-        Err(_) => zcl::data_type_from_name(&t.to_string())
-            .ok_or_else(|| format!("unknown data type '{t}'"))?,
+    let data_type = map.get("type").map(record_type).transpose()?.flatten();
+    let selector = match map.get("selector") {
+        None => Some(Selector::default()),
+        Some(s) if s.is_unit() => None,
+        Some(s) => Some(selector(s)?),
     };
     Ok(StructuredRecord {
         attribute: attr_name(field("attribute")?),
-        selector: map
-            .get("selector")
-            .map(selector)
-            .transpose()?
-            .unwrap_or_default(),
+        selector,
         data_type,
         value: to_json(field("value")?),
     })
@@ -72,18 +70,29 @@ fn selector(d: &Dynamic) -> RhaiResult<Selector> {
 }
 
 fn write_structured(cluster: &str, records: &Array, opts: &Map) -> RhaiResult<Action> {
-    let o = Options::new("write_structured", opts, &[REQUEST])?;
+    let o = Options::new(
+        "write_structured",
+        opts,
+        &[
+            REQUEST,
+            FRAME,
+            WRITE_UNDIV,
+            &["disable_response", "disable_default_response"],
+        ],
+    )?;
     let records = records.iter().map(record).collect::<RhaiResult<_>>()?;
     let action = ZclAction::WriteStructured {
         endpoint: None,
         cluster: cluster.into(),
         records,
         manufacturer_code: None,
+        disable_response: false,
     };
     o.wrap(
         action
             .endpoint(o.endpoint()?)
-            .manufacturer(o.manufacturer_code()?),
+            .manufacturer(o.manufacturer_code()?)
+            .disable_response(o.flag("disable_response")?),
     )
 }
 

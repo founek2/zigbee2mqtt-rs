@@ -124,19 +124,32 @@ pub(super) fn action_json(def: &Definition, a: &Action, with_seq: bool) -> Json 
             cluster,
             attributes,
             manufacturer_code,
+            disable_response,
             ..
         }) => {
-            let mut values = Map::new();
-            for (name, data_type, value) in attributes {
-                let v = match data_type {
-                    Some(t) if name.parse::<u16>().is_ok() => json!({"value": value, "type": t}),
-                    _ => value.clone(),
-                };
-                values.insert(name.clone(), v);
-            }
-            let mut out = json!({"write": cluster, "attributes": values});
+            let mut out = json!({"write": cluster, "attributes": attribute_values(attributes)});
             if let Some(code) = manufacturer_code {
-                out["options"] = json!({"manufacturerCode": code});
+                out["options"]["manufacturerCode"] = json!(code);
+            }
+            if *disable_response {
+                out["options"]["disableResponse"] = json!(true);
+            }
+            out
+        }
+        Action::Zcl(ZclAction::Response {
+            cluster,
+            answer:
+                Answer::ReadResponse {
+                    tsn,
+                    attributes,
+                    manufacturer_code,
+                },
+            ..
+        }) => {
+            let mut out = json!({"read_response": cluster, "tsn": tsn,
+                                 "attributes": attribute_values(attributes)});
+            if let Some(code) = manufacturer_code {
+                out["options"]["manufacturerCode"] = json!(code);
             }
             out
         }
@@ -188,6 +201,7 @@ pub(super) fn action_json(def: &Definition, a: &Action, with_seq: bool) -> Json 
             cluster,
             records,
             manufacturer_code,
+            disable_response,
             ..
         }) => {
             let clusters = def.clusters();
@@ -195,19 +209,29 @@ pub(super) fn action_json(def: &Definition, a: &Action, with_seq: bool) -> Json 
             let records: Vec<Json> = (records.iter())
                 .map(|r| {
                     let attribute = id.and_then(|id| clusters.resolve_attribute(id, &r.attribute));
-                    let mut selector = vec![u16::from(r.selector.indicator.id())];
-                    selector.extend(&r.selector.indexes);
-                    json!({
+                    let selector = r.selector.as_ref().map(|s| {
+                        let mut selector = vec![u16::from(s.indicator.id())];
+                        selector.extend(&s.indexes);
+                        selector
+                    });
+                    let mut record = json!({
                         "attrId": attribute.map(|(id, ..)| id),
                         "selector": selector,
-                        "dataType": r.data_type,
                         "elementData": r.value,
-                    })
+                    });
+                    // herdsman's `undefined` is no key
+                    if let Some(t) = r.data_type {
+                        record["dataType"] = json!(t);
+                    }
+                    record
                 })
                 .collect();
             let mut out = json!({"write_structured": cluster, "records": records});
             if let Some(code) = manufacturer_code {
-                out["options"] = json!({"manufacturerCode": code});
+                out["options"]["manufacturerCode"] = json!(code);
+            }
+            if *disable_response {
+                out["options"]["disableResponse"] = json!(true);
             }
             out
         }
@@ -297,7 +321,34 @@ fn with_options(mut action: Json, options: &ZclOptions) -> Json {
     if let Some(ms) = options.timeout_ms {
         action["options"]["timeout"] = json!(ms);
     }
+    if options.disable_recovery {
+        action["options"]["disableRecovery"] = json!(true);
+    }
+    if let Some(tsn) = options.tsn {
+        action["options"]["transactionSequenceNumber"] = json!(tsn);
+    }
+    if options.reserved_bits != 0 {
+        action["options"]["reservedBits"] = json!(options.reserved_bits);
+    }
+    if let Some(server_to_client) = options.server_to_client {
+        action["options"]["direction"] = json!(u8::from(server_to_client));
+    }
     action
+}
+
+/// The attributes of a write or a read response as herdsman's `{name: value}`, one given by
+/// number as `{value, type}` (without a type herdsman's `{value}`).
+fn attribute_values(attributes: &[(String, Option<u8>, Json)]) -> Map<String, Json> {
+    (attributes.iter())
+        .map(|(name, data_type, value)| {
+            let v = match data_type {
+                _ if name.parse::<u16>().is_err() => value.clone(),
+                Some(t) => json!({"value": value, "type": t}),
+                None => json!({"value": value}),
+            };
+            (name.clone(), v)
+        })
+        .collect()
 }
 
 /// What herdsman sent, as [`action_json`] gives it: a command's payload encoded, and the
@@ -337,11 +388,16 @@ fn comparable_action(def: &Definition, action: &Json) -> Json {
         }
     }
     let write = action.get("command").is_none();
+    let read_response = action.get("read_response").is_some();
     if let Some(Json::Object(options)) = action.get_mut("options") {
         if write || def.flags.disable_default_response {
             options.retain(|k, v| k != "disableDefaultResponse" || *v != json!(true));
         }
         options.retain(|k, v| k != "disableResponse" || *v != json!(false));
+        // herdsman never waits for a read response
+        if read_response {
+            options.remove("disableResponse");
+        }
         // what herdsman's `command` does with these values is what it does without them
         // (Wiren Board passes the defaults of a frame)
         options.retain(|k, v| {

@@ -189,6 +189,9 @@ fn request_options_wrap_the_action() {
                 timeout_ms: Some(3000),
                 default_response: false,
                 write_undivided: false,
+                tsn: None,
+                reserved_bits: 0,
+                server_to_client: None,
             },
             action: Box::new(read.clone()),
         }
@@ -378,8 +381,8 @@ fn write_structured_records() {
         .map(|r| {
             (
                 r.attribute.as_str(),
-                r.selector.indexes.clone(),
-                r.selector.indicator,
+                r.selector.clone().unwrap_or_default().indexes,
+                r.selector.clone().unwrap_or_default().indicator,
                 r.data_type,
             )
         })
@@ -387,9 +390,14 @@ fn write_structured_records() {
     assert_eq!(
         shape,
         [
-            ("inputConfigurations", vec![], zcl::Indicator::Whole, 0x48),
-            ("1", vec![0], zcl::Indicator::Whole, 0x21),
-            ("1", vec![3, 4], zcl::Indicator::Add, 0x41),
+            (
+                "inputConfigurations",
+                vec![],
+                zcl::Indicator::Whole,
+                Some(0x48)
+            ),
+            ("1", vec![0], zcl::Indicator::Whole, Some(0x21)),
+            ("1", vec![3, 4], zcl::Indicator::Add, Some(0x41)),
         ]
     );
     assert_eq!(
@@ -403,4 +411,60 @@ fn write_structured_records() {
             .unwrap_err()
             .contains("unknown record key 'select'")
     );
+}
+
+/// Livolo's frame options (`tsn`, `reserved_bits`, `direction`, `write_undiv`) on a write, a
+/// structured record without selector or type, and `zcl::read_response`.
+#[test]
+fn frame_options_and_read_response() {
+    use serde_json::json;
+    let write = eval(
+        r#"zcl::write("genPowerCfg", [[1, 136, [8, 0]], [4865, (), [128]]], #{ manufacturer_code: 0x1ad2,
+           tsn: 0xe9, reserved_bits: 3, direction: "server_to_client", write_undiv: true })"#,
+    )
+    .unwrap();
+    let Action::WithOptions { options, action } = write else {
+        panic!("{write:?}");
+    };
+    assert_eq!(
+        (options.tsn, options.reserved_bits, options.server_to_client),
+        (Some(0xe9), 3, Some(true))
+    );
+    assert!(options.write_undivided);
+    let ZclAction::Write { attributes, .. } = *action else {
+        panic!("{action:?}");
+    };
+    assert_eq!(
+        attributes,
+        [
+            ("1".into(), Some(136), json!([8, 0])),
+            ("4865".into(), None, json!([128]))
+        ]
+    );
+    let structured = eval(
+        r#"zcl::write_structured("genPowerCfg", [#{ attribute: 0, selector: (), value: [4] }])"#,
+    )
+    .unwrap();
+    let Action::Zcl(ZclAction::WriteStructured { records, .. }) = structured else {
+        panic!("{structured:?}");
+    };
+    assert_eq!((&records[0].selector, records[0].data_type), (&None, None));
+    let answer =
+        eval(r#"zcl::read_response("genPowerCfg", 0xe9, [[8194, 0x0e, 0]], #{ endpoint: 6 })"#);
+    assert_eq!(
+        answer,
+        Ok(Action::Zcl(ZclAction::Response {
+            endpoint: Some(6),
+            cluster: "genPowerCfg".into(),
+            answer: Answer::ReadResponse {
+                tsn: 0xe9,
+                attributes: vec![("8194".into(), Some(0x0e), json!(0))],
+                manufacturer_code: None,
+            },
+        }))
+    );
+    let bits = eval(r#"zcl::write("genPowerCfg", [[1, 1]], #{ reserved_bits: 8 })"#);
+    assert!(bits.unwrap_err().contains("reserved_bits is 0 to 7"));
+    let direction = eval(r#"zcl::command("genOnOff", "toggle", #{}, #{ direction: "up" })"#);
+    assert!(direction.unwrap_err().contains("direction 'up'"));
 }
