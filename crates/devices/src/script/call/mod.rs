@@ -9,7 +9,7 @@ use serde_json::Value as Json;
 
 mod args;
 
-use super::convert::{cast_all, endpoint_map, to_dyn, to_json};
+use super::convert::{cast_actions, cast_all, endpoint_map, to_dyn, to_json};
 use super::native::{self, Context};
 use crate::exposes::Expose;
 use crate::{
@@ -121,10 +121,9 @@ fn actions(d: Dynamic) -> Result<Vec<Action>> {
     if let Some(a) = d.clone().try_cast::<Action>() {
         return Ok(vec![a]);
     }
-    cast_all(
+    cast_actions(
         d.into_array()
             .map_err(|t| anyhow!("expected array of actions, got {t}"))?,
-        "Action",
     )
 }
 
@@ -279,12 +278,12 @@ impl ScriptClosure {
         }
         let is_actions = out
             .read_lock::<rhai::Array>()
-            .is_some_and(|a| !a.is_empty() && a.iter().all(Dynamic::is::<Action>));
+            .is_some_and(|a| all_actions(&a));
         if is_actions {
             let list = out
                 .into_array()
                 .map_err(|t| anyhow!("expected an array, got {t}"))?;
-            return Ok(ScriptTo::Actions(cast_all(list, "Action")?));
+            return Ok(ScriptTo::Actions(cast_actions(list)?));
         }
         Ok(ScriptTo::Value(to_json(&out)))
     }
@@ -368,4 +367,14 @@ impl ScriptClosure {
         })
         .map_err(|e| anyhow!("{e}"))
     }
+}
+
+/// A non-empty list of actions, or of lists of them (`[reporting::on_off(), zcl::read(..)]`).
+fn all_actions(list: &rhai::Array) -> bool {
+    !list.is_empty()
+        && list.iter().all(|d| {
+            d.is::<Action>()
+                || d.read_lock::<rhai::Array>()
+                    .is_some_and(|a| all_actions(&a))
+        })
 }

@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 from ... import sources
 from ...errors import Unsupported
 from ...js import REP_INTERVAL, js_obj
-from ...rhai import q, rhai_map
+from ...rhai import fields, q, rhai_map
 from ..context import current
 from .requests import (
     DATA_TYPES,
@@ -162,33 +162,40 @@ def _write(c, m, env, optional):
     r"await reporting\.(\w+)\((.+?)(?:, (\{[^}]*\}|\w+))?\)", when=lambda m: m.group(1) in sources.reporting_helpers()
 )
 def _reporting_helper(c, m, env, optional):
-    cl, attr, mn, mx, ch, read = sources.reporting_helpers()[m.group(1)]
-    # the overrides: a literal or a `const overrides = { min, max, change }` named before
+    rhai = sources.reporting_helpers()[m.group(1)][0]
+    # the overrides: a literal or a `const overrides = { min, max, change }` named before;
+    # reporting.ts reads nothing else of them
     o = c.options(m.group(3), env)
-    mn, mx, ch = o.get("min", mn), o.get("max", mx), o.get("change", ch)
     ep = c.ep(m.group(2), env)
-    c.add(f"zcl::report({q(cl)}, {q(attr)}, {mn}, {mx}, {ch}{opt(ep)})", optional)
-    if read:
-        c.add(f"zcl::read({q(cl)}, [{q(read)}]{opt(ep)})", optional)
+    keys = ([] if ep is None else [f"endpoint: {ep}"]) + [
+        f"{k}: {rhai_value(o[k])}" for k in ("min", "max", "change") if k in o
+    ]
+    c.add(f"reporting::{rhai}({fields(keys) if keys else ''})", optional)
 
 
 @statement(r"await reporting\.readEletricalMeasurementMultiplierDivisors\((\w[\w.()0-9]*?)(, true)?\)")
 def _read_electrical_divisors(c, m, env, optional):
     ep = c.ep(m.group(1), env)
-    batches = [
-        ["acVoltageMultiplier", "acVoltageDivisor", "acCurrentMultiplier"],
-        ["acCurrentDivisor", "acPowerMultiplier", "acPowerDivisor"],
-    ]
-    if m.group(2):
-        batches.append(["acFrequencyDivisor", "acFrequencyMultiplier"])
-    for b in batches:
-        c.add(f'zcl::read("haElectricalMeasurement", [{", ".join(q(a) for a in b)}]{opt(ep)})', optional)
+    keys = ([] if ep is None else [f"endpoint: {ep}"]) + (["frequency: true"] if m.group(2) else [])
+    c.add(f"reporting::read_electrical_measurement_multiplier_divisors({fields(keys) if keys else ''})", optional)
 
 
 @statement(r"await reporting\.readMeteringMultiplierDivisor\((.+?)\)")
 def _read_metering_divisor(c, m, env, optional):
     ep = c.ep(m.group(1), env)
-    c.add(f'zcl::read("seMetering", ["multiplier", "divisor"]{opt(ep)})', optional)
+    args = "" if ep is None else fields([f"endpoint: {ep}"])
+    c.add(f"reporting::read_metering_multiplier_divisor({args})", optional)
+
+
+def rhai_value(v):
+    """An override's value: `null` is `()`."""
+    if v is None:
+        return "()"
+    if isinstance(v, bool):
+        return str(v).lower()
+    if isinstance(v, (int, float)):
+        return repr(v)
+    raise Unsupported(f"configure: reporting override {v!r}")
 
 
 @statement(r"(?:await )?(.+?)\.saveClusterAttributeKeyValue\(\"(\w+)\", (\{.*\})\)")

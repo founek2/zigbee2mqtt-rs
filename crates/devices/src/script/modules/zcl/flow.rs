@@ -3,7 +3,7 @@
 use rhai::{Array, Dynamic, FuncRegistration, Map, Module};
 
 use crate::script::RhaiResult;
-use crate::script::convert::{cast_all, err, to_json};
+use crate::script::convert::{cast_actions, err, to_json};
 use crate::{Action, LogLevel, Payload, ZclAction};
 use protocol::zcl;
 
@@ -11,8 +11,8 @@ use protocol::zcl;
 /// fallback
 fn attempt(actions: Array, fallback: Array) -> RhaiResult<Action> {
     Ok(Action::Try {
-        actions: cast_all(actions, "Action").map_err(|e| e.to_string())?,
-        fallback: cast_all(fallback, "Action").map_err(|e| e.to_string())?,
+        actions: cast_actions(actions).map_err(|e| e.to_string())?,
+        fallback: cast_actions(fallback).map_err(|e| e.to_string())?,
     })
 }
 
@@ -55,7 +55,7 @@ fn retry(attempts: i64, pause_ms: i64, actions: Array, options: &Map) -> RhaiRes
             .map_err(|_| format!("zcl::retry: invalid attempts {attempts}"))?,
         pause_ms: u64::try_from(pause_ms)
             .map_err(|_| format!("zcl::retry: invalid pause {pause_ms}"))?,
-        actions: cast_all(actions, "Action").map_err(|e| e.to_string())?,
+        actions: cast_actions(actions).map_err(|e| e.to_string())?,
         options: (retry_options != crate::RetryOptions::default()).then(|| Box::new(retry_options)),
     })
 }
@@ -81,7 +81,7 @@ pub(super) fn register(m: &mut Module) {
                         .ok_or("for_endpoints: endpoint IDs must be numbers")
                 })
                 .collect::<Result<_, _>>()?;
-            let actions = cast_all(actions, "Action").map_err(|e| e.to_string())?;
+            let actions = cast_actions(actions).map_err(|e| e.to_string())?;
             Ok(Action::ForEachEndpoint {
                 endpoints: crate::EndpointSelector::Ids(ids),
                 actions,
@@ -92,7 +92,7 @@ pub(super) fn register(m: &mut Module) {
     FuncRegistration::new("on_first_endpoint_with").set_into_module(
         m,
         |cluster: &str, actions: Array| -> RhaiResult<Action> {
-            let actions = cast_all(actions, "Action").map_err(|e| e.to_string())?;
+            let actions = cast_actions(actions).map_err(|e| e.to_string())?;
             Ok(Action::ForEachEndpoint {
                 endpoints: crate::EndpointSelector::FirstInputCluster(cluster.into()),
                 actions,
@@ -143,7 +143,7 @@ pub(super) fn register(m: &mut Module) {
         m,
         |actions: Array| -> RhaiResult<Action> {
             Ok(Action::AllSettled(
-                cast_all(actions, "Action").map_err(|e| e.to_string())?,
+                cast_actions(actions).map_err(|e| e.to_string())?,
             ))
         },
     );
@@ -171,7 +171,7 @@ pub(super) fn register(m: &mut Module) {
                 })
                 .collect::<RhaiResult<_>>()?;
             Ok(Action::OnStatus {
-                actions: cast_all(actions, "Action").map_err(|e| e.to_string())?,
+                actions: cast_actions(actions).map_err(|e| e.to_string())?,
                 on_status,
             })
         },
@@ -190,6 +190,18 @@ pub(super) fn register(m: &mut Module) {
         payload(p, "publish_before").map(Action::PublishBefore)
     });
     FuncRegistration::new("optional").set_into_module(m, |a: Action| Action::Optional(Box::new(a)));
+    // `try { await reporting.batteryVoltage(endpoint) } catch { }`: several actions, the rest
+    // skipped after a failure (`zcl::attempt(actions)`)
+    FuncRegistration::new("optional").set_into_module(m, |actions: Array| -> RhaiResult<Action> {
+        let mut actions = cast_actions(actions).map_err(|e| e.to_string())?;
+        Ok(match actions.len() {
+            1 => Action::Optional(Box::new(actions.remove(0))),
+            _ => Action::Try {
+                actions,
+                fallback: vec![],
+            },
+        })
+    });
     // `throw new Error(message)` after the actions before it ran (a converter that publishes or
     // sends first, then fails)
     FuncRegistration::new("fail")
@@ -314,8 +326,8 @@ pub(in crate::script) fn device_condition(c: &Map) -> RhaiResult<crate::DeviceCo
 fn if_device(c: &Map, actions: Array, otherwise: Array) -> RhaiResult<Action> {
     Ok(Action::IfDevice {
         condition: device_condition(c)?,
-        actions: cast_all(actions, "Action").map_err(|e| e.to_string())?,
-        otherwise: cast_all(otherwise, "Action").map_err(|e| e.to_string())?,
+        actions: cast_actions(actions).map_err(|e| e.to_string())?,
+        otherwise: cast_actions(otherwise).map_err(|e| e.to_string())?,
     })
 }
 

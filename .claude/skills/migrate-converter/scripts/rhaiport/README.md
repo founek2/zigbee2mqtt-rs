@@ -103,7 +103,7 @@ source, configure as source. Each definition also gets `file`, `kind` (by its ex
 | `translate/configure/` | `configure(src)`: `parser.Configure` walks the blocks (`for`, `try`, `if`), `statements` translates one statement (`@statement(regex)`, first match wins), `requests` the ZCL requests. |
 | `translate/definition.py` | Fingerprints, white labels, endpoint names. |
 | `translations/` | Hand translations of herdsman JavaScript, keyed by its normalized source: data only. |
-| `sources.py` | What is read from elsewhere, on first use: the Rust sources (value converters, expose presets), herdsman's cluster table, `lib/reporting.js`, `fromZigbee.js`, manufacturer codes. |
+| `sources.py` | What is read from elsewhere, on first use: the Rust sources (value converters, expose presets), herdsman's cluster table, the `reporting::` helpers and `lib/reporting.js`, `fromZigbee.js`, manufacturer codes. |
 | `paths.py` | The repository, `brand_folder` and `script_name` (SKILL.md step 3). |
 | `rhai.py`, `js.py` | Rhai literals; reading herdsman's compiled JavaScript. |
 
@@ -132,8 +132,9 @@ source, configure as source. Each definition also gets `file`, `kind` (by its ex
   with a reason for an argument you don't map; never drop one silently. A name in a table and a
   handler fails at import.
 * **A configure statement:** a `@statement(regex)` handler in `translate/configure/statements.py`,
-  placed before any regex that would also match it. Keep herdsman's order and its reporting
-  values (`lib/reporting.ts`).
+  placed before any regex that would also match it. Keep herdsman's order; a `reporting.*`
+  helper is its `reporting::*` call (`crates/devices/src/reporting.rs`, checked against
+  `lib/reporting.js` by `test_the_reporting_table_is_herdsman_s`).
 * **Meta:** `translate/meta.py` whitelists meta keys (`KNOWN`). Light flags are folded into the
   light extend's arguments, or into the legacy light converters' options (`{LIGHT_ARGS}`);
   function-valued `disableDefaultResponse` / `supportsEnhancedHue` of the forms

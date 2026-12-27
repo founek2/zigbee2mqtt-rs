@@ -141,6 +141,11 @@ Converters only describe the work; zigbee2mqtt-rs sends it after the converter r
 Each takes an optional last map: `#{ endpoint: 2, manufacturer_code: 0x1234, disable_response: true }`. Attributes
 and clusters can be given by name or by number.
 
+The reporting helpers of zigbee2mqtt (`reporting.batteryVoltage(endpoint)`, ...) are `reporting::battery_voltage()`
+and so on, the name in snake case, with zigbee2mqtt's intervals and reportable change. The battery helpers also read
+the attribute. An optional map gives the endpoint and replaces the values: `reporting::temperature(#{ endpoint: 2,
+min: 60, change: 50 })`. Each returns a list of actions, which goes into `configure` like one action.
+
 ## Helpers
 
 | Function | Does |

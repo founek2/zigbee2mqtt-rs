@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use rhai::{Array, Dynamic, FuncRegistration, Map, Module};
 
-use crate::script::convert::{attr_name, flag, opt_f64, to_json};
+use crate::script::convert::{attr_name, cast_actions, flag, opt_f64, to_json};
 use crate::script::{RhaiResult, strings};
 use crate::{Action, Extend, extends, vendors};
 
@@ -163,13 +163,8 @@ pub(in crate::script) fn sonoff_module() -> Module {
 
 fn if_firmware(version: &str, o: &Map, actions: Array, otherwise: Array) -> RhaiResult<Action> {
     let (higher, model_id) = firmware_gate(o)?;
-    let cast = |list: Array| {
-        list.into_iter()
-            .map(|a| {
-                a.try_cast::<Action>()
-                    .ok_or_else(|| "if_firmware: expected actions".into())
-            })
-            .collect::<RhaiResult<Vec<_>>>()
+    let cast = |list: Array| -> RhaiResult<Vec<Action>> {
+        cast_actions(list).map_err(|e| format!("if_firmware: {e}").into())
     };
     Ok(Action::IfFirmware {
         version: version.into(),

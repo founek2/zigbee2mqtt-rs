@@ -204,9 +204,57 @@ pub(crate) fn cast_all<T: Clone + 'static>(items: Array, what: &str) -> Result<V
         .collect()
 }
 
+/// The actions of a script's list; a nested list adds its actions in its place
+/// (`[zcl::bind(..), reporting::battery_voltage(..)]`, a helper giving several steps).
+pub(crate) fn cast_actions(items: Array) -> Result<Vec<crate::Action>> {
+    let mut out = Vec::with_capacity(items.len());
+    flatten_actions(items, &mut out)?;
+    Ok(out)
+}
+
+fn flatten_actions(items: Array, out: &mut Vec<crate::Action>) -> Result<()> {
+    for item in items {
+        if item.is_array() {
+            let nested = item
+                .into_array()
+                .map_err(|t| anyhow!("expected an array, got {t}"))?;
+            flatten_actions(nested, out)?;
+        } else {
+            let t = item.type_name();
+            out.push(
+                (item.try_cast::<crate::Action>())
+                    .ok_or_else(|| anyhow!("expected Action, got {t}"))?,
+            );
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn nested_action_lists_are_flattened() {
+        let action = |ms: u64| Dynamic::from(crate::Action::Wait { ms });
+        let nested: Array = vec![
+            action(2),
+            vec![action(3), Dynamic::from(Array::new())].into(),
+        ];
+        let items: Array = vec![action(1), nested.into(), action(4)];
+        let waits: Vec<u64> = (cast_actions(items).unwrap().into_iter())
+            .map(|a| match a {
+                crate::Action::Wait { ms } => ms,
+                other => panic!("{other:?}"),
+            })
+            .collect();
+        assert_eq!(waits, [1, 2, 3, 4]);
+        let wrong: Array = vec![action(1), vec![Dynamic::from(5_i64)].into()];
+        assert_eq!(
+            cast_actions(wrong).unwrap_err().to_string(),
+            "expected Action, got i64"
+        );
+    }
 
     #[test]
     fn byte_arrays() {

@@ -3,6 +3,7 @@
 import pytest
 from conftest import needs_node
 
+from rhaiport import sources
 from rhaiport.errors import Unsupported
 from rhaiport.translate.conditions import device_condition, entity_condition, predicate
 from rhaiport.translate.configure import configure
@@ -106,6 +107,35 @@ def test_configure_takes_request_options_from_a_constant_of_the_device_file():
         configure(src)
     with translating(definition(file="tuya.js")), pytest.raises(Unsupported, match="options manufacturerOptions"):
         configure(src)
+
+
+@needs_node
+def test_the_reporting_table_is_herdsman_s():
+    # crates/devices/src/reporting.rs, one line per helper of lib/reporting.js
+    ours = {name: (cl, attr, mn, mx, ch, read) for name, (_, cl, attr, mn, mx, ch, read) in sources.reporting_helpers().items()}
+    assert ours == sources.herdsman_reporting_helpers()
+
+
+def test_configure_reporting_helpers():
+    src = """async (device, coordinatorEndpoint) => {
+        const endpoint = device.getEndpoint(1);
+        await reporting.onOff(endpoint);
+        await reporting.batteryVoltage(endpoint, { max: constants.repInterval.HOUR, change: null });
+        try { await reporting.batteryPercentageRemaining(endpoint); } catch (e) { /* ignore */ }
+        await reporting.readEletricalMeasurementMultiplierDivisors(endpoint, true);
+        await reporting.readMeteringMultiplierDivisor(endpoint);
+        await reporting.thermostatPIHeatingDemand(device.getEndpoint(2));
+    }"""
+    with translating(definition()):
+        assert configure(src).lines == [
+            "reporting::on_off(#{ endpoint: 1 })",
+            "reporting::battery_voltage(#{ endpoint: 1, max: 3600, change: () })",
+            # the read is skipped when the configure fails, as in herdsman
+            "zcl::optional(reporting::battery_percentage_remaining(#{ endpoint: 1 }))",
+            "reporting::read_electrical_measurement_multiplier_divisors(#{ endpoint: 1, frequency: true })",
+            "reporting::read_metering_multiplier_divisor(#{ endpoint: 1 })",
+            "reporting::thermostat_pi_heating_demand(#{ endpoint: 2 })",
+        ]
 
 
 def test_configure_reporting_is_one_frame_with_its_options():

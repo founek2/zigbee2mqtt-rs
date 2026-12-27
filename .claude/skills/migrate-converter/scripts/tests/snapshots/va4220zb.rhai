@@ -31,17 +31,10 @@ device(#{
         zcl::bind("genPowerCfg", #{ endpoint: 1 }),
         zcl::bind("seMetering", #{ endpoint: 1 }),
         zcl::bind("manuSpecificSinope", #{ endpoint: 1 }),
-        zcl::report("genPowerCfg", "batteryPercentageRemaining", 3600, 65000, 0, #{ endpoint: 1 }),
-        zcl::read("genPowerCfg", ["batteryPercentageRemaining"], #{ endpoint: 1 }),
-        zcl::report("genOnOff", "onOff", 0, 3600, 0, #{ endpoint: 1 }),
-        zcl::report("genLevelCtrl", "currentLevel", 1, 3600, 1, #{ endpoint: 1 }),
-        zcl::attempt([
-            zcl::report("genPowerCfg", "batteryVoltage", 3600, 65000, 0, #{ endpoint: 1 }),
-            zcl::read("genPowerCfg", ["batteryVoltage"], #{ endpoint: 1 }),
-        ]),
-        zcl::attempt([
-            zcl::report("genPowerCfg", "batteryAlarmState", 3600, 65000, 0, #{ endpoint: 1 }),
-            zcl::read("genPowerCfg", ["batteryAlarmState"], #{ endpoint: 1 }),
-        ]),
+        reporting::battery_percentage_remaining(#{ endpoint: 1 }),
+        reporting::on_off(#{ endpoint: 1 }),
+        reporting::brightness(#{ endpoint: 1 }),
+        zcl::optional(reporting::battery_voltage(#{ endpoint: 1 })),
+        zcl::optional(reporting::battery_alarm_state(#{ endpoint: 1 })),
     ],
 });

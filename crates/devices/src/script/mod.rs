@@ -70,7 +70,7 @@ use extend_fns::{battery_args, register_extends};
 use modules::{
     access_module, bosch_module, buffer_module, control4_module, crypto_module, develco_module,
     expose_module, fz_module, ikea_module, legrand_module, lumi_module, namron_module,
-    nodon_module, philips_module, register_expose_builders, register_utils,
+    nodon_module, philips_module, register_expose_builders, register_utils, reporting_module,
     schneider_electric_module, shelly_module, somfy_module, sonoff_module, sunricher_module,
     tuya_module, tz_module, zcl_module, zosung_module,
 };
@@ -170,6 +170,7 @@ pub fn engine_with_imports(store: Arc<DeviceStore>) -> (Engine, Collector, Impor
     engine.register_static_module("fz", fz_module().into());
     engine.register_static_module("tz", tz_module().into());
     engine.register_static_module("zcl", zcl_module().into());
+    engine.register_static_module("reporting", reporting_module().into());
     engine.register_static_module("lumi", lumi_module().into());
     engine.register_static_module("tuya", tuya_module().into());
     engine.register_static_module("buffer", buffer_module().into());

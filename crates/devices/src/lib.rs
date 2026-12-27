@@ -48,6 +48,7 @@ mod number;
 mod payload;
 pub mod print;
 mod registry;
+mod reporting;
 mod script;
 pub(crate) mod semver;
 mod store;

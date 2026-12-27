@@ -6,7 +6,9 @@ use std::sync::{Arc, OnceLock};
 use anyhow::{Context, Result, anyhow, bail};
 use rhai::{AST, Array, Dynamic, Engine, FnPtr, Map, Module, Scope};
 
-use super::convert::{cast_all, endpoint_map, flag, get_array, get_str, opt_u16, strings};
+use super::convert::{
+    cast_actions, cast_all, endpoint_map, flag, get_array, get_str, opt_u16, strings,
+};
 use super::fingerprint;
 use super::imports::{self, Imports, alias_imports};
 use super::native;
@@ -251,7 +253,7 @@ fn parse_extend(m: &Map, script: &Compiled) -> Result<Extend> {
         options: cast_all(get_array(m, "options"), "Expose")?,
         from_zigbee,
         to_zigbee,
-        configure: cast_all(get_array(m, "configure"), "Action")?,
+        configure: cast_actions(get_array(m, "configure"))?,
         responders,
         dynamic_exposes,
         endpoints,
@@ -300,7 +302,7 @@ fn polls(m: &Map) -> Result<Vec<Poll>> {
             Ok(Poll {
                 interval_secs: p.get("interval").and_then(|v| v.as_int().ok()).unwrap_or(0),
                 option: p.get("option").map(ToString::to_string),
-                actions: cast_all(get_array(&p, "actions"), "Action")?,
+                actions: cast_actions(get_array(&p, "actions"))?,
             })
         })
         .collect()
@@ -313,7 +315,7 @@ fn polls(m: &Map) -> Result<Vec<Poll>> {
 /// before and after as `meta.event_data.from` / `.to`).
 fn event_hooks(m: &Map, script: &Compiled) -> Result<Vec<crate::EventHook>> {
     let mut hooks = vec![];
-    let announce: Vec<Action> = cast_all(get_array(m, "on_device_announce"), "Action")?;
+    let announce: Vec<Action> = cast_actions(get_array(m, "on_device_announce"))?;
     if !announce.is_empty() {
         hooks.push(crate::EventHook::on_announce(announce));
     }
@@ -331,7 +333,7 @@ fn event_hooks(m: &Map, script: &Compiled) -> Result<Vec<crate::EventHook>> {
         // `actions: [..]` (fixed steps) or `actions: |event, meta| [..]`
         let (actions, script) = match hook.get("actions") {
             Some(f) if f.is_fnptr() => (vec![], script_fn(Some(f), script)),
-            _ => (cast_all(get_array(&hook, "actions"), "Action")?, None),
+            _ => (cast_actions(get_array(&hook, "actions"))?, None),
         };
         hooks.push(crate::EventHook {
             events,

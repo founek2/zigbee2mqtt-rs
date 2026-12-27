@@ -52,12 +52,30 @@ def clusters() -> dict:
 
 @cache
 def reporting_helpers() -> dict[str, tuple]:
-    """herdsman's lib/reporting.js helpers `payload(attr, min, max, change)` + configureReporting
-    (+ a read), for the attributes our cluster table knows: name -> (cluster, attr, min, max,
-    change, read)."""
-    src = herdsman("lib/reporting.js")
-    known = {name: set(c.get("attributes", {})) for name, c in clusters().items()}
+    """The `reporting::` helpers of crates/devices/src/reporting.rs (herdsman's lib/reporting.js):
+    herdsman name -> (Rhai name, cluster, attr, min, max, change, read). A `null` change is
+    `"()"`; `read` is whether the helper reads the attribute after configuring it."""
+    src = (ROOT / "crates/devices/src/reporting.rs").read_text()
+    consts = dict(re.findall(r"^const (\w+): u16 = (\d+);", src, re.M))
+    pat = r'helper\("(\w+)", "(\w+)", "(\w+)", "(\w+)", (\w+), (\w+), (Some\(\d+\)|None), (READ|NO_READ)\)'
+
+    def interval(v: str) -> int:
+        return int(consts.get(v, v))
+
     out = {}
+    for name, rhai, cluster, attr, mn, mx, ch, read in re.findall(pat, src):
+        change = "()" if ch == "None" else int(ch[5:-1])
+        out[name] = (rhai, cluster, attr, interval(mn), interval(mx), change, read == "READ")
+    if not out:
+        raise SystemExit("rhaiport: no reporting helpers in crates/devices/src/reporting.rs (format changed?)")
+    return out
+
+
+def herdsman_reporting_helpers() -> dict[str, tuple]:
+    """herdsman's lib/reporting.js helpers `payload(attr, min, max, change)` + configureReporting
+    (+ a read): name -> (cluster, attr, min, max, change, read), compared with
+    [`reporting_helpers`] by the tests."""
+    src = herdsman("lib/reporting.js")
     pat = (
         r'const (\w+) = async \(endpoint, overrides\) => \{\s*const p = payload\("(\w+)", ([^,]+), ([^,]+), ([^,]+), '
         r'overrides\);\s*await endpoint\.configureReporting\("(\w+)", p\);\s*'
@@ -67,14 +85,10 @@ def reporting_helpers() -> dict[str, tuple]:
     def value(v: str):
         return REP_INTERVAL[v.split(".")[-1]] if "repInterval" in v else ("()" if v == "null" else int(v))
 
+    out = {}
     for m in re.finditer(pat, src):
         name, attr, mn, mx, ch, cluster, read = m.groups()
-        if attr in known.get(cluster, set()):
-            out[name] = (cluster, attr, value(mn), value(mx), value(ch), read)
-    if not out:
-        # the cluster table or reporting.js changed format: fail instead of skipping every
-        # definition with a reporting.* call in its configure
-        raise SystemExit("rhaiport: no reporting helpers found (cluster table / reporting.js format changed?)")
+        out[name] = (cluster, attr, value(mn), value(mx), value(ch), read is not None)
     return out
 
 

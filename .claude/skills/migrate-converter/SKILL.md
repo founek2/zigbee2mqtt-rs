@@ -120,7 +120,8 @@ already match herdsman, and are tested.
   functions (see `crates/devices/definitions/giex/qt06_2.rhai` for Tuya datapoints, `crates/devices/definitions/aqara/sp_euc01.rhai`
   for Lumi attributes).
 * `configure` → `zcl::bind/report/read/write` actions in the same order, with herdsman's
-  reporting values (from `lib/reporting.ts` for `reporting.*` helpers).
+  reporting values; its `reporting.*` helpers are `reporting::*` (`reporting::battery_voltage(#{
+  endpoint: 1 })`).
 * `exposes` → `e::*` presets, or `e::numeric/binary/enum_/text` + `with_*`, in herdsman's order.
   The order matters: the frontend and comparisons depend on it.
 
